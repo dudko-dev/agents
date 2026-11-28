@@ -12,6 +12,9 @@ const sq: Catalog = {
   'prov.openai': 'Modelet GPT.',
   'prov.openrouter': 'Një çelës për modelet e shumë kompanive.',
   'prov.cloudflare': 'Modelet Workers AI përmes AI Gateway-t tuaj.',
+  'prov.deepseek': 'Modelet DeepSeek.',
+  'prov.qwen': 'Modelet Qwen nga Alibaba Cloud.',
+  'prov.kimi': 'Modelet Kimi nga Moonshot AI.',
   'key.title': 'Lidhja: {provider}',
   'key.apiKey': 'Çelësi API',
   'key.getKey': 'Ku ta merrni një çelës',
@@ -23,6 +26,12 @@ const sq: Catalog = {
   'key.note':
     'Për ta kontrolluar çelësin, aplikacioni i kërkon ofruesit listën e modeleve. Pastaj çelësi ruhet i enkriptuar në këtë shfletues.',
   'key.required': 'Plotësoni këtë fushë.',
+  'key.region': 'Rajoni',
+  'key.regionHint': 'Një çelës punon vetëm në rajonin ku është krijuar.',
+  'region.international': 'Ndërkombëtar',
+  'region.singapore': 'Ndërkombëtar (Singapor)',
+  'region.china': 'Kinë',
+  'region.beijing': 'Kinë (Pekin)',
   'cf.accountId': 'ID-ja e llogarisë',
   'cf.gatewayId': 'ID-ja e portës',
   'cf.apiToken': 'Token-i API',
@@ -34,6 +43,10 @@ const sq: Catalog = {
   'err.unauthorized': 'Ofruesi nuk e pranoi çelësin (401). Kontrolloni nëse u kopjua i plotë.',
   'err.forbidden': 'Çelësi nuk ka qasje këtu (403). Kontrolloni lejet e tij.',
   'err.rateLimited': 'Ofruesi refuzon për momentin (429): shumë kërkesa ose kuota është shteruar.',
+  'err.noBalance':
+    'Ofruesi refuzoi: balanca e llogarisë ka mbaruar ({status}). Mbusheni te ofruesi dhe provoni përsëri.',
+  'err.contentFilter':
+    'Filtri i përmbajtjes i ofruesit e refuzoi këtë kërkesë ({status}). Formulojeni ndryshe dhe provoni përsëri.',
   'err.notFound': 'Ofruesi nuk e njeh këtë adresë (404). Kontrolloni llogarinë dhe portën.',
   'err.server': 'Ofruesi u përgjigj me një gabim ({status}). Provoni sërish pas pak.',
   'err.network':

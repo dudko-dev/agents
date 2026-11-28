@@ -12,6 +12,9 @@ const hu: Catalog = {
   'prov.openai': 'GPT modellek.',
   'prov.openrouter': 'Egy kulcs sok cég modelljeihez.',
   'prov.cloudflare': 'Workers AI modellek az Ön AI Gatewayén át.',
+  'prov.deepseek': 'DeepSeek-modellek.',
+  'prov.qwen': 'Az Alibaba Cloud Qwen-modelljei.',
+  'prov.kimi': 'A Moonshot AI Kimi-modelljei.',
   'key.title': 'Csatlakozás: {provider}',
   'key.apiKey': 'API-kulcs',
   'key.getKey': 'Hol kaphat kulcsot',
@@ -23,6 +26,12 @@ const hu: Catalog = {
   'key.note':
     'A kulcs ellenőrzéséhez az alkalmazás lekéri a szolgáltató modelllistáját. Ezután a kulcsot titkosítva tárolja ebben a böngészőben.',
   'key.required': 'Töltse ki ezt a mezőt.',
+  'key.region': 'Régió',
+  'key.regionHint': 'A kulcs csak abban a régióban működik, ahol létrehozták.',
+  'region.international': 'Nemzetközi',
+  'region.singapore': 'Nemzetközi (Szingapúr)',
+  'region.china': 'Kína',
+  'region.beijing': 'Kína (Peking)',
   'cf.accountId': 'Fiókazonosító',
   'cf.gatewayId': 'Átjáró-azonosító',
   'cf.apiToken': 'API-token',
@@ -36,6 +45,10 @@ const hu: Catalog = {
   'err.forbidden': 'A kulcsnak nincs ehhez hozzáférése (403). Ellenőrizze a jogosultságait.',
   'err.rateLimited':
     'A szolgáltató egyelőre elutasítja (429): túl sok kérés, vagy elfogyott a kvóta.',
+  'err.noBalance':
+    'A szolgáltató elutasította: a fiók egyenlege elfogyott ({status}). Töltse fel a szolgáltatónál, majd próbálja újra.',
+  'err.contentFilter':
+    'A szolgáltató tartalomszűrője elutasította ezt a kérést ({status}). Fogalmazza meg másképp, és próbálja újra.',
   'err.notFound': 'A szolgáltató nem ismeri ezt a címet (404). Ellenőrizze a fiókot és az átjárót.',
   'err.server': 'A szolgáltató hibával válaszolt ({status}). Próbálja újra kicsit később.',
   'err.network':

@@ -5,6 +5,8 @@ export type ProviderErrorCode =
   | 'unauthorized'
   | 'forbidden'
   | 'rate-limited'
+  | 'no-balance'
+  | 'content-filter'
   | 'not-found'
   | 'server'
   | 'network'
@@ -59,6 +61,8 @@ export const errorMessageKey = (code: ProviderErrorCode): MessageKey =>
       unauthorized: 'err.unauthorized',
       forbidden: 'err.forbidden',
       'rate-limited': 'err.rateLimited',
+      'no-balance': 'err.noBalance',
+      'content-filter': 'err.contentFilter',
       'not-found': 'err.notFound',
       server: 'err.server',
       network: 'err.network',

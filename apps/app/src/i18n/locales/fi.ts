@@ -12,6 +12,9 @@ const fi: Catalog = {
   'prov.openai': 'GPT-mallit.',
   'prov.openrouter': 'Yksi avain monen yrityksen malleihin.',
   'prov.cloudflare': 'Workers AI -mallit oman AI Gatewayn kautta.',
+  'prov.deepseek': 'DeepSeek-mallit.',
+  'prov.qwen': 'Alibaba Cloudin Qwen-mallit.',
+  'prov.kimi': 'Moonshot AI:n Kimi-mallit.',
   'key.title': 'Yhdistä {provider}',
   'key.apiKey': 'API-avain',
   'key.getKey': 'Mistä saat avaimen',
@@ -23,6 +26,12 @@ const fi: Catalog = {
   'key.note':
     'Avaimen tarkistamiseksi sovellus pyytää tarjoajalta sen mallien luettelon. Sen jälkeen avain tallennetaan salattuna tähän selaimeen.',
   'key.required': 'Täytä tämä kenttä.',
+  'key.region': 'Alue',
+  'key.regionHint': 'Avain toimii vain sillä alueella, jolla se on luotu.',
+  'region.international': 'Kansainvälinen',
+  'region.singapore': 'Kansainvälinen (Singapore)',
+  'region.china': 'Kiina',
+  'region.beijing': 'Kiina (Peking)',
   'cf.accountId': 'Tilin tunnus',
   'cf.gatewayId': 'Yhdyskäytävän tunnus',
   'cf.apiToken': 'API-tunnus',
@@ -35,6 +44,10 @@ const fi: Catalog = {
   'err.forbidden': 'Avaimella ei ole pääsyä tähän (403). Tarkista sen oikeudet.',
   'err.rateLimited':
     'Tarjoaja kieltäytyy toistaiseksi (429): liikaa pyyntöjä tai kiintiö on käytetty.',
+  'err.noBalance':
+    'Tarjoaja kieltäytyi: tilin saldo on käytetty loppuun ({status}). Lisää saldoa tarjoajalla ja yritä uudelleen.',
+  'err.contentFilter':
+    'Tarjoajan sisältösuodatin hylkäsi tämän pyynnön ({status}). Muotoile se toisin ja yritä uudelleen.',
   'err.notFound': 'Tarjoaja ei tunne tätä osoitetta (404). Tarkista tili ja yhdyskäytävä.',
   'err.server': 'Tarjoaja vastasi virheellä ({status}). Yritä hetken päästä uudelleen.',
   'err.network':

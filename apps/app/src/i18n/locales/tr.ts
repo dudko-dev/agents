@@ -12,6 +12,9 @@ const tr: Catalog = {
   'prov.openai': 'GPT modelleri.',
   'prov.openrouter': 'Birçok şirketin modelleri için tek anahtar.',
   'prov.cloudflare': 'AI Gateway’iniz üzerinden Workers AI modelleri.',
+  'prov.deepseek': 'DeepSeek modelleri.',
+  'prov.qwen': 'Alibaba Cloud’un Qwen modelleri.',
+  'prov.kimi': 'Moonshot AI’ın Kimi modelleri.',
   'key.title': '{provider} bağlantısı',
   'key.apiKey': 'API anahtarı',
   'key.getKey': 'Anahtar nereden alınır',
@@ -23,6 +26,12 @@ const tr: Catalog = {
   'key.note':
     'Anahtarı denetlemek için uygulama sağlayıcıdan model listesini ister. Ardından anahtar bu tarayıcıda şifreli olarak saklanır.',
   'key.required': 'Bu alanı doldurun.',
+  'key.region': 'Bölge',
+  'key.regionHint': 'Bir anahtar yalnızca oluşturulduğu bölgede çalışır.',
+  'region.international': 'Uluslararası',
+  'region.singapore': 'Uluslararası (Singapur)',
+  'region.china': 'Çin',
+  'region.beijing': 'Çin (Pekin)',
   'cf.accountId': 'Hesap kimliği',
   'cf.gatewayId': 'Ağ geçidi kimliği',
   'cf.apiToken': 'API belirteci',
@@ -35,6 +44,10 @@ const tr: Catalog = {
     'Sağlayıcı anahtarı kabul etmedi (401). Anahtarın tamamını kopyaladığınızdan emin olun.',
   'err.forbidden': 'Anahtarın buna erişimi yok (403). İzinlerini denetleyin.',
   'err.rateLimited': 'Sağlayıcı şimdilik reddediyor (429): çok fazla istek var ya da kota doldu.',
+  'err.noBalance':
+    'Sağlayıcı reddetti: hesabın bakiyesi tükendi ({status}). Sağlayıcıda bakiye yükleyip yeniden deneyin.',
+  'err.contentFilter':
+    'Sağlayıcının içerik filtresi bu isteği reddetti ({status}). Başka türlü ifade edip yeniden deneyin.',
   'err.notFound': 'Sağlayıcı bu adresi tanımıyor (404). Hesabı ve ağ geçidini denetleyin.',
   'err.server': 'Sağlayıcı bir hatayla yanıt verdi ({status}). Biraz sonra yeniden deneyin.',
   'err.network':

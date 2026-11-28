@@ -1,7 +1,7 @@
 import type { MessageKey } from '../i18n/en.ts'
 import { PROVIDERS } from './registry.ts'
-import { ProviderError, errorMessageKey, errorOfStatus } from './errors.ts'
-import { describeFailure, failedCallOf } from './unavailable.ts'
+import { ProviderError, errorMessageKey, errorOfStatus, type ProviderErrorCode } from './errors.ts'
+import { describeFailure, failedCallOf, failureWord } from './unavailable.ts'
 import { isProviderId, type ProviderId } from './types.ts'
 
 /**
@@ -17,7 +17,29 @@ export const providerMarker = (provider: ProviderId, err: unknown): string => {
     : `[provider ${provider} no-answer]`
 }
 
-const MARKER = /\[provider ([a-z]+) (?:(\d{3})(?: [\w.-]+)?|no-answer)\]/
+const MARKER = /\[provider ([a-z]+) (?:(\d{3})(?: ([\w.-]+))?|no-answer)\]/
+
+/**
+ * What a provider's answer means, as a code: the provider's own reading of its status and code
+ * word where the status alone does not say (`ProviderDef.explain`: Qwen's 400 `Arrearage` and
+ * Kimi's 429 `exceeded_current_quota_error` are an empty balance, as DeepSeek's 402 is), else the status.
+ */
+export const codeOfAnswer = (
+  provider: string,
+  statusCode: number,
+  word: string | undefined,
+): ProviderErrorCode =>
+  (isProviderId(provider) ? PROVIDERS[provider].explain?.(statusCode, word) : undefined) ??
+  errorOfStatus(statusCode).code
+
+/** Whether a failed model call is an empty balance: asking again only gets the same answer. */
+export const isOutOfBalance = (provider: ProviderId, err: unknown): boolean => {
+  const call = failedCallOf(err)
+  return (
+    call !== undefined &&
+    codeOfAnswer(provider, call.statusCode, failureWord(call)) === 'no-balance'
+  )
+}
 
 /**
  * The core's own sentence for attachments a model cannot take (`AttachmentsNotSupportedError`:
@@ -48,8 +70,8 @@ export const toUserError = (err: unknown): UserError => {
   const m = MARKER.exec(text)
   if (m) {
     if (m[2]) {
-      const e = errorOfStatus(Number(m[2]))
-      return { key: errorMessageKey(e.code), params: { status: Number(m[2]) } }
+      const code = codeOfAnswer(m[1], Number(m[2]), m[3])
+      return { key: errorMessageKey(code), params: { status: Number(m[2]) } }
     }
     const offline = typeof navigator !== 'undefined' && navigator.onLine === false
     const unreachable = isProviderId(m[1]) ? PROVIDERS[m[1]].unreachable : 'network'

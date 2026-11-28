@@ -89,19 +89,35 @@ export const KeyForm = ({
           <div className="field" key={f.name}>
             <label htmlFor={id}>{t(f.label)}</label>
             <div className="field__row">
-              <input
-                id={id}
-                name={f.name}
-                className="input"
-                type={f.secret && !shown[f.name] ? 'password' : 'text'}
-                autoComplete="off"
-                autoCapitalize="off"
-                spellCheck={false}
-                placeholder={f.placeholder}
-                value={values[f.name] ?? ''}
-                aria-invalid={invalid || undefined}
-                onChange={(e) => setValues((v) => ({ ...v, [f.name]: e.target.value }))}
-              />
+              {f.options ? (
+                <select
+                  id={id}
+                  name={f.name}
+                  className="select"
+                  value={values[f.name] ?? ''}
+                  onChange={(e) => setValues((v) => ({ ...v, [f.name]: e.target.value }))}
+                >
+                  {f.options.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {t(o.label)}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  id={id}
+                  name={f.name}
+                  className="input"
+                  type={f.secret && !shown[f.name] ? 'password' : 'text'}
+                  autoComplete="off"
+                  autoCapitalize="off"
+                  spellCheck={false}
+                  placeholder={f.placeholder}
+                  value={values[f.name] ?? ''}
+                  aria-invalid={invalid || undefined}
+                  onChange={(e) => setValues((v) => ({ ...v, [f.name]: e.target.value }))}
+                />
+              )}
               {f.secret && (
                 <button
                   type="button"

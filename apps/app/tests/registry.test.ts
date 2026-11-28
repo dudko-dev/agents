@@ -25,6 +25,7 @@ const firstCall = async (
   provider: ProviderId,
   modelId: string,
   credential: Record<string, string>,
+  options: Record<string, unknown> = {},
 ): Promise<Seen> => {
   let seen: Seen | undefined
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -48,6 +49,7 @@ const firstCall = async (
     .doGenerate({
       prompt: [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }],
       maxRetries: 0,
+      ...options,
     })
     .catch(() => undefined)
   assert.ok(seen, `${provider} made a request`)
@@ -103,5 +105,57 @@ describe('the model builders', () => {
     })
     assert.match(open.url, /\/v1\/0123456789abcdef0123456789abcdef\/default\/compat\//)
     assert.equal(open.headers['cf-aig-authorization'], undefined)
+  })
+
+  test('DeepSeek: a Bearer key to api.deepseek.com', async () => {
+    const seen = await firstCall('deepseek', 'deepseek-flash', { apiKey: 'sk-ds-test' })
+    assert.equal(seen.url, 'https://api.deepseek.com/chat/completions')
+    assert.equal(seen.headers.authorization, 'Bearer sk-ds-test')
+    assert.equal(seen.body.model, 'deepseek-flash')
+    assert.doesNotMatch(seen.url + JSON.stringify(seen.body), /sk-ds-test/)
+  })
+
+  test('Qwen: the region is the host - Singapore by default, Beijing when chosen; never another', async () => {
+    const intl = await firstCall('qwen', 'qwen3.7-plus', { apiKey: 'sk-qw-test' })
+    assert.equal(
+      intl.url,
+      'https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions',
+    )
+    assert.equal(intl.headers.authorization, 'Bearer sk-qw-test')
+    const explicit = await firstCall('qwen', 'qwen3.7-plus', { apiKey: 'k', region: 'intl' })
+    assert.equal(explicit.url, intl.url)
+    const cn = await firstCall('qwen', 'qwen3.7-plus', { apiKey: 'sk-qw-test', region: 'cn' })
+    assert.equal(cn.url, 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions')
+    assert.equal(cn.headers.authorization, 'Bearer sk-qw-test')
+    assert.doesNotMatch(cn.url + JSON.stringify(cn.body), /sk-qw-test/)
+    // Model Studio's JSON mode needs the word "JSON" in the messages: the request says it.
+    const json = await firstCall(
+      'qwen',
+      'qwen3.7-plus',
+      { apiKey: 'k' },
+      { responseFormat: { type: 'json' } },
+    )
+    assert.deepEqual(json.body.response_format, { type: 'json_object' })
+    assert.match(JSON.stringify(json.body.messages), /JSON/)
+    assert.equal((intl.body.messages as unknown[]).length, 1)
+    // A stored region that is not one of the two never becomes a host.
+    for (const region of ['us', 'evil.example', '', 'https://evil.example/v1', '__proto__'])
+      await assert.rejects(buildModel('qwen', 'qwen3.7-plus', { apiKey: 'k', region }), {
+        code: 'invalid-credential',
+      })
+  })
+
+  test('Kimi: the platform is the host - api.moonshot.ai by default, api.moonshot.cn for China', async () => {
+    const intl = await firstCall('kimi', 'kimi-k3', { apiKey: 'sk-km-test' })
+    assert.equal(intl.url, 'https://api.moonshot.ai/v1/chat/completions')
+    assert.equal(intl.headers.authorization, 'Bearer sk-km-test')
+    // K3 fixes its sampling parameters: none is sent.
+    assert.equal('temperature' in intl.body, false)
+    const cn = await firstCall('kimi', 'kimi-k3', { apiKey: 'sk-km-test', region: 'cn' })
+    assert.equal(cn.url, 'https://api.moonshot.cn/v1/chat/completions')
+    assert.equal(cn.headers.authorization, 'Bearer sk-km-test')
+    await assert.rejects(buildModel('kimi', 'kimi-k3', { apiKey: 'k', region: 'us' }), {
+      code: 'invalid-credential',
+    })
   })
 })

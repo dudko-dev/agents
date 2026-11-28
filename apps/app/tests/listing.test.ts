@@ -190,7 +190,15 @@ describe('requests', () => {
     assert.equal(errorMessageKey('rate-limited'), 'err.rateLimited')
   })
   test('the key never appears in a URL', async () => {
-    for (const provider of ['google', 'anthropic', 'openai', 'openrouter'] as const) {
+    for (const provider of [
+      'google',
+      'anthropic',
+      'openai',
+      'openrouter',
+      'deepseek',
+      'qwen',
+      'kimi',
+    ] as const) {
       const { fetch, calls } = fakeFetch(() => json({ data: [], models: [] }))
       await listModels(provider, { apiKey: 'SECRET-KEY' }, fetch)
       for (const c of calls) assert.ok(!c.url.href.includes('SECRET-KEY'), provider)
@@ -202,7 +210,15 @@ describe('requests', () => {
     assert.equal(isCloudflareAccountId('../../etc/passwd/0123456789abcdef'), false)
   })
   test('every listing request refuses redirects, whatever fetch it is given', async () => {
-    for (const provider of ['google', 'anthropic', 'openai', 'openrouter'] as const) {
+    for (const provider of [
+      'google',
+      'anthropic',
+      'openai',
+      'openrouter',
+      'deepseek',
+      'qwen',
+      'kimi',
+    ] as const) {
       const { fetch, calls } = fakeFetch(() => json({ data: [], models: [] }))
       await listModels(provider, { apiKey: 'k' }, fetch)
       assert.ok(calls.length > 0)

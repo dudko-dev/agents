@@ -15,6 +15,9 @@ const gn: Catalog = {
   'prov.openai': 'Modelo GPT.',
   'prov.openrouter': 'Peteĩ clave añoite heta empresa modelorã.',
   'prov.cloudflare': 'Modelo Workers AI nde AI Gateway rupive.',
+  'prov.deepseek': 'DeepSeek modelokuéra.',
+  'prov.qwen': 'Qwen modelokuéra, Alibaba Cloud mba’éva.',
+  'prov.kimi': 'Kimi modelokuéra, Moonshot AI mba’éva.',
   'key.title': 'Embojoaju {provider}',
   'key.apiKey': 'API clave',
   'key.getKey': 'Moõpa ikatu rejuhu peteĩ clave',
@@ -26,6 +29,12 @@ const gn: Catalog = {
   'key.note':
     'Ohechajey hag̃ua clave, aplicación ojerure me’ẽhárape imodelokuéra lista. Upéi, clave oñeñongatu ñemihápe ko navegador-pe.',
   'key.required': 'Emyenyhẽ ko campo.',
+  'key.region': 'Tenda',
+  'key.regionHint': 'Peteĩ clave omba’apo pe tenda ojejapo haguépe añoite.',
+  'region.international': 'Tetãnguéra pa’ũ',
+  'region.singapore': 'Tetãnguéra pa’ũ (Singapur)',
+  'region.china': 'China',
+  'region.beijing': 'China (Pekín)',
   'cf.accountId': 'Cuenta ID',
   'cf.gatewayId': 'Gateway ID',
   'cf.apiToken': 'API token',
@@ -37,6 +46,10 @@ const gn: Catalog = {
   'err.unauthorized': 'Me’ẽhára nomoneĩri clave (401). Ehecha rekopiapa entéro.',
   'err.forbidden': 'Clave ndaikatúi oike ko’ápe (403). Ehecha ipermiso.',
   'err.rateLimited': 'Me’ẽhára ndohejái ko’ag̃aite (429): hetaiterei jerure, térã cuota opa.',
+  'err.noBalance':
+    'Me’ẽhára ndoipotái: pe cuenta saldo opáma ({status}). Emoĩve pirapire me’ẽhárape ha eha’ã jey.',
+  'err.contentFilter':
+    'Me’ẽhára filtro ndoipotái ko mba’ejerure ({status}). Ehai ambue hendáicha ha eha’ã jey.',
   'err.notFound': 'Me’ẽhára ndoikuaái ko dirección (404). Ehecha cuenta ha gateway.',
   'err.server': 'Me’ẽhára ombohovái peteĩ jejavýpe ({status}). Eñeha’ã jey sapy’ami rire.',
   'err.network':

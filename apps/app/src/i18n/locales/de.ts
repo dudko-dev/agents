@@ -12,6 +12,9 @@ const de: Catalog = {
   'prov.openai': 'GPT-Modelle.',
   'prov.openrouter': 'Ein Schlüssel für Modelle vieler Firmen.',
   'prov.cloudflare': 'Workers-AI-Modelle über Ihr AI Gateway.',
+  'prov.deepseek': 'DeepSeek-Modelle.',
+  'prov.qwen': 'Qwen-Modelle von Alibaba Cloud.',
+  'prov.kimi': 'Kimi-Modelle von Moonshot AI.',
   'key.title': '{provider} verbinden',
   'key.apiKey': 'API-Schlüssel',
   'key.getKey': 'Woher bekomme ich einen Schlüssel?',
@@ -23,6 +26,12 @@ const de: Catalog = {
   'key.note':
     'Zur Prüfung fragt die App beim Anbieter die Liste seiner Modelle ab. Danach wird der Schlüssel verschlüsselt in diesem Browser gespeichert.',
   'key.required': 'Bitte füllen Sie dieses Feld aus.',
+  'key.region': 'Region',
+  'key.regionHint': 'Ein Schlüssel funktioniert nur in der Region, in der er erstellt wurde.',
+  'region.international': 'International',
+  'region.singapore': 'International (Singapur)',
+  'region.china': 'China',
+  'region.beijing': 'China (Peking)',
   'cf.accountId': 'Konto-ID',
   'cf.gatewayId': 'Gateway-ID',
   'cf.apiToken': 'API-Token',
@@ -36,6 +45,10 @@ const de: Catalog = {
   'err.forbidden': 'Der Schlüssel hat dafür keine Berechtigung (403). Prüfen Sie seine Rechte.',
   'err.rateLimited':
     'Der Anbieter lehnt gerade ab (429): zu viele Anfragen oder das Kontingent ist aufgebraucht.',
+  'err.noBalance':
+    'Der Anbieter hat abgelehnt: Das Guthaben des Kontos ist aufgebraucht ({status}). Laden Sie es beim Anbieter auf und versuchen Sie es erneut.',
+  'err.contentFilter':
+    'Der Inhaltsfilter des Anbieters hat diese Anfrage abgelehnt ({status}). Formulieren Sie sie anders und versuchen Sie es erneut.',
   'err.notFound': 'Der Anbieter kennt diese Adresse nicht (404). Prüfen Sie Konto und Gateway.',
   'err.server':
     'Der Anbieter hat mit einem Fehler geantwortet ({status}). Versuchen Sie es gleich noch einmal.',

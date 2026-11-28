@@ -8,7 +8,7 @@ import { providerMarker, toUserError } from '../src/providers/user-error.ts'
 import { ModelUnavailableError, watchModel } from '../src/models/watch.ts'
 import { pickTiers } from '../src/models/tiers.ts'
 import { describeFailure, failedCallOf, isModelUnavailable } from '../src/providers/unavailable.ts'
-import type { ModelInfo, ProviderId } from '../src/providers/types.ts'
+import { PROVIDER_IDS, type ModelInfo, type ProviderId } from '../src/providers/types.ts'
 
 /**
  * "This model is not available to this key": the provider's error shapes (the documented ones,
@@ -51,7 +51,7 @@ describe('the classifier', () => {
   }
 
   test('every provider has shapes on both sides', () => {
-    for (const p of ['google', 'openai', 'anthropic', 'openrouter', 'cloudflare'] as const) {
+    for (const p of PROVIDER_IDS) {
       assert.ok(
         SHAPES.unavailable.some((s) => s.provider === p),
         `${p} positive`,
@@ -71,7 +71,7 @@ describe('the classifier', () => {
       cause: new TypeError('Failed to fetch'),
       isRetryable: true,
     })
-    for (const p of ['google', 'openai', 'anthropic', 'openrouter', 'cloudflare'] as const) {
+    for (const p of PROVIDER_IDS) {
       assert.equal(isModelUnavailable(p, network), false, p)
       assert.equal(isModelUnavailable(p, new TypeError('Failed to fetch')), false, p)
     }
@@ -81,7 +81,7 @@ describe('the classifier', () => {
     const body = {
       error: { type: 'not_found_error', code: 'model_not_found', status: 'NOT_FOUND' },
     }
-    for (const p of ['google', 'openai', 'anthropic', 'openrouter', 'cloudflare'] as const) {
+    for (const p of PROVIDER_IDS) {
       assert.equal(
         isModelUnavailable(p, apiError({ provider: p, case: '', statusCode: 401, body })),
         false,

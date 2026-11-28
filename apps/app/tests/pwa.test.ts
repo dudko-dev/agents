@@ -24,6 +24,9 @@ describe('the service worker never caches what is not the app', () => {
       'https://api.openai.com/v1/responses',
       'https://openrouter.ai/api/v1/chat/completions',
       'https://gateway.ai.cloudflare.com/v1/acc/default/compat/chat/completions',
+      'https://api.deepseek.com/chat/completions',
+      'https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions',
+      'https://api.moonshot.ai/v1/chat/completions',
       'https://cdn.jsdelivr.net/npm/x.js',
       // Another origin whose path looks like the app's is still another origin.
       'https://example.com/app/',

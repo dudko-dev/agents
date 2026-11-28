@@ -179,6 +179,71 @@
       "case": "404 for the model",
       "statusCode": 404,
       "body": { "error": { "message": "model not found", "type": "invalid_request_error" } }
+    },
+    {
+      "provider": "deepseek",
+      "case": "400 Model Not Exist (not in the docs' error table: the API's answer to an unknown model)",
+      "statusCode": 400,
+      "body": {
+        "error": {
+          "message": "Model Not Exist",
+          "type": "invalid_request_error",
+          "param": null,
+          "code": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "provider": "qwen",
+      "case": "404 model_not_found",
+      "statusCode": 404,
+      "body": {
+        "error": {
+          "message": "The model `qwen9-max` does not exist or you do not have access to it.",
+          "type": "invalid_request_error",
+          "param": null,
+          "code": "model_not_found"
+        },
+        "request_id": "00000000-0000-0000-0000-000000000000"
+      }
+    },
+    {
+      "provider": "qwen",
+      "case": "403 Model.AccessDenied (a sub-workspace key without the model)",
+      "statusCode": 403,
+      "body": {
+        "error": {
+          "message": "Model access denied.",
+          "type": "Model.AccessDenied",
+          "param": null,
+          "code": "Model.AccessDenied"
+        },
+        "request_id": "00000000-0000-0000-0000-000000000000"
+      }
+    },
+    {
+      "provider": "qwen",
+      "case": "403 AllocationQuota.FreeTierOnly (the model's free quota is used up and only it is allowed)",
+      "statusCode": 403,
+      "body": {
+        "error": {
+          "message": "The free tier of the model has been exhausted. If you wish to continue access the model on a paid basis, please disable the \"use free tier only\" mode in the management console.",
+          "type": "AllocationQuota.FreeTierOnly",
+          "param": null,
+          "code": "AllocationQuota.FreeTierOnly"
+        }
+      }
+    },
+    {
+      "provider": "kimi",
+      "case": "404 resource_not_found_error",
+      "statusCode": 404,
+      "body": {
+        "error": {
+          "type": "resource_not_found_error",
+          "message": "Model not found, or this account does not have permission to access the model"
+        }
+      }
     }
   ],
   "other": [
@@ -394,6 +459,174 @@
         "success": false,
         "errors": [{ "code": 3040, "message": "Capacity temporarily exceeded" }]
       }
+    },
+    {
+      "provider": "deepseek",
+      "case": "402 Insufficient Balance",
+      "statusCode": 402,
+      "body": {
+        "error": {
+          "message": "Insufficient Balance",
+          "type": "unknown_error",
+          "param": null,
+          "code": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "provider": "deepseek",
+      "case": "429 Rate Limit Reached",
+      "statusCode": 429,
+      "body": {
+        "error": {
+          "message": "Rate Limit Reached",
+          "type": "rate_limit_error",
+          "param": null,
+          "code": "rate_limit_exceeded"
+        }
+      }
+    },
+    {
+      "provider": "deepseek",
+      "case": "400 Invalid Format (another bad request)",
+      "statusCode": 400,
+      "body": {
+        "error": {
+          "message": "Failed to deserialize the JSON body into the target type: model: unknown field",
+          "type": "invalid_request_error",
+          "param": null,
+          "code": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "provider": "deepseek",
+      "case": "503 Server Overloaded",
+      "statusCode": 503,
+      "body": {
+        "error": {
+          "message": "Service is too busy.",
+          "type": "service_unavailable_error",
+          "param": null,
+          "code": "service_unavailable_error"
+        }
+      }
+    },
+    {
+      "provider": "qwen",
+      "case": "400 Arrearage (the account is overdue)",
+      "statusCode": 400,
+      "body": {
+        "error": {
+          "message": "Access denied, please make sure your account is in good standing.",
+          "type": "Arrearage",
+          "param": null,
+          "code": "Arrearage"
+        },
+        "request_id": "00000000-0000-0000-0000-000000000000"
+      }
+    },
+    {
+      "provider": "qwen",
+      "case": "429 insufficient_quota (tokens per minute)",
+      "statusCode": 429,
+      "body": {
+        "error": {
+          "message": "You exceeded your current quota, please check your plan and billing details.",
+          "type": "insufficient_quota",
+          "param": null,
+          "code": "insufficient_quota"
+        }
+      }
+    },
+    {
+      "provider": "qwen",
+      "case": "400 data_inspection_failed (the content filter)",
+      "statusCode": 400,
+      "body": {
+        "error": {
+          "message": "Input data may contain inappropriate content.",
+          "type": "data_inspection_failed",
+          "param": null,
+          "code": "data_inspection_failed"
+        }
+      }
+    },
+    {
+      "provider": "qwen",
+      "case": "403 AccessDenied.Unpurchased (Model Studio is not activated: the account, not one model)",
+      "statusCode": 403,
+      "body": {
+        "error": {
+          "message": "Access to model denied. Please make sure you are eligible for using the model.",
+          "type": "AccessDenied.Unpurchased",
+          "param": null,
+          "code": "AccessDenied.Unpurchased"
+        }
+      }
+    },
+    {
+      "provider": "qwen",
+      "case": "404 with another code (a wrong path)",
+      "statusCode": 404,
+      "body": {
+        "error": {
+          "message": "Not found.",
+          "type": "invalid_request_error",
+          "param": null,
+          "code": "NotFound"
+        }
+      }
+    },
+    {
+      "provider": "kimi",
+      "case": "429 exceeded_current_quota_error (the balance)",
+      "statusCode": 429,
+      "body": {
+        "error": {
+          "type": "exceeded_current_quota_error",
+          "message": "Account balance is insufficient or the account has been disabled"
+        }
+      }
+    },
+    {
+      "provider": "kimi",
+      "case": "429 rate_limit_reached_error",
+      "statusCode": 429,
+      "body": {
+        "error": {
+          "type": "rate_limit_reached_error",
+          "message": "Organization-level RPM limit reached"
+        }
+      }
+    },
+    {
+      "provider": "kimi",
+      "case": "400 content_filter",
+      "statusCode": 400,
+      "body": {
+        "error": {
+          "type": "content_filter",
+          "message": "The request was rejected because it was considered high risk"
+        }
+      }
+    },
+    {
+      "provider": "kimi",
+      "case": "403 permission_denied_error (the API or the IP, not the model)",
+      "statusCode": 403,
+      "body": {
+        "error": {
+          "type": "permission_denied_error",
+          "message": "The API you are accessing is not open"
+        }
+      }
+    },
+    {
+      "provider": "kimi",
+      "case": "404 without the type (a wrong path)",
+      "statusCode": 404,
+      "body": { "error": { "type": "invalid_request_error", "message": "not found" } }
     }
   ]
 }

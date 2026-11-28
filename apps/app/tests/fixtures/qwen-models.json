@@ -1,0 +1,176 @@
+{
+  "_note": "ASSUMED shape of GET https://dashscope-intl.aliyuncs.com/compatible-mode/v1/models (Alibaba Cloud Model Studio, OpenAI-compatible mode). The endpoint answers (401 without a key, in OpenAI's error shape) but its response is not in the vendor's docs, so this is OpenAI's list shape: ids only. The ids are the ones the docs list (alibabacloud.com/help/en/model-studio: 'Recommended models', 'Text Generation and Visual Understanding', read 2026-11-28). Not a response of a real key.",
+  "object": "list",
+  "data": [
+    {
+      "id": "qwen4-max",
+      "object": "model",
+      "owned_by": "system"
+    },
+    {
+      "id": "qwen3.8-max",
+      "object": "model",
+      "owned_by": "system"
+    },
+    {
+      "id": "qwen3.7-max",
+      "object": "model",
+      "owned_by": "system"
+    },
+    {
+      "id": "qwen3.7-plus",
+      "object": "model",
+      "owned_by": "system"
+    },
+    {
+      "id": "qwen3.6-plus",
+      "object": "model",
+      "owned_by": "system"
+    },
+    {
+      "id": "qwen3.5-plus",
+      "object": "model",
+      "owned_by": "system"
+    },
+    {
+      "id": "qwen3.8-flash",
+      "object": "model",
+      "owned_by": "system"
+    },
+    {
+      "id": "qwen3.7-flash",
+      "object": "model",
+      "owned_by": "system"
+    },
+    {
+      "id": "qwen3.6-flash",
+      "object": "model",
+      "owned_by": "system"
+    },
+    {
+      "id": "qwen3.5-flash",
+      "object": "model",
+      "owned_by": "system"
+    },
+    {
+      "id": "qwen-max",
+      "object": "model",
+      "owned_by": "system"
+    },
+    {
+      "id": "qwen-plus",
+      "object": "model",
+      "owned_by": "system"
+    },
+    {
+      "id": "qwen-flash",
+      "object": "model",
+      "owned_by": "system"
+    },
+    {
+      "id": "qwen3-coder-flash",
+      "object": "model",
+      "owned_by": "system"
+    },
+    {
+      "id": "qwen3.5-27b",
+      "object": "model",
+      "owned_by": "system"
+    },
+    {
+      "id": "qwen-mt-plus",
+      "object": "model",
+      "owned_by": "system"
+    },
+    {
+      "id": "qwen-mt-flash",
+      "object": "model",
+      "owned_by": "system"
+    },
+    {
+      "id": "qwen-long",
+      "object": "model",
+      "owned_by": "system"
+    },
+    {
+      "id": "qwen-plus-character",
+      "object": "model",
+      "owned_by": "system"
+    },
+    {
+      "id": "qwen3.8-omni-flash",
+      "object": "model",
+      "owned_by": "system"
+    },
+    {
+      "id": "qwen3.5-omni-plus",
+      "object": "model",
+      "owned_by": "system"
+    },
+    {
+      "id": "qwen-image-3.0-pro",
+      "object": "model",
+      "owned_by": "system"
+    },
+    {
+      "id": "wan3.0-video",
+      "object": "model",
+      "owned_by": "system"
+    },
+    {
+      "id": "text-embedding-v4",
+      "object": "model",
+      "owned_by": "system"
+    },
+    {
+      "id": "qwen3.7-text-embedding",
+      "object": "model",
+      "owned_by": "system"
+    },
+    {
+      "id": "qwen3-rerank",
+      "object": "model",
+      "owned_by": "system"
+    },
+    {
+      "id": "qwen-audio-3.1-tts-plus",
+      "object": "model",
+      "owned_by": "system"
+    },
+    {
+      "id": "decision-model",
+      "object": "model",
+      "owned_by": "system"
+    },
+    {
+      "id": "deepseek-v4-pro-0813",
+      "object": "model",
+      "owned_by": "system"
+    },
+    {
+      "id": "deepseek-v4.1-flash-1017",
+      "object": "model",
+      "owned_by": "system"
+    },
+    {
+      "id": "glm-5.3",
+      "object": "model",
+      "owned_by": "system"
+    },
+    {
+      "id": "kimi-k3.1-pro",
+      "object": "model",
+      "owned_by": "system"
+    },
+    {
+      "id": "kimi-k3",
+      "object": "model",
+      "owned_by": "system"
+    },
+    {
+      "id": "MiniMax-M2.5",
+      "object": "model",
+      "owned_by": "system"
+    }
+  ]
+}

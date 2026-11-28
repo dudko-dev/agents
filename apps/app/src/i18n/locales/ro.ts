@@ -12,6 +12,9 @@ const ro: Catalog = {
   'prov.openai': 'Modele GPT.',
   'prov.openrouter': 'O singură cheie pentru modelele multor companii.',
   'prov.cloudflare': 'Modele Workers AI prin AI Gateway-ul dumneavoastră.',
+  'prov.deepseek': 'Modele DeepSeek.',
+  'prov.qwen': 'Modele Qwen de la Alibaba Cloud.',
+  'prov.kimi': 'Modele Kimi de la Moonshot AI.',
   'key.title': 'Conectare: {provider}',
   'key.apiKey': 'Cheie API',
   'key.getKey': 'De unde obțineți o cheie',
@@ -23,6 +26,12 @@ const ro: Catalog = {
   'key.note':
     'Pentru a verifica cheia, aplicația cere furnizorului lista de modele. Apoi cheia este păstrată criptat în acest browser.',
   'key.required': 'Completați acest câmp.',
+  'key.region': 'Regiune',
+  'key.regionHint': 'O cheie funcționează doar în regiunea în care a fost creată.',
+  'region.international': 'Internațional',
+  'region.singapore': 'Internațional (Singapore)',
+  'region.china': 'China',
+  'region.beijing': 'China (Beijing)',
   'cf.accountId': 'ID cont',
   'cf.gatewayId': 'ID gateway',
   'cf.apiToken': 'Token API',
@@ -35,6 +44,10 @@ const ro: Catalog = {
     'Furnizorul nu a acceptat cheia (401). Verificați dacă a fost copiată întreagă.',
   'err.forbidden': 'Cheia nu are acces la aceasta (403). Verificați-i permisiunile.',
   'err.rateLimited': 'Furnizorul refuză deocamdată (429): prea multe cereri sau cota s-a epuizat.',
+  'err.noBalance':
+    'Furnizorul a refuzat: soldul contului s-a epuizat ({status}). Reîncărcați-l la furnizor și încercați din nou.',
+  'err.contentFilter':
+    'Filtrul de conținut al furnizorului a refuzat această cerere ({status}). Reformulați-o și încercați din nou.',
   'err.notFound': 'Furnizorul nu cunoaște această adresă (404). Verificați contul și gateway-ul.',
   'err.server': 'Furnizorul a răspuns cu o eroare ({status}). Încercați din nou puțin mai târziu.',
   'err.network':

@@ -12,6 +12,9 @@ const sv: Catalog = {
   'prov.openai': 'GPT-modeller.',
   'prov.openrouter': 'En nyckel till modeller från många företag.',
   'prov.cloudflare': 'Workers AI-modeller via din AI Gateway.',
+  'prov.deepseek': 'DeepSeek-modeller.',
+  'prov.qwen': 'Qwen-modeller från Alibaba Cloud.',
+  'prov.kimi': 'Kimi-modeller från Moonshot AI.',
   'key.title': 'Anslut {provider}',
   'key.apiKey': 'API-nyckel',
   'key.getKey': 'Var du får en nyckel',
@@ -23,6 +26,12 @@ const sv: Catalog = {
   'key.note':
     'För att kontrollera nyckeln ber appen leverantören om listan med modeller. Sedan sparas nyckeln krypterad i den här webbläsaren.',
   'key.required': 'Fyll i det här fältet.',
+  'key.region': 'Region',
+  'key.regionHint': 'En nyckel fungerar bara i den region där den skapades.',
+  'region.international': 'Internationell',
+  'region.singapore': 'Internationell (Singapore)',
+  'region.china': 'Kina',
+  'region.beijing': 'Kina (Peking)',
   'cf.accountId': 'Konto-id',
   'cf.gatewayId': 'Gateway-id',
   'cf.apiToken': 'API-token',
@@ -36,6 +45,10 @@ const sv: Catalog = {
   'err.forbidden': 'Nyckeln har inte åtkomst till detta (403). Kontrollera dess behörigheter.',
   'err.rateLimited':
     'Leverantören nekar just nu (429): för många förfrågningar eller slut på kvoten.',
+  'err.noBalance':
+    'Leverantören nekade: kontots saldo är slut ({status}). Fyll på hos leverantören och försök igen.',
+  'err.contentFilter':
+    'Leverantörens innehållsfilter nekade den här begäran ({status}). Formulera om den och försök igen.',
   'err.notFound': 'Leverantören känner inte till adressen (404). Kontrollera kontot och gatewayen.',
   'err.server': 'Leverantören svarade med ett fel ({status}). Försök igen om en stund.',
   'err.network':

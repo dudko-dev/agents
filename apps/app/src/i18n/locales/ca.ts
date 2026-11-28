@@ -12,6 +12,9 @@ const ca: Catalog = {
   'prov.openai': 'Models GPT.',
   'prov.openrouter': 'Una sola clau per a models de moltes empreses.',
   'prov.cloudflare': 'Models de Workers AI a través del teu AI Gateway.',
+  'prov.deepseek': 'Models DeepSeek.',
+  'prov.qwen': "Models Qwen d'Alibaba Cloud.",
+  'prov.kimi': 'Models Kimi de Moonshot AI.',
   'key.title': 'Connecta {provider}',
   'key.apiKey': 'Clau d’API',
   'key.getKey': 'On aconseguir una clau',
@@ -23,6 +26,12 @@ const ca: Catalog = {
   'key.note':
     'Per comprovar la clau, l’aplicació demana al proveïdor la llista de models. Després, la clau es desa xifrada en aquest navegador.',
   'key.required': 'Omple aquest camp.',
+  'key.region': 'Regió',
+  'key.regionHint': "Una clau només funciona a la regió on s'ha creat.",
+  'region.international': 'Internacional',
+  'region.singapore': 'Internacional (Singapur)',
+  'region.china': 'Xina',
+  'region.beijing': 'Xina (Pequín)',
   'cf.accountId': 'ID del compte',
   'cf.gatewayId': 'ID de la passarel·la',
   'cf.apiToken': 'Testimoni d’API',
@@ -36,6 +45,10 @@ const ca: Catalog = {
   'err.forbidden': 'La clau no hi té accés (403). Revisa’n els permisos.',
   'err.rateLimited':
     'De moment el proveïdor ho rebutja (429): massa sol·licituds o quota esgotada.',
+  'err.noBalance':
+    "El proveïdor s'hi ha negat: el saldo del compte s'ha esgotat ({status}). Recarregueu-lo al proveïdor i torneu-ho a provar.",
+  'err.contentFilter':
+    "El filtre de contingut del proveïdor ha rebutjat aquesta petició ({status}). Formuleu-la d'una altra manera i torneu-ho a provar.",
   'err.notFound': 'El proveïdor no coneix aquesta adreça (404). Revisa el compte i la passarel·la.',
   'err.server':
     'El proveïdor ha respost amb un error ({status}). Torna-ho a provar d’aquí a una estona.',

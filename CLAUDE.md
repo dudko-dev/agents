@@ -14,8 +14,9 @@ private apps and private examples (with their shared package):
   pages: the demo (`/demo/`) and the pipeline editor (`/pipeline/`).
 - `apps/app` — `app` (private, never published): the everyday agent at https://agent.dudko.dev/app/,
   a Vite + React PWA on the React package and the core. Bring-your-own-key (Google, Anthropic,
-  OpenAI, OpenRouter, Cloudflare AI Gateway), every call straight from the browser - no relay or
-  proxy of any kind; keys in the core's encrypted vault; three model tiers picked from the
+  OpenAI, OpenRouter, Cloudflare AI Gateway, DeepSeek, Qwen on Alibaba Cloud Model Studio, Kimi
+  on Moonshot AI - the last two with a region choice), every call straight from the browser - no
+  relay or proxy of any kind; keys in the core's encrypted vault; three model tiers picked from the
   provider's own listing; `run_js` and read-only SQLite (`run_sql`) for computing; a workspace of
   files in the browser (attachments, PDF → Markdown and raster → SVG in Web Workers, CSV / JSON
   into SQL), images read by the chat model and made by an image model (`generate_image`); 33 UI

@@ -7,7 +7,7 @@ import {
 import type { MediaImageModel } from '@dudko.dev/agent-web'
 import type { ProviderId } from '../providers/types.ts'
 import { describeFailure, isModelUnavailable } from '../providers/unavailable.ts'
-import { providerMarker } from '../providers/user-error.ts'
+import { isOutOfBalance, providerMarker } from '../providers/user-error.ts'
 
 /**
  * A model call the provider answered "not available to this key". Thrown in place of the SDK's
@@ -73,7 +73,8 @@ export const watchModel = (
         url: err.url,
         requestBodyValues: {},
         ...(err.statusCode !== undefined ? { statusCode: err.statusCode } : {}),
-        isRetryable: err.isRetryable,
+        // An empty balance is not asked again (Kimi says it with a 429, which the SDK would retry).
+        isRetryable: err.isRetryable && !isOutOfBalance(provider, err),
       })
     }
     return err

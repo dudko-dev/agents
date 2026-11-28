@@ -17,9 +17,15 @@ importers:
       '@ai-sdk/anthropic':
         specifier: ^4.0.111
         version: 4.0.111(zod@4.6.7)
+      '@ai-sdk/deepseek':
+        specifier: ^3.0.91
+        version: 3.0.91(zod@4.6.7)
       '@ai-sdk/google':
         specifier: ^4.0.128
         version: 4.0.128(zod@4.6.7)
+      '@ai-sdk/moonshotai':
+        specifier: ^3.0.97
+        version: 3.0.97(zod@4.6.7)
       '@ai-sdk/openai':
         specifier: ^4.0.125
         version: 4.0.125(zod@4.6.7)

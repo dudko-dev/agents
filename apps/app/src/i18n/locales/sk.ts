@@ -12,6 +12,9 @@ const sk: Catalog = {
   'prov.openai': 'Modely GPT.',
   'prov.openrouter': 'Jeden kľúč k modelom mnohých firiem.',
   'prov.cloudflare': 'Modely Workers AI cez vašu AI Gateway.',
+  'prov.deepseek': 'Modely DeepSeek.',
+  'prov.qwen': 'Modely Qwen od Alibaba Cloud.',
+  'prov.kimi': 'Modely Kimi od Moonshot AI.',
   'key.title': 'Pripojiť: {provider}',
   'key.apiKey': 'Kľúč API',
   'key.getKey': 'Kde získať kľúč',
@@ -23,6 +26,12 @@ const sk: Catalog = {
   'key.note':
     'Aplikácia overí kľúč tak, že si od poskytovateľa vyžiada zoznam modelov. Potom kľúč zašifrovane uloží v tomto prehliadači.',
   'key.required': 'Vyplňte toto pole.',
+  'key.region': 'Región',
+  'key.regionHint': 'Kľúč funguje len v regióne, v ktorom bol vytvorený.',
+  'region.international': 'Medzinárodný',
+  'region.singapore': 'Medzinárodný (Singapur)',
+  'region.china': 'Čína',
+  'region.beijing': 'Čína (Peking)',
   'cf.accountId': 'ID účtu',
   'cf.gatewayId': 'ID brány',
   'cf.apiToken': 'Token API',
@@ -35,6 +44,10 @@ const sk: Catalog = {
   'err.forbidden': 'Kľúč k tomu nemá prístup (403). Skontrolujte jeho oprávnenia.',
   'err.rateLimited':
     'Poskytovateľ zatiaľ odmieta (429): priveľa požiadaviek alebo vyčerpaná kvóta.',
+  'err.noBalance':
+    'Poskytovateľ odmietol: zostatok účtu je vyčerpaný ({status}). Dobite ho u poskytovateľa a skúste to znova.',
+  'err.contentFilter':
+    'Filter obsahu poskytovateľa túto požiadavku odmietol ({status}). Formulujte ju inak a skúste to znova.',
   'err.notFound': 'Poskytovateľ túto adresu nepozná (404). Skontrolujte účet a bránu.',
   'err.server': 'Poskytovateľ odpovedal chybou ({status}). Skúste to o chvíľu znova.',
   'err.network':
