@@ -4,7 +4,7 @@
 // of sharedLimits (limiter.ts).
 import { DurableObject } from 'cloudflare:workers'
 import type { Env } from './env-types.ts'
-import { SessionHost, type InstanceStatus } from './host.ts'
+import { RPC_METHODS, SessionHost, type InstanceStatus, type RpcMethod } from './host.ts'
 import { instanceIdOf } from './ids.ts'
 import { takeBucket, type BucketDecision, type IBucketConfig } from './limiter.ts'
 import { apiOf, logOf, runtimeOf } from './runtime.ts'
@@ -49,8 +49,9 @@ const statusOf = async (env: Env, kind: WorkflowKind, id: string): Promise<Insta
   return { status: s.status, ...(s.error ? { error: { message: s.error.message } } : {}) }
 }
 
-// The host's RPC surface, for the stubs' types (the gateway's and the steps' calls).
-type HostMethods = Omit<SessionHost, 'core' | 'hub' | 'fetch' | 'alarm' | 'drain' | 'watchdog'>
+// The host's RPC surface, for the stubs' types (the gateway's and the steps' calls): exactly the
+// allowlist (host.ts' RPC_METHODS).
+type HostMethods = Pick<SessionHost, RpcMethod>
 
 export class SessionDO extends DurableObject<Env> {
   private readonly host: SessionHost
@@ -71,7 +72,15 @@ export class SessionDO extends DurableObject<Env> {
       api: () => apiOf(env),
       log: logOf(env),
       waitUntil: (p) => ctx.waitUntil(p),
+      retentionMs: runtimeOf(env).retentionMs,
+      deleteAll: async () => {
+        await ctx.storage.deleteAlarm()
+        await ctx.storage.deleteAll()
+      },
     })
+    // An outbox the object left with effects and no alarm (it died between a transition and its
+    // alarm, or ran an older version) gets one before the object takes a call.
+    void ctx.blockConcurrencyWhile(() => this.host.recover())
   }
 
   override fetch(request: Request): Promise<Response> {
@@ -85,14 +94,10 @@ export class SessionDO extends DurableObject<Env> {
 
 export interface SessionDO extends HostMethods {}
 
-// Every public method of the host is a method of the object - on its prototype, which is what
-// workerd exposes over RPC.
-const INTERNAL = new Set(['constructor', 'settle', 'stopping', 'drainOnce', 'schedule'])
-for (const name of Object.getOwnPropertyNames(SessionHost.prototype)) {
-  const own = Object.getOwnPropertyDescriptor(SessionHost.prototype, name)
-  if (INTERNAL.has(name) || typeof own?.value !== 'function' || name in SessionDO.prototype) {
-    continue
-  }
+// The methods of the allowlist - and only those - are methods of the object, on its prototype
+// (what workerd exposes over RPC). Anything else of the host (its drain, its watchdog, its
+// internals) is not reachable through a stub.
+for (const name of RPC_METHODS) {
   Object.defineProperty(SessionDO.prototype, name, {
     value: function (
       this: { host: Record<string, (...args: unknown[]) => unknown> },
@@ -107,9 +112,5 @@ for (const name of Object.getOwnPropertyNames(SessionHost.prototype)) {
 export class LimiterDO extends DurableObject<Env> {
   take(bucket: string, cost: number, cfg: IBucketConfig): BucketDecision {
     return takeBucket(this.ctx.storage.sql as unknown as ISql, bucket, cost, cfg, Date.now())
-  }
-
-  ping(): string {
-    return 'ok'
   }
 }

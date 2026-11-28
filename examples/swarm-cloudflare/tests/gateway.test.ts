@@ -6,7 +6,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { silentLogger, type IApiConfig } from 'swarm-shared'
-import { createDurableBackend, type IBackendPorts } from '../src/backend.ts'
+import {
+  createDurableBackend,
+  READY_MISCONFIGURED,
+  readinessOf,
+  type IBackendPorts,
+} from '../src/backend.ts'
 import { createWorkerGateway } from '../src/gateway.ts'
 import { SessionHost } from '../src/host.ts'
 import { memoryStorage } from './helpers/sqlite.ts'
@@ -43,7 +48,7 @@ const fakePorts = (session: Partial<ReturnType<IBackendPorts['session']>> = {}) 
         ...session,
       } as ReturnType<IBackendPorts['session']>
     },
-    ping: async () => 'ok',
+    ready: () => {},
   }
   return { ports, seen }
 }
@@ -212,11 +217,42 @@ test("the object's answers become the API's errors: 404, 409, a child that is ov
   assert.match(((await c.json()) as { error: { message: string } }).error.message, /nothing waits/)
 })
 
-test('readyz asks the backend (a limiter object answers)', async () => {
+test('readyz touches no object, and says nothing of the configuration but one word', async () => {
   const g = gateway()
   const r = await g.fetch('/readyz')
   assert.equal(r.status, 200)
   assert.deepEqual(await r.json(), { status: 'ready', checks: { events: 'ok', backend: 'ok' } })
+  assert.deepEqual(g.seen, [], 'no session object was asked')
+
+  // A malformed secret: its text is in the log, never in the answer.
+  const logged: string[] = []
+  const { ports } = fakePorts()
+  const leaky = createWorkerGateway({
+    config: config(),
+    backend: createDurableBackend(
+      {
+        ...ports,
+        ready: readinessOf(
+          () => {
+            throw new Error('MCP_SERVERS is not JSON, got: {"x":{"headers":{"k":"s3cret-value')
+          },
+          { error: (m, f) => logged.push(`${m} ${JSON.stringify(f)}`) },
+        ),
+      },
+      OPTIONS,
+    ),
+    forward: async () => new Response(null),
+    log: silentLogger,
+  })
+  const bad = await leaky.fetch(new Request('http://x/readyz'))
+  assert.equal(bad.status, 503)
+  const body = await bad.text()
+  assert.doesNotMatch(body, /s3cret|MCP_SERVERS|got:/)
+  assert.deepEqual(JSON.parse(body), {
+    status: 'not ready',
+    checks: { events: 'ok', backend: READY_MISCONFIGURED },
+  })
+  assert.match(logged.join('\n'), /MCP_SERVERS is not JSON/)
 })
 
 // --- the session object's own streams -----------------------------------------------------------

@@ -236,13 +236,17 @@ test('an attempt the engine gave up on BEFORE its first snapshot is superseded: 
     const r2 = latestRunOfTurn(sqlOf(t), 's1', 1)!
     assert.equal(r2.runNo, 2)
     assert.equal(writes('epsilon'), 1)
-    // The late attempt wakes: its first write is refused, it stops before any tool call runs.
+    // The late attempt wakes: its first write is refused (or its first event batch answers stop:
+    // the phase it runs is over), it stops before any tool call runs.
     const late = await zombie
-    assert.ok('err' in late, 'the superseded attempt failed')
-    assert.match(
-      String((late.err as Error).message),
-      /may not append|lost the run|left this attempt/,
-    )
+    if ('err' in late) {
+      assert.match(
+        String((late.err as Error).message),
+        /may not append|lost the run|left this attempt/,
+      )
+    } else {
+      assert.deepEqual(late.ok, { status: 'completed' }, 'it reports nothing of its own')
+    }
     assert.equal(writes('epsilon'), 1, 'the superseded attempt wrote nothing')
     assert.equal(loadRun(sqlOf(t), r1.runId), null, 'it put nothing on record')
     const v = t.host.view()

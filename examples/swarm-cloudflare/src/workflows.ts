@@ -94,19 +94,29 @@ const guard = async <T>(fn: () => Promise<T>): Promise<T> => {
   }
 }
 
-const waitResume = async (step: WorkflowStep, k: number): Promise<{ stop?: boolean }> => {
+// One wait for an event of `type`, as long as it takes: a round that times out is taken again under
+// the next name (`<name>.<round>`) - names a replay makes in the same order, since a round's
+// timeout is a cached result too.
+export const waitLong = async <T>(
+  step: Pick<WorkflowStep, 'waitForEvent'>,
+  name: string,
+  type: string,
+): Promise<T | undefined> => {
   for (let round = 0; ; round++) {
     try {
-      const event = await step.waitForEvent<{ stop?: boolean }>(`resume ${k}.${round}`, {
-        type: resumeEventOf(k),
+      const event = await step.waitForEvent<Record<string, string>>(`${name}.${round}`, {
+        type,
         timeout: WAIT_TIMEOUT,
       })
-      return event.payload ?? {}
+      return event.payload as unknown as T | undefined
     } catch (err) {
       if (round + 1 >= WAIT_ROUNDS) throw err
     }
   }
 }
+
+const waitResume = async (step: WorkflowStep, k: number): Promise<{ stop?: boolean }> =>
+  (await waitLong<{ stop?: boolean }>(step, `resume ${k}`, resumeEventOf(k))) ?? {}
 
 export class TurnWorkflow extends WorkflowEntrypoint<Env, ITurnParams> {
   override async run(event: Readonly<WorkflowEvent<ITurnParams>>, step: WorkflowStep) {
@@ -178,7 +188,7 @@ interface ISettled {
 
 // One pipeline call: examples/swarm's `pipeline` workflow. The engine is deterministic by
 // contract, and everything it is told arrives through named steps in one order - the visits'
-// outcomes one `settled <n>` wait after the other, in the order they came (whatever order a replay
+// outcomes one `settled <n>` wait after the other (each taken in rounds: `settled <n>.<round>`), in the order they came (whatever order a replay
 // would have resolved them in otherwise) - so a replay makes the same calls, emits the same events
 // and starts the same visits (each start is a step named by its node and visit: once). The
 // engine's events go to the pipeline's own stream through one write at a time, numbered from 1;
@@ -246,12 +256,10 @@ export class PipelineWorkflow extends WorkflowEntrypoint<Env, IChildParams> {
     const pump = (): void => {
       pumping ??= (async () => {
         while (waiting.size) {
-          const ev = await step.waitForEvent<ISettled>(`settled ${n}`, {
-            type: SETTLED_EVENT,
-            timeout: WAIT_TIMEOUT,
-          })
+          // No 30-day cliff: a graph that waits longer (a node parked on a person) waits on.
+          const payload = await waitLong<ISettled>(step, `settled ${n}`, SETTLED_EVENT)
           n += 1
-          const s = ev.payload ?? {}
+          const s = payload ?? {}
           if (s.stop) {
             stopped = true
             latch.abort()

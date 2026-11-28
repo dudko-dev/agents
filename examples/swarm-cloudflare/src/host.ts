@@ -7,13 +7,23 @@
 //   - the outbox: the effects a transition decided (start a Workflow instance, send one an event),
 //     made after its transaction, in the order they were decided, one at a time; the first that
 //     fails stops the drain (a later one never overtakes it) and is retried with backoff from the
-//     alarm; one that keeps failing is given up, with a log;
+//     alarm - which is set in the same turn as the transaction, so an object that dies before its
+//     drain still makes them. An EVENT is never given up (a lost `resume-k` or `settled` would
+//     leave its instance waiting forever and the session "running"): it is retried at the capped
+//     backoff until it is delivered - or its instance is over (complete, errored, terminated,
+//     gone), when there is nothing left to tell. A START that keeps failing is given up after
+//     OUTBOX_MAX_ATTEMPTS and its turn or child FAILS (what Temporal does with a child workflow it
+//     cannot start): the session goes on, the client sees why;
 //   - the idle timer: the session ends after SESSION_IDLE_TIMEOUT_MS without work (session.ts);
+//   - retention: SESSION_RETENTION_DAYS after a session ended, its storage is deleted
+//     (`deleteAll`): its id then answers 404, like an id never used;
 //   - the watchdog: a turn or a child the object still counts as working whose Workflow instance
 //     errored, was terminated or completed without its outcome reaching the object is failed - what
 //     Temporal tells a workflow about an activity it gave up on, said here by asking the instance.
-//     One whose step has gone silent (no heartbeat, no event for three lease TTLs) while the
-//     instance still says it runs is NUDGED: sent an event nothing waits for (`NUDGE_EVENT`), which
+//     It runs at an absolute deadline (stored), every watchdogMsOf(TTL) - a chatty client does not
+//     postpone it. One whose step has gone silent (no heartbeat, no event for three lease TTLs)
+//     while the instance says it is WAITING although the object resumed it (phase k > 0) is sent
+//     its `resume-k` again; one the instance still says runs is NUDGED: sent an event nothing waits for (`NUDGE_EVENT`), which
 //     wakes an engine that lost the process its step ran in. Cloudflare's own engine restarts such
 //     a step by itself, and a nudge is then a no-op; Miniflare's (`wrangler dev`) resumes an
 //     instance only when something sends it an event - a dev server killed mid-step would wait
@@ -39,6 +49,7 @@ import {
 } from 'swarm-shared'
 import { createEventHub, type IEventHub } from './feed.ts'
 import {
+  resumeEventOf,
   SessionCore,
   turnInstanceOf,
   type ChildOutcome,
@@ -49,12 +60,13 @@ import {
   type WorkflowKind,
 } from './session.ts'
 import type { ISql, IStorage } from './sql.ts'
-import type { StopScope } from './steps.ts'
+import type { IBatchLease, StopScope } from './steps.ts'
 import {
   appendJournal,
   bindRun,
   eventsAfter,
   fenceRun,
+  getMeta,
   latestRunOfTurn,
   leaseAcquire,
   leaseRelease,
@@ -62,6 +74,7 @@ import {
   loadJournal,
   loadRun,
   nextAttemptBase,
+  setMeta,
   supersedeRun,
   writeSnapshot,
   type IEventRow,
@@ -74,8 +87,56 @@ import {
 export const watchdogMsOf = (leaseTtlMs: number): number => Math.max(5000, 4 * leaseTtlMs)
 // What wakes an instance whose step went silent (nothing waits for it).
 export const NUDGE_EVENT = 'nudge'
-// How many times an effect is tried before it is given up.
+// How many times a start is tried before it is given up (and its turn or child failed). An event
+// is never given up; it is retried at OUTBOX_MAX_BACKOFF_MS.
 export const OUTBOX_MAX_ATTEMPTS = 12
+export const OUTBOX_MAX_BACKOFF_MS = 60_000
+// Set with every transition that leaves an effect: the alarm that makes it if the drain after the
+// transaction never runs (the object died in between). The drain, when it runs, moves it.
+export const OUTBOX_GRACE_MS = 2000
+
+// Instance states with nothing left to tell.
+const FINAL = new Set(['complete', 'errored', 'terminated'])
+
+// Every method of the host the Worker and the steps call over RPC - and nothing else: an
+// allowlist, so a method added to the host is private until it is named here (durable.ts).
+export const RPC_METHODS = [
+  // the gateway (backend.ts)
+  'exists',
+  'create',
+  'message',
+  'answer',
+  'answerChild',
+  'stop',
+  'view',
+  'parkedItem',
+  'calls',
+  // a step (steps.ts: ISessionPort)
+  'started',
+  'appendEvents',
+  'bindRun',
+  'latestRunOfTurn',
+  'nextAttemptBase',
+  'supersedeRun',
+  'fenceRun',
+  'writeSnapshot',
+  'loadRun',
+  'appendJournal',
+  'loadJournal',
+  'leaseAcquire',
+  'heartbeat',
+  'leaseRelease',
+  'turnPhase',
+  'turnOutcome',
+  'childPhase',
+  'childOutcome',
+  'childStopping',
+  'startNodeVisit',
+  'stopNodeVisit',
+  'writeStream',
+] as const satisfies readonly (keyof SessionHost)[]
+
+export type RpcMethod = (typeof RPC_METHODS)[number]
 
 // What an instance says about itself (a Workflow instance's `status()`).
 export type InstanceStatus = { status: string; error?: { message?: string } } | 'not_found'
@@ -97,6 +158,10 @@ export interface ISessionHostOptions {
   now?: () => number
   // Keep a promise running after the call that started it (the object's waitUntil).
   waitUntil?: (p: Promise<unknown>) => void
+  // How long an ended session's storage is kept (SESSION_RETENTION_DAYS); 0: kept for good.
+  retentionMs?: number
+  // Delete everything this object stores (and its alarm).
+  deleteAll?: () => Promise<void>
 }
 
 export class SessionHost {
@@ -132,12 +197,23 @@ export class SessionHost {
     return this.storage.sql
   }
 
-  // After a transition: make its effects (in the background of this call) and set the alarm.
+  // After a transition: set the alarm NOW - in the same turn as the transaction, so the object's
+  // storage commits them together and an object that dies before its drain still wakes to make
+  // the effects - then make them (in the background of this call).
   private settle<T>(value: T): T {
-    const p = this.drain()
+    const alarm = this.schedule(OUTBOX_GRACE_MS)
+    const p = alarm.then(() => this.drain())
     if (this.o.waitUntil) this.o.waitUntil(p)
     else void p
     return value
+  }
+
+  // On the object's start: an outbox left with effects (the object died before it set its alarm -
+  // or ran a version that did not) gets its alarm.
+  recover(): Promise<void> {
+    if (!this.core.tables()) return Promise.resolve()
+    const n = this.sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM outbox').one().n
+    return n > 0 ? this.schedule(OUTBOX_GRACE_MS) : Promise.resolve()
   }
 
   // --- the gateway's calls (backend.ts) -----------------------------------------------------------
@@ -213,10 +289,20 @@ export class SessionHost {
     this.core.started(stream, turn, body)
   }
 
-  appendEvents(rows: IEventRow[], scope: StopScope): { stop: boolean } {
+  // A step's events; with its lease, renewed too (its renew then needs no call of its own).
+  appendEvents(
+    rows: IEventRow[],
+    scope: StopScope,
+    lease?: IBatchLease,
+  ): { stop: boolean; held?: boolean } {
     this.core.appendEvents(rows)
     this.heardOf(scope)
-    return { stop: this.stopping(scope) }
+    return {
+      stop: this.stopping(scope),
+      ...(lease
+        ? { held: leaseRenew(this.sql, lease.runId, lease.owner, lease.ttlMs, this.now()) }
+        : {}),
+    }
   }
 
   private heardOf(scope: StopScope): void {
@@ -225,8 +311,8 @@ export class SessionHost {
 
   private stopping(scope: StopScope): boolean {
     return 'turn' in scope
-      ? this.core.turnStopping(scope.turn)
-      : this.core.childStopping(scope.child)
+      ? this.core.turnStopping(scope.turn, scope.k)
+      : this.core.childStopping(scope.child, scope.k)
   }
 
   bindRun(b: IRunBinding): boolean {
@@ -304,8 +390,8 @@ export class SessionHost {
     return this.settle(this.core.childOutcome(workflowId, k, outcome))
   }
 
-  childStopping(workflowId: string): boolean {
-    return this.core.childStopping(workflowId)
+  childStopping(workflowId: string, k?: number): boolean {
+    return this.core.childStopping(workflowId, k)
   }
 
   startNodeVisit(pipelineWorkflowId: string, input: IPipelineNodeInput): { started: boolean } {
@@ -344,6 +430,7 @@ export class SessionHost {
   }
 
   private async drainOnce(): Promise<void> {
+    if (!this.core.tables()) return
     for (;;) {
       const row = this.sql
         .exec<{
@@ -358,29 +445,39 @@ export class SessionHost {
       try {
         await this.o.perform(effect)
         this.sql.exec('DELETE FROM outbox WHERE id = ?', row.id)
+        continue
       } catch (err) {
         const attempts = row.attempts + 1
-        this.log.warn('an effect failed; it is retried', {
-          effect: effect.kind,
-          workflow: effect.workflow,
-          id: effect.id,
-          attempts,
-          error: errorMessage(err),
-        })
-        if (attempts >= OUTBOX_MAX_ATTEMPTS) {
-          this.log.error('an effect was given up', {
-            effect: effect.kind,
-            workflow: effect.workflow,
-            id: effect.id,
+        const fields = { effect: effect.kind, workflow: effect.workflow, id: effect.id, attempts }
+        if (effect.kind === 'event' && (await this.instanceOver(effect.workflow, effect.id))) {
+          // Nothing waits for it any more: the instance is over (the watchdog deals with what
+          // it left).
+          this.log.info('an event for an instance that is over: dropped', fields)
+          this.sql.exec('DELETE FROM outbox WHERE id = ?', row.id)
+          continue
+        }
+        if (effect.kind === 'create' && attempts >= OUTBOX_MAX_ATTEMPTS) {
+          this.log.error('a workflow instance could not be started: given up', {
+            ...fields,
             error: errorMessage(err),
           })
           this.sql.exec('DELETE FROM outbox WHERE id = ?', row.id)
+          this.failUnstarted(effect)
           continue
+        }
+        // An event keeps being retried; said loudly once it has failed for long.
+        if (attempts % OUTBOX_MAX_ATTEMPTS === 0) {
+          this.log.error('an effect keeps failing; it is retried', {
+            ...fields,
+            error: errorMessage(err),
+          })
+        } else {
+          this.log.warn('an effect failed; it is retried', { ...fields, error: errorMessage(err) })
         }
         this.sql.exec(
           'UPDATE outbox SET attempts = ?, next_at = ? WHERE id = ?',
           attempts,
-          this.now() + Math.min(60_000, 500 * 2 ** attempts),
+          this.now() + Math.min(OUTBOX_MAX_BACKOFF_MS, 500 * 2 ** Math.min(attempts, 20)),
           row.id,
         )
         return
@@ -388,44 +485,118 @@ export class SessionHost {
     }
   }
 
-  // The next time the alarm has work: an effect to retry, the idle deadline, the watchdog.
-  nextAlarm(): number | undefined {
+  // Whether an instance is over - or gone - by its own account (false when that cannot be told).
+  private async instanceOver(kind: WorkflowKind, id: string): Promise<boolean> {
+    if (!this.o.status) return false
+    try {
+      const s = await this.o.status(kind, id)
+      return s === 'not_found' || FINAL.has(s.status)
+    } catch {
+      return false
+    }
+  }
+
+  // A start given up: what it would have run fails - the turn (its phase 0), or the child.
+  private failUnstarted(effect: Effect & { kind: 'create' }): void {
+    const error = 'its workflow instance could not be started'
+    if (effect.workflow === 'turn') {
+      const turn = (effect.params as { turn?: number }).turn
+      if (typeof turn === 'number') this.core.failRunning(turn, error)
+      return
+    }
+    this.core.childOutcome(effect.id, 0, { status: 'failed', error } as ChildOutcome)
+  }
+
+  // The watchdog's next look: an absolute deadline, stored - set when work starts, moved only by
+  // the watchdog itself (a stream of transitions does not postpone it).
+  private watchdogDeadline(working: boolean): number | undefined {
+    if (!this.core.tables()) return undefined
+    const at = getMeta<number | null>(this.sql, 'watchdog_at') ?? undefined
+    if (!working) {
+      if (at !== undefined) setMeta(this.sql, 'watchdog_at', null)
+      return undefined
+    }
+    if (at !== undefined) return at
+    const next = this.now() + watchdogMsOf(this.o.leaseTtlMs)
+    setMeta(this.sql, 'watchdog_at', next)
+    return next
+  }
+
+  private working(): boolean {
+    const live = this.core.live()
+    return Boolean(live && (live.turn !== undefined || live.children.length))
+  }
+
+  // When an ended session's storage goes (undefined: kept, or not ended).
+  retentionDeadline(): number | undefined {
+    const ended = this.core.endedAt()
+    const keep = this.o.retentionMs ?? 0
+    return ended !== undefined && keep > 0 ? ended + keep : undefined
+  }
+
+  // The next time the alarm has work: an effect to make or retry, the idle deadline, the
+  // watchdog, the retention. `graceMs`: an effect not tried yet is due that much later (the drain
+  // that follows a transition makes it first; the alarm is the net under it).
+  nextAlarm(graceMs = 10): number | undefined {
+    if (!this.core.tables()) return undefined
     const at: number[] = []
     const next = this.sql.exec<{ t: number | null }>('SELECT MIN(next_at) AS t FROM outbox').one().t
-    if (next !== null) at.push(Math.max(next, this.now() + 10))
+    if (next !== null) at.push(Math.max(next, this.now() + graceMs))
     const idle = this.core.idleDeadline()
     if (idle !== undefined) at.push(idle)
-    const live = this.core.live()
-    if (live && (live.turn !== undefined || live.children.length)) {
-      at.push(this.now() + watchdogMsOf(this.o.leaseTtlMs))
-    }
+    const watchdog = this.watchdogDeadline(this.working())
+    if (watchdog !== undefined) at.push(watchdog)
+    const retention = this.retentionDeadline()
+    if (retention !== undefined) at.push(retention)
     return at.length ? Math.min(...at) : undefined
   }
 
-  private async schedule(): Promise<void> {
-    await this.o.setAlarm?.(this.nextAlarm())
+  private async schedule(graceMs?: number): Promise<void> {
+    await this.o.setAlarm?.(this.nextAlarm(graceMs))
   }
 
   async alarm(): Promise<void> {
+    if (!this.core.tables()) return
     this.core.idle()
-    await this.watchdog().catch((err) =>
-      this.log.warn('watchdog failed', { error: errorMessage(err) }),
-    )
+    const due = this.watchdogDeadline(this.working())
+    if (due !== undefined && this.now() >= due) {
+      setMeta(this.sql, 'watchdog_at', null)
+      await this.watchdog().catch((err) =>
+        this.log.warn('watchdog failed', { error: errorMessage(err) }),
+      )
+    }
     await this.drain()
+    await this.retain()
+  }
+
+  // Retention: an ended session whose time is up, with nothing left to do, is deleted.
+  private async retain(): Promise<void> {
+    const at = this.retentionDeadline()
+    if (at === undefined || this.now() < at || !this.o.deleteAll) return
+    if (this.working()) return
+    const pending = this.sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM outbox').one().n
+    if (pending > 0) return
+    this.log.info('an ended session is deleted (SESSION_RETENTION_DAYS)', {})
+    await this.o.deleteAll()
+    this.core.forget()
+    this.heard.clear()
   }
 
   async watchdog(): Promise<void> {
     const status = this.o.status
     const live = this.core.live()
     if (!status || !live) return
-    // An instance whose start is still in the outbox is not dead: it is not there yet.
+    // An instance whose start is still in the outbox is not dead: it is not there yet. One with
+    // an event still in the outbox is not lost either: the event is on its way.
+    const pending = this.sql
+      .exec<{ body: string }>('SELECT body FROM outbox')
+      .toArray()
+      .map((r) => JSON.parse(r.body) as Effect)
     const starting = new Set(
-      this.sql
-        .exec<{ body: string }>('SELECT body FROM outbox')
-        .toArray()
-        .map((r) => JSON.parse(r.body) as Effect)
-        .filter((e) => e.kind === 'create')
-        .map((e) => `${e.workflow}:${e.id}`),
+      pending.filter((e) => e.kind === 'create').map((e) => `${e.workflow}:${e.id}`),
+    )
+    const sending = new Set(
+      pending.filter((e) => e.kind === 'event').map((e) => `${e.workflow}:${e.id}`),
     )
     const now = this.now()
     const patience = 3 * this.o.leaseTtlMs
@@ -433,19 +604,34 @@ export class SessionHost {
       kind: WorkflowKind,
       id: string,
       heard: string,
+      k: number | undefined,
     ): Promise<string | undefined> => {
       if (starting.has(`${kind}:${id}`)) return undefined
       const s = await status(kind, id)
       if (s === 'not_found') return 'its workflow instance is gone'
-      if (s.status === 'errored' || s.status === 'terminated' || s.status === 'complete') {
+      if (FINAL.has(s.status)) {
         return `its workflow instance is ${s.status}${s.error?.message ? `: ${s.error.message}` : ''}`
       }
       const last = this.heard.get(heard)
       if (last === undefined) {
         this.heard.set(heard, now)
-      } else if (now - last > patience && (s.status === 'running' || s.status === 'queued')) {
+        return undefined
+      }
+      if (now - last <= patience || sending.has(`${kind}:${id}`)) return undefined
+      this.heard.set(heard, now)
+      if (s.status === 'waiting' && k !== undefined && k > 0) {
+        // It waits for the resume the object sent - which it never got: sent again (a resume it
+        // took already is never waited for again, so a second copy is harmless).
+        this.log.warn('a resumed instance still waits: its resume is sent again', {
+          workflow: kind,
+          id,
+          k,
+        })
+        await this.o
+          .perform({ kind: 'event', workflow: kind, id, type: resumeEventOf(k), payload: {} })
+          .catch((err) => this.log.warn('resume not sent', { id, error: errorMessage(err) }))
+      } else if (s.status === 'running' || s.status === 'queued') {
         this.log.warn('a step went silent: nudging its instance', { workflow: kind, id })
-        this.heard.set(heard, now)
         await this.o
           .perform({ kind: 'event', workflow: kind, id, type: NUDGE_EVENT, payload: {} })
           .catch((err) => this.log.warn('nudge failed', { id, error: errorMessage(err) }))
@@ -453,11 +639,22 @@ export class SessionHost {
       return undefined
     }
     if (live.turn !== undefined) {
-      const why = await dead('turn', turnInstanceOf(live.sessionId, live.turn), `turn:${live.turn}`)
+      const why = await dead(
+        'turn',
+        turnInstanceOf(live.sessionId, live.turn),
+        `turn:${live.turn}`,
+        live.k,
+      )
       if (why) this.core.failRunning(live.turn, why)
     }
     for (const c of live.children) {
-      const why = await dead(c.kind, c.workflowId, `child:${c.workflowId}`)
+      // A pipeline's instance waits for its node visits (`settled`), not for a resume.
+      const why = await dead(
+        c.kind,
+        c.workflowId,
+        `child:${c.workflowId}`,
+        c.kind === 'pipeline' ? undefined : c.k,
+      )
       if (why) {
         this.core.childOutcome(c.workflowId, c.k, { status: 'failed', error: why } as ChildOutcome)
       }

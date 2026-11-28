@@ -4,6 +4,7 @@
 import type { IParkedRequest, ISessionOptions, IUserMessage, TurnResult } from 'swarm-shared'
 import { SessionHost, type InstanceStatus } from '../../src/host.ts'
 import type { Effect, WorkflowKind } from '../../src/session.ts'
+import type { IStorage } from '../../src/sql.ts'
 import { memoryStorage } from './sqlite.ts'
 
 export const OPTIONS: ISessionOptions = {
@@ -29,21 +30,38 @@ export interface ITestHost {
   failNext: (n: number) => void
   alarms: (number | undefined)[]
   drain: () => Promise<void>
+  storage: IStorage
+  // Effects block until released (an object that dies before its drain made them).
+  hold: () => void
+  deleted: () => number
 }
 
 // `realClock`: the host reads Date.now() (a test of leases against the real core's timers).
-export const testHost = (o: { leaseTtlMs?: number; realClock?: boolean } = {}): ITestHost => {
+export const testHost = (
+  o: {
+    leaseTtlMs?: number
+    realClock?: boolean
+    // Another host's storage: the same object, started again.
+    storage?: IStorage
+    clock?: { now: number }
+    retentionMs?: number
+  } = {},
+): ITestHost => {
   const effects: Effect[] = []
-  const clock = { now: 1_000_000 }
+  const clock = o.clock ?? { now: 1_000_000 }
+  const storage = o.storage ?? memoryStorage()
+  let holding = false
+  let deletes = 0
   const statuses = new Map<string, InstanceStatus>()
   const alarms: (number | undefined)[] = []
   let failing = 0
   const host = new SessionHost({
-    storage: memoryStorage(),
+    storage,
     eventMaxBytes: 262_144,
     leaseTtlMs: o.leaseTtlMs ?? 3000,
     now: o.realClock ? Date.now : () => clock.now,
     perform: async (e) => {
+      if (holding) await new Promise(() => {})
       if (failing > 0) {
         failing -= 1
         throw new Error('the binding is down')
@@ -54,6 +72,15 @@ export const testHost = (o: { leaseTtlMs?: number; realClock?: boolean } = {}): 
       statuses.get(`${kind}:${id}`) ?? { status: 'running' },
     setAlarm: async (at) => {
       alarms.push(at)
+    },
+    retentionMs: o.retentionMs ?? 0,
+    // A Durable Object's deleteAll: every table gone.
+    deleteAll: async () => {
+      deletes += 1
+      const tables = storage.sql
+        .exec<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table'")
+        .toArray()
+      for (const t of tables) storage.sql.exec(`DROP TABLE IF EXISTS "${t.name}"`)
     },
   })
   return {
@@ -66,6 +93,11 @@ export const testHost = (o: { leaseTtlMs?: number; realClock?: boolean } = {}): 
     },
     alarms,
     drain: () => host.drain(),
+    storage,
+    hold: () => {
+      holding = true
+    },
+    deleted: () => deletes,
   }
 }
 

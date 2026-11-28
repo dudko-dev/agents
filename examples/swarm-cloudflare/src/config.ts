@@ -15,6 +15,8 @@ import type { ILimiterConfig, LimiterScope } from './limiter.ts'
 
 // The shortest token the gateway accepts: a guessable one is no lock.
 export const TOKEN_MIN_CHARS = 16
+// The placeholders of .dev.vars.example and the docs: copied as they are, they are no lock either.
+const PLACEHOLDER_TOKEN = /^(change-?me|replace-?me|your-|example|placeholder|xxx)/i
 
 export const logLevelOf = (env: Env): LogLevel => {
   const v = str(env, 'LOG_LEVEL') ?? 'info'
@@ -27,6 +29,13 @@ export const logLevelOf = (env: Env): LogLevel => {
 export const gatewayAuth = (env: Env): GatewayAuth => {
   const mode = oneOf(env, 'GATEWAY_AUTH', ['bearer', 'none'] as const, 'bearer')
   if (mode === 'none') {
+    // No auth is for a local try (`wrangler dev`) only - a Worker on the internet without it is
+    // open to anyone. A Worker cannot tell where it runs, so it takes a second, explicit yes.
+    if (str(env, 'GATEWAY_ALLOW_NO_AUTH') !== 'true') {
+      throw new ConfigError(
+        'GATEWAY_AUTH=none turns auth off and is for a local try only: set GATEWAY_ALLOW_NO_AUTH=true as well (never on a deployed Worker)',
+      )
+    }
     return { mode }
   }
   const tokens = list(env, 'GATEWAY_TOKENS')
@@ -38,6 +47,11 @@ export const gatewayAuth = (env: Env): GatewayAuth => {
   if (tokens.some((t) => t.length < TOKEN_MIN_CHARS)) {
     throw new ConfigError(
       `every GATEWAY_TOKENS entry must be at least ${TOKEN_MIN_CHARS} characters`,
+    )
+  }
+  if (tokens.some((t) => PLACEHOLDER_TOKEN.test(t))) {
+    throw new ConfigError(
+      'a GATEWAY_TOKENS entry is a placeholder (as in .dev.vars.example): use a long random token',
     )
   }
   return { mode, tokens }
@@ -112,8 +126,10 @@ export interface IRuntimeConfig {
   // One stored event's cap (a Durable Object row holds 2 MB).
   eventMaxBytes: number
   // How long a step buffers its run's events before it sends them to the session's object (one
-  // RPC - a subrequest - per flush).
+  // RPC - a subrequest - per flush; each batch renews the run's lease too).
   eventFlushMs: number
+  // How long an ended session's storage is kept before it is deleted (0: for good).
+  retentionMs: number
   limiter?: ILimiterConfig
   childAsk: ChildAsk
   logLevel: LogLevel
@@ -124,7 +140,8 @@ export const runtimeConfig = (env: Env): IRuntimeConfig => {
   return {
     leaseTtlMs: leaseTtlMs(env),
     eventMaxBytes: int(env, 'EVENT_MAX_BYTES', 262_144, { min: 1024, max: 1_048_576 }),
-    eventFlushMs: int(env, 'EVENT_FLUSH_MS', 100, { min: 10, max: 10_000 }),
+    eventFlushMs: int(env, 'EVENT_FLUSH_MS', 500, { min: 10, max: 10_000 }),
+    retentionMs: int(env, 'SESSION_RETENTION_DAYS', 30, { min: 0, max: 3650 }) * 86_400_000,
     ...(limiter ? { limiter } : {}),
     childAsk: oneOf(env, 'CHILD_ASK', CHILD_ASKS, 'park'),
     logLevel: logLevelOf(env),

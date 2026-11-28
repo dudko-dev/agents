@@ -2,6 +2,7 @@
 // and the ids this platform adds (src/ids.ts).
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { childWorkflowIdOf, pipelineNodeWorkflowIdOf, pipelineWorkflowIdOf } from 'swarm-shared'
 import { agentSetupFromEnv, PROVIDERS } from '../src/agent-config.ts'
@@ -32,11 +33,36 @@ test('the API: bearer by default, tokens required and long enough, the rest boun
   assert.deepEqual(c.auth, { mode: 'bearer', tokens: ['a'.repeat(16), 'b'.repeat(20)] })
   assert.deepEqual(c.corsOrigins, ['https://a', 'https://b'])
   assert.equal(c.sse.maxConnections, 100, 'per session here')
-  assert.deepEqual(apiConfig({ GATEWAY_AUTH: 'none' }).auth, { mode: 'none' })
   assert.throws(() => apiConfig({ GATEWAY_AUTH: 'open' }), ConfigError)
+  const noAuth = { GATEWAY_AUTH: 'none', GATEWAY_ALLOW_NO_AUTH: 'true' }
   assert.throws(
-    () => apiConfig({ GATEWAY_AUTH: 'none', GATEWAY_MAX_BODY_BYTES: '10' }),
+    () => apiConfig({ ...noAuth, GATEWAY_MAX_BODY_BYTES: '10' }),
     /GATEWAY_MAX_BODY_BYTES/,
+  )
+})
+
+test('no auth only with a second, explicit yes; a placeholder token is refused', () => {
+  assert.throws(() => apiConfig({ GATEWAY_AUTH: 'none' }), /GATEWAY_ALLOW_NO_AUTH=true/)
+  assert.throws(
+    () => apiConfig({ GATEWAY_AUTH: 'none', GATEWAY_ALLOW_NO_AUTH: '1' }),
+    /GATEWAY_ALLOW_NO_AUTH=true/,
+  )
+  assert.deepEqual(apiConfig({ GATEWAY_AUTH: 'none', GATEWAY_ALLOW_NO_AUTH: 'true' }).auth, {
+    mode: 'none',
+  })
+  // The token of .dev.vars.example, as copied.
+  const example = /^GATEWAY_TOKENS=(.*)$/m.exec(
+    readFileSync(new URL('../.dev.vars.example', import.meta.url), 'utf8'),
+  )![1]!
+  assert.throws(() => apiConfig({ GATEWAY_TOKENS: example }), /placeholder/)
+  assert.throws(
+    () => apiConfig({ GATEWAY_TOKENS: `${'k'.repeat(20)},change-me-please-0123` }),
+    /placeholder/,
+  )
+  assert.equal(
+    apiConfig({ GATEWAY_TOKENS: 'Zq3vR8kL2mN7pX4tW9yB' }).auth.mode,
+    'bearer',
+    'a random token is taken',
   )
 })
 

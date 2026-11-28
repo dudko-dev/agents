@@ -138,8 +138,10 @@ Two differences of the platform:
   gateway instance - a Worker has no instance to protect; the object is the resource a crowd of
   readers could wear out. Default 100.
 - A `503` names `durable object: ...` (the session's object could not be reached) where the
-  Temporal swarm names Postgres or Temporal; `/readyz` asks a `LimiterDO` and also reports a
-  configuration the steps would refuse.
+  Temporal swarm names Postgres or Temporal. `/readyz` (unauthenticated, as there) touches no
+  Durable Object - a request to an object is billed, and anyone can call `/readyz` - so it checks
+  only the configuration the steps need: a wrong one answers `503` with `"backend": "misconfigured"`,
+  one word (the detail - which can quote a value, a secret's included - is in the log).
 
 ## Turns, parking, children, pipelines
 
@@ -153,7 +155,11 @@ how they run here:
   attempt before it runs anything.
 - **Parking** - the step reports `parked`; the object records the items (what the gateway checks an
   answer against), the reducer takes the answers (the authority), and the object sends `resume-k`
-  once every item has one. The parked items are marked answered when the resume is decided.
+  once every item has one. The parked items are marked answered when the resume is decided. A
+  session that goes idle while its turn is parked (no answer within `SESSION_IDLE_TIMEOUT_MS`,
+  and no child working) ends as a stop with `end` would end it: the turn is recorded `stopped`, its
+  `turn.ended` is written, its items are closed and its instance is told to end. (The Temporal
+  swarm ends such a session without ending the parked turn - no `turn.ended` there.)
 - **Static subagents** - `SUBAGENTS`, as in the Temporal swarm: the tool defers, the object starts a
   `SubagentWorkflow` per call (within `SUBAGENT_MAX_PER_ROUND` / `_PER_SESSION`), the child runs
   its profile's agent in its own stream `<session>/<item>`, its outcome answers the item. A child
@@ -170,8 +176,14 @@ how they run here:
 ## What happens on a crash
 
 - **A step throws** (the provider fails past the agent's retries, a journal append is refused):
-  the engine retries it with backoff; the retry resumes the run from its last checkpoint, and with
-  the call journal the step a crash interrupted is replayed. `e2e/crash.test.ts` (a).
+  the engine retries it with backoff and the retry resumes the run from its last snapshot. What is
+  guaranteed today: a failure **between** two planned steps resumes at the next step, and nothing
+  the run did before is done again (`e2e/crash.test.ts` (a)). What is **not**, until the core's fix
+  lands (`@dudko.dev/agent`, a separate pull request): a run that fails **inside** a step, after a
+  tool call of that step ran (the executor's next model call fails past its retries), is resumed
+  under the next iteration's journal positions - that step's tool calls run again (at least once,
+  not exactly once), and the same holds for the Temporal swarm. A process that dies mid-step (the
+  next bullet) is not this case: its retry replays the journal.
 - **The isolate dies mid-step** (on Cloudflare: an eviction, a deploy, a machine; locally: `wrangler
   dev` killed): the engine runs the step again; the old attempt's lease runs out (it renews no
   more), the retry takes the run, raises its fence and resumes it - the write the dead attempt made
@@ -189,7 +201,14 @@ how they run here:
 - **A Workflow instance errors outside a step, or is terminated**: the watchdog (every four lease
   TTLs) fails the turn or the child, as Temporal fails an activity it gave up on.
 - **An effect fails** (the Workflows API is briefly unavailable): retried from the alarm with
-  backoff, in order; after 12 tries it is given up with an error in the log.
+  backoff (at most a minute apart), in order. An **event** - a resume, a pipeline's `settled`, a
+  stop - is never given up: dropping one would leave its instance waiting and the session
+  "running" forever, so it is retried until it is delivered, or until its instance is over
+  (complete, errored, terminated or gone: nothing waits for it then, and the watchdog settles what
+  that instance left). A **start** that keeps failing is given up after 12 tries and its turn (or
+  child) **fails**, so the session goes on. The alarm is set in the same turn as the transaction
+  that decided the effect, so an object that dies before it made one still wakes to make it; and a
+  resumed instance the watchdog finds still waiting for its resume is sent it again.
 - **The session's object restarts**: nothing is lost - the state, the outbox and the alarm are
   stored; readers reconnect with `Last-Event-ID`.
 
@@ -204,10 +223,8 @@ how they run here:
   (Ajv compiles schemas to code, which workerd forbids; the core now picks the MCP SDK's code-free
   validator there). `e2e/mcp.test.ts`.
 - **Workflows' own limits**: a step result and an event payload ≤ 1 MiB (only ids and statuses
-  cross here), a step's CPU 30 s by default (up to 5 min on the paid plan; the agent's CPU per step
-  is small - its time is I/O), subrequests per instance (every event batch, journal append and
-  renew is an RPC: `EVENT_FLUSH_MS` trades latency for fewer), a wait for a resume taken again
-  every 30 days.
+  cross here); a wait (a resume, a pipeline's `settled`) is taken again every 30 days, up to 1000
+  times. See [Long turns: the limits to raise](#long-turns-the-limits-to-raise).
 - **A SQLite row holds 2 MB**: the state, snapshots, journal entries and inputs are stored in parts;
   one stored event is capped by `EVENT_MAX_BYTES` (at most 1 MiB, a stub beyond); a parked item's
   question (a tool's input) must fit a row.
@@ -219,8 +236,31 @@ how they run here:
 - **A run that fails in the middle of a step** (the executor's call fails after a tool of the same
   step ran) is resumed by the core from its `failed` snapshot under the next iteration's journal
   positions, so that step's tool calls run again. This is a limitation of `@dudko.dev/agent` as it
-  stands (the Temporal swarm has it too), not of this platform; a failure between steps resumes
-  without repeating anything (`e2e/crash.test.ts` (a) is that case).
+  stands (the Temporal swarm has it too), not of this platform; the fix is a separate pull request
+  to the core. A failure between steps resumes without repeating anything (`e2e/crash.test.ts` (a)
+  is that case).
+
+### Long turns: the limits to raise
+
+A turn's step is one Worker invocation that lasts as long as the turn's attempt (up to
+`TURN_TIMEOUT_MS`), and every hook of the agent is an RPC to the session's object - a
+**subrequest**. What one attempt makes, roughly: one event batch every `EVENT_FLUSH_MS` while the
+run streams (500 ms by default; each batch also renews the lease), a lease renew every
+`LEASE_TTL_MS / 3` while it does not, two journal appends per model or tool call, a snapshot per
+planned step, one call per shared-limit bucket per model call. A ten-minute attempt that streams
+throughout is about 1200 batches. So, on Cloudflare:
+
+- the Worker's **subrequests** per invocation (`limits.subrequests` in `wrangler.jsonc`, on the
+  paid plan; the free plan's small fixed number is far too low for a real turn) - raise it, or
+  raise `EVENT_FLUSH_MS`;
+- the **CPU** per invocation (`limits.cpu_ms`, up to 300000 on the paid plan): the agent's own CPU
+  is small (its time is I/O), but a large history's compaction and JSON are not free;
+- the **steps** per Workflow instance (`limits.steps` of a `workflows` entry): a turn uses a few
+  per park; a pipeline about four per node visit (its start, its `settled` wait, its stream
+  writes) - a long graph with many visits may need more than the default.
+
+`wrangler.jsonc` lists them, commented out; check the current numbers in Cloudflare's limits pages
+before you raise them.
 - Everything [examples/swarm lists](../swarm/README.md#limits-of-this-version) that is not about
   Temporal or Postgres: `remember` refused on an approval, no steering inside a turn, MCP
   elicitation not answered, at-least-once tool calls in the one window the journal cannot close.
@@ -231,14 +271,14 @@ Everything comes from the Worker's environment: `vars` in [`wrangler.jsonc`](wra
 Worker **secrets** (`wrangler secret put`; locally `.dev.vars`, from
 [`.dev.vars.example`](.dev.vars.example) - never committed). The names are
 [examples/swarm's](../swarm/README.md#configuration) wherever the meaning is the same; a bad value
-fails the request (and `/readyz`) with the variable's name.
+fails the request with the variable's name in the log (`/readyz` answers `misconfigured`).
 
 **The API** (the Worker)
 
 | Variable | Default | |
 | --- | --- | --- |
-| `GATEWAY_AUTH` | `bearer` | `none` turns auth off - for a local try only |
-| `GATEWAY_TOKENS` | - (required with `bearer`; a **secret**) | Bearer tokens, comma separated, 16+ characters each |
+| `GATEWAY_AUTH` | `bearer` | `none` turns auth off - for a local try only, and only with `GATEWAY_ALLOW_NO_AUTH=true` as well (a Worker cannot tell where it runs; never on a deployed one) |
+| `GATEWAY_TOKENS` | - (required with `bearer`; a **secret**) | Bearer tokens, comma separated, 16+ characters each; the placeholder of `.dev.vars.example` (and any `change-me...`) is refused |
 | `CORS_ORIGINS` | none | Allowed browser origins (exact), or `*` |
 | `GATEWAY_MAX_BODY_BYTES` | `65536` | |
 | `MESSAGE_MAX_CHARS` | `32000` | |
@@ -251,7 +291,7 @@ fails the request (and `/readyz`) with the variable's name.
 
 | Variable | Default | |
 | --- | --- | --- |
-| `SESSION_IDLE_TIMEOUT_MS` | `86400000` | No work for this long ends the session; `0` never |
+| `SESSION_IDLE_TIMEOUT_MS` | `86400000` | No work for this long ends the session (a parked turn ends `stopped`); `0` never |
 | `TURN_TIMEOUT_MS` | `1800000` | One attempt of a turn: the step's timeout |
 | `TURN_MAX_ATTEMPTS` | `5` | Attempts of one step (the engine's retries + 1) |
 | `SESSION_HISTORY_MAX_CHARS` | `200000` | |
@@ -265,7 +305,8 @@ fails the request (and `/readyz`) with the variable's name.
 | --- | --- | --- |
 | `LEASE_TTL_MS` | `15000` | The run lease's TTL (renewed every third of it; a stop reaches a step within that third); what `TURN_HEARTBEAT_TIMEOUT_MS` is to the Temporal swarm. The watchdog looks every four TTLs and nudges a step silent for three |
 | `EVENT_MAX_BYTES` | `262144` | One stored event's cap (at most 1 MiB) |
-| `EVENT_FLUSH_MS` | `100` | How long a step buffers its run's events before one RPC sends them |
+| `EVENT_FLUSH_MS` | `500` | How long a step buffers its run's events before one RPC (a subrequest) sends them; each batch renews the run's lease too, so a streaming run makes no renews of its own |
+| `SESSION_RETENTION_DAYS` | `30` | An ended session's storage is deleted this long after it ended; `0` keeps it |
 | `LIMITER_REFILL_PER_SECOND`, `LIMITER_CAPACITY`, `LIMITER_MAX_WAIT_MS`, `LIMITER_SCOPE` | off | `sharedLimits`, as in the Temporal swarm (one `LimiterDO` per bucket) |
 | `CHILD_ASK` | `park` | `park` / `deny` |
 
@@ -343,10 +384,27 @@ npx wrangler deploy
 - **The data at rest is the conversation**: each session's object holds its events (tool inputs and
   outputs), snapshots, journal (every model response and tool result) and parked items, in
   Cloudflare's storage; Workflow instances hold only ids and statuses (and a pipeline's
-  definition). Nothing prunes them: delete a session's object storage when it is no longer needed.
+  definition). **Retention**: `SESSION_RETENTION_DAYS` (30 by default) after a session ended (a
+  stop with `end`, or the idle timer), its object deletes its own storage (`deleteAll`); from then
+  on its id answers exactly as an id never used - `404 session_not_found` on every route, a `404`
+  for its streams. A session that has not ended is never deleted: end the ones you are done with
+  (`POST /sessions/:id/stop {"end": true}`). An operator who must delete one session's data sooner
+  sets a shorter retention and ends it - the shared API has no delete route, and Cloudflare offers
+  no command that empties one object; deleting **every** session at once is a migration that
+  deletes the `SessionDO` class (`deleted_classes`). An id nobody created leaves nothing behind: an
+  object's tables are made only when a session is.
+- **Logs**: every line the Worker writes (Workers Logs) goes through one filter (`src/redact.ts`):
+  the message and the fields that carry outside text (`error`, `reason`, `message`, ...) have
+  bearer tokens, API keys and `key=value` secrets redacted and are clipped to 300 characters; the
+  core's own warnings are logged as such a field, never as the line. Ids and numbers pass as they
+  are. (The Temporal swarm logs these texts verbatim.)
 - **Answers are untrusted**: checked by the gateway (shape, size, the item's session, the child's
   recomputed id), then by the object's reducer or the child's wait, then by the core.
-- The objects are reachable only through this Worker's bindings: their RPC surface is not public.
+- The objects are reachable only through this Worker's bindings: their RPC surface is not public,
+  and it is an **allowlist** (`RPC_METHODS` in `src/host.ts`) - the object's drain, watchdog and
+  internals are not callable through a stub. A step of a turn (or child) that is over, or of
+  another phase than the one that runs, is told to stop by its next heartbeat or event batch, and
+  its events below its run's fence are not written.
 
 ## Development and tests
 
@@ -367,7 +425,15 @@ pnpm nx run swarm-cloudflare:test:e2e      # wrangler dev, a few minutes
   stop, the idle timer, the outbox, the watchdog); the steps with the real core against the
   scripted model (a phase, a lost result, parking, a stop, a refusal, and both fences against an
   attempt the engine gave up on); the Worker's gateway and backend and the object's streams; the
-  configuration, the ids, the limiter. Why `node --test` and not `@cloudflare/vitest-pool-workers`:
+  configuration, the ids, the limiter; what keeps a session from getting stuck
+  (`tests/durability.test.ts`: an event never dropped, a start given up failing its turn, the alarm
+  set with the transaction, a crash between the commit and the drain, the watchdog's own deadline
+  and each of its branches, a zombie step told to stop and its events refused, the idle end of a
+  parked turn, retention, no tables for a made-up id, the RPC allowlist); the Workflow classes
+  themselves with `cloudflare:*` stubbed and a small engine playing the runtime
+  (`tests/workflows.test.ts`: a `PipelineWorkflow` killed in the middle of its graph replays the
+  same steps in the same order, makes none of them again and starts each visit once; a `settled`
+  wait that timed out is taken again); the log filter (`tests/redact.test.ts`). Why `node --test` and not `@cloudflare/vitest-pool-workers`:
   the code is written so that everything but the thin `cloudflare:*` classes runs in Node, so the
   state transitions and the guards are tested fast and without workerd (and mutation-checked in
   seconds), with the repository's one test runner; the platform glue - the bindings, the events

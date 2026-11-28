@@ -92,6 +92,15 @@ export const migrate = (sql: ISql): void => {
   }
 }
 
+// Whether this object has its tables: a session is created here (migrate), or nothing of it is.
+// An id nobody created names an object that stays empty - no table is made for a made-up id.
+export const migrated = (sql: ISql): boolean =>
+  sql
+    .exec<{ n: number }>(
+      "SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name = 'meta'",
+    )
+    .one().n > 0
+
 // --- blobs and meta ---------------------------------------------------------------------------
 
 export const putBlob = (sql: ISql, key: string, value: unknown): void => {
@@ -443,6 +452,28 @@ export const insertEvents = (sql: ISql, rows: IEventRow[]): Set<string> => {
     }
   }
   return touched
+}
+
+// A step's events, without the ones of an attempt the run's fence is above (a zombie: an attempt
+// the engine gave up on, still running, whose run a newer attempt resumed - or a superseded run):
+// what it says must not land in the stream, as nothing it writes lands in the run. A row of no run
+// on record (a marker, a pipeline's own stream) is not a step's: kept.
+export const unfencedRows = (sql: ISql, rows: IEventRow[]): IEventRow[] => {
+  const fences = new Map<string, number | undefined>()
+  const fenceOf = (runId: string): number | undefined => {
+    if (!fences.has(runId)) {
+      fences.set(
+        runId,
+        sql.exec<{ fence: number }>('SELECT fence FROM runs WHERE run_id = ?', runId).toArray()[0]
+          ?.fence,
+      )
+    }
+    return fences.get(runId)
+  }
+  return rows.filter((r) => {
+    const fence = fenceOf(r.runId)
+    return fence === undefined || r.attempt >= fence
+  })
 }
 
 export const eventsAfter = (

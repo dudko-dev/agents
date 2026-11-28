@@ -60,13 +60,25 @@ import type { ChildOutcome, ChildPhase, TurnPhase } from './session.ts'
 import { eventRowOf, type IEventRow, type IRunBinding, type IRunRow } from './store.ts'
 import { childAgentConfig, sessionAgentConfig, type ITurnBudget } from './subagents.ts'
 
-// Whose stop a heartbeat asks about: the session's running turn, or a child.
-export type StopScope = { turn: number } | { child: string }
+// Whose stop a heartbeat asks about: the session's running turn, or a child - and the phase the
+// step runs (a step of a phase that is no longer the current one is told to stop).
+export type StopScope = { turn: number; k?: number } | { child: string; k?: number }
+
+// A step's lease, renewed by its event batch (one RPC for both).
+export interface IBatchLease {
+  runId: string
+  owner: string
+  ttlMs: number
+}
 
 // What a step needs of the session's object.
 export interface ISessionPort {
   started: (stream: string, turn: number, body: Record<string, unknown>) => Promise<void>
-  appendEvents: (rows: IEventRow[], scope: StopScope) => Promise<{ stop: boolean }>
+  appendEvents: (
+    rows: IEventRow[],
+    scope: StopScope,
+    lease?: IBatchLease,
+  ) => Promise<{ stop: boolean; held?: boolean }>
   bindRun: (b: IRunBinding) => Promise<boolean>
   latestRunOfTurn: (stream: string, turn: number) => Promise<IRunRow | undefined>
   nextAttemptBase: (stream: string, turn: number) => Promise<number>
@@ -92,7 +104,7 @@ export interface ISessionPort {
     k: number,
     outcome: ChildOutcome,
   ) => Promise<{ applied: string }>
-  childStopping: (workflowId: string) => Promise<boolean>
+  childStopping: (workflowId: string, k?: number) => Promise<boolean>
   startNodeVisit: (
     pipelineWorkflowId: string,
     input: IPipelineNodeInput,
@@ -235,6 +247,8 @@ export const coreAnswersOf = (answers: Record<string, IAnswer>): Record<string, 
 export interface IEventWriter {
   push: (event: AgentEvent) => void
   flush: () => Promise<void>
+  // What the last batch said of the lease, if it renewed it less than `withinMs` ago.
+  renewedWithin: (withinMs: number) => boolean | undefined
 }
 
 // In batches (one RPC per flush, at most `maxBatch` events): a model streams its answer as many
@@ -251,10 +265,15 @@ export const createEventWriter = (
     scope: StopScope
     onStop: () => void
     onError?: (err: unknown, dropped: number) => void
+    // The lease each batch renews (none until the run is bound).
+    lease?: () => IBatchLease | undefined
     maxBatch?: number
     retries?: number
+    now?: () => number
   },
 ): IEventWriter => {
+  const now = o.now ?? Date.now
+  let renewed: { at: number; held: boolean } | undefined
   const maxBatch = o.maxBatch ?? 200
   const retries = o.retries ?? 3
   let buffer: IEventRow[] = []
@@ -263,8 +282,11 @@ export const createEventWriter = (
   const send = async (rows: IEventRow[]): Promise<void> => {
     for (let attempt = 0; ; attempt++) {
       try {
-        const { stop } = await port.appendEvents(rows, o.scope)
+        const lease = o.lease?.()
+        const at = now()
+        const { stop, held } = await port.appendEvents(rows, o.scope, lease)
         if (stop) o.onStop()
+        if (lease && held !== undefined) renewed = { at, held }
         return
       } catch (err) {
         if (attempt >= retries) {
@@ -299,6 +321,8 @@ export const createEventWriter = (
       }
     },
     flush,
+    renewedWithin: (withinMs) =>
+      renewed && now() - renewed.at < withinMs ? renewed.held : undefined,
   }
 }
 
@@ -429,6 +453,10 @@ export const runOne = async (deps: IStepDeps, o: IRunOne): Promise<TurnResult> =
       return true
     },
     renew: async (runId) => {
+      // An event batch renewed it a moment ago (a run streams): that answer stands - one call
+      // fewer per renew while events flow (a stop came with the batch's answer too).
+      const recent = runId === bound ? writer.renewedWithin(Math.floor(ttlMs / 3)) : undefined
+      if (recent !== undefined) return recent
       const { held, stop: stopping } = await port.heartbeat(o.scope, runId, owner, ttlMs)
       if (stopping) onStop()
       return held
@@ -469,13 +497,15 @@ export const runOne = async (deps: IStepDeps, o: IRunOne): Promise<TurnResult> =
     onStop,
     onError: (err, dropped) =>
       log('warn', 'events dropped', { stream, turn, dropped, error: errorMessage(err) }),
+    lease: () => (bound ? { runId: bound, owner, ttlMs } : undefined),
   })
   let last: { attempt?: number } = {}
   const onEvent = (event: AgentEvent): void => {
     writer.push(event)
     last = { attempt: event.attempt }
     if (event.type === 'log' && (event.level === 'error' || event.level === 'warn')) {
-      log(event.level, event.message, { runId: event.runId })
+      // Its text may quote a model or a tool: logged as a field (redacted and clipped, redact.ts).
+      log(event.level, 'the agent logged', { runId: event.runId, message: event.message })
     }
   }
   const agent = await (deps.createAgent ?? createAgent)({
@@ -582,7 +612,7 @@ export const runTurnPhase = async (
       input: input.input,
       ...(input.answers ? { resumed: Object.keys(input.answers) } : {}),
     },
-    scope: { turn },
+    scope: { turn, k },
     callNames: {
       subagents: new Set(Object.keys(setup.subagents)),
       pipelines: new Set(Object.keys(setup.pipelines)),
@@ -628,8 +658,8 @@ export const runChildPhase = async (
   }
   const outcome =
     phase.kind === 'subagent'
-      ? await runSubagent(deps, workflowId, phase.input as ISubagentInput, phase.answers)
-      : await runNodeVisit(deps, phase.input as IPipelineNodeInput, phase.answers)
+      ? await runSubagent(deps, workflowId, k, phase.input as ISubagentInput, phase.answers)
+      : await runNodeVisit(deps, k, phase.input as IPipelineNodeInput, phase.answers)
   const { applied } = await port.childOutcome(workflowId, k, outcome)
   return { status: applied === 'gone' ? outcome.status : applied }
 }
@@ -637,6 +667,7 @@ export const runChildPhase = async (
 const runSubagent = async (
   deps: IStepDeps,
   workflowId: string,
+  k: number,
   input: ISubagentInput,
   answers?: Record<string, IAnswer>,
 ): Promise<SubagentOutcome | IChildParked> => {
@@ -658,7 +689,7 @@ const runSubagent = async (
       parent: { sessionId: input.sessionId, turn: input.turn, runId: input.parentRunId },
       itemId: input.itemId,
     },
-    scope: { child: workflowId },
+    scope: { child: workflowId, k },
   })
   if (out.status === 'parked') {
     return childParkedOf(out, deps, `subagent "${input.name}"`)
@@ -701,6 +732,7 @@ const catalogOf = async (
 
 const runNodeVisit = async (
   deps: IStepDeps,
+  k: number,
   input: IPipelineNodeInput,
   answers?: Record<string, IAnswer>,
 ): Promise<PipelineNodeOutcome | IChildParked> => {
@@ -743,7 +775,7 @@ const runNodeVisit = async (
       itemId: input.itemId,
       workflowId: input.workflowId,
     },
-    scope: { child: input.workflowId },
+    scope: { child: input.workflowId, k },
   })
   if (out.status === 'parked') {
     return childParkedOf(out, deps, `pipeline "${input.pipeline}": node "${input.node.id}"`)
@@ -763,7 +795,7 @@ const runNodeVisit = async (
   }
   // The route call, where the node ran (the core's runner contract), after the run - so outside
   // its lease: a stop is read before it; a crash after it asks the router again on the retry.
-  if (await deps.port(input.sessionId).childStopping(input.workflowId)) {
+  if (await deps.port(input.sessionId).childStopping(input.workflowId, k)) {
     return { status: 'stopped', runId: out.runId, attempt: out.attempt, usage: out.usage }
   }
   const limits =

@@ -35,6 +35,7 @@ keep it out). No version bumps, no CHANGELOG.
 - `src/workflows.ts` - the Workflow classes; `src/steps.ts` - what a step does (an agent per step,
   the hooks on the object, `runOne`, the fences' client side). `src/backend.ts` + `src/gateway.ts` -
   the Worker's `ISessionBackend` and its routing (streams forwarded after the bearer check).
+- `src/redact.ts` - the log filter. `tests/helpers/cloudflare.ts` - `cloudflare:*` stubbed for Node.
 - `src/agent-config.ts` (env -> agent config, providers built in code, HTTP MCP only),
   `src/subagents.ts`, `src/pipelines.ts`, `src/child-ask.ts` - adapted copies of examples/swarm's
   (budget closures instead of AsyncLocalStorage). `src/config.ts`, `src/env.ts` - the env.
@@ -47,17 +48,30 @@ keep it out). No version bumps, no CHANGELOG.
   items, children and the outbox rows of its effects are written together (`transactionSync`); an
   effect is made after it, in order, idempotently (instance ids are functions of what they run).
   Never call another service inside a transaction, never make an effect that is not an outbox row.
+  The alarm is set in the same turn as the transaction (`settle`). An `event` effect is NEVER
+  given up (only dropped once its instance is over); a `create` given up fails its turn or child -
+  never leave a session "running" for something nobody will finish.
 - **Fences** (security boundary - a change needs a test and a mutation check): a checkpoint writes
   at `attempt >=` the stored one, a resume at `>`, nothing below the run's `fence`; a resume raises
   the fence (`fenceRun`); a run with no plan is superseded (`supersedeRun`, fence to the top); a
   journal append is refused under the fence; the lease is revoked by a newer attempt and taken only
-  once it ran out. Every outcome a step reports is applied once per phase (`phases`). `tests/store.test.ts`, `tests/session.test.ts`, `tests/steps.test.ts` (with the real core) pin them.
+  once it ran out. Every outcome a step reports is applied once per phase (`phases`). A heartbeat
+  or event batch of a phase that is not the current one answers stop, and a step's events below
+  its run's fence are not written (`unfencedRows`). `tests/store.test.ts`, `tests/session.test.ts`,
+  `tests/durability.test.ts`, `tests/steps.test.ts` (with the real core) pin them.
 - **Answers are checked three times**: by the gateway (swarm-shared), by the reducer or the child's
   wait in the object, by the core. A child's answer is routed only to a child that exists and still
   waits; a parked item is looked up in its own session only.
 - **Workflow code replays.** A Workflow's `run()` is re-executed from its step results: every side
-  effect is inside a named `step.do`, step names are deterministic (`phase k`, `settled <n>`,
-  `write <point>`), results are small JSON strings. Renaming a step breaks instances in flight.
+  effect is inside a named `step.do`, step names are deterministic (`phase k`, `resume <k>.<round>`,
+  `settled <n>.<round>`, `stream <point>`), results are small JSON strings. Renaming a step breaks
+  instances in flight. `tests/workflows.test.ts` replays a `PipelineWorkflow` killed mid-graph.
+- **The RPC surface is an allowlist** (`RPC_METHODS`, host.ts): a new host method is private until
+  it is named there; `tests/durability.test.ts` and `tests/workflows.test.ts` pin it.
+- **No storage for a made-up id**: tables are made by `create` only; every other path checks
+  `tables()` first. Retention deletes an ended session's storage (`deleteAll`).
+- **Logs go through `safeLogger`** (redact.ts): outside text only as a field (`error`, `message`,
+  ...), never as the line; `/readyz` answers one word and touches no object.
 - **Only ids cross** into Workflows and events (1 MiB limits); big values stay in the object.
 - **No AsyncLocalStorage, no I/O across requests**: an agent (and its MCP connections) per step.
 - Shared logic belongs in `swarm-shared`, not here. The adapted copies above (and `planTurn` /

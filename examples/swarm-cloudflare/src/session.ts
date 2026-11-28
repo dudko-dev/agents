@@ -62,9 +62,11 @@ import {
   getBlob,
   getMeta,
   insertEvents,
+  unfencedRows,
   markAnswered,
   markerRow,
   migrate,
+  migrated,
   parkedAnsweredBy,
   parkedItem,
   putBlob,
@@ -138,6 +140,8 @@ interface ISessionMeta {
   phase?: { turn: number; k: number }
   // The last time the session did something (the idle timer counts from here).
   idleSince: number
+  // When it ended (its storage is deleted SESSION_RETENTION_DAYS later).
+  endedAt?: number
 }
 
 // What a turn's step is given: its input, or why there is nothing to run.
@@ -183,13 +187,28 @@ export class SessionCore {
   private readonly notify: (streams: Set<string>) => void
   private cache?: { state: ISessionState; meta: ISessionMeta }
   private touched = new Set<string>()
+  // The object has its tables (known once seen: they are never dropped but by `forget`).
+  private hasTables = false
 
   constructor(o: ISessionCoreOptions) {
     this.storage = o.storage
     this.now = o.now ?? Date.now
     this.eventMaxBytes = o.eventMaxBytes
     this.notify = o.notify ?? (() => {})
-    migrate(this.storage.sql)
+    // No migration here: an object is made for any id a request names - its tables are made by
+    // `create` only (a made-up id leaves no storage behind).
+  }
+
+  // Whether this object holds a session's tables.
+  tables(): boolean {
+    if (!this.hasTables) this.hasTables = migrated(this.sql)
+    return this.hasTables
+  }
+
+  // The storage was deleted (retention): forget what was cached of it.
+  forget(): void {
+    this.cache = undefined
+    this.hasTables = false
   }
 
   private get sql() {
@@ -218,6 +237,9 @@ export class SessionCore {
     if (this.cache) {
       return this.cache
     }
+    if (!this.tables()) {
+      return undefined
+    }
     const meta = getMeta<ISessionMeta>(this.sql, 'session')
     const state = meta ? getBlob<ISessionState>(this.sql, 'state') : undefined
     if (!meta || !state) {
@@ -228,9 +250,18 @@ export class SessionCore {
   }
 
   private save(state: ISessionState, meta: ISessionMeta): void {
+    if (meta.ended && meta.endedAt === undefined) meta.endedAt = this.now()
     putBlob(this.sql, 'state', state)
     setMeta(this.sql, 'session', meta)
     setMeta(this.sql, 'stopping', state.stopping && state.running ? state.running.turn : 0)
+    // The phase that may run now - what a heartbeat is checked against (turnStopping).
+    setMeta(
+      this.sql,
+      'current',
+      state.running && meta.phase?.turn === state.running.turn
+        ? [state.running.turn, meta.phase.k]
+        : null,
+    )
     this.cache = { state, meta }
   }
 
@@ -251,6 +282,10 @@ export class SessionCore {
   }
 
   create(sessionId: string, options: ISessionOptions, first?: IUserMessage): Result {
+    if (!this.tables()) {
+      migrate(this.sql)
+      this.hasTables = true
+    }
     return this.tx(() => {
       if (this.loaded()) {
         return ok(true)
@@ -350,18 +385,21 @@ export class SessionCore {
       if (!s || s.meta.ended) return false
       const at = this.idleDeadline()
       if (at === undefined || this.now() < at) return false
-      s.meta.ended = true
-      s.state.ending = true
-      if (s.state.parked && s.meta.phase?.turn === s.state.parked.turn) {
+      // As a stop with end: a parked turn ends as stopped (its turn.ended written, its items
+      // closed, its instance told to end), the queue is dropped, the session ends.
+      const parked = s.state.parked
+      acceptStop(s.state, { end: true, at: this.now() }, this.now())
+      if (parked && s.meta.phase?.turn === parked.turn) {
         this.effect({
           kind: 'event',
           workflow: 'turn',
-          id: turnInstanceOf(s.meta.sessionId, s.state.parked.turn),
+          id: turnInstanceOf(s.meta.sessionId, parked.turn),
           type: resumeEventOf(s.meta.phase.k + 1),
           payload: { stop: true },
         })
       }
-      this.save(s.state, s.meta)
+      this.stopChildren(s.state)
+      this.pump(s.state, s.meta)
       return true
     })
   }
@@ -378,12 +416,15 @@ export class SessionCore {
   }
 
   // What the watchdog checks: the turn that runs and the children that work.
-  live(): { sessionId: string; turn?: number; children: IChildRecord[] } | undefined {
+  live(): { sessionId: string; turn?: number; k?: number; children: IChildRecord[] } | undefined {
     const s = this.loaded()
     if (!s) return undefined
     return {
       sessionId: s.meta.sessionId,
       ...(s.state.running ? { turn: s.state.running.turn } : {}),
+      ...(s.state.running && s.meta.phase?.turn === s.state.running.turn
+        ? { k: s.meta.phase.k }
+        : {}),
       children: this.children().filter((c) => c.state === 'running' || c.state === 'stopping'),
     }
   }
@@ -493,6 +534,7 @@ export class SessionCore {
   }
 
   turnPhase(turn: number, k: number): TurnPhase {
+    if (!this.tables()) return { gone: true }
     const scope = `turn:${turn}`
     const done = this.applied(scope, k)
     if (done) return { applied: done }
@@ -518,8 +560,15 @@ export class SessionCore {
     this.turnOutcome(turn, phase.k, { status: 'failed', error })
   }
 
-  // Is the turn that runs being stopped (what its heartbeat answers)? Cheap: no state read.
-  turnStopping(turn: number): boolean {
+  // Should a step of this turn's phase `k` stop (what its heartbeat and event batches answer)? Yes
+  // when the turn is being stopped - and when it is not the phase that runs now: the turn ended
+  // (the watchdog failed it, a report of the phase's failure came, the session moved on) or went
+  // on to another phase. Such a step is a zombie; it must not keep calling tools. Cheap: no state
+  // read.
+  turnStopping(turn: number, k?: number): boolean {
+    if (!this.tables()) return true
+    const current = getMeta<[number, number] | null>(this.sql, 'current')
+    if (!current || current[0] !== turn || (k !== undefined && current[1] !== k)) return true
     return getMeta<number>(this.sql, 'stopping') === turn
   }
 
@@ -528,6 +577,7 @@ export class SessionCore {
   // and starts the children its calls need.
   turnOutcome(turn: number, k: number, outcome: TurnOutcome): { applied: string } {
     return this.tx(() => {
+      if (!this.tables()) return { applied: 'gone' }
       const scope = `turn:${turn}`
       const done = this.applied(scope, k)
       if (done) return { applied: done }
@@ -695,6 +745,7 @@ export class SessionCore {
   }
 
   childPhase(workflowId: string, k: number): ChildPhase {
+    if (!this.tables()) return { gone: true }
     const done = this.applied(`child:${workflowId}`, k)
     if (done) return { applied: done }
     const c = this.child(workflowId)
@@ -710,9 +761,18 @@ export class SessionCore {
     }
   }
 
-  childStopping(workflowId: string): boolean {
+  // The same for a child: being stopped, over, waiting for a person (nothing of it runs then), or
+  // on another phase than `k`.
+  childStopping(workflowId: string, k?: number): boolean {
+    if (!this.tables()) return true
     const c = this.child(workflowId)
-    return !c || c.state === 'stopping' || c.state === 'ended'
+    return (
+      !c ||
+      c.state === 'stopping' ||
+      c.state === 'ended' ||
+      c.state === 'waiting' ||
+      (k !== undefined && c.k !== k)
+    )
   }
 
   // A child's phase came out: its run parked (it waits for a person - or, stopped meanwhile, it
@@ -721,6 +781,7 @@ export class SessionCore {
   // pipeline), or the pipeline (a node visit).
   childOutcome(workflowId: string, k: number, outcome: ChildOutcome): { applied: string } {
     return this.tx(() => {
+      if (!this.tables()) return { applied: 'gone' }
       const scope = `child:${workflowId}`
       const done = this.applied(scope, k)
       if (done) return { applied: done }
@@ -988,10 +1049,17 @@ export class SessionCore {
     })
   }
 
+  // A step's events - but none of an attempt below its run's fence (a zombie's).
   appendEvents(rows: IEventRow[]): void {
     this.tx(() => {
-      this.events(rows)
+      this.events(unfencedRows(this.sql, rows))
     })
+  }
+
+  // When the session ended (undefined: it has not).
+  endedAt(): number | undefined {
+    const s = this.loaded()
+    return s?.meta.ended ? s.meta.endedAt : undefined
   }
 
   // The stream exists (a child's before its run began has no rows yet: the gateway checks the

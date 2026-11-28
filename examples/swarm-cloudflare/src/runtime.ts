@@ -11,6 +11,7 @@ import {
 } from './config.ts'
 import type { Env } from './env-types.ts'
 import { stringsOf } from './env.ts'
+import { safeLogger } from './redact.ts'
 import type { ISessionPort, IStepDeps } from './steps.ts'
 
 const logs = new WeakMap<object, ILogger>()
@@ -24,7 +25,7 @@ export const logOf = (env: Env): ILogger => {
     } catch {
       // A bad LOG_LEVEL is reported where the rest of the config is read.
     }
-    log = createLogger(level, { app: 'swarm-cloudflare' })
+    log = safeLogger(createLogger(level, { app: 'swarm-cloudflare' }))
     logs.set(env, log)
   }
   return log

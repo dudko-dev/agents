@@ -28,7 +28,10 @@ export interface IBackendPorts {
     parkedItem: (itemId: string) => Promise<unknown>
     calls: (by: 'subagent' | 'pipeline') => Promise<unknown[]>
   }
-  ping: () => Promise<unknown>
+  // What /readyz checks: the configuration the steps need (throws when it is wrong). Touches no
+  // object - /readyz is unauthenticated, and a request to an object is billed (and, under
+  // LIMITER_SCOPE=global, would queue ahead of the model throttling).
+  ready: () => void
 }
 
 export const portsOf = (env: Env): IBackendPorts => ({
@@ -36,8 +39,24 @@ export const portsOf = (env: Env): IBackendPorts => ({
     env.SESSION.get(env.SESSION.idFromName(sessionId)) as unknown as ReturnType<
       IBackendPorts['session']
     >,
-  ping: () => env.LIMITER.get(env.LIMITER.idFromName('global')).ping(),
+  ready: () => {},
 })
+
+// /readyz's answer when the configuration is wrong: a fixed word. What exactly is wrong goes to
+// the log - a ConfigError's text can quote a value (`got: ...`), and the value can be a secret
+// (a malformed MCP_SERVERS with its headers).
+export const READY_MISCONFIGURED = 'misconfigured'
+
+export const readinessOf =
+  (check: () => void, log: { error: (m: string, f?: Record<string, unknown>) => void }) =>
+  (): void => {
+    try {
+      check()
+    } catch (err) {
+      log.error('not ready: the configuration is wrong', { error: errorMessage(err) })
+      throw new Error(READY_MISCONFIGURED)
+    }
+  }
 
 export const createDurableBackend = (
   ports: IBackendPorts,
@@ -81,7 +100,7 @@ export const createDurableBackend = (
     subagents: (sessionId) => reach(() => s(sessionId).calls('subagent')) as never,
     pipelines: (sessionId) => reach(() => s(sessionId).calls('pipeline')) as never,
     ready: async () => {
-      await reach(() => ports.ping())
+      ports.ready()
     },
   }
 }

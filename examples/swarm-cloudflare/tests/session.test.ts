@@ -355,7 +355,7 @@ test('the idle timer ends a session after SESSION_IDLE_TIMEOUT_MS without work -
   assert.ok(v.ok && v.value.status === 'ended')
 })
 
-test('the outbox: an effect that fails is retried later, in order; one that keeps failing is given up', async () => {
+test('the outbox: an effect that fails is retried later, in order; a start that keeps failing fails its turn', async () => {
   const t = testHost()
   t.failNext(1)
   t.host.create('s1', OPTIONS, message('hi'))
@@ -371,7 +371,8 @@ test('the outbox: an effect that fails is retried later, in order; one that keep
     t.effects.map((e) => e.id),
     ['turn-s1-1'],
   )
-  // Given up after OUTBOX_MAX_ATTEMPTS.
+  // A start given up after OUTBOX_MAX_ATTEMPTS: its turn fails (the session is not left
+  // "running" for an instance that never existed), and the session takes the next message.
   const u = testHost()
   u.failNext(OUTBOX_MAX_ATTEMPTS)
   u.host.create('s2', OPTIONS, message('hi'))
@@ -380,9 +381,20 @@ test('the outbox: an effect that fails is retried later, in order; one that keep
     await u.drain()
   }
   assert.equal(u.effects.length, 0)
+  const v = u.host.view()
+  assert.ok(v.ok && v.value.status === 'idle')
+  assert.equal(v.value.turns[0]?.status, 'failed')
+  assert.match(String(v.value.turns[0]?.error), /could not be started/)
+  assert.deepEqual(types(u, 's2'), ['turn.ended'])
   u.clock.now += 120_000
   await u.drain()
   assert.equal(u.effects.length, 0, 'given up: it is not made late')
+  u.host.message(message('two'))
+  await u.drain()
+  assert.deepEqual(
+    u.effects.map((e) => e.id),
+    ['turn-s2-2'],
+  )
 })
 
 test('the watchdog fails a turn whose instance errored, and nudges one whose step went silent', async () => {
