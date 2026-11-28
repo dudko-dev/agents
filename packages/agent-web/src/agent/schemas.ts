@@ -21,7 +21,11 @@ export const TieredPlanStepSchema = PlanStepSchema.extend({
 })
 
 export const PlanSchema = z.object({
-  /** One short sentence. For a greeting/small talk, holds the answer and steps is empty. */
+  /**
+   * The planner's private one-sentence note. Never shown as an answer: with an empty `steps` (a
+   * greeting, small talk, a question that needs no tool) the answer is written by the answering
+   * stage.
+   */
   thought: z.string(),
   steps: z.array(PlanStepSchema),
   /** Names of the configured skills that apply to this goal. */

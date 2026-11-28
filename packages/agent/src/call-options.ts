@@ -3,7 +3,8 @@ import { buildInstructions, cacheProviderOptions, resolvePromptCaching } from '.
 import { resolveCompaction } from './compaction.ts'
 import { resolveLimits } from './limits.ts'
 import { mergeProviderOptions, resolveThinking, stageThinkingSetting } from './thinking.ts'
-import type { AgentStage, IAgentConfig, ThinkingLevel } from './types.ts'
+import type { AgentStage, IAgentConfig, IUsage, ThinkingLevel } from './types.ts'
+import { normalizeUsage, usageOfError, type ISdkUsageLike } from './utils.ts'
 
 type CallProviderOptions = Record<string, Record<string, JSONValue>>
 
@@ -41,13 +42,48 @@ export interface IOutputCap {
   derived: boolean
 }
 
+// The stages of an agent (keyed by its config object) whose model was SEEN to reason: a call's
+// usage reported reasoning tokens. Gemini 2.5+, GPT-5 and others think by default, with no
+// `thinking` in the config, so "a stage that thinks" cannot be read from the config alone.
+const reasoningStages = new WeakMap<object, Set<AgentStage>>()
+
+// True once a call of `stage` reported reasoning tokens (see observeReasoning).
+export const stageReasons = (config: IAgentConfig, stage: AgentStage): boolean =>
+  reasoningStages.get(config)?.has(stage) === true
+
+/**
+ * Tell the caps what a call of `stage` showed - the same rule as the browser sibling's. A call
+ * that spent reasoning tokens marks the stage as one that thinks: from then on it has no default
+ * cap for this agent (`stageOutputCap`). Returns true when that very call was cut off
+ * (`finishReason: 'length'`) by a DEFAULT cap: the reasoning ate the room the answer needed, and
+ * the caller repeats the call once, now without the cap. A cap the host set is the host's: it
+ * stays, and the call is not repeated.
+ */
+export const observeReasoning = (
+  config: IAgentConfig,
+  stage: AgentStage,
+  finishReason: string | undefined,
+  reasoningTokens: number | undefined,
+): boolean => {
+  if (!(typeof reasoningTokens === 'number' && reasoningTokens > 0)) {
+    return false
+  }
+  const cap = stageOutputCap(config, stage)
+  const seen = reasoningStages.get(config) ?? new Set<AgentStage>()
+  seen.add(stage)
+  reasoningStages.set(config, seen)
+  return finishReason === 'length' && cap.derived && cap.tokens !== undefined
+}
+
 /**
  * The output cap of one call of `stage`. What the host set (`limits.perCall`) wins, and `0` is an
  * explicit "no cap". Otherwise a share of the context window - except for a stage that thinks:
  * on OpenAI and Gemini the reasoning counts against the cap, so a default sized for the answer
  * alone would leave a thinking model with no room to write it (Anthropic adds the thinking
  * budget on top, but that is the provider's rule, not a portable one). A stage that thinks keeps
- * the provider's own limit unless the host sets one.
+ * the provider's own limit unless the host sets one. A stage thinks when the config says so
+ * (`thinking` / `stageThinking`) or when a call of it was seen to (`observeReasoning`: a model
+ * that reasons by default).
  */
 export const stageOutputCap = (config: IAgentConfig, stage: AgentStage): IOutputCap => {
   const set = resolveLimits(config).perCall?.[stage]
@@ -57,6 +93,9 @@ export const stageOutputCap = (config: IAgentConfig, stage: AgentStage): IOutput
   }
   const thinking = resolveThinking(stageThinkingSetting(config, stage))
   if (thinking.reasoning && thinking.reasoning !== 'none') {
+    return { derived: false }
+  }
+  if (stageReasons(config, stage)) {
     return { derived: false }
   }
   const window = resolveCompaction(config.compaction).contextWindowTokens
@@ -94,11 +133,44 @@ export const outputCapNotice = (
 export const withCapHint = (err: unknown, config: IAgentConfig, stage: AgentStage): unknown => {
   if (NoObjectGeneratedError.isInstance(err)) {
     const notice = outputCapNotice(config, stage, err.finishReason)
-    if (notice) {
+    if (notice && !err.message.includes(notice)) {
       err.message = `${err.message} - ${notice}`
     }
   }
   return err
+}
+
+/**
+ * One structured call of a stage (planner, replanner, a pipeline's route call), with room to
+ * reason: when the stage's default output cap cut it off while the model was reasoning (a model
+ * that thinks by default - nothing in the config says so), the call is made ONCE more, without
+ * the cap. `run` must build its options when called (`stageCallOptions` then leaves the cap
+ * out). `onCut` is told the error and what the cut attempt cost, before the second call. Any
+ * other failure is thrown as it is (with the cap's notice in its message, as before).
+ */
+export const withReasoningRoom = async <T extends { usage: ISdkUsageLike | IUsage }>(
+  config: IAgentConfig,
+  stage: AgentStage,
+  run: () => Promise<T>,
+  onCut: (err: Error, wasted: IUsage | undefined) => void,
+): Promise<T> => {
+  try {
+    const result = await run()
+    observeReasoning(config, stage, undefined, normalizeUsage(result.usage).reasoningTokens)
+    return result
+  } catch (err) {
+    if (!NoObjectGeneratedError.isInstance(err)) {
+      throw err
+    }
+    // The notice is read BEFORE the stage is marked: afterwards there is no cap to name.
+    withCapHint(err, config, stage)
+    const wasted = usageOfError(err)
+    if (!observeReasoning(config, stage, err.finishReason, wasted?.reasoningTokens)) {
+      throw err
+    }
+    onCut(err, wasted)
+    return run()
+  }
 }
 
 /**

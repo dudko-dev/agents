@@ -3,15 +3,43 @@ import { stream } from '../llm/generate.js'
 import { normalizeUsage } from '../llm/util.js'
 import { looksLikeJson, parsePlainText } from '../parse.js'
 import { renderActiveSkills } from '../skills.js'
-import type { IUsage } from './loop-types.js'
-import { capNotice, imageRefusal, promptFor, stageCall, type AgentContext } from './internal.js'
+import type { PromptParts } from '../prompts.js'
+import { addUsage, type IUsage } from './loop-types.js'
+import {
+  capNotice,
+  cutWhileReasoning,
+  imageRefusal,
+  promptFor,
+  stageCall,
+  type AgentContext,
+} from './internal.js'
+
+/** How an answer is written. */
+export interface SynthesizeOptions {
+  /**
+   * The plan was empty: no tool ran, and this call writes the whole answer to the user's message
+   * (from the conversation, the state, the attachments and general knowledge).
+   */
+  direct?: boolean
+}
+
+export interface SynthesizedAnswer {
+  /** The answer; '' when the model wrote nothing usable (see `empty`). */
+  text: string
+  usage: IUsage
+  /** Why there is no text, when there is none: the cap that cut the call off, or the finish reason. */
+  empty?: string
+}
 
 /**
  * Write the final natural-language answer of the run, streaming it as
  * `final.text-delta` events (and thoughts as `final.reasoning-delta`). Plain
  * text only (parsePlainText strips any stray JSON; deltas are suppressed
  * entirely when the model drifts into JSON, so raw structure never reaches a
- * UI). Falls back to a default sentence if the model returns nothing usable.
+ * UI). With `direct` it is the answering path of an empty plan. A call the default output cap
+ * cut off while the model reasoned, before any of the answer was shown, is made once more
+ * without the cap. A model that returns nothing usable gives `text: ''` and the reason in
+ * `empty` - never a stock sentence.
  */
 export const synthesizeAnswer = async (
   ctx: AgentContext,
@@ -19,7 +47,8 @@ export const synthesizeAnswer = async (
   done: string[],
   /** Excerpts of what the tools returned — the data the answer is made of. */
   findings: string[] = [],
-): Promise<{ text: string; usage: IUsage }> => {
+  options: SynthesizeOptions = {},
+): Promise<SynthesizedAnswer> => {
   const state = await ctx.state()
   const active = ctx.activeSkills?.() ?? []
   const parts = ctx.prompts.synthesizer({
@@ -30,7 +59,49 @@ export const synthesizeAnswer = async (
     activeSkills: active.length ? renderActiveSkills(active) : undefined,
     updates: ctx.userUpdates?.(),
     ...(ctx.sandbox ? { sandbox: ctx.sandbox.synthesizer } : {}),
+    ...(ctx.attachmentsNote ? { attachments: ctx.attachmentsNote } : {}),
+    ...(options.direct ? { direct: true as const, history: ctx.history } : {}),
   })
+  const first = await streamAnswer(ctx, parts)
+  let last = first
+  let usage = first.usage
+  // Nothing of the answer was shown yet, so the call can be repeated cleanly.
+  if (cutWhileReasoning(ctx, 'synthesizer', first.finishReason, first.usage) && !first.shown) {
+    const message = `${first.cut ?? "[synthesizer] the model's output was cut off"} - the model spent ${first.usage.reasoningTokens ?? 0} of them reasoning: repeating the call without the default cap`
+    ctx.log.warn(message)
+    ctx.emit({ type: 'retry', phase: 'synthesize', attempt: 1, error: message })
+    last = await streamAnswer(ctx, parts)
+    usage = addUsage(usage, last.usage)
+  } else if (first.cut) {
+    // An answer the output cap cut off just stops mid-sentence: say why.
+    ctx.log.warn(first.cut)
+  }
+  const text = parsePlainText(last.text)
+  return {
+    text,
+    usage,
+    ...(text
+      ? {}
+      : {
+          empty:
+            last.cut ??
+            `[synthesizer] the model returned no text (finish reason: ${last.finishReason ?? 'unknown'})`,
+        }),
+  }
+}
+
+const streamAnswer = async (
+  ctx: AgentContext,
+  parts: PromptParts,
+): Promise<{
+  text: string
+  usage: IUsage
+  finishReason: string | undefined
+  /** The cap notice, read before the stage can be marked as one that reasons. */
+  cut: string | undefined
+  /** Whether any `final.text-delta` went out. */
+  shown: boolean
+}> => {
   const result = stream(ctx.synthesizerModel, {
     ...stageCall(ctx, 'synthesizer', parts.system),
     ...promptFor(ctx, parts.prompt),
@@ -40,6 +111,11 @@ export const synthesizeAnswer = async (
   })
 
   let text = ''
+  let shown = false
+  const show = (delta: string): void => {
+    shown = true
+    ctx.emit({ type: 'final.text-delta', delta })
+  }
   let verdict: 'unknown' | 'emit' | 'suppress' = 'unknown'
   for await (const part of result.fullStream) {
     if (part.type === 'reasoning-delta') {
@@ -67,20 +143,19 @@ export const synthesizeAnswer = async (
         const visible = text.includes('</think>')
           ? text.slice(text.lastIndexOf('</think>') + '</think>'.length).trimStart()
           : text
-        if (visible) ctx.emit({ type: 'final.text-delta', delta: visible })
+        if (visible) show(visible)
       }
     } else if (verdict === 'emit') {
-      ctx.emit({ type: 'final.text-delta', delta })
+      show(delta)
     }
   }
 
   const [usage, finishReason] = await Promise.all([result.usage, result.finishReason])
-  // An answer the output cap cut off just stops mid-sentence: say why.
-  const cut = capNotice(ctx, 'synthesizer', finishReason)
-  if (cut) ctx.log.warn(cut)
-  const clean = parsePlainText(text)
   return {
-    text: clean || 'Done — the changes have been applied.',
+    text,
     usage: normalizeUsage(usage),
+    finishReason,
+    cut: capNotice(ctx, 'synthesizer', finishReason),
+    shown,
   }
 }

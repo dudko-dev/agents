@@ -20,7 +20,7 @@ import {
 } from '../memory/compress.js'
 import type { StoredMessage } from '../memory/store.js'
 import { buildModelFromStage, resolveStage } from '../providers/registry.js'
-import { defaultPrompts, type Prompts } from '../prompts.js'
+import { defaultPrompts, hasAttachedMark, NO_ATTACHMENT_NOTE, type Prompts } from '../prompts.js'
 import {
   createMcpSkills,
   createSkillTools,
@@ -1283,6 +1283,11 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
         currentStep = step
       },
       images: images.length ? images : undefined,
+      // No file now, but one in an earlier turn: the model is told, or it answers about a
+      // picture it only read the name of.
+      ...(!images.length && history.some((m) => m.role === 'user' && hasAttachedMark(m.content))
+        ? { attachmentsNote: NO_ATTACHMENT_NOTE }
+        : {}),
       userUpdates: () => userUpdates.map((u) => u.text),
       ...(port ? { takeRoundUpdates: () => deliver('round') } : {}),
     }
@@ -1310,11 +1315,27 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
       if (!resumed) bumpUsage(planned.usage, 'plan')
       if (isAborted()) return stop()
 
-      // Small models sometimes return an empty plan for a clearly actionable
-      // goal — and put a hallucinated "done!" into the thought, so the run
-      // would claim success while never touching a tool. Give the planner one
-      // nudged retry before treating the turn as conversational.
-      if (planned.plan.steps.length === 0 && text.split(/\s+/).length > 2) {
+      // The planner produced nothing to read (no text, or text cut off): that is a failure, not
+      // a decision that the message needs no tool - the run ends saying so.
+      if (planned.failed) {
+        log.warn('planner failed:', planned.failed)
+        emit({ type: 'error', phase: 'run', error: planned.failed, code: 'no-plan' })
+        result.final = planned.failed
+        track.error = planned.failed
+        return result
+      }
+
+      // Small models sometimes return an empty plan for a clearly actionable goal: the run
+      // would then answer in words and never touch a tool. A planner in the PROMPTED mode (the
+      // tiny local models) that has tools to plan with gets one nudged retry before the turn is
+      // treated as conversational. A capable model's empty plan is taken as it is: asking
+      // again would double the cost of every question that needs no tool.
+      if (
+        planned.plan.steps.length === 0 &&
+        plannerMode === 'prompted' &&
+        catalog.length > 0 &&
+        text.split(/\s+/).length > 2
+      ) {
         log.warn(
           'planner returned no steps for a multi-word goal — retrying with a nudge. thought:',
           planned.plan.thought,
@@ -1330,13 +1351,33 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
       result.plan = planned.plan
       if (isAborted()) return stop()
 
-      // Greeting / small talk → answer directly, run no tools.
+      // Greeting / small talk / a question that needs no tool → no tools run, and the ANSWERING
+      // stage writes the answer (streamed, from the message, the conversation and what is
+      // attached). The planner's `thought` is its own note: it is never the answer.
       if (planned.plan.steps.length === 0) {
         log.info('no plan — answering directly (no tools will run)')
-        const answer = planned.plan.thought.trim() || "Tell me what you'd like to do."
-        emit({ type: 'final', text: answer })
-        await remember({ role: 'assistant', content: answer })
-        result.final = answer
+        deliver('final')
+        let direct: Awaited<ReturnType<typeof synthesizeAnswer>>
+        try {
+          direct = await synthesizeAnswer(ctx, text, [], [], { direct: true })
+        } catch (err) {
+          if (isAborted()) return stop()
+          throw err
+        }
+        bumpUsage(direct.usage, 'synthesize')
+        if (isAborted()) return stop()
+        if (!direct.text) {
+          // No stock sentence in place of an answer: the run ends saying what happened.
+          const message = direct.empty ?? '[synthesizer] the model returned no answer'
+          log.warn(message)
+          emit({ type: 'error', phase: 'run', error: message, code: 'no-answer' })
+          result.final = message
+          track.error = message
+          return result
+        }
+        emit({ type: 'final', text: direct.text })
+        await remember({ role: 'assistant', content: direct.text })
+        result.final = direct.text
         return result
       }
       log.info(

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { stageCallOptions, withCapHint } from './call-options.ts'
+import { stageCallOptions, withCapHint, withReasoningRoom } from './call-options.ts'
 import {
   askDecisionModel,
   decisionEventOf,
@@ -7,7 +7,13 @@ import {
   replanDecisionQuestion,
 } from './decision.ts'
 import type { IAgentInternalContext } from './internal.ts'
-import { PlanSchema, TieredPlanSchema, catalogModeFor, effectiveToolStrategy } from './planner.ts'
+import {
+  PlanSchema,
+  TieredPlanSchema,
+  catalogModeFor,
+  effectiveToolStrategy,
+  reasoningCut,
+} from './planner.ts'
 import { buildReplannerUserPrompt, composeReplannerSystem } from './prompts.ts'
 import { stageModel } from './shared-limits.ts'
 import { generateStructured } from './structured.ts'
@@ -60,35 +66,40 @@ export const decideNextAction = async (
 
     const { object, usage } = await withRetry(
       async () => {
-        const call = stageCallOptions(
-          ctx.config,
-          'replanner',
-          composeReplannerSystem({
-            mode: catalogMode,
-            catalog: ctx.toolCatalog,
-            domain: ctx.config.systemPrompt,
-            skills: ctx.skills,
-            activeSkills: ctx.run?.activeSkills,
-            ...(ctx.tiers ? { tiers: true } : {}),
-          }),
+        const once = async () => {
+          const call = stageCallOptions(
+            ctx.config,
+            'replanner',
+            composeReplannerSystem({
+              mode: catalogMode,
+              catalog: ctx.toolCatalog,
+              domain: ctx.config.systemPrompt,
+              skills: ctx.skills,
+              activeSkills: ctx.run?.activeSkills,
+              ...(ctx.tiers ? { tiers: true } : {}),
+            }),
+          )
+          return generateStructured({
+            model: stageModel(ctx, 'replanner', ctx.plannerModel),
+            schema: ctx.tiers ? TieredDecisionSchema : DecisionSchema,
+            ...call,
+            prompt: buildReplannerUserPrompt(
+              input,
+              plan,
+              trace,
+              nextStep,
+              view,
+              ctx.run?.userUpdates.map((u) => u.text),
+              newUpdates,
+            ),
+            abortSignal: withTimeout(signal, ctx.config.llmTimeoutMs ?? 0),
+          }).catch((err) => {
+            throw withCapHint(err, ctx.config, 'replanner')
+          })
+        }
+        const r = await withReasoningRoom(ctx.config, 'replanner', once, (err, wasted) =>
+          reasoningCut(ctx, 'replan', err, wasted),
         )
-        const r = await generateStructured({
-          model: stageModel(ctx, 'replanner', ctx.plannerModel),
-          schema: ctx.tiers ? TieredDecisionSchema : DecisionSchema,
-          ...call,
-          prompt: buildReplannerUserPrompt(
-            input,
-            plan,
-            trace,
-            nextStep,
-            view,
-            ctx.run?.userUpdates.map((u) => u.text),
-            newUpdates,
-          ),
-          abortSignal: withTimeout(signal, ctx.config.llmTimeoutMs ?? 0),
-        }).catch((err) => {
-          throw withCapHint(err, ctx.config, 'replanner')
-        })
         const usage: IUsage = normalizeUsage(r.usage)
         return { object: r.object, usage }
       },

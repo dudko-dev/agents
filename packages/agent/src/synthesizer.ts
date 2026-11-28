@@ -1,5 +1,5 @@
 import { streamText } from 'ai'
-import { outputCapNotice, stageCallOptions } from './call-options.ts'
+import { observeReasoning, outputCapNotice, stageCallOptions } from './call-options.ts'
 import type { IAgentInternalContext } from './internal.ts'
 import { buildSynthesizerUserPrompt, composeSynthesizerSystem } from './prompts.ts'
 import { stageModel } from './shared-limits.ts'
@@ -91,5 +91,12 @@ const streamOnce = async (
   if (cut) {
     ctx.emit({ type: 'log', level: 'warn', message: cut })
   }
+  // A model seen to reason here has no default cap from the next answer on (call-options.ts).
+  observeReasoning(
+    ctx.config,
+    'synthesizer',
+    finishReason,
+    normalizeUsage(rawUsage).reasoningTokens,
+  )
   return { text, usage: normalizeUsage(rawUsage) }
 }

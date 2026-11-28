@@ -17,7 +17,20 @@ export const providerMarker = (provider: ProviderId, err: unknown): string => {
     : `[provider ${provider} no-answer]`
 }
 
-const MARKER = /\[provider ([a-z]+) (?:(\d{3})(?: ([\w.-]+))?|no-answer)\]/
+/**
+ * An image model's answer without an image: `[provider <id> no-image <reason word>]` (the
+ * provider's own code word for why - Gemini's `finishReason` or `blockReason` - when it gave one).
+ */
+export const noImageMarker = (provider: ProviderId, reason: string | undefined): string =>
+  reason && /^[\w.-]{1,64}$/.test(reason)
+    ? `[provider ${provider} no-image ${reason}]`
+    : `[provider ${provider} no-image]`
+
+/** A reason word that means the provider's content policy refused the request. */
+const POLICY_REASON = /SAFETY|PROHIBITED|BLOCK|RECITATION|SPII|content.?filter|moderation/i
+
+const MARKER =
+  /\[provider ([a-z]+) (?:(\d{3})(?: ([\w.-]+))?|no-answer|(no-image)(?: ([\w.-]+))?)\]/
 
 /**
  * What a provider's answer means, as a code: the provider's own reading of its status and code
@@ -56,7 +69,7 @@ export interface UserError {
 /**
  * Any error of a key check or a run, as a translated sentence (the key form and the chat both
  * say errors through this): a ProviderError by its code; a run's error by the marker in its text
- * (a status, or no answer); attachments the model cannot take; anything else as "the answer could
+ * (a status, no answer, or an image answer with no image in it); attachments the model cannot take; anything else as "the answer could
  * not be finished". The provider's
  * own text is never part of it.
  */
@@ -72,6 +85,12 @@ export const toUserError = (err: unknown): UserError => {
     if (m[2]) {
       const code = codeOfAnswer(m[1], Number(m[2]), m[3])
       return { key: errorMessageKey(code), params: { status: Number(m[2]) } }
+    }
+    // No picture in the answer: the provider's policy refused it, or the model made none.
+    if (m[4]) {
+      return m[5] && POLICY_REASON.test(m[5])
+        ? { key: errorMessageKey('content-filter'), params: { status: 200 } }
+        : { key: errorMessageKey('bad-response') }
     }
     const offline = typeof navigator !== 'undefined' && navigator.onLine === false
     const unreachable = isProviderId(m[1]) ? PROVIDERS[m[1]].unreachable : 'network'

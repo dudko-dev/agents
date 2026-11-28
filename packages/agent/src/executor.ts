@@ -9,7 +9,7 @@ import {
 import { resolvePromptCaching, withRollingBreakpoint } from './caching.ts'
 import { resolveCompaction } from './compaction.ts'
 import { createToolResultClearer } from './context-editing.ts'
-import { outputCapNotice, stageCallOptions } from './call-options.ts'
+import { observeReasoning, outputCapNotice, stageCallOptions } from './call-options.ts'
 import type { IAgentInternalContext } from './internal.ts'
 import { isPendingToolOutput, journalRoundEnd } from './journal.ts'
 import { hasTokenLimits, limitsStopCondition, resolveLimits } from './limits.ts'
@@ -453,6 +453,11 @@ const runOnce = async (
     const cut = outputCapNotice(ctx.config, 'executor', finishReason)
     if (cut) {
       ctx.emit({ type: 'log', level: 'warn', message: cut })
+    }
+    // A model seen to reason here (one that thinks by default) has no default cap from the next
+    // step on: the rule of a stage that thinks. A step is not repeated - its tools may have run.
+    if (usage) {
+      observeReasoning(ctx.config, 'executor', finishReason, normalizeUsage(usage).reasoningTokens)
     }
     const { summary: cleaned, blocked } = splitBlockerSentinel(text.trim())
     const summary =

@@ -11,7 +11,7 @@ import type { ToolCallMode } from '../prompts.js'
 import { renderActiveSkills } from '../skills.js'
 import type { IUsage } from './loop-types.js'
 import { addUsage } from './loop-types.js'
-import { stageCall, withCapHint, type AgentContext } from './internal.js'
+import { stageCall, withCapHint, withReasoningRoom, type AgentContext } from './internal.js'
 import { ReplanSchema } from './schemas.js'
 
 export interface ReplanOutcome {
@@ -78,18 +78,26 @@ export const decideReplan = async (
   let wasted = normalizeUsage()
   if (ctx.plannerMode === 'native') {
     try {
-      const result = await generateStructured(ctx.plannerModel, ReplanSchema, commonFor('native'))
+      const result = await withReasoningRoom(
+        ctx,
+        'replanner',
+        'replan',
+        () => generateStructured(ctx.plannerModel, ReplanSchema, commonFor('native')),
+        (spent) => {
+          wasted = addUsage(wasted, spent)
+        },
+      )
       return {
         decision: result.object.decision,
         reason: result.object.reason,
         plan: result.object.plan ?? [],
-        usage: normalizeUsage(result.usage),
+        usage: addUsage(wasted, normalizeUsage(result.usage)),
       }
     } catch (err) {
       // An abort is a stop, not a schema failure — don't spend a fallback call.
       if (ctx.signal?.aborted) throw err
       /* fall through to the prompted salvage below */
-      wasted = usageOfError(err)
+      wasted = addUsage(wasted, usageOfError(err))
       const why = asMessage(withCapHint(ctx, 'replanner', err))
       ctx.log.warn('replanner: native structured output failed, salvaging:', why)
       ctx.emit({ type: 'retry', phase: 'replan', attempt: 1, error: why })
@@ -99,7 +107,15 @@ export const decideReplan = async (
   try {
     // The prompted path — also the fallback after a native failure, re-rendered
     // with explicit JSON-shape instructions.
-    const result = await generate(ctx.plannerModel, commonFor('prompted'))
+    const result = await withReasoningRoom(
+      ctx,
+      'replanner',
+      'replan',
+      () => generate(ctx.plannerModel, commonFor('prompted')),
+      (spent) => {
+        wasted = addUsage(wasted, spent)
+      },
+    )
     const parsed = parseReplannerResponse(result.text)
     return {
       decision: parsed.decision,
