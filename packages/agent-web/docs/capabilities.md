@@ -1808,6 +1808,9 @@ if (unfinished) await agent.run('', { resumeFromRunId: unfinished.runId })
   (`resumed: { completedSteps, remainingSteps }`); `plan.created` then shows the plan
   as it stands — finished steps first, then what is left.
 - A stopped run (`cancelled`) and a failed one can be resumed; a `complete` one cannot.
+  A run stopped (or failed) **in the middle of a step** is recorded as it stood when that
+  step started: the step is still in `remaining` and is not counted in `iterations`, so the
+  resume runs it from its start - it is never skipped, and a stop does not cost an iteration.
   `IndexedDBRunStore` drops a completed run's snapshot (`keepCompleted: true` keeps it
   as an audit trail); `MemoryRunStore` does the same but does not survive a reload.
 - **Your own run id.** `run(goal, { runId })` starts a fresh run under an id you choose

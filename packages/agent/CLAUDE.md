@@ -175,7 +175,16 @@
       ends) the scope parks - a nested one marks its call (`childParked`) and its caller's round, the
       root stops (`stopped: park`) and the runner writes the BOUNDARY snapshot (the run at the step's
       start) as `'waiting'` (`onRunPark`, else `onStepComplete`; fail-closed), emits `run.parked`
-      and resolves with `result.parked`. `answers` are checked in `openJournal` before the attempt
+      and resolves with `result.parked`. A run that FAILS or is STOPPED writes the same boundary
+      (`stoppedSnapshot` in `runner.ts`: every `failed` / `cancelled` write of the loop goes
+      through it, never `buildSnapshot` directly): with a journal the run at the start of the step
+      in flight (`markBoundary`; after the loop, with no step left), so the resume opens the SAME
+      segment and replays - a snapshot written from the loop's live state would carry
+      `iterations` already incremented, the resume would open the next segment, find nothing
+      there and run the step's tools again without a `journal.diverged`. Without a journal the
+      live state, corrected by `resumeAt` (a step in flight is not counted, a finished step is
+      not run again, after the loop no step is left). `tests/resume-failed.test.ts` (real MCP
+      server, the write tool's calls counted), each rule with a mutation check. `answers` are checked in `openJournal` before the attempt
       goes on record (an id not pending is refused; one already answered is ignored); approvals are
       recorded as `answer` entries, tool answers (untrusted: shape, invisible characters,
       `outputSanitizer`, the tool's output cap) as `tool` entries. Item ids hash run, position,

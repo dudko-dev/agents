@@ -911,9 +911,44 @@ const runAgentLoopInner = async (
     await callPersistence('onStepComplete', buildSnapshot('executing'))
   }
 
-  // persistence.journal: the run as it stood at the start of the step in flight - what a park
-  // writes (status 'waiting'): a resume replays the step from there.
+  // persistence.journal: the run as it stood at the start of the step in flight (after the loop:
+  // with every step done) - what a park writes (status 'waiting'), and a run that fails or is
+  // stopped there: a resume replays the step from its journal segment.
   let boundary: IRunSnapshot | undefined
+  // Without a journal there is nothing to replay from, so a run that fails or is stopped is
+  // written as it stands, but for WHERE a resume picks it up: a step that did not finish is not
+  // counted (iterations), one that finished is not run again (stepIndex), and after the loop no
+  // step is left.
+  let resumeAt: Partial<IRunSnapshot> = {}
+  // The record of a run that failed or was stopped: what `resumeFromRunId` continues from.
+  const stoppedSnapshot = (status: 'failed' | 'cancelled', error: string): IRunSnapshot => {
+    const end = { error, completedAt: Date.now() }
+    if (!rootJournal || !boundary) {
+      return buildSnapshot(status, { ...resumeAt, ...end })
+    }
+    const { userUpdates: _userUpdates, ...rest } = boundary
+    void _userUpdates
+    return {
+      ...rest,
+      status,
+      // As a park does: what the user said during the step is kept.
+      ...(state.userUpdates.length
+        ? { userUpdates: state.userUpdates.map((u) => ({ ...u })) }
+        : {}),
+      ...end,
+    }
+  }
+  // The step-start boundary (`done`: the loop is over, only the answer is left).
+  const markBoundary = (done = false): void => {
+    resumeAt = done ? { stepIndex: currentPlan.steps.length } : {}
+    if (rootJournal) {
+      boundary = {
+        ...buildSnapshot('executing', resumeAt),
+        trace: [...trace],
+        usage: { ...totalUsage },
+      }
+    }
+  }
   // The run parks: what the round waits for goes on record, and run() resolves with it.
   const parkRun = async (journalScope: IJournalScope): Promise<IAgentRunResult> => {
     const parked: IParkedRun = { runId, items: [...journalScope.session.items], at: Date.now() }
@@ -954,10 +989,7 @@ const runAgentLoopInner = async (
           { cause: err },
         )
         proxiedCtx.emit({ type: 'error', error: e, phase: 'execute' })
-        await callPersistence(
-          'onRunComplete',
-          buildSnapshot('failed', { error: e.message, completedAt: Date.now() }),
-        )
+        await callPersistence('onRunComplete', stoppedSnapshot('failed', e.message))
         throw e
       }
     }
@@ -990,10 +1022,7 @@ const runAgentLoopInner = async (
     const fatal = journalFatal()
     if (fatal) {
       proxiedCtx.emit({ type: 'error', error: fatal, phase })
-      await callPersistence(
-        'onRunComplete',
-        buildSnapshot('failed', { error: fatal.message, completedAt: Date.now() }),
-      )
+      await callPersistence('onRunComplete', stoppedSnapshot('failed', fatal.message))
       throw fatal
     }
     if (rootJournal?.session.stopped?.kind === 'park') {
@@ -1003,6 +1032,7 @@ const runAgentLoopInner = async (
   }
 
   while (iterations < ctx.config.maxIterations) {
+    markBoundary()
     if (signal?.aborted) {
       const stopped = await journalStop('execute')
       if (stopped) {
@@ -1016,13 +1046,11 @@ const runAgentLoopInner = async (
     if (reportBudget()) {
       break
     }
-    if (rootJournal) {
-      boundary = { ...buildSnapshot('executing'), trace: [...trace], usage: { ...totalUsage } }
-    }
     // Increment AFTER the early-break checks so iterations counts only
     // iterations that actually ran a step; an early break on token cap or
     // last-step doesn't inflate result.iterations by 1.
     iterations++
+    resumeAt = { iterations: iterations - 1 }
     if (journal) {
       startJournalSegment(journal, String(iterations))
     }
@@ -1177,13 +1205,7 @@ const runAgentLoopInner = async (
       // (treat as blocker so the replanner gets a chance to recover).
       if (signal?.aborted) {
         proxiedCtx.emit({ type: 'error', error: asError(err), phase: 'execute' })
-        await callPersistence(
-          'onRunComplete',
-          buildSnapshot('cancelled', {
-            error: (err as Error).message,
-            completedAt: Date.now(),
-          }),
-        )
+        await callPersistence('onRunComplete', stoppedSnapshot('cancelled', (err as Error).message))
         throw err
       }
       if (stepAC.signal.aborted && isAbortError(err)) {
@@ -1201,13 +1223,7 @@ const runAgentLoopInner = async (
         }
       } else {
         proxiedCtx.emit({ type: 'error', error: asError(err), phase: 'execute' })
-        await callPersistence(
-          'onRunComplete',
-          buildSnapshot('failed', {
-            error: (err as Error).message,
-            completedAt: Date.now(),
-          }),
-        )
+        await callPersistence('onRunComplete', stoppedSnapshot('failed', (err as Error).message))
         throw err
       }
     }
@@ -1218,6 +1234,7 @@ const runAgentLoopInner = async (
       }
     }
     trace.push(result)
+    resumeAt = { stepIndex: stepIndex + 1 }
     proxiedCtx.emit({ type: 'step.complete', step, result })
     // Persistence checkpoint is intentionally NOT called here. It fires at
     // the END of the iteration (after the replanner decision) so the
@@ -1315,10 +1332,10 @@ const runAgentLoopInner = async (
       if (isAbortError(err) || signal?.aborted || isAuthError(err)) {
         await callPersistence(
           'onRunComplete',
-          buildSnapshot(isAbortError(err) || signal?.aborted ? 'cancelled' : 'failed', {
-            error: (err as Error).message,
-            completedAt: Date.now(),
-          }),
+          stoppedSnapshot(
+            isAbortError(err) || signal?.aborted ? 'cancelled' : 'failed',
+            (err as Error).message,
+          ),
         )
         throw err
       }
@@ -1381,6 +1398,8 @@ const runAgentLoopInner = async (
   }
 
   let text: string
+  // The loop is over: a run that fails or is stopped from here on resumes at the answer.
+  markBoundary(true)
   if (journal) {
     startJournalSegment(journal, 'f')
   }
@@ -1397,10 +1416,10 @@ const runAgentLoopInner = async (
     proxiedCtx.emit({ type: 'error', error: asError(err), phase: 'synthesize' })
     await callPersistence(
       'onRunComplete',
-      buildSnapshot(isAbortError(err) || signal?.aborted ? 'cancelled' : 'failed', {
-        error: (err as Error).message,
-        completedAt: Date.now(),
-      }),
+      stoppedSnapshot(
+        isAbortError(err) || signal?.aborted ? 'cancelled' : 'failed',
+        (err as Error).message,
+      ),
     )
     throw err
   }
