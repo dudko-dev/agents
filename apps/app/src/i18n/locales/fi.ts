@@ -11,7 +11,6 @@ const fi: Catalog = {
   'prov.anthropic': 'Claude-mallit.',
   'prov.openai': 'GPT-mallit.',
   'prov.openrouter': 'Yksi avain monen yrityksen malleihin.',
-  'prov.cloudflare': 'Workers AI -mallit oman AI Gatewayn kautta.',
   'prov.deepseek': 'DeepSeek-mallit.',
   'prov.qwen': 'Alibaba Cloudin Qwen-mallit.',
   'prov.kimi': 'Moonshot AI:n Kimi-mallit.',
@@ -32,14 +31,6 @@ const fi: Catalog = {
   'region.singapore': 'Kansainvälinen (Singapore)',
   'region.china': 'Kiina',
   'region.beijing': 'Kiina (Peking)',
-  'cf.accountId': 'Tilin tunnus',
-  'cf.gatewayId': 'Yhdyskäytävän tunnus',
-  'cf.apiToken': 'API-tunnus',
-  'cf.gatewayToken': 'Yhdyskäytävän avain (valinnainen)',
-  'cf.gatewayTokenHint': 'Vain yhdyskäytävälle, jossa todennus on käytössä.',
-  'cf.note':
-    'Pyynnöt kulkevat tältä sivulta suoraan Cloudflare AI Gatewayhin. API-tunnus tarvitsee Workers AI -oikeuden. Tarkistus lähettää yhden pienen pyynnön.',
-  'cf.badAccount': 'Tilin tunnus on 32 merkkiä: numeroita ja kirjaimia a–f.',
   'err.unauthorized': 'Tarjoaja ei hyväksynyt avainta (401). Tarkista, että kopioit sen kokonaan.',
   'err.forbidden': 'Avaimella ei ole pääsyä tähän (403). Tarkista sen oikeudet.',
   'err.rateLimited':
@@ -48,13 +39,11 @@ const fi: Catalog = {
     'Tarjoaja kieltäytyi: tilin saldo on käytetty loppuun ({status}). Lisää saldoa tarjoajalla ja yritä uudelleen.',
   'err.contentFilter':
     'Tarjoajan sisältösuodatin hylkäsi tämän pyynnön ({status}). Muotoile se toisin ja yritä uudelleen.',
-  'err.notFound': 'Tarjoaja ei tunne tätä osoitetta (404). Tarkista tili ja yhdyskäytävä.',
+  'err.notFound': 'Tarjoaja ei tunne tätä osoitetta (404).',
   'err.server': 'Tarjoaja vastasi virheellä ({status}). Yritä hetken päästä uudelleen.',
   'err.network':
     'Tarjoajaan ei saatu yhteyttä. Tarkista yhteys; myös selainlaajennus voi estää pyynnön.',
   'err.offline': 'Ei verkkoyhteyttä. Yhdistä ja yritä uudelleen.',
-  'err.cloudflare':
-    'Cloudflare ei vastannut selaimelle. Tarkista tilin ja yhdyskäytävän tunnus, että yhdyskäytävä on olemassa ja että tunnus saa käyttää sitä.',
   'err.noModels':
     'Avain toimii, mutta tarjoajalla ei ole keskustelumallia, joka osaa kutsua työkaluja.',
   'err.badResponse': 'Tarjoaja vastasi eri tavalla kuin sovellus odotti.',
@@ -77,8 +66,6 @@ const fi: Catalog = {
   'tiers.count': { one: '{count} sopiva malli', other: '{count} sopivaa mallia' },
   'tiers.reused':
     'Tällä tarjoajalla on alle kolme sopivaa mallia, joten yksi malli hoitaa useamman roolin.',
-  'tiers.static':
-    'Cloudflare ei anna selaimen hakea mallien luetteloa, joten tämä on sovelluksen sisäänrakennettu luettelo työkaluja osaavista Workers AI -malleista.',
   'tiers.updated': 'Luettelo {date}',
   'tiers.refresh': 'Päivitä luettelo',
   'tiers.continue': 'Aloita keskustelu',
@@ -136,6 +123,7 @@ const fi: Catalog = {
   'img.refused': 'Kuvaa ei luotu. {reason}',
   'set.title': 'Asetukset',
   'set.back': 'Takaisin keskusteluun',
+  'set.closeConfirm': 'Suljetaanko tallentamatta? Lomakkeeseen kirjoittamasi häviää.',
   'set.language': 'Kieli',
   'set.languageAuto': 'Automaattinen: {language}',
   'set.providers': 'Tarjoajat',

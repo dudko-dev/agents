@@ -11,7 +11,6 @@ const hr: Catalog = {
   'prov.anthropic': 'Modeli Claude.',
   'prov.openai': 'Modeli GPT.',
   'prov.openrouter': 'Jedan ključ za modele mnogih tvrtki.',
-  'prov.cloudflare': 'Modeli Workers AI preko vašeg AI Gatewaya.',
   'prov.deepseek': 'Modeli DeepSeek.',
   'prov.qwen': 'Modeli Qwen tvrtke Alibaba Cloud.',
   'prov.kimi': 'Modeli Kimi tvrtke Moonshot AI.',
@@ -32,14 +31,6 @@ const hr: Catalog = {
   'region.singapore': 'Međunarodna (Singapur)',
   'region.china': 'Kina',
   'region.beijing': 'Kina (Peking)',
-  'cf.accountId': 'ID računa',
-  'cf.gatewayId': 'ID pristupnika',
-  'cf.apiToken': 'API token',
-  'cf.gatewayToken': 'Token pristupnika (neobavezno)',
-  'cf.gatewayTokenHint': 'Samo za pristupnik s uključenom autentifikacijom.',
-  'cf.note':
-    'Zahtjevi idu s ove stranice izravno u Cloudflare AI Gateway. Token treba dopuštenje za Workers AI. Za provjeru se šalje jedan sićušan zahtjev.',
-  'cf.badAccount': 'ID računa ima 32 znaka: znamenke i slova od a do f.',
   'err.unauthorized': 'Pružatelj nije prihvatio ključ (401). Provjerite je li kopiran u cijelosti.',
   'err.forbidden': 'Ključ nema pristup ovome (403). Provjerite njegova dopuštenja.',
   'err.rateLimited': 'Pružatelj zasad odbija (429): previše zahtjeva ili je kvota potrošena.',
@@ -47,13 +38,11 @@ const hr: Catalog = {
     'Pružatelj je odbio: stanje računa je potrošeno ({status}). Nadoplatite ga kod pružatelja i pokušajte ponovno.',
   'err.contentFilter':
     'Filtar sadržaja pružatelja odbio je ovaj zahtjev ({status}). Preoblikujte ga i pokušajte ponovno.',
-  'err.notFound': 'Pružatelj ne poznaje ovu adresu (404). Provjerite račun i pristupnik.',
+  'err.notFound': 'Pružatelj ne poznaje ovu adresu (404).',
   'err.server': 'Pružatelj je odgovorio pogreškom ({status}). Pokušajte ponovno malo kasnije.',
   'err.network':
     'Pružatelj nije dostupan. Provjerite vezu; zahtjev može blokirati i proširenje preglednika.',
   'err.offline': 'Niste povezani s internetom. Povežite se i pokušajte ponovno.',
-  'err.cloudflare':
-    'Cloudflare nije odgovorio pregledniku. Provjerite ID računa i ID pristupnika, postoji li pristupnik i smije li ga token koristiti.',
   'err.noModels': 'Ključ radi, ali pružatelj nema model za razgovor koji može pozivati alate.',
   'err.badResponse': 'Pružatelj je odgovorio drugačije nego što je aplikacija očekivala.',
   'err.invalidCredential':
@@ -79,8 +68,6 @@ const hr: Catalog = {
   },
   'tiers.reused':
     'Ovaj pružatelj ima manje od tri prikladna modela, pa jedan model obavlja više uloga.',
-  'tiers.static':
-    'Cloudflare ne dopušta pregledniku da dohvati popis modela, pa je ovo ugrađeni popis modela Workers AI koji mogu pozivati alate.',
   'tiers.updated': 'Popis od {date}',
   'tiers.refresh': 'Osvježi popis',
   'tiers.continue': 'Započni razgovor',
@@ -138,6 +125,7 @@ const hr: Catalog = {
   'img.refused': 'Slika nije izrađena. {reason}',
   'set.title': 'Postavke',
   'set.back': 'Natrag na razgovor',
+  'set.closeConfirm': 'Zatvoriti bez spremanja? Ono što ste upisali u obrazac bit će izgubljeno.',
   'set.language': 'Jezik',
   'set.languageAuto': 'Automatski: {language}',
   'set.providers': 'Pružatelji',

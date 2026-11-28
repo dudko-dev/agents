@@ -174,14 +174,19 @@ describe('time', () => {
     '**a\n',
   ]) {
     test(`256 KB of ${JSON.stringify(unit)}: linear`, () => {
-      const ms = best(line(unit, size))
-      if (ms < 200) return
-      const quarter = best(line(unit, size / 4))
-      assert.ok(
-        ms < 10 * quarter,
-        `${ms.toFixed(1)} ms for 256 KB, ${quarter.toFixed(1)} ms for 64 KB: ` +
-          `${(ms / quarter).toFixed(1)} times for 4 times the text`,
-      )
+      // Noise on a busy machine only ever makes a measurement LONGER, so the smallest ratio over
+      // a few rounds is the honest one: a linear parser gets under the bound in some round, a
+      // quadratic one (16 times, and seconds per parse) in none.
+      let ratio = Infinity
+      let last = ''
+      for (let round = 0; round < 4 && ratio >= 10; round++) {
+        const ms = best(line(unit, size))
+        if (ms < 200) return
+        const quarter = best(line(unit, size / 4))
+        ratio = Math.min(ratio, ms / quarter)
+        last = `${ms.toFixed(1)} ms for 256 KB, ${quarter.toFixed(1)} ms for 64 KB`
+      }
+      assert.ok(ratio < 10, `${last}: ${ratio.toFixed(1)} times for 4 times the text, at best`)
     })
   }
 })

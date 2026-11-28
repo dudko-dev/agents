@@ -11,7 +11,6 @@ const hu: Catalog = {
   'prov.anthropic': 'Claude modellek.',
   'prov.openai': 'GPT modellek.',
   'prov.openrouter': 'Egy kulcs sok cég modelljeihez.',
-  'prov.cloudflare': 'Workers AI modellek az Ön AI Gatewayén át.',
   'prov.deepseek': 'DeepSeek-modellek.',
   'prov.qwen': 'Az Alibaba Cloud Qwen-modelljei.',
   'prov.kimi': 'A Moonshot AI Kimi-modelljei.',
@@ -32,14 +31,6 @@ const hu: Catalog = {
   'region.singapore': 'Nemzetközi (Szingapúr)',
   'region.china': 'Kína',
   'region.beijing': 'Kína (Peking)',
-  'cf.accountId': 'Fiókazonosító',
-  'cf.gatewayId': 'Átjáró-azonosító',
-  'cf.apiToken': 'API-token',
-  'cf.gatewayToken': 'Átjárótoken (nem kötelező)',
-  'cf.gatewayTokenHint': 'Csak hitelesítést használó átjáróhoz.',
-  'cf.note':
-    'A kérések erről az oldalról közvetlenül a Cloudflare AI Gatewayhez mennek. A tokennek Workers AI-jogosultság kell. Az ellenőrzés egyetlen apró kérést küld.',
-  'cf.badAccount': 'A fiókazonosító 32 karakter: számjegyek és a–f betűk.',
   'err.unauthorized':
     'A szolgáltató nem fogadta el a kulcsot (401). Ellenőrizze, hogy teljes egészében másolta-e.',
   'err.forbidden': 'A kulcsnak nincs ehhez hozzáférése (403). Ellenőrizze a jogosultságait.',
@@ -49,13 +40,11 @@ const hu: Catalog = {
     'A szolgáltató elutasította: a fiók egyenlege elfogyott ({status}). Töltse fel a szolgáltatónál, majd próbálja újra.',
   'err.contentFilter':
     'A szolgáltató tartalomszűrője elutasította ezt a kérést ({status}). Fogalmazza meg másképp, és próbálja újra.',
-  'err.notFound': 'A szolgáltató nem ismeri ezt a címet (404). Ellenőrizze a fiókot és az átjárót.',
+  'err.notFound': 'A szolgáltató nem ismeri ezt a címet (404).',
   'err.server': 'A szolgáltató hibával válaszolt ({status}). Próbálja újra kicsit később.',
   'err.network':
     'A szolgáltató nem érhető el. Ellenőrizze a kapcsolatot; a kérést egy böngészőbővítmény is blokkolhatja.',
   'err.offline': 'Nincs internetkapcsolat. Csatlakozzon, majd próbálja újra.',
-  'err.cloudflare':
-    'A Cloudflare nem válaszolt a böngészőnek. Ellenőrizze a fiók- és az átjáró-azonosítót, hogy létezik-e az átjáró, és használhatja-e a token.',
   'err.noModels':
     'A kulcs működik, de a szolgáltatónak nincs eszközöket hívni tudó csevegőmodellje.',
   'err.badResponse': 'A szolgáltató nem úgy válaszolt, ahogy az alkalmazás várta.',
@@ -78,8 +67,6 @@ const hu: Catalog = {
   'tiers.count': { one: '{count} megfelelő modell', other: '{count} megfelelő modell' },
   'tiers.reused':
     'Ennek a szolgáltatónak háromnál kevesebb megfelelő modellje van, így egy modell több szerepet is betölt.',
-  'tiers.static':
-    'A Cloudflare nem engedi, hogy a böngésző lekérje a modelllistát, ezért ez a beépített lista az eszközöket hívni tudó Workers AI modellekről.',
   'tiers.updated': 'Lista: {date}',
   'tiers.refresh': 'Lista frissítése',
   'tiers.continue': 'Beszélgetés indítása',
@@ -138,6 +125,7 @@ const hu: Catalog = {
   'img.refused': 'A kép nem készült el. {reason}',
   'set.title': 'Beállítások',
   'set.back': 'Vissza a csevegéshez',
+  'set.closeConfirm': 'Bezárja mentés nélkül? Az űrlapba beírt adatok elvesznek.',
   'set.language': 'Nyelv',
   'set.languageAuto': 'Automatikus: {language}',
   'set.providers': 'Szolgáltatók',

@@ -41,16 +41,13 @@ export const listGoogle = async (
     const url = new URL('https://generativelanguage.googleapis.com/v1beta/models')
     url.searchParams.set('pageSize', '1000')
     if (token) url.searchParams.set('pageToken', token)
-    const body = await requestJson(
-      fetchImpl,
-      url.toString(),
-      { headers: { 'x-goog-api-key': credential.apiKey } },
-      'network',
-    )
+    const body = await requestJson(fetchImpl, url.toString(), {
+      headers: { 'x-goog-api-key': credential.apiKey },
+    })
     models.push(...parseGoogleModels(body))
     const next = Page.safeParse(body).data?.nextPageToken
     if (!next || next === token) break
     token = next
   }
-  return { provider: 'google', models, source: 'live', fetchedAt: now }
+  return { provider: 'google', models, fetchedAt: now }
 }

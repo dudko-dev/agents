@@ -11,10 +11,11 @@ its own.
 ## Principles
 
 - **Everything in the browser.** Each model call goes from the page straight to the provider
-  with the user's own key (Google, Anthropic, OpenAI, OpenRouter, Cloudflare AI Gateway,
-  DeepSeek, Qwen on Alibaba Cloud Model Studio, Kimi on Moonshot AI). No
-  relay, no proxy, no Worker route of any kind - do not add one. A provider that refuses browser
-  calls is said so in words (`err.cloudflare`), not routed around.
+  with the user's own key (Google, Anthropic, OpenAI, OpenRouter, DeepSeek, Qwen on Alibaba
+  Cloud Model Studio, Kimi on Moonshot AI). No relay, no proxy, no Worker route of any kind - do
+  not add one. A provider that refuses browser calls is not offered, and never routed around
+  (Cloudflare Workers AI / AI Gateway was removed on 2026-11-28: neither endpoint answers a
+  browser's preflight; `REMOVED_PROVIDERS`, below).
 - **Keys at rest are the core's vault only**: `VaultCredentialStore` (AES-GCM, non-extractable
   key, IndexedDB). Never in `localStorage`, `sessionStorage`, a cache, a URL or a log.
   `e2e/app.spec.ts` ("the key at rest") scans every store; `tests/listing.test.ts` and
@@ -61,7 +62,12 @@ its own.
 - `src/main.tsx` — boot: settings, locale detection, catalog, `<html lang>`, the root
   `ErrorBoundary` ("Reload" / "Reset this chat": never a blank page), SW registration (production
   only). `src/App.tsx` — screens (start → connect → tiers → chat, settings), the chat provider
-  (`roles.chat`); the chat itself is `ui/ChatRoute.tsx`, a lazy chunk (core, `ai`, zod, the React
+  (`roles.chat`). `src/nav.ts` — the screens as history entries (`Screen`, `entryOf`: a state read
+  back from the browser is checked): `home` is the chat (or the start screen with no provider),
+  every screen above it is one entry deeper, so the browser's Back is the Back button; Close and
+  Esc go back that many entries at once (`useScreen` in `App.tsx`), asking first when a form
+  holds typed text (`hasUnsavedInput`). `ui/ScreenHead.tsx` is the sticky header of those screens
+  (Back, title, Close - Close only when a provider is connected); `e2e/settings-close.spec.ts`; the chat itself is `ui/ChatRoute.tsx`, a lazy chunk (core, `ai`, zod, the React
   package's chat) loaded after onboarding and precached.
 - `src/storage.ts` — the namespace (see above), incl. the `files` database (the workspace; its
   own, so clearing files never touches keys), the not-yet-opened `knowledge` database, and
@@ -88,9 +94,8 @@ its own.
   over the cap, one file at a time, the page gets a turn between two; names that differ only by
   case are made different in the archive).
 - `src/providers/` — one module per provider (`google.ts`, `anthropic.ts`, `openai.ts`,
-  `openrouter.ts`, `cloudflare.ts`, `deepseek.ts`, `qwen.ts`, `kimi.ts`), each a `ProviderDef`
-  (`def.ts`: fields, `list`, `chat`, `classify`, `isChat`, `isUnavailable`, `explain`, how an
-  unanswered request is said; later phases add their factories there); `registry.ts` is a record
+  `openrouter.ts`, `deepseek.ts`, `qwen.ts`, `kimi.ts`), each a `ProviderDef`
+  (`def.ts`: fields, `list`, `chat`, `classify`, `isChat`, `isUnavailable`, `explain`; later phases add their factories there); `registry.ts` is a record
   of them - nothing else branches on a provider's name. A region (Qwen, Kimi) is a non-secret
   field of the credential, a `<select>` in the key form (`regionField`), and becomes a host only
   through `regionBaseUrl` - a value that is not one of the provider's is `invalid-credential`,
@@ -105,16 +110,18 @@ its own.
   (`qwenRequestBody`: Model Studio's JSON mode needs the word "JSON" in the messages). `list/*.ts` — each provider's listing with its zod schema (`list/common.ts`: a model that
   does not fit is dropped, a page that does not fit is `bad-response`), lazy chunks. `http.ts` —
   `providerFetch` (`redirect: 'error'` on every provider call, the SDKs' too) and the listings'
-  size cap. `cloudflare.ts` checks account and gateway ids where the URL is made. `errors.ts`,
+  size cap. `errors.ts`,
   `user-error.ts` (`toUserError`: every error of a key check or a run as a catalog sentence - never
   the provider's text; `providerMarker` is what a run's error may contain), `unavailable.ts`
   ("this model is not available to this key"; `tests/unavailable.test.ts` + mutation checks),
-  `cloudflare-models.ts`, `types.ts`.
+  `types.ts` (`PROVIDER_IDS`; `REMOVED_PROVIDERS`: what an install still holds of a provider
+  the app no longer offers - its vault entry, model list, roles and model choice - is removed
+  when the app opens: `forgetRemovedProviders` in `state/vault.ts`, `migrateSettings`;
+  `e2e/removed-provider.spec.ts`).
 - `src/models/image.ts` — the image role: `pickImageModel` (pure, from the listing:
   `ProviderDef.image.rank`, the person's choice on top), `resolveImageProvider`, `readsImages`.
   A provider makes images only where its AI SDK package has an image model (`ProviderDef.image`:
-  Google - the Gemini image models -, OpenAI, OpenRouter; not Anthropic, not Cloudflare's
-  gateway). `watchImageModel` (`models/watch.ts`): a refusal is reported with a marker and
+  Google - the Gemini image models -, OpenAI, OpenRouter; not Anthropic). `watchImageModel` (`models/watch.ts`): a refusal is reported with a marker and
   rethrown - one request, no retry, no other model.
 - `src/models/` — `families` (the family tables as one dated `FAMILY_DATA`; `tests/families.test.ts`
   fails when a fixture's newest model is in no family - update the data, or list it under
@@ -129,7 +136,7 @@ its own.
   roles (`effectivePicks`: `distinct` 1, so no executor tiers and no escalation; a model that
   left the listing falls back to Auto), `quickModels` (the picks, then the rest newest first,
   `QUICK_LIMIT`). The choice is `settings.chatModel` (per provider, global to chats; settings
-  version 2). The package's menu is one flat list with one checked row and no arrow keys: the
+  version 2; version 3 drops a removed provider). The package's menu is one flat list with one checked row and no arrow keys: the
   providers, Auto, the models and "All models…" share it, told apart by an id prefix (`QUICK`).
 - `src/state/` — `vault` (the core's `IndexedDBVault`: connected providers by their refs, nothing
   decrypted; a credential is decrypted at use and never held in React state - an e2e test walks

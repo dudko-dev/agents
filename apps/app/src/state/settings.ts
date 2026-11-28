@@ -1,6 +1,6 @@
 import type { ToolApprovalMode } from '@dudko.dev/agent-web'
 import { isLocale, type Locale } from '../i18n/detect.ts'
-import { isProviderId, type ProviderId } from '../providers/types.ts'
+import { REMOVED_PROVIDERS, isProviderId, type ProviderId } from '../providers/types.ts'
 import { storageKey } from '../storage.ts'
 
 /**
@@ -20,7 +20,7 @@ export const CAPABILITIES = [
 export type Capability = (typeof CAPABILITIES)[number]
 
 /** The version of the stored settings; `migrateSettings` brings any earlier one up to it. */
-export const SETTINGS_VERSION = 2
+export const SETTINGS_VERSION = 3
 
 /**
  * What the user chose that is not a secret: the UI language, the provider for each capability,
@@ -63,7 +63,9 @@ const MODES: ToolApprovalMode[] = ['autopilot', 'ask-writes', 'ask-all', 'read-o
 /**
  * Any stored settings, as the current version. Version 0 (no `v`) had one `operator`: it becomes
  * `roles.chat`. Version 1 had no model choice: every provider answers with Auto (`chatModel`
- * empty). A version from a newer app is read for what this one knows.
+ * empty). Version 2 could name a provider the app no longer offers (`REMOVED_PROVIDERS`): every
+ * role it held and its model choice are dropped - the chat then goes to another connected
+ * provider, or to the start screen. A version from a newer app is read for what this one knows.
  */
 export const migrateSettings = (stored: Record<string, unknown>): Record<string, unknown> => {
   let value = stored
@@ -73,8 +75,29 @@ export const migrateSettings = (stored: Record<string, unknown>): Record<string,
   }
   // A choice left by anything before version 2 was never the person's: dropped.
   if (value.v === 1) value = { ...value, v: 2, chatModel: {} }
+  if (value.v === 2) {
+    value = {
+      ...value,
+      v: 3,
+      roles: withoutRemoved(value.roles, (role) => role[1]),
+      chatModel: withoutRemoved(value.chatModel, (choice) => choice[0]),
+    }
+  }
   return value
 }
+
+/** A stored record without the entries that name a removed provider (`provider`: where it is named). */
+const withoutRemoved = (
+  stored: unknown,
+  provider: (entry: [string, unknown]) => unknown,
+): Record<string, unknown> =>
+  stored && typeof stored === 'object' && !Array.isArray(stored)
+    ? Object.fromEntries(
+        Object.entries(stored).filter(
+          (entry) => !REMOVED_PROVIDERS.includes(provider(entry) as string),
+        ),
+      )
+    : {}
 
 /** Stored settings, migrated, each field checked: anything unknown falls back to the default. */
 export const parseSettings = (raw: string | null): AppSettings => {

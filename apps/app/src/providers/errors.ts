@@ -11,7 +11,6 @@ export type ProviderErrorCode =
   | 'server'
   | 'network'
   | 'offline'
-  | 'cloudflare'
   | 'no-models'
   | 'bad-response'
   | 'invalid-credential'
@@ -42,17 +41,13 @@ export const errorOfStatus = (status: number): ProviderError =>
     status,
   )
 
-/** How a provider's unanswered request is said: as the network, or in the provider's own words. */
-export type Unreachable = 'network' | 'cloudflare'
-
 /**
  * A request that never got an answer. A browser does not say why (a refused CORS preflight, a
  * dropped connection and an ad blocker look the same), so: offline if the browser knows it is,
- * else the provider's own sentence for it (`ProviderDef.unreachable`: Cloudflare's says its
- * browser access is not verified), else "network".
+ * else "network".
  */
-export const errorOfFailedRequest = (unreachable: Unreachable, online: boolean): ProviderError =>
-  new ProviderError(!online ? 'offline' : unreachable)
+export const errorOfFailedRequest = (online: boolean): ProviderError =>
+  new ProviderError(online ? 'network' : 'offline')
 
 /** The catalog key that says an error in words. */
 export const errorMessageKey = (code: ProviderErrorCode): MessageKey =>
@@ -67,7 +62,6 @@ export const errorMessageKey = (code: ProviderErrorCode): MessageKey =>
       server: 'err.server',
       network: 'err.network',
       offline: 'err.offline',
-      cloudflare: 'err.cloudflare',
       'no-models': 'err.noModels',
       'bad-response': 'err.badResponse',
       'invalid-credential': 'err.invalidCredential',

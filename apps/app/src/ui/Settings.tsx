@@ -10,7 +10,6 @@ import type { useInstall } from '../pwa/use-install.ts'
 import { InstallSection } from './Install.tsx'
 import { ErrorText } from './KeyForm.tsx'
 import { LanguageSelect } from './LanguageSelect.tsx'
-import { BackIcon } from './Mark.tsx'
 
 /** Skills and MCP servers bring the core's parser and the MCP connector: chunks of their own. */
 const SkillsSection = lazy(() => import('./settings/SkillsSection.tsx'))
@@ -265,7 +264,6 @@ export const SettingsScreen = ({
   onSkillsOff,
   chatModels,
   install,
-  onBack,
   onUse,
   onConnect,
   onModels,
@@ -285,7 +283,6 @@ export const SettingsScreen = ({
   /** The one model chosen per provider in the chat's menu (none: Auto). */
   chatModels: Partial<Record<ProviderId, string>>
   install: ReturnType<typeof useInstall>
-  onBack: () => void
   onUse: (id: ProviderId) => void
   onConnect: (id: ProviderId) => void
   onModels: (id: ProviderId) => void
@@ -296,18 +293,6 @@ export const SettingsScreen = ({
   const { t } = useI18n()
   return (
     <div className="settings">
-      <div className="settings__head">
-        <button
-          type="button"
-          className="iconbtn"
-          onClick={onBack}
-          aria-label={t('set.back')}
-          title={t('set.back')}
-        >
-          <BackIcon />
-        </button>
-        <h1>{t('set.title')}</h1>
-      </div>
       <div className="tabs" role="tablist" aria-label={t('set.title')}>
         {SETTINGS_TABS.map((id) => (
           <button

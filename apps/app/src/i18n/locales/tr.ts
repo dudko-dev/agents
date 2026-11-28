@@ -11,7 +11,6 @@ const tr: Catalog = {
   'prov.anthropic': 'Claude modelleri.',
   'prov.openai': 'GPT modelleri.',
   'prov.openrouter': 'Birçok şirketin modelleri için tek anahtar.',
-  'prov.cloudflare': 'AI Gateway’iniz üzerinden Workers AI modelleri.',
   'prov.deepseek': 'DeepSeek modelleri.',
   'prov.qwen': 'Alibaba Cloud’un Qwen modelleri.',
   'prov.kimi': 'Moonshot AI’ın Kimi modelleri.',
@@ -32,14 +31,6 @@ const tr: Catalog = {
   'region.singapore': 'Uluslararası (Singapur)',
   'region.china': 'Çin',
   'region.beijing': 'Çin (Pekin)',
-  'cf.accountId': 'Hesap kimliği',
-  'cf.gatewayId': 'Ağ geçidi kimliği',
-  'cf.apiToken': 'API belirteci',
-  'cf.gatewayToken': 'Ağ geçidi belirteci (isteğe bağlı)',
-  'cf.gatewayTokenHint': 'Yalnızca kimlik doğrulaması açık bir ağ geçidi için.',
-  'cf.note':
-    'İstekler bu sayfadan doğrudan Cloudflare AI Gateway’e gider. Belirtecin Workers AI izni olmalı. Denetim tek bir küçücük istek gönderir.',
-  'cf.badAccount': 'Hesap kimliği 32 karakterdir: rakamlar ve a ile f arasındaki harfler.',
   'err.unauthorized':
     'Sağlayıcı anahtarı kabul etmedi (401). Anahtarın tamamını kopyaladığınızdan emin olun.',
   'err.forbidden': 'Anahtarın buna erişimi yok (403). İzinlerini denetleyin.',
@@ -48,13 +39,11 @@ const tr: Catalog = {
     'Sağlayıcı reddetti: hesabın bakiyesi tükendi ({status}). Sağlayıcıda bakiye yükleyip yeniden deneyin.',
   'err.contentFilter':
     'Sağlayıcının içerik filtresi bu isteği reddetti ({status}). Başka türlü ifade edip yeniden deneyin.',
-  'err.notFound': 'Sağlayıcı bu adresi tanımıyor (404). Hesabı ve ağ geçidini denetleyin.',
+  'err.notFound': 'Sağlayıcı bu adresi tanımıyor (404).',
   'err.server': 'Sağlayıcı bir hatayla yanıt verdi ({status}). Biraz sonra yeniden deneyin.',
   'err.network':
     'Sağlayıcıya ulaşılamadı. Bağlantıyı denetleyin; bir tarayıcı eklentisi de isteği engelleyebilir.',
   'err.offline': 'Çevrimdışısınız. Bağlanın ve yeniden deneyin.',
-  'err.cloudflare':
-    'Cloudflare tarayıcıya yanıt vermedi. Hesap ve ağ geçidi kimliklerini, ağ geçidinin var olduğunu ve belirtecin onu kullanabildiğini denetleyin.',
   'err.noModels': 'Anahtar çalışıyor, ancak sağlayıcının araç çağırabilen bir sohbet modeli yok.',
   'err.badResponse': 'Sağlayıcı, uygulamanın beklemediği bir şekilde yanıt verdi.',
   'err.invalidCredential':
@@ -77,8 +66,6 @@ const tr: Catalog = {
   'tiers.count': { one: '{count} uygun model', other: '{count} uygun model' },
   'tiers.reused':
     'Bu sağlayıcının üçten az uygun modeli var, bu yüzden bir model birden fazla rol üstleniyor.',
-  'tiers.static':
-    'Cloudflare, tarayıcının model listesini okumasına izin vermiyor; bu yüzden bu, araç çağırabilen Workers AI modellerinin yerleşik listesidir.',
   'tiers.updated': '{date} tarihli liste',
   'tiers.refresh': 'Listeyi yenile',
   'tiers.continue': 'Sohbete başla',
@@ -132,6 +119,7 @@ const tr: Catalog = {
   'img.refused': 'Resim oluşturulmadı. {reason}',
   'set.title': 'Ayarlar',
   'set.back': 'Sohbete dön',
+  'set.closeConfirm': 'Kaydetmeden kapatılsın mı? Forma yazdıklarınız kaybolacak.',
   'set.language': 'Dil',
   'set.languageAuto': 'Otomatik: {language}',
   'set.providers': 'Sağlayıcılar',

@@ -11,7 +11,6 @@ const ptBR: Catalog = {
   'prov.anthropic': 'Modelos Claude.',
   'prov.openai': 'Modelos GPT.',
   'prov.openrouter': 'Uma só chave para modelos de muitas empresas.',
-  'prov.cloudflare': 'Modelos Workers AI pelo seu AI Gateway.',
   'prov.deepseek': 'Modelos DeepSeek.',
   'prov.qwen': 'Modelos Qwen da Alibaba Cloud.',
   'prov.kimi': 'Modelos Kimi da Moonshot AI.',
@@ -32,14 +31,6 @@ const ptBR: Catalog = {
   'region.singapore': 'Internacional (Singapura)',
   'region.china': 'China',
   'region.beijing': 'China (Pequim)',
-  'cf.accountId': 'ID da conta',
-  'cf.gatewayId': 'ID do gateway',
-  'cf.apiToken': 'Token de API',
-  'cf.gatewayToken': 'Token do gateway (opcional)',
-  'cf.gatewayTokenHint': 'Só para um gateway com autenticação ativada.',
-  'cf.note':
-    'As solicitações vão desta página direto para o Cloudflare AI Gateway. O token precisa da permissão Workers AI. A verificação envia uma única solicitação minúscula.',
-  'cf.badAccount': 'Um ID de conta tem 32 caracteres: números e as letras de a a f.',
   'err.unauthorized': 'O provedor não aceitou a chave (401). Confira se ela foi copiada inteira.',
   'err.forbidden': 'A chave não tem acesso a isso (403). Confira as permissões dela.',
   'err.rateLimited':
@@ -48,13 +39,11 @@ const ptBR: Catalog = {
     'O provedor recusou: o saldo da conta acabou ({status}). Recarregue no provedor e tente de novo.',
   'err.contentFilter':
     'O filtro de conteúdo do provedor recusou este pedido ({status}). Escreva de outra forma e tente de novo.',
-  'err.notFound': 'O provedor não conhece este endereço (404). Confira a conta e o gateway.',
+  'err.notFound': 'O provedor não conhece este endereço (404).',
   'err.server': 'O provedor respondeu com um erro ({status}). Tente de novo daqui a pouco.',
   'err.network':
     'Não foi possível falar com o provedor. Confira a conexão; uma extensão do navegador também pode bloquear a solicitação.',
   'err.offline': 'Você está sem internet. Conecte-se e tente de novo.',
-  'err.cloudflare':
-    'A Cloudflare não respondeu ao navegador. Confira o ID da conta e o ID do gateway, se o gateway existe e se o token pode usá-lo.',
   'err.noModels':
     'A chave funciona, mas o provedor não tem nenhum modelo de chat que saiba usar ferramentas.',
   'err.badResponse': 'O provedor respondeu de um jeito que o app não esperava.',
@@ -82,8 +71,6 @@ const ptBR: Catalog = {
   },
   'tiers.reused':
     'Este provedor tem menos de três modelos adequados, então um modelo faz mais de um papel.',
-  'tiers.static':
-    'A Cloudflare não deixa um navegador ler a lista de modelos, então esta é a lista embutida de modelos Workers AI que sabem usar ferramentas.',
   'tiers.updated': 'Lista de {date}',
   'tiers.refresh': 'Atualizar a lista',
   'tiers.continue': 'Começar a conversar',
@@ -141,6 +128,7 @@ const ptBR: Catalog = {
   'img.refused': 'A imagem não foi criada. {reason}',
   'set.title': 'Configurações',
   'set.back': 'Voltar ao chat',
+  'set.closeConfirm': 'Fechar sem salvar? O que você digitou no formulário será perdido.',
   'set.language': 'Idioma',
   'set.languageAuto': 'Automático: {language}',
   'set.providers': 'Provedores',

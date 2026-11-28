@@ -11,7 +11,6 @@ const nb: Catalog = {
   'prov.anthropic': 'Claude-modeller.',
   'prov.openai': 'GPT-modeller.',
   'prov.openrouter': 'Én nøkkel til modeller fra mange selskaper.',
-  'prov.cloudflare': 'Workers AI-modeller via din AI Gateway.',
   'prov.deepseek': 'DeepSeek-modeller.',
   'prov.qwen': 'Qwen-modeller fra Alibaba Cloud.',
   'prov.kimi': 'Kimi-modeller fra Moonshot AI.',
@@ -32,14 +31,6 @@ const nb: Catalog = {
   'region.singapore': 'Internasjonal (Singapore)',
   'region.china': 'Kina',
   'region.beijing': 'Kina (Beijing)',
-  'cf.accountId': 'Konto-ID',
-  'cf.gatewayId': 'Gateway-ID',
-  'cf.apiToken': 'API-token',
-  'cf.gatewayToken': 'Gateway-token (valgfritt)',
-  'cf.gatewayTokenHint': 'Bare for en gateway med autentisering slått på.',
-  'cf.note':
-    'Forespørsler går fra denne siden rett til Cloudflare AI Gateway. API-tokenet trenger tillatelse til Workers AI. Sjekken sender én bitteliten forespørsel.',
-  'cf.badAccount': 'En konto-ID har 32 tegn: sifre og bokstavene a til f.',
   'err.unauthorized':
     'Leverandøren godtok ikke nøkkelen (401). Sjekk at hele nøkkelen ble kopiert.',
   'err.forbidden': 'Nøkkelen har ikke tilgang til dette (403). Sjekk tillatelsene dens.',
@@ -49,13 +40,11 @@ const nb: Catalog = {
     'Leverandøren avslo: saldoen på kontoen er brukt opp ({status}). Fyll på hos leverandøren og prøv igjen.',
   'err.contentFilter':
     'Leverandørens innholdsfilter avviste denne forespørselen ({status}). Formuler den annerledes og prøv igjen.',
-  'err.notFound': 'Leverandøren kjenner ikke denne adressen (404). Sjekk kontoen og gatewayen.',
+  'err.notFound': 'Leverandøren kjenner ikke denne adressen (404).',
   'err.server': 'Leverandøren svarte med en feil ({status}). Prøv igjen om litt.',
   'err.network':
     'Fikk ikke kontakt med leverandøren. Sjekk tilkoblingen; en nettleserutvidelse kan også blokkere forespørselen.',
   'err.offline': 'Du er frakoblet. Koble til, og prøv igjen.',
-  'err.cloudflare':
-    'Cloudflare svarte ikke nettleseren. Sjekk konto-ID og gateway-ID, at gatewayen finnes, og at tokenet får bruke den.',
   'err.noModels': 'Nøkkelen virker, men leverandøren har ingen chatmodell som kan kalle verktøy.',
   'err.badResponse': 'Leverandøren svarte annerledes enn appen ventet.',
   'err.invalidCredential':
@@ -77,8 +66,6 @@ const nb: Catalog = {
   'tiers.count': { one: '{count} egnet modell', other: '{count} egnede modeller' },
   'tiers.reused':
     'Denne leverandøren har færre enn tre egnede modeller, så én modell har mer enn én rolle.',
-  'tiers.static':
-    'Cloudflare lar ikke en nettleser hente modellisten, så dette er appens innebygde liste over Workers AI-modeller som kan kalle verktøy.',
   'tiers.updated': 'Liste fra {date}',
   'tiers.refresh': 'Oppdater listen',
   'tiers.continue': 'Begynn å chatte',
@@ -133,6 +120,7 @@ const nb: Catalog = {
   'img.refused': 'Bildet ble ikke laget. {reason}',
   'set.title': 'Innstillinger',
   'set.back': 'Tilbake til chatten',
+  'set.closeConfirm': 'Lukke uten å lagre? Det du har skrevet i skjemaet, går tapt.',
   'set.language': 'Språk',
   'set.languageAuto': 'Automatisk: {language}',
   'set.providers': 'Leverandører',

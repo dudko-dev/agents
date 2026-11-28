@@ -11,7 +11,6 @@ const fr: Catalog = {
   'prov.anthropic': 'Modèles Claude.',
   'prov.openai': 'Modèles GPT.',
   'prov.openrouter': 'Une seule clé pour les modèles de nombreuses entreprises.',
-  'prov.cloudflare': 'Modèles Workers AI via votre AI Gateway.',
   'prov.deepseek': 'Modèles DeepSeek.',
   'prov.qwen': "Modèles Qwen d'Alibaba Cloud.",
   'prov.kimi': 'Modèles Kimi de Moonshot AI.',
@@ -32,14 +31,6 @@ const fr: Catalog = {
   'region.singapore': 'International (Singapour)',
   'region.china': 'Chine',
   'region.beijing': 'Chine (Pékin)',
-  'cf.accountId': 'ID du compte',
-  'cf.gatewayId': 'ID de la passerelle',
-  'cf.apiToken': 'Jeton API',
-  'cf.gatewayToken': 'Jeton de la passerelle (facultatif)',
-  'cf.gatewayTokenHint': 'Uniquement pour une passerelle avec authentification activée.',
-  'cf.note':
-    'Les requêtes partent de cette page directement vers Cloudflare AI Gateway. Le jeton doit avoir l’autorisation Workers AI. La vérification envoie une toute petite requête.',
-  'cf.badAccount': 'Un ID de compte compte 32 caractères : des chiffres et les lettres a à f.',
   'err.unauthorized':
     'Le fournisseur a refusé la clé (401). Vérifiez qu’elle a été copiée en entier.',
   'err.forbidden': 'La clé n’a pas accès à cette ressource (403). Vérifiez ses autorisations.',
@@ -49,14 +40,11 @@ const fr: Catalog = {
     'Le fournisseur a refusé : le solde du compte est épuisé ({status}). Rechargez-le chez le fournisseur et réessayez.',
   'err.contentFilter':
     'Le filtre de contenu du fournisseur a refusé cette demande ({status}). Formulez-la autrement et réessayez.',
-  'err.notFound':
-    'Le fournisseur ne connaît pas cette adresse (404). Vérifiez le compte et la passerelle.',
+  'err.notFound': 'Le fournisseur ne connaît pas cette adresse (404).',
   'err.server': 'Le fournisseur a répondu par une erreur ({status}). Réessayez dans un moment.',
   'err.network':
     'Impossible de joindre le fournisseur. Vérifiez la connexion ; une extension du navigateur peut aussi bloquer la requête.',
   'err.offline': 'Vous êtes hors ligne. Connectez-vous et réessayez.',
-  'err.cloudflare':
-    'Cloudflare n’a pas répondu au navigateur. Vérifiez l’ID du compte et celui de la passerelle, que la passerelle existe et que le jeton peut l’utiliser.',
   'err.noModels':
     'La clé fonctionne, mais le fournisseur n’a aucun modèle de discussion capable d’appeler des outils.',
   'err.badResponse': 'Le fournisseur a répondu d’une manière que l’application n’attendait pas.',
@@ -83,8 +71,6 @@ const fr: Catalog = {
   },
   'tiers.reused':
     'Ce fournisseur a moins de trois modèles adaptés : un même modèle tient donc plusieurs rôles.',
-  'tiers.static':
-    'Cloudflare ne laisse pas un navigateur lire la liste des modèles : voici donc la liste intégrée des modèles Workers AI capables d’appeler des outils.',
   'tiers.updated': 'Liste du {date}',
   'tiers.refresh': 'Actualiser la liste',
   'tiers.continue': 'Commencer la discussion',
@@ -144,6 +130,8 @@ const fr: Catalog = {
   'img.refused': 'L’image n’a pas été créée. {reason}',
   'set.title': 'Réglages',
   'set.back': 'Retour à la discussion',
+  'set.closeConfirm':
+    'Fermer sans enregistrer ? Ce que vous avez saisi dans le formulaire sera perdu.',
   'set.language': 'Langue',
   'set.languageAuto': 'Automatique : {language}',
   'set.providers': 'Fournisseurs',

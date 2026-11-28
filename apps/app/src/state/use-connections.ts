@@ -5,7 +5,13 @@ import type { Credential, ProviderId } from '../providers/types.ts'
 import { modelsStore } from '../models/store.ts'
 import { pickTiers } from '../models/tiers.ts'
 import { onOtherTabChange } from '../storage.ts'
-import { connectedProviders, getCredential, removeCredential, saveCredential } from './vault.ts'
+import {
+  connectedProviders,
+  forgetRemovedProviders,
+  getCredential,
+  removeCredential,
+  saveCredential,
+} from './vault.ts'
 
 /** Ask the browser not to evict the app's storage (keys, chats) under pressure: once, after a first key. */
 export const requestPersistence = (): void => {
@@ -27,7 +33,9 @@ export const useConnections = () => {
   useEffect(() => onOtherTabChange('credentials', () => setReads((n) => n + 1)), [])
   useEffect(() => {
     let active = true
-    void connectedProviders()
+    // First what is left of a provider the app no longer offers is removed, then the vault is read.
+    void forgetRemovedProviders()
+      .then(connectedProviders)
       .catch(() => [] as ProviderId[])
       .then((ids) => {
         if (!active) return

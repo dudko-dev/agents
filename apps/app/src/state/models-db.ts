@@ -1,5 +1,5 @@
 import type { Tier } from '../models/families.ts'
-import type { Listing, ProviderId } from '../providers/types.ts'
+import { REMOVED_PROVIDERS, type Listing, type ProviderId } from '../providers/types.ts'
 import { STORAGE } from '../storage.ts'
 
 /** What is kept per provider: its listing (with the time it was read) and the user's own picks. */
@@ -64,6 +64,18 @@ export const deleteModels = async (provider: ProviderId): Promise<void> => {
   memory.delete(provider)
   try {
     await tx('readwrite', (s) => s.delete(provider))
+  } catch {
+    /* nothing stored */
+  }
+}
+
+/** The model lists and choices of providers the app no longer offers: removed. */
+export const deleteRemovedModels = async (): Promise<void> => {
+  try {
+    // An install that never kept a model list has no database: none is made to delete from.
+    const known = await indexedDB.databases?.()
+    if (known && !known.some((db) => db.name === DB)) return
+    for (const provider of REMOVED_PROVIDERS) await tx('readwrite', (s) => s.delete(provider))
   } catch {
     /* nothing stored */
   }

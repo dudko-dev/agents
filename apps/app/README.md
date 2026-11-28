@@ -5,15 +5,17 @@ An everyday assistant that runs entirely in the browser, built on
 [`@dudko.dev/agent-web`](../../packages/agent-web). Private; the site's build mounts it under
 `/app/`.
 
-- **Bring your own key**: Google AI, Anthropic, OpenAI, OpenRouter, Cloudflare (AI Gateway),
-  DeepSeek, Qwen (Alibaba Cloud Model Studio) or Kimi (Moonshot AI).
+- **Bring your own key**: Google AI, Anthropic, OpenAI, OpenRouter, DeepSeek, Qwen (Alibaba
+  Cloud Model Studio) or Kimi (Moonshot AI).
   Every call goes from the page straight to the provider; keys are kept encrypted in the
   browser (the core's vault) and are never sent anywhere else. Qwen and Kimi keys are made per
   region, so their key form asks for it: Qwen - International (Singapore,
   `dashscope-intl.aliyuncs.com`) or China (Beijing, `dashscope.aliyuncs.com`); Kimi -
   International (`api.moonshot.ai`) or China (`api.moonshot.cn`). Qwen's US (Virginia) region is
   not offered: its endpoint refuses a browser's preflight for chat calls, and the app has no
-  proxy. These three make no images here.
+  proxy. These three make no images here. Cloudflare Workers AI / AI Gateway is not offered
+  either: neither endpoint answers a browser's preflight (checked 2026-11-28), so it cannot be
+  called without a server in between (see "A provider that was removed").
 - **Three models, picked for you** from the provider's own list: a smart one plans and writes the
   answer, a balanced one does the work, a fast one takes the light steps. Each can be changed.
   The model chip under the message field switches quickly: **Auto** (those three), or ONE model
@@ -176,9 +178,36 @@ The chip under the message field says what will answer - "Google AI · Auto", or
   is chosen again. The per-tier choices are kept and bypassed, and Settings → Models says so;
 - with several providers connected: the providers, to switch which one answers.
 
-The choice is the person's, per provider, for every chat (`settings.chatModel`, settings version
-2); a chat started earlier uses the current choice. A model the key cannot use goes the usual
+The choice is the person's, per provider, for every chat (`settings.chatModel`, since settings
+version 2); a chat started earlier uses the current choice. A model the key cannot use goes the usual
 way ("not available to this key"); a chosen model that left the listing falls back to Auto.
+
+## A provider that was removed (what happens to its data)
+
+Cloudflare was offered until 2026-11-28. An install that connected it still holds its data, and
+the app removes all of it the next time it opens, before anything is shown:
+
+- the **credential** (account ID, gateway ID, API token, gateway token; `app:cloudflare` in the
+  vault) is **deleted**: it is the secret of a provider the app can no longer call, so it is not
+  kept. The token itself is not revoked - that is done in Cloudflare's dashboard;
+- its stored model list and the per-tier choices (`agent-app-models`) are deleted;
+- the settings (version 3) drop it from every role and its model choice. The chat then answers
+  with another connected provider, or the app opens on the start screen when there is none.
+
+Chats are untouched.
+
+## Settings: Back, Close and Esc
+
+Settings, a provider's models and a key form have one header that stays at the top while the
+screen scrolls: **Back** (one level up), the title, and **Close** ("×": straight to the chat from
+any depth, the message field focused). `Esc` does what Close does, unless a dialog, a menu or a
+choice list is open. Each level is an entry of the browser's history, so the browser's Back, the
+Android gesture and the iOS swipe go one level up as well; Close goes back all the levels at
+once, so Forward still leads in again. When a form holds text that was typed and not saved (a
+key, a server's address), Close and Esc ask once before dropping it - nothing typed is kept
+anywhere. With no provider connected there is no chat to close to: Back leads to the start
+screen, and there is no Close. In a wide window the tabs stay under the header; on a phone only
+the header stays.
 
 ## Names that meet (files)
 

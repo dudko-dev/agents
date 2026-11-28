@@ -166,21 +166,6 @@
       "body": { "error": { "message": "This model is not available in your region.", "code": 403 } }
     },
     {
-      "provider": "cloudflare",
-      "case": "400 Workers AI: no such model (5007)",
-      "statusCode": 400,
-      "body": {
-        "success": false,
-        "errors": [{ "code": 5007, "message": "No such model @cf/placeholder/model or task" }]
-      }
-    },
-    {
-      "provider": "cloudflare",
-      "case": "404 for the model",
-      "statusCode": 404,
-      "body": { "error": { "message": "model not found", "type": "invalid_request_error" } }
-    },
-    {
       "provider": "deepseek",
       "case": "400 Model Not Exist (not in the docs' error table: the API's answer to an unknown model)",
       "statusCode": 400,
@@ -438,27 +423,6 @@
       "case": "429 rate limited",
       "statusCode": 429,
       "body": { "error": { "message": "Rate limit exceeded: free-models-per-day.", "code": 429 } }
-    },
-    {
-      "provider": "cloudflare",
-      "case": "401 bad token",
-      "statusCode": 401,
-      "body": { "success": false, "errors": [{ "code": 10000, "message": "Authentication error" }] }
-    },
-    {
-      "provider": "cloudflare",
-      "case": "403 token without the Workers AI permission: the key, every model",
-      "statusCode": 403,
-      "body": { "success": false, "errors": [{ "code": 10000, "message": "Authentication error" }] }
-    },
-    {
-      "provider": "cloudflare",
-      "case": "429 rate limited",
-      "statusCode": 429,
-      "body": {
-        "success": false,
-        "errors": [{ "code": 3040, "message": "Capacity temporarily exceeded" }]
-      }
     },
     {
       "provider": "deepseek",

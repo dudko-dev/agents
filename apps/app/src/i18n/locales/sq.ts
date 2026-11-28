@@ -11,7 +11,6 @@ const sq: Catalog = {
   'prov.anthropic': 'Modelet Claude.',
   'prov.openai': 'Modelet GPT.',
   'prov.openrouter': 'Një çelës për modelet e shumë kompanive.',
-  'prov.cloudflare': 'Modelet Workers AI përmes AI Gateway-t tuaj.',
   'prov.deepseek': 'Modelet DeepSeek.',
   'prov.qwen': 'Modelet Qwen nga Alibaba Cloud.',
   'prov.kimi': 'Modelet Kimi nga Moonshot AI.',
@@ -32,14 +31,6 @@ const sq: Catalog = {
   'region.singapore': 'Ndërkombëtar (Singapor)',
   'region.china': 'Kinë',
   'region.beijing': 'Kinë (Pekin)',
-  'cf.accountId': 'ID-ja e llogarisë',
-  'cf.gatewayId': 'ID-ja e portës',
-  'cf.apiToken': 'Token-i API',
-  'cf.gatewayToken': 'Token-i i portës (opsional)',
-  'cf.gatewayTokenHint': 'Vetëm për një portë me vërtetim të aktivizuar.',
-  'cf.note':
-    'Kërkesat shkojnë nga kjo faqe drejt e në Cloudflare AI Gateway. Token-i duhet të ketë lejen për Workers AI. Kontrolli dërgon një kërkesë të vogël.',
-  'cf.badAccount': 'ID-ja e llogarisë ka 32 shenja: shifra dhe shkronjat nga a te f.',
   'err.unauthorized': 'Ofruesi nuk e pranoi çelësin (401). Kontrolloni nëse u kopjua i plotë.',
   'err.forbidden': 'Çelësi nuk ka qasje këtu (403). Kontrolloni lejet e tij.',
   'err.rateLimited': 'Ofruesi refuzon për momentin (429): shumë kërkesa ose kuota është shteruar.',
@@ -47,13 +38,11 @@ const sq: Catalog = {
     'Ofruesi refuzoi: balanca e llogarisë ka mbaruar ({status}). Mbusheni te ofruesi dhe provoni përsëri.',
   'err.contentFilter':
     'Filtri i përmbajtjes i ofruesit e refuzoi këtë kërkesë ({status}). Formulojeni ndryshe dhe provoni përsëri.',
-  'err.notFound': 'Ofruesi nuk e njeh këtë adresë (404). Kontrolloni llogarinë dhe portën.',
+  'err.notFound': 'Ofruesi nuk e njeh këtë adresë (404).',
   'err.server': 'Ofruesi u përgjigj me një gabim ({status}). Provoni sërish pas pak.',
   'err.network':
     'Ofruesi nuk u arrit. Kontrolloni lidhjen; edhe një shtesë e shfletuesit mund ta bllokojë kërkesën.',
   'err.offline': 'Jeni jashtë linje. Lidhuni dhe provoni sërish.',
-  'err.cloudflare':
-    'Cloudflare nuk iu përgjigj shfletuesit. Kontrolloni ID-në e llogarisë dhe të portës, nëse porta ekziston dhe nëse token-i mund ta përdorë.',
   'err.noModels': 'Çelësi funksionon, por ofruesi nuk ka asnjë model bisede që thërret mjete.',
   'err.badResponse': 'Ofruesi u përgjigj ndryshe nga sa priste aplikacioni.',
   'err.invalidCredential':
@@ -75,8 +64,6 @@ const sq: Catalog = {
   'tiers.count': { one: '{count} model i përshtatshëm', other: '{count} modele të përshtatshme' },
   'tiers.reused':
     'Ky ofrues ka më pak se tre modele të përshtatshme, prandaj një model ka më shumë se një rol.',
-  'tiers.static':
-    'Cloudflare nuk e lejon shfletuesin të lexojë listën e modeleve, prandaj kjo është lista e integruar e modeleve Workers AI që thërrasin mjete.',
   'tiers.updated': 'Lista e {date}',
   'tiers.refresh': 'Rifresko listën',
   'tiers.continue': 'Filloni bisedën',
@@ -133,6 +120,7 @@ const sq: Catalog = {
   'img.refused': 'Figura nuk u krijua. {reason}',
   'set.title': 'Cilësimet',
   'set.back': 'Kthehu te biseda',
+  'set.closeConfirm': 'Të mbyllet pa u ruajtur? Ajo që shkruat në formular do të humbasë.',
   'set.language': 'Gjuha',
   'set.languageAuto': 'Automatik: {language}',
   'set.providers': 'Ofruesit',
