@@ -1,3 +1,12 @@
+# 0.0.33 / 2026-11-28
+
+### :tada: Enhancements
+- `AgentUiState.errorCode`: the core's code for a run error a host may say in its own words (`'no-plan'`, `'no-answer'`; needs `@dudko.dev/agent-web` 0.0.45, absent on an older core)
+- The `usageMedia` label is also given what the calls made (`{ imagesGenerated, speechCharacters, transcriptionSeconds }`), so "pictures made" counts pictures, not calls - a failed call made nothing. A host's one-argument override keeps working
+
+### :bug: Fixes
+- The executor's `[BLOCKER]` marker no longer shows in a step's text, even when it arrives split across two deltas
+
 # 0.0.32 / 2026-11-28
 
 ### :tada: Enhancements
