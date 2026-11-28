@@ -89,6 +89,34 @@ const de: Catalog = {
   'chat.try3': 'Hilf mir, eine Einladung höflich abzusagen',
   'chat.settings': 'Einstellungen',
   'chat.provider': 'Anbieter',
+  'files.add': 'Dateien hinzufügen',
+  'files.clear': 'Alle Dateien löschen',
+  'files.clearConfirm':
+    'Alle Dateien von diesem Gerät löschen? Das lässt sich nicht rückgängig machen.',
+  'files.note':
+    'Dateien bleiben in diesem Browser. Der Assistent kann sie lesen und neue schreiben.',
+  'files.tooLarge': '{name} ist größer als {mb} MB und wurde deshalb nicht hinzugefügt.',
+  'files.quota':
+    'In diesem Browser ist kein Platz mehr für {name}. Löschen Sie einige Dateien und versuchen Sie es erneut.',
+  'files.failed': '{name} konnte nicht gespeichert werden.',
+  'pdf.scanned':
+    'Dieses PDF ist ein Scan: Es enthält Bilder von Seiten ohne Text, daher gibt es nichts zu lesen. Texterkennung ist hier nicht verfügbar.',
+  'pdf.failed':
+    'Dieses PDF konnte nicht gelesen werden. Es ist möglicherweise beschädigt, passwortgeschützt oder zu groß.',
+  'att.noImages':
+    'Das Chat-Modell kann keine Bilder lesen. Wählen Sie in den Einstellungen ein anderes Modell oder beschreiben Sie das Bild in Worten.',
+  'att.noFiles':
+    'Das Chat-Modell kann diese Art von Datei nicht lesen. Fügen Sie stattdessen den Text ein.',
+  'img.title': 'Bilder',
+  'img.lead':
+    'Der Assistent kann Bilder mit einem Bildmodell eines verbundenen Anbieters erstellen. Jedes Bild wird über Ihren Schlüssel bezahlt.',
+  'img.off': 'Aus',
+  'img.model': 'Bildmodell',
+  'img.auto': 'Automatisch: {model}',
+  'img.none':
+    'Keiner der verbundenen Anbieter kann hier Bilder erstellen. Google AI, OpenAI und OpenRouter können es.',
+  'img.noModel': 'Dieser {provider}-Schlüssel hat kein Bildmodell.',
+  'img.refused': 'Das Bild wurde nicht erstellt. {reason}',
   'set.title': 'Einstellungen',
   'set.back': 'Zurück zum Chat',
   'set.language': 'Sprache',
@@ -106,6 +134,8 @@ const de: Catalog = {
   'set.data': 'Ihre Daten',
   'set.dataText':
     'Schlüssel, Chats und Einstellungen bleiben in diesem Browser. Ihre Nachrichten gehen nur an den Anbieter, der im Chat antwortet.',
+  'set.dataFiles':
+    'Dateien, die Sie hinzufügen und die der Assistent schreibt, werden ebenfalls in diesem Browser aufbewahrt und mit allem anderen gelöscht.',
   'set.deleteAll': 'Alles auf diesem Gerät löschen',
   'set.deleteAllText':
     'Entfernt Ihre Schlüssel, Unterhaltungen, Modelllisten und Einstellungen aus diesem Browser sowie die Offline-Kopie der App. Die Anbieter speichern nichts davon.',
@@ -219,6 +249,45 @@ const de: Catalog = {
     'Dieser Aufruf war in einem früheren Versuch schon erfolgreich und wurde nicht ein zweites Mal ausgeführt: Das Modell bekam das frühere Ergebnis',
   'awr.replanFailed':
     'Der Plan ließ sich nicht überarbeiten, der Assistent hat mit ihm weitergemacht',
+  'awr.files': 'Dateien',
+  'awr.showFiles': 'Dateien anzeigen',
+  'awr.attachments': 'Anhänge',
+  'awr.dropHint': 'Dateien hier ablegen, um sie anzuhängen',
+  'awr.attach': 'Dateien anhängen',
+  'awr.attachTitle': 'Dateien oder Bilder anhängen (Einfügen oder Ablegen geht auch)',
+  'awr.attachmentsOnly': '(Anhänge)',
+  'awr.binaryText': '{name} ist keine Textdatei und kann daher nicht als Text angehängt werden.',
+  'awr.filesEmpty':
+    'Noch keine Dateien. Hier erscheint, was Sie anhängen und was der Assistent schreibt.',
+  'awr.download': 'Herunterladen',
+  'awr.delete': 'Löschen',
+  'awr.preview': 'Vorschau',
+  'awr.remove': '{name} entfernen',
+  'awr.noAttachmentsWhileBusy':
+    'Solange der Assistent arbeitet, können keine Dateien hinzugefügt werden. Senden Sie sie mit der nächsten Nachricht.',
+  'awr.mediaImage': 'Vom Assistenten erstelltes Bild: {path}',
+  'awr.filesWritten': 'In dieser Antwort geschriebene Dateien: {count}',
+  'awr.filesCount': 'Dateien: {count}',
+  'awr.showInFiles': 'In Dateien anzeigen',
+  'awr.kind.image': 'Bild',
+  'awr.kind.text': 'Text',
+  'awr.kind.file': 'Datei',
+  'awr.fileOpen': '{name} öffnen',
+  'awr.fileDownload': '{name} herunterladen',
+  'awr.fileGone': 'nicht mehr in den Dateien',
+  'awr.fileNoPreview':
+    'Für diese Art von Datei gibt es keine Vorschau. Laden Sie sie herunter, um sie zu öffnen.',
+  'awr.fileCut':
+    'Es werden nur die ersten {chars} Zeichen angezeigt. Laden Sie die Datei für den Rest herunter.',
+  'awr.fileShowRest': 'Rest anzeigen',
+  'awr.fileShowLess': 'Weniger anzeigen',
+  'awr.fileRendered': 'Formatiert',
+  'awr.fileSource': 'Quelltext',
+  'awr.closePreview': 'Vorschau schließen',
+  'awr.fileLines': 'Zeilen: {count}',
+  'awr.htmlSourceNote': 'als Text angezeigt, nichts wird ausgeführt',
+  'awr.htmlFrameTitle': 'Vom Assistenten geschriebenes HTML',
+  'awr.usageMedia': 'Erstellte Bilder: {count}',
 }
 
 export default de

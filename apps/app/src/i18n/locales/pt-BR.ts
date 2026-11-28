@@ -91,6 +91,33 @@ const ptBR: Catalog = {
   'chat.try3': 'Me ajude a escrever uma recusa educada a um convite',
   'chat.settings': 'Configurações',
   'chat.provider': 'Provedor',
+  'files.add': 'Adicionar arquivos',
+  'files.clear': 'Apagar todos os arquivos',
+  'files.clearConfirm': 'Apagar todos os arquivos deste dispositivo? Não dá para desfazer.',
+  'files.note':
+    'Os arquivos ficam neste navegador. O assistente pode ler esses arquivos e escrever novos.',
+  'files.tooLarge': '{name} tem mais de {mb} MB, por isso não foi adicionado.',
+  'files.quota':
+    'Este navegador não tem mais espaço para {name}. Apague alguns arquivos e tente de novo.',
+  'files.failed': 'Não foi possível salvar {name}.',
+  'pdf.scanned':
+    'Este PDF é uma digitalização: contém imagens de páginas sem texto, então não há nada para ler. O reconhecimento de texto não está disponível aqui.',
+  'pdf.failed':
+    'Não foi possível ler este PDF. Ele pode estar danificado, protegido por senha ou ser grande demais.',
+  'att.noImages':
+    'O modelo da conversa não consegue ler imagens. Escolha outro modelo nas Configurações ou descreva a imagem com palavras.',
+  'att.noFiles':
+    'O modelo da conversa não consegue ler este tipo de arquivo. Cole o texto dele em vez disso.',
+  'img.title': 'Imagens',
+  'img.lead':
+    'O assistente pode criar imagens com um modelo de imagens de um provedor conectado. Cada imagem é paga com a sua chave.',
+  'img.off': 'Desativado',
+  'img.model': 'Modelo de imagens',
+  'img.auto': 'Automático: {model}',
+  'img.none':
+    'Nenhum dos provedores conectados consegue criar imagens aqui. Google AI, OpenAI e OpenRouter conseguem.',
+  'img.noModel': 'Esta chave de {provider} não tem nenhum modelo de imagens.',
+  'img.refused': 'A imagem não foi criada. {reason}',
   'set.title': 'Configurações',
   'set.back': 'Voltar ao chat',
   'set.language': 'Idioma',
@@ -108,6 +135,8 @@ const ptBR: Catalog = {
   'set.data': 'Seus dados',
   'set.dataText':
     'Chaves, chats e configurações ficam neste navegador. Suas mensagens só vão para o provedor que responde no chat.',
+  'set.dataFiles':
+    'Os arquivos que você adiciona e os que o assistente escreve também ficam neste navegador e são apagados com todo o resto.',
   'set.deleteAll': 'Apagar tudo neste dispositivo',
   'set.deleteAllText':
     'Remove deste navegador suas chaves, conversas, listas de modelos e configurações, e a cópia offline do app. Os provedores não guardam nada disso.',
@@ -232,6 +261,44 @@ const ptBR: Catalog = {
   'awr.replayedTitle':
     'Esta chamada já tinha dado certo em uma tentativa anterior, então não rodou duas vezes: o modelo recebeu o resultado anterior',
   'awr.replanFailed': 'Não foi possível revisar o plano, então o assistente seguiu com ele',
+  'awr.files': 'Arquivos',
+  'awr.showFiles': 'Mostrar arquivos',
+  'awr.attachments': 'Anexos',
+  'awr.dropHint': 'Solte os arquivos aqui para anexar',
+  'awr.attach': 'Anexar arquivos',
+  'awr.attachTitle': 'Anexar arquivos ou imagens (você também pode colar ou soltar aqui)',
+  'awr.attachmentsOnly': '(anexos)',
+  'awr.binaryText': '{name} não é um arquivo de texto, por isso não pode ser anexado como texto.',
+  'awr.filesEmpty':
+    'Ainda não há arquivos. Aqui aparece o que você anexa e o que o assistente escreve.',
+  'awr.download': 'Baixar',
+  'awr.delete': 'Apagar',
+  'awr.preview': 'Pré-visualização',
+  'awr.remove': 'Remover {name}',
+  'awr.noAttachmentsWhileBusy':
+    'Não dá para adicionar arquivos enquanto o assistente trabalha. Envie com a sua próxima mensagem.',
+  'awr.mediaImage': 'Imagem criada pelo assistente: {path}',
+  'awr.filesWritten': 'Arquivos escritos nesta resposta: {count}',
+  'awr.filesCount': 'Arquivos: {count}',
+  'awr.showInFiles': 'Mostrar em Arquivos',
+  'awr.kind.image': 'Imagem',
+  'awr.kind.text': 'Texto',
+  'awr.kind.file': 'Arquivo',
+  'awr.fileOpen': 'Abrir {name}',
+  'awr.fileDownload': 'Baixar {name}',
+  'awr.fileGone': 'não está mais nos arquivos',
+  'awr.fileNoPreview': 'Este tipo de arquivo não tem pré-visualização. Baixe para abrir.',
+  'awr.fileCut':
+    'Só os primeiros {chars} caracteres são mostrados. Baixe o arquivo para ver o resto.',
+  'awr.fileShowRest': 'Mostrar o resto',
+  'awr.fileShowLess': 'Mostrar menos',
+  'awr.fileRendered': 'Formatado',
+  'awr.fileSource': 'Código-fonte',
+  'awr.closePreview': 'Fechar a pré-visualização',
+  'awr.fileLines': 'Linhas: {count}',
+  'awr.htmlSourceNote': 'mostrado como texto, nada é executado',
+  'awr.htmlFrameTitle': 'HTML escrito pelo assistente',
+  'awr.usageMedia': 'Imagens criadas: {count}',
 }
 
 export default ptBR

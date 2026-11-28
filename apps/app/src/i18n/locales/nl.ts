@@ -86,6 +86,32 @@ const nl: Catalog = {
   'chat.try3': 'Help me een beleefde afwijzing van een uitnodiging te schrijven',
   'chat.settings': 'Instellingen',
   'chat.provider': 'Aanbieder',
+  'files.add': 'Bestanden toevoegen',
+  'files.clear': 'Alle bestanden verwijderen',
+  'files.clearConfirm':
+    'Alle bestanden van dit apparaat verwijderen? Dit kan niet ongedaan worden gemaakt.',
+  'files.note': 'Bestanden blijven in deze browser. De assistent kan ze lezen en nieuwe schrijven.',
+  'files.tooLarge': '{name} is groter dan {mb} MB en is daarom niet toegevoegd.',
+  'files.quota':
+    'Deze browser heeft geen ruimte meer voor {name}. Verwijder wat bestanden en probeer het opnieuw.',
+  'files.failed': '{name} kon niet worden opgeslagen.',
+  'pdf.scanned':
+    'Deze pdf is een scan: afbeeldingen van pagina’s zonder tekst, dus er valt niets te lezen. Tekstherkenning is hier niet beschikbaar.',
+  'pdf.failed':
+    'Deze pdf kon niet worden gelezen. Hij is mogelijk beschadigd, beveiligd met een wachtwoord of te groot.',
+  'att.noImages':
+    'Het chatmodel kan geen afbeeldingen lezen. Kies een ander model in Instellingen of beschrijf de afbeelding in woorden.',
+  'att.noFiles': 'Het chatmodel kan dit soort bestand niet lezen. Plak in plaats daarvan de tekst.',
+  'img.title': 'Afbeeldingen',
+  'img.lead':
+    'De assistent kan afbeeldingen maken met een afbeeldingsmodel van een verbonden aanbieder. Elke afbeelding wordt betaald met je sleutel.',
+  'img.off': 'Uit',
+  'img.model': 'Afbeeldingsmodel',
+  'img.auto': 'Automatisch: {model}',
+  'img.none':
+    'Geen van de verbonden aanbieders kan hier afbeeldingen maken. Google AI, OpenAI en OpenRouter kunnen dat wel.',
+  'img.noModel': 'Deze sleutel van {provider} heeft geen afbeeldingsmodel.',
+  'img.refused': 'De afbeelding is niet gemaakt. {reason}',
   'set.title': 'Instellingen',
   'set.back': 'Terug naar de chat',
   'set.language': 'Taal',
@@ -103,6 +129,8 @@ const nl: Catalog = {
   'set.data': 'Je gegevens',
   'set.dataText':
     'Sleutels, chats en instellingen blijven in deze browser. Je berichten gaan alleen naar de aanbieder die in de chat antwoordt.',
+  'set.dataFiles':
+    'Bestanden die je toevoegt en die de assistent schrijft, worden ook in deze browser bewaard en met al het andere verwijderd.',
   'set.deleteAll': 'Alles op dit apparaat verwijderen',
   'set.deleteAllText':
     'Verwijdert je sleutels, chats, modellijsten en instellingen uit deze browser, en de offline kopie van de app. Aanbieders bewaren hier niets van.',
@@ -214,6 +242,44 @@ const nl: Catalog = {
   'awr.replayedTitle':
     'Deze aanroep was in een eerdere poging al gelukt en is niet twee keer uitgevoerd: het model kreeg het eerdere resultaat',
   'awr.replanFailed': 'Het plan kon niet worden herzien, dus de assistent ging ermee verder',
+  'awr.files': 'Bestanden',
+  'awr.showFiles': 'Bestanden tonen',
+  'awr.attachments': 'Bijlagen',
+  'awr.dropHint': 'Zet bestanden hier neer om ze bij te voegen',
+  'awr.attach': 'Bestanden bijvoegen',
+  'awr.attachTitle': 'Bestanden of afbeeldingen bijvoegen (plakken of neerzetten kan ook)',
+  'awr.attachmentsOnly': '(bijlagen)',
+  'awr.binaryText': '{name} is geen tekstbestand en kan daarom niet als tekst worden bijgevoegd.',
+  'awr.filesEmpty':
+    'Nog geen bestanden. Wat je bijvoegt en wat de assistent schrijft, verschijnt hier.',
+  'awr.download': 'Downloaden',
+  'awr.delete': 'Verwijderen',
+  'awr.preview': 'Voorbeeld',
+  'awr.remove': '{name} verwijderen',
+  'awr.noAttachmentsWhileBusy':
+    'Je kunt geen bestanden toevoegen terwijl de assistent werkt. Stuur ze mee met je volgende bericht.',
+  'awr.mediaImage': 'Afbeelding gemaakt door de assistent: {path}',
+  'awr.filesWritten': 'Bestanden geschreven in dit antwoord: {count}',
+  'awr.filesCount': 'Bestanden: {count}',
+  'awr.showInFiles': 'Tonen in Bestanden',
+  'awr.kind.image': 'Afbeelding',
+  'awr.kind.text': 'Tekst',
+  'awr.kind.file': 'Bestand',
+  'awr.fileOpen': '{name} openen',
+  'awr.fileDownload': '{name} downloaden',
+  'awr.fileGone': 'staat niet meer bij de bestanden',
+  'awr.fileNoPreview': 'Dit soort bestand heeft geen voorbeeld. Download het om het te openen.',
+  'awr.fileCut':
+    'Alleen de eerste {chars} tekens worden getoond. Download het bestand voor de rest.',
+  'awr.fileShowRest': 'De rest tonen',
+  'awr.fileShowLess': 'Minder tonen',
+  'awr.fileRendered': 'Opgemaakt',
+  'awr.fileSource': 'Bron',
+  'awr.closePreview': 'Voorbeeld sluiten',
+  'awr.fileLines': 'Regels: {count}',
+  'awr.htmlSourceNote': 'getoond als tekst, er wordt niets uitgevoerd',
+  'awr.htmlFrameTitle': 'HTML geschreven door de assistent',
+  'awr.usageMedia': 'Gemaakte afbeeldingen: {count}',
 }
 
 export default nl

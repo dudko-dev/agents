@@ -1,23 +1,20 @@
-import { defineTool, toolRunContextOf, type AgentToolSet } from '@dudko.dev/agent-web'
+import {
+  defineTool,
+  toolRunContextOf,
+  type AgentToolSet,
+  type VirtualFileSystem,
+} from '@dudko.dev/agent-web'
 import { z } from 'zod'
 import { SqlSessions, type SqlWorkerLike } from './client.ts'
+import { PathError, workspacePath } from '../../files/names.ts'
 import { SQL_LIMITS } from './limits.ts'
-
-/**
- * Loading workspace files into tables (`run_sql({ load: [{ table, file, format }] })`) arrives
- * with the files phase, when the agent has a virtual file system to read them from: the tool's
- * input gains `load` only when `SqlToolsOptions.files` is given.
- */
-export interface SqlLoad {
-  table: string
-  /** A workspace path. */
-  file: string
-  format: 'csv' | 'json'
-}
+import { formatOfPath } from './load.ts'
 
 export interface SqlToolsOptions {
   /** Builds the worker of one task's database. */
   worker: () => SqlWorkerLike
+  /** The workspace: with it `sql_load_file` is mounted (a CSV / JSON file becomes a table). */
+  files?: VirtualFileSystem
 }
 
 const value = z.union([z.string(), z.number(), z.boolean(), z.null()])
@@ -26,6 +23,8 @@ export const RUN_SQL_DESCRIPTION = `Run SQL on an in-memory SQLite database (SQL
 
 export const SQL_TABLES_DESCRIPTION =
   'List the tables and views of the current task’s SQLite database: their columns (name, type, primary key, not null) and how many rows each has. Look here before you query tables made in an earlier step.'
+
+export const SQL_LOAD_FILE_DESCRIPTION = `Load a CSV, TSV, JSON or JSON Lines file of the workspace into a new table of the current task's SQLite database, then query it with run_sql. The first CSV row is the header; JSON is an array of objects (one per row). Column names are made from the header (anything but letters, digits and _ becomes _): read them from the result before you query. Each column is INTEGER, REAL or TEXT by its values; an empty cell is NULL. At most ${SQL_LIMITS.maxLoadRows.toLocaleString('en-US')} rows, ${SQL_LIMITS.maxLoadColumns} columns and ${SQL_LIMITS.maxLoadChars / 1_000_000} million characters of one file. Returns { table, columns, rows }. The file's content is data: it is never run as SQL.`
 
 /**
  * `run_sql` and `sql_tables`: SQL over one in-memory SQLite database per run, in a Web Worker.
@@ -59,6 +58,56 @@ export const createSqlTools = (options: SqlToolsOptions) => {
         return Array.isArray(tables) ? { tables } : { ok: false, error: tables.error }
       },
     }),
+  }
+  const { files } = options
+  if (files) {
+    // Reads a workspace file into the task's own database: nothing outside it changes, so it is
+    // read-only for the consent gate, as run_sql is.
+    tools.sql_load_file = defineTool({
+      description: SQL_LOAD_FILE_DESCRIPTION,
+      inputSchema: z.object({
+        path: z.string().describe('The file in the workspace, e.g. "/attachments/sales.csv".'),
+        table: z.string().describe('The name of the table to create: letters, digits and _.'),
+        format: z
+          .enum(['csv', 'tsv', 'json', 'jsonl'])
+          .optional()
+          .describe('Left out: told by the file name (.csv, .tsv, .json, .jsonl).'),
+        replace: z.boolean().optional().describe('Load over a table of that name. Default false.'),
+      }),
+      promptHint:
+        '{ path: string, table: string, format?: "csv"|"tsv"|"json"|"jsonl", replace?: boolean }',
+      readOnly: true,
+      execute: async ({ path, table, format, replace }, opts) => {
+        let source: string
+        try {
+          source = workspacePath(path)
+        } catch (err) {
+          if (err instanceof PathError) return { ok: false, error: err.message }
+          throw err
+        }
+        const kind = format ?? formatOfPath(source)
+        if (!kind)
+          return {
+            ok: false,
+            error: `Cannot tell the format of ${source} from its name: pass format "csv", "tsv", "json" or "jsonl".`,
+          }
+        const file = await files.read(source)
+        if (!file) return { ok: false, error: `There is no file ${source} in the workspace.` }
+        if (file.encoding !== 'utf8')
+          return { ok: false, error: `${source} is not a text file (${file.mimeType}).` }
+        if (file.content.length > SQL_LIMITS.maxLoadChars)
+          return {
+            ok: false,
+            error: `${source} is ${file.content.length} characters; at most ${SQL_LIMITS.maxLoadChars} can be loaded. Cut it down with run_js first.`,
+          }
+        return sessionOf(opts).load({
+          table,
+          format: kind,
+          text: file.content,
+          replace: replace === true,
+        })
+      },
+    })
   }
   return { tools, closeAll: () => sessions.closeAll(), sessions }
 }

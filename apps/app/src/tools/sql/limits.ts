@@ -26,6 +26,12 @@ export const SQL_LIMITS = {
   maxCountedRows: 1_000_000,
   /** Tables `sql_tables` describes. */
   maxTables: 50,
+  /** `sql_load_file`: the text of one file. */
+  maxLoadChars: 8_000_000,
+  /** `sql_load_file`: rows loaded from one file (the rest is counted, not loaded). */
+  maxLoadRows: 200_000,
+  /** `sql_load_file`: columns of one file (a wider one is refused). */
+  maxLoadColumns: 200,
 } as const
 
 export type SqlLimits = typeof SQL_LIMITS

@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { useI18n } from '../i18n/react.tsx'
+import { canMakeImages, pickImageModel } from '../models/image.ts'
+import { useModels } from '../models/store.ts'
 import { asProviderError, type ProviderError } from '../providers/errors.ts'
 import { PROVIDERS, PROVIDER_ORDER } from '../providers/registry.ts'
 import type { ProviderId } from '../providers/types.ts'
@@ -101,6 +103,81 @@ const ProviderRow = ({
   )
 }
 
+/**
+ * Images: which connected provider makes them (or none), and with which of its image models -
+ * the app's pick from the listing, or the person's. A provider whose SDK has no image model is
+ * not offered, and the section says which can.
+ */
+const ImagesSection = ({
+  connected,
+  provider,
+  onProvider,
+}: {
+  connected: ProviderId[]
+  /** The provider in use (resolved: the person's choice, or the first that can), or none. */
+  provider: ProviderId | undefined
+  onProvider: (id: ProviderId | undefined) => void
+}) => {
+  const { t } = useI18n()
+  const able = connected.filter(canMakeImages)
+  const models = useModels(provider)
+  const pick = models.imagePick
+  // What the app would pick by itself (the "Automatic" choice names it).
+  const auto =
+    provider && models.record ? pickImageModel(provider, models.record.listing.models) : undefined
+  return (
+    <section className="settings__section" aria-labelledby="set-images">
+      <h2 id="set-images" className="section-title">
+        {t('img.title')}
+      </h2>
+      <p className="muted">{t('img.lead')}</p>
+      {able.length === 0 ? (
+        <p className="note">{t('img.none')}</p>
+      ) : (
+        <div className="fields">
+          <label className="field">
+            <span className="field__label">{t('chat.provider')}</span>
+            <select
+              className="select"
+              data-testid="image-provider"
+              value={provider ?? ''}
+              onChange={(e) => onProvider((e.target.value || undefined) as ProviderId | undefined)}
+            >
+              <option value="">{t('img.off')}</option>
+              {able.map((id) => (
+                <option key={id} value={id}>
+                  {PROVIDERS[id].label}
+                </option>
+              ))}
+            </select>
+          </label>
+          {provider && pick && auto && (
+            <label className="field">
+              <span className="field__label">{t('img.model')}</span>
+              <select
+                className="select"
+                data-testid="image-model"
+                value={pick.chosen ? pick.model.id : ''}
+                onChange={(e) => void models.setImageModel(e.target.value || undefined)}
+              >
+                <option value="">{t('img.auto', { model: auto.model.label })}</option>
+                {models.images.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.label === m.id ? m.id : `${m.label} · ${m.id}`}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {provider && models.loaded && !models.refreshing && !pick && (
+            <p className="note">{t('img.noModel', { provider: PROVIDERS[provider].label })}</p>
+          )}
+        </div>
+      )}
+    </section>
+  )
+}
+
 /** "Delete everything on this device", after a confirmation. */
 const DeleteEverything = ({ onDelete }: { onDelete: () => Promise<void> }) => {
   const { t } = useI18n()
@@ -124,6 +201,8 @@ const DeleteEverything = ({ onDelete }: { onDelete: () => Promise<void> }) => {
 export const SettingsScreen = ({
   connected,
   operator,
+  imageProvider,
+  onImageProvider,
   install,
   onBack,
   onUse,
@@ -135,6 +214,8 @@ export const SettingsScreen = ({
 }: {
   connected: ProviderId[]
   operator: ProviderId | undefined
+  imageProvider: ProviderId | undefined
+  onImageProvider: (id: ProviderId | undefined) => void
   install: ReturnType<typeof useInstall>
   onBack: () => void
   onUse: (id: ProviderId) => void
@@ -185,6 +266,13 @@ export const SettingsScreen = ({
           ))}
         </ul>
       </section>
+      {connected.length > 0 && (
+        <ImagesSection
+          connected={connected}
+          provider={imageProvider}
+          onProvider={onImageProvider}
+        />
+      )}
       {(install.installed || install.canInstall || install.iosHint) && (
         <section className="settings__section" aria-labelledby="set-install">
           <h2 id="set-install" className="section-title">
@@ -198,6 +286,7 @@ export const SettingsScreen = ({
           {t('set.data')}
         </h2>
         <p className="muted">{t('set.dataText')}</p>
+        <p className="muted">{t('set.dataFiles')}</p>
         <p className="muted small">{t('set.deleteAllText')}</p>
         <DeleteEverything onDelete={onDeleteEverything} />
       </section>

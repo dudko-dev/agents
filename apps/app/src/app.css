@@ -874,3 +874,111 @@ h1 {
   border-color: var(--c-focus);
   box-shadow: 0 0 0 1px var(--c-focus);
 }
+
+/* ── files: the workspace panel, attachments, what an answer wrote ───────── */
+.field__label {
+  font-weight: 550;
+}
+.fields {
+  display: grid;
+  gap: 12px;
+}
+
+.app .workspace {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+.app .workspace .awr-filespanel {
+  flex: 0 1 auto;
+  min-height: 0;
+}
+.app .workspace__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 10px;
+}
+.app .workspace__actions .btn {
+  min-height: 40px;
+}
+.app .workspace__problem {
+  padding: 0 10px;
+  color: var(--c-danger);
+}
+.app .workspace__note {
+  margin: 0;
+  padding: 0 10px 12px;
+}
+/* A path is long and has no spaces: it wraps inside the panel instead of widening it. */
+.app .awr-filelist__path {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+.app .awr-filelist__size {
+  flex: none;
+  white-space: nowrap;
+}
+.app .svg-picture {
+  display: block;
+  max-height: 320px;
+  background: #fff;
+  border-radius: var(--radius-sm);
+}
+.app .svg-picture,
+.app .awr-filepreview img,
+.app .awr-fileview__image img,
+.app .awr-media__img {
+  max-width: 100%;
+  height: auto;
+}
+/* A problem keeping a file, above the composer. */
+.app .notice--bar {
+  align-items: center;
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-sm);
+  color: var(--c-text);
+}
+.app .notice--bar span {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.app .notice--bar .btn {
+  min-height: 40px;
+  flex: none;
+}
+
+/* A phone, or the chat in a narrow window: every control of the files is at least 40 px. */
+.app .awr-chat--narrow .awr-chat__header .awr-iconbtn,
+.app .awr-chat--narrow .awr-chat__files .awr-iconbtn,
+.app .awr-chat--narrow .awr-composer2 .awr-iconbtn,
+.app .awr-chat--narrow .awr-filechip .awr-iconbtn,
+.app .awr-chat--narrow .awr-fileview .awr-iconbtn {
+  width: 40px;
+  height: 40px;
+}
+.app .awr-chat--narrow .awr-filelist__open {
+  min-height: 40px;
+  align-items: center;
+}
+@media (pointer: coarse) {
+  .app .awr-chat__header .awr-iconbtn,
+  .app .awr-chat__files .awr-iconbtn,
+  .app .awr-composer2 .awr-iconbtn,
+  .app .awr-filechip .awr-iconbtn,
+  .app .awr-fileview .awr-iconbtn {
+    width: 40px;
+    height: 40px;
+  }
+  .app .awr-filelist__open {
+    min-height: 40px;
+    align-items: center;
+  }
+}

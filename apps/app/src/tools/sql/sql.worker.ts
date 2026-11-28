@@ -24,6 +24,7 @@ self.addEventListener('message', (event: MessageEvent<SqlRequest>) => {
   void engine
     .then((sql) => {
       if (req.op === 'run') post({ id: req.id, op: 'run', result: sql.run(req.sql, req.params) })
+      else if (req.op === 'load') post({ id: req.id, op: 'load', result: sql.load(req) })
       else post({ id: req.id, op: 'tables', tables: sql.tables() })
     })
     .catch((err: unknown) =>

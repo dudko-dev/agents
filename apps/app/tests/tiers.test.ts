@@ -17,6 +17,7 @@ import {
 } from '../src/models/families.ts'
 import {
   applyOverrides,
+  eligibleModels,
   isStale,
   LISTING_MAX_AGE_MS,
   pickTiers,
@@ -141,10 +142,10 @@ describe('picks per provider (recorded-shape listings)', () => {
     ])
     assert.deepEqual(picks.cheap.reason, { code: 'cheapest' })
     assert.ok(!openrouter.some((m) => m.id === 'thedrummer/rocinante-12b'), 'no tools: not listed')
-    assert.ok(
-      !openrouter.some((m) => m.id === 'google/gemini-3.1-flash-image'),
-      'no text out: not listed',
-    )
+    // A model that makes images is listed for `generate_image`, and is never a chat model.
+    const image = openrouter.find((m) => m.id === 'google/gemini-3.1-flash-image')
+    assert.deepEqual([image?.image, image?.tools], [true, false])
+    assert.ok(!eligibleModels('openrouter', openrouter).some((m) => m.image))
   })
   test('OpenRouter with only unknown vendors: by price, dearest / middle / cheapest', () => {
     const unknown = openrouter.filter((m) => /^(moonshotai|qwen|z-ai)\//.test(m.id))

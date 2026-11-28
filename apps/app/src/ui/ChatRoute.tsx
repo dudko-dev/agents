@@ -2,7 +2,7 @@ import '../zod-config.ts'
 import { useEffect } from 'react'
 import type { ToolApprovalMode } from '@dudko.dev/agent-web'
 import { ChatHistoryStore, useChatHistory } from '@dudko.dev/agent-web-react'
-import { useAppAgent } from '../agent/use-app-agent.ts'
+import { useAppAgent, type ImageChoice } from '../agent/use-app-agent.ts'
 import { useUnavailableRun } from '../agent/use-unavailable.ts'
 import { LOCALE_META } from '../i18n/meta.ts'
 import { useI18n } from '../i18n/react.tsx'
@@ -26,6 +26,8 @@ export default function ChatRoute(props: {
   /** Changes when the operator's credential does: the agent is rebuilt (never the secret itself). */
   credentialVersion: number
   picks: TierPicks | undefined
+  /** The image model in use (Settings: Images), or undefined when the assistant makes none. */
+  image: ImageChoice | undefined
   approvalMode: ToolApprovalMode
   onApprovalMode: (mode: ToolApprovalMode) => void
   onOperator: (id: ProviderId) => void
@@ -38,10 +40,11 @@ export default function ChatRoute(props: {
   banner: React.ReactNode
 }) {
   const { locale } = useI18n()
-  const { agent, takeUnavailable } = useAppAgent({
+  const { agent, files, takeUnavailable, takeImageRefusals } = useAppAgent({
     provider: props.operator,
     credentialVersion: props.credentialVersion,
     picks: props.picks,
+    image: props.image,
     approvalMode: props.approvalMode,
     locale,
     languageName: LOCALE_META[locale].name,
@@ -57,7 +60,13 @@ export default function ChatRoute(props: {
 
   const chats = useChatHistory(agent, { store: CHATS, resumeLatest: true })
   // A model the key cannot use: said in the chat, with the way to Models.
-  const unavailable = useUnavailableRun({ agent, takeUnavailable, picks: props.picks })
+  // ... and an image the provider refused to make: said under that answer.
+  const unavailable = useUnavailableRun({
+    agent,
+    takeUnavailable,
+    takeImageRefusals,
+    picks: props.picks,
+  })
 
   // The manifest's "New chat" shortcut: /app/?action=new-chat.
   useEffect(() => {
@@ -73,12 +82,14 @@ export default function ChatRoute(props: {
       {props.banner}
       <ChatScreen
         agent={agent}
+        files={files}
         chats={chats}
         operator={props.operator}
         connected={props.connected}
         picks={props.picks}
         run={unavailable.run}
         unavailable={unavailable.unavailable}
+        imageRefusals={unavailable.imageRefusals}
         onModels={props.onModels}
         install={props.install}
         onOperator={props.onOperator}

@@ -84,6 +84,32 @@ const sq: Catalog = {
   'chat.try3': 'Më ndihmo të shkruaj një refuzim të sjellshëm për një ftesë',
   'chat.settings': 'Cilësimet',
   'chat.provider': 'Ofruesi',
+  'files.add': 'Shto skedarë',
+  'files.clear': 'Fshi të gjithë skedarët',
+  'files.clearConfirm': 'Të fshihen të gjithë skedarët nga kjo pajisje? Kjo nuk mund të zhbëhet.',
+  'files.note':
+    'Skedarët mbeten në këtë shfletues. Asistenti mund t’i lexojë dhe të shkruajë të rinj.',
+  'files.tooLarge': '{name} është më i madh se {mb} MB, prandaj nuk u shtua.',
+  'files.quota': 'Ky shfletues nuk ka më vend për {name}. Fshini disa skedarë dhe provoni përsëri.',
+  'files.failed': '{name} nuk mund të ruhej.',
+  'pdf.scanned':
+    'Ky PDF është skanim: përmban pamje faqesh pa tekst, prandaj nuk ka çfarë të lexohet. Njohja e tekstit nuk ofrohet këtu.',
+  'pdf.failed':
+    'Ky PDF nuk mund të lexohej. Mund të jetë i dëmtuar, i mbrojtur me fjalëkalim ose tepër i madh.',
+  'att.noImages':
+    'Modeli i bisedës nuk mund të lexojë figura. Zgjidhni një model tjetër te Cilësimet ose përshkruajeni figurën me fjalë.',
+  'att.noFiles':
+    'Modeli i bisedës nuk mund ta lexojë këtë lloj skedari. Ngjitni tekstin e tij në vend të kësaj.',
+  'img.title': 'Figura',
+  'img.lead':
+    'Asistenti mund të krijojë figura me një model figurash të një ofruesi të lidhur. Çdo figurë paguhet me çelësin tuaj.',
+  'img.off': 'Fikur',
+  'img.model': 'Modeli i figurave',
+  'img.auto': 'Automatik: {model}',
+  'img.none':
+    'Asnjë nga ofruesit e lidhur nuk mund të krijojë figura këtu. Google AI, OpenAI dhe OpenRouter munden.',
+  'img.noModel': 'Ky çelës i {provider} nuk ka asnjë model figurash.',
+  'img.refused': 'Figura nuk u krijua. {reason}',
   'set.title': 'Cilësimet',
   'set.back': 'Kthehu te biseda',
   'set.language': 'Gjuha',
@@ -101,6 +127,8 @@ const sq: Catalog = {
   'set.data': 'Të dhënat tuaja',
   'set.dataText':
     'Çelësat, bisedat dhe cilësimet mbeten në këtë shfletues. Mesazhet tuaja shkojnë vetëm te ofruesi që përgjigjet në bisedë.',
+  'set.dataFiles':
+    'Skedarët që shtoni dhe ata që shkruan asistenti ruhen gjithashtu në këtë shfletues dhe fshihen bashkë me gjithçka tjetër.',
   'set.deleteAll': 'Fshini gjithçka në këtë pajisje',
   'set.deleteAllText':
     'Heq nga ky shfletues çelësat, bisedat, listat e modeleve dhe cilësimet tuaja, si dhe kopjen jashtë linje të aplikacionit. Ofruesit nuk ruajnë asgjë prej tyre.',
@@ -212,6 +240,43 @@ const sq: Catalog = {
   'awr.replayedTitle':
     'Kjo thirrje kishte pasur sukses në një përpjekje të mëparshme, prandaj nuk u ekzekutua dy herë: modeli mori rezultatin e mëparshëm',
   'awr.replanFailed': 'Plani nuk u rishikua dot, prandaj asistenti vazhdoi me të',
+  'awr.files': 'Skedarë',
+  'awr.showFiles': 'Shfaq skedarët',
+  'awr.attachments': 'Bashkëngjitje',
+  'awr.dropHint': 'Lëshoni skedarët këtu për t’i bashkëngjitur',
+  'awr.attach': 'Bashkëngjit skedarë',
+  'awr.attachTitle': 'Bashkëngjit skedarë ose figura (mund edhe t’i ngjitni ose t’i lëshoni këtu)',
+  'awr.attachmentsOnly': '(bashkëngjitje)',
+  'awr.binaryText': '{name} nuk është skedar teksti, prandaj nuk mund të bashkëngjitet si tekst.',
+  'awr.filesEmpty':
+    'Ende nuk ka skedarë. Këtu shfaqet ajo që bashkëngjitni dhe ajo që shkruan asistenti.',
+  'awr.download': 'Shkarko',
+  'awr.delete': 'Fshi',
+  'awr.preview': 'Parapamje',
+  'awr.remove': 'Hiq {name}',
+  'awr.noAttachmentsWhileBusy':
+    'Nuk mund të shtohen skedarë ndërsa asistenti punon. Dërgojini me mesazhin tuaj të ardhshëm.',
+  'awr.mediaImage': 'Figurë e krijuar nga asistenti: {path}',
+  'awr.filesWritten': 'Skedarë të shkruar në këtë përgjigje: {count}',
+  'awr.filesCount': 'Skedarë: {count}',
+  'awr.showInFiles': 'Shfaq te Skedarët',
+  'awr.kind.image': 'Figurë',
+  'awr.kind.text': 'Tekst',
+  'awr.kind.file': 'Skedar',
+  'awr.fileOpen': 'Hap {name}',
+  'awr.fileDownload': 'Shkarko {name}',
+  'awr.fileGone': 'nuk është më te skedarët',
+  'awr.fileNoPreview': 'Ky lloj skedari nuk ka parapamje. Shkarkojeni për ta hapur.',
+  'awr.fileCut': 'Shfaqen vetëm {chars} shenjat e para. Shkarkoni skedarin për pjesën tjetër.',
+  'awr.fileShowRest': 'Shfaq pjesën tjetër',
+  'awr.fileShowLess': 'Shfaq më pak',
+  'awr.fileRendered': 'I formatuar',
+  'awr.fileSource': 'Burimi',
+  'awr.closePreview': 'Mbyll parapamjen',
+  'awr.fileLines': 'Rreshta: {count}',
+  'awr.htmlSourceNote': 'shfaqet si tekst, asgjë nuk ekzekutohet',
+  'awr.htmlFrameTitle': 'HTML i shkruar nga asistenti',
+  'awr.usageMedia': 'Figura të krijuara: {count}',
 }
 
 export default sq

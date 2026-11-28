@@ -29,29 +29,38 @@ export const describeUnavailable = (
 export const useUnavailableRun = (options: {
   agent: UseAgentReturn
   takeUnavailable: () => string[]
+  /** The markers of the images a provider refused during the run (`models/watch.ts`). */
+  takeImageRefusals?: () => string[]
   picks: TierPicks | undefined
 }) => {
   const latest = useRef(options)
   latest.current = options
   /** By assistant message id: the models its run could not use. */
   const [unavailable, setUnavailable] = useState<Record<string, UnavailableModel[]>>({})
+  /** By assistant message id: the images its run asked for and the provider refused (markers). */
+  const [imageRefusals, setImageRefusals] = useState<Record<string, string[]>>({})
 
   const run = useCallback(async (goal: string, runOptions?: RunGoalOptions) => {
     const { agent, takeUnavailable } = latest.current
     takeUnavailable() // nothing from before this run
+    latest.current.takeImageRefusals?.()
     const from = agent.messages.length
     const result = await agent.run(goal, runOptions)
     const ids = takeUnavailable()
-    if (ids.length) {
+    const refused = latest.current.takeImageRefusals?.() ?? []
+    if (ids.length || refused.length) {
       const answer = [...latest.current.agent.messages]
         .slice(from)
         .reverse()
         .find((m) => m.role === 'assistant')
       const models = describeUnavailable(ids, latest.current.picks)
-      if (answer) setUnavailable((u) => ({ ...u, [answer.id]: models }))
+      if (answer && ids.length) setUnavailable((u) => ({ ...u, [answer.id]: models }))
+      // One sentence per different refusal, not per call.
+      if (answer && refused.length)
+        setImageRefusals((u) => ({ ...u, [answer.id]: [...new Set(refused)] }))
     }
     return result
   }, [])
 
-  return { run, unavailable }
+  return { run, unavailable, imageRefusals }
 }

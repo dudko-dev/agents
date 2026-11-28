@@ -90,6 +90,32 @@ const pt: Catalog = {
   'chat.try3': 'Ajuda-me a escrever uma recusa simpática a um convite',
   'chat.settings': 'Definições',
   'chat.provider': 'Fornecedor',
+  'files.add': 'Adicionar ficheiros',
+  'files.clear': 'Apagar todos os ficheiros',
+  'files.clearConfirm': 'Apagar todos os ficheiros deste dispositivo? Não é possível anular.',
+  'files.note': 'Os ficheiros ficam neste navegador. O assistente pode lê-los e escrever novos.',
+  'files.tooLarge': '{name} tem mais de {mb} MB, por isso não foi adicionado.',
+  'files.quota':
+    'Este navegador já não tem espaço para {name}. Apague alguns ficheiros e tente de novo.',
+  'files.failed': 'Não foi possível guardar {name}.',
+  'pdf.scanned':
+    'Este PDF é uma digitalização: contém imagens de páginas sem texto, por isso não há nada para ler. O reconhecimento de texto não está disponível aqui.',
+  'pdf.failed':
+    'Não foi possível ler este PDF. Pode estar danificado, protegido por palavra-passe ou ser demasiado grande.',
+  'att.noImages':
+    'O modelo da conversa não consegue ler imagens. Escolha outro modelo nas Definições ou descreva a imagem por palavras.',
+  'att.noFiles':
+    'O modelo da conversa não consegue ler este tipo de ficheiro. Cole antes o texto dele.',
+  'img.title': 'Imagens',
+  'img.lead':
+    'O assistente pode criar imagens com um modelo de imagens de um fornecedor ligado. Cada imagem é paga com a sua chave.',
+  'img.off': 'Desativado',
+  'img.model': 'Modelo de imagens',
+  'img.auto': 'Automático: {model}',
+  'img.none':
+    'Nenhum dos fornecedores ligados consegue criar imagens aqui. O Google AI, a OpenAI e o OpenRouter conseguem.',
+  'img.noModel': 'Esta chave de {provider} não tem nenhum modelo de imagens.',
+  'img.refused': 'A imagem não foi criada. {reason}',
   'set.title': 'Definições',
   'set.back': 'Voltar à conversa',
   'set.language': 'Idioma',
@@ -107,6 +133,8 @@ const pt: Catalog = {
   'set.data': 'Os seus dados',
   'set.dataText':
     'As chaves, as conversas e as definições ficam neste navegador. As suas mensagens só vão para o fornecedor que responde na conversa.',
+  'set.dataFiles':
+    'Os ficheiros que adiciona e os que o assistente escreve também ficam neste navegador e são apagados com tudo o resto.',
   'set.deleteAll': 'Apagar tudo neste dispositivo',
   'set.deleteAllText':
     'Remove deste navegador as suas chaves, conversas, listas de modelos e definições, e a cópia offline da aplicação. Os fornecedores não guardam nada disso.',
@@ -231,6 +259,44 @@ const pt: Catalog = {
   'awr.replayedTitle':
     'Esta chamada já tinha resultado numa tentativa anterior, por isso não foi executada duas vezes: o modelo recebeu o resultado anterior',
   'awr.replanFailed': 'Não foi possível rever o plano, por isso o assistente continuou com ele',
+  'awr.files': 'Ficheiros',
+  'awr.showFiles': 'Mostrar ficheiros',
+  'awr.attachments': 'Anexos',
+  'awr.dropHint': 'Largue aqui os ficheiros para os anexar',
+  'awr.attach': 'Anexar ficheiros',
+  'awr.attachTitle': 'Anexar ficheiros ou imagens (também os pode colar ou largar)',
+  'awr.attachmentsOnly': '(anexos)',
+  'awr.binaryText': '{name} não é um ficheiro de texto, por isso não pode ser anexado como texto.',
+  'awr.filesEmpty':
+    'Ainda não há ficheiros. Aqui aparece o que anexar e o que o assistente escrever.',
+  'awr.download': 'Transferir',
+  'awr.delete': 'Apagar',
+  'awr.preview': 'Pré-visualização',
+  'awr.remove': 'Remover {name}',
+  'awr.noAttachmentsWhileBusy':
+    'Não é possível adicionar ficheiros enquanto o assistente trabalha. Envie-os com a próxima mensagem.',
+  'awr.mediaImage': 'Imagem criada pelo assistente: {path}',
+  'awr.filesWritten': 'Ficheiros escritos nesta resposta: {count}',
+  'awr.filesCount': 'Ficheiros: {count}',
+  'awr.showInFiles': 'Mostrar em Ficheiros',
+  'awr.kind.image': 'Imagem',
+  'awr.kind.text': 'Texto',
+  'awr.kind.file': 'Ficheiro',
+  'awr.fileOpen': 'Abrir {name}',
+  'awr.fileDownload': 'Transferir {name}',
+  'awr.fileGone': 'já não está nos ficheiros',
+  'awr.fileNoPreview': 'Este tipo de ficheiro não tem pré-visualização. Transfira-o para o abrir.',
+  'awr.fileCut':
+    'Só são mostrados os primeiros {chars} caracteres. Transfira o ficheiro para ver o resto.',
+  'awr.fileShowRest': 'Mostrar o resto',
+  'awr.fileShowLess': 'Mostrar menos',
+  'awr.fileRendered': 'Formatado',
+  'awr.fileSource': 'Código-fonte',
+  'awr.closePreview': 'Fechar a pré-visualização',
+  'awr.fileLines': 'Linhas: {count}',
+  'awr.htmlSourceNote': 'mostrado como texto, nada é executado',
+  'awr.htmlFrameTitle': 'HTML escrito pelo assistente',
+  'awr.usageMedia': 'Imagens criadas: {count}',
 }
 
 export default pt

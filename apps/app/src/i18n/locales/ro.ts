@@ -90,6 +90,33 @@ const ro: Catalog = {
   'chat.try3': 'Ajută-mă să scriu un refuz politicos la o invitație',
   'chat.settings': 'Setări',
   'chat.provider': 'Furnizor',
+  'files.add': 'Adăugați fișiere',
+  'files.clear': 'Ștergeți toate fișierele',
+  'files.clearConfirm':
+    'Ștergeți toate fișierele de pe acest dispozitiv? Acțiunea nu poate fi anulată.',
+  'files.note':
+    'Fișierele rămân în acest browser. Asistentul le poate citi și poate scrie altele noi.',
+  'files.tooLarge': '{name} este mai mare de {mb} MB, așa că nu a fost adăugat.',
+  'files.quota':
+    'Acest browser nu mai are loc pentru {name}. Ștergeți câteva fișiere și încercați din nou.',
+  'files.failed': '{name} nu a putut fi salvat.',
+  'pdf.scanned':
+    'Acest PDF este o scanare: conține imagini ale paginilor, fără text, deci nu este nimic de citit. Recunoașterea textului nu este disponibilă aici.',
+  'pdf.failed':
+    'Acest PDF nu a putut fi citit. Poate fi deteriorat, protejat cu parolă sau prea mare.',
+  'att.noImages':
+    'Modelul de chat nu poate citi imagini. Alegeți alt model în Setări sau descrieți imaginea în cuvinte.',
+  'att.noFiles': 'Modelul de chat nu poate citi acest tip de fișier. Lipiți în schimb textul lui.',
+  'img.title': 'Imagini',
+  'img.lead':
+    'Asistentul poate crea imagini cu un model de imagini al unui furnizor conectat. Fiecare imagine se plătește cu cheia dumneavoastră.',
+  'img.off': 'Dezactivat',
+  'img.model': 'Model de imagini',
+  'img.auto': 'Automat: {model}',
+  'img.none':
+    'Niciunul dintre furnizorii conectați nu poate crea imagini aici. Google AI, OpenAI și OpenRouter pot.',
+  'img.noModel': 'Această cheie {provider} nu are niciun model de imagini.',
+  'img.refused': 'Imaginea nu a fost creată. {reason}',
   'set.title': 'Setări',
   'set.back': 'Înapoi la conversație',
   'set.language': 'Limbă',
@@ -107,6 +134,8 @@ const ro: Catalog = {
   'set.data': 'Datele dumneavoastră',
   'set.dataText':
     'Cheile, conversațiile și setările rămân în acest browser. Mesajele ajung doar la furnizorul care răspunde în conversație.',
+  'set.dataFiles':
+    'Fișierele pe care le adăugați și cele scrise de asistent sunt păstrate tot în acest browser și sunt șterse împreună cu restul.',
   'set.deleteAll': 'Ștergeți tot de pe acest dispozitiv',
   'set.deleteAllText':
     'Elimină din acest browser cheile, conversațiile, listele de modele și setările dumneavoastră, precum și copia offline a aplicației. Furnizorii nu păstrează nimic din acestea.',
@@ -227,6 +256,44 @@ const ro: Catalog = {
   'awr.replayedTitle':
     'Acest apel reușise deja într-o încercare anterioară, așa că nu a rulat de două ori: modelul a primit rezultatul anterior',
   'awr.replanFailed': 'Planul nu a putut fi revizuit, așa că asistentul a continuat cu el',
+  'awr.files': 'Fișiere',
+  'awr.showFiles': 'Afișați fișierele',
+  'awr.attachments': 'Atașamente',
+  'awr.dropHint': 'Trageți fișierele aici pentru a le atașa',
+  'awr.attach': 'Atașați fișiere',
+  'awr.attachTitle': 'Atașați fișiere sau imagini (le puteți și lipi sau trage aici)',
+  'awr.attachmentsOnly': '(atașamente)',
+  'awr.binaryText': '{name} nu este un fișier text, așa că nu poate fi atașat ca text.',
+  'awr.filesEmpty':
+    'Încă nu există fișiere. Aici apar cele pe care le atașați și cele scrise de asistent.',
+  'awr.download': 'Descărcați',
+  'awr.delete': 'Ștergeți',
+  'awr.preview': 'Previzualizare',
+  'awr.remove': 'Eliminați {name}',
+  'awr.noAttachmentsWhileBusy':
+    'Nu se pot adăuga fișiere cât timp asistentul lucrează. Trimiteți-le cu următorul mesaj.',
+  'awr.mediaImage': 'Imagine creată de asistent: {path}',
+  'awr.filesWritten': 'Fișiere scrise în acest răspuns: {count}',
+  'awr.filesCount': 'Fișiere: {count}',
+  'awr.showInFiles': 'Afișați în Fișiere',
+  'awr.kind.image': 'Imagine',
+  'awr.kind.text': 'Text',
+  'awr.kind.file': 'Fișier',
+  'awr.fileOpen': 'Deschideți {name}',
+  'awr.fileDownload': 'Descărcați {name}',
+  'awr.fileGone': 'nu mai este printre fișiere',
+  'awr.fileNoPreview':
+    'Acest tip de fișier nu are previzualizare. Descărcați-l pentru a-l deschide.',
+  'awr.fileCut': 'Sunt afișate doar primele {chars} caractere. Descărcați fișierul pentru rest.',
+  'awr.fileShowRest': 'Afișați restul',
+  'awr.fileShowLess': 'Afișați mai puțin',
+  'awr.fileRendered': 'Formatat',
+  'awr.fileSource': 'Sursă',
+  'awr.closePreview': 'Închideți previzualizarea',
+  'awr.fileLines': 'Rânduri: {count}',
+  'awr.htmlSourceNote': 'afișat ca text, nimic nu rulează',
+  'awr.htmlFrameTitle': 'HTML scris de asistent',
+  'awr.usageMedia': 'Imagini create: {count}',
 }
 
 export default ro

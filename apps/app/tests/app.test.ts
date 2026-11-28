@@ -63,8 +63,16 @@ describe('stored state', () => {
       parseSettings(
         '{"v":1,"language":"de","roles":{"chat":"anthropic"},"approvalMode":"autopilot"}',
       ),
-      { v: 1, language: 'de', roles: { chat: 'anthropic' }, approvalMode: 'autopilot' },
+      {
+        v: 1,
+        language: 'de',
+        roles: { chat: 'anthropic' },
+        approvalMode: 'autopilot',
+        imageGeneration: true,
+      },
     )
+    assert.equal(parseSettings('{"imageGeneration":false}').imageGeneration, false)
+    assert.equal(parseSettings('{"imageGeneration":"no"}').imageGeneration, true)
     assert.deepEqual(
       parseSettings(
         '{"v":1,"language":"xx","roles":{"chat":"evil","image":"google","nope":"openai"},"approvalMode":"yolo"}',
@@ -82,7 +90,13 @@ describe('stored state', () => {
   test('settings migrate: version 0 (one "operator") becomes roles.chat; a newer version is read for what is known', () => {
     assert.deepEqual(
       parseSettings('{"language":"de","operator":"anthropic","approvalMode":"autopilot"}'),
-      { v: 1, language: 'de', roles: { chat: 'anthropic' }, approvalMode: 'autopilot' },
+      {
+        v: 1,
+        language: 'de',
+        roles: { chat: 'anthropic' },
+        approvalMode: 'autopilot',
+        imageGeneration: true,
+      },
     )
     assert.deepEqual(migrateSettings({ language: 'fr' }), { language: 'fr', v: 1, roles: {} })
     assert.deepEqual(parseSettings('{"language":"pl"}'), { ...DEFAULT_SETTINGS, language: 'pl' })
@@ -92,7 +106,7 @@ describe('stored state', () => {
     )
     assert.equal(DEFAULT_SETTINGS.v, SETTINGS_VERSION)
   })
-  test('every capability a later phase brings has a role already; only chat is used now', () => {
+  test('every capability a later phase brings has a role already; chat and image are used now', () => {
     assert.deepEqual(
       [...CAPABILITIES],
       ['chat', 'image', 'speech', 'transcription', 'embeddings', 'decision', 'search'],

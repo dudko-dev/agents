@@ -87,6 +87,31 @@ const sv: Catalog = {
   'chat.try3': 'Hjälp mig skriva ett artigt nej till en inbjudan',
   'chat.settings': 'Inställningar',
   'chat.provider': 'Leverantör',
+  'files.add': 'Lägg till filer',
+  'files.clear': 'Radera alla filer',
+  'files.clearConfirm': 'Radera alla filer från den här enheten? Det går inte att ångra.',
+  'files.note': 'Filerna stannar i den här webbläsaren. Assistenten kan läsa dem och skriva nya.',
+  'files.tooLarge': '{name} är större än {mb} MB, så den lades inte till.',
+  'files.quota':
+    'Den här webbläsaren har inte plats kvar för {name}. Radera några filer och försök igen.',
+  'files.failed': '{name} kunde inte sparas.',
+  'pdf.scanned':
+    'Den här PDF-filen är en skanning: bilder av sidor utan text, så det finns inget att läsa. Textigenkänning finns inte här.',
+  'pdf.failed':
+    'Den här PDF-filen kunde inte läsas. Den kan vara skadad, lösenordsskyddad eller för stor.',
+  'att.noImages':
+    'Chattmodellen kan inte läsa bilder. Välj en annan modell i Inställningar eller beskriv bilden med ord.',
+  'att.noFiles': 'Chattmodellen kan inte läsa den här sortens fil. Klistra in texten i stället.',
+  'img.title': 'Bilder',
+  'img.lead':
+    'Assistenten kan skapa bilder med en bildmodell från en ansluten leverantör. Varje bild betalas med din nyckel.',
+  'img.off': 'Av',
+  'img.model': 'Bildmodell',
+  'img.auto': 'Automatiskt: {model}',
+  'img.none':
+    'Ingen av de anslutna leverantörerna kan skapa bilder här. Google AI, OpenAI och OpenRouter kan.',
+  'img.noModel': 'Den här {provider}-nyckeln har ingen bildmodell.',
+  'img.refused': 'Bilden skapades inte. {reason}',
   'set.title': 'Inställningar',
   'set.back': 'Tillbaka till chatten',
   'set.language': 'Språk',
@@ -104,6 +129,8 @@ const sv: Catalog = {
   'set.data': 'Dina data',
   'set.dataText':
     'Nycklar, chattar och inställningar stannar i den här webbläsaren. Dina meddelanden går bara till leverantören som svarar i chatten.',
+  'set.dataFiles':
+    'Filer som du lägger till och som assistenten skriver sparas också i den här webbläsaren och raderas tillsammans med allt annat.',
   'set.deleteAll': 'Radera allt på den här enheten',
   'set.deleteAllText':
     'Tar bort dina nycklar, chattar, modellistor och inställningar från den här webbläsaren, och appens offlinekopia. Leverantörerna sparar inget av det.',
@@ -215,6 +242,43 @@ const sv: Catalog = {
   'awr.replayedTitle':
     'Anropet hade redan lyckats i ett tidigare försök och kördes inte två gånger: modellen fick det tidigare resultatet',
   'awr.replanFailed': 'Planen kunde inte revideras, så assistenten fortsatte med den',
+  'awr.files': 'Filer',
+  'awr.showFiles': 'Visa filer',
+  'awr.attachments': 'Bilagor',
+  'awr.dropHint': 'Släpp filer här för att bifoga dem',
+  'awr.attach': 'Bifoga filer',
+  'awr.attachTitle': 'Bifoga filer eller bilder (du kan också klistra in eller släppa dem)',
+  'awr.attachmentsOnly': '(bilagor)',
+  'awr.binaryText': '{name} är ingen textfil, så den kan inte bifogas som text.',
+  'awr.filesEmpty': 'Inga filer än. Det du bifogar och det assistenten skriver visas här.',
+  'awr.download': 'Ladda ner',
+  'awr.delete': 'Radera',
+  'awr.preview': 'Förhandsvisning',
+  'awr.remove': 'Ta bort {name}',
+  'awr.noAttachmentsWhileBusy':
+    'Det går inte att lägga till filer medan assistenten arbetar. Skicka dem med ditt nästa meddelande.',
+  'awr.mediaImage': 'Bild skapad av assistenten: {path}',
+  'awr.filesWritten': 'Filer skrivna i det här svaret: {count}',
+  'awr.filesCount': 'Filer: {count}',
+  'awr.showInFiles': 'Visa i Filer',
+  'awr.kind.image': 'Bild',
+  'awr.kind.text': 'Text',
+  'awr.kind.file': 'Fil',
+  'awr.fileOpen': 'Öppna {name}',
+  'awr.fileDownload': 'Ladda ner {name}',
+  'awr.fileGone': 'finns inte längre bland filerna',
+  'awr.fileNoPreview':
+    'Den här sortens fil har ingen förhandsvisning. Ladda ner den för att öppna den.',
+  'awr.fileCut': 'Bara de första {chars} tecknen visas. Ladda ner filen för resten.',
+  'awr.fileShowRest': 'Visa resten',
+  'awr.fileShowLess': 'Visa mindre',
+  'awr.fileRendered': 'Formaterad',
+  'awr.fileSource': 'Källa',
+  'awr.closePreview': 'Stäng förhandsvisningen',
+  'awr.fileLines': 'Rader: {count}',
+  'awr.htmlSourceNote': 'visas som text, inget körs',
+  'awr.htmlFrameTitle': 'HTML skriven av assistenten',
+  'awr.usageMedia': 'Skapade bilder: {count}',
 }
 
 export default sv

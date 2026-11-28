@@ -89,6 +89,32 @@ const hr: Catalog = {
   'chat.try3': 'Pomozi mi napisati pristojno odbijanje poziva',
   'chat.settings': 'Postavke',
   'chat.provider': 'Pružatelj',
+  'files.add': 'Dodaj datoteke',
+  'files.clear': 'Izbriši sve datoteke',
+  'files.clearConfirm': 'Izbrisati sve datoteke s ovog uređaja? To se ne može poništiti.',
+  'files.note': 'Datoteke ostaju u ovom pregledniku. Asistent ih može čitati i stvarati nove.',
+  'files.tooLarge': 'Datoteka {name} veća je od {mb} MB pa nije dodana.',
+  'files.quota':
+    'U ovom pregledniku više nema mjesta za {name}. Izbrišite neke datoteke i pokušajte ponovno.',
+  'files.failed': 'Datoteku {name} nije bilo moguće spremiti.',
+  'pdf.scanned':
+    'Ovaj PDF je sken: sadrži slike stranica bez teksta pa se nema što pročitati. Prepoznavanje teksta ovdje nije dostupno.',
+  'pdf.failed':
+    'Ovaj PDF nije bilo moguće pročitati. Možda je oštećen, zaštićen lozinkom ili prevelik.',
+  'att.noImages':
+    'Model razgovora ne može čitati slike. Odaberite drugi model u Postavkama ili opišite sliku riječima.',
+  'att.noFiles':
+    'Model razgovora ne može čitati ovu vrstu datoteke. Umjesto toga zalijepite njezin tekst.',
+  'img.title': 'Slike',
+  'img.lead':
+    'Asistent može izrađivati slike pomoću modela za slike povezanog pružatelja. Svaku sliku plaćate svojim ključem.',
+  'img.off': 'Isključeno',
+  'img.model': 'Model za slike',
+  'img.auto': 'Automatski: {model}',
+  'img.none':
+    'Nijedan od povezanih pružatelja ovdje ne može izrađivati slike. Mogu Google AI, OpenAI i OpenRouter.',
+  'img.noModel': 'Ovaj ključ za {provider} nema nijedan model za slike.',
+  'img.refused': 'Slika nije izrađena. {reason}',
   'set.title': 'Postavke',
   'set.back': 'Natrag na razgovor',
   'set.language': 'Jezik',
@@ -106,6 +132,8 @@ const hr: Catalog = {
   'set.data': 'Vaši podaci',
   'set.dataText':
     'Ključevi, razgovori i postavke ostaju u ovom pregledniku. Poruke idu samo pružatelju koji odgovara u razgovoru.',
+  'set.dataFiles':
+    'Datoteke koje dodate i koje zapiše asistent također se čuvaju u ovom pregledniku i brišu se zajedno sa svim ostalim.',
   'set.deleteAll': 'Izbriši sve na ovom uređaju',
   'set.deleteAllText':
     'Uklanja iz ovog preglednika vaše ključeve, razgovore, popise modela i postavke te izvanmrežnu kopiju aplikacije. Pružatelji ništa od toga ne čuvaju.',
@@ -221,6 +249,43 @@ const hr: Catalog = {
   'awr.replayedTitle':
     'Ovaj je poziv već uspio u prethodnom pokušaju, pa nije pokrenut dvaput: model je dobio raniji rezultat',
   'awr.replanFailed': 'Plan se nije mogao revidirati, pa je asistent nastavio po njemu',
+  'awr.files': 'Datoteke',
+  'awr.showFiles': 'Prikaži datoteke',
+  'awr.attachments': 'Privici',
+  'awr.dropHint': 'Ispustite datoteke ovdje da ih priložite',
+  'awr.attach': 'Priloži datoteke',
+  'awr.attachTitle': 'Priloži datoteke ili slike (možete ih i zalijepiti ili ispustiti)',
+  'awr.attachmentsOnly': '(privici)',
+  'awr.binaryText': '{name} nije tekstna datoteka pa se ne može priložiti kao tekst.',
+  'awr.filesEmpty':
+    'Još nema datoteka. Ovdje će se pojaviti ono što priložite i ono što zapiše asistent.',
+  'awr.download': 'Preuzmi',
+  'awr.delete': 'Izbriši',
+  'awr.preview': 'Pregled',
+  'awr.remove': 'Ukloni {name}',
+  'awr.noAttachmentsWhileBusy':
+    'Datoteke se ne mogu dodavati dok asistent radi. Pošaljite ih sa sljedećom porukom.',
+  'awr.mediaImage': 'Slika koju je izradio asistent: {path}',
+  'awr.filesWritten': 'Datoteke zapisane u ovom odgovoru: {count}',
+  'awr.filesCount': 'Datoteke: {count}',
+  'awr.showInFiles': 'Prikaži u datotekama',
+  'awr.kind.image': 'Slika',
+  'awr.kind.text': 'Tekst',
+  'awr.kind.file': 'Datoteka',
+  'awr.fileOpen': 'Otvori {name}',
+  'awr.fileDownload': 'Preuzmi {name}',
+  'awr.fileGone': 'više nije među datotekama',
+  'awr.fileNoPreview': 'Ova vrsta datoteke nema pregled. Preuzmite je da biste je otvorili.',
+  'awr.fileCut': 'Prikazano je samo prvih {chars} znakova. Preuzmite datoteku za ostatak.',
+  'awr.fileShowRest': 'Prikaži ostatak',
+  'awr.fileShowLess': 'Prikaži manje',
+  'awr.fileRendered': 'Oblikovano',
+  'awr.fileSource': 'Izvor',
+  'awr.closePreview': 'Zatvori pregled',
+  'awr.fileLines': 'Redci: {count}',
+  'awr.htmlSourceNote': 'prikazano kao tekst, ništa se ne izvršava',
+  'awr.htmlFrameTitle': 'HTML koji je napisao asistent',
+  'awr.usageMedia': 'Izrađene slike: {count}',
 }
 
 export default hr

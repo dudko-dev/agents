@@ -86,6 +86,30 @@ const nb: Catalog = {
   'chat.try3': 'Hjelp meg å skrive et høflig nei til en invitasjon',
   'chat.settings': 'Innstillinger',
   'chat.provider': 'Leverandør',
+  'files.add': 'Legg til filer',
+  'files.clear': 'Slett alle filer',
+  'files.clearConfirm': 'Slette alle filer fra denne enheten? Dette kan ikke angres.',
+  'files.note': 'Filene blir i denne nettleseren. Assistenten kan lese dem og skrive nye.',
+  'files.tooLarge': '{name} er større enn {mb} MB, så den ble ikke lagt til.',
+  'files.quota': 'Denne nettleseren har ikke mer plass til {name}. Slett noen filer og prøv igjen.',
+  'files.failed': '{name} kunne ikke lagres.',
+  'pdf.scanned':
+    'Denne PDF-en er en skanning: bilder av sider uten tekst, så det er ingenting å lese. Tekstgjenkjenning er ikke tilgjengelig her.',
+  'pdf.failed':
+    'Denne PDF-en kunne ikke leses. Den kan være skadet, passordbeskyttet eller for stor.',
+  'att.noImages':
+    'Chatmodellen kan ikke lese bilder. Velg en annen modell i Innstillinger, eller beskriv bildet med ord.',
+  'att.noFiles': 'Chatmodellen kan ikke lese denne typen fil. Lim inn teksten i stedet.',
+  'img.title': 'Bilder',
+  'img.lead':
+    'Assistenten kan lage bilder med en bildemodell fra en tilkoblet leverandør. Hvert bilde betales med nøkkelen din.',
+  'img.off': 'Av',
+  'img.model': 'Bildemodell',
+  'img.auto': 'Automatisk: {model}',
+  'img.none':
+    'Ingen av de tilkoblede leverandørene kan lage bilder her. Google AI, OpenAI og OpenRouter kan.',
+  'img.noModel': 'Denne {provider}-nøkkelen har ingen bildemodell.',
+  'img.refused': 'Bildet ble ikke laget. {reason}',
   'set.title': 'Innstillinger',
   'set.back': 'Tilbake til chatten',
   'set.language': 'Språk',
@@ -103,6 +127,8 @@ const nb: Catalog = {
   'set.data': 'Dine data',
   'set.dataText':
     'Nøkler, chatter og innstillinger blir i denne nettleseren. Meldingene dine går bare til leverandøren som svarer i chatten.',
+  'set.dataFiles':
+    'Filer du legger til og filer assistenten skriver, lagres også i denne nettleseren og slettes sammen med alt annet.',
   'set.deleteAll': 'Slett alt på denne enheten',
   'set.deleteAllText':
     'Fjerner nøklene, chattene, modellistene og innstillingene dine fra denne nettleseren, og appens frakoblede kopi. Leverandørene lagrer ingenting av det.',
@@ -214,6 +240,42 @@ const nb: Catalog = {
   'awr.replayedTitle':
     'Dette kallet hadde allerede lyktes i et tidligere forsøk, så det ble ikke kjørt to ganger: modellen fikk det tidligere resultatet',
   'awr.replanFailed': 'Planen kunne ikke revideres, så assistenten fortsatte med den',
+  'awr.files': 'Filer',
+  'awr.showFiles': 'Vis filer',
+  'awr.attachments': 'Vedlegg',
+  'awr.dropHint': 'Slipp filer her for å legge dem ved',
+  'awr.attach': 'Legg ved filer',
+  'awr.attachTitle': 'Legg ved filer eller bilder (du kan også lime inn eller slippe dem)',
+  'awr.attachmentsOnly': '(vedlegg)',
+  'awr.binaryText': '{name} er ikke en tekstfil, så den kan ikke legges ved som tekst.',
+  'awr.filesEmpty': 'Ingen filer ennå. Det du legger ved og det assistenten skriver, vises her.',
+  'awr.download': 'Last ned',
+  'awr.delete': 'Slett',
+  'awr.preview': 'Forhåndsvisning',
+  'awr.remove': 'Fjern {name}',
+  'awr.noAttachmentsWhileBusy':
+    'Filer kan ikke legges til mens assistenten arbeider. Send dem med neste melding.',
+  'awr.mediaImage': 'Bilde laget av assistenten: {path}',
+  'awr.filesWritten': 'Filer skrevet i dette svaret: {count}',
+  'awr.filesCount': 'Filer: {count}',
+  'awr.showInFiles': 'Vis i Filer',
+  'awr.kind.image': 'Bilde',
+  'awr.kind.text': 'Tekst',
+  'awr.kind.file': 'Fil',
+  'awr.fileOpen': 'Åpne {name}',
+  'awr.fileDownload': 'Last ned {name}',
+  'awr.fileGone': 'finnes ikke lenger blant filene',
+  'awr.fileNoPreview': 'Denne typen fil har ingen forhåndsvisning. Last den ned for å åpne den.',
+  'awr.fileCut': 'Bare de første {chars} tegnene vises. Last ned filen for resten.',
+  'awr.fileShowRest': 'Vis resten',
+  'awr.fileShowLess': 'Vis mindre',
+  'awr.fileRendered': 'Formatert',
+  'awr.fileSource': 'Kilde',
+  'awr.closePreview': 'Lukk forhåndsvisningen',
+  'awr.fileLines': 'Linjer: {count}',
+  'awr.htmlSourceNote': 'vist som tekst, ingenting kjøres',
+  'awr.htmlFrameTitle': 'HTML skrevet av assistenten',
+  'awr.usageMedia': 'Lagde bilder: {count}',
 }
 
 export default nb

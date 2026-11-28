@@ -89,6 +89,34 @@ const qu: Catalog = {
   'chat.try3': 'Huk invitacionta sumaqllata mana nispa qillqayta yanapaway',
   'chat.settings': 'Kamachinakuna',
   'chat.provider': 'Quq',
+  'files.add': 'Archivokunata yapay',
+  'files.clear': 'Llapa archivokunata pichay',
+  'files.clearConfirm':
+    'Kay aparatomanta llapa archivokunata pichankichu? Manam kutichiyta atikunchu.',
+  'files.note':
+    'Archivokunaqa kay navegadorpi qhipakun. Yanapaqqa ñawinchayta, musuqkunata qillqaytapas atin.',
+  'files.tooLarge': '{name} nisqaqa {mb} MB-manta aswan hatunmi, chayrayku mana yapasqachu.',
+  'files.quota':
+    'Kay navegadorpiqa manañam {name} nisqapaq kanchu maypi churanapaq. Wakin archivokunata pichay, wakmantataq ruray.',
+  'files.failed': '{name} nisqata manam waqaychayta atikurqanchu.',
+  'pdf.scanned':
+    'Kay PDF-qa escaneasqam: mana qillqayuq raphikunapa rikch’ayninkunallam, chayrayku manam ima ñawinchanapaqpas kanchu. Qillqa riqsiyqa manam kaypi kanchu.',
+  'pdf.failed':
+    'Kay PDF-ta manam ñawinchayta atikurqanchu. Icha waqllisqa, contraseñawan harkasqa utaq llumpay hatun.',
+  'att.noImages':
+    'Rimanakuy modeloqa manam rikch’aykunata ñawinchayta atinchu. Kamachinakunapi huk modelota akllay, utaq rikch’ayta simikunawan willay.',
+  'att.noFiles':
+    'Rimanakuy modeloqa manam kay laya archivota ñawinchayta atinchu. Qillqanta k’askachiy.',
+  'img.title': 'Rikch’aykuna',
+  'img.lead':
+    'Yanapaqqa tinkisqa quqpa rikch’ay modelonwan rikch’aykunata ruwayta atin. Sapa rikch’aymi llaveykiwan pagakun.',
+  'img.off': 'Wañuchisqa',
+  'img.model': 'Rikch’ay modelo',
+  'img.auto': 'Kikinmanta: {model}',
+  'img.none':
+    'Tinkisqa quqkunamanta manam mayqinpas kaypi rikch’aykunata ruwayta atinchu. Google AI, OpenAI, OpenRouter atinku.',
+  'img.noModel': 'Kay {provider} llaveqa manam ima rikch’ay modeloyuqchu.',
+  'img.refused': 'Rikch’ayqa manam ruwasqachu. {reason}',
   'set.title': 'Kamachinakuna',
   'set.back': 'Chatman kutiy',
   'set.language': 'Simi',
@@ -106,6 +134,8 @@ const qu: Catalog = {
   'set.data': 'Willakuyniykikuna',
   'set.dataText':
     'Llavekuna, chatkuna, kamachinakunapas kay navegadorpi qhipakunku. Willakuyniykikunaqa chatpi kutichiq quqmanllam rinku.',
+  'set.dataFiles':
+    'Yapasqayki archivokunapas, yanapaqpa qillqasqan archivokunapas kay navegadorpi waqaychakun, llapa wakinwan kuskataq pichakun.',
   'set.deleteAll': 'Kay aparatopi tukuyta pichay',
   'set.deleteAllText':
     'Kay navegadormanta llaveykikunata, rimanakuykunata, modelo listakunata, configuracionta, aplicacionpa mana internetniyuq copiantapas qichun. Proveedorkunaqa manam imatapas waqaychankuchu.',
@@ -218,6 +248,45 @@ const qu: Catalog = {
   'awr.replayedTitle':
     'Kay waqyayqa ñawpaq kallpachakuypi allinñam karqan, chayrayku mana iskay kutita purichikurqanchu: modeloqa ñawpaq resultadota chaskirqan',
   'awr.replanFailed': 'Planta mana qhawariyta atikurqanchu, chayrayku yanapaqqa chaywan qatirqan',
+  'awr.files': 'Archivokuna',
+  'awr.showFiles': 'Archivokunata rikuchiy',
+  'awr.attachments': 'Tinkisqakuna',
+  'awr.dropHint': 'Archivokunata kayman kachaykuy tinkinaykipaq',
+  'awr.attach': 'Archivokunata tinkiy',
+  'awr.attachTitle':
+    'Archivokunata utaq rikch’aykunata tinkiy (k’askachiyta utaq kayman kachaykuytapas atinki)',
+  'awr.attachmentsOnly': '(tinkisqakuna)',
+  'awr.binaryText':
+    '{name} nisqaqa manam qillqa archivochu, chayrayku manam qillqa hina tinkiyta atikunchu.',
+  'awr.filesEmpty':
+    'Manaraqmi archivokuna kanchu. Tinkisqayki, yanapaqpa qillqasqanpas kaypi rikhurinqa.',
+  'awr.download': 'Uraykachiy',
+  'awr.delete': 'Pichay',
+  'awr.preview': 'Ñawpaq qhaway',
+  'awr.remove': '{name} nisqata qichuy',
+  'awr.noAttachmentsWhileBusy':
+    'Yanapaq llamk’achkaptinqa manam archivokunata yapayta atikunchu. Qatiq willakuynikiwan kachay.',
+  'awr.mediaImage': 'Yanapaqpa ruwasqan rikch’ay: {path}',
+  'awr.filesWritten': 'Kay kutichiypi qillqasqa archivokuna: {count}',
+  'awr.filesCount': 'Archivokuna: {count}',
+  'awr.showInFiles': 'Archivokunapi rikuchiy',
+  'awr.kind.image': 'Rikch’ay',
+  'awr.kind.text': 'Qillqa',
+  'awr.kind.file': 'Archivo',
+  'awr.fileOpen': '{name} nisqata kichay',
+  'awr.fileDownload': '{name} nisqata uraykachiy',
+  'awr.fileGone': 'manañam archivokunapichu',
+  'awr.fileNoPreview': 'Kay laya archivoqa manam ñawpaq qhawayniyuqchu. Kichanaykipaq uraykachiy.',
+  'awr.fileCut': 'Ñawpaq {chars} sananpakunallam rikukun. Puchuqninpaq archivota uraykachiy.',
+  'awr.fileShowRest': 'Puchuqninta rikuchiy',
+  'awr.fileShowLess': 'Pisillata rikuchiy',
+  'awr.fileRendered': 'Allichasqa',
+  'awr.fileSource': 'Paqarisqan qillqa',
+  'awr.closePreview': 'Ñawpaq qhawayta wichq’ay',
+  'awr.fileLines': 'Siq’ikuna: {count}',
+  'awr.htmlSourceNote': 'qillqa hina rikuchisqa, manam imapas purichkanchu',
+  'awr.htmlFrameTitle': 'Yanapaqpa qillqasqan HTML',
+  'awr.usageMedia': 'Ruwasqa rikch’aykuna: {count}',
 }
 
 export default qu

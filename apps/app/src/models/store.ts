@@ -7,7 +7,8 @@ import { getCredential } from '../state/vault.ts'
 import { onOtherTabChange } from '../storage.ts'
 import { eligibleModels } from './tiers.ts'
 import type { Tier } from './families.ts'
-import { applyOverrides, isStale, pickTiers } from './tiers.ts'
+import { LISTING_SCHEMA, applyOverrides, isOutdated, isStale, pickTiers } from './tiers.ts'
+import { imageModels, pickImageModel } from './image.ts'
 
 /**
  * The one owner of the providers' model listings: reading them (IndexedDB), refreshing them (on
@@ -50,8 +51,8 @@ export const modelsStore = {
     try {
       const record = await getModels(provider)
       set(provider, { record, loaded: true })
-      if (!record || isStale(record.listing.fetchedAt, Date.now()))
-        await modelsStore.refresh(provider)
+      if (!record || isStale(record.listing.fetchedAt, Date.now()) || isOutdated(record.listing))
+        await modelsStore.refresh(provider).catch(() => {})
     } finally {
       loading.delete(provider)
     }
@@ -75,7 +76,12 @@ export const modelsStore = {
   /** A new listing (a key connected, checked again, refreshed): stored with the overrides kept. */
   async putListing(provider: ProviderId, listing: Listing): Promise<void> {
     const before = entries.get(provider)?.record ?? (await getModels(provider))
-    const record: ModelsRecord = { provider, listing, overrides: before?.overrides ?? {} }
+    const record: ModelsRecord = {
+      provider,
+      listing: { ...listing, schema: LISTING_SCHEMA },
+      overrides: before?.overrides ?? {},
+      ...(before?.imageModel ? { imageModel: before.imageModel } : {}),
+    }
     await putModels(record)
     set(provider, { record, loaded: true, error: undefined })
   },
@@ -87,6 +93,16 @@ export const modelsStore = {
     if (id) overrides[tier] = id
     else delete overrides[tier]
     const next = { ...record, overrides }
+    set(provider, { record: next })
+    await putModels(next)
+  },
+
+  /** The person's image model for a provider (undefined: back to the app's pick). */
+  async setImageModel(provider: ProviderId, id: string | undefined): Promise<void> {
+    const record = entries.get(provider)?.record
+    if (!record) return
+    const { imageModel: _drop, ...rest } = record
+    const next: ModelsRecord = id ? { ...rest, imageModel: id } : rest
     set(provider, { record: next })
     await putModels(next)
   },
@@ -131,10 +147,26 @@ export const useModels = (provider: ProviderId | undefined) => {
     () => (record && provider ? eligibleModels(provider, record.listing.models) : []),
     [record, provider],
   )
+  const images = useMemo(
+    () => (record && provider ? imageModels(provider, record.listing.models) : []),
+    [record, provider],
+  )
+  const imagePick = useMemo(
+    () =>
+      record && provider
+        ? pickImageModel(provider, record.listing.models, record.imageModel)
+        : undefined,
+    [record, provider],
+  )
   return {
     ...entry,
     picks,
     eligible,
+    /** The provider's models that make images, and the one in use (the person's or the app's). */
+    images,
+    imagePick,
+    setImageModel: (id: string | undefined) =>
+      provider ? modelsStore.setImageModel(provider, id) : Promise.resolve(),
     refresh: () => (provider ? modelsStore.refresh(provider).catch(() => {}) : Promise.resolve()),
     setOverride: (tier: Tier, id: string | undefined) =>
       provider ? modelsStore.setOverride(provider, tier, id) : Promise.resolve(),

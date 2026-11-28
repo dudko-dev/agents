@@ -2,7 +2,7 @@ import type { LanguageModel } from 'ai'
 import { openrouterClass } from '../models/families.ts'
 import { apiKeyField, errorObjectOf, type ProviderDef } from './def.ts'
 import { providerFetch } from './http.ts'
-import { CHAT_ONLY } from './types.ts'
+import { CHAT_AND_IMAGES } from './types.ts'
 
 export const openrouter: ProviderDef = {
   id: 'openrouter',
@@ -10,7 +10,7 @@ export const openrouter: ProviderDef = {
   blurb: 'prov.openrouter',
   keyUrl: 'https://openrouter.ai/keys',
   fields: apiKeyField('sk-or-…'),
-  capabilities: CHAT_ONLY,
+  capabilities: CHAT_AND_IMAGES,
   unreachable: 'network',
   list: async (credential, fetchImpl, now) =>
     (await import('./list/openrouter.ts')).listOpenRouter(credential, fetchImpl, now),
@@ -21,7 +21,7 @@ export const openrouter: ProviderDef = {
     ) as LanguageModel
   },
   classify: (m) => openrouterClass(m.id),
-  // The listing keeps only models that take tools (`list/openrouter.ts`).
+  // The listing keeps models that take tools, and - apart from them - the ones that make images.
   isChat: (m) => m.tools,
   // `{ error: { code, message, metadata? } }`.
   isUnavailable: ({ statusCode, body }) => {
@@ -32,5 +32,16 @@ export const openrouter: ProviderDef = {
     // 403 is also moderation ("your input was flagged"): that is the input, not the model.
     if (statusCode === 403) return !metadata?.reasons && !metadata?.flagged_input
     return false
+  }, // `@openrouter/ai-sdk-provider`'s image model (OpenRouter's images API, the same host).
+  image: {
+    is: (m) => m.image === true,
+    // One key, many vendors: the most recently released.
+    rank: (m) => [m.created ?? 0],
+    build: async (modelId, credential) => {
+      const { createOpenRouter } = await import('@openrouter/ai-sdk-provider')
+      return createOpenRouter({ apiKey: credential.apiKey, fetch: providerFetch }).imageModel(
+        modelId,
+      )
+    },
   },
 }

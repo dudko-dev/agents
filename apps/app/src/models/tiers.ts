@@ -200,3 +200,12 @@ export const LISTING_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000
 
 export const isStale = (fetchedAt: number, now: number): boolean =>
   !(now - fetchedAt < LISTING_MAX_AGE_MS)
+
+/**
+ * What the app keeps of a listing. 2: the models that make images are kept too (OpenRouter's), and
+ * whether a model reads images. A stored listing of an earlier schema is read again like a stale one.
+ */
+export const LISTING_SCHEMA = 2
+
+export const isOutdated = (listing: { schema?: number }): boolean =>
+  (listing.schema ?? 1) < LISTING_SCHEMA

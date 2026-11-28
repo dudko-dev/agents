@@ -1,7 +1,7 @@
 import { FAMILY_DATA, googleClass } from '../models/families.ts'
-import { apiKeyField, errorObjectOf, type ProviderDef } from './def.ts'
+import { apiKeyField, errorObjectOf, versionOfId, type ProviderDef } from './def.ts'
 import { providerFetch } from './http.ts'
-import { CHAT_ONLY } from './types.ts'
+import { CHAT_AND_IMAGES } from './types.ts'
 
 /** ErrorInfo reasons that are about the key or the project, never one model. */
 const KEY_REASONS = new Set([
@@ -47,7 +47,7 @@ export const google: ProviderDef = {
   blurb: 'prov.google',
   keyUrl: 'https://aistudio.google.com/apikey',
   fields: apiKeyField('AIza…'),
-  capabilities: CHAT_ONLY,
+  capabilities: CHAT_AND_IMAGES,
   unreachable: 'network',
   list: async (credential, fetchImpl, now) =>
     (await import('./list/google.ts')).listGoogle(credential, fetchImpl, now),
@@ -58,4 +58,21 @@ export const google: ProviderDef = {
   classify: (m) => googleClass(m.id),
   isChat: (m) => m.tools && !FAMILY_DATA.google.nonChat.test(m.id),
   isUnavailable: googleUnavailable,
+  // `@ai-sdk/google` makes images with the Gemini image models only (its Imagen support is gone).
+  image: {
+    is: (m) => /^gemini-.*image/.test(m.id),
+    // A released model before a preview; Flash (the everyday one) before Flash-Lite before Pro
+    // (several times the price); then the newest.
+    rank: (m) => [
+      /preview|exp/.test(m.id) ? 0 : 1,
+      /flash-lite/.test(m.id) ? 2 : /flash/.test(m.id) ? 3 : 1,
+      ...versionOfId(m.id),
+    ],
+    build: async (modelId, credential) => {
+      const { createGoogleGenerativeAI } = await import('@ai-sdk/google')
+      return createGoogleGenerativeAI({ apiKey: credential.apiKey, fetch: providerFetch }).image(
+        modelId,
+      )
+    },
+  },
 }

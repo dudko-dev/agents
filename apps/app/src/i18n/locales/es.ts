@@ -93,6 +93,33 @@ const es: Catalog = {
   'chat.try3': 'Ayúdame a escribir una respuesta amable para rechazar una invitación',
   'chat.settings': 'Ajustes',
   'chat.provider': 'Proveedor',
+  'files.add': 'Añadir archivos',
+  'files.clear': 'Borrar todos los archivos',
+  'files.clearConfirm': '¿Borrar todos los archivos de este dispositivo? No se puede deshacer.',
+  'files.note':
+    'Los archivos se quedan en este navegador. El asistente puede leerlos y escribir otros nuevos.',
+  'files.tooLarge': '{name} ocupa más de {mb} MB, así que no se ha añadido.',
+  'files.quota':
+    'En este navegador ya no queda sitio para {name}. Borra algunos archivos y vuelve a intentarlo.',
+  'files.failed': 'No se ha podido guardar {name}.',
+  'pdf.scanned':
+    'Este PDF es un escaneo: contiene imágenes de páginas sin texto, así que no hay nada que leer. Aquí no hay reconocimiento de texto.',
+  'pdf.failed':
+    'No se ha podido leer este PDF. Puede estar dañado, protegido con contraseña o ser demasiado grande.',
+  'att.noImages':
+    'El modelo del chat no puede leer imágenes. Elige otro modelo en Ajustes o describe la imagen con palabras.',
+  'att.noFiles':
+    'El modelo del chat no puede leer este tipo de archivo. Pega su texto en su lugar.',
+  'img.title': 'Imágenes',
+  'img.lead':
+    'El asistente puede crear imágenes con un modelo de imágenes de un proveedor conectado. Cada imagen se paga con tu clave.',
+  'img.off': 'Desactivado',
+  'img.model': 'Modelo de imágenes',
+  'img.auto': 'Automático: {model}',
+  'img.none':
+    'Ninguno de los proveedores conectados puede crear imágenes aquí. Google AI, OpenAI y OpenRouter sí pueden.',
+  'img.noModel': 'Esta clave de {provider} no tiene ningún modelo de imágenes.',
+  'img.refused': 'La imagen no se ha creado. {reason}',
   'set.title': 'Ajustes',
   'set.back': 'Volver al chat',
   'set.language': 'Idioma',
@@ -110,6 +137,8 @@ const es: Catalog = {
   'set.data': 'Tus datos',
   'set.dataText':
     'Las claves, los chats y los ajustes se quedan en este navegador. Tus mensajes solo van al proveedor que responde en el chat.',
+  'set.dataFiles':
+    'Los archivos que añades y los que escribe el asistente también se guardan en este navegador y se borran con todo lo demás.',
   'set.deleteAll': 'Borrar todo en este dispositivo',
   'set.deleteAllText':
     'Quita de este navegador tus claves, chats, listas de modelos y ajustes, y la copia sin conexión de la aplicación. Los proveedores no guardan nada de ello.',
@@ -234,6 +263,44 @@ const es: Catalog = {
   'awr.replayedTitle':
     'Esta llamada ya había funcionado en un intento anterior, así que no se ejecutó dos veces: el modelo recibió el resultado anterior',
   'awr.replanFailed': 'No se pudo revisar el plan, así que el asistente siguió con él',
+  'awr.files': 'Archivos',
+  'awr.showFiles': 'Mostrar archivos',
+  'awr.attachments': 'Adjuntos',
+  'awr.dropHint': 'Suelta aquí los archivos para adjuntarlos',
+  'awr.attach': 'Adjuntar archivos',
+  'awr.attachTitle': 'Adjuntar archivos o imágenes (también puedes pegarlos o soltarlos)',
+  'awr.attachmentsOnly': '(adjuntos)',
+  'awr.binaryText': '{name} no es un archivo de texto, así que no se puede adjuntar como texto.',
+  'awr.filesEmpty':
+    'Aún no hay archivos. Aquí aparece lo que adjuntas y lo que escribe el asistente.',
+  'awr.download': 'Descargar',
+  'awr.delete': 'Borrar',
+  'awr.preview': 'Vista previa',
+  'awr.remove': 'Quitar {name}',
+  'awr.noAttachmentsWhileBusy':
+    'No se pueden añadir archivos mientras el asistente trabaja. Envíalos con tu próximo mensaje.',
+  'awr.mediaImage': 'Imagen creada por el asistente: {path}',
+  'awr.filesWritten': 'Archivos escritos en esta respuesta: {count}',
+  'awr.filesCount': 'Archivos: {count}',
+  'awr.showInFiles': 'Mostrar en Archivos',
+  'awr.kind.image': 'Imagen',
+  'awr.kind.text': 'Texto',
+  'awr.kind.file': 'Archivo',
+  'awr.fileOpen': 'Abrir {name}',
+  'awr.fileDownload': 'Descargar {name}',
+  'awr.fileGone': 'ya no está entre los archivos',
+  'awr.fileNoPreview': 'Este tipo de archivo no tiene vista previa. Descárgalo para abrirlo.',
+  'awr.fileCut':
+    'Solo se muestran los primeros {chars} caracteres. Descarga el archivo para ver el resto.',
+  'awr.fileShowRest': 'Mostrar el resto',
+  'awr.fileShowLess': 'Mostrar menos',
+  'awr.fileRendered': 'Con formato',
+  'awr.fileSource': 'Fuente',
+  'awr.closePreview': 'Cerrar la vista previa',
+  'awr.fileLines': 'Líneas: {count}',
+  'awr.htmlSourceNote': 'se muestra como texto, no se ejecuta nada',
+  'awr.htmlFrameTitle': 'HTML escrito por el asistente',
+  'awr.usageMedia': 'Imágenes creadas: {count}',
 }
 
 export default es

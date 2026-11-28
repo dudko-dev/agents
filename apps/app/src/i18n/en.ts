@@ -8,9 +8,9 @@ import type { Entry } from './types.ts'
  * - An object is a plural entry: one form per `Intl.PluralRules` category of the language
  *   (English: `one`, `other`); `{count}` is the number it is chosen by.
  * - `awr.*` are the strings of the React package's chat components (`AgentLabels`), the ones the
- *   app shows. The rest of `AgentLabels` belongs to features the app does not mount yet (files,
- *   MCP, media, apps...) and stays the package's English until the phase that mounts them adds
- *   its keys here.
+ *   app shows (the chat, the files, attachments and generated pictures). The rest of `AgentLabels`
+ *   belongs to features the app does not mount yet (MCP, apps, speech...) and stays the package's
+ *   English until the phase that mounts them adds its keys here.
  */
 export const en = {
   // ── onboarding ──
@@ -106,6 +106,32 @@ export const en = {
   'chat.settings': 'Settings',
   'chat.provider': 'Provider',
 
+  // ── files, documents, images ──
+  'files.add': 'Add files',
+  'files.clear': 'Delete all files',
+  'files.clearConfirm': 'Delete all files from this device? This cannot be undone.',
+  'files.note': 'Files stay in this browser. The assistant can read them and write new ones.',
+  'files.tooLarge': '{name} is larger than {mb} MB, so it was not added.',
+  'files.quota': 'This browser has no room left for {name}. Delete some files and try again.',
+  'files.failed': '{name} could not be saved.',
+  'pdf.scanned':
+    'This PDF is a scan: pictures of pages with no text in them, so there is nothing to read. Text recognition is not available here.',
+  'pdf.failed':
+    'This PDF could not be read. It may be damaged, protected with a password, or too large.',
+  'att.noImages':
+    'The chat model cannot read images. Choose another model in Settings, or describe the picture in words.',
+  'att.noFiles': 'The chat model cannot read this kind of file. Paste its text instead.',
+  'img.title': 'Images',
+  'img.lead':
+    'The assistant can make pictures with an image model of a connected provider. Each picture is paid for with your key.',
+  'img.off': 'Off',
+  'img.model': 'Image model',
+  'img.auto': 'Automatic: {model}',
+  'img.none':
+    'None of the connected providers can make images here. Google AI, OpenAI and OpenRouter can.',
+  'img.noModel': 'This {provider} key lists no image model.',
+  'img.refused': 'The picture was not made. {reason}',
+
   // ── settings ──
   'set.title': 'Settings',
   'set.back': 'Back to the chat',
@@ -124,6 +150,8 @@ export const en = {
   'set.data': 'Your data',
   'set.dataText':
     'Keys, chats and settings stay in this browser. Your messages go only to the provider that answers in the chat.',
+  'set.dataFiles':
+    'Files you add and files the assistant writes are also kept in this browser, and are deleted with everything else.',
   'set.deleteAll': 'Delete everything on this device',
   'set.deleteAllText':
     "Removes your keys, chats, model lists and settings from this browser, and the app's offline copy. Providers keep nothing of it.",
@@ -237,6 +265,43 @@ export const en = {
   'awr.replayedTitle':
     'This call had already succeeded in an earlier attempt, so it was not run twice: the model got the earlier result',
   'awr.replanFailed': 'Could not revise the plan, so the assistant went on with it',
+  // files, attachments, what an answer wrote or made
+  'awr.files': 'Files',
+  'awr.showFiles': 'Show files',
+  'awr.attachments': 'Attachments',
+  'awr.dropHint': 'Drop files here to attach them',
+  'awr.attach': 'Attach files',
+  'awr.attachTitle': 'Attach files or pictures (you can also paste or drop them)',
+  'awr.attachmentsOnly': '(attachments)',
+  'awr.binaryText': '{name} is not a text file, so it cannot be attached as text.',
+  'awr.filesEmpty': 'No files yet. What you attach and what the assistant writes appears here.',
+  'awr.download': 'Download',
+  'awr.delete': 'Delete',
+  'awr.preview': 'Preview',
+  'awr.remove': 'Remove {name}',
+  'awr.noAttachmentsWhileBusy':
+    'Files cannot be added while the assistant is working. Send them with your next message.',
+  'awr.mediaImage': 'Picture made by the assistant: {path}',
+  'awr.filesWritten': 'Files written in this answer: {count}',
+  'awr.filesCount': 'Files: {count}',
+  'awr.showInFiles': 'Show in Files',
+  'awr.kind.image': 'Picture',
+  'awr.kind.text': 'Text',
+  'awr.kind.file': 'File',
+  'awr.fileOpen': 'Open {name}',
+  'awr.fileDownload': 'Download {name}',
+  'awr.fileGone': 'no longer in the files',
+  'awr.fileNoPreview': 'This kind of file has no preview. Download it to open it.',
+  'awr.fileCut': 'Only the first {chars} characters are shown. Download the file for the rest.',
+  'awr.fileShowRest': 'Show the rest',
+  'awr.fileShowLess': 'Show less',
+  'awr.fileRendered': 'Formatted',
+  'awr.fileSource': 'Source',
+  'awr.closePreview': 'Close the preview',
+  'awr.fileLines': 'Lines: {count}',
+  'awr.htmlSourceNote': 'shown as text, nothing runs',
+  'awr.htmlFrameTitle': 'HTML written by the assistant',
+  'awr.usageMedia': 'Pictures made: {count}',
 } satisfies Record<string, Entry>
 
 export type MessageKey = keyof typeof en

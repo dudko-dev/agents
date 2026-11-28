@@ -85,6 +85,30 @@ const da: Catalog = {
   'chat.try3': 'Hjælp mig med at skrive et høfligt afslag på en invitation',
   'chat.settings': 'Indstillinger',
   'chat.provider': 'Udbyder',
+  'files.add': 'Tilføj filer',
+  'files.clear': 'Slet alle filer',
+  'files.clearConfirm': 'Slet alle filer fra denne enhed? Det kan ikke fortrydes.',
+  'files.note': 'Filerne bliver i denne browser. Assistenten kan læse dem og skrive nye.',
+  'files.tooLarge': '{name} er større end {mb} MB, så den blev ikke tilføjet.',
+  'files.quota': 'Denne browser har ikke mere plads til {name}. Slet nogle filer, og prøv igen.',
+  'files.failed': '{name} kunne ikke gemmes.',
+  'pdf.scanned':
+    'Denne PDF er en scanning: billeder af sider uden tekst, så der er intet at læse. Tekstgenkendelse er ikke tilgængelig her.',
+  'pdf.failed':
+    'Denne PDF kunne ikke læses. Den kan være beskadiget, beskyttet med adgangskode eller for stor.',
+  'att.noImages':
+    'Chatmodellen kan ikke læse billeder. Vælg en anden model i Indstillinger, eller beskriv billedet med ord.',
+  'att.noFiles': 'Chatmodellen kan ikke læse denne slags fil. Indsæt teksten i stedet.',
+  'img.title': 'Billeder',
+  'img.lead':
+    'Assistenten kan lave billeder med en billedmodel fra en tilsluttet udbyder. Hvert billede betales med din nøgle.',
+  'img.off': 'Fra',
+  'img.model': 'Billedmodel',
+  'img.auto': 'Automatisk: {model}',
+  'img.none':
+    'Ingen af de tilsluttede udbydere kan lave billeder her. Google AI, OpenAI og OpenRouter kan.',
+  'img.noModel': 'Denne {provider}-nøgle har ingen billedmodel.',
+  'img.refused': 'Billedet blev ikke lavet. {reason}',
   'set.title': 'Indstillinger',
   'set.back': 'Tilbage til chatten',
   'set.language': 'Sprog',
@@ -102,6 +126,8 @@ const da: Catalog = {
   'set.data': 'Dine data',
   'set.dataText':
     'Nøgler, chats og indstillinger bliver i denne browser. Dine beskeder går kun til den udbyder, der svarer i chatten.',
+  'set.dataFiles':
+    'Filer, du tilføjer, og filer, assistenten skriver, gemmes også i denne browser og slettes sammen med alt andet.',
   'set.deleteAll': 'Slet alt på denne enhed',
   'set.deleteAllText':
     'Fjerner dine nøgler, chats, modellister og indstillinger fra denne browser samt appens offlinekopi. Udbyderne gemmer intet af det.',
@@ -213,6 +239,42 @@ const da: Catalog = {
   'awr.replayedTitle':
     'Dette kald var allerede lykkedes i et tidligere forsøg, så det blev ikke kørt to gange: modellen fik det tidligere resultat',
   'awr.replanFailed': 'Planen kunne ikke revideres, så assistenten fortsatte med den',
+  'awr.files': 'Filer',
+  'awr.showFiles': 'Vis filer',
+  'awr.attachments': 'Vedhæftninger',
+  'awr.dropHint': 'Slip filer her for at vedhæfte dem',
+  'awr.attach': 'Vedhæft filer',
+  'awr.attachTitle': 'Vedhæft filer eller billeder (du kan også indsætte eller slippe dem)',
+  'awr.attachmentsOnly': '(vedhæftninger)',
+  'awr.binaryText': '{name} er ikke en tekstfil, så den kan ikke vedhæftes som tekst.',
+  'awr.filesEmpty': 'Ingen filer endnu. Det, du vedhæfter, og det, assistenten skriver, vises her.',
+  'awr.download': 'Download',
+  'awr.delete': 'Slet',
+  'awr.preview': 'Forhåndsvisning',
+  'awr.remove': 'Fjern {name}',
+  'awr.noAttachmentsWhileBusy':
+    'Der kan ikke tilføjes filer, mens assistenten arbejder. Send dem med din næste besked.',
+  'awr.mediaImage': 'Billede lavet af assistenten: {path}',
+  'awr.filesWritten': 'Filer skrevet i dette svar: {count}',
+  'awr.filesCount': 'Filer: {count}',
+  'awr.showInFiles': 'Vis i Filer',
+  'awr.kind.image': 'Billede',
+  'awr.kind.text': 'Tekst',
+  'awr.kind.file': 'Fil',
+  'awr.fileOpen': 'Åbn {name}',
+  'awr.fileDownload': 'Download {name}',
+  'awr.fileGone': 'findes ikke længere blandt filerne',
+  'awr.fileNoPreview': 'Denne slags fil har ingen forhåndsvisning. Download den for at åbne den.',
+  'awr.fileCut': 'Kun de første {chars} tegn vises. Download filen for at se resten.',
+  'awr.fileShowRest': 'Vis resten',
+  'awr.fileShowLess': 'Vis mindre',
+  'awr.fileRendered': 'Formateret',
+  'awr.fileSource': 'Kilde',
+  'awr.closePreview': 'Luk forhåndsvisningen',
+  'awr.fileLines': 'Linjer: {count}',
+  'awr.htmlSourceNote': 'vist som tekst, intet køres',
+  'awr.htmlFrameTitle': 'HTML skrevet af assistenten',
+  'awr.usageMedia': 'Lavede billeder: {count}',
 }
 
 export default da

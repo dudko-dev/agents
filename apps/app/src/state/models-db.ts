@@ -7,6 +7,8 @@ export interface ModelsRecord {
   provider: ProviderId
   listing: Listing
   overrides: Partial<Record<Tier, string>>
+  /** The person's own image model (absent: the app picks one from the listing). */
+  imageModel?: string
 }
 
 const DB = STORAGE.models
