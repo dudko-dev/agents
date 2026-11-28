@@ -31,13 +31,21 @@ export const UsageBadge = ({
   const media = showCalls ? (usage.mediaCalls ?? 0) : 0
   const decisions = showCalls ? (usage.decisionCalls ?? 0) : 0
   if (usage.totalTokens === 0 && media === 0 && decisions === 0) return null
+  // The label is given the calls AND what they made: a failed call is a call, not a picture.
+  const mediaText = media
+    ? L.usageMedia(media, {
+        imagesGenerated: usage.imagesGenerated ?? 0,
+        speechCharacters: usage.speechCharacters ?? 0,
+        transcriptionSeconds: usage.transcriptionSeconds ?? 0,
+      })
+    : ''
   const reasoning = usage.reasoningTokens ?? 0
   const cached = usage.cachedInputTokens ?? 0
   const title = [
     `${usage.inputTokens} in + ${usage.outputTokens} out = ${usage.totalTokens} tokens`,
     reasoning ? `${reasoning} thinking` : '',
     cached ? `${cached} input tokens from the prompt cache` : '',
-    media ? L.usageMedia(media) : '',
+    mediaText,
     decisions ? L.usageDecisions(decisions) : '',
   ]
     .filter(Boolean)
@@ -47,7 +55,7 @@ export const UsageBadge = ({
       {formatTokens(usage.inputTokens)}↑ {formatTokens(usage.outputTokens)}↓
       {!compact && reasoning > 0 && ` · ${formatTokens(reasoning)} think`}
       {!compact && cached > 0 && ` · ${formatTokens(cached)} cached`}
-      {!compact && media > 0 && ` · ${L.usageMedia(media)}`}
+      {!compact && mediaText && ` · ${mediaText}`}
       {!compact && decisions > 0 && ` · ${L.usageDecisions(decisions)}`}
     </span>
   )

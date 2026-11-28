@@ -372,13 +372,47 @@ export interface OutputCap {
   derived: boolean
 }
 
+// The stages of an agent (keyed by its config object) whose model was SEEN to reason: a call's
+// usage reported reasoning tokens. Gemini 2.5+, GPT-5 and others think by default, with no
+// `thinking` in the config, so "a stage that thinks" cannot be read from the config alone.
+const reasoningStages = new WeakMap<object, Set<ThinkingStage>>()
+
+/** True once a call of `stage` reported reasoning tokens (see `observeReasoning`). */
+export const stageReasons = (c: BrowserAgentConfig, stage: ThinkingStage): boolean =>
+  reasoningStages.get(c)?.has(stage) === true
+
+/**
+ * Tell the caps what a call of `stage` showed - the same rule as the Node sibling's. A call
+ * that spent reasoning tokens marks the stage as one that thinks: from then on it has no
+ * default cap for this agent (`stageOutputCap`). Returns true when that very call was cut off
+ * (`finishReason: 'length'`) by a DEFAULT cap: the reasoning ate the room the answer needed, and
+ * the caller repeats the call once, now without the cap. A cap the host set is the host's: it
+ * stays, and the call is not repeated.
+ */
+export const observeReasoning = (
+  c: BrowserAgentConfig,
+  stage: ThinkingStage,
+  contextWindowTokens: number,
+  finishReason: string | undefined,
+  reasoningTokens: number | undefined,
+): boolean => {
+  if (!(typeof reasoningTokens === 'number' && reasoningTokens > 0)) return false
+  const cap = stageOutputCap(c, stage, contextWindowTokens)
+  const seen = reasoningStages.get(c) ?? new Set<ThinkingStage>()
+  seen.add(stage)
+  reasoningStages.set(c, seen)
+  return finishReason === 'length' && cap.derived && cap.tokens !== undefined
+}
+
 /**
  * The output cap of one call of `stage` — the same rules as the Node sibling's `stageOutputCap`.
  * What the host set (`limits.perCall`, then the legacy `budgets`) wins, and `0` is an explicit
  * "no cap". Otherwise a share of the context window — except for a stage that thinks: on OpenAI
  * and Gemini the reasoning counts against the cap, so a default sized for the answer alone would
  * leave a thinking model no room to write it (or to finish a tool call's arguments). A stage that
- * thinks keeps the provider's own limit unless the host sets one.
+ * thinks keeps the provider's own limit unless the host sets one. A stage thinks when the config
+ * says so (`thinking` / `stageThinking`) or when a call of it was seen to (`observeReasoning`: a
+ * model that reasons by default).
  */
 export const stageOutputCap = (
   c: BrowserAgentConfig,
@@ -391,6 +425,7 @@ export const stageOutputCap = (
   }
   const thinking = resolveThinking(thinkingFor(stage, c.thinking, c.stageThinking))
   if (thinking.reasoning && thinking.reasoning !== 'none') return { derived: false }
+  if (stageReasons(c, stage)) return { derived: false }
   return { tokens: share(contextWindowTokens, BUDGET_SHARES[stage]), derived: true }
 }
 

@@ -5,7 +5,15 @@ import { parsePlannerResponse, splitComplexityTag } from '../parse.js'
 import type { ToolCallMode } from '../prompts.js'
 import { renderSkillIndex } from '../skills.js'
 import { addUsage, type IPlan, type IUsage, type StepComplexity } from './loop-types.js'
-import { imageRefusal, promptFor, stageCall, withCapHint, type AgentContext } from './internal.js'
+import {
+  capNotice,
+  imageRefusal,
+  promptFor,
+  stageCall,
+  withCapHint,
+  withReasoningRoom,
+  type AgentContext,
+} from './internal.js'
 import { PlanSchema, TieredPlanSchema } from './schemas.js'
 import { SPAWN_PLANNER_NOTE } from '../subagent/dynamic-shared.js'
 
@@ -35,6 +43,12 @@ export interface PlanOutcome {
   usage: IUsage
   /** Names of configured skills the planner picked (validated). */
   skills: string[]
+  /**
+   * Set when the planner produced NO plan at all - nothing to parse after every attempt (no
+   * text, or text cut off before any of it could be read): why. Not the same as an empty plan,
+   * which is the planner's decision that the message needs no tool.
+   */
+  failed?: string
 }
 
 /**
@@ -42,7 +56,9 @@ export interface PlanOutcome {
  * mode salvages `{ reply, plan }` from plain text. Native failures (a weak model
  * that can't satisfy the schema) fall back to the prompted parse rather than
  * throwing, so the run degrades gracefully. An empty `steps` list signals the
- * runner to answer directly (greeting / small talk).
+ * runner to answer directly (greeting / small talk / a question that needs no tool): the answer
+ * is then written by the answering stage, never taken from `thought`. A call the default output
+ * cap cut off while the model reasoned is repeated once without it (`withReasoningRoom`).
  */
 export const createPlan = async (
   ctx: AgentContext,
@@ -61,6 +77,7 @@ export const createPlan = async (
       toolCatalog: ctx.toolCatalog,
       mode,
       history: ctx.history,
+      ...(ctx.attachmentsNote ? { attachments: ctx.attachmentsNote } : {}),
       skills: skillIndex,
       searchMode: ctx.strategy === 'search',
       ...(ctx.sandbox ? { sandbox: ctx.sandbox.planner } : {}),
@@ -92,15 +109,24 @@ export const createPlan = async (
   let wasted = normalizeUsage()
   if (ctx.plannerMode === 'native') {
     try {
-      const result = await generateStructured(
-        ctx.plannerModel,
-        ctx.tiers ? (TieredPlanSchema as unknown as typeof PlanSchema) : PlanSchema,
-        commonFor('native'),
+      const result = await withReasoningRoom(
+        ctx,
+        'planner',
+        'plan',
+        () =>
+          generateStructured(
+            ctx.plannerModel,
+            ctx.tiers ? (TieredPlanSchema as unknown as typeof PlanSchema) : PlanSchema,
+            commonFor('native'),
+          ),
+        (spent) => {
+          wasted = addUsage(wasted, spent)
+        },
       )
       ctx.log.debug('planner (native):', result.object)
       return {
         plan: { thought: result.object.thought, steps: toSteps(result.object.steps, cap) },
-        usage: normalizeUsage(result.usage),
+        usage: addUsage(wasted, normalizeUsage(result.usage)),
         skills: validSkills(result.object.skills),
       }
     } catch (err) {
@@ -112,7 +138,7 @@ export const createPlan = async (
       // Nor is a prompt too long for the window: the fallback would fail the same way.
       const overflow = contextOverflowOf(err, ctx.plannerModel)
       if (overflow) throw overflow
-      wasted = usageOfError(err)
+      wasted = addUsage(wasted, usageOfError(err))
       // Graceful degradation: fall back to the salvage parser instead of failing. A plan the
       // output cap cut in half says so, instead of a bare "could not parse the response".
       const why = asMessage(withCapHint(ctx, 'planner', err))
@@ -124,12 +150,30 @@ export const createPlan = async (
   // The prompted path — also the fallback after a native failure. Rendered with
   // mode 'prompted' so the model gets explicit JSON-shape instructions even
   // when the schema-constrained call just failed.
-  const result = await generate(ctx.plannerModel, commonFor('prompted')).catch((err: unknown) => {
+  const result = await withReasoningRoom(
+    ctx,
+    'planner',
+    'plan',
+    () => generate(ctx.plannerModel, commonFor('prompted')),
+    (spent) => {
+      wasted = addUsage(wasted, spent)
+    },
+  ).catch((err: unknown) => {
     throw (
       imageRefusal(ctx, err, ctx.plannerModel) ?? contextOverflowOf(err, ctx.plannerModel) ?? err
     )
   })
   const parsed = parsePlannerResponse(result.text)
+  // Nothing to read is not "no steps needed": the runner must not answer as if the planner had
+  // decided so. A cut-off answer that still gave steps is a plan.
+  const cut = result.finishReason === 'length'
+  const failed =
+    parsed.plan.length === 0 && (cut || !result.text.trim())
+      ? (capNotice(ctx, 'planner', result.finishReason) ??
+        (cut
+          ? "[planner] the model's output was cut off before it wrote a plan"
+          : `[planner] the model returned no text (finish reason: ${result.finishReason})`))
+      : undefined
   ctx.log.debug('planner (prompted) raw:', result.text)
   ctx.log.debug('planner (prompted) parsed:', parsed)
   return {
@@ -145,6 +189,7 @@ export const createPlan = async (
     },
     usage: addUsage(wasted, normalizeUsage(result.usage)),
     skills: validSkills(parsed.skills),
+    ...(failed ? { failed } : {}),
   }
 }
 

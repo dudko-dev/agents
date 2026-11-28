@@ -11,7 +11,13 @@ import {
   resolveImageProvider,
 } from '../src/models/image.ts'
 import { LISTING_SCHEMA, isOutdated } from '../src/models/tiers.ts'
-import { ImageRefusedError, watchImageModel } from '../src/models/watch.ts'
+import { SYSTEM_INSTRUCTION } from '../src/agent/instructions.ts'
+import {
+  ImageRefusedError,
+  imageRefusalReason,
+  isPolicyRefusal,
+  watchImageModel,
+} from '../src/models/watch.ts'
 import { versionOfId } from '../src/providers/def.ts'
 import { parseGoogleModels } from '../src/providers/list/google.ts'
 import { parseOpenAIModels } from '../src/providers/list/openai.ts'
@@ -19,6 +25,7 @@ import { parseOpenRouterModels } from '../src/providers/list/openrouter.ts'
 import { PROVIDERS } from '../src/providers/registry.ts'
 import { PROVIDER_IDS, type ModelInfo } from '../src/providers/types.ts'
 import { toUserError } from '../src/providers/user-error.ts'
+import { agentLabelsOf } from '../src/i18n/agent-labels.ts'
 
 const fixture = (name: string) =>
   JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8'))
@@ -202,6 +209,10 @@ describe('an image the provider refuses', () => {
     for (const text of [err.message, seen[0], JSON.stringify(err)])
       assert.doesNotMatch(text, /SECRET|Quota exceeded|googleapis/)
     assert.match(err.message, /Do not call generate_image again/)
+    // The chat model is told the reason in a stable form and what to do instead: draw it.
+    assert.match(err.message, /^generate_image failed - no quota \[provider google 429/)
+    assert.doesNotMatch(err.message, /ONCE more/, 'no quota is not retried')
+    assert.match(err.message, /draw the picture yourself as an SVG file in \/media/)
     // The chat says it in the catalog's words.
     assert.deepEqual(toUserError(seen[0]), { key: 'err.rateLimited', params: { status: 429 } })
   })
@@ -233,6 +244,79 @@ describe('an image the provider refuses', () => {
     )
     await assert.rejects(Promise.resolve(stopped.doGenerate({} as never)), { name: 'AbortError' })
     assert.equal(seen.length, 1)
+  })
+  // Seen in production (Google AI): the API answered 200 with no image in it, the AI SDK threw
+  // "No image generated." after the model's call - past the watch - and the chat could only
+  // say "a technical error of the image service".
+  const empty = (providerMetadata?: Record<string, unknown>) => ({
+    specificationVersion: 'v4' as const,
+    provider: 'google.generative-ai',
+    modelId: 'gemini-3.1-flash-image',
+    maxImagesPerCall: 1,
+    doGenerate: async () => ({
+      images: [],
+      warnings: [],
+      response: { timestamp: new Date(), modelId: 'gemini-3.1-flash-image', headers: {} },
+      ...(providerMetadata ? { providerMetadata } : {}),
+    }),
+  })
+  test('an answer with no image is a refusal with the provider’s reason: the content policy', async () => {
+    const seen: string[] = []
+    const watched = watchImageModel(
+      empty({ google: { finishReason: 'IMAGE_SAFETY', images: [] } }) as unknown as MediaImageModel,
+      'google',
+      (m) => seen.push(m),
+    )
+    const err = await generateImage({ model: watched, prompt: 'x', maxRetries: 0 }).then(
+      () => undefined,
+      (e: unknown) => e,
+    )
+    assert.ok(err instanceof ImageRefusedError, 'not the SDK’s bare "No image generated"')
+    assert.deepEqual(seen, ['[provider google no-image IMAGE_SAFETY]'])
+    // A policy refusal names the code and allows ONE reworded attempt - no other failure does.
+    assert.match(err.message, /^generate_image failed - refused: content policy \(IMAGE_SAFETY\) /)
+    assert.match(err.message, /ONCE more in this task, with the prompt reworded/)
+    assert.match(err.message, /without names of real people, brands or franchise characters/)
+    assert.match(
+      err.message,
+      /If this already was the reworded attempt, do not call generate_image again/,
+    )
+    assert.deepEqual(toUserError(seen[0]), { key: 'err.contentFilter', params: { status: 200 } })
+    // A prompt blocked before any candidate says so in `promptFeedback`.
+    const blocked = watchImageModel(
+      empty({
+        google: { promptFeedback: { blockReason: 'PROHIBITED_CONTENT' }, finishReason: null },
+      }) as unknown as MediaImageModel,
+      'google',
+      (m) => seen.push(m),
+    )
+    await assert.rejects(Promise.resolve(blocked.doGenerate({} as never)), ImageRefusedError)
+    assert.equal(seen[1], '[provider google no-image PROHIBITED_CONTENT]')
+    assert.equal(toUserError(seen[1]).key, 'err.contentFilter')
+  })
+  test('an answer with no image and no policy reason is "an answer the app did not expect"', async () => {
+    const seen: string[] = []
+    for (const metadata of [
+      { google: { finishReason: 'NO_IMAGE' } },
+      { google: { finishReason: 'STOP' } },
+      // A reason that is not one word (a provider's sentence) never reaches the marker.
+      { google: { finishReason: 'the key AIza-SECRET was refused' } },
+      undefined,
+    ]) {
+      const watched = watchImageModel(
+        empty(metadata) as unknown as MediaImageModel,
+        'google',
+        (m) => seen.push(m),
+      )
+      await assert.rejects(Promise.resolve(watched.doGenerate({} as never)), ImageRefusedError)
+    }
+    assert.deepEqual(seen, [
+      '[provider google no-image NO_IMAGE]',
+      '[provider google no-image STOP]',
+      '[provider google no-image]',
+      '[provider google no-image]',
+    ])
+    for (const marker of seen) assert.deepEqual(toUserError(marker), { key: 'err.badResponse' })
   })
   test('an image that is made passes through untouched', async () => {
     const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
@@ -288,5 +372,75 @@ describe('the image factories', () => {
       assert.doesNotMatch(call.url, /KEY-123/, `${id}: the key is not in the address`)
       assert.match(JSON.stringify(call.headers), /KEY-123/, `${id}: the key travels in a header`)
     }
+  })
+})
+
+describe('"Pictures made" in the usage line', () => {
+  // Seen in production: the only generate_image call failed and the header read "Pictures made: 1"
+  // - the label was given the number of CALLS to the image model (failed ones included).
+  const labels = agentLabelsOf(
+    ((key: string, params?: Record<string, unknown>) => `${key}:${params?.count}`) as never,
+    'en',
+  )
+  const made = (imagesGenerated: number) => ({
+    imagesGenerated,
+    speechCharacters: 0,
+    transcriptionSeconds: 0,
+  })
+  test('counts the pictures, not the calls: a failed generation makes none, and says nothing', () => {
+    assert.equal(labels.usageMedia?.(1, made(0)), '')
+    assert.equal(labels.usageMedia?.(1, made(1)), 'awr.usageMedia:1')
+    assert.equal(labels.usageMedia?.(3, made(2)), 'awr.usageMedia:2')
+  })
+})
+
+describe('what the chat model is told when a picture cannot be generated', () => {
+  test('the reason has a stable form, by the marker - a code may show, the provider’s text never', () => {
+    const reasons = [
+      [
+        '[provider google no-image PROHIBITED_CONTENT]',
+        'refused: content policy (PROHIBITED_CONTENT)',
+      ],
+      ['[provider google no-image IMAGE_SAFETY]', 'refused: content policy (IMAGE_SAFETY)'],
+      ['[provider google no-image NO_IMAGE]', 'no image returned'],
+      ['[provider google no-image]', 'no image returned'],
+      ['[provider google 429 RESOURCE_EXHAUSTED]', 'no quota'],
+      ['[provider openai 403]', 'not allowed'],
+      ['[provider openai no-answer]', 'no answer'],
+      ['[provider openai 500]', 'error'],
+    ]
+    for (const [marker, reason] of reasons) assert.equal(imageRefusalReason(marker), reason)
+    // Every block / finish reason the Google provider can surface for a refused picture.
+    for (const code of [
+      'SAFETY',
+      'PROHIBITED_CONTENT',
+      'IMAGE_SAFETY',
+      'RECITATION',
+      'BLOCKLIST',
+      'SPII',
+    ])
+      assert.equal(isPolicyRefusal(`[provider google no-image ${code}]`), true, code)
+    for (const marker of [
+      '[provider google no-image OTHER]',
+      '[provider google 429 RESOURCE_EXHAUSTED]',
+    ])
+      assert.equal(isPolicyRefusal(marker), false, marker)
+    assert.match(
+      new ImageRefusedError('[provider google 429 x]').message,
+      /Do not call generate_image again in this task/,
+    )
+  })
+  test('the system instruction: say why in a sentence, then draw an SVG - unless a photo was asked for', () => {
+    assert.match(SYSTEM_INSTRUCTION, /no generate_image, or generate_image failed for good/)
+    assert.match(SYSTEM_INSTRUCTION, /try ONCE more with the prompt reworded/)
+    assert.match(SYSTEM_INSTRUCTION, /Never retry any other failure/)
+    assert.match(SYSTEM_INSTRUCTION, /an SVG file written with fs_write into \/media/)
+    assert.match(SYSTEM_INSTRUCTION, /xmlns attribute, a viewBox, every tag closed/)
+    assert.match(
+      SYSTEM_INSTRUCTION,
+      /not a generated image, and that you have not seen it rendered/,
+    )
+    assert.match(SYSTEM_INSTRUCTION, /a photo or a generated image and nothing else, do not draw/)
+    assert.match(SYSTEM_INSTRUCTION, /never make a third attempt/)
   })
 })

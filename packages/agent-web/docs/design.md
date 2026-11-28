@@ -148,8 +148,22 @@ instead of throwing.
 
 `plan → (execute step → replan on block/failure)* → synthesize → compress`, with:
 
-- **Intent gate** — an empty plan (greeting/question/unclear) short-circuits to a
-  friendly answer; no tools run.
+- **Intent gate** — an empty plan (a greeting, small talk, a question that needs no tool) runs
+  no tools and hands over to the **answering stage**: the synthesizer's model, called with
+  `direct`, writes the answer from the message, the conversation, the state and the attachments,
+  streamed like any other. The planner decides, it does not answer. It used to: the prompt said
+  "put the answer itself in `thought`", so one field was both private reasoning and the user's
+  answer - and a model that reasoned in it (or returned it empty, the output cap spent on
+  thoughts) had its reasoning, or a hard-coded English sentence, shown as the reply. An
+  `answer` field next to `thought` was the cheaper fix (no second call for "hello") and was not
+  taken: an answer inside a JSON object cannot stream, is written under the planner's small
+  cap, and still tempts a model to explain itself there. One more call for small talk buys one
+  rule - `thought` is never an answer - in both tool-modes. A planner that returns nothing
+  readable is a failure (`error`, `code: 'no-plan'`), not an empty plan, and an empty answer is
+  `code: 'no-answer'`: no stock sentence is ever a final answer. The nudged retry for an empty
+  plan stays only where it was needed - a prompted-mode (tiny) planner with tools mounted, which
+  answers "done!" without acting; for a capable model it doubled the cost of every question
+  that needs no tool.
 - **Grounded steps** — optional `describeState()` is re-read before each phase so
   the model always sees the real, mutated world.
 - **Replan** — by default after a **blocked** step (`[BLOCKER]` sentinel) or an
@@ -375,7 +389,18 @@ that **thinks** gets no default cap: on OpenAI and Gemini the reasoning counts a
 before the step wrote anything - or cut a tool call's arguments mid-JSON. And a call the cap
 **cut off** (`finishReason: 'length'`) says so in the log, naming the cap and how to lift it: a
 truncated step is otherwise silent, and a default cap makes it something a host can hit without
-ever having set a limit. Only the share sizes differ between the two packages (the browser ones
+ever having set a limit.
+
+"A stage that thinks" cannot be read from the config alone: Gemini 2.5+ and GPT-5 reason by
+default, with no `thinking` set, and the planner's 2000-token cap was spent on thoughts in
+production ("cut off at 2000 tokens, the default cap", then no plan). A table of models that
+reason by default would be out of date with every release, so the rule looks at what a call
+reports: reasoning tokens in a call's usage mark the stage (`observeReasoning`, per agent - a
+WeakMap keyed by the config object, so neither package's call signatures changed), a marked
+stage has no default cap, and a planner / replanner / answering / route call that the default
+cap cut off while the model reasoned is repeated once without it. The first cut costs one
+wasted call per agent; a host that knows its model thinks avoids it with `thinking` or
+`limits.perCall.<stage>: 0`. Only the share sizes differ between the two packages (the browser ones
 are smaller: a page talks to small windows more often).
 
 ## Model tiers and escalation

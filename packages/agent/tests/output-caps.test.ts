@@ -3,9 +3,11 @@ import test from 'node:test'
 import { NoObjectGeneratedError } from 'ai'
 import {
   OUTPUT_CAP_SHARES,
+  observeReasoning,
   outputCapNotice,
   stageCallOptions,
   stageOutputCap,
+  stageReasons,
   withCapHint,
 } from '../src/call-options.ts'
 import { createAgent, type AgentEvent, type IAgent, type IAgentConfig } from '../src/index.ts'
@@ -383,5 +385,153 @@ test('a replanner decision cut off by its cap is reported with a message that na
     assert.equal(errors.length, 1)
     assert.equal(errors[0].phase, 'replan')
     assert.match(errors[0].error.message, /\[replanner\] .*cut off at 1000 tokens/)
+  })
+})
+
+// ── a model that reasons without being asked to ────────────────────────────
+// Gemini 2.5+, GPT-5 and others think by default: nothing in the config says the stage thinks, so
+// it gets the default cap, and the reasoning eats it. Seen in production (the browser sibling):
+// "the model's output was cut off at 2000 tokens, the default cap" and then no plan at all.
+
+test('observeReasoning: reasoning tokens mark the stage, and only a cut at a DEFAULT cap asks for a repeat', () => {
+  const quiet = config()
+  assert.equal(observeReasoning(quiet, 'planner', 'length', 0), false)
+  assert.equal(observeReasoning(quiet, 'planner', 'length', undefined), false)
+  assert.equal(stageReasons(quiet, 'planner'), false)
+  assert.equal(stageOutputCap(quiet, 'planner').tokens, 2000, 'no reasoning seen: the cap stays')
+
+  const cut = config()
+  assert.equal(observeReasoning(cut, 'planner', 'length', 1900), true)
+  assert.equal(stageReasons(cut, 'planner'), true)
+  assert.deepEqual(stageOutputCap(cut, 'planner'), { derived: false }, 'no default cap any more')
+  assert.equal(stageOutputCap(cut, 'replanner').tokens, 1000, 'the other stages keep theirs')
+  assert.equal(stageOutputCap(config(), 'planner').tokens, 2000, 'and so do other agents')
+  // Already uncapped: a second cut is the provider's own limit, not ours to lift.
+  assert.equal(observeReasoning(cut, 'planner', 'length', 1900), false)
+
+  const fine = config()
+  assert.equal(observeReasoning(fine, 'planner', 'stop', 300), false, 'not cut: nothing to repeat')
+  assert.equal(stageOutputCap(fine, 'planner').tokens, undefined, 'but the stage thinks')
+
+  const set = config({ limits: { perCall: { planner: 500 } } })
+  assert.equal(
+    observeReasoning(set, 'planner', 'length', 500),
+    false,
+    'the host’s cap is the host’s',
+  )
+  assert.equal(stageOutputCap(set, 'planner').tokens, 500)
+})
+
+const retriesOf = (events: AgentEvent[]) =>
+  events.filter((e): e is Extract<AgentEvent, { type: 'retry' }> => e.type === 'retry')
+const errorsOf = (events: AgentEvent[]) =>
+  events.filter((e): e is Extract<AgentEvent, { type: 'error' }> => e.type === 'error')
+
+test('wire: a plan cut off at the default cap while the model reasoned is asked for again without the cap', async () => {
+  let planner = 0
+  const script: Script = (req) => {
+    if (stageOf(req) !== 'planner') return happy(req)
+    planner += 1
+    return planner === 1
+      ? ({ text: '', cutOff: true, usage: { completion: 2000, reasoning: 1990 } } as IScriptedReply)
+      : { text: plan }
+  }
+  // llmMaxRetries: 0 - the repeat is this rule's own, not one of the ordinary retries.
+  await withRun(script, { llmMaxRetries: 0 }, async ({ llm, events, run }) => {
+    await run()
+    assert.deepEqual(capOnWire(llm, 'planner'), [2000, undefined])
+    assert.deepEqual(errorsOf(events), [], 'the plan was made: no failure to report')
+    const retries = retriesOf(events)
+    assert.equal(retries.length, 1)
+    assert.equal(retries[0].phase, 'plan')
+    assert.match(retries[0].error, /cut off at 2000 tokens, the default cap/)
+    assert.match(retries[0].error, /1990 of them reasoning/)
+    // The plan ran (two steps), and what the cut attempt cost was counted.
+    assert.equal(llm.requests.filter((r) => stageOf(r) === 'executor').length, 2)
+    const planUsage = events.filter(
+      (e): e is Extract<AgentEvent, { type: 'usage' }> => e.type === 'usage' && e.phase === 'plan',
+    )
+    assert.equal(planUsage.length, 2)
+    assert.equal(planUsage[0].usage.reasoningTokens, 1990)
+    // The stage stays uncapped for this agent.
+    await run()
+    assert.deepEqual(capOnWire(llm, 'planner'), [2000, undefined, undefined])
+  })
+})
+
+test('wire: a replanner decision cut off while the model reasoned is asked for again without the cap', async () => {
+  let replanner = 0
+  const script: Script = (req) => {
+    if (stageOf(req) !== 'replanner') return happy(req)
+    replanner += 1
+    return replanner === 1
+      ? ({ text: '', cutOff: true, usage: { completion: 1000, reasoning: 1000 } } as IScriptedReply)
+      : { text: JSON.stringify({ mode: 'continue', reason: 'on track' }) }
+  }
+  await withRun(script, { llmMaxRetries: 0 }, async ({ llm, events, run }) => {
+    await run()
+    assert.deepEqual(capOnWire(llm, 'replanner'), [1000, undefined])
+    assert.deepEqual(errorsOf(events), [])
+    assert.equal(retriesOf(events)[0]?.phase, 'replan')
+  })
+})
+
+test('wire: a stage seen to reason (not cut off) sends no default cap from its next call on', async () => {
+  const script: Script = (req) =>
+    stageOf(req) === 'executor'
+      ? ({ text: 'did it', usage: { completion: 40, reasoning: 30 } } as IScriptedReply)
+      : stageOf(req) === 'synthesizer'
+        ? ({ text: 'All done.', usage: { completion: 40, reasoning: 30 } } as IScriptedReply)
+        : happy(req)
+  await withRun(script, {}, async ({ llm, run }) => {
+    await run()
+    assert.deepEqual(capOnWire(llm, 'executor'), [8000, undefined])
+    assert.deepEqual(capOnWire(llm, 'synthesizer'), [4000])
+    await run()
+    assert.deepEqual(capOnWire(llm, 'synthesizer'), [4000, undefined])
+    assert.deepEqual(
+      capOnWire(llm, 'planner'),
+      [2000, 2000],
+      'a stage that did not reason keeps it',
+    )
+  })
+})
+
+test('wire: a planner seen to reason in a plan that parsed sends no default cap from the next plan on', async () => {
+  const script: Script = (req) =>
+    stageOf(req) === 'planner'
+      ? ({ text: plan, usage: { completion: 300, reasoning: 250 } } as IScriptedReply)
+      : happy(req)
+  await withRun(script, {}, async ({ llm, run }) => {
+    await run()
+    await run()
+    assert.deepEqual(capOnWire(llm, 'planner'), [2000, undefined])
+  })
+})
+
+test('wire: without reasoning a cut-off plan is not repeated without the cap, and a host’s cap is kept', async () => {
+  const cutPlan =
+    (reasoning?: number): Script =>
+    (req) =>
+      stageOf(req) === 'planner'
+        ? ({
+            text: '{"thought":"Two st',
+            cutOff: true,
+            ...(reasoning ? { usage: { completion: 300, reasoning } } : {}),
+          } as IScriptedReply)
+        : happy(req)
+  await withRun(cutPlan(), { llmMaxRetries: 0 }, async ({ llm, events, run }) => {
+    await run()
+    assert.deepEqual(capOnWire(llm, 'planner'), [2000])
+    assert.equal(errorsOf(events).length, 1)
+  })
+  const set = { llmMaxRetries: 0, limits: { perCall: { planner: 300 } } }
+  await withRun(cutPlan(300), set, async ({ llm, events, run }) => {
+    await run()
+    assert.deepEqual(capOnWire(llm, 'planner'), [300])
+    assert.match(
+      errorsOf(events)[0].error.message,
+      /cut off at limits\.perCall\.planner \(300 tokens\)/,
+    )
   })
 })

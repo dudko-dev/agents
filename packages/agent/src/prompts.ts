@@ -207,7 +207,7 @@ The tool catalogue is large; the list below may be abridged. suggestedTools are 
 const PLANNER_SKILLS_ADDENDUM = `
 
 SKILL SELECTION:
-Skills are packaged instructions for specific kinds of work. Set "skills" to the names of the skills from the SKILLS list below that apply to this request (leave it empty when none does). Their instructions are given to the executor.`
+Skills are packaged instructions for specific kinds of work. Set "skills" to the names of the skills from the SKILLS list below that apply to this request (leave it empty when none does). Only names from the SKILLS list go there - never a tool's name: tools go in a step's suggestedTools. Their instructions are given to the executor.`
 
 // Only in the prompts of an agent with config.executorTiers: runs without it send what they
 // always did. Run-stable (it depends on the configuration only).

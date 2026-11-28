@@ -1,8 +1,14 @@
+import { NoObjectGeneratedError } from 'ai'
 import { z } from 'zod'
 import type { IUsage } from '../agent/loop-types.js'
 import { addUsage } from '../agent/loop-types.js'
 import { createAgent, type Agent } from '../agent/runner.js'
-import { resolveConfig, type BrowserAgentConfig } from '../config.js'
+import {
+  observeReasoning,
+  resolveConfig,
+  stageOutputCap,
+  type BrowserAgentConfig,
+} from '../config.js'
 import {
   askDecisionModel,
   decisionEventOf,
@@ -105,28 +111,43 @@ const pickRoute = async (
 ): Promise<PipelineRouteResult> => {
   const cfg = resolveConfig(config)
   const labels = (node.routes ?? []).map((r) => r.label)
-  const call = {
-    system: PIPELINE_ROUTER_SYSTEM,
-    prompt: renderPipelineRoutePrompt(node, text),
-    // 0 = no cap (the host turned it off, or the stage thinks).
-    ...(cfg.budgets.replanner > 0 ? { maxOutputTokens: cfg.budgets.replanner } : {}),
-    temperature: cfg.temperature,
-    abortSignal: signal,
-    timeoutMs: cfg.chatTimeoutMs,
+  const window = cfg.compaction.contextWindowTokens
+  // Built per call: a route call seen to reason has no default cap the next time.
+  const call = () => {
+    const cap = stageOutputCap(config, 'replanner', window).tokens
+    return {
+      system: PIPELINE_ROUTER_SYSTEM,
+      prompt: renderPipelineRoutePrompt(node, text),
+      // No cap: the host turned it off, or the stage thinks.
+      ...(cap ? { maxOutputTokens: cap } : {}),
+      temperature: cfg.temperature,
+      abortSignal: signal,
+      timeoutMs: cfg.chatTimeoutMs,
+    }
   }
   let wasted = normalizeUsage()
-  try {
-    const schema = z.object({
-      route: z.enum(labels as [string, ...string[]]).describe('The label of the chosen route'),
-    })
-    const r = await generateStructured(agent.models.planner, schema, call)
-    return { route: matchPipelineRoute(node, r.object), usage: normalizeUsage(r.usage) }
-  } catch (err) {
-    if (signal.aborted) throw aborted()
-    wasted = usageOfError(err)
+  const schema = z.object({
+    route: z.enum(labels as [string, ...string[]]).describe('The label of the chosen route'),
+  })
+  // A second structured attempt only when the default cap cut the first off while the model
+  // reasoned (`observeReasoning`): it then runs without the cap.
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const r = await generateStructured(agent.models.planner, schema, call())
+      return {
+        route: matchPipelineRoute(node, r.object),
+        usage: addUsage(wasted, normalizeUsage(r.usage)),
+      }
+    } catch (err) {
+      if (signal.aborted) throw aborted()
+      const spent = usageOfError(err)
+      wasted = addUsage(wasted, spent)
+      const finishReason = NoObjectGeneratedError.isInstance(err) ? err.finishReason : undefined
+      if (!observeReasoning(config, 'replanner', window, finishReason, spent.reasoningTokens)) break
+    }
   }
   try {
-    const r = await generate(agent.models.planner, call)
+    const r = await generate(agent.models.planner, call())
     return {
       route: matchPipelineRoute(node, r.text),
       usage: addUsage(wasted, normalizeUsage(r.usage)),
