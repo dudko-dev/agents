@@ -1,0 +1,74 @@
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
+import type { AgentLabelsOverride } from '@dudko.dev/agent-web-react'
+import { agentLabelsOf } from './agent-labels.ts'
+import { loadCatalog } from './catalogs.ts'
+import { detectLocale, type Locale } from './detect.ts'
+import { en, type Catalog } from './en.ts'
+import { createTranslator, type Translate } from './format.ts'
+
+export interface I18n {
+  /** The UI language in effect. */
+  locale: Locale
+  /** The setting: 'auto' (the browser's languages) or a language the user chose. */
+  language: 'auto' | Locale
+  /** The language 'auto' resolves to. */
+  detected: Locale
+  t: Translate
+  /** The chat components' labels in this language. */
+  labels: AgentLabelsOverride
+  setLanguage: (language: 'auto' | Locale) => Promise<void>
+}
+
+const I18nContext = createContext<I18n | undefined>(undefined)
+
+export const browserLocale = (): Locale =>
+  detectLocale(
+    typeof navigator === 'undefined'
+      ? []
+      : navigator.languages?.length
+        ? navigator.languages
+        : [navigator.language],
+  )
+
+/** `<html lang>` follows the UI language (screen readers, hyphenation, fonts). */
+const applyDocumentLanguage = (locale: Locale) => {
+  document.documentElement.lang = locale
+}
+
+export const I18nProvider = ({
+  initial,
+  onLanguage,
+  children,
+}: {
+  initial: { language: 'auto' | Locale; locale: Locale; catalog: Catalog }
+  onLanguage: (language: 'auto' | Locale) => void
+  children: ReactNode
+}) => {
+  const [state, setState] = useState(initial)
+  const detected = useMemo(browserLocale, [])
+  const t = useMemo(() => createTranslator(state.locale, state.catalog, en), [state])
+  const labels = useMemo(() => agentLabelsOf(t, state.locale), [t, state.locale])
+  const setLanguage = useCallback(
+    async (language: 'auto' | Locale) => {
+      const locale = language === 'auto' ? detected : language
+      const catalog = await loadCatalog(locale).catch(() => en)
+      applyDocumentLanguage(locale)
+      setState({ language, locale, catalog })
+      onLanguage(language)
+    },
+    [detected, onLanguage],
+  )
+  const value = useMemo<I18n>(
+    () => ({ locale: state.locale, language: state.language, detected, t, labels, setLanguage }),
+    [state, detected, t, labels, setLanguage],
+  )
+  return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>
+}
+
+export const useI18n = (): I18n => {
+  const ctx = useContext(I18nContext)
+  if (!ctx) throw new Error('useI18n outside <I18nProvider>')
+  return ctx
+}
+
+export { applyDocumentLanguage }

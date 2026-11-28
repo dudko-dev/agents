@@ -1,0 +1,202 @@
+import type { ModelInfo, ProviderId } from '../providers/types.ts'
+import { classify, isChatModel } from './classify.ts'
+import { DEFAULT_WINDOW, TIERS, compareVersions, type Classified, type Tier } from './families.ts'
+
+/** Why a model got its role: shown under it, in words (`reason.*` in the catalog). */
+export type PickReason =
+  | { code: 'newest'; family: string; preview: boolean }
+  | { code: 'cheapest' }
+  | { code: 'priciest' }
+  | { code: 'middle' }
+  | { code: 'nearest' }
+  | { code: 'reused'; of: Tier }
+  | { code: 'only' }
+  | { code: 'override' }
+
+export interface TierPick {
+  model: ModelInfo
+  reason: PickReason
+}
+
+export interface TierPicks {
+  smart: TierPick
+  medium: TierPick
+  cheap: TierPick
+  /** How many different models the three are (fewer than 3: the UI says one plays two roles). */
+  distinct: number
+}
+
+const priceOf = (m: ModelInfo): number =>
+  m.price ? m.price.input + m.price.output : Number.POSITIVE_INFINITY
+
+/** Newer first: version, then a stable release over a preview, then the snapshot date, an alias first. */
+const newerFirst = (a: Classified, b: Classified): number =>
+  compareVersions(b.version, a.version) ||
+  Number(a.preview) - Number(b.preview) ||
+  (a.date === 0 ? -1 : 0) - (b.date === 0 ? -1 : 0) ||
+  b.date - a.date ||
+  (b.model.created ?? 0) - (a.model.created ?? 0)
+
+/**
+ * The best model of each family: the newest. A preview is passed over when the family has a stable
+ * release that is at least as new ("skip a preview only if a stable exists").
+ */
+const newestPerFamily = (list: Classified[]): Classified[] => {
+  const byFamily = new Map<string, Classified[]>()
+  for (const c of list) byFamily.set(c.key, [...(byFamily.get(c.key) ?? []), c])
+  const out: Classified[] = []
+  for (const members of byFamily.values()) {
+    const stable = members.filter((c) => !c.preview)
+    const usable = members.filter(
+      (c) => !c.preview || !stable.some((s) => compareVersions(s.version, c.version) >= 0),
+    )
+    out.push([...usable].sort(newerFirst)[0])
+  }
+  return out
+}
+
+/** How the families of one tier are ordered against each other, per provider. */
+const acrossFamilies = (provider: ProviderId, tier: Tier) => {
+  if (provider === 'cloudflare') {
+    return tier === 'cheap'
+      ? (a: Classified, b: Classified) => priceOf(a.model) - priceOf(b.model)
+      : (a: Classified, b: Classified) => (b.strength ?? 0) - (a.strength ?? 0) || newerFirst(a, b)
+  }
+  if (provider === 'openrouter') {
+    // One key, many vendors: the most recent release of a flagship / a middle family, and the
+    // cheapest of the light ones.
+    return tier === 'cheap'
+      ? (a: Classified, b: Classified) => priceOf(a.model) - priceOf(b.model)
+      : (a: Classified, b: Classified) =>
+          (b.model.created ?? 0) - (a.model.created ?? 0) || newerFirst(a, b)
+  }
+  return (a: Classified, b: Classified) => a.priority - b.priority || newerFirst(a, b)
+}
+
+const reasonOf = (provider: ProviderId, tier: Tier, c: Classified): PickReason =>
+  tier === 'cheap' && (provider === 'cloudflare' || provider === 'openrouter')
+    ? { code: 'cheapest' }
+    : { code: 'newest', family: c.family, preview: c.preview }
+
+/** The ranked candidates of each tier from the family tables. */
+const familyCandidates = (provider: ProviderId, pool: Classified[]): Record<Tier, Classified[]> => {
+  const out = { smart: [], medium: [], cheap: [] } as Record<Tier, Classified[]>
+  for (const tier of TIERS) {
+    out[tier] = newestPerFamily(pool.filter((c) => c.kind === tier)).sort(
+      acrossFamilies(provider, tier),
+    )
+  }
+  return out
+}
+
+/** Models no family table knows, by price: the dearest is smart, the cheapest fast, the middle balanced. */
+const priceCandidates = (pool: Classified[]): Record<Tier, [Classified, PickReason][]> => {
+  const priced = pool
+    .filter(
+      (c) => c.model.price && priceOf(c.model) > 0 && (c.model.contextWindow ?? 32_000) >= 32_000,
+    )
+    .sort((a, b) => priceOf(a.model) - priceOf(b.model))
+  const mid = priced[Math.floor((priced.length - 1) / 2)]
+  return {
+    smart: priced.length ? [[priced[priced.length - 1], { code: 'priciest' }]] : [],
+    medium: mid ? [[mid, { code: 'middle' }]] : [],
+    cheap: priced.length ? [[priced[0], { code: 'cheapest' }]] : [],
+  }
+}
+
+/** For a tier no candidate filled: a rough rank of any model left, so three distinct ones are kept when there are three. */
+const roughRank = (c: Classified): number =>
+  (c.kind === 'smart' ? 3 : c.kind === 'medium' ? 2 : c.kind === 'cheap' ? 1 : 1.5) +
+  (c.version[0] ?? 0) / 100
+
+/** The models the tiers may be picked from - and a person may choose for one: chat models that call tools. */
+export const eligibleModels = (provider: ProviderId, models: ModelInfo[]): ModelInfo[] =>
+  models.filter((m) => isChatModel(provider, m))
+
+/**
+ * Pick the smart, medium and cheap model from a provider's listing. Pure: the same listing gives
+ * the same picks. Family tables first (`families.ts`: the newest of each family, a family's
+ * stand-in per tier), models of unknown families by price, then - so three different models are
+ * kept whenever the provider has three - the nearest model left, and only when there is none, a
+ * model that already has a role (`reused`). Undefined when nothing can drive the agent.
+ */
+export const pickTiers = (provider: ProviderId, models: ModelInfo[]): TierPicks | undefined => {
+  const pool = eligibleModels(provider, models)
+    .map((m) => classify(provider, m))
+    .filter((c) => c.kind !== 'premium')
+  if (pool.length === 0) return undefined
+  const known = pool.filter((c) => c.kind)
+  const families = familyCandidates(provider, known)
+  const byPrice = priceCandidates(pool.filter((c) => !c.kind && !c.model.id.includes(':')))
+  const used = new Set<string>()
+  const picks: Partial<Record<Tier, TierPick>> = {}
+
+  for (const tier of TIERS) {
+    const fromFamily = families[tier].find((c) => !used.has(c.model.id))
+    const fromPrice = known.length ? undefined : byPrice[tier].find(([c]) => !used.has(c.model.id))
+    if (fromFamily)
+      picks[tier] = { model: fromFamily.model, reason: reasonOf(provider, tier, fromFamily) }
+    else if (fromPrice) picks[tier] = { model: fromPrice[0].model, reason: fromPrice[1] }
+    if (picks[tier]) used.add(picks[tier]!.model.id)
+  }
+
+  // A tier still empty: the nearest model left, if any.
+  const left = () =>
+    pool.filter((c) => !used.has(c.model.id)).sort((a, b) => roughRank(b) - roughRank(a))
+  for (const tier of TIERS) {
+    if (picks[tier]) continue
+    const rest = left()
+    const nearest =
+      tier === 'smart'
+        ? rest[0]
+        : tier === 'cheap'
+          ? rest[rest.length - 1]
+          : rest[Math.floor((rest.length - 1) / 2)]
+    if (!nearest) continue
+    picks[tier] = { model: nearest.model, reason: { code: 'nearest' } }
+    used.add(nearest.model.id)
+  }
+
+  // Fewer than three models: one takes two roles, and says whose.
+  const reuse: Record<Tier, Tier[]> = {
+    smart: ['medium', 'cheap'],
+    medium: ['smart', 'cheap'],
+    cheap: ['medium', 'smart'],
+  }
+  for (const tier of TIERS) {
+    if (picks[tier]) continue
+    const of = reuse[tier].find((t) => picks[t])!
+    picks[tier] = { model: picks[of]!.model, reason: { code: 'reused', of } }
+  }
+  if (pool.length === 1) picks.smart = { model: picks.smart!.model, reason: { code: 'only' } }
+
+  const done = picks as Record<Tier, TierPick>
+  return { ...done, distinct: new Set(TIERS.map((t) => done[t].model.id)).size }
+}
+
+/** The picks with the user's own choices on top (an id the listing no longer has is ignored). */
+export const applyOverrides = (
+  provider: ProviderId,
+  picks: TierPicks,
+  overrides: Partial<Record<Tier, string>>,
+  models: ModelInfo[],
+): TierPicks => {
+  const eligible = eligibleModels(provider, models)
+  const out = { ...picks }
+  for (const tier of TIERS) {
+    const id = overrides[tier]
+    const model = id ? eligible.find((m) => m.id === id) : undefined
+    if (model) out[tier] = { model, reason: { code: 'override' } }
+  }
+  return { ...out, distinct: new Set(TIERS.map((t) => out[t].model.id)).size }
+}
+
+/** The window a run must fit: the smallest of the three models' (the core fits every step to it). */
+export const runWindow = (picks: TierPicks): number =>
+  Math.min(...TIERS.map((t) => picks[t].model.contextWindow ?? DEFAULT_WINDOW))
+
+/** A listing older than this is read again on the next start (and on demand at any time). */
+export const LISTING_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000
+
+export const isStale = (fetchedAt: number, now: number): boolean =>
+  !(now - fetchedAt < LISTING_MAX_AGE_MS)

@@ -1,0 +1,33 @@
+import type { Catalog } from '../en.ts'
+import es from './es.ts'
+
+/**
+ * Español (Latinoamérica): the Spanish catalog with the words and tenses of the Americas -
+ * "Configuración", the simple past ("no se pudo"), "costo", "Completa", "Agregar".
+ */
+const es419: Catalog = {
+  ...es,
+  'onb.more': 'Podrás conectar más proveedores después, en la configuración.',
+  'key.required': 'Completa este campo.',
+  'err.unauthorized': 'El proveedor no aceptó la clave (401). Verifica que la copiaste completa.',
+  'err.rateLimited':
+    'Por ahora el proveedor lo rechaza (429): demasiadas solicitudes o cuota agotada.',
+  'err.server': 'El proveedor respondió con un error ({status}). Vuelve a intentarlo en un rato.',
+  'err.network':
+    'No se pudo contactar al proveedor. Revisa la conexión; una extensión del navegador también puede bloquear la solicitud.',
+  'err.cloudflare':
+    'Cloudflare no respondió al navegador. Revisa el ID de la cuenta y el de la puerta de enlace, que esta exista y que el token pueda usarla.',
+  'err.badResponse': 'El proveedor respondió de una forma que la aplicación no esperaba.',
+  'cf.note':
+    'Las solicitudes van desde esta página directamente a Cloudflare AI Gateway. El token necesita el permiso de Workers AI. La verificación envía una sola solicitud diminuta.',
+  'tiers.cheapHint': 'Pasos sencillos, al menor costo.',
+  'chat.settings': 'Configuración',
+  'set.title': 'Configuración',
+  'set.recheck': 'Verificar la clave',
+  'pwa.iosHint': 'Para instalarla, toca Compartir y luego «Agregar a pantalla de inicio».',
+  'awr.status.error': 'No se pudo iniciar',
+  'awr.compacted': 'La conversación se resumió para que quepa · {before} → {after} tokens',
+  'awr.declinedReason': 'el usuario lo rechazó',
+}
+
+export default es419

@@ -1,0 +1,876 @@
+/*
+ * The app's look: the site's tokens (apps/site/src/styles/tokens.css, copied - the app is built
+ * on its own), the chat components' `--awr-*` variables mapped onto them, and the app's own
+ * screens. Dark only, like the site. Mobile first: everything works at 320 px wide.
+ */
+:root {
+  --c-bg: #04070e;
+  --c-surface: #0b101a;
+  --c-surface-2: #111827;
+  --c-border: #1c2536;
+  --c-border-strong: #2a3650;
+  --c-text: #e8ecf3;
+  --c-text-muted: #9aa6b8;
+  --c-text-faint: #8693a8;
+  --c-accent: #2f9fe0;
+  --c-accent-strong: #5bb7ee;
+  --c-on-accent: #04121f;
+  --c-accent-soft: rgb(47 159 224 / 0.12);
+  --c-ok: #4ade80;
+  --c-warn: #fbbf24;
+  --c-danger: #f87171;
+  --c-focus: #8fd0f7;
+  --c-code-bg: #080c15;
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --radius-pill: 999px;
+  --ease-settle: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 200ms;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--c-bg);
+  color: var(--c-text);
+  font: 400 1rem/1.55 var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-size-adjust: 100%;
+  overflow-wrap: anywhere;
+}
+
+a {
+  color: var(--c-accent-strong);
+}
+
+:focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: 2px;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+h1 {
+  font-size: clamp(1.5rem, 6vw, 2.25rem);
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  hyphens: auto;
+}
+
+/* ── the chat components on the site's tokens ─────────────────────────────── */
+.app .awr-chat,
+.awr-theme {
+  --awr-bg: var(--c-bg);
+  --awr-fg: var(--c-text);
+  --awr-muted: var(--c-text-muted);
+  --awr-border: var(--c-border);
+  --awr-subtle: var(--c-surface);
+  --awr-accent: var(--c-accent);
+  --awr-accent-fg: var(--c-on-accent);
+  --awr-assistant-bg: var(--c-surface-2);
+  --awr-danger: var(--c-danger);
+  --awr-warn: var(--c-warn);
+  --awr-ok: var(--c-ok);
+  --awr-radius: var(--radius-md);
+  --awr-font: var(--font-sans);
+  --awr-mono: var(--font-mono);
+  --awr-sidebar-width: 280px;
+}
+
+/* ── the window: the chat fills it; pages scroll ──────────────────────────── */
+.app {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding-top: env(safe-area-inset-top, 0);
+}
+
+.app .awr-chat {
+  flex: 1 1 auto;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  font-size: 15px;
+}
+
+.app .awr-chat__header {
+  padding-left: max(12px, env(safe-area-inset-left, 0));
+  padding-right: max(12px, env(safe-area-inset-right, 0));
+}
+
+.app .awr-chat__footer {
+  padding-bottom: env(safe-area-inset-bottom, 0);
+}
+
+.app .awr-chat__header .btn {
+  flex: none;
+}
+
+.splash {
+  height: 100%;
+  min-height: 40vh;
+  display: grid;
+  place-items: center;
+  color: var(--c-accent);
+}
+
+/* Installed on a desktop with the window controls over the page: keep clear of them, and let
+   that strip move the window. */
+.titlebar {
+  display: none;
+}
+@media (display-mode: window-controls-overlay) {
+  .titlebar {
+    display: block;
+    position: fixed;
+    top: env(titlebar-area-y, 0);
+    left: env(titlebar-area-x, 0);
+    width: env(titlebar-area-width, 100%);
+    height: env(titlebar-area-height, 0);
+    app-region: drag;
+    -webkit-app-region: drag;
+  }
+  .app,
+  .page {
+    padding-top: env(titlebar-area-height, 0);
+  }
+}
+
+.offline {
+  padding: 8px 16px;
+  background: rgb(251 191 36 / 0.12);
+  border-bottom: 1px solid rgb(251 191 36 / 0.35);
+  color: var(--c-warn);
+  font-size: 0.875rem;
+}
+.offline.update {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  background: var(--c-accent-soft);
+  border-bottom-color: var(--c-border-strong);
+  color: var(--c-text);
+}
+
+/* ── pages (onboarding, models, settings) ─────────────────────────────────── */
+.page {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding-top: env(safe-area-inset-top, 0);
+}
+
+.page__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--c-border);
+}
+
+.page__tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.page__main {
+  width: 100%;
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: 28px 16px calc(40px + env(safe-area-inset-bottom, 0));
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.page__main--wide {
+  max-width: 44rem;
+}
+
+.page .offline {
+  margin: -28px -16px 0;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--c-accent);
+  font-weight: 650;
+  letter-spacing: 0.01em;
+}
+
+.brand span {
+  color: var(--c-text);
+}
+
+.intro {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.lead {
+  color: var(--c-text-muted);
+  font-size: 1.0625rem;
+}
+
+.section-title {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--c-text-faint);
+  margin-bottom: 10px;
+}
+
+.muted {
+  color: var(--c-text-muted);
+}
+
+.small {
+  font-size: 0.875rem;
+}
+
+.note {
+  padding: 10px 12px;
+  border-left: 3px solid var(--c-accent);
+  background: var(--c-accent-soft);
+  border-radius: var(--radius-sm);
+  color: var(--c-text);
+  font-size: 0.9375rem;
+}
+
+.card {
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-md);
+  padding: 16px;
+}
+
+.badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--c-border-strong);
+  color: var(--c-text-muted);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.badge--accent {
+  border-color: var(--c-accent);
+  color: var(--c-accent-strong);
+}
+
+/* ── controls ─────────────────────────────────────────────────────────────── */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--c-surface-2);
+  color: var(--c-text);
+  font: inherit;
+  font-weight: 550;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-settle);
+  max-width: 100%;
+}
+
+.btn:hover:not(:disabled) {
+  background: #172033;
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.btn--primary {
+  background: var(--c-accent);
+  border-color: var(--c-accent);
+  color: var(--c-on-accent);
+}
+
+.btn--primary:hover:not(:disabled) {
+  background: var(--c-accent-strong);
+}
+
+.btn--ghost {
+  background: transparent;
+}
+
+.btn--small {
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 0.875rem;
+}
+
+.btn--danger {
+  color: var(--c-danger);
+}
+
+.iconbtn {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--c-text);
+  cursor: pointer;
+}
+
+.iconbtn:hover {
+  background: var(--c-surface-2);
+}
+
+.linkbtn {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--c-accent-strong);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.input,
+.select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--c-bg);
+  color: var(--c-text);
+  font: inherit;
+}
+
+/* The select's own arrow: the browser's sits against the edge, whatever the padding. */
+.select {
+  appearance: none;
+  padding-inline-end: 40px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%239aa7bd' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  background-size: 16px;
+  text-overflow: ellipsis;
+}
+
+[dir='rtl'] .select {
+  background-position: left 14px center;
+}
+
+.input:focus,
+.select:focus {
+  border-color: var(--c-accent);
+}
+
+.input[aria-invalid='true'] {
+  border-color: var(--c-danger);
+}
+
+.select--compact {
+  width: auto;
+  /* Room for "Automatisch: Deutsch" on a phone; the brand keeps its place beside it. */
+  max-width: min(16rem, calc(100vw - 8.5rem));
+  min-height: 36px;
+  padding: 6px 8px;
+  padding-inline-end: 34px;
+  background-position: right 10px center;
+  font-size: 0.875rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field label {
+  font-weight: 550;
+}
+
+.field__row {
+  position: relative;
+  display: flex;
+  gap: 8px;
+}
+
+/* The show / hide control sits inside the field: an icon, so its width is the same in every
+   language (a word wrapped into two lines in some). */
+.field__row:has(.field__reveal) .input {
+  padding-inline-end: 48px;
+}
+
+.field__reveal {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  background: none;
+  color: var(--c-text-muted);
+  cursor: pointer;
+}
+
+.field__reveal:hover,
+.field__reveal[aria-pressed='true'] {
+  color: var(--c-text);
+}
+
+.field__reveal:focus-visible {
+  outline: 2px solid var(--c-focus, var(--c-accent));
+  outline-offset: -2px;
+}
+
+.hint {
+  color: var(--c-text-muted);
+  font-size: 0.875rem;
+}
+
+.error {
+  color: var(--c-danger);
+  font-size: 0.9375rem;
+}
+
+.ok {
+  color: var(--c-ok);
+  font-size: 0.9375rem;
+}
+
+/* ── onboarding ───────────────────────────────────────────────────────────── */
+.providers {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+@media (min-width: 36rem) {
+  .providers {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.provider {
+  width: 100%;
+  height: 100%;
+  min-height: 72px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-md);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--dur-fast) var(--ease-settle),
+    background var(--dur-fast) var(--ease-settle);
+}
+
+.provider:hover {
+  border-color: var(--c-accent);
+  background: var(--c-surface-2);
+}
+
+.provider__name {
+  font-weight: 650;
+}
+
+.provider__blurb {
+  color: var(--c-text-muted);
+  font-size: 0.875rem;
+}
+
+.keyform {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.keyform__head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: -6px 0 0 -8px;
+}
+
+.keyform__head h2 {
+  font-size: 1.25rem;
+}
+
+/* ── models ───────────────────────────────────────────────────────────────── */
+.tiers {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.tierlist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.tier {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tier__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+.tier__name {
+  font-weight: 650;
+  color: var(--c-accent-strong);
+}
+
+.tier__hint {
+  color: var(--c-text-muted);
+  font-size: 0.875rem;
+}
+
+.tier__model {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.tier__reason {
+  color: var(--c-text-muted);
+  font-size: 0.875rem;
+  margin-bottom: 4px;
+}
+
+/* ── settings ─────────────────────────────────────────────────────────────── */
+.settings {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.settings__head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: -8px;
+}
+
+.prows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.prow {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.prow__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.prow__name {
+  font-weight: 650;
+}
+
+.prow__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ── the empty chat ───────────────────────────────────────────────────────── */
+.empty {
+  max-width: 34rem;
+  margin: 8vh auto 0;
+  padding: 0 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+
+.empty__mark {
+  color: var(--c-accent);
+  margin-bottom: 4px;
+}
+
+.empty h2 {
+  font-size: 1.375rem;
+}
+
+.empty p {
+  color: var(--c-text-muted);
+}
+
+.empty__try {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.chip {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-md);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font: inherit;
+  font-size: 0.9375rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.chip:hover:not(:disabled) {
+  border-color: var(--c-accent);
+}
+
+.chip:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* ── the chat, fitted ─────────────────────────────────────────────────────── */
+/* The close button of a side panel belongs to the narrow layout only (the package's own
+   `.awr-iconbtn` rule comes later in its sheet and would show it everywhere). */
+.app .awr-chat:not(.awr-chat--narrow) .awr-chat__closeside {
+  display: none;
+}
+
+/* A readable column on a wide screen: the transcript and the composer, centred. */
+.app .awr-chat__body,
+.app .awr-chat__footer {
+  padding-left: max(16px, calc((100% - 52rem) / 2));
+  padding-right: max(16px, calc((100% - 52rem) / 2));
+}
+
+.app .awr-messages__empty {
+  color: var(--c-text);
+}
+
+/* An answer's Markdown (src/ui/markdown): calm, compact, inside the bubble. */
+.app .md {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.app .md > :first-child {
+  margin-top: 0;
+}
+.app .md > :last-child {
+  margin-bottom: 0;
+}
+.app .md :is(p, ul, ol, pre, blockquote, .md-table) {
+  margin: 0 0 0.75em;
+}
+.app .md :is(h3, h4, h5, h6) {
+  margin: 1em 0 0.5em;
+  font-size: 1em;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.app .md h3 {
+  font-size: 1.15em;
+}
+.app .md :is(ul, ol) {
+  padding-inline-start: 1.4em;
+}
+.app .md li + li {
+  margin-top: 0.25em;
+}
+.app .md li > :is(ul, ol) {
+  margin: 0.25em 0 0;
+}
+.app .md code {
+  padding: 0.1em 0.35em;
+  border-radius: var(--radius-sm);
+  background: var(--c-code-bg);
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+.app .md pre {
+  overflow-x: auto;
+  padding: 0.75em 1em;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-sm);
+  background: var(--c-code-bg);
+  white-space: pre;
+}
+.app .md pre code {
+  padding: 0;
+  background: none;
+  font-size: 0.875em;
+}
+.app .md blockquote {
+  padding-inline-start: 0.9em;
+  border-inline-start: 3px solid var(--c-border-strong);
+  color: var(--c-text-muted);
+}
+.app .md hr {
+  margin: 1em 0;
+  border: 0;
+  border-top: 1px solid var(--c-border);
+}
+.app .md a {
+  color: var(--c-accent-strong);
+  text-underline-offset: 2px;
+}
+.app .md .md-table {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.app .md .md-table:focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: 2px;
+}
+.app .md table {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.app .md :is(th, td) {
+  padding: 0.35em 0.75em;
+  border-bottom: 1px solid var(--c-border);
+  text-align: start;
+  vertical-align: top;
+}
+.app .md th {
+  border-bottom-color: var(--c-border-strong);
+  font-weight: 600;
+}
+.app .md tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+/* A model the run could not use: the words, and the way to Models. */
+.app .unavailable {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  white-space: normal;
+}
+.app .unavailable .notice {
+  color: var(--c-text);
+}
+.app .unavailable .notice svg {
+  color: var(--c-warn);
+}
+
+/* Lines the app adds above an answer: quiet. */
+.app .notices {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 8px;
+}
+.app .notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  color: var(--c-text-muted);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+.app .notice svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--c-accent-strong);
+}
+
+/* The root error boundary's page: what failed, and the two ways out. */
+.crashed {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  padding: 48px 16px;
+  text-align: center;
+}
+.crashed h1 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+.crashed__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+/* The composer's field has no ring of its own (a rectangle inside a rounded box): the box takes
+   the focus, in the same colour. */
+.app .awr-composer2__input:focus-visible {
+  outline: none;
+}
+.app .awr-composer2:focus-within {
+  border-color: var(--c-focus);
+  box-shadow: 0 0 0 1px var(--c-focus);
+}
