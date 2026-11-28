@@ -884,15 +884,18 @@ h1 {
   gap: 12px;
 }
 
+/* The panel is as tall as what is in it, and the side panel around it scrolls: a long list never
+   lies over the preview or the buttons under it. */
 .app .workspace {
   display: flex;
   flex-direction: column;
-  min-height: 0;
-  flex: 1 1 auto;
+  flex: 1 0 auto;
 }
 .app .workspace .awr-filespanel {
-  flex: 0 1 auto;
-  min-height: 0;
+  flex: none;
+}
+.app .workspace .awr-filepreview {
+  max-height: 320px;
 }
 .app .workspace__actions {
   display: flex;
@@ -936,6 +939,27 @@ h1 {
 .app .awr-media__img {
   max-width: 100%;
   height: auto;
+}
+/* An HTML file of the Files panel: the sandboxed frame stands where the package's text preview
+   would (that one is hidden while the frame is open: the frame has its own Source view). */
+.app .workspace--html .awr-filepreview {
+  display: none;
+}
+.app .workspace__html {
+  flex: none;
+  margin: 8px 10px;
+}
+.app .workspace__html .awr-frame__head {
+  gap: 6px;
+  padding: 4px 6px 4px 10px;
+}
+.app .workspace__htmlswitch {
+  flex: none;
+  min-height: 40px;
+}
+.app .workspace__html .awr-frame__source {
+  max-height: 320px;
+  overflow: auto;
 }
 /* A problem keeping a file, above the composer. */
 .app .notice--bar {

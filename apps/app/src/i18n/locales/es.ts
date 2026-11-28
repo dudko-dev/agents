@@ -94,6 +94,7 @@ const es: Catalog = {
   'chat.settings': 'Ajustes',
   'chat.provider': 'Proveedor',
   'files.add': 'Añadir archivos',
+  'files.downloadAll': 'Descargar todo (.zip)',
   'files.clear': 'Borrar todos los archivos',
   'files.clearConfirm': '¿Borrar todos los archivos de este dispositivo? No se puede deshacer.',
   'files.note':
@@ -102,6 +103,9 @@ const es: Catalog = {
   'files.quota':
     'En este navegador ya no queda sitio para {name}. Borra algunos archivos y vuelve a intentarlo.',
   'files.failed': 'No se ha podido guardar {name}.',
+  'files.zipTooLarge':
+    'Los archivos ocupan más de {mb} MB en total: demasiado para un solo archivo comprimido en este navegador. Descárgalos uno por uno.',
+  'files.zipFailed': 'No se pudo crear el archivo comprimido.',
   'pdf.scanned':
     'Este PDF es un escaneo: contiene imágenes de páginas sin texto, así que no hay nada que leer. Aquí no hay reconocimiento de texto.',
   'pdf.failed':
@@ -300,6 +304,14 @@ const es: Catalog = {
   'awr.fileLines': 'Líneas: {count}',
   'awr.htmlSourceNote': 'se muestra como texto, no se ejecuta nada',
   'awr.htmlFrameTitle': 'HTML escrito por el asistente',
+  'awr.htmlSandboxed': 'aislado',
+  'awr.htmlNoNetwork': 'sin red',
+  'awr.htmlScriptsOff': 'scripts desactivados',
+  'awr.htmlLinkedFiles': 'los archivos enlazados no se cargan: {names}',
+  'awr.htmlTooLarge':
+    'Esta página es demasiado grande para la vista previa. Se muestra su código fuente.',
+  'awr.htmlTaller': 'Hacer la vista previa más alta',
+  'awr.htmlShorter': 'Hacer la vista previa más baja',
   'awr.usageMedia': 'Imágenes creadas: {count}',
 }
 

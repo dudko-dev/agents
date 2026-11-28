@@ -90,6 +90,7 @@ const hr: Catalog = {
   'chat.settings': 'Postavke',
   'chat.provider': 'Pružatelj',
   'files.add': 'Dodaj datoteke',
+  'files.downloadAll': 'Preuzmi sve (.zip)',
   'files.clear': 'Izbriši sve datoteke',
   'files.clearConfirm': 'Izbrisati sve datoteke s ovog uređaja? To se ne može poništiti.',
   'files.note': 'Datoteke ostaju u ovom pregledniku. Asistent ih može čitati i stvarati nove.',
@@ -97,6 +98,9 @@ const hr: Catalog = {
   'files.quota':
     'U ovom pregledniku više nema mjesta za {name}. Izbrišite neke datoteke i pokušajte ponovno.',
   'files.failed': 'Datoteku {name} nije bilo moguće spremiti.',
+  'files.zipTooLarge':
+    'Datoteke zajedno imaju više od {mb} MB: to je previše za jednu arhivu u ovom pregledniku. Preuzmite ih jednu po jednu.',
+  'files.zipFailed': 'Arhivu nije bilo moguće izraditi.',
   'pdf.scanned':
     'Ovaj PDF je sken: sadrži slike stranica bez teksta pa se nema što pročitati. Prepoznavanje teksta ovdje nije dostupno.',
   'pdf.failed':
@@ -285,6 +289,13 @@ const hr: Catalog = {
   'awr.fileLines': 'Redci: {count}',
   'awr.htmlSourceNote': 'prikazano kao tekst, ništa se ne izvršava',
   'awr.htmlFrameTitle': 'HTML koji je napisao asistent',
+  'awr.htmlSandboxed': 'izolirano',
+  'awr.htmlNoNetwork': 'bez mreže',
+  'awr.htmlScriptsOff': 'skripte isključene',
+  'awr.htmlLinkedFiles': 'povezane datoteke se ne učitavaju: {names}',
+  'awr.htmlTooLarge': 'Ova je stranica prevelika za pregled. Prikazan je njezin izvorni kôd.',
+  'awr.htmlTaller': 'Povećaj visinu pregleda',
+  'awr.htmlShorter': 'Smanji visinu pregleda',
   'awr.usageMedia': 'Izrađene slike: {count}',
 }
 

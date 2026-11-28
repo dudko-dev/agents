@@ -1,4 +1,6 @@
 import type { Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+import { inflateRawSync } from 'node:zlib'
 import { discPng, makePdf } from '../tests/helpers/files.ts'
 import { expect, test } from './test.ts'
 import {
@@ -55,10 +57,48 @@ const allow = async (page: Page, tool: string) => {
   await expect(card).toBeVisible()
   await card.getByRole('button', { name: 'Allow once' }).click()
 }
+/** A ZIP's entries, by its central directory (an independent reader: Node's zlib inflates). */
+const readZip = (zip: Buffer) => {
+  const end = zip.length - 22
+  expect(zip.readUInt32LE(end)).toBe(0x06054b50)
+  let at = zip.readUInt32LE(end + 16)
+  return Array.from({ length: zip.readUInt16LE(end + 10) }, () => {
+    const method = zip.readUInt16LE(at + 10)
+    const packed = zip.readUInt32LE(at + 20)
+    const nameLength = zip.readUInt16LE(at + 28)
+    const offset = zip.readUInt32LE(at + 42)
+    const name = zip.subarray(at + 46, at + 46 + nameLength).toString('utf8')
+    const utf8 = (zip.readUInt16LE(at + 8) & 0x0800) !== 0
+    const start = offset + 30 + zip.readUInt16LE(offset + 26) + zip.readUInt16LE(offset + 28)
+    const raw = zip.subarray(start, start + packed)
+    at += 46 + nameLength + zip.readUInt16LE(at + 30) + zip.readUInt16LE(at + 32)
+    return { name, utf8, data: method === 8 ? inflateRawSync(raw) : Buffer.from(raw) }
+  })
+}
+/** Every file of the workspace, read from its database (the app's own: `agent-app-files`). */
+const workspacePaths = (page: Page) =>
+  page.evaluate(async () => {
+    if (!(await indexedDB.databases()).some((d) => d.name === 'agent-app-files')) return []
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const open = indexedDB.open('agent-app-files')
+      open.onsuccess = () => resolve(open.result)
+      open.onerror = () => reject(open.error)
+    })
+    try {
+      if (!db.objectStoreNames.contains('files')) return []
+      return await new Promise<string[]>((resolve, reject) => {
+        const all = db.transaction('files').objectStore('files').getAll()
+        all.onsuccess = () => resolve((all.result as { path: string }[]).map((f) => f.path).sort())
+        all.onerror = () => reject(all.error)
+      })
+    } finally {
+      db.close()
+    }
+  })
 const PDF = makePdf([['Quarterly report', 'Revenue grew 12 percent.'], ['Costs fell.']])
 const png64 = Buffer.from(discPng()).toString('base64')
 
-test('an attached PDF is converted in the browser: the model reads its Markdown, both files are in the workspace', async ({
+test('an attached PDF is converted in the browser: the model reads its Markdown; both files are in the workspace once the message is SENT', async ({
   page,
 }) => {
   const { calls } = await mockGemini(
@@ -71,6 +111,8 @@ test('an attached PDF is converted in the browser: the model reads its Markdown,
   await start(page)
   await attach(page, 'Q3 report.pdf', 'application/pdf', PDF)
   await expect(page.locator('.awr-files .awr-file__name')).toHaveText(['Q3_report.md'])
+  // Attached, not sent: nothing of it is a file yet.
+  expect(await workspacePaths(page)).toEqual([])
   await send(page, 'What does the report say?')
   await expect(answer(page)).toHaveText('Revenue grew 12%.')
   // Text, not a PDF part: the model got no file.
@@ -97,6 +139,39 @@ test('an attached PDF is converted in the browser: the model reads its Markdown,
   await expect(page.locator('.awr-filepreview pre')).toContainText('Revenue grew 12 percent')
 })
 
+test('a PDF taken out of the composer before sending leaves nothing on the device', async ({
+  page,
+}) => {
+  const { calls } = await mockGemini(
+    page,
+    script(
+      () => ({ text: 'Read.' }),
+      (c) => (/Revenue grew/.test(c.user) ? 'I see a report.' : 'No document here.'),
+    ),
+  )
+  await start(page)
+  await attach(page, 'Q3 report.pdf', 'application/pdf', PDF)
+  await expect(page.locator('.awr-files .awr-file__name')).toHaveText(['Q3_report.md'])
+  await page.getByRole('button', { name: 'Remove Q3_report.md' }).click()
+  await expect(page.locator('.awr-files .awr-file')).toHaveCount(0)
+  expect(await workspacePaths(page)).toEqual([])
+  // The message goes without it, and a reload finds no file either.
+  await send(page, 'Hello')
+  await expect(answer(page)).toHaveText('No document here.')
+  expect(calls.some((c) => /Revenue grew/.test(c.user))).toBe(false)
+  expect(await workspacePaths(page)).toEqual([])
+  await page.reload()
+  await openFiles(page)
+  await expect(page.getByText('No files yet.')).toBeVisible()
+  // Attached again and left in the draft: closing the page keeps nothing.
+  await attach(page, 'Q3 report.pdf', 'application/pdf', PDF)
+  await expect(page.locator('.awr-files .awr-file__name')).toHaveText(['Q3_report.md'])
+  await page.reload()
+  await openFiles(page)
+  await expect(page.getByText('No files yet.')).toBeVisible()
+  expect(await workspacePaths(page)).toEqual([])
+})
+
 test('a scanned PDF (no text) and a file that is not a PDF are said in words; nothing is attached', async ({
   page,
 }) => {
@@ -112,7 +187,7 @@ test('a scanned PDF (no text) and a file that is not a PDF are said in words; no
   await expect(page.locator('.awr-files .awr-file')).toHaveCount(0)
 })
 
-test('the Files panel: upload, preview, download, delete; an SVG or HTML file never runs on the page; the size cap in words', async ({
+test('the Files panel: upload, preview, download (one file, and all as a .zip), delete; an SVG or HTML file never runs on the page; the size cap in words', async ({
   page,
 }) => {
   await mockGemini(page)
@@ -141,21 +216,49 @@ test('the Files panel: upload, preview, download, delete; an SVG or HTML file ne
   const picture = page.locator('.awr-filepreview img')
   await expect(picture).toHaveAttribute('src', /^data:image\/svg\+xml/)
   await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(20)
-  // The HTML is shown as its text.
+  // The HTML is drawn in the sandboxed frame (e2e/html-preview.spec.ts has its guards): never
+  // as markup of the page, and nothing in it runs.
   await preview(page, '/uploads/page.html')
-  await expect(page.locator('.awr-filepreview pre')).toContainText(
-    '<script>window.__pwned=3</script>',
-  )
-  await expect(page.locator('.awr-filepreview h1')).toHaveCount(0)
+  const frame = page.locator('.workspace__html iframe.awr-frame__iframe')
+  await expect(frame).toHaveAttribute('sandbox', '')
+  await expect(
+    page.frameLocator('iframe.awr-frame__iframe').frameLocator('iframe').locator('h1'),
+  ).toHaveText('Hi')
+  await expect(page.locator('.awr-chat h1')).toHaveCount(0)
   await page.waitForTimeout(300)
   expect(await page.evaluate(() => (window as { __pwned?: number }).__pwned)).toBeUndefined()
-  expect(await page.locator('iframe, object, embed').count()).toBe(0)
+  expect(await page.locator('iframe').count()).toBe(1)
+  expect(await page.locator('object, embed').count()).toBe(0)
   expect(await page.locator('.awr-chat svg script, .awr-chat [onload]').count()).toBe(0)
 
   // Download: the file, by its name.
   const downloading = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Download /uploads/sales_2026.csv' }).click()
   expect((await downloading).suggestedFilename()).toBe('sales_2026.csv')
+
+  // Download all: one archive, made in the browser, every file under its path.
+  await upload(page, 'отчёт.txt', 'text/plain', 'Привет')
+  await upload(page, 'empty.txt', 'text/plain', '')
+  await expect(rows(page)).toHaveCount(5)
+  const archiving = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download all (.zip)' }).click()
+  const archive = await archiving
+  expect(archive.suggestedFilename()).toMatch(/^agent-files-\d{4}-\d{2}-\d{2}\.zip$/)
+  const zipped = readZip(readFileSync((await archive.path())!))
+  expect(zipped.map((e) => e.name)).toEqual([
+    'uploads/empty.txt',
+    'uploads/mark.svg',
+    'uploads/page.html',
+    'uploads/sales_2026.csv',
+    'uploads/отчёт.txt',
+  ])
+  expect(zipped.every((e) => e.utf8)).toBe(true)
+  expect(zipped[0].data.length).toBe(0)
+  expect(zipped[1].data.toString('utf8')).toBe(evil)
+  expect(zipped[3].data.toString('utf8')).toBe('day,qty\n2026-11-02,3\n')
+  expect(zipped[4].data.toString('utf8')).toBe('Привет')
+  await page.getByRole('button', { name: 'Delete /uploads/отчёт.txt' }).click()
+  await page.getByRole('button', { name: 'Delete /uploads/empty.txt' }).click()
 
   // A file over the cap: said in words, not stored.
   await upload(page, 'huge.bin', 'application/octet-stream', new Uint8Array(10 * 1024 * 1024 + 1))
@@ -176,6 +279,8 @@ test('the Files panel: upload, preview, download, delete; an SVG or HTML file ne
   page.once('dialog', (d) => void d.accept())
   await page.getByRole('button', { name: 'Delete all files' }).click()
   await expect(page.getByText('No files yet.')).toBeVisible()
+  // Nothing to put in an archive: no button.
+  await expect(page.getByRole('button', { name: 'Download all (.zip)' })).toHaveCount(0)
 })
 
 test('the assistant works over the files: a CSV into SQL, a file read in run_js, a report written (asked first) and shown under the answer', async ({
@@ -249,37 +354,7 @@ test('the assistant works over the files: a CSV into SQL, a file read in run_js,
   await expect(rows(page)).toHaveText(['/reports/summary.md', '/uploads/sales.csv'])
 })
 
-test('an HTML file the assistant wrote is shown as its source: no frame, nothing of it runs', async ({
-  page,
-}) => {
-  const html =
-    '<!doctype html><h1 id="made">Hi</h1><script>parent.__pwned = 1; window.__pwned = 1</script>' +
-    '<img src="x" onerror="top.__pwned = 2">'
-  await mockGemini(
-    page,
-    script(
-      (c) =>
-        c.functionResponses.length === 0
-          ? { call: { name: 'fs_write', args: { path: '/site/index.html', content: html } } }
-          : { text: 'Written.' },
-      () => 'The page is saved.',
-    ),
-  )
-  await start(page)
-  await send(page, 'Make me a page')
-  await allow(page, 'fs_write')
-  await expect(answer(page)).toHaveText('The page is saved.')
-  const chip = page.locator('.awr-filechip').filter({ hasText: 'index.html' })
-  await chip.getByRole('button', { name: 'Open index.html' }).click()
-  await expect(page.locator('.awr-frame--html')).toContainText('shown as text, nothing runs')
-  await expect(page.locator('.awr-frame--html .awr-source')).toContainText('parent.__pwned = 1')
-  await page.waitForTimeout(300)
-  expect(await page.locator('iframe').count()).toBe(0)
-  expect(await page.locator('#made').count()).toBe(0)
-  expect(await page.evaluate(() => (window as { __pwned?: number }).__pwned)).toBeUndefined()
-})
-
-test('vectorize_image: a picture of the workspace is traced in the browser into an SVG, shown as a picture', async ({
+test('vectorize_image: a picture of the workspace is traced in the browser into an SVG (not asked: a new file), shown as a picture; replacing it asks', async ({
   page,
 }) => {
   const { calls } = await mockGemini(
@@ -301,8 +376,9 @@ test('vectorize_image: a picture of the workspace is traced in the browser into 
   await openFiles(page)
   await upload(page, 'logo.png', 'image/png', discPng())
   await send(page, 'Turn my logo into SVG')
-  await allow(page, 'vectorize_image')
   await expect(answer(page)).toHaveText('Your logo is now an SVG.')
+  // (An asked call waits for a click this test never makes: the answer is the proof.)
+  await expect(page.locator('.awr-approval')).toHaveCount(0)
   const result = calls.flatMap((c) => c.functionResponses).find((r) => r.name === 'vectorize_image')
   expect(JSON.stringify(result)).toContain('"path":"/uploads/logo.svg"')
   expect(JSON.stringify(result)).not.toContain('<svg')
@@ -314,6 +390,15 @@ test('vectorize_image: a picture of the workspace is traced in the browser into 
   await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(48)
   // Never as markup of the page.
   expect(await page.locator('.awr-fileview__rendered svg, .awr-filepreview svg').count()).toBe(0)
+
+  // Again: /uploads/logo.svg is there now, so the write is asked - as a write of that file.
+  await send(page, 'Trace it again')
+  const card = page.locator('.awr-approval').filter({ hasText: 'fs_write' }).first()
+  await expect(card).toBeVisible()
+  await expect(card).toContainText('/uploads/logo.svg')
+  await card.getByRole('button', { name: 'Deny' }).click()
+  await expect(answer(page)).toHaveText('It did not work.')
+  await expect(rows(page)).toHaveText(['/uploads/logo.png', '/uploads/logo.svg'])
 })
 
 test('an attached image goes to the model as an image; a model that refuses it is said in words', async ({
@@ -354,7 +439,7 @@ test('an attached image goes to the model as an image; a model that refuses it i
   await expect(page.locator('.awr-chat')).not.toContainText('not supported for this model')
 })
 
-test('generate_image: the picked image model makes a picture (asked first), saved in the workspace and shown in the answer; Off removes the tool', async ({
+test('generate_image: the picked image model makes a picture WITHOUT a consent card, saved in the workspace and shown in the answer; Off removes the tool', async ({
   page,
 }) => {
   const { calls } = await mockGemini(page, (c) =>
@@ -376,9 +461,13 @@ test('generate_image: the picked image model makes a picture (asked first), save
     'Automatic: Nano Banana 2',
   )
   await page.getByRole('button', { name: 'Back to the chat' }).click()
+  // The default mode asks before writes (the next test: run_js and fs_write are asked). Making a
+  // picture is not asked: an asked call waits for a click this test never makes, so the answer
+  // itself is the proof that no consent card stood in the way.
   await send(page, 'Draw a red disc')
-  await allow(page, 'generate_image')
   await expect(answer(page)).toHaveText('Here is your picture.')
+  await expect(page.locator('.awr-approval')).toHaveCount(0)
+  await expect(page.locator('.awr-chat')).not.toContainText('Allow once')
   const made = calls.filter((c) => c.model.includes('image'))
   expect(made.map((c) => c.model)).toEqual(['gemini-3.1-flash-image'])
   expect(made[0].user).toContain('A red disc on white')
@@ -393,7 +482,6 @@ test('generate_image: the picked image model makes a picture (asked first), save
   await page.getByTestId('image-model').selectOption('gemini-3-pro-image')
   await page.getByRole('button', { name: 'Back to the chat' }).click()
   await send(page, 'Another one')
-  await allow(page, 'generate_image')
   await expect(answer(page)).toHaveText('Here is your picture.')
   expect(calls.filter((c) => c.model.includes('image')).map((c) => c.model)).toEqual([
     'gemini-3.1-flash-image',
@@ -432,7 +520,6 @@ test('an image the provider refuses (no quota on this key) is said in words: one
   )
   await start(page)
   await send(page, 'Draw a cat')
-  await allow(page, 'generate_image')
   await expect(answer(page)).toHaveText('I could not make the picture.')
   await expect(page.locator('.notices .notice')).toHaveText(
     'The picture was not made. The provider refused for now (429): too many requests, or the quota is used up.',

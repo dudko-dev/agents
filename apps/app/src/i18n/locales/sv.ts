@@ -88,6 +88,7 @@ const sv: Catalog = {
   'chat.settings': 'Inställningar',
   'chat.provider': 'Leverantör',
   'files.add': 'Lägg till filer',
+  'files.downloadAll': 'Ladda ned alla (.zip)',
   'files.clear': 'Radera alla filer',
   'files.clearConfirm': 'Radera alla filer från den här enheten? Det går inte att ångra.',
   'files.note': 'Filerna stannar i den här webbläsaren. Assistenten kan läsa dem och skriva nya.',
@@ -95,6 +96,9 @@ const sv: Catalog = {
   'files.quota':
     'Den här webbläsaren har inte plats kvar för {name}. Radera några filer och försök igen.',
   'files.failed': '{name} kunde inte sparas.',
+  'files.zipTooLarge':
+    'Filerna är tillsammans större än {mb} MB: det är för mycket för ett arkiv i den här webbläsaren. Ladda ned dem en i taget.',
+  'files.zipFailed': 'Arkivet kunde inte skapas.',
   'pdf.scanned':
     'Den här PDF-filen är en skanning: bilder av sidor utan text, så det finns inget att läsa. Textigenkänning finns inte här.',
   'pdf.failed':
@@ -278,6 +282,13 @@ const sv: Catalog = {
   'awr.fileLines': 'Rader: {count}',
   'awr.htmlSourceNote': 'visas som text, inget körs',
   'awr.htmlFrameTitle': 'HTML skriven av assistenten',
+  'awr.htmlSandboxed': 'isolerad',
+  'awr.htmlNoNetwork': 'inget nätverk',
+  'awr.htmlScriptsOff': 'skript av',
+  'awr.htmlLinkedFiles': 'länkade filer läses inte in: {names}',
+  'awr.htmlTooLarge': 'Den här sidan är för stor för förhandsvisning. Den visas som källkod.',
+  'awr.htmlTaller': 'Gör förhandsvisningen högre',
+  'awr.htmlShorter': 'Gör förhandsvisningen lägre',
   'awr.usageMedia': 'Skapade bilder: {count}',
 }
 

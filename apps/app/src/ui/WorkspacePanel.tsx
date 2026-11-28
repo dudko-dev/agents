@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { FilesPanel, type FilesPanelProps } from '@dudko.dev/agent-web-react'
 import { fileProblemMessage, fileProblemOf } from '../files/errors.ts'
-import { FILE_LIMITS } from '../files/limits.ts'
+import { archiveName, zipWorkspace } from '../files/export.ts'
+import { FILE_LIMITS, megabytes } from '../files/limits.ts'
 import { safeFileName } from '../files/names.ts'
 import { Workspace } from '../files/workspace.ts'
+import { ZIP_LIMITS, ZipError } from '../files/zip.ts'
 import { useI18n } from '../i18n/react.tsx'
+import { HtmlFilePreview, isHtmlFile } from './HtmlFilePreview.tsx'
 
 const TEXT_TYPE = /^text\/|json|xml|yaml|markdown|csv|javascript|typescript|svg/
 const TEXT_NAME =
@@ -30,14 +33,18 @@ const storeUpload = async (files: Workspace, file: File): Promise<void> => {
 /**
  * The chat's Files panel: the React package's (the list, the preview - text as text, a picture
  * as an `<img>`, so an SVG or HTML file never becomes markup of the page - download and delete),
- * with the app's own upload (the size cap and the browser's quota said in the catalog's words)
- * and "Delete all files".
+ * with the app's own upload (the size cap and the browser's quota said in the catalog's words),
+ * an HTML file drawn in the sandboxed frame (`HtmlFilePreview`) in place of its text,
+ * "Download all (.zip)" (the archive is made here, in the browser) and "Delete all files".
  */
 export const WorkspacePanel = (props: FilesPanelProps) => {
   const { t } = useI18n()
   const input = useRef<HTMLInputElement>(null)
   const [problem, setProblem] = useState<string | undefined>()
   const [count, setCount] = useState(0)
+  const [zipping, setZipping] = useState(false)
+  // The HTML file whose preview is open (the package's panel opens and closes by the same clicks).
+  const [html, setHtml] = useState<string | undefined>()
   const files = props.files
   const own = files instanceof Workspace ? files : undefined
 
@@ -45,7 +52,12 @@ export const WorkspacePanel = (props: FilesPanelProps) => {
     let active = true
     const read = () =>
       void files.list().then(
-        (list) => active && setCount(list.length),
+        (list) => {
+          if (!active) return
+          setCount(list.length)
+          // A preview whose file went away closes.
+          setHtml((open) => (open && list.some((f) => f.path === open) ? open : undefined))
+        },
         () => {},
       )
     read()
@@ -69,9 +81,42 @@ export const WorkspacePanel = (props: FilesPanelProps) => {
     }
   }
 
+  const downloadAll = async () => {
+    setProblem(undefined)
+    setZipping(true)
+    try {
+      const { parts } = await zipWorkspace(files)
+      const url = URL.createObjectURL(new Blob(parts as BlobPart[], { type: 'application/zip' }))
+      const a = document.createElement('a')
+      a.href = url
+      a.download = archiveName()
+      a.click()
+      // The download has the blob by now; the URL is not needed after it started.
+      setTimeout(() => URL.revokeObjectURL(url), 60_000)
+    } catch (err) {
+      setProblem(
+        err instanceof ZipError && (err.code === 'too-large' || err.code === 'too-many')
+          ? t('files.zipTooLarge', { mb: megabytes(ZIP_LIMITS.maxTotalBytes) })
+          : t('files.zipFailed'),
+      )
+    } finally {
+      setZipping(false)
+    }
+  }
+
   return (
-    <div className="workspace">
-      <FilesPanel {...props} allowUpload={false} />
+    <div className={`workspace${html ? ' workspace--html' : ''}`}>
+      <FilesPanel
+        {...props}
+        allowUpload={false}
+        onOpen={(file) => {
+          props.onOpen?.(file)
+          setHtml((open) =>
+            open === file.path || !isHtmlFile(file.path, file.mimeType) ? undefined : file.path,
+          )
+        }}
+      />
+      {html && <HtmlFilePreview key={html} files={files} path={html} />}
       {problem && (
         <p className="notice workspace__problem" role="alert">
           {problem}
@@ -93,6 +138,17 @@ export const WorkspacePanel = (props: FilesPanelProps) => {
             void upload(list)
           }}
         />
+        {count > 0 && (
+          <button
+            type="button"
+            className="btn btn--small"
+            disabled={zipping}
+            aria-busy={zipping}
+            onClick={() => void downloadAll()}
+          >
+            {t('files.downloadAll')}
+          </button>
+        )}
         {count > 0 && (
           <button
             type="button"

@@ -87,12 +87,16 @@ const tr: Catalog = {
   'chat.settings': 'Ayarlar',
   'chat.provider': 'Sağlayıcı',
   'files.add': 'Dosya ekle',
+  'files.downloadAll': 'Tümünü indir (.zip)',
   'files.clear': 'Tüm dosyaları sil',
   'files.clearConfirm': 'Bu cihazdaki tüm dosyalar silinsin mi? Bu işlem geri alınamaz.',
   'files.note': 'Dosyalar bu tarayıcıda kalır. Asistan onları okuyabilir ve yenilerini yazabilir.',
   'files.tooLarge': '{name} {mb} MB’tan büyük olduğu için eklenmedi.',
   'files.quota': 'Bu tarayıcıda {name} için yer kalmadı. Bazı dosyaları silip yeniden deneyin.',
   'files.failed': '{name} kaydedilemedi.',
+  'files.zipTooLarge':
+    'Dosyalar toplamda {mb} MB’tan büyük: bu tarayıcıda tek bir arşiv için fazla. Dosyaları tek tek indirin.',
+  'files.zipFailed': 'Arşiv oluşturulamadı.',
   'pdf.scanned':
     'Bu PDF bir taramadır: metin içermeyen sayfa görüntülerinden oluşur, bu yüzden okunacak bir şey yoktur. Metin tanıma burada kullanılamaz.',
   'pdf.failed': 'Bu PDF okunamadı. Bozuk, parola korumalı veya çok büyük olabilir.',
@@ -271,6 +275,13 @@ const tr: Catalog = {
   'awr.fileLines': 'Satırlar: {count}',
   'awr.htmlSourceNote': 'metin olarak gösterilir, hiçbir şey çalışmaz',
   'awr.htmlFrameTitle': 'Asistanın yazdığı HTML',
+  'awr.htmlSandboxed': 'yalıtılmış',
+  'awr.htmlNoNetwork': 'ağ yok',
+  'awr.htmlScriptsOff': 'betikler kapalı',
+  'awr.htmlLinkedFiles': 'bağlantılı dosyalar yüklenmez: {names}',
+  'awr.htmlTooLarge': 'Bu sayfa önizleme için çok büyük. Kaynak kodu gösteriliyor.',
+  'awr.htmlTaller': 'Önizlemeyi yükselt',
+  'awr.htmlShorter': 'Önizlemeyi alçalt',
   'awr.usageMedia': 'Oluşturulan resimler: {count}',
 }
 

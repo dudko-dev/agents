@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { UseAgentReturn, UseChatHistoryReturn } from '@dudko.dev/agent-web-react'
 import { AgentChat } from '@dudko.dev/agent-web-react'
-import { createAttachConverter } from '../files/attach.ts'
+import { HeldAttachments, createAttachConverter, keepSentAttachments } from '../files/attach.ts'
 import { fileProblemMessage } from '../files/errors.ts'
 import { FILE_LIMITS } from '../files/limits.ts'
 import type { Workspace, WriteFailure } from '../files/workspace.ts'
@@ -15,6 +15,7 @@ import type { useInstall } from '../pwa/use-install.ts'
 import { InstallButton } from './Install.tsx'
 import { GearIcon, InfoIcon, Mark } from './Mark.tsx'
 import { Markdown } from './markdown/Markdown.tsx'
+import { HTML_PREVIEW } from './HtmlFilePreview.tsx'
 import { SvgPicture } from './SvgPicture.tsx'
 import { WorkspacePanel } from './WorkspacePanel.tsx'
 
@@ -174,25 +175,27 @@ export const ChatScreen = ({
   const { t, labels } = useI18n()
   const controller = useMemo(() => ({ ...agent, run }), [agent, run])
   // A PDF becomes Markdown in a Web Worker (a lazy chunk, fetched with the first PDF); a file the
-  // chat model cannot read is refused in the UI's words.
+  // chat model cannot read is refused in the UI's words. The PDF is held in memory until its
+  // message is sent: only then is it a file of the workspace.
+  const [held] = useState(() => new HeldAttachments())
+  useEffect(() => keepSentAttachments(files, held), [files, held])
   const convertFile = useMemo(
     () =>
       createAttachConverter({
-        files,
+        held,
         t,
         pdfWorker: () =>
           new Worker(new URL('../tools/docs/pdf.worker.ts', import.meta.url), { type: 'module' }),
       }),
-    [files, t],
+    [held, t],
   )
   return (
     <AgentChat
       controller={controller}
       files={files}
       components={{ FilesPanel: WorkspacePanel }}
-      // An HTML file the assistant wrote is shown as its source, never rendered: the page's
-      // Content-Security-Policy has no frames, and nothing a model wrote runs on this origin.
-      htmlPreview={false}
+      // An HTML file is drawn in the React package's sandboxed frame, scripts off (`HTML_PREVIEW`).
+      htmlPreview={HTML_PREVIEW}
       // Markdown as the answers are drawn; an SVG as a picture (an <img>: nothing in it runs).
       renderFileContent={(file, text) =>
         isMarkdown(file.path) ? (

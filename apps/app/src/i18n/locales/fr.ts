@@ -94,6 +94,7 @@ const fr: Catalog = {
   'chat.settings': 'Réglages',
   'chat.provider': 'Fournisseur',
   'files.add': 'Ajouter des fichiers',
+  'files.downloadAll': 'Tout télécharger (.zip)',
   'files.clear': 'Supprimer tous les fichiers',
   'files.clearConfirm':
     'Supprimer tous les fichiers de cet appareil ? Cette action est irréversible.',
@@ -103,6 +104,9 @@ const fr: Catalog = {
   'files.quota':
     'Ce navigateur n’a plus de place pour {name}. Supprimez quelques fichiers et réessayez.',
   'files.failed': 'Impossible d’enregistrer {name}.',
+  'files.zipTooLarge':
+    'Les fichiers dépassent {mb} Mo au total : c’est trop pour une seule archive dans ce navigateur. Téléchargez-les un par un.',
+  'files.zipFailed': 'L’archive n’a pas pu être créée.',
   'pdf.scanned':
     'Ce PDF est un scan : il contient des images de pages sans texte, il n’y a donc rien à lire. La reconnaissance de texte n’est pas disponible ici.',
   'pdf.failed':
@@ -298,6 +302,13 @@ const fr: Catalog = {
   'awr.fileLines': 'Lignes : {count}',
   'awr.htmlSourceNote': 'affiché comme texte, rien ne s’exécute',
   'awr.htmlFrameTitle': 'HTML écrit par l’assistant',
+  'awr.htmlSandboxed': 'isolé',
+  'awr.htmlNoNetwork': 'sans réseau',
+  'awr.htmlScriptsOff': 'scripts désactivés',
+  'awr.htmlLinkedFiles': 'les fichiers liés ne sont pas chargés : {names}',
+  'awr.htmlTooLarge': 'Cette page est trop grande pour l’aperçu. Son code source est affiché.',
+  'awr.htmlTaller': 'Agrandir l’aperçu',
+  'awr.htmlShorter': 'Réduire l’aperçu',
   'awr.usageMedia': 'Images créées : {count}',
 }
 

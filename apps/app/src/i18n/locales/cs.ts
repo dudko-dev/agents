@@ -91,6 +91,7 @@ const cs: Catalog = {
   'chat.settings': 'Nastavení',
   'chat.provider': 'Poskytovatel',
   'files.add': 'Přidat soubory',
+  'files.downloadAll': 'Stáhnout vše (.zip)',
   'files.clear': 'Smazat všechny soubory',
   'files.clearConfirm': 'Smazat všechny soubory z tohoto zařízení? Nelze to vrátit zpět.',
   'files.note': 'Soubory zůstávají v tomto prohlížeči. Asistent je může číst a vytvářet nové.',
@@ -98,6 +99,9 @@ const cs: Catalog = {
   'files.quota':
     'V tomto prohlížeči už není místo pro {name}. Smažte některé soubory a zkuste to znovu.',
   'files.failed': 'Soubor {name} se nepodařilo uložit.',
+  'files.zipTooLarge':
+    'Soubory mají dohromady více než {mb} MB: to je na jeden archiv v tomto prohlížeči příliš. Stáhněte je jednotlivě.',
+  'files.zipFailed': 'Archiv se nepodařilo vytvořit.',
   'pdf.scanned':
     'Toto PDF je sken: obsahuje obrázky stránek bez textu, takže není co číst. Rozpoznávání textu zde není k dispozici.',
   'pdf.failed':
@@ -301,6 +305,13 @@ const cs: Catalog = {
   'awr.fileLines': 'Řádky: {count}',
   'awr.htmlSourceNote': 'zobrazeno jako text, nic se nespouští',
   'awr.htmlFrameTitle': 'HTML napsané asistentem',
+  'awr.htmlSandboxed': 'izolováno',
+  'awr.htmlNoNetwork': 'bez sítě',
+  'awr.htmlScriptsOff': 'skripty vypnuty',
+  'awr.htmlLinkedFiles': 'propojené soubory se nenačítají: {names}',
+  'awr.htmlTooLarge': 'Tato stránka je na náhled příliš velká. Zobrazuje se její zdrojový kód.',
+  'awr.htmlTaller': 'Zvětšit výšku náhledu',
+  'awr.htmlShorter': 'Zmenšit výšku náhledu',
   'awr.usageMedia': 'Vytvořené obrázky: {count}',
 }
 

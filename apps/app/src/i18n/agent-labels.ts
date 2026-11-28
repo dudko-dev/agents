@@ -154,5 +154,13 @@ export const agentLabelsOf = (t: Translate, locale: string): AgentLabelsOverride
   fileLines: (count) => t('awr.fileLines', { count }),
   htmlFrameTitle: t('awr.htmlFrameTitle'),
   htmlSourceNote: t('awr.htmlSourceNote'),
+  htmlSandboxed: t('awr.htmlSandboxed'),
+  htmlNoNetwork: t('awr.htmlNoNetwork'),
+  // The app's previews never run a page's scripts (`ui/HtmlFilePreview.tsx`).
+  htmlScripts: () => t('awr.htmlScriptsOff'),
+  htmlLinkedFiles: (names) => t('awr.htmlLinkedFiles', { names }),
+  htmlTooLarge: t('awr.htmlTooLarge'),
+  htmlTaller: t('awr.htmlTaller'),
+  htmlShorter: t('awr.htmlShorter'),
   htmlFrameName: (path) => t('awr.fileOpen', { name: path }),
 })

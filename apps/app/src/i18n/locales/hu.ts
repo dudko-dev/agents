@@ -89,6 +89,7 @@ const hu: Catalog = {
   'chat.settings': 'Beállítások',
   'chat.provider': 'Szolgáltató',
   'files.add': 'Fájlok hozzáadása',
+  'files.downloadAll': 'Összes letöltése (.zip)',
   'files.clear': 'Minden fájl törlése',
   'files.clearConfirm': 'Törli az összes fájlt erről az eszközről? Ez nem vonható vissza.',
   'files.note':
@@ -97,6 +98,9 @@ const hu: Catalog = {
   'files.quota':
     'Ebben a böngészőben nincs több hely a(z) {name} számára. Töröljön néhány fájlt, és próbálja újra.',
   'files.failed': 'A(z) {name} mentése nem sikerült.',
+  'files.zipTooLarge':
+    'A fájlok együtt nagyobbak, mint {mb} MB: ez túl sok egyetlen archívumhoz ebben a böngészőben. Töltse le őket egyenként.',
+  'files.zipFailed': 'Az archívumot nem sikerült létrehozni.',
   'pdf.scanned':
     'Ez a PDF szkennelt: oldalak képeit tartalmazza szöveg nélkül, így nincs mit elolvasni. Szövegfelismerés itt nem érhető el.',
   'pdf.failed':
@@ -283,6 +287,13 @@ const hu: Catalog = {
   'awr.fileLines': 'Sorok: {count}',
   'awr.htmlSourceNote': 'szövegként megjelenítve, semmi sem fut',
   'awr.htmlFrameTitle': 'Az asszisztens által írt HTML',
+  'awr.htmlSandboxed': 'elszigetelve',
+  'awr.htmlNoNetwork': 'nincs hálózat',
+  'awr.htmlScriptsOff': 'szkriptek kikapcsolva',
+  'awr.htmlLinkedFiles': 'a hivatkozott fájlok nem töltődnek be: {names}',
+  'awr.htmlTooLarge': 'Ez az oldal túl nagy az előnézethez. A forráskódja látható.',
+  'awr.htmlTaller': 'Előnézet magasabbra állítása',
+  'awr.htmlShorter': 'Előnézet alacsonyabbra állítása',
   'awr.usageMedia': 'Elkészített képek: {count}',
 }
 

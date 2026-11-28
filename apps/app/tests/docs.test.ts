@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
+import { ToolDeniedError } from '@dudko.dev/agent-web'
 import { FILE_LIMITS } from '../src/files/limits.ts'
 import { Workspace } from '../src/files/workspace.ts'
 import { JobError, runJob, type JobAnswer } from '../src/tools/docs/job.ts'
@@ -337,9 +338,81 @@ describe('pdf_to_markdown and vectorize_image', () => {
     assert.match(String(out.error), /the limit is 5 MB/)
     assert.deepEqual(await paths(files), ['/logo.png'])
   })
-  test('both write a file, so neither is read-only for the consent gate', async () => {
+  test("neither is marked read-only: what lets them run unasked is the app's rule, by name (consent.ts)", async () => {
     const { tools } = await setup()
     for (const name of ['pdf_to_markdown', 'vectorize_image'])
       assert.notEqual((tools[name] as { readOnly?: boolean }).readOnly, true, name)
+  })
+})
+
+describe('a derived file is made unasked; replacing a file that is there asks, as fs_write does', () => {
+  /** The run's consent gate, as a tool reaches it (`options.agentRun.approve`). */
+  const gate = (decide: () => void = () => {}) => {
+    const asked: { tool: string; input: Record<string, unknown>; readOnly: boolean }[] = []
+    const agentRun = {
+      emit: () => {},
+      approve: async (tool: string, input: unknown, readOnly: boolean) => {
+        asked.push({ tool, input: input as Record<string, unknown>, readOnly })
+        decide()
+      },
+    }
+    return { asked, opts: { agentRun } }
+  }
+  const denied = () => {
+    throw new ToolDeniedError()
+  }
+
+  test('a new file: nothing is asked', async () => {
+    const { files, tools } = await setup()
+    await files.write('/a/logo.png', discPng())
+    await files.write('/a/report.pdf', makePdf([['Hello there']]))
+    const { asked, opts } = gate()
+    assert.equal((await run(tools, 'vectorize_image', { path: '/a/logo.png' }, opts)).ok, true)
+    assert.equal((await run(tools, 'pdf_to_markdown', { path: '/a/report.pdf' }, opts)).ok, true)
+    assert.deepEqual(asked, [])
+  })
+  test('a file that is there: asked as a write of that path, before any work', async () => {
+    const log = { made: 0, terminated: 0 }
+    const { files, tools } = await setup({
+      vectorizeWorker: inlineWorker<VectorizeRequest, VectorizeResult>(traceBytes, log),
+      pdfWorker: inlineWorker<PdfRequest, PdfResult>(convertPdfBytes, log),
+    })
+    await files.write('/a/logo.png', discPng())
+    await files.write('/a/report.pdf', makePdf([['Hello there']]))
+    await files.write('/a/logo.svg', '<svg xmlns="http://www.w3.org/2000/svg"/>')
+    await files.write('/a/report.md', 'my own notes')
+    await files.write('/mine.svg', '<svg xmlns="http://www.w3.org/2000/svg"/>')
+    const { asked, opts } = gate(denied)
+    await assert.rejects(run(tools, 'vectorize_image', { path: '/a/logo.png' }, opts), {
+      name: 'ToolDeniedError',
+    })
+    await assert.rejects(
+      run(tools, 'vectorize_image', { path: '/a/logo.png', output: '/mine.svg' }, opts),
+      { name: 'ToolDeniedError' },
+    )
+    await assert.rejects(run(tools, 'pdf_to_markdown', { path: '/a/report.pdf' }, opts), {
+      name: 'ToolDeniedError',
+    })
+    assert.deepEqual(
+      asked.map((a) => [a.tool, a.input.path, a.input.replacedBy, a.readOnly]),
+      [
+        ['fs_write', '/a/logo.svg', 'vectorize_image', false],
+        ['fs_write', '/mine.svg', 'vectorize_image', false],
+        ['fs_write', '/a/report.md', 'pdf_to_markdown', false],
+      ],
+    )
+    assert.equal(log.made, 0, 'refused before a worker was started')
+    assert.equal((await files.read('/a/report.md'))!.content, 'my own notes')
+    assert.equal((await files.read('/mine.svg'))!.content.includes('path'), false)
+  })
+  test('allowed: the file is replaced', async () => {
+    const { files, tools } = await setup()
+    await files.write('/a/report.pdf', makePdf([['Hello there']]))
+    await files.write('/a/report.md', 'old')
+    const { asked, opts } = gate()
+    const out = await run(tools, 'pdf_to_markdown', { path: '/a/report.pdf' }, opts)
+    assert.equal(out.ok, true)
+    assert.equal(asked.length, 1)
+    assert.match((await files.read('/a/report.md'))!.content, /Hello there/)
   })
 })

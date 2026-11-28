@@ -87,6 +87,7 @@ const nl: Catalog = {
   'chat.settings': 'Instellingen',
   'chat.provider': 'Aanbieder',
   'files.add': 'Bestanden toevoegen',
+  'files.downloadAll': 'Alles downloaden (.zip)',
   'files.clear': 'Alle bestanden verwijderen',
   'files.clearConfirm':
     'Alle bestanden van dit apparaat verwijderen? Dit kan niet ongedaan worden gemaakt.',
@@ -95,6 +96,9 @@ const nl: Catalog = {
   'files.quota':
     'Deze browser heeft geen ruimte meer voor {name}. Verwijder wat bestanden en probeer het opnieuw.',
   'files.failed': '{name} kon niet worden opgeslagen.',
+  'files.zipTooLarge':
+    'De bestanden zijn samen groter dan {mb} MB: te veel voor één archief in deze browser. Download ze één voor één.',
+  'files.zipFailed': 'Het archief kon niet worden gemaakt.',
   'pdf.scanned':
     'Deze pdf is een scan: afbeeldingen van pagina’s zonder tekst, dus er valt niets te lezen. Tekstherkenning is hier niet beschikbaar.',
   'pdf.failed':
@@ -279,6 +283,13 @@ const nl: Catalog = {
   'awr.fileLines': 'Regels: {count}',
   'awr.htmlSourceNote': 'getoond als tekst, er wordt niets uitgevoerd',
   'awr.htmlFrameTitle': 'HTML geschreven door de assistent',
+  'awr.htmlSandboxed': 'geïsoleerd',
+  'awr.htmlNoNetwork': 'geen netwerk',
+  'awr.htmlScriptsOff': 'scripts uit',
+  'awr.htmlLinkedFiles': 'gekoppelde bestanden worden niet geladen: {names}',
+  'awr.htmlTooLarge': 'Deze pagina is te groot voor een voorbeeld. De broncode wordt getoond.',
+  'awr.htmlTaller': 'Voorbeeld hoger maken',
+  'awr.htmlShorter': 'Voorbeeld lager maken',
   'awr.usageMedia': 'Gemaakte afbeeldingen: {count}',
 }
 

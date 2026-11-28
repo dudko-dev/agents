@@ -8,14 +8,18 @@ export interface WriteFailure {
   problem: FileProblem
 }
 
+export type WrittenListener = (path: string, content: string | Uint8Array) => void | Promise<void>
+
 /**
  * The person's files: the core's virtual file system in a database of its own (`STORAGE.files`,
  * so deleting the files never touches the keys). The one addition: a write that fails - the size
  * cap, the browser's quota - is reported to whoever listens, because the chat's composer saves an
- * attachment's copy without saying when it could not (the app says it, in the catalog's words).
+ * attachment's copy without saying when it could not (the app says it, in the catalog's words);
+ * and what was written is told to whoever listens (`onWritten`).
  */
 export class Workspace extends VirtualFileSystem {
   private readonly failureListeners = new Set<(failure: WriteFailure) => void>()
+  private readonly writtenListeners = new Set<WrittenListener>()
 
   onWriteFailure(listener: (failure: WriteFailure) => void): () => void {
     this.failureListeners.add(listener)
@@ -27,13 +31,27 @@ export class Workspace extends VirtualFileSystem {
     content: string | Uint8Array,
     opts: { mimeType?: string; encoding?: VirtualFile['encoding'] } = {},
   ): Promise<VirtualFileInfo> {
+    let info: VirtualFileInfo
     try {
-      return await super.write(path, content, opts)
+      info = await super.write(path, content, opts)
     } catch (err) {
       const failure = { path, problem: fileProblemOf(err) }
       for (const listener of this.failureListeners) listener(failure)
       throw err
     }
+    // What follows a write is part of it for the caller (awaited), and never fails it.
+    for (const listener of [...this.writtenListeners])
+      await Promise.resolve(listener(info.path, content)).catch(() => {})
+    return info
+  }
+
+  /**
+   * After each write through `write` (the composer's, the agent's tools'): the path and what was
+   * written. Awaited before `write` returns. `files/attach.ts` keeps a sent PDF with it.
+   */
+  onWritten(listener: WrittenListener): () => void {
+    this.writtenListeners.add(listener)
+    return () => this.writtenListeners.delete(listener)
   }
 
   /** A write whose failure the caller says itself (the Files panel's upload): not reported. */

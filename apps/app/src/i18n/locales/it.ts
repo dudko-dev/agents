@@ -91,12 +91,16 @@ const it: Catalog = {
   'chat.settings': 'Impostazioni',
   'chat.provider': 'Fornitore',
   'files.add': 'Aggiungi file',
+  'files.downloadAll': 'Scarica tutto (.zip)',
   'files.clear': 'Elimina tutti i file',
   'files.clearConfirm': 'Eliminare tutti i file da questo dispositivo? Non si può annullare.',
   'files.note': 'I file restano in questo browser. L’assistente può leggerli e scriverne di nuovi.',
   'files.tooLarge': '{name} supera {mb} MB, quindi non è stato aggiunto.',
   'files.quota': 'In questo browser non c’è più spazio per {name}. Elimina alcuni file e riprova.',
   'files.failed': 'Non è stato possibile salvare {name}.',
+  'files.zipTooLarge':
+    'I file superano {mb} MB in totale: troppo per un solo archivio in questo browser. Scaricali uno alla volta.',
+  'files.zipFailed': 'Non è stato possibile creare l’archivio.',
   'pdf.scanned':
     'Questo PDF è una scansione: contiene immagini di pagine senza testo, quindi non c’è nulla da leggere. Il riconoscimento del testo qui non è disponibile.',
   'pdf.failed':
@@ -295,6 +299,14 @@ const it: Catalog = {
   'awr.fileLines': 'Righe: {count}',
   'awr.htmlSourceNote': 'mostrato come testo, non viene eseguito nulla',
   'awr.htmlFrameTitle': 'HTML scritto dall’assistente',
+  'awr.htmlSandboxed': 'isolato',
+  'awr.htmlNoNetwork': 'senza rete',
+  'awr.htmlScriptsOff': 'script disattivati',
+  'awr.htmlLinkedFiles': 'i file collegati non vengono caricati: {names}',
+  'awr.htmlTooLarge':
+    'Questa pagina è troppo grande per l’anteprima. Viene mostrato il codice sorgente.',
+  'awr.htmlTaller': 'Aumenta l’altezza dell’anteprima',
+  'awr.htmlShorter': 'Riduci l’altezza dell’anteprima',
   'awr.usageMedia': 'Immagini create: {count}',
 }
 

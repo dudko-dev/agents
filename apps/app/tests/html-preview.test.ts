@@ -1,0 +1,110 @@
+import assert from 'node:assert/strict'
+import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, test } from 'node:test'
+import { buildSandboxedDocument, sandboxTokens, sandboxedCsp } from '@dudko.dev/agent-web-react'
+
+const ROOT = new URL('..', import.meta.url).pathname
+const read = (path: string) => readFileSync(join(ROOT, path), 'utf8')
+const sources = (dir: string): string[] =>
+  readdirSync(join(ROOT, dir)).flatMap((name) => {
+    const path = join(dir, name)
+    return statSync(join(ROOT, path)).isDirectory()
+      ? sources(path)
+      : /\.(ts|tsx)$/.test(name)
+        ? [path]
+        : []
+  })
+
+/** The app's Content-Security-Policy as deployed: the `/app/*` rule of the site's `_headers`. */
+const appCsp = (): Map<string, string[]> => {
+  const lines = read('../site/public/_headers').split('\n')
+  const at = lines.findIndex((l) => l.trim() === '/app/*')
+  assert.ok(at >= 0, 'the /app/* rule')
+  const header = lines
+    .slice(at + 1)
+    .find((l) => /^\s+Content-Security-Policy:/.test(l))!
+    .replace(/^\s+Content-Security-Policy:/, '')
+  return new Map(
+    header
+      .split(';')
+      .map((d) => d.trim().split(/\s+/))
+      .map(([name, ...values]) => [name, values]),
+  )
+}
+
+describe('the HTML preview: what holds it, pinned', () => {
+  test("the app's own policy: scripts only its own files, never inline or eval; no frame may load anything", () => {
+    const csp = appCsp()
+    assert.deepEqual(csp.get('default-src'), ["'none'"])
+    assert.deepEqual(csp.get('script-src'), ["'self'", "'wasm-unsafe-eval'"])
+    // A previewed page is a `srcdoc` frame: it needs no source here, and a frame that navigates
+    // (a link, `location = …`) is refused by this.
+    assert.deepEqual(csp.get('frame-src'), ["'none'"])
+    assert.deepEqual(csp.get('frame-ancestors'), ["'none'"])
+    assert.deepEqual(csp.get('object-src'), ["'none'"])
+    assert.deepEqual(csp.get('base-uri'), ["'none'"])
+    assert.deepEqual(csp.get('form-action'), ["'none'"])
+    for (const [name, values] of csp) {
+      if (name === 'style-src') continue
+      for (const loose of [
+        "'unsafe-inline'",
+        "'unsafe-eval'",
+        "'unsafe-hashes'",
+        '*',
+        'http:',
+        'https:',
+      ])
+        assert.equal(values.includes(loose), false, `${name} has ${loose}`)
+    }
+    assert.equal(csp.has('sandbox'), false)
+  })
+  test('the app never asks for scripts in a preview, makes no frame of its own, and has no way around the sandbox', () => {
+    const files = sources('src')
+    assert.ok(files.length > 50)
+    for (const path of files) {
+      const source = read(path)
+      const code = source.replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '')
+      assert.equal(/scripts\s*[:=]\s*\{?\s*true/.test(code), false, `${path}: scripts on`)
+      assert.equal(/<iframe|createElement\(\s*['"]i?frame/.test(code), false, `${path}: a frame`)
+      assert.equal(
+        /allow-same-origin|allow-scripts|allow-top-navigation|allow-popups/.test(code),
+        false,
+        path,
+      )
+      assert.equal(
+        /dangerouslySetInnerHTML|\.innerHTML\s*=|insertAdjacentHTML|document\.write/.test(code),
+        false,
+        `${path}: markup from a string`,
+      )
+      assert.equal(/srcDoc|srcdoc/.test(code), false, `${path}: a srcdoc of its own`)
+    }
+    assert.match(
+      read('src/ui/HtmlFilePreview.tsx'),
+      /HTML_PREVIEW: HtmlPreviewOptions = Object\.freeze\(\{ scripts: false \}\)/,
+    )
+    assert.match(read('src/ui/ChatScreen.tsx'), /htmlPreview=\{HTML_PREVIEW\}/)
+    assert.match(read('src/ui/HtmlFilePreview.tsx'), /scripts=\{false\}/)
+  })
+  test('what the React package frames a page in, as the app uses it (scripts off)', () => {
+    assert.equal(
+      sandboxTokens(false),
+      '',
+      'everything off: an opaque origin, no script, no popup, no top navigation',
+    )
+    const policy = sandboxedCsp(false)
+    for (const part of [
+      "default-src 'none'",
+      "script-src 'none'",
+      "connect-src 'none'",
+      "frame-src 'none'",
+      "form-action 'none'",
+      "base-uri 'none'",
+    ])
+      assert.ok(policy.includes(part), part)
+    const shell = buildSandboxedDocument('<p id="x">hi</p>"></iframe><script>1</script>')
+    assert.equal(shell.match(/<iframe /g)?.length, 1, 'the page cannot write into the shell')
+    assert.match(shell, /<iframe sandbox="" /)
+    assert.ok(shell.indexOf('Content-Security-Policy') < shell.indexOf('<iframe'))
+  })
+})

@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import { APICallError, generateText } from 'ai'
-import { createAttachConverter, AttachError } from '../src/files/attach.ts'
+import {
+  AttachError,
+  HELD_LIMITS,
+  HeldAttachments,
+  createAttachConverter,
+  keepSentAttachments,
+} from '../src/files/attach.ts'
 import { fileProblemMessage, fileProblemOf } from '../src/files/errors.ts'
 import { FILE_LIMITS } from '../src/files/limits.ts'
 import {
@@ -137,76 +143,141 @@ describe('attaching a file the model does not get as it is', () => {
   const file = (bytes: Uint8Array, name: string, type: string) =>
     new File([bytes as BlobPart], name, { type })
 
-  test('a PDF: kept in the workspace, converted (really), its Markdown is the attachment', async () => {
-    const files = new Workspace({ memory: true })
-    const convert = createAttachConverter({ files, pdfWorker, t })
-    const out = await convert(
-      file(
-        makePdf([['Quarterly report', 'Revenue grew 12 percent.']]),
-        '../Q3 report.pdf',
-        'application/pdf',
-      ),
+  /** What the composer does when a message is sent: its attachment's text, under /attachments. */
+  const send = (files: Workspace, out: { text: string; name: string }) =>
+    files.write(`/attachments/${out.name}`, out.text, { mimeType: 'text/markdown' })
+  const setup = (workspace: ConstructorParameters<typeof Workspace>[0] = { memory: true }) => {
+    const files = new Workspace(workspace)
+    const held = new HeldAttachments()
+    const stop = keepSentAttachments(files, held)
+    return { files, held, stop, convert: createAttachConverter({ held, pdfWorker, t }) }
+  }
+  const paths = async (files: Workspace) => (await files.list()).map((f) => f.path)
+  const quarterly = () =>
+    file(
+      makePdf([['Quarterly report', 'Revenue grew 12 percent.']]),
+      '../Q3 report.pdf',
+      'application/pdf',
     )
+
+  test('a PDF: converted (really), its Markdown is the attachment - and NOTHING is in the workspace until the message is sent', async () => {
+    const { files, held, convert } = setup()
+    const out = await convert(quarterly())
     assert.equal(out.name, 'Q3_report.md')
     assert.match(out.text, /Revenue grew 12 percent/)
+    assert.deepEqual(await paths(files), [], 'attached, not sent: no file')
+    assert.equal(held.size, 1)
+  })
+  test('sent: the original is kept next to its Markdown, as it came', async () => {
+    const { files, held, convert } = setup()
+    const pdf = quarterly()
+    const out = await convert(pdf)
+    await send(files, out)
     assert.deepEqual(
       (await files.list()).map((f) => [f.path, f.mimeType]),
-      [['/attachments/Q3_report.pdf', 'application/pdf']],
+      [
+        ['/attachments/Q3_report.md', 'text/markdown'],
+        ['/attachments/Q3_report.pdf', 'application/pdf'],
+      ],
     )
+    assert.deepEqual(
+      (await readBytes(files, '/attachments/Q3_report.pdf'))!.bytes,
+      new Uint8Array(await pdf.arrayBuffer()),
+    )
+    assert.equal(held.size, 0, 'the workspace has it now: not held twice')
   })
-  test('a long PDF: whole in the workspace, its beginning (and where the rest is) in the message', async () => {
-    const files = new Workspace({ memory: true })
+  test('taken out of the composer before sending: nothing is left on the device; another write does not bring it', async () => {
+    const { files, held, convert } = setup()
+    await convert(quarterly())
+    // The message goes without it; the assistant writes files of its own, one under /attachments.
+    await files.write('/attachments/notes.md', 'something else', { mimeType: 'text/markdown' })
+    await files.write('/reports/a.md', 'a report')
+    assert.deepEqual(await paths(files), ['/attachments/notes.md', '/reports/a.md'])
+    assert.equal(held.size, 1, 'in memory only')
+  })
+  test('only a write under /attachments with the very text is the signal', async () => {
+    const { files, convert } = setup()
+    const out = await convert(quarterly())
+    await files.write(`/reports/${out.name}`, out.text)
+    await files.write(`/attachments/${out.name}`, `${out.text} `)
+    assert.equal((await paths(files)).includes('/attachments/Q3_report.pdf'), false)
+    // And without the listener (the chat is closed), nothing is kept either.
+    const other = setup()
+    other.stop()
+    await send(other.files, await other.convert(quarterly()))
+    assert.deepEqual(await paths(other.files), ['/attachments/Q3_report.md'])
+  })
+  test('a long PDF: its beginning (and where the rest is) in the message; whole in the workspace once sent', async () => {
+    const { files, convert } = setup()
     const lines = Array.from({ length: 30 }, (_, i) => `Line ${i} ${'word '.repeat(12)}`)
     const pages = Array.from({ length: 40 }, () => lines)
-    const convert = createAttachConverter({ files, pdfWorker, t })
     const out = await convert(file(makePdf(pages), 'book.pdf', 'application/pdf'))
     assert.equal(out.name, 'book.excerpt.md')
     assert.match(out.text, /^\[This is the beginning of a long document/)
     assert.match(out.text, /\/attachments\/book\.md/)
     assert.ok(out.text.length < FILE_LIMITS.maxInlineChars + 600)
+    assert.deepEqual(await paths(files), [])
+    await send(files, out)
+    assert.deepEqual(await paths(files), [
+      '/attachments/book.excerpt.md',
+      '/attachments/book.md',
+      '/attachments/book.pdf',
+    ])
     const whole = await files.read('/attachments/book.md')
     assert.ok(whole && whole.content.length > FILE_LIMITS.maxInlineChars)
   })
-  test('a scanned PDF (no text layer) is said in words, and nothing is attached', async () => {
-    const files = new Workspace({ memory: true })
-    const convert = createAttachConverter({ files, pdfWorker, t })
+  test('a scanned PDF (no text layer) is said in words, and nothing is attached or held', async () => {
+    const { held, convert } = setup()
     await assert.rejects(convert(file(makePdf([[]]), 'scan.pdf', 'application/pdf')), (err) => {
       assert.ok(err instanceof AttachError)
       assert.equal(err.message, en['pdf.scanned'])
       return true
     })
+    assert.equal(held.size, 0)
   })
   test('a file that is not a PDF at all, and a worker that stops: one sentence, not a parser error', async () => {
-    const files = new Workspace({ memory: true })
-    const convert = createAttachConverter({ files, pdfWorker, t })
+    const { held, convert } = setup()
     await assert.rejects(
       convert(file(new TextEncoder().encode('<html>'), 'fake.pdf', 'application/pdf')),
       { message: en['pdf.failed'] },
     )
     const broken = createAttachConverter({
-      files,
+      held,
       t,
       pdfWorker: inlineWorker<PdfRequest, PdfResult>(() => Promise.reject(new Error('wasm'))),
     })
     await assert.rejects(broken(file(makePdf([['x']]), 'a.pdf', 'application/pdf')), {
       message: en['pdf.failed'],
     })
+    assert.equal(held.size, 0)
   })
-  test('a PDF the workspace cannot keep is said in words before anything is converted', async () => {
-    const files = new Workspace({ memory: true, maxFileBytes: 10 })
-    const log = { made: 0, terminated: 0 }
-    const convert = createAttachConverter({
-      files,
-      t,
-      pdfWorker: inlineWorker<PdfRequest, PdfResult>(convertPdfBytes, log),
+  test('a sent PDF the workspace cannot keep is reported (the size cap); the message went', async () => {
+    const { files, convert } = setup({ memory: true, maxFileBytes: 200 })
+    const failures: WriteFailure[] = []
+    files.onWriteFailure((f) => failures.push(f))
+    const out = await convert(quarterly())
+    await send(files, out)
+    assert.deepEqual(failures, [{ path: '/attachments/Q3_report.pdf', problem: 'too-large' }])
+    assert.deepEqual(await paths(files), ['/attachments/Q3_report.md'])
+  })
+  test('what is held for drafts is bounded: the oldest is forgotten', () => {
+    const held = new HeldAttachments()
+    const entry = (n: number, bytes = 1) => ({
+      text: `text ${n}`,
+      pdf: { path: `/attachments/${n}.pdf`, bytes: new Uint8Array(bytes) },
     })
-    await assert.rejects(convert(file(makePdf([['x']]), 'a.pdf', 'application/pdf')), {
-      message: 'a.pdf is larger than 10 MB, so it was not added.',
-    })
-    assert.equal(log.made, 0)
+    for (let n = 0; n < HELD_LIMITS.entries + 3; n++) held.hold(entry(n))
+    assert.equal(held.size, HELD_LIMITS.entries)
+    assert.equal(held.take('text 0'), undefined)
+    assert.ok(held.take(`text ${HELD_LIMITS.entries + 2}`))
+    const big = new HeldAttachments()
+    big.hold(entry(1, HELD_LIMITS.bytes - 10))
+    big.hold(entry(2, 20))
+    assert.equal(big.size, 1)
+    assert.ok(big.take('text 2'), 'the newest stays, whatever its size')
   })
   test('an image or another file the chat model cannot read: said in words (the composer asks only then)', async () => {
-    const convert = createAttachConverter({ files: new Workspace({ memory: true }), pdfWorker, t })
+    const convert = createAttachConverter({ held: new HeldAttachments(), pdfWorker, t })
     await assert.rejects(convert(file(new Uint8Array([1]), 'a.png', 'image/png')), {
       message: en['att.noImages'],
     })

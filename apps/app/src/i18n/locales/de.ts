@@ -90,6 +90,7 @@ const de: Catalog = {
   'chat.settings': 'Einstellungen',
   'chat.provider': 'Anbieter',
   'files.add': 'Dateien hinzufügen',
+  'files.downloadAll': 'Alle herunterladen (.zip)',
   'files.clear': 'Alle Dateien löschen',
   'files.clearConfirm':
     'Alle Dateien von diesem Gerät löschen? Das lässt sich nicht rückgängig machen.',
@@ -99,6 +100,9 @@ const de: Catalog = {
   'files.quota':
     'In diesem Browser ist kein Platz mehr für {name}. Löschen Sie einige Dateien und versuchen Sie es erneut.',
   'files.failed': '{name} konnte nicht gespeichert werden.',
+  'files.zipTooLarge':
+    'Die Dateien sind zusammen größer als {mb} MB: zu viel für ein Archiv in diesem Browser. Laden Sie sie einzeln herunter.',
+  'files.zipFailed': 'Das Archiv konnte nicht erstellt werden.',
   'pdf.scanned':
     'Dieses PDF ist ein Scan: Es enthält Bilder von Seiten ohne Text, daher gibt es nichts zu lesen. Texterkennung ist hier nicht verfügbar.',
   'pdf.failed':
@@ -287,6 +291,13 @@ const de: Catalog = {
   'awr.fileLines': 'Zeilen: {count}',
   'awr.htmlSourceNote': 'als Text angezeigt, nichts wird ausgeführt',
   'awr.htmlFrameTitle': 'Vom Assistenten geschriebenes HTML',
+  'awr.htmlSandboxed': 'isoliert',
+  'awr.htmlNoNetwork': 'kein Netzwerk',
+  'awr.htmlScriptsOff': 'Skripte aus',
+  'awr.htmlLinkedFiles': 'verknüpfte Dateien werden nicht geladen: {names}',
+  'awr.htmlTooLarge': 'Diese Seite ist zu groß für die Vorschau. Sie wird als Quelltext angezeigt.',
+  'awr.htmlTaller': 'Vorschau höher machen',
+  'awr.htmlShorter': 'Vorschau niedriger machen',
   'awr.usageMedia': 'Erstellte Bilder: {count}',
 }
 
