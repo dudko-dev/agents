@@ -1,3 +1,10 @@
+# 0.0.32 / 2026-11-28
+
+### :tada: Enhancements
+- Needs `@dudko.dev/agent-web` 0.0.44 or later (peer `>=0.0.44`)
+- Several tabs: `useAgent` gets `remote` (a run of this conversation followed from another tab), `sessionBusy`, `sendRemote()` / `stopRemote()` (`send()` / `stop()` stay local); the chat shows "running in another tab" and marks a message that came from one. `useCredentials`, `useVirtualFiles`, `useChatHistory` and the notebook follow other tabs' changes; two tabs' saves of one chat are merged (`ChatHistoryStore.putMerged`). Labels `remoteRunning`, `remoteWaitingConsent`, `remoteGone`, `sessionBusy`, `fromAnotherTab`
+- A sent message shows at once, before the run has the session (`AgentUiState.submitted`)
+
 # 0.0.31 / 2026-11-27
 
 ### :tada: Enhancements
