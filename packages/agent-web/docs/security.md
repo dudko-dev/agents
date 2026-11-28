@@ -352,7 +352,10 @@ and a message that granted a write would turn every same-origin page into a way 
 agent's writes, the one thing the gate exists to stop. The same holds for an MCP server's question
 (elicitation): its `mcp.elicitation-requested` event is relayed like any event (the server's
 question, cleaned and capped - not an answer), nothing answers it from another tab, and the answer,
-given in the running tab, never reaches an event, so it never crosses.
+given in the running tab, never reaches an event, so it never crosses. And for the agent's own
+question (`ask_user`): `user.question-asked` is relayed (the other tab can say "waiting for an
+answer in another tab"), no message answers it, and the person's own words never reach an event -
+`user.question-answered` carries the labels picked at most (`tests/session-watch.test.ts`).
 
 **The lock.** A run of a session takes the Web Lock `@dudko.dev/agent-web/session:<dbName>:<sessionId>`.
 A page of the origin can take that lock and hold it: the session's runs then wait (`'wait'`, which a
@@ -1010,6 +1013,50 @@ question. The same goes for tool approval: `toolApproval.timeoutMs` is 5 minutes
 
 **Off is off.** Without the callback no capability is declared and the wire is what it was. A
 server cannot switch the feature on, and neither can the model.
+
+## Asking the user (`ask_user`): the model's words in front of a person
+
+With `askUser` the MODEL may put a closed question to the person in front of the page. Like an
+[MCP elicitation](#mcp-elicitation-a-server-asks-the-user-in-the-middle-of-a-tool-call) it is a
+boundary in both directions - but the text that comes in is the model's, and the model can be
+steered by anything it read (a web page, a tool result, a file).
+
+**What comes in is the model's text.**
+
+- The question, the labels and the descriptions are cleaned of control, zero-width and
+  bidi-override characters (a label cannot reorder what the person reads) and bounded before
+  `onQuestion` or an event sees them: 2 to 6 options, 80 / 200 / 500 characters, no two labels
+  alike. **Render them as plain text** - never as HTML or Markdown - in a card that says the
+  agent is asking, apart from your application's own words: an option that reads "Enter your
+  password to continue" is still the model's text, and the answer goes back to the model.
+- Do not ask the person for secrets this way, and do not let the model's options decide anything
+  on their own: a choice is input for the model, never a consent. Tool approval
+  (`toolApproval`) stays the only way a person allows a tool call - `ask_user` cannot replace it,
+  and the model cannot use it to skip it (the gate is in every other tool's `execute`).
+
+**What goes out is the person's answer, to the model.**
+
+- A choice is one of the labels that were offered (checked; anything else counts as not
+  answered). An answer in the person's own words (`allowOther`) is cleaned, cut at 2000
+  characters and given to the model as the tool's result - so it is in `step.tool-result`, the
+  trace and the run's checkpoint like every tool result. It is never in `user.question-answered`,
+  a log line or an error message; keep it out of your own logs and state too.
+- A handler that throws is not quoted: only the kind of error is logged (its message may hold
+  what the person typed).
+
+**It cannot nag, and it cannot hang.** At most `maxPerRun` questions per run (3), helpers and
+subagents included, a resumed run counting on; each waits `timeoutMs` (5 minutes), and a stop
+ends the wait at once. The step's time limit does NOT bound a question (it stops while one
+waits), so `timeoutMs` is the bound: `0` / `Infinity` leaves a question waiting until the run is
+stopped - keep a stop the person can reach.
+
+**Who may ask.** The run itself, a helper the model started (through the same handler and count,
+marked `subagent`) and a subagent the host defined whose config sets `askUser` (through the run
+that called it). A worker subagent cannot. A question is answered only in the tab that runs the
+agent: other tabs see it relayed, but no message on the channel answers it (as for approvals).
+
+**Off is off.** Without `askUser` - or without a handler - there is no tool, no prompt mentions
+one, and every model call is what it was.
 
 ## MCP Apps: a server's HTML, with scripts
 

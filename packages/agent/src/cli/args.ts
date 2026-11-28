@@ -56,6 +56,8 @@ Optional env vars (see env.example for the full list):
   AGENT_TOOL_RULES            JSON: { "<tool or glob*>": "allow" | "ask" | "deny" } - beats the mode
   AGENT_MCP_ELICITATION       form lets an MCP server ask YOU something during a tool call (a form at the
                               prompt); all also accepts a link to open yourself; off (default): servers cannot ask
+  AGENT_ASK_USER              on lets the agent ask YOU a question with numbered choices instead of guessing
+                              (ask_user, at most 3 per task); off (default): it never asks
   AGENT_SKILLS_DIR            folder of <skill>/SKILL.md skills
   AGENT_LEARNING              on lets the agent write down lessons as skills (for this session)
   AGENT_LEARNING_DIR          keep them as <dir>/<name>/SKILL.md across sessions (needs AGENT_LEARNING=on)
@@ -105,6 +107,12 @@ With AGENT_MCP_ELICITATION, a question from an MCP server is shown as a quotatio
 ("| ..."): answer y to fill in its fields one by one (Enter takes a default or
 skips an optional field, /cancel dismisses), n to decline, anything else to
 cancel. What you type goes to that server only - not to the model.
+
+With AGENT_ASK_USER=on, a question of the agent is printed with numbered choices:
+type a number (several, e.g. 1 3, when it says so), your own answer when it
+allows one, or Enter to skip - the agent then goes on with its own judgment. Your
+own answer goes to the model; a question nobody answers within 5 minutes is
+closed with one line.
 `
 
 const FLAG_TO_ENV: Record<string, string> = {

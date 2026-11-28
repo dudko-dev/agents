@@ -17,6 +17,7 @@ import type {
 import { DirSkillStore } from '../learning.ts'
 import { mcpProtocolMode } from '../mcp-shared.ts'
 import { mcpSkillsSettingOf, type McpSkillsSetting } from '../mcp-skills.ts'
+import { parseAskUserMode } from './ask.ts'
 import { parseElicitationMode } from './elicit.ts'
 import type { ISandboxConfig } from '../sandbox.ts'
 import type { ISubagentsConfig } from '../subagent-dynamic-shared.ts'
@@ -117,6 +118,9 @@ export const loadConfig = (): ICliAgentConfig => {
     ...(parseElicitationMode(process.env.AGENT_MCP_ELICITATION) === 'all'
       ? { elicitation: { url: true } }
       : {}),
+    // AGENT_ASK_USER=on: the agent may ask YOU a question with numbered choices (ask_user). The
+    // handler is the REPL's (run.ts): without it there is no tool, whatever this says.
+    ...(parseAskUserMode(process.env.AGENT_ASK_USER) === 'on' ? { askUser: true } : {}),
     compaction: parseCompaction(),
     egress: parseEgress(),
     search: parseSearch(),

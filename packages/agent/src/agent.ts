@@ -37,9 +37,17 @@ import { createSearchTools } from './web-search.ts'
 import { createMedia } from './media.ts'
 import { createFindToolsTool, FIND_TOOLS_TOOL } from './tool-search.ts'
 import { accumulateUsage, normalizeUsage } from './utils.ts'
-import { wrapToolSet, type IToolWrapDeps } from './tool-wrap.ts'
+import { wrapTool, wrapToolSet, type IToolWrapDeps } from './tool-wrap.ts'
+import {
+  answerParkedAskUser,
+  askUserRouteOf,
+  countReplayedQuestion,
+  createAskUserTool,
+} from './ask-user.ts'
+import { ASK_USER_TOOL, resolveAskUser } from './ask-user-shared.ts'
 import type {
   AgentEvent,
+  AskUserHandler,
   EventHandler,
   IAgentConfig,
   IAgentRunOptions,
@@ -248,6 +256,32 @@ export const createAgent = async (
       builtIn: true,
     },
   )
+  // What config.askUser switches on (ask_user): a built-in - no consent gate, no tool-call budget,
+  // a cap of its own - whose answer the journal records and replays (a person is never asked twice
+  // for one call) and which may park the run. Only when somebody can answer: the host's handler,
+  // or (a subagent the host defined, run in-process) the run that called it.
+  const askUserSettings = resolveAskUser(config.askUser)
+  const askUserRoute = askUserSettings ? askUserRouteOf(config) : undefined
+  const askUserOwn = askUserSettings?.onQuestion
+    ? {
+        handler: askUserSettings.onQuestion as AskUserHandler,
+        settings: { timeoutMs: askUserSettings.timeoutMs, maxPerRun: askUserSettings.maxPerRun },
+      }
+    : undefined
+  const askUserChannel = askUserRoute ?? askUserOwn
+  if (askUserChannel) {
+    builtinTools[ASK_USER_TOOL] = wrapTool(
+      ASK_USER_TOOL,
+      createAskUserTool(askUserChannel.settings),
+      wrapDeps,
+      {
+        builtIn: true,
+        journaled: true,
+        replayed: countReplayedQuestion,
+        deferredAnswer: answerParkedAskUser,
+      },
+    )
+  }
   // What config.egress switches on (web_fetch). A tool of the same name in config.tools wins.
   const egressTools = createEgressTools(config.egress)
   // What config.sandbox switches on (run_js). Off = nothing is created: no tool, no engine, no worker.
@@ -573,6 +607,14 @@ export const createAgent = async (
     ...(mcpSkillConsent ? { mcpSkillConsent } : {}),
     ...(media ? { media } : {}),
     ...(lease ? { lease } : {}),
+    ...(askUserChannel
+      ? {
+          askUser: {
+            ...(askUserOwn ? { own: askUserOwn } : {}),
+            ...(askUserRoute ? { route: askUserRoute } : {}),
+          },
+        }
+      : {}),
   }
   // Only between runs (here, a refresh, a reconnect): a run keeps the text it started with.
   const syncMcpInstructions = (text: string): void => {

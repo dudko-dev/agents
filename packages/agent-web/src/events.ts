@@ -15,6 +15,7 @@ import type { McpSkillConsentView } from './mcp/skills.js'
 import type { PipelineEvent } from './pipeline/engine.js'
 import type { SessionHolder } from './sync/session.js'
 import type { ToolApprovalApp } from './tools/approval.js'
+import type { AskUserEvent } from './tools/ask-user-shared.js'
 
 export type ReplanMode = 'continue' | 'revise' | 'finish'
 export type Phase = 'plan' | 'execute' | 'replan' | 'synthesize'
@@ -205,6 +206,18 @@ type AgentEventBody =
       reason?: string
       automatic: boolean
     }
+  /**
+   * The model asked the person a question (`ask_user`, `config.askUser`): `onQuestion` is being
+   * called. `question` and the options are the MODEL's text, cleaned - show them as plain text.
+   * `subagent`: a helper or a subagent of the run asks. Followed by `user.question-answered` with
+   * the same id - unless the run parked on it (the Node package only).
+   *
+   * `user.question-answered`: how it ended - `action` 'choice' (with the labels picked in
+   * `choice`), 'other' (the person's own words: they go to the model as the tool's result and
+   * NEVER into an event), 'declined', 'timeout' or 'stopped'. `automatic`: nobody decided (a time
+   * limit, a stop, a failed handler - `reason` - or an answer that did not fit the question).
+   */
+  | AskUserEvent<IPlanStep>
   /**
    * An MCP server asked the user for input during a tool call (the connection's `onElicitation`
    * is being called). `message`, `requestedSchema` and `url` are the SERVER's text: cleaned and

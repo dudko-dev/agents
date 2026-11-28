@@ -50,6 +50,11 @@ export interface PlannerPromptContext {
   sandbox?: string
   /** Set while `spawn_subagent` is callable (`subagents.dynamic`): when a helper is worth a step. */
   subagents?: string
+  /**
+   * Set while `ask_user` is callable (`config.askUser`): when a step may ask the user - the one
+   * exception to "never plan a step that asks the user something".
+   */
+  askUser?: string
   /** Set when `config.executorTiers` is on: the planner rates every step's complexity. */
   tiers?: boolean
 }
@@ -77,6 +82,8 @@ export interface ExecutorPromptContext {
   sandbox?: string
   /** Set while `spawn_subagent` is callable (`subagents.dynamic`): when to hand work to a helper. */
   subagents?: string
+  /** Set while `ask_user` is callable (`config.askUser`): when to ask the user, and how. */
+  askUser?: string
   /** See `PlannerPromptContext.attachments`: this message carries no file, an earlier one did. */
   attachments?: string
 }
@@ -305,6 +312,7 @@ export const defaultPrompts: Prompts = {
       (ctx.searchMode ? PLANNER_SEARCH : '') +
       (ctx.sandbox ? `\n${ctx.sandbox}` : '') +
       section('HELPERS', ctx.subagents) +
+      section('ASKING THE USER', ctx.askUser) +
       section('SKILLS', ctx.skills) +
       `\n\nTOOLS:\n${ctx.toolCatalog}`,
     prompt: `GOAL: ${ctx.goal}${noteLine(ctx.attachments)}${historyBlock(ctx.history)}${stateBlock(ctx.state)}`,
@@ -317,6 +325,7 @@ export const defaultPrompts: Prompts = {
       (ctx.learning ? executorLearning(ctx.learning.fetch) : '') +
       (ctx.sandbox ? `\n- ${ctx.sandbox}` : '') +
       section('HELPERS', ctx.subagents) +
+      section('ASKING THE USER', ctx.askUser) +
       section('SKILLS', ctx.skills) +
       section('ACTIVE SKILL INSTRUCTIONS', ctx.activeSkills),
     prompt: [
