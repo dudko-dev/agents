@@ -1,3 +1,10 @@
+# 0.0.54 / 2026-11-28
+
+### :bug: Fixes
+- A model that reasons without being asked to (Gemini 2.5+, GPT-5 and others, with no `thinking` in the config) is no longer cut off by a default output cap: once a stage's call reports reasoning tokens, that stage has no default cap for this agent, and a plan, a replanner decision or a pipeline's route call the default cap cut off while the model reasoned is repeated once without it (a `retry` event says why; what the cut attempt cost is counted). An executor step is not repeated. A cap you set yourself stays
+- A run or a reconnect that arrives while the MCP tool list is being refreshed waits for the refresh and works on the new tools, instead of being refused with "Agent is refreshing tools; retry shortly"
+- The planner is told that only names from the skills list go in `skills`, never a tool's name
+
 # 0.0.53 / 2026-11-28
 
 ### :tada: Enhancements
