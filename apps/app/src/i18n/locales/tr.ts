@@ -69,6 +69,8 @@ const tr: Catalog = {
   'tiers.medium': 'Dengeli',
   'tiers.mediumHint': 'İşin çoğunu yapar.',
   'tiers.cheap': 'Hızlı',
+  'tiers.single':
+    'Sohbet her şey için {model} modelini kullanıyor. Sohbette “Otomatik” seçtiğinizde bu üçü yeniden geçerli olur.',
   'tiers.cheapHint': 'Basit adımlar, en düşük maliyetle.',
   'tiers.auto': 'Otomatik',
   'tiers.window': '{tokens} token bağlam',
@@ -99,6 +101,8 @@ const tr: Catalog = {
   'chat.try3': 'Bir daveti kibarca geri çevirmek için yazmama yardım et',
   'chat.settings': 'Ayarlar',
   'chat.provider': 'Sağlayıcı',
+  'chat.auto': 'Otomatik',
+  'chat.allModels': 'Tüm modeller…',
   'files.add': 'Dosya ekle',
   'files.downloadAll': 'Tümünü indir (.zip)',
   'files.clear': 'Tüm dosyaları sil',
@@ -150,6 +154,98 @@ const tr: Catalog = {
     'Anahtarlarınızı, sohbetlerinizi, model listelerinizi ve ayarlarınızı bu tarayıcıdan, uygulamanın çevrimdışı kopyasıyla birlikte kaldırır. Sağlayıcılar bunlardan hiçbirini saklamaz.',
   'set.deleteAllConfirm':
     'Anahtarlarınız, sohbetleriniz, model listeleriniz ve ayarlarınız bu cihazdan silinsin mi? Bu işlem geri alınamaz.',
+  // ── skills and MCP servers ──
+  'set.tabApp': 'Uygulama ve veriler',
+  'common.cancel': 'İptal',
+  'sk.title': 'Beceriler',
+  'sk.lead':
+    'Beceri, bir görev türü için bir talimat kümesidir. Asistan her becerinin açıklamasını görür ve gerisini yalnızca bir görev gerektirdiğinde okur.',
+  'sk.dataNote':
+    'Bir becerideki her şey metindir. Uygulama ondan hiçbir şey çalıştırmaz: asistan dosyalarını okuyabilir ve kodu yalnızca kendi korumalı alanında, size sorduktan sonra çalıştırır. Eklediğiniz bir beceri sizin sorumluluğunuzdadır.',
+  'sk.builtin': 'Yerleşik',
+  'sk.yours': 'Becerileriniz',
+  'sk.none': 'Henüz hiç beceri eklemediniz.',
+  'sk.add': 'Beceri ekle',
+  'sk.addHint':
+    'Bir Markdown dosyası (.md) ya da bir veya daha fazla beceri klasörü içeren (her birinde SKILL.md olan) bir .zip veya .skill arşivi.',
+  'sk.use': '{name} becerisini kullan',
+  'sk.view': 'Görüntüle',
+  'sk.delete': 'Sil',
+  'sk.deleteConfirm': '{name} becerisi bu cihazdan silinsin mi?',
+  'sk.files': 'Dosyalar: {count}',
+  'sk.skipped': 'Dışarıda bırakılan (metin değil): {count}',
+  'sk.reviewTitle': 'Becerilerinize ekleyin',
+  'sk.name': 'Ad',
+  'sk.description': 'Ne zaman kullanılır',
+  'sk.save': 'Ekle',
+  'sk.replace': 'Bu adla zaten sahip olduğunuz beceriyi değiştir',
+  'sk.err.type': 'Bir .md, .zip veya .skill dosyası seçin.',
+  'sk.err.archive': 'Bu dosya bir ZIP arşivi değil ya da bozuk.',
+  'sk.err.big':
+    'Arşiv çok büyük: çok fazla dosya, çok fazla bayt ya da boyutunun çok üstünde bir boyuta açılıyor.',
+  'sk.err.entry':
+    'Arşivde kullanılamayan bir girdi var: arşivin dışına çıkan bir yol, bir bağlantı ya da aynı ad iki kez.',
+  'sk.err.encrypted': 'Arşiv parola ile korunuyor. Parolayı kaldırıp yeniden deneyin.',
+  'sk.err.method':
+    'Arşiv, bu uygulamanın okuyamadığı bir sıkıştırma kullanıyor. Standart ZIP olarak kaydedin.',
+  'sk.err.noSkill': 'Arşivde SKILL.md bulunamadı.',
+  'sk.err.frontmatter':
+    'SKILL.md, --- satırları arasında bir ad ve bir açıklamayla başlayan bir metin olmalıdır.',
+  'sk.err.name':
+    'Ad, küçük Latin harfleri, rakamlar ve tek kısa çizgilerden oluşur, en fazla 64 karakter.',
+  'sk.err.description': 'Bir açıklama gerekli, en fazla 1024 karakter.',
+  'sk.err.size': 'Beceri çok büyük.',
+  'sk.err.builtin': 'Yerleşik bir beceri bu adı taşıyor. Başka bir ad seçin.',
+  'sk.err.limit': 'Uygulama daha fazla beceri saklamaz. Önce birini silin.',
+  'mcp.title': 'MCP sunucuları',
+  'mcp.lead':
+    'Kendi araç sunucularınızı bağlayın (Model Context Protocol, HTTP üzerinden). Asistan o zaman araçlarını çağırabilir ve gönderdiği şey o sunucuya gider. Eklediğiniz bir sunucu sizin sorumluluğunuzdadır.',
+  'mcp.empty': 'Henüz sunucu yok.',
+  'mcp.add': 'Sunucu ekle',
+  'mcp.url': 'Adres',
+  'mcp.name': 'Ad (isteğe bağlı)',
+  'mcp.auth': 'Yetkilendirme',
+  'mcp.authNone': 'Yok',
+  'mcp.authHeaders': 'Üstbilgiler',
+  'mcp.authOauth': 'Oturum aç (OAuth)',
+  'mcp.headerName': 'Üstbilgi adı',
+  'mcp.headerValue': 'Değer',
+  'mcp.headerAdd': 'Üstbilgi ekle',
+  'mcp.headersNote':
+    'Değerler şifrelenir ve anahtarlarınız gibi bu cihazda saklanır. Yalnızca bu sunucuya gönderilir.',
+  'mcp.oauthNote':
+    'Sunucunun oturum açma sayfasına gönderilecek ve buraya geri getirileceksiniz. Oturum bu cihazda şifreli olarak saklanır.',
+  'mcp.connecting': 'Bağlanıyor…',
+  'mcp.needsAuth': 'Oturum açmak gerekiyor',
+  'mcp.notConnected': 'Bağlı değil',
+  'mcp.use': '{name} sunucusunu kullan',
+  'mcp.reconnect': 'Yeniden bağlan',
+  'mcp.remove': 'Kaldır',
+  'mcp.removeConfirm': '{name}, üstbilgileri ve oturumuyla birlikte bu cihazdan kaldırılsın mı?',
+  'mcp.signIn': 'Oturum aç',
+  'mcp.signOut': 'Oturumu kapat',
+  'mcp.tools': 'Araçlar: {count}',
+  'mcp.readOnly': 'salt okunur',
+  'mcp.toolsNote': 'Salt okunur olarak işaretlenmemiş bir araç, çalışmadan önce size sorar.',
+  'mcp.err.url':
+    'İçinde kullanıcı adı veya parola olmadan, https://example.com/mcp gibi bir web adresi girin.',
+  'mcp.err.insecure':
+    'Yalnızca https:// adresleri kullanılabilir (http:// yalnızca localhost için çalışır).',
+  'mcp.err.duplicate': 'Bu sunucu zaten listede.',
+  'mcp.err.header':
+    'Her üstbilginin tek satırda bir adı ve bir değeri olmalı. Bazı adları tarayıcı belirler ve kullanılamaz.',
+  'mcp.err.limit': 'Uygulama daha fazla sunucu saklamaz. Önce birini kaldırın.',
+  'mcp.err.noAnswer':
+    'Sunucudan yanıt yok. Ulaşılamıyor ya da {origin} adresinden gelen isteklere izin vermiyor (CORS ayarları bu adrese izin vermelidir).',
+  'mcp.err.corsHeaders':
+    'Bazı istekler yanıtsız kaldı. Sunucu ya da oturum açma sunucusu, CORS ayarlarında {origin} adresine ve istek üstbilgilerine izin vermelidir.',
+  'mcp.err.elsewhere': 'Sunucu uygulamayı başka bir adrese yönlendirdi ({host}). Bu izlenmez.',
+  'mcp.err.unauthorized':
+    'Sunucu isteği reddetti ({status}). Üstbilgileri denetleyin ya da oturum açmayı seçin.',
+  'mcp.err.status': 'Sunucu bir hatayla yanıt verdi ({status}).',
+  'mcp.err.timeout': 'Sunucu zamanında yanıt vermedi.',
+  'mcp.err.failed': 'Bağlanılamadı: bu, bir MCP sunucusu gibi yanıt vermiyor.',
+  'mcp.err.oauth': 'Oturum açma tamamlanmadı. Yeniden deneyin.',
   'pwa.install': 'Uygulamayı yükleyin',
   'pwa.installShort': 'Yükle',
   'pwa.iosHint': 'Yüklemek için Paylaş’a, ardından “Ana Ekrana Ekle”ye dokunun.',

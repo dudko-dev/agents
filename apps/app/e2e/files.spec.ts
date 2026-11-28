@@ -456,6 +456,7 @@ test('generate_image: the picked image model makes a picture WITHOUT a consent c
   await start(page)
   // Settings: the provider and the model, picked from the listing.
   await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('tab', { name: 'Images' }).click()
   await expect(page.getByTestId('image-provider')).toHaveValue('google')
   await expect(page.getByTestId('image-model').locator('option').first()).toHaveText(
     'Automatic: Nano Banana 2',
@@ -545,6 +546,7 @@ test('Delete everything on this device also removes the files', async ({ page })
     page.evaluate(async () => (await indexedDB.databases()).map((d) => d.name).sort())
   expect(await names()).toContain('agent-app-files')
   await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('tab', { name: 'App and data' }).click()
   await expect(page.getByText('are deleted with everything else')).toBeVisible()
   page.once('dialog', (d) => void d.accept())
   await page.getByRole('button', { name: 'Delete everything on this device' }).click()
@@ -615,3 +617,59 @@ for (const width of [320, 390]) {
     expect(await sidewaysScroll(page)).toBe(0)
   })
 }
+
+test('two files of one name: uploaded or attached, the second never replaces the first - and each message names ITS file', async ({
+  page,
+}) => {
+  const { calls } = await mockGemini(
+    page,
+    script(
+      () => ({ text: 'ok' }),
+      (c) => `Read: ${/Read the [a-z ]+/.exec(c.user)?.[0] ?? '?'}.`,
+    ),
+  )
+  await start(page)
+  await openFiles(page)
+  // Uploads: a different file under the same name is kept beside it; the same file is kept once.
+  await upload(page, 'notes.txt', 'text/plain', 'the first notes')
+  await expect(rows(page)).toHaveText(['/uploads/notes.txt'])
+  await upload(page, 'notes.txt', 'text/plain', 'other notes entirely')
+  await expect(rows(page)).toHaveText(['/uploads/notes-2.txt', '/uploads/notes.txt'])
+  await upload(page, 'notes.txt', 'text/plain', 'the first notes')
+  await upload(page, 'Notes.TXT', 'text/plain', 'a third text')
+  // Three files: the repeated one is there once; a name differing only by case got a number.
+  await expect(rows(page)).toHaveCount(3)
+  for (const path of ['/uploads/Notes-3.TXT', '/uploads/notes-2.txt', '/uploads/notes.txt'])
+    await expect(rows(page).filter({ hasText: path })).toHaveCount(1)
+  await preview(page, '/uploads/notes.txt')
+  await expect(page.locator('.awr-filepreview')).toContainText('the first notes')
+
+  // Attachments of two messages: the second's file gets a free name, and the model is told it.
+  const text = (s: string) => new TextEncoder().encode(s)
+  await attach(page, 'plan.md', 'text/markdown', text('# plan of the first message'))
+  await send(page, 'Read the first')
+  await expect(answer(page)).toHaveText('Read: Read the first.')
+  const before = calls.length
+  await attach(page, 'plan.md', 'text/markdown', text('# plan of the second message'))
+  await send(page, 'Read the second')
+  await expect(answer(page)).toHaveText('Read: Read the second.')
+  await expect(rows(page)).toContainText(['/attachments/plan-2.md', '/attachments/plan.md'])
+  const second = calls.slice(before).find((c) => c.stage === 'planner')!
+  // (The first message, in the history, still names its own: /attachments/plan.md.)
+  expect(second.user).toContain('(also saved as /attachments/plan-2.md)')
+  await preview(page, '/attachments/plan.md')
+  await expect(page.locator('.awr-filepreview')).toContainText('plan of the first message')
+  await preview(page, '/attachments/plan-2.md')
+  await expect(page.locator('.awr-filepreview')).toContainText('plan of the second message')
+  // The same file attached again is not kept twice, and is named where it is.
+  const again = calls.length
+  await attach(page, 'plan.md', 'text/markdown', text('# plan of the first message'))
+  await send(page, 'Read the first again')
+  await expect(answer(page)).toHaveText('Read: Read the first again.')
+  expect(calls.slice(again).find((c) => c.stage === 'planner')!.user).toContain(
+    '(also saved as /attachments/plan.md)',
+  )
+  await expect(
+    page.locator('.awr-filelist__path').filter({ hasText: '/attachments/plan' }),
+  ).toHaveCount(2)
+})

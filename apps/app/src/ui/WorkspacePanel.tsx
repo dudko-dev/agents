@@ -13,7 +13,11 @@ const TEXT_TYPE = /^text\/|json|xml|yaml|markdown|csv|javascript|typescript|svg/
 const TEXT_NAME =
   /\.(txt|md|markdown|json|jsonl|ndjson|csv|tsv|ya?ml|xml|html?|css|svg|m?[jt]sx?|py|sh|log|sql|toml|ini)$/i
 
-/** A file from the device into `/uploads`: text as text (so the agent reads it), the rest as bytes. */
+/**
+ * A file from the device into `/uploads`: text as text (so the agent reads it), the rest as bytes.
+ * Placed (`Workspace.place`): a file of that name with other content is never replaced - the
+ * newcomer is `name-2.ext`; the same file again is not kept twice.
+ */
 const storeUpload = async (files: Workspace, file: File): Promise<void> => {
   if (file.size > FILE_LIMITS.maxFileBytes)
     throw new Error(`${file.size} bytes; the limit is ${FILE_LIMITS.maxFileBytes}`)
@@ -21,11 +25,12 @@ const storeUpload = async (files: Workspace, file: File): Promise<void> => {
   if (TEXT_TYPE.test(file.type) || TEXT_NAME.test(file.name)) {
     const text = await file.text()
     if (!text.includes('\u0000')) {
-      await files.writeOwn(path, text, file.type ? { mimeType: file.type } : {})
+      await files.place(path, text, { own: true, ...(file.type ? { mimeType: file.type } : {}) })
       return
     }
   }
-  await files.writeOwn(path, new Uint8Array(await file.arrayBuffer()), {
+  await files.place(path, new Uint8Array(await file.arrayBuffer()), {
+    own: true,
     mimeType: file.type || 'application/octet-stream',
   })
 }

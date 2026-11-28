@@ -68,6 +68,8 @@ const da: Catalog = {
   'tiers.medium': 'Afbalanceret',
   'tiers.mediumHint': 'Laver det meste af arbejdet.',
   'tiers.cheap': 'Hurtig',
+  'tiers.single':
+    'Chatten bruger {model} til alt. Disse tre gælder igen, når du vælger “Automatisk” i chatten.',
   'tiers.cheapHint': 'Enkle trin til den laveste pris.',
   'tiers.auto': 'Automatisk',
   'tiers.window': '{tokens} tokens kontekst',
@@ -98,6 +100,8 @@ const da: Catalog = {
   'chat.try3': 'Hjælp mig med at skrive et høfligt afslag på en invitation',
   'chat.settings': 'Indstillinger',
   'chat.provider': 'Udbyder',
+  'chat.auto': 'Automatisk',
+  'chat.allModels': 'Alle modeller…',
   'files.add': 'Tilføj filer',
   'files.downloadAll': 'Hent alle (.zip)',
   'files.clear': 'Slet alle filer',
@@ -150,6 +154,98 @@ const da: Catalog = {
     'Fjerner dine nøgler, chats, modellister og indstillinger fra denne browser samt appens offlinekopi. Udbyderne gemmer intet af det.',
   'set.deleteAllConfirm':
     'Slet dine nøgler, chats, modellister og indstillinger fra denne enhed? Det kan ikke fortrydes.',
+  // ── skills and MCP servers ──
+  'set.tabApp': 'App og data',
+  'common.cancel': 'Annuller',
+  'sk.title': 'Færdigheder',
+  'sk.lead':
+    'En færdighed er et sæt instruktioner til en type opgave. Assistenten ser beskrivelsen af hver færdighed og læser resten, kun når en opgave har brug for det.',
+  'sk.dataNote':
+    'Alt i en færdighed er tekst. Appen kører intet fra den: assistenten kan læse dens filer og kører kun kode i sin egen sandkasse, efter at have spurgt dig. En færdighed, du tilføjer, er dit eget ansvar.',
+  'sk.builtin': 'Indbyggede',
+  'sk.yours': 'Dine færdigheder',
+  'sk.none': 'Du har ikke tilføjet nogen færdigheder endnu.',
+  'sk.add': 'Tilføj en færdighed',
+  'sk.addHint':
+    'En Markdown-fil (.md) eller et .zip- eller .skill-arkiv med en eller flere færdighedsmapper (hver med en SKILL.md).',
+  'sk.use': 'Brug færdigheden {name}',
+  'sk.view': 'Vis',
+  'sk.delete': 'Slet',
+  'sk.deleteConfirm': 'Slet færdigheden {name} fra denne enhed?',
+  'sk.files': 'Filer: {count}',
+  'sk.skipped': 'Udeladt (ikke tekst): {count}',
+  'sk.reviewTitle': 'Føj til dine færdigheder',
+  'sk.name': 'Navn',
+  'sk.description': 'Hvornår den bruges',
+  'sk.save': 'Tilføj',
+  'sk.replace': 'Erstat den færdighed, du allerede har med dette navn',
+  'sk.err.type': 'Vælg en .md-, .zip- eller .skill-fil.',
+  'sk.err.archive': 'Denne fil er ikke et ZIP-arkiv, eller den er beskadiget.',
+  'sk.err.big':
+    'Arkivet er for stort: for mange filer, for mange bytes, eller det pakkes ud til langt mere end sin størrelse.',
+  'sk.err.entry':
+    'Arkivet har en post, der ikke kan bruges: en sti uden for arkivet, et link eller det samme navn to gange.',
+  'sk.err.encrypted': 'Arkivet er beskyttet med en adgangskode. Fjern adgangskoden, og prøv igen.',
+  'sk.err.method':
+    'Arkivet bruger en komprimering, som denne app ikke kan læse. Gem det som en almindelig ZIP.',
+  'sk.err.noSkill': 'Der blev ikke fundet nogen SKILL.md i arkivet.',
+  'sk.err.frontmatter':
+    'SKILL.md skal være tekst, der begynder med et navn og en beskrivelse mellem ----linjer.',
+  'sk.err.name':
+    'Et navn består af små latinske bogstaver, cifre og enkelte bindestreger, op til 64 tegn.',
+  'sk.err.description': 'Der skal være en beskrivelse, op til 1024 tegn.',
+  'sk.err.size': 'Færdigheden er for stor.',
+  'sk.err.builtin': 'En indbygget færdighed har dette navn. Vælg et andet.',
+  'sk.err.limit': 'Appen gemmer ikke flere færdigheder. Slet en først.',
+  'mcp.title': 'MCP-servere',
+  'mcp.lead':
+    'Tilslut dine egne værktøjsservere (Model Context Protocol, over HTTP). Assistenten kan så kalde deres værktøjer, og det, den sender, går til den server. En server, du tilføjer, er dit eget ansvar.',
+  'mcp.empty': 'Ingen servere endnu.',
+  'mcp.add': 'Tilføj en server',
+  'mcp.url': 'Adresse',
+  'mcp.name': 'Navn (valgfrit)',
+  'mcp.auth': 'Godkendelse',
+  'mcp.authNone': 'Ingen',
+  'mcp.authHeaders': 'Headere',
+  'mcp.authOauth': 'Log ind (OAuth)',
+  'mcp.headerName': 'Headernavn',
+  'mcp.headerValue': 'Værdi',
+  'mcp.headerAdd': 'Tilføj en header',
+  'mcp.headersNote':
+    'Værdierne krypteres og gemmes på denne enhed, ligesom dine nøgler. De sendes kun til denne server.',
+  'mcp.oauthNote':
+    'Du sendes til serverens loginside og føres tilbage hertil. Loginnet gemmes krypteret på denne enhed.',
+  'mcp.connecting': 'Forbinder…',
+  'mcp.needsAuth': 'Login er nødvendigt',
+  'mcp.notConnected': 'Ikke forbundet',
+  'mcp.use': 'Brug serveren {name}',
+  'mcp.reconnect': 'Forbind igen',
+  'mcp.remove': 'Fjern',
+  'mcp.removeConfirm': 'Fjern {name} fra denne enhed sammen med dens headere og login?',
+  'mcp.signIn': 'Log ind',
+  'mcp.signOut': 'Log ud',
+  'mcp.tools': 'Værktøjer: {count}',
+  'mcp.readOnly': 'skrivebeskyttet',
+  'mcp.toolsNote':
+    'Et værktøj, der ikke er markeret som skrivebeskyttet, spørger dig, før det kører.',
+  'mcp.err.url':
+    'Indtast en webadresse som https://example.com/mcp, uden brugernavn eller adgangskode i den.',
+  'mcp.err.insecure': 'Kun https://-adresser kan bruges (http:// virker kun for localhost).',
+  'mcp.err.duplicate': 'Denne server er allerede på listen.',
+  'mcp.err.header':
+    'Hver header skal have et navn og en værdi på én linje. Nogle navne sættes af browseren og kan ikke bruges.',
+  'mcp.err.limit': 'Appen gemmer ikke flere servere. Fjern en først.',
+  'mcp.err.noAnswer':
+    'Intet svar fra serveren. Den kan ikke nås, eller den tillader ikke anmodninger fra {origin} (dens CORS-indstillinger skal tillade denne adresse).',
+  'mcp.err.corsHeaders':
+    'Nogle anmodninger fik intet svar. Serveren, eller dens loginserver, skal tillade {origin} og anmodningernes headere i sine CORS-indstillinger.',
+  'mcp.err.elsewhere': 'Serveren henviste appen til en anden adresse ({host}). Den følges ikke.',
+  'mcp.err.unauthorized':
+    'Serveren afviste anmodningen ({status}). Tjek headerne, eller vælg login.',
+  'mcp.err.status': 'Serveren svarede med en fejl ({status}).',
+  'mcp.err.timeout': 'Serveren svarede ikke i tide.',
+  'mcp.err.failed': 'Kunne ikke forbinde: dette svarer ikke som en MCP-server.',
+  'mcp.err.oauth': 'Loginnet blev ikke gennemført. Prøv igen.',
   'pwa.install': 'Installer appen',
   'pwa.installShort': 'Installer',
   'pwa.iosHint': 'Installér sådan: tryk på Del, og vælg "Føj til hjemmeskærm".',

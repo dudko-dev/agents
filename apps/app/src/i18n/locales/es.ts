@@ -72,6 +72,8 @@ const es: Catalog = {
   'tiers.medium': 'Equilibrado',
   'tiers.mediumHint': 'Hace la mayor parte del trabajo.',
   'tiers.cheap': 'Rápido',
+  'tiers.single':
+    'El chat usa {model} para todo. Estos tres vuelven a aplicarse cuando elijas «Automático» en el chat.',
   'tiers.cheapHint': 'Pasos sencillos, al menor coste.',
   'tiers.auto': 'Automático',
   'tiers.window': '{tokens} tokens de contexto',
@@ -106,6 +108,8 @@ const es: Catalog = {
   'chat.try3': 'Ayúdame a escribir una respuesta amable para rechazar una invitación',
   'chat.settings': 'Ajustes',
   'chat.provider': 'Proveedor',
+  'chat.auto': 'Automático',
+  'chat.allModels': 'Todos los modelos…',
   'files.add': 'Añadir archivos',
   'files.downloadAll': 'Descargar todo (.zip)',
   'files.clear': 'Borrar todos los archivos',
@@ -161,6 +165,100 @@ const es: Catalog = {
     'Quita de este navegador tus claves, chats, listas de modelos y ajustes, y la copia sin conexión de la aplicación. Los proveedores no guardan nada de ello.',
   'set.deleteAllConfirm':
     '¿Borrar tus claves, chats, listas de modelos y ajustes de este dispositivo? No se puede deshacer.',
+  // ── skills and MCP servers ──
+  'set.tabApp': 'Aplicación y datos',
+  'common.cancel': 'Cancelar',
+  'sk.title': 'Habilidades',
+  'sk.lead':
+    'Una habilidad es un conjunto de instrucciones para un tipo de tarea. El asistente ve la descripción de cada habilidad y lee el resto solo cuando una tarea lo necesita.',
+  'sk.dataNote':
+    'Todo en una habilidad es texto. La aplicación no ejecuta nada de ella: el asistente puede leer sus archivos y solo ejecuta código en su propio entorno aislado, después de preguntarte. Una habilidad que añades es responsabilidad tuya.',
+  'sk.builtin': 'Integradas',
+  'sk.yours': 'Tus habilidades',
+  'sk.none': 'Aún no has añadido ninguna habilidad.',
+  'sk.add': 'Añadir una habilidad',
+  'sk.addHint':
+    'Un archivo Markdown (.md), o un archivo .zip o .skill con una o varias carpetas de habilidades (cada una con un SKILL.md).',
+  'sk.use': 'Usar la habilidad {name}',
+  'sk.view': 'Ver',
+  'sk.delete': 'Eliminar',
+  'sk.deleteConfirm': '¿Eliminar la habilidad {name} de este dispositivo?',
+  'sk.files': 'Archivos: {count}',
+  'sk.skipped': 'Omitidos (no son texto): {count}',
+  'sk.reviewTitle': 'Añadir a tus habilidades',
+  'sk.name': 'Nombre',
+  'sk.description': 'Cuándo usarla',
+  'sk.save': 'Añadir',
+  'sk.replace': 'Reemplazar la habilidad que ya tienes con este nombre',
+  'sk.err.type': 'Elige un archivo .md, .zip o .skill.',
+  'sk.err.archive': 'Este archivo no es un archivo ZIP, o está dañado.',
+  'sk.err.big':
+    'El archivo comprimido es demasiado grande: demasiados archivos, demasiados bytes, o se descomprime en mucho más que su tamaño.',
+  'sk.err.entry':
+    'El archivo comprimido tiene una entrada que no se puede usar: una ruta fuera del archivo, un enlace o el mismo nombre dos veces.',
+  'sk.err.encrypted':
+    'El archivo comprimido está protegido con contraseña. Quítala e inténtalo de nuevo.',
+  'sk.err.method':
+    'El archivo usa una compresión que esta aplicación no sabe leer. Guárdalo como ZIP estándar.',
+  'sk.err.noSkill': 'No se encontró ningún SKILL.md en el archivo comprimido.',
+  'sk.err.frontmatter':
+    'SKILL.md debe ser texto que empiece con un nombre y una descripción entre líneas ---.',
+  'sk.err.name':
+    'Un nombre son letras latinas minúsculas, dígitos y guiones sueltos, hasta 64 caracteres.',
+  'sk.err.description': 'Hace falta una descripción, de hasta 1024 caracteres.',
+  'sk.err.size': 'La habilidad es demasiado grande.',
+  'sk.err.builtin': 'Una habilidad integrada tiene este nombre. Elige otro.',
+  'sk.err.limit': 'La aplicación no guarda más habilidades. Elimina una primero.',
+  'mcp.title': 'Servidores MCP',
+  'mcp.lead':
+    'Conecta tus propios servidores de herramientas (Model Context Protocol, por HTTP). El asistente podrá llamar a sus herramientas, y lo que envía va a ese servidor. Un servidor que añades es responsabilidad tuya.',
+  'mcp.empty': 'Aún no hay servidores.',
+  'mcp.add': 'Añadir un servidor',
+  'mcp.url': 'Dirección',
+  'mcp.name': 'Nombre (opcional)',
+  'mcp.auth': 'Autorización',
+  'mcp.authNone': 'Ninguna',
+  'mcp.authHeaders': 'Cabeceras',
+  'mcp.authOauth': 'Iniciar sesión (OAuth)',
+  'mcp.headerName': 'Nombre de la cabecera',
+  'mcp.headerValue': 'Valor',
+  'mcp.headerAdd': 'Añadir una cabecera',
+  'mcp.headersNote':
+    'Los valores se cifran y se guardan en este dispositivo, como tus claves. Solo se envían a este servidor.',
+  'mcp.oauthNote':
+    'Irás a la página de inicio de sesión del servidor y volverás aquí. La sesión se guarda cifrada en este dispositivo.',
+  'mcp.connecting': 'Conectando…',
+  'mcp.needsAuth': 'Hace falta iniciar sesión',
+  'mcp.notConnected': 'Sin conexión',
+  'mcp.use': 'Usar el servidor {name}',
+  'mcp.reconnect': 'Conectar de nuevo',
+  'mcp.remove': 'Quitar',
+  'mcp.removeConfirm': '¿Quitar {name} de este dispositivo, con sus cabeceras y su sesión?',
+  'mcp.signIn': 'Iniciar sesión',
+  'mcp.signOut': 'Cerrar sesión',
+  'mcp.tools': 'Herramientas: {count}',
+  'mcp.readOnly': 'solo lectura',
+  'mcp.toolsNote':
+    'Una herramienta que no está marcada como de solo lectura te pregunta antes de ejecutarse.',
+  'mcp.err.url':
+    'Escribe una dirección web como https://example.com/mcp, sin nombre de usuario ni contraseña en ella.',
+  'mcp.err.insecure':
+    'Solo se pueden usar direcciones https:// (http:// funciona solo para localhost).',
+  'mcp.err.duplicate': 'Este servidor ya está en la lista.',
+  'mcp.err.header':
+    'Cada cabecera necesita un nombre y un valor en una sola línea. Algunos nombres los pone el navegador y no se pueden usar.',
+  'mcp.err.limit': 'La aplicación no guarda más servidores. Quita uno primero.',
+  'mcp.err.noAnswer':
+    'El servidor no responde. No se puede alcanzar, o no permite solicitudes desde {origin} (su configuración CORS debe permitir esta dirección).',
+  'mcp.err.corsHeaders':
+    'Algunas solicitudes quedaron sin respuesta. El servidor, o su servidor de inicio de sesión, debe permitir {origin} y las cabeceras de las solicitudes en su configuración CORS.',
+  'mcp.err.elsewhere': 'El servidor dirigió la aplicación a otra dirección ({host}). No se sigue.',
+  'mcp.err.unauthorized':
+    'El servidor rechazó la solicitud ({status}). Revisa las cabeceras, o elige iniciar sesión.',
+  'mcp.err.status': 'El servidor respondió con un error ({status}).',
+  'mcp.err.timeout': 'El servidor no respondió a tiempo.',
+  'mcp.err.failed': 'No se pudo conectar: esto no responde como un servidor MCP.',
+  'mcp.err.oauth': 'El inicio de sesión no se completó. Inténtalo de nuevo.',
   'pwa.install': 'Instalar la aplicación',
   'pwa.installShort': 'Instalar',
   'pwa.iosHint': 'Para instalarla, toca Compartir y luego «Añadir a pantalla de inicio».',

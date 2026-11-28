@@ -204,7 +204,7 @@ test('Qwen and Kimi: the region is where the key goes - and only there; the tier
 
   // A chat through Kimi's China platform: every call goes to api.moonshot.cn with its key.
   await page.getByRole('button', { name: 'Start chatting' }).click()
-  await page.getByRole('button', { name: 'Qwen · qwen3.7-plus' }).click()
+  await page.getByRole('button', { name: 'Qwen · Auto' }).click()
   await page.getByRole('menuitemradio', { name: 'Kimi' }).click()
   await send(page, 'What is the capital of France?')
   await expect(answer(page)).toHaveText('Paris is the capital of France.')
