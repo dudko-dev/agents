@@ -12,7 +12,7 @@ const OG_IMAGE_ALT = 'dudko.dev agents: planning AI agents for Node and the brow
 // One site: the landing page (src/pages/index.astro), the documentation (Starlight, generated
 // from the packages' own Markdown by scripts/sync-docs.mjs) and the demo, which is built by
 // apps/demo and copied under /demo/ by scripts/assemble.mjs - with the pipeline editor, a second
-// page of that project, under /pipeline/.
+// page of that project, under /pipeline/ - and the app (apps/app), copied under /app/.
 export default defineConfig({
   site: SITE,
   trailingSlash: 'always',
@@ -61,6 +61,7 @@ export default defineConfig({
             { label: 'Pipeline editor', slug: 'docs/react/pipeline' },
           ],
         },
+        { label: 'App', link: '/app/', attrs: { 'data-astro-reload': '' } },
         { label: 'Live demo', link: '/demo/', attrs: { 'data-astro-reload': '' } },
         { label: 'Pipeline editor (live)', link: '/pipeline/', attrs: { 'data-astro-reload': '' } },
       ],

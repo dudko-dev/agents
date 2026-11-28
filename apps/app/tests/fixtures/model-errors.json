@@ -1,0 +1,399 @@
+{
+  "_note": "Error answers of model calls, in each provider's documented shape (status + body), transcribed from their API references and published error examples; ids and messages are placeholders, no key or account data.",
+  "unavailable": [
+    {
+      "provider": "google",
+      "case": "429 RESOURCE_EXHAUSTED, free tier without this model: limit 0 in the message",
+      "statusCode": 429,
+      "body": {
+        "error": {
+          "code": 429,
+          "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits.\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_input_token_count, limit: 0, model: gemini-3.1-pro\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 0, model: gemini-3.1-pro\nPlease retry in 38.2s.",
+          "status": "RESOURCE_EXHAUSTED",
+          "details": [
+            {
+              "@type": "type.googleapis.com/google.rpc.Help",
+              "links": [
+                {
+                  "description": "Learn more about Gemini API quotas",
+                  "url": "https://ai.google.dev/gemini-api/docs/rate-limits"
+                }
+              ]
+            },
+            {
+              "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+              "violations": [
+                {
+                  "quotaMetric": "generativelanguage.googleapis.com/generate_content_free_tier_input_token_count",
+                  "quotaId": "GenerateContentInputTokensPerModelPerMinute-FreeTier",
+                  "quotaDimensions": { "location": "global", "model": "gemini-3.1-pro" }
+                },
+                {
+                  "quotaMetric": "generativelanguage.googleapis.com/generate_content_free_tier_requests",
+                  "quotaId": "GenerateRequestsPerMinutePerProjectPerModel-FreeTier",
+                  "quotaDimensions": { "location": "global", "model": "gemini-3.1-pro" }
+                }
+              ]
+            },
+            { "@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": "38s" }
+          ]
+        }
+      }
+    },
+    {
+      "provider": "google",
+      "case": "429 RESOURCE_EXHAUSTED, quotaValue \"0\" in QuotaFailure",
+      "statusCode": 429,
+      "body": {
+        "error": {
+          "code": 429,
+          "message": "Resource has been exhausted (e.g. check quota).",
+          "status": "RESOURCE_EXHAUSTED",
+          "details": [
+            {
+              "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+              "violations": [
+                {
+                  "quotaMetric": "generativelanguage.googleapis.com/generate_content_free_tier_requests",
+                  "quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier",
+                  "quotaDimensions": { "location": "global", "model": "gemini-3.1-pro" },
+                  "quotaValue": "0"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "provider": "google",
+      "case": "403 PERMISSION_DENIED for the model",
+      "statusCode": 403,
+      "body": {
+        "error": {
+          "code": 403,
+          "message": "The caller does not have permission",
+          "status": "PERMISSION_DENIED"
+        }
+      }
+    },
+    {
+      "provider": "google",
+      "case": "404 NOT_FOUND: the model is not served for this key / version",
+      "statusCode": 404,
+      "body": {
+        "error": {
+          "code": 404,
+          "message": "models/gemini-3.1-pro-preview is not found for API version v1beta, or is not supported for generateContent. Call ListModels to see the list of available models and their supported methods.",
+          "status": "NOT_FOUND"
+        }
+      }
+    },
+    {
+      "provider": "openai",
+      "case": "404 model_not_found",
+      "statusCode": 404,
+      "body": {
+        "error": {
+          "message": "The model `gpt-6-astra` does not exist or you do not have access to it.",
+          "type": "invalid_request_error",
+          "param": null,
+          "code": "model_not_found"
+        }
+      }
+    },
+    {
+      "provider": "openai",
+      "case": "403 model_not_found: the project has no access to the model",
+      "statusCode": 403,
+      "body": {
+        "error": {
+          "message": "Project `proj_placeholder` does not have access to model `gpt-6-astra`",
+          "type": "invalid_request_error",
+          "param": null,
+          "code": "model_not_found"
+        }
+      }
+    },
+    {
+      "provider": "anthropic",
+      "case": "404 not_found_error",
+      "statusCode": 404,
+      "body": {
+        "type": "error",
+        "error": { "type": "not_found_error", "message": "model: claude-opus-5-5" },
+        "request_id": "req_placeholder"
+      }
+    },
+    {
+      "provider": "anthropic",
+      "case": "403 permission_error",
+      "statusCode": 403,
+      "body": {
+        "type": "error",
+        "error": {
+          "type": "permission_error",
+          "message": "Your API key does not have permission to use the specified resource."
+        }
+      }
+    },
+    {
+      "provider": "openrouter",
+      "case": "402: the account cannot pay for this (paid) model",
+      "statusCode": 402,
+      "body": {
+        "error": {
+          "message": "This request requires more credits, or fewer max_tokens. You requested up to 64000 tokens, but can only afford 1200. To increase, visit https://openrouter.ai/settings/credits and add more credits",
+          "code": 402
+        }
+      }
+    },
+    {
+      "provider": "openrouter",
+      "case": "404: no endpoint of the model serves this request",
+      "statusCode": 404,
+      "body": {
+        "error": {
+          "message": "No endpoints found that support tool use. To learn more about provider routing, visit: https://openrouter.ai/docs/provider-routing",
+          "code": 404
+        }
+      }
+    },
+    {
+      "provider": "openrouter",
+      "case": "403 for the model (no moderation metadata)",
+      "statusCode": 403,
+      "body": { "error": { "message": "This model is not available in your region.", "code": 403 } }
+    },
+    {
+      "provider": "cloudflare",
+      "case": "400 Workers AI: no such model (5007)",
+      "statusCode": 400,
+      "body": {
+        "success": false,
+        "errors": [{ "code": 5007, "message": "No such model @cf/placeholder/model or task" }]
+      }
+    },
+    {
+      "provider": "cloudflare",
+      "case": "404 for the model",
+      "statusCode": 404,
+      "body": { "error": { "message": "model not found", "type": "invalid_request_error" } }
+    }
+  ],
+  "other": [
+    {
+      "provider": "google",
+      "case": "429 RESOURCE_EXHAUSTED with a limit above zero: an ordinary rate limit",
+      "statusCode": 429,
+      "body": {
+        "error": {
+          "code": 429,
+          "message": "You exceeded your current quota, please check your plan and billing details.\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 10, model: gemini-3.8-flash\nPlease retry in 20s.",
+          "status": "RESOURCE_EXHAUSTED",
+          "details": [
+            {
+              "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+              "violations": [
+                {
+                  "quotaMetric": "generativelanguage.googleapis.com/generate_content_free_tier_requests",
+                  "quotaId": "GenerateRequestsPerMinutePerProjectPerModel-FreeTier",
+                  "quotaDimensions": { "location": "global", "model": "gemini-3.8-flash" },
+                  "quotaValue": "10"
+                }
+              ]
+            },
+            { "@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": "20s" }
+          ]
+        }
+      }
+    },
+    {
+      "provider": "google",
+      "case": "429 limit: 0.5 is not zero",
+      "statusCode": 429,
+      "body": {
+        "error": {
+          "code": 429,
+          "message": "Quota exceeded for metric: x, limit: 0.5, model: gemini-3.8-flash",
+          "status": "RESOURCE_EXHAUSTED"
+        }
+      }
+    },
+    {
+      "provider": "google",
+      "case": "400 API_KEY_INVALID: a wrong key",
+      "statusCode": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "API key not valid. Please pass a valid API key.",
+          "status": "INVALID_ARGUMENT",
+          "details": [
+            {
+              "@type": "type.googleapis.com/google.rpc.ErrorInfo",
+              "reason": "API_KEY_INVALID",
+              "domain": "googleapis.com"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "provider": "google",
+      "case": "403 PERMISSION_DENIED about the key / project (SERVICE_DISABLED), not the model",
+      "statusCode": 403,
+      "body": {
+        "error": {
+          "code": 403,
+          "message": "Generative Language API has not been used in project 0 before or it is disabled.",
+          "status": "PERMISSION_DENIED",
+          "details": [
+            {
+              "@type": "type.googleapis.com/google.rpc.ErrorInfo",
+              "reason": "SERVICE_DISABLED",
+              "domain": "googleapis.com"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "provider": "google",
+      "case": "503 UNAVAILABLE: overloaded",
+      "statusCode": 503,
+      "body": {
+        "error": { "code": 503, "message": "The model is overloaded.", "status": "UNAVAILABLE" }
+      }
+    },
+    {
+      "provider": "openai",
+      "case": "401 invalid_api_key",
+      "statusCode": 401,
+      "body": {
+        "error": {
+          "message": "Incorrect API key provided: sk-placeholder.",
+          "type": "invalid_request_error",
+          "param": null,
+          "code": "invalid_api_key"
+        }
+      }
+    },
+    {
+      "provider": "openai",
+      "case": "429 rate_limit_exceeded",
+      "statusCode": 429,
+      "body": {
+        "error": {
+          "message": "Rate limit reached for gpt-6-sol on tokens per min (TPM): Limit 30000, Used 29000, Requested 2000.",
+          "type": "tokens",
+          "param": null,
+          "code": "rate_limit_exceeded"
+        }
+      }
+    },
+    {
+      "provider": "openai",
+      "case": "429 insufficient_quota: the account, every model",
+      "statusCode": 429,
+      "body": {
+        "error": {
+          "message": "You exceeded your current quota, please check your plan and billing details.",
+          "type": "insufficient_quota",
+          "param": null,
+          "code": "insufficient_quota"
+        }
+      }
+    },
+    {
+      "provider": "openai",
+      "case": "403 unsupported_country_region_territory: the region, every model",
+      "statusCode": 403,
+      "body": {
+        "error": {
+          "code": "unsupported_country_region_territory",
+          "message": "Country, region, or territory not supported",
+          "param": null,
+          "type": "request_forbidden"
+        }
+      }
+    },
+    {
+      "provider": "anthropic",
+      "case": "401 authentication_error",
+      "statusCode": 401,
+      "body": {
+        "type": "error",
+        "error": { "type": "authentication_error", "message": "invalid x-api-key" }
+      }
+    },
+    {
+      "provider": "anthropic",
+      "case": "429 rate_limit_error",
+      "statusCode": 429,
+      "body": {
+        "type": "error",
+        "error": {
+          "type": "rate_limit_error",
+          "message": "Number of request tokens has exceeded your per-minute rate limit"
+        }
+      }
+    },
+    {
+      "provider": "anthropic",
+      "case": "529 overloaded_error",
+      "statusCode": 529,
+      "body": { "type": "error", "error": { "type": "overloaded_error", "message": "Overloaded" } }
+    },
+    {
+      "provider": "openrouter",
+      "case": "401 no auth credentials",
+      "statusCode": 401,
+      "body": { "error": { "message": "No auth credentials found", "code": 401 } }
+    },
+    {
+      "provider": "openrouter",
+      "case": "403 moderation: the input was flagged, not the model",
+      "statusCode": 403,
+      "body": {
+        "error": {
+          "message": "openai/gpt-6-sol requires moderation on OpenAI. Your input was flagged for \"harassment\".",
+          "code": 403,
+          "metadata": {
+            "reasons": ["harassment"],
+            "flagged_input": "...",
+            "provider_name": "OpenAI",
+            "model_slug": "openai/gpt-6-sol"
+          }
+        }
+      }
+    },
+    {
+      "provider": "openrouter",
+      "case": "429 rate limited",
+      "statusCode": 429,
+      "body": { "error": { "message": "Rate limit exceeded: free-models-per-day.", "code": 429 } }
+    },
+    {
+      "provider": "cloudflare",
+      "case": "401 bad token",
+      "statusCode": 401,
+      "body": { "success": false, "errors": [{ "code": 10000, "message": "Authentication error" }] }
+    },
+    {
+      "provider": "cloudflare",
+      "case": "403 token without the Workers AI permission: the key, every model",
+      "statusCode": 403,
+      "body": { "success": false, "errors": [{ "code": 10000, "message": "Authentication error" }] }
+    },
+    {
+      "provider": "cloudflare",
+      "case": "429 rate limited",
+      "statusCode": 429,
+      "body": {
+        "success": false,
+        "errors": [{ "code": 3040, "message": "Capacity temporarily exceeded" }]
+      }
+    }
+  ]
+}

@@ -2,6 +2,7 @@
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Strict-Transport-Security: max-age=31536000
+  X-Frame-Options: DENY
 
 /_astro/*
   Cache-Control: public, max-age=31536000, immutable
@@ -17,3 +18,23 @@
 /oauth/client.json
   Content-Type: application/json
   Cache-Control: public, max-age=300
+
+# The app (/app/, apps/app): everything it loads is its own (scripts, styles, the workers, the
+# WebAssembly of SQLite and QuickJS - compiled, hence 'wasm-unsafe-eval'), and it talks to the
+# model providers only. apps/app/playwright.site.config.ts runs the whole browser suite against the
+# built site served with these headers and fails on any CSP violation.
+/app/*
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://generativelanguage.googleapis.com https://api.anthropic.com https://api.openai.com https://openrouter.ai https://gateway.ai.cloudflare.com; frame-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'
+
+# The app's hashed files never change. Its service worker and manifest are
+# re-checked on every load - a new build is a new worker - and the worker caches the app shell
+# itself (versioned by the build), so the HTML is not cached here either.
+/app/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/app/sw.js
+  Cache-Control: no-cache
+
+/app/manifest.webmanifest
+  Content-Type: application/manifest+json
+  Cache-Control: no-cache

@@ -1,0 +1,183 @@
+import { createHash } from 'node:crypto'
+import { fileURLToPath } from 'node:url'
+import react from '@vitejs/plugin-react'
+import { defineConfig, type Plugin, type Rolldown } from 'vite'
+import { buildManifest } from './src/pwa/manifest.ts'
+import type { ShellPlan } from './src/pwa/sw-core.ts'
+
+const at = (p: string) => fileURLToPath(new URL(p, import.meta.url))
+
+// Served at https://agent.dudko.dev/app/ (apps/site/scripts/assemble.mjs copies `dist` there).
+const base = (process.env.APP_BASE ?? '/app/').replace(/\/*$/, '/')
+
+/**
+ * What the two Web Workers (run_sql's SQLite, run_js's QuickJS) need to start, by file name - read
+ * from their own builds, which Vite runs before the page's bundle is written - so the service
+ * worker can precache them: a tab left open across a deploy, or offline, can still start them.
+ */
+const WORKER_FILES = new Set<string>()
+/** Worker builds of their own that nothing starts (SQLite's Worker1): left out of the page's bundle. */
+const DEAD_WORKER_ENTRIES = new Set<string>()
+
+/**
+ * Files of the worker builds that nothing loads, left out of `dist`:
+ * - QuickJS's debug and asyncify variants (the core runs RELEASE_SYNC only; `quickjs-emscripten`
+ *   imports all four variant packages, each with its own WebAssembly);
+ * - SQLite's Worker1 API and OPFS proxy (the app opens one in-memory database in its own worker;
+ *   OPFS would also need cross-origin isolation, which the site does not have).
+ * The e2e runs of run_js and run_sql start both workers from this `dist`.
+ */
+const DEAD_WORKER_MODULES = [
+  /@jitl\/quickjs-wasmfile-(debug-sync|debug-asyncify|release-asyncify)\//,
+  /quickjs-emscripten-core\/dist\/module-asyncify-/,
+  /@sqlite\.org\/sqlite-wasm\/dist\/sqlite3-(worker1|opfs-async-proxy)\./,
+]
+
+const workerFiles = (): Plugin => ({
+  name: 'app-worker-files',
+  generateBundle(_options, bundle: Rolldown.OutputBundle) {
+    const dead = (id: string | null | undefined) =>
+      !!id && DEAD_WORKER_MODULES.some((r) => r.test(id))
+    const deadNames = new Set<string>()
+    for (const f of Object.values(bundle)) {
+      // A worker build's own entry stays (Vite emits it); what a build only carries along goes.
+      if (f.type === 'chunk' && !f.isEntry && dead(f.facadeModuleId)) {
+        deadNames.add(f.fileName)
+        for (const a of f.viteMetadata?.importedAssets ?? []) deadNames.add(a)
+      }
+      if (f.type === 'asset' && f.originalFileNames.some(dead)) deadNames.add(f.fileName)
+      // SQLite's Worker1 script, as its parent build carries it (an asset without an original name).
+      if (f.type === 'asset' && /^assets\/sqlite3-worker1-[\w-]+\.js$/.test(f.fileName))
+        deadNames.add(f.fileName)
+    }
+    for (const name of deadNames) delete bundle[name]
+    for (const f of Object.values(bundle))
+      if (f.type === 'chunk' && f.isEntry && dead(f.facadeModuleId))
+        DEAD_WORKER_ENTRIES.add(f.fileName)
+    // What is left of each worker: the entry, what it imports, the lazily loaded parts of the one
+    // QuickJS variant, and the WebAssembly they reference.
+    for (const f of Object.values(bundle)) {
+      if (f.type === 'chunk' && !DEAD_WORKER_ENTRIES.has(f.fileName)) {
+        WORKER_FILES.add(f.fileName)
+        for (const a of f.viteMetadata?.importedAssets ?? [])
+          if (a.endsWith('.wasm') && bundle[a]) WORKER_FILES.add(a)
+      }
+    }
+  },
+})
+
+/**
+ * The PWA: `manifest.webmanifest` from the typed manifest (src/pwa/manifest.ts), and the service
+ * worker `sw.js` (src/pwa/sw.ts) built as a chunk of its own, then given the build's plan - its
+ * version (a hash of every file name, which carry content hashes, and of the page) and the app
+ * shell to cache on install: the page, its entry scripts and styles, the icons, and the files the
+ * two workers need (`workerFiles`). Provider SDKs and the UI language's chunk are cached when
+ * first used instead.
+ */
+const appShell = (): Plugin => ({
+  name: 'app-shell',
+  enforce: 'post',
+  apply: 'build',
+  buildStart() {
+    this.emitFile({ type: 'chunk', id: at('src/pwa/sw.ts'), fileName: 'sw.js' })
+  },
+  generateBundle(_options, bundle: Rolldown.OutputBundle) {
+    for (const name of DEAD_WORKER_ENTRIES) delete bundle[name]
+    const manifest = JSON.stringify(buildManifest(base), null, 2)
+    this.emitFile({ type: 'asset', fileName: 'manifest.webmanifest', source: manifest })
+
+    const chunks = Object.values(bundle).filter(
+      (f): f is Rolldown.OutputChunk => f.type === 'chunk',
+    )
+    const sw = chunks.find((c) => c.fileName === 'sw.js')
+    if (!sw) throw new Error('app-shell: sw.js was not built')
+    if (/^\s*(import|export)\b/m.test(sw.code) || /\bimport\(/.test(sw.code)) {
+      throw new Error('app-shell: sw.js must be one classic script, with no import or export')
+    }
+
+    // The entry page's scripts and styles, followed through their static imports.
+    const shell = new Set<string>()
+    const add = (chunk: Rolldown.OutputChunk) => {
+      if (shell.has(chunk.fileName)) return
+      shell.add(chunk.fileName)
+      for (const css of chunk.viteMetadata?.importedCss ?? []) shell.add(css)
+      for (const name of chunk.imports) {
+        const next = bundle[name]
+        if (next?.type === 'chunk') add(next)
+      }
+    }
+    for (const c of chunks) if (c.isEntry && c !== sw) add(c)
+    // The workers' files (`workerFiles`), as they are in this bundle. Languages are not here:
+    // English is in the entry, and the one chunk a person's language needs is cached on its first
+    // load (`/assets/` is cache-first), not all 32 on every install.
+    // The chat route (core, AI SDK, zod, the React package's chat): lazy, but precached - a
+    // returning person opens the app on the chat, offline too.
+    for (const c of chunks) if (c.facadeModuleId?.endsWith('/src/ui/ChatRoute.tsx')) add(c)
+    for (const name of WORKER_FILES) if (bundle[name]) shell.add(name)
+
+    const html = bundle['index.html']
+    const names = Object.keys(bundle).sort()
+    const hash = createHash('sha256').update(names.join('\n'))
+    if (html?.type === 'asset') hash.update(String(html.source))
+    const plan: ShellPlan = {
+      version: hash.digest('hex').slice(0, 16),
+      scope: base,
+      precache: [
+        base,
+        `${base}manifest.webmanifest`,
+        `${base}favicon.svg`,
+        ...['icon-192.png', 'icon-512.png', 'icon-maskable-192.png', 'icon-maskable-512.png'].map(
+          (n) => `${base}icons/${n}`,
+        ),
+        ...[...shell].sort().map((f) => `${base}${f}`),
+      ],
+    }
+    if (!sw.code.includes('__APP_SHELL__')) throw new Error('app-shell: no __APP_SHELL__ in sw.js')
+    sw.code = sw.code.replaceAll('__APP_SHELL__', JSON.stringify(plan))
+  },
+})
+
+/** `vite dev` answers the manifest too (the build writes it as a file). */
+const devManifest = (): Plugin => ({
+  name: 'app-dev-manifest',
+  apply: 'serve',
+  configureServer(server) {
+    server.middlewares.use(`${base}manifest.webmanifest`, (_req, res) => {
+      res.setHeader('Content-Type', 'application/manifest+json')
+      res.end(JSON.stringify(buildManifest(base), null, 2))
+    })
+  },
+})
+
+export default defineConfig({
+  base,
+  build: {
+    outDir: 'dist',
+    emptyOutDir: true,
+    rollupOptions: {
+      input: { main: at('index.html') },
+      // The core imports the on-device runtime by name for local models, which the app does not
+      // offer: left out, or the build would carry WebLLM's 6 MB for nothing.
+      external: ['@mlc-ai/web-llm', '@browser-ai/web-llm'],
+    },
+  },
+  plugins: [react(), appShell(), devManifest()],
+  resolve: {
+    // The React package's dist sits outside this app: one copy of each (two Reacts break hooks).
+    dedupe: ['react', 'react-dom', '@dudko.dev/agent-web', 'ai', 'zod'],
+    alias: [
+      {
+        find: '@dudko.dev/agent-web-react/styles.css',
+        replacement: at('../../packages/agent-web-react/dist/styles.css'),
+      },
+      {
+        find: '@dudko.dev/agent-web-react',
+        replacement: at('../../packages/agent-web-react/dist/index.js'),
+      },
+    ],
+  },
+  // run_js's sandbox and run_sql's database are module Web Workers that import the core / SQLite.
+  worker: { format: 'es', plugins: () => [workerFiles()] },
+  // Both ship WebAssembly found next to their JS (`new URL(…, import.meta.url)`): not pre-bundled.
+  optimizeDeps: { exclude: ['quickjs-emscripten', '@sqlite.org/sqlite-wasm'] },
+})
