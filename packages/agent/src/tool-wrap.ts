@@ -81,11 +81,23 @@ const isAsyncGeneratorFunction = (fn: unknown): boolean =>
  * runs INSIDE execute, so it works for every tool (MCP, native, subagent,
  * built-in) and every call path. Idempotent.
  */
+export interface IToolWrapOptions {
+  // A built-in of the agent: no consent gate, no tool-call budget.
+  builtIn?: boolean
+  // A built-in whose result the journal records and replays all the same (ask_user: a person's
+  // answer is never asked for twice), and which may return deferResult().
+  journaled?: boolean
+  // Called when the journal answers a call without running it (a replay, a deferred call's answer).
+  replayed?: () => void
+  // Makes the result of a deferred call from the answer `answers` gives it (see IJournalToolHooks).
+  deferredAnswer?: (answer: unknown, itemId: string, input: unknown) => unknown | Promise<unknown>
+}
+
 export const wrapTool = (
   name: string,
   tool: Tool,
   deps: IToolWrapDeps,
-  opts: { builtIn?: boolean } = {},
+  opts: IToolWrapOptions = {},
 ): Tool => {
   if ((tool as { [WRAPPED]?: boolean })[WRAPPED]) {
     return tool
@@ -115,11 +127,8 @@ export const wrapTool = (
   // persistence.journal: what this call is to the journal (journal.ts). A built-in runs again on
   // a replay (its effects are on the run's own state), and so does a tool that runs a run inside
   // it (that run replays); every other result is recorded and replayed.
-  const journalKind: IJournalToolHooks['kind'] = builtIn
-    ? 'builtin'
-    : isJournalRerun(tool)
-      ? 'rerun'
-      : 'journaled'
+  const journalKind: IJournalToolHooks['kind'] =
+    builtIn && !opts.journaled ? 'builtin' : isJournalRerun(tool) ? 'rerun' : 'journaled'
   // What the model is shown of a result: set below, once the output cap is on the tool.
   let modelOutputOf: (
     output: unknown,
@@ -140,6 +149,7 @@ export const wrapTool = (
           reserveToolCall(deps.maxToolCalls)
         } catch {}
       }
+      opts.replayed?.()
     },
     modelOutput: (output) => modelOutputOf(output, options?.toolCallId, input),
     shown: async () => (deps.sanitize ? deps.sanitize(name, input) : input),
@@ -151,6 +161,12 @@ export const wrapTool = (
     },
     keepChars: deps.maxToolOutputChars,
     ...(options?.abortSignal ? { signal: options.abortSignal } : {}),
+    ...(opts.deferredAnswer
+      ? {
+          answer: (answer: unknown, itemId: string) =>
+            (opts.deferredAnswer as NonNullable<typeof opts.deferredAnswer>)(answer, itemId, input),
+        }
+      : {}),
   })
   let execute: unknown
   if (inner) {
@@ -254,7 +270,7 @@ export const wrapTool = (
 export const wrapToolSet = (
   tools: ToolSet,
   deps: IToolWrapDeps,
-  opts: { builtIn?: boolean } = {},
+  opts: IToolWrapOptions = {},
 ): ToolSet => {
   const out: ToolSet = {}
   for (const [name, tool] of Object.entries(tools)) {

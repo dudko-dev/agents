@@ -1244,6 +1244,10 @@ export interface IJournalToolHooks {
   // A result longer than this (as JSON) is kept only as the model saw it; 0 = always kept.
   keepChars: number
   signal?: AbortSignal
+  // A tool that makes its own result of a deferred call's answer (ask_user: the person's answer,
+  // checked against the question and worded for the model): given the answer from `answers` -
+  // `{ output }` (cleaned) or `{ error }` - and the item's id, it returns the result to record.
+  answer?: (answer: ToolResultAnswer, itemId: string) => unknown | Promise<unknown>
 }
 
 const valueOfModelOutput = (m: unknown): unknown => {
@@ -1393,6 +1397,23 @@ const answerDeferred = async (call: IJournalCall, hooks: IJournalToolHooks): Pro
     return pendingOutput(call)
   }
   s.used.add(item.id)
+  if (hooks.answer) {
+    // The tool words the answer itself; what it returns is recorded like any result.
+    let made = await hooks.answer(
+      'error' in answer ? answer : { output: cleanJson(answer.output) },
+      item.id,
+    )
+    if (s.outputSanitizer) {
+      try {
+        made = await s.outputSanitizer(call.name, made)
+      } catch {
+        made = '[output redacted: sanitizer failed]'
+      }
+    }
+    await recordResult(call, made, hooks, true)
+    hooks.wrote?.(made)
+    return made
+  }
   if ('error' in answer) {
     const message = cleanText(String(answer.error), JOURNAL_LIMITS.errorChars)
     await appendEntry(
@@ -1501,6 +1522,20 @@ export class DeferRefusedError extends Error {
   toJSON(): string {
     return this.message
   }
+}
+
+/**
+ * The id a tool call would PARK as, if its result came later (the call's place in the journal,
+ * its response and its arguments: stable across attempts) - or undefined when it cannot park: no
+ * journal, or not a tool call of the run's model. ask_user uses it as its question's id.
+ */
+export const journalToolItemId = (name: string, input: unknown): string | undefined => {
+  const scope = runContext.getStore()?.journal
+  const ref = toolCallScope.getStore()
+  if (!scope || !ref || ref.scope !== scope) {
+    return undefined
+  }
+  return itemIdOf(scope.session, ref.position, ref.parent, journalHash({ tool: name, input }))
 }
 
 const RERUN = Symbol.for('@dudko.dev/agent:journal-rerun')

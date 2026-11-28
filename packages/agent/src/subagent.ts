@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { createAgent } from './agent.ts'
 import { isReadOnlyTool, markReadOnly } from './approval.ts'
 import { runContext } from './context.ts'
+import { askUserChannelOf, routeAskUser, type IAskUserChannel } from './ask-user.ts'
 import { isDeferredResult, markJournalRerun, type IDeferredResult } from './journal.ts'
 import { isModelObject } from './provider.ts'
 import type { IModelCall, ISharedLimits } from './shared-limits.ts'
@@ -396,12 +397,16 @@ const runInProcess = async (
   task: string,
   signal: AbortSignal,
   onEvent: EventHandler,
+  askUser?: { channel: IAskUserChannel; subagent: { id: string; depth: number } },
 ): Promise<IChildOutcome> => {
   const tools = { ...(config.tools ?? {}), ...(opts.tools ?? {}) }
-  const child = await createAgent(
-    { ...config, ...(Object.keys(tools).length ? { tools } : {}) },
-    onEvent,
-  )
+  const childConfig: IAgentConfig = { ...config, ...(Object.keys(tools).length ? { tools } : {}) }
+  // A child the host lets ask (`askUser` in its config) asks through THE CALLING RUN: its handler,
+  // its count and cap, the question marked with this subagent - never through a handler of its own.
+  if (askUser && config.askUser !== undefined && config.askUser !== false) {
+    routeAskUser(childConfig, askUser.channel, askUser.subagent)
+  }
+  const child = await createAgent(childConfig, onEvent)
   try {
     const r = await child.run({ input: task, signal })
     // Its own journal parked it (the calling run has none): only the run the host started can wait.
@@ -810,6 +815,8 @@ export const createSubagentTool = (opts: ISubagentToolOptions): Tool => {
         : undefined
       const store = runContext.getStore()
       const emit: EventHandler = store?.emit ?? (() => {})
+      // The calling run's way to the person (config.askUser), for an in-process child that may ask.
+      const parentAsk = askUserChannelOf(store?.state)
       const id = randomUUID()
       const name = opts.name
       await sem.acquire(abortSignal)
@@ -911,6 +918,15 @@ export const createSubagentTool = (opts: ISubagentToolOptions): Tool => {
                 task,
                 ac.signal,
                 onChildEvent,
+                parentAsk
+                  ? {
+                      channel: parentAsk,
+                      subagent: {
+                        id,
+                        depth: (store?.state?.spawn?.depth ?? parentAsk.subagent?.depth ?? 0) + 1,
+                      },
+                    }
+                  : undefined,
               )
         if (isDeferredResult(out)) {
           return out

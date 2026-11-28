@@ -21,6 +21,7 @@ import type { StageInput } from '../providers/types.js'
 import type { Skill } from '../skills.js'
 import { recordWrite, replayOutput, replayedWrite, type IStepWrites } from '../tiers.js'
 import { isReadOnlyTool, markReadOnly, type ApprovalState } from '../tools/approval.js'
+import type { AskUserChannel } from '../tools/ask-user.js'
 import type { AgentTool, AgentToolSet } from '../tools/types.js'
 import { toolRunContextOf } from '../tools/wrap.js'
 import { createWaitClock, followHumanWaits, type IWaitTimer } from '../wait-clock.js'
@@ -75,6 +76,12 @@ export interface SpawnSeed {
    * call of a tool that runs code is asked while there is one, as the caller's would be.
    */
   mcpSkills?: () => string[]
+  /**
+   * The caller's way to the person (`config.askUser`), when it has one: the helper's `ask_user`
+   * asks through it - the same handler, one count for the tree - marked with `subagent`. Without
+   * it the helper has no `ask_user`, whatever its config says.
+   */
+  askUser?: AskUserChannel
 }
 
 const seeds = new WeakMap<object, SpawnSeed>()
@@ -248,6 +255,9 @@ export const createDynamicSubagentTool = (deps: DynamicSubagentDeps): AgentTool 
           // is given them) or none. Left in, the helper's agent would mount its own from the
           // config - tools it was not given, that spend money and write files.
           media: _media,
+          // A helper asks the person only through its caller's channel (the seed), never through
+          // a handler of its own.
+          askUser: _askUser,
           availableTools: _available,
           skills: _skills,
           ...inherited
@@ -261,6 +271,7 @@ export const createDynamicSubagentTool = (deps: DynamicSubagentDeps): AgentTool 
           _search,
           _sandbox,
           _media,
+          _askUser,
           _available,
         ]
         void _skills
@@ -292,6 +303,7 @@ export const createDynamicSubagentTool = (deps: DynamicSubagentDeps): AgentTool 
           ...(sandboxNotes && tools.run_js ? { sandboxNotes } : {}),
           ...(runCtx.elicitations ? { elicitations: runCtx.elicitations } : {}),
           ...(runCtx.mcpSkills ? { mcpSkills: runCtx.mcpSkills } : {}),
+          ...(runCtx.askUser ? { askUser: runCtx.askUser } : {}),
         })
 
         parentSignal?.addEventListener('abort', onParentAbort, { once: true })

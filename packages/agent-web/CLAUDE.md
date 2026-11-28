@@ -204,6 +204,17 @@ behind every decision.
   helper's tool calls on every run above it. OFF without the switch: the same golden fixture as
   the tiers. Privilege boundary: every guard has a test in `tests/subagent-dynamic.test.ts` and a
   mutation check. In-process only.
+- `src/tools/ask-user.ts` + `ask-user-shared.ts` — `config.askUser`: the `ask_user` tool, with
+  which the MODEL asks the person one closed question with 2-6 options through the host's
+  `onQuestion`. Off without a handler (no tool, no prompt note; the golden fixtures pass untouched).
+  `ask-user-shared.ts` (pure, no imports) is a COPY of the server's `src/ask-user-shared.ts`, byte
+  for byte - change both (the server's `tests/ask-user-shared.test.ts` compares them and tests
+  every guard). A helper (`spawn_subagent`) asks through its caller's channel (`SpawnSeed.askUser`,
+  one count for the tree; `askUser` is stripped from its config); a host's in-process subagent with
+  `askUser` asks through the calling run (`routeAskUser`); a worker child cannot ask. A question is
+  relayed to other tabs as an event, but nothing on the channel answers it. The wait pauses the
+  run's clock (`wait-clock.ts`). The answered event never carries the person's own words. A
+  consent-like boundary: every guard has a test in `tests/ask-user.test.ts` and a mutation check.
 - `src/wait-clock.ts` (pure, no imports) — time limits that do not count the time a PERSON takes.
   One clock per run (made in `agent/runner.ts`, on `AgentContext.clock` and
   `ToolRunContext.clock`); the executor's step limit (`chatTimeoutMs`, `deadlineSignal` in

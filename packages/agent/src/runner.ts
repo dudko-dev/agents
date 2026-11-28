@@ -543,6 +543,16 @@ const runAgentLoopInner = async (
     escalations: resumed?.escalations ?? 0,
     ...(resumed?.subagentsSpawned ? { subagentsSpawned: resumed.subagentsSpawned } : {}),
     ...(ctx.spawn ? { spawn: ctx.spawn } : {}),
+    // The way to the person (config.askUser), on the run the host started only - a helper's run
+    // asks through it (askUserChannelOf). A subagent the host defined is given its caller's.
+    ...(ctx.askUser && !ctx.spawn
+      ? {
+          askUser: ctx.askUser.route ?? {
+            ...(ctx.askUser.own as NonNullable<typeof ctx.askUser.own>),
+            asked: { count: resumed?.questionsAsked ?? 0 },
+          },
+        }
+      : {}),
     clock: createWaitClock(),
   }
 
@@ -868,6 +878,10 @@ const runAgentLoopInner = async (
     ...(state.userUpdates.length ? { userUpdates: state.userUpdates.map((u) => ({ ...u })) } : {}),
     ...(state.escalations ? { escalations: state.escalations } : {}),
     ...(state.subagentsSpawned ? { subagentsSpawned: state.subagentsSpawned } : {}),
+    // The run's own count only: a routed subagent's questions are its caller's.
+    ...(state.askUser && !ctx.askUser?.route && state.askUser.asked.count
+      ? { questionsAsked: state.askUser.asked.count }
+      : {}),
     attempt,
     ...(held ? { leaseOwner: held.owner } : {}),
     ...extra,

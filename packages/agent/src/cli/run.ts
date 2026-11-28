@@ -216,6 +216,16 @@ export const runRepl = async (): Promise<void> => {
           )
         }
         break
+      case 'user.question-answered':
+        // What was answered at the prompt is visible there; say when nobody decided (unless the
+        // prompt already said so when it closed the question).
+        if (event.automatic && !questions?.closedAtPrompt(event.id)) {
+          endLine()
+          console.log(
+            `  !! the agent's question went unanswered (${event.reason ?? event.action}): it goes on with its own judgment`,
+          )
+        }
+        break
       case 'tool.approval-resolved':
         // Prompted decisions are visible at the prompt; show the automatic ones (unless the
         // prompt already said so when it closed the question).
@@ -387,6 +397,14 @@ export const runRepl = async (): Promise<void> => {
   // the agent declares no capability and a server cannot ask.
   if (parseElicitationMode(process.env.AGENT_MCP_ELICITATION) !== 'off') {
     config.onElicitation = questions.elicitation
+  }
+  // The agent's own questions (AGENT_ASK_USER=on, config.askUser): printed with numbered choices
+  // and answered at this prompt, in the same queue. Off by default: without a handler no tool.
+  if (config.askUser) {
+    config.askUser = {
+      ...(typeof config.askUser === 'object' ? config.askUser : {}),
+      onQuestion: questions.question,
+    }
   }
 
   const agent = await createAgent(config, onEvent)

@@ -103,6 +103,18 @@
   - `control.ts` (`createRunControl`: send a message into a running loop, stop one
     subagent). The runner drains it at round / step / final boundaries; messages are
     recorded in `IRunState.userUpdates` and in run snapshots.
+  - `ask-user.ts` + `ask-user-shared.ts` (`config.askUser`): the `ask_user` tool - the MODEL asks
+    the person one closed question with 2-6 options through the host's `onQuestion`. Off without a
+    handler (no tool, no prompt note: the golden fixtures pass untouched). `ask-user-shared.ts`
+    (pure, no imports: bounds, text cleaning, the answer check, the per-run cap, the timeout, the
+    two events, the texts the model reads) is the SAME file as the browser sibling's
+    `src/tools/ask-user-shared.ts`, byte for byte - change both (`tests/ask-user-shared.test.ts`
+    compares them and tests every guard). The answered event never carries the person's own words.
+    A helper asks only through its caller's channel (one count for the tree); a worker or remote
+    subagent cannot ask. Under `persistence.journal`, `{ park: true }` parks the turn on a `kind:
+    'tool'` item (id = the question's) and the resume's answer is checked by the tool
+    (`IJournalToolHooks.answer`). The REPL's numbered question is `cli/ask.ts` (`AGENT_ASK_USER`).
+    A consent-like boundary: every guard has a test (`tests/ask-user*.test.ts`) and a mutation check.
   - Scale-out HOOKS (README, "Running on many workers"): small optional hooks, the host brings the
     broker / store - NO broker code, no runtime dependency here. Without them nothing changes: no
     timer, the models not even wrapped, the golden fixtures untouched (`tests/model-tiers.test.ts`

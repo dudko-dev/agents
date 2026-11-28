@@ -30,6 +30,7 @@ import {
   type ThinkingStage,
 } from './thinking.js'
 import type { ToolApprovalConfig } from './tools/approval.js'
+import type { AskUserConfig } from './tools/ask-user.js'
 import type { AppSamplingSettings } from './app-sampling.js'
 import type { AgentToolSet } from './tools/types.js'
 
@@ -177,6 +178,19 @@ export interface BrowserAgentConfig {
   toolSearchThreshold?: number
   /** Consent policy for tool calls: autopilot, ask before writes, ask always, read-only. */
   toolApproval?: ToolApprovalConfig
+  /**
+   * Let the MODEL ask the person a closed question with buttons (the `ask_user` tool: one short
+   * question, 2-6 options, optionally several picks or an answer in their own words) instead of
+   * guessing. Off unless set: with it off there is no tool and no prompt mentions it. The tool
+   * exists only when someone can answer - `onQuestion`, or (for a subagent `createSubagentTool`
+   * runs in-process) the run that called it; `true` / `{}` without a handler is "on, the handler
+   * comes later" (`useAgent` supplies one). The host decides, never the model; at most
+   * `maxPerRun` questions per run (default 3), each bounded by `timeoutMs` (default 5 minutes;
+   * the step's time limit stops while it waits), a stop ends the wait at once. The question and
+   * options are the MODEL's text, cleaned: show them as plain text. See docs/capabilities.md,
+   * "Asking the user".
+   */
+  askUser?: boolean | AskUserConfig
   /**
    * MCP Apps asking this agent's model for a completion (`Agent.sampleForApp`, the app's
    * `sampling/createMessage`): the caps - `maxTokens` per request (1024), `maxRequestsPerMinute`

@@ -18,6 +18,12 @@ import type { McpSkillConsent, McpSkillConsentView, McpSkillsSetting } from './m
 import type { IRunLease, RunLeaseLostReason } from './run-lease.ts'
 import type { ISharedLimits, ModelCallStage } from './shared-limits.ts'
 import type { ISubagentsConfig } from './subagent-dynamic-shared.ts'
+import type {
+  AskUserAnswer,
+  AskUserContext,
+  AskUserEvent,
+  AskUserRequest as SharedAskUserRequest,
+} from './ask-user-shared.ts'
 
 export type ProviderType =
   | 'openai'
@@ -292,6 +298,37 @@ export type ToolApprovalAnswer =
 // `persistence.journal`; without it, or for a question asked outside a tool call, it is a
 // denial). See the README, "Parking a run".
 export type ToolApprovalDecision = ToolApprovalAnswer | { park: true }
+
+// What `askUser.onQuestion` is given: the model's question and options, cleaned (see
+// src/ask-user-shared.ts). Every string in it is the MODEL's text - show it as plain text.
+export type IAskUserRequest = SharedAskUserRequest<IPlanStep>
+
+// What `askUser.onQuestion` may answer: the person's answer - `{ choice: [label, ...] }` (labels
+// exactly as offered; one unless `multiple`), `{ other: text }` (only when `allowOther`) or
+// `{ declined: true }` - or `{ park: true }`: "the answer will come later, from outside the run".
+// The run then parks at the end of the tool round with the question as a 'tool' item (needs
+// `persistence.journal`; without it, or outside a tool call of the run, it counts as not
+// answered). See the README, "Asking the user".
+export type AskUserDecision = AskUserAnswer | { park: true }
+
+export type AskUserHandler = (
+  request: IAskUserRequest,
+  ctx: AskUserContext,
+) => AskUserDecision | Promise<AskUserDecision>
+
+export interface IAskUserConfig {
+  // Who answers. Without it there is no tool - unless the agent runs as a subagent of a run that
+  // has one (createSubagentTool, in-process): it then asks through that run.
+  onQuestion?: AskUserHandler
+  // How long one question waits for an answer. Default 300_000 (5 minutes). 0 or Infinity: no limit
+  // of its own - the question waits until the run is stopped; so does a value above 2^31 - 1.
+  // Negative or NaN: createAgent throws. The step's `llmTimeoutMs` (and a subagent's `timeoutMs`)
+  // stop while a question waits. A parked question has no timer here: the host's.
+  timeoutMs?: number
+  // Questions one run may ask, its helpers' and subagents' included (a resumed run keeps
+  // counting). Default 3.
+  maxPerRun?: number
+}
 
 export interface IToolApprovalConfig {
   // Default 'autopilot'. Switch at runtime with agent.setToolApprovalMode().
@@ -582,6 +619,17 @@ export interface IAgentConfig {
   skills?: ISkill[]
   // Tool-call consent. Default: autopilot (every call runs).
   toolApproval?: IToolApprovalConfig
+  // Let the MODEL ask the person a closed question with buttons (the ask_user tool: one short
+  // question, 2-6 options, optionally several picks or an answer in their own words) instead of
+  // guessing. Off unless set: with it off there is no tool and no prompt mentions it. The tool
+  // exists only when someone can answer - `onQuestion`, or (for a subagent createSubagentTool runs
+  // in-process) the run that called it; `true` / `{}` without a handler is "on, the handler comes
+  // from the calling run". The host decides, never the model; at most `maxPerRun` questions per run
+  // (default 3), each bounded by `timeoutMs` (default 5 minutes; the step's time limit stops while
+  // it waits), a stop ends the wait at once, and under persistence.journal `{ park: true }` parks
+  // the run until the answer comes. The question and options are the MODEL's text, cleaned: show
+  // them as plain text. See the README, "Asking the user".
+  askUser?: boolean | IAskUserConfig
   // 'auto' switches to 'search' above this many tools. Default 40.
   toolSearchThreshold?: number
   // Default connect + tools/list timeout for every MCP server (each server
@@ -883,6 +931,15 @@ type AgentEventBody =
       // answer for it yet), and the run parks at the end of the tool round with it.
       parked?: true
     }
+  // The model asked the person a question (ask_user, config.askUser): `onQuestion` is being called.
+  // `question` and the options are the MODEL's text, cleaned - show them as plain text. `subagent`:
+  // a helper or a subagent of the run asks. With persistence.journal the id is the id of the item
+  // the run parks on, if it parks (stable across attempts). Then 'user.question-answered' with the
+  // same id: `action` 'choice' (the labels picked in `choice`), 'other' (the person's own words:
+  // they go to the model as the tool's result and NEVER into an event), 'declined', 'timeout' or
+  // 'stopped'; `automatic` when nobody decided (`reason`). A question the run parks on is
+  // answered in the attempt that resumes it - nothing is emitted when it parks.
+  | AskUserEvent<IPlanStep>
   // An MCP server asked the user for input during a tool call (`onElicitation` is being called).
   // `message`, `requestedSchema` and `url` are the SERVER's text: cleaned and capped, for a UI
   // to show - never instructions.
@@ -1082,7 +1139,11 @@ export type ParkAnswer = ToolApprovalAnswer | ToolResultAnswer
 //   'approval' - a question of the approval gate: a tool call to allow, or an MCP server's skill to
 //                let in (`request.skill`). Answer with a ToolApprovalAnswer.
 //   'tool'     - a tool call whose result comes from outside (the tool returned deferResult()).
-//                Answer with a ToolResultAnswer.
+//                Answer with a ToolResultAnswer. An ask_user question the host parked on
+//                (`askUser.onQuestion` said `{ park: true }`) is one too: `toolName` 'ask_user',
+//                `note` the question and its options as plain text, `id` the id of its
+//                'user.question-asked' event; answer with `{ output: { choice: [label] } }`,
+//                `{ output: { other: text } }` or `{ output: { declined: true } }`.
 export type ParkedItem =
   | { id: string; kind: 'approval'; request: IToolApprovalRequest }
   | {
@@ -1175,6 +1236,8 @@ export interface IRunSnapshot {
   escalations?: number
   // Helpers the model started so far (counts against subagents.dynamic.maxChildren on resume).
   subagentsSpawned?: number
+  // Questions ask_user put to the person so far (counts against askUser.maxPerRun on resume).
+  questionsAsked?: number
   // The attempt that wrote the snapshot: 1 for the run as first started, one more for every
   // resume (the `attempt` of its events). A resume records its attempt BEFORE any of its events
   // (onRunResume), so a crash at any point never lets two attempts share a number. Absent on a

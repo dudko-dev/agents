@@ -285,7 +285,7 @@ test('followClock: the follower stops while the leader does, until it is let go'
 
 // ── the waits of a subagent, from its events ────────────────────────────────
 
-test('humanWaitOf: the four events of a question, paired by id - through any number of subagents', () => {
+test('humanWaitOf: the events of a question, paired by id - through any number of subagents', () => {
   assert.deepEqual(humanWaitOf({ type: 'tool.approval-requested', id: 'a' }), {
     key: 'approval:a',
     waiting: true,
@@ -302,6 +302,23 @@ test('humanWaitOf: the four events of a question, paired by id - through any num
     key: 'elicitation:e',
     waiting: false,
   })
+  // An ask_user question (config.askUser): a person is asked, and the limits stop the same way.
+  assert.deepEqual(humanWaitOf({ type: 'user.question-asked', id: 'q' }), {
+    key: 'question:q',
+    waiting: true,
+  })
+  assert.deepEqual(humanWaitOf({ type: 'user.question-answered', id: 'q' }), {
+    key: 'question:q',
+    waiting: false,
+  })
+  assert.deepEqual(
+    humanWaitOf({
+      type: 'subagent.event',
+      id: 'h',
+      event: { type: 'user.question-asked', id: 'q' },
+    }),
+    { key: 'h/question:q', waiting: true },
+  )
   const nested = {
     type: 'subagent.event',
     id: 's1',
