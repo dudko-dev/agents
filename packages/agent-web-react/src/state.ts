@@ -69,6 +69,11 @@ export type AgentAction =
    * clears `undelivered` too (the follow-up was sent, or the user discarded them).
    */
   | { type: 'undelivered'; texts: string[]; keepQueued?: boolean }
+  /**
+   * The user sent a goal and this tab's run is getting going: its turn is shown at once (a
+   * user message and a pending answer), until the run's `run.start` takes its place.
+   */
+  | { type: 'submitted'; goal: string; attachments?: ChatAttachment[] }
 
 interface EventContext {
   at?: number
@@ -752,18 +757,37 @@ const withoutBusy = (state: AgentUiState): AgentUiState => {
   return { ...rest, queued: rest.queued.filter((q) => q.id !== WAITING_ID) }
 }
 
+/** The state without the turn shown at submit (`submitted`): the run's own turn replaces it. */
+const withoutSubmitted = (state: AgentUiState): AgentUiState => {
+  if (!state.submitted) return state
+  const { submitted, ...rest } = state
+  const ids = new Set([submitted.userId, submitted.assistantId])
+  return { ...rest, messages: rest.messages.filter((m) => !ids.has(m.id)) }
+}
+
+/** Keep the turn shown at submit, as the run's (it ended before its `run.start`, with an error). */
+const keepSubmitted = (state: AgentUiState): AgentUiState => {
+  if (!state.submitted) return state
+  const { submitted: _kept, ...rest } = state
+  void _kept
+  return rest
+}
+
 const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): AgentUiState => {
   switch (event.type) {
     case 'run.start': {
       // Start a new run: clear the previous run's view but keep the transcript,
-      // then push the user turn and a pending assistant turn to stream into.
-      const base = resetRun(state)
+      // then push the user turn and a pending assistant turn to stream into (in place of the
+      // turn shown when it was sent).
+      const base = resetRun(ctx.remote ? state : withoutSubmitted(state))
       const userId = `msg-${base.seq}`
       const assistantId = `msg-${base.seq + 1}`
       return {
         ...base,
         // Another tab's run keeps the view of it; a run of this tab's ends it (and any wait).
         ...(ctx.remote && state.remote ? { remote: state.remote } : {}),
+        // ...and this tab's sent turn, still waiting for its own run.start (or a session.busy).
+        ...(ctx.remote && state.submitted ? { submitted: state.submitted } : {}),
         goal: event.goal,
         runStartedAt: ctx.at,
         runMessageId: assistantId,
@@ -1258,6 +1282,8 @@ const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): 
       return { ...state, budget: { kind: event.kind, tokens: event.tokens, cap: event.cap } }
 
     case 'session.busy':
+      // What was shown as sent waits now: a queued item, not a turn of the transcript.
+      state = withoutSubmitted(state)
       return {
         ...state,
         sessionBusy: { heldBy: event.heldBy, ...(ctx.goal ? { goal: ctx.goal } : {}) },
@@ -1279,6 +1305,8 @@ const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): 
       // A run of this tab stopped while it only waited for the session: nothing of it began, and
       // the run in view (another tab's, followed here) is not the one that stopped.
       if (!ctx.remote && state.sessionBusy) return withoutBusy(state)
+      // Stopped before it began: the turn shown at submit goes (the text goes back to the user).
+      if (!ctx.remote && state.submitted) return withoutSubmitted(state)
       return {
         ...withoutBusy(state),
         stopped: true,
@@ -1318,7 +1346,7 @@ const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): 
       }
       return event.phase === 'run'
         ? {
-            ...withoutBusy(state),
+            ...withoutBusy(keepSubmitted(state)),
             error: event.error,
             messages: finalizeAssistant(
               state.messages,
@@ -1410,6 +1438,27 @@ export const agentStateReducer = (state: AgentUiState, action: AgentAction): Age
       }
     case 'notebook':
       return { ...state, learned: action.lessons }
+    case 'submitted': {
+      if (state.submitted) return state
+      const userId = `msg-${state.seq}`
+      const assistantId = `msg-${state.seq + 1}`
+      return {
+        ...state,
+        submitted: { userId, assistantId },
+        messages: [
+          ...state.messages,
+          {
+            id: userId,
+            role: 'user',
+            content: action.goal,
+            pending: false,
+            ...(action.attachments?.length ? { attachments: action.attachments } : {}),
+          },
+          { id: assistantId, role: 'assistant', content: '', pending: true },
+        ],
+        seq: state.seq + 2,
+      }
+    }
     case 'status':
       return {
         ...state,

@@ -416,6 +416,14 @@ export const useAgent = (
       let began = false
       const shownGoal = runOptions?.label ?? goal
       dispatch({ type: 'status', status: 'running' })
+      // Shown at once: the run's own turn (`run.start`) comes once it has the session.
+      if (shownGoal.trim()) {
+        dispatch({
+          type: 'submitted',
+          goal: shownGoal,
+          ...(runOptions?.attachments?.length ? { attachments: runOptions.attachments } : {}),
+        })
+      }
       try {
         const result = await agent.run(goal, {
           signal: controller.signal,

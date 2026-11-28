@@ -17,8 +17,11 @@
  * function under `Symbol.for('@dudko.dev/agent-web:tab-test')` on `globalThis` names the tab a
  * caller is in (tests run two "tabs" in one Node process - Node's BroadcastChannel delivers
  * between instances of one process), and a LockManager-like object under
- * `Symbol.for('@dudko.dev/agent-web:locks-test')` stands in for `navigator.locks`, which Node does
- * not have. The real API path is tested in a real browser (the React package's e2e).
+ * `Symbol.for('@dudko.dev/agent-web:locks-test')` stands in for `navigator.locks` (Node 22 has none;
+ * Node 24+ has a real one, shared by the whole process). The seam wins over a native manager; set
+ * to `null` it means "this runtime has no Web Locks", whatever the runtime has. The real API path
+ * is tested in a real browser (the React package's e2e) and on Node's own Web Locks where present
+ * (`tests/native-locks.test.ts`).
  */
 
 const TAB_TEST = Symbol.for('@dudko.dev/agent-web:tab-test')
@@ -163,6 +166,8 @@ export const heldExclusively = async (
 /** `navigator.locks`, or the test seam; undefined where the browser has none. */
 export const lockManager = (): LockManagerLike | undefined => {
   const seam = (globalThis as Record<symbol, unknown>)[LOCKS_TEST]
+  // A test says "no Web Locks here" - also on a runtime that has them (Node 24+).
+  if (seam === null) return undefined
   if (seam && typeof (seam as LockManagerLike).request === 'function') {
     return seam as LockManagerLike
   }

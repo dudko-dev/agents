@@ -261,3 +261,32 @@ test('a stop while only waiting for the session ends the wait alone: the text co
   await expect(answers(a).last()).toHaveText('Slow job done.')
   expect(callsC.filter((x) => x.user.includes('my question'))).toHaveLength(0)
 })
+
+test('a slow lock manager: the sent turn shows at once, and the run goes once it has the session', async ({
+  page,
+}) => {
+  // Every lock request is granted 2 s late: the run's `run.start` waits for it, the turn does not.
+  await page.addInitScript(() => {
+    const locks = navigator.locks
+    const request = locks.request.bind(locks) as (...a: unknown[]) => Promise<unknown>
+    Object.defineProperty(locks, 'request', {
+      value: (...a: unknown[]) => new Promise((r) => setTimeout(r, 2000)).then(() => request(...a)),
+    })
+  })
+  const calls = await mockGemini(page, (c: GeminiCall): GeminiReply =>
+    c.stage === 'planner' ? plan('Say hi') : { text: 'Hi.' },
+  )
+  await page.goto('/')
+  await saveKey(page)
+  await send(page, 'hello there')
+  // Shown while the lock is still being granted: the user's turn and a pending answer.
+  await expect(page.locator('.awr-msg--user .awr-msg__bubble').last()).toHaveText('hello there', {
+    timeout: 1000,
+  })
+  await expect(page.locator('.awr-msg--assistant')).toHaveCount(1, { timeout: 1000 })
+  expect(calls).toHaveLength(0)
+  // Then the run goes, in that same turn.
+  await expect(answers(page).last()).toHaveText('Hi.')
+  await expect(page.locator('.awr-msg--user')).toHaveCount(1)
+  expect(calls.some((c) => c.stage === 'executor')).toBe(true)
+})

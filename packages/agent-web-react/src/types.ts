@@ -591,6 +591,13 @@ export interface AgentUiState {
    * another tab, or in this one. Cleared when it gets the session, or is stopped.
    */
   sessionBusy?: { heldBy: SessionHolder; goal?: string }
+  /**
+   * The turn the user just sent, shown at once while the run gets going (its `run.start` comes
+   * after the session's lock is granted - a round trip to the browser's lock manager): the ids of
+   * its user and pending assistant messages. `run.start` replaces them; a wait for the session
+   * turns the text into a queued item instead.
+   */
+  submitted?: { userId: string; assistantId: string }
 }
 
 /** Another tab's run of this conversation, as this tab sees it. */

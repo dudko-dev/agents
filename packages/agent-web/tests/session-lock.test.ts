@@ -20,8 +20,9 @@ import { scriptedModel, stageOf, type CallInfo, type Reply } from './helpers/scr
 import { gate, inTab, installFakeLocks, settle, until } from './helpers/tabs.ts'
 
 // One session, one runner: a run of a session whose memory the tabs share holds the session's
-// Web Lock (here the fake LockManager of tests/helpers/tabs.ts - Node has no navigator.locks; the
-// real API is driven in the React package's e2e) for its whole duration.
+// Web Lock for its whole duration - here the fake LockManager of tests/helpers/tabs.ts, which the
+// library prefers to a native one (Node 24+ has navigator.locks; tests/native-locks.test.ts drives
+// that, and the React package's e2e drives a browser's).
 
 const locks = installFakeLocks()
 
@@ -459,7 +460,8 @@ test('lock: pipeline nodes each have a session of their own - parallel nodes nev
 // ── no Web Locks: run as before, say so once ──────────────────────────────────────────────────
 
 test('lock: without navigator.locks there is no lock - runs go as before, with one warning per agent', async () => {
-  locks.uninstall()
+  // Hidden through the seam - not "the runtime lacks it": Node 24+ has navigator.locks.
+  locks.hide()
   try {
     const db = freshDb()
     const warnings: unknown[][] = []
@@ -482,9 +484,7 @@ test('lock: without navigator.locks there is no lock - runs go as before, with o
     const said = warnings.filter((w) => w.join(' ').includes('Web Locks'))
     assert.equal(said.length, 1, 'once for the agent, however many runs')
   } finally {
-    Object.assign(globalThis, {
-      [Symbol.for('@dudko.dev/agent-web:locks-test')]: locks,
-    })
+    locks.restore()
   }
 })
 

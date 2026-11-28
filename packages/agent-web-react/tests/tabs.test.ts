@@ -686,3 +686,48 @@ test('tabs: a message written from another tab keeps that mark, queued and where
   assert.match(chat({ queued: s.queued }, { labels: { fromAnotherTab: 'de B' } }), /de B/)
   assert.doesNotMatch(chat({ queued: s.queued.slice(1) }), /from another tab/)
 })
+
+test('tabs: a sent goal shows at once, before its run has the session - then the run’s own turn takes its place', () => {
+  const submit = (s: AgentUiState) =>
+    agentStateReducer(s, { type: 'submitted', goal: 'the goal' } as AgentAction)
+  // Before run.start (the lock is being granted): the turn is already in the transcript.
+  const sent = submit(createInitialAgentState())
+  assert.deepEqual(
+    sent.messages.map((m) => [m.role, m.content, m.pending]),
+    [
+      ['user', 'the goal', false],
+      ['assistant', '', true],
+    ],
+  )
+  assert.equal(submit(sent).messages.length, 2, 'once')
+  // run.start replaces it: one turn, not two.
+  const started = fold([run[0]], false, sent)
+  assert.deepEqual(
+    started.messages.map((m) => [m.role, m.content]),
+    [
+      ['user', 'the goal'],
+      ['assistant', ''],
+    ],
+  )
+  assert.equal('submitted' in started, false)
+  assert.equal(started.runMessageId, started.messages[1].id)
+  // A wait for the session: the text is a queued item, not a turn.
+  const waiting = agentStateReducer(sent, {
+    type: 'event',
+    event: { type: 'session.busy', sessionId: 's', heldBy: 'another-tab' },
+    goal: 'the goal',
+  } as AgentAction)
+  assert.deepEqual(waiting.messages, [])
+  assert.deepEqual(
+    waiting.queued.map((q) => q.text),
+    ['the goal'],
+  )
+  // Stopped before it began: the turn goes. Refused (an error): the turn stays, with the error.
+  assert.deepEqual(fold([{ type: 'stopped' }], false, sent).messages, [])
+  const failed = fold([{ type: 'error', phase: 'run', error: 'busy' }], false, sent)
+  assert.equal(failed.messages.length, 2)
+  assert.equal(failed.messages[1].pending, false)
+  assert.match(failed.messages[1].content, /busy/)
+  // Another tab's run.start leaves this tab's sent turn alone.
+  assert.equal(fold([run[0]], true, sent).submitted?.userId, sent.submitted?.userId)
+})

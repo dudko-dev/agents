@@ -139,13 +139,18 @@ export const createFakeLocks = (): FakeLocks => {
 }
 
 /** Put a fake LockManager where the library looks; returns it and the way to take it away. */
-export const installFakeLocks = (): FakeLocks & { uninstall: () => void } => {
+export const installFakeLocks = (): FakeLocks & { hide: () => void; restore: () => void } => {
   const locks = createFakeLocks()
   ;(globalThis as Record<symbol, unknown>)[LOCKS_TEST] = locks
   return {
     ...locks,
-    uninstall: () => {
-      delete (globalThis as Record<symbol, unknown>)[LOCKS_TEST]
+    // "This runtime has no Web Locks" - explicitly: Node 24+ has a native `navigator.locks`, so
+    // removing the fake would hand the library the real one, shared by every "tab" of the process.
+    hide: () => {
+      ;(globalThis as Record<symbol, unknown>)[LOCKS_TEST] = null
+    },
+    restore: () => {
+      ;(globalThis as Record<symbol, unknown>)[LOCKS_TEST] = locks
     },
   }
 }

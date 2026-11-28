@@ -220,7 +220,9 @@ needs the `@dudko.dev/agent-web` release after 0.0.43 - on an older core these p
 - **One run per conversation.** `run()` while the conversation runs elsewhere (or a second run in
   this tab) waits for it: `sessionBusy` (`{ heldBy: 'another-tab' | 'this-tab' }`) and "Waiting for
   the other tab to finish this conversation…" above the composer, and what you sent shows as queued
-  (`sessionBusy.goal`). It then goes, and reads the agent's memory only then - with the other run's
+  (`sessionBusy.goal`). Without a wait the sent turn shows at once anyway - a user message and a
+  pending answer (`submitted`) - even before the run's `run.start`, which comes once the browser's
+  lock manager has granted the session. It then goes, and reads the agent's memory only then - with the other run's
   turn in it. Stop ends the wait and nothing else: the run followed from the other tab goes on, and
   the text comes back to the composer. A saved chat keeps both turns in order: `useChatHistory`
   reads the stored record and writes the merged one in ONE IndexedDB transaction
