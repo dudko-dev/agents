@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "description": "agent.dudko.dev: the landing page and the documentation, with the demo mounted under /demo/.",
+  "description": "agent.dudko.dev: the landing page and the documentation, with the demo mounted under /demo/ and the app under /app/.",
   "scripts": {
     "sync": "node scripts/sync-docs.mjs",
     "dev": "node scripts/sync-docs.mjs && astro dev",
@@ -23,6 +23,7 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
+    "app": "workspace:*",
     "demo": "workspace:*",
     "playwright": "^1.65.1",
     "prettier": "^3.10.1",

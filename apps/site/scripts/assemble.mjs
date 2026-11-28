@@ -1,7 +1,8 @@
-// The site is one directory as it is served: the Astro build, the demo under /demo/ and the
-// pipeline editor under /pipeline/. Both are built by apps/demo (nx runs it first: `demo` is a
-// dependency of this project) - one Vite project with two pages, so the pipeline page's scripts
-// and styles are among the demo's, under /demo/assets/ (which is what `_headers` caches).
+// The site is one directory as it is served: the Astro build, the demo under /demo/, the
+// pipeline editor under /pipeline/ and the app under /app/. The first two are built by apps/demo
+// (nx runs it first: `demo` is a dependency of this project) - one Vite project with two pages, so
+// the pipeline page's scripts and styles are among the demo's, under /demo/assets/ (which is what
+// `_headers` caches). The app is apps/app (also a dependency), its own Vite project with base /app/.
 import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -29,6 +30,33 @@ for (const [from, to, what] of PARTS) {
   cpSync(source, target, { recursive: true })
 }
 
+// The app: apps/app/dist as a whole, under /app/ - its page, hashed assets, workers, WebAssembly,
+// the manifest, the icons and the service worker (which must be at /app/sw.js: its scope is /app/).
+const appBuilt = resolve(here, '../../app/dist')
+for (const file of ['index.html', 'sw.js', 'manifest.webmanifest']) {
+  if (!existsSync(resolve(appBuilt, file))) {
+    throw new Error(
+      `the app is not built (${appBuilt}/${file} is missing): run \`pnpm nx build app\` first`,
+    )
+  }
+}
+const appTarget = resolve(dist, 'app')
+rmSync(appTarget, { recursive: true, force: true })
+cpSync(appBuilt, appTarget, { recursive: true })
+const appPage = readFileSync(resolve(appTarget, 'index.html'), 'utf8')
+for (const [, url] of appPage.matchAll(/(?:src|href)="(\/app\/[^"]+)"/g)) {
+  if (!existsSync(resolve(dist, `.${url}`)))
+    throw new Error(`the app's page names ${url}, which is not in the site`)
+}
+const appManifest = JSON.parse(readFileSync(resolve(appTarget, 'manifest.webmanifest'), 'utf8'))
+if (
+  appManifest.scope !== '/app/' ||
+  appManifest.start_url !== '/app/' ||
+  appManifest.id !== '/app/'
+) {
+  throw new Error('apps/app manifest.webmanifest: id, scope and start_url must be /app/')
+}
+
 // The page's assets must be where its HTML says they are.
 const page = readFileSync(resolve(dist, 'pipeline/index.html'), 'utf8')
 for (const [, url] of page.matchAll(/(?:src|href)="(\/demo\/[^"]+)"/g)) {
@@ -37,14 +65,14 @@ for (const [, url] of page.matchAll(/(?:src|href)="(\/demo\/[^"]+)"/g)) {
   }
 }
 
-// The sitemap is written by Astro from its own pages. The demo and the pipeline editor are pages
-// of the site that Astro did not build: add them. (A file for crawlers; nothing in the interface
+// The sitemap is written by Astro from its own pages. The demo, the pipeline editor and the app
+// are pages of the site that Astro did not build: add them. (A file for crawlers; nothing in the interface
 // links to it.)
 const sitemap = resolve(dist, 'sitemap-0.xml')
 if (!existsSync(sitemap)) throw new Error('sitemap-0.xml is missing from the Astro build')
 let xml = readFileSync(sitemap, 'utf8')
 if (!xml.includes('</urlset>')) throw new Error('sitemap-0.xml has no </urlset> to add a page to')
-for (const path of ['/demo/', '/pipeline/']) {
+for (const path of ['/demo/', '/pipeline/', '/app/']) {
   const loc = `<url><loc>${SITE}${path}</loc></url>`
   if (!xml.includes(loc)) xml = xml.replace('</urlset>', `${loc}</urlset>`)
 }
@@ -74,4 +102,6 @@ if (!demoCimd.includes(`'${cimdUrl}'`)) {
   throw new Error(`apps/demo/src/oauth-client.ts does not name ${cimdUrl}`)
 }
 
-console.log('assembled: the demo is under dist/demo/, the pipeline editor under dist/pipeline/')
+console.log(
+  'assembled: the demo is under dist/demo/, the pipeline editor under dist/pipeline/, the app under dist/app/',
+)

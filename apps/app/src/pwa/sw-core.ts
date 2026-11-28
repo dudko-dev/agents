@@ -1,0 +1,77 @@
+/**
+ * The service worker's decisions, as pure functions (the worker itself is `sw.ts`; the tests run
+ * these on Node). The rules: only this app's own files are ever cached - never a provider's API,
+ * never another part of the site, never anything but a GET, never a page under its own URL (an
+ * OAuth callback's `?code=…&state=…` must not land in Cache Storage) - and only from the app's
+ * own `agent-app-shell-*` caches is anything answered.
+ */
+
+/** What the build hands the worker: its version (a hash of the build) and the app shell. */
+export interface ShellPlan {
+  version: string
+  /** The app's path, e.g. `/app/`. */
+  scope: string
+  /** Same-origin URLs to cache on install: the page, its entry scripts and styles, the workers, the icons. */
+  precache: string[]
+}
+
+export type Strategy = 'navigate' | 'network-first' | 'cache-first' | 'pass'
+
+/**
+ * How a request is answered.
+ * - `pass`: not ours - another origin (every model provider, AI Gateway), another path of the
+ *   site (`/demo/`, `/mcp/`, the docs), or not a GET. The worker does not touch it at all.
+ * - `navigate`: a page of the app. The network's answer is passed through and never stored; offline
+ *   it is the app shell - the scope's page as installed, whatever the URL's query.
+ * - `cache-first`: a file under `<scope>assets/`, whose name carries its content hash.
+ * - `network-first`: the other files of the app (manifest, icons): from the network, else as
+ *   installed. Not stored at run time either.
+ */
+export const strategyFor = (
+  url: URL,
+  method: string,
+  origin: string,
+  scope: string,
+  mode = '',
+): Strategy => {
+  if (method !== 'GET') return 'pass'
+  if (url.origin !== origin) return 'pass'
+  if (!url.pathname.startsWith(scope)) return 'pass'
+  if (mode === 'navigate') return 'navigate'
+  if (url.pathname.startsWith(`${scope}assets/`)) return 'cache-first'
+  return 'network-first'
+}
+
+// STORAGE.shellCache (src/storage.ts), written out: the worker is one classic script and imports
+// nothing the page's chunks share (tests/storage.test.ts holds the two equal).
+const PREFIX = 'agent-app-shell-'
+
+export const cacheNameOf = (version: string): string => `${PREFIX}${version}`
+
+/** The app's own caches among the origin's: this version's first, then the earlier ones. */
+export const ownCaches = (names: string[], version: string): string[] => [
+  ...names.filter((n) => n === cacheNameOf(version)),
+  ...names.filter((n) => n.startsWith(PREFIX) && n !== cacheNameOf(version)),
+]
+
+/**
+ * The caches an earlier version of the app left behind - to delete only when no other window may
+ * still run that version (`windows` counts the open windows of the app, this one included). Kept
+ * otherwise: an older tab's lazy chunks are answered from them until the next activation.
+ */
+export const staleCaches = (names: string[], version: string, windows = 0): string[] =>
+  windows > 1 ? [] : names.filter((n) => n.startsWith(PREFIX) && n !== cacheNameOf(version))
+
+/** Whether a response may be kept: a whole, successful, same-origin answer. */
+export const cacheable = (res: { ok: boolean; status: number; type: string }): boolean =>
+  res.ok && res.status === 200 && (res.type === 'basic' || res.type === 'default')
+
+/**
+ * Whether a file under `/assets/` may be kept under its hashed name: a script, a style sheet,
+ * WebAssembly, a font or an image - never a page (a server's 200 HTML fallback for a missing
+ * file would otherwise be cached for good under the name of a script).
+ */
+export const assetTypeOk = (contentType: string | null): boolean =>
+  /^(text\/javascript|application\/javascript|text\/css|application\/wasm|font\/|image\/)/i.test(
+    (contentType ?? '').trim(),
+  )

@@ -1,0 +1,49 @@
+import type { MessageKey } from '../i18n/en.ts'
+import { PROVIDERS } from './registry.ts'
+import { ProviderError, errorMessageKey, errorOfStatus } from './errors.ts'
+import { describeFailure, failedCallOf } from './unavailable.ts'
+import { isProviderId, type ProviderId } from './types.ts'
+
+/**
+ * What a failed provider call may leave in the app: `[provider <id> <status> <code word>]` or
+ * `[provider <id> no-answer]` - never the provider's own text, which can quote the key (Google's
+ * can; OpenAI's 401 quotes a masked one) and would be shown, and SAVED with the chat.
+ * `models/watch.ts` puts it in place of every provider error a model call throws.
+ */
+export const providerMarker = (provider: ProviderId, err: unknown): string => {
+  const call = failedCallOf(err)
+  return call
+    ? `[provider ${provider} ${describeFailure(err)}]`
+    : `[provider ${provider} no-answer]`
+}
+
+const MARKER = /\[provider ([a-z]+) (?:(\d{3})(?: [\w.-]+)?|no-answer)\]/
+
+/** A sentence of the catalog, with its parameters. */
+export interface UserError {
+  key: MessageKey
+  params?: Record<string, string | number>
+}
+
+/**
+ * Any error of a key check or a run, as a translated sentence (the key form and the chat both
+ * say errors through this): a ProviderError by its code; a run's error by the marker in its text
+ * (a status, or no answer); anything else as "the answer could not be finished". The provider's
+ * own text is never part of it.
+ */
+export const toUserError = (err: unknown): UserError => {
+  if (err instanceof ProviderError)
+    return { key: errorMessageKey(err.code), params: { status: err.status ?? 0 } }
+  const text = typeof err === 'string' ? err : err instanceof Error ? err.message : ''
+  const m = MARKER.exec(text)
+  if (m) {
+    if (m[2]) {
+      const e = errorOfStatus(Number(m[2]))
+      return { key: errorMessageKey(e.code), params: { status: Number(m[2]) } }
+    }
+    const offline = typeof navigator !== 'undefined' && navigator.onLine === false
+    const unreachable = isProviderId(m[1]) ? PROVIDERS[m[1]].unreachable : 'network'
+    return { key: errorMessageKey(offline ? 'offline' : unreachable) }
+  }
+  return { key: 'err.run' }
+}
