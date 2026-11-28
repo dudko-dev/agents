@@ -90,6 +90,31 @@ const cs: Catalog = {
   'chat.try3': 'Pomoz mi napsat zdvořilé odmítnutí pozvání',
   'chat.settings': 'Nastavení',
   'chat.provider': 'Poskytovatel',
+  'files.add': 'Přidat soubory',
+  'files.clear': 'Smazat všechny soubory',
+  'files.clearConfirm': 'Smazat všechny soubory z tohoto zařízení? Nelze to vrátit zpět.',
+  'files.note': 'Soubory zůstávají v tomto prohlížeči. Asistent je může číst a vytvářet nové.',
+  'files.tooLarge': 'Soubor {name} je větší než {mb} MB, proto nebyl přidán.',
+  'files.quota':
+    'V tomto prohlížeči už není místo pro {name}. Smažte některé soubory a zkuste to znovu.',
+  'files.failed': 'Soubor {name} se nepodařilo uložit.',
+  'pdf.scanned':
+    'Toto PDF je sken: obsahuje obrázky stránek bez textu, takže není co číst. Rozpoznávání textu zde není k dispozici.',
+  'pdf.failed':
+    'Toto PDF se nepodařilo přečíst. Může být poškozené, chráněné heslem nebo příliš velké.',
+  'att.noImages':
+    'Model chatu neumí číst obrázky. Vyberte v Nastavení jiný model, nebo obrázek popište slovy.',
+  'att.noFiles': 'Model chatu neumí číst tento druh souboru. Vložte místo toho jeho text.',
+  'img.title': 'Obrázky',
+  'img.lead':
+    'Asistent může vytvářet obrázky pomocí obrazového modelu připojeného poskytovatele. Každý obrázek se platí vaším klíčem.',
+  'img.off': 'Vypnuto',
+  'img.model': 'Obrazový model',
+  'img.auto': 'Automaticky: {model}',
+  'img.none':
+    'Žádný z připojených poskytovatelů zde neumí vytvářet obrázky. Umí to Google AI, OpenAI a OpenRouter.',
+  'img.noModel': 'Tento klíč {provider} nemá žádný obrazový model.',
+  'img.refused': 'Obrázek nevznikl. {reason}',
   'set.title': 'Nastavení',
   'set.back': 'Zpět do chatu',
   'set.language': 'Jazyk',
@@ -107,6 +132,8 @@ const cs: Catalog = {
   'set.data': 'Vaše data',
   'set.dataText':
     'Klíče, chaty a nastavení zůstávají v tomto prohlížeči. Zprávy jdou jen poskytovateli, který odpovídá v chatu.',
+  'set.dataFiles':
+    'Soubory, které přidáte a které zapíše asistent, se také uchovávají v tomto prohlížeči a mažou se spolu se vším ostatním.',
   'set.deleteAll': 'Smazat vše v tomto zařízení',
   'set.deleteAllText':
     'Odstraní z tohoto prohlížeče vaše klíče, konverzace, seznamy modelů a nastavení i offline kopii aplikace. Poskytovatelé z toho nic neuchovávají.',
@@ -239,6 +266,42 @@ const cs: Catalog = {
   'awr.replayedTitle':
     'Toto volání už v předchozím pokusu uspělo, takže se nespouštělo dvakrát: model dostal dřívější výsledek',
   'awr.replanFailed': 'Plán se nepodařilo upravit, asistent pokračoval podle něj',
+  'awr.files': 'Soubory',
+  'awr.showFiles': 'Zobrazit soubory',
+  'awr.attachments': 'Přílohy',
+  'awr.dropHint': 'Přetáhněte sem soubory a přiložte je',
+  'awr.attach': 'Přiložit soubory',
+  'awr.attachTitle': 'Přiložit soubory nebo obrázky (můžete je také vložit nebo přetáhnout)',
+  'awr.attachmentsOnly': '(přílohy)',
+  'awr.binaryText': '{name} není textový soubor, proto ho nelze přiložit jako text.',
+  'awr.filesEmpty': 'Zatím žádné soubory. Objeví se tu to, co přiložíte, a to, co zapíše asistent.',
+  'awr.download': 'Stáhnout',
+  'awr.delete': 'Smazat',
+  'awr.preview': 'Náhled',
+  'awr.remove': 'Odebrat {name}',
+  'awr.noAttachmentsWhileBusy':
+    'Soubory nelze přidávat, dokud asistent pracuje. Pošlete je s další zprávou.',
+  'awr.mediaImage': 'Obrázek vytvořený asistentem: {path}',
+  'awr.filesWritten': 'Soubory zapsané v této odpovědi: {count}',
+  'awr.filesCount': 'Soubory: {count}',
+  'awr.showInFiles': 'Zobrazit v souborech',
+  'awr.kind.image': 'Obrázek',
+  'awr.kind.text': 'Text',
+  'awr.kind.file': 'Soubor',
+  'awr.fileOpen': 'Otevřít {name}',
+  'awr.fileDownload': 'Stáhnout {name}',
+  'awr.fileGone': 'v souborech už není',
+  'awr.fileNoPreview': 'Tento druh souboru nemá náhled. Stáhněte ho a otevřete.',
+  'awr.fileCut': 'Zobrazeno je jen prvních {chars} znaků. Zbytek uvidíte po stažení souboru.',
+  'awr.fileShowRest': 'Zobrazit zbytek',
+  'awr.fileShowLess': 'Zobrazit méně',
+  'awr.fileRendered': 'Formátovaně',
+  'awr.fileSource': 'Zdroj',
+  'awr.closePreview': 'Zavřít náhled',
+  'awr.fileLines': 'Řádky: {count}',
+  'awr.htmlSourceNote': 'zobrazeno jako text, nic se nespouští',
+  'awr.htmlFrameTitle': 'HTML napsané asistentem',
+  'awr.usageMedia': 'Vytvořené obrázky: {count}',
 }
 
 export default cs

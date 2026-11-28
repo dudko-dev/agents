@@ -1,6 +1,10 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { UseAgentReturn, UseChatHistoryReturn } from '@dudko.dev/agent-web-react'
 import { AgentChat } from '@dudko.dev/agent-web-react'
+import { createAttachConverter } from '../files/attach.ts'
+import { fileProblemMessage } from '../files/errors.ts'
+import { FILE_LIMITS } from '../files/limits.ts'
+import type { Workspace, WriteFailure } from '../files/workspace.ts'
 import { useI18n } from '../i18n/react.tsx'
 import type { TierPicks } from '../models/tiers.ts'
 import type { UnavailableModel } from '../agent/use-unavailable.ts'
@@ -11,6 +15,8 @@ import type { useInstall } from '../pwa/use-install.ts'
 import { InstallButton } from './Install.tsx'
 import { GearIcon, InfoIcon, Mark } from './Mark.tsx'
 import { Markdown } from './markdown/Markdown.tsx'
+import { SvgPicture } from './SvgPicture.tsx'
+import { WorkspacePanel } from './WorkspacePanel.tsx'
 
 const SUGGESTIONS = ['chat.try1', 'chat.try2', 'chat.try3'] as const
 
@@ -84,25 +90,71 @@ const Unavailable = ({
   )
 }
 
+/** An image the provider refused to make: said in the UI's words (the marker's status), once. */
+const ImageRefused = ({ markers }: { markers: string[] }) => {
+  const { t } = useI18n()
+  return (
+    <div className="notices" role="alert">
+      {markers.map((marker) => {
+        const { key, params } = toUserError(marker)
+        return (
+          <p key={marker} className="notice">
+            <InfoIcon />
+            <span>{t('img.refused', { reason: t(key, params) })}</span>
+          </p>
+        )
+      })}
+    </div>
+  )
+}
+
+/**
+ * A file the workspace could not keep (an attachment's copy, a file the assistant wrote): why, in
+ * words - the size cap or the browser's storage - until dismissed.
+ */
+const WriteProblem = ({ files }: { files: Workspace }) => {
+  const { t } = useI18n()
+  const [failure, setFailure] = useState<WriteFailure | undefined>()
+  useEffect(() => files.onWriteFailure(setFailure), [files])
+  if (!failure) return null
+  const said = fileProblemMessage(failure.problem, failure.path.split('/').pop() ?? failure.path)
+  return (
+    <p className="notice notice--bar" role="alert">
+      <InfoIcon />
+      <span>{t(said.key, said.params)}</span>
+      <button type="button" className="btn btn--small" onClick={() => setFailure(undefined)}>
+        {t('awr.dismiss')}
+      </button>
+    </p>
+  )
+}
+
+const isMarkdown = (path: string) => /\.(md|markdown)$/i.test(path)
+
 /**
  * The chat: the React package's `AgentChat`, configured - saved chats in the sidebar, the
  * transcript with plan, steps, tool calls, consent and usage, the composer with the provider as
- * its model chip (switch the operator there), the app's labels in the UI language.
+ * its model chip (switch the operator there), the app's labels in the UI language; the workspace
+ * (attachments by "+", paste and drop; the Files panel; the files and the pictures an answer made).
  */
 export const ChatScreen = ({
   agent,
+  files,
   chats,
   operator,
   connected,
   picks,
   run,
   unavailable,
+  imageRefusals,
   onModels,
   install,
   onOperator,
   onSettings,
 }: {
   agent: UseAgentReturn
+  /** The person's files: attachments are saved there, the assistant reads and writes it. */
+  files: Workspace
   chats: UseChatHistoryReturn
   operator: ProviderId
   connected: ProviderId[]
@@ -111,6 +163,8 @@ export const ChatScreen = ({
   run: UseAgentReturn['run']
   /** By assistant message id: the models its run could not use (`agent/use-unavailable.ts`). */
   unavailable: Record<string, UnavailableModel[]>
+  /** By assistant message id: the images a provider refused to make (their markers). */
+  imageRefusals: Record<string, string[]>
   /** Open Models for the operator. */
   onModels: () => void
   install: ReturnType<typeof useInstall>
@@ -119,9 +173,34 @@ export const ChatScreen = ({
 }) => {
   const { t, labels } = useI18n()
   const controller = useMemo(() => ({ ...agent, run }), [agent, run])
+  // A PDF becomes Markdown in a Web Worker (a lazy chunk, fetched with the first PDF); a file the
+  // chat model cannot read is refused in the UI's words.
+  const convertFile = useMemo(
+    () =>
+      createAttachConverter({
+        files,
+        t,
+        pdfWorker: () =>
+          new Worker(new URL('../tools/docs/pdf.worker.ts', import.meta.url), { type: 'module' }),
+      }),
+    [files, t],
+  )
   return (
     <AgentChat
       controller={controller}
+      files={files}
+      components={{ FilesPanel: WorkspacePanel }}
+      // An HTML file the assistant wrote is shown as its source, never rendered: the page's
+      // Content-Security-Policy has no frames, and nothing a model wrote runs on this origin.
+      htmlPreview={false}
+      // Markdown as the answers are drawn; an SVG as a picture (an <img>: nothing in it runs).
+      renderFileContent={(file, text) =>
+        isMarkdown(file.path) ? (
+          <Markdown text={text} />
+        ) : /\.svg$/i.test(file.path) ? (
+          <SvgPicture files={files} path={file.path} />
+        ) : undefined
+      }
       className="chat"
       theme="dark"
       labels={labels}
@@ -147,11 +226,14 @@ export const ChatScreen = ({
         )
       }
       renderMessage={(m, node) =>
-        unavailable[m.id] && !m.error ? (
+        (unavailable[m.id] && !m.error) || imageRefusals[m.id] ? (
           <>
-            <div className="notices">
-              <Unavailable models={unavailable[m.id]} onModels={onModels} />
-            </div>
+            {unavailable[m.id] && !m.error && (
+              <div className="notices">
+                <Unavailable models={unavailable[m.id]} onModels={onModels} />
+              </div>
+            )}
+            {imageRefusals[m.id] && <ImageRefused markers={imageRefusals[m.id]} />}
             {node}
           </>
         ) : (
@@ -172,12 +254,17 @@ export const ChatScreen = ({
           value: operator,
           onSelect: (id) => onOperator(id as ProviderId),
         },
-        attachments: false,
+        // "+", paste and drop. Images go at the size providers bill for (the composer's
+        // `downscaleImage`); every PDF goes as Markdown (`convertFile`).
+        attachments: { maxBytes: FILE_LIMITS.maxFileBytes },
+        convertFile,
+        convert: 'always',
         speech: false,
         skillCommands: false,
         showAgents: false,
       }}
       slots={{
+        footerStart: <WriteProblem files={files} />,
         headerEnd: (
           <>
             <InstallButton install={install} />

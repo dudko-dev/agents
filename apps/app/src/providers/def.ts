@@ -1,4 +1,5 @@
 import type { LanguageModel } from 'ai'
+import type { MediaImageModel } from '@dudko.dev/agent-web'
 import type { Classified } from '../models/families.ts'
 import type { Unreachable } from './errors.ts'
 import type { Fetch } from './http.ts'
@@ -41,7 +42,30 @@ export interface ProviderDef {
   isChat: (model: ModelInfo) => boolean
   /** Whether a failed call means "this model is not available to this key" (`unavailable.ts`). */
   isUnavailable: (call: FailedCall) => boolean
-  // Later phases add their factories here (image, speech, transcription, embeddings).
+  /**
+   * Image generation, for a provider whose AI SDK package has an image model (with
+   * `capabilities.imageGeneration`). Absent: the provider makes no images here, and the app says so.
+   */
+  image?: ProviderImages
+  // Later phases add their factories here (speech, transcription, embeddings).
+}
+
+export interface ProviderImages {
+  /** Whether a listed model makes images. */
+  is: (model: ModelInfo) => boolean
+  /**
+   * How good a default a model is, as numbers compared left to right (higher first): the app
+   * picks the best, a person may choose any (`models/image.ts`).
+   */
+  rank: (model: ModelInfo) => number[]
+  /** The image model of an id: the provider's AI SDK package, a lazy chunk. */
+  build: (modelId: string, credential: Credential) => Promise<MediaImageModel>
+}
+
+/** The first number of a model id as a version: `gemini-3.1-flash-image` → [3, 1]. */
+export const versionOfId = (id: string): number[] => {
+  const m = /(\d+)(?:\.(\d+))?/.exec(id.replace(/^.*\//, ''))
+  return m ? [Number(m[1]), Number(m[2] ?? 0)] : [0, 0]
 }
 
 /** The one input most providers have: an API key. */

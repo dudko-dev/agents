@@ -1,10 +1,12 @@
 import type { AgentLabelsOverride } from '@dudko.dev/agent-web-react'
-import { formatTokens, type Translate } from './format.ts'
+import { formatBytes, formatTokens, type Translate } from './format.ts'
 
 /**
  * The chat components' labels (`AgentLabels` of `@dudko.dev/agent-web-react`) in the UI language,
  * from the `awr.*` keys of the catalog. Only the parts the app mounts are here (see `en.ts`); the
- * package's English covers the rest until a later phase mounts them.
+ * package's English covers the rest until a later phase mounts them. `seeAttachments` is not
+ * here on purpose: it is the goal the MODEL gets for a message of attachments only, not a text
+ * the person reads.
  */
 export const agentLabelsOf = (t: Translate, locale: string): AgentLabelsOverride => ({
   emptyState: t('chat.emptyTitle'),
@@ -107,4 +109,50 @@ export const agentLabelsOf = (t: Translate, locale: string): AgentLabelsOverride
   replayed: t('awr.replayed'),
   replayedTitle: t('awr.replayedTitle'),
   replanFailed: t('awr.replanFailed'),
+  // ── files, attachments, what an answer wrote or made ──
+  files: t('awr.files'),
+  showFiles: t('awr.showFiles'),
+  attachments: t('awr.attachments'),
+  dropHint: t('awr.dropHint'),
+  attach: t('awr.attach'),
+  attachTitle: t('awr.attachTitle'),
+  attachmentsOnly: t('awr.attachmentsOnly'),
+  remove: (name) => t('awr.remove', { name }),
+  tooLarge: (name, mb) => t('files.tooLarge', { name, mb }),
+  binaryText: (name) => t('awr.binaryText', { name }),
+  noAttachmentsWhileBusy: t('awr.noAttachmentsWhileBusy'),
+  filesEmpty: t('awr.filesEmpty'),
+  upload: t('files.add'),
+  download: t('awr.download'),
+  delete: t('awr.delete'),
+  preview: t('awr.preview'),
+  bytes: (n) => formatBytes(locale, n),
+  mediaImage: (path) => t('awr.mediaImage', { path }),
+  mediaFile: (path) => t('awr.mediaImage', { path }),
+  usageMedia: (count) => t('awr.usageMedia', { count }),
+  filesWritten: (count) => t('awr.filesWritten', { count }),
+  filesCount: (count) => t('awr.filesCount', { count }),
+  showInFiles: t('awr.showInFiles'),
+  // HTML, Markdown, CSV and JSON are names, the same in every language.
+  fileKinds: {
+    image: t('awr.kind.image'),
+    code: t('awr.kind.text'),
+    text: t('awr.kind.text'),
+    file: t('awr.kind.file'),
+  },
+  fileOpen: (name) => t('awr.fileOpen', { name }),
+  fileClose: () => t('awr.closePreview'),
+  fileDownload: (name) => t('awr.fileDownload', { name }),
+  fileGone: t('awr.fileGone'),
+  fileNoPreview: t('awr.fileNoPreview'),
+  fileCut: (chars) => t('awr.fileCut', { chars }),
+  fileShowRest: t('awr.fileShowRest'),
+  fileShowLess: t('awr.fileShowLess'),
+  fileRendered: t('awr.fileRendered'),
+  fileSource: t('awr.fileSource'),
+  closePreview: t('awr.closePreview'),
+  fileLines: (count) => t('awr.fileLines', { count }),
+  htmlFrameTitle: t('awr.htmlFrameTitle'),
+  htmlSourceNote: t('awr.htmlSourceNote'),
+  htmlFrameName: (path) => t('awr.fileOpen', { name: path }),
 })

@@ -19,6 +19,10 @@ export interface ModelInfo {
   created?: number
   /** Whether it can call tools: from the listing where it says, else assumed for chat models. */
   tools: boolean
+  /** It makes images, where the listing itself says so (OpenRouter's output modalities). */
+  image?: true
+  /** Whether it reads images, where the listing says (OpenRouter's input modalities). */
+  vision?: boolean
 }
 
 /** What the app knows of a provider's models, and where that came from. */
@@ -28,6 +32,8 @@ export interface Listing {
   /** `live`: the provider's own API; `static`: the app's built-in list (Cloudflare, see there). */
   source: 'live' | 'static'
   fetchedAt: number
+  /** What the app kept of the listing when it was read (`LISTING_SCHEMA`); absent: 1. */
+  schema?: number
 }
 
 /** The fields of a provider's credential (an API key; Cloudflare's account, gateway and tokens). */
@@ -49,13 +55,14 @@ export interface CredentialField {
 
 /**
  * What a provider can do besides chat, filled in by the phase that brings each capability; until
- * then `undefined`, and the app offers none of it. Only `chat` (the three tiers) is live now.
+ * then `undefined`, and the app offers none of it. `chat` (the three tiers) and `imageGeneration`
+ * (where the provider's AI SDK package has an image model: `ProviderDef.image`) are live.
  */
 export interface ProviderCapabilities {
   /** Chat with tool calls: the smart / medium / cheap tiers (`models/tiers.ts`). */
   chat: true
-  /** Image generation: arrives with the phase that adds reading and making images. */
-  imageGeneration: undefined
+  /** Image generation (`generate_image`): true where `ProviderDef.image` is given. */
+  imageGeneration: true | undefined
   /** Text to speech: arrives with the voice phase. */
   speech: undefined
   /** Speech to text: arrives with the voice phase. */
@@ -77,3 +84,6 @@ export const CHAT_ONLY: ProviderCapabilities = {
   decision: undefined,
   searchGrounding: undefined,
 }
+
+/** Chat, and images made by a model of the provider's own. */
+export const CHAT_AND_IMAGES: ProviderCapabilities = { ...CHAT_ONLY, imageGeneration: true }

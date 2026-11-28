@@ -2,17 +2,22 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { LanguageModel } from 'ai'
 import {
   IndexedDBStore,
+  createFileTools,
   type BrowserAgentConfig,
+  type MediaImageModel,
   type ToolApprovalMode,
 } from '@dudko.dev/agent-web'
 import { useAgent } from '@dudko.dev/agent-web-react'
-import { watchModel } from '../models/watch.ts'
-import { buildModel } from '../providers/registry.ts'
+import { getWorkspace } from '../files/workspace.ts'
+import { readsImages } from '../models/image.ts'
+import { watchImageModel, watchModel } from '../models/watch.ts'
+import { PROVIDERS, buildModel } from '../providers/registry.ts'
 import type { ProviderId } from '../providers/types.ts'
 import { getCredential } from '../state/vault.ts'
 import { runWindow, type TierPicks } from '../models/tiers.ts'
 import { BUILTIN_SKILLS } from '../skills/index.ts'
 import { STORAGE } from '../storage.ts'
+import { createDocTools } from '../tools/docs/tools.ts'
 import { createSqlTools } from '../tools/sql/tools.ts'
 import { SYSTEM_INSTRUCTION, describeContext } from './instructions.ts'
 
@@ -24,29 +29,45 @@ export const SANDBOX_LIMITS = {
   maxCodeChars: 20_000,
 } as const
 
+/** Images one run may make (`media.maxCalls`): each is paid for with the person's key. */
+export const MAX_IMAGES_PER_RUN = 4
+
+/** The image model in use: whose it is and which (`models/image.ts` picks it). */
+export interface ImageChoice {
+  provider: ProviderId
+  modelId: string
+  /** Changes when that provider's credential does. */
+  credentialVersion: number
+}
+
 interface Built {
   key: string
   smart: LanguageModel
   medium: LanguageModel
   cheap: LanguageModel
+  image?: MediaImageModel
 }
 
 /**
  * The agent: the operator's medium model by default, the smart one plans and answers, the executor
- * tiers are cheap (light) and smart (strong) with escalation on; run_js (QuickJS in a Web Worker,
- * compute only - no files yet) and run_sql (SQLite in a Web Worker) always mounted; the built-in
- * skills; the system instruction; the consent gate in the user's mode.
+ * tiers are cheap (light) and smart (strong) with escalation on; the workspace (`fs_*` over the
+ * person's files); run_js (QuickJS in a Web Worker, bound to the workspace) and run_sql (SQLite in
+ * a Web Worker, with `sql_load_file`); PDF → Markdown and raster → SVG in workers of their own;
+ * `generate_image` when a provider that makes images is chosen; the built-in skills; the system
+ * instruction; the consent gate in the user's mode.
  */
 export const useAppAgent = (options: {
   provider: ProviderId | undefined
   /** Changes when the provider's credential does (the agent is keyed on it, never on the secret). */
   credentialVersion: number
   picks: TierPicks | undefined
+  /** The model `generate_image` uses; undefined: the tool is not mounted. */
+  image: ImageChoice | undefined
   approvalMode: ToolApprovalMode
   locale: string
   languageName: string
 }) => {
-  const { provider, picks } = options
+  const { provider, picks, image } = options
   const key =
     provider && picks
       ? [
@@ -55,11 +76,14 @@ export const useAppAgent = (options: {
           picks.medium.model.id,
           picks.cheap.model.id,
           `v${options.credentialVersion}`,
+          image ? `image:${image.provider}:${image.modelId}:v${image.credentialVersion}` : '',
         ].join('|')
       : ''
   const [built, setBuilt] = useState<Built | undefined>()
   // The models found unavailable since the last `takeUnavailable`.
   const unavailable = useRef(new Set<string>())
+  // The images a provider refused to make since the last `takeImageRefusals` (their markers).
+  const imageRefusals = useRef<string[]>([])
 
   useEffect(() => {
     let active = true
@@ -73,13 +97,29 @@ export const useAppAgent = (options: {
     void (async () => {
       const credential = await getCredential(provider)
       if (!credential) throw new Error('no credential')
-      return Promise.all(
+      const models = await Promise.all(
         ids.map(async (id) =>
           watchModel(await buildModel(provider, id, credential), provider, id, report),
         ),
       )
+      // The image model, with its own provider's credential. One that cannot be built (the key
+      // is gone) leaves the chat as it is, without the tool.
+      const imageModel = image
+        ? await (async () => {
+            const own =
+              image.provider === provider ? credential : await getCredential(image.provider)
+            const factory = PROVIDERS[image.provider].image
+            if (!own || !factory) return undefined
+            return watchImageModel(
+              await factory.build(image.modelId, own),
+              image.provider,
+              (marker) => imageRefusals.current.push(marker),
+            )
+          })().catch(() => undefined)
+        : undefined
+      return { models, imageModel }
     })().then(
-      (models) => {
+      ({ models, imageModel }) => {
         if (!active) return
         const of = (id: string) => models[ids.indexOf(id)]
         setBuilt({
@@ -87,6 +127,7 @@ export const useAppAgent = (options: {
           smart: of(picks.smart.model.id),
           medium: of(picks.medium.model.id),
           cheap: of(picks.cheap.model.id),
+          ...(imageModel ? { image: imageModel } : {}),
         })
       },
       () => active && setBuilt(undefined),
@@ -102,15 +143,33 @@ export const useAppAgent = (options: {
   const context = useRef({ locale: options.locale, languageName: options.languageName })
   context.current = { locale: options.locale, languageName: options.languageName }
 
+  const files = getWorkspace()
   const [sql] = useState(() =>
     createSqlTools({
       worker: () =>
         new Worker(new URL('../tools/sql/sql.worker.ts', import.meta.url), { type: 'module' }),
+      files,
     }),
   )
+  const [tools] = useState(() => ({
+    ...createFileTools(files),
+    ...sql.tools,
+    ...createDocTools({
+      files,
+      pdfWorker: () =>
+        new Worker(new URL('../tools/docs/pdf.worker.ts', import.meta.url), { type: 'module' }),
+      vectorizeWorker: () =>
+        new Worker(new URL('../tools/docs/vectorize.worker.ts', import.meta.url), {
+          type: 'module',
+        }),
+    }),
+  }))
   const [memory] = useState(() => new IndexedDBStore({ dbName: STORAGE.core }))
 
   const ready = built && built.key === key ? built : undefined
+  const vision = picks
+    ? readsImages([picks.smart.model, picks.medium.model, picks.cheap.model])
+    : undefined
   const config = useMemo<BrowserAgentConfig>(
     () => ({
       model: ready?.medium as LanguageModel,
@@ -126,13 +185,21 @@ export const useAppAgent = (options: {
       systemPrompt: SYSTEM_INSTRUCTION,
       describeState: () =>
         describeContext(new Date(), context.current.locale, context.current.languageName),
-      tools: sql.tools,
+      tools,
+      // Bound to the workspace through the file tools: `fs.readFile` / `fs.writeFile` in a program
+      // pass the consent gate as fs_read / fs_write do.
       sandbox: {
         worker: () =>
           new Worker(new URL('../sandbox.worker.ts', import.meta.url), { type: 'module' }),
         ...SANDBOX_LIMITS,
-        files: false,
       },
+      // `generate_image`: only with an image model; the file goes to the workspace's /media.
+      ...(ready?.image
+        ? { media: { imageModel: ready.image, files, maxCalls: MAX_IMAGES_PER_RUN } }
+        : {}),
+      // What the listing says of the three models (OpenRouter's does): a model known not to read
+      // images refuses an attached one in words, before a token is spent.
+      ...(vision !== undefined ? { inputs: { images: vision } } : {}),
       skills: BUILTIN_SKILLS,
       memory,
       // Every step fits the smallest window of the three models (the core's rule for tiers).
@@ -141,7 +208,7 @@ export const useAppAgent = (options: {
       clientName: 'agent.dudko.dev/app',
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [ready, options.approvalMode],
+    [ready, options.approvalMode, vision],
   )
 
   const agent = useAgent(config, { deps: [ready?.key ?? ''] })
@@ -158,5 +225,19 @@ export const useAppAgent = (options: {
     return ids
   }, [])
 
-  return { agent, takeUnavailable, ready: Boolean(ready), building: Boolean(key) && !ready }
+  /** The markers of the images a provider refused since the last call (and forget them). */
+  const takeImageRefusals = useCallback((): string[] => {
+    const markers = imageRefusals.current
+    imageRefusals.current = []
+    return markers
+  }, [])
+
+  return {
+    agent,
+    files,
+    takeUnavailable,
+    takeImageRefusals,
+    ready: Boolean(ready),
+    building: Boolean(key) && !ready,
+  }
 }

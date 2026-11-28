@@ -1,6 +1,7 @@
-import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
 import type { ToolApprovalMode } from '@dudko.dev/agent-web'
 import { useI18n } from './i18n/react.tsx'
+import { resolveImageProvider } from './models/image.ts'
 import { useModels } from './models/store.ts'
 import type { Credential, ProviderId } from './providers/types.ts'
 import { useInstall } from './pwa/use-install.ts'
@@ -88,6 +89,32 @@ export const App = () => {
   }, [connections.loaded, started, connected.length, go])
 
   const operatorModels = useModels(operator)
+  // Who makes images (Settings: Images), and with which model of its listing.
+  const imageProvider = resolveImageProvider({
+    enabled: settings.imageGeneration,
+    chosen: settings.roles.image,
+    operator,
+    connected,
+  })
+  const imageModels = useModels(imageProvider)
+  const imageModelId = imageModels.imagePick?.model.id
+  const imageVersion = imageProvider ? (connections.versions[imageProvider] ?? 0) : 0
+  const image = useMemo(
+    () =>
+      imageProvider && imageModelId
+        ? { provider: imageProvider, modelId: imageModelId, credentialVersion: imageVersion }
+        : undefined,
+    [imageProvider, imageModelId, imageVersion],
+  )
+  const setImageProvider = useCallback(
+    (id: ProviderId | undefined) =>
+      update(
+        id
+          ? { imageGeneration: true, roles: { ...readSettings().roles, image: id } }
+          : { imageGeneration: false },
+      ),
+    [update],
+  )
   const viewed = screen.name === 'tiers' ? screen.provider : undefined
   const viewedModels = useModels(viewed)
 
@@ -165,6 +192,8 @@ export const App = () => {
         <SettingsScreen
           connected={connected}
           operator={operator}
+          imageProvider={imageProvider}
+          onImageProvider={setImageProvider}
           install={install}
           onBack={() => go({ name: connected.length ? 'chat' : 'start' })}
           onUse={setChatProvider}
@@ -186,6 +215,7 @@ export const App = () => {
           connected={connected}
           credentialVersion={connections.versions[operator] ?? 0}
           picks={operatorModels.picks}
+          image={image}
           approvalMode={settings.approvalMode}
           onApprovalMode={setApprovalMode}
           onOperator={setChatProvider}

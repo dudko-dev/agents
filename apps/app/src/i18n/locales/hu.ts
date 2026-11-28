@@ -88,6 +88,33 @@ const hu: Catalog = {
   'chat.try3': 'Segíts udvariasan visszautasítani egy meghívást',
   'chat.settings': 'Beállítások',
   'chat.provider': 'Szolgáltató',
+  'files.add': 'Fájlok hozzáadása',
+  'files.clear': 'Minden fájl törlése',
+  'files.clearConfirm': 'Törli az összes fájlt erről az eszközről? Ez nem vonható vissza.',
+  'files.note':
+    'A fájlok ebben a böngészőben maradnak. Az asszisztens olvashatja őket, és újakat írhat.',
+  'files.tooLarge': 'A(z) {name} nagyobb, mint {mb} MB, ezért nem lett hozzáadva.',
+  'files.quota':
+    'Ebben a böngészőben nincs több hely a(z) {name} számára. Töröljön néhány fájlt, és próbálja újra.',
+  'files.failed': 'A(z) {name} mentése nem sikerült.',
+  'pdf.scanned':
+    'Ez a PDF szkennelt: oldalak képeit tartalmazza szöveg nélkül, így nincs mit elolvasni. Szövegfelismerés itt nem érhető el.',
+  'pdf.failed':
+    'Ezt a PDF-et nem sikerült elolvasni. Lehet, hogy sérült, jelszóval védett vagy túl nagy.',
+  'att.noImages':
+    'A csevegőmodell nem tud képeket olvasni. Válasszon másik modellt a Beállításokban, vagy írja le a képet szavakkal.',
+  'att.noFiles':
+    'A csevegőmodell nem tudja olvasni ezt a fájltípust. Illessze be inkább a szövegét.',
+  'img.title': 'Képek',
+  'img.lead':
+    'Az asszisztens egy csatlakoztatott szolgáltató képmodelljével tud képeket készíteni. Minden képet az Ön kulcsával fizet ki.',
+  'img.off': 'Kikapcsolva',
+  'img.model': 'Képmodell',
+  'img.auto': 'Automatikus: {model}',
+  'img.none':
+    'A csatlakoztatott szolgáltatók egyike sem tud itt képeket készíteni. A Google AI, az OpenAI és az OpenRouter tud.',
+  'img.noModel': 'Ennek a(z) {provider}-kulcsnak nincs képmodellje.',
+  'img.refused': 'A kép nem készült el. {reason}',
   'set.title': 'Beállítások',
   'set.back': 'Vissza a csevegéshez',
   'set.language': 'Nyelv',
@@ -105,6 +132,8 @@ const hu: Catalog = {
   'set.data': 'Az Ön adatai',
   'set.dataText':
     'A kulcsok, a csevegések és a beállítások ebben a böngészőben maradnak. Az üzenetek csak a csevegésben válaszoló szolgáltatóhoz jutnak el.',
+  'set.dataFiles':
+    'Az Ön által hozzáadott és az asszisztens által írt fájlok is ebben a böngészőben tárolódnak, és minden mással együtt törlődnek.',
   'set.deleteAll': 'Minden törlése erről az eszközről',
   'set.deleteAllText':
     'Eltávolítja ebből a böngészőből a kulcsait, csevegéseit, modelllistáit és beállításait, valamint az alkalmazás offline példányát. A szolgáltatók ebből semmit sem őriznek.',
@@ -218,6 +247,43 @@ const hu: Catalog = {
     'Ez a hívás egy korábbi próbálkozásban már sikerült, ezért nem futott kétszer: a modell a korábbi eredményt kapta meg',
   'awr.replanFailed':
     'A tervet nem sikerült felülvizsgálni, ezért az asszisztens aszerint folytatta',
+  'awr.files': 'Fájlok',
+  'awr.showFiles': 'Fájlok megjelenítése',
+  'awr.attachments': 'Mellékletek',
+  'awr.dropHint': 'Húzza ide a fájlokat a csatoláshoz',
+  'awr.attach': 'Fájlok csatolása',
+  'awr.attachTitle': 'Fájlok vagy képek csatolása (be is illesztheti vagy ide is húzhatja őket)',
+  'awr.attachmentsOnly': '(mellékletek)',
+  'awr.binaryText': 'A(z) {name} nem szövegfájl, ezért nem csatolható szövegként.',
+  'awr.filesEmpty':
+    'Még nincsenek fájlok. Itt jelenik meg, amit csatol, és amit az asszisztens ír.',
+  'awr.download': 'Letöltés',
+  'awr.delete': 'Törlés',
+  'awr.preview': 'Előnézet',
+  'awr.remove': '{name} eltávolítása',
+  'awr.noAttachmentsWhileBusy':
+    'Nem lehet fájlokat hozzáadni, amíg az asszisztens dolgozik. Küldje el őket a következő üzenettel.',
+  'awr.mediaImage': 'Az asszisztens által készített kép: {path}',
+  'awr.filesWritten': 'Ebben a válaszban írt fájlok: {count}',
+  'awr.filesCount': 'Fájlok: {count}',
+  'awr.showInFiles': 'Megjelenítés a fájlok között',
+  'awr.kind.image': 'Kép',
+  'awr.kind.text': 'Szöveg',
+  'awr.kind.file': 'Fájl',
+  'awr.fileOpen': '{name} megnyitása',
+  'awr.fileDownload': '{name} letöltése',
+  'awr.fileGone': 'már nincs a fájlok között',
+  'awr.fileNoPreview': 'Ennek a fájltípusnak nincs előnézete. Töltse le a megnyitásához.',
+  'awr.fileCut': 'Csak az első {chars} karakter látható. A többihez töltse le a fájlt.',
+  'awr.fileShowRest': 'A többi megjelenítése',
+  'awr.fileShowLess': 'Kevesebb megjelenítése',
+  'awr.fileRendered': 'Formázva',
+  'awr.fileSource': 'Forrás',
+  'awr.closePreview': 'Előnézet bezárása',
+  'awr.fileLines': 'Sorok: {count}',
+  'awr.htmlSourceNote': 'szövegként megjelenítve, semmi sem fut',
+  'awr.htmlFrameTitle': 'Az asszisztens által írt HTML',
+  'awr.usageMedia': 'Elkészített képek: {count}',
 }
 
 export default hu

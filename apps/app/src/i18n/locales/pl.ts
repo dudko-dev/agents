@@ -91,6 +91,32 @@ const pl: Catalog = {
   'chat.try3': 'Pomóż mi napisać uprzejmą odmowę zaproszenia',
   'chat.settings': 'Ustawienia',
   'chat.provider': 'Dostawca',
+  'files.add': 'Dodaj pliki',
+  'files.clear': 'Usuń wszystkie pliki',
+  'files.clearConfirm': 'Usunąć wszystkie pliki z tego urządzenia? Tego nie da się cofnąć.',
+  'files.note': 'Pliki zostają w tej przeglądarce. Asystent może je czytać i tworzyć nowe.',
+  'files.tooLarge': 'Plik {name} jest większy niż {mb} MB, więc nie został dodany.',
+  'files.quota':
+    'W tej przeglądarce nie ma już miejsca na {name}. Usuń część plików i spróbuj ponownie.',
+  'files.failed': 'Nie udało się zapisać {name}.',
+  'pdf.scanned':
+    'Ten PDF to skan: zawiera obrazy stron bez tekstu, więc nie ma czego czytać. Rozpoznawanie tekstu nie jest tu dostępne.',
+  'pdf.failed':
+    'Nie udało się odczytać tego PDF-a. Może być uszkodzony, chroniony hasłem albo za duży.',
+  'att.noImages':
+    'Model czatu nie potrafi czytać obrazów. Wybierz inny model w Ustawieniach albo opisz obraz słowami.',
+  'att.noFiles':
+    'Model czatu nie potrafi czytać plików tego rodzaju. Wklej zamiast tego tekst pliku.',
+  'img.title': 'Obrazy',
+  'img.lead':
+    'Asystent może tworzyć obrazy za pomocą modelu obrazów połączonego dostawcy. Za każdy obraz płacisz swoim kluczem.',
+  'img.off': 'Wyłączone',
+  'img.model': 'Model obrazów',
+  'img.auto': 'Automatycznie: {model}',
+  'img.none':
+    'Żaden z połączonych dostawców nie potrafi tu tworzyć obrazów. Potrafią to Google AI, OpenAI i OpenRouter.',
+  'img.noModel': 'Ten klucz {provider} nie ma żadnego modelu obrazów.',
+  'img.refused': 'Obraz nie powstał. {reason}',
   'set.title': 'Ustawienia',
   'set.back': 'Wróć do czatu',
   'set.language': 'Język',
@@ -108,6 +134,8 @@ const pl: Catalog = {
   'set.data': 'Twoje dane',
   'set.dataText':
     'Klucze, czaty i ustawienia zostają w tej przeglądarce. Wiadomości trafiają wyłącznie do dostawcy, który odpowiada w czacie.',
+  'set.dataFiles':
+    'Pliki, które dodajesz i które zapisuje asystent, też są przechowywane w tej przeglądarce i są usuwane razem z całą resztą.',
   'set.deleteAll': 'Usuń wszystko z tego urządzenia',
   'set.deleteAllText':
     'Usuwa z tej przeglądarki Twoje klucze, czaty, listy modeli i ustawienia oraz kopię offline aplikacji. Dostawcy niczego z tego nie przechowują.',
@@ -240,6 +268,43 @@ const pl: Catalog = {
   'awr.replayedTitle':
     'To wywołanie powiodło się już we wcześniejszej próbie, więc nie uruchomiono go drugi raz: model dostał wcześniejszy wynik',
   'awr.replanFailed': 'Nie udało się zmienić planu, asystent kontynuował według niego',
+  'awr.files': 'Pliki',
+  'awr.showFiles': 'Pokaż pliki',
+  'awr.attachments': 'Załączniki',
+  'awr.dropHint': 'Upuść tu pliki, aby je załączyć',
+  'awr.attach': 'Załącz pliki',
+  'awr.attachTitle': 'Załącz pliki lub obrazy (możesz je też wkleić albo upuścić)',
+  'awr.attachmentsOnly': '(załączniki)',
+  'awr.binaryText': '{name} nie jest plikiem tekstowym, więc nie można go załączyć jako tekstu.',
+  'awr.filesEmpty':
+    'Nie ma jeszcze plików. Pojawi się tu to, co załączysz, i to, co zapisze asystent.',
+  'awr.download': 'Pobierz',
+  'awr.delete': 'Usuń',
+  'awr.preview': 'Podgląd',
+  'awr.remove': 'Usuń {name}',
+  'awr.noAttachmentsWhileBusy':
+    'Nie można dodawać plików, gdy asystent pracuje. Wyślij je z następną wiadomością.',
+  'awr.mediaImage': 'Obraz utworzony przez asystenta: {path}',
+  'awr.filesWritten': 'Pliki zapisane w tej odpowiedzi: {count}',
+  'awr.filesCount': 'Pliki: {count}',
+  'awr.showInFiles': 'Pokaż w plikach',
+  'awr.kind.image': 'Obraz',
+  'awr.kind.text': 'Tekst',
+  'awr.kind.file': 'Plik',
+  'awr.fileOpen': 'Otwórz {name}',
+  'awr.fileDownload': 'Pobierz {name}',
+  'awr.fileGone': 'nie ma go już w plikach',
+  'awr.fileNoPreview': 'Tego rodzaju plik nie ma podglądu. Pobierz go, aby go otworzyć.',
+  'awr.fileCut': 'Widać tylko pierwsze {chars} znaków. Pobierz plik, aby zobaczyć resztę.',
+  'awr.fileShowRest': 'Pokaż resztę',
+  'awr.fileShowLess': 'Pokaż mniej',
+  'awr.fileRendered': 'Sformatowany',
+  'awr.fileSource': 'Źródło',
+  'awr.closePreview': 'Zamknij podgląd',
+  'awr.fileLines': 'Wiersze: {count}',
+  'awr.htmlSourceNote': 'pokazany jako tekst, nic się nie uruchamia',
+  'awr.htmlFrameTitle': 'HTML napisany przez asystenta',
+  'awr.usageMedia': 'Utworzone obrazy: {count}',
 }
 
 export default pl

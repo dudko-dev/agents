@@ -92,6 +92,32 @@ const ca: Catalog = {
   'chat.try3': 'Ajuda’m a escriure una resposta amable per declinar una invitació',
   'chat.settings': 'Configuració',
   'chat.provider': 'Proveïdor',
+  'files.add': 'Afegeix fitxers',
+  'files.clear': 'Esborra tots els fitxers',
+  'files.clearConfirm': 'Vols esborrar tots els fitxers d’aquest dispositiu? No es pot desfer.',
+  'files.note':
+    'Els fitxers es queden en aquest navegador. L’assistent els pot llegir i escriure’n de nous.',
+  'files.tooLarge': '{name} fa més de {mb} MB, així que no s’ha afegit.',
+  'files.quota':
+    'En aquest navegador ja no queda lloc per a {name}. Esborra alguns fitxers i torna-ho a provar.',
+  'files.failed': 'No s’ha pogut desar {name}.',
+  'pdf.scanned':
+    'Aquest PDF és un escaneig: conté imatges de pàgines sense text, així que no hi ha res per llegir. Aquí no hi ha reconeixement de text.',
+  'pdf.failed':
+    'No s’ha pogut llegir aquest PDF. Pot estar malmès, protegit amb contrasenya o ser massa gran.',
+  'att.noImages':
+    'El model del xat no pot llegir imatges. Tria un altre model a Configuració o descriu la imatge amb paraules.',
+  'att.noFiles': 'El model del xat no pot llegir aquest tipus de fitxer. Enganxa’n el text.',
+  'img.title': 'Imatges',
+  'img.lead':
+    'L’assistent pot crear imatges amb un model d’imatges d’un proveïdor connectat. Cada imatge es paga amb la teva clau.',
+  'img.off': 'Desactivat',
+  'img.model': 'Model d’imatges',
+  'img.auto': 'Automàtic: {model}',
+  'img.none':
+    'Cap dels proveïdors connectats pot crear imatges aquí. Google AI, OpenAI i OpenRouter sí que poden.',
+  'img.noModel': 'Aquesta clau de {provider} no té cap model d’imatges.',
+  'img.refused': 'La imatge no s’ha creat. {reason}',
   'set.title': 'Configuració',
   'set.back': 'Torna al xat',
   'set.language': 'Llengua',
@@ -109,6 +135,8 @@ const ca: Catalog = {
   'set.data': 'Les teves dades',
   'set.dataText':
     'Les claus, els xats i la configuració es queden en aquest navegador. Els teus missatges només van al proveïdor que respon al xat.',
+  'set.dataFiles':
+    'Els fitxers que afegeixes i els que escriu l’assistent també es guarden en aquest navegador i s’esborren amb tota la resta.',
   'set.deleteAll': 'Esborra-ho tot en aquest dispositiu',
   'set.deleteAllText':
     'Elimina d’aquest navegador les teves claus, xats, llistes de models i configuració, i la còpia fora de línia de l’aplicació. Els proveïdors no en guarden res.',
@@ -233,6 +261,44 @@ const ca: Catalog = {
   'awr.replayedTitle':
     'Aquesta crida ja havia funcionat en un intent anterior, així que no s’ha executat dues vegades: el model ha rebut el resultat anterior',
   'awr.replanFailed': 'No s’ha pogut revisar el pla, així que l’assistent ha continuat amb aquest',
+  'awr.files': 'Fitxers',
+  'awr.showFiles': 'Mostra els fitxers',
+  'awr.attachments': 'Adjunts',
+  'awr.dropHint': 'Deixa anar aquí els fitxers per adjuntar-los',
+  'awr.attach': 'Adjunta fitxers',
+  'awr.attachTitle': 'Adjunta fitxers o imatges (també els pots enganxar o deixar anar)',
+  'awr.attachmentsOnly': '(adjunts)',
+  'awr.binaryText': '{name} no és un fitxer de text, així que no es pot adjuntar com a text.',
+  'awr.filesEmpty':
+    'Encara no hi ha fitxers. Aquí apareix el que adjuntes i el que escriu l’assistent.',
+  'awr.download': 'Baixa',
+  'awr.delete': 'Esborra',
+  'awr.preview': 'Previsualització',
+  'awr.remove': 'Treu {name}',
+  'awr.noAttachmentsWhileBusy':
+    'No es poden afegir fitxers mentre l’assistent treballa. Envia’ls amb el teu proper missatge.',
+  'awr.mediaImage': 'Imatge creada per l’assistent: {path}',
+  'awr.filesWritten': 'Fitxers escrits en aquesta resposta: {count}',
+  'awr.filesCount': 'Fitxers: {count}',
+  'awr.showInFiles': 'Mostra a Fitxers',
+  'awr.kind.image': 'Imatge',
+  'awr.kind.text': 'Text',
+  'awr.kind.file': 'Fitxer',
+  'awr.fileOpen': 'Obre {name}',
+  'awr.fileDownload': 'Baixa {name}',
+  'awr.fileGone': 'ja no és als fitxers',
+  'awr.fileNoPreview': 'Aquest tipus de fitxer no té previsualització. Baixa’l per obrir-lo.',
+  'awr.fileCut':
+    'Només es mostren els primers {chars} caràcters. Baixa el fitxer per veure la resta.',
+  'awr.fileShowRest': 'Mostra la resta',
+  'awr.fileShowLess': 'Mostra’n menys',
+  'awr.fileRendered': 'Amb format',
+  'awr.fileSource': 'Codi font',
+  'awr.closePreview': 'Tanca la previsualització',
+  'awr.fileLines': 'Línies: {count}',
+  'awr.htmlSourceNote': 'es mostra com a text, no s’executa res',
+  'awr.htmlFrameTitle': 'HTML escrit per l’assistent',
+  'awr.usageMedia': 'Imatges creades: {count}',
 }
 
 export default ca

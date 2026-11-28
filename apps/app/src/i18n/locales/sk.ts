@@ -91,6 +91,31 @@ const sk: Catalog = {
   'chat.try3': 'Pomôž mi napísať zdvorilé odmietnutie pozvania',
   'chat.settings': 'Nastavenia',
   'chat.provider': 'Poskytovateľ',
+  'files.add': 'Pridať súbory',
+  'files.clear': 'Vymazať všetky súbory',
+  'files.clearConfirm': 'Vymazať všetky súbory z tohto zariadenia? Nedá sa to vrátiť späť.',
+  'files.note': 'Súbory zostávajú v tomto prehliadači. Asistent ich môže čítať a vytvárať nové.',
+  'files.tooLarge': 'Súbor {name} je väčší ako {mb} MB, preto nebol pridaný.',
+  'files.quota':
+    'V tomto prehliadači už nie je miesto pre {name}. Vymažte niektoré súbory a skúste to znova.',
+  'files.failed': 'Súbor {name} sa nepodarilo uložiť.',
+  'pdf.scanned':
+    'Toto PDF je sken: obsahuje obrázky strán bez textu, takže nie je čo čítať. Rozpoznávanie textu tu nie je k dispozícii.',
+  'pdf.failed':
+    'Toto PDF sa nepodarilo prečítať. Môže byť poškodené, chránené heslom alebo príliš veľké.',
+  'att.noImages':
+    'Model chatu nevie čítať obrázky. Vyberte v Nastaveniach iný model alebo obrázok opíšte slovami.',
+  'att.noFiles': 'Model chatu nevie čítať tento druh súboru. Vložte namiesto toho jeho text.',
+  'img.title': 'Obrázky',
+  'img.lead':
+    'Asistent môže vytvárať obrázky pomocou obrazového modelu pripojeného poskytovateľa. Každý obrázok sa platí vaším kľúčom.',
+  'img.off': 'Vypnuté',
+  'img.model': 'Obrazový model',
+  'img.auto': 'Automaticky: {model}',
+  'img.none':
+    'Žiadny z pripojených poskytovateľov tu nevie vytvárať obrázky. Vedia to Google AI, OpenAI a OpenRouter.',
+  'img.noModel': 'Tento kľúč {provider} nemá žiadny obrazový model.',
+  'img.refused': 'Obrázok nevznikol. {reason}',
   'set.title': 'Nastavenia',
   'set.back': 'Späť do chatu',
   'set.language': 'Jazyk',
@@ -108,6 +133,8 @@ const sk: Catalog = {
   'set.data': 'Vaše údaje',
   'set.dataText':
     'Kľúče, chaty a nastavenia zostávajú v tomto prehliadači. Správy idú len poskytovateľovi, ktorý odpovedá v chate.',
+  'set.dataFiles':
+    'Súbory, ktoré pridáte a ktoré zapíše asistent, sa tiež uchovávajú v tomto prehliadači a mažú sa spolu so všetkým ostatným.',
   'set.deleteAll': 'Vymazať všetko v tomto zariadení',
   'set.deleteAllText':
     'Odstráni z tohto prehliadača vaše kľúče, konverzácie, zoznamy modelov a nastavenia aj offline kópiu aplikácie. Poskytovatelia z toho nič neuchovávajú.',
@@ -240,6 +267,43 @@ const sk: Catalog = {
   'awr.replayedTitle':
     'Toto volanie už v predchádzajúcom pokuse uspelo, takže sa nespúšťalo dvakrát: model dostal skorší výsledok',
   'awr.replanFailed': 'Plán sa nepodarilo upraviť, asistent pokračoval podľa neho',
+  'awr.files': 'Súbory',
+  'awr.showFiles': 'Zobraziť súbory',
+  'awr.attachments': 'Prílohy',
+  'awr.dropHint': 'Presuňte sem súbory a priložte ich',
+  'awr.attach': 'Priložiť súbory',
+  'awr.attachTitle': 'Priložiť súbory alebo obrázky (môžete ich aj vložiť alebo presunúť)',
+  'awr.attachmentsOnly': '(prílohy)',
+  'awr.binaryText': '{name} nie je textový súbor, preto ho nemožno priložiť ako text.',
+  'awr.filesEmpty':
+    'Zatiaľ žiadne súbory. Objaví sa tu to, čo priložíte, a to, čo zapíše asistent.',
+  'awr.download': 'Stiahnuť',
+  'awr.delete': 'Vymazať',
+  'awr.preview': 'Náhľad',
+  'awr.remove': 'Odstrániť {name}',
+  'awr.noAttachmentsWhileBusy':
+    'Súbory nemožno pridávať, kým asistent pracuje. Pošlite ich s ďalšou správou.',
+  'awr.mediaImage': 'Obrázok vytvorený asistentom: {path}',
+  'awr.filesWritten': 'Súbory zapísané v tejto odpovedi: {count}',
+  'awr.filesCount': 'Súbory: {count}',
+  'awr.showInFiles': 'Zobraziť v súboroch',
+  'awr.kind.image': 'Obrázok',
+  'awr.kind.text': 'Text',
+  'awr.kind.file': 'Súbor',
+  'awr.fileOpen': 'Otvoriť {name}',
+  'awr.fileDownload': 'Stiahnuť {name}',
+  'awr.fileGone': 'v súboroch už nie je',
+  'awr.fileNoPreview': 'Tento druh súboru nemá náhľad. Stiahnite ho a otvorte.',
+  'awr.fileCut': 'Zobrazených je len prvých {chars} znakov. Zvyšok uvidíte po stiahnutí súboru.',
+  'awr.fileShowRest': 'Zobraziť zvyšok',
+  'awr.fileShowLess': 'Zobraziť menej',
+  'awr.fileRendered': 'Formátovane',
+  'awr.fileSource': 'Zdroj',
+  'awr.closePreview': 'Zavrieť náhľad',
+  'awr.fileLines': 'Riadky: {count}',
+  'awr.htmlSourceNote': 'zobrazené ako text, nič sa nespúšťa',
+  'awr.htmlFrameTitle': 'HTML napísané asistentom',
+  'awr.usageMedia': 'Vytvorené obrázky: {count}',
 }
 
 export default sk

@@ -87,6 +87,32 @@ const fi: Catalog = {
   'chat.try3': 'Auta minua kirjoittamaan kohtelias kieltäytyminen kutsusta',
   'chat.settings': 'Asetukset',
   'chat.provider': 'Tarjoaja',
+  'files.add': 'Lisää tiedostoja',
+  'files.clear': 'Poista kaikki tiedostot',
+  'files.clearConfirm': 'Poistetaanko kaikki tiedostot tältä laitteelta? Tätä ei voi perua.',
+  'files.note': 'Tiedostot pysyvät tässä selaimessa. Avustaja voi lukea niitä ja kirjoittaa uusia.',
+  'files.tooLarge': '{name} on suurempi kuin {mb} Mt, joten sitä ei lisätty.',
+  'files.quota':
+    'Tässä selaimessa ei ole enää tilaa tiedostolle {name}. Poista joitakin tiedostoja ja yritä uudelleen.',
+  'files.failed': 'Tiedostoa {name} ei voitu tallentaa.',
+  'pdf.scanned':
+    'Tämä PDF on skannaus: siinä on sivujen kuvia ilman tekstiä, joten luettavaa ei ole. Tekstintunnistusta ei ole täällä käytettävissä.',
+  'pdf.failed':
+    'Tätä PDF-tiedostoa ei voitu lukea. Se voi olla vioittunut, salasanalla suojattu tai liian suuri.',
+  'att.noImages':
+    'Keskustelumalli ei osaa lukea kuvia. Valitse toinen malli Asetuksista tai kuvaile kuva sanoin.',
+  'att.noFiles':
+    'Keskustelumalli ei osaa lukea tämäntyyppistä tiedostoa. Liitä sen sijaan tiedoston teksti.',
+  'img.title': 'Kuvat',
+  'img.lead':
+    'Avustaja voi luoda kuvia yhdistetyn palveluntarjoajan kuvamallilla. Jokainen kuva maksetaan avaimellasi.',
+  'img.off': 'Pois',
+  'img.model': 'Kuvamalli',
+  'img.auto': 'Automaattinen: {model}',
+  'img.none':
+    'Mikään yhdistetyistä palveluntarjoajista ei voi luoda kuvia täällä. Google AI, OpenAI ja OpenRouter voivat.',
+  'img.noModel': 'Tällä palvelun {provider} avaimella ei ole yhtään kuvamallia.',
+  'img.refused': 'Kuvaa ei luotu. {reason}',
   'set.title': 'Asetukset',
   'set.back': 'Takaisin keskusteluun',
   'set.language': 'Kieli',
@@ -104,6 +130,8 @@ const fi: Catalog = {
   'set.data': 'Tietosi',
   'set.dataText':
     'Avaimet, keskustelut ja asetukset pysyvät tässä selaimessa. Viestisi menevät vain tarjoajalle, joka vastaa keskustelussa.',
+  'set.dataFiles':
+    'Myös lisäämäsi ja avustajan kirjoittamat tiedostot säilytetään tässä selaimessa, ja ne poistetaan kaiken muun mukana.',
   'set.deleteAll': 'Poista kaikki tältä laitteelta',
   'set.deleteAllText':
     'Poistaa tästä selaimesta avaimesi, keskustelusi, malliluettelosi ja asetuksesi sekä sovelluksen offline-kopion. Palveluntarjoajat eivät säilytä mitään tästä.',
@@ -214,6 +242,43 @@ const fi: Catalog = {
   'awr.replayedTitle':
     'Tämä kutsu oli jo onnistunut aiemmassa yrityksessä, joten sitä ei ajettu kahdesti: malli sai aiemman tuloksen',
   'awr.replanFailed': 'Suunnitelmaa ei voitu tarkistaa, joten avustaja jatkoi sen mukaan',
+  'awr.files': 'Tiedostot',
+  'awr.showFiles': 'Näytä tiedostot',
+  'awr.attachments': 'Liitteet',
+  'awr.dropHint': 'Pudota tiedostot tähän liittääksesi ne',
+  'awr.attach': 'Liitä tiedostoja',
+  'awr.attachTitle':
+    'Liitä tiedostoja tai kuvia (voit myös liittää ne leikepöydältä tai pudottaa ne)',
+  'awr.attachmentsOnly': '(liitteet)',
+  'awr.binaryText': '{name} ei ole tekstitiedosto, joten sitä ei voi liittää tekstinä.',
+  'awr.filesEmpty': 'Ei vielä tiedostoja. Tässä näkyy se, mitä liität ja mitä avustaja kirjoittaa.',
+  'awr.download': 'Lataa',
+  'awr.delete': 'Poista',
+  'awr.preview': 'Esikatselu',
+  'awr.remove': 'Poista {name}',
+  'awr.noAttachmentsWhileBusy':
+    'Tiedostoja ei voi lisätä avustajan työskennellessä. Lähetä ne seuraavan viestisi mukana.',
+  'awr.mediaImage': 'Avustajan luoma kuva: {path}',
+  'awr.filesWritten': 'Tässä vastauksessa kirjoitetut tiedostot: {count}',
+  'awr.filesCount': 'Tiedostot: {count}',
+  'awr.showInFiles': 'Näytä tiedostoissa',
+  'awr.kind.image': 'Kuva',
+  'awr.kind.text': 'Teksti',
+  'awr.kind.file': 'Tiedosto',
+  'awr.fileOpen': 'Avaa {name}',
+  'awr.fileDownload': 'Lataa {name}',
+  'awr.fileGone': 'ei ole enää tiedostoissa',
+  'awr.fileNoPreview': 'Tämäntyyppisellä tiedostolla ei ole esikatselua. Lataa se avataksesi sen.',
+  'awr.fileCut': 'Vain ensimmäiset {chars} merkkiä näytetään. Lataa tiedosto nähdäksesi loput.',
+  'awr.fileShowRest': 'Näytä loput',
+  'awr.fileShowLess': 'Näytä vähemmän',
+  'awr.fileRendered': 'Muotoiltu',
+  'awr.fileSource': 'Lähdekoodi',
+  'awr.closePreview': 'Sulje esikatselu',
+  'awr.fileLines': 'Rivit: {count}',
+  'awr.htmlSourceNote': 'näytetään tekstinä, mitään ei suoriteta',
+  'awr.htmlFrameTitle': 'Avustajan kirjoittama HTML',
+  'awr.usageMedia': 'Luodut kuvat: {count}',
 }
 
 export default fi

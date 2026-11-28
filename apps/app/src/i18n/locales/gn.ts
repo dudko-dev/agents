@@ -87,6 +87,30 @@ const gn: Catalog = {
   'chat.try3': 'Chepytyvõ ahai hag̃ua peteĩ “nahániri” porã peteĩ invitación-pe',
   'chat.settings': 'Ñemboheko',
   'chat.provider': 'Me’ẽhára',
+  'files.add': 'Embojoapy archivokuéra',
+  'files.clear': 'Embogue opaite archivo',
+  'files.clearConfirm': 'Embogue piko opaite archivo ko aparatogui? Ndaikatúi oñembojevy.',
+  'files.note': 'Archivokuéra opyta ko kundahárape. Pytyvõhára ikatu omoñe’ẽ ha ohai ipyahúva.',
+  'files.tooLarge': '{name} tuichave {mb} MB-gui, upévare noñembojoapýi.',
+  'files.quota':
+    'Ko kundahára ndoguerekovéima tenda {name}-pe g̃uarã. Embogue mbovymi archivo ha eñeha’ã jey.',
+  'files.failed': 'Ndaikatúi oñeñongatu {name}.',
+  'pdf.scanned':
+    'Ko PDF ha’e peteĩ escaneo: oguereko kuatiarogue ra’ãnga moñe’ẽrã’ỹre, upévare ndaipóri mba’eve oñemoñe’ẽ hag̃ua. Moñe’ẽrã jehechakuaa ndaipóri ko’ápe.',
+  'pdf.failed': 'Ndaikatúi oñemoñe’ẽ ko PDF. Ikatu oñembyai, oñemo’ã ñe’ẽñemíme térã tuichaiterei.',
+  'att.noImages':
+    'Ñemongeta modelo ndaikatúi omoñe’ẽ ta’ãnga. Eiporavo ambue modelo Ñembohekópe, térã emombe’u ta’ãnga ñe’ẽme.',
+  'att.noFiles': 'Ñemongeta modelo ndaikatúi omoñe’ẽ ko’ãichagua archivo. Emboja uvei imoñe’ẽrã.',
+  'img.title': 'Ta’ãngakuéra',
+  'img.lead':
+    'Pytyvõhára ikatu ojapo ta’ãnga peteĩ me’ẽhára oñembojoajúva ta’ãnga modelo rupive. Peteĩteĩva ta’ãnga ojehepyme’ẽ nde clave rupive.',
+  'img.off': 'Ogue',
+  'img.model': 'Ta’ãnga modelo',
+  'img.auto': 'Ijeheguiete: {model}',
+  'img.none':
+    'Me’ẽhára oñembojoajúva apytépe avave ndaikatúi ojapo ta’ãnga ko’ápe. Google AI, OpenAI ha OpenRouter ikatu.',
+  'img.noModel': 'Ko {provider} clave ndoguerekói ni peteĩ ta’ãnga modelo.',
+  'img.refused': 'Ta’ãnga noñemoheñóiri. {reason}',
   'set.title': 'Ñemboheko',
   'set.back': 'Eho jey chat-pe',
   'set.language': 'Ñe’ẽ',
@@ -104,6 +128,8 @@ const gn: Catalog = {
   'set.data': 'Ne marandu',
   'set.dataText':
     'Umi clave, chat ha ñemboheko opyta ko navegador-pe. Ne marandu oho me’ẽhára ombohováivape chat-pe añoite.',
+  'set.dataFiles':
+    'Archivo rembojoapýva ha pytyvõhára ohaíva oñeñongatu avei ko kundahárape, ha oñembogue opaite ambue mba’e ndive.',
   'set.deleteAll': 'Embogue opa mba’e ko aparatope',
   'set.deleteAllText':
     'Oipe’a ko navegador-gui nde clave, ne ñe’ẽnguéra, modelo lista ha ñemboheko, ha aplicación kópia internet’ỹva. Proveedor-kuéra ndoñongatúi mba’eve.',
@@ -211,6 +237,44 @@ const gn: Catalog = {
   'awr.replayedTitle':
     'Ko ñehenói osẽ porãma peteĩ ñeha’ã ymave, upévare noñemomba’apói mokõi jey: modelo ohupyty resultado yma',
   'awr.replanFailed': 'Ndaikatúi oñehesa’ỹijo jey plan, upévare pytyvõhára osegi hendive',
+  'awr.files': 'Archivokuéra',
+  'awr.showFiles': 'Ehechauka archivokuéra',
+  'awr.attachments': 'Mbojoapypyre',
+  'awr.dropHint': 'Epoi archivokuéra ko’ápe embojoapy hag̃ua',
+  'awr.attach': 'Embojoapy archivo',
+  'awr.attachTitle': 'Embojoapy archivo térã ta’ãnga (ikatu avei emboja térã epoi ko’ápe)',
+  'awr.attachmentsOnly': '(mbojoapypyre)',
+  'awr.binaryText': '{name} ndaha’éi moñe’ẽrã archivo, upévare ndaikatúi oñembojoapy moñe’ẽrãicha.',
+  'awr.filesEmpty':
+    'Ndaipóri gueteri archivo. Ko’ápe ojehecháta rembojoapýva ha pytyvõhára ohaíva.',
+  'awr.download': 'Emboguejy',
+  'awr.delete': 'Embogue',
+  'awr.preview': 'Jehecha ñepyrũ',
+  'awr.remove': 'Eipe’a {name}',
+  'awr.noAttachmentsWhileBusy':
+    'Ndaikatúi oñembojoapy archivo pytyvõhára omba’apo aja. Emondo ne marandu oúvandi.',
+  'awr.mediaImage': 'Ta’ãnga pytyvõhára ojapova’ekue: {path}',
+  'awr.filesWritten': 'Archivo ojehaíva ko mbohováipe: {count}',
+  'awr.filesCount': 'Archivokuéra: {count}',
+  'awr.showInFiles': 'Ehechauka Archivokuérape',
+  'awr.kind.image': 'Ta’ãnga',
+  'awr.kind.text': 'Moñe’ẽrã',
+  'awr.kind.file': 'Archivo',
+  'awr.fileOpen': 'Eipe’a {name} ehecha hag̃ua',
+  'awr.fileDownload': 'Emboguejy {name}',
+  'awr.fileGone': 'noĩvéima archivokuéra apytépe',
+  'awr.fileNoPreview': 'Ko’ãichagua archivo ndoguerekói jehecha ñepyrũ. Emboguejy eipe’a hag̃ua.',
+  'awr.fileCut':
+    'Ojehechauka umi {chars} tai ñepyrũguánte. Emboguejy archivo ehecha hag̃ua hembýva.',
+  'awr.fileShowRest': 'Ehechauka hembýva',
+  'awr.fileShowLess': 'Ehechauka sa’ive',
+  'awr.fileRendered': 'Oñemohendapyre',
+  'awr.fileSource': 'Ypykue',
+  'awr.closePreview': 'Emboty jehecha ñepyrũ',
+  'awr.fileLines': 'Línea: {count}',
+  'awr.htmlSourceNote': 'ojehechauka moñe’ẽrãicha, mba’eve noñemboguatái',
+  'awr.htmlFrameTitle': 'HTML pytyvõhára ohaíva',
+  'awr.usageMedia': 'Ta’ãnga ojejapóva: {count}',
 }
 
 export default gn

@@ -1,5 +1,6 @@
 import { capRows, createRowCollector, type SqlRows } from './cap.ts'
 import { splitStatements, sqlRefusal } from './guard.ts'
+import { LoadError, parseRows, tableNameOf, type LoadFormat } from './load.ts'
 import { SQL_LIMITS } from './limits.ts'
 
 /** The part of `@sqlite.org/sqlite-wasm` the engine uses (the module's own types are far larger). */
@@ -31,6 +32,7 @@ interface StmtLike {
   getColumnNames: () => string[]
   bind: (values: unknown) => unknown
   step: () => boolean
+  reset: () => unknown
   get: (target: unknown[]) => unknown[]
   finalize: () => void
 }
@@ -43,6 +45,18 @@ export type SqlParams =
 export type SqlResult =
   | ({ ok: true; statements: number; changes: number } & Partial<SqlRows>)
   | { ok: false; error: string; statement?: number }
+
+/** What `sql_load_file` returns: the table made from a file, or why it was not. */
+export type SqlLoadResult =
+  | {
+      ok: true
+      table: string
+      columns: { name: string; type: string }[]
+      rows: number
+      /** Rows of the file past the row limit, not loaded. */
+      skippedRows?: number
+    }
+  | { ok: false; error: string }
 
 export interface SqlTable {
   name: string
@@ -260,7 +274,70 @@ export const createSqlEngine = (sqlite3: SqliteLike, limits: typeof SQL_LIMITS =
     })
   }
 
-  return { run, tables, close: () => db.close() }
+  /**
+   * A table from a file's text (CSV / TSV / JSON / JSON Lines). The file is data: its header
+   * becomes checked column names, its cells are bound as parameters - none of it is ever SQL
+   * text. All or nothing: a failure (the size cap, a name taken) leaves no half-made table.
+   */
+  const load = (input: {
+    table: string
+    format: LoadFormat
+    text: string
+    replace?: boolean
+  }): SqlLoadResult => {
+    let name: string
+    let data: ReturnType<typeof parseRows>
+    try {
+      name = tableNameOf(input.table)
+      data = parseRows(input.text, input.format, limits)
+    } catch (err) {
+      if (err instanceof LoadError) return { ok: false, error: err.message }
+      throw err
+    }
+    const columns = data.columns.map((c) => `${quoteName(c.name)} ${c.type}`).join(', ')
+    let stmt: StmtLike | undefined
+    try {
+      db.exec('BEGIN')
+      if (input.replace) db.exec(`DROP TABLE IF EXISTS ${quoteName(name)}`)
+      db.exec(`CREATE TABLE ${quoteName(name)} (${columns})`)
+      stmt = db.prepare(
+        `INSERT INTO ${quoteName(name)} VALUES (${data.columns.map(() => '?').join(', ')})`,
+      )
+      for (const row of data.rows) {
+        stmt.bind(row)
+        stmt.step()
+        stmt.reset()
+      }
+      stmt.finalize()
+      stmt = undefined
+      db.exec('COMMIT')
+    } catch (err) {
+      stmt?.finalize()
+      try {
+        db.exec('ROLLBACK')
+      } catch {
+        /* no transaction left to roll back */
+      }
+      const text = sqlErrorText(err)
+      return {
+        ok: false,
+        error: /already exists/i.test(text)
+          ? `The table ${name} exists already: pass replace: true to load over it, or pick another name.`
+          : /full/i.test(text)
+            ? `The file does not fit: the task's database is capped at ${Math.round(limits.maxDatabaseBytes / 1048576)} MB. Nothing was loaded.`
+            : text,
+      }
+    }
+    return {
+      ok: true,
+      table: name,
+      columns: data.columns,
+      rows: data.rows.length,
+      ...(data.skipped ? { skippedRows: data.skipped } : {}),
+    }
+  }
+
+  return { run, tables, load, close: () => db.close() }
 }
 
 export type SqlEngine = ReturnType<typeof createSqlEngine>

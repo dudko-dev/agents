@@ -4,9 +4,9 @@ import { isProviderId, type ProviderId } from '../providers/types.ts'
 import { storageKey } from '../storage.ts'
 
 /**
- * What a provider can be chosen for. Only `chat` is used now; each later phase reads its own
- * (`image`, `speech`, `transcription`, `embeddings`, `decision`, `search`), so a person can take
- * images from one provider and chat with another.
+ * What a provider can be chosen for. `chat` and `image` are used now; each later phase reads its
+ * own (`speech`, `transcription`, `embeddings`, `decision`, `search`), so a person can take images
+ * from one provider and chat with another.
  */
 export const CAPABILITIES = [
   'chat',
@@ -33,6 +33,11 @@ export interface AppSettings {
   /** The provider chosen per capability (`chat`: the one that answers in the chat). */
   roles: Partial<Record<Capability, ProviderId>>
   approvalMode: ToolApprovalMode
+  /**
+   * Whether the assistant may make images (`generate_image`, with the model of `roles.image` or of
+   * the first connected provider that has one). On unless the person turns it off.
+   */
+  imageGeneration: boolean
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -40,6 +45,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   language: 'auto',
   roles: {},
   approvalMode: 'ask-writes',
+  imageGeneration: true,
 }
 
 const KEY = storageKey('settings')
@@ -83,6 +89,7 @@ export const parseSettings = (raw: string | null): AppSettings => {
     approvalMode: MODES.includes(value.approvalMode as ToolApprovalMode)
       ? (value.approvalMode as ToolApprovalMode)
       : DEFAULT_SETTINGS.approvalMode,
+    imageGeneration: value.imageGeneration !== false,
   }
 }
 

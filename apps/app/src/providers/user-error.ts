@@ -19,6 +19,12 @@ export const providerMarker = (provider: ProviderId, err: unknown): string => {
 
 const MARKER = /\[provider ([a-z]+) (?:(\d{3})(?: [\w.-]+)?|no-answer)\]/
 
+/**
+ * The core's own sentence for attachments a model cannot take (`AttachmentsNotSupportedError`:
+ * "The model "…" can't take images / PDF files / file attachments…"), which ends such a run.
+ */
+const CANNOT_TAKE = /can't take (images|PDF files|file attachments)/
+
 /** A sentence of the catalog, with its parameters. */
 export interface UserError {
   key: MessageKey
@@ -28,13 +34,17 @@ export interface UserError {
 /**
  * Any error of a key check or a run, as a translated sentence (the key form and the chat both
  * say errors through this): a ProviderError by its code; a run's error by the marker in its text
- * (a status, or no answer); anything else as "the answer could not be finished". The provider's
+ * (a status, or no answer); attachments the model cannot take; anything else as "the answer could
+ * not be finished". The provider's
  * own text is never part of it.
  */
 export const toUserError = (err: unknown): UserError => {
   if (err instanceof ProviderError)
     return { key: errorMessageKey(err.code), params: { status: err.status ?? 0 } }
   const text = typeof err === 'string' ? err : err instanceof Error ? err.message : ''
+  // First: such a run's error also quotes the marker of the call that was refused.
+  const refused = CANNOT_TAKE.exec(text)
+  if (refused) return { key: refused[1] === 'images' ? 'att.noImages' : 'att.noFiles' }
   const m = MARKER.exec(text)
   if (m) {
     if (m[2]) {

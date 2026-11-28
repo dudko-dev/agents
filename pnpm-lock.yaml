@@ -29,6 +29,12 @@ importers:
       '@dudko.dev/agent-web':
         specifier: workspace:*
         version: link:../../packages/agent-web
+      '@dudko.dev/pdf-to-md-core':
+        specifier: ^0.3.6
+        version: 0.3.6
+      '@dudko.dev/vectorize-core':
+        specifier: ^0.7.1
+        version: 0.7.1
       '@openrouter/ai-sdk-provider':
         specifier: ^3.1.0
         version: 3.1.0(ai@7.0.184(zod@4.6.7))(zod@4.6.7)
@@ -1040,6 +1046,9 @@ packages:
 
   '@dudko.dev/pdf-to-md-core@0.3.6':
     resolution: {integrity: sha512-UkUR8pxB9cF8u09T9Q/aW+JCa5/8pr5RgNJ6ZqSVBgF3/6y+8gw0ksKFPKNLNT0GGCeYaVr4Z95h4+JGalo5ww==}
+
+  '@dudko.dev/vectorize-core@0.7.1':
+    resolution: {integrity: sha512-KLjLed4KESs3mScj6bhn77UDc4/nb9PKx5DkbPcyL3TqDITwlE/Hzmq7o90Cx5tLITNOcc9mAUkbqPmc5ANN4w==}
 
   '@emmetio/abbreviation@2.3.3':
     resolution: {integrity: sha512-mgv58UrU3rh4YgbE/TzgLQwJ3pFsHHhCLqY20aJq+9comytTXUDNGG/SMtSeMJdkpxgXSXunBGLD8Boka3JyVA==}
@@ -5703,6 +5712,8 @@ snapshots:
   '@ctrl/tinycolor@4.3.2': {}
 
   '@dudko.dev/pdf-to-md-core@0.3.6': {}
+
+  '@dudko.dev/vectorize-core@0.7.1': {}
 
   '@emmetio/abbreviation@2.3.3':
     dependencies:

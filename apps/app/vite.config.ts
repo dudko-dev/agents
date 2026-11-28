@@ -16,6 +16,13 @@ const base = (process.env.APP_BASE ?? '/app/').replace(/\/*$/, '/')
  * worker can precache them: a tab left open across a deploy, or offline, can still start them.
  */
 const WORKER_FILES = new Set<string>()
+/**
+ * The document workers (PDF → Markdown: 4.9 MB of WebAssembly; raster → SVG: 1.1 MB) are NOT part
+ * of the app shell: installing the app must not download megabytes for a tool most visits never
+ * use. Each is fetched with the first PDF or the first trace, and kept then by the service
+ * worker's run-time cache of `/assets/` (cache-first: sw-core.ts), so it works offline afterwards.
+ */
+const LAZY_WORKER_ENTRY = /\/src\/tools\/docs\/[\w-]+\.worker\.ts$/
 /** Worker builds of their own that nothing starts (SQLite's Worker1): left out of the page's bundle. */
 const DEAD_WORKER_ENTRIES = new Set<string>()
 
@@ -54,6 +61,13 @@ const workerFiles = (): Plugin => ({
     for (const f of Object.values(bundle))
       if (f.type === 'chunk' && f.isEntry && dead(f.facadeModuleId))
         DEAD_WORKER_ENTRIES.add(f.fileName)
+    // The document workers stay out of the shell (see LAZY_WORKER_ENTRY).
+    if (
+      Object.values(bundle).some(
+        (f) => f.type === 'chunk' && f.isEntry && LAZY_WORKER_ENTRY.test(f.facadeModuleId ?? ''),
+      )
+    )
+      return
     // What is left of each worker: the entry, what it imports, the lazily loaded parts of the one
     // QuickJS variant, and the WebAssembly they reference.
     for (const f of Object.values(bundle)) {
@@ -176,8 +190,16 @@ export default defineConfig({
       },
     ],
   },
-  // run_js's sandbox and run_sql's database are module Web Workers that import the core / SQLite.
+  // run_js's sandbox, run_sql's database and the two document converters are module Web Workers
+  // that import the core / SQLite / the converters.
   worker: { format: 'es', plugins: () => [workerFiles()] },
-  // Both ship WebAssembly found next to their JS (`new URL(…, import.meta.url)`): not pre-bundled.
-  optimizeDeps: { exclude: ['quickjs-emscripten', '@sqlite.org/sqlite-wasm'] },
+  // All ship WebAssembly found next to their JS (`new URL(…, import.meta.url)`): not pre-bundled.
+  optimizeDeps: {
+    exclude: [
+      'quickjs-emscripten',
+      '@sqlite.org/sqlite-wasm',
+      '@dudko.dev/pdf-to-md-core',
+      '@dudko.dev/vectorize-core',
+    ],
+  },
 })

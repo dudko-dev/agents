@@ -23,11 +23,15 @@ export interface GeminiCall {
   functionResponses: { name: string; response: unknown }[]
   tools: string[]
   model: string
+  /** The media types of the image / file parts sent with the call (`inlineData`). */
+  images: string[]
 }
 
 export type GeminiReply =
   | { text: string }
   | { call: { name: string; args: Record<string, unknown> } }
+  /** An image model's answer: one picture (base64). */
+  | { image: string; mimeType?: string }
   | {
       error: {
         status: number
@@ -38,6 +42,7 @@ export type GeminiReply =
     }
 
 type Part = {
+  inlineData?: { mimeType?: string; data?: string }
   text?: string
   functionCall?: unknown
   functionResponse?: { name: string; response: unknown }
@@ -124,6 +129,7 @@ export const mockGemini = async (
       functionResponses: parts.filter((p) => p.functionResponse).map((p) => p.functionResponse!),
       tools: (body.tools ?? []).flatMap((t) => (t.functionDeclarations ?? []).map((d) => d.name)),
       model: /\/models\/([^:/?]+)/.exec(req.url())?.[1] ?? '',
+      images: parts.filter((p) => p.inlineData).map((p) => p.inlineData?.mimeType ?? ''),
     }
     calls.push(call)
     const reply = script(call)
@@ -145,7 +151,12 @@ export const mockGemini = async (
     const candidate = {
       content: {
         role: 'model',
-        parts: 'text' in reply ? [{ text: reply.text }] : [{ functionCall: reply.call }],
+        parts:
+          'text' in reply
+            ? [{ text: reply.text }]
+            : 'image' in reply
+              ? [{ inlineData: { mimeType: reply.mimeType ?? 'image/png', data: reply.image } }]
+              : [{ functionCall: reply.call }],
       },
       finishReason: 'STOP',
       index: 0,

@@ -1,4 +1,5 @@
-import type { SqlParams, SqlResult, SqlTable } from './engine.ts'
+import type { SqlLoadResult, SqlParams, SqlResult, SqlTable } from './engine.ts'
+import type { LoadFormat } from './load.ts'
 import { SQL_LIMITS } from './limits.ts'
 import type { SqlRequest, SqlResponse } from './protocol.ts'
 
@@ -104,6 +105,22 @@ export class SqlSession {
         : { error: res.op === 'error' ? res.error : 'unexpected answer' }
     } catch (err) {
       return { error: String((err as Error)?.message ?? err) }
+    }
+  }
+
+  async load(input: {
+    table: string
+    format: LoadFormat
+    text: string
+    replace: boolean
+  }): Promise<SqlLoadResult> {
+    try {
+      const res = await this.call({ op: 'load', ...input })
+      return res.op === 'load'
+        ? res.result
+        : { ok: false, error: res.op === 'error' ? res.error : 'unexpected answer' }
+    } catch (err) {
+      return { ok: false, error: String((err as Error)?.message ?? err) }
     }
   }
 

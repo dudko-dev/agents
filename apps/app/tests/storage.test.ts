@@ -26,6 +26,8 @@ const STORES = [
   /new\s+IndexedDBStore\s*\(([^)]*)\)/g,
   /new\s+IndexedDBRunStore\s*\(([^)]*)\)/g,
   /new\s+VirtualFileSystem\s*\(([^)]*)\)/g,
+  // The app's own subclass of it (src/files/workspace.ts).
+  /new\s+Workspace\s*\(([^)]*)\)/g,
   /new\s+ChatHistoryStore\s*\(([^)]*)\)/g,
   /useCredentials\s*\(([^)]*)\)/g,
   /indexedDB\.open\s*\(([^,)]*)/g,

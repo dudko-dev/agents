@@ -93,6 +93,34 @@ const fr: Catalog = {
   'chat.try3': 'Aide-moi à écrire un refus poli à une invitation',
   'chat.settings': 'Réglages',
   'chat.provider': 'Fournisseur',
+  'files.add': 'Ajouter des fichiers',
+  'files.clear': 'Supprimer tous les fichiers',
+  'files.clearConfirm':
+    'Supprimer tous les fichiers de cet appareil ? Cette action est irréversible.',
+  'files.note':
+    'Les fichiers restent dans ce navigateur. L’assistant peut les lire et en écrire de nouveaux.',
+  'files.tooLarge': '{name} dépasse {mb} Mo et n’a donc pas été ajouté.',
+  'files.quota':
+    'Ce navigateur n’a plus de place pour {name}. Supprimez quelques fichiers et réessayez.',
+  'files.failed': 'Impossible d’enregistrer {name}.',
+  'pdf.scanned':
+    'Ce PDF est un scan : il contient des images de pages sans texte, il n’y a donc rien à lire. La reconnaissance de texte n’est pas disponible ici.',
+  'pdf.failed':
+    'Impossible de lire ce PDF. Il est peut-être endommagé, protégé par un mot de passe ou trop volumineux.',
+  'att.noImages':
+    'Le modèle de discussion ne peut pas lire les images. Choisissez un autre modèle dans les Réglages ou décrivez l’image avec des mots.',
+  'att.noFiles':
+    'Le modèle de discussion ne peut pas lire ce type de fichier. Collez plutôt son texte.',
+  'img.title': 'Images',
+  'img.lead':
+    'L’assistant peut créer des images avec un modèle d’images d’un fournisseur connecté. Chaque image est payée avec votre clé.',
+  'img.off': 'Désactivé',
+  'img.model': 'Modèle d’images',
+  'img.auto': 'Automatique : {model}',
+  'img.none':
+    'Aucun des fournisseurs connectés ne peut créer d’images ici. Google AI, OpenAI et OpenRouter le peuvent.',
+  'img.noModel': 'Cette clé {provider} ne propose aucun modèle d’images.',
+  'img.refused': 'L’image n’a pas été créée. {reason}',
   'set.title': 'Réglages',
   'set.back': 'Retour à la discussion',
   'set.language': 'Langue',
@@ -110,6 +138,8 @@ const fr: Catalog = {
   'set.data': 'Vos données',
   'set.dataText':
     'Les clés, les discussions et les réglages restent dans ce navigateur. Vos messages ne vont qu’au fournisseur qui répond dans la discussion.',
+  'set.dataFiles':
+    'Les fichiers que vous ajoutez et ceux que l’assistant écrit sont aussi conservés dans ce navigateur et sont supprimés avec tout le reste.',
   'set.deleteAll': 'Tout supprimer sur cet appareil',
   'set.deleteAllText':
     'Supprime de ce navigateur vos clés, conversations, listes de modèles et paramètres, ainsi que la copie hors ligne de l’application. Les fournisseurs n’en gardent rien.',
@@ -230,6 +260,45 @@ const fr: Catalog = {
   'awr.replayedTitle':
     'Cet appel avait déjà réussi lors d’une tentative précédente : il n’a pas été exécuté deux fois, le modèle a reçu le résultat précédent',
   'awr.replanFailed': 'Impossible de revoir le plan : l’assistant a poursuivi avec celui-ci',
+  'awr.files': 'Fichiers',
+  'awr.showFiles': 'Afficher les fichiers',
+  'awr.attachments': 'Pièces jointes',
+  'awr.dropHint': 'Déposez des fichiers ici pour les joindre',
+  'awr.attach': 'Joindre des fichiers',
+  'awr.attachTitle':
+    'Joindre des fichiers ou des images (vous pouvez aussi les coller ou les déposer)',
+  'awr.attachmentsOnly': '(pièces jointes)',
+  'awr.binaryText': '{name} n’est pas un fichier texte et ne peut donc pas être joint comme texte.',
+  'awr.filesEmpty':
+    'Aucun fichier pour l’instant. Ce que vous joignez et ce que l’assistant écrit apparaît ici.',
+  'awr.download': 'Télécharger',
+  'awr.delete': 'Supprimer',
+  'awr.preview': 'Aperçu',
+  'awr.remove': 'Retirer {name}',
+  'awr.noAttachmentsWhileBusy':
+    'Impossible d’ajouter des fichiers pendant que l’assistant travaille. Envoyez-les avec votre prochain message.',
+  'awr.mediaImage': 'Image créée par l’assistant : {path}',
+  'awr.filesWritten': 'Fichiers écrits dans cette réponse : {count}',
+  'awr.filesCount': 'Fichiers : {count}',
+  'awr.showInFiles': 'Afficher dans Fichiers',
+  'awr.kind.image': 'Image',
+  'awr.kind.text': 'Texte',
+  'awr.kind.file': 'Fichier',
+  'awr.fileOpen': 'Ouvrir {name}',
+  'awr.fileDownload': 'Télécharger {name}',
+  'awr.fileGone': 'n’est plus dans les fichiers',
+  'awr.fileNoPreview': 'Ce type de fichier n’a pas d’aperçu. Téléchargez-le pour l’ouvrir.',
+  'awr.fileCut':
+    'Seuls les {chars} premiers caractères sont affichés. Téléchargez le fichier pour voir la suite.',
+  'awr.fileShowRest': 'Afficher la suite',
+  'awr.fileShowLess': 'Afficher moins',
+  'awr.fileRendered': 'Mis en forme',
+  'awr.fileSource': 'Source',
+  'awr.closePreview': 'Fermer l’aperçu',
+  'awr.fileLines': 'Lignes : {count}',
+  'awr.htmlSourceNote': 'affiché comme texte, rien ne s’exécute',
+  'awr.htmlFrameTitle': 'HTML écrit par l’assistant',
+  'awr.usageMedia': 'Images créées : {count}',
 }
 
 export default fr

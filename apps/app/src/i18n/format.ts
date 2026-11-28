@@ -48,3 +48,19 @@ export const formatTokens = (locale: string, tokens: number): string =>
 /** A date and time in the locale's medium form. */
 export const formatDateTime = (locale: string, ms: number): string =>
   new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(ms)
+
+/** A file's size the way a person reads it: bytes, kB or MB in the locale's own form. */
+export const formatBytes = (locale: string, bytes: number): string => {
+  const [value, unit] =
+    bytes < 1024
+      ? [bytes, 'byte']
+      : bytes < 1024 * 1024
+        ? [bytes / 1024, 'kilobyte']
+        : [bytes / 1024 / 1024, 'megabyte']
+  return new Intl.NumberFormat(locale, {
+    style: 'unit',
+    unit,
+    unitDisplay: 'short',
+    maximumFractionDigits: unit === 'megabyte' ? 1 : 0,
+  }).format(value)
+}
