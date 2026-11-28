@@ -105,10 +105,37 @@ export const KeyForm = ({
               {f.secret && (
                 <button
                   type="button"
-                  className="btn btn--ghost btn--small"
+                  className="field__reveal"
+                  aria-label={shown[f.name] ? t('key.hide') : t('key.show')}
+                  title={shown[f.name] ? t('key.hide') : t('key.show')}
+                  aria-pressed={Boolean(shown[f.name])}
                   onClick={() => setShown((s) => ({ ...s, [f.name]: !s[f.name] }))}
                 >
-                  {shown[f.name] ? t('key.hide') : t('key.show')}
+                  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                    <path
+                      d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinejoin="round"
+                    />
+                    <circle
+                      cx="12"
+                      cy="12"
+                      r="3"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                    />
+                    {shown[f.name] && (
+                      <path
+                        d="M4 4l16 16"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                      />
+                    )}
+                  </svg>
                 </button>
               )}
             </div>

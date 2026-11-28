@@ -407,8 +407,39 @@ h1 {
 }
 
 .field__row {
+  position: relative;
   display: flex;
   gap: 8px;
+}
+
+/* The show / hide control sits inside the field: an icon, so its width is the same in every
+   language (a word wrapped into two lines in some). */
+.field__row:has(.field__reveal) .input {
+  padding-inline-end: 48px;
+}
+
+.field__reveal {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  background: none;
+  color: var(--c-text-muted);
+  cursor: pointer;
+}
+
+.field__reveal:hover,
+.field__reveal[aria-pressed='true'] {
+  color: var(--c-text);
+}
+
+.field__reveal:focus-visible {
+  outline: 2px solid var(--c-focus, var(--c-accent));
+  outline-offset: -2px;
 }
 
 .hint {
