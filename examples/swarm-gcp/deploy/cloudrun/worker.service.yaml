@@ -1,0 +1,92 @@
+# The worker as a Cloud Run service manifest (Knative Serving v1), for
+#
+#   gcloud run services replace deploy/cloudrun/worker.service.yaml --region REGION
+#
+# - the same service deploy/terraform makes with deploy_services = true: use ONE of the two for the
+# services. Replace every UPPER_CASE value (the Terraform outputs have them).
+#
+# The worker is NEVER public: its ingress is internal (this project's Cloud Tasks and Cloud
+# Scheduler reach it; the internet does not), and the only principal that may invoke it is the
+# `tasks` service account those two sign their requests as:
+#   gcloud run services add-iam-policy-binding swarm-worker --region REGION \
+#     --member serviceAccount:swarm-tasks@PROJECT_ID.iam.gserviceaccount.com --role roles/run.invoker
+# Never `--allow-unauthenticated`, never allUsers. The worker checks every request's OIDC token
+# itself as well (src/task-auth.ts).
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: swarm-worker
+  annotations:
+    run.googleapis.com/ingress: internal
+    run.googleapis.com/description: "Agent swarm: Cloud Tasks' target - turn attempts, pipeline steps, timers."
+spec:
+  template:
+    metadata:
+      annotations:
+        autoscaling.knative.dev/minScale: '0'
+        autoscaling.knative.dev/maxScale: '5'
+        run.googleapis.com/execution-environment: gen2
+        # CPU only while a request is open: an attempt's is, for as long as it runs.
+        run.googleapis.com/cpu-throttling: 'true'
+        run.googleapis.com/startup-cpu-boost: 'true'
+    spec:
+      serviceAccountName: swarm-worker@PROJECT_ID.iam.gserviceaccount.com
+      # WORKER_MAX_CONCURRENT_TURNS below (the attempts one instance runs at once, enforced by the
+      # worker) PLUS 10: room for the control queue's tasks and the sweep, which must not wait
+      # behind attempts that hold every request slot for up to 30 minutes.
+      containerConcurrency: 20
+      # An attempt is one request: Cloud Tasks gives one 30 minutes.
+      timeoutSeconds: 1860
+      containers:
+        - image: REGION-docker.pkg.dev/PROJECT_ID/swarm/agent-swarm-gcp@sha256:IMAGE_DIGEST
+          args: ['worker']
+          ports:
+            - name: http1
+              containerPort: 8080
+          resources:
+            limits:
+              cpu: '1'
+              memory: 1Gi
+          env:
+            - name: GOOGLE_CLOUD_PROJECT
+              value: PROJECT_ID
+            - name: FIRESTORE_DATABASE
+              value: swarm
+            - name: CLOUD_TASKS_LOCATION
+              value: REGION
+            - name: CLOUD_TASKS_QUEUE_TURNS
+              value: swarm-turns
+            - name: CLOUD_TASKS_QUEUE_CONTROL
+              value: swarm-control
+            # This service's own URL (Terraform's output `worker_url`): where its follow-up tasks
+            # go, and the audience a task's OIDC token must carry.
+            - name: WORKER_URL
+              value: https://swarm-worker-PROJECT_NUMBER.REGION.run.app
+            - name: WORKER_AUTH
+              value: oidc
+            - name: TASKS_SERVICE_ACCOUNT
+              value: swarm-tasks@PROJECT_ID.iam.gserviceaccount.com
+            - name: WORKER_MAX_CONCURRENT_TURNS
+              value: '10'
+            - name: AGENT_PROVIDER_TYPE
+              value: openai
+            - name: AGENT_MODEL
+              value: gpt-5-mini
+            # A secret is a reference, never a value.
+            - name: AGENT_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: swarm-agent-api-key
+                  key: latest
+          startupProbe:
+            httpGet:
+              path: /healthz
+            periodSeconds: 2
+            failureThreshold: 30
+          livenessProbe:
+            httpGet:
+              path: /healthz
+            periodSeconds: 30
+  traffic:
+    - percent: 100
+      latestRevision: true

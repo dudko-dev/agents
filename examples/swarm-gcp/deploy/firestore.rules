@@ -1,0 +1,12 @@
+// Server only. The swarm's processes (the gateway, the worker) reach Firestore with their
+// service accounts, which security rules do not apply to (IAM does). These rules are for
+// everybody else - the web and mobile SDKs, anything holding only the project's public
+// configuration: nothing may be read, nothing may be written, in any database path.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

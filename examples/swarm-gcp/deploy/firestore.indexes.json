@@ -1,0 +1,42 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "parked",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "answeredBy", "order": "ASCENDING" },
+        { "fieldPath": "ord", "order": "ASCENDING" }
+      ]
+    }
+  ],
+  "fieldOverrides": [
+    { "collectionGroup": "events", "fieldPath": "json", "indexes": [] },
+    { "collectionGroup": "blobs", "fieldPath": "text", "indexes": [] },
+    { "collectionGroup": "parts", "fieldPath": "text", "indexes": [] },
+    { "collectionGroup": "runs", "fieldPath": "snap", "indexes": [] },
+    { "collectionGroup": "journal", "fieldPath": "text", "indexes": [] },
+    { "collectionGroup": "parked", "fieldPath": "item", "indexes": [] },
+    { "collectionGroup": "outbox", "fieldPath": "body", "indexes": [] },
+    { "collectionGroup": "settled", "fieldPath": "outcome", "indexes": [] },
+    {
+      "collectionGroup": "leases",
+      "fieldPath": "gcAt",
+      "ttl": true,
+      "indexes": [
+        { "order": "ASCENDING", "queryScope": "COLLECTION" },
+        { "order": "DESCENDING", "queryScope": "COLLECTION" },
+        { "arrayConfig": "CONTAINS", "queryScope": "COLLECTION" }
+      ]
+    },
+    {
+      "collectionGroup": "swarm_limiter",
+      "fieldPath": "gcAt",
+      "ttl": true,
+      "indexes": [
+        { "order": "ASCENDING", "queryScope": "COLLECTION" },
+        { "order": "DESCENDING", "queryScope": "COLLECTION" },
+        { "arrayConfig": "CONTAINS", "queryScope": "COLLECTION" }
+      ]
+    }
+  ]
+}

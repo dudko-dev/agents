@@ -1,0 +1,7 @@
+dist/
+.env
+.e2e/
+*.tfstate
+*.tfstate.*
+.terraform/
+firestore-debug.log

@@ -1,0 +1,16 @@
+{
+  "functions": [
+    {
+      "source": "dist/functions",
+      "codebase": "swarm",
+      "runtime": "nodejs22"
+    }
+  ],
+  "firestore": [
+    {
+      "database": "swarm",
+      "rules": "deploy/firestore.rules",
+      "indexes": "deploy/firestore.indexes.json"
+    }
+  ]
+}
