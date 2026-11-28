@@ -1,0 +1,13 @@
+# Copy to terraform.tfvars (never commit one with real project ids if they are not public).
+project_id         = "my-project-id"
+region             = "europe-west1"
+firestore_location = "eur3"
+
+# The second apply (README "Deploying"): the image by digest, and the services.
+# deploy_services = true
+# image           = "europe-west1-docker.pkg.dev/my-project-id/swarm/agent-swarm-gcp@sha256:..."
+
+worker_env = {
+  AGENT_PROVIDER_TYPE = "openai"
+  AGENT_MODEL         = "gpt-5-mini"
+}

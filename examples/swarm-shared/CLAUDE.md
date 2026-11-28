@@ -7,7 +7,8 @@
 ## What it is
 
 The platform-independent part of the agent swarm: what every platform's swarm (Temporal + Postgres
-in `examples/swarm` today; Cloudflare, GCP and AWS next) shares so that they expose the SAME HTTP API
+in `examples/swarm`, Cloudflare in `examples/swarm-cloudflare`, Google Cloud in
+`examples/swarm-gcp`; AWS next) shares so that they expose the SAME HTTP API
 with the same session semantics. **Private, never published** (not in
 `.github/scripts/release-plan.mjs`; keep it out). No version bumps, no CHANGELOG.
 

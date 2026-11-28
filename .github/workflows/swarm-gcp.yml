@@ -1,0 +1,124 @@
+name: Swarm on Google Cloud example
+
+# examples/swarm-gcp: the swarm's HTTP API and session semantics on Firestore + Cloud Tasks +
+# Cloud Run. ci.yml already runs its typecheck, format and build with every other project - and
+# its unit tests WITHOUT a Firestore emulator, where the tests that need one skip. This runs them
+# all against the emulator (REQUIRE_FIRESTORE_EMULATOR: a missing one is a failure here), the
+# end-to-end tests (the gateway and the worker as local processes, the emulator, a stand-in for
+# Cloud Tasks), the image's build (never pushed) and Terraform's `fmt` and `validate` (offline:
+# no backend, no state, no plan).
+#
+# LOCAL ONLY. Nothing is deployed and nothing here talks to Google Cloud: there are no Google
+# credentials in this workflow - no service account key, no workload identity - and none must be
+# added. Deploying is the owner's, by hand (the example's README).
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'examples/swarm-gcp/**'
+      - 'examples/swarm-shared/**'
+      - 'packages/agent/**'
+      - 'packages/test-servers/**'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - '.github/workflows/swarm-gcp.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'examples/swarm-gcp/**'
+      - 'examples/swarm-shared/**'
+      - 'packages/agent/**'
+      - 'packages/test-servers/**'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - '.github/workflows/swarm-gcp.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: '${{ github.workflow }} @ ${{ github.event.pull_request.head.ref || github.ref }}'
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Checks, unit and end-to-end tests (Firestore emulator)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      # The tests that need Firestore must run here: no emulator is a failure, not a skip.
+      REQUIRE_FIRESTORE_EMULATOR: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: pnpm
+      # The Firestore emulator is a Java program.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: pnpm install --frozen-lockfile
+      # The emulator's jar: pinned by version and checksum (scripts/emulator.mjs), cached by both.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firestore-emulator-${{ hashFiles('examples/swarm-gcp/scripts/emulator.mjs') }}
+      - run: pnpm --filter swarm-gcp emulator:install
+      # nx builds @dudko.dev/agent and swarm-shared first.
+      - run: pnpm nx run-many -t typecheck format:check build test -p swarm-gcp --skip-nx-cache
+      - run: pnpm nx run swarm-gcp:test:e2e
+
+  image:
+    name: Image (build only, never pushed)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image
+        run: |
+          docker build -f examples/swarm-gcp/Dockerfile -t agent-swarm-gcp:ci .
+          docker image ls agent-swarm-gcp:ci
+      # The image starts as a non-root user on a read-only root filesystem, and says what it
+      # lacks (a configuration) instead of failing some other way.
+      - name: The image runs read-only as uid 1000 and refuses a missing configuration
+        run: |
+          set -euo pipefail
+          test "$(docker image inspect agent-swarm-gcp:ci --format '{{.Config.User}}')" = "1000:1000"
+          for role in gateway worker; do
+            out="$(docker run --rm --read-only --tmpfs /tmp agent-swarm-gcp:ci "$role" 2>&1 || true)"
+            echo "$out"
+            echo "$out" | grep -q 'cannot start'
+          done
+          out="$(docker run --rm --read-only --tmpfs /tmp agent-swarm-gcp:ci gateway 2>&1 || true)"
+          echo "$out" | grep -q 'GATEWAY_TOKENS'
+
+  terraform:
+    name: Terraform (fmt, validate - offline)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TERRAFORM_VERSION: '1.9.8'
+      TERRAFORM_SHA256: 186e0145f5e5f2eb97cbd785bc78f21bae4ef15119349f6ad4fa535b83b10df8
+      CHECKPOINT_DISABLE: '1'
+    defaults:
+      run:
+        working-directory: examples/swarm-gcp/deploy/terraform
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install terraform (pinned by checksum)
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSLo "$RUNNER_TEMP/terraform.zip" "https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/terraform_${TERRAFORM_VERSION}_linux_amd64.zip"
+          echo "${TERRAFORM_SHA256}  $RUNNER_TEMP/terraform.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/terraform.zip" terraform -d "$RUNNER_TEMP/bin"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - run: terraform fmt -check -diff -recursive
+      # No backend, no credentials, no state, no plan: the configuration's own validity only.
+      # (`init` downloads the Google provider from the Terraform registry - nothing of ours.)
+      - run: terraform init -backend=false -input=false
+      - run: terraform validate -no-color

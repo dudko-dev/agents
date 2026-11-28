@@ -12,7 +12,8 @@ This is an **example**, not a package: private in the workspace, never published
 copy what you need.
 
 The same API and session semantics on Cloudflare Durable Objects + Workflows, with no Temporal
-and no Postgres: [`examples/swarm-cloudflare`](../swarm-cloudflare).
+and no Postgres: [`examples/swarm-cloudflare`](../swarm-cloudflare). And on Google Cloud - Firestore,
+Cloud Tasks, Cloud Run (or Firebase Functions): [`examples/swarm-gcp`](../swarm-gcp).
 
 - [Architecture](#architecture)
 - [Run it with Docker Compose](#run-it-with-docker-compose)

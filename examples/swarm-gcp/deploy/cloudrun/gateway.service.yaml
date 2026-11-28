@@ -1,0 +1,85 @@
+# The gateway as a Cloud Run service manifest (Knative Serving v1), for
+#
+#   gcloud run services replace deploy/cloudrun/gateway.service.yaml --region REGION
+#
+# - the same service deploy/terraform makes with deploy_services = true: use ONE of the two for the
+# services. Replace every UPPER_CASE value (the Terraform outputs have them); the service
+# accounts, the queues, the secrets and the database are Terraform's either way.
+#
+# The gateway's URL is public only once you say so (its bearer tokens are then its lock):
+#   gcloud run services add-iam-policy-binding swarm-gateway --region REGION \
+#     --member allUsers --role roles/run.invoker
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: swarm-gateway
+  annotations:
+    run.googleapis.com/ingress: all
+    run.googleapis.com/description: 'Agent swarm: the HTTP API and its event streams.'
+spec:
+  template:
+    metadata:
+      annotations:
+        autoscaling.knative.dev/minScale: '0'
+        autoscaling.knative.dev/maxScale: '4'
+        run.googleapis.com/execution-environment: gen2
+        # CPU only while a request is open (an event stream is one).
+        run.googleapis.com/cpu-throttling: 'true'
+        run.googleapis.com/startup-cpu-boost: 'true'
+    spec:
+      serviceAccountName: swarm-gateway@PROJECT_ID.iam.gserviceaccount.com
+      # Every open event stream is a request: keep SSE_MAX_CONNECTIONS under this.
+      containerConcurrency: 250
+      # An event stream is one request: the longest Cloud Run allows (clients reconnect with
+      # Last-Event-ID).
+      timeoutSeconds: 3600
+      containers:
+        # By digest: a tag can be moved under a running service.
+        - image: REGION-docker.pkg.dev/PROJECT_ID/swarm/agent-swarm-gcp@sha256:IMAGE_DIGEST
+          args: ['gateway']
+          ports:
+            - name: http1
+              containerPort: 8080
+          resources:
+            limits:
+              cpu: '1'
+              memory: 512Mi
+          env:
+            - name: GOOGLE_CLOUD_PROJECT
+              value: PROJECT_ID
+            - name: FIRESTORE_DATABASE
+              value: swarm
+            - name: CLOUD_TASKS_LOCATION
+              value: REGION
+            - name: CLOUD_TASKS_QUEUE_TURNS
+              value: swarm-turns
+            - name: CLOUD_TASKS_QUEUE_CONTROL
+              value: swarm-control
+            # The worker's URL (Terraform's output `worker_url`): where the tasks go, and what
+            # their OIDC tokens are for.
+            - name: WORKER_URL
+              value: https://swarm-worker-PROJECT_NUMBER.REGION.run.app
+            - name: WORKER_AUTH
+              value: oidc
+            - name: TASKS_SERVICE_ACCOUNT
+              value: swarm-tasks@PROJECT_ID.iam.gserviceaccount.com
+            - name: SSE_MAX_CONNECTIONS
+              value: '200'
+            # A secret is a reference, never a value.
+            - name: GATEWAY_TOKENS
+              valueFrom:
+                secretKeyRef:
+                  name: swarm-gateway-tokens
+                  key: latest
+          startupProbe:
+            httpGet:
+              path: /healthz
+            periodSeconds: 2
+            failureThreshold: 30
+          livenessProbe:
+            httpGet:
+              path: /healthz
+            periodSeconds: 30
+  traffic:
+    - percent: 100
+      latestRevision: true

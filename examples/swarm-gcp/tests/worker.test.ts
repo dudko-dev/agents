@@ -1,0 +1,830 @@
+// The worker (src/worker.ts): Cloud Tasks' target. Its surface is five routes and nothing else;
+// every one of them is refused - before its body is read, before anything touches Firestore -
+// unless the request is a task's; and what it answers decides what Cloud Tasks does next (done,
+// try again, later). With the real core against the scripted model, on the emulator.
+import assert from 'node:assert/strict'
+import { after, before, test } from 'node:test'
+import { silentLogger, type ILogger } from 'swarm-shared'
+import { agentSetupFromEnv } from '../src/agent-config.ts'
+import { runtimeConfig } from '../src/config.ts'
+import { ConfigError } from '../src/env.ts'
+import type { Swarm } from '../src/host.ts'
+import type { IPhaseDoc } from '../src/session.ts'
+import { runTurnPhase, type IStepDeps } from '../src/steps.ts'
+import { latestRunOfTurn } from '../src/store.ts'
+import { createTaskVerifier } from '../src/task-auth.ts'
+import { TASK_SECRET_HEADER } from '../src/tasks.ts'
+import { createWorkerHandler, READY_MISCONFIGURED, type IWorkerDeps } from '../src/worker.ts'
+import {
+  startLocalOpenAI,
+  systemOf,
+  toolResults,
+  userOf,
+  type IChatRequest,
+  type ILocalOpenAI,
+  type IScriptedReply,
+} from '../../../packages/agent/tests/helpers/openai-server.ts'
+import { closeStores, message, OPTIONS, SKIP, testSwarm, type ITestSwarm } from './helpers/store.ts'
+
+const it = (name: string, fn: () => Promise<void>) => test(name, { skip: SKIP }, fn)
+
+const SECRET = 'a-local-secret-0123456789'
+let llm: ILocalOpenAI
+let override: ((req: IChatRequest) => IScriptedReply | undefined) | undefined
+
+const stageOf = (req: IChatRequest): string => {
+  const s = systemOf(req)
+  if (s.includes('You are the Planner')) return 'planner'
+  if (s.includes('You are the Replanner')) return 'replanner'
+  if (s.includes('You are the Synthesizer')) return 'synthesizer'
+  return 'executor'
+}
+
+before(async () => {
+  llm = await startLocalOpenAI((req) => {
+    const o = override?.(req)
+    if (o) return o
+    const stage = stageOf(req)
+    if (stage === 'planner') {
+      return {
+        text: JSON.stringify({
+          thought: 't',
+          steps: [{ id: 'a', description: 'a', expectedOutcome: 'a', suggestedTools: [] }],
+        }),
+      }
+    }
+    if (stage === 'replanner')
+      return { text: JSON.stringify({ decision: 'continue', reason: 'ok' }) }
+    if (stage === 'synthesizer') return { text: `final: ${userOf(req).slice(0, 20)}` }
+    return { text: `results: ${toolResults(req).join(' | ')}` }
+  })
+})
+
+after(async () => {
+  await llm?.close()
+  await closeStores()
+})
+
+const stepsOf = (t: ITestSwarm, env: Record<string, string> = {}): IStepDeps => {
+  const vars = {
+    AGENT_PROVIDER_TYPE: 'openai-compatible',
+    AGENT_BASE_URL: llm.baseURL,
+    AGENT_API_KEY: 'not-a-real-key',
+    AGENT_MODEL: 'scripted',
+    AGENT_LOG_LEVEL: 'none',
+    AGENT_COMPACTION: 'off',
+    AGENT_LLM_MAX_RETRIES: '0',
+    LEASE_TTL_MS: '1000',
+    EVENT_FLUSH_MS: '10',
+    ...env,
+  }
+  return {
+    port: (sessionId) => t.swarm.port(sessionId),
+    setup: agentSetupFromEnv(vars),
+    runtime: runtimeConfig(vars),
+  }
+}
+
+const workerOf = (t: ITestSwarm, over: Partial<IWorkerDeps> = {}) => {
+  const steps = stepsOf(t)
+  return createWorkerHandler({
+    swarm: t.swarm,
+    verify: createTaskVerifier({ mode: 'local-secret', secret: SECRET }),
+    steps: () => steps,
+    log: silentLogger,
+    ...over,
+  })
+}
+
+const post = (
+  worker: { fetch: (r: Request) => Promise<Response> },
+  path: string,
+  body: unknown,
+  o: { secret?: string | null; method?: string } = {},
+): Promise<Response> =>
+  worker.fetch(
+    new Request(`http://worker${path}`, {
+      method: o.method ?? 'POST',
+      headers: {
+        'content-type': 'application/json',
+        ...(o.secret === null ? {} : { [TASK_SECRET_HEADER]: o.secret ?? SECRET }),
+      },
+      ...((o.method ?? 'POST') === 'POST' ? { body: JSON.stringify(body) } : {}),
+    }),
+  )
+
+const session = async (o: Partial<typeof OPTIONS> = {}, text = 'hello'): Promise<ITestSwarm> => {
+  const t = testSwarm({ leaseTtlMs: 1000, realClock: true })
+  await t.swarm.create('s1', { ...OPTIONS, ...o }, 0, message(text))
+  return t
+}
+
+const phaseDoc = async (t: ITestSwarm, scope = 'turn:1', k = 0): Promise<IPhaseDoc | undefined> =>
+  (await t.paths.phase('s1', scope, k).get()).data() as IPhaseDoc | undefined
+
+const turn = async (t: ITestSwarm) => {
+  const v = await t.swarm.view('s1')
+  assert.ok(v.ok)
+  return v.value.turns[0]
+}
+
+// A swarm that fails the test the moment anything of it is touched.
+const untouchable = (touched: string[]): Swarm =>
+  new Proxy({} as Swarm, {
+    get: (_t, name) => {
+      touched.push(String(name))
+      throw new Error(`the swarm was touched: ${String(name)}`)
+    },
+  })
+
+const TASKS: [string, unknown][] = [
+  ['/tasks/turn', { sessionId: 's1', turn: 1, k: 0 }],
+  ['/tasks/child', { sessionId: 's1', workflowId: 'subagent-s1-run-1-a', k: 0 }],
+  ['/tasks/pipeline', { sessionId: 's1', workflowId: 'pipeline-s1-run-1-p' }],
+  ['/tasks/timer', { sessionId: 's1', at: 1 }],
+  ['/tasks/sweep', {}],
+]
+
+test('a request that is not a task is refused on every route - before its body is read, before anything is touched', async () => {
+  const touched: string[] = []
+  const worker = createWorkerHandler({
+    swarm: untouchable(touched),
+    verify: createTaskVerifier({ mode: 'local-secret', secret: SECRET }),
+    steps: () => {
+      touched.push('steps')
+      throw new Error('the configuration was read')
+    },
+    log: silentLogger,
+  })
+  for (const [path] of TASKS) {
+    for (const secret of [null, 'not-the-secret-0123456789', '']) {
+      let pulled = 0
+      const body = new ReadableStream<Uint8Array>(
+        {
+          pull: (c) => {
+            pulled += 1
+            c.enqueue(new TextEncoder().encode('{"sessionId":"s1"}'))
+            c.close()
+          },
+        },
+        { highWaterMark: 0 },
+      )
+      const res = await worker.fetch(
+        new Request(`http://worker${path}`, {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            ...(secret === null ? {} : { [TASK_SECRET_HEADER]: secret }),
+          },
+          body,
+          duplex: 'half',
+        } as RequestInit),
+      )
+      assert.equal(res.status, 401, path)
+      assert.equal(pulled, 0, 'the body was not read')
+      assert.doesNotMatch(
+        await res.text(),
+        /secret|token|audience/i,
+        'the answer says nothing of why',
+      )
+    }
+  }
+  assert.deepEqual(touched, [])
+})
+
+test('with OIDC, the local secret opens nothing', async () => {
+  const touched: string[] = []
+  const worker = createWorkerHandler({
+    swarm: untouchable(touched),
+    verify: createTaskVerifier({
+      mode: 'oidc',
+      audience: 'https://worker.example',
+      serviceAccountEmail: 'swarm-tasks@p.iam.gserviceaccount.com',
+      keys: async () => [],
+    }),
+    steps: () => {
+      throw new Error('never')
+    },
+    log: silentLogger,
+  })
+  for (const [path, body] of TASKS) {
+    assert.equal((await post(worker, path, body)).status, 401, path)
+    assert.equal(
+      (
+        await worker.fetch(
+          new Request(`http://worker${path}`, {
+            method: 'POST',
+            headers: { authorization: 'Bearer a.b.c', 'content-type': 'application/json' },
+            body: '{}',
+          }),
+        )
+      ).status,
+      401,
+    )
+  }
+  assert.deepEqual(touched, [])
+})
+
+test('the surface is five routes: anything else is not there, whoever asks', async () => {
+  const touched: string[] = []
+  const worker = createWorkerHandler({
+    swarm: untouchable(touched),
+    verify: async () => undefined,
+    steps: () => {
+      throw new Error('never')
+    },
+    log: silentLogger,
+  })
+  for (const path of [
+    '/',
+    '/tasks',
+    '/tasks/',
+    '/tasks/turn/extra',
+    '/tasks/drain',
+    '/tasks/purge',
+    '/tasks/watchdog',
+    '/tasks/TURN',
+    '/sessions',
+    '/sessions/s1',
+    '/internal/sweep',
+    '/tasks/../healthz',
+  ]) {
+    const res = await post(worker, path, {})
+    assert.ok(res.status === 404 || res.status === 405, `${path}: ${res.status}`)
+  }
+  for (const [path] of TASKS) {
+    for (const method of ['GET', 'PUT', 'DELETE']) {
+      const res = await post(worker, path, undefined, { method })
+      assert.equal(res.status, 405, `${method} ${path}`)
+      assert.equal(res.headers.get('allow'), 'POST')
+    }
+  }
+  assert.deepEqual(touched, [])
+})
+
+test('/healthz and /readyz: no auth, nothing touched; a wrong configuration answers one word', async () => {
+  const touched: string[] = []
+  let ready: () => void = () => {}
+  const logged: string[] = []
+  const log: ILogger = {
+    ...silentLogger,
+    error: (m, f) => logged.push(`${m} ${JSON.stringify(f)}`),
+  }
+  const worker = createWorkerHandler({
+    swarm: untouchable(touched),
+    verify: async () => {
+      touched.push('verify')
+      return 'no_token'
+    },
+    steps: () => {
+      touched.push('steps')
+      throw new Error('never')
+    },
+    ready: () => ready(),
+    log,
+  })
+  const get = (path: string) => worker.fetch(new Request(`http://worker${path}`))
+  assert.deepEqual(await (await get('/healthz')).json(), { status: 'ok' })
+  assert.deepEqual(await (await get('/readyz')).json(), { status: 'ready' })
+  ready = () => {
+    throw new ConfigError(
+      'MCP_SERVERS must be valid JSON: {"x":{"headers":{"authorization":"Bearer sk-secret-123456789"}}}',
+    )
+  }
+  const res = await get('/readyz')
+  assert.equal(res.status, 503)
+  const text = await res.text()
+  assert.deepEqual(JSON.parse(text), { status: 'not ready', reason: READY_MISCONFIGURED })
+  assert.doesNotMatch(text, /MCP_SERVERS|secret/)
+  assert.equal(logged.length, 1, 'the log has the reason')
+  assert.deepEqual(touched, [])
+})
+
+it('what a task may name: ids only - and a child only of its own session; nothing is written for a refusal', async () => {
+  const t = testSwarm()
+  const worker = workerOf(t)
+  const bad: [string, unknown][] = [
+    ['/tasks/turn', { sessionId: 's1/../s2', turn: 1, k: 0 }],
+    ['/tasks/turn', { sessionId: '', turn: 1, k: 0 }],
+    ['/tasks/turn', { turn: 1, k: 0 }],
+    ['/tasks/turn', { sessionId: 's1', turn: '1', k: 0 }],
+    ['/tasks/turn', { sessionId: 's1', turn: 1.5, k: 0 }],
+    ['/tasks/turn', { sessionId: 's1', turn: 1, k: -1 }],
+    ['/tasks/turn', { sessionId: 's1', turn: 1 }],
+    ['/tasks/child', { sessionId: 's1', workflowId: 'subagent-s2-run-1-a', k: 0 }],
+    ['/tasks/child', { sessionId: 's1', workflowId: 'subagent-s1-run/../x', k: 0 }],
+    ['/tasks/child', { sessionId: 's1', workflowId: 'turn-s1-1', k: 0 }],
+    ['/tasks/child', { sessionId: 's1', k: 0 }],
+    ['/tasks/pipeline', { sessionId: 's1', workflowId: 'pipeline-s10-run-1-p' }],
+    ['/tasks/pipeline', { sessionId: 's1', workflowId: 5 }],
+    ['/tasks/timer', { sessionId: 's1', at: 'now' }],
+    ['/tasks/timer', { sessionId: '../x' }],
+    ['/tasks/turn', [1, 2]],
+    ['/tasks/turn', 'text'],
+  ]
+  for (const [path, body] of bad) {
+    const res = await post(worker, path, body)
+    assert.equal(res.status, 400, `${path} ${JSON.stringify(body)}`)
+  }
+  // Not JSON, too large.
+  const raw = (body: string) =>
+    worker.fetch(
+      new Request('http://worker/tasks/turn', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', [TASK_SECRET_HEADER]: SECRET },
+        body,
+      }),
+    )
+  assert.equal((await raw('{nope')).status, 400)
+  assert.equal(
+    (await raw(JSON.stringify({ sessionId: 's1', pad: 'x'.repeat(20_000) }))).status,
+    413,
+  )
+  // A task for a session nobody created: done (nothing to retry), and nothing is written.
+  for (const [path, body] of TASKS.slice(0, 4)) {
+    const res = await post(worker, path, body)
+    assert.equal(res.status, 200, path)
+  }
+  assert.equal((await t.db.listCollections()).length, 0)
+})
+
+it('a turn task: the attempt runs and answers 2xx; delivered again, it is done already and nothing runs', async () => {
+  const t = await session()
+  const worker = workerOf(t)
+  const res = await post(worker, '/tasks/turn', { sessionId: 's1', turn: 1, k: 0 })
+  assert.equal(res.status, 200)
+  assert.deepEqual(await res.json(), { status: 'completed' })
+  assert.equal((await turn(t))?.status, 'completed')
+  assert.equal((await phaseDoc(t))?.attempts, 1)
+  assert.equal(worker.running(), 0)
+  const calls = llm.requests.length
+  const again = await post(worker, '/tasks/turn', { sessionId: 's1', turn: 1, k: 0 })
+  assert.deepEqual([again.status, await again.json()], [200, { status: 'completed' }])
+  assert.equal(llm.requests.length, calls)
+  assert.equal((await phaseDoc(t))?.attempts, 1, 'not counted')
+  // A phase that is not the turn's: gone, 2xx.
+  const stale = await post(worker, '/tasks/turn', { sessionId: 's1', turn: 1, k: 3 })
+  assert.deepEqual([stale.status, await stale.json()], [200, { status: 'gone' }])
+  // The timer and the sweep.
+  assert.equal((await post(worker, '/tasks/timer', { sessionId: 's1', at: 1 })).status, 200)
+  const sweep = await post(worker, '/tasks/sweep', {})
+  assert.deepEqual(await sweep.json(), { drained: 0, timers: 0, purged: 0 })
+})
+
+it('an attempt that fails answers 500 (Cloud Tasks tries again) until the attempts ran out: then the turn FAILS and the task is done', async () => {
+  const t = await session({ maxTurnAttempts: 3 })
+  const worker = workerOf(t)
+  // A plan of two steps whose second step's call fails (past the core's own retries): the run
+  // fails, the attempt throws.
+  override = (req) => {
+    if (stageOf(req) === 'planner') {
+      return {
+        text: JSON.stringify({
+          thought: 't',
+          steps: ['a', 'b'].map((id) => ({
+            id,
+            description: `Step ${id}`,
+            expectedOutcome: `${id} done`,
+            suggestedTools: [],
+          })),
+        }),
+      }
+    }
+    return stageOf(req) === 'executor' && /CURRENT STEP to execute \(id=b\)/.test(userOf(req))
+      ? { status: 500, text: 'the provider is down' }
+      : undefined
+  }
+  try {
+    for (const attempt of [1, 2]) {
+      const res = await post(worker, '/tasks/turn', { sessionId: 's1', turn: 1, k: 0 })
+      assert.equal(res.status, 500, `attempt ${attempt}`)
+      assert.deepEqual(await res.json(), { status: 'retry' }, 'the answer carries no error text')
+      assert.equal((await phaseDoc(t))?.attempts, attempt)
+      assert.equal(
+        ((await t.swarm.view('s1')) as { value: { status: string } }).value.status,
+        'running',
+      )
+    }
+    const last = await post(worker, '/tasks/turn', { sessionId: 's1', turn: 1, k: 0 })
+    assert.deepEqual([last.status, await last.json()], [200, { status: 'failed' }])
+    const record = await turn(t)
+    assert.equal(record?.status, 'failed')
+    assert.ok(record?.error)
+    // Delivered once more (a duplicate): done.
+    const dup = await post(worker, '/tasks/turn', { sessionId: 's1', turn: 1, k: 0 })
+    assert.deepEqual([dup.status, await dup.json()], [200, { status: 'failed' }])
+  } finally {
+    override = undefined
+  }
+})
+
+it("attempts beyond the session's own count are refused whatever the queue does: the phase fails", async () => {
+  const t = await session({ maxTurnAttempts: 2 })
+  const worker = workerOf(t)
+  // Two attempts began and died without a word (their workers were killed).
+  await t.swarm.core.beginAttempt('s1', 'turn:1', 0)
+  await t.swarm.core.beginAttempt('s1', 'turn:1', 0)
+  const calls = llm.requests.length
+  const res = await post(worker, '/tasks/turn', { sessionId: 's1', turn: 1, k: 0 })
+  assert.deepEqual([res.status, await res.json()], [200, { status: 'failed' }])
+  assert.equal(llm.requests.length, calls, 'nothing ran')
+  assert.match(String((await turn(t))?.error), /2 attempts ran out/)
+})
+
+// The review's M3: the run finished, and the word of it was lost with the last attempt.
+it('the last attempt finished its run but could not report it: the phase is COMPLETED from the record, not failed', async () => {
+  const t = await session({ maxTurnAttempts: 1 })
+  // The attempt's report to the session fails once (Firestore blinked at the worst moment).
+  let lose = true
+  const steps = stepsOf(t)
+  const worker = workerOf(t, {
+    steps: () => ({
+      ...steps,
+      port: (sessionId) => {
+        const port = steps.port(sessionId)
+        return {
+          ...port,
+          turnOutcome: async (...args: Parameters<typeof port.turnOutcome>) => {
+            if (lose) {
+              lose = false
+              throw new Error('the outcome was lost')
+            }
+            return port.turnOutcome(...args)
+          },
+        }
+      },
+    }),
+  })
+  const res = await post(worker, '/tasks/turn', { sessionId: 's1', turn: 1, k: 0 })
+  assert.deepEqual([res.status, await res.json()], [200, { status: 'completed' }])
+  const record = await turn(t)
+  assert.equal(record?.status, 'completed')
+  assert.match(String(record?.text), /^final:/)
+})
+
+it('a delivery after the attempts ran out reports a run that is complete on record instead of failing it', async () => {
+  const t = await session({ maxTurnAttempts: 1 })
+  const steps = stepsOf(t)
+  // The one attempt: it ran the turn to its end and died before the session heard of it.
+  await t.swarm.core.beginAttempt('s1', 'turn:1', 0)
+  await assert.rejects(
+    runTurnPhase(
+      {
+        ...steps,
+        port: (sessionId) => ({
+          ...steps.port(sessionId),
+          turnOutcome: async () => {
+            throw new Error('killed')
+          },
+        }),
+      },
+      's1',
+      1,
+      0,
+    ),
+    /killed/,
+  )
+  assert.equal((await turn(t))?.status, undefined, 'the session has not heard')
+  const calls = llm.requests.length
+  const worker = workerOf(t)
+  const res = await post(worker, '/tasks/turn', { sessionId: 's1', turn: 1, k: 0 })
+  assert.deepEqual([res.status, await res.json()], [200, { status: 'completed' }])
+  assert.equal((await turn(t))?.status, 'completed')
+  assert.equal(llm.requests.length, calls, 'nothing ran: it is read from the record')
+})
+
+it('the record cannot be read when the attempts ran out: the task is retried, the phase is not failed blind', async () => {
+  const t = await session({ maxTurnAttempts: 1 })
+  await t.swarm.core.beginAttempt('s1', 'turn:1', 0)
+  const steps = stepsOf(t)
+  let down = true
+  const worker = workerOf(t, {
+    steps: () => ({
+      ...steps,
+      port: (sessionId) => ({
+        ...steps.port(sessionId),
+        latestRunOfTurn: async (...args: [string, number]) => {
+          if (down) throw new Error('Firestore is down')
+          return steps.port(sessionId).latestRunOfTurn(...args)
+        },
+      }),
+    }),
+  })
+  const res = await post(worker, '/tasks/turn', { sessionId: 's1', turn: 1, k: 0 })
+  assert.equal(res.status, 500)
+  assert.equal((await turn(t))?.status, undefined, 'not failed')
+  down = false
+  const again = await post(worker, '/tasks/turn', { sessionId: 's1', turn: 1, k: 0 })
+  assert.deepEqual([again.status, await again.json()], [200, { status: 'failed' }])
+})
+
+// The review's H1 at the worker: a second delivery of a task whose attempt is alive.
+it('a second delivery of a running attempt answers 503 busy, uncounted; the attempt goes on and reports', async () => {
+  const t = await session()
+  const worker = workerOf(t)
+  let slow = true
+  override = (req) => {
+    if (stageOf(req) === 'synthesizer' && slow) {
+      slow = false
+      return { text: 'final: slow', delayMs: 2500 }
+    }
+    return undefined
+  }
+  try {
+    const first = post(worker, '/tasks/turn', { sessionId: 's1', turn: 1, k: 0 })
+    for (let i = 0; i < 300 && slow; i++) await new Promise((r) => setTimeout(r, 10))
+    const calls = llm.requests.length
+    const dup = await post(worker, '/tasks/turn', { sessionId: 's1', turn: 1, k: 0 })
+    assert.deepEqual([dup.status, await dup.json()], [503, { status: 'busy' }])
+    assert.ok(dup.headers.get('retry-after'))
+    assert.equal((await phaseDoc(t))?.attempts, 1, 'the duplicate is not an attempt')
+    assert.equal(llm.requests.length, calls, 'it ran nothing')
+    const res = await first
+    assert.deepEqual([res.status, await res.json()], [200, { status: 'completed' }])
+    assert.equal((await turn(t))?.text, 'final: slow')
+    assert.equal((await latestRunOfTurn(t.paths, 's1', 1))?.snapshot?.attempt, 1)
+  } finally {
+    override = undefined
+  }
+})
+
+// The count of attempts includes the ones under way. A delivery that finds it over the limit must
+// not fail a phase whose attempt is alive, nor one whose other attempts have not ended.
+it('out of attempts by the count, but an attempt that is alive holds the run: 503 busy, the phase is not failed', async () => {
+  const t = await session({ maxTurnAttempts: 1 })
+  const worker = workerOf(t)
+  let slow = true
+  override = (req) => {
+    if (stageOf(req) === 'synthesizer' && slow) {
+      slow = false
+      return { text: 'final: slow', delayMs: 2000 }
+    }
+    return undefined
+  }
+  try {
+    const first = post(worker, '/tasks/turn', { sessionId: 's1', turn: 1, k: 0 })
+    for (let i = 0; i < 300 && slow; i++) await new Promise((r) => setTimeout(r, 10))
+    // The duplicate is attempt 2 of 1.
+    const dup = await post(worker, '/tasks/turn', { sessionId: 's1', turn: 1, k: 0 })
+    assert.deepEqual([dup.status, await dup.json()], [503, { status: 'busy' }])
+    assert.equal((await phaseDoc(t))?.attempts, 1)
+    const res = await first
+    assert.deepEqual([res.status, await res.json()], [200, { status: 'completed' }])
+    assert.equal((await turn(t))?.status, 'completed')
+  } finally {
+    override = undefined
+  }
+})
+
+it('attempts that are under way are not attempts that failed: a delivery over the count still runs', async () => {
+  const t = await session({ maxTurnAttempts: 1 })
+  const worker = workerOf(t)
+  // The first task is gone; its redrive began an attempt that hangs (it waits for the store)
+  // while a worker holds its request; the watchdog enqueued the phase once more.
+  t.queue.states.set('turn-s1-1-0', 'absent')
+  await t.swarm.core.redrive('s1', { turn: 1, k: 0 })
+  await t.swarm.core.beginAttempt('s1', 'turn:1', 0, 1)
+  t.queue.states.set('turn-s1-1-0-r1', 'running')
+  await t.swarm.core.redrive('s1', { turn: 1, k: 0 })
+  t.queue.states.set('turn-s1-1-0-r2', 'running')
+  const res = await post(worker, '/tasks/turn', { sessionId: 's1', turn: 1, k: 0, r: 2 })
+  assert.deepEqual([res.status, await res.json()], [200, { status: 'completed' }])
+  // The same, with that other attempt over (its task answered or dropped): out of attempts.
+  const u = await session({ maxTurnAttempts: 1 })
+  u.queue.states.set('turn-s1-1-0', 'absent')
+  await u.swarm.core.redrive('s1', { turn: 1, k: 0 })
+  await u.swarm.core.beginAttempt('s1', 'turn:1', 0, 1)
+  u.queue.states.set('turn-s1-1-0-r1', 'absent')
+  await u.swarm.core.redrive('s1', { turn: 1, k: 0 })
+  u.queue.states.set('turn-s1-1-0-r2', 'running')
+  const over = await post(workerOf(u), '/tasks/turn', { sessionId: 's1', turn: 1, k: 0, r: 2 })
+  assert.deepEqual([over.status, await over.json()], [200, { status: 'failed' }])
+})
+
+it('the attempt that fails while another is under way is not the last one: retried, not failed', async () => {
+  const t = await session({ maxTurnAttempts: 2 })
+  const worker = workerOf(t)
+  t.queue.states.set('turn-s1-1-0', 'absent')
+  await t.swarm.core.redrive('s1', { turn: 1, k: 0 })
+  await t.swarm.core.beginAttempt('s1', 'turn:1', 0, 1)
+  t.queue.states.set('turn-s1-1-0-r1', 'running')
+  await t.swarm.core.redrive('s1', { turn: 1, k: 0 })
+  t.queue.states.set('turn-s1-1-0-r2', 'running')
+  override = (req) => {
+    if (stageOf(req) === 'planner') {
+      return {
+        text: JSON.stringify({
+          thought: 't',
+          steps: ['a', 'b'].map((id) => ({
+            id,
+            description: `Step ${id}`,
+            expectedOutcome: `${id} done`,
+            suggestedTools: [],
+          })),
+        }),
+      }
+    }
+    return stageOf(req) === 'executor' && /CURRENT STEP to execute \(id=b\)/.test(userOf(req))
+      ? { status: 500, text: 'the provider is down' }
+      : undefined
+  }
+  try {
+    // Attempt 2 of 2 by the count - but the other one has not ended.
+    const res = await post(worker, '/tasks/turn', { sessionId: 's1', turn: 1, k: 0, r: 2 })
+    assert.deepEqual([res.status, await res.json()], [500, { status: 'retry' }])
+    assert.equal((await turn(t))?.status, undefined, 'not failed')
+    // The other one is over: now this is the last.
+    t.queue.states.set('turn-s1-1-0-r1', 'absent')
+    const last = await post(worker, '/tasks/turn', { sessionId: 's1', turn: 1, k: 0, r: 2 })
+    assert.deepEqual([last.status, await last.json()], [200, { status: 'failed' }])
+  } finally {
+    override = undefined
+  }
+})
+
+// A document locked by a transaction a dead process left open (Firestore keeps such a lock for up
+// to a minute), Firestore unavailable: the attempt could not take its run. Nothing ran.
+it('the store would not let the attempt take its run: 503 busy, not counted, nothing ran', async () => {
+  const t = await session({ maxTurnAttempts: 1 })
+  const steps = stepsOf(t)
+  let locked = true
+  const calls = llm.requests.length
+  const worker = workerOf(t, {
+    steps: () => ({
+      ...steps,
+      port: (sessionId) => {
+        const port = steps.port(sessionId)
+        return {
+          ...port,
+          leaseAcquire: async (...args: Parameters<typeof port.leaseAcquire>) => {
+            if (locked) {
+              throw Object.assign(new Error('10 ABORTED: Transaction lock timeout.'), { code: 10 })
+            }
+            return port.leaseAcquire(...args)
+          },
+        }
+      },
+    }),
+  })
+  for (let i = 0; i < 3; i++) {
+    const res = await post(worker, '/tasks/turn', { sessionId: 's1', turn: 1, k: 0 })
+    assert.deepEqual([res.status, await res.json()], [503, { status: 'busy' }])
+    assert.equal((await phaseDoc(t))?.attempts, 0, 'not an attempt')
+  }
+  assert.equal(llm.requests.length, calls, 'nothing ran')
+  assert.equal((await turn(t))?.status, undefined, 'not failed, with one attempt allowed')
+  locked = false
+  const res = await post(worker, '/tasks/turn', { sessionId: 's1', turn: 1, k: 0 })
+  assert.deepEqual([res.status, await res.json()], [200, { status: 'completed' }])
+  // Any other failure of the store's (a bug, a refusal) is a failed attempt as before.
+  const u = await session({ maxTurnAttempts: 2 })
+  const stepsU = stepsOf(u)
+  const broken = workerOf(u, {
+    steps: () => ({
+      ...stepsU,
+      port: (sessionId) => ({
+        ...stepsU.port(sessionId),
+        leaseAcquire: async () => {
+          throw Object.assign(new Error('3 INVALID_ARGUMENT'), { code: 3 })
+        },
+      }),
+    }),
+  })
+  const bad = await post(broken, '/tasks/turn', { sessionId: 's1', turn: 1, k: 0 })
+  assert.equal(bad.status, 500)
+  assert.equal((await u.paths.phase('s1', 'turn:1', 0).get()).data()?.attempts, 1)
+})
+
+it("a task the watchdog replaced is answered and dropped: the redrive is the phase's task", async () => {
+  const t = await session()
+  const worker = workerOf(t)
+  assert.equal(await t.swarm.core.redrive('s1', { turn: 1, k: 0 }), true)
+  const calls = llm.requests.length
+  // The first task shows up after all.
+  const old = await post(worker, '/tasks/turn', { sessionId: 's1', turn: 1, k: 0 })
+  assert.deepEqual([old.status, await old.json()], [200, { status: 'superseded' }])
+  assert.equal(llm.requests.length, calls, 'nothing ran')
+  assert.equal((await phaseDoc(t))?.attempts ?? 0, 0, 'not counted')
+  // A generation that is not a number is not a task of this deployment's making.
+  for (const r of ['1', -1, 1.5, null]) {
+    const bad = await post(worker, '/tasks/turn', { sessionId: 's1', turn: 1, k: 0, r })
+    assert.equal(bad.status, 400, String(r))
+  }
+  const res = await post(worker, '/tasks/turn', { sessionId: 's1', turn: 1, k: 0, r: 1 })
+  assert.deepEqual([res.status, await res.json()], [200, { status: 'completed' }])
+  assert.equal((await phaseDoc(t))?.attempts, 1)
+})
+
+it('a refusal (the provider refuses the key; a configuration that cannot be read) fails the turn at once: no retry', async () => {
+  const t = await session()
+  const worker = workerOf(t)
+  override = (req) => (stageOf(req) === 'executor' ? { status: 401, text: 'bad key' } : undefined)
+  try {
+    const res = await post(worker, '/tasks/turn', { sessionId: 's1', turn: 1, k: 0 })
+    assert.deepEqual([res.status, await res.json()], [200, { status: 'failed' }])
+    assert.equal((await turn(t))?.status, 'failed')
+    assert.equal((await phaseDoc(t))?.attempts, 1)
+  } finally {
+    override = undefined
+  }
+  const u = await session()
+  const broken = workerOf(u, {
+    steps: () => {
+      throw new ConfigError('AGENT_MODEL is required')
+    },
+  })
+  const res = await post(broken, '/tasks/turn', { sessionId: 's1', turn: 1, k: 0 })
+  assert.deepEqual([res.status, await res.json()], [200, { status: 'failed' }])
+  assert.match(String((await turn(u))?.error), /AGENT_MODEL is required/)
+})
+
+it('an attempt over its time gives the run up and answers 500: the next delivery resumes it', async () => {
+  const t = await session({ turnTimeoutMs: 1000 })
+  const worker = workerOf(t)
+  let slow = true
+  override = (req) => {
+    if (stageOf(req) === 'synthesizer' && slow) {
+      slow = false
+      return { text: 'late', delayMs: 4000 }
+    }
+    return undefined
+  }
+  try {
+    const t0 = Date.now()
+    const res = await post(worker, '/tasks/turn', { sessionId: 's1', turn: 1, k: 0 })
+    assert.equal(res.status, 500)
+    assert.ok(Date.now() - t0 < 3500, 'at its deadline, not at the slow answer')
+    assert.equal((await phaseDoc(t))?.attempts, 1, 'a timeout is an attempt')
+    const run = (await latestRunOfTurn(t.paths, 's1', 1))!
+    assert.equal((await t.paths.lease('s1', run.runId).get()).exists, false)
+    const calls = llm.requests.length
+    const again = await post(worker, '/tasks/turn', { sessionId: 's1', turn: 1, k: 0 })
+    assert.deepEqual([again.status, await again.json()], [200, { status: 'completed' }])
+    assert.equal(llm.requests.slice(calls).filter((r) => stageOf(r) === 'planner').length, 0)
+    assert.equal((await latestRunOfTurn(t.paths, 's1', 1))!.snapshot?.attempt, 2)
+  } finally {
+    override = undefined
+  }
+})
+
+it('a worker told to stop: its attempt gives the run up and answers 503 - not counted; new tasks are refused', async () => {
+  const t = await session()
+  const shutdown = new AbortController()
+  const worker = workerOf(t, { shutdown: shutdown.signal })
+  let slow = true
+  override = (req) => {
+    if (stageOf(req) === 'executor' && slow) {
+      slow = false
+      return { text: 'slow', delayMs: 4000 }
+    }
+    return undefined
+  }
+  try {
+    const running = post(worker, '/tasks/turn', { sessionId: 's1', turn: 1, k: 0 })
+    for (let i = 0; i < 200 && !(await latestRunOfTurn(t.paths, 's1', 1))?.snapshot?.plan; i++) {
+      await new Promise((r) => setTimeout(r, 20))
+    }
+    assert.equal(worker.running(), 1)
+    const t0 = Date.now()
+    shutdown.abort()
+    const res = await running
+    assert.equal(res.status, 503)
+    assert.equal(res.headers.get('retry-after'), '1')
+    assert.ok(Date.now() - t0 < 2500, 'at its next renew')
+    await worker.idle()
+    assert.equal((await phaseDoc(t))?.attempts, 0, 'not counted against the turn')
+    assert.equal((await turn(t))?.status, undefined, 'the turn is not over')
+    const refused = await post(worker, '/tasks/turn', { sessionId: 's1', turn: 1, k: 0 })
+    assert.equal(refused.status, 503)
+    // Another worker takes the task: at once (the lease was let go), from the journal.
+    const other = workerOf(t)
+    const t1 = Date.now()
+    const done = await post(other, '/tasks/turn', { sessionId: 's1', turn: 1, k: 0 })
+    assert.deepEqual([done.status, await done.json()], [200, { status: 'completed' }])
+    assert.ok(Date.now() - t1 < 1500, `${Date.now() - t1} ms`)
+  } finally {
+    override = undefined
+  }
+})
+
+it('a worker that is full answers 429: Cloud Tasks delivers the task again later, nothing is counted', async () => {
+  const t = await session()
+  const worker = workerOf(t, { maxConcurrentTurns: 1 })
+  override = (req) => (stageOf(req) === 'executor' ? { text: 'slow', delayMs: 800 } : undefined)
+  try {
+    const first = post(worker, '/tasks/turn', { sessionId: 's1', turn: 1, k: 0 })
+    for (let i = 0; i < 100 && worker.running() === 0; i++)
+      await new Promise((r) => setTimeout(r, 5))
+    const second = await post(worker, '/tasks/child', {
+      sessionId: 's1',
+      workflowId: 'subagent-s1-run-1-a',
+      k: 0,
+    })
+    assert.equal(second.status, 429)
+    assert.equal(second.headers.get('retry-after'), '5')
+    assert.equal((await first).status, 200)
+    assert.equal((await phaseDoc(t))?.attempts, 1)
+  } finally {
+    override = undefined
+  }
+})
