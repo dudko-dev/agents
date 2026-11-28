@@ -126,7 +126,6 @@ export const imageRefusalReason = (marker: string): string => {
       return 'no image returned'
     case 'err.network':
     case 'err.offline':
-    case 'err.cloudflare':
       return 'no answer'
     default:
       return 'error'
