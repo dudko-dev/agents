@@ -133,6 +133,16 @@ test('SWARM_LOCAL is the one switch for everything local-only, and is refused on
   }
 })
 
+test('SWARM_LOCAL on AWS is refused before anything else is read (the gateway and the worker)', () => {
+  // Nothing else is set: a missing token or key must not be what a deployment that copied
+  // SWARM_LOCAL=true is told - the guard is judged first (the image's own CI check runs this).
+  for (const runtime of AWS_RUNTIME_VARS) {
+    const env = { SWARM_LOCAL: 'true', [runtime]: 'x' }
+    assert.throws(() => gatewayConfig(env), /refused on AWS/, runtime)
+    assert.throws(() => workerConfig(env), /refused on AWS/, runtime)
+  }
+})
+
 test('no gateway auth only locally', () => {
   assert.throws(() => apiConfig({ GATEWAY_AUTH: 'none' }), /SWARM_LOCAL=true/)
   assert.throws(() => apiConfig({ GATEWAY_AUTH: 'none', SWARM_LOCAL: 'false' }), /SWARM_LOCAL=true/)

@@ -313,7 +313,15 @@ export interface IGatewayConfig extends IApiConfig {
 export const retentionMs = (env: Env): number =>
   int(env, 'SESSION_RETENTION_DAYS', 30, { min: 0, max: 3650 }) * 86_400_000
 
-export const gatewayConfig = (env: Env): IGatewayConfig => ({
+// The local-only switch is judged FIRST, in both roles: on AWS it is refused whatever else is (or
+// is not) set, so a deployment that copied SWARM_LOCAL=true is told that - not about a missing
+// token or key.
+export const gatewayConfig = (env: Env): IGatewayConfig => {
+  localMode(env)
+  return gatewayConfigOf(env)
+}
+
+const gatewayConfigOf = (env: Env): IGatewayConfig => ({
   ...apiConfig(env),
   host: str(env, 'GATEWAY_HOST') ?? '0.0.0.0',
   port: portOf(env, 'GATEWAY_PORT', 8080),
@@ -375,7 +383,12 @@ export interface IWorkerConfig {
   logLevel: LogLevel
 }
 
-export const workerConfig = (env: Env): IWorkerConfig => ({
+export const workerConfig = (env: Env): IWorkerConfig => {
+  localMode(env)
+  return workerConfigOf(env)
+}
+
+const workerConfigOf = (env: Env): IWorkerConfig => ({
   maxConcurrentTurns: int(env, 'WORKER_MAX_CONCURRENT_TURNS', 10, { min: 1, max: 1000 }),
   controlConcurrency: int(env, 'WORKER_CONTROL_CONCURRENCY', 10, { min: 1, max: 1000 }),
   // ECS gives a task 30 seconds after SIGTERM by default (`stopTimeout`, up to 120).
