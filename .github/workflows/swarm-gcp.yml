@@ -93,7 +93,8 @@ jobs:
             echo "$out"
             echo "$out" | grep -q 'cannot start'
           done
-          docker run --rm --read-only --tmpfs /tmp agent-swarm-gcp:ci gateway 2>&1 | grep -q 'GATEWAY_TOKENS'
+          out="$(docker run --rm --read-only --tmpfs /tmp agent-swarm-gcp:ci gateway 2>&1 || true)"
+          echo "$out" | grep -q 'GATEWAY_TOKENS'
 
   terraform:
     name: Terraform (fmt, validate - offline)
