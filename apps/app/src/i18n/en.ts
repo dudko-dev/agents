@@ -1,0 +1,323 @@
+import type { Entry } from './types.ts'
+
+/**
+ * The source catalog: every string of the app, in English. Every other locale is a catalog of
+ * exactly these keys (`Catalog`), loaded as a chunk of its own (`catalogs.ts`).
+ *
+ * - `{name}` is a placeholder; a translation keeps exactly the same placeholders.
+ * - An object is a plural entry: one form per `Intl.PluralRules` category of the language
+ *   (English: `one`, `other`); `{count}` is the number it is chosen by.
+ * - `awr.*` are the strings of the React package's chat components (`AgentLabels`), the ones the
+ *   app shows (the chat, the files, attachments and generated pictures). The rest of `AgentLabels`
+ *   belongs to features the app does not mount yet (MCP, apps, speech...) and stays the package's
+ *   English until the phase that mounts them adds its keys here.
+ */
+export const en = {
+  // ── onboarding ──
+  'onb.title': 'Your assistant, in this browser',
+  'onb.lead':
+    'Connect a model provider with your own API key. The key is encrypted and kept on this device, and it is sent only to that provider.',
+  'onb.pick': 'Choose a provider',
+  'onb.more': 'You can connect more providers later in Settings.',
+  'prov.google': 'Gemini models. There is a free tier.',
+  'prov.anthropic': 'Claude models.',
+  'prov.openai': 'GPT models.',
+  'prov.openrouter': 'One key for models from many companies.',
+  'prov.cloudflare': 'Workers AI models through your AI Gateway.',
+
+  // ── the key form ──
+  'key.title': 'Connect {provider}',
+  'key.apiKey': 'API key',
+  'key.getKey': 'Where to get a key',
+  'key.show': 'Show',
+  'key.hide': 'Hide',
+  'key.connect': 'Connect',
+  'key.checking': 'Checking…',
+  'key.back': 'Back',
+  'key.note':
+    'To check the key, the app asks the provider for its list of models. Then the key is stored encrypted in this browser.',
+  'key.required': 'Fill in this field.',
+  'cf.accountId': 'Account ID',
+  'cf.gatewayId': 'Gateway ID',
+  'cf.apiToken': 'API token',
+  'cf.gatewayToken': 'Gateway token (optional)',
+  'cf.gatewayTokenHint': 'Only for a gateway with authentication turned on.',
+  'cf.note':
+    'Calls go from this page straight to Cloudflare AI Gateway. The API token needs the Workers AI permission. The check sends one tiny request.',
+  'cf.badAccount': 'An account ID is 32 characters: digits and the letters a to f.',
+
+  // ── errors, in words ──
+  'err.unauthorized': 'The provider did not accept the key (401). Check that it was copied whole.',
+  'err.forbidden': 'The key has no access to this (403). Check its permissions.',
+  'err.rateLimited':
+    'The provider refused for now (429): too many requests, or the quota is used up.',
+  'err.notFound': 'The provider does not know this address (404). Check the account and gateway.',
+  'err.server': 'The provider answered with an error ({status}). Try again in a while.',
+  'err.network':
+    'The provider could not be reached. Check the connection; a browser extension can also block the request.',
+  'err.offline': 'You are offline. Connect to the internet and try again.',
+  'err.cloudflare':
+    'Cloudflare did not answer the browser. Check the account ID and gateway ID, that the gateway exists, and that the token may use it.',
+  'err.noModels': 'The key works, but the provider lists no chat model that can use tools.',
+  'err.badResponse': 'The provider answered in a way the app did not expect.',
+  'err.invalidCredential':
+    'Some of the details are not in the form the provider uses. Check them and try again.',
+  'err.run':
+    'The answer could not be finished. Try again; if it keeps happening, check the provider and its models in Settings.',
+
+  // ── models (tiers) ──
+  'tiers.title': 'Models',
+  'tiers.lead': 'Picked for you from what {provider} offers. You can change each one.',
+  'tiers.smart': 'Smart',
+  'tiers.smartHint': 'Plans the work and writes the answer.',
+  'tiers.medium': 'Balanced',
+  'tiers.mediumHint': 'Does most of the work.',
+  'tiers.cheap': 'Fast',
+  'tiers.cheapHint': 'Simple steps, at the lowest cost.',
+  'tiers.auto': 'Automatic',
+  'tiers.window': '{tokens} tokens of context',
+  'tiers.count': { one: '{count} suitable model', other: '{count} suitable models' },
+  'tiers.reused':
+    'This provider has fewer than three suitable models, so one model takes more than one role.',
+  'tiers.static':
+    'Cloudflare does not let a browser list its models, so this is the app’s built-in list of Workers AI models that can use tools.',
+  'tiers.updated': 'List from {date}',
+  'tiers.refresh': 'Refresh the list',
+  'tiers.continue': 'Start chatting',
+  'unavail.message': '{model} ({tier}) is not available with this key.',
+  'unavail.action': 'Choose another model',
+  'reason.newest': 'newest {family}',
+  'reason.newestPreview': 'newest {family}, a preview',
+  'reason.cheapest': 'lowest price among models that use tools',
+  'reason.priciest': 'highest price, so likely the most capable',
+  'reason.middle': 'priced between the other two',
+  'reason.nearest': 'the closest one left',
+  'reason.reused': 'the same as {tier}',
+  'reason.only': 'the only suitable model',
+  'reason.override': 'your choice',
+
+  // ── chat ──
+  'chat.emptyTitle': 'How can I help?',
+  'chat.emptyLead':
+    'Ask in any language. For exact answers, like sums, dates or tidying a list, I can run a small program.',
+  'chat.try1': 'How many days are left until the end of the year?',
+  'chat.try2': 'Sort this list and remove the duplicates: pear, apple, fig, apple, kiwi, pear',
+  'chat.try3': 'Help me write a polite reply that declines an invitation',
+  'chat.settings': 'Settings',
+  'chat.provider': 'Provider',
+
+  // ── files, documents, images ──
+  'files.add': 'Add files',
+  'files.downloadAll': 'Download all (.zip)',
+  'files.clear': 'Delete all files',
+  'files.clearConfirm': 'Delete all files from this device? This cannot be undone.',
+  'files.note': 'Files stay in this browser. The assistant can read them and write new ones.',
+  'files.tooLarge': '{name} is larger than {mb} MB, so it was not added.',
+  'files.quota': 'This browser has no room left for {name}. Delete some files and try again.',
+  'files.failed': '{name} could not be saved.',
+  'files.zipTooLarge':
+    'The files are more than {mb} MB together: too much for one archive in this browser. Download them one by one.',
+  'files.zipFailed': 'The archive could not be made.',
+  'pdf.scanned':
+    'This PDF is a scan: pictures of pages with no text in them, so there is nothing to read. Text recognition is not available here.',
+  'pdf.failed':
+    'This PDF could not be read. It may be damaged, protected with a password, or too large.',
+  'att.noImages':
+    'The chat model cannot read images. Choose another model in Settings, or describe the picture in words.',
+  'att.noFiles': 'The chat model cannot read this kind of file. Paste its text instead.',
+  'img.title': 'Images',
+  'img.lead':
+    'The assistant can make pictures with an image model of a connected provider. Each picture is paid for with your key.',
+  'img.off': 'Off',
+  'img.model': 'Image model',
+  'img.auto': 'Automatic: {model}',
+  'img.none':
+    'None of the connected providers can make images here. Google AI, OpenAI and OpenRouter can.',
+  'img.noModel': 'This {provider} key lists no image model.',
+  'img.refused': 'The picture was not made. {reason}',
+
+  // ── settings ──
+  'set.title': 'Settings',
+  'set.back': 'Back to the chat',
+  'set.language': 'Language',
+  'set.languageAuto': 'Automatic: {language}',
+  'set.providers': 'Providers',
+  'set.operator': 'Answers in the chat',
+  'set.useForChat': 'Use for the chat',
+  'set.connected': 'Connected',
+  'set.connect': 'Connect',
+  'set.recheck': 'Check the key',
+  'set.keyOk': 'The key works.',
+  'set.remove': 'Remove the key',
+  'set.removeConfirm': 'Remove the key for {provider} from this device?',
+  'set.models': 'Models',
+  'set.data': 'Your data',
+  'set.dataText':
+    'Keys, chats and settings stay in this browser. Your messages go only to the provider that answers in the chat.',
+  'set.dataFiles':
+    'Files you add and files the assistant writes are also kept in this browser, and are deleted with everything else.',
+  'set.deleteAll': 'Delete everything on this device',
+  'set.deleteAllText':
+    "Removes your keys, chats, model lists and settings from this browser, and the app's offline copy. Providers keep nothing of it.",
+  'set.deleteAllConfirm':
+    'Delete your keys, chats, model lists and settings from this device? This cannot be undone.',
+
+  // ── install and offline ──
+  'pwa.install': 'Install the app',
+  'pwa.installShort': 'Install',
+  'pwa.iosHint': 'To install: tap Share, then “Add to Home Screen”.',
+  'pwa.installed': 'The app is installed on this device.',
+  'pwa.updateReady': 'A new version of the app is ready.',
+  'pwa.reload': 'Reload',
+  'app.crashed': 'Something went wrong on this screen.',
+  'app.resetChat': 'Reset this chat',
+  'pwa.offline':
+    'You are offline. The app opens without a network, but answers need a connection to the provider.',
+
+  // ── the chat components (AgentLabels of @dudko.dev/agent-web-react) ──
+  'awr.status.idle': 'Idle',
+  'awr.status.initializing': 'Getting ready…',
+  'awr.status.ready': 'Ready',
+  'awr.status.running': 'Working…',
+  'awr.status.error': 'Could not start',
+  'awr.history': 'Chats',
+  'awr.newChat': 'New chat',
+  'awr.totalUsage': 'Tokens this conversation used, by kind',
+  'awr.showHistory': 'Show chats',
+  'awr.close': 'Close',
+  'awr.steps': { one: '{count} step', other: '{count} steps' },
+  'awr.toolCalls': { one: '{count} tool call', other: '{count} tool calls' },
+  'awr.answerThoughts': 'Thinking about the answer',
+  'awr.stepThoughts': 'Thoughts',
+  'awr.usageTitle': 'Tokens this answer used, by kind',
+  'awr.planned': 'Plan',
+  'awr.replanned': 'Plan changed: {reason}',
+  'awr.placeholder': 'Message the assistant…  ( / for commands )',
+  'awr.placeholderBusy': 'Tell the assistant something while it works…',
+  'awr.message': 'Message',
+  'awr.commands': 'Commands',
+  'awr.commandsTitle': 'Commands ( / )',
+  'awr.send': 'Send',
+  'awr.steer': 'Send to the assistant',
+  'awr.stop': 'Stop',
+  'awr.dismiss': 'Dismiss',
+  'awr.model': 'Model',
+  'awr.toolConsent': 'Permission to run tools',
+  'awr.mode.autopilot': 'Auto',
+  'awr.mode.autopilotHint': 'Run every tool without asking',
+  'awr.mode.askWrites': 'Ask',
+  'awr.mode.askWritesHint':
+    'Run tools that only read; ask before anything that runs code or changes data',
+  'awr.mode.askAll': 'Ask always',
+  'awr.mode.askAllHint': 'Ask before every tool call',
+  'awr.mode.readOnly': 'Read only',
+  'awr.mode.readOnlyHint': 'Only tools that read; refuse the rest without asking',
+  'awr.timerRunning': 'This answer so far',
+  'awr.timerLast': 'The last answer took',
+  'awr.compacted': 'The conversation was summarised to fit · {before} → {after} tokens',
+  'awr.group.commands': 'Commands',
+  'awr.group.consent': 'Permissions',
+  'awr.cmd.compact': 'Summarise the conversation to free space',
+  'awr.cmd.new': 'Clear this conversation',
+  'awr.cmd.stop': 'Stop the current answer',
+  'awr.cmd.autopilot': 'Run every tool without asking',
+  'awr.cmd.ask': 'Ask before tools that run code or change data',
+  'awr.cmd.askAll': 'Ask before every tool call',
+  'awr.cmd.readOnly': 'Only read; refuse changes',
+  'awr.historyEmpty': 'No saved chats yet.',
+  'awr.deleteChat': 'Delete the chat',
+  'awr.messagesCount': { one: '{count} message', other: '{count} messages' },
+  'awr.approvalLead': 'The assistant wants to run',
+  'awr.approve': 'Allow once',
+  'awr.alwaysAllow': 'Always allow',
+  'awr.deny': 'Deny',
+  'awr.declinedReason': 'the user declined',
+  'awr.readOnlyTool': 'read only',
+  'awr.consentWaiting': 'waiting for your answer',
+  'awr.consentAllowed': 'allowed',
+  'awr.consentDenied': 'denied',
+  'awr.consentDeniedReason': 'denied: {reason}',
+  'awr.queuedWaiting': 'waiting for the assistant’s next step',
+  'awr.noteRound': 'you said, between tool calls',
+  'awr.noteStep': 'you said, after this step',
+  'awr.noteFinal': 'you said, before the answer',
+  'awr.undelivered': {
+    one: 'Not delivered ({count} message)',
+    other: 'Not delivered ({count} messages)',
+  },
+  'awr.sendUndelivered': 'Send now',
+  'awr.discardUndelivered': 'Discard',
+  'awr.failed': 'failed',
+  'awr.toolCostTitle':
+    'Estimated tokens of the arguments and of the result the model read, and how long the call took',
+  'awr.tier.light': 'light',
+  'awr.tier.standard': 'standard',
+  'awr.tier.strong': 'strong',
+  'awr.tierReason.planned': 'The planner chose this model for the step',
+  'awr.tierReason.default': 'The planner did not rate this step, so it runs on the balanced model',
+  'awr.tierReason.fallback': 'The model the planner asked for is not set, so the nearest one runs',
+  'awr.escalation.blocked': 'it reported a blocker',
+  'awr.escalation.emptyResult': 'it produced no result',
+  'awr.escalation.toolArguments': 'its tool arguments kept failing',
+  'awr.escalation.outputCut': 'its answer was cut off',
+  'awr.escalation.error': 'the model call failed',
+  'awr.escalated': 'Handed to a stronger model: {from} → {to} ({reason})',
+  'awr.escalatedAttemptText': 'What the earlier attempt wrote',
+  'awr.escalations': { one: '{count} hand-over', other: '{count} hand-overs' },
+  'awr.attemptTag': 'attempt {n}',
+  'awr.replayed': 'not run again',
+  'awr.replayedTitle':
+    'This call had already succeeded in an earlier attempt, so it was not run twice: the model got the earlier result',
+  'awr.replanFailed': 'Could not revise the plan, so the assistant went on with it',
+  // files, attachments, what an answer wrote or made
+  'awr.files': 'Files',
+  'awr.showFiles': 'Show files',
+  'awr.attachments': 'Attachments',
+  'awr.dropHint': 'Drop files here to attach them',
+  'awr.attach': 'Attach files',
+  'awr.attachTitle': 'Attach files or pictures (you can also paste or drop them)',
+  'awr.attachmentsOnly': '(attachments)',
+  'awr.binaryText': '{name} is not a text file, so it cannot be attached as text.',
+  'awr.filesEmpty': 'No files yet. What you attach and what the assistant writes appears here.',
+  'awr.download': 'Download',
+  'awr.delete': 'Delete',
+  'awr.preview': 'Preview',
+  'awr.remove': 'Remove {name}',
+  'awr.noAttachmentsWhileBusy':
+    'Files cannot be added while the assistant is working. Send them with your next message.',
+  'awr.mediaImage': 'Picture made by the assistant: {path}',
+  'awr.filesWritten': 'Files written in this answer: {count}',
+  'awr.filesCount': 'Files: {count}',
+  'awr.showInFiles': 'Show in Files',
+  'awr.kind.image': 'Picture',
+  'awr.kind.text': 'Text',
+  'awr.kind.file': 'File',
+  'awr.fileOpen': 'Open {name}',
+  'awr.fileDownload': 'Download {name}',
+  'awr.fileGone': 'no longer in the files',
+  'awr.fileNoPreview': 'This kind of file has no preview. Download it to open it.',
+  'awr.fileCut': 'Only the first {chars} characters are shown. Download the file for the rest.',
+  'awr.fileShowRest': 'Show the rest',
+  'awr.fileShowLess': 'Show less',
+  'awr.fileRendered': 'Formatted',
+  'awr.fileSource': 'Source',
+  'awr.closePreview': 'Close the preview',
+  'awr.fileLines': 'Lines: {count}',
+  'awr.htmlSourceNote': 'shown as text, nothing runs',
+  'awr.htmlFrameTitle': 'HTML written by the assistant',
+  'awr.htmlSandboxed': 'isolated',
+  'awr.htmlNoNetwork': 'no network',
+  'awr.htmlScriptsOff': 'scripts off',
+  'awr.htmlLinkedFiles': 'linked files are not loaded: {names}',
+  'awr.htmlTooLarge': 'This page is too large to preview. It is shown as its source.',
+  'awr.htmlTaller': 'Make the preview taller',
+  'awr.htmlShorter': 'Make the preview shorter',
+  'awr.usageMedia': 'Pictures made: {count}',
+} satisfies Record<string, Entry>
+
+export type MessageKey = keyof typeof en
+
+/** A locale's catalog: the same keys, a string where English has one, plural forms where it has those. */
+export type Catalog = { [K in MessageKey]: (typeof en)[K] extends string ? string : PluralOf }
+
+import type { Plural as PluralOf } from './types.ts'

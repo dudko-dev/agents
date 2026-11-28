@@ -1,3 +1,14 @@
+# 0.0.53 / 2026-11-28
+
+### :tada: Enhancements
+- A stage may run on a ready AI SDK model object: `model` (top level and per stage) takes an `AgentModel` next to a provider spec, so a host builds the model its own way (`providerType` / `apiKey` become optional with it). A subagent in a worker thread still needs a spec and says so
+
+### :bug: Fixes
+- A run that failed or was stopped inside a step, or while writing the answer, resumes where it stood: its snapshot keeps the boundary it reached, and with a call journal the finished tool calls of that step are replayed instead of made again
+- A parked run lists its pending items in the order of the calls (by journal position), whatever order their records were written in
+- MCP tool output schemas are checked without code generation where the runtime forbids it (Cloudflare Workers and other runtimes without `new Function`)
+- Sandbox (`run_js`): a guest timer never runs before its delay when the run's deadline is close, and a run that has ended is not entered again
+
 # 0.0.52 / 2026-11-28
 
 ### :bug: Fixes

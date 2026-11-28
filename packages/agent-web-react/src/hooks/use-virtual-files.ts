@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
+import * as core from '@dudko.dev/agent-web'
 import type { VirtualFileInfo, VirtualFileSystem } from '@dudko.dev/agent-web'
+import { followOtherTabs } from '../util.js'
 
 export interface UseVirtualFilesReturn {
   files: VirtualFileInfo[]
@@ -25,9 +27,10 @@ const readDataUrl = (file: Blob): Promise<string> =>
 
 /**
  * A live listing of a {@link VirtualFileSystem} (the core's browser
- * workspace): re-reads on every write / delete — by the user or by the agent's
- * `fs_*` tools — and offers upload / remove / read helpers. Headless: render
- * it with `<FilesPanel>` or your own UI.
+ * workspace): re-reads on every write / delete — by the user, by the agent's
+ * `fs_*` tools, or in another tab of the origin (a `files` notice) — and offers
+ * upload / remove / read helpers. Headless: render it with `<FilesPanel>` or
+ * your own UI.
  */
 export const useVirtualFiles = (
   vfs: VirtualFileSystem | undefined,
@@ -52,7 +55,19 @@ export const useVirtualFiles = (
   useEffect(() => {
     if (!vfs) return
     void refresh()
-    return vfs.onChange(() => void refresh())
+    const local = vfs.onChange(() => void refresh())
+    // Another tab of the origin wrote or deleted a file of this file system (its namespace).
+    const namespace = (vfs as { namespace?: string }).namespace
+    const remote = followOtherTabs(
+      core,
+      (vfs as { dbName?: string }).dbName,
+      (change) => change.kind === 'files' && (!namespace || change.namespace === namespace),
+      () => void refresh(),
+    )
+    return () => {
+      local()
+      remote()
+    }
   }, [vfs, refresh])
 
   const upload = useCallback(

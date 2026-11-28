@@ -179,6 +179,9 @@ export const UserNoteRow = ({
       <SendIcon size={12} className="awr-note__icon" />
       <span className="awr-note__where">{L.noteAt[note.at]}</span>
       <q className="awr-note__text">{note.text}</q>
+      {note.origin === 'another-tab' && (
+        <span className="awr-note__origin">{L.fromAnotherTab}</span>
+      )}
     </li>
   )
 }

@@ -1,0 +1,72 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { describe, test } from 'node:test'
+import {
+  GENERATE_IMAGE_TOOL,
+  createFileTools,
+  decideToolPermission,
+  isReadOnlyTool,
+  TOOL_APPROVAL_MODES,
+} from '@dudko.dev/agent-web'
+import { CONSENT_RULES, REPLACE_TOOL } from '../src/agent/consent.ts'
+import { Workspace } from '../src/files/workspace.ts'
+import { DEFAULT_SETTINGS } from '../src/state/settings.ts'
+
+/** What the core's gate decides for a call, with the app's rules. */
+const decide = (toolName: string, mode = DEFAULT_SETTINGS.approvalMode, readOnly = false) =>
+  decideToolPermission({ toolName, readOnly, mode, rules: { ...CONSENT_RULES } })
+
+describe('consent: what runs without a card, and what still asks', () => {
+  test('the default mode asks before writes', () => {
+    assert.equal(DEFAULT_SETTINGS.approvalMode, 'ask-writes')
+  })
+  test('generate_image runs without a prompt, in every mode', () => {
+    assert.equal(GENERATE_IMAGE_TOOL, 'generate_image')
+    for (const mode of TOOL_APPROVAL_MODES) assert.equal(decide('generate_image', mode), 'allow')
+  })
+  test('so do the two tools that make a derived file (replacing one asks: tests/docs.test.ts)', () => {
+    assert.equal(decide('pdf_to_markdown'), 'allow')
+    assert.equal(decide('vectorize_image'), 'allow')
+  })
+  test('run_js, fs_write, fs_delete and the media tools that are not pictures still ask', () => {
+    for (const name of ['run_js', 'fs_write', 'fs_delete', 'generate_speech', 'transcribe_audio'])
+      assert.equal(decide(name), 'ask', name)
+    assert.equal(decide(REPLACE_TOOL), 'ask', 'a replaced file is asked as a write')
+    assert.equal(decide('fs_write', 'read-only'), 'deny')
+  })
+  test('an MCP tool asks, whatever it is called - also one named like ours with a server prefix', () => {
+    for (const name of [
+      'github__create_issue',
+      'server__generate_image',
+      'generate_image__x',
+      'x__vectorize_image',
+      'generate_image2',
+      'GENERATE_IMAGE',
+    ])
+      assert.equal(decide(name), 'ask', name)
+  })
+  test('the rules are exactly these three names: allow only, no glob, nothing else', () => {
+    assert.deepEqual(CONSENT_RULES, {
+      generate_image: 'allow',
+      pdf_to_markdown: 'allow',
+      vectorize_image: 'allow',
+    })
+    for (const name of Object.keys(CONSENT_RULES)) assert.equal(name.includes('*'), false)
+    assert.ok(Object.isFrozen(CONSENT_RULES))
+  })
+  test('the file tools as the core marks them: list and read are read-only, write and delete are not', () => {
+    const tools = createFileTools(new Workspace({ memory: true })) as Record<string, never>
+    assert.equal(isReadOnlyTool(tools.fs_list), true)
+    assert.equal(isReadOnlyTool(tools.fs_read), true)
+    assert.equal(isReadOnlyTool(tools.fs_write), false)
+    assert.equal(isReadOnlyTool(tools.fs_delete), false)
+  })
+  test('the agent is built with these rules and nothing looser', () => {
+    const source = readFileSync(new URL('../src/agent/use-app-agent.ts', import.meta.url), 'utf8')
+    assert.match(
+      source,
+      /toolApproval: \{ mode: options\.approvalMode, rules: \{ \.\.\.CONSENT_RULES \} \}/,
+    )
+    assert.equal(source.match(/toolApproval/g)?.length, 1)
+  })
+})

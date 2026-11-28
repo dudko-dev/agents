@@ -11,6 +11,7 @@ import type {
   ModelTier,
   ReplanMode,
   TierReason,
+  SessionHolder,
 } from '@dudko.dev/agent-web'
 import type { McpElicitationSchema } from './mcp-types.js'
 
@@ -50,6 +51,11 @@ export interface ChatMessage {
   content: string
   /** An assistant message that is still streaming (no final/stopped/error yet). */
   pending: boolean
+  /**
+   * A turn of a run in another tab, as relayed here (`AgentUiState.remote`): that tab saves it.
+   * `useChatHistory` saves a chat from here with that tab's own copy, never this one.
+   */
+  remote?: true
   /** User turn: what was attached (images, files). */
   attachments?: ChatAttachment[]
   /** Assistant turn: the run's steps — tool calls, thoughts, subagents — as they happened. */
@@ -272,6 +278,12 @@ export interface ApprovalView {
    */
   app?: { server: string; tool: string; resourceUri: string }
   /**
+   * Asked in another tab, by a run of this conversation going on there (`AgentUiState.remote`):
+   * shown, never answered here - consent stays with the tab that runs the tool. `useAgent`'s
+   * `pendingApprovals` leaves it out.
+   */
+  remote?: true
+  /**
    * Set when the request is about an MCP server's skill about to enter the model's context, not
    * a tool call (the core's `ToolApprovalRequest.skill`): the server, the skill, its description,
    * size and files, and - while the request is pending - `body`, the very text the model would
@@ -303,6 +315,8 @@ export interface ElicitationView {
   requestedSchema?: McpElicitationSchema
   /** URL mode: the link the server wants opened. Nothing opens it for the user. */
   url?: string
+  /** Asked in another tab, by a run followed here (`AgentUiState.remote`): answered there. */
+  remote?: true
   /** The step the tool call belongs to, when known. */
   stepId?: string
   /** Set when a helper (a subagent) is the one whose call asks. */
@@ -320,6 +334,8 @@ export interface ElicitationView {
 export interface QueuedMessageView {
   id: string
   text: string
+  /** Another tab of the site sent it to this run (the core's session relay). */
+  origin?: 'another-tab'
 }
 
 /**
@@ -334,6 +350,8 @@ export interface UserNoteView {
   at: 'round' | 'step' | 'final'
   /** The step it was delivered in (`round`) or after (`step`); none for `final`. */
   stepId?: string
+  /** Another tab of the site sent it (the core's session relay). */
+  origin?: 'another-tab'
 }
 
 /**
@@ -561,4 +579,35 @@ export interface AgentUiState {
   events: AgentEvent[]
   /** Monotonic counter; mints stable message ids without Date/Math.random. */
   seq: number
+  /**
+   * The run in view is another tab's: this conversation runs in another tab of the origin, and
+   * `useAgent` follows it (the core's `watchSession`) - its steps, answer and usage are folded
+   * into the rest of the state like a run of this tab's. Absent once a run of this tab starts or
+   * a chat is loaded.
+   */
+  remote?: RemoteRunView
+  /**
+   * This tab's run waits for the session: another run of it is going (`session.busy`) - in
+   * another tab, or in this one. Cleared when it gets the session, or is stopped.
+   */
+  sessionBusy?: { heldBy: SessionHolder; goal?: string }
+  /**
+   * The turn the user just sent, shown at once while the run gets going (its `run.start` comes
+   * after the session's lock is granted - a round trip to the browser's lock manager): the ids of
+   * its user and pending assistant messages. `run.start` replaces them; a wait for the session
+   * turns the text into a queued item instead.
+   */
+  submitted?: { userId: string; assistantId: string }
+}
+
+/** Another tab's run of this conversation, as this tab sees it. */
+export interface RemoteRunView {
+  /** It is going now (`useAgent` reports `isRunning`; `send` / `stop` go to that tab). */
+  running: boolean
+  runId?: string
+  /**
+   * How it ended: `done`, `stopped`, or `gone` - that tab closed or crashed before it said so
+   * (its answer, if any, is what had arrived).
+   */
+  ended?: 'done' | 'stopped' | 'gone'
 }

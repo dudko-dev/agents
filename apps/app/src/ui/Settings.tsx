@@ -1,0 +1,295 @@
+import { useState } from 'react'
+import { useI18n } from '../i18n/react.tsx'
+import { canMakeImages, pickImageModel } from '../models/image.ts'
+import { useModels } from '../models/store.ts'
+import { asProviderError, type ProviderError } from '../providers/errors.ts'
+import { PROVIDERS, PROVIDER_ORDER } from '../providers/registry.ts'
+import type { ProviderId } from '../providers/types.ts'
+import type { useInstall } from '../pwa/use-install.ts'
+import { InstallSection } from './Install.tsx'
+import { ErrorText } from './KeyForm.tsx'
+import { LanguageSelect } from './LanguageSelect.tsx'
+import { BackIcon } from './Mark.tsx'
+
+/** One provider's row: connected or not, whether it answers in the chat, and what can be done. */
+const ProviderRow = ({
+  id,
+  connected,
+  operator,
+  onUse,
+  onConnect,
+  onModels,
+  onRecheck,
+  onRemove,
+}: {
+  id: ProviderId
+  connected: boolean
+  operator: boolean
+  onUse: () => void
+  onConnect: () => void
+  onModels: () => void
+  /** Read the provider's models again with its stored key: the picks everywhere follow. */
+  onRecheck: () => Promise<void>
+  onRemove: () => Promise<void>
+}) => {
+  const { t } = useI18n()
+  const [state, setState] = useState<'idle' | 'checking' | 'ok'>('idle')
+  const [error, setError] = useState<ProviderError | undefined>()
+  const recheck = async () => {
+    setState('checking')
+    setError(undefined)
+    try {
+      await onRecheck()
+      setState('ok')
+    } catch (err) {
+      setError(asProviderError(err))
+      setState('idle')
+    }
+  }
+  return (
+    <li className="card prow" data-provider={id}>
+      <div className="prow__head">
+        <span className="prow__name">{PROVIDERS[id].label}</span>
+        {connected ? (
+          <span className={operator ? 'badge badge--accent' : 'badge'}>
+            {operator ? t('set.operator') : t('set.connected')}
+          </span>
+        ) : null}
+      </div>
+      <p className="muted small">{t(PROVIDERS[id].blurb)}</p>
+      {connected ? (
+        <div className="prow__actions">
+          {!operator && (
+            <button type="button" className="btn btn--small" onClick={onUse}>
+              {t('set.useForChat')}
+            </button>
+          )}
+          <button type="button" className="btn btn--small" onClick={onModels}>
+            {t('set.models')}
+          </button>
+          <button
+            type="button"
+            className="btn btn--small"
+            onClick={() => void recheck()}
+            disabled={state === 'checking'}
+          >
+            {state === 'checking' ? t('key.checking') : t('set.recheck')}
+          </button>
+          <button
+            type="button"
+            className="btn btn--small btn--danger"
+            onClick={() => {
+              if (window.confirm(t('set.removeConfirm', { provider: PROVIDERS[id].label })))
+                void onRemove()
+            }}
+          >
+            {t('set.remove')}
+          </button>
+        </div>
+      ) : (
+        <div className="prow__actions">
+          <button type="button" className="btn btn--small" onClick={onConnect}>
+            {t('set.connect')}
+          </button>
+        </div>
+      )}
+      {state === 'ok' && (
+        <p className="ok" role="status">
+          {t('set.keyOk')}
+        </p>
+      )}
+      {error && <ErrorText error={error} />}
+    </li>
+  )
+}
+
+/**
+ * Images: which connected provider makes them (or none), and with which of its image models -
+ * the app's pick from the listing, or the person's. A provider whose SDK has no image model is
+ * not offered, and the section says which can.
+ */
+const ImagesSection = ({
+  connected,
+  provider,
+  onProvider,
+}: {
+  connected: ProviderId[]
+  /** The provider in use (resolved: the person's choice, or the first that can), or none. */
+  provider: ProviderId | undefined
+  onProvider: (id: ProviderId | undefined) => void
+}) => {
+  const { t } = useI18n()
+  const able = connected.filter(canMakeImages)
+  const models = useModels(provider)
+  const pick = models.imagePick
+  // What the app would pick by itself (the "Automatic" choice names it).
+  const auto =
+    provider && models.record ? pickImageModel(provider, models.record.listing.models) : undefined
+  return (
+    <section className="settings__section" aria-labelledby="set-images">
+      <h2 id="set-images" className="section-title">
+        {t('img.title')}
+      </h2>
+      <p className="muted">{t('img.lead')}</p>
+      {able.length === 0 ? (
+        <p className="note">{t('img.none')}</p>
+      ) : (
+        <div className="fields">
+          <label className="field">
+            <span className="field__label">{t('chat.provider')}</span>
+            <select
+              className="select"
+              data-testid="image-provider"
+              value={provider ?? ''}
+              onChange={(e) => onProvider((e.target.value || undefined) as ProviderId | undefined)}
+            >
+              <option value="">{t('img.off')}</option>
+              {able.map((id) => (
+                <option key={id} value={id}>
+                  {PROVIDERS[id].label}
+                </option>
+              ))}
+            </select>
+          </label>
+          {provider && pick && auto && (
+            <label className="field">
+              <span className="field__label">{t('img.model')}</span>
+              <select
+                className="select"
+                data-testid="image-model"
+                value={pick.chosen ? pick.model.id : ''}
+                onChange={(e) => void models.setImageModel(e.target.value || undefined)}
+              >
+                <option value="">{t('img.auto', { model: auto.model.label })}</option>
+                {models.images.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.label === m.id ? m.id : `${m.label} · ${m.id}`}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {provider && models.loaded && !models.refreshing && !pick && (
+            <p className="note">{t('img.noModel', { provider: PROVIDERS[provider].label })}</p>
+          )}
+        </div>
+      )}
+    </section>
+  )
+}
+
+/** "Delete everything on this device", after a confirmation. */
+const DeleteEverything = ({ onDelete }: { onDelete: () => Promise<void> }) => {
+  const { t } = useI18n()
+  const [busy, setBusy] = useState(false)
+  return (
+    <button
+      type="button"
+      className="btn btn--danger"
+      disabled={busy}
+      onClick={() => {
+        if (!window.confirm(t('set.deleteAllConfirm'))) return
+        setBusy(true)
+        void onDelete().finally(() => setBusy(false))
+      }}
+    >
+      {t('set.deleteAll')}
+    </button>
+  )
+}
+
+export const SettingsScreen = ({
+  connected,
+  operator,
+  imageProvider,
+  onImageProvider,
+  install,
+  onBack,
+  onUse,
+  onConnect,
+  onModels,
+  onRecheck,
+  onRemove,
+  onDeleteEverything,
+}: {
+  connected: ProviderId[]
+  operator: ProviderId | undefined
+  imageProvider: ProviderId | undefined
+  onImageProvider: (id: ProviderId | undefined) => void
+  install: ReturnType<typeof useInstall>
+  onBack: () => void
+  onUse: (id: ProviderId) => void
+  onConnect: (id: ProviderId) => void
+  onModels: (id: ProviderId) => void
+  onRecheck: (id: ProviderId) => Promise<void>
+  onRemove: (id: ProviderId) => Promise<void>
+  onDeleteEverything: () => Promise<void>
+}) => {
+  const { t } = useI18n()
+  return (
+    <div className="settings">
+      <div className="settings__head">
+        <button
+          type="button"
+          className="iconbtn"
+          onClick={onBack}
+          aria-label={t('set.back')}
+          title={t('set.back')}
+        >
+          <BackIcon />
+        </button>
+        <h1>{t('set.title')}</h1>
+      </div>
+      <section className="settings__section" aria-labelledby="set-language">
+        <h2 id="set-language" className="section-title">
+          <label htmlFor="settings-language">{t('set.language')}</label>
+        </h2>
+        <LanguageSelect id="settings-language" />
+      </section>
+      <section className="settings__section" aria-labelledby="set-providers">
+        <h2 id="set-providers" className="section-title">
+          {t('set.providers')}
+        </h2>
+        <ul className="prows" role="list">
+          {PROVIDER_ORDER.map((id) => (
+            <ProviderRow
+              key={id}
+              id={id}
+              connected={connected.includes(id)}
+              operator={operator === id}
+              onUse={() => onUse(id)}
+              onConnect={() => onConnect(id)}
+              onModels={() => onModels(id)}
+              onRecheck={() => onRecheck(id)}
+              onRemove={() => onRemove(id)}
+            />
+          ))}
+        </ul>
+      </section>
+      {connected.length > 0 && (
+        <ImagesSection
+          connected={connected}
+          provider={imageProvider}
+          onProvider={onImageProvider}
+        />
+      )}
+      {(install.installed || install.canInstall || install.iosHint) && (
+        <section className="settings__section" aria-labelledby="set-install">
+          <h2 id="set-install" className="section-title">
+            {t('pwa.install')}
+          </h2>
+          <InstallSection install={install} />
+        </section>
+      )}
+      <section className="settings__section" aria-labelledby="set-data">
+        <h2 id="set-data" className="section-title">
+          {t('set.data')}
+        </h2>
+        <p className="muted">{t('set.dataText')}</p>
+        <p className="muted">{t('set.dataFiles')}</p>
+        <p className="muted small">{t('set.deleteAllText')}</p>
+        <DeleteEverything onDelete={onDeleteEverything} />
+      </section>
+    </div>
+  )
+}

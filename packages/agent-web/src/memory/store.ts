@@ -6,6 +6,13 @@ export interface StoredMessage {
 
 /** Persists an agent session's transcript. Swap in any backend. */
 export interface ContextStore {
+  /**
+   * Set when the origin's tabs share this store (`IndexedDBStore`: its IndexedDB database): a run
+   * of a session then holds the session's lock across tabs (`sessionLock`) and relays itself to
+   * the other tabs (`watchSession`) under this name. Absent (an in-memory store): each tab has
+   * its own sessions, and nothing is locked or relayed.
+   */
+  readonly dbName?: string
   load(sessionId: string): Promise<StoredMessage[]>
   append(sessionId: string, message: StoredMessage): Promise<void>
   replace(sessionId: string, messages: StoredMessage[]): Promise<void>

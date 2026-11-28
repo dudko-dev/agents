@@ -1,3 +1,5 @@
+import { postStorageChangeFrom } from '../sync/notices.js'
+import { currentTab, type Tab } from '../sync/tab.js'
 import { IndexedDBVault, type VaultOptions } from './vault.js'
 
 /**
@@ -11,22 +13,33 @@ export interface CredentialStore {
   deleteApiKey(ref: string): Promise<void>
 }
 
-/** Default CredentialStore: encrypted, IndexedDB-backed (see IndexedDBVault). */
+/**
+ * Default CredentialStore: encrypted, IndexedDB-backed (see IndexedDBVault). Every tab of the
+ * origin shares it: a key stored or removed tells the other tabs that SOMETHING changed (a
+ * `credentials` notice: no ref, never a key - see `onStorageChange`).
+ */
 export class VaultCredentialStore implements CredentialStore {
+  /** The database the vault lives in, and the name its change notices go out under. */
+  readonly dbName: string
   private readonly vault: IndexedDBVault
+  private readonly tab: Tab
 
   constructor(opts: VaultOptions = {}) {
-    this.vault = new IndexedDBVault(opts)
+    this.dbName = opts.dbName ?? 'agent-web'
+    this.vault = new IndexedDBVault({ ...opts, dbName: this.dbName })
+    this.tab = currentTab()
   }
 
   getApiKey(ref: string): Promise<string | undefined> {
     return this.vault.getSecret(ref)
   }
-  setApiKey(ref: string, key: string): Promise<void> {
-    return this.vault.setSecret(ref, key)
+  async setApiKey(ref: string, key: string): Promise<void> {
+    await this.vault.setSecret(ref, key)
+    postStorageChangeFrom(this.tab, this.dbName, { kind: 'credentials', op: 'put' })
   }
-  deleteApiKey(ref: string): Promise<void> {
-    return this.vault.deleteSecret(ref)
+  async deleteApiKey(ref: string): Promise<void> {
+    await this.vault.deleteSecret(ref)
+    postStorageChangeFrom(this.tab, this.dbName, { kind: 'credentials', op: 'delete' })
   }
 }
 

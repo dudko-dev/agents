@@ -22,7 +22,7 @@ import {
   type ParkedItem,
 } from '../src/index.ts'
 import type { IChatRequest, IScriptedReply } from './helpers/openai-server.ts'
-import { journalHash, stableJson } from '../src/journal.ts'
+import { compareJournalPositions, journalHash, stableJson } from '../src/journal.ts'
 import { startLocalOpenAI, toolResults, userOf } from './helpers/openai-server.ts'
 import { collect, config, ofType, planJson, stageOf, withLlm } from './helpers/loop.ts'
 
@@ -817,6 +817,69 @@ test('defer: a round with two deferred calls and a normal one parks once, with t
       'send_email:true',
     ])
   })
+})
+
+// Two calls of one round put their pending records in the store at the same time: which lands
+// first is the store's latency, not the run's order. The list a host is handed - shown to a
+// person, answered by place - is in the order of the calls, on every attempt.
+test('park: the items of a round are listed in the order of the calls, whatever order their records land in', async () => {
+  for (const kind of ['approval', 'tool'] as const) {
+    const store = makeStore()
+    // The first call's record is the slow one: it lands after the second's.
+    store.delayOf = (e) => (e.kind === 'pending' && e.position.startsWith('1.0.t0') ? 150 : 5)
+    const sent = counted('send_email')
+    const job = deferring('send_email')
+    const round = {
+      toolCalls: ['a@x', 'b@x', 'c@x'].map((to) => ({ name: 'send_email', args: { to } })),
+    }
+    await withLlm(script({ rounds: [round] }), async ({ llm, open }) => {
+      const tools = { send_email: kind === 'tool' ? job.make() : sent.make(() => 'sent') }
+      const cfg =
+        kind === 'tool'
+          ? config(llm.baseURL, { persistence: store.persistence, tools })
+          : approvalConfig(llm.baseURL, store, tools, () => ({ park: true }))
+      const listed = (items: ParkedItem[]): unknown[] =>
+        items.map((i) => (i.kind === 'tool' ? i.input : i.request.input))
+      const inOrder = [{ to: 'a@x' }, { to: 'b@x' }, { to: 'c@x' }]
+      const first = await (await open(cfg)).run({ input: 'mail three' })
+      assert.deepEqual(
+        store.appends.filter((e) => e.kind === 'pending').map((e) => e.position.slice(0, 6)),
+        ['1.0.t1', '1.0.t2', '1.0.t0'],
+        'the records landed out of order',
+      )
+      assert.deepEqual(listed(first.parked?.items ?? []), inOrder, kind)
+      // The same list when the run parks again from its records.
+      const [runId] = [...store.saved.keys()]
+      const again = await (await open(cfg)).run({ input: '', resumeFromRunId: runId })
+      assert.deepEqual(listed(again.parked?.items ?? []), inOrder, kind)
+      assert.deepEqual(
+        again.parked?.items.map((i) => i.id),
+        first.parked?.items.map((i) => i.id),
+      )
+    })
+  }
+})
+
+test('journal: positions compare in the order of the run - number by number, a call before what is inside it', () => {
+  const sorted = [
+    '1.0.t0.q0',
+    '1.0.t0/c0/1.0.t1.q0',
+    '1.0.t1',
+    '1.0.t2.q0',
+    '1.0.t10.q0',
+    '1.1.t0',
+    '2.0.t0',
+    '10.0.t0',
+  ]
+  for (let i = 0; i < sorted.length; i++) {
+    for (let j = 0; j < sorted.length; j++) {
+      assert.equal(
+        Math.sign(compareJournalPositions(sorted[i], sorted[j])),
+        Math.sign(i - j),
+        `${sorted[i]} / ${sorted[j]}`,
+      )
+    }
+  }
 })
 
 test('defer: a partial answer parks again with the rest - the answered item is on record, its id stays', async () => {

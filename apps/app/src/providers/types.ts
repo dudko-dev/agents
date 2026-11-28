@@ -1,0 +1,89 @@
+/** The model providers the app can drive. Each is called straight from the page with the user's key. */
+export const PROVIDER_IDS = ['google', 'anthropic', 'openai', 'openrouter', 'cloudflare'] as const
+export type ProviderId = (typeof PROVIDER_IDS)[number]
+
+export const isProviderId = (value: unknown): value is ProviderId =>
+  typeof value === 'string' && (PROVIDER_IDS as readonly string[]).includes(value)
+
+/** One model as a provider's listing describes it, normalised. */
+export interface ModelInfo {
+  /** The id the provider's API takes. */
+  id: string
+  /** What a person reads (the listing's display name, else the id). */
+  label: string
+  /** Input window in tokens, when the listing says (or the app knows it). */
+  contextWindow?: number
+  /** US dollars per million tokens, when the listing says. */
+  price?: { input: number; output: number }
+  /** When the model was published (ms since the epoch), when the listing says. */
+  created?: number
+  /** Whether it can call tools: from the listing where it says, else assumed for chat models. */
+  tools: boolean
+  /** It makes images, where the listing itself says so (OpenRouter's output modalities). */
+  image?: true
+  /** Whether it reads images, where the listing says (OpenRouter's input modalities). */
+  vision?: boolean
+}
+
+/** What the app knows of a provider's models, and where that came from. */
+export interface Listing {
+  provider: ProviderId
+  models: ModelInfo[]
+  /** `live`: the provider's own API; `static`: the app's built-in list (Cloudflare, see there). */
+  source: 'live' | 'static'
+  fetchedAt: number
+  /** What the app kept of the listing when it was read (`LISTING_SCHEMA`); absent: 1. */
+  schema?: number
+}
+
+/** The fields of a provider's credential (an API key; Cloudflare's account, gateway and tokens). */
+export type Credential = Record<string, string>
+
+/** One input of a provider's key form. */
+export interface CredentialField {
+  name: string
+  /** Catalog key of its label. */
+  label: 'key.apiKey' | 'cf.accountId' | 'cf.gatewayId' | 'cf.apiToken' | 'cf.gatewayToken'
+  /** A password field, never shown unless the user asks. */
+  secret: boolean
+  required: boolean
+  placeholder?: string
+  defaultValue?: string
+  /** Catalog key of a hint under the field. */
+  hint?: 'cf.gatewayTokenHint'
+}
+
+/**
+ * What a provider can do besides chat, filled in by the phase that brings each capability; until
+ * then `undefined`, and the app offers none of it. `chat` (the three tiers) and `imageGeneration`
+ * (where the provider's AI SDK package has an image model: `ProviderDef.image`) are live.
+ */
+export interface ProviderCapabilities {
+  /** Chat with tool calls: the smart / medium / cheap tiers (`models/tiers.ts`). */
+  chat: true
+  /** Image generation (`generate_image`): true where `ProviderDef.image` is given. */
+  imageGeneration: true | undefined
+  /** Text to speech: arrives with the voice phase. */
+  speech: undefined
+  /** Speech to text: arrives with the voice phase. */
+  transcription: undefined
+  /** Embeddings for the local knowledge index: arrive with the memory and RAG phase. */
+  embeddings: undefined
+  /** A decision model (Gemini Decision, `decisionModelFromAiSdk`): arrives with the decisions phase. */
+  decision: undefined
+  /** Search grounding (`web_search`): arrives with the web search and fetch phase. */
+  searchGrounding: undefined
+}
+
+export const CHAT_ONLY: ProviderCapabilities = {
+  chat: true,
+  imageGeneration: undefined,
+  speech: undefined,
+  transcription: undefined,
+  embeddings: undefined,
+  decision: undefined,
+  searchGrounding: undefined,
+}
+
+/** Chat, and images made by a model of the provider's own. */
+export const CHAT_AND_IMAGES: ProviderCapabilities = { ...CHAT_ONLY, imageGeneration: true }

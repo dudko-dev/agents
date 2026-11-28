@@ -1,0 +1,93 @@
+import assert from 'node:assert/strict'
+import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import { STORAGE, storageKey } from '../src/storage.ts'
+import { cacheNameOf } from '../src/pwa/sw-core.ts'
+
+/**
+ * The app shares its origin with the demo: every store it opens must be opened under its own
+ * name (src/storage.ts). This reads the source: each place a store is made names STORAGE.
+ */
+const SRC = new URL('../src/', import.meta.url).pathname
+const files = (dir: string): string[] =>
+  readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name)
+    return statSync(path).isDirectory() ? files(path) : /\.tsx?$/.test(name) ? [path] : []
+  })
+const sources = files(SRC).map((path) => ({
+  path: path.slice(SRC.length),
+  text: readFileSync(path, 'utf8'),
+}))
+
+const STORES = [
+  /new\s+VaultCredentialStore\s*\(([^)]*)\)/g,
+  /new\s+IndexedDBVault\s*\(([^)]*)\)/g,
+  /new\s+IndexedDBStore\s*\(([^)]*)\)/g,
+  /new\s+IndexedDBRunStore\s*\(([^)]*)\)/g,
+  /new\s+VirtualFileSystem\s*\(([^)]*)\)/g,
+  // The app's own subclass of it (src/files/workspace.ts).
+  /new\s+Workspace\s*\(([^)]*)\)/g,
+  /new\s+ChatHistoryStore\s*\(([^)]*)\)/g,
+  /useCredentials\s*\(([^)]*)\)/g,
+  /indexedDB\.open\s*\(([^,)]*)/g,
+  /(?:localStorage|sessionStorage)\.(?:getItem|setItem|removeItem)\s*\(([^,)]*)/g,
+  /caches\.open\s*\(([^)]*)\)/g,
+]
+
+test('every store the app opens is named by src/storage.ts', () => {
+  let seen = 0
+  for (const { path, text } of sources) {
+    if (path === 'storage.ts') continue
+    for (const re of STORES) {
+      for (const m of text.matchAll(re)) {
+        seen++
+        const arg = m[1].trim()
+        const named =
+          /STORAGE\.\w+/.test(arg) ||
+          /storageKey\(/.test(arg) ||
+          /^(DB|KEY|RELOADED|CACHE|STORE)\b/.test(arg) ||
+          // A name the service worker took from ownCaches() (the app's prefix only).
+          (arg === 'own' && text.includes('for (const own of ownCaches('))
+        assert.ok(named, `${path}: ${m[0]} is not named by STORAGE`)
+      }
+    }
+  }
+  assert.ok(seen >= 8, `found only ${seen} stores: the scan is not looking at the code`)
+})
+
+test('the named constants themselves come from STORAGE', () => {
+  const constants = sources.flatMap(({ path, text }) =>
+    [...text.matchAll(/const (DB|KEY|RELOADED|CACHE)\s*=\s*([^\n]+)/g)].map((m) => ({
+      path,
+      value: m[2],
+    })),
+  )
+  for (const c of constants)
+    assert.match(c.value, /STORAGE\.|storageKey\(|cacheNameOf\(/, `${c.path}: ${c.value}`)
+})
+
+test('no name of the demo, the core or the React package defaults is used', () => {
+  for (const name of [STORAGE.core, STORAGE.chats, STORAGE.models]) {
+    assert.ok(name.startsWith('agent-app'))
+    assert.notEqual(name, 'agent-web')
+    assert.notEqual(name, 'agent-web-react')
+  }
+  assert.equal(storageKey('settings'), 'agent-app:settings')
+  assert.ok(cacheNameOf('abc').startsWith(STORAGE.shellCache))
+})
+
+test('the files and knowledge databases are named apart from the keys, and "delete everything" covers every database', async () => {
+  const { DATABASES } = await import('../src/storage.ts')
+  assert.notEqual(STORAGE.files, STORAGE.core)
+  assert.notEqual(STORAGE.knowledge, STORAGE.core)
+  assert.equal(new Set(Object.values(STORAGE)).size, Object.values(STORAGE).length)
+  for (const name of [
+    STORAGE.core,
+    STORAGE.chats,
+    STORAGE.models,
+    STORAGE.files,
+    STORAGE.knowledge,
+  ])
+    assert.ok((DATABASES as readonly string[]).includes(name), name)
+})

@@ -329,6 +329,66 @@ test('resume: a run the user stopped can be resumed; a completed one cannot', as
   )
 })
 
+// A stop DURING a step: the record is the run at that step's start. The step was taken off the
+// plan when it began; a record written from the loop's state as it stands would name neither a
+// finished step nor a step to run - the resume would skip it (and refuse a run stopped in its
+// last step as having nothing left).
+const stoppedIn = async (description: string) => {
+  const controller = new AbortController()
+  let armed = true
+  const model = scriptedModel((info) => {
+    if (armed && stageOf(info) === 'executor' && stepOf(info) === description) {
+      armed = false
+      controller.abort()
+    }
+    return route(info)
+  })
+  const store = new MemoryRunStore()
+  const agent = await createAgent({ model: model.model, persistence: store, maxIterations: 3 })
+  const stopped = await agent.run('do three things', { signal: controller.signal })
+  assert.equal(stopped.stopped, true)
+  return { model, store, agent, stopped }
+}
+
+test('resume: a run stopped in the middle of a step runs that step on resume - it is not skipped, nor counted twice', async () => {
+  const { model, store, agent, stopped } = await stoppedIn(STEPS[1])
+  const saved = store.loadRun(stopped.runId)
+  assert.equal(saved?.status, 'cancelled')
+  assert.deepEqual(
+    saved?.remaining.map((s) => s.description),
+    STEPS.slice(1),
+    'the step in flight is still to run',
+  )
+  assert.equal(saved?.trace.length, 1)
+  assert.equal(saved?.iterations, 1, 'a step that did not finish is not an iteration')
+
+  // maxIterations is 3: a stopped attempt that counted would leave no iteration for step 3.
+  const done = await agent.run('', { resumeFromRunId: stopped.runId })
+  assert.equal(done.final, 'All three steps done.')
+  assert.deepEqual(
+    done.trace.map((t) => t.step.description),
+    STEPS,
+    'one trace entry per step, none missing',
+  )
+  assert.deepEqual(executed(model.calls), [STEPS[0], STEPS[1], STEPS[1], STEPS[2]])
+})
+
+test('resume: a run stopped in its last step can be resumed - the step is still to run', async () => {
+  const { store, agent, stopped } = await stoppedIn(STEPS[2])
+  const saved = store.loadRun(stopped.runId)
+  assert.deepEqual(
+    saved?.remaining.map((s) => s.description),
+    [STEPS[2]],
+  )
+  assert.equal(saved?.iterations, 2)
+  const done = await agent.run('', { resumeFromRunId: stopped.runId })
+  assert.equal(done.final, 'All three steps done.')
+  assert.deepEqual(
+    done.trace.map((t) => t.step.description),
+    STEPS,
+  )
+})
+
 test('persistence: a store that throws never ends the run', async () => {
   const model = scriptedModel(route)
   const agent = await createAgent({

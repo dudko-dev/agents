@@ -54,10 +54,18 @@ jobs:
         run: pnpm --filter @dudko.dev/agent-web-react exec playwright install --with-deps chromium
       # Builds the libraries and the demo first, then runs the flows only a real browser covers.
       - run: pnpm nx run @dudko.dev/agent-web-react:test:e2e
+      # The app (/app/) over its built dist: every provider answered by a scripted route, the
+      # service worker, installability and the languages. Same Playwright, same Chromium.
+      - run: pnpm nx run app:test:e2e
+      # The same suite against the built site served with apps/site/public/_headers: the app as
+      # deployed, under its Content-Security-Policy; any violation fails the test that caused it.
+      - run: pnpm nx build site && pnpm --filter app run test:e2e:site
       - name: Upload traces on failure
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: playwright-traces
-          path: packages/agent-web-react/test-results/
+          path: |
+            packages/agent-web-react/test-results/
+            apps/app/test-results/
           retention-days: 7

@@ -208,6 +208,12 @@ appFullscreen appDownloads appSampling>`, `useMcpAppHost({ downloads, sampling, 
     messages, `frame-ancestors`, the fallback). `e2e/apps-shared.ts` is what both app specs share.
     Security boundary: each guard a test and a mutation check.
 - `src/util.ts` — tiny shared helpers (`errMessage`).
+  Also `followOtherTabs` (coalesced change notices from other tabs). Several tabs: `useAgent`'s
+  `send` / `stop` are LOCAL, `sendRemote` / `stopRemote` reach a run in another tab (`remote`,
+  `sessionBusy` in the state); `ChatHistoryStore.putMerged` + `mergeChatRecord` / `saveChat` merge
+  two tabs' saves by message identity in one transaction; a relayed turn is never saved from the
+  following tab and never instantiates an MCP app. `tests/tabs.test.ts`, `e2e/tabs.spec.ts`,
+  `e2e/session-lock.spec.ts`.
 - `src/styles.css` — optional theme (light + dark).
 - `src/index.ts` — public surface (+ curated re-exports from the core).
 - `tests/files.test.ts` — files of a turn: the reducer, the chips, and every guard of the sandboxed

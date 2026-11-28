@@ -185,6 +185,14 @@ export const ES_LABELS: AgentLabels = {
   discardUndelivered: 'Descartar',
   stopSubagent: 'Detener este subagente',
   subagentStopped: 'detenido',
+  remoteRunning: 'Se está ejecutando en otra pestaña: sígalo aquí, escríbale o deténgalo.',
+  remoteWaitingConsent: 'Espera una respuesta en la otra pestaña.',
+  remoteGone: 'La pestaña que ejecutaba esta conversación se cerró antes de terminar.',
+  sessionBusy: (heldBy) =>
+    heldBy === 'this-tab'
+      ? 'Esperando a que termine la otra ejecución de esta conversación…'
+      : 'Esperando a que la otra pestaña termine esta conversación…',
+  fromAnotherTab: 'desde otra pestaña',
 
   failed: 'error',
   toolCostTitle:
@@ -604,6 +612,14 @@ export const DE_LABELS: AgentLabels = {
   discardUndelivered: 'Verwerfen',
   stopSubagent: 'Diesen Subagenten stoppen',
   subagentStopped: 'gestoppt',
+  remoteRunning: 'Läuft in einem anderen Tab: hier verfolgen, schreiben oder stoppen.',
+  remoteWaitingConsent: 'Wartet auf eine Antwort im anderen Tab.',
+  remoteGone: 'Der Tab, in dem diese Unterhaltung lief, wurde vor dem Ende geschlossen.',
+  sessionBusy: (heldBy) =>
+    heldBy === 'this-tab'
+      ? 'Wartet, bis der andere Lauf dieser Unterhaltung fertig ist…'
+      : 'Wartet, bis der andere Tab diese Unterhaltung beendet…',
+  fromAnotherTab: 'aus einem anderen Tab',
 
   failed: 'fehlgeschlagen',
   toolCostTitle:

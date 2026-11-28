@@ -55,6 +55,9 @@ behind every decision.
   stopping one subagent), `persistence` (run checkpoints / resume; `resolveRunId` checks a
   caller's id for a fresh run, `RunOptions.runId` - the Node sibling's name and rules: the run id
   rule, refused with `resumeFromRunId`, refused when `loadRun` has the id; `tests/run-id.test.ts`;
+  a run stopped or failed IN a step is written as it stood at that step's start - `inFlight` in
+  `runner.ts`'s `buildSnapshot`: the step back in `remaining`, not counted in `iterations` - or
+  the resume would skip the step; the Node sibling's rule (`stoppedSnapshot`), `tests/resume.test.ts`;
   `recordResume` puts a
   resume's `attempt` on record - `onRunResume`, else `onStepComplete` - BEFORE any of its events,
   and is not best-effort: a throw refuses the resume; `refuseServerOnlyConfig` /
@@ -424,6 +427,15 @@ waiting for it. OFF
   (`tests/mcp-skills.test.ts` here over real sockets; the shared rules in the server package) and
   a mutation check. Docs: README (MCP skills), `docs/capabilities.md`, `docs/security.md`,
   `docs/design.md`.
+- `src/sync/` — several tabs: `tab` (tab identity under a `Symbol.for`, a hub per channel, the lock
+  manager, `heldExclusively` via `locks.query()`), `notices` (`onStorageChange` / `postStorageChange`,
+  posted after the commit, names only - never data or secrets), `session` (`acquireSessionLock` -
+  `sessionLock: 'wait' | 'fail' | 'off'` -, the relay of a locked run's events to watchers after their
+  `hello`, `watchSession`, `sessionRelay: false | { control }`: remote send / stop, never approvals).
+  Browser only; never reuse the Node names `runLease` / `sharedLimits`. A message on the channel is
+  untrusted (any page of the origin can post): every guard has a test in `tests/storage-notices`,
+  `session-lock`, `session-watch` and a mutation check; the real Web Locks / BroadcastChannel are
+  exercised by the React package's e2e.
 - `src/webmcp/` — optional `./webmcp` subpath: publish a ToolSet through the browser's WebMCP API
   and use a page's WebMCP tools as one. No dependency; a no-op where the browser has no WebMCP.
 - `src/{parse,prompts,events,config,index}.ts`.

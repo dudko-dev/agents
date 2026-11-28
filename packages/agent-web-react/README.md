@@ -183,12 +183,14 @@ function Custom() {
 
 | Field | Description |
 | --- | --- |
-| `run(goal, { images, files, attachments, label })` | Start a run (with attachments); resolves with the `RunResult` |
-| `stop()` | Abort the in-flight run |
+| `run(goal, { images, files, attachments, label })` | Start a run (with attachments); resolves with the `RunResult`. When the conversation is running in another tab it waits for that run (`sessionBusy`), then goes with that turn in its memory |
+| `stop()` | Abort this tab's in-flight run (going, or waiting for the session). Never another tab's: that is `stopRemote()` |
+| `stopRemote()`, `sendRemote(text)` | Stop / write to the conversation's run in another tab (`remote?.running`). A text it refuses or never answers comes back as `undelivered`. `<AgentComposer>` uses them while it follows such a run |
 | `agent` | the core `Agent` itself (or `undefined` until built): `agent.usage` / `agent.sessionUsage()` (tokens spent, counted live; core ≥ 0.0.32), `agent.listLearnedSkills()`, `agent.capabilities` |
 | `forgetSkill(name)` | delete one of the agent's own lessons from its notebook |
 | `sendUndelivered()` / `discardUndelivered()` | send, or drop, what a stopped run never showed the agent |
-| `send(text)`, `stopSubagent(id)` | Say something to the running agent (shown to the model at its next boundary; the replanner re-checks the plan) / stop one subagent. `queued`, `notes` and `undelivered` show where a message is — see [docs/chat.md](docs/chat.md#talking-to-the-agent-while-it-works) |
+| `send(text)`, `stopSubagent(id)` | Say something to the running agent (shown to the model at its next boundary; the replanner re-checks the plan) / stop one subagent. `queued`, `notes` and `undelivered` show where a message is — see [docs/chat.md](docs/chat.md#talking-to-the-agent-while-it-works). `send` is this tab's run only; another tab's is `sendRemote` |
+| `remote`, `sessionBusy` | several tabs: `remote` (`{ running, runId?, ended? }`) - the run in view is another tab's, followed live (its steps, answer and usage fill the rest of the state; `isRunning` is true meanwhile; its consent requests are shown, never answered here); `sessionBusy` (`{ heldBy, goal? }`) - this tab's run waits for the conversation's other run (its goal shown as queued; a stop of the wait gives it back to the composer). See [docs/chat.md](docs/chat.md#several-tabs) |
 | `reset()` | Clear the whole conversation (and the agent's memory of it) |
 | `reload()` | Rebuild the agent (e.g. after storing a new key) |
 | `status` | `idle` \| `initializing` \| `ready` \| `running` \| `error` |
@@ -212,7 +214,9 @@ function Custom() {
 
 **Options:** `deps` (rebuild the agent when these change — e.g. on a model
 switch), `onEvent` (tap the raw event stream), `autoStart`, `maxEvents`,
-`approvals` (route consent requests into the hook; default true). The queue behind `approve` /
+`approvals` (route consent requests into the hook; default true), `watch` (follow the
+conversation's run in another tab of the site - default true; needs a `memory` the tabs share,
+`IndexedDBStore`). The queue behind `approve` /
 `deny` is exported for a host that builds the core's agent itself: `createApprovalQueue()` gives
 `handler` (pass it as `toolApproval.onRequest`; a request whose `signal` aborts leaves the queue),
 `approve(id, { remember })`, `deny(id, reason)`, `settleAll(decision)` and `pending()`.
@@ -532,7 +536,7 @@ Two notes:
   hooks is what puts it in your build.
 - `oauthSupported` is `false` on cores older than `@dudko.dev/agent-web@0.0.9`,
   which introduced `BrowserOAuthProvider`; header auth still works there. The
-  peer floor is `>=0.0.41` — the first core with MCP Apps (`approveAppToolCall`,
+  peer floor is `>=0.0.44` — the first core with several tabs (`onStorageChange`, `watchSession`, the session lock), after MCP Apps (`approveAppToolCall`,
   `sampleForApp`), MCP skills with consent, `file.written`, elicitation and the
   OAuth `registration` choice this package's chat and hooks use, on top of model
   tiers, dynamic subagents, media and decision models, pipelines, the learning
@@ -792,7 +796,7 @@ use them standalone. The full guide: [docs/chat.md](docs/chat.md).
 
 | Component | Purpose |
 | --- | --- |
-| `<AgentChat>` | Full panel: transcript with per-answer activity + composer + optional history and files panels. Reads a `controller` prop or the `<AgentProvider>` context. |
+| `<AgentChat>` | Full panel: transcript with per-answer activity + composer + optional history and files panels. Reads a `controller` prop or the `<AgentProvider>` context. Says when the conversation runs in another tab of the site, waits for an answer there, or waits for it (`showOtherTabs`). |
 | `<AgentComposer>` | The input and its toolbar: attachments, commands, timer, agents, model/thinking, consent, mic, send/stop. |
 | `<MessageList>` | The transcript; each answer with its steps, tool calls, thoughts, usage. |
 | `<StepList>` / `<ToolCallRow>` | Execution steps / one tool call with its cost and images. With model tiers: the tier / model badge, the escalation line, the earlier attempt's calls (`showTiers`); a replanner failure as a warning (`showReplanFailed`); the decision model's note (`showDecisions`); the subagent tree under its step (`showSubagents`); a `web_search` call's results as plain text and safe links (`showSearchResults`). |
@@ -805,7 +809,7 @@ use them standalone. The full guide: [docs/chat.md](docs/chat.md).
 | `<McpAppFrame>` / `<McpAppLine>` | An MCP App in host-drawn chrome ("App from server “travel” · sandboxed", panel, menu: reload / open in panel / hide): an opaque-origin frame - or, with `host.sandbox` (`useMcpAppHost({ sandbox })`, `<AgentChat appSandbox>`), an origin of its own behind your sandbox page ("· sandboxed on its own origin") - network only to the origins its resource declared, a bridge with an allow-list; inline, folded, in a panel or - with `allowFullscreen`, asked for by the app after a click in it - full screen over the chat with Exit / Esc (`app`, `host`, `variant`, `theme`, `defaultCollapsed`, `onOpenPanel`, `onClosePanel`, `showCalls`, `allowFullscreen`). `<AgentChat mcpApps>` places them under the answer. See [the boundary](#an-mcp-app-is-a-security-boundary). |
 | `<AppRequestPrompt>` | What an MCP App asks for besides a tool call: a link (its host highlighted, opened only on the user's click), a message (put in the message box as a draft, never sent for the user), a file (its sanitized name, type and size; saved by the page on Save file) or an answer of the agent's model (the app's text as text, the token cap; Allow once / Always for this app / Deny). |
 | `<ApprovalModeSwitch>` | Segmented consent-mode switch. |
-| `<ChatHistoryList>` | Saved chats (from `useChatHistory`). |
+| `<ChatHistoryList>` | Saved chats (from `useChatHistory`; the list follows what other tabs of the site save). |
 | `<FilesPanel>` | A `VirtualFileSystem`, live: preview, download, delete, upload. |
 | `<LearnedSkills>` | The agent's notebook (`learning`): its lessons, where each came from, forget. |
 | `<ContextMeter>` | Tokens by kind, budget bar, last compaction, Compact. |
@@ -912,6 +916,29 @@ The prompt's pure half is exported for a UI of your own: `elicitationFields` (a 
 the control each is drawn as), `elicitationInitialDraft` (the defaults), `elicitationFormAnswer`
 (the answer, or an issue per field), `elicitationLink` (host, address, whether it may be opened)
 and `formatCountdown`.
+
+## Several tabs
+
+An installed PWA window and a browser tab of the same site share the agent's IndexedDB. With the
+core's [several-tabs support](https://github.com/dudko-dev/agents/blob/main/packages/agent-web/docs/capabilities.md#several-tabs)
+the hooks keep them in step, with nothing to configure beyond a shared `memory`
+(`new IndexedDBStore()`):
+
+- **The conversation's run in another tab shows here live** (`useAgent`'s `remote`): its steps and
+  answer stream in, `isRunning` is true, the composer's text goes to that run (`sendRemote`, shown
+  there "from another tab") and Stop stops it (`stopRemote`); `stop()` / `send()` stay this tab's.
+  Its consent requests are shown as waiting there and are answered only there. When it ends, the
+  chat is read again from what that tab saved. `watch: false` switches this off.
+- **One run per conversation.** A run started here while the conversation runs elsewhere waits
+  for it (`sessionBusy`, "Waiting for the other tab to finish this conversation…", the goal shown
+  queued) and then goes, with that turn in the agent's memory; a saved chat keeps both turns, in
+  order (`saveChat`: one transaction, merged by message identity).
+- **What another tab changed appears here without a reload:** a key in the vault
+  (`useCredentials().version`), the files (`useVirtualFiles`), the saved chats (`useChatHistory`),
+  the agent's notebook (`learned`, through `agent.reloadLearnedSkills()`).
+
+`<AgentChat>` shows the notes above the composer (`showOtherTabs`; labels `remoteRunning`,
+`remoteWaitingConsent`, `remoteGone`, `sessionBusy`, `fromAnotherTab`). Details: [docs/chat.md](docs/chat.md#several-tabs).
 
 ## How it fits together
 

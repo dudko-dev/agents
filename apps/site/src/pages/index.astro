@@ -67,6 +67,25 @@ const features = [
   },
 ]
 
+const scale = [
+  {
+    title: 'A session per conversation',
+    text: 'Each conversation is a durable session. Messages sent while a turn runs wait and become the next turn, together.',
+  },
+  {
+    title: 'Turns that survive a restart',
+    text: 'A turn is one agent run. If its worker dies, another resumes it from the last checkpoint and replays the call journal instead of repeating finished calls.',
+  },
+  {
+    title: 'A person can answer later',
+    text: 'A tool call that needs approval parks the turn. It holds no worker while it waits and goes on with the answer, minutes or days later.',
+  },
+  {
+    title: 'One event stream over SSE',
+    text: 'Every event of the agent, in order. A client that drops reconnects with the last event id and gets what it missed, then the live stream.',
+  },
+]
+
 const faq = [
   {
     q: 'What is the difference between the three packages?',
@@ -143,6 +162,23 @@ const softwareLd = {
     </div>
   </section>
 
+  <section class="section app-cta" aria-labelledby="app-title">
+    <div class="wrap">
+      <div class="card app-cta__box reveal">
+        <div class="app-cta__copy">
+          <p class="package__where">The app</p>
+          <h2 id="app-title">An assistant for every day, built on these packages</h2>
+          <p>
+            Bring your own key for Google AI, Anthropic, OpenAI, OpenRouter or Cloudflare. It picks
+            the models, runs small programs and SQL when an answer must be exact, speaks your
+            language and installs like an app. Your keys and chats stay on your device.
+          </p>
+        </div>
+        <a class="btn btn--primary" href="/app/" data-astro-reload>Open the app</a>
+      </div>
+    </div>
+  </section>
+
   <section class="section" aria-labelledby="packages-title">
     <div class="wrap">
       <h2 id="packages-title" class="section__title">Three packages, one loop</h2>
@@ -210,6 +246,29 @@ const softwareLd = {
           ))
         }
       </ul>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="scale-title">
+    <div class="wrap">
+      <h2 id="scale-title" class="section__title">Scale it out when one process is not enough</h2>
+      <p class="section__lead">
+        Two reference deployments run the Node agent as a swarm of workers behind one HTTP API: on
+        self-hosted Temporal and Postgres, or on Cloudflare Durable Objects and Workflows.
+      </p>
+      <ul class="features" role="list">
+        {
+          scale.map((f) => (
+            <li class="card feature reveal">
+              <h3>{f.title}</h3>
+              <p>{f.text}</p>
+            </li>
+          ))
+        }
+      </ul>
+      <div class="cta">
+        <a class="link-arrow" href="/docs/deploy/">Choose a deployment</a>
+      </div>
     </div>
   </section>
 
@@ -292,6 +351,37 @@ const softwareLd = {
 </Base>
 
 <style>
+  .app-cta {
+    padding-top: 0;
+  }
+  .app-cta__box {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    align-items: flex-start;
+    border-color: var(--c-border-strong);
+    background: linear-gradient(135deg, var(--c-accent-soft), transparent 60%), var(--c-surface);
+  }
+  .app-cta__box h2 {
+    margin: var(--space-2) 0 var(--space-3);
+    font-size: var(--text-2xl);
+    line-height: var(--leading-snug);
+  }
+  .app-cta__box p:last-child {
+    margin: 0;
+    max-width: var(--w-prose);
+    color: var(--c-text-muted);
+  }
+  @media (min-width: 48rem) {
+    .app-cta__box {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .app-cta__box .btn {
+      flex: none;
+    }
+  }
   .hero {
     padding: var(--space-16) 0 var(--space-20);
   }

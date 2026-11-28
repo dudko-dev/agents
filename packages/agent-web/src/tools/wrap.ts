@@ -69,6 +69,11 @@ export interface ToolRunContext {
    * starts inherits it.
    */
   mcpSkills?: () => string[]
+  /**
+   * Internal - the session locks the run holds (its own and its callers', `sessionLock`): an
+   * in-process subagent runs under them rather than wait for its own parent.
+   */
+  sessionLocks?: () => readonly string[]
 }
 
 /** Read the run context the agent passes to a tool's execute (undefined outside a run). */
@@ -154,6 +159,8 @@ export interface WrapToolsOptions {
    * call of a tool that runs code (`isCodeExecutionTool`) is asked whatever the mode says.
    */
   mcpSkills?: () => string[]
+  /** The session locks the run holds, handed to tools through their run context. */
+  sessionLocks?: () => readonly string[]
 }
 
 const isAsyncIterable = (v: unknown): v is AsyncIterable<unknown> =>
@@ -256,6 +263,7 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
             ...(o.elicitations ? { elicitations: o.elicitations } : {}),
             ...(o.clock ? { clock: o.clock } : {}),
             ...(o.mcpSkills ? { mcpSkills: o.mcpSkills } : {}),
+            ...(o.sessionLocks ? { sessionLocks: o.sessionLocks } : {}),
           }
           return execute.call(t, input, { ...(options as object), agentRun })
         }

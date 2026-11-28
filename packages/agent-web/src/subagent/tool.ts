@@ -8,6 +8,7 @@ import type { ProviderModelSpec } from '../providers/types.js'
 import type { CredentialStore } from '../secrets/store.js'
 import { isReadOnlyTool } from '../tools/approval.js'
 import type { AgentTool } from '../tools/types.js'
+import { withSessionLocks } from '../sync/session.js'
 import { toolRunContextOf } from '../tools/wrap.js'
 import { createWaitClock, followClock, followHumanWaits, type IWaitClock } from '../wait-clock.js'
 import { adoptSubagentEvent } from './dynamic-shared.js'
@@ -295,6 +296,7 @@ export const createSubagentTool = (opts: SubagentToolOptions): AgentTool => {
     profile: SubagentProfile | undefined,
     id: string,
     elicitations: { count: number } | undefined,
+    sessionLocks: readonly string[],
   ): Promise<ChildOutcome> => {
     const config = { ...(opts.config as BrowserAgentConfig), ...profile?.config }
     // One child per task: its host tools are gated by THIS parent run. A
@@ -305,13 +307,21 @@ export const createSubagentTool = (opts: SubagentToolOptions): AgentTool => {
       tools: { ...asSubagentCalls(config.tools, id, elicitations), ...hostTools },
     })
     let runError: string | undefined
-    const result = await agent.run(task, {
-      signal,
-      onEvent: (e) => {
-        if (e.type === 'error' && e.phase === 'run') runError = e.error
-        forward(e)
-      },
-    })
+    // A child whose config names the parent's session runs under the parent's hold of its lock:
+    // waiting for it would wait for the run that waits for the child.
+    const result = await agent.run(
+      task,
+      withSessionLocks(
+        {
+          signal,
+          onEvent: (e) => {
+            if (e.type === 'error' && e.phase === 'run') runError = e.error
+            forward(e)
+          },
+        },
+        sessionLocks,
+      ),
+    )
     if (result.stopped) throw abortError()
     if (runError) throw new Error(runError)
     return { text: result.final, usage: result.usage }
@@ -533,6 +543,7 @@ export const createSubagentTool = (opts: SubagentToolOptions): AgentTool => {
                 profile,
                 id,
                 runCtx?.elicitations,
+                runCtx?.sessionLocks?.() ?? [],
               )
         ).catch((err: unknown) => {
           // The user's stop wins over a deadline that fired at the same moment.

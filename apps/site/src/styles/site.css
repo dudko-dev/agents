@@ -112,9 +112,24 @@ a:hover {
   color: var(--c-text);
   background: var(--c-accent-soft);
 }
-/* A phone has room for three: the repository is also in the footer. */
+/* A phone has room for four, closer together: the repository is also in the footer. */
 @media (max-width: 30rem) {
   .nav__links .nav__wide {
+    display: none;
+  }
+  .nav__bar {
+    gap: var(--space-2);
+  }
+  .nav__links {
+    gap: 0;
+  }
+  .nav__links a {
+    padding: 0 var(--space-2);
+  }
+}
+/* The narrowest phones (320 px): the mark alone (the link keeps its name, aria-label). */
+@media (max-width: 23.75rem) {
+  .nav__bar > .nav__brand > span:not(.nav__mark) {
     display: none;
   }
 }

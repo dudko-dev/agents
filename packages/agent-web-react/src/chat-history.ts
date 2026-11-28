@@ -1,3 +1,4 @@
+import * as core from '@dudko.dev/agent-web'
 import type { IUsage } from '@dudko.dev/agent-web'
 import type { ChatMessage } from './types.js'
 
@@ -37,22 +38,41 @@ const req = <T>(r: IDBRequest<T>): Promise<T> =>
     r.onerror = () => reject(r.error)
   })
 
-/** IndexedDB-backed chat history (raw IndexedDB — no extra dependency). */
+/**
+ * A write, settled when its transaction COMMITTED (a request's success comes before that: the
+ * transaction can still abort). Only then may the other tabs be told.
+ */
+const committed = (tx: IDBTransaction, r: IDBRequest): Promise<void> =>
+  new Promise((resolve, reject) => {
+    tx.oncomplete = () => resolve()
+    tx.onabort = () => reject(tx.error ?? r.error ?? new Error('the transaction was aborted'))
+    tx.onerror = () => reject(tx.error ?? r.error)
+  })
+
+/**
+ * IndexedDB-backed chat history (raw IndexedDB — no extra dependency). Every tab of the origin
+ * shares it: once a write has committed the other tabs hear which chat changed (a `chats`
+ * notice from the core's `postStorageChange` - the id, never a message), and `useChatHistory`
+ * there refreshes.
+ */
 export class ChatHistoryStore {
-  private readonly dbName: string
+  /** The IndexedDB database (undefined in memory): the name its `chats` notices go out under. */
+  readonly dbName: string | undefined
+  private readonly name: string
   private readonly storeName: string
   private readonly memory?: Map<string, ChatRecord>
   private db?: Promise<IDBDatabase>
 
   constructor(opts: ChatHistoryStoreOptions = {}) {
-    this.dbName = opts.dbName ?? 'agent-web-react'
+    this.name = opts.dbName ?? 'agent-web-react'
     this.storeName = opts.storeName ?? 'chats'
     if (opts.memory || typeof indexedDB === 'undefined') this.memory = new Map()
+    this.dbName = this.memory ? undefined : this.name
   }
 
   private open(): Promise<IDBDatabase> {
     this.db ??= new Promise<IDBDatabase>((resolve, reject) => {
-      const r = indexedDB.open(this.dbName, DB_VERSION)
+      const r = indexedDB.open(this.name, DB_VERSION)
       r.onupgradeneeded = () => {
         if (!r.result.objectStoreNames.contains(this.storeName)) {
           r.result.createObjectStore(this.storeName, { keyPath: 'id' })
@@ -70,6 +90,63 @@ export class ChatHistoryStore {
   private async tx(mode: IDBTransactionMode): Promise<IDBObjectStore> {
     const db = await this.open()
     return db.transaction(this.storeName, mode).objectStore(this.storeName)
+  }
+
+  /** One write in its own transaction, resolved once it committed - then the notice. */
+  private async write(
+    op: (store: IDBObjectStore) => IDBRequest,
+    notice: { op: 'put' | 'delete' | 'clear'; key?: string },
+  ): Promise<void> {
+    const db = await this.open()
+    const tx = db.transaction(this.storeName, 'readwrite')
+    await committed(tx, op(tx.objectStore(this.storeName)))
+    this.announce(notice)
+  }
+
+  private announce(notice: { op: 'put' | 'delete' | 'clear'; key?: string }): void {
+    if (typeof core.postStorageChange === 'function') {
+      core.postStorageChange(this.dbName, { kind: 'chats', ...notice })
+    }
+  }
+
+  /**
+   * Read the stored record and write what `merge` makes of it in ONE readwrite transaction: no
+   * other tab's save can land between the read and the write. `merge` is synchronous (a
+   * transaction does not survive an await). Resolves with what was written, once committed.
+   */
+  async putMerged(
+    id: string,
+    merge: (stored: ChatRecord | undefined) => ChatRecord,
+  ): Promise<ChatRecord> {
+    if (this.memory) {
+      const record = merge(this.memory.get(id))
+      this.memory.set(record.id, structuredClone(record))
+      return record
+    }
+    const db = await this.open()
+    const tx = db.transaction(this.storeName, 'readwrite')
+    const store = tx.objectStore(this.storeName)
+    let written: ChatRecord | undefined
+    let failed: unknown
+    const read = store.get(id) as IDBRequest<ChatRecord | undefined>
+    const done = committed(tx, read)
+    read.onsuccess = () => {
+      try {
+        written = merge(read.result)
+        store.put(written)
+      } catch (err) {
+        failed = err
+        tx.abort()
+      }
+    }
+    try {
+      await done
+    } catch (err) {
+      throw failed ?? err
+    }
+    if (!written) throw new Error('the chat could not be saved')
+    this.announce({ op: 'put', key: id })
+    return written
   }
 
   async list(): Promise<ChatSummary[]> {
@@ -91,7 +168,7 @@ export class ChatHistoryStore {
       this.memory.set(record.id, structuredClone(record))
       return
     }
-    await req((await this.tx('readwrite')).put(record))
+    await this.write((store) => store.put(record), { op: 'put', key: record.id })
   }
 
   async delete(id: string): Promise<void> {
@@ -99,7 +176,7 @@ export class ChatHistoryStore {
       this.memory.delete(id)
       return
     }
-    await req((await this.tx('readwrite')).delete(id))
+    await this.write((store) => store.delete(id), { op: 'delete', key: id })
   }
 
   async clear(): Promise<void> {
@@ -107,7 +184,7 @@ export class ChatHistoryStore {
       this.memory.clear()
       return
     }
-    await req((await this.tx('readwrite')).clear())
+    await this.write((store) => store.clear(), { op: 'clear' })
   }
 }
 

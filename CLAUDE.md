@@ -1,6 +1,6 @@
 # agents — instructions for Claude
 
-Monorepo (pnpm workspaces + Nx) of three published packages, one private test package, four
+Monorepo (pnpm workspaces + Nx) of three published packages, one private test package, five
 private apps and private examples (with their shared package):
 
 - `packages/agent` — `@dudko.dev/agent`, the Node / server agent.
@@ -12,10 +12,20 @@ private apps and private examples (with their shared package):
   only. Not in `.github/scripts/release-plan.mjs`'s list, and must stay out of it.
 - `apps/demo` — the Vite demo of the React package (private, never published). One project, two
   pages: the demo (`/demo/`) and the pipeline editor (`/pipeline/`).
+- `apps/app` — `app` (private, never published): the everyday agent at https://agent.dudko.dev/app/,
+  a Vite + React PWA on the React package and the core. Bring-your-own-key (Google, Anthropic,
+  OpenAI, OpenRouter, Cloudflare AI Gateway), every call straight from the browser - no relay or
+  proxy of any kind; keys in the core's encrypted vault; three model tiers picked from the
+  provider's own listing; `run_js` and read-only SQLite (`run_sql`) for computing; a workspace of
+  files in the browser (attachments, PDF → Markdown and raster → SVG in Web Workers, CSV / JSON
+  into SQL), images read by the chat model and made by an image model (`generate_image`); 33 UI
+  languages. Its own `CLAUDE.md` has the rules (storage namespace, tiers, guards).
 - `apps/site` — https://agent.dudko.dev: the landing page and the docs (Astro + Starlight), with the
-  built demo mounted under `/demo/` and the pipeline editor under `/pipeline/` (`scripts/assemble.mjs`
-  copies both from `apps/demo/dist` and adds `/pipeline/` to the sitemap). The docs pages are **generated** from the packages' READMEs
-  and `docs/*.md` (`scripts/sync-docs.mjs`): edit the source file in the package, never the copy.
+  built demo mounted under `/demo/`, the pipeline editor under `/pipeline/` and the app under
+  `/app/` (`scripts/assemble.mjs` copies them from `apps/demo/dist` and `apps/app/dist` and adds
+  `/pipeline/` and `/app/` to the sitemap). The docs pages are **generated** from the packages' READMEs
+  and `docs/*.md`, and the Deploy section from `examples/README.md` and the swarm examples' READMEs
+  (`scripts/sync-docs.mjs`): edit the source file, never the copy.
   A new docs file needs an entry in that script's `PAGES` and in the sidebar (`astro.config.mjs`).
   Dark theme only; colours, type and motion come from `src/styles/tokens.css`.
   The link-preview cards (`public/og.png`, `public/og/demo.png`, `public/og/pipeline.png`) are
@@ -92,14 +102,15 @@ pnpm install                 # after any dependency change; commit pnpm-lock.yam
 pnpm check                   # typecheck + format:check + build + test, every project
 pnpm affected                # the same for what changed against main
 pnpm test:e2e                # Playwright over the built demo
+pnpm nx test:e2e app         # Playwright over the built app
 pnpm nx <target> <project>   # e.g. pnpm nx test @dudko.dev/agent-web
 ```
 
 Projects: `@dudko.dev/agent`, `@dudko.dev/agent-web`, `@dudko.dev/agent-web-react`,
-`@dudko.dev/test-servers`, `demo`, `site`, `worker`, `app-sandbox`, `swarm`, `swarm-shared`,
+`@dudko.dev/test-servers`, `demo`, `app`, `site`, `worker`, `app-sandbox`, `swarm`, `swarm-shared`,
 `swarm-cloudflare`, `swarm-gcp`.
 Targets come from each package's `scripts`: `typecheck`, `format:check`, `format`, `build`, `test`
-(and `test:e2e` in the React package, `test:integration` in `swarm`, `test:e2e` in `swarm-cloudflare` and `swarm-gcp` - not part of `pnpm check`;
+(and `test:e2e` in the React package and `app`, `test:integration` in `swarm`, `test:e2e` in `swarm-cloudflare` and `swarm-gcp` - not part of `pnpm check`;
 `@dudko.dev/test-servers` has no `build`).
 
 After **any** change to `.ts` / `.tsx`, run the four checks for the packages you touched **and

@@ -1,4 +1,6 @@
 import { openAgentWebDB, SESSIONS_STORE } from '../storage/db.js'
+import { postStorageChangeFrom } from '../sync/notices.js'
+import { currentTab, type Tab } from '../sync/tab.js'
 import type { ContextStore, StoredMessage } from './store.js'
 
 export interface IndexedDBStoreOptions {
@@ -10,12 +12,19 @@ export interface IndexedDBStoreOptions {
  * IndexedDB-backed transcript store — one record (message array) per session,
  * in the shared `sessions` object store (see storage/db.ts). Also exposes
  * session utilities: list and delete.
+ *
+ * Shared by every tab of the origin: a run of a session holds the session's lock while it goes
+ * (`sessionLock`), and each committed write tells the other tabs which session changed (a
+ * `session` notice, see `onStorageChange`).
  */
 export class IndexedDBStore implements ContextStore {
-  private readonly dbName?: string
+  /** The database it lives in - and the name its tabs share it under (`sessionLock`, notices). */
+  readonly dbName: string
+  private readonly tab: Tab
 
   constructor(opts: IndexedDBStoreOptions = {}) {
-    this.dbName = opts.dbName
+    this.dbName = opts.dbName ?? 'agent-web'
+    this.tab = currentTab()
   }
 
   async load(sessionId: string): Promise<StoredMessage[]> {
@@ -26,7 +35,9 @@ export class IndexedDBStore implements ContextStore {
 
   async replace(sessionId: string, messages: StoredMessage[]): Promise<void> {
     const db = await openAgentWebDB({ dbName: this.dbName })
+    // idb's write shortcut resolves once the transaction has COMMITTED: the notice comes after.
     await db.put(SESSIONS_STORE, messages, sessionId)
+    postStorageChangeFrom(this.tab, this.dbName, { kind: 'session', op: 'put', key: sessionId })
   }
 
   async append(sessionId: string, message: StoredMessage): Promise<void> {
@@ -38,6 +49,7 @@ export class IndexedDBStore implements ContextStore {
   async clear(sessionId: string): Promise<void> {
     const db = await openAgentWebDB({ dbName: this.dbName })
     await db.delete(SESSIONS_STORE, sessionId)
+    postStorageChangeFrom(this.tab, this.dbName, { kind: 'session', op: 'delete', key: sessionId })
   }
 
   /** List all stored session ids. */
