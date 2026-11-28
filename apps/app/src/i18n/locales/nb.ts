@@ -12,6 +12,9 @@ const nb: Catalog = {
   'prov.openai': 'GPT-modeller.',
   'prov.openrouter': 'Én nøkkel til modeller fra mange selskaper.',
   'prov.cloudflare': 'Workers AI-modeller via din AI Gateway.',
+  'prov.deepseek': 'DeepSeek-modeller.',
+  'prov.qwen': 'Qwen-modeller fra Alibaba Cloud.',
+  'prov.kimi': 'Kimi-modeller fra Moonshot AI.',
   'key.title': 'Koble til {provider}',
   'key.apiKey': 'API-nøkkel',
   'key.getKey': 'Hvor du får en nøkkel',
@@ -23,6 +26,12 @@ const nb: Catalog = {
   'key.note':
     'For å sjekke nøkkelen ber appen leverandøren om listen over modeller. Deretter lagres nøkkelen kryptert i denne nettleseren.',
   'key.required': 'Fyll ut dette feltet.',
+  'key.region': 'Region',
+  'key.regionHint': 'En nøkkel virker bare i regionen der den ble opprettet.',
+  'region.international': 'Internasjonal',
+  'region.singapore': 'Internasjonal (Singapore)',
+  'region.china': 'Kina',
+  'region.beijing': 'Kina (Beijing)',
   'cf.accountId': 'Konto-ID',
   'cf.gatewayId': 'Gateway-ID',
   'cf.apiToken': 'API-token',
@@ -36,6 +45,10 @@ const nb: Catalog = {
   'err.forbidden': 'Nøkkelen har ikke tilgang til dette (403). Sjekk tillatelsene dens.',
   'err.rateLimited':
     'Leverandøren avviser foreløpig (429): for mange forespørsler, eller kvoten er brukt opp.',
+  'err.noBalance':
+    'Leverandøren avslo: saldoen på kontoen er brukt opp ({status}). Fyll på hos leverandøren og prøv igjen.',
+  'err.contentFilter':
+    'Leverandørens innholdsfilter avviste denne forespørselen ({status}). Formuler den annerledes og prøv igjen.',
   'err.notFound': 'Leverandøren kjenner ikke denne adressen (404). Sjekk kontoen og gatewayen.',
   'err.server': 'Leverandøren svarte med en feil ({status}). Prøv igjen om litt.',
   'err.network':

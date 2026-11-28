@@ -12,6 +12,9 @@ const ht: Catalog = {
   'prov.openai': 'Modèl GPT.',
   'prov.openrouter': 'Yon sèl kle pou modèl anpil konpayi.',
   'prov.cloudflare': 'Modèl Workers AI atravè AI Gateway ou.',
+  'prov.deepseek': 'Modèl DeepSeek yo.',
+  'prov.qwen': 'Modèl Qwen ki soti nan Alibaba Cloud.',
+  'prov.kimi': 'Modèl Kimi ki soti nan Moonshot AI.',
   'key.title': 'Konekte {provider}',
   'key.apiKey': 'Kle API',
   'key.getKey': 'Ki kote pou w jwenn yon kle',
@@ -23,6 +26,12 @@ const ht: Catalog = {
   'key.note':
     'Pou verifye kle a, aplikasyon an mande founisè a lis modèl li yo. Apre sa, kle a anrejistre chifre nan navigatè sa a.',
   'key.required': 'Ranpli chan sa a.',
+  'key.region': 'Rejyon',
+  'key.regionHint': 'Yon kle mache sèlman nan rejyon kote li te kreye a.',
+  'region.international': 'Entènasyonal',
+  'region.singapore': 'Entènasyonal (Sengapou)',
+  'region.china': 'Lachin',
+  'region.beijing': 'Lachin (Beijing)',
   'cf.accountId': 'ID kont lan',
   'cf.gatewayId': 'ID pasrèl la',
   'cf.apiToken': 'Token API',
@@ -34,6 +43,10 @@ const ht: Catalog = {
   'err.unauthorized': 'Founisè a pa aksepte kle a (401). Verifye ou kopye l nèt.',
   'err.forbidden': 'Kle a pa gen aksè nan sa (403). Verifye pèmisyon li yo.',
   'err.rateLimited': 'Founisè a refize pou kounye a (429): twòp demann, oswa kota a fini.',
+  'err.noBalance':
+    'Founisè a refize: balans kont lan fini ({status}). Rechaje li kay founisè a epi eseye ankò.',
+  'err.contentFilter':
+    'Filtè kontni founisè a refize demann sa a ({status}). Di li yon lòt jan epi eseye ankò.',
   'err.notFound': 'Founisè a pa konnen adrès sa a (404). Verifye kont lan ak pasrèl la.',
   'err.server': 'Founisè a reponn ak yon erè ({status}). Eseye ankò nan yon ti moman.',
   'err.network':

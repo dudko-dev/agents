@@ -12,6 +12,9 @@ const es: Catalog = {
   'prov.openai': 'Modelos GPT.',
   'prov.openrouter': 'Una sola clave para modelos de muchas empresas.',
   'prov.cloudflare': 'Modelos de Workers AI a través de tu AI Gateway.',
+  'prov.deepseek': 'Modelos DeepSeek.',
+  'prov.qwen': 'Modelos Qwen de Alibaba Cloud.',
+  'prov.kimi': 'Modelos Kimi de Moonshot AI.',
   'key.title': 'Conectar {provider}',
   'key.apiKey': 'Clave de API',
   'key.getKey': 'Dónde conseguir una clave',
@@ -23,6 +26,12 @@ const es: Catalog = {
   'key.note':
     'Para comprobar la clave, la aplicación pide al proveedor su lista de modelos. Después, la clave se guarda cifrada en este navegador.',
   'key.required': 'Rellena este campo.',
+  'key.region': 'Región',
+  'key.regionHint': 'Una clave solo funciona en la región donde se creó.',
+  'region.international': 'Internacional',
+  'region.singapore': 'Internacional (Singapur)',
+  'region.china': 'China',
+  'region.beijing': 'China (Pekín)',
   'cf.accountId': 'ID de la cuenta',
   'cf.gatewayId': 'ID de la puerta de enlace',
   'cf.apiToken': 'Token de API',
@@ -36,6 +45,10 @@ const es: Catalog = {
   'err.forbidden': 'La clave no tiene acceso a esto (403). Revisa sus permisos.',
   'err.rateLimited':
     'El proveedor lo rechaza por ahora (429): demasiadas peticiones o cuota agotada.',
+  'err.noBalance':
+    'El proveedor se ha negado: el saldo de la cuenta se ha agotado ({status}). Recárgalo en el proveedor y vuelve a intentarlo.',
+  'err.contentFilter':
+    'El filtro de contenido del proveedor ha rechazado esta petición ({status}). Formúlala de otra manera y vuelve a intentarlo.',
   'err.notFound':
     'El proveedor no conoce esta dirección (404). Revisa la cuenta y la puerta de enlace.',
   'err.server':

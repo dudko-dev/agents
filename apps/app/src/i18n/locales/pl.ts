@@ -12,6 +12,9 @@ const pl: Catalog = {
   'prov.openai': 'Modele GPT.',
   'prov.openrouter': 'Jeden klucz do modeli wielu firm.',
   'prov.cloudflare': 'Modele Workers AI przez Twój AI Gateway.',
+  'prov.deepseek': 'Modele DeepSeek.',
+  'prov.qwen': 'Modele Qwen od Alibaba Cloud.',
+  'prov.kimi': 'Modele Kimi od Moonshot AI.',
   'key.title': 'Połącz: {provider}',
   'key.apiKey': 'Klucz API',
   'key.getKey': 'Skąd wziąć klucz',
@@ -23,6 +26,12 @@ const pl: Catalog = {
   'key.note':
     'Aby sprawdzić klucz, aplikacja pobiera od dostawcy listę modeli. Potem klucz zostaje zapisany w tej przeglądarce w postaci zaszyfrowanej.',
   'key.required': 'Wypełnij to pole.',
+  'key.region': 'Region',
+  'key.regionHint': 'Klucz działa tylko w regionie, w którym został utworzony.',
+  'region.international': 'Międzynarodowy',
+  'region.singapore': 'Międzynarodowy (Singapur)',
+  'region.china': 'Chiny',
+  'region.beijing': 'Chiny (Pekin)',
   'cf.accountId': 'Identyfikator konta',
   'cf.gatewayId': 'Identyfikator bramy',
   'cf.apiToken': 'Token API',
@@ -35,6 +44,10 @@ const pl: Catalog = {
     'Dostawca nie przyjął klucza (401). Sprawdź, czy został skopiowany w całości.',
   'err.forbidden': 'Klucz nie ma do tego dostępu (403). Sprawdź jego uprawnienia.',
   'err.rateLimited': 'Dostawca na razie odmawia (429): za dużo żądań albo wyczerpany limit.',
+  'err.noBalance':
+    'Dostawca odmówił: saldo konta zostało wyczerpane ({status}). Doładuj je u dostawcy i spróbuj ponownie.',
+  'err.contentFilter':
+    'Filtr treści dostawcy odrzucił to żądanie ({status}). Sformułuj je inaczej i spróbuj ponownie.',
   'err.notFound': 'Dostawca nie zna tego adresu (404). Sprawdź konto i bramę.',
   'err.server': 'Dostawca odpowiedział błędem ({status}). Spróbuj ponownie za chwilę.',
   'err.network':

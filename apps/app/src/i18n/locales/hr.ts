@@ -12,6 +12,9 @@ const hr: Catalog = {
   'prov.openai': 'Modeli GPT.',
   'prov.openrouter': 'Jedan ključ za modele mnogih tvrtki.',
   'prov.cloudflare': 'Modeli Workers AI preko vašeg AI Gatewaya.',
+  'prov.deepseek': 'Modeli DeepSeek.',
+  'prov.qwen': 'Modeli Qwen tvrtke Alibaba Cloud.',
+  'prov.kimi': 'Modeli Kimi tvrtke Moonshot AI.',
   'key.title': 'Povezivanje: {provider}',
   'key.apiKey': 'API ključ',
   'key.getKey': 'Gdje nabaviti ključ',
@@ -23,6 +26,12 @@ const hr: Catalog = {
   'key.note':
     'Kako bi provjerila ključ, aplikacija od pružatelja traži popis modela. Zatim se ključ šifriran sprema u ovom pregledniku.',
   'key.required': 'Ispunite ovo polje.',
+  'key.region': 'Regija',
+  'key.regionHint': 'Ključ radi samo u regiji u kojoj je izrađen.',
+  'region.international': 'Međunarodna',
+  'region.singapore': 'Međunarodna (Singapur)',
+  'region.china': 'Kina',
+  'region.beijing': 'Kina (Peking)',
   'cf.accountId': 'ID računa',
   'cf.gatewayId': 'ID pristupnika',
   'cf.apiToken': 'API token',
@@ -34,6 +43,10 @@ const hr: Catalog = {
   'err.unauthorized': 'Pružatelj nije prihvatio ključ (401). Provjerite je li kopiran u cijelosti.',
   'err.forbidden': 'Ključ nema pristup ovome (403). Provjerite njegova dopuštenja.',
   'err.rateLimited': 'Pružatelj zasad odbija (429): previše zahtjeva ili je kvota potrošena.',
+  'err.noBalance':
+    'Pružatelj je odbio: stanje računa je potrošeno ({status}). Nadoplatite ga kod pružatelja i pokušajte ponovno.',
+  'err.contentFilter':
+    'Filtar sadržaja pružatelja odbio je ovaj zahtjev ({status}). Preoblikujte ga i pokušajte ponovno.',
   'err.notFound': 'Pružatelj ne poznaje ovu adresu (404). Provjerite račun i pristupnik.',
   'err.server': 'Pružatelj je odgovorio pogreškom ({status}). Pokušajte ponovno malo kasnije.',
   'err.network':

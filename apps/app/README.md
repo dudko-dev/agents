@@ -5,9 +5,15 @@ An everyday assistant that runs entirely in the browser, built on
 [`@dudko.dev/agent-web`](../../packages/agent-web). Private; the site's build mounts it under
 `/app/`.
 
-- **Bring your own key**: Google AI, Anthropic, OpenAI, OpenRouter or Cloudflare (AI Gateway).
+- **Bring your own key**: Google AI, Anthropic, OpenAI, OpenRouter, Cloudflare (AI Gateway),
+  DeepSeek, Qwen (Alibaba Cloud Model Studio) or Kimi (Moonshot AI).
   Every call goes from the page straight to the provider; keys are kept encrypted in the
-  browser (the core's vault) and are never sent anywhere else.
+  browser (the core's vault) and are never sent anywhere else. Qwen and Kimi keys are made per
+  region, so their key form asks for it: Qwen - International (Singapore,
+  `dashscope-intl.aliyuncs.com`) or China (Beijing, `dashscope.aliyuncs.com`); Kimi -
+  International (`api.moonshot.ai`) or China (`api.moonshot.cn`). Qwen's US (Virginia) region is
+  not offered: its endpoint refuses a browser's preflight for chat calls, and the app has no
+  proxy. These three make no images here.
 - **Three models, picked for you** from the provider's own list: a smart one plans and writes the
   answer, a balanced one does the work, a fast one takes the light steps. Each can be changed.
 - **Computes instead of guessing**: `run_js` (a sandboxed JavaScript engine, asks first) and

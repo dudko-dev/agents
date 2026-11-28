@@ -228,3 +228,138 @@ export const connectGoogle = async (page: Page) => {
 /** Width of the page beyond the viewport: sideways scroll (0 = none). */
 export const sidewaysScroll = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+
+// ── OpenAI-compatible providers: DeepSeek, Qwen (Model Studio), Kimi ─────────
+
+export interface ChatCall {
+  stage: GeminiCall['stage']
+  host: string
+  model: string
+  system: string
+  user: string
+  /** The results of tool calls sent back (`role: 'tool'`). */
+  toolResults: string[]
+  tools: string[]
+  /** The Authorization header the request carried. */
+  authorization: string
+}
+
+export type ChatReply =
+  | { text: string }
+  | { call: { name: string; args: Record<string, unknown> } }
+  | { error: { status: number; body: unknown } }
+
+type ChatMessage = { role: string; content?: unknown }
+type ChatBody = {
+  model?: string
+  stream?: boolean
+  messages?: ChatMessage[]
+  tools?: { function?: { name?: string } }[]
+}
+
+const textOf = (content: unknown): string =>
+  typeof content === 'string'
+    ? content
+    : Array.isArray(content)
+      ? content.map((p) => (p as { text?: string }).text ?? '').join('\n')
+      : ''
+
+/**
+ * A scripted OpenAI-compatible API at `base` (an origin plus the path before `/models` and
+ * `/chat/completions`): the model list is `listing`, a chat completion is answered by `script`
+ * (routed by the stage marker of the system message), streamed when the request asks. Every
+ * request is recorded with its host and Authorization header.
+ */
+export const mockChatApi = async (
+  page: Page,
+  base: string,
+  listing: unknown,
+  script: (call: ChatCall) => ChatReply = () => ({ text: 'Hello.' }),
+) => {
+  const { origin, pathname } = new URL(base)
+  const prefix = pathname.replace(/\/$/, '')
+  const calls: ChatCall[] = []
+  const requests: { method: string; url: string; authorization: string }[] = []
+  await page.route(`${origin}/**`, async (route: Route) => {
+    const req = route.request()
+    const url = new URL(req.url())
+    if (req.method() === 'OPTIONS')
+      return route.fulfill({
+        status: 204,
+        headers: { ...CORS, 'access-control-allow-headers': '*' },
+      })
+    const authorization = req.headers().authorization ?? ''
+    requests.push({ method: req.method(), url: req.url(), authorization })
+    if (req.method() === 'GET' && url.pathname === `${prefix}/models`)
+      return route.fulfill(json(listing))
+    if (req.method() !== 'POST' || url.pathname !== `${prefix}/chat/completions`)
+      return route.fulfill(json({ error: { message: 'not scripted', type: 'not_scripted' } }, 404))
+    const body = (req.postDataJSON() ?? {}) as ChatBody
+    const messages = body.messages ?? []
+    const system = messages
+      .filter((m) => m.role === 'system')
+      .map((m) => textOf(m.content))
+      .join('\n')
+    const call: ChatCall = {
+      stage: stageOf(system),
+      host: url.host,
+      model: body.model ?? '',
+      system,
+      user: messages
+        .filter((m) => m.role === 'user')
+        .map((m) => textOf(m.content))
+        .join('\n'),
+      toolResults: messages.filter((m) => m.role === 'tool').map((m) => textOf(m.content)),
+      tools: (body.tools ?? []).map((t) => t.function?.name ?? ''),
+      authorization,
+    }
+    calls.push(call)
+    const reply = script(call)
+    if ('error' in reply) return route.fulfill(json(reply.error.body, reply.error.status))
+    const message =
+      'text' in reply
+        ? { role: 'assistant', content: reply.text }
+        : {
+            role: 'assistant',
+            content: null,
+            tool_calls: [
+              {
+                index: 0,
+                id: `call_${calls.length}`,
+                type: 'function',
+                function: { name: reply.call.name, arguments: JSON.stringify(reply.call.args) },
+              },
+            ],
+          }
+    const finish = 'text' in reply ? 'stop' : 'tool_calls'
+    const usage = { prompt_tokens: 900, completion_tokens: 30, total_tokens: 930 }
+    const head = { id: 'chatcmpl-test', created: 1, model: call.model }
+    if (!body.stream)
+      return route.fulfill(
+        json({
+          ...head,
+          object: 'chat.completion',
+          choices: [{ index: 0, message, finish_reason: finish }],
+          usage,
+        }),
+      )
+    const chunk = (choices: unknown[], more: object = {}) =>
+      `data: ${JSON.stringify({ ...head, object: 'chat.completion.chunk', choices, ...more })}\n\n`
+    return route.fulfill({
+      status: 200,
+      headers: { 'content-type': 'text/event-stream', ...CORS },
+      body:
+        chunk([{ index: 0, delta: message, finish_reason: null }]) +
+        chunk([{ index: 0, delta: {}, finish_reason: finish }], { usage }) +
+        'data: [DONE]\n\n',
+    })
+  })
+  return { calls, requests }
+}
+
+export const DEEPSEEK_API = 'https://api.deepseek.com'
+export const QWEN_API = {
+  intl: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1',
+  cn: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+}
+export const KIMI_API = { intl: 'https://api.moonshot.ai/v1', cn: 'https://api.moonshot.cn/v1' }

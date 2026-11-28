@@ -24,6 +24,9 @@ export const en = {
   'prov.openai': 'GPT models.',
   'prov.openrouter': 'One key for models from many companies.',
   'prov.cloudflare': 'Workers AI models through your AI Gateway.',
+  'prov.deepseek': 'DeepSeek models.',
+  'prov.qwen': 'Qwen models from Alibaba Cloud.',
+  'prov.kimi': 'Kimi models from Moonshot AI.',
 
   // ── the key form ──
   'key.title': 'Connect {provider}',
@@ -37,6 +40,12 @@ export const en = {
   'key.note':
     'To check the key, the app asks the provider for its list of models. Then the key is stored encrypted in this browser.',
   'key.required': 'Fill in this field.',
+  'key.region': 'Region',
+  'key.regionHint': 'A key works only in the region where it was made.',
+  'region.international': 'International',
+  'region.singapore': 'International (Singapore)',
+  'region.china': 'China',
+  'region.beijing': 'China (Beijing)',
   'cf.accountId': 'Account ID',
   'cf.gatewayId': 'Gateway ID',
   'cf.apiToken': 'API token',
@@ -51,6 +60,10 @@ export const en = {
   'err.forbidden': 'The key has no access to this (403). Check its permissions.',
   'err.rateLimited':
     'The provider refused for now (429): too many requests, or the quota is used up.',
+  'err.noBalance':
+    'The provider refused: the balance of the account is used up ({status}). Top it up with the provider and try again.',
+  'err.contentFilter':
+    'The provider’s content filter refused this request ({status}). Put it another way and try again.',
   'err.notFound': 'The provider does not know this address (404). Check the account and gateway.',
   'err.server': 'The provider answered with an error ({status}). Try again in a while.',
   'err.network':

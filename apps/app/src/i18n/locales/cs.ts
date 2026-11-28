@@ -12,6 +12,9 @@ const cs: Catalog = {
   'prov.openai': 'Modely GPT.',
   'prov.openrouter': 'Jeden klíč k modelům mnoha firem.',
   'prov.cloudflare': 'Modely Workers AI přes vaši AI Gateway.',
+  'prov.deepseek': 'Modely DeepSeek.',
+  'prov.qwen': 'Modely Qwen od Alibaba Cloud.',
+  'prov.kimi': 'Modely Kimi od Moonshot AI.',
   'key.title': 'Připojit: {provider}',
   'key.apiKey': 'Klíč API',
   'key.getKey': 'Kde získat klíč',
@@ -23,6 +26,12 @@ const cs: Catalog = {
   'key.note':
     'Aplikace ověří klíč tak, že si od poskytovatele vyžádá seznam modelů. Potom klíč zašifrovaně uloží v tomto prohlížeči.',
   'key.required': 'Vyplňte toto pole.',
+  'key.region': 'Region',
+  'key.regionHint': 'Klíč funguje jen v regionu, kde byl vytvořen.',
+  'region.international': 'Mezinárodní',
+  'region.singapore': 'Mezinárodní (Singapur)',
+  'region.china': 'Čína',
+  'region.beijing': 'Čína (Peking)',
   'cf.accountId': 'ID účtu',
   'cf.gatewayId': 'ID brány',
   'cf.apiToken': 'Token API',
@@ -35,6 +44,10 @@ const cs: Catalog = {
   'err.forbidden': 'Klíč k tomu nemá přístup (403). Zkontrolujte jeho oprávnění.',
   'err.rateLimited':
     'Poskytovatel zatím odmítá (429): příliš mnoho požadavků nebo vyčerpaná kvóta.',
+  'err.noBalance':
+    'Poskytovatel odmítl: zůstatek účtu je vyčerpán ({status}). Dobijte ho u poskytovatele a zkuste to znovu.',
+  'err.contentFilter':
+    'Filtr obsahu poskytovatele tento požadavek odmítl ({status}). Formulujte ho jinak a zkuste to znovu.',
   'err.notFound': 'Poskytovatel tuto adresu nezná (404). Zkontrolujte účet a bránu.',
   'err.server': 'Poskytovatel odpověděl chybou ({status}). Zkuste to za chvíli znovu.',
   'err.network':

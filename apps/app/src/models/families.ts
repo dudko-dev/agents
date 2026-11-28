@@ -122,6 +122,69 @@ export const FAMILY_DATA = {
       [/\/granite-.*-micro/, 15, 'Granite Micro'],
     ] as [RegExp, number, string][],
   },
+  /**
+   * DeepSeek's own API (api-docs.deepseek.com, "Models & Pricing", 2026-11-28): two models, both
+   * with tool calls and a 1M window - `deepseek-v4-pro` and `deepseek-flash` (an alias of the
+   * newest Flash). Flash is the everyday model, so it is "balanced" and also plays "fast".
+   */
+  deepseek: {
+    families: {
+      pro: ['smart', 'DeepSeek Pro'],
+      flash: ['medium', 'DeepSeek Flash'],
+    } as Record<string, [Tier, string]>,
+    /** Legacy names the API still accepts but serves with the Flash model: never offered. */
+    retired: ['deepseek-v4-flash', 'deepseek-v4-flash-vision-exp'],
+  },
+  /**
+   * Qwen on Alibaba Cloud Model Studio (alibabacloud.com/help/en/model-studio: "Recommended
+   * models", "Text Generation and Visual Understanding", 2026-11-28). The OpenAI-compatible
+   * listing has ids only, so what a model can do comes from here.
+   */
+  qwen: {
+    families: {
+      max: ['smart', 'Qwen Max'],
+      plus: ['medium', 'Qwen Plus'],
+      flash: ['cheap', 'Qwen Flash'],
+    } as Record<string, [Tier, string]>,
+    /** Chat models of the listing: Qwen, and the other vendors' models Model Studio serves. */
+    chat: /^(qwen|deepseek-|kimi-|glm-|MiniMax-)/,
+    /**
+     * Not for the agent's steps: no function calling (translation, long documents, role play),
+     * or not a text chat model at all (omni, audio, OCR, images, embeddings, research, coder CLI).
+     */
+    nonChat:
+      /(^qwen-mt|^qwen-long|character|omni|audio|asr|tts|ocr|image|embedding|rerank|realtime|-live|^qwen-doc|deep-research|-vl-)/,
+    /** Input windows the docs publish; a model not here has none the app knows. */
+    windows: [
+      [/^qwen-max(?:-|$)/, 128_000],
+      [/^qwen\d+(?:\.\d+)?-\d+b/, 256_000],
+      [/^qwen(?:\d+(?:\.\d+)?)?-(?:max|plus|flash)(?:-|$)/, 1_000_000],
+      [/^qwen\d+(?:\.\d+)?-coder-/, 1_000_000],
+      [/^(?:deepseek-v|glm-|kimi-k)/, 1_000_000],
+      [/^MiniMax-/, 200_000],
+    ] as [RegExp, number][],
+    /** The models the docs list image input for ("Image and video parameters", "Visual understanding"). */
+    vision: [
+      'qwen4-max',
+      'qwen3.8-max',
+      'qwen3.8-flash',
+      'qwen3.7-plus',
+      'qwen3.7-flash',
+      'kimi-k3',
+    ],
+  },
+  /**
+   * Kimi on Moonshot AI's platform (platform.kimi.ai/docs "Model List", 2026-11-28): the K3
+   * series only. `-highspeed` is the same model served faster - a person's choice, never a pick.
+   */
+  kimi: {
+    families: {
+      pro: ['smart', 'Kimi Pro'],
+      '': ['medium', 'Kimi'],
+    } as Record<string, [Tier, string]>,
+    /** The docs' "Deprecated Models" (K2 leaves in December 2026): never offered. */
+    retired: /^(kimi-k2|moonshot-v1|kimi-latest|kimi-thinking)/,
+  },
 } as const
 
 const num = (s: string | undefined): number[] => (s ? s.split('.').map((n) => Number(n)) : [])
@@ -290,6 +353,73 @@ const OPENROUTER_VENDORS: Record<string, (name: string) => Found | undefined> = 
   deepseek: deepseekClass,
   'meta-llama': llamaClass,
   mistralai: mistralClass,
+}
+
+// ── DeepSeek, Qwen and Kimi, on their own APIs ─────────────────────────────
+
+/** deepseek-flash, deepseek-v4-pro, deepseek-v4.1-flash-1017 (a snapshot, as Model Studio names it). */
+export const deepseekDirectClass = (id: string): Found | undefined => {
+  const m = /^deepseek-(?:v(\d+(?:\.\d+)?)-)?(pro|flash)(?:-\d{4})?$/.exec(id)
+  if (!m) return undefined
+  const [kind, family] = FAMILY_DATA.deepseek.families[m[2]]
+  return {
+    kind,
+    family,
+    key: `deepseek:${m[2]}`,
+    version: num(m[1]),
+    preview: false,
+    date: 0,
+    priority: 0,
+  }
+}
+
+/** qwen4-max, qwen3.7-plus, qwen3.8-flash; the unversioned aliases (qwen-plus) and their snapshots. */
+export const qwenClass = (id: string): Found | undefined => {
+  const m =
+    /^qwen(\d+(?:\.\d+)?)?-(max|plus|flash)(?:-(latest|preview)|-(\d{4})-(\d{2})-(\d{2}))?$/.exec(
+      id,
+    )
+  if (!m) return undefined
+  const [kind, family] = FAMILY_DATA.qwen.families[m[2]]
+  return {
+    kind,
+    family,
+    key: `qwen:${m[2]}`,
+    version: num(m[1]),
+    preview: m[3] === 'preview',
+    date: ymd(m[4], m[5], m[6]),
+    priority: 0,
+  }
+}
+
+/** What the docs say of a Model Studio model: the listing itself has ids only. */
+export const qwenFacts = (
+  id: string,
+): { tools: boolean; contextWindow?: number; vision?: true } => {
+  const q = FAMILY_DATA.qwen
+  const contextWindow = q.windows.find(([re]) => re.test(id))?.[1]
+  return {
+    tools: q.chat.test(id) && !q.nonChat.test(id),
+    ...(contextWindow ? { contextWindow } : {}),
+    ...((q.vision as readonly string[]).includes(id) ? { vision: true as const } : {}),
+  }
+}
+
+/** kimi-k3.1-pro, kimi-k3; `-highspeed` is premium (the same model, faster: never picked on its own). */
+export const kimiClass = (id: string): Found | undefined => {
+  const m = /^kimi-k(\d+(?:\.\d+)?)(-pro)?(-highspeed)?$/.exec(id)
+  if (!m) return undefined
+  const variant = m[2] ? 'pro' : ''
+  const [kind, family] = FAMILY_DATA.kimi.families[variant]
+  return {
+    kind: m[3] ? ('premium' as const) : kind,
+    family: m[3] ? `${family} Highspeed` : family,
+    key: `kimi:${variant}${m[3] ?? ''}`,
+    version: num(m[1]),
+    preview: false,
+    date: 0,
+    priority: 0,
+  }
 }
 
 // ── Cloudflare Workers AI ───────────────────────────────────────────────────

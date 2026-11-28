@@ -51,14 +51,18 @@ export const isModelUnavailable = (provider: ProviderId, err: unknown): boolean 
   return call !== undefined && PROVIDERS[provider].isUnavailable(call)
 }
 
+/** The code word of a provider's error body (`error.status`, `.type` or `.code`): one word, never its message. */
+export const failureWord = (call: FailedCall): string | undefined => {
+  const error = asObject(asObject(call.body)?.error)
+  return [error?.status, error?.type, error?.code].find(
+    (w): w is string => typeof w === 'string' && /^[\w.-]{1,64}$/.test(w),
+  )
+}
+
 /** A short, key-free description of the provider's answer (never its message: Google's can quote the key). */
 export const describeFailure = (err: unknown): string => {
   const call = failedCallOf(err)
   if (!call) return 'no answer'
-  const body = asObject(call.body)
-  const error = asObject(body?.error)
-  const word = [error?.status, error?.type, error?.code].find(
-    (w): w is string => typeof w === 'string' && /^[\w.-]{1,64}$/.test(w),
-  )
+  const word = failureWord(call)
   return word ? `${call.statusCode} ${word}` : String(call.statusCode)
 }

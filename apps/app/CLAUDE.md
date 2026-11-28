@@ -11,7 +11,8 @@ its own.
 ## Principles
 
 - **Everything in the browser.** Each model call goes from the page straight to the provider
-  with the user's own key (Google, Anthropic, OpenAI, OpenRouter, Cloudflare AI Gateway). No
+  with the user's own key (Google, Anthropic, OpenAI, OpenRouter, Cloudflare AI Gateway,
+  DeepSeek, Qwen on Alibaba Cloud Model Studio, Kimi on Moonshot AI). No
   relay, no proxy, no Worker route of any kind - do not add one. A provider that refuses browser
   calls is said so in words (`err.cloudflare`), not routed around.
 - **Keys at rest are the core's vault only**: `VaultCredentialStore` (AES-GCM, non-extractable
@@ -78,10 +79,21 @@ its own.
   (`zipWorkspace`: "Download all (.zip)" - refused before a byte is read when the files are
   over the cap, one file at a time, the page gets a turn between two).
 - `src/providers/` — one module per provider (`google.ts`, `anthropic.ts`, `openai.ts`,
-  `openrouter.ts`, `cloudflare.ts`), each a `ProviderDef` (`def.ts`: fields, `list`, `chat`,
-  `classify`, `isChat`, `isUnavailable`, how an unanswered request is said; later phases add their
-  factories there); `registry.ts` is a record of them - nothing else branches on a provider's
-  name. `list/*.ts` — each provider's listing with its zod schema (`list/common.ts`: a model that
+  `openrouter.ts`, `cloudflare.ts`, `deepseek.ts`, `qwen.ts`, `kimi.ts`), each a `ProviderDef`
+  (`def.ts`: fields, `list`, `chat`, `classify`, `isChat`, `isUnavailable`, `explain`, how an
+  unanswered request is said; later phases add their factories there); `registry.ts` is a record
+  of them - nothing else branches on a provider's name. A region (Qwen, Kimi) is a non-secret
+  field of the credential, a `<select>` in the key form (`regionField`), and becomes a host only
+  through `regionBaseUrl` - a value that is not one of the provider's is `invalid-credential`,
+  where the URL is made. A region whose host refuses a browser's preflight is not offered (Qwen's
+  US host, checked 2026-11-28: `qwen.ts`); never a proxy. `explain` is a provider's reading of a
+  failed call's status and code word where the status alone does not say it (an empty balance:
+  DeepSeek 402, Qwen 400 `Arrearage`, Kimi 429 `exceeded_current_quota_error` → `err.noBalance`,
+  and not retried; a content filter → `err.contentFilter`); `tests/cn-providers.test.ts` +
+  mutation checks. DeepSeek and Kimi run on their own AI SDK packages (`@ai-sdk/deepseek`,
+  `@ai-sdk/moonshotai`: both pass `reasoning_content` back, which the APIs require with tools;
+  Kimi's leaves out the sampling parameters K3 fixes), Qwen on `@ai-sdk/openai-compatible`
+  (`qwenRequestBody`: Model Studio's JSON mode needs the word "JSON" in the messages). `list/*.ts` — each provider's listing with its zod schema (`list/common.ts`: a model that
   does not fit is dropped, a page that does not fit is `bad-response`), lazy chunks. `http.ts` —
   `providerFetch` (`redirect: 'error'` on every provider call, the SDKs' too) and the listings'
   size cap. `cloudflare.ts` checks account and gateway ids where the URL is made. `errors.ts`,
@@ -97,7 +109,9 @@ its own.
   rethrown - one request, no retry, no other model.
 - `src/models/` — `families` (the family tables as one dated `FAMILY_DATA`; `tests/families.test.ts`
   fails when a fixture's newest model is in no family - update the data, or list it under
-  `reviewedOutside`), `classify` (through the registry), `tiers` (`pickTiers`, `applyOverrides`,
+  `reviewedOutside`; Qwen's listing has ids only, so whether a model calls tools, its window and
+  whether it reads images are `qwenFacts`, from the docs; models a vendor is retiring - Kimi K2,
+  DeepSeek's legacy names - are `retired`: never offered), `classify` (through the registry), `tiers` (`pickTiers`, `applyOverrides`,
   `runWindow`, staleness: 7 days), `store` (the ONE owner of listings, overrides and refresh;
   `useModels` via `useSyncExternalStore` - Settings' re-check is the picks everywhere), `watch`
   (every built model is wrapped: "unavailable" → `ModelUnavailableError`, any other provider error

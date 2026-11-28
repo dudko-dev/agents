@@ -15,6 +15,9 @@ const qu: Catalog = {
   'prov.openai': 'GPT modelokuna.',
   'prov.openrouter': 'Huk llavella achka empresakunaq modelonkunapaq.',
   'prov.cloudflare': 'Workers AI modelokuna AI Gatewayniykiwan.',
+  'prov.deepseek': 'DeepSeek modelokuna.',
+  'prov.qwen': 'Alibaba Cloudpa Qwen modelonkuna.',
+  'prov.kimi': 'Moonshot AIpa Kimi modelonkuna.',
   'key.title': '{provider} tinkiy',
   'key.apiKey': 'API llave',
   'key.getKey': 'Maypi llaveta tarinki',
@@ -26,6 +29,12 @@ const qu: Catalog = {
   'key.note':
     'Llaveta qhawarinanpaq, aplicacionqa quqmanta modelonkunaq listanta mañakun. Chaymanta llaveqa pakasqa kay navegadorpi waqaychakun.',
   'key.required': 'Kay campota hunt’ay.',
+  'key.region': 'Suyu',
+  'key.regionHint': 'Huk llave ruwasqa suyullanpi llamk’an.',
+  'region.international': 'Hawa suyukuna',
+  'region.singapore': 'Hawa suyukuna (Singapur)',
+  'region.china': 'China',
+  'region.beijing': 'China (Pekín)',
   'cf.accountId': 'Cuentaq ID',
   'cf.gatewayId': 'Gatewayq ID',
   'cf.apiToken': 'API token',
@@ -37,6 +46,10 @@ const qu: Catalog = {
   'err.unauthorized': 'Quqqa llaveta mana chaskinchu (401). Llapanta copiasqaykita qhawariy.',
   'err.forbidden': 'Llaveqa kayman mana yaykuyta atinchu (403). Permisonkunata qhawariy.',
   'err.rateLimited': 'Quqqa kunanqa mana munanchu (429): ancha achka mañakuy, utaq cuota tukukun.',
+  'err.noBalance':
+    'Quq mana munanchu: cuentapa saldon tukukun ({status}). Quqpi qullqita churay, hinaspa wakmanta kallpachakuy.',
+  'err.contentFilter':
+    'Quqpa filtron kay mañakuyta mana chaskinchu ({status}). Huk hinata qillqay, hinaspa wakmanta kallpachakuy.',
   'err.notFound': 'Quqqa kay direccionta mana riqsinchu (404). Cuentata gatewaytapas qhawariy.',
   'err.server': 'Quqqa pantaywan kutichin ({status}). Huk ratumanta wakmanta ruray.',
   'err.network':

@@ -1,5 +1,14 @@
 /** The model providers the app can drive. Each is called straight from the page with the user's key. */
-export const PROVIDER_IDS = ['google', 'anthropic', 'openai', 'openrouter', 'cloudflare'] as const
+export const PROVIDER_IDS = [
+  'google',
+  'anthropic',
+  'openai',
+  'openrouter',
+  'cloudflare',
+  'deepseek',
+  'qwen',
+  'kimi',
+] as const
 export type ProviderId = (typeof PROVIDER_IDS)[number]
 
 export const isProviderId = (value: unknown): value is ProviderId =>
@@ -36,21 +45,34 @@ export interface Listing {
   schema?: number
 }
 
-/** The fields of a provider's credential (an API key; Cloudflare's account, gateway and tokens). */
+/** The fields of a provider's credential (an API key; Cloudflare's account, gateway and tokens; Qwen's and Kimi's region). */
 export type Credential = Record<string, string>
 
 /** One input of a provider's key form. */
 export interface CredentialField {
   name: string
   /** Catalog key of its label. */
-  label: 'key.apiKey' | 'cf.accountId' | 'cf.gatewayId' | 'cf.apiToken' | 'cf.gatewayToken'
+  label:
+    | 'key.apiKey'
+    | 'key.region'
+    | 'cf.accountId'
+    | 'cf.gatewayId'
+    | 'cf.apiToken'
+    | 'cf.gatewayToken'
   /** A password field, never shown unless the user asks. */
   secret: boolean
   required: boolean
   placeholder?: string
   defaultValue?: string
   /** Catalog key of a hint under the field. */
-  hint?: 'cf.gatewayTokenHint'
+  hint?: 'cf.gatewayTokenHint' | 'key.regionHint'
+  /** A choice instead of a text input (a region): the values, each with the catalog key of its name. */
+  options?: readonly CredentialOption[]
+}
+
+export interface CredentialOption {
+  value: string
+  label: 'region.international' | 'region.singapore' | 'region.china' | 'region.beijing'
 }
 
 /**

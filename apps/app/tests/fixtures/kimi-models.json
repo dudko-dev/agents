@@ -1,0 +1,56 @@
+{
+  "_note": "Recorded SHAPE of GET https://api.moonshot.ai/v1/models, from the vendor's API reference (platform.kimi.ai/docs/api/list-models, read 2026-11-28; `created` is the docs' placeholder). The ids are the docs' 'Model List': the K3 series, and K2 models an account registered before November 2026 still sees until they retire. Not a response of a real key.",
+  "object": "list",
+  "data": [
+    {
+      "id": "kimi-k3.1-pro",
+      "object": "model",
+      "created": 123,
+      "owned_by": "moonshot",
+      "context_length": 1048576,
+      "supports_image_in": true,
+      "supports_video_in": true,
+      "supports_reasoning": true
+    },
+    {
+      "id": "kimi-k3.1-pro-highspeed",
+      "object": "model",
+      "created": 123,
+      "owned_by": "moonshot",
+      "context_length": 1048576,
+      "supports_image_in": true,
+      "supports_video_in": true,
+      "supports_reasoning": true
+    },
+    {
+      "id": "kimi-k3",
+      "object": "model",
+      "created": 123,
+      "owned_by": "moonshot",
+      "context_length": 1048576,
+      "supports_image_in": true,
+      "supports_video_in": true,
+      "supports_reasoning": true
+    },
+    {
+      "id": "kimi-k2.7-code",
+      "object": "model",
+      "created": 123,
+      "owned_by": "moonshot",
+      "context_length": 262144,
+      "supports_image_in": false,
+      "supports_video_in": false,
+      "supports_reasoning": true
+    },
+    {
+      "id": "kimi-k2.6",
+      "object": "model",
+      "created": 123,
+      "owned_by": "moonshot",
+      "context_length": 262144,
+      "supports_image_in": true,
+      "supports_video_in": true,
+      "supports_reasoning": true
+    }
+  ]
+}

@@ -12,6 +12,9 @@ const nl: Catalog = {
   'prov.openai': 'GPT-modellen.',
   'prov.openrouter': 'Eén sleutel voor modellen van veel bedrijven.',
   'prov.cloudflare': 'Workers AI-modellen via je AI Gateway.',
+  'prov.deepseek': 'DeepSeek-modellen.',
+  'prov.qwen': 'Qwen-modellen van Alibaba Cloud.',
+  'prov.kimi': 'Kimi-modellen van Moonshot AI.',
   'key.title': '{provider} koppelen',
   'key.apiKey': 'API-sleutel',
   'key.getKey': 'Waar je een sleutel krijgt',
@@ -23,6 +26,12 @@ const nl: Catalog = {
   'key.note':
     'Om de sleutel te controleren vraagt de app de aanbieder om zijn lijst met modellen. Daarna wordt de sleutel versleuteld in deze browser bewaard.',
   'key.required': 'Vul dit veld in.',
+  'key.region': 'Regio',
+  'key.regionHint': 'Een sleutel werkt alleen in de regio waar hij is aangemaakt.',
+  'region.international': 'Internationaal',
+  'region.singapore': 'Internationaal (Singapore)',
+  'region.china': 'China',
+  'region.beijing': 'China (Peking)',
   'cf.accountId': 'Account-ID',
   'cf.gatewayId': 'Gateway-ID',
   'cf.apiToken': 'API-token',
@@ -35,6 +44,10 @@ const nl: Catalog = {
     'De aanbieder accepteerde de sleutel niet (401). Controleer of je hem helemaal hebt gekopieerd.',
   'err.forbidden': 'De sleutel heeft hier geen toegang toe (403). Controleer de rechten ervan.',
   'err.rateLimited': 'De aanbieder weigert voorlopig (429): te veel verzoeken of het tegoed is op.',
+  'err.noBalance':
+    'De aanbieder weigerde: het saldo van het account is op ({status}). Vul het aan bij de aanbieder en probeer het opnieuw.',
+  'err.contentFilter':
+    'Het inhoudsfilter van de aanbieder weigerde dit verzoek ({status}). Formuleer het anders en probeer het opnieuw.',
   'err.notFound': 'De aanbieder kent dit adres niet (404). Controleer het account en de gateway.',
   'err.server': 'De aanbieder antwoordde met een fout ({status}). Probeer het straks opnieuw.',
   'err.network':

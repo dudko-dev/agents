@@ -12,6 +12,9 @@ const it: Catalog = {
   'prov.openai': 'Modelli GPT.',
   'prov.openrouter': 'Una sola chiave per i modelli di molte aziende.',
   'prov.cloudflare': 'Modelli Workers AI tramite il tuo AI Gateway.',
+  'prov.deepseek': 'Modelli DeepSeek.',
+  'prov.qwen': 'Modelli Qwen di Alibaba Cloud.',
+  'prov.kimi': 'Modelli Kimi di Moonshot AI.',
   'key.title': 'Collega {provider}',
   'key.apiKey': 'Chiave API',
   'key.getKey': 'Dove trovare una chiave',
@@ -23,6 +26,12 @@ const it: Catalog = {
   'key.note':
     'Per verificare la chiave, l’app chiede al fornitore l’elenco dei modelli. Poi la chiave viene salvata cifrata in questo browser.',
   'key.required': 'Compila questo campo.',
+  'key.region': 'Regione',
+  'key.regionHint': 'Una chiave funziona solo nella regione in cui è stata creata.',
+  'region.international': 'Internazionale',
+  'region.singapore': 'Internazionale (Singapore)',
+  'region.china': 'Cina',
+  'region.beijing': 'Cina (Pechino)',
   'cf.accountId': 'ID account',
   'cf.gatewayId': 'ID gateway',
   'cf.apiToken': 'Token API',
@@ -35,6 +44,10 @@ const it: Catalog = {
     'Il fornitore non ha accettato la chiave (401). Controlla di averla copiata per intero.',
   'err.forbidden': 'La chiave non ha accesso a questa risorsa (403). Controlla i suoi permessi.',
   'err.rateLimited': 'Il fornitore per ora rifiuta (429): troppe richieste, oppure quota esaurita.',
+  'err.noBalance':
+    'Il fornitore ha rifiutato: il saldo dell’account è esaurito ({status}). Ricaricalo presso il fornitore e riprova.',
+  'err.contentFilter':
+    'Il filtro dei contenuti del fornitore ha rifiutato questa richiesta ({status}). Riformulala e riprova.',
   'err.notFound': 'Il fornitore non conosce questo indirizzo (404). Controlla account e gateway.',
   'err.server': 'Il fornitore ha risposto con un errore ({status}). Riprova tra poco.',
   'err.network':

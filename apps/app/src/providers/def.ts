@@ -1,11 +1,12 @@
 import type { LanguageModel } from 'ai'
 import type { MediaImageModel } from '@dudko.dev/agent-web'
 import type { Classified } from '../models/families.ts'
-import type { Unreachable } from './errors.ts'
+import { ProviderError, type ProviderErrorCode, type Unreachable } from './errors.ts'
 import type { Fetch } from './http.ts'
 import type {
   Credential,
   CredentialField,
+  CredentialOption,
   Listing,
   ModelInfo,
   ProviderCapabilities,
@@ -22,7 +23,15 @@ export interface ProviderDef {
   /** The provider's own name (not translated). */
   label: string
   /** Catalog key of its one-line description on the picker. */
-  blurb: 'prov.google' | 'prov.anthropic' | 'prov.openai' | 'prov.openrouter' | 'prov.cloudflare'
+  blurb:
+    | 'prov.google'
+    | 'prov.anthropic'
+    | 'prov.openai'
+    | 'prov.openrouter'
+    | 'prov.cloudflare'
+    | 'prov.deepseek'
+    | 'prov.qwen'
+    | 'prov.kimi'
   /** Where a person gets a key. */
   keyUrl: string
   fields: CredentialField[]
@@ -42,6 +51,13 @@ export interface ProviderDef {
   isChat: (model: ModelInfo) => boolean
   /** Whether a failed call means "this model is not available to this key" (`unavailable.ts`). */
   isUnavailable: (call: FailedCall) => boolean
+  /**
+   * What a failed call means when its status alone does not say (`errors.ts` reads the status):
+   * from the status and the code word of the provider's error body (`describeFailure`), as the
+   * provider documents them - an empty balance behind a 400 or a 429, a content filter. Undefined:
+   * the status says it.
+   */
+  explain?: (statusCode: number, word: string | undefined) => ProviderErrorCode | undefined
   /**
    * Image generation, for a provider whose AI SDK package has an image model (with
    * `capabilities.imageGeneration`). Absent: the provider makes no images here, and the app says so.
@@ -79,4 +95,32 @@ export const errorObjectOf = (body: unknown): Record<string, unknown> | undefine
   return o && typeof o === 'object' && !Array.isArray(o)
     ? (o as Record<string, unknown>)
     : undefined
+}
+
+/** A region's endpoint and its name in the key form (the first is the default). */
+export interface Region extends CredentialOption {
+  baseUrl: string
+}
+
+/** The key form's region choice: keys are made per region, and work only there. */
+export const regionField = (regions: readonly Region[]): CredentialField => ({
+  name: 'region',
+  label: 'key.region',
+  secret: false,
+  required: true,
+  defaultValue: regions[0].value,
+  hint: 'key.regionHint',
+  options: regions.map(({ value, label }) => ({ value, label })),
+})
+
+/**
+ * The endpoint of a credential's region - checked HERE, where the URL is made, not only in the
+ * form: a stored region that is not one of the provider's never becomes a host a key is sent to.
+ * No region stored: the first (the international one).
+ */
+export const regionBaseUrl = (regions: readonly Region[], credential: Credential): string => {
+  const value = credential.region ?? regions[0].value
+  const region = regions.find((r) => r.value === value)
+  if (!region) throw new ProviderError('invalid-credential')
+  return region.baseUrl
 }

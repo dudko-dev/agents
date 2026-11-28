@@ -12,6 +12,10 @@ const es419: Catalog = {
   'err.unauthorized': 'El proveedor no aceptó la clave (401). Verifica que la copiaste completa.',
   'err.rateLimited':
     'Por ahora el proveedor lo rechaza (429): demasiadas solicitudes o cuota agotada.',
+  'err.noBalance':
+    'El proveedor se negó: el saldo de la cuenta se agotó ({status}). Recárgalo en el proveedor y vuelve a intentarlo.',
+  'err.contentFilter':
+    'El filtro de contenido del proveedor rechazó esta solicitud ({status}). Formúlala de otra manera y vuelve a intentarlo.',
   'err.server': 'El proveedor respondió con un error ({status}). Vuelve a intentarlo en un rato.',
   'err.network':
     'No se pudo contactar al proveedor. Revisa la conexión; una extensión del navegador también puede bloquear la solicitud.',

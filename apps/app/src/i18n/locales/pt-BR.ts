@@ -12,6 +12,9 @@ const ptBR: Catalog = {
   'prov.openai': 'Modelos GPT.',
   'prov.openrouter': 'Uma só chave para modelos de muitas empresas.',
   'prov.cloudflare': 'Modelos Workers AI pelo seu AI Gateway.',
+  'prov.deepseek': 'Modelos DeepSeek.',
+  'prov.qwen': 'Modelos Qwen da Alibaba Cloud.',
+  'prov.kimi': 'Modelos Kimi da Moonshot AI.',
   'key.title': 'Conectar {provider}',
   'key.apiKey': 'Chave de API',
   'key.getKey': 'Onde conseguir uma chave',
@@ -23,6 +26,12 @@ const ptBR: Catalog = {
   'key.note':
     'Para verificar a chave, o app pede ao provedor a lista de modelos. Depois, a chave fica guardada, criptografada, neste navegador.',
   'key.required': 'Preencha este campo.',
+  'key.region': 'Região',
+  'key.regionHint': 'Uma chave só funciona na região em que foi criada.',
+  'region.international': 'Internacional',
+  'region.singapore': 'Internacional (Singapura)',
+  'region.china': 'China',
+  'region.beijing': 'China (Pequim)',
   'cf.accountId': 'ID da conta',
   'cf.gatewayId': 'ID do gateway',
   'cf.apiToken': 'Token de API',
@@ -35,6 +44,10 @@ const ptBR: Catalog = {
   'err.forbidden': 'A chave não tem acesso a isso (403). Confira as permissões dela.',
   'err.rateLimited':
     'O provedor está recusando por enquanto (429): solicitações demais ou cota esgotada.',
+  'err.noBalance':
+    'O provedor recusou: o saldo da conta acabou ({status}). Recarregue no provedor e tente de novo.',
+  'err.contentFilter':
+    'O filtro de conteúdo do provedor recusou este pedido ({status}). Escreva de outra forma e tente de novo.',
   'err.notFound': 'O provedor não conhece este endereço (404). Confira a conta e o gateway.',
   'err.server': 'O provedor respondeu com um erro ({status}). Tente de novo daqui a pouco.',
   'err.network':

@@ -12,6 +12,9 @@ const fr: Catalog = {
   'prov.openai': 'Modèles GPT.',
   'prov.openrouter': 'Une seule clé pour les modèles de nombreuses entreprises.',
   'prov.cloudflare': 'Modèles Workers AI via votre AI Gateway.',
+  'prov.deepseek': 'Modèles DeepSeek.',
+  'prov.qwen': "Modèles Qwen d'Alibaba Cloud.",
+  'prov.kimi': 'Modèles Kimi de Moonshot AI.',
   'key.title': 'Connecter {provider}',
   'key.apiKey': 'Clé API',
   'key.getKey': 'Où obtenir une clé',
@@ -23,6 +26,12 @@ const fr: Catalog = {
   'key.note':
     'Pour vérifier la clé, l’application demande au fournisseur la liste de ses modèles. La clé est ensuite enregistrée, chiffrée, dans ce navigateur.',
   'key.required': 'Remplissez ce champ.',
+  'key.region': 'Région',
+  'key.regionHint': 'Une clé ne fonctionne que dans la région où elle a été créée.',
+  'region.international': 'International',
+  'region.singapore': 'International (Singapour)',
+  'region.china': 'Chine',
+  'region.beijing': 'Chine (Pékin)',
   'cf.accountId': 'ID du compte',
   'cf.gatewayId': 'ID de la passerelle',
   'cf.apiToken': 'Jeton API',
@@ -36,6 +45,10 @@ const fr: Catalog = {
   'err.forbidden': 'La clé n’a pas accès à cette ressource (403). Vérifiez ses autorisations.',
   'err.rateLimited':
     'Le fournisseur refuse pour l’instant (429) : trop de requêtes, ou quota épuisé.',
+  'err.noBalance':
+    'Le fournisseur a refusé : le solde du compte est épuisé ({status}). Rechargez-le chez le fournisseur et réessayez.',
+  'err.contentFilter':
+    'Le filtre de contenu du fournisseur a refusé cette demande ({status}). Formulez-la autrement et réessayez.',
   'err.notFound':
     'Le fournisseur ne connaît pas cette adresse (404). Vérifiez le compte et la passerelle.',
   'err.server': 'Le fournisseur a répondu par une erreur ({status}). Réessayez dans un moment.',

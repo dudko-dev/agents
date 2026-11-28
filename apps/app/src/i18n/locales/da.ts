@@ -12,6 +12,9 @@ const da: Catalog = {
   'prov.openai': 'GPT-modeller.',
   'prov.openrouter': 'Én nøgle til modeller fra mange firmaer.',
   'prov.cloudflare': 'Workers AI-modeller via din AI Gateway.',
+  'prov.deepseek': 'DeepSeek-modeller.',
+  'prov.qwen': 'Qwen-modeller fra Alibaba Cloud.',
+  'prov.kimi': 'Kimi-modeller fra Moonshot AI.',
   'key.title': 'Forbind {provider}',
   'key.apiKey': 'API-nøgle',
   'key.getKey': 'Hvor du får en nøgle',
@@ -23,6 +26,12 @@ const da: Catalog = {
   'key.note':
     'For at tjekke nøglen beder appen udbyderen om listen over modeller. Derefter gemmes nøglen krypteret i denne browser.',
   'key.required': 'Udfyld dette felt.',
+  'key.region': 'Region',
+  'key.regionHint': 'En nøgle virker kun i den region, hvor den er oprettet.',
+  'region.international': 'International',
+  'region.singapore': 'International (Singapore)',
+  'region.china': 'Kina',
+  'region.beijing': 'Kina (Beijing)',
   'cf.accountId': 'Konto-id',
   'cf.gatewayId': 'Gateway-id',
   'cf.apiToken': 'API-token',
@@ -35,6 +44,10 @@ const da: Catalog = {
   'err.forbidden': 'Nøglen har ikke adgang til dette (403). Tjek dens tilladelser.',
   'err.rateLimited':
     'Udbyderen afviser lige nu (429): for mange forespørgsler, eller kvoten er brugt op.',
+  'err.noBalance':
+    'Udbyderen afviste: kontoens saldo er brugt op ({status}). Fyld den op hos udbyderen, og prøv igen.',
+  'err.contentFilter':
+    'Udbyderens indholdsfilter afviste denne forespørgsel ({status}). Formulér den anderledes, og prøv igen.',
   'err.notFound': 'Udbyderen kender ikke denne adresse (404). Tjek kontoen og gatewayen.',
   'err.server': 'Udbyderen svarede med en fejl ({status}). Prøv igen om lidt.',
   'err.network':
