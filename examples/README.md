@@ -2,49 +2,105 @@
 
 [`@dudko.dev/agent`](../packages/agent/README.md) is a library: one `createAgent`, one `agent.run`
 per request. How it is deployed depends on how many processes run it and on where a conversation
-lives between two requests. This repository has three answers that exist today: the package inside
-one process of your own, and two reference deployments of it as a **swarm** - many workers behind
-one HTTP API - on different platforms.
+lives between two requests. This repository has four answers that exist today: the package inside
+one process of your own, and three reference deployments of it as a **swarm** - many workers
+behind one HTTP API - each on a different platform.
 
-The two swarms are **examples**, not packages: private in the workspace, never published to npm.
+The three swarms are **examples**, not packages: private in the workspace, never published to npm.
 Read them, run them, copy what you need.
 
 ## Which one
 
-| | One process | [Swarm on Temporal + Postgres](swarm/README.md) | [Swarm on Cloudflare](swarm-cloudflare/README.md) |
-| --- | --- | --- | --- |
-| What it is | The package in your own Node service or job, or the [`dd-agent` CLI](../packages/agent/README.md#cli) | [`examples/swarm`](swarm): stateless gateways and workers from one container image | [`examples/swarm-cloudflare`](swarm-cloudflare): one Worker |
-| What you run | Your process (Node 22.6 or newer) | A Temporal cluster, a Postgres database and the image in its three roles: `gateway`, `worker`, `migrate` | Nothing but the Worker: Durable Objects and Workflows are the platform's |
-| A conversation | The `history` you pass to `agent.run`, kept wherever you keep it | A Temporal workflow per session; its state, events and journal in Postgres | A Durable Object per session, with its own SQLite storage |
-| A turn | One `agent.run` call | One `agent.run` in a Temporal activity | One `agent.run` in a step of a Workflow instance |
-| The HTTP API | Yours to write | [`swarm-shared`](swarm-shared)'s, on `node:http` | The same handler, in the Worker's `fetch` |
-| When a process dies mid-run | The run can be [resumed](../packages/agent/README.md#resume-after-crash) from its last snapshot if you gave the agent `persistence` | Temporal retries the turn on another worker, which resumes the run from its last checkpoint and replays the call journal | The Workflow engine runs the step again, which resumes the run the same way |
-| More capacity | The [scale-out hooks](../packages/agent/README.md#running-on-many-workers-scale-out-hooks) are there; the broker and the store are yours | More replicas of the gateway and of the worker; no session affinity | The platform's; every write of one session goes through that session's object |
-| Shipped as | The npm package | A `Dockerfile`, `compose.yaml`, a Helm chart | `wrangler.jsonc` |
-| MCP servers | stdio and HTTP | stdio and HTTP (`MCP_SERVERS`) | HTTP only: workerd starts no processes |
+**One process** is the package in your own Node service or job (Node 22.6 or newer), or the
+[`dd-agent` CLI](../packages/agent/README.md#cli). Pick it when a single service is enough and the
+conversation already lives in your application: there is nothing to deploy but your own code. A
+conversation is the `history` you pass to `agent.run`, kept wherever you keep it; a turn is one
+`agent.run` call; the HTTP API, if you want one, is yours to write. The package needs no database
+and no broker: `persistence` (and the call journal) is an interface you implement when a run must
+outlive its process - with it, a run whose process died can be
+[resumed](../packages/agent/README.md#resume-after-crash) from its last snapshot. The
+[scale-out hooks](../packages/agent/README.md#running-on-many-workers-scale-out-hooks) are there
+when one process stops being enough; the three swarms are what they look like filled in.
 
-Pick **one process** when a single service is enough and the conversation already lives in your
-application: there is nothing to deploy but your own code. The package needs no database and no
-broker; `persistence` (and the call journal) is an interface you implement when a run must outlive
-its process.
+**A swarm** is that filling in, done three times. At a glance:
 
-Pick the **swarm on Temporal + Postgres** when you run your own infrastructure (Docker, Kubernetes)
-and want workers you can add and remove while conversations go on. It is the fullest of the two:
-stdio MCP servers work, and a Helm chart, a container image and a Compose file come with it.
+| Swarm on | You run | A session is |
+| --- | --- | --- |
+| [Temporal + Postgres](swarm/README.md) | Temporal, Postgres and one container image | A Temporal workflow |
+| [Cloudflare](swarm-cloudflare/README.md) | One Worker | A Durable Object |
+| [Google Cloud](swarm-gcp/README.md) | Two Cloud Run services | A Firestore document |
 
-Pick the **swarm on Cloudflare** when you would rather run no servers: one Worker, with no
-Temporal and no Postgres. It gives up what workerd does not offer - stdio MCP servers, the `run_js`
-sandbox, worker-thread subagents and the `web_fetch` tool - see its
-[limits](swarm-cloudflare/README.md#limits-and-what-is-not-supported).
+### Temporal + Postgres
 
-More platforms are being added on the same shared API.
+Pick [the swarm on Temporal + Postgres](swarm/README.md) when you run your own infrastructure
+(Docker, Kubernetes) and want workers you can add and remove while conversations go on. It is the
+one the other two are ports of, and the only one whose image is published.
 
-## What the two swarms share
+- **What you run**: a Temporal cluster, a Postgres database and one container image
+  ([`examples/swarm`](swarm)) in its three roles - `gateway`, `worker`, `migrate`.
+- **A conversation** is a Temporal workflow per session; its state, events and journal are in
+  Postgres. **A turn** is one `agent.run` in a Temporal activity.
+- **When a worker dies mid-run**, Temporal retries the turn on another worker, which resumes the
+  run from its last checkpoint and replays the call journal.
+- **More capacity**: more replicas of the gateway and of the worker; no session affinity.
+- **Shipped as** a `Dockerfile`, `compose.yaml` and a Helm chart. MCP servers over stdio and HTTP.
+  Its integration tests run on a Postgres and a Temporal dev server.
 
-Both run the same code for everything that does not depend on the platform:
+### Cloudflare
+
+Pick [the swarm on Cloudflare](swarm-cloudflare/README.md) when you would rather run no servers:
+one Worker, with no Temporal and no Postgres.
+
+- **What you run**: nothing but the Worker ([`examples/swarm-cloudflare`](swarm-cloudflare)):
+  Durable Objects and Workflows are the platform's.
+- **A conversation** is a Durable Object per session, with its own SQLite storage. **A turn** is
+  one `agent.run` in a step of a Workflow instance.
+- **When a step dies mid-run**, the Workflow engine runs it again, and it resumes the run the same
+  way: from its last checkpoint, replaying the call journal.
+- **More capacity** is the platform's; every write of one session goes through that session's
+  object.
+- **Shipped as** `wrangler.jsonc`. Its tests run in `wrangler dev`: workerd, on your machine.
+- **It gives up** what workerd does not offer - stdio MCP servers, the `run_js` sandbox,
+  worker-thread subagents and the `web_fetch` tool: see its
+  [limits](swarm-cloudflare/README.md#limits-and-what-is-not-supported).
+
+### Google Cloud
+
+Pick [the swarm on Google Cloud](swarm-gcp/README.md) when your project is already there and you
+want the platform to keep the state and drive the work, with no cluster of your own.
+
+- **It has never run on Google Cloud.** It was built and tested on the Firestore emulator and on a
+  stand-in for Cloud Tasks that the example brings; no Terraform `plan` was ever made, and its
+  costs and performance were not measured. Its README lists
+  [what that leaves unproven](swarm-gcp/README.md#what-was-only-tested-on-emulators-and-fakes):
+  read it before a first `terraform apply`.
+- **What you run**: a gateway service and a worker service from one image on Cloud Run
+  ([`examples/swarm-gcp`](swarm-gcp)), or the same two handlers as Firebase Functions. Firestore,
+  Cloud Tasks and Cloud Scheduler are the platform's.
+- **A conversation** is a Firestore document per session, with everything of it under that
+  document; no process owns it - every change is one transaction. **A turn** is one `agent.run`
+  in the request of a Cloud Task.
+- **When a worker dies mid-run**, Cloud Tasks delivers the task again, and that attempt resumes
+  the run the same way.
+- **More capacity**: Cloud Run's instances, within `max_instances` and the turns queue's rate and
+  concurrency caps.
+- **Shipped as** a `Dockerfile`, Terraform, Cloud Run manifests and `firebase.json`. The Node core
+  runs in a container, so stdio MCP servers, the `run_js` sandbox, worker-thread subagents and
+  `web_fetch` work as in the Temporal swarm.
+- **Its [limits](swarm-gcp/README.md#limits-and-what-is-not-supported)**: one attempt of a turn is
+  one request of at most 29 minutes - a longer turn goes on in the next attempt, from the journal,
+  and a single model or tool call longer than that can never finish. An agent is made per attempt,
+  so MCP servers are connected to (a stdio one started) at every attempt.
+
+None of the three is deployed by this repository: each README's deploying section is the owner's
+commands. More platforms are being added on the same shared API.
+
+## What the three swarms share
+
+All three run the same code for everything that does not depend on the platform:
 [`swarm-shared`](swarm-shared) holds the session's logic, the ids, the answer checks, the event
 cursor and the HTTP API itself, as a fetch-style handler (`(request: Request) => Promise<Response>`).
-A client written against one swarm talks to the other without a change.
+A client written against one swarm talks to the other two without a change.
 
 - **Sessions.** A session is one conversation. `POST /sessions` starts one (with an optional first
   message), `POST /sessions/:id/messages` adds a message, `GET /sessions/:id` reads its state,
@@ -63,20 +119,21 @@ A client written against one swarm talks to the other without a change.
   `POST /sessions/:id/answers/:requestId` has brought every answer - minutes or days later.
 - **Subagents and pipelines.** `SUBAGENTS` and `PIPELINES` name static subagents and graphs of
   agents as tools of the session's agent. A call parks the turn and runs as a child of its own (a
-  child workflow on Temporal, a Workflow instance on Cloudflare) with its own event stream; its
-  outcome answers the call.
+  child workflow on Temporal, a Workflow instance on Cloudflare, tasks of its own on Google Cloud)
+  with its own event stream; its outcome answers the call.
 - **Auth.** Every route but `/healthz` and `/readyz` needs `Authorization: Bearer <token>`, one of
   `GATEWAY_TOKENS`. It is one shared secret for the whole API: put your own authentication and
   tenancy in front before serving several users.
 
 The full reference - every route, body and status code, the stream's frames, the answer checks - is
-[the HTTP API](swarm/README.md#the-http-api) of the Temporal swarm; the Cloudflare page lists its
-[two differences](swarm-cloudflare/README.md#the-http-api).
+[the HTTP API](swarm/README.md#the-http-api) of the Temporal swarm; the
+[Cloudflare](swarm-cloudflare/README.md#the-http-api) and
+[Google Cloud](swarm-gcp/README.md#the-http-api) pages list the differences of their platforms.
 
 ## Try a swarm
 
-Both need an API key of a provider the example installs (OpenAI, Anthropic, Google, or any
-OpenAI-compatible server), and both answer the same requests.
+All three need an API key of a provider the example installs (OpenAI, Anthropic, Google, or any
+OpenAI-compatible server), and all three answer the same requests.
 
 On Temporal + Postgres, with Docker and Compose v2 (the gateway on `localhost:8080`):
 
@@ -102,7 +159,23 @@ npx wrangler dev
 
 [Deploying](swarm-cloudflare/README.md#deploying) it to your account is a few `wrangler` commands.
 
-Then talk to either (port `8080` or `8787`):
+On Google Cloud, locally on emulators - no Google account, no credentials, nothing deployed. The
+Firestore emulator is a Java program, so this needs Java 21 (the gateway on `localhost:8080`, the
+worker on `localhost:8081`):
+
+```bash
+pnpm install && pnpm nx run-many -t build -p @dudko.dev/agent,swarm-shared
+cd examples/swarm-gcp
+pnpm emulator:install               # once: the Firestore emulator's jar (137 MB, checksum pinned)
+cp .env.example .env                # set GATEWAY_TOKENS and AGENT_API_KEY; never commit it
+pnpm dev                            # the emulator, the tasks stand-in, the gateway and the worker
+```
+
+Nothing is kept when it stops: the emulator holds its data in memory.
+[Deploying](swarm-gcp/README.md#deploying) it to a project is Terraform and a container image, by
+hand.
+
+Then talk to any of them (port `8080`, or `8787` for `wrangler dev`):
 
 ```bash
 TOKEN=...   # one of GATEWAY_TOKENS

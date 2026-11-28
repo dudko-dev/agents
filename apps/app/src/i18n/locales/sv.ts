@@ -11,7 +11,6 @@ const sv: Catalog = {
   'prov.anthropic': 'Claude-modeller.',
   'prov.openai': 'GPT-modeller.',
   'prov.openrouter': 'En nyckel till modeller från många företag.',
-  'prov.cloudflare': 'Workers AI-modeller via din AI Gateway.',
   'prov.deepseek': 'DeepSeek-modeller.',
   'prov.qwen': 'Qwen-modeller från Alibaba Cloud.',
   'prov.kimi': 'Kimi-modeller från Moonshot AI.',
@@ -32,14 +31,6 @@ const sv: Catalog = {
   'region.singapore': 'Internationell (Singapore)',
   'region.china': 'Kina',
   'region.beijing': 'Kina (Peking)',
-  'cf.accountId': 'Konto-id',
-  'cf.gatewayId': 'Gateway-id',
-  'cf.apiToken': 'API-token',
-  'cf.gatewayToken': 'Gateway-token (valfritt)',
-  'cf.gatewayTokenHint': 'Bara för en gateway med autentisering påslagen.',
-  'cf.note':
-    'Förfrågningar går från den här sidan direkt till Cloudflare AI Gateway. API-token behöver behörighet för Workers AI. Kontrollen skickar en enda pytteliten förfrågan.',
-  'cf.badAccount': 'Ett konto-id har 32 tecken: siffror och bokstäverna a till f.',
   'err.unauthorized':
     'Leverantören godtog inte nyckeln (401). Kontrollera att hela nyckeln kom med.',
   'err.forbidden': 'Nyckeln har inte åtkomst till detta (403). Kontrollera dess behörigheter.',
@@ -49,13 +40,11 @@ const sv: Catalog = {
     'Leverantören nekade: kontots saldo är slut ({status}). Fyll på hos leverantören och försök igen.',
   'err.contentFilter':
     'Leverantörens innehållsfilter nekade den här begäran ({status}). Formulera om den och försök igen.',
-  'err.notFound': 'Leverantören känner inte till adressen (404). Kontrollera kontot och gatewayen.',
+  'err.notFound': 'Leverantören känner inte till adressen (404).',
   'err.server': 'Leverantören svarade med ett fel ({status}). Försök igen om en stund.',
   'err.network':
     'Det gick inte att nå leverantören. Kontrollera anslutningen; ett webbläsartillägg kan också blockera förfrågan.',
   'err.offline': 'Du är offline. Anslut och försök igen.',
-  'err.cloudflare':
-    'Cloudflare svarade inte webbläsaren. Kontrollera konto-id och gateway-id, att gatewayen finns och att token får använda den.',
   'err.noModels':
     'Nyckeln fungerar, men leverantören har ingen chattmodell som kan anropa verktyg.',
   'err.badResponse': 'Leverantören svarade på ett sätt som appen inte väntade sig.',
@@ -70,14 +59,14 @@ const sv: Catalog = {
   'tiers.medium': 'Balanserad',
   'tiers.mediumHint': 'Gör det mesta av arbetet.',
   'tiers.cheap': 'Snabb',
+  'tiers.single':
+    'Chatten använder {model} till allt. De här tre gäller igen när du väljer ”Automatiskt” i chatten.',
   'tiers.cheapHint': 'Enkla steg till lägsta pris.',
   'tiers.auto': 'Automatiskt',
   'tiers.window': '{tokens} tokens kontext',
   'tiers.count': { one: '{count} lämplig modell', other: '{count} lämpliga modeller' },
   'tiers.reused':
     'Den här leverantören har färre än tre lämpliga modeller, så en modell har mer än en roll.',
-  'tiers.static':
-    'Cloudflare låter inte en webbläsare hämta modellistan, så det här är appens inbyggda lista över Workers AI-modeller som kan anropa verktyg.',
   'tiers.updated': 'Lista från {date}',
   'tiers.refresh': 'Uppdatera listan',
   'tiers.continue': 'Börja chatta',
@@ -100,6 +89,8 @@ const sv: Catalog = {
   'chat.try3': 'Hjälp mig skriva ett artigt nej till en inbjudan',
   'chat.settings': 'Inställningar',
   'chat.provider': 'Leverantör',
+  'chat.auto': 'Automatiskt',
+  'chat.allModels': 'Alla modeller…',
   'files.add': 'Lägg till filer',
   'files.downloadAll': 'Ladda ned alla (.zip)',
   'files.clear': 'Radera alla filer',
@@ -131,6 +122,7 @@ const sv: Catalog = {
   'img.refused': 'Bilden skapades inte. {reason}',
   'set.title': 'Inställningar',
   'set.back': 'Tillbaka till chatten',
+  'set.closeConfirm': 'Stänga utan att spara? Det du har skrivit i formuläret går förlorat.',
   'set.language': 'Språk',
   'set.languageAuto': 'Automatiskt: {language}',
   'set.providers': 'Leverantörer',
@@ -153,6 +145,97 @@ const sv: Catalog = {
     'Tar bort dina nycklar, chattar, modellistor och inställningar från den här webbläsaren, och appens offlinekopia. Leverantörerna sparar inget av det.',
   'set.deleteAllConfirm':
     'Radera dina nycklar, chattar, modellistor och inställningar från den här enheten? Det går inte att ångra.',
+  // ── skills and MCP servers ──
+  'set.tabApp': 'App och data',
+  'common.cancel': 'Avbryt',
+  'sk.title': 'Färdigheter',
+  'sk.lead':
+    'En färdighet är en uppsättning instruktioner för en typ av uppgift. Assistenten ser beskrivningen av varje färdighet och läser resten bara när en uppgift behöver det.',
+  'sk.dataNote':
+    'Allt i en färdighet är text. Appen kör ingenting ur den: assistenten kan läsa dess filer och kör kod bara i sin egen sandlåda, efter att ha frågat dig. En färdighet du lägger till är ditt eget ansvar.',
+  'sk.builtin': 'Inbyggda',
+  'sk.yours': 'Dina färdigheter',
+  'sk.none': 'Du har inte lagt till några färdigheter än.',
+  'sk.add': 'Lägg till en färdighet',
+  'sk.addHint':
+    'En Markdown-fil (.md), eller ett .zip- eller .skill-arkiv med en eller flera färdighetsmappar (var och en med en SKILL.md).',
+  'sk.use': 'Använd färdigheten {name}',
+  'sk.view': 'Visa',
+  'sk.delete': 'Ta bort',
+  'sk.deleteConfirm': 'Ta bort färdigheten {name} från den här enheten?',
+  'sk.files': 'Filer: {count}',
+  'sk.skipped': 'Utelämnade (inte text): {count}',
+  'sk.reviewTitle': 'Lägg till bland dina färdigheter',
+  'sk.name': 'Namn',
+  'sk.description': 'När den används',
+  'sk.save': 'Lägg till',
+  'sk.replace': 'Ersätt färdigheten du redan har med det här namnet',
+  'sk.err.type': 'Välj en .md-, .zip- eller .skill-fil.',
+  'sk.err.archive': 'Den här filen är inget ZIP-arkiv, eller så är den skadad.',
+  'sk.err.big':
+    'Arkivet är för stort: för många filer, för många byte, eller så packas det upp till långt mer än sin storlek.',
+  'sk.err.entry':
+    'Arkivet har en post som inte kan användas: en sökväg utanför arkivet, en länk eller samma namn två gånger.',
+  'sk.err.encrypted': 'Arkivet är lösenordsskyddat. Ta bort lösenordet och försök igen.',
+  'sk.err.method':
+    'Arkivet använder en komprimering som appen inte kan läsa. Spara det som en vanlig ZIP.',
+  'sk.err.noSkill': 'Ingen SKILL.md hittades i arkivet.',
+  'sk.err.frontmatter':
+    'SKILL.md måste vara text som börjar med ett namn och en beskrivning mellan ----rader.',
+  'sk.err.name':
+    'Ett namn består av små latinska bokstäver, siffror och enstaka bindestreck, upp till 64 tecken.',
+  'sk.err.description': 'En beskrivning behövs, upp till 1024 tecken.',
+  'sk.err.size': 'Färdigheten är för stor.',
+  'sk.err.builtin': 'En inbyggd färdighet har det här namnet. Välj ett annat.',
+  'sk.err.limit': 'Appen sparar inte fler färdigheter. Ta bort en först.',
+  'mcp.title': 'MCP-servrar',
+  'mcp.lead':
+    'Anslut dina egna verktygsservrar (Model Context Protocol, över HTTP). Assistenten kan då anropa deras verktyg, och det den skickar går till den servern. En server du lägger till är ditt eget ansvar.',
+  'mcp.empty': 'Inga servrar än.',
+  'mcp.add': 'Lägg till en server',
+  'mcp.url': 'Adress',
+  'mcp.name': 'Namn (valfritt)',
+  'mcp.auth': 'Auktorisering',
+  'mcp.authNone': 'Ingen',
+  'mcp.authHeaders': 'Rubriker',
+  'mcp.authOauth': 'Logga in (OAuth)',
+  'mcp.headerName': 'Rubriknamn',
+  'mcp.headerValue': 'Värde',
+  'mcp.headerAdd': 'Lägg till en rubrik',
+  'mcp.headersNote':
+    'Värdena krypteras och sparas på den här enheten, precis som dina nycklar. De skickas bara till den här servern.',
+  'mcp.oauthNote':
+    'Du skickas till serverns inloggningssida och förs tillbaka hit. Inloggningen sparas krypterad på den här enheten.',
+  'mcp.connecting': 'Ansluter…',
+  'mcp.needsAuth': 'Inloggning krävs',
+  'mcp.notConnected': 'Inte ansluten',
+  'mcp.use': 'Använd servern {name}',
+  'mcp.reconnect': 'Anslut igen',
+  'mcp.remove': 'Ta bort',
+  'mcp.removeConfirm': 'Ta bort {name} från den här enheten, med dess rubriker och inloggning?',
+  'mcp.signIn': 'Logga in',
+  'mcp.signOut': 'Logga ut',
+  'mcp.tools': 'Verktyg: {count}',
+  'mcp.readOnly': 'skrivskyddat',
+  'mcp.toolsNote': 'Ett verktyg som inte är märkt som skrivskyddat frågar dig innan det körs.',
+  'mcp.err.url':
+    'Ange en webbadress som https://example.com/mcp, utan användarnamn eller lösenord i den.',
+  'mcp.err.insecure': 'Bara https://-adresser kan användas (http:// fungerar bara för localhost).',
+  'mcp.err.duplicate': 'Den här servern finns redan i listan.',
+  'mcp.err.header':
+    'Varje rubrik behöver ett namn och ett värde på en rad. Vissa namn sätts av webbläsaren och kan inte användas.',
+  'mcp.err.limit': 'Appen sparar inte fler servrar. Ta bort en först.',
+  'mcp.err.noAnswer':
+    'Inget svar från servern. Den går inte att nå, eller så tillåter den inte förfrågningar från {origin} (dess CORS-inställningar måste tillåta den här adressen).',
+  'mcp.err.corsHeaders':
+    'Vissa förfrågningar fick inget svar. Servern, eller dess inloggningsserver, måste tillåta {origin} och förfrågningarnas rubriker i sina CORS-inställningar.',
+  'mcp.err.elsewhere': 'Servern hänvisade appen till en annan adress ({host}). Den följs inte.',
+  'mcp.err.unauthorized':
+    'Servern avvisade förfrågan ({status}). Kontrollera rubrikerna, eller välj inloggning.',
+  'mcp.err.status': 'Servern svarade med ett fel ({status}).',
+  'mcp.err.timeout': 'Servern svarade inte i tid.',
+  'mcp.err.failed': 'Det gick inte att ansluta: detta svarar inte som en MCP-server.',
+  'mcp.err.oauth': 'Inloggningen slutfördes inte. Försök igen.',
   'pwa.install': 'Installera appen',
   'pwa.installShort': 'Installera',
   'pwa.iosHint': 'Så installerar du: tryck på Dela och sedan ”Lägg till på hemskärmen”.',

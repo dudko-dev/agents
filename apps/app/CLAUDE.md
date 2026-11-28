@@ -11,10 +11,11 @@ its own.
 ## Principles
 
 - **Everything in the browser.** Each model call goes from the page straight to the provider
-  with the user's own key (Google, Anthropic, OpenAI, OpenRouter, Cloudflare AI Gateway,
-  DeepSeek, Qwen on Alibaba Cloud Model Studio, Kimi on Moonshot AI). No
-  relay, no proxy, no Worker route of any kind - do not add one. A provider that refuses browser
-  calls is said so in words (`err.cloudflare`), not routed around.
+  with the user's own key (Google, Anthropic, OpenAI, OpenRouter, DeepSeek, Qwen on Alibaba
+  Cloud Model Studio, Kimi on Moonshot AI). No relay, no proxy, no Worker route of any kind - do
+  not add one. A provider that refuses browser calls is not offered, and never routed around
+  (Cloudflare Workers AI / AI Gateway was removed on 2026-11-28: neither endpoint answers a
+  browser's preflight; `REMOVED_PROVIDERS`, below).
 - **Keys at rest are the core's vault only**: `VaultCredentialStore` (AES-GCM, non-extractable
   key, IndexedDB). Never in `localStorage`, `sessionStorage`, a cache, a URL or a log.
   `e2e/app.spec.ts` ("the key at rest") scans every store; `tests/listing.test.ts` and
@@ -41,7 +42,9 @@ its own.
   mode, so `generate_image` is not asked under "Ask always" and runs under "Read only" too (the
   core has no per-mode rule: a proposal). Do not weaken the default, and do not add a name or a
   glob to the rules: `tests/consent.test.ts` pins the list and that `run_js` / `fs_write` /
-  `fs_delete` / any `server__tool` still ask.
+  `fs_delete` / any `server__tool` still ask. An MCP tool goes by the mode like any other (a
+  server's `readOnlyHint` is what makes one run without a card under `ask-writes`): MCP tools
+  are never added to the rules.
 - **Files are data, and stay on the device.** The workspace is the core's `VirtualFileSystem`
   in a database of its own (`STORAGE.files`). PDF → Markdown and raster → SVG run in Web Workers
   in the browser (`@dudko.dev/pdf-to-md-core`, `@dudko.dev/vectorize-core`: Rust compiled to
@@ -59,15 +62,26 @@ its own.
 - `src/main.tsx` — boot: settings, locale detection, catalog, `<html lang>`, the root
   `ErrorBoundary` ("Reload" / "Reset this chat": never a blank page), SW registration (production
   only). `src/App.tsx` — screens (start → connect → tiers → chat, settings), the chat provider
-  (`roles.chat`); the chat itself is `ui/ChatRoute.tsx`, a lazy chunk (core, `ai`, zod, the React
+  (`roles.chat`). `src/nav.ts` — the screens as history entries (`Screen`, `entryOf`: a state read
+  back from the browser is checked): `home` is the chat (or the start screen with no provider),
+  every screen above it is one entry deeper, so the browser's Back is the Back button; Close and
+  Esc go back that many entries at once (`useScreen` in `App.tsx`), asking first when a form
+  holds typed text (`hasUnsavedInput`). `ui/ScreenHead.tsx` is the sticky header of those screens
+  (Back, title, Close - Close only when a provider is connected); `e2e/settings-close.spec.ts`; the chat itself is `ui/ChatRoute.tsx`, a lazy chunk (core, `ai`, zod, the React
   package's chat) loaded after onboarding and precached.
 - `src/storage.ts` — the namespace (see above), incl. the `files` database (the workspace; its
   own, so clearing files never touches keys), the not-yet-opened `knowledge` database, and
   `DATABASES` ("delete everything").
 - `src/files/` — `workspace` (`Workspace`: the core's `VirtualFileSystem` on `STORAGE.files`, plus
-  `onWriteFailure` - a write that failed is said in the chat - and `writeOwn`), `names`
+  `onWriteFailure` - a write that failed is said in the chat -, `place`: a NEW file of the
+  person's never replaces another - a free name beside it, or the very file when the bytes are
+  the same -, and `forComposer`: the view the composer writes attachments through, which places
+  them and notes where one landed under another name), `moves` (`applyMoves`: the message that
+  goes names its attachments where they are - the composer tells the model the path it ASKED
+  for; `tests/collisions.test.ts`), `names`
   (`safeFileName`, `workspacePath`, `outputPath`: a name is one segment, a model's path cannot
-  leave the workspace, an output has the extension of what was made), `limits`, `errors` (the size
+  leave the workspace, an output has the extension of what was made; `freeName`: `report-2.pdf`),
+  `limits`, `errors` (the size
   cap / the browser's quota as catalog sentences), `attach` (the composer's `convertFile`: a PDF
   becomes Markdown and is HELD IN MEMORY, `HeldAttachments`; `keepSentAttachments` writes the
   original - and a long document's whole text - when the message is SENT: the composer's own
@@ -77,11 +91,11 @@ its own.
   deflate by the browser's `CompressionStream` or stored, UTF-8 names; `zipEntryName` refuses
   `..`, absolute paths, backslashes, a name twice; caps in `ZIP_LIMITS`) and `export`
   (`zipWorkspace`: "Download all (.zip)" - refused before a byte is read when the files are
-  over the cap, one file at a time, the page gets a turn between two).
+  over the cap, one file at a time, the page gets a turn between two; names that differ only by
+  case are made different in the archive).
 - `src/providers/` — one module per provider (`google.ts`, `anthropic.ts`, `openai.ts`,
-  `openrouter.ts`, `cloudflare.ts`, `deepseek.ts`, `qwen.ts`, `kimi.ts`), each a `ProviderDef`
-  (`def.ts`: fields, `list`, `chat`, `classify`, `isChat`, `isUnavailable`, `explain`, how an
-  unanswered request is said; later phases add their factories there); `registry.ts` is a record
+  `openrouter.ts`, `deepseek.ts`, `qwen.ts`, `kimi.ts`), each a `ProviderDef`
+  (`def.ts`: fields, `list`, `chat`, `classify`, `isChat`, `isUnavailable`, `explain`; later phases add their factories there); `registry.ts` is a record
   of them - nothing else branches on a provider's name. A region (Qwen, Kimi) is a non-secret
   field of the credential, a `<select>` in the key form (`regionField`), and becomes a host only
   through `regionBaseUrl` - a value that is not one of the provider's is `invalid-credential`,
@@ -96,16 +110,18 @@ its own.
   (`qwenRequestBody`: Model Studio's JSON mode needs the word "JSON" in the messages). `list/*.ts` — each provider's listing with its zod schema (`list/common.ts`: a model that
   does not fit is dropped, a page that does not fit is `bad-response`), lazy chunks. `http.ts` —
   `providerFetch` (`redirect: 'error'` on every provider call, the SDKs' too) and the listings'
-  size cap. `cloudflare.ts` checks account and gateway ids where the URL is made. `errors.ts`,
+  size cap. `errors.ts`,
   `user-error.ts` (`toUserError`: every error of a key check or a run as a catalog sentence - never
   the provider's text; `providerMarker` is what a run's error may contain), `unavailable.ts`
   ("this model is not available to this key"; `tests/unavailable.test.ts` + mutation checks),
-  `cloudflare-models.ts`, `types.ts`.
+  `types.ts` (`PROVIDER_IDS`; `REMOVED_PROVIDERS`: what an install still holds of a provider
+  the app no longer offers - its vault entry, model list, roles and model choice - is removed
+  when the app opens: `forgetRemovedProviders` in `state/vault.ts`, `migrateSettings`;
+  `e2e/removed-provider.spec.ts`).
 - `src/models/image.ts` — the image role: `pickImageModel` (pure, from the listing:
   `ProviderDef.image.rank`, the person's choice on top), `resolveImageProvider`, `readsImages`.
   A provider makes images only where its AI SDK package has an image model (`ProviderDef.image`:
-  Google - the Gemini image models -, OpenAI, OpenRouter; not Anthropic, not Cloudflare's
-  gateway). `watchImageModel` (`models/watch.ts`): a refusal is reported with a marker and
+  Google - the Gemini image models -, OpenAI, OpenRouter; not Anthropic). `watchImageModel` (`models/watch.ts`): a refusal is reported with a marker and
   rethrown - one request, no retry, no other model.
 - `src/models/` — `families` (the family tables as one dated `FAMILY_DATA`; `tests/families.test.ts`
   fails when a fixture's newest model is in no family - update the data, or list it under
@@ -116,6 +132,12 @@ its own.
   `useModels` via `useSyncExternalStore` - Settings' re-check is the picks everywhere), `watch`
   (every built model is wrapped: "unavailable" → `ModelUnavailableError`, any other provider error
   → the same `APICallError` with the marker in place of the provider's text, retryability kept).
+- `src/models/quick.ts` — the composer's model menu: Auto (the tiers) or ONE model in all three
+  roles (`effectivePicks`: `distinct` 1, so no executor tiers and no escalation; a model that
+  left the listing falls back to Auto), `quickModels` (the picks, then the rest newest first,
+  `QUICK_LIMIT`). The choice is `settings.chatModel` (per provider, global to chats; settings
+  version 2; version 3 drops a removed provider). The package's menu is one flat list with one checked row and no arrow keys: the
+  providers, Auto, the models and "All models…" share it, told apart by an id prefix (`QUICK`).
 - `src/state/` — `vault` (the core's `IndexedDBVault`: connected providers by their refs, nothing
   decrypted; a credential is decrypted at use and never held in React state - an e2e test walks
   the fiber tree for the key), `credentials` (refs `app:<provider>`, fields as JSON), `settings`
@@ -141,7 +163,38 @@ its own.
   the header becomes checked column names, cells are bound parameters, rows / columns / characters
   bounded, all or nothing). Security boundary: every guard has a test in `tests/sql.test.ts` /
   `tests/sql-load.test.ts` and a mutation check.
-- `src/skills/` — built-in skills (`run-js/SKILL.md`, `sql/SKILL.md`, `files/SKILL.md`).
+- `src/skills/` — built-in skills (`run-js/SKILL.md`, `sql/SKILL.md`, `files/SKILL.md`), and the
+  person's own: `import` (a `.md`, a `.zip` or Anthropic's `.skill` into drafts: frontmatter by
+  the core's parser, then `checkSkill` - name, description, sizes; everything of a skill is TEXT,
+  a nested archive or a binary file is left out and counted; two skills of one archive under one
+  name are refused), `store` (`SkillsStore`: the core's `VirtualFileSystem` on `STORAGE.skills`,
+  `/<name>/SKILL.md` + files; a built-in's name is refused, a taken name needs `replace`; other
+  tabs' changes through the core's `onStorageChange`), `activeSkills` (what the agent gets: both
+  kinds minus `settings.skillsOff`). NOTHING of a skill is executed by the app: say so wherever
+  a skill is shown. Guards: `tests/skills.test.ts`, each with a mutation check. The core's
+  `learning` (the agent's own lessons) is not switched on.
+- `src/files/unzip.ts` — the ZIP reader of our own (central directory +
+  `DecompressionStream('deflate-raw')`). A security boundary: every refusal (names, links,
+  encrypted, method, duplicates, caps counted while inflating, the ratio, overlapping entries,
+  size / CRC mismatch) has a test in `tests/unzip.test.ts` and a mutation check; nothing in an
+  archive is opened as an archive.
+- `src/mcp/` — the person's MCP servers. `servers` (pure: `checkServerUrl` - https, or http on
+  loopback only; no userinfo -, names that can start a tool name and never hold `__`, header
+  names / values, `parseRecords`: the stored list is checked AGAIN when read), `records` (the
+  list in `localStorage`: no secret in it), `oauth-return` (the only MCP code in the first
+  script: an OAuth answer is taken out of the address before anything else runs, and only for a
+  sign-in the app started minutes ago), `fetch` (`createServerFetch`: every request of a
+  connection - to that server's origin, with OAuth also its authorization server over https;
+  redirects refused; `connectProblem`: a failure as a catalog sentence, never "Failed to
+  fetch"), `manager` (the ONE module that imports the core's `./mcp`: a singleton owning the
+  list, one connection per server, header values written to and read from the vault only, OAuth
+  through the core's `BrowserOAuthProvider` on `VaultOAuthStorage`), `use-mcp` (loads the
+  manager's chunk only when there is a server or the MCP settings are open). MCP skills,
+  elicitation and MCP Apps are OFF (nothing declared to a server): each needs its strings in
+  every locale, Apps a sandbox origin. Guards: `tests/mcp.test.ts` (incl. the source scans: who
+  may call `fetch`, who imports the connector, where a header's value goes) + mutation checks;
+  `e2e/mcp.spec.ts` runs against real servers on loopback (`@dudko.dev/test-servers`, loaded by
+  name in `e2e/servers.ts` so the app's typecheck does not walk into its sources).
 - `src/pwa/` — `manifest`, `sw-core` (pure: pages are never stored at run time - an OAuth
   callback's query must not reach Cache Storage - offline they get the shell; `/assets/` kept only
   as script / style / wasm / font / image; answers only from the app's own `agent-app-shell-*`
@@ -185,10 +238,21 @@ pnpm nx typecheck app && pnpm nx format:check app
 
 - Prettier as the root (`src/**/*.{ts,tsx,css}`, `tests`, `e2e`, the configs).
 - Imports with `.ts` / `.tsx` extensions (Vite and Node's type stripping both read them).
+- Settings is tabs (`SETTINGS_TABS`: Providers, Models, Images, Skills, MCP servers, App and
+  data); Skills and MCP are lazy chunks, precached (the MCP connector is not: ~70 KB gzipped,
+  fetched on demand). In Settings every control is at least 40 px tall.
+- Prettier is run on `.ts` / `.tsx` / `.css` only (the package's `format` script): `prettier
+  --write src` would also rewrite the built-in `SKILL.md` files and the JSON fixtures.
 - A new provider: `PROVIDER_IDS` (`types.ts`), its module `providers/<id>.ts` (a `ProviderDef`) and
   `list/<id>.ts` (zod schema + listing) with a fixture and tests, an entry in `PROVIDERS`, its family
-  data in `FAMILY_DATA`, its host in the CSP's `connect-src` (`apps/site/public/_headers`), its
+  data in `FAMILY_DATA`, an `https:` host (the CSP's `connect-src` allows any), its
   catalog strings in every locale, and an e2e route in `e2e/providers.ts`.
+- `connect-src` of `/app/*` is `'self' https: http://localhost:* http://127.0.0.1:*` since the
+  MCP phase (a person's server is any host; the header is static). Nothing else in the policy
+  may widen. What keeps the page from an arbitrary host is the CODE: `fetch` is called in
+  `providers/http.ts` and `mcp/fetch.ts` only (`tests/mcp.test.ts` scans for it, and for
+  XMLHttpRequest / WebSocket / EventSource / sendBeacon), `web_fetch` stays off, `run_js` has no
+  network. A new place that makes a request is a change to that test, with the reason.
 - The CSP for `/app/*` is in `apps/site/public/_headers`; a change to it, or anything new the app
   loads, is proved by `test:e2e:site` (zero violations of the APP: `e2e/test.ts` tells them from
   what the sandboxed preview refused a page, by the document - `about:srcdoc` is the preview's).

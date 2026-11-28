@@ -1,8 +1,11 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ToolApprovalMode } from '@dudko.dev/agent-web'
 import { useI18n } from './i18n/react.tsx'
 import { resolveImageProvider } from './models/image.ts'
+import { effectivePicks } from './models/quick.ts'
 import { useModels } from './models/store.ts'
+import { HOME, entryOf, hasUnsavedInput, type Entry, type Screen } from './nav.ts'
+import { PROVIDERS } from './providers/registry.ts'
 import type { Credential, ProviderId } from './providers/types.ts'
 import { useInstall } from './pwa/use-install.ts'
 import { useUpdate } from './pwa/use-update.ts'
@@ -12,7 +15,8 @@ import { deleteEverything } from './state/wipe.ts'
 import { KeyForm } from './ui/KeyForm.tsx'
 import { Mark } from './ui/Mark.tsx'
 import { OnboardingIntro, Page, ProviderPicker } from './ui/Onboarding.tsx'
-import { SettingsScreen } from './ui/Settings.tsx'
+import { ScreenHead } from './ui/ScreenHead.tsx'
+import { SettingsScreen, type SettingsTab } from './ui/Settings.tsx'
 import { TiersScreen } from './ui/TiersScreen.tsx'
 import { useOnline } from './ui/use-online.ts'
 
@@ -25,34 +29,61 @@ const Splash = () => (
   </div>
 )
 
-type Screen =
-  | { name: 'start' }
-  | { name: 'connect'; provider: ProviderId; from: 'start' | 'settings' }
-  | { name: 'tiers'; provider: ProviderId }
-  | { name: 'chat' }
-  | { name: 'settings' }
-
-/** The screen in the browser's history, so Back goes back. */
-const useScreen = (initial: Screen) => {
-  const [screen, setScreen] = useState<Screen>(initial)
+/**
+ * The screen, kept in the browser's history: one entry per level above the chat, so the
+ * browser's Back goes one level up exactly as the Back button does, and never out of the app
+ * from a screen the app opened. `open` adds a level (or replaces the one shown), `back` leaves
+ * one, `close` leaves them all - by going back that many entries, so none is left behind it.
+ */
+const useScreen = () => {
+  const [entry, setEntry] = useState<Entry>({ screen: HOME, depth: 0 })
+  const at = useRef(entry)
+  const show = useCallback((next: Entry) => {
+    at.current = next
+    setEntry(next)
+  }, [])
   useEffect(() => {
     const onPop = (e: PopStateEvent) => {
-      const s = (e.state as { screen?: Screen } | null)?.screen
-      if (s) setScreen(s)
+      const next = entryOf(e.state)
+      if (next) show(next)
     }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
-  }, [])
-  const go = useCallback((next: Screen, replace = false) => {
-    const url = window.location.pathname
-    if (replace) window.history.replaceState({ screen: next }, '', url)
-    else window.history.pushState({ screen: next }, '', url)
-    setScreen(next)
-  }, [])
-  return { screen, go }
+  }, [show])
+  const open = useCallback(
+    (screen: Screen, replace = false) => {
+      const next = { screen, depth: at.current.depth + (replace ? 0 : 1) }
+      window.history[replace ? 'replaceState' : 'pushState'](next, '', window.location.pathname)
+      show(next)
+    },
+    [show],
+  )
+  /** The entry the page was loaded on (a reload keeps its place in the history) becomes `home`. */
+  const start = useCallback(() => {
+    const next = { screen: HOME, depth: entryOf(window.history.state)?.depth ?? 0 }
+    window.history.replaceState(next, '', window.location.pathname)
+    show(next)
+  }, [show])
+  const back = useCallback(() => {
+    if (at.current.depth > 0) window.history.back()
+    else open(HOME, true)
+  }, [open])
+  const close = useCallback(() => {
+    if (at.current.depth > 0) window.history.go(-at.current.depth)
+    else open(HOME, true)
+  }, [open])
+  return { screen: entry.screen, open, start, back, close }
 }
 
-export const App = () => {
+/** The message field of the chat (the React package's composer). */
+const COMPOSER = '.awr-composer2__input'
+
+export const App = ({
+  openMcp = false,
+}: {
+  /** A sign-in to an MCP server has just come back: open Settings on its servers. */
+  openMcp?: boolean
+}) => {
   const { t } = useI18n()
   const connections = useConnections()
   const install = useInstall()
@@ -73,7 +104,9 @@ export const App = () => {
     (approvalMode: ToolApprovalMode) => update({ approvalMode }),
     [update],
   )
-  const { screen, go } = useScreen({ name: 'start' })
+  const { screen, open, start, back, close } = useScreen()
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>(openMcp ? 'mcp' : 'providers')
+  const setSkillsOff = useCallback((skillsOff: string[]) => update({ skillsOff }), [update])
 
   const { connected } = connections
   // The provider that answers in the chat: the user's choice while it is connected, else the first.
@@ -85,10 +118,25 @@ export const App = () => {
   useEffect(() => {
     if (!connections.loaded || started) return
     setStarted(true)
-    go(connected.length ? { name: 'chat' } : { name: 'start' }, true)
-  }, [connections.loaded, started, connected.length, go])
+    start()
+    if (openMcp) open({ name: 'settings' })
+  }, [connections.loaded, started, start, open, openMcp])
 
   const operatorModels = useModels(operator)
+  // What answers in the chat: the three tiers (Auto), or the one model chosen in the composer.
+  const chosenModel = operator ? settings.chatModel[operator] : undefined
+  const answering = useMemo(
+    () => effectivePicks(operatorModels.picks, operatorModels.eligible, chosenModel),
+    [operatorModels.picks, operatorModels.eligible, chosenModel],
+  )
+  const setChatModel = useCallback(
+    (id: string | undefined) => {
+      if (!operator) return
+      const { [operator]: _drop, ...rest } = readSettings().chatModel
+      update({ chatModel: id ? { ...rest, [operator]: id } : rest })
+    },
+    [operator, update],
+  )
   // Who makes images (Settings: Images), and with which model of its listing.
   const imageProvider = resolveImageProvider({
     enabled: settings.imageGeneration,
@@ -124,8 +172,55 @@ export const App = () => {
   const connect = async (provider: ProviderId, credential: Credential) => {
     await connections.connect(provider, credential)
     if (!operator) setChatProvider(provider)
-    go({ name: 'tiers', provider })
+    // In the key form's place: Back from the models does not show a form that is done.
+    open({ name: 'tiers', provider }, true)
   }
+
+  // Close: straight to the chat from any depth - offered whenever there is a chat (a provider is
+  // connected). Text typed into a form and not saved (a key, a server's address) is not dropped
+  // silently: Close and Esc ask once.
+  const canClose = Boolean(operator) && screen.name !== 'home'
+  const focusComposer = useRef(false)
+  const leave = useCallback(() => {
+    if (hasUnsavedInput(document) && !window.confirm(t('set.closeConfirm'))) return
+    focusComposer.current = true
+    close()
+  }, [close, t])
+  // Back in the chat after Close: the focus goes to the message field, once it is there.
+  const inChat = screen.name === 'home' && Boolean(operator)
+  useEffect(() => {
+    if (!inChat || !focusComposer.current) return
+    let frames = 0
+    let frame = requestAnimationFrame(function look() {
+      const field = document.querySelector<HTMLElement>(COMPOSER)
+      if (field) {
+        focusComposer.current = false
+        field.focus()
+      } else if (frames++ < 600) frame = requestAnimationFrame(look)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [inChat])
+  // Esc closes like Close - unless something of the screen is open and takes Esc itself (a
+  // dialog, a menu, a choice list), or another handler already used the key.
+  useEffect(() => {
+    if (!canClose) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing) return
+      if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return
+      if (e.target instanceof HTMLSelectElement) return
+      if (
+        document.querySelector('dialog[open], [role="dialog"], [role="menu"], [aria-modal="true"]')
+      )
+        return
+      e.preventDefault()
+      leave()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [canClose, leave])
+  const head = (title: string) => (
+    <ScreenHead title={title} onBack={back} onClose={canClose ? leave : undefined} />
+  )
 
   const banner = (
     <>
@@ -149,11 +244,13 @@ export const App = () => {
 
   if (screen.name === 'connect') {
     return (
-      <Page install={install}>
+      <Page
+        install={install}
+        head={head(t('key.title', { provider: PROVIDERS[screen.provider].label }))}
+      >
         {banner}
         <KeyForm
           provider={screen.provider}
-          onBack={() => window.history.back()}
           onConnect={(credential) => connect(screen.provider, credential)}
         />
       </Page>
@@ -163,7 +260,7 @@ export const App = () => {
   if (screen.name === 'tiers') {
     const m = viewedModels
     return (
-      <Page install={install} wide>
+      <Page install={install} wide head={head(t('tiers.title'))}>
         {banner}
         {m.record && m.picks ? (
           <TiersScreen
@@ -176,7 +273,7 @@ export const App = () => {
             onRefresh={() => void m.refresh()}
             refreshing={m.refreshing}
             error={m.error}
-            onContinue={() => go({ name: 'chat' })}
+            onContinue={leave}
           />
         ) : (
           <Splash />
@@ -187,18 +284,22 @@ export const App = () => {
 
   if (screen.name === 'settings') {
     return (
-      <Page install={install} wide language={false}>
+      <Page install={install} wide head={head(t('set.title'))}>
         {banner}
         <SettingsScreen
+          tab={settingsTab}
+          onTab={setSettingsTab}
+          skillsOff={settings.skillsOff}
+          onSkillsOff={setSkillsOff}
+          chatModels={settings.chatModel}
           connected={connected}
           operator={operator}
           imageProvider={imageProvider}
           onImageProvider={setImageProvider}
           install={install}
-          onBack={() => go({ name: connected.length ? 'chat' : 'start' })}
           onUse={setChatProvider}
-          onConnect={(id) => go({ name: 'connect', provider: id, from: 'settings' })}
-          onModels={(id) => go({ name: 'tiers', provider: id })}
+          onConnect={(id) => open({ name: 'connect', provider: id })}
+          onModels={(id) => open({ name: 'tiers', provider: id })}
           onRecheck={connections.recheck}
           onRemove={connections.remove}
           onDeleteEverything={deleteEverything}
@@ -207,20 +308,25 @@ export const App = () => {
     )
   }
 
-  if (screen.name === 'chat' && operator) {
+  if (operator) {
     return (
       <Suspense fallback={<Splash />}>
         <ChatRoute
           operator={operator}
           connected={connected}
           credentialVersion={connections.versions[operator] ?? 0}
-          picks={operatorModels.picks}
+          picks={answering.picks}
+          autoPicks={operatorModels.picks}
+          eligible={operatorModels.eligible}
+          chatModel={answering.single?.id}
+          onChatModel={setChatModel}
           image={image}
+          skillsOff={settings.skillsOff}
           approvalMode={settings.approvalMode}
           onApprovalMode={setApprovalMode}
           onOperator={setChatProvider}
-          onSettings={() => go({ name: 'settings' })}
-          onModels={() => go({ name: 'tiers', provider: operator })}
+          onSettings={() => open({ name: 'settings' })}
+          onModels={() => open({ name: 'tiers', provider: operator })}
           onRunning={setRunning}
           install={install}
           banner={banner}
@@ -235,7 +341,7 @@ export const App = () => {
       <OnboardingIntro />
       <ProviderPicker
         connected={connected}
-        onPick={(provider) => go({ name: 'connect', provider, from: 'start' })}
+        onPick={(provider) => open({ name: 'connect', provider })}
       />
       <p className="muted small">{t('onb.more')}</p>
     </Page>

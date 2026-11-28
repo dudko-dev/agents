@@ -142,16 +142,18 @@ describe('inline, more', () => {
 })
 
 describe('time', () => {
-  // 256 KB lines that made a backtracking parser quadratic (seconds to minutes per parse). The
-  // parse must stay linear: under 200 ms on an idle machine (30-90 ms measured), and never more
-  // than 8 times plain text of the same size - so a busy CI machine slows both alike, while a
-  // quadratic parser fails by orders of magnitude either way.
+  // Lines that made a backtracking parser quadratic (seconds to minutes per parse at 256 KB). The
+  // parse must stay linear. Milliseconds say little on a shared CI machine (a 30-90 ms parse was
+  // once measured at 247 ms there), so the test reads the GROWTH: four times the text may take
+  // about four times as long - a quadratic parser takes sixteen. Under 200 ms passes outright,
+  // which is where noise is larger than the measurement.
   const size = 256 * 1024
-  const line = (unit: string) => unit.repeat(Math.ceil(size / unit.length)).slice(0, size)
+  const line = (unit: string, length: number) =>
+    unit.repeat(Math.ceil(length / unit.length)).slice(0, length)
   const best = (text: string) => {
     parseMarkdown(text) // warm
     let ms = Infinity
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 5; i++) {
       const started = performance.now()
       parseMarkdown(text)
       ms = Math.min(ms, performance.now() - started)
@@ -172,13 +174,19 @@ describe('time', () => {
     '**a\n',
   ]) {
     test(`256 KB of ${JSON.stringify(unit)}: linear`, () => {
-      const plain = best(line('plain text '))
-      const ms = best(line(unit))
-      const limit = Math.max(200, 8 * plain)
-      assert.ok(
-        ms < limit,
-        `${ms.toFixed(1)} ms (plain text: ${plain.toFixed(1)} ms, limit ${limit.toFixed(0)} ms)`,
-      )
+      // Noise on a busy machine only ever makes a measurement LONGER, so the smallest ratio over
+      // a few rounds is the honest one: a linear parser gets under the bound in some round, a
+      // quadratic one (16 times, and seconds per parse) in none.
+      let ratio = Infinity
+      let last = ''
+      for (let round = 0; round < 4 && ratio >= 10; round++) {
+        const ms = best(line(unit, size))
+        if (ms < 200) return
+        const quarter = best(line(unit, size / 4))
+        ratio = Math.min(ratio, ms / quarter)
+        last = `${ms.toFixed(1)} ms for 256 KB, ${quarter.toFixed(1)} ms for 64 KB`
+      }
+      assert.ok(ratio < 10, `${last}: ${ratio.toFixed(1)} times for 4 times the text, at best`)
     })
   }
 })

@@ -13,7 +13,6 @@ export const anthropic: ProviderDef = {
   keyUrl: 'https://console.anthropic.com/settings/keys',
   fields: apiKeyField('sk-ant-…'),
   capabilities: CHAT_ONLY,
-  unreachable: 'network',
   list: async (credential, fetchImpl, now) =>
     (await import('./list/anthropic.ts')).listAnthropic(credential, fetchImpl, now),
   chat: async (modelId, credential) => {

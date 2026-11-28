@@ -28,6 +28,7 @@ const STORES = [
   /new\s+VirtualFileSystem\s*\(([^)]*)\)/g,
   // The app's own subclass of it (src/files/workspace.ts).
   /new\s+Workspace\s*\(([^)]*)\)/g,
+  /new\s+VaultOAuthStorage\s*\(([^)]*)\)/g,
   /new\s+ChatHistoryStore\s*\(([^)]*)\)/g,
   /useCredentials\s*\(([^)]*)\)/g,
   /indexedDB\.open\s*\(([^,)]*)/g,
@@ -88,6 +89,7 @@ test('the files and knowledge databases are named apart from the keys, and "dele
     STORAGE.models,
     STORAGE.files,
     STORAGE.knowledge,
+    STORAGE.skills,
   ])
     assert.ok((DATABASES as readonly string[]).includes(name), name)
 })

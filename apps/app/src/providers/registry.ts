@@ -1,6 +1,5 @@
 import type { LanguageModel } from 'ai'
 import { anthropic } from './anthropic.ts'
-import { cloudflare } from './cloudflare.ts'
 import { deepseek } from './deepseek.ts'
 import type { ProviderDef } from './def.ts'
 import { google } from './google.ts'
@@ -12,7 +11,6 @@ import { qwen } from './qwen.ts'
 import type { Credential, Listing, ProviderId } from './types.ts'
 
 export type { ProviderDef } from './def.ts'
-export { isCloudflareAccountId, isCloudflareGatewayId } from './cloudflare.ts'
 
 /** Every provider, by id: one module each (`providers/<id>.ts`). */
 export const PROVIDERS: Record<ProviderId, ProviderDef> = {
@@ -20,7 +18,6 @@ export const PROVIDERS: Record<ProviderId, ProviderDef> = {
   anthropic,
   openai,
   openrouter,
-  cloudflare,
   deepseek,
   qwen,
   kimi,
@@ -32,7 +29,6 @@ export const PROVIDER_ORDER: ProviderId[] = [
   'anthropic',
   'openai',
   'openrouter',
-  'cloudflare',
   'deepseek',
   'qwen',
   'kimi',

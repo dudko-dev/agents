@@ -40,7 +40,7 @@ const model = (id: string, extra: Partial<ModelInfo> = {}): ModelInfo => ({
 })
 
 describe('which providers make images', () => {
-  test('where the AI SDK package has an image model: Google, OpenAI, OpenRouter - not Anthropic, not Cloudflare', () => {
+  test('where the AI SDK package has an image model: Google, OpenAI, OpenRouter - not Anthropic', () => {
     assert.deepEqual(PROVIDER_IDS.filter(canMakeImages), ['google', 'openai', 'openrouter'])
     for (const id of PROVIDER_IDS)
       assert.equal(
@@ -64,7 +64,7 @@ describe('which providers make images', () => {
     assert.equal(of({ chosen: 'openrouter' }), 'openai', 'a choice that is not connected')
     assert.equal(of({ chosen: 'anthropic' }), 'openai', 'a choice that cannot')
     assert.equal(of({ enabled: false, chosen: 'google' }), undefined)
-    assert.equal(of({ connected: ['anthropic', 'cloudflare'] }), undefined)
+    assert.equal(of({ connected: ['anthropic', 'deepseek'] }), undefined)
   })
 })
 
@@ -145,7 +145,6 @@ describe('the image model, from the listing', () => {
   test('no image model in the listing, or a provider that makes none: nothing', () => {
     assert.equal(pickImageModel('google', [model('gemini-3.8-flash')]), undefined)
     assert.equal(pickImageModel('anthropic', [model('claude-image-9')]), undefined)
-    assert.equal(pickImageModel('cloudflare', [model('@cf/flux-1-schnell')]), undefined)
   })
   test('an image model is never a chat model of a tier', () => {
     for (const [id, models] of [

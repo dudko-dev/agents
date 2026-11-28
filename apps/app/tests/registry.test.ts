@@ -83,30 +83,6 @@ describe('the model builders', () => {
     assert.equal(or.headers.authorization, 'Bearer sk-or-test')
   })
 
-  test('Cloudflare: straight to AI Gateway (no relay), workers-ai/ model ids, the gateway token when given', async () => {
-    const account = '0123456789abcdef0123456789abcdef'
-    const seen = await firstCall('cloudflare', '@cf/zai-org/glm-5.3', {
-      accountId: account,
-      gatewayId: 'my-gw',
-      apiToken: 'cf-token',
-      gatewayToken: 'gw-token',
-    })
-    assert.equal(
-      seen.url,
-      `https://gateway.ai.cloudflare.com/v1/${account}/my-gw/compat/chat/completions`,
-    )
-    assert.equal(seen.headers.authorization, 'Bearer cf-token')
-    assert.equal(seen.headers['cf-aig-authorization'], 'Bearer gw-token')
-    assert.equal(seen.body.model, 'workers-ai/@cf/zai-org/glm-5.3')
-    const open = await firstCall('cloudflare', '@cf/zai-org/glm-5.3', {
-      accountId: account,
-      gatewayId: '',
-      apiToken: 'cf-token',
-    })
-    assert.match(open.url, /\/v1\/0123456789abcdef0123456789abcdef\/default\/compat\//)
-    assert.equal(open.headers['cf-aig-authorization'], undefined)
-  })
-
   test('DeepSeek: a Bearer key to api.deepseek.com', async () => {
     const seen = await firstCall('deepseek', 'deepseek-flash', { apiKey: 'sk-ds-test' })
     assert.equal(seen.url, 'https://api.deepseek.com/chat/completions')

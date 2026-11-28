@@ -112,6 +112,7 @@ export const keepSentAttachments = (files: Workspace, held: HeldAttachments): ((
     ]
     for (const [to, what, mimeType] of writes) {
       // A failure is reported by the workspace itself; the other file is still tried.
-      await files.write(to, what, { mimeType }).catch(() => {})
+      // Placed, like the attachment itself: never over another message's file.
+      await files.placeAttachment(to, what, { mimeType }).catch(() => {})
     }
   })

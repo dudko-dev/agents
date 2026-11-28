@@ -27,8 +27,6 @@ export interface Classified {
   date: number
   /** Order among the families of one tier: lower first (OpenAI's o-series after GPT). */
   priority: number
-  /** Cloudflare: how capable the family is, 0-100 (see `cloudflareClass`). */
-  strength?: number
 }
 
 /** A family table's answer for one id. */
@@ -97,31 +95,6 @@ export const FAMILY_DATA = {
       small: ['cheap', 'Mistral Small'],
     },
   } as Record<string, Record<string, [Tier, string]>>,
-  cloudflare: {
-    /**
-     * How capable a Workers AI family is, 0-100, from what Cloudflare and the vendors publish
-     * (size, class, price). A family not here is judged by the parameter count in its name.
-     * 80 and up is smart, 55-79 balanced, 40-54 fast; below 40 too weak to drive an agent's step.
-     */
-    strength: [
-      [/\/glm-\d+(?:\.\d+)?$/, 90, 'GLM'],
-      [/\/deepseek-v[\d.]+-pro/, 88, 'DeepSeek Pro'],
-      [/\/kimi-k\d/, 85, 'Kimi'],
-      [/\/qwen\d(?:\.\d+)?-\d+b$/, 75, 'Qwen'],
-      [/\/deepseek-v[\d.]+-flash/, 72, 'DeepSeek Flash'],
-      [/\/gpt-oss-120b$/, 68, 'GPT-OSS 120B'],
-      [/\/inkling-\d+-small$/, 66, 'Inkling'],
-      [/\/nemotron/, 62, 'Nemotron'],
-      [/\/llama-4-scout/, 58, 'Llama 4 Scout'],
-      [/\/llama-3\.3-70b/, 55, 'Llama 3.3 70B'],
-      [/\/mistral-small/, 50, 'Mistral Small'],
-      [/\/gemma-4/, 50, 'Gemma 4'],
-      [/\/glm-[\d.]+-flash$/, 45, 'GLM Flash'],
-      [/\/gpt-oss-20b$/, 42, 'GPT-OSS 20B'],
-      [/\/apertus/, 25, 'Apertus'],
-      [/\/granite-.*-micro/, 15, 'Granite Micro'],
-    ] as [RegExp, number, string][],
-  },
   /**
    * DeepSeek's own API (api-docs.deepseek.com, "Models & Pricing", 2026-11-28): two models, both
    * with tool calls and a 1M window - `deepseek-v4-pro` and `deepseek-flash` (an alias of the
@@ -419,37 +392,6 @@ export const kimiClass = (id: string): Found | undefined => {
     preview: false,
     date: 0,
     priority: 0,
-  }
-}
-
-// ── Cloudflare Workers AI ───────────────────────────────────────────────────
-
-const cfKind = (strength: number): Tier | undefined =>
-  strength >= 80 ? 'smart' : strength >= 55 ? 'medium' : strength >= 40 ? 'cheap' : undefined
-
-export const cloudflareClass = (id: string): Found | undefined => {
-  const name = id.split('/').pop() ?? id
-  const version = num(/\d+(?:\.\d+)?/.exec(name.replace(/\d+(?:\.\d+)?b\b/g, ''))?.[0])
-  const known = FAMILY_DATA.cloudflare.strength.find(([re]) => re.test(id))
-  let strength: number
-  let family: string
-  if (known) {
-    strength = known[1]
-    family = known[2]
-  } else {
-    const params = Number(/(\d+(?:\.\d+)?)b\b/.exec(name)?.[1] ?? 0)
-    strength = params > 0 ? Math.min(79, Math.round(20 + 10 * Math.log2(params))) : 30
-    family = name
-  }
-  return {
-    kind: cfKind(strength),
-    family,
-    key: `cf:${family}`,
-    version,
-    preview: false,
-    date: 0,
-    priority: 0,
-    strength,
   }
 }
 

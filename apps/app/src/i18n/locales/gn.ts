@@ -14,7 +14,6 @@ const gn: Catalog = {
   'prov.anthropic': 'Modelo Claude.',
   'prov.openai': 'Modelo GPT.',
   'prov.openrouter': 'Peteĩ clave añoite heta empresa modelorã.',
-  'prov.cloudflare': 'Modelo Workers AI nde AI Gateway rupive.',
   'prov.deepseek': 'DeepSeek modelokuéra.',
   'prov.qwen': 'Qwen modelokuéra, Alibaba Cloud mba’éva.',
   'prov.kimi': 'Kimi modelokuéra, Moonshot AI mba’éva.',
@@ -35,14 +34,6 @@ const gn: Catalog = {
   'region.singapore': 'Tetãnguéra pa’ũ (Singapur)',
   'region.china': 'China',
   'region.beijing': 'China (Pekín)',
-  'cf.accountId': 'Cuenta ID',
-  'cf.gatewayId': 'Gateway ID',
-  'cf.apiToken': 'API token',
-  'cf.gatewayToken': 'Gateway token (ndaha’éi tekotevẽ)',
-  'cf.gatewayTokenHint': 'Gateway oguerekóva autenticación añoitégui.',
-  'cf.note':
-    'Umi jerure ohasa ko kuatiarogue guive Cloudflare AI Gateway-pe tapykue’ỹre. Token oikotevẽ Workers AI permiso. Jehechajey omondo peteĩ jerure michĩmi añoite.',
-  'cf.badAccount': 'Cuenta ID oguereko 32 tai: papapy ha tai a guive f peve.',
   'err.unauthorized': 'Me’ẽhára nomoneĩri clave (401). Ehecha rekopiapa entéro.',
   'err.forbidden': 'Clave ndaikatúi oike ko’ápe (403). Ehecha ipermiso.',
   'err.rateLimited': 'Me’ẽhára ndohejái ko’ag̃aite (429): hetaiterei jerure, térã cuota opa.',
@@ -50,13 +41,11 @@ const gn: Catalog = {
     'Me’ẽhára ndoipotái: pe cuenta saldo opáma ({status}). Emoĩve pirapire me’ẽhárape ha eha’ã jey.',
   'err.contentFilter':
     'Me’ẽhára filtro ndoipotái ko mba’ejerure ({status}). Ehai ambue hendáicha ha eha’ã jey.',
-  'err.notFound': 'Me’ẽhára ndoikuaái ko dirección (404). Ehecha cuenta ha gateway.',
+  'err.notFound': 'Me’ẽhára ndoikuaái ko dirección (404).',
   'err.server': 'Me’ẽhára ombohovái peteĩ jejavýpe ({status}). Eñeha’ã jey sapy’ami rire.',
   'err.network':
     'Ndaikatúi ojehupyty me’ẽhárape. Ehecha conexión; peteĩ navegador extensión ikatu avei ojoko jerure.',
   'err.offline': 'Ndereguerekói internet. Embojoaju ha eñeha’ã jey.',
-  'err.cloudflare':
-    'Cloudflare ndombohováiri navegador-pe. Ehecha cuenta ID ha gateway ID, gateway oĩpa ha token ikatúpa oipuru.',
   'err.noModels':
     'Clave omba’apo, ha katu me’ẽhára ndoguerekói chat modelo ikatúva ohenói herramienta.',
   'err.badResponse': 'Me’ẽhára ombohovái ambue háicha aplicación oha’arõ’ỹháicha.',
@@ -70,14 +59,14 @@ const gn: Catalog = {
   'tiers.medium': 'Ojoja',
   'tiers.mediumHint': 'Ojapo tembiapo hetavéva.',
   'tiers.cheap': 'Pya’e',
+  'tiers.single':
+    'Chat oipuru {model} opa mba’erã. Ko’ã mbohapy oiko jey reiporavo vove “Ijeheguiete” chat-pe.',
   'tiers.cheapHint': 'Tembiapo hasy’ỹva, hepy’ive’ỹme.',
   'tiers.auto': 'Ijehegui',
   'tiers.window': '{tokens} token contexto',
   'tiers.count': { one: '{count} modelo oiporãva', other: '{count} modelo oiporãva' },
   'tiers.reused':
     'Ko me’ẽhára oguereko mbohapýgui sa’ive modelo oiporãva, upévare peteĩ modelo ojapo hetave tembiapo.',
-  'tiers.static':
-    'Cloudflare ndohejái navegador olee modelo lista, upévare kóva ha’e aplicación lista tee, Workers AI modelo ikatúva ohenói herramienta reheve.',
   'tiers.updated': 'Lista {date} guive',
   'tiers.refresh': 'Embopyahu lista',
   'tiers.continue': 'Eñepyrũ eñomongeta',
@@ -100,6 +89,8 @@ const gn: Catalog = {
   'chat.try3': 'Chepytyvõ ahai hag̃ua peteĩ “nahániri” porã peteĩ invitación-pe',
   'chat.settings': 'Ñemboheko',
   'chat.provider': 'Me’ẽhára',
+  'chat.auto': 'Ijeheguiete',
+  'chat.allModels': 'Opaite modelo…',
   'files.add': 'Embojoapy archivokuéra',
   'files.downloadAll': 'Emboguejy opavave (.zip)',
   'files.clear': 'Embogue opaite archivo',
@@ -130,6 +121,7 @@ const gn: Catalog = {
   'img.refused': 'Ta’ãnga noñemoheñóiri. {reason}',
   'set.title': 'Ñemboheko',
   'set.back': 'Eho jey chat-pe',
+  'set.closeConfirm': '¿Emboty eñongatu’ỹre? Pe ehaíva formulario-pe okañýta.',
   'set.language': 'Ñe’ẽ',
   'set.languageAuto': 'Ijehegui: {language}',
   'set.providers': 'Me’ẽhárakuéra',
@@ -152,6 +144,99 @@ const gn: Catalog = {
     'Oipe’a ko navegador-gui nde clave, ne ñe’ẽnguéra, modelo lista ha ñemboheko, ha aplicación kópia internet’ỹva. Proveedor-kuéra ndoñongatúi mba’eve.',
   'set.deleteAllConfirm':
     'Embogue piko nde clave, ne ñe’ẽnguéra, modelo lista ha ñemboheko ko aparatogui? Ndaikatúi oñembojevy.',
+  // ── skills and MCP servers ──
+  'set.tabApp': 'Aplicación ha dato',
+  'common.cancel': 'Eheja',
+  'sk.title': 'Katupyrykuéra',
+  'sk.lead':
+    'Peteĩ katupyry ha’e peteĩ instrucción aty peteĩ tembiapo ichaguápe g̃uarã. Pytyvõhára ohecha káda katupyry descripción ha omoñe’ẽ hembýva tembiapo oikotevẽ jave añoite.',
+  'sk.dataNote':
+    'Opa mba’e oĩva peteĩ katupyrýpe ha’e texto. Aplicación ndomomba’apói mba’eve chugui: pytyvõhára ikatu omoñe’ẽ iarchivokuéra, ha omomba’apo código ijehegui oĩva sandbox-pe añoite, oporandu rire ndéve. Katupyry rembojoapýva opyta nde pópe.',
+  'sk.builtin': 'Oĩmava',
+  'sk.yours': 'Nde katupyrykuéra',
+  'sk.none': 'Ne’ĩra rembojoapy mba’eveichagua katupyry.',
+  'sk.add': 'Embojoapy peteĩ katupyry',
+  'sk.addHint':
+    'Peteĩ archivo Markdown (.md), térã peteĩ archivo .zip térã .skill orekóva peteĩ térã hetave katupyry carpeta (káda uno peteĩ SKILL.md reheve).',
+  'sk.use': 'Eipuru katupyry {name}',
+  'sk.view': 'Ehecha',
+  'sk.delete': 'Embogue',
+  'sk.deleteConfirm': '¿Rembogueta katupyry {name} ko aparato-gui?',
+  'sk.files': 'Archivokuéra: {count}',
+  'sk.skipped': 'Ojeheja okápe (ndaha’éi texto): {count}',
+  'sk.reviewTitle': 'Embojoapy nde katupyrykuérape',
+  'sk.name': 'Téra',
+  'sk.description': 'Araka’épa ojepuru',
+  'sk.save': 'Embojoapy',
+  'sk.replace': 'Emyengovia katupyry reguerekómava ko téra reheve',
+  'sk.err.type': 'Eiporavo peteĩ archivo .md, .zip térã .skill.',
+  'sk.err.archive': 'Ko archivo ndaha’éi archivo ZIP, térã oñembyai.',
+  'sk.err.big':
+    'Archivo tuichaiterei: hetaiterei archivo, hetaiterei byte, térã oñemyasãi hetave itamaño-gui.',
+  'sk.err.entry':
+    'Archivo oguereko peteĩ entrada ndaikatúiva ojepuru: peteĩ tape archivo okápe, peteĩ enlace térã peteĩ téra mokõi jey.',
+  'sk.err.encrypted': 'Archivo oñemo’ã contraseña rupive. Enohẽ contraseña ha eñeha’ã jey.',
+  'sk.err.method':
+    'Archivo oipuru peteĩ compresión ko aplicación ndaikatúiva omoñe’ẽ. Eñongatu ZIP estándar-icha.',
+  'sk.err.noSkill': 'Ndojejuhúi SKILL.md archivo-pe.',
+  'sk.err.frontmatter':
+    'SKILL.md ha’eva’erã texto oñepyrũva peteĩ téra ha peteĩ descripción reheve, línea --- mbytépe.',
+  'sk.err.name':
+    'Peteĩ téra ha’e letra latina michĩva, número ha guion peteĩteĩva, 64 carácter peve.',
+  'sk.err.description': 'Oñeikotevẽ peteĩ descripción, 1024 carácter peve.',
+  'sk.err.size': 'Katupyry tuichaiterei.',
+  'sk.err.builtin': 'Peteĩ katupyry oĩmava oguereko ko téra. Eiporavo ambue.',
+  'sk.err.limit': 'Aplicación noñongatuvéi katupyry. Embogue raẽ peteĩ.',
+  'mcp.title': 'Servidor MCP-kuéra',
+  'mcp.lead':
+    'Embojoaju nde servidor herramienta rehegua (Model Context Protocol, HTTP rupive). Pytyvõhára ikatúta ohenói iherramientakuéra, ha umi omondóva oho upe servidor-pe. Servidor rembojoapýva opyta nde pópe.',
+  'mcp.empty': 'Ne’ĩra oĩ servidor.',
+  'mcp.add': 'Embojoapy peteĩ servidor',
+  'mcp.url': 'Dirección',
+  'mcp.name': 'Téra (reipotáramo)',
+  'mcp.auth': 'Autorización',
+  'mcp.authNone': 'Mba’eve',
+  'mcp.authHeaders': 'Cabecera-kuéra',
+  'mcp.authOauth': 'Eike (OAuth)',
+  'mcp.headerName': 'Cabecera réra',
+  'mcp.headerValue': 'Valor',
+  'mcp.headerAdd': 'Embojoapy peteĩ cabecera',
+  'mcp.headersNote':
+    'Umi valor oñecifra ha oñeñongatu ko aparato-pe, nde clave-kuéraicha. Oñemondo ko servidor-pe añoite.',
+  'mcp.oauthNote':
+    'Rehóta servidor jeike páginape ha rejujeýta ápe. Jeike oñeñongatu cifrado ko aparato-pe.',
+  'mcp.connecting': 'Ojoaju hína…',
+  'mcp.needsAuth': 'Tekotevẽ reike',
+  'mcp.notConnected': 'Ndojoajúi',
+  'mcp.use': 'Eipuru servidor {name}',
+  'mcp.reconnect': 'Embojoaju jey',
+  'mcp.remove': 'Enohẽ',
+  'mcp.removeConfirm': '¿Renohẽtapa {name} ko aparato-gui, icabecera ha ijeike reheve?',
+  'mcp.signIn': 'Eike',
+  'mcp.signOut': 'Esẽ',
+  'mcp.tools': 'Herramienta-kuéra: {count}',
+  'mcp.readOnly': 'oñemoñe’ẽ añoite',
+  'mcp.toolsNote':
+    'Peteĩ herramienta noñemarkáiva oñemoñe’ẽ añoite hag̃ua oporandu ndéve omba’apo mboyve.',
+  'mcp.err.url':
+    'Ehai peteĩ dirección web https://example.com/mcp-icha, usuario réra ha contraseña’ỹre ipype.',
+  'mcp.err.insecure':
+    'Ikatu ojepuru dirección https:// añoite (http:// oiko localhost-pe g̃uarã añoite).',
+  'mcp.err.duplicate': 'Ko servidor oĩma lista-pe.',
+  'mcp.err.header':
+    'Káda cabecera oikotevẽ peteĩ téra ha peteĩ valor peteĩ líneape. Oĩ téra navegador omoĩva, ha ndaikatúi ojepuru.',
+  'mcp.err.limit': 'Aplicación noñongatuvéi servidor. Enohẽ raẽ peteĩ.',
+  'mcp.err.noAnswer':
+    'Servidor nombohovái. Ndaikatúi ojehupyty, térã ndohejái jerure {origin}-gui (iconfiguración CORS ohejava’erã ko dirección).',
+  'mcp.err.corsHeaders':
+    'Oĩ jerure opytáva mbohovái’ỹre. Servidor, térã iservidor jeike rehegua, ohejava’erã {origin} ha jerure cabecera-kuéra iconfiguración CORS-pe.',
+  'mcp.err.elsewhere': 'Servidor omondo aplicación ambue dirección-pe ({host}). Upéva noñemoirũi.',
+  'mcp.err.unauthorized':
+    'Servidor ombotove jerure ({status}). Ehecha cabecera-kuéra, térã eiporavo jeike.',
+  'mcp.err.status': 'Servidor ombohovái peteĩ jejavýpe ({status}).',
+  'mcp.err.timeout': 'Servidor nombohováii hi’araitépe.',
+  'mcp.err.failed': 'Ndaikatúi ojoaju: kóva nombohovái servidor MCP-icha.',
+  'mcp.err.oauth': 'Jeike noñemohu’ãi. Eñeha’ã jey.',
   'pwa.install': 'Emoĩ aplicación',
   'pwa.installShort': 'Emoĩ',
   'pwa.iosHint': 'Emoĩ hag̃ua: epoko Compartir, upéi “Añadir a pantalla de inicio”.',
