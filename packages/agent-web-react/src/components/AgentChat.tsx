@@ -151,6 +151,12 @@ export interface AgentChatProps {
    * the agent would read (default true; `<ToolApprovalPrompt showSkillPreview>`).
    */
   showSkillPreview?: boolean
+  /**
+   * Notes about the site's other tabs above the composer (default true): the conversation is
+   * running in another tab (followed here live), that run waits for an answer there, that tab
+   * closed mid-run, or this tab's message waits for the other run to finish.
+   */
+  showOtherTabs?: boolean
 
   // ── features ───────────────────────────────────────────────────────────────
   /**
@@ -339,6 +345,7 @@ const AgentChatInner = ({
   activityOpen = false,
   showElicitation = true,
   showSkillPreview = true,
+  showOtherTabs = true,
   elicitations,
   onElicitationAnswer,
   renderElicitation,
@@ -515,6 +522,18 @@ const AgentChatInner = ({
   const Files = components.FilesPanel ?? FilesPanel
   const Approvals = components.ApprovalPrompt ?? ToolApprovalPrompt
   const Elicitations = components.ElicitationPrompt ?? ElicitationPrompt
+
+  // Another tab of the site runs this conversation, or this tab's run waits for one.
+  const tabNotes = showOtherTabs
+    ? [
+        agent.remote?.running && L.remoteRunning,
+        agent.remote?.running &&
+          agent.approvals.some((a) => a.remote && a.status === 'pending') &&
+          L.remoteWaitingConsent,
+        agent.remote?.ended === 'gone' && L.remoteGone,
+        agent.sessionBusy && L.sessionBusy(agent.sessionBusy.heldBy),
+      ].filter((t): t is string => typeof t === 'string')
+    : []
 
   const loading = agent.modelLoad && agent.modelLoad.progress < 1
   const showReplan = agent.replan && agent.replan.mode !== 'continue'
@@ -710,6 +729,15 @@ const AgentChatInner = ({
 
         <div className={cx('awr-chat__footer', classNames.footer)}>
           {slots.footerStart}
+          {tabNotes.length > 0 && (
+            <div className="awr-tabnote" role="status">
+              {tabNotes.map((text) => (
+                <p key={text} className="awr-tabnote__text">
+                  {text}
+                </p>
+              ))}
+            </div>
+          )}
           {showContext !== false && (
             <ContextMeter
               usage={agent.usage}

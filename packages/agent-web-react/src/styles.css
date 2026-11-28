@@ -1241,6 +1241,23 @@
   height: 22px;
 }
 
+/* ── Another tab of the site: its run followed here, or this run waits for it ── */
+.awr-tabnote {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 6px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  background: color-mix(in srgb, var(--awr-accent) 12%, transparent);
+  color: var(--awr-fg);
+  overflow-wrap: anywhere;
+}
+.awr-tabnote__text {
+  margin: 0;
+}
+
 /* ── Side panels: history + files ─────────────────────────────────────────── */
 .awr-panel__head {
   display: flex;
@@ -1459,6 +1476,12 @@
 .awr-queued__state {
   flex: none;
   color: var(--awr-muted);
+}
+.awr-queued__origin,
+.awr-note__origin {
+  flex: none;
+  color: var(--awr-muted);
+  font-style: italic;
 }
 .awr-linkbtn {
   flex: none;

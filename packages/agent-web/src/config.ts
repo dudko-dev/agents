@@ -8,6 +8,7 @@ import {
   type ResolvedCompaction,
 } from './memory/compress.js'
 import type { ContextStore } from './memory/store.js'
+import type { SessionLockMode } from './sync/session.js'
 import type { AgentLoggerSink, LogLevel } from './logger.js'
 import type { ModelInput, StageInput } from './providers/types.js'
 import type { Prompts } from './prompts.js'
@@ -235,6 +236,31 @@ export interface BrowserAgentConfig {
    * see `RunSnapshot` for exactly what is, and is not, kept.
    */
   persistence?: RunPersistence
+  /**
+   * One session, one runner across the origin's tabs. With a `memory` the tabs share
+   * (`IndexedDBStore` - its `dbName`), a run holds the session's Web Lock for its whole duration,
+   * and the tab holding it relays the run to the other tabs (`watchSession`). A second run of the
+   * same session - in another tab, or in this one:
+   * - `'wait'` (default): waits for the first to end - `session.busy` says so (and where it runs),
+   *   `session.acquired` when it may go; it reads the session's memory only then. Stopping the run
+   *   ends the wait.
+   * - `'fail'`: `run()` throws `SessionBusyError` at once; nothing of the run happens.
+   * - `'off'`: no lock and no relay - two tabs may run one session at once (the last write wins).
+   *
+   * Without a shared `memory` (an in-memory store, or none) nothing is locked. Without
+   * `navigator.locks` nothing is locked either (one warning). A subagent of the run that uses the
+   * same session runs under the run's hold. See docs/capabilities.md, "Several tabs".
+   */
+  sessionLock?: SessionLockMode
+  /**
+   * What the tab that holds a session's lock offers the site's other tabs (`watchSession`).
+   * Default `{ control: true }`: the run is relayed - its events, once a tab asks (nothing is
+   * posted before), and a replay for a tab that joins late - and another tab may send it a message
+   * (marked `origin: 'another-tab'` on `message.queued` / `message.delivered`) or stop it, through
+   * the run's `control` (a run without one takes no message). `{ control: false }`: watched, never
+   * steered. `false`: the lock only, nothing relayed. See docs/security.md, "Several tabs".
+   */
+  sessionRelay?: false | { control?: boolean }
 
   /** Hard cap on executed steps incl. replans (default 8). */
   maxIterations?: number

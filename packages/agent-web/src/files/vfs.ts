@@ -1,4 +1,6 @@
 import { FILES_STORE, openAgentWebDB } from '../storage/db.js'
+import { postStorageChangeFrom } from '../sync/notices.js'
+import { currentTab, type Tab } from '../sync/tab.js'
 
 /**
  * A small virtual file system for the browser — the agent's (and the user's)
@@ -100,24 +102,48 @@ export const bytesToBase64 = (bytes: Uint8Array): string => {
 }
 
 export class VirtualFileSystem {
+  /**
+   * The IndexedDB database the files live in - and the name the other tabs hear of a change
+   * under (`files` notices, see `onStorageChange`). Undefined for an in-memory file system:
+   * nothing of it is shared.
+   */
+  readonly dbName: string | undefined
+  /** Isolates several file systems in one database: a `files` notice carries it. */
+  readonly namespace: string
   private readonly memory?: Map<string, VirtualFile>
-  private readonly dbName?: string
   private readonly ns: string
   private readonly maxFileBytes: number
   private readonly listeners = new Set<VfsListener>()
+  private readonly tab: Tab
 
   constructor(opts: VirtualFileSystemOptions = {}) {
     if (opts.memory) this.memory = new Map()
-    this.dbName = opts.dbName
+    this.dbName = opts.memory ? undefined : (opts.dbName ?? 'agent-web')
     this.ns = opts.namespace ?? 'default'
+    this.namespace = this.ns
     this.maxFileBytes = opts.maxFileBytes ?? 10 * 1024 * 1024
+    this.tab = currentTab()
   }
 
   private key(path: string): string {
     return `${this.ns}:${path}`
   }
 
-  /** Subscribe to writes and deletes (e.g. to refresh a file list). Returns an unsubscribe. */
+  /** After a write committed: the other tabs hear which file (never its content). */
+  private announce(op: 'put' | 'delete', path: string): void {
+    postStorageChangeFrom(this.tab, this.dbName, {
+      kind: 'files',
+      op,
+      key: path,
+      namespace: this.ns,
+    })
+  }
+
+  /**
+   * Subscribe to writes and deletes made through THIS file system (e.g. to refresh a file list).
+   * Another tab's changes come as `files` notices (`onStorageChange(vfs.dbName, ...)`). Returns
+   * an unsubscribe.
+   */
   onChange(listener: VfsListener): () => void {
     this.listeners.add(listener)
     return () => this.listeners.delete(listener)
@@ -158,6 +184,7 @@ export class VirtualFileSystem {
     else {
       const db = await openAgentWebDB({ dbName: this.dbName })
       await db.put(FILES_STORE, file, this.key(p))
+      this.announce('put', p)
     }
     this.notify('write', p)
     const { content: _drop, ...info } = file
@@ -198,6 +225,7 @@ export class VirtualFileSystem {
       const db = await openAgentWebDB({ dbName: this.dbName })
       existed = (await db.get(FILES_STORE, this.key(p))) !== undefined
       await db.delete(FILES_STORE, this.key(p))
+      if (existed) this.announce('delete', p)
     }
     if (existed) this.notify('delete', p)
     return existed

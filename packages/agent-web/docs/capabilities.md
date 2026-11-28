@@ -22,6 +22,7 @@ implements the same features with the same field and event names.
 - [Virtual file system](#virtual-file-system)
 - [Resuming an interrupted run](#resuming-an-interrupted-run)
 - [Steering a run that is already going](#steering-a-run-that-is-already-going)
+- [Several tabs](#several-tabs)
 - [Learning: lessons that outlive the task](#learning-lessons-that-outlive-the-task)
 - [Egress: what the model may fetch](#egress-what-the-model-may-fetch)
 - [Search: finding the page to fetch](#search-finding-the-page-to-fetch)
@@ -1767,7 +1768,9 @@ in one database; `maxFileBytes` (10 MB) caps a file. `fs_list` / `fs_read` are
 read-only (no consent prompt in `ask-writes`); `fs_write` / `fs_delete` are
 not; `createFileTools(vfs, { readOnly: true })` mounts only the readers. The
 files live in the shared IndexedDB database (`files` store, schema v2 — an
-existing v1 database is upgraded in place).
+existing v1 database is upgraded in place). The other tabs of the site hear of every committed write
+or delete as a `files` notice (path and namespace, never the content): `vfs.dbName` / `vfs.namespace`
+say where to listen - see [Several tabs](#several-tabs).
 
 **What a run wrote.** A write through `fs_write`, or through the sandbox's `fs.writeFile`, emits
 `file.written` (`path`, `mediaType`, `bytes`, `step?`) once it has succeeded, and `fs_delete` of a
@@ -1917,6 +1920,135 @@ individually stoppable — stopping the child stops them with it; helpers the mo
 run's control at every depth. The log of what each
 child does is the `subagent.event` stream, the same events the parent emits.
 
+## Several tabs
+
+Everything the agent keeps lives in IndexedDB, and every tab of the site - an installed PWA window
+and a browser tab are the common pair - shares it. Three things keep the tabs from working against
+each other. All are browser APIs (`BroadcastChannel`, Web Locks), no dependency; each is a no-op
+where the browser lacks its API, and nothing changes for a store in memory.
+
+**1. Change notices.** Once a write has COMMITTED (its IndexedDB transaction is complete - not before,
+and never for a write that failed or did nothing), the store tells the other tabs which thing
+changed. Never what it changed to: no key, no file content, no message.
+
+```ts
+import { onStorageChange } from '@dudko.dev/agent-web'
+
+const stop = onStorageChange('agent-web', (change) => {
+  // { kind: 'files', op: 'put', key: '/notes/todo.md', namespace: 'default' }
+  if (change.kind === 'files') void refreshFileList()
+})
+```
+
+| `kind` | Posted by | `op` | `key` / `namespace` |
+| --- | --- | --- | --- |
+| `credentials` | `VaultCredentialStore` (`setApiKey` / `deleteApiKey`) | `put` / `delete` | none: re-read what you show |
+| `oauth` | `VaultOAuthStorage` (an MCP server's OAuth record, `./mcp`) | `put` / `delete` | none |
+| `files` | `VirtualFileSystem` (`write` / `delete`; `clear` deletes one by one) | `put` / `delete` | the path / the file system's namespace |
+| `session` | `IndexedDBStore` (`replace` / `append` / `clear`) | `put` / `delete` | the session id |
+| `runs` | `IndexedDBRunStore` | `put` / `delete` / `clear` | the run id |
+| `skills` | `VfsSkillStore` (`save` / `remove`) | `put` / `delete` | the lesson's name / the store's folder |
+| `chats` | the React package's `ChatHistoryStore` | `put` / `delete` / `clear` | the chat id |
+
+- One channel per database: `onStorageChange(dbName, listener)` hears only stores with that
+  `dbName` (the built-in stores' default is `'agent-web'`; each store says its own in `store.dbName`,
+  `undefined` for one in memory), so two apps on one origin with different databases never hear each
+  other. A tab does not hear its own notices - it made the write. The unsubscribe it returns closes
+  the channel with the last listener.
+- A store of your own posts with `postStorageChange(dbName, { kind, op, key? })` after its write
+  committed. A notice of another shape is dropped, never thrown; `credentials` / `oauth` never carry
+  a key, whoever posts them.
+- What arrives is checked before a listener sees it (any page of the site can post on the channel):
+  a known `kind` and `op`, a name of at most 1024 characters (a namespace 256), nothing else passed
+  on. See [docs/security.md](./security.md#several-tabs-what-crosses-and-who-can-post).
+- `agent.reloadLearnedSkills()` reads a lesson store again after a `skills` notice: the agent's own
+  lessons are added, replaced or dropped to match it; a host's skill of the same name is never
+  touched.
+
+**2. One session, one runner (`sessionLock`).** A run of a session whose `memory` the tabs share (an
+`IndexedDBStore` - anything with a `dbName`) holds the session's Web Lock for its whole duration, and
+releases it when it ends, is stopped or throws (the browser releases it if the tab closes or
+crashes). A second run of the same session, in another tab or in this one:
+
+| `sessionLock` | The second run |
+| --- | --- |
+| `'wait'` (default) | waits: `session.busy` (`heldBy: 'another-tab' \| 'this-tab'`) while it waits, `session.acquired` (`waitedMs`) when it may go. Only then does it read the session's memory, so it sees the first run's turn. A stop ends the wait: `stopped`, `result.stopped`, no `run.start`, no model call |
+| `'fail'` | `run()` throws `SessionBusyError` (`sessionId`, `heldBy`) at once - only when a run holds the session (`navigator.locks.query()` shows an exclusive holder; a tab that only follows it holds nothing); nothing of the run happens |
+| `'off'` | runs at once, as before this existed: two tabs on one session write over each other's memory (the last write wins), and nothing is relayed |
+
+- The lock is taken before the run reads or writes anything of the session (a resume's checkpoint
+  is read once to learn its session, and again under the lock). `session.busy` and
+  `session.acquired` come before `run.start` and carry no `seq` / `attempt`: the run is not a run yet.
+  `run()` resolves once the lock is free again.
+- Nothing is locked without a shared memory (a `MemoryStore`, or no `memory`: each tab has its own
+  sessions), with `'off'`, or where the browser has no `navigator.locks` - or refuses it (a request
+  that rejects, e.g. a `SecurityError` in a sandboxed frame, is taken as "no Web Locks"): then one
+  warning per agent, and runs go as before.
+- **A change of behaviour for hosts that ran one session in several tabs:** a second run now waits
+  instead of going at once. The first time a run of an agent waits, the agent logs a warning
+  (`logger.warn`, "this run waits for it"); later waits log at `info`. `sessionLock: 'off'` keeps the
+  old behaviour.
+- The wait has no timeout of its own: pass `signal` (e.g. `AbortSignal.timeout(ms)`) for a bound.
+- `agent.compact()` waits for the session the same way: a summary written over a run that is going
+  would lose its turns. `agent.compact({ wait: false })` (or `sessionLock: 'fail'`) throws
+  `SessionBusyError` instead; `signal` ends the wait.
+- **What runs under a run never waits for it.** An in-process subagent (`createSubagentTool({ config })`)
+  whose config names the parent's memory and session runs under the parent's hold of the lock. A
+  helper the model starts (`spawn_subagent`) has no memory of its own and locks nothing. Pipeline
+  nodes each get a session of their own (`<sessionId>:<node id>`), so parallel nodes never wait for
+  each other; a node given the session of a run that is waiting for the pipeline (your `configure`)
+  would wait for itself - the default never does.
+- The lock's name is `@dudko.dev/agent-web/session:<dbName>:<sessionId>` (both URI-encoded).
+
+**3. A run watched from another tab (`sessionRelay`).** The tab that holds a session's lock relays the
+run on a channel of that session - once a tab asks for it (`watchSession` says `hello`; before that
+only "a run is going" is posted): every event its own `onEvent` gets (clipped: a string past
+`RELAY_MAX_STRING`, 8000 characters, is cut, an array keeps 200 items, depth 8), its state, and - to
+a tab that joins late - what happened so far, from `run.start`. It answers two requests: a message
+for the run (through the run's `RunControl`, as `control.send` there, marked `origin: 'another-tab'`
+on its `message.queued` / `message.delivered`) and stop.
+
+| `sessionRelay` | |
+| --- | --- |
+| `{ control: true }` (default) | relayed, and another tab may send the run a message or stop it |
+| `{ control: false }` | relayed (watchable), never steered: a message or stop from another tab is refused |
+| `false` | the lock only: nothing is relayed, the run cannot be followed |
+
+```ts
+import { watchSession } from '@dudko.dev/agent-web'
+
+const watch = watchSession({
+  dbName: 'agent-web', // the IndexedDBStore's
+  sessionId: chatId,
+  onEvent: (event) => render(event), // the other tab's run, live
+  onState: (s) => setRunningElsewhere(s.running), // { running, runId?, ended?: 'done' | 'stopped' | 'gone' }
+})
+await watch.send('use metric units') // true once that tab took it
+await watch.stop()
+watch.close()
+```
+
+- A run in THIS tab is not seen through the channel - its own `onEvent` has it.
+- `send` resolves `false` when nothing runs, the run has no `control` (it never planned for messages),
+  the text is empty or over `RELAY_MAX_SEND_CHARS` (32 000), the run already took `RELAY_MAX_SENDS`
+  (50) messages from other tabs, or no answer came in 3 s.
+- A tab that closes or crashes mid-run never says so: the watcher asks `navigator.locks.query()`
+  once a second whether a tab still holds the session (it takes no lock itself, so it never makes a
+  run wait or fail) and reports `ended: 'gone'` when none does.
+- Replays are rate-limited (`RELAY_MAX_REPLAYS_PER_SECOND`, 8): past that a watcher gets an empty
+  one and follows from now. A watcher takes events only in order; a gap makes it ask again
+  (`hello`, at most once a second).
+- **Consent does not cross.** A `tool.approval-requested` is relayed (the other tab can say "it waits
+  for an answer there"), but nothing a tab posts can answer it: there is no such message, and an
+  unknown one is ignored. The tab that runs the tool decides - see
+  [docs/security.md](./security.md#several-tabs-what-crosses-and-who-can-post).
+- The relay needs a shared memory and the lock (it is how a tab knows it is the session's runner):
+  nothing is relayed with `sessionLock: 'off'`, without Web Locks, or without BroadcastChannel.
+
+The React package does all of this for you: `useAgent` follows the conversation's run in another tab
+(`remote`; `sendRemote` / `stopRemote` reach that run, `send` / `stop` stay local), `useChatHistory`, `useCredentials`, `useVirtualFiles`
+and the notebook refresh on notices, and the chat panel says what is going on.
+
 ## Learning: lessons that outlive the task
 
 Switch on `learning` and the agent keeps a notebook. When it hits a problem and finds the way
@@ -1938,6 +2070,7 @@ createAgent({ model, learning: { store: new VfsSkillStore(vfs) } })
 agent.skills              // [{ name, description, learned? }] - live
 agent.listLearnedSkills() // the agent's own, with origin: when, which run, revision, where it read
 await agent.forgetSkill('image-format-jpg') // one went stale
+await agent.reloadLearnedSkills() // another tab wrote to the store (a `skills` notice)
 ```
 
 It is a *knowledge* feature and nothing else:
@@ -1951,7 +2084,8 @@ It is a *knowledge* feature and nothing else:
   private keys and the like; a hit is refused to the model (and never stored). Sources keep origin
   and path only.
 - **Yours stay yours.** A skill you configured is never overwritten or deleted by the agent; on a
-  name clash yours wins. Caps: `maxSkills` (50), `maxSkillChars` (6000), a one-line description.
+  name clash yours wins - at load, and when another tab's lessons are read again
+  (`reloadLearnedSkills`). Caps: `maxSkills` (50), `maxSkillChars` (6000), a one-line description.
 - **Provenance.** Each lesson records when it was written, by which run, its revision and — recorded
   by the harness, not by the model — the pages `web_fetch` read in that run.
 - **Quiet by default for the rest.** Without `learning` there are no extra tools and not a word
@@ -2652,7 +2786,9 @@ one attempt from 1, so `(attempt, seq)` is a total order of the run's events acr
 crashes. A `subagent.event` envelope is numbered in the parent run; the event inside keeps the child
 run's own numbers. Delivery is at-least-once: a step a crash interrupted runs again under the next
 attempt, and its events come again with that attempt's numbers. Events outside a run (a pipeline's
-own `pipeline.*` events, `approveAppToolCall`, `sampleForApp`) carry neither.
+own `pipeline.*` events, `approveAppToolCall`, `sampleForApp`, and what a run says while it waits for
+its session - `session.busy`, `session.acquired`, the `stopped` of a stop during that wait) carry
+neither.
 
 **The loop**
 
@@ -2674,7 +2810,9 @@ own `pipeline.*` events, `approveAppToolCall`, `sampleForApp`) carry neither.
 | `final.text-delta` | `delta` — the answer, streamed |
 | `final` | `text` — the answer, whole |
 | `retry` | `phase: 'plan' \| 'execute' \| 'replan' \| 'synthesize', attempt, error` |
-| `stopped` | — the run was stopped with `stop()` / an `AbortSignal` |
+| `session.busy` | `sessionId, heldBy: 'another-tab' \| 'this-tab'` — [`sessionLock: 'wait'`](#several-tabs): the session is running already (in another tab of the site, or another run of this tab) and this run waits; nothing of it has happened yet. Before `run.start`, unnumbered |
+| `session.acquired` | `sessionId, waitedMs` — the wait is over and the run starts. Unnumbered |
+| `stopped` | — the run was stopped with `stop()` / an `AbortSignal` (or, while it [waited for its session](#several-tabs), the wait was) |
 | `error` | `phase: 'plan' \| 'execute' \| 'replan' \| 'synthesize' \| 'run', error` — only `run` ends the run; an `execute` error is a blocked step, a `replan` error a replanner that could not decide (the run continues) |
 
 **Budgets, context and cost**
@@ -2710,8 +2848,8 @@ own `pipeline.*` events, `approveAppToolCall`, `sampleForApp`) carry neither.
 | Event | Payload |
 | --- | --- |
 | `subagent.start` / `subagent.event` / `subagent.complete` / `subagent.error` | `id, name` + `task, parentId, depth, profile?, dynamic?, role?, tools?` / `event` / `text, usage` / `error, stopped?, usage?` — a static subagent or a helper the model started; see [the subagent tree](#the-subagent-tree-from-the-events). The envelope's `seq` is the parent run's; the `event` inside keeps the child's `seq` / `attempt` |
-| `message.queued` | `id, text` — a `RunControl.send()` is waiting for a boundary |
-| `message.delivered` | `id, text, at: 'round' \| 'step' \| 'final'` — the model has seen it |
+| `message.queued` | `id, text, origin?: 'another-tab'` — a `RunControl.send()` is waiting for a boundary (`origin`: [sent from another tab](#several-tabs)) |
+| `message.delivered` | `id, text, at: 'round' \| 'step' \| 'final', origin?: 'another-tab'` — the model has seen it |
 
 **Pipelines** ([pipelines](#pipelines-a-graph-of-agents))
 

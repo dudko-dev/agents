@@ -264,6 +264,110 @@ learning) are about what the **model** can be talked into doing, because each pu
 content the model chose, or a third party wrote, in front of the model. They are off by default; this is what turning
 them on does and does not protect.
 
+## Several tabs: what crosses, and who can post
+
+The tabs of one site share IndexedDB; since they can be told about each other's work
+([Several tabs](./capabilities.md#several-tabs)), two things cross between them on a
+`BroadcastChannel`, and one Web Lock per running session is taken.
+
+**Who can post.** Any page or worker of the same ORIGIN - another page of the site, an old version
+of this app still open, a script the site embeds. Nothing outside the origin can: BroadcastChannel
+and Web Locks are origin-scoped, like IndexedDB itself. So the channel adds no new reader: a script
+on the origin can already open the database, list the vault's ids, and use the vault's
+non-extractable `CryptoKey` to decrypt (see [What this does NOT protect against](#what-this-does-not-protect-against)).
+The checks below are there so that a message from such a page - buggy, outdated or hostile - cannot
+make a tab do more than that page could do itself, and cannot crash or flood it. Every message is
+checked before anyone reads it: a plain object, the version (`v: 1`), a known type (an unknown one
+is ignored), ids of 1-64 letters, digits, `_` or `-`, every size capped. Each guard has a test
+(`tests/storage-notices.test.ts`, `tests/session-watch.test.ts`) and a mutation check.
+
+**Change notices: which, never what.** A store posts, after its write committed, the kind, the
+operation and at most a name. The per-kind choice:
+
+| Kind | Name sent | Why |
+| --- | --- | --- |
+| `credentials`, `oauth` | none | A credential ref is a name the host chose and may describe the account; an MCP OAuth record's vault id holds the server's URL, query string included (a query string can carry a secret). A listener re-reads whatever it shows anyway. Never a key or a token |
+| `files` | the path and namespace | The other tab must know which listing to refresh; the origin's pages can read the file itself. Never its content, type or size |
+| `session`, `chats` | the session (chat) id | An id the host or the library minted (`chat-…`); the messages never |
+| `runs` | the run id | The id rule of every run id (`[A-Za-z0-9_-]{1,128}`); never the goal or a step |
+| `skills` | the lesson's name and folder | A name the guards made boring (`retry-on-429`); never its text |
+
+A listener accepts only those fields, a name of at most 1024 characters (a namespace 256), and no
+name at all for the keyless kinds - whoever posted. `postStorageChange` refuses the same shapes, so
+a store of yours cannot send what a listener would drop. Channels are named per database
+(`@dudko.dev/agent-web/storage:<dbName>`): another app on the origin with its own database neither
+hears nor reaches these.
+
+**The run relay: the run's own events, clipped.** The tab that holds a session's lock posts that
+run's events - exactly what its own `onEvent` gets (the goal, the plan, tool inputs and outputs,
+the answer, usage) - on `@dudko.dev/agent-web/session:<dbName>:<sessionId>`. The events carry no
+secret, and the relay adds none: an API key is never in an event (the model is built from the
+vault before a run; `tests/session-watch.test.ts` builds one from a stored key, runs it, and finds
+the key in no message posted on either channel), an MCP elicitation's answer never is (that
+guarantee is the core's), and every string is clipped to `RELAY_MAX_STRING` (8000 characters),
+arrays to 200 items, depth to 8, bytes and functions left out - on the way out and again on arrival,
+so a forged "running tab" cannot hand a watcher more. A replay holds at most 2000 events (deltas
+joined) and about 2 000 000 characters. A run posts its events only once a tab has asked
+(`hello`); until then the channel carries only "a run is going", so a session nobody follows puts
+nothing of the run on it. Replays are rate-limited, not counted: at most
+`RELAY_MAX_REPLAYS_PER_SECOND` (8) full ones a second, past that an empty one (the watcher follows
+from now) - a flood of `hello`s cannot make the running tab copy its buffer over and over, and it
+cannot use up a budget that leaves a later, real watcher without one. A watcher accepts an event
+only as the next one it expects; a gap (or an `n` far ahead, forged) makes it ask again (at most
+once a second) rather than skip or stop following. Keys like `__proto__`, `constructor` and
+`prototype` are dropped while an event is copied.
+
+What this does NOT do, and a host should know:
+
+- **Tool arguments and results cross as they are** (clipped, not scanned). If a tool takes a
+  secret as an argument, or returns one, a same-origin listener that follows the session reads it.
+  Keep secrets out of tool arguments (the vault and the providers' headers are the place).
+- **Content that is never persisted becomes readable while a run is relayed.** A run whose memory
+  is shared already writes its goal and answer to IndexedDB, but a run's intermediate content - a
+  tool's output, the plan, the streamed answer before it is saved - lives only in the running tab's
+  memory until the relay posts it. Any script of the origin that listens on the session's channel
+  then sees it. Turn the relay off for such a run (`sessionRelay: false`), or keep it watchable but
+  not steerable (`sessionRelay: { control: false }`).
+- The React package does not open another tab's MCP app frame (it would load and run that app a
+  second time), and marks a relayed elicitation request `remote`: shown, answered in the running tab.
+
+**What another tab may ask: a message, and stop.** A message goes to the run's `RunControl.send`, as
+if typed in the running tab: refused above 32 000 characters, after 50 from other tabs per run, and
+when the run has no control (a host that did not plan for messages gets none). Stop aborts the run.
+Injected text is marked `origin: 'another-tab'` on `message.queued` / `message.delivered`, so the
+running tab can show where it came from. A hostile page of the origin can therefore steer or stop a
+run. Much of that it can do by other means (it shares the origin's IndexedDB, so it can rewrite the
+session's memory between runs, delete it, or hold its lock), but the relay makes steering a running
+turn easier: it is a ready-made door into the run. `sessionRelay: { control: false }` closes it (the
+run stays watchable; a message or stop from another tab is refused), `sessionRelay: false` turns the
+relay off. It cannot hold a tab's run hostage beyond the session's lock (below).
+
+**Why approvals do not cross.** A `tool.approval-requested` is relayed, so the other tab can say "it
+waits for an answer there"; there is NO message that answers it, and `useAgent` there leaves it out
+of `pendingApprovals`. Consent is given where the tool runs, for three reasons: the person looking at
+that tab is the one the agent is acting for at that moment (a second tab may be another person on
+a shared machine, or a stale window nobody is looking at); the consent gate's state - its timeout,
+"always allow", the rules - lives in the running tab and could not be kept consistent across two;
+and a message that granted a write would turn every same-origin page into a way to approve the
+agent's writes, the one thing the gate exists to stop. The same holds for an MCP server's question
+(elicitation): its `mcp.elicitation-requested` event is relayed like any event (the server's
+question, cleaned and capped - not an answer), nothing answers it from another tab, and the answer,
+given in the running tab, never reaches an event, so it never crosses.
+
+**The lock.** A run of a session takes the Web Lock `@dudko.dev/agent-web/session:<dbName>:<sessionId>`.
+A page of the origin can take that lock and hold it: the session's runs then wait (`'wait'`, which a
+stop ends) or fail (`'fail'`). That is a denial of service only a same-origin script can mount, and
+such a script can delete the database too. The wait has **no timeout** of its own: a run with
+`'wait'` waits as long as the lock is held; a stop (`signal`, `agent.stop`) ends it, and a host that
+wants a bound passes a `signal` with `AbortSignal.timeout(ms)`. A script of the origin can also
+**steal** the lock (`navigator.locks.request(name, { steal: true })`): the running tab's hold is
+then released while its run goes on, so a second run can start beside it and the two write over
+each other's memory - the same as `sessionLock: 'off'`, mounted by a script that could already
+write that memory itself. The library never steals. The lock carries nothing; a watcher holds no
+lock at all (it asks `navigator.locks.query()` once a second whether a tab still holds the session,
+to learn that a run's tab is gone), so a tab that only follows a session never makes a run of it
+wait or fail.
+
 ## Egress (`web_fetch`)
 
 Without `egress` in the config the agent has no way to make a request of its own.

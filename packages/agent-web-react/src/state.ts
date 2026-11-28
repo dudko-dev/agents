@@ -15,6 +15,7 @@ import type {
   DecisionView,
   LessonView,
   MediaView,
+  RemoteRunView,
   StepView,
   SubagentNode,
   SubagentView,
@@ -45,7 +46,16 @@ export type AgentAction =
       maxEvents?: number
       at?: number
       attachments?: ChatAttachment[]
+      /** The event is another tab's run of this conversation (`watchSession`), relayed here. */
+      remote?: boolean
+      /** With `session.busy`: the goal that waits (shown as queued until the run starts). */
+      goal?: string
     }
+  /**
+   * Another tab's run of this conversation, as `watchSession` reports it (or `undefined`: none
+   * in view). Ended `gone` - that tab closed before it said so - finishes the answer it left.
+   */
+  | { type: 'remote'; remote: RemoteRunView | undefined }
   /**
    * The agent's notebook as it is now (the hook sends it when the agent is built: lessons a
    * persistent store brought back). Later `skill.learned` / `skill.forgotten` events keep it current.
@@ -58,11 +68,19 @@ export type AgentAction =
    * or what was still queued when it was stopped). Clears the queue. An empty list
    * clears `undelivered` too (the follow-up was sent, or the user discarded them).
    */
-  | { type: 'undelivered'; texts: string[] }
+  | { type: 'undelivered'; texts: string[]; keepQueued?: boolean }
+  /**
+   * The user sent a goal and this tab's run is getting going: its turn is shown at once (a
+   * user message and a pending answer), until the run's `run.start` takes its place.
+   */
+  | { type: 'submitted'; goal: string; attachments?: ChatAttachment[] }
 
 interface EventContext {
   at?: number
   attachments?: ChatAttachment[]
+  remote?: boolean
+  /** With `session.busy`: what the user sent, waiting with the run. */
+  goal?: string
 }
 
 /** ≈ tokens of a value as the model sees it (chars / 4). */
@@ -203,7 +221,7 @@ const STATUS_OF_ACTION = {
 const addElicitation = (
   state: AgentUiState,
   event: Extract<AgentEvent, { type: 'mcp.elicitation-requested' }>,
-  extra: Pick<ElicitationView, 'stepId' | 'subagent'>,
+  extra: Pick<ElicitationView, 'stepId' | 'subagent' | 'remote'>,
 ): AgentUiState =>
   state.elicitations?.some((e) => e.id === event.id)
     ? state
@@ -221,6 +239,7 @@ const addElicitation = (
             ...(event.url ? { url: event.url } : {}),
             ...(extra.stepId ? { stepId: extra.stepId } : {}),
             ...(extra.subagent ? { subagent: extra.subagent } : {}),
+            ...(extra.remote ? { remote: true as const } : {}),
             status: 'pending',
           },
         ],
@@ -541,6 +560,7 @@ const applySubagent = (
                   ...(node?.role ? { role: node.role } : {}),
                 },
                 ...(inner.skill ? { skill: inner.skill } : {}),
+                ...(ctx.remote ? { remote: true as const } : {}),
                 status: 'pending',
               },
             ],
@@ -568,6 +588,7 @@ const applySubagent = (
             ? known.subagents.find((s) => s.id === inner.subagent!.id)
             : undefined
           return addElicitation(known, inner, {
+            ...(ctx.remote ? { remote: true as const } : {}),
             // The subagent's own step ids mean nothing here: the step that delegated it does.
             stepId: (node ?? known.subagents.find((s) => s.id === event.id))?.stepId,
             ...(inner.subagent
@@ -610,6 +631,8 @@ const applySubagent = (
           return fileDeleted(known, inner.path)
         // An app a subagent's call came with is shown in the turn too, and says whose call it was.
         case 'mcp.app': {
+          // Another tab's app is that tab's: a frame here would run it a second time.
+          if (ctx.remote) return known
           const node = known.subagents.find((s) => s.id === event.id)
           return addApp(known, inner, {
             id: event.id,
@@ -723,16 +746,48 @@ const streamAssistant = (messages: ChatMessage[], content: string): ChatMessage[
   return messages
 }
 
+/** The queue entry of a goal that waits for the session (`session.busy`). */
+const WAITING_ID = 'waiting-for-session'
+
+/** The state without a wait for the session (the run got it, or will not wait any more). */
+const withoutBusy = (state: AgentUiState): AgentUiState => {
+  if (!state.sessionBusy) return state
+  const { sessionBusy: _over, ...rest } = state
+  void _over
+  return { ...rest, queued: rest.queued.filter((q) => q.id !== WAITING_ID) }
+}
+
+/** The state without the turn shown at submit (`submitted`): the run's own turn replaces it. */
+const withoutSubmitted = (state: AgentUiState): AgentUiState => {
+  if (!state.submitted) return state
+  const { submitted, ...rest } = state
+  const ids = new Set([submitted.userId, submitted.assistantId])
+  return { ...rest, messages: rest.messages.filter((m) => !ids.has(m.id)) }
+}
+
+/** Keep the turn shown at submit, as the run's (it ended before its `run.start`, with an error). */
+const keepSubmitted = (state: AgentUiState): AgentUiState => {
+  if (!state.submitted) return state
+  const { submitted: _kept, ...rest } = state
+  void _kept
+  return rest
+}
+
 const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): AgentUiState => {
   switch (event.type) {
     case 'run.start': {
       // Start a new run: clear the previous run's view but keep the transcript,
-      // then push the user turn and a pending assistant turn to stream into.
-      const base = resetRun(state)
+      // then push the user turn and a pending assistant turn to stream into (in place of the
+      // turn shown when it was sent).
+      const base = resetRun(ctx.remote ? state : withoutSubmitted(state))
       const userId = `msg-${base.seq}`
       const assistantId = `msg-${base.seq + 1}`
       return {
         ...base,
+        // Another tab's run keeps the view of it; a run of this tab's ends it (and any wait).
+        ...(ctx.remote && state.remote ? { remote: state.remote } : {}),
+        // ...and this tab's sent turn, still waiting for its own run.start (or a session.busy).
+        ...(ctx.remote && state.submitted ? { submitted: state.submitted } : {}),
         goal: event.goal,
         runStartedAt: ctx.at,
         runMessageId: assistantId,
@@ -743,9 +798,16 @@ const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): 
             role: 'user',
             content: event.goal,
             pending: false,
+            ...(ctx.remote ? { remote: true as const } : {}),
             ...(ctx.attachments?.length ? { attachments: ctx.attachments } : {}),
           },
-          { id: assistantId, role: 'assistant', content: '', pending: true },
+          {
+            id: assistantId,
+            role: 'assistant',
+            content: '',
+            pending: true,
+            ...(ctx.remote ? { remote: true as const } : {}),
+          },
         ],
         seq: base.seq + 2,
       }
@@ -1025,12 +1087,19 @@ const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): 
       return fileDeleted(state, event.path)
 
     case 'mcp.app':
-      return addApp(state, event)
+      // Another tab's app is that tab's: a frame here would load it and run its calls again.
+      return ctx.remote ? state : addApp(state, event)
 
     case 'message.queued':
       return state.queued.some((q) => q.id === event.id)
         ? state
-        : { ...state, queued: [...state.queued, { id: event.id, text: event.text }] }
+        : {
+            ...state,
+            queued: [
+              ...state.queued,
+              { id: event.id, text: event.text, ...(event.origin ? { origin: event.origin } : {}) },
+            ],
+          }
 
     case 'message.delivered': {
       // Anchored where it landed: inside the executing step (between tool calls),
@@ -1046,7 +1115,13 @@ const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): 
         queued: state.queued.filter((q) => q.id !== event.id),
         notes: [
           ...state.notes,
-          { id: event.id, text: event.text, at: event.at, ...(anchor ? { stepId: anchor } : {}) },
+          {
+            id: event.id,
+            text: event.text,
+            at: event.at,
+            ...(anchor ? { stepId: anchor } : {}),
+            ...(event.origin ? { origin: event.origin } : {}),
+          },
         ],
       }
     }
@@ -1080,6 +1155,8 @@ const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): 
 
     case 'mcp.elicitation-requested':
       return addElicitation(state, event, {
+        // Asked in the tab that runs the tool call: shown here, answered there.
+        ...(ctx.remote ? { remote: true as const } : {}),
         stepId: event.step?.id,
         ...(event.subagent ? { subagent: event.subagent } : {}),
       })
@@ -1101,6 +1178,8 @@ const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): 
             ...(event.subagent ? { subagent: event.subagent } : {}),
             ...(event.app ? { app: event.app } : {}),
             ...(event.skill ? { skill: event.skill } : {}),
+            // Asked in the tab that runs the tool: shown here, answered there.
+            ...(ctx.remote ? { remote: true as const } : {}),
             status: 'pending',
           },
         ],
@@ -1202,9 +1281,34 @@ const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): 
     case 'budget.exceeded':
       return { ...state, budget: { kind: event.kind, tokens: event.tokens, cap: event.cap } }
 
-    case 'stopped':
+    case 'session.busy':
+      // What was shown as sent waits now: a queued item, not a turn of the transcript.
+      state = withoutSubmitted(state)
       return {
         ...state,
+        sessionBusy: { heldBy: event.heldBy, ...(ctx.goal ? { goal: ctx.goal } : {}) },
+        // What the user sent waits with the run: shown as queued, not lost.
+        ...(ctx.goal
+          ? {
+              queued: [
+                ...state.queued.filter((q) => q.id !== WAITING_ID),
+                { id: WAITING_ID, text: ctx.goal },
+              ],
+            }
+          : {}),
+      }
+
+    case 'session.acquired':
+      return withoutBusy(state)
+
+    case 'stopped':
+      // A run of this tab stopped while it only waited for the session: nothing of it began, and
+      // the run in view (another tab's, followed here) is not the one that stopped.
+      if (!ctx.remote && state.sessionBusy) return withoutBusy(state)
+      // Stopped before it began: the turn shown at submit goes (the text goes back to the user).
+      if (!ctx.remote && state.submitted) return withoutSubmitted(state)
+      return {
+        ...withoutBusy(state),
         stopped: true,
         // Nothing of the run is waiting any more once it has stopped (an app's request is not
         // the run's).
@@ -1242,7 +1346,7 @@ const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): 
       }
       return event.phase === 'run'
         ? {
-            ...state,
+            ...withoutBusy(keepSubmitted(state)),
             error: event.error,
             messages: finalizeAssistant(
               state.messages,
@@ -1301,6 +1405,25 @@ const syncRunMessage = (state: AgentUiState): AgentUiState => {
   return { ...state, messages }
 }
 
+/**
+ * The consent requests THIS tab can answer: pending, and not asked in another tab (a run of the
+ * conversation going on there - those are shown, and answered only there). What `useAgent`
+ * returns as `pendingApprovals`.
+ */
+export const pendingApprovalsOf = (state: Pick<AgentUiState, 'approvals'>): ApprovalView[] =>
+  state.approvals.filter((a) => a.status === 'pending' && !a.remote)
+
+/**
+ * The status to show: `running` while another tab runs this conversation (`remote`) and this
+ * tab is otherwise ready or idle - never over `initializing` or `error`, which the host must see.
+ */
+export const agentStatusOf = (
+  state: Pick<AgentUiState, 'status' | 'remote'>,
+): AgentUiState['status'] =>
+  state.remote?.running && (state.status === 'ready' || state.status === 'idle')
+    ? 'running'
+    : state.status
+
 export const agentStateReducer = (state: AgentUiState, action: AgentAction): AgentUiState => {
   switch (action.type) {
     case 'reset':
@@ -1315,15 +1438,58 @@ export const agentStateReducer = (state: AgentUiState, action: AgentAction): Age
       }
     case 'notebook':
       return { ...state, learned: action.lessons }
+    case 'submitted': {
+      if (state.submitted) return state
+      const userId = `msg-${state.seq}`
+      const assistantId = `msg-${state.seq + 1}`
+      return {
+        ...state,
+        submitted: { userId, assistantId },
+        messages: [
+          ...state.messages,
+          {
+            id: userId,
+            role: 'user',
+            content: action.goal,
+            pending: false,
+            ...(action.attachments?.length ? { attachments: action.attachments } : {}),
+          },
+          { id: assistantId, role: 'assistant', content: '', pending: true },
+        ],
+        seq: state.seq + 2,
+      }
+    }
     case 'status':
       return {
         ...state,
         status: action.status,
         error: action.status === 'error' ? action.error : undefined,
       }
+    case 'remote': {
+      const remote = action.remote
+      if (!remote) {
+        const { remote: _gone, ...rest } = state
+        void _gone
+        return rest
+      }
+      // That tab went away mid-run: the answer is what had arrived, marked as cut short.
+      if (remote.ended === 'gone' && state.remote?.running) {
+        return syncRunMessage({
+          ...state,
+          remote,
+          messages: finalizeAssistant(state.messages, state.finalText, { error: true }),
+        })
+      }
+      return { ...state, remote }
+    }
     case 'event': {
       const next = syncRunMessage(
-        applyEvent(state, action.event, { at: action.at, attachments: action.attachments }),
+        applyEvent(state, action.event, {
+          at: action.at,
+          attachments: action.attachments,
+          ...(action.remote ? { remote: true } : {}),
+          ...(action.goal ? { goal: action.goal } : {}),
+        }),
       )
       const cap = action.maxEvents ?? 200
       const events =
@@ -1331,7 +1497,12 @@ export const agentStateReducer = (state: AgentUiState, action: AgentAction): Age
       return { ...next, events }
     }
     case 'undelivered':
-      return { ...state, queued: [], undelivered: action.texts }
+      // `keepQueued`: a message another tab refused - the run's queue there is not this one's.
+      return {
+        ...state,
+        queued: action.keepQueued ? state.queued : [],
+        undelivered: action.texts,
+      }
     case 'load': {
       // Ids of the loaded messages must not collide with ones minted later.
       const maxSeq = action.messages.reduce((n, m) => {

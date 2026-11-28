@@ -13,6 +13,7 @@ import type { McpAppToolResult } from './mcp/apps.js'
 import type { McpElicitationReason, McpElicitationSchema } from './mcp/elicitation.js'
 import type { McpSkillConsentView } from './mcp/skills.js'
 import type { PipelineEvent } from './pipeline/engine.js'
+import type { SessionHolder } from './sync/session.js'
 import type { ToolApprovalApp } from './tools/approval.js'
 
 export type ReplanMode = 'continue' | 'revise' | 'finish'
@@ -299,14 +300,31 @@ type AgentEventBody =
    */
   | { type: 'egress.request'; url: string; allowed: boolean; status?: number; reason?: string }
   /** A message sent with `RunControl.send` is waiting for the next boundary. */
-  | { type: 'message.queued'; id: string; text: string }
+  /** `origin: 'another-tab'`: another tab of the site sent it (the session relay), not this host. */
+  | { type: 'message.queued'; id: string; text: string; origin?: 'another-tab' }
   /**
    * The message reached the model. `round` = between tool-calling rounds inside a step, so
    * the rest of that step can act on it (the replanner weighs it at the end of the step);
    * `step` = at a step boundary, where it forces the replanner to look at the plan;
    * `final` = just before the answer is written.
    */
-  | { type: 'message.delivered'; id: string; text: string; at: 'round' | 'step' | 'final' }
+  | {
+      type: 'message.delivered'
+      id: string
+      text: string
+      at: 'round' | 'step' | 'final'
+      origin?: 'another-tab'
+    }
+  /**
+   * `sessionLock: 'wait'`: the run's session is running already - in another tab of the origin
+   * (`another-tab`), or in another run of this tab (`this-tab`) - and this run waits for it. It
+   * has not started: nothing of the session was read. Comes before `run.start`, without `seq` /
+   * `attempt` (the run is not a run yet). Stopping the run ends the wait (`stopped`, no
+   * `run.start`).
+   */
+  | { type: 'session.busy'; sessionId: string; heldBy: SessionHolder }
+  /** The wait is over: the run has the session and starts (`waitedMs` it waited). Unnumbered too. */
+  | { type: 'session.acquired'; sessionId: string; waitedMs: number }
   | { type: 'stopped' }
   | { type: 'error'; phase: Phase | 'run'; error: string }
   /** A pipeline's own events (`createPipeline`): the run, each node visit, each edge decision. */
@@ -319,7 +337,8 @@ type AgentEventBody =
  * crash interrupted runs again under the next attempt, so its events come again with that
  * attempt's numbers. A `subagent.event` envelope is numbered in the parent run; the child event
  * inside keeps its own numbers. Events outside a run (a pipeline's own `pipeline.*` events,
- * `approveAppToolCall`, `sampleForApp`) carry none.
+ * `approveAppToolCall`, `sampleForApp`, and what a run says while it waits for its session -
+ * `session.busy`, `session.acquired`, a `stopped` that ended the wait) carry none.
  *
  * `nodeId` / `visit` are set on the events a pipeline forwards from a node's agent (and on the
  * `pipeline.node.*` events themselves).

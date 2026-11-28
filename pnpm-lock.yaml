@@ -541,6 +541,9 @@ importers:
       esbuild:
         specifier: ^0.28.2
         version: 0.28.2
+      fake-indexeddb:
+        specifier: ^6.2.8
+        version: 6.2.8
       prettier:
         specifier: ^3.10.1
         version: 3.10.1
