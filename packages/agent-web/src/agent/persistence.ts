@@ -15,7 +15,9 @@ import type { IPlan, IPlanStep, IStepResult, IUsage } from './loop-types.js'
  * checkpointed — it runs again from its start. For a read that is free; for a
  * write it may apply twice, so a tool with side effects should be idempotent (or
  * the host should keep the consent gate on). Attachments (images, files) are not
- * stored — pass them again to `run()` when resuming.
+ * stored — pass them again to `run()` when resuming. The same holds for a run that is
+ * stopped or fails in the middle of a step: its closing snapshot is the run at that step's
+ * start (the step still in `remaining`, not counted in `iterations`).
  *
  * Persistence is observability, not a correctness boundary: a hook that throws is
  * logged and the run carries on. The one exception is `onRunResume`: a resume whose attempt
