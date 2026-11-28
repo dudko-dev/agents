@@ -864,3 +864,13 @@ h1 {
   justify-content: center;
   gap: 8px;
 }
+
+/* The composer's field has no ring of its own (a rectangle inside a rounded box): the box takes
+   the focus, in the same colour. */
+.app .awr-composer2__input:focus-visible {
+  outline: none;
+}
+.app .awr-composer2:focus-within {
+  border-color: var(--c-focus);
+  box-shadow: 0 0 0 1px var(--c-focus);
+}
