@@ -93,6 +93,7 @@ const ca: Catalog = {
   'chat.settings': 'Configuració',
   'chat.provider': 'Proveïdor',
   'files.add': 'Afegeix fitxers',
+  'files.downloadAll': 'Baixa-ho tot (.zip)',
   'files.clear': 'Esborra tots els fitxers',
   'files.clearConfirm': 'Vols esborrar tots els fitxers d’aquest dispositiu? No es pot desfer.',
   'files.note':
@@ -101,6 +102,9 @@ const ca: Catalog = {
   'files.quota':
     'En aquest navegador ja no queda lloc per a {name}. Esborra alguns fitxers i torna-ho a provar.',
   'files.failed': 'No s’ha pogut desar {name}.',
+  'files.zipTooLarge':
+    'Els fitxers ocupen més de {mb} MB en total: és massa per a un sol arxiu en aquest navegador. Baixa’ls d’un en un.',
+  'files.zipFailed': 'No s’ha pogut crear l’arxiu.',
   'pdf.scanned':
     'Aquest PDF és un escaneig: conté imatges de pàgines sense text, així que no hi ha res per llegir. Aquí no hi ha reconeixement de text.',
   'pdf.failed':
@@ -298,6 +302,14 @@ const ca: Catalog = {
   'awr.fileLines': 'Línies: {count}',
   'awr.htmlSourceNote': 'es mostra com a text, no s’executa res',
   'awr.htmlFrameTitle': 'HTML escrit per l’assistent',
+  'awr.htmlSandboxed': 'aïllat',
+  'awr.htmlNoNetwork': 'sense xarxa',
+  'awr.htmlScriptsOff': 'scripts desactivats',
+  'awr.htmlLinkedFiles': 'els fitxers enllaçats no es carreguen: {names}',
+  'awr.htmlTooLarge':
+    'Aquesta pàgina és massa gran per a la previsualització. Se’n mostra el codi font.',
+  'awr.htmlTaller': 'Fes la previsualització més alta',
+  'awr.htmlShorter': 'Fes la previsualització més baixa',
   'awr.usageMedia': 'Imatges creades: {count}',
 }
 

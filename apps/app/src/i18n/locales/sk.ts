@@ -92,6 +92,7 @@ const sk: Catalog = {
   'chat.settings': 'Nastavenia',
   'chat.provider': 'Poskytovateľ',
   'files.add': 'Pridať súbory',
+  'files.downloadAll': 'Stiahnuť všetko (.zip)',
   'files.clear': 'Vymazať všetky súbory',
   'files.clearConfirm': 'Vymazať všetky súbory z tohto zariadenia? Nedá sa to vrátiť späť.',
   'files.note': 'Súbory zostávajú v tomto prehliadači. Asistent ich môže čítať a vytvárať nové.',
@@ -99,6 +100,9 @@ const sk: Catalog = {
   'files.quota':
     'V tomto prehliadači už nie je miesto pre {name}. Vymažte niektoré súbory a skúste to znova.',
   'files.failed': 'Súbor {name} sa nepodarilo uložiť.',
+  'files.zipTooLarge':
+    'Súbory majú spolu viac ako {mb} MB: to je na jeden archív v tomto prehliadači priveľa. Stiahnite ich jednotlivo.',
+  'files.zipFailed': 'Archív sa nepodarilo vytvoriť.',
   'pdf.scanned':
     'Toto PDF je sken: obsahuje obrázky strán bez textu, takže nie je čo čítať. Rozpoznávanie textu tu nie je k dispozícii.',
   'pdf.failed':
@@ -303,6 +307,13 @@ const sk: Catalog = {
   'awr.fileLines': 'Riadky: {count}',
   'awr.htmlSourceNote': 'zobrazené ako text, nič sa nespúšťa',
   'awr.htmlFrameTitle': 'HTML napísané asistentom',
+  'awr.htmlSandboxed': 'izolované',
+  'awr.htmlNoNetwork': 'bez siete',
+  'awr.htmlScriptsOff': 'skripty vypnuté',
+  'awr.htmlLinkedFiles': 'prepojené súbory sa nenačítavajú: {names}',
+  'awr.htmlTooLarge': 'Táto stránka je na náhľad príliš veľká. Zobrazuje sa jej zdrojový kód.',
+  'awr.htmlTaller': 'Zväčšiť výšku náhľadu',
+  'awr.htmlShorter': 'Zmenšiť výšku náhľadu',
   'awr.usageMedia': 'Vytvorené obrázky: {count}',
 }
 

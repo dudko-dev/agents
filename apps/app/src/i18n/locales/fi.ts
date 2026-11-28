@@ -88,6 +88,7 @@ const fi: Catalog = {
   'chat.settings': 'Asetukset',
   'chat.provider': 'Tarjoaja',
   'files.add': 'Lisää tiedostoja',
+  'files.downloadAll': 'Lataa kaikki (.zip)',
   'files.clear': 'Poista kaikki tiedostot',
   'files.clearConfirm': 'Poistetaanko kaikki tiedostot tältä laitteelta? Tätä ei voi perua.',
   'files.note': 'Tiedostot pysyvät tässä selaimessa. Avustaja voi lukea niitä ja kirjoittaa uusia.',
@@ -95,6 +96,9 @@ const fi: Catalog = {
   'files.quota':
     'Tässä selaimessa ei ole enää tilaa tiedostolle {name}. Poista joitakin tiedostoja ja yritä uudelleen.',
   'files.failed': 'Tiedostoa {name} ei voitu tallentaa.',
+  'files.zipTooLarge':
+    'Tiedostot ovat yhteensä yli {mb} Mt: se on liikaa yhdelle arkistolle tässä selaimessa. Lataa ne yksi kerrallaan.',
+  'files.zipFailed': 'Arkistoa ei voitu luoda.',
   'pdf.scanned':
     'Tämä PDF on skannaus: siinä on sivujen kuvia ilman tekstiä, joten luettavaa ei ole. Tekstintunnistusta ei ole täällä käytettävissä.',
   'pdf.failed':
@@ -278,6 +282,13 @@ const fi: Catalog = {
   'awr.fileLines': 'Rivit: {count}',
   'awr.htmlSourceNote': 'näytetään tekstinä, mitään ei suoriteta',
   'awr.htmlFrameTitle': 'Avustajan kirjoittama HTML',
+  'awr.htmlSandboxed': 'eristetty',
+  'awr.htmlNoNetwork': 'ei verkkoa',
+  'awr.htmlScriptsOff': 'skriptit pois päältä',
+  'awr.htmlLinkedFiles': 'linkitettyjä tiedostoja ei ladata: {names}',
+  'awr.htmlTooLarge': 'Tämä sivu on liian suuri esikatseltavaksi. Se näytetään lähdekoodina.',
+  'awr.htmlTaller': 'Suurenna esikatselun korkeutta',
+  'awr.htmlShorter': 'Pienennä esikatselun korkeutta',
   'awr.usageMedia': 'Luodut kuvat: {count}',
 }
 

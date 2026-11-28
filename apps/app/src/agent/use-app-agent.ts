@@ -19,6 +19,7 @@ import { BUILTIN_SKILLS } from '../skills/index.ts'
 import { STORAGE } from '../storage.ts'
 import { createDocTools } from '../tools/docs/tools.ts'
 import { createSqlTools } from '../tools/sql/tools.ts'
+import { CONSENT_RULES } from './consent.ts'
 import { SYSTEM_INSTRUCTION, describeContext } from './instructions.ts'
 
 /** run_js's limits: small programs, exact results (the core's bounds: see its sandbox docs). */
@@ -54,7 +55,8 @@ interface Built {
  * person's files); run_js (QuickJS in a Web Worker, bound to the workspace) and run_sql (SQLite in
  * a Web Worker, with `sql_load_file`); PDF → Markdown and raster → SVG in workers of their own;
  * `generate_image` when a provider that makes images is chosen; the built-in skills; the system
- * instruction; the consent gate in the user's mode.
+ * instruction; the consent gate in the user's mode (`consent.ts`: making a picture or a derived
+ * file does not ask; code, writes, deletes do).
  */
 export const useAppAgent = (options: {
   provider: ProviderId | undefined
@@ -204,7 +206,8 @@ export const useAppAgent = (options: {
       memory,
       // Every step fits the smallest window of the three models (the core's rule for tiers).
       compaction: { auto: true, contextWindowTokens: picks ? runWindow(picks) : undefined },
-      toolApproval: { mode: options.approvalMode },
+      // The mode decides, but for the tools that only add a file to the workspace (consent.ts).
+      toolApproval: { mode: options.approvalMode, rules: { ...CONSENT_RULES } },
       clientName: 'agent.dudko.dev/app',
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps

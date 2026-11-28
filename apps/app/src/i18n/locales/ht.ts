@@ -85,12 +85,16 @@ const ht: Catalog = {
   'chat.settings': 'Paramèt',
   'chat.provider': 'Founisè',
   'files.add': 'Ajoute fichye',
+  'files.downloadAll': 'Telechaje tout (.zip)',
   'files.clear': 'Efase tout fichye yo',
   'files.clearConfirm': 'Efase tout fichye yo sou aparèy sa a? Ou pa ka defèt sa.',
   'files.note': 'Fichye yo rete nan navigatè sa a. Asistan an ka li yo epi ekri lòt.',
   'files.tooLarge': '{name} pi gwo pase {mb} MB, kidonk li pa ajoute.',
   'files.quota': 'Navigatè sa a pa gen plas ankò pou {name}. Efase kèk fichye epi eseye ankò.',
   'files.failed': 'Nou pa t ka anrejistre {name}.',
+  'files.zipTooLarge':
+    'Fichye yo depase {mb} MB ansanm: se twòp pou yon sèl achiv nan navigatè sa a. Telechaje yo youn pa youn.',
+  'files.zipFailed': 'Achiv la pa t kapab fèt.',
   'pdf.scanned':
     'PDF sa a se yon eskanè: li gen imaj paj san tèks, kidonk pa gen anyen pou li. Rekonesans tèks pa disponib isit la.',
   'pdf.failed': 'Nou pa t ka li PDF sa a. Li ka domaje, pwoteje ak yon modpas oswa twò gwo.',
@@ -269,6 +273,13 @@ const ht: Catalog = {
   'awr.fileLines': 'Liy: {count}',
   'awr.htmlSourceNote': 'parèt kòm tèks, anyen pa egzekite',
   'awr.htmlFrameTitle': 'HTML asistan an ekri',
+  'awr.htmlSandboxed': 'izole',
+  'awr.htmlNoNetwork': 'san rezo',
+  'awr.htmlScriptsOff': 'eskrip yo etenn',
+  'awr.htmlLinkedFiles': 'fichye ki lye yo pa chaje: {names}',
+  'awr.htmlTooLarge': 'Paj sa a twò gwo pou apèsi a. Se kòd sous li ki parèt.',
+  'awr.htmlTaller': 'Fè apèsi a pi wo',
+  'awr.htmlShorter': 'Fè apèsi a pi ba',
   'awr.usageMedia': 'Imaj ki fèt: {count}',
 }
 

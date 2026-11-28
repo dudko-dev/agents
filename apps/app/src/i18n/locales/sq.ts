@@ -85,6 +85,7 @@ const sq: Catalog = {
   'chat.settings': 'Cilësimet',
   'chat.provider': 'Ofruesi',
   'files.add': 'Shto skedarë',
+  'files.downloadAll': 'Shkarko të gjitha (.zip)',
   'files.clear': 'Fshi të gjithë skedarët',
   'files.clearConfirm': 'Të fshihen të gjithë skedarët nga kjo pajisje? Kjo nuk mund të zhbëhet.',
   'files.note':
@@ -92,6 +93,9 @@ const sq: Catalog = {
   'files.tooLarge': '{name} është më i madh se {mb} MB, prandaj nuk u shtua.',
   'files.quota': 'Ky shfletues nuk ka më vend për {name}. Fshini disa skedarë dhe provoni përsëri.',
   'files.failed': '{name} nuk mund të ruhej.',
+  'files.zipTooLarge':
+    'Skedarët janë së bashku më shumë se {mb} MB: është tepër për një arkiv të vetëm në këtë shfletues. Shkarkojini një nga një.',
+  'files.zipFailed': 'Arkivi nuk mund të krijohej.',
   'pdf.scanned':
     'Ky PDF është skanim: përmban pamje faqesh pa tekst, prandaj nuk ka çfarë të lexohet. Njohja e tekstit nuk ofrohet këtu.',
   'pdf.failed':
@@ -276,6 +280,13 @@ const sq: Catalog = {
   'awr.fileLines': 'Rreshta: {count}',
   'awr.htmlSourceNote': 'shfaqet si tekst, asgjë nuk ekzekutohet',
   'awr.htmlFrameTitle': 'HTML i shkruar nga asistenti',
+  'awr.htmlSandboxed': 'i izoluar',
+  'awr.htmlNoNetwork': 'pa rrjet',
+  'awr.htmlScriptsOff': 'skriptet të fikura',
+  'awr.htmlLinkedFiles': 'skedarët e lidhur nuk ngarkohen: {names}',
+  'awr.htmlTooLarge': 'Kjo faqe është shumë e madhe për parapamje. Shfaqet kodi i saj burimor.',
+  'awr.htmlTaller': 'Bëje parapamjen më të lartë',
+  'awr.htmlShorter': 'Bëje parapamjen më të ulët',
   'awr.usageMedia': 'Figura të krijuara: {count}',
 }
 

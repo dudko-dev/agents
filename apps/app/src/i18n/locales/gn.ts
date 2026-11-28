@@ -88,6 +88,7 @@ const gn: Catalog = {
   'chat.settings': 'Ñemboheko',
   'chat.provider': 'Me’ẽhára',
   'files.add': 'Embojoapy archivokuéra',
+  'files.downloadAll': 'Emboguejy opavave (.zip)',
   'files.clear': 'Embogue opaite archivo',
   'files.clearConfirm': 'Embogue piko opaite archivo ko aparatogui? Ndaikatúi oñembojevy.',
   'files.note': 'Archivokuéra opyta ko kundahárape. Pytyvõhára ikatu omoñe’ẽ ha ohai ipyahúva.',
@@ -95,6 +96,9 @@ const gn: Catalog = {
   'files.quota':
     'Ko kundahára ndoguerekovéima tenda {name}-pe g̃uarã. Embogue mbovymi archivo ha eñeha’ã jey.',
   'files.failed': 'Ndaikatúi oñeñongatu {name}.',
+  'files.zipTooLarge':
+    'Archivokuéra oñondive ohasa {mb} MB: hetaiterei peteĩ archivo ñembyatypyrãme ko kundahárape. Emboguejy peteĩteĩ.',
+  'files.zipFailed': 'Ndaikatúi ojejapo archivo ñembyatypyre.',
   'pdf.scanned':
     'Ko PDF ha’e peteĩ escaneo: oguereko kuatiarogue ra’ãnga moñe’ẽrã’ỹre, upévare ndaipóri mba’eve oñemoñe’ẽ hag̃ua. Moñe’ẽrã jehechakuaa ndaipóri ko’ápe.',
   'pdf.failed': 'Ndaikatúi oñemoñe’ẽ ko PDF. Ikatu oñembyai, oñemo’ã ñe’ẽñemíme térã tuichaiterei.',
@@ -274,6 +278,13 @@ const gn: Catalog = {
   'awr.fileLines': 'Línea: {count}',
   'awr.htmlSourceNote': 'ojehechauka moñe’ẽrãicha, mba’eve noñemboguatái',
   'awr.htmlFrameTitle': 'HTML pytyvõhára ohaíva',
+  'awr.htmlSandboxed': 'ojeipe’apyre',
+  'awr.htmlNoNetwork': 'ñanduti’ỹre',
+  'awr.htmlScriptsOff': 'scripts oñembogue',
+  'awr.htmlLinkedFiles': 'archivo ojoajúva noñemyenyhẽi: {names}',
+  'awr.htmlTooLarge': 'Ko kuatiarogue tuichaiterei jehecha ñepyrũrã. Ojehechauka ijehaipy ypykue.',
+  'awr.htmlTaller': 'Emoyvateve jehecha ñepyrũ',
+  'awr.htmlShorter': 'Emboyvyve jehecha ñepyrũ',
   'awr.usageMedia': 'Ta’ãnga ojejapóva: {count}',
 }
 

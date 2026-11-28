@@ -86,12 +86,16 @@ const da: Catalog = {
   'chat.settings': 'Indstillinger',
   'chat.provider': 'Udbyder',
   'files.add': 'Tilføj filer',
+  'files.downloadAll': 'Hent alle (.zip)',
   'files.clear': 'Slet alle filer',
   'files.clearConfirm': 'Slet alle filer fra denne enhed? Det kan ikke fortrydes.',
   'files.note': 'Filerne bliver i denne browser. Assistenten kan læse dem og skrive nye.',
   'files.tooLarge': '{name} er større end {mb} MB, så den blev ikke tilføjet.',
   'files.quota': 'Denne browser har ikke mere plads til {name}. Slet nogle filer, og prøv igen.',
   'files.failed': '{name} kunne ikke gemmes.',
+  'files.zipTooLarge':
+    'Filerne fylder tilsammen mere end {mb} MB: det er for meget til ét arkiv i denne browser. Hent dem én ad gangen.',
+  'files.zipFailed': 'Arkivet kunne ikke oprettes.',
   'pdf.scanned':
     'Denne PDF er en scanning: billeder af sider uden tekst, så der er intet at læse. Tekstgenkendelse er ikke tilgængelig her.',
   'pdf.failed':
@@ -274,6 +278,13 @@ const da: Catalog = {
   'awr.fileLines': 'Linjer: {count}',
   'awr.htmlSourceNote': 'vist som tekst, intet køres',
   'awr.htmlFrameTitle': 'HTML skrevet af assistenten',
+  'awr.htmlSandboxed': 'isoleret',
+  'awr.htmlNoNetwork': 'intet netværk',
+  'awr.htmlScriptsOff': 'scripts slået fra',
+  'awr.htmlLinkedFiles': 'linkede filer indlæses ikke: {names}',
+  'awr.htmlTooLarge': 'Denne side er for stor til forhåndsvisning. Den vises som kildekode.',
+  'awr.htmlTaller': 'Gør forhåndsvisningen højere',
+  'awr.htmlShorter': 'Gør forhåndsvisningen lavere',
   'awr.usageMedia': 'Lavede billeder: {count}',
 }
 

@@ -5,6 +5,7 @@ import {
   type VirtualFileSystem,
 } from '@dudko.dev/agent-web'
 import { z } from 'zod'
+import { REPLACE_TOOL } from '../../agent/consent.ts'
 import { FILE_LIMITS, megabytes } from '../../files/limits.ts'
 import { PathError, outputPath, workspacePath } from '../../files/names.ts'
 import { readBytes } from '../../files/workspace.ts'
@@ -28,6 +29,8 @@ export const PDF_TO_MARKDOWN_DESCRIPTION = `Convert a PDF file of the workspace 
 export const VECTORIZE_IMAGE_DESCRIPTION = `Trace a raster picture of the workspace (PNG, JPEG, GIF, WebP or BMP, up to ${megabytes(FILE_LIMITS.maxFileBytes)} MB) into an SVG file saved next to it (the same name ending in .svg): a logo, an icon, a drawing, a signature, a scan of line art. "preset" picks the look: logo (flat marks, icons, UI - the default), clipart (drawn artwork, stickers), photo (photographs, paintings), sketch (pencil, greyscale), bw (line art and scans, black and white), pixel (pixel art), stamp (a stamp, a signature or handwriting in one ink on a transparent ground). "detail" low / medium / high keeps fewer or more shapes. Runs in the browser: nothing is uploaded. Returns { path, width, height, paths, colors, bytes }. The user sees the file in Files and under your answer; do not paste the SVG into the chat.`
 
 const failure = (err: unknown, what: string): { ok: false; error: string } => {
+  // A refusal of the person's is the run's to record as one, not a failure of the tool.
+  if ((err as Error)?.name === 'ToolDeniedError') throw err
   if (err instanceof PathError) return { ok: false, error: err.message }
   if (err instanceof JobError) {
     if (err.code === 'timeout') return { ok: false, error: `${what} was stopped: ${err.message}.` }
@@ -39,9 +42,10 @@ const failure = (err: unknown, what: string): { ok: false; error: string } => {
 
 /**
  * `pdf_to_markdown` and `vectorize_image`: a workspace file in, a workspace file out, the work in
- * a Web Worker of its own. Both write a file, so both are writes for the consent gate (the
- * default mode asks). The path the model gives can name only a file of the workspace, and what is
- * written has the extension of what was made (`files/names.ts`).
+ * a Web Worker of its own. Making a NEW file does not ask (`agent/consent.ts`); replacing a file
+ * that is there does, as `fs_write` of that path would (`replaceConsent`), before any work. The
+ * path the model gives can name only a file of the workspace, and what is written has the
+ * extension of what was made (`files/names.ts`).
  */
 export const createDocTools = (options: DocToolsOptions): AgentToolSet => {
   const { files } = options
@@ -56,6 +60,18 @@ export const createDocTools = (options: DocToolsOptions): AgentToolSet => {
     })
   }
   const signalOf = (opts: unknown) => (opts as { abortSignal?: AbortSignal })?.abortSignal
+  /**
+   * Before a file that exists is replaced: the run's consent gate, as a write of that path
+   * (the mode decides: `ask-writes` asks, `read-only` refuses). Throws when the person says no.
+   */
+  const replaceConsent = async (opts: unknown, tool: string, source: string, out: string) => {
+    if (!(await files.read(out))) return
+    await toolRunContextOf(opts)?.approve(
+      REPLACE_TOOL,
+      { path: out, replacedBy: tool, source },
+      false,
+    )
+  }
 
   return {
     pdf_to_markdown: defineTool({
@@ -74,6 +90,7 @@ export const createDocTools = (options: DocToolsOptions): AgentToolSet => {
           const out = outputPath(source, '.md')
           const file = await readBytes(files, source)
           if (!file) return { ok: false, error: `There is no file ${source} in the workspace.` }
+          await replaceConsent(opts, 'pdf_to_markdown', source, out)
           const result = await convertPdf(options.pdfWorker, file.bytes, {
             ...(pages ? { pages: pages.slice(0, 2000) } : {}),
             ...(signalOf(opts) ? { signal: signalOf(opts) } : {}),
@@ -140,6 +157,7 @@ export const createDocTools = (options: DocToolsOptions): AgentToolSet => {
               ok: false,
               error: `${source} is not a picture this can trace (PNG, JPEG, GIF, WebP or BMP).`,
             }
+          await replaceConsent(opts, 'vectorize_image', source, out)
           const request: VectorizeRequest = {
             bytes: file.bytes,
             preset: preset ?? 'logo',

@@ -90,6 +90,7 @@ const qu: Catalog = {
   'chat.settings': 'Kamachinakuna',
   'chat.provider': 'Quq',
   'files.add': 'Archivokunata yapay',
+  'files.downloadAll': 'Llapanta uraykachiy (.zip)',
   'files.clear': 'Llapa archivokunata pichay',
   'files.clearConfirm':
     'Kay aparatomanta llapa archivokunata pichankichu? Manam kutichiyta atikunchu.',
@@ -99,6 +100,9 @@ const qu: Catalog = {
   'files.quota':
     'Kay navegadorpiqa manañam {name} nisqapaq kanchu maypi churanapaq. Wakin archivokunata pichay, wakmantataq ruray.',
   'files.failed': '{name} nisqata manam waqaychayta atikurqanchu.',
+  'files.zipTooLarge':
+    'Archivokunaqa huñusqa {mb} MB-manta aswan hatunmi: kay navegadorpi huk archivollapaq nishu achkam. Sapa sapallata uraykachiy.',
+  'files.zipFailed': 'Manam archivota ruwayta atikurqanchu.',
   'pdf.scanned':
     'Kay PDF-qa escaneasqam: mana qillqayuq raphikunapa rikch’ayninkunallam, chayrayku manam ima ñawinchanapaqpas kanchu. Qillqa riqsiyqa manam kaypi kanchu.',
   'pdf.failed':
@@ -286,6 +290,14 @@ const qu: Catalog = {
   'awr.fileLines': 'Siq’ikuna: {count}',
   'awr.htmlSourceNote': 'qillqa hina rikuchisqa, manam imapas purichkanchu',
   'awr.htmlFrameTitle': 'Yanapaqpa qillqasqan HTML',
+  'awr.htmlSandboxed': 'sapanchasqa',
+  'awr.htmlNoNetwork': 'mana llikayuq',
+  'awr.htmlScriptsOff': 'scriptkuna wañuchisqa',
+  'awr.htmlLinkedFiles': 'tinkisqa archivokunaqa manam cargakunchu: {names}',
+  'awr.htmlTooLarge':
+    'Kay p’anqaqa ñawpaq qhawanapaq nishu hatunmi. Paqarisqan qillqanmi rikuchikun.',
+  'awr.htmlTaller': 'Ñawpaq qhawayta aswan sayayniyuqta ruway',
+  'awr.htmlShorter': 'Ñawpaq qhawayta aswan pisi sayayniyuqta ruway',
   'awr.usageMedia': 'Ruwasqa rikch’aykuna: {count}',
 }
 

@@ -108,12 +108,16 @@ export const en = {
 
   // ── files, documents, images ──
   'files.add': 'Add files',
+  'files.downloadAll': 'Download all (.zip)',
   'files.clear': 'Delete all files',
   'files.clearConfirm': 'Delete all files from this device? This cannot be undone.',
   'files.note': 'Files stay in this browser. The assistant can read them and write new ones.',
   'files.tooLarge': '{name} is larger than {mb} MB, so it was not added.',
   'files.quota': 'This browser has no room left for {name}. Delete some files and try again.',
   'files.failed': '{name} could not be saved.',
+  'files.zipTooLarge':
+    'The files are more than {mb} MB together: too much for one archive in this browser. Download them one by one.',
+  'files.zipFailed': 'The archive could not be made.',
   'pdf.scanned':
     'This PDF is a scan: pictures of pages with no text in them, so there is nothing to read. Text recognition is not available here.',
   'pdf.failed':
@@ -301,6 +305,13 @@ export const en = {
   'awr.fileLines': 'Lines: {count}',
   'awr.htmlSourceNote': 'shown as text, nothing runs',
   'awr.htmlFrameTitle': 'HTML written by the assistant',
+  'awr.htmlSandboxed': 'isolated',
+  'awr.htmlNoNetwork': 'no network',
+  'awr.htmlScriptsOff': 'scripts off',
+  'awr.htmlLinkedFiles': 'linked files are not loaded: {names}',
+  'awr.htmlTooLarge': 'This page is too large to preview. It is shown as its source.',
+  'awr.htmlTaller': 'Make the preview taller',
+  'awr.htmlShorter': 'Make the preview shorter',
   'awr.usageMedia': 'Pictures made: {count}',
 } satisfies Record<string, Entry>
 

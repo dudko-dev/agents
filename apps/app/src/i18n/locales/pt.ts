@@ -91,6 +91,7 @@ const pt: Catalog = {
   'chat.settings': 'Definições',
   'chat.provider': 'Fornecedor',
   'files.add': 'Adicionar ficheiros',
+  'files.downloadAll': 'Transferir tudo (.zip)',
   'files.clear': 'Apagar todos os ficheiros',
   'files.clearConfirm': 'Apagar todos os ficheiros deste dispositivo? Não é possível anular.',
   'files.note': 'Os ficheiros ficam neste navegador. O assistente pode lê-los e escrever novos.',
@@ -98,6 +99,9 @@ const pt: Catalog = {
   'files.quota':
     'Este navegador já não tem espaço para {name}. Apague alguns ficheiros e tente de novo.',
   'files.failed': 'Não foi possível guardar {name}.',
+  'files.zipTooLarge':
+    'Os ficheiros têm mais de {mb} MB no total: é demasiado para um só arquivo neste navegador. Transfira-os um a um.',
+  'files.zipFailed': 'Não foi possível criar o arquivo.',
   'pdf.scanned':
     'Este PDF é uma digitalização: contém imagens de páginas sem texto, por isso não há nada para ler. O reconhecimento de texto não está disponível aqui.',
   'pdf.failed':
@@ -296,6 +300,14 @@ const pt: Catalog = {
   'awr.fileLines': 'Linhas: {count}',
   'awr.htmlSourceNote': 'mostrado como texto, nada é executado',
   'awr.htmlFrameTitle': 'HTML escrito pelo assistente',
+  'awr.htmlSandboxed': 'isolado',
+  'awr.htmlNoNetwork': 'sem rede',
+  'awr.htmlScriptsOff': 'scripts desativados',
+  'awr.htmlLinkedFiles': 'os ficheiros ligados não são carregados: {names}',
+  'awr.htmlTooLarge':
+    'Esta página é demasiado grande para a pré-visualização. É mostrado o código-fonte.',
+  'awr.htmlTaller': 'Aumentar a altura da pré-visualização',
+  'awr.htmlShorter': 'Reduzir a altura da pré-visualização',
   'awr.usageMedia': 'Imagens criadas: {count}',
 }
 

@@ -91,6 +91,7 @@ const ro: Catalog = {
   'chat.settings': 'Setări',
   'chat.provider': 'Furnizor',
   'files.add': 'Adăugați fișiere',
+  'files.downloadAll': 'Descarcă tot (.zip)',
   'files.clear': 'Ștergeți toate fișierele',
   'files.clearConfirm':
     'Ștergeți toate fișierele de pe acest dispozitiv? Acțiunea nu poate fi anulată.',
@@ -100,6 +101,9 @@ const ro: Catalog = {
   'files.quota':
     'Acest browser nu mai are loc pentru {name}. Ștergeți câteva fișiere și încercați din nou.',
   'files.failed': '{name} nu a putut fi salvat.',
+  'files.zipTooLarge':
+    'Fișierele au împreună peste {mb} MB: prea mult pentru o singură arhivă în acest browser. Descarcă-le pe rând.',
+  'files.zipFailed': 'Arhiva nu a putut fi creată.',
   'pdf.scanned':
     'Acest PDF este o scanare: conține imagini ale paginilor, fără text, deci nu este nimic de citit. Recunoașterea textului nu este disponibilă aici.',
   'pdf.failed':
@@ -293,6 +297,14 @@ const ro: Catalog = {
   'awr.fileLines': 'Rânduri: {count}',
   'awr.htmlSourceNote': 'afișat ca text, nimic nu rulează',
   'awr.htmlFrameTitle': 'HTML scris de asistent',
+  'awr.htmlSandboxed': 'izolat',
+  'awr.htmlNoNetwork': 'fără rețea',
+  'awr.htmlScriptsOff': 'scripturi dezactivate',
+  'awr.htmlLinkedFiles': 'fișierele legate nu sunt încărcate: {names}',
+  'awr.htmlTooLarge':
+    'Această pagină este prea mare pentru previzualizare. Este afișat codul sursă.',
+  'awr.htmlTaller': 'Mărește înălțimea previzualizării',
+  'awr.htmlShorter': 'Micșorează înălțimea previzualizării',
   'awr.usageMedia': 'Imagini create: {count}',
 }
 

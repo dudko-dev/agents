@@ -92,6 +92,7 @@ const pl: Catalog = {
   'chat.settings': 'Ustawienia',
   'chat.provider': 'Dostawca',
   'files.add': 'Dodaj pliki',
+  'files.downloadAll': 'Pobierz wszystko (.zip)',
   'files.clear': 'Usuń wszystkie pliki',
   'files.clearConfirm': 'Usunąć wszystkie pliki z tego urządzenia? Tego nie da się cofnąć.',
   'files.note': 'Pliki zostają w tej przeglądarce. Asystent może je czytać i tworzyć nowe.',
@@ -99,6 +100,9 @@ const pl: Catalog = {
   'files.quota':
     'W tej przeglądarce nie ma już miejsca na {name}. Usuń część plików i spróbuj ponownie.',
   'files.failed': 'Nie udało się zapisać {name}.',
+  'files.zipTooLarge':
+    'Pliki zajmują razem ponad {mb} MB: to za dużo na jedno archiwum w tej przeglądarce. Pobierz je pojedynczo.',
+  'files.zipFailed': 'Nie udało się utworzyć archiwum.',
   'pdf.scanned':
     'Ten PDF to skan: zawiera obrazy stron bez tekstu, więc nie ma czego czytać. Rozpoznawanie tekstu nie jest tu dostępne.',
   'pdf.failed':
@@ -304,6 +308,13 @@ const pl: Catalog = {
   'awr.fileLines': 'Wiersze: {count}',
   'awr.htmlSourceNote': 'pokazany jako tekst, nic się nie uruchamia',
   'awr.htmlFrameTitle': 'HTML napisany przez asystenta',
+  'awr.htmlSandboxed': 'izolowane',
+  'awr.htmlNoNetwork': 'bez sieci',
+  'awr.htmlScriptsOff': 'skrypty wyłączone',
+  'awr.htmlLinkedFiles': 'powiązane pliki nie są wczytywane: {names}',
+  'awr.htmlTooLarge': 'Ta strona jest za duża na podgląd. Pokazano jej kod źródłowy.',
+  'awr.htmlTaller': 'Zwiększ wysokość podglądu',
+  'awr.htmlShorter': 'Zmniejsz wysokość podglądu',
   'awr.usageMedia': 'Utworzone obrazy: {count}',
 }
 

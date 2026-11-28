@@ -92,6 +92,7 @@ const ptBR: Catalog = {
   'chat.settings': 'Configurações',
   'chat.provider': 'Provedor',
   'files.add': 'Adicionar arquivos',
+  'files.downloadAll': 'Baixar tudo (.zip)',
   'files.clear': 'Apagar todos os arquivos',
   'files.clearConfirm': 'Apagar todos os arquivos deste dispositivo? Não dá para desfazer.',
   'files.note':
@@ -100,6 +101,9 @@ const ptBR: Catalog = {
   'files.quota':
     'Este navegador não tem mais espaço para {name}. Apague alguns arquivos e tente de novo.',
   'files.failed': 'Não foi possível salvar {name}.',
+  'files.zipTooLarge':
+    'Os arquivos têm mais de {mb} MB no total: é demais para um único arquivo compactado neste navegador. Baixe-os um por um.',
+  'files.zipFailed': 'Não foi possível criar o arquivo compactado.',
   'pdf.scanned':
     'Este PDF é uma digitalização: contém imagens de páginas sem texto, então não há nada para ler. O reconhecimento de texto não está disponível aqui.',
   'pdf.failed':
@@ -298,6 +302,13 @@ const ptBR: Catalog = {
   'awr.fileLines': 'Linhas: {count}',
   'awr.htmlSourceNote': 'mostrado como texto, nada é executado',
   'awr.htmlFrameTitle': 'HTML escrito pelo assistente',
+  'awr.htmlSandboxed': 'isolado',
+  'awr.htmlNoNetwork': 'sem rede',
+  'awr.htmlScriptsOff': 'scripts desativados',
+  'awr.htmlLinkedFiles': 'os arquivos vinculados não são carregados: {names}',
+  'awr.htmlTooLarge': 'Esta página é grande demais para a prévia. O código-fonte é mostrado.',
+  'awr.htmlTaller': 'Aumentar a altura da prévia',
+  'awr.htmlShorter': 'Diminuir a altura da prévia',
   'awr.usageMedia': 'Imagens criadas: {count}',
 }
 
