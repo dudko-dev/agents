@@ -356,6 +356,74 @@ test('journal: a park that could not go on record fails the run at the step it p
   })
 })
 
+// A parked run resumed WITH its answer, whose resumed attempt then fails or is stopped: the
+// record is the start of the step again, now `failed` / `cancelled` instead of `waiting`. The
+// answer is in the journal: the next resume - with the same answers (a retried activity sends
+// them again) or with none - neither asks again nor loses the approved call.
+for (const when of ['after the write ran', 'before the write ran'] as const) {
+  test(`journal: an answered park whose resumed attempt stops ${when} - the approved write runs exactly once`, async () => {
+    const state: IScriptState = { steps: ['s1'] }
+    let asked = 0
+    const config: Partial<IAgentConfig> = {
+      toolApproval: {
+        mode: 'ask-writes',
+        onRequest: () => {
+          asked++
+          return { park: true }
+        },
+      },
+    }
+    await withRun({ journaled: true, state, config }, async (h) => {
+      const parked = await (await h.open()).run({ input: 'do it' })
+      const runId = parked.runId as string
+      const [item] = parked.parked?.items ?? []
+      assert.ok(item)
+      assert.equal(h.store.last().status, 'waiting')
+      const answers = { [item.id]: { approved: true } }
+
+      if (when === 'after the write ran') {
+        state.fail = (r, s) => (roundTwo(r, s) ? 500 : undefined)
+        await assert.rejects(
+          (await h.open()).run({ input: '', resumeFromRunId: runId, answers }),
+          /scripted 500/,
+        )
+        assert.equal(h.store.last().status, 'failed')
+        assert.equal(h.echoes(), 1)
+      } else {
+        // Stopped as the answer goes on record: the call it allows has not run yet.
+        const ac = new AbortController()
+        h.store.hooks.onAppend = (e) => {
+          if (e.kind === 'answer') ac.abort()
+        }
+        await assert.rejects(
+          (await h.open()).run({ input: '', resumeFromRunId: runId, answers, signal: ac.signal }),
+        )
+        h.store.hooks.onAppend = undefined
+        assert.equal(h.store.last().status, 'cancelled')
+        assert.equal(h.echoes(), 0, 'stopped before the write')
+        assert.ok(h.store.journal.get(runId)?.some((e) => e.kind === 'answer'))
+      }
+      const stoppedAt = h.store.last()
+      assert.equal(stoppedAt.iterations, 0)
+      assert.equal(stoppedAt.parked, undefined, 'it waits for nothing any more')
+
+      state.fail = undefined
+      const before = h.llm.requests.length
+      const { events, onEvent } = collect()
+      const result = await (
+        await h.open()
+      ).run({ input: '', resumeFromRunId: runId, answers, onEvent })
+      assert.equal(result.parked, undefined)
+      assert.equal(result.text, 'All done.')
+      assert.equal(h.echoes(), 1, 'the approved write ran exactly once')
+      assert.equal(asked, 1, 'nobody was asked again')
+      assert.deepEqual(h.since(before), ['executor', 'synthesizer'])
+      assert.deepEqual(toolResults(h.llm.requests[before]), ['echo:s1'])
+      assert.equal(diverged(events), 0)
+    })
+  })
+}
+
 test('journal: a run the user stops in a step is resumed without running the step again', async () => {
   const state: IScriptState = { steps: ['s1'] }
   await withRun({ journaled: true, state }, async (h) => {

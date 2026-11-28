@@ -188,7 +188,9 @@
       goes on record (an id not pending is refused; one already answered is ignored); approvals are
       recorded as `answer` entries, tool answers (untrusted: shape, invisible characters,
       `outputSanitizer`, the tool's output cap) as `tool` entries. Item ids hash run, position,
-      parent and request: stable across attempts. No timers or retries for pending items. OFF
+      parent and request: stable across attempts. A round's items are LISTED by journal position
+      (`holdItem`, `compareJournalPositions`: the order of the calls), never in the order their
+      `pending` appends landed - parallel calls race for that, and a host answers by place. No timers or retries for pending items. OFF
       without the hook: the models are not even wrapped; with it a fresh run's wire is the same
       (`tests/journal.test.ts` compares). Every guard has a test in `tests/journal.test.ts` and a
       mutation check.

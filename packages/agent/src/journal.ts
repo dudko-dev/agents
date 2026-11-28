@@ -318,8 +318,11 @@ export interface IJournalSession {
   used: Set<string>
   // What was pending when this attempt started (the snapshot's items, the journal's open ones).
   pendingIds: Set<string>
-  // What this attempt parks on, in the order the items came.
+  // What this attempt parks on, in the order of the calls in the run (their journal positions) -
+  // never the order their records landed in, which two calls of one round race for.
   items: ParkedItem[]
+  // Where each of them is in the journal, by item id.
+  positions: Map<string, string>
   // The recorded usage of the model calls replayed so far, not yet in the run's total.
   replayed: IUsage
   stopped?: Stopped
@@ -717,6 +720,7 @@ export const openJournal = async (o: IOpenJournalOptions): Promise<IJournalScope
     used: new Set<string>(),
     pendingIds: new Set(open.keys()),
     items: [] as ParkedItem[],
+    positions: new Map<string, string>(),
     replayed: emptyUsage(),
     lost: o.lost,
     ...(o.outputSanitizer ? { outputSanitizer: o.outputSanitizer } : {}),
@@ -767,10 +771,35 @@ export const unusedAnswers = (scope: IJournalScope): string[] =>
 
 // ── parking ──────────────────────────────────────────────────────────────────────────────────────
 
-const holdItem = (scope: IJournalScope, item: ParkedItem): void => {
+// Journal positions in the order of the run: number by number ("1.0.t2" before "1.0.t10"), a
+// call before what happens inside it.
+export const compareJournalPositions = (a: string, b: string): number => {
+  const x = a.match(/\d+|\D+/g) ?? []
+  const y = b.match(/\d+|\D+/g) ?? []
+  for (let i = 0; i < x.length && i < y.length; i++) {
+    if (x[i] === y[i]) {
+      continue
+    }
+    const [m, n] = [Number(x[i]), Number(y[i])]
+    if (!Number.isNaN(m) && !Number.isNaN(n)) {
+      return m - n
+    }
+    return x[i] < y[i] ? -1 : 1
+  }
+  return x.length - y.length
+}
+
+// The items of a round are held as their records land - two calls of one round race for that -
+// and listed in the order of the calls: the same list on every attempt, whatever the store's
+// latency (a host shows them, and answers them, by their place).
+const holdItem = (scope: IJournalScope, item: ParkedItem, position: string): void => {
   const s = scope.session
   if (!s.items.some((i) => i.id === item.id)) {
+    s.positions.set(item.id, position)
     s.items.push(item)
+    s.items.sort((a, b) =>
+      compareJournalPositions(s.positions.get(a.id) ?? '', s.positions.get(b.id) ?? ''),
+    )
   }
   scope.pendingRound = true
 }
@@ -1351,7 +1380,7 @@ const deferCall = async (
     item,
   }
   await appendEntry(s, entry)
-  holdItem(call.scope, item)
+  holdItem(call.scope, item, entry.position)
 }
 
 // A call deferred on an earlier attempt: answered from `answers`, or pending again.
@@ -1360,7 +1389,7 @@ const answerDeferred = async (call: IJournalCall, hooks: IJournalToolHooks): Pro
   const item = (call.entry as IJournalPendingEntry).item
   const answer = s.answers.get(item.id) as ToolResultAnswer | undefined
   if (!answer) {
-    holdItem(call.scope, item)
+    holdItem(call.scope, item, call.ref.position)
     return pendingOutput(call)
   }
   s.used.add(item.id)
@@ -1566,7 +1595,7 @@ export const journalQuestion = (what: {
     },
     park: async (request) => {
       if (last?.kind === 'pending') {
-        holdItem(scope, last.item)
+        holdItem(scope, last.item, position)
         return
       }
       const item: ParkedItem = {
@@ -1581,7 +1610,7 @@ export const journalQuestion = (what: {
         at: Date.now(),
         item,
       })
-      holdItem(scope, item)
+      holdItem(scope, item, position)
     },
   }
 }
