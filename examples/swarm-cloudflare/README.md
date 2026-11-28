@@ -176,14 +176,13 @@ how they run here:
 ## What happens on a crash
 
 - **A step throws** (the provider fails past the agent's retries, a journal append is refused):
-  the engine retries it with backoff and the retry resumes the run from its last snapshot. What is
-  guaranteed today: a failure **between** two planned steps resumes at the next step, and nothing
-  the run did before is done again (`e2e/crash.test.ts` (a)). What is **not**, until the core's fix
-  lands (`@dudko.dev/agent`, a separate pull request): a run that fails **inside** a step, after a
-  tool call of that step ran (the executor's next model call fails past its retries), is resumed
-  under the next iteration's journal positions - that step's tool calls run again (at least once,
-  not exactly once), and the same holds for the Temporal swarm. A process that dies mid-step (the
-  next bullet) is not this case: its retry replays the journal.
+  the engine retries it with backoff and the retry resumes the run from its last snapshot, as the
+  Temporal swarm's retried activity does. A failure **between** two planned steps resumes at the
+  next step, and nothing the run did before is done again (`e2e/crash.test.ts` (a)). A run that
+  fails **inside** a step is recorded by the core as it stood when that step started, so the step
+  is replayed from the journal and only the call that failed, and what follows it, is live (the
+  core's [resume](../../packages/agent/README.md#resume-after-crash); the end-to-end tests here
+  cover the failure between steps and the killed runtime, not this case).
 - **The isolate dies mid-step** (on Cloudflare: an eviction, a deploy, a machine; locally: `wrangler
   dev` killed): the engine runs the step again; the old attempt's lease runs out (it renews no
   more), the retry takes the run, raises its fence and resumes it - the write the dead attempt made
@@ -233,12 +232,9 @@ how they run here:
   across machines), and it bounds a session's throughput, not the swarm's.
 - **No continue-as-new and no `SESSION_MAX_TURNS_PER_RUN`**: the object stores its state; nothing
   grows a history.
-- **A run that fails in the middle of a step** (the executor's call fails after a tool of the same
-  step ran) is resumed by the core from its `failed` snapshot under the next iteration's journal
-  positions, so that step's tool calls run again. This is a limitation of `@dudko.dev/agent` as it
-  stands (the Temporal swarm has it too), not of this platform; the fix is a separate pull request
-  to the core. A failure between steps resumes without repeating anything (`e2e/crash.test.ts` (a)
-  is that case).
+- Everything [examples/swarm lists](../swarm/README.md#limits-of-this-version) that is not about
+  Temporal or Postgres: `remember` refused on an approval, no steering inside a turn, MCP
+  elicitation not answered, at-least-once tool calls in the one window the journal cannot close.
 
 ### Long turns: the limits to raise
 
@@ -261,9 +257,6 @@ throughout is about 1200 batches. So, on Cloudflare:
 
 `wrangler.jsonc` lists them, commented out; check the current numbers in Cloudflare's limits pages
 before you raise them.
-- Everything [examples/swarm lists](../swarm/README.md#limits-of-this-version) that is not about
-  Temporal or Postgres: `remember` refused on an approval, no steering inside a turn, MCP
-  elicitation not answered, at-least-once tool calls in the one window the journal cannot close.
 
 ## Configuration
 
