@@ -71,6 +71,8 @@ const qu: Catalog = {
   'tiers.medium': 'Tupachisqa',
   'tiers.mediumHint': 'Llamk’aypa aswan achkan ruran.',
   'tiers.cheap': 'Utqaylla',
+  'tiers.single':
+    'Chatqa {model} nisqata tukuy imapaq llamk’achin. Kay kimsaqa wakmanta llamk’anku chatpi “Kikillanmanta” nisqata akllaptiyki.',
   'tiers.cheapHint': 'Pisi ruraykuna, aswan pisi chaniyuq.',
   'tiers.auto': 'Kikinmanta',
   'tiers.window': '{tokens} token contexto',
@@ -102,6 +104,8 @@ const qu: Catalog = {
   'chat.try3': 'Huk invitacionta sumaqllata mana nispa qillqayta yanapaway',
   'chat.settings': 'Kamachinakuna',
   'chat.provider': 'Quq',
+  'chat.auto': 'Kikillanmanta',
+  'chat.allModels': 'Llapan modelokuna…',
   'files.add': 'Archivokunata yapay',
   'files.downloadAll': 'Llapanta uraykachiy (.zip)',
   'files.clear': 'Llapa archivokunata pichay',
@@ -158,6 +162,98 @@ const qu: Catalog = {
     'Kay navegadormanta llaveykikunata, rimanakuykunata, modelo listakunata, configuracionta, aplicacionpa mana internetniyuq copiantapas qichun. Proveedorkunaqa manam imatapas waqaychankuchu.',
   'set.deleteAllConfirm':
     'Kay aparatomanta llaveykikunata, rimanakuykunata, modelo listakunata, configuraciontapas pichankichu? Manam kutichiyta atikunchu.',
+  // ── skills and MCP servers ──
+  'set.tabApp': 'Aplicación hinallataq datokuna',
+  'common.cancel': 'Saqiy',
+  'sk.title': 'Yachaykuna',
+  'sk.lead':
+    'Huk yachayqa huk rikch’aq llamk’anapaq kamachikuykunam. Yanapaqqa sapa yachaypa willakuyninta rikun, puchuqtataq llamk’ana munaptillan ñawinchan.',
+  'sk.dataNote':
+    'Huk yachaypi tukuy imapas qillqallam. Aplicacionqa manam imatapas chaymanta purichinchu: yanapaqqa archivonkunata ñawinchayta atin, codigotataq kikinpa sandbox nisqallanpi purichin, qamta tapusqan qhipata. Yapasqayki yachayqa qampa makiykipim.',
+  'sk.builtin': 'Churasqaña',
+  'sk.yours': 'Yachayniykikuna',
+  'sk.none': 'Manaraqmi ima yachaytapas yapankichu.',
+  'sk.add': 'Huk yachayta yapay',
+  'sk.addHint':
+    'Huk Markdown archivo (.md), utaq .zip utaq .skill archivo, huk utaq aswan yachay carpetayuq (sapanka SKILL.md nisqayuq).',
+  'sk.use': '{name} yachayta llamk’achiy',
+  'sk.view': 'Qhaway',
+  'sk.delete': 'Chinkachiy',
+  'sk.deleteConfirm': '¿{name} yachayta kay aparatomanta chinkachinki?',
+  'sk.files': 'Archivokuna: {count}',
+  'sk.skipped': 'Hawapi saqisqa (mana qillqachu): {count}',
+  'sk.reviewTitle': 'Yachayniykikunaman yapay',
+  'sk.name': 'Suti',
+  'sk.description': 'Hayk’aq llamk’achina',
+  'sk.save': 'Yapay',
+  'sk.replace': 'Kay sutiyuq yachayta, ñam kapuqniykita, t’ikray',
+  'sk.err.type': 'Huk .md, .zip utaq .skill archivota akllay.',
+  'sk.err.archive': 'Kay archivoqa manam ZIP archivochu, utaq waqllisqam.',
+  'sk.err.big':
+    'Archivoqa ancha hatunmi: ancha achka archivokuna, ancha achka bytekuna, utaq sayayninmanta aswan achkamanmi kichakun.',
+  'sk.err.entry':
+    'Archivopi huk yaykuy kan mana llamk’achiy atina: archivomanta hawa ñan, huk t’inki utaq kikin suti iskay kuti.',
+  'sk.err.encrypted': 'Archivoqa contraseñawan hark’asqam. Contraseñata qichuspa wakmanta ruray.',
+  'sk.err.method':
+    'Archivoqa kay aplicacionpa mana ñawinchay atisqan compresionta llamk’achin. ZIP estándar hina waqaychay.',
+  'sk.err.noSkill': 'Archivopi manam SKILL.md tarikunchu.',
+  'sk.err.frontmatter':
+    'SKILL.md nisqaqa qillqam kanan, --- siq’ikuna chawpipi sutiwan willakuywan qallariq.',
+  'sk.err.name':
+    'Sutiqa latín huch’uy qillqakuna, yupaykuna, sapalla guionkuna ima, 64 qillqakama.',
+  'sk.err.description': 'Huk willakuy necesitakun, 1024 qillqakama.',
+  'sk.err.size': 'Yachayqa ancha hatunmi.',
+  'sk.err.builtin': 'Churasqaña yachaymi kay sutiyuq. Wakta akllay.',
+  'sk.err.limit': 'Aplicacionqa manam aswan yachaykunata waqaychanchu. Ñawpaqta hukta chinkachiy.',
+  'mcp.title': 'MCP servidorkuna',
+  'mcp.lead':
+    'Kikiykipa herramienta servidorniykikunata tinkiy (Model Context Protocol, HTTP nisqanta). Yanapaqqa chaypacha herramientankunata waqyayta atin, apachisqantaq chay servidorman rin. Yapasqayki servidorqa qampa makiykipim.',
+  'mcp.empty': 'Manaraqmi servidorkuna kanchu.',
+  'mcp.add': 'Huk servidorta yapay',
+  'mcp.url': 'Dirección',
+  'mcp.name': 'Suti (munaspaqa)',
+  'mcp.auth': 'Autorización',
+  'mcp.authNone': 'Mana imapas',
+  'mcp.authHeaders': 'Cabecerakuna',
+  'mcp.authOauth': 'Yaykuy (OAuth)',
+  'mcp.headerName': 'Cabecerapa sutin',
+  'mcp.headerValue': 'Valor',
+  'mcp.headerAdd': 'Huk cabecerata yapay',
+  'mcp.headersNote':
+    'Valorkunaqa cifrasqam, kay aparatopitaq waqaychakun, llaveykikuna hina. Kay servidorllamanmi apachikun.',
+  'mcp.oauthNote':
+    'Servidorpa yaykuna p’anqanman risaq, kaymantaq kutimunki. Yaykuyqa cifrasqam kay aparatopi waqaychakun.',
+  'mcp.connecting': 'Tinkichkan…',
+  'mcp.needsAuth': 'Yaykunaykim tiyan',
+  'mcp.notConnected': 'Mana tinkisqachu',
+  'mcp.use': '{name} servidorta llamk’achiy',
+  'mcp.reconnect': 'Wakmanta tinkiy',
+  'mcp.remove': 'Qichuy',
+  'mcp.removeConfirm': '¿{name} nisqata kay aparatomanta qichunki, cabecerankunantin yaykuynintin?',
+  'mcp.signIn': 'Yaykuy',
+  'mcp.signOut': 'Lluqsiy',
+  'mcp.tools': 'Herramientakuna: {count}',
+  'mcp.readOnly': 'ñawinchanallapaq',
+  'mcp.toolsNote': 'Mana ñawinchanallapaq nisqa herramientaqa manaraq purichkaspa tapusunki.',
+  'mcp.err.url':
+    'Huk web direccionta qillqay, https://example.com/mcp hina, mana usuario sutiyuq nitaq contraseñayuq.',
+  'mcp.err.insecure': 'https:// direccionkunallam llamk’achikun (http:// localhostllapaqmi purin).',
+  'mcp.err.duplicate': 'Kay servidorqa ñam listapi kachkan.',
+  'mcp.err.header':
+    'Sapa cabeceram huk sutita huk valortawan huk siq’illapi necesitan. Wakin sutikunataqa navegadormi churan, manataq llamk’achiy atikunchu.',
+  'mcp.err.limit': 'Aplicacionqa manam aswan servidorkunata waqaychanchu. Ñawpaqta hukta qichuy.',
+  'mcp.err.noAnswer':
+    'Servidorqa manam kutichinchu. Mana chayay atinachu, utaq {origin} nisqamanta mañakuykunata mana saqinchu (CORS kamachinankunam kay direccionta saqinan).',
+  'mcp.err.corsHeaders':
+    'Wakin mañakuykuna mana kutichiyniyuq qhipakun. Servidorqa, utaq yaykuna servidorninqa, {origin} nisqata mañakuykunapa cabecerankunatawan CORS kamachinankunapi saqinan.',
+  'mcp.err.elsewhere':
+    'Servidorqa aplicacionta huk direccionman kacharqan ({host}). Chayqa manam qatikunchu.',
+  'mcp.err.unauthorized':
+    'Servidorqa mañakuyta mana chaskirqanchu ({status}). Cabecerakunata qhawariy, utaq yaykuyta akllay.',
+  'mcp.err.status': 'Servidorqa pantaywan kutichin ({status}).',
+  'mcp.err.timeout': 'Servidorqa manam tiempollanpi kutichirqanchu.',
+  'mcp.err.failed': 'Mana tinkiyta atikurqanchu: kayqa manam MCP servidor hinachu kutichin.',
+  'mcp.err.oauth': 'Yaykuyqa manam tukukurqanchu. Wakmanta ruray.',
   'pwa.install': 'Aplicacionta churay',
   'pwa.installShort': 'Churay',
   'pwa.iosHint': 'Churanaykipaq: Compartirta ñit’iy, chaymanta «Pantalla de inicioman yapay».',

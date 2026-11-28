@@ -25,6 +25,7 @@
     "@dudko.dev/agent-web": "workspace:*",
     "@dudko.dev/pdf-to-md-core": "^0.3.6",
     "@dudko.dev/vectorize-core": "^0.7.1",
+    "@modelcontextprotocol/client": "^2.4.0",
     "@openrouter/ai-sdk-provider": "^3.1.0",
     "@sqlite.org/sqlite-wasm": "^3.54.1-build1",
     "ai": "^7.0.184",
@@ -35,6 +36,7 @@
   },
   "devDependencies": {
     "@dudko.dev/agent-web-react": "workspace:*",
+    "@dudko.dev/test-servers": "workspace:*",
     "@playwright/test": "^1.65.1",
     "@types/node": "^22.9.0",
     "@types/react": "^19.3.3",

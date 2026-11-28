@@ -64,11 +64,13 @@ describe('stored state', () => {
         '{"v":1,"language":"de","roles":{"chat":"anthropic"},"approvalMode":"autopilot"}',
       ),
       {
-        v: 1,
+        v: 2,
         language: 'de',
         roles: { chat: 'anthropic' },
         approvalMode: 'autopilot',
         imageGeneration: true,
+        chatModel: {},
+        skillsOff: [],
       },
     )
     assert.equal(parseSettings('{"imageGeneration":false}').imageGeneration, false)
@@ -91,14 +93,38 @@ describe('stored state', () => {
     assert.deepEqual(
       parseSettings('{"language":"de","operator":"anthropic","approvalMode":"autopilot"}'),
       {
-        v: 1,
+        v: 2,
         language: 'de',
         roles: { chat: 'anthropic' },
         approvalMode: 'autopilot',
         imageGeneration: true,
+        chatModel: {},
+        skillsOff: [],
       },
     )
-    assert.deepEqual(migrateSettings({ language: 'fr' }), { language: 'fr', v: 1, roles: {} })
+    assert.deepEqual(migrateSettings({ language: 'fr' }), {
+      language: 'fr',
+      v: 2,
+      roles: {},
+      chatModel: {},
+    })
+    // Version 1 → 2: the model choice of the composer's menu starts as Auto for every provider,
+    // whatever a version-1 record held under that name.
+    assert.deepEqual(
+      migrateSettings({ v: 1, roles: { chat: 'google' }, chatModel: { google: 'x' } }),
+      {
+        v: 2,
+        roles: { chat: 'google' },
+        chatModel: {},
+      },
+    )
+    assert.deepEqual(
+      parseSettings(
+        '{"v":2,"chatModel":{"google":"gemini-3.8-flash","evil":"x","openai":7,"anthropic":""}}',
+      ).chatModel,
+      { google: 'gemini-3.8-flash' },
+    )
+    assert.deepEqual(parseSettings('{"v":2,"chatModel":["google"]}').chatModel, {})
     assert.deepEqual(parseSettings('{"language":"pl"}'), { ...DEFAULT_SETTINGS, language: 'pl' })
     assert.deepEqual(
       parseSettings('{"v":7,"language":"es","roles":{"chat":"openai","video":"x"},"future":true}'),

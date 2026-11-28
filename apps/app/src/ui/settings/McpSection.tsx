@@ -1,0 +1,337 @@
+import { useId, useState, type FormEvent } from 'react'
+import { useI18n } from '../../i18n/react.tsx'
+import type { McpManager, McpServerView } from '../../mcp/manager.ts'
+import { MCP_LIMITS, type McpAuth, type McpProblem } from '../../mcp/servers.ts'
+import { useMcp } from '../../mcp/use-mcp.ts'
+import { RevealButton } from '../KeyForm.tsx'
+import { Switch } from './Switch.tsx'
+
+const AUTHS: { value: McpAuth; label: 'mcp.authNone' | 'mcp.authHeaders' | 'mcp.authOauth' }[] = [
+  { value: 'none', label: 'mcp.authNone' },
+  { value: 'headers', label: 'mcp.authHeaders' },
+  { value: 'oauth', label: 'mcp.authOauth' },
+]
+
+const Problem = ({ problem }: { problem: McpProblem }) => {
+  const { t } = useI18n()
+  return (
+    <p className="error" role="alert">
+      {t(problem.key, problem.params)}
+    </p>
+  )
+}
+
+/**
+ * The form of a new server: its address, a name, and how it is authorized - nothing, headers or
+ * a sign-in. A header's VALUE is never in React state: its field is uncontrolled (masked, with
+ * the eye), read from the form once at submit and handed to the manager, which puts it in the
+ * vault; the form is then gone.
+ */
+const AddForm = ({ manager, onDone }: { manager: McpManager; onDone: () => void }) => {
+  const { t } = useI18n()
+  const base = useId()
+  const [name, setName] = useState('')
+  const [url, setUrl] = useState('')
+  const [auth, setAuth] = useState<McpAuth>('none')
+  const [headers, setHeaders] = useState([{ id: 0, name: 'Authorization' }])
+  const [nextId, setNextId] = useState(1)
+  const [shown, setShown] = useState<Record<number, boolean>>({})
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState<McpProblem | undefined>()
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault()
+    setBusy(true)
+    setProblem(undefined)
+    const form = event.currentTarget as HTMLFormElement
+    const valueOf = (id: number) =>
+      (form.elements.namedItem(`${base}-hv${id}`) as HTMLInputElement | null)?.value ?? ''
+    const added = await manager
+      .add({
+        name,
+        url,
+        auth,
+        headers: headers.map((h) => ({ name: h.name, value: valueOf(h.id) })),
+      })
+      .catch((): { problem: McpProblem } => ({ problem: { key: 'mcp.err.failed' } }))
+    setBusy(false)
+    if ('problem' in added) return setProblem(added.problem)
+    // The values are in the vault now; the form, and its fields with them, goes.
+    onDone()
+  }
+  const setHeaderName = (id: number, value: string) =>
+    setHeaders((list) => list.map((h) => (h.id === id ? { ...h, name: value } : h)))
+
+  return (
+    <form
+      className="card keyform"
+      onSubmit={(e) => void submit(e)}
+      noValidate
+      data-testid="mcp-form"
+    >
+      <h3>{t('mcp.add')}</h3>
+      <div className="field">
+        <label htmlFor={`${base}-url`}>{t('mcp.url')}</label>
+        <input
+          id={`${base}-url`}
+          className="input"
+          type="url"
+          inputMode="url"
+          autoComplete="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          placeholder="https://example.com/mcp"
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+        />
+      </div>
+      <div className="field">
+        <label htmlFor={`${base}-name`}>{t('mcp.name')}</label>
+        <input
+          id={`${base}-name`}
+          className="input"
+          autoComplete="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          maxLength={MCP_LIMITS.maxNameChars}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+      </div>
+      <fieldset className="field choice">
+        <legend>{t('mcp.auth')}</legend>
+        <div className="choice__options">
+          {AUTHS.map((a) => (
+            <label key={a.value} className="choice__option">
+              <input
+                type="radio"
+                name={`${base}-auth`}
+                value={a.value}
+                checked={auth === a.value}
+                onChange={() => setAuth(a.value)}
+              />
+              <span>{t(a.label)}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      {auth === 'headers' && (
+        <div className="fields">
+          {headers.map((h) => (
+            <div className="header-row" key={h.id}>
+              <input
+                className="input"
+                aria-label={t('mcp.headerName')}
+                placeholder={t('mcp.headerName')}
+                autoComplete="off"
+                autoCapitalize="off"
+                spellCheck={false}
+                value={h.name}
+                onChange={(e) => setHeaderName(h.id, e.target.value)}
+              />
+              <div className="field__row">
+                <input
+                  className="input"
+                  aria-label={t('mcp.headerValue')}
+                  placeholder={t('mcp.headerValue')}
+                  name={`${base}-hv${h.id}`}
+                  type={shown[h.id] ? 'text' : 'password'}
+                  autoComplete="off"
+                  autoCapitalize="off"
+                  spellCheck={false}
+                  defaultValue=""
+                />
+                <RevealButton
+                  shown={Boolean(shown[h.id])}
+                  onToggle={() => setShown((v) => ({ ...v, [h.id]: !v[h.id] }))}
+                />
+              </div>
+              {headers.length > 1 && (
+                <button
+                  type="button"
+                  className="btn btn--small"
+                  onClick={() => setHeaders((list) => list.filter((o) => o.id !== h.id))}
+                >
+                  {t('mcp.remove')}
+                </button>
+              )}
+            </div>
+          ))}
+          {headers.length < MCP_LIMITS.maxHeaders && (
+            <div className="prow__actions">
+              <button
+                type="button"
+                className="btn btn--small"
+                onClick={() => {
+                  setHeaders((list) => [...list, { id: nextId, name: '' }])
+                  setNextId(nextId + 1)
+                }}
+              >
+                {t('mcp.headerAdd')}
+              </button>
+            </div>
+          )}
+          <p className="hint">{t('mcp.headersNote')}</p>
+        </div>
+      )}
+      {auth === 'oauth' && <p className="hint">{t('mcp.oauthNote')}</p>}
+      {problem && <Problem problem={problem} />}
+      <div className="prow__actions">
+        <button type="submit" className="btn btn--primary" disabled={busy}>
+          {busy ? t('mcp.connecting') : t('key.connect')}
+        </button>
+        <button type="button" className="btn" onClick={onDone} disabled={busy}>
+          {t('common.cancel')}
+        </button>
+      </div>
+    </form>
+  )
+}
+
+const STATUS = {
+  off: 'img.off',
+  connecting: 'mcp.connecting',
+  connected: 'set.connected',
+  'needs-authorization': 'mcp.needsAuth',
+  error: 'mcp.notConnected',
+} as const
+
+/** One server: what it is, whether it is connected, its tools, and what can be done with it. */
+const ServerRow = ({ server, manager }: { server: McpServerView; manager: McpManager }) => {
+  const { t } = useI18n()
+  const { record, status } = server
+  const [busy, setBusy] = useState(false)
+  const act = (run: () => Promise<void>) => {
+    setBusy(true)
+    void run()
+      .catch(() => {})
+      .finally(() => setBusy(false))
+  }
+  return (
+    <li className="card prow" data-mcp={record.name} data-status={status}>
+      <div className="prow__head">
+        <span className="prow__name mono">{record.name}</span>
+        <span className="prow__state">
+          <span className={status === 'connected' ? 'badge badge--accent' : 'badge'} role="status">
+            {t(STATUS[status])}
+          </span>
+          <Switch
+            checked={record.enabled}
+            disabled={busy}
+            label={t('mcp.use', { name: record.name })}
+            onChange={(on) => act(() => manager.setEnabled(record.id, on))}
+          />
+        </span>
+      </div>
+      <p className="muted small mono wrap">{record.url}</p>
+      <p className="hint">
+        {t(AUTHS.find((a) => a.value === record.auth)!.label)}
+        {record.headerNames.length > 0 && `: ${record.headerNames.join(', ')}`}
+      </p>
+      {server.problem && <Problem problem={server.problem} />}
+      {status === 'connected' && (
+        <details className="tools">
+          <summary>{t('mcp.tools', { count: server.tools.length })}</summary>
+          <ul role="list">
+            {server.tools.map((tool) => (
+              <li key={tool.name} data-tool={tool.name}>
+                <span className="mono small wrap">{tool.name}</span>
+                {tool.readOnly && <span className="badge">{t('mcp.readOnly')}</span>}
+                {tool.description && <span className="muted small">{tool.description}</span>}
+              </li>
+            ))}
+          </ul>
+          <p className="hint">{t('mcp.toolsNote')}</p>
+        </details>
+      )}
+      <div className="prow__actions">
+        {status === 'needs-authorization' && (
+          <button
+            type="button"
+            className="btn btn--small btn--primary"
+            onClick={() => manager.signIn(record.id)}
+          >
+            {t('mcp.signIn')}
+          </button>
+        )}
+        {record.enabled && status !== 'connecting' && (
+          <button
+            type="button"
+            className="btn btn--small"
+            disabled={busy}
+            onClick={() => act(() => manager.connect(record.id))}
+          >
+            {t('mcp.reconnect')}
+          </button>
+        )}
+        {record.auth === 'oauth' && status === 'connected' && (
+          <button
+            type="button"
+            className="btn btn--small"
+            disabled={busy}
+            onClick={() => act(() => manager.signOut(record.id))}
+          >
+            {t('mcp.signOut')}
+          </button>
+        )}
+        <button
+          type="button"
+          className="btn btn--small btn--danger"
+          disabled={busy}
+          onClick={() => {
+            if (window.confirm(t('mcp.removeConfirm', { name: record.name })))
+              act(() => manager.remove(record.id))
+          }}
+        >
+          {t('mcp.remove')}
+        </button>
+      </div>
+    </li>
+  )
+}
+
+/**
+ * Settings → MCP servers: the person's own tool servers. Opening it loads the connector (the
+ * core's `./mcp` and the MCP SDK, a chunk of their own).
+ */
+export default function McpSection() {
+  const { t } = useI18n()
+  const { manager, state, failed } = useMcp(true)
+  const [adding, setAdding] = useState(false)
+  return (
+    <section className="settings__section" aria-labelledby="set-mcp">
+      <h2 id="set-mcp" className="section-title">
+        {t('mcp.title')}
+      </h2>
+      <p className="muted">{t('mcp.lead')}</p>
+      {failed && (
+        <p className="error" role="alert">
+          {t('err.offline')}
+        </p>
+      )}
+      {manager && state.servers.length === 0 && !adding && (
+        <p className="muted">{t('mcp.empty')}</p>
+      )}
+      <ul className="prows" role="list">
+        {manager &&
+          state.servers.map((server) => (
+            <ServerRow key={server.record.id} server={server} manager={manager} />
+          ))}
+      </ul>
+      {manager && adding ? (
+        <AddForm manager={manager} onDone={() => setAdding(false)} />
+      ) : (
+        <div className="prow__actions">
+          <button
+            type="button"
+            className="btn"
+            disabled={!manager || state.servers.length >= MCP_LIMITS.maxServers}
+            onClick={() => setAdding(true)}
+          >
+            {t('mcp.add')}
+          </button>
+        </div>
+      )}
+    </section>
+  )
+}

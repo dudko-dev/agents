@@ -2,6 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react
 import type { ToolApprovalMode } from '@dudko.dev/agent-web'
 import { useI18n } from './i18n/react.tsx'
 import { resolveImageProvider } from './models/image.ts'
+import { effectivePicks } from './models/quick.ts'
 import { useModels } from './models/store.ts'
 import type { Credential, ProviderId } from './providers/types.ts'
 import { useInstall } from './pwa/use-install.ts'
@@ -12,7 +13,7 @@ import { deleteEverything } from './state/wipe.ts'
 import { KeyForm } from './ui/KeyForm.tsx'
 import { Mark } from './ui/Mark.tsx'
 import { OnboardingIntro, Page, ProviderPicker } from './ui/Onboarding.tsx'
-import { SettingsScreen } from './ui/Settings.tsx'
+import { SettingsScreen, type SettingsTab } from './ui/Settings.tsx'
 import { TiersScreen } from './ui/TiersScreen.tsx'
 import { useOnline } from './ui/use-online.ts'
 
@@ -52,7 +53,12 @@ const useScreen = (initial: Screen) => {
   return { screen, go }
 }
 
-export const App = () => {
+export const App = ({
+  openMcp = false,
+}: {
+  /** A sign-in to an MCP server has just come back: open Settings on its servers. */
+  openMcp?: boolean
+}) => {
   const { t } = useI18n()
   const connections = useConnections()
   const install = useInstall()
@@ -74,6 +80,8 @@ export const App = () => {
     [update],
   )
   const { screen, go } = useScreen({ name: 'start' })
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>(openMcp ? 'mcp' : 'providers')
+  const setSkillsOff = useCallback((skillsOff: string[]) => update({ skillsOff }), [update])
 
   const { connected } = connections
   // The provider that answers in the chat: the user's choice while it is connected, else the first.
@@ -85,10 +93,27 @@ export const App = () => {
   useEffect(() => {
     if (!connections.loaded || started) return
     setStarted(true)
-    go(connected.length ? { name: 'chat' } : { name: 'start' }, true)
-  }, [connections.loaded, started, connected.length, go])
+    go(
+      openMcp ? { name: 'settings' } : connected.length ? { name: 'chat' } : { name: 'start' },
+      true,
+    )
+  }, [connections.loaded, started, connected.length, go, openMcp])
 
   const operatorModels = useModels(operator)
+  // What answers in the chat: the three tiers (Auto), or the one model chosen in the composer.
+  const chosenModel = operator ? settings.chatModel[operator] : undefined
+  const answering = useMemo(
+    () => effectivePicks(operatorModels.picks, operatorModels.eligible, chosenModel),
+    [operatorModels.picks, operatorModels.eligible, chosenModel],
+  )
+  const setChatModel = useCallback(
+    (id: string | undefined) => {
+      if (!operator) return
+      const { [operator]: _drop, ...rest } = readSettings().chatModel
+      update({ chatModel: id ? { ...rest, [operator]: id } : rest })
+    },
+    [operator, update],
+  )
   // Who makes images (Settings: Images), and with which model of its listing.
   const imageProvider = resolveImageProvider({
     enabled: settings.imageGeneration,
@@ -190,6 +215,11 @@ export const App = () => {
       <Page install={install} wide language={false}>
         {banner}
         <SettingsScreen
+          tab={settingsTab}
+          onTab={setSettingsTab}
+          skillsOff={settings.skillsOff}
+          onSkillsOff={setSkillsOff}
+          chatModels={settings.chatModel}
           connected={connected}
           operator={operator}
           imageProvider={imageProvider}
@@ -214,8 +244,13 @@ export const App = () => {
           operator={operator}
           connected={connected}
           credentialVersion={connections.versions[operator] ?? 0}
-          picks={operatorModels.picks}
+          picks={answering.picks}
+          autoPicks={operatorModels.picks}
+          eligible={operatorModels.eligible}
+          chatModel={answering.single?.id}
+          onChatModel={setChatModel}
           image={image}
+          skillsOff={settings.skillsOff}
           approvalMode={settings.approvalMode}
           onApprovalMode={setApprovalMode}
           onOperator={setChatProvider}

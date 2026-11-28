@@ -67,6 +67,8 @@ const sq: Catalog = {
   'tiers.medium': 'I balancuar',
   'tiers.mediumHint': 'Bën pjesën më të madhe të punës.',
   'tiers.cheap': 'I shpejtë',
+  'tiers.single':
+    'Biseda përdor {model} për gjithçka. Këto tre vlejnë sërish kur zgjidhni “Automatik” në bisedë.',
   'tiers.cheapHint': 'Hapa të thjeshtë, me koston më të ulët.',
   'tiers.auto': 'Automatik',
   'tiers.window': '{tokens} token-a kontekst',
@@ -97,6 +99,8 @@ const sq: Catalog = {
   'chat.try3': 'Më ndihmo të shkruaj një refuzim të sjellshëm për një ftesë',
   'chat.settings': 'Cilësimet',
   'chat.provider': 'Ofruesi',
+  'chat.auto': 'Automatik',
+  'chat.allModels': 'Të gjitha modelet…',
   'files.add': 'Shto skedarë',
   'files.downloadAll': 'Shkarko të gjitha (.zip)',
   'files.clear': 'Fshi të gjithë skedarët',
@@ -151,6 +155,100 @@ const sq: Catalog = {
     'Heq nga ky shfletues çelësat, bisedat, listat e modeleve dhe cilësimet tuaja, si dhe kopjen jashtë linje të aplikacionit. Ofruesit nuk ruajnë asgjë prej tyre.',
   'set.deleteAllConfirm':
     'Të fshihen çelësat, bisedat, listat e modeleve dhe cilësimet tuaja nga kjo pajisje? Kjo nuk mund të zhbëhet.',
+  // ── skills and MCP servers ──
+  'set.tabApp': 'Aplikacioni dhe të dhënat',
+  'common.cancel': 'Anulo',
+  'sk.title': 'Aftësitë',
+  'sk.lead':
+    'Një aftësi është një grup udhëzimesh për një lloj detyre. Asistenti sheh përshkrimin e çdo aftësie dhe lexon pjesën tjetër vetëm kur një detyrë e kërkon.',
+  'sk.dataNote':
+    'Gjithçka në një aftësi është tekst. Aplikacioni nuk ekzekuton asgjë prej saj: asistenti mund t’i lexojë skedarët e saj dhe ekzekuton kod vetëm në mjedisin e vet të izoluar, pasi t’ju pyesë. Një aftësi që shtoni është përgjegjësia juaj.',
+  'sk.builtin': 'Të integruara',
+  'sk.yours': 'Aftësitë tuaja',
+  'sk.none': 'Nuk keni shtuar ende asnjë aftësi.',
+  'sk.add': 'Shto një aftësi',
+  'sk.addHint':
+    'Një skedar Markdown (.md), ose një arkiv .zip a .skill me një ose më shumë dosje aftësish (secila me një SKILL.md).',
+  'sk.use': 'Përdor aftësinë {name}',
+  'sk.view': 'Shiko',
+  'sk.delete': 'Fshi',
+  'sk.deleteConfirm': 'Të fshihet aftësia {name} nga kjo pajisje?',
+  'sk.files': 'Skedarë: {count}',
+  'sk.skipped': 'Të lënë jashtë (jo tekst): {count}',
+  'sk.reviewTitle': 'Shto te aftësitë tuaja',
+  'sk.name': 'Emri',
+  'sk.description': 'Kur përdoret',
+  'sk.save': 'Shto',
+  'sk.replace': 'Zëvendëso aftësinë që e keni tashmë me këtë emër',
+  'sk.err.type': 'Zgjidhni një skedar .md, .zip ose .skill.',
+  'sk.err.archive': 'Ky skedar nuk është arkiv ZIP, ose është i dëmtuar.',
+  'sk.err.big':
+    'Arkivi është tepër i madh: tepër skedarë, tepër bajte, ose shpaketohet në shumë më tepër se madhësia e tij.',
+  'sk.err.entry':
+    'Arkivi ka një zë që nuk mund të përdoret: një shteg jashtë arkivit, një lidhje ose të njëjtin emër dy herë.',
+  'sk.err.encrypted':
+    'Arkivi është i mbrojtur me fjalëkalim. Hiqeni fjalëkalimin dhe provoni sërish.',
+  'sk.err.method':
+    'Arkivi përdor një ngjeshje që ky aplikacion nuk e lexon dot. Ruajeni si ZIP standard.',
+  'sk.err.noSkill': 'Në arkiv nuk u gjet asnjë SKILL.md.',
+  'sk.err.frontmatter':
+    'SKILL.md duhet të jetë tekst që fillon me një emër dhe një përshkrim midis rreshtave ---.',
+  'sk.err.name':
+    'Emri përbëhet nga shkronja të vogla latine, shifra dhe viza të vetme, deri në 64 shenja.',
+  'sk.err.description': 'Nevojitet një përshkrim, deri në 1024 shenja.',
+  'sk.err.size': 'Aftësia është tepër e madhe.',
+  'sk.err.builtin': 'Një aftësi e integruar e ka këtë emër. Zgjidhni një tjetër.',
+  'sk.err.limit': 'Aplikacioni nuk mban më shumë aftësi. Fshini një më parë.',
+  'mcp.title': 'Serverët MCP',
+  'mcp.lead':
+    'Lidhni serverët tuaj të mjeteve (Model Context Protocol, përmes HTTP). Asistenti mund t’i thërrasë atëherë mjetet e tyre, dhe ajo që dërgon shkon te ai server. Një server që shtoni është përgjegjësia juaj.',
+  'mcp.empty': 'Ende nuk ka serverë.',
+  'mcp.add': 'Shto një server',
+  'mcp.url': 'Adresa',
+  'mcp.name': 'Emri (opsional)',
+  'mcp.auth': 'Autorizimi',
+  'mcp.authNone': 'Asnjë',
+  'mcp.authHeaders': 'Kryet',
+  'mcp.authOauth': 'Hyni (OAuth)',
+  'mcp.headerName': 'Emri i kreut',
+  'mcp.headerValue': 'Vlera',
+  'mcp.headerAdd': 'Shto një krye',
+  'mcp.headersNote':
+    'Vlerat shifrohen dhe mbahen në këtë pajisje, si çelësat tuaj. Ato i dërgohen vetëm këtij serveri.',
+  'mcp.oauthNote':
+    'Do të dërgoheni te faqja e hyrjes së serverit dhe do të ktheheni këtu. Hyrja mbahet e shifruar në këtë pajisje.',
+  'mcp.connecting': 'Po lidhet…',
+  'mcp.needsAuth': 'Nevojitet hyrja',
+  'mcp.notConnected': 'Jo i lidhur',
+  'mcp.use': 'Përdor serverin {name}',
+  'mcp.reconnect': 'Lidhu sërish',
+  'mcp.remove': 'Hiq',
+  'mcp.removeConfirm': 'Të hiqet {name} nga kjo pajisje, bashkë me kryet dhe hyrjen e tij?',
+  'mcp.signIn': 'Hyni',
+  'mcp.signOut': 'Dilni',
+  'mcp.tools': 'Mjete: {count}',
+  'mcp.readOnly': 'vetëm lexim',
+  'mcp.toolsNote':
+    'Një mjet që nuk është shënuar si vetëm për lexim ju pyet para se të ekzekutohet.',
+  'mcp.err.url':
+    'Shkruani një adresë uebi si https://example.com/mcp, pa emër përdoruesi ose fjalëkalim në të.',
+  'mcp.err.insecure': 'Mund të përdoren vetëm adresa https:// (http:// punon vetëm për localhost).',
+  'mcp.err.duplicate': 'Ky server është tashmë në listë.',
+  'mcp.err.header':
+    'Çdo kre ka nevojë për një emër dhe një vlerë në një rresht. Disa emra i vendos shfletuesi dhe nuk mund të përdoren.',
+  'mcp.err.limit': 'Aplikacioni nuk mban më shumë serverë. Hiqni një më parë.',
+  'mcp.err.noAnswer':
+    'Nuk ka përgjigje nga serveri. Nuk arrihet, ose nuk lejon kërkesa nga {origin} (cilësimet e tij CORS duhet ta lejojnë këtë adresë).',
+  'mcp.err.corsHeaders':
+    'Disa kërkesa mbetën pa përgjigje. Serveri, ose serveri i tij i hyrjes, duhet të lejojë {origin} dhe kryet e kërkesave në cilësimet CORS.',
+  'mcp.err.elsewhere':
+    'Serveri e drejtoi aplikacionin te një adresë tjetër ({host}). Ajo nuk ndiqet.',
+  'mcp.err.unauthorized':
+    'Serveri e refuzoi kërkesën ({status}). Kontrolloni kryet, ose zgjidhni hyrjen.',
+  'mcp.err.status': 'Serveri u përgjigj me një gabim ({status}).',
+  'mcp.err.timeout': 'Serveri nuk u përgjigj në kohë.',
+  'mcp.err.failed': 'Lidhja nuk u arrit: kjo nuk përgjigjet si server MCP.',
+  'mcp.err.oauth': 'Hyrja nuk u përfundua. Provoni sërish.',
   'pwa.install': 'Instaloni aplikacionin',
   'pwa.installShort': 'Instalo',
   'pwa.iosHint': 'Për ta instaluar, prekni Ndaj dhe pastaj „Shto në ekranin bazë”.',

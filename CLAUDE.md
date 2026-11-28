@@ -19,7 +19,11 @@ private apps and private examples (with their shared package):
   relay or proxy of any kind; keys in the core's encrypted vault; three model tiers picked from the
   provider's own listing; `run_js` and read-only SQLite (`run_sql`) for computing; a workspace of
   files in the browser (attachments, PDF → Markdown and raster → SVG in Web Workers, CSV / JSON
-  into SQL), images read by the chat model and made by an image model (`generate_image`); 33 UI
+  into SQL), images read by the chat model and made by an image model (`generate_image`); the
+  person's own skills (a `.md`, a `.zip` or Anthropic's `.skill`, read by the app's own ZIP reader;
+  text only, nothing executed) and MCP servers (Streamable HTTP: no authorization, headers kept in
+  the vault, or OAuth) - for which `/app/*`'s `connect-src` is any https host; a model menu in the
+  composer (Auto = the tiers, or one model for everything); 33 UI
   languages. Its own `CLAUDE.md` has the rules (storage namespace, tiers, guards).
 - `apps/site` — https://agent.dudko.dev: the landing page and the docs (Astro + Starlight), with the
   built demo mounted under `/demo/`, the pipeline editor under `/pipeline/` and the app under

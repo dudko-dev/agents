@@ -2,11 +2,29 @@ import { VirtualFileSystem, type VirtualFile, type VirtualFileInfo } from '@dudk
 import { STORAGE } from '../storage.ts'
 import { fileProblemOf, type FileProblem } from './errors.ts'
 import { FILE_LIMITS } from './limits.ts'
+import { freeName } from './names.ts'
 
 export interface WriteFailure {
   path: string
   problem: FileProblem
 }
+
+/** An attachment that was asked to be saved at one path and is at another (`place`). */
+export interface Move {
+  asked: string
+  actual: string
+}
+
+const bytesOf = (content: string, encoding: VirtualFile['encoding']): Uint8Array => {
+  if (encoding === 'utf8') return new TextEncoder().encode(content)
+  const bin = atob(content)
+  const bytes = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+  return bytes
+}
+
+const byteLength = (content: string | Uint8Array, encoding: VirtualFile['encoding'] = 'utf8') =>
+  typeof content === 'string' ? bytesOf(content, encoding).length : content.length
 
 export type WrittenListener = (path: string, content: string | Uint8Array) => void | Promise<void>
 
@@ -15,7 +33,8 @@ export type WrittenListener = (path: string, content: string | Uint8Array) => vo
  * so deleting the files never touches the keys). The one addition: a write that fails - the size
  * cap, the browser's quota - is reported to whoever listens, because the chat's composer saves an
  * attachment's copy without saying when it could not (the app says it, in the catalog's words);
- * and what was written is told to whoever listens (`onWritten`).
+ * and what was written is told to whoever listens (`onWritten`). And a NEW file of the person's
+ * (an upload, an attachment) never replaces another: `place`.
  */
 export class Workspace extends VirtualFileSystem {
   private readonly failureListeners = new Set<(failure: WriteFailure) => void>()
@@ -54,13 +73,91 @@ export class Workspace extends VirtualFileSystem {
     return () => this.writtenListeners.delete(listener)
   }
 
-  /** A write whose failure the caller says itself (the Files panel's upload): not reported. */
-  writeOwn(
+  /**
+   * A NEW file of the person's (an upload, an attachment): nothing that is there is replaced.
+   * - the path is free: written there;
+   * - a file is there with exactly these bytes: that file is the one (nothing is written twice);
+   * - otherwise the newcomer gets a free name beside it: `report-2.pdf`, `report-3.pdf`, …
+   * A name that differs from another of the folder only by the letters' case counts as taken
+   * (the workspace itself tells them apart; a disk the files are exported to may not).
+   * `own`: the caller says a failure itself. Returns the file as it is now - `path` is where.
+   */
+  async place(
     path: string,
     content: string | Uint8Array,
-    opts: { mimeType?: string } = {},
+    opts: { mimeType?: string; encoding?: VirtualFile['encoding']; own?: boolean } = {},
   ): Promise<VirtualFileInfo> {
-    return super.write(path, content, opts)
+    const { own, ...rest } = opts
+    const slash = path.lastIndexOf('/')
+    const dir = path.slice(0, slash) || '/'
+    const here = new Map<string, VirtualFileInfo>()
+    for (const info of await this.list(dir)) {
+      const name = info.path.slice(dir === '/' ? 1 : dir.length + 1)
+      if (!name.includes('/')) here.set(name.normalize('NFC').toLowerCase(), info)
+    }
+    // The files whose names were in the way, nearest first: one with these very bytes IS the file.
+    const inTheWay: VirtualFileInfo[] = []
+    const name = freeName(path.slice(slash + 1), (candidate) => {
+      const info = here.get(candidate.normalize('NFC').toLowerCase())
+      if (info?.path === `${dir === '/' ? '' : dir}/${candidate}`) inTheWay.push(info)
+      return info !== undefined
+    })
+    const size = byteLength(content, rest.encoding)
+    for (const info of inTheWay)
+      if (info.size === size && (await this.holds(info.path, content, rest.encoding))) return info
+    const target = `${dir === '/' ? '' : dir}/${name}`
+    return own ? super.write(target, content, rest) : this.write(target, content, rest)
+  }
+
+  /** Whether the file at `path` is exactly `content`. */
+  private async holds(
+    path: string,
+    content: string | Uint8Array,
+    encoding: VirtualFile['encoding'] = 'utf8',
+  ): Promise<boolean> {
+    const file = await this.read(path)
+    if (!file) return false
+    if (typeof content === 'string' && file.encoding === encoding) return file.content === content
+    const a = bytesOf(file.content, file.encoding)
+    const b = typeof content === 'string' ? bytesOf(content, encoding) : content
+    return a.length === b.length && a.every((byte, i) => byte === b[i])
+  }
+
+  /**
+   * The workspace as the chat's composer writes to it: a message's attachments (`/attachments/…`)
+   * are PLACED (`place`), never written over another message's - and where one landed under
+   * another name than was asked is noted (`takeMoves`), because the composer tells the model the
+   * name it asked for. Everything else is this workspace: the same files, the same listeners.
+   * The agent's tools get the workspace itself: `fs_write` writes where it says, after asking.
+   */
+  forComposer(): Workspace {
+    const base = this
+    const view = Object.create(this) as Workspace
+    view.write = async function (path, content, opts = {}) {
+      if (!path.startsWith('/attachments/')) return base.write(path, content, opts)
+      return base.placeAttachment(path, content, opts)
+    }
+    return view
+  }
+
+  /** `place`, for a message's attachment: where it landed under another name is noted. */
+  async placeAttachment(
+    path: string,
+    content: string | Uint8Array,
+    opts: { mimeType?: string; encoding?: VirtualFile['encoding'] } = {},
+  ): Promise<VirtualFileInfo> {
+    const info = await this.place(path, content, opts)
+    if (info.path !== path) this.moves.push({ asked: path, actual: info.path })
+    return info
+  }
+
+  private moves: Move[] = []
+
+  /** The attachments placed under another name since the last call (and forget them). */
+  takeMoves(): Move[] {
+    const moves = this.moves
+    this.moves = []
+    return moves
   }
 }
 

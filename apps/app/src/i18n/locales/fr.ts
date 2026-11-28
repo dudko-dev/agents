@@ -71,6 +71,8 @@ const fr: Catalog = {
   'tiers.medium': 'Équilibré',
   'tiers.mediumHint': 'Fait l’essentiel du travail.',
   'tiers.cheap': 'Rapide',
+  'tiers.single':
+    'Le chat utilise {model} pour tout. Ces trois modèles s’appliquent de nouveau quand vous choisissez « Auto » dans le chat.',
   'tiers.cheapHint': 'Les étapes simples, au plus bas coût.',
   'tiers.auto': 'Automatique',
   'tiers.window': '{tokens} jetons de contexte',
@@ -106,6 +108,8 @@ const fr: Catalog = {
   'chat.try3': 'Aide-moi à écrire un refus poli à une invitation',
   'chat.settings': 'Réglages',
   'chat.provider': 'Fournisseur',
+  'chat.auto': 'Auto',
+  'chat.allModels': 'Tous les modèles…',
   'files.add': 'Ajouter des fichiers',
   'files.downloadAll': 'Tout télécharger (.zip)',
   'files.clear': 'Supprimer tous les fichiers',
@@ -162,6 +166,100 @@ const fr: Catalog = {
     'Supprime de ce navigateur vos clés, conversations, listes de modèles et paramètres, ainsi que la copie hors ligne de l’application. Les fournisseurs n’en gardent rien.',
   'set.deleteAllConfirm':
     'Supprimer vos clés, conversations, listes de modèles et paramètres de cet appareil ? Cette action est irréversible.',
+  // ── skills and MCP servers ──
+  'set.tabApp': 'Application et données',
+  'common.cancel': 'Annuler',
+  'sk.title': 'Compétences',
+  'sk.lead':
+    'Une compétence est un ensemble d’instructions pour un type de tâche. L’assistant voit la description de chaque compétence et ne lit le reste que lorsqu’une tâche en a besoin.',
+  'sk.dataNote':
+    'Tout dans une compétence est du texte. L’application n’en exécute rien : l’assistant peut lire ses fichiers et n’exécute du code que dans son propre bac à sable, après vous avoir demandé. Une compétence que vous ajoutez relève de votre responsabilité.',
+  'sk.builtin': 'Intégrées',
+  'sk.yours': 'Vos compétences',
+  'sk.none': 'Vous n’avez encore ajouté aucune compétence.',
+  'sk.add': 'Ajouter une compétence',
+  'sk.addHint':
+    'Un fichier Markdown (.md), ou une archive .zip ou .skill avec un ou plusieurs dossiers de compétences (chacun avec un SKILL.md).',
+  'sk.use': 'Utiliser la compétence {name}',
+  'sk.view': 'Voir',
+  'sk.delete': 'Supprimer',
+  'sk.deleteConfirm': 'Supprimer la compétence {name} de cet appareil ?',
+  'sk.files': 'Fichiers : {count}',
+  'sk.skipped': 'Laissés de côté (pas du texte) : {count}',
+  'sk.reviewTitle': 'Ajouter à vos compétences',
+  'sk.name': 'Nom',
+  'sk.description': 'Quand l’utiliser',
+  'sk.save': 'Ajouter',
+  'sk.replace': 'Remplacer la compétence que vous avez déjà sous ce nom',
+  'sk.err.type': 'Choisissez un fichier .md, .zip ou .skill.',
+  'sk.err.archive': 'Ce fichier n’est pas une archive ZIP, ou il est endommagé.',
+  'sk.err.big':
+    'L’archive est trop volumineuse : trop de fichiers, trop d’octets, ou elle se décompresse en bien plus que sa taille.',
+  'sk.err.entry':
+    'L’archive contient une entrée inutilisable : un chemin hors de l’archive, un lien ou le même nom deux fois.',
+  'sk.err.encrypted': 'L’archive est protégée par un mot de passe. Retirez-le et réessayez.',
+  'sk.err.method':
+    'L’archive utilise une compression que cette application ne sait pas lire. Enregistrez-la en ZIP standard.',
+  'sk.err.noSkill': 'Aucun SKILL.md n’a été trouvé dans l’archive.',
+  'sk.err.frontmatter':
+    'SKILL.md doit être un texte qui commence par un nom et une description entre des lignes ---.',
+  'sk.err.name':
+    'Un nom se compose de lettres latines minuscules, de chiffres et de tirets simples, jusqu’à 64 caractères.',
+  'sk.err.description': 'Une description est nécessaire, jusqu’à 1024 caractères.',
+  'sk.err.size': 'La compétence est trop volumineuse.',
+  'sk.err.builtin': 'Une compétence intégrée porte ce nom. Choisissez-en un autre.',
+  'sk.err.limit': 'L’application ne conserve pas plus de compétences. Supprimez-en une d’abord.',
+  'mcp.title': 'Serveurs MCP',
+  'mcp.lead':
+    'Connectez vos propres serveurs d’outils (Model Context Protocol, par HTTP). L’assistant peut alors appeler leurs outils, et ce qu’il envoie va à ce serveur. Un serveur que vous ajoutez relève de votre responsabilité.',
+  'mcp.empty': 'Aucun serveur pour l’instant.',
+  'mcp.add': 'Ajouter un serveur',
+  'mcp.url': 'Adresse',
+  'mcp.name': 'Nom (facultatif)',
+  'mcp.auth': 'Autorisation',
+  'mcp.authNone': 'Aucune',
+  'mcp.authHeaders': 'En-têtes',
+  'mcp.authOauth': 'Se connecter (OAuth)',
+  'mcp.headerName': 'Nom de l’en-tête',
+  'mcp.headerValue': 'Valeur',
+  'mcp.headerAdd': 'Ajouter un en-tête',
+  'mcp.headersNote':
+    'Les valeurs sont chiffrées et conservées sur cet appareil, comme vos clés. Elles ne sont envoyées qu’à ce serveur.',
+  'mcp.oauthNote':
+    'Vous serez dirigé vers la page de connexion du serveur, puis ramené ici. La connexion est conservée chiffrée sur cet appareil.',
+  'mcp.connecting': 'Connexion…',
+  'mcp.needsAuth': 'Connexion requise',
+  'mcp.notConnected': 'Non connecté',
+  'mcp.use': 'Utiliser le serveur {name}',
+  'mcp.reconnect': 'Reconnecter',
+  'mcp.remove': 'Retirer',
+  'mcp.removeConfirm': 'Retirer {name} de cet appareil, avec ses en-têtes et sa connexion ?',
+  'mcp.signIn': 'Se connecter',
+  'mcp.signOut': 'Se déconnecter',
+  'mcp.tools': 'Outils : {count}',
+  'mcp.readOnly': 'lecture seule',
+  'mcp.toolsNote':
+    'Un outil qui n’est pas marqué « lecture seule » vous demande avant de s’exécuter.',
+  'mcp.err.url':
+    'Saisissez une adresse web comme https://example.com/mcp, sans nom d’utilisateur ni mot de passe.',
+  'mcp.err.insecure':
+    'Seules les adresses https:// sont acceptées (http:// ne fonctionne que pour localhost).',
+  'mcp.err.duplicate': 'Ce serveur est déjà dans la liste.',
+  'mcp.err.header':
+    'Chaque en-tête a besoin d’un nom et d’une valeur sur une seule ligne. Certains noms sont fixés par le navigateur et ne peuvent pas être utilisés.',
+  'mcp.err.limit': 'L’application ne conserve pas plus de serveurs. Retirez-en un d’abord.',
+  'mcp.err.noAnswer':
+    'Pas de réponse du serveur. Il est injoignable, ou il n’autorise pas les requêtes depuis {origin} (ses réglages CORS doivent autoriser cette adresse).',
+  'mcp.err.corsHeaders':
+    'Certaines requêtes sont restées sans réponse. Le serveur, ou son serveur de connexion, doit autoriser {origin} et les en-têtes de requête dans ses réglages CORS.',
+  'mcp.err.elsewhere':
+    'Le serveur a renvoyé l’application vers une autre adresse ({host}). Elle n’est pas suivie.',
+  'mcp.err.unauthorized':
+    'Le serveur a refusé la requête ({status}). Vérifiez les en-têtes, ou choisissez la connexion.',
+  'mcp.err.status': 'Le serveur a répondu par une erreur ({status}).',
+  'mcp.err.timeout': 'Le serveur n’a pas répondu à temps.',
+  'mcp.err.failed': 'Connexion impossible : cela ne répond pas comme un serveur MCP.',
+  'mcp.err.oauth': 'La connexion n’a pas abouti. Réessayez.',
   'pwa.install': 'Installer l’application',
   'pwa.installShort': 'Installer',
   'pwa.iosHint': 'Pour l’installer : touchez Partager, puis « Sur l’écran d’accueil ».',

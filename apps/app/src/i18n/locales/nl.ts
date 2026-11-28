@@ -69,6 +69,8 @@ const nl: Catalog = {
   'tiers.medium': 'Gebalanceerd',
   'tiers.mediumHint': 'Doet het meeste werk.',
   'tiers.cheap': 'Snel',
+  'tiers.single':
+    'De chat gebruikt {model} voor alles. Deze drie gelden weer wanneer je in de chat ‘Automatisch’ kiest.',
   'tiers.cheapHint': 'Eenvoudige stappen, tegen de laagste prijs.',
   'tiers.auto': 'Automatisch',
   'tiers.window': '{tokens} tokens context',
@@ -99,6 +101,8 @@ const nl: Catalog = {
   'chat.try3': 'Help me een beleefde afwijzing van een uitnodiging te schrijven',
   'chat.settings': 'Instellingen',
   'chat.provider': 'Aanbieder',
+  'chat.auto': 'Automatisch',
+  'chat.allModels': 'Alle modellen…',
   'files.add': 'Bestanden toevoegen',
   'files.downloadAll': 'Alles downloaden (.zip)',
   'files.clear': 'Alle bestanden verwijderen',
@@ -153,6 +157,101 @@ const nl: Catalog = {
     'Verwijdert je sleutels, chats, modellijsten en instellingen uit deze browser, en de offline kopie van de app. Aanbieders bewaren hier niets van.',
   'set.deleteAllConfirm':
     'Je sleutels, chats, modellijsten en instellingen van dit apparaat verwijderen? Dit kan niet ongedaan worden gemaakt.',
+  // ── skills and MCP servers ──
+  'set.tabApp': 'App en gegevens',
+  'common.cancel': 'Annuleren',
+  'sk.title': 'Vaardigheden',
+  'sk.lead':
+    'Een vaardigheid is een set instructies voor een soort taak. De assistent ziet de beschrijving van elke vaardigheid en leest de rest alleen wanneer een taak die nodig heeft.',
+  'sk.dataNote':
+    'Alles in een vaardigheid is tekst. De app voert er niets uit: de assistent kan de bestanden lezen en voert code alleen uit in zijn eigen sandbox, nadat hij het je heeft gevraagd. Een vaardigheid die je toevoegt is je eigen verantwoordelijkheid.',
+  'sk.builtin': 'Ingebouwd',
+  'sk.yours': 'Jouw vaardigheden',
+  'sk.none': 'Je hebt nog geen vaardigheden toegevoegd.',
+  'sk.add': 'Vaardigheid toevoegen',
+  'sk.addHint':
+    'Een Markdown-bestand (.md), of een .zip- of .skill-archief met een of meer vaardigheidsmappen (elk met een SKILL.md).',
+  'sk.use': 'De vaardigheid {name} gebruiken',
+  'sk.view': 'Bekijken',
+  'sk.delete': 'Verwijderen',
+  'sk.deleteConfirm': 'De vaardigheid {name} van dit apparaat verwijderen?',
+  'sk.files': 'Bestanden: {count}',
+  'sk.skipped': 'Weggelaten (geen tekst): {count}',
+  'sk.reviewTitle': 'Toevoegen aan je vaardigheden',
+  'sk.name': 'Naam',
+  'sk.description': 'Wanneer te gebruiken',
+  'sk.save': 'Toevoegen',
+  'sk.replace': 'De vaardigheid die je al hebt met deze naam vervangen',
+  'sk.err.type': 'Kies een .md-, .zip- of .skill-bestand.',
+  'sk.err.archive': 'Dit bestand is geen ZIP-archief, of het is beschadigd.',
+  'sk.err.big':
+    'Het archief is te groot: te veel bestanden, te veel bytes, of het pakt uit tot veel meer dan zijn grootte.',
+  'sk.err.entry':
+    'Het archief bevat een item dat niet kan worden gebruikt: een pad buiten het archief, een koppeling of dezelfde naam twee keer.',
+  'sk.err.encrypted':
+    'Het archief is beveiligd met een wachtwoord. Verwijder het wachtwoord en probeer het opnieuw.',
+  'sk.err.method':
+    'Het archief gebruikt een compressie die deze app niet kan lezen. Sla het op als een standaard ZIP.',
+  'sk.err.noSkill': 'Er is geen SKILL.md gevonden in het archief.',
+  'sk.err.frontmatter':
+    'SKILL.md moet tekst zijn die begint met een naam en een beschrijving tussen ----regels.',
+  'sk.err.name':
+    'Een naam bestaat uit kleine Latijnse letters, cijfers en losse koppeltekens, tot 64 tekens.',
+  'sk.err.description': 'Een beschrijving is nodig, tot 1024 tekens.',
+  'sk.err.size': 'De vaardigheid is te groot.',
+  'sk.err.builtin': 'Een ingebouwde vaardigheid heeft deze naam. Kies een andere.',
+  'sk.err.limit': 'Meer vaardigheden bewaart de app niet. Verwijder er eerst een.',
+  'mcp.title': 'MCP-servers',
+  'mcp.lead':
+    'Verbind je eigen toolservers (Model Context Protocol, via HTTP). De assistent kan dan hun tools aanroepen, en wat hij stuurt gaat naar die server. Een server die je toevoegt is je eigen verantwoordelijkheid.',
+  'mcp.empty': 'Nog geen servers.',
+  'mcp.add': 'Server toevoegen',
+  'mcp.url': 'Adres',
+  'mcp.name': 'Naam (optioneel)',
+  'mcp.auth': 'Autorisatie',
+  'mcp.authNone': 'Geen',
+  'mcp.authHeaders': 'Headers',
+  'mcp.authOauth': 'Inloggen (OAuth)',
+  'mcp.headerName': 'Headernaam',
+  'mcp.headerValue': 'Waarde',
+  'mcp.headerAdd': 'Header toevoegen',
+  'mcp.headersNote':
+    'Waarden worden versleuteld op dit apparaat bewaard, net als je sleutels. Ze worden alleen naar deze server gestuurd.',
+  'mcp.oauthNote':
+    'Je wordt naar de inlogpagina van de server gestuurd en hier teruggebracht. De aanmelding wordt versleuteld op dit apparaat bewaard.',
+  'mcp.connecting': 'Verbinden…',
+  'mcp.needsAuth': 'Inloggen nodig',
+  'mcp.notConnected': 'Niet verbonden',
+  'mcp.use': 'De server {name} gebruiken',
+  'mcp.reconnect': 'Opnieuw verbinden',
+  'mcp.remove': 'Verwijderen',
+  'mcp.removeConfirm': '{name} van dit apparaat verwijderen, met zijn headers en aanmelding?',
+  'mcp.signIn': 'Inloggen',
+  'mcp.signOut': 'Uitloggen',
+  'mcp.tools': 'Tools: {count}',
+  'mcp.readOnly': 'alleen-lezen',
+  'mcp.toolsNote':
+    'Een tool die niet als alleen-lezen is gemarkeerd, vraagt het je voordat hij draait.',
+  'mcp.err.url':
+    'Voer een webadres in zoals https://example.com/mcp, zonder gebruikersnaam of wachtwoord erin.',
+  'mcp.err.insecure':
+    'Alleen https://-adressen kunnen worden gebruikt (http:// werkt alleen voor localhost).',
+  'mcp.err.duplicate': 'Deze server staat al in de lijst.',
+  'mcp.err.header':
+    'Elke header heeft een naam en een waarde op één regel nodig. Sommige namen worden door de browser gezet en kunnen niet worden gebruikt.',
+  'mcp.err.limit': 'Meer servers bewaart de app niet. Verwijder er eerst een.',
+  'mcp.err.noAnswer':
+    'Geen antwoord van de server. Hij is onbereikbaar, of hij staat geen verzoeken vanaf {origin} toe (zijn CORS-instellingen moeten dit adres toestaan).',
+  'mcp.err.corsHeaders':
+    'Sommige verzoeken kregen geen antwoord. De server, of zijn inlogserver, moet {origin} en de verzoekheaders toestaan in zijn CORS-instellingen.',
+  'mcp.err.elsewhere':
+    'De server verwees de app naar een ander adres ({host}). Dat wordt niet gevolgd.',
+  'mcp.err.unauthorized':
+    'De server weigerde het verzoek ({status}). Controleer de headers, of kies inloggen.',
+  'mcp.err.status': 'De server antwoordde met een fout ({status}).',
+  'mcp.err.timeout': 'De server antwoordde niet op tijd.',
+  'mcp.err.failed': 'Verbinden lukte niet: dit antwoordt niet als een MCP-server.',
+  'mcp.err.oauth': 'Het inloggen is niet voltooid. Probeer het opnieuw.',
   'pwa.install': 'App installeren',
   'pwa.installShort': 'Installeren',
   'pwa.iosHint': 'Installeren: tik op Deel en daarna op ‘Zet op beginscherm’.',

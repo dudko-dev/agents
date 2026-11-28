@@ -55,7 +55,11 @@ describe('the HTML preview: what holds it, pinned', () => {
         'http:',
         'https:',
       ])
-        assert.equal(values.includes(loose), false, `${name} has ${loose}`)
+        // connect-src alone is wide (`https:`, for the person's own MCP servers:
+        // tests/mcp.test.ts pins it whole). A previewed page has no script to connect with, and
+        // the frame's own policy says `connect-src 'none'` on top (below).
+        if (!(name === 'connect-src' && loose === 'https:'))
+          assert.equal(values.includes(loose), false, `${name} has ${loose}`)
     }
     assert.equal(csp.has('sandbox'), false)
   })

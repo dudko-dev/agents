@@ -92,7 +92,7 @@ describe('a path a tool is given names a file of the workspace or is refused', (
 })
 
 describe('the workspace', () => {
-  test('a file over the size cap is refused and reported; writeOwn is not reported', async () => {
+  test('a file over the size cap is refused and reported; a placed upload says its own failure', async () => {
     const files = new Workspace({ memory: true, maxFileBytes: 16 })
     const failures: WriteFailure[] = []
     const off = files.onWriteFailure((f) => failures.push(f))
@@ -102,7 +102,7 @@ describe('the workspace', () => {
       files.writeDataUrl('/big.bin', `data:text/plain;base64,${btoa('y'.repeat(40))}`),
     )
     assert.equal(failures.length, 2)
-    await assert.rejects(files.writeOwn('/big2.txt', 'x'.repeat(17)))
+    await assert.rejects(files.place('/big2.txt', 'x'.repeat(17), { own: true }))
     assert.equal(failures.length, 2)
     off()
     await assert.rejects(files.write('/big.txt', 'x'.repeat(17)))

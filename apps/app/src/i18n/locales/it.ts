@@ -69,6 +69,8 @@ const it: Catalog = {
   'tiers.medium': 'Bilanciato',
   'tiers.mediumHint': 'Fa la maggior parte del lavoro.',
   'tiers.cheap': 'Veloce',
+  'tiers.single':
+    'La chat usa {model} per tutto. Questi tre tornano validi quando scegli «Auto» nella chat.',
   'tiers.cheapHint': 'Passaggi semplici, al costo più basso.',
   'tiers.auto': 'Automatico',
   'tiers.window': '{tokens} token di contesto',
@@ -103,6 +105,8 @@ const it: Catalog = {
   'chat.try3': 'Aiutami a scrivere un cortese rifiuto a un invito',
   'chat.settings': 'Impostazioni',
   'chat.provider': 'Fornitore',
+  'chat.auto': 'Auto',
+  'chat.allModels': 'Tutti i modelli…',
   'files.add': 'Aggiungi file',
   'files.downloadAll': 'Scarica tutto (.zip)',
   'files.clear': 'Elimina tutti i file',
@@ -156,6 +160,101 @@ const it: Catalog = {
     'Rimuove da questo browser le tue chiavi, chat, elenchi di modelli e impostazioni, e la copia offline dell’app. I fornitori non ne conservano nulla.',
   'set.deleteAllConfirm':
     'Eliminare chiavi, chat, elenchi di modelli e impostazioni da questo dispositivo? Non si può annullare.',
+  // ── skills and MCP servers ──
+  'set.tabApp': 'App e dati',
+  'common.cancel': 'Annulla',
+  'sk.title': 'Skill',
+  'sk.lead':
+    'Una skill è un insieme di istruzioni per un tipo di compito. L’assistente vede la descrizione di ogni skill e legge il resto solo quando un compito lo richiede.',
+  'sk.dataNote':
+    'Tutto in una skill è testo. L’app non ne esegue nulla: l’assistente può leggerne i file ed esegue codice solo nella propria sandbox, dopo avertelo chiesto. Una skill che aggiungi è sotto la tua responsabilità.',
+  'sk.builtin': 'Integrate',
+  'sk.yours': 'Le tue skill',
+  'sk.none': 'Non hai ancora aggiunto nessuna skill.',
+  'sk.add': 'Aggiungi una skill',
+  'sk.addHint':
+    'Un file Markdown (.md), oppure un archivio .zip o .skill con una o più cartelle di skill (ognuna con un SKILL.md).',
+  'sk.use': 'Usa la skill {name}',
+  'sk.view': 'Mostra',
+  'sk.delete': 'Elimina',
+  'sk.deleteConfirm': 'Eliminare la skill {name} da questo dispositivo?',
+  'sk.files': 'File: {count}',
+  'sk.skipped': 'Esclusi (non sono testo): {count}',
+  'sk.reviewTitle': 'Aggiungi alle tue skill',
+  'sk.name': 'Nome',
+  'sk.description': 'Quando usarla',
+  'sk.save': 'Aggiungi',
+  'sk.replace': 'Sostituisci la skill che hai già con questo nome',
+  'sk.err.type': 'Scegli un file .md, .zip o .skill.',
+  'sk.err.archive': 'Questo file non è un archivio ZIP, oppure è danneggiato.',
+  'sk.err.big':
+    'L’archivio è troppo grande: troppi file, troppi byte, oppure si espande in molto più della sua dimensione.',
+  'sk.err.entry':
+    'L’archivio contiene una voce che non si può usare: un percorso fuori dall’archivio, un collegamento o lo stesso nome due volte.',
+  'sk.err.encrypted': 'L’archivio è protetto da password. Togli la password e riprova.',
+  'sk.err.method':
+    'L’archivio usa una compressione che questa app non sa leggere. Salvalo come ZIP standard.',
+  'sk.err.noSkill': 'Nell’archivio non è stato trovato nessun SKILL.md.',
+  'sk.err.frontmatter':
+    'SKILL.md deve essere un testo che inizia con un nome e una descrizione tra righe ---.',
+  'sk.err.name':
+    'Un nome è fatto di lettere latine minuscole, cifre e trattini singoli, fino a 64 caratteri.',
+  'sk.err.description': 'Serve una descrizione, fino a 1024 caratteri.',
+  'sk.err.size': 'La skill è troppo grande.',
+  'sk.err.builtin': 'Una skill integrata ha questo nome. Scegline un altro.',
+  'sk.err.limit': 'L’app non conserva più skill di così. Eliminane prima una.',
+  'mcp.title': 'Server MCP',
+  'mcp.lead':
+    'Collega i tuoi server di strumenti (Model Context Protocol, su HTTP). L’assistente potrà chiamarne gli strumenti, e ciò che invia va a quel server. Un server che aggiungi è sotto la tua responsabilità.',
+  'mcp.empty': 'Ancora nessun server.',
+  'mcp.add': 'Aggiungi un server',
+  'mcp.url': 'Indirizzo',
+  'mcp.name': 'Nome (facoltativo)',
+  'mcp.auth': 'Autorizzazione',
+  'mcp.authNone': 'Nessuna',
+  'mcp.authHeaders': 'Intestazioni',
+  'mcp.authOauth': 'Accedi (OAuth)',
+  'mcp.headerName': 'Nome dell’intestazione',
+  'mcp.headerValue': 'Valore',
+  'mcp.headerAdd': 'Aggiungi un’intestazione',
+  'mcp.headersNote':
+    'I valori sono cifrati e conservati su questo dispositivo, come le tue chiavi. Vengono inviati solo a questo server.',
+  'mcp.oauthNote':
+    'Verrai portato alla pagina di accesso del server e poi di nuovo qui. L’accesso è conservato cifrato su questo dispositivo.',
+  'mcp.connecting': 'Connessione…',
+  'mcp.needsAuth': 'Serve l’accesso',
+  'mcp.notConnected': 'Non connesso',
+  'mcp.use': 'Usa il server {name}',
+  'mcp.reconnect': 'Connetti di nuovo',
+  'mcp.remove': 'Rimuovi',
+  'mcp.removeConfirm':
+    'Rimuovere {name} da questo dispositivo, con le sue intestazioni e il suo accesso?',
+  'mcp.signIn': 'Accedi',
+  'mcp.signOut': 'Esci',
+  'mcp.tools': 'Strumenti: {count}',
+  'mcp.readOnly': 'sola lettura',
+  'mcp.toolsNote':
+    'Uno strumento non contrassegnato come di sola lettura ti chiede prima di essere eseguito.',
+  'mcp.err.url':
+    'Inserisci un indirizzo web come https://example.com/mcp, senza nome utente né password.',
+  'mcp.err.insecure':
+    'Si possono usare solo indirizzi https:// (http:// funziona solo per localhost).',
+  'mcp.err.duplicate': 'Questo server è già nell’elenco.',
+  'mcp.err.header':
+    'Ogni intestazione ha bisogno di un nome e di un valore su una sola riga. Alcuni nomi sono impostati dal browser e non si possono usare.',
+  'mcp.err.limit': 'L’app non conserva più server di così. Rimuovine prima uno.',
+  'mcp.err.noAnswer':
+    'Nessuna risposta dal server. È irraggiungibile, oppure non consente richieste da {origin} (le sue impostazioni CORS devono consentire questo indirizzo).',
+  'mcp.err.corsHeaders':
+    'Alcune richieste non hanno avuto risposta. Il server, o il suo server di accesso, deve consentire {origin} e le intestazioni delle richieste nelle impostazioni CORS.',
+  'mcp.err.elsewhere':
+    'Il server ha indirizzato l’app verso un altro indirizzo ({host}). Non viene seguito.',
+  'mcp.err.unauthorized':
+    'Il server ha rifiutato la richiesta ({status}). Controlla le intestazioni, oppure scegli l’accesso.',
+  'mcp.err.status': 'Il server ha risposto con un errore ({status}).',
+  'mcp.err.timeout': 'Il server non ha risposto in tempo.',
+  'mcp.err.failed': 'Impossibile connettersi: non risponde come un server MCP.',
+  'mcp.err.oauth': 'L’accesso non è stato completato. Riprova.',
   'pwa.install': 'Installa l’app',
   'pwa.installShort': 'Installa',
   'pwa.iosHint': 'Per installarla tocca Condividi, poi «Aggiungi alla schermata Home».',

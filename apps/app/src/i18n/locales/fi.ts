@@ -69,6 +69,8 @@ const fi: Catalog = {
   'tiers.medium': 'Tasapainoinen',
   'tiers.mediumHint': 'Tekee suurimman osan työstä.',
   'tiers.cheap': 'Nopea',
+  'tiers.single':
+    'Keskustelu käyttää kaikkeen mallia {model}. Nämä kolme ovat taas käytössä, kun valitset keskustelussa ”Automaattinen”.',
   'tiers.cheapHint': 'Yksinkertaiset vaiheet edullisimmin.',
   'tiers.auto': 'Automaattinen',
   'tiers.window': 'konteksti {tokens} tokenia',
@@ -100,6 +102,8 @@ const fi: Catalog = {
   'chat.try3': 'Auta minua kirjoittamaan kohtelias kieltäytyminen kutsusta',
   'chat.settings': 'Asetukset',
   'chat.provider': 'Tarjoaja',
+  'chat.auto': 'Automaattinen',
+  'chat.allModels': 'Kaikki mallit…',
   'files.add': 'Lisää tiedostoja',
   'files.downloadAll': 'Lataa kaikki (.zip)',
   'files.clear': 'Poista kaikki tiedostot',
@@ -154,6 +158,99 @@ const fi: Catalog = {
     'Poistaa tästä selaimesta avaimesi, keskustelusi, malliluettelosi ja asetuksesi sekä sovelluksen offline-kopion. Palveluntarjoajat eivät säilytä mitään tästä.',
   'set.deleteAllConfirm':
     'Poistetaanko avaimesi, keskustelusi, malliluettelosi ja asetuksesi tältä laitteelta? Tätä ei voi perua.',
+  // ── skills and MCP servers ──
+  'set.tabApp': 'Sovellus ja tiedot',
+  'common.cancel': 'Peruuta',
+  'sk.title': 'Taidot',
+  'sk.lead':
+    'Taito on joukko ohjeita tietynlaiseen tehtävään. Avustaja näkee jokaisen taidon kuvauksen ja lukee loput vain, kun tehtävä sitä tarvitsee.',
+  'sk.dataNote':
+    'Kaikki taidossa on tekstiä. Sovellus ei suorita siitä mitään: avustaja voi lukea sen tiedostot ja suorittaa koodia vain omassa hiekkalaatikossaan, kysyttyään sinulta. Lisäämäsi taito on omalla vastuullasi.',
+  'sk.builtin': 'Sisäänrakennetut',
+  'sk.yours': 'Omat taitosi',
+  'sk.none': 'Et ole vielä lisännyt taitoja.',
+  'sk.add': 'Lisää taito',
+  'sk.addHint':
+    'Markdown-tiedosto (.md) tai .zip- tai .skill-arkisto, jossa on yksi tai useampi taitokansio (jokaisessa SKILL.md).',
+  'sk.use': 'Käytä taitoa {name}',
+  'sk.view': 'Näytä',
+  'sk.delete': 'Poista',
+  'sk.deleteConfirm': 'Poistetaanko taito {name} tältä laitteelta?',
+  'sk.files': 'Tiedostoja: {count}',
+  'sk.skipped': 'Jätetty pois (ei tekstiä): {count}',
+  'sk.reviewTitle': 'Lisää taitoihisi',
+  'sk.name': 'Nimi',
+  'sk.description': 'Milloin sitä käytetään',
+  'sk.save': 'Lisää',
+  'sk.replace': 'Korvaa samanniminen taito, joka sinulla jo on',
+  'sk.err.type': 'Valitse .md-, .zip- tai .skill-tiedosto.',
+  'sk.err.archive': 'Tämä tiedosto ei ole ZIP-arkisto, tai se on vioittunut.',
+  'sk.err.big':
+    'Arkisto on liian suuri: liikaa tiedostoja, liikaa tavuja, tai se purkautuu moninkertaiseksi kokoonsa nähden.',
+  'sk.err.entry':
+    'Arkistossa on kohde, jota ei voi käyttää: polku arkiston ulkopuolelle, linkki tai sama nimi kahdesti.',
+  'sk.err.encrypted': 'Arkisto on suojattu salasanalla. Poista salasana ja yritä uudelleen.',
+  'sk.err.method':
+    'Arkisto käyttää pakkausta, jota sovellus ei osaa lukea. Tallenna se tavallisena ZIP-tiedostona.',
+  'sk.err.noSkill': 'Arkistosta ei löytynyt SKILL.md-tiedostoa.',
+  'sk.err.frontmatter':
+    'SKILL.md:n on oltava tekstiä, joka alkaa nimellä ja kuvauksella ----rivien välissä.',
+  'sk.err.name':
+    'Nimessä on pieniä latinalaisia kirjaimia, numeroita ja yksittäisiä yhdysmerkkejä, enintään 64 merkkiä.',
+  'sk.err.description': 'Kuvaus tarvitaan, enintään 1024 merkkiä.',
+  'sk.err.size': 'Taito on liian suuri.',
+  'sk.err.builtin': 'Sisäänrakennetulla taidolla on tämä nimi. Valitse toinen.',
+  'sk.err.limit': 'Sovellus ei säilytä enempää taitoja. Poista ensin yksi.',
+  'mcp.title': 'MCP-palvelimet',
+  'mcp.lead':
+    'Yhdistä omat työkalupalvelimesi (Model Context Protocol, HTTP:n yli). Avustaja voi sitten kutsua niiden työkaluja, ja se, mitä se lähettää, menee sille palvelimelle. Lisäämäsi palvelin on omalla vastuullasi.',
+  'mcp.empty': 'Ei vielä palvelimia.',
+  'mcp.add': 'Lisää palvelin',
+  'mcp.url': 'Osoite',
+  'mcp.name': 'Nimi (valinnainen)',
+  'mcp.auth': 'Valtuutus',
+  'mcp.authNone': 'Ei mitään',
+  'mcp.authHeaders': 'Otsakkeet',
+  'mcp.authOauth': 'Kirjaudu (OAuth)',
+  'mcp.headerName': 'Otsakkeen nimi',
+  'mcp.headerValue': 'Arvo',
+  'mcp.headerAdd': 'Lisää otsake',
+  'mcp.headersNote':
+    'Arvot salataan ja säilytetään tällä laitteella, kuten avaimesi. Ne lähetetään vain tälle palvelimelle.',
+  'mcp.oauthNote':
+    'Sinut ohjataan palvelimen kirjautumissivulle ja tuodaan takaisin tänne. Kirjautuminen säilytetään salattuna tällä laitteella.',
+  'mcp.connecting': 'Yhdistetään…',
+  'mcp.needsAuth': 'Kirjautuminen tarvitaan',
+  'mcp.notConnected': 'Ei yhdistetty',
+  'mcp.use': 'Käytä palvelinta {name}',
+  'mcp.reconnect': 'Yhdistä uudelleen',
+  'mcp.remove': 'Poista',
+  'mcp.removeConfirm': 'Poistetaanko {name} tältä laitteelta otsakkeineen ja kirjautumisineen?',
+  'mcp.signIn': 'Kirjaudu sisään',
+  'mcp.signOut': 'Kirjaudu ulos',
+  'mcp.tools': 'Työkaluja: {count}',
+  'mcp.readOnly': 'vain luku',
+  'mcp.toolsNote':
+    'Työkalu, jota ei ole merkitty vain luku -työkaluksi, kysyy sinulta ennen suoritusta.',
+  'mcp.err.url':
+    'Anna verkko-osoite, kuten https://example.com/mcp, ilman käyttäjätunnusta tai salasanaa.',
+  'mcp.err.insecure': 'Vain https://-osoitteita voi käyttää (http:// toimii vain localhostille).',
+  'mcp.err.duplicate': 'Tämä palvelin on jo luettelossa.',
+  'mcp.err.header':
+    'Jokainen otsake tarvitsee nimen ja arvon yhdellä rivillä. Jotkin nimet asettaa selain, eikä niitä voi käyttää.',
+  'mcp.err.limit': 'Sovellus ei säilytä enempää palvelimia. Poista ensin yksi.',
+  'mcp.err.noAnswer':
+    'Palvelin ei vastaa. Sitä ei tavoiteta, tai se ei salli pyyntöjä osoitteesta {origin} (sen CORS-asetusten on sallittava tämä osoite).',
+  'mcp.err.corsHeaders':
+    'Osa pyynnöistä jäi ilman vastausta. Palvelimen tai sen kirjautumispalvelimen on sallittava {origin} ja pyyntöjen otsakkeet CORS-asetuksissaan.',
+  'mcp.err.elsewhere':
+    'Palvelin ohjasi sovelluksen toiseen osoitteeseen ({host}). Sitä ei seurata.',
+  'mcp.err.unauthorized':
+    'Palvelin hylkäsi pyynnön ({status}). Tarkista otsakkeet tai valitse kirjautuminen.',
+  'mcp.err.status': 'Palvelin vastasi virheellä ({status}).',
+  'mcp.err.timeout': 'Palvelin ei vastannut ajoissa.',
+  'mcp.err.failed': 'Yhdistäminen ei onnistunut: tämä ei vastaa kuten MCP-palvelin.',
+  'mcp.err.oauth': 'Kirjautumista ei saatu valmiiksi. Yritä uudelleen.',
   'pwa.install': 'Asenna sovellus',
   'pwa.installShort': 'Asenna',
   'pwa.iosHint': 'Asentaminen: napauta Jaa ja sitten ”Lisää Koti-valikkoon”.',

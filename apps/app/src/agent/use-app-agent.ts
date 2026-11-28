@@ -4,7 +4,9 @@ import {
   IndexedDBStore,
   createFileTools,
   type BrowserAgentConfig,
+  type AgentToolSet,
   type MediaImageModel,
+  type Skill,
   type ToolApprovalMode,
 } from '@dudko.dev/agent-web'
 import { useAgent } from '@dudko.dev/agent-web-react'
@@ -15,7 +17,6 @@ import { PROVIDERS, buildModel } from '../providers/registry.ts'
 import type { ProviderId } from '../providers/types.ts'
 import { getCredential } from '../state/vault.ts'
 import { runWindow, type TierPicks } from '../models/tiers.ts'
-import { BUILTIN_SKILLS } from '../skills/index.ts'
 import { STORAGE } from '../storage.ts'
 import { createDocTools } from '../tools/docs/tools.ts'
 import { createSqlTools } from '../tools/sql/tools.ts'
@@ -54,7 +55,8 @@ interface Built {
  * tiers are cheap (light) and smart (strong) with escalation on; the workspace (`fs_*` over the
  * person's files); run_js (QuickJS in a Web Worker, bound to the workspace) and run_sql (SQLite in
  * a Web Worker, with `sql_load_file`); PDF → Markdown and raster → SVG in workers of their own;
- * `generate_image` when a provider that makes images is chosen; the built-in skills; the system
+ * `generate_image` when a provider that makes images is chosen; the skills (built-in and the
+ * person's own) and the tools of the person's MCP servers; the system
  * instruction; the consent gate in the user's mode (`consent.ts`: making a picture or a derived
  * file does not ask; code, writes, deletes do).
  */
@@ -65,6 +67,10 @@ export const useAppAgent = (options: {
   picks: TierPicks | undefined
   /** The model `generate_image` uses; undefined: the tool is not mounted. */
   image: ImageChoice | undefined
+  /** The skills in use (built-in and the person's own, minus the ones off) and what changes with them. */
+  skills: { list: Skill[]; key: string }
+  /** The tools of the person's connected MCP servers, and what changes with them. */
+  mcp: { tools: AgentToolSet; version: number }
   approvalMode: ToolApprovalMode
   locale: string
   languageName: string
@@ -168,6 +174,13 @@ export const useAppAgent = (options: {
   }))
   const [memory] = useState(() => new IndexedDBStore({ dbName: STORAGE.core }))
 
+  // What the person added - skills, MCP servers' tools - is part of the agent's config, and a
+  // change of it rebuilds the agent. Never under a run: a server that connects, or a skill saved
+  // in another window, while the assistant works is taken up when it has finished.
+  const wanted = { skills: options.skills, mcp: options.mcp }
+  const [extras, setExtras] = useState(wanted)
+  const extrasKey = (e: typeof wanted) => `${e.skills.key}|${e.mcp.version}`
+
   const ready = built && built.key === key ? built : undefined
   const vision = picks
     ? readsImages([picks.smart.model, picks.medium.model, picks.cheap.model])
@@ -187,7 +200,9 @@ export const useAppAgent = (options: {
       systemPrompt: SYSTEM_INSTRUCTION,
       describeState: () =>
         describeContext(new Date(), context.current.locale, context.current.languageName),
-      tools,
+      // The person's MCP servers' tools are named `<server>__<tool>`: none can take a name of the
+      // app's own tools, which are spread last.
+      tools: { ...extras.mcp.tools, ...tools },
       // Bound to the workspace through the file tools: `fs.readFile` / `fs.writeFile` in a program
       // pass the consent gate as fs_read / fs_write do.
       sandbox: {
@@ -202,7 +217,7 @@ export const useAppAgent = (options: {
       // What the listing says of the three models (OpenRouter's does): a model known not to read
       // images refuses an attached one in words, before a token is spent.
       ...(vision !== undefined ? { inputs: { images: vision } } : {}),
-      skills: BUILTIN_SKILLS,
+      skills: extras.skills.list,
       memory,
       // Every step fits the smallest window of the three models (the core's rule for tiers).
       compaction: { auto: true, contextWindowTokens: picks ? runWindow(picks) : undefined },
@@ -211,10 +226,16 @@ export const useAppAgent = (options: {
       clientName: 'agent.dudko.dev/app',
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [ready, options.approvalMode, vision],
+    [ready, options.approvalMode, vision, extras],
   )
 
-  const agent = useAgent(config, { deps: [ready?.key ?? ''] })
+  const agent = useAgent(config, { deps: [ready?.key ?? '', extrasKey(extras)] })
+  const pending = extrasKey(wanted) !== extrasKey(extras)
+  useEffect(() => {
+    if (pending && !agent.isRunning) setExtras(wanted)
+    // `pending` stands for `wanted`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pending, agent.isRunning])
 
   // A task's SQLite database lives as long as its run.
   useEffect(() => {
