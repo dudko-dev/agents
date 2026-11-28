@@ -62,6 +62,8 @@ export interface RunControl {
 export interface QueuedMessage {
   id: string
   text: string
+  /** Set when another tab of the site sent it (the session relay), not this tab's host. */
+  origin?: 'another-tab'
 }
 
 /** What the runner and the subagent tool use; deliberately not part of the public surface. */
@@ -77,9 +79,18 @@ export interface RunControlPort {
   drain(): QueuedMessage[]
   /** A subagent started under this run; returns what unregisters it. */
   registerSubagent(info: SubagentInfo, stop: () => void): () => void
+  /** `send`, for a message another tab sent (the session relay): marked as such on its events. */
+  sendFrom(text: string, origin: 'another-tab'): boolean
 }
 
 const ports = new WeakMap<RunControl, RunControlPort>()
+
+const queuedEvent = (m: QueuedMessage): AgentEvent => ({
+  type: 'message.queued',
+  id: m.id,
+  text: m.text,
+  ...(m.origin ? { origin: m.origin } : {}),
+})
 
 /**
  * The internals of a control. Only ones made by `createRunControl()` have any: a hand-rolled
@@ -100,15 +111,20 @@ export const createRunControl = (): RunControl => {
   let ended = false
   const children = new Map<string, { info: SubagentInfo; stop: () => void }>()
 
+  const queueMessage = (text: unknown, origin?: 'another-tab'): boolean => {
+    const clean = typeof text === 'string' ? text.trim() : ''
+    if (!clean || ended) return false
+    const message: QueuedMessage = {
+      id: `msg-${(seq += 1)}`,
+      text: clean,
+      ...(origin ? { origin } : {}),
+    }
+    queue.push(message)
+    emit?.(queuedEvent(message))
+    return true
+  }
   const control: RunControl = {
-    send(text) {
-      const clean = typeof text === 'string' ? text.trim() : ''
-      if (!clean || ended) return false
-      const message = { id: `msg-${(seq += 1)}`, text: clean }
-      queue.push(message)
-      emit?.({ type: 'message.queued', id: message.id, text: message.text })
-      return true
-    },
+    send: (text) => queueMessage(text),
     pending: () => queue.map((m) => m.text),
     subagents: () =>
       [...children.values()].map((c) => c.info).sort((a, b) => a.startedAt - b.startedAt),
@@ -131,7 +147,7 @@ export const createRunControl = (): RunControl => {
       emit = next
       ended = false
       // Said before the run started reading: announce them now, in order.
-      for (const m of queue) next({ type: 'message.queued', id: m.id, text: m.text })
+      for (const m of queue) next(queuedEvent(m))
     },
     detach() {
       emit = undefined
@@ -144,6 +160,7 @@ export const createRunControl = (): RunControl => {
       queue = []
       return out
     },
+    sendFrom: (text, origin) => queueMessage(text, origin),
     registerSubagent(info, stop) {
       children.set(info.id, { info, stop })
       return () => {

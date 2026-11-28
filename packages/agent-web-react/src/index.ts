@@ -6,8 +6,17 @@ export type {
   UseAgentOptions,
   UseAgentReturn,
 } from './hooks/use-agent.js'
-export { useChatHistory } from './hooks/use-chat-history.js'
-export type { UseChatHistoryOptions, UseChatHistoryReturn } from './hooks/use-chat-history.js'
+export {
+  useChatHistory,
+  mergeChatRecord,
+  saveChat,
+  unchangedSince,
+} from './hooks/use-chat-history.js'
+export type {
+  ChatBase,
+  UseChatHistoryOptions,
+  UseChatHistoryReturn,
+} from './hooks/use-chat-history.js'
 export { useVirtualFiles } from './hooks/use-virtual-files.js'
 export type { UseVirtualFilesReturn } from './hooks/use-virtual-files.js'
 export { useSpeechToText } from './hooks/use-speech-to-text.js'
@@ -63,7 +72,14 @@ export { AgentProvider, useAgentContext, useOptionalAgentContext } from './conte
 export type { AgentProviderProps } from './context.js'
 
 // ── Headless state (the pure event → UI reducer, for custom UIs) ─────────────
-export { agentStateReducer, createInitialAgentState, lessonsOf, subagentTree } from './state.js'
+export {
+  agentStateReducer,
+  createInitialAgentState,
+  lessonsOf,
+  subagentTree,
+  pendingApprovalsOf,
+  agentStatusOf,
+} from './state.js'
 export type { AgentAction } from './state.js'
 // The form inside an `ElicitationView` (types only: the MCP hooks are the `./mcp` entry).
 export type {
@@ -116,6 +132,7 @@ export type {
   ToolCallView,
   TranscriptView,
   ModelLoadState,
+  RemoteRunView,
   ReplanState,
 } from './types.js'
 
@@ -231,6 +248,11 @@ export {
   ImagesNotSupportedError,
   supportsImages,
   supportsPdf,
+  // Several tabs: change notices, one runner per session, a run watched from another tab.
+  onStorageChange,
+  postStorageChange,
+  watchSession,
+  SessionBusyError,
 } from '@dudko.dev/agent-web'
 export type {
   Agent,
@@ -272,6 +294,14 @@ export type {
   VirtualFile,
   VirtualFileInfo,
   FileToolsOptions,
+  StorageChange,
+  StorageChangeKind,
+  StorageChangeOp,
+  SessionHolder,
+  SessionLockMode,
+  SessionRunState,
+  SessionWatch,
+  WatchSessionOptions,
 } from '@dudko.dev/agent-web'
 
 // ── MCP Apps (an app a server's tool came with, in a sandboxed frame) ───────

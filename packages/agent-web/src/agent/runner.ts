@@ -88,6 +88,7 @@ import {
   type ModelTier,
 } from './loop-types.js'
 import {
+  assertSafeRunId,
   recordResume,
   resolveResume,
   refuseServerOnlyConfig,
@@ -137,6 +138,16 @@ import {
 import { supportsImages, supportsPdf } from '../providers/capabilities.js'
 import { createDynamicSubagentTool, createSpawnRun, spawnSeedOf } from '../subagent/dynamic.js'
 import { resolveDynamicSubagents, SPAWN_SUBAGENT_TOOL } from '../subagent/dynamic-shared.js'
+import {
+  acquireSessionLock,
+  SESSION_LOCK_MODES,
+  sessionLockName,
+  sessionLocksOf,
+  startSessionRelay,
+  type SessionHold,
+  type SessionRelay,
+} from '../sync/session.js'
+import { currentTab, lockManager } from '../sync/tab.js'
 
 export interface RunOptions {
   onEvent?: AgentEventHandler
@@ -208,6 +219,11 @@ export interface CompactOptions {
   signal?: AbortSignal
   /** Compact even when below the threshold (default true for a manual call). */
   force?: boolean
+  /**
+   * With a session lock (`sessionLock`, a shared `memory`): wait for a run of the session that is
+   * going (default true; `signal` ends the wait), or `false` - throw `SessionBusyError` at once.
+   */
+  wait?: boolean
 }
 
 export interface CompactResult {
@@ -223,6 +239,8 @@ interface RunTrack {
   complete?: (result: RunResult | undefined) => Promise<void>
   /** Set when the run ended on an error rather than a result. */
   error?: string
+  /** Set while the run holds its session's lock: tells the other tabs it is over, then frees it. */
+  end?: (stopped: boolean) => Promise<void>
 }
 
 const newRunId = (): string =>
@@ -266,6 +284,13 @@ export interface Agent {
    * Pass `onEvent` to receive the `skill.forgotten` event.
    */
   forgetSkill(name: string, onEvent?: (event: AgentEvent) => void): Promise<boolean>
+  /**
+   * Read the lessons' store again - another tab wrote to it (a `skills` notice, see
+   * `onStorageChange`): the agent's own lessons are added, replaced or dropped to match it; a
+   * host's skill is never touched. Resolves with the lessons (`listLearnedSkills()`). Without
+   * `config.learning`: an empty list.
+   */
+  reloadLearnedSkills(): Promise<Skill[]>
   /**
    * Ask this agent's consent gate about a tool call an MCP App wants to make (`./mcp` with
    * `apps: true`: the app's `tools/call`), not the model. The same `toolApproval` - its rules,
@@ -397,6 +422,33 @@ const FINDINGS_BUDGET = 6_000
 export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> => {
   refuseServerOnlyConfig(config)
   const cfg = resolveConfig(config)
+  // One session, one runner (`sessionLock`): only for a memory the origin's tabs share.
+  const lockMode = config.sessionLock ?? 'wait'
+  if (!SESSION_LOCK_MODES.includes(lockMode)) {
+    throw new Error(`unknown sessionLock "${String(lockMode)}" (${SESSION_LOCK_MODES.join(' | ')})`)
+  }
+  const sharedDb =
+    typeof config.memory?.dbName === 'string' && config.memory.dbName
+      ? config.memory.dbName
+      : undefined
+  // The tab this agent lives in (its locks, its channels): fixed for the agent's life.
+  const tab = currentTab()
+  let warnedNoLocks = false
+  let warnedBusy = false
+  // `sessionRelay`: the running tab relays the run (default) and answers a message / a stop from
+  // another tab (`control`, default true); `false` = a lock and nothing relayed.
+  const relayOn = config.sessionRelay !== false
+  const relayControl =
+    typeof config.sessionRelay === 'object' && config.sessionRelay !== null
+      ? config.sessionRelay.control !== false
+      : true
+  if (
+    config.sessionRelay !== undefined &&
+    config.sessionRelay !== false &&
+    (typeof config.sessionRelay !== 'object' || config.sessionRelay === null)
+  ) {
+    throw new Error('sessionRelay must be false or { control?: boolean }')
+  }
   // What `subagents.dynamic` switches on (spawn_subagent), and - when this agent IS a helper the
   // model started - what it takes over from the run that started it.
   const dynamicSubagents = resolveDynamicSubagents(config.subagents)
@@ -720,35 +772,155 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
     spentBySession.set(sessionId, addUsage(spentBySession.get(sessionId) ?? emptyUsage(), u))
   }
 
+  // What a run says before it is a run (it waits for its session): no `seq`, no `attempt`.
+  const announce = (onEvent: RunOptions['onEvent'], event: AgentEvent): void => {
+    try {
+      onEvent?.(event)
+    } catch {
+      /* a bad handler must not break the run */
+    }
+  }
+
+  /**
+   * `sessionLock`: take the session's lock before the run reads or writes anything of it, so that
+   * what the lookups below see is what the run before it left. Undefined when nothing is locked
+   * (no shared memory, `'off'`, no Web Locks, or the caller already holds it - a subagent). Throws
+   * `SessionBusyError` (`'fail'`) and an AbortError (stopped while it waited).
+   */
+  const noLocks = (why: string): undefined => {
+    if (!warnedNoLocks) {
+      warnedNoLocks = true
+      log.warn(`sessionLock: ${why} - runs of one session in two tabs are not kept apart`)
+    }
+    return undefined
+  }
+
+  const lockSession = async (
+    given: RunOptions,
+    mode: 'wait' | 'fail' = lockMode === 'fail' ? 'fail' : 'wait',
+  ): Promise<SessionHold | undefined> => {
+    if (!sharedDb || lockMode === 'off') return undefined
+    // A malformed id is refused before any wait, as without the lock.
+    if (given.runId !== undefined) assertSafeRunId(given.runId, 'runId')
+    const sessionId =
+      given.resumeFromRunId !== undefined
+        ? ((await resolveResume(config.persistence, given.resumeFromRunId)) as RunSnapshot)
+            .sessionId
+        : (given.sessionId ?? cfg.sessionId)
+    const name = sessionLockName(sharedDb, sessionId)
+    if (sessionLocksOf(given).includes(name)) return undefined
+    const locks = lockManager()
+    if (!locks) return noLocks('this browser has no Web Locks (navigator.locks)')
+    const taken = await acquireSessionLock({
+      locks,
+      tab,
+      name,
+      sessionId,
+      mode,
+      signal: given.signal,
+      onBusy: (heldBy) => {
+        // Said once per agent where a host may not listen for `session.busy`: a run that waits
+        // with nothing on screen looks hung.
+        if (!warnedBusy) {
+          warnedBusy = true
+          log.warn(
+            `session "${sessionId}" is already running ${heldBy === 'this-tab' ? 'in this tab' : 'in another tab'}: this run waits for it (sessionLock 'wait'; 'fail' refuses, 'off' runs both)`,
+          )
+        } else log.info(`session "${sessionId}" is running ${heldBy}; waiting for it`)
+        announce(given.onEvent, { type: 'session.busy', sessionId, heldBy })
+      },
+    })
+    // The lock manager refused this page (an opaque origin): as if there were none.
+    if (taken.unavailable !== undefined || !taken.hold) {
+      return noLocks(`the lock manager refused (${errMessage(taken.unavailable)})`)
+    }
+    if (taken.waitedMs !== undefined) {
+      announce(given.onEvent, { type: 'session.acquired', sessionId, waitedMs: taken.waitedMs })
+    }
+    return taken.hold
+  }
+
   const runCore = async (
     goal: string,
-    opts: RunOptions,
+    given: RunOptions,
     track: RunTrack,
     port: RunControlPort | undefined,
   ): Promise<RunResult> => {
+    let hold: SessionHold | undefined
+    try {
+      hold = await lockSession(given)
+    } catch (err) {
+      if (!given.signal?.aborted) throw err
+      // Stopped while it waited: the run never started.
+      announce(given.onEvent, { type: 'stopped' })
+      return {
+        runId: given.resumeFromRunId ?? given.runId ?? newRunId(),
+        goal: goal.trim(),
+        final: '',
+        plan: { thought: '', steps: [] },
+        trace: [],
+        steps: 0,
+        applied: 0,
+        stopped: true,
+        usage: emptyUsage(),
+        skills: [],
+      }
+    }
+    let relay: SessionRelay | undefined
+    if (hold) {
+      const held = hold
+      track.end = (stopped) => {
+        relay?.end(stopped)
+        return held.release()
+      }
+    }
     // Validated BEFORE anything is emitted or spent: a bad id throws to the caller.
-    const ownRunId = await resolveRunId(config.persistence, opts.runId, opts.resumeFromRunId)
-    const resumed = await resolveResume(config.persistence, opts.resumeFromRunId)
+    const ownRunId = await resolveRunId(config.persistence, given.runId, given.resumeFromRunId)
+    const resumed = await resolveResume(config.persistence, given.resumeFromRunId)
+    // A resumed run is the SAME run: its goal, session and id come from the checkpoint.
+    const sessionId = resumed?.sessionId ?? given.sessionId ?? cfg.sessionId
+    const runId = resumed?.runId ?? ownRunId ?? newRunId()
+    if (hold && sharedDb && sessionLockName(sharedDb, sessionId) !== hold.name) {
+      throw new Error(
+        `persistence changed the session of run "${runId}" while it waited for it; refusing to run it`,
+      )
+    }
+    // The session's runner relays the run to the other tabs and answers them (a message, a stop).
+    if (hold && sharedDb && relayOn) {
+      relay = startSessionRelay({
+        tab,
+        dbName: sharedDb,
+        sessionId,
+        runId,
+        remoteControl: relayControl,
+        ...(given.control ? { control: given.control } : {}),
+        ...(given.signal ? { signal: given.signal } : {}),
+      })
+    }
+    const opts: RunOptions = relay ? { ...given, signal: relay.signal } : given
+    // What the run's subagents run under: its callers' locks and its own.
+    const sessionLocks: readonly string[] = hold
+      ? [...sessionLocksOf(given), hold.name]
+      : sessionLocksOf(given)
     // Every event of the run, numbered: `attempt` is 1 for a fresh run and one more for every
     // resume, `seq` counts the events of one attempt from 1 - (attempt, seq) is their total order
     // across crashes and reloads.
     const attempt = resumed ? resumeAttemptOf(resumed) : 1
     let seq = 0
     const emit = (event: AgentEvent): void => {
+      const numbered = { ...event, seq: ++seq, attempt }
       try {
-        opts.onEvent?.({ ...event, seq: ++seq, attempt })
+        opts.onEvent?.(numbered)
       } catch {
         /* a bad handler must not break the run */
       }
+      relay?.event(numbered)
     }
     // The resumed attempt goes on record before it says anything: a crash before its first
     // checkpoint must not let the next resume reuse the number. A store that cannot record it
     // refuses the resume (it throws to the caller, nothing ran).
     if (resumed) await recordResume(config.persistence, resumed, attempt, (m) => log.warn(m))
-    // A resumed run is the SAME run: its goal, session and id come from the checkpoint.
     let text = (resumed?.goal ?? goal).trim()
-    const sessionId = resumed?.sessionId ?? opts.sessionId ?? cfg.sessionId
-    const runId = resumed?.runId ?? ownRunId ?? newRunId()
     const startedAt = resumed?.startedAt ?? Date.now()
     let usage = resumed ? { ...resumed.usage } : emptyUsage()
     const result: RunResult = {
@@ -940,6 +1112,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
         stepWrites: () => stepWrites,
         clock,
         mcpSkills: mcpSkillsActing,
+        sessionLocks: () => sessionLocks,
       },
     )
     // Take what the user sent since the last boundary and hand it to the model: recorded (a
@@ -949,7 +1122,13 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
       const taken = port.drain()
       for (const m of taken) {
         userUpdates.push({ text: m.text, reconciled: false })
-        emit({ type: 'message.delivered', id: m.id, text: m.text, at })
+        emit({
+          type: 'message.delivered',
+          id: m.id,
+          text: m.text,
+          at,
+          ...(m.origin ? { origin: m.origin } : {}),
+        })
         log.info(`message from the user (delivered at ${at}):`, m.text)
         void remember({ role: 'user', content: m.text })
       }
@@ -1625,21 +1804,29 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
     // Before anything is spent: a hand-made object in place of createRunControl() is refused.
     const port = portOf(opts.control)
     const track: RunTrack = {}
-    let result: RunResult
+    let stopped = false
     try {
-      result = await runCore(goal, opts, track, port)
-    } catch (err) {
-      // Unreachable by design (runCore reports its own failures), but a run with a checkpoint
-      // must still be closed out, not left looking as if it is executing.
-      port?.detach()
-      track.error = err instanceof Error ? err.message : String(err)
-      await track.complete?.(undefined)
-      throw err
+      let result: RunResult
+      try {
+        result = await runCore(goal, opts, track, port)
+      } catch (err) {
+        // Unreachable by design (runCore reports its own failures), but a run with a checkpoint
+        // must still be closed out, not left looking as if it is executing.
+        port?.detach()
+        track.error = err instanceof Error ? err.message : String(err)
+        await track.complete?.(undefined)
+        throw err
+      }
+      // The run is over: what it never showed the model goes back to the host.
+      if (port) result.undelivered = port.detach()
+      await track.complete?.(result)
+      stopped = result.stopped
+      return result
+    } finally {
+      // Its last write is done: the other tabs hear it is over, and the session is free - before
+      // run() resolves, so the next run of the session finds it free.
+      await track.end?.(stopped)
     }
-    // The run is over: what it never showed the model goes back to the host.
-    if (port) result.undelivered = port.detach()
-    await track.complete?.(result)
-    return result
   }
 
   const compact = async (o: CompactOptions = {}): Promise<CompactResult> => {
@@ -1651,6 +1838,26 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
     }
     if (!config.memory) return empty
     const sessionId = o.sessionId ?? cfg.sessionId
+    // A summary written over a run that is going (here or in another tab) would lose its turns:
+    // it waits for the session like a run.
+    // `wait: false`: refused at once (`SessionBusyError`) when a run of the session is going.
+    const hold = await lockSession(
+      { sessionId, ...(o.signal ? { signal: o.signal } : {}) },
+      o.wait === false || lockMode === 'fail' ? 'fail' : 'wait',
+    )
+    try {
+      return await compactSession(sessionId, o, empty)
+    } finally {
+      await hold?.release()
+    }
+  }
+
+  const compactSession = async (
+    sessionId: string,
+    o: CompactOptions,
+    empty: CompactResult,
+  ): Promise<CompactResult> => {
+    if (!config.memory) return empty
     const transcript = await config.memory.load(sessionId)
     const beforeTokens = estimateMessagesTokens(transcript)
     let usage = emptyUsage()
@@ -1848,6 +2055,8 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
     },
     forgetSkill: async (name: string, onEvent?: (event: AgentEvent) => void) =>
       learning ? learning.forget(name, onEvent) : false,
+    reloadLearnedSkills: async () =>
+      learning ? (await learning.reload()).map((s) => ({ ...s })) : [],
     capabilities: { images: accepts.image, pdf: accepts.pdf, files: accepts.file },
     models: {
       planner: plannerModel,

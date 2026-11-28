@@ -8,6 +8,8 @@ import {
   type OAuthTokens,
 } from '@modelcontextprotocol/client'
 import { IndexedDBVault, type VaultOptions } from '../secrets/vault.js'
+import { postStorageChangeFrom } from '../sync/notices.js'
+import { currentTab, type Tab } from '../sync/tab.js'
 
 /**
  * Browser-side OAuth 2.1 for remote MCP servers: Dynamic Client Registration
@@ -44,20 +46,29 @@ export interface McpOAuthStorage {
  * `secrets/vault.ts` — this protects tokens at rest, not against active XSS.
  */
 export class VaultOAuthStorage implements McpOAuthStorage {
+  /** The database the vault lives in, and the name its change notices go out under. */
+  readonly dbName: string
   private readonly vault: IndexedDBVault
+  private readonly tab: Tab
 
   constructor(opts: VaultOptions = {}) {
-    this.vault = new IndexedDBVault(opts)
+    this.dbName = opts.dbName ?? 'agent-web'
+    this.vault = new IndexedDBVault({ ...opts, dbName: this.dbName })
+    this.tab = currentTab()
   }
 
   get(key: string): Promise<string | undefined> {
     return this.vault.getSecret(key)
   }
-  set(key: string, value: string): Promise<void> {
-    return this.vault.setSecret(key, value)
+  // An `oauth` notice to the other tabs once written: no key (a record's id holds the server's
+  // URL), never a token.
+  async set(key: string, value: string): Promise<void> {
+    await this.vault.setSecret(key, value)
+    postStorageChangeFrom(this.tab, this.dbName, { kind: 'oauth', op: 'put' })
   }
-  delete(key: string): Promise<void> {
-    return this.vault.deleteSecret(key)
+  async delete(key: string): Promise<void> {
+    await this.vault.deleteSecret(key)
+    postStorageChangeFrom(this.tab, this.dbName, { kind: 'oauth', op: 'delete' })
   }
 }
 

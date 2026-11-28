@@ -1,5 +1,7 @@
 import { z } from 'zod'
 import type { VirtualFileSystem } from './files/vfs.js'
+import { postStorageChangeFrom } from './sync/notices.js'
+import { currentTab, type Tab } from './sync/tab.js'
 import {
   defineSkill,
   parseSkillMarkdown,
@@ -46,6 +48,12 @@ export interface SkillStore {
   save(skill: Skill): void | Promise<void>
   /** false when there was nothing to remove. */
   remove(name: string): boolean | Promise<boolean>
+  /**
+   * Set when the origin's tabs share the store (`VfsSkillStore` on an IndexedDB file system): the
+   * database its `skills` notices go out under, so another tab knows to re-read its lessons
+   * (`agent.reloadLearnedSkills()`). Absent: the store is this tab's alone.
+   */
+  readonly dbName?: string
 }
 
 export interface LearningConfig {
@@ -133,10 +141,27 @@ const ORIGIN_FILE = '.origin.json'
 export class VfsSkillStore implements SkillStore {
   private readonly vfs: VirtualFileSystem
   private readonly dir: string
+  private readonly tab: Tab
 
   constructor(vfs: VirtualFileSystem, dir = '/skills') {
     this.vfs = vfs
     this.dir = dir.replace(/\/+$/, '') || '/skills'
+    this.tab = currentTab()
+  }
+
+  /** The file system's database (undefined in memory): where its `skills` notices go out. */
+  get dbName(): string | undefined {
+    return this.vfs.dbName
+  }
+
+  /** The other tabs hear which lesson, in which folder - never its text. */
+  private announce(op: 'put' | 'delete', name: string): void {
+    postStorageChangeFrom(this.tab, this.vfs.dbName, {
+      kind: 'skills',
+      op,
+      key: name,
+      namespace: this.dir,
+    })
   }
 
   async list(): Promise<Skill[]> {
@@ -167,6 +192,7 @@ export class VfsSkillStore implements SkillStore {
         mimeType: 'application/json',
       })
     }
+    this.announce('put', skill.name)
   }
 
   async remove(name: string): Promise<boolean> {
@@ -174,6 +200,7 @@ export class VfsSkillStore implements SkillStore {
     const folder = `${this.dir}/${name}`
     const had = await this.vfs.delete(`${folder}/SKILL.md`)
     await this.vfs.delete(`${folder}/${ORIGIN_FILE}`)
+    if (had) this.announce('delete', name)
     return had
   }
 }
@@ -190,6 +217,11 @@ export interface Learning {
     name: string,
     emit?: (event: { type: 'skill.forgotten'; name: string }) => void,
   ) => Promise<boolean>
+  /**
+   * Read the store again (another tab wrote to it): the agent's own lessons are added, replaced
+   * or dropped to match it; a host's skill is never touched. Returns the lessons.
+   */
+  reload: () => Promise<Skill[]>
 }
 
 export interface SaveSkillInput {
@@ -212,13 +244,14 @@ export const createLearning = async (
   const maxSkills = Math.max(1, cfg.maxSkills ?? DEFAULT_MAX_LEARNED_SKILLS)
   const maxChars = Math.max(MIN_INSTRUCTIONS_CHARS, cfg.maxSkillChars ?? DEFAULT_MAX_SKILL_CHARS)
 
+  // A stored lesson as the agent holds it (one without a record of its origin is a lesson).
+  const lessonOf = (stored: Skill): Skill =>
+    defineSkill({ ...stored, origin: stored.origin ?? { kind: 'learned', at: 0, revision: 1 } })
+
   // What an earlier session wrote. The host's own skills win a name clash.
   for (const stored of await store.list()) {
     try {
-      const skill = defineSkill({
-        ...stored,
-        origin: stored.origin ?? { kind: 'learned', at: 0, revision: 1 },
-      })
+      const skill = lessonOf(stored)
       if (skills.some((s) => s.name === skill.name)) {
         warn(
           `[learning] a stored lesson named "${skill.name}" clashes with a configured skill; skipped`,
@@ -232,6 +265,30 @@ export const createLearning = async (
   }
 
   const learned = (): Skill[] => skills.filter((s) => s.origin?.kind === 'learned')
+
+  const reload = async (): Promise<Skill[]> => {
+    const fresh = new Map<string, Skill>()
+    for (const stored of await store.list()) {
+      try {
+        const skill = lessonOf(stored)
+        // The host's skill of that name stays what the host configured.
+        if (skills.some((s) => s.name === skill.name && s.origin?.kind !== 'learned')) continue
+        fresh.set(skill.name, skill)
+      } catch {
+        /* skipped, as at load */
+      }
+    }
+    for (let i = skills.length - 1; i >= 0; i -= 1) {
+      const s = skills[i]
+      if (s.origin?.kind === 'learned' && !fresh.has(s.name)) skills.splice(i, 1)
+    }
+    for (const [name, skill] of fresh) {
+      const at = skills.findIndex((s) => s.name === name)
+      if (at >= 0) skills[at] = skill
+      else skills.push(skill)
+    }
+    return learned()
+  }
 
   const save = async (
     input: SaveSkillInput,
@@ -368,5 +425,5 @@ export const createLearning = async (
     }),
   }
 
-  return { tools, learned, forget }
+  return { tools, learned, forget, reload }
 }

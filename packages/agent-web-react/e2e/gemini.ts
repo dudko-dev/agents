@@ -44,6 +44,8 @@ export type GeminiReply = (
 ) & {
   /** Hold the answer this long (a slow model, to act mid-run). */
   delayMs?: number
+  /** Hold the answer until this settles (a model the test lets go when it is ready). */
+  waitFor?: Promise<unknown>
 }
 
 type Part = {
@@ -244,6 +246,7 @@ export const mockGemini = async (
     calls.push(call)
     const reply = script(call)
     if (reply.delayMs) await new Promise((r) => setTimeout(r, reply.delayMs))
+    if (reply.waitFor) await reply.waitFor.catch(() => undefined)
     if ('blocked' in reply) {
       await route.abort('failed')
       return

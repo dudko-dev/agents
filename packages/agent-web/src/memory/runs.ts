@@ -1,5 +1,7 @@
 import type { RunPersistence, RunSnapshot } from '../agent/persistence.js'
 import { openAgentWebDB, RUNS_STORE } from '../storage/db.js'
+import { postStorageChangeFrom } from '../sync/notices.js'
+import { currentTab, type Tab } from '../sync/tab.js'
 
 export interface RunStoreOptions {
   /**
@@ -97,12 +99,15 @@ const jsonSafe = <T>(value: T): T =>
  * ```
  */
 export class IndexedDBRunStore implements RunPersistence {
-  private readonly dbName?: string
+  /** The database it lives in, and the name its change notices (`runs`) go out under. */
+  readonly dbName: string
   private readonly keepCompleted: boolean
+  private readonly tab: Tab
 
   constructor(opts: IndexedDBRunStoreOptions = {}) {
-    this.dbName = opts.dbName
+    this.dbName = opts.dbName ?? 'agent-web'
     this.keepCompleted = opts.keepCompleted ?? false
+    this.tab = currentTab()
   }
 
   private async put(snapshot: RunSnapshot): Promise<void> {
@@ -115,6 +120,7 @@ export class IndexedDBRunStore implements RunPersistence {
       if ((err as { name?: string })?.name !== 'DataCloneError') throw err
       await db.put(RUNS_STORE, jsonSafe(snapshot), snapshot.runId)
     }
+    postStorageChangeFrom(this.tab, this.dbName, { kind: 'runs', op: 'put', key: snapshot.runId })
   }
 
   onRunStart(snapshot: RunSnapshot): Promise<void> {
@@ -157,10 +163,12 @@ export class IndexedDBRunStore implements RunPersistence {
   async delete(runId: string): Promise<void> {
     const db = await openAgentWebDB({ dbName: this.dbName })
     await db.delete(RUNS_STORE, runId)
+    postStorageChangeFrom(this.tab, this.dbName, { kind: 'runs', op: 'delete', key: runId })
   }
 
   async clear(): Promise<void> {
     const db = await openAgentWebDB({ dbName: this.dbName })
     await db.clear(RUNS_STORE)
+    postStorageChangeFrom(this.tab, this.dbName, { kind: 'runs', op: 'clear' })
   }
 }

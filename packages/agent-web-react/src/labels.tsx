@@ -144,6 +144,18 @@ export interface AgentLabels {
   stopSubagent: string
   subagentStopped: string
 
+  // ── another tab of the same site ───────────────────────────────────────────
+  /** The conversation is running in another tab: it is shown here live, and Stop / typing go there. */
+  remoteRunning: string
+  /** That run waits for a person's answer - which is given in that tab. */
+  remoteWaitingConsent: string
+  /** That tab closed (or crashed) before the run finished. */
+  remoteGone: string
+  /** This tab's run waits for the other run of the conversation (in another tab, or in this one). */
+  sessionBusy: (heldBy: 'another-tab' | 'this-tab') => string
+  /** The mark on a message written to this run from another tab (queued, and where it arrived). */
+  fromAnotherTab: string
+
   // ── steps / tool calls ─────────────────────────────────────────────────────
   failed: string
   toolCostTitle: string
@@ -568,6 +580,15 @@ export const defaultLabels: AgentLabels = {
   discardUndelivered: 'Discard',
   stopSubagent: 'Stop this subagent',
   subagentStopped: 'stopped',
+
+  remoteRunning: 'Running in another tab: follow it here, write to it or stop it.',
+  remoteWaitingConsent: 'It waits for an answer in the other tab.',
+  remoteGone: 'The tab running this conversation closed before it finished.',
+  sessionBusy: (heldBy) =>
+    heldBy === 'this-tab'
+      ? 'Waiting for the other run of this conversation to finish…'
+      : 'Waiting for the other tab to finish this conversation…',
+  fromAnotherTab: 'from another tab',
 
   failed: 'failed',
   toolCostTitle:

@@ -317,6 +317,11 @@ export const AgentComposer = ({
   }, [draftId, draftText])
 
   const busy = agent.isRunning
+  // Following this conversation's run in another tab (not a run of this tab's own waiting for it):
+  // writing and stopping go THERE, explicitly - `send` / `stop` only ever touch this tab's run.
+  const following = !!agent.remote?.running && !agent.sessionBusy
+  const steerTo = following ? agent.sendRemote : agent.send
+  const stopIt = following ? agent.stopRemote : agent.stop
   const ready = agent.isReady && !disabled
   const caps = agent.agent?.capabilities
 
@@ -367,7 +372,7 @@ export const AgentComposer = ({
           name: 'stop',
           description: L.commandDescriptions.stop,
           group: L.commandGroups.commands,
-          run: agent.stop,
+          run: stopIt,
         },
         {
           name: 'autopilot',
@@ -420,7 +425,7 @@ export const AgentComposer = ({
     }
     return [...out, ...commands]
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [agent, builtinCommands, skillCommands, commands, thinking, L])
+  }, [agent, stopIt, builtinCommands, skillCommands, commands, thinking, L])
 
   const slash = parseSlash(text)
   const matches =
@@ -632,7 +637,7 @@ export const AgentComposer = ({
     const intent = steerIntent({ raw, busy, steering, hasAttachments: pending.length > 0 })
     if (intent === 'steer') {
       // If the run ended a moment ago `send` refuses: the text stays, nothing is lost.
-      if (agent.send(raw)) setText('')
+      if (steerTo(raw)) setText('')
       return
     }
     if (intent === 'attachments') {
@@ -764,6 +769,9 @@ export const AgentComposer = ({
             <span className="awr-queued__text" title={q.text}>
               {q.text}
             </span>
+            {q.origin === 'another-tab' && (
+              <span className="awr-queued__origin">{L.fromAnotherTab}</span>
+            )}
             <span className="awr-queued__state">{L.queuedWaiting}</span>
           </div>
         ))}
@@ -1075,7 +1083,7 @@ export const AgentComposer = ({
           <button
             type="button"
             className="awr-sendbtn awr-sendbtn--stop"
-            onClick={agent.stop}
+            onClick={stopIt}
             aria-label={L.stop}
           >
             <StopIcon size={16} />

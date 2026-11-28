@@ -247,6 +247,87 @@ was already being written) comes back as `undelivered`, to be sent as the next
 run — nothing the user typed is dropped silently. `stopSubagent(id)` ends one of
 several parallel subagents without ending the run.
 
+## Several tabs: BroadcastChannel and Web Locks, not a SharedWorker
+
+Every tab of the site shares IndexedDB - the vault, the files, the sessions' memory, the
+checkpoints, the lessons, the chat history - and until now none of them knew what another did: a
+tab showed stale data until it reloaded, and two tabs running one conversation wrote over each
+other's memory (the last write won, silently). The fix has three parts, each the smallest browser
+primitive for its job ([capabilities](./capabilities.md#several-tabs)):
+
+- **Notices on a `BroadcastChannel`, after the commit.** Fan-out to every other tab, no leader, no
+  state; a channel never delivers to itself, so "a tab does not hear its own" is free (one channel
+  per name per tab, shared by everything in it). A notice says which, never what: the reader reads
+  the store, which is the only copy of the truth, so a lost or duplicate notice costs a refresh,
+  never a wrong value. It goes out once the transaction COMPLETED - a request's success is not
+  enough (the transaction can still abort), which is why the React chat store waits for
+  `oncomplete` rather than the request. One channel per database name: the database IS the scope
+  of what is shared.
+- **One Web Lock per session for the run's whole duration.** A lock, not a lease: the browser
+  releases it when the tab closes or crashes, with no TTL to tune and no heartbeat to lose (the Node
+  sibling's `runLease` needs both because its workers have no such arbiter; it is a different
+  feature, keyed by the run, and keeps its name to itself). It is keyed by the session, because the session's
+  memory is what two runs corrupt; it follows the MEMORY (`ContextStore.dbName`), because a tab with
+  its own in-memory sessions has nothing to protect and must not wait for anyone. It is taken before
+  the run reads anything of the session, so the second run reads what the first left - the whole
+  point. While it waits the run is not a run yet: its `session.*` events carry no `seq` / `attempt`
+  (a resume's attempt is decided under the lock, after the checkpoint is read again).
+- **The lock holder relays.** The tab that holds the lock is by definition the session's runner,
+  so it needs no election to know it should answer: it posts the run's events and answers a message
+  and stop. A watcher learns that a run ended from the run (`idle`) - or, when its tab died without a
+  word, from the lock manager (`navigator.locks.query()`: nobody holds the session any more). It
+  asks once a second instead of waiting on the lock with a shared request: a watcher that held or
+  queued for the lock was visible to the runner as a holder, so a `'fail'` run refused to start
+  while another tab merely watched. Busy is decided the same way - `ifAvailable` says "not now",
+  `query()` says whether an EXCLUSIVE holder (a run) is why.
+
+**Why not a SharedWorker.** A SharedWorker could own the database and run the agent for every tab,
+and is the textbook answer to "one writer". It does not fit here: Chrome on Android and older
+Safari never shipped it; a local WebGPU / WebLLM model, Chrome's built-in model and the page's own
+tools (the DOM, the app's state, `describeState`) live in a page, not a worker, so the run cannot
+move there; an MCP OAuth redirect comes back to a page; and the host would have to bundle and serve
+a worker for a feature most never notice. BroadcastChannel and Web Locks need nothing from the host,
+work in pages and workers alike, and degrade to today's behaviour where they are missing.
+
+**Why `'wait'` is the default.** The second run of a session is something a person did - typed in
+a second window of the same chat. `'wait'` keeps it (it goes once the first run ends, with that
+run's turn in its memory), says so while it waits, and a stop ends the wait. `'fail'` would turn a
+natural action into an error the host must handle; `'off'` keeps the silent corruption this exists
+to end. A host that wants refusals sets `'fail'`; one with its own coordination sets `'off'`.
+
+**Why the relay defaults to `{ control: true }`, and posts nothing until asked.** Following a run
+and steering it from the window in front of you is the feature: the person who typed a question in
+one window and switched to another expects Stop and "use metric units" to work there, and a default
+that refused them would read as a bug. Steering is not consent - it reaches the model as a message,
+marked `origin: 'another-tab'`, and every tool call it leads to still passes the running tab's gate
+
+- and a same-origin script can already rewrite the session's memory, so `control` adds an easier
+  door, not a new power. Hosts for whom that difference matters (a tab may be another person on a
+  shared machine, a run handles content that is never stored) set `{ control: false }` (watchable,
+  never steered) or `false` (nothing relayed). What the default does NOT do is broadcast a run nobody
+  follows: events are posted only after the first valid `hello`, so content that is never persisted
+  crosses only while some tab is actually watching. `stop()` / `send()` in the React hook stay local
+  for the same reason - code that cleans up after itself must never reach into another tab's run by
+  accident; reaching it is `stopRemote()` / `sendRemote()`, chosen by the UI that shows the run.
+
+**Why consent stays in the running tab.** The gate's state (its timeout, "always allow", the rules)
+is the running tab's, and the person in front of it is the one the agent acts for; an approval that
+crossed would make every same-origin page a way to grant the agent's writes. The relay shows that a
+run waits for an answer, and offers no way to give one ([security](./security.md#several-tabs-what-crosses-and-who-can-post)).
+
+**Subagents, helpers, pipeline nodes.** A child must never wait for the lock its own caller holds -
+the caller waits for the child. An in-process subagent is handed the run's held lock names (with its
+run options, through a WeakMap - not a field of the options, not API) and skips a lock it is handed;
+a helper the model starts has no memory, so it has nothing to lock; pipeline nodes have sessions of
+their own.
+
+**The chat transcript (React).** The lock protects the core's memory. The React package's chat
+history is written by `useChatHistory` after a run settles, outside any lock: a tab that ran a turn
+after waiting would write its transcript over the turn the other tab saved meanwhile. It merges
+instead: when the stored record is newer than what the tab last read or wrote, the stored record is
+kept whole and the tab's own new turns go after it (a turn it only followed from the other tab is
+marked and left to that tab's copy, which is not clipped).
+
 ## Compaction: judged on the whole context
 
 A window fills from three things: the transcript, the run's step log, and the
@@ -1281,7 +1362,8 @@ client.
 `IndexedDBStore` (via the shared `storage/db.ts` owner) is the browser default;
 `MemoryStore` is the fallback. After a run, if the transcript exceeds
 `compressAfterChars`, `compressHistory` summarizes old turns via the synthesizer
-model.
+model. A store with a `dbName` is shared by the site's tabs: a run of a session
+holds its lock ([Several tabs](#several-tabs-broadcastchannel-and-web-locks-not-a-sharedworker)).
 
 ## Build & packaging
 

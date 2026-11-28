@@ -1,5 +1,7 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import * as core from '@dudko.dev/agent-web'
 import { VaultCredentialStore, type CredentialStore } from '@dudko.dev/agent-web'
+import { followOtherTabs } from '../util.js'
 
 export interface UseCredentialsReturn {
   /** The underlying store — pass this straight to `createAgent({ credentials })`. */
@@ -11,10 +13,17 @@ export interface UseCredentialsReturn {
   /** Resolve whether a key is currently present for a ref. */
   hasKey: (ref: string) => Promise<boolean>
   /**
-   * Bumped whenever a key is written or removed — depend on it in an effect to
-   * re-query `hasKey` and reflect the change in your UI.
+   * Bumped whenever a key is written or removed — here, or in another tab of the origin (the
+   * vault's `credentials` notice) — depend on it in an effect to re-query `hasKey` and reflect
+   * the change in your UI.
    */
   version: number
+}
+
+/** The database a store announces its changes under, when it says (the vault does). */
+export const storeDbName = (store: unknown): string | undefined => {
+  const name = (store as { dbName?: unknown } | null | undefined)?.dbName
+  return typeof name === 'string' && name ? name : undefined
 }
 
 /**
@@ -31,6 +40,18 @@ export interface UseCredentialsReturn {
 export const useCredentials = (store?: CredentialStore): UseCredentialsReturn => {
   const resolved = useMemo<CredentialStore>(() => store ?? new VaultCredentialStore(), [store])
   const [version, setVersion] = useState(0)
+
+  // A key stored or removed in another tab: the notice says only that something changed.
+  const dbName = storeDbName(resolved)
+  useEffect(() => {
+    // A burst of changes there is one re-query here.
+    return followOtherTabs(
+      core,
+      dbName,
+      (change) => change.kind === 'credentials',
+      () => setVersion((v) => v + 1),
+    )
+  }, [dbName])
 
   const setKey = useCallback(
     async (ref: string, key: string) => {

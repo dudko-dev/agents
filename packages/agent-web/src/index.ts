@@ -495,6 +495,26 @@ export {
 } from './memory/compress.js'
 export type { CompressOptions, CompactionConfig, ResolvedCompaction } from './memory/compress.js'
 
+// ── Several tabs: change notices, one runner per session, a run watched from another tab ──
+export { onStorageChange, postStorageChange, STORAGE_CHANGE_KINDS } from './sync/notices.js'
+export type { StorageChange, StorageChangeKind, StorageChangeOp } from './sync/notices.js'
+export {
+  RELAY_MAX_REPLAYS_PER_SECOND,
+  RELAY_MAX_SEND_CHARS,
+  RELAY_MAX_SENDS,
+  RELAY_MAX_STRING,
+  SESSION_LOCK_MODES,
+  SessionBusyError,
+  watchSession,
+} from './sync/session.js'
+export type {
+  SessionHolder,
+  SessionLockMode,
+  SessionRunState,
+  SessionWatch,
+  WatchSessionOptions,
+} from './sync/session.js'
+
 // ── Prompts ──────────────────────────────────────────────────────────────────
 export { defaultPrompts, withSystem } from './prompts.js'
 export type {

@@ -794,7 +794,7 @@ const agent = await createAgent({
   },
 })
 agent.setToolApprovalMode('autopilot') // flip the switch at any time
-await agent.compact() // summarise the stored transcript now
+await agent.compact() // summarise the stored transcript now (waits for a run of the session; { wait: false } throws instead)
 ```
 
 With more than 40 tools (several MCP servers) the executor switches to **tool
@@ -963,6 +963,57 @@ sibling's `@dudko.dev/agent/pipeline-engine` is the same file. It is a copy of t
 entry carries, not the same objects: an error thrown by one is not `instanceof` the other's class -
 compare `error.name`. More: [docs/capabilities.md](docs/capabilities.md#pipelines-a-graph-of-agents).
 
+## Several tabs
+
+An installed PWA window and a browser tab of the same site share IndexedDB - the vault, the files,
+the memory. The library keeps them from working against each other (browser APIs only; a no-op
+where the browser lacks them, and nothing for a store in memory):
+
+```ts
+import {
+  createAgent,
+  createRunControl,
+  IndexedDBStore,
+  onStorageChange,
+  watchSession,
+} from '@dudko.dev/agent-web'
+
+// 1. After a write COMMITS, the other tabs hear which thing changed - never its value.
+onStorageChange('agent-web', (c) => console.log(c)) // { kind: 'files', op: 'put', key: '/a.md', namespace: 'default' }
+
+// 2. One session, one runner: a second run of `chat-1` (in any tab) waits for this one.
+const agent = await createAgent({ model, memory: new IndexedDBStore(), sessionId: 'chat-1' })
+// Holds the session's Web Lock; with a `control` it also takes messages from the other tabs.
+void agent.run('Summarise the report', { control: createRunControl() })
+
+// 3. In another tab: follow that run live, write to it, stop it.
+const watch = watchSession({ sessionId: 'chat-1', onEvent: console.log, onState: console.log })
+await watch.send('only the first chapter')
+await watch.stop()
+```
+
+- **Change notices** (`credentials`, `oauth`, `files`, `session`, `runs`, `skills`, and the React
+  package's `chats`): one channel per database name, sent after the transaction completed, never for
+  a failed write, never heard by the tab that wrote. A store of your own posts with
+  `postStorageChange`. `agent.reloadLearnedSkills()` re-reads the notebook after a `skills` notice.
+- **`sessionLock`** (`'wait'` default, `'fail'`, `'off'`): the session's Web Lock for the run's whole
+  duration, released however it ends (and by the browser when the tab closes). Subagents that share
+  the session run under the parent's hold; helpers and pipeline nodes have sessions of their own.
+- **A behaviour change** for a host that ran one session in several tabs: the second run now waits
+  for the first (one `logger.warn` the first time, "this run waits for it"). `sessionLock: 'off'`
+  keeps the old behaviour; the wait has no timeout of its own (pass a `signal`);
+  `agent.compact({ wait: false })` throws `SessionBusyError` instead of waiting.
+- **`sessionRelay`** (`{ control: true }` default, `{ control: false }`, `false`): what the running
+  tab offers the others - events (posted only once a tab asks), and with `control` a message
+  (marked `origin: 'another-tab'`) or a stop.
+- **`watchSession`**: the run's events (clipped), its state (`running`, `ended: 'done' | 'stopped' |
+'gone'`), a replay for a tab that joins late, `send` and `stop`. Tool approvals never cross: they
+  are answered in the tab that runs the tool.
+
+Details: [Several tabs](docs/capabilities.md#several-tabs) ·
+[what crosses, and who can post](docs/security.md#several-tabs-what-crosses-and-who-can-post) ·
+[why not a SharedWorker](docs/design.md#several-tabs-broadcastchannel-and-web-locks-not-a-sharedworker).
+
 ## Configuration (highlights)
 
 | Option | Default | Purpose |
@@ -999,6 +1050,8 @@ compare `error.name`. More: [docs/capabilities.md](docs/capabilities.md#pipeline
 | `describeState` | — | serialize world state into prompt context |
 | `memory` | — | `ContextStore` (`IndexedDBStore` / `MemoryStore`); recent turns are read back into the planner prompt |
 | `sessionId` | — | names the stored conversation in `memory`, and the bucket `agent.sessionUsage()` counts into |
+| `sessionRelay` | `{ control: true }` | what the session's running tab offers the site's other tabs: its events (posted once a tab asks) and, with `control`, a message (`origin: 'another-tab'`) or a stop. `{ control: false }`: watchable only; `false`: nothing relayed — see [security](docs/security.md#several-tabs-what-crosses-and-who-can-post) |
+| `sessionLock` | `'wait'` | one run per session across the site's tabs, when `memory` is shared (`IndexedDBStore`): a second run of the session waits for the first (`session.busy` / `session.acquired`), `'fail'` throws `SessionBusyError`, `'off'` = no lock and no relay (the last write wins). The running tab relays the run to the others (`watchSession`) — see [Several tabs](#several-tabs) |
 | `persistence` | — | checkpoint runs (`IndexedDBRunStore` / `MemoryRunStore`) so `run(goal, { resumeFromRunId })` continues after a reload; hooks `onRunStart` / `onStepComplete` / `onRunComplete` / `onRunResume` (a resume's new `attempt`, before any event) / `loadRun` — see [Resuming](docs/capabilities.md#resuming-an-interrupted-run) |
 | `maxIterations` / `maxStepsPerTask` / `maxRevisions` | 8 / 4 / 2 | loop caps |
 | `chatTimeoutMs` | 120000 | per-call watchdog; for the executor, the whole step (its tool calls included). Stopped while a tool call waits for a person (an approval, an MCP question): the step goes on with the time it had left - see [Tool consent](docs/capabilities.md#tool-consent-and-autopilot) |
@@ -1069,7 +1122,7 @@ If you do import it:
 - [docs/design.md](docs/design.md) — architecture & rationale.
 - [docs/capabilities.md](docs/capabilities.md) — thinking, limits, compaction,
   caching, skills, tool consent / autopilot, large MCP catalogues, subagents,
-  steering a running agent, learning, egress, pipelines, usage, resuming, autonomy, event reference.steering a running agent, learning, egress, usage, resuming, autonomy, event reference.
+  steering a running agent, several tabs, learning, egress, pipelines, usage, resuming, autonomy, event reference.steering a running agent, learning, egress, usage, resuming, autonomy, event reference.
 - [docs/providers.md](docs/providers.md) — every provider, CORS & direct-vs-proxy.
 - [docs/security.md](docs/security.md) — the token vault, egress, learning and pipelines: threat models.— the token vault, egress and learning: threat models.
 - [docs/tasks.md](docs/tasks.md) — status & roadmap.

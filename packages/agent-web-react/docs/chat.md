@@ -50,6 +50,7 @@ function Assistant() {
 - [Transcript](#transcript)
 - [Composer](#composer)
 - [Talking to the agent while it works](#talking-to-the-agent-while-it-works)
+- [Several tabs](#several-tabs)
 - [Subagents and helpers: the tree](#subagents-and-helpers-the-tree)
 - [Generated media and transcripts](#generated-media-and-transcripts)
 - [Files written in a turn: chips, previews, the HTML frame](#files-written-in-a-turn-chips-previews-the-html-frame)
@@ -104,6 +105,7 @@ full size) and file chips. The header shows the conversation's total.
 | `showContext` | `false` | context meter above the composer (`number` = budget bar) |
 | `showElicitation` | `true` | a question an MCP server puts to the user, beside the consent cards (needs `elicitations` and `onElicitationAnswer`; see [below](#questions-from-mcp-servers-elicitation)) |
 | `showSkillPreview` | `true` | in the consent card of an MCP server's skill, the collapsed preview of the text the agent would read (see [Tool consent](#tool-consent)) |
+| `showOtherTabs` | `true` | notes above the composer: the conversation runs in another tab of the site, it waits for an answer there, that tab closed mid-run, or this tab's run waits for it ([several tabs](#several-tabs)) |
 | `activityOpen` | `false` | keep finished answers' activity expanded |
 | `emptyState` | `labels.emptyState` | what the transcript shows before the first message (any node) |
 | `defaultHistoryOpen` | wide panel: yes · narrow: no | whether the saved-chats sidebar starts open |
@@ -192,6 +194,80 @@ agent.undelivered // string[] — a stopped run's leftovers; sendUndelivered() /
 Labels: `placeholderBusy`, `steer`, `noAttachmentsWhileBusy`, `queuedWaiting`, `noteAt`,
 `undelivered`, `sendUndelivered`, `discardUndelivered`, `stopSubagent`, `subagentStopped`.
 A replan caused by a message has `replan.byUser === true`.
+
+## Several tabs
+
+An installed PWA window and a browser tab of the same site share the agent's IndexedDB: the vault,
+the workspace, the agent's memory, the saved chats. With a `memory` the tabs share
+(`new IndexedDBStore()`) and the chat history on, the hooks keep them in step (the core's
+[several tabs](https://github.com/dudko-dev/agents/blob/main/packages/agent-web/docs/capabilities.md#several-tabs);
+needs the `@dudko.dev/agent-web` release after 0.0.43 - on an older core these parts stay off):
+
+- **A run of this conversation in another tab shows here live.** `useAgent` follows it (the core's
+  `watchSession`): its user turn, steps, thoughts and the streamed answer fill the state as a run of
+  this tab's would, and `remote` says whose it is. Meanwhile `isRunning` is true and `status` is
+  `running` (only over `ready` / `idle`: a tab still building its agent, or in error, keeps saying
+  so - `agentStatusOf(state)`), so the composer behaves as during any run: what you type is said to
+  THAT run (`sendRemote`; the other tab shows it queued, marked "from another tab", and it reaches
+  the model at its next boundary), Stop stops it (`stopRemote()`), the chat list is locked. A text
+  the other tab refuses or never answers comes back as `undelivered`, to send again or drop. The
+  other tab's MCP apps are not opened here (a frame would run that app a second time); its
+  elicitation requests show marked `remote` and are answered there. Its consent requests are shown - "It waits for an
+  answer in the other tab" - and answered only there: `pendingApprovals` leaves them out, so no
+  Allow / Deny buttons appear here. When the run ends, the chat is read again from what that tab
+  saved. A tab that closes mid-run is noticed (its lock is freed): the answer is finished as it
+  stood, marked as cut short, and the chat says so.
+- **One run per conversation.** `run()` while the conversation runs elsewhere (or a second run in
+  this tab) waits for it: `sessionBusy` (`{ heldBy: 'another-tab' | 'this-tab' }`) and "Waiting for
+  the other tab to finish this conversation…" above the composer, and what you sent shows as queued
+  (`sessionBusy.goal`). It then goes, and reads the agent's memory only then - with the other run's
+  turn in it. Stop ends the wait and nothing else: the run followed from the other tab goes on, and
+  the text comes back to the composer. A saved chat keeps both turns in order: `useChatHistory`
+  reads the stored record and writes the merged one in ONE IndexedDB transaction
+  (`saveChat` / `ChatHistoryStore.putMerged`); when another tab saved the chat after this one read
+  it, that record stays and this tab's own new messages go after it (`mergeChatRecord`) - told
+  apart by identity, not by a count, so a reset or a trim here drops nothing there. A turn this tab
+  only followed from the other tab is never saved from here (it is marked `remote: true` on its
+  `ChatMessage`s and that tab saves its own, unclipped).
+- **What another tab changed appears without a reload:** a key stored or removed
+  (`useCredentials().version` changes - re-query `hasKey`), a file written or deleted
+  (`useVirtualFiles` re-reads its listing), a chat saved, deleted or cleared (`useChatHistory`
+  refreshes the list and re-opens the open chat when it changed and nothing runs here), a lesson
+  written or forgotten (`useAgent` calls `agent.reloadLearnedSkills()`; `learned` follows). A burst
+  of changes there (a file per tool call) is one refresh here, ~100 ms after the last.
+
+```tsx
+const agent = useAgent({ model, memory: new IndexedDBStore(), credentials })
+agent.remote // { running: true, runId } - the conversation's run in another tab
+agent.isRunning // true meanwhile
+agent.sendRemote('only the first chapter') // goes to that run (false: nothing to send it to)
+agent.stopRemote() // stops it
+agent.send('...') // false - send / stop only ever touch THIS tab's run
+agent.sessionBusy // { heldBy: 'another-tab', goal } - this tab's run waits for it
+```
+
+`stop()` and `send()` are local: they act on this tab's run (going, or waiting for the session) and
+never on another tab's, so code that stops runs to clean up after itself - a panel the user left, a
+model being unloaded - can call `stop()` safely. Reaching the other tab's run is explicit:
+`stopRemote()` / `sendRemote(text)`. `<AgentComposer>` picks them while it follows a run of another
+tab (and no run of this tab's waits): its send, Stop button and `/stop`. A run started with
+`sessionRelay: false` in the core cannot be followed; with `sessionRelay: { control: false }` it can
+be followed but not stopped or written to from another tab (`sendRemote` then comes back as
+`undelivered`).
+
+| Prop / option | |
+| --- | --- |
+| `watch` (`useAgent` option, default true) | follow the conversation's run in another tab; off: only a run of this tab's shows (a run started here still waits for the session - that is the core's `sessionLock`) |
+| `showOtherTabs` (chat, default true) | the notes above the composer: running in another tab, waiting for an answer there, that tab closed, this run waiting |
+
+Nothing crosses without a `memory` the tabs share (a `MemoryStore` keeps each tab's conversations
+apart), with the core's `sessionLock: 'off'`, or in a browser without `BroadcastChannel` / Web Locks.
+The core's [security notes](https://github.com/dudko-dev/agents/blob/main/packages/agent-web/docs/security.md#several-tabs-what-crosses-and-who-can-post)
+say what crosses between tabs and why consent does not.
+
+Labels: `remoteRunning`, `remoteWaitingConsent`, `remoteGone`, `sessionBusy`, `fromAnotherTab` (the mark
+on a queued message, and on the note where it arrived, written from another tab - `origin:
+'another-tab'` on `QueuedMessageView` / `UserNoteView`).
 
 ## Model tiers, escalation and a replanner that failed
 
@@ -911,7 +987,10 @@ chats.newChat()  // start fresh
 chats.remove(id)
 ```
 
-Chats are saved when a run settles, not on every streamed token.
+Chats are saved when a run settles, not on every streamed token - and not again when a chat is
+just opened. The store tells the site's other tabs which chat changed once the write has committed
+(a `chats` notice: the id, never a message; `store.dbName` is where): their lists follow, and an open
+chat another tab saved is read again. See [Several tabs](#several-tabs).
 
 `<ChatHistoryList>` (the sidebar, usable on its own) also takes `renderChat(chat, active, fallback)`
 to draw a row yourself and `formatTime(ms)` for the timestamps.
@@ -1107,9 +1186,12 @@ tokens inside an element with class `awr-theme`.
 | | |
 | --- | --- |
 | `useAgent` | the agent, its UI state, `run(goal, { images, files, attachments, label })`, `send` / `stopSubagent` (steer a running agent), `forgetSkill` (the notebook), consent, `compact`, `sessionId`, `loadChat` |
-| `useChatHistory` | saved chats over a `ChatHistoryStore` |
+| `useChatHistory` | saved chats over a `ChatHistoryStore` (follows the other tabs' saves; [several tabs](#several-tabs)) |
+| `mergeChatRecord(view, stored, base)` | what `useChatHistory` saves when another tab saved the chat since this tab read it: the stored record, then this tab's own new messages - those not in `base.known`, by identity (pure; `base: ChatBase` = `{ known: Set<ChatMessage>, updatedAt }`) |
+| `saveChat(store, view, base)` | the save `useChatHistory` does: `mergeChatRecord` inside one readwrite transaction (`ChatHistoryStore.putMerged(id, merge)`) |
+| `unchangedSince(messages, base)` | the transcript is the very messages read or written - nothing to save |
 | `lessonsOf` | the agent's own skills (`agent.listLearnedSkills()`) as `LessonView[]` - what the hook seeds the notebook with |
-| `useVirtualFiles` | a live listing of a `VirtualFileSystem` + upload / remove / read |
+| `useVirtualFiles` | a live listing of a `VirtualFileSystem` + upload / remove / read (re-read on another tab's `files` notice too) |
 | `useSpeechToText` | Web Speech API: `{ supported, listening, interim, start, stop, toggle }` |
 | `useMcp` / `useMcpServers` | one or several MCP servers, merged tools — import from `@dudko.dev/agent-web-react/mcp`. With `apps: true` they declare MCP Apps and return `apps` for `<AgentChat mcpApps>`. `instructions` (on `useMcp`, and on each of `useMcpServers().servers`) is what the server told the agent in its handshake - third-party text that goes into the agent's prompt: show it to the user as the server's words. `protocol` (`useMcp`) / `servers[i].protocol` and `protocols` (`useMcpServers`) are the negotiated MCP revisions; a server is connected with `protocol: 'legacy' \| 'auto' \| 'modern'` (`connect` / `add`) and, experimentally, `skills: true` or `{ consent, dynamic }` (its MCP skills join the agent's catalog as `<server>/<skill>`, so the run's skills - `message.skills` - name the server; `servers[i].skills`; a skill is let into the agent's context only once a person allowed it, see [consent](#tool-consent)) and `apps: false` (that server's apps off, the hook's `apps` the default; `servers[i].apps`). `pendingElicitations` / `answerElicitation` are the servers' [questions to the user](#questions-from-mcp-servers-elicitation). Options: `clientName`, `clientMetadataUrl` (a client ID metadata document, CIMD, used as the OAuth `client_id` where the authorization server supports it; per server through `oauth.clientMetadataUrl`; `oauth.registration: 'auto' \| 'cimd' \| 'dcr'` per server - whichever the server supports, the document only, or dynamic registration only - and `oauthRegistration` / `servers[i].oauthRegistration` say which way was taken), `onLog`, `elicitation` (`true` or the core's settings; off by default), `apps` (off by default) — see the README |
 | `elicitationFields`, `elicitationInitialDraft`, `elicitationFormAnswer`, `elicitationLink`, `formatCountdown` | the elicitation prompt's pure logic ([above](#questions-from-mcp-servers-elicitation)) |
@@ -1117,6 +1199,8 @@ tokens inside an element with class `awr-theme`.
 | `useMcpAppHost` | MCP Apps: reads an app from its server, puts its tool calls through the agent's gate, holds its link / message / file / sampling requests ([above](#mcp-apps-a-servers-interface-in-the-chat)); `sandbox: { url, timeoutMs? }` runs apps on an origin of their own ([above](#an-app-on-an-origin-of-its-own)); `downloads`, `sampling` + `sample` turn on what an app may ask for besides ([above](#what-an-app-may-ask-for-besides-a-tool-call)). `mcpAppsRouter` (`./mcp`) is the stable `apps` the MCP hooks return |
 | `McpAppBridge`, `buildMcpAppDocument`, `mcpAppCsp`, `appLinkOf`, `appMessageTextOf`, `clampAppHeight` | the frame's security core, pure: the bridge without a DOM, the shell, the policy, the link and message checks |
 | `agentStateReducer` | the pure event → UI reducer |
+| `agentStatusOf(state)` | the status `useAgent` returns: `running` while another tab runs the conversation and this one is `ready` / `idle`, else its own |
+| `pendingApprovalsOf(state)` | the consent requests this tab can answer: pending, and not another tab's (`ApprovalView.remote`) - `useAgent`'s `pendingApprovals` |
 | `subagentTree` | `agent.subagents` (flat) as nested `SubagentNode[]` |
 | `webSearchOf`, `mediaFamilyOf`, `decisionNote` | a `web_search` result as a view, the family a generated file may be shown as, the decision model's sentence |
 | `useAgentContext` / `useOptionalAgentContext` | the controller of the enclosing `<AgentProvider>` (the first throws outside one, the second returns `undefined`) |
@@ -1150,6 +1234,8 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
 - **Steering:** `placeholderBusy`, `steer`, `noAttachmentsWhileBusy`, `queuedWaiting`, `noteAt` *(map by
   `round` / `step` / `final`)*, `undelivered` *(fn: n)*, `sendUndelivered`, `discardUndelivered`,
   `stopSubagent`, `subagentStopped`.
+- **Other tabs:** `remoteRunning`, `remoteWaitingConsent`, `remoteGone`, `sessionBusy` *(fn: heldBy
+  `'another-tab'` / `'this-tab'`)*, `fromAnotherTab`.
 - **Files and saved chats:** `filesEmpty`, `upload`, `download`, `delete`, `preview`, `bytes` *(fn: n)*,
   `historyEmpty`, `deleteChat`, `messagesCount` *(fn: n)*.
 - **Subagent tree:** `subagentHelper`, `subagentStatus` *(map by `running` / `done` / `error` /

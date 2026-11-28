@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import type { DependencyList } from 'react'
+import * as core from '@dudko.dev/agent-web'
 import {
   createAgent,
   createRunControl,
@@ -15,15 +16,22 @@ import {
   type RunControl,
   type RunFile,
   type RunResult,
+  type SessionWatch,
   type ToolApprovalContext,
   type ToolApprovalDecision,
   type ToolApprovalMode,
   type ToolApprovalRequest,
 } from '@dudko.dev/agent-web'
 import { createApprovalQueue } from '../approval-queue.js'
-import { agentStateReducer, createInitialAgentState, lessonsOf } from '../state.js'
+import {
+  agentStateReducer,
+  agentStatusOf,
+  createInitialAgentState,
+  lessonsOf,
+  pendingApprovalsOf,
+} from '../state.js'
 import type { AgentUiState, ApprovalView, ChatAttachment, ChatMessage } from '../types.js'
-import { errMessage } from '../util.js'
+import { errMessage, followOtherTabs } from '../util.js'
 
 export interface UseAgentOptions {
   /**
@@ -55,6 +63,20 @@ export interface UseAgentOptions {
    * for the UI to offer (`sendUndelivered` / `discardUndelivered`).
    */
   followUp?: boolean
+  /**
+   * Follow a run of the current conversation that goes on in ANOTHER tab of the site (default
+   * true; needs a `memory` the tabs share - `IndexedDBStore` - and `sessionLock` not `'off'`): its
+   * steps and answer show here live (`remote`) and `isRunning` is true meanwhile. Writing to it or
+   * stopping it is explicit: `sendRemote` / `stopRemote` (the chat panel's composer and Stop button
+   * use them while they follow such a run). Consent requests stay in that tab.
+   */
+  watch?: boolean
+}
+
+/** The database a store says it lives in (the core's IndexedDB stores do). */
+const dbNameOf = (store: unknown): string | undefined => {
+  const name = (store as { dbName?: unknown } | null | undefined)?.dbName
+  return typeof name === 'string' && name ? name : undefined
 }
 
 export interface ApproveOptions {
@@ -77,15 +99,35 @@ export interface RunGoalOptions {
 }
 
 export interface UseAgentReturn extends AgentUiState {
-  /** Run a goal. Resolves with the RunResult, or `undefined` if it couldn't start. */
+  /**
+   * Run a goal. Resolves with the RunResult, or `undefined` if it couldn't start. When the
+   * conversation is running in another tab, the run waits for it (`sessionBusy`; the core's
+   * `sessionLock`) and then goes, with that run's turn in its memory.
+   */
   run: (goal: string, options?: RunGoalOptions) => Promise<RunResult | undefined>
-  /** Abort the in-flight run (observed between phases and mid-stream). */
+  /**
+   * Abort the in-flight run of THIS tab (observed between phases and mid-stream), going or waiting
+   * for the session. A run followed from another tab is stopped only by `stopRemote`.
+   */
   stop: () => void
+  /**
+   * Stop the conversation's run in another tab (`remote`), when that tab allows it (the core's
+   * `sessionRelay`). A no-op when none is followed.
+   */
+  stopRemote: () => void
+  /**
+   * Say something to the conversation's run in another tab (`remote`): it reaches that run's
+   * model at its next boundary, marked as from another tab. `false` when no such run is followed
+   * or the text is empty. A message that tab refuses (or never answers) comes back in
+   * `undelivered`.
+   */
+  sendRemote: (text: string) => boolean
   /**
    * Say something to the agent while it works. It is shown to the model at the next
    * boundary (between tool calls, or when the step ends — where the replanner then
    * re-checks the plan), never cutting a tool call short. `false` when no run is in
-   * flight or the text is empty — then use `run`. Watch `queued` / `notes`.
+   * flight or the text is empty — then use `run`. Watch `queued` / `notes`. Only this tab's run:
+   * for the conversation's run in another tab, `sendRemote`.
    */
   send: (text: string) => boolean
   /** Stop ONE running subagent (`SubagentView.id`); the run and its siblings go on. */
@@ -280,6 +322,69 @@ export const useAgent = (
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [generation, autoStart, ...(deps ?? [])])
 
+  // Another tab's run of this conversation: followed here, steered and stopped through the
+  // core's watchSession. The session's memory must be one the tabs share (its database names the
+  // channel); with `sessionLock: 'off'` nobody relays.
+  const watchRef = useRef<SessionWatch | undefined>(undefined)
+  // A run of this tab has started (its `run.start`): it holds the session. While it only WAITS
+  // for the session, the other tab's run is still followed.
+  const startedRef = useRef(false)
+  const watchDb =
+    options.watch !== false && config.sessionLock !== 'off' ? dbNameOf(config.memory) : undefined
+  useEffect(() => {
+    const watchSession = (core as { watchSession?: typeof core.watchSession }).watchSession
+    if (!watchDb || typeof watchSession !== 'function') return
+    const watch = watchSession({
+      dbName: watchDb,
+      sessionId,
+      onEvent: (event) => {
+        // A run of this tab holds the session: a late message of the one before it is not ours.
+        if (startedRef.current) return
+        dispatch({
+          type: 'event',
+          event,
+          remote: true,
+          maxEvents: optionsRef.current.maxEvents,
+          at: Date.now(),
+        })
+      },
+      onState: (s) => {
+        if (startedRef.current && s.running) return
+        dispatch({
+          type: 'remote',
+          remote: {
+            running: s.running,
+            ...(s.runId ? { runId: s.runId } : {}),
+            ...(s.ended ? { ended: s.ended } : {}),
+          },
+        })
+      },
+    })
+    watchRef.current = watch
+    return () => {
+      watch.close()
+      if (watchRef.current === watch) watchRef.current = undefined
+    }
+  }, [watchDb, sessionId])
+
+  // The notebook in another tab changed (its store announces `skills`): read it again.
+  const skillsDb = dbNameOf(typeof config.learning === 'object' ? config.learning.store : undefined)
+  useEffect(() => {
+    return followOtherTabs(
+      core,
+      skillsDb,
+      (change) => change.kind === 'skills',
+      () => {
+        const agent = agentRef.current
+        if (!agent || typeof agent.reloadLearnedSkills !== 'function') return
+        void agent
+          .reloadLearnedSkills()
+          .then((skills) => dispatch({ type: 'notebook', lessons: lessonsOf(skills) }))
+          .catch(() => {})
+      },
+    )
+  }, [skillsDb])
+
   // Abort any in-flight run (and release waiting consent requests) on unmount.
   useEffect(
     () => () => {
@@ -305,6 +410,11 @@ export const useAgent = (
       controlRef.current = control
       // What the run never showed the agent; read once it is over.
       let left: string[] = []
+      // Stopped - here, or from another tab (the run's own result says so).
+      let stopped = false
+      // Whether it began (its run.start): a run stopped while it only waited began nothing.
+      let began = false
+      const shownGoal = runOptions?.label ?? goal
       dispatch({ type: 'status', status: 'running' })
       try {
         const result = await agent.run(goal, {
@@ -315,12 +425,19 @@ export const useAgent = (
           ...(runOptions?.files?.length ? { files: runOptions.files } : {}),
           onEvent: (event) => {
             const start = event.type === 'run.start'
+            // From here the session is this run's: whatever the run before it still sends is late.
+            if (start) {
+              startedRef.current = true
+              began = true
+            }
             const shown = start && runOptions?.label ? { ...event, goal: runOptions.label } : event
             dispatch({
               type: 'event',
               event: shown,
               maxEvents: optionsRef.current.maxEvents,
               at: Date.now(),
+              // What the user sent waits with the run: shown as queued meanwhile.
+              ...(event.type === 'session.busy' && shownGoal.trim() ? { goal: shownGoal } : {}),
               ...(start && runOptions?.attachments?.length
                 ? { attachments: runOptions.attachments }
                 : {}),
@@ -333,6 +450,7 @@ export const useAgent = (
           },
         })
         left = result.undelivered ?? []
+        stopped = result.stopped
         return result
       } catch (err) {
         left = control.pending()
@@ -344,12 +462,15 @@ export const useAgent = (
         return undefined
       } finally {
         abortRef.current = undefined
+        startedRef.current = false
         controlRef.current = undefined
         settleAll({ approved: false, reason: 'the run ended' })
         // Whatever the agent did meanwhile: rebuilt, still building, or gone.
         dispatch({ type: 'status', ...buildStatusRef.current })
+        // Stopped while it waited for the session: what the user sent goes back to them.
+        if (stopped && !began && shownGoal.trim()) left = [shownGoal, ...left]
         if (left.length > 0) {
-          if (!controller.signal.aborted && optionsRef.current.followUp !== false) {
+          if (!controller.signal.aborted && !stopped && optionsRef.current.followUp !== false) {
             // Said too late for this run: just send it next.
             dispatch({ type: 'undelivered', texts: [] })
             void runRef.current?.(left.join('\n\n'))
@@ -366,6 +487,26 @@ export const useAgent = (
   runRef.current = run
 
   const send = useCallback((text: string): boolean => controlRef.current?.send(text) ?? false, [])
+  const sendRemote = useCallback((text: string): boolean => {
+    const watch = watchRef.current
+    const clean = typeof text === 'string' ? text.trim() : ''
+    if (!watch?.state.running || !clean) return false
+    // Taken there, it comes back as `message.queued` (marked from another tab). Refused, or no
+    // answer: the text comes back here, to be sent again or dropped.
+    void watch.send(clean).then((ok) => {
+      if (!ok) {
+        dispatch({
+          type: 'undelivered',
+          texts: [...stateRef.current.undelivered, clean],
+          keepQueued: true,
+        })
+      }
+    })
+    return true
+  }, [])
+  const stopRemote = useCallback(() => {
+    if (watchRef.current?.state.running) void watchRef.current.stop()
+  }, [])
   const stopSubagent = useCallback(
     (id: string): boolean => controlRef.current?.stopSubagent(id) ?? false,
     [],
@@ -501,11 +642,18 @@ export const useAgent = (
     return result
   }, [])
 
+  // Another tab's run of this conversation counts as running here: the composer steers it, Stop
+  // stops it, and nothing else starts the session meanwhile.
+  const remoteRunning = state.remote?.running === true
   return {
     ...state,
+    // `running` over ready / idle only: a build in progress or an error stays visible.
+    status: agentStatusOf(state),
     run,
     stop,
+    stopRemote,
     send,
+    sendRemote,
     stopSubagent,
     forgetSkill,
     sendUndelivered,
@@ -513,9 +661,10 @@ export const useAgent = (
     reset,
     reload,
     agent: agentRef.current,
-    isRunning: state.status === 'running',
-    isReady: state.status === 'ready',
-    pendingApprovals: state.approvals.filter((a) => a.status === 'pending'),
+    isRunning: state.status === 'running' || remoteRunning,
+    isReady: state.status === 'ready' && !remoteRunning,
+    // Another tab's consent requests are answered there, never here.
+    pendingApprovals: pendingApprovalsOf(state),
     approve,
     deny,
     approvalMode,
