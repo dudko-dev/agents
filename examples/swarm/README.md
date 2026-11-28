@@ -500,9 +500,13 @@ visits are named by the `pipeline.node.started` events of its stream.
   The paused worker's next append is refused, and its run stops before any of its tool calls run.
   The same holds for a subagent's run and a pipeline node's visit.
 - **The run itself fails** (a provider outage that outlasts the agent's own retries): the activity
-  fails and Temporal retries the turn with backoff, resuming from the last checkpoint, up to
-  `TURN_MAX_ATTEMPTS`; then the turn is `failed` and the session waits for the next message. A
-  refusal (`sharedLimits`, a 401 / 403) fails the turn at once.
+  fails and Temporal retries the turn with backoff, up to `TURN_MAX_ATTEMPTS`; then the turn is
+  `failed` and the session waits for the next message. The retry resumes the run as after a crash:
+  the failed run's record is the run as it stood when the step in flight started, so that step is
+  replayed from the journal - the tool calls it had made are not made again, its recorded model
+  calls are not sent again - and only the call that failed, and what follows it, is live. A run
+  that failed while the answer was written resumes at the answer. A refusal (`sharedLimits`, a
+  401 / 403) fails the turn at once.
 - **The result was lost** (the run completed or parked, the worker died before reporting it): the
   retry finds the `complete` (or `waiting`) snapshot and returns its answer (or its park) without
   running anything.

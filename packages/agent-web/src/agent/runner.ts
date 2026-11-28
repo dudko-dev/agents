@@ -1183,6 +1183,10 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
       let remaining: IPlanStep[] = resumed ? [...resumed.remaining] : [...planned.plan.steps]
       let iter = resumed?.iterations ?? 0
       let revisions = resumed?.revisions ?? 0
+      // The step being executed, until its result is in the trace. A run that is stopped (or
+      // fails) there is recorded as it stood at the step's start - the step still to run, and
+      // not counted - so that a resume runs it, instead of skipping a step that never finished.
+      let inFlight: IPlanStep | undefined
 
       // ── persistence: checkpoints at iteration boundaries, closed out in one place
       const buildSnapshot = (status: RunStatus, extra: Partial<RunSnapshot> = {}): RunSnapshot => ({
@@ -1193,12 +1197,12 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
         sessionId,
         plan: planned.plan,
         // Copies: a store that keeps the object must not watch the loop mutate it.
-        remaining: [...remaining],
+        remaining: inFlight ? [inFlight, ...remaining] : [...remaining],
         trace: [...result.trace],
         done: [...done],
         findings: [...findings],
         usage: { ...usage },
-        iterations: iter,
+        iterations: inFlight ? iter - 1 : iter,
         revisions,
         toolCalls: counter.calls,
         applied: result.applied,
@@ -1254,6 +1258,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
         }
         iter += 1
         const step = remaining.shift() as IPlanStep
+        inFlight = step
         const stepNo = result.trace.length + 1
         const total = stepNo + remaining.length
         // With `config.executorTiers`: the tier the planner's rating names (or the nearest
@@ -1389,6 +1394,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
         }
 
         result.trace.push(stepResult)
+        inFlight = undefined
         // A call answered from an earlier attempt did not go through a second time.
         const applied = stepResult.toolCalls.filter((c) => c.ok && !isReplayed(c)).length
         const failed = stepResult.toolCalls.length - applied

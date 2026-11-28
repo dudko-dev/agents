@@ -55,6 +55,9 @@ behind every decision.
   stopping one subagent), `persistence` (run checkpoints / resume; `resolveRunId` checks a
   caller's id for a fresh run, `RunOptions.runId` - the Node sibling's name and rules: the run id
   rule, refused with `resumeFromRunId`, refused when `loadRun` has the id; `tests/run-id.test.ts`;
+  a run stopped or failed IN a step is written as it stood at that step's start - `inFlight` in
+  `runner.ts`'s `buildSnapshot`: the step back in `remaining`, not counted in `iterations` - or
+  the resume would skip the step; the Node sibling's rule (`stoppedSnapshot`), `tests/resume.test.ts`;
   `recordResume` puts a
   resume's `attempt` on record - `onRunResume`, else `onStepComplete` - BEFORE any of its events,
   and is not best-effort: a throw refuses the resume; `refuseServerOnlyConfig` /
