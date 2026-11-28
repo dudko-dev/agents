@@ -1,7 +1,8 @@
 // The documentation pages are generated from the Markdown that ships with the packages (their
-// READMEs and docs/), so there is one text to maintain and the site cannot drift from npm.
+// READMEs and docs/) and with the examples (their READMEs: the Deploy section), so there is one
+// text to maintain and the site cannot drift from npm or from the repository.
 // Output: src/content/docs/docs/<section>/*.md (git-ignored). Run by `dev`, `build`, `typecheck`.
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, posix, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -66,26 +67,57 @@ export const PAGES = [
     'Pipeline editor',
     'A canvas editor for graphs of agents: the PipelineEditor component, the usePipeline hook and its pure reducer, the canvas, the editing helpers and every label.',
   ],
+  [
+    'examples/README.md',
+    'deploy/index',
+    'Deploy the Node agent',
+    'Which deployment of the Node agent to pick: one process, a swarm on self-hosted Temporal and Postgres, or a swarm on Cloudflare Durable Objects and Workflows, and the HTTP API the two swarms share.',
+  ],
+  [
+    'examples/swarm/README.md',
+    'deploy/temporal',
+    'Swarm on Temporal + Postgres',
+    'A reference deployment of the Node agent as a horizontally scaled swarm on self-hosted Temporal and Postgres: the architecture, the HTTP API, parking, Docker Compose, the Helm chart and every variable.',
+  ],
+  [
+    'examples/swarm-cloudflare/README.md',
+    'deploy/cloudflare',
+    'Swarm on Cloudflare',
+    'The same swarm on Cloudflare: a Durable Object per session and a Workflow instance per turn, with the same HTTP API, its limits, its configuration and how to deploy it.',
+  ],
 ].map(([source, route, title, description]) => ({ source, route, title, description }))
 
 const routeOf = new Map(
   PAGES.map((p) => [p.source, `/docs/${p.route.replace(/\/?index$/, '')}/`.replace(/\/+$/, '/')]),
 )
 
+/** Whether a repository path is a directory; one that is not there is judged by its name. */
+const isDirectory = (path) =>
+  statSync(join(repo, path), { throwIfNoEntry: false })?.isDirectory() ??
+  !/\.[a-z0-9]+$/i.test(path)
+
+/** The page a path of a relative link is, if any. A directory stands for its README, as on GitHub. */
+const pageOf = (path) => {
+  const clean = path.replace(/\/+$/, '')
+  return routeOf.get(clean) ?? routeOf.get(`${clean}/README.md`)
+}
+
 /** Rewrite one Markdown link target that appears in `source`. */
 export const rewriteLink = (target, source) => {
   // An absolute GitHub link to a file that is a page here (the React docs point at the core's
-  // docs that way, for npm readers) becomes a link within the site.
+  // docs that way, for npm readers) becomes a link within the site. One to a directory stays: it
+  // was written to show the source.
   const own = /^https:\/\/github\.com\/dudko-dev\/agents\/blob\/main\/([^#]+)(#.*)?$/.exec(target)
   if (own && routeOf.has(own[1])) return routeOf.get(own[1]) + (own[2] ?? '')
   if (/^([a-z][a-z0-9+.-]*:|\/\/|#)/i.test(target)) return target // absolute, mailto:, in-page
   const [path, hash = ''] = target.split('#')
-  const resolved = posix.normalize(posix.join(posix.dirname(source), path))
+  const resolved = posix.normalize(posix.join(posix.dirname(source), path)).replace(/\/+$/, '')
   const anchor = hash ? `#${hash}` : ''
-  if (routeOf.has(resolved)) return routeOf.get(resolved) + anchor
+  if (pageOf(resolved)) return pageOf(resolved) + anchor
   if (resolved.startsWith('..')) return target
-  // Anything else in the repository (source files, examples, LICENSE): link to GitHub.
-  const kind = /\.[a-z0-9]+$/i.test(resolved) ? 'blob' : 'tree'
+  // Anything else in the repository (source files, examples, LICENSE): link to GitHub - a
+  // directory as a tree, a file as a blob.
+  const kind = isDirectory(resolved) ? 'tree' : 'blob'
   return `${GITHUB}/${kind}/main/${resolved}${anchor}`
 }
 

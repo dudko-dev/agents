@@ -22,7 +22,8 @@ private apps and private examples (with their shared package):
   built demo mounted under `/demo/`, the pipeline editor under `/pipeline/` and the app under
   `/app/` (`scripts/assemble.mjs` copies them from `apps/demo/dist` and `apps/app/dist` and adds
   `/pipeline/` and `/app/` to the sitemap). The docs pages are **generated** from the packages' READMEs
-  and `docs/*.md` (`scripts/sync-docs.mjs`): edit the source file in the package, never the copy.
+  and `docs/*.md`, and the Deploy section from `examples/README.md` and the swarm examples' READMEs
+  (`scripts/sync-docs.mjs`): edit the source file, never the copy.
   A new docs file needs an entry in that script's `PAGES` and in the sidebar (`astro.config.mjs`).
   Dark theme only; colours, type and motion come from `src/styles/tokens.css`.
   The link-preview cards (`public/og.png`, `public/og/demo.png`, `public/og/pipeline.png`) are
