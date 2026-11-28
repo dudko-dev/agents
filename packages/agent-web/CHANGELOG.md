@@ -1,3 +1,14 @@
+# 0.0.44 / 2026-11-28
+
+### :tada: Enhancements
+- Several tabs. Stores post what changed on a `BroadcastChannel` named from their database after a write commits (`onStorageChange`, `postStorageChange`; never data or secrets). A run holds a Web Lock on its session: `sessionLock: 'wait' | 'fail' | 'off'` (default `'wait'`), events `session.busy` / `session.acquired`, `SessionBusyError`. The tab that runs relays the run to the others, which can write to it and stop it: `sessionRelay: false | { control }`, `watchSession`; approvals and elicitation answers never cross tabs. `agent.reloadLearnedSkills()`, `agent.compact({ wait, signal })`. A no-op where the browser has no `BroadcastChannel` or Web Locks
+- **Behaviour change:** agents that share an IndexedDB store and a session id now queue instead of interleaving (a `warn` on the first wait; `sessionLock: 'off'` restores the old behaviour)
+
+### :bug: Fixes
+- A run that failed or was stopped inside a step, or while writing the answer, resumes where it stood: its snapshot keeps the boundary it reached
+- The server agent's `persistence.journal`, `runLease`, `sharedLimits`, `answers` and a `{ park: true }` answer are refused with a clear error instead of being ignored
+- Sandbox (`run_js`): a guest timer never runs before its delay when the run's deadline is close, and a run that has ended is not entered again
+
 # 0.0.43 / 2026-11-28
 
 ### :tada: Enhancements

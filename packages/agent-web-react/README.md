@@ -536,16 +536,13 @@ Two notes:
   hooks is what puts it in your build.
 - `oauthSupported` is `false` on cores older than `@dudko.dev/agent-web@0.0.9`,
   which introduced `BrowserOAuthProvider`; header auth still works there. The
-  peer floor is `>=0.0.41` — the first core with MCP Apps (`approveAppToolCall`,
+  peer floor is `>=0.0.44` — the first core with several tabs (`onStorageChange`, `watchSession`, the session lock), after MCP Apps (`approveAppToolCall`,
   `sampleForApp`), MCP skills with consent, `file.written`, elicitation and the
   OAuth `registration` choice this package's chat and hooks use, on top of model
   tiers, dynamic subagents, media and decision models, pipelines, the learning
   notebook, the virtual file system, attachments, consent, tool search, subagents,
   steering and context editing. `skills: { dynamic: true }` needs a core 0.0.42 or
-  later: an older one declines those skills. Several tabs (lists that follow other
-  tabs, "running in another tab", `sendRemote` / `stopRemote`) need the core that
-  ships `onStorageChange` / `watchSession`; on an older core those parts stay off -
-  the hooks check for them - and everything else works as before.
+  later: an older one declines those skills.
 
 ## Several MCP servers — `useMcpServers`
 
