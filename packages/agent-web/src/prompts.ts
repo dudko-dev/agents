@@ -37,6 +37,11 @@ export interface PlannerPromptContext {
   mode: ToolCallMode
   /** Prior session messages (oldest first), for resolving references to earlier turns. */
   history?: { role: string; content: string }[]
+  /**
+   * Set when this message carries no file but an earlier message of the session did: a sentence
+   * saying so, so that the model does not take an earlier picture for one it can see now.
+   */
+  attachments?: string
   /** "- name: description" index of the configured skills, when any. */
   skills?: string
   /** The catalogue is condensed and the executor can search the rest (large catalogues). */
@@ -72,6 +77,8 @@ export interface ExecutorPromptContext {
   sandbox?: string
   /** Set while `spawn_subagent` is callable (`subagents.dynamic`): when to hand work to a helper. */
   subagents?: string
+  /** See `PlannerPromptContext.attachments`: this message carries no file, an earlier one did. */
+  attachments?: string
 }
 export interface ReplannerPromptContext {
   goal: string
@@ -98,6 +105,16 @@ export interface SynthesizerPromptContext {
   updates?: string[]
   /** Set when `config.sandbox` is on: the output of code is reported only when `run_js` returned it. */
   sandbox?: string
+  /**
+   * Set when the plan was EMPTY (a greeting, small talk, a question that needs no tool): no step
+   * ran, `done` and `findings` are empty, and this call writes the whole answer to the user's
+   * message. A custom builder must handle it: it is the only answer the user gets.
+   */
+  direct?: true
+  /** With `direct`: prior session messages (oldest first), the conversation the answer continues. */
+  history?: { role: string; content: string }[]
+  /** See `PlannerPromptContext.attachments`: this message carries no file, an earlier one did. */
+  attachments?: string
 }
 
 export interface Prompts {
@@ -114,11 +131,29 @@ const stateBlock = (state?: string): string => (state && state.trim() ? `\n\nSTA
 
 // The last few session messages, capped so a long transcript can't crowd out
 // the goal (memory compression keeps the full story in a summary message).
-const historyBlock = (history?: { role: string; content: string }[]): string => {
+// A message is clipped, but never its "[attached: ...]" mark (the runner's record that the turn
+// carried files): it is what tells the model which turns had a picture.
+const ATTACHED_MARK = /\n\[attached: [^\]\n]*\]$/
+const historyLine = (content: string, max: number): string => {
+  const mark = ATTACHED_MARK.exec(content)?.[0]
+  if (!mark || content.length <= max) return clip(content, max)
+  return `${clip(content.slice(0, -mark.length), Math.max(1, max - mark.length))}${mark}`
+}
+const historyBlock = (history?: { role: string; content: string }[], perMessage = 400): string => {
   if (!history || history.length === 0) return ''
-  const lines = history.slice(-8).map((m) => `${m.role}: ${clip(m.content, 400)}`)
+  const lines = history.slice(-8).map((m) => `${m.role}: ${historyLine(m.content, perMessage)}`)
   return `\n\nCONVERSATION SO FAR:\n${lines.join('\n')}`
 }
+
+/** True when a stored user message carries the runner's "[attached: ...]" mark. */
+export const hasAttachedMark = (content: string): boolean => ATTACHED_MARK.test(content)
+
+/**
+ * What a stage is told when THIS message carries no file but an earlier one did. Memory keeps
+ * the names of a turn's files, not the files: without this a model reads "[attached: a.png]" in
+ * the conversation and answers as if it saw a picture now.
+ */
+export const NO_ATTACHMENT_NOTE = `NOTE: nothing is attached to THIS message. The files of earlier messages (marked "[attached: ...]" in the conversation) are not visible to you now - only what was said about them then is. If this message is about a file you cannot see, say so and ask the user to attach it again; never describe a file you cannot see.`
 
 const section = (title: string, body?: string): string =>
   body && body.trim() ? `\n\n${title}:\n${body.trim()}` : ''
@@ -161,18 +196,19 @@ const PLANNER_RULES = `- Act autonomously: whenever the TOOLS can do the work or
 
 const PLANNER_NATIVE = `You are the PLANNER of an autonomous tool-using agent that works step by step.
 Produce a brief "thought" and an ordered "steps" list (1–6 DISTINCT, self-contained steps).
-Return an EMPTY steps list ONLY for a pure greeting, thanks or small talk, or a question you can answer completely from the STATE and general knowledge without any tool — then put the answer itself in "thought".
+Return an EMPTY steps list ONLY for a pure greeting, thanks or small talk, or a question that can be answered completely from the conversation, the STATE, what is attached to the message and general knowledge without any tool. Do NOT write the answer yourself: it is written right after you, from the same message. "thought" is your private one-sentence note; the user never sees it.
 ${PLANNER_RULES}`
 
 const PLANNER_PROMPTED = `You are the PLANNER of an autonomous tool-using agent that works step by step.
 
 Reply with a single JSON object, nothing else:
 { "reply": string, "plan": string[], "skills": string[] }
-- For a real goal: "reply" is one short sentence; "plan" is 1–6 DISTINCT, self-contained steps.
-- Set "plan": [] ONLY for a pure greeting, thanks or small talk, or a question you can answer completely from the STATE and general knowledge without any tool — then put the answer itself in "reply".
+- "reply" is your private one-sentence note (the user never sees it); for a real goal "plan" is 1–6 DISTINCT, self-contained steps.
+- Set "plan": [] ONLY for a pure greeting, thanks or small talk, or a question that can be answered completely from the conversation, the STATE and general knowledge without any tool. Do NOT write the answer yourself: it is written right after you, from the same message.
 ${PLANNER_RULES}`
 
-const PLANNER_SKILLS = `\nIf a SKILLS list is present, list the names of the skills that apply to this goal in "skills" (or leave it empty).`
+// A model once put a TOOL's name in "skills" (dropped with a warning): the two lists are told apart.
+const PLANNER_SKILLS = `\n"skills" takes names from the SKILLS list ONLY - packaged instructions, not tools: list the ones that apply to this goal, or leave it empty. Never put a name from TOOLS there.`
 
 // Only in the prompts of an agent with `config.executorTiers`: runs without it send what they
 // always did. The levels are spelled out the same way everywhere, so a model sees one vocabulary.
@@ -247,6 +283,19 @@ const SYNTHESIZER_SYSTEM = `You are the SYNTHESIZER. Answer the user's goal from
 - Do not ask follow-up questions unless the goal genuinely cannot be completed without the user.
 - Be concise and friendly. Plain text (light markdown is fine) — no JSON, no code.`
 
+// The answering path of an EMPTY plan: nothing ran, so the stage answers the message itself.
+// "SYNTHESIZER" stays in the first sentence: it is how the stage is told apart.
+const SYNTHESIZER_DIRECT = `You are the SYNTHESIZER of an autonomous tool-using agent. The planner found that this message needs no tool, so no tool was run: write the answer to the user yourself.
+- Answer the message under GOAL from the CONVERSATION SO FAR, the STATE, anything attached to this message and general knowledge.
+- Nothing was done in this turn: never say that something was looked up, changed or created now. If the message needs an action or data you do not have, say plainly what is missing.
+- Answer in the language of the user's message. Be concise and friendly. Plain text (light markdown is fine) — no JSON.`
+
+// The conversation is the material of a direct answer, so its messages get more room than in the
+// planner's prompt (compaction keeps the transcript itself within the window).
+const DIRECT_HISTORY_CHARS = 2000
+
+const noteLine = (note?: string): string => (note && note.trim() ? `\n${note.trim()}` : '')
+
 export const defaultPrompts: Prompts = {
   planner: (ctx) => ({
     system:
@@ -258,7 +307,7 @@ export const defaultPrompts: Prompts = {
       section('HELPERS', ctx.subagents) +
       section('SKILLS', ctx.skills) +
       `\n\nTOOLS:\n${ctx.toolCatalog}`,
-    prompt: `GOAL: ${ctx.goal}${historyBlock(ctx.history)}${stateBlock(ctx.state)}`,
+    prompt: `GOAL: ${ctx.goal}${noteLine(ctx.attachments)}${historyBlock(ctx.history)}${stateBlock(ctx.state)}`,
   }),
   executor: (ctx) => ({
     system:
@@ -271,7 +320,7 @@ export const defaultPrompts: Prompts = {
       section('SKILLS', ctx.skills) +
       section('ACTIVE SKILL INSTRUCTIONS', ctx.activeSkills),
     prompt: [
-      `GOAL: ${ctx.goal}`,
+      `GOAL: ${ctx.goal}${noteLine(ctx.attachments)}`,
       stateBlock(ctx.state).trimStart(),
       ctx.mode === 'prompted' ? `TOOLS:\n${ctx.toolCatalog}` : '',
       updatesBlock(ctx.updates),
@@ -299,19 +348,29 @@ export const defaultPrompts: Prompts = {
   }),
   synthesizer: (ctx) => ({
     system:
-      SYNTHESIZER_SYSTEM +
+      (ctx.direct ? SYNTHESIZER_DIRECT : SYNTHESIZER_SYSTEM) +
       (ctx.sandbox ? `\n- ${ctx.sandbox}` : '') +
       section('ACTIVE SKILL INSTRUCTIONS', ctx.activeSkills),
-    prompt: [
-      `GOAL: ${ctx.goal}`,
-      stateBlock(ctx.state).trimStart(),
-      updatesBlock(ctx.updates, 0, SYNTHESIZER_UPDATES_ADVICE),
-      `What was done:\n${numbered(ctx.done, '(no changes)')}`,
-      ctx.findings?.length ? `FINDINGS (tool results):\n${ctx.findings.join('\n')}` : '',
-      'Write the final answer for the user.',
-    ]
-      .filter(Boolean)
-      .join('\n\n'),
+    prompt: ctx.direct
+      ? [
+          `GOAL: ${ctx.goal}${noteLine(ctx.attachments)}`,
+          historyBlock(ctx.history, DIRECT_HISTORY_CHARS).trimStart(),
+          stateBlock(ctx.state).trimStart(),
+          updatesBlock(ctx.updates, 0, SYNTHESIZER_UPDATES_ADVICE),
+          'Write the answer for the user.',
+        ]
+          .filter(Boolean)
+          .join('\n\n')
+      : [
+          `GOAL: ${ctx.goal}${noteLine(ctx.attachments)}`,
+          stateBlock(ctx.state).trimStart(),
+          updatesBlock(ctx.updates, 0, SYNTHESIZER_UPDATES_ADVICE),
+          `What was done:\n${numbered(ctx.done, '(no changes)')}`,
+          ctx.findings?.length ? `FINDINGS (tool results):\n${ctx.findings.join('\n')}` : '',
+          'Write the final answer for the user.',
+        ]
+          .filter(Boolean)
+          .join('\n\n'),
   }),
 }
 

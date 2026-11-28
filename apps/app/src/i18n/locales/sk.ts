@@ -11,7 +11,6 @@ const sk: Catalog = {
   'prov.anthropic': 'Modely Claude.',
   'prov.openai': 'Modely GPT.',
   'prov.openrouter': 'Jeden kľúč k modelom mnohých firiem.',
-  'prov.cloudflare': 'Modely Workers AI cez vašu AI Gateway.',
   'prov.deepseek': 'Modely DeepSeek.',
   'prov.qwen': 'Modely Qwen od Alibaba Cloud.',
   'prov.kimi': 'Modely Kimi od Moonshot AI.',
@@ -32,14 +31,6 @@ const sk: Catalog = {
   'region.singapore': 'Medzinárodný (Singapur)',
   'region.china': 'Čína',
   'region.beijing': 'Čína (Peking)',
-  'cf.accountId': 'ID účtu',
-  'cf.gatewayId': 'ID brány',
-  'cf.apiToken': 'Token API',
-  'cf.gatewayToken': 'Token brány (nepovinné)',
-  'cf.gatewayTokenHint': 'Len pre bránu so zapnutým overovaním.',
-  'cf.note':
-    'Požiadavky idú z tejto stránky priamo do Cloudflare AI Gateway. Token potrebuje oprávnenie Workers AI. Na overenie sa pošle jedna drobná požiadavka.',
-  'cf.badAccount': 'ID účtu má 32 znakov: číslice a písmená a až f.',
   'err.unauthorized': 'Poskytovateľ kľúč neprijal (401). Skontrolujte, či je skopírovaný celý.',
   'err.forbidden': 'Kľúč k tomu nemá prístup (403). Skontrolujte jeho oprávnenia.',
   'err.rateLimited':
@@ -48,13 +39,11 @@ const sk: Catalog = {
     'Poskytovateľ odmietol: zostatok účtu je vyčerpaný ({status}). Dobite ho u poskytovateľa a skúste to znova.',
   'err.contentFilter':
     'Filter obsahu poskytovateľa túto požiadavku odmietol ({status}). Formulujte ju inak a skúste to znova.',
-  'err.notFound': 'Poskytovateľ túto adresu nepozná (404). Skontrolujte účet a bránu.',
+  'err.notFound': 'Poskytovateľ túto adresu nepozná (404).',
   'err.server': 'Poskytovateľ odpovedal chybou ({status}). Skúste to o chvíľu znova.',
   'err.network':
     'Poskytovateľa sa nepodarilo zastihnúť. Skontrolujte pripojenie; požiadavku môže blokovať aj rozšírenie prehliadača.',
   'err.offline': 'Nie ste pripojení na internet. Pripojte sa a skúste to znova.',
-  'err.cloudflare':
-    'Cloudflare prehliadaču neodpovedal. Skontrolujte ID účtu a ID brány, či brána existuje a či ju token smie používať.',
   'err.noModels':
     'Kľúč funguje, ale poskytovateľ nemá konverzačný model, ktorý vie volať nástroje.',
   'err.badResponse': 'Poskytovateľ odpovedal inak, než aplikácia čakala.',
@@ -69,6 +58,8 @@ const sk: Catalog = {
   'tiers.medium': 'Vyvážený',
   'tiers.mediumHint': 'Robí väčšinu práce.',
   'tiers.cheap': 'Rýchly',
+  'tiers.single':
+    'Chat používa na všetko model {model}. Tieto tri platia znova, keď v chate zvolíte „Automaticky“.',
   'tiers.cheapHint': 'Jednoduché kroky za najnižšiu cenu.',
   'tiers.auto': 'Automaticky',
   'tiers.window': 'kontext: {tokens} tokenov',
@@ -80,8 +71,6 @@ const sk: Catalog = {
   },
   'tiers.reused':
     'Tento poskytovateľ má menej ako tri vhodné modely, takže jeden model zastáva viac rolí.',
-  'tiers.static':
-    'Cloudflare nedovolí prehliadaču načítať zoznam modelov, preto je tu vstavaný zoznam modelov Workers AI, ktoré vedia volať nástroje.',
   'tiers.updated': 'Zoznam z {date}',
   'tiers.refresh': 'Obnoviť zoznam',
   'tiers.continue': 'Začať konverzáciu',
@@ -104,6 +93,8 @@ const sk: Catalog = {
   'chat.try3': 'Pomôž mi napísať zdvorilé odmietnutie pozvania',
   'chat.settings': 'Nastavenia',
   'chat.provider': 'Poskytovateľ',
+  'chat.auto': 'Automaticky',
+  'chat.allModels': 'Všetky modely…',
   'files.add': 'Pridať súbory',
   'files.downloadAll': 'Stiahnuť všetko (.zip)',
   'files.clear': 'Vymazať všetky súbory',
@@ -135,6 +126,7 @@ const sk: Catalog = {
   'img.refused': 'Obrázok nevznikol. {reason}',
   'set.title': 'Nastavenia',
   'set.back': 'Späť do chatu',
+  'set.closeConfirm': 'Zavrieť bez uloženia? To, čo ste zadali do formulára, sa stratí.',
   'set.language': 'Jazyk',
   'set.languageAuto': 'Automaticky: {language}',
   'set.providers': 'Poskytovatelia',
@@ -157,6 +149,98 @@ const sk: Catalog = {
     'Odstráni z tohto prehliadača vaše kľúče, konverzácie, zoznamy modelov a nastavenia aj offline kópiu aplikácie. Poskytovatelia z toho nič neuchovávajú.',
   'set.deleteAllConfirm':
     'Vymazať vaše kľúče, konverzácie, zoznamy modelov a nastavenia z tohto zariadenia? Nedá sa to vrátiť.',
+  // ── skills and MCP servers ──
+  'set.tabApp': 'Aplikácia a údaje',
+  'common.cancel': 'Zrušiť',
+  'sk.title': 'Zručnosti',
+  'sk.lead':
+    'Zručnosť je súbor pokynov pre určitý druh úlohy. Asistent vidí opis každej zručnosti a zvyšok číta, len keď to úloha potrebuje.',
+  'sk.dataNote':
+    'Všetko v zručnosti je text. Aplikácia z nej nič nespúšťa: asistent môže čítať jej súbory a kód spúšťa len vo vlastnom sandboxe, po tom, čo sa vás opýta. Za zručnosť, ktorú pridáte, zodpovedáte vy.',
+  'sk.builtin': 'Vstavané',
+  'sk.yours': 'Vaše zručnosti',
+  'sk.none': 'Zatiaľ ste nepridali žiadnu zručnosť.',
+  'sk.add': 'Pridať zručnosť',
+  'sk.addHint':
+    'Súbor Markdown (.md), alebo archív .zip či .skill s jedným alebo viacerými priečinkami zručností (každý so súborom SKILL.md).',
+  'sk.use': 'Používať zručnosť {name}',
+  'sk.view': 'Zobraziť',
+  'sk.delete': 'Vymazať',
+  'sk.deleteConfirm': 'Vymazať zručnosť {name} z tohto zariadenia?',
+  'sk.files': 'Súbory: {count}',
+  'sk.skipped': 'Vynechané (nie je text): {count}',
+  'sk.reviewTitle': 'Pridať k vašim zručnostiam',
+  'sk.name': 'Názov',
+  'sk.description': 'Kedy ju použiť',
+  'sk.save': 'Pridať',
+  'sk.replace': 'Nahradiť zručnosť s týmto názvom, ktorú už máte',
+  'sk.err.type': 'Vyberte súbor .md, .zip alebo .skill.',
+  'sk.err.archive': 'Tento súbor nie je archív ZIP, alebo je poškodený.',
+  'sk.err.big':
+    'Archív je príliš veľký: príliš veľa súborov, príliš veľa bajtov, alebo sa rozbalí do mnohonásobku svojej veľkosti.',
+  'sk.err.entry':
+    'Archív obsahuje položku, ktorú nemožno použiť: cestu mimo archívu, odkaz alebo rovnaký názov dvakrát.',
+  'sk.err.encrypted': 'Archív je chránený heslom. Odstráňte heslo a skúste to znova.',
+  'sk.err.method':
+    'Archív používa kompresiu, ktorú táto aplikácia nevie čítať. Uložte ho ako bežný ZIP.',
+  'sk.err.noSkill': 'V archíve sa nenašiel žiadny SKILL.md.',
+  'sk.err.frontmatter':
+    'SKILL.md musí byť text, ktorý sa začína názvom a opisom medzi riadkami ---.',
+  'sk.err.name':
+    'Názov tvoria malé latinské písmená, číslice a jednotlivé spojovníky, najviac 64 znakov.',
+  'sk.err.description': 'Je potrebný opis, najviac 1024 znakov.',
+  'sk.err.size': 'Zručnosť je príliš veľká.',
+  'sk.err.builtin': 'Tento názov má vstavaná zručnosť. Zvoľte iný.',
+  'sk.err.limit': 'Viac zručností aplikácia neuchováva. Najprv jednu vymažte.',
+  'mcp.title': 'Servery MCP',
+  'mcp.lead':
+    'Pripojte vlastné servery nástrojov (Model Context Protocol, cez HTTP). Asistent potom môže volať ich nástroje a to, čo odosiela, ide na daný server. Za server, ktorý pridáte, zodpovedáte vy.',
+  'mcp.empty': 'Zatiaľ žiadne servery.',
+  'mcp.add': 'Pridať server',
+  'mcp.url': 'Adresa',
+  'mcp.name': 'Názov (nepovinný)',
+  'mcp.auth': 'Autorizácia',
+  'mcp.authNone': 'Žiadna',
+  'mcp.authHeaders': 'Hlavičky',
+  'mcp.authOauth': 'Prihlásenie (OAuth)',
+  'mcp.headerName': 'Názov hlavičky',
+  'mcp.headerValue': 'Hodnota',
+  'mcp.headerAdd': 'Pridať hlavičku',
+  'mcp.headersNote':
+    'Hodnoty sú šifrované a uložené v tomto zariadení, rovnako ako vaše kľúče. Odosielajú sa iba tomuto serveru.',
+  'mcp.oauthNote':
+    'Budete presmerovaní na prihlasovaciu stránku servera a potom späť sem. Prihlásenie je v tomto zariadení uložené šifrovane.',
+  'mcp.connecting': 'Pripája sa…',
+  'mcp.needsAuth': 'Je potrebné prihlásenie',
+  'mcp.notConnected': 'Nepripojené',
+  'mcp.use': 'Používať server {name}',
+  'mcp.reconnect': 'Pripojiť znova',
+  'mcp.remove': 'Odstrániť',
+  'mcp.removeConfirm': 'Odstrániť {name} z tohto zariadenia aj s jeho hlavičkami a prihlásením?',
+  'mcp.signIn': 'Prihlásiť sa',
+  'mcp.signOut': 'Odhlásiť sa',
+  'mcp.tools': 'Nástroje: {count}',
+  'mcp.readOnly': 'len na čítanie',
+  'mcp.toolsNote':
+    'Nástroj, ktorý nie je označený ako len na čítanie, sa vás pred spustením opýta.',
+  'mcp.err.url':
+    'Zadajte webovú adresu ako https://example.com/mcp, bez používateľského mena a hesla.',
+  'mcp.err.insecure': 'Možno použiť len adresy https:// (http:// funguje iba pre localhost).',
+  'mcp.err.duplicate': 'Tento server už v zozname je.',
+  'mcp.err.header':
+    'Každá hlavička potrebuje názov a hodnotu v jednom riadku. Niektoré názvy nastavuje prehliadač a nemožno ich použiť.',
+  'mcp.err.limit': 'Viac serverov aplikácia neuchováva. Najprv jeden odstráňte.',
+  'mcp.err.noAnswer':
+    'Server neodpovedá. Je nedostupný, alebo nepovoľuje požiadavky z {origin} (jeho nastavenia CORS musia túto adresu povoliť).',
+  'mcp.err.corsHeaders':
+    'Niektoré požiadavky zostali bez odpovede. Server, alebo jeho prihlasovací server, musí v nastaveniach CORS povoliť {origin} a hlavičky požiadaviek.',
+  'mcp.err.elsewhere': 'Server odkázal aplikáciu na inú adresu ({host}). Tam aplikácia nejde.',
+  'mcp.err.unauthorized':
+    'Server požiadavku odmietol ({status}). Skontrolujte hlavičky, alebo zvoľte prihlásenie.',
+  'mcp.err.status': 'Server odpovedal chybou ({status}).',
+  'mcp.err.timeout': 'Server neodpovedal včas.',
+  'mcp.err.failed': 'Pripojenie sa nepodarilo: toto neodpovedá ako server MCP.',
+  'mcp.err.oauth': 'Prihlásenie nebolo dokončené. Skúste to znova.',
   'pwa.install': 'Nainštalovať aplikáciu',
   'pwa.installShort': 'Nainštalovať',
   'pwa.iosHint': 'Inštalácia: ťuknite na Zdieľať a potom na „Pridať na plochu“.',

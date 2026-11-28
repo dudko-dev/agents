@@ -3,7 +3,6 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { classify, isChatModel } from '../src/models/classify.ts'
 import { FAMILY_DATA } from '../src/models/families.ts'
-import { CLOUDFLARE_MODELS } from '../src/providers/cloudflare-models.ts'
 import {
   parseAnthropicModels,
   parseDeepSeekModels,
@@ -65,7 +64,6 @@ for (const [provider, models, only] of [
     // The vendors the tables know; others are ranked by price on purpose.
     (m: ModelInfo) => /^(anthropic|google|openai|x-ai|deepseek|meta-llama|mistralai)\//.test(m.id),
   ],
-  ['cloudflare', CLOUDFLARE_MODELS, undefined],
   ['deepseek', parseDeepSeekModels(fixture('deepseek-models.json')), undefined],
   [
     'qwen',

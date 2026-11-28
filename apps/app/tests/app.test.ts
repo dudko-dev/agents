@@ -11,7 +11,7 @@ import {
   migrateSettings,
   parseSettings,
 } from '../src/state/settings.ts'
-import { CHAT_ONLY } from '../src/providers/types.ts'
+import { CHAT_ONLY, REMOVED_PROVIDERS, isProviderId } from '../src/providers/types.ts'
 
 const skill = (path: string) =>
   parseSkillMarkdown(
@@ -51,8 +51,8 @@ describe('built-in skills', () => {
 
 describe('stored state', () => {
   test("a credential is one encrypted string of fields; the app's own refs", () => {
-    const cf = { accountId: 'a', gatewayId: 'default', apiToken: 't' }
-    assert.deepEqual(decodeCredential(encodeCredential(cf)), cf)
+    const qwen = { apiKey: 'sk-test', region: 'intl' }
+    assert.deepEqual(decodeCredential(encodeCredential(qwen)), qwen)
     assert.deepEqual(decodeCredential('AIza-bare-key'), { apiKey: 'AIza-bare-key' })
     assert.equal(decodeCredential(undefined), undefined)
     assert.equal(credentialRef('google'), 'app:google')
@@ -64,11 +64,13 @@ describe('stored state', () => {
         '{"v":1,"language":"de","roles":{"chat":"anthropic"},"approvalMode":"autopilot"}',
       ),
       {
-        v: 1,
+        v: 3,
         language: 'de',
         roles: { chat: 'anthropic' },
         approvalMode: 'autopilot',
         imageGeneration: true,
+        chatModel: {},
+        skillsOff: [],
       },
     )
     assert.equal(parseSettings('{"imageGeneration":false}').imageGeneration, false)
@@ -91,20 +93,86 @@ describe('stored state', () => {
     assert.deepEqual(
       parseSettings('{"language":"de","operator":"anthropic","approvalMode":"autopilot"}'),
       {
-        v: 1,
+        v: 3,
         language: 'de',
         roles: { chat: 'anthropic' },
         approvalMode: 'autopilot',
         imageGeneration: true,
+        chatModel: {},
+        skillsOff: [],
       },
     )
-    assert.deepEqual(migrateSettings({ language: 'fr' }), { language: 'fr', v: 1, roles: {} })
+    assert.deepEqual(migrateSettings({ language: 'fr' }), {
+      language: 'fr',
+      v: 3,
+      roles: {},
+      chatModel: {},
+    })
+    // Version 1 → 2: the model choice of the composer's menu starts as Auto for every provider,
+    // whatever a version-1 record held under that name.
+    assert.deepEqual(
+      migrateSettings({ v: 1, roles: { chat: 'google' }, chatModel: { google: 'x' } }),
+      {
+        v: 3,
+        roles: { chat: 'google' },
+        chatModel: {},
+      },
+    )
+    assert.deepEqual(
+      parseSettings(
+        '{"v":2,"chatModel":{"google":"gemini-3.8-flash","evil":"x","openai":7,"anthropic":""}}',
+      ).chatModel,
+      { google: 'gemini-3.8-flash' },
+    )
+    assert.deepEqual(parseSettings('{"v":2,"chatModel":["google"]}').chatModel, {})
     assert.deepEqual(parseSettings('{"language":"pl"}'), { ...DEFAULT_SETTINGS, language: 'pl' })
     assert.deepEqual(
       parseSettings('{"v":7,"language":"es","roles":{"chat":"openai","video":"x"},"future":true}'),
       { ...DEFAULT_SETTINGS, language: 'es', roles: { chat: 'openai' } },
     )
     assert.equal(DEFAULT_SETTINGS.v, SETTINGS_VERSION)
+  })
+  test('settings migrate: version 2 → 3 drops a provider the app no longer offers from every role and choice', () => {
+    assert.deepEqual(REMOVED_PROVIDERS, ['cloudflare'])
+    assert.equal(isProviderId('cloudflare'), false)
+    // Only what names the removed provider goes: the other roles and choices are the person's.
+    assert.deepEqual(
+      migrateSettings({
+        v: 2,
+        language: 'ru',
+        roles: { chat: 'cloudflare', image: 'google', speech: 'cloudflare' },
+        chatModel: { cloudflare: '@cf/zai-org/glm-5.3', google: 'gemini-3.8-flash' },
+        approvalMode: 'ask-all',
+      }),
+      {
+        v: 3,
+        language: 'ru',
+        roles: { image: 'google' },
+        chatModel: { google: 'gemini-3.8-flash' },
+        approvalMode: 'ask-all',
+      },
+    )
+    // No chat provider is left chosen: the app takes the first connected one, or the start screen.
+    assert.deepEqual(
+      parseSettings('{"v":2,"roles":{"chat":"cloudflare"},"chatModel":{"cloudflare":"x"}}'),
+      DEFAULT_SETTINGS,
+    )
+    // From the very first shape, through every step.
+    assert.deepEqual(parseSettings('{"operator":"cloudflare","language":"de"}'), {
+      ...DEFAULT_SETTINGS,
+      language: 'de',
+    })
+    // A record that is not one is not trusted.
+    assert.deepEqual(migrateSettings({ v: 2, roles: 'cloudflare', chatModel: ['cloudflare'] }), {
+      v: 3,
+      roles: {},
+      chatModel: {},
+    })
+    assert.deepEqual(
+      migrateSettings({ v: 2, roles: { chat: 'anthropic' }, chatModel: { anthropic: 'a' } }),
+      { v: 3, roles: { chat: 'anthropic' }, chatModel: { anthropic: 'a' } },
+    )
+    assert.equal(SETTINGS_VERSION, 3)
   })
   test('every capability a later phase brings has a role already; chat and image are used now', () => {
     assert.deepEqual(

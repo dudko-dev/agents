@@ -7,14 +7,8 @@ import {
   parseOpenAIModels,
   parseOpenRouterModels,
 } from '../src/providers/listing.ts'
-import { CLOUDFLARE_MODELS } from '../src/providers/cloudflare-models.ts'
 import type { ModelInfo } from '../src/providers/types.ts'
-import {
-  anthropicClass,
-  googleClass,
-  openaiClass,
-  cloudflareClass,
-} from '../src/models/families.ts'
+import { anthropicClass, googleClass, openaiClass } from '../src/models/families.ts'
 import {
   applyOverrides,
   eligibleModels,
@@ -80,13 +74,6 @@ describe('family tables', () => {
     assert.equal(openaiClass('gpt-5.5-pro')?.kind, 'premium')
     assert.equal(openaiClass('o3-pro')?.kind, 'premium')
     assert.equal(openaiClass('gpt-4o-realtime-preview'), undefined)
-  })
-  test('Cloudflare: known families by strength, others by the parameter count', () => {
-    assert.equal(cloudflareClass('@cf/zai-org/glm-5.3')?.kind, 'smart')
-    assert.equal(cloudflareClass('@cf/zai-org/glm-4.7-flash')?.kind, 'cheap')
-    assert.equal(cloudflareClass('@cf/ibm-granite/granite-4.0-h-micro')?.kind, undefined)
-    assert.equal(cloudflareClass('@cf/acme/newthing-70b')?.kind, 'medium')
-    assert.equal(cloudflareClass('@cf/acme/tiny-1b')?.kind, undefined)
   })
 })
 
@@ -155,15 +142,6 @@ describe('picks per provider (recorded-shape listings)', () => {
       [picks.smart.reason.code, picks.medium.reason.code, picks.cheap.reason.code],
       ['priciest', 'middle', 'cheapest'],
     )
-  })
-  test('Cloudflare (the built-in list): GLM-5.3, Qwen3.8, the cheapest capable light model', () => {
-    const picks = pickTiers('cloudflare', CLOUDFLARE_MODELS)!
-    assert.deepEqual(ids(picks), [
-      '@cf/zai-org/glm-5.3',
-      '@cf/qwen/qwen3.8-27b',
-      '@cf/google/gemma-4-26b-a4b-it',
-    ])
-    assert.equal(runWindow(picks), 256_000)
   })
 })
 

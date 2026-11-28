@@ -1,0 +1,48 @@
+import { isProviderId, type ProviderId } from './providers/types.ts'
+
+/**
+ * The screens of the app. `home` is the chat when a provider is connected and the start screen
+ * when none is; every other screen is opened above it, one history entry per level, so the
+ * browser's Back (the Android gesture, the iOS swipe) goes one level up, as the Back button does.
+ */
+export type Screen =
+  | { name: 'home' }
+  | { name: 'connect'; provider: ProviderId }
+  | { name: 'tiers'; provider: ProviderId }
+  | { name: 'settings' }
+
+/** A history entry of the app: its screen, and how many entries it is above the first one. */
+export interface Entry {
+  screen: Screen
+  depth: number
+}
+
+export const HOME: Screen = { name: 'home' }
+
+/**
+ * What a history entry's state says, checked: it comes back from the browser (a reload, Back
+ * after an update of the app), so nothing in it is trusted. An earlier version's `start` and
+ * `chat` are `home`; a screen of a provider the app does not have is `home` too.
+ */
+export const entryOf = (state: unknown): Entry | undefined => {
+  if (!state || typeof state !== 'object') return undefined
+  const { screen, depth } = state as { screen?: unknown; depth?: unknown }
+  if (!screen || typeof screen !== 'object') return undefined
+  const { name, provider } = screen as { name?: unknown; provider?: unknown }
+  const at = typeof depth === 'number' && Number.isInteger(depth) && depth > 0 ? depth : 0
+  if (name === 'settings') return { screen: { name }, depth: at }
+  if ((name === 'connect' || name === 'tiers') && isProviderId(provider))
+    return { screen: { name, provider }, depth: at }
+  return { screen: HOME, depth: at }
+}
+
+const TYPED =
+  'input:not([type]), input[type="text"], input[type="password"], input[type="url"], textarea'
+
+/** Whether a form under `root` holds text that was typed and not saved (a key, an address, a draft). */
+export const hasUnsavedInput = (root: ParentNode): boolean =>
+  [...root.querySelectorAll('form')].some((form) =>
+    [...form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(TYPED)].some(
+      (field) => field.value.trim() !== '',
+    ),
+  )

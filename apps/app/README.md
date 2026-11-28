@@ -5,21 +5,25 @@ An everyday assistant that runs entirely in the browser, built on
 [`@dudko.dev/agent-web`](../../packages/agent-web). Private; the site's build mounts it under
 `/app/`.
 
-- **Bring your own key**: Google AI, Anthropic, OpenAI, OpenRouter, Cloudflare (AI Gateway),
-  DeepSeek, Qwen (Alibaba Cloud Model Studio) or Kimi (Moonshot AI).
+- **Bring your own key**: Google AI, Anthropic, OpenAI, OpenRouter, DeepSeek, Qwen (Alibaba
+  Cloud Model Studio) or Kimi (Moonshot AI).
   Every call goes from the page straight to the provider; keys are kept encrypted in the
   browser (the core's vault) and are never sent anywhere else. Qwen and Kimi keys are made per
   region, so their key form asks for it: Qwen - International (Singapore,
   `dashscope-intl.aliyuncs.com`) or China (Beijing, `dashscope.aliyuncs.com`); Kimi -
   International (`api.moonshot.ai`) or China (`api.moonshot.cn`). Qwen's US (Virginia) region is
   not offered: its endpoint refuses a browser's preflight for chat calls, and the app has no
-  proxy. These three make no images here.
+  proxy. These three make no images here. Cloudflare Workers AI / AI Gateway is not offered
+  either: neither endpoint answers a browser's preflight (checked 2026-11-28), so it cannot be
+  called without a server in between (see "A provider that was removed").
 - **Three models, picked for you** from the provider's own list: a smart one plans and writes the
   answer, a balanced one does the work, a fast one takes the light steps. Each can be changed.
+  The model chip under the message field switches quickly: **Auto** (those three), or ONE model
+  for everything, or another connected provider (see "The model menu").
 - **Computes instead of guessing**: `run_js` (a sandboxed JavaScript engine, asks first) and
   `run_sql` (an in-memory SQLite for the task).
 - **Asks before it changes something**: running code, writing or deleting a file, and (later) a
-  tool of a server you added show a card first. Making a picture, converting a PDF and tracing an
+  tool of a server you added (unless the server marks it read-only) show a card first. Making a picture, converting a PDF and tracing an
   image do not ask - they only add a file to the workspace - unless that file is already there:
   replacing it asks.
 - **Files and documents, on the device**: a workspace of files in the browser (attach with "+",
@@ -33,6 +37,10 @@ An everyday assistant that runs entirely in the browser, built on
   first); `generate_image` uses an image model of Google AI, OpenAI or OpenRouter, picked from the
   key's own listing (Settings → Images; each picture is paid for with the key; at most 4 an
   answer, no consent card).
+- **Your own skills**: Settings → Skills takes a Markdown file, a `.zip` or Anthropic's `.skill`
+  archive (see "Skills"). The built-in ones can be switched off.
+- **Your own MCP servers**: Settings → MCP servers connects tool servers over Streamable HTTP -
+  without authorization, with headers, or with a sign-in (OAuth) - see "MCP servers".
 - **Installable** (PWA): opens offline (answers need the network), in 33 languages.
 
 ```bash
@@ -68,6 +76,157 @@ nothing inside a file is an instruction.
 The two converters are lazy: their WebAssembly (4.9 MB and 1.1 MB) is fetched with the first PDF
 or the first trace and is not part of the installed app shell; once fetched, the service worker
 keeps it, so it works offline afterwards.
+
+## Skills
+
+A skill is an [Agent Skills](https://agentskills.io/specification) folder: a `SKILL.md` with
+`name` and `description` in its frontmatter, and text files beside it. Three ways in:
+
+- **a Markdown file** (`.md`): a `SKILL.md`, or plain Markdown - then the name comes from the
+  file's name and the description from its first heading, and both are shown to confirm or edit;
+- **a `.zip`** with one or several skill folders (a `SKILL.md` directly in each; a folder inside
+  a skill belongs to that skill; files outside any skill are ignored);
+- **a `.skill`** - Anthropic's packaging of one skill: a ZIP (deflate) whose entries start with
+  the skill's folder, `<name>/SKILL.md` (`package_skill.py` in
+  [anthropics/skills](https://github.com/anthropics/skills/blob/main/skills/skill-creator/scripts/package_skill.py)).
+
+**Nothing of a skill is run by the app.** Every file is kept as text - a script too. The model
+sees each skill's one-line description, loads its body when a task fits (`load_skill`) and may
+read its files (`read_skill_file`); code runs only when the model passes it to `run_js`, which
+asks first, in the sandbox. What is not text (a picture, an archive inside the archive) is left
+out, and the dialog says how many files were. A skill you add is your responsibility: its text
+is instructions the model may follow.
+
+The archive is read by the app's own reader (`src/files/unzip.ts`: the central directory, then
+`DecompressionStream('deflate-raw')`), which refuses - in words - a name that is absolute or has
+`..`, a backslash or a drive letter, a symbolic link, an encrypted entry, a compression other
+than stored / deflate, the same name twice, and an archive that is too large: 20 MB packed, 512
+entries, 2 MB a file and 16 MB in all unpacked - counted while unpacking, not read from a
+header - or one that unpacks to more than 100 times its packed size. A name is 1-64 lowercase
+Latin letters, digits and single hyphens; a description up to 1024 characters; a skill up to
+64 files and 1 million characters; 50 skills. A skill never replaces a built-in one, and
+replaces one of yours only when you tick "Replace". They are kept in IndexedDB
+(`agent-app-skills`), and "Delete everything" removes them.
+
+The agent's own notebook of lessons (the core's `learning`) is not switched on in the app yet.
+
+## MCP servers
+
+Settings → MCP servers: an address (Streamable HTTP), a name (the prefix of its tools:
+`<name>__<tool>`), and how the server is authorized:
+
+- **None**.
+- **Headers**: name and value pairs. The values are encrypted in the vault (the same one as the
+  keys: AES-GCM, a non-extractable key, IndexedDB) and are nowhere else - not in `localStorage`
+  (which keeps the list: names, addresses, header NAMES), not in React state, a URL or a log.
+  They are sent to that server's origin only: a request anywhere else is not made.
+- **Sign in (OAuth 2.1)**: discovery, a client ID metadata document where the authorization
+  server takes one (`/app/oauth/client.json`, on agent.dudko.dev) or dynamic registration, PKCE;
+  the tokens are the core's encrypted vault records. Signing in leaves the app for the server's
+  page and comes back to `/app/` - in a tab and in the installed app alike (the service worker
+  never stores a page, so the answer's `?code=` is never cached); the answer is taken out of the
+  address before anything else runs.
+
+Each server has a switch (off: not connected, its tools not the assistant's), "Connect again",
+"Remove" (which also removes its headers and sign-in from the vault), its status and its tools,
+with the ones the server marks read-only. Consent is unchanged: under "ask before changes" a
+tool that is not marked read-only shows a card first. A server's handshake `instructions` reach
+the model as third-party text, as the core does it.
+
+**A server you add is your choice.** The assistant can call its tools, and what it passes to a
+tool goes to that server.
+
+What a server needs to be reachable from a browser: `https://` (plain `http://` only for
+`localhost` / `127.0.0.1` - anything else is mixed content, refused in words before a request),
+and CORS headers that allow `https://agent.dudko.dev` and the request headers MCP sends. One
+that gives the browser no answer is said so ("No answer from the server. It is unreachable, or
+it does not allow requests from …"), never "Failed to fetch". Redirects are not followed.
+
+Not in this version: a server's skills (the MCP Skills extension), questions a server asks in
+the middle of a call (elicitation) - both wait for their strings in the 33 languages - and MCP
+Apps (a server's own interface), which need a sandbox origin of their own: all three are off,
+and nothing of them is declared to a server.
+
+### What the Content-Security-Policy gives up for this
+
+Before, `/app/*` could connect only to the model providers' hosts. A server a person adds is any
+host, and the header is static - so `connect-src` is now `'self' https: http://localhost:*
+http://127.0.0.1:*`. Everything else is as strict as it was (`script-src 'self'
+'wasm-unsafe-eval'`, `frame-src 'none'`, `form-action 'none'`, …).
+
+What that gives up: the policy no longer stops the PAGE'S OWN code from sending something to an
+arbitrary https host. What still holds:
+
+- no script but the app's own runs in the page (`script-src`), so there is no foreign code to
+  make such a request;
+- the app's code makes a request in two places only (`tests/mcp.test.ts` scans the source): the
+  providers' `providerFetch` - fixed hosts, redirects refused - and one server's
+  `createServerFetch`, which sends only to that server's origin (with OAuth: also to the
+  authorization server it names, https only), redirects refused;
+- the model has no fetch tool: `web_fetch` (the core's `egress`) is not enabled in the app, and
+  `run_js` has no network. The model's way out is the tools of a server the person added.
+
+## The model menu
+
+The chip under the message field says what will answer - "Google AI · Auto", or "Google AI ·
+<model>" - and its menu changes it without a trip to Settings:
+
+- **Auto** (the default): the three tiers, with any per-tier choice from Settings → Models;
+- **a model**: the three picks (with their role), then the provider's other models that can run
+  the agent, newest first, eight rows in all, then "All models…" (Settings → Models). The chosen
+  model does EVERYTHING - plans, does every step, writes the answer, no escalation - until Auto
+  is chosen again. The per-tier choices are kept and bypassed, and Settings → Models says so;
+- with several providers connected: the providers, to switch which one answers.
+
+The choice is the person's, per provider, for every chat (`settings.chatModel`, since settings
+version 2); a chat started earlier uses the current choice. A model the key cannot use goes the usual
+way ("not available to this key"); a chosen model that left the listing falls back to Auto.
+
+## A provider that was removed (what happens to its data)
+
+Cloudflare was offered until 2026-11-28. An install that connected it still holds its data, and
+the app removes all of it the next time it opens, before anything is shown:
+
+- the **credential** (account ID, gateway ID, API token, gateway token; `app:cloudflare` in the
+  vault) is **deleted**: it is the secret of a provider the app can no longer call, so it is not
+  kept. The token itself is not revoked - that is done in Cloudflare's dashboard;
+- its stored model list and the per-tier choices (`agent-app-models`) are deleted;
+- the settings (version 3) drop it from every role and its model choice. The chat then answers
+  with another connected provider, or the app opens on the start screen when there is none.
+
+Chats are untouched.
+
+## Settings: Back, Close and Esc
+
+Settings, a provider's models and a key form have one header that stays at the top while the
+screen scrolls: **Back** (one level up), the title, and **Close** ("×": straight to the chat from
+any depth, the message field focused). `Esc` does what Close does, unless a dialog, a menu or a
+choice list is open. Each level is an entry of the browser's history, so the browser's Back, the
+Android gesture and the iOS swipe go one level up as well; Close goes back all the levels at
+once, so Forward still leads in again. When a form holds text that was typed and not saved (a
+key, a server's address), Close and Esc ask once before dropping it - nothing typed is kept
+anywhere. With no provider connected there is no chat to close to: Back leads to the start
+screen, and there is no Close. In a wide window the tabs stay under the header; on a phone only
+the header stays.
+
+## Names that meet (files)
+
+A NEW file of yours never replaces another:
+
+- an upload (`/uploads/`) or an attachment (`/attachments/`) whose name is taken gets a free one
+  - `report-2.pdf`, `report-3.pdf`, … (the extension kept, the name within 80 characters) -
+  unless its bytes are exactly the file that is there: then that file is the one, and nothing is
+  kept twice. The message is told the path its file really has;
+- names are cleaned first (`a b.pdf` and `a_b.pdf`, or two Unicode forms of one name, are one
+  name), so such a pair is handled the same way;
+- the workspace tells `Report.PDF` from `report.pdf` (the assistant may write both), but a new
+  upload or attachment does not take a name that differs from another only by case, and
+  "Download all (.zip)" renames the later one of such a pair INSIDE the archive
+  (`report-2.pdf`), because Windows and macOS would unpack one over the other;
+- the assistant's own tools are different: `fs_write`, and `pdf_to_markdown` /
+  `vectorize_image` when what they would write is already there, ask before they replace.
+  `generate_image` never takes a used name, and `sql_load_file` refuses a table that exists
+  unless told to replace it.
 
 ## One origin with the rest of the site (a decision, not an accident)
 

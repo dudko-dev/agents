@@ -33,11 +33,8 @@ export const listKimi = async (
   fetchImpl: Fetch,
   now = Date.now(),
 ): Promise<Listing> => {
-  const body = await requestJson(
-    fetchImpl,
-    `${kimiBaseUrl(credential)}/models`,
-    { headers: { authorization: `Bearer ${credential.apiKey}` } },
-    'network',
-  )
-  return { provider: 'kimi', models: parseKimiModels(body), source: 'live', fetchedAt: now }
+  const body = await requestJson(fetchImpl, `${kimiBaseUrl(credential)}/models`, {
+    headers: { authorization: `Bearer ${credential.apiKey}` },
+  })
+  return { provider: 'kimi', models: parseKimiModels(body), fetchedAt: now }
 }

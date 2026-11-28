@@ -1,10 +1,10 @@
 import type { Page } from '@playwright/test'
+import { findAtRest, findInReact } from './at-rest.ts'
 import { expect, test } from './test.ts'
 import {
   connectGoogle,
   fixture,
   mockAnthropic,
-  mockCloudflare,
   mockGemini,
   plan,
   sidewaysScroll,
@@ -69,57 +69,7 @@ test('the key at rest: only ciphertext in IndexedDB, never in Web Storage, the c
   await connectGoogle(page)
   await expect(page.getByRole('heading', { name: 'Models' })).toBeVisible()
   const KEY = 'AIza-test-key'
-  const found = await page.evaluate(async (key) => {
-    const text = (v: unknown): string => {
-      if (v instanceof ArrayBuffer) return new TextDecoder('latin1').decode(v)
-      if (ArrayBuffer.isView(v)) return new TextDecoder('latin1').decode(v as Uint8Array)
-      if (v instanceof CryptoKey) return `[CryptoKey extractable=${v.extractable}]`
-      if (Array.isArray(v)) return v.map(text).join('|')
-      if (v && typeof v === 'object')
-        return Object.entries(v)
-          .map(([k, x]) => `${k}=${text(x)}`)
-          .join('|')
-      return String(v)
-    }
-    const where: string[] = []
-    const rows: string[] = []
-    for (const store of [localStorage, sessionStorage]) {
-      for (let i = 0; i < store.length; i++) {
-        const k = store.key(i)!
-        if (`${k}${store.getItem(k)}`.includes(key)) where.push(`web storage ${k}`)
-      }
-    }
-    for (const { name } of await indexedDB.databases()) {
-      const db = await new Promise<IDBDatabase>((ok, ko) => {
-        const r = indexedDB.open(name!)
-        r.onsuccess = () => ok(r.result)
-        r.onerror = () => ko(r.error)
-      })
-      for (const storeName of Array.from(db.objectStoreNames)) {
-        const [keys, values] = await Promise.all(
-          (['getAllKeys', 'getAll'] as const).map(
-            (op) =>
-              new Promise<unknown[]>((ok, ko) => {
-                const r = db.transaction(storeName).objectStore(storeName)[op]()
-                r.onsuccess = () => ok(r.result as unknown[])
-                r.onerror = () => ko(r.error)
-              }),
-          ),
-        )
-        values.forEach((row, i) => {
-          const t = `${text(keys[i])} => ${text(row)}`
-          rows.push(`${name}/${storeName}: ${t.slice(0, 80)}`)
-          if (t.includes(key)) where.push(`indexeddb ${name}/${storeName}`)
-        })
-      }
-      db.close()
-    }
-    for (const cache of await caches.keys()) {
-      for (const req of await (await caches.open(cache)).keys())
-        if (req.url.includes(key)) where.push(`cache ${req.url}`)
-    }
-    return { where, rows }
-  }, KEY)
+  const found = await findAtRest(page, KEY)
   expect(found.where).toEqual([])
   // The scan did reach the vault: a non-extractable key and one encrypted row for Google.
   expect(found.rows.some((r) => r.includes('[CryptoKey extractable=false]'))).toBe(true)
@@ -373,48 +323,7 @@ test("no credential is held in React's state or props: decrypted at use only", a
     .click()
   await expect(page.locator('[data-provider="google"]').getByRole('status')).toBeVisible()
   // Every fiber's props and hook state, walked as values: the key is in none of them.
-  const found = await page.evaluate((key) => {
-    const root = document.getElementById('root')!
-    const prop = Object.keys(root).find((k) => k.startsWith('__reactContainer$'))!
-    const seen = new WeakSet<object>()
-    const hits: string[] = []
-    let visited = 0
-    const scan = (value: unknown, path: string, depth: number) => {
-      if (visited++ > 2_000_000 || depth > 12) return
-      if (typeof value === 'string') {
-        if (value.includes(key)) hits.push(path)
-        return
-      }
-      if (!value || typeof value !== 'object' || seen.has(value)) return
-      seen.add(value)
-      if (value instanceof Node || value instanceof Window) return
-      for (const k of Object.keys(value)) {
-        if (k === 'return' || k === '_owner' || k.startsWith('__react') || k === 'stateNode')
-          continue
-        let v: unknown
-        try {
-          v = (value as Record<string, unknown>)[k]
-        } catch {
-          continue
-        }
-        scan(v, `${path}.${k}`, depth + 1)
-      }
-    }
-    const walk = (fiber: Record<string, unknown> | null) => {
-      for (let f = fiber; f; f = f.sibling as Record<string, unknown> | null) {
-        scan(f.memoizedProps, `${String((f.type as { name?: string })?.name ?? f.type)}.props`, 0)
-        scan(f.memoizedState, `${String((f.type as { name?: string })?.name ?? f.type)}.state`, 0)
-        walk(f.child as Record<string, unknown> | null)
-      }
-    }
-    walk(
-      (root as unknown as Record<string, Record<string, unknown>>)[prop].child as Record<
-        string,
-        unknown
-      >,
-    )
-    return hits.slice(0, 5)
-  }, 'AIza-test-key')
+  const found = await findInReact(page, 'AIza-test-key')
   expect(found).toEqual([])
 })
 
@@ -531,6 +440,7 @@ test('Delete everything on this device: keys, chats, models, settings and caches
   await expect(answer(page)).toHaveText('Kept until deleted.')
   expect((await everythingStored(page)).length).toBeGreaterThan(3)
   await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('tab', { name: 'App and data' }).click()
   page.once('dialog', (d) => void d.accept())
   await page.getByRole('button', { name: 'Delete everything on this device' }).click()
   await expect(page.getByRole('heading', { name: 'Your assistant, in this browser' })).toBeVisible()
@@ -547,7 +457,7 @@ test('a second provider, and the chat switches operator from the composer', asyn
   await page.goto('./')
   await connectGoogle(page)
   await page.getByRole('button', { name: 'Start chatting' }).click()
-  await expect(page.locator('.awr-tchip__label')).toHaveText('Google AI · Gemini 3.8 Flash')
+  await expect(page.locator('.awr-tchip__label')).toHaveText('Google AI · Auto')
   await page.getByRole('button', { name: 'Settings' }).click()
   await page.locator('[data-provider="anthropic"]').getByRole('button', { name: 'Connect' }).click()
   await page.getByLabel('API key').fill('sk-ant-test')
@@ -555,31 +465,13 @@ test('a second provider, and the chat switches operator from the composer', asyn
   await expect(page.locator('.tier[data-tier="smart"] .tier__model')).toHaveText('Claude Opus 5.5')
   await page.getByRole('button', { name: 'Start chatting' }).click()
   // Google stays the operator (it was first); switch from the composer's chip.
-  await page.getByRole('button', { name: 'Google AI · Gemini 3.8 Flash' }).click()
+  await page.getByRole('button', { name: 'Google AI · Auto' }).click()
   await page.getByRole('menuitemradio', { name: 'Anthropic' }).click()
-  await expect(page.locator('.awr-tchip__label')).toHaveText('Anthropic · Claude Sonnet 5.5')
+  await expect(page.locator('.awr-tchip__label')).toHaveText('Anthropic · Auto')
   await page.reload()
-  await expect(page.locator('.awr-tchip__label')).toHaveText('Anthropic · Claude Sonnet 5.5')
+  await expect(page.locator('.awr-tchip__label')).toHaveText('Anthropic · Auto')
   await page.getByRole('button', { name: 'Settings' }).click()
   await expect(page.locator('[data-provider="anthropic"] .badge')).toHaveText('Answers in the chat')
-})
-
-test('Cloudflare: a gateway the browser cannot reach is said in words; a reachable one gets the built-in list, and says so', async ({
-  page,
-}) => {
-  await mockCloudflare(page, 'blocked')
-  await page.goto('./')
-  await page.getByRole('button', { name: /^Cloudflare/ }).click()
-  await page.getByLabel('Account ID').fill('0123456789abcdef0123456789abcdef')
-  await page.getByLabel('API token').fill('cf-token')
-  await page.getByRole('button', { name: 'Connect' }).click()
-  await expect(page.getByRole('alert')).toHaveText(/Cloudflare did not answer the browser/)
-  await page.unrouteAll({ behavior: 'ignoreErrors' })
-  const seen = await mockCloudflare(page, 'ok')
-  await page.getByRole('button', { name: 'Connect' }).click()
-  await expect(page.locator('.tier[data-tier="smart"] .tier__model')).toHaveText('GLM-5.3')
-  await expect(page.getByText('built-in list of Workers AI models')).toBeVisible()
-  expect(seen[0]).toBe('POST /v1/0123456789abcdef0123456789abcdef/default/compat/chat/completions')
 })
 
 test('every screen fits 320 px with no sideways scroll', async ({ page }) => {
@@ -606,4 +498,14 @@ test('every screen fits 320 px with no sideways scroll', async ({ page }) => {
   expect(await sidewaysScroll(page)).toBe(0)
   await page.getByRole('button', { name: 'Settings' }).click()
   expect(await sidewaysScroll(page)).toBe(0)
+  // Every section of Settings, and each of its controls tall enough to touch.
+  for (const tab of ['Models', 'Images', 'Skills', 'MCP servers', 'App and data', 'Providers']) {
+    await page.getByRole('tab', { name: tab }).click()
+    await expect(page.getByRole('tabpanel').locator('h2').first()).toBeVisible()
+    expect(await sidewaysScroll(page), tab).toBe(0)
+  }
+  for (const box of await page
+    .getByRole('tab')
+    .evaluateAll((tabs) => tabs.map((el) => el.getBoundingClientRect().height)))
+    expect(box).toBeGreaterThanOrEqual(40)
 })

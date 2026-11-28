@@ -52,7 +52,9 @@ Status of the work. See [design.md](./design.md) for the architecture,
 - [x] **Empty-plan retry** — when the planner returns no steps for a multi-word
       goal (small models sometimes reply "done!" with an empty plan and the run
       would claim success without acting), the runner retries once with an
-      explicit nudge before treating the turn as conversational.
+      explicit nudge before treating the turn as conversational. Since narrowed to a
+      planner in the prompted tool-mode with tools mounted; an empty plan is answered by
+      the answering stage, never from the planner's `thought`.
 
 ## Next
 

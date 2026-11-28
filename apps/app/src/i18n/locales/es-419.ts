@@ -19,11 +19,7 @@ const es419: Catalog = {
   'err.server': 'El proveedor respondió con un error ({status}). Vuelve a intentarlo en un rato.',
   'err.network':
     'No se pudo contactar al proveedor. Revisa la conexión; una extensión del navegador también puede bloquear la solicitud.',
-  'err.cloudflare':
-    'Cloudflare no respondió al navegador. Revisa el ID de la cuenta y el de la puerta de enlace, que esta exista y que el token pueda usarla.',
   'err.badResponse': 'El proveedor respondió de una forma que la aplicación no esperaba.',
-  'cf.note':
-    'Las solicitudes van desde esta página directamente a Cloudflare AI Gateway. El token necesita el permiso de Workers AI. La verificación envía una sola solicitud diminuta.',
   'tiers.cheapHint': 'Pasos sencillos, al menor costo.',
   'chat.settings': 'Configuración',
   'set.title': 'Configuración',

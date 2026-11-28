@@ -71,8 +71,7 @@ export const TiersScreen = ({
   const { t, locale } = useI18n()
   const base = useId()
   return (
-    <section className="tiers" aria-labelledby={`${base}-title`}>
-      <h1 id={`${base}-title`}>{t('tiers.title')}</h1>
+    <section className="tiers" aria-label={t('tiers.title')}>
       <p className="lead">{t('tiers.lead', { provider: PROVIDERS[provider].label })}</p>
       <ul className="tierlist" role="list">
         {TIERS.map((tier) => {
@@ -111,7 +110,6 @@ export const TiersScreen = ({
         })}
       </ul>
       {picks.distinct < 3 && <p className="note">{t('tiers.reused')}</p>}
-      {listing.source === 'static' && <p className="note">{t('tiers.static')}</p>}
       <p className="muted small">
         {t('tiers.count', { count: eligible.length })} ·{' '}
         {t('tiers.updated', { date: formatDateTime(locale, listing.fetchedAt) })}{' '}

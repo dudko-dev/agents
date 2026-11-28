@@ -238,7 +238,15 @@ behind every decision.
   (1.1-1.4x real, never below): keep it that way. `agent.usage` / `sessionUsage` count from the usage as it
   arrives (`charge`), not at the end of a run; per-call output caps default to shares of the window
   (`stageOutputCap` in `config.ts`, the Node sibling's rules: the host's value wins, 0 = no cap, none for a
-  stage that thinks, a cut-off call is reported with `outputCapNotice`; only the share sizes differ). A
+  stage that thinks, a cut-off call is reported with `outputCapNotice`; only the share sizes differ). "Thinks"
+  is the config's `thinking` OR what a call's usage showed (`observeReasoning`: reasoning tokens mark the
+  stage for the agent - Gemini 2.5+ / GPT-5 reason by default - and a planner / replanner / answering /
+  route call the DEFAULT cap cut off while reasoning is repeated once without it, `withReasoningRoom`;
+  the Node sibling's names, `tests/direct-answer.test.ts` here and `tests/output-caps.test.ts` there). An
+  EMPTY plan is answered by the answering stage (`synthesizeAnswer(..., { direct: true })`), never from
+  the planner's `thought`; a planner that returned nothing is `error` `code: 'no-plan'`, an empty answer
+  `'no-answer'` - never a stock sentence; the nudged empty-plan retry is for a prompted-mode planner with
+  tools only; a turn without a file after one with a file is told so (`NO_ATTACHMENT_NOTE`). A
   replanner that fails both attempts degrades to `continue` and says so (`replan.decision.failed`, an
   `error` event of phase 'replan'): same names as the Node sibling, `tests/replan-failure.test.ts`.
 - `src/context-window.ts` — the model's real window (read from WebLLM models),

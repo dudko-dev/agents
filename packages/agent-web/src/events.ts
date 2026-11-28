@@ -326,7 +326,14 @@ type AgentEventBody =
   /** The wait is over: the run has the session and starts (`waitedMs` it waited). Unnumbered too. */
   | { type: 'session.acquired'; sessionId: string; waitedMs: number }
   | { type: 'stopped' }
-  | { type: 'error'; phase: Phase | 'run'; error: string }
+  /**
+   * `code`, when set, names a failure a host may want to say in its own words (and language):
+   * `'no-plan'` - the planner returned nothing that could be read as a plan (no text, or text cut
+   * off; `error` says by what); `'no-answer'` - the model wrote no answer to a message that
+   * needed no tool. Both end the run (phase `'run'`, no `final` event), and `error` is the
+   * result's `final`.
+   */
+  | { type: 'error'; phase: Phase | 'run'; error: string; code?: 'no-plan' | 'no-answer' }
   /** A pipeline's own events (`createPipeline`): the run, each node visit, each edge decision. */
   | PipelineEvent
 

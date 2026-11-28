@@ -109,6 +109,14 @@ and `stageOutputCap(config, stage, window)` says where one came from.
   the cap, so a default sized for the answer alone could leave a thinking model no room to write
   it. With `thinking` (or `stageThinking.<phase>`) on, that phase is sent without
   `maxOutputTokens` unless you set `perCall` for it yourself.
+- **A model that thinks without being asked to is noticed.** Gemini 2.5+, GPT-5 and others
+  reason by default, with no `thinking` in the config - so the config alone cannot say that a
+  phase thinks. The usage of every call does: once a call of a phase reports reasoning tokens,
+  that phase has no default cap for this agent any more (`stageReasons(config, stage)`). And a
+  planner, replanner, answering or route call that the default cap **cut off while the model
+  reasoned** is made once more, without the cap (a `retry` event says why; what the cut attempt
+  cost is counted). An executor step is not repeated - its tools may have run - but its next
+  step is uncapped. A cap you set yourself is yours: it stays, and the call is not repeated.
 - **A call the cap cuts off says so.** The executor and the synthesizer log a warning through
   `config.logger` (`[executor] the model's output was cut off at 1200 tokens, the default cap for
   this stage (a share of the 128000-token window); raise limits.perCall.executor, or set it to 0
@@ -1748,6 +1756,17 @@ A UI should check `agent.capabilities` before accepting a paste or an upload
 Markdown first). Memory stores a text note of the attachments ("[attached:
 screen.png, spec.pdf]"), never their bytes.
 
+**The next message.** A file goes to the model with the message it was attached to, and with
+that message only: the next turn does not send it again (a picture is billed every time it is
+sent, and memory does not hold it). The conversation the model reads still says which turns had
+a file (the `[attached: …]` note survives the clipping of a long message), and a turn that
+carries none after a turn that carried one is told so in words (`NO_ATTACHMENT_NOTE`: nothing
+is attached to THIS message; earlier files are not visible now, only what was said about them;
+ask for the file again rather than describe one you cannot see). Without it a model reads
+"[attached: a.png]" twice in the history and answers a third "and this one?" as if a picture
+came with it. To let a follow-up look at the same picture again, pass it again in
+`run(goal, { images })` - the host has the bytes, the core does not keep them.
+
 ## Virtual file system
 
 ```ts
@@ -2765,6 +2784,20 @@ The default prompts make the agent act on its own:
 - the planner plans tool use for anything the tools can do **or look up** —
   questions that need data are real goals; an empty plan is reserved for pure
   greetings / small talk / questions answerable without tools;
+- an **empty plan is answered by the answering stage** (the synthesizer's model and prompt
+  builder, called with `direct: true`): one streamed call that reads the message, the
+  conversation, the state and what is attached. The planner's `thought` is its private note and
+  is never shown - a planner that only decides is cheap and cannot leak its reasoning as the
+  answer. It costs a second call for a greeting; `synthesize: false` does not switch it off (it
+  is the only answer there is). A custom `prompts.synthesizer` gets `direct`, `history` and
+  `attachments` in its context and must handle them;
+- a planner that returns **nothing readable** (no text, or text cut off) is not an empty plan:
+  the run ends with an `error` of `code: 'no-plan'` that names the cause. An answering call
+  that writes nothing ends it with `code: 'no-answer'`. No stock sentence stands in for an
+  answer;
+- a planner in the **prompted** tool-mode (tiny local models) that returns no steps for a
+  multi-word goal while tools are mounted is asked once more with a nudge - such models answer
+  "done!" without acting. A native-mode planner's empty plan is taken as it is;
 - no stage ever asks the user for confirmation or plans an "ask the user" step;
   ambiguity is resolved by the most reasonable interpretation, stated as an
   assumption;
@@ -2813,7 +2846,7 @@ neither.
 | `session.busy` | `sessionId, heldBy: 'another-tab' \| 'this-tab'` — [`sessionLock: 'wait'`](#several-tabs): the session is running already (in another tab of the site, or another run of this tab) and this run waits; nothing of it has happened yet. Before `run.start`, unnumbered |
 | `session.acquired` | `sessionId, waitedMs` — the wait is over and the run starts. Unnumbered |
 | `stopped` | — the run was stopped with `stop()` / an `AbortSignal` (or, while it [waited for its session](#several-tabs), the wait was) |
-| `error` | `phase: 'plan' \| 'execute' \| 'replan' \| 'synthesize' \| 'run', error` — only `run` ends the run; an `execute` error is a blocked step, a `replan` error a replanner that could not decide (the run continues) |
+| `error` | `phase: 'plan' \| 'execute' \| 'replan' \| 'synthesize' \| 'run', error, code?` — only `run` ends the run; an `execute` error is a blocked step, a `replan` error a replanner that could not decide (the run continues). `code` names a run failure a host may say in its own words: `'no-plan'` (the planner returned nothing readable - `error` says by what, e.g. the output cap) and `'no-answer'` (the model wrote no answer to a message that needed no tool); both come with no `final` event, and `result.final` is the error text |
 
 **Budgets, context and cost**
 

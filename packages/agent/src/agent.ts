@@ -624,6 +624,28 @@ export const createAgent = async (
   let closed = false
   let reconnecting = false
   let refreshing = false
+  // Settled when the refresh in flight is over, applied or failed (see `refreshOver`).
+  let refreshSettled: Promise<void> = Promise.resolve()
+  // A refresh in flight is waited for, never reported to the caller: it starts by itself (a
+  // server's notice, the end of a run), so a host cannot know one is going, and "retry shortly"
+  // made two runs in a row fail at random. The wait ends with the refresh (each of its requests
+  // has the MCP client's own timeout; close() ends it by closing the connection) or with the
+  // caller's signal. Callers re-check the lifecycle flags afterwards, with no await in between.
+  const refreshOver = async (signal?: AbortSignal): Promise<void> => {
+    while (refreshing) {
+      if (signal?.aborted) {
+        throw new DOMException('Aborted', 'AbortError')
+      }
+      await new Promise<void>((resolve) => {
+        const done = (): void => {
+          signal?.removeEventListener('abort', done)
+          resolve()
+        }
+        signal?.addEventListener('abort', done, { once: true })
+        void refreshSettled.then(done)
+      })
+    }
+  }
   // Server names whose tools/list_changed has fired but whose refresh is
   // deferred because activeRuns > 0 or another lifecycle op is in flight.
   const pendingRefreshes = new Set<string>()
@@ -670,6 +692,10 @@ export const createAgent = async (
       return
     }
     refreshing = true
+    let settle = (): void => {}
+    refreshSettled = new Promise<void>((resolve) => {
+      settle = resolve
+    })
     try {
       while (pendingRefreshes.size > 0 && activeRuns === 0 && !closed && !reconnecting) {
         const next = pendingRefreshes.values().next().value as string
@@ -682,6 +708,7 @@ export const createAgent = async (
       }
     } finally {
       refreshing = false
+      settle()
     }
   }
 
@@ -697,6 +724,9 @@ export const createAgent = async (
 
   return {
     run: async (options: IAgentRunOptions) => {
+      // A run that arrives during a tool refresh waits for it and starts on the refreshed
+      // tools; the checks below are made again after the wait.
+      await refreshOver(options.signal)
       if (closed) {
         throw new Error('Agent is closed')
       }
@@ -706,9 +736,6 @@ export const createAgent = async (
       // observe a half-deleted ToolSet.
       if (reconnecting) {
         throw new Error('Agent is reconnecting; retry shortly')
-      }
-      if (refreshing) {
-        throw new Error('Agent is refreshing tools; retry shortly')
       }
       const cap = config.maxConcurrentRuns
       if (typeof cap === 'number' && cap > 0 && activeRuns >= cap) {
@@ -725,8 +752,8 @@ export const createAgent = async (
       } finally {
         activeRuns--
         // Drain deferred tool refreshes once we go quiescent. Fire-and-forget:
-        // the next caller of run() either sees the refresh applied or gets
-        // the 'refreshing' rejection and retries.
+        // the next caller of run() waits for it (`refreshOver`) and sees the
+        // refresh applied.
         void drainPendingRefreshes()
       }
     },
@@ -783,14 +810,13 @@ export const createAgent = async (
     setToolApprovalMode: (mode: ToolApprovalMode) => approval.setMode(mode),
     getToolApprovalMode: () => approval.getMode(),
     reconnect: async () => {
+      // As in run(): a refresh that the last run left behind is waited for.
+      await refreshOver()
       if (closed) {
         throw new Error('Agent is closed')
       }
       if (reconnecting) {
         throw new Error('Already reconnecting')
-      }
-      if (refreshing) {
-        throw new Error('Agent is refreshing tools; retry shortly')
       }
       if (activeRuns > 0) {
         throw new Error(`Cannot reconnect with ${activeRuns} active run(s)`)

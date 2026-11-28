@@ -79,3 +79,25 @@ export const outputPath = (source: string, extension: string, asked?: unknown): 
     throw new PathError(`the output file must end in ${extension}`)
   return path
 }
+
+/**
+ * A name beside the ones taken: `report.pdf` → `report-2.pdf`, `report-3.pdf`, … - the extension
+ * kept, the whole within the name cap (the stem gives way). `taken` says whether a candidate is
+ * in use; the first that is not is returned (the name itself, when it is free).
+ */
+export const freeName = (name: string, taken: (candidate: string) => boolean): string => {
+  if (!taken(name)) return name
+  const dot = name.lastIndexOf('.')
+  const ext = dot > 0 && name.length - dot <= 12 ? name.slice(dot) : ''
+  const stem = ext ? name.slice(0, dot) : name
+  for (let n = 2; n < 10_000; n++) {
+    const suffix = `-${n}${ext}`
+    const candidate = stem.slice(0, Math.max(1, FILE_LIMITS.maxNameChars - suffix.length)) + suffix
+    if (!taken(candidate)) return candidate
+  }
+  throw new PathError(`no free name beside ${name}`)
+}
+
+/** Whether two names are one to a file system that ignores case (Windows, macOS). */
+export const sameNameIgnoringCase = (a: string, b: string): boolean =>
+  a.normalize('NFC').toLowerCase() === b.normalize('NFC').toLowerCase()

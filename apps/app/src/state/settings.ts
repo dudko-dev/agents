@@ -1,6 +1,6 @@
 import type { ToolApprovalMode } from '@dudko.dev/agent-web'
 import { isLocale, type Locale } from '../i18n/detect.ts'
-import { isProviderId, type ProviderId } from '../providers/types.ts'
+import { REMOVED_PROVIDERS, isProviderId, type ProviderId } from '../providers/types.ts'
 import { storageKey } from '../storage.ts'
 
 /**
@@ -20,7 +20,7 @@ export const CAPABILITIES = [
 export type Capability = (typeof CAPABILITIES)[number]
 
 /** The version of the stored settings; `migrateSettings` brings any earlier one up to it. */
-export const SETTINGS_VERSION = 1
+export const SETTINGS_VERSION = 3
 
 /**
  * What the user chose that is not a secret: the UI language, the provider for each capability,
@@ -38,6 +38,13 @@ export interface AppSettings {
    * the first connected provider that has one). On unless the person turns it off.
    */
   imageGeneration: boolean
+  /**
+   * The ONE model that answers in the chat, per provider (the composer's menu). No entry: Auto -
+   * the three tiers. Since version 2.
+   */
+  chatModel: Partial<Record<ProviderId, string>>
+  /** The skills switched off (built-in or the person's own), by name. */
+  skillsOff: string[]
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -46,6 +53,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   roles: {},
   approvalMode: 'ask-writes',
   imageGeneration: true,
+  chatModel: {},
+  skillsOff: [],
 }
 
 const KEY = storageKey('settings')
@@ -53,16 +62,42 @@ const MODES: ToolApprovalMode[] = ['autopilot', 'ask-writes', 'ask-all', 'read-o
 
 /**
  * Any stored settings, as the current version. Version 0 (no `v`) had one `operator`: it becomes
- * `roles.chat`. A version from a newer app is read for what this one knows.
+ * `roles.chat`. Version 1 had no model choice: every provider answers with Auto (`chatModel`
+ * empty). Version 2 could name a provider the app no longer offers (`REMOVED_PROVIDERS`): every
+ * role it held and its model choice are dropped - the chat then goes to another connected
+ * provider, or to the start screen. A version from a newer app is read for what this one knows.
  */
 export const migrateSettings = (stored: Record<string, unknown>): Record<string, unknown> => {
-  const v = typeof stored.v === 'number' ? stored.v : 0
-  if (v === 0) {
-    const { operator, ...rest } = stored
-    return { ...rest, v: 1, roles: operator !== undefined ? { chat: operator } : {} }
+  let value = stored
+  if ((typeof value.v === 'number' ? value.v : 0) === 0) {
+    const { operator, ...rest } = value
+    value = { ...rest, v: 1, roles: operator !== undefined ? { chat: operator } : {} }
   }
-  return stored
+  // A choice left by anything before version 2 was never the person's: dropped.
+  if (value.v === 1) value = { ...value, v: 2, chatModel: {} }
+  if (value.v === 2) {
+    value = {
+      ...value,
+      v: 3,
+      roles: withoutRemoved(value.roles, (role) => role[1]),
+      chatModel: withoutRemoved(value.chatModel, (choice) => choice[0]),
+    }
+  }
+  return value
 }
+
+/** A stored record without the entries that name a removed provider (`provider`: where it is named). */
+const withoutRemoved = (
+  stored: unknown,
+  provider: (entry: [string, unknown]) => unknown,
+): Record<string, unknown> =>
+  stored && typeof stored === 'object' && !Array.isArray(stored)
+    ? Object.fromEntries(
+        Object.entries(stored).filter(
+          (entry) => !REMOVED_PROVIDERS.includes(provider(entry) as string),
+        ),
+      )
+    : {}
 
 /** Stored settings, migrated, each field checked: anything unknown falls back to the default. */
 export const parseSettings = (raw: string | null): AppSettings => {
@@ -79,6 +114,14 @@ export const parseSettings = (raw: string | null): AppSettings => {
     value.roles && typeof value.roles === 'object' ? (value.roles as Record<string, unknown>) : {}
   for (const capability of CAPABILITIES)
     if (isProviderId(storedRoles[capability])) roles[capability] = storedRoles[capability]
+  const chatModel: AppSettings['chatModel'] = {}
+  const storedModels =
+    value.chatModel && typeof value.chatModel === 'object' && !Array.isArray(value.chatModel)
+      ? (value.chatModel as Record<string, unknown>)
+      : {}
+  for (const [provider, id] of Object.entries(storedModels))
+    if (isProviderId(provider) && typeof id === 'string' && id && id.length <= 200)
+      chatModel[provider] = id
   return {
     v: SETTINGS_VERSION,
     language:
@@ -90,6 +133,13 @@ export const parseSettings = (raw: string | null): AppSettings => {
       ? (value.approvalMode as ToolApprovalMode)
       : DEFAULT_SETTINGS.approvalMode,
     imageGeneration: value.imageGeneration !== false,
+    chatModel,
+    skillsOff: Array.isArray(value.skillsOff)
+      ? [...new Set(value.skillsOff.filter((n): n is string => typeof n === 'string'))].slice(
+          0,
+          200,
+        )
+      : [],
   }
 }
 

@@ -11,7 +11,6 @@ export const openrouter: ProviderDef = {
   keyUrl: 'https://openrouter.ai/keys',
   fields: apiKeyField('sk-or-…'),
   capabilities: CHAT_AND_IMAGES,
-  unreachable: 'network',
   list: async (credential, fetchImpl, now) =>
     (await import('./list/openrouter.ts')).listOpenRouter(credential, fetchImpl, now),
   chat: async (modelId, credential) => {

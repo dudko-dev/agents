@@ -88,9 +88,10 @@ test('prompted loop: plan → execute a tool → synthesize', async () => {
 
 test('empty plan (greeting) answers directly and runs no tools', async () => {
   const ranTool = { called: false }
+  // The planner's "reply" is its own note; the answer is the answering stage's.
   const model = phaseRouter({
-    planner: JSON.stringify({ reply: 'Hi! What should I build?', plan: [] }),
-    synthesizer: 'unused',
+    planner: JSON.stringify({ reply: 'A greeting, nothing to do.', plan: [] }),
+    synthesizer: 'Hi! What should I build?',
   })
   const agent = await createAgent({
     model,
@@ -108,7 +109,7 @@ test('empty plan (greeting) answers directly and runs no tools', async () => {
   })
   const result = await agent.run('hello')
   assert.equal(result.plan.steps.length, 0)
-  assert.match(result.final, /Hi/)
+  assert.equal(result.final, 'Hi! What should I build?')
   assert.equal(ranTool.called, false)
 })
 
@@ -194,27 +195,52 @@ test("replanAfter 'always': the replanner runs after a successful step and can f
 
 test('memory: prior session turns are read back into the planner prompt', async () => {
   const plannerPrompts: string[] = []
+  const reply = (options: { prompt: unknown }): string => {
+    const seen = JSON.stringify(options.prompt)
+    if (!seen.includes('PLANNER')) return 'Which one do you mean?'
+    plannerPrompts.push(seen)
+    return JSON.stringify({ reply: 'Hi!', plan: [] })
+  }
   const model = new MockLanguageModelV3({
-    doGenerate: async (options: { prompt: unknown }) => {
-      const seen = JSON.stringify(options.prompt)
-      if (seen.includes('PLANNER')) plannerPrompts.push(seen)
-      return {
-        content: [{ type: 'text', text: JSON.stringify({ reply: 'Hi!', plan: [] }) }],
-        finishReason: 'stop',
-        usage,
-        warnings: [],
-      }
-    },
+    doGenerate: async (options: { prompt: unknown }) => ({
+      content: [{ type: 'text', text: reply(options) }],
+      finishReason: 'stop',
+      usage,
+      warnings: [],
+    }),
+    doStream: async (options: { prompt: unknown }) => ({
+      stream: simulateReadableStream({
+        chunks: [
+          { type: 'stream-start', warnings: [] },
+          { type: 'text-start', id: 't1' },
+          { type: 'text-delta', id: 't1', delta: reply(options) },
+          { type: 'text-end', id: 't1' },
+          { type: 'finish', finishReason: 'stop', usage },
+        ],
+      }),
+    }),
   })
   const memory = new MemoryStore()
   await memory.append('s1', { role: 'user', content: 'add a blue title' })
   await memory.append('s1', { role: 'assistant', content: 'Added a blue title.' })
 
-  const agent = await createAgent({ model, toolMode: 'prompted', memory, sessionId: 's1' })
+  const agent = await createAgent({
+    model,
+    toolMode: 'prompted',
+    memory,
+    sessionId: 's1',
+    tools: {
+      noop: defineTool({
+        description: 'noop',
+        inputSchema: z.object({}),
+        execute: async () => null,
+      }),
+    },
+  })
   await agent.run('make it bigger')
 
-  // Two planner calls: the first returned an empty plan for a multi-word goal,
-  // so the runner retried once with an explicit nudge before answering.
+  // Two planner calls: a PROMPTED planner (the tiny local models) that has tools returned an
+  // empty plan for a multi-word goal, so the runner retried once with an explicit nudge.
   assert.equal(plannerPrompts.length, 2)
   assert.match(plannerPrompts[0], /CONVERSATION SO FAR/)
   assert.match(plannerPrompts[0], /add a blue title/)

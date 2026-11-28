@@ -235,7 +235,13 @@ export {
 export type { Learning, LearningConfig, SaveSkillInput, SkillStore } from './learning.js'
 
 // ── Config ───────────────────────────────────────────────────────────────────
-export { outputCapNotice, resolveBudgets, resolveConfig, stageOutputCap } from './config.js'
+export {
+  outputCapNotice,
+  resolveBudgets,
+  resolveConfig,
+  stageOutputCap,
+  stageReasons,
+} from './config.js'
 export type {
   BrowserAgentConfig,
   OutputCap,
@@ -516,7 +522,7 @@ export type {
 } from './sync/session.js'
 
 // ── Prompts ──────────────────────────────────────────────────────────────────
-export { defaultPrompts, withSystem } from './prompts.js'
+export { defaultPrompts, NO_ATTACHMENT_NOTE, withSystem } from './prompts.js'
 export type {
   Prompts,
   PromptParts,

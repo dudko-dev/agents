@@ -51,7 +51,10 @@
     The browser sibling uses the same names.
   - `call-options.ts` also owns the per-call output caps (`stageOutputCap`): `limits.perCall` wins (0 = no
     cap), otherwise a share of the context window between a floor and a ceiling (`OUTPUT_CAP_SHARES`), and
-    none for a stage that thinks (reasoning counts against the cap on OpenAI / Gemini). A call the cap cut
+    none for a stage that thinks (reasoning counts against the cap on OpenAI / Gemini) - by the config's
+    `thinking`, or seen to: `observeReasoning` marks a stage whose call reported reasoning tokens (models
+    that reason by default), and a plan / replanner decision / route call the DEFAULT cap cut off while
+    reasoning is repeated once without it (`withReasoningRoom`; the browser sibling's names). A call the cap cut
     off is reported (`outputCapNotice`, `withCapHint`). Never add a fixed default number: it is wrong at one
     end of the range of windows.
   - `compaction.ts` also owns the estimate (`estimateTokens`: script-aware, errs high) and the fixed-prompt

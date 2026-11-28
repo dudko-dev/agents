@@ -262,16 +262,50 @@ how they run here:
 
 ## Firestore's limits, and what is done about each
 
-| Limit | What is done |
-| --- | --- |
-| **A document holds 1 MiB** | Values that may be larger - the reducer's state, a run's snapshot, a journal entry, a phase's input, a child's input - are **blobs**: JSON text in parts of 230,000 characters (under 700 kB each). One part lives in its owner's document; several are written *before* the transaction that names them, under a fresh version, and the transaction writes only the pointer - a reader never sees half a value. Parts nothing names any more (the value before, a write that was refused or never committed) are **not deleted at once**: a reader may still hold the pointer of the value before, and a commit can go through without the writer learning it (the SDK then runs the transaction again). They are collected **by age** - ten minutes, more than a transaction lives - after later writes of the same owner (at most once a minute per owner and process); a reader that still loses a part reads the pointer again once. What is left when the writes stop (at most the last ten minutes' superseded values of a run) goes with the session at its retention. A stored event is capped by `EVENT_MAX_BYTES` (a stub beyond); a `turn.ended` marker over the cap keeps its fields with the long texts cut (`truncated`); a parked item's question over a part's size is stored as a stub. |
-| **A transaction's request holds 10 MiB** (and, formerly, 500 writes) | Big values go in by pointer (above), so a transition's transaction is small whatever the state's size. Event batches are cut by bytes (4 MB) and by count; a transaction of more than 400 writes is refused before it is sent. |
-| **A document should not be written more than about once a second for long** | The session's document - the hot one - is written once per *transition* (a message, an answer, an outcome) and once more when its outbox is drained; never per event, never per heartbeat. Events are documents of their own. A lease is written every third of its TTL however often event batches ask (`leaseRenew`'s `everyMs`). A limiter bucket is written once per model call: at more than about a call a second for long, use `LIMITER_SCOPE=model` to spread it. The creation limit's bucket is written once per `POST /sessions`. |
-| **Ids in sequence slow a range down** (about 500 writes/s) | An event's id is its cursor, so a stream's events are in sequence - within one stream. One attempt writes at most a few hundred events a second in bursts (batched by `EVENT_FLUSH_MS`); raise it for chattier models. Task ids are digests (no common prefix), as Cloud Tasks asks. |
-| **Transactions that meet** | Firestore runs the later one again (up to 10 times here, with its own backoff). Inside one process the transitions of a session are queued instead, so a pipeline's wave of starts does not fight itself. A transition that still cannot commit answers `503` to the client (a retry is safe: every call is idempotent). |
-| **Reads before writes in a transaction** | The session's logic reads what it wrote a moment ago; a transaction here buffers its writes and reads them back from the buffer (`Uow`). |
-| **Index entries are written with every document** | The large, never-queried fields are exempt from indexing (`deploy/firestore.indexes.json`, Terraform's `google_firestore_field`). There is ONE composite index (`parked`: `answeredBy` + `ord`); everything else is a get, a single-field order, or equalities. |
-| **A Cloud Task holds 1 MB, a schedule time at most 30 days ahead, a request at most 30 min** | A task carries ids only (the worker reads its input from Firestore). A later deadline is scheduled for the last day it may be; that task finds nothing due and arms the next. `TURN_TIMEOUT_MS` is at most 29 min. |
+Each limit, then what is done about it.
+
+- **A document holds 1 MiB**. Values that may be larger - the reducer's state, a run's snapshot, a
+  journal entry, a phase's input, a child's input - are **blobs**: JSON text in parts of 230,000
+  characters (under 700 kB each). One part lives in its owner's document; several are written
+  *before* the transaction that names them, under a fresh version, and the transaction writes only
+  the pointer - a reader never sees half a value. Parts nothing names any more (the value before, a
+  write that was refused or never committed) are **not deleted at once**: a reader may still hold
+  the pointer of the value before, and a commit can go through without the writer learning it (the
+  SDK then runs the transaction again). They are collected **by age** - ten minutes, more than a
+  transaction lives - after later writes of the same owner (at most once a minute per owner and
+  process); a reader that still loses a part reads the pointer again once. What is left when the
+  writes stop (at most the last ten minutes' superseded values of a run) goes with the session at
+  its retention. A stored event is capped by `EVENT_MAX_BYTES` (a stub beyond); a `turn.ended`
+  marker over the cap keeps its fields with the long texts cut (`truncated`); a parked item's
+  question over a part's size is stored as a stub.
+- **A transaction's request holds 10 MiB** (and, formerly, 500 writes). Big values go in by pointer
+  (above), so a transition's transaction is small whatever the state's size. Event batches are cut
+  by bytes (4 MB) and by count; a transaction of more than 400 writes is refused before it is sent.
+- **A document should not be written more than about once a second for long**. The session's
+  document - the hot one - is written once per *transition* (a message, an answer, an outcome) and
+  once more when its outbox is drained; never per event, never per heartbeat. Events are documents
+  of their own. A lease is written every third of its TTL however often event batches ask
+  (`leaseRenew`'s `everyMs`). A limiter bucket is written once per model call: at more than about a
+  call a second for long, use `LIMITER_SCOPE=model` to spread it. The creation limit's bucket is
+  written once per `POST /sessions`.
+- **Ids in sequence slow a range down** (about 500 writes/s). An event's id is its cursor, so a
+  stream's events are in sequence - within one stream. One attempt writes at most a few hundred
+  events a second in bursts (batched by `EVENT_FLUSH_MS`); raise it for chattier models. Task ids
+  are digests (no common prefix), as Cloud Tasks asks.
+- **Transactions that meet**. Firestore runs the later one again (up to 10 times here, with its own
+  backoff). Inside one process the transitions of a session are queued instead, so a pipeline's wave
+  of starts does not fight itself. A transition that still cannot commit answers `503` to the client
+  (a retry is safe: every call is idempotent).
+- **Reads before writes in a transaction**. The session's logic reads what it wrote a moment ago; a
+  transaction here buffers its writes and reads them back from the buffer (`Uow`).
+- **Index entries are written with every document**. The large, never-queried fields are exempt from
+  indexing (`deploy/firestore.indexes.json`, Terraform's `google_firestore_field`). There is ONE
+  composite index (`parked`: `answeredBy` + `ord`); everything else is a get, a single-field order,
+  or equalities.
+- **A Cloud Task holds 1 MB, a schedule time at most 30 days ahead, a request at most 30 min**. A
+  task carries ids only (the worker reads its input from Firestore). A later deadline is scheduled
+  for the last day it may be; that task finds nothing due and arms the next. `TURN_TIMEOUT_MS` is at
+  most 29 min.
 
 ## Costs to watch
 
@@ -553,7 +587,8 @@ Terraform sets (a test keeps the two in step); use one of them for those.
   or log.
 - **The fences** keep an attempt that lost its run from writing: a snapshot below the attempt on
   record or below the run's fence is refused, so is a journal entry, and so is an event; a lease
-  is taken from its holder only once it ran out, never while the holder renews; a heartbeat of a phase that is not the current one answers stop.
+  is taken from its holder only once it ran out, never while the holder renews; a heartbeat of a
+  phase that is not the current one answers stop.
   Each check and the write it guards are one transaction.
 - **Logs**: every line goes through one filter (`src/redact.ts`): the message and the fields that
   carry outside text (`error`, `reason`, `message`, ...) have bearer tokens, API keys and

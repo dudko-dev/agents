@@ -4,7 +4,6 @@ export const PROVIDER_IDS = [
   'anthropic',
   'openai',
   'openrouter',
-  'cloudflare',
   'deepseek',
   'qwen',
   'kimi',
@@ -13,6 +12,14 @@ export type ProviderId = (typeof PROVIDER_IDS)[number]
 
 export const isProviderId = (value: unknown): value is ProviderId =>
   typeof value === 'string' && (PROVIDER_IDS as readonly string[]).includes(value)
+
+/**
+ * Providers the app once offered and no longer does. What an install still holds of one - its
+ * credential in the vault, its model list, a role or a model choice in the settings - is removed
+ * when the app opens (`forgetRemovedProviders`, `migrateSettings`). Cloudflare (Workers AI / AI
+ * Gateway) went on 2026-11-28: neither of its endpoints answers a browser's preflight.
+ */
+export const REMOVED_PROVIDERS: readonly string[] = ['cloudflare']
 
 /** One model as a provider's listing describes it, normalised. */
 export interface ModelInfo {
@@ -38,34 +45,26 @@ export interface ModelInfo {
 export interface Listing {
   provider: ProviderId
   models: ModelInfo[]
-  /** `live`: the provider's own API; `static`: the app's built-in list (Cloudflare, see there). */
-  source: 'live' | 'static'
   fetchedAt: number
   /** What the app kept of the listing when it was read (`LISTING_SCHEMA`); absent: 1. */
   schema?: number
 }
 
-/** The fields of a provider's credential (an API key; Cloudflare's account, gateway and tokens; Qwen's and Kimi's region). */
+/** The fields of a provider's credential (an API key; Qwen's and Kimi's also a region). */
 export type Credential = Record<string, string>
 
 /** One input of a provider's key form. */
 export interface CredentialField {
   name: string
   /** Catalog key of its label. */
-  label:
-    | 'key.apiKey'
-    | 'key.region'
-    | 'cf.accountId'
-    | 'cf.gatewayId'
-    | 'cf.apiToken'
-    | 'cf.gatewayToken'
+  label: 'key.apiKey' | 'key.region'
   /** A password field, never shown unless the user asks. */
   secret: boolean
   required: boolean
   placeholder?: string
   defaultValue?: string
   /** Catalog key of a hint under the field. */
-  hint?: 'cf.gatewayTokenHint' | 'key.regionHint'
+  hint?: 'key.regionHint'
   /** A choice instead of a text input (a region): the values, each with the catalog key of its name. */
   options?: readonly CredentialOption[]
 }

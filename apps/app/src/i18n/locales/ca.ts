@@ -11,7 +11,6 @@ const ca: Catalog = {
   'prov.anthropic': 'Models Claude.',
   'prov.openai': 'Models GPT.',
   'prov.openrouter': 'Una sola clau per a models de moltes empreses.',
-  'prov.cloudflare': 'Models de Workers AI a través del teu AI Gateway.',
   'prov.deepseek': 'Models DeepSeek.',
   'prov.qwen': "Models Qwen d'Alibaba Cloud.",
   'prov.kimi': 'Models Kimi de Moonshot AI.',
@@ -32,14 +31,6 @@ const ca: Catalog = {
   'region.singapore': 'Internacional (Singapur)',
   'region.china': 'Xina',
   'region.beijing': 'Xina (Pequín)',
-  'cf.accountId': 'ID del compte',
-  'cf.gatewayId': 'ID de la passarel·la',
-  'cf.apiToken': 'Testimoni d’API',
-  'cf.gatewayToken': 'Testimoni de la passarel·la (opcional)',
-  'cf.gatewayTokenHint': 'Només per a una passarel·la amb l’autenticació activada.',
-  'cf.note':
-    'Les sol·licituds van d’aquesta pàgina directament a Cloudflare AI Gateway. El testimoni necessita el permís de Workers AI. La comprovació envia una sola sol·licitud minúscula.',
-  'cf.badAccount': 'Un ID de compte té 32 caràcters: xifres i les lletres de la a a la f.',
   'err.unauthorized':
     'El proveïdor no ha acceptat la clau (401). Comprova que l’has copiada sencera.',
   'err.forbidden': 'La clau no hi té accés (403). Revisa’n els permisos.',
@@ -49,14 +40,12 @@ const ca: Catalog = {
     "El proveïdor s'hi ha negat: el saldo del compte s'ha esgotat ({status}). Recarregueu-lo al proveïdor i torneu-ho a provar.",
   'err.contentFilter':
     "El filtre de contingut del proveïdor ha rebutjat aquesta petició ({status}). Formuleu-la d'una altra manera i torneu-ho a provar.",
-  'err.notFound': 'El proveïdor no coneix aquesta adreça (404). Revisa el compte i la passarel·la.',
+  'err.notFound': 'El proveïdor no coneix aquesta adreça (404).',
   'err.server':
     'El proveïdor ha respost amb un error ({status}). Torna-ho a provar d’aquí a una estona.',
   'err.network':
     'No s’ha pogut contactar amb el proveïdor. Revisa la connexió; una extensió del navegador també pot bloquejar la sol·licitud.',
   'err.offline': 'No tens connexió. Connecta’t i torna-ho a provar.',
-  'err.cloudflare':
-    'Cloudflare no ha respost al navegador. Revisa l’ID del compte i el de la passarel·la, que la passarel·la existeixi i que el testimoni la pugui fer servir.',
   'err.noModels':
     'La clau funciona, però el proveïdor no té cap model de xat que pugui cridar eines.',
   'err.badResponse': 'El proveïdor ha respost d’una manera que l’aplicació no esperava.',
@@ -71,6 +60,8 @@ const ca: Catalog = {
   'tiers.medium': 'Equilibrat',
   'tiers.mediumHint': 'Fa la major part de la feina.',
   'tiers.cheap': 'Ràpid',
+  'tiers.single':
+    'El xat fa servir {model} per a tot. Aquests tres tornen a aplicar-se quan trieu «Automàtic» al xat.',
   'tiers.cheapHint': 'Passos senzills, al cost més baix.',
   'tiers.auto': 'Automàtic',
   'tiers.window': '{tokens} tokens de context',
@@ -81,8 +72,6 @@ const ca: Catalog = {
   },
   'tiers.reused':
     'Aquest proveïdor té menys de tres models adequats, així que un model fa més d’un paper.',
-  'tiers.static':
-    'Cloudflare no deixa que un navegador llegeixi la llista de models, així que aquesta és la llista integrada de models de Workers AI que poden cridar eines.',
   'tiers.updated': 'Llista del {date}',
   'tiers.refresh': 'Actualitza la llista',
   'tiers.continue': 'Comença a xatejar',
@@ -105,6 +94,8 @@ const ca: Catalog = {
   'chat.try3': 'Ajuda’m a escriure una resposta amable per declinar una invitació',
   'chat.settings': 'Configuració',
   'chat.provider': 'Proveïdor',
+  'chat.auto': 'Automàtic',
+  'chat.allModels': 'Tots els models…',
   'files.add': 'Afegeix fitxers',
   'files.downloadAll': 'Baixa-ho tot (.zip)',
   'files.clear': 'Esborra tots els fitxers',
@@ -137,6 +128,7 @@ const ca: Catalog = {
   'img.refused': 'La imatge no s’ha creat. {reason}',
   'set.title': 'Configuració',
   'set.back': 'Torna al xat',
+  'set.closeConfirm': 'Vols tancar sense desar? El que has escrit al formulari es perdrà.',
   'set.language': 'Llengua',
   'set.languageAuto': 'Automàtica: {language}',
   'set.providers': 'Proveïdors',
@@ -159,6 +151,101 @@ const ca: Catalog = {
     'Elimina d’aquest navegador les teves claus, xats, llistes de models i configuració, i la còpia fora de línia de l’aplicació. Els proveïdors no en guarden res.',
   'set.deleteAllConfirm':
     'Vols esborrar les teves claus, xats, llistes de models i configuració d’aquest dispositiu? No es pot desfer.',
+  // ── skills and MCP servers ──
+  'set.tabApp': 'Aplicació i dades',
+  'common.cancel': 'Cancel·la',
+  'sk.title': 'Habilitats',
+  'sk.lead':
+    'Una habilitat és un conjunt d’instruccions per a un tipus de tasca. L’assistent veu la descripció de cada habilitat i només llegeix la resta quan una tasca ho necessita.',
+  'sk.dataNote':
+    'Tot en una habilitat és text. L’aplicació no n’executa res: l’assistent pot llegir-ne els fitxers i només executa codi al seu propi entorn aïllat, després de preguntar-vos-ho. Una habilitat que afegiu és responsabilitat vostra.',
+  'sk.builtin': 'Integrades',
+  'sk.yours': 'Les vostres habilitats',
+  'sk.none': 'Encara no heu afegit cap habilitat.',
+  'sk.add': 'Afegeix una habilitat',
+  'sk.addHint':
+    'Un fitxer Markdown (.md), o un arxiu .zip o .skill amb una o més carpetes d’habilitats (cadascuna amb un SKILL.md).',
+  'sk.use': 'Utilitza l’habilitat {name}',
+  'sk.view': 'Mostra',
+  'sk.delete': 'Suprimeix',
+  'sk.deleteConfirm': 'Voleu suprimir l’habilitat {name} d’aquest dispositiu?',
+  'sk.files': 'Fitxers: {count}',
+  'sk.skipped': 'Omesos (no són text): {count}',
+  'sk.reviewTitle': 'Afegeix a les vostres habilitats',
+  'sk.name': 'Nom',
+  'sk.description': 'Quan s’utilitza',
+  'sk.save': 'Afegeix',
+  'sk.replace': 'Substitueix l’habilitat que ja teniu amb aquest nom',
+  'sk.err.type': 'Trieu un fitxer .md, .zip o .skill.',
+  'sk.err.archive': 'Aquest fitxer no és un arxiu ZIP, o està malmès.',
+  'sk.err.big':
+    'L’arxiu és massa gran: massa fitxers, massa bytes, o es descomprimeix en molt més que la seva mida.',
+  'sk.err.entry':
+    'L’arxiu té una entrada que no es pot utilitzar: un camí fora de l’arxiu, un enllaç o el mateix nom dues vegades.',
+  'sk.err.encrypted': 'L’arxiu està protegit amb contrasenya. Traieu-la i torneu-ho a provar.',
+  'sk.err.method':
+    'L’arxiu fa servir una compressió que aquesta aplicació no sap llegir. Deseu-lo com a ZIP estàndard.',
+  'sk.err.noSkill': 'No s’ha trobat cap SKILL.md a l’arxiu.',
+  'sk.err.frontmatter':
+    'SKILL.md ha de ser text que comenci amb un nom i una descripció entre línies ---.',
+  'sk.err.name':
+    'Un nom són lletres llatines minúscules, dígits i guionets solts, fins a 64 caràcters.',
+  'sk.err.description': 'Cal una descripció, de fins a 1024 caràcters.',
+  'sk.err.size': 'L’habilitat és massa gran.',
+  'sk.err.builtin': 'Una habilitat integrada té aquest nom. Trieu-ne un altre.',
+  'sk.err.limit': 'L’aplicació no desa més habilitats. Suprimiu-ne una primer.',
+  'mcp.title': 'Servidors MCP',
+  'mcp.lead':
+    'Connecteu els vostres servidors d’eines (Model Context Protocol, per HTTP). L’assistent podrà cridar les seves eines, i el que envia va a aquell servidor. Un servidor que afegiu és responsabilitat vostra.',
+  'mcp.empty': 'Encara no hi ha servidors.',
+  'mcp.add': 'Afegeix un servidor',
+  'mcp.url': 'Adreça',
+  'mcp.name': 'Nom (opcional)',
+  'mcp.auth': 'Autorització',
+  'mcp.authNone': 'Cap',
+  'mcp.authHeaders': 'Capçaleres',
+  'mcp.authOauth': 'Inicia la sessió (OAuth)',
+  'mcp.headerName': 'Nom de la capçalera',
+  'mcp.headerValue': 'Valor',
+  'mcp.headerAdd': 'Afegeix una capçalera',
+  'mcp.headersNote':
+    'Els valors es xifren i es desen en aquest dispositiu, com les vostres claus. Només s’envien a aquest servidor.',
+  'mcp.oauthNote':
+    'Anireu a la pàgina d’inici de sessió del servidor i tornareu aquí. La sessió es desa xifrada en aquest dispositiu.',
+  'mcp.connecting': 'S’està connectant…',
+  'mcp.needsAuth': 'Cal iniciar la sessió',
+  'mcp.notConnected': 'Sense connexió',
+  'mcp.use': 'Utilitza el servidor {name}',
+  'mcp.reconnect': 'Torna a connectar',
+  'mcp.remove': 'Treu',
+  'mcp.removeConfirm':
+    'Voleu treure {name} d’aquest dispositiu, amb les seves capçaleres i la seva sessió?',
+  'mcp.signIn': 'Inicia la sessió',
+  'mcp.signOut': 'Tanca la sessió',
+  'mcp.tools': 'Eines: {count}',
+  'mcp.readOnly': 'només lectura',
+  'mcp.toolsNote':
+    'Una eina que no està marcada com de només lectura us pregunta abans d’executar-se.',
+  'mcp.err.url':
+    'Escriviu una adreça web com https://example.com/mcp, sense nom d’usuari ni contrasenya.',
+  'mcp.err.insecure':
+    'Només es poden utilitzar adreces https:// (http:// funciona només per a localhost).',
+  'mcp.err.duplicate': 'Aquest servidor ja és a la llista.',
+  'mcp.err.header':
+    'Cada capçalera necessita un nom i un valor en una sola línia. Alguns noms els posa el navegador i no es poden utilitzar.',
+  'mcp.err.limit': 'L’aplicació no desa més servidors. Traieu-ne un primer.',
+  'mcp.err.noAnswer':
+    'El servidor no respon. No s’hi pot arribar, o no permet sol·licituds des de {origin} (la seva configuració CORS ha de permetre aquesta adreça).',
+  'mcp.err.corsHeaders':
+    'Algunes sol·licituds han quedat sense resposta. El servidor, o el seu servidor d’inici de sessió, ha de permetre {origin} i les capçaleres de les sol·licituds a la configuració CORS.',
+  'mcp.err.elsewhere':
+    'El servidor ha dirigit l’aplicació a una altra adreça ({host}). No se segueix.',
+  'mcp.err.unauthorized':
+    'El servidor ha rebutjat la sol·licitud ({status}). Reviseu les capçaleres, o trieu iniciar la sessió.',
+  'mcp.err.status': 'El servidor ha respost amb un error ({status}).',
+  'mcp.err.timeout': 'El servidor no ha respost a temps.',
+  'mcp.err.failed': 'No s’ha pogut connectar: això no respon com un servidor MCP.',
+  'mcp.err.oauth': 'L’inici de sessió no s’ha completat. Torneu-ho a provar.',
   'pwa.install': 'Instal·la l’aplicació',
   'pwa.installShort': 'Instal·la',
   'pwa.iosHint': 'Per instal·lar-la, toca Comparteix i després «Afegeix a la pantalla d’inici».',
