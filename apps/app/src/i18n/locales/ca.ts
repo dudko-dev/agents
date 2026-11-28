@@ -11,7 +11,6 @@ const ca: Catalog = {
   'prov.anthropic': 'Models Claude.',
   'prov.openai': 'Models GPT.',
   'prov.openrouter': 'Una sola clau per a models de moltes empreses.',
-  'prov.cloudflare': 'Models de Workers AI a través del teu AI Gateway.',
   'prov.deepseek': 'Models DeepSeek.',
   'prov.qwen': "Models Qwen d'Alibaba Cloud.",
   'prov.kimi': 'Models Kimi de Moonshot AI.',
@@ -32,14 +31,6 @@ const ca: Catalog = {
   'region.singapore': 'Internacional (Singapur)',
   'region.china': 'Xina',
   'region.beijing': 'Xina (Pequín)',
-  'cf.accountId': 'ID del compte',
-  'cf.gatewayId': 'ID de la passarel·la',
-  'cf.apiToken': 'Testimoni d’API',
-  'cf.gatewayToken': 'Testimoni de la passarel·la (opcional)',
-  'cf.gatewayTokenHint': 'Només per a una passarel·la amb l’autenticació activada.',
-  'cf.note':
-    'Les sol·licituds van d’aquesta pàgina directament a Cloudflare AI Gateway. El testimoni necessita el permís de Workers AI. La comprovació envia una sola sol·licitud minúscula.',
-  'cf.badAccount': 'Un ID de compte té 32 caràcters: xifres i les lletres de la a a la f.',
   'err.unauthorized':
     'El proveïdor no ha acceptat la clau (401). Comprova que l’has copiada sencera.',
   'err.forbidden': 'La clau no hi té accés (403). Revisa’n els permisos.',
@@ -49,14 +40,12 @@ const ca: Catalog = {
     "El proveïdor s'hi ha negat: el saldo del compte s'ha esgotat ({status}). Recarregueu-lo al proveïdor i torneu-ho a provar.",
   'err.contentFilter':
     "El filtre de contingut del proveïdor ha rebutjat aquesta petició ({status}). Formuleu-la d'una altra manera i torneu-ho a provar.",
-  'err.notFound': 'El proveïdor no coneix aquesta adreça (404). Revisa el compte i la passarel·la.',
+  'err.notFound': 'El proveïdor no coneix aquesta adreça (404).',
   'err.server':
     'El proveïdor ha respost amb un error ({status}). Torna-ho a provar d’aquí a una estona.',
   'err.network':
     'No s’ha pogut contactar amb el proveïdor. Revisa la connexió; una extensió del navegador també pot bloquejar la sol·licitud.',
   'err.offline': 'No tens connexió. Connecta’t i torna-ho a provar.',
-  'err.cloudflare':
-    'Cloudflare no ha respost al navegador. Revisa l’ID del compte i el de la passarel·la, que la passarel·la existeixi i que el testimoni la pugui fer servir.',
   'err.noModels':
     'La clau funciona, però el proveïdor no té cap model de xat que pugui cridar eines.',
   'err.badResponse': 'El proveïdor ha respost d’una manera que l’aplicació no esperava.',
@@ -83,8 +72,6 @@ const ca: Catalog = {
   },
   'tiers.reused':
     'Aquest proveïdor té menys de tres models adequats, així que un model fa més d’un paper.',
-  'tiers.static':
-    'Cloudflare no deixa que un navegador llegeixi la llista de models, així que aquesta és la llista integrada de models de Workers AI que poden cridar eines.',
   'tiers.updated': 'Llista del {date}',
   'tiers.refresh': 'Actualitza la llista',
   'tiers.continue': 'Comença a xatejar',
@@ -141,6 +128,7 @@ const ca: Catalog = {
   'img.refused': 'La imatge no s’ha creat. {reason}',
   'set.title': 'Configuració',
   'set.back': 'Torna al xat',
+  'set.closeConfirm': 'Vols tancar sense desar? El que has escrit al formulari es perdrà.',
   'set.language': 'Llengua',
   'set.languageAuto': 'Automàtica: {language}',
   'set.providers': 'Proveïdors',

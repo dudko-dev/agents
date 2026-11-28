@@ -2,9 +2,8 @@ import { useId, useState, type FormEvent } from 'react'
 import { useI18n } from '../i18n/react.tsx'
 import { asProviderError, type ProviderError } from '../providers/errors.ts'
 import { toUserError } from '../providers/user-error.ts'
-import { PROVIDERS, isCloudflareAccountId } from '../providers/registry.ts'
+import { PROVIDERS } from '../providers/registry.ts'
 import type { Credential, ProviderId } from '../providers/types.ts'
-import { BackIcon } from './Mark.tsx'
 
 /** The error of a provider, in words. */
 export const ErrorText = ({ error }: { error: ProviderError }) => {
@@ -47,17 +46,15 @@ export const RevealButton = ({ shown, onToggle }: { shown: boolean; onToggle: ()
 }
 
 /**
- * A provider's credential form: its fields (secrets hidden until "Show"), where to get a key, and
+ * A provider's credential form (its title is the screen's header): its fields (secrets hidden until "Show"), where to get a key, and
  * Connect - which checks the key with the provider before anything is stored.
  */
 export const KeyForm = ({
   provider,
   onConnect,
-  onBack,
 }: {
   provider: ProviderId
   onConnect: (credential: Credential) => Promise<void>
-  onBack: () => void
 }) => {
   const { t } = useI18n()
   const def = PROVIDERS[provider]
@@ -67,7 +64,6 @@ export const KeyForm = ({
   )
   const [shown, setShown] = useState<Record<string, boolean>>({})
   const [missing, setMissing] = useState<string[]>([])
-  const [badAccount, setBadAccount] = useState(false)
   const [checking, setChecking] = useState(false)
   const [error, setError] = useState<ProviderError | undefined>()
 
@@ -80,12 +76,7 @@ export const KeyForm = ({
     ) as Credential
     const empty = def.fields.filter((f) => f.required && !trimmed[f.name]).map((f) => f.name)
     setMissing(empty)
-    const accountWrong =
-      provider === 'cloudflare' &&
-      Boolean(trimmed.accountId) &&
-      !isCloudflareAccountId(trimmed.accountId)
-    setBadAccount(accountWrong)
-    if (empty.length || accountWrong) return
+    if (empty.length) return
     setChecking(true)
     setError(undefined)
     try {
@@ -98,22 +89,15 @@ export const KeyForm = ({
   }
 
   return (
-    <form className="card keyform" onSubmit={(e) => void submit(e)} noValidate>
-      <div className="keyform__head">
-        <button
-          type="button"
-          className="iconbtn"
-          onClick={onBack}
-          aria-label={t('key.back')}
-          title={t('key.back')}
-        >
-          <BackIcon />
-        </button>
-        <h2>{t('key.title', { provider: def.label })}</h2>
-      </div>
+    <form
+      className="card keyform"
+      onSubmit={(e) => void submit(e)}
+      noValidate
+      aria-label={t('key.title', { provider: def.label })}
+    >
       {def.fields.map((f) => {
         const id = `${base}-${f.name}`
-        const invalid = missing.includes(f.name) || (f.name === 'accountId' && badAccount)
+        const invalid = missing.includes(f.name)
         return (
           <div className="field" key={f.name}>
             <label htmlFor={id}>{t(f.label)}</label>
@@ -156,7 +140,6 @@ export const KeyForm = ({
             </div>
             {f.hint && <p className="hint">{t(f.hint)}</p>}
             {missing.includes(f.name) && <p className="error">{t('key.required')}</p>}
-            {f.name === 'accountId' && badAccount && <p className="error">{t('cf.badAccount')}</p>}
           </div>
         )
       })}
@@ -165,7 +148,7 @@ export const KeyForm = ({
           {t('key.getKey')} ↗
         </a>
       </p>
-      <p className="hint">{provider === 'cloudflare' ? t('cf.note') : t('key.note')}</p>
+      <p className="hint">{t('key.note')}</p>
       {error && <ErrorText error={error} />}
       <button type="submit" className="btn btn--primary" disabled={checking}>
         {checking ? t('key.checking') : t('key.connect')}

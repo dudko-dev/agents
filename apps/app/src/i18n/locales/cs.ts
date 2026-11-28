@@ -11,7 +11,6 @@ const cs: Catalog = {
   'prov.anthropic': 'Modely Claude.',
   'prov.openai': 'Modely GPT.',
   'prov.openrouter': 'Jeden klíč k modelům mnoha firem.',
-  'prov.cloudflare': 'Modely Workers AI přes vaši AI Gateway.',
   'prov.deepseek': 'Modely DeepSeek.',
   'prov.qwen': 'Modely Qwen od Alibaba Cloud.',
   'prov.kimi': 'Modely Kimi od Moonshot AI.',
@@ -32,14 +31,6 @@ const cs: Catalog = {
   'region.singapore': 'Mezinárodní (Singapur)',
   'region.china': 'Čína',
   'region.beijing': 'Čína (Peking)',
-  'cf.accountId': 'ID účtu',
-  'cf.gatewayId': 'ID brány',
-  'cf.apiToken': 'Token API',
-  'cf.gatewayToken': 'Token brány (nepovinné)',
-  'cf.gatewayTokenHint': 'Jen pro bránu se zapnutým ověřováním.',
-  'cf.note':
-    'Požadavky jdou z této stránky přímo do Cloudflare AI Gateway. Token potřebuje oprávnění Workers AI. K ověření se pošle jeden drobný požadavek.',
-  'cf.badAccount': 'ID účtu má 32 znaků: číslice a písmena a až f.',
   'err.unauthorized': 'Poskytovatel klíč nepřijal (401). Zkontrolujte, že je zkopírovaný celý.',
   'err.forbidden': 'Klíč k tomu nemá přístup (403). Zkontrolujte jeho oprávnění.',
   'err.rateLimited':
@@ -48,13 +39,11 @@ const cs: Catalog = {
     'Poskytovatel odmítl: zůstatek účtu je vyčerpán ({status}). Dobijte ho u poskytovatele a zkuste to znovu.',
   'err.contentFilter':
     'Filtr obsahu poskytovatele tento požadavek odmítl ({status}). Formulujte ho jinak a zkuste to znovu.',
-  'err.notFound': 'Poskytovatel tuto adresu nezná (404). Zkontrolujte účet a bránu.',
+  'err.notFound': 'Poskytovatel tuto adresu nezná (404).',
   'err.server': 'Poskytovatel odpověděl chybou ({status}). Zkuste to za chvíli znovu.',
   'err.network':
     'Poskytovatele se nepodařilo zastihnout. Zkontrolujte připojení; požadavek může blokovat i rozšíření prohlížeče.',
   'err.offline': 'Nejste připojeni k internetu. Připojte se a zkuste to znovu.',
-  'err.cloudflare':
-    'Cloudflare prohlížeči neodpověděl. Zkontrolujte ID účtu a ID brány, zda brána existuje a zda ji token smí používat.',
   'err.noModels': 'Klíč funguje, ale poskytovatel nemá chatovací model, který umí volat nástroje.',
   'err.badResponse': 'Poskytovatel odpověděl jinak, než aplikace čekala.',
   'err.invalidCredential':
@@ -81,8 +70,6 @@ const cs: Catalog = {
   },
   'tiers.reused':
     'Tento poskytovatel má méně než tři vhodné modely, takže jeden model zastává víc rolí.',
-  'tiers.static':
-    'Cloudflare nedovolí prohlížeči načíst seznam modelů, proto je tu vestavěný seznam modelů Workers AI, které umějí volat nástroje.',
   'tiers.updated': 'Seznam z {date}',
   'tiers.refresh': 'Obnovit seznam',
   'tiers.continue': 'Začít konverzaci',
@@ -138,6 +125,7 @@ const cs: Catalog = {
   'img.refused': 'Obrázek nevznikl. {reason}',
   'set.title': 'Nastavení',
   'set.back': 'Zpět do chatu',
+  'set.closeConfirm': 'Zavřít bez uložení? To, co jste zadali do formuláře, se ztratí.',
   'set.language': 'Jazyk',
   'set.languageAuto': 'Automaticky: {language}',
   'set.providers': 'Poskytovatelé',

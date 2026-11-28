@@ -11,7 +11,6 @@ const it: Catalog = {
   'prov.anthropic': 'Modelli Claude.',
   'prov.openai': 'Modelli GPT.',
   'prov.openrouter': 'Una sola chiave per i modelli di molte aziende.',
-  'prov.cloudflare': 'Modelli Workers AI tramite il tuo AI Gateway.',
   'prov.deepseek': 'Modelli DeepSeek.',
   'prov.qwen': 'Modelli Qwen di Alibaba Cloud.',
   'prov.kimi': 'Modelli Kimi di Moonshot AI.',
@@ -32,14 +31,6 @@ const it: Catalog = {
   'region.singapore': 'Internazionale (Singapore)',
   'region.china': 'Cina',
   'region.beijing': 'Cina (Pechino)',
-  'cf.accountId': 'ID account',
-  'cf.gatewayId': 'ID gateway',
-  'cf.apiToken': 'Token API',
-  'cf.gatewayToken': 'Token del gateway (facoltativo)',
-  'cf.gatewayTokenHint': 'Solo per un gateway con autenticazione attiva.',
-  'cf.note':
-    'Le richieste partono da questa pagina direttamente verso Cloudflare AI Gateway. Il token deve avere l’autorizzazione Workers AI. La verifica invia una sola richiesta minuscola.',
-  'cf.badAccount': 'Un ID account è di 32 caratteri: cifre e lettere dalla a alla f.',
   'err.unauthorized':
     'Il fornitore non ha accettato la chiave (401). Controlla di averla copiata per intero.',
   'err.forbidden': 'La chiave non ha accesso a questa risorsa (403). Controlla i suoi permessi.',
@@ -48,13 +39,11 @@ const it: Catalog = {
     'Il fornitore ha rifiutato: il saldo dell’account è esaurito ({status}). Ricaricalo presso il fornitore e riprova.',
   'err.contentFilter':
     'Il filtro dei contenuti del fornitore ha rifiutato questa richiesta ({status}). Riformulala e riprova.',
-  'err.notFound': 'Il fornitore non conosce questo indirizzo (404). Controlla account e gateway.',
+  'err.notFound': 'Il fornitore non conosce questo indirizzo (404).',
   'err.server': 'Il fornitore ha risposto con un errore ({status}). Riprova tra poco.',
   'err.network':
     'Impossibile raggiungere il fornitore. Controlla la connessione; anche un’estensione del browser può bloccare la richiesta.',
   'err.offline': 'Sei offline. Connettiti e riprova.',
-  'err.cloudflare':
-    'Cloudflare non ha risposto al browser. Controlla l’ID dell’account e del gateway, che il gateway esista e che il token possa usarlo.',
   'err.noModels':
     'La chiave funziona, ma il fornitore non ha modelli di chat in grado di chiamare strumenti.',
   'err.badResponse': 'Il fornitore ha risposto in un modo che l’app non si aspettava.',
@@ -81,8 +70,6 @@ const it: Catalog = {
   },
   'tiers.reused':
     'Questo fornitore ha meno di tre modelli adatti, quindi un modello svolge più ruoli.',
-  'tiers.static':
-    'Cloudflare non permette a un browser di leggere l’elenco dei modelli, quindi questo è l’elenco integrato dei modelli Workers AI in grado di chiamare strumenti.',
   'tiers.updated': 'Elenco del {date}',
   'tiers.refresh': 'Aggiorna l’elenco',
   'tiers.continue': 'Inizia a chattare',
@@ -138,6 +125,7 @@ const it: Catalog = {
   'img.refused': 'L’immagine non è stata creata. {reason}',
   'set.title': 'Impostazioni',
   'set.back': 'Torna alla chat',
+  'set.closeConfirm': 'Chiudere senza salvare? Ciò che hai scritto nel modulo andrà perso.',
   'set.language': 'Lingua',
   'set.languageAuto': 'Automatica: {language}',
   'set.providers': 'Fornitori',

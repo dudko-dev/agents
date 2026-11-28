@@ -14,7 +14,6 @@ const qu: Catalog = {
   'prov.anthropic': 'Claude modelokuna.',
   'prov.openai': 'GPT modelokuna.',
   'prov.openrouter': 'Huk llavella achka empresakunaq modelonkunapaq.',
-  'prov.cloudflare': 'Workers AI modelokuna AI Gatewayniykiwan.',
   'prov.deepseek': 'DeepSeek modelokuna.',
   'prov.qwen': 'Alibaba Cloudpa Qwen modelonkuna.',
   'prov.kimi': 'Moonshot AIpa Kimi modelonkuna.',
@@ -35,14 +34,6 @@ const qu: Catalog = {
   'region.singapore': 'Hawa suyukuna (Singapur)',
   'region.china': 'China',
   'region.beijing': 'China (Pekín)',
-  'cf.accountId': 'Cuentaq ID',
-  'cf.gatewayId': 'Gatewayq ID',
-  'cf.apiToken': 'API token',
-  'cf.gatewayToken': 'Gatewayq tokennin (munaspaqa)',
-  'cf.gatewayTokenHint': 'Autenticacionniyuq gatewaypaqlla.',
-  'cf.note':
-    'Mañakuykunaqa kay p’anqamanta Cloudflare AI Gatewayman chiqaqta rinku. Tokenqa Workers AI permisota munan. Qhawariyqa huk huch’uy mañakuyllata apachin.',
-  'cf.badAccount': 'Cuentaq IDnin 32 sananchayuq: yupaykuna, a manta f kama qillqakunapas.',
   'err.unauthorized': 'Quqqa llaveta mana chaskinchu (401). Llapanta copiasqaykita qhawariy.',
   'err.forbidden': 'Llaveqa kayman mana yaykuyta atinchu (403). Permisonkunata qhawariy.',
   'err.rateLimited': 'Quqqa kunanqa mana munanchu (429): ancha achka mañakuy, utaq cuota tukukun.',
@@ -50,13 +41,11 @@ const qu: Catalog = {
     'Quq mana munanchu: cuentapa saldon tukukun ({status}). Quqpi qullqita churay, hinaspa wakmanta kallpachakuy.',
   'err.contentFilter':
     'Quqpa filtron kay mañakuyta mana chaskinchu ({status}). Huk hinata qillqay, hinaspa wakmanta kallpachakuy.',
-  'err.notFound': 'Quqqa kay direccionta mana riqsinchu (404). Cuentata gatewaytapas qhawariy.',
+  'err.notFound': 'Quqqa kay direccionta mana riqsinchu (404).',
   'err.server': 'Quqqa pantaywan kutichin ({status}). Huk ratumanta wakmanta ruray.',
   'err.network':
     'Quqman mana chayayta atikunchu. Tinkiyta qhawariy; navegadorpa extensionnin mañakuyta hark’anmanpas.',
   'err.offline': 'Internetwan mana tinkisqachu kanki. Tinkiy, wakmantataq ruray.',
-  'err.cloudflare':
-    'Cloudflareqa navegadorman mana kutichinchu. Cuentaq IDninta gatewayq IDnintapas qhawariy, gateway kasqanta, tokenpas chayta llamk’achiyta atisqanta.',
   'err.noModels':
     'Llaveqa llamk’an, ichaqa quqpa mana kanchu herramientakunata waqyayta atiq chat modelon.',
   'err.badResponse': 'Quqqa aplicacionpa mana suyasqanman hina kutichin.',
@@ -79,8 +68,6 @@ const qu: Catalog = {
   'tiers.count': { one: '{count} allin modelo', other: '{count} allin modelokuna' },
   'tiers.reused':
     'Kay quqpa kimsamanta pisi allin modelonkuna kan, chayrayku huk modelo achka llamk’ayta ruran.',
-  'tiers.static':
-    'Cloudflareqa navegadorta modelokunaq listanta ñawinchayta mana saqinchu, chayrayku kayqa aplicacionpa kikin listan, herramientakunata waqyayta atiq Workers AI modelokunawan.',
   'tiers.updated': '{date} p’unchawpa listan',
   'tiers.refresh': 'Listata musuqyachiy',
   'tiers.continue': 'Rimayta qallariy',
@@ -140,6 +127,7 @@ const qu: Catalog = {
   'img.refused': 'Rikch’ayqa manam ruwasqachu. {reason}',
   'set.title': 'Kamachinakuna',
   'set.back': 'Chatman kutiy',
+  'set.closeConfirm': '¿Mana waqaychaspa wichqankichu? Formulariopi qillqasqayki chinkanqa.',
   'set.language': 'Simi',
   'set.languageAuto': 'Kikinmanta: {language}',
   'set.providers': 'Quqkuna',

@@ -14,7 +14,6 @@ const gn: Catalog = {
   'prov.anthropic': 'Modelo Claude.',
   'prov.openai': 'Modelo GPT.',
   'prov.openrouter': 'Peteĩ clave añoite heta empresa modelorã.',
-  'prov.cloudflare': 'Modelo Workers AI nde AI Gateway rupive.',
   'prov.deepseek': 'DeepSeek modelokuéra.',
   'prov.qwen': 'Qwen modelokuéra, Alibaba Cloud mba’éva.',
   'prov.kimi': 'Kimi modelokuéra, Moonshot AI mba’éva.',
@@ -35,14 +34,6 @@ const gn: Catalog = {
   'region.singapore': 'Tetãnguéra pa’ũ (Singapur)',
   'region.china': 'China',
   'region.beijing': 'China (Pekín)',
-  'cf.accountId': 'Cuenta ID',
-  'cf.gatewayId': 'Gateway ID',
-  'cf.apiToken': 'API token',
-  'cf.gatewayToken': 'Gateway token (ndaha’éi tekotevẽ)',
-  'cf.gatewayTokenHint': 'Gateway oguerekóva autenticación añoitégui.',
-  'cf.note':
-    'Umi jerure ohasa ko kuatiarogue guive Cloudflare AI Gateway-pe tapykue’ỹre. Token oikotevẽ Workers AI permiso. Jehechajey omondo peteĩ jerure michĩmi añoite.',
-  'cf.badAccount': 'Cuenta ID oguereko 32 tai: papapy ha tai a guive f peve.',
   'err.unauthorized': 'Me’ẽhára nomoneĩri clave (401). Ehecha rekopiapa entéro.',
   'err.forbidden': 'Clave ndaikatúi oike ko’ápe (403). Ehecha ipermiso.',
   'err.rateLimited': 'Me’ẽhára ndohejái ko’ag̃aite (429): hetaiterei jerure, térã cuota opa.',
@@ -50,13 +41,11 @@ const gn: Catalog = {
     'Me’ẽhára ndoipotái: pe cuenta saldo opáma ({status}). Emoĩve pirapire me’ẽhárape ha eha’ã jey.',
   'err.contentFilter':
     'Me’ẽhára filtro ndoipotái ko mba’ejerure ({status}). Ehai ambue hendáicha ha eha’ã jey.',
-  'err.notFound': 'Me’ẽhára ndoikuaái ko dirección (404). Ehecha cuenta ha gateway.',
+  'err.notFound': 'Me’ẽhára ndoikuaái ko dirección (404).',
   'err.server': 'Me’ẽhára ombohovái peteĩ jejavýpe ({status}). Eñeha’ã jey sapy’ami rire.',
   'err.network':
     'Ndaikatúi ojehupyty me’ẽhárape. Ehecha conexión; peteĩ navegador extensión ikatu avei ojoko jerure.',
   'err.offline': 'Ndereguerekói internet. Embojoaju ha eñeha’ã jey.',
-  'err.cloudflare':
-    'Cloudflare ndombohováiri navegador-pe. Ehecha cuenta ID ha gateway ID, gateway oĩpa ha token ikatúpa oipuru.',
   'err.noModels':
     'Clave omba’apo, ha katu me’ẽhára ndoguerekói chat modelo ikatúva ohenói herramienta.',
   'err.badResponse': 'Me’ẽhára ombohovái ambue háicha aplicación oha’arõ’ỹháicha.',
@@ -78,8 +67,6 @@ const gn: Catalog = {
   'tiers.count': { one: '{count} modelo oiporãva', other: '{count} modelo oiporãva' },
   'tiers.reused':
     'Ko me’ẽhára oguereko mbohapýgui sa’ive modelo oiporãva, upévare peteĩ modelo ojapo hetave tembiapo.',
-  'tiers.static':
-    'Cloudflare ndohejái navegador olee modelo lista, upévare kóva ha’e aplicación lista tee, Workers AI modelo ikatúva ohenói herramienta reheve.',
   'tiers.updated': 'Lista {date} guive',
   'tiers.refresh': 'Embopyahu lista',
   'tiers.continue': 'Eñepyrũ eñomongeta',
@@ -134,6 +121,7 @@ const gn: Catalog = {
   'img.refused': 'Ta’ãnga noñemoheñóiri. {reason}',
   'set.title': 'Ñemboheko',
   'set.back': 'Eho jey chat-pe',
+  'set.closeConfirm': '¿Emboty eñongatu’ỹre? Pe ehaíva formulario-pe okañýta.',
   'set.language': 'Ñe’ẽ',
   'set.languageAuto': 'Ijehegui: {language}',
   'set.providers': 'Me’ẽhárakuéra',

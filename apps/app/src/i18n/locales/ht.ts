@@ -11,7 +11,6 @@ const ht: Catalog = {
   'prov.anthropic': 'Modèl Claude.',
   'prov.openai': 'Modèl GPT.',
   'prov.openrouter': 'Yon sèl kle pou modèl anpil konpayi.',
-  'prov.cloudflare': 'Modèl Workers AI atravè AI Gateway ou.',
   'prov.deepseek': 'Modèl DeepSeek yo.',
   'prov.qwen': 'Modèl Qwen ki soti nan Alibaba Cloud.',
   'prov.kimi': 'Modèl Kimi ki soti nan Moonshot AI.',
@@ -32,14 +31,6 @@ const ht: Catalog = {
   'region.singapore': 'Entènasyonal (Sengapou)',
   'region.china': 'Lachin',
   'region.beijing': 'Lachin (Beijing)',
-  'cf.accountId': 'ID kont lan',
-  'cf.gatewayId': 'ID pasrèl la',
-  'cf.apiToken': 'Token API',
-  'cf.gatewayToken': 'Token pasrèl la (si ou vle)',
-  'cf.gatewayTokenHint': 'Sèlman pou yon pasrèl ki gen otantifikasyon aktive.',
-  'cf.note':
-    'Demann yo soti nan paj sa a dirèkteman al nan Cloudflare AI Gateway. Token an bezwen pèmisyon Workers AI. Verifikasyon an voye yon sèl ti demann.',
-  'cf.badAccount': 'Yon ID kont gen 32 karaktè: chif ak lèt a rive f.',
   'err.unauthorized': 'Founisè a pa aksepte kle a (401). Verifye ou kopye l nèt.',
   'err.forbidden': 'Kle a pa gen aksè nan sa (403). Verifye pèmisyon li yo.',
   'err.rateLimited': 'Founisè a refize pou kounye a (429): twòp demann, oswa kota a fini.',
@@ -47,13 +38,11 @@ const ht: Catalog = {
     'Founisè a refize: balans kont lan fini ({status}). Rechaje li kay founisè a epi eseye ankò.',
   'err.contentFilter':
     'Filtè kontni founisè a refize demann sa a ({status}). Di li yon lòt jan epi eseye ankò.',
-  'err.notFound': 'Founisè a pa konnen adrès sa a (404). Verifye kont lan ak pasrèl la.',
+  'err.notFound': 'Founisè a pa konnen adrès sa a (404).',
   'err.server': 'Founisè a reponn ak yon erè ({status}). Eseye ankò nan yon ti moman.',
   'err.network':
     'Nou pa t ka jwenn founisè a. Verifye koneksyon an; yon ekstansyon navigatè ka bloke demann lan tou.',
   'err.offline': 'Ou pa konekte ak entènèt. Konekte epi eseye ankò.',
-  'err.cloudflare':
-    'Cloudflare pa reponn navigatè a. Verifye ID kont lan ak ID pasrèl la, si pasrèl la egziste e si token an gen dwa sèvi avè l.',
   'err.noModels': 'Kle a mache, men founisè a pa gen okenn modèl chat ki ka rele zouti.',
   'err.badResponse': 'Founisè a reponn yon fason aplikasyon an pa t ap tann.',
   'err.invalidCredential':
@@ -75,8 +64,6 @@ const ht: Catalog = {
   'tiers.count': { one: '{count} modèl ki bon', other: '{count} modèl ki bon' },
   'tiers.reused':
     'Founisè sa a gen mwens pase twa modèl ki bon, kidonk yon modèl jwe plis pase yon wòl.',
-  'tiers.static':
-    'Cloudflare pa kite yon navigatè li lis modèl yo, kidonk sa a se lis entegre modèl Workers AI ki ka rele zouti yo.',
   'tiers.updated': 'Lis {date}',
   'tiers.refresh': 'Rafrechi lis la',
   'tiers.continue': 'Kòmanse pale',
@@ -130,6 +117,7 @@ const ht: Catalog = {
   'img.refused': 'Imaj la pa fèt. {reason}',
   'set.title': 'Paramèt',
   'set.back': 'Retounen nan chat la',
+  'set.closeConfirm': 'Fèmen san anrejistre? Sa ou te tape nan fòm nan ap pèdi.',
   'set.language': 'Lang',
   'set.languageAuto': 'Otomatik: {language}',
   'set.providers': 'Founisè yo',

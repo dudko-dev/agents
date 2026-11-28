@@ -42,22 +42,17 @@ export const listAnthropic = async (
     const url = new URL('https://api.anthropic.com/v1/models')
     url.searchParams.set('limit', '1000')
     if (after) url.searchParams.set('after_id', after)
-    const body = await requestJson(
-      fetchImpl,
-      url.toString(),
-      {
-        headers: {
-          'x-api-key': credential.apiKey,
-          'anthropic-version': '2023-06-01',
-          ...ANTHROPIC_BROWSER,
-        },
+    const body = await requestJson(fetchImpl, url.toString(), {
+      headers: {
+        'x-api-key': credential.apiKey,
+        'anthropic-version': '2023-06-01',
+        ...ANTHROPIC_BROWSER,
       },
-      'network',
-    )
+    })
     models.push(...parseAnthropicModels(body))
     const p = Page.safeParse(body).data
     if (!p?.has_more || !p.last_id || p.last_id === after) break
     after = p.last_id
   }
-  return { provider: 'anthropic', models, source: 'live', fetchedAt: now }
+  return { provider: 'anthropic', models, fetchedAt: now }
 }

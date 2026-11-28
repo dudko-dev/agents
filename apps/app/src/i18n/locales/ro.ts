@@ -11,7 +11,6 @@ const ro: Catalog = {
   'prov.anthropic': 'Modele Claude.',
   'prov.openai': 'Modele GPT.',
   'prov.openrouter': 'O singură cheie pentru modelele multor companii.',
-  'prov.cloudflare': 'Modele Workers AI prin AI Gateway-ul dumneavoastră.',
   'prov.deepseek': 'Modele DeepSeek.',
   'prov.qwen': 'Modele Qwen de la Alibaba Cloud.',
   'prov.kimi': 'Modele Kimi de la Moonshot AI.',
@@ -32,14 +31,6 @@ const ro: Catalog = {
   'region.singapore': 'Internațional (Singapore)',
   'region.china': 'China',
   'region.beijing': 'China (Beijing)',
-  'cf.accountId': 'ID cont',
-  'cf.gatewayId': 'ID gateway',
-  'cf.apiToken': 'Token API',
-  'cf.gatewayToken': 'Token gateway (opțional)',
-  'cf.gatewayTokenHint': 'Doar pentru un gateway cu autentificarea activată.',
-  'cf.note':
-    'Cererile pleacă din această pagină direct către Cloudflare AI Gateway. Tokenul are nevoie de permisiunea Workers AI. Verificarea trimite o singură cerere minusculă.',
-  'cf.badAccount': 'ID-ul contului are 32 de caractere: cifre și literele de la a la f.',
   'err.unauthorized':
     'Furnizorul nu a acceptat cheia (401). Verificați dacă a fost copiată întreagă.',
   'err.forbidden': 'Cheia nu are acces la aceasta (403). Verificați-i permisiunile.',
@@ -48,13 +39,11 @@ const ro: Catalog = {
     'Furnizorul a refuzat: soldul contului s-a epuizat ({status}). Reîncărcați-l la furnizor și încercați din nou.',
   'err.contentFilter':
     'Filtrul de conținut al furnizorului a refuzat această cerere ({status}). Reformulați-o și încercați din nou.',
-  'err.notFound': 'Furnizorul nu cunoaște această adresă (404). Verificați contul și gateway-ul.',
+  'err.notFound': 'Furnizorul nu cunoaște această adresă (404).',
   'err.server': 'Furnizorul a răspuns cu o eroare ({status}). Încercați din nou puțin mai târziu.',
   'err.network':
     'Furnizorul nu a putut fi contactat. Verificați conexiunea; cererea poate fi blocată și de o extensie a browserului.',
   'err.offline': 'Nu sunteți conectat la internet. Conectați-vă și încercați din nou.',
-  'err.cloudflare':
-    'Cloudflare nu a răspuns browserului. Verificați ID-ul contului și ID-ul gateway-ului, dacă gateway-ul există și dacă tokenul îl poate folosi.',
   'err.noModels':
     'Cheia funcționează, dar furnizorul nu are niciun model de chat care să poată apela instrumente.',
   'err.badResponse': 'Furnizorul a răspuns altfel decât se aștepta aplicația.',
@@ -81,8 +70,6 @@ const ro: Catalog = {
   },
   'tiers.reused':
     'Acest furnizor are mai puțin de trei modele potrivite, așa că un model are mai multe roluri.',
-  'tiers.static':
-    'Cloudflare nu permite unui browser să citească lista de modele, așa că aceasta este lista integrată a modelelor Workers AI care pot apela instrumente.',
   'tiers.updated': 'Listă din {date}',
   'tiers.refresh': 'Reîmprospătați lista',
   'tiers.continue': 'Începeți conversația',
@@ -140,6 +127,7 @@ const ro: Catalog = {
   'img.refused': 'Imaginea nu a fost creată. {reason}',
   'set.title': 'Setări',
   'set.back': 'Înapoi la conversație',
+  'set.closeConfirm': 'Închideți fără a salva? Ce ați scris în formular se va pierde.',
   'set.language': 'Limbă',
   'set.languageAuto': 'Automat: {language}',
   'set.providers': 'Furnizori',

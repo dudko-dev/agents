@@ -11,7 +11,6 @@ const da: Catalog = {
   'prov.anthropic': 'Claude-modeller.',
   'prov.openai': 'GPT-modeller.',
   'prov.openrouter': 'Én nøgle til modeller fra mange firmaer.',
-  'prov.cloudflare': 'Workers AI-modeller via din AI Gateway.',
   'prov.deepseek': 'DeepSeek-modeller.',
   'prov.qwen': 'Qwen-modeller fra Alibaba Cloud.',
   'prov.kimi': 'Kimi-modeller fra Moonshot AI.',
@@ -32,14 +31,6 @@ const da: Catalog = {
   'region.singapore': 'International (Singapore)',
   'region.china': 'Kina',
   'region.beijing': 'Kina (Beijing)',
-  'cf.accountId': 'Konto-id',
-  'cf.gatewayId': 'Gateway-id',
-  'cf.apiToken': 'API-token',
-  'cf.gatewayToken': 'Gateway-token (valgfrit)',
-  'cf.gatewayTokenHint': 'Kun til en gateway med godkendelse slået til.',
-  'cf.note':
-    'Forespørgsler går fra denne side direkte til Cloudflare AI Gateway. API-tokenet skal have tilladelse til Workers AI. Tjekket sender én lillebitte forespørgsel.',
-  'cf.badAccount': 'Et konto-id har 32 tegn: cifre og bogstaverne a til f.',
   'err.unauthorized': 'Udbyderen godtog ikke nøglen (401). Tjek, at den er kopieret helt.',
   'err.forbidden': 'Nøglen har ikke adgang til dette (403). Tjek dens tilladelser.',
   'err.rateLimited':
@@ -48,13 +39,11 @@ const da: Catalog = {
     'Udbyderen afviste: kontoens saldo er brugt op ({status}). Fyld den op hos udbyderen, og prøv igen.',
   'err.contentFilter':
     'Udbyderens indholdsfilter afviste denne forespørgsel ({status}). Formulér den anderledes, og prøv igen.',
-  'err.notFound': 'Udbyderen kender ikke denne adresse (404). Tjek kontoen og gatewayen.',
+  'err.notFound': 'Udbyderen kender ikke denne adresse (404).',
   'err.server': 'Udbyderen svarede med en fejl ({status}). Prøv igen om lidt.',
   'err.network':
     'Udbyderen kunne ikke nås. Tjek forbindelsen; en browserudvidelse kan også blokere forespørgslen.',
   'err.offline': 'Du er offline. Opret forbindelse, og prøv igen.',
-  'err.cloudflare':
-    'Cloudflare svarede ikke browseren. Tjek konto-id og gateway-id, at gatewayen findes, og at tokenet må bruge den.',
   'err.noModels': 'Nøglen virker, men udbyderen har ingen chatmodel, der kan kalde værktøjer.',
   'err.badResponse': 'Udbyderen svarede anderledes, end appen forventede.',
   'err.invalidCredential':
@@ -76,8 +65,6 @@ const da: Catalog = {
   'tiers.count': { one: '{count} egnet model', other: '{count} egnede modeller' },
   'tiers.reused':
     'Denne udbyder har færre end tre egnede modeller, så én model har mere end én rolle.',
-  'tiers.static':
-    'Cloudflare lader ikke en browser hente modellisten, så dette er appens indbyggede liste over Workers AI-modeller, der kan kalde værktøjer.',
   'tiers.updated': 'Liste fra {date}',
   'tiers.refresh': 'Opdater listen',
   'tiers.continue': 'Begynd at chatte',
@@ -132,6 +119,7 @@ const da: Catalog = {
   'img.refused': 'Billedet blev ikke lavet. {reason}',
   'set.title': 'Indstillinger',
   'set.back': 'Tilbage til chatten',
+  'set.closeConfirm': 'Luk uden at gemme? Det, du har skrevet i formularen, går tabt.',
   'set.language': 'Sprog',
   'set.languageAuto': 'Automatisk: {language}',
   'set.providers': 'Udbydere',

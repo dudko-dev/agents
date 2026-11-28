@@ -23,7 +23,6 @@ export const en = {
   'prov.anthropic': 'Claude models.',
   'prov.openai': 'GPT models.',
   'prov.openrouter': 'One key for models from many companies.',
-  'prov.cloudflare': 'Workers AI models through your AI Gateway.',
   'prov.deepseek': 'DeepSeek models.',
   'prov.qwen': 'Qwen models from Alibaba Cloud.',
   'prov.kimi': 'Kimi models from Moonshot AI.',
@@ -46,14 +45,6 @@ export const en = {
   'region.singapore': 'International (Singapore)',
   'region.china': 'China',
   'region.beijing': 'China (Beijing)',
-  'cf.accountId': 'Account ID',
-  'cf.gatewayId': 'Gateway ID',
-  'cf.apiToken': 'API token',
-  'cf.gatewayToken': 'Gateway token (optional)',
-  'cf.gatewayTokenHint': 'Only for a gateway with authentication turned on.',
-  'cf.note':
-    'Calls go from this page straight to Cloudflare AI Gateway. The API token needs the Workers AI permission. The check sends one tiny request.',
-  'cf.badAccount': 'An account ID is 32 characters: digits and the letters a to f.',
 
   // ── errors, in words ──
   'err.unauthorized': 'The provider did not accept the key (401). Check that it was copied whole.',
@@ -64,13 +55,11 @@ export const en = {
     'The provider refused: the balance of the account is used up ({status}). Top it up with the provider and try again.',
   'err.contentFilter':
     'The provider’s content filter refused this request ({status}). Put it another way and try again.',
-  'err.notFound': 'The provider does not know this address (404). Check the account and gateway.',
+  'err.notFound': 'The provider does not know this address (404).',
   'err.server': 'The provider answered with an error ({status}). Try again in a while.',
   'err.network':
     'The provider could not be reached. Check the connection; a browser extension can also block the request.',
   'err.offline': 'You are offline. Connect to the internet and try again.',
-  'err.cloudflare':
-    'Cloudflare did not answer the browser. Check the account ID and gateway ID, that the gateway exists, and that the token may use it.',
   'err.noModels': 'The key works, but the provider lists no chat model that can use tools.',
   'err.badResponse': 'The provider answered in a way the app did not expect.',
   'err.invalidCredential':
@@ -94,8 +83,6 @@ export const en = {
   'tiers.count': { one: '{count} suitable model', other: '{count} suitable models' },
   'tiers.reused':
     'This provider has fewer than three suitable models, so one model takes more than one role.',
-  'tiers.static':
-    'Cloudflare does not let a browser list its models, so this is the app’s built-in list of Workers AI models that can use tools.',
   'tiers.updated': 'List from {date}',
   'tiers.refresh': 'Refresh the list',
   'tiers.continue': 'Start chatting',
@@ -156,6 +143,7 @@ export const en = {
   // ── settings ──
   'set.title': 'Settings',
   'set.back': 'Back to the chat',
+  'set.closeConfirm': 'Close without saving? What you typed in the form will be lost.',
   'set.language': 'Language',
   'set.languageAuto': 'Automatic: {language}',
   'set.providers': 'Providers',

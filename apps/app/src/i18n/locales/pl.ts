@@ -11,7 +11,6 @@ const pl: Catalog = {
   'prov.anthropic': 'Modele Claude.',
   'prov.openai': 'Modele GPT.',
   'prov.openrouter': 'Jeden klucz do modeli wielu firm.',
-  'prov.cloudflare': 'Modele Workers AI przez Twój AI Gateway.',
   'prov.deepseek': 'Modele DeepSeek.',
   'prov.qwen': 'Modele Qwen od Alibaba Cloud.',
   'prov.kimi': 'Modele Kimi od Moonshot AI.',
@@ -32,14 +31,6 @@ const pl: Catalog = {
   'region.singapore': 'Międzynarodowy (Singapur)',
   'region.china': 'Chiny',
   'region.beijing': 'Chiny (Pekin)',
-  'cf.accountId': 'Identyfikator konta',
-  'cf.gatewayId': 'Identyfikator bramy',
-  'cf.apiToken': 'Token API',
-  'cf.gatewayToken': 'Token bramy (opcjonalnie)',
-  'cf.gatewayTokenHint': 'Tylko dla bramy z włączonym uwierzytelnianiem.',
-  'cf.note':
-    'Żądania idą z tej strony prosto do Cloudflare AI Gateway. Token potrzebuje uprawnienia Workers AI. Do sprawdzenia wysyłane jest jedno malutkie żądanie.',
-  'cf.badAccount': 'Identyfikator konta ma 32 znaki: cyfry i litery od a do f.',
   'err.unauthorized':
     'Dostawca nie przyjął klucza (401). Sprawdź, czy został skopiowany w całości.',
   'err.forbidden': 'Klucz nie ma do tego dostępu (403). Sprawdź jego uprawnienia.',
@@ -48,13 +39,11 @@ const pl: Catalog = {
     'Dostawca odmówił: saldo konta zostało wyczerpane ({status}). Doładuj je u dostawcy i spróbuj ponownie.',
   'err.contentFilter':
     'Filtr treści dostawcy odrzucił to żądanie ({status}). Sformułuj je inaczej i spróbuj ponownie.',
-  'err.notFound': 'Dostawca nie zna tego adresu (404). Sprawdź konto i bramę.',
+  'err.notFound': 'Dostawca nie zna tego adresu (404).',
   'err.server': 'Dostawca odpowiedział błędem ({status}). Spróbuj ponownie za chwilę.',
   'err.network':
     'Nie udało się połączyć z dostawcą. Sprawdź połączenie; żądanie może też blokować rozszerzenie przeglądarki.',
   'err.offline': 'Brak połączenia z internetem. Połącz się i spróbuj ponownie.',
-  'err.cloudflare':
-    'Cloudflare nie odpowiedział przeglądarce. Sprawdź identyfikator konta i bramy, czy brama istnieje i czy token może z niej korzystać.',
   'err.noModels':
     'Klucz działa, ale dostawca nie ma modelu czatu, który potrafi wywoływać narzędzia.',
   'err.badResponse': 'Dostawca odpowiedział inaczej, niż oczekiwała aplikacja.',
@@ -82,8 +71,6 @@ const pl: Catalog = {
   },
   'tiers.reused':
     'Ten dostawca ma mniej niż trzy odpowiednie modele, więc jeden model pełni więcej niż jedną rolę.',
-  'tiers.static':
-    'Cloudflare nie pozwala przeglądarce pobrać listy modeli, dlatego to wbudowana lista modeli Workers AI, które potrafią wywoływać narzędzia.',
   'tiers.updated': 'Lista z {date}',
   'tiers.refresh': 'Odśwież listę',
   'tiers.continue': 'Zacznij rozmowę',
@@ -140,6 +127,7 @@ const pl: Catalog = {
   'img.refused': 'Obraz nie powstał. {reason}',
   'set.title': 'Ustawienia',
   'set.back': 'Wróć do czatu',
+  'set.closeConfirm': 'Zamknąć bez zapisywania? To, co wpisano w formularzu, zostanie utracone.',
   'set.language': 'Język',
   'set.languageAuto': 'Automatycznie: {language}',
   'set.providers': 'Dostawcy',

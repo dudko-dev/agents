@@ -74,8 +74,7 @@ export const toUserError = (err: unknown): UserError => {
       return { key: errorMessageKey(code), params: { status: Number(m[2]) } }
     }
     const offline = typeof navigator !== 'undefined' && navigator.onLine === false
-    const unreachable = isProviderId(m[1]) ? PROVIDERS[m[1]].unreachable : 'network'
-    return { key: errorMessageKey(offline ? 'offline' : unreachable) }
+    return { key: errorMessageKey(offline ? 'offline' : 'network') }
   }
   return { key: 'err.run' }
 }

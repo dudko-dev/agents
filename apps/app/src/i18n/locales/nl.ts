@@ -11,7 +11,6 @@ const nl: Catalog = {
   'prov.anthropic': 'Claude-modellen.',
   'prov.openai': 'GPT-modellen.',
   'prov.openrouter': 'Eén sleutel voor modellen van veel bedrijven.',
-  'prov.cloudflare': 'Workers AI-modellen via je AI Gateway.',
   'prov.deepseek': 'DeepSeek-modellen.',
   'prov.qwen': 'Qwen-modellen van Alibaba Cloud.',
   'prov.kimi': 'Kimi-modellen van Moonshot AI.',
@@ -32,14 +31,6 @@ const nl: Catalog = {
   'region.singapore': 'Internationaal (Singapore)',
   'region.china': 'China',
   'region.beijing': 'China (Peking)',
-  'cf.accountId': 'Account-ID',
-  'cf.gatewayId': 'Gateway-ID',
-  'cf.apiToken': 'API-token',
-  'cf.gatewayToken': 'Gatewaytoken (optioneel)',
-  'cf.gatewayTokenHint': 'Alleen voor een gateway met verificatie aan.',
-  'cf.note':
-    'Verzoeken gaan vanaf deze pagina rechtstreeks naar Cloudflare AI Gateway. Het API-token heeft de machtiging voor Workers AI nodig. De controle stuurt één piepklein verzoek.',
-  'cf.badAccount': 'Een account-ID heeft 32 tekens: cijfers en de letters a tot en met f.',
   'err.unauthorized':
     'De aanbieder accepteerde de sleutel niet (401). Controleer of je hem helemaal hebt gekopieerd.',
   'err.forbidden': 'De sleutel heeft hier geen toegang toe (403). Controleer de rechten ervan.',
@@ -48,13 +39,11 @@ const nl: Catalog = {
     'De aanbieder weigerde: het saldo van het account is op ({status}). Vul het aan bij de aanbieder en probeer het opnieuw.',
   'err.contentFilter':
     'Het inhoudsfilter van de aanbieder weigerde dit verzoek ({status}). Formuleer het anders en probeer het opnieuw.',
-  'err.notFound': 'De aanbieder kent dit adres niet (404). Controleer het account en de gateway.',
+  'err.notFound': 'De aanbieder kent dit adres niet (404).',
   'err.server': 'De aanbieder antwoordde met een fout ({status}). Probeer het straks opnieuw.',
   'err.network':
     'De aanbieder is niet bereikbaar. Controleer de verbinding; ook een browserextensie kan het verzoek blokkeren.',
   'err.offline': 'Je bent offline. Maak verbinding en probeer het opnieuw.',
-  'err.cloudflare':
-    'Cloudflare antwoordde niet aan de browser. Controleer het account-ID en het gateway-ID, of de gateway bestaat en of het token hem mag gebruiken.',
   'err.noModels':
     'De sleutel werkt, maar de aanbieder heeft geen chatmodel dat tools kan aanroepen.',
   'err.badResponse': 'De aanbieder antwoordde anders dan de app verwachtte.',
@@ -77,8 +66,6 @@ const nl: Catalog = {
   'tiers.count': { one: '{count} geschikt model', other: '{count} geschikte modellen' },
   'tiers.reused':
     'Deze aanbieder heeft minder dan drie geschikte modellen, dus één model heeft meer dan één rol.',
-  'tiers.static':
-    'Cloudflare laat een browser de modellenlijst niet ophalen, dus dit is de ingebouwde lijst van Workers AI-modellen die tools kunnen aanroepen.',
   'tiers.updated': 'Lijst van {date}',
   'tiers.refresh': 'Lijst vernieuwen',
   'tiers.continue': 'Begin met chatten',
@@ -135,6 +122,8 @@ const nl: Catalog = {
   'img.refused': 'De afbeelding is niet gemaakt. {reason}',
   'set.title': 'Instellingen',
   'set.back': 'Terug naar de chat',
+  'set.closeConfirm':
+    'Sluiten zonder op te slaan? Wat je in het formulier hebt getypt, gaat verloren.',
   'set.language': 'Taal',
   'set.languageAuto': 'Automatisch: {language}',
   'set.providers': 'Aanbieders',

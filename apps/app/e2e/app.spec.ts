@@ -5,7 +5,6 @@ import {
   connectGoogle,
   fixture,
   mockAnthropic,
-  mockCloudflare,
   mockGemini,
   plan,
   sidewaysScroll,
@@ -473,24 +472,6 @@ test('a second provider, and the chat switches operator from the composer', asyn
   await expect(page.locator('.awr-tchip__label')).toHaveText('Anthropic · Auto')
   await page.getByRole('button', { name: 'Settings' }).click()
   await expect(page.locator('[data-provider="anthropic"] .badge')).toHaveText('Answers in the chat')
-})
-
-test('Cloudflare: a gateway the browser cannot reach is said in words; a reachable one gets the built-in list, and says so', async ({
-  page,
-}) => {
-  await mockCloudflare(page, 'blocked')
-  await page.goto('./')
-  await page.getByRole('button', { name: /^Cloudflare/ }).click()
-  await page.getByLabel('Account ID').fill('0123456789abcdef0123456789abcdef')
-  await page.getByLabel('API token').fill('cf-token')
-  await page.getByRole('button', { name: 'Connect' }).click()
-  await expect(page.getByRole('alert')).toHaveText(/Cloudflare did not answer the browser/)
-  await page.unrouteAll({ behavior: 'ignoreErrors' })
-  const seen = await mockCloudflare(page, 'ok')
-  await page.getByRole('button', { name: 'Connect' }).click()
-  await expect(page.locator('.tier[data-tier="smart"] .tier__model')).toHaveText('GLM-5.3')
-  await expect(page.getByText('built-in list of Workers AI models')).toBeVisible()
-  expect(seen[0]).toBe('POST /v1/0123456789abcdef0123456789abcdef/default/compat/chat/completions')
 })
 
 test('every screen fits 320 px with no sideways scroll', async ({ page }) => {

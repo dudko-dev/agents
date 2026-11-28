@@ -29,7 +29,6 @@ export const kimi: ProviderDef = {
   keyUrl: 'https://platform.kimi.ai/console/api-keys',
   fields: [...apiKeyField('sk-…'), regionField(KIMI_REGIONS)],
   capabilities: CHAT_ONLY,
-  unreachable: 'network',
   list: async (credential, fetchImpl, now) =>
     (await import('./list/kimi.ts')).listKimi(credential, fetchImpl, now),
   // `@ai-sdk/moonshotai` knows the K3 series: it leaves out the sampling parameters the API

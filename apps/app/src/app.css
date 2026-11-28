@@ -487,6 +487,11 @@ h1 {
   .providers {
     grid-template-columns: 1fr 1fr;
   }
+
+  /* An odd number of cards: the last takes its whole row, not half of it beside an empty cell. */
+  .providers > li:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
 }
 
 .provider {
@@ -528,17 +533,6 @@ h1 {
   display: flex;
   flex-direction: column;
   gap: 14px;
-}
-
-.keyform__head {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin: -6px 0 0 -8px;
-}
-
-.keyform__head h2 {
-  font-size: 1.25rem;
 }
 
 /* ── models ───────────────────────────────────────────────────────────────── */
@@ -597,11 +591,65 @@ h1 {
   gap: 24px;
 }
 
-.settings__head {
+/* The header of a screen above the chat (ui/ScreenHead.tsx): it stays at the top while the
+   screen scrolls - Back, the title, Close - on a solid background, below the status bar of an
+   installed app (the page's own top inset is the header's here). */
+.page--screen {
+  padding-top: 0;
+}
+
+.screenhead {
+  --screenhead-row: 56px;
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  padding-top: env(safe-area-inset-top, 0px);
+  border-bottom: 1px solid var(--c-border);
+  background: var(--c-bg);
+}
+
+.screenhead__row {
+  width: 100%;
+  max-width: 34rem;
+  min-height: var(--screenhead-row);
+  margin: 0 auto;
+  padding: 0 max(8px, env(safe-area-inset-right, 0px)) 0 max(8px, env(safe-area-inset-left, 0px));
   display: flex;
   align-items: center;
   gap: 4px;
-  margin-left: -8px;
+}
+
+.page--screen:has(.page__main--wide) .screenhead__row {
+  max-width: 44rem;
+}
+
+.screenhead__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 1.25rem;
+  line-height: 1.3;
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  hyphens: manual;
+}
+
+.screenhead__close {
+  margin-left: auto;
+}
+
+/* Settings' tabs stay under the header where there is room for both (a desktop window); on a
+   phone only the header stays, and the tabs scroll away with the screen. */
+@media (min-width: 48rem) and (min-height: 36rem) {
+  .page--screen .settings > .tabs {
+    position: sticky;
+    top: calc(56px + 1px + env(safe-area-inset-top, 0px));
+    z-index: 2;
+    margin: -12px 0;
+    padding: 12px 0;
+    background: var(--c-bg);
+  }
 }
 
 .prows {

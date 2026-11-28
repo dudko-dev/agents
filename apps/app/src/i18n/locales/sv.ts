@@ -11,7 +11,6 @@ const sv: Catalog = {
   'prov.anthropic': 'Claude-modeller.',
   'prov.openai': 'GPT-modeller.',
   'prov.openrouter': 'En nyckel till modeller från många företag.',
-  'prov.cloudflare': 'Workers AI-modeller via din AI Gateway.',
   'prov.deepseek': 'DeepSeek-modeller.',
   'prov.qwen': 'Qwen-modeller från Alibaba Cloud.',
   'prov.kimi': 'Kimi-modeller från Moonshot AI.',
@@ -32,14 +31,6 @@ const sv: Catalog = {
   'region.singapore': 'Internationell (Singapore)',
   'region.china': 'Kina',
   'region.beijing': 'Kina (Peking)',
-  'cf.accountId': 'Konto-id',
-  'cf.gatewayId': 'Gateway-id',
-  'cf.apiToken': 'API-token',
-  'cf.gatewayToken': 'Gateway-token (valfritt)',
-  'cf.gatewayTokenHint': 'Bara för en gateway med autentisering påslagen.',
-  'cf.note':
-    'Förfrågningar går från den här sidan direkt till Cloudflare AI Gateway. API-token behöver behörighet för Workers AI. Kontrollen skickar en enda pytteliten förfrågan.',
-  'cf.badAccount': 'Ett konto-id har 32 tecken: siffror och bokstäverna a till f.',
   'err.unauthorized':
     'Leverantören godtog inte nyckeln (401). Kontrollera att hela nyckeln kom med.',
   'err.forbidden': 'Nyckeln har inte åtkomst till detta (403). Kontrollera dess behörigheter.',
@@ -49,13 +40,11 @@ const sv: Catalog = {
     'Leverantören nekade: kontots saldo är slut ({status}). Fyll på hos leverantören och försök igen.',
   'err.contentFilter':
     'Leverantörens innehållsfilter nekade den här begäran ({status}). Formulera om den och försök igen.',
-  'err.notFound': 'Leverantören känner inte till adressen (404). Kontrollera kontot och gatewayen.',
+  'err.notFound': 'Leverantören känner inte till adressen (404).',
   'err.server': 'Leverantören svarade med ett fel ({status}). Försök igen om en stund.',
   'err.network':
     'Det gick inte att nå leverantören. Kontrollera anslutningen; ett webbläsartillägg kan också blockera förfrågan.',
   'err.offline': 'Du är offline. Anslut och försök igen.',
-  'err.cloudflare':
-    'Cloudflare svarade inte webbläsaren. Kontrollera konto-id och gateway-id, att gatewayen finns och att token får använda den.',
   'err.noModels':
     'Nyckeln fungerar, men leverantören har ingen chattmodell som kan anropa verktyg.',
   'err.badResponse': 'Leverantören svarade på ett sätt som appen inte väntade sig.',
@@ -78,8 +67,6 @@ const sv: Catalog = {
   'tiers.count': { one: '{count} lämplig modell', other: '{count} lämpliga modeller' },
   'tiers.reused':
     'Den här leverantören har färre än tre lämpliga modeller, så en modell har mer än en roll.',
-  'tiers.static':
-    'Cloudflare låter inte en webbläsare hämta modellistan, så det här är appens inbyggda lista över Workers AI-modeller som kan anropa verktyg.',
   'tiers.updated': 'Lista från {date}',
   'tiers.refresh': 'Uppdatera listan',
   'tiers.continue': 'Börja chatta',
@@ -135,6 +122,7 @@ const sv: Catalog = {
   'img.refused': 'Bilden skapades inte. {reason}',
   'set.title': 'Inställningar',
   'set.back': 'Tillbaka till chatten',
+  'set.closeConfirm': 'Stänga utan att spara? Det du har skrivit i formuläret går förlorat.',
   'set.language': 'Språk',
   'set.languageAuto': 'Automatiskt: {language}',
   'set.providers': 'Leverantörer',
