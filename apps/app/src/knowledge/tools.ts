@@ -1,6 +1,6 @@
 import '../zod-config.ts'
 import { z } from 'zod'
-import { defineTool, type AgentToolSet } from '@dudko.dev/agent-web'
+import { defineTool, toolRunContextOf, type AgentToolSet } from '@dudko.dev/agent-web'
 import { workspacePath } from '../files/names.ts'
 import type { ChatHit, FileHit, SearchRequest } from './engine.ts'
 import { KNOWLEDGE_LIMITS } from './limits.ts'
@@ -109,9 +109,23 @@ export interface KnowledgeToolsDeps {
 }
 
 export const createKnowledgeTools = (deps: KnowledgeToolsDeps): AgentToolSet => {
-  const search = async (request: SearchRequest) => {
+  /**
+   * The search; what embedding its query cost ("Search by meaning") is charged to the run that
+   * asked, as a search's tokens (phase `search`) - input tokens, nothing written.
+   */
+  const search = async (request: SearchRequest, options: unknown) => {
     try {
-      return await deps.index.search(request)
+      const found = await deps.index.search(request)
+      if (found.embeddingTokens)
+        toolRunContextOf(options)?.addUsage(
+          {
+            inputTokens: found.embeddingTokens,
+            outputTokens: 0,
+            totalTokens: found.embeddingTokens,
+          },
+          'search',
+        )
+      return found
     } catch {
       throw new Error(
         'the search of the files and chats is not available right now - do not search again for this answer',
@@ -121,7 +135,7 @@ export const createKnowledgeTools = (deps: KnowledgeToolsDeps): AgentToolSet => 
   return {
     [SEARCH_FILES_TOOL]: defineTool({
       description:
-        "Search the text of the user's files in this browser's workspace (notes, Markdown, text, CSV, JSON, HTML, and PDFs they attached - by their converted text; a scanned PDF has no text and is not in it) for words, a name or a number, when you do not know which file has it. Hits name the file and its lines (startLine-endLine) with a short snippet: read the part you need with fs_read and those lines before you rely on it. Matching is by words (case and accents do not matter, word endings do: try another form of a word if nothing is found).",
+        "Search the text of the user's files in this browser's workspace (notes, Markdown, text, CSV, JSON, HTML, and PDFs they attached - by their converted text; a scanned PDF has no text and is not in it) for words, a name or a number, when you do not know which file has it. Hits name the file and its lines (startLine-endLine) with a short snippet: read the part you need with fs_read and those lines before you rely on it. Matching is by words (case and accents do not matter, word endings do: try another form of a word if nothing is found) - and by meaning too where the user turned that on.",
       inputSchema: z.object({
         query: z.string().describe('The words to look for, e.g. "invoice 4417" or "allotment"'),
         paths: z
@@ -138,27 +152,33 @@ export const createKnowledgeTools = (deps: KnowledgeToolsDeps): AgentToolSet => 
       }),
       promptHint: '{ query: string, paths?: string[], limit?: number }',
       readOnly: true,
-      execute: async ({
-        query,
-        paths,
-        limit,
-      }: {
-        query: string
-        paths?: string[]
-        limit?: number
-      }) => {
+      execute: async (
+        {
+          query,
+          paths,
+          limit,
+        }: {
+          query: string
+          paths?: string[]
+          limit?: number
+        },
+        options?: unknown,
+      ) => {
         const q = queryOf(query)
         if (!q) throw new Error('the query is empty - write the words to look for')
         // A path from the model is never taken as given (`workspacePath`); "/" is everything.
         const under = (paths ?? [])
           .slice(0, 10)
           .map((p) => (typeof p === 'string' && p.trim() === '/' ? '/' : workspacePath(p)))
-        const { hits, status } = await search({
-          kind: 'file',
-          query: q,
-          limit: limitOf(limit),
-          ...(under.length ? { paths: under } : {}),
-        })
+        const { hits, status } = await search(
+          {
+            kind: 'file',
+            query: q,
+            limit: limitOf(limit),
+            ...(under.length ? { paths: under } : {}),
+          },
+          options,
+        )
         return {
           query: q,
           hits: (hits as FileHit[]).map((h) => ({
@@ -177,7 +197,7 @@ export const createKnowledgeTools = (deps: KnowledgeToolsDeps): AgentToolSet => 
     }),
     [SEARCH_CHATS_TOOL]: defineTool({
       description:
-        'Search the user\'s earlier conversations with you in this browser (their messages and your answers; not this conversation) for words, a name or a number - "what did we decide about…", "the recipe you gave me". Hits name the chat (its id, title, date), the message (its number and who wrote it) and a short snippet: read the message and the ones around it with read_chat_excerpt before you rely on it. Matching is by words (case and accents do not matter, word endings do).',
+        'Search the user\'s earlier conversations with you in this browser (their messages and your answers; not this conversation) for words, a name or a number - "what did we decide about…", "the recipe you gave me". Hits name the chat (its id, title, date), the message (its number and who wrote it) and a short snippet: read the message and the ones around it with read_chat_excerpt before you rely on it. Matching is by words (case and accents do not matter, word endings do) - and by meaning too where the user turned that on.',
       inputSchema: z.object({
         query: z.string().describe('The words to look for'),
         limit: z
@@ -190,16 +210,19 @@ export const createKnowledgeTools = (deps: KnowledgeToolsDeps): AgentToolSet => 
       }),
       promptHint: '{ query: string, limit?: number }',
       readOnly: true,
-      execute: async ({ query, limit }: { query: string; limit?: number }) => {
+      execute: async ({ query, limit }: { query: string; limit?: number }, options?: unknown) => {
         const q = queryOf(query)
         if (!q) throw new Error('the query is empty - write the words to look for')
         const current = deps.currentChat()
-        const { hits, status } = await search({
-          kind: 'chat',
-          query: q,
-          limit: limitOf(limit),
-          ...(current ? { exclude: [chatKey(current)] } : {}),
-        })
+        const { hits, status } = await search(
+          {
+            kind: 'chat',
+            query: q,
+            limit: limitOf(limit),
+            ...(current ? { exclude: [chatKey(current)] } : {}),
+          },
+          options,
+        )
         return {
           query: q,
           hits: (hits as ChatHit[]).map((h) => ({

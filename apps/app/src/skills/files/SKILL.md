@@ -2,17 +2,18 @@
 name: working-with-files-and-documents
 description: When the user attached or uploaded a file, asks about a document, a PDF, a spreadsheet or a picture, or wants a result saved as a file - find it in the workspace, read it the right way (PDF as Markdown, CSV / JSON through SQL or run_js), and write what they should keep.
 ---
+
 # Working with files and documents
 
 The user's files live in a workspace in their browser. Nothing is uploaded anywhere: the tools
 below run on this device.
 
-| Folder | What is there |
-| --- | --- |
+| Folder         | What is there                                                   |
+| -------------- | --------------------------------------------------------------- |
 | `/attachments` | Files attached to messages; a PDF's text is next to it as `.md` |
-| `/uploads` | Files the user added in the Files panel |
-| `/media` | Pictures made with `generate_image` |
-| anywhere else | Files you wrote |
+| `/uploads`     | Files the user added in the Files panel                         |
+| `/media`       | Pictures made with `generate_image`                             |
+| anywhere else  | Files you wrote                                                 |
 
 ## Find and read
 

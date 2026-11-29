@@ -395,6 +395,41 @@ const gn: Catalog = {
   'ks.on': 'Eheka che marandurendápe ha che ñomongetáme',
   'ks.off':
     'Mbogue: pytyvõhára ndaikatúi oheka nde marandurenda ha nde ñomongetáme, ha índice oñemboguéma ko mba’e’okágui. Emyandy ojejapo jey hag̃ua.',
+  'ks.semTitle': 'Jeheka he’iséicha',
+  'ks.semLead':
+    'Ojuhu avei pe reipotáva, ndaha’éi umi ñe’ẽ rehaipýva añónte: “factura plomero-gui” ikatu ojuhu peteĩ jehaipy “pago tubo mbopyahu rehegua”. Oikotevẽ peteĩ proveedor ojeikeva’ekue ojapóva embeddings, ha oñembogue reñemoñepyrũ peve.',
+  'ks.semOn': 'Jeheka he’iséicha',
+  'ks.semNoProvider':
+    'Ni peteĩ proveedor ojeikeva’ekue ndojapói embeddings ko’ápe (Google, OpenAI ha Qwen ojapo). Embojoaju peteĩ ijapytepekuéra emoñepyrũ hag̃ua; jeheka ñe’ẽ rupive omba’apo ojapo haguéicha.',
+  'ks.semModel': 'Modelo embeddings',
+  'ks.semNoModel': '{provider} ndohechaukái modelo embeddings ko clave-pe g̃uarã.',
+  'ks.semSends':
+    'Oñemyendýramo, ne archivo ha chat oñeindexa-va’ekue moñe’ẽrã oñemondo {provider} ({model})-pe ne clave reheve, mbovy mbovy, ha oiko vector-ramo - papapy lista ohechaukáva he’iséva. Opa jeheka omondo avei iporandu. Umi vector opyta ko dispositivo-pe; peteĩ copia de seguridad ndogueraháiva (ojejapo jey moñe’ẽrãgui). Oñembogue ramo oñemboguepaite.',
+  'ks.semCost':
+    'Oñemondo hag̃ua índice oguerekóva ko’ág̃a: {tokens} token rupi, {cost} rupi proveedor repy he’iháicha.',
+  'ks.semCostUnknown': 'Oñemondo hag̃ua índice oguerekóva ko’ág̃a: {tokens} token rupi.',
+  'ks.semProgress': 'Índice pehẽ oguerekóva vector: {embedded} {chunks}-gui.',
+  'ks.semStarting': 'Oñepyrũ peteĩ chat ojeabrívo.',
+  'ks.semBuilding': 'Ojejapo vector, mbovy mbovy…',
+  'ks.semWaiting':
+    'Proveedor límite peteĩ minuto-pe g̃uarã oñehupyty: oñeha’ã jeýta peteĩ minuto rire.',
+  'ks.semDone': 'Oĩma: índice tuichakue ojehekáma avei he’iséicha.',
+  'ks.semPaused': 'Ojejoko: ndojemondói mba’eve resegui peve (térã reabri jey peve app).',
+  'ks.semFull': '{max} vector límite oñehupyty: índice hembýva ojeheka ñe’ẽ rupive añónte.',
+  'ks.semFailed': 'Ojejoko: {reason} Jeheka ñe’ẽ rupive omba’apo yma guaréicha.',
+  'ks.semFail.refused': 'proveedor omboyke clave.',
+  'ks.semFail.quota': 'proveedor cuota opáma.',
+  'ks.semFail.noBalance': 'cuenta-pe ndopytavéi saldo.',
+  'ks.semFail.notOffered': 'ko modelo ndaipóri ko clave-pe g̃uarã.',
+  'ks.semFail.network': 'proveedor ndombohováii.',
+  'ks.semFail.failed': 'proveedor mbohovái ndaikatúi ojeporu.',
+  'ks.semQueryFailed':
+    'Jeheka ipahaguéva ndaikatúi oiporu he’iséva, upévare oheka ñe’ẽ rupive añónte.',
+  'ks.semSent': 'Oñemondóma ko kuatiarogue guive: {tokens} token.',
+  'ks.semSentAbout': 'Oñemondóma ko kuatiarogue guive: {tokens} rupi token.',
+  'ks.semStop': 'Ejoko',
+  'ks.semResume': 'Eñepyrũ jey',
+  'ks.semRetry': 'Eha’ã jey',
   'sk.title': 'Katupyrykuéra',
   'sk.lead':
     'Peteĩ katupyry ha’e peteĩ instrucción aty peteĩ tembiapo ichaguápe g̃uarã. Pytyvõhára ohecha káda katupyry descripción ha omoñe’ẽ hembýva tembiapo oikotevẽ jave añoite.',

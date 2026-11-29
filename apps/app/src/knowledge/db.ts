@@ -1,11 +1,21 @@
 import { STORAGE } from '../storage.ts'
-import type { IndexMeta, KnowledgeStore, StoredChunk, StoredDoc } from './engine.ts'
+import {
+  keptVectors,
+  type IndexMeta,
+  type KnowledgeStore,
+  type StoredChunk,
+  type StoredDoc,
+} from './engine.ts'
+import type { StoredVector } from './vectors.ts'
 
 /**
  * The index on disk: the reserved database `STORAGE.knowledge`, opened in the index's Web Worker
- * only. Three stores - `meta` (the format and the tokenizer), `docs` (what each document is),
- * `chunks` (each piece's text and words, by document). It can be built again from the files and
- * the chats, so it is never in a backup; "Delete everything" deletes it with the rest.
+ * only. Four stores - `meta` (the format and the tokenizer; the model of the vectors), `docs` (what
+ * each document is), `chunks` (each piece's text and words, by document), `vectors` (each chunk's
+ * vector for "Search by meaning", by document: one model at a time, with the hash of the text it
+ * was made of - version 2). It can be built again from the files and the chats (the vectors from
+ * the provider, at a cost), so it is never in a backup - a backup carries no vector: they are
+ * derived; "Delete everything" deletes it with the rest.
  *
  * When another tab deletes the database (or a newer app upgrades it), the connection is closed at
  * once - the deletion is never held up by this worker - and the worker does nothing more
@@ -13,10 +23,13 @@ import type { IndexMeta, KnowledgeStore, StoredChunk, StoredDoc } from './engine
  */
 
 const DB = STORAGE.knowledge
-const VERSION = 1
+const VERSION = 2
 const META = 'meta'
 const DOCS = 'docs'
 const CHUNKS = 'chunks'
+const VECTORS = 'vectors'
+/** The key in `meta` of the vectors' model. */
+const VECTOR_MODEL = 'vectors'
 
 const done = (t: IDBTransaction): Promise<void> =>
   new Promise((resolve, reject) => {
@@ -50,6 +63,8 @@ export class IdbKnowledgeStore implements KnowledgeStore {
         if (!db.objectStoreNames.contains(DOCS)) db.createObjectStore(DOCS, { keyPath: 'key' })
         if (!db.objectStoreNames.contains(CHUNKS))
           db.createObjectStore(CHUNKS, { keyPath: 'id' }).createIndex('doc', 'doc')
+        if (!db.objectStoreNames.contains(VECTORS))
+          db.createObjectStore(VECTORS, { keyPath: 'id' }).createIndex('doc', 'doc')
       }
       req.onsuccess = () => {
         const db = req.result
@@ -81,9 +96,11 @@ export class IdbKnowledgeStore implements KnowledgeStore {
 
   async reset(meta: IndexMeta): Promise<void> {
     const db = await this.db()
-    const t = db.transaction([META, DOCS, CHUNKS], 'readwrite')
+    const t = db.transaction([META, DOCS, CHUNKS, VECTORS], 'readwrite')
     t.objectStore(DOCS).clear()
     t.objectStore(CHUNKS).clear()
+    t.objectStore(VECTORS).clear()
+    t.objectStore(META).delete(VECTOR_MODEL)
     t.objectStore(META).put(meta, 'index')
     await done(t)
   }
@@ -113,22 +130,28 @@ export class IdbKnowledgeStore implements KnowledgeStore {
       StoredChunk | undefined
   }
 
-  /** Delete the chunks of these documents (and the documents) inside `t`. */
+  /** Delete the chunks and vectors of these documents (and the documents) inside `t`. */
   private dropIn(t: IDBTransaction, keys: readonly string[]): void {
     const chunks = t.objectStore(CHUNKS)
+    const vectors = t.objectStore(VECTORS)
     for (const key of keys) {
       t.objectStore(DOCS).delete(key)
       const ids = chunks.index('doc').getAllKeys(IDBKeyRange.only(key))
       ids.onsuccess = () => {
         for (const id of ids.result) chunks.delete(id)
       }
+      const vids = vectors.index('doc').getAllKeys(IDBKeyRange.only(key))
+      vids.onsuccess = () => {
+        for (const id of vids.result) vectors.delete(id)
+      }
     }
   }
 
   async replace(doc: StoredDoc, list: StoredChunk[]): Promise<void> {
     const db = await this.db()
-    const t = db.transaction([DOCS, CHUNKS], 'readwrite')
+    const t = db.transaction([DOCS, CHUNKS, VECTORS], 'readwrite')
     const chunks = t.objectStore(CHUNKS)
+    const vectors = t.objectStore(VECTORS)
     const old = chunks.index('doc').getAllKeys(IDBKeyRange.only(doc.key))
     // The old chunks go before the new ones are written, in the same transaction.
     old.onsuccess = () => {
@@ -136,14 +159,66 @@ export class IdbKnowledgeStore implements KnowledgeStore {
       t.objectStore(DOCS).put(doc)
       for (const c of list) chunks.put(c)
     }
+    // A vector stays only for a chunk of the same id with the same text; the rest go with them.
+    const oldVectors = vectors.index('doc').getAll(IDBKeyRange.only(doc.key))
+    oldVectors.onsuccess = () => {
+      const had = oldVectors.result as StoredVector[]
+      const keep = keptVectors(had, list)
+      for (const v of had) if (!keep.has(v.id)) vectors.delete(v.id)
+    }
     await done(t)
   }
 
   async remove(keys: readonly string[]): Promise<void> {
     if (!keys.length) return
     const db = await this.db()
-    const t = db.transaction([DOCS, CHUNKS], 'readwrite')
+    const t = db.transaction([DOCS, CHUNKS, VECTORS], 'readwrite')
     this.dropIn(t, keys)
+    await done(t)
+  }
+
+  async vectorModel(): Promise<string | undefined> {
+    const db = await this.db()
+    const model = await result(db.transaction(META).objectStore(META).get(VECTOR_MODEL))
+    return typeof model === 'string' ? model : undefined
+  }
+
+  async resetVectors(model: string | undefined): Promise<void> {
+    const db = await this.db()
+    const t = db.transaction([META, VECTORS], 'readwrite')
+    t.objectStore(VECTORS).clear()
+    if (model === undefined) t.objectStore(META).delete(VECTOR_MODEL)
+    else t.objectStore(META).put(model, VECTOR_MODEL)
+    await done(t)
+  }
+
+  async eachVector(each: (vector: StoredVector) => void): Promise<void> {
+    const db = await this.db()
+    await new Promise<void>((resolve, reject) => {
+      const req = db.transaction(VECTORS).objectStore(VECTORS).openCursor()
+      req.onsuccess = () => {
+        const cursor = req.result
+        if (!cursor) return resolve()
+        each(cursor.value as StoredVector)
+        cursor.continue()
+      }
+      req.onerror = () => reject(req.error)
+    })
+  }
+
+  async vectorsOf(ids: readonly string[]): Promise<StoredVector[]> {
+    if (!ids.length) return []
+    const db = await this.db()
+    const store = db.transaction(VECTORS).objectStore(VECTORS)
+    const found = await Promise.all(ids.map((id) => result(store.get(id))))
+    return found.filter((v): v is StoredVector => !!v)
+  }
+
+  async putVectors(list: readonly StoredVector[]): Promise<void> {
+    if (!list.length) return
+    const db = await this.db()
+    const t = db.transaction(VECTORS, 'readwrite')
+    for (const v of list) t.objectStore(VECTORS).put(v)
     await done(t)
   }
 }

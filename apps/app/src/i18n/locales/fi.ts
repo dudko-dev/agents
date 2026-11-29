@@ -399,6 +399,41 @@ const fi: Catalog = {
   'ks.on': 'Hae tiedostoistani ja keskusteluistani',
   'ks.off':
     'Pois päältä: avustaja ei voi hakea tiedostoistasi ja keskusteluistasi, ja hakemisto on poistettu tältä laitteelta. Kytke päälle, niin se rakennetaan uudelleen.',
+  'ks.semTitle': 'Haku merkityksen mukaan',
+  'ks.semLead':
+    'Löytää myös sen, mitä tarkoitat, ei vain kirjoittamiasi sanoja: ”putkimiehen lasku” voi löytää muistiinpanon ”maksu putken korjauksesta”. Se tarvitsee yhdistetyn palveluntarjoajan, joka tekee upotuksia (embeddings), ja se on pois päältä, kunnes kytket sen päälle.',
+  'ks.semOn': 'Haku merkityksen mukaan',
+  'ks.semNoProvider':
+    'Mikään yhdistetyistä palveluntarjoajista ei tee täällä upotuksia (Google, OpenAI ja Qwen tekevät). Yhdistä jokin niistä, niin voit kytkeä tämän päälle; sanahaku toimii ennallaan.',
+  'ks.semModel': 'Upotusmalli',
+  'ks.semNoModel': '{provider} ei listaa tälle avaimelle upotusmallia.',
+  'ks.semSends':
+    'Kun se on päällä, indeksoitujen tiedostojesi ja keskustelujesi teksti lähetetään avaimellasi palveluun {provider} ({model}) muutama osa kerrallaan ja muutetaan vektoreiksi - merkitystä kuvaaviksi lukujonoiksi. Jokainen haku lähettää myös hakunsa. Vektorit pysyvät tällä laitteella; varmuuskopio ei sisällä niitä (ne tehdään uudelleen tekstistä). Pois kytkeminen poistaa ne.',
+  'ks.semCost':
+    'Lähetettävää indeksin nykyisestä sisällöstä: noin {tokens} tokenia, noin {cost} palveluntarjoajan listahinnalla.',
+  'ks.semCostUnknown': 'Lähetettävää indeksin nykyisestä sisällöstä: noin {tokens} tokenia.',
+  'ks.semProgress': 'Indeksin osat, joilla on vektori: {embedded}/{chunks}.',
+  'ks.semStarting': 'Alkaa, kun keskustelu on auki.',
+  'ks.semBuilding': 'Tehdään vektoreita, muutama osa kerrallaan…',
+  'ks.semWaiting':
+    'Palveluntarjoajan minuuttiraja tuli täyteen: yritetään uudelleen minuutin päästä.',
+  'ks.semDone': 'Valmis: koko indeksistä haetaan myös merkityksen mukaan.',
+  'ks.semPaused':
+    'Pysäytetty: mitään ei lähetetä, ennen kuin jatkat (tai avaat sovelluksen uudelleen).',
+  'ks.semFull': '{max} vektorin raja tuli täyteen: muusta indeksistä haetaan vain sanoilla.',
+  'ks.semFailed': 'Pysäytetty: {reason} Sanahaku toimii kuten ennenkin.',
+  'ks.semFail.refused': 'palveluntarjoaja hylkäsi avaimen.',
+  'ks.semFail.quota': 'palveluntarjoajan kiintiö tuli täyteen.',
+  'ks.semFail.noBalance': 'tilillä ei ole saldoa jäljellä.',
+  'ks.semFail.notOffered': 'tämä malli ei ole tämän avaimen käytettävissä.',
+  'ks.semFail.network': 'palveluntarjoaja ei vastannut.',
+  'ks.semFail.failed': 'palveluntarjoajan vastausta ei voitu käyttää.',
+  'ks.semQueryFailed': 'Viimeisin haku ei voinut käyttää merkitystä, joten se haki vain sanoilla.',
+  'ks.semSent': 'Tältä sivulta lähetetty tähän mennessä: {tokens} tokenia.',
+  'ks.semSentAbout': 'Tältä sivulta lähetetty tähän mennessä: noin {tokens} tokenia.',
+  'ks.semStop': 'Pysäytä',
+  'ks.semResume': 'Jatka',
+  'ks.semRetry': 'Yritä uudelleen',
   'sk.title': 'Taidot',
   'sk.lead':
     'Taito on joukko ohjeita tietynlaiseen tehtävään. Avustaja näkee jokaisen taidon kuvauksen ja lukee loput vain, kun tehtävä sitä tarvitsee.',

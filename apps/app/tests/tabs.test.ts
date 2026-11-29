@@ -1,3 +1,4 @@
+import { LISTING_SCHEMA } from '../src/models/tiers.ts'
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
@@ -373,7 +374,7 @@ describe('settings written in another tab', () => {
 
 const recordOf = (fetchedAt: number, imageModel?: string) => ({
   provider: 'google' as const,
-  listing: { provider: 'google' as const, models: [], fetchedAt, schema: 2 },
+  listing: { provider: 'google' as const, models: [], fetchedAt, schema: LISTING_SCHEMA },
   overrides: {},
   ...(imageModel ? { imageModel } : {}),
 })

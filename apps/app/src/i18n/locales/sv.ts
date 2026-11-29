@@ -401,6 +401,40 @@ const sv: Catalog = {
   'ks.on': 'Sök i mina filer och chattar',
   'ks.off':
     'Av: assistenten kan inte söka i dina filer och chattar, och indexet är raderat från den här enheten. Slå på det för att bygga det igen.',
+  'ks.semTitle': 'Sökning efter betydelse',
+  'ks.semLead':
+    'Hittar också det du menar, inte bara orden du skriver: ”fakturan från rörmokaren” kan hitta en anteckning om ”betalning för rörreparationen”. Det behöver en ansluten leverantör som gör embeddings, och det är av tills du slår på det.',
+  'ks.semOn': 'Sökning efter betydelse',
+  'ks.semNoProvider':
+    'Ingen av dina anslutna leverantörer gör embeddings här (Google, OpenAI och Qwen gör det). Anslut en av dem för att slå på detta; sökning efter ord fungerar som förut.',
+  'ks.semModel': 'Embeddingmodell',
+  'ks.semNoModel': '{provider} listar ingen embeddingmodell för den här nyckeln.',
+  'ks.semSends':
+    'När det är på skickas texten från dina indexerade filer och chattar till {provider} ({model}) med din nyckel, några delar i taget, och görs om till vektorer - listor med tal som står för betydelsen. Varje sökning skickar också sin fråga. Vektorerna stannar på den här enheten; en säkerhetskopia innehåller dem inte (de görs om från texten). Av raderar dem.',
+  'ks.semCost':
+    'Att skicka för det indexet har nu: ungefär {tokens} tokens, ungefär {cost} till leverantörens listpris.',
+  'ks.semCostUnknown': 'Att skicka för det indexet har nu: ungefär {tokens} tokens.',
+  'ks.semProgress': 'Delar av indexet med vektorer: {embedded} av {chunks}.',
+  'ks.semStarting': 'Börjar när en chatt är öppen.',
+  'ks.semBuilding': 'Gör vektorer, några delar i taget…',
+  'ks.semWaiting': 'Leverantörens gräns per minut är nådd: försöker igen om en minut.',
+  'ks.semDone': 'Klart: hela indexet söks också efter betydelse.',
+  'ks.semPaused': 'Stoppad: inget skickas förrän du fortsätter (eller öppnar appen igen).',
+  'ks.semFull': 'Gränsen på {max} vektorer är nådd: resten av indexet söks bara efter ord.',
+  'ks.semFailed': 'Stoppad: {reason} Sökning efter ord fungerar som förut.',
+  'ks.semFail.refused': 'leverantören avvisade nyckeln.',
+  'ks.semFail.quota': 'leverantörens kvot är slut.',
+  'ks.semFail.noBalance': 'kontot har inget saldo kvar.',
+  'ks.semFail.notOffered': 'den här modellen är inte tillgänglig för den här nyckeln.',
+  'ks.semFail.network': 'leverantören svarade inte.',
+  'ks.semFail.failed': 'leverantörens svar gick inte att använda.',
+  'ks.semQueryFailed':
+    'Den senaste sökningen kunde inte använda betydelse och sökte bara efter ord.',
+  'ks.semSent': 'Skickat från den här sidan hittills: {tokens} tokens.',
+  'ks.semSentAbout': 'Skickat från den här sidan hittills: ungefär {tokens} tokens.',
+  'ks.semStop': 'Stoppa',
+  'ks.semResume': 'Fortsätt',
+  'ks.semRetry': 'Försök igen',
   'sk.title': 'Färdigheter',
   'sk.lead':
     'En färdighet är en uppsättning instruktioner för en typ av uppgift. Assistenten ser beskrivningen av varje färdighet och läser resten bara när en uppgift behöver det.',

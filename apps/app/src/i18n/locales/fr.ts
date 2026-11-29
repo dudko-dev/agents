@@ -415,6 +415,44 @@ const fr: Catalog = {
   'ks.on': 'Chercher dans mes fichiers et mes discussions',
   'ks.off':
     'Désactivé : l’assistant ne peut pas chercher dans vos fichiers et vos discussions, et l’index est supprimé de cet appareil. Activez-le pour le reconstruire.',
+  'ks.semTitle': 'Recherche par le sens',
+  'ks.semLead':
+    'Trouve aussi ce que vous voulez dire, pas seulement les mots tapés : « la facture du plombier » peut trouver une note sur « le paiement de la réparation du tuyau ». Il faut un fournisseur connecté qui fait des embeddings, et c’est désactivé tant que vous ne l’activez pas.',
+  'ks.semOn': 'Recherche par le sens',
+  'ks.semNoProvider':
+    'Aucun de vos fournisseurs connectés ne fait d’embeddings ici (Google, OpenAI et Qwen, oui). Connectez-en un pour l’activer ; la recherche par mots fonctionne comme avant.',
+  'ks.semModel': 'Modèle d’embeddings',
+  'ks.semNoModel': '{provider} ne liste aucun modèle d’embeddings pour cette clé.',
+  'ks.semSends':
+    'Activée, le texte de vos fichiers et discussions indexés est envoyé à {provider} ({model}) avec votre clé, quelques parties à la fois, et transformé en vecteurs - des listes de nombres qui représentent le sens. Chaque recherche envoie aussi sa requête. Les vecteurs restent sur cet appareil ; une sauvegarde ne les contient pas (ils sont refaits à partir du texte). La désactiver les supprime.',
+  'ks.semCost':
+    'À envoyer pour ce que l’index contient maintenant : environ {tokens} tokens, environ {cost} au prix public du fournisseur.',
+  'ks.semCostUnknown':
+    'À envoyer pour ce que l’index contient maintenant : environ {tokens} tokens.',
+  'ks.semProgress': 'Parties de l’index avec vecteurs : {embedded} sur {chunks}.',
+  'ks.semStarting': 'Démarre quand une discussion est ouverte.',
+  'ks.semBuilding': 'Création des vecteurs, quelques parties à la fois…',
+  'ks.semWaiting':
+    'La limite par minute du fournisseur est atteinte : nouvel essai dans une minute.',
+  'ks.semDone': 'Prêt : tout l’index est aussi cherché par le sens.',
+  'ks.semPaused':
+    'Interrompu : rien n’est envoyé tant que vous ne reprenez pas (ou ne rouvrez pas l’app).',
+  'ks.semFull':
+    'La limite de {max} vecteurs est atteinte : le reste de l’index est cherché par mots seulement.',
+  'ks.semFailed': 'Interrompu : {reason} La recherche par mots fonctionne comme avant.',
+  'ks.semFail.refused': 'le fournisseur a refusé la clé.',
+  'ks.semFail.quota': 'le quota du fournisseur est atteint.',
+  'ks.semFail.noBalance': 'le compte n’a plus de solde.',
+  'ks.semFail.notOffered': 'ce modèle n’est pas disponible pour cette clé.',
+  'ks.semFail.network': 'le fournisseur n’a pas répondu.',
+  'ks.semFail.failed': 'la réponse du fournisseur n’a pas pu être utilisée.',
+  'ks.semQueryFailed':
+    'La dernière recherche n’a pas pu utiliser le sens et a cherché par mots seulement.',
+  'ks.semSent': 'Envoyé depuis cette page jusqu’ici : {tokens} tokens.',
+  'ks.semSentAbout': 'Envoyé depuis cette page jusqu’ici : environ {tokens} tokens.',
+  'ks.semStop': 'Arrêter',
+  'ks.semResume': 'Reprendre',
+  'ks.semRetry': 'Réessayer',
   'sk.title': 'Compétences',
   'sk.lead':
     'Une compétence est un ensemble d’instructions pour un type de tâche. L’assistant voit la description de chaque compétence et ne lit le reste que lorsqu’une tâche en a besoin.',

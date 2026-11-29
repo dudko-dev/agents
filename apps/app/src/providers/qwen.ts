@@ -9,7 +9,7 @@ import {
   type Region,
 } from './def.ts'
 import { providerFetch } from './http.ts'
-import { CHAT_ONLY, withSearch, type Credential } from './types.ts'
+import { CHAT_ONLY, withEmbeddings, withSearch, type Credential } from './types.ts'
 
 /**
  * Alibaba Cloud Model Studio's OpenAI-compatible endpoints (the DashScope domains). A key is
@@ -61,7 +61,7 @@ export const qwen: ProviderDef = {
   blurb: 'prov.qwen',
   keyUrl: 'https://www.alibabacloud.com/help/en/model-studio/get-api-key',
   fields: [...apiKeyField('sk-…'), regionField(QWEN_REGIONS)],
-  capabilities: withSearch(CHAT_ONLY),
+  capabilities: withEmbeddings(withSearch(CHAT_ONLY)),
   list: async (credential, fetchImpl, now) =>
     (await import('./list/qwen.ts')).listQwen(credential, fetchImpl, now),
   chat: async (modelId, credential) => {
@@ -94,6 +94,28 @@ export const qwen: ProviderDef = {
         base: (call) => qwenBaseUrl(call.credential),
         vendor: 'Qwen',
       }),
+  },
+  // "Search by meaning": the OpenAI-compatible `POST /compatible-mode/v1/embeddings` at the
+  // region's own host (both hosts answer a browser's preflight - `*`, `authorization,
+  // content-type` - checked with curl 2026-11-29). text-embedding-v3 / v4 (Model Studio's
+  // "Embedding" docs, read 2026-11-29): at most 10 texts a request, `dimensions` 768 among the
+  // sizes they take; about $0.07 per million tokens (Singapore). The listing's other embedding
+  // models (multimodal, `qwen…-text-embedding`) are not offered: their docs give another request.
+  embeddings: {
+    is: (m) => /^text-embedding-v[34]$/.test(m.id),
+    rank: (m) => [...versionOfId(m.id.replace(/^text-embedding-v/, ''))],
+    maxPerCall: 10,
+    dimensions: () => 768,
+    price: () => 0.072,
+    build: async (modelId, credential) => {
+      const { createOpenAICompatible } = await import('@ai-sdk/openai-compatible')
+      return createOpenAICompatible({
+        name: 'qwen',
+        baseURL: qwenBaseUrl(credential),
+        apiKey: credential.apiKey,
+        fetch: providerFetch,
+      }).embeddingModel(modelId)
+    },
   },
   // `{ error: { message, type, param, code }, request_id }`.
   isUnavailable: ({ statusCode, body }) => {

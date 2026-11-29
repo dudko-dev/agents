@@ -405,6 +405,42 @@ const hr: Catalog = {
   'ks.on': 'Pretražuj moje datoteke i razgovore',
   'ks.off':
     'Isključeno: asistent ne može pretraživati vaše datoteke i razgovore, a indeks je izbrisan s ovog uređaja. Uključite da se ponovno izgradi.',
+  'ks.semTitle': 'Pretraživanje po značenju',
+  'ks.semLead':
+    'Pronalazi i ono što mislite, ne samo upisane riječi: „račun od vodoinstalatera“ može pronaći bilješku o „plaćanju popravka cijevi“. Treba povezani pružatelj koji izrađuje embeddinge, a isključeno je dok ga ne uključite.',
+  'ks.semOn': 'Pretraživanje po značenju',
+  'ks.semNoProvider':
+    'Nijedan od povezanih pružatelja ovdje ne izrađuje embeddinge (Google, OpenAI i Qwen izrađuju). Povežite jednog od njih da biste ovo uključili; pretraživanje po riječima radi kao i dosad.',
+  'ks.semModel': 'Model za embeddinge',
+  'ks.semNoModel': '{provider} za ovaj ključ ne navodi nijedan model za embeddinge.',
+  'ks.semSends':
+    'Kad je uključeno, tekst vaših indeksiranih datoteka i razgovora šalje se pružatelju {provider} ({model}) s vašim ključem, nekoliko dijelova odjednom, i pretvara u vektore - nizove brojeva koji predstavljaju značenje. Svako pretraživanje šalje i svoj upit. Vektori ostaju na ovom uređaju; sigurnosna kopija ih ne sadrži (ponovno se izrađuju iz teksta). Isključivanje ih briše.',
+  'ks.semCost':
+    'Za slanje onoga što indeks sada sadrži: oko {tokens} tokena, oko {cost} po cjeniku pružatelja.',
+  'ks.semCostUnknown': 'Za slanje onoga što indeks sada sadrži: oko {tokens} tokena.',
+  'ks.semProgress': 'Dijelovi indeksa s vektorima: {embedded} od {chunks}.',
+  'ks.semStarting': 'Počinje kad je otvoren razgovor.',
+  'ks.semBuilding': 'Izrađuju se vektori, nekoliko dijelova odjednom…',
+  'ks.semWaiting': 'Dosegnuto je ograničenje pružatelja po minuti: novi pokušaj za minutu.',
+  'ks.semDone': 'Spremno: cijeli se indeks pretražuje i po značenju.',
+  'ks.semPaused':
+    'Zaustavljeno: ništa se ne šalje dok ne nastavite (ili ponovno ne otvorite aplikaciju).',
+  'ks.semFull':
+    'Dosegnuta je granica od {max} vektora: ostatak indeksa pretražuje se samo po riječima.',
+  'ks.semFailed': 'Zaustavljeno: {reason} Pretraživanje po riječima radi kao i prije.',
+  'ks.semFail.refused': 'pružatelj je odbio ključ.',
+  'ks.semFail.quota': 'iskorištena je kvota pružatelja.',
+  'ks.semFail.noBalance': 'na računu nema više sredstava.',
+  'ks.semFail.notOffered': 'ovaj model nije dostupan za ovaj ključ.',
+  'ks.semFail.network': 'pružatelj nije odgovorio.',
+  'ks.semFail.failed': 'odgovor pružatelja nije se mogao upotrijebiti.',
+  'ks.semQueryFailed':
+    'Posljednje pretraživanje nije moglo upotrijebiti značenje pa je tražilo samo po riječima.',
+  'ks.semSent': 'Dosad poslano s ove stranice: {tokens} tokena.',
+  'ks.semSentAbout': 'Dosad poslano s ove stranice: oko {tokens} tokena.',
+  'ks.semStop': 'Zaustavi',
+  'ks.semResume': 'Nastavi',
+  'ks.semRetry': 'Pokušaj ponovno',
   'sk.title': 'Vještine',
   'sk.lead':
     'Vještina je skup uputa za određenu vrstu zadatka. Asistent vidi opis svake vještine, a ostalo čita samo kad je zadatku potrebno.',

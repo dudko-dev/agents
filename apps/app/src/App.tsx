@@ -31,6 +31,8 @@ import {
 import { useConnections } from './state/use-connections.ts'
 import { deleteEverything } from './state/wipe.ts'
 import { dropKnowledgeIndex } from './knowledge/drop.ts'
+import { setSemanticChoice } from './knowledge/progress.ts'
+import { embeddingKey, pickEmbeddingModel, resolveEmbeddingProvider } from './models/embeddings.ts'
 import { KeyForm } from './ui/KeyForm.tsx'
 import { Mark } from './ui/Mark.tsx'
 import { LegalLinks, OnboardingIntro, Page, ProviderPicker } from './ui/Onboarding.tsx'
@@ -133,9 +135,10 @@ export const App = ({
   const setSkillsOff = useCallback((skillsOff: string[]) => update({ skillsOff }), [update])
   const setMemory = useCallback((memory: boolean) => update({ memory }), [update])
   // Off: no search tools - and the index is no longer kept on this device (it can be built again).
+  // Search by meaning goes with it: on again, it is asked for again (it sends the person's text).
   const setLocalSearch = useCallback(
     (localSearch: boolean) => {
-      update({ localSearch })
+      update(localSearch ? { localSearch } : { localSearch, semanticSearch: false })
       if (!localSearch) void dropKnowledgeIndex()
     },
     [update],
@@ -280,6 +283,56 @@ export const App = ({
       }),
     [update, searchCandidate],
   )
+  // Search by meaning (Settings → Memory, under the index): who embeds - or would, once it is on -
+  // and with which model of its listing. The page's index follows the choice; none: nothing is
+  // sent and no vector is kept.
+  const embedCandidate = resolveEmbeddingProvider({
+    chosen: settings.roles.embeddings,
+    operator,
+    connected,
+  })
+  const embedModels = useModels(embedCandidate)
+  const embedOverride =
+    settings.embeddingModel && settings.embeddingModel.provider === embedCandidate
+      ? settings.embeddingModel.id
+      : undefined
+  const embedPick =
+    embedCandidate && embedModels.record
+      ? pickEmbeddingModel(embedCandidate, embedModels.record.listing.models, embedOverride)
+      : undefined
+  const embedModelId = embedPick?.model.id
+  const embedVersion = embedCandidate ? (connections.versions[embedCandidate] ?? 0) : 0
+  const semanticOn = settings.localSearch && settings.semanticSearch
+  useEffect(
+    () =>
+      setSemanticChoice(
+        semanticOn && embedCandidate && embedModelId
+          ? {
+              provider: embedCandidate,
+              modelId: embedModelId,
+              key: embeddingKey(embedCandidate, embedModelId),
+              credentialVersion: embedVersion,
+            }
+          : undefined,
+      ),
+    [semanticOn, embedCandidate, embedModelId, embedVersion],
+  )
+  const setSemanticSearch = useCallback(
+    (semanticSearch: boolean) => update({ semanticSearch }),
+    [update],
+  )
+  const semanticSettings = {
+    enabled: semanticOn,
+    onEnabled: setSemanticSearch,
+    provider: embedCandidate,
+    onProvider: (id: ProviderId) =>
+      update((stored) => ({ roles: { ...stored.roles, embeddings: id } })),
+    model: embedOverride,
+    onModel: (id: string | undefined) =>
+      update({
+        embeddingModel: id && embedCandidate ? { provider: embedCandidate, id } : undefined,
+      }),
+  }
   // Voice (Settings: Voice): who transcribes and who reads aloud, with which model and voice.
   const voice = useVoice({
     settings,
@@ -473,6 +526,7 @@ export const App = ({
           onMemory={setMemory}
           localSearch={settings.localSearch}
           onLocalSearch={setLocalSearch}
+          semantic={semanticSettings}
           single={answering.single}
           roles={roles.inUse}
           across={across}

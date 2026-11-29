@@ -68,3 +68,40 @@ export const TEXT_EXTENSIONS = {
 } as const
 
 export type TextFormat = (typeof TEXT_EXTENSIONS)[keyof typeof TEXT_EXTENSIONS]
+
+/**
+ * The bounds of the embedding, and why:
+ *
+ * - `perRequest` 32 texts (never more than the provider takes: Qwen 10): a request of ~32 chunks
+ *   of at most 2,000 characters is ~16k tokens - under every model's request limit, and one failed
+ *   request loses little.
+ * - `maxChunkChars` 2,000: the index's own largest chunk (`chunkMaxChars`); ~500-1,000 tokens,
+ *   inside gemini-embedding-001's 2,048-token input. A longer one is cut, never split into more
+ *   requests.
+ * - `requestsPerMinute` 20 and `charsPerMinute` 120,000 (~30k tokens): under the free tiers'
+ *   per-minute limits (Gemini's embeddings: 100 requests and 30k tokens a minute), so a free key
+ *   is not refused halfway; a large index takes longer, in the background, with its progress.
+ * - `maxVectors` 8,000: more than the chunks the index's 8 million characters make (~4,000-6,500),
+ *   and at 768 numbers each ~25 MB in the worker's memory and on disk - a phone's worker holds it.
+ * - `quotaWaitMs` 60 s and `maxQuotaWaits` 3: a 429 waits a minute and tries that batch again, at
+ *   most three times in a row; then the work stops and Settings says the quota was reached.
+ * - `queryTimeoutMs` 10 s: a search waits this long for its query's vector, then answers by words.
+ * - The relevance cut: `candidates` 60 chunks at most, and only those within `relativeCut` of the
+ *   best similarity - an embedding ranks EVERY chunk, and the tail would only add noise to the
+ *   fusion. Relative, not absolute: each model has its own scale of similarity.
+ */
+export const EMBEDDING_LIMITS = {
+  perRequest: 32,
+  maxChunkChars: 2_000,
+  requestsPerMinute: 20,
+  charsPerMinute: 120_000,
+  maxVectors: 8_000,
+  quotaWaitMs: 60_000,
+  maxQuotaWaits: 3,
+  queryTimeoutMs: 10_000,
+  candidates: 60,
+  relativeCut: 0.8,
+} as const
+
+/** Characters per token, for an estimate (the providers' own rule of thumb for English). */
+export const CHARS_PER_TOKEN = 4

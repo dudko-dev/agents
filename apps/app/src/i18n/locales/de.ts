@@ -413,6 +413,41 @@ const de: Catalog = {
   'ks.on': 'Meine Dateien und Chats durchsuchen',
   'ks.off':
     'Aus: Der Assistent kann deine Dateien und Chats nicht durchsuchen, und der Index ist von diesem Gerät gelöscht. Schalte es ein, um ihn neu aufzubauen.',
+  'ks.semTitle': 'Suche nach Bedeutung',
+  'ks.semLead':
+    'Findet auch, was Sie meinen, nicht nur die getippten Wörter: „die Rechnung vom Klempner“ kann eine Notiz über „Zahlung für die Rohrreparatur“ finden. Es braucht einen verbundenen Anbieter, der Embeddings erstellt, und ist aus, bis Sie es einschalten.',
+  'ks.semOn': 'Suche nach Bedeutung',
+  'ks.semNoProvider':
+    'Keiner Ihrer verbundenen Anbieter erstellt hier Embeddings (Google, OpenAI und Qwen tun es). Verbinden Sie einen davon, um es einzuschalten; die Suche nach Wörtern funktioniert wie bisher.',
+  'ks.semModel': 'Embedding-Modell',
+  'ks.semNoModel': '{provider} listet für diesen Schlüssel kein Embedding-Modell.',
+  'ks.semSends':
+    'Eingeschaltet wird der Text Ihrer indexierten Dateien und Chats mit Ihrem Schlüssel an {provider} ({model}) gesendet, einige Teile auf einmal, und in Vektoren verwandelt - Zahlenreihen, die für die Bedeutung stehen. Jede Suche sendet auch ihre Anfrage. Die Vektoren bleiben auf diesem Gerät; eine Sicherung enthält sie nicht (sie werden aus dem Text neu erstellt). Ausschalten löscht sie.',
+  'ks.semCost':
+    'Zu senden für das, was der Index jetzt enthält: etwa {tokens} Tokens, etwa {cost} zum Listenpreis des Anbieters.',
+  'ks.semCostUnknown': 'Zu senden für das, was der Index jetzt enthält: etwa {tokens} Tokens.',
+  'ks.semProgress': 'Teile des Index mit Vektoren: {embedded} von {chunks}.',
+  'ks.semStarting': 'Beginnt, wenn ein Chat offen ist.',
+  'ks.semBuilding': 'Vektoren werden erstellt, einige Teile auf einmal…',
+  'ks.semWaiting': 'Das Minutenlimit des Anbieters ist erreicht: neuer Versuch in einer Minute.',
+  'ks.semDone': 'Fertig: Der ganze Index wird auch nach Bedeutung durchsucht.',
+  'ks.semPaused': 'Angehalten: Nichts wird gesendet, bis Sie fortsetzen (oder die App neu öffnen).',
+  'ks.semFull':
+    'Die Grenze von {max} Vektoren ist erreicht: Der Rest des Index wird nur nach Wörtern durchsucht.',
+  'ks.semFailed': 'Angehalten: {reason} Die Suche nach Wörtern funktioniert wie bisher.',
+  'ks.semFail.refused': 'der Anbieter hat den Schlüssel abgelehnt.',
+  'ks.semFail.quota': 'das Kontingent des Anbieters ist erreicht.',
+  'ks.semFail.noBalance': 'das Konto hat kein Guthaben mehr.',
+  'ks.semFail.notOffered': 'dieses Modell ist für diesen Schlüssel nicht verfügbar.',
+  'ks.semFail.network': 'der Anbieter hat nicht geantwortet.',
+  'ks.semFail.failed': 'die Antwort des Anbieters war nicht verwendbar.',
+  'ks.semQueryFailed':
+    'Die letzte Suche konnte die Bedeutung nicht nutzen und hat nur nach Wörtern gesucht.',
+  'ks.semSent': 'Bisher von dieser Seite gesendet: {tokens} Tokens.',
+  'ks.semSentAbout': 'Bisher von dieser Seite gesendet: etwa {tokens} Tokens.',
+  'ks.semStop': 'Anhalten',
+  'ks.semResume': 'Fortsetzen',
+  'ks.semRetry': 'Erneut versuchen',
   'sk.title': 'Skills',
   'sk.lead':
     'Ein Skill ist eine Sammlung von Anweisungen für eine Art von Aufgabe. Der Assistent sieht die Beschreibung jedes Skills und liest den Rest nur, wenn eine Aufgabe ihn braucht.',

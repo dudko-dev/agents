@@ -2,6 +2,7 @@
 name: computing-with-sql
 description: When data has rows and columns - joins, grouping, totals per category, ranking, pivots, deduplication over many rows - load it into the task's SQLite database with run_sql and query it, instead of computing in prose.
 ---
+
 # Computing with SQL
 
 `run_sql({ sql, params? })` runs SQLite 3.54 in memory. The tables live for the current task only.

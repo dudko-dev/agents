@@ -408,6 +408,41 @@ const hu: Catalog = {
   'ks.on': 'Keress a fájljaimban és a csevegéseimben',
   'ks.off':
     'Ki: az asszisztens nem kereshet a fájljaidban és a csevegéseidben, az index pedig törlődik erről az eszközről. Kapcsold be, és újra elkészül.',
+  'ks.semTitle': 'Keresés jelentés szerint',
+  'ks.semLead':
+    'Azt is megtalálja, amire gondol, nem csak a beírt szavakat: „a vízszerelő számlája” megtalálhat egy jegyzetet a „csőjavítás kifizetéséről”. Olyan csatlakoztatott szolgáltató kell hozzá, amely embeddingeket készít, és ki van kapcsolva, amíg be nem kapcsolja.',
+  'ks.semOn': 'Keresés jelentés szerint',
+  'ks.semNoProvider':
+    'Egyik csatlakoztatott szolgáltató sem készít itt embeddingeket (a Google, az OpenAI és a Qwen igen). Csatlakoztasson egyet közülük a bekapcsoláshoz; a szavas keresés ugyanúgy működik.',
+  'ks.semModel': 'Embedding-modell',
+  'ks.semNoModel': 'A(z) {provider} ehhez a kulcshoz nem kínál embedding-modellt.',
+  'ks.semSends':
+    'Bekapcsolva az indexelt fájlok és csevegések szövege az Ön kulcsával a(z) {provider} szolgáltatóhoz ({model}) kerül, egyszerre néhány rész, és vektorokká alakul - a jelentést kifejező számsorokká. Minden keresés a kérdését is elküldi. A vektorok ezen az eszközön maradnak; a biztonsági mentés nem tartalmazza őket (a szövegből újra elkészülnek). A kikapcsolás törli őket.',
+  'ks.semCost':
+    'Az index jelenlegi tartalmának elküldése: kb. {tokens} token, kb. {cost} a szolgáltató listaárán.',
+  'ks.semCostUnknown': 'Az index jelenlegi tartalmának elküldése: kb. {tokens} token.',
+  'ks.semProgress': 'Az index vektorral rendelkező részei: {embedded} / {chunks}.',
+  'ks.semStarting': 'Akkor indul, amikor nyitva van egy csevegés.',
+  'ks.semBuilding': 'Vektorok készülnek, egyszerre néhány rész…',
+  'ks.semWaiting': 'Elérte a szolgáltató percenkénti korlátját: egy perc múlva újrapróbálja.',
+  'ks.semDone': 'Kész: a teljes indexben jelentés szerint is keres.',
+  'ks.semPaused':
+    'Leállítva: semmi sem megy el, amíg nem folytatja (vagy újra meg nem nyitja az alkalmazást).',
+  'ks.semFull': 'Elérte a(z) {max} vektoros korlátot: az index többi részében csak szavakra keres.',
+  'ks.semFailed': 'Leállítva: {reason} A szavas keresés ugyanúgy működik.',
+  'ks.semFail.refused': 'a szolgáltató elutasította a kulcsot.',
+  'ks.semFail.quota': 'elfogyott a szolgáltató kvótája.',
+  'ks.semFail.noBalance': 'a fiókon nincs több egyenleg.',
+  'ks.semFail.notOffered': 'ez a modell nem érhető el ehhez a kulcshoz.',
+  'ks.semFail.network': 'a szolgáltató nem válaszolt.',
+  'ks.semFail.failed': 'a szolgáltató válaszát nem lehetett használni.',
+  'ks.semQueryFailed':
+    'Az utolsó keresés nem tudta használni a jelentést, ezért csak szavakra keresett.',
+  'ks.semSent': 'Erről az oldalról eddig elküldve: {tokens} token.',
+  'ks.semSentAbout': 'Erről az oldalról eddig elküldve: kb. {tokens} token.',
+  'ks.semStop': 'Leállítás',
+  'ks.semResume': 'Folytatás',
+  'ks.semRetry': 'Újra',
   'sk.title': 'Készségek',
   'sk.lead':
     'A készség utasítások készlete egy feladattípushoz. Az asszisztens minden készség leírását látja, a többit csak akkor olvassa el, ha egy feladathoz szükség van rá.',

@@ -74,7 +74,9 @@ An everyday assistant that runs entirely in the browser, built on
   unless you turn it off): "what did we decide about the garden plan last week?", "find the
   invoice with the number 4417" - the assistant searches the workspace's text files, the text of
   PDFs you attached and your past chats, with an index kept on this device only. Free, nothing
-  sent to build it. See "Search over your files and chats".
+  sent to build it. **Search by meaning** (off until you turn it on) adds what you MEAN - "the
+  invoice from the plumber" finds "payment for the pipe repair" - with embeddings from a provider
+  you connected (Google, OpenAI, Qwen). See "Search over your files and chats".
 - **Your own skills**: Settings → Skills takes a Markdown file, a `.zip` or Anthropic's `.skill`
   archive (see "Skills"). The built-in ones can be switched off.
 - **Your own MCP servers**: Settings → MCP servers connects tool servers over Streamable HTTP -
@@ -263,6 +265,44 @@ chats** (on by default - it is local and costs nothing).
   model that answers, like the rest of the chat. It is not in a backup (it is built again from the
   files and chats), and "Delete everything" removes it.
 - **Off**: no search tools, and the index is deleted from this device; on again, it is built again.
+
+### Search by meaning
+
+Under the switch: **Search by meaning**, OFF until you turn it on - it sends your text to a
+provider and costs money. On, the text of the indexed files and chats goes to a connected
+provider's embedding model with your key, straight from the browser, a few parts at a time, and
+comes back as vectors (lists of numbers that stand for the meaning), kept with the index on this
+device. A search then embeds its query once with the same model, ranks the parts by cosine
+similarity, and joins that list with the word search by reciprocal rank fusion: a file that
+shares no word with the question but means it is found, and a hit both find ranks first. The
+tools' results look the same.
+
+| Provider | Model the app picks (you can pick another) | Price (read 2026-11-29) |
+| --- | --- | --- |
+| Google AI | `gemini-embedding-001` (768 numbers each), or `gemini-embedding-2` | $0.15 / $0.20 per million tokens |
+| OpenAI | `text-embedding-3-small` (768), `-3-large`, `ada-002` | $0.02 / $0.13 / $0.10 per million tokens |
+| Qwen | `text-embedding-v4` / `-v3` (768), at your key's region | about $0.07 per million tokens |
+
+Not offered: Anthropic, DeepSeek and Kimi have no embedding API; OpenRouter's embeddings could
+not be checked from here (its listing keeps no embedding model) - a follow-up.
+
+- **What is sent**: only the parts of files and chats the index already holds, each cut at 2,000
+  characters; at most 32 a request (Qwen 10), 20 requests and 120,000 characters a minute (under
+  the free tiers' per-minute limits), and at most 8,000 vectors (more than the index's 8 million
+  characters make). Before you turn it on, Settings estimates the tokens and the price from what
+  the index holds now; while it runs, it shows the progress, the tokens sent, and Stop.
+- **A failure** (the key refused, the quota or balance, no answer) stops the work and says so -
+  one minute's wait for a per-minute limit, three times at most; nothing else is retried. Search by
+  words goes on as before, and so does a search whose query could not be embedded.
+- **What it costs in a chat**: the query's tokens are counted with the run's usage (as a
+  search's); what building the vectors spends is shown in Settings (Gemini reports no count:
+  there it is an estimate).
+- **Where the vectors are**: in the index's own database, one model at a time, each with a hash
+  of the text it was made of. Another model embeds everything again; a part whose text changed,
+  or that is gone, loses its vector. A backup does not carry them (they are made again from the
+  text), "Delete everything" deletes them, and turning Search by meaning off deletes them at once.
+  Other tabs follow the setting; a vector another tab made is taken from the database, not sent
+  again.
 
 ## MCP servers
 

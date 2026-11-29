@@ -404,6 +404,41 @@ const nl: Catalog = {
   'ks.on': 'Zoek in mijn bestanden en chats',
   'ks.off':
     'Uit: de assistent kan niet in je bestanden en chats zoeken, en de index is van dit apparaat verwijderd. Zet het aan om hem opnieuw op te bouwen.',
+  'ks.semTitle': 'Zoeken op betekenis',
+  'ks.semLead':
+    'Vindt ook wat u bedoelt, niet alleen de getypte woorden: ‘de factuur van de loodgieter’ kan een notitie over ‘betaling voor de reparatie van de leiding’ vinden. Er is een verbonden aanbieder nodig die embeddings maakt, en het staat uit tot u het aanzet.',
+  'ks.semOn': 'Zoeken op betekenis',
+  'ks.semNoProvider':
+    'Geen van uw verbonden aanbieders maakt hier embeddings (Google, OpenAI en Qwen wel). Verbind er een om dit aan te zetten; zoeken op woorden werkt zoals het is.',
+  'ks.semModel': 'Embeddingmodel',
+  'ks.semNoModel': '{provider} geeft geen embeddingmodel voor deze sleutel.',
+  'ks.semSends':
+    'Aan wordt de tekst van uw geïndexeerde bestanden en chats met uw sleutel naar {provider} ({model}) gestuurd, een paar delen tegelijk, en omgezet in vectoren - reeksen getallen die voor de betekenis staan. Elke zoekopdracht stuurt ook haar vraag. De vectoren blijven op dit apparaat; een back-up bevat ze niet (ze worden opnieuw uit de tekst gemaakt). Uitzetten verwijdert ze.',
+  'ks.semCost':
+    'Te versturen voor wat de index nu bevat: ongeveer {tokens} tokens, ongeveer {cost} tegen de catalogusprijs van de aanbieder.',
+  'ks.semCostUnknown': 'Te versturen voor wat de index nu bevat: ongeveer {tokens} tokens.',
+  'ks.semProgress': 'Delen van de index met vectoren: {embedded} van {chunks}.',
+  'ks.semStarting': 'Begint als er een chat open is.',
+  'ks.semBuilding': 'Vectoren worden gemaakt, een paar delen tegelijk…',
+  'ks.semWaiting': 'De limiet per minuut van de aanbieder is bereikt: over een minuut opnieuw.',
+  'ks.semDone': 'Klaar: de hele index wordt ook op betekenis doorzocht.',
+  'ks.semPaused': 'Gestopt: er wordt niets verstuurd tot u hervat (of de app opnieuw opent).',
+  'ks.semFull':
+    'De grens van {max} vectoren is bereikt: de rest van de index wordt alleen op woorden doorzocht.',
+  'ks.semFailed': 'Gestopt: {reason} Zoeken op woorden werkt zoals voorheen.',
+  'ks.semFail.refused': 'de aanbieder heeft de sleutel geweigerd.',
+  'ks.semFail.quota': 'het quotum van de aanbieder is bereikt.',
+  'ks.semFail.noBalance': 'het account heeft geen tegoed meer.',
+  'ks.semFail.notOffered': 'dit model is niet beschikbaar voor deze sleutel.',
+  'ks.semFail.network': 'de aanbieder antwoordde niet.',
+  'ks.semFail.failed': 'het antwoord van de aanbieder was niet bruikbaar.',
+  'ks.semQueryFailed':
+    'De laatste zoekopdracht kon de betekenis niet gebruiken en zocht alleen op woorden.',
+  'ks.semSent': 'Tot nu toe vanaf deze pagina verstuurd: {tokens} tokens.',
+  'ks.semSentAbout': 'Tot nu toe vanaf deze pagina verstuurd: ongeveer {tokens} tokens.',
+  'ks.semStop': 'Stoppen',
+  'ks.semResume': 'Hervatten',
+  'ks.semRetry': 'Opnieuw proberen',
   'sk.title': 'Vaardigheden',
   'sk.lead':
     'Een vaardigheid is een set instructies voor een soort taak. De assistent ziet de beschrijving van elke vaardigheid en leest de rest alleen wanneer een taak die nodig heeft.',

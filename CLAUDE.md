@@ -35,7 +35,8 @@ private apps and private examples (with their shared package):
   own memory (Settings → Memory, on by default): notes it writes itself - about the person and
   their work - in every new chat's instruction as data, lessons in the core's notebook
   (`learning`, read when picked), each with Undo in the chat, and the local index of the files
-  and chats; a model menu in the
+  and chats (with "Search by meaning", off until turned on: a connected provider's embeddings -
+  Google, OpenAI, Qwen - with its own key, the vectors on the device); a model menu in the
   composer (Auto, Auto across providers, or one model of any provider for everything); 33 UI
   languages. Its own `CLAUDE.md` has the rules (storage namespace, tiers, guards).
 - `apps/site` — https://agent.dudko.dev: the landing page and the docs (Astro + Starlight), with the

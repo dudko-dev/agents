@@ -410,6 +410,42 @@ const ca: Catalog = {
   'ks.on': 'Cerca als meus fitxers i xats',
   'ks.off':
     'Desactivat: l’assistent no pot cercar als teus fitxers i xats, i l’índex s’esborra d’aquest dispositiu. Activa-ho per tornar-lo a crear.',
+  'ks.semTitle': 'Cerca per significat',
+  'ks.semLead':
+    'També troba el que vols dir, no només les paraules que escrius: «la factura del lampista» pot trobar una nota sobre «el pagament de la reparació de la canonada». Cal un proveïdor connectat que faci embeddings, i està desactivada fins que l’activis.',
+  'ks.semOn': 'Cerca per significat',
+  'ks.semNoProvider':
+    'Cap dels proveïdors connectats no fa embeddings aquí (Google, OpenAI i Qwen sí). Connecta’n un per activar-ho; la cerca per paraules funciona igual.',
+  'ks.semModel': 'Model d’embeddings',
+  'ks.semNoModel': '{provider} no mostra cap model d’embeddings per a aquesta clau.',
+  'ks.semSends':
+    'Activada, el text dels fitxers i xats indexats s’envia a {provider} ({model}) amb la teva clau, unes quantes parts cada vegada, i es converteix en vectors: llistes de nombres que representen el significat. Cada cerca també envia la consulta. Els vectors es queden en aquest dispositiu; una còpia de seguretat no els inclou (es tornen a fer a partir del text). Desactivar-la els esborra.',
+  'ks.semCost':
+    'Per enviar el que conté ara l’índex: uns {tokens} tokens, uns {cost} al preu de tarifa del proveïdor.',
+  'ks.semCostUnknown': 'Per enviar el que conté ara l’índex: uns {tokens} tokens.',
+  'ks.semProgress': 'Parts de l’índex amb vectors: {embedded} de {chunks}.',
+  'ks.semStarting': 'Comença quan hi ha un xat obert.',
+  'ks.semBuilding': 'S’estan fent vectors, unes quantes parts cada vegada…',
+  'ks.semWaiting':
+    'S’ha arribat al límit per minut del proveïdor: es tornarà a provar d’aquí a un minut.',
+  'ks.semDone': 'A punt: tot l’índex es cerca també per significat.',
+  'ks.semPaused': 'Aturada: no s’envia res fins que continuïs (o tornis a obrir l’app).',
+  'ks.semFull':
+    'S’ha arribat al límit de {max} vectors: la resta de l’índex es cerca només per paraules.',
+  'ks.semFailed': 'Aturada: {reason} La cerca per paraules funciona com abans.',
+  'ks.semFail.refused': 'el proveïdor ha rebutjat la clau.',
+  'ks.semFail.quota': 's’ha esgotat la quota del proveïdor.',
+  'ks.semFail.noBalance': 'al compte no hi queda saldo.',
+  'ks.semFail.notOffered': 'aquest model no està disponible per a aquesta clau.',
+  'ks.semFail.network': 'el proveïdor no ha respost.',
+  'ks.semFail.failed': 'no s’ha pogut fer servir la resposta del proveïdor.',
+  'ks.semQueryFailed':
+    'L’última cerca no ha pogut fer servir el significat i ha cercat només per paraules.',
+  'ks.semSent': 'Enviat des d’aquesta pàgina fins ara: {tokens} tokens.',
+  'ks.semSentAbout': 'Enviat des d’aquesta pàgina fins ara: uns {tokens} tokens.',
+  'ks.semStop': 'Atura',
+  'ks.semResume': 'Continua',
+  'ks.semRetry': 'Torna-ho a provar',
   'sk.title': 'Habilitats',
   'sk.lead':
     'Una habilitat és un conjunt d’instruccions per a un tipus de tasca. L’assistent veu la descripció de cada habilitat i només llegeix la resta quan una tasca ho necessita.',

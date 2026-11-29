@@ -8,7 +8,7 @@ import { isFrozen } from './other-tabs.ts'
 
 /**
  * What a provider can be chosen for. `chat`, `image`, `search`, `transcription` and `speech` are
- * used now; each later phase reads its own (`embeddings`, `decision`), so a person can take images
+ * used now, and `embeddings` ("Search by meaning"); the decisions phase reads its own (`decision`), so a person can take images
  * from one provider, search with another, dictate to a third and chat with a fourth.
  */
 export const CAPABILITIES = [
@@ -132,6 +132,16 @@ export interface AppSettings {
    * without a version: a record without it reads as on.
    */
   localSearch: boolean
+  /**
+   * "Search by meaning" (Settings → Memory, under the index): the text of the indexed files and
+   * chats is sent to the provider of `roles.embeddings` (or the chat's, or the first that can) to
+   * be turned into vectors, kept on this device, and each search's query too. OFF unless the
+   * person turns it on: it sends their text and costs money. Only with `localSearch`. Added
+   * without a version: a record without it reads as off.
+   */
+  semanticSearch: boolean
+  /** The person's embedding model, `{ provider, id }` (as `searchModel`). Absent: the app's pick. */
+  embeddingModel?: RoleModel
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -150,6 +160,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   readAloudEngine: 'device',
   memory: true,
   localSearch: true,
+  semanticSearch: false,
 }
 
 const KEY = storageKey(SHARED_KEYS.settings)
@@ -237,6 +248,7 @@ export const parseSettings = (raw: string | null): AppSettings => {
   const chatModel = parseRoleModel(value.chatModel)
   const searchModel = parseRoleModel(value.searchModel)
   const transcriptionModel = parseRoleModel(value.transcriptionModel)
+  const embeddingModel = parseRoleModel(value.embeddingModel)
   const speechModel = parseRoleModel(value.speechModel)
   const shortText = (v: unknown): string | undefined =>
     typeof v === 'string' && v.length > 0 && v.length <= 300 ? v : undefined
@@ -275,6 +287,9 @@ export const parseSettings = (raw: string | null): AppSettings => {
     // Off only when it was turned off: anything else (absent, a string) is on.
     memory: value.memory !== false,
     localSearch: value.localSearch !== false,
+    // On only when it was turned on (it sends the person's text and costs money).
+    semanticSearch: value.semanticSearch === true,
+    ...(embeddingModel ? { embeddingModel } : {}),
     ...(searchModel ? { searchModel } : {}),
     // Off only when turned off; the browser's dictation or the provider's voice only when chosen.
     dictation: value.dictation !== false,

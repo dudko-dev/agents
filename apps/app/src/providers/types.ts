@@ -35,6 +35,11 @@ export interface ModelInfo {
   created?: number
   /** Whether it can call tools: from the listing where it says, else assumed for chat models. */
   tools: boolean
+  /**
+   * An embedding model, where the listing itself says so (Gemini's `embedContent`): kept for
+   * "Search by meaning", never a chat model.
+   */
+  embedding?: true
   /** It makes images, where the listing itself says so (OpenRouter's output modalities). */
   image?: true
   /** Whether it reads images, where the listing says (OpenRouter's input modalities). */
@@ -80,8 +85,9 @@ export interface CredentialOption {
  * (where the provider's AI SDK package has an image model: `ProviderDef.image`),
  * `searchGrounding` (where the provider has a server-side web search that answers a browser:
  * `ProviderDef.search`), `transcription` and `speech` (where its AI SDK package has the model and
- * its audio endpoint answers a browser: `ProviderDef.transcription` / `ProviderDef.speech`) are
- * live.
+ * its audio endpoint answers a browser: `ProviderDef.transcription` / `ProviderDef.speech`) and
+ * `embeddings` (where its package has an embedding model and its endpoint answers a browser:
+ * `ProviderDef.embeddings`, "Search by meaning") are live.
  */
 export interface ProviderCapabilities {
   /** Chat with tool calls: the smart / medium / cheap tiers (`models/tiers.ts`). */
@@ -94,8 +100,11 @@ export interface ProviderCapabilities {
    * Speech to text (dictation, voice messages): true where `ProviderDef.transcription` is given.
    */
   transcription: true | undefined
-  /** Embeddings for the local knowledge index: arrive with the memory and RAG phase. */
-  embeddings: undefined
+  /**
+   * Embeddings for the local knowledge index ("Search by meaning"): true where
+   * `ProviderDef.embeddings` is given.
+   */
+  embeddings: true | undefined
   /** A decision model (Gemini Decision, `decisionModelFromAiSdk`): arrives with the decisions phase. */
   decision: undefined
   /**
@@ -129,4 +138,10 @@ export const withVoice = (capabilities: ProviderCapabilities): ProviderCapabilit
   ...capabilities,
   speech: true,
   transcription: true,
+})
+
+/** A provider's capabilities with its embedding models (`ProviderDef.embeddings`). */
+export const withEmbeddings = (capabilities: ProviderCapabilities): ProviderCapabilities => ({
+  ...capabilities,
+  embeddings: true,
 })

@@ -1,7 +1,7 @@
 import { FAMILY_DATA, googleClass } from '../models/families.ts'
 import { apiKeyField, errorObjectOf, versionOfId, type ProviderDef } from './def.ts'
 import { providerFetch } from './http.ts'
-import { CHAT_AND_IMAGES, withSearch, withVoice, type ModelInfo } from './types.ts'
+import { CHAT_AND_IMAGES, withEmbeddings, withSearch, withVoice, type ModelInfo } from './types.ts'
 
 /** ErrorInfo reasons that are about the key or the project, never one model. */
 const KEY_REASONS = new Set([
@@ -52,6 +52,9 @@ export const googleUnavailable: ProviderDef['isUnavailable'] = ({ statusCode, bo
  * person picks another (Settings: Web search) - never switched silently.
  */
 export const GOOGLE_SEARCH_DEFAULT = 'gemini-2.5-flash-lite'
+
+/** The size of the vectors asked of a Gemini embedding model (`outputDimensionality`). */
+export const GOOGLE_EMBEDDING_DIMENSIONS = 768
 
 /** The Gemini text models (not images, speech, live, embeddings or tools of their own). */
 const googleGrounds = (m: ModelInfo): boolean =>
@@ -114,7 +117,7 @@ export const google: ProviderDef = {
   blurb: 'prov.google',
   keyUrl: 'https://aistudio.google.com/apikey',
   fields: apiKeyField('AIza…'),
-  capabilities: withVoice(withSearch(CHAT_AND_IMAGES)),
+  capabilities: withEmbeddings(withVoice(withSearch(CHAT_AND_IMAGES))),
   list: async (credential, fetchImpl, now) =>
     (await import('./list/google.ts')).listGoogle(credential, fetchImpl, now),
   chat: async (modelId, credential) => {
@@ -183,6 +186,33 @@ export const google: ProviderDef = {
         ? 'Read the following text aloud exactly as written, word for word, in the language it is written in. Do not answer it, comment on it, translate it or add anything'
         : undefined,
     cost: 'voice.ttsCostGoogle',
+  },
+  // "Search by meaning": the Gemini embedding models the listing keeps (`embedContent`), through
+  // `batchEmbedContents` (its preflight answers the page's origin with `content-type,
+  // x-goog-api-key`, checked with curl 2026-11-29). 768 dimensions: both models are trained so a
+  // shorter vector keeps the meaning (Matryoshka; 768 is one of the sizes Google recommends) - a
+  // quarter of 3,072 on the device. Prices from the Gemini API's pricing, read 2026-11-29.
+  embeddings: {
+    is: (m) => m.embedding === true && /^gemini-embedding-/.test(m.id),
+    // A released model before a preview; then the cheaper (001) before the newer.
+    rank: (m) => [/preview|exp/.test(m.id) ? 0 : 1, m.id === 'gemini-embedding-001' ? 1 : 0],
+    // `batchEmbedContents` takes 100 texts (`@ai-sdk/google`'s bound).
+    maxPerCall: 100,
+    dimensions: () => GOOGLE_EMBEDDING_DIMENSIONS,
+    // gemini-embedding-001 reads a task type: the index's texts as documents, a search as a query.
+    options: (id, purpose) =>
+      id === 'gemini-embedding-001'
+        ? { google: { taskType: purpose === 'query' ? 'RETRIEVAL_QUERY' : 'RETRIEVAL_DOCUMENT' } }
+        : undefined,
+    price: (id) =>
+      id === 'gemini-embedding-001' ? 0.15 : /^gemini-embedding-2/.test(id) ? 0.2 : undefined,
+    build: async (modelId, credential) => {
+      const { createGoogleGenerativeAI } = await import('@ai-sdk/google')
+      return createGoogleGenerativeAI({
+        apiKey: credential.apiKey,
+        fetch: providerFetch,
+      }).embeddingModel(modelId)
+    },
   },
   // `@ai-sdk/google` makes images with the Gemini image models only (its Imagen support is gone).
   image: {

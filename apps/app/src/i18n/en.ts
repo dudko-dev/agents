@@ -419,6 +419,40 @@ export const en = {
   'ks.on': 'Search my files and chats',
   'ks.off':
     'Off: the assistant cannot search your files and chats, and the index is deleted from this device. Turn it on to build it again.',
+  'ks.semTitle': 'Search by meaning',
+  'ks.semLead':
+    'Also finds what you mean, not only the words you type: “the invoice from the plumber” can find a note about “payment for the pipe repair”. It needs a connected provider that makes embeddings, and it is off until you turn it on.',
+  'ks.semOn': 'Search by meaning',
+  'ks.semNoProvider':
+    'None of your connected providers makes embeddings here (Google, OpenAI and Qwen do). Connect one of them to turn this on; search by words works as it is.',
+  'ks.semModel': 'Embedding model',
+  'ks.semNoModel': '{provider} lists no embedding model for this key.',
+  'ks.semSends':
+    'On, the text of your indexed files and chats is sent to {provider} ({model}) with your key, a few parts at a time, and turned into vectors - lists of numbers that stand for the meaning. Each search sends its query too. The vectors stay on this device; a backup does not carry them (they are made again from the text). Off deletes them.',
+  'ks.semCost':
+    'To send for what the index holds now: about {tokens} tokens, about {cost} at the provider’s list price.',
+  'ks.semCostUnknown': 'To send for what the index holds now: about {tokens} tokens.',
+  'ks.semProgress': 'Parts of the index with vectors: {embedded} of {chunks}.',
+  'ks.semStarting': 'Starts when a chat is open.',
+  'ks.semBuilding': 'Making vectors, a few parts at a time…',
+  'ks.semWaiting': 'The provider’s per-minute limit was reached: trying again in a minute.',
+  'ks.semDone': 'Ready: the whole index is searched by meaning too.',
+  'ks.semPaused': 'Stopped: nothing is sent until you resume (or open the app again).',
+  'ks.semFull':
+    'The cap of {max} vectors is reached: the rest of the index is searched by words only.',
+  'ks.semFailed': 'Stopped: {reason} Search by words works as before.',
+  'ks.semFail.refused': 'the provider refused the key.',
+  'ks.semFail.quota': 'the provider’s quota was reached.',
+  'ks.semFail.noBalance': 'the account has no balance left.',
+  'ks.semFail.notOffered': 'this model is not available to this key.',
+  'ks.semFail.network': 'the provider did not answer.',
+  'ks.semFail.failed': 'the provider’s answer could not be used.',
+  'ks.semQueryFailed': 'The last search could not use meaning, so it searched by words only.',
+  'ks.semSent': 'Sent from this page so far: {tokens} tokens.',
+  'ks.semSentAbout': 'Sent from this page so far: about {tokens} tokens.',
+  'ks.semStop': 'Stop',
+  'ks.semResume': 'Resume',
+  'ks.semRetry': 'Try again',
   'sk.title': 'Skills',
   'sk.lead':
     "A skill is a set of instructions for a kind of task. The assistant sees each skill's description and reads the rest only when a task needs it.",

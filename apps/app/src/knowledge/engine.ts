@@ -1,14 +1,22 @@
 import { chunkChat, chunkFile, type ChatMessageText } from './chunk.ts'
-import { KNOWLEDGE_LIMITS, type TextFormat } from './limits.ts'
+import { EMBEDDING_LIMITS, KNOWLEDGE_LIMITS, type TextFormat } from './limits.ts'
 import { SearchIndex, fuseRankings, topHits, type RankedChunk } from './rank.ts'
 import { cleanTitle, snippetOf } from './snippet.ts'
 import { TOKENIZER_ID, queryTerms, tokenize } from './tokenize.ts'
+import { VectorIndex, textHash, unitVector, type StoredVector } from './vectors.ts'
 
 /**
  * The index itself, as it runs in its Web Worker (`knowledge.worker.ts`): documents in, chunks
  * stored (`KnowledgeStore`: IndexedDB in the worker, memory in the tests), the ranking in memory
  * (`rank.ts`), searches answered with cleaned snippets. Nothing here reads a file or a chat: the
  * page sends each document's text (`service.ts`), one at a time. No network, no log.
+ *
+ * "Search by meaning" (off unless the person turns it on): the chunks' vectors, of ONE model, in
+ * the same database (`vectors`). The worker never calls a provider: it hands the page the text of
+ * chunks it HOLDS that have no vector yet (`pending`), takes the vectors back (`putVectors`) only
+ * for chunks it still holds with that very text, and ranks a query's vector by cosine similarity
+ * beside BM25F - the two lists joined by `fuseRankings`. Without a query vector the ranking is
+ * BM25F's alone, as before.
  */
 
 /**
@@ -94,6 +102,27 @@ export interface KnowledgeStore {
   /** The document and its chunks, in place of what it had. */
   replace(doc: StoredDoc, chunks: StoredChunk[]): Promise<void>
   remove(keys: readonly string[]): Promise<void>
+  /** The model the stored vectors are of (undefined: none). */
+  vectorModel(): Promise<string | undefined>
+  /** Every vector cleared, and the model they will be of written (undefined: off). */
+  resetVectors(model: string | undefined): Promise<void>
+  /** Every stored vector, one at a time. */
+  eachVector(each: (vector: StoredVector) => void): Promise<void>
+  /** The stored vectors of these chunks (another tab's worker may have made them). */
+  vectorsOf(ids: readonly string[]): Promise<StoredVector[]>
+  putVectors(vectors: readonly StoredVector[]): Promise<void>
+}
+
+/**
+ * The vectors a document's new chunks keep (`replace`): the same chunk id with the same text.
+ * Everything else of the document's vectors is dropped with its old chunks.
+ */
+export const keptVectors = (
+  old: readonly Pick<StoredVector, 'id' | 'hash'>[],
+  chunks: readonly Pick<StoredChunk, 'id' | 'text'>[],
+): Set<string> => {
+  const now = new Map(chunks.map((c) => [c.id, textHash(c.text)]))
+  return new Set(old.filter((v) => now.get(v.id) === v.hash).map((v) => v.id))
 }
 
 /** A store in this page's memory: for the tests, and where a browser has no IndexedDB. */
@@ -101,6 +130,8 @@ export class MemoryKnowledgeStore implements KnowledgeStore {
   private stored: IndexMeta | undefined
   readonly docsByKey = new Map<string, StoredDoc>()
   readonly chunksById = new Map<string, StoredChunk>()
+  readonly vectorsById = new Map<string, StoredVector>()
+  private model: string | undefined
 
   constructor(meta?: IndexMeta) {
     this.stored = meta
@@ -111,6 +142,7 @@ export class MemoryKnowledgeStore implements KnowledgeStore {
   async reset(meta: IndexMeta) {
     this.docsByKey.clear()
     this.chunksById.clear()
+    this.vectorsById.clear()
     this.stored = meta
   }
   async docs() {
@@ -123,18 +155,38 @@ export class MemoryKnowledgeStore implements KnowledgeStore {
     return this.chunksById.get(id)
   }
   async replace(doc: StoredDoc, chunks: StoredChunk[]) {
-    this.drop([doc.key])
+    const old = [...this.vectorsById.values()].filter((v) => v.doc === doc.key)
+    const keep = keptVectors(old, chunks)
+    this.drop([doc.key], keep)
     this.docsByKey.set(doc.key, doc)
     for (const c of chunks) this.chunksById.set(c.id, c)
   }
   async remove(keys: readonly string[]) {
     this.drop(keys)
   }
-  private drop(keys: readonly string[]) {
+  private drop(keys: readonly string[], keepVectors: ReadonlySet<string> = new Set()) {
     for (const key of keys) {
       this.docsByKey.delete(key)
       for (const [id, c] of this.chunksById) if (c.doc === key) this.chunksById.delete(id)
+      for (const [id, v] of this.vectorsById)
+        if (v.doc === key && !keepVectors.has(id)) this.vectorsById.delete(id)
     }
+  }
+  async vectorModel() {
+    return this.model
+  }
+  async resetVectors(model: string | undefined) {
+    this.vectorsById.clear()
+    this.model = model
+  }
+  async eachVector(each: (vector: StoredVector) => void) {
+    for (const v of this.vectorsById.values()) each(v)
+  }
+  async vectorsOf(ids: readonly string[]) {
+    return ids.flatMap((id) => (this.vectorsById.has(id) ? [this.vectorsById.get(id)!] : []))
+  }
+  async putVectors(vectors: readonly StoredVector[]) {
+    for (const v of vectors) this.vectorsById.set(v.id, v)
   }
 }
 
@@ -172,6 +224,34 @@ export interface SearchRequest {
   paths?: string[]
   /** Documents left out (the current chat). */
   exclude?: string[]
+  /**
+   * The query's vector, of the model of the stored vectors ("Search by meaning"): a second
+   * ranking beside BM25F's. Absent, of another model or another size: BM25F's alone.
+   */
+  semantic?: { model: string; vector: number[] }
+}
+
+/** What the index holds of the vectors, for the page's progress and estimate. */
+export interface VectorStatus {
+  /** The model the vectors are of (undefined: none, "Search by meaning" is off). */
+  model: string | undefined
+  /** Chunks with a vector of their text as it is now. */
+  embedded: number
+  /** Every chunk of the index, and its characters (what an embedding of all of it would send). */
+  chunks: number
+  chars: number
+  /** Chunks without a vector yet, and their characters (as they would be sent: cut). */
+  pending: number
+  pendingChars: number
+  /** No more vectors are made: `maxVectors` reached. */
+  full: boolean
+}
+
+/** A chunk the page may have embedded: its id, which text (its hash), and that text (cut). */
+export interface PendingChunk {
+  id: string
+  hash: string
+  text: string
 }
 
 export interface FileHit {
@@ -210,11 +290,25 @@ export class KnowledgeEngine {
   private readonly tokenizer: string
   private readonly index = new SearchIndex()
   private readonly docs = new Map<string, StoredDoc>()
+  /** Every chunk's document, the length of its text as it would be embedded, and its text's hash. */
+  private readonly chunkInfo = new Map<string, { doc: string; chars: number; hash: string }>()
+  private readonly vectors = new VectorIndex()
   private opened: Promise<{ rebuilt: boolean }> | undefined
+  /** Where `pending` starts among the first chunks waiting (see there). */
+  private readonly random: () => number
 
-  constructor(store: KnowledgeStore, options: { tokenizer?: string } = {}) {
+  constructor(store: KnowledgeStore, options: { tokenizer?: string; random?: () => number } = {}) {
     this.store = store
     this.tokenizer = options.tokenizer ?? TOKENIZER_ID
+    this.random = options.random ?? Math.random
+  }
+
+  private noteChunk(c: Pick<StoredChunk, 'id' | 'doc' | 'text'>): void {
+    this.chunkInfo.set(c.id, {
+      doc: c.doc,
+      chars: Math.min(c.text.length, EMBEDDING_LIMITS.maxChunkChars),
+      hash: textHash(c.text),
+    })
   }
 
   /**
@@ -227,6 +321,7 @@ export class KnowledgeEngine {
       const want: IndexMeta = { format: INDEX_FORMAT, tokenizer: this.tokenizer }
       if (!meta || meta.format !== want.format || meta.tokenizer !== want.tokenizer) {
         await this.store.reset(want)
+        await this.store.resetVectors(undefined)
         return { rebuilt: meta !== undefined }
       }
       for (const doc of await this.store.docs()) this.docs.set(doc.key, doc)
@@ -237,8 +332,16 @@ export class KnowledgeEngine {
         let list = byDoc.get(c.doc)
         if (!list) byDoc.set(c.doc, (list = []))
         list.push(ranked(c, doc.kind))
+        this.noteChunk(c)
       })
       for (const [key, chunks] of byDoc) this.index.put(key, chunks)
+      // The vectors of the model they are of, of chunks held with that very text; any other is
+      // left out (and dropped with the next change of the model).
+      this.vectors.clear(await this.store.vectorModel())
+      await this.store.eachVector((v) => {
+        const info = this.chunkInfo.get(v.id)
+        if (v.model === this.vectors.model && info && info.hash === v.hash) this.vectors.put(v)
+      })
       return { rebuilt: false }
     })())
   }
@@ -291,6 +394,11 @@ export class KnowledgeEngine {
       }
     })
     await this.store.replace(stored, chunks)
+    // In memory as on disk: the document's vectors whose chunk kept its text stay.
+    for (const id of [...this.chunkInfo.keys()])
+      if (this.chunkInfo.get(id)!.doc === doc.key) this.chunkInfo.delete(id)
+    for (const c of chunks) this.noteChunk(c)
+    this.dropStaleVectors(doc.key)
     this.docs.set(doc.key, stored)
     this.index.put(
       doc.key,
@@ -307,7 +415,134 @@ export class KnowledgeEngine {
     for (const key of known) {
       this.docs.delete(key)
       this.index.remove(key)
+      for (const id of [...this.chunkInfo.keys()])
+        if (this.chunkInfo.get(id)!.doc === key) this.chunkInfo.delete(id)
+      this.dropStaleVectors(key)
     }
+  }
+
+  /** The vectors of a document whose chunk is gone or has another text now. */
+  private dropStaleVectors(doc: string): void {
+    for (const id of this.vectors.idsOf(doc)) {
+      const info = this.chunkInfo.get(id)
+      if (!info || !this.vectors.has(id, info.hash)) this.vectors.drop(id)
+    }
+  }
+
+  /**
+   * The model the vectors are to be of: another one (or none - off) clears them all, on disk and
+   * here, so a model change embeds everything again and "off" keeps nothing.
+   */
+  async vectorModel(model: string | undefined): Promise<VectorStatus> {
+    await this.open()
+    if (model !== this.vectors.model || (model === undefined && this.vectors.size > 0)) {
+      if (model !== undefined && (await this.store.vectorModel()) === model) {
+        // Another tab's worker moved the vectors to this model already: what it made is kept.
+        this.vectors.clear(model)
+        await this.store.eachVector((v) => {
+          const info = this.chunkInfo.get(v.id)
+          if (v.model === model && info && info.hash === v.hash) this.vectors.put(v)
+        })
+      } else {
+        await this.store.resetVectors(model)
+        this.vectors.clear(model)
+      }
+    }
+    return this.vectorStatus()
+  }
+
+  vectorStatus(): VectorStatus {
+    let chars = 0
+    let pending = 0
+    let pendingChars = 0
+    let embedded = 0
+    for (const [id, info] of this.chunkInfo) {
+      chars += info.chars
+      if (this.vectors.model !== undefined && this.vectors.has(id, info.hash)) embedded++
+      else {
+        pending++
+        pendingChars += info.chars
+      }
+    }
+    return {
+      model: this.vectors.model,
+      embedded,
+      chunks: this.chunkInfo.size,
+      chars,
+      pending,
+      pendingChars,
+      full: embedded >= EMBEDDING_LIMITS.maxVectors,
+    }
+  }
+
+  /**
+   * Chunks the index HOLDS that have no vector of `model` yet - at most `max`, their text cut at
+   * `maxChunkChars` - the newest documents first. Never a text the index does not hold: this is
+   * all the page may send. Where the list starts is drawn among the first few batches waiting, so
+   * two tabs building at once mostly take different chunks; each is checked against the database
+   * first, and one another tab's worker already made is taken from there, not sent again.
+   */
+  async pending(model: string, max: number): Promise<PendingChunk[]> {
+    await this.open()
+    if (model !== this.vectors.model || max < 1) return []
+    if (this.vectors.size >= EMBEDDING_LIMITS.maxVectors) return []
+    const room = Math.min(max, EMBEDDING_LIMITS.maxVectors - this.vectors.size)
+    const waiting = [...this.chunkInfo]
+      .filter(([id, info]) => !this.vectors.has(id, info.hash))
+      .sort(
+        ([a, x], [b, y]) =>
+          (this.docs.get(y.doc)?.updatedAt ?? 0) - (this.docs.get(x.doc)?.updatedAt ?? 0) ||
+          (a < b ? -1 : 1),
+      )
+    if (!waiting.length) return []
+    const window = Math.min(waiting.length, room * 8)
+    const from = Math.floor(this.random() * window) % window
+    const picked = [...waiting.slice(from), ...waiting.slice(0, from)].slice(0, room)
+    const already = await this.store.vectorsOf(picked.map(([id]) => id))
+    const made = new Set<string>()
+    for (const v of already) {
+      const info = this.chunkInfo.get(v.id)
+      if (v.model === model && info && info.hash === v.hash) {
+        this.vectors.put(v)
+        made.add(v.id)
+      }
+    }
+    const out: PendingChunk[] = []
+    for (const [id, info] of picked) {
+      if (made.has(id)) continue
+      const chunk = await this.store.chunk(id)
+      if (!chunk || textHash(chunk.text) !== info.hash) continue
+      out.push({ id, hash: info.hash, text: chunk.text.slice(0, EMBEDDING_LIMITS.maxChunkChars) })
+    }
+    return out
+  }
+
+  /**
+   * The vectors the page made: kept only for `model` (the one the vectors are of now) and for a
+   * chunk the index still holds WITH THE TEXT that was handed out (`hash`); all of one length.
+   * Returns how many were kept.
+   */
+  async putVectors(
+    model: string,
+    items: readonly { id: string; hash: string; vector: readonly number[] }[],
+  ): Promise<number> {
+    await this.open()
+    if (model !== this.vectors.model) return 0
+    let size = this.vectors.dimensions
+    const keep: StoredVector[] = []
+    for (const item of items) {
+      if (this.vectors.size + keep.length >= EMBEDDING_LIMITS.maxVectors) break
+      const info = this.chunkInfo.get(item.id)
+      if (!info || info.hash !== item.hash) continue
+      const v = Array.isArray(item.vector) ? unitVector(item.vector) : undefined
+      if (!v || (size !== undefined && v.length !== size)) continue
+      size = v.length
+      keep.push({ id: item.id, doc: info.doc, model, hash: item.hash, v })
+    }
+    if (!keep.length) return 0
+    await this.store.putVectors(keep)
+    for (const v of keep) this.vectors.put(v)
+    return keep.length
   }
 
   /** The best chunks for a query, with their snippets. */
@@ -317,7 +552,7 @@ export class KnowledgeEngine {
       request.query.slice(0, KNOWLEDGE_LIMITS.maxQueryChars),
       KNOWLEDGE_LIMITS.maxQueryTerms,
     )
-    if (!terms.length) return []
+    if (!terms.length && !request.semantic) return []
     const exclude = new Set(request.exclude ?? [])
     const prefixes = request.paths?.map((p) => (p === '/' ? '/' : `${p.replace(/\/+$/, '')}/`))
     const accept = (c: RankedChunk) => {
@@ -326,9 +561,20 @@ export class KnowledgeEngine {
       const path = this.docs.get(c.doc)?.title ?? ''
       return prefixes.some((p) => p === '/' || path.startsWith(p) || `${path}/` === p)
     }
-    // One ranking today (BM25F); a semantic one would be the second list here.
+    // BM25F's ranking, and - with a query vector of the vectors' model - the semantic one.
     const lexical = this.index.rank(terms, { accept })
-    const ranking = fuseRankings([lexical])
+    const query =
+      request.semantic && request.semantic.model === this.vectors.model
+        ? unitVector(request.semantic.vector)
+        : undefined
+    const semantic =
+      query && query.length === this.vectors.dimensions
+        ? this.vectors.rank(query, (id, doc) => {
+            const slot = this.index.chunk(id)
+            return slot !== undefined && slot.doc === doc && accept(slot)
+          })
+        : []
+    const ranking = fuseRankings([lexical, semantic])
     const limit = Math.max(1, Math.min(KNOWLEDGE_LIMITS.maxHits, Math.floor(request.limit) || 1))
     const top = topHits(ranking, limit, KNOWLEDGE_LIMITS.hitsPerSource)
     // The words a snippet looks for: the query's, and the longer words they matched as prefixes.
@@ -341,7 +587,10 @@ export class KnowledgeEngine {
       const doc = this.docs.get(s.doc)
       if (!chunk || !doc) continue
       const snippet = snippetOf(chunk.text, words)
-      const score = Math.round(s.score * 100) / 100
+      // BM25's score to two places; a fused one (1 / (60 + rank) summed) needs four.
+      const score = semantic.length
+        ? Math.round(s.score * 10_000) / 10_000
+        : Math.round(s.score * 100) / 100
       if (doc.kind === 'file')
         hits.push({
           path: cleanTitle(doc.title),
@@ -379,6 +628,15 @@ export type KnowledgeRequest =
   | { id: number; op: 'put'; doc: KnowledgeDoc }
   | { id: number; op: 'remove'; keys: string[] }
   | { id: number; op: 'search'; request: SearchRequest }
+  | { id: number; op: 'vectorModel'; model?: string }
+  | { id: number; op: 'vectorStatus' }
+  | { id: number; op: 'pending'; model: string; max: number }
+  | {
+      id: number
+      op: 'putVectors'
+      model: string
+      items: { id: string; hash: string; vector: number[] }[]
+    }
 
 /** The index's worker → the page. `closed` (id 0): its database went away; it does nothing more. */
 export type KnowledgeResponse =
@@ -386,6 +644,8 @@ export type KnowledgeResponse =
   | { id: number; op: 'put'; chars: number; chunks: number }
   | { id: number; op: 'removed' }
   | { id: number; op: 'search'; hits: SearchHit[] }
+  | { id: number; op: 'vectors'; status: VectorStatus; kept?: number }
+  | { id: number; op: 'pending'; items: PendingChunk[] }
   | { id: number; op: 'error'; error: string }
   | { id: 0; op: 'closed' }
 
@@ -407,6 +667,17 @@ export const answerKnowledge = async (
         return { id: req.id, op: 'removed' }
       case 'search':
         return { id: req.id, op: 'search', hits: await engine.search(req.request) }
+      case 'vectorModel':
+        return { id: req.id, op: 'vectors', status: await engine.vectorModel(req.model) }
+      case 'vectorStatus':
+        await engine.open()
+        return { id: req.id, op: 'vectors', status: engine.vectorStatus() }
+      case 'pending':
+        return { id: req.id, op: 'pending', items: await engine.pending(req.model, req.max) }
+      case 'putVectors': {
+        const kept = await engine.putVectors(req.model, req.items)
+        return { id: req.id, op: 'vectors', status: engine.vectorStatus(), kept }
+      }
     }
   } catch (err) {
     // The engine's own words only (a store error's name), never a file's text.
