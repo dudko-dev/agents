@@ -205,7 +205,11 @@ test("on a phone the header keeps the app's name and the model chip says the mod
     expect(await cut('.awr-popwrap--model .awr-tchip__label'), `${width}px: the chip is cut`).toBe(
       false,
     )
-    await expect(label, `${width}px`).toHaveText(width >= 360 ? 'Google AI · Auto' : 'Auto')
+    // While the full label fits it is shown (a wide composer); on a phone, whatever else the
+    // toolbar holds, the chip is never cut - the short label takes over when the full one would be.
+    if (width >= 430) await expect(label, `${width}px`).toHaveText('Google AI · Auto')
+    else await expect(label, `${width}px`).toHaveText(/^(Google AI · Auto|Auto)$/)
+    if (width === 320) await expect(label, `${width}px`).toHaveText('Auto')
     await expect(chip(page)).toHaveAttribute('title', /Google AI · Auto/)
     expect(await sidewaysScroll(page), `${width}px`).toBe(0)
   }

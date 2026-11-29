@@ -1276,7 +1276,9 @@ export const AgentComposer = ({
           <SlashIcon size={18} />
         </button>
         {toolbarExtra}
-        {showTimer && elapsed !== undefined && (
+        {/* On a narrow bar (a phone) the last run's time gives way when idle - each answer
+            shows its own - so the model chip keeps its words; the running clock stays. */}
+        {showTimer && elapsed !== undefined && (busy || !compactBar) && (
           <span className="awr-tchip" title={busy ? L.timerRunning : L.timerLast}>
             <ClockIcon size={14} /> {formatElapsed(elapsed)}
           </span>
