@@ -50,9 +50,13 @@ const ht: Catalog = {
   'err.run':
     'Repons lan pa t ka fini. Eseye ankò; si sa kontinye rive, verifye founisè a ak modèl li yo nan paramèt yo.',
   'tiers.title': 'Modèl yo',
+  'tiers.providerTitle': 'Modèl {provider} yo',
   'tiers.lead': 'Nou chwazi yo pou ou nan sa {provider} ofri. Ou ka chanje nenpòt nan yo.',
   'tiers.leadAll':
     'Nou chwazi yo pou ou nan sa founisè ou yo ofri. Chak wòl ka nenpòt modèl nenpòt nan yo.',
+  'tiers.providerLead':
+    'Modèl {provider} bay chak wòl. Chwazi youn nan modèl li yo pou sèvi ak li pou wòl sa a.',
+  'tiers.allRoles': 'Wòl yo nan tout founisè yo',
   'tiers.smart': 'Entèlijan',
   'tiers.smartHint': 'Li planifye travay la epi li ekri repons lan.',
   'tiers.medium': 'Balanse',
@@ -66,7 +70,10 @@ const ht: Catalog = {
   'tiers.fallback':
     'Chwa ou, {model} ({provider}), pa disponib kounye a, kidonk wòl sa a sèvi ak "Otomatik".',
   'tiers.inUse': 'Ap itilize',
+  'tiers.inUseHere': 'Ap itilize',
+  'tiers.inUseElsewhere': 'Ap itilize: {model} · {provider}',
   'tiers.auto': 'Otomatik',
+  'tiers.chooseHere': 'Chwazi yon modèl…',
   'tiers.window': '{tokens} token kontèks',
   'tiers.count': { one: '{count} modèl ki bon', other: '{count} modèl ki bon' },
   'tiers.reused':

@@ -54,9 +54,13 @@ const qu: Catalog = {
   'err.run':
     'Kutichiyqa manam tukusqachu. Yapamanta ruway; sapa kuti kaqlla kaptinqa, proveedorta modelonkunatapas qhawariy configuracionpi.',
   'tiers.title': 'Modelokuna',
+  'tiers.providerTitle': '{provider} modelokuna',
   'tiers.lead': 'Qampaq akllasqa, {provider} haywasqanmanta. Mayqintapas tikrayta atinki.',
   'tiers.leadAll':
     'Qampaq akllasqa, quqniykikuna haywasqankumanta. Sapa llamk’aypaqqa mayqin quqpa mayqin modelonpas kanman.',
+  'tiers.providerLead':
+    '{provider} sapa llamk’aypaq qusqan modelo. Huk modelonta akllay chay llamk’aypaq llamk’achinaykipaq.',
+  'tiers.allRoles': 'Llamk’aykuna tukuy quqkunapi',
   'tiers.smart': 'Yachayniyuq',
   'tiers.smartHint': 'Llamk’ayta yuyaykun, kutichiytapas qillqan.',
   'tiers.medium': 'Tupachisqa',
@@ -70,7 +74,10 @@ const qu: Catalog = {
   'tiers.fallback':
     'Akllasqayki {model} ({provider}) kunanqa mana kanchu, chayrayku kay llamk’aypaq "Kikillanmanta" llamk’an.',
   'tiers.inUse': 'Llamk’achkan',
+  'tiers.inUseHere': 'Llamk’achkan',
+  'tiers.inUseElsewhere': 'Llamk’achkan: {model} · {provider}',
   'tiers.auto': 'Kikinmanta',
+  'tiers.chooseHere': 'Huk modelota akllay…',
   'tiers.window': '{tokens} token contexto',
   'tiers.count': { one: '{count} allin modelo', other: '{count} allin modelokuna' },
   'tiers.reused':

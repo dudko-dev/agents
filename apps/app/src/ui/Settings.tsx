@@ -101,7 +101,7 @@ const RolesRow = ({
   )
 }
 
-/** A connected provider's own three models (what Auto picks from it), and the way to the list. */
+/** A connected provider's own three models (what Auto picks from it), and the way to its models. */
 const ModelsRow = ({ id, onModels }: { id: ProviderId; onModels: () => void }) => {
   const { t } = useI18n()
   const { picks } = useModels(id)
@@ -516,6 +516,7 @@ export const SettingsScreen = ({
   install,
   onUse,
   onConnect,
+  onRoles,
   onModels,
   onRecheck,
   onRemove,
@@ -553,6 +554,9 @@ export const SettingsScreen = ({
   install: ReturnType<typeof useInstall>
   onUse: (id: ProviderId) => void
   onConnect: (id: ProviderId) => void
+  /** The roles across all providers (the In use card's Models). */
+  onRoles: () => void
+  /** One provider's own models (its card's Models). */
   onModels: (id: ProviderId) => void
   onRecheck: (id: ProviderId) => Promise<void>
   onRemove: (id: ProviderId) => Promise<void>
@@ -625,7 +629,7 @@ export const SettingsScreen = ({
                   connected={connected}
                   across={across}
                   onAcross={onAcross}
-                  onModels={() => onModels(operator ?? connected[0])}
+                  onModels={onRoles}
                 />
                 {connected.map((id) => (
                   <ModelsRow key={id} id={id} onModels={() => onModels(id)} />

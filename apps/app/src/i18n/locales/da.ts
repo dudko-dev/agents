@@ -51,9 +51,13 @@ const da: Catalog = {
   'err.run':
     'Svaret kunne ikke gøres færdigt. Prøv igen; sker det igen, så tjek udbyderen og dens modeller under Indstillinger.',
   'tiers.title': 'Modeller',
+  'tiers.providerTitle': 'Modeller fra {provider}',
   'tiers.lead': 'Valgt til dig blandt det, {provider} tilbyder. Du kan skifte hver af dem.',
   'tiers.leadAll':
     'Valgt til dig blandt det, dine udbydere tilbyder. Hver rolle kan være en hvilken som helst model fra en hvilken som helst af dem.',
+  'tiers.providerLead':
+    'Den model, {provider} giver hver rolle. Vælg en af dens modeller for at bruge den til rollen.',
+  'tiers.allRoles': 'Roller på tværs af alle udbydere',
   'tiers.smart': 'Klog',
   'tiers.smartHint': 'Planlægger arbejdet og skriver svaret.',
   'tiers.medium': 'Afbalanceret',
@@ -67,7 +71,10 @@ const da: Catalog = {
   'tiers.fallback':
     'Dit valg, {model} ({provider}), er ikke tilgængeligt nu, så rollen bruger “Automatisk”.',
   'tiers.inUse': 'I brug',
+  'tiers.inUseHere': 'I brug',
+  'tiers.inUseElsewhere': 'I brug: {model} · {provider}',
   'tiers.auto': 'Automatisk',
+  'tiers.chooseHere': 'Vælg en model…',
   'tiers.window': '{tokens} tokens kontekst',
   'tiers.count': { one: '{count} egnet model', other: '{count} egnede modeller' },
   'tiers.reused':

@@ -35,7 +35,7 @@ import { Mark } from './ui/Mark.tsx'
 import { OnboardingIntro, Page, ProviderPicker } from './ui/Onboarding.tsx'
 import { ScreenHead } from './ui/ScreenHead.tsx'
 import { SettingsScreen, type SettingsTab } from './ui/Settings.tsx'
-import { TiersScreen } from './ui/TiersScreen.tsx'
+import { ProviderModelsScreen, TiersScreen } from './ui/TiersScreen.tsx'
 import { useOnline } from './ui/use-online.ts'
 
 /** The chat and all it needs (core, AI SDK, zod, the React package's chat): a chunk of its own. */
@@ -283,8 +283,17 @@ export const App = ({
     model: searchOverride,
     onModel: setSearchModel,
   }
-  const viewed = screen.name === 'tiers' ? screen.provider : undefined
+  // The provider a models screen is for (one no longer connected: the chat provider's roles).
+  const viewed =
+    screen.name === 'tiers' || screen.name === 'models'
+      ? connected.includes(screen.provider)
+        ? screen.provider
+        : operator
+      : undefined
   const viewedModels = useModels(viewed)
+  // A provider's own models screen only with more than one provider: with one, its models ARE
+  // the roles, and the roles screen is shown (no extra step).
+  const ownModels = screen.name === 'models' && connected.length > 1 && viewed === screen.provider
 
   const [running, setRunning] = useState(false)
   const updating = useUpdate(running)
@@ -385,14 +394,42 @@ export const App = ({
     )
   }
 
-  if (screen.name === 'tiers') {
+  if (screen.name === 'models' && ownModels) {
+    const m = viewedModels
+    const { provider } = screen
+    return (
+      <Page
+        install={install}
+        wide
+        head={head(t('tiers.providerTitle', { provider: PROVIDERS[provider].label }))}
+      >
+        {banner}
+        {m.record && roles.inUse.picks ? (
+          <ProviderModelsScreen
+            provider={provider}
+            picks={roles.inUse.picks}
+            fallbacks={roles.inUse.fallbacks}
+            listings={all.listings}
+            choices={choices}
+            onChoice={setRoleModel}
+            onRoles={() => open({ name: 'tiers', provider })}
+            onContinue={leave}
+          />
+        ) : (
+          <Splash />
+        )}
+      </Page>
+    )
+  }
+
+  if (screen.name === 'tiers' || screen.name === 'models') {
     const m = viewedModels
     return (
       <Page install={install} wide head={head(t('tiers.title'))}>
         {banner}
-        {m.record && roles.inUse.picks ? (
+        {m.record && viewed && roles.inUse.picks ? (
           <TiersScreen
-            provider={screen.provider}
+            provider={viewed}
             connected={connected}
             picks={roles.inUse.picks}
             fallbacks={roles.inUse.fallbacks}
@@ -434,7 +471,8 @@ export const App = ({
           install={install}
           onUse={setChatProvider}
           onConnect={(id) => open({ name: 'connect', provider: id })}
-          onModels={(id) => open({ name: 'tiers', provider: id })}
+          onRoles={() => operator && open({ name: 'tiers', provider: operator })}
+          onModels={(id) => open({ name: 'models', provider: id })}
           onRecheck={connections.recheck}
           onRemove={connections.remove}
           onDeleteEverything={deleteEverything}

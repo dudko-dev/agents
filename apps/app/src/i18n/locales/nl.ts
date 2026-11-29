@@ -52,9 +52,13 @@ const nl: Catalog = {
   'err.run':
     'Het antwoord kon niet worden afgemaakt. Probeer het opnieuw; gebeurt het vaker, controleer dan de aanbieder en zijn modellen bij Instellingen.',
   'tiers.title': 'Modellen',
+  'tiers.providerTitle': 'Modellen van {provider}',
   'tiers.lead': 'Voor je gekozen uit het aanbod van {provider}. Je kunt ze allemaal wijzigen.',
   'tiers.leadAll':
     'Voor je gekozen uit het aanbod van je aanbieders. Elke rol kan elk model van elk van hen zijn.',
+  'tiers.providerLead':
+    'Het model dat {provider} elke rol geeft. Kies een van zijn modellen om het voor die rol te gebruiken.',
+  'tiers.allRoles': 'Rollen over alle aanbieders',
   'tiers.smart': 'Slim',
   'tiers.smartHint': 'Plant het werk en schrijft het antwoord.',
   'tiers.medium': 'Gebalanceerd',
@@ -68,7 +72,10 @@ const nl: Catalog = {
   'tiers.fallback':
     'Je keuze, {model} ({provider}), is nu niet beschikbaar, dus voor deze rol geldt ‘Automatisch’.',
   'tiers.inUse': 'In gebruik',
+  'tiers.inUseHere': 'In gebruik',
+  'tiers.inUseElsewhere': 'In gebruik: {model} · {provider}',
   'tiers.auto': 'Automatisch',
+  'tiers.chooseHere': 'Kies een model…',
   'tiers.window': '{tokens} tokens context',
   'tiers.count': { one: '{count} geschikt model', other: '{count} geschikte modellen' },
   'tiers.reused':

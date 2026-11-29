@@ -52,9 +52,13 @@ const it: Catalog = {
   'err.run':
     'Non è stato possibile completare la risposta. Riprova; se succede ancora, controlla il fornitore e i suoi modelli nelle impostazioni.',
   'tiers.title': 'Modelli',
+  'tiers.providerTitle': 'Modelli di {provider}',
   'tiers.lead': 'Scelti per te tra quelli offerti da {provider}. Puoi cambiarli uno per uno.',
   'tiers.leadAll':
     'Scelti per te tra quelli offerti dai tuoi fornitori. Ogni ruolo può essere svolto da qualsiasi modello di uno qualsiasi di loro.',
+  'tiers.providerLead':
+    'Il modello che {provider} assegna a ogni ruolo. Scegli uno dei suoi modelli per usarlo in quel ruolo.',
+  'tiers.allRoles': 'Ruoli tra tutti i fornitori',
   'tiers.smart': 'Intelligente',
   'tiers.smartHint': 'Pianifica il lavoro e scrive la risposta.',
   'tiers.medium': 'Bilanciato',
@@ -68,7 +72,10 @@ const it: Catalog = {
   'tiers.fallback':
     'La tua scelta, {model} ({provider}), ora non è disponibile, quindi per questo ruolo si usa «Auto».',
   'tiers.inUse': 'In uso',
+  'tiers.inUseHere': 'In uso',
+  'tiers.inUseElsewhere': 'In uso: {model} · {provider}',
   'tiers.auto': 'Automatico',
+  'tiers.chooseHere': 'Scegli un modello…',
   'tiers.window': '{tokens} token di contesto',
   'tiers.count': {
     one: '{count} modello adatto',

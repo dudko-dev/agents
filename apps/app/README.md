@@ -286,8 +286,8 @@ left the listing, or whose provider was disconnected, falls back to Auto.
 Every role - Smart (plans and writes the answer), Balanced (does the steps), Fast (light steps) -
 can be any model of any connected provider:
 
-- **Your choice per role** (Settings → Models → Models): each role's list has Auto, then every
-  connected provider's models in a group of its own. Kept as `{ provider, id }`
+- **Your choice per role** (Settings → Models, the "In use" card's Models): each role's list has
+  Auto, then every connected provider's models in a group of its own. Kept as `{ provider, id }`
   (`settings.roleModels`, settings version 4; before it the choices were ids of the chat
   provider's own list, and are read as the chat provider's until the first change). A choice
   whose provider was disconnected, or whose model left the list, falls back to Auto for that
@@ -301,6 +301,15 @@ can be any model of any connected provider:
   cheapest capable.
 - Models and Settings → Models show which provider each role runs on; so does the menu's Auto row
   ("Google AI: Gemini 3.1 Pro · DeepSeek: DeepSeek-V4.1-Flash").
+- **One provider's models** (its card's Models, in Settings → Models or → Providers, with two or
+  more providers): what THAT provider gives each role - the model in use when the role runs on it,
+  else its own pick - and a list of its models only. Choosing one makes it the role's model (the
+  same choice as above); "Automatic" clears the role's choice. A role that runs on another
+  provider's model - your choice, or Auto across providers - says which ("In use: Claude Opus 5.5
+  · Anthropic"), and its list shows none of this provider's models as in use. "Auto across
+  providers" is a switch for all roles, so it is on the roles screen, one button away. With one
+  provider connected the two screens are one. After a key is connected the app opens the roles:
+  with a second provider "Auto across providers" turns on, so that is where what changed shows.
 - **Every call goes straight to its own provider with its own key.** Each model is built with its
   provider's credential, decrypted for that build and not kept (`agent/build.ts`); a provider's
   key is never sent to another (`tests/helpers.test.ts`, and `e2e/mix-providers.spec.ts` reads

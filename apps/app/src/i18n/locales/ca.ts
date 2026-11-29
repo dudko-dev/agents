@@ -54,9 +54,13 @@ const ca: Catalog = {
   'err.run':
     'No s’ha pogut acabar la resposta. Torna-ho a provar; si continua passant, revisa el proveïdor i els seus models a la configuració.',
   'tiers.title': 'Models',
+  'tiers.providerTitle': 'Models de {provider}',
   'tiers.lead': 'Triats per a tu entre el que ofereix {provider}. Pots canviar-ne qualsevol.',
   'tiers.leadAll':
     'Triats per a tu entre el que ofereixen els teus proveïdors. Cada paper pot ser qualsevol model de qualsevol d’ells.',
+  'tiers.providerLead':
+    'El model que {provider} dona a cada paper. Tria un dels seus models per fer-lo servir en aquest paper.',
+  'tiers.allRoles': 'Papers de tots els proveïdors',
   'tiers.smart': 'Intel·ligent',
   'tiers.smartHint': 'Planifica la feina i escriu la resposta.',
   'tiers.medium': 'Equilibrat',
@@ -70,7 +74,10 @@ const ca: Catalog = {
   'tiers.fallback':
     'La teva tria, {model} ({provider}), ara no està disponible, així que aquest paper fa servir «Automàtic».',
   'tiers.inUse': 'En ús',
+  'tiers.inUseHere': 'En ús',
+  'tiers.inUseElsewhere': 'En ús: {model} · {provider}',
   'tiers.auto': 'Automàtic',
+  'tiers.chooseHere': 'Tria un model…',
   'tiers.window': '{tokens} tokens de context',
   'tiers.count': {
     one: '{count} model adequat',

@@ -69,9 +69,13 @@ export const en = {
 
   // ── models (tiers) ──
   'tiers.title': 'Models',
+  'tiers.providerTitle': '{provider} models',
   'tiers.lead': 'Picked for you from what {provider} offers. You can change each one.',
   'tiers.leadAll':
     'Picked for you from what your providers offer. Each role can be any model of any of them.',
+  'tiers.providerLead':
+    'The model {provider} gives each role. Choose one of its models to use it for that role.',
+  'tiers.allRoles': 'Roles across all providers',
   'tiers.smart': 'Smart',
   'tiers.smartHint': 'Plans the work and writes the answer.',
   'tiers.medium': 'Balanced',
@@ -85,7 +89,10 @@ export const en = {
   'tiers.fallback':
     'Your choice, {model} ({provider}), is not available now, so Auto is used for this role.',
   'tiers.inUse': 'In use',
+  'tiers.inUseHere': 'In use',
+  'tiers.inUseElsewhere': 'In use: {model} · {provider}',
   'tiers.auto': 'Automatic',
+  'tiers.chooseHere': 'Choose a model…',
   'tiers.window': '{tokens} tokens of context',
   'tiers.count': { one: '{count} suitable model', other: '{count} suitable models' },
   'tiers.reused':
