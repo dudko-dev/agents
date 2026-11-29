@@ -256,6 +256,9 @@ const es: Catalog = {
     'Quita de este navegador tus claves, chats, listas de modelos y ajustes, y la copia sin conexión de la aplicación. Los proveedores no guardan nada de ello.',
   'set.deleteAllConfirm':
     '¿Borrar tus claves, chats, listas de modelos y ajustes de este dispositivo? No se puede deshacer.',
+  'legal.note': 'Gratuito y de código abierto, se ofrece tal cual, sin garantía.',
+  'legal.terms': 'Condiciones de uso',
+  'legal.support': 'Apoyar el proyecto',
   'set.deleteAllGo': 'Borrar todo',
   'bk.backUpFirst': 'Hacer antes una copia',
   'bk.title': 'Copia de seguridad',

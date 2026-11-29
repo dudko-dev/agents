@@ -140,6 +140,12 @@ its own.
   were read (`ChatRoute`). Helpers get none of it (`tests/memory.test.ts` scans the helper's
   tools). The card is the React package's `MemoryCard`, drawn by `renderToolCard`. Guards:
   `tests/memory.test.ts` (+ mutation checks), `e2e/memory.spec.ts`.
+- **What the app is, and its terms.** `ui/Onboarding.tsx`'s `LegalLinks`: one line (`legal.note`:
+  free, open source, as is, no warranty) and two links - the site's `/terms/` (`TERMS_URL`) and
+  the site's `/support/` (`SUPPORT_URL`: every way to give), each in a tab of its own, 40 px targets - at the
+  bottom of the start screen (before any key) and in Settings → App and data. `e2e/legal.spec.ts`
+  (`LEGAL_RENDERS=<dir>` writes renders). The terms themselves are the site's
+  (`apps/site/src/pages/terms.astro`).
 - **Every string through the catalog.** `src/i18n/en.ts` is the source (`MessageKey`); 32 more
   locales are lazily loaded chunks. A new key goes into every catalog in the same change
   (`tests/i18n.test.ts` fails on a missing key, a placeholder mismatch or a missing plural form).
@@ -393,9 +399,10 @@ its own.
   inside the folder, `parseRecords` + `checkServerUrl` + `serverNameOf`, `workspacePath`
   exactly; every file unpacked once and checked; `checkKeys` after decryption), `restore`
   (`restoreBackup` into a `RestoreTarget`: chats merged by id - the later `updatedAt` stays, the
-  memory rebuilt from the transcript -, files `place`d, skills replaced only when asked, a
-  server already listed (its URL) kept, a connected provider's key kept; all or nothing per part,
-  a failed write undone), `app-io` (the app's stores as source and target: credentials through
+  memory rebuilt from the transcript - its answers without the core's `[done: …]` record of what
+  each turn did, so the turns after a restore start from what was said -, files `place`d, skills
+  replaced only when asked, a server already listed (its URL) kept, a connected provider's key
+  kept; all or nothing per part, a failed write undone), `app-io` (the app's stores as source and target: credentials through
   `saveCredential`, header values to the vault by `mcpHeadersRef` - never Web Storage, React
   state or a log; `last-backup` in `localStorage`, a time only). OAuth sign-ins are NOT backed up
   (a refresh token of a third party in a travelling file; signing in again is one click). UI:

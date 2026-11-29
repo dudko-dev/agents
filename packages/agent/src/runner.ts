@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { createActionRecorder, type IActionRecorder } from './action-record.ts'
 import { compactionMaxTokens } from './call-options.ts'
 import {
   compactHistory,
@@ -351,6 +352,9 @@ export const runAgentLoop = async (
   // A refusal throws here: nothing ran, nothing was written.
   const held = ctx.lease ? await holdRunLease(ctx.lease, runId) : undefined
   let warnOutside = (message: string): void => ctx.emit({ type: 'log', level: 'warn', message })
+  // What the turn DID, read from its own events as they are dispatched (and, resuming, from the
+  // calls of the steps already done): the result carries it - and so does what a run throws.
+  let actions: IActionRecorder | undefined
   try {
     // A caller's id for a fresh run: read under the lease, before anything is written.
     if (options.runId !== undefined) {
@@ -358,10 +362,14 @@ export const runAgentLoop = async (
     }
     const resumed = await resolveResume(ctx, options)
     const attempt = resumed ? resumeAttemptOf(resumed) : 1
+    const recorder = createActionRecorder()
+    for (const done of resumed?.trace ?? []) for (const call of done.toolCalls) recorder.add(call)
+    actions = recorder
     // Every event of the run, numbered: (attempt, seq) is their total order across crashes.
     let seq = 0
     const onEvent = options.onEvent ?? (() => {})
     const dispatch = (event: AgentEvent): void => {
+      recorder.observe(event)
       const tagged: AgentEvent = { ...event, runId, seq: ++seq, attempt }
       try {
         onEvent(tagged)
@@ -447,6 +455,10 @@ export const runAgentLoop = async (
               if (port) {
                 result.undelivered = port.detach()
               }
+              const record = recorder.record()
+              if (record) {
+                result.actionRecord = record
+              }
               span.setAttribute(ATTR.ITERATIONS, result.iterations)
               span.setAttribute(ATTR.USAGE_TOTAL_TOKENS, result.usage.totalTokens)
               span.setAttribute(ATTR.USAGE_INPUT_TOKENS, result.usage.inputTokens)
@@ -475,12 +487,29 @@ export const runAgentLoop = async (
     return result
   } catch (err) {
     // Whatever the abort looked like on its way out, a lost lease is what ended the run.
-    if (held?.lost) {
-      throw held.lost
-    }
-    throw err
+    const thrown = held?.lost ?? err
+    // A run that throws (a stop, a failure) cannot return its result: what it did before it
+    // ended goes with the error, for a host that keeps the conversation (actionRecordOf).
+    carryActionRecord(thrown, actions?.record())
+    throw thrown
   } finally {
     await held?.release(warnOutside)
+  }
+}
+
+// `actionRecord` on a thrown error: an own property, not enumerable (a log of the error is as it was).
+const carryActionRecord = (err: unknown, record: string | undefined): void => {
+  if (!record || typeof err !== 'object' || err === null) {
+    return
+  }
+  try {
+    Object.defineProperty(err, 'actionRecord', {
+      value: record,
+      enumerable: false,
+      configurable: true,
+    })
+  } catch {
+    // A frozen error: the record is lost with it, the error goes on as it was.
   }
 }
 

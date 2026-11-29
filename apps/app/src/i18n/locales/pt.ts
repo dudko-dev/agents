@@ -254,6 +254,9 @@ const pt: Catalog = {
     'Remove deste navegador as suas chaves, conversas, listas de modelos e definições, e a cópia offline da aplicação. Os fornecedores não guardam nada disso.',
   'set.deleteAllConfirm':
     'Apagar as suas chaves, conversas, listas de modelos e definições deste dispositivo? Não é possível anular.',
+  'legal.note': 'Gratuito e de código aberto, disponibilizado tal como está, sem garantia.',
+  'legal.terms': 'Termos de utilização',
+  'legal.support': 'Apoiar o projeto',
   'set.deleteAllGo': 'Apagar tudo',
   'bk.backUpFirst': 'Fazer primeiro uma cópia',
   'bk.title': 'Cópia de segurança',

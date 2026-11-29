@@ -242,6 +242,9 @@ const da: Catalog = {
     'Fjerner dine nøgler, chats, modellister og indstillinger fra denne browser samt appens offlinekopi. Udbyderne gemmer intet af det.',
   'set.deleteAllConfirm':
     'Slet dine nøgler, chats, modellister og indstillinger fra denne enhed? Det kan ikke fortrydes.',
+  'legal.note': 'Gratis og open source, leveres som den er, uden garanti.',
+  'legal.terms': 'Vilkår for brug',
+  'legal.support': 'Støt projektet',
   'set.deleteAllGo': 'Slet alt',
   'bk.backUpFirst': 'Tag en sikkerhedskopi først',
   'bk.title': 'Sikkerhedskopi',

@@ -253,6 +253,9 @@ const hr: Catalog = {
     'Uklanja iz ovog preglednika vaše ključeve, razgovore, popise modela i postavke te izvanmrežnu kopiju aplikacije. Pružatelji ništa od toga ne čuvaju.',
   'set.deleteAllConfirm':
     'Izbrisati vaše ključeve, razgovore, popise modela i postavke s ovog uređaja? To se ne može poništiti.',
+  'legal.note': 'Besplatno i otvorenog koda, pruža se takvo kakvo jest, bez jamstva.',
+  'legal.terms': 'Uvjeti korištenja',
+  'legal.support': 'Podrška projektu',
   'set.deleteAllGo': 'Izbriši sve',
   'bk.backUpFirst': 'Najprije sigurnosna kopija',
   'bk.title': 'Sigurnosna kopija',

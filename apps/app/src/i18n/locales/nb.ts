@@ -244,6 +244,9 @@ const nb: Catalog = {
     'Fjerner nøklene, chattene, modellistene og innstillingene dine fra denne nettleseren, og appens frakoblede kopi. Leverandørene lagrer ingenting av det.',
   'set.deleteAllConfirm':
     'Slette nøklene, chattene, modellistene og innstillingene dine fra denne enheten? Dette kan ikke angres.',
+  'legal.note': 'Gratis og åpen kildekode, leveres som den er, uten garanti.',
+  'legal.terms': 'Bruksvilkår',
+  'legal.support': 'Støtt prosjektet',
   'set.deleteAllGo': 'Slett alt',
   'bk.backUpFirst': 'Ta sikkerhetskopi først',
   'bk.title': 'Sikkerhetskopi',

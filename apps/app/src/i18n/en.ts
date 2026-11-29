@@ -271,6 +271,9 @@ export const en = {
     "Removes your keys, chats, model lists and settings from this browser, and the app's offline copy. Providers keep nothing of it.",
   'set.deleteAllConfirm':
     'Delete your keys, chats, model lists and settings from this device? This cannot be undone.',
+  'legal.note': 'Free and open source, provided as is, with no warranty.',
+  'legal.terms': 'Terms of use',
+  'legal.support': 'Support the project',
   'set.deleteAllGo': 'Delete everything',
   'bk.backUpFirst': 'Back up first',
   'bk.title': 'Backup',

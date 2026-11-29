@@ -12,6 +12,7 @@ import type {
   ToolApprovalMode,
 } from '../index.ts'
 import { createAgent, createRunControl, loadSkillsFromDir } from '../index.ts'
+import { actionRecordOf, neutralizeActionRecords, withActionRecord } from '../action-record.ts'
 import { isSummaryTurn, resolveCompaction } from '../compaction.ts'
 import { loadConfig, skillsDirFromEnv } from './config.ts'
 import { parseElicitationMode } from './elicit.ts'
@@ -73,6 +74,30 @@ const describeThinking = (t: ThinkingSetting | undefined): string => {
     return t
   }
   return `${t.level ?? 'medium'}${t.budgetTokens ? ` (budget ${t.budgetTokens})` : ''}`
+}
+
+/**
+ * One turn as the REPL history keeps it: the user's line, what they added while the agent worked
+ * (in the order it got it), and the assistant's answer with the runner's record of what the turn
+ * did on its last line (`withActionRecord`). A turn that ended without an answer (`ended`) is kept
+ * only when a tool ran - otherwise nothing, as before. Only the runner writes a "[done: ...]": a
+ * look-alike in the user's own text is made harmless.
+ */
+export const historyTurn = (
+  prompt: string,
+  delivered: string[],
+  answer: string,
+  record: string | undefined,
+  ended?: 'stopped' | 'failed',
+): IConversationTurn[] => {
+  if (ended && !record) {
+    return []
+  }
+  return [
+    { role: 'user', content: neutralizeActionRecords(prompt) },
+    ...delivered.map((said) => ({ role: 'user' as const, content: neutralizeActionRecords(said) })),
+    { role: 'assistant', content: withActionRecord(answer, record, ended) },
+  ]
 }
 
 // Keep the REPL history bounded: drop the oldest turns but never the
@@ -417,6 +442,10 @@ export const runRepl = async (): Promise<void> => {
     `[tools]   available=${tools.length}${tools.length ? `: ${tools.map((t) => t.name).join(', ')}` : ''}`,
   )
   const history: IConversationTurn[] = []
+  const keepTurn = (turn: IConversationTurn[]): void => {
+    history.push(...turn)
+    trimHistory(history)
+  }
 
   // Use process-level SIGINT instead of rl.on('SIGINT'): the latter only fires
   // while rl.question() is actively reading. During `await agent.run(...)`
@@ -714,25 +743,31 @@ export const runRepl = async (): Promise<void> => {
         if (result.compactedHistory) {
           history.splice(0, history.length, ...result.compactedHistory)
         }
-        history.push({ role: 'user', content: prompt })
-        // What the user added mid-run, in the order the agent got it.
-        for (const said of deliveredNow) {
-          history.push({ role: 'user', content: said })
-        }
-        history.push({ role: 'assistant', content: result.text })
-        trimHistory(history)
+        keepTurn(historyTurn(prompt, deliveredNow, result.text, result.actionRecord))
         const u = result.usage
         console.log(
           `[meta]    iterations=${result.iterations} steps=${result.trace.length} tokens=${u.totalTokens} (in=${u.inputTokens} out=${u.outputTokens}${u.reasoningTokens ? ` reasoning=${u.reasoningTokens}` : ''}${u.cachedInputTokens ? ` cached=${u.cachedInputTokens}` : ''})${describeMedia(u)} session=${agent.usage.totalTokens}`,
         )
       } catch (err) {
         endLine()
-        if ((err as { name?: string })?.name === 'AbortError') {
+        const aborted = (err as { name?: string })?.name === 'AbortError'
+        if (aborted) {
           console.log('[abort] run cancelled')
           sigIntCount = 0
         } else {
           console.error('[error]', (err as Error).message)
         }
+        // A turn that ended without an answer is kept only when a tool ran: what it did is a
+        // fact the next turns must know (the runner's record, `[done: ...]`).
+        keepTurn(
+          historyTurn(
+            prompt,
+            deliveredNow,
+            '',
+            actionRecordOf(err),
+            aborted ? 'stopped' : 'failed',
+          ),
+        )
         // A run that ends in an error cannot return `undelivered`; the control still has it.
         // After a cancel nothing is sent behind the user's back - they are shown instead.
         const left = control?.pending() ?? []

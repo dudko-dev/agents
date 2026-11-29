@@ -253,6 +253,9 @@ const it: Catalog = {
     'Rimuove da questo browser le tue chiavi, chat, elenchi di modelli e impostazioni, e la copia offline dell’app. I fornitori non ne conservano nulla.',
   'set.deleteAllConfirm':
     'Eliminare chiavi, chat, elenchi di modelli e impostazioni da questo dispositivo? Non si può annullare.',
+  'legal.note': "Gratuito e open source, fornito così com'è, senza garanzia.",
+  'legal.terms': "Condizioni d'uso",
+  'legal.support': 'Sostenere il progetto',
   'set.deleteAllGo': 'Elimina tutto',
   'bk.backUpFirst': 'Prima fai un backup',
   'bk.title': 'Backup',

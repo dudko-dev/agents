@@ -1508,6 +1508,47 @@ entry's own objects, so one connection cache and one key per database hold acros
 model. A store with a `dbName` is shared by the site's tabs: a run of a session
 holds its lock ([Several tabs](#several-tabs-broadcastchannel-and-web-locks-not-a-sharedworker)).
 
+### The action record: written by the runner, not the model
+
+Memory kept what a turn SAID: the user's text (with `[attached: …]`) and the answer. Nothing of the
+tool calls. On a phone (2026-11-29) that was enough to make the agent contradict itself: a turn had
+passed the person's photo to `generate_image` as a reference (the picture said "Reference:
+IMG_1756.png"); asked later "did you pass it or describe it?", the planner, reading only the
+answers, said "in words"; told "Ok" after "this time I passed your photo", it "corrected itself"
+and offered to do it again. An answer is a model's summary, written to please, sometimes vague -
+and once it is the only account of the past, it is the agent's belief.
+
+So the runner appends its own account, `[done: …]`, to the stored answer. Why these choices:
+
+- **The runner, from the run's events, never the model.** The `step.tool-call` / `step.tool-result`
+  pairs are what the executor saw happen; a model asked to summarise its actions would summarise
+  them the way it summarised the answer. Asking the model for a structured "actions" field would
+  also cost a call and still be its word. For the same reason a `[done:` in any text the model (or
+  anyone else) wrote is kept as `(done:`: the mark must mean "the runner wrote this".
+- **A mark on the stored answer, like `[attached: …]`, not a new message, role or field.** Every
+  `ContextStore` stores `{ role, content }`; a new field would be lost by a host's store, a new role
+  by every prompt builder. One more line at the end of the content survives any store, export or
+  host transcript, and `historyLine` already knew how to keep a trailing mark through the clip.
+- **One line, `; `-separated, `×n`, capped at 300 characters.** It sits inside every later
+  planner prompt (eight messages, each clipped to 400): it must be short enough to be kept whole and
+  dense enough to answer "did you…?". Names first (what ran, how it ended), then only what a later
+  turn asks about - paths written, what was made and from which references, which helper, whether a
+  question was answered - never results, which are long and are the model's to restate.
+- **Tool names as they are, few words of our own** (`failed`, `denied`, `unfinished`, `used` /
+  `NOT used`): a model reads `generate_image → … (reference … used)` without a legend, and the one
+  sentence (`ACTION_RECORD_NOTE`) says only what the line is and that it wins over an answer.
+- **The sentence in the user prompt, only while a record is shown.** System prompts are run-stable
+  for prompt caching, and the golden request fixtures (no history) pin them; a conversation without
+  tools gets no new words at all.
+- **A stopped or failed run records too.** It used to leave only the user's message; what it did
+  before the stop (a file written, a picture made) is exactly what the next turn must not guess at.
+- **Compaction carries the records verbatim**, after the summary: a summary is a model's text, and
+  the facts the record protects are the ones a summary loses first.
+- **The same file in both packages** (`src/memory/action-record.ts` here, `src/action-record.ts` in
+  the Node sibling, byte for byte), so the format, the cleaning and the cap cannot drift. The Node
+  sibling has no memory of its own: its result carries the record (`actionRecord`, also on a thrown
+  error) and `withActionRecord` builds the turn its host stores.
+
 ## Build & packaging
 
 **tsup** → `dist/` as ESM + CJS + `.d.ts`, six entries: `.` (core), `./mcp`
