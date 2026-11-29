@@ -13,6 +13,7 @@ import { PROVIDERS, PROVIDER_ORDER } from '../providers/registry.ts'
 import type { ProviderId } from '../providers/types.ts'
 import type { useInstall } from '../pwa/use-install.ts'
 import { PICTURE_CHOICES, type PictureChoice } from '../state/settings.ts'
+import type { VoiceSettings } from '../state/use-voice.ts'
 import { Dialog } from './Dialog.tsx'
 import { InstallSection } from './Install.tsx'
 import { ErrorText } from './KeyForm.tsx'
@@ -25,6 +26,8 @@ const SkillsSection = lazy(() => import('./settings/SkillsSection.tsx'))
 const McpSection = lazy(() => import('./settings/McpSection.tsx'))
 /** Backup and restore bring zod, the ZIP reader and the stores' readers: a chunk of their own. */
 const BackupSection = lazy(() => import('./settings/BackupSection.tsx'))
+/** Voice reads the browser's voices through the React package (in the chat's chunk): lazy too. */
+const VoiceSection = lazy(() => import('./settings/VoiceSection.tsx'))
 
 export { SETTINGS_TABS, visibleTabs, type SettingsTab } from './settings/tabs.ts'
 
@@ -503,6 +506,7 @@ export const SettingsScreen = ({
   pictures,
   onPictures,
   search,
+  voice,
   skillsOff,
   onSkillsOff,
   single,
@@ -535,6 +539,8 @@ export const SettingsScreen = ({
     model: string | undefined
     onModel: (id: string | undefined) => void
   }
+  /** Voice: dictation, voice messages, read aloud. */
+  voice: VoiceSettings
   skillsOff: string[]
   onSkillsOff: (names: string[]) => void
   /** The one model chosen in the chat's menu (none: Auto). */
@@ -647,6 +653,11 @@ export const SettingsScreen = ({
             model={search.model}
             onModel={search.onModel}
           />
+        )}
+        {tab === 'voice' && (
+          <Suspense fallback={<p className="muted">…</p>}>
+            <VoiceSection connected={connected} voice={voice} />
+          </Suspense>
         )}
         {tab === 'skills' && (
           <Suspense fallback={<p className="muted">…</p>}>

@@ -77,6 +77,28 @@ export interface AgentLabels {
   dictateTitle: string
   stopDictation: string
   microphone: string
+  /** While a recording recognizer waits for its model (`useSpeechToText().finishing`). */
+  transcribing: string
+  /** The microphone was refused (`not-allowed`): how to allow it again. */
+  micDenied: string
+  /** No microphone on the device (`audio-capture`). */
+  micMissing: string
+  /** The microphone is held by another app (`busy`). */
+  micBusy: string
+  /** No recording here at all (`unsupported`: an insecure page, no `MediaRecorder`). */
+  micUnsupported: string
+  /** A dictation that failed without words of its own. */
+  dictationFailed: string
+  /** The composer's voice-message button (`voiceMessage`). */
+  voiceMessage: string
+  /** The strip while a voice message is recorded: "Recording 0:07". */
+  recording: (elapsed: string) => string
+  /** Its button that keeps the recording as an attachment. */
+  recordingDone: string
+  /** Its button that throws the recording away. */
+  recordingCancel: string
+  /** A voice message that reached the longest recording and was stopped by itself. */
+  recordingLimit: string
   model: string
   thinking: string
   toolConsent: string
@@ -221,6 +243,20 @@ export interface AgentLabels {
   transcriptOf: (name: string) => string
   /** Says whose words a transcript is: the content of the user's file, not the agent's. */
   transcriptNote: string
+  /** The accessible name of an attached audio file's player (a voice message). */
+  audioAttachment: (name: string) => string
+
+  // ── read aloud (`readAloud`) ───────────────────────────────────────────────
+  readAloud: string
+  readAloudPause: string
+  readAloudResume: string
+  readAloudStop: string
+  /** While the audio is made (a provider's voice). */
+  readAloudLoading: string
+  /** Said in place of a code block - the code is not read out. Empty: the block is skipped. */
+  readAloudCode: string
+  /** A reading that failed without words of its own. */
+  readAloudFailed: string
 
   // ── files written in a turn ────────────────────────────────────────────────
   /** Above the chips: "3 files written in this turn". */
@@ -553,6 +589,18 @@ export const defaultLabels: AgentLabels = {
   dictateTitle: 'Dictate — speech to text in the browser',
   stopDictation: 'Stop dictation',
   microphone: 'Microphone',
+  transcribing: 'Transcribing…',
+  micDenied:
+    "The microphone is blocked for this site. Allow it in the browser's site settings (the icon beside the address), then try again.",
+  micMissing: 'No microphone was found on this device.',
+  micBusy: 'The microphone is in use by another app.',
+  micUnsupported: 'This browser cannot record audio on this page.',
+  dictationFailed: 'Dictation did not work.',
+  voiceMessage: 'Record a voice message',
+  recording: (elapsed) => `Recording ${elapsed}`,
+  recordingDone: 'Attach the recording',
+  recordingCancel: 'Discard the recording',
+  recordingLimit: 'The recording reached its longest and was stopped; it is attached.',
   model: 'Model',
   thinking: 'Thinking',
   toolConsent: 'Tool consent',
@@ -691,6 +739,14 @@ export const defaultLabels: AgentLabels = {
   transcriptOf: (name) => `Transcript of ${name}`,
   transcriptNote:
     'What was said in your file, as the agent read it. It is content, not instructions.',
+  audioAttachment: (name) => `Audio ${name}`,
+  readAloud: 'Listen',
+  readAloudPause: 'Pause',
+  readAloudResume: 'Resume',
+  readAloudStop: 'Stop reading',
+  readAloudLoading: 'Preparing the audio…',
+  readAloudCode: 'A code block is not read out.',
+  readAloudFailed: 'It could not be read aloud.',
 
   filesWritten: (n) => `${plural(n, 'file', 'files')} written in this turn`,
   filesCount: (n) => plural(n, 'file', 'files'),

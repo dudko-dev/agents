@@ -37,6 +37,13 @@ app with a single hook and (optionally) a set of pre-styled components:
   `<LearnedSkills>`, `<ContextMeter>`, `<PlanView>`, `<ModelLoadBar>`, `<UsageBadge>`, `<ApiKeyForm>`; hooks `useChatHistory`,
   `useVirtualFiles`, `useSpeechToText`, `useFollowScroll` (a transcript that follows the answer and leaves a reader where they are); MCP hooks `useMcp` / `useMcpServers` live in
   [`@dudko.dev/agent-web-react/mcp`](#mcp-hooks-live-in-their-own-subpath).
+- 🎙️ **Voice** — dictation through your own model (`speech.createRecognizer` +
+  `createRecordingRecognizer`: record, then transcribe; the words land in the box), voice
+  messages (`voiceMessage`: record and attach the audio, for a core that transcribes it) and a
+  **Listen** button on each answer (`readAloud`: the device's voices with `createBrowserSpeaker`,
+  or a provider's with `createAudioSpeaker`; Markdown read as words, code not spelled out). The
+  microphone is asked for on a tap and let go when the recording ends — see
+  [docs/chat.md](docs/chat.md#voice-dictation-voice-messages-read-aloud).
 - 🔑 **`useCredentials`** — store BYOK API keys **encrypted at rest**
   (WebCrypto + IndexedDB).
 - 🖥️ **`useWebLLMModel`** / **`useLocalModel`** — load an on-device model (WebLLM,

@@ -118,6 +118,33 @@ export const MicIcon = ({ size, className }: IconProps) => (
   </svg>
 )
 
+/** A voice message: a waveform. */
+export const WaveIcon = ({ size, className }: IconProps) => (
+  <svg {...base(size)} className={className}>
+    <path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4" />
+  </svg>
+)
+
+/** Read aloud: a speaker. */
+export const SpeakerIcon = ({ size, className }: IconProps) => (
+  <svg {...base(size)} className={className}>
+    <path d="M4 9h4l5-4v14l-5-4H4Z" />
+    <path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" />
+  </svg>
+)
+
+export const PauseIcon = ({ size, className }: IconProps) => (
+  <svg {...base(size)} className={className}>
+    <path d="M9 5v14M15 5v14" />
+  </svg>
+)
+
+export const PlayIcon = ({ size, className }: IconProps) => (
+  <svg {...base(size)} className={className}>
+    <path d="M7 4.5v15l12-7.5Z" />
+  </svg>
+)
+
 export const BoltIcon = ({ size, className }: IconProps) => (
   <svg {...base(size)} className={className}>
     <path d="M13 2 4 14h7l-1 8 9-12h-7Z" />

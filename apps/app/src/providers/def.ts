@@ -1,5 +1,10 @@
 import type { LanguageModel } from 'ai'
-import type { MediaImageModel } from '@dudko.dev/agent-web'
+import type {
+  MediaImageModel,
+  MediaSpeechModel,
+  MediaTranscriptionModel,
+} from '@dudko.dev/agent-web'
+import type { MessageKey } from '../i18n/en.ts'
 import type { Classified } from '../models/families.ts'
 import { ProviderError, type ProviderErrorCode } from './errors.ts'
 import type { Fetch } from './http.ts'
@@ -67,7 +72,40 @@ export interface ProviderDef {
    * provider does not search here (DeepSeek has no web search).
    */
   search?: ProviderSearch
-  // Later phases add their factories here (speech, transcription, embeddings).
+  /**
+   * Speech to text (dictation, voice messages), for a provider whose AI SDK package has a
+   * transcription model and whose endpoint answers a browser (with `capabilities.transcription`).
+   */
+  transcription?: ProviderTranscription
+  /** Text to speech (read aloud with the provider's voice), likewise (`capabilities.speech`). */
+  speech?: ProviderSpeech
+  // Later phases add their factories here (embeddings).
+}
+
+/** A provider's speech-to-text models: which of its listing, the default, the model. */
+export interface ProviderTranscription {
+  /** Whether a listed model transcribes (from its docs, dated in the module). */
+  is: (model: ModelInfo) => boolean
+  /** How good a default a model is, as numbers compared left to right (higher first). */
+  rank: (model: ModelInfo) => number[]
+  /** The AI SDK transcription model of an id (a lazy chunk), its calls through `providerFetch`. */
+  build: (modelId: string, credential: Credential) => Promise<MediaTranscriptionModel>
+  /** What it costs, in Settings (a dated sentence of the catalog). */
+  cost: MessageKey
+}
+
+/** A provider's text-to-speech models and voices. */
+export interface ProviderSpeech {
+  is: (model: ModelInfo) => boolean
+  rank: (model: ModelInfo) => number[]
+  /** The AI SDK speech model of an id (a lazy chunk), its calls through `providerFetch`. */
+  build: (modelId: string, credential: Credential) => Promise<MediaSpeechModel>
+  /** The provider's built-in voices (their ids, as its API takes them), and the default. */
+  voices: readonly string[]
+  defaultVoice: string
+  /** The format asked for: one an `<audio>` element plays (`mp3`; Gemini's is WAV). */
+  format?: string
+  cost: MessageKey
 }
 
 /**

@@ -5,18 +5,23 @@ import {
   attachmentKindOf,
   attachmentRefusal,
   filterCommands,
+  formatClock,
   formatElapsed,
   menuKeyTarget,
   menuSections,
+  micProblemText,
   noticesOf,
   parseSlash,
   steerIntent,
+  voiceMessageName,
   withAttachments,
   type ComposerAttachment,
   type SlashCommand,
 } from '../composer.js'
 import type { UseAgentReturn } from '../hooks/use-agent.js'
-import { useSpeechToText } from '../hooks/use-speech-to-text.js'
+import { useSpeechToText, type SpeechRecognizerLike } from '../hooks/use-speech-to-text.js'
+import { useAudioRecorder } from '../hooks/use-audio-recorder.js'
+import { audioExtensionOf, type RecordedAudio } from '../voice/record.js'
 import { downscaleImage } from '../image-resize.js'
 import { useLabels, type AgentLabels, type AgentLabelsOverride } from '../labels.js'
 import type { ChatAttachment } from '../types.js'
@@ -24,6 +29,7 @@ import {
   AlertIcon,
   BoltIcon,
   BotIcon,
+  CheckIcon,
   ClockIcon,
   EyeIcon,
   FileIcon,
@@ -34,6 +40,7 @@ import {
   SlashIcon,
   SpinnerIcon,
   StopIcon,
+  WaveIcon,
   XIcon,
 } from './icons.js'
 
@@ -127,8 +134,19 @@ export interface AgentComposerProps {
    * its own panel).
    */
   dropZone?: 'self' | 'window' | RefObject<HTMLElement | null>
-  /** Speech-to-text mic — the browser's Web Speech API (default: on when supported). */
-  speech?: boolean | { lang?: string }
+  /**
+   * Speech-to-text mic (default: on when supported): the browser's Web Speech API, or your own
+   * recognizer - `createRecognizer` (keep it stable), e.g. `createRecordingRecognizer` with a
+   * provider's transcription model: it records, and the words land in the box when the model has
+   * answered. The microphone is asked for only when the mic is tapped.
+   */
+  speech?: boolean | { lang?: string; createRecognizer?: () => SpeechRecognizerLike }
+  /**
+   * A voice-message button beside "+" (default false): tap to record, then attach the recording
+   * (or discard it); it is sent as an audio attachment - for an agent whose core transcribes audio
+   * (`media.transcriptionModel`). Needs `attachments`. `maxMs`: the longest (default 5 min).
+   */
+  voiceMessage?: boolean | { maxMs?: number }
   /** Run timer chip (default true). */
   showTimer?: boolean
   /** Running-subagents chip (default true). */
@@ -321,6 +339,7 @@ export const AgentComposer = ({
   files: vfs,
   dropZone = 'self',
   speech = true,
+  voiceMessage = false,
   showTimer = true,
   showAgents = true,
   showApprovalMode = true,
@@ -389,9 +408,18 @@ export const AgentComposer = ({
   // ── speech-to-text ──────────────────────────────────────────────────────────
   const stt = useSpeechToText({
     lang: typeof speech === 'object' ? speech.lang : undefined,
+    createRecognizer: typeof speech === 'object' ? speech.createRecognizer : undefined,
     onFinal: (heard) => setText((t) => (t.trim() ? `${t.trimEnd()} ${heard}` : heard)),
   })
   const showMic = speech !== false && stt.supported
+
+  // ── voice message ───────────────────────────────────────────────────────────
+  const recorder = useAudioRecorder({
+    maxMs: typeof voiceMessage === 'object' ? voiceMessage.maxMs : undefined,
+  })
+  const showVoice = voiceMessage !== false && attachments !== false && recorder.supported
+  const recordingOn = recorder.state !== 'idle'
+  const [voiceNote, setVoiceNote] = useState<string | undefined>()
 
   // ── run timer ───────────────────────────────────────────────────────────────
   const [startedAt, setStartedAt] = useState<number | undefined>()
@@ -599,6 +627,37 @@ export const AgentComposer = ({
     if (added.length) setPending((cur) => [...cur, ...added])
     if (fileRef.current) fileRef.current.value = ''
   }
+
+  // A recording becomes an attachment like a file of "+", typed as what it is (no converter, no
+  // refusal: the host turned voice messages on for an agent that transcribes them).
+  const addRecording = async (audio: RecordedAudio) => {
+    if (audio.blob.size === 0) return
+    if (audio.blob.size > maxBytes) {
+      setAttachError(L.tooLarge(L.voiceMessage, Math.round(maxBytes / 1024 / 1024)))
+      return
+    }
+    const name = voiceMessageName(new Date(), audioExtensionOf(audio.mediaType))
+    const id = `att-${(attachSeq += 1)}`
+    const dataUrl = await readDataUrl(audio.blob)
+    setPending((cur) => [
+      ...cur,
+      { id, name, kind: 'file', mediaType: audio.mediaType, dataUrl, bytes: audio.blob.size },
+    ])
+  }
+  const finishRecording = async () => {
+    const audio = await recorder.stop()
+    if (audio) await addRecording(audio)
+    inputRef.current?.focus()
+  }
+  // The longest recording was reached: it stopped by itself and is kept.
+  const limited = recorder.limited
+  useEffect(() => {
+    if (!limited) return
+    recorder.clear()
+    setVoiceNote(L.recordingLimit)
+    void addRecording(limited)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [limited])
 
   const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
     if (attachments === false) return
@@ -808,11 +867,23 @@ export const AgentComposer = ({
         ...(stt.error
           ? [
               {
-                id: `stt:${stt.error}`,
+                id: `stt:${stt.error}:${stt.errorMessage ?? ''}`,
                 tone: 'warn' as const,
-                text: `${L.microphone}: ${stt.error}`,
+                text: micProblemText(stt.error, stt.errorMessage, L),
               },
             ]
+          : []),
+        ...(recorder.error
+          ? [
+              {
+                id: `rec:${recorder.error}`,
+                tone: 'warn' as const,
+                text: micProblemText(recorder.error, undefined, L),
+              },
+            ]
+          : []),
+        ...(voiceNote
+          ? [{ id: `voice:${voiceNote}`, tone: 'info' as const, text: voiceNote }]
           : []),
       ].filter((n) => !dismissed.has(n.id))
     : []
@@ -822,7 +893,7 @@ export const AgentComposer = ({
   const thinkingLabel = thinking
     ? (thinkingOptions.find((o) => o.id === thinking.value)?.label ?? thinking.value)
     : undefined
-  const canSend = ready && (text.trim().length > 0 || pending.length > 0)
+  const canSend = ready && !recordingOn && (text.trim().length > 0 || pending.length > 0)
   const canSteer = busy && steering && text.trim().length > 0
   const queuedStrip =
     showQueued && (agent.queued.length > 0 || agent.undelivered.length > 0) ? (
@@ -888,6 +959,8 @@ export const AgentComposer = ({
                 onClick={() => {
                   setDismissed((d) => new Set(d).add(n.id))
                   if (n.id.startsWith('attach:')) setAttachError(undefined)
+                  if (n.id.startsWith('rec:')) recorder.clear()
+                  if (n.id.startsWith('voice:')) setVoiceNote(undefined)
                 }}
               >
                 <XIcon size={14} />
@@ -932,6 +1005,8 @@ export const AgentComposer = ({
               <span key={a.id} className="awr-chip awr-file" title={a.note ?? a.mediaType}>
                 {a.kind === 'image' && a.dataUrl ? (
                   <img className="awr-file__thumb" src={a.dataUrl} alt={a.name} />
+                ) : a.mediaType.startsWith('audio/') ? (
+                  <WaveIcon size={14} />
                 ) : (
                   <FileIcon size={14} />
                 )}
@@ -950,6 +1025,34 @@ export const AgentComposer = ({
         </div>
       )}
 
+      {showVoice && recordingOn && (
+        <div className="awr-recording" role="status" aria-live="polite">
+          <span className="awr-recording__dot" aria-hidden="true" />
+          <span className="awr-recording__time">
+            {L.recording(formatClock(recorder.elapsedMs))}
+          </span>
+          <button
+            type="button"
+            className="awr-iconbtn"
+            aria-label={L.recordingCancel}
+            title={L.recordingCancel}
+            onClick={recorder.cancel}
+          >
+            <XIcon size={16} />
+          </button>
+          <button
+            type="button"
+            className="awr-iconbtn awr-recording__done"
+            aria-label={L.recordingDone}
+            title={L.recordingDone}
+            onClick={() => void finishRecording()}
+            disabled={recorder.state !== 'recording'}
+          >
+            <CheckIcon size={16} />
+          </button>
+        </div>
+      )}
+
       <div className="awr-composer2__inputrow">
         <textarea
           ref={inputRef}
@@ -959,11 +1062,13 @@ export const AgentComposer = ({
           onKeyDown={onKeyDown}
           onPaste={onPaste}
           placeholder={
-            stt.listening
-              ? L.listening
-              : busy && steering
-                ? L.placeholderBusy
-                : (placeholder ?? L.placeholder)
+            stt.finishing
+              ? L.transcribing
+              : stt.listening
+                ? L.listening
+                : busy && steering
+                  ? L.placeholderBusy
+                  : (placeholder ?? L.placeholder)
           }
           disabled={disabled}
           rows={2}
@@ -972,17 +1077,23 @@ export const AgentComposer = ({
         {showMic && (
           <button
             type="button"
-            className={`awr-iconbtn awr-mic${stt.listening ? ' is-on' : ''}`}
+            className={`awr-iconbtn awr-mic${stt.listening ? ' is-on' : ''}${stt.finishing ? ' is-busy' : ''}`}
             aria-label={stt.listening ? L.stopDictation : L.dictate}
+            aria-pressed={stt.listening}
             title={stt.listening ? L.stopDictation : L.dictateTitle}
             onClick={stt.toggle}
-            disabled={disabled}
+            disabled={disabled || recordingOn || stt.finishing}
           >
-            <MicIcon size={18} />
+            {stt.finishing ? <SpinnerIcon size={18} /> : <MicIcon size={18} />}
           </button>
         )}
       </div>
       {stt.listening && stt.interim && <div className="awr-composer2__interim">{stt.interim}</div>}
+      {stt.finishing && (
+        <div className="awr-composer2__interim" role="status">
+          {L.transcribing}
+        </div>
+      )}
 
       <div className="awr-toolbar">
         {attachments !== false && (
@@ -997,6 +1108,22 @@ export const AgentComposer = ({
             >
               <PlusIcon size={18} />
             </button>
+            {showVoice && (
+              <button
+                type="button"
+                className={`awr-iconbtn awr-voicebtn${recordingOn ? ' is-on' : ''}`}
+                aria-label={L.voiceMessage}
+                title={L.voiceMessage}
+                aria-pressed={recordingOn}
+                onClick={() => {
+                  setVoiceNote(undefined)
+                  void recorder.start()
+                }}
+                disabled={disabled || recordingOn || stt.listening}
+              >
+                <WaveIcon size={18} />
+              </button>
+            )}
             <input
               ref={fileRef}
               type="file"

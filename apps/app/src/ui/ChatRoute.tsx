@@ -4,6 +4,7 @@ import type { ToolApprovalMode } from '@dudko.dev/agent-web'
 import { ChatHistoryStore, useChatHistory } from '@dudko.dev/agent-web-react'
 import { useAppAgent, type ImageChoice } from '../agent/use-app-agent.ts'
 import type { SearchChoice } from '../agent/search.ts'
+import type { ChatVoice } from '../state/use-voice.ts'
 import { useUnavailableRun } from '../agent/use-unavailable.ts'
 import { LOCALE_META } from '../i18n/meta.ts'
 import { useI18n } from '../i18n/react.tsx'
@@ -53,6 +54,8 @@ export default function ChatRoute(props: {
   pictures: PictureChoice
   /** Who searches the web and with which model (Settings: Web search), or undefined: search off. */
   search: SearchChoice | undefined
+  /** Dictation, voice messages and read aloud as Settings: Voice has them. */
+  voice: ChatVoice
   /** The skills switched off in Settings, by name. */
   skillsOff: string[]
   approvalMode: ToolApprovalMode
@@ -90,6 +93,7 @@ export default function ChatRoute(props: {
       picks: props.picks,
       listings: props.listings,
       image: props.image,
+      transcription: props.voice.voiceMessages,
       search: props.search,
       skills,
       mcp,
@@ -155,6 +159,7 @@ export default function ChatRoute(props: {
     <div className="app">
       {props.banner}
       <ChatScreen
+        voice={props.voice}
         agent={agent}
         files={files}
         chats={chats}

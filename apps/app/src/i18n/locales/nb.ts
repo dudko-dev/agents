@@ -162,6 +162,49 @@ const nb: Catalog = {
     'Denne modellen er ikke tilgjengelig for denne nøkkelen ({status}): velg en annen modell for søk.',
   'search.disabled': 'Nettsøk er slått av for denne kontoen; administratoren kan slå det på.',
   'search.action': 'Innstillinger for nettsøk',
+  'voice.title': 'Tale',
+  'voice.lead': 'Snakk i stedet for å skrive, og lytt til svarene.',
+  'voice.stt': 'Tale til tekst',
+  'voice.sttNone':
+    'Ingen av leverandørene dine gjør tale om til tekst her (Google og OpenAI gjør det).',
+  'voice.sttModel': 'Tale-til-tekst-modell',
+  'voice.sttSends':
+    'Et opptak går til {provider} med nøkkelen din, bare når du bruker mikrofonen. Det lagres ikke på enheten med mindre du sender det som en talemelding.',
+  'voice.sttCostOpenai':
+    'OpenAI tar betalt per minutt lyd: omtrent $0.003 (gpt-4o-mini-transcribe) til $0.006 (gpt-4o-transcribe, whisper-1).',
+  'voice.sttCostGoogle':
+    'Google tar betalt for lyden som inndata-tokens til modellen (omtrent 25 i sekundet); en gratisnøkkel har en daglig grense.',
+  'voice.dictation': 'Diktering: mikrofonen i meldingsfeltet',
+  'voice.engine': 'Gjenkjennes av',
+  'voice.engineProvider': '{provider}, med nøkkelen din',
+  'voice.engineBrowser': 'Nettleserens egen taletjeneste',
+  'voice.engineBrowserNote':
+    'Med nettleserens tjeneste går stemmen din til produsenten av nettleseren – Google i Chrome, Apple i Safari – ikke til en leverandør du har koblet til.',
+  'voice.messages': 'Talemeldinger',
+  'voice.messagesNote':
+    '{provider} gjør en talemelding om til tekst før assistenten leser den; opptaket lagres sammen med filene dine.',
+  'voice.readTitle': 'Høytlesning',
+  'voice.read': 'En Lytt-knapp på hvert svar',
+  'voice.readBy': 'Leses av',
+  'voice.readDevice': 'Stemmene på denne enheten (gratis)',
+  'voice.readDeviceNote':
+    'De fleste av nettleserens stemmer ligger på enheten og virker uten nett; en nettstemme (merket) sender teksten til produsenten av nettleseren.',
+  'voice.online': 'på nett',
+  'voice.readProvider': 'En stemme fra {provider}',
+  'voice.readSends': 'Svarteksten går til {provider} med nøkkelen din hver gang du trykker Lytt.',
+  'voice.ttsModel': 'Tekst-til-tale-modell',
+  'voice.ttsCostOpenai':
+    'OpenAI tar betalt for teksten som leses: omtrent $0.015 per minutt (gpt-4o-mini-tts), $15 per million tegn (tts-1).',
+  'voice.ttsCostGoogle':
+    'Google tar betalt for talen som utdata-tokens fra modellen; en gratisnøkkel har en daglig grense.',
+  'voice.voice': 'Stemme',
+  'voice.voiceDefault': 'nettleserens standard',
+  'voice.noDeviceVoice':
+    'Denne nettleseren har ingen stemme for dette språket: svarene leses med standardstemmen.',
+  'voice.cannotRead':
+    'Denne nettleseren kan ikke lese høyt. Velg en leverandørs stemme eller en annen nettleser.',
+  'voice.failed': 'Tale til tekst virket ikke: {reason}',
+  'voice.readFailed': 'Høytlesningen virket ikke: {reason}',
   'set.title': 'Innstillinger',
   'set.back': 'Tilbake til chatten',
   'set.closeConfirm': 'Lukke uten å lagre? Det du har skrevet i skjemaet, går tapt.',
@@ -537,6 +580,33 @@ const nb: Catalog = {
   'awr.htmlTaller': 'Gjør forhåndsvisningen høyere',
   'awr.htmlShorter': 'Gjør forhåndsvisningen lavere',
   'awr.usageMedia': 'Lagde bilder: {count}',
+  'awr.dictate': 'Dikter',
+  'awr.dictateTitle': 'Diktering: snakk, og rett ordene før du sender',
+  'awr.stopDictation': 'Stopp diktering',
+  'awr.listening': 'Lytter … trykk på mikrofonen igjen for å avslutte',
+  'awr.transcribing': 'Transkriberer …',
+  'awr.micDenied':
+    'Mikrofonen er blokkert for dette nettstedet. Tillat den i nettleserens nettstedsinnstillinger (ikonet ved adressen), og prøv igjen.',
+  'awr.micMissing': 'Fant ingen mikrofon på denne enheten.',
+  'awr.micBusy': 'Mikrofonen brukes av en annen app.',
+  'awr.micUnsupported': 'Denne nettleseren kan ikke ta opp lyd på denne siden.',
+  'awr.dictationFailed': 'Dikteringen virket ikke.',
+  'awr.voiceMessage': 'Ta opp en talemelding',
+  'awr.recording': 'Tar opp {elapsed}',
+  'awr.recordingDone': 'Legg ved opptaket',
+  'awr.recordingCancel': 'Forkast opptaket',
+  'awr.recordingLimit': 'Opptaket nådde maksimal lengde og ble stoppet; det er lagt ved.',
+  'awr.audioAttachment': 'Talemelding {name}',
+  'awr.transcriptOf': 'Transkripsjon av {name}',
+  'awr.transcriptNote':
+    'Det som ble sagt i opptaket ditt, slik tale-til-tekst-modellen hørte det. Det kan være feil.',
+  'awr.readAloud': 'Lytt',
+  'awr.readAloudPause': 'Pause',
+  'awr.readAloudResume': 'Fortsett',
+  'awr.readAloudStop': 'Stopp høytlesningen',
+  'awr.readAloudLoading': 'Forbereder lyden …',
+  'awr.readAloudCode': 'Her er en kodeblokk; den leses ikke opp.',
+  'awr.readAloudFailed': 'Det kunne ikke leses høyt.',
 }
 
 export default nb

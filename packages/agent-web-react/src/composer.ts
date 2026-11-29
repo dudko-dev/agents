@@ -1,3 +1,4 @@
+import type { AgentLabels } from './labels.js'
 import type { AgentUiState } from './types.js'
 
 /**
@@ -267,4 +268,44 @@ export const noticesOf = (
     })
   }
   return out
+}
+
+/** A recording's length as a clock: `0:07`, `12:30`, `1:02:05`. */
+export const formatClock = (ms: number): string => {
+  const s = Math.max(0, Math.floor(ms / 1000))
+  const two = (n: number) => String(n).padStart(2, '0')
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  return h > 0 ? `${h}:${two(m)}:${two(s % 60)}` : `${m}:${two(s % 60)}`
+}
+
+/**
+ * What to say of a microphone or dictation failure: the recognizer's own words when it gave some
+ * (a host's transcription error, already in its language), else the label of the code - a refused
+ * permission says how to allow it again.
+ */
+export const micProblemText = (
+  code: string | undefined,
+  message: string | undefined,
+  labels: Pick<
+    AgentLabels,
+    'micDenied' | 'micMissing' | 'micBusy' | 'micUnsupported' | 'dictationFailed' | 'microphone'
+  >,
+): string => {
+  if (code === 'not-allowed' || code === 'service-not-allowed') return labels.micDenied
+  if (code === 'audio-capture') return labels.micMissing
+  if (code === 'busy') return labels.micBusy
+  if (code === 'unsupported') return labels.micUnsupported
+  if (message) return message
+  return code && code !== 'transcription' && code !== 'failed'
+    ? `${labels.dictationFailed} (${code})`
+    : labels.dictationFailed
+}
+
+/** A voice message's file name, from when it was recorded: `voice-2026-11-29-1052.webm`. */
+export const voiceMessageName = (at: Date, extension: string): string => {
+  const two = (n: number) => String(n).padStart(2, '0')
+  return `voice-${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}-${two(
+    at.getHours(),
+  )}${two(at.getMinutes())}${two(at.getSeconds())}.${extension}`
 }

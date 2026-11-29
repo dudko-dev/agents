@@ -5,13 +5,17 @@ import type { ProviderId } from '../../providers/types.ts'
 /**
  * The tabs of Settings. Web search sits beside Images: like it, a capability with a provider, a
  * model and a cost of its own - and the text of what a search sends. It is shown only when a
- * connected provider can search (`visibleTabs`).
+ * connected provider can search (`visibleTabs`). Voice comes after them, a tab of its own and
+ * always shown: dictation, voice messages and read aloud are three switches with a provider, a
+ * model, a voice and a cost each - too much for a corner of another tab -, and reading aloud with
+ * the device's voices works with any provider (none needed).
  */
 export const SETTINGS_TABS = [
   'providers',
   'models',
   'images',
   'search',
+  'voice',
   'skills',
   'mcp',
   'app',
@@ -23,6 +27,7 @@ export const TAB_LABEL: Record<SettingsTab, MessageKey> = {
   models: 'set.models',
   images: 'img.title',
   search: 'search.title',
+  voice: 'voice.title',
   skills: 'sk.title',
   mcp: 'mcp.title',
   app: 'set.tabApp',

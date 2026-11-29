@@ -170,6 +170,50 @@ const it: Catalog = {
   'search.disabled':
     'La ricerca web è disattivata per questo account; il suo amministratore può attivarla.',
   'search.action': 'Impostazioni della ricerca web',
+  'voice.title': 'Voce',
+  'voice.lead': 'Parlate invece di scrivere e ascoltate le risposte.',
+  'voice.stt': 'Dalla voce al testo',
+  'voice.sttNone':
+    'Nessuno dei vostri fornitori trasforma qui la voce in testo (Google e OpenAI sì).',
+  'voice.sttModel': 'Modello voce-testo',
+  'voice.sttSends':
+    'Una registrazione va a {provider} con la vostra chiave, solo quando usate il microfono. Non resta su questo dispositivo, a meno che non la inviate come messaggio vocale.',
+  'voice.sttCostOpenai':
+    'OpenAI addebita al minuto di audio: circa $0.003 (gpt-4o-mini-transcribe) fino a $0.006 (gpt-4o-transcribe, whisper-1).',
+  'voice.sttCostGoogle':
+    'Google addebita l’audio come token di input del modello (circa 25 al secondo); una chiave gratuita ha un limite giornaliero.',
+  'voice.dictation': 'Dettatura: il microfono nella casella del messaggio',
+  'voice.engine': 'Riconosciuto da',
+  'voice.engineProvider': '{provider}, con la vostra chiave',
+  'voice.engineBrowser': 'Il servizio vocale del browser stesso',
+  'voice.engineBrowserNote':
+    'Con il servizio del browser la vostra voce va al produttore del browser – Google in Chrome, Apple in Safari – e non a un fornitore che avete collegato.',
+  'voice.messages': 'Messaggi vocali',
+  'voice.messagesNote':
+    '{provider} trasforma un messaggio vocale in testo prima che l’assistente lo legga; la registrazione resta con i vostri file.',
+  'voice.readTitle': 'Lettura ad alta voce',
+  'voice.read': 'Un pulsante Ascolta su ogni risposta',
+  'voice.readBy': 'Letto da',
+  'voice.readDevice': 'Le voci di questo dispositivo (gratis)',
+  'voice.readDeviceNote':
+    'La maggior parte delle voci del browser è su questo dispositivo e funziona offline; una voce online (segnata) invia il testo al produttore del browser.',
+  'voice.online': 'online',
+  'voice.readProvider': 'Una voce di {provider}',
+  'voice.readSends':
+    'Il testo della risposta va a {provider} con la vostra chiave ogni volta che premete Ascolta.',
+  'voice.ttsModel': 'Modello testo-voce',
+  'voice.ttsCostOpenai':
+    'OpenAI addebita il testo letto: circa $0.015 al minuto (gpt-4o-mini-tts), $15 per milione di caratteri (tts-1).',
+  'voice.ttsCostGoogle':
+    'Google addebita la voce come token di output del modello; una chiave gratuita ha un limite giornaliero.',
+  'voice.voice': 'Voce',
+  'voice.voiceDefault': 'quella predefinita del browser',
+  'voice.noDeviceVoice':
+    'Questo browser non ha una voce per questa lingua: le risposte vengono lette con la sua voce predefinita.',
+  'voice.cannotRead':
+    'Questo browser non sa leggere ad alta voce. Scegliete la voce di un fornitore o un altro browser.',
+  'voice.failed': 'La voce in testo non ha funzionato: {reason}',
+  'voice.readFailed': 'La lettura ad alta voce non ha funzionato: {reason}',
   'set.title': 'Impostazioni',
   'set.back': 'Torna alla chat',
   'set.closeConfirm': 'Chiudere senza salvare? Ciò che hai scritto nel modulo andrà perso.',
@@ -564,6 +608,34 @@ const it: Catalog = {
   'awr.htmlTaller': 'Aumenta l’altezza dell’anteprima',
   'awr.htmlShorter': 'Riduci l’altezza dell’anteprima',
   'awr.usageMedia': 'Immagini create: {count}',
+  'awr.dictate': 'Detta',
+  'awr.dictateTitle': 'Dettatura: parlate, poi correggete le parole prima di inviare',
+  'awr.stopDictation': 'Interrompi la dettatura',
+  'awr.listening': 'In ascolto… toccate di nuovo il microfono per finire',
+  'awr.transcribing': 'Trascrizione…',
+  'awr.micDenied':
+    'Il microfono è bloccato per questo sito. Consentitelo nelle impostazioni del sito del browser (l’icona accanto all’indirizzo) e riprovate.',
+  'awr.micMissing': 'Su questo dispositivo non è stato trovato alcun microfono.',
+  'awr.micBusy': 'Il microfono è in uso da un’altra app.',
+  'awr.micUnsupported': 'Questo browser non può registrare audio su questa pagina.',
+  'awr.dictationFailed': 'La dettatura non ha funzionato.',
+  'awr.voiceMessage': 'Registra un messaggio vocale',
+  'awr.recording': 'Registrazione {elapsed}',
+  'awr.recordingDone': 'Allega la registrazione',
+  'awr.recordingCancel': 'Scarta la registrazione',
+  'awr.recordingLimit':
+    'La registrazione ha raggiunto la durata massima e si è fermata; è allegata.',
+  'awr.audioAttachment': 'Messaggio vocale {name}',
+  'awr.transcriptOf': 'Trascrizione di {name}',
+  'awr.transcriptNote':
+    'Ciò che è stato detto nella vostra registrazione, come l’ha sentito il modello voce-testo. Può contenere errori.',
+  'awr.readAloud': 'Ascolta',
+  'awr.readAloudPause': 'Pausa',
+  'awr.readAloudResume': 'Riprendi',
+  'awr.readAloudStop': 'Interrompi la lettura',
+  'awr.readAloudLoading': 'Preparazione dell’audio…',
+  'awr.readAloudCode': 'Qui c’è un blocco di codice; non viene letto.',
+  'awr.readAloudFailed': 'Non è stato possibile leggerlo ad alta voce.',
 }
 
 export default it

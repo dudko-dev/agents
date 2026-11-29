@@ -171,6 +171,50 @@ const pt: Catalog = {
   'search.disabled':
     'A pesquisa na web está desativada para esta conta; o administrador dela pode ativá-la.',
   'search.action': 'Definições da pesquisa na web',
+  'voice.title': 'Voz',
+  'voice.lead': 'Fale em vez de escrever e ouça as respostas.',
+  'voice.stt': 'Fala para texto',
+  'voice.sttNone':
+    'Nenhum dos seus fornecedores transforma aqui a fala em texto (a Google e a OpenAI sim).',
+  'voice.sttModel': 'Modelo de fala para texto',
+  'voice.sttSends':
+    'Uma gravação vai para {provider} com a sua chave, só quando usa o microfone. Não fica neste dispositivo, a menos que a envie como mensagem de voz.',
+  'voice.sttCostOpenai':
+    'A OpenAI cobra ao minuto de áudio: cerca de $0.003 (gpt-4o-mini-transcribe) a $0.006 (gpt-4o-transcribe, whisper-1).',
+  'voice.sttCostGoogle':
+    'A Google cobra o áudio como tokens de entrada do modelo (cerca de 25 por segundo); uma chave gratuita tem um limite diário.',
+  'voice.dictation': 'Ditado: o microfone na caixa de mensagem',
+  'voice.engine': 'Reconhecido por',
+  'voice.engineProvider': '{provider}, com a sua chave',
+  'voice.engineBrowser': 'O serviço de voz do próprio navegador',
+  'voice.engineBrowserNote':
+    'Com o serviço do navegador a sua voz vai para o fabricante do navegador — Google no Chrome, Apple no Safari —, não para um fornecedor que tenha ligado.',
+  'voice.messages': 'Mensagens de voz',
+  'voice.messagesNote':
+    '{provider} transforma a mensagem de voz em texto antes de o assistente a ler; a gravação fica com os seus ficheiros.',
+  'voice.readTitle': 'Leitura em voz alta',
+  'voice.read': 'Um botão Ouvir em cada resposta',
+  'voice.readBy': 'Lido por',
+  'voice.readDevice': 'As vozes deste dispositivo (gratuito)',
+  'voice.readDeviceNote':
+    'A maioria das vozes do navegador está neste dispositivo e funciona sem rede; uma voz online (assinalada) envia o texto ao fabricante do navegador.',
+  'voice.online': 'online',
+  'voice.readProvider': 'Uma voz de {provider}',
+  'voice.readSends':
+    'O texto da resposta vai para {provider} com a sua chave sempre que carrega em Ouvir.',
+  'voice.ttsModel': 'Modelo de texto para fala',
+  'voice.ttsCostOpenai':
+    'A OpenAI cobra pelo texto lido: cerca de $0.015 por minuto (gpt-4o-mini-tts), $15 por milhão de caracteres (tts-1).',
+  'voice.ttsCostGoogle':
+    'A Google cobra a fala como tokens de saída do modelo; uma chave gratuita tem um limite diário.',
+  'voice.voice': 'Voz',
+  'voice.voiceDefault': 'a predefinida do navegador',
+  'voice.noDeviceVoice':
+    'Este navegador não tem voz para esta língua: as respostas são lidas com a voz predefinida.',
+  'voice.cannotRead':
+    'Este navegador não consegue ler em voz alta. Escolha a voz de um fornecedor ou outro navegador.',
+  'voice.failed': 'A fala para texto não funcionou: {reason}',
+  'voice.readFailed': 'A leitura em voz alta não funcionou: {reason}',
   'set.title': 'Definições',
   'set.back': 'Voltar à conversa',
   'set.closeConfirm': 'Fechar sem guardar? O que escreveu no formulário será perdido.',
@@ -567,6 +611,33 @@ const pt: Catalog = {
   'awr.htmlTaller': 'Aumentar a altura da pré-visualização',
   'awr.htmlShorter': 'Reduzir a altura da pré-visualização',
   'awr.usageMedia': 'Imagens criadas: {count}',
+  'awr.dictate': 'Ditar',
+  'awr.dictateTitle': 'Ditado: fale e depois edite as palavras antes de enviar',
+  'awr.stopDictation': 'Parar o ditado',
+  'awr.listening': 'A ouvir… toque de novo no microfone para terminar',
+  'awr.transcribing': 'A transcrever…',
+  'awr.micDenied':
+    'O microfone está bloqueado para este site. Permita-o nas definições do site no navegador (o ícone junto ao endereço) e tente de novo.',
+  'awr.micMissing': 'Não foi encontrado nenhum microfone neste dispositivo.',
+  'awr.micBusy': 'O microfone está a ser usado por outra aplicação.',
+  'awr.micUnsupported': 'Este navegador não consegue gravar áudio nesta página.',
+  'awr.dictationFailed': 'O ditado não funcionou.',
+  'awr.voiceMessage': 'Gravar uma mensagem de voz',
+  'awr.recording': 'A gravar {elapsed}',
+  'awr.recordingDone': 'Anexar a gravação',
+  'awr.recordingCancel': 'Descartar a gravação',
+  'awr.recordingLimit': 'A gravação atingiu a duração máxima e parou; está anexada.',
+  'awr.audioAttachment': 'Mensagem de voz {name}',
+  'awr.transcriptOf': 'Transcrição de {name}',
+  'awr.transcriptNote':
+    'O que foi dito na sua gravação, tal como o modelo de fala para texto ouviu. Pode haver erros.',
+  'awr.readAloud': 'Ouvir',
+  'awr.readAloudPause': 'Pausar',
+  'awr.readAloudResume': 'Continuar',
+  'awr.readAloudStop': 'Parar a leitura',
+  'awr.readAloudLoading': 'A preparar o áudio…',
+  'awr.readAloudCode': 'Aqui há um bloco de código; não é lido.',
+  'awr.readAloudFailed': 'Não foi possível ler em voz alta.',
 }
 
 export default pt

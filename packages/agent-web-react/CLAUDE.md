@@ -41,7 +41,28 @@ against its production build.
   `mcpOAuthOptionsOfRecord`, so the same client comes back; `oauthRegistration` from
   `mcpOAuthRegistrationOf`),
   `use-mcp-servers` (several servers), `use-chat-history`, `use-virtual-files`,
-  `use-speech-to-text`.
+  `use-speech-to-text`, `use-audio-recorder`, `use-read-aloud`, `use-speech-voices` (voice, below).
+- Voice — `src/voice/record.ts` (no React: `startRecording` over `getUserMedia` + `MediaRecorder`
+  - the permission asked only there, EVERY track stopped when a recording ends: stopped,
+  cancelled, cut at `maxMs`, failed -; `pickRecordingType` (Opus in WebM, AAC in MP4 for Safari /
+  iOS), `audioTypeOf` / `audioExtensionOf`, `micProblemOf` → `MicProblem`), `src/voice/recognizer.ts`
+  (`createRecordingRecognizer`: a `SpeechRecognizerLike` that records and hands the audio to the
+  host's `transcribe`, one final result; `abort` sends nothing), `src/voice/speak.ts`
+  (`speakableText` - Markdown as words, code blocks never spelled out -, `splitForSpeech`,
+  `voiceFor` / `voicesOf`, `createBrowserSpeaker` over `speechSynthesis`, `createAudioSpeaker`
+  over a host's `synthesize` played from revoked `blob:` URLs; `SpeechOutputError` = the engine's
+  own failure, said with `readAloudFailed`); hooks `use-audio-recorder`, `use-read-aloud` (one
+  reading at a time), `use-speech-voices`; `useSpeechToText` takes `createRecognizer` (kept
+  stable: a new factory aborts) and reports `finishing` / `errorMessage`. In the components:
+  `AgentComposer` `speech.createRecognizer` and `voiceMessage` (the recording strip, Send off
+  while recording, the recording added as an attachment without `convertFile` or a refusal),
+  `MessageList` / `AgentChat` `readAloud` (the Listen control on finished answers) and an audio
+  attachment played from the workspace (`AttachmentView` with `files`). Labels `transcribing`,
+  `mic*`, `dictationFailed`, `voiceMessage`, `recording*`, `audioAttachment`, `readAloud*`.
+  Guards: `tests/voice.test.ts` (tracks stopped on every end, nothing sent on abort, the text
+  read, the engines) and `e2e/voice.spec.ts` (the demo: Chromium's fake microphone, a voice
+  message transcribed, read aloud with a stubbed `speechSynthesis`, a refused microphone) - each
+  with a mutation check. The demo turns on `voiceMessage` and `readAloud` (the device's voices).
 - `src/approval-queue.ts` — `createApprovalQueue`, the consent queue behind `useAgent`'s
   `approve` / `deny` (the core's `onRequest`): a request whose `signal` aborts (the core's
   `timeoutMs`, a stop) leaves it, so no stale resolver is kept. `tests/approval-queue.test.ts`.

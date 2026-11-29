@@ -172,6 +172,50 @@ const ca: Catalog = {
   'search.disabled':
     'La cerca web està desactivada per a aquest compte; el seu administrador la pot activar.',
   'search.action': 'Configuració de la cerca',
+  'voice.title': 'Veu',
+  'voice.lead': 'Parleu en lloc d’escriure i escolteu les respostes.',
+  'voice.stt': 'De veu a text',
+  'voice.sttNone':
+    'Cap dels vostres proveïdors no converteix aquí la veu en text (Google i OpenAI sí).',
+  'voice.sttModel': 'Model de veu a text',
+  'voice.sttSends':
+    'Una gravació va a {provider} amb la vostra clau, només quan feu servir el micròfon. No es desa en aquest dispositiu tret que l’envieu com a missatge de veu.',
+  'voice.sttCostOpenai':
+    'OpenAI cobra per minut d’àudio: uns $0.003 (gpt-4o-mini-transcribe) a $0.006 (gpt-4o-transcribe, whisper-1).',
+  'voice.sttCostGoogle':
+    'Google factura l’àudio com a tokens d’entrada del model (uns 25 per segon); una clau gratuïta té un límit diari.',
+  'voice.dictation': 'Dictat: el micròfon del quadre de missatge',
+  'voice.engine': 'Ho reconeix',
+  'voice.engineProvider': '{provider}, amb la vostra clau',
+  'voice.engineBrowser': 'El servei de veu del mateix navegador',
+  'voice.engineBrowserNote':
+    'Amb el servei del navegador, la vostra veu va al fabricant del navegador —Google a Chrome, Apple a Safari—, no a un proveïdor que hàgiu connectat.',
+  'voice.messages': 'Missatges de veu',
+  'voice.messagesNote':
+    '{provider} converteix un missatge de veu en text abans que l’assistent el llegeixi; la gravació es desa amb els vostres fitxers.',
+  'voice.readTitle': 'Lectura en veu alta',
+  'voice.read': 'Un botó Escolta a cada resposta',
+  'voice.readBy': 'Ho llegeix',
+  'voice.readDevice': 'Les veus d’aquest dispositiu (gratuït)',
+  'voice.readDeviceNote':
+    'La majoria de veus del navegador són en aquest dispositiu i funcionen sense connexió; una de en línia (marcada) envia el text al fabricant del navegador.',
+  'voice.online': 'en línia',
+  'voice.readProvider': 'Una veu de {provider}',
+  'voice.readSends':
+    'El text de la resposta va a {provider} amb la vostra clau cada vegada que premeu Escolta.',
+  'voice.ttsModel': 'Model de text a veu',
+  'voice.ttsCostOpenai':
+    'OpenAI cobra pel text llegit: uns $0.015 per minut (gpt-4o-mini-tts), $15 per milió de caràcters (tts-1).',
+  'voice.ttsCostGoogle':
+    'Google factura la veu com a tokens de sortida del model; una clau gratuïta té un límit diari.',
+  'voice.voice': 'Veu',
+  'voice.voiceDefault': 'la predeterminada del navegador',
+  'voice.noDeviceVoice':
+    'Aquest navegador no té cap veu per a aquesta llengua: les respostes es llegeixen amb la veu predeterminada.',
+  'voice.cannotRead':
+    'Aquest navegador no pot llegir en veu alta. Trieu la veu d’un proveïdor o un altre navegador.',
+  'voice.failed': 'La veu a text no ha funcionat: {reason}',
+  'voice.readFailed': 'La lectura en veu alta no ha funcionat: {reason}',
   'set.title': 'Configuració',
   'set.back': 'Torna al xat',
   'set.closeConfirm': 'Vols tancar sense desar? El que has escrit al formulari es perdrà.',
@@ -568,6 +612,33 @@ const ca: Catalog = {
   'awr.htmlTaller': 'Fes la previsualització més alta',
   'awr.htmlShorter': 'Fes la previsualització més baixa',
   'awr.usageMedia': 'Imatges creades: {count}',
+  'awr.dictate': 'Dicta',
+  'awr.dictateTitle': 'Dictat: parleu i després editeu les paraules abans d’enviar',
+  'awr.stopDictation': 'Atura el dictat',
+  'awr.listening': 'Escoltant… toqueu el micròfon de nou per acabar',
+  'awr.transcribing': 'Transcrivint…',
+  'awr.micDenied':
+    'El micròfon està bloquejat per a aquest lloc. Permeteu-lo a la configuració del lloc del navegador (la icona al costat de l’adreça) i torneu-ho a provar.',
+  'awr.micMissing': 'No s’ha trobat cap micròfon en aquest dispositiu.',
+  'awr.micBusy': 'Una altra aplicació està fent servir el micròfon.',
+  'awr.micUnsupported': 'Aquest navegador no pot gravar àudio en aquesta pàgina.',
+  'awr.dictationFailed': 'El dictat no ha funcionat.',
+  'awr.voiceMessage': 'Grava un missatge de veu',
+  'awr.recording': 'Gravant {elapsed}',
+  'awr.recordingDone': 'Adjunta la gravació',
+  'awr.recordingCancel': 'Descarta la gravació',
+  'awr.recordingLimit': 'La gravació ha arribat a la durada màxima i s’ha aturat; està adjunta.',
+  'awr.audioAttachment': 'Missatge de veu {name}',
+  'awr.transcriptOf': 'Transcripció de {name}',
+  'awr.transcriptNote':
+    'El que es diu a la vostra gravació, tal com ho ha sentit el model de veu a text. Pot haver-hi errors.',
+  'awr.readAloud': 'Escolta',
+  'awr.readAloudPause': 'Pausa',
+  'awr.readAloudResume': 'Continua',
+  'awr.readAloudStop': 'Atura la lectura',
+  'awr.readAloudLoading': 'Preparant l’àudio…',
+  'awr.readAloudCode': 'Aquí hi ha un bloc de codi; no es llegeix.',
+  'awr.readAloudFailed': 'No s’ha pogut llegir en veu alta.',
 }
 
 export default ca

@@ -1,7 +1,7 @@
 import { FAMILY_DATA, googleClass } from '../models/families.ts'
 import { apiKeyField, errorObjectOf, versionOfId, type ProviderDef } from './def.ts'
 import { providerFetch } from './http.ts'
-import { CHAT_AND_IMAGES, withSearch, type ModelInfo } from './types.ts'
+import { CHAT_AND_IMAGES, withSearch, withVoice, type ModelInfo } from './types.ts'
 
 /** ErrorInfo reasons that are about the key or the project, never one model. */
 const KEY_REASONS = new Set([
@@ -60,13 +60,61 @@ const googleGrounds = (m: ModelInfo): boolean =>
   !FAMILY_DATA.google.nonChat.test(m.id) &&
   !/omni|customtools|transcribe|^gemini-4-/.test(m.id)
 
+/**
+ * The Gemini API's own voices (ai.google.dev/gemini-api/docs/speech-generation, read
+ * 2026-11-29): the prebuilt voices its TTS models take.
+ */
+export const GOOGLE_VOICES = [
+  'Kore',
+  'Puck',
+  'Zephyr',
+  'Charon',
+  'Fenrir',
+  'Leda',
+  'Orus',
+  'Aoede',
+  'Callirrhoe',
+  'Autonoe',
+  'Enceladus',
+  'Iapetus',
+  'Umbriel',
+  'Algieba',
+  'Despina',
+  'Erinome',
+  'Algenib',
+  'Rasalgethi',
+  'Laomedeia',
+  'Achernar',
+  'Alnilam',
+  'Schedar',
+  'Gacrux',
+  'Pulcherrima',
+  'Achird',
+  'Zubenelgenubi',
+  'Vindemiatrix',
+  'Sadachbia',
+  'Sadaltager',
+  'Sulafat',
+] as const
+
+/**
+ * Speech to text: the Gemini transcription models (`gemini-3.5-transcribe`, the Interactions
+ * API's `POST /v1beta/interactions` - its preflight answers the page's origin with `content-type,
+ * x-goog-api-key`, checked with curl 2026-11-29; a real transcription of a WebM / Opus and an MP4 /
+ * AAC recording answered on a free-tier key that day). Not the `-live` ones: they stream over a
+ * WebSocket. Text to speech: the Gemini TTS models (`generateContent` with audio out, a WAV).
+ */
+const googleTranscribes = (m: ModelInfo): boolean =>
+  /^gemini-[\w.-]*transcribe/.test(m.id) && !/live/.test(m.id)
+const googleSpeaks = (m: ModelInfo): boolean => /^gemini-[\w.-]*-tts\b/.test(m.id)
+
 export const google: ProviderDef = {
   id: 'google',
   label: 'Google AI',
   blurb: 'prov.google',
   keyUrl: 'https://aistudio.google.com/apikey',
   fields: apiKeyField('AIza…'),
-  capabilities: withSearch(CHAT_AND_IMAGES),
+  capabilities: withVoice(withSearch(CHAT_AND_IMAGES)),
   list: async (credential, fetchImpl, now) =>
     (await import('./list/google.ts')).listGoogle(credential, fetchImpl, now),
   chat: async (modelId, credential) => {
@@ -96,6 +144,38 @@ export const google: ProviderDef = {
       /preview|exp|latest/.test(m.id) ? 0 : 1,
       ...versionOfId(m.id),
     ],
+  },
+  transcription: {
+    is: googleTranscribes,
+    // A released model before a preview; then the newest.
+    rank: (m) => [/preview|exp/.test(m.id) ? 0 : 1, ...versionOfId(m.id)],
+    build: async (modelId, credential) => {
+      const { createGoogleGenerativeAI } = await import('@ai-sdk/google')
+      return createGoogleGenerativeAI({
+        apiKey: credential.apiKey,
+        fetch: providerFetch,
+      }).transcription(modelId)
+    },
+    cost: 'voice.sttCostGoogle',
+  },
+  speech: {
+    is: googleSpeaks,
+    // A released model before a preview; Flash-Lite (the cheapest) before Flash before Pro;
+    // then the newest.
+    rank: (m) => [
+      /preview|exp/.test(m.id) ? 0 : 1,
+      /flash-lite/.test(m.id) ? 3 : /flash/.test(m.id) ? 2 : 1,
+      ...versionOfId(m.id),
+    ],
+    build: async (modelId, credential) => {
+      const { createGoogleGenerativeAI } = await import('@ai-sdk/google')
+      return createGoogleGenerativeAI({ apiKey: credential.apiKey, fetch: providerFetch }).speech(
+        modelId,
+      )
+    },
+    voices: GOOGLE_VOICES,
+    defaultVoice: 'Kore',
+    cost: 'voice.ttsCostGoogle',
   },
   // `@ai-sdk/google` makes images with the Gemini image models only (its Imagen support is gone).
   image: {

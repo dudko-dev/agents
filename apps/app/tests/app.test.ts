@@ -137,6 +137,11 @@ describe('stored state', () => {
         skillsOff: [],
         pictures: 'ask',
         webSearch: false,
+        dictation: true,
+        dictationEngine: 'provider',
+        voiceMessages: true,
+        readAloud: true,
+        readAloudEngine: 'device',
       },
     )
     assert.equal(parseSettings('{"imageGeneration":false}').imageGeneration, false)
@@ -176,6 +181,11 @@ describe('stored state', () => {
         skillsOff: [],
         pictures: 'ask',
         webSearch: false,
+        dictation: true,
+        dictationEngine: 'provider',
+        voiceMessages: true,
+        readAloud: true,
+        readAloudEngine: 'device',
       },
     )
     assert.deepEqual(migrateSettings({ language: 'fr' }), { language: 'fr', v: 4, roles: {} })

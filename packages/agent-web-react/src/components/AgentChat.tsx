@@ -207,6 +207,12 @@ export interface AgentChatProps {
   renderContent?: MessageListProps['renderContent']
   renderMessage?: MessageListProps['renderMessage']
   renderAttachment?: MessageListProps['renderAttachment']
+  /**
+   * A Listen button on each finished answer (default: none): `{ speak, lang? }` with
+   * `createBrowserSpeaker()` for the device's voices, or `createAudioSpeaker({ synthesize })` for
+   * a provider's. One answer is read at a time.
+   */
+  readAloud?: MessageListProps['readAloud']
   renderToolCall?: RenderToolCall
   /** A node of the subagent tree. */
   renderSubagent?: RenderSubagent
@@ -382,6 +388,7 @@ const AgentChatInner = ({
   renderContent,
   renderMessage,
   renderAttachment,
+  readAloud,
   renderToolCall,
   renderSubagent,
   renderMedia,
@@ -738,6 +745,7 @@ const AgentChatInner = ({
             renderContent={renderContent}
             renderMessage={renderMessage}
             renderAttachment={renderAttachment}
+            readAloud={readAloud}
             renderToolCall={renderToolCall}
             showApps={appsOn}
             renderApp={appsOn ? drawApp : undefined}
