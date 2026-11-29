@@ -225,7 +225,7 @@ export const ChatScreen = ({
         ) : m.error ? (
           <RunError content={m.content} />
         ) : (
-          <Markdown text={m.content} />
+          <Markdown text={m.content} streaming={m.pending} />
         )
       }
       renderMessage={(m, node) =>

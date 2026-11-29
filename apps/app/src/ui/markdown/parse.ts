@@ -4,6 +4,10 @@
  * lists (one level of nesting), task boxes as text, code blocks, quotes, rules, GFM tables, and
  * inline **bold**, *italic*, ~~struck~~, `code`, links and bare URLs. Raw HTML stays text. A link
  * is a link only for http(s) and mailto - anything else (`javascript:`, `data:`) is its text.
+ *
+ * An answer is drawn while it is written: `stream.ts` has the rules for a text that is not
+ * finished (what is held back, what is drawn as if closed), so that nothing already on the
+ * screen changes its kind or its height when the rest arrives.
  */
 
 export type Inline =
@@ -45,7 +49,17 @@ export const safeHref = (url: string): string | undefined => {
 
 type Delim = '*' | '_' | '~'
 type Token =
-  Inline | { t: 'delim'; ch: Delim; n: 1 | 2; open: boolean; close: boolean; match?: number }
+  | Inline
+  | {
+      t: 'delim'
+      ch: Delim
+      n: 1 | 2
+      open: boolean
+      close: boolean
+      /** Not inside a word on its left (`2*3` is not the start of emphasis still to close). */
+      lead?: boolean
+      match?: number
+    }
 
 const spaceCode = (code: number) =>
   code === 32 || (code >= 9 && code <= 13) || (code > 127 && /\s/.test(String.fromCharCode(code)))
@@ -84,7 +98,10 @@ const pushText = (out: Inline[], v: string) => {
  * the same as plain text): code spans first, then links and bare URLs, then emphasis matched
  * with one opener stack per kind of delimiter.
  */
-export const parseInline = (text: string, depth = 0): Inline[] => {
+export const parseInline = (source: string, depth = 0, tail = false): Inline[] => {
+  // The end of a text still being written: a run of markers there may be half of a longer one,
+  // an opener or a closer. It waits for what follows (see `Parse.streaming`).
+  const text = tail ? source.replace(/[*_~`]+$/, '') : source
   if (depth > 8) return text ? [{ t: 'text', v: text }] : []
   const n = text.length
   const closeBracket = nextOf(text, (c) => c === 93)
@@ -140,6 +157,12 @@ export const parseInline = (text: string, depth = 0): Inline[] => {
           v: /^ .* $/s.test(body) && body.trim() ? body.slice(1, -1) : body,
         })
         i = plain = end + len
+      } else if (tail) {
+        // Still being written: code up to where the text ends, as it will be when it closes.
+        flush(plain, i)
+        const body = text.slice(j).replace(/\n/g, ' ')
+        tokens.push({ t: 'code', v: body.startsWith(' ') && body.trim() ? body.slice(1) : body })
+        i = plain = n
       } else i = j
       continue
     }
@@ -155,6 +178,25 @@ export const parseInline = (text: string, depth = 0): Inline[] => {
           i = plain = end + 1
           continue
         }
+        if (tail && end >= n && space[close + 2] >= n) {
+          // A link whose address is still being written: its text, as it will read.
+          flush(plain, i)
+          tokens.push(...parseInline(text.slice(i + 1, close), depth + 1))
+          i = plain = n
+          continue
+        }
+      }
+      if (tail && newline[i] >= n && (close >= n || close === n - 1)) {
+        // A bracket still open, or closed by the last character: it may be a link's text, so it
+        // is drawn without its brackets until what follows says (`(` - a link - or anything else).
+        flush(plain, i)
+        if (close >= n) {
+          i = plain = i + 1
+          continue
+        }
+        tokens.push(...parseInline(text.slice(i + 1, close), depth + 1))
+        i = plain = n
+        continue
       }
       i++
       continue
@@ -197,7 +239,7 @@ export const parseInline = (text: string, depth = 0): Inline[] => {
         c === '~' ? [2] : len === 1 ? [1] : len === 2 ? [2] : open && !close ? [2, 1] : [1, 2]
       let used = 0
       for (const size of sizes) {
-        tokens.push({ t: 'delim', ch: c, n: size, open, close })
+        tokens.push({ t: 'delim', ch: c, n: size, open, close, lead: !isWord(before) })
         used += size
       }
       if (len > used) tokens.push({ t: 'text', v: c.repeat(len - used) })
@@ -226,6 +268,17 @@ export const parseInline = (text: string, depth = 0): Inline[] => {
       continue
     }
     if (tok.open) own.push(idx)
+  }
+  if (tail) {
+    // Emphasis still open where the text ends is emphasis already: it closes there, the
+    // innermost first. (Openers inside a matched pair were dropped above; these nest.)
+    const open = stacks.flat().sort((a, b) => b - a)
+    for (const idx of open) {
+      const opener = tokens[idx] as Token & { t: 'delim' }
+      if (!opener.lead) continue
+      opener.match = tokens.length
+      tokens.push({ t: 'delim', ch: opener.ch, n: opener.n, open: false, close: true, match: idx })
+    }
   }
 
   const root: Inline[] = []
@@ -302,11 +355,17 @@ const startsBlock = (line: string, next: string | undefined): boolean =>
   QUOTE.test(line) ||
   (line.includes('|') && next !== undefined && TABLE_RULE.test(next) && next.includes('-'))
 
-/** The blocks of a Markdown text. */
-export const parseMarkdown = (text: string, depth = 0): Block[] => {
+/**
+ * The blocks of a Markdown text. `streaming`: the text is an answer still being written, so
+ * what ends at its end is drawn as it will be when it is finished (an inline construct still
+ * open - `parseInline`'s `tail`); `stream.ts` decides what of the last line is drawn at all.
+ */
+export const parseMarkdown = (text: string, depth = 0, streaming = false): Block[] => {
   const lines = text.replace(/\r\n?/g, '\n').split('\n')
   const out: Block[] = []
   let i = 0
+  /** Whether line `k` is the last of a text still being written. */
+  const last = (k: number) => streaming && k >= lines.length - 1
   while (i < lines.length) {
     const line = lines[i]
     if (!line.trim()) {
@@ -327,7 +386,7 @@ export const parseMarkdown = (text: string, depth = 0): Block[] => {
       out.push({
         t: 'h',
         level: heading[1].length as 1 | 2 | 3 | 4 | 5 | 6,
-        c: parseInline(heading[2]),
+        c: parseInline(heading[2], 0, last(i)),
       })
       i++
       continue
@@ -340,7 +399,10 @@ export const parseMarkdown = (text: string, depth = 0): Block[] => {
     if (QUOTE.test(line) && depth < 4) {
       const body: string[] = []
       while (i < lines.length && QUOTE.test(lines[i])) body.push(QUOTE.exec(lines[i++])![1])
-      out.push({ t: 'quote', c: parseMarkdown(body.join('\n'), depth + 1) })
+      out.push({
+        t: 'quote',
+        c: parseMarkdown(body.join('\n'), depth + 1, streaming && i >= lines.length),
+      })
       continue
     }
     const next = lines[i + 1]
@@ -350,8 +412,12 @@ export const parseMarkdown = (text: string, depth = 0): Block[] => {
       i += 2
       const rows: Inline[][][] = []
       while (i < lines.length && lines[i].trim() && lines[i].includes('|')) {
-        const row = cells(lines[i++])
-        rows.push(head.map((_, k) => parseInline(row[k] ?? '')))
+        const row = cells(lines[i])
+        // The cell being written is the last one that has anything in it.
+        let open = -1
+        if (last(i)) for (let k = 0; k < row.length; k++) if (row[k] !== '') open = k
+        i++
+        rows.push(head.map((_, k) => parseInline(row[k] ?? '', 0, k === open)))
       }
       out.push({ t: 'table', align, head: head.map((h) => parseInline(h)), rows })
       continue
@@ -370,7 +436,7 @@ export const parseMarkdown = (text: string, depth = 0): Block[] => {
         const l = lines[i]
         const m = (ordered ? ORDERED : BULLET).exec(l)
         if (m && m[1].length <= indent + 1) {
-          list.items.push({ c: parseInline(m[3]) })
+          list.items.push({ c: parseInline(m[3], 0, last(i)) })
           i++
           continue
         }
@@ -383,9 +449,11 @@ export const parseMarkdown = (text: string, depth = 0): Block[] => {
             if (!s || s[1].length <= indent + 1) break
             subLines.push(lines[i++].slice(nested[1].length))
           }
-          const sub = parseMarkdown(subLines.join('\n'), depth + 1).find(
-            (b): b is ListBlock => b.t === 'list',
-          )
+          const sub = parseMarkdown(
+            subLines.join('\n'),
+            depth + 1,
+            streaming && i >= lines.length,
+          ).find((b): b is ListBlock => b.t === 'list')
           if (sub) list.items[list.items.length - 1].sub = sub
           continue
         }
@@ -397,7 +465,7 @@ export const parseMarkdown = (text: string, depth = 0): Block[] => {
           list.items.length
         ) {
           const item = list.items[list.items.length - 1]
-          item.c.push({ t: 'br' }, ...parseInline(l.trim()))
+          item.c.push({ t: 'br' }, ...parseInline(l.trim(), 0, last(i)))
           i++
           continue
         }
@@ -412,7 +480,10 @@ export const parseMarkdown = (text: string, depth = 0): Block[] => {
     while (i < lines.length && lines[i].trim() && !startsBlock(lines[i], lines[i + 1])) {
       body.push(lines[i++])
     }
-    out.push({ t: 'p', c: parseInline(body.map((l) => l.trim()).join('\n')) })
+    out.push({
+      t: 'p',
+      c: parseInline(body.map((l) => l.trim()).join('\n'), 0, streaming && i >= lines.length),
+    })
   }
   return out
 }

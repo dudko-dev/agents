@@ -283,6 +283,11 @@ const el: Catalog = {
   'awr.noAttachmentsWhileBusy':
     'Δεν μπορούν να προστεθούν αρχεία όσο εργάζεται ο βοηθός. Στείλτε τα με το επόμενο μήνυμά σας.',
   'awr.mediaImage': 'Εικόνα που δημιούργησε ο βοηθός: {path}',
+  'awr.imageOpen': 'Άνοιγμα εικόνας {name}',
+  'awr.imagePrevious': 'Προηγούμενη εικόνα',
+  'awr.imageNext': 'Επόμενη εικόνα',
+  'awr.imageZoom': 'Πλήρες μέγεθος',
+  'awr.imageCount': '{index} από {total}',
   'awr.filesWritten': 'Αρχεία που γράφτηκαν σε αυτή την απάντηση: {count}',
   'awr.filesCount': 'Αρχεία: {count}',
   'awr.showInFiles': 'Εμφάνιση στα Αρχεία',

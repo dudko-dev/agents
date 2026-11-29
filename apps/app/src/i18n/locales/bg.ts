@@ -279,6 +279,11 @@ const bg: Catalog = {
   'awr.noAttachmentsWhileBusy':
     'Не могат да се добавят файлове, докато асистентът работи. Изпратете ги със следващото съобщение.',
   'awr.mediaImage': 'Картина, създадена от асистента: {path}',
+  'awr.imageOpen': 'Отваряне на изображението {name}',
+  'awr.imagePrevious': 'Предишно изображение',
+  'awr.imageNext': 'Следващо изображение',
+  'awr.imageZoom': 'Пълен размер',
+  'awr.imageCount': '{index} от {total}',
   'awr.filesWritten': 'Файлове, записани в този отговор: {count}',
   'awr.filesCount': 'Файлове: {count}',
   'awr.showInFiles': 'Покажи във файловете',

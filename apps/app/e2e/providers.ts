@@ -28,7 +28,8 @@ export interface GeminiCall {
 }
 
 export type GeminiReply =
-  | { text: string }
+  /** `thoughts`: the model's reasoning, sent before the text as a thought part. */
+  | { text: string; thoughts?: string }
   | { call: { name: string; args: Record<string, unknown> } }
   /** An image model's answer: one picture (base64). */
   | { image: string; mimeType?: string }
@@ -153,7 +154,10 @@ export const mockGemini = async (
         role: 'model',
         parts:
           'text' in reply
-            ? [{ text: reply.text }]
+            ? [
+                ...(reply.thoughts ? [{ text: reply.thoughts, thought: true }] : []),
+                { text: reply.text },
+              ]
             : 'image' in reply
               ? [{ inlineData: { mimeType: reply.mimeType ?? 'image/png', data: reply.image } }]
               : [{ functionCall: reply.call }],

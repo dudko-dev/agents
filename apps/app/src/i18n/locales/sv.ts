@@ -275,6 +275,11 @@ const sv: Catalog = {
   'awr.noAttachmentsWhileBusy':
     'Det går inte att lägga till filer medan assistenten arbetar. Skicka dem med ditt nästa meddelande.',
   'awr.mediaImage': 'Bild skapad av assistenten: {path}',
+  'awr.imageOpen': 'Öppna bilden {name}',
+  'awr.imagePrevious': 'Föregående bild',
+  'awr.imageNext': 'Nästa bild',
+  'awr.imageZoom': 'Full storlek',
+  'awr.imageCount': '{index} av {total}',
   'awr.filesWritten': 'Filer skrivna i det här svaret: {count}',
   'awr.filesCount': 'Filer: {count}',
   'awr.showInFiles': 'Visa i Filer',

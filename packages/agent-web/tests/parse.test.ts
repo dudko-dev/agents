@@ -87,6 +87,15 @@ test('plainText: returns prose, strips JSON', () => {
   assert.equal(parsePlainText('{ "ops": [] }'), '')
 })
 
+test('plainText: an answer keeps its code blocks (the final text is the streamed text)', () => {
+  const answer = 'Run this:\n\n```sql\nSELECT 1;\n```\n\nand then `x`.'
+  assert.equal(parsePlainText(answer), answer)
+  assert.equal(parsePlainText(`<think>hm</think>${answer}\n`), answer)
+  // A fenced JSON reply is still unwrapped, and fenced JSON of another shape is still no answer.
+  assert.equal(parsePlainText('```json\n{ "reply": "Nice" }\n```'), 'Nice')
+  assert.equal(parsePlainText('```json\n{ "ops": [] }\n```'), '')
+})
+
 test('normalizeSteps: trims, de-dupes, caps', () => {
   assert.deepEqual(normalizeSteps(['a', ' a ', 'b', 5, null, ''], 2), ['a', 'b'])
 })

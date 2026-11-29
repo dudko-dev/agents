@@ -272,6 +272,11 @@ const da: Catalog = {
   'awr.noAttachmentsWhileBusy':
     'Der kan ikke tilføjes filer, mens assistenten arbejder. Send dem med din næste besked.',
   'awr.mediaImage': 'Billede lavet af assistenten: {path}',
+  'awr.imageOpen': 'Åbn billedet {name}',
+  'awr.imagePrevious': 'Forrige billede',
+  'awr.imageNext': 'Næste billede',
+  'awr.imageZoom': 'Fuld størrelse',
+  'awr.imageCount': '{index} af {total}',
   'awr.filesWritten': 'Filer skrevet i dette svar: {count}',
   'awr.filesCount': 'Filer: {count}',
   'awr.showInFiles': 'Vis i Filer',

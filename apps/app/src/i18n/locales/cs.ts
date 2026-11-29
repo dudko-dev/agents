@@ -299,6 +299,11 @@ const cs: Catalog = {
   'awr.noAttachmentsWhileBusy':
     'Soubory nelze přidávat, dokud asistent pracuje. Pošlete je s další zprávou.',
   'awr.mediaImage': 'Obrázek vytvořený asistentem: {path}',
+  'awr.imageOpen': 'Otevřít obrázek {name}',
+  'awr.imagePrevious': 'Předchozí obrázek',
+  'awr.imageNext': 'Další obrázek',
+  'awr.imageZoom': 'Plná velikost',
+  'awr.imageCount': '{index} z {total}',
   'awr.filesWritten': 'Soubory zapsané v této odpovědi: {count}',
   'awr.filesCount': 'Soubory: {count}',
   'awr.showInFiles': 'Zobrazit v souborech',

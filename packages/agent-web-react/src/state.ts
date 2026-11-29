@@ -859,7 +859,13 @@ const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): 
         ...(event.model !== undefined ? { model: event.model } : {}),
         ...(event.tierReason !== undefined ? { tierReason: event.tierReason } : {}),
       }
-      return { ...state, steps: [...state.steps, view] }
+      // `total` is the plan's length as this step starts - a replan may have grown or cut it
+      // since the earlier steps started: they show the same, so the rows read 1/2, 2/2, not
+      // 1/1, 2/2.
+      const steps = state.steps.map((s) =>
+        s.total === event.total ? s : { ...s, total: event.total },
+      )
+      return { ...state, steps: [...steps, view] }
     }
 
     case 'step.escalated':

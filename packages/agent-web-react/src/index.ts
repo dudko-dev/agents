@@ -205,6 +205,28 @@ export { webSearchOf } from './components/format.js'
 export type { WebSearchResultView, WebSearchView } from './components/format.js'
 export { ToolApprovalPrompt } from './components/ToolApprovalPrompt.js'
 export type { ToolApprovalPromptProps } from './components/ToolApprovalPrompt.js'
+// Pictures open in the page (what <MessageList> does with a thumbnail).
+export {
+  ImageViewer,
+  ImageThumb,
+  ImageViewerProvider,
+  imageExtensionOf,
+} from './components/ImageViewer.js'
+export type {
+  ImageViewerProps,
+  ImageThumbProps,
+  RenderImageViewer,
+  ViewerImage,
+} from './components/ImageViewer.js'
+// The transcript's scroll position while an answer arrives (what <AgentChat> does).
+export { useFollowScroll } from './hooks/use-follow-scroll.js'
+export {
+  followsAfterResize,
+  followsAfterScroll,
+  FOLLOW_LEAVE_PX,
+  FOLLOW_REJOIN_PX,
+} from './follow-scroll.js'
+export type { ScrollMeasure } from './follow-scroll.js'
 export { createApprovalQueue } from './approval-queue.js'
 export type { ApprovalQueue } from './approval-queue.js'
 export { ElicitationPrompt } from './components/ElicitationPrompt.js'

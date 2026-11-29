@@ -422,7 +422,12 @@ export interface CompactionView {
 /** An execution step with its accumulated text and tool calls. */
 export interface StepView {
   id: string
+  /** Its place in the run (1-based). */
   index: number
+  /**
+   * The plan's length as the run's LATEST step started: a replan that grew or cut the plan
+   * renumbers the earlier rows too (1/2, 2/2 - not 1/1, 2/2).
+   */
   total: number
   step: IPlanStep
   /** Streamed executor text for this step (step.text-delta). */

@@ -276,6 +276,11 @@ const nl: Catalog = {
   'awr.noAttachmentsWhileBusy':
     'Je kunt geen bestanden toevoegen terwijl de assistent werkt. Stuur ze mee met je volgende bericht.',
   'awr.mediaImage': 'Afbeelding gemaakt door de assistent: {path}',
+  'awr.imageOpen': 'Afbeelding {name} openen',
+  'awr.imagePrevious': 'Vorige afbeelding',
+  'awr.imageNext': 'Volgende afbeelding',
+  'awr.imageZoom': 'Volledige grootte',
+  'awr.imageCount': '{index} van {total}',
   'awr.filesWritten': 'Bestanden geschreven in dit antwoord: {count}',
   'awr.filesCount': 'Bestanden: {count}',
   'awr.showInFiles': 'Tonen in Bestanden',

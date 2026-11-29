@@ -290,6 +290,11 @@ const ro: Catalog = {
   'awr.noAttachmentsWhileBusy':
     'Nu se pot adăuga fișiere cât timp asistentul lucrează. Trimiteți-le cu următorul mesaj.',
   'awr.mediaImage': 'Imagine creată de asistent: {path}',
+  'awr.imageOpen': 'Deschide imaginea {name}',
+  'awr.imagePrevious': 'Imaginea anterioară',
+  'awr.imageNext': 'Imaginea următoare',
+  'awr.imageZoom': 'Mărime completă',
+  'awr.imageCount': '{index} din {total}',
   'awr.filesWritten': 'Fișiere scrise în acest răspuns: {count}',
   'awr.filesCount': 'Fișiere: {count}',
   'awr.showInFiles': 'Afișați în Fișiere',

@@ -267,6 +267,11 @@ const ht: Catalog = {
   'awr.noAttachmentsWhileBusy':
     'Ou pa ka ajoute fichye pandan asistan an ap travay. Voye yo ak pwochen mesaj ou.',
   'awr.mediaImage': 'Imaj asistan an fè: {path}',
+  'awr.imageOpen': 'Louvri imaj {name}',
+  'awr.imagePrevious': 'Imaj anvan an',
+  'awr.imageNext': 'Imaj apre a',
+  'awr.imageZoom': 'Gwosè konplè',
+  'awr.imageCount': '{index} sou {total}',
   'awr.filesWritten': 'Fichye ki ekri nan repons sa a: {count}',
   'awr.filesCount': 'Fichye: {count}',
   'awr.showInFiles': 'Montre nan Fichye',

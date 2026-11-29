@@ -300,6 +300,11 @@ const ru: Catalog = {
   'awr.noAttachmentsWhileBusy':
     'Нельзя добавлять файлы, пока ассистент работает. Отправьте их со следующим сообщением.',
   'awr.mediaImage': 'Картинка, созданная ассистентом: {path}',
+  'awr.imageOpen': 'Открыть картинку {name}',
+  'awr.imagePrevious': 'Предыдущая картинка',
+  'awr.imageNext': 'Следующая картинка',
+  'awr.imageZoom': 'В полный размер',
+  'awr.imageCount': '{index} из {total}',
   'awr.filesWritten': 'Файлов создано в этом ответе: {count}',
   'awr.filesCount': 'Файлов: {count}',
   'awr.showInFiles': 'Показать в файлах',

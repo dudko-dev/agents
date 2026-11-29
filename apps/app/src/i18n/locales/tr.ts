@@ -269,6 +269,11 @@ const tr: Catalog = {
   'awr.noAttachmentsWhileBusy':
     'Asistan çalışırken dosya eklenemez. Dosyaları bir sonraki mesajınızla gönderin.',
   'awr.mediaImage': 'Asistanın oluşturduğu resim: {path}',
+  'awr.imageOpen': '{name} görselini aç',
+  'awr.imagePrevious': 'Önceki görsel',
+  'awr.imageNext': 'Sonraki görsel',
+  'awr.imageZoom': 'Tam boyut',
+  'awr.imageCount': '{index} / {total}',
   'awr.filesWritten': 'Bu yanıtta yazılan dosyalar: {count}',
   'awr.filesCount': 'Dosyalar: {count}',
   'awr.showInFiles': 'Dosyalar’da göster',

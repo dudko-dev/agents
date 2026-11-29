@@ -281,6 +281,11 @@ const sr: Catalog = {
   'awr.noAttachmentsWhileBusy':
     'Датотеке се не могу додавати док асистент ради. Пошаљите их са следећом поруком.',
   'awr.mediaImage': 'Слика коју је направио асистент: {path}',
+  'awr.imageOpen': 'Отвори слику {name}',
+  'awr.imagePrevious': 'Претходна слика',
+  'awr.imageNext': 'Следећа слика',
+  'awr.imageZoom': 'Пуна величина',
+  'awr.imageCount': '{index} од {total}',
   'awr.filesWritten': 'Датотеке записане у овом одговору: {count}',
   'awr.filesCount': 'Датотеке: {count}',
   'awr.showInFiles': 'Прикажи у датотекама',

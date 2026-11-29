@@ -283,6 +283,11 @@ const hr: Catalog = {
   'awr.noAttachmentsWhileBusy':
     'Datoteke se ne mogu dodavati dok asistent radi. Pošaljite ih sa sljedećom porukom.',
   'awr.mediaImage': 'Slika koju je izradio asistent: {path}',
+  'awr.imageOpen': 'Otvori sliku {name}',
+  'awr.imagePrevious': 'Prethodna slika',
+  'awr.imageNext': 'Sljedeća slika',
+  'awr.imageZoom': 'Puna veličina',
+  'awr.imageCount': '{index} od {total}',
   'awr.filesWritten': 'Datoteke zapisane u ovom odgovoru: {count}',
   'awr.filesCount': 'Datoteke: {count}',
   'awr.showInFiles': 'Prikaži u datotekama',

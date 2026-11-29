@@ -41,6 +41,25 @@ body,
 #root {
   height: 100%;
 }
+/* The window's real height. Installed on an iPhone (standalone, the page under the status bar)
+   `100%` of the document is short by the status bar's height, and the chat ended that far
+   above the bottom of the screen; the dynamic viewport height is the screen. In a browser tab
+   the two are the same. `--app-height` is the height left above an on-screen keyboard
+   (src/pwa/viewport.ts), so the header stays and the composer sits on the keyboard. */
+@supports (height: 100dvh) {
+  html {
+    height: var(--app-height, 100dvh);
+  }
+}
+/* With the chat on the screen the DOCUMENT never scrolls: only the transcript does. On a phone
+   a page that can move at all is moved - by a fling at the transcript's end, by the browser
+   following an answer that grows - and the header and the composer go with it. (The pages -
+   onboarding, models, settings - are documents and scroll as such.) */
+html:has(.app),
+html:has(.app) body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
 
 body {
   margin: 0;
@@ -119,6 +138,17 @@ h1 {
   padding-bottom: env(safe-area-inset-bottom, 0);
 }
 
+/* A phone on its side: the side panels (they lie over the chat, at its edges) keep clear of the
+   notch and the home indicator. */
+.app .awr-chat__sidebar {
+  padding-left: env(safe-area-inset-left, 0);
+  padding-bottom: env(safe-area-inset-bottom, 0);
+}
+.app .awr-chat__files {
+  padding-right: env(safe-area-inset-right, 0);
+  padding-bottom: env(safe-area-inset-bottom, 0);
+}
+
 .app .awr-chat__header .btn {
   flex: none;
 }
@@ -185,7 +215,8 @@ h1 {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 16px;
+  padding: 12px max(16px, env(safe-area-inset-right, 0px)) 12px
+    max(16px, env(safe-area-inset-left, 0px));
   border-bottom: 1px solid var(--c-border);
 }
 
@@ -200,7 +231,8 @@ h1 {
   width: 100%;
   max-width: 34rem;
   margin: 0 auto;
-  padding: 28px 16px calc(40px + env(safe-area-inset-bottom, 0));
+  padding: 28px max(16px, env(safe-area-inset-right, 0px))
+    calc(40px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -711,8 +743,8 @@ h1 {
 /* A readable column on a wide screen: the transcript and the composer, centred. */
 .app .awr-chat__body,
 .app .awr-chat__footer {
-  padding-left: max(16px, calc((100% - 52rem) / 2));
-  padding-right: max(16px, calc((100% - 52rem) / 2));
+  padding-left: max(16px, calc((100% - 52rem) / 2), env(safe-area-inset-left, 0px));
+  padding-right: max(16px, calc((100% - 52rem) / 2), env(safe-area-inset-right, 0px));
 }
 
 .app .awr-messages__empty {
@@ -797,11 +829,20 @@ h1 {
   border-collapse: collapse;
   font-variant-numeric: tabular-nums;
 }
+/* A cell is one line, and a table wider than the screen scrolls in its box: columns that share
+   the width re-wrap each other's cells with every row that arrives while the answer is written.
+   A cell with a sentence in it (Markdown.tsx) wraps, in a column that keeps a width of its own. */
 .app .md :is(th, td) {
   padding: 0.35em 0.75em;
   border-bottom: 1px solid var(--c-border);
   text-align: start;
   vertical-align: top;
+  white-space: nowrap;
+}
+.app .md td.md-cell--long {
+  min-width: 16em;
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 .app .md th {
   border-bottom-color: var(--c-border-strong);

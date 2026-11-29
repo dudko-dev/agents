@@ -302,6 +302,11 @@ const be: Catalog = {
   'awr.noAttachmentsWhileBusy':
     'Нельга дадаваць файлы, пакуль асістэнт працуе. Адпраўце іх з наступным паведамленнем.',
   'awr.mediaImage': 'Малюнак, створаны асістэнтам: {path}',
+  'awr.imageOpen': 'Адкрыць выяву {name}',
+  'awr.imagePrevious': 'Папярэдняя выява',
+  'awr.imageNext': 'Наступная выява',
+  'awr.imageZoom': 'Поўны памер',
+  'awr.imageCount': '{index} з {total}',
   'awr.filesWritten': 'Файлаў створана ў гэтым адказе: {count}',
   'awr.filesCount': 'Файлаў: {count}',
   'awr.showInFiles': 'Паказаць у файлах',
