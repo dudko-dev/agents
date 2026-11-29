@@ -3,7 +3,6 @@
 ### :tada: Enhancements
 - What a turn did: memory keeps the runner's record with the answer (`[done: …]`: each tool by name, how its calls ended, file paths, media and generate_image's references used / NOT used, a helper's role, ask_user answered or not - never the words), so a later turn reads what was done, not only what was said; a stopped or failed run keeps what it did before it ended. The next planner reads it after the history clip, with one fixed sentence in the user prompt; compaction keeps the records. `result.actionRecord`; exports `withActionRecord`, `actionRecordOf`, `neutralizeActionRecords`, `ACTION_RECORD_NOTE`, `ACTION_RECORD_MAX_CHARS` (#144, #147)
 - An oversized reference picture for `generate_image` can be made smaller instead of refused: `media.fitReference` (the same names and rules as the Node package). `fitReferenceImage` (createImageBitmap + OffscreenCanvas: PNG kept when it fits, else JPEG), `fitReferenceInWorker(createWorker)` / `serveFitReferenceWorker` and the `./fit-reference-worker` entry run it off the page's thread (#145)
-
 - `fs_read` takes an optional line range: `startLine` / `endLine` (1-based, inclusive). The answer begins with `[<path>, lines A-B of N]`, stops at a whole line under the 50,000-character cap and says the line to read on from; without a range nothing changes (#149)
 
 ### :bug: Bug Fixes
