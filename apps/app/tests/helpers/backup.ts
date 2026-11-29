@@ -228,6 +228,7 @@ export const chatRecord = (id: string, updatedAt: number, text = 'What is 2+2?')
       role: 'user',
       content: text,
       pending: false,
+      startedAt: updatedAt - 500,
       attachments: [
         {
           name: 'dot.png',
@@ -243,6 +244,7 @@ export const chatRecord = (id: string, updatedAt: number, text = 'What is 2+2?')
       role: 'assistant',
       content: '**4**',
       pending: false,
+      startedAt: updatedAt - 500,
       steps: [
         {
           id: 's1',

@@ -680,7 +680,9 @@ pnpm nx typecheck app && pnpm nx format:check app
     provider's name). No key, header value, message or file content crosses: the core's notices
     carry a kind, an op and at most a name, and the app's `host` notices no name at all.
   Guards: `tests/tabs.test.ts` (each with a mutation check) and `e2e/tabs.spec.ts` (two and three
-  pages of ONE context: chats, a run followed / written to / stopped / waited for / left, consent,
+  pages of ONE context: chats, a run followed / written to / stopped / waited for / left, a turn a
+  frozen tab saves late after the other tab saved the next one - kept, in its place, whichever it
+  handles first on waking (`freezable` holds its run's end past the session too) -, consent,
   keys - B decrypts nothing and asks no provider, the wire read for both keys -, settings - a tab
   that misses the `storage` event -, files, skills, MCP - the header nowhere but the vault -,
   "Delete everything" and a restore that nothing undoes, the notes at 1280 / 390 / 320 px;

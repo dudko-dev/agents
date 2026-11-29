@@ -60,6 +60,14 @@ export interface ChatMessage {
    * `useChatHistory` saves a chat from here with that tab's own copy, never this one.
    */
   remote?: true
+  /**
+   * When the run of its turn began (ms epoch: the hook's `at` on `run.start`); the user message and
+   * the answer of a turn carry the same. Absent without the hook's timestamps and on chats saved
+   * before it existed. It keeps a turn in its place when two tabs save one chat: one run of a
+   * conversation goes at a time (the session lock), so the turn that began first is the earlier
+   * one, whichever tab saved first (`mergeChatRecord`).
+   */
+  startedAt?: number
   /** User turn: what was attached (images, files). */
   attachments?: ChatAttachment[]
   /** Assistant turn: the run's steps — tool calls, thoughts, subagents — as they happened. */

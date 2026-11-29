@@ -275,6 +275,8 @@ const Message = z.looseObject({
   role: z.enum(['user', 'assistant']),
   content: z.string(),
   pending: z.boolean(),
+  /** When the run of its turn began (the React package's merge of two tabs' saves orders by it). */
+  startedAt: time.optional(),
   attachments: z.array(Attachment).optional(),
   steps: z.array(Step).optional(),
   approvals: z.array(Approval).optional(),

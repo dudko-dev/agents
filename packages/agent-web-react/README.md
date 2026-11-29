@@ -996,7 +996,9 @@ the hooks keep them in step, with nothing to configure beyond a shared `memory`
   for it (`sessionBusy`, "Waiting for the other tab to finish this conversation…", the goal shown
   queued - "waiting for the other tab to finish", `queuedForSession`, its `queued` entry marked
   `session`, while the wait lasts) and then goes, with that turn in the agent's memory; a saved chat
-  keeps both turns, in order (`saveChat`: one transaction, merged by message identity).
+  keeps both turns, in order (`saveChat`: one transaction, merged by message identity) - also when
+  a tab the browser froze saves its turn after the other tab saved the next one (each turn placed
+  by when it began, `ChatMessage.startedAt`).
 - **Another tab deletes or upgrades the database** ("delete everything", a newer copy of the site):
   `ChatHistoryStore` closes its connection on `versionchange`, like the core's stores, so that tab is
   not held up; the next use opens a new, empty database (after an upgrade by a newer copy, an error

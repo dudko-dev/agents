@@ -312,9 +312,15 @@ appFullscreen appDownloads appSampling>`, `useMcpAppHost({ downloads, sampling, 
   or the relay's clipped copy), and `undelivered` / Send now come only from a refusal or that run's
   end - never both owners (`tests/tabs.test.ts`, the frozen tab in `e2e/tabs.spec.ts` through CDP's
   `Page.setWebLifecycleState`). `ChatHistoryStore.putMerged` + `mergeChatRecord` / `saveChat` merge
-  two tabs' saves by message identity in one transaction; a relayed turn is never saved from the
-  following tab and never instantiates an MCP app. `tests/tabs.test.ts`, `e2e/tabs.spec.ts`,
-  `e2e/session-lock.spec.ts`.
+  two tabs' saves by message identity in one transaction, this tab's new messages placed by when
+  their turn began (`ChatMessage.startedAt`, stamped by the reducer from `run.start`'s `at`): a tab
+  frozen between the core's `track.end` and its save, saving after the other tab saved the next
+  turn, keeps its turn before that one (a stored message without a time is never passed; only
+  inserts). A relayed turn is never saved from the following tab and never instantiates an MCP
+  app; a turn of the tab's own is saved even when a followed run's end reached it before its save
+  (`ownUnsaved`, in `useChatHistory`'s save). `tests/tabs.test.ts`, `e2e/tabs.spec.ts`,
+  `e2e/session-lock.spec.ts`; the late save of a frozen tab in `apps/app/e2e/tabs.spec.ts` (both
+  orders it may wake in: its save first, or what the other tab posted first).
 - `src/styles.css` — optional theme (light + dark).
 - `src/index.ts` — public surface (+ curated re-exports from the core).
 - `tests/files.test.ts` — files of a turn: the reducer, the chips, and every guard of the sandboxed
