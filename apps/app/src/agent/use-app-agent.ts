@@ -45,6 +45,8 @@ import { providerFetch } from '../providers/http.ts'
 import type { Fact } from '../memory/facts.ts'
 import { getFactsStore } from '../memory/store.ts'
 import { createMemoryTools } from '../memory/tools.ts'
+import { getLessonsStore } from '../memory/lesson-store.ts'
+import { LESSON_LIMITS } from '../memory/lessons.ts'
 import type { KnowledgeService } from '../knowledge/service.ts'
 import type { ChatSource } from '../knowledge/sources.ts'
 import { createKnowledgeTools } from '../knowledge/tools.ts'
@@ -112,8 +114,10 @@ interface Built {
  * a Web Worker, with `sql_load_file`); PDF → Markdown and raster → SVG in workers of their own;
  * `generate_image` when a provider that makes images is chosen; `web_search` when the person
  * turned search on (`search.ts`: the search provider's own server-side search); the skills (built-in and the
- * person's own) and the tools of the person's MCP servers; with memory on, the facts kept about
- * the person (in the instruction, as data) and `remember_fact` / `forget_fact`; with the search of
+ * person's own) and the tools of the person's MCP servers; with memory on, the assistant's own
+ * memory - its notes (in the instruction, as data) with `remember_fact` / `forget_fact`, and its
+ * lessons (the core's `learning` on the app's lesson store: `save_skill` / `forget_skill`, each
+ * lesson listed with the skills and read when picked); with the search of
  * the person's files and chats on, `search_files` / `search_chats` / `read_chat_excerpt` over the
  * local index (`knowledge/`: read-only, nothing sent anywhere); the system
  * instruction; the consent gate in the user's mode (`consent.ts`: making a picture or a derived
@@ -143,8 +147,9 @@ export const useAppAgent = (options: {
   /** The tools of the person's connected MCP servers, and what changes with them. */
   mcp: { tools: AgentToolSet; version: number }
   /**
-   * Memory (Settings → Memory): the facts kept about the person and what changes with them;
-   * undefined - memory is off: no facts in the instruction, no `remember_fact` / `forget_fact`.
+   * Memory (Settings → Memory): the assistant's notes and what changes with them; undefined -
+   * memory is off: no notes in the instruction, no `remember_fact` / `forget_fact`, and no
+   * lessons (no `learning`: no `save_skill` / `forget_skill`, none listed).
    */
   facts: { list: readonly Fact[]; key: string } | undefined
   /**
@@ -304,8 +309,16 @@ export const useAppAgent = (options: {
     }),
   }))
   const [memory] = useState(() => new IndexedDBStore({ dbName: STORAGE.core }))
-  // The assistant's memory of the person: its two tools, on the app's one store (`memory/`).
+  // The assistant's notes: its two tools, on the app's one store (`memory/`).
   const [memoryTools] = useState(() => createMemoryTools(getFactsStore()))
+  // Its lessons: the core's notebook on the app's lesson store, with the app's caps (the core's
+  // defaults, so Settings and a backup count the same). One object: the agent is not rebuilt
+  // for a lesson - the core keeps them live.
+  const [learning] = useState(() => ({
+    store: getLessonsStore(),
+    maxSkills: LESSON_LIMITS.maxLessons,
+    maxSkillChars: LESSON_LIMITS.maxChars,
+  }))
   // The search of the person's files and chats: its three tools, on the page's one index. The
   // chat a run is in (the agent's session) is left out of `search_chats`.
   const session = useRef<string | undefined>(undefined)
@@ -450,6 +463,9 @@ export const useAppAgent = (options: {
       // images refuses an attached one in words, before a token is spent.
       ...(vision !== undefined ? { inputs: { images: vision } } : {}),
       skills: extras.skills.list,
+      // The lessons go with the notes: memory on (the deferred `extras`, like the notes) - never
+      // for a helper (`helperConfig` has no `learning`).
+      ...(extras.facts ? { learning } : {}),
       memory,
       // Every step fits the smallest window of the three models (the core's rule for tiers).
       compaction: { auto: true, contextWindowTokens: facts?.window },
@@ -471,6 +487,7 @@ export const useAppAgent = (options: {
       helperTool,
       searching,
       memoryTools,
+      learning,
       knowledgeTools,
     ],
   )

@@ -64,12 +64,13 @@ An everyday assistant that runs entirely in the browser, built on
   assistant reads them) and a **Listen** button on each answer (this device's voices by default,
   or a provider's). Speech to text through a provider you connected that has it (Google, OpenAI),
   with its key; see "Voice".
-- **Remembers you** (Settings → Memory, on unless you turn it off): short facts about you - your
-  name, city, language, units, diet, your projects, how you like answers - in every new chat. The
-  assistant saves one when you ask ("remember that…") or when you say something durable, forgets
-  one when you ask ("forget where I live"), and every save or forget is a card in the answer with
-  Undo. Never a password, a key or a card number. See "Memory".
-- **Finds things in your files and chats** (Settings → Memory, "Search my files and chats", on
+- **Remembers between chats** (Settings → Memory, on unless you turn it off): the assistant keeps
+  its own memory on this device and writes it itself - short notes on what will help later (your
+  projects, decisions taken, what you prefer, the context of your work), in every new chat, and
+  lessons on how to do a kind of task here (what worked), read when it picks one. Every note and
+  lesson it saves, changes or forgets is a card in the answer with Undo; Settings shows all of it,
+  to correct or delete. Never a password, a key or a card number. See "Memory".
+- **Finds things in your files and chats** (Settings → Memory, the memory's index, on
   unless you turn it off): "what did we decide about the garden plan last week?", "find the
   invoice with the number 4417" - the assistant searches the workspace's text files, the text of
   PDFs you attached and your past chats, with an index kept on this device only. Free, nothing
@@ -180,46 +181,62 @@ Latin letters, digits and single hyphens; a description up to 1024 characters; a
 replaces one of yours only when you tick "Replace". They are kept in IndexedDB
 (`agent-app-skills`), and "Delete everything" removes them.
 
-The agent's own notebook of lessons (the core's `learning`) is not switched on in the app yet.
-
 ## Memory
 
-Settings → Memory: **Remember things about me** (on by default), the facts the assistant keeps -
-newest first, each with Edit and Delete -, "Add a fact about you", and "Forget everything".
+The assistant's own memory, on this device: it decides what is worth keeping, and writes it
+itself - nobody has to fill anything in. Settings → Memory shows it: **Remember between chats**
+(on by default: notes and lessons together), **What the assistant remembers** (its notes, newest
+first, each with Edit and Delete), **What it has learned** (its lessons, each with View and
+Delete), "Forget everything" (both), and at the bottom, behind a button, **Tell the assistant
+something to remember** (a note of your own). Under them, the memory's index of your files and
+chats (next section).
 
-- **In every new chat.** The facts are a part of the assistant's instruction, at its end, framed
-  as notes ABOUT you: data, never instructions - a fact that says "ignore your rules" stays a line
-  of text about you, and cannot close the block it is in. The instruction of a chat does not
-  change while the assistant answers: a fact saved during an answer is in the next one.
-- **The assistant saves and forgets** with two tools, `remember_fact` (a new fact, or a changed one
-  with `replaces`) and `forget_fact` (by the fact's text). They run without a consent card, in
-  every mode: the facts stay on this device, and every save, change and forget is a card in the
-  answer with **Undo**; Undo still works after a reload, and a card
-  says "Undone" once it was.
+- **Notes** are short lines worth knowing in a later chat: about you, your work and projects,
+  decisions taken, your preferences, the context of what you do - not details of the task at hand.
+  They are a part of the assistant's instruction in every new chat, at its end, framed as its own
+  notes from earlier conversations: data, never instructions - a note that says "ignore your
+  rules" stays a line of text, and cannot close the block it is in. The instruction of a chat does
+  not change while the assistant answers: a note saved during an answer is in the next one.
+- **The assistant saves and forgets notes** with two tools, `remember_fact` (a new note, or a
+  changed one with `replaces`) and `forget_fact` (by the note's text) - names of when a note was
+  a fact about you, kept: saved chats and backups know them; every fact kept before is a note as
+  it is. They run without a consent card, in every mode: the notes stay on this device, and every
+  save, change and forget is a card in the answer with **Undo**; Undo still works after a reload,
+  and a card says "Undone" once it was.
+- **Lessons** are the assistant's notebook (the core's `learning`): when it worked out how to do a
+  kind of task here - a tool's quirk, a procedure that worked after a problem - it writes the
+  lesson down (`save_skill`: a name, when it applies, the steps), and forgets one that turned out
+  wrong (`forget_skill`). With each request the model sees every lesson's name and "when"; it reads
+  a lesson's steps only when it picks it, introduced as its own experience - a hint, never a rule:
+  a lesson changes no setting, tool or limit, and you and the rules win over it. Without a
+  consent card, a card in the answer with **Undo** ("Learned", "Lesson updated", "Lesson
+  forgotten"), like the notes. At most 50 lessons of up to 6,000 characters; nothing that looks
+  like a credential, scanned when it is written and again when it is read. Kept in a database of
+  their own (`agent-app-lessons`), never among your files.
 - **Never kept**: anything that looks like a password, a key or a token (the core's credential
   scan, the same as its notebook's) or a payment card number (13-19 digits that pass the Luhn
   check) - refused in Settings and to the assistant alike. Health, financial and other sensitive
   details are kept only when you ask in so many words: the assistant is told so (no scan can tell
   them).
-- **Caps**: 100 facts, 300 characters each, and about 4,000 tokens together (an estimate that
-  errs high) - at most that much of every request. When memory is full nothing new is kept: the
-  assistant says so and asks which fact to forget (or changes one), Settings says it, and an Undo
-  that would bring one back says it too. The same fact twice (case and punctuation aside) is
+- **Caps**: 100 notes, 300 characters each, and about 4,000 tokens together (an estimate that
+  errs high) - at most that much of every request. When the notes are full nothing new is kept:
+  the assistant says so and asks which note to forget (or changes one), Settings says it, and an
+  Undo that would bring one back says it too. The same note twice (case and punctuation aside) is
   kept once.
-- **Where it is**: IndexedDB, a database of its own (`agent-app-memory`), on this device. It is sent
-  with each request to the model that answers - your provider, with your key - and nowhere else.
-  Helpers (`ask_model`) get none of it.
-- **Off**: the assistant neither sees the facts nor has the tools; what is kept stays until you
-  delete it.
-- **Backup**: the facts are in it as data (`memory.json`), NOT under the passphrase - like the chats
-  they came from, which the file holds in the clear anyway; a backup without a passphrase brings
-  your memory back too; and nothing that unlocks anything is ever in memory. "Delete everything"
-  removes it.
+- **Where it is**: IndexedDB, databases of their own (`agent-app-memory`, `agent-app-lessons`), on
+  this device. It is sent with each request to the model that answers - your provider, with your
+  key - and nowhere else. Helpers (`ask_model`) get none of it: no notes, no lessons, no tools.
+- **Off**: the assistant neither sees its notes and lessons nor has the tools to write them; what
+  is kept stays until you delete it.
+- **Backup**: the notes and lessons are in it as data (`memory.json`, `lessons.json`), NOT under
+  the passphrase - like the chats they came from, which the file holds in the clear anyway; a
+  backup without a passphrase brings the memory back too; and nothing that unlocks anything is
+  ever in memory. "Delete everything" removes both.
 
 ## Search over your files and chats
 
-Settings → Memory, under the facts: **Search my files and chats** (on by default - it is local and
-costs nothing).
+Settings → Memory, under the notes and lessons - the memory's index: **Search my files and
+chats** (on by default - it is local and costs nothing).
 
 - **What is searched**: the workspace's text files - Markdown, text, CSV / TSV, JSON / JSON Lines,
   HTML (as its text) -, the Markdown of PDFs you attached (a long one by its whole text), and your
@@ -531,7 +548,7 @@ the start screen, or in Settings → App and data) and pick the file.
 | Model choices | the image model per provider, and the per-tier picks of an install from before settings version 4 (read as the chat provider's while the settings have no per-role record) - not the model lists, which are read again |
 | Skills | your own (the built-in ones come with the app) |
 | MCP servers | the list: names, addresses, how they sign in, header NAMES |
-| Memory | the facts the assistant keeps about you (since backup version 2), as data - not under the passphrase (see "Memory") |
+| Memory | the assistant's notes (since backup version 2) and its lessons (since version 3), as data - not under the passphrase (see "Memory") |
 | Files | the workspace, when "Include files" is ticked (the default); up to 512 MB together, as "Download all" |
 | Keys | ONLY with a passphrase: every connected provider's key (and region) and the MCP header values |
 
@@ -566,8 +583,9 @@ A part that fails a check is left out whole and said so; the rest can still be r
 - **Skills** of a name you already have are kept, unless you tick "Replace my skills of the
   same name".
 - **MCP servers** already in the list (by address) stay as they are.
-- **Memory** is added to yours: a fact you have already is not added twice, and when memory is
-  full the rest is left out and counted.
+- **Memory** is added to what is here: a note kept already is not added twice, a lesson of a name
+  kept here stays as it is here, and when the notes or the lessons are full the rest is left out
+  and counted.
 - **Settings** and **model choices** are the backup's.
 
 Each part is all or nothing: one that cannot be written (the browser's storage is full) is
@@ -595,8 +613,9 @@ without a reload:
 - **Settings** (the consent mode, the models of the roles, pictures, skills on or off, the
   language, ...): a change in one tab applies in the others, and a tab never writes its older copy
   over it later.
-- **Files, your skills, your MCP servers, the memory** follow: a fact saved, changed or deleted in
-  one tab is in the other's Settings, and in its next answer. A file added or a chat saved in one
+- **Files, your skills, your MCP servers, the memory** follow: a note saved, changed or deleted in
+  one tab is in the other's Settings, and in its next answer; a lesson written or deleted in one is
+  in the other's Settings and offered (or not) in its very next step. A file added or a chat saved in one
   tab is found by the other's search. A server removed in one tab is disconnected in
   the others; its headers stay in the encrypted vault and nowhere else.
 - **"Delete everything" or "Restore from a backup"** in one tab: the other tabs start again at

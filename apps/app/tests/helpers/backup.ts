@@ -6,6 +6,8 @@ import type { BackupChat } from '../../src/backup/read.ts'
 import type { RestoreTarget, StoredMemory } from '../../src/backup/restore.ts'
 import type { BackupSource, SourceFileInfo } from '../../src/backup/write.ts'
 import type { McpServerRecord } from '../../src/mcp/servers.ts'
+import { VirtualFileSystem } from '@dudko.dev/agent-web'
+import { LessonsStore } from '../../src/memory/lesson-store.ts'
 import { FactsStore } from '../../src/memory/store.ts'
 import type { Credential, ProviderId } from '../../src/providers/types.ts'
 import { DEFAULT_SETTINGS, type AppSettings } from '../../src/state/settings.ts'
@@ -34,8 +36,12 @@ export class World {
   headers = new Map<string, Record<string, string>>()
   files = new Map<string, MemoryFile>()
   credentials = new Map<ProviderId, Credential>()
-  /** The memory's facts: the app's own store, in this process's memory (Node has no IndexedDB). */
+  /** The assistant's notes: the app's own store, in this process's memory (Node has no IndexedDB). */
   facts = new FactsStore()
+  /** Its lessons: the app's own store on a file system in this process's memory. */
+  lessons = new LessonsStore(new VirtualFileSystem({ memory: true }))
+  /** Writes a test started without waiting (`fullWorld`): a backup waits for them. */
+  pending: Promise<unknown>[] = []
   writes: string[] = []
   /** Throw on the Nth write of a kind (a full disk), counting from 1. */
   failOn?: { kind: string; at: number }
@@ -60,6 +66,13 @@ export class World {
         await this.facts.load()
         return this.facts.list()
       },
+      lessons: async () =>
+        (await Promise.all(this.pending), await this.lessons.list()).map((l) => ({
+          name: l.name,
+          description: l.description,
+          content: l.content,
+          origin: { ...l.origin!, kind: 'learned' as const },
+        })),
       files: {
         list: async (): Promise<SourceFileInfo[]> =>
           [...this.files].map(([path, f]) => ({
@@ -165,6 +178,16 @@ export class World {
           this.headers.delete(id)
         },
         newId: () => `restored-${++this.ids}-0000`,
+      },
+      lessons: {
+        names: async () => (await this.lessons.list()).map((l) => l.name),
+        putBack: async (lesson) => {
+          this.write('lesson', lesson.name)
+          return this.lessons.putBack(lesson)
+        },
+        remove: async (name) => {
+          await this.lessons.remove(name)
+        },
       },
       facts: {
         list: async () => {
@@ -316,7 +339,32 @@ export const fullWorld = (): World => {
   w.credentials.set('google', { apiKey: FAKE_KEY })
   void w.facts.add('Prefers metric units', 'person')
   void w.facts.add('Works on a garden planner', 'assistant')
+  w.pending.push(
+    (async () => {
+      await w.lessons.putBack(LESSON_CSV)
+      await w.lessons.putBack(LESSON_DATES)
+    })(),
+  )
   return w
+}
+
+/** Two lessons of the assistant's (neutral): what `fullWorld` has in its notebook. */
+export const LESSON_CSV = {
+  name: 'csv-with-semicolons',
+  description: 'When a CSV file uses semicolons between its columns',
+  content: 'Load it with sql_load_file and pass the separator ";" from the first call.',
+  origin: { kind: 'learned' as const, at: 1_000, revision: 1 },
+}
+export const LESSON_DATES = {
+  name: 'dates-in-week-plans',
+  description: 'When a week plan needs the dates of the days',
+  content: 'Compute the dates with run_js from the date in the state, never by hand.',
+  origin: {
+    kind: 'learned' as const,
+    at: 2_000,
+    revision: 2,
+    sources: ['https://example.com/docs'],
+  },
 }
 
 export const bytesOf = async (parts: Uint8Array[]): Promise<Uint8Array> =>

@@ -17,10 +17,13 @@ import { PROVIDER_IDS } from '../providers/types.ts'
  * - `models.json` - the person's model choices per provider (never the listings: re-read);
  * - `skills.json` - the person's own skills (never the built-in ones);
  * - `mcp.json` - the MCP server list: records only, which hold no secret;
- * - `memory.json` - the facts the assistant keeps about the person (Settings → Memory), as
- *   data: like the chats they came from, NOT under the passphrase - no credential or card number
- *   is ever kept in memory (`memory/facts.ts`), and a backup without a passphrase must still
- *   bring the memory back. Since version 2;
+ * - `memory.json` - the assistant's notes (Settings → Memory), as data: like the chats they came
+ *   from, NOT under the passphrase - no credential or card number is ever kept in memory
+ *   (`memory/facts.ts`), and a backup without a passphrase must still bring the memory back.
+ *   Since version 2;
+ * - `lessons.json` - the assistant's lessons (its notebook, `memory/lessons.ts`), as data the same
+ *   way and for the same reasons: no credential is ever kept in one (the core's scan, and
+ *   `checkLesson` again). Since version 3;
  * - `files.json` + `files/<n>` - the workspace, when the person asked for it: an index (the
  *   path, the type, text or bytes) and each file's bytes under a number, so no name of the
  *   workspace is ever a name in the archive;
@@ -34,8 +37,11 @@ export const BACKUP_FORMAT = 'agent.dudko.dev/app-backup'
 /**
  * The version this app writes, and the newest it reads (a newer one is refused in words).
  * 2: `memory.json` (`contents.facts`); a version-1 file has none, and is read as it was.
+ * 3: `lessons.json` (`contents.lessons`); a version-1 or -2 file has none. A new entry needs a new
+ * version: an older app reads only the entries it knows, and says "made by a newer version" of
+ * a file with one more - rather than "damaged".
  */
-export const BACKUP_VERSION = 2
+export const BACKUP_VERSION = 3
 
 export const ENTRY = {
   manifest: 'manifest.json',
@@ -44,6 +50,7 @@ export const ENTRY = {
   skills: 'skills.json',
   mcp: 'mcp.json',
   facts: 'memory.json',
+  lessons: 'lessons.json',
   files: 'files.json',
   keys: 'keys.enc.json',
 } as const
@@ -120,7 +127,7 @@ const label = (max: number) =>
 
 export const ManifestSchema = z.strictObject({
   format: z.literal(BACKUP_FORMAT),
-  version: z.union([z.literal(1), z.literal(BACKUP_VERSION)]),
+  version: z.union([z.literal(1), z.literal(2), z.literal(BACKUP_VERSION)]),
   /** Random: the encrypted keys are bound to it (one backup's keys do not open in another). */
   id: z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/),
   created: z.iso.datetime(),
@@ -131,8 +138,10 @@ export const ManifestSchema = z.strictObject({
     models: count,
     skills: count,
     mcp: count,
-    /** The memory's facts (version 2 on; absent in a version-1 file: none). */
+    /** The assistant's notes (version 2 on; absent in a version-1 file: none). */
     facts: count.optional(),
+    /** The assistant's lessons (version 3 on; absent before: none). */
+    lessons: count.optional(),
     files: count,
     keys: z.boolean(),
   }),
@@ -423,8 +432,8 @@ export const McpSchema = z.array(
 )
 
 /**
- * The memory's facts, as the store keeps them: each read again by the store's own checks when it
- * is restored (`checkFact`: no credential, no card number, the caps, a fact twice).
+ * The assistant's notes, as the store keeps them: each read again by the store's own checks when
+ * it is restored (`checkFact`: no credential, no card number, the caps, a note twice).
  */
 export const FactsSchema = z
   .array(
@@ -438,6 +447,29 @@ export const FactsSchema = z
   )
   .max(1_000)
 export type BackupFact = z.infer<typeof FactsSchema>[number]
+
+/**
+ * The assistant's lessons, as the lesson store keeps them (the core's skill shape with its
+ * origin): each read again by `checkLesson` - exactly as kept - when it is restored.
+ */
+export const LessonsSchema = z
+  .array(
+    z.strictObject({
+      name: z.string().max(64),
+      description: z.string().max(2_000),
+      content: z.string().max(20_000),
+      origin: z.strictObject({
+        kind: z.literal('learned'),
+        at: time,
+        revision: z.number().int().min(1).max(1_000_000),
+        runId: z.string().max(128).optional(),
+        sources: z.array(z.string().max(300)).max(5).optional(),
+        fetched: z.array(z.string().max(300)).max(10).optional(),
+      }),
+    }),
+  )
+  .max(1_000)
+export type BackupLesson = z.infer<typeof LessonsSchema>[number]
 
 /** A workspace file's type: `type/subtype`, nothing else (it becomes the file's MIME type). */
 const MIME = /^[a-z0-9][a-z0-9!#$&^_.+-]{0,63}\/[a-z0-9!#$&^_.+-]{1,63}$/i

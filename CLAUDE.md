@@ -33,9 +33,11 @@ private apps and private examples (with their shared package):
   text only, nothing executed) and MCP servers (Streamable HTTP: no authorization, headers kept in
   the vault, or OAuth; a server's questions as forms in the chat, its skills and its apps each a
   switch of that server, off by default) - for which `/app/*`'s `connect-src` is any https host
-  and its `frame-src` the apps' sandbox page only; a memory of
-  facts about the person (Settings → Memory, on by default: in every new chat's instruction as
-  data, saved and forgotten by two app tools with Undo in the chat); a model menu in the
+  and its `frame-src` the apps' sandbox page only; the assistant's
+  own memory (Settings → Memory, on by default): notes it writes itself - about the person and
+  their work - in every new chat's instruction as data, lessons in the core's notebook
+  (`learning`, read when picked), each with Undo in the chat, and the local index of the files
+  and chats; a model menu in the
   composer (Auto, Auto across providers, or one model of any provider for everything); 33 UI
   languages. Its own `CLAUDE.md` has the rules (storage namespace, tiers, guards).
 - `apps/site` — https://agent.dudko.dev: the landing page and the docs (Astro + Starlight), with the

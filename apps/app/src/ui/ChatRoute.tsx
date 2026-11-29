@@ -19,6 +19,7 @@ import { useHasServers, useMcp } from '../mcp/use-mcp.ts'
 import { BUILTIN_SKILLS } from '../skills/index.ts'
 import { activeSkills, getSkillsStore, useUserSkills } from '../skills/store.ts'
 import { getFactsStore, useFacts } from '../memory/store.ts'
+import { getLessonsStore, useLessons } from '../memory/lesson-store.ts'
 import { getKnowledge } from '../knowledge/app.ts'
 import { STORAGE } from '../storage.ts'
 import { ChatScreen } from './ChatScreen.tsx'
@@ -60,7 +61,7 @@ export default function ChatRoute(props: {
   voice: ChatVoice
   /** The skills switched off in Settings, by name. */
   skillsOff: string[]
-  /** Memory (Settings → Memory): the assistant knows and keeps facts about the person. */
+  /** Memory (Settings → Memory): the assistant keeps its notes and its lessons between chats. */
   memory: boolean
   /** Search my files and chats (Settings → Memory): the local index and its three tools. */
   localSearch: boolean
@@ -90,8 +91,8 @@ export default function ChatRoute(props: {
     }),
     [own.skills, own.rev, off],
   )
-  // The facts the assistant keeps about the person (another tab's change is read again by the
-  // store); with memory off the agent gets none of them, and no tool to keep one.
+  // The assistant's notes (another tab's change is read again by the store); with memory off the
+  // agent gets none of them, and no tool to keep one - nor its lessons.
   const [factStore] = useState(getFactsStore)
   useEffect(() => void factStore.load().catch(() => {}), [factStore])
   const kept = useFacts(factStore)
@@ -106,6 +107,11 @@ export default function ChatRoute(props: {
         : undefined,
     [props.memory, kept],
   )
+  // Its lessons (the core's notebook, `memory/lesson-store.ts`): the agent reads them itself when
+  // it is built; here they are for the chat's cards - where each stands, and Undo.
+  const [lessonStore] = useState(getLessonsStore)
+  useEffect(() => void lessonStore.load().catch(() => {}), [lessonStore])
+  const learned = useLessons(lessonStore)
   // The search over the person's files and chats: the page's one index (a Web Worker, started
   // only with the setting on, lazily), kept up to date with the workspace and the saved chats.
   const [knowledge] = useState(() => getKnowledge(CHATS))
@@ -228,6 +234,8 @@ export default function ChatRoute(props: {
         onSettings={props.onSettings}
         facts={factStore}
         kept={kept.facts}
+        lessons={lessonStore}
+        learned={learned}
         elicitations={mcp.elicitations}
         onElicitationAnswer={mcpManager?.answerElicitation}
         mcpApps={mcp.apps}

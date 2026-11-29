@@ -35,9 +35,12 @@ const es419: Catalog = {
   'awr.compacted': 'La conversación se resumió para que quepa · {before} → {after} tokens',
   'awr.declinedReason': 'el usuario lo rechazó',
   'mem.add': 'Agregar',
-  'mem.addLabel': 'Agrega un dato sobre ti',
-  'mem.byYou': 'Agregado por ti · {date}',
-  'bk.res.memory': 'Memoria: {added} agregados, {kept} ya estaban aquí.',
+  'mem.addLabel': '¿Qué debe recordar?',
+  'mem.byYou': 'Lo dijiste tú · {date}',
+  'bk.res.memory': 'Notas: {added} agregadas, {kept} ya estaban aquí.',
+  'mem.err.full': 'Las notas están llenas. Elimina una para hacer espacio.',
+  'mem.err.lessonsFull': 'Las lecciones están llenas. Elimina una para hacer espacio.',
+  'bk.res.lessons': 'Lecciones: {added} agregadas, {kept} ya estaban aquí.',
 }
 
 export default es419

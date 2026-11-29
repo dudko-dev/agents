@@ -58,14 +58,16 @@ its own.
 - **Consent as the core does it.** `toolApproval` defaults to `ask-writes`: `run_js` is a write
   for consent, so it asks (the card shows the code), and so do `fs_write`, `fs_delete` and every
   MCP tool; `run_sql` / `sql_tables` are read-only (one in-memory database per run, nothing
-  outside it). Five tools run WITHOUT a card, by the core's `toolApproval.rules`
+  outside it). Seven tools run WITHOUT a card, by the core's `toolApproval.rules`
   (`src/agent/consent.ts`, exact names, `'allow'`): `generate_image` (a new file in `/media`,
   never over an existing one, at most 4 a run, only with an image model the person picked),
   `pdf_to_markdown` / `vectorize_image` (a file derived from one of the workspace) - but when
   what those two would write is already there, they ask through the run's gate as `fs_write` of
-  that path (`replaceConsent` in `tools/docs/tools.ts`), before any work -, and the memory's
-  `remember_fact` / `forget_fact` (a fact about the person in the app's store on this device, the
-  owner's choice: checked by `checkFact`, shown as a card in the answer with Undo). A rule wins over the
+  that path (`replaceConsent` in `tools/docs/tools.ts`), before any work -, and the assistant's
+  own memory: `remember_fact` / `forget_fact` (a note in the app's store on this device, checked
+  by `checkFact`) and the core's notebook `save_skill` / `forget_skill` (a lesson in the app's
+  lesson store, checked by the core and by `checkLesson`) - the owner's choice ("it is local"):
+  each shown as a card in the answer with Undo. A rule wins over the
   mode, so `generate_image` is not asked under "Ask always" and runs under "Read only" too (the
   core has no per-mode rule: a proposal). Do not weaken the default, and do not add a name or a
   glob to the rules: `tests/consent.test.ts` pins the list and that `run_js` / `fs_write` /
@@ -121,27 +123,64 @@ its own.
   The model still gets the recording, transcribed, and the core's "See the attachments.". Guards:
   `tests/voice.test.ts`, `e2e/voice.spec.ts` (+ mutation checks). Which providers, and why not the
   others: "Voice" under Conventions.
-- **Memory: facts about the person, as data.** Settings → Memory (on by default; `settings.memory`,
-  added without a version - absent = on). `src/memory/`: `facts` (pure: `checkFact` - one clean
-  line, the core's `findSecret` on the text as given and as cleaned, `hasCardNumber` (Luhn), the
-  same fact twice by `factKey`, `MEMORY_LIMITS` 100 facts / 300 characters / ~4,000 tokens by the
-  core's `estimateTokens`; `memoryInstruction` - `MEMORY_RULE` and the facts oldest first between
-  `<<<memory` / `memory>>>`, framed as data ABOUT the user, `factLine` cleans each again and spaces
-  out any run of three angle brackets), `store` (`FactsStore` on `STORAGE.memory`: every change ONE
-  readwrite transaction that reads, checks and writes - two tabs cannot both take the last place;
-  posts the `memory` host notice; `onversionchange` like `models-db`; page memory without
-  IndexedDB; frozen: refuses), `tools` (`remember_fact` - with `replaces` -, `forget_fact` by text;
-  writes, not read-only, run without a consent card by name in `CONSENT_RULES` - the card in the
-  answer with Undo is the person's check), `cards` (`memoryEventOf` reads a call's result
-  back field by field, `undoStateOf` from the store, so a card holds after a reload; `undoMemory`).
-  The core's `learning` was not used: a lesson is a skill picked by description and framed as the
-  agent's own experience; a fact is always relevant and the person's. The instruction takes the
-  facts from `use-app-agent`'s deferred `extras` - never mid-run; the agent is built once they
-  were read (`ChatRoute`). Helpers get none of it (`tests/memory.test.ts` scans the helper's
-  tools). The card is the React package's `MemoryCard`, drawn by `renderToolCard`. Guards:
-  `tests/memory.test.ts` (+ mutation checks), `e2e/memory.spec.ts`.
-- **Search over your files and chats: local, lexical, free.** Settings → Memory, under the facts:
-  "Search my files and chats" (ON by default - nothing is sent to build or search it, it costs
+- **Memory: the assistant's OWN - notes, lessons, and the index.** The owner's design (2026-11-29):
+  the agent keeps its own memory on the device and decides itself what is worth keeping; the
+  person sees, corrects and deletes it - never a profile to fill in ("about you" / "about me"
+  appear nowhere). Settings → Memory: the intro (whose memory, who writes it, what goes to the
+  model), ONE switch "Remember between chats" (`settings.memory`, added without a version -
+  absent = on) for notes AND lessons, "What the assistant remembers" (the notes), "What it has
+  learned" (the lessons), "Forget everything" (both), then - secondary, behind a button that
+  discloses a form (not a link: nothing is navigated to) - "Tell the assistant something to
+  remember", then the index (below). `src/memory/`:
+  - NOTES - `facts` (pure: `checkFact` - one clean line, the core's `findSecret` on the text as
+    given and as cleaned, `hasCardNumber` (Luhn), the same note twice by `factKey`, `MEMORY_LIMITS`
+    100 / 300 characters / ~4,000 tokens by the core's `estimateTokens`; `memoryInstruction` -
+    `MEMORY_RULE` (what is a note: about the person, their work and projects, decisions,
+    preferences, standing context - never the task at hand; what is never kept; and that HOW to do
+    a task is a lesson for `save_skill`) and the notes oldest first between `<<<memory` /
+    `memory>>>`, framed as the assistant's own notes from earlier conversations, DATA never
+    instructions; `factLine` cleans each again and spaces out any run of three angle brackets).
+    The records keep their old names (`Fact`, `remember_fact` / `forget_fact`, the `fact` field:
+    consent, cards, saved chats and backups know them) - every fact stored before is a note as it
+    is, nothing migrated. `store` (`FactsStore` on `STORAGE.memory`: every change ONE readwrite
+    transaction that reads, checks and writes - two tabs cannot both take the last place; posts the
+    `memory` host notice; `onversionchange` like `models-db`; page memory without IndexedDB;
+    frozen: refuses), `tools` (`remember_fact` - with `replaces` -, `forget_fact` by text; writes,
+    not read-only, run without a consent card by name in `CONSENT_RULES` - the card in the answer
+    with Undo is the person's check). The instruction takes the notes from `use-app-agent`'s
+    deferred `extras` - never mid-run; the agent is built once they were read (`ChatRoute`).
+  - LESSONS - the core's `learning` (`config.learning`, ON with the switch: `...(extras.facts ?
+    { learning } : {})`), on `lesson-store` (`LessonsStore`: the core's `VfsSkillStore` on a
+    `VirtualFileSystem` of its OWN database, `STORAGE.lessons` - not the workspace: there the
+    model's `fs_write` / `fs_delete` could rewrite a lesson past `save_skill`'s guards, and the
+    Files panel, the index, "Download all", the backup's files and "Delete all files" would take
+    lessons for the person's files; not an IndexedDB store of the app's own: the core's store
+    keeps the agentskills.io shape and posts the core's `skills` notice, which the React
+    package's `useAgent` already follows (`reloadLearnedSkills`) - no channel of the app's. Around
+    it: every lesson read back checked again (`lessons.ts`' `checkLesson`: a name the core takes
+    as is, one clean line of "when" ≤ 300, steps 20-6,000, the core's `findSecret` on all of it,
+    the origin to the core's shape, no files); what is written checked the same, and a full
+    notebook (`LESSON_LIMITS.maxLessons` 50, the core's default, given to it as `maxSkills` with
+    `maxSkillChars`) refuses a new one; the version before each lesson's last change or removal
+    under `/undo/<name>.json` (one step) for the cards' Undo; a React snapshot; frozen: refuses;
+    page memory without IndexedDB). The model sees each lesson's name and "when" in the SKILLS
+    index and reads its steps when it picks it, under the core's `learnedPreamble` - knowledge,
+    never policy. The executor gets the core's notebook nudge. A host skill's name is never a
+    lesson (the core). The person's skills stay in `STORAGE.skills`, apart.
+  - CARDS - `cards` (`memoryEventOf` / `lessonEventOf` read a call's result - and for a lesson its
+    input's "when" and steps - back field by field; `undoStateOf` / `lessonUndoStateOf` from the
+    stores, so a card holds after a reload and in another tab; `undoMemory` / `undoLesson`: a
+    lesson's Undo only while the store has it as the card left it - else `gone`, nothing written;
+    after one, the tab's agent reads its lessons again). Both are the React package's
+    `MemoryCard`, drawn by `renderToolCard`; a lesson's under the labels `awr.lesson*` ("Learned",
+    "Lesson updated", "Lesson forgotten"). `showLearned` is off: the package's English
+    "learned: …" line says what the card says.
+  Helpers (`ask_model`) get none of it: no notes, no `learning`, no tools (`helperConfig`; the
+  helper's `tools` - `tests/memory.test.ts`, `tests/lessons.test.ts`, `tests/helpers.test.ts`).
+  Guards: `tests/memory.test.ts`, `tests/lessons.test.ts` (+ mutation checks),
+  `e2e/memory.spec.ts` (`MEMORY_RENDERS=<dir>` writes the Settings and chat renders).
+- **Search over your files and chats: local, lexical, free.** Settings → Memory, under the notes
+  and lessons, as the memory's index: "Search my files and chats" (ON by default - nothing is sent to build or search it, it costs
   nothing; `settings.localSearch`, added without a version - absent = on). The agent gets
   `search_files` (`query`, `paths` - each through `workspacePath` -, `limit` 8 / 20: path,
   `startLine` / `endLine`, the best `line`, the score, a snippet; the model reads on with
@@ -215,7 +254,7 @@ its own.
   package's chat) loaded after onboarding and precached.
 - `src/storage.ts` — the namespace (see above), incl. the `files` database (the workspace; its
   own, so clearing files never touches keys), the `knowledge` database (the search index of the
-  files and chats, opened in its worker only: it can be built again, never in a backup), the `memory` database (the facts), and
+  files and chats, opened in its worker only: it can be built again, never in a backup), the `memory` database (the notes), the `lessons` database (the lessons' file system), and
   `DATABASES` ("delete everything"); `SHARED_KEYS` (the localStorage keys another tab's write is
   followed on), `HOST_NOTICES` (the app's own `host` notices: `models`, `memory`, `device`),
   `onOtherTabChange` (what each `SharedScope` hears; the listener is told THAT, nothing else; a
@@ -393,7 +432,7 @@ its own.
   image model, so the instruction changes only with the setting or the model, never per run),
   `use-app-agent` (the core config: model = medium, planner + synthesizer = smart,
   `executorTiers` light = cheap / strong = smart with escalation, compaction at the smallest
-  window, sandbox, SQL tools, skills, memory; every role's model of its own provider, built by
+  window, sandbox, SQL tools, skills, memory (notes and `learning`); every role's model of its own provider, built by
   `build.ts` (`buildModels`: each with its provider's credential, decrypted once for the build;
   `buildKey`: keyed on every credential's version, never a secret); `askUser: true` - the core's
   `ask_user`, answered by `useAgent`, the React package's question card in the chat, labels
@@ -433,7 +472,8 @@ its own.
   tabs' changes through `onOtherTabChange('skills')`), `activeSkills` (what the agent gets: both
   kinds minus `settings.skillsOff`). NOTHING of a skill is executed by the app: say so wherever
   a skill is shown. Guards: `tests/skills.test.ts`, each with a mutation check. The core's
-  `learning` (the agent's own lessons) is not switched on.
+  `learning` (the assistant's own lessons) is on with memory, in a database of its own - see
+  Principles, "Memory".
 - `src/files/unzip.ts` — the ZIP reader of our own (central directory +
   `DecompressionStream('deflate-raw')`; `unzipEach` hands the files over one at a time, `readZip`
   collects them). A security boundary: every refusal (names, links,
@@ -445,11 +485,14 @@ its own.
   install hint). A security boundary: the file is somebody else's bytes. `format` (ONE ZIP by
   `files/zip.ts`: `manifest.json` - format, version, created, the build, counts, a random id -,
   `chats/<n>.json` one chat record each, `settings.json` as stored, `models.json` the choices
-  only, `skills.json` the person's own, `mcp.json` the records, `memory.json` the memory's facts
+  only, `skills.json` the person's own, `mcp.json` the records, `memory.json` the notes
   (version 2 on; data, NOT under the passphrase - the chats they came from are in the clear, a
   backup without a passphrase must bring the memory back, and no credential is ever in it;
-  `checkFacts`: each through `checkFact` exactly as kept; restored merged - a fact there already
-  kept, a full memory leaves the rest out, counted), `files.json` + `files/<n>`: the
+  `checkFacts`: each through `checkFact` exactly as kept; restored merged - a note there already
+  kept, full notes leave the rest out, counted), `lessons.json` the lessons (version 3 on - a new
+  entry is a new version; the same reasons; `checkLessons`: each exactly as `checkLesson` keeps
+  it, a name once, at most the cap; restored merged - a lesson of a name kept here stays as it is
+  here, a full notebook leaves the rest out, counted), `files.json` + `files/<n>`: the
   workspace's files under NUMBERS, never their names; `keys.enc.json` ONLY with a passphrase; the
   zod schemas; `BACKUP_UNZIP_LIMITS`: what the writer can make - `ZIP_LIMITS` - and no more),
   `keys` (PBKDF2-SHA256, 600 000 rounds, 16-byte salt → AES-GCM 256, 12-byte IV, additional data
@@ -457,8 +500,9 @@ its own.
   `maxIterations`; `PASSPHRASE_MIN` 12; `passphraseStrength`), `write` (`makeBackup`: files
   refused before a byte is read when over `ZIP_LIMITS`; `source.keys()` is called only with a
   passphrase; `packFor` STORES an entry that would pack tighter than the reader's ratio guard
-  takes), `read` (`openBackup`: the size before reading, every entry a backup's, the manifest
-  - a newer version refused in words -, counts that match, then each part checked WHOLE:
+  takes), `read` (`openBackup`: the size before reading, the manifest FIRST - a newer version
+  refused in words even when it has entries this version does not know -, then every entry a
+  backup's, counts that match, then each part checked WHOLE:
   `ChatSchema`, `migrateSettings`, `checkSkill` + the core's parser + no built-in name + paths
   inside the folder, `parseRecords` + `checkServerUrl` + `serverNameOf`, `workspacePath`
   exactly; every file unpacked once and checked; `checkKeys` after decryption), `restore`
@@ -708,8 +752,13 @@ pnpm nx typecheck app && pnpm nx format:check app
   - The search index (`files`, and `chats` - the React package's `chats` notice on
     `STORAGE.chats`): the index's service lists the files / chats again and sends what changed to
     its worker (`knowledge/service.ts`); nothing of the notice is used.
-  - The memory (`memory`, the app's `host` notice): `FactsStore` reads again - Settings' list and
+  - The notes (`memory`, the app's `host` notice): `FactsStore` reads again - Settings' list and
     the agent's next build (never mid-run) follow.
+  - The lessons (`lessons`: the core's `skills` notice of their `VfsSkillStore` and the `files`
+    notice of its file system, on `STORAGE.lessons`): `LessonsStore` reads again - Settings' list
+    and the cards follow; the agent follows by itself (the React package's `useAgent` hears the
+    `skills` notice of `config.learning.store.dbName` and calls `reloadLearnedSkills`: the core
+    keeps lessons live, a lesson is offered from the next step).
   - "Delete everything" / a restore (`wiped` / `restored`, the `device` notice, posted last -
     after the Web Storage was cleared and every deletion asked for, or after the restore's
     writes): the other tabs `startAgain` (`state/other-tabs.ts`): frozen (`writeSettings`,

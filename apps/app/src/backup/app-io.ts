@@ -1,6 +1,7 @@
 import { IndexedDBStore, IndexedDBVault } from '@dudko.dev/agent-web'
 import { ChatHistoryStore, type ChatRecord } from '@dudko.dev/agent-web-react'
 import { getWorkspace } from '../files/workspace.ts'
+import { getLessonsStore } from '../memory/lesson-store.ts'
 import { getFactsStore } from '../memory/store.ts'
 import { readRecords, writeRecords } from '../mcp/records.ts'
 import { modelsStore } from '../models/store.ts'
@@ -26,8 +27,8 @@ import type { BackupSource } from './write.ts'
 /**
  * The backup's parts from the app's own stores, and back into them - each store through its own
  * module (`storage.ts` names every one): the React package's chat history, the core's memory,
- * the settings, the models store, the skills store, the MCP list, the memory's facts, the
- * workspace, the vault.
+ * the settings, the models store, the skills store, the MCP list, the assistant's notes and its
+ * lessons, the workspace, the vault.
  *
  * Secrets: a provider's credential is decrypted (`getCredential`) and an MCP server's header
  * values read from the vault ONLY by `keys()`, which `makeBackup` calls only with a passphrase and
@@ -99,6 +100,13 @@ export const appBackupSource = (): BackupSource => ({
     await store.load()
     return store.list()
   },
+  lessons: async () =>
+    (await getLessonsStore().list()).map((s) => ({
+      name: s.name,
+      description: s.description,
+      content: s.content,
+      origin: { ...s.origin!, kind: 'learned' as const },
+    })),
   files: {
     list: async () =>
       (await getWorkspace().list()).map((f) => ({
@@ -181,6 +189,13 @@ export const appRestoreTarget = (): RestoreTarget => {
       setHeaders: (id, headers) => vault().setSecret(mcpHeadersRef(id), JSON.stringify(headers)),
       deleteHeaders: (id) => vault().deleteSecret(mcpHeadersRef(id)),
       newId: () => globalThis.crypto.randomUUID(),
+    },
+    lessons: {
+      names: async () => (await getLessonsStore().list()).map((s) => s.name),
+      putBack: (lesson) => getLessonsStore().putBack(lesson),
+      remove: async (name) => {
+        await getLessonsStore().remove(name)
+      },
     },
     facts: {
       list: async () => {
