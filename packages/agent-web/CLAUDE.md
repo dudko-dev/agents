@@ -88,7 +88,8 @@ behind every decision.
   function declarations). Third-party search APIs are not built in - they are recipes for `engine`
   in docs/capabilities.md; do not add adapters back. The provider's request goes through the
   guarded fetch under `searchEgressPolicy` (allow list = the API's host only, POST only, no
-  redirect); its tokens are charged to the run (`addUsage(..., 'search')`); results are filtered
+  redirect); its tokens are charged to the run (`addUsage(..., 'search')`), and so are an
+  `engine`'s when it answers `{ results, usage }` (`searchEngineAnswer` checks it); results are filtered
   by the model's `egress` policy. Result URLs are Google redirect links and are NEVER resolved
   here: the filter judges the redirect host, a site name (`searchSiteUrl`) is used only to drop a
   denied site, and the description promises `web_fetch` only when it can open such a link

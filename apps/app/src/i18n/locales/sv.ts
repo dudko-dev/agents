@@ -137,6 +137,35 @@ const sv: Catalog = {
   'img.picturesNote':
     '”Fråga mig”: en gång per chatt frågar assistenten om den ska generera en bild (det använder den här nyckelns bildkvot) eller rita den som SVG.',
   'img.refused': 'Bilden skapades inte. {reason}',
+  'search.title': 'Webbsökning',
+  'search.lead':
+    'Assistenten kan slå upp saker på webben när en fråga behöver aktuella fakta. Resultaten visas under dess steg och svaret hänvisar till dem; ett resultat öppnas i en ny flik. Appen själv hämtar ingen sida.',
+  'search.on': 'Sök på webben',
+  'search.model': 'Modell som söker',
+  'search.noModel': 'Den här {provider}-nyckeln har ingen modell som kan söka.',
+  'search.sends':
+    'En sökning skickar bara frågan som assistenten skriver till {provider} - aldrig ditt samtal eller dina filer - med din {provider}-nyckel.',
+  'search.costGoogle':
+    'Varje sökning är ett kort Gemini-anrop med Google Search. Googles gratisnivå tillåter ungefär 20 sökningar om dagen per modell och nyckel; vissa modeller, och nyare konton, har inga gratis sökningar.',
+  'search.costAnthropic':
+    'Anthropic tar 10 USD per 1 000 sökningar. En administratör för kontot kan stänga av webbsökning.',
+  'search.costOpenai':
+    'OpenAI tar 10 USD per 1 000 sökningar med en resonerande modell, 25 USD utan.',
+  'search.costOpenrouter':
+    'OpenRouter drar varje sökning från dina krediter (ungefär 0,007 USD med Exa-sökning), även med en gratis modell.',
+  'search.costKimi': 'Moonshot AI tar 0,005 USD per sökning.',
+  'search.costQwen':
+    'Model Studio tar betalt för varje sökning: 10 USD per 1 000 i Singapore, ungefär 0,57 USD per 1 000 i Peking.',
+  'search.tokens':
+    'Sökmodellens tokens tillkommer; de räknas in i svarets förbrukning, avgifterna per sökning gör det inte.',
+  'search.failed': 'Webbsökningen kördes inte ({model}). {reason} Svaret fortsatte utan den.',
+  'search.quota':
+    'Sökkvoten för den här modellen med den här nyckeln är slut för tillfället ({status}), eller så har nyckelns abonnemang ingen.',
+  'search.notOffered':
+    'Den här modellen är inte tillgänglig för den här nyckeln ({status}): välj en annan modell för sökning.',
+  'search.disabled':
+    'Webbsökning är avstängd för det här kontot; dess administratör kan slå på den.',
+  'search.action': 'Inställningar för webbsökning',
   'set.title': 'Inställningar',
   'set.back': 'Tillbaka till chatten',
   'set.closeConfirm': 'Stänga utan att spara? Det du har skrivit i formuläret går förlorat.',

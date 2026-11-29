@@ -11,10 +11,12 @@ import {
   redactSecret,
   sanitizeSearchResults,
   searchBaseUrl,
+  searchEngineAnswer,
   searchModel,
   searchSiteUrl,
   searchStatusMessage,
   searchToolResult,
+  searchUsageOf,
   SEARCH_DEFAULT_MAX_RESULTS,
   SEARCH_GOOGLE_DEFAULT_MODEL,
   SEARCH_GOOGLE_INSTRUCTION,
@@ -368,7 +370,11 @@ test('searchSiteUrl: a title that is a plain host name is the site; anything els
 
 test('searchToolResult: the summary is attached only when there are sources, none has a snippet and none was filtered', () => {
   const r = (snippet: string) => ({ title: 't', url: 'https://a.example.com/', snippet })
-  const answer = { results: [], summary: `Line one.\nLine two.${ch(0x202e)} ${'z'.repeat(2000)}` }
+  const answer = {
+    results: [],
+    summary: `Line one.\nLine two.${ch(0x202e)} ${'z'.repeat(2000)}`,
+    note: SEARCH_GOOGLE_NOTE,
+  }
   const bare = searchToolResult('q', { results: [r('')], filtered: 0, truncated: false }, answer)
   assert.match(String(bare.summary), /^Line one\. Line two\. z+…$/)
   assert.equal(bare.summary?.length, SEARCH_MAX_SUMMARY_CHARS + 1)
@@ -392,6 +398,67 @@ test('searchToolResult: the summary is attached only when there are sources, non
     results: [r('s')],
     untrusted: true,
   })
+})
+
+test('parseSearchResponse: every google answer carries its note; searchToolResult shows the note of the answer it is given, and none without one', () => {
+  assert.equal(parseSearchResponse('google', GROUNDED).note, SEARCH_GOOGLE_NOTE)
+  assert.equal(parseSearchResponse('google', {}).note, SEARCH_GOOGLE_NOTE)
+  const r = { title: 't', url: 'https://a.example.com/', snippet: 's' }
+  const clean = { results: [r], filtered: 0, truncated: false }
+  assert.equal(searchToolResult('q', clean, { results: [] }).note, undefined)
+  assert.equal(searchToolResult('q', clean, { results: [], note: 'Mine.' }).note, 'Mine.')
+})
+
+test('searchUsageOf: whole non-negative counts, the total their sum, reasoning within the output; none spent is undefined', () => {
+  assert.deepEqual(
+    searchUsageOf({ inputTokens: 10.7, outputTokens: 5, totalTokens: 999, reasoningTokens: 50 }),
+    { inputTokens: 10, outputTokens: 5, totalTokens: 15, reasoningTokens: 5 },
+  )
+  assert.deepEqual(searchUsageOf({ inputTokens: 3 }), {
+    inputTokens: 3,
+    outputTokens: 0,
+    totalTokens: 3,
+    reasoningTokens: 0,
+  })
+  for (const none of [
+    undefined,
+    null,
+    7,
+    'x',
+    {},
+    { inputTokens: -1, outputTokens: Number.NaN },
+    { inputTokens: Infinity },
+    { inputTokens: '100' },
+  ]) {
+    assert.equal(searchUsageOf(none), undefined, JSON.stringify(none))
+  }
+})
+
+test("searchEngineAnswer: a list is the results and nothing else; an answer's usage, summary and note are checked", () => {
+  const list = [{ title: 'A', url: 'https://a.example.com/', snippet: 's' }]
+  assert.deepEqual(searchEngineAnswer(list), { results: list })
+  assert.deepEqual(
+    searchEngineAnswer({
+      results: list,
+      usage: { inputTokens: 1, outputTokens: 2 },
+      summary: 'Said.',
+      note: `One${ch(0x200b)} line.\nTwo.`,
+      extra: 'dropped',
+    }),
+    {
+      results: list,
+      summary: 'Said.',
+      usage: { inputTokens: 1, outputTokens: 2, totalTokens: 3, reasoningTokens: 0 },
+      note: 'One line. Two.',
+    },
+  )
+  assert.equal(searchEngineAnswer({ results: list, note: `${'n'.repeat(500)}` }).note?.length, 301)
+  for (const junk of [undefined, null, 'x', 5, {}, { results: 'x' }, { results: {} }]) {
+    assert.deepEqual(searchEngineAnswer(junk).results, [], JSON.stringify(junk))
+  }
+  assert.equal(searchEngineAnswer({ results: list, summary: 7 }).summary, undefined)
+  assert.equal(searchEngineAnswer({ results: list, summary: '  ' }).summary, undefined)
+  assert.equal(searchEngineAnswer({ results: list, note: 7 }).note, undefined)
 })
 
 // ── cleaning ─────────────────────────────────────────────────────────────────

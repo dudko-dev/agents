@@ -13,6 +13,7 @@ import type {
   ProviderId,
 } from './types.ts'
 import type { FailedCall } from './unavailable.ts'
+import type { SearchApi, SearchFailureKind } from './search/types.ts'
 
 /**
  * Everything the app knows about one provider, in one module (`providers/<id>.ts`); the registry
@@ -60,7 +61,32 @@ export interface ProviderDef {
    * `capabilities.imageGeneration`). Absent: the provider makes no images here, and the app says so.
    */
   image?: ProviderImages
+  /**
+   * Web search through the provider's own server-side search, for a provider that has one and
+   * whose search endpoint answers a browser (with `capabilities.searchGrounding`). Absent: the
+   * provider does not search here (DeepSeek has no web search).
+   */
+  search?: ProviderSearch
   // Later phases add their factories here (speech, transcription, embeddings).
+}
+
+/**
+ * How a provider searches the web: which of its models can, which one the app picks, and the
+ * request - the core's built-in Google provider (`api` absent: Gemini grounding, `search.provider:
+ * 'google'`), or an engine of the app's (`api`: a lazy chunk, `providers/search/<id>.ts`).
+ */
+export interface ProviderSearch {
+  /** Whether a listed model can run the provider's search (from its docs, dated in the module). */
+  is: (model: ModelInfo) => boolean
+  /**
+   * How good a default a model is, as numbers compared left to right (higher first): the
+   * cheapest that searches. A person may choose any model `is` takes (Settings: Web search).
+   */
+  rank: (model: ModelInfo) => number[]
+  /** The engine's request builder and parser; absent: the core's built-in `google` provider. */
+  api?: () => Promise<SearchApi>
+  /** What a failed search call means where the status alone does not say it (`models/search.ts`). */
+  failure?: (call: FailedCall) => SearchFailureKind | undefined
 }
 
 export interface ProviderImages {

@@ -143,6 +143,35 @@ const ca: Catalog = {
   'img.picturesNote':
     '«Pregunta-m’ho»: una vegada per xat, l’assistent pregunta si cal generar una imatge (fa servir la quota d’imatges d’aquesta clau) o dibuixar-la en SVG.',
   'img.refused': 'La imatge no s’ha creat. {reason}',
+  'search.title': 'Cerca web',
+  'search.lead':
+    'L’assistent pot buscar al web quan una pregunta necessita dades actuals. Els resultats es mostren sota el seu pas i la resposta els cita; un resultat s’obre en una pestanya nova. L’aplicació mateixa no baixa cap pàgina.',
+  'search.on': 'Cerca al web',
+  'search.model': 'Model que cerca',
+  'search.noModel': 'Aquesta clau de {provider} no té cap model que pugui cercar.',
+  'search.sends':
+    'Una cerca envia a {provider} només la consulta que escriu l’assistent - mai la teva conversa ni els teus fitxers - amb la teva clau de {provider}.',
+  'search.costGoogle':
+    'Cada cerca és una crida curta a Gemini amb Google Search. El nivell gratuït de Google permet unes 20 cerques al dia per model i clau; alguns models, i els comptes més nous, no en tenen de gratuïtes.',
+  'search.costAnthropic':
+    'Anthropic cobra 10 USD per cada 1.000 cerques. Un administrador del compte pot desactivar la cerca web.',
+  'search.costOpenai':
+    'OpenAI cobra 10 USD per cada 1.000 cerques amb un model de raonament, i 25 USD sense.',
+  'search.costOpenrouter':
+    'OpenRouter cobra cada cerca dels teus crèdits (uns 0,007 USD amb la cerca d’Exa), també amb un model gratuït.',
+  'search.costKimi': 'Moonshot AI cobra 0,005 USD per cerca.',
+  'search.costQwen':
+    'Model Studio cobra cada cerca: 10 USD per cada 1.000 a Singapur, uns 0,57 USD per cada 1.000 a Pequín.',
+  'search.tokens':
+    'Els tokens del model de cerca s’hi afegeixen; es compten en el consum de la resposta, les tarifes per cerca no.',
+  'search.failed': 'La cerca web no s’ha fet ({model}). {reason} La resposta ha continuat sense.',
+  'search.quota':
+    'La quota de cerca d’aquest model amb aquesta clau s’ha esgotat de moment ({status}), o el pla de la clau no en té.',
+  'search.notOffered':
+    'Aquest model no està disponible per a aquesta clau ({status}): tria un altre model per a la cerca.',
+  'search.disabled':
+    'La cerca web està desactivada per a aquest compte; el seu administrador la pot activar.',
+  'search.action': 'Configuració de la cerca',
   'set.title': 'Configuració',
   'set.back': 'Torna al xat',
   'set.closeConfirm': 'Vols tancar sense desar? El que has escrit al formulari es perdrà.',

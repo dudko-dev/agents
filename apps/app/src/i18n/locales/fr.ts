@@ -145,6 +145,36 @@ const fr: Catalog = {
   'img.picturesNote':
     '« Me demander » : une fois par discussion, l’assistant demande s’il faut générer une image (cela utilise le quota d’images de cette clé) ou la dessiner en SVG.',
   'img.refused': 'L’image n’a pas été créée. {reason}',
+  'search.title': 'Recherche web',
+  'search.lead':
+    'L’assistant peut chercher sur le web quand une question demande des faits à jour. Les résultats s’affichent sous son étape et la réponse les cite ; un résultat s’ouvre dans un nouvel onglet. L’application elle-même ne récupère aucune page.',
+  'search.on': 'Chercher sur le web',
+  'search.model': 'Modèle qui cherche',
+  'search.noModel': 'Cette clé {provider} ne liste aucun modèle capable de chercher.',
+  'search.sends':
+    'Une recherche n’envoie à {provider} que la requête écrite par l’assistant - jamais votre conversation ni vos fichiers - avec votre clé {provider}.',
+  'search.costGoogle':
+    'Chaque recherche est un court appel à Gemini avec Google Search. L’offre gratuite de Google permet environ 20 recherches par jour, par modèle et par clé ; certains modèles, et les comptes plus récents, n’ont aucune recherche gratuite.',
+  'search.costAnthropic':
+    'Anthropic facture 10 USD les 1 000 recherches. Un administrateur du compte peut désactiver la recherche web.',
+  'search.costOpenai':
+    'OpenAI facture 10 USD les 1 000 recherches avec un modèle de raisonnement, 25 USD sans.',
+  'search.costOpenrouter':
+    'OpenRouter débite chaque recherche de vos crédits (environ 0,007 USD avec la recherche Exa), même avec un modèle gratuit.',
+  'search.costKimi': 'Moonshot AI facture 0,005 USD par recherche.',
+  'search.costQwen':
+    'Model Studio facture chaque recherche : 10 USD les 1 000 à Singapour, environ 0,57 USD les 1 000 à Pékin.',
+  'search.tokens':
+    'Les jetons du modèle de recherche s’y ajoutent ; ils comptent dans la consommation de la réponse, les frais par recherche non.',
+  'search.failed':
+    'La recherche web n’a pas eu lieu ({model}). {reason} La réponse a continué sans elle.',
+  'search.quota':
+    'Le quota de recherche de ce modèle avec cette clé est épuisé pour l’instant ({status}), ou l’offre de la clé n’en comprend pas.',
+  'search.notOffered':
+    'Ce modèle n’est pas disponible pour cette clé ({status}) : choisissez un autre modèle pour la recherche.',
+  'search.disabled':
+    'La recherche web est désactivée pour ce compte ; son administrateur peut l’activer.',
+  'search.action': 'Réglages de la recherche web',
   'set.title': 'Réglages',
   'set.back': 'Retour à la discussion',
   'set.closeConfirm':

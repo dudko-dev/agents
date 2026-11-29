@@ -1,0 +1,76 @@
+{
+  "_note": "SHAPE of a Responses API answer with the hosted web_search tool and include: [\"web_search_call.action.sources\"], from developers.openai.com/api/docs/guides/tools-web-search (read 2026-11-29). Fields only: ids and texts are made up.",
+  "id": "resp_test",
+  "object": "response",
+  "status": "completed",
+  "model": "gpt-5.5-mini",
+  "output": [
+    {
+      "type": "reasoning",
+      "id": "rs_test",
+      "summary": []
+    },
+    {
+      "type": "web_search_call",
+      "id": "ws_test",
+      "status": "completed",
+      "action": {
+        "type": "search",
+        "query": "node.js latest lts release",
+        "sources": [
+          {
+            "type": "url",
+            "url": "https://nodejs.example.org/en/about/releases?utm_source=openai"
+          },
+          {
+            "type": "url",
+            "url": "https://news.example.com/node-26-lts?utm_source=openai"
+          },
+          {
+            "type": "url",
+            "url": "https://blog.example.net/upgrading-node"
+          }
+        ]
+      }
+    },
+    {
+      "type": "message",
+      "id": "msg_test",
+      "status": "completed",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "output_text",
+          "text": "Node.js 26 is the active LTS line ([nodejs.example.org](https://nodejs.example.org/en/about/releases?utm_source=openai)). It entered LTS on 28 October 2026 ([news.example.com](https://news.example.com/node-26-lts?utm_source=openai)).",
+          "annotations": [
+            {
+              "type": "url_citation",
+              "start_index": 35,
+              "end_index": 119,
+              "url": "https://nodejs.example.org/en/about/releases?utm_source=openai",
+              "title": "Node.js Releases"
+            },
+            {
+              "type": "url_citation",
+              "start_index": 157,
+              "end_index": 231,
+              "url": "https://news.example.com/node-26-lts?utm_source=openai",
+              "title": "Node.js 26 enters LTS"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "usage": {
+    "input_tokens": 8211,
+    "input_tokens_details": {
+      "cached_tokens": 0
+    },
+    "output_tokens": 240,
+    "output_tokens_details": {
+      "reasoning_tokens": 128
+    },
+    "total_tokens": 8451
+  }
+}

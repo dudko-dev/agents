@@ -1,0 +1,45 @@
+{
+  "_note": "SHAPE of an OpenRouter chat completion with plugins: [{ id: web, engine: exa }], from openrouter.ai/docs/guides/features/web-search (read 2026-11-29): message.annotations[] url_citation { url, title, content, start_index, end_index }. Fields only: ids and texts are made up.",
+  "id": "gen-test",
+  "object": "chat.completion",
+  "model": "google/gemini-3.5-flash-lite",
+  "choices": [
+    {
+      "index": 0,
+      "finish_reason": "stop",
+      "message": {
+        "role": "assistant",
+        "content": "Node.js 26 is the active LTS line [nodejs.example.org](https://nodejs.example.org/en/about/releases). Version 24 is in maintenance [blog.example.net](https://blog.example.net/upgrading-node).",
+        "annotations": [
+          {
+            "type": "url_citation",
+            "url_citation": {
+              "url": "https://nodejs.example.org/en/about/releases",
+              "title": "Node.js Releases",
+              "content": "Node.js 26 (codename Krypton) entered Active LTS on 28 October 2026.",
+              "start_index": 34,
+              "end_index": 100
+            }
+          },
+          {
+            "type": "url_citation",
+            "url_citation": {
+              "url": "https://blog.example.net/upgrading-node",
+              "title": "Upgrading Node",
+              "start_index": 131,
+              "end_index": 190
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 1830,
+    "completion_tokens": 62,
+    "total_tokens": 1892,
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    }
+  }
+}

@@ -681,6 +681,17 @@ of invisible characters, capped per field and in total, flagged `untrusted`. The
 search tools (server-side, inside the model call) are a different mechanism with none of these
 controls and are left for a separate change.
 
+**An engine may say what its search spent.** A host that calls a provider's server-side search
+as a search of its own - a separate request with only the query, like the google provider - runs
+a model, and those tokens are as real as the grounding call's. An `engine` may therefore answer
+`{ results, usage?, summary?, note? }` instead of a bare list: `usage` is charged exactly as the
+provider's is (phase `'search'`, in every total and against the limits), checked first (whole
+non-negative counts, the total recomputed as their sum - an engine cannot under- or over-state it
+by a wrong total); `summary` follows the provider's rule (attached only when no result has a
+snippet and nothing was filtered); `note` says what the results are, as `SEARCH_GOOGLE_NOTE`
+does for the provider. A search's per-call fee is not a token and is not counted: the host says
+it where the person turns search on. A bare list stays what it was - no usage, no note.
+
 ## Media: three models, one object, bytes that stay out of the context
 
 Image generation, speech and transcription are tools a model may call, and one input path

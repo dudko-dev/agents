@@ -65,6 +65,23 @@ its own.
   header, an SVG's markup and an HTML file's content are never trusted: `src/files/names.ts`,
   `tools/docs/svg.ts`, `tools/docs/sniff.ts`, `tools/sql/load.ts` are the guards (below), and an
   HTML file is drawn only inside the React package's sandboxed frame ("HTML preview", below).
+- **Web search through the providers already connected - no new service, no new key.**
+  Settings → Web search: "Search the web" is OFF until the person turns it on (and the tab is
+  shown only when a connected provider can search). The agent then has the core's `web_search`:
+  Google through the core's own provider (Google Search by Gemini grounding,
+  `search.provider: 'google'`, the Google credential through `searchCredentials`), every other
+  provider through an ENGINE of the app's (`agent/search.ts`: one request to that provider's own
+  server-side search). A search sends the query and a fixed instruction - nothing of the
+  conversation -, with THAT provider's key, decrypted at the call, to THAT provider's host (the
+  core's guarded fetch over `providerFetch`: POST only, no redirect, no cookies or referrer,
+  bounded). Results go back to the core (cleaned, capped, `untrusted`) and are shown by the React
+  package's search results (plain text, safe links in a new tab); the app fetches no page and
+  `web_fetch` stays OFF. What a search model spends is charged as phase `search` (an engine
+  answers `{ results, usage }`). A failed search is said in the chat (which model, why - quota,
+  not offered, the key, the balance, switched off) with the way to Settings; nothing is switched
+  or retried. Read-only for consent (the core's default): NOT in `CONSENT_RULES`. Helpers
+  (`ask_model`) never get it. Guards: `tests/search.test.ts`, `e2e/search.spec.ts` (+ mutation
+  checks). Which providers, and why the others are not: "Web search" under Conventions.
 - **Every string through the catalog.** `src/i18n/en.ts` is the source (`MessageKey`); 32 more
   locales are lazily loaded chunks. A new key goes into every catalog in the same change
   (`tests/i18n.test.ts` fails on a missing key, a placeholder mismatch or a missing plural form).
@@ -135,6 +152,23 @@ its own.
   the app no longer offers - its vault entry, model list, roles and model choice - is removed
   when the app opens: `forgetRemovedProviders` in `state/vault.ts`, `migrateSettings`;
   `e2e/removed-provider.spec.ts`).
+- `src/models/search.ts` — web search: `canSearch` (a provider with `ProviderDef.search` and the
+  capability), `searchModels` / `pickSearchModel` (pure, from the listing: `ProviderDef.search.
+  rank`, the cheapest that searches, the person's `settings.searchModel` on top while that
+  provider searches and lists it), `resolveSearchProvider` (off unless `settings.webSearch`; the
+  person's `roles.search`, else the chat provider, else the first that can), `searchFailureOf`
+  (a failed search call as `SearchFailureKind`). `src/providers/search/` — `types` (`SearchApi`:
+  request builder + parser; `SearchFailureKind`), `common` (the fixed instruction, `searchPrompt`,
+  `citedSentence`, `Sources`), `anthropic` (the Messages API's `web_search_20250305`),
+  `responses` (the Responses API's `web_search`: OpenAI, Kimi, Qwen), `openrouter` (the `web`
+  plugin on Exa) - each a lazy chunk, pure, tested on `tests/fixtures/search/*.json` (recorded
+  shapes, fields only). `src/agent/search.ts` — `searchConfig` (the core's `search` for the
+  choice), `searchEngine` (one request, its own key and host; `usage`, `summary`, `note` back to
+  the core; a failure reported and thrown in English for the model, never with the key or the
+  provider's text), `searchCredentials` (the read-only store the core's Google provider reads the
+  Google key from). The settings: `webSearch` (default false), `searchModel`, `roles.search` -
+  added without a version (absent = off). `ui/Settings.tsx`'s `SearchSection`;
+  `ui/settings/tabs.ts` (`SETTINGS_TABS`, `visibleTabs`).
 - `src/models/image.ts` — the image role: `pickImageModel` (pure, from the listing:
   `ProviderDef.image.rank`, the person's choice on top), `resolveImageProvider`, `readsImages`.
   A provider makes images only where its AI SDK package has an image model (`ProviderDef.image`:
@@ -192,7 +226,9 @@ its own.
   everything on this device"; its confirmation is a dialog that offers "Back up first"; frozen
   from its first step, the other tabs told last).
 - `src/agent/` — `consent` (the tools that run without a card: see Principles), `instructions` (the system instruction: run-stable, answers in the user's
-  language, when to compute with `run_js` / `run_sql`; `describeContext` carries the date;
+  language, when to compute with `run_js` / `run_sql`; one fixed sentence about the web -
+  `NO_WEB_LINE`, or with search on `WEB_SEARCH_LINE`: when to search, cite results as Markdown
+  links, the results are leads; `describeContext` carries the date;
   `systemInstruction(pictures, imageModel)` adds ONE fixed sentence per `settings.pictures` -
   `ask`: ask once per chat with `ask_user` "Generate an image" (the image model named, its quota) /
   "Draw it as SVG", remembered for the chat; `generate` / `draw`: never ask - and none without an
@@ -212,8 +248,9 @@ its own.
   `tests/helpers.test.ts` and a mutation check; a helper's model shown in its row by
   `ChatScreen`'s `renderSubagent`), `use-unavailable` (the models a run could not use - not
   available, no balance, the key refused (`models/watch.ts` `onRefused`) - per provider, model and
-  role (or helper profile), said in the chat with a button to Models; nothing stored, replaced or
-  retried).
+  role (or helper profile), said in the chat with a button to Models; and the web searches that
+  did not run, each provider, model and reason once, with a button to Settings → Web search;
+  nothing stored, replaced or retried), `search` (web search: see Principles).
   `settings.pictures` (Settings → Images, "When I ask for a picture": Ask me / Always generate /
   Always draw, shown only with an image model) has no version of its own: a record without it
   reads as `ask`. `e2e/pictures.spec.ts`: the two buttons, Generate → `generate_image`, Draw →
@@ -341,8 +378,9 @@ pnpm nx typecheck app && pnpm nx format:check app
 
 - Prettier as the root (`src/**/*.{ts,tsx,css}`, `tests`, `e2e`, the configs).
 - Imports with `.ts` / `.tsx` extensions (Vite and Node's type stripping both read them).
-- Settings is tabs (`SETTINGS_TABS`: Providers, Models, Images, Skills, MCP servers, App and
-  data); Skills, MCP and Backup are lazy chunks, precached (the MCP connector is not: ~70 KB gzipped,
+- Settings is tabs (`SETTINGS_TABS`: Providers, Models, Images, Web search - only when a
+  connected provider can search -, Skills, MCP servers, App and data); Skills, MCP and Backup
+  are lazy chunks, precached (the MCP connector is not: ~70 KB gzipped,
   fetched on demand). In Settings every control is at least 40 px tall.
 - Prettier is run on `.ts` / `.tsx` / `.css` only (the package's `format` script): `prettier
   --write src` would also rewrite the built-in `SKILL.md` files and the JSON fixtures.
@@ -355,7 +393,9 @@ pnpm nx typecheck app && pnpm nx format:check app
   may widen. What keeps the page from an arbitrary host is the CODE: `fetch` is called in
   `providers/http.ts` and `mcp/fetch.ts` only (`tests/mcp.test.ts` scans for it, and for
   XMLHttpRequest / WebSocket / EventSource / sendBeacon), `web_fetch` stays off, `run_js` has no
-  network. A new place that makes a request is a change to that test, with the reason.
+  network. A new place that makes a request is a change to that test, with the reason. Web
+  search makes no new one: the core's Google provider gets `providerFetch` as its `fetch`, and an
+  engine calls the core's guarded fetch with `fetch: providerFetch`.
 - The CSP for `/app/*` is in `apps/site/public/_headers`; a change to it, or anything new the app
   loads, is proved by `test:e2e:site` (zero violations of the APP: `e2e/test.ts` tells them from
   what the sandboxed preview refused a page, by the document - `about:srcdoc` is the preview's).
@@ -469,6 +509,43 @@ pnpm nx typecheck app && pnpm nx format:check app
   `capabilities: CHAT_AND_IMAGES`, its listing keeping the image models (bump `LISTING_SCHEMA` in
   `models/tiers.ts` when what is kept of a listing changes: stored listings are then read again),
   tests in `tests/image.test.ts`.
+- **Web search: which providers, and how** (checked 2026-11-29; the request and answer shapes
+  from each provider's current docs, CORS by a preflight with curl from Origin
+  https://agent.dudko.dev, `OPTIONS` with the request's headers, no key - and the answer to a
+  made-up key where it has CORS headers). Offered:
+  - Google: the core's provider (Gemini `generateContent` with `google_search`); the preflight
+    allows `content-type, x-goog-api-key`. The default model is the core's measured
+    `gemini-2.5-flash-lite` (`GOOGLE_SEARCH_DEFAULT`), then Flash-Lite / Flash / Pro by price:
+    with five free-tier keys it grounded on three and answered 404 "no longer available to new
+    users" on the two newest; every 3.x model answered 429 with grounding on all five (and 200
+    without). The listing names them all on every key: a 404 / 429 is said, the person picks
+    another model - never switched.
+  - Anthropic: `POST api.anthropic.com/v1/messages` with `web_search_20250305` (`max_uses: 1`,
+    called directly - no dynamic filtering); results with `page_age`, snippets are the
+    `cited_text` quotes; an error inside a 200 (`web_search_tool_result_error`); 400 when an
+    administrator switched web search off (`disabled`). Preflight 200, `*`, the four headers.
+    Haiku first. $10 / 1,000 searches.
+  - OpenAI: `POST api.openai.com/v1/responses` with `web_search`, `tool_choice: required`,
+    `store: false`, `reasoning.effort: low` on a reasoning model; snippets are the sentences the
+    `url_citation`s close. Preflight 200, `*`. A mini model first, a reasoning one before one
+    without ($10 vs $25 / 1,000).
+  - OpenRouter: `POST openrouter.ai/api/v1/chat/completions` with `plugins: [{ id: "web",
+    engine: "exa" }]`; snippets are the annotations' `content`. Preflight 204, `*`. The cheapest
+    priced model. Exa ~$0.007 a search.
+  - Kimi: `POST api.moonshot.{ai,cn}/v1/responses` with `web_search` (K3 models only;
+    `reasoning.effort: low`). Preflight 204, the origin, on both hosts; a 401 carries it too.
+    Its `/v1/tools/search` (a plain search API) is NOT used: 403 to the preflight, no CORS
+    headers, both hosts. $0.005 a search.
+  - Qwen: `POST dashscope{-intl,}.aliyuncs.com/compatible-mode/v1/responses` with `web_search`
+    (Qwen3.5-3.8 / Qwen4 Max / Plus / Flash). Preflight 200, the origin; a 401 carries it. Not the
+    Chat Completions `enable_search`: its docs say the OpenAI-compatible protocol returns no
+    sources. $10 / 1,000 (Singapore), ~$0.57 (Beijing).
+  Not offered: DeepSeek - no web search in its API. A provider whose search endpoint refuses a
+  browser is not offered, never routed around. A new one: `ProviderDef.search` (`is`, `rank`,
+  `api`, maybe `failure`), `withSearch(...)` capabilities, its engine in `providers/search/` with
+  a recorded-shape fixture and tests, its cost sentence (`search.cost<Id>`) in every catalog.
+  What a search costs per call is not a token: Settings says it; the search model's tokens are
+  counted (phase `search`).
 - A new tool that takes a path from the model: `workspacePath` (and `outputPath` for what it
   writes) from `src/files/names.ts`, never the string as given.
 - The site serves `/app/assets/*` immutable and `/app/sw.js` + the manifest `no-cache`

@@ -142,6 +142,36 @@ const pl: Catalog = {
   'img.picturesNote':
     '„Zapytaj mnie”: raz na czat asystent pyta, czy wygenerować obraz (zużywa to limit obrazów tego klucza), czy narysować go jako SVG.',
   'img.refused': 'Obraz nie powstał. {reason}',
+  'search.title': 'Wyszukiwanie w sieci',
+  'search.lead':
+    'Asystent może poszukać informacji w sieci, gdy pytanie wymaga aktualnych faktów. Wyniki pojawiają się pod jego krokiem, a odpowiedź je cytuje; wynik otwiera się w nowej karcie. Sama aplikacja nie pobiera żadnej strony.',
+  'search.on': 'Szukaj w sieci',
+  'search.model': 'Model, który wyszukuje',
+  'search.noModel': 'Ten klucz {provider} nie ma żadnego modelu, który potrafi wyszukiwać.',
+  'search.sends':
+    'Wyszukiwanie wysyła do {provider} tylko zapytanie napisane przez asystenta - nigdy Twojej rozmowy ani Twoich plików - z Twoim kluczem {provider}.',
+  'search.costGoogle':
+    'Każde wyszukiwanie to krótkie wywołanie Gemini z Google Search. Bezpłatny poziom Google pozwala na około 20 wyszukiwań dziennie na model i klucz; niektóre modele i nowsze konta nie mają darmowych wyszukiwań.',
+  'search.costAnthropic':
+    'Anthropic pobiera 10 USD za 1000 wyszukiwań. Administrator konta może wyłączyć wyszukiwanie w sieci.',
+  'search.costOpenai':
+    'OpenAI pobiera 10 USD za 1000 wyszukiwań z modelem rozumującym, 25 USD bez niego.',
+  'search.costOpenrouter':
+    'OpenRouter pobiera opłatę za każde wyszukiwanie z Twoich kredytów (około 0,007 USD z wyszukiwaniem Exa), także przy darmowym modelu.',
+  'search.costKimi': 'Moonshot AI pobiera 0,005 USD za wyszukiwanie.',
+  'search.costQwen':
+    'Model Studio pobiera opłatę za każde wyszukiwanie: 10 USD za 1000 w Singapurze, około 0,57 USD za 1000 w Pekinie.',
+  'search.tokens':
+    'Tokeny modelu wyszukującego dochodzą do tego; liczą się do zużycia odpowiedzi, opłaty za wyszukiwanie nie.',
+  'search.failed':
+    'Wyszukiwanie w sieci nie zostało wykonane ({model}). {reason} Odpowiedź była kontynuowana bez niego.',
+  'search.quota':
+    'Limit wyszukiwań tego modelu dla tego klucza na razie się wyczerpał ({status}) albo plan klucza go nie obejmuje.',
+  'search.notOffered':
+    'Ten model nie jest dostępny dla tego klucza ({status}): wybierz inny model do wyszukiwania.',
+  'search.disabled':
+    'Wyszukiwanie w sieci jest wyłączone dla tego konta; jego administrator może je włączyć.',
+  'search.action': 'Ustawienia wyszukiwania',
   'set.title': 'Ustawienia',
   'set.back': 'Wróć do czatu',
   'set.closeConfirm': 'Zamknąć bez zapisywania? To, co wpisano w formularzu, zostanie utracone.',

@@ -1,7 +1,21 @@
 import { FAMILY_DATA, openaiClass } from '../models/families.ts'
 import { apiKeyField, errorObjectOf, versionOfId, type ProviderDef } from './def.ts'
 import { providerFetch } from './http.ts'
-import { CHAT_AND_IMAGES } from './types.ts'
+import { CHAT_AND_IMAGES, withSearch } from './types.ts'
+
+/** The API the app's chat and search call. */
+export const OPENAI_BASE_URL = 'https://api.openai.com/v1'
+
+/**
+ * The models the Responses API's `web_search` takes (developers.openai.com/api/docs/guides/
+ * tools-web-search, read 2026-11-29): GPT-4o, GPT-4.1 and GPT-5 and later, o3 / o4-mini; not the
+ * nano models, the search-preview models of Chat Completions, Pro, Codex or the chat aliases.
+ */
+const OPENAI_SEARCHES = /^(?:gpt-(?:4\.1|4o|[5-9])|o[34])(?:[.-]|$)/
+const OPENAI_NOT_SEARCH =
+  /nano|pro|codex|chat-latest|search|realtime|audio|tts|transcribe|image|instruct/
+/** A reasoning model (GPT-5 and later, the o series): it takes a reasoning effort. */
+const reasons = (id: string): boolean => /^(?:gpt-[5-9]|o\d)/.test(id)
 
 export const openai: ProviderDef = {
   id: 'openai',
@@ -9,7 +23,7 @@ export const openai: ProviderDef = {
   blurb: 'prov.openai',
   keyUrl: 'https://platform.openai.com/api-keys',
   fields: apiKeyField('sk-…'),
-  capabilities: CHAT_AND_IMAGES,
+  capabilities: withSearch(CHAT_AND_IMAGES),
   list: async (credential, fetchImpl, now) =>
     (await import('./list/openai.ts')).listOpenAI(credential, fetchImpl, now),
   chat: async (modelId, credential) => {
@@ -28,6 +42,25 @@ export const openai: ProviderDef = {
     if (statusCode === 403) return /\bmodel\b/i.test(message) && /\baccess\b/i.test(message)
     if (statusCode === 404) return /\bmodel\b/i.test(message)
     return false
+  },
+  // The Responses API's hosted web search, in a request of its own (`search/responses.ts`).
+  search: {
+    is: (m) => OPENAI_SEARCHES.test(m.id) && !OPENAI_NOT_SEARCH.test(m.id),
+    // A mini before the full model (the price); a reasoning model before one without (its
+    // searches cost $10 per 1,000, not $25); then the newest.
+    rank: (m) => [/mini/.test(m.id) ? 1 : 0, reasons(m.id) ? 1 : 0, ...versionOfId(m.id)],
+    api: async () =>
+      (await import('./search/responses.ts')).responsesSearch({
+        base: () => OPENAI_BASE_URL,
+        vendor: 'OpenAI',
+        // A search is forced; a reasoning model thinks briefly (web search needs more than
+        // `minimal`); the response is not stored at OpenAI.
+        extra: (model) => ({
+          tool_choice: 'required',
+          store: false,
+          ...(reasons(model) ? { reasoning: { effort: 'low' } } : {}),
+        }),
+      }),
   },
   image: {
     is: (m) => /^(gpt-image-|dall-e-)/.test(m.id),

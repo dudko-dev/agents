@@ -157,6 +157,37 @@ export const en = {
     'Ask me: once per chat, the assistant asks whether to generate an image (it uses this key’s image quota) or to draw it as SVG.',
   'img.refused': 'The picture was not made. {reason}',
 
+  // ── web search ──
+  'search.title': 'Web search',
+  'search.lead':
+    'The assistant can look things up on the web when a question needs current facts. The results show under its step and the answer cites them; a result opens in a new tab. The app itself fetches no page.',
+  'search.on': 'Search the web',
+  'search.model': 'Model that searches',
+  'search.noModel': 'This {provider} key lists no model that can search.',
+  'search.sends':
+    'A search sends {provider} only the query the assistant writes - never your conversation or your files - with your {provider} key.',
+  'search.costGoogle':
+    'Each search is a short Gemini call with Google Search. Google’s free tier allows about 20 searches a day per model and key; some models, and newer accounts, have no free searches.',
+  'search.costAnthropic':
+    'Anthropic bills $10 per 1,000 searches. An administrator of the account can switch web search off.',
+  'search.costOpenai':
+    'OpenAI bills $10 per 1,000 searches with a reasoning model, $25 without one.',
+  'search.costOpenrouter':
+    'OpenRouter bills each search to your credits (about $0.007 with its Exa search), also with a free model.',
+  'search.costKimi': 'Moonshot AI bills $0.005 per search.',
+  'search.costQwen':
+    'Model Studio bills each search: $10 per 1,000 in Singapore, about $0.57 per 1,000 in Beijing.',
+  'search.tokens':
+    'The search model’s tokens come on top; they are counted in the answer’s usage, the per-search fees are not.',
+  'search.failed': 'Web search did not run ({model}). {reason} The answer went on without it.',
+  'search.quota':
+    'The search quota of this model on this key is used up for now ({status}), or the key’s plan has none.',
+  'search.notOffered':
+    'This model is not available to this key ({status}): choose another model for search.',
+  'search.disabled':
+    'Web search is switched off for this account; its administrator can turn it on.',
+  'search.action': 'Web search settings',
+
   // ── settings ──
   'set.title': 'Settings',
   'set.back': 'Back to the chat',

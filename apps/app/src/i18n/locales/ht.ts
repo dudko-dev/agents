@@ -132,6 +132,35 @@ const ht: Catalog = {
   'img.picturesNote':
     '«Mande m»: yon fwa pa chat, asistan an mande si pou l jenere yon imaj (sa sèvi ak kota imaj kle sa a) oswa desinen l an SVG.',
   'img.refused': 'Imaj la pa fèt. {reason}',
+  'search.title': 'Rechèch sou entènèt',
+  'search.lead':
+    'Asistan an ka chèche sou entènèt lè yon kesyon bezwen enfòmasyon ki ajou. Rezilta yo parèt anba etap li a epi repons lan site yo; yon rezilta louvri nan yon nouvo onglè. Aplikasyon an li menm pa telechaje okenn paj.',
+  'search.on': 'Chèche sou entènèt',
+  'search.model': 'Modèl ki fè rechèch la',
+  'search.noModel': 'Kle {provider} sa a pa gen okenn modèl ki ka fè rechèch.',
+  'search.sends':
+    'Yon rechèch voye bay {provider} sèlman kesyon asistan an ekri a - pa janm konvèsasyon ou oswa fichye ou yo - avèk kle {provider} ou a.',
+  'search.costGoogle':
+    'Chak rechèch se yon ti apèl Gemini avèk Google Search. Nivo gratis Google la pèmèt anviwon 20 rechèch pa jou pou chak modèl ak kle; gen kèk modèl, ak kont ki pi nouvo, ki pa gen rechèch gratis.',
+  'search.costAnthropic':
+    'Anthropic fè peye 10 USD pou 1 000 rechèch. Yon administratè kont lan ka fèmen rechèch sou entènèt.',
+  'search.costOpenai':
+    'OpenAI fè peye 10 USD pou 1 000 rechèch avèk yon modèl ki rezone, 25 USD san li.',
+  'search.costOpenrouter':
+    'OpenRouter retire chak rechèch nan kredi ou (anviwon 0,007 USD avèk rechèch Exa), menm avèk yon modèl gratis.',
+  'search.costKimi': 'Moonshot AI fè peye 0,005 USD pou chak rechèch.',
+  'search.costQwen':
+    'Model Studio fè peye chak rechèch: 10 USD pou 1 000 nan Singapou, anviwon 0,57 USD pou 1 000 nan Beijing.',
+  'search.tokens':
+    'Token modèl rechèch la vin anplis; yo konte nan konsomasyon repons lan, frè pou chak rechèch yo pa konte.',
+  'search.failed':
+    'Rechèch sou entènèt la pa t fèt ({model}). {reason} Repons lan kontinye san li.',
+  'search.quota':
+    'Kota rechèch modèl sa a sou kle sa a fini pou kounye a ({status}), oswa plan kle a pa genyen.',
+  'search.notOffered':
+    'Modèl sa a pa disponib pou kle sa a ({status}): chwazi yon lòt modèl pou rechèch la.',
+  'search.disabled': 'Rechèch sou entènèt fèmen pou kont sa a; administratè li ka louvri l.',
+  'search.action': 'Paramèt rechèch la',
   'set.title': 'Paramèt',
   'set.back': 'Retounen nan chat la',
   'set.closeConfirm': 'Fèmen san anrejistre? Sa ou te tape nan fòm nan ap pèdi.',

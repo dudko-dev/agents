@@ -141,6 +141,35 @@ const sk: Catalog = {
   'img.picturesNote':
     '„Opýtať sa ma“: raz za chat sa asistent opýta, či má obrázok vygenerovať (čerpá kvótu obrázkov tohto kľúča), alebo ho nakresliť ako SVG.',
   'img.refused': 'Obrázok nevznikol. {reason}',
+  'search.title': 'Vyhľadávanie na webe',
+  'search.lead':
+    'Asistent dokáže hľadať na webe, keď otázka potrebuje aktuálne fakty. Výsledky sa zobrazia pod jeho krokom a odpoveď ich cituje; výsledok sa otvorí na novej karte. Samotná aplikácia nenačítava žiadnu stránku.',
+  'search.on': 'Hľadať na webe',
+  'search.model': 'Model, ktorý vyhľadáva',
+  'search.noModel': 'Tento kľúč {provider} neuvádza žiadny model, ktorý vie vyhľadávať.',
+  'search.sends':
+    'Vyhľadávanie posiela {provider} len dopyt, ktorý napíše asistent - nikdy vašu konverzáciu ani vaše súbory - s vaším kľúčom {provider}.',
+  'search.costGoogle':
+    'Každé hľadanie je krátke volanie Gemini s Google Search. Bezplatná úroveň Googlu umožňuje asi 20 hľadaní denne na model a kľúč; niektoré modely a novšie účty nemajú žiadne bezplatné hľadania.',
+  'search.costAnthropic':
+    'Anthropic účtuje 10 USD za 1 000 hľadaní. Správca účtu môže vyhľadávanie na webe vypnúť.',
+  'search.costOpenai':
+    'OpenAI účtuje 10 USD za 1 000 hľadaní s uvažujúcim modelom, 25 USD bez neho.',
+  'search.costOpenrouter':
+    'OpenRouter strháva každé hľadanie z vašich kreditov (asi 0,007 USD s vyhľadávaním Exa), aj s bezplatným modelom.',
+  'search.costKimi': 'Moonshot AI účtuje 0,005 USD za hľadanie.',
+  'search.costQwen':
+    'Model Studio účtuje každé hľadanie: 10 USD za 1 000 v Singapure, asi 0,57 USD za 1 000 v Pekingu.',
+  'search.tokens':
+    'Tokeny vyhľadávacieho modelu sú navyše; započítavajú sa do spotreby odpovede, poplatky za hľadanie nie.',
+  'search.failed':
+    'Vyhľadávanie na webe neprebehlo ({model}). {reason} Odpoveď pokračovala bez neho.',
+  'search.quota':
+    'Kvóta hľadania tohto modelu na tomto kľúči je zatiaľ vyčerpaná ({status}), alebo ju tarifa kľúča nemá.',
+  'search.notOffered':
+    'Tento model nie je pre tento kľúč dostupný ({status}): vyberte iný model na vyhľadávanie.',
+  'search.disabled': 'Vyhľadávanie na webe je pre tento účet vypnuté; jeho správca ho môže zapnúť.',
+  'search.action': 'Nastavenia vyhľadávania',
   'set.title': 'Nastavenia',
   'set.back': 'Späť do chatu',
   'set.closeConfirm': 'Zavrieť bez uloženia? To, čo ste zadali do formulára, sa stratí.',

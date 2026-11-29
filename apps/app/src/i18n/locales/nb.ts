@@ -135,6 +135,33 @@ const nb: Catalog = {
   'img.picturesNote':
     '«Spør meg»: én gang per chat spør assistenten om den skal generere et bilde (det bruker bildekvoten til denne nøkkelen) eller tegne det som SVG.',
   'img.refused': 'Bildet ble ikke laget. {reason}',
+  'search.title': 'Nettsøk',
+  'search.lead':
+    'Assistenten kan slå opp på nettet når et spørsmål trenger oppdaterte fakta. Resultatene vises under steget, og svaret viser til dem; et resultat åpnes i en ny fane. Appen selv henter ingen side.',
+  'search.on': 'Søk på nettet',
+  'search.model': 'Modell som søker',
+  'search.noModel': 'Denne {provider}-nøkkelen har ingen modell som kan søke.',
+  'search.sends':
+    'Et søk sender {provider} bare søket assistenten skriver - aldri samtalen eller filene dine - med {provider}-nøkkelen din.',
+  'search.costGoogle':
+    'Hvert søk er et kort Gemini-kall med Google Search. Googles gratisnivå tillater rundt 20 søk om dagen per modell og nøkkel; noen modeller, og nyere kontoer, har ingen gratis søk.',
+  'search.costAnthropic':
+    'Anthropic tar 10 USD per 1 000 søk. En administrator for kontoen kan slå av nettsøk.',
+  'search.costOpenai': 'OpenAI tar 10 USD per 1 000 søk med en resonnerende modell, 25 USD uten.',
+  'search.costOpenrouter':
+    'OpenRouter trekker hvert søk fra kredittene dine (rundt 0,007 USD med Exa-søk), også med en gratis modell.',
+  'search.costKimi': 'Moonshot AI tar 0,005 USD per søk.',
+  'search.costQwen':
+    'Model Studio tar betalt for hvert søk: 10 USD per 1 000 i Singapore, rundt 0,57 USD per 1 000 i Beijing.',
+  'search.tokens':
+    'Søkemodellens tokens kommer i tillegg; de telles med i svarets forbruk, gebyrene per søk gjør ikke.',
+  'search.failed': 'Nettsøket ble ikke kjørt ({model}). {reason} Svaret fortsatte uten det.',
+  'search.quota':
+    'Søkekvoten for denne modellen med denne nøkkelen er brukt opp foreløpig ({status}), eller nøkkelens abonnement har ingen.',
+  'search.notOffered':
+    'Denne modellen er ikke tilgjengelig for denne nøkkelen ({status}): velg en annen modell for søk.',
+  'search.disabled': 'Nettsøk er slått av for denne kontoen; administratoren kan slå det på.',
+  'search.action': 'Innstillinger for nettsøk',
   'set.title': 'Innstillinger',
   'set.back': 'Tilbake til chatten',
   'set.closeConfirm': 'Lukke uten å lagre? Det du har skrevet i skjemaet, går tapt.',

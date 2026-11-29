@@ -19,6 +19,7 @@ import {
   redactSecret,
   sanitizeSearchResults,
   searchBaseUrl,
+  searchEngineAnswer,
   searchModel,
   searchSiteUrl,
   searchStatusMessage,
@@ -51,7 +52,9 @@ export interface ISearchConfig {
   /**
    * A search engine of your own: `(query, { maxResults, freshness, signal }) => results`. Its
    * requests are yours (like a tool you pass); its results are cleaned, capped and filtered like
-   * the provider's. Exactly one of `engine` / `provider`.
+   * the provider's. It may answer `{ results, usage?, summary?, note? }` instead of a bare list:
+   * `usage` (the tokens a search through a model spent) is charged to the run as phase 'search'.
+   * Exactly one of `engine` / `provider`.
    */
   engine?: SearchEngine
   /**
@@ -343,11 +346,22 @@ export const createWebSearchTool = (options: IWebSearchOptions): AgentTool => {
       let answer: ISearchAnswer | undefined
       try {
         if (search.engine) {
-          raw = await search.engine(q, {
+          const got = await search.engine(q, {
             maxResults: max,
             ...(freshness ? { freshness } : {}),
             ...(abortSignal ? { signal: abortSignal } : {}),
           })
+          // A bare list, or an answer with what the search spent (a provider's search tool runs
+          // a model): its tokens count against the run like the google provider's.
+          if (Array.isArray(got)) {
+            raw = got
+          } else {
+            answer = searchEngineAnswer(got)
+            raw = answer.results
+            if (answer.usage) {
+              run?.addUsage(answer.usage, 'search')
+            }
+          }
         } else {
           key = await readKey()
           answer = await viaAdapter(q, max, freshness, key, abortSignal, run?.emit)

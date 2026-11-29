@@ -144,6 +144,35 @@ const es: Catalog = {
   'img.picturesNote':
     '«Preguntarme»: una vez por chat, el asistente pregunta si generar una imagen (usa la cuota de imágenes de esta clave) o dibujarla en SVG.',
   'img.refused': 'La imagen no se ha creado. {reason}',
+  'search.title': 'Búsqueda web',
+  'search.lead':
+    'El asistente puede buscar en la web cuando una pregunta necesita datos actuales. Los resultados aparecen bajo su paso y la respuesta los cita; un resultado se abre en una pestaña nueva. La aplicación en sí no descarga ninguna página.',
+  'search.on': 'Buscar en la web',
+  'search.model': 'Modelo que busca',
+  'search.noModel': 'Esta clave de {provider} no tiene ningún modelo que pueda buscar.',
+  'search.sends':
+    'Una búsqueda envía a {provider} solo la consulta que escribe el asistente - nunca tu conversación ni tus archivos - con tu clave de {provider}.',
+  'search.costGoogle':
+    'Cada búsqueda es una llamada corta a Gemini con Google Search. El nivel gratuito de Google permite unas 20 búsquedas al día por modelo y clave; algunos modelos, y las cuentas más nuevas, no tienen búsquedas gratuitas.',
+  'search.costAnthropic':
+    'Anthropic cobra 10 USD por cada 1.000 búsquedas. Un administrador de la cuenta puede desactivar la búsqueda web.',
+  'search.costOpenai':
+    'OpenAI cobra 10 USD por cada 1.000 búsquedas con un modelo de razonamiento, 25 USD sin él.',
+  'search.costOpenrouter':
+    'OpenRouter cobra cada búsqueda de tus créditos (unos 0,007 USD con la búsqueda de Exa), también con un modelo gratuito.',
+  'search.costKimi': 'Moonshot AI cobra 0,005 USD por búsqueda.',
+  'search.costQwen':
+    'Model Studio cobra cada búsqueda: 10 USD por cada 1.000 en Singapur, unos 0,57 USD por cada 1.000 en Pekín.',
+  'search.tokens':
+    'Los tokens del modelo de búsqueda se suman; cuentan en el consumo de la respuesta, las tarifas por búsqueda no.',
+  'search.failed': 'La búsqueda web no se hizo ({model}). {reason} La respuesta siguió sin ella.',
+  'search.quota':
+    'La cuota de búsqueda de este modelo con esta clave se ha agotado por ahora ({status}), o el plan de la clave no la incluye.',
+  'search.notOffered':
+    'Este modelo no está disponible para esta clave ({status}): elige otro modelo para la búsqueda.',
+  'search.disabled':
+    'La búsqueda web está desactivada para esta cuenta; su administrador puede activarla.',
+  'search.action': 'Ajustes de búsqueda web',
   'set.title': 'Ajustes',
   'set.back': 'Volver al chat',
   'set.closeConfirm': '¿Cerrar sin guardar? Lo que has escrito en el formulario se perderá.',

@@ -21,7 +21,9 @@ private apps and private examples (with their shared package):
   picking each from all of them, helpers on other providers' models (`ask_model`), every call to
   its own provider with its own key; `run_js` and read-only SQLite (`run_sql`) for computing; a workspace of
   files in the browser (attachments, PDF → Markdown and raster → SVG in Web Workers, CSV / JSON
-  into SQL), images read by the chat model and made by an image model (`generate_image`); the
+  into SQL), images read by the chat model and made by an image model (`generate_image`); web search
+  (`web_search`, off until turned on) through a connected provider's own server-side search -
+  Google's grounding, Anthropic, OpenAI, OpenRouter, Kimi, Qwen - with its own key; the
   person's own skills (a `.md`, a `.zip` or Anthropic's `.skill`, read by the app's own ZIP reader;
   text only, nothing executed) and MCP servers (Streamable HTTP: no authorization, headers kept in
   the vault, or OAuth) - for which `/app/*`'s `connect-src` is any https host; a model menu in the

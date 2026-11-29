@@ -1,0 +1,73 @@
+{
+  "_note": "SHAPE of a Messages API answer with the web_search_20250305 server tool, from platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool (read 2026-11-29). Fields only: the ids, the encrypted fields and the texts are made up.",
+  "id": "msg_test",
+  "type": "message",
+  "role": "assistant",
+  "model": "claude-haiku-4-5-20251001",
+  "content": [
+    { "type": "text", "text": "I'll search for the release." },
+    {
+      "type": "server_tool_use",
+      "id": "srvtoolu_test",
+      "name": "web_search",
+      "input": { "query": "node.js latest lts release" }
+    },
+    {
+      "type": "web_search_tool_result",
+      "tool_use_id": "srvtoolu_test",
+      "content": [
+        {
+          "type": "web_search_result",
+          "url": "https://nodejs.example.org/en/about/releases",
+          "title": "Node.js Releases",
+          "encrypted_content": "EqgfCioIARgBIiQ3YTAw",
+          "page_age": "November 20, 2026"
+        },
+        {
+          "type": "web_search_result",
+          "url": "https://news.example.com/node-26-lts",
+          "title": "Node.js 26 enters LTS",
+          "encrypted_content": "EqgfCioIARgBIiQ3YTAx",
+          "page_age": "October 28, 2026"
+        },
+        {
+          "type": "web_search_result",
+          "url": "https://blog.example.net/upgrading-node",
+          "title": "Upgrading Node",
+          "encrypted_content": "EqgfCioIARgBIiQ3YTAy",
+          "page_age": null
+        }
+      ]
+    },
+    { "type": "text", "text": "Based on the search results, " },
+    {
+      "type": "text",
+      "text": "Node.js 26 is the active LTS line",
+      "citations": [
+        {
+          "type": "web_search_result_location",
+          "url": "https://nodejs.example.org/en/about/releases",
+          "title": "Node.js Releases",
+          "encrypted_index": "Eo8BCioIAhgBIiQy",
+          "cited_text": "Node.js 26 (codename Krypton) entered Active LTS on 28 October 2026."
+        },
+        {
+          "type": "web_search_result_location",
+          "url": "https://news.example.com/node-26-lts",
+          "title": "Node.js 26 enters LTS",
+          "encrypted_index": "Eo8BCioIAhgBIiQz",
+          "cited_text": "The Node.js project moved version 26 to long-term support this week."
+        }
+      ]
+    },
+    { "type": "text", "text": "." }
+  ],
+  "stop_reason": "end_turn",
+  "usage": {
+    "input_tokens": 6039,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0,
+    "output_tokens": 131,
+    "server_tool_use": { "web_search_requests": 1 }
+  }
+}

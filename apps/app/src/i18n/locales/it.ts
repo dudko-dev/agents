@@ -140,6 +140,36 @@ const it: Catalog = {
   'img.picturesNote':
     '«Chiedimelo»: una volta per chat, l’assistente chiede se generare un’immagine (usa la quota di immagini di questa chiave) o disegnarla in SVG.',
   'img.refused': 'L’immagine non è stata creata. {reason}',
+  'search.title': 'Ricerca web',
+  'search.lead':
+    'L’assistente può cercare sul web quando una domanda richiede fatti aggiornati. I risultati compaiono sotto il suo passaggio e la risposta li cita; un risultato si apre in una nuova scheda. L’app stessa non scarica nessuna pagina.',
+  'search.on': 'Cerca sul web',
+  'search.model': 'Modello che cerca',
+  'search.noModel': 'Questa chiave di {provider} non ha nessun modello in grado di cercare.',
+  'search.sends':
+    'Una ricerca invia a {provider} solo la query scritta dall’assistente - mai la tua conversazione o i tuoi file - con la tua chiave di {provider}.',
+  'search.costGoogle':
+    'Ogni ricerca è una breve chiamata a Gemini con Google Search. Il piano gratuito di Google consente circa 20 ricerche al giorno per modello e chiave; alcuni modelli, e gli account più recenti, non hanno ricerche gratuite.',
+  'search.costAnthropic':
+    'Anthropic addebita 10 USD ogni 1.000 ricerche. Un amministratore dell’account può disattivare la ricerca web.',
+  'search.costOpenai':
+    'OpenAI addebita 10 USD ogni 1.000 ricerche con un modello di ragionamento, 25 USD senza.',
+  'search.costOpenrouter':
+    'OpenRouter addebita ogni ricerca sui tuoi crediti (circa 0,007 USD con la ricerca Exa), anche con un modello gratuito.',
+  'search.costKimi': 'Moonshot AI addebita 0,005 USD per ricerca.',
+  'search.costQwen':
+    'Model Studio addebita ogni ricerca: 10 USD ogni 1.000 a Singapore, circa 0,57 USD ogni 1.000 a Pechino.',
+  'search.tokens':
+    'I token del modello di ricerca si aggiungono; contano nel consumo della risposta, le tariffe per ricerca no.',
+  'search.failed':
+    'La ricerca web non è stata eseguita ({model}). {reason} La risposta è andata avanti senza.',
+  'search.quota':
+    'La quota di ricerca di questo modello con questa chiave è esaurita per ora ({status}), oppure il piano della chiave non ne prevede.',
+  'search.notOffered':
+    'Questo modello non è disponibile per questa chiave ({status}): scegli un altro modello per la ricerca.',
+  'search.disabled':
+    'La ricerca web è disattivata per questo account; il suo amministratore può attivarla.',
+  'search.action': 'Impostazioni della ricerca web',
   'set.title': 'Impostazioni',
   'set.back': 'Torna alla chat',
   'set.closeConfirm': 'Chiudere senza salvare? Ciò che hai scritto nel modulo andrà perso.',

@@ -1,0 +1,43 @@
+{
+  "_note": "SHAPE of a Kimi Responses API answer with the web_search tool and include: [\"web_search_call.action.sources\"], from platform.kimi.ai/docs/api/responses (read 2026-11-29): web_search_call first in output, sources { type: url, url, title }, annotations items unspecified (none here). Fields only: ids and texts are made up.",
+  "id": "resp_test",
+  "object": "response",
+  "status": "completed",
+  "model": "kimi-k3.1-pro",
+  "output": [
+    {
+      "type": "web_search_call",
+      "id": "ws_test",
+      "status": "completed",
+      "action": {
+        "type": "search",
+        "query": "node.js latest lts release",
+        "sources": [
+          { "type": "url", "url": "https://nodejs.example.org/en/about/releases", "title": "Node.js Releases" },
+          { "type": "url", "url": "https://news.example.com/node-26-lts", "title": "Node.js 26 enters LTS" }
+        ]
+      }
+    },
+    { "type": "reasoning", "id": "rs_test", "summary": [] },
+    {
+      "type": "message",
+      "id": "msg_test",
+      "status": "completed",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "output_text",
+          "text": "Node.js 26 is the active LTS line; it entered LTS on 28 October 2026.",
+          "annotations": []
+        }
+      ]
+    }
+  ],
+  "usage": {
+    "input_tokens": 3120,
+    "input_tokens_details": { "cached_tokens": 0, "cache_write_tokens": 0 },
+    "output_tokens": 96,
+    "output_tokens_details": { "reasoning_tokens": 40 },
+    "total_tokens": 3216
+  }
+}

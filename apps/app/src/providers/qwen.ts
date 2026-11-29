@@ -4,11 +4,12 @@ import {
   errorObjectOf,
   regionBaseUrl,
   regionField,
+  versionOfId,
   type ProviderDef,
   type Region,
 } from './def.ts'
 import { providerFetch } from './http.ts'
-import { CHAT_ONLY, type Credential } from './types.ts'
+import { CHAT_ONLY, withSearch, type Credential } from './types.ts'
 
 /**
  * Alibaba Cloud Model Studio's OpenAI-compatible endpoints (the DashScope domains). A key is
@@ -60,7 +61,7 @@ export const qwen: ProviderDef = {
   blurb: 'prov.qwen',
   keyUrl: 'https://www.alibabacloud.com/help/en/model-studio/get-api-key',
   fields: [...apiKeyField('sk-…'), regionField(QWEN_REGIONS)],
-  capabilities: CHAT_ONLY,
+  capabilities: withSearch(CHAT_ONLY),
   list: async (credential, fetchImpl, now) =>
     (await import('./list/qwen.ts')).listQwen(credential, fetchImpl, now),
   chat: async (modelId, credential) => {
@@ -78,6 +79,22 @@ export const qwen: ProviderDef = {
   classify: (m) => qwenClass(m.id),
   // `tools` comes from the family data (`qwenFacts`): the listing has ids only.
   isChat: (m) => m.tools,
+  // Model Studio's web search through its Responses API (`search/responses.ts`), at the
+  // region's own host: the Qwen3.5-3.8 and Qwen4 text models (Max / Plus / Flash), and Beijing's
+  // qwen-max / -plus / -flash (alibabacloud.com/help/en/model-studio/web-search, read 2026-11-29).
+  search: {
+    is: (m) => /^qwen(?:4|3\.[5-9])?-(?:max|plus|flash)$/.test(m.id),
+    // Flash before Plus before Max (the price); then the newest.
+    rank: (m) => [
+      /flash/.test(m.id) ? 3 : /plus/.test(m.id) ? 2 : 1,
+      ...versionOfId(m.id.replace(/^qwen-/, 'qwen0-')),
+    ],
+    api: async () =>
+      (await import('./search/responses.ts')).responsesSearch({
+        base: (call) => qwenBaseUrl(call.credential),
+        vendor: 'Qwen',
+      }),
+  },
   // `{ error: { message, type, param, code }, request_id }`.
   isUnavailable: ({ statusCode, body }) => {
     if (statusCode !== 403 && statusCode !== 404) return false

@@ -2320,7 +2320,7 @@ createAgent({
 
 | `search` field | |
 |---|---|
-| `engine` | your own `(query, { maxResults, freshness, signal }) => Promise<{ title, url, snippet, date? }[]>` - any search API, or an index of yours. Its requests are yours; its results get the same cleaning, caps and filter. Exactly one of `engine` / `provider`. |
+| `engine` | your own `(query, { maxResults, freshness, signal }) => Promise<{ title, url, snippet, date? }[]>` - any search API, or an index of yours. Its requests are yours; its results get the same cleaning, caps and filter. A search that runs a model (a provider's server-side search tool) may answer `{ results, usage?, summary?, note? }` instead: `usage` (`{ inputTokens, outputTokens, reasoningTokens? }`, whole counts) is charged like the google provider's - a `usage` event of phase `'search'`, in `result.usage`, `agent.usage`, `sessionUsage` and against `limits` -, `summary` (the model's answer) reaches the model when no result has a snippet, and `note` (one line on what the results are, 300 characters at most) goes with every result list. Exactly one of `engine` / `provider`. |
 | `provider` | `'google'`: the built-in provider, see below. The only value. |
 | `credentialRef` | `provider` only: where the Gemini (Google AI Studio) API key is kept in `config.credentials` - it can be the same ref a Gemini model uses. Read at each call (a rotated key is picked up), sent in the `x-goog-api-key` header to that API only. An inline `apiKey` is refused. |
 | `model` | `provider` only: the Gemini model that makes the grounding call. Default `'gemini-2.5-flash-lite'`. |
@@ -2498,13 +2498,17 @@ cap, `excludedTools` and tool search apply; a tool of your own named `web_search
 
 **Events.** The provider's request emits `egress.request` (`url` is the API's origin and path -
 never the query string), and its tokens a `usage` event of phase `'search'`. The query is in the
-ordinary tool-call event. A function `engine` emits neither. The key appears in no event, error, log
+ordinary tool-call event. A function `engine` emits no `egress.request`, and a `usage` event of
+phase `'search'` only when it answered `usage` (what its model spent). The key appears in no event, error, log
 line, result or run snapshot: an API error is reported by its status and the API's own code word
 (`RESOURCE_EXHAUSTED`, `NOT_FOUND`) - never the error's text - and error text is redacted before
 it is thrown.
 
 The providers' server-side search tools (Anthropic, OpenAI, Google) are not wired here: they run
-inside the provider's API call, outside this policy.
+inside the provider's API call, outside this policy. A host can still call one as a search of its
+own - a separate request that carries only the query - in an `engine` that answers
+`{ results, usage }`, so that what the provider's model spent is counted (the app at
+agent.dudko.dev/app does this for Anthropic, OpenAI, OpenRouter, Kimi and Qwen).
 
 ## Media: images, speech and transcription
 

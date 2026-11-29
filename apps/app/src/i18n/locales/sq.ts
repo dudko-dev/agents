@@ -135,6 +135,35 @@ const sq: Catalog = {
   'img.picturesNote':
     '«Më pyet»: një herë për bisedë, asistenti pyet nëse të gjenerojë një figurë (përdor kuotën e figurave të këtij çelësi) apo ta vizatojë si SVG.',
   'img.refused': 'Figura nuk u krijua. {reason}',
+  'search.title': 'Kërkim në ueb',
+  'search.lead':
+    'Asistenti mund të kërkojë në ueb kur një pyetje ka nevojë për fakte të përditësuara. Rezultatet shfaqen nën hapin e tij dhe përgjigjja i citon; një rezultat hapet në një skedë të re. Vetë aplikacioni nuk shkarkon asnjë faqe.',
+  'search.on': 'Kërko në ueb',
+  'search.model': 'Modeli që kërkon',
+  'search.noModel': 'Ky çelës {provider} nuk ka asnjë model që mund të kërkojë.',
+  'search.sends':
+    'Një kërkim i dërgon {provider} vetëm pyetjen që shkruan asistenti - kurrë bisedën apo skedarët tuaj - me çelësin tuaj {provider}.',
+  'search.costGoogle':
+    'Çdo kërkim është një thirrje e shkurtër te Gemini me Google Search. Niveli falas i Google lejon rreth 20 kërkime në ditë për model dhe çelës; disa modele, dhe llogaritë më të reja, nuk kanë kërkime falas.',
+  'search.costAnthropic':
+    'Anthropic faturon 10 USD për 1.000 kërkime. Një administrator i llogarisë mund ta çaktivizojë kërkimin në ueb.',
+  'search.costOpenai':
+    'OpenAI faturon 10 USD për 1.000 kërkime me një model arsyetimi, 25 USD pa të.',
+  'search.costOpenrouter':
+    'OpenRouter e zbret çdo kërkim nga kreditet tuaja (rreth 0,007 USD me kërkimin Exa), edhe me një model falas.',
+  'search.costKimi': 'Moonshot AI faturon 0,005 USD për kërkim.',
+  'search.costQwen':
+    'Model Studio faturon çdo kërkim: 10 USD për 1.000 në Singapor, rreth 0,57 USD për 1.000 në Pekin.',
+  'search.tokens':
+    'Tokenët e modelit të kërkimit shtohen; ata llogariten në konsumin e përgjigjes, tarifat për kërkim jo.',
+  'search.failed': 'Kërkimi në ueb nuk u krye ({model}). {reason} Përgjigjja vazhdoi pa të.',
+  'search.quota':
+    'Kuota e kërkimit e këtij modeli me këtë çelës është shteruar për momentin ({status}), ose plani i çelësit nuk ka.',
+  'search.notOffered':
+    'Ky model nuk është i disponueshëm për këtë çelës ({status}): zgjidhni një model tjetër për kërkimin.',
+  'search.disabled':
+    'Kërkimi në ueb është i çaktivizuar për këtë llogari; administratori i saj mund ta aktivizojë.',
+  'search.action': 'Cilësimet e kërkimit në ueb',
   'set.title': 'Cilësimet',
   'set.back': 'Kthehu te biseda',
   'set.closeConfirm': 'Të mbyllet pa u ruajtur? Ajo që shkruat në formular do të humbasë.',
