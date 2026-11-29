@@ -1,3 +1,12 @@
+# 0.0.39 / 2026-11-29
+
+### :tada: Enhancements
+- Voice: `startRecording` (the microphone asked for on a tap only; Opus in WebM, AAC in MP4 for Safari / iOS; every track stopped when a recording ends), `createRecordingRecognizer({ transcribe })` for `speech.createRecognizer` (dictation through any speech-to-text model; an abort sends nothing), `speakableText` / `splitForSpeech` / `createBrowserSpeaker` / `createAudioSpeaker` (an answer read aloud: Markdown as words, a code block never spelled out). Hooks `useAudioRecorder`, `useReadAloud`, `useSpeechVoices`; `useSpeechToText` takes `createRecognizer` and reports `finishing` / `errorMessage`. The composer's `voiceMessage` (record and attach), `readAloud` on `AgentChat` / `MessageList` (Listen / Pause / Stop). An attached audio file plays in its message, with the recording's length beside the player (`ChatAttachment.durationMs`, label `audioDuration`); `settleAudioDuration` gives Chrome's WebM recordings their real duration (#135)
+- A message of attachments only is shown as its attachments, with no text bubble; where a text is needed, `attachmentsText()` (the `voiceMessage` label for a recording, the file names otherwise). `chatTitle(messages, { voiceMessage })` takes the core's transcript of a recording; `useChatHistory` takes `labels: { voiceMessage }` (#135)
+- Reference pictures: the goal names where each saved attachment is ("(also saved as /attachments/me.jpg)"), so the model can pass the person's photo to `generate_image`; `MediaView.references` and a line under a generated picture ("Reference: me.jpg", or that it was not used) - labels `mediaReferences`, `mediaReferencesUnused` (#136)
+- `ComposerModelChip.shortLabel`: what the model chip says when its label would be cut - measured, never while the full one fits. On a compact bar the last run's time shows only while a run goes, so the chip keeps its words (#138)
+- New labels for voice (`recordVoiceMessage`, `voiceMessage`, `audioDuration`, the read-aloud and recording ones) and `mediaReferences`, `mediaReferencesUnused` - see docs/chat.md
+
 # 0.0.38 / 2026-11-29
 
 ### :tada: Enhancements
