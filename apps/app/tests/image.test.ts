@@ -121,11 +121,15 @@ describe('the image model, from the listing', () => {
       imageModels('openrouter', openrouter).map((m) => m.id),
       ['google/gemini-3.1-flash-image'],
     )
+    const priced = { input: 1, output: 1 }
     const two = [
-      model('a/old', { image: true, created: 1 }),
-      model('b/new', { image: true, created: 2 }),
+      model('a/old', { image: true, created: 1, price: priced }),
+      model('b/new', { image: true, created: 2, price: priced }),
     ]
     assert.equal(pickImageModel('openrouter', two)?.model.id, 'b/new')
+    // A router (no fixed price: the listing's -1) is never the image model, however new.
+    const router = model('openrouter/auto', { image: true, created: 3 })
+    assert.equal(pickImageModel('openrouter', [...two, router])?.model.id, 'b/new')
   })
   test('the person’s choice wins while the listing has it; pure', () => {
     assert.deepEqual(pickImageModel('google', google, 'gemini-3-pro-image'), {

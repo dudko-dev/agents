@@ -47,7 +47,9 @@ export const openrouter: ProviderDef = {
   },
   // `@openrouter/ai-sdk-provider`'s image model (OpenRouter's images API, the same host).
   image: {
-    is: (m) => m.image === true,
+    // Not a router (`openrouter/auto…`: no fixed price - the listing's `-1` -, it routes to some
+    // model): the newest image model would otherwise be one of them (checked 2026-11-29).
+    is: (m) => m.image === true && m.price !== undefined,
     // One key, many vendors: the most recently released.
     rank: (m) => [m.created ?? 0],
     // Where the listing says the model reads images (`input_modalities`), it takes them with the
@@ -64,12 +66,17 @@ export const openrouter: ProviderDef = {
   // model the listing says takes audio, asked for the words alone (`openrouter-voice.ts`). No
   // speech model and no audio output in the package: Listen stays on the device's voices.
   transcription: {
-    is: (m) => m.audio === true,
-    // A priced model before a free one (free models are rate-limited); the cheapest input (the
-    // audio is billed as input), by the listing's price; then the newest.
+    // Not a router (no fixed price: `openrouter/auto…` routes the audio to some model).
+    is: (m) => m.audio === true && m.price !== undefined,
+    // A model whose listing bills audio (`pricing.audio`) first: it hears it. One that takes audio
+    // by its modalities but bills none heard NOTHING when tried (`meta/muse-ember`, 2026-11-29: 0
+    // audio tokens, an empty answer) - while it was the cheapest by its text price. Then a priced
+    // model before a free one (free models are rate-limited); the cheapest AUDIO (the text price
+    // says nothing of it: Voxtral's text is the cheapest, its audio among the dearest); the newest.
     rank: (m) => [
+      m.audioPrice !== undefined ? 1 : 0,
       m.price && m.price.input + m.price.output > 0 ? 1 : 0,
-      m.price ? -m.price.input : Number.NEGATIVE_INFINITY,
+      -(m.audioPrice ?? m.price?.input ?? Number.POSITIVE_INFINITY),
       m.created ?? 0,
     ],
     build: async (modelId, credential) => {

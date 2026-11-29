@@ -858,13 +858,20 @@ pnpm nx typecheck app && pnpm nx format:check app
     `VoiceInputError` (`providers/voice-error.ts`), marked `[provider <id> voice <reason>]` and said
     as `voice.notTranscript` / `voice.unreadable` / `voice.tooLong`. Which models: the listing's
     `architecture.input_modalities` has `audio` and the output has text (`ModelInfo.audio`, kept
-    with or without tools - never a tier: `isChat` is `tools`; `LISTING_SCHEMA` 3); a priced one
-    before a free one, the cheapest input, the newest. Cost: that model's audio input at OpenRouter's
-    listed prices (`voice.sttCostOpenrouter`). No read aloud: no speech model and no audio output in
-    the package - Listen stays on the device's voices. Not verified from here (no request to
-    openrouter.ai): which listed models really answer `input_audio` through which upstream, and the
-    real prices of audio tokens; the fixtures (`voice/openrouter-*.json`) are shapes, not
-    recordings. Guards: `tests/openrouter-voice.test.ts`, the OpenRouter block of `e2e/voice.spec.ts`
+    with or without tools - never a tier: `isChat` is `tools`; `LISTING_SCHEMA` 3; never a router -
+    no fixed price, the listing's `-1`). The default: a model whose listing BILLS audio
+    (`pricing.audio` → `ModelInfo.audioPrice`) first - it hears it -, then priced before free, the
+    cheapest AUDIO (not the text price), the newest. Checked live 2026-11-29 (one call each, through
+    the environment's OpenRouter key; the PR's own `chatTranscriptionModel`, a 5 s Russian clip):
+    `google/gemini-3.5-flash-lite` (the default by that rule) and `gemini-2.5-flash-lite` wrote it
+    word for word ($0.0001 / $0.00007); `meta/muse-ember` - the cheapest by its TEXT price, no audio
+    price listed, the default before this rule - heard nothing (0 audio tokens, an empty answer
+    after 1,128 reasoning tokens: `no-transcript`). OpenRouter's `:batch` variants answer 404 on
+    `chat/completions` and are not kept at all (the listing had 65, 63 with `tools`); a router
+    (`openrouter/auto`) is never the image model either. Cost: that model's audio input at
+    OpenRouter's listed prices (`voice.sttCostOpenrouter`). No read aloud: no speech model and no
+    audio output in the package - Listen stays on the device's voices. The fixture
+    (`voice/openrouter-models-audio.json`) carries the live listing's audio prices of that day. Guards: `tests/openrouter-voice.test.ts`, the OpenRouter block of `e2e/voice.spec.ts`
     (+ mutation checks).
   Not offered: Anthropic, DeepSeek - no speech API; Kimi - its API has no ASR or TTS (its help
   page says so); Qwen - its ASR models (`qwen3-asr-flash`, compatible-mode chat completions) are

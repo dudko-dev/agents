@@ -44,6 +44,11 @@ export interface ModelInfo {
    * the models that can transcribe there.
    */
   audio?: true
+  /**
+   * What its audio input costs, per million, where the listing says (OpenRouter's
+   * `pricing.audio`): a model that bills audio hears it. Only on an `audio` model.
+   */
+  audioPrice?: number
 }
 
 /** What the app knows of a provider's models, and where that came from. */

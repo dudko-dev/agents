@@ -142,6 +142,7 @@ describe('OpenRouter: which models transcribe, by the listing', () => {
   test('the models whose input_modalities have audio and whose output has text - with or without tools; never a speech-only one', () => {
     const ids = voiceModels('transcription', 'openrouter', listed).map((m) => m.id)
     assert.deepEqual(ids.sort(), [
+      'acme/omni-ember',
       'google/gemini-3.5-flash-lite',
       'google/gemini-3.8-flash',
       'google/gemini-3.8-flash:free',
@@ -163,20 +164,30 @@ describe('OpenRouter: which models transcribe, by the listing', () => {
     assert.equal(PROVIDERS.openrouter.transcription!.is(claude), false)
   })
 
-  test('the default: a priced model before a free one, the cheapest input; the person’s choice on top', () => {
+  test('the default: a model that bills audio, the cheapest audio; then priced before free; the person’s choice on top', () => {
+    // By the AUDIO price (Gemini 3.5 Flash Lite 0.3 / M), not the text price: Voxtral's text is the
+    // cheapest (0.1 / M), its audio the dearest (100 / M).
     assert.equal(
       pickVoiceModel('transcription', 'openrouter', listed)?.model.id,
-      'mistralai/voxtral-small-25',
+      'google/gemini-3.5-flash-lite',
+    )
+    assert.equal(listed.find((m) => m.id === 'google/gemini-3.5-flash-lite')?.audioPrice, 0.3)
+    assert.equal(listed.find((m) => m.id === 'mistralai/voxtral-small-25')?.audioPrice, 100)
+    const next = listed.filter((m) => m.id !== 'google/gemini-3.5-flash-lite')
+    assert.equal(
+      pickVoiceModel('transcription', 'openrouter', next)?.model.id,
+      'openai/gpt-audio-mini',
+    )
+    // Only models that bill no audio: priced before free, by their text price.
+    const unbilled = listed.filter((m) => m.audioPrice === undefined)
+    assert.equal(
+      pickVoiceModel('transcription', 'openrouter', unbilled)?.model.id,
+      'acme/omni-ember',
     )
     const freeOnly = listed.filter((m) => m.id.endsWith(':free') || !m.audio)
     assert.equal(
       pickVoiceModel('transcription', 'openrouter', freeOnly)?.model.id,
       'google/gemini-3.8-flash:free',
-    )
-    const priced = listed.filter((m) => m.id !== 'mistralai/voxtral-small-25')
-    assert.equal(
-      pickVoiceModel('transcription', 'openrouter', priced)?.model.id,
-      'google/gemini-3.5-flash-lite',
     )
     const chosen = pickVoiceModel('transcription', 'openrouter', listed, 'google/gemini-3.8-flash')
     assert.deepEqual([chosen?.model.id, chosen?.chosen], ['google/gemini-3.8-flash', true])
@@ -184,6 +195,29 @@ describe('OpenRouter: which models transcribe, by the listing', () => {
     assert.equal(pickVoiceModel('transcription', 'openrouter', listed, 'gone/model')?.chosen, false)
     // A listing without audio models: nothing to pick (no mic).
     assert.equal(pickVoiceModel('transcription', 'openrouter', [claude()]), undefined)
+  })
+
+  test('a model that takes audio by its modalities but bills none is never the default over one that bills it (one heard nothing when tried)', () => {
+    const ember = listed.find((m) => m.id === 'acme/omni-ember')!
+    assert.equal(ember.audio, true)
+    assert.equal(ember.audioPrice, undefined)
+    // The cheapest priced model by its text price…
+    const priced = listed.filter((m) => m.audio && m.price && m.price.input > 0)
+    assert.ok(priced.every((m) => m.price!.input >= ember.price!.input))
+    // …and still not the default.
+    assert.notEqual(pickVoiceModel('transcription', 'openrouter', listed)?.model.id, ember.id)
+  })
+
+  test('a `:batch` variant is never kept (404 on chat/completions); a router is never a voice or image default', () => {
+    assert.equal(
+      listed.some((m) => m.id.endsWith(':batch')),
+      false,
+    )
+    const router = listed.find((m) => m.id === 'openrouter/auto')!
+    assert.equal(router.price, undefined, 'no fixed price (-1)')
+    assert.equal(PROVIDERS.openrouter.transcription!.is(router), false)
+    assert.equal(PROVIDERS.openrouter.image!.is(router), false)
+    assert.ok(!voiceModels('transcription', 'openrouter', listed).some((m) => m.id === router.id))
   })
 
   test('only OpenRouter connected: it is the speech-to-text provider; read aloud has no provider (the device’s voices)', () => {

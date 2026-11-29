@@ -469,8 +469,8 @@ test('OpenRouter only - dictation: the recording as WAV audio input of a model t
   expect(await live(page), 'every track stopped').toBe(0)
   expect(or.audio).toHaveLength(1)
   const call = or.audio[0]
-  // The cheapest priced model whose listing says it takes audio (Voxtral: no tools, never a tier).
-  expect(call).toMatchObject({ model: 'mistralai/voxtral-small-25', format: 'wav', wav: true })
+  // The model whose listing bills audio at the lowest price (not the lowest TEXT price: Voxtral's).
+  expect(call).toMatchObject({ model: 'google/gemini-3.5-flash-lite', format: 'wav', wav: true })
   expect(call.key).toBe(OPENROUTER_KEY)
   expect(call.temperature).toBe(0)
   expect(call.tools).toBeUndefined()
@@ -543,7 +543,7 @@ for (const width of [320, 390, 1280]) {
     await expect(page.getByTestId('stt-none')).toHaveCount(0)
     // The one provider that can: no provider choice, its name in what is sent where.
     await expect(page.getByTestId('stt-provider')).toHaveCount(0)
-    await expect(page.getByTestId('stt-model')).toContainText('Voxtral')
+    await expect(page.getByTestId('stt-model')).toContainText('Gemini 3.5 Flash Lite')
     const options = await page.getByTestId('stt-model').locator('option').allTextContents()
     expect(options.join('|')).toContain('Voxtral')
     expect(options.join('|')).toContain('Gemini 3.8 Flash')
@@ -626,7 +626,7 @@ for (const size of SIZES) {
     await expect(box(page)).toHaveValue(HEARD)
     await page.screenshot({ path: `${RENDERS}/openrouter-dictated-${size.name}.png` })
     await openVoice(page)
-    await expect(page.getByTestId('stt-model')).toContainText('Voxtral')
+    await expect(page.getByTestId('stt-model')).toContainText('Gemini 3.5 Flash Lite')
     await page.setViewportSize({ width: size.width, height: 2200 })
     await page.screenshot({ path: `${RENDERS}/openrouter-settings-voice-${size.name}.png` })
     await context.close()

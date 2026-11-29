@@ -10,7 +10,11 @@ const Model = z.object({
   created: z.number().int().nonnegative().optional(),
   context_length: tokens.optional().nullable(),
   pricing: z
-    .object({ prompt: z.string().max(32).optional(), completion: z.string().max(32).optional() })
+    .object({
+      prompt: z.string().max(32).optional(),
+      completion: z.string().max(32).optional(),
+      audio: z.string().max(32).optional(),
+    })
     .optional(),
   supported_parameters: z.array(z.string()).optional(),
   architecture: z
@@ -45,16 +49,25 @@ const hearsAudio = (m: Listed) =>
   (m.architecture?.output_modalities ?? ['text']).includes('text')
 
 /**
+ * OpenRouter's `:batch` variants serve its batch API only: on `chat/completions` - the one endpoint
+ * the app calls - they answer 404 "cannot be used with the chat/completions endpoint" (checked
+ * 2026-11-29 on `google/gemini-3.5-flash-lite:batch`; the listing had 65 of them, 63 with
+ * `tools`). Never kept: no role, menu or choice can land on one.
+ */
+const isBatch = (m: Listed) => m.id.endsWith(':batch')
+
+/**
  * `GET /api/v1/models` of OpenRouter: the models that write text and take `tools`, the ones that
  * make images (`image: true`) and the ones that take audio (`audio: true`); `tools` is what makes
  * a model a chat model for the tiers.
  */
 export const parseOpenRouterModels = (body: unknown): ModelInfo[] =>
   pageOf(Page, Model, body, (p) => p.data)
-    .items.filter((m) => isChat(m) || makesImages(m) || hearsAudio(m))
+    .items.filter((m) => !isBatch(m) && (isChat(m) || makesImages(m) || hearsAudio(m)))
     .map((m) => {
       const input = perMillion(m.pricing?.prompt)
       const output = perMillion(m.pricing?.completion)
+      const audioPrice = hearsAudio(m) ? perMillion(m.pricing?.audio) : undefined
       const reads = m.architecture?.input_modalities
       return {
         id: m.id,
@@ -66,6 +79,7 @@ export const parseOpenRouterModels = (body: unknown): ModelInfo[] =>
         ...(makesImages(m) ? { image: true as const } : {}),
         ...(reads ? { vision: reads.includes('image') } : {}),
         ...(hearsAudio(m) ? { audio: true as const } : {}),
+        ...(audioPrice !== undefined ? { audioPrice } : {}),
       }
     })
 
