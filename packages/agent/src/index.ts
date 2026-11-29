@@ -223,10 +223,12 @@ export type {
 export {
   acceptMedia,
   acceptReference,
+  acceptReferenceSource,
   GENERATE_IMAGE_TOOL,
   GENERATE_SPEECH_TOOL,
   MEDIA_AUDIO_TYPES,
   MEDIA_DEFAULT_MAX_CALLS,
+  MEDIA_FIT_TIMEOUT_MS,
   MEDIA_FOLDER,
   MEDIA_IMAGE_TYPES,
   MEDIA_MAX_ATTACHED_AUDIO,
@@ -236,6 +238,8 @@ export {
   MEDIA_MAX_REFERENCE_BYTES,
   MEDIA_MAX_REFERENCE_IMAGES,
   MEDIA_MAX_REFERENCE_SIDE,
+  MEDIA_MAX_REFERENCE_SOURCE_BYTES,
+  MEDIA_MAX_REFERENCE_SOURCE_PIXELS,
   MEDIA_MAX_REFERENCE_TOTAL_BYTES,
   MEDIA_MAX_SPEECH_BYTES,
   MEDIA_MAX_SPEECH_CHARS,
@@ -250,7 +254,19 @@ export {
   TRANSCRIBE_AUDIO_TOOL,
   wrapTranscript,
 } from './media-shared.ts'
-export type { IImageSize, IMediaUsage, IReferenceUse, MediaKind } from './media-shared.ts'
+export type {
+  IFitReferenceOptions,
+  IFittedReference,
+  IImageSize,
+  IMediaUsage,
+  IReferenceBounds,
+  IReferencePicture,
+  IReferenceUse,
+  MediaFitReference,
+  MediaKind,
+} from './media-shared.ts'
+export { fitReferenceInWorker } from './media-fit.ts'
+export type { IFitReferenceWorkerOptions } from './media-fit.ts'
 export { buildMediaModelFromStage } from './provider.ts'
 export type { MediaModelKind } from './provider.ts'
 // Sandbox: the run_js tool (JavaScript in QuickJS/WebAssembly, in a worker thread).

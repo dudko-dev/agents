@@ -91,10 +91,16 @@
     `runner.ts`; `generate_image`'s `images` - reference pictures of the run's directory or
     `media.dir`, the same resolve-through-symlinks rule as `transcribe_audio` (`runFile`), sent to
     a model that takes them (`media.imageInputs`, else `supportsFileInputs`; unknown = no), else
-    the picture from the text and the result says so) + `media-shared.ts` (pure, no imports: the
+    the picture from the text and the result says so; over the bounds refused, or made smaller by
+    the host's `media.fitReference` - the shared `prepareReferences`, see the browser sibling's
+    CLAUDE.md: same names and rules; no codec here, the hook must not block the event loop) +
+    `media-fit.ts` (`fitReferenceInWorker(module)`: the host's module in a `worker_threads`
+    Worker evaluated from a string - no file to resolve next to the build -, one per picture,
+    bytes transferred, terminated on answer / abort; `tests/fixtures/fit-reference-module.ts`) +
+    `media-shared.ts` (pure, no imports: the
     caps, `sniffMediaType` / `acceptMedia` / `acceptReference` / `imageDimensions` -
-    what a file is, is read from its bytes -, `mediaFileName`, `IMediaUsage`, the per-run budget,
-    the transcript wrapper, the descriptions). The shared file is a COPY of the browser sibling's
+    what a file is, is read from its bytes -, the fit orchestration, `mediaFileName`,
+    `IMediaUsage`, the per-run budget, the transcript wrapper, the descriptions). The shared file is a COPY of the browser sibling's
     `src/tools/media-shared.ts`, byte for byte: change both (`tests/media-shared.test.ts` compares
     them, and the two copies of `tests/helpers/media-models.ts`, the mock models). Models are the AI
     SDK's (`generateImage` / `generateSpeech` / `transcribe`), given as objects or as a stage block

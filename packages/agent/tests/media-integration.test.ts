@@ -17,6 +17,7 @@ import {
 import {
   base64Of,
   jpegOf,
+  pngOf,
   mockImageModel,
   mockSpeechModel,
   mockTranscriptionModel,
@@ -269,6 +270,66 @@ test('a reference picture: the image model gets it, the language model a path an
         speechCharacters: 0,
         transcriptionSeconds: 0,
       })
+    })
+  } finally {
+    await rm(keep, { recursive: true, force: true })
+  }
+})
+
+test("a picture over the bounds made to fit by the host's hook: the image model gets the copy, the language model a path and `fitted`, and no request or event the bytes of either", async () => {
+  const me = jpegOf(6000, 4000, 60_000)
+  const copy = pngOf(4096, 2731, 5_000)
+  const asked: { width: number; height: number; maxSide: number }[] = []
+  const img = mockImageModel(pngBytes(4_000), { supportsFileInputs: true })
+  const ride = {
+    name: 'generate_image',
+    args: { prompt: 'the person in the picture riding a dinosaur', images: ['me.jpg'] },
+  }
+  const keep = await mkdtemp(path.join(tmpdir(), 'agent-media-keep-'))
+  try {
+    await writeFile(path.join(keep, 'me.jpg'), me)
+    await withStack(scriptOf([ride]), async ({ llm, open }) => {
+      const agent = await open({
+        media: {
+          imageModel: img.model,
+          dir: keep,
+          fitReference: async (picture, bounds) => {
+            asked.push({ width: picture.width, height: picture.height, maxSide: bounds.maxSide })
+            return { bytes: copy, mediaType: 'image/png' }
+          },
+        },
+      })
+      const events: AgentEvent[] = []
+      const result = await agent.run({
+        input: 'a picture of me riding a dinosaur',
+        onEvent: (e) => events.push(e),
+      })
+      const call = result.trace[0].toolCalls[0]
+      assert.equal(call.ok, true)
+      assert.deepEqual(asked, [{ width: 6000, height: 4000, maxSide: 4096 }])
+      assert.deepEqual(img.calls[0].files, [{ mediaType: 'image/png', bytes: copy }])
+      const real = path.join(await realpath(keep), 'me.jpg')
+      assert.deepEqual((call.output as { references?: unknown }).references, {
+        used: true,
+        count: 1,
+        paths: [real],
+        fitted: [real],
+      })
+      const executor = llm.requests.filter((r) => stageOf(r) === 'executor')
+      assert.match(JSON.stringify(executor[0].tools), /is sent as a smaller copy/)
+      assert.ok(
+        toolResults(executor.at(-1) as IChatRequest)
+          .join('\n')
+          .includes('"fitted":['),
+      )
+      const wire = JSON.stringify(llm.requests)
+      const seen = JSON.stringify([events, result])
+      for (const bytes of [me, copy]) {
+        assert.ok(!wire.includes(b64(bytes)), 'a picture reached a prompt')
+        assert.ok(!seen.includes(b64(bytes)), 'a picture reached an event or the result')
+      }
+      // The file is the original still.
+      assert.deepEqual(new Uint8Array(await readFile(path.join(keep, 'me.jpg'))), me)
     })
   } finally {
     await rm(keep, { recursive: true, force: true })

@@ -35,6 +35,9 @@ const ENTRIES = {
   // The Web Worker side of `config.sandbox` (run_js): the only entry that imports the
   // optional peer quickjs-emscripten by name, so a host bundles the engine into its worker.
   'sandbox-worker': 'src/sandbox/worker.ts',
+  // The Web Worker side of `media.fitReference` (fitReferenceInWorker): fitReferenceImage served
+  // by itself; Web APIs only, no dependency - a worker chunk of a few kilobytes.
+  'fit-reference-worker': 'src/tools/media-fit-worker.ts',
 }
 // ./pipeline-engine → the pipeline engine alone: one file with no imports, for an orchestrator
 // that cannot load the agent (a workflow sandbox).

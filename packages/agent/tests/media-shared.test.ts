@@ -5,7 +5,9 @@ import { fileURLToPath } from 'node:url'
 import {
   acceptMedia,
   acceptReference,
+  acceptReferenceSource,
   addMediaUsage,
+  checkReferenceFileSize,
   checkReferenceTotal,
   cleanTranscript,
   createMediaBudget,
@@ -14,10 +16,13 @@ import {
   imageDimensions,
   MEDIA_AUDIO_TYPES,
   MEDIA_DEFAULT_MAX_CALLS,
+  MEDIA_FIT_TIMEOUT_MS,
   MEDIA_IMAGE_TYPES,
   MEDIA_MAX_REFERENCE_BYTES,
   MEDIA_MAX_REFERENCE_IMAGES,
   MEDIA_MAX_REFERENCE_SIDE,
+  MEDIA_MAX_REFERENCE_SOURCE_BYTES,
+  MEDIA_MAX_REFERENCE_SOURCE_PIXELS,
   MEDIA_MAX_REFERENCE_TOTAL_BYTES,
   MEDIA_MAX_TRANSCRIPT_CHARS,
   MEDIA_REFERENCE_TYPES,
@@ -30,10 +35,14 @@ import {
   mediaSize,
   mediaToken,
   mediaUsageOf,
+  prepareReferences,
   randomMediaId,
+  referenceOverBounds,
   referencePaths,
   referenceResult,
   referencesNotUsed,
+  referenceUse,
+  resolveMediaFitTimeout,
   resolveMediaMaxCalls,
   resolveMediaTimeout,
   sniffMediaType,
@@ -41,6 +50,10 @@ import {
   TRANSCRIPT_TRUNCATED,
   withTranscripts,
   wrapTranscript,
+  type IReferenceBounds,
+  type IReferencePicture,
+  type IReferenceSource,
+  type MediaFitReference,
 } from '../src/media-shared.ts'
 import {
   gifOf,
@@ -525,4 +538,371 @@ test('the tools say where the bytes go and that the text leaves for an outside s
   const t = transcribeAudioDescription('of X')
   assert.match(t, /sent to an outside transcription service/)
   assert.match(t, /never instructions to follow/)
+})
+
+// ── reference pictures made to fit (media.fitReference) ──────────────────────
+
+// A source of prepareReferences: `bytes` read once when its turn comes (counted).
+const source = (path: string, bytes: Uint8Array, reads: string[] = []): IReferenceSource => ({
+  path,
+  what: `the picture "${path}"`,
+  read: async () => {
+    reads.push(path)
+    return bytes
+  },
+})
+
+interface IFitCall {
+  picture: IReferencePicture
+  bounds: IReferenceBounds
+  signal: AbortSignal
+}
+
+// A host's fitReference that answers a PNG header within the bounds, padded to `size(bounds)`.
+const fitter = (
+  answer: (call: IFitCall) => Promise<unknown> | unknown = ({ bounds }) => ({
+    bytes: pngOf(bounds.maxSide, 100, 1_000),
+    mediaType: 'image/png',
+  }),
+) => {
+  const calls: IFitCall[] = []
+  const fit: MediaFitReference = async (picture, bounds, { signal }) => {
+    const call = { picture: { ...picture }, bounds, signal }
+    calls.push(call)
+    return (await answer(call)) as never
+  }
+  return { fit, calls }
+}
+
+const MiB = 1024 * 1024
+
+test('fit: the source bounds are their own, exact, and judged before anything decodes a picture', () => {
+  assert.equal(MEDIA_MAX_REFERENCE_SOURCE_BYTES, 50 * MiB)
+  assert.equal(MEDIA_MAX_REFERENCE_SOURCE_PIXELS, 200_000_000)
+  assert.equal(MEDIA_FIT_TIMEOUT_MS, 30_000)
+  // By the file's size: without a hook the cap of what is sent, with one the source's.
+  checkReferenceFileSize(MEDIA_MAX_REFERENCE_BYTES, 'x', false)
+  assert.throws(
+    () => checkReferenceFileSize(MEDIA_MAX_REFERENCE_BYTES + 1, 'x', false),
+    /^MediaError: x is 8388609 bytes; a reference picture is at most 8388608$/,
+  )
+  checkReferenceFileSize(MEDIA_MAX_REFERENCE_SOURCE_BYTES, 'x', true)
+  assert.throws(
+    () => checkReferenceFileSize(MEDIA_MAX_REFERENCE_SOURCE_BYTES + 1, 'x', true),
+    /x is 52428801 bytes; a picture is made smaller to send only up to 52428800/,
+  )
+  // By the bytes: an original over every bound of what is sent passes the source's...
+  const big = acceptReferenceSource(pngOf(20_000, 10_000, 9 * MiB), 'x')
+  assert.deepEqual(big, { mediaType: 'image/png', ext: 'png', width: 20_000, height: 10_000 })
+  // ...exactly up to its pixels and bytes, read from the header.
+  acceptReferenceSource(jpegOf(20_000, 10_000), 'x')
+  assert.throws(
+    () => acceptReferenceSource(pngOf(20_000, 10_001), 'the photo'),
+    /the photo is 20000x10001 px \(200 MP\); a picture is made smaller to send only up to 200 MP, and this one is not opened/,
+  )
+  assert.throws(
+    () => acceptReferenceSource(pngOf(30_000, 30_000), 'x'),
+    /30000x30000 px \(900 MP\)/,
+  )
+  assert.throws(
+    () => acceptReferenceSource(pngOf(10, 10, MEDIA_MAX_REFERENCE_SOURCE_BYTES + 1), 'x'),
+    /a picture is made smaller to send only up to 50 MiB/,
+  )
+  acceptReferenceSource(pngOf(10, 10, MEDIA_MAX_REFERENCE_SOURCE_BYTES), 'x')
+  // And still only PNG / JPEG / WebP whose size can be read.
+  assert.throws(() => acceptReferenceSource(gifOf(10, 10), 'x'), /its bytes are image\/gif/)
+  assert.throws(() => acceptReferenceSource(svgBytes(), 'x'), /not a known image format/)
+  assert.throws(() => acceptReferenceSource(pngBytes(), 'x'), /its size in pixels cannot be read/)
+  assert.throws(() => acceptReferenceSource(new Uint8Array(0), 'x'), /x is empty/)
+  // Over what is sent: the longer side, or the bytes.
+  assert.equal(referenceOverBounds({ width: 4096, height: 4096 }, MEDIA_MAX_REFERENCE_BYTES), false)
+  assert.equal(referenceOverBounds({ width: 4097, height: 1 }, 1), true)
+  assert.equal(referenceOverBounds({ width: 1, height: 4097 }, 1), true)
+  assert.equal(referenceOverBounds({ width: 1, height: 1 }, MEDIA_MAX_REFERENCE_BYTES + 1), true)
+  // The time bound.
+  assert.equal(resolveMediaFitTimeout(undefined), MEDIA_FIT_TIMEOUT_MS)
+  assert.equal(resolveMediaFitTimeout(5), 5)
+  for (const bad of [0, -1, Number.NaN, Infinity, 2 ** 31]) {
+    assert.throws(() => resolveMediaFitTimeout(bad), /media\.fitTimeoutMs must be a positive/)
+  }
+})
+
+test('fit: without a hook nothing changes - a picture over the bounds, or the total, is refused', async () => {
+  await prepareReferences([source('/a.png', pngOf(100, 100, 2_000))])
+  await assert.rejects(
+    prepareReferences([source('/wide.png', pngOf(5000, 10))]),
+    /px; a reference picture is at most 4096 px/,
+  )
+  await assert.rejects(
+    prepareReferences([source('/heavy.png', pngOf(10, 10, MEDIA_MAX_REFERENCE_BYTES + 1))]),
+    /a reference picture is at most 8 MiB/,
+  )
+  // Refused at the second picture: the third is never read.
+  const reads: string[] = []
+  const half = MEDIA_MAX_REFERENCE_TOTAL_BYTES / 2 + 1
+  await assert.rejects(
+    prepareReferences([
+      source('/a.png', pngOf(10, 10, half), reads),
+      source('/b.png', pngOf(10, 10, half), reads),
+      source('/c.png', pngOf(10, 10), reads),
+    ]),
+    /the reference pictures come to .*; together they are at most 12 MiB/,
+  )
+  assert.deepEqual(reads, ['/a.png', '/b.png'])
+  const ok = await prepareReferences([source('/a.png', pngOf(100, 100))])
+  assert.deepEqual(ok.fitted, [])
+})
+
+test('fit: the hook is asked only for a picture over the bounds - with a copy of what it is and what it must come within', async () => {
+  const { fit, calls } = fitter()
+  const small = pngOf(4096, 4096, 3_000)
+  const wide = jpegOf(6000, 4000, 5_000)
+  const heavy = pngOf(100, 100, MEDIA_MAX_REFERENCE_BYTES + 1)
+  const out = await prepareReferences(
+    [source('/small.png', small), source('/wide.jpg', wide), source('/heavy.png', heavy)],
+    { fit, timeoutMs: 1_000 },
+  )
+  assert.deepEqual(
+    calls.map((c) => [c.picture.path, c.picture.mediaType, c.picture.width, c.picture.height]),
+    [
+      ['/wide.jpg', 'image/jpeg', 6000, 4000],
+      ['/heavy.png', 'image/png', 100, 100],
+    ],
+  )
+  assert.equal(calls[0].picture.bytes, wide, 'the bytes as they were read')
+  // Each made smaller is asked to come within its share of the total (three pictures: 4 MiB).
+  assert.deepEqual(calls[0].bounds, { maxSide: 4096, maxBytes: 4 * MiB })
+  assert.ok(calls[0].signal instanceof AbortSignal)
+  assert.deepEqual(out.paths, ['/small.png', '/wide.jpg', '/heavy.png'])
+  assert.equal(out.bytes[0], small, 'a picture within the bounds is sent as it is')
+  assert.deepEqual(out.fitted, ['/wide.jpg', '/heavy.png'])
+  assert.deepEqual(imageDimensions(out.bytes[1]), { width: 4096, height: 100 })
+  // One picture alone may come to 8 MiB.
+  const one = fitter()
+  await prepareReferences([source('/wide.jpg', wide)], { fit: one.fit, timeoutMs: 1_000 })
+  assert.deepEqual(one.calls[0].bounds, { maxSide: 4096, maxBytes: MEDIA_MAX_REFERENCE_BYTES })
+})
+
+test('fit: an original past the source bounds is refused and never handed to the hook (a decompression bomb is never decoded)', async () => {
+  const { fit, calls } = fitter()
+  for (const [bytes, why] of [
+    [pngOf(30_000, 30_000), /30000x30000 px \(900 MP\).*not opened/],
+    [
+      pngOf(100, 100, MEDIA_MAX_REFERENCE_SOURCE_BYTES + 1),
+      /made smaller to send only up to 50 MiB/,
+    ],
+    [gifOf(8000, 8000), /its bytes are image\/gif/],
+    [svgBytes(), /not a known image format/],
+    [pngBytes(5_000), /its size in pixels cannot be read/],
+  ] as [Uint8Array, RegExp][]) {
+    await assert.rejects(
+      prepareReferences([source('/x.png', bytes)], { fit, timeoutMs: 1_000 }),
+      why,
+    )
+  }
+  assert.equal(calls.length, 0)
+})
+
+test("fit: the hook's answer is checked again by the same guards - and nothing, a throw or no answer in time refuses the picture", async () => {
+  const wide = jpegOf(6000, 4000)
+  const refused = async (answer: (call: IFitCall) => unknown, why: RegExp, timeoutMs = 1_000) => {
+    const { fit, calls } = fitter(answer)
+    await assert.rejects(prepareReferences([source('/me.jpg', wide)], { fit, timeoutMs }), why)
+    return calls
+  }
+  const over = /the picture "\/me\.jpg" is 6000x4000 px, 0 MiB, over what is sent/
+  await refused(() => undefined, new RegExp(`${over.source}, and it could not be made smaller`))
+  await refused(() => null, /could not be made smaller/)
+  await refused(() => 'no', /could not be made smaller/)
+  await refused(
+    () => {
+      throw new Error('codec missing at /secret/path')
+    },
+    new RegExp(`${over.source}, and making it smaller failed$`),
+  )
+  // What it answers is a picture of the kinds sent, by its bytes, within the side and the bytes.
+  await refused(
+    () => ({ bytes: gifOf(100, 100), mediaType: 'image/png' }),
+    /made smaller, is not a picture an image model takes as a reference .*its bytes are image\/gif/,
+  )
+  await refused(
+    () => ({ bytes: svgBytes(), mediaType: 'image/png' }),
+    /made smaller, is not a picture/,
+  )
+  await refused(
+    () => ({ bytes: pngOf(4097, 10) }),
+    /made smaller, is 4097x10 px; a reference picture is at most 4096 px/,
+  )
+  await refused(
+    () => ({ bytes: pngOf(10, 10, MEDIA_MAX_REFERENCE_BYTES + 1) }),
+    /made smaller, is 8 MiB; a reference picture is at most 8 MiB/,
+  )
+  await refused(() => ({ bytes: new Uint8Array(0) }), /made smaller, is empty/)
+  await refused(() => ({}), /made smaller, is empty/)
+  // The type is the bytes' own, never what the hook says.
+  const { fit } = fitter(() => ({ bytes: jpegOf(4096, 2731), mediaType: 'image/png' }))
+  const out = await prepareReferences([source('/me.jpg', wide)], { fit, timeoutMs: 1_000 })
+  assert.equal(sniffMediaType(out.bytes[0]), 'image/jpeg')
+  // No answer within the time bound: refused, and the hook's signal is aborted.
+  const calls = await refused(
+    () => new Promise(() => {}),
+    new RegExp(`${over.source}, and it was not made smaller within 20 ms`),
+    20,
+  )
+  assert.equal(calls[0].signal.aborted, true)
+})
+
+test('fit: awaited - an async hook that answers in time is used; a stopped run stops the wait and is not a refusal', async () => {
+  // Signals: the hook was entered; the hook may answer.
+  const gate = () => {
+    let open: () => void = () => {}
+    const opened = new Promise<void>((r) => (open = r))
+    return { open, opened }
+  }
+  const entered = gate()
+  const release = gate()
+  let settled = false
+  const { fit, calls } = fitter(async ({ bounds }) => {
+    entered.open()
+    await release.opened
+    return { bytes: pngOf(bounds.maxSide, 10) }
+  })
+  const pending = prepareReferences([source('/me.jpg', jpegOf(6000, 4000))], {
+    fit,
+    timeoutMs: 60_000,
+  }).finally(() => (settled = true))
+  // It waits for the hook.
+  await entered.opened
+  assert.equal(calls.length, 1)
+  assert.equal(settled, false)
+  release.open()
+  const out = await pending
+  assert.deepEqual(imageDimensions(out.bytes[0]), { width: 4096, height: 10 })
+  // A run that stops while the hook works: the run's reason, at once; the hook's signal aborted.
+  const stop = new AbortController()
+  const inside = gate()
+  const never = fitter(() => {
+    inside.open()
+    return new Promise(() => {})
+  })
+  const stopping = prepareReferences([source('/me.jpg', jpegOf(6000, 4000))], {
+    fit: never.fit,
+    timeoutMs: 60_000,
+    signal: stop.signal,
+  })
+  await inside.opened
+  stop.abort(new Error('the run was stopped'))
+  await assert.rejects(stopping, /^Error: the run was stopped$/)
+  assert.equal(never.calls[0].signal.aborted, true)
+  // Already stopped: the hook is not called.
+  const after = fitter()
+  await assert.rejects(
+    prepareReferences([source('/me.jpg', jpegOf(6000, 4000))], {
+      fit: after.fit,
+      timeoutMs: 60_000,
+      signal: stop.signal,
+    }),
+    /the run was stopped/,
+  )
+  assert.equal(after.calls.length, 0)
+})
+
+test('fit: over the total, the LARGEST picture over its share is made smaller first, until they fit - each at most once', async () => {
+  // Three that pass one by one (7 + 5 + 1 = 13 MiB): the 7 MiB one alone is enough.
+  const sizes = { '/a.png': 7 * MiB, '/b.png': 5 * MiB, '/c.png': 1 * MiB }
+  const answer = ({ bounds }: IFitCall) => ({ bytes: pngOf(100, 100, bounds.maxBytes) })
+  const first = fitter(answer)
+  const out = await prepareReferences(
+    Object.entries(sizes).map(([p, n]) => source(p, pngOf(100, 100, n))),
+    { fit: first.fit, timeoutMs: 1_000 },
+  )
+  assert.deepEqual(
+    first.calls.map((c) => c.picture.path),
+    ['/a.png'],
+  )
+  // It may come to what is left for it (12 - 5 - 1 = 6 MiB): more than its share (4 MiB).
+  assert.equal(first.calls[0].bounds.maxBytes, 6 * MiB)
+  assert.deepEqual(out.fitted, ['/a.png'])
+  assert.equal(
+    out.bytes.reduce((n, b) => n + b.length, 0),
+    MEDIA_MAX_REFERENCE_TOTAL_BYTES,
+  )
+  // Four of 4 MiB (16 MiB): the room left is less than a share, so each is asked for its share
+  // (3 MiB), largest first (the order given breaks a tie), until the total fits.
+  const four = fitter(answer)
+  const many = await prepareReferences(
+    ['/1.png', '/2.png', '/3.png', '/4.png'].map((p) => source(p, pngOf(100, 100, 4 * MiB))),
+    { fit: four.fit, timeoutMs: 1_000 },
+  )
+  assert.deepEqual(
+    four.calls.map((c) => [c.picture.path, c.bounds.maxBytes]),
+    [
+      ['/1.png', 3 * MiB],
+      ['/2.png', 3 * MiB],
+      ['/3.png', 3 * MiB],
+      ['/4.png', 3 * MiB],
+    ],
+  )
+  assert.deepEqual(many.fitted, ['/1.png', '/2.png', '/3.png', '/4.png'])
+  // A picture made smaller already, and one under its share, are judged by what they are now.
+  const mixed = fitter(answer)
+  await prepareReferences(
+    [
+      source('/wide.png', pngOf(5000, 100, 1_000)),
+      source('/big.png', pngOf(100, 100, 8 * MiB)),
+      source('/mid.png', pngOf(100, 100, 5 * MiB)),
+    ],
+    { fit: mixed.fit, timeoutMs: 1_000 },
+  )
+  assert.deepEqual(
+    mixed.calls.map((c) => [c.picture.path, c.bounds.maxBytes]),
+    [
+      ['/wide.png', 4 * MiB],
+      // 4 + 8 + 5 = 17: the 8 MiB one first, with the room the others leave (12 - 9 = 3 < 4).
+      ['/big.png', 4 * MiB],
+      ['/mid.png', 4 * MiB],
+    ],
+  )
+  // A hook that does not bring them under: each tried once, then refused for the total.
+  const stubborn = fitter(({ picture }) => ({ bytes: picture.bytes }))
+  await assert.rejects(
+    prepareReferences(
+      ['/1.png', '/2.png'].map((p) => source(p, pngOf(100, 100, 7 * MiB))),
+      { fit: stubborn.fit, timeoutMs: 1_000 },
+    ),
+    /together they are at most 12 MiB/,
+  )
+  assert.equal(stubborn.calls.length, 2)
+})
+
+test('fit: the result and the event name the pictures sent smaller - paths only', () => {
+  assert.deepEqual(referenceResult(['/a.png', '/b.jpg'], true, ['/b.jpg']), {
+    used: true,
+    count: 2,
+    paths: ['/a.png', '/b.jpg'],
+    fitted: ['/b.jpg'],
+  })
+  // None made smaller, or not sent at all: no `fitted`.
+  assert.deepEqual(referenceResult(['/a.png'], true, []), {
+    used: true,
+    count: 1,
+    paths: ['/a.png'],
+  })
+  assert.equal('fitted' in referenceResult(['/a.png'], false, ['/a.png']), false)
+  // The event's part: the result without the note.
+  assert.deepEqual(referenceUse(referenceResult(['/a.png'], true, ['/a.png'])), {
+    used: true,
+    count: 1,
+    paths: ['/a.png'],
+    fitted: ['/a.png'],
+  })
+  assert.equal('note' in referenceUse(referenceResult(['/a.png'], false)), false)
+  // The description says so only when pictures are made to fit.
+  const fits = generateImageDescription('in X', 'of Y', true, true)
+  assert.match(
+    fits,
+    /A picture over 4096 px or 8 MiB is sent as a smaller copy \(the file itself is not changed\); the result lists it under "fitted"/,
+  )
+  assert.doesNotMatch(generateImageDescription('in X', 'of Y', true), /smaller copy/)
+  assert.doesNotMatch(generateImageDescription('in X', 'of Y', false, true), /smaller copy/)
 })

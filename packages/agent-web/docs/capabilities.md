@@ -2555,6 +2555,8 @@ requests (see [providers](providers.md)); behind a gateway of yours, give the sp
 | --- | --- |
 | `imageModel` | Mounts `generate_image({ prompt, size?, aspectRatio?, images? })`: one image per call; `images` are [reference pictures](#reference-pictures-a-picture-of-me). |
 | `imageInputs` | Whether the image model takes reference pictures. Default: what the model object declares (`supportsFileInputs`; unknown counts as no). |
+| `fitReference` | Make a reference picture that is over the bounds small enough to send, instead of refusing it: `fitReferenceInWorker(() => new Worker(...))` (the browser's own codecs in a Web Worker), `fitReferenceImage`, or your own function. Default: none - refused. [Below](#pictures-over-the-bounds-made-smaller-when-sent). |
+| `fitTimeoutMs` | One call of `fitReference`. Default `30000` (`MEDIA_FIT_TIMEOUT_MS`). |
 | `speechModel` | Mounts `generate_speech({ text, voice?, language? })`. |
 | `transcriptionModel` | Audio attachments are transcribed to text; with a file system it also mounts `transcribe_audio({ path })`. |
 | `maxCalls` | Media calls **one run** may make, attachments included. Default `8` (`MEDIA_DEFAULT_MAX_CALLS`); `0` = no cap. |
@@ -2634,17 +2636,98 @@ endpoint, OpenRouter's as `input_references`).
   `MEDIA_MAX_REFERENCE_SIDE` (4096 px), read from the header (`imageDimensions`; a file whose
   size cannot be read is refused). Everything is checked before the call is paid for; one bad
   picture refuses the call whole.
-- **Pictures are not made smaller here.** The pixel rule refuses, it does not downscale: the
-  Node sibling has no canvas, and one rule serves both. Downscaling is the host's: the React
-  package's composer already sends attached pictures at 1568 px / 1.15 MP (`downscaleImage`),
-  which is what providers bill anyway.
+- **Over the bounds: refused - or, with `media.fitReference`, sent as a smaller copy** (below).
+  Without the hook nothing is decoded or made smaller here.
 - **The bytes never reach the language model or an event**: the result and the
-  `media.generated` event carry the paths and a count (`references: { used, count, paths }`).
+  `media.generated` event carry the paths and a count (`references: { used, count, paths,
+  fitted? }`).
 - **Money as before**: a call with pictures is one media call and one image
   (`mediaCalls`, `imagesGenerated`), under the same `media.maxCalls`. What an image provider
   charges for the input pictures is its own (tokens of the image prompt).
 - **What leaves**: the pictures go to the image model's provider with the prompt
   ([security](security.md#media-generate_image-generate_speech-transcribe_audio)).
+
+#### Pictures over the bounds: made smaller when sent
+
+A photo the person keeps in the workspace is the original - a phone's is 8000 px and 10 MB - and
+over what an image provider takes. With `media.fitReference` such a picture is **not refused:
+a smaller copy is made when it is sent**. The file in the workspace stays exactly as it was; only
+what goes to the image provider is smaller.
+
+```ts
+import { createAgent, fitReferenceInWorker } from '@dudko.dev/agent-web'
+import FitWorker from '@dudko.dev/agent-web/fit-reference-worker?worker' // Vite
+
+const agent = await createAgent({
+  model,
+  tools: createFileTools(vfs),
+  media: { imageModel, fitReference: fitReferenceInWorker(() => new FitWorker()) },
+})
+// bundlers that follow new URL(..., import.meta.url):
+// fitReferenceInWorker(() => new Worker(
+//   new URL('@dudko.dev/agent-web/fit-reference-worker', import.meta.url), { type: 'module' }))
+```
+
+- **When the hook is asked.** Only for a picture that passed every other check - a file of the
+  workspace, a PNG, JPEG or WebP by its bytes, its size in pixels readable - and that is over
+  the side (4096 px) or the bytes (8 MiB). A picture within the bounds goes as it is. A model
+  that takes no reference pictures sends none, so nothing is read or made smaller.
+- **The original has bounds of its own, judged before anything decodes it**:
+  `MEDIA_MAX_REFERENCE_SOURCE_BYTES` (50 MiB, by the file's size before a byte is decoded) and
+  `MEDIA_MAX_REFERENCE_SOURCE_PIXELS` (200 MP, read from the header - the React composer's bound
+  for what it downscales). Past them the picture is refused as without the hook and **never
+  handed to it**: a 30000 x 30000 PNG of a few kilobytes is 3.6 GB once decoded, and is never
+  decoded (`acceptReferenceSource`).
+- **What the hook gets and must come within**: `fitReference(picture, bounds, { signal })` with
+  `picture: { bytes, mediaType, width, height, path }` (the bytes as read - a worker may take
+  them; the type from the bytes; the size from the header) and `bounds: { maxSide, maxBytes }` -
+  `maxSide` 4096, `maxBytes` the smaller of 8 MiB and an equal share of the 12 MiB total (two
+  pictures: 6 MiB each), so that pictures made smaller cannot together go over it.
+- **Its answer is checked again by the same guards**: a PNG, JPEG or WebP by its bytes (what
+  the hook says the type is, is ignored), within 4096 px and 8 MiB, and the total. `undefined`,
+  a throw, or no answer within `media.fitTimeoutMs` (30 s; the hook's `signal` is aborted then,
+  and when the run stops) refuses the picture, with the reason: *"… is 6000x4000 px, 9 MiB, over
+  what is sent, and it could not be made smaller"* (or *"making it smaller failed"*, *"it was not
+  made smaller within 30000 ms"*). The thrown text is not passed to the model.
+- **Over the total, the largest first.** Pictures that each fit but come to more than 12 MiB
+  together: the largest one still over its share is made smaller - to what the others leave
+  room for, never less than its share - then the next largest, each at most once, until they
+  fit; else the call is refused. The largest gives back the most, so the fewest pictures are
+  re-encoded (each is a lossy step and a decode), and a small one (a screenshot, a logo) is
+  touched last.
+- **One at a time**: the pictures are read, checked and made smaller in turn, so one original at
+  most is in memory with the copies.
+- **The result says so**, paths only: `references: { used: true, count: 2, paths: [...],
+  fitted: ['/uploads/me.jpg'] }`, in the result and in `media.generated` - no bytes, no sizes.
+  With the hook, the tool's description adds that a picture over 4096 px or 8 MiB is sent as a
+  smaller copy and listed under `fitted`.
+- **Without the hook nothing changes**: such a picture is refused, as before.
+
+**`fitReferenceImage`** is the ready implementation, on the browser's own codecs (Web APIs only:
+`createImageBitmap` and `OffscreenCanvas` - it works in a page and in a worker, and answers
+`undefined` where they are missing):
+
+- It decodes AND scales in one step: `createImageBitmap(blob, { resizeWidth | resizeHeight,
+  resizeQuality: 'high' })`, so the full-size picture is never drawn. Only the shorter side is
+  asked for, so the picture is never stretched; a phone's portrait photo (stored landscape with
+  an EXIF orientation the browser applies) is noticed and decoded once more at its turned size -
+  it comes out upright, 4096 px on its longer side. A browser that ignores the resize options
+  hands back the full picture; it is then scaled as it is drawn (smoothing 'high') - the same
+  result, with the full bitmap in memory meanwhile.
+- A PNG stays a PNG when it fits (a screenshot keeps sharp text); anything else - and a PNG that
+  does not fit - becomes a JPEG (transparency on white), quality 0.85, 0.72, 0.6, then 0.75 of
+  the size on each side, up to six sizes. Nothing that fits: `undefined`.
+- **Off the page's thread.** Decoding a Blob happens off the calling thread in Chromium and
+  Safari, but the encode (`convertToBlob`) does not: measured in headless Chromium, a 6000 x 4000
+  JPEG fitted on the page's thread was one **212 ms long task** (the encode); in a worker there
+  was **none** (the longest gap between frames 17 ms). Hence `fitReferenceInWorker(createWorker)`:
+  one worker per picture, the bytes transferred (not copied) both ways, the worker terminated
+  when it has answered - or at once when the call's signal aborts (the time bound, a stopped
+  run), so a stuck decode is stopped, not left behind. The worker is the
+  `@dudko.dev/agent-web/fit-reference-worker` entry (2.5 KB; it serves `fitReferenceImage` by
+  itself), or your own script that calls `serveFitReferenceWorker({ fit })`.
+- Your own function works too (a `MediaFitReference`): anything that answers `{ bytes }` - it is
+  checked like any answer.
 
 **Audio attachments.** Audio among `run(goal, { files, images })` - known by its media type, its
 file name or its bytes; given as bytes, base64 or a data URL - is transcribed **once**, before
@@ -3068,7 +3151,7 @@ neither.
 | `mcp.elicitation-answered` | `id, server, tool, action: 'accept' \| 'decline' \| 'cancel', automatic, reason?, fields?` — the question was settled. `fields`: the NAMES of the fields an accepted form was answered with, never a value. `automatic`: nobody decided, the tool call fails, `reason` says why |
 | `mcp.app` | `id, server, tool, toolName, resourceUri, input, result?, step?` — a tool that declares an [MCP App](#mcp-apps-a-servers-interface-for-a-tool) returned (a connection with `apps: true`); `result` is what the app is given, absent above 512 000 characters. Never the app's HTML |
 | `egress.request` | `url` (origin + path), `allowed`, `status?`, `reason?` — a `web_fetch` request (or `web_search`'s call to its [search API](#search-finding-the-page-to-fetch)), allowed or refused ([egress](#egress-what-the-model-may-fetch)) |
-| `media.generated` | `kind: 'image' \| 'speech'`, `path`, `mediaType`, `bytes`, `model`, `references?`, `step?` — a media tool wrote a file to the virtual file system; read it with `vfs.readDataUrl(path)`. `references` (`{ used, count, paths }`): the reference pictures of a `generate_image` call with `images`, and whether they were sent ([media](#reference-pictures-a-picture-of-me)) |
+| `media.generated` | `kind: 'image' \| 'speech'`, `path`, `mediaType`, `bytes`, `model`, `references?`, `step?` — a media tool wrote a file to the virtual file system; read it with `vfs.readDataUrl(path)`. `references` (`{ used, count, paths, fitted? }`): the reference pictures of a `generate_image` call with `images`, whether they were sent, and which went as a smaller copy ([media](#reference-pictures-a-picture-of-me)) |
 | `file.written` | `path`, `mediaType`, `bytes`, `step?` — `fs_write` or the sandbox's `fs.writeFile` wrote a file to the virtual file system (after the write succeeded; the content is not in the event) ([virtual file system](#virtual-file-system)) |
 | `file.deleted` | `path`, `step?` — `fs_delete` removed a file that existed |
 | `media.transcribed` | `source: 'attachment' \| 'tool'`, `name`, `text`, `language?`, `durationInSeconds?`, `model` — an audio file became text |

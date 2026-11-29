@@ -140,7 +140,7 @@ Pass an event handler as the second argument to `createAgent`, or per run via `o
 | `user.question-asked` / `user.question-answered` | The model asked the person a question ([`askUser`](#asking-the-user-a-question-with-choices)) and `onQuestion` is being called (`id`, `question`, `options: { label, description? }[]`, `multiple`, `allowOther`, `step?`, `subagent?` - the model's text, cleaned) / how it ended (`id`, `action: 'choice' \| 'other' \| 'declined' \| 'timeout' \| 'stopped'`, `automatic`, `choice?` - the labels picked -, `reason?: 'handler-error' \| 'invalid-answer' \| 'cannot-park'`). Never the person's own words. With the journal the id is the id of the item a [park](#parking-a-run-a-persons-answer-or-a-result-from-outside) on it would have; a question the run parks on is answered in the attempt that resumes it. |
 | `mcp.elicitation-requested` / `mcp.elicitation-answered` | An MCP server asked the user for input during a tool call and `onElicitation` is being called (`id`, `server`, `tool`, `mode`, `message`, `requestedSchema?`, `url?`, `step?`, `subagent?` - the server's text, cleaned and capped) / the question was settled (`action`, `automatic`, `reason?`, `fields?` - field names, never a value). See [MCP elicitation](#mcp-elicitation-a-server-asks-the-user). |
 | `egress.request` | A `web_fetch` request (or `web_search`'s call to its [search API](#search-finding-the-page-to-fetch)), allowed or refused by the [egress policy](#egress-what-the-model-may-fetch) (`url` is origin and path only, `allowed`, `status?`, `reason?`). |
-| `media.generated` | A [media tool](#media-images-speech-and-transcription) wrote a file: `kind: 'image' \| 'speech'`, `path` (absolute), `mediaType`, `bytes`, `model`, `references?` (`{ used, count, paths }`: the reference pictures of a `generate_image` call, and whether they were sent), `step?`. The bytes are in the file, never in an event. |
+| `media.generated` | A [media tool](#media-images-speech-and-transcription) wrote a file: `kind: 'image' \| 'speech'`, `path` (absolute), `mediaType`, `bytes`, `model`, `references?` (`{ used, count, paths, fitted? }`: the reference pictures of a `generate_image` call, whether they were sent), `step?`. The bytes are in the file, never in an event. |
 | `media.transcribed` | An audio file became text: `source: 'attachment' \| 'tool'`, `name`, `text` (what the model reads), `language?`, `durationInSeconds?`, `model`. |
 | `skill.learned` / `skill.forgotten` | The agent wrote, rewrote (`update`) or removed a lesson — see [Learning](#learning-lessons-that-outlive-the-task) (`name`, and for a lesson `description`, `chars`, `sources`). |
 
@@ -1446,6 +1446,8 @@ const { mediaCalls, imagesGenerated, transcriptionSeconds } = result.usage // 2,
 | --- | --- |
 | `imageModel` | Mounts `generate_image({ prompt, size?, aspectRatio?, images? })`: one image per call; `images` are reference pictures (below). |
 | `imageInputs` | Whether the image model takes reference pictures. Default: what the model object declares (`supportsFileInputs`; unknown counts as no). |
+| `fitReference` | Make a reference picture that is over the bounds small enough to send, instead of refusing it (below). This package ships no image codec: your function (e.g. on `sharp`), or `fitReferenceInWorker(module)` to run your module in a worker thread. It must not block the event loop. Default: none - refused. |
+| `fitTimeoutMs` | One call of `fitReference`. Default `30000` (`MEDIA_FIT_TIMEOUT_MS`). |
 | `speechModel` | Mounts `generate_speech({ text, voice?, language? })`. |
 | `transcriptionModel` | Mounts `transcribe_audio({ path })` and lets a run take audio in `run({ files })`. |
 | `maxCalls` | Media calls **one run** may make, attachments included. Default `8` (`MEDIA_DEFAULT_MAX_CALLS`); `0` = no cap. |
@@ -1464,8 +1466,51 @@ const { mediaCalls, imagesGenerated, transcriptionSeconds } = result.usage // 2,
 **Reference pictures.** `generate_image({ prompt, images: ['me.jpg'] })` sends up to 4 pictures with the prompt - "a picture of me riding a dinosaur", "like this" - through the AI SDK's image prompt with images (`generateImage({ prompt: { text, images } })`: Gemini's image models get them in the request, OpenAI's GPT Image models through the edits endpoint, OpenRouter's as `input_references`). The result says what became of them: `references: { used: true, count: 1, paths: ['/…/me.jpg'] }`.
 
 - **Which models take them**: `media.imageInputs`, else the model object's `supportsFileInputs` (the AI SDK's own field; `@ai-sdk/openai` says true for GPT Image, false for DALL·E 3; `@ai-sdk/google` true only for the Gemini ids it knows). Unknown counts as no. A model that takes none is **not refused**: the picture is made from the text alone, nothing is read, and the result says so plainly (`used: false` and a note: the picture was NOT sent, do not say it was made from the user's picture) - so the agent never claims otherwise. The tool's description says the same, and when to pass the person's picture.
-- **Where they are read: the same rule as `transcribe_audio`** - a file of the run's directory or of `media.dir`, resolved through symlinks on both sides; anything else is refused before a byte is read. Each must BE a PNG, JPEG or WebP by its bytes (not GIF, never SVG); at most 4 a call, 8 MiB each (by its size, before it is read) and 12 MiB together, the longer side at most 4096 px (read from the header; a file whose size cannot be read is refused). Nothing is downscaled here (no canvas in Node): the host makes a picture smaller. Everything is checked before the call is paid for.
+- **Where they are read: the same rule as `transcribe_audio`** - a file of the run's directory or of `media.dir`, resolved through symlinks on both sides; anything else is refused before a byte is read. Each must BE a PNG, JPEG or WebP by its bytes (not GIF, never SVG); at most 4 a call, 8 MiB each (by its size, before it is read) and 12 MiB together, the longer side at most 4096 px (read from the header; a file whose size cannot be read is refused). Nothing in the agent decodes a picture: one over those bounds is refused - or made smaller by your `media.fitReference` (below). Everything is checked before the call is paid for.
 - The bytes are in no prompt, result or event (paths and a count). A call with pictures is one media call and one image, under the same `media.maxCalls`. The pictures go to the image model's provider with the prompt.
+
+**A picture over the bounds, made smaller when it is sent.** With `media.fitReference` a picture over 4096 px or 8 MiB is not refused: your function makes a smaller copy and that is sent; the file itself stays as it is. The agent calls it **only** for a PNG / JPEG / WebP of the run's directory that passed every other check and is over the side or the bytes, and only within the original's own bounds, judged **before anything decodes it**: 50 MiB by the file's size (`MEDIA_MAX_REFERENCE_SOURCE_BYTES`, before a byte is read) and 200 MP read from the header (`MEDIA_MAX_REFERENCE_SOURCE_PIXELS`) - a 30000 x 30000 PNG of a few kilobytes (3.6 GB decoded) is refused and never handed to your code. It gets `(picture, bounds, { signal })`: `picture` is `{ bytes, mediaType, width, height, path }` (the bytes as read, the type from the bytes, the size from the header), `bounds` is `{ maxSide: 4096, maxBytes }` - the smaller of 8 MiB and an equal share of the 12 MiB the pictures of a call may come to. Its answer `{ bytes, mediaType? }` is **checked again** by the same guards (PNG / JPEG / WebP by its bytes - the `mediaType` it gives is ignored -, 4096 px, 8 MiB, the total); `undefined`, a throw, or no answer within `media.fitTimeoutMs` (30 s; `signal` is aborted then, and when the run stops) refuses the picture with the reason. Pictures that each fit but together come to more than 12 MiB: the largest still over its share is made smaller first (it gives back the most, so the fewest are re-encoded), then the next, each at most once. The result and `media.generated` say which went smaller: `references: { used: true, count: 1, paths: ['/…/me.jpg'], fitted: ['/…/me.jpg'] }` - paths only.
+
+**Your function must not block the event loop.** It is awaited on the thread every run of the process shares, and a time bound cannot stop synchronous work: a pure-JS decode and resize of a 24 MP photo holds up everything for seconds, and the timeout fires only after it. [`sharp`](https://sharp.pixelplumbing.com) is fine - it is async and runs libvips on the libuv threadpool:
+
+```ts
+import sharp from 'sharp'
+import type { MediaFitReference } from '@dudko.dev/agent'
+
+const fitReference: MediaFitReference = async (picture, { maxSide, maxBytes }) => {
+  for (const quality of [85, 70, 55]) {
+    const { data, info } = await sharp(picture.bytes)
+      .rotate() // EXIF orientation: a phone's portrait photo comes out upright
+      .resize(maxSide, maxSide, { fit: 'inside', withoutEnlargement: true })
+      .jpeg({ quality })
+      .toBuffer({ resolveWithObject: true })
+    if (data.length <= maxBytes) return { bytes: data, mediaType: `image/${info.format}` }
+  }
+  return undefined // refused
+}
+createAgent({ ...config, media: { imageModel, fitReference } })
+```
+
+Anything synchronous goes into a worker thread. `fitReferenceInWorker(module)` (no dependency, `node:worker_threads` only) runs **your module** there: one worker per picture, the bytes transferred (not copied) both ways, and the worker **terminated** at the time bound or when the run stops - which stops even a synchronous loop. The module exports `fitReference` (or a default export; `{ exportName }` picks another), a function of `(picture, bounds)`:
+
+```ts
+// fit.js - runs in the worker: blocking here blocks nobody
+import { decode, resize, encodeJpeg } from 'some-pure-js-codec' // yours
+export const fitReference = (picture, { maxSide, maxBytes }) => {
+  const image = resize(decode(picture.bytes), maxSide)
+  const bytes = encodeJpeg(image, 80)
+  return bytes.length <= maxBytes ? { bytes, mediaType: 'image/jpeg' } : undefined
+}
+
+// the agent
+import { createAgent, fitReferenceInWorker } from '@dudko.dev/agent'
+createAgent({
+  ...config,
+  media: { imageModel, fitReference: fitReferenceInWorker(new URL('./fit.js', import.meta.url)) },
+})
+```
+
+The path is absolute (or a `file:` URL); `resourceLimits` bounds the worker's heap. The browser sibling ships a ready implementation on the browser's codecs (`fitReferenceImage`); Node has no canvas, so this package ships none.
 
 **Audio attachments.** `run({ input, files: [{ data, name?, mediaType? }] })` takes audio as bytes, base64 or a data URL. Each file is transcribed **once**, before planning, and its text is put under the input in a fenced block that says what it is:
 
@@ -1862,7 +1907,7 @@ Consent is the host's job ([tool approval](#tool-approval-and-autopilot)) — th
 | `outputSanitizer` | Optional `(toolName, output) => unknown` hook to redact tool results before they reach the LLM. |
 | `inputSanitizer` | Optional `(toolName, input) => unknown` hook to redact LLM-generated tool args before they hit the MCP server **and** before they appear in `step.tool-call` events. **Must be idempotent** — applied at both the event boundary and the dispatch boundary. |
 | `outputSanitizer` ordering | The sanitizer runs on the **raw MCP `result.content`** (image/audio base64 still inline), **before** the agent spills binary parts to the sandbox. This favors privacy: a sanitizer that drops a sensitive image keeps the bytes out of the disk entirely. If you want post-spill sanitization (e.g. redact a path), do it in your tool wrapper instead. A result with `structuredContent` calls the sanitizer a second time with that object, so it cannot bypass redaction. |
-| `media` | Off by default. `{ imageModel, imageInputs, speechModel, transcriptionModel, maxCalls, timeoutMs, dir, voice, speechFormat }`: each model mounts its tool (`generate_image` - with reference pictures for a model that takes them -, `generate_speech`, `transcribe_audio` + audio attachments). Files on disk, never bytes in the context; calls counted in `usage.mediaCalls` (and the other media fields) and capped per run. See [Media](#media-images-speech-and-transcription). |
+| `media` | Off by default. `{ imageModel, imageInputs, fitReference, fitTimeoutMs, speechModel, transcriptionModel, maxCalls, timeoutMs, dir, voice, speechFormat }`: each model mounts its tool (`generate_image` - with reference pictures for a model that takes them; one over 4096 px / 8 MiB refused, or made smaller by your `fitReference` (no codec here: `sharp`, or `fitReferenceInWorker(module)`; it must not block the event loop) -, `generate_speech`, `transcribe_audio` + audio attachments). Files on disk, never bytes in the context; calls counted in `usage.mediaCalls` (and the other media fields) and capped per run. See [Media](#media-images-speech-and-transcription). |
 | `sandboxRoot` | Per-run sandbox subdirs are created at `<sandboxRoot>/<runId>/` for tools that spill binary content (images, audio, blob resources). Defaults to `<os.tmpdir()>/agent-sandbox`. |
 | `keepSandbox` | When `true`, the per-run directory is not removed after the run completes. Default `false`. |
 | `systemPrompt` | Appended to the planner, executor, replanner, and synthesizer system prompts so the same domain context (persona, language, tone) reaches every stage. |

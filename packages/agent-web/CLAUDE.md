@@ -118,9 +118,23 @@ behind every decision.
   (`referenceResult`), never a refusal; each checked by size before decoding, then by its bytes
   (`acceptReference`: PNG / JPEG / WebP, `imageDimensions` within 4096 px), count and total
   capped, all before the call is paid for; paths and a count in the result and the event, never
-  bytes; nothing downscaled (the host's). `media-shared.ts` (pure, no
-  imports: caps, `sniffMediaType` / `acceptMedia` / `acceptReference` / `imageDimensions`, file
-  names, the budget, the transcript wrapper, the descriptions) is a COPY of the server's `src/media-shared.ts`, byte for byte —
+  bytes. Over the bounds: refused, or - with `media.fitReference` - sent as a smaller COPY (the
+  workspace file stays): `prepareReferences` in the shared file asks the hook only for a picture
+  over the side / per-picture bytes (with `maxBytes` = its share of the total) and within the
+  SOURCE bounds (`acceptReferenceSource`: 50 MiB by size, 200 MP by the header - a bomb never
+  reaches a decoder), then the largest still over its share while over the total; the answer
+  goes through `acceptReference` again; `runFitReference` is the time bound (`fitTimeoutMs`,
+  its own ref'd timer) and the run's stop; `references.fitted` (paths only). `tools/media-fit.ts`
+  (Web APIs only, types-only import): `fitReferenceImage` (`createImageBitmap` with the SHORTER
+  side's resize - never stretched; an EXIF-turned photo decoded again at its turned size - then
+  `OffscreenCanvas.convertToBlob`: PNG kept when it fits, else JPEG down a quality / size
+  ladder), `fitReferenceInWorker(createWorker)` (one worker per picture, bytes transferred,
+  terminated on answer / abort) and `serveFitReferenceWorker`; `tools/media-fit-worker.ts` is the
+  `./fit-reference-worker` entry (serves itself in a worker; its chunk imports nothing). The
+  encode is a ~200 ms long task on a page's thread: hosts run it in the worker (the app does;
+  its e2e measures). `media-shared.ts` (pure, no
+  imports: caps, `sniffMediaType` / `acceptMedia` / `acceptReference` / `imageDimensions`, the fit
+  orchestration, file names, the budget, the transcript wrapper, the descriptions) is a COPY of the server's `src/media-shared.ts`, byte for byte —
   change both (the server's `tests/media-shared.test.ts` compares them and
   `tests/helpers/media-models.ts`). Security boundary: every guard has a test in
   `tests/media.test.ts` (the shared ones in the server package) and a mutation check. Tests run
@@ -490,7 +504,7 @@ waiting for it. OFF
 ```bash
 pnpm nx typecheck @dudko.dev/agent-web     # tsc --noEmit
 pnpm nx format:check @dudko.dev/agent-web  # prettier
-pnpm nx build @dudko.dev/agent-web         # tsup → dist (ESM + CJS + d.ts; entries: ., ./mcp, ./webmcp, ./secrets, ./sandbox-worker, ./pipeline-engine; + dist/agent-web.js)
+pnpm nx build @dudko.dev/agent-web         # tsup → dist (ESM + CJS + d.ts; entries: ., ./mcp, ./webmcp, ./secrets, ./sandbox-worker, ./fit-reference-worker, ./pipeline-engine; + dist/agent-web.js)
 pnpm nx test @dudko.dev/agent-web          # node --test tests/*.test.ts (nx builds first: tests import dist)
 ```
 
