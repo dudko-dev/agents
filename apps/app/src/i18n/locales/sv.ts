@@ -108,6 +108,9 @@ const sv: Catalog = {
   'files.clearConfirm': 'Radera alla filer från den här enheten? Det går inte att ångra.',
   'files.note': 'Filerna stannar i den här webbläsaren. Assistenten kan läsa dem och skriva nya.',
   'files.tooLarge': '{name} är större än {mb} MB, så den lades inte till.',
+  'files.tooManyPixels': '{name} har mer än {mp} megapixel, så den lades inte till.',
+  'files.originalNotKept':
+    '{name} är större än {mb} MB, så bara texten sparades på den här enheten - originalet sparades inte.',
   'files.quota':
     'Den här webbläsaren har inte plats kvar för {name}. Radera några filer och försök igen.',
   'files.failed': '{name} kunde inte sparas.',
@@ -500,6 +503,10 @@ const sv: Catalog = {
   'awr.attachTitle': 'Bifoga filer eller bilder (du kan också klistra in eller släppa dem)',
   'awr.attachmentsOnly': '(bilagor)',
   'awr.binaryText': '{name} är ingen textfil, så den kan inte bifogas som text.',
+  'awr.downscaledFrom': 'förminskad från {size}',
+  'awr.convertedFrom': 'konverterad från {name}',
+  'awr.tooManyImages': '{names}: inte tillagd - högst {max} bilder får plats i ett meddelande.',
+  'awr.messageTooLarge': '{names}: inte tillagd - meddelandet skulle bli större än {mb} MB.',
   'awr.filesEmpty': 'Inga filer än. Det du bifogar och det assistenten skriver visas här.',
   'awr.download': 'Ladda ner',
   'awr.delete': 'Radera',

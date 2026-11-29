@@ -112,6 +112,9 @@ const sk: Catalog = {
   'files.clearConfirm': 'Vymazať všetky súbory z tohto zariadenia? Nedá sa to vrátiť späť.',
   'files.note': 'Súbory zostávajú v tomto prehliadači. Asistent ich môže čítať a vytvárať nové.',
   'files.tooLarge': 'Súbor {name} je väčší ako {mb} MB, preto nebol pridaný.',
+  'files.tooManyPixels': 'Obrázok {name} má viac ako {mp} megapixelov, preto nebol pridaný.',
+  'files.originalNotKept':
+    'Súbor {name} je väčší ako {mb} MB, preto sa v tomto zariadení uložil len jeho text - originál uložený nebol.',
   'files.quota':
     'V tomto prehliadači už nie je miesto pre {name}. Vymažte niektoré súbory a skúste to znova.',
   'files.failed': 'Súbor {name} sa nepodarilo uložiť.',
@@ -525,6 +528,10 @@ const sk: Catalog = {
   'awr.attachTitle': 'Priložiť súbory alebo obrázky (môžete ich aj vložiť alebo presunúť)',
   'awr.attachmentsOnly': '(prílohy)',
   'awr.binaryText': '{name} nie je textový súbor, preto ho nemožno priložiť ako text.',
+  'awr.downscaledFrom': 'zmenšené z {size}',
+  'awr.convertedFrom': 'prevedené z {name}',
+  'awr.tooManyImages': '{names}: nepridané - do jednej správy sa zmestí najviac {max} obrázkov.',
+  'awr.messageTooLarge': '{names}: nepridané - správa by mala viac ako {mb} MB.',
   'awr.filesEmpty':
     'Zatiaľ žiadne súbory. Objaví sa tu to, čo priložíte, a to, čo zapíše asistent.',
   'awr.download': 'Stiahnuť',

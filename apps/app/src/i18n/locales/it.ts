@@ -111,6 +111,9 @@ const it: Catalog = {
   'files.clearConfirm': 'Eliminare tutti i file da questo dispositivo? Non si può annullare.',
   'files.note': 'I file restano in questo browser. L’assistente può leggerli e scriverne di nuovi.',
   'files.tooLarge': '{name} supera {mb} MB, quindi non è stato aggiunto.',
+  'files.tooManyPixels': '{name} supera i {mp} megapixel, quindi non è stato aggiunto.',
+  'files.originalNotKept':
+    '{name} supera {mb} MB, quindi su questo dispositivo è stato conservato solo il testo: l’originale non è stato salvato.',
   'files.quota': 'In questo browser non c’è più spazio per {name}. Elimina alcuni file e riprova.',
   'files.failed': 'Non è stato possibile salvare {name}.',
   'files.zipTooLarge':
@@ -522,6 +525,10 @@ const it: Catalog = {
   'awr.attachTitle': 'Allega file o immagini (puoi anche incollarli o trascinarli)',
   'awr.attachmentsOnly': '(allegati)',
   'awr.binaryText': '{name} non è un file di testo, quindi non può essere allegato come testo.',
+  'awr.downscaledFrom': 'ridotta da {size}',
+  'awr.convertedFrom': 'convertito da {name}',
+  'awr.tooManyImages': '{names}: non aggiunto - in un messaggio stanno al massimo {max} immagini.',
+  'awr.messageTooLarge': '{names}: non aggiunto - il messaggio supererebbe {mb} MB.',
   'awr.filesEmpty':
     'Ancora nessun file. Qui compare ciò che alleghi e ciò che scrive l’assistente.',
   'awr.download': 'Scarica',

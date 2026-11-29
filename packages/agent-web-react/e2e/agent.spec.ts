@@ -93,6 +93,70 @@ test('an attached image is shown in the chat, sent to the model and saved in the
   await expect(page.locator('.awr-filelist__path')).toContainText(['/attachments/pixel.png'])
 })
 
+/** A photo-sized JPEG of the page's own encoder at quality 1 (strong noise: ~2.6 bytes a pixel). */
+const photo = async (page: Page, width: number, height: number): Promise<Buffer> => {
+  const base64 = await page.evaluate(
+    async ([w, h]) => {
+      const canvas = new OffscreenCanvas(w, h)
+      const ctx = canvas.getContext('2d')!
+      const image = ctx.createImageData(w, h)
+      let seed = 11
+      for (let i = 0; i < image.data.length; i++) {
+        seed = (Math.imul(seed, 1103515245) + 12345) >>> 0
+        image.data[i] = (i & 3) === 3 ? 255 : seed >>> 24
+      }
+      ctx.putImageData(image, 0, 0)
+      const blob = await canvas.convertToBlob({ type: 'image/jpeg', quality: 1 })
+      const url = await new Promise<string>((resolve) => {
+        const reader = new FileReader()
+        reader.onload = () => resolve(String(reader.result))
+        reader.readAsDataURL(blob)
+      })
+      return url.slice(url.indexOf(',') + 1)
+    },
+    [width, height],
+  )
+  return Buffer.from(base64, 'base64')
+}
+
+/** A JPEG's size from its frame header (read here, not by the package's reader). */
+const jpegSize = (jpeg: Buffer) => {
+  for (let p = 2; p + 9 < jpeg.length; p += 2 + jpeg.readUInt16BE(p + 2)) {
+    if (jpeg[p + 1]! >= 0xc0 && jpeg[p + 1]! <= 0xc2)
+      return { height: jpeg.readUInt16BE(p + 5), width: jpeg.readUInt16BE(p + 7) }
+  }
+  throw new Error('no frame header')
+}
+
+test('a photo over the 20 MB cap is downscaled on attach and sent - not refused; the model gets at most 1568 px, well under the cap', async ({
+  page,
+}) => {
+  const calls = await mockGemini(page, (c) =>
+    c.stage === 'planner' ? plan('Describe the picture') : { text: 'Static, mostly.' },
+  )
+  await openWithKey(page)
+  const original = await photo(page, 3200, 2400)
+  expect(original.length, "over the composer's 20 MB").toBeGreaterThan(20 * 1024 * 1024)
+  await page
+    .locator('.awr-composer2 input[type=file]')
+    .setInputFiles({ name: 'IMG_0420.jpg', mimeType: 'image/jpeg', buffer: original })
+  await expect(page.locator('.awr-files .awr-file__name')).toHaveText(['IMG_0420.jpg'])
+  await expect(page.locator('.awr-files .awr-file__note')).toHaveText(
+    `downscaled from ${(original.length / 1024 / 1024).toFixed(1)} MB`,
+  )
+  await expect(page.locator('.awr-composer2 .awr-notice')).toHaveCount(0)
+  await send(page, 'What is in the picture?')
+  await expect(page.locator('.awr-msg--assistant .awr-msg__bubble')).toHaveText('Static, mostly.')
+  const part = calls.flatMap((c) => c.inlineData).find((d) => d.mimeType === 'image/jpeg')
+  expect(part).toBeDefined()
+  const sent = Buffer.from(part!.data, 'base64')
+  expect(sent.length).toBeLessThan(3 * 1024 * 1024)
+  const { width, height } = jpegSize(sent)
+  expect(Math.max(width, height)).toBeLessThanOrEqual(1568)
+  // 1.15 MP, to a whole pixel (each side is rounded).
+  expect(width * height).toBeLessThanOrEqual(1_150_000 + width + height)
+})
+
 test('a file dropped anywhere on the page is attached', async ({ page }) => {
   await mockGemini(page, () => ({ text: 'ok' }))
   await openWithKey(page)

@@ -110,6 +110,9 @@ const hu: Catalog = {
   'files.note':
     'A fájlok ebben a böngészőben maradnak. Az asszisztens olvashatja őket, és újakat írhat.',
   'files.tooLarge': 'A(z) {name} nagyobb, mint {mb} MB, ezért nem lett hozzáadva.',
+  'files.tooManyPixels': 'A(z) {name} több mint {mp} megapixeles, ezért nem lett hozzáadva.',
+  'files.originalNotKept':
+    'A(z) {name} nagyobb, mint {mb} MB, ezért ezen az eszközön csak a szövege maradt meg - az eredeti nem lett mentve.',
   'files.quota':
     'Ebben a böngészőben nincs több hely a(z) {name} számára. Töröljön néhány fájlt, és próbálja újra.',
   'files.failed': 'A(z) {name} mentése nem sikerült.',
@@ -512,6 +515,10 @@ const hu: Catalog = {
   'awr.attachTitle': 'Fájlok vagy képek csatolása (be is illesztheti vagy ide is húzhatja őket)',
   'awr.attachmentsOnly': '(mellékletek)',
   'awr.binaryText': 'A(z) {name} nem szövegfájl, ezért nem csatolható szövegként.',
+  'awr.downscaledFrom': 'kicsinyítve, eredetileg {size}',
+  'awr.convertedFrom': 'átalakítva ebből: {name}',
+  'awr.tooManyImages': '{names}: nem lett hozzáadva - egy üzenetben legfeljebb {max} kép lehet.',
+  'awr.messageTooLarge': '{names}: nem lett hozzáadva - az üzenet nagyobb lenne {mb} MB-nál.',
   'awr.filesEmpty':
     'Még nincsenek fájlok. Itt jelenik meg, amit csatol, és amit az asszisztens ír.',
   'awr.download': 'Letöltés',

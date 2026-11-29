@@ -260,6 +260,52 @@ describe('attaching a file the model does not get as it is', () => {
     assert.deepEqual(failures, [{ path: '/attachments/Q3_report.pdf', problem: 'too-large' }])
     assert.deepEqual(await paths(files), ['/attachments/Q3_report.md'])
   })
+  test("a PDF over the workspace's cap: converted, its text attached and kept - its original never held, and the send says so in words", async () => {
+    const { files, held, convert } = setup()
+    const failures: WriteFailure[] = []
+    files.onWriteFailure((f) => failures.push(f))
+    // 11 MB, the same text: the composer hands it over (its source bound is 50 MB).
+    const pdf = makePdf([['Quarterly report', 'Revenue grew 12 percent.']], {
+      padBytes: 11 * 1024 * 1024,
+    })
+    assert.ok(pdf.length > FILE_LIMITS.maxFileBytes)
+    const out = await convert(file(pdf, 'Q3 report.pdf', 'application/pdf'))
+    assert.match(out.text, /Revenue grew 12 percent/)
+    assert.equal(held.size, 1, 'its text is held for the send')
+    const entry = held.take(out.text)!
+    // (Not `equal`: a failure would print the 11 MB.)
+    assert.ok(entry.pdf.bytes === undefined, 'the 11 MB original is not held in memory')
+    held.hold(entry)
+    await send(files, out)
+    assert.deepEqual(failures, [{ path: '/attachments/Q3_report.pdf', problem: 'not-kept' }])
+    assert.deepEqual(await paths(files), ['/attachments/Q3_report.md'])
+    const said = fileProblemMessage('not-kept', 'Q3_report.pdf')
+    assert.equal(
+      t(said.key, said.params),
+      'Q3_report.pdf is larger than 10 MB, so only its text was kept on this device - the original was not saved.',
+    )
+  })
+  test('an original exactly at the cap is kept; one byte over is not (keepUpTo)', async () => {
+    const pdf = makePdf([['Quarterly report', 'Revenue grew 12 percent.']])
+    for (const [keepUpTo, kept] of [
+      [pdf.length, true],
+      [pdf.length - 1, false],
+    ] as const) {
+      const files = new Workspace({ memory: true })
+      const held = new HeldAttachments()
+      keepSentAttachments(files, held)
+      const failures: WriteFailure[] = []
+      files.onWriteFailure((f) => failures.push(f))
+      const convert = createAttachConverter({ held, pdfWorker, t, keepUpTo })
+      await send(files, await convert(file(pdf, 'a.pdf', 'application/pdf')))
+      assert.deepEqual(
+        await paths(files),
+        kept ? ['/attachments/a.md', '/attachments/a.pdf'] : ['/attachments/a.md'],
+        `keepUpTo ${keepUpTo}`,
+      )
+      assert.deepEqual(failures, kept ? [] : [{ path: '/attachments/a.pdf', problem: 'not-kept' }])
+    }
+  })
   test('what is held for drafts is bounded: the oldest is forgotten', () => {
     const held = new HeldAttachments()
     const entry = (n: number, bytes = 1) => ({
@@ -275,6 +321,11 @@ describe('attaching a file the model does not get as it is', () => {
     big.hold(entry(2, 20))
     assert.equal(big.size, 1)
     assert.ok(big.take('text 2'), 'the newest stays, whatever its size')
+    // An original that is not held (over the workspace's cap) weighs nothing.
+    const texts = new HeldAttachments()
+    texts.hold(entry(1, HELD_LIMITS.bytes - 10))
+    texts.hold({ text: 'text 2', pdf: { path: '/attachments/2.pdf' } })
+    assert.equal(texts.size, 2)
   })
   test('an image or another file the chat model cannot read: said in words (the composer asks only then)', async () => {
     const convert = createAttachConverter({ held: new HeldAttachments(), pdfWorker, t })

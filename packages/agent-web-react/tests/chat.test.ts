@@ -6,18 +6,23 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import type { AgentEvent, IUsage } from '@dudko.dev/agent-web'
 import {
   agentStateReducer,
+  ATTACHMENT_BOUNDS,
   attachmentKindOf,
+  attachmentOverLimit,
   attachmentRefusal,
+  attachmentTransformOf,
   ChatHistoryStore,
   chatTitle,
   createInitialAgentState,
   defaultLabels,
   filterCommands,
   formatElapsed,
+  imageSizeOf,
   LearnedSkills,
   menuKeyTarget,
   menuSections,
   mergeLabels,
+  messageOverLimit,
   MessageList,
   newChatId,
   noticesOf,
@@ -110,6 +115,357 @@ test('attachmentRefusal names what to do for a model that cannot take the kind',
   assert.equal(attachmentRefusal('pdf', { pdf: false }, true), undefined) // the host converts
   assert.equal(attachmentRefusal('image', { images: undefined }), undefined) // unknown: try
   assert.equal(attachmentRefusal('text', { images: false, pdf: false, files: false }), undefined)
+})
+
+// ── attachment sizes: what is sent is judged; its original by the source bounds ────
+
+const MB = 1024 * 1024
+// The app's bounds: 10 MB sent (its workspace's cap), the defaults for an original.
+const APP_BOUNDS = { ...ATTACHMENT_BOUNDS, maxBytes: 10 * MB }
+const transformOf = (
+  kind: ComposerAttachment['kind'],
+  mediaType: string,
+  imageMaxDimension: number | false = 1568,
+  converts = false,
+) => attachmentTransformOf({ kind, mediaType, imageMaxDimension, converts })
+
+test('attachmentTransformOf: converted when the host converts it; a still picture downscaled; anything else as it is', () => {
+  assert.equal(transformOf('image', 'image/jpeg'), 'downscale')
+  assert.equal(transformOf('image', 'image/png'), 'downscale')
+  assert.equal(transformOf('image', 'image/webp'), 'downscale')
+  // A type the browser may not decode is still tried (the original is judged when it cannot).
+  assert.equal(transformOf('image', 'image/heic'), 'downscale')
+  assert.equal(transformOf('image', 'image/gif'), 'none') // animated: as it is
+  assert.equal(transformOf('image', 'image/svg+xml'), 'none') // drawn at any size
+  assert.equal(transformOf('image', 'image/jpeg', false), 'none') // downscaling off
+  assert.equal(transformOf('pdf', 'application/pdf'), 'none')
+  assert.equal(transformOf('file', 'application/zip'), 'none')
+  // The host's `convertFile` will be called for it (a PDF with `convert: 'always'`, a kind the
+  // model refuses): what goes is its text, whatever the kind.
+  assert.equal(transformOf('pdf', 'application/pdf', 1568, true), 'convert')
+  assert.equal(transformOf('image', 'image/jpeg', 1568, true), 'convert')
+  assert.equal(transformOf('file', 'application/zip', false, true), 'convert')
+})
+
+test('ATTACHMENT_BOUNDS: 20 MB sent; an original to downscale or convert up to 50 MB, a picture to 200 MP', () => {
+  assert.deepEqual(ATTACHMENT_BOUNDS, {
+    maxBytes: 20 * MB,
+    maxSourceBytes: 50 * MB,
+    imageMaxSourcePixels: 200_000_000,
+    maxImages: 20,
+    maxTotalBytes: 20 * MB,
+  })
+})
+
+test('attachmentOverLimit: a 13 MB photo passes on its original and is judged once downscaled', () => {
+  const photo = { bytes: 13 * MB, pixels: 4032 * 3024 }
+  assert.equal(attachmentOverLimit(photo, 'original', 'downscale', APP_BOUNDS), undefined)
+  assert.equal(
+    attachmentOverLimit({ bytes: 420 * 1024 }, 'sent', 'downscale', APP_BOUNDS),
+    undefined,
+  )
+  // Still over the cap once "downscaled" (a format the browser could not decode goes as it is):
+  // refused with the cap that was broken, as before.
+  assert.deepEqual(attachmentOverLimit({ bytes: 13 * MB }, 'sent', 'downscale', APP_BOUNDS), {
+    bound: 'bytes',
+    limit: 10 * MB,
+  })
+  assert.equal(attachmentOverLimit({ bytes: 10 * MB }, 'sent', 'downscale', APP_BOUNDS), undefined)
+})
+
+test('attachmentOverLimit: a 30 MB PDF the host converts passes on its original; its text is what is judged', () => {
+  assert.equal(
+    attachmentOverLimit({ bytes: 30 * MB }, 'original', 'convert', APP_BOUNDS),
+    undefined,
+  )
+  assert.equal(attachmentOverLimit({ bytes: 40_000 }, 'sent', 'convert', APP_BOUNDS), undefined)
+  assert.deepEqual(attachmentOverLimit({ bytes: 11 * MB }, 'sent', 'convert', APP_BOUNDS), {
+    bound: 'bytes',
+    limit: 10 * MB,
+  })
+  assert.deepEqual(attachmentOverLimit({ bytes: 50 * MB + 1 }, 'original', 'convert', APP_BOUNDS), {
+    bound: 'bytes',
+    limit: 50 * MB,
+  })
+  // Pixels are not a converted file's bound (nothing of it is decoded here).
+  assert.equal(
+    attachmentOverLimit({ bytes: 1, pixels: 30_000 * 30_000 }, 'original', 'convert', APP_BOUNDS),
+    undefined,
+  )
+  // Not converted (no `convertFile`): the same PDF goes as it is, and is held to the cap as before.
+  assert.deepEqual(attachmentOverLimit({ bytes: 30 * MB }, 'original', 'none', APP_BOUNDS), {
+    bound: 'bytes',
+    limit: 10 * MB,
+  })
+})
+
+test('attachmentOverLimit: the original of a picture to downscale - 50 MB and 200 megapixels at most', () => {
+  assert.deepEqual(
+    attachmentOverLimit({ bytes: 50 * MB + 1 }, 'original', 'downscale', APP_BOUNDS),
+    {
+      bound: 'bytes',
+      limit: 50 * MB,
+    },
+  )
+  assert.equal(
+    attachmentOverLimit({ bytes: 50 * MB }, 'original', 'downscale', APP_BOUNDS),
+    undefined,
+  )
+  // A PNG of a few hundred bytes can declare 30000 × 30000 px (3.6 GB decoded).
+  assert.deepEqual(
+    attachmentOverLimit(
+      { bytes: 800, pixels: 30_000 * 30_000 },
+      'original',
+      'downscale',
+      APP_BOUNDS,
+    ),
+    { bound: 'pixels', limit: 200_000_000 },
+  )
+  // The largest phone sensor's full size passes; one pixel over the bound does not.
+  const sensor = 16_320 * 12_240
+  assert.equal(
+    attachmentOverLimit({ bytes: 30 * MB, pixels: sensor }, 'original', 'downscale', APP_BOUNDS),
+    undefined,
+  )
+  assert.equal(
+    attachmentOverLimit({ bytes: 1, pixels: 200_000_000 }, 'original', 'downscale', APP_BOUNDS),
+    undefined,
+  )
+  assert.equal(
+    attachmentOverLimit({ bytes: 1, pixels: 200_000_001 }, 'original', 'downscale', APP_BOUNDS)
+      ?.bound,
+    'pixels',
+  )
+  // Pixels unknown (a format whose header is not read): the bytes alone.
+  assert.equal(
+    attachmentOverLimit({ bytes: 30 * MB }, 'original', 'downscale', APP_BOUNDS),
+    undefined,
+  )
+})
+
+test('attachmentOverLimit: the source bound is never below maxBytes - nothing that passed before is refused', () => {
+  const big = { ...ATTACHMENT_BOUNDS, maxBytes: 100 * MB }
+  for (const transform of ['downscale', 'convert'] as const) {
+    assert.equal(attachmentOverLimit({ bytes: 80 * MB }, 'original', transform, big), undefined)
+    assert.deepEqual(attachmentOverLimit({ bytes: 100 * MB + 1 }, 'original', transform, big), {
+      bound: 'bytes',
+      limit: 100 * MB,
+    })
+  }
+})
+
+test('attachmentOverLimit: anything the composer does not transform is judged as it is, by maxBytes', () => {
+  // A PDF without a converter, a GIF, an image with downscaling off: the cap on the original.
+  assert.deepEqual(attachmentOverLimit({ bytes: 13 * MB }, 'original', 'none', APP_BOUNDS), {
+    bound: 'bytes',
+    limit: 10 * MB,
+  })
+  assert.equal(attachmentOverLimit({ bytes: 9 * MB }, 'original', 'none', APP_BOUNDS), undefined)
+  // Its pixels are not its bound (it is not decoded).
+  assert.equal(
+    attachmentOverLimit({ bytes: 1, pixels: 30_000 * 30_000 }, 'original', 'none', APP_BOUNDS),
+    undefined,
+  )
+})
+
+test('ATTACHMENT_BOUNDS: one message carries at most 20 pictures and 20 MB', () => {
+  assert.equal(ATTACHMENT_BOUNDS.maxImages, 20)
+  assert.equal(ATTACHMENT_BOUNDS.maxTotalBytes, 20 * MB)
+})
+
+test('messageOverLimit: the pictures of ONE message are counted with those already in it', () => {
+  const picture = { kind: 'image' as const, bytes: 300 * 1024 }
+  const pictures = (n: number) => Array.from({ length: n }, () => picture)
+  assert.equal(messageOverLimit(pictures(19), picture, ATTACHMENT_BOUNDS), undefined)
+  assert.equal(messageOverLimit(pictures(20), picture, ATTACHMENT_BOUNDS), 'images')
+  // Twelve already in the composer, and a batch of nine added: the twenty-first has no room.
+  const message = pictures(12)
+  const said = Array.from({ length: 9 }, () => {
+    const full = messageOverLimit(message, picture, ATTACHMENT_BOUNDS)
+    if (!full) message.push(picture)
+    return full
+  })
+  assert.deepEqual(said, [...Array(8).fill(undefined), 'images'])
+  // Only pictures count against it: a text or a converted PDF still goes with twenty pictures.
+  assert.equal(
+    messageOverLimit(pictures(20), { kind: 'text', bytes: 1000 }, ATTACHMENT_BOUNDS),
+    undefined,
+  )
+  assert.equal(
+    messageOverLimit(
+      [...pictures(19), { kind: 'text', bytes: 5 }, { kind: 'pdf', bytes: 5 }],
+      picture,
+      ATTACHMENT_BOUNDS,
+    ),
+    undefined,
+  )
+})
+
+test('messageOverLimit: the bytes are what the message carries - a picture as downscaled, a converted file as its text', () => {
+  // Twenty phone photos of ~13 MB each go as ~0.8 MB each: 16 MB, under 20 MB.
+  const downscaled = { kind: 'image' as const, bytes: 800 * 1024 }
+  const photos = Array.from({ length: 19 }, () => downscaled)
+  assert.equal(messageOverLimit(photos, downscaled, ATTACHMENT_BOUNDS), undefined)
+  // Counted by their originals they would not fit - which is not what goes.
+  assert.equal(
+    messageOverLimit(
+      [{ kind: 'image', bytes: 13 * MB }],
+      { kind: 'image', bytes: 13 * MB },
+      ATTACHMENT_BOUNDS,
+    ),
+    'bytes',
+  )
+  // Exactly the limit fits; a byte more does not; text files and file parts count too.
+  const half = { kind: 'text' as const, bytes: 10 * MB }
+  assert.equal(messageOverLimit([half], half, ATTACHMENT_BOUNDS), undefined)
+  assert.equal(
+    messageOverLimit(
+      [half, { kind: 'pdf', bytes: 1 }],
+      { kind: 'text', bytes: 10 * MB },
+      ATTACHMENT_BOUNDS,
+    ),
+    'bytes',
+  )
+  assert.equal(
+    messageOverLimit(
+      [{ kind: 'file', bytes: 15 * MB }],
+      { kind: 'text', bytes: 6 * MB },
+      ATTACHMENT_BOUNDS,
+    ),
+    'bytes',
+  )
+  // A picture that would break both is told by its count first.
+  assert.equal(
+    messageOverLimit(
+      Array.from({ length: 20 }, () => ({ kind: 'image' as const, bytes: MB })),
+      { kind: 'image', bytes: MB },
+      ATTACHMENT_BOUNDS,
+    ),
+    'images',
+  )
+  // The host's own limits.
+  assert.equal(
+    messageOverLimit([downscaled], downscaled, { maxImages: 1, maxTotalBytes: 20 * MB }),
+    'images',
+  )
+  assert.equal(
+    messageOverLimit([], { kind: 'text', bytes: 2 * MB }, { maxImages: 20, maxTotalBytes: MB }),
+    'bytes',
+  )
+})
+
+// Real files, 5 × 3 px (ImageMagick 6.9 / libjpeg-turbo / libwebp): width and height differ.
+const REAL = {
+  png: 'iVBORw0KGgoAAAANSUhEUgAAAAUAAAADAQMAAABh+Fe7AAAAA1BMVEXIHh4WiPieAAAAC0lEQVQI12NgAAEAAAYAAWb0yWwAAAAASUVORK5CYII=',
+  jpeg: '/9j/4AAQSkZJRgABAQAAAAAAAAD//gADeP/bAEMAEAsMDgwKEA4NDhIREBMYKBoYFhYYMSMlHSg6Mz08OTM4N0BIXE5ARFdFNzhQbVFXX2JnaGc+TXF5cGR4XGVnY//bAEMBERISGBUYLxoaL2NCOEJjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY//AABEIAAMABQMBIgACEQEDEQH/xAAVAAEBAAAAAAAAAAAAAAAAAAAABf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/xAAVAQEBAAAAAAAAAAAAAAAAAAAEBv/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AI4AKof/2Q==',
+  webpLossy:
+    'UklGRjgAAABXRUJQVlA4ICwAAACQAQCdASoFAAMAAgA0JaACdLoAA5gA/vBsr/c1FbFvQ/9pZ/9Sz/6ln+KgAA==',
+  webpLossless: 'UklGRh4AAABXRUJQVlA4TBEAAAAvBIAAAAdQjyLXo/+BiOh/AAA=',
+  webpExtended:
+    'UklGRlwAAABXRUJQVlA4WAoAAAAQAAAABAAAAgAAQUxQSAoAAAABB9C/iAhERP8DVlA4ICwAAACQAQCdASoFAAMAAgA0JaACdLoAA5gA/vBsr/c1FbFvQ/9pZ/9Sz/6ln+KgAA==',
+}
+const bytesOf = (b64: string) => new Uint8Array(Buffer.from(b64, 'base64'))
+const blobOf = (...parts: Uint8Array[]) => new Blob(parts as BlobPart[])
+/** A JPEG segment: marker, length, `size` bytes of payload. */
+const segment = (marker: number, size: number) => {
+  const s = new Uint8Array(4 + size)
+  s.set([0xff, marker, ((size + 2) >> 8) & 0xff, (size + 2) & 0xff])
+  return s
+}
+
+test('imageSizeOf reads width and height from real PNG, JPEG and WebP (lossy, lossless, extended) files', async () => {
+  for (const [name, b64] of Object.entries(REAL)) {
+    assert.deepEqual(await imageSizeOf(blobOf(bytesOf(b64))), { width: 5, height: 3 }, name)
+  }
+  // By the bytes, not the declared type.
+  assert.deepEqual(await imageSizeOf(new Blob([bytesOf(REAL.png)], { type: 'image/jpeg' })), {
+    width: 5,
+    height: 3,
+  })
+})
+
+test('imageSizeOf: a JPEG whose frame header comes after 200 KB of EXIF / XMP / ICC segments and fill bytes', async () => {
+  const jpeg = bytesOf(REAL.jpeg)
+  const soi = jpeg.subarray(0, 2)
+  const rest = jpeg.subarray(2)
+  // Each segment is as large as one can be (64 KB), so the frame header is past several windows.
+  const file = blobOf(
+    soi,
+    segment(0xe1, 65_533),
+    segment(0xe1, 65_533),
+    segment(0xe2, 65_533),
+    new Uint8Array([0xff, 0xff]), // fill bytes before a marker
+    rest,
+  )
+  assert.ok(file.size > 196_000)
+  assert.deepEqual(await imageSizeOf(file), { width: 5, height: 3 })
+  // A progressive frame (SOF2) is read the same way.
+  const progressive = new Uint8Array(jpeg)
+  const sof = progressive.findIndex((b, i) => b === 0xff && progressive[i + 1] === 0xc0)
+  progressive[sof + 1] = 0xc2
+  assert.deepEqual(await imageSizeOf(blobOf(progressive)), { width: 5, height: 3 })
+})
+
+test('imageSizeOf: a PNG that declares 30000 × 30000 px is read from its header alone', async () => {
+  const png = bytesOf(REAL.png).slice(0, 33) // the signature and IHDR, nothing to decode
+  new DataView(png.buffer).setUint32(16, 30_000)
+  new DataView(png.buffer).setUint32(20, 30_000)
+  assert.deepEqual(await imageSizeOf(blobOf(png)), { width: 30_000, height: 30_000 })
+})
+
+test('imageSizeOf: undefined - never a throw - for other formats, short files and headers that do not add up', async () => {
+  const jpeg = bytesOf(REAL.jpeg)
+  const gif = new TextEncoder().encode('GIF89a\u0005\u0000\u0003\u0000' + '\u0000'.repeat(30))
+  const cases: [string, Blob][] = [
+    ['empty', new Blob([])],
+    ['GIF (not read: never shrunk)', blobOf(gif)],
+    ['text', new Blob(['hello, this is not a picture at all, not even close'])],
+    ['a PNG cut short', blobOf(bytesOf(REAL.png).slice(0, 20))],
+    ['a JPEG cut before its frame', blobOf(jpeg.slice(0, 100))],
+    // The scan starts before any frame header: nothing to read the size from.
+    ['a JPEG with no frame', blobOf(jpeg.subarray(0, 2), segment(0xda, 8))],
+    ['a JPEG segment of length 1', blobOf(jpeg.subarray(0, 2), new Uint8Array([0xff, 0xe1, 0, 1]))],
+    ['a JPEG without a marker', blobOf(jpeg.subarray(0, 2), new Uint8Array(40))],
+  ]
+  // A frame of height 0 (defined later, by a DNL segment): not known here.
+  const noHeight = new Uint8Array(jpeg)
+  const sof = noHeight.findIndex((b, i) => b === 0xff && noHeight[i + 1] === 0xc0)
+  noHeight[sof + 5] = 0
+  noHeight[sof + 6] = 0
+  cases.push(['a JPEG frame of height 0', blobOf(noHeight)])
+  // A PNG whose first chunk is not its header.
+  const noHeader = bytesOf(REAL.png)
+  noHeader.set(new TextEncoder().encode('iCCP'), 12)
+  cases.push(['a PNG that does not start with IHDR', blobOf(noHeader)])
+  // A WebP whose lossy frame has no start code.
+  const badWebp = bytesOf(REAL.webpLossy)
+  badWebp[23] = 0
+  cases.push(['a WebP frame without its start code', blobOf(badWebp)])
+  for (const [name, blob] of cases) assert.equal(await imageSizeOf(blob), undefined, name)
+  // A file that cannot be read.
+  const unreadable = {
+    size: 100,
+    slice: () => ({ arrayBuffer: () => Promise.reject(new Error('gone')) }),
+  }
+  assert.equal(await imageSizeOf(unreadable as unknown as Blob), undefined)
+})
+
+test('the attachment notes and the pixel refusal are labels', () => {
+  assert.equal(defaultLabels.downscaledFrom('13.1 MB'), 'downscaled from 13.1 MB')
+  assert.equal(defaultLabels.convertedFrom('report.pdf'), 'converted from report.pdf')
+  assert.equal(
+    defaultLabels.tooManyPixels('scan.png', 200),
+    'scan.png has more than 200 megapixels — too large a picture to attach.',
+  )
+  assert.equal(defaultLabels.tooLarge('photo.jpg', 50), 'photo.jpg is larger than 50 MB.')
+  assert.equal(
+    defaultLabels.tooManyImages('IMG_21.jpg', 20),
+    'IMG_21.jpg: not added — at most 20 pictures go in one message.',
+  )
+  assert.equal(
+    defaultLabels.messageTooLarge('a.csv, b.csv', 20),
+    'a.csv, b.csv: not added — the message would be over 20 MB.',
+  )
 })
 
 test('menuSections: runs of rows that share a section, in the order given; none moved', () => {
