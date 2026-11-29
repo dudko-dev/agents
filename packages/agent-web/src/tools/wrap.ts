@@ -15,6 +15,7 @@ import { promptHintOf } from './types.js'
 import type { SpawnRun } from '../subagent/dynamic.js'
 import type { IWaitClock } from '../wait-clock.js'
 import type { AskUserChannel } from './ask-user.js'
+import type { IGeneratedPictures } from './media-shared.js'
 
 /**
  * What a tool's `execute` can reach of the run that called it, passed as
@@ -80,6 +81,11 @@ export interface ToolRunContext {
    * helper the run starts shares it, and a subagent the host defined asks through it too.
    */
   askUser?: AskUserChannel
+  /**
+   * Internal - the run's pictures for its model (`media.viewGenerated`): `generate_image` leaves
+   * the picture it made here for the executor to show its model once. Absent when off.
+   */
+  pictures?: IGeneratedPictures
 }
 
 /** Read the run context the agent passes to a tool's execute (undefined outside a run). */
@@ -169,6 +175,8 @@ export interface WrapToolsOptions {
   sessionLocks?: () => readonly string[]
   /** The run's way to the person (`config.askUser`), handed to tools through their run context. */
   askUser?: AskUserChannel
+  /** The run's pictures for its model (`media.viewGenerated`), handed to tools through their run context. */
+  pictures?: IGeneratedPictures
 }
 
 const isAsyncIterable = (v: unknown): v is AsyncIterable<unknown> =>
@@ -273,6 +281,7 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
             ...(o.mcpSkills ? { mcpSkills: o.mcpSkills } : {}),
             ...(o.sessionLocks ? { sessionLocks: o.sessionLocks } : {}),
             ...(o.askUser ? { askUser: o.askUser } : {}),
+            ...(o.pictures ? { pictures: o.pictures } : {}),
           }
           return execute.call(t, input, { ...(options as object), agentRun })
         }

@@ -131,6 +131,43 @@ test('a picture: the assistant asks with two buttons; "Generate" makes it with t
   await expect.poll(() => workspacePaths(page)).toContain('/media/fox.svg')
 })
 
+test('the picture made goes back to the model once, inline in the generate_image result - the next request only, and the files and answer as before', async ({
+  page,
+}) => {
+  const { calls } = await mockGemini(page, pictures)
+  await start(page)
+  await send(page, 'Make me a picture of a fox')
+  await card(page)
+    .getByRole('button', { name: /Generate an image/ })
+    .click()
+  await expect(answer(page)).toHaveText('Here is your fox.')
+  // The picture is shown in the chat as before (the React package's file chip / image).
+  await expect.poll(() => workspacePaths(page)).toEqual([expect.stringMatching(/^\/media\/image-/)])
+  const chat = calls.filter((c) => !c.model.includes('image'))
+  const at = chat.findIndex(
+    (c) => c.stage === 'executor' && lastResult(c)?.name === 'generate_image',
+  )
+  expect(at).toBeGreaterThan(0)
+  // That request carries the picture inline, in the function response of generate_image (the
+  // provider's multimodal function response), with the path the tool returned.
+  const seen = chat[at]
+  const result = lastResult(seen) as {
+    name: string
+    response: { content?: string }
+    parts?: { inlineData?: { mimeType: string; data: string } }[]
+  }
+  const inline = [...(result.parts ?? []).map((p) => p.inlineData), ...seen.inline].filter(Boolean)
+  expect(inline).toContainEqual({ mimeType: 'image/png', data: png64 })
+  expect(JSON.stringify(result.response)).toContain('/media/image-')
+  // No other request carries it: not the answer, not the next turn.
+  // (The next turn's executor asks again, as the script does: its card is the signal.)
+  await send(page, 'Another fox, please')
+  await expect(card(page)).toBeVisible()
+  const others = calls.filter((c) => !c.model.includes('image') && c !== seen)
+  expect(others.length).toBeGreaterThan(3)
+  for (const c of others) expect(c.raw.includes(png64)).toBe(false)
+})
+
 test('Settings → Images: "When I ask for a picture" - Ask me by default, Always draw and Always generate change what the assistant is told', async ({
   page,
 }) => {
