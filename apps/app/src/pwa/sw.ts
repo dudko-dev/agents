@@ -81,10 +81,16 @@ self.addEventListener('activate', (event) => {
   )
 })
 
-/** A request answered from the app's own caches only (this version first) - never caches.match. */
+/**
+ * A request answered from the app's own caches only (this version first) - never caches.match.
+ * `ignoreVary`: what is kept here is a hashed asset or the shell page, the same bytes whatever the
+ * request's headers. A server that answers `Vary: Origin` (Vite's preview does; a CDN may) would
+ * otherwise make the install's copy - fetched without an Origin - miss the page's module requests,
+ * which carry one: the worker went to the network, and offline the app did not start.
+ */
 const fromOwnCaches = async (request: Request | string): Promise<Response | undefined> => {
   for (const own of ownCaches(await caches.keys(), plan.version)) {
-    const hit = await (await caches.open(own)).match(request)
+    const hit = await (await caches.open(own)).match(request, { ignoreVary: true })
     if (hit) return hit
   }
   return undefined

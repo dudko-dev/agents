@@ -1,3 +1,8 @@
+# 0.0.49 / 2026-11-29
+
+### :tada: Enhancements
+- A `search.engine` may answer `{ results, usage?, summary?, note? }` instead of a bare list (a bare list works as before): `usage` - what the search spent - is checked (`searchUsageOf`: whole non-negative counts, the total recomputed, reasoning within the output) and charged like the `google` provider's, a `usage` event of phase `'search'` that counts in `result.usage`, `agent.usage`, `sessionUsage` and against `limits`; `summary` follows the provider's rule; `note` (one line, at most `SEARCH_MAX_NOTE_CHARS`, cleaned) goes with every result list. New exports: `searchEngineAnswer`, `searchUsageOf`, `SEARCH_MAX_NOTE_CHARS`, `ISearchEngineAnswer` (#128)
+
 # 0.0.48 / 2026-11-29
 
 ### :tada: Enhancements
