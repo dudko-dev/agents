@@ -369,6 +369,11 @@ const de: Catalog = {
   'awr.noAttachmentsWhileBusy':
     'Solange der Assistent arbeitet, können keine Dateien hinzugefügt werden. Senden Sie sie mit der nächsten Nachricht.',
   'awr.mediaImage': 'Vom Assistenten erstelltes Bild: {path}',
+  'awr.imageOpen': 'Bild {name} öffnen',
+  'awr.imagePrevious': 'Vorheriges Bild',
+  'awr.imageNext': 'Nächstes Bild',
+  'awr.imageZoom': 'Volle Größe',
+  'awr.imageCount': '{index} von {total}',
   'awr.filesWritten': 'In dieser Antwort geschriebene Dateien: {count}',
   'awr.filesCount': 'Dateien: {count}',
   'awr.showInFiles': 'In Dateien anzeigen',

@@ -356,6 +356,11 @@ const gn: Catalog = {
   'awr.noAttachmentsWhileBusy':
     'Ndaikatúi oñembojoapy archivo pytyvõhára omba’apo aja. Emondo ne marandu oúvandi.',
   'awr.mediaImage': 'Ta’ãnga pytyvõhára ojapova’ekue: {path}',
+  'awr.imageOpen': "Embojuruja ta'ãnga {name}",
+  'awr.imagePrevious': "Ta'ãnga mboyvegua",
+  'awr.imageNext': "Ta'ãnga upeigua",
+  'awr.imageZoom': 'Tuichakue añetéva',
+  'awr.imageCount': '{index} / {total}',
   'awr.filesWritten': 'Archivo ojehaíva ko mbohováipe: {count}',
   'awr.filesCount': 'Archivokuéra: {count}',
   'awr.showInFiles': 'Ehechauka Archivokuérape',

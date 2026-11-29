@@ -207,6 +207,35 @@ appFullscreen appDownloads appSampling>`, `useMcpAppHost({ downloads, sampling, 
     the hostile app's probes through its sandbox page, navigating and reloading it, forged
     messages, `frame-ancestors`, the fallback). `e2e/apps-shared.ts` is what both app specs share.
     Security boundary: each guard a test and a mutation check.
+- `src/follow-scroll.ts` + `src/hooks/use-follow-scroll.ts` — the transcript's scroll position
+  while an answer arrives (`<AgentChat>`'s body): at the end it stays at the end, set in a layout
+  effect and from a ResizeObserver on the body's parts (before paint - an effect after paint
+  draws one frame at the old position), never animated; a move up by the person, however small,
+  stops it (`followsAfterScroll` / `followsAfterResize`, pure: a move that comes with a change of
+  size is the layout's, unless the transcript only grew). A part's own resize (the ResizeObserver,
+  no render) is followed only while a run is under way (`live`): with none, a part that grows by
+  itself - an app's frame being clicked in, an activity opened - unfolds where it is (followed, it
+  moved away from the click: `e2e/apps.spec.ts` / `demo-server-app.spec.ts` missed their clicks).
+  What they read is then kept in place
+  by an anchor of the hook's own (the browser's scroll anchoring is turned off on the element:
+  Safari has none, and one keeper behaves the same everywhere): several marks - the smallest elements
+  at the top of the view - and the first still drawn is kept in place
+  (one mark only was lost when the end of a run's activity at the top edge folded away, and the
+  answer below it jumped). `.awr-chat__header` / `.awr-chat__footer` are `flex: none`: as shrinkable flex items
+  they lost height with every line the transcript grew; `.awr-chat__body` is
+  `overscroll-behavior: contain` (a fling at its end is not handed to the page). `tests/follow-scroll.test.ts`; the frames
+  are pinned by `e2e/scroll.spec.ts` (the demo on a phone screen: every frame at the end, header and
+  composer still, a reader left in place, an activity opened at the end unfolding under the click) and `apps/app/e2e/jitter.spec.ts` (a paced stream on phone
+  screens).
+- `src/components/ImageViewer.tsx` — pictures open IN THE PAGE: `ImageThumb` (a button; every
+  picture of `MessageList` / `Media` / `StepList` and the preview of `FilesPanel` - never a link with `target="_blank"`, never
+  `window.open`: in an installed PWA that leaves the app, and a `data:` URL as a page is refused
+  by some browsers), `ImageViewer` (the modal dialog, portalled into `.awr-chat` / `.awr-theme`
+  for the tokens: focus trap and return, Esc / backdrop / close, previous / next over the
+  pictures of the same `.awr-msg` - collected from the DOM at the click, no registry -, zoom,
+  Download as `<a download>`), `ImageViewerProvider` (`imageViewer={false}` = the old link;
+  `renderImageViewer`). A picture is only ever an `<img>`. Labels `image*`.
+  `e2e/viewer.spec.ts` (the demo) and `apps/app/e2e/viewer.spec.ts` (under the app's CSP).
 - `src/util.ts` — tiny shared helpers (`errMessage`).
   Also `followOtherTabs` (coalesced change notices from other tabs). Several tabs: `useAgent`'s
   `send` / `stop` are LOCAL, `sendRemote` / `stopRemote` reach a run in another tab (`remote`,
@@ -274,7 +303,9 @@ appFullscreen appDownloads appSampling>`, `useMcpAppHost({ downloads, sampling, 
   models (a small WAV, a small PNG, a quota refusal, a request that gets no answer), the
   transcription model (`/interactions`) and the Decisions API (`/decisions`; unscripted, it is
   unsure, so the scripted replanner or route decides). A spec that needs a capability OFF
-  switches it off in the panel: the demo's defaults are all on. `pipeline.spec.ts`: the pipeline editor at `/pipeline/` - mouse, keyboard, a real
+  switches it off in the panel: the demo's defaults are all on. `steps.spec.ts`: a step's row at
+  390 / 320 px - its counter ("1/2") one line beside a long description that wraps (`flex: none`,
+  `nowrap`; Safari broke it at the slash). `pipeline.spec.ts`: the pipeline editor at `/pipeline/` - mouse, keyboard, a real
   run against the scripted endpoint, a reload, a phone (touch pan and pinch through CDP).
   `overlay.spec.ts`: a side panel on a phone (chats, files) closes on a tap on the shaded chat beside
   it (`.awr-chat__scrim`), on Esc and on its × (the wide case - no shade, Esc leaves the panels - is

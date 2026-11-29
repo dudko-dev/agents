@@ -382,6 +382,11 @@ const es: Catalog = {
   'awr.noAttachmentsWhileBusy':
     'No se pueden añadir archivos mientras el asistente trabaja. Envíalos con tu próximo mensaje.',
   'awr.mediaImage': 'Imagen creada por el asistente: {path}',
+  'awr.imageOpen': 'Abrir la imagen {name}',
+  'awr.imagePrevious': 'Imagen anterior',
+  'awr.imageNext': 'Imagen siguiente',
+  'awr.imageZoom': 'Tamaño completo',
+  'awr.imageCount': '{index} de {total}',
   'awr.filesWritten': 'Archivos escritos en esta respuesta: {count}',
   'awr.filesCount': 'Archivos: {count}',
   'awr.showInFiles': 'Mostrar en Archivos',

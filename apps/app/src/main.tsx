@@ -9,6 +9,7 @@ import { en } from './i18n/en.ts'
 import { applyDocumentLanguage, browserLocale, I18nProvider } from './i18n/react.tsx'
 import { captureOAuthReturn } from './mcp/oauth-return.ts'
 import { registerServiceWorker } from './pwa/register.ts'
+import { watchViewport } from './pwa/viewport.ts'
 import { readSettings, writeSettings } from './state/settings.ts'
 import { reloadOnStaleChunks } from './stale-chunks.ts'
 
@@ -17,6 +18,7 @@ import { reloadOnStaleChunks } from './stale-chunks.ts'
 const signedIn = captureOAuthReturn()
 reloadOnStaleChunks()
 registerServiceWorker()
+watchViewport()
 
 const boot = async () => {
   const settings = readSettings()

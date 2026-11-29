@@ -384,6 +384,11 @@ export const en = {
   'awr.noAttachmentsWhileBusy':
     'Files cannot be added while the assistant is working. Send them with your next message.',
   'awr.mediaImage': 'Picture made by the assistant: {path}',
+  'awr.imageOpen': 'Open picture {name}',
+  'awr.imagePrevious': 'Previous picture',
+  'awr.imageNext': 'Next picture',
+  'awr.imageZoom': 'Full size',
+  'awr.imageCount': '{index} of {total}',
   'awr.filesWritten': 'Files written in this answer: {count}',
   'awr.filesCount': 'Files: {count}',
   'awr.showInFiles': 'Show in Files',

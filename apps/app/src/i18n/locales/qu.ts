@@ -368,6 +368,11 @@ const qu: Catalog = {
   'awr.noAttachmentsWhileBusy':
     'Yanapaq llamk’achkaptinqa manam archivokunata yapayta atikunchu. Qatiq willakuynikiwan kachay.',
   'awr.mediaImage': 'Yanapaqpa ruwasqan rikch’ay: {path}',
+  'awr.imageOpen': 'Rikchata kichay: {name}',
+  'awr.imagePrevious': 'Ñawpaq rikcha',
+  'awr.imageNext': 'Qatiq rikcha',
+  'awr.imageZoom': "Hunt'asqa sayay",
+  'awr.imageCount': '{index} / {total}',
   'awr.filesWritten': 'Kay kutichiypi qillqasqa archivokuna: {count}',
   'awr.filesCount': 'Archivokuna: {count}',
   'awr.showInFiles': 'Archivokunapi rikuchiy',
