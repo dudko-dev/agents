@@ -1,3 +1,11 @@
+# 0.0.41 / 2026-11-29
+
+### :tada: Enhancements
+- A converter may return pictures with the text: `ConvertedFile.images` (`ConvertedImage { name, blob }`, e.g. the pages of a scanned PDF) are attached as images the composer took itself (downscaled, counted against `maxImages` / `maxTotalBytes`, saved under `/attachments/`), only when the model reads images - otherwise the refusal is said and the text goes alone; `ConvertedFile.note` replaces the attachment's "converted from …" note (#153)
+
+### :bug: Bug Fixes
+- Several tabs: a chat's turns stay in order when a tab the browser froze saves its turn late. A turn carries when its run began (`ChatMessage.startedAt`, stamped by the reducer from `run.start`), and `mergeChatRecord` puts this tab's own new messages before a stored turn that began later instead of after everything - it only inserts: nothing is dropped, doubled or moved, and a chat saved before has no times and merges as it did. `useChatHistory` also saves a turn of this tab's own when another tab's run reached it first (before, that turn could be lost from the transcript) (#152)
+
 # 0.0.40 / 2026-11-29
 
 ### :tada: Enhancements
