@@ -223,8 +223,9 @@ in are kept AFTER the summary as they are, one a line, the newest up to 900 char
 
 **For a host:** `result.actionRecord` is the record (on a stopped or failed run too; absent without a
 tool call). `withActionRecord(text, record, ended?)` is the text memory keeps (a host with a
-transcript of its own, or a `ContextStore` that rebuilds the memory, writes the same thing);
-`actionRecordOf(result)` reads the record of a result. A memory rebuilt from a UI's transcript - the
+transcript of its own, or a `ContextStore` that rebuilds the memory, writes the same thing, and keeps
+the user's message as `neutralizeActionRecords(text)`); `actionRecordOf(result)` reads the record of a
+result. A memory rebuilt from a UI's transcript - the
 app's backup restore - has the answers without records: the turns after it start from what was said.
 
 ## Context management and compaction

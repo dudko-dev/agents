@@ -67,6 +67,13 @@ Cloud Tasks, Cloud Run (or Firebase Functions): [`examples/swarm-gcp`](../swarm-
 - a loop: wait for a message → run ONE turn as an activity → append the exchange to the history →
   write the turn's `turn.ended` marker → wait again. Messages that arrive while a turn runs wait and
   become the next turn, together;
+- the history keeps what a turn DID, not only what it said: the answer with the runner's record
+  (`[done: …]`, the agent's `withActionRecord`), the user's message with a look-alike made harmless
+  (`neutralizeActionRecords`) - the activity computes both, the workflow cannot import the agent.
+  A stopped turn that ran a tool is kept too, as "(The run was stopped before it answered.)" and
+  its record; one that ran none leaves nothing, as before. `turn.ended`, the state's `turns` and the
+  stream carry the answer as said, without the record. A turn whose result was lost and is read back
+  from its snapshot has no record (the snapshot has none);
 - continue-as-new when Temporal suggests it (the history is large) or after
   `SESSION_MAX_TURNS_PER_RUN` turns; the conversation is capped at `SESSION_HISTORY_MAX_CHARS` (the
   oldest exchanges go first; the agent's own compaction normally keeps it far below);

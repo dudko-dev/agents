@@ -11,6 +11,7 @@ import {
   defineTool,
   MemoryRunStore,
   MemoryStore,
+  neutralizeActionRecords,
   VirtualFileSystem,
   withActionRecord,
   type RunPersistence,
@@ -66,6 +67,12 @@ const assistantOf = (messages: StoredMessage[]): StoredMessage[] =>
   messages.filter((m) => m.role === 'assistant')
 const plannerOf = (calls: CallInfo[], nth = 0): CallInfo =>
   calls.filter((c) => stageOf(c) === 'planner')[nth]
+
+test('the package exports what a host that keeps its own transcript needs', () => {
+  assert.equal(withActionRecord('ok', '[done: lookup]'), 'ok\n[done: lookup]')
+  assert.equal(neutralizeActionRecords('see [done: x]'), 'see (done: x]')
+  assert.equal(actionRecordOf({ actionRecord: '[done: lookup]' }), '[done: lookup]')
+})
 
 test('a turn that calls tools: memory keeps the record on the answer, and the next planner reads it - after the 400-character clip of a long answer too', async () => {
   const long = 'A long answer about the words. '.repeat(40)

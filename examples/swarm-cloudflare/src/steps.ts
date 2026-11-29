@@ -17,13 +17,16 @@
 // no plan) is superseded before the turn names its next run. No `cloudflare:*` here: the unit
 // tests run it in Node against the real core and a scripted model.
 import {
+  actionRecordOf,
   addUsage,
   createAgent,
   isAuthError,
   isModelCallRefused,
+  neutralizeActionRecords,
   pickPipelineRoute,
   renderPipelineNodeInput,
   RunLeaseError,
+  withActionRecord,
   type AgentEvent,
   type IAgentConfig,
   type IAgentRunResult,
@@ -46,6 +49,7 @@ import {
   type IStreamBatch,
   type ISubagentCall,
   type ISubagentInput,
+  type ITurnHistory,
   type PipelineNodeOutcome,
   type SubagentOutcome,
   type TurnOutcome,
@@ -59,6 +63,24 @@ import { canonicalJson, needsCatalog, pipelineNodeConfig } from './pipelines.ts'
 import type { ChildOutcome, ChildPhase, TurnPhase } from './session.ts'
 import { eventRowOf, type IEventRow, type IRunBinding, type IRunRow } from './store.ts'
 import { childAgentConfig, sessionAgentConfig, type ITurnBudget } from './subagents.ts'
+
+// What the session's history keeps of a turn beyond its input and answer (swarm-shared's
+// ITurnHistory): the answer with the runner's record of what the turn did, the input with a
+// look-alike made harmless. Only what differs is carried, so a turn that ran no tool returns what
+// it returned before. The session's reducer cannot import the core: it is computed here.
+export const turnHistoryOf = (
+  input: string,
+  text: string,
+  record: string | undefined,
+  ended?: 'stopped',
+): ITurnHistory => {
+  const historyText = withActionRecord(text, record, ended)
+  const historyInput = neutralizeActionRecords(input)
+  return {
+    ...(historyText !== text ? { historyText } : {}),
+    ...(historyInput !== input ? { historyInput } : {}),
+  }
+}
 
 // Whose stop a heartbeat asks about: the session's running turn, or a child - and the phase the
 // step runs (a step of a phase that is no longer the current one is told to stop).
@@ -655,10 +677,12 @@ export const runOne = async (deps: IStepDeps, o: IRunOne): Promise<TurnResult> =
     }
     if (stop.signal.aborted) {
       const ran = bound ?? (intent.kind === 'resume' ? intent.runId : undefined)
+      const record = actionRecordOf(err)
       return {
         status: 'stopped',
         ...(ran ? { runId: ran } : {}),
         ...(last.attempt ? { attempt: last.attempt } : {}),
+        ...(record ? turnHistoryOf(o.input, '', record, 'stopped') : {}),
       }
     }
     if (isModelCallRefused(err) || isAuthError(err)) {
@@ -686,6 +710,7 @@ export const runOne = async (deps: IStepDeps, o: IRunOne): Promise<TurnResult> =
     text: result.text,
     usage: result.usage,
     ...(result.compactedHistory ? { compactedHistory: result.compactedHistory } : {}),
+    ...turnHistoryOf(o.input, result.text, result.actionRecord),
   }
 }
 

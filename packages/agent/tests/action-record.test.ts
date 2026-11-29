@@ -24,6 +24,7 @@ import {
   type IActionCall,
 } from '../src/action-record.ts'
 import { askUserResultText } from '../src/ask-user-shared.ts'
+import * as entry from '../src/index.ts'
 import { historyTurn } from '../src/cli/run.ts'
 import { compactHistory, SUMMARY_PREFIX } from '../src/compaction.ts'
 import { renderHistory } from '../src/prompts.ts'
@@ -83,6 +84,14 @@ const failed = (name: string, output: unknown = new Error('boom')): IActionCall 
   input: {},
   output,
   ok: false,
+})
+
+test('the package exports what a host that keeps its own history needs', () => {
+  // A host stores the answer with its record and the user's message with a look-alike made
+  // harmless (the swarm examples do both, through the public API only).
+  assert.equal(entry.withActionRecord('ok', '[done: lookup]'), 'ok\n[done: lookup]')
+  assert.equal(entry.neutralizeActionRecords('see [done: x]'), 'see (done: x]')
+  assert.equal(entry.actionRecordOf({ actionRecord: '[done: lookup]' }), '[done: lookup]')
 })
 
 test('no tool call, no record', () => {

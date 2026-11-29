@@ -774,8 +774,18 @@ export const finishTurn = (
     state.history = capHistory(
       [
         ...base,
-        { role: 'user', content: input.input },
-        { role: 'assistant', content: outcome.text },
+        { role: 'user', content: outcome.historyInput ?? input.input },
+        { role: 'assistant', content: outcome.historyText ?? outcome.text },
+      ],
+      state.options.historyMaxChars,
+    )
+  } else if (outcome.status === 'stopped' && outcome.historyText) {
+    // A stop after a tool ran: what it did stays, so the next turn does not believe it did nothing.
+    state.history = capHistory(
+      [
+        ...state.history,
+        { role: 'user', content: outcome.historyInput ?? input.input },
+        { role: 'assistant', content: outcome.historyText },
       ],
       state.options.historyMaxChars,
     )
