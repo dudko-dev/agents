@@ -238,8 +238,9 @@ const modelOptions = (input: {
 
 /**
  * The chat: the React package's `AgentChat`, configured - saved chats in the sidebar, the
- * transcript with plan, steps, tool calls, consent and usage, the composer with the provider as
- * its model chip (switch the operator there), the app's labels in the UI language; the workspace
+ * transcript with plan, steps, tool calls, consent and usage (a helper on another provider's model
+ * named with it), the composer with what answers as its model chip (Auto, Auto across providers,
+ * or one model of any provider), the app's labels in the UI language; the workspace
  * (attachments by "+", paste and drop; the Files panel; the files and the pictures an answer made).
  */
 export const ChatScreen = ({

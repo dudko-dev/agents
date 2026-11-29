@@ -69,8 +69,10 @@ interface Built {
 }
 
 /**
- * The agent: the operator's medium model by default, the smart one plans and answers, the executor
- * tiers are cheap (light) and smart (strong) with escalation on; the workspace (`fs_*` over the
+ * The agent: the balanced role's model by default, the smart one plans and answers, the executor
+ * tiers are cheap (light) and smart (strong) with escalation on - each role a model of any
+ * connected provider, built with that provider's own key; with more than one provider,
+ * `ask_model` (helpers on other providers' models, `helpers.ts`); the workspace (`fs_*` over the
  * person's files); run_js (QuickJS in a Web Worker, bound to the workspace) and run_sql (SQLite in
  * a Web Worker, with `sql_load_file`); PDF → Markdown and raster → SVG in workers of their own;
  * `generate_image` when a provider that makes images is chosen; the skills (built-in and the

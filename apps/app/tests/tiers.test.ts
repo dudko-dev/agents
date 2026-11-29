@@ -10,13 +10,13 @@ import {
 import type { ModelInfo } from '../src/providers/types.ts'
 import { anthropicClass, googleClass, openaiClass } from '../src/models/families.ts'
 import {
-  applyOverrides,
   eligibleModels,
   isStale,
   LISTING_MAX_AGE_MS,
   pickTiers,
   runWindow,
 } from '../src/models/tiers.ts'
+import { resolveRoles } from '../src/models/roles.ts'
 
 const fixture = (name: string) =>
   JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8'))
@@ -176,18 +176,28 @@ describe('fewer models, overrides, staleness', () => {
     )
     assert.equal(pickTiers('anthropic', [model('claude-fable-5-1')]), undefined, 'premium only')
   })
-  test('an override wins; an id the listing lost is ignored', () => {
-    const auto = pickTiers('anthropic', anthropic)!
-    const picks = applyOverrides(
-      'anthropic',
-      auto,
-      { cheap: 'claude-sonnet-4-5-20250929', smart: 'gone' },
-      anthropic,
+  test('a choice wins; an id the listing lost falls back to Auto; a premium model can be chosen', () => {
+    const listings = [{ provider: 'anthropic' as const, models: anthropic }]
+    const at = (choices: Parameters<typeof resolveRoles>[0]['choices']) =>
+      resolveRoles({
+        operator: 'anthropic',
+        connected: ['anthropic'],
+        listings,
+        choices,
+        across: false,
+      })
+    const { picks, fallbacks } = at({
+      cheap: { provider: 'anthropic', id: 'claude-sonnet-4-5-20250929' },
+      smart: { provider: 'anthropic', id: 'gone' },
+    })
+    assert.equal(picks!.cheap.model.id, 'claude-sonnet-4-5-20250929')
+    assert.deepEqual(picks!.cheap.reason, { code: 'override' })
+    assert.equal(picks!.smart.model.id, 'claude-opus-5-5')
+    assert.deepEqual(
+      fallbacks.map((f) => f.tier),
+      ['smart'],
     )
-    assert.equal(picks.cheap.model.id, 'claude-sonnet-4-5-20250929')
-    assert.deepEqual(picks.cheap.reason, { code: 'override' })
-    assert.equal(picks.smart.model.id, 'claude-opus-5-5')
-    const fable = applyOverrides('anthropic', auto, { smart: 'claude-fable-5-1' }, anthropic)
+    const fable = at({ smart: { provider: 'anthropic', id: 'claude-fable-5-1' } }).picks!
     assert.equal(fable.smart.model.id, 'claude-fable-5-1', 'a premium model can be chosen by hand')
   })
   test('a listing is read again after seven days', () => {
