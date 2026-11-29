@@ -42,8 +42,9 @@ An everyday assistant that runs entirely in the browser, built on
   The two converters are parts of the app under their own licences (PolyForm Noncommercial 1.0.0,
   with the PolyForm Free Trial for evaluation at work), not this project's MIT License, and they
   are not resold. Their author permits their use, as an exception, only in the app served at
-  `https://agent.dudko.dev/app/` (and the demo at `https://agent.dudko.dev/demo/`): a copy or fork
-  of the app served at another address gets no right to them and needs its own licence
+  `https://agent.dudko.dev/app/` (the demo uses pdf-to-md-core under its noncommercial licence,
+  with no exception): a copy or fork of the app served at another address gets no right to them
+  and needs its own licence
   ([terms of use](https://agent.dudko.dev/terms/#components)).
 - **Reads and makes pictures**: an attached image goes to a chat model that can see it (downscaled
   first); `generate_image` uses an image model of Google AI, OpenAI or OpenRouter, picked from the
