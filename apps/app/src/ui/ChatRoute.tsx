@@ -8,6 +8,7 @@ import { LOCALE_META } from '../i18n/meta.ts'
 import { useI18n } from '../i18n/react.tsx'
 import type { ProviderListing, RolePicks } from '../models/rank.ts'
 import type { RoleModel } from '../models/roles.ts'
+import { isFrozen } from '../state/other-tabs.ts'
 import { approvalModeToSave, type PictureChoice } from '../state/settings.ts'
 import type { ProviderId } from '../providers/types.ts'
 import type { useInstall } from '../pwa/use-install.ts'
@@ -103,7 +104,12 @@ export default function ChatRoute(props: {
   }, [agent.approvalMode, props.approvalMode, onApprovalMode])
   useEffect(() => onRunning(agent.isRunning), [agent.isRunning, onRunning])
 
-  const chats = useChatHistory(agent, { store: CHATS, resumeLatest: true })
+  // Not once the tab is going away (`isFrozen`: another tab deleted everything or restored a
+  // backup, or this one wipes): the run it stopped would be saved - and the chats' database,
+  // which no longer waits for this tab to close (the libraries close on `versionchange`), would
+  // be made again with it, or the restored chat overwritten. Read at each render: the one after
+  // the stop already has it.
+  const chats = useChatHistory(agent, { store: CHATS, resumeLatest: true, enabled: !isFrozen() })
   // A model the key cannot use: said in the chat, with the way to Models.
   // ... and an image the provider refused to make: said under that answer.
   const unavailable = useUnavailableRun({

@@ -1,4 +1,4 @@
-import { IndexedDBVault } from '@dudko.dev/agent-web'
+import { IndexedDBVault, VaultCredentialStore } from '@dudko.dev/agent-web/secrets'
 import { PROVIDER_ORDER } from '../providers/registry.ts'
 import {
   REMOVED_PROVIDERS,
@@ -6,7 +6,7 @@ import {
   type Credential,
   type ProviderId,
 } from '../providers/types.ts'
-import { STORAGE, tellOtherTabs } from '../storage.ts'
+import { STORAGE } from '../storage.ts'
 import { credentialRef, decodeCredential, encodeCredential } from './credentials.ts'
 import { deleteRemovedModels } from './models-db.ts'
 
@@ -15,8 +15,14 @@ import { deleteRemovedModels } from './models-db.ts'
  * credential is held in React state: the connected providers are known by their refs (listed
  * without decrypting anything), and a credential is decrypted at the moment it is used - a key
  * check, a listing, building the agent's models.
+ *
+ * Both from the core's light `./secrets` entry (the vault, the credential stores and `idb`, not
+ * the agent): this module is in the app's first script. `credentials` stores and removes - and
+ * tells the other tabs that a key changed (the core's own `credentials` notice: no ref, never a
+ * key); `vault`, the same database, lists the refs.
  */
 const vault = new IndexedDBVault({ dbName: STORAGE.core })
+const credentials = new VaultCredentialStore({ dbName: STORAGE.core })
 
 const PREFIX = credentialRef('google').replace(/google$/, '')
 
@@ -36,22 +42,14 @@ export const getCredential = async (provider: ProviderId): Promise<Credential | 
   decodeCredential(await vault.getSecret(credentialRef(provider)).catch(() => undefined))
 
 /**
- * Store a provider's credential, then tell the other tabs that a key changed - the core's
- * `credentials` notice, as its `VaultCredentialStore` posts it: no ref, never a key - so their
- * list of connected providers follows.
+ * Store a provider's credential. The other tabs hear that a key changed (the core's notice, once
+ * the write committed), so their list of connected providers follows.
  */
-export const saveCredential = async (
-  provider: ProviderId,
-  credential: Credential,
-): Promise<void> => {
-  await vault.setSecret(credentialRef(provider), encodeCredential(credential))
-  tellOtherTabs('credentials')
-}
+export const saveCredential = (provider: ProviderId, credential: Credential): Promise<void> =>
+  credentials.setApiKey(credentialRef(provider), encodeCredential(credential))
 
-export const removeCredential = async (provider: ProviderId): Promise<void> => {
-  await vault.deleteSecret(credentialRef(provider))
-  tellOtherTabs('credentials', 'delete')
-}
+export const removeCredential = (provider: ProviderId): Promise<void> =>
+  credentials.deleteApiKey(credentialRef(provider))
 
 let forgotten: Promise<void> | undefined
 

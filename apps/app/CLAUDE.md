@@ -174,9 +174,10 @@ its own.
   are the React package's (`ComposerModelOption.section`); `ui/ChatScreen.tsx` names the roles'
   providers in the Auto rows (`rolesLine`). The chat provider (`roles.chat`, what plain Auto picks
   from) is switched in Settings → Providers, no longer in the menu.
-- `src/state/` — `vault` (the core's `IndexedDBVault`: connected providers by their refs, nothing
-  decrypted; a credential is decrypted at use and never held in React state - an e2e test walks
-  the fiber tree for the key; a key stored or removed posts the core's `credentials` notice),
+- `src/state/` — `vault` (the core's `IndexedDBVault` + `VaultCredentialStore`, from its
+  `./secrets` entry: connected providers by their refs, nothing decrypted; a credential is
+  decrypted at use and never held in React state - an e2e test walks the fiber tree for the key;
+  a key stored or removed posts the core's `credentials` notice, through `VaultCredentialStore`),
   `credentials` (refs `app:<provider>`, fields as JSON), `other-tabs` (another tab's "Delete
   everything" or restore: `freeze` - no write of the app's own, the run stopped - the reason in
   this tab's `sessionStorage`, a reload; `takeReplacedNote` for the new page), `settings`
@@ -425,9 +426,10 @@ pnpm nx typecheck app && pnpm nx format:check app
     `awr.sessionBusy*`, `awr.fromAnotherTab`) are in every catalog.
   - A key (`credentials`): the connected providers listed again by their refs, nothing
     decrypted; a provider that came or went changes the picks, and the agent is built again
-    from them. The app posts the core's own `credentials` notice after its vault write (it uses
-    `IndexedDBVault`, not `VaultCredentialStore`: that class sits in the core's main chunk and
-    importing it put ~700 KB into the first script).
+    from them. `state/vault.ts` stores and removes through the core's `VaultCredentialStore`, which
+    posts the keyless `credentials` notice itself; both it and `IndexedDBVault` come from the
+    core's light `./secrets` entry (the vault without the agent: the module is in the first
+    script, and the main entry's `VaultCredentialStore` once put ~700 KB there).
   - The model records (`models`, the app's `host` notice): every record this tab read is read
     again from IndexedDB (`modelsStore.reread`) - never a refresh, a decryption or a provider
     request for a notice. Writes go over the record AS STORED.
@@ -442,11 +444,13 @@ pnpm nx typecheck app && pnpm nx format:check app
   - "Delete everything" / a restore (`wiped` / `restored`, the `device` notice, posted last -
     after the Web Storage was cleared and every deletion asked for, or after the restore's
     writes): the other tabs `startAgain` (`state/other-tabs.ts`): frozen (`writeSettings`,
-    `writeRecords`, `putModels` / `deleteModels` refuse; the run stopped), the reason kept,
+    `writeRecords`, `putModels` / `deleteModels` refuse; the run stopped; no chat saved), the reason kept,
     reloaded, said on the new page (`tabs.wiped` / `tabs.restored`, `data-testid="replaced-note"`).
     A tab that hears no notice learns of a deletion from its own models connection
-    (`onversionchange`) - and its reload is also what lets the deletion go on (no library closes
-    its connection on `versionchange`).
+    (`onversionchange`). The libraries close THEIR connections on `versionchange` (the core's
+    stores, the chats), so those deletions go through at once and a later write would make a new
+    database: a frozen tab therefore saves no chat either (`useChatHistory({ enabled:
+    !isFrozen() })` in `ui/ChatRoute.tsx`).
   - A notice is somebody else's message (any page of the origin can post one): the listener gets
     no argument and only reads its own store again; nothing of a notice is used (not even a
     provider's name). No key, header value, message or file content crosses: the core's notices

@@ -7,9 +7,12 @@ const deleteDatabase = (name: string): Promise<void> =>
     const req = indexedDB.deleteDatabase(name)
     req.onsuccess = () => resolve()
     req.onerror = () => resolve()
-    // Still open in this page (the core's vault, the chats) or in another tab: the deletion
-    // waits in line and happens as they close them - this page on the reload below, another tab
-    // when it starts again on the notice. What either opens after that is opened after it.
+    // The libraries' connections (the core's vault, memory and files, the chats) close on the
+    // `versionchange` this sends, here and in every other tab, so those deletions go through at
+    // once. The app's models connection stays open in this page (frozen, it does not start
+    // again) until the reload below, and in another tab until it starts again (`models-db.ts`,
+    // or the notice): that deletion waits in line. A tab going away writes nothing meanwhile
+    // (`isFrozen`: the settings, the MCP list, the model records, the saved chats).
     req.onblocked = () => resolve()
   })
 
