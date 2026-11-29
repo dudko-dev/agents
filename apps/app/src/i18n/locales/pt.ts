@@ -127,8 +127,16 @@ const pt: Catalog = {
   'files.zipTooLarge':
     'Os ficheiros têm mais de {mb} MB no total: é demasiado para um só arquivo neste navegador. Transfira-os um a um.',
   'files.zipFailed': 'Não foi possível criar o arquivo.',
-  'pdf.scanned':
-    'Este PDF é uma digitalização: contém imagens de páginas sem texto, por isso não há nada para ler. O reconhecimento de texto não está disponível aqui.',
+  'pdf.scanSeen': 'Digitalização · páginas que o assistente vê: {shown} de {total}',
+  'pdf.scanNoImages':
+    'Digitalização · este modelo de chat não lê imagens, por isso o assistente não a vê',
+  'pdf.mixedSeen': 'Páginas digitalizadas que o assistente vê como imagens: {shown} de {pages}',
+  'pdf.mixedNoImages': 'Páginas digitalizadas que este modelo de chat não consegue ler: {pages}',
+  'pdf.scanReading': 'A ler a digitalização {name}: página {page} de {total}',
+  'pdf.scanStop': 'Parar',
+  'pdf.scanUnreadable':
+    'Este PDF é uma digitalização, e nenhuma das suas páginas pôde ser lida como imagem.',
+  'pdf.scanStopped': 'Parado: nada de {name} foi anexado.',
   'pdf.failed':
     'Não foi possível ler este PDF. Pode estar danificado, protegido por palavra-passe ou ser demasiado grande.',
   'att.noImages':
@@ -397,6 +405,8 @@ const pt: Catalog = {
   'ks.title': 'O índice da memória: os seus ficheiros e conversas',
   'ks.lead':
     'O assistente consegue encontrar coisas nos ficheiros de texto do seu espaço de trabalho (notas, Markdown, CSV, JSON, HTML), no texto dos PDF anexados e nas suas conversas anteriores, sem que diga onde estão. O índice em que pesquisa fica só neste dispositivo e não custa nada: ao modelo que responde só vai o que a pesquisa encontra, como o resto da conversa. Os ficheiros com mais de {max} MB ficam de fora.',
+  'ks.scans':
+    'Um PDF digitalizado não tem texto, por isso não está nesta pesquisa: o assistente lê as páginas como imagens no chat em que o anexou.',
   'ks.on': 'Pesquisar nos meus ficheiros e conversas',
   'ks.off':
     'Desligado: o assistente não pode pesquisar nos seus ficheiros e conversas, e o índice é apagado deste dispositivo. Ligue-o para o criar de novo.',

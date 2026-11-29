@@ -124,8 +124,16 @@ const sv: Catalog = {
   'files.zipTooLarge':
     'Filerna är tillsammans större än {mb} MB: det är för mycket för ett arkiv i den här webbläsaren. Ladda ned dem en i taget.',
   'files.zipFailed': 'Arkivet kunde inte skapas.',
-  'pdf.scanned':
-    'Den här PDF-filen är en skanning: bilder av sidor utan text, så det finns inget att läsa. Textigenkänning finns inte här.',
+  'pdf.scanSeen': 'Skanning · sidor som assistenten ser: {shown} av {total}',
+  'pdf.scanNoImages':
+    'Skanning · den här chattmodellen kan inte läsa bilder, så assistenten ser den inte',
+  'pdf.mixedSeen': 'Skannade sidor som assistenten ser som bilder: {shown} av {pages}',
+  'pdf.mixedNoImages': 'Skannade sidor som den här chattmodellen inte kan läsa: {pages}',
+  'pdf.scanReading': 'Läser skanningen {name}: sida {page} av {total}',
+  'pdf.scanStop': 'Stoppa',
+  'pdf.scanUnreadable':
+    'Den här PDF-filen är en skanning, och ingen av dess sidor kunde läsas som en bild.',
+  'pdf.scanStopped': 'Stoppat: inget av {name} bifogades.',
   'pdf.failed':
     'Den här PDF-filen kunde inte läsas. Den kan vara skadad, lösenordsskyddad eller för stor.',
   'att.noImages':
@@ -388,6 +396,8 @@ const sv: Catalog = {
   'ks.title': 'Minnets index: dina filer och chattar',
   'ks.lead':
     'Assistenten kan hitta saker i textfilerna i din arbetsyta (anteckningar, Markdown, CSV, JSON, HTML), i texten i bifogade PDF-filer och i dina tidigare chattar, utan att du säger var de finns. Indexet den söker i finns bara på den här enheten och kostar ingenting: bara det en sökning hittar skickas till modellen som svarar, precis som resten av chatten. Filer över {max} MB utelämnas.',
+  'ks.scans':
+    'En skannad PDF har ingen text, så den finns inte i den här sökningen: assistenten läser dess sidor som bilder i chatten du bifogade den i.',
   'ks.on': 'Sök i mina filer och chattar',
   'ks.off':
     'Av: assistenten kan inte söka i dina filer och chattar, och indexet är raderat från den här enheten. Slå på det för att bygga det igen.',

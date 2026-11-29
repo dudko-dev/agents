@@ -130,8 +130,16 @@ const ca: Catalog = {
   'files.zipTooLarge':
     'Els fitxers ocupen més de {mb} MB en total: és massa per a un sol arxiu en aquest navegador. Baixa’ls d’un en un.',
   'files.zipFailed': 'No s’ha pogut crear l’arxiu.',
-  'pdf.scanned':
-    'Aquest PDF és un escaneig: conté imatges de pàgines sense text, així que no hi ha res per llegir. Aquí no hi ha reconeixement de text.',
+  'pdf.scanSeen': "Escaneig · pàgines que veu l'assistent: {shown} de {total}",
+  'pdf.scanNoImages':
+    "Escaneig · aquest model de xat no llegeix imatges, així que l'assistent no el veu",
+  'pdf.mixedSeen': "Pàgines escanejades que l'assistent veu com a imatges: {shown} de {pages}",
+  'pdf.mixedNoImages': 'Pàgines escanejades que aquest model de xat no pot llegir: {pages}',
+  'pdf.scanReading': "S'està llegint l'escaneig {name}: pàgina {page} de {total}",
+  'pdf.scanStop': 'Atura',
+  'pdf.scanUnreadable':
+    "Aquest PDF és un escaneig i no s'ha pogut llegir cap de les seves pàgines com a imatge.",
+  'pdf.scanStopped': "Aturat: no s'ha adjuntat res de {name}.",
   'pdf.failed':
     'No s’ha pogut llegir aquest PDF. Pot estar malmès, protegit amb contrasenya o ser massa gran.',
   'att.noImages':
@@ -397,6 +405,8 @@ const ca: Catalog = {
   'ks.title': 'L’índex de la memòria: els teus fitxers i xats',
   'ks.lead':
     'L’assistent pot trobar coses als fitxers de text del teu espai de treball (notes, Markdown, CSV, JSON, HTML), al text dels PDF adjunts i als teus xats anteriors, sense que li diguis on són. L’índex on cerca és només en aquest dispositiu i no costa res: al model que respon només hi arriba el que troba la cerca, com la resta del xat. Els fitxers de més de {max} MB es deixen fora.',
+  'ks.scans':
+    "Un PDF escanejat no té text, així que no és en aquesta cerca: l'assistent en llegeix les pàgines com a imatges al xat on l'heu adjuntat.",
   'ks.on': 'Cerca als meus fitxers i xats',
   'ks.off':
     'Desactivat: l’assistent no pot cercar als teus fitxers i xats, i l’índex s’esborra d’aquest dispositiu. Activa-ho per tornar-lo a crear.',

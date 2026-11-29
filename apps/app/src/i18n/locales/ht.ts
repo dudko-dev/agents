@@ -120,8 +120,14 @@ const ht: Catalog = {
   'files.zipTooLarge':
     'Fichye yo depase {mb} MB ansanm: se twòp pou yon sèl achiv nan navigatè sa a. Telechaje yo youn pa youn.',
   'files.zipFailed': 'Achiv la pa t kapab fèt.',
-  'pdf.scanned':
-    'PDF sa a se yon eskanè: li gen imaj paj san tèks, kidonk pa gen anyen pou li. Rekonesans tèks pa disponib isit la.',
+  'pdf.scanSeen': 'Eskanè · paj asistan an wè: {shown} sou {total}',
+  'pdf.scanNoImages': 'Eskanè · modèl chat sa a pa ka li foto, kidonk asistan an pa ka wè l',
+  'pdf.mixedSeen': 'Paj eskanè asistan an wè kòm foto: {shown} sou {pages}',
+  'pdf.mixedNoImages': 'Paj eskanè modèl chat sa a pa ka li: {pages}',
+  'pdf.scanReading': 'Ap li eskanè {name}: paj {page} sou {total}',
+  'pdf.scanStop': 'Kanpe',
+  'pdf.scanUnreadable': 'PDF sa a se yon eskanè, e pa gen okenn paj ladan l ki te ka li kòm foto.',
+  'pdf.scanStopped': 'Kanpe: anyen nan {name} pa te tache.',
   'pdf.failed': 'Nou pa t ka li PDF sa a. Li ka domaje, pwoteje ak yon modpas oswa twò gwo.',
   'att.noImages':
     'Modèl chat la pa ka li imaj. Chwazi yon lòt modèl nan Paramèt, oswa dekri imaj la ak mo.',
@@ -375,6 +381,8 @@ const ht: Catalog = {
   'ks.title': 'Endèks memwa a: fichye ak chat ou yo',
   'ks.lead':
     'Asistan an ka jwenn bagay nan fichye tèks espas travay ou (nòt, Markdown, CSV, JSON, HTML), nan tèks PDF ou te tache yo ak nan ansyen chat ou yo, san ou pa di l kote yo ye. Endèks li chèche ladan l lan rete sou aparèy sa a sèlman e li pa koute anyen: se sèlman sa rechèch la jwenn ki ale bay modèl ki reponn lan, menm jan ak rès chat la. Fichye ki depase {max} MB yo pa ladan l.',
+  'ks.scans':
+    'Yon PDF eskanè pa gen tèks, kidonk li pa nan rechèch sa a: asistan an li paj li yo kòm foto nan chat kote ou te tache l la.',
   'ks.on': 'Chèche nan fichye ak chat mwen yo',
   'ks.off':
     'Etenn: asistan an pa ka chèche nan fichye ak chat ou yo, e yo efase endèks la sou aparèy sa a. Limen l pou yo bati l ankò.',

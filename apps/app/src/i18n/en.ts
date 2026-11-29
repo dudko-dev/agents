@@ -143,8 +143,14 @@ export const en = {
   'files.zipTooLarge':
     'The files are more than {mb} MB together: too much for one archive in this browser. Download them one by one.',
   'files.zipFailed': 'The archive could not be made.',
-  'pdf.scanned':
-    'This PDF is a scan: pictures of pages with no text in them, so there is nothing to read. Text recognition is not available here.',
+  'pdf.scanSeen': 'Scan · pages the assistant sees: {shown} of {total}',
+  'pdf.scanNoImages': 'Scan · this chat model cannot read pictures, so the assistant cannot see it',
+  'pdf.mixedSeen': 'Scanned pages the assistant sees as pictures: {shown} of {pages}',
+  'pdf.mixedNoImages': 'Scanned pages this chat model cannot read: {pages}',
+  'pdf.scanReading': 'Reading the scan {name}: page {page} of {total}',
+  'pdf.scanStop': 'Stop',
+  'pdf.scanUnreadable': 'This PDF is a scan, and none of its pages could be read as a picture.',
+  'pdf.scanStopped': 'Stopped: nothing of {name} was attached.',
   'pdf.failed':
     'This PDF could not be read. It may be damaged, protected with a password, or too large.',
   'att.noImages':
@@ -408,6 +414,8 @@ export const en = {
   'ks.title': "The memory's index of your files and chats",
   'ks.lead':
     "The assistant can find things in your workspace's text files (notes, Markdown, CSV, JSON, HTML), in the text of PDFs you attached and in your past chats, without being told where they are. The index it searches lives on this device only and costs nothing: only what a search finds goes to the model that answers, like the rest of the chat. Files over {max} MB are left out.",
+  'ks.scans':
+    'A scanned PDF has no text, so it is not in this search: the assistant reads its pages as pictures in the chat you attached it to.',
   'ks.on': 'Search my files and chats',
   'ks.off':
     'Off: the assistant cannot search your files and chats, and the index is deleted from this device. Turn it on to build it again.',

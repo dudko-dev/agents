@@ -122,8 +122,15 @@ const nb: Catalog = {
   'files.zipTooLarge':
     'Filene er til sammen større enn {mb} MB: det er for mye for ett arkiv i denne nettleseren. Last dem ned én om gangen.',
   'files.zipFailed': 'Arkivet kunne ikke opprettes.',
-  'pdf.scanned':
-    'Denne PDF-en er en skanning: bilder av sider uten tekst, så det er ingenting å lese. Tekstgjenkjenning er ikke tilgjengelig her.',
+  'pdf.scanSeen': 'Skanning · sider assistenten ser: {shown} av {total}',
+  'pdf.scanNoImages':
+    'Skanning · denne chatmodellen kan ikke lese bilder, så assistenten ser den ikke',
+  'pdf.mixedSeen': 'Skannede sider assistenten ser som bilder: {shown} av {pages}',
+  'pdf.mixedNoImages': 'Skannede sider denne chatmodellen ikke kan lese: {pages}',
+  'pdf.scanReading': 'Leser skanningen {name}: side {page} av {total}',
+  'pdf.scanStop': 'Stopp',
+  'pdf.scanUnreadable': 'Denne PDF-en er en skanning, og ingen av sidene kunne leses som bilde.',
+  'pdf.scanStopped': 'Stoppet: ingenting av {name} ble lagt ved.',
   'pdf.failed':
     'Denne PDF-en kunne ikke leses. Den kan være skadet, passordbeskyttet eller for stor.',
   'att.noImages':
@@ -384,6 +391,8 @@ const nb: Catalog = {
   'ks.title': 'Minnets indeks: filene og chattene dine',
   'ks.lead':
     'Assistenten kan finne ting i tekstfilene i arbeidsområdet ditt (notater, Markdown, CSV, JSON, HTML), i teksten fra vedlagte PDF-er og i de tidligere chattene dine, uten at du sier hvor de er. Indeksen den søker i, ligger bare på denne enheten og koster ingenting: bare det et søk finner, går til modellen som svarer, som resten av chatten. Filer over {max} MB utelates.',
+  'ks.scans':
+    'En skannet PDF har ingen tekst, så den er ikke med i dette søket: assistenten leser sidene som bilder i chatten du la den ved i.',
   'ks.on': 'Søk i filene og chattene mine',
   'ks.off':
     'Av: assistenten kan ikke søke i filene og chattene dine, og indeksen er slettet fra denne enheten. Slå det på for å bygge den på nytt.',

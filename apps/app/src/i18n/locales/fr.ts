@@ -131,8 +131,15 @@ const fr: Catalog = {
   'files.zipTooLarge':
     'Les fichiers dépassent {mb} Mo au total : c’est trop pour une seule archive dans ce navigateur. Téléchargez-les un par un.',
   'files.zipFailed': 'L’archive n’a pas pu être créée.',
-  'pdf.scanned':
-    'Ce PDF est un scan : il contient des images de pages sans texte, il n’y a donc rien à lire. La reconnaissance de texte n’est pas disponible ici.',
+  'pdf.scanSeen': "Scan · pages que l'assistant voit : {shown} sur {total}",
+  'pdf.scanNoImages': "Scan · ce modèle de chat ne lit pas les images : l'assistant ne le voit pas",
+  'pdf.mixedSeen': "Pages scannées que l'assistant voit en images : {shown} sur {pages}",
+  'pdf.mixedNoImages': 'Pages scannées que ce modèle de chat ne peut pas lire : {pages}',
+  'pdf.scanReading': 'Lecture du scan {name} : page {page} sur {total}',
+  'pdf.scanStop': 'Arrêter',
+  'pdf.scanUnreadable':
+    "Ce PDF est un scan, et aucune de ses pages n'a pu être lue comme une image.",
+  'pdf.scanStopped': "Arrêté : rien de {name} n'a été joint.",
   'pdf.failed':
     'Impossible de lire ce PDF. Il est peut-être endommagé, protégé par un mot de passe ou trop volumineux.',
   'att.noImages':
@@ -403,6 +410,8 @@ const fr: Catalog = {
   'ks.title': 'L’index de la mémoire : vos fichiers et vos discussions',
   'ks.lead':
     'L’assistant peut retrouver des choses dans les fichiers texte de votre espace de travail (notes, Markdown, CSV, JSON, HTML), dans le texte des PDF joints et dans vos anciennes discussions, sans que vous disiez où elles sont. L’index où il cherche reste sur cet appareil et ne coûte rien : seul ce qu’une recherche trouve part au modèle qui répond, comme le reste de la discussion. Les fichiers de plus de {max} Mo sont laissés de côté.',
+  'ks.scans':
+    "Un PDF scanné n'a pas de texte : il n'est donc pas dans cette recherche. L'assistant lit ses pages en images dans le chat où vous l'avez joint.",
   'ks.on': 'Chercher dans mes fichiers et mes discussions',
   'ks.off':
     'Désactivé : l’assistant ne peut pas chercher dans vos fichiers et vos discussions, et l’index est supprimé de cet appareil. Activez-le pour le reconstruire.',

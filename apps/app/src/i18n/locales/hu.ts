@@ -126,8 +126,15 @@ const hu: Catalog = {
   'files.zipTooLarge':
     'A fájlok együtt nagyobbak, mint {mb} MB: ez túl sok egyetlen archívumhoz ebben a böngészőben. Töltse le őket egyenként.',
   'files.zipFailed': 'Az archívumot nem sikerült létrehozni.',
-  'pdf.scanned':
-    'Ez a PDF szkennelt: oldalak képeit tartalmazza szöveg nélkül, így nincs mit elolvasni. Szövegfelismerés itt nem érhető el.',
+  'pdf.scanSeen': 'Szkennelt · az asszisztens által látott oldalak: {shown} / {total}',
+  'pdf.scanNoImages':
+    'Szkennelt · ez a csevegőmodell nem olvas képeket, ezért az asszisztens nem látja',
+  'pdf.mixedSeen': 'Szkennelt oldalak, amelyeket az asszisztens képként lát: {shown} / {pages}',
+  'pdf.mixedNoImages': 'Szkennelt oldalak, amelyeket ez a csevegőmodell nem tud elolvasni: {pages}',
+  'pdf.scanReading': 'A(z) {name} szkennelt fájl olvasása: {page}. oldal / {total}',
+  'pdf.scanStop': 'Leállítás',
+  'pdf.scanUnreadable': 'Ez a PDF szkennelt, és egyik oldalát sem sikerült képként beolvasni.',
+  'pdf.scanStopped': 'Leállítva: a(z) {name} fájlból semmi sem lett csatolva.',
   'pdf.failed':
     'Ezt a PDF-et nem sikerült elolvasni. Lehet, hogy sérült, jelszóval védett vagy túl nagy.',
   'att.noImages':
@@ -396,6 +403,8 @@ const hu: Catalog = {
   'ks.title': 'A memória indexe: a fájljaid és a csevegéseid',
   'ks.lead':
     'Az asszisztens megtalálja, amit keresel, a munkaterületed szöveges fájljaiban (jegyzetek, Markdown, CSV, JSON, HTML), a csatolt PDF-ek szövegében és a korábbi csevegéseidben, akkor is, ha nem mondod meg, hol van. Az index, amelyben keres, csak ezen az eszközön van, és semmibe sem kerül: a válaszoló modellhez csak az jut el, amit a keresés talál, mint a beszélgetés többi része. A {max} MB-nál nagyobb fájlok kimaradnak.',
+  'ks.scans':
+    'A szkennelt PDF-ben nincs szöveg, ezért nem szerepel ebben a keresésben: az asszisztens képként olvassa az oldalait abban a csevegésben, amelyhez csatolta.',
   'ks.on': 'Keress a fájljaimban és a csevegéseimben',
   'ks.off':
     'Ki: az asszisztens nem kereshet a fájljaidban és a csevegéseidben, az index pedig törlődik erről az eszközről. Kapcsold be, és újra elkészül.',

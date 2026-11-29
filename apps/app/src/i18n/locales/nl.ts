@@ -124,8 +124,16 @@ const nl: Catalog = {
   'files.zipTooLarge':
     'De bestanden zijn samen groter dan {mb} MB: te veel voor één archief in deze browser. Download ze één voor één.',
   'files.zipFailed': 'Het archief kon niet worden gemaakt.',
-  'pdf.scanned':
-    'Deze pdf is een scan: afbeeldingen van pagina’s zonder tekst, dus er valt niets te lezen. Tekstherkenning is hier niet beschikbaar.',
+  'pdf.scanSeen': 'Scan · pagina’s die de assistent ziet: {shown} van {total}',
+  'pdf.scanNoImages':
+    'Scan · dit chatmodel kan geen afbeeldingen lezen, dus de assistent ziet hem niet',
+  'pdf.mixedSeen': 'Gescande pagina’s die de assistent als afbeeldingen ziet: {shown} van {pages}',
+  'pdf.mixedNoImages': 'Gescande pagina’s die dit chatmodel niet kan lezen: {pages}',
+  'pdf.scanReading': 'De scan {name} wordt gelezen: pagina {page} van {total}',
+  'pdf.scanStop': 'Stoppen',
+  'pdf.scanUnreadable':
+    'Deze pdf is een scan, en geen van de pagina’s kon als afbeelding worden gelezen.',
+  'pdf.scanStopped': 'Gestopt: er is niets van {name} bijgevoegd.',
   'pdf.failed':
     'Deze pdf kon niet worden gelezen. Hij is mogelijk beschadigd, beveiligd met een wachtwoord of te groot.',
   'att.noImages':
@@ -391,6 +399,8 @@ const nl: Catalog = {
   'ks.title': 'De index van het geheugen: je bestanden en chats',
   'ks.lead':
     'De assistent kan dingen vinden in de tekstbestanden van je werkruimte (notities, Markdown, CSV, JSON, HTML), in de tekst van bijgevoegde pdf’s en in je eerdere chats, zonder dat je zegt waar ze staan. De index waarin hij zoekt staat alleen op dit apparaat en kost niets: alleen wat een zoekopdracht vindt, gaat naar het model dat antwoordt, net als de rest van de chat. Bestanden groter dan {max} MB worden overgeslagen.',
+  'ks.scans':
+    'Een gescande pdf heeft geen tekst en zit dus niet in deze zoekfunctie: de assistent leest de pagina’s als afbeeldingen in de chat waarin u hem hebt bijgevoegd.',
   'ks.on': 'Zoek in mijn bestanden en chats',
   'ks.off':
     'Uit: de assistent kan niet in je bestanden en chats zoeken, en de index is van dit apparaat verwijderd. Zet het aan om hem opnieuw op te bouwen.',

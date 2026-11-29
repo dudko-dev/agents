@@ -124,8 +124,15 @@ const gn: Catalog = {
   'files.zipTooLarge':
     'Archivokuéra oñondive ohasa {mb} MB: hetaiterei peteĩ archivo ñembyatypyrãme ko kundahárape. Emboguejy peteĩteĩ.',
   'files.zipFailed': 'Ndaikatúi ojejapo archivo ñembyatypyre.',
-  'pdf.scanned':
-    'Ko PDF ha’e peteĩ escaneo: oguereko kuatiarogue ra’ãnga moñe’ẽrã’ỹre, upévare ndaipóri mba’eve oñemoñe’ẽ hag̃ua. Moñe’ẽrã jehechakuaa ndaipóri ko’ápe.',
+  'pdf.scanSeen': 'Ta’ãnga · kuatiarogue pytyvõhára ohecháva: {shown} {total}-gui',
+  'pdf.scanNoImages': 'Ta’ãnga · ko modelo ndolee ta’ãngakuéra, upéicha pytyvõhára ndohechái',
+  'pdf.mixedSeen': 'Kuatiarogue ta’ãngapyre pytyvõhára ohecháva ta’ãngaramo: {shown} {pages}-gui',
+  'pdf.mixedNoImages': 'Kuatiarogue ta’ãngapyre ko modelo ndaikatúiva olee: {pages}',
+  'pdf.scanReading': 'Oñemoñe’ẽ ta’ãnga {name}: kuatiarogue {page} {total}-gui',
+  'pdf.scanStop': 'Pyta',
+  'pdf.scanUnreadable':
+    'Ko PDF ha’e ta’ãnga, ha ni peteĩ kuatiarogue ndaikatúi oñemoñe’ẽ ta’ãngaramo.',
+  'pdf.scanStopped': 'Ojepyta: {name}-gui ndojeikeréi mba’eve.',
   'pdf.failed': 'Ndaikatúi oñemoñe’ẽ ko PDF. Ikatu oñembyai, oñemo’ã ñe’ẽñemíme térã tuichaiterei.',
   'att.noImages':
     'Ñemongeta modelo ndaikatúi omoñe’ẽ ta’ãnga. Eiporavo ambue modelo Ñembohekópe, térã emombe’u ta’ãnga ñe’ẽme.',
@@ -383,6 +390,8 @@ const gn: Catalog = {
   'ks.title': 'Mandu’a índice: nde marandurenda ha nde chat',
   'ks.lead':
     'Pytyvõhára ikatu otopa mba’e nde rembiapo renda marandurenda moñe’ẽrãme (jehaipy, Markdown, CSV, JSON, HTML), PDF remoirũva moñe’ẽrãme ha nde ñomongeta ymaguarépe, ndéve nde’íri ramo jepe moõpa oĩ. Índice ohekahápe oĩ ko mba’e’okápe añoite ha ndovaléi mba’eve: modelo ombohováivape ohópa umi jeheka otopáva añoite, ñomongeta hembyre ojoguáicha. Marandurenda {max} MB ohasáva ndoikéi.',
+  'ks.scans':
+    'PDF ta’ãngapyre ndorekói jehai, upéicha ndaipóri ko jeheka’ápe: pytyvõhára omoñe’ẽ ikuatiarogue ta’ãngaramo chat-pe remoingehápe.',
   'ks.on': 'Eheka che marandurendápe ha che ñomongetáme',
   'ks.off':
     'Mbogue: pytyvõhára ndaikatúi oheka nde marandurenda ha nde ñomongetáme, ha índice oñemboguéma ko mba’e’okágui. Emyandy ojejapo jey hag̃ua.',

@@ -126,8 +126,15 @@ const hr: Catalog = {
   'files.zipTooLarge':
     'Datoteke zajedno imaju više od {mb} MB: to je previše za jednu arhivu u ovom pregledniku. Preuzmite ih jednu po jednu.',
   'files.zipFailed': 'Arhivu nije bilo moguće izraditi.',
-  'pdf.scanned':
-    'Ovaj PDF je sken: sadrži slike stranica bez teksta pa se nema što pročitati. Prepoznavanje teksta ovdje nije dostupno.',
+  'pdf.scanSeen': 'Sken · stranice koje asistent vidi: {shown} od {total}',
+  'pdf.scanNoImages': 'Sken · ovaj model chata ne čita slike, pa ga asistent ne vidi',
+  'pdf.mixedSeen': 'Skenirane stranice koje asistent vidi kao slike: {shown} od {pages}',
+  'pdf.mixedNoImages': 'Skenirane stranice koje ovaj model chata ne može pročitati: {pages}',
+  'pdf.scanReading': 'Čita se sken {name}: stranica {page} od {total}',
+  'pdf.scanStop': 'Zaustavi',
+  'pdf.scanUnreadable':
+    'Ovaj PDF je sken i nijedna njegova stranica nije se mogla pročitati kao slika.',
+  'pdf.scanStopped': 'Zaustavljeno: ništa iz {name} nije priloženo.',
   'pdf.failed':
     'Ovaj PDF nije bilo moguće pročitati. Možda je oštećen, zaštićen lozinkom ili prevelik.',
   'att.noImages':
@@ -393,6 +400,8 @@ const hr: Catalog = {
   'ks.title': 'Indeks memorije: vaše datoteke i razgovori',
   'ks.lead':
     'Asistent može pronaći ono što tražite u tekstnim datotekama vašeg radnog prostora (bilješke, Markdown, CSV, JSON, HTML), u tekstu priloženih PDF-ova i u vašim prijašnjim razgovorima, i kad ne kažete gdje je. Indeks koji pretražuje nalazi se samo na ovom uređaju i ništa ne stoji: modelu koji odgovara ide samo ono što je pretraga pronašla, kao i ostatak razgovora. Datoteke veće od {max} MB se izostavljaju.',
+  'ks.scans':
+    'Skenirani PDF nema teksta, pa nije u ovom pretraživanju: asistent čita njegove stranice kao slike u chatu u koji ste ga priložili.',
   'ks.on': 'Pretražuj moje datoteke i razgovore',
   'ks.off':
     'Isključeno: asistent ne može pretraživati vaše datoteke i razgovore, a indeks je izbrisan s ovog uređaja. Uključite da se ponovno izgradi.',

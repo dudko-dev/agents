@@ -128,8 +128,16 @@ const de: Catalog = {
   'files.zipTooLarge':
     'Die Dateien sind zusammen größer als {mb} MB: zu viel für ein Archiv in diesem Browser. Laden Sie sie einzeln herunter.',
   'files.zipFailed': 'Das Archiv konnte nicht erstellt werden.',
-  'pdf.scanned':
-    'Dieses PDF ist ein Scan: Es enthält Bilder von Seiten ohne Text, daher gibt es nichts zu lesen. Texterkennung ist hier nicht verfügbar.',
+  'pdf.scanSeen': 'Scan · Seiten, die der Assistent sieht: {shown} von {total}',
+  'pdf.scanNoImages':
+    'Scan · dieses Chatmodell kann keine Bilder lesen, der Assistent sieht ihn also nicht',
+  'pdf.mixedSeen': 'Gescannte Seiten, die der Assistent als Bilder sieht: {shown} von {pages}',
+  'pdf.mixedNoImages': 'Gescannte Seiten, die dieses Chatmodell nicht lesen kann: {pages}',
+  'pdf.scanReading': 'Der Scan {name} wird gelesen: Seite {page} von {total}',
+  'pdf.scanStop': 'Stopp',
+  'pdf.scanUnreadable':
+    'Dieses PDF ist ein Scan, und keine seiner Seiten konnte als Bild gelesen werden.',
+  'pdf.scanStopped': 'Gestoppt: Von {name} wurde nichts angehängt.',
   'pdf.failed':
     'Dieses PDF konnte nicht gelesen werden. Es ist möglicherweise beschädigt, passwortgeschützt oder zu groß.',
   'att.noImages':
@@ -400,6 +408,8 @@ const de: Catalog = {
   'ks.title': 'Der Index des Gedächtnisses: deine Dateien und Chats',
   'ks.lead':
     'Der Assistent findet Dinge in den Textdateien deines Arbeitsbereichs (Notizen, Markdown, CSV, JSON, HTML), im Text angehängter PDFs und in deinen früheren Chats, ohne dass du sagen musst, wo sie sind. Der Index, den er durchsucht, liegt nur auf diesem Gerät und kostet nichts: Nur was eine Suche findet, geht an das Modell, das antwortet, wie der Rest des Chats. Dateien über {max} MB bleiben außen vor.',
+  'ks.scans':
+    'Ein gescanntes PDF hat keinen Text und ist daher nicht in dieser Suche: Der Assistent liest seine Seiten als Bilder in dem Chat, an den Sie es angehängt haben.',
   'ks.on': 'Meine Dateien und Chats durchsuchen',
   'ks.off':
     'Aus: Der Assistent kann deine Dateien und Chats nicht durchsuchen, und der Index ist von diesem Gerät gelöscht. Schalte es ein, um ihn neu aufzubauen.',

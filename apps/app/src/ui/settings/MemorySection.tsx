@@ -281,6 +281,7 @@ const LocalSearch = ({
         {t('ks.title')}
       </h2>
       <p className="muted">{t('ks.lead', { max: KNOWLEDGE_LIMITS.maxFileBytes / 1024 / 1024 })}</p>
+      <p className="muted">{t('ks.scans')}</p>
       <div className="fields">
         <div className="across__row">
           <span className="across__name">{t('ks.on')}</span>

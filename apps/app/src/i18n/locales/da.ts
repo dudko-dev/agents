@@ -121,8 +121,16 @@ const da: Catalog = {
   'files.zipTooLarge':
     'Filerne fylder tilsammen mere end {mb} MB: det er for meget til ét arkiv i denne browser. Hent dem én ad gangen.',
   'files.zipFailed': 'Arkivet kunne ikke oprettes.',
-  'pdf.scanned':
-    'Denne PDF er en scanning: billeder af sider uden tekst, så der er intet at læse. Tekstgenkendelse er ikke tilgængelig her.',
+  'pdf.scanSeen': 'Scanning · sider, assistenten ser: {shown} af {total}',
+  'pdf.scanNoImages':
+    'Scanning · denne chatmodel kan ikke læse billeder, så assistenten kan ikke se den',
+  'pdf.mixedSeen': 'Scannede sider, assistenten ser som billeder: {shown} af {pages}',
+  'pdf.mixedNoImages': 'Scannede sider, denne chatmodel ikke kan læse: {pages}',
+  'pdf.scanReading': 'Læser scanningen {name}: side {page} af {total}',
+  'pdf.scanStop': 'Stop',
+  'pdf.scanUnreadable':
+    'Denne PDF er en scanning, og ingen af dens sider kunne læses som et billede.',
+  'pdf.scanStopped': 'Stoppet: intet af {name} blev vedhæftet.',
   'pdf.failed':
     'Denne PDF kunne ikke læses. Den kan være beskadiget, beskyttet med adgangskode eller for stor.',
   'att.noImages':
@@ -380,6 +388,8 @@ const da: Catalog = {
   'ks.title': 'Hukommelsens indeks: dine filer og chats',
   'ks.lead':
     'Assistenten kan finde ting i tekstfilerne i dit arbejdsområde (noter, Markdown, CSV, JSON, HTML), i teksten fra vedhæftede PDF’er og i dine tidligere chats, uden at du siger, hvor de er. Indekset, den søger i, ligger kun på denne enhed og koster intet: kun det, en søgning finder, sendes til den model, der svarer, ligesom resten af chatten. Filer over {max} MB udelades.',
+  'ks.scans':
+    'En scannet PDF har ingen tekst, så den er ikke med i denne søgning: assistenten læser dens sider som billeder i den chat, du vedhæftede den i.',
   'ks.on': 'Søg i mine filer og chats',
   'ks.off':
     'Fra: assistenten kan ikke søge i dine filer og chats, og indekset er slettet fra denne enhed. Slå det til for at bygge det igen.',
