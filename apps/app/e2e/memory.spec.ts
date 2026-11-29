@@ -15,7 +15,8 @@ import { expect, test } from './test.ts'
 
 /**
  * The assistant's memory of the person, end to end over the BUILT app: the real agent saving and
- * forgetting facts with its two tools (through the consent card of "Ask before changes"), the
+ * forgetting facts with its two tools (no consent card, even under "Ask before changes": the fact
+ * stays on the device and the card in the answer has Undo), the
  * card in the answer with Undo, the facts in the instruction of the next chat, Settings → Memory,
  * off, another tab, a backup, phones. Only the model is scripted - and its script is what a
  * person would ask. Neutral test data: no real person's facts.
@@ -85,13 +86,14 @@ const addFact = async (page: Page, text: string) => {
 /** The calls of the run that starts now, from `from` on. */
 const stages = (calls: GeminiCall[], from: number) => calls.slice(from)
 
-/** Save "I'm vegetarian" through the chat: the consent card, then the memory card. */
+/**
+ * Save "I'm vegetarian" through the chat: no consent card under the default "Ask before changes"
+ * (the owner's choice: it is local) - the answer comes with the memory card, and Undo is there.
+ */
 const rememberVegetarian = async (page: Page) => {
   await send(page, "remember that I'm vegetarian")
-  await expect(consent(page)).toContainText('remember_fact')
-  await expect(consent(page)).toContainText("I'm vegetarian")
-  await consent(page).getByRole('button', { name: 'Allow once' }).click()
   await expect(answer(page)).toHaveText('Done.')
+  await expect(consent(page)).toHaveCount(0)
 }
 
 test('"remember that I\'m vegetarian": saved, shown in the answer with Undo, and a new chat\'s instruction carries it as data', async ({
@@ -155,12 +157,11 @@ test('Undo takes a save back - also after a reload; "forget" by the agent is a c
   await expect(facts(page)).toHaveText(["I'm vegetarian"])
   await backToChat(page)
 
-  // "forget that…": the agent's forget_fact (asked first), a card that says it, Undo.
+  // "forget that…": the agent's forget_fact (no card before it either), a card that says it, Undo.
   await page.getByRole('button', { name: 'New chat' }).click()
   await send(page, 'forget that I am vegetarian')
-  await expect(consent(page)).toContainText('forget_fact')
-  await consent(page).getByRole('button', { name: 'Allow once' }).click()
   await expect(answer(page)).toHaveText('Done.')
+  await expect(consent(page)).toHaveCount(0)
   const forgotten = cards(page).last()
   await expect(forgotten).toHaveAttribute('data-memory', 'forgotten')
   await expect(forgotten.locator('.awr-memory__label')).toHaveText('Forgotten')

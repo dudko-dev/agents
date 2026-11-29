@@ -58,12 +58,14 @@ its own.
 - **Consent as the core does it.** `toolApproval` defaults to `ask-writes`: `run_js` is a write
   for consent, so it asks (the card shows the code), and so do `fs_write`, `fs_delete` and every
   MCP tool; `run_sql` / `sql_tables` are read-only (one in-memory database per run, nothing
-  outside it). Three tools run WITHOUT a card, by the core's `toolApproval.rules`
+  outside it). Five tools run WITHOUT a card, by the core's `toolApproval.rules`
   (`src/agent/consent.ts`, exact names, `'allow'`): `generate_image` (a new file in `/media`,
-  never over an existing one, at most 4 a run, only with an image model the person picked), and
+  never over an existing one, at most 4 a run, only with an image model the person picked),
   `pdf_to_markdown` / `vectorize_image` (a file derived from one of the workspace) - but when
   what those two would write is already there, they ask through the run's gate as `fs_write` of
-  that path (`replaceConsent` in `tools/docs/tools.ts`), before any work. A rule wins over the
+  that path (`replaceConsent` in `tools/docs/tools.ts`), before any work -, and the memory's
+  `remember_fact` / `forget_fact` (a fact about the person in the app's store on this device, the
+  owner's choice: checked by `checkFact`, shown as a card in the answer with Undo). A rule wins over the
   mode, so `generate_image` is not asked under "Ask always" and runs under "Read only" too (the
   core has no per-mode rule: a proposal). Do not weaken the default, and do not add a name or a
   glob to the rules: `tests/consent.test.ts` pins the list and that `run_js` / `fs_write` /
@@ -129,7 +131,8 @@ its own.
   readwrite transaction that reads, checks and writes - two tabs cannot both take the last place;
   posts the `memory` host notice; `onversionchange` like `models-db`; page memory without
   IndexedDB; frozen: refuses), `tools` (`remember_fact` - with `replaces` -, `forget_fact` by text;
-  WRITES for consent, never in `CONSENT_RULES`), `cards` (`memoryEventOf` reads a call's result
+  writes, not read-only, run without a consent card by name in `CONSENT_RULES` - the card in the
+  answer with Undo is the person's check), `cards` (`memoryEventOf` reads a call's result
   back field by field, `undoStateOf` from the store, so a card holds after a reload; `undoMemory`).
   The core's `learning` was not used: a lesson is a skill picked by description and framed as the
   agent's own experience; a fact is always relevant and the person's. The instruction takes the

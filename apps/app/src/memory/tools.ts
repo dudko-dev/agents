@@ -14,11 +14,11 @@ import type { FactResult, FactsStore } from './store.ts'
 
 /**
  * The assistant's two memory tools, on the app's store (`store.ts`): `remember_fact` (a new fact,
- * or a changed one with `replaces`) and `forget_fact`. Both are WRITES for consent - not in
- * `CONSENT_RULES`, so under "Ask before changes" the person sees the fact and says yes first, as
- * for any write. Every save is checked by `checkFact` (no credential, no card number, the caps, a
- * fact kept twice); what the tools answer is what the chat's card shows (`cards.ts`): the fact's
- * id and text. Mounted only with memory on, never for a helper (`ask_model`).
+ * or a changed one with `replaces`) and `forget_fact`. Both are writes (not read-only), and both
+ * run without a consent card (`CONSENT_RULES`): the fact stays on this device, and the card in the
+ * answer shows it with Undo. Every save is checked by `checkFact` (no credential, no card number,
+ * the caps, a fact kept twice); what the tools answer is what the chat's card shows (`cards.ts`):
+ * the fact's id and text. Mounted only with memory on, never for a helper (`ask_model`).
  */
 
 /** What a tool call answered, as the card reads it back (`cards.ts`). */

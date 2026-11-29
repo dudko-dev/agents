@@ -407,12 +407,12 @@ describe('the two tools', () => {
       ['Prefers metric units'],
     )
   })
-  test('both are writes for consent: not read-only, and not among the rules that skip the card', () => {
+  test('both are writes (not read-only) that run without a card: allowed by name, the card in the answer is the check', () => {
     const tools = createMemoryTools(new FactsStore())
     for (const name of [REMEMBER_TOOL, FORGET_TOOL]) {
       assert.ok(tools[name], name)
       assert.notEqual((tools[name] as { readOnly?: boolean }).readOnly, true, name)
-      assert.equal(name in CONSENT_RULES, false, name)
+      assert.equal(CONSENT_RULES[name], 'allow', name)
     }
   })
 })

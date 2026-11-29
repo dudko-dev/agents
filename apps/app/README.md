@@ -174,9 +174,9 @@ newest first, each with Edit and Delete -, "Add a fact about you", and "Forget e
   of text about you, and cannot close the block it is in. The instruction of a chat does not
   change while the assistant answers: a fact saved during an answer is in the next one.
 - **The assistant saves and forgets** with two tools, `remember_fact` (a new fact, or a changed one
-  with `replaces`) and `forget_fact` (by the fact's text). Both change something, so under "Ask
-  before changes" (the default) you are asked first - the card shows the fact. Every save, change
-  and forget is a card in the answer with **Undo**; Undo still works after a reload, and a card
+  with `replaces`) and `forget_fact` (by the fact's text). They run without a consent card, in
+  every mode: the facts stay on this device, and every save, change and forget is a card in the
+  answer with **Undo**; Undo still works after a reload, and a card
   says "Undone" once it was.
 - **Never kept**: anything that looks like a password, a key or a token (the core's credential
   scan, the same as its notebook's) or a payment card number (13-19 digits that pass the Luhn
