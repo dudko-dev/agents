@@ -9,7 +9,12 @@ import {
   connectMcpHttp,
   finishMcpOAuth,
   type ConnectedMcp,
+  type McpElicitationOptions,
+  type McpElicitationResult,
 } from '@dudko.dev/agent-web/mcp'
+// The React package's queue of a server's questions (pure: no React, no SDK) - the one its own
+// hooks hand the core as `onElicitation`, for a host that connects by itself.
+import { createElicitationQueue, type PendingElicitation } from '@dudko.dev/agent-web-react/mcp'
 import { STORAGE, mcpHeadersRef, onOtherTabChange } from '../storage.ts'
 import { connectProblem, createServerFetch, newTrace, type FetchTrace } from './fetch.ts'
 import { clearPending, takeOAuthReturn, writePending, type OAuthReturn } from './oauth-return.ts'
@@ -44,6 +49,11 @@ export interface McpServerView {
 
 export interface McpSnapshot {
   servers: McpServerView[]
+  /**
+   * Questions a server asks the PERSON during a tool call (MCP elicitation), oldest first: the
+   * server's text only, never an answer. The chat shows them; `answerElicitation` answers.
+   */
+  elicitations: PendingElicitation[]
   /** The tools of every connected server, for the agent's config. */
   tools: AgentToolSet
   /** Changes when `tools` does: what the agent is rebuilt on. */
@@ -52,12 +62,27 @@ export interface McpSnapshot {
 
 interface Live {
   epoch: number
+  /** The name it was connected under: what its questions name as their server. */
+  server?: string
   connection?: ConnectedMcp
   provider?: BrowserOAuthProvider
   tools?: AgentToolSet
 }
 
 const CLIENT_NAME = 'agent.dudko.dev/app'
+
+/**
+ * MCP elicitation, on for every server (no switch): a server may ask the person a question in the
+ * middle of a tool call, as a FORM shown in the chat. The person answers, declines or cancels -
+ * the answer goes to that server only, never to the model, an event, a log or a saved chat (the
+ * core's rules; the queue holds no answer). Without it such a tool call simply fails, so asking
+ * adds a choice for the person and takes none away. Forms only: URL mode (a page the server
+ * names, opened from the chat) is not declared - the app opens no page a server picks. The
+ * core's defaults otherwise: 5 minutes a question, 5 a tool call, 20 a run, none from a helper.
+ */
+export const MCP_ELICITATION: Readonly<McpElicitationOptions> = Object.freeze({
+  // No `url` key: the core's default, forms only (pinned by tests/mcp.test.ts).
+})
 
 /**
  * The person's MCP servers, live: the one owner of the list (`records.ts` stores it), of each
@@ -78,6 +103,7 @@ export class McpManager {
   private readonly listeners = new Set<() => void>()
   private readonly vault = new IndexedDBVault({ dbName: STORAGE.core })
   private version = 0
+  private readonly questions = createElicitationQueue({ onChange: () => this.publish() })
   private snapshot: McpSnapshot
   private started: Promise<void> | undefined
 
@@ -93,6 +119,13 @@ export class McpManager {
 
   getSnapshot = (): McpSnapshot => this.snapshot
 
+  /**
+   * The person's answer to a server's question, straight to the core (and on to that server):
+   * not kept here, not published. False when the question is no longer waiting.
+   */
+  answerElicitation = (id: string, result: McpElicitationResult): boolean =>
+    this.questions.answer(id, result)
+
   private build(): McpSnapshot {
     const tools: AgentToolSet = {}
     for (const record of this.records) {
@@ -104,6 +137,7 @@ export class McpManager {
         record,
         ...(this.views.get(record.id) ?? { status: 'off' as const, tools: [] }),
       })),
+      elicitations: this.questions.pending(),
       tools,
       version: this.version,
     }
@@ -245,8 +279,11 @@ export class McpManager {
   }
 
   private async close(id: string): Promise<void> {
+    // A question of this server that still waits is cancelled: nobody can answer it any more.
     const l = this.live.get(id)
     if (!l) return
+    const server = l.server
+    if (server) this.questions.cancel((q) => q.server === server)
     l.epoch += 1
     const open = l.connection
     const had = Boolean(l.tools)
@@ -286,10 +323,20 @@ export class McpManager {
             ...(provider ? { authProvider: provider } : {}),
             fetch: createServerFetch(record.url, record.auth, trace),
             connectTimeoutMs: MCP_LIMITS.connectTimeoutMs,
+            // Its skills only when the person turned them on for this server. The extension is
+            // written against 2026-07-28: only then is that revision offered (`'auto'`: the
+            // server's answer decides, a 2025 server still works). Off: the wire as it always was.
+            ...(record.skills ? { skills: true, protocol: 'auto' as const } : {}),
           },
         },
-        // Nothing of a connection is logged: an address may carry what a person pasted into it.
-        { clientName: CLIENT_NAME, onLog: () => {} },
+        {
+          clientName: CLIENT_NAME,
+          // Nothing of a connection is logged: an address may carry what a person pasted into it.
+          onLog: () => {},
+          // A server's questions to the person (forms only): `MCP_ELICITATION`.
+          onElicitation: this.questions.handler,
+          elicitation: { ...MCP_ELICITATION },
+        },
       )
       if (!current()) {
         await connection.close().catch(() => {})
@@ -307,6 +354,7 @@ export class McpManager {
         )
       }
       l.connection = connection
+      l.server = record.name
       l.tools = this.watch(connection.tools, id)
       this.views.set(id, {
         status: 'connected',
@@ -423,6 +471,18 @@ export class McpManager {
     if (enabled) return this.connect(id)
     await this.close(id)
     this.setView(id, { status: 'off', tools: [] })
+  }
+
+  /**
+   * The server's skills on or off (Settings → MCP servers): kept in its record, and the server
+   * connected again when it is on - the extension is asked for in the handshake.
+   */
+  async setSkills(id: string, skills: boolean): Promise<void> {
+    this.sync()
+    this.records = this.records.map((r) => (r.id === id ? { ...r, skills } : r))
+    writeRecords(this.records)
+    this.publish()
+    if (this.records.find((r) => r.id === id)?.enabled) await this.connect(id)
   }
 
   /** Forget a server: its connection, its header values and its sign-in, all of it. */
