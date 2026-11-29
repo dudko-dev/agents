@@ -587,6 +587,204 @@ test('tabs: two tabs saving one chat, in both orders - one transaction each, and
   }
 })
 
+// ── a turn saved late, by a tab the browser froze ────────────────────────────────────────────
+// The owner's sequence (one chat in two tabs, iOS freezing the one out of sight): A runs T1 and
+// gives the session back (the core's `track.end`, BEFORE `run()` resolves), and the browser
+// freezes A before its save starts. B only followed T1 (`remote`: B never saves it); B's own T2
+// takes the free session - the agent's memory has T1 - and B saves `[…, T2]` over a record that
+// has no T1 yet. A wakes and saves T1 onto that newer record: T1 keeps its place, before T2.
+
+/** A run of one turn as the core emits it, folded at the hook's clock (`at`). */
+const turn = (goal: string, answer: string, runId: string, at: number): AgentAction[] => [
+  { type: 'event', event: { type: 'run.start', goal, runId }, at },
+  { type: 'event', event: { type: 'final.text-delta', delta: answer }, at: at + 1 },
+  { type: 'event', event: { type: 'final', text: answer }, at: at + 2 },
+]
+const relayed = (actions: AgentAction[]): AgentAction[] =>
+  actions.map((a) => ({ ...a, remote: true }) as AgentAction)
+const tabView = (loaded: AgentUiState['messages'], ...runs: AgentAction[][]) =>
+  runs
+    .flat()
+    .reduce(
+      (s, a) => agentStateReducer(s, a),
+      agentStateReducer(createInitialAgentState(), { type: 'load', messages: loaded }),
+    )
+const chatOf = (state: AgentUiState, updatedAt: number) => ({
+  id: 'c',
+  title: 'hello',
+  createdAt: 1,
+  updatedAt,
+  messages: state.messages,
+})
+const contents = (record: { messages: { content: string }[] } | undefined) =>
+  record?.messages.map((m) => m.content)
+
+test('tabs: a turn a frozen tab saves late keeps its place - before the turn another tab ran after it and saved first', async () => {
+  for (const followed of [true, false]) {
+    const db = freshDb()
+    const stores = {
+      A: inTab('A', () => new ChatHistoryStore({ dbName: db })),
+      B: inTab('B', () => new ChatHistoryStore({ dbName: db })),
+    }
+    // The chat as both tabs have it: A saved its first turn, B opened it.
+    const first = await inTab('A', () =>
+      saveChat(
+        stores.A,
+        {
+          id: 'c',
+          title: 'hello',
+          createdAt: 1,
+          updatedAt: 50,
+          messages: [msg('msg-0', 'user', 'hello'), msg('msg-1', 'assistant', 'Hi.')],
+        },
+        undefined,
+      ),
+    )
+    const opened = (await inTab('B', () => stores.B.get('c')))!
+    const baseA = { known: new Set(first.record.messages), updatedAt: first.record.updatedAt }
+    const baseB = { known: new Set(opened.messages), updatedAt: opened.updatedAt }
+    // A's T1 (at 100), followed by B as relayed - or not at all (B's watch had not caught up).
+    const t1 = turn('first job', 'First.', 'r1', 100)
+    const a = tabView(first.record.messages, t1)
+    // B's T2 ran once T1 had given the session back (at 200).
+    const b = tabView(
+      opened.messages,
+      ...(followed ? [relayed(t1)] : []),
+      turn('second job', 'Second.', 'r2', 200),
+    )
+    // A is frozen: its save waits until it wakes.
+    let wake!: () => void
+    const woken = new Promise<void>((resolve) => (wake = resolve))
+    const savedByA = woken.then(() => inTab('A', () => saveChat(stores.A, chatOf(a, 400), baseA)))
+    const savedByB = await inTab('B', () => saveChat(stores.B, chatOf(b, 300), baseB))
+    assert.equal(savedByB.merged, false, 'nothing newer than what B read: its own turn, saved')
+    assert.deepEqual(
+      contents(await stores.B.get('c')),
+      ['hello', 'Hi.', 'second job', 'Second.'],
+      'B never saves the turn it only followed',
+    )
+    wake()
+    const late = await savedByA
+    assert.equal(late.merged, true, `followed ${followed}: A merged onto B's newer record`)
+    const saved = await stores.B.get('c')
+    assert.deepEqual(
+      contents(saved),
+      ['hello', 'Hi.', 'first job', 'First.', 'second job', 'Second.'],
+      `followed ${followed}: the turns in the order they ran`,
+    )
+    assert.equal(new Set(saved?.messages.map((m) => m.id)).size, 6, 'ids still unique')
+    assert.equal(
+      saved?.messages.some((m) => m.remote),
+      false,
+    )
+    assert.deepEqual(contents(late.record), contents(saved), 'what A shows next')
+  }
+})
+
+test('tabs: a turn saved late goes by when its turn began - A’s next turn, after B’s, stays after it', () => {
+  const read = [msg('msg-0', 'user', 'hello'), msg('msg-1', 'assistant', 'Hi.')]
+  // A ran T1 (100), then - B's T2 having taken the session in between (200) - T3 (300), and
+  // saved both late. B's record has T2 only.
+  const a = tabView(
+    read,
+    turn('first job', 'First.', 'r1', 100),
+    turn('third job', 'Third.', 'r3', 300),
+  )
+  const b = tabView(read, turn('second job', 'Second.', 'r2', 200))
+  const stored = { ...chatOf(b, 250), messages: [...read, ...b.messages.slice(2)] }
+  const { record, merged } = mergeChatRecord(chatOf(a, 400), stored, {
+    known: new Set(read),
+    updatedAt: 60,
+  })
+  assert.equal(merged, true)
+  assert.deepEqual(contents(record), [
+    'hello',
+    'Hi.',
+    'first job',
+    'First.',
+    'second job',
+    'Second.',
+    'third job',
+    'Third.',
+  ])
+})
+
+test('tabs: the run’s start time is on both messages of its turn (the hook’s clock) - none without one', () => {
+  const s = tabView([], turn('a goal', 'An answer.', 'r1', 100))
+  assert.deepEqual(
+    s.messages.map((m) => [m.role, m.startedAt, m.pending]),
+    [
+      ['user', 100, false],
+      ['assistant', 100, false],
+    ],
+  )
+  // Folded without timestamps (a host's own reducer use): no time, as before.
+  const untimed = agentStateReducer(createInitialAgentState(), {
+    type: 'event',
+    event: { type: 'run.start', goal: 'a goal', runId: 'r1' },
+  }).messages
+  assert.equal(untimed.length, 2)
+  assert.equal(
+    untimed.some((m) => 'startedAt' in m),
+    false,
+  )
+})
+
+test('tabs: placed by turn only where it can tell - a stored message without a time is never passed, nor is one of the same time', () => {
+  const base = { known: new Set<AgentUiState['messages'][number]>(), updatedAt: 10 }
+  const mine = [
+    msg('m-1', 'user', 'mine', { startedAt: 100 }),
+    msg('m-2', 'assistant', 'Mine.', { startedAt: 100 }),
+  ]
+  const merge = (stored: ReturnType<typeof msg>[], own = mine) =>
+    contents(
+      mergeChatRecord(
+        { id: 'c', title: 't', createdAt: 1, updatedAt: 30, messages: own },
+        { id: 'c', title: 't', createdAt: 1, updatedAt: 20, messages: stored },
+        base,
+      ).record,
+    )
+  const later = [
+    msg('msg-0', 'user', 'later', { startedAt: 200 }),
+    msg('msg-1', 'assistant', 'Later.', { startedAt: 200 }),
+  ]
+  assert.deepEqual(merge(later), ['mine', 'Mine.', 'later', 'Later.'], 'a later turn: before it')
+  // A chat saved before turns had a time: merged as it always was - this tab's own after it.
+  const old = [msg('msg-0', 'user', 'old'), msg('msg-1', 'assistant', 'Old.')]
+  assert.deepEqual(merge(old), ['old', 'Old.', 'mine', 'Mine.'])
+  // ...and a later turn saved after it: before that turn, never before the old ones.
+  assert.deepEqual(merge([...old, ...later]), ['old', 'Old.', 'mine', 'Mine.', 'later', 'Later.'])
+  // A message without a time in the middle (a turn that failed before its run began): never
+  // passed, even with a later turn after it.
+  const early = msg('msg-2', 'user', 'early', { startedAt: 50 })
+  const untimed = msg('msg-3', 'assistant', 'refused')
+  assert.deepEqual(merge([early, untimed, ...later]), [
+    'early',
+    'refused',
+    'mine',
+    'Mine.',
+    'later',
+    'Later.',
+  ])
+  // The same time: the stored one first (as before).
+  const same = later.map((m) => ({ ...m, startedAt: 100 }))
+  assert.deepEqual(merge(same), ['later', 'Later.', 'mine', 'Mine.'])
+  // A message of this tab's without a time goes after everything stored, and so does every one
+  // of its own after it.
+  assert.deepEqual(merge(later, [mine[0], msg('m-3', 'assistant', 'no time'), mine[1]]), [
+    'mine',
+    'later',
+    'Later.',
+    'no time',
+    'Mine.',
+  ])
+  // What is not a finite number is no time (a record from elsewhere): never passed.
+  for (const bad of ['300', Number.NaN, Number.POSITIVE_INFINITY, null]) {
+    const odd = later.map((m) => ({ ...m, startedAt: bad as never }))
+    assert.deepEqual(merge(odd), ['later', 'Later.', 'mine', 'Mine.'], `startedAt ${String(bad)}`)
+  }
+})
+
 test('tabs: a goal waiting for the session shows as queued; a stop of that wait clears only the wait', () => {
   // This tab follows another tab's run, a consent request of it pending here.
   let s = agentStateReducer(createInitialAgentState(), {
