@@ -110,6 +110,7 @@ const de: Catalog = {
   'chat.provider': 'Anbieter',
   'chat.auto': 'Auto',
   'chat.autoAcross': 'Auto über alle Anbieter',
+  'chat.autoAcrossShort': 'Auto · alle',
   'chat.allModels': 'Alle Modelle…',
   'files.add': 'Dateien hinzufügen',
   'files.downloadAll': 'Alle herunterladen (.zip)',
@@ -488,6 +489,10 @@ const de: Catalog = {
   'mcp.skillsFor': 'Skills des Servers {name}',
   'mcp.skillsNote':
     'Experimentell. Die Skills des Servers werden dem Assistenten angeboten, und bevor der Text eines Skills ihn erreicht, werden Sie im Chat gefragt. Beim Einschalten wird neu verbunden, mit dem neueren Protokoll (2026-07-28), wo der Server es hat.',
+  'mcp.apps': 'Apps dieses Servers',
+  'mcp.appsFor': 'Apps des Servers {name}',
+  'mcp.appsNote':
+    'Die eigene Oberfläche eines Werkzeugs, im Chat in einem abgeschotteten Rahmen auf einer anderen Website angezeigt (agent-demo-apps.dudko.workers.dev): Sie kann diesen Chat, Ihre Schlüssel und Ihre Dateien nicht lesen. Jedes Werkzeug, das sie ausführen will, wird zuerst Ihnen vorgelegt. Standardmäßig aus.',
   'mcp.questionsNote':
     'Während eines Werkzeugaufrufs kann ein Server Sie bitten, ein Formular auszufüllen. Ihre Antwort geht nur an diesen Server: nie an den Assistenten, und sie wird nicht gespeichert.',
   'mcp.err.url':
@@ -600,6 +605,55 @@ const de: Catalog = {
     'Anweisungen vom Server „{server}“, nicht von Ihnen. Sie erreichen den Assistenten nur, wenn Sie es erlauben, und Sie werden erneut gefragt, wenn der Server sie ändert. Sie können die Regeln und Freigaben des Assistenten nicht ändern.',
   'awr.skillAlways': 'Immer für diesen Server',
   'awr.skillDeclined': 'die Person hat den Skill abgelehnt',
+  'awr.appFrom': 'App vom Server „{server}“',
+  'awr.appSandboxed': 'in einer Sandbox',
+  'awr.appSandboxedOrigin': 'in einer Sandbox mit eigenem Ursprung',
+  'awr.appSandboxOrigin':
+    'Läuft auf einem eigenen Ursprung, {origin}: Ihr Speicher ist ihr eigener, nie der dieser Seite.',
+  'awr.appSandboxFallback':
+    'Nicht auf einem eigenen Ursprung ({reason}), daher kann sie in dieser App nicht laufen.',
+  'awr.appReason.config': 'die Sandbox-Adresse ist nicht verwendbar',
+  'awr.appReason.origins': 'sie gibt zu viele Ursprünge an',
+  'awr.appReason.noAnswer': 'die Sandbox-Seite hat nicht geantwortet',
+  'awr.appSandboxBroken':
+    'Die App hat ihren Rahmen neu geladen und wurde deshalb gestoppt. Laden Sie sie neu, um neu zu beginnen.',
+  'awr.appWaiting': 'wartet auf Sie',
+  'awr.appTag': 'App',
+  'awr.appsCount': 'Apps: {count}',
+  'awr.appLoading': 'App wird geladen…',
+  'awr.appFailed': 'Die App konnte nicht angezeigt werden: {reason}',
+  'awr.appUnavailable':
+    'Der Server „{server}“ ist nicht verbunden, daher kann seine App nicht angezeigt werden.',
+  'awr.appHidden': 'ausgeblendet',
+  'awr.appShow': 'Anzeigen',
+  'awr.appMenu': 'App-Menü',
+  'awr.appReload': 'App neu laden',
+  'awr.appOpenPanel': 'Im Seitenbereich öffnen',
+  'awr.appHide': 'App ausblenden',
+  'awr.appServedBy':
+    'Bereitgestellt von {server} als {uri}. Sie kann diesen Chat, Ihre Schlüssel und Ihre Dateien nicht lesen.',
+  'awr.appInPanel': 'im Seitenbereich geöffnet',
+  'awr.appBringBack': 'Zurückholen',
+  'awr.appClosePanel': 'Seitenbereich schließen',
+  'awr.appPanelNote':
+    'Inhalt vom Server „{server}“. Er kann diesen Chat, Ihre Schlüssel und Ihre Dateien nicht lesen.',
+  'awr.appFrameName': 'App vom Server {server}',
+  'awr.appRan': 'Die App hat {names} ausgeführt',
+  'awr.appRefused': 'abgelehnt',
+  'awr.approvalLeadApp': 'Die App „{server}“ möchte ausführen:',
+  'awr.approvalFromAppRead':
+    'Angefragt von der App, nicht vom Assistenten. Dieses Werkzeug liest nur Daten auf dem Server „{server}“.',
+  'awr.approvalFromAppWrite':
+    'Angefragt von der App, nicht vom Assistenten. Dieses Werkzeug ändert Daten auf dem Server „{server}“.',
+  'awr.appLinkLead': 'Die App „{server}“ möchte einen Link öffnen. Öffnen?',
+  'awr.appLinkNote':
+    'Öffnet sich in einem neuen Tab, außerhalb dieses Chats. Prüfen Sie den Namen der Website, bevor Sie fortfahren.',
+  'awr.appLinkOpen': 'Öffnen',
+  'awr.appMessageLead': 'Die App „{server}“ möchte eine Nachricht in Ihr Eingabefeld setzen',
+  'awr.appMessageNote':
+    'Nichts wird gesendet, bevor Sie es selbst senden, und Sie können sie vorher ändern. Es ist der Text der App, nicht Ihrer.',
+  'awr.appMessageAccept': 'In das Eingabefeld setzen',
+  'awr.appMessageDiscard': 'Verwerfen',
   'awr.model': 'Modell',
   'awr.toolConsent': 'Erlaubnis für Werkzeuge',
   'awr.mode.autopilot': 'Auto',

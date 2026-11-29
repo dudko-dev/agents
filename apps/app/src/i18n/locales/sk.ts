@@ -112,6 +112,7 @@ const sk: Catalog = {
   'chat.provider': 'Poskytovateľ',
   'chat.auto': 'Automaticky',
   'chat.autoAcross': 'Automaticky naprieč poskytovateľmi',
+  'chat.autoAcrossShort': 'Automaticky · všetci',
   'chat.allModels': 'Všetky modely…',
   'files.add': 'Pridať súbory',
   'files.downloadAll': 'Stiahnuť všetko (.zip)',
@@ -477,6 +478,10 @@ const sk: Catalog = {
   'mcp.skillsFor': 'Zručnosti servera {name}',
   'mcp.skillsNote':
     'Experimentálne. Zručnosti servera sa ponúkajú asistentovi a skôr než sa k nemu text niektorej dostane, opýtame sa vás v chate. Zapnutie sa pripojí znova, novším protokolom (2026-07-28), ak ho server má.',
+  'mcp.apps': 'Aplikácie z tohto servera',
+  'mcp.appsFor': 'Aplikácie servera {name}',
+  'mcp.appsNote':
+    'Vlastné rozhranie nástroja, zobrazené v chate v izolovanom rámci na inej stránke (agent-demo-apps.dudko.workers.dev): nemôže čítať tento chat, vaše kľúče ani súbory. Každý nástroj, ktorý chce spustiť, sa najprv opýta vás. Predvolene vypnuté.',
   'mcp.questionsNote':
     'Počas volania nástroja vás server môže požiadať o vyplnenie formulára. Odpoveď ide len tomu serveru: nikdy asistentovi a neuchováva sa.',
   'mcp.err.url':
@@ -594,6 +599,55 @@ const sk: Catalog = {
     'Pokyny napísal server „{server}“, nie vy. K asistentovi sa dostanú, len ak to povolíte, a opýtame sa znova, ak ich server zmení. Nemôžu zmeniť pravidlá ani povolenia asistenta.',
   'awr.skillAlways': 'Vždy pre tento server',
   'awr.skillDeclined': 'človek zručnosť odmietol',
+  'awr.appFrom': 'Aplikácia zo servera „{server}“',
+  'awr.appSandboxed': 'v sandboxe',
+  'awr.appSandboxedOrigin': 'v sandboxe na vlastnom pôvode',
+  'awr.appSandboxOrigin':
+    'Beží na vlastnom pôvode, {origin}: jej úložisko je jej, nikdy tejto stránky.',
+  'awr.appSandboxFallback':
+    'Nie je na vlastnom pôvode ({reason}), preto v tejto aplikácii nemôže bežať.',
+  'awr.appReason.config': 'adresu sandboxu nemožno použiť',
+  'awr.appReason.origins': 'deklaruje priveľa pôvodov',
+  'awr.appReason.noAnswer': 'stránka sandboxu neodpovedala',
+  'awr.appSandboxBroken':
+    'Aplikácia znova načítala svoj rámec, preto bola zastavená. Načítajte ju znova, aby začala odznova.',
+  'awr.appWaiting': 'čaká na vás',
+  'awr.appTag': 'aplikácia',
+  'awr.appsCount': 'Aplikácie: {count}',
+  'awr.appLoading': 'Načítava sa aplikácia…',
+  'awr.appFailed': 'Aplikáciu nemožno zobraziť: {reason}',
+  'awr.appUnavailable':
+    'Server „{server}“ nie je pripojený, preto jeho aplikáciu nemožno zobraziť.',
+  'awr.appHidden': 'skryté',
+  'awr.appShow': 'Zobraziť',
+  'awr.appMenu': 'Ponuka aplikácie',
+  'awr.appReload': 'Znova načítať aplikáciu',
+  'awr.appOpenPanel': 'Otvoriť v paneli',
+  'awr.appHide': 'Skryť aplikáciu',
+  'awr.appServedBy':
+    'Poskytuje {server} ako {uri}. Nemôže čítať tento chat, vaše kľúče ani súbory.',
+  'awr.appInPanel': 'otvorené v paneli',
+  'awr.appBringBack': 'Vrátiť späť',
+  'awr.appClosePanel': 'Zavrieť panel',
+  'awr.appPanelNote':
+    'Obsah zo servera „{server}“. Nemôže čítať tento chat, vaše kľúče ani súbory.',
+  'awr.appFrameName': 'Aplikácia zo servera {server}',
+  'awr.appRan': 'Aplikácia spustila {names}',
+  'awr.appRefused': 'odmietnuté',
+  'awr.approvalLeadApp': 'Aplikácia „{server}“ chce spustiť',
+  'awr.approvalFromAppRead':
+    'Žiada aplikácia, nie asistent. Tento nástroj len číta údaje na serveri „{server}“.',
+  'awr.approvalFromAppWrite':
+    'Žiada aplikácia, nie asistent. Tento nástroj mení údaje na serveri „{server}“.',
+  'awr.appLinkLead': 'Aplikácia „{server}“ chce otvoriť odkaz. Otvoriť?',
+  'awr.appLinkNote':
+    'Otvorí sa na novej karte, mimo tohto chatu. Pred pokračovaním skontrolujte názov stránky.',
+  'awr.appLinkOpen': 'Otvoriť',
+  'awr.appMessageLead': 'Aplikácia „{server}“ chce vložiť správu do vášho poľa na správu',
+  'awr.appMessageNote':
+    'Nič sa neodošle, kým to sami neodošlete, a najprv ju môžete zmeniť. Je to text aplikácie, nie váš.',
+  'awr.appMessageAccept': 'Vložiť do poľa na správu',
+  'awr.appMessageDiscard': 'Zahodiť',
   'awr.model': 'Model',
   'awr.toolConsent': 'Súhlas s nástrojmi',
   'awr.mode.autopilot': 'Auto',

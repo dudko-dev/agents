@@ -238,6 +238,7 @@ export default function ChatRoute(props: {
         learned={learned}
         elicitations={mcp.elicitations}
         onElicitationAnswer={mcpManager?.answerElicitation}
+        mcpApps={mcp.apps}
       />
     </div>
   )

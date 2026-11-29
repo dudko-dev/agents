@@ -315,8 +315,16 @@ chat shows a card - which server, which skill, its size, the very text the assis
 (asked again if the server changes it). A skill is third-party text: knowledge, never a rule; it
 cannot change consent, and its files are read as text, never run.
 
-Not in this version: MCP Apps (a server's own interface), which need a sandbox origin of their
-own: off, and nothing of them is declared to a server.
+**A server's apps (MCP Apps).** A tool may come with its own interface - a list to pick from, a
+form, a chart. Its "Apps from this server" switch is OFF until you turn it on for that server;
+then the app connects again, declaring the extension, and such a tool's interface is drawn in the
+chat under its answer. It runs in a sandboxed frame on ANOTHER site,
+`https://agent-demo-apps.dudko.workers.dev` (a page of this project, `apps/app-sandbox`): it
+cannot read the chat, your keys, your files or anything the app keeps; what it stores is its own.
+Every tool it asks to run goes through the same consent as the assistant's (a write asks first,
+labelled as the app's); a link it wants opened or a message it offers for your box waits for your
+click. It cannot go full screen, save files or ask the model anything. If that page cannot be
+reached, the app is not run (the frame says so) - nothing is loosened to run it here.
 
 ## Voice
 
@@ -364,9 +372,12 @@ the app on iOS, installed or not, has not been tried).
 Before, `/app/*` could connect only to the model providers' hosts. A server a person adds is any
 host, and the header is static - so `connect-src` is now `'self' https: http://localhost:*
 http://127.0.0.1:*`. Everything else is as strict as it was (`script-src 'self'
-'wasm-unsafe-eval'`, `frame-src 'none'`, `form-action 'none'`, …). The voice phase added
+'wasm-unsafe-eval'`, `form-action 'none'`, …). The voice phase added
 `media-src blob:` - audio the app holds (a recording, a voice message, a provider's reading) is
-played from an object URL; no host, no `data:`.
+played from an object URL; no host, no `data:`. The MCP Apps phase gave `frame-src` ONE source
+(it was `'none'`): `https://agent-demo-apps.dudko.workers.dev`, the sandbox page a server's app
+runs behind - another site, so an app never runs on agent.dudko.dev. Nothing else can be framed,
+and an HTML preview keeps its own `frame-src 'none'`.
 
 What that gives up: the policy no longer stops the PAGE'S OWN code from sending something to an
 arbitrary https host. What still holds:

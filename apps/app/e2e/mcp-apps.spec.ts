@@ -1,0 +1,213 @@
+import { mkdirSync } from 'node:fs'
+import { join } from 'node:path'
+import type { Locator, Page } from '@playwright/test'
+import { mcpAppSandboxResponse } from '@dudko.dev/agent-web-react/mcp-app-sandbox'
+import { APP_SANDBOX_ORIGIN } from '../src/mcp/app-sandbox.ts'
+import { startLocalMcpServer, type LocalMcpServer } from './servers.ts'
+import { connectGoogle, mockGemini, plan, sidewaysScroll, type GeminiCall } from './providers.ts'
+import { expect, test } from './test.ts'
+
+/**
+ * MCP Apps, end to end: the built app, the core's connector and a REAL server on loopback
+ * (`@dudko.dev/test-servers`, its "travel" app: a list of flights that asks to book one), the
+ * React package's frame - and the sandbox page at its PRODUCTION address
+ * (`https://agent-demo-apps.dudko.workers.dev`, `src/mcp/app-sandbox.ts`), answered here by the
+ * very handler that Worker runs (the React package's `./mcp-app-sandbox`, with this page's origin
+ * allowed to frame it). So the frame is the one shipped: on another origin, through the one source
+ * the CSP's `frame-src` allows - which `test:e2e:site` proves under the site's headers (a
+ * violation fails the test). Only the model is scripted.
+ *
+ * `MCP_RENDERS=<dir>` writes the renders (dark, twice the pixels) at 390, 1280 and 320 px.
+ */
+const RENDERS = process.env.MCP_RENDERS
+test.use({ deviceScaleFactor: RENDERS ? 2 : 1, colorScheme: 'dark' })
+
+const render = async (
+  page: Page,
+  name: string,
+  top?: Locator,
+  block: 'start' | 'end' = 'start',
+) => {
+  for (const width of [390, 1280, 320]) {
+    await page.setViewportSize({ width, height: width === 1280 ? 900 : 844 })
+    if (top) {
+      // The app's frame reports its new height after a resize: scroll once it keeps still.
+      if (await page.locator(`iframe[title="${APP_TITLE}"]`).count()) await settled(page)
+      await top.evaluate((el, at) => el.scrollIntoView({ block: at }), block)
+      await expect(top).toBeInViewport()
+    }
+    expect(await sidewaysScroll(page), `${name} at ${width}`).toBe(0)
+    if (!RENDERS) continue
+    mkdirSync(RENDERS, { recursive: true })
+    await page.screenshot({ path: join(RENDERS, `${name}-${width}.png`) })
+  }
+  await page.setViewportSize({ width: 1280, height: 900 })
+}
+
+let server: LocalMcpServer | undefined
+test.afterEach(async () => {
+  await server?.close().catch(() => {})
+  server = undefined
+})
+
+/** The sandbox page, as its Worker answers it; what was asked of it. */
+const serveSandbox = async (page: Page, baseURL: string) => {
+  const asked: string[] = []
+  await page.route(`${APP_SANDBOX_ORIGIN}/**`, async (route) => {
+    const req = route.request()
+    asked.push(new URL(req.url()).pathname)
+    const res = mcpAppSandboxResponse(new Request(req.url(), { method: req.method() }), {
+      path: '/sandbox/v1',
+      hosts: new URL(baseURL).origin,
+    })
+    await route.fulfill({
+      status: res.status,
+      headers: Object.fromEntries(res.headers),
+      body: await res.text(),
+    })
+  })
+  return asked
+}
+
+const APP_TITLE = 'App from the server travel'
+const appOf = (page: Page) =>
+  page.frameLocator(`iframe[title="${APP_TITLE}"]`).frameLocator('#proxy').frameLocator('#app')
+const row = (page: Page, name: string) => page.locator(`[data-mcp="${name}"]`)
+
+/** The frame keeps still (it grows as the app draws): what a click needs. */
+const settled = async (page: Page) => {
+  const outer = page.locator(`iframe[title="${APP_TITLE}"]`)
+  let last = ''
+  await expect
+    .poll(
+      async () => {
+        const box = await outer.boundingBox()
+        const now = box ? `${Math.round(box.y)}:${Math.round(box.height)}` : ''
+        const still = now !== '' && now === last
+        last = now
+        return still
+      },
+      { intervals: [150], timeout: 10_000 },
+    )
+    .toBe(true)
+}
+
+const script = (c: GeminiCall) => {
+  if (c.stage === 'planner') return plan('Search flights Lisbon to Vienna')
+  if (c.stage === 'executor')
+    return c.functionResponses.length === 0
+      ? { call: { name: 'travel__flights_search', args: { from: 'LIS', to: 'VIE' } } }
+      : { text: 'Three flights found.' }
+  if (c.stage === 'replanner') return { text: JSON.stringify({ decision: 'finish', reason: 'ok' }) }
+  return { text: 'I found three options. Pick one in the app.' }
+}
+
+const ask = async (page: Page) => {
+  await page
+    .getByRole('textbox', { name: 'Message' })
+    .fill('Find me a flight from Lisbon to Vienna')
+  await page.getByRole('button', { name: 'Send' }).click()
+  await expect(page.locator('.awr-msg--assistant .awr-msg__bubble').last()).toContainText(
+    'I found three options',
+    { timeout: 45_000 },
+  )
+}
+
+/** Onboard with Google, add the server as "travel" (apps on when asked), back to the chat. */
+const open = async (page: Page, url: string, apps: boolean) => {
+  await page.goto('./')
+  await connectGoogle(page)
+  await page.getByRole('button', { name: 'Start chatting' }).click()
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('tab', { name: 'MCP servers' }).click()
+  await page.getByRole('button', { name: 'Add a server' }).click()
+  const form = page.getByTestId('mcp-form')
+  await form.getByLabel('Address').fill(url)
+  await form.getByLabel('Name (optional)').fill('travel')
+  await form.getByRole('button', { name: 'Connect' }).click()
+  await expect(row(page, 'travel').getByRole('status')).toHaveText('Connected')
+  const switchRow = row(page, 'travel').locator('[data-mcp-apps]')
+  await expect(switchRow).toHaveAttribute('data-mcp-apps', 'off')
+  if (apps) {
+    await row(page, 'travel').getByRole('switch', { name: 'Apps of the server travel' }).check()
+    await expect(switchRow).toHaveAttribute('data-mcp-apps', 'on')
+    await expect(row(page, 'travel').getByRole('status')).toHaveText('Connected')
+    await render(page, 'mcp-apps-setting', row(page, 'travel'))
+  }
+  await page.getByRole('button', { name: 'Back to the chat' }).click()
+}
+
+test("a tool's app: drawn in the chat on the sandbox page's origin, under the site's policy; what it asks to run waits for the person", async ({
+  page,
+  baseURL,
+}) => {
+  const asked = await serveSandbox(page, baseURL!)
+  server = await startLocalMcpServer({ cors: '*', appTools: true })
+  await mockGemini(page, script)
+  await open(page, server.url, true)
+  // The extension declared to this server, now that its apps are on.
+  expect(JSON.stringify(server.initializeCapabilities.at(-1))).toContain(
+    'io.modelcontextprotocol/ui',
+  )
+  await ask(page)
+
+  const frame = page.locator('.awr-msg--assistant').last().locator('.awr-frame--app')
+  await expect(frame.locator('.awr-frame__title')).toHaveText('App from the server “travel”')
+  // On the sandbox page's origin - not the opaque fallback, not this page's origin.
+  await expect(frame).toHaveAttribute('data-sandbox', 'origin', { timeout: 15_000 })
+  await expect(frame.locator('.awr-frame__badges')).toHaveText('sandboxed on its own origin')
+  const proxy = page.frameLocator(`iframe[title="${APP_TITLE}"]`).locator('#proxy')
+  expect((await proxy.getAttribute('src'))?.startsWith(`${APP_SANDBOX_ORIGIN}/sandbox/v1/`)).toBe(
+    true,
+  )
+  expect(asked.length).toBeGreaterThan(0)
+  expect(asked.every((p) => p.startsWith('/sandbox/v1/'))).toBe(true)
+  // The app got the call's input and result, and drew them.
+  const app = appOf(page)
+  await expect(app.locator('body')).toHaveAttribute('data-result', 'yes', { timeout: 15_000 })
+  await expect(app.locator('.f')).toHaveCount(3)
+  await settled(page)
+  await render(page, 'mcp-app-frame', frame)
+
+  // Its own origin: what it keeps is its own, never this page's.
+  await page.evaluate(() => localStorage.setItem('app-host-probe', 'host'))
+  expect(
+    await app
+      .locator('body')
+      .evaluate(() => [window.origin, localStorage.getItem('app-host-probe')]),
+  ).toEqual([APP_SANDBOX_ORIGIN, null])
+
+  // Booking writes on the server: the agent's gate asks first, named as the app's.
+  await app.locator('.f').first().getByRole('button', { name: 'Select' }).click()
+  await expect(app.getByRole('button', { name: 'Book this flight' })).toBeVisible()
+  await settled(page)
+  await app.getByRole('button', { name: 'Book this flight' }).click()
+  const card = page.locator('.awr-approval--app')
+  await expect(card).toContainText('The app “travel” wants to run')
+  await expect(card).toContainText('Asked by the app, not by the assistant.')
+  expect(server.calls.filter((c) => c.name === 'flights.book')).toHaveLength(0)
+  await render(page, 'mcp-app-consent', card, 'end')
+  await card.getByRole('button', { name: 'Deny' }).click()
+  await expect(app.locator('#status')).toContainText('refused')
+  expect(server.calls.filter((c) => c.name === 'flights.book')).toHaveLength(0)
+  // The refusal is drawn and the frame grows: click once it keeps still.
+  await settled(page)
+  await app.getByRole('button', { name: 'Book this flight' }).click()
+  await page.locator('.awr-approval--app').getByRole('button', { name: 'Allow once' }).click()
+  await expect(app.locator('#status')).toHaveText('ok: booked:SL 418')
+  expect(server.calls.filter((c) => c.name === 'flights.book')).toHaveLength(1)
+})
+
+test('apps off (the default): nothing declared to the server, no frame in the chat, the sandbox page never asked', async ({
+  page,
+  baseURL,
+}) => {
+  const asked = await serveSandbox(page, baseURL!)
+  server = await startLocalMcpServer({ cors: '*', appTools: true })
+  await mockGemini(page, script)
+  await open(page, server.url, false)
+  expect(JSON.stringify(server.initializeCapabilities)).not.toContain('io.modelcontextprotocol/ui')
+  await ask(page)
+  await expect(page.locator('.awr-frame--app')).toHaveCount(0)
+  expect(asked).toEqual([])
+})

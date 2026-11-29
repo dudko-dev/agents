@@ -112,6 +112,7 @@ const pl: Catalog = {
   'chat.provider': 'Dostawca',
   'chat.auto': 'Auto',
   'chat.autoAcross': 'Auto u wszystkich dostawców',
+  'chat.autoAcrossShort': 'Auto · wszyscy',
   'chat.allModels': 'Wszystkie modele…',
   'files.add': 'Dodaj pliki',
   'files.downloadAll': 'Pobierz wszystko (.zip)',
@@ -479,6 +480,10 @@ const pl: Catalog = {
   'mcp.skillsFor': 'Umiejętności serwera {name}',
   'mcp.skillsNote':
     'Eksperymentalne. Umiejętności serwera są oferowane asystentowi, a zanim tekst którejś do niego trafi, zapytamy Cię na czacie. Włączenie łączy ponownie, nowszym protokołem (2026-07-28), jeśli serwer go ma.',
+  'mcp.apps': 'Aplikacje z tego serwera',
+  'mcp.appsFor': 'Aplikacje serwera {name}',
+  'mcp.appsNote':
+    'Własny interfejs narzędzia, pokazany w czacie w odizolowanej ramce na innej witrynie (agent-demo-apps.dudko.workers.dev): nie może czytać tego czatu, Twoich kluczy ani plików. O każde narzędzie, które chce uruchomić, najpierw pyta Ciebie. Domyślnie wyłączone.',
   'mcp.questionsNote':
     'Podczas wywołania narzędzia serwer może poprosić Cię o wypełnienie formularza. Odpowiedź trafia tylko do tego serwera: nigdy do asystenta, i nie jest przechowywana.',
   'mcp.err.url':
@@ -598,6 +603,55 @@ const pl: Catalog = {
     'Instrukcje napisał serwer „{server}”, nie Ty. Trafią do asystenta tylko za Twoją zgodą, a zapytamy ponownie, jeśli serwer je zmieni. Nie mogą zmienić zasad ani zgód asystenta.',
   'awr.skillAlways': 'Zawsze dla tego serwera',
   'awr.skillDeclined': 'osoba odrzuciła umiejętność',
+  'awr.appFrom': 'Aplikacja z serwera „{server}”',
+  'awr.appSandboxed': 'w piaskownicy',
+  'awr.appSandboxedOrigin': 'w piaskownicy na własnym pochodzeniu',
+  'awr.appSandboxOrigin':
+    'Działa na własnym pochodzeniu, {origin}: jej pamięć jest jej własna, nigdy tej strony.',
+  'awr.appSandboxFallback':
+    'Nie jest na własnym pochodzeniu ({reason}), więc nie może działać w tej aplikacji.',
+  'awr.appReason.config': 'adresu piaskownicy nie można użyć',
+  'awr.appReason.origins': 'deklaruje zbyt wiele pochodzeń',
+  'awr.appReason.noAnswer': 'strona piaskownicy nie odpowiedziała',
+  'awr.appSandboxBroken':
+    'Aplikacja przeładowała swoją ramkę, więc została zatrzymana. Przeładuj ją, aby zacząć od nowa.',
+  'awr.appWaiting': 'czeka na Ciebie',
+  'awr.appTag': 'aplikacja',
+  'awr.appsCount': 'Aplikacje: {count}',
+  'awr.appLoading': 'Ładowanie aplikacji…',
+  'awr.appFailed': 'Nie udało się pokazać aplikacji: {reason}',
+  'awr.appUnavailable':
+    'Serwer „{server}” nie jest połączony, więc jego aplikacji nie można pokazać.',
+  'awr.appHidden': 'ukryta',
+  'awr.appShow': 'Pokaż',
+  'awr.appMenu': 'Menu aplikacji',
+  'awr.appReload': 'Przeładuj aplikację',
+  'awr.appOpenPanel': 'Otwórz w panelu',
+  'awr.appHide': 'Ukryj aplikację',
+  'awr.appServedBy':
+    'Udostępnia ją {server} jako {uri}. Nie może czytać tego czatu, Twoich kluczy ani plików.',
+  'awr.appInPanel': 'otwarta w panelu',
+  'awr.appBringBack': 'Przywróć',
+  'awr.appClosePanel': 'Zamknij panel',
+  'awr.appPanelNote':
+    'Treść z serwera „{server}”. Nie może czytać tego czatu, Twoich kluczy ani plików.',
+  'awr.appFrameName': 'Aplikacja z serwera {server}',
+  'awr.appRan': 'Aplikacja uruchomiła {names}',
+  'awr.appRefused': 'odrzucono',
+  'awr.approvalLeadApp': 'Aplikacja „{server}” chce uruchomić',
+  'awr.approvalFromAppRead':
+    'Prosi aplikacja, nie asystent. To narzędzie tylko czyta dane na serwerze „{server}”.',
+  'awr.approvalFromAppWrite':
+    'Prosi aplikacja, nie asystent. To narzędzie zmienia dane na serwerze „{server}”.',
+  'awr.appLinkLead': 'Aplikacja „{server}” chce otworzyć link. Otworzyć?',
+  'awr.appLinkNote':
+    'Otworzy się w nowej karcie, poza tym czatem. Sprawdź nazwę witryny, zanim przejdziesz dalej.',
+  'awr.appLinkOpen': 'Otwórz',
+  'awr.appMessageLead': 'Aplikacja „{server}” chce wstawić wiadomość do Twojego pola wiadomości',
+  'awr.appMessageNote':
+    'Nic nie zostanie wysłane, dopóki sam tego nie wyślesz, i możesz ją najpierw zmienić. To tekst aplikacji, nie Twój.',
+  'awr.appMessageAccept': 'Wstaw do pola wiadomości',
+  'awr.appMessageDiscard': 'Odrzuć',
   'awr.model': 'Model',
   'awr.toolConsent': 'Zgoda na narzędzia',
   'awr.mode.autopilot': 'Auto',

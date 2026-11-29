@@ -142,6 +142,17 @@ test('two providers: a model of either from its section; the choice is one, for 
   await expect(item(page, /^Claude Opus 5\.5/)).toHaveAttribute('aria-checked', 'true')
   await item(page, /^Auto across providers/).click()
   await expect(chip(page)).toHaveText('Auto across providers')
+
+  // On a phone the chip says "Auto · all" when the full name would be cut - never a few letters
+  // of it, and never plain "Auto" (that is the chat provider's Auto); the full name stays the tooltip.
+  const label = page.locator('.awr-popwrap--model .awr-tchip__label')
+  await page.setViewportSize({ width: 320, height: 640 })
+  await expect(label).toHaveText('Auto · all')
+  await expect
+    .poll(() => label.evaluate((el) => el.scrollWidth > el.clientWidth + 1), 'the chip is cut')
+    .toBe(false)
+  await expect(chip(page)).toHaveAttribute('title', /Auto across providers/)
+  expect(await sidewaysScroll(page)).toBe(0)
 })
 
 test('the menu by keyboard, and on a phone: reachable, inside the screen, rows tall enough', async ({
