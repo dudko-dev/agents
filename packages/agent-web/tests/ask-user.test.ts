@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto'
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { inspect } from 'node:util'
 import { z } from 'zod'
 import {
   ASK_USER_TOOL,
@@ -255,6 +256,38 @@ test('other: the person’s own words reach the model as the result - and never 
     action: 'other',
     automatic: false,
   })
+})
+
+test('other: the person’s own words never reach a log line, even at debug - the model still reads them', async () => {
+  const typed = 'TYPED-BY-THE-PERSON: a watercolour fox'
+  const lines: string[] = []
+  const line = (...args: unknown[]) =>
+    lines.push(args.map((a) => (typeof a === 'string' ? a : inspect(a, { depth: 12 }))).join(' '))
+  // The model's own text does not repeat the answer here (a model may quote it - that is its
+  // output, logged like any): what is checked is what the core itself puts in a line.
+  const base = script({ root: [[askCall({ ...ASK, allowOther: true })]] })
+  const model = scriptedModel((info) => {
+    const reply = base(info)
+    return reply.text?.startsWith('results: ') ? { text: 'Drew it as asked.' } : reply
+  })
+  const agent = await createAgent({
+    model: model.model,
+    toolMode: 'native',
+    askUser: { onQuestion: answering({ other: typed }) },
+    logLevel: 'debug',
+    logger: { error: line, warn: line, info: line, debug: line },
+  })
+  const r = { agent, calls: model.calls, events: [] } as unknown as Rig
+  await agent.run('Make a picture')
+  // The lines that print tool results are there (so the check below means something)...
+  assert.ok(lines.some((l) => l.includes(`tool result: ${ASK_USER_TOOL}`)))
+  assert.ok(lines.some((l) => /step 1 detail:/.test(l)))
+  // ...and none holds what the person typed.
+  assert.deepEqual(
+    lines.filter((l) => l.includes('TYPED-BY-THE-PERSON')),
+    [],
+  )
+  assert.ok(lastResults(r)[0].includes('TYPED-BY-THE-PERSON'))
 })
 
 test('decline: the person said no - the model is told to decide and say what it assumed', async () => {
