@@ -183,6 +183,11 @@ test('cli: --protocol picks what the MCP server speaks, and the line says which'
   assert.match(CLI_HELP, /--protocol <revisions>/)
 })
 
+/** The servers listening in this process (a closed one is gone a few turns after its close). */
+const listeningServers = (): number =>
+  process.getActiveResourcesInfo().filter((r) => r === 'TCPServerWrap').length
+const idle = () => new Promise((resolve) => setTimeout(resolve, 5))
+
 test('cli: --port-base puts the three servers on consecutive ports', async () => {
   // A port that was free a moment ago; try again if the next two are not.
   for (let attempt = 0; ; attempt += 1) {
@@ -204,14 +209,21 @@ test('cli: --port-base puts the three servers on consecutive ports', async () =>
     } finally {
       await servers.close()
     }
-    // A taken port fails the start and leaves nothing behind.
+    // A taken port fails the start and leaves nothing behind. Counted in THIS process, not by
+    // knocking on the freed port: node --test runs the other test files in parallel processes,
+    // and one of their servers may take that port at once (a fetch then reached it and "passed").
     const blocker = await startLocalMcpServer({ port: base + 1 })
     try {
+      await idle()
+      const before = listeningServers()
       await assert.rejects(
         () => startFromCli(parseCliArgs(['--port-base', String(base)])),
         /EADDRINUSE/,
       )
-      await assert.rejects(() => fetch(`http://127.0.0.1:${base}/`), 'the IdP was closed again')
+      // A closed server leaves the process's handles a few turns after its close: wait for that
+      // (bounded - a hang guard, not an expectation of speed).
+      for (let i = 0; i < 200 && listeningServers() > before; i++) await idle()
+      assert.equal(listeningServers(), before, 'the IdP the failed start opened was closed again')
     } finally {
       await blocker.close()
     }
