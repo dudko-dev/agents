@@ -29,7 +29,12 @@ import type { RenderSubagent } from './SubagentTree.js'
 export interface ReadAloudOptions {
   /** The engine: `createBrowserSpeaker()` (the device's voices) or `createAudioSpeaker(...)`. Keep it stable. */
   speak: SpeakText
-  /** The answers' language (BCP-47): the browser's voice is picked for it. */
+  /**
+   * The interface's language (BCP-47), the first choice for a text in its script: each answer is
+   * read in ITS language - the script of its letters decides (`languageOfText`: this, then the
+   * browser's languages, then the script's usual one), so a Russian answer in an English
+   * interface is read by a Russian voice.
+   */
   lang?: string
   /** What is read of an answer. Default: its Markdown as words (`speakableText`, code left out). */
   textOf?: (message: ChatMessage) => string
@@ -417,6 +422,20 @@ export const MessageList = ({
                     )}
                   </div>
                 )}
+                {/* Listen right under the text it reads - not under a picture, a file or an
+                    attachment of the answer, where it looked like theirs. */}
+                {readAloud && m.role === 'assistant' && m.content && !m.pending && !m.error && (
+                  <ReadAloudControl
+                    id={m.id}
+                    text={() =>
+                      readAloud.textOf
+                        ? readAloud.textOf(m)
+                        : speakableText(m.content, { code: L.readAloudCode })
+                    }
+                    reader={reader}
+                    labels={L}
+                  />
+                )}
                 {showMedia && m.media?.length ? (
                   <div className="awr-msg__media">
                     {m.media.map((item, i) => {
@@ -468,18 +487,6 @@ export const MessageList = ({
                     ))}
                   </div>
                 ) : null}
-                {readAloud && m.role === 'assistant' && m.content && !m.pending && !m.error && (
-                  <ReadAloudControl
-                    id={m.id}
-                    text={() =>
-                      readAloud.textOf
-                        ? readAloud.textOf(m)
-                        : speakableText(m.content, { code: L.readAloudCode })
-                    }
-                    reader={reader}
-                    labels={L}
-                  />
-                )}
                 {m.role === 'assistant' && usage && !m.pending && (
                   <div className="awr-msg__usage" title={L.usageTitle}>
                     {usage}

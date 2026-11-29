@@ -142,6 +142,134 @@ export const splitForSpeech = (text: string, max = 220): string[] => {
   return pieces
 }
 
+// ── the language of a text ──────────────────────────────────────────────────
+
+/** A writing system, as far as a voice needs to know: the letters it can read. */
+export type SpeechScript =
+  | 'latin'
+  | 'cyrillic'
+  | 'greek'
+  | 'arabic'
+  | 'hebrew'
+  | 'han'
+  | 'kana'
+  | 'hangul'
+  | 'devanagari'
+  | 'thai'
+  | 'georgian'
+  | 'armenian'
+
+const SCRIPT_RANGES: readonly (readonly [SpeechScript, RegExp])[] = [
+  ['latin', /\p{Script=Latin}/u],
+  ['cyrillic', /\p{Script=Cyrillic}/u],
+  ['greek', /\p{Script=Greek}/u],
+  ['arabic', /\p{Script=Arabic}/u],
+  ['hebrew', /\p{Script=Hebrew}/u],
+  ['kana', /[\p{Script=Hiragana}\p{Script=Katakana}]/u],
+  ['han', /\p{Script=Han}/u],
+  ['hangul', /\p{Script=Hangul}/u],
+  ['devanagari', /\p{Script=Devanagari}/u],
+  ['thai', /\p{Script=Thai}/u],
+  ['georgian', /\p{Script=Georgian}/u],
+  ['armenian', /\p{Script=Armenian}/u],
+]
+
+/** The languages (BCP-47 base) written in a script other than Latin; any other is Latin. */
+const LANGUAGE_SCRIPT: Readonly<Record<string, SpeechScript>> = {
+  ru: 'cyrillic',
+  uk: 'cyrillic',
+  be: 'cyrillic',
+  bg: 'cyrillic',
+  sr: 'cyrillic',
+  mk: 'cyrillic',
+  kk: 'cyrillic',
+  ky: 'cyrillic',
+  tg: 'cyrillic',
+  mn: 'cyrillic',
+  el: 'greek',
+  ar: 'arabic',
+  fa: 'arabic',
+  ur: 'arabic',
+  he: 'hebrew',
+  yi: 'hebrew',
+  zh: 'han',
+  ja: 'kana',
+  ko: 'hangul',
+  hi: 'devanagari',
+  mr: 'devanagari',
+  ne: 'devanagari',
+  th: 'thai',
+  ka: 'georgian',
+  hy: 'armenian',
+}
+
+/** The language a script is read in when none of the person's languages is written in it. */
+const SCRIPT_DEFAULT: Readonly<Record<SpeechScript, string>> = {
+  latin: 'en',
+  cyrillic: 'ru',
+  greek: 'el',
+  arabic: 'ar',
+  hebrew: 'he',
+  han: 'zh',
+  kana: 'ja',
+  hangul: 'ko',
+  devanagari: 'hi',
+  thai: 'th',
+  georgian: 'ka',
+  armenian: 'hy',
+}
+
+/** The script a language (BCP-47) is written in: `sr-Latn` is Latin, `zh-*` Han, `ja` kana. */
+export const scriptOfLanguage = (lang: string): SpeechScript => {
+  const parts = lang.toLowerCase().replace(/_/g, '-').split('-')
+  if (parts.includes('latn')) return 'latin'
+  if (parts.includes('cyrl')) return 'cyrillic'
+  return LANGUAGE_SCRIPT[parts[0]] ?? 'latin'
+}
+
+/**
+ * The script most of a text's letters are written in (digits, signs and spaces do not count);
+ * a text with any kana is Japanese (it is mostly Han letters too). Undefined: no letters.
+ */
+export const scriptOfText = (text: string): SpeechScript | undefined => {
+  const counts = new Map<SpeechScript, number>()
+  for (const ch of text) {
+    if (!/\p{L}/u.test(ch)) continue
+    const found = SCRIPT_RANGES.find(([, re]) => re.test(ch))
+    if (!found) continue
+    counts.set(found[0], (counts.get(found[0]) ?? 0) + 1)
+  }
+  if (counts.has('kana')) {
+    counts.set('kana', (counts.get('kana') ?? 0) + (counts.get('han') ?? 0))
+    counts.delete('han')
+  }
+  let best: SpeechScript | undefined
+  let most = 0
+  for (const [script, n] of counts)
+    if (n > most) {
+      best = script
+      most = n
+    }
+  return best
+}
+
+/**
+ * The language to read a text in: the first of `preferred` (the UI's language, then the
+ * browser's, `navigator.languages`) written in the text's script - so a Russian answer in an
+ * English interface is read in Russian, not spelled by an English voice -, else the script's
+ * usual language. A text without letters: the first preferred. Which of the languages of ONE
+ * script (English or French) cannot be told from the letters: the person's order decides.
+ */
+export const languageOfText = (
+  text: string,
+  preferred: readonly (string | undefined)[] = [],
+): string | undefined => {
+  const mine = preferred.filter((l): l is string => Boolean(l))
+  const script = scriptOfText(text)
+  if (!script) return mine[0]
+  return mine.find((l) => scriptOfLanguage(l) === script) ?? SCRIPT_DEFAULT[script]
+}
+
 // ── the browser's voices ────────────────────────────────────────────────────
 
 /** The slice of a `SpeechSynthesisVoice` used here. */
@@ -154,7 +282,8 @@ export interface SpeechVoiceLike {
 }
 
 /**
- * The voice to read a language with: the person's (by `voiceURI`) while the browser has it; else
+ * The voice to read a language with: the person's (by `voiceURI`) while the browser has it and it
+ * reads that language's script; else
  * one of exactly that language (`pt-BR`), then of its base (`pt`) - a voice on the device before a
  * network one, the browser's default of the language first. Undefined: none for the language (the
  * browser then reads with its own default).
@@ -165,8 +294,9 @@ export const voiceFor = <V extends SpeechVoiceLike>(
   preferred?: string,
 ): V | undefined => {
   if (preferred) {
+    // The person's voice - for a text it can read: a voice of another script spells it.
     const chosen = voices.find((v) => v.voiceURI === preferred)
-    if (chosen) return chosen
+    if (chosen && (!lang || scriptOfLanguage(chosen.lang) === scriptOfLanguage(lang))) return chosen
   }
   if (!lang) return undefined
   const norm = (l: string) => l.toLowerCase().replace(/_/g, '-')
