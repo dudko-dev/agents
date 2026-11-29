@@ -50,6 +50,9 @@ export const openrouter: ProviderDef = {
     is: (m) => m.image === true,
     // One key, many vendors: the most recently released.
     rank: (m) => [m.created ?? 0],
+    // Where the listing says the model reads images (`input_modalities`), it takes them with the
+    // prompt: `@openrouter/ai-sdk-provider` 3.1.0 sends them as `input_references` of the images API.
+    references: (m) => m.vision === true,
     build: async (modelId, credential) => {
       const { createOpenRouter } = await import('@openrouter/ai-sdk-provider')
       return createOpenRouter({ apiKey: credential.apiKey, fetch: providerFetch }).imageModel(

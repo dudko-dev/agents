@@ -151,6 +151,10 @@ const pl: Catalog = {
   'img.picturesDraw': 'Zawsze rysuj',
   'img.picturesNote':
     '„Zapytaj mnie”: raz na czat asystent pyta, czy wygenerować obraz (zużywa to limit obrazów tego klucza), czy narysować go jako SVG.',
+  'img.references':
+    'Przy obrazie z tobą lub z czymś, co pokazujesz (załączone zdjęcie, obraz z twoich plików), asystent wysyła ten obraz do {provider} razem z opisem, aby wynik był do niego podobny.',
+  'img.noReferences':
+    'Ten model obrazów pracuje tylko na słowach: nie może użyć załączonego zdjęcia, więc obraz z tobą nie będzie do ciebie podobny.',
   'img.refused': 'Obraz nie powstał. {reason}',
   'search.title': 'Wyszukiwanie w sieci',
   'search.lead':
@@ -595,6 +599,9 @@ const pl: Catalog = {
   'awr.noAttachmentsWhileBusy':
     'Nie można dodawać plików, gdy asystent pracuje. Wyślij je z następną wiadomością.',
   'awr.mediaImage': 'Obraz utworzony przez asystenta: {path}',
+  'awr.mediaReferences': 'Wzór: {names}',
+  'awr.mediaReferencesUnused':
+    'Nie użyto – ten model obrazów nie przyjmuje obrazów wzorcowych: {names}',
   'awr.imageOpen': 'Otwórz obraz {name}',
   'awr.imagePrevious': 'Poprzedni obraz',
   'awr.imageNext': 'Następny obraz',

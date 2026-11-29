@@ -1479,6 +1479,50 @@ test("a helper's consent request reaches the user, and says which helper asks", 
 
 // ── media, the decision model, usage ────────────────────────────────────────
 
+test('a picture made with reference pictures keeps which they were and whether they were used - paths, never bytes', () => {
+  let s = startedRun()
+  s = event(s, {
+    type: 'media.generated',
+    kind: 'image',
+    path: '/media/image-1.png',
+    mediaType: 'image/png',
+    bytes: 2048,
+    model: 'img-1',
+    references: { used: true, count: 1, paths: ['/attachments/me.jpg'] },
+    step: stepA,
+  })
+  s = event(s, {
+    type: 'media.generated',
+    kind: 'image',
+    path: '/media/image-2.png',
+    mediaType: 'image/png',
+    bytes: 2048,
+    model: 'img-1',
+    references: { used: false, count: 2, paths: ['/attachments/me.jpg', '/a.png'] },
+  })
+  assert.deepEqual(s.media?.[0].references, {
+    used: true,
+    count: 1,
+    paths: ['/attachments/me.jpg'],
+  })
+  assert.deepEqual(s.steps[0].media?.[0].references, s.media?.[0].references)
+  assert.deepEqual(s.media?.[1].references, {
+    used: false,
+    count: 2,
+    paths: ['/attachments/me.jpg', '/a.png'],
+  })
+  // A picture made from text alone has none.
+  s = event(s, {
+    type: 'media.generated',
+    kind: 'image',
+    path: '/media/image-3.png',
+    mediaType: 'image/png',
+    bytes: 1,
+    model: 'img-1',
+  })
+  assert.ok(!('references' in s.media![2]))
+})
+
 test('generated media is kept on the turn, and on the step that made it', () => {
   let s = startedRun()
   s = event(s, {

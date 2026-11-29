@@ -146,6 +146,10 @@ const sv: Catalog = {
   'img.picturesDraw': 'Rita alltid',
   'img.picturesNote':
     '”Fråga mig”: en gång per chatt frågar assistenten om den ska generera en bild (det använder den här nyckelns bildkvot) eller rita den som SVG.',
+  'img.references':
+    'För en bild av dig eller av något du visar (ett bifogat foto, en bild från dina filer) skickar assistenten den bilden till {provider} tillsammans med beskrivningen, så att resultatet liknar den.',
+  'img.noReferences':
+    'Den här bildmodellen arbetar bara med ord: den kan inte använda ett bifogat foto, så en bild av dig kommer inte att likna dig.',
   'img.refused': 'Bilden skapades inte. {reason}',
   'search.title': 'Webbsökning',
   'search.lead':
@@ -566,6 +570,9 @@ const sv: Catalog = {
   'awr.noAttachmentsWhileBusy':
     'Det går inte att lägga till filer medan assistenten arbetar. Skicka dem med ditt nästa meddelande.',
   'awr.mediaImage': 'Bild skapad av assistenten: {path}',
+  'awr.mediaReferences': 'Referens: {names}',
+  'awr.mediaReferencesUnused':
+    'Inte använd – den här bildmodellen tar inte referensbilder: {names}',
   'awr.imageOpen': 'Öppna bilden {name}',
   'awr.imagePrevious': 'Föregående bild',
   'awr.imageNext': 'Nästa bild',

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
@@ -16,6 +16,7 @@ import {
 } from '../src/index.ts'
 import {
   base64Of,
+  jpegOf,
   mockImageModel,
   mockSpeechModel,
   mockTranscriptionModel,
@@ -224,6 +225,54 @@ test('image + speech: files are written, the model is sent paths and no bytes, u
     await agent.run({ input: 'again' })
     assert.equal(agent.usage.mediaCalls, 4)
   })
+})
+
+test('a reference picture: the image model gets it, the language model a path and a count, and no event the bytes', async () => {
+  const me = jpegOf(1200, 1600, 40_000)
+  const img = mockImageModel(pngBytes(4_000), { supportsFileInputs: true })
+  const ride = {
+    name: 'generate_image',
+    args: { prompt: 'the person in the picture riding a dinosaur', images: ['me.jpg'] },
+  }
+  const keep = await mkdtemp(path.join(tmpdir(), 'agent-media-keep-'))
+  try {
+    await writeFile(path.join(keep, 'me.jpg'), me)
+    await withStack(scriptOf([ride]), async ({ llm, open }) => {
+      const agent = await open({ media: { imageModel: img.model, dir: keep } })
+      const events: AgentEvent[] = []
+      const result = await agent.run({
+        input: 'a picture of me riding a dinosaur',
+        onEvent: (e) => events.push(e),
+      })
+      const call = result.trace[0].toolCalls[0]
+      assert.equal(call.ok, true)
+      assert.deepEqual(img.calls[0].files, [{ mediaType: 'image/jpeg', bytes: me }])
+      const references = (call.output as { references?: unknown }).references
+      assert.deepEqual(references, {
+        used: true,
+        count: 1,
+        paths: [path.join(await realpath(keep), 'me.jpg')],
+      })
+      const executor = llm.requests.filter((r) => stageOf(r) === 'executor')
+      assert.match(JSON.stringify(executor[0].tools), /SEES as references/)
+      assert.ok(
+        toolResults(executor.at(-1) as IChatRequest)
+          .join('\n')
+          .includes('"used":true'),
+      )
+      const wire = JSON.stringify(llm.requests)
+      assert.ok(!wire.includes(b64(me)), 'the picture reached a prompt')
+      assert.ok(!JSON.stringify([events, result]).includes(b64(me)))
+      assert.deepEqual(mediaUsageOf(result.usage), {
+        mediaCalls: 1,
+        imagesGenerated: 1,
+        speechCharacters: 0,
+        transcriptionSeconds: 0,
+      })
+    })
+  } finally {
+    await rm(keep, { recursive: true, force: true })
+  }
 })
 
 test('the per-run cap: a loop cannot generate past media.maxCalls; the next run starts afresh', async () => {

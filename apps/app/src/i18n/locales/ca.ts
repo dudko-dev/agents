@@ -152,6 +152,10 @@ const ca: Catalog = {
   'img.picturesDraw': 'Dibuixa-la sempre',
   'img.picturesNote':
     '«Pregunta-m’ho»: una vegada per xat, l’assistent pregunta si cal generar una imatge (fa servir la quota d’imatges d’aquesta clau) o dibuixar-la en SVG.',
+  'img.references':
+    'Per a una imatge teva o d’alguna cosa que mostres (una foto adjunta, una imatge dels teus fitxers), l’assistent envia aquesta imatge a {provider} juntament amb la descripció, perquè el resultat s’hi assembli.',
+  'img.noReferences':
+    'Aquest model d’imatges només treballa amb paraules: no pot fer servir una foto adjunta, de manera que una imatge teva no s’assemblarà a tu.',
   'img.refused': 'La imatge no s’ha creat. {reason}',
   'search.title': 'Cerca web',
   'search.lead':
@@ -593,6 +597,9 @@ const ca: Catalog = {
   'awr.noAttachmentsWhileBusy':
     'No es poden afegir fitxers mentre l’assistent treballa. Envia’ls amb el teu proper missatge.',
   'awr.mediaImage': 'Imatge creada per l’assistent: {path}',
+  'awr.mediaReferences': 'Referència: {names}',
+  'awr.mediaReferencesUnused':
+    'No s’ha fet servir: aquest model d’imatges no accepta imatges de referència: {names}',
   'awr.imageOpen': 'Obre la imatge {name}',
   'awr.imagePrevious': 'Imatge anterior',
   'awr.imageNext': 'Imatge següent',

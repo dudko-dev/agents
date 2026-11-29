@@ -210,6 +210,12 @@ export interface MediaView {
   bytes: number
   /** The media model that made it. */
   model: string
+  /**
+   * The reference pictures of a `generate_image` call that had `images`: whether they were sent
+   * to the image model (`used`; false: it takes none, the picture was made from the text), how
+   * many, and their paths. Never their bytes.
+   */
+  references?: { used: boolean; count: number; paths: string[] }
   /** The step whose tool call made it, when the event named one. */
   stepId?: string
 }

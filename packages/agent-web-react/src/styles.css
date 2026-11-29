@@ -1909,6 +1909,22 @@
   max-width: 100%;
   min-width: 0;
 }
+/* A generated picture with the line that names its reference pictures under it. */
+.awr-media-refs {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: min(100%, 360px);
+  min-width: 0;
+}
+.awr-media__refs {
+  font-size: 11px;
+  color: var(--awr-muted);
+  overflow-wrap: anywhere;
+}
+.awr-media__refs--unused {
+  color: var(--awr-warn);
+}
 .awr-media__img {
   display: block;
   max-width: min(100%, 360px);

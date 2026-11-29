@@ -149,6 +149,10 @@ const hr: Catalog = {
   'img.picturesDraw': 'Uvijek nacrtaj',
   'img.picturesNote':
     '„Pitaj me”: jednom po razgovoru asistent pita treba li generirati sliku (troši kvotu slika ovog ključa) ili je nacrtati kao SVG.',
+  'img.references':
+    'Za sliku vas ili nečega što pokažete (priložena fotografija, slika iz vaših datoteka) asistent šalje tu sliku usluzi {provider} zajedno s opisom, kako bi joj rezultat bio sličan.',
+  'img.noReferences':
+    'Ovaj model slika radi samo s riječima: ne može koristiti priloženu fotografiju, pa slika vas neće nalikovati vama.',
   'img.refused': 'Slika nije izrađena. {reason}',
   'search.title': 'Pretraživanje weba',
   'search.lead':
@@ -575,6 +579,9 @@ const hr: Catalog = {
   'awr.noAttachmentsWhileBusy':
     'Datoteke se ne mogu dodavati dok asistent radi. Pošaljite ih sa sljedećom porukom.',
   'awr.mediaImage': 'Slika koju je izradio asistent: {path}',
+  'awr.mediaReferences': 'Predložak: {names}',
+  'awr.mediaReferencesUnused':
+    'Nije korišteno – ovaj model slika ne prima slike predloške: {names}',
   'awr.imageOpen': 'Otvori sliku {name}',
   'awr.imagePrevious': 'Prethodna slika',
   'awr.imageNext': 'Sljedeća slika',

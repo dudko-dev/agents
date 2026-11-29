@@ -111,9 +111,16 @@ behind every decision.
   throws) and the result is a path. A call is charged through the tool's run context as a `usage`
   event of phase `'media'` (the flat `mediaCalls` / `imagesGenerated` / `speechCharacters` /
   `transcriptionSeconds` fields of `IUsage`, never tokens) and counted against `media.maxCalls`
-  per run (read from the run's usage, so a resume inherits it). `media-shared.ts` (pure, no
-  imports: caps, `sniffMediaType` / `acceptMedia`, file names, the budget, the transcript
-  wrapper, the descriptions) is a COPY of the server's `src/media-shared.ts`, byte for byte —
+  per run (read from the run's usage, so a resume inherits it). `generate_image`'s `images`:
+  reference pictures of the VFS sent with the prompt (`generateImage({ prompt: { text, images }
+  })`) to a model that takes them (`media.imageInputs`, else the model's `supportsFileInputs`;
+  unknown = no) - one that takes none makes the picture from the text and its result says so
+  (`referenceResult`), never a refusal; each checked by size before decoding, then by its bytes
+  (`acceptReference`: PNG / JPEG / WebP, `imageDimensions` within 4096 px), count and total
+  capped, all before the call is paid for; paths and a count in the result and the event, never
+  bytes; nothing downscaled (the host's). `media-shared.ts` (pure, no
+  imports: caps, `sniffMediaType` / `acceptMedia` / `acceptReference` / `imageDimensions`, file
+  names, the budget, the transcript wrapper, the descriptions) is a COPY of the server's `src/media-shared.ts`, byte for byte —
   change both (the server's `tests/media-shared.test.ts` compares them and
   `tests/helpers/media-models.ts`). Security boundary: every guard has a test in
   `tests/media.test.ts` (the shared ones in the server package) and a mutation check. Tests run

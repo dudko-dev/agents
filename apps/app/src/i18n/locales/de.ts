@@ -151,6 +151,10 @@ const de: Catalog = {
   'img.picturesDraw': 'Immer zeichnen',
   'img.picturesNote':
     '„Mich fragen“: Einmal pro Chat fragt der Assistent, ob er ein Bild generieren (das verbraucht das Bildkontingent dieses Schlüssels) oder es als SVG zeichnen soll.',
+  'img.references':
+    'Für ein Bild von Ihnen oder von etwas, das Sie zeigen (ein angehängtes Foto, ein Bild aus Ihren Dateien), sendet der Assistent dieses Bild zusammen mit der Beschreibung an {provider}, damit das Ergebnis ihm ähnelt.',
+  'img.noReferences':
+    'Dieses Bildmodell arbeitet nur mit Worten: Ein angehängtes Foto kann es nicht verwenden, ein Bild von Ihnen sieht Ihnen daher nicht ähnlich.',
   'img.refused': 'Das Bild wurde nicht erstellt. {reason}',
   'search.title': 'Websuche',
   'search.lead':
@@ -582,6 +586,9 @@ const de: Catalog = {
   'awr.noAttachmentsWhileBusy':
     'Solange der Assistent arbeitet, können keine Dateien hinzugefügt werden. Senden Sie sie mit der nächsten Nachricht.',
   'awr.mediaImage': 'Vom Assistenten erstelltes Bild: {path}',
+  'awr.mediaReferences': 'Vorlage: {names}',
+  'awr.mediaReferencesUnused':
+    'Nicht verwendet – dieses Bildmodell nimmt keine Vorlagenbilder: {names}',
   'awr.imageOpen': 'Bild {name} öffnen',
   'awr.imagePrevious': 'Vorheriges Bild',
   'awr.imageNext': 'Nächstes Bild',

@@ -146,6 +146,10 @@ const nl: Catalog = {
   'img.picturesDraw': 'Altijd tekenen',
   'img.picturesNote':
     '‘Vraag het mij’: één keer per chat vraagt de assistent of hij een afbeelding moet genereren (dat gebruikt het afbeeldingsquotum van deze sleutel) of tekenen als SVG.',
+  'img.references':
+    'Voor een afbeelding van jou of van iets wat je laat zien (een bijgevoegde foto, een afbeelding uit je bestanden) stuurt de assistent die afbeelding samen met de beschrijving naar {provider}, zodat het resultaat erop lijkt.',
+  'img.noReferences':
+    'Dit afbeeldingsmodel werkt alleen met woorden: het kan geen bijgevoegde foto gebruiken, dus een afbeelding van jou zal niet op je lijken.',
   'img.refused': 'De afbeelding is niet gemaakt. {reason}',
   'search.title': 'Zoeken op het web',
   'search.lead':
@@ -575,6 +579,9 @@ const nl: Catalog = {
   'awr.noAttachmentsWhileBusy':
     'Je kunt geen bestanden toevoegen terwijl de assistent werkt. Stuur ze mee met je volgende bericht.',
   'awr.mediaImage': 'Afbeelding gemaakt door de assistent: {path}',
+  'awr.mediaReferences': 'Referentie: {names}',
+  'awr.mediaReferencesUnused':
+    'Niet gebruikt – dit afbeeldingsmodel neemt geen referentieafbeeldingen: {names}',
   'awr.imageOpen': 'Afbeelding {name} openen',
   'awr.imagePrevious': 'Vorige afbeelding',
   'awr.imageNext': 'Volgende afbeelding',

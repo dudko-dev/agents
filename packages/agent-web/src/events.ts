@@ -16,6 +16,7 @@ import type { PipelineEvent } from './pipeline/engine.js'
 import type { SessionHolder } from './sync/session.js'
 import type { ToolApprovalApp } from './tools/approval.js'
 import type { AskUserEvent } from './tools/ask-user-shared.js'
+import type { IReferenceUse } from './tools/media-shared.js'
 
 export type ReplanMode = 'continue' | 'revise' | 'finish'
 export type Phase = 'plan' | 'execute' | 'replan' | 'synthesize'
@@ -139,7 +140,9 @@ type AgentEventBody =
   /**
    * A media tool (`config.media`) wrote a file to the virtual file system: `path` is where (read
    * it with `vfs.readDataUrl(path)` to show the picture or play the audio), `mediaType` what its
-   * bytes are, `bytes` its size. The bytes themselves are never in an event.
+   * bytes are, `bytes` its size. `references`: a `generate_image` call with `images` - whether
+   * those pictures were sent (`used`; false: the model takes none), how many and their paths.
+   * The bytes themselves are never in an event.
    */
   | {
       type: 'media.generated'
@@ -148,6 +151,7 @@ type AgentEventBody =
       mediaType: string
       bytes: number
       model: string
+      references?: IReferenceUse
       step?: IPlanStep
     }
   /**

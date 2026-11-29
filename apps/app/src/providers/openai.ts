@@ -126,6 +126,12 @@ export const openai: ProviderDef = {
       /mini|nano/.test(m.id) ? 0 : 1,
       ...versionOfId(m.id),
     ],
+    // GPT Image takes reference pictures through the image edits endpoint (OpenAI's API reference,
+    // "Create image edit", read 2026-11-29: GPT Image models, up to 16 images); `@ai-sdk/openai`
+    // 4.0.125 sends them there (`supportsFileInputs` true for the gpt-image ids it lists). Not
+    // DALL·E: DALL·E 3 has no edits, and DALL·E 2's edit takes one square PNG whose transparent
+    // part it repaints - not a reference.
+    references: (m) => /^gpt-image-/.test(m.id),
     build: async (modelId, credential) => {
       const { createOpenAI } = await import('@ai-sdk/openai')
       return createOpenAI({ apiKey: credential.apiKey, fetch: providerFetch }).image(modelId)

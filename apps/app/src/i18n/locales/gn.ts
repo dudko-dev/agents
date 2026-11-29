@@ -145,6 +145,10 @@ const gn: Catalog = {
   'img.picturesDraw': 'Eta’ãngaha’i tapiaite',
   'img.picturesNote':
     '«Eporandu chéve»: peteĩ jey peteĩteĩ chat-pe, pytyvõhára oporandu ojapótapa ta’ãnga (oipuru ko clave ta’ãnga cuota) térã ohaíta SVG ramo.',
+  'img.references':
+    'Peteĩ ta’ãnga nde rehegua térã peteĩ mba’e ehechaukáva rehegua (peteĩ foto rembojoajúva, peteĩ ta’ãnga nde archivo-gui), pytyvõhára omondo upe ta’ãnga {provider}-pe ñemombe’u ndive, ojogua hag̃ua chupe.',
+  'img.noReferences':
+    'Ko modelo ta’ãnga omba’apo ñe’ẽ añoitére: ndaikatúi oipuru peteĩ foto rembojoajúva, upévare peteĩ ta’ãnga nde rehegua ndojoguamo’ãi nderehe.',
   'img.refused': 'Ta’ãnga noñemoheñóiri. {reason}',
   'search.title': 'Ñeheka ñandutípe',
   'search.lead':
@@ -558,6 +562,9 @@ const gn: Catalog = {
   'awr.noAttachmentsWhileBusy':
     'Ndaikatúi oñembojoapy archivo pytyvõhára omba’apo aja. Emondo ne marandu oúvandi.',
   'awr.mediaImage': 'Ta’ãnga pytyvõhára ojapova’ekue: {path}',
+  'awr.mediaReferences': 'Ta’ãnga techaukarã: {names}',
+  'awr.mediaReferencesUnused':
+    'Noñeipuruiva’ekue: ko modelo ta’ãnga ndohupytýi ta’ãnga techaukarã: {names}',
   'awr.imageOpen': "Embojuruja ta'ãnga {name}",
   'awr.imagePrevious': "Ta'ãnga mboyvegua",
   'awr.imageNext': "Ta'ãnga upeigua",

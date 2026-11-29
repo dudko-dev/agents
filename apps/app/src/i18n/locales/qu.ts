@@ -152,6 +152,10 @@ const qu: Catalog = {
   'img.picturesDraw': 'Sapa kuti siqiy',
   'img.picturesNote':
     '«Tapuway»: sapa chatpi huk kutilla, yanapaqqa tapun rikch’ayta ruwananta (kay llavepa rikch’ay cuotantam utilizan) utaq SVG hina siqinanta.',
+  'img.references':
+    'Qampa rikch’ayniykipaq utaq rikuchisqayki imapaqpas (huk foto churasqayki, huk rikch’ay archivoykikunamanta), yanapaqqa chay rikch’ayta {provider}-man apachin willakuywan kuska, ruwasqa rikch’ay chayman rikch’akunanpaq.',
+  'img.noReferences':
+    'Kay rikch’ay modeloqa simikunawanllam llamk’an: churasqayki fotota manam utilizayta atinchu, chaymi qampa rikch’ayniykiqa manam qamman rikch’akunqachu.',
   'img.refused': 'Rikch’ayqa manam ruwasqachu. {reason}',
   'search.title': 'Llika maskay',
   'search.lead':
@@ -582,6 +586,9 @@ const qu: Catalog = {
   'awr.noAttachmentsWhileBusy':
     'Yanapaq llamk’achkaptinqa manam archivokunata yapayta atikunchu. Qatiq willakuynikiwan kachay.',
   'awr.mediaImage': 'Yanapaqpa ruwasqan rikch’ay: {path}',
+  'awr.mediaReferences': 'Qhawarina: {names}',
+  'awr.mediaReferencesUnused':
+    'Manam utilizasqachu: kay rikch’ay modeloqa manam qhawarina rikch’aykunata chaskinchu: {names}',
   'awr.imageOpen': 'Rikchata kichay: {name}',
   'awr.imagePrevious': 'Ñawpaq rikcha',
   'awr.imageNext': 'Qatiq rikcha',

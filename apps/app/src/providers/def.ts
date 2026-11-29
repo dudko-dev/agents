@@ -135,6 +135,13 @@ export interface ProviderImages {
    * picks the best, a person may choose any (`models/image.ts`).
    */
   rank: (model: ModelInfo) => number[]
+  /**
+   * Whether the model takes reference pictures with the prompt (`generate_image`'s `images`: the
+   * person's photo, "like this") - from the provider's docs, dated in the module. The app says it
+   * to the core (`media.imageInputs`), whatever the AI SDK package declares for the id: a package
+   * that does not know a new model's id says "unknown", and the core would send none.
+   */
+  references: (model: ModelInfo) => boolean
   /** The image model of an id: the provider's AI SDK package, a lazy chunk. */
   build: (modelId: string, credential: Credential) => Promise<MediaImageModel>
 }

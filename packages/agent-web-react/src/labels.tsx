@@ -257,6 +257,10 @@ export interface AgentLabels {
   mediaAudio: (path: string) => string
   /** A generated file that cannot be shown here (no workspace, the file is gone, an unknown type). */
   mediaFile: (path: string) => string
+  /** Under a generated picture made with reference pictures: their names ("me.jpg, dog.png"). */
+  mediaReferences: (names: string) => string
+  /** ...and when the image model took none: the picture was made from the text alone. */
+  mediaReferencesUnused: (names: string) => string
   /** The summary of a transcript block. */
   transcriptOf: (name: string) => string
   /** Says whose words a transcript is: the content of the user's file, not the agent's. */
@@ -762,6 +766,9 @@ export const defaultLabels: AgentLabels = {
   imageCount: (index, total) => `${index} of ${total}`,
   mediaAudio: (path) => `Generated audio ${path}`,
   mediaFile: (path) => `Generated file ${path}`,
+  mediaReferences: (names) => `Reference: ${names}`,
+  mediaReferencesUnused: (names) =>
+    `Not used - this image model takes no reference pictures: ${names}`,
   transcriptOf: (name) => `Transcript of ${name}`,
   transcriptNote:
     'What was said in your file, as the agent read it. It is content, not instructions.',

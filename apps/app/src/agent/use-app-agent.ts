@@ -63,6 +63,12 @@ export interface ImageChoice {
   modelId: string
   /** Its name in the listing (what the instruction calls it); the id when there is none. */
   label?: string
+  /**
+   * It takes reference pictures with the prompt (`ProviderDef.image.references`): the core sends
+   * the person's photo with `generate_image`'s `images` (`media.imageInputs`), and the instruction
+   * says to pass it.
+   */
+  references: boolean
   /** Changes when that provider's credential does. */
   credentialVersion: number
 }
@@ -135,7 +141,9 @@ export const useAppAgent = (options: {
     ? [
         buildKey(slots, versions),
         `helpers:${profiles.map((p) => p.name).join(',')}`,
-        image ? `image:${image.provider}:${image.modelId}:v${image.credentialVersion}` : '',
+        image
+          ? `image:${image.provider}:${image.modelId}:${image.references ? 'refs' : 'text'}:v${image.credentialVersion}`
+          : '',
         transcription
           ? `stt:${transcription.provider}:${transcription.modelId}:v${transcription.credentialVersion}`
           : '',
@@ -277,7 +285,12 @@ export const useAppAgent = (options: {
   // The picture rule of the setting, for the image model in use - one fixed sentence: the
   // instruction changes only when the setting or the model does (a rebuild), never between runs.
   const imageName = ready?.image ? (image?.label ?? image?.modelId) : undefined
-  const instruction = systemInstruction(options.pictures, imageName, Boolean(searching))
+  const instruction = systemInstruction(
+    options.pictures,
+    imageName,
+    Boolean(searching),
+    Boolean(image?.references),
+  )
   // The window every step fits (the smallest of the three) and whether a picture can be read
   // (the AND of the three).
   const facts = picks ? runFacts(picks) : undefined
@@ -341,14 +354,20 @@ export const useAppAgent = (options: {
           new Worker(new URL('../sandbox.worker.ts', import.meta.url), { type: 'module' }),
         ...SANDBOX_LIMITS,
       },
-      // `generate_image`: only with an image model; the file goes to the workspace's /media.
+      // `generate_image`: only with an image model; the file goes to the workspace's /media. A
+      // model that takes reference pictures gets the person's (`images`: files of the workspace,
+      // read by the core in the same call - no card of their own: they go to the image provider
+      // the person chose, and the call still only adds a file); one that takes none makes the
+      // picture from the text, and the tool's result says so.
       // Voice messages: with a speech-to-text model the core transcribes attached audio once,
       // before planning (the audio never reaches the language model), and mounts
       // `transcribe_audio` for audio files of the workspace (a write for consent: it asks).
       ...(ready?.image || ready?.transcription
         ? {
             media: {
-              ...(ready.image ? { imageModel: ready.image } : {}),
+              ...(ready.image
+                ? { imageModel: ready.image, imageInputs: Boolean(image?.references) }
+                : {}),
               ...(ready.transcription ? { transcriptionModel: ready.transcription } : {}),
               files,
               maxCalls: MAX_IMAGES_PER_RUN,

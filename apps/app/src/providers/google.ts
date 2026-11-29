@@ -187,6 +187,13 @@ export const google: ProviderDef = {
       /flash-lite/.test(m.id) ? 2 : /flash/.test(m.id) ? 3 : 1,
       ...versionOfId(m.id),
     ],
+    // A Gemini image model takes pictures with the prompt and edits or composes from them
+    // (Google's image generation docs, read 2026-11-29: up to 14 reference images for Gemini 3.1
+    // Flash Image and 3 Pro Image - objects, characters, style; the Lite model takes them too, "not
+    // optimized for multiple reference inputs"). `@ai-sdk/google` 4.0.128 declares it only for the
+    // ids it knows (`gemini-2.5-flash-image`, `gemini-3-pro-image-preview`,
+    // `gemini-3.1-flash-image-preview`, `gemini-nano-banana-2.1`): a released id would be "unknown".
+    references: (m) => /^gemini-.*image/.test(m.id),
     build: async (modelId, credential) => {
       const { createGoogleGenerativeAI } = await import('@ai-sdk/google')
       return createGoogleGenerativeAI({ apiKey: credential.apiKey, fetch: providerFetch }).image(

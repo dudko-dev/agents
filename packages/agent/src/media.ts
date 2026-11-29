@@ -27,6 +27,8 @@ import { runContext } from './context.ts'
 import type { IRunState } from './internal.ts'
 import {
   acceptMedia,
+  acceptReference,
+  checkReferenceTotal,
   cleanMediaText,
   cleanTranscript,
   createMediaBudget,
@@ -40,6 +42,8 @@ import {
   MEDIA_MAX_AUDIO_INPUT_BYTES,
   MEDIA_MAX_IMAGE_BYTES,
   MEDIA_MAX_PROMPT_CHARS,
+  MEDIA_MAX_REFERENCE_BYTES,
+  MEDIA_MAX_REFERENCE_IMAGES,
   MEDIA_MAX_SPEECH_BYTES,
   MEDIA_MAX_SPEECH_CHARS,
   mediaAspectRatio,
@@ -48,6 +52,8 @@ import {
   mediaLabel,
   mediaSize,
   mediaToken,
+  referencePaths,
+  referenceResult,
   resolveMediaMaxCalls,
   resolveMediaTimeout,
   TRANSCRIBE_AUDIO_TOOL,
@@ -55,6 +61,7 @@ import {
   withTranscripts,
   type IMediaBudget,
   type IMediaUsage,
+  type IReferenceResult,
   type ITranscriptBlock,
   type MediaKind,
 } from './media-shared.ts'
@@ -79,6 +86,11 @@ export type MediaTranscriptionModel = Exclude<TranscriptionModel, string>
 export interface IMediaConfig {
   // Mounts `generate_image` (a prompt becomes an image file).
   imageModel?: MediaImageModel | IMediaModelSpec
+  // Whether the image model takes reference pictures (`generate_image`'s `images`: files of the
+  // run's directory it SEES - a person's photo, "like this"). Default: what the model object
+  // declares (`supportsFileInputs`, the AI SDK's own capability; unknown counts as no). When it
+  // takes none, a call with `images` makes the picture from the text alone and its result says so.
+  imageInputs?: boolean
   // Mounts `generate_speech` (text becomes an audio file).
   speechModel?: MediaSpeechModel | IMediaModelSpec
   // Mounts `transcribe_audio` (an audio file of the run's directory becomes text), and lets a run
@@ -112,6 +124,9 @@ export interface IMediaFile {
   path: string
   mediaType: string
   bytes: number
+  // generate_image called with `images`: whether they were sent (`used`), how many, which paths,
+  // and - when they were not - the sentence the model reads. Absent without `images`.
+  references?: IReferenceResult
 }
 
 export interface ITranscription {
@@ -211,6 +226,15 @@ export const createMedia = async (config: IAgentConfig): Promise<IMedia | undefi
   const maxCalls = resolveMediaMaxCalls(media.maxCalls)
   const timeoutMs = resolveMediaTimeout(media.timeoutMs)
   const hostDir = media.dir?.trim() ? path.resolve(media.dir.trim()) : undefined
+  if (media.imageInputs !== undefined && typeof media.imageInputs !== 'boolean') {
+    throw new Error('media.imageInputs must be true or false')
+  }
+  // Reference pictures go only to a model that takes them: the host's word, else the model's
+  // own (`supportsFileInputs` - true, never merely "unknown").
+  const takesImages = models.image
+    ? (media.imageInputs ??
+      (await (models.image as { supportsFileInputs?: unknown }).supportsFileInputs) === true)
+    : false
   const voice = media.voice === undefined ? undefined : mediaToken(media.voice)
   if (media.voice !== undefined && !voice) {
     throw new Error('media.voice must be a plain voice id')
@@ -297,6 +321,7 @@ export const createMedia = async (config: IAgentConfig): Promise<IMedia | undefi
     kind: 'image' | 'speech',
     bytes: Uint8Array,
     model: unknown,
+    references?: IReferenceResult,
   ): Promise<IMediaFile> => {
     const accepted = acceptMedia(
       kind === 'image' ? 'image' : 'audio',
@@ -319,9 +344,89 @@ export const createMedia = async (config: IAgentConfig): Promise<IMedia | undefi
       kind,
       ...saved,
       model: modelIdOf(model),
+      // Paths and a count: never the pictures.
+      ...(references
+        ? {
+            references: {
+              used: references.used,
+              count: references.count,
+              paths: [...references.paths],
+            },
+          }
+        : {}),
       ...(runContext.getStore()?.currentStep ? { step: runContext.getStore()?.currentStep } : {}),
     })
-    return saved
+    return references ? { ...saved, references } : saved
+  }
+
+  // A file of this run's directory (or `media.dir`) by the path a tool gave, resolved THROUGH
+  // symlinks on both sides, then compared: a link inside the run's directory that points out of
+  // it is outside. Undefined when it is not such a file.
+  const runFile = async (asked: unknown): Promise<string | undefined> => {
+    const sandbox = runContext.getStore()?.sandboxDir
+    const roots = [sandbox, hostDir].filter((r): r is string => Boolean(r))
+    if (typeof asked !== 'string' || !asked || asked.includes('\0')) {
+      return undefined
+    }
+    for (const root of roots) {
+      try {
+        const realRoot = await realpath(root)
+        const real = await realpath(path.resolve(root, asked))
+        if (inside(realRoot, real)) {
+          return real
+        }
+      } catch {
+        /* not there under this root */
+      }
+    }
+    return undefined
+  }
+
+  // The reference pictures of one call, read from the run's directory and checked before the
+  // call is paid for: first every file by its size (each, and all of them together) before a
+  // byte of any is read, then each by its bytes.
+  const readReferences = async (
+    paths: string[],
+  ): Promise<{ paths: string[]; bytes: Uint8Array[] }> => {
+    const files: string[] = []
+    let declared = 0
+    for (const asked of paths) {
+      const file = await runFile(asked)
+      if (!file) {
+        throw new MediaError(
+          `${GENERATE_IMAGE_TOOL}: "${mediaLabel(asked, 'the path')}" is not a file of this run's directory`,
+        )
+      }
+      // Two spellings of one file are one picture.
+      if (files.includes(file)) {
+        continue
+      }
+      const what = `${GENERATE_IMAGE_TOOL}: the picture "${path.basename(file)}"`
+      const info = await stat(file)
+      if (!info.isFile()) {
+        throw new MediaError(`${what} is not a file`)
+      }
+      if (info.size > MEDIA_MAX_REFERENCE_BYTES) {
+        throw new MediaError(
+          `${what} is ${info.size} bytes; a reference picture is at most ${MEDIA_MAX_REFERENCE_BYTES}`,
+        )
+      }
+      declared += info.size
+      checkReferenceTotal(declared)
+      files.push(file)
+    }
+    // Then what they are, by their bytes (and what was read, held to the total again).
+    const out = { paths: [] as string[], bytes: [] as Uint8Array[] }
+    let total = 0
+    for (const file of files) {
+      const bytes = new Uint8Array(await readFile(file))
+      acceptReference(bytes, `${GENERATE_IMAGE_TOOL}: the picture "${path.basename(file)}"`)
+      total += bytes.length
+      checkReferenceTotal(total)
+      out.paths.push(file)
+      out.bytes.push(bytes)
+    }
+    return out
   }
 
   const transcribeBytes = async (
@@ -348,13 +453,29 @@ export const createMedia = async (config: IAgentConfig): Promise<IMedia | undefi
 
   if (models.image) {
     tools[GENERATE_IMAGE_TOOL] = tool({
-      description: generateImageDescription("in the run's media folder"),
+      description: generateImageDescription(
+        "in the run's media folder",
+        "of this run's directory (by the path a tool returned)",
+        takesImages,
+      ),
       inputSchema: z.object({
         prompt: z.string().min(1).max(MEDIA_MAX_PROMPT_CHARS).describe('What the image shows'),
         size: z.string().optional().describe('Optional size, "WIDTHxHEIGHT", e.g. "1024x1024"'),
         aspectRatio: z.string().optional().describe('Optional aspect ratio, e.g. "16:9"'),
+        // No .max(): Anthropic's structured output refuses maxItems; the count is checked below.
+        images: z
+          .array(z.string())
+          .optional()
+          .describe(
+            takesImages
+              ? `Optional: up to ${MEDIA_MAX_REFERENCE_IMAGES} paths of reference pictures in this run's directory`
+              : 'Not sent with this image model (it takes no reference pictures)',
+          ),
       }),
-      execute: async ({ prompt, size, aspectRatio }, { abortSignal }): Promise<IMediaFile> => {
+      execute: async (
+        { prompt, size, aspectRatio, images },
+        { abortSignal },
+      ): Promise<IMediaFile> => {
         const text = cleanMediaText(prompt)
         if (!text) {
           throw new MediaError(`${GENERATE_IMAGE_TOOL}: a prompt is required`)
@@ -370,13 +491,20 @@ export const createMedia = async (config: IAgentConfig): Promise<IMedia | undefi
         if (aspectRatio !== undefined && !mediaAspectRatio(aspectRatio)) {
           throw new MediaError(`${GENERATE_IMAGE_TOOL}: aspectRatio must look like "16:9"`)
         }
+        const asked = referencePaths(images)
+        // Read and checked before the call is paid for; not read at all for a model that takes
+        // none (the result says they were not sent).
+        const refs = takesImages && asked.length ? await readReferences(asked) : undefined
+        const references = asked.length
+          ? referenceResult(refs ? refs.paths : asked, Boolean(refs))
+          : undefined
         const result = await call(
           GENERATE_IMAGE_TOOL,
           abortSignal,
           (signal) =>
             generateImage({
               model: models.image as MediaImageModel,
-              prompt: text,
+              prompt: refs ? { text, images: refs.bytes } : text,
               n: 1,
               ...(mediaSize(size) ? { size: mediaSize(size) } : {}),
               ...(mediaAspectRatio(aspectRatio)
@@ -387,7 +515,7 @@ export const createMedia = async (config: IAgentConfig): Promise<IMedia | undefi
             }),
           () => ({ imagesGenerated: 1 }),
         )
-        return save('image', result.image.uint8Array, models.image)
+        return save('image', result.image.uint8Array, models.image, references)
       },
     }) as Tool
   }
@@ -454,25 +582,10 @@ export const createMedia = async (config: IAgentConfig): Promise<IMedia | undefi
       }),
       execute: async ({ path: asked }, { abortSignal }): Promise<ITranscription> => {
         const sandbox = runContext.getStore()?.sandboxDir
-        const roots = [sandbox, hostDir].filter((r): r is string => Boolean(r))
-        if (typeof asked !== 'string' || !asked || asked.includes('\0') || roots.length === 0) {
+        if (typeof asked !== 'string' || !asked || asked.includes('\0') || (!sandbox && !hostDir)) {
           throw new MediaError(`${TRANSCRIBE_AUDIO_TOOL}: no such file in this run's directory`)
         }
-        // Resolved THROUGH symlinks on both sides, then compared: a link inside the run's
-        // directory that points out of it is outside.
-        let file: string | undefined
-        for (const root of roots) {
-          try {
-            const realRoot = await realpath(root)
-            const real = await realpath(path.resolve(root, asked))
-            if (inside(realRoot, real)) {
-              file = real
-              break
-            }
-          } catch {
-            /* not there under this root */
-          }
-        }
+        const file = await runFile(asked)
         if (!file) {
           throw new MediaError(
             `${TRANSCRIBE_AUDIO_TOOL}: "${mediaLabel(asked, 'the path')}" is not a file of this run's directory`,
