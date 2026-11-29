@@ -1,3 +1,9 @@
+# 0.0.36 / 2026-11-29
+
+### :tada: Enhancements
+- The model menu in sections: `ComposerModelOption.section` draws consecutive options with the same section under one heading (a `role="group"` named by it), in the order given - e.g. one section per provider. `menuSections` and `menuKeyTarget` are exported, and `ComposerModelOption` and `MenuSection` as types
+- Both chip menus (model and consent) work from the keyboard: the checked row has the focus when the menu opens, ArrowUp / ArrowDown / Home / End move between rows (through the sections and round the ends), Escape closes the menu and gives the focus back to the chip, ArrowDown on the chip opens it. See docs/chat.md, "The model menu: sections and keys"
+
 # 0.0.35 / 2026-11-29
 
 ### :tada: Enhancements
