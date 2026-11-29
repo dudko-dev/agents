@@ -279,10 +279,25 @@ it('an attempt that reaches its deadline gives its run up: nothing more is writt
     assert.equal((await t.paths.lease('s1', row.runId).get()).exists, false, 'the lease is let go')
     assert.equal((await viewOf(t)).status, 'running', "the turn is still the session's")
     // The task is delivered again: at once (no lease to wait out), and nothing is done twice.
+    // "At once" is what the attempt DID, not a time: its first try at the lease took it.
     const before = llm.requests.length
-    const t1 = Date.now()
-    assert.deepEqual(await runTurnPhase(deps, 's1', 1, 0), { status: 'completed' })
-    assert.ok(Date.now() - t1 < 1500, 'no wait for the lease')
+    const tries: boolean[] = []
+    const watched: IStepDeps = {
+      ...deps,
+      port: (sessionId) => {
+        const port = deps.port(sessionId)
+        return {
+          ...port,
+          leaseAcquire: async (runId, owner, ttlMs) => {
+            const got = await port.leaseAcquire(runId, owner, ttlMs)
+            tries.push(got)
+            return got
+          },
+        }
+      },
+    }
+    assert.deepEqual(await runTurnPhase(watched, 's1', 1, 0), { status: 'completed' })
+    assert.deepEqual(tries, [true], 'no wait for the lease: taken at the first try')
     assert.equal(writes('eta'), 1, 'the write is answered from the journal')
     const again = llm.requests.slice(before)
     assert.equal(again.filter((r) => stageOf(r) === 'planner').length, 0)
