@@ -41,7 +41,9 @@ An everyday assistant that runs entirely in the browser, built on
   (`sql_load_file`), and `run_js` reads the files (`fs.readFile`). Nothing is uploaded anywhere.
   The two converters are parts of the app under their own licences (PolyForm Noncommercial 1.0.0,
   with the PolyForm Free Trial for evaluation at work), not this project's MIT License, and they
-  are not resold: [terms of use](https://agent.dudko.dev/terms/#components).
+  are not resold. Their author lets this project use them in this app as an exception that is
+  this project's alone: a copy or fork of the app gets no right to them and needs its own
+  licence ([terms of use](https://agent.dudko.dev/terms/#components)).
 - **Reads and makes pictures**: an attached image goes to a chat model that can see it (downscaled
   first); `generate_image` uses an image model of Google AI, OpenAI or OpenRouter, picked from the
   key's own listing (Settings → Images; each picture is paid for with the key; at most 4 an
