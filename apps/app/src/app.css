@@ -1399,6 +1399,14 @@ h1 {
 .dialog .btn {
   min-height: 44px;
 }
+/* The dialog's buttons stay in view at its bottom while a long one scrolls (a phone). */
+.dialog__actions {
+  position: sticky;
+  bottom: 0;
+  margin-bottom: -20px;
+  padding: 12px 0 20px;
+  background: var(--c-surface);
+}
 .dialog .choice legend {
   margin-bottom: 8px;
 }
@@ -1445,5 +1453,9 @@ h1 {
   .dialog .prow__actions {
     flex-direction: column;
     align-items: stretch;
+  }
+  .dialog__actions {
+    margin-bottom: -16px;
+    padding-bottom: 16px;
   }
 }

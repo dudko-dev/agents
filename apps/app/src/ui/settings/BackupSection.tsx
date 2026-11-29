@@ -213,7 +213,7 @@ export const BackupDialog = ({
             {saved}
           </p>
         )}
-        <div className="prow__actions">
+        <div className="prow__actions dialog__actions">
           <button type="submit" className="btn btn--primary" disabled={busy} aria-busy={busy}>
             {busy ? t('awr.status.running') : t('bk.download')}
           </button>
@@ -257,6 +257,8 @@ const partLine = (
   if (part === 'settings') return { label: t('bk.part.settings'), ok: p.ok }
   // A part that failed its checks is counted as the manifest says (nothing of it is used).
   const count = p.ok ? (p.value as unknown[]).length : opened.manifest.contents[part]
+  // Nothing of a kind in the backup: no line for it.
+  if (p.ok && count === 0) return undefined
   if (part === 'files') {
     const files = opened.files?.ok ? opened.files.value : []
     const size = formatBytes(
@@ -287,7 +289,8 @@ const resultLines = (
     part: keyof PartChoice,
     text: () => string,
   ) => {
-    if (!outcome) return
+    // A part with nothing in it (no line in the summary) has nothing to say either.
+    if (!outcome || !partLine(opened, part, t, locale)) return
     if (outcome.ok) lines.push({ text: text(), ok: true })
     else failed(part)
   }
@@ -431,7 +434,7 @@ export const RestoreDialog = ({ onClose }: { onClose: () => void }) => {
               {t(view.problem)}
             </p>
           )}
-          <div className="prow__actions">
+          <div className="prow__actions dialog__actions">
             <button
               type="button"
               className="btn btn--primary"
@@ -515,7 +518,7 @@ export const RestoreDialog = ({ onClose }: { onClose: () => void }) => {
               {t(view.problem)}
             </p>
           )}
-          <div className="prow__actions">
+          <div className="prow__actions dialog__actions">
             <button
               type="submit"
               className="btn btn--primary"
@@ -550,7 +553,7 @@ export const RestoreDialog = ({ onClose }: { onClose: () => void }) => {
               </li>
             ))}
           </ul>
-          <div className="prow__actions">
+          <div className="prow__actions dialog__actions">
             <button type="button" className="btn btn--primary" onClick={restart}>
               {t('bk.restart')}
             </button>

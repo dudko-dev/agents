@@ -263,7 +263,7 @@ const DeleteEverything = ({
           testId="delete-dialog"
         >
           <p>{t('set.deleteAllConfirm')}</p>
-          <div className="prow__actions">
+          <div className="prow__actions dialog__actions">
             <button
               type="button"
               className="btn btn--primary"
