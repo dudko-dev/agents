@@ -143,6 +143,10 @@ const tr: Catalog = {
   'img.picturesDraw': 'Her zaman çiz',
   'img.picturesNote':
     '“Bana sor”: asistan her sohbette bir kez, görsel mi oluşturacağını (bu anahtarın görsel kotasını kullanır) yoksa SVG olarak mı çizeceğini sorar.',
+  'img.references':
+    'Sizin ya da gösterdiğiniz bir şeyin görseli için (eklenmiş bir fotoğraf, dosyalarınızdaki bir görsel) asistan, sonuç ona benzesin diye bu görseli açıklamayla birlikte {provider} hizmetine gönderir.',
+  'img.noReferences':
+    'Bu görsel modeli yalnızca sözcüklerle çalışır: eklenmiş bir fotoğrafı kullanamaz, bu yüzden sizin görseliniz size benzemez.',
   'img.refused': 'Resim oluşturulmadı. {reason}',
   'search.title': 'Web araması',
   'search.lead':
@@ -518,6 +522,9 @@ const tr: Catalog = {
   'awr.noAttachmentsWhileBusy':
     'Asistan çalışırken dosya eklenemez. Dosyaları bir sonraki mesajınızla gönderin.',
   'awr.mediaImage': 'Asistanın oluşturduğu resim: {path}',
+  'awr.mediaReferences': 'Referans: {names}',
+  'awr.mediaReferencesUnused':
+    'Kullanılmadı: bu görsel modeli referans görsel kabul etmez: {names}',
   'awr.imageOpen': '{name} görselini aç',
   'awr.imagePrevious': 'Önceki görsel',
   'awr.imageNext': 'Sonraki görsel',

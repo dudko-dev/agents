@@ -2,7 +2,7 @@ import { Suspense, lazy, useState } from 'react'
 import type { MessageKey } from '../i18n/en.ts'
 import { useI18n } from '../i18n/react.tsx'
 import { TIERS } from '../models/families.ts'
-import { canMakeImages, pickImageModel } from '../models/image.ts'
+import { canMakeImages, imagesTakeReferences, pickImageModel } from '../models/image.ts'
 import { canSearch, pickSearchModel, searchModels } from '../models/search.ts'
 import { TAB_LABEL, visibleTabs, type SettingsTab } from './settings/tabs.ts'
 import type { RolePicks } from '../models/rank.ts'
@@ -297,6 +297,14 @@ const ImagesSection = ({
           )}
           {provider && models.loaded && !models.refreshing && !pick && (
             <p className="note">{t('img.noModel', { provider: PROVIDERS[provider].label })}</p>
+          )}
+          {/* What leaves with a picture of the person: their own picture, to this provider. */}
+          {provider && pick && (
+            <p className="muted small" data-testid="image-references">
+              {imagesTakeReferences(provider, pick.model)
+                ? t('img.references', { provider: PROVIDERS[provider].label })
+                : t('img.noReferences')}
+            </p>
           )}
           {/* Only with an image model: without one the assistant always draws. */}
           {provider && pick && (

@@ -147,6 +147,10 @@ const fi: Catalog = {
   'img.picturesDraw': 'Piirrä aina',
   'img.picturesNote':
     '”Kysy minulta”: kerran keskustelua kohden avustaja kysyy, luodaanko kuva (se kuluttaa tämän avaimen kuvakiintiötä) vai piirretäänkö se SVG:nä.',
+  'img.references':
+    'Kun pyydät kuvaa itsestäsi tai jostain, mitä näytät (liitetty valokuva, kuva tiedostoistasi), avustaja lähettää sen kuvan kuvauksen kanssa palveluun {provider}, jotta tulos muistuttaa sitä.',
+  'img.noReferences':
+    'Tämä kuvamalli toimii vain sanojen varassa: se ei voi käyttää liitettyä valokuvaa, joten kuva sinusta ei näytä sinulta.',
   'img.refused': 'Kuvaa ei luotu. {reason}',
   'search.title': 'Verkkohaku',
   'search.lead':
@@ -523,6 +527,8 @@ const fi: Catalog = {
   'awr.noAttachmentsWhileBusy':
     'Tiedostoja ei voi lisätä avustajan työskennellessä. Lähetä ne seuraavan viestisi mukana.',
   'awr.mediaImage': 'Avustajan luoma kuva: {path}',
+  'awr.mediaReferences': 'Mallikuva: {names}',
+  'awr.mediaReferencesUnused': 'Ei käytetty – tämä kuvamalli ei ota mallikuvia: {names}',
   'awr.imageOpen': 'Avaa kuva {name}',
   'awr.imagePrevious': 'Edellinen kuva',
   'awr.imageNext': 'Seuraava kuva',

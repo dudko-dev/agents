@@ -150,6 +150,10 @@ const sk: Catalog = {
   'img.picturesDraw': 'Vždy kresliť',
   'img.picturesNote':
     '„Opýtať sa ma“: raz za chat sa asistent opýta, či má obrázok vygenerovať (čerpá kvótu obrázkov tohto kľúča), alebo ho nakresliť ako SVG.',
+  'img.references':
+    'Pri obrázku s vami alebo s niečím, čo ukážete (priložená fotka, obrázok z vašich súborov), asistent pošle tento obrázok spolu s popisom službe {provider}, aby sa mu výsledok podobal.',
+  'img.noReferences':
+    'Tento obrázkový model pracuje len so slovami: priloženú fotku použiť nemôže, takže obrázok s vami sa vám nebude podobať.',
   'img.refused': 'Obrázok nevznikol. {reason}',
   'search.title': 'Vyhľadávanie na webe',
   'search.lead':
@@ -548,6 +552,8 @@ const sk: Catalog = {
   'awr.noAttachmentsWhileBusy':
     'Súbory nemožno pridávať, kým asistent pracuje. Pošlite ich s ďalšou správou.',
   'awr.mediaImage': 'Obrázok vytvorený asistentom: {path}',
+  'awr.mediaReferences': 'Predloha: {names}',
+  'awr.mediaReferencesUnused': 'Nepoužité – tento obrázkový model neprijíma predlohy: {names}',
   'awr.imageOpen': 'Otvoriť obrázok {name}',
   'awr.imagePrevious': 'Predchádzajúci obrázok',
   'awr.imageNext': 'Ďalší obrázok',

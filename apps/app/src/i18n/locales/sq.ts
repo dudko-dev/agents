@@ -144,6 +144,10 @@ const sq: Catalog = {
   'img.picturesDraw': 'Vizato gjithmonë',
   'img.picturesNote':
     '«Më pyet»: një herë për bisedë, asistenti pyet nëse të gjenerojë një figurë (përdor kuotën e figurave të këtij çelësi) apo ta vizatojë si SVG.',
+  'img.references':
+    'Për një figurë me ju ose me diçka që tregoni (një foto e bashkëngjitur, një figurë nga skedarët tuaj), asistenti e dërgon atë figurë te {provider} bashkë me përshkrimin, që rezultati t’i ngjajë.',
+  'img.noReferences':
+    'Ky model figurash punon vetëm me fjalë: nuk mund të përdorë një foto të bashkëngjitur, ndaj një figurë me ju nuk do t’ju ngjajë.',
   'img.refused': 'Figura nuk u krijua. {reason}',
   'search.title': 'Kërkim në ueb',
   'search.lead':
@@ -523,6 +527,9 @@ const sq: Catalog = {
   'awr.noAttachmentsWhileBusy':
     'Nuk mund të shtohen skedarë ndërsa asistenti punon. Dërgojini me mesazhin tuaj të ardhshëm.',
   'awr.mediaImage': 'Figurë e krijuar nga asistenti: {path}',
+  'awr.mediaReferences': 'Referencë: {names}',
+  'awr.mediaReferencesUnused':
+    'Nuk u përdor – ky model figurash nuk merr figura reference: {names}',
   'awr.imageOpen': 'Hap figurën {name}',
   'awr.imagePrevious': 'Figura e mëparshme',
   'awr.imageNext': 'Figura tjetër',

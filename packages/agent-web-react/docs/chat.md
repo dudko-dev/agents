@@ -476,7 +476,7 @@ run can write files and transcribe audio. The bytes are **never in the state**: 
 is in the workspace (`VirtualFileSystem`) at its `path`.
 
 ```ts
-agent.media // MediaView[] | undefined - { kind: 'image' | 'speech', path, mediaType, bytes, model, stepId? }
+agent.media // MediaView[] | undefined - { kind: 'image' | 'speech', path, mediaType, bytes, model, references?, stepId? }
 agent.transcripts // TranscriptView[] | undefined - { source, name, text, language?, durationInSeconds?, model }
 message.media / message.transcripts // the same, kept on each assistant turn
 step.media // the files that step's tool calls wrote
@@ -488,6 +488,11 @@ step.media // the files that step's tool calls wrote
   file is read from `files` into an object URL that is revoked when the message goes away. Only
   the types the core generates are rendered (PNG, JPEG, GIF, WebP; its audio list) - anything
   else, **SVG included**, a file that is gone, or no `files` at all is a chip with the path;
+- **a picture made with reference pictures** (`generate_image` with `images`: the person's photo,
+  "like this") with a line under it that names them - "Reference: me.jpg" - or, when the image
+  model takes none and made the picture from the text alone, "Not used - this image model takes
+  no reference pictures: me.jpg". `media.references` is `{ used, count, paths }` (paths, never
+  bytes; the full paths are the line's tooltip);
 - **a transcript** as a folded "Transcript of memo.mp3" block, marked as what was said in the
   user's file: it is content, shown as plain text, never as markup.
 
@@ -500,8 +505,8 @@ parts on their own; `mediaFamilyOf(mediaType)` says `'image'`, `'audio'` or `und
 run's, the turn's and the conversation's usage, and `<UsageBadge>` shows "· 2 media calls · 1
 decision call" when there were some (`showCalls={false}` hides them).
 
-Labels: `mediaImage`, `mediaAudio`, `mediaFile`, `transcriptOf`, `transcriptNote`, `usageMedia`,
-`usageDecisions`.
+Labels: `mediaImage`, `mediaAudio`, `mediaFile`, `mediaReferences`, `mediaReferencesUnused`,
+`transcriptOf`, `transcriptNote`, `usageMedia`, `usageDecisions`.
 
 ## Files written in a turn: chips, previews, the HTML frame
 
@@ -1142,7 +1147,10 @@ use the real file system). The composer saves attachments into it under
 download, delete, upload), and `createFileTools(files)` gives the agent
 `fs_list`, `fs_read` (read-only), `fs_write` and `fs_delete` over the same
 files — so "summarise the PDF I attached and save the summary next to it"
-works.
+works. The goal names where each saved picture or file is ("Also attached: - picture "me.jpg"
+(also saved as /attachments/me.jpg)"), so a tool can take the file itself by its path - the core's
+`generate_image` sends it to an image model that takes reference pictures ("a picture of me
+riding a dinosaur").
 
 `<FilesPanel>` (usable on its own) props: `allowUpload` / `allowDelete` (both default true),
 `uploadDir` (where uploads go, default `/uploads`), `onOpen(file)` (a row was clicked, in addition to
@@ -1463,7 +1471,8 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
   `approvalLeadHelper` *(fn: role?, depth)*.
 - **Image viewer:** `imageOpen` *(fn: name)*, `imagePrevious`, `imageNext`, `imageZoom`, `imageCount` *(fn: index, total)* (it also uses `close`, `download`, `fileDownload`).
 - **Media, decisions, search:** `mediaImage` *(fn: path)*, `mediaAudio` *(fn: path)*, `mediaFile`
-  *(fn: path)*, `transcriptOf` *(fn: name)*, `transcriptNote`, `usageMedia` *(fn: calls, made - `calls` counts failed ones too; "pictures made" is `made.imagesGenerated`; `''` hides it)*,
+  *(fn: path)*, `mediaReferences` *(fn: names)*, `mediaReferencesUnused` *(fn: names)*,
+  `transcriptOf` *(fn: name)*, `transcriptNote`, `usageMedia` *(fn: calls, made - `calls` counts failed ones too; "pictures made" is `made.imagesGenerated`; `''` hides it)*,
   `usageDecisions` *(fn: n)*, `decisionAccepted` *(fn: choice, confidence)*, `decisionFellBack`
   *(fn: reason, detail)*, `decisionReasons` *(map by `low-confidence` / `invalid-choice` /
   `invalid-confidence` / `error` / `timeout` / `needs-model`)*, `searchQuery`, `searchNoResults`,

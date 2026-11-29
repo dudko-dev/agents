@@ -154,6 +154,10 @@ const fr: Catalog = {
   'img.picturesDraw': 'Toujours dessiner',
   'img.picturesNote':
     '« Me demander » : une fois par discussion, l’assistant demande s’il faut générer une image (cela utilise le quota d’images de cette clé) ou la dessiner en SVG.',
+  'img.references':
+    'Pour une image de vous ou de quelque chose que vous montrez (une photo jointe, une image de vos fichiers), l’assistant envoie cette image à {provider} avec la description, afin que le résultat lui ressemble.',
+  'img.noReferences':
+    'Ce modèle d’images ne travaille qu’avec des mots : il ne peut pas utiliser une photo jointe, donc une image de vous ne vous ressemblera pas.',
   'img.refused': 'L’image n’a pas été créée. {reason}',
   'search.title': 'Recherche web',
   'search.lead':
@@ -549,6 +553,9 @@ const fr: Catalog = {
   'awr.noAttachmentsWhileBusy':
     'Impossible d’ajouter des fichiers pendant que l’assistant travaille. Envoyez-les avec votre prochain message.',
   'awr.mediaImage': 'Image créée par l’assistant : {path}',
+  'awr.mediaReferences': 'Référence : {names}',
+  'awr.mediaReferencesUnused':
+    'Non utilisée – ce modèle d’images ne prend pas d’images de référence : {names}',
   'awr.imageOpen': "Ouvrir l'image {name}",
   'awr.imagePrevious': 'Image précédente',
   'awr.imageNext': 'Image suivante',

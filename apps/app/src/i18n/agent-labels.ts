@@ -164,6 +164,8 @@ export const agentLabelsOf = (t: Translate, locale: string): AgentLabelsOverride
   preview: t('awr.preview'),
   bytes: (n) => formatBytes(locale, n),
   mediaImage: (path) => t('awr.mediaImage', { path }),
+  mediaReferences: (names) => t('awr.mediaReferences', { names }),
+  mediaReferencesUnused: (names) => t('awr.mediaReferencesUnused', { names }),
   imageOpen: (name) => t('awr.imageOpen', { name }),
   imagePrevious: t('awr.imagePrevious'),
   imageNext: t('awr.imageNext'),

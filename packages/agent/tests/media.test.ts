@@ -4,6 +4,7 @@ import {
   mkdtemp,
   readdir,
   readFile,
+  realpath,
   rm,
   symlink,
   truncate,
@@ -23,6 +24,10 @@ import {
   MEDIA_MAX_AUDIO_INPUT_BYTES,
   MEDIA_MAX_IMAGE_BYTES,
   MEDIA_MAX_PROMPT_CHARS,
+  MEDIA_MAX_REFERENCE_BYTES,
+  MEDIA_MAX_REFERENCE_IMAGES,
+  MEDIA_MAX_REFERENCE_SIDE,
+  MEDIA_MAX_REFERENCE_TOTAL_BYTES,
   MEDIA_MAX_SPEECH_BYTES,
   MEDIA_MAX_SPEECH_CHARS,
   MEDIA_MAX_TRANSCRIPT_CHARS,
@@ -35,15 +40,19 @@ import type { AgentEvent, IAgentConfig, IUsage } from '../src/types.ts'
 import { accumulateUsage, normalizeUsage } from '../src/utils.ts'
 import {
   base64Of,
+  gifOf,
   htmlBytes,
   jpegBytes,
+  jpegOf,
   mockImageModel,
   mockSpeechModel,
   mockTranscriptionModel,
   mp3Bytes,
   pngBytes,
+  pngOf,
   svgBytes,
   wavBytes,
+  webpOf,
 } from './helpers/media-models.ts'
 
 // The media tools on their own: mock image / speech / transcription models (the AI SDK's model
@@ -344,6 +353,303 @@ test('media.dir: generated files go to the host directory instead, and are kept 
   } finally {
     await rm(keep, { recursive: true, force: true })
   }
+})
+
+// ── generate_image: reference pictures ───────────────────────────────────────
+
+interface IReferenced extends ISaved {
+  references?: { used: boolean; count: number; paths: string[]; note?: string }
+}
+
+const photo = pngOf(640, 480, 2_000)
+const takes = (extra: Partial<IMediaConfig> = {}) => {
+  const image = mockImageModel(pngBytes(300), { supportsFileInputs: true })
+  return { image, media: { imageModel: image.model, ...extra } as IMediaConfig }
+}
+
+test('references: a picture of the run directory goes with the prompt - the model gets text AND the image; the result and the event name the path, never the bytes', async () => {
+  const { image, media } = takes()
+  await withRun(media, async (h) => {
+    await writeFile(path.join(h.dir, 'me.png'), photo)
+    const out = (await h.call(GENERATE_IMAGE_TOOL, {
+      prompt: 'the man in the picture, riding a dinosaur',
+      images: ['me.png'],
+    })) as IReferenced
+    assert.equal(image.calls.length, 1)
+    assert.equal(image.calls[0].prompt, 'the man in the picture, riding a dinosaur')
+    assert.deepEqual(image.calls[0].files, [{ mediaType: 'image/png', bytes: photo }])
+    const real = path.join(await realpath(h.dir), 'me.png')
+    assert.deepEqual(out.references, { used: true, count: 1, paths: [real] })
+    const generated = h.events.find((e) => e.type === 'media.generated')
+    assert.ok(generated?.type === 'media.generated')
+    assert.deepEqual(generated.references, { used: true, count: 1, paths: [real] })
+    assert.ok(!JSON.stringify([out, h.events]).includes(base64Of(photo).slice(0, 40)))
+    assert.equal(h.usage.mediaCalls, 1)
+    assert.equal(h.usage.imagesGenerated, 1)
+    // An absolute path inside the run directory works too; JPEG and every kind of WebP are taken,
+    // and what is sent is what the bytes are (a PNG named .jpg goes as a PNG).
+    await writeFile(path.join(h.dir, 'odd.jpg'), photo)
+    await writeFile(path.join(h.dir, 'a.jpg'), jpegOf(800, 600, 500))
+    await writeFile(path.join(h.dir, 'b.webp'), webpOf(300, 200, 'lossy'))
+    await writeFile(path.join(h.dir, 'c.webp'), webpOf(300, 200, 'lossless'))
+    await h.call(GENERATE_IMAGE_TOOL, {
+      prompt: 'x',
+      images: [path.join(h.dir, 'odd.jpg'), 'a.jpg', 'b.webp', 'c.webp'],
+    })
+    assert.deepEqual(
+      image.calls[1].files?.map((f) => f.mediaType),
+      ['image/png', 'image/jpeg', 'image/webp', 'image/webp'],
+    )
+  })
+})
+
+test('references: media.dir is readable as the run directory is (a picture made earlier)', async () => {
+  const keep = await mkdtemp(path.join(tmpdir(), 'agent-media-keep-'))
+  try {
+    await writeFile(path.join(keep, 'earlier.png'), photo)
+    const { image, media } = takes({ dir: keep })
+    await withRun(media, async (h) => {
+      await h.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: ['earlier.png'] })
+      assert.deepEqual(image.calls[0].files, [{ mediaType: 'image/png', bytes: photo }])
+    })
+  } finally {
+    await rm(keep, { recursive: true, force: true })
+  }
+})
+
+test('references: a model that takes none makes the picture from the text, and the result says plainly they were not sent', async () => {
+  for (const media of [
+    { imageModel: mockImageModel(pngBytes(300)).model },
+    { imageModel: mockImageModel(pngBytes(300), { supportsFileInputs: false }).model },
+    {
+      imageModel: mockImageModel(pngBytes(300), { supportsFileInputs: true }).model,
+      imageInputs: false,
+    },
+  ] as IMediaConfig[]) {
+    await withRun(media, async (h) => {
+      await writeFile(path.join(h.dir, 'me.png'), photo)
+      const out = (await h.call(GENERATE_IMAGE_TOOL, {
+        prompt: 'me riding a dinosaur',
+        images: ['me.png', 'not/even/there.png'],
+      })) as IReferenced
+      assert.equal(path.dirname(out.path), path.join(h.dir, 'media'))
+      assert.deepEqual(
+        { ...out.references, note: undefined },
+        { used: false, count: 2, paths: ['me.png', 'not/even/there.png'], note: undefined },
+      )
+      assert.match(out.references?.note ?? '', /takes no reference pictures/)
+      assert.match(out.references?.note ?? '', /were NOT sent/)
+      assert.match(out.references?.note ?? '', /made from the text prompt alone/)
+      const generated = h.events.find((e) => e.type === 'media.generated')
+      assert.ok(generated?.type === 'media.generated' && generated.references?.used === false)
+      assert.equal(h.usage.imagesGenerated, 1)
+    })
+  }
+  const plain = mockImageModel(pngBytes(300))
+  await withRun({ imageModel: plain.model }, async (h) => {
+    await writeFile(path.join(h.dir, 'me.png'), photo)
+    await h.call(GENERATE_IMAGE_TOOL, { prompt: 'me', images: ['me.png'] })
+    assert.deepEqual(plain.calls, [{ prompt: 'me', size: undefined, aspectRatio: undefined, n: 1 }])
+  })
+})
+
+test('references: which models take them - the model object (supportsFileInputs, also as a promise), or the host (imageInputs)', async () => {
+  const sent = async (media: IMediaConfig, image: ReturnType<typeof mockImageModel>) => {
+    await withRun(media, async (h) => {
+      await writeFile(path.join(h.dir, 'p.png'), photo)
+      await h.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: ['p.png'] })
+    })
+    return image.calls[0].files?.length ?? 0
+  }
+  const promised = mockImageModel(pngBytes(300), { supportsFileInputs: Promise.resolve(true) })
+  assert.equal(await sent({ imageModel: promised.model }, promised), 1)
+  const unknown = mockImageModel(pngBytes(300))
+  assert.equal(await sent({ imageModel: unknown.model, imageInputs: true }, unknown), 1)
+  const maybe = mockImageModel(pngBytes(300), { supportsFileInputs: Promise.resolve(undefined) })
+  assert.equal(await sent({ imageModel: maybe.model }, maybe), 0)
+  await assert.rejects(
+    createMedia(config({ imageModel: unknown.model, imageInputs: 'yes' as never })),
+    /media\.imageInputs must be true or false/,
+  )
+  const describe = async (media: IMediaConfig) =>
+    String(
+      ((await createMedia(config(media)))!.tools[GENERATE_IMAGE_TOOL] as { description?: string })
+        .description,
+    )
+  const yes = await describe({ imageModel: unknown.model, imageInputs: true })
+  assert.match(yes, /SEES as references/)
+  assert.match(yes, /of this run's directory/)
+  assert.match(
+    yes,
+    /Never describe a person's face or a thing in words instead of passing their picture/,
+  )
+  const no = await describe({ imageModel: unknown.model })
+  assert.match(no, /takes no reference pictures: images are not sent/)
+})
+
+test('traversal: only a picture inside the run directory can be a reference - refused before a call is paid for', async () => {
+  const { image, media } = takes()
+  await withRun(media, async (h) => {
+    const root = path.dirname(h.dir)
+    const outside = path.join(root, 'outside.png')
+    await writeFile(outside, photo)
+    await mkdir(`${h.dir}-other`)
+    await writeFile(path.join(`${h.dir}-other`, 'a.png'), photo)
+    await symlink(outside, path.join(h.dir, 'link.png'))
+    await symlink(root, path.join(h.dir, 'up'))
+    for (const asked of [
+      '../outside.png',
+      outside,
+      'media/../../outside.png',
+      `${h.dir}-other/a.png`,
+      '../run-1-other/a.png',
+      'link.png',
+      'up/outside.png',
+      '/etc/hostname',
+      'nope.png',
+      '.',
+    ]) {
+      await assert.rejects(
+        h.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: [asked] }),
+        /is not a file of this run's directory|is not a file/,
+        JSON.stringify(asked),
+      )
+    }
+    assert.equal(image.calls.length, 0, 'nothing outside was read or sent')
+    assert.equal(h.usage.mediaCalls, undefined)
+  })
+})
+
+test('references: each must BE a picture an image model takes, by its bytes - not text, SVG, HTML, GIF, audio or a cut-off file', async () => {
+  const { image, media } = takes()
+  await withRun(media, async (h) => {
+    const cases: [string, Uint8Array, RegExp][] = [
+      [
+        'notes.png',
+        new TextEncoder().encode('not a picture at all'),
+        /its bytes are not a known image format/,
+      ],
+      ['drawing.png', svgBytes(), /not a picture an image model takes as a reference/],
+      ['page.png', htmlBytes(), /not a picture an image model takes as a reference/],
+      ['anim.png', gifOf(64, 64), /its bytes are image\/gif/],
+      ['sound.png', wavBytes(), /its bytes are audio\/wav/],
+      ['cut.png', pngBytes(20), /its size in pixels cannot be read/],
+      ['empty.png', new Uint8Array(0), /is empty/],
+    ]
+    for (const [name, bytes, why] of cases) {
+      await writeFile(path.join(h.dir, name), bytes)
+      await assert.rejects(h.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: [name] }), why)
+    }
+    await mkdir(path.join(h.dir, 'folder.png'))
+    await assert.rejects(
+      h.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: ['folder.png'] }),
+      /is not a file/,
+    )
+    await writeFile(path.join(h.dir, 'good.png'), photo)
+    await assert.rejects(
+      h.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: ['good.png', 'drawing.png'] }),
+      /not a picture/,
+    )
+    assert.equal(image.calls.length, 0)
+    assert.equal(h.usage.mediaCalls, undefined)
+  })
+})
+
+test('references: bounded - the count, the bytes of one (judged before a byte is read), of all of them, and the pixels', async () => {
+  const { image, media } = takes()
+  await withRun(media, async (h) => {
+    const many = Array.from({ length: MEDIA_MAX_REFERENCE_IMAGES + 1 }, (_, i) => `p${i}.png`)
+    for (const p of many) await writeFile(path.join(h.dir, p), photo)
+    await assert.rejects(
+      h.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: many }),
+      new RegExp(
+        `${MEDIA_MAX_REFERENCE_IMAGES + 1} reference pictures; at most ${MEDIA_MAX_REFERENCE_IMAGES}`,
+      ),
+    )
+    await h.call(GENERATE_IMAGE_TOOL, {
+      prompt: 'x',
+      images: [...many.slice(0, MEDIA_MAX_REFERENCE_IMAGES), 'p0.png'],
+    })
+    assert.equal(image.calls.at(-1)?.files?.length, MEDIA_MAX_REFERENCE_IMAGES)
+    // Two spellings of one file are one picture.
+    await h.call(GENERATE_IMAGE_TOOL, {
+      prompt: 'x',
+      images: ['p0.png', './p0.png', path.join(h.dir, 'p0.png')],
+    })
+    assert.equal(image.calls.at(-1)?.files?.length, 1)
+
+    await writeFile(path.join(h.dir, 'wide.png'), pngOf(MEDIA_MAX_REFERENCE_SIDE + 1, 10))
+    await writeFile(path.join(h.dir, 'tall.jpg'), jpegOf(10, MEDIA_MAX_REFERENCE_SIDE + 1))
+    await writeFile(
+      path.join(h.dir, 'edge.png'),
+      pngOf(MEDIA_MAX_REFERENCE_SIDE, MEDIA_MAX_REFERENCE_SIDE),
+    )
+    for (const p of ['wide.png', 'tall.jpg']) {
+      await assert.rejects(
+        h.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: [p] }),
+        new RegExp(`at most ${MEDIA_MAX_REFERENCE_SIDE} px on its longer side`),
+      )
+    }
+    await h.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: ['edge.png'] })
+
+    await writeFile(path.join(h.dir, 'max.png'), pngOf(100, 100, MEDIA_MAX_REFERENCE_BYTES))
+    await h.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: ['max.png'] })
+    // One byte over (a sparse file: refused by its size, nothing is read).
+    await writeFile(path.join(h.dir, 'over.png'), photo)
+    await truncate(path.join(h.dir, 'over.png'), MEDIA_MAX_REFERENCE_BYTES + 1)
+    await assert.rejects(
+      h.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: ['over.png'] }),
+      /"over\.png" is \d+ bytes; a reference picture is at most \d+$/,
+    )
+    // Together, judged by the sizes before a byte is read: two files (not even pictures) that
+    // would pass one by one are refused for their total, not for what they hold.
+    const half = Math.floor(MEDIA_MAX_REFERENCE_TOTAL_BYTES / 2) + 1
+    for (const name of ['big-a.png', 'big-b.png']) {
+      await writeFile(path.join(h.dir, name), 'x')
+      await truncate(path.join(h.dir, name), half)
+    }
+    await assert.rejects(
+      h.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: ['big-a.png', 'big-b.png'] }),
+      /the reference pictures come to .*; together they are at most/,
+    )
+    const calls = image.calls.length
+    // Together: two that pass one by one are too much.
+    const big = Math.ceil(MEDIA_MAX_REFERENCE_TOTAL_BYTES / 2) + 1
+    await writeFile(path.join(h.dir, 'a.png'), pngOf(100, 100, big))
+    await writeFile(path.join(h.dir, 'b.png'), pngOf(100, 100, big))
+    await assert.rejects(
+      h.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: ['a.png', 'b.png'] }),
+      /the reference pictures come to .*; together they are at most/,
+    )
+    assert.equal(image.calls.length, calls)
+  })
+})
+
+test('references: what the model sends is checked; the budget is as for any image', async () => {
+  const { image, media } = takes({ maxCalls: 2 })
+  await withRun(media, async (h) => {
+    await writeFile(path.join(h.dir, 'p.png'), photo)
+    for (const images of [[42], ['p.png\nq.png'], ['p.png\u0000'], ['x'.repeat(1025)], {}]) {
+      await assert.rejects(
+        h.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images }),
+        /images must be a list of file paths/,
+      )
+    }
+    const out = (await h.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: [] })) as IReferenced
+    assert.equal(out.references, undefined)
+    await h.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: ['p.png'] })
+    await assert.rejects(
+      h.call(GENERATE_IMAGE_TOOL, { prompt: 'y', images: ['p.png'] }),
+      MediaBudgetError,
+    )
+    assert.equal(image.calls.length, 2)
+    assert.deepEqual(mediaUsageOf(h.usage), {
+      mediaCalls: 2,
+      imagesGenerated: 2,
+      speechCharacters: 0,
+      transcriptionSeconds: 0,
+    })
+  })
 })
 
 // ── generate_speech ──────────────────────────────────────────────────────────

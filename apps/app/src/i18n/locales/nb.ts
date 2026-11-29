@@ -144,6 +144,10 @@ const nb: Catalog = {
   'img.picturesDraw': 'Alltid tegn',
   'img.picturesNote':
     '«Spør meg»: én gang per chat spør assistenten om den skal generere et bilde (det bruker bildekvoten til denne nøkkelen) eller tegne det som SVG.',
+  'img.references':
+    'For et bilde av deg eller av noe du viser (et vedlagt bilde, et bilde fra filene dine), sender assistenten det bildet til {provider} sammen med beskrivelsen, så resultatet ligner på det.',
+  'img.noReferences':
+    'Denne bildemodellen arbeider bare med ord: den kan ikke bruke et vedlagt bilde, så et bilde av deg vil ikke ligne på deg.',
   'img.refused': 'Bildet ble ikke laget. {reason}',
   'search.title': 'Nettsøk',
   'search.lead':
@@ -519,6 +523,8 @@ const nb: Catalog = {
   'awr.noAttachmentsWhileBusy':
     'Filer kan ikke legges til mens assistenten arbeider. Send dem med neste melding.',
   'awr.mediaImage': 'Bilde laget av assistenten: {path}',
+  'awr.mediaReferences': 'Referanse: {names}',
+  'awr.mediaReferencesUnused': 'Ikke brukt – denne bildemodellen tar ikke referansebilder: {names}',
   'awr.imageOpen': 'Åpne bildet {name}',
   'awr.imagePrevious': 'Forrige bilde',
   'awr.imageNext': 'Neste bilde',

@@ -185,7 +185,17 @@ its own.
   `ProviderDef.image.rank`, the person's choice on top), `resolveImageProvider`, `readsImages`.
   A provider makes images only where its AI SDK package has an image model (`ProviderDef.image`:
   Google - the Gemini image models -, OpenAI, OpenRouter; not Anthropic). `watchImageModel` (`models/watch.ts`): a refusal is reported with a marker and
-  rethrown - one request, no retry, no other model.
+  rethrown - one request, no retry, no other model. Reference pictures (the person's photo with
+  `generate_image`'s `images`): `ProviderDef.image.references(model)` - from the providers' docs,
+  dated in each module (every Gemini image model; GPT Image, not DALL·E; on OpenRouter what the
+  listing says reads images) - and `imagesTakeReferences`; the agent says it to the core
+  (`media.imageInputs`: the SDK's own `supportsFileInputs` is "unknown" for a released Gemini id),
+  the instruction adds `referenceRule` (pass the attached photo by its path, never describe a
+  face; or: this model takes none - say so), Settings → Images says what leaves
+  (`img.references` / `img.noReferences`). The photo's path reaches the model because the React
+  composer names saved attachments in the goal ("(also saved as /attachments/…)"). Reading the
+  photo is part of the `generate_image` call: no card of its own (it goes only to the image
+  provider the person chose; the call still only adds a file). `e2e/references.spec.ts`.
 - `src/models/rank.ts` — Auto across providers: `RANK_DATA` (dated; a quality class and a cost
   class per family key - every family a provider picks from needs one, `tests/roles.test.ts`;
   `minWindow`; resellers), `rankAcross` (per role: a window that fits, then Smart quality /
@@ -522,7 +532,7 @@ pnpm nx typecheck app && pnpm nx format:check app
 - **A picture opens in the app.** The React package's image viewer (`imageViewer`, on by
   default): never a new window - in the installed app that is the browser. Its labels are
   `awr.image*` in every catalog; `e2e/viewer.spec.ts` (also under the site's CSP).
-- A new image provider: `ProviderDef.image` (`is`, `rank`, `build`) with
+- A new image provider: `ProviderDef.image` (`is`, `rank`, `references` - from its docs, dated -, `build`) with
   `capabilities: CHAT_AND_IMAGES`, its listing keeping the image models (bump `LISTING_SCHEMA` in
   `models/tiers.ts` when what is kept of a listing changes: stored listings are then read again),
   tests in `tests/image.test.ts`.

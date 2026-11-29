@@ -10,7 +10,7 @@ import { z } from 'zod'
 import type { IPlanStep, IUsage } from '../agent/loop-types.js'
 import type { AgentEvent } from '../events.js'
 import { fileToolBindingOf } from '../files/tools.js'
-import { normalizePath, type VirtualFileSystem } from '../files/vfs.js'
+import { normalizePath, type VirtualFile, type VirtualFileSystem } from '../files/vfs.js'
 import type { RunFile } from '../images.js'
 import {
   buildMediaModelFromSpec,
@@ -22,6 +22,8 @@ import type { CredentialStore } from '../secrets/store.js'
 import { defineTool } from './define.js'
 import {
   acceptMedia,
+  acceptReference,
+  checkReferenceTotal,
   cleanMediaText,
   cleanTranscript,
   createMediaBudget,
@@ -35,6 +37,8 @@ import {
   MEDIA_MAX_AUDIO_INPUT_BYTES,
   MEDIA_MAX_IMAGE_BYTES,
   MEDIA_MAX_PROMPT_CHARS,
+  MEDIA_MAX_REFERENCE_BYTES,
+  MEDIA_MAX_REFERENCE_IMAGES,
   MEDIA_MAX_SPEECH_BYTES,
   MEDIA_MAX_SPEECH_CHARS,
   mediaAspectRatio,
@@ -44,6 +48,8 @@ import {
   mediaLabel,
   mediaSize,
   mediaToken,
+  referencePaths,
+  referenceResult,
   resolveMediaMaxCalls,
   resolveMediaTimeout,
   sniffMediaType,
@@ -52,6 +58,7 @@ import {
   withTranscripts,
   type IMediaBudget,
   type IMediaUsage,
+  type IReferenceResult,
   type ITranscriptBlock,
 } from './media-shared.js'
 import type { AgentToolSet } from './types.js'
@@ -82,6 +89,13 @@ export type MediaTranscriptionModel = Exclude<TranscriptionModel, string>
 export interface IMediaConfig {
   /** Mounts `generate_image` (a prompt becomes an image file in the workspace). */
   imageModel?: MediaImageModel | IMediaModelSpec
+  /**
+   * Whether the image model takes reference pictures (`generate_image`'s `images`: files of the
+   * workspace it SEES - the person's photo, "like this"). Default: what the model object declares
+   * (`supportsFileInputs`, the AI SDK's own capability; unknown counts as no). When it takes none,
+   * a call with `images` makes the picture from the text alone and its result says so.
+   */
+  imageInputs?: boolean
   /** Mounts `generate_speech` (text becomes an audio file in the workspace). */
   speechModel?: MediaSpeechModel | IMediaModelSpec
   /**
@@ -120,6 +134,11 @@ export interface IMediaFile {
   path: string
   mediaType: string
   bytes: number
+  /**
+   * `generate_image` called with `images`: whether they were sent (`used`), how many, which
+   * paths, and - when they were not - the sentence the model reads. Absent without `images`.
+   */
+  references?: IReferenceResult
 }
 
 /** What `transcribe_audio` returns. */
@@ -279,6 +298,15 @@ export const createMedia = async (o: IMediaOptions): Promise<IMedia | undefined>
   const maxCalls = resolveMediaMaxCalls(media.maxCalls)
   const timeoutMs = resolveMediaTimeout(media.timeoutMs)
   const folder = mediaFolder(media.folder)
+  if (media.imageInputs !== undefined && typeof media.imageInputs !== 'boolean') {
+    throw new Error('media.imageInputs must be true or false')
+  }
+  // Reference pictures go only to a model that takes them: the host's word, else the model's
+  // own (`supportsFileInputs` - true, never merely "unknown").
+  const takesImages = image
+    ? (media.imageInputs ??
+      (await (image as { supportsFileInputs?: unknown }).supportsFileInputs) === true)
+    : false
   const voice = media.voice === undefined ? undefined : mediaToken(media.voice)
   if (media.voice !== undefined && !voice) throw new Error('media.voice must be a plain voice id')
   const speechFormat = media.speechFormat === undefined ? undefined : mediaToken(media.speechFormat)
@@ -377,6 +405,7 @@ export const createMedia = async (o: IMediaOptions): Promise<IMedia | undefined>
     bytes: Uint8Array,
     model: unknown,
     run: IMediaRun,
+    references?: IReferenceResult,
   ): Promise<IMediaFile> => {
     const accepted = acceptMedia(
       kind === 'image' ? 'image' : 'audio',
@@ -399,9 +428,73 @@ export const createMedia = async (o: IMediaOptions): Promise<IMedia | undefined>
       kind,
       ...saved,
       model: modelIdOf(model),
+      // Paths and a count: never the pictures.
+      ...(references
+        ? {
+            references: {
+              used: references.used,
+              count: references.count,
+              paths: [...references.paths],
+            },
+          }
+        : {}),
       ...(run.step ? { step: run.step } : {}),
     })
-    return saved
+    return references ? { ...saved, references } : saved
+  }
+
+  /**
+   * The reference pictures of one call, read from the workspace and checked before the call is
+   * paid for: first every file by its size (each, and all of them together) before a byte of any
+   * is decoded, then each by its bytes. The workspace is all a path can reach (the file system
+   * refuses one that leaves its root).
+   */
+  const readReferences = async (
+    paths: string[],
+  ): Promise<{ paths: string[]; bytes: Uint8Array[] }> => {
+    const fs = vfs as VirtualFileSystem
+    const files: VirtualFile[] = []
+    let declared = 0
+    for (const asked of paths) {
+      const label = mediaLabel(asked, 'the path')
+      let path: string
+      try {
+        path = normalizePath(asked)
+      } catch {
+        throw new MediaError(`${GENERATE_IMAGE_TOOL}: "${label}" is not a file of the workspace`)
+      }
+      // Two spellings of one file are one picture.
+      if (files.some((f) => f.path === path)) continue
+      const file = await fs.read(path)
+      if (!file) {
+        throw new MediaError(`${GENERATE_IMAGE_TOOL}: no file "${label}" in the workspace`)
+      }
+      const what = `${GENERATE_IMAGE_TOOL}: the picture "${file.path}"`
+      if (file.size > MEDIA_MAX_REFERENCE_BYTES) {
+        throw new MediaError(
+          `${what} is ${file.size} bytes; a reference picture is at most ${MEDIA_MAX_REFERENCE_BYTES}`,
+        )
+      }
+      if (file.encoding !== 'base64') {
+        throw new MediaError(`${what} is a text file, not a picture`)
+      }
+      declared += file.size
+      checkReferenceTotal(declared)
+      files.push(file)
+    }
+    // Then what they are, by their bytes (and what they decoded to, held to the total again).
+    const out = { paths: [] as string[], bytes: [] as Uint8Array[] }
+    let total = 0
+    for (const file of files) {
+      const what = `${GENERATE_IMAGE_TOOL}: the picture "${file.path}"`
+      const bytes = fromBase64(file.content, what)
+      acceptReference(bytes, what)
+      total += bytes.length
+      checkReferenceTotal(total)
+      out.paths.push(file.path)
+      out.bytes.push(bytes)
+    }
+    return out
   }
 
   const transcribeBytes = (
@@ -434,14 +527,28 @@ export const createMedia = async (o: IMediaOptions): Promise<IMedia | undefined>
 
   if (image) {
     tools[GENERATE_IMAGE_TOOL] = defineTool({
-      description: generateImageDescription(`in the workspace folder ${folder}`),
+      description: generateImageDescription(
+        `in the workspace folder ${folder}`,
+        'of the workspace (by their path, e.g. "/attachments/photo.jpg")',
+        takesImages,
+      ),
       inputSchema: z.object({
         prompt: z.string().min(1).max(MEDIA_MAX_PROMPT_CHARS).describe('What the image shows'),
         size: z.string().optional().describe('Optional size, "WIDTHxHEIGHT", e.g. "1024x1024"'),
         aspectRatio: z.string().optional().describe('Optional aspect ratio, e.g. "16:9"'),
+        // No .max(): a schema bound some providers refuse; the count is checked in execute.
+        images: z
+          .array(z.string())
+          .optional()
+          .describe(
+            takesImages
+              ? `Optional: up to ${MEDIA_MAX_REFERENCE_IMAGES} paths of reference pictures in the workspace, e.g. ["/attachments/photo.jpg"]`
+              : 'Not sent with this image model (it takes no reference pictures)',
+          ),
       }),
-      promptHint: '{ prompt: string, size?: "1024x1024", aspectRatio?: "16:9" }',
-      execute: async ({ prompt, size, aspectRatio }, options): Promise<IMediaFile> => {
+      promptHint:
+        '{ prompt: string, size?: "1024x1024", aspectRatio?: "16:9", images?: ["/attachments/photo.jpg"] }',
+      execute: async ({ prompt, size, aspectRatio, images }, options): Promise<IMediaFile> => {
         const text = cleanMediaText(prompt)
         if (!text) throw new MediaError(`${GENERATE_IMAGE_TOOL}: a prompt is required`)
         if (text.length > MEDIA_MAX_PROMPT_CHARS) {
@@ -455,6 +562,13 @@ export const createMedia = async (o: IMediaOptions): Promise<IMedia | undefined>
         if (aspectRatio !== undefined && !mediaAspectRatio(aspectRatio)) {
           throw new MediaError(`${GENERATE_IMAGE_TOOL}: aspectRatio must look like "16:9"`)
         }
+        const asked = referencePaths(images)
+        // Read and checked before the call is paid for; not read at all for a model that takes
+        // none (the result says they were not sent).
+        const refs = takesImages && asked.length ? await readReferences(asked) : undefined
+        const references = asked.length
+          ? referenceResult(refs ? refs.paths : asked, Boolean(refs))
+          : undefined
         const run = runOf(options)
         const result = await call(
           GENERATE_IMAGE_TOOL,
@@ -463,7 +577,7 @@ export const createMedia = async (o: IMediaOptions): Promise<IMedia | undefined>
           (signal) =>
             generateImage({
               model: image,
-              prompt: text,
+              prompt: refs ? { text, images: refs.bytes } : text,
               n: 1,
               ...(mediaSize(size) ? { size: mediaSize(size) } : {}),
               ...(mediaAspectRatio(aspectRatio)
@@ -474,7 +588,7 @@ export const createMedia = async (o: IMediaOptions): Promise<IMedia | undefined>
             }),
           () => ({ imagesGenerated: 1 }),
         )
-        return save('image', result.image.uint8Array, image, run)
+        return save('image', result.image.uint8Array, image, run, references)
       },
     })
   }

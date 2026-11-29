@@ -143,6 +143,10 @@ const da: Catalog = {
   'img.picturesDraw': 'Tegn altid',
   'img.picturesNote':
     '»Spørg mig«: én gang pr. chat spørger assistenten, om den skal generere et billede (det bruger denne nøgles billedkvote) eller tegne det som SVG.',
+  'img.references':
+    'Til et billede af dig eller af noget, du viser (et vedhæftet foto, et billede fra dine filer), sender assistenten billedet til {provider} sammen med beskrivelsen, så resultatet ligner det.',
+  'img.noReferences':
+    'Denne billedmodel arbejder kun med ord: den kan ikke bruge et vedhæftet foto, så et billede af dig vil ikke ligne dig.',
   'img.refused': 'Billedet blev ikke lavet. {reason}',
   'search.title': 'Websøgning',
   'search.lead':
@@ -517,6 +521,9 @@ const da: Catalog = {
   'awr.noAttachmentsWhileBusy':
     'Der kan ikke tilføjes filer, mens assistenten arbejder. Send dem med din næste besked.',
   'awr.mediaImage': 'Billede lavet af assistenten: {path}',
+  'awr.mediaReferences': 'Reference: {names}',
+  'awr.mediaReferencesUnused':
+    'Ikke brugt – denne billedmodel tager ikke referencebilleder: {names}',
   'awr.imageOpen': 'Åbn billedet {name}',
   'awr.imagePrevious': 'Forrige billede',
   'awr.imageNext': 'Næste billede',

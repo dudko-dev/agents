@@ -112,18 +112,32 @@ export const attachmentKindOf = (mediaType: string, name: string): ComposerAttac
 
 /**
  * The goal the agent receives: the typed text followed by each attached TEXT
- * file in a fenced block. Binary attachments travel as file parts instead.
+ * file in a fenced block. Binary attachments travel as file parts instead; the
+ * ones saved in the workspace (`path`) are named with it, so a tool can take
+ * the file itself (`generate_image`'s reference pictures).
  */
 export const withAttachments = (text: string, files: ComposerAttachment[]): string => {
   const texts = files.filter((f) => f.kind === 'text' && f.text !== undefined)
-  if (texts.length === 0) return text
+  // A picture or a file the model gets as itself: where it is in the workspace, so that a tool
+  // can take it by its path (generate_image's reference pictures, a PDF to convert).
+  const saved = files.filter((f) => f.kind !== 'text' && f.path)
+  if (texts.length === 0 && saved.length === 0) return text
   const blocks = texts.map((f) => {
     const body = f.text as string
     const fence = body.includes('```') ? '~~~' : '```'
     const where = f.path ? ` (also saved as ${f.path})` : ''
     return `### ${f.name}${where}\n${fence}\n${body}\n${fence}`
   })
-  return `${text}\n\nAttached file(s):\n${blocks.join('\n\n')}`
+  const kind = (f: ComposerAttachment) =>
+    f.kind === 'image' ? 'picture' : f.kind === 'pdf' ? 'PDF' : 'file'
+  const lines = saved.map(
+    (f) => `- ${kind(f)} "${f.name.replace(/["\s]+/g, ' ').trim()}" (also saved as ${f.path})`,
+  )
+  return [
+    text,
+    ...(blocks.length ? [`Attached file(s):\n${blocks.join('\n\n')}`] : []),
+    ...(lines.length ? [`Also attached:\n${lines.join('\n')}`] : []),
+  ].join('\n\n')
 }
 
 /**

@@ -150,6 +150,10 @@ const pt: Catalog = {
   'img.picturesDraw': 'Desenhar sempre',
   'img.picturesNote':
     '«Perguntar-me»: uma vez por conversa, o assistente pergunta se deve gerar uma imagem (usa a quota de imagens desta chave) ou desenhá-la em SVG.',
+  'img.references':
+    'Para uma imagem sua ou de algo que mostre (uma fotografia anexada, uma imagem dos seus ficheiros), o assistente envia essa imagem para {provider} juntamente com a descrição, para que o resultado se pareça com ela.',
+  'img.noReferences':
+    'Este modelo de imagens trabalha só com palavras: não consegue usar uma fotografia anexada, por isso uma imagem sua não se vai parecer consigo.',
   'img.refused': 'A imagem não foi criada. {reason}',
   'search.title': 'Pesquisa na web',
   'search.lead':
@@ -547,6 +551,9 @@ const pt: Catalog = {
   'awr.noAttachmentsWhileBusy':
     'Não é possível adicionar ficheiros enquanto o assistente trabalha. Envie-os com a próxima mensagem.',
   'awr.mediaImage': 'Imagem criada pelo assistente: {path}',
+  'awr.mediaReferences': 'Referência: {names}',
+  'awr.mediaReferencesUnused':
+    'Não utilizada: este modelo de imagens não aceita imagens de referência: {names}',
   'awr.imageOpen': 'Abrir a imagem {name}',
   'awr.imagePrevious': 'Imagem anterior',
   'awr.imageNext': 'Imagem seguinte',

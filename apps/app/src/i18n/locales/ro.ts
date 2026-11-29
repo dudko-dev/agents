@@ -151,6 +151,10 @@ const ro: Catalog = {
   'img.picturesDraw': 'Să deseneze mereu',
   'img.picturesNote':
     '„Să mă întrebe”: o dată pe conversație, asistentul întreabă dacă să genereze o imagine (folosește cota de imagini a acestei chei) sau să o deseneze ca SVG.',
+  'img.references':
+    'Pentru o imagine cu dumneavoastră sau cu ceva ce arătați (o fotografie atașată, o imagine din fișierele dumneavoastră), asistentul trimite acea imagine la {provider} împreună cu descrierea, ca rezultatul să semene cu ea.',
+  'img.noReferences':
+    'Acest model de imagini lucrează doar cu cuvinte: nu poate folosi o fotografie atașată, așa că o imagine cu dumneavoastră nu vă va semăna.',
   'img.refused': 'Imaginea nu a fost creată. {reason}',
   'search.title': 'Căutare pe web',
   'search.lead':
@@ -542,6 +546,9 @@ const ro: Catalog = {
   'awr.noAttachmentsWhileBusy':
     'Nu se pot adăuga fișiere cât timp asistentul lucrează. Trimiteți-le cu următorul mesaj.',
   'awr.mediaImage': 'Imagine creată de asistent: {path}',
+  'awr.mediaReferences': 'Referință: {names}',
+  'awr.mediaReferencesUnused':
+    'Nefolosită – acest model de imagini nu primește imagini de referință: {names}',
   'awr.imageOpen': 'Deschide imaginea {name}',
   'awr.imagePrevious': 'Imaginea anterioară',
   'awr.imageNext': 'Imaginea următoare',
