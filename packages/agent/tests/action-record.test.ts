@@ -449,7 +449,7 @@ const lookup = tool({
 const broken = tool({
   description: 'Always fails',
   inputSchema: z.object({}),
-  execute: async () => {
+  execute: async (): Promise<string> => {
     throw new Error('disk full')
   },
 })

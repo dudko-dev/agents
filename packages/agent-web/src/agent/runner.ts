@@ -1011,7 +1011,11 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
     // The assistant's turn as memory keeps it: the answer and, on its last line, the runner's
     // record of what the turn did. A turn that ended without an answer (stopped, failed) keeps its
     // record too - when a tool ran; with none there is nothing to keep.
+    // Once a run: a stop noticed after the answer was kept adds nothing.
+    let turnKept = false
     const rememberTurn = async (answer: string, ended?: 'stopped' | 'failed'): Promise<void> => {
+      if (turnKept) return
+      turnKept = true
       const record = actions.record()
       if (record) result.actionRecord = record
       if (!answer && !record) return
