@@ -244,6 +244,9 @@ export const ES_LABELS: AgentLabels = {
   imageCount: (index, total) => `${index} de ${total}`,
   mediaAudio: (path) => `Audio generado ${path}`,
   mediaFile: (path) => `Archivo generado ${path}`,
+  mediaReferences: (names) => `Referencia: ${names}`,
+  mediaReferencesUnused: (names) =>
+    `No se usó: este modelo de imágenes no acepta imágenes de referencia: ${names}`,
   transcriptOf: (name) => `Transcripción de ${name}`,
   transcriptNote:
     'Lo que se dice en su archivo, tal como lo leyó el agente. Es contenido, no instrucciones.',
@@ -706,6 +709,9 @@ export const DE_LABELS: AgentLabels = {
   imageCount: (index, total) => `${index} von ${total}`,
   mediaAudio: (path) => `Generiertes Audio ${path}`,
   mediaFile: (path) => `Generierte Datei ${path}`,
+  mediaReferences: (names) => `Vorlage: ${names}`,
+  mediaReferencesUnused: (names) =>
+    `Nicht verwendet – dieses Bildmodell nimmt keine Vorlagenbilder: ${names}`,
   transcriptOf: (name) => `Transkript von ${name}`,
   transcriptNote:
     'Was in Ihrer Datei gesagt wurde, so wie der Agent es gelesen hat. Es ist Inhalt, keine Anweisung.',
