@@ -28,6 +28,8 @@ import { DEFAULT_SETTINGS, SETTINGS_VERSION } from '../src/state/settings.ts'
 import {
   FAKE_HEADER,
   FAKE_KEY,
+  LESSON_CSV,
+  LESSON_DATES,
   World,
   alter,
   asJson,
@@ -46,6 +48,7 @@ const ALL: RestoreChoice = {
   skills: true,
   mcp: true,
   facts: true,
+  lessons: true,
   files: true,
   replaceSkills: false,
 }
@@ -101,6 +104,7 @@ describe('the backup file', () => {
       'files.json',
       'files/1',
       'files/2',
+      'lessons.json',
       'manifest.json',
       'mcp.json',
       'memory.json',
@@ -115,11 +119,12 @@ describe('the backup file', () => {
       skills: 1,
       mcp: 2,
       facts: 2,
+      lessons: 2,
       files: 2,
       keys: false,
     })
     assert.equal(manifest.format, 'agent.dudko.dev/app-backup')
-    assert.equal(manifest.version, 2)
+    assert.equal(manifest.version, 3)
     assert.equal(manifest.app.settings, SETTINGS_VERSION)
     assert.equal(manifest.app.version, 'test')
     // The names of the workspace are never names in the archive.
@@ -162,6 +167,9 @@ describe('the backup file', () => {
     const facts = (w: World) => w.facts.list().sort((a, b) => (a.id < b.id ? -1 : 1))
     assert.deepEqual(facts(to), facts(from))
     assert.equal(facts(to).length, 2)
+    // The lessons: the same names, "when", steps, revisions, times and sources.
+    assert.deepEqual(await to.lessons.list(), await from.lessons.list())
+    assert.equal((await to.lessons.list()).length, 2)
     // The model remembers each restored chat as the transcript the person reads, nothing more.
     assert.deepEqual(to.memory.get('chat-a'), [
       { role: 'user', content: 'What is 2+2?' },
@@ -173,6 +181,7 @@ describe('the backup file', () => {
       skills: { ok: true, counts: { added: 1, replaced: 0, kept: 0 } },
       mcp: { ok: true, counts: { added: 2, kept: 0, signIn: 1, noHeaders: 0 } },
       facts: { ok: true, counts: { added: 2, kept: 0, full: 0 } },
+      lessons: { ok: true, counts: { added: 2, kept: 0, full: 0 } },
       models: { ok: true, counts: { restored: 1 } },
       settings: { ok: true, counts: { restored: 1 } },
       keys: { ok: true, counts: { added: 1, kept: 0 } },
@@ -333,6 +342,18 @@ describe('reading a backup: the file is untrusted', () => {
       }),
       'newer',
     )
+    // Also with an entry this version does not know (a part of the newer one): said to be newer,
+    // not "not a backup" - the manifest is read first.
+    await refused(
+      await alter(archive, (e) => {
+        const m = asJson(e.get(ENTRY.manifest)) as Record<string, unknown>
+        e.set(ENTRY.manifest, jsonBytes({ ...m, version: BACKUP_VERSION + 1 }))
+        e.set('later.json', jsonBytes([]))
+      }),
+      'newer',
+    )
+    // The same entry in a file of this version: not a backup of this app.
+    await refused(await alter(archive, (e) => e.set('later.json', jsonBytes([]))), 'not-backup')
   })
 
   test('a manifest that does not say what is in the archive: damaged', async () => {
@@ -798,6 +819,7 @@ describe('restoring: nothing of the person is lost', () => {
         skills: false,
         mcp: false,
         facts: false,
+        lessons: false,
         files: false,
         replaceSkills: false,
       },
@@ -854,10 +876,11 @@ describe("the memory's facts in a backup", () => {
     const { archive } = await made(fullWorld())
     const v1 = await alter(archive, (e) => {
       e.delete(ENTRY.facts)
+      e.delete(ENTRY.lessons)
       const m = asJson(e.get(ENTRY.manifest)) as Record<string, unknown> & {
         contents: Record<string, unknown>
       }
-      const { facts: _facts, ...contents } = m.contents
+      const { facts: _facts, lessons: _lessons, ...contents } = m.contents
       e.set(ENTRY.manifest, jsonBytes({ ...m, version: 1, contents }))
     })
     const opened = await open(v1)
@@ -952,5 +975,156 @@ describe("the memory's facts in a backup", () => {
     const result = await restoreInto(to, await open(archive), { facts: false })
     assert.equal(result.facts, undefined)
     assert.deepEqual(factsOf(to), [])
+  })
+})
+
+describe("the assistant's lessons in a backup", () => {
+  const namesOf = async (w: World) => (await w.lessons.list()).map((l) => l.name).sort()
+  const withLessons = (archive: Uint8Array, lessons: unknown, count?: number) =>
+    alter(archive, (e) => {
+      e.set(ENTRY.lessons, jsonBytes(lessons))
+      const m = asJson(e.get(ENTRY.manifest)) as { contents: Record<string, unknown> }
+      const n = count ?? (Array.isArray(lessons) ? lessons.length : 0)
+      e.set(ENTRY.manifest, jsonBytes({ ...m, contents: { ...m.contents, lessons: n } }))
+    })
+
+  test('data, NOT under the passphrase: the lessons are in lessons.json, plain, with a passphrase too', async () => {
+    for (const passphrase of [undefined, PASS]) {
+      const { archive } = await made(fullWorld(), passphrase ? { passphrase } : {})
+      const opened = await open(archive)
+      assert.equal(opened.lessons?.ok, true)
+      assert.deepEqual(opened.lessons?.ok ? opened.lessons.value.map((l) => l.name) : [], [
+        LESSON_CSV.name,
+        LESSON_DATES.name,
+      ])
+      assert.match(everyByte(archive), /sql_load_file and pass the separator/)
+    }
+  })
+
+  test('a version-2 backup (before the lessons) is read as it was; restoring it leaves the lessons alone', async () => {
+    const { archive } = await made(fullWorld())
+    const v2 = await alter(archive, (e) => {
+      e.delete(ENTRY.lessons)
+      const m = asJson(e.get(ENTRY.manifest)) as Record<string, unknown> & {
+        contents: Record<string, unknown>
+      }
+      const { lessons: _lessons, ...contents } = m.contents
+      e.set(ENTRY.manifest, jsonBytes({ ...m, version: 2, contents }))
+    })
+    const opened = await open(v2)
+    assert.equal(opened.manifest.version, 2)
+    assert.equal(opened.lessons, undefined)
+    assert.equal(opened.facts?.ok, true)
+    const to = new World()
+    await to.lessons.putBack(LESSON_DATES)
+    const result = await restoreInto(to, opened)
+    assert.equal(result.lessons, undefined)
+    assert.deepEqual(await namesOf(to), [LESSON_DATES.name])
+    // A version-2 manifest has no lessons: one that comes with lessons.json, or counts them, is
+    // not a backup's.
+    await refused(await alter(v2, (e) => e.set(ENTRY.lessons, jsonBytes([LESSON_CSV]))), 'damaged')
+    await refused(
+      await alter(v2, (e) => {
+        const m = asJson(e.get(ENTRY.manifest)) as { contents: Record<string, unknown> }
+        e.set(ENTRY.manifest, jsonBytes({ ...m, contents: { ...m.contents, lessons: 0 } }))
+      }),
+      'damaged',
+    )
+  })
+
+  test('a lessons part that does not pass the checks is left out WHOLE; the rest is restored', async () => {
+    const { archive } = await made(fullWorld())
+    const good = LESSON_CSV
+    const poisoned: [string, unknown][] = [
+      [
+        'a credential in the steps',
+        [{ ...good, content: 'Call it with sk-abcdefghijklmnopqrstuvwx first.' }],
+      ],
+      [
+        'a credential in "when"',
+        [{ ...good, description: 'When the key is AIzaSyA1234567890abcdefghijklmnopqrstu' }],
+      ],
+      [
+        'a credential in a source',
+        [
+          {
+            ...good,
+            origin: { ...good.origin, sources: ['https://x.example/?token=abcdefgh12345678'] },
+          },
+        ],
+      ],
+      ['a name the core does not take', [{ ...good, name: 'CSV with semicolons' }]],
+      ['a name of a path', [{ ...good, name: '../x' }]],
+      ['a name twice', [good, { ...LESSON_DATES, name: good.name }]],
+      ['steps too short', [{ ...good, content: 'short' }]],
+      ['steps too long', [{ ...good, content: 'x'.repeat(6_001) }]],
+      ['no "when"', [{ ...good, description: '   ' }]],
+      ['"when" too long', [{ ...good, description: 'w'.repeat(301) }]],
+      ['"when" not as kept', [{ ...good, description: 'When\na CSV  file' }]],
+      ['steps not as kept', [{ ...good, content: `  ${good.content}\n` }]],
+      ['an origin of another kind', [{ ...good, origin: { ...good.origin, kind: 'host' } }]],
+      ['a revision of 0', [{ ...good, origin: { ...good.origin, revision: 0 } }]],
+      ['a field unknown', [{ ...good, files: [] }]],
+      ['an origin field unknown', [{ ...good, origin: { ...good.origin, policy: 'autopilot' } }]],
+      ['not a list', { lessons: [good] }],
+      ['over the cap', Array.from({ length: 51 }, (_, i) => ({ ...good, name: `lesson-${i}` }))],
+    ]
+    for (const [what, lessons] of poisoned) {
+      const opened = await open(await withLessons(archive, lessons))
+      assert.equal(opened.lessons?.ok, false, what)
+      assert.equal(opened.chats?.ok, true, what)
+      const to = new World()
+      const result = await restoreInto(to, opened)
+      assert.equal(result.lessons, undefined, what)
+      assert.deepEqual(await namesOf(to), [], what)
+      assert.equal(result.chats?.ok, true, what)
+    }
+    // The count the manifest says is the count there is.
+    assert.equal((await open(await withLessons(archive, [good], 2))).lessons?.ok, false)
+    assert.equal((await open(await withLessons(archive, [good]))).lessons?.ok, true)
+  })
+
+  test('merged: a lesson of a name kept here stays as it is here; a full notebook leaves the rest out, counted', async () => {
+    const { archive } = await made(fullWorld())
+    const opened = await open(archive)
+    const to = new World()
+    const mine = { ...LESSON_CSV, content: 'My own newer steps for semicolon files, kept here.' }
+    await to.lessons.putBack(mine)
+    const merged = await restoreInto(to, opened)
+    assert.deepEqual(merged.lessons, { ok: true, counts: { added: 1, kept: 1, full: 0 } })
+    assert.deepEqual(await namesOf(to), [LESSON_CSV.name, LESSON_DATES.name])
+    assert.equal(
+      (await to.lessons.list()).find((l) => l.name === LESSON_CSV.name)?.content,
+      mine.content,
+    )
+    assert.deepEqual((await restoreInto(to, opened)).lessons, {
+      ok: true,
+      counts: { added: 0, kept: 2, full: 0 },
+    })
+    const full = new World()
+    for (let i = 0; i < 49; i++) await full.lessons.putBack({ ...LESSON_CSV, name: `lesson-${i}` })
+    assert.deepEqual((await restoreInto(full, opened)).lessons, {
+      ok: true,
+      counts: { added: 1, kept: 0, full: 1 },
+    })
+    assert.equal((await full.lessons.list()).length, 50)
+  })
+
+  test('a write that fails half way undoes the lessons this restore added', async () => {
+    const { archive } = await made(fullWorld())
+    const to = new World()
+    to.failOn = { kind: 'lesson', at: 2 }
+    const result = await restoreInto(to, await open(archive))
+    assert.deepEqual(result.lessons, { ok: false })
+    assert.deepEqual(await namesOf(to), [])
+    assert.equal(result.chats?.ok, true)
+  })
+
+  test('not chosen: untouched', async () => {
+    const { archive } = await made(fullWorld())
+    const to = new World()
+    const result = await restoreInto(to, await open(archive), { lessons: false })
+    assert.equal(result.lessons, undefined)
+    assert.deepEqual(await namesOf(to), [])
   })
 })

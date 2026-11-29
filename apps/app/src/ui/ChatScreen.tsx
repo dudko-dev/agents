@@ -15,8 +15,19 @@ import {
 } from '@dudko.dev/agent-web-react'
 import type { McpElicitationResult, PendingElicitation } from '@dudko.dev/agent-web-react/mcp'
 import { synthesizeWith, transcribeWith } from '../agent/voice.ts'
-import { memoryEventOf, undoMemory, undoStateOf, type MemoryEvent } from '../memory/cards.ts'
+import {
+  lessonEventOf,
+  lessonTextOf,
+  lessonUndoStateOf,
+  memoryEventOf,
+  undoLesson,
+  undoMemory,
+  undoStateOf,
+  type LessonEvent,
+  type MemoryEvent,
+} from '../memory/cards.ts'
 import type { Fact } from '../memory/facts.ts'
+import type { LessonsSnapshot, LessonsStore } from '../memory/lesson-store.ts'
 import type { FactsStore } from '../memory/store.ts'
 import { getCredential } from '../state/vault.ts'
 import type { ChatVoice } from '../state/use-voice.ts'
@@ -304,6 +315,66 @@ const MemoryNote = ({
   )
 }
 
+/**
+ * A lesson the assistant wrote down, wrote again or forgot in an answer: the same card of the
+ * React package as a note's, under the lessons' own labels ("Learned"), with its "when" and Undo.
+ * Where it stands is read from the lesson store (`lessonUndoStateOf`); after an Undo the agent of
+ * this tab reads its lessons again (another tab's hears the store's notice).
+ */
+const LessonNote = ({
+  event,
+  learned,
+  store,
+  onUndone,
+}: {
+  event: LessonEvent
+  learned: LessonsSnapshot
+  store: LessonsStore
+  onUndone: () => void
+}) => {
+  const { t, labels } = useI18n()
+  const [problem, setProblem] = useState<string | undefined>()
+  const state = lessonUndoStateOf(event, learned)
+  const lessonLabels = useMemo(
+    () => ({
+      ...labels,
+      memorySaved: t('awr.lessonSaved'),
+      memoryUpdated: t('awr.lessonUpdated'),
+      memoryForgotten: t('awr.lessonForgotten'),
+    }),
+    [labels, t],
+  )
+  return (
+    <MemoryCard
+      kind={event.kind}
+      text={lessonTextOf(event, learned)}
+      undone={state === 'undone'}
+      labels={lessonLabels}
+      className="lesson-card"
+      {...(problem ? { problem } : {})}
+      {...(state === 'can'
+        ? {
+            onUndo: async () => {
+              setProblem(undefined)
+              const result = await undoLesson(event, store).catch(() => undefined)
+              if (result?.ok) onUndone()
+              else
+                setProblem(
+                  t(
+                    result?.problem === 'full'
+                      ? 'mem.err.lessonsFull'
+                      : result?.problem === 'gone'
+                        ? 'mem.err.lessonChanged'
+                        : 'mem.err.failed',
+                  ),
+                )
+            },
+          }
+        : {})}
+    />
+  )
+}
+
 /** How a helper is named where the tool's name is shown (`ask_model`). */
 const HELPER_NAME = 'ask_model'
 
@@ -417,6 +488,8 @@ export const ChatScreen = ({
   onSettings,
   facts,
   kept,
+  lessons,
+  learned,
   elicitations,
   onElicitationAnswer,
 }: {
@@ -460,6 +533,9 @@ export const ChatScreen = ({
   facts: FactsStore
   /** The facts as stored now (newest first): where each card stands. */
   kept: readonly Fact[]
+  /** The lessons: what Undo on a lesson's card changes, and where each card stands. */
+  lessons: LessonsStore
+  learned: LessonsSnapshot
   /** The questions the person's MCP servers wait on (forms), and where the answer goes. */
   elicitations: PendingElicitation[]
   onElicitationAnswer: ((id: string, result: McpElicitationResult) => boolean) | undefined
@@ -639,11 +715,23 @@ export const ChatScreen = ({
       elicitations={elicitations}
       onElicitationAnswer={onElicitationAnswer}
       renderSubagent={renderSubagent}
-      // A fact saved, changed or forgotten: a card in the answer, with its text and Undo.
+      // A note saved, changed or forgotten, a lesson written down, rewritten or forgotten: a card
+      // in the answer, with its text and Undo. (The activity's "learned: …" line is off: the card
+      // says it, in the UI's language.)
       renderToolCard={(call) => {
         const event = memoryEventOf(call)
-        return event ? <MemoryNote event={event} facts={kept} store={facts} /> : null
+        if (event) return <MemoryNote event={event} facts={kept} store={facts} />
+        const lesson = lessonEventOf(call)
+        return lesson ? (
+          <LessonNote
+            event={lesson}
+            learned={learned}
+            store={lessons}
+            onUndone={() => void agent.agent?.reloadLearnedSkills().catch(() => {})}
+          />
+        ) : null
       }}
+      showLearned={false}
       readAloud={speak ? { speak, lang: locale } : undefined}
       composer={{
         model: {

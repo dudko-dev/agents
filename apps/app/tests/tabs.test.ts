@@ -191,6 +191,31 @@ describe('notices from another tab: which, never what', () => {
     files.close()
   })
 
+  test("the lessons' scope: the core's `skills` and `files` notices on ITS database only, told nothing", async () => {
+    const heard: unknown[][] = []
+    const off = onOtherTabChange('lessons', (...args: unknown[]) => heard.push(args))
+    const wire = spy(STORAGE.lessons)
+    const lessons = page(STORAGE.lessons)
+    const skills = page(STORAGE.skills)
+    const memory = page(STORAGE.memory)
+    // Another kind on the lessons' database, a lesson notice on another database: not theirs.
+    lessons.post({ kind: 'host', op: 'put', ns: 'memory' })
+    lessons.post({ kind: 'session', op: 'put', key: 'chat-1' })
+    skills.post({ kind: 'skills', op: 'put', key: 'x', ns: '/lessons' })
+    memory.post({ kind: 'skills', op: 'delete', key: 'x', ns: '/lessons' })
+    await until(() => wire.messages.length === 2, 'the two notices on the lessons channel')
+    await new Promise((r) => setTimeout(r, SETTLE_MS * 3))
+    assert.deepEqual(heard, [], 'none of them is a lesson of this database')
+    lessons.post({ kind: 'skills', op: 'put', key: 'csv-with-semicolons', ns: '/lessons' })
+    lessons.post({ kind: 'files', op: 'put', key: '/undo/csv-with-semicolons.json', ns: 'default' })
+    await until(() => heard.length === 1, "the lessons' own")
+    await new Promise((r) => setTimeout(r, SETTLE_MS * 3))
+    assert.deepEqual(heard, [[]], 'one call for the burst, told THAT, not which lesson')
+    off()
+    wire.close()
+    for (const p of [lessons, skills, memory]) p.close()
+  })
+
   test('a burst of notices is one call, after the last', async () => {
     let calls = 0
     const off = onOtherTabChange('files', () => calls++)

@@ -231,6 +231,7 @@ type PartChoice = Omit<RestoreChoice, 'keys' | 'replaceSkills'>
 const CHOOSABLE: (keyof PartChoice)[] = [
   'chats',
   'facts',
+  'lessons',
   'files',
   'skills',
   'mcp',
@@ -250,6 +251,7 @@ const OPEN_PROBLEM: Record<BackupError['code'], MessageKey> = {
 const COUNTED = {
   chats: 'bk.part.chats',
   facts: 'bk.part.memory',
+  lessons: 'bk.part.lessons',
   skills: 'bk.part.skills',
   mcp: 'bk.part.mcp',
   models: 'bk.part.models',
@@ -311,6 +313,9 @@ const resultLines = (
   said(r.facts, 'facts', () => (r.facts?.ok ? t('bk.res.memory', r.facts.counts) : ''))
   if (r.facts?.ok && r.facts.counts.full > 0)
     lines.push({ text: t('bk.res.memoryFull', { count: r.facts.counts.full }), ok: false })
+  said(r.lessons, 'lessons', () => (r.lessons?.ok ? t('bk.res.lessons', r.lessons.counts) : ''))
+  if (r.lessons?.ok && r.lessons.counts.full > 0)
+    lines.push({ text: t('bk.res.lessonsFull', { count: r.lessons.counts.full }), ok: false })
   if (r.mcp?.ok && r.mcp.counts.signIn > 0) lines.push({ text: t('bk.res.signIn'), ok: true })
   if (r.mcp?.ok && r.mcp.counts.noHeaders > 0) lines.push({ text: t('bk.res.noHeaders'), ok: true })
   said(r.models, 'models', () => t('bk.res.models'))
@@ -347,6 +352,7 @@ export const RestoreDialog = ({ onClose }: { onClose: () => void }) => {
     skills: true,
     mcp: true,
     facts: true,
+    lessons: true,
     models: true,
     settings: true,
   })

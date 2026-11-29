@@ -12,6 +12,7 @@ import {
   chatEntry,
   fileEntry,
   type BackupFact,
+  type BackupLesson,
   type BackupFileInfo,
   type BackupSkill,
   type Manifest,
@@ -48,8 +49,10 @@ export interface BackupSource {
   models: () => Promise<ModelChoices[]>
   skills: () => Promise<BackupSkill[]>
   mcp: () => McpServerRecord[]
-  /** The memory's facts (Settings → Memory). */
+  /** The assistant's notes (Settings → Memory). */
   facts: () => Promise<BackupFact[]>
+  /** The assistant's lessons (Settings → Memory). */
+  lessons: () => Promise<BackupLesson[]>
   files: {
     list: () => Promise<SourceFileInfo[]>
     /** The bytes of a file (text as UTF-8) and whether the workspace keeps it as text. */
@@ -120,6 +123,7 @@ export const makeBackup = async (
   const skills = await source.skills()
   const mcp = source.mcp()
   const facts = await source.facts()
+  const lessons = await source.lessons()
   const id = globalThis.crypto.randomUUID()
   const keys = options.passphrase
     ? await encryptKeys(await source.keys(), options.passphrase, id)
@@ -134,6 +138,7 @@ export const makeBackup = async (
     yield { path: ENTRY.skills, bytes: json(skills), modified }
     yield { path: ENTRY.mcp, bytes: json(mcp), modified }
     yield { path: ENTRY.facts, bytes: json(facts), modified }
+    yield { path: ENTRY.lessons, bytes: json(lessons), modified }
     if (options.includeFiles) {
       for (const info of list) {
         if (info.size > FILE_LIMITS.maxFileBytes) continue
@@ -170,6 +175,7 @@ export const makeBackup = async (
       skills: skills.length,
       mcp: mcp.length,
       facts: facts.length,
+      lessons: lessons.length,
       files: index.length,
       keys: Boolean(keys),
     },

@@ -311,7 +311,8 @@ const qu: Catalog = {
   'bk.part.models': 'Akllasqa modelokuna: {count}',
   'bk.part.skills': 'Yachaykuna: {count}',
   'bk.part.mcp': 'MCP servidorkuna: {count}',
-  'bk.part.memory': 'Yuyay: {count}',
+  'bk.part.memory': 'Willakuykuna: {count}',
+  'bk.part.lessons': 'Yachachikuykuna: {count}',
   'bk.part.bad': 'Kay partenqa mana qhawarisqakunata atiparqanchu, hawapi qhepan.',
   'bk.replaceSkills': 'Kaq sutiyuq yachayniykunata rantiy: {names}',
   'bk.merge':
@@ -340,8 +341,10 @@ const qu: Catalog = {
   'bk.res.skills':
     'Yachaykuna: yapasqa {added}, rantisqa {replaced}, qampaqkuna waqaychasqa {kept}.',
   'bk.res.mcp': 'MCP servidorkuna: yapasqa {added}, ña karqanña {kept}.',
-  'bk.res.memory': 'Yuyay: {added} yapasqa, {kept} ñam kaypi karqan.',
-  'bk.res.memoryFull': 'Yuyayqa hunt’asqam: {count} qhepakurqan.',
+  'bk.res.memory': 'Willakuykuna: {added} yapasqa, {kept} ñam kaypi karqan.',
+  'bk.res.memoryFull': 'Willakuykunaqa hunt’asqam: {count} qhepakurqan.',
+  'bk.res.lessons': 'Yachachikuykuna: {added} yapasqa, {kept} ñam kaypi karqan.',
+  'bk.res.lessonsFull': 'Yachachikuykunaqa hunt’asqam: {count} qhepakurqan.',
   'bk.res.models': 'Akllasqa modelokuna: kutichisqa.',
   'bk.res.settings': 'Kamachinakuna: kutichisqa.',
   'bk.res.keys':
@@ -358,34 +361,52 @@ const qu: Catalog = {
   'common.cancel': 'Saqiy',
   'mem.title': 'Yuyay',
   'mem.lead':
-    'Yanapaqqa imatam qammanta yuyan sapa musuq chatpi: sutiykita, llaqtaykita, imayna kutichiykunata munasqaykita. Huk chiqapta waqaychan imatapas yuyarinanpaq mañakuptiyki, utaq qhepapaq allin kaqta willaptiyki, hinaspa sapa waqaychasqata chatpi rikuchin "Kutichiy" nisqawan. Kay aparatopi waqaychasqa, hinaspa sapa mañakuywan kutichiq modelo-man kachasqa.',
-  'mem.on': 'Ñuqamanta yuyariy',
+    'Yanapaqpa kikin yuyaynin, kay aparatopi waqaychasqa. Yanapaqmi kikin qillqan: qhepa chatpi yanapanqa chaykunamanta willakuykunata – llamk’ayniykikunata, akllasqa decisionkunata, imatachus aswan munanki chayta – hinallataq kaypi imayna ruranamanta yachachikuykunata. Willakuykunaqa sapa mañakuywan kutichiq modelo-man rinku; huk yachachikuyqa yanapaq akllaptinllam (chaykama sutinllan, hayk’aq yanapasqanpas). Sapa tikrayqa chatpi "Kutichiy" nisqawan rikhurin, kaypitaq imatapas allichayta utaq pichayta atinki.',
+  'mem.on': 'Huk chatmanta huk chatkama yuyay',
   'mem.off':
-    'Wañusqa: yanapaqqa manam kaypi imatapas rikunchu nitaq waqaychanchu. Waqaychasqaqa kanqa pichanaykikama.',
-  'mem.addLabel': 'Qammanta huk chiqapta yapay',
+    'Wañuchisqa: yanapaqqa manam willakuyninkunata yachachikuyninkunatapas ñawinchanchu, manataq musuqkunata qillqanchu. Waqaychasqaqa pichanaykikama qhepakun.',
+  'mem.notesTitle': 'Yanapaq ima yuyasqan',
+  'mem.notesLead':
+    'Chatniykikunapi qillqasqan willakuykuna: llamk’ayniykikuna, decisionkuna, munasqaykikuna. Sapa mañakuywan modelo-man rinku.',
+  'mem.addOpen': 'Yanapaqman imatapas yuyananpaq niy',
+  'mem.addLabel': '¿Imatataq yuyanan?',
   'mem.add': 'Yapay',
-  'mem.addHint': 'Huk pisi chiqap, kayhina "Métrico unidadkunata llamk’achini". {max} qillqakama.',
-  'mem.count': 'Waqaychasqa: {count} {max}-manta',
-  'mem.none': 'Manaraqmi imapas yuyasqachu.',
-  'mem.byYou': 'Qammi yaparqanki · {date}',
-  'mem.byAssistant': 'Yanapaq waqaycharqan · {date}',
+  'mem.addHint':
+    'Huk pisi willakuy, kayhina: "Metro sistemata llamk’achini" utaq "Huerta llamk’ayqa mayo killapaq". {max} qillqakama.',
+  'mem.count': 'Willakuykuna: {count} {max}manta',
+  'mem.none':
+    'Manaraqmi willakuykuna kanchu. Yanapaqqa hukta qillqan qhepa chatpi imapas yanapanqa chayqa.',
+  'mem.byYou': 'Qammi nirqanki · {date}',
+  'mem.byAssistant': 'Yanapaqmi qillqarqan · {date}',
   'mem.edit': 'Allichay',
-  'mem.editLabel': 'Chiqap',
+  'mem.editLabel': 'Willakuy',
   'mem.save': 'Waqaychay',
+  'mem.lessonsTitle': 'Ima yachasqan',
+  'mem.lessonsLead':
+    'Kikinpaq qillqasqan yachachikuykuna: kaypi huk llamk’ayta imayna ruranamanta, ima allin lluqsisqanmanta. Modeloqa sapa yachachikuypa sutinta, hayk’aq yanapasqantapas rikun; yanapaqqa yachachikuyta akllaspa ñawinchan.',
+  'mem.lessonsCount': 'Yachachikuykuna: {count} {max}manta',
+  'mem.lessonsNone':
+    'Manaraqmi yachachikuykuna kanchu. Yanapaqqa hukta qillqan imatapas imayna ruranata tarispa.',
+  'mem.lessonBy': 'Yanapaqmi qillqarqan · {date}',
+  'mem.lessonRevised': 'Musuqmanta qillqasqa, {revision} kaq · {date}',
+  'mem.lessonFrom': 'Maymanta: {sources}',
   'mem.forgetAll': 'Tukuyta qunqay',
   'mem.forgetAllConfirm':
-    '¿Yanapaq qammanta yuyasqanta tukuyta qunqanqachu? Manam kutichiyta atikunchu.',
+    '¿Yanapaqpa tukuy willakuyninkunata yachachikuyninkunatapas qunqanqachu? Manam kutichiyta atikunchu.',
   'mem.data':
-    'Yuyayqa waqaychana copiapi kachkan dato hina, chatniykikuna hina: manam pakasqa rimaypa uranpichu. "Kay aparatopi tukuyta pichay" paytapas pichan.',
-  'mem.err.empty': 'Ñawpaqta chiqapta qillqay.',
-  'mem.err.long': 'Huk chiqapqa {max} qillqakama kanman. Aswan pisikunaman rakiy.',
+    'Willakuykunapas yachachikuykunapas waqaychana copiapi kachkanku dato hina, chatniykikuna hina: manam pakasqa rimaypa uranpichu. "Kay aparatopi tukuyta pichay" paykunatapas pichan.',
+  'mem.err.empty': 'Ñawpaqta willakuyta qillqay.',
+  'mem.err.long': 'Huk willakuyqa {max} qillqakama kanman. Aswan pisikunaman rakiy.',
   'mem.err.secret': 'Kayqa contraseña utaq llave hinam. Yuyayqa manam hayk’appas waqaychanchu.',
   'mem.err.card': 'Kayqa tarjeta yupay hinam. Yuyayqa manam hayk’appas waqaychanchu.',
   'mem.err.duplicate': 'Kayqa ñam yuyasqa.',
-  'mem.err.full': 'Yuyayqa hunt’asqam. Huk chiqapta pichay maypas kananpaq.',
-  'mem.err.missing': 'Kay chiqapqa manañam yuyaypichu.',
+  'mem.err.full': 'Willakuykunaqa hunt’asqam. Hukta pichay maypas kananpaq.',
+  'mem.err.missing': 'Kay willakuyqa manañam yuyaypichu.',
   'mem.err.failed': 'Manam waqaychakunchu. Hukmanta ruray.',
-  'ks.title': 'Willañiykikunapi rimanakuyniykikunapipas maskay',
+  'mem.err.lessonsFull': 'Yachachikuykunaqa hunt’asqam. Hukta pichay maypas kananpaq.',
+  'mem.err.lessonChanged':
+    'Kay yachachikuyqa chaymantapacha tikrakurqan: manam imapas kutichisqachu.',
+  'ks.title': 'Yuyaypa indicen: willañiykikuna chatniykikunapas',
   'ks.lead':
     'Yanapaqqa llamk’ana suyuykipi qillqa willañiykunapi (willakuykuna, Markdown, CSV, JSON, HTML), PDF k’askachisqaykikunap qillqanpi ñawpa rimanakuyniykikunapipas imakunatapas tarinman, maypi kasqanta mana niptiykipas. Maskanan indiceqa kay aparatollapim kan, manataq imapas qullqichu: kutichiq modelomanqa maskaypa tarisqanllam rin, rimanakuypa puchukayninhina. {max} MB aswan hatun willañiykunaqa hawapi qhepan.',
   'ks.scans':
@@ -692,6 +713,9 @@ const qu: Catalog = {
   'awr.memoryForgotten': 'Qunqasqa',
   'awr.memoryUndo': 'Kutichiy',
   'awr.memoryUndone': 'Kutichisqa',
+  'awr.lessonSaved': 'Yachasqa',
+  'awr.lessonUpdated': 'Yachachikuy musuqchasqa',
+  'awr.lessonForgotten': 'Yachachikuy qunqasqa',
   'awr.preview': 'Ñawpaq qhaway',
   'awr.remove': '{name} nisqata qichuy',
   'awr.noAttachmentsWhileBusy':

@@ -48,6 +48,8 @@ test('every store the app opens is named by src/storage.ts', () => {
           /STORAGE\.\w+/.test(arg) ||
           /storageKey\(/.test(arg) ||
           /^(DB|KEY|RELOADED|CACHE|STORE)\b/.test(arg) ||
+          // A file system in this page's memory opens no store (the lessons without IndexedDB).
+          (/^\{\s*memory:\s*true\s*\}$/.test(arg) && /new\s+VirtualFileSystem/.test(m[0])) ||
           // A name the service worker took from ownCaches() (the app's prefix only).
           (arg === 'own' && text.includes('for (const own of ownCaches('))
         assert.ok(named, `${path}: ${m[0]} is not named by STORAGE`)
@@ -78,15 +80,20 @@ test('no name of the demo, the core or the React package defaults is used', () =
   assert.ok(cacheNameOf('abc').startsWith(STORAGE.shellCache))
 })
 
-test('the files, knowledge and memory databases are named apart from the keys, and "delete everything" covers every database', async () => {
+test('the files, knowledge, memory and lessons databases are named apart from the keys, and "delete everything" covers every database', async () => {
   const { DATABASES } = await import('../src/storage.ts')
   assert.notEqual(STORAGE.files, STORAGE.core)
   assert.notEqual(STORAGE.knowledge, STORAGE.core)
-  // The memory's facts: a database of their own - not the index (which can be built again and is
-  // never in a backup), not the keys.
+  // The assistant's notes: a database of their own - not the index (which can be built again and
+  // is never in a backup), not the keys.
   assert.equal(STORAGE.memory, 'agent-app-memory')
   assert.notEqual(STORAGE.memory, STORAGE.knowledge)
   assert.notEqual(STORAGE.memory, STORAGE.core)
+  // Its lessons: a file system of their own - never the workspace's (the model's file tools, the
+  // Files panel, the index and "Download all" would reach them), nor the person's skills'.
+  assert.equal(STORAGE.lessons, 'agent-app-lessons')
+  for (const other of [STORAGE.files, STORAGE.skills, STORAGE.core, STORAGE.memory])
+    assert.notEqual(STORAGE.lessons, other)
   assert.equal(new Set(Object.values(STORAGE)).size, Object.values(STORAGE).length)
   for (const name of [
     STORAGE.core,
@@ -96,6 +103,7 @@ test('the files, knowledge and memory databases are named apart from the keys, a
     STORAGE.knowledge,
     STORAGE.skills,
     STORAGE.memory,
+    STORAGE.lessons,
   ])
     assert.ok((DATABASES as readonly string[]).includes(name), name)
   // Every database of STORAGE is one "Delete everything" deletes (the caches and the Web Storage
@@ -104,4 +112,15 @@ test('the files, knowledge and memory databases are named apart from the keys, a
     .filter(([k]) => k !== 'shellCache' && k !== 'prefix')
     .map(([, v]) => v)
   assert.deepEqual([...DATABASES].sort(), databases.sort())
+})
+
+test("the lessons' store is the core's on a file system of STORAGE.lessons - and nothing else opens that name", () => {
+  const store = sources.find((s) => s.path === 'memory/lesson-store.ts')!.text
+  assert.match(store, /new LessonsStore\(new VirtualFileSystem\(\{ dbName: STORAGE\.lessons \}\)\)/)
+  assert.match(store, /new VfsSkillStore\(/)
+  // The workspace is never where a lesson goes, and no other module opens the lessons' database.
+  assert.doesNotMatch(store, /getWorkspace|STORAGE\.files/)
+  for (const { path, text } of sources)
+    if (path !== 'memory/lesson-store.ts' && path !== 'storage.ts')
+      assert.doesNotMatch(text, /STORAGE\.lessons/, path)
 })

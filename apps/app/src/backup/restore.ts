@@ -1,9 +1,10 @@
 import type { Fact, FactProblem } from '../memory/facts.ts'
+import type { LessonProblem } from '../memory/lessons.ts'
 import type { McpServerRecord } from '../mcp/servers.ts'
 import { MCP_LIMITS, serverNameOf } from '../mcp/servers.ts'
 import type { Credential, ProviderId } from '../providers/types.ts'
 import type { AppSettings } from '../state/settings.ts'
-import type { BackupSkill, ModelChoices } from './format.ts'
+import type { BackupLesson, BackupSkill, ModelChoices } from './format.ts'
 import { backupFiles, type BackupChat, type CheckedKeys, type OpenedBackup } from './read.ts'
 
 /**
@@ -17,8 +18,10 @@ import { backupFiles, type BackupChat, type CheckedKeys, type OpenedBackup } fro
  *   file with the very same bytes is not written twice;
  * - a skill of a name the person has is replaced only when they said so;
  * - an MCP server already in the list (its address) stays as it is;
- * - a fact of the memory the person has already is not added twice, and when the memory is full
- *   the rest is left out (counted, and said);
+ * - a note the assistant has already is not added twice, and when the notes are full the rest is
+ *   left out (counted, and said);
+ * - a lesson of a name the assistant has here stays as it is here (it may be newer), and when the
+ *   notebook is full the rest is left out (counted, and said);
  * - a provider connected here keeps its own key;
  * - the settings and the model choices are the backup's (the dialog says so first).
  *
@@ -66,7 +69,14 @@ export interface RestoreTarget {
     deleteHeaders: (id: string) => Promise<void>
     newId: () => string
   }
-  /** The memory's facts (`memory/store.ts`). */
+  /** The assistant's lessons (`memory/lesson-store.ts`). */
+  lessons: {
+    names: () => Promise<string[]>
+    /** Put one back, checked as any lesson (its revision and time kept). */
+    putBack: (lesson: BackupLesson) => Promise<{ ok: true } | { ok: false; problem: LessonProblem }>
+    remove: (name: string) => Promise<void>
+  }
+  /** The assistant's notes (`memory/store.ts`). */
   facts: {
     list: () => Promise<Fact[]>
     /** Put one back, checked as any new fact (its id kept when free). */
@@ -102,8 +112,10 @@ export interface RestoreChoice {
   models: boolean
   skills: boolean
   mcp: boolean
-  /** The memory's facts (added to what is kept here). */
+  /** The assistant's notes (added to what is kept here). */
   facts: boolean
+  /** The assistant's lessons (added to what is kept here). */
+  lessons: boolean
   files: boolean
   /** A skill of a name the person has is replaced (else theirs is kept). */
   replaceSkills: boolean
@@ -119,6 +131,7 @@ export interface RestoreResult {
   skills?: Outcome<{ added: number; replaced: number; kept: number }>
   mcp?: Outcome<{ added: number; kept: number; signIn: number; noHeaders: number }>
   facts?: Outcome<{ added: number; kept: number; full: number }>
+  lessons?: Outcome<{ added: number; kept: number; full: number }>
   models?: Outcome<{ restored: number }>
   settings?: Outcome<{ restored: number }>
   keys?: Outcome<{ added: number; kept: number }>
@@ -282,6 +295,27 @@ const restoreFacts = (facts: Fact[], target: RestoreTarget) =>
     return counts
   })
 
+const restoreLessons = (lessons: BackupLesson[], target: RestoreTarget) =>
+  allOrNothing(async (undo) => {
+    const counts = { added: 0, kept: 0, full: 0 }
+    // A name the assistant has here is its lesson here: kept, never replaced by an older copy.
+    const here = new Set(await target.lessons.names())
+    for (const lesson of lessons) {
+      if (here.has(lesson.name)) {
+        counts.kept += 1
+        continue
+      }
+      const put = await target.lessons.putBack(lesson)
+      if (put.ok) {
+        undo(() => target.lessons.remove(lesson.name))
+        here.add(lesson.name)
+        counts.added += 1
+      } else if (put.problem === 'full') counts.full += 1
+      else throw new Error(put.problem)
+    }
+    return counts
+  })
+
 const restoreModels = (models: ModelChoices[], target: RestoreTarget) =>
   allOrNothing(async (undo) => {
     for (const choices of models) {
@@ -324,6 +358,8 @@ export const restoreBackup = async (
     result.mcp = await restoreMcp(opened.mcp.value, choice.keys, target)
   if (choice.facts && opened.facts?.ok)
     result.facts = await restoreFacts(opened.facts.value, target)
+  if (choice.lessons && opened.lessons?.ok)
+    result.lessons = await restoreLessons(opened.lessons.value, target)
   if (choice.models && opened.models?.ok)
     result.models = await restoreModels(opened.models.value, target)
   if (choice.settings && opened.settings?.ok) {

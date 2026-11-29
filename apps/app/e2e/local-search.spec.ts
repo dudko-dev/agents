@@ -217,7 +217,7 @@ test('Settings → Memory: the switch is on by default; off, no search tools and
   await page.getByRole('tab', { name: 'Memory' }).click()
   const section = page.getByTestId('local-search')
   await expect(
-    section.getByRole('heading', { name: 'Search over your files and chats' }),
+    section.getByRole('heading', { name: "The memory's index of your files and chats" }),
   ).toBeVisible()
   await expect(section).toContainText('lives on this device only and costs nothing')
   const toggle = section.getByRole('switch', { name: 'Search my files and chats' })
