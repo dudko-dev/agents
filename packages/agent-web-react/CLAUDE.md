@@ -396,11 +396,11 @@ pnpm nx build @dudko.dev/agent-web-react && pnpm --filter demo dev   # local dev
 pnpm nx run-many -t typecheck build -p demo
 ```
 
-CI (`.github/workflows/ci.yml`) runs the library job (typecheck → format:check →
-build → test), then a demo job (build lib → build demo) and a browser job
-(Playwright over the built demo). Release (`release.yml`)
-publishes to npm via Trusted Publishing after CI passes on `main`. Pages
-(`deploy-demo.yml`) builds and deploys the demo. Keep all green before pushing.
+CI (the root `.github/workflows/ci.yml`) runs the checks (typecheck → format:check → build →
+test) on Node 22 / 24 / 26 and three browser jobs side by side: "Browser (demo)" (this package's
+Playwright over the built demo), "Browser (app)" and "Browser (app under the site's headers)".
+Release (`release.yml`) publishes to npm via Trusted Publishing after CI passes on `main`; the
+site and the demo are deployed by Cloudflare. Keep all green before pushing.
 
 ## Conventions
 

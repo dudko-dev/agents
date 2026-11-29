@@ -38,10 +38,13 @@ jobs:
       # them by the dependency graph (a package's dist is built before what consumes it).
       - run: pnpm nx run-many -t typecheck format:check build test
 
+  # The browser suites run as three jobs side by side: in one job they took ~20 minutes and the
+  # job's limit cancelled a green run on main (the release after it was skipped). Each job builds
+  # what its suite needs itself; the names below are the checks a PR shows.
   e2e:
     name: Browser (demo)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -54,9 +57,53 @@ jobs:
         run: pnpm --filter @dudko.dev/agent-web-react exec playwright install --with-deps chromium
       # Builds the libraries and the demo first, then runs the flows only a real browser covers.
       - run: pnpm nx run @dudko.dev/agent-web-react:test:e2e
+      - name: Upload traces on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-traces-demo
+          path: packages/agent-web-react/test-results/
+          retention-days: 7
+
+  e2e-app:
+    name: Browser (app)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install Chromium
+        run: pnpm --filter @dudko.dev/agent-web-react exec playwright install --with-deps chromium
       # The app (/app/) over its built dist: every provider answered by a scripted route, the
       # service worker, installability and the languages. Same Playwright, same Chromium.
       - run: pnpm nx run app:test:e2e
+      - name: Upload traces on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-traces-app
+          path: apps/app/test-results/
+          retention-days: 7
+
+  e2e-site:
+    name: Browser (app under the site's headers)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install Chromium
+        run: pnpm --filter @dudko.dev/agent-web-react exec playwright install --with-deps chromium
       # The same suite against the built site served with apps/site/public/_headers: the app as
       # deployed, under its Content-Security-Policy; any violation fails the test that caused it.
       - run: pnpm nx build site && pnpm --filter app run test:e2e:site
@@ -64,8 +111,6 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-traces
-          path: |
-            packages/agent-web-react/test-results/
-            apps/app/test-results/
+          name: playwright-traces-site
+          path: apps/app/test-results/
           retention-days: 7
