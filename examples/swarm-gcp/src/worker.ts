@@ -28,7 +28,7 @@ import {
   type ILogger,
 } from 'swarm-shared'
 import { ConfigError } from './env.ts'
-import { InvalidIdError, assertId } from './firestore.ts'
+import { InvalidIdError, assertId, isPlatformError, PLATFORM_FAILURE } from './firestore.ts'
 import type { Swarm } from './host.ts'
 import { WORKFLOW_ID } from './ids.ts'
 import { advancePipeline } from './pipeline-run.ts'
@@ -44,6 +44,13 @@ import {
 import type { TokenRefusal } from './task-auth.ts'
 
 export const TASK_BODY_MAX_BYTES = 16_384
+
+// What a failed attempt tells the session - and so a client (`turn.ended`, the session's state):
+// the model's or a tool's error as it is, never what Google Cloud said (an IAM denial names the
+// project and the service account; a Firestore or Cloud Tasks error, the database or the queue):
+// that is the log's.
+export const failureText = (err: unknown): string =>
+  isPlatformError(err) ? PLATFORM_FAILURE : errorMessage(err)
 // /readyz's answer when the configuration is wrong: one word (the detail - which may quote a
 // value, a secret's included - goes to the log).
 export const READY_MISCONFIGURED = 'misconfigured'
@@ -198,7 +205,7 @@ export const createWorkerHandler = (deps: IWorkerDeps): IWorkerHandler => {
         if (err instanceof TurnRefused || err instanceof ConfigError) {
           // It would fail again: the phase fails now.
           log.warn('an attempt was refused', { ...fields, error: errorMessage(err) })
-          await fail(err.message)
+          await fail(failureText(err))
           return jsonResponse(200, { status: 'failed' })
         }
         if (err instanceof AttemptBusy) {
@@ -217,7 +224,7 @@ export const createWorkerHandler = (deps: IWorkerDeps): IWorkerHandler => {
           error: errorMessage(err),
         })
         if (begin.attempts - (await othersUnderWay()) >= begin.max) {
-          return await failUnlessRecorded(errorMessage(err))
+          return await failUnlessRecorded(failureText(err))
         }
         return jsonResponse(500, { status: 'retry' })
       } finally {

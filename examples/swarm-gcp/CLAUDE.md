@@ -60,7 +60,9 @@ bumps, no CHANGELOG.
   manifests), `deploy/firestore.rules`, `deploy/firestore.indexes.json`, `firebase.json`,
   `Dockerfile` (+ `Dockerfile.dockerignore`, an allowlist: the build context is the repo root).
 - `scripts/emulator.mjs` (the emulator's jar, pinned), `scripts/with-emulator.mjs` (runs a command
-  with one), `scripts/build.mjs` (`build`: the functions bundle), `scripts/local.ts` (`dev`).
+  with one), `scripts/build.mjs` (`build`: the functions bundle and its `package.json` +
+  `package-lock.json` - `scripts/functions-manifest.mjs`: EXACT versions from the workspace's
+  lockfile, never a range; the buildpack installs with `npm ci`), `scripts/local.ts` (`dev`).
 - `tests/` - `node --test`, in `pnpm check` (the ones that need Firestore skip without the
   emulator - loudly: `ci.yml` has none, `swarm-gcp.yml` requires it). `tests/helpers/tasks-fake.ts` - the Cloud Tasks stand-in. `e2e/` - real processes
   (`test:e2e`, not in `pnpm check`; `swarm-gcp.yml`).
@@ -94,6 +96,17 @@ bumps, no CHANGELOG.
   heartbeat or event batch of a phase that is not the current one answers stop.
   `tests/store.test.ts`, `tests/session.test.ts`, `tests/steps.test.ts` (with the real core) pin
   them.
+- **The holder's lease** (`steps.ts` `createLeaseRenewer`, `store.ts` `leaseRenewal`): a write of
+  the lease is skipped only when the last one that WROTE is under TTL/6 old (`LEASE_SKIP_SHARE`,
+  for the core's renew and for an event batch alike - a batch that only answered does not count),
+  so a healthy holder writes at least every TTL/2; a renew the store did not answer (busy) stands
+  on the last confirmed write only while the next renew still falls inside its TTL, then the error
+  goes to the core. `tests/lease.test.ts` (on the emulator) and `tests/steps.test.ts` pin them.
+- **What Firestore or Cloud Tasks said of a failure goes to the log, never to a client**: the
+  hooks the core calls throw a `PlatformError` with a fixed message (`firestore.ts`
+  `isPlatformError`: gRPC shapes, Google error names, service-account emails, `projects/...`
+  names, through the cause chain), and a turn's error is `failureText` (`worker.ts`). A limiter
+  bucket Firestore could not serve is a failed attempt (retried), never a refusal.
 - **The worker's surface is five routes, each checked before its body is read**
   (`worker.ts`: `ROUTES`, `verify`). A new route is a new way into the session logic: it needs the
   check, a test in `tests/worker.test.ts`, and a reason. Every guard of `task-auth.ts` has its

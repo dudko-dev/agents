@@ -7,7 +7,7 @@
 // after it - both only once its lease RAN OUT. An attempt that is alive is never touched: a second
 // delivery of its task is told `busy`.
 import assert from 'node:assert/strict'
-import { after, before, test } from 'node:test'
+import { after, before, test, type TestContext } from 'node:test'
 import { tool } from 'ai'
 import { z } from 'zod'
 import { agentSetupFromEnv } from '../src/agent-config.ts'
@@ -35,6 +35,7 @@ import {
   type ILocalOpenAI,
   type IScriptedReply,
 } from '../../../packages/agent/tests/helpers/openai-server.ts'
+import { useLeaseTime, type ILeaseTime } from '../../../packages/agent/tests/helpers/lease-time.ts'
 import { closeStores, message, OPTIONS, SKIP, testSwarm, type ITestSwarm } from './helpers/store.ts'
 
 const it = (name: string, fn: () => Promise<void>) => test(name, { skip: SKIP }, fn)
@@ -43,6 +44,16 @@ let llm: ILocalOpenAI
 const written: string[] = []
 // How long the write tool takes (a tool call in flight).
 let toolDelayMs = 0
+// The write tool waits for this while it is set (a tool call in flight until the test says).
+let toolGate: Promise<void> | undefined
+const holdTool = (): (() => void) => {
+  let open!: () => void
+  toolGate = new Promise<void>((r) => (open = r))
+  return () => {
+    toolGate = undefined
+    open()
+  }
+}
 // Per test: how the model answers (a request -> a reply, or undefined for the default).
 let override: ((req: IChatRequest) => IScriptedReply | undefined) | undefined
 
@@ -88,6 +99,7 @@ const writeNote = tool({
   execute: async ({ text }) => {
     written.push(text)
     if (toolDelayMs) await new Promise((r) => setTimeout(r, toolDelayMs))
+    if (toolGate) await toolGate
     return `wrote ${text}`
   },
 })
@@ -500,4 +512,210 @@ it('a second delivery while the first is still in its planner call is told busy:
   } finally {
     override = undefined
   }
+})
+
+// --- the lease on virtual time -------------------------------------------------------------------
+
+// The core's lease timers on the test's time (its own seam), and the attempt's clock and the
+// store's on the same: a renew happens exactly when the test moves the time a third of the TTL on,
+// with nothing slept. Whatever else runs (the model, Firestore) runs at its own pace and is waited
+// for.
+const TTL = 1000
+const THIRD = Math.floor(TTL / 3)
+
+interface IVirtual {
+  t: ITestSwarm
+  time: ILeaseTime
+  // Moves the time on by `ms` and waits for the renew that falls due to have been answered.
+  advance: (ms: number) => Promise<void>
+}
+
+const until = async (what: string, ok: () => boolean, ms = 30_000): Promise<void> => {
+  const end = Date.now() + ms
+  while (!ok()) {
+    if (Date.now() > end) throw new Error(`timed out waiting: ${what}`)
+    await new Promise((r) => setTimeout(r, 5))
+  }
+}
+
+const virtualSession = async (tc: TestContext, text: string): Promise<IVirtual> => {
+  const time = useLeaseTime(tc)
+  const t = testSwarm({ leaseTtlMs: TTL })
+  await t.swarm.create('s1', OPTIONS, 0, message(text))
+  return {
+    t,
+    time,
+    advance: async (ms) => {
+      // A renew the core makes is answered, then the core sets its next renew and its expiry.
+      const before = time.set
+      t.clock.now += ms
+      time.tick(ms)
+      await until('the renew was answered', () => time.set >= before + 2 || time.running === 0)
+    },
+  }
+}
+
+// Firestore would not answer a heartbeat: contention that outlived the transaction's retries (it
+// names the project: the core and a client must not see that).
+const contention = (): Error =>
+  Object.assign(
+    new Error(
+      '10 ABORTED: Too much contention on these documents. Please try again. projects/demo-secret-project/databases/swarm',
+    ),
+    { code: 10, details: 'Too much contention on these documents.', metadata: {} },
+  )
+
+const flakyHeartbeat = (
+  v: IVirtual,
+  deps: IStepDeps,
+  fail: () => boolean,
+  seen: { ok: number[]; refused: number[] },
+): IStepDeps => ({
+  ...deps,
+  clock: () => v.t.clock.now,
+  port: (sessionId) => {
+    const port = deps.port(sessionId)
+    return {
+      ...port,
+      heartbeat: async (...args: Parameters<typeof port.heartbeat>) => {
+        const at = v.t.clock.now
+        if (fail()) {
+          seen.refused.push(at)
+          throw contention()
+        }
+        const answer = await port.heartbeat(...args)
+        seen.ok.push(at)
+        return answer
+      },
+    }
+  },
+})
+
+// Review H3: a renew the store does not ANSWER says nothing about who holds the lease. The core
+// takes a renew that throws as a lost lease: without the tolerance, one second of Firestore
+// contention would abort a healthy run, spend an attempt, and run its in-flight tool call again.
+test(
+  'a renew the store does not answer (contention) does not lose the run: the last answer stands, the attempt goes on, its tool runs once',
+  { skip: SKIP },
+  async (tc) => {
+    const v = await virtualSession(tc, 'note: mu')
+    const open = holdTool()
+    try {
+      let failing = 0
+      const seen = { ok: [] as number[], refused: [] as number[] }
+      const deps = flakyHeartbeat(
+        v,
+        depsOf(v.t),
+        () => {
+          if (failing <= 0) return false
+          failing -= 1
+          return true
+        },
+        seen,
+      )
+      const run = runTurnPhase(deps, 's1', 1, 0)
+      await until('the tool call is in flight', () => writes('mu') === 1)
+      // A renew gets no answer; the next one is answered again - and so, twice over.
+      for (let round = 0; round < 2; round++) {
+        failing = 1
+        await v.advance(THIRD)
+        await v.advance(THIRD)
+      }
+      assert.equal(seen.refused.length, 2, 'two renews were not answered by the store')
+      assert.equal(seen.ok.length, 2, 'and the ones after them were')
+      open()
+      assert.deepEqual(await run, { status: 'completed' })
+      assert.equal(writes('mu'), 1, 'the tool ran once')
+      const row = (await latestRunOfTurn(v.t.paths, 's1', 1))!
+      assert.equal(row.snapshot?.attempt, 1, 'one attempt: the run was never given up')
+      assert.equal(row.fence, 0)
+    } finally {
+      open()
+    }
+  },
+)
+
+test(
+  'a store that answers no renew does lose the run - within one TTL of the last write it confirmed, and saying nothing of Google',
+  { skip: SKIP },
+  async (tc) => {
+    const v = await virtualSession(tc, 'note: nu')
+    const open = holdTool()
+    try {
+      let failing = false
+      const seen = { ok: [] as number[], refused: [] as number[] }
+      const deps = flakyHeartbeat(v, depsOf(v.t), () => failing, seen)
+      let ended = false
+      const run = runTurnPhase(deps, 's1', 1, 0)
+        .then(
+          (r) => ({ ok: r }),
+          (err: unknown) => ({ err: err as Error }),
+        )
+        .finally(() => {
+          ended = true
+        })
+      await until('the tool call is in flight', () => writes('nu') === 1)
+      // One renew answered (the last write the store confirmed), then none.
+      await v.advance(THIRD)
+      assert.equal(seen.ok.length, 1, 'a renew was answered')
+      failing = true
+      for (let i = 0; i < 4 && !ended; i++) await v.advance(THIRD)
+      await until('the attempt gave the run up', () => ended, 10_000)
+      const lost = await run
+      assert.ok('err' in lost, 'the attempt gave the run up')
+      assert.match(lost.err.message, /left this attempt/)
+      assert.doesNotMatch(lost.err.message, /demo-secret-project|ABORTED|contention/)
+      // The renew that was not tolerated is the last one asked: the run was given up then - less
+      // than one TTL after the last write, the earliest another delivery could take the run.
+      const lastOk = seen.ok.at(-1)!
+      const gaveUp = seen.refused.at(-1)!
+      assert.ok(gaveUp - lastOk < TTL, `given up ${gaveUp - lastOk} ms after the last write`)
+      assert.ok(gaveUp + THIRD - lastOk >= TTL, 'and not before it had to')
+      assert.equal(seen.refused.length, 3, 'two unanswered renews were tolerated before that')
+      assert.equal(writes('nu'), 1)
+    } finally {
+      open()
+    }
+  },
+)
+
+// Of the same class as H3: a limiter bucket Firestore could not serve refused the model call (the
+// core takes a throw of `beforeModelCall` as a refusal) - and a refusal fails the turn at once,
+// with no retry. It said nothing about the limit: the attempt failed, and is tried again.
+it('a limiter bucket Firestore could not serve is not a refusal: the attempt fails and the next one runs the turn', async () => {
+  const t = await session('hello')
+  let failing = true
+  const base = depsOf(t, { LIMITER_REFILL_PER_SECOND: '1000' })
+  const deps: IStepDeps = {
+    ...base,
+    take: async (bucket, cost, cfg) => {
+      if (failing) throw contention()
+      return t.swarm.take(bucket, cost, cfg)
+    },
+  }
+  await assert.rejects(runTurnPhase(deps, 's1', 1, 0), (err: unknown) => {
+    assert.ok(!(err instanceof TurnRefused), `not a refusal: ${String(err)}`)
+    assert.doesNotMatch(String(err), /demo-secret-project|ABORTED|contention/)
+    return true
+  })
+  failing = false
+  assert.deepEqual(await runTurnPhase(deps, 's1', 1, 0), { status: 'completed' })
+  // A limit that is really reached is still a refusal.
+  const u = await session('hello')
+  await assert.rejects(
+    runTurnPhase(
+      {
+        ...depsOf(u, {
+          LIMITER_REFILL_PER_SECOND: '0.001',
+          LIMITER_CAPACITY: '1',
+          LIMITER_MAX_WAIT_MS: '0',
+        }),
+        take: (bucket, cost, cfg) => u.swarm.take(bucket, cost, cfg),
+      },
+      's1',
+      1,
+      0,
+    ),
+    TurnRefused,
+  )
 })

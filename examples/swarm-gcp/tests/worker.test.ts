@@ -8,13 +8,19 @@ import { silentLogger, type ILogger } from 'swarm-shared'
 import { agentSetupFromEnv } from '../src/agent-config.ts'
 import { runtimeConfig } from '../src/config.ts'
 import { ConfigError } from '../src/env.ts'
+import { isPlatformError, PLATFORM_FAILURE, PlatformError } from '../src/firestore.ts'
 import type { Swarm } from '../src/host.ts'
 import type { IPhaseDoc } from '../src/session.ts'
 import { runTurnPhase, type IStepDeps } from '../src/steps.ts'
-import { latestRunOfTurn } from '../src/store.ts'
+import { eventsAfter, latestRunOfTurn } from '../src/store.ts'
 import { createTaskVerifier } from '../src/task-auth.ts'
 import { TASK_SECRET_HEADER } from '../src/tasks.ts'
-import { createWorkerHandler, READY_MISCONFIGURED, type IWorkerDeps } from '../src/worker.ts'
+import {
+  createWorkerHandler,
+  failureText,
+  READY_MISCONFIGURED,
+  type IWorkerDeps,
+} from '../src/worker.ts'
 import {
   startLocalOpenAI,
   systemOf,
@@ -713,6 +719,95 @@ it("a task the watchdog replaced is answered and dropped: the redrive is the pha
   const res = await post(worker, '/tasks/turn', { sessionId: 's1', turn: 1, k: 0, r: 1 })
   assert.deepEqual([res.status, await res.json()], [200, { status: 'completed' }])
   assert.equal((await phaseDoc(t))?.attempts, 1)
+})
+
+// Review M2: what Google Cloud said of a failure is the log's. An IAM denial names the project and
+// the service account; a Firestore or Cloud Tasks error, the database or the queue.
+const SECRET_PROJECT = 'demo-secret-project'
+const iamDenied = (): Error =>
+  Object.assign(
+    new Error(
+      `7 PERMISSION_DENIED: Permission denied on resource project ${SECRET_PROJECT}: swarm-worker@${SECRET_PROJECT}.iam.gserviceaccount.com lacks datastore.entities.create on projects/${SECRET_PROJECT}/databases/swarm`,
+    ),
+    { code: 7, details: 'Missing or insufficient permissions.', metadata: { internalRepr: {} } },
+  )
+const GOOGLE_TEXT = new RegExp(`${SECRET_PROJECT}|gserviceaccount|PERMISSION_DENIED|projects/`)
+
+test("what is a platform error: Google's shapes, names and texts anywhere in the chain - never a model's or a tool's", () => {
+  assert.equal(isPlatformError(iamDenied()), true, 'a gRPC status with details')
+  assert.equal(
+    isPlatformError(Object.assign(new Error('denied'), { code: 7, details: 'no' })),
+    true,
+  )
+  assert.equal(isPlatformError(Object.assign(new Error('down'), { code: 14 })), true, 'busy')
+  assert.equal(isPlatformError(Object.assign(new Error('no'), { name: 'GaxiosError' })), true)
+  assert.equal(isPlatformError(Object.assign(new Error('no'), { name: 'GoogleError' })), true)
+  assert.equal(isPlatformError(new Error('as swarm-tasks@p-1.iam.gserviceaccount.com')), true)
+  assert.equal(isPlatformError(new Error('queue projects/p-1/locations/x/queues/turns')), true)
+  assert.equal(isPlatformError(new PlatformError('a snapshot write', iamDenied())), true)
+  assert.equal(
+    isPlatformError(new Error('outer', { cause: new Error('mid', { cause: iamDenied() }) })),
+    true,
+    'in the chain of causes',
+  )
+  // A model's error, a tool's, our own refusals: as they are.
+  const model = Object.assign(new Error('Incorrect API key provided'), {
+    name: 'AI_APICallError',
+    statusCode: 401,
+    url: 'https://api.example.com/v1/chat/completions',
+  })
+  assert.equal(isPlatformError(model), false)
+  assert.equal(isPlatformError(Object.assign(new Error('ENOENT'), { code: 'ENOENT' })), false)
+  assert.equal(isPlatformError(new Error('its 2 attempts ran out')), false)
+  assert.equal(failureText(model), 'Incorrect API key provided')
+  assert.equal(failureText(new Error('x', { cause: iamDenied() })), PLATFORM_FAILURE)
+  assert.doesNotMatch(PLATFORM_FAILURE, GOOGLE_TEXT)
+  assert.doesNotMatch(new PlatformError('a journal append', iamDenied()).message, GOOGLE_TEXT)
+})
+
+it('an attempt that Firestore failed (an IAM denial) fails its turn with a fixed sentence: no Google text in the state or the stream', async () => {
+  for (const where of ['appendJournal', 'started'] as const) {
+    const t = await session({ maxTurnAttempts: 1 })
+    const steps = stepsOf(t)
+    const logged: string[] = []
+    const worker = workerOf(t, {
+      steps: () => ({
+        ...steps,
+        log: (_level, msg, fields) => void logged.push(`${msg} ${JSON.stringify(fields)}`),
+        port: (sessionId) => ({
+          ...steps.port(sessionId),
+          // A hook the core calls (the journal), or a call of the attempt's own (its start).
+          [where]: async () => {
+            throw iamDenied()
+          },
+        }),
+      }),
+    })
+    const res = await post(worker, '/tasks/turn', { sessionId: 's1', turn: 1, k: 0 })
+    assert.deepEqual([res.status, await res.json()], [200, { status: 'failed' }], where)
+    const record = await turn(t)
+    assert.equal(record?.status, 'failed', where)
+    assert.equal(record?.error, PLATFORM_FAILURE, where)
+    const v = await t.swarm.view('s1')
+    assert.ok(v.ok)
+    assert.doesNotMatch(JSON.stringify(v.value), GOOGLE_TEXT, `${where}: the state`)
+    const stream = await eventsAfter(t.paths, 's1', { turn: 0, attempt: 0, seq: 0 }, 1000)
+    assert.ok(stream.length > 0)
+    for (const row of stream) assert.doesNotMatch(row.json, GOOGLE_TEXT, `${where}: ${row.json}`)
+    assert.match(stream.at(-1)!.json, /turn\.ended/)
+    if (where === 'appendJournal') {
+      // The core said what failed - in words of its own and ours, not Google's.
+      assert.ok(
+        stream.some((r) => r.json.includes('the store could not serve it')),
+        'the core reported the hook that failed',
+      )
+      // The worker's log has what Google said (redacted by the logger it goes to).
+      assert.ok(
+        logged.some((l) => l.includes('PERMISSION_DENIED')),
+        'the log has it',
+      )
+    }
+  }
 })
 
 it('a refusal (the provider refuses the key; a configuration that cannot be read) fails the turn at once: no retry', async () => {

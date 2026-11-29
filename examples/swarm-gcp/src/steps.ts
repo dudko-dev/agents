@@ -58,11 +58,11 @@ import {
 import type { IAgentSetup } from './agent-config.ts'
 import type { IRuntimeConfig } from './config.ts'
 import { runIdOf } from './ids.ts'
-import { isStoreBusy } from './firestore.ts'
+import { isPlatformError, isStoreBusy, PlatformError } from './firestore.ts'
 import { createSharedLimits, type BucketDecision, type IBucketConfig } from './limiter.ts'
 import { canonicalJson, needsCatalog, pipelineNodeConfig } from './pipelines.ts'
 import type { ChildOutcome, ChildPhase, TurnPhase } from './session.ts'
-import { eventRowOf, type IEventRow, type IRunBinding, type IRunRow } from './store.ts'
+import { eventRowOf, leaseSkipMs, type IEventRow, type IRunBinding, type IRunRow } from './store.ts'
 import { childAgentConfig, sessionAgentConfig, type ITurnBudget } from './subagents.ts'
 
 // Whose stop a heartbeat asks about: the session's running turn, or a child - and the phase the
@@ -83,7 +83,9 @@ export interface ISessionPort {
     rows: IEventRow[],
     scope: StopScope,
     lease?: IBatchLease,
-  ) => Promise<{ stop: boolean; held?: boolean }>
+    // With a lease: still held, and whether this batch WROTE it (a batch writes it at most every
+    // `leaseSkipMs`; one that came sooner only answers).
+  ) => Promise<{ stop: boolean; held?: boolean; wrote?: boolean }>
   bindRun: (b: IRunBinding) => Promise<boolean>
   latestRunOfTurn: (stream: string, turn: number) => Promise<IRunRow | undefined>
   nextAttemptBase: (stream: string, turn: number) => Promise<number>
@@ -132,6 +134,9 @@ export interface IStepDeps {
   pickRoute?: typeof pickPipelineRoute
   // A unique owner per attempt (the lease's holder).
   owner?: () => string
+  // The clock the lease's writes are timed by (an attempt counts its spare from the last one).
+  // Default Date.now; tests give their own.
+  clock?: () => number
 }
 
 // A failure that will fail again (a limit, refused credentials, a misconfiguration): the task is
@@ -278,8 +283,12 @@ export const coreAnswersOf = (answers: Record<string, IAnswer>): Record<string, 
 export interface IEventWriter {
   push: (event: AgentEvent) => void
   flush: () => Promise<void>
-  // What the last batch said of the lease, if it renewed it less than `withinMs` ago.
+  // What the last batch said of the lease, if a batch WROTE the lease less than `withinMs` ago (a
+  // batch that only answered does not count: the lease runs out one TTL after its last write).
   renewedWithin: (withinMs: number) => boolean | undefined
+  // The last write of the lease a batch made (or its refusal), and when it was SENT (this
+  // attempt's clock): the write is no older than that.
+  lastRenew: () => { held: boolean; at: number } | undefined
 }
 
 // In batches (one RPC per flush, at most `maxBatch` events): a model streams its answer as many
@@ -314,10 +323,15 @@ export const createEventWriter = (
     for (let attempt = 0; ; attempt++) {
       try {
         const lease = o.lease?.()
-        const at = now()
-        const { stop, held } = await port.appendEvents(rows, o.scope, lease)
+        const sent = now()
+        const { stop, held, wrote } = await port.appendEvents(rows, o.scope, lease)
         if (stop) o.onStop()
-        if (lease && held !== undefined) renewed = { at, held }
+        // From the lease's last WRITE, not from every answer: a batch that only answered (the
+        // write before it was recent) must not push the next real renew further out - the lease
+        // runs out one TTL after its last write, whatever was answered since (store.ts
+        // `leaseAcquire`). A refusal stands at once.
+        if (lease && held === false) renewed = { at: sent, held: false }
+        else if (lease && held === true && wrote === true) renewed = { at: sent, held: true }
         return
       } catch (err) {
         if (attempt >= retries) {
@@ -354,6 +368,114 @@ export const createEventWriter = (
     flush,
     renewedWithin: (withinMs) =>
       renewed && now() - renewed.at < withinMs ? renewed.held : undefined,
+    lastRenew: () => renewed,
+  }
+}
+
+const errorMessage = (err: unknown): string => (err instanceof Error ? err.message : String(err))
+
+type Log = NonNullable<IStepDeps['log']>
+
+// A hook the core calls, with what Google Cloud said of a failure kept out of what the core is
+// told: the core quotes a hook's error in its own errors and in `log` events, which reach the
+// stream. Logged here (redacted), and thrown as a PlatformError with a fixed message
+// (firestore.ts). Our own refusals (a fence) pass as they are.
+const platformSafe = (what: string, err: unknown, log: Log): unknown => {
+  if (err instanceof PlatformError || !isPlatformError(err)) return err
+  log('warn', `${what} failed on the platform`, { error: errorMessage(err) })
+  return new PlatformError(what, err)
+}
+
+const shielded =
+  <A extends unknown[], R>(what: string, fn: (...a: A) => Promise<R>, log: Log) =>
+  async (...a: A): Promise<R> => {
+    try {
+      return await fn(...a)
+    } catch (err) {
+      throw platformSafe(what, err, log)
+    }
+  }
+
+// --- the lease's renew ---------------------------------------------------------------------------
+
+export interface ILeaseRenewer {
+  // What the core's `runLease.renew` is answered.
+  renew: (runId: string) => Promise<boolean>
+  // A write of the lease the store answered elsewhere (the take): whether it held, and when it
+  // was SENT (the attempt's clock).
+  confirmed: (held: boolean, at: number) => void
+}
+
+// The core renews the lease every TTL / 3 and takes a renew that answers false, throws, or does
+// not answer before the lease would run out as a LOST lease (it aborts the run at once). The
+// lease runs out one TTL after its last WRITE (store.ts `leaseAcquire`, the database's clock).
+// What is answered here keeps those two in step:
+//   - an event batch that WROTE the lease less than TTL / 6 ago (store.ts `leaseSkipMs`) stands
+//     for a renew (one call fewer while a run streams); one that only answered does not;
+//   - a renew the store does not answer (busy: contention that outlived the transaction's
+//     retries, Firestore unavailable, a deadline) says nothing about who holds the lease: the last
+//     confirmed answer stands, but only while the core's next renew still comes inside the TTL of
+//     the last write the store confirmed - after that the error goes to the core, which gives the
+//     run up before anybody may have taken it;
+//   - what Google Cloud said of any other failure stays in the log (a PlatformError to the core).
+export const createLeaseRenewer = (o: {
+  port: Pick<ISessionPort, 'heartbeat'>
+  // The attempt's event writer (its batches renew the lease too).
+  writer: () => Pick<IEventWriter, 'renewedWithin' | 'lastRenew'> | undefined
+  // The run this attempt holds, once it holds one.
+  bound: () => string | undefined
+  scope: StopScope
+  owner: string
+  ttlMs: number
+  clock: () => number
+  onStop: () => void
+  // Aborted when the attempt gives its run up: the core takes the next renew as a lost lease.
+  moved?: AbortSignal
+  log: Log
+  fields?: Record<string, unknown>
+}): ILeaseRenewer => {
+  const { port, ttlMs, clock, log } = o
+  // The last write of the lease the store ANSWERED on this path (the take, the core's renews):
+  // whether it held, and when it was SENT - the write is no older than that.
+  let confirmed: { held: boolean; at: number } | undefined
+  return {
+    confirmed: (held, at) => {
+      confirmed = { held, at }
+    },
+    renew: async (runId) => {
+      // Given up by this attempt itself: the core takes it as a lost lease and writes no more.
+      if (o.moved?.aborted) return false
+      const writer = runId === o.bound() ? o.writer() : undefined
+      // An event batch WROTE it a moment ago (a run streams): that answer stands - one call fewer
+      // per renew while events flow (a stop came with the batch's answer too). Only within a
+      // sixth of the TTL of that write: a skipped renew puts the next one a third of the TTL
+      // further out, and the lease runs out one TTL after its last write.
+      const recent = writer?.renewedWithin(leaseSkipMs(ttlMs))
+      if (recent !== undefined) return recent
+      const sent = clock()
+      try {
+        const { held, stop } = await port.heartbeat(o.scope, runId, o.owner, ttlMs)
+        confirmed = { held, at: sent }
+        if (stop) o.onStop()
+        return held
+      } catch (err) {
+        // The store would not answer: one bad second must not abort a healthy run, spend an
+        // attempt and run its in-flight tool call again. The last write known - this path's, or
+        // an event batch's - stands while the next renew (a third of the TTL on) still comes
+        // inside its TTL.
+        const batch = writer?.lastRenew()
+        const last = batch && (!confirmed || batch.at > confirmed.at) ? batch : confirmed
+        if (isStoreBusy(err) && last?.held && clock() - last.at < ttlMs - Math.floor(ttlMs / 3)) {
+          log('warn', 'a lease renew got no answer from the store: the last one stands', {
+            ...o.fields,
+            runId,
+            error: errorMessage(err),
+          })
+          return true
+        }
+        throw platformSafe('a lease renew', err, log)
+      }
+    },
   }
 }
 
@@ -390,8 +512,6 @@ export type RunOneResult = TurnResult | { status: 'unrecorded' }
 // its lease runs out within one TTL; one that still holds after this is alive.
 export const leaseWaitMs = (ttlMs: number): number => ttlMs + Math.ceil(ttlMs / 4)
 
-const errorMessage = (err: unknown): string => (err instanceof Error ? err.message : String(err))
-
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
 
 const reasonOf = (signal: AbortSignal): string =>
@@ -416,15 +536,18 @@ export async function runOne(deps: IStepDeps, o: IRunOne): Promise<RunOneResult>
   const answerIds = Object.keys(o.answers ?? {})
   const owner = deps.owner?.() ?? `step-${crypto.randomUUID()}`
   const ttlMs = deps.runtime.leaseTtlMs
-  // Take a run's lease, waiting for a holder that may be gone. False: it is held by an attempt
-  // that is alive (it kept renewing), or this attempt is to give up.
-  const take = async (runId: string): Promise<boolean> => {
+  const clock = deps.clock ?? Date.now
+  // Take a run's lease, waiting for a holder that may be gone: when the write that took it was
+  // SENT (this attempt's clock). Undefined: it is held by an attempt that is alive (it kept
+  // renewing), or this attempt is to give up.
+  const take = async (runId: string): Promise<number | undefined> => {
     const deadline = Date.now() + leaseWaitMs(ttlMs)
-    while (!(await port.leaseAcquire(runId, owner, ttlMs))) {
-      if (Date.now() > deadline || o.moved?.aborted) return false
+    for (;;) {
+      const sent = clock()
+      if (await port.leaseAcquire(runId, owner, ttlMs)) return sent
+      if (Date.now() > deadline || o.moved?.aborted) return undefined
       await sleep(Math.max(50, Math.floor(ttlMs / 8)))
     }
-    return true
   }
   let busy = false
   const latest = await orBusy(() => port.latestRunOfTurn(stream, turn))
@@ -437,7 +560,7 @@ export async function runOne(deps: IStepDeps, o: IRunOne): Promise<RunOneResult>
   // meanwhile is resumed.
   if (!o.recordedOnly && plan.kind === 'fresh' && plan.supersedes) {
     const old = plan.supersedes
-    if (!(await orBusy(() => take(old)))) {
+    if ((await orBusy(() => take(old))) === undefined) {
       if (o.moved?.aborted) {
         throw new AttemptMoved(`turn ${turn} left this attempt: ${reasonOf(o.moved)}`)
       }
@@ -504,6 +627,19 @@ export async function runOne(deps: IStepDeps, o: IRunOne): Promise<RunOneResult>
     if (!stop.signal.aborted) stop.abort(new Error(`turn ${turn} stopped by the user`))
   }
   let bound: string | undefined
+  const renewer = createLeaseRenewer({
+    port,
+    writer: () => writer,
+    bound: () => bound,
+    scope: o.scope,
+    owner,
+    ttlMs,
+    clock,
+    onStop,
+    ...(o.moved ? { moved: o.moved } : {}),
+    log,
+    fields: { stream, turn },
+  })
   const lease: IRunLease = {
     ttlMs,
     owner,
@@ -511,10 +647,12 @@ export async function runOne(deps: IStepDeps, o: IRunOne): Promise<RunOneResult>
       if (runId !== intent.runId || (bound && bound !== runId) || o.moved?.aborted) {
         return false
       }
+      let taken: number | undefined
       try {
         // Held by another attempt: if that one is gone its lease runs out, and the run is taken;
         // if it is alive it stays the run's attempt, and this one is the duplicate.
-        if (!(await take(runId))) {
+        taken = await take(runId)
+        if (taken === undefined) {
           busy = !o.moved?.aborted
           log('warn', 'the run is held by another attempt', { stream, turn, runId, alive: busy })
           return false
@@ -537,7 +675,7 @@ export async function runOne(deps: IStepDeps, o: IRunOne): Promise<RunOneResult>
           return false
         }
       } catch (err) {
-        if (!isStoreBusy(err)) throw err
+        if (!isStoreBusy(err)) throw platformSafe('a lease take', err, log)
         // The store would not let this attempt take the run: nothing ran.
         busy = true
         log('warn', 'the store is busy: the run was not taken', {
@@ -550,20 +688,11 @@ export async function runOne(deps: IStepDeps, o: IRunOne): Promise<RunOneResult>
         return false
       }
       bound = runId
+      renewer.confirmed(true, taken)
       return true
     },
-    renew: async (runId) => {
-      // Given up by this attempt itself: the core takes it as a lost lease and writes no more.
-      if (o.moved?.aborted) return false
-      // An event batch renewed it a moment ago (a run streams): that answer stands - one call
-      // fewer per renew while events flow (a stop came with the batch's answer too).
-      const recent = runId === bound ? writer.renewedWithin(Math.floor(ttlMs / 3)) : undefined
-      if (recent !== undefined) return recent
-      const { held, stop: stopping } = await port.heartbeat(o.scope, runId, owner, ttlMs)
-      if (stopping) onStop()
-      return held
-    },
-    release: (runId) => port.leaseRelease(runId, owner),
+    renew: renewer.renew,
+    release: shielded('a lease release', (runId: string) => port.leaseRelease(runId, owner), log),
   }
   const write = async (s: IRunSnapshot, mode: 'checkpoint' | 'resume'): Promise<void> => {
     if (!(await port.writeSnapshot(s, mode))) {
@@ -572,25 +701,35 @@ export async function runOne(deps: IStepDeps, o: IRunOne): Promise<RunOneResult>
   }
   // The journal's order inside this attempt: its appends, counted as they are made.
   let appended = 0
+  const snapshot = shielded('a snapshot write', write, log)
   const persistence: IPersistence = {
-    onRunStart: (s) => write(s, 'checkpoint'),
-    onStepComplete: (s) => write(s, 'checkpoint'),
-    onRunComplete: (s) => write(s, 'checkpoint'),
-    onRunResume: (s) => write(s, 'resume'),
-    loadRun: (runId) => port.loadRun(runId),
+    onRunStart: (s) => snapshot(s, 'checkpoint'),
+    onStepComplete: (s) => snapshot(s, 'checkpoint'),
+    onRunComplete: (s) => snapshot(s, 'checkpoint'),
+    onRunResume: (s) => snapshot(s, 'resume'),
+    loadRun: shielded('a snapshot read', (runId: string) => port.loadRun(runId), log),
     journal: {
-      append: async (runId, entry) => {
-        appended += 1
-        if (!(await port.appendJournal(runId, entry, appended))) {
-          throw new JournalFencedError(runId, entry.attempt)
-        }
-      },
-      load: (runId) => port.loadJournal(runId),
+      append: shielded(
+        'a journal append',
+        async (runId: string, entry: IJournalEntry) => {
+          appended += 1
+          if (!(await port.appendJournal(runId, entry, appended))) {
+            throw new JournalFencedError(runId, entry.attempt)
+          }
+        },
+        log,
+      ),
+      load: shielded('a journal read', (runId: string) => port.loadJournal(runId), log),
     },
   }
   const limits =
     deps.runtime.limiter && deps.take
-      ? { sharedLimits: createSharedLimits(deps.take, deps.runtime.limiter) }
+      ? {
+          sharedLimits: createSharedLimits(
+            shielded('a limiter bucket', deps.take, log),
+            deps.runtime.limiter,
+          ),
+        }
       : {}
   const writer = createEventWriter(port, {
     stream,
@@ -603,6 +742,7 @@ export async function runOne(deps: IStepDeps, o: IRunOne): Promise<RunOneResult>
     onError: (err, dropped) =>
       log('warn', 'events dropped', { stream, turn, dropped, error: errorMessage(err) }),
     lease: () => (bound ? { runId: bound, owner, ttlMs } : undefined),
+    now: clock,
   })
   let last: { attempt?: number } = {}
   const onEvent = (event: AgentEvent): void => {
@@ -651,7 +791,7 @@ export async function runOne(deps: IStepDeps, o: IRunOne): Promise<RunOneResult>
         await port.leaseRelease(intent.runId, owner).catch(() => {})
         throw new AttemptMoved(`turn ${turn} left this attempt: ${reasonOf(o.moved)}`)
       }
-      throw new Error(`turn ${turn} left this attempt: ${errorMessage(err)}`)
+      throw new Error(`turn ${turn} left this attempt: ${errorMessage(err)}`, { cause: err })
     }
     if (stop.signal.aborted) {
       const ran = bound ?? (intent.kind === 'resume' ? intent.runId : undefined)
@@ -661,7 +801,10 @@ export async function runOne(deps: IStepDeps, o: IRunOne): Promise<RunOneResult>
         ...(last.attempt ? { attempt: last.attempt } : {}),
       }
     }
-    if (isModelCallRefused(err) || isAuthError(err)) {
+    // A refusal fails again whoever asks: the phase fails at once. A model call the limiter could
+    // not ask Firestore about (its bucket's store failed) was refused by nothing but the store: a
+    // failed attempt like any other, tried again.
+    if ((isModelCallRefused(err) && !isPlatformError(err)) || isAuthError(err)) {
       throw new TurnRefused(errorMessage(err))
     }
     log('warn', 'turn failed', { stream, turn, runId: intent.runId, error: errorMessage(err) })
