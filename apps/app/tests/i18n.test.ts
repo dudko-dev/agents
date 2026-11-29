@@ -3,7 +3,7 @@ import { describe, test } from 'node:test'
 import { LOADERS, loadCatalog } from '../src/i18n/catalogs.ts'
 import { detectLocale, LOCALES, matchLocale, type Locale } from '../src/i18n/detect.ts'
 import { en, type MessageKey } from '../src/i18n/en.ts'
-import { createTranslator, placeholdersOf } from '../src/i18n/format.ts'
+import { createTranslator, formatBytes, placeholdersOf } from '../src/i18n/format.ts'
 import { LOCALE_META } from '../src/i18n/meta.ts'
 import { toSerbianLatin } from '../src/i18n/translit.ts'
 import type { Entry } from '../src/i18n/types.ts'
@@ -148,4 +148,12 @@ describe('formatting', () => {
     assert.equal(latn['set.title'], toSerbianLatin(sr['set.title'] as string))
     assert.doesNotMatch(JSON.stringify(latn), /[Ѐ-ӿ]/)
   })
+})
+
+test('sizes: bytes are written in full ("25 bytes", not "25 byte"), kB and MB short', () => {
+  assert.equal(formatBytes('en', 25), '25 bytes')
+  assert.equal(formatBytes('en', 1), '1 byte')
+  assert.equal(formatBytes('ru', 25), '25 байт')
+  assert.equal(formatBytes('en', 2048), '2 kB')
+  assert.equal(formatBytes('en', 1.5 * 1024 * 1024), '1.5 MB')
 })
