@@ -7,6 +7,7 @@ import { useUnavailableRun } from '../agent/use-unavailable.ts'
 import { LOCALE_META } from '../i18n/meta.ts'
 import { useI18n } from '../i18n/react.tsx'
 import type { TierPicks } from '../models/tiers.ts'
+import type { PictureChoice } from '../state/settings.ts'
 import type { ModelInfo, ProviderId } from '../providers/types.ts'
 import type { useInstall } from '../pwa/use-install.ts'
 import { applyMoves } from '../files/moves.ts'
@@ -40,6 +41,8 @@ export default function ChatRoute(props: {
   onChatModel: (id: string | undefined) => void
   /** The image model in use (Settings: Images), or undefined when the assistant makes none. */
   image: ImageChoice | undefined
+  /** When the person asks for a picture: ask, always generate, always draw (Settings: Images). */
+  pictures: PictureChoice
   /** The skills switched off in Settings, by name. */
   skillsOff: string[]
   approvalMode: ToolApprovalMode
@@ -78,6 +81,7 @@ export default function ChatRoute(props: {
     skills,
     mcp,
     approvalMode: props.approvalMode,
+    pictures: props.pictures,
     locale,
     languageName: LOCALE_META[locale].name,
   })

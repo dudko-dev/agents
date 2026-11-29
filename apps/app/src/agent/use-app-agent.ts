@@ -21,7 +21,8 @@ import { STORAGE } from '../storage.ts'
 import { createDocTools } from '../tools/docs/tools.ts'
 import { createSqlTools } from '../tools/sql/tools.ts'
 import { CONSENT_RULES } from './consent.ts'
-import { SYSTEM_INSTRUCTION, describeContext } from './instructions.ts'
+import type { PictureChoice } from '../state/settings.ts'
+import { describeContext, systemInstruction } from './instructions.ts'
 
 /** run_js's limits: small programs, exact results (the core's bounds: see its sandbox docs). */
 export const SANDBOX_LIMITS = {
@@ -38,6 +39,8 @@ export const MAX_IMAGES_PER_RUN = 4
 export interface ImageChoice {
   provider: ProviderId
   modelId: string
+  /** Its name in the listing (what the instruction calls it); the id when there is none. */
+  label?: string
   /** Changes when that provider's credential does. */
   credentialVersion: number
 }
@@ -72,6 +75,8 @@ export const useAppAgent = (options: {
   /** The tools of the person's connected MCP servers, and what changes with them. */
   mcp: { tools: AgentToolSet; version: number }
   approvalMode: ToolApprovalMode
+  /** When the person asks for a picture: ask, always generate, always draw (Settings: Images). */
+  pictures: PictureChoice
   locale: string
   languageName: string
 }) => {
@@ -182,6 +187,10 @@ export const useAppAgent = (options: {
   const extrasKey = (e: typeof wanted) => `${e.skills.key}|${e.mcp.version}`
 
   const ready = built && built.key === key ? built : undefined
+  // The picture rule of the setting, for the image model in use - one fixed sentence: the
+  // instruction changes only when the setting or the model does (a rebuild), never between runs.
+  const imageName = ready?.image ? (image?.label ?? image?.modelId) : undefined
+  const instruction = systemInstruction(options.pictures, imageName)
   const vision = picks
     ? readsImages([picks.smart.model, picks.medium.model, picks.cheap.model])
     : undefined
@@ -197,7 +206,7 @@ export const useAppAgent = (options: {
               : {}),
           }
         : {}),
-      systemPrompt: SYSTEM_INSTRUCTION,
+      systemPrompt: instruction,
       describeState: () =>
         describeContext(new Date(), context.current.locale, context.current.languageName),
       // The person's MCP servers' tools are named `<server>__<tool>`: none can take a name of the
@@ -223,13 +232,17 @@ export const useAppAgent = (options: {
       compaction: { auto: true, contextWindowTokens: picks ? runWindow(picks) : undefined },
       // The mode decides, but for the tools that only add a file to the workspace (consent.ts).
       toolApproval: { mode: options.approvalMode, rules: { ...CONSENT_RULES } },
+      // The model may ask the person ONE closed question with buttons (the core's ask_user; the
+      // chat's card, `useAgent` answers it): what the instruction uses for "generate or draw?".
+      // At most 3 a run, each waits five minutes (the core's defaults).
+      askUser: true,
       clientName: 'agent.dudko.dev/app',
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [ready, options.approvalMode, vision, extras],
+    [ready, options.approvalMode, vision, extras, instruction],
   )
 
-  const agent = useAgent(config, { deps: [ready?.key ?? '', extrasKey(extras)] })
+  const agent = useAgent(config, { deps: [ready?.key ?? '', extrasKey(extras), instruction] })
   const pending = extrasKey(wanted) !== extrasKey(extras)
   useEffect(() => {
     if (pending && !agent.isRunning) setExtras(wanted)

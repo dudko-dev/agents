@@ -19,6 +19,15 @@ export const CAPABILITIES = [
 ] as const
 export type Capability = (typeof CAPABILITIES)[number]
 
+/**
+ * When the person asks for a picture (Settings: Images): `ask` - the assistant asks once, with two
+ * buttons, whether to generate an image or draw it as SVG (the default); `generate` - it makes one
+ * with the image model without asking; `draw` - it draws an SVG without asking. Only with an image
+ * model: without one it always draws.
+ */
+export const PICTURE_CHOICES = ['ask', 'generate', 'draw'] as const
+export type PictureChoice = (typeof PICTURE_CHOICES)[number]
+
 /** The version of the stored settings; `migrateSettings` brings any earlier one up to it. */
 export const SETTINGS_VERSION = 3
 
@@ -45,6 +54,11 @@ export interface AppSettings {
   chatModel: Partial<Record<ProviderId, string>>
   /** The skills switched off (built-in or the person's own), by name. */
   skillsOff: string[]
+  /**
+   * When the person asks for a picture: ask, always generate, always draw (`PICTURE_CHOICES`).
+   * Added without a version: a record without it reads as `ask`, the default - nothing to migrate.
+   */
+  pictures: PictureChoice
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -55,6 +69,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   imageGeneration: true,
   chatModel: {},
   skillsOff: [],
+  pictures: 'ask',
 }
 
 const KEY = storageKey('settings')
@@ -134,6 +149,9 @@ export const parseSettings = (raw: string | null): AppSettings => {
       : DEFAULT_SETTINGS.approvalMode,
     imageGeneration: value.imageGeneration !== false,
     chatModel,
+    pictures: PICTURE_CHOICES.includes(value.pictures as PictureChoice)
+      ? (value.pictures as PictureChoice)
+      : DEFAULT_SETTINGS.pictures,
     skillsOff: Array.isArray(value.skillsOff)
       ? [...new Set(value.skillsOff.filter((n): n is string => typeof n === 'string'))].slice(
           0,
