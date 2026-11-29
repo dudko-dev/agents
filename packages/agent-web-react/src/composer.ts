@@ -93,6 +93,8 @@ export interface ComposerAttachment {
   path?: string
   /** "converted from report.pdf" and the like. */
   note?: string
+  /** A recording's length in milliseconds (a voice message). */
+  durationMs?: number
 }
 
 /** The kind of an attachment from its media type and name. */

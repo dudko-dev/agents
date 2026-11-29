@@ -63,7 +63,10 @@ export const downscaleImage = async (file: Blob, opts: DownscaleOptions = {}): P
   const h = Math.max(1, Math.round(height * scale))
   const canvas = canvasOf(w, h)
   const ctx = canvas?.getContext('2d') as
-    OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D | null | undefined
+    | OffscreenCanvasRenderingContext2D
+    | CanvasRenderingContext2D
+    | null
+    | undefined
   if (!canvas || !ctx) {
     bitmap.close()
     return file

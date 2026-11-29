@@ -94,8 +94,13 @@ export type {
 } from './hooks/use-webllm-model.js'
 
 // ── Chat history, labels (i18n), composer helpers, images ────────────────────
-export { ChatHistoryStore, chatTitle, newChatId } from './chat-history.js'
-export type { ChatRecord, ChatSummary, ChatHistoryStoreOptions } from './chat-history.js'
+export { ChatHistoryStore, attachmentsText, chatTitle, newChatId } from './chat-history.js'
+export type {
+  AttachmentTexts,
+  ChatRecord,
+  ChatSummary,
+  ChatHistoryStoreOptions,
+} from './chat-history.js'
 export { AgentLabelsProvider, defaultLabels, mergeLabels, useLabels } from './labels.js'
 export type { AgentLabels, AgentLabelsOverride, AgentLabelsProviderProps } from './labels.js'
 export {
@@ -210,7 +215,12 @@ export type {
   ComposerThinkingChip,
   ConvertedFile,
 } from './components/AgentComposer.js'
-export { MessageList, AttachmentView, usageLine } from './components/MessageList.js'
+export {
+  MessageList,
+  AttachmentView,
+  settleAudioDuration,
+  usageLine,
+} from './components/MessageList.js'
 export type { MessageListProps, ReadAloudOptions } from './components/MessageList.js'
 export { ChatHistoryList } from './components/ChatHistoryList.js'
 export type { ChatHistoryListProps } from './components/ChatHistoryList.js'

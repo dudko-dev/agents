@@ -641,7 +641,15 @@ export const AgentComposer = ({
     const dataUrl = await readDataUrl(audio.blob)
     setPending((cur) => [
       ...cur,
-      { id, name, kind: 'file', mediaType: audio.mediaType, dataUrl, bytes: audio.blob.size },
+      {
+        id,
+        name,
+        kind: 'file',
+        mediaType: audio.mediaType,
+        dataUrl,
+        bytes: audio.blob.size,
+        durationMs: audio.durationMs,
+      },
     ])
   }
   const finishRecording = async () => {
@@ -816,10 +824,12 @@ export const AgentComposer = ({
       size: a.bytes,
       ...(a.kind === 'image' && a.dataUrl ? { dataUrl: a.dataUrl } : {}),
       ...(a.path ? { path: a.path } : {}),
+      ...(a.durationMs !== undefined ? { durationMs: a.durationMs } : {}),
     }))
     const full = withAttachments(goal || L.seeAttachments, items)
-    // The transcript shows the attachments as chips/thumbnails, not in the text.
-    const label = shown || (items.length ? L.attachmentsOnly : '')
+    // The transcript shows the attachments as chips / thumbnails / players, not in the text; a
+    // message of attachments only is them alone, with no text (`label: ''`).
+    const label = shown
     void agent.run(full, {
       ...(full !== label ? { label } : {}),
       images: items.filter((a) => a.kind === 'image' && a.dataUrl).map(toModel),
@@ -1112,8 +1122,8 @@ export const AgentComposer = ({
               <button
                 type="button"
                 className={`awr-iconbtn awr-voicebtn${recordingOn ? ' is-on' : ''}`}
-                aria-label={L.voiceMessage}
-                title={L.voiceMessage}
+                aria-label={L.recordVoiceMessage}
+                title={L.recordVoiceMessage}
                 aria-pressed={recordingOn}
                 onClick={() => {
                   setVoiceNote(undefined)

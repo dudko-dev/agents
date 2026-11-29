@@ -89,8 +89,15 @@ export interface AgentLabels {
   micUnsupported: string
   /** A dictation that failed without words of its own. */
   dictationFailed: string
-  /** The composer's voice-message button (`voiceMessage`). */
+  /** The composer's voice-message button (`voiceMessage` of the composer). */
+  recordVoiceMessage: string
+  /**
+   * A recording, in words: the title of a chat a voice message starts (until its transcript is
+   * there), the name a screen reader gives a message that is only a recording.
+   */
   voiceMessage: string
+  /** The length shown beside a voice message's player (`formatClock`: "0:07"). */
+  audioDuration: (clock: string) => string
   /** The strip while a voice message is recorded: "Recording 0:07". */
   recording: (elapsed: string) => string
   /** Its button that keeps the recording as an attachment. */
@@ -109,6 +116,7 @@ export interface AgentLabels {
   agentsTitle: string
   /** Banners: a limit stopped the run / the context was compacted. */
   notices: NoticeTexts
+  /** No longer shown: a message of attachments only is shown as its attachments, with no text. */
   attachmentsOnly: string
   seeAttachments: string
   tooLarge: (name: string, mb: number) => string
@@ -596,7 +604,9 @@ export const defaultLabels: AgentLabels = {
   micBusy: 'The microphone is in use by another app.',
   micUnsupported: 'This browser cannot record audio on this page.',
   dictationFailed: 'Dictation did not work.',
-  voiceMessage: 'Record a voice message',
+  recordVoiceMessage: 'Record a voice message',
+  voiceMessage: 'Voice message',
+  audioDuration: (clock) => clock,
   recording: (elapsed) => `Recording ${elapsed}`,
   recordingDone: 'Attach the recording',
   recordingCancel: 'Discard the recording',

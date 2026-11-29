@@ -1021,7 +1021,8 @@ export type McpAppSandboxReason =
   | 'no-answer'
 
 export type McpAppSandboxTarget =
-  { ok: true; origin: string; base: string } | { ok: false; reason: McpAppSandboxReason }
+  | { ok: true; origin: string; base: string }
+  | { ok: false; reason: McpAppSandboxReason }
 
 /** The placeholder for the server's name in `McpAppSandboxOptions.url`. */
 export const MCP_APP_SANDBOX_SERVER = '{server}'

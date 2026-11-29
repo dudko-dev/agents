@@ -17,6 +17,8 @@ import {
 } from './icons.js'
 import { useReadAloud, type UseReadAloudReturn } from '../hooks/use-read-aloud.js'
 import { speakableText, type SpeakText } from '../voice/speak.js'
+import { attachmentsText } from '../chat-history.js'
+import { formatClock } from '../composer.js'
 import { FileChips, type FileChipsProps } from './FileChips.js'
 import { ImageThumb, ImageViewerProvider, type RenderImageViewer } from './ImageViewer.js'
 import { GeneratedMedia, TranscriptBlock, mediaFamilyOf, useFileUrl } from './Media.js'
@@ -135,7 +137,32 @@ export const usageLine = (usage: IUsage | undefined, durationMs?: number): strin
   return parts.join(' · ')
 }
 
-/** An attached audio file (a voice message) as a player, read from the workspace. */
+/** A recorded length worth showing: a number of milliseconds, under a day. */
+const lengthOf = (ms: unknown): number | undefined =>
+  typeof ms === 'number' && Number.isFinite(ms) && ms >= 0 && ms < 86_400_000 ? ms : undefined
+
+/**
+ * Chrome's recordings (WebM from `MediaRecorder`) carry no duration: the native player shows
+ * 0:00 and cannot seek until the media was read to its end. Seeking far past the end makes the
+ * browser read it and set the duration; then it goes back to the start. Only for such a file.
+ */
+export const settleAudioDuration = (el: HTMLAudioElement): void => {
+  if (el.duration !== Infinity) return
+  const back = () => {
+    if (!Number.isFinite(el.duration)) return
+    el.removeEventListener('durationchange', back)
+    el.removeEventListener('timeupdate', back)
+    el.currentTime = 0
+  }
+  el.addEventListener('durationchange', back)
+  el.addEventListener('timeupdate', back)
+  el.currentTime = Number.MAX_SAFE_INTEGER
+}
+
+/**
+ * An attached audio file (a voice message) as a player, read from the workspace, with its length
+ * as the recorder measured it (`audioDuration`).
+ */
 const AttachedAudio = ({
   attachment: a,
   files,
@@ -148,6 +175,8 @@ const AttachedAudio = ({
   const L = useLabels(labels)
   const type = a.mediaType.toLowerCase().split(';')[0].trim()
   const url = useFileUrl(files, a.path ?? '', a.path ? type : undefined)
+  const length = lengthOf(a.durationMs)
+  const said = length !== undefined ? L.audioDuration(formatClock(length)) : undefined
   return url ? (
     <span className="awr-media awr-media--audio awr-msg__audio" title={a.path ?? a.name}>
       <audio
@@ -155,12 +184,19 @@ const AttachedAudio = ({
         controls
         preload="metadata"
         src={url}
-        aria-label={L.audioAttachment(a.name)}
+        aria-label={said ? `${L.audioAttachment(a.name)} (${said})` : L.audioAttachment(a.name)}
+        onLoadedMetadata={(e) => settleAudioDuration(e.currentTarget)}
       />
+      {said && (
+        <span className="awr-msg__audiolen" aria-hidden="true">
+          {said}
+        </span>
+      )}
     </span>
   ) : (
     <span className="awr-chip awr-file" title={a.path ?? a.mediaType}>
       <WaveIcon size={13} /> {a.name}
+      {said ? ` · ${said}` : ''}
     </span>
   )
 }
@@ -410,7 +446,16 @@ export const MessageList = ({
                   />
                 ) : null}
                 {m.attachments?.length ? (
-                  <div className="awr-msg__attachments" aria-label={L.attachments}>
+                  <div
+                    className="awr-msg__attachments"
+                    role="group"
+                    // A message of attachments only has no text: the group says what it is.
+                    aria-label={
+                      m.content.trim()
+                        ? L.attachments
+                        : attachmentsText(m.attachments, { voiceMessage: L.voiceMessage })
+                    }
+                  >
                     {m.attachments.map((a, i) => (
                       <span key={i} className="awr-msg__attachment">
                         {renderAttachment ? (

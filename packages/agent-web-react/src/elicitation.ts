@@ -180,7 +180,15 @@ export const createElicitationQueue = (options: ElicitationQueueOptions = {}): E
 
 /** What a field is drawn as. */
 export type ElicitationControl =
-  'text' | 'email' | 'url' | 'date' | 'datetime' | 'number' | 'checkbox' | 'select' | 'multiselect'
+  | 'text'
+  | 'email'
+  | 'url'
+  | 'date'
+  | 'datetime'
+  | 'number'
+  | 'checkbox'
+  | 'select'
+  | 'multiselect'
 
 export interface ElicitationOption {
   /** What goes back to the server, verbatim. */
@@ -382,7 +390,9 @@ const dateTimeOf = (value: string): string => {
 }
 
 type FieldAnswer =
-  { issue: ElicitationIssue } | { value: string | number | boolean | string[] } | { empty: true }
+  | { issue: ElicitationIssue }
+  | { value: string | number | boolean | string[] }
+  | { empty: true }
 
 // One field: its value as the server gets it, why it does not fit, or "left empty".
 const answerOf = (field: ElicitationField, raw: ElicitationDraftValue | undefined): FieldAnswer => {
