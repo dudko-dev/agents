@@ -91,19 +91,22 @@ export interface ITestSwarm {
   db: Firestore
 }
 
-// `realClock`: the swarm reads Date.now() and the database's clock (a test of leases against the
-// real core's timers). Otherwise one fake clock for both.
+// `realClock`: the swarm reads Date.now() and the database's clock (a test of the database's own
+// clock). Otherwise one fake clock for both - the test's virtual time (helpers/time.ts) when it
+// gives one.
 export const testSwarm = (
   o: {
     leaseTtlMs?: number
     realClock?: boolean
     // Another swarm's store and queue: another process of the same deployment.
     of?: ITestSwarm
+    // A clock the test moves (helpers/time.ts `virtualTime`).
+    time?: { clock: { now: number } }
   } = {},
 ): ITestSwarm => {
   const { db, paths } = o.of ?? newStore()
   const queue = o.of?.queue ?? memoryQueue()
-  const clock = o.of?.clock ?? { now: 1_000_000 }
+  const clock = o.time?.clock ?? o.of?.clock ?? { now: 1_000_000 }
   const swarm = new Swarm({
     paths,
     queue,

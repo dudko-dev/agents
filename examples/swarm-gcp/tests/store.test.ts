@@ -632,11 +632,16 @@ it('a lease is live while it has not run out: what tells an attempt that works f
   assert.equal(await leaseLive(paths, S, 'run-2'), true)
 })
 
+// The one lease test on real time: what it checks IS the emulator's own clock (a server timestamp
+// against a transaction's read time), which no test clock stands in for. Its margins are multiples
+// of the TTL it measures, on both sides: B asks again at once (a round trip, against a TTL of
+// 1000 ms), and again after TWO TTLs - a loaded runner only adds to that wait.
 it('the lease counts time by the database clock when no clock is given', async () => {
   const { paths } = newStore()
-  assert.equal(await leaseAcquire(paths, S, 'run-1', 'a', 1000), true)
-  assert.equal(await leaseAcquire(paths, S, 'run-1', 'b', 1000), false)
-  await new Promise((r) => setTimeout(r, 1100))
+  const ttl = 1000
+  assert.equal(await leaseAcquire(paths, S, 'run-1', 'a', ttl), true)
+  assert.equal(await leaseAcquire(paths, S, 'run-1', 'b', ttl), false)
+  await new Promise((r) => setTimeout(r, 2 * ttl))
   assert.equal(
     await leaseAcquire(paths, S, 'run-1', 'b', 1000),
     true,
@@ -880,11 +885,13 @@ it('the limiter bucket: taken in a transaction, refilled by the clock it is give
   assert.equal(got.filter((d) => d.take).length, 2)
 })
 
+// On real time for the same reason (the database's clock refills the bucket): a token comes every
+// 500 ms; refused at once (a round trip), taken after two of them.
 it('the limiter counts time by the database clock when no clock is given', async () => {
   const { paths } = newStore()
   const cfg = { capacity: 1, refillPerSecond: 2 }
   assert.equal((await takeBucket(paths, 'b:model/x', 1, cfg)).take, true)
   assert.equal((await takeBucket(paths, 'b:model/x', 1, cfg)).take, false)
-  await new Promise((r) => setTimeout(r, 600))
+  await new Promise((r) => setTimeout(r, 2 * (1000 / cfg.refillPerSecond)))
   assert.equal((await takeBucket(paths, 'b:model/x', 1, cfg)).take, true)
 })
