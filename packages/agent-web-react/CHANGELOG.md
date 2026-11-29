@@ -1,3 +1,10 @@
+# 0.0.35 / 2026-11-29
+
+### :tada: Enhancements
+- Needs `@dudko.dev/agent-web` 0.0.46 or later (peer `>=0.0.46`)
+- The question card for the core's `ask_user`: `useAgent` answers the model's questions itself when the config has `askUser: true` (or an object without `onQuestion`) and returns `pendingQuestions` and `answerQuestion(id, answer)` (a host's `onQuestion` wins; `questions: false` opts out). `<QuestionPrompt>` in `<AgentChat>` beside the consent cards: buttons with their descriptions, several picks with Send, "Other…" with a text field, Skip, keys 1-6, a countdown, a note when the agent went on without an answer; a helper's question is marked, another tab's has no buttons; the model's text is always plain text. `AgentUiState.questions`, `showQuestions`, `renderQuestion`, `components.QuestionPrompt`, labels `question*`
+- The person's own words are never kept in the UI state, a saved chat or the event log (the model still gets them)
+
 # 0.0.34 / 2026-11-29
 
 ### :tada: Enhancements

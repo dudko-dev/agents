@@ -1,3 +1,8 @@
+# 0.0.47 / 2026-11-29
+
+### :bug: Fixes
+- An `ask_user` answer in the person's own words (`allowOther`) no longer reaches a log line at `logLevel: 'debug'`: the executor's "tool result:" and the runner's "step N detail:" lines show that tool's result as a fixed note. Every other tool's result is logged as before; what the model reads is unchanged
+
 # 0.0.46 / 2026-11-29
 
 ### :tada: Enhancements
