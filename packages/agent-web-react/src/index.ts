@@ -117,6 +117,7 @@ export type {
   ApprovalView,
   SkillConsentView,
   ElicitationView,
+  QuestionView,
   BudgetView,
   ChatAttachment,
   ChatMessage,
@@ -231,6 +232,27 @@ export { createApprovalQueue } from './approval-queue.js'
 export type { ApprovalQueue } from './approval-queue.js'
 export { ElicitationPrompt } from './components/ElicitationPrompt.js'
 export type { ElicitationPromptProps } from './components/ElicitationPrompt.js'
+// The model's questions to the person (ask_user): the queue behind useAgent's answerQuestion,
+// the answers a prompt builds, and the card.
+export {
+  ASK_USER_TOOL_NAME,
+  askUserOutputKept,
+  askUserWith,
+  createQuestionQueue,
+  QUESTION_TIMEOUT_MS,
+  questionChoiceOf,
+  questionOtherOf,
+  questionTimeoutOf,
+  withoutOwnWords,
+} from './questions.js'
+export type {
+  PendingQuestion,
+  QuestionOutcomeReason,
+  QuestionQueue,
+  QuestionQueueOptions,
+} from './questions.js'
+export { QuestionPrompt } from './components/QuestionPrompt.js'
+export type { QuestionPromptProps } from './components/QuestionPrompt.js'
 export { ApprovalModeSwitch } from './components/ApprovalModeSwitch.js'
 export type { ApprovalModeSwitchProps } from './components/ApprovalModeSwitch.js'
 export { ContextMeter } from './components/ContextMeter.js'
@@ -310,6 +332,12 @@ export type {
   ToolApprovalContext,
   ToolApprovalMode,
   ToolApprovalRequest,
+  AskUserAnswer,
+  AskUserConfig,
+  AskUserContext,
+  AskUserHandler,
+  AskUserOption,
+  AskUserRequest,
   SubagentToolOptions,
   SubagentWorkerConfig,
   RunFile,

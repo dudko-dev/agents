@@ -36,7 +36,10 @@ An everyday assistant that runs entirely in the browser, built on
 - **Reads and makes pictures**: an attached image goes to a chat model that can see it (downscaled
   first); `generate_image` uses an image model of Google AI, OpenAI or OpenRouter, picked from the
   key's own listing (Settings → Images; each picture is paid for with the key; at most 4 an
-  answer, no consent card).
+  answer, no consent card). Asked for a picture without saying how, the assistant asks once per
+  chat, with two buttons, whether to generate it (naming the image model) or draw it as an SVG
+  (the core's `ask_user`); Settings → Images → "When I ask for a picture" makes it Always
+  generate or Always draw instead (Ask me by default). Without an image model it draws.
 - **Your own skills**: Settings → Skills takes a Markdown file, a `.zip` or Anthropic's `.skill`
   archive (see "Skills"). The built-in ones can be switched off.
 - **Your own MCP servers**: Settings → MCP servers connects tool servers over Streamable HTTP -

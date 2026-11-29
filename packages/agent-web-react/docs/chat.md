@@ -63,6 +63,7 @@ function Assistant() {
 - [Saved chats (IndexedDB)](#saved-chats-indexeddb)
 - [Workspace (virtual file system)](#workspace-virtual-file-system)
 - [Tool consent](#tool-consent)
+- [Questions from the agent (ask_user)](#questions-from-the-agent-ask_user)
 - [Questions from MCP servers (elicitation)](#questions-from-mcp-servers-elicitation)
 - [Customising: show/hide, labels, render props, slots, components, theme](#customising)
 - [Hooks and helpers for your own UI](#hooks-and-helpers-for-your-own-ui)
@@ -120,6 +121,7 @@ page that can move is moved, header and composer with it. For a transcript of yo
 | `showSearchResults` | `true` | a `web_search` call's results under its row |
 | `showStatus` | `true` | the status dot in the header |
 | `showContext` | `false` | context meter above the composer (`number` = budget bar) |
+| `showQuestions` | `true` | a question the agent's model puts to the person (`ask_user`, with `askUser` on), where the consent cards are; see [below](#questions-from-the-agent-ask_user) |
 | `showElicitation` | `true` | a question an MCP server puts to the user, beside the consent cards (needs `elicitations` and `onElicitationAnswer`; see [below](#questions-from-mcp-servers-elicitation)) |
 | `showSkillPreview` | `true` | in the consent card of an MCP server's skill, the collapsed preview of the text the agent would read (see [Tool consent](#tool-consent)) |
 | `showOtherTabs` | `true` | notes above the composer: the conversation runs in another tab of the site, it waits for an answer there, that tab closed mid-run, or this tab's run waits for it ([several tabs](#several-tabs)) |
@@ -229,7 +231,9 @@ needs the `@dudko.dev/agent-web` release after 0.0.43 - on an older core these p
   the model at its next boundary), Stop stops it (`stopRemote()`), the chat list is locked. A text
   the other tab refuses or never answers comes back as `undelivered`, to send again or drop. The
   other tab's MCP apps are not opened here (a frame would run that app a second time); its
-  elicitation requests show marked `remote` and are answered there. Its consent requests are shown - "It waits for an
+  elicitation requests show marked `remote` and are answered there, and so do the model's
+  questions (`questions[i].remote`): the card shows the question and its options without buttons
+  ("Answered in the other tab, where the agent is running."). Its consent requests are shown - "It waits for an
   answer in the other tab" - and answered only there: `pendingApprovals` leaves them out, so no
   Allow / Deny buttons appear here. When the run ends, the chat is read again from what that tab
   saved. A tab that closes mid-run is noticed (its lock is freed): the answer is finished as it
@@ -1111,6 +1115,76 @@ nothing. The queue is exported for a host that builds the core's agent itself:
 `<ContextMeter>` shows tokens against `budgetTokens` and, with
 `onCompact` (e.g. `agent.compact`), a "Compact" button — `compacting` disables it while it runs.
 
+## Questions from the agent (ask_user)
+
+With the core's `askUser` on, the agent's **model** may ask the person ONE closed question - 2 to 6
+options, optionally several picks (`multiple`) or an answer in their own words (`allowOther`) -
+instead of guessing, through its built-in `ask_user` tool (off by default; the rules, the bounds and
+the cap are the [core's](https://github.com/dudko-dev/agents/blob/main/packages/agent-web/docs/capabilities.md#asking-the-user-a-question-with-choices)).
+`useAgent` answers it when the config turns it on without a handler of its own, and `<AgentChat>`
+shows the question where the consent cards are:
+
+```tsx
+const agent = useAgent({ model, tools, askUser: true }) // or { timeoutMs, maxPerRun }
+<AgentChat controller={agent} />
+```
+
+| | |
+| --- | --- |
+| `useAgent().pendingQuestions` | the questions waiting in this tab, oldest first (`PendingQuestion`: the core's `AskUserRequest` - `id`, `question`, `options: { label, description? }[]`, `multiple`, `allowOther`, `step?`, `subagent?` - plus `expiresAt` when the core has a time limit) |
+| `useAgent().answerQuestion(id, answer)` | `{ choice: [label, ...] }`, `{ other: text }` or `{ declined: true }`; false when the question is no longer waiting |
+| `useAgent().questions` | the run's questions as the reducer keeps them (`QuestionView[]`): `status` `'pending'` or how it ended (`'choice'` with the labels in `choice`, `'other'`, `'declined'`, `'timeout'`, `'stopped'`), `automatic`, `reason`, `remote`, `subagent` - never what was typed; absent until the first one, and not copied into the transcript |
+| `useAgent(config, { questions: false })` | leave the questions to the host: `askUser` then needs its own `onQuestion` |
+| `<AgentChat showQuestions={false}>` | hide the card |
+| `renderQuestion` | `(question, fallback, answer) => node` - draw a question yourself; `answer(answer)` decides it |
+| `components.QuestionPrompt` | swap the whole prompt for your own (same props) |
+
+**Who answers.** `askUser: true` - or `{ timeoutMs, maxPerRun }`, an object without
+`onQuestion` - is "on, the handler comes later": the hook supplies `onQuestion` (its queue,
+`createQuestionQueue`), and the questions land in `pendingQuestions`. A host's own
+`askUser.onQuestion` wins: the hook adds nothing and `pendingQuestions` stays empty. Without
+`askUser` nothing changes: the core mounts no tool, and every model call is what it was.
+`askUserWith(askUser, handler)` is the rule as a pure function.
+
+`<QuestionPrompt>` works on its own too: `questions`, `onAnswer(id, answer)`, `outcomes` (the run's
+`useAgent().questions`: the questions the agent went on without, a helper's role, another tab's
+questions), `showOutcomes`, `showExpiry`, `showHelper`, `showRemote`, `numberKeys` (all default
+true), `renderQuestion`, `labels`, `className`.
+
+What it shows, one question at a time (with "1 of 2" when several wait - a helper's included):
+
+- **The host's line** - "The agent asks you", or "The helper “*role*” asks you" for a helper the
+  model started (its role is text the model wrote, shortened).
+- **The question** and **one button per option**, its description under its label. Everything the
+  model wrote is plain text: markup in a question or an option is shown as characters. The card is
+  a `role="group"` named by the question; options sit side by side while there is room and one
+  under the other on a phone, every target at least 40 px tall, nothing wider than 320 px needs.
+- **One choice**: the option's button answers. **Several** (`multiple`): the options are toggles
+  (`aria-pressed`) and **Send** sends them, in the order they were offered. **Other…**
+  (`allowOther`): a field for the person's own words with its own **Send** (Enter sends, Esc
+  closes it). **Skip** declines: the model is told to go on with its best judgment and say what it
+  assumed.
+- **Keys** - Tab reaches every button, Enter presses it; while the focus is in the card, **1-6**
+  pick an option (`numberKeys`; never while typing in the field). The number badges are hidden on
+  a touch screen.
+- **The time left** - "If you do not answer, the agent decides by itself in 4:59" (the core's
+  `askUser.timeoutMs`, default five minutes; none with `0` / `Infinity`). The step's own limit stops
+  while the person is asked. When nobody answers, the core tells the model so, the card goes, and a
+  line says *"The agent went on without your answer: nobody answered in time."* with the question
+  and a Dismiss button - as for a handler that failed or an answer that did not fit. **Stop** ends
+  the wait at once: the card goes (a stop is the person's own doing, so no line), and the run's end
+  takes every question still open down.
+
+What the person types stays in the card's own state and goes to `onAnswer` once. The hook passes
+it to the core, which gives it to the model as the tool's result; the reducer takes it out of all
+it keeps (`withoutOwnWords`: an `ask_user` result that is not known to hold labels only - a choice,
+a decline, no answer in time - loses its `output` in `step.tool-result`, in `step.complete` and in a
+helper's events), so it is not in the steps, the transcript, a saved chat or the event log, and the
+core's `user.question-answered` never carries it. The raw events a host taps with `onEvent` are the
+core's, words included. `questionChoiceOf(question, picked)` / `questionOtherOf(question, text)`
+are the card's answers as pure functions (`tests/questions.test.ts` holds them to the core's
+`checkAskUserAnswer`), `askUserOutputKept(output, ok)` the rule of what is kept.
+
 ## Questions from MCP servers (elicitation)
 
 An MCP server may ask the **user** something in the middle of a tool call - a form, or a page to
@@ -1217,6 +1291,7 @@ rendering as `fallback`:
   renderMessage={(m, fallback) => <Animated key={m.id}>{fallback}</Animated>}
   renderApproval={(req, fallback) => fallback}
   renderElicitation={(question, fallback, answer) => fallback}
+  renderQuestion={(question, fallback, answer) => fallback}
   renderSubagent={(node, fallback) => fallback}
   renderMedia={(media, message, fallback) => fallback}
   renderFile={(file, message, fallback) => fallback}
@@ -1228,7 +1303,7 @@ rendering as `fallback`:
 afterMessages, footerStart, sidebar }}` (`header: false` hides it).
 
 **Components** — swap whole parts with your own (same props):
-`components={{ Composer, MessageList, HistoryList, FilesPanel, ApprovalPrompt, ElicitationPrompt }}`.
+`components={{ Composer, MessageList, HistoryList, FilesPanel, ApprovalPrompt, ElicitationPrompt, QuestionPrompt }}`.
 
 **Theme** — `theme="auto" | "light" | "dark"`, the `--awr-*` custom properties
 (colours, radius, fonts, `--awr-sidebar-width`, `--awr-files-width`, `--awr-scrim` - the
@@ -1241,7 +1316,7 @@ tokens inside an element with class `awr-theme`.
 
 | | |
 | --- | --- |
-| `useAgent` | the agent, its UI state, `run(goal, { images, files, attachments, label })`, `send` / `stopSubagent` (steer a running agent), `forgetSkill` (the notebook), consent, `compact`, `sessionId`, `loadChat` |
+| `useAgent` | the agent, its UI state, `run(goal, { images, files, attachments, label })`, `send` / `stopSubagent` (steer a running agent), `forgetSkill` (the notebook), consent, the model's questions (`pendingQuestions`, `answerQuestion`), `compact`, `sessionId`, `loadChat` |
 | `useChatHistory` | saved chats over a `ChatHistoryStore` (follows the other tabs' saves; [several tabs](#several-tabs)) |
 | `mergeChatRecord(view, stored, base)` | what `useChatHistory` saves when another tab saved the chat since this tab read it: the stored record, then this tab's own new messages - those not in `base.known`, by identity (pure; `base: ChatBase` = `{ known: Set<ChatMessage>, updatedAt }`) |
 | `saveChat(store, view, base)` | the save `useChatHistory` does: `mergeChatRecord` inside one readwrite transaction (`ChatHistoryStore.putMerged(id, merge)`) |
@@ -1251,6 +1326,7 @@ tokens inside an element with class `awr-theme`.
 | `useSpeechToText` | Web Speech API: `{ supported, listening, interim, start, stop, toggle }` |
 | `useFollowScroll(ref, turn?, live?)` | what `<AgentChat>` does with its transcript's scroll position: `ref` is the scrolling element, whose children are the transcript's parts in normal flow; it stays at the end while content arrives, leaves the person where they read once they moved up, and goes to the end when `turn` changes (pass a value that changes when the person sends a message). `live` (default `true`): whether content is arriving - while it is not, a part that grows by itself without a render (an app's frame, a `<details>` opened) unfolds where it is instead of being followed. It turns the browser's own scroll anchoring off for that element (`overflow-anchor: none`) and keeps the place itself, the same in every engine. `followsAfterScroll(following, before, now)` / `followsAfterResize(…)` are its rule as pure functions over `ScrollMeasure`s (`{ scrollTop, scrollHeight, clientHeight }`), with `FOLLOW_LEAVE_PX` / `FOLLOW_REJOIN_PX` |
 | `useMcp` / `useMcpServers` | one or several MCP servers, merged tools — import from `@dudko.dev/agent-web-react/mcp`. With `apps: true` they declare MCP Apps and return `apps` for `<AgentChat mcpApps>`. `instructions` (on `useMcp`, and on each of `useMcpServers().servers`) is what the server told the agent in its handshake - third-party text that goes into the agent's prompt: show it to the user as the server's words. `protocol` (`useMcp`) / `servers[i].protocol` and `protocols` (`useMcpServers`) are the negotiated MCP revisions; a server is connected with `protocol: 'legacy' \| 'auto' \| 'modern'` (`connect` / `add`) and, experimentally, `skills: true` or `{ consent, dynamic }` (its MCP skills join the agent's catalog as `<server>/<skill>`, so the run's skills - `message.skills` - name the server; `servers[i].skills`; a skill is let into the agent's context only once a person allowed it, see [consent](#tool-consent)) and `apps: false` (that server's apps off, the hook's `apps` the default; `servers[i].apps`). `pendingElicitations` / `answerElicitation` are the servers' [questions to the user](#questions-from-mcp-servers-elicitation). Options: `clientName`, `clientMetadataUrl` (a client ID metadata document, CIMD, used as the OAuth `client_id` where the authorization server supports it; per server through `oauth.clientMetadataUrl`; `oauth.registration: 'auto' \| 'cimd' \| 'dcr'` per server - whichever the server supports, the document only, or dynamic registration only - and `oauthRegistration` / `servers[i].oauthRegistration` say which way was taken), `onLog`, `elicitation` (`true` or the core's settings; off by default), `apps` (off by default) — see the README |
+| `createQuestionQueue`, `askUserWith`, `questionTimeoutOf`, `questionChoiceOf`, `questionOtherOf`, `withoutOwnWords`, `askUserOutputKept` | the model's questions: the queue behind `useAgent`'s `answerQuestion` (`handler` as `askUser.onQuestion`; a question whose `signal` aborts leaves it; `answer`, `cancel`, `dispose`, `pending`), the hook's rule for `askUser`, the time limit, the card's answers and what of a question's result a view keeps ([above](#questions-from-the-agent-ask_user)) |
 | `elicitationFields`, `elicitationInitialDraft`, `elicitationFormAnswer`, `elicitationLink`, `formatCountdown` | the elicitation prompt's pure logic ([above](#questions-from-mcp-servers-elicitation)) |
 | `mcpOAuthProviderOptions` | the options the MCP hooks hand the core's OAuth provider for one server (pure; same subpath) |
 | `useMcpAppHost` | MCP Apps: reads an app from its server, puts its tool calls through the agent's gate, holds its link / message / file / sampling requests ([above](#mcp-apps-a-servers-interface-in-the-chat)); `sandbox: { url, timeoutMs? }` runs apps on an origin of their own ([above](#an-app-on-an-origin-of-its-own)); `downloads`, `sampling` + `sample` turn on what an app may ask for besides ([above](#what-an-app-may-ask-for-besides-a-tool-call)). `mcpAppsRouter` (`./mcp`) is the stable `apps` the MCP hooks return |
@@ -1322,6 +1398,12 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
   `skillConsentPreview`, `skillConsentFiles` *(fn: paths, more)*, `skillConsentNote`
   *(fn: server, consent)*, `skillConsentAllow`, `skillConsentAlways`, `skillConsentDeny`,
   `skillConsentDeclined`.
+- **Questions from the agent (ask_user):** `questionLead`, `questionLeadHelper` *(fn: role?, depth)*,
+  `questionCount` *(fn: index, total)*, `questionSeveral` (under a question that takes several
+  options), `questionSend`, `questionOther`, `questionOtherLabel` (the own-words field's label),
+  `questionSkip`, `questionExpiresIn` *(fn: time)*, `questionRemote` (another tab's question),
+  `questionAutomatic` *(fn: reason)*, `questionReasons` *(map by `timeout` / `stopped` /
+  `handler-error` / `invalid-answer` / `cannot-park`)*, `questionDismiss`.
 - **Questions from MCP servers:** `elicitationTitle` (the prompt's accessible name),
   `elicitationLead` *(fn: server)*, `elicitationLeadHelper` *(fn: server, role?)*, `elicitationDuring`,
   `elicitationCount` *(fn: index, total)*, `elicitationFrom` *(fn: server; the caption over the

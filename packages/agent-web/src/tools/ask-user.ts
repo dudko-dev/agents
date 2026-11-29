@@ -24,6 +24,14 @@ import { toolRunContextOf } from './wrap.js'
  * through the run that called it (`routeAskUser`).
  */
 
+/**
+ * A tool's result as a LOG line may show it: `ask_user`'s may hold the person's own words (an
+ * `allowOther` answer), which go to the model and nowhere else - never a log line, even at
+ * `debug`. Every other tool's result is logged as it is.
+ */
+export const toolResultForLog = (name: string, output: unknown): unknown =>
+  name === ASK_USER_TOOL ? '[the answer to the question is not logged]' : output
+
 /** What `onQuestion` is given: the model's question and options, cleaned (see the shared file). */
 export type AskUserRequest = SharedAskUserRequest<IPlanStep>
 

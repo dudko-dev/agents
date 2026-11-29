@@ -1,5 +1,7 @@
 import type {
   AgentEvent,
+  AskUserAction,
+  AskUserOption,
   DecisionFallbackReason,
   DecisionPoint,
   EscalationReason,
@@ -330,6 +332,40 @@ export interface ElicitationView {
   fields?: string[]
 }
 
+/**
+ * A question the MODEL put to the person (the core's `ask_user`, `config.askUser`; its
+ * `user.question-*` events): the question and the options are the model's text, cleaned - show
+ * them as plain text, never as markup. The view never holds what the person typed: an answer in
+ * their own words is `status: 'other'` and nothing more; `choice` holds labels that were offered.
+ */
+export interface QuestionView {
+  /** The question's id: the same as `AskUserRequest.id` handed to `onQuestion`. */
+  id: string
+  question: string
+  options: AskUserOption[]
+  /** The person may pick several options. */
+  multiple: boolean
+  /** The person may answer in their own words. */
+  allowOther: boolean
+  /** The step whose tool call asks (for a helper's question: the step that delegated it). */
+  stepId?: string
+  /**
+   * Set when a helper or a subagent asks, not the run itself: its id (a node of `subagents`), its
+   * depth, and - when its `subagent.start` was seen - its name and role.
+   */
+  subagent?: { id: string; depth: number; name?: string; role?: string }
+  /** Asked in another tab, by a run followed here (`AgentUiState.remote`): answered there only. */
+  remote?: true
+  /** `pending`, then how it ended (the core's `AskUserAction`). */
+  status: 'pending' | AskUserAction
+  /** Ended without anybody deciding: a time limit, a stop, a failed handler, an unusable answer. */
+  automatic?: boolean
+  /** `status: 'choice'`: the labels picked. */
+  choice?: string[]
+  /** Why it ended `declined` automatically (the core's `AskUserReason`), or `stopped`. */
+  reason?: string
+}
+
 /** A message sent to the agent while it works, still waiting for a boundary to be shown to the model. */
 export interface QueuedMessageView {
   id: string
@@ -517,6 +553,12 @@ export interface AgentUiState {
    * transcript, so a saved conversation never holds a server's form.
    */
   elicitations?: ElicitationView[]
+  /**
+   * Questions the model put to the person in this run (`ask_user`, `config.askUser`), in the
+   * order they were asked, a helper's included; absent until the first one. Per-run view only:
+   * they are not copied into the transcript, and none holds what the person typed.
+   */
+  questions?: QuestionView[]
   /** Messages sent while the run goes that have not yet been shown to the model. */
   queued: QueuedMessageView[]
   /** What the user said during this run and when it reached the agent. */

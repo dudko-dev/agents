@@ -7,6 +7,7 @@ import { asProviderError, type ProviderError } from '../providers/errors.ts'
 import { PROVIDERS, PROVIDER_ORDER } from '../providers/registry.ts'
 import type { ProviderId } from '../providers/types.ts'
 import type { useInstall } from '../pwa/use-install.ts'
+import { PICTURE_CHOICES, type PictureChoice } from '../state/settings.ts'
 import { Dialog } from './Dialog.tsx'
 import { InstallSection } from './Install.tsx'
 import { ErrorText } from './KeyForm.tsx'
@@ -166,15 +167,26 @@ const ProviderRow = ({
  * the app's pick from the listing, or the person's. A provider whose SDK has no image model is
  * not offered, and the section says which can.
  */
+const PICTURE_LABEL: Record<PictureChoice, MessageKey> = {
+  ask: 'img.picturesAsk',
+  generate: 'img.picturesGenerate',
+  draw: 'img.picturesDraw',
+}
+
 const ImagesSection = ({
   connected,
   provider,
   onProvider,
+  pictures,
+  onPictures,
 }: {
   connected: ProviderId[]
   /** The provider in use (resolved: the person's choice, or the first that can), or none. */
   provider: ProviderId | undefined
   onProvider: (id: ProviderId | undefined) => void
+  /** When the person asks for a picture: ask, always generate, always draw. */
+  pictures: PictureChoice
+  onPictures: (choice: PictureChoice) => void
 }) => {
   const { t } = useI18n()
   const able = connected.filter(canMakeImages)
@@ -229,6 +241,27 @@ const ImagesSection = ({
           )}
           {provider && models.loaded && !models.refreshing && !pick && (
             <p className="note">{t('img.noModel', { provider: PROVIDERS[provider].label })}</p>
+          )}
+          {/* Only with an image model: without one the assistant always draws. */}
+          {provider && pick && (
+            <fieldset className="field choice" data-testid="image-pictures">
+              <legend>{t('img.pictures')}</legend>
+              <div className="choice__options">
+                {PICTURE_CHOICES.map((choice) => (
+                  <label key={choice} className="choice__option">
+                    <input
+                      type="radio"
+                      name="image-pictures"
+                      value={choice}
+                      checked={pictures === choice}
+                      onChange={() => onPictures(choice)}
+                    />
+                    <span>{t(PICTURE_LABEL[choice])}</span>
+                  </label>
+                ))}
+              </div>
+              <p className="muted small">{t('img.picturesNote')}</p>
+            </fieldset>
           )}
         </div>
       )}
@@ -303,6 +336,8 @@ export const SettingsScreen = ({
   operator,
   imageProvider,
   onImageProvider,
+  pictures,
+  onPictures,
   skillsOff,
   onSkillsOff,
   chatModels,
@@ -321,6 +356,8 @@ export const SettingsScreen = ({
   operator: ProviderId | undefined
   imageProvider: ProviderId | undefined
   onImageProvider: (id: ProviderId | undefined) => void
+  pictures: PictureChoice
+  onPictures: (choice: PictureChoice) => void
   skillsOff: string[]
   onSkillsOff: (names: string[]) => void
   /** The one model chosen per provider in the chat's menu (none: Auto). */
@@ -407,6 +444,8 @@ export const SettingsScreen = ({
             connected={connected}
             provider={imageProvider}
             onProvider={onImageProvider}
+            pictures={pictures}
+            onPictures={onPictures}
           />
         )}
         {tab === 'skills' && (
