@@ -1,3 +1,13 @@
+# 0.0.48 / 2026-11-29
+
+### :tada: Enhancements
+- A `host` change-notice kind for a store of the host's own (`postStorageChange(dbName, { kind: 'host', op, namespace, key })`): `namespace` names which of the host's stores, `key` which record - names only, with the same bounds as every notice (#125)
+- A light entry `@dudko.dev/agent-web/secrets`: `IndexedDBVault`, `VaultCredentialStore`, `MemoryCredentialStore`, `getOrCreateVaultKey`, `encryptJSON` / `decryptJSON` without the agent (only `idb`). In ESM these are the same objects as the main entry's; the main entry's `VaultCredentialStore` no longer pulls the whole agent into a host's bundle either (#126)
+
+### :bug: Fixes
+- Every store's IndexedDB connection is closed on `versionchange`: another tab's `indexedDB.deleteDatabase` or an upgrade by a newer copy is no longer blocked by this tab. A connection the browser closes by itself is let go. The next use opens the database again - a new, empty one after a deletion; a `VersionError` after an upgrade until a reload (#126)
+- The vault key is cached per connection, not per database name: after another tab deleted the database, new secrets are written under the new database's key (before, under the old key, and unreadable after a reload). A secret being encrypted while its database is deleted fails once instead of being stored under the wrong key (#126)
+
 # 0.0.47 / 2026-11-29
 
 ### :bug: Fixes
