@@ -255,6 +255,9 @@ const ptBR: Catalog = {
     'Remove deste navegador suas chaves, conversas, listas de modelos e configurações, e a cópia offline do app. Os provedores não guardam nada disso.',
   'set.deleteAllConfirm':
     'Apagar suas chaves, conversas, listas de modelos e configurações deste dispositivo? Não dá para desfazer.',
+  'legal.note': 'Gratuito e de código aberto, fornecido como está, sem garantia.',
+  'legal.terms': 'Termos de uso',
+  'legal.support': 'Apoiar o projeto',
   'set.deleteAllGo': 'Apagar tudo',
   'bk.backUpFirst': 'Fazer backup antes',
   'bk.title': 'Backup',
@@ -299,6 +302,7 @@ const ptBR: Catalog = {
   'bk.part.models': 'Modelos escolhidos: {count}',
   'bk.part.skills': 'Habilidades: {count}',
   'bk.part.mcp': 'Servidores MCP: {count}',
+  'bk.part.memory': 'Memória: {count}',
   'bk.part.bad': 'Esta parte não passou nas verificações e fica de fora.',
   'bk.replaceSkills': 'Substituir minhas habilidades com o mesmo nome: {names}',
   'bk.merge':
@@ -326,6 +330,8 @@ const ptBR: Catalog = {
   'bk.res.skills':
     'Habilidades: adicionadas {added}, substituídas {replaced}, suas mantidas {kept}.',
   'bk.res.mcp': 'Servidores MCP: adicionados {added}, já existiam {kept}.',
+  'bk.res.memory': 'Memória: {added} adicionados, {kept} já estavam aqui.',
+  'bk.res.memoryFull': 'A memória está cheia: {count} ficaram de fora.',
   'bk.res.models': 'Modelos escolhidos: restaurados.',
   'bk.res.settings': 'Configurações: restauradas.',
   'bk.res.keys': 'Chaves: restauradas {added}, mantidas {kept} (este dispositivo tem as próprias).',
@@ -337,6 +343,35 @@ const ptBR: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplicativo e dados',
   'common.cancel': 'Cancelar',
+  'mem.title': 'Memória',
+  'mem.lead':
+    'O que o assistente lembra sobre você em cada novo chat: seu nome, sua cidade, como você gosta das respostas. Ele salva um fato quando você pede para lembrar algo, ou quando você conta algo útil para depois, e mostra cada salvamento no chat com "Desfazer". Fica neste dispositivo e é enviado com cada pedido ao modelo que responde.',
+  'mem.on': 'Lembrar coisas sobre mim',
+  'mem.off':
+    'Desligado: o assistente não vê nem salva nada aqui. O que está guardado fica até você apagar.',
+  'mem.addLabel': 'Adicione um fato sobre você',
+  'mem.add': 'Adicionar',
+  'mem.addHint': 'Um fato curto, por exemplo "Uso unidades métricas". Até {max} caracteres.',
+  'mem.count': 'Guardados: {count} de {max}',
+  'mem.none': 'Nada foi lembrado ainda.',
+  'mem.byYou': 'Adicionado por você · {date}',
+  'mem.byAssistant': 'Salvo pelo assistente · {date}',
+  'mem.edit': 'Editar',
+  'mem.editLabel': 'O fato',
+  'mem.save': 'Salvar',
+  'mem.forgetAll': 'Esquecer tudo',
+  'mem.forgetAllConfirm':
+    'Esquecer tudo o que o assistente lembra sobre você? Não dá para desfazer.',
+  'mem.data':
+    'A memória faz parte do backup como dados, como seus chats: não fica sob a frase secreta. "Apagar tudo neste dispositivo" também a apaga.',
+  'mem.err.empty': 'Escreva o fato primeiro.',
+  'mem.err.long': 'Um fato pode ter até {max} caracteres. Divida-o em fatos mais curtos.',
+  'mem.err.secret': 'Isto parece uma senha ou uma chave. A memória nunca guarda uma.',
+  'mem.err.card': 'Isto parece um número de cartão. A memória nunca guarda um.',
+  'mem.err.duplicate': 'Isto já está guardado.',
+  'mem.err.full': 'A memória está cheia. Apague um fato para abrir espaço.',
+  'mem.err.missing': 'Este fato não está mais na memória.',
+  'mem.err.failed': 'Não foi possível salvar. Tente de novo.',
   'sk.title': 'Habilidades',
   'sk.lead':
     'Uma habilidade é um conjunto de instruções para um tipo de tarefa. O assistente vê a descrição de cada habilidade e só lê o restante quando uma tarefa precisa.',
@@ -588,6 +623,11 @@ const ptBR: Catalog = {
     'Ainda não há arquivos. Aqui aparece o que você anexa e o que o assistente escreve.',
   'awr.download': 'Baixar',
   'awr.delete': 'Apagar',
+  'awr.memorySaved': 'Lembrado',
+  'awr.memoryUpdated': 'Memória atualizada',
+  'awr.memoryForgotten': 'Esquecido',
+  'awr.memoryUndo': 'Desfazer',
+  'awr.memoryUndone': 'Desfeito',
   'awr.preview': 'Pré-visualização',
   'awr.remove': 'Remover {name}',
   'awr.noAttachmentsWhileBusy':

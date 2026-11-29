@@ -57,6 +57,15 @@ const year = new Date().getFullYear()
           <a href="/demo/" data-astro-reload>Demo</a>
           <a href="/pipeline/" data-astro-reload>Pipeline</a>
           <a class="nav__wide" href={REPO}>GitHub</a>
+          <a class="nav__support" href="/support/" aria-label="Support the project">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
+              <path
+                fill="currentColor"
+                d="M12 21s-7.5-4.6-9.6-9.3C.9 8.3 3 4.5 6.7 4.5c2.1 0 3.6 1.2 4.3 2.6h2c.7-1.4 2.2-2.6 4.3-2.6 3.7 0 5.8 3.8 4.3 7.2C19.5 16.4 12 21 12 21z"
+              ></path>
+            </svg>
+            <span class="nav__support-text">Support</span>
+          </a>
         </nav>
       </div>
     </header>
@@ -71,6 +80,12 @@ const year = new Date().getFullYear()
           <p class="footer__note">
             MIT licensed. © {year} <a href="https://dudko.dev">Siarhei Dudko</a>.
           </p>
+          <p class="footer__note">
+            Free and open source, provided as is: <a href="/terms/">terms of use</a>.
+          </p>
+          <p class="footer__note">
+            Like it? <a href="/support/">Support the project</a>.
+          </p>
         </div>
         <nav class="footer__links" aria-label="Footer">
           <a href="/app/" data-astro-reload>The app</a>
@@ -84,6 +99,8 @@ const year = new Date().getFullYear()
           <a href={REPO}>GitHub</a>
           <a href="https://www.npmjs.com/org/dudko.dev">npm</a>
           <a href="/license/">License</a>
+          <a href="/terms/">Terms</a>
+          <a href="/support/">Support</a>
         </nav>
       </div>
     </footer>

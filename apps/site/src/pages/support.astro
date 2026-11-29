@@ -1,0 +1,219 @@
+---
+// Support the project: every way to give (DONATE in data/site.ts - the same list as the
+// repository's .github/FUNDING.yml), and the other ways to help. Linked from the landing page, the
+// header (wide screens), every page's footer, the terms and the app: keep those ways in.
+import Base from '../layouts/Base.astro'
+import { DONATE, REPO, SPONSORS } from '../data/site'
+---
+
+<Base
+  title="Support the project · dudko.dev agents"
+  description="The agents, the app and the demo are free and open source, with no ads. If they help you, you can support the project: a donation, a star on GitHub, a bug report."
+  path="/support/"
+>
+  <section class="section">
+    <div class="wrap wrap--narrow support">
+      <h1>Support the project</h1>
+      <p class="support__lead">
+        Everything here is free and open source: the three packages, the app and the demo. There
+        are no ads, no accounts and nothing to buy. If it saves you time, you can help it go on.
+      </p>
+
+      <ul class="support__ways" role="list">
+        {
+          DONATE.map((d) => (
+            <li class="card support__way">
+              <h2>{d.label}</h2>
+              <p>{d.note}</p>
+              <a class="btn btn--primary" href={d.href} rel="noopener">
+                {d.label}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+
+      <h2 class="support__more">Sponsors</h2>
+      <p class="support__thanks">Thank you to those who keep the project going.</p>
+      <ul class="support__sponsors" role="list">
+        {
+          SPONSORS.map((s) => (
+            <li>
+              <a class="card sponsor" href={s.href} rel="noopener">
+                <img
+                  class="sponsor__preview"
+                  src={s.preview}
+                  alt=""
+                  width="720"
+                  height="378"
+                  loading="lazy"
+                  decoding="async"
+                />
+                <span class="sponsor__body">
+                  <span class="sponsor__name">
+                    <img class="sponsor__logo" src={s.logo} alt="" width="22" height="24" />
+                    {s.name}
+                  </span>
+                  <span class="sponsor__about">{s.about}</span>
+                  <span class="sponsor__site link-arrow">{s.site}</span>
+                </span>
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+
+      <h2 class="support__more">Other ways to help</h2>
+      <ul class="support__list">
+        <li><a href={REPO}>Star the repository on GitHub</a>, so that others find it.</li>
+        <li>
+          <a href={`${REPO}/issues`}>Report a bug or suggest something</a>: a clear report is
+          worth a lot.
+        </li>
+        <li>Tell someone who could use it.</li>
+      </ul>
+
+      <p class="support__note">
+        A donation is a voluntary gift: it buys no service, support, priority, feature or warranty.
+        The <a href="/terms/#support">terms of use</a> say so too.
+      </p>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .support h1 {
+    margin: 0 0 var(--space-4);
+    font-size: var(--text-4xl);
+    line-height: var(--leading-tight);
+  }
+  .support__lead {
+    margin: 0 0 var(--space-8);
+    color: var(--c-text-muted);
+    line-height: var(--leading-normal);
+  }
+  .support__ways {
+    display: grid;
+    gap: var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  @media (min-width: 40rem) {
+    .support__ways {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .support__way {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    align-items: flex-start;
+  }
+  .support__way h2 {
+    margin: 0;
+    font-size: var(--text-xl);
+    line-height: var(--leading-tight);
+  }
+  .support__way p {
+    margin: 0;
+    flex: 1;
+    color: var(--c-text-muted);
+    line-height: var(--leading-normal);
+  }
+  .support__more {
+    margin: var(--space-12) 0 var(--space-3);
+    font-size: var(--text-xl);
+  }
+  .support__thanks {
+    margin: 0 0 var(--space-4);
+    color: var(--c-text-muted);
+  }
+  .support__sponsors {
+    display: grid;
+    gap: var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  /* A sponsor: its preview, its mark and name, a line about it, its address. */
+  .sponsor {
+    display: grid;
+    overflow: hidden;
+    padding: 0;
+    color: var(--c-text);
+    text-decoration: none;
+    transition: border-color var(--dur-fast) var(--ease-settle);
+  }
+  .sponsor:hover {
+    border-color: var(--c-border-strong);
+  }
+  .sponsor__preview {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 720 / 378;
+    object-fit: cover;
+    /* Cropped, if at all, on the right: the mark and the name are on the left. */
+    object-position: left center;
+    border-bottom: 1px solid var(--c-border);
+  }
+  .sponsor__body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-6);
+  }
+  .sponsor__name {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-xl);
+    font-weight: 700;
+    line-height: var(--leading-tight);
+  }
+  .sponsor__logo {
+    flex: none;
+    width: 1.375rem;
+    height: auto;
+  }
+  .sponsor__about {
+    color: var(--c-text-muted);
+    line-height: var(--leading-normal);
+  }
+  .sponsor__site {
+    align-self: flex-start;
+  }
+  @media (min-width: 40rem) {
+    .sponsor {
+      grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr);
+      align-items: center;
+    }
+    .sponsor__preview {
+      height: 100%;
+      border-bottom: 0;
+      border-right: 1px solid var(--c-border);
+    }
+  }
+  .support__list {
+    margin: 0;
+    padding-left: var(--space-6);
+    color: var(--c-text-muted);
+    line-height: var(--leading-normal);
+  }
+  .support__list li {
+    margin-bottom: var(--space-2);
+  }
+  .support__list a {
+    display: inline-block;
+    min-height: 1.5rem;
+  }
+  .support__note {
+    margin: var(--space-8) 0 0;
+    padding-top: var(--space-6);
+    border-top: 1px solid var(--c-border);
+    color: var(--c-text-faint);
+    font-size: var(--text-sm);
+    line-height: var(--leading-normal);
+  }
+</style>

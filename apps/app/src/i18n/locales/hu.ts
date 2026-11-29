@@ -253,6 +253,9 @@ const hu: Catalog = {
     'Eltávolítja ebből a böngészőből a kulcsait, csevegéseit, modelllistáit és beállításait, valamint az alkalmazás offline példányát. A szolgáltatók ebből semmit sem őriznek.',
   'set.deleteAllConfirm':
     'Törli a kulcsait, csevegéseit, modelllistáit és beállításait erről az eszközről? Ez nem vonható vissza.',
+  'legal.note': 'Ingyenes és nyílt forráskódú, úgy, ahogy van, garancia nélkül.',
+  'legal.terms': 'Felhasználási feltételek',
+  'legal.support': 'A projekt támogatása',
   'set.deleteAllGo': 'Minden törlése',
   'bk.backUpFirst': 'Előbb mentés',
   'bk.title': 'Biztonsági mentés',
@@ -297,6 +300,7 @@ const hu: Catalog = {
   'bk.part.models': 'Választott modellek: {count}',
   'bk.part.skills': 'Készségek: {count}',
   'bk.part.mcp': 'MCP-kiszolgálók: {count}',
+  'bk.part.memory': 'Memória: {count}',
   'bk.part.bad': 'Ez a rész nem ment át az ellenőrzésen, ezért kimarad.',
   'bk.replaceSkills': 'Az azonos nevű készségeim cseréje: {names}',
   'bk.merge':
@@ -324,6 +328,8 @@ const hu: Catalog = {
     'Fájlok: hozzáadva {added} (ebből {renamed} egy azonos nevű fájl mellé), már megvolt {same}.',
   'bk.res.skills': 'Készségek: hozzáadva {added}, lecserélve {replaced}, az önéi megtartva {kept}.',
   'bk.res.mcp': 'MCP-kiszolgálók: hozzáadva {added}, már megvolt {kept}.',
+  'bk.res.memory': 'Memória: {added} hozzáadva, {kept} már itt volt.',
+  'bk.res.memoryFull': 'A memória megtelt: {count} kimaradt.',
   'bk.res.models': 'Választott modellek: visszaállítva.',
   'bk.res.settings': 'Beállítások: visszaállítva.',
   'bk.res.keys':
@@ -338,6 +344,36 @@ const hu: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'Alkalmazás és adatok',
   'common.cancel': 'Mégse',
+  'mem.title': 'Memória',
+  'mem.lead':
+    'Amire az asszisztens emlékszik rólad minden új csevegésben: a neved, a városod, milyen válaszokat szeretsz. Elment egy tényt, amikor megkéred, hogy jegyezzen meg valamit, vagy amikor elmondasz neki valamit, ami később hasznos lesz, és minden mentést megmutat a csevegésben a Visszavonás gombbal. Ezen az eszközön tárolódik, és minden kéréssel elküldődik a válaszoló modellnek.',
+  'mem.on': 'Emlékezz dolgokra rólam',
+  'mem.off':
+    'Ki: az asszisztens itt semmit nem lát és nem ment. Ami el van mentve, megmarad, amíg nem törlöd.',
+  'mem.addLabel': 'Adj hozzá egy tényt magadról',
+  'mem.add': 'Hozzáadás',
+  'mem.addHint':
+    'Egy rövid tény, például „Metrikus mértékegységeket használok”. Legfeljebb {max} karakter.',
+  'mem.count': 'Megőrizve: {count} / {max}',
+  'mem.none': 'Még semmire nem emlékszik.',
+  'mem.byYou': 'Te adtad hozzá · {date}',
+  'mem.byAssistant': 'Az asszisztens mentette · {date}',
+  'mem.edit': 'Szerkesztés',
+  'mem.editLabel': 'A tény',
+  'mem.save': 'Mentés',
+  'mem.forgetAll': 'Minden elfelejtése',
+  'mem.forgetAllConfirm':
+    'Elfelejted mindazt, amire az asszisztens emlékszik rólad? Ez nem vonható vissza.',
+  'mem.data':
+    'A memória adatként része a biztonsági mentésnek, mint a csevegéseid: nincs jelmondat alatt. A „Minden törlése erről az eszközről” azt is törli.',
+  'mem.err.empty': 'Előbb írd be a tényt.',
+  'mem.err.long': 'Egy tény legfeljebb {max} karakter lehet. Bontsd rövidebbekre.',
+  'mem.err.secret': 'Ez jelszónak vagy kulcsnak tűnik. A memória ilyet soha nem őriz meg.',
+  'mem.err.card': 'Ez kártyaszámnak tűnik. A memória ilyet soha nem őriz meg.',
+  'mem.err.duplicate': 'Erre már emlékszik.',
+  'mem.err.full': 'A memória megtelt. Törölj egy tényt, hogy legyen hely.',
+  'mem.err.missing': 'Ez a tény már nincs a memóriában.',
+  'mem.err.failed': 'Nem sikerült menteni. Próbáld újra.',
   'sk.title': 'Készségek',
   'sk.lead':
     'A készség utasítások készlete egy feladattípushoz. Az asszisztens minden készség leírását látja, a többit csak akkor olvassa el, ha egy feladathoz szükség van rá.',
@@ -578,6 +614,11 @@ const hu: Catalog = {
     'Még nincsenek fájlok. Itt jelenik meg, amit csatol, és amit az asszisztens ír.',
   'awr.download': 'Letöltés',
   'awr.delete': 'Törlés',
+  'awr.memorySaved': 'Megjegyezve',
+  'awr.memoryUpdated': 'Memória frissítve',
+  'awr.memoryForgotten': 'Elfelejtve',
+  'awr.memoryUndo': 'Visszavonás',
+  'awr.memoryUndone': 'Visszavonva',
   'awr.preview': 'Előnézet',
   'awr.remove': '{name} eltávolítása',
   'awr.noAttachmentsWhileBusy':

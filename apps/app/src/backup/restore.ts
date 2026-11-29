@@ -1,3 +1,4 @@
+import type { Fact, FactProblem } from '../memory/facts.ts'
 import type { McpServerRecord } from '../mcp/servers.ts'
 import { MCP_LIMITS, serverNameOf } from '../mcp/servers.ts'
 import type { Credential, ProviderId } from '../providers/types.ts'
@@ -16,6 +17,8 @@ import { backupFiles, type BackupChat, type CheckedKeys, type OpenedBackup } fro
  *   file with the very same bytes is not written twice;
  * - a skill of a name the person has is replaced only when they said so;
  * - an MCP server already in the list (its address) stays as it is;
+ * - a fact of the memory the person has already is not added twice, and when the memory is full
+ *   the rest is left out (counted, and said);
  * - a provider connected here keeps its own key;
  * - the settings and the model choices are the backup's (the dialog says so first).
  *
@@ -63,6 +66,15 @@ export interface RestoreTarget {
     deleteHeaders: (id: string) => Promise<void>
     newId: () => string
   }
+  /** The memory's facts (`memory/store.ts`). */
+  facts: {
+    list: () => Promise<Fact[]>
+    /** Put one back, checked as any new fact (its id kept when free). */
+    putBack: (
+      fact: Fact,
+    ) => Promise<{ ok: true; id: string } | { ok: false; problem: FactProblem | 'missing' }>
+    remove: (id: string) => Promise<void>
+  }
   files: {
     /**
      * A new file: never over another (`Workspace.place`). Where it is, and whether it was
@@ -90,6 +102,8 @@ export interface RestoreChoice {
   models: boolean
   skills: boolean
   mcp: boolean
+  /** The memory's facts (added to what is kept here). */
+  facts: boolean
   files: boolean
   /** A skill of a name the person has is replaced (else theirs is kept). */
   replaceSkills: boolean
@@ -104,6 +118,7 @@ export interface RestoreResult {
   files?: Outcome<{ added: number; renamed: number; same: number }>
   skills?: Outcome<{ added: number; replaced: number; kept: number }>
   mcp?: Outcome<{ added: number; kept: number; signIn: number; noHeaders: number }>
+  facts?: Outcome<{ added: number; kept: number; full: number }>
   models?: Outcome<{ restored: number }>
   settings?: Outcome<{ restored: number }>
   keys?: Outcome<{ added: number; kept: number }>
@@ -250,6 +265,23 @@ const restoreMcp = (
     return counts
   })
 
+const restoreFacts = (facts: Fact[], target: RestoreTarget) =>
+  allOrNothing(async (undo) => {
+    const counts = { added: 0, kept: 0, full: 0 }
+    // The store checks each one as a new fact, in one transaction: a fact kept here already (the
+    // same by `factKey`) is a duplicate, a full memory says so - neither is written.
+    for (const fact of facts) {
+      const put = await target.facts.putBack(fact)
+      if (put.ok) {
+        undo(() => target.facts.remove(put.id))
+        counts.added += 1
+      } else if (put.problem === 'duplicate') counts.kept += 1
+      else if (put.problem === 'full' || put.problem === 'tokens') counts.full += 1
+      else throw new Error(put.problem)
+    }
+    return counts
+  })
+
 const restoreModels = (models: ModelChoices[], target: RestoreTarget) =>
   allOrNothing(async (undo) => {
     for (const choices of models) {
@@ -290,6 +322,8 @@ export const restoreBackup = async (
     result.skills = await restoreSkills(opened.skills.value, choice.replaceSkills, target)
   if (choice.mcp && opened.mcp?.ok)
     result.mcp = await restoreMcp(opened.mcp.value, choice.keys, target)
+  if (choice.facts && opened.facts?.ok)
+    result.facts = await restoreFacts(opened.facts.value, target)
   if (choice.models && opened.models?.ok)
     result.models = await restoreModels(opened.models.value, target)
   if (choice.settings && opened.settings?.ok) {

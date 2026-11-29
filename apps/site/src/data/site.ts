@@ -4,6 +4,43 @@ import agentWebReact from '../../../../packages/agent-web-react/package.json'
 
 export const SITE = 'https://agent.dudko.dev'
 export const REPO = 'https://github.com/dudko-dev/agents'
+
+/**
+ * Where to donate: the same list as the repository's `.github/FUNDING.yml` and the packages'
+ * `funding` (one source for /support/ and the terms page). A donation buys nothing: /terms/.
+ */
+export const DONATE = [
+  {
+    label: 'Donate',
+    href: 'https://dudko.dev/donate',
+    note: "Every way to give, on the author's site.",
+  },
+  {
+    label: 'Buy Me a Coffee',
+    href: 'https://www.buymeacoffee.com/dudko.dev',
+    note: 'A one-off gift by card, no account needed.',
+  },
+  { label: 'PayPal', href: 'https://paypal.me/dudkodev', note: 'Any amount, through PayPal.' },
+  { label: 'Patreon', href: 'https://patreon.com/dudko_dev', note: 'A monthly contribution.' },
+] as const
+
+/**
+ * Who sponsors the project: shown on /support/ under "Sponsors", each a card with its preview and
+ * mark (files in public/sponsors/, taken from the sponsor's own site: its og image, its logo).
+ */
+export const SPONSORS = [
+  {
+    name: 'I/E Siarhei Dudko',
+    site: 'dudko.dev',
+    href: 'https://dudko.dev',
+    about: 'Software development company. We can automate any business — all we need is your idea.',
+    logo: '/sponsors/dudko-dev.svg',
+    preview: '/sponsors/dudko-dev.webp',
+  },
+] as const
+
+/** When /terms/ last changed: shown at its top. */
+export const TERMS_UPDATED = '2026-11-29'
 export const TITLE = 'Planning AI agents for Node and the browser'
 export const DESCRIPTION =
   'Open-source TypeScript agents that plan, call MCP tools, replan and answer. One loop for Node servers and for the browser, with React bindings and a live demo.'

@@ -32,7 +32,7 @@ import { useConnections } from './state/use-connections.ts'
 import { deleteEverything } from './state/wipe.ts'
 import { KeyForm } from './ui/KeyForm.tsx'
 import { Mark } from './ui/Mark.tsx'
-import { OnboardingIntro, Page, ProviderPicker } from './ui/Onboarding.tsx'
+import { LegalLinks, OnboardingIntro, Page, ProviderPicker } from './ui/Onboarding.tsx'
 import { ScreenHead } from './ui/ScreenHead.tsx'
 import { SettingsScreen, type SettingsTab } from './ui/Settings.tsx'
 import { ProviderModelsScreen, TiersScreen } from './ui/TiersScreen.tsx'
@@ -130,6 +130,7 @@ export const App = ({
   const { screen, open, start, back, close } = useScreen()
   const [settingsTab, setSettingsTab] = useState<SettingsTab>(openMcp ? 'mcp' : 'providers')
   const setSkillsOff = useCallback((skillsOff: string[]) => update({ skillsOff }), [update])
+  const setMemory = useCallback((memory: boolean) => update({ memory }), [update])
 
   const { connected } = connections
   // The provider that answers in the chat: the user's choice while it is connected, else the first.
@@ -459,6 +460,8 @@ export const App = ({
           onTab={setSettingsTab}
           skillsOff={settings.skillsOff}
           onSkillsOff={setSkillsOff}
+          memory={settings.memory}
+          onMemory={setMemory}
           single={answering.single}
           roles={roles.inUse}
           across={across}
@@ -504,6 +507,7 @@ export const App = ({
           search={search}
           voice={voice.chat}
           skillsOff={settings.skillsOff}
+          memory={settings.memory}
           approvalMode={settings.approvalMode}
           onApprovalMode={setApprovalMode}
           onSettings={() => open({ name: 'settings' })}
@@ -532,6 +536,7 @@ export const App = ({
       <Suspense fallback={null}>
         <RestoreStart />
       </Suspense>
+      <LegalLinks />
     </Page>
   )
 }

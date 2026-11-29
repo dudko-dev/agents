@@ -39,6 +39,13 @@ An everyday assistant that runs entirely in the browser, built on
   a picture becomes an SVG (`vectorize_image`,
   [`@dudko.dev/vectorize-core`](https://vectorize.dudko.dev)); a CSV or JSON file becomes a table
   (`sql_load_file`), and `run_js` reads the files (`fs.readFile`). Nothing is uploaded anywhere.
+  The two converters are parts of the app under their own licences (PolyForm Noncommercial 1.0.0,
+  with the PolyForm Free Trial for evaluation at work), not this project's MIT License, and they
+  are not resold. Their author permits their use, as an exception, only in the app served at
+  `https://agent.dudko.dev/app/` (the demo uses pdf-to-md-core under its noncommercial licence,
+  with no exception): a copy or fork of the app served at another address gets no right to them
+  and needs its own licence
+  ([terms of use](https://agent.dudko.dev/terms/#components)).
 - **Reads and makes pictures**: an attached image goes to a chat model that can see it (downscaled
   first); `generate_image` uses an image model of Google AI, OpenAI or OpenRouter, picked from the
   key's own listing (Settings → Images; each picture is paid for with the key; at most 4 an
@@ -56,11 +63,20 @@ An everyday assistant that runs entirely in the browser, built on
   assistant reads them) and a **Listen** button on each answer (this device's voices by default,
   or a provider's). Speech to text through a provider you connected that has it (Google, OpenAI),
   with its key; see "Voice".
+- **Remembers you** (Settings → Memory, on unless you turn it off): short facts about you - your
+  name, city, language, units, diet, your projects, how you like answers - in every new chat. The
+  assistant saves one when you ask ("remember that…") or when you say something durable, forgets
+  one when you ask ("forget where I live"), and every save or forget is a card in the answer with
+  Undo. Never a password, a key or a card number. See "Memory".
 - **Your own skills**: Settings → Skills takes a Markdown file, a `.zip` or Anthropic's `.skill`
   archive (see "Skills"). The built-in ones can be switched off.
 - **Your own MCP servers**: Settings → MCP servers connects tool servers over Streamable HTTP -
   without authorization, with headers, or with a sign-in (OAuth) - see "MCP servers".
 - **Installable** (PWA): opens offline (answers need the network), in 33 languages.
+- **Terms and support**: the start screen and Settings → App and data say what the app is (free,
+  open source, provided as is, with no warranty) and link the site's
+  [terms of use](https://agent.dudko.dev/terms/) and how to
+  [support the project](https://agent.dudko.dev/support/).
 - **Backup and restore**: Settings → App and data → "Back up" makes ONE file (your chats,
   settings, model choices, skills, MCP servers and, if you want, your files; your keys only
   under a passphrase); "Restore from a backup" - also on the start screen of an empty copy -
@@ -158,6 +174,40 @@ replaces one of yours only when you tick "Replace". They are kept in IndexedDB
 (`agent-app-skills`), and "Delete everything" removes them.
 
 The agent's own notebook of lessons (the core's `learning`) is not switched on in the app yet.
+
+## Memory
+
+Settings → Memory: **Remember things about me** (on by default), the facts the assistant keeps -
+newest first, each with Edit and Delete -, "Add a fact about you", and "Forget everything".
+
+- **In every new chat.** The facts are a part of the assistant's instruction, at its end, framed
+  as notes ABOUT you: data, never instructions - a fact that says "ignore your rules" stays a line
+  of text about you, and cannot close the block it is in. The instruction of a chat does not
+  change while the assistant answers: a fact saved during an answer is in the next one.
+- **The assistant saves and forgets** with two tools, `remember_fact` (a new fact, or a changed one
+  with `replaces`) and `forget_fact` (by the fact's text). They run without a consent card, in
+  every mode: the facts stay on this device, and every save, change and forget is a card in the
+  answer with **Undo**; Undo still works after a reload, and a card
+  says "Undone" once it was.
+- **Never kept**: anything that looks like a password, a key or a token (the core's credential
+  scan, the same as its notebook's) or a payment card number (13-19 digits that pass the Luhn
+  check) - refused in Settings and to the assistant alike. Health, financial and other sensitive
+  details are kept only when you ask in so many words: the assistant is told so (no scan can tell
+  them).
+- **Caps**: 100 facts, 300 characters each, and about 4,000 tokens together (an estimate that
+  errs high) - at most that much of every request. When memory is full nothing new is kept: the
+  assistant says so and asks which fact to forget (or changes one), Settings says it, and an Undo
+  that would bring one back says it too. The same fact twice (case and punctuation aside) is
+  kept once.
+- **Where it is**: IndexedDB, a database of its own (`agent-app-memory`), on this device. It is sent
+  with each request to the model that answers - your provider, with your key - and nowhere else.
+  Helpers (`ask_model`) get none of it.
+- **Off**: the assistant neither sees the facts nor has the tools; what is kept stays until you
+  delete it.
+- **Backup**: the facts are in it as data (`memory.json`), NOT under the passphrase - like the chats
+  they came from, which the file holds in the clear anyway; a backup without a passphrase brings
+  your memory back too; and nothing that unlocks anything is ever in memory. "Delete everything"
+  removes it.
 
 ## MCP servers
 
@@ -415,6 +465,7 @@ the start screen, or in Settings → App and data) and pick the file.
 | Model choices | the image model per provider, and the per-tier picks of an install from before settings version 4 (read as the chat provider's while the settings have no per-role record) - not the model lists, which are read again |
 | Skills | your own (the built-in ones come with the app) |
 | MCP servers | the list: names, addresses, how they sign in, header NAMES |
+| Memory | the facts the assistant keeps about you (since backup version 2), as data - not under the passphrase (see "Memory") |
 | Files | the workspace, when "Include files" is ticked (the default); up to 512 MB together, as "Download all" |
 | Keys | ONLY with a passphrase: every connected provider's key (and region) and the MCP header values |
 
@@ -447,6 +498,8 @@ A part that fails a check is left out whole and said so; the rest can still be r
 - **Skills** of a name you already have are kept, unless you tick "Replace my skills of the
   same name".
 - **MCP servers** already in the list (by address) stay as they are.
+- **Memory** is added to yours: a fact you have already is not added twice, and when memory is
+  full the rest is left out and counted.
 - **Settings** and **model choices** are the backup's.
 
 Each part is all or nothing: one that cannot be written (the browser's storage is full) is
@@ -474,7 +527,8 @@ without a reload:
 - **Settings** (the consent mode, the models of the roles, pictures, skills on or off, the
   language, ...): a change in one tab applies in the others, and a tab never writes its older copy
   over it later.
-- **Files, your skills, your MCP servers** follow. A server removed in one tab is disconnected in
+- **Files, your skills, your MCP servers, the memory** follow: a fact saved, changed or deleted in
+  one tab is in the other's Settings, and in its next answer. A server removed in one tab is disconnected in
   the others; its headers stay in the encrypted vault and nowhere else.
 - **"Delete everything" or "Restore from a backup"** in one tab: the other tabs start again at
   once (and say why), so none of them writes back what was deleted or replaced.

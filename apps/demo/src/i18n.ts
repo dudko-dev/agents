@@ -60,6 +60,11 @@ export const ES_LABELS: AgentLabels = {
   notebookForget: 'Olvidar',
   notebookRevision: (n) => `revisión ${n}`,
   notebookFrom: 'fuentes:',
+  memorySaved: 'Recordado',
+  memoryUpdated: 'Memoria actualizada',
+  memoryForgotten: 'Olvidado',
+  memoryUndo: 'Deshacer',
+  memoryUndone: 'Deshecho',
 
   placeholder: 'Pida algo al agente…  ( / para comandos, Ctrl+V para pegar una imagen )',
   listening: 'Escuchando…',
@@ -558,6 +563,11 @@ export const DE_LABELS: AgentLabels = {
   notebookForget: 'Vergessen',
   notebookRevision: (n) => `Version ${n}`,
   notebookFrom: 'Quellen:',
+  memorySaved: 'Gemerkt',
+  memoryUpdated: 'Gedächtnis aktualisiert',
+  memoryForgotten: 'Vergessen',
+  memoryUndo: 'Rückgängig',
+  memoryUndone: 'Rückgängig gemacht',
 
   placeholder:
     'Geben Sie dem Agenten eine Aufgabe…  ( / für Befehle, Strg+V zum Einfügen eines Bildes )',

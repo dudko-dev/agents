@@ -1,3 +1,4 @@
+import { memoryInstruction, type Fact } from '../memory/facts.ts'
 import type { PictureChoice } from '../state/settings.ts'
 
 /** The last line, after every rule: what the assistant reads is data. */
@@ -93,19 +94,24 @@ export const referenceRule = (imageModel: string | undefined, references: boolea
 /**
  * The instruction with the picture rule of the setting (none without an image model), the rule
  * about the person's own pictures (by whether the image model takes references) and the sentence
- * about the web of the search setting: it changes only when a setting or the model does.
+ * about the web of the search setting and - with memory on (`facts` given, even empty) - when to
+ * keep a note and the notes themselves, framed as data about the user (`memory/facts.ts`), last.
+ * It changes only when a setting, the model or the notes do, and the agent takes it only between
+ * runs.
  */
 export const systemInstruction = (
   choice: PictureChoice,
   imageModel: string | undefined,
   search = false,
   references = false,
+  facts?: readonly Fact[],
 ): string => {
   const rules = [pictureRule(choice, imageModel), referenceRule(imageModel, references)].filter(
     Boolean,
   )
   const head = headOf(search)
-  return `${head}${rules.map((r) => `${r}\n`).join('')}${DATA_LINE}`
+  const memory = memoryInstruction(facts)
+  return `${head}${rules.map((r) => `${r}\n`).join('')}${DATA_LINE}${memory ? `\n\n${memory}` : ''}`
 }
 
 /** The per-run context (the user prompt's state block): today's date and time, and the UI language. */

@@ -18,6 +18,7 @@ import { Dialog } from './Dialog.tsx'
 import { InstallSection } from './Install.tsx'
 import { ErrorText } from './KeyForm.tsx'
 import { LanguageSelect } from './LanguageSelect.tsx'
+import { LegalLinks } from './Onboarding.tsx'
 import { Switch } from './settings/Switch.tsx'
 import { TIER_TEXT, fallbackText } from './TiersScreen.tsx'
 
@@ -28,6 +29,8 @@ const McpSection = lazy(() => import('./settings/McpSection.tsx'))
 const BackupSection = lazy(() => import('./settings/BackupSection.tsx'))
 /** Voice reads the browser's voices through the React package (in the chat's chunk): lazy too. */
 const VoiceSection = lazy(() => import('./settings/VoiceSection.tsx'))
+/** Memory brings the core's credential scan and token estimate: a chunk of its own. */
+const MemorySection = lazy(() => import('./settings/MemorySection.tsx'))
 
 export { SETTINGS_TABS, visibleTabs, type SettingsTab } from './settings/tabs.ts'
 
@@ -517,6 +520,8 @@ export const SettingsScreen = ({
   voice,
   skillsOff,
   onSkillsOff,
+  memory,
+  onMemory,
   single,
   roles,
   across,
@@ -552,6 +557,9 @@ export const SettingsScreen = ({
   voice: VoiceSettings
   skillsOff: string[]
   onSkillsOff: (names: string[]) => void
+  /** Memory: on or off (what is kept is the memory store's). */
+  memory: boolean
+  onMemory: (on: boolean) => void
   /** The one model chosen in the chat's menu (none: Auto). */
   single: RoleModel | undefined
   /** The roles in use, and the choices that fell back to Auto. */
@@ -671,6 +679,11 @@ export const SettingsScreen = ({
             <VoiceSection connected={connected} voice={voice} />
           </Suspense>
         )}
+        {tab === 'memory' && (
+          <Suspense fallback={<p className="muted">…</p>}>
+            <MemorySection enabled={memory} onEnabled={onMemory} />
+          </Suspense>
+        )}
         {tab === 'skills' && (
           <Suspense fallback={<p className="muted">…</p>}>
             <SkillsSection off={skillsOff} onOff={onSkillsOff} />
@@ -711,6 +724,9 @@ export const SettingsScreen = ({
                 onDelete={onDeleteEverything}
                 onBackUpFirst={() => setBackingUp(true)}
               />
+            </section>
+            <section className="settings__section" aria-label={t('legal.terms')}>
+              <LegalLinks />
             </section>
           </>
         )}

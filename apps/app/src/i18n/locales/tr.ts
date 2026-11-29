@@ -244,6 +244,9 @@ const tr: Catalog = {
     'Anahtarlarınızı, sohbetlerinizi, model listelerinizi ve ayarlarınızı bu tarayıcıdan, uygulamanın çevrimdışı kopyasıyla birlikte kaldırır. Sağlayıcılar bunlardan hiçbirini saklamaz.',
   'set.deleteAllConfirm':
     'Anahtarlarınız, sohbetleriniz, model listeleriniz ve ayarlarınız bu cihazdan silinsin mi? Bu işlem geri alınamaz.',
+  'legal.note': 'Ücretsiz ve açık kaynak, olduğu gibi ve hiçbir garanti olmadan sunulur.',
+  'legal.terms': 'Kullanım koşulları',
+  'legal.support': 'Projeye destek',
   'set.deleteAllGo': 'Her şeyi sil',
   'bk.backUpFirst': 'Önce yedekle',
   'bk.title': 'Yedek',
@@ -289,6 +292,7 @@ const tr: Catalog = {
   'bk.part.models': 'Seçilen modeller: {count}',
   'bk.part.skills': 'Beceriler: {count}',
   'bk.part.mcp': 'MCP sunucuları: {count}',
+  'bk.part.memory': 'Bellek: {count}',
   'bk.part.bad': 'Bu bölüm denetimlerden geçemedi ve dışarıda bırakıldı.',
   'bk.replaceSkills': 'Aynı adlı becerilerimi değiştir: {names}',
   'bk.merge':
@@ -315,6 +319,8 @@ const tr: Catalog = {
   'bk.res.skills':
     'Beceriler: eklenen {added}, değiştirilen {replaced}, korunan sizinkiler {kept}.',
   'bk.res.mcp': 'MCP sunucuları: eklenen {added}, zaten olan {kept}.',
+  'bk.res.memory': 'Bellek: {added} eklendi, {kept} zaten buradaydı.',
+  'bk.res.memoryFull': 'Bellek dolu: {count} dışarıda kaldı.',
   'bk.res.models': 'Seçilen modeller: geri yüklendi.',
   'bk.res.settings': 'Ayarlar: geri yüklendi.',
   'bk.res.keys':
@@ -329,6 +335,36 @@ const tr: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'Uygulama ve veriler',
   'common.cancel': 'İptal',
+  'mem.title': 'Bellek',
+  'mem.lead':
+    'Asistanın her yeni sohbette senin hakkında hatırladıkları: adın, şehrin, cevapları nasıl sevdiğin. Bir şeyi hatırlamasını istediğinde ya da ona sonra işe yarayacak bir şey söylediğinde bir bilgi kaydeder ve her kaydı sohbette Geri al düğmesiyle gösterir. Bu cihazda saklanır ve yanıt veren modele her istekle birlikte gönderilir.',
+  'mem.on': 'Benimle ilgili şeyleri hatırla',
+  'mem.off':
+    'Kapalı: asistan burada hiçbir şeyi görmez ve kaydetmez. Saklananlar sen silene kadar kalır.',
+  'mem.addLabel': 'Kendinle ilgili bir bilgi ekle',
+  'mem.add': 'Ekle',
+  'mem.addHint':
+    'Kısa tek bir bilgi, örneğin "Metrik birimler kullanıyorum". En fazla {max} karakter.',
+  'mem.count': 'Saklanan: {count} / {max}',
+  'mem.none': 'Henüz hatırlanan bir şey yok.',
+  'mem.byYou': 'Sen ekledin · {date}',
+  'mem.byAssistant': 'Asistan kaydetti · {date}',
+  'mem.edit': 'Düzenle',
+  'mem.editLabel': 'Bilgi',
+  'mem.save': 'Kaydet',
+  'mem.forgetAll': 'Her şeyi unut',
+  'mem.forgetAllConfirm':
+    'Asistanın senin hakkında hatırladığı her şey unutulsun mu? Bu geri alınamaz.',
+  'mem.data':
+    'Bellek, sohbetlerin gibi veri olarak yedeğin bir parçasıdır: parola cümlesiyle korunmaz. "Bu cihazdaki her şeyi sil" onu da siler.',
+  'mem.err.empty': 'Önce bilgiyi yaz.',
+  'mem.err.long': 'Bir bilgi en fazla {max} karakter olabilir. Daha kısalarına böl.',
+  'mem.err.secret': 'Bu bir parola ya da anahtara benziyor. Bellek bunları asla saklamaz.',
+  'mem.err.card': 'Bu bir kart numarasına benziyor. Bellek bunu asla saklamaz.',
+  'mem.err.duplicate': 'Bu zaten hatırlanıyor.',
+  'mem.err.full': 'Bellek dolu. Yer açmak için bir bilgiyi sil.',
+  'mem.err.missing': 'Bu bilgi artık bellekte değil.',
+  'mem.err.failed': 'Kaydedilemedi. Yeniden dene.',
   'sk.title': 'Beceriler',
   'sk.lead':
     'Beceri, bir görev türü için bir talimat kümesidir. Asistan her becerinin açıklamasını görür ve gerisini yalnızca bir görev gerektirdiğinde okur.',
@@ -560,6 +596,11 @@ const tr: Catalog = {
   'awr.filesEmpty': 'Henüz dosya yok. Eklediğiniz ve asistanın yazdığı dosyalar burada görünür.',
   'awr.download': 'İndir',
   'awr.delete': 'Sil',
+  'awr.memorySaved': 'Hatırlandı',
+  'awr.memoryUpdated': 'Bellek güncellendi',
+  'awr.memoryForgotten': 'Unutuldu',
+  'awr.memoryUndo': 'Geri al',
+  'awr.memoryUndone': 'Geri alındı',
   'awr.preview': 'Önizleme',
   'awr.remove': '{name} dosyasını kaldır',
   'awr.noAttachmentsWhileBusy':

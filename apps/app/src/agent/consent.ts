@@ -11,6 +11,13 @@ import type { ToolPermission } from '@dudko.dev/agent-web'
  *   browser. When what they would write is already there, they ask as `fs_write` of that path
  *   does (`replaceConsent`): a rule here never lets a file be replaced silently.
  *
+ * And the memory of the person (the owner's choice, 2026-11-29: "it is local"):
+ *
+ * - `remember_fact`, `forget_fact`: a short fact about the person in the app's own store on this
+ *   device, nothing sent anywhere. Every change goes through `checkFact` (no credential, no card
+ *   number, the caps) and is a card in the answer with Undo - the person sees it and takes it
+ *   back there, instead of a question before it. Memory off = no tools at all.
+ *
  * Nothing else belongs here: `run_js`, `fs_write`, `fs_delete` and every MCP tool go by the mode
  * (`ask-writes` asks). Exact names only - a glob could match a tool of a server added later.
  * `tests/consent.test.ts` pins the list.
@@ -19,6 +26,8 @@ export const CONSENT_RULES: Readonly<Record<string, ToolPermission>> = Object.fr
   generate_image: 'allow',
   pdf_to_markdown: 'allow',
   vectorize_image: 'allow',
+  remember_fact: 'allow',
+  forget_fact: 'allow',
 })
 
 /** The tool a replaced file is asked as: the consent card shows the path. */

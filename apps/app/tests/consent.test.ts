@@ -45,11 +45,13 @@ describe('consent: what runs without a card, and what still asks', () => {
     ])
       assert.equal(decide(name), 'ask', name)
   })
-  test('the rules are exactly these three names: allow only, no glob, nothing else', () => {
+  test('the rules are exactly these five names: allow only, no glob, nothing else', () => {
     assert.deepEqual(CONSENT_RULES, {
       generate_image: 'allow',
       pdf_to_markdown: 'allow',
       vectorize_image: 'allow',
+      remember_fact: 'allow',
+      forget_fact: 'allow',
     })
     for (const name of Object.keys(CONSENT_RULES)) assert.equal(name.includes('*'), false)
     assert.ok(Object.isFrozen(CONSENT_RULES))

@@ -530,7 +530,15 @@ test('every screen fits 320 px with no sideways scroll', async ({ page }) => {
   await page.getByRole('button', { name: 'Settings' }).click()
   expect(await sidewaysScroll(page)).toBe(0)
   // Every section of Settings, and each of its controls tall enough to touch.
-  for (const tab of ['Models', 'Images', 'Skills', 'MCP servers', 'App and data', 'Providers']) {
+  for (const tab of [
+    'Models',
+    'Images',
+    'Memory',
+    'Skills',
+    'MCP servers',
+    'App and data',
+    'Providers',
+  ]) {
     await page.getByRole('tab', { name: tab }).click()
     await expect(page.getByRole('tabpanel').locator('h2').first()).toBeVisible()
     expect(await sidewaysScroll(page), tab).toBe(0)
