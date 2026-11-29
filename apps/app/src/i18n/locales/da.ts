@@ -763,6 +763,7 @@ const da: Catalog = {
   'awr.imageZoom': 'Fuld størrelse',
   'awr.imageCount': '{index} af {total}',
   'awr.filesWritten': 'Filer skrevet i dette svar: {count}',
+  'awr.filesNamed': 'Filer i dette svar: {count}',
   'awr.filesCount': 'Filer: {count}',
   'awr.showInFiles': 'Vis i Filer',
   'awr.kind.image': 'Billede',
@@ -792,6 +793,7 @@ const da: Catalog = {
   'awr.dictate': 'Diktér',
   'awr.dictateTitle': 'Diktering: tal, og ret ordene, før du sender',
   'awr.stopDictation': 'Stop diktering',
+  'awr.micListening': 'Lytter — tryk for at afslutte',
   'awr.listening': 'Lytter … tryk på mikrofonen igen for at afslutte',
   'awr.transcribing': 'Transskriberer …',
   'awr.micDenied':

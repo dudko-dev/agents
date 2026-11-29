@@ -128,6 +128,12 @@ export interface AgentChatProps {
    */
   showFileChips?: boolean
   /**
+   * The workspace files a finished answer names in its text without having written them (a path
+   * in an inline code span or a Markdown link that is a file of `files`), as chips under it -
+   * "2 files in this answer"; a picture opens in the image viewer (default true).
+   */
+  showNamedFiles?: MessageListProps['showNamedFiles']
+  /**
    * How an `.html` file is previewed: sandboxed, no network, scripts off by default;
    * `{ scripts: true }` lets its inline scripts run; `false` shows HTML as source only.
    */
@@ -368,6 +374,7 @@ const AgentChatInner = ({
   showSubagents = true,
   showMedia = true,
   showFileChips = true,
+  showNamedFiles = true,
   htmlPreview,
   stoppableSubagents = true,
   showTotalUsage = true,
@@ -740,6 +747,7 @@ const AgentChatInner = ({
             showSubagents={showSubagents}
             showMedia={showMedia}
             showFileChips={showFileChips}
+            showNamedFiles={showNamedFiles}
             files={files}
             htmlPreview={htmlPreview}
             onShowFiles={files ? showFiles : undefined}

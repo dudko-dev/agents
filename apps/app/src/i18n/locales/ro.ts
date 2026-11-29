@@ -790,6 +790,7 @@ const ro: Catalog = {
   'awr.imageZoom': 'Mărime completă',
   'awr.imageCount': '{index} din {total}',
   'awr.filesWritten': 'Fișiere scrise în acest răspuns: {count}',
+  'awr.filesNamed': 'Fișiere în acest răspuns: {count}',
   'awr.filesCount': 'Fișiere: {count}',
   'awr.showInFiles': 'Afișați în Fișiere',
   'awr.kind.image': 'Imagine',
@@ -821,6 +822,7 @@ const ro: Catalog = {
   'awr.dictate': 'Dictează',
   'awr.dictateTitle': 'Dictare: vorbiți, apoi editați cuvintele înainte de trimitere',
   'awr.stopDictation': 'Oprește dictarea',
+  'awr.micListening': 'Ascult — atingeți ca să terminați',
   'awr.listening': 'Ascult… atingeți din nou microfonul ca să terminați',
   'awr.transcribing': 'Se transcrie…',
   'awr.micDenied':

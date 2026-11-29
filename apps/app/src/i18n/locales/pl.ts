@@ -800,6 +800,7 @@ const pl: Catalog = {
   'awr.imageZoom': 'Pełny rozmiar',
   'awr.imageCount': '{index} z {total}',
   'awr.filesWritten': 'Pliki zapisane w tej odpowiedzi: {count}',
+  'awr.filesNamed': 'Pliki w tej odpowiedzi: {count}',
   'awr.filesCount': 'Pliki: {count}',
   'awr.showInFiles': 'Pokaż w plikach',
   'awr.kind.image': 'Obraz',
@@ -829,6 +830,7 @@ const pl: Catalog = {
   'awr.dictate': 'Dyktuj',
   'awr.dictateTitle': 'Dyktowanie: mów, potem popraw słowa przed wysłaniem',
   'awr.stopDictation': 'Zatrzymaj dyktowanie',
+  'awr.micListening': 'Słucham — dotknij, aby zakończyć',
   'awr.listening': 'Słucham… dotknij mikrofonu ponownie, aby zakończyć',
   'awr.transcribing': 'Przepisuję…',
   'awr.micDenied':

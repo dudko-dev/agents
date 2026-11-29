@@ -779,6 +779,7 @@ const hr: Catalog = {
   'awr.imageZoom': 'Puna veličina',
   'awr.imageCount': '{index} od {total}',
   'awr.filesWritten': 'Datoteke zapisane u ovom odgovoru: {count}',
+  'awr.filesNamed': 'Datoteke u ovom odgovoru: {count}',
   'awr.filesCount': 'Datoteke: {count}',
   'awr.showInFiles': 'Prikaži u datotekama',
   'awr.kind.image': 'Slika',
@@ -808,6 +809,7 @@ const hr: Catalog = {
   'awr.dictate': 'Diktiraj',
   'awr.dictateTitle': 'Diktiranje: govorite, zatim uredite riječi prije slanja',
   'awr.stopDictation': 'Zaustavi diktiranje',
+  'awr.micListening': 'Slušam — dodirnite za kraj',
   'awr.listening': 'Slušam… ponovno dodirnite mikrofon za kraj',
   'awr.transcribing': 'Prepisujem…',
   'awr.micDenied':

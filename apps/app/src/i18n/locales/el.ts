@@ -788,6 +788,7 @@ const el: Catalog = {
   'awr.imageZoom': 'Πλήρες μέγεθος',
   'awr.imageCount': '{index} από {total}',
   'awr.filesWritten': 'Αρχεία που γράφτηκαν σε αυτή την απάντηση: {count}',
+  'awr.filesNamed': 'Αρχεία σε αυτή την απάντηση: {count}',
   'awr.filesCount': 'Αρχεία: {count}',
   'awr.showInFiles': 'Εμφάνιση στα Αρχεία',
   'awr.kind.image': 'Εικόνα',
@@ -820,6 +821,7 @@ const el: Catalog = {
   'awr.dictate': 'Υπαγόρευση',
   'awr.dictateTitle': 'Υπαγόρευση: μιλήστε και μετά διορθώστε τις λέξεις πριν τις στείλετε',
   'awr.stopDictation': 'Διακοπή υπαγόρευσης',
+  'awr.micListening': 'Ακούω — πατήστε για να τελειώσετε',
   'awr.listening': 'Ακούω… πατήστε ξανά το μικρόφωνο για να τελειώσετε',
   'awr.transcribing': 'Μεταγραφή…',
   'awr.micDenied':

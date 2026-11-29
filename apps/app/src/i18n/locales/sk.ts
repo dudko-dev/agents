@@ -793,6 +793,7 @@ const sk: Catalog = {
   'awr.imageZoom': 'Plná veľkosť',
   'awr.imageCount': '{index} z {total}',
   'awr.filesWritten': 'Súbory zapísané v tejto odpovedi: {count}',
+  'awr.filesNamed': 'Súbory v tejto odpovedi: {count}',
   'awr.filesCount': 'Súbory: {count}',
   'awr.showInFiles': 'Zobraziť v súboroch',
   'awr.kind.image': 'Obrázok',
@@ -822,6 +823,7 @@ const sk: Catalog = {
   'awr.dictate': 'Diktovať',
   'awr.dictateTitle': 'Diktovanie: hovorte, potom slová pred odoslaním upravte',
   'awr.stopDictation': 'Ukončiť diktovanie',
+  'awr.micListening': 'Počúvam — ťuknutím ukončíte',
   'awr.listening': 'Počúvam… dokončite ďalším ťuknutím na mikrofón',
   'awr.transcribing': 'Prepisujem…',
   'awr.micDenied':

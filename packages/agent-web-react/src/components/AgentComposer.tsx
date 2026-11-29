@@ -484,6 +484,17 @@ export const AgentComposer = ({
     onFinal: (heard) => setText((t) => (t.trim() ? `${t.trimEnd()} ${heard}` : heard)),
   })
   const showMic = speech !== false && stt.supported
+  // Listening, and not finishing yet (`stop` keeps `listening` until the recognizer ends).
+  const micOn = stt.listening && !stt.finishing
+  // How long the mic has listened: beside the button, as the voice message's strip shows it.
+  const [dictationMs, setDictationMs] = useState(0)
+  useEffect(() => {
+    if (!stt.listening) return setDictationMs(0)
+    const t0 = Date.now()
+    setDictationMs(0)
+    const id = setInterval(() => setDictationMs(Date.now() - t0), 500)
+    return () => clearInterval(id)
+  }, [stt.listening])
 
   // ── voice message ───────────────────────────────────────────────────────────
   const recorder = useAudioRecorder({
@@ -1276,17 +1287,33 @@ export const AgentComposer = ({
           aria-label={L.message}
         />
         {showMic && (
-          <button
-            type="button"
-            className={`awr-iconbtn awr-mic${stt.listening ? ' is-on' : ''}${stt.finishing ? ' is-busy' : ''}`}
-            aria-label={stt.listening ? L.stopDictation : L.dictate}
-            aria-pressed={stt.listening}
-            title={stt.listening ? L.stopDictation : L.dictateTitle}
-            onClick={stt.toggle}
-            disabled={disabled || recordingOn || stt.finishing}
-          >
-            {stt.finishing ? <SpinnerIcon size={18} /> : <MicIcon size={18} />}
-          </button>
+          <span className={`awr-micbox${micOn ? ' is-on' : ''}${stt.finishing ? ' is-busy' : ''}`}>
+            {micOn && (
+              // The screen reader hears the button's name; the clock is for the eye.
+              <span className="awr-mic__time" aria-hidden="true">
+                {formatClock(dictationMs)}
+              </span>
+            )}
+            <button
+              type="button"
+              className={`awr-iconbtn awr-mic${micOn ? ' is-on' : ''}${stt.finishing ? ' is-busy' : ''}`}
+              aria-label={stt.finishing ? L.transcribing : micOn ? L.micListening : L.dictate}
+              aria-pressed={micOn}
+              aria-busy={stt.finishing || undefined}
+              title={micOn ? L.stopDictation : stt.finishing ? L.transcribing : L.dictateTitle}
+              onClick={stt.toggle}
+              disabled={disabled || recordingOn || stt.finishing}
+            >
+              {/* Listening, a tap stops it: the stop square, as on the recorder of a phone. */}
+              {stt.finishing ? (
+                <SpinnerIcon size={18} />
+              ) : micOn ? (
+                <StopIcon size={16} />
+              ) : (
+                <MicIcon size={18} />
+              )}
+            </button>
+          </span>
         )}
       </div>
       {stt.listening && stt.interim && <div className="awr-composer2__interim">{stt.interim}</div>}

@@ -771,6 +771,7 @@ const sq: Catalog = {
   'awr.imageZoom': 'Madhësia e plotë',
   'awr.imageCount': '{index} nga {total}',
   'awr.filesWritten': 'Skedarë të shkruar në këtë përgjigje: {count}',
+  'awr.filesNamed': 'Skedarë në këtë përgjigje: {count}',
   'awr.filesCount': 'Skedarë: {count}',
   'awr.showInFiles': 'Shfaq te Skedarët',
   'awr.kind.image': 'Figurë',
@@ -800,6 +801,7 @@ const sq: Catalog = {
   'awr.dictate': 'Dikto',
   'awr.dictateTitle': 'Diktim: flisni, pastaj ndreqni fjalët para dërgimit',
   'awr.stopDictation': 'Ndalo diktimin',
+  'awr.micListening': 'Po dëgjoj — prekni për të mbaruar',
   'awr.listening': 'Po dëgjoj… prekni sërish mikrofonin për të mbaruar',
   'awr.transcribing': 'Po transkriptohet…',
   'awr.micDenied':

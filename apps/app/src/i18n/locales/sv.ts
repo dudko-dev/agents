@@ -770,6 +770,7 @@ const sv: Catalog = {
   'awr.imageZoom': 'Full storlek',
   'awr.imageCount': '{index} av {total}',
   'awr.filesWritten': 'Filer skrivna i det här svaret: {count}',
+  'awr.filesNamed': 'Filer i det här svaret: {count}',
   'awr.filesCount': 'Filer: {count}',
   'awr.showInFiles': 'Visa i Filer',
   'awr.kind.image': 'Bild',
@@ -800,6 +801,7 @@ const sv: Catalog = {
   'awr.dictate': 'Diktera',
   'awr.dictateTitle': 'Diktering: prata och redigera sedan orden innan du skickar',
   'awr.stopDictation': 'Stoppa dikteringen',
+  'awr.micListening': 'Lyssnar — tryck för att avsluta',
   'awr.listening': 'Lyssnar … tryck på mikrofonen igen för att avsluta',
   'awr.transcribing': 'Transkriberar …',
   'awr.micDenied':

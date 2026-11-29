@@ -791,6 +791,7 @@ const qu: Catalog = {
   'awr.imageZoom': "Hunt'asqa sayay",
   'awr.imageCount': '{index} / {total}',
   'awr.filesWritten': 'Kay kutichiypi qillqasqa archivokuna: {count}',
+  'awr.filesNamed': 'Kay kutichiypi archivokuna: {count}',
   'awr.filesCount': 'Archivokuna: {count}',
   'awr.showInFiles': 'Archivokunapi rikuchiy',
   'awr.kind.image': 'Rikch’ay',
@@ -822,6 +823,7 @@ const qu: Catalog = {
   'awr.dictateTitle':
     'Rimaspa qillqay: rimay, chaymanta kachanaykipaq ñawpaqta simikunata allichay',
   'awr.stopDictation': 'Rimaspa qillqayta sayachiy',
+  'awr.micListening': 'Uyarichkani — tukunaykipaq ñit’iy',
   'awr.listening': 'Uyarichkani… tukunaykipaq micrófonota yapamanta ñit’iy',
   'awr.transcribing': 'Qillqaman tikrachkan…',
   'awr.micDenied':

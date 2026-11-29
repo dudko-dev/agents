@@ -26,7 +26,7 @@ import { useReadAloud, type UseReadAloudReturn } from '../hooks/use-read-aloud.j
 import { speakableText, type SpeakText } from '../voice/speak.js'
 import { attachmentsText } from '../chat-history.js'
 import { formatClock } from '../composer.js'
-import { FileChips, type FileChipsProps } from './FileChips.js'
+import { FileChips, NamedFileChips, type FileChipsProps } from './FileChips.js'
 import { ImageThumb, ImageViewerProvider, type RenderImageViewer } from './ImageViewer.js'
 import { GeneratedMedia, TranscriptBlock, mediaFamilyOf, useFileUrl } from './Media.js'
 import { StepList, type RenderToolCall } from './StepList.js'
@@ -83,6 +83,14 @@ export interface MessageListProps {
    * an `.html` file in a sandboxed frame) and download (default true). Needs `files`.
    */
   showFileChips?: boolean
+  /**
+   * The workspace files a finished answer NAMES without having written them - a path in an
+   * inline code span or a Markdown link (`pathsNamedIn`): an attachment, a picture of an earlier
+   * turn, a file a search found - as chips under it, after the written ones ("2 files in this
+   * answer"): only a path that is a file of `files` now, in the order named, at most 12; a
+   * picture opens in the image viewer (default true). Needs `files`.
+   */
+  showNamedFiles?: boolean
   /** The workspace generated and written files are read from (the core's `VirtualFileSystem`). */
   files?: VirtualFileSystem
   /** How an `.html` file is previewed (see `FileChips`); `false` shows HTML as source only. */
@@ -315,6 +323,7 @@ export const MessageList = ({
   showSubagents = true,
   showMedia = true,
   showFileChips = true,
+  showNamedFiles = true,
   files,
   htmlPreview,
   onShowFiles,
@@ -503,6 +512,22 @@ export const MessageList = ({
                     files={files}
                     htmlPreview={htmlPreview}
                     onShowFiles={onShowFiles}
+                    renderFile={
+                      renderFile ? (f, fallback) => renderFile(f, m, fallback) : undefined
+                    }
+                    renderFileContent={renderFileContent}
+                    labels={labels}
+                  />
+                ) : null}
+                {showNamedFiles && files && m.role === 'assistant' && !m.pending && m.content ? (
+                  <NamedFileChips
+                    text={m.content}
+                    files={files}
+                    exclude={[
+                      ...(m.writtenFiles ?? []).map((f) => f.path),
+                      ...(showMedia ? (m.media ?? []).map((x) => x.path) : []),
+                    ]}
+                    htmlPreview={htmlPreview}
                     renderFile={
                       renderFile ? (f, fallback) => renderFile(f, m, fallback) : undefined
                     }

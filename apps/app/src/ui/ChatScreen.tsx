@@ -655,6 +655,9 @@ export const ChatScreen = ({
       components={{ FilesPanel: WorkspacePanel }}
       // An HTML file is drawn in the React package's sandboxed frame, scripts off (`HTML_PREVIEW`).
       htmlPreview={HTML_PREVIEW}
+      // The workspace files an answer names (an attachment, a picture of an earlier turn, what
+      // `search_files` found) as chips under it, like the ones it wrote.
+      showNamedFiles
       // Markdown as the answers are drawn; an SVG as a picture (an <img>: nothing in it runs).
       renderFileContent={(file, text) =>
         isMarkdown(file.path) ? (

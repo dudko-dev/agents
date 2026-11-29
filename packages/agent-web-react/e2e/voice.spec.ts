@@ -238,3 +238,116 @@ test("Listen reads an answer in ITS language (a Russian answer in an English int
   for (const s of said) expect(s.lang.toLowerCase().startsWith('ru'), s.lang).toBe(true)
   await answer.getByRole('button', { name: 'Stop reading' }).click()
 })
+
+/**
+ * A `SpeechRecognition` of the test's own (headless Chromium's would send the voice to
+ * Google): it starts at once, and after `stop()` it waits for `__endDictation(text)` - the words
+ * come and it ends - so the finishing state can be looked at.
+ */
+const fakeRecognition = (page: Page) =>
+  page.addInitScript(() => {
+    const w = window as unknown as Record<string, unknown>
+    let current: Record<string, unknown> | undefined
+    class FakeRecognition {
+      lang = ''
+      continuous = false
+      interimResults = false
+      onresult: ((ev: unknown) => void) | null = null
+      onerror: ((ev: unknown) => void) | null = null
+      onend: (() => void) | null = null
+      start() {
+        current = this as unknown as Record<string, unknown>
+        w.__dictation = 'listening'
+      }
+      stop() {
+        w.__dictation = 'stopping'
+      }
+      abort() {
+        w.__dictation = 'aborted'
+        this.onend?.()
+      }
+    }
+    // Chromium has both names now; the hook takes the unprefixed one first.
+    w.SpeechRecognition = FakeRecognition
+    w.webkitSpeechRecognition = FakeRecognition
+    w.__endDictation = (text: string) => {
+      const rec = current as unknown as FakeRecognition | undefined
+      if (!rec) return
+      current = undefined
+      rec.onresult?.({ resultIndex: 0, results: [{ isFinal: true, 0: { transcript: text } }] })
+      rec.onend?.()
+      w.__dictation = 'ended'
+    }
+  })
+
+test('dictation: the mic is unmistakable while it listens - filled, a stop square, the time running - and a tap finishes it', async ({
+  page,
+}) => {
+  await fakeRecognition(page)
+  await mockGemini(page, () => ({ text: 'ok' }))
+  await openWithKey(page)
+  const mic = page.locator('.awr-mic')
+  await expect(mic).toHaveAttribute('aria-pressed', 'false')
+  await expect(mic).toHaveAccessibleName('Dictate (speech to text)')
+  const idle = await mic.evaluate((el) => getComputedStyle(el).backgroundColor)
+
+  await mic.click()
+  await expect(mic).toHaveClass(/\bis-on\b/)
+  await expect(mic).toHaveAttribute('aria-pressed', 'true')
+  await expect(mic).toHaveAccessibleName('Listening — tap to finish')
+  await expect(mic).toHaveAttribute('title', 'Stop dictation')
+  // A solid fill, not the idle button's - and it stays so under the pointer (a phone's tap
+  // leaves the button hovered; the shared hover rule used to paint it back).
+  await mic.hover()
+  const on = await mic.evaluate((el) => {
+    const s = getComputedStyle(el)
+    return { bg: s.backgroundColor, ring: getComputedStyle(el, '::after').animationName }
+  })
+  expect(on.bg).not.toBe(idle)
+  // The danger colour itself (the time beside it is written in it), not a hover's grey.
+  const danger = await page.locator('.awr-mic__time').evaluate((el) => getComputedStyle(el).color)
+  expect(on.bg).toBe(danger)
+  expect(on.ring).toBe('awr-mic-ring')
+  await expect(mic.locator('rect')).toHaveCount(1) // the stop square
+  // The time beside it runs.
+  const time = page.locator('.awr-mic__time')
+  await expect(time).toHaveText('0:00')
+  await expect(time).toHaveText('0:01', { timeout: 3000 })
+  await expect(time).toHaveText('0:02', { timeout: 3000 })
+
+  // The tap: finishing - calm, a spinner, no ring, no time - then the words, and idle again.
+  await mic.click()
+  await expect
+    .poll(() => page.evaluate(() => (window as never as Record<string, string>).__dictation))
+    .toBe('stopping')
+  await expect(mic).toHaveClass(/\bis-busy\b/)
+  await expect(mic).not.toHaveClass(/\bis-on\b/)
+  await expect(mic).toHaveAttribute('aria-pressed', 'false')
+  await expect(mic).toHaveAttribute('aria-busy', 'true')
+  await expect(mic).toHaveAccessibleName('Transcribing…')
+  await expect(time).toHaveCount(0)
+  expect(await mic.evaluate((el) => getComputedStyle(el, '::after').content)).toBe('none')
+  await page.evaluate(() =>
+    (window as never as { __endDictation: (t: string) => void }).__endDictation('Book a table'),
+  )
+  await expect(page.getByRole('textbox', { name: 'Message' })).toHaveValue('Book a table')
+  await expect(mic).not.toHaveClass(/\bis-(on|busy)\b/)
+  await expect(mic).toHaveAccessibleName('Dictate (speech to text)')
+})
+
+test.describe('dictation with reduced motion', () => {
+  test.use({ reducedMotion: 'reduce' })
+  test('the listening ring stands still', async ({ page }) => {
+    await fakeRecognition(page)
+    await mockGemini(page, () => ({ text: 'ok' }))
+    await openWithKey(page)
+    const mic = page.locator('.awr-mic')
+    await mic.click()
+    await expect(mic).toHaveClass(/\bis-on\b/)
+    const ring = await mic.evaluate((el) => {
+      const s = getComputedStyle(el, '::after')
+      return { name: s.animationName, opacity: s.opacity, content: s.content }
+    })
+    expect(ring).toEqual({ name: 'none', opacity: '1', content: '""' })
+  })
+})

@@ -798,6 +798,7 @@ const ca: Catalog = {
   'awr.imageZoom': 'Mida completa',
   'awr.imageCount': '{index} de {total}',
   'awr.filesWritten': 'Fitxers escrits en aquesta resposta: {count}',
+  'awr.filesNamed': 'Fitxers en aquesta resposta: {count}',
   'awr.filesCount': 'Fitxers: {count}',
   'awr.showInFiles': 'Mostra a Fitxers',
   'awr.kind.image': 'Imatge',
@@ -829,6 +830,7 @@ const ca: Catalog = {
   'awr.dictate': 'Dicta',
   'awr.dictateTitle': 'Dictat: parleu i després editeu les paraules abans d’enviar',
   'awr.stopDictation': 'Atura el dictat',
+  'awr.micListening': 'Escoltant — toqueu per acabar',
   'awr.listening': 'Escoltant… toqueu el micròfon de nou per acabar',
   'awr.transcribing': 'Transcrivint…',
   'awr.micDenied':

@@ -783,6 +783,14 @@ pnpm nx typecheck app && pnpm nx format:check app
   "Delete everything" and a restore that nothing undoes, the notes at 1280 / 390 / 320 px;
   `TABS_RENDERS=<dir>` writes their renders). Not here: a chat RENAME (neither the app nor the
   React package has one - a chat's title is its first message).
+- **The files an answer names are files.** `ChatScreen` turns on the React package's
+  `showNamedFiles`: a path an answer names in inline code or a Markdown link (an attachment, a
+  picture made earlier, what `search_files` found) is a chip under it - only a file of the
+  workspace, at most 12, a picture in the viewer, Download -, under `awr.filesNamed`.
+  `e2e/named-files.spec.ts` (an attachment and a made picture named, a missing path with no chip,
+  the viewer, the download, a deletion afterwards; 320 / 390 / 1280 px without sideways scroll).
+  The listening mic's fill is `--awr-danger`, its icon `--awr-danger-fg` (`var(--c-bg)`: 8:1);
+  its name `awr.micListening`.
 - **A picture opens in the app.** The React package's image viewer (`imageViewer`, on by
   default): never a new window - in the installed app that is the browser. Its labels are
   `awr.image*` in every catalog; `e2e/viewer.spec.ts` (also under the site's CSP).

@@ -782,6 +782,7 @@ const nl: Catalog = {
   'awr.imageZoom': 'Volledige grootte',
   'awr.imageCount': '{index} van {total}',
   'awr.filesWritten': 'Bestanden geschreven in dit antwoord: {count}',
+  'awr.filesNamed': 'Bestanden in dit antwoord: {count}',
   'awr.filesCount': 'Bestanden: {count}',
   'awr.showInFiles': 'Tonen in Bestanden',
   'awr.kind.image': 'Afbeelding',
@@ -812,6 +813,7 @@ const nl: Catalog = {
   'awr.dictate': 'Dicteren',
   'awr.dictateTitle': 'Dicteren: spreek, bewerk daarna de woorden voor het versturen',
   'awr.stopDictation': 'Dicteren stoppen',
+  'awr.micListening': 'Luistert — tik om te stoppen',
   'awr.listening': 'Luistert… tik nog eens op de microfoon om te stoppen',
   'awr.transcribing': 'Bezig met uitschrijven…',
   'awr.micDenied':
