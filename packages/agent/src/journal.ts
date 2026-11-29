@@ -38,6 +38,7 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { createHash } from 'node:crypto'
 import type { LanguageModelMiddleware } from 'ai'
 import { runContext } from './context.ts'
+import { withoutGeneratedPictures } from './media-shared.ts'
 import type { ModelCallStage } from './shared-limits.ts'
 import type {
   AgentEvent,
@@ -886,7 +887,9 @@ const beginModelCall = (
   const n = scope.counts.get(base) ?? 0
   const position = `${base}${n}`
   const hash = journalHash({
-    prompt: params.prompt,
+    // A generate_image result is hashed without its output: the picture it may carry is in one
+    // request only, and a replayed call carries none (media-shared.ts).
+    prompt: withoutGeneratedPictures(params.prompt),
     tools: params.tools ?? null,
     toolChoice: params.toolChoice ?? null,
     responseFormat: params.responseFormat ?? null,

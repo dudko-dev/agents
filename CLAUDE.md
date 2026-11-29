@@ -21,7 +21,7 @@ private apps and private examples (with their shared package):
   picking each from all of them, helpers on other providers' models (`ask_model`), every call to
   its own provider with its own key; `run_js` and read-only SQLite (`run_sql`) for computing; a workspace of
   files in the browser (attachments, PDF → Markdown and raster → SVG in Web Workers, CSV / JSON
-  into SQL), images read by the chat model and made by an image model (`generate_image`); web search
+  into SQL), images read by the chat model and made by an image model (`generate_image`; the picture made shown to the chat model once - the cores' `media.viewGenerated`); web search
   (`web_search`, off until turned on) through a connected provider's own server-side search -
   Google's grounding, Anthropic, OpenAI, OpenRouter, Kimi, Qwen - with its own key; voice
   (Settings → Voice: dictation and voice messages through a connected provider's speech-to-text -

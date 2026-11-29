@@ -157,6 +157,21 @@ behind every decision.
   `tests/helpers/media-models.ts`). Security boundary: every guard has a test in
   `tests/media.test.ts` (the shared ones in the server package) and a mutation check. Tests run
   on mock models; never a real provider.
+  `media.viewGenerated` (the Node sibling's name and rules; on by default where the model reads
+  pictures): the picture generate_image made is shown to the executor's model ONCE, in the next
+  request, as an image part of that call's tool result - never in its output, an event, a
+  checkpoint or memory. The runner makes the run's `IGeneratedPictures` (`createGeneratedPictures`,
+  handed to tools as `ToolRunContext.pictures` and to the stages as `AgentContext.pictures` with
+  `readsImages` - the attachments' answer, `inputs.images` / `vision` included); the executor opens
+  it per step (native mode only, `viewsGeneratedPictures`: the adapter by `provider` first -
+  Chat Completions / OpenAI-compatible never -, then the setting, then `readsImages`); the tool
+  holds the picture (`pictureForView`: 1568 px / 3.75 MiB, else `fitReference`'s copy, else
+  `pictureNote`; 4 a step, checked again after the await); `runToolLoop`'s `pictures` -
+  `hideShownPictures` before the stale-result clearer, `showWaitingPictures` after it. The shared
+  rules are tested in the server's `tests/media-view.test.ts`; `tests/media-view.test.ts` here
+  drives the loop; `apps/app/e2e/pictures.spec.ts` reads the Gemini request. Docs: README,
+  `docs/capabilities.md` ("The model sees the picture it made"), `docs/security.md`,
+  `docs/design.md`.
 - `src/learning.ts` — `config.learning`: `save_skill` / `forget_skill` write the agent's own lessons
   as skills (`origin.kind: 'learned'`); `MemorySkillStore` / `VfsSkillStore`; secret scan, caps, host
   skills never overwritten. Knowledge only, never policy: a lesson is loaded under `learnedPreamble`.

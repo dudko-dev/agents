@@ -13,6 +13,11 @@ import { withRollingBreakpoint, type ResolvedCaching } from '../caching.js'
 import { parseExecutorResponse } from '../parse.js'
 import { renderUserMessages } from '../prompts.js'
 import type { ProviderOptionsMap, ThinkingLevel } from '../thinking.js'
+import {
+  hideShownPictures,
+  showWaitingPictures,
+  type IGeneratedPictures,
+} from '../tools/media-shared.js'
 import { dispatch } from '../tools/prompted.js'
 import {
   createToolResultClearer,
@@ -39,6 +44,11 @@ export interface ToolLoopOptions {
   messages?: ModelMessage[]
   /** In native mode: the callable tools. In prompted mode: used to dispatch salvaged calls. */
   tools: ToolSet
+  /**
+   * Native mode, `media.viewGenerated`: the run's pictures - each one generate_image leaves is put
+   * into the next round's request (its call's result) and taken out of every round after it.
+   */
+  pictures?: IGeneratedPictures
   /**
    * Restrict callable tools to these names (plan-narrowed / search). Native mode
    * passes them to the SDK's `activeTools`; prompted mode bounds `dispatch` to
@@ -137,7 +147,8 @@ const runNative = async (model: LanguageModel, opts: ToolLoopOptions): Promise<T
   const clear = opts.clearToolResults
     ? createToolResultClearer(opts.clearToolResults, opts.callbacks?.onToolResultsCleared)
     : undefined
-  const editMessages = caching || clear
+  const pictures = opts.pictures
+  const editMessages = caching || clear || pictures
   const steered = opts.takeUpdates
 
   const result = streamText({
@@ -163,7 +174,11 @@ const runNative = async (model: LanguageModel, opts: ToolLoopOptions): Promise<T
             let next: ModelMessage[] = said.length
               ? [...messages, { role: 'user', content: renderUserMessages(said) }]
               : messages
+            // A picture shown before is out of the request before its size is judged; one that
+            // waits goes in after the clearing.
+            if (pictures) next = hideShownPictures(next, pictures)
             if (clear) next = clear(next)
+            if (pictures) next = showWaitingPictures(next, pictures)
             if (caching) next = withRollingBreakpoint(next, caching)
             return {
               ...(dynamic ? { activeTools: activeOf(opts) } : {}),
