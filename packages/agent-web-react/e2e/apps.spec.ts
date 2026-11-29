@@ -10,6 +10,8 @@ import {
   APP_TITLE,
   appOf,
   counted,
+  expectHostDark,
+  expectLightCanvas,
   openWithApp as open,
   runProbes,
   script,
@@ -134,6 +136,8 @@ test('a tool call the app asks for waits for consent labelled as the app’s: Al
   expect(mcp.calls.filter((c) => c.name === 'flights.book')).toHaveLength(1)
 
   // Its server's read-only tool for apps runs without a prompt - and is listed under the frame.
+  // The refusal is drawn and the frame resizes: click once it keeps still.
+  await settled(page)
   await app.getByRole('button', { name: 'Refresh' }).click()
   await expect(status(app)).toContainText('ok: Three flights')
   await expect(page.locator('.awr-frame--app .awr-frame__foot')).toContainText(
@@ -229,6 +233,11 @@ test('guard: what a hostile app tries fails - the page, storage, other origins, 
     'fetch-undeclared',
     'image-undeclared',
   ]) {
+    expect(await verdict(name), name).toBe('blocked')
+  }
+  // WebAssembly compiles ('wasm-unsafe-eval'); code from strings does not ('unsafe-eval' never).
+  expect(await verdict('wasm')).toBe('allowed: 3')
+  for (const name of ['eval', 'new-function', 'string-timer']) {
     expect(await verdict(name), name).toBe('blocked')
   }
   // The origin the resource declared is reachable: the policy comes from the metadata.
@@ -438,5 +447,37 @@ for (const mode of ['origin', 'opaque'] as const) {
     await page.waitForTimeout(300)
     expect(undeclared.hits).toEqual([])
     await expect(page.locator('.awr-approval--app')).toHaveCount(0)
+  })
+}
+
+// The colour scheme of an app's frame (the demo is dark): an app that is dark by default with a
+// TRANSPARENT body sits on the chat's own surface, not on white - every layer of ours declares
+// the scheme the app is told; an app that declares none is on the browser's light canvas, so it
+// stays readable. Read off screenshots. The light host: `app-scheme.spec.ts`.
+for (const mode of ['origin', 'opaque'] as const) {
+  test(`colour scheme (${mode}): a dark app with a transparent body is on the host's dark surface, not on white`, async ({
+    page,
+  }) => {
+    const themed = await startLocalMcpServer({ cors: '*', appTools: { look: 'themed' } })
+    try {
+      const { frame, app } = await open(page, themed, { mode })
+      await expect(frame.locator('iframe')).toHaveAttribute('data-color-scheme', 'dark')
+      await expect(app.locator('html')).toHaveAttribute('data-theme', 'dark')
+      await expectHostDark(page)
+    } finally {
+      await themed.close()
+    }
+  })
+
+  test(`colour scheme (${mode}): an app that declares no scheme, with a transparent body, is on a light canvas in the dark host`, async ({
+    page,
+  }) => {
+    const plain = await startLocalMcpServer({ cors: '*', appTools: { look: 'schemeless' } })
+    try {
+      await open(page, plain, { mode })
+      await expectLightCanvas(page)
+    } finally {
+      await plain.close()
+    }
   })
 }

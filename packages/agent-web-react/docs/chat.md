@@ -848,6 +848,22 @@ size, source }` - the bytes stay with the host) or `sampling` (the core's `AppSa
 server, resourceUri, messages: [{ role, text, images }], systemPrompt?, maxTokens,
 requestedMaxTokens, temperature? }`).
 
+**The frame's colour scheme.** An app is told the host's theme (`hostContext.theme`: `<AgentChat
+theme>`, resolved for `"auto"`; `<McpAppFrame theme>`), and its frame is drawn in that scheme -
+`light` or `dark`, fixed when the frame is drawn (a later theme reaches the app as
+`ui/notifications/host-context-changed`; the frame is never reloaded for it). Every document of
+ours between your page and the app declares that scheme - the frame element (`data-color-scheme`
+and the stylesheet's `color-scheme`: light on white as before, dark on the chat's own `--awr-bg`),
+the shell (`<meta name="color-scheme">`, `:root` and its frame) and, on an origin of its own, the
+sandbox page (told by its URL's query, `?scheme=dark`; `frame-src` stays the path alone). A browser
+paints an OPAQUE canvas behind a document whose scheme is not its frame element's, so without them
+an app that is dark with a transparent body was drawn on a canvas that was not the chat's (white on
+iOS). An app that declares no scheme still gets the browser's light canvas in a dark chat, so it
+stays readable. `mcpAppColorScheme(value)` (only `light` / `dark`) and `MCP_APP_SCHEME_PARAM` are
+exported; `buildMcpAppDocument(html, csp, scheme?)`, `buildMcpAppSandboxShell(url, scheme?)` and
+`mcpAppSandboxPage(hosts, scheme?)` take it. A sandbox page deployed before this reads no query: a
+dark frame through it is drawn as before.
+
 **Apps of one server off.** `useMcpServers().add({ name, url, apps: false })` keeps that server's
 apps off while the others' are shown (remembered with the server list, like `skills`;
 `servers[i].apps`): nothing is declared to it, none of its apps is read or drawn, a tool it marks
@@ -872,6 +888,12 @@ a hostile app, `e2e/apps.spec.ts`):
   scripts, styles, images, fonts, media. Nothing declared, nothing reached. Each origin is checked
   again here (`mcpAppOrigin`): a keyword, a scheme, a path, `*` or a `;` that would add a directive
   is dropped. Nested frames, workers, plugins, forms and `<base>` are refused whatever was declared.
+- **WebAssembly compiles; code from strings does not.** The policy carries `'wasm-unsafe-eval'`
+  (a tracer, a codec, a parser built to WebAssembly runs in the app's frame; the specification's
+  default policy leaves it out, and a server cannot ask for it - it declares origins, not
+  keywords). It adds no reach: a module calls only what the app's own script hands it, and the
+  network is still `connect-src`. `eval`, `new Function` and string timers stay refused
+  (`'unsafe-eval'` is never granted, declared or not).
 - **No self-navigation, a policy it cannot pre-empt.** The app is framed by a shell document of
   ours: its policy is first in the app's own document AND inherited from the shell, and the shell's
   `frame-src 'none'` stops the app navigating itself (each navigation would be a request).
@@ -1033,7 +1055,7 @@ The page's headers (`mcpAppSandboxHeaders`) - serve them exactly, or the boundar
 
 | Header | Value | Why |
 | --- | --- | --- |
-| `Content-Security-Policy` | the app's policy (`default-src 'none'`, scripts / styles inline, its declared origins only, `frame-src 'none'`, `worker-src 'none'`, `form-action 'none'`, `base-uri 'none'`) + `frame-ancestors <hosts>` | the app's frame inherits it, and so does every document the app can reach on that origin; only your pages may frame it (a pattern is widened to `https://*.<rest>` here: CSP cannot say "one label"; the page's script holds it to one) |
+| `Content-Security-Policy` | the app's policy (`default-src 'none'`, scripts / styles inline, WebAssembly (`'wasm-unsafe-eval'`, never `'unsafe-eval'`), its declared origins only, `frame-src 'none'`, `worker-src 'none'`, `form-action 'none'`, `base-uri 'none'`) + `frame-ancestors <hosts>` | the app's frame inherits it, and so does every document the app can reach on that origin; only your pages may frame it (a pattern is widened to `https://*.<rest>` here: CSP cannot say "one label"; the page's script holds it to one) |
 | `X-Content-Type-Options` | `nosniff` | |
 | `Cache-Control` | `no-store` | a policy is never served from a stale copy |
 | `Referrer-Policy` | `no-referrer` | |
@@ -1047,8 +1069,9 @@ Add HSTS on a real domain. Do not add `X-Frame-Options` (`frame-ancestors` decid
 ```
 your page
 └ <iframe sandbox="allow-scripts allow-same-origin" srcdoc=SHELL>       your origin; ours, no script
-   SHELL: script-src 'none'; frame-src = the sandbox page's exact URL
-   └ <iframe sandbox="allow-scripts allow-same-origin" src=<url>/<policy>>   the sandbox origin
+   SHELL: script-src 'none'; frame-src = the sandbox page's exact URL (the path)
+   └ <iframe sandbox="allow-scripts allow-same-origin" src=<url>/<policy>?scheme=dark|light>
+                                                                         the sandbox origin
       the page: its policy header; relays messages
       └ <iframe sandbox="allow-scripts allow-same-origin">                  the sandbox origin
          the app, written into it (document.write): it inherits the policy

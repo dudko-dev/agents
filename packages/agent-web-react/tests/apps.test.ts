@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -21,6 +22,7 @@ import {
   MCP_APP_REFUSED,
   MCP_APP_RELAY,
   McpAppBridge,
+  mcpAppColorScheme,
   mcpAppCsp,
   McpAppFrame,
   mcpAppHostCapabilities,
@@ -59,7 +61,8 @@ test('guard csp: nothing declared, no network at all - and nothing a policy coul
   const policy = mcpAppCsp()
   assert.equal(directive(policy, 'default-src'), "default-src 'none'")
   assert.equal(directive(policy, 'connect-src'), "connect-src 'none'")
-  assert.equal(directive(policy, 'script-src'), "script-src 'unsafe-inline'")
+  // WebAssembly compiles; eval / new Function / string timers do not ('unsafe-eval' never).
+  assert.equal(directive(policy, 'script-src'), "script-src 'unsafe-inline' 'wasm-unsafe-eval'")
   assert.equal(directive(policy, 'img-src'), 'img-src data: blob:')
   for (const name of [
     'frame-src',
@@ -71,7 +74,7 @@ test('guard csp: nothing declared, no network at all - and nothing a policy coul
   ]) {
     assert.equal(directive(policy, name), `${name} 'none'`, name)
   }
-  assert.doesNotMatch(policy, /https?:|\*|'self'|unsafe-eval/)
+  assert.doesNotMatch(policy, /https?:|\*|'self'|'unsafe-eval'/)
 })
 
 test('guard csp: declared origins and only them, each re-checked - an injected directive goes nowhere', () => {
@@ -89,14 +92,14 @@ test('guard csp: declared origins and only them, each re-checked - an injected d
   assert.equal(directive(policy, 'connect-src'), 'connect-src https://api.example.com')
   assert.equal(
     directive(policy, 'script-src'),
-    "script-src 'unsafe-inline' https://cdn.example.com",
+    "script-src 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.example.com",
   )
   assert.equal(directive(policy, 'style-src'), "style-src 'unsafe-inline' https://cdn.example.com")
   assert.equal(directive(policy, 'font-src'), 'font-src data: https://cdn.example.com')
   // Frames and <base> are never granted: a frame the app may embed is a place it may go.
   assert.equal(directive(policy, 'frame-src'), "frame-src 'none'")
   assert.equal(directive(policy, 'base-uri'), "base-uri 'none'")
-  assert.doesNotMatch(policy, /ok\.example|\*|unsafe-eval|player\.example|base\.example/)
+  assert.doesNotMatch(policy, /ok\.example|\*|'unsafe-eval'|player\.example|base\.example/)
   assert.equal(policy.split(';').length, mcpAppCsp().split(';').length, 'no directive was added')
   // What the app is told it was granted: the same lists.
   assert.deepEqual(
@@ -141,6 +144,49 @@ test('guard shell: the policy first, one inner frame with scripts and nothing el
   )
   assert.ok(srcdoc.includes('connect-src https://api.example.com'))
   assert.ok(doc.endsWith(`<script>${MCP_APP_RELAY}</script></body></html>`))
+})
+
+test('colour scheme: the shell and its inner frame declare the scheme given - and nothing else changes', () => {
+  const app = '<!doctype html><p>app</p>'
+  const csp = { connectDomains: ['https://api.example.com'] }
+  const plain = buildMcpAppDocument(app, csp)
+  // No scheme: the shell is what it was - no declaration at all.
+  assert.doesNotMatch(plain, /color-scheme/)
+  for (const scheme of ['dark', 'light'] as const) {
+    const doc = buildMcpAppDocument(app, csp, scheme)
+    assert.ok(doc.includes(`<meta name="color-scheme" content="${scheme}">`), scheme)
+    assert.ok(doc.includes(`:root{color-scheme:${scheme}}`), `${scheme}: the shell's root`)
+    assert.match(doc, new RegExp(`iframe\\{[^}]*color-scheme:${scheme}\\}`), `${scheme}: its frame`)
+    // The policy still comes first, and the inner frame and the app are untouched.
+    assert.ok(doc.startsWith(plain.slice(0, plain.indexOf('<style>'))))
+    assert.deepEqual(shellOf(doc), shellOf(plain))
+    assert.ok(doc.endsWith(`<script>${MCP_APP_RELAY}</script></body></html>`))
+    assert.equal(
+      doc.replace(/<meta name="color-scheme"[^>]*>|:root\{[^}]*\}|;color-scheme:\w+/g, ''),
+      plain,
+    )
+  }
+  // Anything but light / dark declares nothing - and writes nothing into the shell.
+  for (const bad of ['auto', 'light dark', 'dark"><script>alert(1)</script>', '', 'DARK']) {
+    assert.equal(mcpAppColorScheme(bad), undefined, bad)
+    assert.equal(buildMcpAppDocument(app, csp, bad as 'dark'), plain, bad)
+  }
+  assert.equal(mcpAppColorScheme('dark'), 'dark')
+  assert.equal(mcpAppColorScheme('light'), 'light')
+})
+
+test('colour scheme: the frame element - light and white by default, dark on the host’s surface', () => {
+  const css = readFileSync(new URL('../dist/styles.css', import.meta.url), 'utf8')
+  const rule = (selector: string) =>
+    new RegExp(`(?:^|\\n)${selector.replace(/[.[\]'=]/g, (c) => `\\${c}`)} \\{([^}]*)\\}`).exec(
+      css,
+    )?.[1] ?? ''
+  const base = rule('.awr-frame__iframe')
+  assert.match(base, /background: #fff;/)
+  assert.match(base, /color-scheme: light;/)
+  const dark = rule(".awr-frame__iframe[data-color-scheme='dark']")
+  assert.match(dark, /background: var\(--awr-bg\);/)
+  assert.match(dark, /color-scheme: dark;/)
 })
 
 test('guard escaping: an app cannot close its attribute and write into the shell', () => {

@@ -60,6 +60,7 @@ export {
   TRAVEL_CHECKOUT_URL,
   TRAVEL_FLIGHTS,
   TRAVEL_MESSAGE,
+  THEMED_PILL_BACKGROUND,
   travelAppHtml,
   type ITravelAppOptions,
   type ITravelFlight,

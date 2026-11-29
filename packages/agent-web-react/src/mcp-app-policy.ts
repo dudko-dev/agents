@@ -19,6 +19,22 @@ export const isMcpAppSandboxMessage = (data: unknown): boolean =>
   typeof (data as { method?: unknown }).method === 'string' &&
   (data as { method: string }).method.startsWith('ui/notifications/sandbox-')
 
+/**
+ * The colour scheme of an app's frame: the theme the app is told when its frame is drawn. Every
+ * document between the page and the app declares it (the frame element, the shell, the sandbox
+ * page and its frame), because a browser paints an OPAQUE canvas - the canvas colour of the
+ * embedded document's own scheme - behind a document whose scheme differs from its frame
+ * element's: an app that is dark with a transparent body was drawn on white.
+ */
+export type McpAppColorScheme = 'light' | 'dark'
+
+/** The query parameter of the sandbox page that carries the scheme (`?scheme=dark`). */
+export const MCP_APP_SCHEME_PARAM = 'scheme'
+
+/** `light` or `dark` exactly; anything else is no scheme (nothing is declared). */
+export const mcpAppColorScheme = (value: unknown): McpAppColorScheme | undefined =>
+  value === 'light' || value === 'dark' ? value : undefined
+
 /** The origins an app's policy grants, each already an origin (`mcpAppPolicyOrigin`). */
 export interface McpAppPolicyOrigins {
   /** `fetch` / XHR / WebSocket (`connect-src`). */
@@ -32,12 +48,18 @@ export interface McpAppPolicyOrigins {
  * network ONLY where the resource declared it. Nested frames, workers, plugins, forms and `<base>`
  * are refused whatever was declared (a frame the app may embed would also be a place it may
  * navigate itself to). The lists must already be checked origins: nothing here re-checks them.
+ *
+ * `'wasm-unsafe-eval'` lets the app compile WebAssembly (a tracer, a codec, a parser), which the
+ * specification's default policy leaves out and a server cannot ask for (it declares origins, not
+ * keywords). It adds no reach: a module only calls what the app's own script hands it, and the
+ * network stays `connect-src`. `eval`, `new Function` and string timers stay refused - that is
+ * `'unsafe-eval'`, which is never granted.
  */
 export const mcpAppPolicy = ({ connect, resources }: McpAppPolicyOrigins): string => {
   const from = resources.length > 0 ? ` ${resources.join(' ')}` : ''
   return [
     "default-src 'none'",
-    `script-src 'unsafe-inline'${from}`,
+    `script-src 'unsafe-inline' 'wasm-unsafe-eval'${from}`,
     `style-src 'unsafe-inline'${from}`,
     `img-src data: blob:${from}`,
     `font-src data:${from}`,
