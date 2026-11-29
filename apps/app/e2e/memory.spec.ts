@@ -226,6 +226,58 @@ test('Settings → Memory: add, newest first, edit, delete, refusals in words, a
   await expect(facts(page)).toHaveCount(0)
 })
 
+test('a fact typed while the one before is still being saved is kept in the box, not wiped', async ({
+  page,
+}) => {
+  // The memory's writes are held open by the browser's own IndexedDB API (no hook in the app):
+  // its `complete` waits until the test lets it go - a slow device, made certain.
+  await page.addInitScript(() => {
+    const own = Object.getOwnPropertyDescriptor(IDBTransaction.prototype, 'oncomplete')!
+    const w = window as unknown as { holdFacts?: Promise<void>; releaseFacts?: () => void }
+    Object.defineProperty(IDBTransaction.prototype, 'oncomplete', {
+      configurable: true,
+      get() {
+        return own.get!.call(this)
+      },
+      set(fn: ((this: IDBTransaction, ev: Event) => unknown) | null) {
+        own.set!.call(
+          this,
+          fn &&
+            function (this: IDBTransaction, ev: Event) {
+              const held = w.holdFacts
+              if (held && this.mode === 'readwrite' && this.objectStoreNames.contains('facts'))
+                void held.then(() => fn.call(this, ev))
+              else fn.call(this, ev)
+            },
+        )
+      },
+    })
+  })
+  await start(page)
+  await openMemory(page)
+  await page.evaluate(() => {
+    const w = window as unknown as { holdFacts?: Promise<void>; releaseFacts?: () => void }
+    w.holdFacts = new Promise((resolve) => {
+      w.releaseFacts = () => {
+        w.holdFacts = undefined
+        resolve()
+      }
+    })
+  })
+  await addFact(page, 'Prefers metric units')
+  const add = page.getByRole('button', { name: 'Add', exact: true })
+  await expect(add).toBeDisabled()
+  // The next one, typed while the first is saved.
+  await page.getByLabel('Add a fact about you').fill('Works on a garden planner')
+  await page.evaluate(() => (window as unknown as { releaseFacts: () => void }).releaseFacts())
+  await expect(facts(page)).toHaveText(['Prefers metric units'])
+  await expect(add).toBeEnabled()
+  await expect(page.getByLabel('Add a fact about you')).toHaveValue('Works on a garden planner')
+  await add.click()
+  await expect(facts(page)).toHaveText(['Works on a garden planner', 'Prefers metric units'])
+  await expect(page.getByLabel('Add a fact about you')).toHaveValue('')
+})
+
 test('off: no tool and no memory in the instruction - what is kept stays, and is back when on', async ({
   page,
 }) => {

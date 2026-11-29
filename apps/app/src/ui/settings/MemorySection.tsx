@@ -140,12 +140,14 @@ export default function MemorySection({
     event.preventDefault()
     const form = event.currentTarget
     const input = form.elements.namedItem('fact') as HTMLInputElement
+    const text = input.value
     setBusy(true)
-    const result = await memory.add(input.value, 'person').catch(() => undefined)
+    const result = await memory.add(text, 'person').catch(() => undefined)
     setBusy(false)
     const said = problemOf(result)
     setProblem(said)
-    if (!said) form.reset()
+    // What was typed while this one was saved is the next fact: cleared only if it is this one.
+    if (!said && input.value === text) input.value = ''
   }
 
   return (
