@@ -24,8 +24,20 @@ export const DONATE = [
   { label: 'Patreon', href: 'https://patreon.com/dudko_dev', note: 'A monthly contribution.' },
 ] as const
 
-/** Who sponsors the project: shown on /support/ under "Sponsors". */
-export const SPONSORS = [{ name: 'dudko.dev', href: 'https://dudko.dev' }] as const
+/**
+ * Who sponsors the project: shown on /support/ under "Sponsors", each a card with its preview and
+ * mark (files in public/sponsors/, taken from the sponsor's own site: its og image, its logo).
+ */
+export const SPONSORS = [
+  {
+    name: 'I/E Siarhei Dudko',
+    site: 'dudko.dev',
+    href: 'https://dudko.dev',
+    about: 'Software development company. We can automate any business — all we need is your idea.',
+    logo: '/sponsors/dudko-dev.svg',
+    preview: '/sponsors/dudko-dev.webp',
+  },
+] as const
 
 /** When /terms/ last changed: shown at its top. */
 export const TERMS_UPDATED = '2026-11-29'
