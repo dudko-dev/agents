@@ -10,6 +10,7 @@ import type {
   AgentUiState,
   ApprovalView,
   ElicitationView,
+  QuestionView,
   ChatAttachment,
   ChatMessage,
   DecisionView,
@@ -22,6 +23,7 @@ import type {
   ToolCallView,
   TranscriptView,
 } from './types.js'
+import { withoutOwnWords } from './questions.js'
 
 /**
  * The reducer that turns the agent's `AgentEvent` stream into a renderable
@@ -279,6 +281,58 @@ const answerElicitation = (
         ],
   }
 }
+
+/** A question the model put to the person (`ask_user`) joins the run's view, once. */
+const addQuestion = (
+  state: AgentUiState,
+  event: Extract<AgentEvent, { type: 'user.question-asked' }>,
+  extra: Pick<QuestionView, 'stepId' | 'subagent' | 'remote'>,
+): AgentUiState =>
+  state.questions?.some((q) => q.id === event.id)
+    ? state
+    : {
+        ...state,
+        questions: [
+          ...(state.questions ?? []),
+          {
+            id: event.id,
+            question: event.question,
+            options: event.options.map((o) => ({ ...o })),
+            multiple: event.multiple,
+            allowOther: event.allowOther,
+            ...(extra.stepId ? { stepId: extra.stepId } : {}),
+            ...(extra.subagent ? { subagent: extra.subagent } : {}),
+            ...(extra.remote ? { remote: true as const } : {}),
+            status: 'pending',
+          },
+        ],
+      }
+
+/**
+ * How the question ended. Only what the event says: the labels of a choice, never anything typed
+ * (the core's event never carries it). An answer to a question this view never saw is not kept:
+ * there is nothing to show of it.
+ */
+const answerQuestion = (
+  state: AgentUiState,
+  event: Extract<AgentEvent, { type: 'user.question-answered' }>,
+): AgentUiState =>
+  state.questions?.some((q) => q.id === event.id)
+    ? {
+        ...state,
+        questions: state.questions.map((q) =>
+          q.id === event.id
+            ? {
+                ...q,
+                status: event.action,
+                automatic: event.automatic,
+                ...(event.action === 'choice' && event.choice ? { choice: [...event.choice] } : {}),
+                ...(event.reason ? { reason: event.reason } : {}),
+              }
+            : q,
+        ),
+      }
+    : state
 
 const patchSubagent = (
   subagents: SubagentView[],
@@ -612,6 +666,26 @@ const applySubagent = (
             inner,
             known.subagents.find((s) => s.id === event.id)?.stepId,
           )
+
+        // A helper (or a subagent the host defined) asks the person through the run's handler:
+        // the question is the person's to answer, like the run's own, marked with who asks.
+        case 'user.question-asked': {
+          const asker = inner.subagent ?? { id: event.id, depth: ancestors.length + 1 }
+          const node = known.subagents.find((s) => s.id === asker.id)
+          return addQuestion(known, inner, {
+            ...(ctx.remote ? { remote: true as const } : {}),
+            // The helper's own step ids mean nothing here: the step that delegated it does.
+            stepId: (node ?? known.subagents.find((s) => s.id === event.id))?.stepId,
+            subagent: {
+              id: asker.id,
+              depth: asker.depth,
+              ...(node ? { name: node.name } : {}),
+              ...(node?.role ? { role: node.role } : {}),
+            },
+          })
+        }
+        case 'user.question-answered':
+          return answerQuestion(known, inner)
 
         // What a subagent generated is in the same workspace: it shows in the turn (its step
         // ids are its own, so it is tied to no step here).
@@ -1179,6 +1253,17 @@ const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): 
     case 'mcp.elicitation-answered':
       return answerElicitation(state, event, runningStepId(state.steps))
 
+    case 'user.question-asked':
+      return addQuestion(state, event, {
+        // Asked in the tab that runs the agent: shown here, answered there only.
+        ...(ctx.remote ? { remote: true as const } : {}),
+        stepId: event.step?.id,
+        ...(event.subagent ? { subagent: event.subagent } : {}),
+      })
+
+    case 'user.question-answered':
+      return answerQuestion(state, event)
+
     case 'tool.approval-requested':
       return {
         ...state,
@@ -1341,6 +1426,16 @@ const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): 
               ),
             }
           : {}),
+        // Nobody is asked any more once the run has stopped.
+        ...(state.questions
+          ? {
+              questions: state.questions.map((q) =>
+                q.status === 'pending'
+                  ? { ...q, status: 'stopped' as const, automatic: true, reason: 'stopped' }
+                  : q,
+              ),
+            }
+          : {}),
         messages: finalizeAssistant(
           state.messages,
           state.finalText || 'Stopped.',
@@ -1500,8 +1595,11 @@ export const agentStateReducer = (state: AgentUiState, action: AgentAction): Age
       return { ...state, remote }
     }
     case 'event': {
+      // The person's own words (an ask_user answer) reached the model; they are not kept here -
+      // not in the steps, the saved transcript or the event log.
+      const event = withoutOwnWords(action.event)
       const next = syncRunMessage(
-        applyEvent(state, action.event, {
+        applyEvent(state, event, {
           at: action.at,
           attachments: action.attachments,
           ...(action.remote ? { remote: true } : {}),
@@ -1509,8 +1607,7 @@ export const agentStateReducer = (state: AgentUiState, action: AgentAction): Age
         }),
       )
       const cap = action.maxEvents ?? 200
-      const events =
-        cap > 0 ? [...state.events, action.event].slice(-cap) : [...state.events, action.event]
+      const events = cap > 0 ? [...state.events, event].slice(-cap) : [...state.events, event]
       return { ...next, events }
     }
     case 'undelivered':

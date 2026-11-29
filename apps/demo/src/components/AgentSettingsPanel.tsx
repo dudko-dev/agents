@@ -156,6 +156,9 @@ export const AgentSettingsPanel = ({
     searchOn && 'search the web with your Tavily key',
     settings.sandbox && 'run code it wrote, in a sandbox',
     settings.helpers && 'start helper agents',
+    settings.askUser &&
+      view !== 'chess' &&
+      'ask you a question with buttons when only you can decide',
     mediaOn &&
       `generate images and speech and transcribe audio, billed to your ${mediaLabel} key (8 media calls a run at most)`,
   ].filter((x): x is string => Boolean(x))
@@ -314,6 +317,14 @@ export const AgentSettingsPanel = ({
             onChange={(helpers) => update({ helpers })}
             on={settings.helpers}
             state={settings.helpers ? 'on' : 'off'}
+          />
+          <Cap
+            label="Let it ask you (ask_user, buttons)"
+            title="On by default in this demo (off in the library). Off, the agent never asks: it picks the most reasonable reading and says what it assumed. On, the model gets ask_user: when only you can make a choice, it asks ONE short question with 2-6 options and waits - the chat shows the question with a button per option (keys 1-6 work too), Other… when it allows your own words, and Skip. At most 3 a run; a question waits 5 minutes, then the agent decides by itself. Not on the chess tab."
+            checked={settings.askUser}
+            onChange={(askUser) => update({ askUser })}
+            on={settings.askUser && view !== 'chess'}
+            state={!settings.askUser ? 'off' : view === 'chess' ? 'off on this tab' : 'on'}
           />
           <Cap
             label="Let it search the web (web_search)"

@@ -74,6 +74,31 @@ against its production build.
     '_blank', 'noopener,noreferrer')`; no `<a>`, no Open for anything but https / loopback http),
     and typed values live in the form's own state only (`e2e/elicitation.spec.ts` looks for them in
     the DOM, storage, IndexedDB, the console and the model's requests). Labels `elicitation*`.
+- The model's questions to the person (the core's `ask_user`, `config.askUser`), in four parts:
+  - state: the reducer folds `user.question-asked` / `user.question-answered` into
+    `AgentUiState.questions` (`QuestionView`; optional - absent until the first; a helper's
+    question, nested in `subagent.event`, surfaces on the run marked with the helper; `remote` for
+    another tab's; `stopped` ends the pending ones). Not mirrored onto the run's `ChatMessage`.
+  - `src/questions.ts` - pure, types-only imports of the core: `createQuestionQueue` (the handler
+    `useAgent` hands the core as `askUser.onQuestion`: `request.id → resolver`, each question leaves
+    once - answered, declined on `ctx.signal` abort, on `cancel` / `dispose`), `askUserWith` (on
+    without a handler gets the hook's; a host's own wins; off adds nothing), `questionTimeoutOf`,
+    the card's answers (`questionChoiceOf`, `questionOtherOf`; `tests/questions.test.ts` holds them
+    to the core's `checkAskUserAnswer`), and `withoutOwnWords` - the reducer's first step for every
+    event: an `ask_user` result that is not one of the known label-only texts (`askUserOutputKept`:
+    a choice, a decline, no answer in time, not asked, the cap) loses its `output`, in
+    `step.tool-result`, `step.complete` and nested `subagent.event`s, so the person's own words
+    are never in the steps, a saved chat or the event log. A guard: each part has a test and a
+    mutation check; a new core wording that is label-only must be added there deliberately.
+  - hook: `useAgent` supplies `onQuestion` when `config.askUser` is on without one (option
+    `questions`, default true) and returns `pendingQuestions` / `answerQuestion`; `stop()` and a
+    run's end cancel what is left, unmount disposes. A question never crosses tabs.
+  - `src/components/QuestionPrompt.tsx` beside `ToolApprovalPrompt` in `AgentChat`
+    (`showQuestions`, `renderQuestion`, `components.QuestionPrompt`): one card at a time, options
+    as buttons (toggles + Send with `multiple`), Other… with a field (typed text in the card's
+    state only), Skip, keys 1-6, the countdown, the outcomes the agent went on without (not a
+    stop), another tab's question without buttons (+ `remoteWaitingConsent` above the composer).
+    Model text is text nodes only. Labels `question*`. `e2e/questions.spec.ts`.
 - `src/mcp-types.ts` — structural types for the core's optional `./mcp` subpath,
   which `use-mcp` loads with a dynamic import (never a static one).
 - `src/mcp.ts` — the **`./mcp` entry**: `useMcp`, `useMcpServers` and their helpers

@@ -90,7 +90,9 @@ string of the chat is a prop).
 **Every capability is on by default** - the demo shows the most the library can do, which is
 not the library's own default (there each of these is off until the host switches it on): the
 notebook (`learning`), web access (`web_fetch`, limited to the listed hosts), running code
-(`run_js`, sandboxed), helpers (`spawn_subagent`), auto-compaction and every part of the chat.
+(`run_js`, sandboxed), helpers (`spawn_subagent`), questions with buttons (`ask_user`: the
+model may ask you one closed question when only you can decide - not on the chess tab),
+auto-compaction and every part of the chat.
 Four more are **on when possible** - the switch is on, and the panel says whether it is in
 effect and what is missing:
 

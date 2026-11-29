@@ -26,6 +26,7 @@ import { AlertIcon, FileIcon, HistoryIcon } from './icons.js'
 import { ImageViewerProvider, type RenderImageViewer } from './ImageViewer.js'
 import { MessageList, type MessageListProps } from './MessageList.js'
 import { ModelLoadBar } from './ModelLoadBar.js'
+import { QuestionPrompt, type QuestionPromptProps } from './QuestionPrompt.js'
 import { decisionNote, type RenderToolCall } from './StepList.js'
 import type { RenderSubagent } from './SubagentTree.js'
 import { ToolApprovalPrompt, type ToolApprovalPromptProps } from './ToolApprovalPrompt.js'
@@ -56,6 +57,7 @@ export interface AgentChatComponents {
   FilesPanel?: ComponentType<FilesPanelProps>
   ApprovalPrompt?: ComponentType<ToolApprovalPromptProps>
   ElicitationPrompt?: ComponentType<ElicitationPromptProps>
+  QuestionPrompt?: ComponentType<QuestionPromptProps>
 }
 
 /** Extra class names per part (added to the built-in `awr-` ones). */
@@ -149,6 +151,13 @@ export interface AgentChatProps {
    */
   showElicitation?: boolean
   /**
+   * The questions the agent's model puts to the person (`ask_user`, with `askUser` on in the
+   * agent's config), where the consent cards are (default true): the question, its options as
+   * buttons, Other… and Skip. In a tab that follows another tab's run, the question is shown
+   * without buttons - it is answered there.
+   */
+  showQuestions?: boolean
+  /**
    * In the consent card of an MCP server's skill: the collapsible preview of the instructions
    * the agent would read (default true; `<ToolApprovalPrompt showSkillPreview>`).
    */
@@ -208,6 +217,8 @@ export interface AgentChatProps {
   renderApproval?: ToolApprovalPromptProps['renderApproval']
   /** A server's question (gets the built-in card as `fallback`, and `answer`). */
   renderElicitation?: ElicitationPromptProps['renderElicitation']
+  /** A question of the agent's (gets the built-in card as `fallback`, and `answer`). */
+  renderQuestion?: QuestionPromptProps['renderQuestion']
   slots?: AgentChatSlots
   /**
    * How a picture in the transcript opens: in the image viewer over the chat (default true),
@@ -353,11 +364,13 @@ const AgentChatInner = ({
   showContext = false,
   activityOpen = false,
   showElicitation = true,
+  showQuestions = true,
   showSkillPreview = true,
   showOtherTabs = true,
   elicitations,
   onElicitationAnswer,
   renderElicitation,
+  renderQuestion,
   history,
   defaultHistoryOpen,
   files,
@@ -529,13 +542,15 @@ const AgentChatInner = ({
   const Files = components.FilesPanel ?? FilesPanel
   const Approvals = components.ApprovalPrompt ?? ToolApprovalPrompt
   const Elicitations = components.ElicitationPrompt ?? ElicitationPrompt
+  const Questions = components.QuestionPrompt ?? QuestionPrompt
 
   // Another tab of the site runs this conversation, or this tab's run waits for one.
   const tabNotes = showOtherTabs
     ? [
         agent.remote?.running && L.remoteRunning,
         agent.remote?.running &&
-          agent.approvals.some((a) => a.remote && a.status === 'pending') &&
+          (agent.approvals.some((a) => a.remote && a.status === 'pending') ||
+            (agent.questions ?? []).some((q) => q.remote && q.status === 'pending')) &&
           L.remoteWaitingConsent,
         agent.remote?.ended === 'gone' && L.remoteGone,
         agent.sessionBusy && L.sessionBusy(agent.sessionBusy.heldBy),
@@ -708,8 +723,17 @@ const AgentChatInner = ({
             showSkillPreview={showSkillPreview}
             renderApproval={renderApproval}
           />
-          {/* Asked of the user, in this order: tool calls (the agent's and an app's), what an
-              app asks besides (a link, a message), then a server's questions. */}
+          {/* Asked of the user, in this order: tool calls (the agent's and an app's), the
+              model's own questions, what an app asks besides (a link, a message), then a
+              server's questions. */}
+          {showQuestions && (
+            <Questions
+              questions={agent.pendingQuestions ?? []}
+              onAnswer={(id, answer) => agent.answerQuestion?.(id, answer)}
+              outcomes={agent.questions}
+              renderQuestion={renderQuestion}
+            />
+          )}
           {appsOn && (
             <AppRequestPrompt
               requests={appHost.requests}

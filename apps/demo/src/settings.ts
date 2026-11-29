@@ -46,6 +46,12 @@ export interface DemoSettings {
   /** The model may start helpers of its own for sub-tasks (`spawn_subagent`). */
   helpers: boolean
   /**
+   * The model may ask the visitor ONE closed question with buttons (`ask_user`) instead of
+   * guessing; the chat shows the card and `useAgent` answers it. Not on the chess tab: a move
+   * waits for nobody.
+   */
+  askUser: boolean
+  /**
    * The model may search the web (`web_search`) through Tavily, with the user's own key. On when
    * possible: the switch is the wish, a saved Tavily key is what makes it so.
    */
@@ -110,6 +116,7 @@ export const DEFAULT_SETTINGS: DemoSettings = {
   egressAllow: 'en.wikipedia.org, api.github.com',
   sandbox: true,
   helpers: true,
+  askUser: true,
   search: true,
   media: true,
   decision: true,
@@ -261,6 +268,7 @@ export const useSettingsConfig = (
     egressAllow: s.egressAllow,
     sandbox: s.sandbox,
     helpers: s.helpers,
+    askUser: s.askUser,
     search,
   }
   const rebuildKey = JSON.stringify(baked)
@@ -299,6 +307,10 @@ export const useSettingsConfig = (
       // this agent's own pieces (its models, a subset of its tools, its consent mode) and spends
       // this run's budget; the defaults bound depth (1), count (8) and how many run at once (3).
       ...(s.helpers ? { subagents: { dynamic: true } } : {}),
+      // Questions with buttons: the model may ask the visitor one closed question (2-6 options) when
+      // only they can decide. `true` = useAgent answers it (its queue, the chat's card); at most 3
+      // a run, each waits five minutes.
+      ...(s.askUser ? { askUser: true } : {}),
       // Web search: Tavily is the hosted API that answers a page directly (CORS), here as an
       // engine of the demo's own (search-engine.ts). The key is the user's own, kept in the vault
       // under SEARCH_CREDENTIAL and read at each call. Without a key the tool is not mounted at
