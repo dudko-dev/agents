@@ -266,7 +266,9 @@ engines, one shape (`SpeakText`):
 - `createAudioSpeaker({ synthesize, maxChars? })` - any engine that makes audio, e.g. a provider's
   text-to-speech model: each piece of the text (`maxChars`, default 2000) is made by
   `synthesize(text, { lang, signal })` (a `Blob`), played from a `blob:` URL and revoked; the next
-  piece is made while one plays; Stop aborts the call in flight.
+  piece is made while one plays; Stop aborts the call in flight. iOS Safari plays an element
+  later only if it was played inside the tap, so a moment of silence is played on it at once
+  (`unlock`, default `true`): call the speaker from the click, as the Listen button does.
 
 A failure shows under the button: an error your `synthesize` throws with its message, an engine's
 own (`SpeechOutputError`) as `readAloudFailed`. `useReadAloud(speak, lang)` is the one-at-a-time

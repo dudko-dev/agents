@@ -390,16 +390,20 @@ describe('voice messages: the core transcribes them with a watched model', () =>
 
 describe('the page: media from blob: only, the microphone not blocked', () => {
   const headers = readFileSync(new URL('../../site/public/_headers', import.meta.url), 'utf8')
-  const policy = /^\/app\/\*\n\s+Content-Security-Policy: (.*)$/m.exec(headers)![1]
+  /** The `/app/*` rule's header lines (read in each test: a header added before it is no reason to miss it). */
+  const appRule = () => /^\/app\/\*\n((?:[ \t]+\S.*(?:\n|$))+)/m.exec(headers)?.[1] ?? ''
   test("guard: media-src is exactly blob: - the app's own object URLs, no host, no data:", () => {
+    const policy = /Content-Security-Policy: (.*)/.exec(appRule())?.[1] ?? ''
     const media = policy
       .split(';')
       .map((d) => d.trim())
-      .find((d) => d.startsWith('media-src'))
-    assert.equal(media, 'media-src blob:')
+      .filter((d) => d.startsWith('media-src'))
+    assert.deepEqual(media, ['media-src blob:'])
   })
-  test('no Permissions-Policy keeps the microphone from the app (headers, the page)', () => {
-    assert.doesNotMatch(headers, /Permissions-Policy:[^\n]*microphone=\(\)/)
+  test('guard: no Permissions-Policy keeps the microphone from the app (the headers, the page)', () => {
+    assert.ok(appRule().includes('Content-Security-Policy'))
+    // `microphone=()` (none) or a list without `self` would switch dictation off.
+    assert.doesNotMatch(headers, /Permissions-Policy:[^\n]*microphone=\((?!self)/)
     const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
     assert.doesNotMatch(page, /Permissions-Policy|allow=/i)
   })

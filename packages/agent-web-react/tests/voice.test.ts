@@ -254,6 +254,56 @@ test('guard: an aborted dictation sends nothing and lets the microphone go', asy
   assert.equal(mic.live(), 0)
 })
 
+test('guard: aborted while the permission is asked - once granted, nothing is recorded or sent', async () => {
+  const mic = fakeStream()
+  const { Recorder, made } = fakeRecorder()
+  let grant!: (s: MediaStream) => void
+  let sent = 0
+  const rec = createRecordingRecognizer({
+    getUserMedia: () => new Promise<MediaStream>((resolve) => (grant = resolve)),
+    MediaRecorder: Recorder,
+    transcribe: async () => {
+      sent += 1
+      return 'x'
+    },
+  })()
+  const done = new Promise<void>((resolve) => (rec.onend = resolve))
+  rec.start()
+  rec.abort?.()
+  grant(mic.stream)
+  await done
+  await new Promise((r) => setTimeout(r, 5))
+  assert.equal(mic.live(), 0, 'the late grant is let go at once')
+  assert.ok(made.every((r) => r.state === 'inactive'))
+  assert.equal(sent, 0)
+})
+
+test('guard: stopped, then aborted while the model works - its words are dropped', async () => {
+  const mic = fakeStream()
+  let release!: () => void
+  const rec = createRecordingRecognizer({
+    getUserMedia: async () => mic.stream,
+    MediaRecorder: fakeRecorder().Recorder,
+    transcribe: (_a, { signal }) =>
+      new Promise((resolve, reject) => {
+        release = () => resolve('too late')
+        signal.addEventListener('abort', () => reject(new Error('aborted')))
+      }),
+  })()
+  const heard: string[] = []
+  rec.onresult = (ev) => heard.push(ev.results[0][0].transcript)
+  rec.onerror = (ev) => heard.push(`error ${ev.error}`)
+  rec.start()
+  await new Promise((r) => setTimeout(r, 5))
+  rec.stop()
+  await new Promise((r) => setTimeout(r, 5))
+  rec.abort?.()
+  release()
+  await new Promise((r) => setTimeout(r, 5))
+  assert.deepEqual(heard, [])
+  assert.equal(mic.live(), 0)
+})
+
 test('a refused microphone reaches the recognizer as not-allowed; a failed model as its own words', async () => {
   const refused = createRecordingRecognizer({
     getUserMedia: async () => {
@@ -456,6 +506,7 @@ test('a provider voice: each piece made by synthesize, played from a blob URL, r
   const signals: AbortSignal[] = []
   const speak = createAudioSpeaker({
     maxChars: 20,
+    unlock: false,
     createAudio: audio.make,
     objectUrl: {
       create: () => {
@@ -493,6 +544,39 @@ test('a provider voice: each piece made by synthesize, played from a blob URL, r
   )
   assert.equal(states[0], 'loading')
   assert.ok(states.includes('playing'))
+})
+
+test('iOS: the element is played inside the tap (a moment of silence), before the audio is made', async () => {
+  const audio = fakeAudio()
+  const urls: string[] = []
+  const revoked: string[] = []
+  let made = 0
+  let release!: () => void
+  const play = createAudioSpeaker({
+    createAudio: audio.make,
+    objectUrl: {
+      create: (b) => {
+        urls.push(`blob:${b.type}:${b.size}`)
+        return urls.at(-1)!
+      },
+      revoke: (u) => revoked.push(u),
+    },
+    synthesize: () =>
+      new Promise<Blob>((resolve) => {
+        made += 1
+        release = () => resolve(new Blob([new Uint8Array([1, 2])], { type: 'audio/mpeg' }))
+      }),
+  })('Hello.', { onState: () => {} })
+  // Synchronously, in the same turn as the tap: the silent WAV is playing already.
+  assert.deepEqual(audio.played, ['blob:audio/wav:76'])
+  assert.equal(made, 1)
+  release()
+  await new Promise((r) => setTimeout(r, 5))
+  assert.deepEqual(audio.played, ['blob:audio/wav:76', 'blob:audio/mpeg:2'])
+  assert.deepEqual(revoked, ['blob:audio/wav:76'])
+  play.stop()
+  await play.done
+  assert.deepEqual(revoked, ['blob:audio/wav:76', 'blob:audio/mpeg:2'])
 })
 
 test("a provider voice that fails rejects with the host's error (its words are shown)", async () => {

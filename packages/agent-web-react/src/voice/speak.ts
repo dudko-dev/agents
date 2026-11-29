@@ -343,6 +343,34 @@ export interface AudioSpeakerOptions {
   createAudio?: () => AudioLike
   /** Default: `URL.createObjectURL` / `URL.revokeObjectURL`. */
   objectUrl?: { create: (blob: Blob) => string; revoke: (url: string) => void }
+  /**
+   * Play a moment of silence on the element at once, inside the person's tap (default true): iOS
+   * Safari plays an element later - after the audio was made - only if it was played inside the
+   * gesture. Call `speak` from the click handler for it to count.
+   */
+  unlock?: boolean
+}
+
+/** A WAV of a few samples of silence: what unlocks an audio element inside a tap. */
+const silence = (): Blob => {
+  const samples = 16
+  const view = new DataView(new ArrayBuffer(44 + samples * 2))
+  const text = (at: number, s: string) => {
+    for (let i = 0; i < s.length; i++) view.setUint8(at + i, s.charCodeAt(i))
+  }
+  text(0, 'RIFF')
+  view.setUint32(4, 36 + samples * 2, true)
+  text(8, 'WAVEfmt ')
+  view.setUint32(16, 16, true)
+  view.setUint16(20, 1, true)
+  view.setUint16(22, 1, true)
+  view.setUint32(24, 8000, true)
+  view.setUint32(28, 16000, true)
+  view.setUint16(32, 2, true)
+  view.setUint16(34, 16, true)
+  text(36, 'data')
+  view.setUint32(40, samples * 2, true)
+  return new Blob([view.buffer], { type: 'audio/wav' })
 }
 
 /**
@@ -421,7 +449,15 @@ export const createAudioSpeaker =
       }
     }
     if (pieces.length === 0) end()
-    else void playFrom(0)
+    else {
+      if (options.unlock !== false) {
+        // Inside the tap: a moment of silence, so that the element may play once the audio is made.
+        current = urls.create(silence())
+        audio.src = current
+        audio.play().catch(() => {})
+      }
+      void playFrom(0)
+    }
     return {
       pause: () => {
         if (over) return
