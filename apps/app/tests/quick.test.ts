@@ -108,6 +108,14 @@ describe("the menu's models", () => {
     const google = quickModels('google', mixed, eligible, undefined)
     assert.deepEqual(google.models[0].tiers, ['medium'])
     assert.ok(!google.models.some((q) => q.tiers.includes('smart')))
+    // The same id under another provider (a reseller lists it too) is not THIS provider's role.
+    const elsewhere: RolePicks = { ...auto, smart: { ...auto.smart, provider: 'openrouter' } }
+    const own = quickModels('google', elsewhere, eligible, undefined).models
+    assert.deepEqual(
+      own.find((q) => q.model.id === auto.smart.model.id)?.tiers ?? [],
+      [],
+      'not Smart here',
+    )
     const anthropic = quickModels(
       'anthropic',
       mixed,

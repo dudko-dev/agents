@@ -117,18 +117,18 @@ describe('Auto across providers', () => {
     assert.equal(picks.smart.provider, 'anthropic')
   })
   test('a small window is a candidate only when no other is: one small window shrinks every step', () => {
-    const small: ModelInfo = { ...LISTINGS.google[0], contextWindow: 32_000 }
-    const ranked = rankAcross('cheap', [
-      { provider: 'google', pick: { model: { ...small, id: 'tiny' }, reason: { code: 'only' } } },
+    // Flash-Lite is the cheaper of the two - but with a 32k window it would shrink every step.
+    const lite = LISTINGS.google.find((m) => m.id === 'gemini-3.5-flash-lite')!
+    const haiku = { id: 'claude-haiku-4-5', label: 'Haiku', tools: true, contextWindow: 200_000 }
+    const candidates = (window: number) => [
       {
-        provider: 'anthropic',
-        pick: {
-          model: { id: 'claude-haiku-4-5', label: 'Haiku', tools: true, contextWindow: 200_000 },
-          reason: { code: 'only' },
-        },
+        provider: 'google' as const,
+        pick: { model: { ...lite, contextWindow: window }, reason: { code: 'only' as const } },
       },
-    ])
-    assert.equal(ranked[0].pick.model.id, 'claude-haiku-4-5')
+      { provider: 'anthropic' as const, pick: { model: haiku, reason: { code: 'only' as const } } },
+    ]
+    assert.equal(rankAcross('cheap', candidates(1_048_576))[0].pick.model.id, lite.id)
+    assert.equal(rankAcross('cheap', candidates(32_000))[0].pick.model.id, 'claude-haiku-4-5')
   })
   test('a model known to read images goes before one known not to (Smart)', () => {
     const base = { tools: true, contextWindow: 1_000_000, label: 'x' }
@@ -260,6 +260,25 @@ describe('the roles: Auto with the choices on top', () => {
         .provider,
       'google',
     )
+  })
+  test('Auto across providers uses only what is connected (a listing left of a provider whose key is gone is not)', () => {
+    const { picks } = resolveRoles({
+      operator: 'google',
+      connected: ['google', 'deepseek'],
+      listings: listingsOf('google', 'anthropic', 'deepseek'),
+      choices: {},
+      across: true,
+    })
+    for (const tier of TIERS) assert.notEqual(picks![tier].provider, 'anthropic', tier)
+    // Anthropic's Opus would be the strongest - but its key is gone.
+    const one = resolveRoles({
+      operator: 'deepseek',
+      connected: ['deepseek'],
+      listings: listingsOf('anthropic', 'deepseek'),
+      choices: {},
+      across: true,
+    })
+    for (const tier of TIERS) assert.equal(one.picks![tier].provider, 'deepseek', tier)
   })
   test('no listing yet for the chat provider and no choice: no picks', () => {
     assert.equal(

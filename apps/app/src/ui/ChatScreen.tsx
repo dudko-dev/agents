@@ -86,9 +86,12 @@ const UNAVAILABLE_TEXT = {
 const Unavailable = ({
   models,
   onModels,
+  named,
 }: {
   models: UnavailableModel[]
   onModels: () => void
+  /** Name the provider with the model (more than one is connected). */
+  named: boolean
 }) => {
   const { t } = useI18n()
   return (
@@ -98,7 +101,7 @@ const Unavailable = ({
           <InfoIcon />
           <span>
             {t(UNAVAILABLE_TEXT[m.kind], {
-              model: `${m.label} · ${PROVIDERS[m.provider].label}`,
+              model: named ? `${m.label} · ${PROVIDERS[m.provider].label}` : m.label,
               provider: PROVIDERS[m.provider].label,
               tier:
                 m.tiers.map((tier) => t(`tiers.${tier}`)).join(', ') ||
@@ -333,6 +336,12 @@ export const ChatScreen = ({
     [t, operator, connected, listings, autoPicks, acrossPicks, across, chatModel],
   )
   // What will answer: the one chosen model, Auto across providers, or Auto.
+  const several = connected.length > 1
+  // A run's failed models, as the chat says them: "not available to this key" always; a refused
+  // key or an empty balance per role only with several providers (with one, the run's own error
+  // says it already, for the one provider there is).
+  const failed = (id: string): UnavailableModel[] =>
+    (unavailable[id] ?? []).filter((m) => m.kind === 'unavailable' || several)
   const answering = chatModel
     ? listings
         .find((l) => l.provider === chatModel.provider)
@@ -386,20 +395,25 @@ export const ChatScreen = ({
       renderContent={(m) =>
         m.role !== 'assistant' ? (
           m.content
-        ) : unavailable[m.id] && m.error ? (
-          <Unavailable models={unavailable[m.id]} onModels={onModels} />
+        ) : m.error && failed(m.id).some((f) => f.kind === 'unavailable') ? (
+          <Unavailable models={failed(m.id)} onModels={onModels} named={several} />
         ) : m.error ? (
           <RunError content={m.content} />
         ) : (
           <Markdown text={m.content} streaming={m.pending} />
         )
       }
-      renderMessage={(m, node) =>
-        (unavailable[m.id] && !m.error) || imageRefusals[m.id] ? (
+      // Above the answer (or the run's error, when it said nothing of a model): the roles that
+      // failed on their provider - also when the run went on and answered.
+      renderMessage={(m, node) => {
+        const notes =
+          failed(m.id).length > 0 &&
+          !(m.error && failed(m.id).some((f) => f.kind === 'unavailable'))
+        return notes || imageRefusals[m.id] ? (
           <>
-            {unavailable[m.id] && !m.error && (
+            {notes && (
               <div className="notices">
-                <Unavailable models={unavailable[m.id]} onModels={onModels} />
+                <Unavailable models={failed(m.id)} onModels={onModels} named={several} />
               </div>
             )}
             {imageRefusals[m.id] && <ImageRefused markers={imageRefusals[m.id]} />}
@@ -408,7 +422,7 @@ export const ChatScreen = ({
         ) : (
           node
         )
-      }
+      }}
       showApprovalMode
       renderSubagent={renderSubagent}
       composer={{
