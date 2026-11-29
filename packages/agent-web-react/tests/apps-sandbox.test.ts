@@ -20,6 +20,7 @@ import {
   MCP_APP_SANDBOX_PROXY_READY,
   MCP_APP_SANDBOX_RESOURCE_READY,
   MCP_APP_SANDBOX_SCRIPT,
+  MCP_APP_SCHEME_PARAM,
   mcpAppPolicy,
   mcpAppPolicyOfToken,
   mcpAppPolicyOrigin,
@@ -325,6 +326,35 @@ test('guard shell: no script, the proxy’s exact URL as the only frame, its pol
     shell,
     /allow-top-navigation|allow-popups|allow-forms|allow-modals|allow-downloads| allow="/,
   )
+})
+
+test('guard shell scheme: the scheme on the proxy frame’s src only - frame-src stays the path alone', () => {
+  const proxy = mcpAppSandboxProxyUrl(URL_V1, { connectDomains: ['https://api.example.com'] })
+  assert.ok(proxy)
+  const plain = buildMcpAppSandboxShell(proxy)
+  assert.doesNotMatch(plain, /color-scheme|\?scheme=/)
+  assert.equal(MCP_APP_SCHEME_PARAM, 'scheme')
+  for (const scheme of ['dark', 'light'] as const) {
+    const shell = buildMcpAppSandboxShell(proxy, scheme)
+    // The pin is the same: the same policy, first, with the path alone in frame-src.
+    const policy = mcpAppSandboxShellCsp(proxy)
+    assert.ok(shell.startsWith(plain.slice(0, plain.indexOf('<style>'))))
+    assert.ok(policy.split('; ').includes(`frame-src ${proxy}`))
+    assert.doesNotMatch(policy, /\?/)
+    assert.ok(shell.includes(`<meta name="color-scheme" content="${scheme}">`))
+    assert.ok(shell.includes(`:root{color-scheme:${scheme}}`))
+    assert.match(shell, new RegExp(`iframe\\{[^}]*color-scheme:${scheme}\\}`))
+    const frames = [...shell.matchAll(/<iframe ([^>]*)><\/iframe>/g)]
+    assert.equal(frames.length, 1)
+    assert.equal(
+      frames[0][1],
+      `id="proxy" sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer" src="${proxy}?scheme=${scheme}"`,
+    )
+    assert.doesNotMatch(shell, /<script/i)
+  }
+  for (const bad of ['auto', 'dark&x=1', '"><script>alert(1)</script>', 'Dark']) {
+    assert.equal(buildMcpAppSandboxShell(proxy, bad as 'dark'), plain, bad)
+  }
 })
 
 test('guard shell: refuses anything but a proxy URL this package builds', () => {
@@ -732,6 +762,52 @@ test('guard server: no valid host, or one invalid entry, and nobody gets a page 
     )
   }
   assert.equal(serve(`/sandbox/v1/${TOKEN}`, undefined, ['https://agent.example.com']).status, 200)
+})
+
+test('guard server scheme: ?scheme=light|dark is declared by the page and on the app’s frame; anything else, nothing', async () => {
+  const hosts = parseMcpAppSandboxHosts(HOSTS)
+  const plain = await serve(`/sandbox/v1/${TOKEN}`).text()
+  assert.doesNotMatch(plain, /color-scheme/)
+  assert.equal(plain, mcpAppSandboxPage(hosts))
+  for (const scheme of ['dark', 'light'] as const) {
+    const res = serve(`/sandbox/v1/${TOKEN}?scheme=${scheme}`)
+    assert.equal(res.status, 200)
+    // The same headers (the policy, frame-ancestors): the query changes nothing of the boundary.
+    assert.deepEqual(
+      Object.fromEntries(res.headers),
+      Object.fromEntries(serve(`/sandbox/v1/${TOKEN}`).headers),
+    )
+    const page = await res.text()
+    assert.equal(page, mcpAppSandboxPage(hosts, scheme))
+    assert.ok(page.includes(`<meta name="color-scheme" content="${scheme}">`))
+    assert.ok(page.includes(`:root{color-scheme:${scheme}}`))
+    // The app's frame (created by the script) is styled by the page's own rule.
+    assert.match(page, new RegExp(`iframe\\{[^}]*color-scheme:${scheme}\\}`))
+    assert.ok(page.includes(`<script>${MCP_APP_SANDBOX_SCRIPT}</script>`))
+    assert.equal(
+      page.replace(/<meta name="color-scheme"[^>]*>|:root\{[^}]*\}|;color-scheme:\w+/g, ''),
+      plain,
+    )
+  }
+  for (const bad of [
+    'auto',
+    'Dark',
+    'dark%22%3E%3Cscript%3Ealert(1)%3C%2Fscript%3E',
+    '%22%3E%3C%2Fstyle%3E%3Cscript%3Ealert(1)%3C%2Fscript%3E',
+    'light%20dark',
+    '',
+  ]) {
+    const page = await serve(`/sandbox/v1/${TOKEN}?scheme=${bad}`).text()
+    assert.equal(page, plain, bad)
+  }
+  // Only the first value counts; a second one adds nothing.
+  assert.equal(
+    await serve(`/sandbox/v1/${TOKEN}?scheme=dark&scheme=%3Cscript%3E`).text(),
+    mcpAppSandboxPage(hosts, 'dark'),
+  )
+  assert.equal(await serve(`/sandbox/v1/${TOKEN}?scheme=%3Cscript%3E&scheme=dark`).text(), plain)
+  // Still 400 for a bad token, whatever the query.
+  assert.equal(serve('/sandbox/v1/nope?scheme=dark').status, 400)
 })
 
 test('guard page: the hosts are data, not script - an entry cannot close the element', () => {

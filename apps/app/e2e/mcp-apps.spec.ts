@@ -4,6 +4,7 @@ import type { Locator, Page } from '@playwright/test'
 import { mcpAppSandboxResponse } from '@dudko.dev/agent-web-react/mcp-app-sandbox'
 import { APP_SANDBOX_ORIGIN } from '../src/mcp/app-sandbox.ts'
 import { startLocalMcpServer, type LocalMcpServer } from './servers.ts'
+import { distance, lightness, pixelsOf, rgbOf } from './png.ts'
 import { connectGoogle, mockGemini, plan, sidewaysScroll, type GeminiCall } from './providers.ts'
 import { expect, test } from './test.ts'
 
@@ -196,6 +197,53 @@ test("a tool's app: drawn in the chat on the sandbox page's origin, under the si
   await page.locator('.awr-approval--app').getByRole('button', { name: 'Allow once' }).click()
   await expect(app.locator('#status')).toHaveText('ok: booked:SL 418')
   expect(server.calls.filter((c) => c.name === 'flights.book')).toHaveLength(1)
+})
+
+test("a dark app with a transparent body, through the production sandbox address: on the app's dark surface, not on white", async ({
+  page,
+  baseURL,
+}) => {
+  await serveSandbox(page, baseURL!)
+  // A real app's look: dark by default (`color-scheme: dark`), a transparent body, `data-theme`
+  // from the host. Every layer between the app's page and it declares the frame's scheme - the
+  // frame element, the shell, the sandbox page (`?scheme=dark`) and its frame - so the browser
+  // paints no opaque canvas: it sits on the chat's colour.
+  server = await startLocalMcpServer({ cors: '*', appTools: { look: 'themed' } })
+  await mockGemini(page, script)
+  await open(page, server.url, true)
+  await ask(page)
+  const frame = page.locator('.awr-msg--assistant').last().locator('.awr-frame--app')
+  await expect(frame).toHaveAttribute('data-sandbox', 'origin', { timeout: 15_000 })
+  const outer = page.locator(`iframe[title="${APP_TITLE}"]`)
+  await expect(outer).toHaveAttribute('data-color-scheme', 'dark')
+  const app = appOf(page)
+  await expect(app.locator('body')).toHaveAttribute('data-result', 'yes', { timeout: 15_000 })
+  await expect(app.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await settled(page)
+  await render(page, 'mcp-app-dark', frame)
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await settled(page)
+  // Read off a screenshot, where the frame is seen (a tall app runs under the composer).
+  await outer.scrollIntoViewIfNeeded()
+  const box = await outer.boundingBox()
+  const view = await page.locator('.awr-chat__body').boundingBox()
+  expect(box && view).toBeTruthy()
+  const top = Math.max(box!.y, view!.y)
+  const bottom = Math.min(box!.y + box!.height, view!.y + view!.height)
+  expect(bottom - top).toBeGreaterThan(40)
+  const y = top - box!.y + Math.min(40, (bottom - top) / 2)
+  const surface = rgbOf(await outer.evaluate((el) => getComputedStyle(el).backgroundColor))
+  expect(lightness(surface)).toBeLessThan(60)
+  for (const edge of await pixelsOf(page, outer, [
+    [3, y],
+    [-3, y],
+  ])) {
+    expect(lightness(edge)).toBeLessThan(60)
+    expect(distance(edge, surface)).toBeLessThanOrEqual(3)
+  }
+  // The sandbox page was told the scheme by its URL's query.
+  const proxy = page.frameLocator(`iframe[title="${APP_TITLE}"]`).locator('#proxy')
+  expect(await proxy.getAttribute('src')).toMatch(/\?scheme=dark$/)
 })
 
 test('apps off (the default): nothing declared to the server, no frame in the chat, the sandbox page never asked', async ({

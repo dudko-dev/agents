@@ -4,10 +4,13 @@ import {
   MCP_APP_POLICY_TOKEN_MAX_CHARS,
   MCP_APP_SANDBOX_PROXY_READY,
   MCP_APP_SANDBOX_RESOURCE_READY,
+  MCP_APP_SCHEME_PARAM,
+  mcpAppColorScheme,
   mcpAppPolicy,
   mcpAppPolicyOfToken,
   mcpAppPolicyOrigin,
   mcpAppPolicyToken,
+  type McpAppColorScheme,
   type McpAppPolicyOrigins,
 } from './mcp-app-policy.js'
 
@@ -42,12 +45,14 @@ export {
   MCP_APP_POLICY_TOKEN_MAX_CHARS,
   MCP_APP_SANDBOX_PROXY_READY,
   MCP_APP_SANDBOX_RESOURCE_READY,
+  MCP_APP_SCHEME_PARAM,
+  mcpAppColorScheme,
   mcpAppPolicy,
   mcpAppPolicyOfToken,
   mcpAppPolicyOrigin,
   mcpAppPolicyToken,
 }
-export type { McpAppPolicyOrigins }
+export type { McpAppColorScheme, McpAppPolicyOrigins }
 
 /** A host origin pattern: `https://<prefix>*<suffix>.<rest>`, `*` one run of `[a-z0-9-]`. */
 export interface McpAppSandboxHostPattern {
@@ -219,17 +224,31 @@ export const MCP_APP_SANDBOX_SCRIPT = `(function () {
 const json = (value: unknown): string =>
   JSON.stringify(value).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026')
 
-/** The page: the hosts as data, the script. Serve it with `mcpAppSandboxHeaders`. */
-export const mcpAppSandboxPage = (hosts: McpAppSandboxHosts): string =>
-  '<!doctype html><html><head><meta charset="utf-8"><meta name="robots" content="noindex">' +
-  '<title>MCP App sandbox</title>' +
-  '<style>html,body{margin:0;height:100%;overflow:hidden;background:transparent}' +
-  'iframe{display:block;border:0;width:100%;height:100%}</style></head><body>' +
-  `<script type="application/json" id="mcp-app-sandbox-hosts">${json({
-    origins: hosts.origins,
-    patterns: hosts.patterns,
-  })}</script>` +
-  `<script>${MCP_APP_SANDBOX_SCRIPT}</script></body></html>`
+/**
+ * The page: the hosts as data, the script. Serve it with `mcpAppSandboxHeaders`. `scheme` (the
+ * frame's colour scheme, `?scheme=` of the page's URL) is declared by the page and on the app's
+ * frame - only `light` / `dark`; without one the page declares nothing.
+ */
+export const mcpAppSandboxPage = (
+  hosts: McpAppSandboxHosts,
+  scheme?: McpAppColorScheme,
+): string => {
+  const s = mcpAppColorScheme(scheme)
+  return (
+    '<!doctype html><html><head><meta charset="utf-8"><meta name="robots" content="noindex">' +
+    (s ? `<meta name="color-scheme" content="${s}">` : '') +
+    '<title>MCP App sandbox</title>' +
+    `<style>${s ? `:root{color-scheme:${s}}` : ''}` +
+    'html,body{margin:0;height:100%;overflow:hidden;background:transparent}' +
+    `iframe{display:block;border:0;width:100%;height:100%${s ? `;color-scheme:${s}` : ''}}` +
+    '</style></head><body>' +
+    `<script type="application/json" id="mcp-app-sandbox-hosts">${json({
+      origins: hosts.origins,
+      patterns: hosts.patterns,
+    })}</script>` +
+    `<script>${MCP_APP_SANDBOX_SCRIPT}</script></body></html>`
+  )
+}
 
 /** Browser features the page and the app may never use, whatever an app asks for. */
 export const MCP_APP_SANDBOX_PERMISSIONS_POLICY =
@@ -279,7 +298,8 @@ const plain = (status: number, text: string, extra: Record<string, string> = {})
 
 /**
  * A fetch handler for the sandbox page: `GET` / `HEAD` of `<path>/<policy>` is the page, with its
- * headers; a token that is not exactly what `mcpAppPolicyToken` writes is 400; another method 405;
+ * headers (and `?scheme=light|dark`, the frame's colour scheme - anything else is none); a token
+ * that is not exactly what `mcpAppPolicyToken` writes is 400; another method 405;
  * any other path 404; no valid host origin (or an invalid entry in the setting) 503 - a sandbox
  * nobody may frame is a configuration error, not a page.
  */
@@ -287,7 +307,7 @@ export const mcpAppSandboxResponse = (
   request: Request,
   options: McpAppSandboxServeOptions,
 ): Response => {
-  const { pathname } = new URL(request.url)
+  const { pathname, searchParams } = new URL(request.url)
   const base = options.path.replace(/\/+$/, '')
   if (!pathname.startsWith(`${base}/`)) return plain(404, 'Not found')
   const token = pathname.slice(base.length + 1)
@@ -301,7 +321,8 @@ export const mcpAppSandboxResponse = (
   if (hosts.invalid.length > 0 || hosts.frameAncestors.length === 0) {
     return plain(503, 'This sandbox has no valid allowed host origins')
   }
-  return new Response(request.method === 'HEAD' ? null : mcpAppSandboxPage(hosts), {
+  const scheme = mcpAppColorScheme(searchParams.get(MCP_APP_SCHEME_PARAM))
+  return new Response(request.method === 'HEAD' ? null : mcpAppSandboxPage(hosts, scheme), {
     status: 200,
     headers: mcpAppSandboxHeaders(policy, hosts),
   })

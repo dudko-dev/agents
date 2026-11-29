@@ -886,6 +886,22 @@ size, source }` - the bytes stay with the host) or `sampling` (the core's `AppSa
 server, resourceUri, messages: [{ role, text, images }], systemPrompt?, maxTokens,
 requestedMaxTokens, temperature? }`).
 
+**The frame's colour scheme.** An app is told the host's theme (`hostContext.theme`: `<AgentChat
+theme>`, resolved for `"auto"`; `<McpAppFrame theme>`), and its frame is drawn in that scheme -
+`light` or `dark`, fixed when the frame is drawn (a later theme reaches the app as
+`ui/notifications/host-context-changed`; the frame is never reloaded for it). Every document of
+ours between your page and the app declares that scheme - the frame element (`data-color-scheme`
+and the stylesheet's `color-scheme`: light on white as before, dark on the chat's own `--awr-bg`),
+the shell (`<meta name="color-scheme">`, `:root` and its frame) and, on an origin of its own, the
+sandbox page (told by its URL's query, `?scheme=dark`; `frame-src` stays the path alone). A browser
+paints an OPAQUE canvas behind a document whose scheme is not its frame element's, so without them
+an app that is dark with a transparent body was drawn on a canvas that was not the chat's (white on
+iOS). An app that declares no scheme still gets the browser's light canvas in a dark chat, so it
+stays readable. `mcpAppColorScheme(value)` (only `light` / `dark`) and `MCP_APP_SCHEME_PARAM` are
+exported; `buildMcpAppDocument(html, csp, scheme?)`, `buildMcpAppSandboxShell(url, scheme?)` and
+`mcpAppSandboxPage(hosts, scheme?)` take it. A sandbox page deployed before this reads no query: a
+dark frame through it is drawn as before.
+
 **Apps of one server off.** `useMcpServers().add({ name, url, apps: false })` keeps that server's
 apps off while the others' are shown (remembered with the server list, like `skills`;
 `servers[i].apps`): nothing is declared to it, none of its apps is read or drawn, a tool it marks
@@ -1091,8 +1107,9 @@ Add HSTS on a real domain. Do not add `X-Frame-Options` (`frame-ancestors` decid
 ```
 your page
 └ <iframe sandbox="allow-scripts allow-same-origin" srcdoc=SHELL>       your origin; ours, no script
-   SHELL: script-src 'none'; frame-src = the sandbox page's exact URL
-   └ <iframe sandbox="allow-scripts allow-same-origin" src=<url>/<policy>>   the sandbox origin
+   SHELL: script-src 'none'; frame-src = the sandbox page's exact URL (the path)
+   └ <iframe sandbox="allow-scripts allow-same-origin" src=<url>/<policy>?scheme=dark|light>
+                                                                         the sandbox origin
       the page: its policy header; relays messages
       └ <iframe sandbox="allow-scripts allow-same-origin">                  the sandbox origin
          the app, written into it (document.write): it inherits the policy

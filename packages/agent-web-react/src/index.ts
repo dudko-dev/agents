@@ -535,8 +535,11 @@ export {
   MCP_APP_POLICY_TOKEN_MAX_CHARS,
   MCP_APP_SANDBOX_PROXY_READY,
   MCP_APP_SANDBOX_RESOURCE_READY,
+  MCP_APP_SCHEME_PARAM,
+  mcpAppColorScheme,
   mcpAppPolicyToken,
 } from './mcp-app-policy.js'
+export type { McpAppColorScheme } from './mcp-app-policy.js'
 export type { AppView } from './types.js'
 export type {
   AppToolCallRequest,

@@ -46,7 +46,9 @@ export interface LocalMcpOptions {
   /** The Skills extension (2026-07-28): `<server>/git-workflow`, `pdf-processing`, … */
   skills?: boolean
   /** MCP Apps: the "travel" tools (`flights.search` with its app `ui://travel/results.html`, …). */
-  appTools?: boolean
+  /** `look`: how the app draws itself against the host's colour scheme (`'themed'`: dark by
+   * default, a transparent body, `data-theme` from the host). */
+  appTools?: boolean | { look?: 'opaque' | 'themed' | 'schemeless' }
 }
 
 interface TestServers {
