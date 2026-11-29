@@ -1179,7 +1179,9 @@ tool, open a link, put a message in the chat. Everything below is a guard with a
   entry that is not an origin (`'unsafe-eval'`, `*`, `data:`, `https:`, a path, an entry with `;`
   that would add a directive, a `*.tld` wildcard, plain `http:` off loopback) is refused and
   logged. Nothing declared = no network. Frames, `<base>`, workers and plugins are not granted
-  in the React frame whatever is declared. Permissions (camera, microphone, geolocation,
+  in the React frame whatever is declared. The React frame's policy carries `'wasm-unsafe-eval'`
+  (WebAssembly compiles: a module calls only what the app's script hands it, the network is still
+  `connect-src`) and never `'unsafe-eval'` (`eval`, `new Function`, string timers stay refused). Permissions (camera, microphone, geolocation,
   clipboard) are never granted.
 - **An app calls only its own server's tools that let it.** A tool whose `visibility` leaves
   out `'app'`, or that the server does not list, is refused before a request is sent; a tool for
