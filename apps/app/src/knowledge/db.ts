@@ -76,8 +76,7 @@ export class IdbKnowledgeStore implements KnowledgeStore {
   async meta(): Promise<IndexMeta | undefined> {
     const db = await this.db()
     return (await result(db.transaction(META).objectStore(META).get('index'))) as
-      | IndexMeta
-      | undefined
+      IndexMeta | undefined
   }
 
   async reset(meta: IndexMeta): Promise<void> {
@@ -111,8 +110,7 @@ export class IdbKnowledgeStore implements KnowledgeStore {
   async chunk(id: string): Promise<StoredChunk | undefined> {
     const db = await this.db()
     return (await result(db.transaction(CHUNKS).objectStore(CHUNKS).get(id))) as
-      | StoredChunk
-      | undefined
+      StoredChunk | undefined
   }
 
   /** Delete the chunks of these documents (and the documents) inside `t`. */

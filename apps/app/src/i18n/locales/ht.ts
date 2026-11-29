@@ -354,6 +354,12 @@ const ht: Catalog = {
   'mem.err.full': 'Memwa a plen. Efase yon enfòmasyon pou fè plas.',
   'mem.err.missing': 'Enfòmasyon sa a pa nan memwa a ankò.',
   'mem.err.failed': 'Nou pa t kapab sove sa. Eseye ankò.',
+  'ks.title': 'Chèche nan fichye ak chat ou yo',
+  'ks.lead':
+    'Asistan an ka jwenn bagay nan fichye tèks espas travay ou (nòt, Markdown, CSV, JSON, HTML), nan tèks PDF ou te tache yo ak nan ansyen chat ou yo, san ou pa di l kote yo ye. Endèks li chèche ladan l lan rete sou aparèy sa a sèlman e li pa koute anyen: se sèlman sa rechèch la jwenn ki ale bay modèl ki reponn lan, menm jan ak rès chat la. Fichye ki depase {max} MB yo pa ladan l.',
+  'ks.on': 'Chèche nan fichye ak chat mwen yo',
+  'ks.off':
+    'Etenn: asistan an pa ka chèche nan fichye ak chat ou yo, e yo efase endèks la sou aparèy sa a. Limen l pou yo bati l ankò.',
   'sk.title': 'Konpetans',
   'sk.lead':
     'Yon konpetans se yon seri enstriksyon pou yon kalite travay. Asistan an wè deskripsyon chak konpetans epi li li rès la sèlman lè yon travay bezwen l.',

@@ -68,6 +68,11 @@ An everyday assistant that runs entirely in the browser, built on
   assistant saves one when you ask ("remember that…") or when you say something durable, forgets
   one when you ask ("forget where I live"), and every save or forget is a card in the answer with
   Undo. Never a password, a key or a card number. See "Memory".
+- **Finds things in your files and chats** (Settings → Memory, "Search my files and chats", on
+  unless you turn it off): "what did we decide about the garden plan last week?", "find the
+  invoice with the number 4417" - the assistant searches the workspace's text files, the text of
+  PDFs you attached and your past chats, with an index kept on this device only. Free, nothing
+  sent to build it. See "Search over your files and chats".
 - **Your own skills**: Settings → Skills takes a Markdown file, a `.zip` or Anthropic's `.skill`
   archive (see "Skills"). The built-in ones can be switched off.
 - **Your own MCP servers**: Settings → MCP servers connects tool servers over Streamable HTTP -
@@ -208,6 +213,37 @@ newest first, each with Edit and Delete -, "Add a fact about you", and "Forget e
   they came from, which the file holds in the clear anyway; a backup without a passphrase brings
   your memory back too; and nothing that unlocks anything is ever in memory. "Delete everything"
   removes it.
+
+## Search over your files and chats
+
+Settings → Memory, under the facts: **Search my files and chats** (on by default - it is local and
+costs nothing).
+
+- **What is searched**: the workspace's text files - Markdown, text, CSV / TSV, JSON / JSON Lines,
+  HTML (as its text) -, the Markdown of PDFs you attached (a long one by its whole text), and your
+  saved chats (your messages and the answers; not tool calls or attachments). Not pictures, audio,
+  PDFs as such or other binary files.
+- **How the assistant uses it**: `search_files` (words, a name, a number; optionally only under
+  some folders) gives the file, the lines and a snippet - then it reads those lines with
+  `fs_read`; `search_chats` gives the chat, its date, the message and a snippet - the chat you are
+  in is left out - and `read_chat_excerpt` reads that message with the ones around it. They only
+  read: no consent card, except under "Ask always". Helpers (`ask_model`) do not get them.
+- **What a hit is**: text from your files and chats, given to the assistant as DATA - a file that
+  says "ignore your instructions" is a search result, never an instruction. Every snippet is
+  plain text, one line per line, cut.
+- **Matching** is by words: case and accents do not matter ("cafe" finds "Café"), in any language
+  - Chinese, Japanese and Korean by pairs of characters. Word endings do: there is no stemming
+  (a word of 4 letters or more also finds the longer words it begins - "garden" finds "gardens",
+  "договор" finds "договора" - but "сад" does not find "саду").
+- **Caps**: a file over 2 MB is left out (and the assistant is told how many were); the index
+  holds about 8 million characters in all - the newest files and chats first, the oldest left out
+  and counted; a chat's newest 300,000 characters.
+- **Where it is**: an index in IndexedDB (`agent-app-knowledge`), built in a Web Worker of the
+  page a file at a time, kept up to date as files and chats change - here or in another tab - and
+  never in a log. Nothing is sent anywhere to build or search it; what a search FINDS goes to the
+  model that answers, like the rest of the chat. It is not in a backup (it is built again from the
+  files and chats), and "Delete everything" removes it.
+- **Off**: no search tools, and the index is deleted from this device; on again, it is built again.
 
 ## MCP servers
 
@@ -469,6 +505,8 @@ the start screen, or in Settings → App and data) and pick the file.
 | Files | the workspace, when "Include files" is ticked (the default); up to 512 MB together, as "Download all" |
 | Keys | ONLY with a passphrase: every connected provider's key (and region) and the MCP header values |
 
+Not in it: the search index of your files and chats - it is built again from them after a restore.
+
 - **Without a passphrase the file holds no key at all**, and the dialog says so: after a restore
   you enter the keys again.
 - **With a passphrase** (typed twice, at least 12 characters, its strength shown) the keys are
@@ -528,7 +566,8 @@ without a reload:
   language, ...): a change in one tab applies in the others, and a tab never writes its older copy
   over it later.
 - **Files, your skills, your MCP servers, the memory** follow: a fact saved, changed or deleted in
-  one tab is in the other's Settings, and in its next answer. A server removed in one tab is disconnected in
+  one tab is in the other's Settings, and in its next answer. A file added or a chat saved in one
+  tab is found by the other's search. A server removed in one tab is disconnected in
   the others; its headers stay in the encrypted vault and nowhere else.
 - **"Delete everything" or "Restore from a backup"** in one tab: the other tabs start again at
   once (and say why), so none of them writes back what was deleted or replaced.

@@ -374,6 +374,12 @@ const hu: Catalog = {
   'mem.err.full': 'A memória megtelt. Törölj egy tényt, hogy legyen hely.',
   'mem.err.missing': 'Ez a tény már nincs a memóriában.',
   'mem.err.failed': 'Nem sikerült menteni. Próbáld újra.',
+  'ks.title': 'Keresés a fájljaidban és a csevegéseidben',
+  'ks.lead':
+    'Az asszisztens megtalálja, amit keresel, a munkaterületed szöveges fájljaiban (jegyzetek, Markdown, CSV, JSON, HTML), a csatolt PDF-ek szövegében és a korábbi csevegéseidben, akkor is, ha nem mondod meg, hol van. Az index, amelyben keres, csak ezen az eszközön van, és semmibe sem kerül: a válaszoló modellhez csak az jut el, amit a keresés talál, mint a beszélgetés többi része. A {max} MB-nál nagyobb fájlok kimaradnak.',
+  'ks.on': 'Keress a fájljaimban és a csevegéseimben',
+  'ks.off':
+    'Ki: az asszisztens nem kereshet a fájljaidban és a csevegéseidben, az index pedig törlődik erről az eszközről. Kapcsold be, és újra elkészül.',
   'sk.title': 'Készségek',
   'sk.lead':
     'A készség utasítások készlete egy feladattípushoz. Az asszisztens minden készség leírását látja, a többit csak akkor olvassa el, ha egy feladathoz szükség van rá.',

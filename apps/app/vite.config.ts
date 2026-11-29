@@ -31,9 +31,10 @@ const appVersion = (() => {
 const base = (process.env.APP_BASE ?? '/app/').replace(/\/*$/, '/')
 
 /**
- * What the two Web Workers (run_sql's SQLite, run_js's QuickJS) need to start, by file name - read
- * from their own builds, which Vite runs before the page's bundle is written - so the service
- * worker can precache them: a tab left open across a deploy, or offline, can still start them.
+ * What the Web Workers (run_sql's SQLite, run_js's QuickJS, the search index of the person's files
+ * and chats) need to start, by file name - read from their own builds, which Vite runs before the
+ * page's bundle is written - so the service worker can precache them: a tab left open across a
+ * deploy, or offline, can still start them.
  */
 const WORKER_FILES = new Set<string>()
 /**
@@ -222,8 +223,9 @@ export default defineConfig({
       },
     ],
   },
-  // run_js's sandbox, run_sql's database and the two document converters are module Web Workers
-  // that import the core / SQLite / the converters.
+  // run_js's sandbox, run_sql's database, the two document converters and the search index are
+  // module Web Workers (same origin, no eval) that import the core / SQLite / the converters / the
+  // app's own index.
   worker: { format: 'es', plugins: () => [workerFiles()] },
   // All ship WebAssembly found next to their JS (`new URL(…, import.meta.url)`): not pre-bundled.
   optimizeDeps: {

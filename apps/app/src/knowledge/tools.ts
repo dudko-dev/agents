@@ -46,7 +46,10 @@ const indexNote = (status: KnowledgeStatus, kind: 'file' | 'chat') => ({
     ? {
         skipped: {
           ...(status.tooLarge
-            ? { tooLarge: status.tooLarge, over: `${KNOWLEDGE_LIMITS.maxFileBytes / 1024 / 1024} MB` }
+            ? {
+                tooLarge: status.tooLarge,
+                over: `${KNOWLEDGE_LIMITS.maxFileBytes / 1024 / 1024} MB`,
+              }
             : {}),
           ...(status.overCap ? { indexFull: status.overCap } : {}),
         },
@@ -84,7 +87,13 @@ const excerptText = (text: string, max: number): { text: string; cut: boolean } 
     lines.push(line)
     size += line.length + 1
   }
-  return { text: lines.join('\n').replace(/\n{3,}/g, '\n\n').trim(), cut }
+  return {
+    text: lines
+      .join('\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim(),
+    cut,
+  }
 }
 
 const queryOf = (raw: string): string => cleanLine(raw, KNOWLEDGE_LIMITS.maxQueryChars)
@@ -123,11 +132,21 @@ export const createKnowledgeTools = (deps: KnowledgeToolsDeps): AgentToolSet => 
           .number()
           .int()
           .optional()
-          .describe(`How many hits (default ${KNOWLEDGE_LIMITS.defaultHits}, at most ${KNOWLEDGE_LIMITS.maxHits})`),
+          .describe(
+            `How many hits (default ${KNOWLEDGE_LIMITS.defaultHits}, at most ${KNOWLEDGE_LIMITS.maxHits})`,
+          ),
       }),
       promptHint: '{ query: string, paths?: string[], limit?: number }',
       readOnly: true,
-      execute: async ({ query, paths, limit }: { query: string; paths?: string[]; limit?: number }) => {
+      execute: async ({
+        query,
+        paths,
+        limit,
+      }: {
+        query: string
+        paths?: string[]
+        limit?: number
+      }) => {
         const q = queryOf(query)
         if (!q) throw new Error('the query is empty - write the words to look for')
         // A path from the model is never taken as given (`workspacePath`); "/" is everything.
@@ -158,14 +177,16 @@ export const createKnowledgeTools = (deps: KnowledgeToolsDeps): AgentToolSet => 
     }),
     [SEARCH_CHATS_TOOL]: defineTool({
       description:
-        "Search the user's earlier conversations with you in this browser (their messages and your answers; not this conversation) for words, a name or a number - \"what did we decide about…\", \"the recipe you gave me\". Hits name the chat (its id, title, date), the message (its number and who wrote it) and a short snippet: read the message and the ones around it with read_chat_excerpt before you rely on it. Matching is by words (case and accents do not matter, word endings do).",
+        'Search the user\'s earlier conversations with you in this browser (their messages and your answers; not this conversation) for words, a name or a number - "what did we decide about…", "the recipe you gave me". Hits name the chat (its id, title, date), the message (its number and who wrote it) and a short snippet: read the message and the ones around it with read_chat_excerpt before you rely on it. Matching is by words (case and accents do not matter, word endings do).',
       inputSchema: z.object({
         query: z.string().describe('The words to look for'),
         limit: z
           .number()
           .int()
           .optional()
-          .describe(`How many hits (default ${KNOWLEDGE_LIMITS.defaultHits}, at most ${KNOWLEDGE_LIMITS.maxHits})`),
+          .describe(
+            `How many hits (default ${KNOWLEDGE_LIMITS.defaultHits}, at most ${KNOWLEDGE_LIMITS.maxHits})`,
+          ),
       }),
       promptHint: '{ query: string, limit?: number }',
       readOnly: true,
@@ -198,7 +219,7 @@ export const createKnowledgeTools = (deps: KnowledgeToolsDeps): AgentToolSet => 
     }),
     [READ_CHAT_TOOL]: defineTool({
       description:
-        'Read a message of an earlier conversation that search_chats found, with the messages around it (by default one before and one after): pass the hit\'s chatId and message number.',
+        "Read a message of an earlier conversation that search_chats found, with the messages around it (by default one before and one after): pass the hit's chatId and message number.",
       inputSchema: z.object({
         chatId: z.string().describe("The hit's chatId"),
         message: z.number().int().describe("The hit's message number"),
@@ -206,11 +227,21 @@ export const createKnowledgeTools = (deps: KnowledgeToolsDeps): AgentToolSet => 
           .number()
           .int()
           .optional()
-          .describe(`Messages before and after it (default ${KNOWLEDGE_LIMITS.excerptAround}, at most ${KNOWLEDGE_LIMITS.maxExcerptAround})`),
+          .describe(
+            `Messages before and after it (default ${KNOWLEDGE_LIMITS.excerptAround}, at most ${KNOWLEDGE_LIMITS.maxExcerptAround})`,
+          ),
       }),
       promptHint: '{ chatId: string, message: number, around?: number }',
       readOnly: true,
-      execute: async ({ chatId, message, around }: { chatId: string; message: number; around?: number }) => {
+      execute: async ({
+        chatId,
+        message,
+        around,
+      }: {
+        chatId: string
+        message: number
+        around?: number
+      }) => {
         if (typeof chatId !== 'string' || !CHAT_ID.test(chatId))
           throw new Error('no such chat - pass the chatId of a search_chats hit')
         if (chatId === deps.currentChat())
@@ -220,13 +251,32 @@ export const createKnowledgeTools = (deps: KnowledgeToolsDeps): AgentToolSet => 
         const index = Math.floor(message)
         if (!(index >= 0 && index < record.messages.length))
           throw new Error(`that chat has messages 0 to ${record.messages.length - 1}`)
-        const span = Math.max(0, Math.min(KNOWLEDGE_LIMITS.maxExcerptAround, Math.floor(around ?? KNOWLEDGE_LIMITS.excerptAround)))
-        const messages: { message: number; role: 'user' | 'assistant'; text: string; cut?: true }[] = []
+        const span = Math.max(
+          0,
+          Math.min(
+            KNOWLEDGE_LIMITS.maxExcerptAround,
+            Math.floor(around ?? KNOWLEDGE_LIMITS.excerptAround),
+          ),
+        )
+        const messages: {
+          message: number
+          role: 'user' | 'assistant'
+          text: string
+          cut?: true
+        }[] = []
         let total = 0
-        for (let i = Math.max(0, index - span); i <= Math.min(record.messages.length - 1, index + span); i++) {
+        for (
+          let i = Math.max(0, index - span);
+          i <= Math.min(record.messages.length - 1, index + span);
+          i++
+        ) {
           const m = record.messages[i]
-          if ((m.role !== 'user' && m.role !== 'assistant') || typeof m.content !== 'string') continue
-          const room = Math.min(KNOWLEDGE_LIMITS.excerptMessageChars, KNOWLEDGE_LIMITS.excerptChars - total)
+          if ((m.role !== 'user' && m.role !== 'assistant') || typeof m.content !== 'string')
+            continue
+          const room = Math.min(
+            KNOWLEDGE_LIMITS.excerptMessageChars,
+            KNOWLEDGE_LIMITS.excerptChars - total,
+          )
           if (room <= 0) break
           const { text, cut } = excerptText(m.content, room)
           if (!text) continue

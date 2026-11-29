@@ -110,7 +110,10 @@ test('fs_read takes a line range: those lines, said which of how many; the cap c
   await vfs.write('/long.md', `${lines.join('\n')}\n`)
   const tools = createFileTools(vfs, { maxReadChars: 30 })
   // Without a range: as before (the whole file up to the cap).
-  assert.match(String(await callTool(tools, 'fs_read', { path: '/long.md' })), /^line 1\n.*truncated/s)
+  assert.match(
+    String(await callTool(tools, 'fs_read', { path: '/long.md' })),
+    /^line 1\n.*truncated/s,
+  )
   assert.equal(
     await callTool(tools, 'fs_read', { path: '/long.md', startLine: 3, endLine: 4 }),
     '[/long.md, lines 3-4 of 12]\nline 3\nline 4',

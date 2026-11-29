@@ -371,6 +371,12 @@ const hr: Catalog = {
   'mem.err.full': 'Memorija je puna. Izbrišite činjenicu da oslobodite mjesto.',
   'mem.err.missing': 'Ove činjenice više nema u memoriji.',
   'mem.err.failed': 'Spremanje nije uspjelo. Pokušajte ponovno.',
+  'ks.title': 'Pretraživanje vaših datoteka i razgovora',
+  'ks.lead':
+    'Asistent može pronaći ono što tražite u tekstnim datotekama vašeg radnog prostora (bilješke, Markdown, CSV, JSON, HTML), u tekstu priloženih PDF-ova i u vašim prijašnjim razgovorima, i kad ne kažete gdje je. Indeks koji pretražuje nalazi se samo na ovom uređaju i ništa ne stoji: modelu koji odgovara ide samo ono što je pretraga pronašla, kao i ostatak razgovora. Datoteke veće od {max} MB se izostavljaju.',
+  'ks.on': 'Pretražuj moje datoteke i razgovore',
+  'ks.off':
+    'Isključeno: asistent ne može pretraživati vaše datoteke i razgovore, a indeks je izbrisan s ovog uređaja. Uključite da se ponovno izgradi.',
   'sk.title': 'Vještine',
   'sk.lead':
     'Vještina je skup uputa za određenu vrstu zadatka. Asistent vidi opis svake vještine, a ostalo čita samo kad je zadatku potrebno.',

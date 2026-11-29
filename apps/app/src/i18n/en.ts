@@ -386,6 +386,12 @@ export const en = {
   'mem.err.full': 'Memory is full. Delete a fact to make room.',
   'mem.err.missing': 'This fact is no longer in memory.',
   'mem.err.failed': 'This could not be saved. Try again.',
+  'ks.title': 'Search over your files and chats',
+  'ks.lead':
+    "The assistant can find things in your workspace's text files (notes, Markdown, CSV, JSON, HTML), in the text of PDFs you attached and in your past chats, without being told where they are. The index it searches lives on this device only and costs nothing: only what a search finds goes to the model that answers, like the rest of the chat. Files over {max} MB are left out.",
+  'ks.on': 'Search my files and chats',
+  'ks.off':
+    'Off: the assistant cannot search your files and chats, and the index is deleted from this device. Turn it on to build it again.',
   'sk.title': 'Skills',
   'sk.lead':
     "A skill is a set of instructions for a kind of task. The assistant sees each skill's description and reads the rest only when a task needs it.",

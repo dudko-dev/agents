@@ -140,6 +140,56 @@ its own.
   were read (`ChatRoute`). Helpers get none of it (`tests/memory.test.ts` scans the helper's
   tools). The card is the React package's `MemoryCard`, drawn by `renderToolCard`. Guards:
   `tests/memory.test.ts` (+ mutation checks), `e2e/memory.spec.ts`.
+- **Search over your files and chats: local, lexical, free.** Settings → Memory, under the facts:
+  "Search my files and chats" (ON by default - nothing is sent to build or search it, it costs
+  nothing; `settings.localSearch`, added without a version - absent = on). The agent gets
+  `search_files` (`query`, `paths` - each through `workspacePath` -, `limit` 8 / 20: path,
+  `startLine` / `endLine`, the best `line`, the score, a snippet; the model reads on with
+  `fs_read`'s line range - the core's, browser only) and `search_chats` (`query`, `limit`: the
+  chat's id, title, date, the message's number and role, a snippet; the CURRENT chat left out) and
+  `read_chat_excerpt` (`chatId`, `message`, `around` 1 / 3: that message and its neighbours, each
+  cut at 3,000 characters, 9,000 in all; the current chat refused) - a chat has no file tool, and
+  a small read costs only for the hit the model follows, where longer snippets would cost on every
+  hit. All three READ: marked read-only (no card under "Ask before changes", asked under "Ask
+  always"), NEVER in `CONSENT_RULES`; helpers (`ask_model`) never get them; off = no tools, no
+  sentence in the instruction (`LOCAL_SEARCH_LINE`, taken from the deferred `extras` like the
+  facts) and no index - switching off deletes it (`knowledge/drop.ts`). What they return is DATA:
+  `untrusted: true` and `UNTRUSTED_NOTE` on every result (the core's `web_search` way), every
+  snippet / path / title / excerpt line through `cleanLine` (one line per line, no control, zero-width
+  or text-direction character, cut). `src/knowledge/`: `tokenize` (pure: `Intl.Segmenter` words
+  or a letters-and-digits fallback - which one is in `TOKENIZER_ID`; NFKC, lower case, format
+  characters, Latin / Greek / Cyrillic accents, Arabic tashkeel and Hebrew points folded, ß æ œ ø
+  đ ł ı þ ς; apostrophes split; one letter dropped; scripts without spaces - Han, Kana, Hangul,
+  Thai, Lao, Khmer, Myanmar - as overlapping BIGRAMS with or without a segmenter, since a
+  dictionary splits a query unlike the same words in a text; no stemming - a query word of 4
+  letters or more also matches the words it begins, at half weight), `chunk` (Markdown headings
+  and paragraphs, ~1.2-2 KB, each with its 1-based line range; a CSV's chunks titled by its header;
+  HTML as text LINE FOR LINE, so the range is the file's), `rank` (BM25F: body + title - the path
+  or the chat's title and the chunk's heading -, `fuseRankings`: the seam where a semantic ranking
+  joins by reciprocal rank fusion - one list today, passed as it is; `topHits`: 3 per source),
+  `snippet`, `limits` (`KNOWLEDGE_LIMITS`: a file over 2 MB skipped and counted - data is
+  `run_sql`'s -, 8 million characters in all, newest first, the rest left out and counted - about
+  3,000 pages, postings in the tens of MB of a phone's worker; a message 20,000, a chat 300,000,
+  its newest messages), `sources` (text by extension: md, txt, csv / tsv, json / jsonl, html /
+  htm; a long PDF's `.excerpt.md` left out beside its whole `.md`; base64 decoded; NUL = not text),
+  `engine` (the worker's side: `KnowledgeEngine` over a `KnowledgeStore`, `INDEX_FORMAT` - a
+  changed format or tokenizer clears the index and the page sends everything again), `db` (the
+  reserved `STORAGE.knowledge`, opened in the worker ONLY: `meta`, `docs`, `chunks` by `doc`; closed
+  on `versionchange`, and the worker then says `closed` and does nothing more), `knowledge.worker`
+  (same-origin module worker, no eval, no network; one request at a time), `service` (the page's
+  side: a pass lists files and chats, compares each with the index - size and time, a chat's time
+  and length -, reads and sends only what changed, ONE document then a turn for the page, takes
+  out what is gone; lazily - nothing until on, the first pass after 1.5 s; a search waits up to 8 s
+  for a pending pass and says `building`; triggers: the workspace's `onChange` (every write and
+  delete of this tab: composer, tools, panel, sandbox), the chat list after this tab's saves
+  (`ChatRoute`), and `onOtherTabChange('files' | 'chats')` - a notice is never trusted, a pass
+  reads the stores; frozen = stopped, nothing written; a worker that closed is not started again
+  on that page until the switch is turned on again), `app` (the page's one service, `getKnowledge`),
+  `tools`, `drop`. NOT in a backup (it is built again; after a restore the next pass brings it up to
+  date); "Delete everything" deletes it (`DATABASES`); its text never reaches a log. Guards:
+  `tests/knowledge.test.ts` (+ mutation checks), the `chats` scope in `tests/tabs.test.ts`,
+  `e2e/local-search.spec.ts` (`SEARCH_RENDERS=<dir>` writes the Settings renders). Embeddings from
+  a provider are a later phase: no embedding code, no provider call here.
 - **What the app is, and its terms.** `ui/Onboarding.tsx`'s `LegalLinks`: one line (`legal.note`:
   free, open source, as is, no warranty) and two links - the site's `/terms/` (`TERMS_URL`) and
   the site's `/support/` (`SUPPORT_URL`: every way to give), each in a tab of its own, 40 px targets - at the
@@ -164,8 +214,8 @@ its own.
   (Back, title, Close - Close only when a provider is connected); `e2e/settings-close.spec.ts`; the chat itself is `ui/ChatRoute.tsx`, a lazy chunk (core, `ai`, zod, the React
   package's chat) loaded after onboarding and precached.
 - `src/storage.ts` — the namespace (see above), incl. the `files` database (the workspace; its
-  own, so clearing files never touches keys), the not-yet-opened `knowledge` database (the RAG
-  index: it can be built again, never in a backup), the `memory` database (the facts), and
+  own, so clearing files never touches keys), the `knowledge` database (the search index of the
+  files and chats, opened in its worker only: it can be built again, never in a backup), the `memory` database (the facts), and
   `DATABASES` ("delete everything"); `SHARED_KEYS` (the localStorage keys another tab's write is
   followed on), `HOST_NOTICES` (the app's own `host` notices: `models`, `memory`, `device`),
   `onOtherTabChange` (what each `SharedScope` hears; the listener is told THAT, nothing else; a
@@ -453,7 +503,8 @@ its own.
   WHILE IT IS WRITTEN - see "A streamed answer does not jump"); `src/app.css`.
 - `src/zod-config.ts` — zod `jitless` (its `new Function` probe is a CSP violation), imported first
   wherever zod comes in.
-- `vite.config.ts` — the app shell plan (entry, the chat route, the run_js and run_sql workers'
+- `src/knowledge/` — the search over the person's files and chats (see Principles).
+- `vite.config.ts` — the app shell plan (entry, the chat route, the run_js, run_sql and search index workers'
   files from their own builds), and the worker output nothing loads left out (QuickJS's debug /
   asyncify variants, SQLite's Worker1 and OPFS proxy). The two document workers
   (`LAZY_WORKER_ENTRY`) are NOT in the shell: megabytes of WebAssembly are fetched at first use
@@ -494,7 +545,9 @@ pnpm nx typecheck app && pnpm nx format:check app
   may widen. What keeps the page from an arbitrary host is the CODE: `fetch` is called in
   `providers/http.ts` and `mcp/fetch.ts` only (`tests/mcp.test.ts` scans for it, and for
   XMLHttpRequest / WebSocket / EventSource / sendBeacon), `web_fetch` stays off, `run_js` has no
-  network. A new place that makes a request is a change to that test, with the reason. Web
+  network. A new place that makes a request is a change to that test, with the reason. The
+  search over the files and chats makes none at all (`tests/knowledge.test.ts` scans
+  `src/knowledge/` for any request or console call). Web
   search makes no new one: the core's Google provider gets `providerFetch` as its `fetch`, and an
   engine calls the core's guarded fetch with `fetch: providerFetch`.
 - The CSP for `/app/*` is in `apps/site/public/_headers`; a change to it, or anything new the app
@@ -503,7 +556,8 @@ pnpm nx typecheck app && pnpm nx format:check app
   The files phase changed nothing in it: the converters are same-origin module workers and
   WebAssembly (`'wasm-unsafe-eval'`), pictures are `data:` / `blob:` images, image generation
   calls the providers' hosts already listed, the archive is a `blob:` download, and the HTML
-  preview is `srcdoc` frames (below).
+  preview is `srcdoc` frames (below). The search index is one more same-origin module worker
+  (precached with the shell, like run_sql's): nothing changed in the header.
   The voice phase added ONE source: `media-src blob:` (with `default-src 'none'` an `<audio>` of
   any source was refused). Every sound the app plays is an object URL of bytes it holds - the
   voice message in the chat (read from the workspace by the React package's `useFileUrl`), a
@@ -595,6 +649,9 @@ pnpm nx typecheck app && pnpm nx format:check app
     language is followed by `I18nProvider`'s `followLanguage` without being written again.
   - Files and skills (`files`, `skills`): the React package's panel follows by itself; the app's
     count and HTML preview (`WorkspacePanel`) and `SkillsStore` read again.
+  - The search index (`files`, and `chats` - the React package's `chats` notice on
+    `STORAGE.chats`): the index's service lists the files / chats again and sends what changed to
+    its worker (`knowledge/service.ts`); nothing of the notice is used.
   - The memory (`memory`, the app's `host` notice): `FactsStore` reads again - Settings' list and
     the agent's next build (never mid-run) follow.
   - "Delete everything" / a restore (`wiped` / `restored`, the `device` notice, posted last -

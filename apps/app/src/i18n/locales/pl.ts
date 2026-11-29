@@ -370,6 +370,12 @@ const pl: Catalog = {
   'mem.err.full': 'Pamięć jest pełna. Usuń jakiś fakt, by zrobić miejsce.',
   'mem.err.missing': 'Tego faktu nie ma już w pamięci.',
   'mem.err.failed': 'Nie udało się zapisać. Spróbuj ponownie.',
+  'ks.title': 'Wyszukiwanie w twoich plikach i czatach',
+  'ks.lead':
+    'Asystent znajdzie to, czego szukasz, w plikach tekstowych twojego obszaru roboczego (notatki, Markdown, CSV, JSON, HTML), w tekście załączonych PDF-ów i w twoich dawnych czatach, nawet gdy nie powiesz, gdzie to jest. Indeks, który przeszukuje, jest tylko na tym urządzeniu i nic nie kosztuje: do modelu, który odpowiada, trafia tylko to, co wyszukiwanie znalazło, jak reszta rozmowy. Pliki większe niż {max} MB są pomijane.',
+  'ks.on': 'Przeszukuj moje pliki i czaty',
+  'ks.off':
+    'Wyłączone: asystent nie może przeszukiwać twoich plików i czatów, a indeks jest usunięty z tego urządzenia. Włącz, aby zbudować go od nowa.',
   'sk.title': 'Umiejętności',
   'sk.lead':
     'Umiejętność to zestaw instrukcji do pewnego rodzaju zadań. Asystent widzi opis każdej umiejętności, a resztę czyta tylko wtedy, gdy zadanie tego wymaga.',

@@ -369,6 +369,12 @@ const nl: Catalog = {
   'mem.err.full': 'Het geheugen is vol. Verwijder een feit om ruimte te maken.',
   'mem.err.missing': 'Dit feit staat niet meer in het geheugen.',
   'mem.err.failed': 'Dit kon niet worden opgeslagen. Probeer het opnieuw.',
+  'ks.title': 'Zoeken in je bestanden en chats',
+  'ks.lead':
+    'De assistent kan dingen vinden in de tekstbestanden van je werkruimte (notities, Markdown, CSV, JSON, HTML), in de tekst van bijgevoegde pdf’s en in je eerdere chats, zonder dat je zegt waar ze staan. De index waarin hij zoekt staat alleen op dit apparaat en kost niets: alleen wat een zoekopdracht vindt, gaat naar het model dat antwoordt, net als de rest van de chat. Bestanden groter dan {max} MB worden overgeslagen.',
+  'ks.on': 'Zoek in mijn bestanden en chats',
+  'ks.off':
+    'Uit: de assistent kan niet in je bestanden en chats zoeken, en de index is van dit apparaat verwijderd. Zet het aan om hem opnieuw op te bouwen.',
   'sk.title': 'Vaardigheden',
   'sk.lead':
     'Een vaardigheid is een set instructies voor een soort taak. De assistent ziet de beschrijving van elke vaardigheid en leest de rest alleen wanneer een taak die nodig heeft.',

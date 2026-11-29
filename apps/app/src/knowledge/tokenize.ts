@@ -29,7 +29,9 @@ export const TOKENIZER_VERSION = 1
 /** A token longer than this many characters is cut to it (a hash, a base64 run). */
 export const MAX_TOKEN_CHARS = 48
 
-type Segmenter = { segment(text: string): Iterable<{ segment: string; index: number; isWordLike?: boolean }> }
+type Segmenter = {
+  segment(text: string): Iterable<{ segment: string; index: number; isWordLike?: boolean }>
+}
 
 const segmenter: Segmenter | undefined = (() => {
   try {
@@ -58,7 +60,8 @@ const NO_SPACE_RUN =
   /[\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}\p{scx=Hangul}\p{sc=Thai}\p{sc=Lao}\p{sc=Khmer}\p{sc=Myanmar}]+/gu
 // Combining accents (Latin, Greek, Cyrillic), Arabic tashkeel and the superscript alef, the
 // tatweel, Hebrew points.
-const MARKS = /[̀-ͯؐ-ًؚ-ٰٟـ֑-ׇֽֿׁׂׅׄ]/g
+const MARKS =
+  /[\u0300-\u036f\u0610-\u061a\u064b-\u065f\u0670\u0640\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7]/g
 const LETTERS: Record<string, string> = {
   ß: 'ss',
   æ: 'ae',
@@ -75,12 +78,15 @@ const LETTERS: Record<string, string> = {
 const SPECIAL = /[ßæœøđðłıþħς]/g
 const APOSTROPHES = /['’ʼ‘`´]/
 const WORD_FALLBACK = /[\p{L}\p{M}\p{N}]+/gu
+const FORMAT = /\p{Cf}/gu
 const DIGIT = /\p{N}/u
 const HAS_LETTER_OR_DIGIT = /[\p{L}\p{N}]/u
 
 /** One text as it is matched: case and diacritics folded (see the module's comment). */
 export const foldText = (text: string): string =>
   text
+    // Format characters (zero-width, text direction, the soft hyphen) are not part of a word.
+    .replace(FORMAT, '')
     .normalize('NFKC')
     .toLowerCase()
     .replace(SPECIAL, (c) => LETTERS[c] ?? c)
@@ -168,9 +174,8 @@ export const tokenize = (text: string, withSegmenter = HAS_SEGMENTER): string[] 
   tokenSpans(text, withSegmenter).map((s) => s.token)
 
 /** The distinct tokens of a query, in order, at most `max`. */
-export const queryTerms = (query: string, max: number): string[] => [
-  ...new Set(tokenize(query)).values(),
-].slice(0, max)
+export const queryTerms = (query: string, max: number): string[] =>
+  [...new Set(tokenize(query)).values()].slice(0, max)
 
 /** Whether a query word may also match the words it begins (`prefixTerms`): 4 letters or more of a script with spaces. */
 export const expandsAsPrefix = (term: string): boolean =>

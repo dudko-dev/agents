@@ -370,6 +370,12 @@ const it: Catalog = {
   'mem.err.full': 'La memoria è piena. Elimina un fatto per fare spazio.',
   'mem.err.missing': 'Questo fatto non è più in memoria.',
   'mem.err.failed': 'Non è stato possibile salvare. Riprova.',
+  'ks.title': 'Ricerca nei tuoi file e nelle tue chat',
+  'ks.lead':
+    'L’assistente può trovare ciò che cerchi nei file di testo del tuo spazio di lavoro (note, Markdown, CSV, JSON, HTML), nel testo dei PDF allegati e nelle tue chat passate, senza che tu dica dove si trova. L’indice in cui cerca resta solo su questo dispositivo e non costa nulla: al modello che risponde va solo ciò che la ricerca trova, come il resto della chat. I file oltre {max} MB vengono esclusi.',
+  'ks.on': 'Cerca nei miei file e nelle mie chat',
+  'ks.off':
+    'Disattivato: l’assistente non può cercare nei tuoi file e nelle tue chat, e l’indice è eliminato da questo dispositivo. Attivalo per ricostruirlo.',
   'sk.title': 'Skill',
   'sk.lead':
     'Una skill è un insieme di istruzioni per un tipo di compito. L’assistente vede la descrizione di ogni skill e legge il resto solo quando un compito lo richiede.',

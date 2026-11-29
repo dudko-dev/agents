@@ -209,7 +209,13 @@ export class KnowledgeService {
   }
 
   private get busy(): boolean {
-    return this.enabled && (this.timer !== undefined || this.running !== undefined || this.dirty.files || this.dirty.chats)
+    return (
+      this.enabled &&
+      (this.timer !== undefined ||
+        this.running !== undefined ||
+        this.dirty.files ||
+        this.dirty.chats)
+    )
   }
 
   private settleWaiters(): void {
@@ -270,7 +276,8 @@ export class KnowledgeService {
     const keep = new Set<string>()
     let total = 0
     let overCap = 0
-    const writable = () => this.enabled && !this.frozen() && this.client === client && !client.closed
+    const writable = () =>
+      this.enabled && !this.frozen() && this.client === client && !client.closed
     for (const c of all) {
       if (!writable()) return false
       const known = this.manifest.get(c.key)

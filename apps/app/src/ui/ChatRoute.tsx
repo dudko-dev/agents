@@ -109,7 +109,10 @@ export default function ChatRoute(props: {
   // The search over the person's files and chats: the page's one index (a Web Worker, started
   // only with the setting on, lazily), kept up to date with the workspace and the saved chats.
   const [knowledge] = useState(() => getKnowledge(CHATS))
-  useEffect(() => knowledge.setEnabled(props.localSearch && !isFrozen()), [knowledge, props.localSearch])
+  useEffect(
+    () => knowledge.setEnabled(props.localSearch && !isFrozen()),
+    [knowledge, props.localSearch],
+  )
   // The person's MCP servers: the connector is loaded only when there is one to connect (one
   // added in another tab counts).
   const mcp = useMcp(useHasServers()).state

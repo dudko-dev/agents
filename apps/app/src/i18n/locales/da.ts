@@ -358,6 +358,12 @@ const da: Catalog = {
   'mem.err.full': 'Hukommelsen er fuld. Slet en kendsgerning for at gøre plads.',
   'mem.err.missing': 'Denne kendsgerning er ikke længere i hukommelsen.',
   'mem.err.failed': 'Det kunne ikke gemmes. Prøv igen.',
+  'ks.title': 'Søgning i dine filer og chats',
+  'ks.lead':
+    'Assistenten kan finde ting i tekstfilerne i dit arbejdsområde (noter, Markdown, CSV, JSON, HTML), i teksten fra vedhæftede PDF’er og i dine tidligere chats, uden at du siger, hvor de er. Indekset, den søger i, ligger kun på denne enhed og koster intet: kun det, en søgning finder, sendes til den model, der svarer, ligesom resten af chatten. Filer over {max} MB udelades.',
+  'ks.on': 'Søg i mine filer og chats',
+  'ks.off':
+    'Fra: assistenten kan ikke søge i dine filer og chats, og indekset er slettet fra denne enhed. Slå det til for at bygge det igen.',
   'sk.title': 'Færdigheder',
   'sk.lead':
     'En færdighed er et sæt instruktioner til en type opgave. Assistenten ser beskrivelsen af hver færdighed og læser resten, kun når en opgave har brug for det.',

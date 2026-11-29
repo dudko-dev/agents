@@ -31,7 +31,7 @@ budgets), **token limits** (input / output / thinking / total per run),
 **tool search** for catalogues of hundreds of MCP tools, **subagents** in
 Web Workers, **image / PDF / file / URL input** (with a clear error for models
 that can't take them),
-a **virtual file system** in IndexedDB with `fs_*` tools, **usage** counted live
+a **virtual file system** in IndexedDB with `fs_*` tools (`fs_read` by line range too), **usage** counted live
 across a session (`agent.usage`), **steering** a run while it goes (`RunControl`),
 **resuming** an interrupted run, **egress** you switch on and bound (the model's
 `web_fetch`), and **learning** — the agent writes its own lessons down as skills

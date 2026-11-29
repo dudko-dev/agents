@@ -361,6 +361,12 @@ const nb: Catalog = {
   'mem.err.full': 'Minnet er fullt. Slett et faktum for å få plass.',
   'mem.err.missing': 'Dette faktumet er ikke lenger i minnet.',
   'mem.err.failed': 'Det kunne ikke lagres. Prøv igjen.',
+  'ks.title': 'Søk i filene og chattene dine',
+  'ks.lead':
+    'Assistenten kan finne ting i tekstfilene i arbeidsområdet ditt (notater, Markdown, CSV, JSON, HTML), i teksten fra vedlagte PDF-er og i de tidligere chattene dine, uten at du sier hvor de er. Indeksen den søker i, ligger bare på denne enheten og koster ingenting: bare det et søk finner, går til modellen som svarer, som resten av chatten. Filer over {max} MB utelates.',
+  'ks.on': 'Søk i filene og chattene mine',
+  'ks.off':
+    'Av: assistenten kan ikke søke i filene og chattene dine, og indeksen er slettet fra denne enheten. Slå det på for å bygge den på nytt.',
   'sk.title': 'Ferdigheter',
   'sk.lead':
     'En ferdighet er et sett instruksjoner for en type oppgave. Assistenten ser beskrivelsen av hver ferdighet og leser resten bare når en oppgave trenger det.',

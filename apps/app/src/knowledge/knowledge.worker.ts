@@ -3,7 +3,12 @@
 // a time and asks searches; nothing here reads the workspace, the chats or the network. Once its
 // database is deleted or upgraded elsewhere it answers every request with an error and says
 // `closed` (id 0): the page then stops using it.
-import { KnowledgeEngine, answerKnowledge, type KnowledgeRequest, type KnowledgeResponse } from './engine.ts'
+import {
+  KnowledgeEngine,
+  answerKnowledge,
+  type KnowledgeRequest,
+  type KnowledgeResponse,
+} from './engine.ts'
 import { IdbKnowledgeStore } from './db.ts'
 
 const post = (message: KnowledgeResponse) => (self as unknown as Worker).postMessage(message)

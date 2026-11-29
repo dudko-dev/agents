@@ -15,8 +15,7 @@ let service: KnowledgeService | undefined
 export const getKnowledge = (chats: ChatSource): KnowledgeService => {
   if (service) return service
   const created = new KnowledgeService({
-    worker: () =>
-      new Worker(new URL('./knowledge.worker.ts', import.meta.url), { type: 'module' }),
+    worker: () => new Worker(new URL('./knowledge.worker.ts', import.meta.url), { type: 'module' }),
     files: getWorkspace(),
     chats,
     frozen: isFrozen,

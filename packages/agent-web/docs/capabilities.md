@@ -1955,7 +1955,13 @@ MIME type; `list(prefix)`, `read`, `readDataUrl`, `delete`, `clear`, and
 `onChange(listener)` for live UIs. `namespace` isolates several file systems
 in one database; `maxFileBytes` (10 MB) caps a file. `fs_list` / `fs_read` are
 read-only (no consent prompt in `ask-writes`); `fs_write` / `fs_delete` are
-not; `createFileTools(vfs, { readOnly: true })` mounts only the readers. The
+not; `createFileTools(vfs, { readOnly: true })` mounts only the readers.
+`fs_read` reads the whole text up to `maxReadChars` (50 000), or a **line range**: `startLine` (1 is
+the first line) and `endLine` (inclusive; to the end when left out) - the part of a long file a
+search hit names, without the rest. A range's answer begins with `[<path>, lines A-B of N]`; one
+longer than `maxReadChars` stops at a whole line and ends with the line to read on from (a single
+line longer than the cap is cut, never left empty); a start past the end, an end before the start,
+or a number that is not a whole number from 1 is refused in words. The
 files live in the shared IndexedDB database (`files` store, schema v2 — an
 existing v1 database is upgraded in place). The other tabs of the site hear of every committed write
 or delete as a `files` notice (path and namespace, never the content): `vfs.dbName` / `vfs.namespace`

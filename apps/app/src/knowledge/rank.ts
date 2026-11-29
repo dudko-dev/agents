@@ -81,7 +81,7 @@ export class SearchIndex {
       this.slots.set(chunk.id, { chunk, titleCounts })
       this.bodyTotal += chunk.length
       this.titleTotal += chunk.title.length
-      chunk.terms.forEach((term, i) => this.post(term, chunk.id).body += chunk.counts[i])
+      chunk.terms.forEach((term, i) => (this.post(term, chunk.id).body += chunk.counts[i]))
       for (const [term, n] of titleCounts) this.post(term, chunk.id).title += n
     }
     this.sortedTerms = undefined
@@ -167,8 +167,7 @@ export class SearchIndex {
       for (const [id, tf] of list) {
         const slot = this.slots.get(id)!
         if (options.accept && !options.accept(slot.chunk)) continue
-        const body =
-          tf.body / (1 - BM25.bodyB + (BM25.bodyB * slot.chunk.length) / avgBody)
+        const body = tf.body / (1 - BM25.bodyB + (BM25.bodyB * slot.chunk.length) / avgBody)
         const title =
           tf.title / (1 - BM25.titleB + (BM25.titleB * slot.chunk.title.length) / avgTitle)
         const f = BM25.bodyWeight * body + BM25.titleWeight * title

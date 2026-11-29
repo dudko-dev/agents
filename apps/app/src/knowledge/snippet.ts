@@ -12,7 +12,7 @@ import { tokenSpans } from './tokenize.ts'
 // the soft hyphen, the Arabic letter mark, zero-width and text-direction characters, line /
 // paragraph separators, the BOM, interlinear annotation marks.
 const INVISIBLE =
-  /[\u0000-\u0008\u000a-\u001f\u007f-\u009f­؜᠎​-‏ -‮⁠-⁯﻿￹-￻]/g
+  /[\u0000-\u0008\u000a-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb]/g
 
 /** One line as plain text: invisible and control characters gone, white space one space, cut to `max`. */
 export const cleanLine = (raw: string, max: number = KNOWLEDGE_LIMITS.snippetLineChars): string => {

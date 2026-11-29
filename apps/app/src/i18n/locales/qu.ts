@@ -377,6 +377,12 @@ const qu: Catalog = {
   'mem.err.full': 'Yuyayqa hunt’asqam. Huk chiqapta pichay maypas kananpaq.',
   'mem.err.missing': 'Kay chiqapqa manañam yuyaypichu.',
   'mem.err.failed': 'Manam waqaychakunchu. Hukmanta ruray.',
+  'ks.title': 'Willañiykikunapi rimanakuyniykikunapipas maskay',
+  'ks.lead':
+    'Yanapaqqa llamk’ana suyuykipi qillqa willañiykunapi (willakuykuna, Markdown, CSV, JSON, HTML), PDF k’askachisqaykikunap qillqanpi ñawpa rimanakuyniykikunapipas imakunatapas tarinman, maypi kasqanta mana niptiykipas. Maskanan indiceqa kay aparatollapim kan, manataq imapas qullqichu: kutichiq modelomanqa maskaypa tarisqanllam rin, rimanakuypa puchukayninhina. {max} MB aswan hatun willañiykunaqa hawapi qhepan.',
+  'ks.on': 'Willañiyniykunapi rimanakuyniykunapipas maskay',
+  'ks.off':
+    'Wañusqa: yanapaqqa manam willañiykikunapi rimanakuyniykikunapipas maskayta atinchu, indicetaq kay aparatomanta pichasqa. Hap’ichiy watiqmanta ruwanapaq.',
   'sk.title': 'Yachaykuna',
   'sk.lead':
     'Huk yachayqa huk rikch’aq llamk’anapaq kamachikuykunam. Yanapaqqa sapa yachaypa willakuyninta rikun, puchuqtataq llamk’ana munaptillan ñawinchan.',

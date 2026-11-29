@@ -49,7 +49,15 @@ export interface ChatSource {
 
 /** Something the index looks at: a file or a chat, with what says it changed. */
 export type Candidate =
-  | { kind: 'file'; key: string; sig: string; updatedAt: number; path: string; format: TextFormat; size: number }
+  | {
+      kind: 'file'
+      key: string
+      sig: string
+      updatedAt: number
+      path: string
+      format: TextFormat
+      size: number
+    }
   | { kind: 'chat'; key: string; sig: string; updatedAt: number; chatId: string }
 
 export const fileKey = (path: string) => `file:${path}`
@@ -84,7 +92,8 @@ export const fileCandidates = (
   for (const f of files) {
     const format = textFormatOf(f.path)
     if (!format) continue
-    if (/\.excerpt\.md$/i.test(f.path) && paths.has(f.path.replace(/\.excerpt\.md$/i, '.md'))) continue
+    if (/\.excerpt\.md$/i.test(f.path) && paths.has(f.path.replace(/\.excerpt\.md$/i, '.md')))
+      continue
     if (f.size > KNOWLEDGE_LIMITS.maxFileBytes) {
       tooLarge++
       continue
@@ -130,7 +139,7 @@ export const fileText = (file: FileRecord): string | undefined => {
   }
   // A file named like text that is not (NUL bytes): not indexed.
   if (text.includes('\u0000')) return undefined
-  return text.startsWith('﻿') ? text.slice(1) : text
+  return text.startsWith('\uFEFF') ? text.slice(1) : text
 }
 
 /**

@@ -113,8 +113,12 @@ const ENTITIES: Record<string, string> = {
 /** One entity as its character; a number out of range, or a name not known, as it was. */
 const entity = (whole: string, body: string): string => {
   if (body[0] === '#') {
-    const code = body[1] === 'x' || body[1] === 'X' ? parseInt(body.slice(2), 16) : parseInt(body.slice(1), 10)
-    return Number.isInteger(code) && code > 0 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff)
+    const code =
+      body[1] === 'x' || body[1] === 'X' ? parseInt(body.slice(2), 16) : parseInt(body.slice(1), 10)
+    return Number.isInteger(code) &&
+      code > 0 &&
+      code <= 0x10ffff &&
+      !(code >= 0xd800 && code <= 0xdfff)
       ? String.fromCodePoint(code)
       : whole
   }

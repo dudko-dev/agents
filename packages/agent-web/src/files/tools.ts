@@ -59,7 +59,9 @@ const readLines = (path: string, text: string, range: LineRange, maxChars: numbe
   // A file that ends with a newline has no empty last line to read.
   const count = lines.length > 1 && lines[lines.length - 1] === '' ? lines.length - 1 : lines.length
   if (range.from > count)
-    throw new Error(`"${path}" has ${count} line${count === 1 ? '' : 's'}; startLine ${range.from} is past its end`)
+    throw new Error(
+      `"${path}" has ${count} line${count === 1 ? '' : 's'}; startLine ${range.from} is past its end`,
+    )
   const last = Math.min(range.to ?? count, count)
   const out: string[] = []
   let size = 0

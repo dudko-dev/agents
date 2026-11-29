@@ -374,6 +374,12 @@ const pt: Catalog = {
   'mem.err.full': 'A memória está cheia. Apague um facto para abrir espaço.',
   'mem.err.missing': 'Este facto já não está na memória.',
   'mem.err.failed': 'Não foi possível guardar. Tente novamente.',
+  'ks.title': 'Pesquisa nos seus ficheiros e conversas',
+  'ks.lead':
+    'O assistente consegue encontrar coisas nos ficheiros de texto do seu espaço de trabalho (notas, Markdown, CSV, JSON, HTML), no texto dos PDF anexados e nas suas conversas anteriores, sem que diga onde estão. O índice em que pesquisa fica só neste dispositivo e não custa nada: ao modelo que responde só vai o que a pesquisa encontra, como o resto da conversa. Os ficheiros com mais de {max} MB ficam de fora.',
+  'ks.on': 'Pesquisar nos meus ficheiros e conversas',
+  'ks.off':
+    'Desligado: o assistente não pode pesquisar nos seus ficheiros e conversas, e o índice é apagado deste dispositivo. Ligue-o para o criar de novo.',
   'sk.title': 'Competências',
   'sk.lead':
     'Uma competência é um conjunto de instruções para um tipo de tarefa. O assistente vê a descrição de cada competência e só lê o resto quando uma tarefa precisa.',

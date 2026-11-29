@@ -123,11 +123,14 @@ export class MemoryKnowledgeStore implements KnowledgeStore {
     return this.chunksById.get(id)
   }
   async replace(doc: StoredDoc, chunks: StoredChunk[]) {
-    await this.remove([doc.key])
+    this.drop([doc.key])
     this.docsByKey.set(doc.key, doc)
     for (const c of chunks) this.chunksById.set(c.id, c)
   }
   async remove(keys: readonly string[]) {
+    this.drop(keys)
+  }
+  private drop(keys: readonly string[]) {
     for (const key of keys) {
       this.docsByKey.delete(key)
       for (const [id, c] of this.chunksById) if (c.doc === key) this.chunksById.delete(id)
@@ -137,7 +140,9 @@ export class MemoryKnowledgeStore implements KnowledgeStore {
 
 /** The words of a title field: a path's folders and name (no extension), or a chat's title. */
 export const titleTerms = (doc: { kind: 'file' | 'chat'; title: string }): string[] =>
-  tokenize(doc.kind === 'file' ? doc.title.replace(/\.[^./]+$/, '').replace(/[/_.-]+/g, ' ') : doc.title)
+  tokenize(
+    doc.kind === 'file' ? doc.title.replace(/\.[^./]+$/, '').replace(/[/_.-]+/g, ' ') : doc.title,
+  )
 
 const countTerms = (words: readonly string[]): { terms: string[]; counts: number[] } => {
   const counts = new Map<string, number>()
@@ -264,7 +269,11 @@ export class KnowledgeEngine {
     const docTitle = titleTerms({ kind: doc.kind, title })
     const pieces =
       doc.kind === 'file'
-        ? chunkFile(doc.text, doc.format).map((c) => ({ ...c, message: undefined, role: undefined }))
+        ? chunkFile(doc.text, doc.format).map((c) => ({
+            ...c,
+            message: undefined,
+            role: undefined,
+          }))
         : chunkChat(doc.messages)
     const chunks: StoredChunk[] = pieces.map((c, n) => {
       const words = tokenize(c.text)
@@ -304,7 +313,10 @@ export class KnowledgeEngine {
   /** The best chunks for a query, with their snippets. */
   async search(request: SearchRequest): Promise<SearchHit[]> {
     await this.open()
-    const terms = queryTerms(request.query.slice(0, KNOWLEDGE_LIMITS.maxQueryChars), KNOWLEDGE_LIMITS.maxQueryTerms)
+    const terms = queryTerms(
+      request.query.slice(0, KNOWLEDGE_LIMITS.maxQueryChars),
+      KNOWLEDGE_LIMITS.maxQueryTerms,
+    )
     if (!terms.length) return []
     const exclude = new Set(request.exclude ?? [])
     const prefixes = request.paths?.map((p) => (p === '/' ? '/' : `${p.replace(/\/+$/, '')}/`))
@@ -321,7 +333,8 @@ export class KnowledgeEngine {
     const top = topHits(ranking, limit, KNOWLEDGE_LIMITS.hitsPerSource)
     // The words a snippet looks for: the query's, and the longer words they matched as prefixes.
     const words = new Set(terms)
-    for (const t of terms) for (const w of this.index.prefixed(t, KNOWLEDGE_LIMITS.maxPrefixTerms)) words.add(w)
+    for (const t of terms)
+      for (const w of this.index.prefixed(t, KNOWLEDGE_LIMITS.maxPrefixTerms)) words.add(w)
     const hits: SearchHit[] = []
     for (const s of top) {
       const chunk = await this.store.chunk(s.id)

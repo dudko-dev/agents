@@ -368,6 +368,12 @@ const sk: Catalog = {
   'mem.err.full': 'Pamäť je plná. Vymažte nejaký fakt, aby bolo miesto.',
   'mem.err.missing': 'Tento fakt už v pamäti nie je.',
   'mem.err.failed': 'Nepodarilo sa uložiť. Skúste to znova.',
+  'ks.title': 'Vyhľadávanie vo vašich súboroch a chatoch',
+  'ks.lead':
+    'Asistent nájde, čo hľadáte, v textových súboroch vášho pracovného priestoru (poznámky, Markdown, CSV, JSON, HTML), v texte priložených PDF a vo vašich starších chatoch, aj keď nepoviete, kde to je. Index, v ktorom hľadá, je len v tomto zariadení a nič nestojí: modelu, ktorý odpovedá, ide len to, čo hľadanie nájde, ako zvyšok konverzácie. Súbory nad {max} MB sa vynechávajú.',
+  'ks.on': 'Hľadať v mojich súboroch a chatoch',
+  'ks.off':
+    'Vypnuté: asistent nemôže hľadať vo vašich súboroch a chatoch a index je z tohto zariadenia vymazaný. Zapnite, aby sa znova zostavil.',
   'sk.title': 'Zručnosti',
   'sk.lead':
     'Zručnosť je súbor pokynov pre určitý druh úlohy. Asistent vidí opis každej zručnosti a zvyšok číta, len keď to úloha potrebuje.',
