@@ -1051,7 +1051,10 @@ await watch.stop()
   (marked `origin: 'another-tab'`) or a stop.
 - **`watchSession`**: the run's events (clipped), its state (`running`, `ended: 'done' | 'stopped' |
 'gone'`), a replay for a tab that joins late, `send` and `stop`. Tool approvals never cross: they
-  are answered in the tab that runs the tool.
+  are answered in the tab that runs the tool. `send`'s answer is the running tab's - taken, refused,
+  or that run ended (or its tab went) without taking it - with **no time limit**: a phone freezes a
+  tab out of sight, and the frozen tab takes the message when it wakes, so a UI must not offer it
+  again before that answer (it would get a second run).
 - **A deletion or an upgrade in another tab is never held up**: the one connection per database
   closes on `versionchange`; the next use opens a new, empty database after a deletion (the vault
   makes a new key there), and fails with a `VersionError` after an upgrade by a newer copy, until a
