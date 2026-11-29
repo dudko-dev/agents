@@ -53,9 +53,13 @@ const gn: Catalog = {
   'err.run':
     'Mbohovái ndaikatúi oñembopaha. Eñeha’ã jey; ojejapo jeýramo, ehesa’ỹijo proveedor ha imodelokuéra ñemboheko-pe.',
   'tiers.title': 'Modelokuéra',
+  'tiers.providerTitle': '{provider} modelokuéra',
   'tiers.lead': 'Ojeporavo ndéve {provider} ome’ẽva apytégui. Ikatu emoambue oimeraẽva.',
   'tiers.leadAll':
     'Ojeporavo ndéve ne me’ẽhára ome’ẽva apytégui. Peteĩteĩ tembiaporã ikatu oimeraẽ modelo oimeraẽ me’ẽhára mba’e.',
+  'tiers.providerLead':
+    'Modelo {provider} ome’ẽva peteĩteĩ tembiaporãme. Eiporavo peteĩ imodelokuéragui ojeporu hag̃ua ko tembiaporãme.',
+  'tiers.allRoles': 'Tembiaporã opaite me’ẽhára ndive',
   'tiers.smart': 'Arandu',
   'tiers.smartHint': 'Ohesa’ỹijo tembiapo ha ohai mbohovái.',
   'tiers.medium': 'Ojoja',
@@ -69,7 +73,10 @@ const gn: Catalog = {
   'tiers.fallback':
     'Ne poravopyre, {model} ({provider}), ndaipóri ko’ág̃a, upévare ko tembiaporãme ojeporu "Ijeheguiete".',
   'tiers.inUse': 'Ojeporúva',
+  'tiers.inUseHere': 'Ojeporúva',
+  'tiers.inUseElsewhere': 'Ojeporúva: {model} · {provider}',
   'tiers.auto': 'Ijehegui',
+  'tiers.chooseHere': 'Eiporavo peteĩ modelo…',
   'tiers.window': '{tokens} token contexto',
   'tiers.count': { one: '{count} modelo oiporãva', other: '{count} modelo oiporãva' },
   'tiers.reused':

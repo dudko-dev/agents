@@ -50,9 +50,13 @@ const sq: Catalog = {
   'err.run':
     'Përgjigjja nuk mund të përfundohej. Provoni sërish; nëse përsëritet, kontrolloni ofruesin dhe modelet e tij te cilësimet.',
   'tiers.title': 'Modelet',
+  'tiers.providerTitle': 'Modelet e {provider}',
   'tiers.lead': 'Të zgjedhura për ju nga oferta e {provider}. Mund ta ndryshoni secilin.',
   'tiers.leadAll':
     'Të zgjedhura për ju nga oferta e ofruesve tuaj. Çdo rol mund të jetë çdo model i cilitdo prej tyre.',
+  'tiers.providerLead':
+    'Modeli që {provider} i jep çdo roli. Zgjidhni një nga modelet e tij për ta përdorur për këtë rol.',
+  'tiers.allRoles': 'Rolet nga të gjithë ofruesit',
   'tiers.smart': 'I zgjuar',
   'tiers.smartHint': 'Planifikon punën dhe shkruan përgjigjen.',
   'tiers.medium': 'I balancuar',
@@ -66,7 +70,10 @@ const sq: Catalog = {
   'tiers.fallback':
     'Zgjedhja juaj, {model} ({provider}), nuk është e disponueshme tani, prandaj për këtë rol përdoret “Automatik”.',
   'tiers.inUse': 'Në përdorim',
+  'tiers.inUseHere': 'Në përdorim',
+  'tiers.inUseElsewhere': 'Në përdorim: {model} · {provider}',
   'tiers.auto': 'Automatik',
+  'tiers.chooseHere': 'Zgjidhni një model…',
   'tiers.window': '{tokens} token-a kontekst',
   'tiers.count': { one: '{count} model i përshtatshëm', other: '{count} modele të përshtatshme' },
   'tiers.reused':

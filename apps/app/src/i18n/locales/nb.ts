@@ -52,9 +52,13 @@ const nb: Catalog = {
   'err.run':
     'Svaret kunne ikke fullføres. Prøv igjen; skjer det igjen, sjekk leverandøren og modellene under Innstillinger.',
   'tiers.title': 'Modeller',
+  'tiers.providerTitle': 'Modeller fra {provider}',
   'tiers.lead': 'Valgt for deg blant det {provider} tilbyr. Du kan bytte hver av dem.',
   'tiers.leadAll':
     'Valgt for deg blant det leverandørene dine tilbyr. Hver rolle kan være en hvilken som helst modell fra en hvilken som helst av dem.',
+  'tiers.providerLead':
+    'Modellen {provider} gir hver rolle. Velg en av modellene dens for å bruke den i rollen.',
+  'tiers.allRoles': 'Roller på tvers av alle leverandører',
   'tiers.smart': 'Smart',
   'tiers.smartHint': 'Planlegger arbeidet og skriver svaret.',
   'tiers.medium': 'Balansert',
@@ -68,7 +72,10 @@ const nb: Catalog = {
   'tiers.fallback':
     'Valget ditt, {model} ({provider}), er ikke tilgjengelig nå, så rollen bruker «Automatisk».',
   'tiers.inUse': 'I bruk',
+  'tiers.inUseHere': 'I bruk',
+  'tiers.inUseElsewhere': 'I bruk: {model} · {provider}',
   'tiers.auto': 'Automatisk',
+  'tiers.chooseHere': 'Velg en modell…',
   'tiers.window': '{tokens} tokens kontekst',
   'tiers.count': { one: '{count} egnet modell', other: '{count} egnede modeller' },
   'tiers.reused':

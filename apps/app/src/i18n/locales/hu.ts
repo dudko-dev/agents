@@ -53,9 +53,13 @@ const hu: Catalog = {
   'err.run':
     'A választ nem sikerült befejezni. Próbálja újra; ha ismétlődik, ellenőrizze a szolgáltatót és modelljeit a beállításokban.',
   'tiers.title': 'Modellek',
+  'tiers.providerTitle': 'A(z) {provider} modelljei',
   'tiers.lead': 'Az Ön számára választva a(z) {provider} kínálatából. Bármelyik lecserélhető.',
   'tiers.leadAll':
     'Az Ön számára választva a szolgáltatói kínálatából. Minden szerephez bármelyikük bármely modellje választható.',
+  'tiers.providerLead':
+    'A modell, amelyet a(z) {provider} az egyes szerepekhez ad. Válassza ki valamelyik modelljét, hogy azt használja ehhez a szerephez.',
+  'tiers.allRoles': 'Szerepek az összes szolgáltatóból',
   'tiers.smart': 'Okos',
   'tiers.smartHint': 'Megtervezi a munkát, és megírja a választ.',
   'tiers.medium': 'Kiegyensúlyozott',
@@ -69,7 +73,10 @@ const hu: Catalog = {
   'tiers.fallback':
     'Az Ön által választott {model} ({provider}) most nem érhető el, ezért ehhez a szerephez az „Automatikus” beállítás érvényes.',
   'tiers.inUse': 'Használatban',
+  'tiers.inUseHere': 'Használatban',
+  'tiers.inUseElsewhere': 'Használatban: {model} · {provider}',
   'tiers.auto': 'Automatikus',
+  'tiers.chooseHere': 'Válasszon modellt…',
   'tiers.window': '{tokens} token kontextus',
   'tiers.count': { one: '{count} megfelelő modell', other: '{count} megfelelő modell' },
   'tiers.reused':

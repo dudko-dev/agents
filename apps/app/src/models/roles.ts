@@ -9,7 +9,7 @@ import {
   type RolePick,
   type RolePicks,
 } from './rank.ts'
-import { eligibleModels, runWindow } from './tiers.ts'
+import { eligibleModels, runWindow, type TierPick, type TierPicks } from './tiers.ts'
 
 /**
  * The three roles of a run - Smart (plans and writes the answer), Balanced (does the steps), Fast
@@ -143,3 +143,66 @@ export const runFacts = (picks: RolePicks): { window: number; images: boolean | 
   window: runWindow(picks),
   images: readsImages(TIERS.map((t) => picks[t].model)),
 })
+
+/**
+ * A provider's own models screen (its card's Models in Settings): what THIS provider gives each
+ * role, beside what the role runs on now. The roles are global - each is any connected provider's
+ * model -, so the role may be running on another provider's: then the screen says which, and its
+ * list (this provider's models only) shows none of them as in use.
+ */
+
+/** What a role's list on a provider's screen shows as selected. */
+export type ProviderSelect =
+  /** This provider's model, chosen for the role, is in use. */
+  | { kind: 'model'; id: string }
+  /** No choice in use, and Auto gives the role this provider's model. */
+  | { kind: 'auto' }
+  /** The role runs on another provider's model (chosen, or Auto across providers): nothing here is in use. */
+  | { kind: 'elsewhere' }
+
+export interface ProviderRole {
+  tier: Tier
+  /**
+   * The model this provider gives the role: the one in use when the role runs on it, else its own
+   * Auto pick (`pickTiers`: what it would give). Undefined when it has none.
+   */
+  model: TierPick | undefined
+  /** The role's model in use when it is ANOTHER provider's (the screen says which). */
+  elsewhere: RolePick | undefined
+  select: ProviderSelect
+}
+
+/** The models a provider's screen offers for a role: that provider's that can run the agent, and no other's. */
+export const offeredModels = (
+  provider: ProviderId,
+  listings: readonly ProviderListing[],
+): ModelInfo[] => {
+  const listing = listings.find((l) => l.provider === provider)
+  return listing ? eligibleModels(provider, listing.models) : []
+}
+
+/** Each role as a provider's screen shows it. Pure. */
+export const providerRoles = (input: {
+  provider: ProviderId
+  /** The roles in use (`resolveRoles`). */
+  picks: RolePicks
+  choices: RoleModels
+  /** This provider's own three (`pickTiers`). */
+  own: TierPicks | undefined
+}): ProviderRole[] =>
+  TIERS.map((tier) => {
+    const pick = input.picks[tier]
+    if (pick.provider !== input.provider)
+      return { tier, model: input.own?.[tier], elsewhere: pick, select: { kind: 'elsewhere' } }
+    // In use on this provider: its model chosen for the role - the choice IS the model in use -,
+    // or Auto (no choice, or one that fell back to Auto: a model gone from the listing, another
+    // provider's that is disconnected or does not list it).
+    const choice = input.choices[tier]
+    const chosen = choice?.provider === input.provider && choice.id === pick.model.id
+    return {
+      tier,
+      model: pick,
+      elsewhere: undefined,
+      select: chosen ? { kind: 'model', id: pick.model.id } : { kind: 'auto' },
+    }
+  })
