@@ -265,6 +265,22 @@ appFullscreen appDownloads appSampling>`, `useMcpAppHost({ downloads, sampling, 
     `frame-src` = the proxy's exact URL - the only thing that stops the app, same-origin with its
     proxy, navigating it to an undeclared origin), `McpAppSandboxLink` (source AND origin, posts to
     the sandbox origin only, one handshake; a second = the app reloaded its frame → stopped).
+    The frame's colour scheme (`McpAppColorScheme`, `mcpAppColorScheme`: `light` / `dark` only,
+    `mcp-app-policy.ts`): the theme the app is told when its frame is drawn, kept for the frame's
+    life (a theme change goes as `host-context-changed`, never a new document - that reloads the
+    app, and in the sandbox a second handshake stops it). EVERY layer of ours declares it, since a
+    browser paints an opaque canvas behind a document whose scheme differs from its frame
+    element's (a dark app with a transparent body was drawn on white on iOS): the element
+    (`data-color-scheme`; `styles.css`: light on `#fff`, dark on `var(--awr-bg)`), both shells
+    (meta, `:root`, their frame), the sandbox page (`?scheme=` on the proxy frame's `src` ONLY -
+    `frame-src` stays the path; `mcpAppSandboxResponse` reads it, `mcpAppSandboxPage(hosts,
+    scheme)` declares it on the page and its app frame). Never `light dark` + media queries
+    inside the frames (WebKit is the browser that matters and is not testable here). Tests:
+    `tests/apps.test.ts` / `tests/apps-sandbox.test.ts` (`colour scheme …`, `guard shell scheme`,
+    `guard server scheme`), `e2e/apps.spec.ts` (`colour scheme (…)`: the demo, dark),
+    `e2e/app-scheme.spec.ts` (both host themes on a test-only page, `fixtures/scheme-page.ts`,
+    with the sandbox page served by `page-server.ts`'s `sandbox: true`), `apps/app/e2e/mcp-apps.spec.ts`;
+    colours read off screenshots (`e2e/png.ts`), the test server's `appTools.look`.
     `McpAppFrame` falls back to the opaque frame on a refused URL or a silent page (`timeoutMs`;
     1 s after the shell loaded), remembers a silent origin for the page's life, says which mode in
     its badge (`appSandboxed` / `appSandboxedOrigin`, `data-sandbox`). Labels `appSandbox*`.

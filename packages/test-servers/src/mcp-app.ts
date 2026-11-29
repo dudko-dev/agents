@@ -81,7 +81,39 @@ export interface ITravelAppOptions {
   undeclaredUrl?: string
   /** Replace the app's document altogether. */
   html?: string
+  /**
+   * How the app draws itself against the host's colour scheme:
+   * - `'opaque'` (default): its own solid background, dark unless the host says `light`.
+   * - `'themed'`: as many real apps are - dark by default (`:root { color-scheme: dark }`,
+   *   `:root[data-theme="light"] { color-scheme: light }`), `data-theme` from `hostContext.theme`
+   *   (and `host-context-changed`), a TRANSPARENT body, dark cards and faint selected pills. What
+   *   is around its content is whatever canvas the frames give it.
+   * - `'schemeless'`: an app that ignores the theme - a light document that declares no scheme,
+   *   with a transparent body.
+   */
+  look?: 'opaque' | 'themed' | 'schemeless'
 }
+
+/** The selected pill of the `'themed'` look (a real app's): nearly transparent, light text. */
+export const THEMED_PILL_BACKGROUND = 'rgba(108,156,255,.08)'
+
+const lookCss = (look: ITravelAppOptions['look']): string =>
+  look === 'themed'
+    ? `
+:root{color-scheme:dark}:root[data-theme="light"]{color-scheme:light}
+html,body,body.light{background:transparent}
+body{color:#e8ecf4}:root[data-theme="light"] body{color:#1d2330}
+.f,body.light .f{background:#1b2130;border-color:#2c3446}
+:root[data-theme="light"] .f{background:#fff;border-color:#dde3ee}
+.f.sel,body.light .f.sel{background:${THEMED_PILL_BACKGROUND};border-color:rgba(108,156,255,.5)}
+.pills{display:flex;gap:6px;margin-top:8px}
+.pill{padding:3px 10px;border-radius:999px;border:1px solid #2c3446;font-size:12px}
+.pill.sel{background:${THEMED_PILL_BACKGROUND};border-color:rgba(108,156,255,.5);color:#cfe0ff}
+:root[data-theme="light"] .pill.sel{color:#2a4f9c}`
+    : look === 'schemeless'
+      ? `
+html,body,body.light{background:transparent}`
+      : ''
 
 const js = (value: unknown): string => JSON.stringify(value).replace(/</g, '\\u003c')
 
@@ -112,11 +144,12 @@ button{font:600 13px system-ui,sans-serif;height:40px;min-width:68px;padding:0 1
 #status{margin-top:8px;min-height:1.4em;font-size:12.5px}
 #probes{margin:6px 0 0;padding-left:18px;font-size:11.5px;color:#8d879c}
 #probes:empty{display:none}
-@media (min-width:560px){body{padding:18px}.f{padding:12px 14px}}
+@media (min-width:560px){body{padding:18px}.f{padding:12px 14px}}${lookCss(opts.look)}
 </style></head>
 <body>
 <div class="top"><span class="route" id="route">Lisbon LIS → Vienna VIE</span><span class="sub" id="sub">waiting for the result…</span></div>
 <div id="list"></div>
+${opts.look === 'themed' ? '<div class="pills"><span class="pill sel">Direct</span><span class="pill">1 stop</span><span class="pill">Flex</span></div>' : ''}
 <div class="fare" id="fare" hidden><div><b id="fare-title">Flex fare</b><span class="m">Cabin bag and one checked bag · free change until 24 h before</span></div><button id="book">Book this flight</button></div>
 <div id="status" role="status"></div>
 <div class="tools">
@@ -140,6 +173,14 @@ button{font:600 13px system-ui,sans-serif;height:40px;min-width:68px;padding:0 1
   const UNDECLARED = ${js(opts.undeclaredUrl ?? '')}
   const CHECKOUT = ${js(TRAVEL_CHECKOUT_URL)}
   const MESSAGE = ${js(TRAVEL_MESSAGE)}
+  const LOOK = ${js(opts.look ?? 'opaque')}
+  // The host's theme: a class on the body (the default look's), \`data-theme\` on the root (the
+  // themed look's); an app that ignores the theme stays light.
+  const theme = (value) => {
+    if (LOOK === 'schemeless') value = 'light'
+    document.body.className = value === 'light' ? 'light' : ''
+    if (LOOK === 'themed') document.documentElement.dataset.theme = value === 'light' ? 'light' : 'dark'
+  }
   const $ = (id) => document.getElementById(id)
   let next = 0
   const waiting = new Map()
@@ -207,7 +248,7 @@ button{font:600 13px system-ui,sans-serif;height:40px;min-width:68px;padding:0 1
       document.body.dataset.result = 'yes'
       show(m.params)
     } else if (m.method === 'ui/notifications/host-context-changed') {
-      if (m.params && m.params.theme) document.body.className = m.params.theme === 'light' ? 'light' : ''
+      if (m.params && m.params.theme) theme(m.params.theme)
     } else if (m.method === 'ui/resource-teardown' && m.id !== undefined) {
       parent.postMessage({ jsonrpc: '2.0', id: m.id, result: {} }, '*')
     } else if (m.method === 'ping' && m.id !== undefined) {
@@ -390,7 +431,7 @@ button{font:600 13px system-ui,sans-serif;height:40px;min-width:68px;padding:0 1
         protocolVersion: '2026-01-26',
       })
       const ctx = (init && init.hostContext) || {}
-      if (ctx.theme === 'light') document.body.className = 'light'
+      theme(ctx.theme)
       document.body.dataset.host = (init && init.hostInfo && init.hostInfo.name) || ''
       notify('ui/notifications/initialized', {})
       // As the extension's SDK does (autoResize): the content's height, whenever it changes.

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { McpAppResource } from '@dudko.dev/agent-web'
 import type { McpAppHost } from '../hooks/use-mcp-app-host.js'
+import type { McpAppColorScheme } from '../mcp-app-policy.js'
 import { useLabels, type AgentLabelsOverride } from '../labels.js'
 import {
   APP_DEFAULT_HEIGHT,
@@ -208,15 +209,22 @@ export const McpAppFrame = ({
     return { mode: 'origin', origin: target.origin, url }
     // `reload`: a reload asks again (an origin given up on may answer now).
   }, [resource, sandboxUrl, fallback, app.server, reload])
-  const doc = useMemo(
-    () =>
-      !resource || !placement
-        ? undefined
-        : placement.mode === 'origin'
-          ? buildMcpAppSandboxShell(placement.url)
-          : buildMcpAppDocument(resource.html, resource.csp),
-    [resource, placement],
-  )
+  // One colour scheme per frame: the theme the app is told when its frame is drawn, kept for the
+  // frame's life (a later theme reaches the app through `host-context-changed`; a new document
+  // would reload it, and in the sandbox a second handshake stops it). Declared by every layer
+  // of ours - this element, the shell, the sandbox page and its frame - so none paints an opaque
+  // canvas behind an app that is dark with a transparent body.
+  const { doc, scheme } = useMemo((): { doc?: string; scheme: McpAppColorScheme } => {
+    const scheme: McpAppColorScheme = themeRef.current === 'dark' ? 'dark' : 'light'
+    if (!resource || !placement) return { scheme }
+    return {
+      scheme,
+      doc:
+        placement.mode === 'origin'
+          ? buildMcpAppSandboxShell(placement.url, scheme)
+          : buildMcpAppDocument(resource.html, resource.csp, scheme),
+    }
+  }, [resource, placement])
 
   // A sandbox URL this frame cannot use is said once, in the console, and the app runs opaque.
   useEffect(() => {
@@ -574,6 +582,7 @@ export const McpAppFrame = ({
           referrerPolicy="no-referrer"
           srcDoc={doc}
           onLoad={() => shellLoaded.current?.()}
+          data-color-scheme={scheme}
           style={panel || fullscreen ? undefined : { height }}
         />
       ) : (
@@ -586,6 +595,7 @@ export const McpAppFrame = ({
           sandbox="allow-scripts"
           referrerPolicy="no-referrer"
           srcDoc={doc}
+          data-color-scheme={scheme}
           style={panel || fullscreen ? undefined : { height }}
         />
       )}

@@ -210,6 +210,13 @@ resource, served by both SDK generations.
 | `flights.admin` | `visibility: ['model']` | for the model only; an app may not call it |
 | `flights.bad` | `resourceUri: ui://travel/bad.html` | its "app" is plain `text/html`: not an app |
 
+`look` (in the object) is how the app draws itself against the host's colour scheme: `'opaque'`
+(default: its own solid background, dark unless the host says `light`), `'themed'` (as many real
+apps: dark by default - `:root { color-scheme: dark }`, `:root[data-theme="light"] { color-scheme:
+light }` -, `data-theme` from `hostContext.theme` and `host-context-changed`, a TRANSPARENT body,
+dark cards and faint selected pills, `THEMED_PILL_BACKGROUND`) or `'schemeless'` (an app that
+ignores the theme: a light document that declares no scheme, with a transparent body).
+
 `ui://travel/results.html` is `text/html;profile=mcp-app` with `_meta.ui.csp.connectDomains` from
 the option, `permissions: { camera: {} }` and `prefersBorder: true`. The app (`travelAppHtml`,
 `src/mcp-app.ts`) speaks the extension's JSON-RPC by hand: it renders the tool's input and

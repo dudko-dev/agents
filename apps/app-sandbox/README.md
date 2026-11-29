@@ -30,10 +30,16 @@ free certificate covers `*.<domain>`), a route `*.<domain>/*` and a proxied `*` 
 | Request | Answer |
 | --- | --- |
 | `GET` / `HEAD /sandbox/v1/<policy>` | the page, with the app's policy and `frame-ancestors` as headers |
+| `…/<policy>?scheme=dark` (or `light`) | the same page and headers; the page and the app's frame declare that colour scheme (any other value: none) |
 | a `<policy>` the library would not write | 400 |
 | another method on that path | 405 |
 | anything else (`/`, `/sandbox/v1`, `/robots.txt`, …) | 404 |
 | `ALLOWED_HOST_ORIGINS` missing or with an invalid entry | 503 |
+
+The query is the frame's colour scheme (the theme the app is told): the React package's frame adds
+it, and every layer between the page and the app must declare the same scheme, or the browser paints
+an opaque canvas behind a dark app with a transparent body. Until this Worker is deployed with a
+library that reads it, the page ignores the query and a dark frame looks as it did.
 
 Every answer: `X-Robots-Tag: noindex, nofollow`, `X-Content-Type-Options: nosniff`,
 `Strict-Transport-Security: max-age=31536000`.

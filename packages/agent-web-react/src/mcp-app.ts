@@ -4,8 +4,11 @@ import {
   isMcpAppSandboxMessage,
   MCP_APP_SANDBOX_PROXY_READY,
   MCP_APP_SANDBOX_RESOURCE_READY,
+  MCP_APP_SCHEME_PARAM,
+  mcpAppColorScheme,
   mcpAppPolicy,
   mcpAppPolicyToken,
+  type McpAppColorScheme,
 } from './mcp-app-policy.js'
 
 /**
@@ -104,17 +107,38 @@ export const MCP_APP_RELAY =
   "if(e.source===w){parent.postMessage(e.data,'*')}else if(e.source===parent){w.postMessage(e.data,'*')}})})()"
 
 /**
+ * What a document of ours between the page and the app says about its colour scheme: the
+ * `color-scheme` meta and the same on `:root` and on its frame element, so the document, its
+ * frame and (for an app that declares the same) the app agree and no canvas is painted opaque
+ * between them. Nothing for anything but `light` / `dark`.
+ */
+const schemeMeta = (scheme: McpAppColorScheme | undefined): string =>
+  scheme ? `<meta name="color-scheme" content="${scheme}">` : ''
+const schemeCss = (scheme: McpAppColorScheme | undefined): string =>
+  scheme ? `:root{color-scheme:${scheme}}` : ''
+const schemeOfFrame = (scheme: McpAppColorScheme | undefined): string =>
+  scheme ? `;color-scheme:${scheme}` : ''
+
+/**
  * What goes into the OUTER frame's `srcdoc`: the shell (the app's policy first, one inner frame
  * that fills it, the relay) carrying the app, escaped, as the inner frame's `srcdoc` - with the
  * same policy first in it. Give the outer `<iframe>` `sandbox="allow-scripts"` and nothing else.
+ * `scheme` (the theme the app is told) is declared by the shell and its inner frame; give the
+ * outer `<iframe>` the same `color-scheme`. Only `light` / `dark` are declared.
  */
-export const buildMcpAppDocument = (html: string, csp?: Partial<McpAppCsp>): string => {
+export const buildMcpAppDocument = (
+  html: string,
+  csp?: Partial<McpAppCsp>,
+  scheme?: McpAppColorScheme,
+): string => {
   const policy = mcpAppCsp(csp)
+  const s = mcpAppColorScheme(scheme)
   return (
     '<!doctype html><html><head>' +
     `<meta http-equiv="Content-Security-Policy" content="${escapeAttribute(policy)}">` +
-    '<style>html,body{margin:0;height:100%;overflow:hidden;background:transparent}' +
-    'iframe{display:block;border:0;width:100%;height:100%}</style></head><body>' +
+    schemeMeta(s) +
+    `<style>${schemeCss(s)}html,body{margin:0;height:100%;overflow:hidden;background:transparent}` +
+    `iframe{display:block;border:0;width:100%;height:100%${schemeOfFrame(s)}}</style></head><body>` +
     `<iframe id="app" sandbox="allow-scripts" referrerpolicy="no-referrer" ` +
     `srcdoc="${escapeAttribute(withPolicyFirst(html, policy))}"></iframe>` +
     `<script>${MCP_APP_RELAY}</script></body></html>`
@@ -1125,17 +1149,23 @@ export const mcpAppSandboxShellCsp = (proxyUrl: string): string =>
  * What goes into the OUTER frame's `srcdoc` in sandbox mode: the shell - its policy first, one
  * frame of the proxy page, no script, nothing of the app. Give the outer `<iframe>`
  * `sandbox={MCP_APP_SANDBOX_FRAME_TOKENS}` and nothing else. Throws on a URL that is not a proxy
- * URL this package builds (`mcpAppSandboxProxyUrl`).
+ * URL this package builds (`mcpAppSandboxProxyUrl`). `scheme` is declared by the shell and its
+ * frame, and handed to the proxy page as `?scheme=` on its frame's `src` ONLY: the shell's
+ * `frame-src` stays the path (a source expression carries no query, and a path source ignores
+ * one), so the pin is the same with or without it.
  */
-export const buildMcpAppSandboxShell = (proxyUrl: string): string => {
+export const buildMcpAppSandboxShell = (proxyUrl: string, scheme?: McpAppColorScheme): string => {
   if (!PROXY_URL.test(proxyUrl)) throw new Error('not a sandbox proxy URL')
+  const s = mcpAppColorScheme(scheme)
+  const src = s ? `${proxyUrl}?${MCP_APP_SCHEME_PARAM}=${s}` : proxyUrl
   return (
     '<!doctype html><html><head>' +
     cspMetaTag(mcpAppSandboxShellCsp(proxyUrl)) +
-    '<style>html,body{margin:0;height:100%;overflow:hidden;background:transparent}' +
-    'iframe{display:block;border:0;width:100%;height:100%}</style></head><body>' +
+    schemeMeta(s) +
+    `<style>${schemeCss(s)}html,body{margin:0;height:100%;overflow:hidden;background:transparent}` +
+    `iframe{display:block;border:0;width:100%;height:100%${schemeOfFrame(s)}}</style></head><body>` +
     `<iframe id="proxy" sandbox="${MCP_APP_SANDBOX_FRAME_TOKENS}" referrerpolicy="no-referrer" ` +
-    `src="${escapeAttribute(proxyUrl)}"></iframe></body></html>`
+    `src="${escapeAttribute(src)}"></iframe></body></html>`
   )
 }
 

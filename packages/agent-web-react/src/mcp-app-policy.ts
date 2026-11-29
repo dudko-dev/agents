@@ -19,6 +19,22 @@ export const isMcpAppSandboxMessage = (data: unknown): boolean =>
   typeof (data as { method?: unknown }).method === 'string' &&
   (data as { method: string }).method.startsWith('ui/notifications/sandbox-')
 
+/**
+ * The colour scheme of an app's frame: the theme the app is told when its frame is drawn. Every
+ * document between the page and the app declares it (the frame element, the shell, the sandbox
+ * page and its frame), because a browser paints an OPAQUE canvas - the canvas colour of the
+ * embedded document's own scheme - behind a document whose scheme differs from its frame
+ * element's: an app that is dark with a transparent body was drawn on white.
+ */
+export type McpAppColorScheme = 'light' | 'dark'
+
+/** The query parameter of the sandbox page that carries the scheme (`?scheme=dark`). */
+export const MCP_APP_SCHEME_PARAM = 'scheme'
+
+/** `light` or `dark` exactly; anything else is no scheme (nothing is declared). */
+export const mcpAppColorScheme = (value: unknown): McpAppColorScheme | undefined =>
+  value === 'light' || value === 'dark' ? value : undefined
+
 /** The origins an app's policy grants, each already an origin (`mcpAppPolicyOrigin`). */
 export interface McpAppPolicyOrigins {
   /** `fetch` / XHR / WebSocket (`connect-src`). */

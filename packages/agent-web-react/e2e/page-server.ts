@@ -2,6 +2,7 @@ import { build } from 'esbuild'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { fileURLToPath } from 'node:url'
+import { mcpAppSandboxResponse } from '../dist/mcp-app-sandbox.js'
 
 /**
  * Bundle a test-only page from `e2e/fixtures/` and serve it on loopback.
@@ -44,8 +45,18 @@ const HTML = `<!doctype html>
 </html>
 `
 
-/** `fixture` is a file name in `e2e/fixtures/`, e.g. `enterprise-page.ts`. */
-export const startPageServer = async (fixture: string): Promise<IPageServer> => {
+/** Where `sandbox: true` serves the MCP Apps sandbox page (as the demo's Vite servers do). */
+export const PAGE_SANDBOX_PATH = '/sandbox/v1'
+
+/**
+ * `fixture` is a file name in `e2e/fixtures/`, e.g. `enterprise-page.ts`. `sandbox`: also serve
+ * the MCP Apps sandbox page at `PAGE_SANDBOX_PATH`, framed only by the page's origin - reach it
+ * under the OTHER loopback name (`localhost`) so it is another origin than the page's.
+ */
+export const startPageServer = async (
+  fixture: string,
+  { sandbox = false }: { sandbox?: boolean } = {},
+): Promise<IPageServer> => {
   const bundle = await build({
     entryPoints: [fileURLToPath(new URL(`./fixtures/${fixture}`, import.meta.url))],
     bundle: true,
@@ -54,11 +65,22 @@ export const startPageServer = async (fixture: string): Promise<IPageServer> => 
     target: 'es2022',
     write: false,
     logLevel: 'silent',
+    loader: { '.css': 'text' },
   })
   const script = bundle.outputFiles[0].text
 
+  let origin = ''
   const server: Server = createServer((req, res) => {
     const path = (req.url ?? '/').split(/[?#]/)[0]
+    if (sandbox && path.startsWith(`${PAGE_SANDBOX_PATH}/`)) {
+      const answer = mcpAppSandboxResponse(
+        new Request(`http://${req.headers.host}${req.url}`, { method: req.method }),
+        { path: PAGE_SANDBOX_PATH, hosts: [origin] },
+      )
+      res.writeHead(answer.status, Object.fromEntries(answer.headers))
+      void answer.text().then((body) => res.end(body))
+      return
+    }
     const send = (type: string, body: string): void => {
       res.writeHead(200, { 'content-type': type, 'cache-control': 'no-store' })
       res.end(body)
@@ -71,7 +93,7 @@ export const startPageServer = async (fixture: string): Promise<IPageServer> => 
     }
   })
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
-  const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+  origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
 
   return {
     origin,

@@ -564,7 +564,9 @@ its own.
   inherits this app's `script-src 'self'`: the app does not run, and the frame says why - nothing
   is loosened for it. `e2e/mcp-apps.spec.ts` answers the PRODUCTION address with the Worker's own
   handler (`mcpAppSandboxResponse`, this page's origin allowed): the shipped address, under the
-  site's CSP in `test:e2e:site`. Labels: `awr.elicit*`, `awr.skill*` (URL mode's, the
+  site's CSP in `test:e2e:site` - and a dark app with a transparent body there sits on the chat's
+  surface (read off a screenshot, `e2e/png.ts` - a copy of the React package's), not on an opaque
+  canvas. Labels: `awr.elicit*`, `awr.skill*` (URL mode's, the
   `'ask'` note and the dynamic-skill sentences are not mounted: the app sets none of them).
   Guards: `tests/mcp.test.ts` (incl. the source scans: who
   may call `fetch`, who imports the connector, where a header's value goes) + mutation checks;
