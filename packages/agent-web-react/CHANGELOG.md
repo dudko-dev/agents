@@ -1,3 +1,12 @@
+# 0.0.37 / 2026-11-29
+
+### :tada: Enhancements
+- `answerStopped` label: a stopped run with no text is marked `ChatMessage.stopped` and shown through the label (it was the hard-coded `'Stopped.'` in the state). A chat saved before keeps its text (#126)
+- `queuedForSession(heldBy)` label: a message queued while the run waits for the session (another tab or run holds it) says so, instead of the steering wording; `QueuedMessageView.session` (#126)
+
+### :bug: Fixes
+- `ChatHistoryStore` closes its IndexedDB connection on `versionchange` (another tab's deletion or upgrade is no longer blocked) and lets go of one the browser closed; the next use opens it again (#126)
+
 # 0.0.36 / 2026-11-29
 
 ### :tada: Enhancements
