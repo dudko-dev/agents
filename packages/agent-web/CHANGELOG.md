@@ -1,3 +1,8 @@
+# 0.0.50 / 2026-11-29
+
+### :tada: Enhancements
+- Reference pictures for `generate_image({ prompt, images? })`: up to 4 pictures the run can already read (the person's photo, "like this") go with the prompt through the AI SDK's image prompt with images, to an image model that takes them. Which models take them: `media.imageInputs`, else the model object's own `supportsFileInputs` (unknown counts as no). A model that takes none is not refused: the picture is made from the text, nothing is read, and the result says so (`references: { used: false, count, paths, note }`). Guards: files the run can read only, PNG / JPEG / WebP judged by their bytes, `MEDIA_MAX_REFERENCE_IMAGES` (4), `MEDIA_MAX_REFERENCE_BYTES` (8 MiB) each and `MEDIA_MAX_REFERENCE_TOTAL_BYTES` (12 MiB) in all, `MEDIA_MAX_REFERENCE_SIDE` (4096 px, read from the header), all checked before the call is paid for; no bytes in the context or an event. `media.generated` carries `references?` (`{ used, count, paths }`). New exports: `acceptReference`, `imageDimensions`, `MEDIA_REFERENCE_TYPES` and the four caps; types `IImageSize`, `IReferenceUse` (#136)
+
 # 0.0.49 / 2026-11-29
 
 ### :tada: Enhancements

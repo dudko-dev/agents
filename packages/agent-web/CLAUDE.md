@@ -75,7 +75,9 @@ behind every decision.
   state and prompt plumbing the stages share; not public). Every event of a run is numbered in
   ONE place (`emit` in `runCore`: `seq` from 1 per attempt, `attempt` +1 per resume) - the Node
   sibling's names and rules (`tests/event-order.test.ts` in both packages).
-- `src/memory/` — `store`, `sessions` (IndexedDBStore), `runs` (IndexedDBRunStore /
+- `src/memory/` — `store`, `sessions` (IndexedDBStore; `append` reads and writes in ONE readwrite
+  transaction - a run writes without waiting, two appends must not drop each other;
+  `tests/session-append.test.ts`), `runs` (IndexedDBRunStore /
   MemoryRunStore), `compress` (compaction + `estimateTokens`).
 - `src/tools/approval.ts` (consent gate), `search.ts` (find_tools / large
   catalogues), `wrap.ts` (per-run tool wrapping: gate, call budget, output cap).
