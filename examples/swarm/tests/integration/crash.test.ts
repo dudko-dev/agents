@@ -110,6 +110,21 @@ test('a worker killed mid-turn: another worker finishes the turn under attempt 2
     60_000,
   )
   await until('step b to start', () => calls.b === 1 || undefined, 30_000)
+  // Events are batched (a write every 25 ms) and best effort: what is still in the batch dies with
+  // the worker. The stream's attempt 1 is what reached Postgres before the kill - so wait for
+  // step b's start of attempt 1 to be there, or a loaded machine kills A with all of it unwritten.
+  await until(
+    "attempt 1's step b start to be written",
+    async () => {
+      const r = await pool.query(
+        "SELECT 1 FROM swarm_events WHERE run_id = $1 AND attempt = 1 AND type = 'step.start' " +
+          "AND event->'step'->>'id' = 'b'",
+        [runId],
+      )
+      return r.rowCount ? true : undefined
+    },
+    30_000,
+  )
 
   const b = childWorker(workerEnv('worker-b'))
   children.push(b)

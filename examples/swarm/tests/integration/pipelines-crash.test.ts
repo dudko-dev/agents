@@ -180,6 +180,15 @@ test('a worker killed mid-node: another finishes it, finished nodes do not run a
     )
     return (r.rowCount ?? 0) > 0 || undefined
   })
+  // Events are batched and best effort: what is still in the batch dies with the worker. The
+  // node's stream must show attempt 1, so wait for its step's start to reach Postgres first.
+  await until("the write node's attempt 1 step start to be written", async () => {
+    const r = await pool.query(
+      "SELECT 1 FROM swarm_events WHERE session_id = $1 AND attempt = 1 AND type = 'step.start'",
+      [stream],
+    )
+    return (r.rowCount ?? 0) > 0 || undefined
+  })
   const b = childWorker(workerEnv('worker-b'), NOTES_WORKER)
   children.push(b)
   a.kill('SIGKILL')
