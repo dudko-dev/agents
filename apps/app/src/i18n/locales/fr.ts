@@ -54,6 +54,8 @@ const fr: Catalog = {
     'La réponse n’a pas pu être terminée. Réessayez ; si cela se répète, vérifiez le fournisseur et ses modèles dans les paramètres.',
   'tiers.title': 'Modèles',
   'tiers.lead': 'Choisis pour vous parmi l’offre de {provider}. Vous pouvez changer chacun d’eux.',
+  'tiers.leadAll':
+    'Choisis pour vous parmi l’offre de vos fournisseurs. Chaque rôle peut être tenu par n’importe quel modèle de l’un d’eux.',
   'tiers.smart': 'Intelligent',
   'tiers.smartHint': 'Planifie le travail et rédige la réponse.',
   'tiers.medium': 'Équilibré',
@@ -62,6 +64,11 @@ const fr: Catalog = {
   'tiers.single':
     'Le chat utilise {model} pour tout. Ces trois modèles s’appliquent de nouveau quand vous choisissez « Auto » dans le chat.',
   'tiers.cheapHint': 'Les étapes simples, au plus bas coût.',
+  'tiers.acrossHint':
+    'Chaque rôle est choisi parmi tous vos fournisseurs : le plus puissant pour « Intelligent », le meilleur rapport qualité-prix pour « Équilibré », le moins cher pour « Rapide ». Chaque appel va à son propre fournisseur, avec sa propre clé.',
+  'tiers.fallback':
+    'Votre choix, {model} ({provider}), n’est pas disponible pour le moment : ce rôle passe donc en « Auto ».',
+  'tiers.inUse': 'Utilisés',
   'tiers.auto': 'Automatique',
   'tiers.window': '{tokens} jetons de contexte',
   'tiers.count': {
@@ -75,6 +82,8 @@ const fr: Catalog = {
   'tiers.refresh': 'Actualiser la liste',
   'tiers.continue': 'Commencer la discussion',
   'unavail.message': '{model} ({tier}) n’est pas disponible avec cette clé.',
+  'unavail.noBalance': '{model} ({tier}) : le solde du compte {provider} est épuisé.',
+  'unavail.refused': '{model} ({tier}) : {provider} n’a pas accepté la clé.',
   'unavail.action': 'Choisir un autre modèle',
   'reason.newest': '{family} le plus récent',
   'reason.newestPreview': '{family} le plus récent, en préversion',
@@ -85,6 +94,7 @@ const fr: Catalog = {
   'reason.reused': 'le même que « {tier} »',
   'reason.only': 'le seul modèle adapté',
   'reason.override': 'votre choix',
+  'reason.across': '{reason}, le meilleur de vos fournisseurs pour ce rôle',
   'chat.emptyTitle': 'Comment puis-je vous aider ?',
   'chat.emptyLead':
     'Posez vos questions dans n’importe quelle langue. Pour des réponses exactes — sommes, dates, mise en ordre d’une liste — je peux exécuter un petit programme.',
@@ -95,6 +105,7 @@ const fr: Catalog = {
   'chat.settings': 'Réglages',
   'chat.provider': 'Fournisseur',
   'chat.auto': 'Auto',
+  'chat.autoAcross': 'Auto, tous fournisseurs confondus',
   'chat.allModels': 'Tous les modèles…',
   'files.add': 'Ajouter des fichiers',
   'files.downloadAll': 'Tout télécharger (.zip)',
@@ -152,7 +163,7 @@ const fr: Catalog = {
   'set.models': 'Modèles',
   'set.data': 'Vos données',
   'set.dataText':
-    'Les clés, les discussions et les réglages restent dans ce navigateur. Vos messages ne vont qu’au fournisseur qui répond dans la discussion.',
+    'Les clés, les discussions et les réglages restent dans ce navigateur. Vos messages ne vont qu’aux fournisseurs dont les modèles répondent dans la discussion, chacun avec sa propre clé.',
   'set.dataFiles':
     'Les fichiers que vous ajoutez et ceux que l’assistant écrit sont aussi conservés dans ce navigateur et sont supprimés avec tout le reste.',
   'set.deleteAll': 'Tout supprimer sur cet appareil',

@@ -22,6 +22,8 @@ import { decryptKeys, KeysError } from '../src/backup/keys.ts'
 import { BackupError, makeBackup, packFor } from '../src/backup/write.ts'
 import { listZip } from '../src/files/unzip.ts'
 import { ZIP_LIMITS } from '../src/files/zip.ts'
+import { legacyRoleModels } from '../src/models/roles.ts'
+import { DEFAULT_SETTINGS, SETTINGS_VERSION } from '../src/state/settings.ts'
 import {
   FAKE_HEADER,
   FAKE_KEY,
@@ -114,7 +116,7 @@ describe('the backup file', () => {
     })
     assert.equal(manifest.format, 'agent.dudko.dev/app-backup')
     assert.equal(manifest.version, 1)
-    assert.equal(manifest.app.settings, 3)
+    assert.equal(manifest.app.settings, SETTINGS_VERSION)
     assert.equal(manifest.app.version, 'test')
     // The names of the workspace are never names in the archive.
     assert.ok(names.every((n) => entryKind(n)))
@@ -710,9 +712,45 @@ describe('restoring: nothing of the person is lost', () => {
     assert.equal(opened.settings?.ok, true)
     const to = new World()
     await restoreInto(to, opened)
-    assert.equal(to.settings.v, 3)
+    assert.equal(to.settings.v, SETTINGS_VERSION)
     assert.deepEqual(to.settings.roles, { chat: 'google' })
     assert.equal(to.settings.language, 'fr')
+  })
+
+  test('settings: a version-3 backup restores - the one model of the chat provider, the role choices read from its models', async () => {
+    const w = fullWorld()
+    w.settings = {
+      v: 3,
+      language: 'de',
+      roles: { chat: 'anthropic' },
+      chatModel: { anthropic: 'claude-opus-5-5', google: 'gemini-3.8-flash' },
+    } as never
+    w.models.set('anthropic', { provider: 'anthropic', overrides: { cheap: 'claude-haiku-4-5' } })
+    const opened = await open((await made(w)).archive)
+    const to = new World()
+    await restoreInto(to, opened)
+    assert.equal(to.settings.v, SETTINGS_VERSION)
+    assert.deepEqual(to.settings.chatModel, { provider: 'anthropic', id: 'claude-opus-5-5' })
+    // No per-role record: the version-3 choices, which the models part brought back.
+    assert.equal(to.settings.roleModels, undefined)
+    assert.deepEqual(
+      legacyRoleModels(to.settings.roles.chat, to.models.get('anthropic')?.overrides),
+      { cheap: { provider: 'anthropic', id: 'claude-haiku-4-5' } },
+    )
+  })
+
+  test('settings: a version-4 backup comes back as it was (roles of any provider, the switch)', async () => {
+    const w = fullWorld()
+    w.settings = {
+      ...DEFAULT_SETTINGS,
+      roles: { chat: 'google' },
+      chatModel: { provider: 'deepseek', id: 'deepseek-flash' },
+      roleModels: { smart: { provider: 'anthropic', id: 'claude-opus-5-5' } },
+      autoAcross: false,
+    }
+    const to = new World()
+    await restoreInto(to, await open((await made(w)).archive))
+    assert.deepEqual(to.settings, w.settings)
   })
 
   test('a part that cannot be written (the storage is full) is undone whole; the others go on', async () => {

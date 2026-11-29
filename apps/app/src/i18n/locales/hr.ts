@@ -51,6 +51,8 @@ const hr: Catalog = {
     'Odgovor nije bilo moguće dovršiti. Pokušajte ponovno; ako se ponavlja, provjerite pružatelja i njegove modele u postavkama.',
   'tiers.title': 'Modeli',
   'tiers.lead': 'Odabrani za vas iz ponude pružatelja {provider}. Svaki možete promijeniti.',
+  'tiers.leadAll':
+    'Odabrani za vas iz ponude vaših pružatelja. Za svaku ulogu možete odabrati bilo koji model bilo kojeg od njih.',
   'tiers.smart': 'Pametni',
   'tiers.smartHint': 'Planira posao i piše odgovor.',
   'tiers.medium': 'Uravnoteženi',
@@ -59,6 +61,11 @@ const hr: Catalog = {
   'tiers.single':
     'Razgovor koristi {model} za sve. Ova tri ponovno vrijede kada u razgovoru odaberete „Automatski“.',
   'tiers.cheapHint': 'Jednostavni koraci po najnižoj cijeni.',
+  'tiers.acrossHint':
+    'Svaka se uloga bira među svim vašim pružateljima: najjači model za „Pametni”, najisplativiji za „Uravnoteženi”, najjeftiniji za „Brzi”. Svaki poziv ide svojem pružatelju, s njegovim vlastitim ključem.',
+  'tiers.fallback':
+    'Model koji ste odabrali, {model} ({provider}), sada nije dostupan, pa se za ovu ulogu koristi „Automatski”.',
+  'tiers.inUse': 'U upotrebi',
   'tiers.auto': 'Automatski',
   'tiers.window': 'kontekst: {tokens} tokena',
   'tiers.count': {
@@ -72,6 +79,8 @@ const hr: Catalog = {
   'tiers.refresh': 'Osvježi popis',
   'tiers.continue': 'Započni razgovor',
   'unavail.message': 'Model {model} ({tier}) nije dostupan s ovim ključem.',
+  'unavail.noBalance': '{model} ({tier}): stanje računa kod pružatelja {provider} je potrošeno.',
+  'unavail.refused': '{model} ({tier}): {provider} nije prihvatio ključ.',
   'unavail.action': 'Odaberite drugi model',
   'reason.newest': 'najnoviji {family}',
   'reason.newestPreview': 'najnoviji {family}, probna inačica',
@@ -82,6 +91,7 @@ const hr: Catalog = {
   'reason.reused': 'isti kao „{tier}”',
   'reason.only': 'jedini prikladan model',
   'reason.override': 'vaš odabir',
+  'reason.across': '{reason}, najbolji među vašim pružateljima za ovu ulogu',
   'chat.emptyTitle': 'Kako mogu pomoći?',
   'chat.emptyLead':
     'Pitajte na bilo kojem jeziku. Za točne odgovore — zbrojeve, datume, sređivanje popisa — mogu pokrenuti mali program.',
@@ -92,6 +102,7 @@ const hr: Catalog = {
   'chat.settings': 'Postavke',
   'chat.provider': 'Pružatelj',
   'chat.auto': 'Automatski',
+  'chat.autoAcross': 'Automatski kod svih pružatelja',
   'chat.allModels': 'Svi modeli…',
   'files.add': 'Dodaj datoteke',
   'files.downloadAll': 'Preuzmi sve (.zip)',
@@ -146,7 +157,7 @@ const hr: Catalog = {
   'set.models': 'Modeli',
   'set.data': 'Vaši podaci',
   'set.dataText':
-    'Ključevi, razgovori i postavke ostaju u ovom pregledniku. Poruke idu samo pružatelju koji odgovara u razgovoru.',
+    'Ključevi, razgovori i postavke ostaju u ovom pregledniku. Poruke idu samo pružateljima čiji modeli odgovaraju u razgovoru, svakome s njegovim vlastitim ključem.',
   'set.dataFiles':
     'Datoteke koje dodate i koje zapiše asistent također se čuvaju u ovom pregledniku i brišu se zajedno sa svim ostalim.',
   'set.deleteAll': 'Izbriši sve na ovom uređaju',

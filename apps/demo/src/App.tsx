@@ -462,7 +462,8 @@ export const App = () => {
     // The model and thinking chips switch the same state as the settings panel.
     model: {
       label: model.label.split(' — ')[0],
-      options: MODELS.map((m) => ({ id: m.id, label: m.label, group: m.group })),
+      // One section per provider / runtime, under its heading (the arrow keys go through them).
+      options: MODELS.map((m) => ({ id: m.id, label: m.label, section: m.group })),
       value: modelId,
       onSelect: setModelId,
     },

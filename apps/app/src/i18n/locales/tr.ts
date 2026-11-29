@@ -53,6 +53,8 @@ const tr: Catalog = {
   'tiers.title': 'Modeller',
   'tiers.lead':
     '{provider} tarafından sunulanlar arasından sizin için seçildi. Her birini değiştirebilirsiniz.',
+  'tiers.leadAll':
+    'Sağlayıcılarınızın sunduklarından sizin için seçildi. Her rol, herhangi birinin herhangi bir modeli olabilir.',
   'tiers.smart': 'Akıllı',
   'tiers.smartHint': 'İşi planlar ve yanıtı yazar.',
   'tiers.medium': 'Dengeli',
@@ -61,6 +63,11 @@ const tr: Catalog = {
   'tiers.single':
     'Sohbet her şey için {model} modelini kullanıyor. Sohbette “Otomatik” seçtiğinizde bu üçü yeniden geçerli olur.',
   'tiers.cheapHint': 'Basit adımlar, en düşük maliyetle.',
+  'tiers.acrossHint':
+    'Her rol tüm sağlayıcılarınız arasından seçilir: “Akıllı” için en güçlüsü, “Dengeli” için fiyatına göre en iyisi, “Hızlı” için en ucuzu. Her çağrı kendi sağlayıcısına, kendi anahtarıyla gider.',
+  'tiers.fallback':
+    'Seçiminiz {model} ({provider}) şu anda kullanılamıyor, bu yüzden bu rol için “Otomatik” kullanılıyor.',
+  'tiers.inUse': 'Kullanımda',
   'tiers.auto': 'Otomatik',
   'tiers.window': '{tokens} token bağlam',
   'tiers.count': { one: '{count} uygun model', other: '{count} uygun model' },
@@ -70,6 +77,8 @@ const tr: Catalog = {
   'tiers.refresh': 'Listeyi yenile',
   'tiers.continue': 'Sohbete başla',
   'unavail.message': '{model} ({tier}) bu anahtarla kullanılamıyor.',
+  'unavail.noBalance': '{model} ({tier}): {provider} hesabının bakiyesi tükendi.',
+  'unavail.refused': '{model} ({tier}): {provider} anahtarı kabul etmedi.',
   'unavail.action': 'Başka bir model seçin',
   'reason.newest': 'en yeni {family}',
   'reason.newestPreview': 'en yeni {family}, önizleme sürümü',
@@ -80,6 +89,7 @@ const tr: Catalog = {
   'reason.reused': '“{tier}” ile aynı',
   'reason.only': 'tek uygun model',
   'reason.override': 'sizin seçiminiz',
+  'reason.across': '{reason}, sağlayıcılarınız arasında bu rol için en iyisi',
   'chat.emptyTitle': 'Nasıl yardımcı olabilirim?',
   'chat.emptyLead':
     'İstediğiniz dilde sorun. Toplamlar, tarihler ya da bir listeyi düzenlemek gibi kesin yanıtlar için küçük bir program çalıştırabilirim.',
@@ -89,6 +99,7 @@ const tr: Catalog = {
   'chat.settings': 'Ayarlar',
   'chat.provider': 'Sağlayıcı',
   'chat.auto': 'Otomatik',
+  'chat.autoAcross': 'Tüm sağlayıcılarda otomatik',
   'chat.allModels': 'Tüm modeller…',
   'files.add': 'Dosya ekle',
   'files.downloadAll': 'Tümünü indir (.zip)',
@@ -140,7 +151,7 @@ const tr: Catalog = {
   'set.models': 'Modeller',
   'set.data': 'Verileriniz',
   'set.dataText':
-    'Anahtarlar, sohbetler ve ayarlar bu tarayıcıda kalır. Mesajlarınız yalnızca sohbette yanıt veren sağlayıcıya gider.',
+    'Anahtarlar, sohbetler ve ayarlar bu tarayıcıda kalır. Mesajlarınız yalnızca modelleri sohbette yanıt veren sağlayıcılara, her birine kendi anahtarıyla gider.',
   'set.dataFiles':
     'Eklediğiniz ve asistanın yazdığı dosyalar da bu tarayıcıda saklanır ve diğer her şeyle birlikte silinir.',
   'set.deleteAll': 'Bu cihazdaki her şeyi sil',

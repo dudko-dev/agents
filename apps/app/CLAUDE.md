@@ -29,7 +29,14 @@ its own.
   API is a proposal for them, not a patch in `node_modules` or a copy here.
 - **Tiers from the provider's own listing.** `src/models/tiers.ts` is pure and unit-tested on
   recorded-shape fixtures (`tests/fixtures/`, fields only, no key). Only the listing and the
-  user's overrides are stored; the picks are recomputed, so a better table helps old installs.
+  user's choices are stored; the picks are recomputed, so a better table helps old installs.
+- **Roles of any provider, each call to its own.** A role (smart / balanced / fast) is any model
+  of any connected provider (`settings.roleModels`), and "Auto across providers" picks each role
+  from all of them (`models/rank.ts`). Every model is built with ITS provider's credential
+  (`agent/build.ts`: decrypted for the build, not kept, never in React state); a key never goes
+  to another provider - `tests/helpers.test.ts` and `e2e/mix-providers.spec.ts` (every request of
+  both providers read for the other's key) are the guards, each with a mutation check. The agent
+  is keyed on every involved credential's VERSION, never on a secret.
 - **Consent as the core does it.** `toolApproval` defaults to `ask-writes`: `run_js` is a write
   for consent, so it asks (the card shows the code), and so do `fs_write`, `fs_delete` and every
   MCP tool; `run_sql` / `sql_tables` are read-only (one in-memory database per run, nothing
@@ -123,25 +130,46 @@ its own.
   A provider makes images only where its AI SDK package has an image model (`ProviderDef.image`:
   Google - the Gemini image models -, OpenAI, OpenRouter; not Anthropic). `watchImageModel` (`models/watch.ts`): a refusal is reported with a marker and
   rethrown - one request, no retry, no other model.
+- `src/models/rank.ts` — Auto across providers: `RANK_DATA` (dated; a quality class and a cost
+  class per family key - every family a provider picks from needs one, `tests/roles.test.ts`;
+  `minWindow`; resellers), `rankAcross` (per role: a window that fits, then Smart quality /
+  Balanced value / Fast cost, a vendor's own API before a reseller, images, the start screen's
+  order), `acrossPicks` (each provider's own pick for a role competes; three distinct models when
+  there are three), `RolePicks` (a role's model WITH its provider; `distinct` by provider and id),
+  `providerPicks`. `src/models/roles.ts` — `resolveRoles` (Auto - the chat provider's three, or
+  across - with the person's `{ provider, id }` per role on top; a choice whose provider is not
+  connected or whose model left the listing is a `RoleFallback`: that role runs on Auto and the UI
+  says so - Models' card, Settings → Models; the choice is kept), `legacyRoleModels` (before
+  settings version 4: ids of the chat provider's `models-db` record), `acrossOn` (default on only
+  with more than one provider), `singleRolePicks`, `runFacts` (the run's window = the smallest of
+  the three; `inputs.images` = the AND of their vision). `tests/roles.test.ts` on the fixtures.
 - `src/models/` — `families` (the family tables as one dated `FAMILY_DATA`; `tests/families.test.ts`
   fails when a fixture's newest model is in no family - update the data, or list it under
   `reviewedOutside`; Qwen's listing has ids only, so whether a model calls tools, its window and
   whether it reads images are `qwenFacts`, from the docs; models a vendor is retiring - Kimi K2,
-  DeepSeek's legacy names - are `retired`: never offered), `classify` (through the registry), `tiers` (`pickTiers`, `applyOverrides`,
-  `runWindow`, staleness: 7 days), `store` (the ONE owner of listings, overrides and refresh;
+  DeepSeek's legacy names - are `retired`: never offered), `classify` (through the registry), `tiers` (`pickTiers`,
+  `runWindow`, staleness: 7 days), `store` (the ONE owner of listings, the pre-v4 per-provider
+  choices and refresh; `useListings` for every connected provider at once;
   `useModels` via `useSyncExternalStore` - Settings' re-check is the picks everywhere), `watch`
   (every built model is wrapped: "unavailable" → `ModelUnavailableError`, any other provider error
   → the same `APICallError` with the marker in place of the provider's text, retryability kept).
-- `src/models/quick.ts` — the composer's model menu: Auto (the tiers) or ONE model in all three
-  roles (`effectivePicks`: `distinct` 1, so no executor tiers and no escalation; a model that
-  left the listing falls back to Auto), `quickModels` (the picks, then the rest newest first,
-  `QUICK_LIMIT`). The choice is `settings.chatModel` (per provider, global to chats; settings
-  version 2; version 3 drops a removed provider). The package's menu is one flat list with one checked row and no arrow keys: the
-  providers, Auto, the models and "All models…" share it, told apart by an id prefix (`QUICK`).
+- `src/models/quick.ts` — the composer's model menu: Auto (the roles), Auto across providers (with
+  more than one provider), or ONE model of any provider in all three roles (`effectivePicks`:
+  `distinct` 1, so no executor tiers and no escalation; a model that left the listing falls back
+  to Auto), `quickModels` (one provider's rows: its models in the roles, then the rest newest
+  first; `QUICK_LIMIT` with one provider, `QUICK_LIMIT_EACH` per provider with several),
+  `menuRows` (the order: Auto, across, each provider in its section, "All models…"), `QUICK` /
+  `parseQuickId` (`model:<provider>|<id>`). The choice is `settings.chatModel` (`{ provider, id }`
+  since version 4) and `settings.autoAcross`, global to chats. The sections and the arrow keys
+  are the React package's (`ComposerModelOption.section`); `ui/ChatScreen.tsx` names the roles'
+  providers in the Auto rows (`rolesLine`). The chat provider (`roles.chat`, what plain Auto picks
+  from) is switched in Settings → Providers, no longer in the menu.
 - `src/state/` — `vault` (the core's `IndexedDBVault`: connected providers by their refs, nothing
   decrypted; a credential is decrypted at use and never held in React state - an e2e test walks
   the fiber tree for the key), `credentials` (refs `app:<provider>`, fields as JSON), `settings`
-  (versioned `v`, `migrateSettings`; `roles` per capability - `chat` now, `image` / `speech` /
+  (versioned `v`, `migrateSettings` - version 4: `chatModel` `{ provider, id }` (v3's chat
+  provider's one id), `roleModels` (absent: the v3 choices, read from the chat provider's
+  `models-db` record), `autoAcross`; a backup's settings go through it too; `roles` per capability - `chat` now, `image` / `speech` /
   `transcription` / `embeddings` / `decision` / `search` for later phases), `models-db`,
   `use-connections` (ids + a version per provider; `navigator.storage.persist()` after the first
   key), `wipe` ("Delete everything on this device"; its confirmation is a dialog that offers
@@ -154,10 +182,21 @@ its own.
   image model, so the instruction changes only with the setting or the model, never per run),
   `use-app-agent` (the core config: model = medium, planner + synthesizer = smart,
   `executorTiers` light = cheap / strong = smart with escalation, compaction at the smallest
-  window, sandbox, SQL tools, skills, memory; keyed on the credential's version, never the
-  secret; `askUser: true` - the core's `ask_user`, answered by `useAgent`, the React package's
-  question card in the chat, labels `awr.question*`), `use-unavailable` (the models a run could
-  not use, said in the chat with a button to Models; nothing stored, replaced or retried).
+  window, sandbox, SQL tools, skills, memory; every role's model of its own provider, built by
+  `build.ts` (`buildModels`: each with its provider's credential, decrypted once for the build;
+  `buildKey`: keyed on every credential's version, never a secret); `askUser: true` - the core's
+  `ask_user`, answered by `useAgent`, the React package's question card in the chat, labels
+  `awr.question*`), `helpers` (with more than one provider: `ask_model`, the core's
+  `createSubagentTool` with a profile per model - `deep`, `fast`, one per provider by
+  `PROVIDER_HANDLE`; `helperConfig`: no tools of its own, no sandbox / media / skills / memory /
+  subagents / askUser - its gate is `autopilot` ONLY because every tool it has is the run's, given
+  as host tools and asked at the RUN's gate; `HELPER_LIMITS`; `limitPerRun`: at most `perRun`
+  delegations per run, by the run's id - a privilege boundary: every guard has a test in
+  `tests/helpers.test.ts` and a mutation check; a helper's model shown in its row by
+  `ChatScreen`'s `renderSubagent`), `use-unavailable` (the models a run could not use - not
+  available, no balance, the key refused (`models/watch.ts` `onRefused`) - per provider, model and
+  role (or helper profile), said in the chat with a button to Models; nothing stored, replaced or
+  retried).
   `settings.pictures` (Settings → Images, "When I ask for a picture": Ask me / Always generate /
   Always draw, shown only with an image model) has no version of its own: a record without it
   reads as `ask`. `e2e/pictures.spec.ts`: the two buttons, Generate → `generate_image`, Draw →

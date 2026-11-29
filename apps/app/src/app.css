@@ -616,6 +616,36 @@ h1 {
   margin-bottom: 4px;
 }
 
+/* The provider a role runs on (with more than one connected): at the end of the role's head. */
+.tier__provider {
+  margin-inline-start: auto;
+  align-self: center;
+}
+
+.picks dd .tier__provider {
+  margin-inline-start: 8px;
+  vertical-align: 1px;
+}
+
+/* "Auto across providers": its name and its switch on one row, the hint under them. */
+.across {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.across__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+}
+
+.across__name {
+  font-weight: 650;
+}
+
 /* ── settings ─────────────────────────────────────────────────────────────── */
 .settings {
   display: flex;

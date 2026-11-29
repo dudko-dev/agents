@@ -55,6 +55,8 @@ const qu: Catalog = {
     'Kutichiyqa manam tukusqachu. Yapamanta ruway; sapa kuti kaqlla kaptinqa, proveedorta modelonkunatapas qhawariy configuracionpi.',
   'tiers.title': 'Modelokuna',
   'tiers.lead': 'Qampaq akllasqa, {provider} haywasqanmanta. Mayqintapas tikrayta atinki.',
+  'tiers.leadAll':
+    'Qampaq akllasqa, quqniykikuna haywasqankumanta. Sapa llamk’aypaqqa mayqin quqpa mayqin modelonpas kanman.',
   'tiers.smart': 'Yachayniyuq',
   'tiers.smartHint': 'Llamk’ayta yuyaykun, kutichiytapas qillqan.',
   'tiers.medium': 'Tupachisqa',
@@ -63,6 +65,11 @@ const qu: Catalog = {
   'tiers.single':
     'Chatqa {model} nisqata tukuy imapaq llamk’achin. Kay kimsaqa wakmanta llamk’anku chatpi “Kikillanmanta” nisqata akllaptiyki.',
   'tiers.cheapHint': 'Pisi ruraykuna, aswan pisi chaniyuq.',
+  'tiers.acrossHint':
+    'Sapa llamk’ayqa tukuy quqniykikunamanta akllasqa: aswan kallpayuqta "Yachayniyuq"paq, aswan allin chaniyuqta "Tupachisqa"paq, aswan pisi chaniyuqta "Utqaylla"paq. Sapa mañakuyqa kikin quqninmanmi rin, kikin llavenwan.',
+  'tiers.fallback':
+    'Akllasqayki {model} ({provider}) kunanqa mana kanchu, chayrayku kay llamk’aypaq "Kikillanmanta" llamk’an.',
+  'tiers.inUse': 'Llamk’achkan',
   'tiers.auto': 'Kikinmanta',
   'tiers.window': '{tokens} token contexto',
   'tiers.count': { one: '{count} allin modelo', other: '{count} allin modelokuna' },
@@ -72,6 +79,8 @@ const qu: Catalog = {
   'tiers.refresh': 'Listata musuqyachiy',
   'tiers.continue': 'Rimayta qallariy',
   'unavail.message': '{model} ({tier}) mana kay llavewan llamk’anchu.',
+  'unavail.noBalance': '{model} ({tier}): {provider} cuentapa saldon tukukun.',
+  'unavail.refused': '{model} ({tier}): {provider} mana llaveta chaskirqanchu.',
   'unavail.action': 'Huk modelota akllay',
   'reason.newest': 'aswan musuq {family}',
   'reason.newestPreview': 'aswan musuq {family}, pruebapaq',
@@ -82,6 +91,7 @@ const qu: Catalog = {
   'reason.reused': '«{tier}» hinalla',
   'reason.only': 'sapan allin modelo',
   'reason.override': 'qampa akllasqayki',
+  'reason.across': '{reason}, quqniykikunamanta aswan allin kay llamk’aypaq',
   'chat.emptyTitle': '¿Imaynatataq yanapasqayki?',
   'chat.emptyLead':
     'Ima simipipas tapuy. Chiqan kutichiykunapaq, yapaykuna, p’unchawkuna utaq huk listata allichay hina, huk huch’uy programata purichiyta atini.',
@@ -92,6 +102,7 @@ const qu: Catalog = {
   'chat.settings': 'Kamachinakuna',
   'chat.provider': 'Quq',
   'chat.auto': 'Kikillanmanta',
+  'chat.autoAcross': 'Kikillanmanta tukuy quqkunapi',
   'chat.allModels': 'Llapan modelokuna…',
   'files.add': 'Archivokunata yapay',
   'files.downloadAll': 'Llapanta uraykachiy (.zip)',
@@ -148,7 +159,7 @@ const qu: Catalog = {
   'set.models': 'Modelokuna',
   'set.data': 'Willakuyniykikuna',
   'set.dataText':
-    'Llavekuna, chatkuna, kamachinakunapas kay navegadorpi qhipakunku. Willakuyniykikunaqa chatpi kutichiq quqmanllam rinku.',
+    'Llavekuna, chatkuna, kamachinakunapas kay navegadorpi qhipakunku. Willakuyniykikunaqa chatpi kutichiq modelokunayuq quqkunamanllam rinku, sapakama kikin llavenwan.',
   'set.dataFiles':
     'Yapasqayki archivokunapas, yanapaqpa qillqasqan archivokunapas kay navegadorpi waqaychakun, llapa wakinwan kuskataq pichakun.',
   'set.deleteAll': 'Kay aparatopi tukuyta pichay',

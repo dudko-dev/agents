@@ -12,6 +12,8 @@ export type PickReason =
   | { code: 'reused'; of: Tier }
   | { code: 'only' }
   | { code: 'override' }
+  /** Auto across providers: this provider's own pick (`of`) was the best of all for the role. */
+  | { code: 'across'; of: PickReason }
 
 export interface TierPick {
   model: ModelInfo
@@ -167,23 +169,6 @@ export const pickTiers = (provider: ProviderId, models: ModelInfo[]): TierPicks 
 
   const done = picks as Record<Tier, TierPick>
   return { ...done, distinct: new Set(TIERS.map((t) => done[t].model.id)).size }
-}
-
-/** The picks with the user's own choices on top (an id the listing no longer has is ignored). */
-export const applyOverrides = (
-  provider: ProviderId,
-  picks: TierPicks,
-  overrides: Partial<Record<Tier, string>>,
-  models: ModelInfo[],
-): TierPicks => {
-  const eligible = eligibleModels(provider, models)
-  const out = { ...picks }
-  for (const tier of TIERS) {
-    const id = overrides[tier]
-    const model = id ? eligible.find((m) => m.id === id) : undefined
-    if (model) out[tier] = { model, reason: { code: 'override' } }
-  }
-  return { ...out, distinct: new Set(TIERS.map((t) => out[t].model.id)).size }
 }
 
 /** The window a run must fit: the smallest of the three models' (the core fits every step to it). */

@@ -209,10 +209,18 @@ test('Qwen and Kimi: the region is where the key goes - and only there; the tier
   ])
   expect(kimiIntl.requests).toEqual([])
 
-  // A chat through Kimi's China platform: every call goes to api.moonshot.cn with its key.
+  // A chat through Kimi's China platform: every call goes to api.moonshot.cn with its key. Kimi
+  // answers in the chat (Settings → Providers), with its own three (Auto, not across providers).
   await page.getByRole('button', { name: 'Start chatting' }).click()
-  await page.getByRole('button', { name: 'Qwen · Auto' }).click()
-  await page.getByRole('menuitemradio', { name: 'Kimi' }).click()
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page
+    .locator('[data-provider="kimi"]')
+    .getByRole('button', { name: 'Use for the chat' })
+    .click()
+  await page.getByRole('button', { name: 'Back to the chat' }).click()
+  await page.getByRole('button', { name: 'Auto across providers' }).click()
+  await page.getByRole('menuitemradio', { name: /^Auto(?! across)/ }).click()
+  await expect(page.locator('.awr-tchip__label')).toHaveText('Kimi · Auto')
   await send(page, 'What is the capital of France?')
   await expect(answer(page)).toHaveText('Paris is the capital of France.')
   expect(kimiCn.calls.find((c) => c.stage === 'planner')?.model).toBe('kimi-k3.1-pro')

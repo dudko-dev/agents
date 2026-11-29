@@ -56,6 +56,8 @@ export {
   formatElapsed,
   noticesOf,
   steerIntent,
+  menuSections,
+  menuKeyTarget,
 } from './composer.js'
 export type {
   SlashCommand,
@@ -63,6 +65,7 @@ export type {
   ComposerNotice,
   NoticeTexts,
   SteerIntent,
+  MenuSection,
 } from './composer.js'
 export { downscaleImage } from './image-resize.js'
 export type { DownscaleOptions } from './image-resize.js'
@@ -149,6 +152,7 @@ export { AgentComposer } from './components/AgentComposer.js'
 export type {
   AgentComposerProps,
   ComposerModelChip,
+  ComposerModelOption,
   ComposerThinkingChip,
   ConvertedFile,
 } from './components/AgentComposer.js'

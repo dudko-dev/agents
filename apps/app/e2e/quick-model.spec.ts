@@ -91,7 +91,7 @@ test('Auto is the three tiers; a model chosen in the menu does every stage; back
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Settings' }).click()
   await page.getByRole('tab', { name: 'Models' }).click()
-  await expect(page.locator('[data-models="google"] .note')).toHaveText(
+  await expect(page.locator('[data-roles] .note')).toHaveText(
     'The chat is set to Gemini 3.5 Flash Lite for everything. These three apply again when you choose Auto in the chat.',
   )
   await page.getByRole('button', { name: 'Back to the chat' }).click()
@@ -107,7 +107,7 @@ test('Auto is the three tiers; a model chosen in the menu does every stage; back
   expect(modelsOf(calls, from).executor).not.toContain('gemini-3.1-pro-preview')
   expect(
     await page.evaluate(() => JSON.parse(localStorage.getItem('agent-app:settings')!).chatModel),
-  ).toEqual({})
+  ).toBeUndefined()
 
   // "All models…" leads to the provider's models.
   await chip(page).click()
@@ -115,7 +115,7 @@ test('Auto is the three tiers; a model chosen in the menu does every stage; back
   await expect(page.getByRole('heading', { name: 'Models' })).toBeVisible()
 })
 
-test('two providers: the menu switches the provider too, and each keeps its own model choice', async ({
+test('two providers: a model of either from its section; the choice is one, for every chat', async ({
   page,
 }) => {
   await mockGemini(page, reply)
@@ -130,16 +130,18 @@ test('two providers: the menu switches the provider too, and each keeps its own 
   await page.getByRole('button', { name: 'Start chatting' }).click()
   await expect(chip(page)).toHaveText('Google AI · Gemini 3.8 Flash')
   await chip(page).click()
-  // The providers, the current one said; then the current provider's models.
-  await expect(item(page, /^Google AI/)).toContainText('Answers in the chat')
-  await expect(item(page, /^Anthropic/)).toContainText('Provider')
-  await item(page, /^Anthropic/).click()
-  await expect(chip(page)).toHaveText('Anthropic · Auto')
+  // No provider rows: Auto, Auto across providers, then each provider's models in its section.
+  await expect(item(page, /^Google AI/)).toHaveCount(0)
+  const anthropic = page.getByRole('menu').getByRole('group', { name: 'Anthropic' })
+  await anthropic.getByRole('menuitemradio', { name: /^Claude Opus 5\.5/ }).click()
+  await expect(chip(page)).toHaveText('Anthropic · Claude Opus 5.5')
+  expect(
+    await page.evaluate(() => JSON.parse(localStorage.getItem('agent-app:settings')!).chatModel),
+  ).toEqual({ provider: 'anthropic', id: 'claude-opus-5-5' })
   await chip(page).click()
-  await expect(item(page, /^Claude Opus 5\.5/)).toContainText('Smart')
-  await expect(item(page, /^Gemini/)).toHaveCount(0)
-  await item(page, /^Google AI/).click()
-  await expect(chip(page)).toHaveText('Google AI · Gemini 3.8 Flash')
+  await expect(item(page, /^Claude Opus 5\.5/)).toHaveAttribute('aria-checked', 'true')
+  await item(page, /^Auto across providers/).click()
+  await expect(chip(page)).toHaveText('Auto across providers')
 })
 
 test('the menu by keyboard, and on a phone: reachable, inside the screen, rows tall enough', async ({
@@ -147,13 +149,13 @@ test('the menu by keyboard, and on a phone: reachable, inside the screen, rows t
 }) => {
   await mockGemini(page, reply)
   await start(page)
-  // Keyboard: the chip opens with Enter; the rows are in the tab order; Enter chooses.
+  // Keyboard: the chip opens with Enter and the checked row (Auto) has the focus; the arrows
+  // move (the rows are in the tab order too); Enter chooses.
   await chip(page).focus()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('menu')).toBeVisible()
-  await page.keyboard.press('Tab')
   await expect(item(page, /^Auto/)).toBeFocused()
-  await page.keyboard.press('Tab')
+  await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   await expect(chip(page)).toHaveText('Google AI · Gemini 3.1 Pro Preview')
   await expect(page.getByRole('menu')).toHaveCount(0)

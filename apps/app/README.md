@@ -17,9 +17,15 @@ An everyday assistant that runs entirely in the browser, built on
   either: neither endpoint answers a browser's preflight (checked 2026-11-28), so it cannot be
   called without a server in between (see "A provider that was removed").
 - **Three models, picked for you** from the provider's own list: a smart one plans and writes the
-  answer, a balanced one does the work, a fast one takes the light steps. Each can be changed.
-  The model chip under the message field switches quickly: **Auto** (those three), or ONE model
-  for everything, or another connected provider (see "The model menu").
+  answer, a balanced one does the work, a fast one takes the light steps. Each can be changed -
+  to a model of ANY connected provider. With two or more providers, **Auto across providers**
+  picks each role from all of them (see "Models of several providers"). The model chip under the
+  message field switches quickly: **Auto**, **Auto across providers**, or ONE model of any
+  provider for everything (see "The model menu").
+- **Asks other models when it helps**: with two or more providers the assistant can hand a task
+  to another provider's model - the strongest, the cheapest, or the one you name ("ask Claude to
+  review this") - through the core's subagent tool (`ask_model`, see "Helpers on other
+  providers").
 - **Computes instead of guessing**: `run_js` (a sandboxed JavaScript engine, asks first) and
   `run_sql` (an in-memory SQLite for the task).
 - **Asks before it changes something**: running code, writing or deleting a file, and (later) a
@@ -175,19 +181,87 @@ arbitrary https host. What still holds:
 
 ## The model menu
 
-The chip under the message field says what will answer - "Google AI · Auto", or "Google AI ·
-<model>" - and its menu changes it without a trip to Settings:
+The chip under the message field says what will answer - "Google AI · Auto", "Auto across
+providers", or "Anthropic · <model>" - and its menu changes it without a trip to Settings:
 
-- **Auto** (the default): the three tiers, with any per-tier choice from Settings → Models;
-- **a model**: the three picks (with their role), then the provider's other models that can run
-  the agent, newest first, eight rows in all, then "All models…" (Settings → Models). The chosen
-  model does EVERYTHING - plans, does every step, writes the answer, no escalation - until Auto
-  is chosen again. The per-tier choices are kept and bypassed, and Settings → Models says so;
-- with several providers connected: the providers, to switch which one answers.
+- **Auto** (the default with one provider): the three roles of the provider that answers in the
+  chat (Settings → Providers, "Use for the chat"), with the choices of Settings → Models on top;
+- **Auto across providers** (with two or more providers; the default then): the same, each role
+  picked from all of them;
+- **a model**: each connected provider's models under its own heading (the chat provider's
+  first) - the models in the roles (with their role), then the others that can run the agent,
+  newest first (eight rows with one provider, four per provider with several), then "All
+  models…" (Settings → Models). The chosen model does EVERYTHING - plans, does every step, writes
+  the answer, no escalation - until an Auto is chosen again. The per-role choices are kept and
+  bypassed, and Settings → Models says so.
 
-The choice is the person's, per provider, for every chat (`settings.chatModel`, since settings
-version 2); a chat started earlier uses the current choice. A model the key cannot use goes the usual
-way ("not available to this key"); a chosen model that left the listing falls back to Auto.
+The menu works from the keyboard: the checked row has the focus when it opens, the arrows move
+through the sections, Enter picks, Escape closes (the React package's chip menu,
+`ComposerModelOption.section`).
+
+The choice is the person's, for every chat (`settings.chatModel` - `{ provider, id }` since
+settings version 4 - and `settings.autoAcross`); a chat started earlier uses the current choice.
+A model the key cannot use goes the usual way ("not available to this key"); a chosen model that
+left the listing, or whose provider was disconnected, falls back to Auto.
+
+## Models of several providers
+
+Every role - Smart (plans and writes the answer), Balanced (does the steps), Fast (light steps) -
+can be any model of any connected provider:
+
+- **Your choice per role** (Settings → Models → Models): each role's list has Auto, then every
+  connected provider's models in a group of its own. Kept as `{ provider, id }`
+  (`settings.roleModels`, settings version 4; before it the choices were ids of the chat
+  provider's own list, and are read as the chat provider's until the first change). A choice
+  whose provider was disconnected, or whose model left the list, falls back to Auto for that
+  role - kept, so it applies again when the model is back - and Models says so.
+- **Auto across providers** (a switch in Models, and a row of the menu; on by default only with
+  two or more providers - with one, nothing changes): each provider's own pick for a role
+  competes with the others' (`models/rank.ts`): a quality class and a cost class per family
+  (`RANK_DATA`, dated, relative classes - the app's reading of the vendors' tiers and list
+  prices), the window, whether the model reads images, a vendor's own API before a reseller
+  (OpenRouter) of the same model. Smart: the strongest; Balanced: the best value; Fast: the
+  cheapest capable.
+- Models and Settings → Models show which provider each role runs on; so does the menu's Auto row
+  ("Google AI: Gemini 3.1 Pro · DeepSeek: DeepSeek-V4.1-Flash").
+- **Every call goes straight to its own provider with its own key.** Each model is built with its
+  provider's credential, decrypted for that build and not kept (`agent/build.ts`); a provider's
+  key is never sent to another (`tests/helpers.test.ts`, and `e2e/mix-providers.spec.ts` reads
+  every request of both providers for the other's key). The agent is rebuilt when any of the
+  credentials it uses changes - keyed on their versions, never on a secret.
+- A run fits every step to the smallest window of the three models, and an attached picture is
+  read only when all three read images (one that does not refuses it for all). The image model
+  stays its own role (Settings → Images).
+- A role whose provider fails - "not available to this key", no balance, the key refused - is
+  said under the answer, per role and provider, with the way to Models. Nothing is replaced or
+  retried by the app (the core's escalation may still finish a light step on the Smart model, and
+  the notice says what failed).
+
+## Helpers on other providers
+
+With two or more providers connected the assistant has one more tool, `ask_model` - the core's
+`createSubagentTool` with a PROFILE per model it may hand a task to:
+
+| Profile | Model |
+| --- | --- |
+| `deep` | the strongest model of all the connected providers (Auto across providers' Smart) |
+| `fast` | the cheapest capable one (Auto across providers' Fast) |
+| `gemini`, `claude`, `gpt`, `openrouter`, `deepseek`, `qwen`, `kimi` | that provider's smart model (one per connected provider) |
+
+Each profile's description says when to use it, so the assistant can decide to ask another model
+- or do it because you asked ("ask Claude to review this"). A helper sees only the task it is
+given and the files of the workspace; its answer comes back as the tool's result, and the chat
+shows it under the step with its profile, the model it ran on, its tokens and its time.
+
+Bounded, conservatively (`HELPER_LIMITS` in `agent/helpers.ts`): at most 4 helpers per answer and
+2 at once; each with a short loop (4 steps, 12 tool calls), 200 000 tokens and 3 minutes; its
+tokens count in the answer's usage. A helper cannot start helpers. Its only tools are the
+assistant's own (files, SQL, documents, your MCP servers' tools) and every call of one goes
+through the same consent gate - your mode and its rules: a helper's write asks you first, as the
+assistant's does. Asking a helper is itself not a write (a card under "Ask always" only). Not
+offered: `run_js` (the core's sandbox is the assistant's own), pictures (a helper gets the task
+as text - the core's subagent tool has no way to pass an image - so there is no "vision"
+helper), and questions to you.
 
 ## A provider that was removed (what happens to its data)
 
@@ -249,8 +323,8 @@ the start screen, or in Settings → App and data) and pick the file.
 | In it | |
 | --- | --- |
 | Chats | every saved chat, with its tool calls, usage and attached pictures |
-| Settings | as stored (with their version: an older backup is read by a newer app) |
-| Model choices | your per-tier picks and image model per provider - not the model lists, which are read again |
+| Settings | as stored (with their version: an older backup is read by a newer app) - since settings version 4 with the model of each role (`{ provider, id }`), "Auto across providers" and the one model of the menu |
+| Model choices | the image model per provider, and the per-tier picks of an install from before settings version 4 (read as the chat provider's while the settings have no per-role record) - not the model lists, which are read again |
 | Skills | your own (the built-in ones come with the app) |
 | MCP servers | the list: names, addresses, how they sign in, header NAMES |
 | Files | the workspace, when "Include files" is ticked (the default); up to 512 MB together, as "Download all" |

@@ -51,7 +51,7 @@ test('onboarding: a key is checked by listing the models, the three picks are sh
   await expect(tier('cheap').locator('.tier__model')).toHaveText('Gemini 3.5 Flash Lite')
   await expect(tier('cheap').locator('.tier__reason')).toContainText('newest Gemini Flash-Lite')
   // Override one tier from the full list, and back.
-  await tier('cheap').getByRole('combobox').selectOption('gemini-3.8-flash')
+  await tier('cheap').getByRole('combobox').selectOption('google|gemini-3.8-flash')
   await expect(tier('cheap').locator('.tier__reason')).toContainText('your choice')
   await expect(page.getByText('fewer than three suitable models')).toBeVisible()
   await tier('cheap').getByRole('combobox').selectOption('')
@@ -455,7 +455,9 @@ test('Delete everything on this device: keys, chats, models, settings and caches
   expect(await page.evaluate(async () => (await caches.keys()).length)).toBe(0)
 })
 
-test('a second provider, and the chat switches operator from the composer', async ({ page }) => {
+test('a second provider: the roles across both, each with its provider; the chat provider from Settings', async ({
+  page,
+}) => {
   await mockGemini(page)
   await mockAnthropic(page)
   await page.goto('./')
@@ -466,16 +468,41 @@ test('a second provider, and the chat switches operator from the composer', asyn
   await page.locator('[data-provider="anthropic"]').getByRole('button', { name: 'Connect' }).click()
   await page.getByLabel('API key').fill('sk-ant-test')
   await page.getByRole('button', { name: 'Connect' }).click()
+  // Two providers: Auto picks each role across both (on by default), and says from which.
+  await expect(page.locator('.tier[data-tier="smart"] .tier__provider')).toHaveText('Google AI')
+  await page.getByRole('switch', { name: 'Auto across providers' }).click()
+  // Off: the chat provider's own three (Google stays it: it was first).
+  await expect(page.locator('.tier[data-tier="smart"] .tier__model')).toHaveText(
+    'Gemini 3.1 Pro Preview',
+  )
+  // A role of the other provider, from its group of the list.
+  await page
+    .locator('.tier[data-tier="smart"]')
+    .getByRole('combobox')
+    .selectOption('anthropic|claude-opus-5-5')
   await expect(page.locator('.tier[data-tier="smart"] .tier__model')).toHaveText('Claude Opus 5.5')
+  await expect(page.locator('.tier[data-tier="smart"] .tier__provider')).toHaveText('Anthropic')
   await page.getByRole('button', { name: 'Start chatting' }).click()
-  // Google stays the operator (it was first); switch from the composer's chip.
-  await page.getByRole('button', { name: 'Google AI · Auto' }).click()
-  await page.getByRole('menuitemradio', { name: 'Anthropic' }).click()
-  await expect(page.locator('.awr-tchip__label')).toHaveText('Anthropic · Auto')
-  await page.reload()
-  await expect(page.locator('.awr-tchip__label')).toHaveText('Anthropic · Auto')
+  await expect(page.locator('.awr-tchip__label')).toHaveText('Google AI · Auto')
+  // Which provider Auto picks from: Settings → Providers.
   await page.getByRole('button', { name: 'Settings' }).click()
+  await page
+    .locator('[data-provider="anthropic"]')
+    .getByRole('button', { name: 'Use for the chat' })
+    .click()
   await expect(page.locator('[data-provider="anthropic"] .badge')).toHaveText('Answers in the chat')
+  await page.getByRole('tab', { name: 'Models' }).click()
+  const roles = page.locator('[data-roles]')
+  await expect(roles.locator('[data-tier="smart"] .picks__model')).toHaveText('Claude Opus 5.5')
+  await expect(roles.locator('[data-tier="smart"] .tier__provider')).toHaveText('Anthropic')
+  await page.reload()
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('tab', { name: 'Models' }).click()
+  await expect(page.locator('[data-roles] [data-tier="smart"] .picks__model')).toHaveText(
+    'Claude Opus 5.5',
+  )
+  await page.getByRole('button', { name: 'Back to the chat' }).click()
+  await expect(page.locator('.awr-tchip__label')).toHaveText('Anthropic · Auto')
 })
 
 test('every screen fits 320 px with no sideways scroll', async ({ page }) => {

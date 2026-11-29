@@ -1,17 +1,27 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { UseAgentReturn, UseChatHistoryReturn } from '@dudko.dev/agent-web-react'
-import { AgentChat } from '@dudko.dev/agent-web-react'
+import type {
+  ComposerModelOption,
+  SubagentNode,
+  UseAgentReturn,
+  UseChatHistoryReturn,
+} from '@dudko.dev/agent-web-react'
+import { AgentChat, SubagentRow } from '@dudko.dev/agent-web-react'
 import { HeldAttachments, createAttachConverter, keepSentAttachments } from '../files/attach.ts'
 import { fileProblemMessage } from '../files/errors.ts'
 import { FILE_LIMITS } from '../files/limits.ts'
 import type { Workspace, WriteFailure } from '../files/workspace.ts'
 import { useI18n } from '../i18n/react.tsx'
-import { QUICK, quickModelId, quickModels } from '../models/quick.ts'
-import type { TierPicks } from '../models/tiers.ts'
+import type { HelperProfile } from '../agent/helpers.ts'
+import { TIERS, type Tier } from '../models/families.ts'
+import { QUICK, menuRows, parseQuickId, quickModelId } from '../models/quick.ts'
+import type { ProviderListing, RolePicks } from '../models/rank.ts'
+import { providersOf, type RoleModel } from '../models/roles.ts'
+import { eligibleModels } from '../models/tiers.ts'
 import type { UnavailableModel } from '../agent/use-unavailable.ts'
 import { PROVIDERS } from '../providers/registry.ts'
 import { toUserError } from '../providers/user-error.ts'
-import type { ModelInfo, ProviderId } from '../providers/types.ts'
+import type { ProviderId } from '../providers/types.ts'
+import type { Translate } from '../i18n/format.ts'
 import type { useInstall } from '../pwa/use-install.ts'
 import { InstallButton } from './Install.tsx'
 import { GearIcon, InfoIcon, Mark } from './Mark.tsx'
@@ -63,24 +73,40 @@ const RunError = ({ content }: { content: string }) => {
   return <p className="run-error">{t(key, params)}</p>
 }
 
-/** A model the run could not use: which one, its tier, and the way to Models to pick another. */
+const UNAVAILABLE_TEXT = {
+  unavailable: 'unavail.message',
+  'no-balance': 'unavail.noBalance',
+  refused: 'unavail.refused',
+} as const
+
+/**
+ * A model that failed the run on its provider: which one, on which provider, its role (or the
+ * helper it ran), why, and the way to Models to pick another. Never replaced silently.
+ */
 const Unavailable = ({
   models,
   onModels,
+  named,
 }: {
   models: UnavailableModel[]
   onModels: () => void
+  /** Name the provider with the model (more than one is connected). */
+  named: boolean
 }) => {
   const { t } = useI18n()
   return (
     <div className="unavailable" role="alert">
       {models.map((m) => (
-        <p key={m.id} className="notice">
+        <p key={`${m.provider}|${m.id}|${m.kind}`} className="notice" data-provider={m.provider}>
           <InfoIcon />
           <span>
-            {t('unavail.message', {
-              model: m.label,
-              tier: m.tiers.map((tier) => t(`tiers.${tier}`)).join(', ') || '—',
+            {t(UNAVAILABLE_TEXT[m.kind], {
+              model: named ? `${m.label} · ${PROVIDERS[m.provider].label}` : m.label,
+              provider: PROVIDERS[m.provider].label,
+              tier:
+                m.tiers.map((tier) => t(`tiers.${tier}`)).join(', ') ||
+                m.helpers.map((h) => `${HELPER_NAME} ${h}`).join(', ') ||
+                '—',
             })}
           </span>
         </p>
@@ -133,10 +159,91 @@ const WriteProblem = ({ files }: { files: Workspace }) => {
 
 const isMarkdown = (path: string) => /\.(md|markdown)$/i.test(path)
 
+/** How a helper is named where the tool's name is shown (`ask_model`). */
+const HELPER_NAME = 'ask_model'
+
+/**
+ * The roles in a line, with the provider each runs on: "Claude Opus 5.5 · Gemini 3.8 Flash" for
+ * one provider (as before), "Anthropic: Claude Opus 5.5 · Google AI: Gemini 3.8 Flash, Gemini 3.5
+ * Flash Lite" when they are on several or several are connected.
+ */
+export const rolesLine = (picks: RolePicks, named: boolean): string => {
+  if (!named) return [...new Set(TIERS.map((tier) => picks[tier].model.label))].join(' · ')
+  return providersOf(picks)
+    .map((provider) => {
+      const models = [
+        ...new Set(
+          TIERS.filter((tier) => picks[tier].provider === provider).map(
+            (tier) => picks[tier].model.label,
+          ),
+        ),
+      ]
+      return `${PROVIDERS[provider].label}: ${models.join(', ')}`
+    })
+    .join(' · ')
+}
+
+/** The model chip's menu: Auto, Auto across providers, each provider's models in a section, All models. */
+const modelOptions = (input: {
+  t: Translate
+  operator: ProviderId
+  connected: ProviderId[]
+  listings: readonly ProviderListing[]
+  autoPicks: RolePicks | undefined
+  acrossPicks: RolePicks | undefined
+  rolesInUse: RolePicks | undefined
+  chatModel: RoleModel | undefined
+}): ComposerModelOption[] => {
+  const { t } = input
+  const several = input.connected.length > 1
+  const order = [input.operator, ...input.connected.filter((p) => p !== input.operator)]
+  const providers = order.flatMap((provider) => {
+    const listing = input.listings.find((l) => l.provider === provider)
+    return listing ? [{ provider, eligible: eligibleModels(provider, listing.models) }] : []
+  })
+  const tierNames = (tiers: readonly Tier[]) => tiers.map((tier) => t(`tiers.${tier}`)).join(' · ')
+  return menuRows({ providers, picks: input.rolesInUse, chosen: input.chatModel }).flatMap(
+    (row): ComposerModelOption[] => {
+      switch (row.kind) {
+        case 'auto':
+          return [
+            {
+              id: row.id,
+              label: t('chat.auto'),
+              ...(input.autoPicks ? { group: rolesLine(input.autoPicks, several) } : {}),
+            },
+          ]
+        case 'across':
+          return input.acrossPicks
+            ? [
+                {
+                  id: row.id,
+                  label: t('chat.autoAcross'),
+                  group: rolesLine(input.acrossPicks, true),
+                },
+              ]
+            : []
+        case 'model':
+          return [
+            {
+              id: row.id,
+              label: row.model!.label,
+              ...(row.tiers?.length ? { group: tierNames(row.tiers) } : {}),
+              ...(several ? { section: PROVIDERS[row.provider!].label } : {}),
+            },
+          ]
+        case 'all':
+          return [{ id: row.id, label: t('chat.allModels') }]
+      }
+    },
+  )
+}
+
 /**
  * The chat: the React package's `AgentChat`, configured - saved chats in the sidebar, the
- * transcript with plan, steps, tool calls, consent and usage, the composer with the provider as
- * its model chip (switch the operator there), the app's labels in the UI language; the workspace
+ * transcript with plan, steps, tool calls, consent and usage (a helper on another provider's model
+ * named with it), the composer with what answers as its model chip (Auto, Auto across providers,
+ * or one model of any provider), the app's labels in the UI language; the workspace
  * (attachments by "+", paste and drop; the Files panel; the files and the pictures an answer made).
  */
 export const ChatScreen = ({
@@ -147,15 +254,18 @@ export const ChatScreen = ({
   connected,
   picks,
   autoPicks,
-  eligible,
+  acrossPicks,
+  across,
+  listings,
+  helpers,
   chatModel,
   onChatModel,
+  onAuto,
   run,
   unavailable,
   imageRefusals,
   onModels,
   install,
-  onOperator,
   onSettings,
 }: {
   agent: UseAgentReturn
@@ -164,12 +274,20 @@ export const ChatScreen = ({
   chats: UseChatHistoryReturn
   operator: ProviderId
   connected: ProviderId[]
-  picks: TierPicks | undefined
-  /** The tiers as Auto has them; the models one can be chosen from; the one chosen (or Auto). */
-  autoPicks: TierPicks | undefined
-  eligible: ModelInfo[]
-  chatModel: string | undefined
-  onChatModel: (id: string | undefined) => void
+  /** The roles a run uses (Auto, Auto across providers, or one model in all three). */
+  picks: RolePicks | undefined
+  /** The roles as Auto has them, and as Auto across providers has them (with several providers). */
+  autoPicks: RolePicks | undefined
+  acrossPicks: RolePicks | undefined
+  across: boolean
+  /** The connected providers' models (the menu's sections). */
+  listings: readonly ProviderListing[]
+  /** The helpers the agent may ask (`ask_model`'s profiles), for their model's name. */
+  helpers: readonly HelperProfile[]
+  /** The one model chosen (or Auto). */
+  chatModel: RoleModel | undefined
+  onChatModel: (choice: RoleModel | undefined) => void
+  onAuto: (across: boolean) => void
   /** How a message is run: the agent's run, watched for models the key cannot use. */
   run: UseAgentReturn['run']
   /** By assistant message id: the models its run could not use (`agent/use-unavailable.ts`). */
@@ -179,7 +297,6 @@ export const ChatScreen = ({
   /** Open Models for the operator. */
   onModels: () => void
   install: ReturnType<typeof useInstall>
-  onOperator: (id: ProviderId) => void
   onSettings: () => void
 }) => {
   const { t, labels } = useI18n()
@@ -202,41 +319,51 @@ export const ChatScreen = ({
       }),
     [held, t],
   )
-  // The model chip's menu: one flat list (the composer's menu has one section and one checked
-  // row) - the providers when there are several, then Auto, the provider's models, "All models…".
-  const modelMenu = useMemo(() => {
-    const providers =
-      connected.length > 1
-        ? connected.map((id) => ({
-            id: `${QUICK.provider}${id}`,
-            label: PROVIDERS[id].label,
-            group: id === operator ? t('set.operator') : t('chat.provider'),
-          }))
-        : []
-    if (!autoPicks) return providers
-    const quick = quickModels(autoPicks, eligible, chatModel)
-    const tierNames = (tiers: readonly ('smart' | 'medium' | 'cheap')[]) =>
-      tiers.map((tier) => t(`tiers.${tier}`)).join(' · ')
-    return [
-      ...providers,
-      {
-        id: quickModelId(undefined),
-        label: t('chat.auto'),
-        group: [
-          ...new Set(
-            (['smart', 'medium', 'cheap'] as const).map((tier) => autoPicks[tier].model.label),
-          ),
-        ].join(' · '),
-      },
-      ...quick.models.map((q) => ({
-        id: quickModelId(q.model.id),
-        label: q.model.label,
-        ...(q.tiers.length ? { group: tierNames(q.tiers) } : {}),
-      })),
-      { id: QUICK.all, label: t('chat.allModels') },
-    ]
-  }, [connected, operator, autoPicks, eligible, chatModel, t])
-  const answering = eligible.find((m) => m.id === chatModel)
+  // The model chip's menu: Auto, Auto across providers (with several providers), then each
+  // provider's models under its name (the chat provider's first), then "All models…".
+  const modelMenu = useMemo(
+    () =>
+      modelOptions({
+        t,
+        operator,
+        connected,
+        listings,
+        autoPicks,
+        acrossPicks,
+        rolesInUse: across && acrossPicks ? acrossPicks : autoPicks,
+        chatModel,
+      }),
+    [t, operator, connected, listings, autoPicks, acrossPicks, across, chatModel],
+  )
+  // What will answer: the one chosen model, Auto across providers, or Auto.
+  const several = connected.length > 1
+  // A run's failed models, as the chat says them: "not available to this key" always; a refused
+  // key or an empty balance per role only with several providers (with one, the run's own error
+  // says it already, for the one provider there is).
+  const failed = (id: string): UnavailableModel[] =>
+    (unavailable[id] ?? []).filter((m) => m.kind === 'unavailable' || several)
+  const answering = chatModel
+    ? listings
+        .find((l) => l.provider === chatModel.provider)
+        ?.models.find((m) => m.id === chatModel.id)
+    : undefined
+  const acrossInUse = !answering && across && connected.length > 1
+  const menuValue = answering ? quickModelId(chatModel) : acrossInUse ? QUICK.across : QUICK.auto
+  // A helper's row names the model it ran on and its provider (its profile alone says "claude").
+  const helperModel = useMemo(
+    () =>
+      new Map(helpers.map((h) => [h.name, `${h.model.label} · ${PROVIDERS[h.provider].label}`])),
+    [helpers],
+  )
+  // A helper starts no helper of its own (`agent/helpers.ts`): its row has no children to keep.
+  const renderSubagent = (node: SubagentNode, fallback: React.ReactNode) => {
+    const model = node.profile ? helperModel.get(node.profile) : undefined
+    return model && !node.model && node.children.length === 0 ? (
+      <SubagentRow sub={{ ...node, model }} onStop={agent.stopSubagent} labels={labels} />
+    ) : (
+      fallback
+    )
+  }
   return (
     <AgentChat
       controller={controller}
@@ -268,20 +395,25 @@ export const ChatScreen = ({
       renderContent={(m) =>
         m.role !== 'assistant' ? (
           m.content
-        ) : unavailable[m.id] && m.error ? (
-          <Unavailable models={unavailable[m.id]} onModels={onModels} />
+        ) : m.error && failed(m.id).some((f) => f.kind === 'unavailable') ? (
+          <Unavailable models={failed(m.id)} onModels={onModels} named={several} />
         ) : m.error ? (
           <RunError content={m.content} />
         ) : (
           <Markdown text={m.content} streaming={m.pending} />
         )
       }
-      renderMessage={(m, node) =>
-        (unavailable[m.id] && !m.error) || imageRefusals[m.id] ? (
+      // Above the answer (or the run's error, when it said nothing of a model): the roles that
+      // failed on their provider - also when the run went on and answered.
+      renderMessage={(m, node) => {
+        const notes =
+          failed(m.id).length > 0 &&
+          !(m.error && failed(m.id).some((f) => f.kind === 'unavailable'))
+        return notes || imageRefusals[m.id] ? (
           <>
-            {unavailable[m.id] && !m.error && (
+            {notes && (
               <div className="notices">
-                <Unavailable models={unavailable[m.id]} onModels={onModels} />
+                <Unavailable models={failed(m.id)} onModels={onModels} named={several} />
               </div>
             )}
             {imageRefusals[m.id] && <ImageRefused markers={imageRefusals[m.id]} />}
@@ -290,21 +422,28 @@ export const ChatScreen = ({
         ) : (
           node
         )
-      }
+      }}
       showApprovalMode
+      renderSubagent={renderSubagent}
       composer={{
         model: {
-          // What will answer: the one chosen model, or Auto (the three tiers).
-          label: picks
-            ? `${PROVIDERS[operator].label} · ${answering ? answering.label : t('chat.auto')}`
-            : PROVIDERS[operator].label,
+          // What will answer: the one chosen model, Auto across providers, or Auto (the three roles).
+          label: !picks
+            ? PROVIDERS[operator].label
+            : answering && chatModel
+              ? `${PROVIDERS[chatModel.provider].label} · ${answering.label}`
+              : acrossInUse
+                ? t('chat.autoAcross')
+                : `${PROVIDERS[operator].label} · ${t('chat.auto')}`,
           options: modelMenu,
-          value: quickModelId(answering?.id),
+          value: menuValue,
           onSelect: (id) => {
-            if (id === QUICK.all) onModels()
-            else if (id.startsWith(QUICK.provider))
-              onOperator(id.slice(QUICK.provider.length) as ProviderId)
-            else onChatModel(id.slice(QUICK.model.length) || undefined)
+            const choice = parseQuickId(id)
+            if (!choice) return
+            if (choice.kind === 'all') onModels()
+            else if (choice.kind === 'auto') onAuto(false)
+            else if (choice.kind === 'across') onAuto(true)
+            else onChatModel(choice.choice)
           },
         },
         // "+", paste and drop. Images go at the size providers bill for (the composer's

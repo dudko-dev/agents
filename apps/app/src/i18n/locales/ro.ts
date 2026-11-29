@@ -53,6 +53,8 @@ const ro: Catalog = {
     'Răspunsul nu a putut fi terminat. Încercați din nou; dacă se repetă, verificați furnizorul și modelele lui în setări.',
   'tiers.title': 'Modele',
   'tiers.lead': 'Alese pentru dumneavoastră din oferta {provider}. Le puteți schimba pe oricare.',
+  'tiers.leadAll':
+    'Alese pentru dumneavoastră din oferta furnizorilor dumneavoastră. Pentru fiecare rol puteți alege orice model al oricăruia dintre ei.',
   'tiers.smart': 'Inteligent',
   'tiers.smartHint': 'Planifică munca și scrie răspunsul.',
   'tiers.medium': 'Echilibrat',
@@ -61,6 +63,11 @@ const ro: Catalog = {
   'tiers.single':
     'Chatul folosește {model} pentru tot. Acestea trei se aplică din nou când alegeți „Automat” în chat.',
   'tiers.cheapHint': 'Pași simpli, la cel mai mic cost.',
+  'tiers.acrossHint':
+    'Fiecare rol este ales dintre toți furnizorii dumneavoastră: cel mai puternic model pentru „Inteligent”, cel mai avantajos pentru „Echilibrat”, cel mai ieftin pentru „Rapid”. Fiecare apel merge la furnizorul său, cu propria cheie.',
+  'tiers.fallback':
+    'Modelul ales de dumneavoastră, {model} ({provider}), nu este disponibil acum, așa că pentru acest rol se folosește „Automat”.',
+  'tiers.inUse': 'În uz',
   'tiers.auto': 'Automat',
   'tiers.window': 'context: {tokens} tokenuri',
   'tiers.count': {
@@ -74,6 +81,8 @@ const ro: Catalog = {
   'tiers.refresh': 'Reîmprospătați lista',
   'tiers.continue': 'Începeți conversația',
   'unavail.message': 'Modelul {model} ({tier}) nu este disponibil cu această cheie.',
+  'unavail.noBalance': '{model} ({tier}): soldul contului {provider} s-a epuizat.',
+  'unavail.refused': '{model} ({tier}): {provider} nu a acceptat cheia.',
   'unavail.action': 'Alegeți alt model',
   'reason.newest': 'cel mai nou {family}',
   'reason.newestPreview': 'cel mai nou {family}, versiune preliminară',
@@ -84,6 +93,7 @@ const ro: Catalog = {
   'reason.reused': 'același cu „{tier}”',
   'reason.only': 'singurul model potrivit',
   'reason.override': 'alegerea dumneavoastră',
+  'reason.across': '{reason}, cel mai bun dintre furnizorii dumneavoastră pentru acest rol',
   'chat.emptyTitle': 'Cu ce vă pot ajuta?',
   'chat.emptyLead':
     'Întrebați în orice limbă. Pentru răspunsuri exacte — sume, date, ordonarea unei liste — pot rula un mic program.',
@@ -93,6 +103,7 @@ const ro: Catalog = {
   'chat.settings': 'Setări',
   'chat.provider': 'Furnizor',
   'chat.auto': 'Automat',
+  'chat.autoAcross': 'Automat, de la toți furnizorii',
   'chat.allModels': 'Toate modelele…',
   'files.add': 'Adăugați fișiere',
   'files.downloadAll': 'Descarcă tot (.zip)',
@@ -148,7 +159,7 @@ const ro: Catalog = {
   'set.models': 'Modele',
   'set.data': 'Datele dumneavoastră',
   'set.dataText':
-    'Cheile, conversațiile și setările rămân în acest browser. Mesajele ajung doar la furnizorul care răspunde în conversație.',
+    'Cheile, conversațiile și setările rămân în acest browser. Mesajele ajung doar la furnizorii ale căror modele răspund în conversație, fiecare cu propria cheie.',
   'set.dataFiles':
     'Fișierele pe care le adăugați și cele scrise de asistent sunt păstrate tot în acest browser și sunt șterse împreună cu restul.',
   'set.deleteAll': 'Ștergeți tot de pe acest dispozitiv',

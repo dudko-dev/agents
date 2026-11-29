@@ -15,6 +15,8 @@ import {
   filterCommands,
   formatElapsed,
   LearnedSkills,
+  menuKeyTarget,
+  menuSections,
   mergeLabels,
   MessageList,
   newChatId,
@@ -108,6 +110,52 @@ test('attachmentRefusal names what to do for a model that cannot take the kind',
   assert.equal(attachmentRefusal('pdf', { pdf: false }, true), undefined) // the host converts
   assert.equal(attachmentRefusal('image', { images: undefined }), undefined) // unknown: try
   assert.equal(attachmentRefusal('text', { images: false, pdf: false, files: false }), undefined)
+})
+
+test('menuSections: runs of rows that share a section, in the order given; none moved', () => {
+  const rows = [
+    { id: 'auto' },
+    { id: 'a1', section: 'A' },
+    { id: 'a2', section: 'A' },
+    { id: 'b1', section: 'B' },
+    { id: 'all', section: '' },
+    { id: 'a3', section: 'A' },
+  ]
+  assert.deepEqual(
+    menuSections(rows).map((r) => [r.section, r.options.map((o) => o.id)]),
+    [
+      [undefined, ['auto']],
+      ['A', ['a1', 'a2']],
+      ['B', ['b1']],
+      [undefined, ['all']],
+      ['A', ['a3']],
+    ],
+  )
+  assert.deepEqual(
+    menuSections(rows).flatMap((r) => r.options.map((o) => o.id)),
+    rows.map((r) => r.id),
+    'the keyboard order is the order given',
+  )
+  assert.deepEqual(menuSections([]), [])
+  assert.equal(
+    'section' in menuSections([{ id: 'x' }])[0],
+    false,
+    'a run without a section carries no key',
+  )
+})
+
+test('menuKeyTarget: arrows go round, Home / End to the ends, other keys do nothing', () => {
+  assert.equal(menuKeyTarget('ArrowDown', 0, 3), 1)
+  assert.equal(menuKeyTarget('ArrowDown', 2, 3), 0)
+  assert.equal(menuKeyTarget('ArrowUp', 0, 3), 2)
+  assert.equal(menuKeyTarget('ArrowUp', 2, 3), 1)
+  assert.equal(menuKeyTarget('ArrowDown', -1, 3), 0, 'nothing focused: the first')
+  assert.equal(menuKeyTarget('ArrowUp', -1, 3), 2, 'nothing focused: the last')
+  assert.equal(menuKeyTarget('Home', 2, 3), 0)
+  assert.equal(menuKeyTarget('End', 0, 3), 2)
+  assert.equal(menuKeyTarget('Enter', 0, 3), undefined)
+  assert.equal(menuKeyTarget('a', 0, 3), undefined)
+  assert.equal(menuKeyTarget('ArrowDown', 0, 0), undefined)
 })
 
 test('formatElapsed', () => {

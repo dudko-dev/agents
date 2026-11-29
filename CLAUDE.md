@@ -17,13 +17,15 @@ private apps and private examples (with their shared package):
   OpenAI, OpenRouter, DeepSeek, Qwen on Alibaba Cloud Model Studio, Kimi
   on Moonshot AI - the last two with a region choice), every call straight from the browser - no
   relay or proxy of any kind; keys in the core's encrypted vault; three model tiers picked from the
-  provider's own listing; `run_js` and read-only SQLite (`run_sql`) for computing; a workspace of
+  provider's own listing - each role any model of any connected provider, "Auto across providers"
+  picking each from all of them, helpers on other providers' models (`ask_model`), every call to
+  its own provider with its own key; `run_js` and read-only SQLite (`run_sql`) for computing; a workspace of
   files in the browser (attachments, PDF → Markdown and raster → SVG in Web Workers, CSV / JSON
   into SQL), images read by the chat model and made by an image model (`generate_image`); the
   person's own skills (a `.md`, a `.zip` or Anthropic's `.skill`, read by the app's own ZIP reader;
   text only, nothing executed) and MCP servers (Streamable HTTP: no authorization, headers kept in
   the vault, or OAuth) - for which `/app/*`'s `connect-src` is any https host; a model menu in the
-  composer (Auto = the tiers, or one model for everything); 33 UI
+  composer (Auto, Auto across providers, or one model of any provider for everything); 33 UI
   languages. Its own `CLAUDE.md` has the rules (storage namespace, tiers, guards).
 - `apps/site` — https://agent.dudko.dev: the landing page and the docs (Astro + Starlight), with the
   built demo mounted under `/demo/`, the pipeline editor under `/pipeline/` and the app under

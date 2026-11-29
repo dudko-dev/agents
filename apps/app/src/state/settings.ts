@@ -1,5 +1,7 @@
 import type { ToolApprovalMode } from '@dudko.dev/agent-web'
 import { isLocale, type Locale } from '../i18n/detect.ts'
+import { TIERS } from '../models/families.ts'
+import type { RoleModel, RoleModels } from '../models/roles.ts'
 import { REMOVED_PROVIDERS, isProviderId, type ProviderId } from '../providers/types.ts'
 import { storageKey } from '../storage.ts'
 
@@ -29,7 +31,7 @@ export const PICTURE_CHOICES = ['ask', 'generate', 'draw'] as const
 export type PictureChoice = (typeof PICTURE_CHOICES)[number]
 
 /** The version of the stored settings; `migrateSettings` brings any earlier one up to it. */
-export const SETTINGS_VERSION = 3
+export const SETTINGS_VERSION = 4
 
 /**
  * What the user chose that is not a secret: the UI language, the provider for each capability,
@@ -48,10 +50,22 @@ export interface AppSettings {
    */
   imageGeneration: boolean
   /**
-   * The ONE model that answers in the chat, per provider (the composer's menu). No entry: Auto -
-   * the three tiers. Since version 2.
+   * The ONE model that answers in the chat (the composer's menu), of any connected provider.
+   * Absent: Auto - the three roles. Since version 4 (versions 2 and 3 kept one id per provider:
+   * the chat provider's became this).
    */
-  chatModel: Partial<Record<ProviderId, string>>
+  chatModel?: RoleModel
+  /**
+   * The person's model per role (Settings → Models), each of any connected provider. Absent: the
+   * choices kept before version 4 - ids of the chat provider's own listing, in its record of
+   * `models-db` (`legacyRoleModels`); the first change here writes them all down.
+   */
+  roleModels?: RoleModels
+  /**
+   * "Auto across providers": Auto picks each role from every connected provider. Absent: on
+   * when more than one provider is connected (`acrossOn`); with one, nothing changes.
+   */
+  autoAcross?: boolean
   /** The skills switched off (built-in or the person's own), by name. */
   skillsOff: string[]
   /**
@@ -67,7 +81,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   roles: {},
   approvalMode: 'ask-writes',
   imageGeneration: true,
-  chatModel: {},
   skillsOff: [],
   pictures: 'ask',
 }
@@ -80,7 +93,10 @@ const MODES: ToolApprovalMode[] = ['autopilot', 'ask-writes', 'ask-all', 'read-o
  * `roles.chat`. Version 1 had no model choice: every provider answers with Auto (`chatModel`
  * empty). Version 2 could name a provider the app no longer offers (`REMOVED_PROVIDERS`): every
  * role it held and its model choice are dropped - the chat then goes to another connected
- * provider, or to the start screen. A version from a newer app is read for what this one knows.
+ * provider, or to the start screen. Version 3 kept the composer's one model per provider: the
+ * chat provider's becomes `chatModel` (`{ provider, id }`), the others are dropped (only that one
+ * was in use); its per-role choices stay where they are, read as the chat provider's
+ * (`roleModels` absent). A version from a newer app is read for what this one knows.
  */
 export const migrateSettings = (stored: Record<string, unknown>): Record<string, unknown> => {
   let value = stored
@@ -98,7 +114,29 @@ export const migrateSettings = (stored: Record<string, unknown>): Record<string,
       chatModel: withoutRemoved(value.chatModel, (choice) => choice[0]),
     }
   }
+  if (value.v === 3) {
+    const { chatModel, ...rest } = value
+    const chat = (rest.roles as Record<string, unknown> | undefined)?.chat
+    const id =
+      chatModel && typeof chatModel === 'object' && typeof chat === 'string'
+        ? (chatModel as Record<string, unknown>)[chat]
+        : undefined
+    value = {
+      ...rest,
+      v: 4,
+      ...(typeof id === 'string' && id ? { chatModel: { provider: chat, id } } : {}),
+    }
+  }
   return value
+}
+
+/** A stored `{ provider, id }`, checked: a provider the app offers, an id of a sane length. */
+export const parseRoleModel = (value: unknown): RoleModel | undefined => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const { provider, id } = value as Record<string, unknown>
+  return isProviderId(provider) && typeof id === 'string' && id.length > 0 && id.length <= 200
+    ? { provider, id }
+    : undefined
 }
 
 /** A stored record without the entries that name a removed provider (`provider`: where it is named). */
@@ -129,14 +167,18 @@ export const parseSettings = (raw: string | null): AppSettings => {
     value.roles && typeof value.roles === 'object' ? (value.roles as Record<string, unknown>) : {}
   for (const capability of CAPABILITIES)
     if (isProviderId(storedRoles[capability])) roles[capability] = storedRoles[capability]
-  const chatModel: AppSettings['chatModel'] = {}
-  const storedModels =
-    value.chatModel && typeof value.chatModel === 'object' && !Array.isArray(value.chatModel)
-      ? (value.chatModel as Record<string, unknown>)
-      : {}
-  for (const [provider, id] of Object.entries(storedModels))
-    if (isProviderId(provider) && typeof id === 'string' && id && id.length <= 200)
-      chatModel[provider] = id
+  const chatModel = parseRoleModel(value.chatModel)
+  // A record of choices (even an empty one) is the person's since version 4; none: the earlier ones.
+  const storedRoles4 =
+    value.roleModels && typeof value.roleModels === 'object' && !Array.isArray(value.roleModels)
+      ? (value.roleModels as Record<string, unknown>)
+      : undefined
+  const roleModels: RoleModels | undefined = storedRoles4 ? {} : undefined
+  if (storedRoles4 && roleModels)
+    for (const tier of TIERS) {
+      const choice = parseRoleModel(storedRoles4[tier])
+      if (choice) roleModels[tier] = choice
+    }
   return {
     v: SETTINGS_VERSION,
     language:
@@ -148,7 +190,9 @@ export const parseSettings = (raw: string | null): AppSettings => {
       ? (value.approvalMode as ToolApprovalMode)
       : DEFAULT_SETTINGS.approvalMode,
     imageGeneration: value.imageGeneration !== false,
-    chatModel,
+    ...(chatModel ? { chatModel } : {}),
+    ...(roleModels ? { roleModels } : {}),
+    ...(typeof value.autoAcross === 'boolean' ? { autoAcross: value.autoAcross } : {}),
     pictures: PICTURE_CHOICES.includes(value.pictures as PictureChoice)
       ? (value.pictures as PictureChoice)
       : DEFAULT_SETTINGS.pictures,

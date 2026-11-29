@@ -53,6 +53,8 @@ const nb: Catalog = {
     'Svaret kunne ikke fullføres. Prøv igjen; skjer det igjen, sjekk leverandøren og modellene under Innstillinger.',
   'tiers.title': 'Modeller',
   'tiers.lead': 'Valgt for deg blant det {provider} tilbyr. Du kan bytte hver av dem.',
+  'tiers.leadAll':
+    'Valgt for deg blant det leverandørene dine tilbyr. Hver rolle kan være en hvilken som helst modell fra en hvilken som helst av dem.',
   'tiers.smart': 'Smart',
   'tiers.smartHint': 'Planlegger arbeidet og skriver svaret.',
   'tiers.medium': 'Balansert',
@@ -61,6 +63,11 @@ const nb: Catalog = {
   'tiers.single':
     'Chatten bruker {model} til alt. Disse tre gjelder igjen når du velger «Automatisk» i chatten.',
   'tiers.cheapHint': 'Enkle trinn til lavest pris.',
+  'tiers.acrossHint':
+    'Hver rolle velges blant alle leverandørene dine: den sterkeste for «Smart», den beste verdien for «Balansert», den billigste for «Rask». Hvert kall går til sin egen leverandør, med dens egen nøkkel.',
+  'tiers.fallback':
+    'Valget ditt, {model} ({provider}), er ikke tilgjengelig nå, så rollen bruker «Automatisk».',
+  'tiers.inUse': 'I bruk',
   'tiers.auto': 'Automatisk',
   'tiers.window': '{tokens} tokens kontekst',
   'tiers.count': { one: '{count} egnet modell', other: '{count} egnede modeller' },
@@ -70,6 +77,8 @@ const nb: Catalog = {
   'tiers.refresh': 'Oppdater listen',
   'tiers.continue': 'Begynn å chatte',
   'unavail.message': '{model} ({tier}) er ikke tilgjengelig med denne nøkkelen.',
+  'unavail.noBalance': '{model} ({tier}): saldoen på {provider}-kontoen er brukt opp.',
+  'unavail.refused': '{model} ({tier}): {provider} godtok ikke nøkkelen.',
   'unavail.action': 'Velg en annen modell',
   'reason.newest': 'nyeste {family}',
   'reason.newestPreview': 'nyeste {family}, en forhåndsversjon',
@@ -80,6 +89,7 @@ const nb: Catalog = {
   'reason.reused': 'den samme som «{tier}»',
   'reason.only': 'den eneste egnede modellen',
   'reason.override': 'ditt valg',
+  'reason.across': '{reason}, den beste av leverandørene dine for denne rollen',
   'chat.emptyTitle': 'Hva kan jeg hjelpe med?',
   'chat.emptyLead':
     'Spør på hvilket som helst språk. For nøyaktige svar – summer, datoer, å rydde i en liste – kan jeg kjøre et lite program.',
@@ -89,6 +99,7 @@ const nb: Catalog = {
   'chat.settings': 'Innstillinger',
   'chat.provider': 'Leverandør',
   'chat.auto': 'Automatisk',
+  'chat.autoAcross': 'Automatisk på tvers av leverandører',
   'chat.allModels': 'Alle modeller…',
   'files.add': 'Legg til filer',
   'files.downloadAll': 'Last ned alle (.zip)',
@@ -141,7 +152,7 @@ const nb: Catalog = {
   'set.models': 'Modeller',
   'set.data': 'Dine data',
   'set.dataText':
-    'Nøkler, chatter og innstillinger blir i denne nettleseren. Meldingene dine går bare til leverandøren som svarer i chatten.',
+    'Nøkler, chatter og innstillinger blir i denne nettleseren. Meldingene dine går bare til leverandørene som har modeller som svarer i chatten, hver med sin egen nøkkel.',
   'set.dataFiles':
     'Filer du legger til og filer assistenten skriver, lagres også i denne nettleseren og slettes sammen med alt annet.',
   'set.deleteAll': 'Slett alt på denne enheten',

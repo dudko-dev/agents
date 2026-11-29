@@ -3,6 +3,7 @@ import type { LanguageModel } from 'ai'
 import {
   IndexedDBStore,
   createFileTools,
+  createSubagentTool,
   type BrowserAgentConfig,
   type AgentToolSet,
   type MediaImageModel,
@@ -11,13 +12,25 @@ import {
 } from '@dudko.dev/agent-web'
 import { useAgent } from '@dudko.dev/agent-web-react'
 import { getWorkspace } from '../files/workspace.ts'
-import { readsImages } from '../models/image.ts'
+import { TIERS } from '../models/families.ts'
+import type { ProviderListing, RolePicks } from '../models/rank.ts'
+import { runFacts } from '../models/roles.ts'
 import { watchImageModel, watchModel } from '../models/watch.ts'
 import { PROVIDERS, buildModel } from '../providers/registry.ts'
 import type { ProviderId } from '../providers/types.ts'
 import { getCredential } from '../state/vault.ts'
-import { runWindow, type TierPicks } from '../models/tiers.ts'
 import { STORAGE } from '../storage.ts'
+import { buildKey, buildModels, slotKey, type ModelSlot } from './build.ts'
+import {
+  HELPER_DESCRIPTION,
+  HELPER_LIMITS,
+  HELPER_TOOL,
+  helperConfig,
+  helperProfiles,
+  limitPerRun,
+  type HelperProfile,
+} from './helpers.ts'
+import type { ModelFailure } from './use-unavailable.ts'
 import { createDocTools } from '../tools/docs/tools.ts'
 import { createSqlTools } from '../tools/sql/tools.ts'
 import { CONSENT_RULES } from './consent.ts'
@@ -51,11 +64,15 @@ interface Built {
   medium: LanguageModel
   cheap: LanguageModel
   image?: MediaImageModel
+  /** The helpers' models, by profile name (with more than one provider connected). */
+  helpers: { profile: HelperProfile; model: LanguageModel }[]
 }
 
 /**
- * The agent: the operator's medium model by default, the smart one plans and answers, the executor
- * tiers are cheap (light) and smart (strong) with escalation on; the workspace (`fs_*` over the
+ * The agent: the balanced role's model by default, the smart one plans and answers, the executor
+ * tiers are cheap (light) and smart (strong) with escalation on - each role a model of any
+ * connected provider, built with that provider's own key; with more than one provider,
+ * `ask_model` (helpers on other providers' models, `helpers.ts`); the workspace (`fs_*` over the
  * person's files); run_js (QuickJS in a Web Worker, bound to the workspace) and run_sql (SQLite in
  * a Web Worker, with `sql_load_file`); PDF → Markdown and raster → SVG in workers of their own;
  * `generate_image` when a provider that makes images is chosen; the skills (built-in and the
@@ -64,10 +81,15 @@ interface Built {
  * file does not ask; code, writes, deletes do).
  */
 export const useAppAgent = (options: {
-  provider: ProviderId | undefined
-  /** Changes when the provider's credential does (the agent is keyed on it, never on the secret). */
-  credentialVersion: number
-  picks: TierPicks | undefined
+  /**
+   * A counter per provider that changes when its credential does: the agent is keyed on the
+   * version of every credential it uses, never on a secret.
+   */
+  versions: Partial<Record<ProviderId, number>>
+  /** The three roles, each a model of any connected provider. */
+  picks: RolePicks | undefined
+  /** What is known of the connected providers' models: the helpers' profiles come from it. */
+  listings: readonly ProviderListing[]
   /** The model `generate_image` uses; undefined: the tool is not mounted. */
   image: ImageChoice | undefined
   /** The skills in use (built-in and the person's own, minus the ones off) and what changes with them. */
@@ -80,47 +102,56 @@ export const useAppAgent = (options: {
   locale: string
   languageName: string
 }) => {
-  const { provider, picks, image } = options
-  const key =
-    provider && picks
-      ? [
-          provider,
-          picks.smart.model.id,
-          picks.medium.model.id,
-          picks.cheap.model.id,
-          `v${options.credentialVersion}`,
-          image ? `image:${image.provider}:${image.modelId}:v${image.credentialVersion}` : '',
-        ].join('|')
-      : ''
+  const { picks, image, listings, versions } = options
+  // The helpers' profiles: from the listings of more than one provider (none with one).
+  const profiles = useMemo(() => helperProfiles(listings, (p) => PROVIDERS[p].label), [listings])
+  // Every model of the run: the three roles', then the helpers'.
+  const slots: ModelSlot[] = picks
+    ? [
+        ...TIERS.map((t) => ({ provider: picks[t].provider, id: picks[t].model.id })),
+        ...profiles.map((p) => ({ provider: p.provider, id: p.model.id })),
+      ]
+    : []
+  const key = picks
+    ? [
+        buildKey(slots, versions),
+        `helpers:${profiles.map((p) => p.name).join(',')}`,
+        image ? `image:${image.provider}:${image.modelId}:v${image.credentialVersion}` : '',
+      ].join('|')
+    : ''
   const [built, setBuilt] = useState<Built | undefined>()
-  // The models found unavailable since the last `takeUnavailable`.
-  const unavailable = useRef(new Set<string>())
+  // The models that failed a run since the last `takeUnavailable`, by provider, id and why.
+  const unavailable = useRef(new Map<string, ModelFailure>())
   // The images a provider refused to make since the last `takeImageRefusals` (their markers).
   const imageRefusals = useRef<string[]>([])
 
   useEffect(() => {
     let active = true
-    if (!key || !provider || !picks) {
+    if (!key || !picks) {
       setBuilt(undefined)
       return
     }
-    // One object per distinct model id; the credential decrypted for building them, not kept.
-    const ids = [...new Set([picks.smart.model.id, picks.medium.model.id, picks.cheap.model.id])]
-    const report = (id: string) => unavailable.current.add(id)
+    const report = (failure: ModelFailure) =>
+      unavailable.current.set(`${failure.provider}|${failure.id}|${failure.kind}`, failure)
     void (async () => {
-      const credential = await getCredential(provider)
-      if (!credential) throw new Error('no credential')
-      const models = await Promise.all(
-        ids.map(async (id) =>
-          watchModel(await buildModel(provider, id, credential), provider, id, report),
-        ),
-      )
+      // One object per distinct model, each built with ITS provider's credential (decrypted for
+      // this build, not kept): a key reaches only its own provider.
+      const models = await buildModels(slots, {
+        credential: getCredential,
+        build: async (provider, id, credential) =>
+          watchModel(
+            await buildModel(provider, id, credential),
+            provider,
+            id,
+            () => report({ provider, id, kind: 'unavailable' }),
+            (refusal) => report({ provider, id, kind: refusal }),
+          ),
+      })
       // The image model, with its own provider's credential. One that cannot be built (the key
       // is gone) leaves the chat as it is, without the tool.
       const imageModel = image
         ? await (async () => {
-            const own =
-              image.provider === provider ? credential : await getCredential(image.provider)
+            const own = await getCredential(image.provider)
             const factory = PROVIDERS[image.provider].image
             if (!own || !factory) return undefined
             return watchImageModel(
@@ -134,13 +165,18 @@ export const useAppAgent = (options: {
     })().then(
       ({ models, imageModel }) => {
         if (!active) return
-        const of = (id: string) => models[ids.indexOf(id)]
+        const of = (t: (typeof TIERS)[number]) =>
+          models.get(slotKey({ provider: picks[t].provider, id: picks[t].model.id }))!
         setBuilt({
           key,
-          smart: of(picks.smart.model.id),
-          medium: of(picks.medium.model.id),
-          cheap: of(picks.cheap.model.id),
+          smart: of('smart'),
+          medium: of('medium'),
+          cheap: of('cheap'),
           ...(imageModel ? { image: imageModel } : {}),
+          helpers: profiles.map((profile) => ({
+            profile,
+            model: models.get(slotKey({ provider: profile.provider, id: profile.model.id }))!,
+          })),
         })
       },
       () => active && setBuilt(undefined),
@@ -148,7 +184,7 @@ export const useAppAgent = (options: {
     return () => {
       active = false
     }
-    // `key` stands for provider, the credential's version and picks.
+    // `key` stands for the picks, the helpers, the image model and the credentials' versions.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
 
@@ -191,9 +227,40 @@ export const useAppAgent = (options: {
   // instruction changes only when the setting or the model does (a rebuild), never between runs.
   const imageName = ready?.image ? (image?.label ?? image?.modelId) : undefined
   const instruction = systemInstruction(options.pictures, imageName)
-  const vision = picks
-    ? readsImages([picks.smart.model, picks.medium.model, picks.cheap.model])
-    : undefined
+  // The window every step fits (the smallest of the three) and whether a picture can be read
+  // (the AND of the three).
+  const facts = picks ? runFacts(picks) : undefined
+  const vision = facts?.images
+  // Helpers on other providers' models (`agent/helpers.ts`): the run's tools as host tools, so
+  // each of their calls goes through this run's consent gate; at most `perRun` per answer.
+  const helperTool = useMemo(() => {
+    if (!ready || ready.helpers.length === 0) return undefined
+    const windowOf = (p: HelperProfile) => p.model.contextWindow
+    const base = ready.helpers.find((h) => h.profile.name === 'fast') ?? ready.helpers[0]
+    return limitPerRun(
+      createSubagentTool({
+        name: HELPER_TOOL,
+        description: HELPER_DESCRIPTION,
+        config: helperConfig(base.model, windowOf(base.profile)),
+        profiles: Object.fromEntries(
+          ready.helpers.map((h) => [
+            h.profile.name,
+            {
+              description: h.profile.description,
+              config: helperConfig(h.model, windowOf(h.profile)),
+            },
+          ]),
+        ),
+        tools: { ...extras.mcp.tools, ...tools },
+        maxConcurrent: HELPER_LIMITS.maxConcurrent,
+        timeoutMs: HELPER_LIMITS.timeoutMs,
+        outputMaxChars: HELPER_LIMITS.outputMaxChars,
+        // Starting one is not a write (as with the core's own helpers): what it DOES asks.
+        readOnly: true,
+      }),
+      HELPER_LIMITS.perRun,
+    )
+  }, [ready, extras, tools])
   const config = useMemo<BrowserAgentConfig>(
     () => ({
       model: ready?.medium as LanguageModel,
@@ -211,7 +278,11 @@ export const useAppAgent = (options: {
         describeContext(new Date(), context.current.locale, context.current.languageName),
       // The person's MCP servers' tools are named `<server>__<tool>`: none can take a name of the
       // app's own tools, which are spread last.
-      tools: { ...extras.mcp.tools, ...tools },
+      tools: {
+        ...extras.mcp.tools,
+        ...tools,
+        ...(helperTool ? { [HELPER_TOOL]: helperTool } : {}),
+      },
       // Bound to the workspace through the file tools: `fs.readFile` / `fs.writeFile` in a program
       // pass the consent gate as fs_read / fs_write do.
       sandbox: {
@@ -229,7 +300,7 @@ export const useAppAgent = (options: {
       skills: extras.skills.list,
       memory,
       // Every step fits the smallest window of the three models (the core's rule for tiers).
-      compaction: { auto: true, contextWindowTokens: picks ? runWindow(picks) : undefined },
+      compaction: { auto: true, contextWindowTokens: facts?.window },
       // The mode decides, but for the tools that only add a file to the workspace (consent.ts).
       toolApproval: { mode: options.approvalMode, rules: { ...CONSENT_RULES } },
       // The model may ask the person ONE closed question with buttons (the core's ask_user; the
@@ -239,7 +310,7 @@ export const useAppAgent = (options: {
       clientName: 'agent.dudko.dev/app',
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [ready, options.approvalMode, vision, extras, instruction],
+    [ready, options.approvalMode, vision, extras, instruction, helperTool],
   )
 
   const agent = useAgent(config, { deps: [ready?.key ?? '', extrasKey(extras), instruction] })
@@ -255,11 +326,11 @@ export const useAppAgent = (options: {
     if (!agent.isRunning) sql.closeAll()
   }, [agent.isRunning, sql])
 
-  /** The models found unavailable since the last call (and forget them). */
-  const takeUnavailable = useCallback((): string[] => {
-    const ids = [...unavailable.current]
+  /** The models that failed since the last call (and forget them). */
+  const takeUnavailable = useCallback((): ModelFailure[] => {
+    const failures = [...unavailable.current.values()]
     unavailable.current.clear()
-    return ids
+    return failures
   }, [])
 
   /** The markers of the images a provider refused since the last call (and forget them). */
@@ -274,6 +345,8 @@ export const useAppAgent = (options: {
     files,
     takeUnavailable,
     takeImageRefusals,
+    /** The helpers' profiles in use (for their model's name in the chat). */
+    helpers: ready?.helpers.map((h) => h.profile) ?? [],
     ready: Boolean(ready),
     building: Boolean(key) && !ready,
   }

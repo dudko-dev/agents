@@ -53,6 +53,8 @@ const it: Catalog = {
     'Non è stato possibile completare la risposta. Riprova; se succede ancora, controlla il fornitore e i suoi modelli nelle impostazioni.',
   'tiers.title': 'Modelli',
   'tiers.lead': 'Scelti per te tra quelli offerti da {provider}. Puoi cambiarli uno per uno.',
+  'tiers.leadAll':
+    'Scelti per te tra quelli offerti dai tuoi fornitori. Ogni ruolo può essere svolto da qualsiasi modello di uno qualsiasi di loro.',
   'tiers.smart': 'Intelligente',
   'tiers.smartHint': 'Pianifica il lavoro e scrive la risposta.',
   'tiers.medium': 'Bilanciato',
@@ -61,6 +63,11 @@ const it: Catalog = {
   'tiers.single':
     'La chat usa {model} per tutto. Questi tre tornano validi quando scegli «Auto» nella chat.',
   'tiers.cheapHint': 'Passaggi semplici, al costo più basso.',
+  'tiers.acrossHint':
+    'Ogni ruolo viene scelto tra tutti i tuoi fornitori: il più potente per «Intelligente», il miglior rapporto qualità-prezzo per «Bilanciato», il più economico per «Veloce». Ogni chiamata va al proprio fornitore, con la sua chiave.',
+  'tiers.fallback':
+    'La tua scelta, {model} ({provider}), ora non è disponibile, quindi per questo ruolo si usa «Auto».',
+  'tiers.inUse': 'In uso',
   'tiers.auto': 'Automatico',
   'tiers.window': '{tokens} token di contesto',
   'tiers.count': {
@@ -74,6 +81,8 @@ const it: Catalog = {
   'tiers.refresh': 'Aggiorna l’elenco',
   'tiers.continue': 'Inizia a chattare',
   'unavail.message': '{model} ({tier}) non è disponibile con questa chiave.',
+  'unavail.noBalance': '{model} ({tier}): il saldo dell’account {provider} è esaurito.',
+  'unavail.refused': '{model} ({tier}): {provider} non ha accettato la chiave.',
   'unavail.action': 'Scegli un altro modello',
   'reason.newest': '{family} più recente',
   'reason.newestPreview': '{family} più recente, in anteprima',
@@ -84,6 +93,7 @@ const it: Catalog = {
   'reason.reused': 'lo stesso di «{tier}»',
   'reason.only': 'l’unico modello adatto',
   'reason.override': 'scelta tua',
+  'reason.across': '{reason}, il migliore dei tuoi fornitori per questo ruolo',
   'chat.emptyTitle': 'Come posso aiutarti?',
   'chat.emptyLead':
     'Chiedi in qualsiasi lingua. Per risposte esatte, come somme, date o un elenco da riordinare, posso eseguire un piccolo programma.',
@@ -93,6 +103,7 @@ const it: Catalog = {
   'chat.settings': 'Impostazioni',
   'chat.provider': 'Fornitore',
   'chat.auto': 'Auto',
+  'chat.autoAcross': 'Auto tra tutti i fornitori',
   'chat.allModels': 'Tutti i modelli…',
   'files.add': 'Aggiungi file',
   'files.downloadAll': 'Scarica tutto (.zip)',
@@ -146,7 +157,7 @@ const it: Catalog = {
   'set.models': 'Modelli',
   'set.data': 'I tuoi dati',
   'set.dataText':
-    'Chiavi, chat e impostazioni restano in questo browser. I tuoi messaggi vanno solo al fornitore che risponde nella chat.',
+    'Chiavi, chat e impostazioni restano in questo browser. I tuoi messaggi vanno solo ai fornitori i cui modelli rispondono nella chat, ciascuno con la propria chiave.',
   'set.dataFiles':
     'Anche i file che aggiungi e quelli che scrive l’assistente restano in questo browser e vengono eliminati con tutto il resto.',
   'set.deleteAll': 'Elimina tutto da questo dispositivo',

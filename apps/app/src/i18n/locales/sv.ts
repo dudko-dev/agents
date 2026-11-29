@@ -54,6 +54,8 @@ const sv: Catalog = {
     'Svaret kunde inte slutföras. Försök igen; händer det igen, kontrollera leverantören och dess modeller under Inställningar.',
   'tiers.title': 'Modeller',
   'tiers.lead': 'Utvalda åt dig bland det som {provider} erbjuder. Du kan byta varje modell.',
+  'tiers.leadAll':
+    'Utvalda åt dig bland det som dina leverantörer erbjuder. Varje roll kan vara vilken modell som helst från vilken av dem som helst.',
   'tiers.smart': 'Smart',
   'tiers.smartHint': 'Planerar arbetet och skriver svaret.',
   'tiers.medium': 'Balanserad',
@@ -62,6 +64,11 @@ const sv: Catalog = {
   'tiers.single':
     'Chatten använder {model} till allt. De här tre gäller igen när du väljer ”Automatiskt” i chatten.',
   'tiers.cheapHint': 'Enkla steg till lägsta pris.',
+  'tiers.acrossHint':
+    'Varje roll väljs bland alla dina leverantörer: den starkaste för ”Smart”, det bästa värdet för ”Balanserad”, den billigaste för ”Snabb”. Varje anrop går till sin egen leverantör, med dess egen nyckel.',
+  'tiers.fallback':
+    'Ditt val, {model} ({provider}), är inte tillgängligt nu, så rollen använder ”Automatiskt”.',
+  'tiers.inUse': 'Används',
   'tiers.auto': 'Automatiskt',
   'tiers.window': '{tokens} tokens kontext',
   'tiers.count': { one: '{count} lämplig modell', other: '{count} lämpliga modeller' },
@@ -71,6 +78,8 @@ const sv: Catalog = {
   'tiers.refresh': 'Uppdatera listan',
   'tiers.continue': 'Börja chatta',
   'unavail.message': '{model} ({tier}) är inte tillgänglig med den här nyckeln.',
+  'unavail.noBalance': '{model} ({tier}): saldot på {provider}-kontot är slut.',
+  'unavail.refused': '{model} ({tier}): {provider} godtog inte nyckeln.',
   'unavail.action': 'Välj en annan modell',
   'reason.newest': 'senaste {family}',
   'reason.newestPreview': 'senaste {family}, en förhandsversion',
@@ -81,6 +90,7 @@ const sv: Catalog = {
   'reason.reused': 'samma som ”{tier}”',
   'reason.only': 'den enda lämpliga modellen',
   'reason.override': 'ditt val',
+  'reason.across': '{reason}, den bästa av dina leverantörer för den här rollen',
   'chat.emptyTitle': 'Vad kan jag hjälpa till med?',
   'chat.emptyLead':
     'Fråga på vilket språk som helst. För exakta svar – summor, datum, att städa en lista – kan jag köra ett litet program.',
@@ -90,6 +100,7 @@ const sv: Catalog = {
   'chat.settings': 'Inställningar',
   'chat.provider': 'Leverantör',
   'chat.auto': 'Automatiskt',
+  'chat.autoAcross': 'Automatiskt över alla leverantörer',
   'chat.allModels': 'Alla modeller…',
   'files.add': 'Lägg till filer',
   'files.downloadAll': 'Ladda ned alla (.zip)',
@@ -143,7 +154,7 @@ const sv: Catalog = {
   'set.models': 'Modeller',
   'set.data': 'Dina data',
   'set.dataText':
-    'Nycklar, chattar och inställningar stannar i den här webbläsaren. Dina meddelanden går bara till leverantören som svarar i chatten.',
+    'Nycklar, chattar och inställningar stannar i den här webbläsaren. Dina meddelanden går bara till de leverantörer vars modeller svarar i chatten, var och en med sin egen nyckel.',
   'set.dataFiles':
     'Filer som du lägger till och som assistenten skriver sparas också i den här webbläsaren och raderas tillsammans med allt annat.',
   'set.deleteAll': 'Radera allt på den här enheten',

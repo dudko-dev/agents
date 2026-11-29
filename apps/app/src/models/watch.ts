@@ -53,20 +53,38 @@ export const refusedInput = (err: unknown): boolean =>
   ABOUT_INPUT.test(`${err.message} ${err.responseBody ?? ''}`)
 
 /**
+ * Why a provider refused a call in a way no retry and no other step fixes: the account's balance
+ * is used up, or the key was not accepted (401 / 403). The run's role on that provider is said
+ * in the chat (`agent/use-unavailable.ts`), whatever the run did next.
+ */
+export type ModelRefusal = 'no-balance' | 'refused'
+
+export const refusalOf = (provider: ProviderId, err: unknown): ModelRefusal | undefined => {
+  if (!APICallError.isInstance(err)) return undefined
+  if (isOutOfBalance(provider, err)) return 'no-balance'
+  return err.statusCode === 401 || err.statusCode === 403 ? 'refused' : undefined
+}
+
+/**
  * The model, watched: a call that fails because the key cannot use the model is reported
- * (`onUnavailable`) and rethrown as `ModelUnavailableError`; every other outcome passes as it was.
+ * (`onUnavailable`) and rethrown as `ModelUnavailableError`; a refusal of the balance or the key
+ * is reported (`onRefused`) and goes on as every other provider error; every other outcome
+ * passes as it was.
  */
 export const watchModel = (
   model: LanguageModel,
   provider: ProviderId,
   modelId: string,
   onUnavailable: (modelId: string) => void,
+  onRefused?: (refusal: ModelRefusal) => void,
 ): LanguageModel => {
   const seen = (err: unknown): unknown => {
     if (isModelUnavailable(provider, err)) {
       onUnavailable(modelId)
       return new ModelUnavailableError(provider, modelId, describeFailure(err))
     }
+    const refusal = refusalOf(provider, err)
+    if (refusal) onRefused?.(refusal)
     // Any other provider error: the same error for the SDK (its status and whether it may be
     // retried), with the provider's text replaced by the marker - the run's error, shown and saved
     // with the chat, never quotes the provider (`providers/user-error.ts`).

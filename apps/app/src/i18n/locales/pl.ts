@@ -53,6 +53,8 @@ const pl: Catalog = {
     'Nie udało się dokończyć odpowiedzi. Spróbuj ponownie; jeśli to się powtarza, sprawdź dostawcę i jego modele w ustawieniach.',
   'tiers.title': 'Modele',
   'tiers.lead': 'Dobrane dla Ciebie z oferty {provider}. Każdy możesz zmienić.',
+  'tiers.leadAll':
+    'Dobrane dla Ciebie z oferty Twoich dostawców. Do każdej roli możesz wybrać dowolny model dowolnego z nich.',
   'tiers.smart': 'Inteligentny',
   'tiers.smartHint': 'Planuje pracę i pisze odpowiedź.',
   'tiers.medium': 'Zrównoważony',
@@ -61,6 +63,11 @@ const pl: Catalog = {
   'tiers.single':
     'Czat używa do wszystkiego modelu {model}. Te trzy obowiązują ponownie, gdy wybierzesz w czacie „Auto”.',
   'tiers.cheapHint': 'Proste kroki po najniższej cenie.',
+  'tiers.acrossHint':
+    'Każda rola jest wybierana spośród wszystkich Twoich dostawców: najmocniejszy model dla „Inteligentnego”, najkorzystniejszy dla „Zrównoważonego”, najtańszy dla „Szybkiego”. Każde wywołanie trafia do własnego dostawcy, z jego własnym kluczem.',
+  'tiers.fallback':
+    'Wybrany przez Ciebie model {model} ({provider}) jest teraz niedostępny, więc w tej roli działa „Auto”.',
+  'tiers.inUse': 'W użyciu',
   'tiers.auto': 'Automatycznie',
   'tiers.window': 'kontekst: {tokens} tokenów',
   'tiers.count': {
@@ -75,6 +82,8 @@ const pl: Catalog = {
   'tiers.refresh': 'Odśwież listę',
   'tiers.continue': 'Zacznij rozmowę',
   'unavail.message': 'Model {model} ({tier}) nie jest dostępny z tym kluczem.',
+  'unavail.noBalance': '{model} ({tier}): saldo konta {provider} zostało wyczerpane.',
+  'unavail.refused': '{model} ({tier}): {provider} nie przyjął klucza.',
   'unavail.action': 'Wybierz inny model',
   'reason.newest': 'najnowszy {family}',
   'reason.newestPreview': 'najnowszy {family}, wersja zapoznawcza',
@@ -85,6 +94,7 @@ const pl: Catalog = {
   'reason.reused': 'ten sam co „{tier}”',
   'reason.only': 'jedyny odpowiedni model',
   'reason.override': 'Twój wybór',
+  'reason.across': '{reason}, najlepszy spośród Twoich dostawców w tej roli',
   'chat.emptyTitle': 'W czym mogę pomóc?',
   'chat.emptyLead':
     'Pytaj w dowolnym języku. Do dokładnych odpowiedzi — sum, dat, porządkowania listy — mogę uruchomić mały program.',
@@ -94,6 +104,7 @@ const pl: Catalog = {
   'chat.settings': 'Ustawienia',
   'chat.provider': 'Dostawca',
   'chat.auto': 'Auto',
+  'chat.autoAcross': 'Auto u wszystkich dostawców',
   'chat.allModels': 'Wszystkie modele…',
   'files.add': 'Dodaj pliki',
   'files.downloadAll': 'Pobierz wszystko (.zip)',
@@ -148,7 +159,7 @@ const pl: Catalog = {
   'set.models': 'Modele',
   'set.data': 'Twoje dane',
   'set.dataText':
-    'Klucze, czaty i ustawienia zostają w tej przeglądarce. Wiadomości trafiają wyłącznie do dostawcy, który odpowiada w czacie.',
+    'Klucze, czaty i ustawienia zostają w tej przeglądarce. Wiadomości trafiają wyłącznie do dostawców, których modele odpowiadają w czacie, każdy z własnym kluczem.',
   'set.dataFiles':
     'Pliki, które dodajesz i które zapisuje asystent, też są przechowywane w tej przeglądarce i są usuwane razem z całą resztą.',
   'set.deleteAll': 'Usuń wszystko z tego urządzenia',

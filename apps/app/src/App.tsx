@@ -1,9 +1,17 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ToolApprovalMode } from '@dudko.dev/agent-web'
 import { useI18n } from './i18n/react.tsx'
+import type { Tier } from './models/families.ts'
 import { resolveImageProvider } from './models/image.ts'
 import { effectivePicks } from './models/quick.ts'
-import { useModels } from './models/store.ts'
+import {
+  acrossOn,
+  legacyRoleModels,
+  resolveRoles,
+  singleRolePicks,
+  type RoleModel,
+} from './models/roles.ts'
+import { useListings, useModels } from './models/store.ts'
 import { HOME, entryOf, hasUnsavedInput, type Entry, type Screen } from './nav.ts'
 import { PROVIDERS } from './providers/registry.ts'
 import type { Credential, ProviderId } from './providers/types.ts'
@@ -131,20 +139,49 @@ export const App = ({
     if (openMcp) open({ name: 'settings' })
   }, [connections.loaded, started, start, open, openMcp])
 
-  const operatorModels = useModels(operator)
-  // What answers in the chat: the three tiers (Auto), or the one model chosen in the composer.
-  const chosenModel = operator ? settings.chatModel[operator] : undefined
+  // The listings of every connected provider: each role may be any of their models.
+  const all = useListings(connected)
+  const operatorRecord = operator ? all.entries[connected.indexOf(operator)]?.record : undefined
+  // The person's choice per role; before settings version 4, ids of the chat provider's own.
+  const choices = useMemo(
+    () => settings.roleModels ?? legacyRoleModels(operator, operatorRecord?.overrides),
+    [settings.roleModels, operator, operatorRecord],
+  )
+  const across = acrossOn(settings.autoAcross, connected.length)
+  // Auto (the chat provider's three) and Auto across providers, each with the choices on top:
+  // the one in use, and the other for the composer's menu.
+  const roles = useMemo(() => {
+    const at = (acrossAll: boolean) =>
+      all.loaded
+        ? resolveRoles({ operator, connected, listings: all.listings, choices, across: acrossAll })
+        : { picks: undefined, fallbacks: [] }
+    const plain = at(false)
+    const wide = connected.length > 1 ? at(true) : plain
+    return { plain, wide, inUse: across ? wide : plain }
+  }, [all.loaded, all.listings, operator, connected, choices, across])
+  // What answers in the chat: the three roles (Auto), or the one model chosen in the composer.
   const answering = useMemo(
-    () => effectivePicks(operatorModels.picks, operatorModels.eligible, chosenModel),
-    [operatorModels.picks, operatorModels.eligible, chosenModel],
+    () => effectivePicks(roles.inUse.picks, singleRolePicks(all.listings, settings.chatModel)),
+    [roles.inUse.picks, all.listings, settings.chatModel],
   )
   const setChatModel = useCallback(
-    (id: string | undefined) => {
-      if (!operator) return
-      const { [operator]: _drop, ...rest } = readSettings().chatModel
-      update({ chatModel: id ? { ...rest, [operator]: id } : rest })
+    (choice: RoleModel | undefined) => update({ chatModel: choice }),
+    [update],
+  )
+  // Auto (or Auto across providers) chosen in the menu: no one model, and the switch as chosen.
+  const setAuto = useCallback(
+    (acrossAll: boolean) => update({ chatModel: undefined, autoAcross: acrossAll }),
+    [update],
+  )
+  const setAcross = useCallback((on: boolean) => update({ autoAcross: on }), [update])
+  // A role's model (Settings → Models): written with the other choices - the first change since
+  // version 4 writes down the earlier ones too.
+  const setRoleModel = useCallback(
+    (tier: Tier, choice: RoleModel | undefined) => {
+      const { [tier]: _drop, ...rest } = choices
+      update({ roleModels: choice ? { ...rest, [tier]: choice } : rest })
     },
-    [operator, update],
+    [choices, update],
   )
   // Who makes images (Settings: Images), and with which model of its listing.
   const imageProvider = resolveImageProvider({
@@ -278,17 +315,17 @@ export const App = ({
     return (
       <Page install={install} wide head={head(t('tiers.title'))}>
         {banner}
-        {m.record && m.picks ? (
+        {m.record && roles.inUse.picks ? (
           <TiersScreen
             provider={screen.provider}
-            listing={m.record.listing}
-            picks={m.picks}
-            eligible={m.eligible}
-            overrides={m.record.overrides}
-            onOverride={(tier, id) => void m.setOverride(tier, id)}
-            onRefresh={() => void m.refresh()}
-            refreshing={m.refreshing}
-            error={m.error}
+            connected={connected}
+            picks={roles.inUse.picks}
+            fallbacks={roles.inUse.fallbacks}
+            listings={all.listings}
+            choices={choices}
+            onChoice={setRoleModel}
+            across={across}
+            onAcross={setAcross}
             onContinue={leave}
           />
         ) : (
@@ -307,7 +344,10 @@ export const App = ({
           onTab={setSettingsTab}
           skillsOff={settings.skillsOff}
           onSkillsOff={setSkillsOff}
-          chatModels={settings.chatModel}
+          single={answering.single}
+          roles={roles.inUse}
+          across={across}
+          onAcross={setAcross}
           connected={connected}
           operator={operator}
           imageProvider={imageProvider}
@@ -332,18 +372,20 @@ export const App = ({
         <ChatRoute
           operator={operator}
           connected={connected}
-          credentialVersion={connections.versions[operator] ?? 0}
+          versions={connections.versions}
+          listings={all.listings}
           picks={answering.picks}
-          autoPicks={operatorModels.picks}
-          eligible={operatorModels.eligible}
-          chatModel={answering.single?.id}
+          autoPicks={roles.plain.picks}
+          acrossPicks={connected.length > 1 ? roles.wide.picks : undefined}
+          across={across}
+          chatModel={answering.single}
           onChatModel={setChatModel}
+          onAuto={setAuto}
           image={image}
           pictures={settings.pictures}
           skillsOff={settings.skillsOff}
           approvalMode={settings.approvalMode}
           onApprovalMode={setApprovalMode}
-          onOperator={setChatProvider}
           onSettings={() => open({ name: 'settings' })}
           onModels={() => open({ name: 'tiers', provider: operator })}
           onRunning={setRunning}

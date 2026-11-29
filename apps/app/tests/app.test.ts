@@ -129,12 +129,11 @@ describe('stored state', () => {
         '{"v":1,"language":"de","roles":{"chat":"anthropic"},"approvalMode":"autopilot"}',
       ),
       {
-        v: 3,
+        v: 4,
         language: 'de',
         roles: { chat: 'anthropic' },
         approvalMode: 'autopilot',
         imageGeneration: true,
-        chatModel: {},
         skillsOff: [],
         pictures: 'ask',
       },
@@ -168,39 +167,29 @@ describe('stored state', () => {
     assert.deepEqual(
       parseSettings('{"language":"de","operator":"anthropic","approvalMode":"autopilot"}'),
       {
-        v: 3,
+        v: 4,
         language: 'de',
         roles: { chat: 'anthropic' },
         approvalMode: 'autopilot',
         imageGeneration: true,
-        chatModel: {},
         skillsOff: [],
         pictures: 'ask',
       },
     )
-    assert.deepEqual(migrateSettings({ language: 'fr' }), {
-      language: 'fr',
-      v: 3,
-      roles: {},
-      chatModel: {},
-    })
+    assert.deepEqual(migrateSettings({ language: 'fr' }), { language: 'fr', v: 4, roles: {} })
     // Version 1 → 2: the model choice of the composer's menu starts as Auto for every provider,
     // whatever a version-1 record held under that name.
     assert.deepEqual(
       migrateSettings({ v: 1, roles: { chat: 'google' }, chatModel: { google: 'x' } }),
-      {
-        v: 3,
-        roles: { chat: 'google' },
-        chatModel: {},
-      },
+      { v: 4, roles: { chat: 'google' } },
     )
     assert.deepEqual(
       parseSettings(
-        '{"v":2,"chatModel":{"google":"gemini-3.8-flash","evil":"x","openai":7,"anthropic":""}}',
+        '{"v":2,"roles":{"chat":"google"},"chatModel":{"google":"gemini-3.8-flash","evil":"x","openai":7,"anthropic":""}}',
       ).chatModel,
-      { google: 'gemini-3.8-flash' },
+      { provider: 'google', id: 'gemini-3.8-flash' },
     )
-    assert.deepEqual(parseSettings('{"v":2,"chatModel":["google"]}').chatModel, {})
+    assert.equal(parseSettings('{"v":2,"chatModel":["google"]}').chatModel, undefined)
     assert.deepEqual(parseSettings('{"language":"pl"}'), { ...DEFAULT_SETTINGS, language: 'pl' })
     assert.deepEqual(
       parseSettings('{"v":7,"language":"es","roles":{"chat":"openai","video":"x"},"future":true}'),
@@ -216,17 +205,25 @@ describe('stored state', () => {
       migrateSettings({
         v: 2,
         language: 'ru',
-        roles: { chat: 'cloudflare', image: 'google', speech: 'cloudflare' },
+        roles: { chat: 'google', image: 'google', speech: 'cloudflare' },
         chatModel: { cloudflare: '@cf/zai-org/glm-5.3', google: 'gemini-3.8-flash' },
         approvalMode: 'ask-all',
       }),
       {
-        v: 3,
+        v: 4,
         language: 'ru',
-        roles: { image: 'google' },
-        chatModel: { google: 'gemini-3.8-flash' },
+        roles: { chat: 'google', image: 'google' },
+        chatModel: { provider: 'google', id: 'gemini-3.8-flash' },
         approvalMode: 'ask-all',
       },
+    )
+    assert.deepEqual(
+      migrateSettings({
+        v: 2,
+        roles: { chat: 'cloudflare', image: 'google' },
+        chatModel: { cloudflare: 'x' },
+      }),
+      { v: 4, roles: { image: 'google' } },
     )
     // No chat provider is left chosen: the app takes the first connected one, or the start screen.
     assert.deepEqual(
@@ -240,15 +237,72 @@ describe('stored state', () => {
     })
     // A record that is not one is not trusted.
     assert.deepEqual(migrateSettings({ v: 2, roles: 'cloudflare', chatModel: ['cloudflare'] }), {
-      v: 3,
+      v: 4,
       roles: {},
-      chatModel: {},
     })
+  })
+  test("settings migrate: version 3 → 4 - the chat provider's one model becomes { provider, id }; the per-role choices stay where they were", () => {
+    assert.equal(SETTINGS_VERSION, 4)
     assert.deepEqual(
-      migrateSettings({ v: 2, roles: { chat: 'anthropic' }, chatModel: { anthropic: 'a' } }),
-      { v: 3, roles: { chat: 'anthropic' }, chatModel: { anthropic: 'a' } },
+      migrateSettings({
+        v: 3,
+        roles: { chat: 'anthropic' },
+        chatModel: { anthropic: 'claude-opus-5-5', google: 'gemini-3.8-flash' },
+      }),
+      {
+        v: 4,
+        roles: { chat: 'anthropic' },
+        chatModel: { provider: 'anthropic', id: 'claude-opus-5-5' },
+      },
     )
-    assert.equal(SETTINGS_VERSION, 3)
+    // No chat provider, no choice for it, or a choice that is not one: Auto.
+    for (const stored of [
+      { v: 3, roles: {}, chatModel: { google: 'x' } },
+      { v: 3, roles: { chat: 'google' }, chatModel: { anthropic: 'x' } },
+      { v: 3, roles: { chat: 'google' }, chatModel: { google: '' } },
+      { v: 3, roles: { chat: 'google' }, chatModel: { google: 7 } },
+      { v: 3, roles: { chat: 'google' }, chatModel: 'google' },
+    ])
+      assert.equal(
+        parseSettings(JSON.stringify(stored)).chatModel,
+        undefined,
+        JSON.stringify(stored),
+      )
+    // Before version 4 the role choices are in the chat provider's model record: no `roleModels`
+    // here means "read those" (models/roles.ts legacyRoleModels), not "none".
+    const v3 = parseSettings('{"v":3,"roles":{"chat":"google"}}')
+    assert.equal('roleModels' in v3, false)
+    assert.equal('autoAcross' in v3, false, 'absent: on by default with more than one provider')
+  })
+  test('settings version 4: the per-role choices and "Auto across providers", each checked', () => {
+    const v4 = parseSettings(
+      JSON.stringify({
+        v: 4,
+        roles: { chat: 'google' },
+        chatModel: { provider: 'anthropic', id: 'claude-opus-5-5' },
+        roleModels: {
+          smart: { provider: 'anthropic', id: 'claude-opus-5-5' },
+          medium: { provider: 'evil', id: 'x' },
+          cheap: { provider: 'google', id: '' },
+          premium: { provider: 'google', id: 'x' },
+        },
+        autoAcross: false,
+      }),
+    )
+    assert.deepEqual(v4.chatModel, { provider: 'anthropic', id: 'claude-opus-5-5' })
+    assert.deepEqual(v4.roleModels, { smart: { provider: 'anthropic', id: 'claude-opus-5-5' } })
+    assert.equal(v4.autoAcross, false)
+    // An empty record is the person's "all Auto" (not the earlier choices).
+    assert.deepEqual(parseSettings('{"v":4,"roleModels":{}}').roleModels, {})
+    assert.equal(parseSettings('{"v":4,"roleModels":[1]}').roleModels, undefined)
+    assert.equal(parseSettings('{"v":4,"autoAcross":"yes"}').autoAcross, undefined)
+    assert.equal(
+      parseSettings(`{"v":4,"chatModel":{"provider":"google","id":"${'x'.repeat(201)}"}}`)
+        .chatModel,
+      undefined,
+    )
+    // What is written is read back the same.
+    assert.deepEqual(parseSettings(JSON.stringify(v4)), v4)
   })
   test('every capability a later phase brings has a role already; chat and image are used now', () => {
     assert.deepEqual(

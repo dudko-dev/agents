@@ -70,6 +70,8 @@ export const en = {
   // ── models (tiers) ──
   'tiers.title': 'Models',
   'tiers.lead': 'Picked for you from what {provider} offers. You can change each one.',
+  'tiers.leadAll':
+    'Picked for you from what your providers offer. Each role can be any model of any of them.',
   'tiers.smart': 'Smart',
   'tiers.smartHint': 'Plans the work and writes the answer.',
   'tiers.medium': 'Balanced',
@@ -78,6 +80,11 @@ export const en = {
   'tiers.single':
     'The chat is set to {model} for everything. These three apply again when you choose Auto in the chat.',
   'tiers.cheapHint': 'Simple steps, at the lowest cost.',
+  'tiers.acrossHint':
+    'Each role is picked from all your providers: the strongest for Smart, the best value for Balanced, the lowest cost for Fast. Every call goes to its own provider, with its own key.',
+  'tiers.fallback':
+    'Your choice, {model} ({provider}), is not available now, so Auto is used for this role.',
+  'tiers.inUse': 'In use',
   'tiers.auto': 'Automatic',
   'tiers.window': '{tokens} tokens of context',
   'tiers.count': { one: '{count} suitable model', other: '{count} suitable models' },
@@ -87,6 +94,8 @@ export const en = {
   'tiers.refresh': 'Refresh the list',
   'tiers.continue': 'Start chatting',
   'unavail.message': '{model} ({tier}) is not available with this key.',
+  'unavail.noBalance': '{model} ({tier}): the balance of the {provider} account is used up.',
+  'unavail.refused': '{model} ({tier}): {provider} did not accept the key.',
   'unavail.action': 'Choose another model',
   'reason.newest': 'newest {family}',
   'reason.newestPreview': 'newest {family}, a preview',
@@ -97,6 +106,7 @@ export const en = {
   'reason.reused': 'the same as {tier}',
   'reason.only': 'the only suitable model',
   'reason.override': 'your choice',
+  'reason.across': '{reason}, the best of your providers for this role',
 
   // ── chat ──
   'chat.emptyTitle': 'How can I help?',
@@ -108,6 +118,7 @@ export const en = {
   'chat.settings': 'Settings',
   'chat.provider': 'Provider',
   'chat.auto': 'Auto',
+  'chat.autoAcross': 'Auto across providers',
   'chat.allModels': 'All models…',
 
   // ── files, documents, images ──
@@ -164,7 +175,7 @@ export const en = {
   'set.models': 'Models',
   'set.data': 'Your data',
   'set.dataText':
-    'Keys, chats and settings stay in this browser. Your messages go only to the provider that answers in the chat.',
+    'Keys, chats and settings stay in this browser. Your messages go only to the providers whose models answer in the chat, each with its own key.',
   'set.dataFiles':
     'Files you add and files the assistant writes are also kept in this browser, and are deleted with everything else.',
   'set.deleteAll': 'Delete everything on this device',

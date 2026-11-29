@@ -53,6 +53,8 @@ const nl: Catalog = {
     'Het antwoord kon niet worden afgemaakt. Probeer het opnieuw; gebeurt het vaker, controleer dan de aanbieder en zijn modellen bij Instellingen.',
   'tiers.title': 'Modellen',
   'tiers.lead': 'Voor je gekozen uit het aanbod van {provider}. Je kunt ze allemaal wijzigen.',
+  'tiers.leadAll':
+    'Voor je gekozen uit het aanbod van je aanbieders. Elke rol kan elk model van elk van hen zijn.',
   'tiers.smart': 'Slim',
   'tiers.smartHint': 'Plant het werk en schrijft het antwoord.',
   'tiers.medium': 'Gebalanceerd',
@@ -61,6 +63,11 @@ const nl: Catalog = {
   'tiers.single':
     'De chat gebruikt {model} voor alles. Deze drie gelden weer wanneer je in de chat ‘Automatisch’ kiest.',
   'tiers.cheapHint': 'Eenvoudige stappen, tegen de laagste prijs.',
+  'tiers.acrossHint':
+    'Elke rol wordt gekozen uit al je aanbieders: het sterkste model voor ‘Slim’, de beste prijs-kwaliteit voor ‘Gebalanceerd’, het goedkoopste voor ‘Snel’. Elke aanroep gaat naar zijn eigen aanbieder, met diens eigen sleutel.',
+  'tiers.fallback':
+    'Je keuze, {model} ({provider}), is nu niet beschikbaar, dus voor deze rol geldt ‘Automatisch’.',
+  'tiers.inUse': 'In gebruik',
   'tiers.auto': 'Automatisch',
   'tiers.window': '{tokens} tokens context',
   'tiers.count': { one: '{count} geschikt model', other: '{count} geschikte modellen' },
@@ -70,6 +77,8 @@ const nl: Catalog = {
   'tiers.refresh': 'Lijst vernieuwen',
   'tiers.continue': 'Begin met chatten',
   'unavail.message': '{model} ({tier}) is niet beschikbaar met deze sleutel.',
+  'unavail.noBalance': '{model} ({tier}): het saldo van het {provider}-account is op.',
+  'unavail.refused': '{model} ({tier}): {provider} accepteerde de sleutel niet.',
   'unavail.action': 'Kies een ander model',
   'reason.newest': 'nieuwste {family}',
   'reason.newestPreview': 'nieuwste {family}, een preview',
@@ -80,6 +89,7 @@ const nl: Catalog = {
   'reason.reused': 'hetzelfde als ‘{tier}’',
   'reason.only': 'het enige geschikte model',
   'reason.override': 'jouw keuze',
+  'reason.across': '{reason}, de beste van je aanbieders voor deze rol',
   'chat.emptyTitle': 'Waarmee kan ik helpen?',
   'chat.emptyLead':
     'Vraag het in elke taal. Voor exacte antwoorden, zoals sommen, datums of een lijst opruimen, kan ik een klein programma draaien.',
@@ -89,6 +99,7 @@ const nl: Catalog = {
   'chat.settings': 'Instellingen',
   'chat.provider': 'Aanbieder',
   'chat.auto': 'Automatisch',
+  'chat.autoAcross': 'Automatisch over alle aanbieders',
   'chat.allModels': 'Alle modellen…',
   'files.add': 'Bestanden toevoegen',
   'files.downloadAll': 'Alles downloaden (.zip)',
@@ -144,7 +155,7 @@ const nl: Catalog = {
   'set.models': 'Modellen',
   'set.data': 'Je gegevens',
   'set.dataText':
-    'Sleutels, chats en instellingen blijven in deze browser. Je berichten gaan alleen naar de aanbieder die in de chat antwoordt.',
+    'Sleutels, chats en instellingen blijven in deze browser. Je berichten gaan alleen naar de aanbieders van wie de modellen in de chat antwoorden, elk met hun eigen sleutel.',
   'set.dataFiles':
     'Bestanden die je toevoegt en die de assistent schrijft, worden ook in deze browser bewaard en met al het andere verwijderd.',
   'set.deleteAll': 'Alles op dit apparaat verwijderen',

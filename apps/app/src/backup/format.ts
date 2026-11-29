@@ -352,7 +352,16 @@ export const SettingsSchema = z.looseObject({
   roles: z.record(z.string().max(32), z.string().max(64)).optional(),
   approvalMode: z.string().max(32).optional(),
   imageGeneration: z.boolean().optional(),
+  // Versions 2 and 3: one id per provider; version 4: `{ provider, id }` (each a string too).
   chatModel: z.record(z.string().max(64), z.string().max(200)).optional(),
+  // Version 4: a role's `{ provider, id }` of any provider, and "Auto across providers".
+  roleModels: z
+    .record(
+      z.string().max(16),
+      z.looseObject({ provider: z.string().max(64), id: z.string().max(200) }),
+    )
+    .optional(),
+  autoAcross: z.boolean().optional(),
   skillsOff: z.array(z.string().max(64)).max(200).optional(),
 })
 
