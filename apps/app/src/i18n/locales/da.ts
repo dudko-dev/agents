@@ -286,6 +286,7 @@ const da: Catalog = {
   'bk.part.models': 'Valgte modeller: {count}',
   'bk.part.skills': 'Færdigheder: {count}',
   'bk.part.mcp': 'MCP-servere: {count}',
+  'bk.part.memory': 'Hukommelse: {count}',
   'bk.part.bad': 'Denne del bestod ikke kontrollen og udelades.',
   'bk.replaceSkills': 'Erstat mine færdigheder med samme navn: {names}',
   'bk.merge':
@@ -311,6 +312,8 @@ const da: Catalog = {
     'Filer: tilføjet {added} (heraf {renamed} ved siden af en fil med samme navn), fandtes allerede {same}.',
   'bk.res.skills': 'Færdigheder: tilføjet {added}, erstattet {replaced}, dine beholdt {kept}.',
   'bk.res.mcp': 'MCP-servere: tilføjet {added}, fandtes allerede {kept}.',
+  'bk.res.memory': 'Hukommelse: {added} tilføjet, {kept} var her allerede.',
+  'bk.res.memoryFull': 'Hukommelsen er fuld: {count} udeladt.',
   'bk.res.models': 'Valgte modeller: gendannet.',
   'bk.res.settings': 'Indstillinger: gendannet.',
   'bk.res.keys': 'Nøgler: gendannet {added}, beholdt {kept} (denne enhed har sine egne).',
@@ -322,6 +325,36 @@ const da: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'App og data',
   'common.cancel': 'Annuller',
+  'mem.title': 'Hukommelse',
+  'mem.lead':
+    'Det assistenten husker om dig i hver ny chat: dit navn, din by, hvordan du kan lide svar. Den gemmer en kendsgerning, når du beder den huske noget, eller når du fortæller den noget, der er nyttigt senere, og viser hver gemning i chatten med Fortryd. Gemmes på denne enhed og sendes med hver forespørgsel til den model, der svarer.',
+  'mem.on': 'Husk ting om mig',
+  'mem.off':
+    'Slået fra: assistenten ser og gemmer intet her. Det gemte bliver, til du sletter det.',
+  'mem.addLabel': 'Tilføj en kendsgerning om dig',
+  'mem.add': 'Tilføj',
+  'mem.addHint':
+    'Én kort kendsgerning, for eksempel "Jeg bruger metriske enheder". Op til {max} tegn.',
+  'mem.count': 'Gemt: {count} af {max}',
+  'mem.none': 'Intet er husket endnu.',
+  'mem.byYou': 'Tilføjet af dig · {date}',
+  'mem.byAssistant': 'Gemt af assistenten · {date}',
+  'mem.edit': 'Rediger',
+  'mem.editLabel': 'Kendsgerningen',
+  'mem.save': 'Gem',
+  'mem.forgetAll': 'Glem alt',
+  'mem.forgetAllConfirm': 'Glem alt, hvad assistenten husker om dig? Det kan ikke fortrydes.',
+  'mem.data':
+    'Hukommelsen indgår i sikkerhedskopien som data, ligesom dine chats: den er ikke under adgangssætningen. "Slet alt på denne enhed" sletter den også.',
+  'mem.err.empty': 'Skriv kendsgerningen først.',
+  'mem.err.long': 'En kendsgerning kan højst have {max} tegn. Del den op i kortere.',
+  'mem.err.secret':
+    'Det ligner en adgangskode eller en nøgle. Hukommelsen gemmer aldrig sådan noget.',
+  'mem.err.card': 'Det ligner et kortnummer. Hukommelsen gemmer aldrig et.',
+  'mem.err.duplicate': 'Det er allerede husket.',
+  'mem.err.full': 'Hukommelsen er fuld. Slet en kendsgerning for at gøre plads.',
+  'mem.err.missing': 'Denne kendsgerning er ikke længere i hukommelsen.',
+  'mem.err.failed': 'Det kunne ikke gemmes. Prøv igen.',
   'sk.title': 'Færdigheder',
   'sk.lead':
     'En færdighed er et sæt instruktioner til en type opgave. Assistenten ser beskrivelsen af hver færdighed og læser resten, kun når en opgave har brug for det.',
@@ -557,6 +590,11 @@ const da: Catalog = {
   'awr.filesEmpty': 'Ingen filer endnu. Det, du vedhæfter, og det, assistenten skriver, vises her.',
   'awr.download': 'Download',
   'awr.delete': 'Slet',
+  'awr.memorySaved': 'Husket',
+  'awr.memoryUpdated': 'Hukommelsen er opdateret',
+  'awr.memoryForgotten': 'Glemt',
+  'awr.memoryUndo': 'Fortryd',
+  'awr.memoryUndone': 'Fortrudt',
   'awr.preview': 'Forhåndsvisning',
   'awr.remove': 'Fjern {name}',
   'awr.noAttachmentsWhileBusy':

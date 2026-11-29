@@ -300,6 +300,7 @@ const qu: Catalog = {
   'bk.part.models': 'Akllasqa modelokuna: {count}',
   'bk.part.skills': 'Yachaykuna: {count}',
   'bk.part.mcp': 'MCP servidorkuna: {count}',
+  'bk.part.memory': 'Yuyay: {count}',
   'bk.part.bad': 'Kay partenqa mana qhawarisqakunata atiparqanchu, hawapi qhepan.',
   'bk.replaceSkills': 'Kaq sutiyuq yachayniykunata rantiy: {names}',
   'bk.merge':
@@ -328,6 +329,8 @@ const qu: Catalog = {
   'bk.res.skills':
     'Yachaykuna: yapasqa {added}, rantisqa {replaced}, qampaqkuna waqaychasqa {kept}.',
   'bk.res.mcp': 'MCP servidorkuna: yapasqa {added}, ña karqanña {kept}.',
+  'bk.res.memory': 'Yuyay: {added} yapasqa, {kept} ñam kaypi karqan.',
+  'bk.res.memoryFull': 'Yuyayqa hunt’asqam: {count} qhepakurqan.',
   'bk.res.models': 'Akllasqa modelokuna: kutichisqa.',
   'bk.res.settings': 'Kamachinakuna: kutichisqa.',
   'bk.res.keys':
@@ -342,6 +345,35 @@ const qu: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplicación hinallataq datokuna',
   'common.cancel': 'Saqiy',
+  'mem.title': 'Yuyay',
+  'mem.lead':
+    'Yanapaqqa imatam qammanta yuyan sapa musuq chatpi: sutiykita, llaqtaykita, imayna kutichiykunata munasqaykita. Huk chiqapta waqaychan imatapas yuyarinanpaq mañakuptiyki, utaq qhepapaq allin kaqta willaptiyki, hinaspa sapa waqaychasqata chatpi rikuchin "Kutichiy" nisqawan. Kay aparatopi waqaychasqa, hinaspa sapa mañakuywan kutichiq modelo-man kachasqa.',
+  'mem.on': 'Ñuqamanta yuyariy',
+  'mem.off':
+    'Wañusqa: yanapaqqa manam kaypi imatapas rikunchu nitaq waqaychanchu. Waqaychasqaqa kanqa pichanaykikama.',
+  'mem.addLabel': 'Qammanta huk chiqapta yapay',
+  'mem.add': 'Yapay',
+  'mem.addHint': 'Huk pisi chiqap, kayhina "Métrico unidadkunata llamk’achini". {max} qillqakama.',
+  'mem.count': 'Waqaychasqa: {count} {max}-manta',
+  'mem.none': 'Manaraqmi imapas yuyasqachu.',
+  'mem.byYou': 'Qammi yaparqanki · {date}',
+  'mem.byAssistant': 'Yanapaq waqaycharqan · {date}',
+  'mem.edit': 'Allichay',
+  'mem.editLabel': 'Chiqap',
+  'mem.save': 'Waqaychay',
+  'mem.forgetAll': 'Tukuyta qunqay',
+  'mem.forgetAllConfirm':
+    '¿Yanapaq qammanta yuyasqanta tukuyta qunqanqachu? Manam kutichiyta atikunchu.',
+  'mem.data':
+    'Yuyayqa waqaychana copiapi kachkan dato hina, chatniykikuna hina: manam pakasqa rimaypa uranpichu. "Kay aparatopi tukuyta pichay" paytapas pichan.',
+  'mem.err.empty': 'Ñawpaqta chiqapta qillqay.',
+  'mem.err.long': 'Huk chiqapqa {max} qillqakama kanman. Aswan pisikunaman rakiy.',
+  'mem.err.secret': 'Kayqa contraseña utaq llave hinam. Yuyayqa manam hayk’appas waqaychanchu.',
+  'mem.err.card': 'Kayqa tarjeta yupay hinam. Yuyayqa manam hayk’appas waqaychanchu.',
+  'mem.err.duplicate': 'Kayqa ñam yuyasqa.',
+  'mem.err.full': 'Yuyayqa hunt’asqam. Huk chiqapta pichay maypas kananpaq.',
+  'mem.err.missing': 'Kay chiqapqa manañam yuyaypichu.',
+  'mem.err.failed': 'Manam waqaychakunchu. Hukmanta ruray.',
   'sk.title': 'Yachaykuna',
   'sk.lead':
     'Huk yachayqa huk rikch’aq llamk’anapaq kamachikuykunam. Yanapaqqa sapa yachaypa willakuyninta rikun, puchuqtataq llamk’ana munaptillan ñawinchan.',
@@ -581,6 +613,11 @@ const qu: Catalog = {
     'Manaraqmi archivokuna kanchu. Tinkisqayki, yanapaqpa qillqasqanpas kaypi rikhurinqa.',
   'awr.download': 'Uraykachiy',
   'awr.delete': 'Pichay',
+  'awr.memorySaved': 'Yuyasqa',
+  'awr.memoryUpdated': 'Yuyay musuqchasqa',
+  'awr.memoryForgotten': 'Qunqasqa',
+  'awr.memoryUndo': 'Kutichiy',
+  'awr.memoryUndone': 'Kutichisqa',
   'awr.preview': 'Ñawpaq qhaway',
   'awr.remove': '{name} nisqata qichuy',
   'awr.noAttachmentsWhileBusy':

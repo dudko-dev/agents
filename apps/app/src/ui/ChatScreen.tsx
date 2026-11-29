@@ -7,14 +7,19 @@ import type {
 } from '@dudko.dev/agent-web-react'
 import {
   AgentChat,
+  MemoryCard,
   SubagentRow,
   createAudioSpeaker,
   createBrowserSpeaker,
   createRecordingRecognizer,
 } from '@dudko.dev/agent-web-react'
 import { synthesizeWith, transcribeWith } from '../agent/voice.ts'
+import { memoryEventOf, undoMemory, undoStateOf, type MemoryEvent } from '../memory/cards.ts'
+import type { Fact } from '../memory/facts.ts'
+import type { FactsStore } from '../memory/store.ts'
 import { getCredential } from '../state/vault.ts'
 import type { ChatVoice } from '../state/use-voice.ts'
+import { memoryProblem } from './settings/memory-text.ts'
 import { HeldAttachments, createAttachConverter, keepSentAttachments } from '../files/attach.ts'
 import { fileProblemMessage } from '../files/errors.ts'
 import { FILE_LIMITS } from '../files/limits.ts'
@@ -231,6 +236,47 @@ const WriteProblem = ({ files }: { files: Workspace }) => {
 
 const isMarkdown = (path: string) => /\.(md|markdown)$/i.test(path)
 
+/**
+ * A fact the assistant saved, changed or forgot in an answer: the React package's card with its
+ * text and Undo. Where it stands is read from the facts as stored (`undoStateOf`), so it holds after
+ * a reload and follows another tab; an Undo that could not be done (a full memory) says why.
+ */
+const MemoryNote = ({
+  event,
+  facts,
+  store,
+}: {
+  event: MemoryEvent
+  facts: readonly Fact[]
+  store: FactsStore
+}) => {
+  const { t, labels } = useI18n()
+  const [problem, setProblem] = useState<string | undefined>()
+  const state = undoStateOf(event, facts)
+  return (
+    <MemoryCard
+      kind={event.kind}
+      text={event.text}
+      undone={state === 'undone'}
+      labels={labels}
+      {...(problem ? { problem } : {})}
+      {...(state === 'can'
+        ? {
+            onUndo: async () => {
+              setProblem(undefined)
+              const result = await undoMemory(event, store).catch(() => undefined)
+              if (!result) setProblem(t('mem.err.failed'))
+              else if (!result.ok) {
+                const said = memoryProblem(result.problem)
+                setProblem(t(said.key, said.params))
+              }
+            },
+          }
+        : {})}
+    />
+  )
+}
+
 /** How a helper is named where the tool's name is shown (`ask_model`). */
 const HELPER_NAME = 'ask_model'
 
@@ -342,6 +388,8 @@ export const ChatScreen = ({
   onModels,
   install,
   onSettings,
+  facts,
+  kept,
 }: {
   /** Dictation, voice messages and read aloud (Settings: Voice). */
   voice: ChatVoice
@@ -379,6 +427,10 @@ export const ChatScreen = ({
   onModels: () => void
   install: ReturnType<typeof useInstall>
   onSettings: () => void
+  /** The memory: what Undo on a fact's card changes. */
+  facts: FactsStore
+  /** The facts as stored now (newest first): where each card stands. */
+  kept: readonly Fact[]
 }) => {
   const { t, labels, locale } = useI18n()
   const controller = useMemo(() => ({ ...agent, run }), [agent, run])
@@ -539,6 +591,11 @@ export const ChatScreen = ({
       }}
       showApprovalMode
       renderSubagent={renderSubagent}
+      // A fact saved, changed or forgotten: a card in the answer, with its text and Undo.
+      renderToolCard={(call) => {
+        const event = memoryEventOf(call)
+        return event ? <MemoryNote event={event} facts={kept} store={facts} /> : null
+      }}
       readAloud={speak ? { speak, lang: locale } : undefined}
       composer={{
         model: {

@@ -3,6 +3,7 @@ import { inflateRawSync } from 'node:zlib'
 import { describe, test } from 'node:test'
 import {
   BACKUP_UNZIP_LIMITS,
+  BACKUP_VERSION,
   ENTRY,
   backupName,
   chatEntry,
@@ -44,6 +45,7 @@ const ALL: RestoreChoice = {
   models: true,
   skills: true,
   mcp: true,
+  facts: true,
   files: true,
   replaceSkills: false,
 }
@@ -101,6 +103,7 @@ describe('the backup file', () => {
       'files/2',
       'manifest.json',
       'mcp.json',
+      'memory.json',
       'models.json',
       'settings.json',
       'skills.json',
@@ -111,11 +114,12 @@ describe('the backup file', () => {
       models: 1,
       skills: 1,
       mcp: 2,
+      facts: 2,
       files: 2,
       keys: false,
     })
     assert.equal(manifest.format, 'agent.dudko.dev/app-backup')
-    assert.equal(manifest.version, 1)
+    assert.equal(manifest.version, 2)
     assert.equal(manifest.app.settings, SETTINGS_VERSION)
     assert.equal(manifest.app.version, 'test')
     // The names of the workspace are never names in the archive.
@@ -154,6 +158,10 @@ describe('the backup file', () => {
       new Uint8Array([137, 80, 78, 71, 1, 2, 3]),
     )
     assert.equal(to.files.get('/media/pic.png')?.mimeType, 'image/png')
+    // The memory's facts: the same ids, texts, times and authors.
+    const facts = (w: World) => w.facts.list().sort((a, b) => (a.id < b.id ? -1 : 1))
+    assert.deepEqual(facts(to), facts(from))
+    assert.equal(facts(to).length, 2)
     // The model remembers each restored chat as the transcript the person reads, nothing more.
     assert.deepEqual(to.memory.get('chat-a'), [
       { role: 'user', content: 'What is 2+2?' },
@@ -164,6 +172,7 @@ describe('the backup file', () => {
       chats: { ok: true, counts: { added: 2, updated: 0, kept: 0 } },
       skills: { ok: true, counts: { added: 1, replaced: 0, kept: 0 } },
       mcp: { ok: true, counts: { added: 2, kept: 0, signIn: 1, noHeaders: 0 } },
+      facts: { ok: true, counts: { added: 2, kept: 0, full: 0 } },
       models: { ok: true, counts: { restored: 1 } },
       settings: { ok: true, counts: { restored: 1 } },
       keys: { ok: true, counts: { added: 1, kept: 0 } },
@@ -320,7 +329,7 @@ describe('reading a backup: the file is untrusted', () => {
     await refused(
       await alter(archive, (e) => {
         const m = asJson(e.get(ENTRY.manifest)) as Record<string, unknown>
-        e.set(ENTRY.manifest, jsonBytes({ ...m, version: 2, more: 'fields' }))
+        e.set(ENTRY.manifest, jsonBytes({ ...m, version: BACKUP_VERSION + 1, more: 'fields' }))
       }),
       'newer',
     )
@@ -781,6 +790,7 @@ describe('restoring: nothing of the person is lost', () => {
         models: false,
         skills: false,
         mcp: false,
+        facts: false,
         files: false,
         replaceSkills: false,
       },
@@ -800,5 +810,140 @@ describe('restoring: nothing of the person is lost', () => {
       { role: 'user', content: 'What is 2+2?' },
       { role: 'assistant', content: '**4**' },
     ])
+  })
+})
+
+describe("the memory's facts in a backup", () => {
+  const factsOf = (w: World) => w.facts.list().map((f) => f.text)
+  const withFacts = (archive: Uint8Array, facts: unknown, count?: number) =>
+    alter(archive, (e) => {
+      e.set(ENTRY.facts, jsonBytes(facts))
+      const m = asJson(e.get(ENTRY.manifest)) as { contents: Record<string, unknown> }
+      const n = count ?? (Array.isArray(facts) ? facts.length : 0)
+      e.set(ENTRY.manifest, jsonBytes({ ...m, contents: { ...m.contents, facts: n } }))
+    })
+  const good = { id: 'fbackup00001', text: 'Prefers metric units', at: 5, by: 'person' }
+
+  test('data, NOT under the passphrase: the facts are in memory.json, plain, with a passphrase too', async () => {
+    for (const passphrase of [undefined, PASS]) {
+      const { archive } = await made(fullWorld(), passphrase ? { passphrase } : {})
+      const opened = await open(archive)
+      assert.equal(opened.facts?.ok, true)
+      assert.deepEqual(opened.facts?.ok ? opened.facts.value.map((f) => f.text).sort() : [], [
+        'Prefers metric units',
+        'Works on a garden planner',
+      ])
+      assert.ok(everyByte(archive).includes('Prefers metric units'))
+      if (passphrase && opened.keys?.ok) {
+        // What the passphrase opens is the keys and the header values - nothing of the memory.
+        const plain = await decryptKeys(opened.keys.value, PASS, opened.manifest.id)
+        assert.deepEqual(Object.keys(plain).sort(), ['mcpHeaders', 'providers'])
+        assert.doesNotMatch(JSON.stringify(plain), /metric/)
+      }
+    }
+  })
+
+  test('a version-1 backup (before the memory) is read as it was; restoring it leaves the memory alone', async () => {
+    const { archive } = await made(fullWorld())
+    const v1 = await alter(archive, (e) => {
+      e.delete(ENTRY.facts)
+      const m = asJson(e.get(ENTRY.manifest)) as Record<string, unknown> & {
+        contents: Record<string, unknown>
+      }
+      const { facts: _facts, ...contents } = m.contents
+      e.set(ENTRY.manifest, jsonBytes({ ...m, version: 1, contents }))
+    })
+    const opened = await open(v1)
+    assert.equal(opened.manifest.version, 1)
+    assert.equal(opened.facts, undefined)
+    const to = new World()
+    await to.facts.add('Name is Sam', 'person')
+    const result = await restoreInto(to, opened)
+    assert.equal(result.facts, undefined)
+    assert.equal(result.chats?.ok, true)
+    assert.deepEqual(factsOf(to), ['Name is Sam'])
+    // A version-1 manifest has no memory: one that comes with memory.json is not a backup's.
+    const odd = await alter(v1, (e) => e.set(ENTRY.facts, jsonBytes([good])))
+    await refused(odd, 'damaged')
+  })
+
+  test('a memory part that does not pass the checks is left out WHOLE; the rest is restored', async () => {
+    const { archive } = await made(fullWorld())
+    const poisoned: [string, unknown][] = [
+      ['a credential', [good, { ...good, id: 'fbackup00002', text: 'password: hunter2hunter2' }]],
+      ['a card number', [{ ...good, text: 'Card 4111 1111 1111 1111' }]],
+      ['too long', [{ ...good, text: 'x'.repeat(301) }]],
+      [
+        'the same fact twice',
+        [good, { ...good, id: 'fbackup00002', text: 'prefers METRIC units' }],
+      ],
+      ['an id twice', [good, { ...good, text: 'Name is Sam' }]],
+      ['an id not of the store', [{ ...good, id: '../../x' }]],
+      ['a text not as kept', [{ ...good, text: ' Prefers\nmetric units ' }]],
+      ['an author unknown', [{ ...good, by: 'admin' }]],
+      ['a field unknown', [{ ...good, role: 'system' }]],
+      ['not a list', { facts: [good] }],
+      [
+        'over the cap',
+        Array.from({ length: 101 }, (_, i) => ({
+          ...good,
+          id: `fbackup${String(i).padStart(5, '0')}`,
+          text: `F${i}`,
+        })),
+      ],
+    ]
+    for (const [what, facts] of poisoned) {
+      const opened = await open(await withFacts(archive, facts))
+      assert.equal(opened.facts?.ok, false, what)
+      assert.equal(opened.chats?.ok, true, what)
+      const to = new World()
+      const result = await restoreInto(to, opened)
+      assert.equal(result.facts, undefined, what)
+      assert.deepEqual(factsOf(to), [], what)
+      assert.equal(result.chats?.ok, true, what)
+    }
+    // The count the manifest says is the count there is.
+    assert.equal((await open(await withFacts(archive, [good], 2))).facts?.ok, false)
+    assert.equal((await open(await withFacts(archive, [good]))).facts?.ok, true)
+  })
+
+  test('merged: a fact kept here already is not doubled; a full memory leaves the rest out, counted', async () => {
+    const { archive } = await made(fullWorld())
+    const opened = await open(archive)
+    const to = new World()
+    await to.facts.add('PREFERS metric units.', 'assistant')
+    const merged = await restoreInto(to, opened)
+    assert.deepEqual(merged.facts, { ok: true, counts: { added: 1, kept: 1, full: 0 } })
+    assert.deepEqual(factsOf(to).sort(), ['PREFERS metric units.', 'Works on a garden planner'])
+    // Again: everything is here already.
+    assert.deepEqual((await restoreInto(to, opened)).facts, {
+      ok: true,
+      counts: { added: 0, kept: 2, full: 0 },
+    })
+    const full = new World()
+    for (let i = 0; i < 99; i++) await full.facts.add(`F${i}`, 'person')
+    assert.deepEqual((await restoreInto(full, opened)).facts, {
+      ok: true,
+      counts: { added: 1, kept: 0, full: 1 },
+    })
+    assert.equal(full.facts.list().length, 100)
+  })
+
+  test('a write that fails half way undoes the facts this restore added', async () => {
+    const { archive } = await made(fullWorld())
+    const to = new World()
+    to.failOn = { kind: 'fact', at: 2 }
+    const result = await restoreInto(to, await open(archive))
+    assert.deepEqual(result.facts, { ok: false })
+    assert.deepEqual(factsOf(to), [])
+    assert.equal(result.chats?.ok, true)
+  })
+
+  test('not chosen: untouched', async () => {
+    const { archive } = await made(fullWorld())
+    const to = new World()
+    const result = await restoreInto(to, await open(archive), { facts: false })
+    assert.equal(result.facts, undefined)
+    assert.deepEqual(factsOf(to), [])
   })
 })

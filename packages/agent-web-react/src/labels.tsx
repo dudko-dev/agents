@@ -60,6 +60,18 @@ export interface AgentLabels {
   /** Before the sources a lesson came from. */
   notebookFrom: string
 
+  // ── memory cards (a fact the host's app saved, changed or forgot: `MemoryCard`) ──
+  /** Before a fact that was just saved. */
+  memorySaved: string
+  /** Before a fact that was just changed. */
+  memoryUpdated: string
+  /** Before a fact that was just forgotten. */
+  memoryForgotten: string
+  /** The card's button that takes it back. */
+  memoryUndo: string
+  /** In place of the button once it was taken back. */
+  memoryUndone: string
+
   // ── composer ───────────────────────────────────────────────────────────────
   placeholder: string
   listening: string
@@ -594,6 +606,12 @@ export const defaultLabels: AgentLabels = {
   notebookForget: 'Forget',
   notebookRevision: (n) => `revision ${n}`,
   notebookFrom: 'from',
+
+  memorySaved: 'Remembered',
+  memoryUpdated: 'Memory updated',
+  memoryForgotten: 'Forgotten',
+  memoryUndo: 'Undo',
+  memoryUndone: 'Undone',
 
   placeholder: 'Ask the agent to do something…  ( / for commands, Ctrl+V to paste an image )',
   listening: 'Listening…',

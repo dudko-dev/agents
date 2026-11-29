@@ -303,6 +303,7 @@ const fr: Catalog = {
   'bk.part.models': 'Choix de modèles : {count}',
   'bk.part.skills': 'Compétences : {count}',
   'bk.part.mcp': 'Serveurs MCP : {count}',
+  'bk.part.memory': 'Mémoire : {count}',
   'bk.part.bad': 'Cette partie n’a pas passé les vérifications et est laissée de côté.',
   'bk.replaceSkills': 'Remplacer mes compétences du même nom : {names}',
   'bk.merge':
@@ -332,6 +333,8 @@ const fr: Catalog = {
   'bk.res.skills':
     'Compétences : ajoutées {added}, remplacées {replaced}, les vôtres gardées {kept}.',
   'bk.res.mcp': 'Serveurs MCP : ajoutés {added}, déjà présents {kept}.',
+  'bk.res.memory': 'Mémoire : {added} ajoutés, {kept} étaient déjà là.',
+  'bk.res.memoryFull': 'La mémoire est pleine : {count} laissés de côté.',
   'bk.res.models': 'Choix de modèles : restaurés.',
   'bk.res.settings': 'Réglages : restaurés.',
   'bk.res.keys': 'Clés : restaurées {added}, gardées {kept} (cet appareil a les siennes).',
@@ -344,6 +347,35 @@ const fr: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'Application et données',
   'common.cancel': 'Annuler',
+  'mem.title': 'Mémoire',
+  'mem.lead':
+    'Ce que l’assistant retient de vous dans chaque nouvelle conversation : votre nom, votre ville, la façon dont vous aimez les réponses. Il enregistre un fait quand vous lui demandez de retenir quelque chose, ou quand vous lui dites quelque chose d’utile pour plus tard, et montre chaque enregistrement dans la conversation avec « Annuler ». Gardé sur cet appareil, et envoyé avec chaque demande au modèle qui répond.',
+  'mem.on': 'Retenir des choses sur moi',
+  'mem.off':
+    'Désactivé : l’assistant ne voit ni n’enregistre rien ici. Ce qui est gardé le reste jusqu’à ce que vous le supprimiez.',
+  'mem.addLabel': 'Ajouter un fait sur vous',
+  'mem.add': 'Ajouter',
+  'mem.addHint':
+    'Un fait court, par exemple « J’utilise les unités métriques ». Jusqu’à {max} caractères.',
+  'mem.count': 'Gardés : {count} sur {max}',
+  'mem.none': 'Rien n’est encore retenu.',
+  'mem.byYou': 'Ajouté par vous · {date}',
+  'mem.byAssistant': 'Enregistré par l’assistant · {date}',
+  'mem.edit': 'Modifier',
+  'mem.editLabel': 'Le fait',
+  'mem.save': 'Enregistrer',
+  'mem.forgetAll': 'Tout oublier',
+  'mem.forgetAllConfirm': 'Oublier tout ce que l’assistant retient de vous ? C’est définitif.',
+  'mem.data':
+    'La mémoire fait partie de la sauvegarde, comme données, comme vos conversations : elle n’est pas protégée par la phrase secrète. « Tout supprimer sur cet appareil » la supprime aussi.',
+  'mem.err.empty': 'Écrivez d’abord le fait.',
+  'mem.err.long': 'Un fait peut faire jusqu’à {max} caractères. Découpez-le en faits plus courts.',
+  'mem.err.secret': 'Cela ressemble à un mot de passe ou à une clé. La mémoire n’en garde jamais.',
+  'mem.err.card': 'Cela ressemble à un numéro de carte. La mémoire n’en garde jamais.',
+  'mem.err.duplicate': 'C’est déjà retenu.',
+  'mem.err.full': 'La mémoire est pleine. Supprimez un fait pour faire de la place.',
+  'mem.err.missing': 'Ce fait n’est plus en mémoire.',
+  'mem.err.failed': 'Impossible d’enregistrer. Réessayez.',
   'sk.title': 'Compétences',
   'sk.lead':
     'Une compétence est un ensemble d’instructions pour un type de tâche. L’assistant voit la description de chaque compétence et ne lit le reste que lorsqu’une tâche en a besoin.',
@@ -592,6 +624,11 @@ const fr: Catalog = {
     'Aucun fichier pour l’instant. Ce que vous joignez et ce que l’assistant écrit apparaît ici.',
   'awr.download': 'Télécharger',
   'awr.delete': 'Supprimer',
+  'awr.memorySaved': 'Retenu',
+  'awr.memoryUpdated': 'Mémoire mise à jour',
+  'awr.memoryForgotten': 'Oublié',
+  'awr.memoryUndo': 'Annuler',
+  'awr.memoryUndone': 'Annulé',
   'awr.preview': 'Aperçu',
   'awr.remove': 'Retirer {name}',
   'awr.noAttachmentsWhileBusy':
