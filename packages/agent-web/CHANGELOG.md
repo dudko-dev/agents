@@ -1,3 +1,13 @@
+# 0.0.51 / 2026-11-29
+
+### :tada: Enhancements
+- What a turn did: memory keeps the runner's record with the answer (`[done: …]`: each tool by name, how its calls ended, file paths, media and generate_image's references used / NOT used, a helper's role, ask_user answered or not - never the words), so a later turn reads what was done, not only what was said; a stopped or failed run keeps what it did before it ended. The next planner reads it after the history clip, with one fixed sentence in the user prompt; compaction keeps the records. `result.actionRecord`; exports `withActionRecord`, `actionRecordOf`, `neutralizeActionRecords`, `ACTION_RECORD_NOTE`, `ACTION_RECORD_MAX_CHARS` (#144, #147)
+- An oversized reference picture for `generate_image` can be made smaller instead of refused: `media.fitReference` (the same names and rules as the Node package). `fitReferenceImage` (createImageBitmap + OffscreenCanvas: PNG kept when it fits, else JPEG), `fitReferenceInWorker(createWorker)` / `serveFitReferenceWorker` and the `./fit-reference-worker` entry run it off the page's thread (#145)
+
+### :bug: Bug Fixes
+- Several tabs: a message written to another tab's run (`watchSession().send`) is no longer answered `false` after 3 s without an ack. A tab the browser froze (iOS) took it later while the host had offered "Send now", and the message ran twice. The answer now comes from the running tab only (its ack, its run's end with no ack before it), the session seen free, or `close()`; acks and ends count only under the run's own tab id (#146)
+- `IndexedDBStore.append` reads and writes in one transaction: two appends at once no longer drop one of them (#142)
+
 # 0.0.50 / 2026-11-29
 
 ### :tada: Enhancements
