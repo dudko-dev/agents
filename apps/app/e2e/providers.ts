@@ -244,9 +244,13 @@ export const rawOf = (req: ReturnType<Route['request']>): string =>
     req.postData() ?? '',
   ].join('\n')
 
-/** Anthropic's model list (the recorded pages); other calls are not scripted. */
+/**
+ * Anthropic's model list (the recorded pages); other calls are not scripted. Every request but a
+ * preflight is recorded: its path, and everything of it as text (what a leak would be in).
+ */
 export const mockAnthropic = async (page: Page) => {
   const pages = fixture('anthropic-models.json').pages
+  const requests: { method: string; path: string; key: string; raw: string }[] = []
   await page.route('https://api.anthropic.com/**', async (route) => {
     const req = route.request()
     if (req.method() === 'OPTIONS')
@@ -255,10 +259,17 @@ export const mockAnthropic = async (page: Page) => {
         headers: { ...CORS, 'access-control-allow-headers': '*' },
       })
     const url = new URL(req.url())
+    requests.push({
+      method: req.method(),
+      path: url.pathname,
+      key: req.headers()['x-api-key'] ?? '',
+      raw: rawOf(req),
+    })
     if (url.pathname === '/v1/models')
       return route.fulfill(json(url.searchParams.get('after_id') ? pages[1] : pages[0]))
     return route.fulfill(json({ error: { type: 'not_scripted' } }, 500))
   })
+  return { requests }
 }
 
 /** Connect Google from the first screen with a (fake) key; ends on the models screen. */

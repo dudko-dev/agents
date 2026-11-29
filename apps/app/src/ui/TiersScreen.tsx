@@ -3,7 +3,14 @@ import { useI18n } from '../i18n/react.tsx'
 import { formatDateTime, formatTokens, type Translate } from '../i18n/format.ts'
 import { TIERS, type Tier } from '../models/families.ts'
 import type { ProviderListing, RolePicks } from '../models/rank.ts'
-import type { RoleFallback, RoleModel, RoleModels } from '../models/roles.ts'
+import {
+  offeredModels,
+  providerRoles,
+  type ProviderSelect,
+  type RoleFallback,
+  type RoleModel,
+  type RoleModels,
+} from '../models/roles.ts'
 import { useModels } from '../models/store.ts'
 import { eligibleModels, type PickReason } from '../models/tiers.ts'
 import { PROVIDERS } from '../providers/registry.ts'
@@ -64,6 +71,20 @@ const optionLabel = (m: ModelInfo) => (m.label === m.id ? m.id : `${m.label} · 
 export const choiceValue = (choice: RoleModel | undefined): string =>
   choice ? `${choice.provider}|${choice.id}` : ''
 
+/**
+ * The value of a provider's list when the role runs on another provider's model: a placeholder
+ * that cannot be chosen (and is not a choice's value), so none of this provider's is shown in use.
+ */
+const ELSEWHERE = '~'
+
+/** What a provider's list shows as selected, as its value. */
+export const providerValue = (provider: ProviderId, select: ProviderSelect): string =>
+  select.kind === 'model'
+    ? choiceValue({ provider, id: select.id })
+    : select.kind === 'auto'
+      ? ''
+      : ELSEWHERE
+
 const choiceOf = (value: string): RoleModel | undefined => {
   const bar = value.indexOf('|')
   if (bar <= 0) return undefined
@@ -78,7 +99,7 @@ const ListingLine = ({ provider, named }: { provider: ProviderId; named: boolean
   if (!m.record) return null
   return (
     <>
-      <p className="muted small" data-listing={provider}>
+      <p className="muted small listing" data-listing={provider}>
         {named ? `${PROVIDERS[provider].label}: ` : ''}
         {t('tiers.count', { count: m.eligible.length })} ·{' '}
         {t('tiers.updated', { date: formatDateTime(locale, m.record.listing.fetchedAt) })}{' '}
@@ -210,6 +231,123 @@ export const TiersScreen = ({
       {groups.map((g) => (
         <ListingLine key={g.provider} provider={g.provider} named={several} />
       ))}
+      <button type="button" className="btn btn--primary" onClick={onContinue}>
+        {t('tiers.continue')}
+      </button>
+    </section>
+  )
+}
+
+/**
+ * A provider's models (its card's Models, with more than one provider connected): for each role
+ * what THIS provider gives it - the model in use when the role runs on it, else its own pick -,
+ * and a list of its own models only. A role that runs on another provider's model (a choice, or
+ * Auto across providers) says which, and the list shows none of this provider's as in use.
+ * Choosing one makes it the role's model; "Automatic" clears the role's choice, as on the roles
+ * screen. "Auto across providers" is global: it is on the roles screen, linked from here.
+ */
+export const ProviderModelsScreen = ({
+  provider,
+  picks,
+  fallbacks,
+  listings,
+  choices,
+  onChoice,
+  onRoles,
+  onContinue,
+}: {
+  provider: ProviderId
+  /** The roles in use (Auto - or Auto across providers - with the choices on top). */
+  picks: RolePicks
+  fallbacks: readonly RoleFallback[]
+  listings: readonly ProviderListing[]
+  choices: RoleModels
+  onChoice: (tier: Tier, choice: RoleModel | undefined) => void
+  /** The roles across all providers (the screen of the In use card's Models). */
+  onRoles: () => void
+  onContinue: () => void
+}) => {
+  const { t, locale } = useI18n()
+  const base = useId()
+  const label = PROVIDERS[provider].label
+  // Its own three (what Auto picks from it, as its card in Settings shows them).
+  const own = useModels(provider).picks
+  const offered = offeredModels(provider, listings)
+  const rows = providerRoles({ provider, picks, choices, own })
+  return (
+    <section className="tiers" aria-label={t('tiers.providerTitle', { provider: label })}>
+      <p className="lead">{t('tiers.providerLead', { provider: label })}</p>
+      <div className="tiers__roles">
+        <button type="button" className="btn" onClick={onRoles}>
+          {t('tiers.allRoles')}
+        </button>
+      </div>
+      <ul className="tierlist" role="list">
+        {rows.map(({ tier, model, elsewhere, select }) => {
+          const id = `${base}-${tier}`
+          const fallback = fallbacks.find((f) => f.tier === tier)
+          return (
+            <li key={tier} className="card tier" data-tier={tier} data-provider={provider}>
+              <div className="tier__head">
+                <label htmlFor={id} className="tier__name">
+                  {t(TIER_TEXT[tier][0])}
+                </label>
+                <span className="tier__hint">{t(TIER_TEXT[tier][1])}</span>
+                {!elsewhere && (
+                  <span className="badge badge--accent tier__here">{t('tiers.inUseHere')}</span>
+                )}
+              </div>
+              {model && (
+                <>
+                  <p className="tier__model">{model.model.label}</p>
+                  <p className="tier__reason">
+                    {reasonText(t, model.reason)}
+                    {model.model.contextWindow
+                      ? ` · ${t('tiers.window', { tokens: formatTokens(locale, model.model.contextWindow) })}`
+                      : ''}
+                  </p>
+                </>
+              )}
+              {fallback && (
+                <p className="note tier__fallback" role="status">
+                  {fallbackText(t, fallback, listings)}
+                </p>
+              )}
+              {elsewhere && (
+                <p className="note tier__elsewhere" data-elsewhere={elsewhere.provider}>
+                  <span className="tier__elsewhere-model">
+                    {t('tiers.inUseElsewhere', {
+                      model: elsewhere.model.label,
+                      provider: PROVIDERS[elsewhere.provider].label,
+                    })}
+                  </span>{' '}
+                  <span className="tier__elsewhere-why">{reasonText(t, elsewhere.reason)}</span>
+                </p>
+              )}
+              <select
+                id={id}
+                className="select"
+                value={providerValue(provider, select)}
+                onChange={(e) => onChoice(tier, choiceOf(e.target.value))}
+              >
+                {select.kind === 'elsewhere' && (
+                  <option value={ELSEWHERE} disabled>
+                    {t('tiers.chooseHere')}
+                  </option>
+                )}
+                <option value="">{t('tiers.auto')}</option>
+                {offered.map((m) => (
+                  <option key={m.id} value={choiceValue({ provider, id: m.id })}>
+                    {optionLabel(m)}
+                  </option>
+                ))}
+              </select>
+            </li>
+          )
+        })}
+      </ul>
+      {own && own.distinct < 3 && <p className="note">{t('tiers.reused')}</p>}
+      <ListingLine provider={provider} named={false} />
       <button type="button" className="btn btn--primary" onClick={onContinue}>
         {t('tiers.continue')}
       </button>

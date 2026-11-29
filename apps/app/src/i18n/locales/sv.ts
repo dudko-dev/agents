@@ -53,9 +53,13 @@ const sv: Catalog = {
   'err.run':
     'Svaret kunde inte slutföras. Försök igen; händer det igen, kontrollera leverantören och dess modeller under Inställningar.',
   'tiers.title': 'Modeller',
+  'tiers.providerTitle': 'Modeller från {provider}',
   'tiers.lead': 'Utvalda åt dig bland det som {provider} erbjuder. Du kan byta varje modell.',
   'tiers.leadAll':
     'Utvalda åt dig bland det som dina leverantörer erbjuder. Varje roll kan vara vilken modell som helst från vilken av dem som helst.',
+  'tiers.providerLead':
+    'Modellen som {provider} ger varje roll. Välj en av dess modeller för att använda den i rollen.',
+  'tiers.allRoles': 'Roller över alla leverantörer',
   'tiers.smart': 'Smart',
   'tiers.smartHint': 'Planerar arbetet och skriver svaret.',
   'tiers.medium': 'Balanserad',
@@ -69,7 +73,10 @@ const sv: Catalog = {
   'tiers.fallback':
     'Ditt val, {model} ({provider}), är inte tillgängligt nu, så rollen använder ”Automatiskt”.',
   'tiers.inUse': 'Används',
+  'tiers.inUseHere': 'Används',
+  'tiers.inUseElsewhere': 'Används: {model} · {provider}',
   'tiers.auto': 'Automatiskt',
+  'tiers.chooseHere': 'Välj en modell…',
   'tiers.window': '{tokens} tokens kontext',
   'tiers.count': { one: '{count} lämplig modell', other: '{count} lämpliga modeller' },
   'tiers.reused':

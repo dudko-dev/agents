@@ -15,8 +15,11 @@ import {
   acrossOn,
   autoPicks,
   legacyRoleModels,
+  offeredModels,
+  providerRoles,
   resolveRoles,
   runFacts,
+  type RoleModels,
 } from '../src/models/roles.ts'
 import { eligibleModels, pickTiers } from '../src/models/tiers.ts'
 import { parseAnthropicModels } from '../src/providers/list/anthropic.ts'
@@ -293,6 +296,120 @@ describe('the roles: Auto with the choices on top', () => {
     })
     assert.deepEqual(legacyRoleModels(undefined, { smart: 'x' }), {})
     assert.deepEqual(legacyRoleModels('google', undefined), {})
+  })
+})
+
+describe("a provider's own models screen: what THIS provider gives each role", () => {
+  const connected: ProviderId[] = ['google', 'anthropic']
+  const listings = listingsOf('google', 'anthropic')
+  const google = pickTiers('google', LISTINGS.google)!
+  const anthropic = pickTiers('anthropic', LISTINGS.anthropic)!
+  const opus = { provider: 'anthropic' as const, id: 'claude-opus-5-5' }
+  const sonnet = { provider: 'anthropic' as const, id: 'claude-sonnet-5-5' }
+  const rolesOf = (
+    provider: ProviderId,
+    choices: RoleModels,
+    across = true,
+    on: ProviderId[] = connected,
+  ) => {
+    const { picks } = resolveRoles({ operator: 'google', connected: on, listings, choices, across })
+    return providerRoles({
+      provider,
+      picks: picks!,
+      choices,
+      own: pickTiers(provider, LISTINGS[provider]),
+    })
+  }
+
+  test("only this provider's models that can run the agent are offered, none of another's", () => {
+    const offered = offeredModels('google', listings)
+    assert.deepEqual(offered, eligibleModels('google', LISTINGS.google))
+    assert.ok(offered.length > 0)
+    const anthropicIds = new Set(LISTINGS.anthropic.map((m) => m.id))
+    for (const m of offered) assert.ok(!anthropicIds.has(m.id), m.id)
+    // A model of its listing that cannot drive the agent is not offered either.
+    assert.ok(offered.length < LISTINGS.google.length)
+    assert.deepEqual(
+      offeredModels('anthropic', listings).map((m) => m.id),
+      eligibleModels('anthropic', LISTINGS.anthropic).map((m) => m.id),
+    )
+    // No listing for it (yet): nothing to offer - not another provider's list.
+    assert.deepEqual(offeredModels('deepseek', listings), [])
+  })
+  test("a role chosen on another provider: this provider's own pick is shown, the role's model is said, nothing here is in use", () => {
+    const rows = rolesOf('google', { smart: opus, medium: sonnet })
+    assert.deepEqual(
+      rows.map((r) => r.model?.model.id),
+      TIERS.map((t) => google[t].model.id),
+      "Google's own three",
+    )
+    const [smart, medium, cheap] = rows
+    assert.equal(smart.elsewhere?.provider, 'anthropic')
+    assert.equal(smart.elsewhere?.model.id, 'claude-opus-5-5')
+    assert.equal(smart.elsewhere?.reason.code, 'override')
+    assert.deepEqual(smart.select, { kind: 'elsewhere' })
+    assert.equal(medium.elsewhere?.model.id, 'claude-sonnet-5-5')
+    assert.deepEqual(medium.select, { kind: 'elsewhere' })
+    // Fast is Auto across providers, and that is Google's: in use here, Automatic.
+    assert.equal(cheap.elsewhere, undefined)
+    assert.deepEqual(cheap.select, { kind: 'auto' })
+    assert.equal(cheap.model?.reason.code, 'across')
+  })
+  test('a role that Auto across providers gives another provider is said too (no choice involved)', () => {
+    const rows = rolesOf('anthropic', {})
+    // Across both, every role is Google's (Gemini ranks first for each).
+    for (const r of rows) {
+      assert.equal(r.elsewhere?.provider, 'google', r.tier)
+      assert.equal(r.elsewhere?.reason.code, 'across', r.tier)
+      assert.deepEqual(r.select, { kind: 'elsewhere' }, r.tier)
+      assert.equal(r.model?.model.id, anthropic[r.tier].model.id, r.tier)
+    }
+    // Plain Auto with Google the chat provider: the same - Anthropic's three are not in use.
+    for (const r of rolesOf('anthropic', {}, false)) assert.equal(r.elsewhere?.provider, 'google')
+  })
+  test("this provider's model chosen for a role: in use here, and selected", () => {
+    const rows = rolesOf('google', { smart: { provider: 'google', id: 'gemini-2.5-pro' } })
+    assert.equal(rows[0].model?.model.id, 'gemini-2.5-pro')
+    assert.equal(rows[0].model?.reason.code, 'override')
+    assert.deepEqual(rows[0].select, { kind: 'model', id: 'gemini-2.5-pro' })
+    assert.equal(rows[0].elsewhere, undefined)
+    // The same choice on Anthropic's screen: the role runs elsewhere.
+    const other = rolesOf('anthropic', { smart: { provider: 'google', id: 'gemini-2.5-pro' } })
+    assert.equal(other[0].elsewhere?.model.id, 'gemini-2.5-pro')
+    assert.deepEqual(other[0].select, { kind: 'elsewhere' })
+  })
+  test("a choice that fell back is not selected: the role is on Auto, and Auto's model is what is in use", () => {
+    // Anthropic disconnected: its choice for Smart falls back to Auto, which is Google's.
+    const resolved = resolveRoles({
+      operator: 'google',
+      connected: ['google'],
+      listings,
+      choices: { smart: opus },
+      across: false,
+    })
+    assert.deepEqual(
+      resolved.fallbacks.map((f) => f.why),
+      ['disconnected'],
+    )
+    const rows = rolesOf('google', { smart: opus }, false, ['google'])
+    assert.equal(rows[0].elsewhere, undefined)
+    assert.deepEqual(rows[0].select, { kind: 'auto' })
+    assert.equal(rows[0].model?.model.id, google.smart.model.id)
+    // A Google model that left the listing: Auto, not the gone id.
+    const gone = rolesOf('google', { medium: { provider: 'google', id: 'gemini-0-gone' } })
+    assert.deepEqual(gone[1].select, { kind: 'auto' })
+    assert.equal(gone[1].model?.model.id, google.medium.model.id)
+    // Another provider's choice under an id this provider has: not this provider's model chosen.
+    const same = rolesOf('google', { smart: { provider: 'anthropic', id: google.smart.model.id } })
+    assert.equal(same[0].model?.model.id, google.smart.model.id)
+    assert.deepEqual(same[0].select, { kind: 'auto' })
+  })
+  test('"Automatic" is the role without a choice: the select follows the roles as resolved', () => {
+    const chosen = rolesOf('google', { medium: { provider: 'google', id: 'gemini-2.5-flash' } })
+    assert.deepEqual(chosen[1].select, { kind: 'model', id: 'gemini-2.5-flash' })
+    const cleared = rolesOf('google', {})
+    assert.deepEqual(cleared[1].select, { kind: 'auto' })
+    assert.equal(cleared[1].model?.model.id, 'gemini-3.8-flash')
   })
 })
 

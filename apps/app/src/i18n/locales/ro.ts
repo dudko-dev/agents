@@ -52,9 +52,13 @@ const ro: Catalog = {
   'err.run':
     'Răspunsul nu a putut fi terminat. Încercați din nou; dacă se repetă, verificați furnizorul și modelele lui în setări.',
   'tiers.title': 'Modele',
+  'tiers.providerTitle': 'Modelele {provider}',
   'tiers.lead': 'Alese pentru dumneavoastră din oferta {provider}. Le puteți schimba pe oricare.',
   'tiers.leadAll':
     'Alese pentru dumneavoastră din oferta furnizorilor dumneavoastră. Pentru fiecare rol puteți alege orice model al oricăruia dintre ei.',
+  'tiers.providerLead':
+    'Modelul pe care {provider} îl dă fiecărui rol. Alegeți unul dintre modelele sale pentru a-l folosi în acest rol.',
+  'tiers.allRoles': 'Roluri de la toți furnizorii',
   'tiers.smart': 'Inteligent',
   'tiers.smartHint': 'Planifică munca și scrie răspunsul.',
   'tiers.medium': 'Echilibrat',
@@ -68,7 +72,10 @@ const ro: Catalog = {
   'tiers.fallback':
     'Modelul ales de dumneavoastră, {model} ({provider}), nu este disponibil acum, așa că pentru acest rol se folosește „Automat”.',
   'tiers.inUse': 'În uz',
+  'tiers.inUseHere': 'În uz',
+  'tiers.inUseElsewhere': 'În uz: {model} · {provider}',
   'tiers.auto': 'Automat',
+  'tiers.chooseHere': 'Alegeți un model…',
   'tiers.window': 'context: {tokens} tokenuri',
   'tiers.count': {
     one: '{count} model potrivit',

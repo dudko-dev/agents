@@ -54,9 +54,13 @@ const de: Catalog = {
   'err.run':
     'Die Antwort konnte nicht fertiggestellt werden. Versuchen Sie es erneut; passiert es wieder, prüfen Sie den Anbieter und seine Modelle in den Einstellungen.',
   'tiers.title': 'Modelle',
+  'tiers.providerTitle': 'Modelle von {provider}',
   'tiers.lead': 'Für Sie aus dem Angebot von {provider} ausgewählt. Jedes lässt sich ändern.',
   'tiers.leadAll':
     'Für Sie aus dem Angebot Ihrer Anbieter ausgewählt. Jede Rolle kann jedes Modell jedes Anbieters übernehmen.',
+  'tiers.providerLead':
+    'Das Modell, das {provider} jeder Rolle gibt. Wählen Sie eines seiner Modelle, um es für diese Rolle zu verwenden.',
+  'tiers.allRoles': 'Rollen über alle Anbieter',
   'tiers.smart': 'Klug',
   'tiers.smartHint': 'Plant die Arbeit und schreibt die Antwort.',
   'tiers.medium': 'Ausgewogen',
@@ -70,7 +74,10 @@ const de: Catalog = {
   'tiers.fallback':
     'Ihre Wahl, {model} ({provider}), ist gerade nicht verfügbar, daher gilt für diese Rolle „Auto“.',
   'tiers.inUse': 'In Verwendung',
+  'tiers.inUseHere': 'In Verwendung',
+  'tiers.inUseElsewhere': 'In Verwendung: {model} · {provider}',
   'tiers.auto': 'Automatisch',
+  'tiers.chooseHere': 'Modell wählen…',
   'tiers.window': '{tokens} Token Kontext',
   'tiers.count': { one: '{count} passendes Modell', other: '{count} passende Modelle' },
   'tiers.reused':

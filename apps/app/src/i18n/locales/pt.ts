@@ -52,9 +52,13 @@ const pt: Catalog = {
   'err.run':
     'Não foi possível concluir a resposta. Tente novamente; se voltar a acontecer, verifique o fornecedor e os seus modelos nas definições.',
   'tiers.title': 'Modelos',
+  'tiers.providerTitle': 'Modelos de {provider}',
   'tiers.lead': 'Escolhidos para si a partir da oferta de {provider}. Pode mudar qualquer um.',
   'tiers.leadAll':
     'Escolhidos para si a partir da oferta dos seus fornecedores. Cada papel pode ser de qualquer modelo de qualquer um deles.',
+  'tiers.providerLead':
+    'O modelo que {provider} dá a cada papel. Escolha um dos seus modelos para o usar nesse papel.',
+  'tiers.allRoles': 'Papéis entre todos os fornecedores',
   'tiers.smart': 'Inteligente',
   'tiers.smartHint': 'Planeia o trabalho e escreve a resposta.',
   'tiers.medium': 'Equilibrado',
@@ -68,7 +72,10 @@ const pt: Catalog = {
   'tiers.fallback':
     'A sua escolha, {model} ({provider}), não está disponível agora, por isso este papel usa «Automático».',
   'tiers.inUse': 'Em uso',
+  'tiers.inUseHere': 'Em uso',
+  'tiers.inUseElsewhere': 'Em uso: {model} · {provider}',
   'tiers.auto': 'Automático',
+  'tiers.chooseHere': 'Escolha um modelo…',
   'tiers.window': '{tokens} tokens de contexto',
   'tiers.count': {
     one: '{count} modelo adequado',
