@@ -504,21 +504,9 @@ test('the workspace, the skills and the MCP list follow in the other tab; a serv
   await expect(b.getByText('No files yet.')).toBeVisible()
   await expect(b.getByRole('button', { name: 'Download all (.zip)' })).toHaveCount(0)
 
-  // A skill added in A is in B's Settings.
-  await openSettings(b, 'Skills')
-  await openSettings(a, 'Skills')
-  await a.getByTestId('skill-file').setInputFiles({
-    name: 'house-style.md',
-    mimeType: 'text/markdown',
-    buffer: Buffer.from('# House style\n\nWrite short sentences.\n'),
-  })
-  await a.getByRole('button', { name: 'Add', exact: true }).click()
-  await expect(b.locator('[data-skill="house-style"]')).toBeVisible()
-
-  // A server added in A (its header to the vault): B lists it and connects it with the header
-  // it reads from the vault itself.
-  await b.getByRole('tab', { name: 'MCP servers' }).click()
-  await a.getByRole('tab', { name: 'MCP servers' }).click()
+  // A server added in A (its header to the vault), while B stays in the chat: B loads the
+  // connector for it and connects, with the header it reads from the vault itself.
+  await openSettings(a, 'MCP servers')
   await a.getByRole('button', { name: 'Add a server' }).click()
   const form = a.getByTestId('mcp-form')
   await form.getByLabel('Address').fill(mcp.url)
@@ -528,13 +516,28 @@ test('the workspace, the skills and the MCP list follow in the other tab; a serv
   await form.getByLabel('Value').fill(`Bearer ${HEADER}`)
   await form.getByRole('button', { name: 'Connect' }).click()
   await expect(a.locator('[data-mcp="vault"]').getByRole('status')).toHaveText('Connected')
+  // One connection each: A's, and B's - B never left the chat.
+  await expect.poll(() => mcp.requests.filter((r) => r.method === 'initialize').length).toBe(2)
+  await openSettings(b, 'MCP servers')
   await expect(b.locator('[data-mcp="vault"]').getByRole('status')).toHaveText('Connected')
+
+  // A skill added in A is in B's Settings.
+  await b.getByRole('tab', { name: 'Skills' }).click()
+  await a.getByRole('tab', { name: 'Skills' }).click()
+  await a.getByTestId('skill-file').setInputFiles({
+    name: 'house-style.md',
+    mimeType: 'text/markdown',
+    buffer: Buffer.from('# House style\n\nWrite short sentences.\n'),
+  })
+  await a.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(b.locator('[data-skill="house-style"]')).toBeVisible()
   await backToChat(b)
   await send(b, 'use the tools')
   await expect(answers(b).last()).toHaveText('Answer: use the tools')
   expect(toolsOf(gemB.calls)).toContain('vault__echo')
 
   // Removed in A: closed in B, its tools gone from B's next run.
+  await a.getByRole('tab', { name: 'MCP servers' }).click()
   a.once('dialog', (d) => void d.accept())
   await a.locator('[data-mcp="vault"]').getByRole('button', { name: 'Remove' }).click()
   await expect(a.locator('[data-mcp="vault"]')).toHaveCount(0)

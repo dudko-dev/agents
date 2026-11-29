@@ -12,6 +12,8 @@ export interface LocalMcpServer {
   origin: string
   /** Tool calls the server received. */
   calls: { name: string; args: unknown }[]
+  /** Every JSON-RPC request and notification it received, in order (its method). */
+  requests: { method: string }[]
   /** Bearer tokens the server accepts (with `requireAuth`). */
   validTokens: Set<string>
   close: () => Promise<void>
