@@ -172,6 +172,10 @@ checks, the cursor, the HTTP API - is `swarm-shared` (`examples/swarm-shared`, i
   `attempt` is then off by one). A paused worker with free activity slots keeps its long polls
   open: Temporal hands it the retries, each one lost to the heartbeat timeout - the zombie test's
   paused worker has ONE slot (`WORKER_MAX_CONCURRENT_TURNS=1`) so it cannot be handed any.
+  Events are batched (a write every 25 ms) and best effort: a killed worker's unwritten batch is
+  gone. A test that asserts the killed attempt is on the stream first waits for one of that
+  attempt's events to be in `swarm_events` (the crash and pipeline-crash tests); a slow writer
+  (`flushMs` 3000) is the check that the wait is there.
   A turn that did not end as expected says why: `assertTurnEnded` / `explainSession`
   (`helpers/diagnostics.ts`: the `turn.ended` payload, the run rows, the error events, the
   activity's attempts from Temporal - `watchActivities` keeps who each attempt was handed to,

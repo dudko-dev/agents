@@ -399,9 +399,10 @@ its own.
   inside the folder, `parseRecords` + `checkServerUrl` + `serverNameOf`, `workspacePath`
   exactly; every file unpacked once and checked; `checkKeys` after decryption), `restore`
   (`restoreBackup` into a `RestoreTarget`: chats merged by id - the later `updatedAt` stays, the
-  memory rebuilt from the transcript -, files `place`d, skills replaced only when asked, a
-  server already listed (its URL) kept, a connected provider's key kept; all or nothing per part,
-  a failed write undone), `app-io` (the app's stores as source and target: credentials through
+  memory rebuilt from the transcript - its answers without the core's `[done: …]` record of what
+  each turn did, so the turns after a restore start from what was said -, files `place`d, skills
+  replaced only when asked, a server already listed (its URL) kept, a connected provider's key
+  kept; all or nothing per part, a failed write undone), `app-io` (the app's stores as source and target: credentials through
   `saveCredential`, header values to the vault by `mcpHeadersRef` - never Web Storage, React
   state or a log; `last-backup` in `localStorage`, a time only). OAuth sign-ins are NOT backed up
   (a refresh token of a third party in a travelling file; signing in again is one click). UI:

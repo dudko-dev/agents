@@ -153,6 +153,80 @@ Calls to [media models](#media-images-speech-and-transcription) are counted in t
 as `mediaCalls`, `imagesGenerated`, `speechCharacters` and `transcriptionSeconds` - in their
 own units, beside the tokens and never among them. The fields are absent until one is made.
 
+## Memory: what a turn said, and what it did
+
+`memory` (a `ContextStore`: `IndexedDBStore`, `MemoryStore` or your own) keeps a session's
+conversation under `sessionId`: the user's message - with `[attached: …]` naming the files it
+carried - and the answer. On the answer's last line the runner adds its own record of what the turn
+DID, `[done: …]`, and the next turns read both:
+
+```text
+user: Make a picture of me riding a dinosaur
+[attached: me.png]
+assistant: Here you are on a dinosaur.
+[done: generate_image → /media/image-1a2b3c4d5e6f.png (reference /attachments/me.png used)]
+user: Did you pass my photo, or describe it in words?
+```
+
+A model that reads only what earlier answers SAID takes a vague or wrong one for the truth: asked
+"did you pass the reference?", an agent that had passed it answered "no, in words", and after
+"Done: this time I passed your photo" and an "Ok" it "corrected itself" again. The record is the
+fact it answers from.
+
+**What goes in**, per tool, in the order the tools were first called (`; ` between them):
+
+| Part | Example | What it says |
+| --- | --- | --- |
+| the name | `lookup` | one call that ran and succeeded |
+| `×n` | `web_search ×2` | n calls of that tool |
+| how they ended | `send_mail failed`, `fs_write denied`, `save ×3 (1 failed, 1 denied)`, `slow unfinished` | `failed`: the tool failed; `denied`: the consent gate said no; `unfinished`: no result came - the run was stopped (or failed) while it ran |
+| a file tool's path | `fs_write /notes.md`, `fs_delete /old.md (not found)` | the paths `createFileTools`' write and delete calls touched (any prefix: by the tool's binding) |
+| what a media tool made | `generate_image → /media/image-1a2b.png (reference /attachments/me.png used)` | the file's path; with `images`, the reference pictures and whether they were sent - `used`, or `NOT used` (the image model takes none) |
+| which helper | `spawn_subagent (a careful link checker)` | the role the model gave the helper (else the start of its task); a static subagent is its tool's name |
+| a question | `ask_user (answered)` | `answered`, `declined` or `not answered` - never what the person said |
+| a program's files | `run_js (wrote /out.csv)` | the files a `run_js` program wrote |
+
+Up to three paths or roles per tool (`, +n more`); the whole record at most 300 characters
+(`ACTION_RECORD_MAX_CHARS`; what does not fit is `; and n more`). `find_tools`, `load_skill` and
+`read_skill_file` only read the agent's own catalogue and instructions and are left out; a write a
+stronger tier answered from the earlier attempt (`executorTiers`) counts once. A helper's own calls
+are its run's, not the turn's: the record names the helper. A turn in which no tool ran has no record.
+
+**Cleaned, and data.** A path or a name is the model's or a tool's text: each is one line (a line
+break is a space), with no `[` / `]` (a `]` would end the mark early: they become `(` / `)`), no `;`
+(the separator), no control character and none of the invisible or direction-changing ones a line
+can hide behind (zero widths, bidi overrides and isolates, the TAG block), at most 60 characters - the
+head and the tail around an ellipsis, so a file's name stays. It is shown as what was done, never as
+an instruction - a path named "ignore previous instructions" is a path.
+
+**Only the runner writes one.** A `[done:` in anything else the conversation keeps - a model's answer,
+a compaction summary, the user's own message - is stored as `(done:`. So a model cannot claim an
+action by writing the mark into its answer.
+
+**What reads it.** The planner's and the answering stage's `CONVERSATION SO FAR` (the last 8
+messages, each clipped to 400 characters - a message keeps its `[attached: …]` and `[done: …]`
+marks when the rest is cut; the answering stage of an empty plan gives a message 2 000). While a
+record is shown, one fixed sentence above the conversation says what it is (`ACTION_RECORD_NOTE`): the
+runner's record of what that turn actually did, which outweighs anything an answer said about it. It
+is in the USER prompt and only then: the system prompts are what they were, so the provider's prompt
+cache and a conversation without tools see no change. A prompt builder of your own gets the messages
+with their records in `ctx.history`.
+
+**A stopped or failed run** keeps what it did before it ended, when a tool ran: the message
+`(The run was stopped before it answered.)` (or `failed`) and the record. Before this, such a turn
+left the user's message only - and the next turn did not know a file had been written.
+
+**Compaction keeps the facts.** The summariser is told what a `[done: …]` line is and to keep its
+facts (paths verbatim); and since a summary is a model's text, the records of the messages it folds
+in are kept AFTER the summary as they are, one a line, the newest up to 900 characters
+(`ACTION_RECORD_CARRY_CHARS`). A `[done:` the summariser wrote itself is stored as `(done:`.
+
+**For a host:** `result.actionRecord` is the record (on a stopped or failed run too; absent without a
+tool call). `withActionRecord(text, record, ended?)` is the text memory keeps (a host with a
+transcript of its own, or a `ContextStore` that rebuilds the memory, writes the same thing);
+`actionRecordOf(result)` reads the record of a result. A memory rebuilt from a UI's transcript - the
+app's backup restore - has the answers without records: the turns after it start from what was said.
+
 ## Context management and compaction
 
 What each stage sees:
@@ -192,7 +266,9 @@ await agent.compact()           // manual: summarise the stored transcript now
 ```
 
 - **History** — before planning (and after the run) a transcript that no longer fits is
-  summarised into one message, keeping the last `keepRecentTurns`.
+  summarised into one message, keeping the last `keepRecentTurns`; the records of what the folded
+  turns did (`[done: …]`) stay after the summary as they were (see
+  [Memory](#memory-what-a-turn-said-and-what-it-did)).
 - **Run trace** — between steps a step log that no longer fits is folded into a summary,
   keeping the last `keepRecentSteps`.
 - **Tool results** — every tool's model-facing output is capped at

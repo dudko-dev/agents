@@ -1187,6 +1187,12 @@ export interface IAgentRunResult {
   // to show the model (they arrived while the answer was being written). Send them as the
   // next run. A run that throws (abort, failure) cannot return it - read control.pending().
   undelivered?: string[]
+  // The runner's record of what the run DID - `[done: ...]`: each tool it called and how the calls
+  // ended, the media made (and whether generate_image's reference pictures were used), the helpers,
+  // whether a question was answered. Absent when no tool ran. Keep it with the answer in the
+  // history you pass to the next run: `withActionRecord(result.text, result.actionRecord)`. A run
+  // that throws (a stop, a failure) carries it on the error: `actionRecordOf(err)`.
+  actionRecord?: string
   // Set when the run PARKED instead of finishing (persistence.journal): `text` is '' and the
   // run waits for `parked.items`. Resume it with `resumeFromRunId` and `answers`.
   parked?: IParkedRun
