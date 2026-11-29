@@ -393,9 +393,17 @@ needs the `@dudko.dev/agent-web` release after 0.0.43 - on an older core these p
   reads the stored record and writes the merged one in ONE IndexedDB transaction
   (`saveChat` / `ChatHistoryStore.putMerged`); when another tab saved the chat after this one read
   it, that record stays and this tab's own new messages go after it (`mergeChatRecord`) - told
-  apart by identity, not by a count, so a reset or a trim here drops nothing there. A turn this tab
-  only followed from the other tab is never saved from here (it is marked `remote: true` on its
-  `ChatMessage`s and that tab saves its own, unclipped).
+  apart by identity, not by a count, so a reset or a trim here drops nothing there - each one
+  BEFORE a stored turn that began after its own. That is the tab that saves late: a phone froze it
+  once its run had given the session back but before its save, and the other tab ran the next turn
+  and saved first; by when each turn began (`ChatMessage.startedAt`, the hook's clock at the run's
+  `run.start` - one run of a conversation goes at a time, so the turn that began first is the
+  earlier one) its turn keeps its place, and a reload shows them in the order they ran. A stored
+  message without a time (a chat saved before it existed, a turn that failed before its run began)
+  is never passed, nor one of the same time; nothing is dropped, doubled or moved among the stored
+  ones. A turn this tab only followed from the other tab is never saved from here (it is marked
+  `remote: true` on its `ChatMessage`s and that tab saves its own, unclipped); a turn of this tab's
+  own is saved even when such a run reached this tab before its save began (a frozen tab, waking).
 - **What another tab changed appears without a reload:** a key stored or removed
   (`useCredentials().version` changes - re-query `hasKey`), a file written or deleted
   (`useVirtualFiles` re-reads its listing), a chat saved, deleted or cleared (`useChatHistory`
@@ -1557,7 +1565,7 @@ tokens inside an element with class `awr-theme`.
 | --- | --- |
 | `useAgent` | the agent, its UI state, `run(goal, { images, files, attachments, label })`, `send` / `stopSubagent` (steer a running agent), `forgetSkill` (the notebook), consent, the model's questions (`pendingQuestions`, `answerQuestion`), `compact`, `sessionId`, `loadChat` |
 | `useChatHistory` | saved chats over a `ChatHistoryStore` (follows the other tabs' saves; [several tabs](#several-tabs)); `labels: { voiceMessage }` - the title of a chat begun by attachments only (`chatTitle`, `attachmentsText`) |
-| `mergeChatRecord(view, stored, base)` | what `useChatHistory` saves when another tab saved the chat since this tab read it: the stored record, then this tab's own new messages - those not in `base.known`, by identity (pure; `base: ChatBase` = `{ known: Set<ChatMessage>, updatedAt }`) |
+| `mergeChatRecord(view, stored, base)` | what `useChatHistory` saves when another tab saved the chat since this tab read it: the stored record, with this tab's own new messages - those not in `base.known`, by identity - after it, each one before a stored turn that began later (`ChatMessage.startedAt`; a stored message without a time is never passed) (pure; `base: ChatBase` = `{ known: Set<ChatMessage>, updatedAt }`) |
 | `saveChat(store, view, base)` | the save `useChatHistory` does: `mergeChatRecord` inside one readwrite transaction (`ChatHistoryStore.putMerged(id, merge)`) |
 | `unchangedSince(messages, base)` | the transcript is the very messages read or written - nothing to save |
 | `lessonsOf` | the agent's own skills (`agent.listLearnedSkills()`) as `LessonView[]` - what the hook seeds the notebook with |

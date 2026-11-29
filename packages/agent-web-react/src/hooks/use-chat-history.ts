@@ -69,12 +69,47 @@ const renumber = (own: ChatMessage[], after: ChatMessage[]): ChatMessage[] => {
   return own.map((m) => ({ ...m, id: `msg-${(next += 1)}` }))
 }
 
+/** When a message's turn began, if it says (a finite number: a record from elsewhere may not). */
+const turnAt = (m: ChatMessage): number | undefined =>
+  typeof m.startedAt === 'number' && Number.isFinite(m.startedAt) ? m.startedAt : undefined
+
+/**
+ * The stored messages with this tab's own new ones (in their order) among them, each where its
+ * turn belongs: after every stored message, except a stored turn that began LATER - another tab's,
+ * run once this tab's had given the session back and saved first (this tab was frozen before its
+ * save) - which it goes before. Only what the times tell: a stored message without one is never
+ * passed (a chat saved before turns had times merges as it always did: this tab's own after it),
+ * nor is one of the same time, and an own message without one goes after all that is stored. It
+ * only inserts: nothing is dropped, doubled or moved among the stored ones.
+ */
+const placeByTurn = (stored: ChatMessage[], own: ChatMessage[]): ChatMessage[] => {
+  // The stored messages that may be passed: those after the last one without a time.
+  let i = stored.length
+  while (i > 0 && turnAt(stored[i - 1]) !== undefined) i -= 1
+  const out = stored.slice(0, i)
+  for (const m of own) {
+    const at = turnAt(m)
+    // Every stored message up to the first whose turn began after this one's (all of them when
+    // this one has no time). Past the last untimed one, each stored message has a time.
+    while (i < stored.length && (at === undefined || turnAt(stored[i])! <= at)) {
+      out.push(stored[i])
+      i += 1
+    }
+    out.push(m)
+  }
+  return [...out, ...stored.slice(i)]
+}
+
 /** What this tab last read or wrote of a chat: the very message objects, and when. */
 export interface ChatBase {
   /** The messages as read or written (by identity: an edit, a reset or a trim is not "known"). */
   known: ReadonlySet<ChatMessage>
   updatedAt: number
 }
+
+/** This tab's view holds a message of its own (not another tab's, relayed) it never read or wrote. */
+const ownUnsaved = (messages: ChatMessage[], base: ChatBase | undefined): boolean =>
+  messages.some((m) => !m.remote && !base?.known.has(m))
 
 /** This tab's view says nothing new (every message is one it read or wrote). */
 export const unchangedSince = (messages: ChatMessage[], base: ChatBase | undefined): boolean =>
@@ -87,7 +122,9 @@ export const unchangedSince = (messages: ChatMessage[], base: ChatBase | undefin
  * from here - that tab saves its own, unclipped copy. When another tab saved the chat after this
  * tab last read or wrote it (or saved a chat this tab never read), THAT record is the truth for
  * everything that is not this tab's own: this tab's own new messages - by identity, not by count,
- * so a reset or a trim here drops nothing there - go after it.
+ * so a reset or a trim here drops nothing there - go after it, each before a stored turn that
+ * began after its own (`ChatMessage.startedAt`: this tab saved its turn late, after another tab
+ * ran the next one and saved first). Without times, after it all.
  */
 export const mergeChatRecord = (
   view: ChatRecord,
@@ -101,7 +138,7 @@ export const mergeChatRecord = (
     return { record: { ...view, messages: local }, merged: false }
   }
   const own = local.filter((m) => !base?.known.has(m))
-  const messages = [...stored.messages, ...renumber(own, stored.messages)]
+  const messages = placeByTurn(stored.messages, renumber(own, stored.messages))
   return {
     record: {
       ...view,
@@ -146,6 +183,8 @@ export const saveChat = async (
  * Several tabs: the list follows what other tabs of the site save (the store's `chats`
  * notices), the open chat is read again when another tab saved it and nothing runs here, and a
  * run followed from another tab (`agent.remote`) is never saved from here - its own tab saves it.
+ * A turn of this tab's is saved even when such a run reached it before the save began (a tab the
+ * browser froze, waking), and keeps its place among the other tab's turns (`mergeChatRecord`).
  */
 export const useChatHistory = (
   agent: UseAgentReturn,
@@ -258,11 +297,14 @@ export const useChatHistory = (
       void select(sessionId)
       return
     }
-    // A run of another tab's is saved by that tab: what this one shows of it is a copy.
-    if (remote || messages.length === 0) return
+    if (messages.length === 0) return
     const base = baseRef.current?.id === sessionId ? baseRef.current : undefined
     // The same transcript (the very objects read or written): nothing new.
     if (unchangedSince(messages, base)) return
+    // A run of another tab's is saved by that tab: what this one shows of it is a copy. A turn of
+    // this tab's own that is not saved yet is saved all the same: this tab ran it and heard that
+    // tab's run before its save began (a tab the browser froze, waking to what was posted).
+    if (remote && !ownUnsaved(messages, base)) return
     const now = Date.now()
     const createdAt = createdRef.current.get(sessionId) ?? now
     createdRef.current.set(sessionId, createdAt)

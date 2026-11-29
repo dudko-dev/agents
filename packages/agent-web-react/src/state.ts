@@ -908,6 +908,8 @@ const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): 
       const base = resetRun(ctx.remote ? state : withoutSubmitted(state))
       const userId = `msg-${base.seq}`
       const assistantId = `msg-${base.seq + 1}`
+      // When the turn began: what places it among another tab's turns when both save the chat.
+      const began = ctx.at !== undefined ? { startedAt: ctx.at } : {}
       return {
         ...base,
         // Another tab's run keeps the view of it; a run of this tab's ends it (and any wait).
@@ -925,6 +927,7 @@ const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): 
             content: event.goal,
             pending: false,
             ...(ctx.remote ? { remote: true as const } : {}),
+            ...began,
             ...(ctx.attachments?.length ? { attachments: ctx.attachments } : {}),
           },
           {
@@ -933,6 +936,7 @@ const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): 
             content: '',
             pending: true,
             ...(ctx.remote ? { remote: true as const } : {}),
+            ...began,
           },
         ],
         seq: base.seq + 2,

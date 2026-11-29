@@ -174,15 +174,41 @@ export const writesOf = (page: Page): Promise<number> =>
  * but DROPS a channel message that arrives meanwhile (measured: never handled, even after the
  * resume). So the page holds what its channels receive (an init script for the context - the same
  * model as the core's `tests/session-send.test.ts`); its run is held at its model anyway.
+ * A run that ENDS while its page is frozen gives the session back - the browser frees the lock when
+ * the run lets go of it - and the rest of that page's own work waits too: the lock manager's answer
+ * that the lock was given back (a session lock's `request` settling) is held, so `run()` resolves,
+ * and the chat is saved, only once the page wakes. That is a tab frozen after the core's
+ * `track.end` and before its save. On waking, that work and what other tabs posted meanwhile come
+ * in an order the browser picks: `wake` hands everything over in the order it arrived (the page's
+ * own work runs once the messages were handled), `wakeOwnWork` the page's own work alone first.
  */
 export const freezable = (context: BrowserContext) =>
   context.addInitScript(() => {
+    type Held = { own: boolean; handle: () => void }
     const w = window as unknown as {
       __frozen?: boolean
-      __held: (() => void)[]
-      __wake: () => number
+      __held: Held[]
+      __wake: (ownOnly?: boolean) => number
     }
     w.__held = []
+    const later = (handle: () => void) => {
+      if (w.__frozen) w.__held.push({ own: true, handle })
+      else handle()
+    }
+    const request = LockManager.prototype.request as (
+      this: LockManager,
+      ...args: unknown[]
+    ) => Promise<unknown>
+    LockManager.prototype.request = function (this: LockManager, ...args: unknown[]) {
+      const answer = request.apply(this, args)
+      if (!String(args[0]).startsWith('@dudko.dev/agent-web/session:')) return answer
+      return new Promise<unknown>((resolve, reject) => {
+        answer.then(
+          (value) => later(() => resolve(value)),
+          (err: unknown) => later(() => reject(err)),
+        )
+      })
+    } as LockManager['request']
     const own = Object.getOwnPropertyDescriptor(BroadcastChannel.prototype, 'onmessage')!
     Object.defineProperty(BroadcastChannel.prototype, 'onmessage', {
       configurable: true,
@@ -194,21 +220,27 @@ export const freezable = (context: BrowserContext) =>
           this,
           typeof fn === 'function'
             ? function (this: BroadcastChannel, event: MessageEvent) {
-                if (w.__frozen) w.__held.push(() => fn.call(this, event))
+                if (w.__frozen) w.__held.push({ own: false, handle: () => fn.call(this, event) })
                 else fn.call(this, event)
               }
             : fn,
         )
       },
     })
-    w.__wake = () => {
-      w.__frozen = false
-      const held = w.__held.splice(0)
-      for (const handle of held) handle()
-      return held.length
+    w.__wake = (ownOnly = false) => {
+      const all = w.__held.splice(0)
+      const now = ownOnly ? all.filter((h) => h.own) : all
+      if (ownOnly) w.__held.push(...all.filter((h) => !h.own))
+      else w.__frozen = false
+      for (const h of now) h.handle()
+      return now.length
     }
   })
-type FrozenWindow = { __frozen?: boolean; __held: unknown[]; __wake: () => number }
+type FrozenWindow = {
+  __frozen?: boolean
+  __held: unknown[]
+  __wake: (ownOnly?: boolean) => number
+}
 /** Freeze the page (`freezable` installed on its context before it opened). */
 export const freeze = (page: Page) =>
   page.evaluate(() => {
@@ -217,6 +249,13 @@ export const freeze = (page: Page) =>
 /** What the frozen page has waiting for it. */
 export const heldIn = (page: Page) =>
   page.evaluate(() => (window as unknown as FrozenWindow).__held.length)
-/** Wake it: what waited is handled, in order; resolves with how many messages that was. */
+/** Wake it: what waited is handled, in order; resolves with how many held pieces that was. */
 export const wake = (page: Page) =>
   page.evaluate(() => (window as unknown as FrozenWindow).__wake())
+/**
+ * Let the page's own held work go on (a run that ended while it was frozen resolves, and what
+ * follows - its save); what other tabs posted still waits, and the page stays frozen. Resolves
+ * with how many held pieces of its own that was.
+ */
+export const wakeOwnWork = (page: Page) =>
+  page.evaluate(() => (window as unknown as FrozenWindow).__wake(true))
