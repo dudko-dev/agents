@@ -362,8 +362,16 @@ needs the `@dudko.dev/agent-web` release after 0.0.43 - on an older core these p
   `running` (only over `ready` / `idle`: a tab still building its agent, or in error, keeps saying
   so - `agentStatusOf(state)`), so the composer behaves as during any run: what you type is said to
   THAT run (`sendRemote`; the other tab shows it queued, marked "from another tab", and it reaches
-  the model at its next boundary), Stop stops it (`stopRemote()`), the chat list is locked. A text
-  the other tab refuses or never answers comes back as `undelivered`, to send again or drop. The
+  the model at its next boundary), Stop stops it (`stopRemote()`), the chat list is locked. Until
+  the other tab answers, the text shows here as queued - "waiting for the other tab to pick it up"
+  (`queuedForOtherTab`; its entry in `queued` carries `sentTo: 'another-tab'`) - with no time limit:
+  a phone freezes every tab out of sight, and the other tab takes the message when it wakes (a
+  timeout offered as "Not delivered" once handed one message to two runs). When it takes it, that
+  run's own entry ("from another tab") takes this one's place - matched by its text, the oldest
+  waiting one first, since the run there numbers its messages itself; shown once, not twice. A text
+  the other tab refuses, or whose run ends without taking it (or whose tab closes), comes back as
+  `undelivered`, to send again or drop. Switching to another conversation meanwhile offers nothing
+  (the other tab may still take it). The
   other tab's MCP apps are not opened here (a frame would run that app a second time); its
   elicitation requests show marked `remote` and are answered there, and so do the model's
   questions (`questions[i].remote`): the card shows the question and its options without buttons
@@ -400,6 +408,7 @@ const agent = useAgent({ model, memory: new IndexedDBStore(), credentials })
 agent.remote // { running: true, runId } - the conversation's run in another tab
 agent.isRunning // true meanwhile
 agent.sendRemote('only the first chapter') // goes to that run (false: nothing to send it to)
+agent.queued // [{ id, text, sentTo: 'another-tab' }] - until that tab answers (no time limit)
 agent.stopRemote() // stops it
 agent.send('...') // false - send / stop only ever touch THIS tab's run
 agent.sessionBusy // { heldBy: 'another-tab', goal } - this tab's run waits for it
@@ -412,7 +421,8 @@ model being unloaded - can call `stop()` safely. Reaching the other tab's run is
 tab (and no run of this tab's waits): its send, Stop button and `/stop`. A run started with
 `sessionRelay: false` in the core cannot be followed; with `sessionRelay: { control: false }` it can
 be followed but not stopped or written to from another tab (`sendRemote` then comes back as
-`undelivered`).
+`undelivered`). The reducer's actions for it, for a host with a UI of its own: `remote-send` (`id`,
+`text`) and `remote-answer` (`id`, `text`, `answer: 'taken' | 'refused' | 'unknown'`).
 
 | Prop / option | |
 | --- | --- |
@@ -433,6 +443,7 @@ again once another tab deleted everything stops its own saves (`useChatHistory({
 or reloads, as it would on that tab's notice.
 
 Labels: `remoteRunning`, `remoteWaitingConsent`, `remoteGone`, `sessionBusy`, `queuedForSession`,
+`queuedForOtherTab` (what this tab sent to the run in another tab, until that tab answers),
 `fromAnotherTab` (the mark on a queued message, and on the note where it arrived, written from another
 tab - `origin: 'another-tab'` on `QueuedMessageView` / `UserNoteView`).
 
@@ -1606,7 +1617,8 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
   `stopSubagent`, `subagentStopped`.
 - **Other tabs:** `remoteRunning`, `remoteWaitingConsent`, `remoteGone`, `sessionBusy` *(fn: heldBy
   `'another-tab'` / `'this-tab'`)*, `queuedForSession` *(fn: heldBy; what was sent, queued while this
-  tab's run waits for the session)*, `fromAnotherTab`.
+  tab's run waits for the session)*, `queuedForOtherTab` (what was sent to another tab's run, until
+  that tab answers), `fromAnotherTab`.
 - **Files and saved chats:** `filesEmpty`, `upload`, `download`, `delete`, `preview`, `bytes` *(fn: n)*,
   `historyEmpty`, `deleteChat`, `messagesCount` *(fn: n)*.
 - **Subagent tree:** `subagentHelper`, `subagentStatus` *(map by `running` / `done` / `error` /

@@ -4,6 +4,7 @@ import {
   IndexedDBStore,
   createFileTools,
   createSubagentTool,
+  fitReferenceInWorker,
   type BrowserAgentConfig,
   type AgentToolSet,
   type MediaImageModel,
@@ -62,6 +63,17 @@ export const SANDBOX_LIMITS = {
  * it had voice messages to transcribe.
  */
 export const MAX_IMAGES_PER_RUN = 4
+
+/**
+ * `media.fitReference`: a reference picture over the image provider's bounds is decoded, scaled
+ * (4096 px at most on its longer side) and encoded in a Web Worker of its own - JPEG for a photo,
+ * PNG kept when it fits - so the page never waits on an encode (on the page's thread a 4096 px
+ * JPEG is a ~200 ms long task). The core asks only for a picture within its source bounds (50 MiB,
+ * 200 MP, read from the header: nothing larger is ever decoded) and checks the copy again.
+ */
+export const FIT_REFERENCE = fitReferenceInWorker(
+  () => new Worker(new URL('../fit-reference.worker.ts', import.meta.url), { type: 'module' }),
+)
 
 /** The image model in use: whose it is and which (`models/image.ts` picks it). */
 export interface ImageChoice {
@@ -406,11 +418,18 @@ export const useAppAgent = (options: {
       // Voice messages: with a speech-to-text model the core transcribes attached audio once,
       // before planning (the audio never reaches the language model), and mounts
       // `transcribe_audio` for audio files of the workspace (a write for consent: it asks).
+      // A reference picture over what the image provider takes (a photo of the Files panel is
+      // kept as it was, often 8000 px) goes as a smaller copy made in a Web Worker
+      // (`FIT_REFERENCE`); the file in the workspace stays the original.
       ...(ready?.image || ready?.transcription
         ? {
             media: {
               ...(ready.image
-                ? { imageModel: ready.image, imageInputs: Boolean(image?.references) }
+                ? {
+                    imageModel: ready.image,
+                    imageInputs: Boolean(image?.references),
+                    fitReference: FIT_REFERENCE,
+                  }
                 : {}),
               ...(ready.transcription ? { transcriptionModel: ready.transcription } : {}),
               files,

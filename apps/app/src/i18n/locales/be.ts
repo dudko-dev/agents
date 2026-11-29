@@ -567,6 +567,7 @@ const be: Catalog = {
   'awr.queuedWaiting': 'чакае наступнага кроку асістэнта',
   'awr.queuedForSessionTab': 'чакае, пакуль іншая ўкладка скончыць',
   'awr.queuedForSessionRun': 'чакае, пакуль скончыцца іншы адказ',
+  'awr.queuedForOtherTab': 'чакае, пакуль іншая ўкладка яго прыме',
   'awr.noteRound': 'вы сказалі паміж выклікамі інструментаў',
   'awr.noteStep': 'вы сказалі пасля гэтага кроку',
   'awr.noteFinal': 'вы сказалі перад адказам',

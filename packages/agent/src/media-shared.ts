@@ -35,12 +35,20 @@ export const MEDIA_MAX_ATTACHED_AUDIO = 4
 // Reference pictures (`generate_image`'s `images`) sent with one prompt at most; each at most this
 // size, all of them together at most this much (Gemini takes 20 MB in one request, base64 adds a
 // third), and the longer side at most this many pixels. The bytes cap is checked before a file is
-// decoded. Pictures are not made smaller here (the Node agent has no canvas): a host downscales
-// what its people attach (the React composer does: 1568 px).
+// decoded. Nothing here decodes a picture: one over these bounds is refused, or - when the host
+// gives `media.fitReference` - handed to the host to be made smaller (a copy: the file stays).
 export const MEDIA_MAX_REFERENCE_IMAGES = 4
 export const MEDIA_MAX_REFERENCE_BYTES = 8 * 1024 * 1024
 export const MEDIA_MAX_REFERENCE_TOTAL_BYTES = 12 * 1024 * 1024
 export const MEDIA_MAX_REFERENCE_SIDE = 4096
+// The ORIGINAL a host's fitReference may be handed at most: its bytes (judged before a byte is
+// decoded or read) and its pixels (read from its header, before anything decodes it - a 30000 x
+// 30000 PNG of a few kilobytes is 3.6 GB once decoded). The React composer's bounds for what it
+// downscales. Past them a picture is refused as it would be without the hook.
+export const MEDIA_MAX_REFERENCE_SOURCE_BYTES = 50 * 1024 * 1024
+export const MEDIA_MAX_REFERENCE_SOURCE_PIXELS = 200_000_000
+// One call of the host's fitReference, in ms, when the host does not say.
+export const MEDIA_FIT_TIMEOUT_MS = 30_000
 // Where generated files go: this folder of the workspace (browser), of the run's directory (Node).
 export const MEDIA_FOLDER = 'media'
 
@@ -324,6 +332,300 @@ export const checkReferenceTotal = (total: number): void => {
   }
 }
 
+// ── reference pictures made to fit (media.fitReference) ──────────────────────
+
+// A picture the host is asked to make smaller: its bytes (read from the file, already checked to
+// be a PNG, JPEG or WebP within the source bounds), what they are, its size in pixels as its
+// header says, and the file it is (a path of the workspace / of the run's directory).
+export interface IReferencePicture {
+  bytes: Uint8Array
+  mediaType: string
+  width: number
+  height: number
+  path: string
+}
+
+// What the picture must come within: its longer side, and its bytes (the smaller of
+// MEDIA_MAX_REFERENCE_BYTES and its share of what the pictures of the call may come to together).
+export interface IReferenceBounds {
+  maxSide: number
+  maxBytes: number
+}
+
+export interface IFitReferenceOptions {
+  // Aborted at the time bound (`media.fitTimeoutMs`) and when the run stops: a hook that can stop
+  // its work (a worker it can terminate) should.
+  signal: AbortSignal
+}
+
+// What the hook made: the bytes to send. What they ARE is read from the bytes (`mediaType` is
+// informational and never trusted).
+export interface IFittedReference {
+  bytes: Uint8Array
+  mediaType?: string
+}
+
+// `media.fitReference`: make a copy of a reference picture that is over the bounds small enough to
+// send. Called only for a picture that passed every other check; its answer is checked again by
+// the same guards. `undefined` (or a throw, or no answer within the time bound) = it is refused.
+// It is AWAITED: work that blocks the thread it runs on (a synchronous decode) belongs in a worker,
+// or it holds up everything else - and no time bound can stop it.
+export type MediaFitReference = (
+  picture: IReferencePicture,
+  bounds: IReferenceBounds,
+  options: IFitReferenceOptions,
+) => Promise<IFittedReference | undefined>
+
+export const resolveMediaFitTimeout = (timeoutMs: number | undefined): number => {
+  if (timeoutMs === undefined) {
+    return MEDIA_FIT_TIMEOUT_MS
+  }
+  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0 || timeoutMs > 2_147_483_647) {
+    throw new MediaError('media.fitTimeoutMs must be a positive number of milliseconds')
+  }
+  return timeoutMs
+}
+
+// One file's size, as the file system says it, before a byte of it is decoded or read: what is
+// sent at most - or, when the host makes pictures fit, what an original may be at most.
+export const checkReferenceFileSize = (size: number, what: string, fits: boolean): void => {
+  const cap = fits ? MEDIA_MAX_REFERENCE_SOURCE_BYTES : MEDIA_MAX_REFERENCE_BYTES
+  if (size > cap) {
+    throw new MediaError(
+      fits
+        ? `${what} is ${size} bytes; a picture is made smaller to send only up to ${cap}`
+        : `${what} is ${size} bytes; a reference picture is at most ${cap}`,
+    )
+  }
+}
+
+const megapixels = (pixels: number): string => `${Math.round(pixels / 100_000) / 10} MP`
+
+// The checks an ORIGINAL passes before it may be handed to the host to be made smaller: not
+// empty, within the source bytes, its bytes a PNG, JPEG or WebP, its size in pixels readable (from
+// the header: nothing is decoded) and within the source pixels. Throws MediaError.
+export const acceptReferenceSource = (bytes: Uint8Array, what: string): IAcceptedReference => {
+  if (!(bytes instanceof Uint8Array) || bytes.length === 0) {
+    throw new MediaError(`${what} is empty`)
+  }
+  if (bytes.length > MEDIA_MAX_REFERENCE_SOURCE_BYTES) {
+    throw new MediaError(
+      `${what} is ${mib(bytes.length)}; a picture is made smaller to send only up to ${mib(MEDIA_MAX_REFERENCE_SOURCE_BYTES)} (${MEDIA_MAX_REFERENCE_SOURCE_BYTES} bytes)`,
+    )
+  }
+  const mediaType = sniffMediaType(bytes)
+  const ext = mediaType ? MEDIA_REFERENCE_TYPES[mediaType] : undefined
+  if (!mediaType || !ext) {
+    throw new MediaError(
+      `${what} is not a picture an image model takes as a reference (${Object.keys(MEDIA_REFERENCE_TYPES).join(', ')})` +
+        (mediaType ? `: its bytes are ${mediaType}` : ': its bytes are not a known image format'),
+    )
+  }
+  const size = imageDimensions(bytes)
+  if (!size) {
+    throw new MediaError(`${what}: its size in pixels cannot be read (a damaged or cut-off file)`)
+  }
+  if (size.width * size.height > MEDIA_MAX_REFERENCE_SOURCE_PIXELS) {
+    throw new MediaError(
+      `${what} is ${size.width}x${size.height} px (${megapixels(size.width * size.height)}); a picture is made smaller to send only up to ${megapixels(MEDIA_MAX_REFERENCE_SOURCE_PIXELS)}, and this one is not opened`,
+    )
+  }
+  return { mediaType, ext, ...size }
+}
+
+// Whether a checked picture is over what is sent: its longer side, or `maxBytes`.
+export const referenceOverBounds = (
+  picture: IImageSize,
+  byteLength: number,
+  maxBytes: number = MEDIA_MAX_REFERENCE_BYTES,
+): boolean =>
+  Math.max(picture.width, picture.height) > MEDIA_MAX_REFERENCE_SIDE || byteLength > maxBytes
+
+// A promise that rejects when `signal` aborts (with its reason), and the function that stops it
+// listening.
+const whenAborted = (signal: AbortSignal): { promise: Promise<never>; stop: () => void } => {
+  let stop = (): void => {}
+  const promise = new Promise<never>((_, reject) => {
+    const onAbort = () => reject(signal.reason ?? new Error('aborted'))
+    if (signal.aborted) {
+      onAbort()
+      return
+    }
+    signal.addEventListener('abort', onAbort, { once: true })
+    stop = () => signal.removeEventListener('abort', onAbort)
+  })
+  return { promise, stop }
+}
+
+export interface IReferenceFit {
+  fit: MediaFitReference
+  // The time bound of one call of `fit`, in ms.
+  timeoutMs: number
+  // The run's stop: a stopped run stops the wait (and is not a refusal: its reason is thrown).
+  signal?: AbortSignal
+}
+
+// One picture made to fit by the host: the call under the time bound, then its answer checked by
+// the same guards as any reference picture (PNG / JPEG / WebP by its bytes, the side, the bytes).
+// Returns the bytes to send. Throws MediaError (or the run's stop).
+export const runFitReference = async (
+  o: IReferenceFit,
+  picture: IReferencePicture,
+  maxBytes: number,
+  what: string,
+): Promise<Uint8Array> => {
+  o.signal?.throwIfAborted()
+  // A timer of its own, not AbortSignal.timeout: that one does not keep a Node process alive, and
+  // a hook waiting on nothing else would let the process exit in the middle of a run.
+  const timeout = new AbortController()
+  const timer = setTimeout(() => timeout.abort(), o.timeoutMs)
+  const signal = o.signal ? AbortSignal.any([o.signal, timeout.signal]) : timeout.signal
+  const aborted = whenAborted(signal)
+  const over = `${what} is ${picture.width}x${picture.height} px, ${mib(picture.bytes.length)}`
+  let out: IFittedReference | undefined
+  try {
+    // Raced against the signal: a hook that never answers still ends the wait here.
+    out = await Promise.race([
+      Promise.resolve().then(() =>
+        o.fit(picture, { maxSide: MEDIA_MAX_REFERENCE_SIDE, maxBytes }, { signal }),
+      ),
+      aborted.promise,
+    ])
+  } catch (err) {
+    if (o.signal?.aborted) {
+      throw o.signal.reason ?? err
+    }
+    if (timeout.signal.aborted) {
+      throw new MediaError(
+        `${over}, over what is sent, and it was not made smaller within ${o.timeoutMs} ms`,
+      )
+    }
+    throw new MediaError(`${over}, over what is sent, and making it smaller failed`)
+  } finally {
+    clearTimeout(timer)
+    aborted.stop()
+  }
+  if (out === undefined || out === null || typeof out !== 'object') {
+    throw new MediaError(`${over}, over what is sent, and it could not be made smaller`)
+  }
+  const bytes = (out as IFittedReference).bytes
+  acceptReference(bytes, `${what}, made smaller,`)
+  return bytes
+}
+
+// A reference picture of one call, as the core found it: its path (in the result), the label its
+// refusals use, and how to read its bytes (once, when its turn comes).
+export interface IReferenceSource {
+  path: string
+  what: string
+  read: () => Promise<Uint8Array>
+}
+
+export interface IPreparedReferences {
+  paths: string[]
+  bytes: Uint8Array[]
+  // The paths of the pictures that are sent as a smaller copy (in the order of `paths`).
+  fitted: string[]
+}
+
+// The bytes of a call's reference pictures, each checked by its bytes (sizes were judged before by
+// the caller: `checkReferenceFileSize`). One at a time, in order, so one original at most is held.
+// Without `fit`: a picture over the bounds, or pictures over the total, are refused (as ever).
+// With it: an original within the source bounds that is over the side or its share of the bytes is
+// made to fit; then, while the pictures come to more than the total, the LARGEST one still over its
+// share is made to fit - it gives back the most, so the fewest pictures are re-encoded (each a lossy
+// step) and a small one (a screenshot, a logo) is touched last. Throws MediaError.
+export const prepareReferences = async (
+  sources: IReferenceSource[],
+  fit?: IReferenceFit,
+): Promise<IPreparedReferences> => {
+  const out: IPreparedReferences = { paths: [], bytes: [], fitted: [] }
+  // An equal part of the total for each picture: what one that is made smaller is asked to come
+  // within, so that pictures made smaller cannot together go over the total.
+  const share = Math.min(
+    MEDIA_MAX_REFERENCE_BYTES,
+    Math.floor(MEDIA_MAX_REFERENCE_TOTAL_BYTES / Math.max(1, sources.length)),
+  )
+  const what: string[] = []
+  let total = 0
+  for (const source of sources) {
+    let bytes = await source.read()
+    if (!fit) {
+      acceptReference(bytes, source.what)
+      total += bytes.length
+      checkReferenceTotal(total)
+    } else {
+      const picture = acceptReferenceSource(bytes, source.what)
+      if (referenceOverBounds(picture, bytes.length)) {
+        bytes = await runFitReference(
+          fit,
+          {
+            bytes,
+            mediaType: picture.mediaType,
+            width: picture.width,
+            height: picture.height,
+            path: source.path,
+          },
+          share,
+          source.what,
+        )
+        out.fitted.push(source.path)
+      }
+      total += bytes.length
+    }
+    out.paths.push(source.path)
+    out.bytes.push(bytes)
+    what.push(source.what)
+  }
+  if (fit) {
+    const tried = new Set<number>()
+    while (total > MEDIA_MAX_REFERENCE_TOTAL_BYTES) {
+      let at = -1
+      for (let i = 0; i < out.bytes.length; i++) {
+        if (
+          !tried.has(i) &&
+          out.bytes[i].length > share &&
+          (at < 0 || out.bytes[i].length > out.bytes[at].length)
+        ) {
+          at = i
+        }
+      }
+      if (at < 0) {
+        break
+      }
+      tried.add(at)
+      const bytes = out.bytes[at]
+      // Read before the call: a hook may transfer the bytes (to a worker) and leave them empty.
+      const length = bytes.length
+      const size = imageDimensions(bytes) as IImageSize
+      // What it may come to for the rest to fit as they are, but never less than its share.
+      const room = MEDIA_MAX_REFERENCE_TOTAL_BYTES - (total - length)
+      const fitted = await runFitReference(
+        fit,
+        {
+          bytes,
+          mediaType: sniffMediaType(bytes) as string,
+          width: size.width,
+          height: size.height,
+          path: out.paths[at],
+        },
+        Math.max(share, room),
+        what[at],
+      )
+      total += fitted.length - length
+      out.bytes[at] = fitted
+      if (!out.fitted.includes(out.paths[at])) {
+        out.fitted.push(out.paths[at])
+      }
+    }
+    checkReferenceTotal(total)
+    out.fitted.sort((a, b) => out.paths.indexOf(a) - out.paths.indexOf(b))
+    // Belt and braces: what is sent passes the checks of what is sent, whichever way it came.
+    out.bytes.forEach((bytes, i) => acceptReference(bytes, what[i]))
+  }
+  return out
+}
+
 // The `images` the model sent: a list of paths (one path alone is taken as a list of one),
 // trimmed, without repeats, at most MEDIA_MAX_REFERENCE_IMAGES. Whether a path is a file the run
 // may read is the caller's to decide. Throws MediaError.
@@ -359,6 +661,9 @@ export interface IReferenceUse {
   used: boolean
   count: number
   paths: string[]
+  // Those of `paths` sent as a smaller copy made by the host's `media.fitReference` (the files
+  // themselves are unchanged). Absent when none was.
+  fitted?: string[]
 }
 
 export interface IReferenceResult extends IReferenceUse {
@@ -369,10 +674,22 @@ export const referencesNotUsed = (count: number): string =>
   `This image model takes no reference pictures: the ${count === 1 ? 'picture' : `${count} pictures`} in "images" ${count === 1 ? 'was' : 'were'} NOT sent, and the image was made from the text prompt alone. ` +
   "Do not say or suggest that it was made from the user's picture or looks like it: say that it was made from a description."
 
-export const referenceResult = (paths: string[], used: boolean): IReferenceResult =>
+export const referenceResult = (
+  paths: string[],
+  used: boolean,
+  fitted: string[] = [],
+): IReferenceResult =>
   used
-    ? { used: true, count: paths.length, paths }
+    ? { used: true, count: paths.length, paths, ...(fitted.length ? { fitted: [...fitted] } : {}) }
     : { used: false, count: paths.length, paths, note: referencesNotUsed(paths.length) }
+
+// The reference part of a `media.generated` event: what the result says, without the note.
+export const referenceUse = (references: IReferenceUse): IReferenceUse => ({
+  used: references.used,
+  count: references.count,
+  paths: [...references.paths],
+  ...(references.fitted?.length ? { fitted: [...references.fitted] } : {}),
+})
 
 // ── file names ───────────────────────────────────────────────────────────────
 
@@ -625,11 +942,13 @@ export const withTranscripts = (input: string, blocks: ITranscriptBlock[]): stri
   blocks.length ? [input, ...blocks.map(wrapTranscript)].join('\n\n') : input
 
 // `from`: where the reference pictures of `images` are read (e.g. "of the workspace");
-// `takesImages`: whether this image model takes them (else the description says they are not sent).
+// `takesImages`: whether this image model takes them (else the description says they are not sent);
+// `fits`: whether a picture over the bounds is sent as a smaller copy (`media.fitReference`).
 export const generateImageDescription = (
   where: string,
   from = 'of the workspace',
   takesImages = false,
+  fits = false,
 ): string =>
   'Generate ONE image from a text prompt. The image is saved as a file ' +
   `${where} and shown to the user; you get back its path, type and size - never the picture itself, ` +
@@ -638,6 +957,9 @@ export const generateImageDescription = (
     ? `images (optional): up to ${MEDIA_MAX_REFERENCE_IMAGES} paths of pictures ${from} (PNG, JPEG or WebP) that the image model SEES as references. ` +
       'Pass them whenever the result must look like a real person, animal or thing the user showed you - a picture of the user ("me"), of someone or something of theirs, or "like this" / "in this style": ' +
       'pass the picture itself (e.g. the photo they attached) and say in the prompt what to take from it ("the man in the first picture, riding a dinosaur"). Never describe a person\'s face or a thing in words instead of passing their picture. ' +
+      (fits
+        ? `A picture over ${MEDIA_MAX_REFERENCE_SIDE} px or ${mib(MEDIA_MAX_REFERENCE_BYTES)} is sent as a smaller copy (the file itself is not changed); the result lists it under "fitted". `
+        : '') +
       'The prompt and the pictures in images are sent to an outside image-generation service: do not put secrets or private data into them. '
     : 'This image model takes no reference pictures: images are not sent and the picture is made from the text alone - when the user wants their own face, pet or thing in it, tell them it is made from a description and will not look like their photo. ' +
       'The prompt is sent to an outside image-generation service: do not put secrets or private data into it. ') +

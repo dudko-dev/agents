@@ -81,12 +81,19 @@ export const RELAY_MAX_SENDS = 50
 export const RELAY_MAX_REPLAYS_PER_SECOND = 8
 /** A watcher re-asks (`hello`) at most this often when its events have a gap. */
 const WATCH_RESYNC_MS = 1_000
-/** How often a watcher asks the lock manager whether the run's tab still holds the session. */
+/**
+ * How often a watcher asks the lock manager whether the run's tab still holds the session (while
+ * it follows a run, or a message it sent waits for its answer).
+ */
 const WATCH_HOLDER_POLL_MS = 1_000
 /** A watcher keeps at most this many events while it waits for its replay. */
 const WATCH_MAX_PENDING = 500
-/** How long a watcher waits for the running tab to confirm a message or a stop. */
-const ACK_TIMEOUT_MS = 3_000
+/**
+ * How long a watcher waits for the running tab to confirm a STOP. A message has no such bound
+ * (see `SessionWatch.send`): its answer is the running tab's, and a tab the browser froze in the
+ * background answers late, not never.
+ */
+const STOP_ACK_TIMEOUT_MS = 3_000
 /**
  * The lock coming free and the holder's last messages travel separately: once it is free, the
  * messages get this long before a run that never said it ended is reported `gone`.
@@ -171,8 +178,8 @@ export const watcherMessageOf = (data: unknown): WatcherMessage | undefined => {
   return undefined
 }
 
-/** What the running tab tells the others. */
-type HolderMessage =
+/** What the running tab tells the others; `from` is the tab id it says it posts under. */
+type HolderMessage = { from: string } & (
   | { t: 'run'; runId: string; state: 'running' | 'idle'; stopped: boolean }
   | { t: 'event'; runId: string; n: number; event: AgentEvent }
   | {
@@ -185,15 +192,17 @@ type HolderMessage =
       truncated: boolean
     }
   | { t: 'ack'; id: string; ok: boolean }
+)
 
 const countOk = (value: unknown, min: number): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= min
 
 export const holderMessageOf = (data: unknown): HolderMessage | undefined => {
   if (!isRecord(data) || data.v !== SYNC_VERSION || !idOk(data.from)) return undefined
+  const from = data.from
   if (data.t === 'ack') {
     return idOk(data.id) && typeof data.ok === 'boolean'
-      ? { t: 'ack', id: data.id, ok: data.ok }
+      ? { from, t: 'ack', id: data.id, ok: data.ok }
       : undefined
   }
   if (typeof data.runId !== 'string' || !RUN_ID_RE.test(data.runId)) return undefined
@@ -201,11 +210,11 @@ export const holderMessageOf = (data: unknown): HolderMessage | undefined => {
   switch (data.t) {
     case 'run':
       return data.state === 'running' || data.state === 'idle'
-        ? { t: 'run', runId, state: data.state, stopped: data.stopped === true }
+        ? { from, t: 'run', runId, state: data.state, stopped: data.stopped === true }
         : undefined
     case 'event': {
       const event = relayedEventOf(data.event)
-      return countOk(data.n, 1) && event ? { t: 'event', runId, n: data.n, event } : undefined
+      return countOk(data.n, 1) && event ? { from, t: 'event', runId, n: data.n, event } : undefined
     }
     case 'replay': {
       if (!idOk(data.to) || !countOk(data.n, 0) || !Array.isArray(data.events)) return undefined
@@ -224,6 +233,7 @@ export const holderMessageOf = (data: unknown): HolderMessage | undefined => {
         events.push(event)
       }
       return {
+        from,
         t: 'replay',
         to: data.to,
         runId,
@@ -542,15 +552,47 @@ export interface SessionWatch {
   readonly state: SessionRunState
   /**
    * Say something to the run in the other tab: it reaches the model at the run's next boundary,
-   * as `RunControl.send` does there. Resolves true when that tab took it; false when nothing
-   * runs, the run has no `control`, the text is empty or over `RELAY_MAX_SEND_CHARS`, the run
-   * already took `RELAY_MAX_SENDS`, or no answer came.
+   * as `RunControl.send` does there. The answer is THAT tab's, and nothing else decides it while
+   * the run goes:
+   *
+   * - `true` when that tab took the message (its acknowledgement);
+   * - `false` when it refused it (the run has no `control`, already took `RELAY_MAX_SENDS`, or is
+   *   finishing), or when the run ENDED without taking it - its tab said so (`done`, `stopped`), or
+   *   nobody holds the session any more (`gone`: the tab closed or crashed). One tab's messages
+   *   keep their order and it answers a message before it says its run is over, so an end with no
+   *   answer before it means that run never took it.
+   *
+   * There is no time limit while the run's tab holds the session: a tab the browser froze in the
+   * background (a phone does that to every tab out of sight) takes the message when it wakes, so
+   * "no answer yet" is not a refusal - the promise stays pending, and a host that showed the text
+   * as refused would hand it to a second run. Only the tab that announced the run decides: an
+   * answer, or an end, posted under another tab's id is ignored (any page of the origin can post).
+   *
+   * Resolves `false` at once when nothing runs or the text is empty or over
+   * `RELAY_MAX_SEND_CHARS`, and on `close()` - then the other tab may still take it: this watch no
+   * longer knows. Where the browser cannot be asked who holds the session (no
+   * `navigator.locks.query()`), a run whose tab closed is never seen to end, and a message to it
+   * waits until `close()`.
    */
   send(text: string): Promise<boolean>
-  /** Stop the run in the other tab. Resolves true when that tab took the request. */
+  /**
+   * Stop the run in the other tab. Resolves true when that tab took the request, false when it
+   * refused or no answer came in 3 s. A stop may keep that bound where a message may not: it is
+   * idempotent - a stop a frozen tab takes late stops the run it was meant for, and asking again
+   * stops it once.
+   */
   stop(): Promise<boolean>
-  /** Stop watching. */
+  /** Stop watching. A message still waiting for its answer resolves `false`. */
   close(): void
+}
+
+/** A request this watcher posted, waiting for the answer of the run's tab. */
+interface Ask {
+  kind: 'send' | 'stop'
+  /** The run it was sent to, and the tab id that run's messages carry: only they decide it. */
+  runId: string
+  from: string
+  settle: (ok: boolean) => void
 }
 
 /**
@@ -586,7 +628,10 @@ export const watchSession = (options: WatchSessionOptions): SessionWatch => {
   // One more for every run seen start: the `gone` check belongs to the run it was armed for, even
   // when a resume of it keeps the run id.
   let epoch = 0
-  const acks = new Map<string, (ok: boolean) => void>()
+  // The tab id the run in view was announced under (by its first message of this epoch): its
+  // answers and its end decide what was sent to it.
+  let runFrom: string | undefined
+  const asks = new Map<string, Ask>()
   let holderPoll: ReturnType<typeof setInterval> | undefined
 
   const setState = (next: SessionRunState) => {
@@ -603,6 +648,22 @@ export const watchSession = (options: WatchSessionOptions): SessionWatch => {
     } catch {
       /* a bad handler must not stop the watch */
     }
+  }
+  const sendsWaiting = (): string[] =>
+    [...asks].filter(([, ask]) => ask.kind === 'send').map(([requestId]) => requestId)
+  // Node (no browser tab to keep open): a message waiting for its answer keeps the process up, a
+  // watch that only follows does not. Browsers have no such methods.
+  const keepAlive = () => {
+    const poll = holderPoll as { ref?: () => void; unref?: () => void } | undefined
+    if (sendsWaiting().length > 0) poll?.ref?.()
+    else poll?.unref?.()
+  }
+  const settle = (requestId: string, ok: boolean) => {
+    const ask = asks.get(requestId)
+    if (!ask) return
+    asks.delete(requestId)
+    keepAlive()
+    ask.settle(ok)
   }
   const hello = () => {
     id = newSyncId()
@@ -622,33 +683,48 @@ export const watchSession = (options: WatchSessionOptions): SessionWatch => {
     setState({ running: false, ...(state.runId ? { runId: state.runId } : {}), ended })
     following = undefined
     pending = []
+    // A message sent to an earlier run whose end was never seen still waits for the session.
+    pollHolder()
   }
-  const seeRun = (runId: string, truncated = false) => {
-    if (!(state.running && state.runId === runId)) epoch += 1
+  const seeRun = (runId: string, from: string, truncated = false) => {
+    if (!(state.running && state.runId === runId)) {
+      epoch += 1
+      runFrom = from
+    }
     setState({ running: true, runId, ...(truncated ? { truncated: true } : {}) })
-    watchForEnd()
+    pollHolder()
   }
-  // Whether the run's tab still holds the session: asked of the lock manager (`query`), never by
-  // taking the lock - a watcher holding it, even shared, would make the next run look busy.
-  const watchForEnd = () => {
+  // Whether anyone still holds the session: asked of the lock manager (`query`), never by taking
+  // the lock - a watcher holding it, even shared, would make the next run look busy. Asked while a
+  // run is in view (to see its tab go) or a message waits for its answer. A tab the browser froze
+  // still holds its lock: it is never taken for gone, however long it sleeps.
+  const pollHolder = () => {
     const locks = lockManager()
     if (!locks || typeof locks.query !== 'function' || holderPoll !== undefined || closed) return
-    const armed = epoch
+    if (!state.running && sendsWaiting().length === 0) return
     let checking = false
     holderPoll = setInterval(() => {
       if (checking) return
+      if (!state.running && sendsWaiting().length === 0) return stopPolling()
       checking = true
       void heldExclusively(locks, name).then((held) => {
         checking = false
-        if (held !== false || closed || epoch !== armed || !state.running) return
-        // Free: its last messages travel apart from the lock - give them a moment.
+        if (held !== false || closed || holderPoll === undefined) return
+        // Nobody holds the session: no run of it is going. Its last messages travel apart from the
+        // lock - they get a moment. Then the run in view is gone, and every message that waited
+        // when the session was seen free has its answer: no run will take it.
+        const armed = state.running ? epoch : undefined
+        const waited = sendsWaiting()
         stopPolling()
         setTimeout(() => {
-          if (!closed && state.running && epoch === armed) endRun('gone')
+          if (closed) return
+          if (armed !== undefined && state.running && epoch === armed) endRun('gone')
+          for (const requestId of waited) settle(requestId, false)
+          pollHolder()
         }, GONE_GRACE_MS)
       })
     }, WATCH_HOLDER_POLL_MS)
-    ;(holderPoll as { unref?: () => void }).unref?.()
+    keepAlive()
   }
 
   const unlisten = hub.listen((data) => {
@@ -656,16 +732,30 @@ export const watchSession = (options: WatchSessionOptions): SessionWatch => {
     const m = holderMessageOf(data)
     if (!m) return
     switch (m.t) {
-      case 'ack':
-        acks.get(m.id)?.(m.ok)
+      case 'ack': {
+        // Only the tab of the run it went to answers a request.
+        const ask = asks.get(m.id)
+        if (ask && ask.from === m.from) settle(m.id, m.ok)
         return
+      }
       case 'run':
         if (m.state === 'running') {
           if (following === m.runId) return
-          seeRun(m.runId)
+          seeRun(m.runId, m.from)
           // Nothing of it is posted until someone asks.
           hello()
-        } else if (state.running && state.runId === m.runId) {
+          return
+        }
+        // The run's end, said by its own tab. A message to it with no answer by now was not taken:
+        // that tab answers a message when it takes it, before it says the run is over, and one
+        // tab's messages arrive in the order it posted them. Said by anyone else, it is not that
+        // run's end (another page of the origin cannot speak for it).
+        for (const [requestId, ask] of [...asks]) {
+          if (ask.kind === 'send' && ask.runId === m.runId && ask.from === m.from) {
+            settle(requestId, false)
+          }
+        }
+        if (state.running && state.runId === m.runId && runFrom === m.from) {
           endRun(m.stopped ? 'stopped' : 'done')
         }
         return
@@ -692,7 +782,7 @@ export const watchSession = (options: WatchSessionOptions): SessionWatch => {
           .sort((a, b) => a.n - b.n)
         pending = []
         following = m.runId
-        if (!(state.running && state.runId === m.runId)) seeRun(m.runId, m.truncated)
+        if (!(state.running && state.runId === m.runId)) seeRun(m.runId, m.from, m.truncated)
         else if (m.truncated && !state.truncated) setState({ ...state, truncated: true })
         m.events.forEach((event, i) => {
           if (m.ns[i] > known) deliver(event)
@@ -708,20 +798,32 @@ export const watchSession = (options: WatchSessionOptions): SessionWatch => {
     }
   })
 
-  const ask = (message: Record<string, unknown>): Promise<boolean> => {
-    if (closed || !state.running) return Promise.resolve(false)
+  const ask = (kind: Ask['kind'], message: Record<string, unknown>): Promise<boolean> => {
+    const runId = state.runId
+    const from = runFrom
+    if (closed || !state.running || runId === undefined || from === undefined) {
+      return Promise.resolve(false)
+    }
     const requestId = newSyncId()
     return new Promise<boolean>((resolve) => {
-      const timer = setTimeout(() => {
-        acks.delete(requestId)
-        resolve(false)
-      }, ACK_TIMEOUT_MS)
-      acks.set(requestId, (ok) => {
-        clearTimeout(timer)
-        acks.delete(requestId)
-        resolve(ok)
+      // A stop is idempotent, so it may give up after a while (see `stop`). A message may not:
+      // its answer is the run's (see `send`), however late that tab is.
+      const timer =
+        kind === 'stop'
+          ? setTimeout(() => settle(requestId, false), STOP_ACK_TIMEOUT_MS)
+          : undefined
+      asks.set(requestId, {
+        kind,
+        runId,
+        from,
+        settle: (ok) => {
+          if (timer !== undefined) clearTimeout(timer)
+          resolve(ok)
+        },
       })
       hub.post({ v: SYNC_VERSION, from: tab.id, id: requestId, ...message })
+      pollHolder()
+      keepAlive()
     })
   }
 
@@ -735,15 +837,15 @@ export const watchSession = (options: WatchSessionOptions): SessionWatch => {
     send: (text) => {
       const clean = typeof text === 'string' ? text.trim() : ''
       if (!clean || clean.length > RELAY_MAX_SEND_CHARS) return Promise.resolve(false)
-      return ask({ t: 'send', text: clean })
+      return ask('send', { t: 'send', text: clean })
     },
-    stop: () => ask({ t: 'stop' }),
+    stop: () => ask('stop', { t: 'stop' }),
     close: () => {
       if (closed) return
       closed = true
       unlisten()
       stopPolling()
-      for (const resolve of [...acks.values()]) resolve(false)
+      for (const requestId of [...asks.keys()]) settle(requestId, false)
     },
   }
 }

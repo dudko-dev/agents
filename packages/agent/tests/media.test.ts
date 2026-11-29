@@ -17,8 +17,10 @@ import { isReadOnlyTool } from '../src/approval.ts'
 import { runContext } from '../src/context.ts'
 import type { IRunState } from '../src/internal.ts'
 import { attachRunFiles, createMedia, type IMediaConfig, type IRunFile } from '../src/media.ts'
+import { fitReferenceInWorker, fitReferenceWorkerStats } from '../src/media-fit.ts'
 import {
   GENERATE_IMAGE_TOOL,
+  imageDimensions,
   GENERATE_SPEECH_TOOL,
   MEDIA_MAX_ATTACHED_AUDIO,
   MEDIA_MAX_AUDIO_INPUT_BYTES,
@@ -27,6 +29,7 @@ import {
   MEDIA_MAX_REFERENCE_BYTES,
   MEDIA_MAX_REFERENCE_IMAGES,
   MEDIA_MAX_REFERENCE_SIDE,
+  MEDIA_MAX_REFERENCE_SOURCE_BYTES,
   MEDIA_MAX_REFERENCE_TOTAL_BYTES,
   MEDIA_MAX_SPEECH_BYTES,
   MEDIA_MAX_SPEECH_CHARS,
@@ -35,6 +38,9 @@ import {
   MediaError,
   mediaUsageOf,
   TRANSCRIBE_AUDIO_TOOL,
+  type IReferenceBounds,
+  type IReferencePicture,
+  type MediaFitReference,
 } from '../src/media-shared.ts'
 import type { AgentEvent, IAgentConfig, IUsage } from '../src/types.ts'
 import { accumulateUsage, normalizeUsage } from '../src/utils.ts'
@@ -650,6 +656,357 @@ test('references: what the model sends is checked; the budget is as for any imag
       transcriptionSeconds: 0,
     })
   })
+})
+
+// ── reference pictures made to fit (media.fitReference) ──────────────────────
+
+interface IFitted extends IReferenced {
+  references?: IReferenced['references'] & { fitted?: string[] }
+}
+
+// A host's fitReference: records what it was asked, answers `answer` (default: a PNG header within
+// the bounds, padded to 3 000 bytes).
+const hook = (
+  answer: (picture: IReferencePicture, bounds: IReferenceBounds, signal: AbortSignal) => unknown = (
+    _p,
+    bounds,
+  ) => ({ bytes: pngOf(bounds.maxSide, 2731, 3_000) }),
+) => {
+  const calls: { picture: IReferencePicture; bounds: IReferenceBounds; signal: AbortSignal }[] = []
+  const fit: MediaFitReference = async (picture, bounds, { signal }) => {
+    calls.push({ picture: { ...picture, bytes: picture.bytes.slice() }, bounds, signal })
+    return (await answer(picture, bounds, signal)) as never
+  }
+  return { fit, calls }
+}
+
+test("fit: a picture over the bounds goes as the smaller copy the host's media.fitReference made - the file stays, the result and the event say fitted, no bytes anywhere", async () => {
+  const fitted = pngOf(4096, 2731, 3_000)
+  const h = hook(() => ({ bytes: fitted, mediaType: 'image/png' }))
+  const { image, media } = takes({ fitReference: h.fit })
+  const original = jpegOf(6000, 4000, 9 * 1024 * 1024)
+  await withRun(media, async (run) => {
+    await writeFile(path.join(run.dir, 'me.jpg'), original)
+    await writeFile(path.join(run.dir, 'small.png'), photo)
+    const out = (await run.call(GENERATE_IMAGE_TOOL, {
+      prompt: 'the man in the first picture, riding a dinosaur',
+      images: ['me.jpg', 'small.png'],
+    })) as IFitted
+    const real = await realpath(run.dir)
+    // Asked once, for the picture over the bounds only: its bytes, what they are, its pixels.
+    assert.equal(h.calls.length, 1)
+    assert.deepEqual(h.calls[0].picture, {
+      bytes: original,
+      mediaType: 'image/jpeg',
+      width: 6000,
+      height: 4000,
+      path: path.join(real, 'me.jpg'),
+    })
+    assert.deepEqual(h.calls[0].bounds, { maxSide: 4096, maxBytes: 6 * 1024 * 1024 })
+    // The image model gets the copy, and the small picture as it is.
+    assert.deepEqual(image.calls[0].files, [
+      { mediaType: 'image/png', bytes: fitted },
+      { mediaType: 'image/png', bytes: photo },
+    ])
+    const paths = [path.join(real, 'me.jpg'), path.join(real, 'small.png')]
+    assert.deepEqual(out.references, {
+      used: true,
+      count: 2,
+      paths,
+      fitted: [path.join(real, 'me.jpg')],
+    })
+    const generated = run.events.find((e) => e.type === 'media.generated')
+    assert.ok(generated?.type === 'media.generated')
+    assert.deepEqual(generated.references, {
+      used: true,
+      count: 2,
+      paths,
+      fitted: [path.join(real, 'me.jpg')],
+    })
+    // The file is the original still; no bytes of either picture in the result or an event.
+    assert.deepEqual(new Uint8Array(await readFile(path.join(run.dir, 'me.jpg'))), original)
+    const seen = JSON.stringify([out, run.events])
+    assert.ok(!seen.includes(base64Of(original).slice(0, 40)))
+    assert.ok(!seen.includes(base64Of(fitted).slice(0, 40)))
+    assert.doesNotMatch(seen, /"bytes":\{/)
+    // One call, as any image.
+    assert.equal(run.usage.mediaCalls, 1)
+  })
+})
+
+test('fit: asked only over the bounds - a picture within them goes as it is; without the hook nothing changes', async () => {
+  const h = hook()
+  const { image, media } = takes({ fitReference: h.fit })
+  await withRun(media, async (run) => {
+    await writeFile(path.join(run.dir, 'edge.png'), pngOf(4096, 4096, MEDIA_MAX_REFERENCE_BYTES))
+    await run.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: ['edge.png'] })
+    assert.equal(h.calls.length, 0)
+    assert.equal(image.calls[0].files?.[0].bytes.length, MEDIA_MAX_REFERENCE_BYTES)
+    // Over the bytes alone (a sparse file: a PNG header, then zeros), over the side alone.
+    await writeFile(path.join(run.dir, 'heavy.png'), pngOf(100, 100))
+    await truncate(path.join(run.dir, 'heavy.png'), MEDIA_MAX_REFERENCE_BYTES + 1)
+    await writeFile(path.join(run.dir, 'wide.png'), pngOf(4097, 10))
+    await run.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: ['heavy.png'] })
+    await run.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: ['wide.png'] })
+    assert.deepEqual(
+      h.calls.map((c) => [path.basename(c.picture.path), c.picture.width, c.picture.bytes.length]),
+      [
+        ['heavy.png', 100, MEDIA_MAX_REFERENCE_BYTES + 1],
+        ['wide.png', 4097, 96],
+      ],
+    )
+  })
+  // The same files, no hook: refused as before.
+  const plain = takes()
+  await withRun(plain.media, async (run) => {
+    await writeFile(path.join(run.dir, 'wide.png'), pngOf(4097, 10))
+    await assert.rejects(
+      run.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: ['wide.png'] }),
+      /a reference picture is at most 4096 px on its longer side/,
+    )
+    await writeFile(path.join(run.dir, 'heavy.png'), pngOf(100, 100))
+    await truncate(path.join(run.dir, 'heavy.png'), MEDIA_MAX_REFERENCE_BYTES + 1)
+    await assert.rejects(
+      run.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: ['heavy.png'] }),
+      /"heavy\.png" is \d+ bytes; a reference picture is at most \d+$/,
+    )
+    assert.equal(plain.image.calls.length, 0)
+  })
+  // A model that takes no reference pictures: nothing is read, the hook is never asked.
+  const none = hook()
+  await withRun(
+    { imageModel: mockImageModel(pngBytes(300)).model, fitReference: none.fit },
+    async (run) => {
+      await writeFile(path.join(run.dir, 'wide.png'), pngOf(9000, 10))
+      const out = (await run.call(GENERATE_IMAGE_TOOL, {
+        prompt: 'x',
+        images: ['wide.png'],
+      })) as IFitted
+      assert.equal(out.references?.used, false)
+      assert.equal('fitted' in (out.references ?? {}), false)
+      assert.equal(none.calls.length, 0)
+    },
+  )
+})
+
+test('fit: the source bounds are judged before the hook - by the file size before a byte is read, by the header before anything decodes it', async () => {
+  const h = hook()
+  const { image, media } = takes({ fitReference: h.fit })
+  await withRun(media, async (run) => {
+    // A 30000 x 30000 PNG: a few bytes on disk, 3.6 GB decoded. Refused, never handed over.
+    await writeFile(path.join(run.dir, 'bomb.png'), pngOf(30_000, 30_000))
+    await assert.rejects(
+      run.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: ['bomb.png'] }),
+      /"bomb\.png" is 30000x30000 px \(900 MP\); a picture is made smaller to send only up to 200 MP, and this one is not opened/,
+    )
+    // Over the source bytes (sparse, not even a picture): refused by its size, not read.
+    await writeFile(path.join(run.dir, 'huge.png'), 'x')
+    await truncate(path.join(run.dir, 'huge.png'), MEDIA_MAX_REFERENCE_SOURCE_BYTES + 1)
+    await assert.rejects(
+      run.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: ['huge.png'] }),
+      /"huge\.png" is 52428801 bytes; a picture is made smaller to send only up to 52428800$/,
+    )
+    // Still only a picture of the kinds sent, by its bytes.
+    await writeFile(path.join(run.dir, 'anim.png'), gifOf(9000, 9000))
+    await assert.rejects(
+      run.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: ['anim.png'] }),
+      /its bytes are image\/gif/,
+    )
+    assert.equal(h.calls.length, 0, 'nothing was handed to the hook')
+    assert.equal(image.calls.length, 0)
+    assert.equal(run.usage.mediaCalls, undefined, 'nothing was spent')
+  })
+})
+
+test("fit: the hook's answer is checked again - a GIF, too large, a throw, nothing: refused before a call is paid for", async () => {
+  for (const [answer, why] of [
+    [
+      () => ({ bytes: gifOf(100, 100), mediaType: 'image/png' }),
+      /made smaller, is not a picture an image model takes .*image\/gif/,
+    ],
+    [
+      () => ({ bytes: pngOf(5000, 100) }),
+      /made smaller, is 5000x100 px; a reference picture is at most 4096 px/,
+    ],
+    [
+      () => ({ bytes: pngOf(100, 100, MEDIA_MAX_REFERENCE_BYTES + 1) }),
+      /made smaller, is 8 MiB; a reference picture is at most 8 MiB/,
+    ],
+    [
+      () => {
+        throw new Error('no codec')
+      },
+      /"me\.jpg" is 6000x4000 px, 0 MiB, over what is sent, and making it smaller failed$/,
+    ],
+    [() => undefined, /over what is sent, and it could not be made smaller$/],
+  ] as [() => unknown, RegExp][]) {
+    const h = hook(answer)
+    const { image, media } = takes({ fitReference: h.fit })
+    await withRun(media, async (run) => {
+      await writeFile(path.join(run.dir, 'me.jpg'), jpegOf(6000, 4000))
+      await assert.rejects(run.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: ['me.jpg'] }), why)
+      assert.equal(h.calls.length, 1)
+      assert.equal(image.calls.length, 0)
+      assert.equal(run.usage.mediaCalls, undefined)
+    })
+  }
+})
+
+test('fit: the hook is awaited, under a time bound - an async hook that never answers is refused at media.fitTimeoutMs, its signal aborted', async () => {
+  const h = hook(() => new Promise(() => {}))
+  const { image, media } = takes({ fitReference: h.fit, fitTimeoutMs: 30 })
+  await withRun(media, async (run) => {
+    await writeFile(path.join(run.dir, 'me.jpg'), jpegOf(6000, 4000))
+    await assert.rejects(
+      run.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: ['me.jpg'] }),
+      /over what is sent, and it was not made smaller within 30 ms/,
+    )
+    assert.equal(h.calls[0].signal.aborted, true)
+    assert.equal(image.calls.length, 0)
+  })
+  // A stopped run stops the wait (the run's reason, not a refusal).
+  let entered: () => void = () => {}
+  const asked = new Promise<void>((r) => (entered = r))
+  const stuck = hook(() => {
+    entered()
+    return new Promise(() => {})
+  })
+  await withRun(takes({ fitReference: stuck.fit }).media, async (run) => {
+    await writeFile(path.join(run.dir, 'me.jpg'), jpegOf(6000, 4000))
+    const stop = new AbortController()
+    const pending = run.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: ['me.jpg'] }, stop.signal)
+    await asked
+    stop.abort(new Error('stopped by the user'))
+    await assert.rejects(pending, /^Error: stopped by the user$/)
+    assert.equal(stuck.calls[0].signal.aborted, true)
+  })
+  for (const bad of [0, -5, Number.NaN, 2 ** 31]) {
+    await assert.rejects(
+      createMedia(config({ imageModel: mockImageModel().model, fitTimeoutMs: bad })),
+      /media\.fitTimeoutMs must be a positive number/,
+    )
+  }
+  await assert.rejects(
+    createMedia(config({ imageModel: mockImageModel().model, fitReference: 'sharp' as never })),
+    /media\.fitReference must be a function/,
+  )
+  // The description says that a picture too large goes as a smaller copy - only with the hook.
+  const describe = async (media: IMediaConfig) =>
+    String(
+      ((await createMedia(config(media)))!.tools[GENERATE_IMAGE_TOOL] as { description?: string })
+        .description,
+    )
+  assert.match(await describe(takes({ fitReference: h.fit }).media), /is sent as a smaller copy/)
+  assert.doesNotMatch(await describe(takes().media), /smaller copy/)
+})
+
+const FIT_MODULE = new URL('./fixtures/fit-reference-module.ts', import.meta.url)
+
+// Resolves once `predicate` holds (bounded generously: the bound costs time only on a failure).
+const until = async (predicate: () => boolean, what: string, ms = 30_000): Promise<void> => {
+  const deadline = Date.now() + ms
+  while (!predicate()) {
+    if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}`)
+    await new Promise((resolve) => setTimeout(resolve, 5))
+  }
+}
+
+test("fitReferenceInWorker: the host's module runs in a worker thread - the bytes transferred, not copied; its answer checked by the agent", async () => {
+  const fit = fitReferenceInWorker(FIT_MODULE)
+  const bytes = jpegOf(6000, 4000, 70_000)
+  const first = bytes[0]
+  const out = await fit(
+    { bytes, mediaType: 'image/jpeg', width: 6000, height: 4000, path: '/me.jpg' },
+    { maxSide: 4096, maxBytes: 100_000 },
+    { signal: new AbortController().signal },
+  )
+  assert.equal(bytes.byteLength, 0, 'the bytes were handed over, not copied')
+  assert.ok(out && out.bytes instanceof Uint8Array)
+  assert.equal(out.mediaType, 'image/png')
+  assert.deepEqual(imageDimensions(out.bytes), { width: 4096, height: 2730 })
+  const tail = out.bytes.subarray(out.bytes.length - 8)
+  assert.deepEqual([...tail], [0, 1, 0x11, 0x70, 1, first, 0, 0], 'it ran off the main thread')
+  // A view of a larger buffer is copied first: what is around it stays.
+  const pool = new Uint8Array(200_000)
+  pool.set(jpegOf(6000, 4000, 1_000), 1_000)
+  const view = pool.subarray(1_000, 2_000)
+  await fit(
+    { bytes: view, mediaType: 'image/jpeg', width: 6000, height: 4000, path: '/v.jpg' },
+    { maxSide: 4096, maxBytes: 100_000 },
+    { signal: new AbortController().signal },
+  )
+  assert.equal(pool.byteLength, 200_000)
+  // Through the agent: used for the picture over the bounds, checked as any answer.
+  const { image, media } = takes({ fitReference: fit })
+  await withRun(media, async (run) => {
+    await writeFile(path.join(run.dir, 'me.jpg'), jpegOf(6000, 4000, 9 * 1024 * 1024))
+    const res = (await run.call(GENERATE_IMAGE_TOOL, {
+      prompt: 'x',
+      images: ['me.jpg'],
+    })) as IFitted
+    assert.deepEqual(res.references?.fitted, [path.join(await realpath(run.dir), 'me.jpg')])
+    assert.deepEqual(imageDimensions(image.calls[0].files![0].bytes), { width: 4096, height: 2730 })
+  })
+  // What it answers is checked: no answer, a failure.
+  for (const [exportName, why] of [
+    ['nothing', /it could not be made smaller$/],
+    ['broken', /making it smaller failed$/],
+    ['missing', /making it smaller failed$/],
+  ] as const) {
+    const other = takes({ fitReference: fitReferenceInWorker(FIT_MODULE, { exportName }) })
+    await withRun(other.media, async (run) => {
+      await writeFile(path.join(run.dir, 'me.jpg'), jpegOf(6000, 4000))
+      await assert.rejects(run.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: ['me.jpg'] }), why)
+    })
+  }
+  await assert.rejects(
+    fitReferenceInWorker(FIT_MODULE, { exportName: 'broken' })(
+      { bytes: pngOf(5000, 10), mediaType: 'image/png', width: 5000, height: 10, path: '/a' },
+      { maxSide: 4096, maxBytes: 1_000 },
+      { signal: new AbortController().signal },
+    ),
+    /^Error: fitReferenceInWorker: no codec here$/,
+  )
+  assert.throws(() => fitReferenceInWorker('relative/fit.js'), /absolute path or a file: URL/)
+  assert.throws(
+    () => fitReferenceInWorker(FIT_MODULE, { exportName: 'a; process.exit()' }),
+    /exportName must be a plain identifier/,
+  )
+})
+
+test('fitReferenceInWorker: a synchronous loop in the worker is terminated at the time bound - the event loop never waited on it', async () => {
+  const fit = fitReferenceInWorker(FIT_MODULE, { exportName: 'blocking' })
+  const { image, media } = takes({ fitReference: fit, fitTimeoutMs: 300 })
+  await withRun(media, async (run) => {
+    await writeFile(path.join(run.dir, 'me.jpg'), jpegOf(6000, 4000))
+    // While the worker spins, this thread keeps answering: timers fire on time.
+    let ticks = 0
+    const ticker = setInterval(() => (ticks += 1), 10)
+    try {
+      await assert.rejects(
+        run.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: ['me.jpg'] }),
+        /it was not made smaller within 300 ms/,
+      )
+    } finally {
+      clearInterval(ticker)
+    }
+    assert.ok(ticks >= 5, `the event loop kept running (${ticks} ticks)`)
+    assert.equal(image.calls.length, 0)
+  })
+  // The spinning worker is gone, not left behind.
+  await until(() => fitReferenceWorkerStats.running === 0, 'the worker was terminated')
+  // And a stop terminates it too.
+  const started = fitReferenceWorkerStats.started
+  const stop = new AbortController()
+  const pending = fit(
+    { bytes: jpegOf(6000, 4000), mediaType: 'image/jpeg', width: 6000, height: 4000, path: '/a' },
+    { maxSide: 4096, maxBytes: 1_000 },
+    { signal: stop.signal },
+  )
+  assert.equal(fitReferenceWorkerStats.started, started + 1)
+  stop.abort(new Error('stopped'))
+  await assert.rejects(pending, /^Error: stopped$/)
+  await until(() => fitReferenceWorkerStats.running === 0, 'the stopped worker was terminated')
 })
 
 // ── generate_speech ──────────────────────────────────────────────────────────

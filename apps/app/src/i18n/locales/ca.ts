@@ -570,6 +570,7 @@ const ca: Catalog = {
   'awr.queuedWaiting': 'espera el pas següent de l’assistent',
   'awr.queuedForSessionTab': 'espera que l’altra pestanya acabi',
   'awr.queuedForSessionRun': 'espera que acabi l’altra resposta',
+  'awr.queuedForOtherTab': 'espera que l’altra pestanya el reculli',
   'awr.noteRound': 'vas dir, entre crides a eines',
   'awr.noteStep': 'vas dir, després d’aquest pas',
   'awr.noteFinal': 'vas dir, abans de la resposta',

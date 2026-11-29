@@ -136,9 +136,23 @@ behind every decision.
   (`referenceResult`), never a refusal; each checked by size before decoding, then by its bytes
   (`acceptReference`: PNG / JPEG / WebP, `imageDimensions` within 4096 px), count and total
   capped, all before the call is paid for; paths and a count in the result and the event, never
-  bytes; nothing downscaled (the host's). `media-shared.ts` (pure, no
-  imports: caps, `sniffMediaType` / `acceptMedia` / `acceptReference` / `imageDimensions`, file
-  names, the budget, the transcript wrapper, the descriptions) is a COPY of the server's `src/media-shared.ts`, byte for byte —
+  bytes. Over the bounds: refused, or - with `media.fitReference` - sent as a smaller COPY (the
+  workspace file stays): `prepareReferences` in the shared file asks the hook only for a picture
+  over the side / per-picture bytes (with `maxBytes` = its share of the total) and within the
+  SOURCE bounds (`acceptReferenceSource`: 50 MiB by size, 200 MP by the header - a bomb never
+  reaches a decoder), then the largest still over its share while over the total; the answer
+  goes through `acceptReference` again; `runFitReference` is the time bound (`fitTimeoutMs`,
+  its own ref'd timer) and the run's stop; `references.fitted` (paths only). `tools/media-fit.ts`
+  (Web APIs only, types-only import): `fitReferenceImage` (`createImageBitmap` with the SHORTER
+  side's resize - never stretched; an EXIF-turned photo decoded again at its turned size - then
+  `OffscreenCanvas.convertToBlob`: PNG kept when it fits, else JPEG down a quality / size
+  ladder), `fitReferenceInWorker(createWorker)` (one worker per picture, bytes transferred,
+  terminated on answer / abort) and `serveFitReferenceWorker`; `tools/media-fit-worker.ts` is the
+  `./fit-reference-worker` entry (serves itself in a worker; its chunk imports nothing). The
+  encode is a ~200 ms long task on a page's thread: hosts run it in the worker (the app does;
+  its e2e measures). `media-shared.ts` (pure, no
+  imports: caps, `sniffMediaType` / `acceptMedia` / `acceptReference` / `imageDimensions`, the fit
+  orchestration, file names, the budget, the transcript wrapper, the descriptions) is a COPY of the server's `src/media-shared.ts`, byte for byte —
   change both (the server's `tests/media-shared.test.ts` compares them and
   `tests/helpers/media-models.ts`). Security boundary: every guard has a test in
   `tests/media.test.ts` (the shared ones in the server package) and a mutation check. Tests run
@@ -488,9 +502,15 @@ waiting for it. OFF
   posted after the commit, names only - never data or secrets), `session` (`acquireSessionLock` -
   `sessionLock: 'wait' | 'fail' | 'off'` -, the relay of a locked run's events to watchers after their
   `hello`, `watchSession`, `sessionRelay: false | { control }`: remote send / stop, never approvals).
+  A remote `send`'s answer is the running tab's and NOTHING else decides it while that run goes: its
+  ack, that run's end said by its own tab (`idle`) with no ack before it (one tab's messages keep
+  their order), the session's lock seen free, or `close()` - never a timer: a tab the browser froze
+  takes the message when it wakes, and a timeout shown as "not delivered" gave one message two runs.
+  Only the tab id the run was announced under answers or ends it (`Ask.from`); `stop` keeps its 3 s
+  (idempotent). `tests/session-send.test.ts` freezes a tab by holding what its channels receive.
   Browser only; never reuse the Node names `runLease` / `sharedLimits`. A message on the channel is
   untrusted (any page of the origin can post): every guard has a test in `tests/storage-notices`,
-  `session-lock`, `session-watch` and a mutation check; the real Web Locks / BroadcastChannel are
+  `session-lock`, `session-watch`, `session-send` and a mutation check; the real Web Locks / BroadcastChannel are
   exercised by the React package's e2e. Those suites (and `native-locks`, `learning-tabs`, the
   React package's `tabs`) NEVER sleep to let a message arrive (`tests/helpers/tabs.ts`): a wait is
   `until(condition)` on something the library produced, and "nothing happened" is asserted after a
@@ -511,7 +531,7 @@ waiting for it. OFF
 ```bash
 pnpm nx typecheck @dudko.dev/agent-web     # tsc --noEmit
 pnpm nx format:check @dudko.dev/agent-web  # prettier
-pnpm nx build @dudko.dev/agent-web         # tsup → dist (ESM + CJS + d.ts; entries: ., ./mcp, ./webmcp, ./secrets, ./sandbox-worker, ./pipeline-engine; + dist/agent-web.js)
+pnpm nx build @dudko.dev/agent-web         # tsup → dist (ESM + CJS + d.ts; entries: ., ./mcp, ./webmcp, ./secrets, ./sandbox-worker, ./fit-reference-worker, ./pipeline-engine; + dist/agent-web.js)
 pnpm nx test @dudko.dev/agent-web          # node --test tests/*.test.ts (nx builds first: tests import dist)
 ```
 

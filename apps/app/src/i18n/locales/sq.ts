@@ -551,6 +551,7 @@ const sq: Catalog = {
   'awr.queuedWaiting': 'pret hapin e radhës të asistentit',
   'awr.queuedForSessionTab': 'pret që skeda tjetër të mbarojë',
   'awr.queuedForSessionRun': 'pret që të mbarojë përgjigjja tjetër',
+  'awr.queuedForOtherTab': 'pret që skeda tjetër ta marrë',
   'awr.noteRound': 'thatë, mes thirrjeve të mjeteve',
   'awr.noteStep': 'thatë, pas këtij hapi',
   'awr.noteFinal': 'thatë, para përgjigjes',

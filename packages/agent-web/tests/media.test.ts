@@ -4,6 +4,8 @@ import {
   createAgent,
   createFileTools,
   createMedia,
+  fitReferenceImage,
+  fitReferenceInWorker,
   GENERATE_IMAGE_TOOL,
   GENERATE_SPEECH_TOOL,
   isReadOnlyTool,
@@ -14,6 +16,7 @@ import {
   MEDIA_MAX_REFERENCE_BYTES,
   MEDIA_MAX_REFERENCE_IMAGES,
   MEDIA_MAX_REFERENCE_SIDE,
+  MEDIA_MAX_REFERENCE_SOURCE_BYTES,
   MEDIA_MAX_REFERENCE_TOTAL_BYTES,
   MEDIA_MAX_SPEECH_BYTES,
   MEDIA_MAX_SPEECH_CHARS,
@@ -23,9 +26,15 @@ import {
   MemoryCredentialStore,
   mediaUsageOf,
   MemoryRunStore,
+  imageDimensions,
+  serveFitReferenceWorker,
   TRANSCRIBE_AUDIO_TOOL,
   VirtualFileSystem,
   type AgentEvent,
+  type FitReferenceWorker,
+  type IReferenceBounds,
+  type IReferencePicture,
+  type MediaFitReference,
   type IMediaConfig,
   type IUsage,
   type RunFile,
@@ -715,6 +724,448 @@ test('references: the budget is as for any image - a call with pictures is one m
       speechCharacters: 0,
       transcriptionSeconds: 0,
     })
+  })
+})
+
+// ── reference pictures made to fit (media.fitReference) ──────────────────────
+
+interface IFitted extends IReferenced {
+  references?: IReferenced['references'] & { fitted?: string[] }
+}
+
+// A host's fitReference: records what it was asked (a copy of the bytes: a worker may take them),
+// answers `answer` (default: a PNG header within the bounds).
+const hook = (
+  answer: (picture: IReferencePicture, bounds: IReferenceBounds) => unknown = (_p, bounds) => ({
+    bytes: pngOf(bounds.maxSide, 2731, 3_000),
+  }),
+) => {
+  const calls: { picture: IReferencePicture; bounds: IReferenceBounds; signal: AbortSignal }[] = []
+  const fit: MediaFitReference = async (picture, bounds, { signal }) => {
+    calls.push({ picture: { ...picture, bytes: picture.bytes.slice() }, bounds, signal })
+    return (await answer(picture, bounds)) as never
+  }
+  return { fit, calls }
+}
+
+test("fit: a picture of the workspace over the bounds goes as the copy the host's media.fitReference made - the file stays, the result and the event say fitted, no bytes", async () => {
+  const copy = pngOf(4096, 2731, 3_000)
+  const h = hook(() => ({ bytes: copy, mediaType: 'image/png' }))
+  const { image, media } = takes({ fitReference: h.fit })
+  const original = jpegOf(6000, 4000, 9 * 1024 * 1024)
+  await withRun(media, async (run) => {
+    await put(run.vfs, '/uploads/me.jpg', original, 'image/jpeg')
+    await put(run.vfs, '/small.png', photo)
+    const out = (await run.call(GENERATE_IMAGE_TOOL, {
+      prompt: 'the man in the first picture, riding a dinosaur',
+      images: ['/uploads/me.jpg', '/small.png'],
+    })) as IFitted
+    assert.equal(h.calls.length, 1)
+    assert.deepEqual(h.calls[0].picture, {
+      bytes: original,
+      mediaType: 'image/jpeg',
+      width: 6000,
+      height: 4000,
+      path: '/uploads/me.jpg',
+    })
+    assert.deepEqual(h.calls[0].bounds, { maxSide: 4096, maxBytes: 6 * 1024 * 1024 })
+    assert.deepEqual(image.calls[0].files, [
+      { mediaType: 'image/png', bytes: copy },
+      { mediaType: 'image/png', bytes: photo },
+    ])
+    const references = {
+      used: true,
+      count: 2,
+      paths: ['/uploads/me.jpg', '/small.png'],
+      fitted: ['/uploads/me.jpg'],
+    }
+    assert.deepEqual(out.references, references)
+    const generated = run.events.find((e) => e.type === 'media.generated')
+    assert.ok(generated?.type === 'media.generated')
+    assert.deepEqual(generated.references, references)
+    // The workspace file is the original still; no bytes of either in the result or an event.
+    assert.deepEqual(await bytesAt(run.vfs, '/uploads/me.jpg'), original)
+    const seen = JSON.stringify([out, run.events])
+    assert.ok(!seen.includes(base64Of(original).slice(0, 40)))
+    assert.ok(!seen.includes(base64Of(copy).slice(0, 40)))
+    assert.equal(run.usage().mediaCalls, 1)
+    assert.deepEqual(
+      await run.files(),
+      ['/media/' + out.path.split('/').pop(), '/small.png', '/uploads/me.jpg'].sort(),
+    )
+  })
+})
+
+test('fit: asked only over the bounds; without the hook, or with a model that takes none, nothing changes', async () => {
+  const h = hook()
+  const { image, media } = takes({ fitReference: h.fit })
+  await withRun(media, async (run) => {
+    await put(run.vfs, '/edge.png', pngOf(4096, 4096, MEDIA_MAX_REFERENCE_BYTES))
+    await run.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: ['/edge.png'] })
+    assert.equal(h.calls.length, 0)
+    assert.equal(image.calls[0].files?.[0].bytes.length, MEDIA_MAX_REFERENCE_BYTES)
+    await put(run.vfs, '/heavy.png', pngOf(100, 100, MEDIA_MAX_REFERENCE_BYTES + 1))
+    await put(run.vfs, '/tall.jpg', jpegOf(10, 4097), 'image/jpeg')
+    await run.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: ['/heavy.png'] })
+    await run.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: ['/tall.jpg'] })
+    assert.deepEqual(
+      h.calls.map((c) => [c.picture.path, c.picture.height, c.picture.bytes.length]),
+      [
+        ['/heavy.png', 100, MEDIA_MAX_REFERENCE_BYTES + 1],
+        ['/tall.jpg', 4097, 96],
+      ],
+    )
+  })
+  const plain = takes()
+  await withRun(plain.media, async (run) => {
+    await put(run.vfs, '/tall.jpg', jpegOf(10, 4097), 'image/jpeg')
+    await assert.rejects(
+      run.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: ['/tall.jpg'] }),
+      /a reference picture is at most 4096 px on its longer side/,
+    )
+    await put(run.vfs, '/heavy.png', pngOf(100, 100, MEDIA_MAX_REFERENCE_BYTES + 1))
+    await assert.rejects(
+      run.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: ['/heavy.png'] }),
+      /"\/heavy\.png" is \d+ bytes; a reference picture is at most \d+$/,
+    )
+    assert.equal(plain.image.calls.length, 0)
+  })
+  const none = hook()
+  await withRun(
+    { imageModel: mockImageModel(pngBytes(300)).model, fitReference: none.fit },
+    async (run) => {
+      await put(run.vfs, '/wide.png', pngOf(9000, 10))
+      const out = (await run.call(GENERATE_IMAGE_TOOL, {
+        prompt: 'x',
+        images: ['/wide.png'],
+      })) as IFitted
+      assert.equal(out.references?.used, false)
+      assert.equal('fitted' in (out.references ?? {}), false)
+      assert.equal(none.calls.length, 0)
+    },
+  )
+})
+
+test('fit: the source bounds come before the hook - the declared size before a byte is decoded, the header before anything decodes the picture', async () => {
+  const h = hook()
+  const image = mockImageModel(pngBytes(300), { supportsFileInputs: true })
+  const vfs = new VirtualFileSystem({ memory: true })
+  // A workspace that says one file is larger than the source bound (its content is small).
+  const claims = Object.create(vfs) as VirtualFileSystem
+  claims.read = async (path: string) => {
+    const f = await vfs.read(path)
+    return f && f.path === '/huge.jpg' ? { ...f, size: MEDIA_MAX_REFERENCE_SOURCE_BYTES + 1 } : f
+  }
+  await put(vfs, '/huge.jpg', jpegOf(6000, 4000), 'image/jpeg')
+  await put(vfs, '/bomb.png', pngOf(30_000, 30_000))
+  await put(vfs, '/anim.gif', gifOf(9000, 9000), 'image/gif')
+  await withRun({ imageModel: image.model, files: claims, fitReference: h.fit }, async (run) => {
+    await assert.rejects(
+      run.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: ['/huge.jpg'] }),
+      /"\/huge\.jpg" is 52428801 bytes; a picture is made smaller to send only up to 52428800$/,
+    )
+    await assert.rejects(
+      run.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: ['/bomb.png'] }),
+      /"\/bomb\.png" is 30000x30000 px \(900 MP\); a picture is made smaller to send only up to 200 MP, and this one is not opened/,
+    )
+    await assert.rejects(
+      run.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: ['/anim.gif'] }),
+      /its bytes are image\/gif/,
+    )
+    assert.equal(h.calls.length, 0, 'nothing was handed to the hook')
+    assert.equal(image.calls.length, 0)
+    assert.equal(run.usage().mediaCalls, undefined)
+  })
+})
+
+test("fit: the hook's answer is checked again - a GIF, too large, a throw, nothing, no answer in time: refused before a call is paid for", async () => {
+  for (const [answer, why, extra] of [
+    [
+      () => ({ bytes: gifOf(100, 100), mediaType: 'image/png' }),
+      /made smaller, is not a picture an image model takes .*image\/gif/,
+    ],
+    [
+      () => ({ bytes: pngOf(100, 4097) }),
+      /made smaller, is 100x4097 px; a reference picture is at most 4096 px/,
+    ],
+    [
+      () => ({ bytes: pngOf(100, 100, MEDIA_MAX_REFERENCE_BYTES + 1) }),
+      /made smaller, is 8 MiB; a reference picture is at most 8 MiB/,
+    ],
+    [
+      () => {
+        throw new Error('no codec')
+      },
+      /"\/me\.jpg" is 6000x4000 px, 0 MiB, over what is sent, and making it smaller failed$/,
+    ],
+    [() => undefined, /over what is sent, and it could not be made smaller$/],
+    [() => new Promise(() => {}), /it was not made smaller within 25 ms/, { fitTimeoutMs: 25 }],
+  ] as [() => unknown, RegExp, Partial<IMediaConfig>?][]) {
+    const h = hook(answer)
+    const { image, media } = takes({ fitReference: h.fit, ...extra })
+    await withRun(media, async (run) => {
+      await put(run.vfs, '/me.jpg', jpegOf(6000, 4000), 'image/jpeg')
+      await assert.rejects(run.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: ['/me.jpg'] }), why)
+      assert.equal(h.calls.length, 1)
+      if (extra?.fitTimeoutMs) assert.equal(h.calls[0].signal.aborted, true)
+      assert.equal(image.calls.length, 0)
+      assert.equal(run.usage().mediaCalls, undefined)
+    })
+  }
+  for (const bad of [0, -5, Number.NaN, 2 ** 31]) {
+    await assert.rejects(
+      createMedia({
+        media: {
+          files: new VirtualFileSystem({ memory: true }),
+          imageModel: mockImageModel().model,
+          fitTimeoutMs: bad,
+        },
+      }),
+      /media\.fitTimeoutMs must be a positive number/,
+    )
+  }
+  await assert.rejects(
+    createMedia({
+      media: {
+        files: new VirtualFileSystem({ memory: true }),
+        imageModel: mockImageModel().model,
+        fitReference: true as never,
+      },
+    }),
+    /media\.fitReference must be a function/,
+  )
+})
+
+test("fit: a run stopped while the hook works stops the wait at once - the run's reason, the hook's signal aborted, nothing sent", async () => {
+  let entered: () => void = () => {}
+  const asked = new Promise<void>((r) => (entered = r))
+  const h = hook(() => {
+    entered()
+    return new Promise(() => {})
+  })
+  const { image, media } = takes({ fitReference: h.fit })
+  await withRun(media, async (run) => {
+    await put(run.vfs, '/me.jpg', jpegOf(6000, 4000), 'image/jpeg')
+    const stop = new AbortController()
+    const pending = run.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: ['/me.jpg'] }, stop.signal)
+    await asked
+    stop.abort(new Error('stopped by the user'))
+    await assert.rejects(pending, /^Error: stopped by the user$/)
+    assert.equal(h.calls[0].signal.aborted, true)
+    assert.equal(image.calls.length, 0)
+  })
+})
+
+test('fit: over the total the largest is made smaller first - and the pictures together then fit', async () => {
+  const MiB = 1024 * 1024
+  const h = hook((_p, bounds) => ({ bytes: pngOf(100, 100, bounds.maxBytes) }))
+  const { image, media } = takes({ fitReference: h.fit })
+  await withRun(media, async (run) => {
+    await put(run.vfs, '/a.png', pngOf(100, 100, 7 * MiB))
+    await put(run.vfs, '/b.png', pngOf(100, 100, 5 * MiB))
+    await put(run.vfs, '/c.png', pngOf(100, 100, 1 * MiB))
+    const out = (await run.call(GENERATE_IMAGE_TOOL, {
+      prompt: 'x',
+      images: ['/c.png', '/a.png', '/b.png'],
+    })) as IFitted
+    assert.deepEqual(
+      h.calls.map((c) => [c.picture.path, c.bounds.maxBytes]),
+      [['/a.png', 6 * MiB]],
+    )
+    assert.deepEqual(out.references?.fitted, ['/a.png'])
+    const sent = image.calls[0].files!.reduce((n, f) => n + f.bytes.length, 0)
+    assert.equal(sent, MEDIA_MAX_REFERENCE_TOTAL_BYTES)
+  })
+})
+
+test('agent: a picture made to fit - the image model gets the copy, the language model a path and fitted, no prompt or event the bytes', async () => {
+  const me = jpegOf(6000, 4000, 60_000)
+  const copy = pngOf(4096, 2731, 5_000)
+  const vfs = new VirtualFileSystem({ memory: true })
+  await vfs.write('/uploads/me.jpg', me, { mimeType: 'image/jpeg' })
+  const img = mockImageModel(pngBytes(4_000), { supportsFileInputs: true })
+  const ride = {
+    name: 'generate_image',
+    args: { prompt: 'the person in the picture riding a dinosaur', images: ['/uploads/me.jpg'] },
+  }
+  const model = scriptedModel(maker([ride]))
+  const agent = await createAgent({
+    model: model.model,
+    tools: createFileTools(vfs),
+    media: {
+      imageModel: img.model,
+      fitReference: async () => ({ bytes: copy, mediaType: 'image/png' }),
+    },
+  })
+  const events: AgentEvent[] = []
+  const result = await agent.run('a picture of me riding a dinosaur', {
+    onEvent: (e) => events.push(e),
+  })
+  const call = result.trace[0].toolCalls[0]
+  assert.equal(call.ok, true)
+  assert.deepEqual(img.calls[0].files, [{ mediaType: 'image/png', bytes: copy }])
+  assert.deepEqual((call.output as IFitted).references, {
+    used: true,
+    count: 1,
+    paths: ['/uploads/me.jpg'],
+    fitted: ['/uploads/me.jpg'],
+  })
+  const wire = sentTo(model)
+  assert.match(wire, /is sent as a smaller copy/)
+  assert.ok(wire.includes('"fitted":['))
+  for (const bytes of [me, copy]) {
+    assert.ok(!wire.includes(b64(bytes)), 'a picture reached a prompt')
+    assert.ok(!JSON.stringify([events, result]).includes(b64(bytes)))
+  }
+  assert.deepEqual(await bytesAt(vfs, '/uploads/me.jpg'), me)
+})
+
+// A Worker stand-in: the page side's messages go to a scope served by serveFitReferenceWorker,
+// and its answers come back - through structuredClone with the transfer list, as postMessage does.
+const fakeWorker = (fit?: MediaFitReference) => {
+  const toWorker: ((ev: { data: unknown }) => void)[] = []
+  const toPage = new Map<string, ((ev: unknown) => void)[]>()
+  const state = { terminated: 0, posted: [] as unknown[] }
+  const deliver = (type: string, ev: unknown) => {
+    for (const l of toPage.get(type) ?? []) l(ev)
+  }
+  serveFitReferenceWorker({
+    scope: {
+      postMessage: (message, transfer) => {
+        if (state.terminated) return
+        const data = structuredClone(message, { transfer: transfer ?? [] })
+        queueMicrotask(() => deliver('message', { data }))
+      },
+      addEventListener: (_type, listener) => void toWorker.push(listener as never),
+    },
+    ...(fit ? { fit } : {}),
+  })
+  const worker: FitReferenceWorker = {
+    postMessage: (message, transfer) => {
+      state.posted.push(message)
+      const data = structuredClone(message, { transfer })
+      queueMicrotask(() => {
+        for (const l of toWorker) l({ data } as never)
+      })
+    },
+    addEventListener: (type, listener) => {
+      toPage.set(type, [...(toPage.get(type) ?? []), listener])
+    },
+    terminate: () => void (state.terminated += 1),
+  }
+  return { worker, state, fail: (message: string) => deliver('error', { message }) }
+}
+
+test('fitReferenceInWorker: the picture goes to a worker, transferred - the answer comes back, the worker is terminated; a stop terminates it at once', async () => {
+  const seen: IReferencePicture[] = []
+  const w = fakeWorker(async (picture, bounds) => {
+    seen.push(picture)
+    return { bytes: pngOf(bounds.maxSide, 2731, 2_000), mediaType: 'image/png' }
+  })
+  const fit = fitReferenceInWorker(() => w.worker)
+  const bytes = jpegOf(6000, 4000, 50_000)
+  const out = await fit(
+    { bytes, mediaType: 'image/jpeg', width: 6000, height: 4000, path: '/me.jpg' },
+    { maxSide: 4096, maxBytes: 100_000 },
+    { signal: new AbortController().signal },
+  )
+  assert.equal(bytes.byteLength, 0, 'the bytes were transferred, not copied')
+  assert.equal(seen[0].bytes.length, 50_000)
+  assert.deepEqual(
+    { ...seen[0], bytes: undefined },
+    { bytes: undefined, mediaType: 'image/jpeg', width: 6000, height: 4000, path: '/me.jpg' },
+  )
+  assert.deepEqual(imageDimensions(out!.bytes), { width: 4096, height: 2731 })
+  assert.equal(out!.mediaType, 'image/png')
+  assert.equal(w.state.terminated, 1)
+  // A view of a larger buffer is copied first: the buffer around it stays.
+  const pool = new Uint8Array(100_000)
+  const view = pool.subarray(10, 2_000)
+  await fitReferenceInWorker(() => fakeWorker().worker)(
+    { bytes: view, mediaType: 'image/jpeg', width: 6000, height: 4000, path: '/v.jpg' },
+    { maxSide: 4096, maxBytes: 100_000 },
+    { signal: new AbortController().signal },
+  )
+  assert.equal(pool.byteLength, 100_000)
+  // The worker's own answers: nothing (undefined), a failure, an error event.
+  const nothing = fakeWorker(async () => undefined)
+  assert.equal(
+    await fitReferenceInWorker(() => nothing.worker)(
+      { bytes: pngOf(5000, 10), mediaType: 'image/png', width: 5000, height: 10, path: '/a' },
+      { maxSide: 4096, maxBytes: 1_000 },
+      { signal: new AbortController().signal },
+    ),
+    undefined,
+  )
+  const broken = fakeWorker(async () => {
+    throw new Error('cannot decode')
+  })
+  await assert.rejects(
+    fitReferenceInWorker(() => broken.worker)(
+      { bytes: pngOf(5000, 10), mediaType: 'image/png', width: 5000, height: 10, path: '/a' },
+      { maxSide: 4096, maxBytes: 1_000 },
+      { signal: new AbortController().signal },
+    ),
+    /^Error: fitReferenceInWorker: cannot decode$/,
+  )
+  // A worker that never answers: a stop (the agent's time bound, a stopped run) terminates it.
+  const stuck = fakeWorker(() => new Promise(() => {}))
+  const stop = new AbortController()
+  const pending = fitReferenceInWorker(() => stuck.worker)(
+    { bytes: pngOf(5000, 10), mediaType: 'image/png', width: 5000, height: 10, path: '/a' },
+    { maxSide: 4096, maxBytes: 1_000 },
+    { signal: stop.signal },
+  )
+  stop.abort(new Error('time is up'))
+  await assert.rejects(pending, /^Error: time is up$/)
+  assert.equal(stuck.state.terminated, 1)
+  const failing = fakeWorker(() => new Promise(() => {}))
+  const crashed = fitReferenceInWorker(() => failing.worker)(
+    { bytes: pngOf(5000, 10), mediaType: 'image/png', width: 5000, height: 10, path: '/a' },
+    { maxSide: 4096, maxBytes: 1_000 },
+    { signal: new AbortController().signal },
+  )
+  failing.fail('out of memory')
+  await assert.rejects(crashed, /the worker failed \(out of memory\)/)
+  assert.equal(failing.state.terminated, 1)
+  // Through the agent, with the time bound: terminated, refused.
+  const slow = fakeWorker(() => new Promise(() => {}))
+  const { image, media } = takes({
+    fitReference: fitReferenceInWorker(() => slow.worker),
+    fitTimeoutMs: 25,
+  })
+  await withRun(media, async (run) => {
+    await put(run.vfs, '/me.jpg', jpegOf(6000, 4000), 'image/jpeg')
+    await assert.rejects(
+      run.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: ['/me.jpg'] }),
+      /it was not made smaller within 25 ms/,
+    )
+    assert.equal(slow.state.terminated, 1)
+    assert.equal(image.calls.length, 0)
+  })
+})
+
+test('fitReferenceImage: where the browser has no createImageBitmap / OffscreenCanvas (this Node process), it answers nothing - the picture is refused', async () => {
+  assert.equal(
+    typeof (globalThis as { createImageBitmap?: unknown }).createImageBitmap,
+    'undefined',
+  )
+  assert.equal(
+    await fitReferenceImage(
+      { bytes: jpegOf(6000, 4000), mediaType: 'image/jpeg', width: 6000, height: 4000, path: '/a' },
+      { maxSide: 4096, maxBytes: MEDIA_MAX_REFERENCE_BYTES },
+      { signal: new AbortController().signal },
+    ),
+    undefined,
+  )
+  const { image, media } = takes({ fitReference: fitReferenceImage })
+  await withRun(media, async (run) => {
+    await put(run.vfs, '/me.jpg', jpegOf(6000, 4000), 'image/jpeg')
+    await assert.rejects(
+      run.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: ['/me.jpg'] }),
+      /over what is sent, and it could not be made smaller$/,
+    )
+    assert.equal(image.calls.length, 0)
   })
 })
 

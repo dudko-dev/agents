@@ -550,6 +550,7 @@ const tr: Catalog = {
   'awr.queuedWaiting': 'asistanın sonraki adımını bekliyor',
   'awr.queuedForSessionTab': 'diğer sekmenin bitirmesini bekliyor',
   'awr.queuedForSessionRun': 'diğer yanıtın bitmesini bekliyor',
+  'awr.queuedForOtherTab': 'diğer sekmenin almasını bekliyor',
   'awr.noteRound': 'araç çağrıları arasında söylediniz',
   'awr.noteStep': 'bu adımdan sonra söylediniz',
   'awr.noteFinal': 'yanıttan önce söylediniz',

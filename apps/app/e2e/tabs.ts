@@ -163,3 +163,60 @@ export const countWrites = (page: Page, key: string) =>
 
 export const writesOf = (page: Page): Promise<number> =>
   page.evaluate(() => (window as unknown as { __writes: number }).__writes)
+
+/**
+ * A tab the browser froze, as a phone freezes every tab out of sight: what other tabs post to it
+ * waits, in order, and is handled when it wakes (WebKit did exactly that on the owner's iPhone -
+ * the frozen tab took the message late) - while its Web Locks stay held. Neither way Chromium
+ * offers here does that: `Page.setWebLifecycleState({ state: 'frozen' })` changes nothing in this
+ * headless Chromium (153: no `freeze` event, the page stays visible, its timers fire and a
+ * BroadcastChannel message is handled at once - measured), and a debugger pause stops the timers
+ * but DROPS a channel message that arrives meanwhile (measured: never handled, even after the
+ * resume). So the page holds what its channels receive (an init script for the context - the same
+ * model as the core's `tests/session-send.test.ts`); its run is held at its model anyway.
+ */
+export const freezable = (context: BrowserContext) =>
+  context.addInitScript(() => {
+    const w = window as unknown as {
+      __frozen?: boolean
+      __held: (() => void)[]
+      __wake: () => number
+    }
+    w.__held = []
+    const own = Object.getOwnPropertyDescriptor(BroadcastChannel.prototype, 'onmessage')!
+    Object.defineProperty(BroadcastChannel.prototype, 'onmessage', {
+      configurable: true,
+      get() {
+        return own.get!.call(this)
+      },
+      set(fn: ((event: MessageEvent) => void) | null) {
+        own.set!.call(
+          this,
+          typeof fn === 'function'
+            ? function (this: BroadcastChannel, event: MessageEvent) {
+                if (w.__frozen) w.__held.push(() => fn.call(this, event))
+                else fn.call(this, event)
+              }
+            : fn,
+        )
+      },
+    })
+    w.__wake = () => {
+      w.__frozen = false
+      const held = w.__held.splice(0)
+      for (const handle of held) handle()
+      return held.length
+    }
+  })
+type FrozenWindow = { __frozen?: boolean; __held: unknown[]; __wake: () => number }
+/** Freeze the page (`freezable` installed on its context before it opened). */
+export const freeze = (page: Page) =>
+  page.evaluate(() => {
+    ;(window as unknown as FrozenWindow).__frozen = true
+  })
+/** What the frozen page has waiting for it. */
+export const heldIn = (page: Page) =>
+  page.evaluate(() => (window as unknown as FrozenWindow).__held.length)
+/** Wake it: what waited is handled, in order; resolves with how many messages that was. */
+export const wake = (page: Page) =>
+  page.evaluate(() => (window as unknown as FrozenWindow).__wake())

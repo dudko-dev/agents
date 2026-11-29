@@ -40,6 +40,61 @@ const firstChat = async (context: BrowserContext, script: (c: GeminiCall) => Gem
   return { a, callsA }
 }
 
+/**
+ * A tab the browser froze, as a phone freezes every tab out of sight: what other tabs post to it
+ * waits, in order, and is handled when it wakes (WebKit did exactly that on the owner's iPhone -
+ * the frozen tab took the message late) - while its Web Locks stay held. Neither way Chromium
+ * offers here does that: `Page.setWebLifecycleState({ state: 'frozen' })` changes nothing in this
+ * headless Chromium (153: no `freeze` event, the page stays visible, its timers fire and a
+ * BroadcastChannel message is handled at once - measured), and a debugger pause stops the timers
+ * but DROPS a channel message that arrives meanwhile (measured: never handled, even after the
+ * resume). So the page holds what its channels receive (an init script for the context, the same
+ * model as the core's `tests/session-send.test.ts`); its run is held at its model anyway.
+ */
+const freezable = (context: BrowserContext) =>
+  context.addInitScript(() => {
+    const w = window as unknown as {
+      __frozen?: boolean
+      __held: (() => void)[]
+      __wake: () => number
+    }
+    w.__held = []
+    const own = Object.getOwnPropertyDescriptor(BroadcastChannel.prototype, 'onmessage')!
+    Object.defineProperty(BroadcastChannel.prototype, 'onmessage', {
+      configurable: true,
+      get() {
+        return own.get!.call(this)
+      },
+      set(fn: ((event: MessageEvent) => void) | null) {
+        own.set!.call(
+          this,
+          typeof fn === 'function'
+            ? function (this: BroadcastChannel, event: MessageEvent) {
+                if (w.__frozen) w.__held.push(() => fn.call(this, event))
+                else fn.call(this, event)
+              }
+            : fn,
+        )
+      },
+    })
+    w.__wake = () => {
+      w.__frozen = false
+      const held = w.__held.splice(0)
+      for (const handle of held) handle()
+      return held.length
+    }
+  })
+type FrozenWindow = { __frozen?: boolean; __held: unknown[]; __wake: () => number }
+const freeze = (page: Page) =>
+  page.evaluate(() => {
+    ;(window as unknown as FrozenWindow).__frozen = true
+  })
+/** What the frozen page has waiting for it. */
+const heldIn = (page: Page) =>
+  page.evaluate(() => (window as unknown as FrozenWindow).__held.length)
+/** Wake it: what waited is handled, in order; resolves with how many messages that was. */
+const wake = (page: Page) => page.evaluate(() => (window as unknown as FrozenWindow).__wake())
+
 test('a key saved in one tab is in the other tab’s settings without a reload', async ({
   context,
 }) => {
@@ -129,6 +184,97 @@ test('a run in one tab shows live in the other, which can write to it (marked) a
   second.open()
   // Nothing was synthesized after the stop.
   expect(callsA.some((c) => c.stage === 'synthesizer' && c.user.includes('slow job'))).toBe(false)
+})
+
+test('a tab the browser froze mid-run (a phone in the background): a message written to it waits for it, then ONE run handles it, once', async ({
+  context,
+}) => {
+  const step = hold()
+  const script = (c: GeminiCall): GeminiReply => {
+    if (c.user.includes('hello there') && !c.user.includes('slow job')) {
+      return c.stage === 'planner' ? plan('Say hi') : { text: 'Hi.' }
+    }
+    if (c.stage === 'planner') return plan('Add a note')
+    if (c.stage === 'executor') {
+      return c.functionResponses.length === 0
+        ? { call: { name: 'add_note', args: { text: 'slow' } }, waitFor: step.opened }
+        : { text: 'Added.' }
+    }
+    if (c.stage === 'replanner')
+      return { text: JSON.stringify({ decision: 'continue', reason: 'ok' }) }
+    return { text: 'Done.' }
+  }
+  await freezable(context)
+  const { a, callsA } = await firstChat(context, script)
+  const b = await context.newPage()
+  const callsB = await mockGemini(b, script)
+  await b.goto('/')
+  await expect(answers(b).last()).toHaveText('Hi.')
+
+  await send(a, 'slow job')
+  await expect(b.locator('.awr-tabnote')).toContainText('Running in another tab')
+  await expect(b.locator('.awr-msg--user .awr-msg__bubble').last()).toHaveText('slow job')
+  // A's run waits for its model (the first round of the step, held).
+  await expect
+    .poll(() => callsA.filter((c) => c.stage === 'executor' && c.user.includes('slow job')).length)
+    .toBe(1)
+
+  // A goes to the background and the browser freezes it - what iOS does to a tab out of sight.
+  await freeze(a)
+  const box = b.getByRole('textbox', { name: 'Message' })
+  await box.fill('Can you?')
+  await b.getByRole('button', { name: 'Send to the agent' }).click()
+  await expect(box).toHaveValue('')
+  const queued = b.locator('.awr-queued__item')
+  await expect(queued).toHaveCount(1)
+  await expect(queued).toContainText('Can you?')
+  await expect(queued).toContainText('waiting for the other tab to pick it up')
+  // The message is in A, waiting for it to wake.
+  await expect.poll(() => heldIn(a)).toBeGreaterThan(0)
+  // Past the 3 s a message used to be given before B called it "Not delivered" (the library's old
+  // bound): still waiting for A - no "Not delivered", no Send now, and A is not taken for gone.
+  await b.waitForTimeout(3_500)
+  await expect(queued).toHaveCount(1)
+  await expect(queued).toContainText('waiting for the other tab to pick it up')
+  await expect(b.locator('.awr-queued__item--undelivered')).toHaveCount(0)
+  await expect(b.getByRole('button', { name: 'Send now' })).toHaveCount(0)
+  await expect(b.locator('.awr-tabnote')).toContainText('Running in another tab')
+
+  expect(await a.locator('.awr-queued__item').count(), 'nothing reached A while frozen').toBe(0)
+  expect(await wake(a)).toBeGreaterThan(0)
+
+  // A woke and took it: B's entry becomes that run's own - one entry, not two.
+  await expect(queued).toHaveCount(1)
+  await expect(queued).toContainText('from another tab')
+  await expect(queued).toContainText('waiting for the agent’s next step')
+  await expect(a.locator('.awr-queued__item')).toHaveCount(1)
+  await expect(a.locator('.awr-queued__item')).toContainText('Can you?')
+
+  step.open()
+  await expect(answers(a).last()).toHaveText('Done.')
+  await expect(answers(b).last()).toHaveText('Done.')
+  // It reached A's model at the next boundary - in A's run, the only one: no run of its own in A
+  // (a follow-up would plan it) and none in B, which never called the model.
+  const round2 = callsA.filter((c) => c.stage === 'executor' && c.user.includes('slow job'))[1]
+  expect(round2.user).toContain('Can you?')
+  expect(callsA.filter((c) => c.stage === 'planner')).toHaveLength(2)
+  expect(callsB).toHaveLength(0)
+  // Shown once, where it arrived - in both tabs; a turn of its own in neither.
+  for (const page of [a, b]) {
+    await expect(page.locator('.awr-note').filter({ hasText: 'Can you?' })).toHaveCount(1)
+    await expect(page.locator('.awr-msg--user .awr-msg__bubble')).toHaveText([
+      'hello there',
+      'slow job',
+    ])
+    await expect(page.locator('.awr-queued__item')).toHaveCount(0)
+  }
+  await expect(b.locator('.awr-tabnote')).toHaveCount(0)
+  // The saved chat holds it once.
+  await a.reload()
+  await expect(answers(a).last()).toHaveText('Done.')
+  await expect(a.locator('.awr-msg--user .awr-msg__bubble')).toHaveText(['hello there', 'slow job'])
+  await expect(a.locator('.awr-note').filter({ hasText: 'Can you?' })).toHaveCount(1)
+  expect(callsB).toHaveLength(0)
 })
 
 test('a second run of the same conversation waits for the first, then goes with its turn in memory', async ({

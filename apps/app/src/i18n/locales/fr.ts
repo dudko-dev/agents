@@ -574,6 +574,7 @@ const fr: Catalog = {
   'awr.queuedWaiting': 'attend la prochaine étape de l’assistant',
   'awr.queuedForSessionTab': 'attend que l’autre onglet ait fini',
   'awr.queuedForSessionRun': 'attend la fin de l’autre réponse',
+  'awr.queuedForOtherTab': 'attend que l’autre onglet le reçoive',
   'awr.noteRound': 'vous avez dit, entre deux appels d’outils',
   'awr.noteStep': 'vous avez dit, après cette étape',
   'awr.noteFinal': 'vous avez dit, avant la réponse',

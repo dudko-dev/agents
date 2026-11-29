@@ -559,6 +559,7 @@ const bg: Catalog = {
   'awr.queuedWaiting': 'чака следващата стъпка на асистента',
   'awr.queuedForSessionTab': 'чака другият раздел да приключи',
   'awr.queuedForSessionRun': 'чака другият отговор да приключи',
+  'awr.queuedForOtherTab': 'чака другият раздел да го приеме',
   'awr.noteRound': 'казахте между извикванията на инструменти',
   'awr.noteStep': 'казахте след тази стъпка',
   'awr.noteFinal': 'казахте преди отговора',

@@ -550,6 +550,7 @@ const sv: Catalog = {
   'awr.queuedWaiting': 'väntar på assistentens nästa steg',
   'awr.queuedForSessionTab': 'väntar på att den andra fliken ska bli klar',
   'awr.queuedForSessionRun': 'väntar på att det andra svaret ska bli klart',
+  'awr.queuedForOtherTab': 'väntar på att den andra fliken ska ta emot det',
   'awr.noteRound': 'du skrev, mellan verktygsanrop',
   'awr.noteStep': 'du skrev, efter det här steget',
   'awr.noteFinal': 'du skrev, före svaret',
