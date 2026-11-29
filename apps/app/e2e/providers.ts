@@ -142,6 +142,35 @@ export const plan = (...steps: string[]): GeminiReply => ({
  * Gemini: the model list (`GET /v1beta/models`, the recorded listing) and `generateContent` /
  * `streamGenerateContent` answered by `script`. `listStatus` makes the listing fail (a bad key).
  */
+/** One embedding request the scripted Gemini answered: the texts it carried, its model and key. */
+export interface EmbeddingCall {
+  host: string
+  model: string
+  texts: string[]
+  dimensions: number | undefined
+  taskType: string | undefined
+  key: string
+}
+
+/**
+ * The scripted embedding model: a word's CONCEPT, not the word - so a text and a query that share
+ * no word but mean the same land close. Eight dimensions (money, plumbing, garden, food, travel,
+ * health, music, and a small constant so no vector is zero). Neutral words only.
+ */
+const CONCEPTS: RegExp[] = [
+  /\b(invoice|invoices|payment|paid|pay|bill|receipt|cost|price|settled|euro|euros)\b/gi,
+  /\b(plumber|plumbing|pipe|pipes|leak|tap|drain|boiler|repair)\b/gi,
+  /\b(garden|allotment|compost|beds|shed|seeds|spring)\b/gi,
+  /\b(recipe|soup|bread|dinner|cook|oven)\b/gi,
+  /\b(train|flight|trip|hotel|travel|ticket)\b/gi,
+  /\b(doctor|health|appointment|medicine)\b/gi,
+  /\b(piano|song|music|concert)\b/gi,
+]
+export const toyEmbedding = (text: string): number[] => [
+  ...CONCEPTS.map((re) => (text.match(re) ?? []).length),
+  0.05,
+]
+
 export const mockGemini = async (
   page: Page,
   script: (call: GeminiCall) => GeminiReply = () => ({ text: 'Hello.' }),
@@ -151,9 +180,12 @@ export const mockGemini = async (
     models?: (request: number) => unknown
     /** What the speech-to-text model (`POST /v1beta/interactions`) heard - or its error status. */
     transcribe?: (call: TranscriptionCall) => string | { status: number }
+    /** An embedding request's answer status instead of the vectors (a refusal, a quota). */
+    embedStatus?: (call: EmbeddingCall) => number | undefined
   } = {},
 ) => {
   const calls: GeminiCall[] = []
+  const embeddings: EmbeddingCall[] = []
   const transcriptions: TranscriptionCall[] = []
   const speeches: SpeechCall[] = []
   const listing: { requests: number; keys: string[] } = { requests: 0, keys: [] }
@@ -225,6 +257,40 @@ export const mockGemini = async (
           ],
           usage: { total_input_tokens: 40, total_output_tokens: 8, total_tokens: 48 },
         }),
+      )
+    }
+    const embed = /\/models\/([^:/?]+):(batchEmbedContents|embedContent)$/.exec(url.pathname)
+    if (req.method() === 'POST' && embed) {
+      // The embedding model ("Search by meaning"): texts in, the toy vectors out.
+      type One = {
+        content?: { parts?: { text?: string }[] }
+        outputDimensionality?: number
+        taskType?: string
+      }
+      const sent = (req.postDataJSON() ?? {}) as One & { requests?: One[] }
+      const ones = embed[2] === 'batchEmbedContents' ? (sent.requests ?? []) : [sent]
+      const call: EmbeddingCall = {
+        host: url.host,
+        model: embed[1],
+        texts: ones.map((o) => (o.content?.parts ?? []).map((p) => p.text ?? '').join('')),
+        dimensions: ones[0]?.outputDimensionality,
+        taskType: ones[0]?.taskType,
+        key: req.headers()['x-goog-api-key'] ?? '',
+      }
+      embeddings.push(call)
+      const status = options.embedStatus?.(call)
+      if (status)
+        return route.fulfill(
+          json(
+            { error: { code: status, message: 'Refused', status: 'RESOURCE_EXHAUSTED' } },
+            status,
+          ),
+        )
+      const vectors = call.texts.map((t) => ({ values: toyEmbedding(t) }))
+      return route.fulfill(
+        json(
+          embed[2] === 'batchEmbedContents' ? { embeddings: vectors } : { embedding: vectors[0] },
+        ),
       )
     }
     const body = (req.postDataJSON() ?? {}) as Body
@@ -363,7 +429,7 @@ export const mockGemini = async (
         if (!reply.waitFor) throw err
       })
   })
-  return { calls, listing, raw, transcriptions, speeches }
+  return { calls, listing, raw, transcriptions, speeches, embeddings }
 }
 
 /**
@@ -421,6 +487,47 @@ export const mockOpenAIAudio = async (
     return route.fulfill(json({ error: { message: 'not scripted' } }, 404))
   })
   return { transcriptions, speeches, raw }
+}
+
+/**
+ * OpenAI's embeddings (`POST /v1/embeddings`), scripted with the same toy embedding of concepts
+ * as Gemini's. Register it AFTER `mockChatApi` for the same host: Playwright tries the last route
+ * first, and this one passes every other path on. Every request is recorded (texts, model, key).
+ */
+export const mockOpenAIEmbeddings = async (page: Page) => {
+  const embeddings: EmbeddingCall[] = []
+  await page.route('https://api.openai.com/v1/embeddings', async (route: Route) => {
+    const req = route.request()
+    if (req.method() === 'OPTIONS')
+      return route.fulfill({
+        status: 204,
+        headers: { ...CORS, 'access-control-allow-headers': '*' },
+      })
+    const body = (req.postDataJSON() ?? {}) as {
+      model?: string
+      input?: string | string[]
+      dimensions?: number
+    }
+    const texts = Array.isArray(body.input) ? body.input : [body.input ?? '']
+    embeddings.push({
+      host: new URL(req.url()).host,
+      model: body.model ?? '',
+      texts,
+      dimensions: body.dimensions,
+      taskType: undefined,
+      key: (req.headers().authorization ?? '').replace(/^Bearer /, ''),
+    })
+    const tokens = texts.join(' ').length
+    return route.fulfill(
+      json({
+        object: 'list',
+        model: body.model,
+        data: texts.map((t, index) => ({ object: 'embedding', index, embedding: toyEmbedding(t) })),
+        usage: { prompt_tokens: tokens, total_tokens: tokens },
+      }),
+    )
+  })
+  return { embeddings }
 }
 
 /** A request as text: its method and URL, every header, the body. */

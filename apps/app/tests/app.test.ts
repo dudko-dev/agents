@@ -188,6 +188,7 @@ describe('stored state', () => {
         readAloudEngine: 'device',
         memory: true,
         localSearch: true,
+        semanticSearch: false,
       },
     )
     assert.equal(parseSettings('{"imageGeneration":false}').imageGeneration, false)
@@ -211,6 +212,21 @@ describe('stored state', () => {
     assert.equal(DEFAULT_SETTINGS.localSearch, true)
     assert.equal(parseSettings('{"v":4}').localSearch, true)
     assert.equal(parseSettings('{"v":4,"localSearch":false}').localSearch, false)
+    // Search by meaning sends the person's text and costs money: on ONLY when turned on.
+    assert.equal(DEFAULT_SETTINGS.semanticSearch, false)
+    assert.equal(parseSettings('{"v":4}').semanticSearch, false)
+    assert.equal(parseSettings('{"v":4,"semanticSearch":true}').semanticSearch, true)
+    for (const odd of ['"yes"', '1', 'null', '{}'])
+      assert.equal(parseSettings(`{"v":4,"semanticSearch":${odd}}`).semanticSearch, false, odd)
+    assert.deepEqual(
+      parseSettings('{"v":4,"embeddingModel":{"provider":"openai","id":"text-embedding-3-small"}}')
+        .embeddingModel,
+      { provider: 'openai', id: 'text-embedding-3-small' },
+    )
+    assert.equal(
+      parseSettings('{"v":4,"embeddingModel":{"provider":"nope","id":"x"}}').embeddingModel,
+      undefined,
+    )
     for (const odd of ['"no"', '0', 'null', '{}'])
       assert.equal(parseSettings(`{"v":4,"localSearch":${odd}}`).localSearch, true, odd)
     assert.deepEqual(
@@ -246,6 +262,7 @@ describe('stored state', () => {
         readAloudEngine: 'device',
         memory: true,
         localSearch: true,
+        semanticSearch: false,
       },
     )
     assert.deepEqual(migrateSettings({ language: 'fr' }), { language: 'fr', v: 4, roles: {} })

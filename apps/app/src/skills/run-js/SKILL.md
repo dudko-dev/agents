@@ -2,6 +2,7 @@
 name: computing-with-run-js
 description: When an exact result is needed or the work is mechanical - arithmetic, dates, counting, sorting, parsing JSON or CSV, regex, checking an answer - write a small JavaScript program and run it with run_js instead of working it out in prose.
 ---
+
 # Computing with run_js
 
 `run_js({ code })` runs JavaScript (ES2023) in a sandbox: no network, no page.

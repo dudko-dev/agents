@@ -1,7 +1,16 @@
+import { embedderFor } from '../agent/embed.ts'
 import { getWorkspace } from '../files/workspace.ts'
+import { getCredential } from '../state/vault.ts'
 import { isFrozen, onFreeze } from '../state/other-tabs.ts'
 import { onOtherTabChange } from '../storage.ts'
 import { registerIndex } from './drop.ts'
+import {
+  onSemanticChoice,
+  publishProgress,
+  registerSemanticControls,
+  semanticChoice,
+  type SemanticSetting,
+} from './progress.ts'
 import { KnowledgeService } from './service.ts'
 import type { ChatSource } from './sources.ts'
 
@@ -10,7 +19,8 @@ let service: KnowledgeService | undefined
 /**
  * The page's one search index, over the app's workspace and its saved chats (`chats`: the chat
  * route's `ChatHistoryStore`). Nothing starts until `setEnabled(true)` (`ui/ChatRoute.tsx`, by
- * the setting); a frozen tab stops it.
+ * the setting); a frozen tab stops it. "Search by meaning" follows the choice the app sets from
+ * the settings (`progress.ts`); its progress goes back there for Settings.
  */
 export const getKnowledge = (chats: ChatSource): KnowledgeService => {
   if (service) return service
@@ -20,6 +30,22 @@ export const getKnowledge = (chats: ChatSource): KnowledgeService => {
     chats,
     frozen: isFrozen,
     onOtherTab: (scope, listener) => onOtherTabChange(scope, listener),
+    onProgress: publishProgress,
+  })
+  const follow = (choice: SemanticSetting) =>
+    created.setSemantic(
+      choice === 'unknown'
+        ? 'unknown'
+        : choice === 'off'
+          ? undefined
+          : embedderFor(choice, { credential: getCredential }),
+    )
+  follow(semanticChoice())
+  onSemanticChoice(follow)
+  registerSemanticControls({
+    pause: () => created.pauseSemantic(),
+    resume: () => created.resumeSemantic(),
+    retry: () => created.retrySemantic(),
   })
   onFreeze(() => created.stop())
   registerIndex(created)

@@ -228,8 +228,98 @@ its own.
   `tools`, `drop`. NOT in a backup (it is built again; after a restore the next pass brings it up to
   date); "Delete everything" deletes it (`DATABASES`); its text never reaches a log. Guards:
   `tests/knowledge.test.ts` (+ mutation checks), the `chats` scope in `tests/tabs.test.ts`,
-  `e2e/local-search.spec.ts` (`SEARCH_RENDERS=<dir>` writes the Settings renders). Embeddings from
-  a provider are a later phase: no embedding code, no provider call here.
+  `e2e/local-search.spec.ts` (`SEARCH_RENDERS=<dir>` writes the Settings renders).
+  **Search by meaning** (`settings.semanticSearch`, OFF unless turned on - absent or anything but
+  `true` is off; only with `localSearch`, and turning the index off turns it off too): the index's
+  chunks embedded by a connected provider's embedding model (`ProviderDef.embeddings`: Google,
+  OpenAI, Qwen - below), the person's key decrypted at each call, from the PAGE (`agent/embed.ts`,
+  `embedMany` through `providerFetch`, one request, no retry; a failure is an `EmbedError` kind,
+  never the provider's text) - the worker never calls out and never sees a key. WHO embeds never
+  changes by itself (`models/embeddings.ts`' `resolveSemantic`, pure, tested): turning it on SAVES
+  the provider and the model Settings showed (`roles.embeddings` + `embeddingModel`); while on only
+  they embed - the chat's provider, a new connection, a better default never move it
+  (`resolveEmbeddingProvider` is only Settings' SUGGESTION while it is off). Another provider or
+  model while on is a switch Settings asks first (`semantic-switch`: what is sent where, the
+  estimate of everything) and then everything is embedded again. The saved provider disconnected
+  or unable, or the saved model gone from its listing, or no provider saved at all (`unsaved`: a
+  record from before it was saved): it turns itself OFF (`semanticOff` in the settings says why -
+  `semanticOffOf`, `ks.semOffProvider` / `semOffModel` / `semOffUnsaved` - shown until it is on
+  again; the vectors deleted) - never a fallback. Not known yet - the vault unread or its read
+  FAILED (`useConnections().failed`), the listing unread, a placeholder, of an older
+  `LISTING_SCHEMA`, or being read (Models → Refresh) - is `unknown`: nothing more sent AND nothing
+  cleared; a batch already out is not aborted (it is paid for). Known again with the SAME model
+  (`chosenKey`, which a moment of not known does not forget) it carries on AS IT WAS: Stopped
+  stays stopped until Resume, a failure until Try again, a quota wait waits the rest with its
+  count; only another key is a new start. `App` turns that into ONE setting (`knowledge/progress.ts`' `setSemanticChoice`: a
+  choice - provider, model, the vectors' key `provider|model|dimensions`, the credential's version
+  - `'off'` or `'unknown'`); the page's index follows it (`app.ts` → `service.setSemantic(embedder
+  | undefined | 'unknown')`); only an explicit off clears the vectors. The work (`service.ts`, after each pass): the worker
+  hands out the text of chunks it HOLDS without a vector (`pending`: newest first, a random start
+  among the first few batches so two tabs mostly take different ones, each checked against the
+  database first - another tab's vector is loaded, not sent again), the embedder sends them, the
+  worker keeps a vector only for that model and a chunk it still holds with the hash of that text
+  (`putVectors`). Bounds (`EMBEDDING_LIMITS` in `knowledge/limits.ts`, each justified there): 32
+  texts a request (and the provider's own: Qwen 10), 2,000 characters a text (cut by the worker AND
+  the page), 20 requests and 30,000 tokens a minute - the queries counted too (one over the bound
+  answers by words, never waits) - 8,000 vectors, a 429 waits 60 s three times at most (the wait
+  is the service's - `quotaUntil` - so a change during it never leaves the work `waiting`: it
+  restarts and waits the rest), a query 10 s. Tokens are ESTIMATED by `knowledge/tokens.ts` (the
+  core's `estimateTokens`, by kind of character, errs high: Cyrillic / CJK 2-4x English - never
+  characters / 4); the worker keeps each chunk's (`VectorStatus.tokens` / `pendingTokens`). One
+  tab embeds at a time: the loop runs under the Web Lock `EMBED_LOCK` (`exclusive`, injectable).
+  The per-minute bounds are the LOCK HOLDER's own: the lock changes hands whenever the holder's
+  loop ends for a pass (a file or a chat changed), and the new holder counts only what it sent
+  itself - across tabs a minute can reach about twice the bound, at each hand-over; a search's
+  query is not under the lock and counts only in its own tab's minute. The loop (`embedLoop`):
+  `fresh()` (no change waiting) before anything is SENT; after a batch came back `kept()` - the
+  model still the one chosen (`chosenKey`: a newer credential of it, or a moment not known, is
+  the same model), not aborted (off, another model, Stop abort), the same worker - so a batch
+  paid for is kept whatever changed meanwhile and never sent again (`putVectors` drops only
+  chunks whose text changed); a quota answer is noted under `kept()` too, a failure only while
+  `going()` (an old credential refused is not this choice's failure);
+  `done` only when the worker reports nothing pending (a batch that came back empty because
+  another tab made it is drawn again); a loop that ends because its embedder was replaced (a newer
+  credential, another model) starts again with the new one. Stop / Resume / Try again in Settings
+  (`progress.ts`' controls; a stop lasts until Resume or the next start of the page - not known
+  for a moment does not end it): stopped, failed or waiting after a 429 (`quotaUntil`), NO query
+  is sent either; off, another model or Stop aborts a query in flight and its answer is not
+  used. Vectors (`vectors.ts`: unit length, `textHash`, `VectorIndex`, the cut - 60
+  candidates within 0.8 of the best AND over the model's absolute floor, `semanticFloor` in
+  `limits.ts` - each provider's value a JUDGMENT from the ranges its models are reported to give,
+  not measured (no recorded similarities in the tests), erring high: a query that means nothing
+  in the index finds nothing, a relevant part just under the floor only by its words) in the index's database (`db.ts` version 2: `vectors` by `doc`, the model in
+  `meta`): another model clears them all, a replaced or removed chunk drops its own in the same
+  transaction (`keptVectors`). Off deletes them in every case: through the worker when the index
+  runs, and from the page directly (`drop.ts`' `dropKnowledgeVectors`: the reserved name, NO
+  version, never makes the database, closes on `versionchange` - the one place outside the worker
+  that opens it, pinned by `tests/knowledge.test.ts`), so a tab whose index never started deletes
+  them too; a vector is written only while the model stored is still the one it was made for,
+  checked in the write's own transaction (`putVectors(model, …)`), and `pending` hands nothing out
+  once another tab turned it off or changed it. A KNOWN WINDOW, left as is: the model the vectors
+  are of is last-writer-wins (`engine.vectorModel` → `resetVectors`, no compare-and-set) - a tab
+  whose settings have not caught up yet (the storage event's delay) and whose loop starts in that
+  moment records its old model again and may send one batch for it, until its settings follow.
+  The upgrade from version 1: blocked by a tab of the older app, it waits `blockedWaitMs` (that
+  app closes on `versionchange`, so it is short), then fails as `Blocked` - and until that tab
+  lets go the WHOLE index waits, word search too: the service keeps its worker, asks again after
+  `waitMs` or at the next search, always over the ONE open request still queued (`db.ts`'
+  `request`: never a second beside it), and the tools say that another tab of an older app holds
+  the index (reload or close it).
+  A search embeds its query once (`embedQuery`), the worker fuses BM25F's list with the cosine one
+  (`fuseRankings`) and marks a hit found by meaning ALONE (`match: 'meaning'` - the tools pass it
+  on, pinned for both, their descriptions say it is approximate and that `score` only orders);
+  without a query vector - off, not known, stopped, failed, waiting after a 429, no vectors, over
+  the bound, a failed or slow call - BM25F's alone, as before. The query's tokens are charged to the run as phase `search`
+  (`toolRunContextOf(options).addUsage`); the building's tokens are shown in Settings (no run to
+  charge; Gemini reports none - estimated). Settings (`MemorySection.tsx`' `SemanticSearch`): the
+  suggestion (off) or the saved provider and model (on), what is sent where, the estimate (the
+  estimated tokens, the provider's dated price), the progress, the switch to confirm, why it turned
+  itself off; without a provider that embeds, the switch is disabled and says why. Not in a backup (derived: the README says so), "Delete
+  everything" deletes them with the index. Guards: `tests/semantic.test.ts` (+ mutation checks),
+  `e2e/semantic-search.spec.ts` (scripted Gemini and OpenAI embedding models - a toy embedding of
+  concepts -; the chat moved to another provider sends nothing to it, the key removed turns it
+  off, an explicit switch asks and re-embeds, off deletes from a tab whose index never started;
+  `SEMANTIC_RENDERS=<dir>` writes the Settings renders).
 - **What the app is, and its terms.** `ui/Onboarding.tsx`'s `LegalLinks`: one line (`legal.note`:
   free, open source, as is, no warranty) and two links - the site's `/terms/` (`TERMS_URL`) and
   the site's `/support/` (`SUPPORT_URL`: every way to give), each in a tab of its own, 40 px targets - at the
@@ -285,7 +375,7 @@ its own.
   case are made different in the archive).
 - `src/providers/` — one module per provider (`google.ts`, `anthropic.ts`, `openai.ts`,
   `openrouter.ts`, `deepseek.ts`, `qwen.ts`, `kimi.ts`), each a `ProviderDef`
-  (`def.ts`: fields, `list`, `chat`, `classify`, `isChat`, `isUnavailable`, `explain`, `image`, `search`, `transcription`, `speech`; later phases add their factories there); `registry.ts` is a record
+  (`def.ts`: fields, `list`, `chat`, `classify`, `isChat`, `isUnavailable`, `explain`, `image`, `search`, `transcription`, `speech`, `embeddings`; later phases add their factories there); `registry.ts` is a record
   of them - nothing else branches on a provider's name. A region (Qwen, Kimi) is a non-secret
   field of the credential, a `<select>` in the key form (`regionField`), and becomes a host only
   through `regionBaseUrl` - a value that is not one of the provider's is `invalid-credential`,
@@ -416,7 +506,7 @@ its own.
   (versioned `v`, `migrateSettings` - version 4: `chatModel` `{ provider, id }` (v3's chat
   provider's one id), `roleModels` (absent: the v3 choices, read from the chat provider's
   `models-db` record), `autoAcross`; a backup's settings go through it too; `roles` per capability - `chat`, `image`, `search`,
-  `transcription`, `speech` now, `embeddings` / `decision` for later phases; `updateSettings` - a
+  `transcription`, `speech`, `embeddings` now, `decision` for a later phase; `updateSettings` - a
   patch over the settings AS STORED -, `followSettings`, `approvalModeToSave`), `models-db`
   (writes resolve when committed and post `models`; `onversionchange` closes and starts the page
   again), `use-connections` (ids + a version per provider; `navigator.storage.persist()` after
@@ -640,7 +730,9 @@ pnpm nx typecheck app && pnpm nx format:check app
   XMLHttpRequest / WebSocket / EventSource / sendBeacon), `web_fetch` stays off, `run_js` has no
   network. A new place that makes a request is a change to that test, with the reason. The
   search over the files and chats makes none at all (`tests/knowledge.test.ts` scans
-  `src/knowledge/` for any request or console call). Web
+  `src/knowledge/` for any request or console call). Search by meaning makes no new kind of request either: its
+  embedding calls are the AI SDK's `embedMany` with `fetch: providerFetch`, from `agent/embed.ts`
+  (outside `src/knowledge/`), to the connected provider's host. Web
   search makes no new one: the core's Google provider gets `providerFetch` as its `fetch`, and an
   engine calls the core's guarded fetch with `fetch: providerFetch`.
 - The CSP for `/app/*` is in `apps/site/public/_headers`; a change to it, or anything new the app
@@ -860,7 +952,7 @@ pnpm nx typecheck app && pnpm nx format:check app
     `VoiceInputError` (`providers/voice-error.ts`), marked `[provider <id> voice <reason>]` and said
     as `voice.notTranscript` / `voice.unreadable` / `voice.tooLong`. Which models: the listing's
     `architecture.input_modalities` has `audio` and the output has text (`ModelInfo.audio`, kept
-    with or without tools - never a tier: `isChat` is `tools`; `LISTING_SCHEMA` 3; never a router -
+    with or without tools - never a tier: `isChat` is `tools`; `LISTING_SCHEMA` 3 (4 with the embedding models); never a router -
     no fixed price, the listing's `-1`). The default: a model whose listing BILLS audio
     (`pricing.audio` → `ModelInfo.audioPrice`) first - it hears it -, then priced before free, the
     cheapest AUDIO (not the text price), the newest. Checked live 2026-11-29 (one call each, through
@@ -887,6 +979,26 @@ pnpm nx typecheck app && pnpm nx format:check app
   What no test here sees: iOS (Safari's `MediaRecorder` gives `audio/mp4` - `audioTypeOf` names
   it, both providers took such a file -, the permission prompt of an installed copy, the
   speech voices of iOS). A change there is checked on a device.
+- **Embeddings: which providers, and how** (checked 2026-11-29: the request shapes from the AI
+  SDK packages installed and the providers' docs, CORS by a preflight with curl from Origin
+  https://agent.dudko.dev, `OPTIONS` with the request's headers, no key). Offered:
+  - Google: `gemini-embedding-001` (the default: released, the cheaper; task types
+    `RETRIEVAL_DOCUMENT` / `RETRIEVAL_QUERY`) and `gemini-embedding-2`, `outputDimensionality` 768,
+    `batchEmbedContents` (100 a request). The listing keeps them (`embedContent`, `embedding: true`,
+    no tools - never a chat model; `LISTING_SCHEMA` 4 - 3 was #159's audio models, so a listing it stored is read again). Preflight 200, the origin, `content-type,
+    x-goog-api-key`. $0.15 / $0.20 per million tokens.
+  - OpenAI: `text-embedding-3-small` (the default) / `-3-large` (`dimensions` 768) and `ada-002`
+    (1,536), `POST /v1/embeddings`. Preflight 200, the origin, `authorization, content-type`.
+    $0.02 / $0.13 / $0.10 per million.
+  - Qwen: `text-embedding-v4` / `-v3` (`dimensions` 768, 10 a request) at the key's region's
+    `compatible-mode/v1/embeddings`. Preflight 200, `*`, on both hosts. ~$0.07 per million.
+  Not offered: Anthropic, DeepSeek, Kimi - no embedding API (DeepSeek's package throws for one);
+  OpenRouter - its package has an embedding model and its API `/api/v1/embeddings`, but nothing
+  may be sent to openrouter.ai from here, so neither its listing of embedding models nor CORS could
+  be checked (its recorded listing keeps none) - a follow-up with a recorded listing; Cloudflare
+  Workers AI is a removed provider. A new one: `ProviderDef.embeddings` (`is`, `rank`,
+  `maxPerCall`, `dimensions`, `options`, `price` - dated -, `build` with `providerFetch`),
+  `withEmbeddings(...)`, a test in `tests/semantic.test.ts`.
 - **Scanned PDFs: their pages as pictures** (there is no OCR). `tools/docs/scan.ts` (pure:
   `SCAN_LIMITS` - 20 pages a PDF, the composer's own `maxImages`, ~30k input tokens; a page at
   1568 px / 1.15 MP, the composer's picture bounds, so it sends the page as made; a page's picture

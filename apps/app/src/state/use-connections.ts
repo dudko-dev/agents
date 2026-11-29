@@ -28,6 +28,8 @@ export const useConnections = () => {
   const [connected, setConnected] = useState<ProviderId[]>([])
   const [versions, setVersions] = useState<Partial<Record<ProviderId, number>>>({})
   const [loaded, setLoaded] = useState(false)
+  // The last read of the vault failed (it reads as none connected): not known, not "none".
+  const [failed, setFailed] = useState(false)
   const [reads, setReads] = useState(0)
   // Another tab stored or removed a key (the vault's notice says no more than that): the
   // connected providers are listed again - by their refs, nothing decrypted. A provider that came
@@ -39,10 +41,14 @@ export const useConnections = () => {
     // First what is left of a provider the app no longer offers is removed, then the vault is read.
     void forgetRemovedProviders()
       .then(connectedProviders)
-      .catch(() => [] as ProviderId[])
-      .then((ids) => {
+      .then(
+        (ids) => ({ ids, ok: true }),
+        () => ({ ids: [] as ProviderId[], ok: false }),
+      )
+      .then(({ ids, ok }) => {
         if (!active) return
         setConnected(ids)
+        setFailed(!ok)
         setLoaded(true)
       })
     return () => {
@@ -80,7 +86,7 @@ export const useConnections = () => {
     bump(provider)
   }, [])
 
-  return { connected, versions, loaded, connect, recheck, remove }
+  return { connected, versions, loaded, failed, connect, recheck, remove }
 }
 
 export type Connections = ReturnType<typeof useConnections>

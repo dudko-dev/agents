@@ -401,6 +401,48 @@ const da: Catalog = {
   'ks.on': 'Søg i mine filer og chats',
   'ks.off':
     'Fra: assistenten kan ikke søge i dine filer og chats, og indekset er slettet fra denne enhed. Slå det til for at bygge det igen.',
+  'ks.semTitle': 'Søgning efter betydning',
+  'ks.semLead':
+    'Finder også det, du mener, ikke kun de ord, du skriver: “regningen fra VVS-manden” kan finde en note om “betaling for reparation af røret”. Det kræver en tilsluttet udbyder, der laver embeddings, og det er slået fra, til du slår det til.',
+  'ks.semOn': 'Søgning efter betydning',
+  'ks.semNoProvider':
+    'Ingen af dine tilsluttede udbydere laver embeddings her (Google, OpenAI og Qwen gør). Tilslut en af dem for at slå det til; søgning efter ord virker som før.',
+  'ks.semModel': 'Embedding-model',
+  'ks.semNoModel': '{provider} viser ingen embedding-model for denne nøgle.',
+  'ks.semOffProvider':
+    'Søgning efter betydning slog sig selv fra: {provider}, som lavede vektorerne, er ikke længere tilsluttet eller kan ikke længere lave dem. Intet blev sendt til en anden udbyder, og vektorerne blev slettet. Slå den til igen for at vælge, hvem der laver dem.',
+  'ks.semOffModel':
+    'Søgning efter betydning slog sig selv fra: {model} er ikke længere på listen over modeller hos {provider}. Intet blev sendt til en anden model, og vektorerne blev slettet. Slå den til igen for at vælge en model.',
+  'ks.semOffUnsaved':
+    'Søgning efter betydning slog sig selv fra: der var ikke gemt nogen udbyder til at lave vektorerne. Intet blev sendt til en anden udbyder, og vektorerne blev slettet. Slå den til igen for at vælge, hvem der laver dem.',
+  'ks.semSends':
+    'Når det er slået til, sendes teksten fra dine indekserede filer og chats til {provider} ({model}) med din nøgle, nogle dele ad gangen, og laves om til vektorer - lister af tal, der står for betydningen. Hver søgning sender også sin forespørgsel. Vektorerne bliver på denne enhed; en backup indeholder dem ikke (de laves igen ud fra teksten). Slår du det fra, slettes de.',
+  'ks.semSwitchAsk':
+    'Skift til {provider} ({model})? Teksten i hele dit indeks sendes dertil igen med din nøgle, og de vektorer, der er lavet indtil nu, slettes.',
+  'ks.semSwitch': 'Skift og send igen',
+  'ks.semCost':
+    'At sende for det, indekset rummer nu: omkring {tokens} tokens, omkring {cost} til udbyderens listepris.',
+  'ks.semCostUnknown': 'At sende for det, indekset rummer nu: omkring {tokens} tokens.',
+  'ks.semProgress': 'Dele af indekset med vektorer: {embedded} af {chunks}.',
+  'ks.semStarting': 'Starter, når en chat er åben.',
+  'ks.semBuilding': 'Laver vektorer, nogle dele ad gangen…',
+  'ks.semWaiting': 'Udbyderens grænse pr. minut er nået: prøver igen om et minut.',
+  'ks.semDone': 'Klar: hele indekset søges også efter betydning.',
+  'ks.semPaused': 'Stoppet: intet sendes, før du fortsætter (eller åbner appen igen).',
+  'ks.semFull': 'Grænsen på {max} vektorer er nået: resten af indekset søges kun efter ord.',
+  'ks.semFailed': 'Stoppet: {reason} Søgning efter ord virker som før.',
+  'ks.semFail.refused': 'udbyderen afviste nøglen.',
+  'ks.semFail.quota': 'udbyderens kvote er brugt.',
+  'ks.semFail.noBalance': 'kontoen har ingen saldo tilbage.',
+  'ks.semFail.notOffered': 'denne model er ikke tilgængelig for denne nøgle.',
+  'ks.semFail.network': 'udbyderen svarede ikke.',
+  'ks.semFail.failed': 'udbyderens svar kunne ikke bruges.',
+  'ks.semQueryFailed': 'Den seneste søgning kunne ikke bruge betydning og søgte kun efter ord.',
+  'ks.semSent': 'Sendt fra denne side indtil nu: {tokens} tokens.',
+  'ks.semSentAbout': 'Sendt fra denne side indtil nu: omkring {tokens} tokens.',
+  'ks.semStop': 'Stop',
+  'ks.semResume': 'Fortsæt',
+  'ks.semRetry': 'Prøv igen',
   'sk.title': 'Færdigheder',
   'sk.lead':
     'En færdighed er et sæt instruktioner til en type opgave. Assistenten ser beskrivelsen af hver færdighed og læser resten, kun når en opgave har brug for det.',

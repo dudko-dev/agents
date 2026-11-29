@@ -409,6 +409,49 @@ const cs: Catalog = {
   'ks.on': 'Hledat v mých souborech a chatech',
   'ks.off':
     'Vypnuto: asistent nemůže hledat ve vašich souborech a chatech a index je z tohoto zařízení smazán. Zapněte, aby se znovu sestavil.',
+  'ks.semTitle': 'Hledání podle významu',
+  'ks.semLead':
+    'Najde i to, co myslíte, nejen napsaná slova: „faktura od instalatéra“ může najít poznámku o „platbě za opravu potrubí“. Potřebuje připojeného poskytovatele, který vytváří embeddingy, a je vypnuté, dokud ho nezapnete.',
+  'ks.semOn': 'Hledání podle významu',
+  'ks.semNoProvider':
+    'Žádný z připojených poskytovatelů zde embeddingy nevytváří (Google, OpenAI a Qwen ano). Připojte jednoho z nich, abyste to mohli zapnout; hledání podle slov funguje dál.',
+  'ks.semModel': 'Model pro embeddingy',
+  'ks.semNoModel': '{provider} pro tento klíč nenabízí žádný model pro embeddingy.',
+  'ks.semOffProvider':
+    'Hledání podle významu se samo vypnulo: {provider}, který vytvářel vektory, už není připojen nebo je už vytvářet nemůže. Nic nebylo odesláno jinému poskytovateli a vektory byly smazány. Zapněte je znovu a vyberte, kdo je bude vytvářet.',
+  'ks.semOffModel':
+    'Hledání podle významu se samo vypnulo: {model} už není v seznamu modelů {provider}. Nic nebylo odesláno jinému modelu a vektory byly smazány. Zapněte je znovu a vyberte model.',
+  'ks.semOffUnsaved':
+    'Hledání podle významu se samo vypnulo: nebyl uložen žádný poskytovatel, který by vytvářel vektory. Nic nebylo odesláno jinému poskytovateli a vektory byly smazány. Zapněte je znovu a vyberte, kdo je bude vytvářet.',
+  'ks.semSends':
+    'Když je zapnuté, text vašich indexovaných souborů a chatů se posílá do {provider} ({model}) s vaším klíčem, po několika částech, a mění se na vektory - řady čísel, které vyjadřují význam. Každé hledání pošle i svůj dotaz. Vektory zůstávají v tomto zařízení; záloha je neobsahuje (vytvoří se znovu z textu). Vypnutí je smaže.',
+  'ks.semSwitchAsk':
+    'Přejít na {provider} ({model})? Text celého vašeho indexu se tam znovu odešle s vaším klíčem a dosud vytvořené vektory se smažou.',
+  'ks.semSwitch': 'Přejít a odeslat znovu',
+  'ks.semCost':
+    'K odeslání za to, co index nyní obsahuje: asi {tokens} tokenů, asi {cost} podle ceníku poskytovatele.',
+  'ks.semCostUnknown': 'K odeslání za to, co index nyní obsahuje: asi {tokens} tokenů.',
+  'ks.semProgress': 'Části indexu s vektory: {embedded} z {chunks}.',
+  'ks.semStarting': 'Začne, když je otevřený chat.',
+  'ks.semBuilding': 'Vytvářejí se vektory, po několika částech…',
+  'ks.semWaiting': 'Byl dosažen minutový limit poskytovatele: další pokus za minutu.',
+  'ks.semDone': 'Hotovo: celý index se prohledává i podle významu.',
+  'ks.semPaused':
+    'Zastaveno: nic se neposílá, dokud nebudete pokračovat (nebo znovu neotevřete aplikaci).',
+  'ks.semFull': 'Bylo dosaženo limitu {max} vektorů: zbytek indexu se prohledává jen podle slov.',
+  'ks.semFailed': 'Zastaveno: {reason} Hledání podle slov funguje jako dřív.',
+  'ks.semFail.refused': 'poskytovatel odmítl klíč.',
+  'ks.semFail.quota': 'byla vyčerpána kvóta poskytovatele.',
+  'ks.semFail.noBalance': 'na účtu nezbývá žádný zůstatek.',
+  'ks.semFail.notOffered': 'tento model není pro tento klíč dostupný.',
+  'ks.semFail.network': 'poskytovatel neodpověděl.',
+  'ks.semFail.failed': 'odpověď poskytovatele nešlo použít.',
+  'ks.semQueryFailed': 'Poslední hledání nemohlo použít význam, a tak hledalo jen podle slov.',
+  'ks.semSent': 'Z této stránky zatím odesláno: {tokens} tokenů.',
+  'ks.semSentAbout': 'Z této stránky zatím odesláno: asi {tokens} tokenů.',
+  'ks.semStop': 'Zastavit',
+  'ks.semResume': 'Pokračovat',
+  'ks.semRetry': 'Zkusit znovu',
   'sk.title': 'Dovednosti',
   'sk.lead':
     'Dovednost je sada pokynů pro určitý druh úkolu. Asistent vidí popis každé dovednosti a zbytek čte, jen když to úkol potřebuje.',

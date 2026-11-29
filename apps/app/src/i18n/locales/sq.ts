@@ -405,6 +405,50 @@ const sq: Catalog = {
   'ks.on': 'Kërko në skedarët dhe bisedat e mia',
   'ks.off':
     'Joaktive: asistenti nuk mund të kërkojë në skedarët dhe bisedat tuaja, dhe indeksi fshihet nga kjo pajisje. Aktivizojeni që të ndërtohet përsëri.',
+  'ks.semTitle': 'Kërkim sipas kuptimit',
+  'ks.semLead':
+    'Gjen edhe atë që keni parasysh, jo vetëm fjalët që shkruani: “fatura nga hidrauliku” mund të gjejë një shënim për “pagesën për riparimin e tubit”. Duhet një ofrues i lidhur që bën embeddings, dhe është i fikur derisa ta ndizni.',
+  'ks.semOn': 'Kërkim sipas kuptimit',
+  'ks.semNoProvider':
+    'Asnjë nga ofruesit e lidhur nuk bën embeddings këtu (Google, OpenAI dhe Qwen po). Lidhni njërin prej tyre për ta ndezur; kërkimi me fjalë punon si më parë.',
+  'ks.semModel': 'Modeli i embeddings',
+  'ks.semNoModel': '{provider} nuk liston asnjë model embeddings për këtë çelës.',
+  'ks.semOffProvider':
+    'Kërkimi sipas kuptimit u fik vetë: {provider}, që bënte vektorët, nuk është më i lidhur ose nuk mund t’i bëjë më. Asgjë nuk u dërgua te një ofrues tjetër dhe vektorët u fshinë. Ndizeni përsëri për të zgjedhur kush i bën.',
+  'ks.semOffModel':
+    'Kërkimi sipas kuptimit u fik vetë: {model} nuk është më në listën e modeleve të {provider}. Asgjë nuk u dërgua te një model tjetër dhe vektorët u fshinë. Ndizeni përsëri për të zgjedhur një model.',
+  'ks.semOffUnsaved':
+    'Kërkimi sipas kuptimit u fik vetë: nuk ishte ruajtur asnjë ofrues për të bërë vektorët. Asgjë nuk u dërgua te një ofrues tjetër dhe vektorët u fshinë. Ndizeni përsëri për të zgjedhur kush i bën.',
+  'ks.semSends':
+    'Kur është ndezur, teksti i skedarëve dhe bisedave të indeksuara dërgohet te {provider} ({model}) me çelësin tuaj, disa pjesë njëherësh, dhe kthehet në vektorë - lista numrash që përfaqësojnë kuptimin. Çdo kërkim dërgon edhe pyetjen e vet. Vektorët mbeten në këtë pajisje; një kopje rezervë nuk i përmban (bëhen përsëri nga teksti). Fikja i fshin.',
+  'ks.semSwitchAsk':
+    'Të kalohet te {provider} ({model})? Teksti i gjithë indeksit tuaj dërgohet përsëri atje me çelësin tuaj, dhe vektorët e bërë deri tani fshihen.',
+  'ks.semSwitch': 'Kalo dhe dërgo përsëri',
+  'ks.semCost':
+    'Për të dërguar atë që ka tani indeksi: rreth {tokens} tokenë, rreth {cost} me çmimin e listës së ofruesit.',
+  'ks.semCostUnknown': 'Për të dërguar atë që ka tani indeksi: rreth {tokens} tokenë.',
+  'ks.semProgress': 'Pjesë të indeksit me vektorë: {embedded} nga {chunks}.',
+  'ks.semStarting': 'Fillon kur një bisedë është e hapur.',
+  'ks.semBuilding': 'Po bëhen vektorët, disa pjesë njëherësh…',
+  'ks.semWaiting': 'U arrit kufiri i ofruesit për minutë: provohet sërish pas një minute.',
+  'ks.semDone': 'Gati: i gjithë indeksi kërkohet edhe sipas kuptimit.',
+  'ks.semPaused':
+    'Ndalur: nuk dërgohet asgjë derisa të vazhdoni (ose ta hapni sërish aplikacionin).',
+  'ks.semFull':
+    'U arrit kufiri prej {max} vektorësh: pjesa tjetër e indeksit kërkohet vetëm me fjalë.',
+  'ks.semFailed': 'Ndalur: {reason} Kërkimi me fjalë punon si më parë.',
+  'ks.semFail.refused': 'ofruesi e refuzoi çelësin.',
+  'ks.semFail.quota': 'u arrit kuota e ofruesit.',
+  'ks.semFail.noBalance': 'llogaria nuk ka më gjendje.',
+  'ks.semFail.notOffered': 'ky model nuk është i disponueshëm për këtë çelës.',
+  'ks.semFail.network': 'ofruesi nuk u përgjigj.',
+  'ks.semFail.failed': 'përgjigja e ofruesit nuk mund të përdorej.',
+  'ks.semQueryFailed': 'Kërkimi i fundit nuk mundi të përdorte kuptimin dhe kërkoi vetëm me fjalë.',
+  'ks.semSent': 'Dërguar nga kjo faqe deri tani: {tokens} tokenë.',
+  'ks.semSentAbout': 'Dërguar nga kjo faqe deri tani: rreth {tokens} tokenë.',
+  'ks.semStop': 'Ndalo',
+  'ks.semResume': 'Vazhdo',
+  'ks.semRetry': 'Provo sërish',
   'sk.title': 'Aftësitë',
   'sk.lead':
     'Një aftësi është një grup udhëzimesh për një lloj detyre. Asistenti sheh përshkrimin e çdo aftësie dhe lexon pjesën tjetër vetëm kur një detyrë e kërkon.',

@@ -1075,9 +1075,16 @@ describe('the storage namespace and the network', () => {
     name,
     text: read(`knowledge/${name}`),
   }))
-  test('the index opens one database, the reserved one, in the worker only', () => {
+  test('the index opens one database, the reserved one: in the worker - and the page only to clear the vectors', () => {
     const opens = sources.filter((s) => /indexedDB\.open\(/.test(s.text)).map((s) => s.name)
-    assert.deepEqual(opens, ['db.ts'])
+    assert.deepEqual(opens, ['db.ts', 'drop.ts'])
+    // "Search by meaning" turned off: the page clears the vectors itself (a tab whose index never
+    // started too) - the reserved name, NO version (never an upgrade), never made (the open's
+    // upgrade of a database that is not there is aborted), and it never holds up another tab.
+    const drop = read('knowledge/drop.ts')
+    assert.deepEqual(drop.match(/indexedDB\.open\([^)]*\)/g), ['indexedDB.open(STORAGE.knowledge)'])
+    assert.match(drop, /onupgradeneeded = \(\) => req\.transaction\?\.abort\(\)/)
+    assert.match(drop, /db\.onversionchange = \(\) => db\.close\(\)/)
     assert.match(read('knowledge/db.ts'), /const DB = STORAGE\.knowledge/)
     assert.equal(STORAGE.knowledge, 'agent-app-knowledge')
     assert.match(

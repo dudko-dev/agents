@@ -6,9 +6,9 @@ import { expandsAsPrefix } from './tokenize.ts'
  * (the file's path or the chat's title, and the heading the chunk is under) - in memory, built
  * from what the index stores. Pure: the worker and the tests run the same code.
  *
- * The seam for a semantic ranking (embeddings, a later phase): `rank` gives one ranked list;
- * `fuseRankings` joins several by reciprocal rank fusion. Today it is given BM25's list alone; a
- * semantic list of the same chunk ids would be passed beside it - nothing else changes.
+ * The semantic ranking ("Search by meaning", `vectors.ts`) joins here: `rank` gives BM25F's list,
+ * the vectors' cosine similarity a second list of the same chunk ids, and `fuseRankings` joins
+ * them by reciprocal rank fusion. Without the second list BM25F's comes back as it is.
  */
 
 /** A chunk as the ranking knows it: its id, whose it is, and its words per field. */
@@ -65,6 +65,11 @@ export class SearchIndex {
 
   has(doc: string): boolean {
     return this.byDoc.has(doc)
+  }
+
+  /** A chunk by its id. */
+  chunk(id: string): RankedChunk | undefined {
+    return this.slots.get(id)?.chunk
   }
 
   /** The document's chunks, replacing what it had. */
@@ -182,8 +187,9 @@ export class SearchIndex {
 
 /**
  * Join rankings of the same chunks by reciprocal rank fusion: each list adds 1 / (k + rank) for
- * a chunk it has. With ONE list (today: BM25F's) that list comes back as it is, its scores kept,
- * so a hit's score is BM25's. A semantic ranking joins here as a second list.
+ * a chunk it has. With ONE list (BM25F's alone - "Search by meaning" off, or no query vector)
+ * that list comes back as it is, its scores kept, so a hit's score is BM25's. With the semantic
+ * list beside it, a chunk either finds is ranked, one both find higher.
  */
 export const fuseRankings = (rankings: readonly (readonly Scored[])[], k = 60): Scored[] => {
   const lists = rankings.filter((r) => r.length > 0)
