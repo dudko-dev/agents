@@ -25,6 +25,7 @@
   --awr-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --awr-sidebar-width: 240px;
   --awr-files-width: 300px;
+  --awr-scrim: rgb(15 17 21 / 0.32);
   color: var(--awr-fg);
   font-family: var(--awr-font);
 }
@@ -41,6 +42,7 @@
     --awr-danger: #f87171;
     --awr-warn: #fbbf24;
     --awr-ok: #4ade80;
+    --awr-scrim: rgb(0 0 0 / 0.5);
   }
 }
 :where(.awr-chat, .awr-theme)[data-awr-theme='dark'] {
@@ -54,6 +56,7 @@
   --awr-danger: #f87171;
   --awr-warn: #fbbf24;
   --awr-ok: #4ade80;
+  --awr-scrim: rgb(0 0 0 / 0.5);
 }
 
 /* ── Chat panel layout: [history] [main] [files] ──────────────────────────── */
@@ -111,6 +114,14 @@
   z-index: 5;
   width: min(85%, 320px);
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+}
+/* Beside an open side panel: the chat under a shade, and a tap on it closes the panel. */
+.awr-chat__scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  background: var(--awr-scrim);
+  -webkit-tap-highlight-color: transparent;
 }
 .awr-chat--narrow > .awr-chat__sidebar {
   left: 0;

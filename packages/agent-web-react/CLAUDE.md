@@ -332,6 +332,9 @@ appFullscreen appDownloads appSampling>`, `useMcpAppHost({ downloads, sampling, 
   390 / 320 px - its counter ("1/2") one line beside a long description that wraps (`flex: none`,
   `nowrap`; Safari broke it at the slash). `pipeline.spec.ts`: the pipeline editor at `/pipeline/` - mouse, keyboard, a real
   run against the scripted endpoint, a reload, a phone (touch pan and pinch through CDP).
+  `overlay.spec.ts`: a side panel on a phone (chats, files) closes on a tap on the shaded chat beside
+  it (`.awr-chat__scrim`), on Esc and on its × (the wide case - no shade, Esc leaves the panels - is
+  in `apps/app/e2e/overlay.spec.ts`: the demo's chat column is narrow even on a wide screen).
   `enterprise.spec.ts` is the one spec that does NOT use the demo: enterprise-managed MCP
   authorization (ID-JAG) has no screen there and the hooks take no `authProvider`, so it drives the
   core on a test-only page (`fixtures/enterprise-page.ts`, bundled with esbuild and served on
