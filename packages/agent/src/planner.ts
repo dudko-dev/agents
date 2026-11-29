@@ -216,6 +216,7 @@ const streamPlanOnce = async (
       skills: ctx.skills,
       ...(ctx.sandbox ? { sandbox: ctx.sandbox } : {}),
       ...(ctx.subagents ? { subagents: ctx.subagents } : {}),
+      ...(ctx.askUser ? { askUser: true as const } : {}),
       ...(ctx.mcpInstructions ? { mcpInstructions: ctx.mcpInstructions } : {}),
       ...(ctx.tiers ? { tiers: true } : {}),
     }),

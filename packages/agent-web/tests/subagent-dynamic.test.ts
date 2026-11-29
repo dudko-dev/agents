@@ -899,9 +899,14 @@ test("abort: the parent's signal stops every helper", async () => {
   )
   const result = await r.go({ signal: ac.signal })
   assert.equal(result.stopped, true)
-  await new Promise((resolve) => setTimeout(resolve, 40))
+  // The helpers unwind right after the run's own end: wait for both to have said so...
+  for (let i = 0; of(r.events, 'subagent.error').length < 2; i += 1) {
+    assert.ok(i < 3000, 'both helpers ended')
+    await new Promise((resolve) => setTimeout(resolve, 10))
+  }
   assert.equal(of(r.events, 'subagent.error').length, 2)
   const before = r.calls.length
+  // ...then a quiet period after that signal: a helper still at work would call the model in it.
   await new Promise((resolve) => setTimeout(resolve, 40))
   assert.equal(r.calls.length, before, 'no helper kept working after the abort')
 })

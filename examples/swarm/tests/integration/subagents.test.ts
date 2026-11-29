@@ -43,6 +43,8 @@ import {
   type IChatRequest,
   type ILocalOpenAI,
   type ISseEvent,
+  heldAnswer,
+  rendezvous,
 } from './harness.ts'
 
 let temporal: TestWorkflowEnvironment
@@ -56,6 +58,8 @@ let queue: string
 const childAsked: Record<string, number[]> = {}
 
 const CHILD_DELAY_MS = 1500
+const hung = heldAnswer()
+const together = rendezvous(['alpha', 'beta'])
 const taskOf = (req: IChatRequest): string | undefined =>
   /look into ([a-z]+)/.exec(userOf(req))?.[1]
 const isChild = (req: IChatRequest): boolean =>
@@ -73,7 +77,12 @@ before(async () => {
       if (stage === 'planner') return { text: planJson(['c']) }
       if (stage === 'synthesizer') return { text: `child says ${task}` }
       ;(childAsked[task] ??= []).push(Date.now())
-      return { text: `looked into ${task}`, delayMs: task === 'slow' ? 30_000 : CHILD_DELAY_MS }
+      if (task === 'slow') return { text: `looked into ${task}`, after: hung.until }
+      // alpha and beta: neither is answered before both have asked.
+      if (task === 'alpha' || task === 'beta') {
+        return { text: `looked into ${task}`, after: together(task) }
+      }
+      return { text: `looked into ${task}`, delayMs: CHILD_DELAY_MS }
     }
     if (stage === 'planner') return { text: planJson(['a']) }
     if (stage === 'synthesizer') return { text: `final: ${userOf(req).slice(0, 2000)}` }
@@ -105,6 +114,7 @@ before(async () => {
 })
 
 after(async () => {
+  hung.release()
   await gateway?.close()
   worker?.shutdown()
   await worker?.done
@@ -140,9 +150,11 @@ test('two subagent calls in one round: two child workflows in parallel, the turn
   assert.match(String(end.text), /child says alpha/)
   assert.match(String(end.text), /child says beta/)
 
-  // The children ran side by side: each one's executor was asked before the other had answered.
+  // The children ran side by side: each one's executor was asked before the other had answered -
+  // the model held each answer until both had asked (`together`), so children run one after the
+  // other would not have got here.
   const [a, b] = [childAsked.alpha?.[0], childAsked.beta?.[0]]
-  assert.ok(a && b && Math.abs(a - b) < CHILD_DELAY_MS, `alpha ${a}, beta ${b}`)
+  assert.ok(a && b, `alpha ${a}, beta ${b}`)
 
   // The parent's stream: run.parked, the four subagent markers in the parked attempt's slot, then
   // the resumed attempt.
@@ -262,7 +274,6 @@ test('stop while the children run: the turn ends as stopped and the children are
     409,
     'a subagent answers it, not a client',
   )
-  const asked = Date.now()
   assert.equal((await client.post(`/sessions/${sessionId}/stop`)).status, 202)
   const done = await readSse(`${base}/sessions/${sessionId}/events`, client.headers, ended(1))
   assert.equal(done.events.at(-1)!.data.event.status, 'stopped')
@@ -272,7 +283,9 @@ test('stop while the children run: the turn ends as stopped and the children are
     ended(1),
   )
   assert.equal(child.events.at(-1)!.data.event.status, 'stopped')
-  assert.ok(Date.now() - asked < 20_000, 'before the hung model call answered')
+  // (The hung call is answered only once the test is over: a stop that waited for it would not
+  // have ended either stream.)
+  assert.equal(hung.released, false, 'before the hung model call answered')
   const listed = await client.get(`/sessions/${sessionId}/subagents`)
   const sub = (listed.body.subagents as { workflowId: string; state: string }[])[0]!
   assert.equal(sub.state, 'cancelled')

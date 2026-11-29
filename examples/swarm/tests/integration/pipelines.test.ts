@@ -48,6 +48,8 @@ import {
   type IChatRequest,
   type ILocalOpenAI,
   type ISseEvent,
+  heldAnswer,
+  rendezvous,
 } from './harness.ts'
 
 let temporal: TestWorkflowEnvironment
@@ -62,7 +64,8 @@ const asked: Record<string, number[]> = {}
 const calls: Record<string, number> = {}
 const count = (key: string): number => (calls[key] = (calls[key] ?? 0) + 1)
 
-const WAVE_DELAY_MS = 1500
+const hung = heldAnswer()
+const wave = rendezvous(['left', 'right'])
 
 // start -> left + right (a wave of two, in parallel) -> judge (routes) -> publish | rework.
 const review: IPipelineConfig = {
@@ -130,10 +133,11 @@ before(async () => {
       if (stage === 'planner') return { text: planJson(['n']) }
       if (stage === 'synthesizer') return { text: `${node} says ok` }
       ;(asked[node] ??= []).push(Date.now())
-      if (node === 'wait') return { text: 'never seen', delayMs: 30_000 }
+      if (node === 'wait') return { text: 'never seen', after: hung.until }
       return {
         text: `${node} did it`,
-        ...(node === 'left' || node === 'right' ? { delayMs: WAVE_DELAY_MS } : {}),
+        // Neither side of the wave is answered before both have asked.
+        ...(node === 'left' || node === 'right' ? { after: wave(node) } : {}),
       }
     }
     if (stage === 'planner') return { text: planJson(['a']) }
@@ -159,6 +163,7 @@ before(async () => {
 })
 
 after(async () => {
+  hung.release()
   await gateway?.close()
   worker?.shutdown()
   await worker?.done
@@ -206,9 +211,11 @@ test('a pipeline call: a wave of two side by side, a routed node, the turn resum
   assert.equal(end.status, 'completed')
   assert.match(String(end.text), /publish says ok/, 'the pipeline answer reached the parent')
 
-  // The wave: left and right were asked before either had answered (each answer takes 1.5 s).
+  // The wave: left and right were asked before either had answered - the model held each
+  // answer until both had asked (`wave`), so a pipeline that ran them one after the other would
+  // not have got here.
   const [l, r] = [asked.left?.[0], asked.right?.[0]]
-  assert.ok(l && r && Math.abs(l - r) < WAVE_DELAY_MS, `left ${l}, right ${r}`)
+  assert.ok(l && r, `left ${l}, right ${r}`)
   // Every node ran once; the router was asked once (for judge), and judge's route led to publish.
   for (const node of ['start', 'left', 'right', 'judge', 'publish']) {
     assert.equal(calls[`${node}-planner`], 1, `${node} planned once`)
@@ -394,7 +401,6 @@ test('stop while a pipeline runs: the turn ends stopped, the pipeline and its no
   const refused = await client.post(`/sessions/${sessionId}/answers/${itemId}`, { output: 'mine' })
   assert.equal(refused.status, 409)
   assert.equal((refused.body.error as { code: string }).code, 'answered_by_pipeline')
-  const asked_ = Date.now()
   assert.equal((await client.post(`/sessions/${sessionId}/stop`)).status, 202)
   const done = await readSse(`${base}/sessions/${sessionId}/events`, client.headers, ended(1))
   assert.equal(done.events.at(-1)!.data.event.status, 'stopped')
@@ -411,7 +417,9 @@ test('stop while a pipeline runs: the turn ends stopped, the pipeline and its no
     ended(1),
   )
   assert.equal(visit.events.at(-1)!.data.event.status, 'stopped')
-  assert.ok(Date.now() - asked_ < 20_000, 'before the hung model call answered')
+  // (The hung call is answered only once the test is over: a stop that waited for it would not
+  // have ended these streams.)
+  assert.equal(hung.released, false, 'before the hung model call answered')
   const listed = await client.get(`/sessions/${sessionId}/pipelines`)
   const call = (listed.body.pipelines as IListed[])[0]!
   assert.equal(call.state, 'cancelled')

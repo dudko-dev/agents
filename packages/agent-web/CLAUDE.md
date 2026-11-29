@@ -204,6 +204,17 @@ behind every decision.
   helper's tool calls on every run above it. OFF without the switch: the same golden fixture as
   the tiers. Privilege boundary: every guard has a test in `tests/subagent-dynamic.test.ts` and a
   mutation check. In-process only.
+- `src/tools/ask-user.ts` + `ask-user-shared.ts` — `config.askUser`: the `ask_user` tool, with
+  which the MODEL asks the person one closed question with 2-6 options through the host's
+  `onQuestion`. Off without a handler (no tool, no prompt note; the golden fixtures pass untouched).
+  `ask-user-shared.ts` (pure, no imports) is a COPY of the server's `src/ask-user-shared.ts`, byte
+  for byte - change both (the server's `tests/ask-user-shared.test.ts` compares them and tests
+  every guard). A helper (`spawn_subagent`) asks through its caller's channel (`SpawnSeed.askUser`,
+  one count for the tree; `askUser` is stripped from its config); a host's in-process subagent with
+  `askUser` asks through the calling run (`routeAskUser`); a worker child cannot ask. A question is
+  relayed to other tabs as an event, but nothing on the channel answers it. The wait pauses the
+  run's clock (`wait-clock.ts`). The answered event never carries the person's own words. A
+  consent-like boundary: every guard has a test in `tests/ask-user.test.ts` and a mutation check.
 - `src/wait-clock.ts` (pure, no imports) — time limits that do not count the time a PERSON takes.
   One clock per run (made in `agent/runner.ts`, on `AgentContext.clock` and
   `ToolRunContext.clock`); the executor's step limit (`chatTimeoutMs`, `deadlineSignal` in
@@ -443,7 +454,15 @@ waiting for it. OFF
   Browser only; never reuse the Node names `runLease` / `sharedLimits`. A message on the channel is
   untrusted (any page of the origin can post): every guard has a test in `tests/storage-notices`,
   `session-lock`, `session-watch` and a mutation check; the real Web Locks / BroadcastChannel are
-  exercised by the React package's e2e.
+  exercised by the React package's e2e. Those suites (and `native-locks`, `learning-tabs`, the
+  React package's `tabs`) NEVER sleep to let a message arrive (`tests/helpers/tabs.ts`): a wait is
+  `until(condition)` on something the library produced, and "nothing happened" is asserted after a
+  positive signal that comes later on the same path - a notice or an ask posted after it by the
+  same sender, `spy.drained()`, a second listener on the same channel, the request seen in the
+  lock's queue. A test must pass run alone (`--test-name-pattern`): one that needs the tests
+  before it to have warmed the channel up is a race (two `watch guard` tests were - they failed
+  alone every time, and in CI under load). `elapse(ms)` is only for the library's own real-time
+  bounds (the resync interval, the 'gone' grace), after the signal, never instead of one.
 - `src/webmcp/` — optional `./webmcp` subpath: publish a ToolSet through the browser's WebMCP API
   and use a page's WebMCP tools as one. No dependency; a no-op where the browser has no WebMCP.
 - `src/{parse,prompts,events,config,index}.ts`.

@@ -86,6 +86,19 @@ private apps and private examples (with their shared package):
   Java 21) - without it the unit tests that need Firestore skip, saying so; CI runs them all in
   `swarm-gcp.yml`. Nothing here deploys or authenticates to Google Cloud; the owner does (its
   README's "Deploying"). Its own `CLAUDE.md` has the rules.
+- `examples/swarm-aws` — `swarm-aws` (private, NEVER published; not in `release-plan.mjs`, and
+  must stay out of it): the same swarm - `swarm-shared`'s HTTP API and session semantics - on AWS:
+  one DynamoDB table for everything of a session, an optimistic transaction locked on the
+  session's item as its single writer (with an outbox of effects), two SQS standard queues to
+  drive the work (a message per turn attempt, child attempt, pipeline replay and near timer; a
+  sweep every minute for far deadlines and lost effects) into a worker that has no HTTP surface at
+  all, the gateway's event streams by polling the table; the same handlers as Lambda functions
+  (the default) or as one image on ECS Fargate, Terraform under `deploy/`. `build` bundles the
+  functions (offline); `test` and `test:e2e` start DynamoDB Local themselves (a pinned archive,
+  `pnpm --filter swarm-aws dynamodb:install`, Java 21) - without it the unit tests that need
+  DynamoDB skip, saying so; CI runs them all in `swarm-aws.yml`. Nothing here deploys or
+  authenticates to AWS; the owner does (its README's "Deploying"). Its own `CLAUDE.md` has the
+  rules.
 - `examples/swarm-shared` — `swarm-shared` (private, NEVER published; not in `release-plan.mjs`,
   and must stay out of it): the platform-independent part of the swarm, shared by its ports to
   other platforms (the same HTTP API, the same session semantics) - the session's logic, ids and
@@ -113,9 +126,9 @@ pnpm nx <target> <project>   # e.g. pnpm nx test @dudko.dev/agent-web
 
 Projects: `@dudko.dev/agent`, `@dudko.dev/agent-web`, `@dudko.dev/agent-web-react`,
 `@dudko.dev/test-servers`, `demo`, `app`, `site`, `worker`, `app-sandbox`, `swarm`, `swarm-shared`,
-`swarm-cloudflare`, `swarm-gcp`.
+`swarm-cloudflare`, `swarm-gcp`, `swarm-aws`.
 Targets come from each package's `scripts`: `typecheck`, `format:check`, `format`, `build`, `test`
-(and `test:e2e` in the React package and `app`, `test:integration` in `swarm`, `test:e2e` in `swarm-cloudflare` and `swarm-gcp` - not part of `pnpm check`;
+(and `test:e2e` in the React package and `app`, `test:integration` in `swarm`, `test:e2e` in `swarm-cloudflare`, `swarm-gcp` and `swarm-aws` - not part of `pnpm check`;
 `@dudko.dev/test-servers` has no `build`).
 
 After **any** change to `.ts` / `.tsx`, run the four checks for the packages you touched **and
@@ -174,7 +187,9 @@ tool. Do not infer success from "the change looks right".
   `packages/agent`); `swarm-cloudflare.yml` (the Cloudflare port's end-to-end tests against
   `wrangler dev`, local only - it never deploys); `swarm-gcp.yml` (the Google Cloud port's unit and
   end-to-end tests against the Firestore emulator, its image built without a push, Terraform's
-  `fmt` / `validate` - local only, no Google credentials, it never deploys); `swarm-image.yml`
+  `fmt` / `validate` - local only, no Google credentials, it never deploys); `swarm-aws.yml` (the AWS
+  port's unit and end-to-end tests against DynamoDB Local, its image built without a push,
+  Terraform's `fmt` / `validate` - local only, no AWS credentials, it never deploys); `swarm-image.yml`
   (publishes the swarm image for linux/amd64 + arm64 to `ghcr.io/dudko-dev/agent-swarm`, and to
   `docker.io/sergdudko/agent-swarm` when the `DOCKER_USER` / `DOCKER_PAT` secrets are set: on an
   `agent-v*` tag - after a Release run, since release.yml's tag push starts no workflow - and by

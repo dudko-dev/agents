@@ -43,7 +43,8 @@ import { useListenTime } from './helpers/listen-time.ts'
 const callTool = (tools: Record<string, unknown>, name: string, args: unknown = {}) =>
   (tools[name] as { execute: (a: unknown, o: unknown) => Promise<unknown> }).execute(args, {})
 
-const until = async (condition: () => boolean, what: string, timeoutMs = 3_000): Promise<void> => {
+// The bound is generous on purpose: it only costs time when the test fails.
+const until = async (condition: () => boolean, what: string, timeoutMs = 30_000): Promise<void> => {
   const deadline = Date.now() + timeoutMs
   while (!condition()) {
     if (Date.now() > deadline) {

@@ -30,17 +30,25 @@ import { slowStart } from './helpers/sandbox-slow-start.ts'
 const lib = quickjs as unknown as ISandboxLib
 const here = (rel: string): string => fileURLToPath(new URL(rel, import.meta.url))
 
-const run = (
-  code: string,
-  config: ISandboxConfig = {},
-  extra: Partial<ISandboxRequest> = {},
-  hostCall?: SandboxHostCall,
-) =>
-  runGuest(
-    lib,
-    { code, limits: resolveSandboxLimits({ timeoutMs: 400, ...config }), ...extra },
-    hostCall ? { hostCall } : {},
-  )
+// A guest's time limit is REAL time (the product's): a test that is not about the limit must not
+// run under a short one - on a loaded machine a 400 ms limit ended guests that had nothing wrong
+// with them. `run` gives a guest all the time it may need; `runToItsLimit` is for the tests whose
+// guest is MEANT to reach the limit (they say `const run = runToItsLimit` first).
+const guest =
+  (timeoutMs: number) =>
+  (
+    code: string,
+    config: ISandboxConfig = {},
+    extra: Partial<ISandboxRequest> = {},
+    hostCall?: SandboxHostCall,
+  ) =>
+    runGuest(
+      lib,
+      { code, limits: resolveSandboxLimits({ timeoutMs, ...config }), ...extra },
+      hostCall ? { hostCall } : {},
+    )
+const run = guest(30_000)
+const runToItsLimit = guest(400)
 
 test('engine: this file is the browser package copy, byte for byte', (t) => {
   const sibling = here('../../agent-web/src/sandbox/engine.ts')
@@ -109,6 +117,7 @@ test('engine: an error is a result with the guest frames - and nothing of the ho
 })
 
 test('guard timeout: an infinite loop ends at the deadline', async () => {
+  const run = runToItsLimit
   const started = Date.now()
   const r = await run('console.log("start"); while (true) {}')
   const took = Date.now() - started
@@ -120,6 +129,7 @@ test('guard timeout: an infinite loop ends at the deadline', async () => {
 })
 
 test('guard timeout: a guest that catches the interrupt cannot continue', async () => {
+  const run = runToItsLimit
   const r = await run(
     'Promise.resolve().then(() => console.log("job")); setTimeout(() => console.log("timer"), 1);\n' +
       'for (;;) { try { while (true) {} } catch (e) { console.log("caught") } finally { console.log("finally") } }\n' +
@@ -130,6 +140,7 @@ test('guard timeout: a guest that catches the interrupt cannot continue', async 
 })
 
 test('guard timeout: waiting is bounded too (a timer past the deadline, a regex that backtracks)', async () => {
+  const run = runToItsLimit
   const sleep = await run('await new Promise((r) => setTimeout(r, 60000)); "slept"')
   assert.equal(sleep.error?.name, 'TimeoutError')
   const interval = await run('setInterval(() => {}, 1); 1')
@@ -186,6 +197,7 @@ test('guard timeout: a timer not due yet never runs its callback - not even when
 })
 
 test('guard timeout: while a file call waits, a timer runs its callback at its time - never before it', async () => {
+  const run = runToItsLimit
   // No watchdog runs and the budget is paused while the host serves a call; a timer clamped to
   // the deadline used to run its callback at 400 ms, whatever it asked for.
   const slow: SandboxHostCall = () => new Promise((r) => setTimeout(() => r('read'), 700))
@@ -212,6 +224,7 @@ test('guard timeout: while a file call waits, a timer runs its callback at its t
 })
 
 test('guard timeout: a run whose time is spent ends at the deadline while a file call waits', async () => {
+  const run = runToItsLimit
   // The guest spends its time in one long native call (no interrupt check inside one), then
   // waits on a file call: no watchdog runs while a call waits, so it is the guest's own timer,
   // not due yet, that finds the time is up. The clock jumps a second to stand for that call.
@@ -242,6 +255,7 @@ test('guard timeout: a run whose time is spent ends at the deadline while a file
 })
 
 test('guard timeout: a guest whose time is spent is not entered again - not for an answer, not for a due timer', async () => {
+  const run = runToItsLimit
   // As above, the clock jumps a second inside the guest (one long native call) before a file call.
   let skew = 0
   Date.now = () => realNow() + skew
@@ -280,6 +294,7 @@ test('guard timeout: a guest whose time is spent is not entered again - not for 
 })
 
 test('guard timers: once a run is over none of its host timers is left - one cleared after it slept again included', async () => {
+  const run = runToItsLimit
   const realSetTimeout = globalThis.setTimeout
   const realClearTimeout = globalThis.clearTimeout
   const live = new Set<unknown>()
@@ -597,6 +612,7 @@ test('guard files: fs exists only when the host serves it, and only the operatio
 })
 
 test('engine: time spent waiting for the host is not the guest time - guest time still is', async () => {
+  const run = runToItsLimit
   const slow: SandboxHostCall = () => new Promise((r) => setTimeout(() => r('late'), 700))
   const waited = await run('await fs.readFile("/a")', {}, { hostOps: ['readFile'] }, slow)
   assert.equal(waited.result, 'late', 'a 700 ms answer inside a 400 ms limit is not a timeout')

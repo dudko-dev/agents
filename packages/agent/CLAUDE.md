@@ -103,6 +103,18 @@
   - `control.ts` (`createRunControl`: send a message into a running loop, stop one
     subagent). The runner drains it at round / step / final boundaries; messages are
     recorded in `IRunState.userUpdates` and in run snapshots.
+  - `ask-user.ts` + `ask-user-shared.ts` (`config.askUser`): the `ask_user` tool - the MODEL asks
+    the person one closed question with 2-6 options through the host's `onQuestion`. Off without a
+    handler (no tool, no prompt note: the golden fixtures pass untouched). `ask-user-shared.ts`
+    (pure, no imports: bounds, text cleaning, the answer check, the per-run cap, the timeout, the
+    two events, the texts the model reads) is the SAME file as the browser sibling's
+    `src/tools/ask-user-shared.ts`, byte for byte - change both (`tests/ask-user-shared.test.ts`
+    compares them and tests every guard). The answered event never carries the person's own words.
+    A helper asks only through its caller's channel (one count for the tree); a worker or remote
+    subagent cannot ask. Under `persistence.journal`, `{ park: true }` parks the turn on a `kind:
+    'tool'` item (id = the question's) and the resume's answer is checked by the tool
+    (`IJournalToolHooks.answer`). The REPL's numbered question is `cli/ask.ts` (`AGENT_ASK_USER`).
+    A consent-like boundary: every guard has a test (`tests/ask-user*.test.ts`) and a mutation check.
   - Scale-out HOOKS (README, "Running on many workers"): small optional hooks, the host brings the
     broker / store - NO broker code, no runtime dependency here. Without them nothing changes: no
     timer, the models not even wrapped, the golden fixtures untouched (`tests/model-tiers.test.ts`
@@ -487,6 +499,13 @@
   `features-integration.test.ts`, which drives thinking, limits, compaction,
   skills, approval, tool search and subagents (worker + in-process) the same
   way. No key, ~7s.
+- No margin a loaded machine can miss: a model call the test must act during (a line typed into
+  the REPL, an abort) is held on a promise (the scripted reply's `after`), not on a `delayMs` the
+  action has to beat - a delay is only for a model that is slow by design, against a bound in the
+  same process; a sandbox guest whose test is not about its time limit gets an ample one
+  (`sandbox-engine.test.ts`: `run`; `runToItsLimit` for the guards that reach it); a wait is
+  `until(condition)` with a generous bound, and "nothing happened" is a quiet period AFTER a
+  positive signal.
 - `tests/live-model.test.ts` — the same loop against a REAL model. Skipped
   unless `AGENT_LIVE_MODEL_URL` points at an OpenAI-compatible endpoint; CI
   starts one via `live-model.yml`. Asserts mechanics only (the loop finished, a

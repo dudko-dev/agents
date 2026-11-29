@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import assert from 'node:assert/strict'
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { test } from 'node:test'
+import { mock, test } from 'node:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import {
@@ -34,13 +34,16 @@ const als = new AsyncLocalStorage<string>()
 ;(globalThis as Record<symbol, unknown>)[Symbol.for('@dudko.dev/agent-web:tab-test')] = () =>
   als.getStore()
 const inTab = <T>(name: string, fn: () => T): T => als.run(name, fn)
-const settle = (ms = 30) => new Promise((r) => setTimeout(r, ms))
-/** Wait until `check()` holds - a loaded machine delivers late, never never. */
-const until = async (check: () => boolean, what: string, ms = 5000): Promise<void> => {
+/**
+ * Wait until `check()` holds - a loaded machine delivers late, never never (the bound only costs
+ * time when the test fails). It polls once per turn of the event loop (`setImmediate`), so it
+ * also works while a test has `setTimeout` on mocked time.
+ */
+const until = async (check: () => boolean, what: string, ms = 30_000): Promise<void> => {
   const end = Date.now() + ms
   while (!check()) {
     if (Date.now() > end) throw new Error(`timed out waiting for ${what}`)
-    await new Promise((r) => setTimeout(r, 5))
+    await new Promise((r) => setImmediate(r))
   }
 }
 
@@ -226,8 +229,11 @@ test('tabs: a chat write that fails is not announced; a chat store in memory ann
   const memory = inTab('A', () => new ChatHistoryStore({ memory: true }))
   assert.equal(memory.dbName, undefined)
   await inTab('A', () => memory.put(record('chat-3', 'y')))
-  await settle(60)
-  assert.deepEqual(heard, [])
+  // A write of the same tab that IS announced, after the two that must not be: one channel, one
+  // sender, in order - when it is heard, anything said before it has been heard.
+  await inTab('A', () => store.put(record('chat-after', 'z')))
+  await until(() => heard.length > 0, 'the notice of the write that succeeded')
+  assert.deepEqual(heard, [{ kind: 'chats', op: 'put', key: 'chat-after' }])
   stop()
 })
 
@@ -235,10 +241,18 @@ test('tabs: the writing tab does not hear its own chat saves', async () => {
   const db = freshDb()
   const heard: StorageChange[] = []
   const stop = inTab('A', () => onStorageChange(db, (c) => heard.push(c)))
+  const elsewhere: StorageChange[] = []
+  const stopElsewhere = inTab('B', () => onStorageChange(db, (c) => elsewhere.push(c)))
   await inTab('A', () => new ChatHistoryStore({ dbName: db }).put(record('chat-4', 'z')))
-  await settle(60)
-  assert.deepEqual(heard, [])
+  await until(() => elsewhere.length > 0, 'the notice, in another tab')
+  // The writing tab's listener is alive and has caught up: it hears another tab's save, announced
+  // after its own.
+  await inTab('B', () => new ChatHistoryStore({ dbName: db }).put(record('chat-5', 'z')))
+  await until(() => heard.length > 0, "the other tab's notice")
+  assert.deepEqual(heard, [{ kind: 'chats', op: 'put', key: 'chat-5' }])
+  assert.deepEqual(elsewhere, [{ kind: 'chats', op: 'put', key: 'chat-4' }])
   stop()
+  stopElsewhere()
 })
 
 // ── saving a chat another tab saved meanwhile ────────────────────────────────────────────────
@@ -337,7 +351,13 @@ test('tabs: a chat another tab saved since keeps its record - this tab’s own n
   )
 })
 
-test('tabs: a burst of notices from another tab is ONE refresh here, ~100 ms after the last', async () => {
+test('tabs: a burst of notices from another tab is ONE refresh here, ~100 ms after the last', async (t) => {
+  // The coalescing timer runs on mocked time: "a burst" and "100 ms after the last" are then
+  // exact, whatever the machine does between two notices (on real time a loaded one could take
+  // longer than the 100 ms between two writes, and the burst was two). The notices themselves
+  // travel for real (IndexedDB and the channel use no `setTimeout`).
+  mock.timers.enable({ apis: ['setTimeout'] })
+  t.after(() => mock.timers.reset())
   const db = freshDb()
   const writer = inTab('A', () => new ChatHistoryStore({ dbName: db }))
   const seen: string[] = []
@@ -353,13 +373,25 @@ test('tabs: a burst of notices from another tab is ONE refresh here, ~100 ms aft
       () => (settles += 1),
     ),
   )
+  // Another listener of the same tab, on the same channel: it hears what the hook hears, in the
+  // same breath - also once the hook has unsubscribed.
+  const heard: StorageChange[] = []
+  const stopHeard = inTab('B', () => onStorageChange(db, (c) => heard.push(c)))
   try {
     for (let i = 0; i < 5; i++) await inTab('A', () => writer.put(record(`c${i}`, 'x')))
     await until(() => seen.length === 5, 'five notices')
     assert.equal(settles, 0, 'not on every notice')
-    await until(() => settles === 1, 'the settle')
-    await settle(250)
+    mock.timers.tick(99)
+    assert.equal(settles, 0, 'not before 100 ms after the last')
+    mock.timers.tick(1)
+    assert.equal(settles, 1, '100 ms after the last')
+    mock.timers.tick(10_000)
     assert.equal(settles, 1, 'one for the burst')
+    // A notice after the refresh starts the next burst: one more, again 100 ms later.
+    await inTab('A', () => writer.put(record('next', 'x')))
+    await until(() => seen.length === 6, 'the sixth notice')
+    mock.timers.tick(100)
+    assert.equal(settles, 2)
     // Notices the hook does not follow schedule nothing; a hook without the core API is a no-op.
     assert.equal(
       typeof followOtherTabs(
@@ -370,13 +402,21 @@ test('tabs: a burst of notices from another tab is ONE refresh here, ~100 ms aft
       ),
       'function',
     )
+    // A pending settle is dropped by the unsubscribe.
+    await inTab('A', () => writer.put(record('pending', 'x')))
+    await until(() => seen.length === 7, 'the seventh notice')
   } finally {
     stop()
   }
-  // Unsubscribed: nothing more, and a pending settle is dropped.
+  mock.timers.tick(10_000)
+  assert.equal(settles, 2, 'the pending settle was dropped')
+  // Unsubscribed: nothing more.
   await inTab('A', () => writer.put(record('late', 'x')))
-  await settle(250)
-  assert.equal(settles, 1)
+  await until(() => heard.some((c) => c.key === 'late'), 'the late notice, in the tab')
+  mock.timers.tick(10_000)
+  assert.equal(seen.length, 7, 'the hook heard nothing after it unsubscribed')
+  assert.equal(settles, 2)
+  stopHeard()
 })
 
 test('tabs: a reset or a trim in this tab drops none of the other tab’s turns - the merge goes by identity, not by count', () => {

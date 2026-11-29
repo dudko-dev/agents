@@ -15,7 +15,7 @@ import {
   type StorageChange,
 } from '../dist/index.js'
 import { VaultOAuthStorage } from '../dist/mcp.js'
-import { inTab, settle, spyChannel } from './helpers/tabs.ts'
+import { inTab, spyChannel, until } from './helpers/tabs.ts'
 
 // Change notices: after a write COMMITS, the store tells the other tabs which thing changed -
 // never what it changed to. Two "tabs" are two AsyncLocalStorage scopes (tests/helpers/tabs.ts);
@@ -39,6 +39,14 @@ const listen = (db: string, onHeard?: (c: StorageChange) => Promise<unknown> | u
 let n = 0
 const freshDb = () => `notices-${(n += 1)}`
 
+// "Nothing was announced" without sleeping: after what must stay silent, the SAME tab posts a
+// notice of the test's own - one channel, one sender, in order - and the test waits for that one.
+// When a listener has it, it has had everything that tab posted before it.
+const MARK: StorageChange = { kind: 'chats', op: 'put', key: 'the-test-s-own-notice' }
+const mark = (db: string, tab = 'A') => inTab(tab, () => postStorageChange(db, MARK))
+const marked = (heard: StorageChange[]) =>
+  until(() => heard.some((c) => c.key === MARK.key), "the test's own notice")
+
 test('notices: a file write reaches another tab after it committed - the other tab can read it', async () => {
   const db = freshDb()
   const reader = inTab('B', () => new VirtualFileSystem({ dbName: db, namespace: 'ws' }))
@@ -46,11 +54,12 @@ test('notices: a file write reaches another tab after it committed - the other t
   const b = listen(db, async (c) => (c.op === 'put' ? (await reader.read(c.key!))?.content : null))
   const vfs = inTab('A', () => new VirtualFileSystem({ dbName: db, namespace: 'ws' }))
   await inTab('A', () => vfs.write('/notes/a.md', 'hello'))
-  await settle()
+  await until(() => b.seen.length > 0, 'the read made when the notice arrived')
   assert.deepEqual(b.heard, [{ kind: 'files', op: 'put', key: '/notes/a.md', namespace: 'ws' }])
   assert.deepEqual(b.seen, ['hello'])
   await inTab('A', () => vfs.delete('/notes/a.md'))
-  await settle()
+  await until(() => b.heard.length > 1, 'the delete notice')
+  assert.equal(b.heard.length, 2)
   assert.deepEqual(b.heard.at(-1), {
     kind: 'files',
     op: 'delete',
@@ -71,7 +80,7 @@ test('notices: what the listener reads when it hears a session / key notice is a
     new IndexedDBStore({ dbName: db }).replace('s1', [{ role: 'user', content: 'hi' }]),
   )
   await inTab('A', () => new VaultCredentialStore({ dbName: db }).setApiKey('ref', 'sk-x'))
-  await settle(60)
+  await until(() => b.seen.length === 2, 'both reads made when the notices arrived')
   assert.deepEqual(
     b.heard.map((c) => c.kind),
     ['session', 'credentials'],
@@ -97,8 +106,9 @@ test('notices: a write that fails (or does nothing) sends none', async () => {
       store.replace('s', [{ role: 'user', content: 'x', fn: () => 1 } as unknown as never]),
     ),
   )
-  await settle(60)
-  assert.deepEqual(b.heard, [])
+  mark(db)
+  await marked(b.heard)
+  assert.deepEqual(b.heard, [MARK], 'nothing before it')
   b.stop()
 })
 
@@ -131,7 +141,7 @@ test('notices: never data - no key value, no file content, no message text, no l
       goal: 'GOAL-PRIVATE',
     } as unknown as RunSnapshot)
   })
-  await settle(80)
+  await spy.drained()
   const wire = JSON.stringify(spy.messages)
   for (const leak of [
     SECRET,
@@ -186,9 +196,12 @@ test('notices: one database never hears another (isolation by dbName)', async ()
   const b1 = listen(one)
   const b2 = listen(two)
   await inTab('A', () => new VirtualFileSystem({ dbName: one }).write('/a', 'x'))
-  await settle()
+  await until(() => b1.heard.length > 0, 'the notice')
+  // Posted after the write, by the same tab, on the OTHER database's channel.
+  mark(two)
+  await marked(b2.heard)
   assert.equal(b1.heard.length, 1)
-  assert.equal(b2.heard.length, 0, 'the other database heard nothing')
+  assert.deepEqual(b2.heard, [MARK], 'the other database heard nothing of the write')
   b1.stop()
   b2.stop()
 })
@@ -201,9 +214,13 @@ test('notices: a tab does not hear its own writes', async () => {
   })
   const other = listen(db)
   await inTab('A', () => new VirtualFileSystem({ dbName: db }).write('/a', 'x'))
-  await settle()
-  assert.equal(own.heard.length, 0, 'the writing tab is not told what it did')
-  assert.equal(other.heard.length, 1, 'another tab is')
+  await until(() => other.heard.length > 0, 'the notice, in another tab')
+  // The writing tab's listener is alive and has caught up: it hears another tab's notice,
+  // posted after the write was announced.
+  mark(db, 'B')
+  await marked(own.heard)
+  assert.deepEqual(own.heard, [MARK], 'the writing tab is not told what it did')
+  assert.equal(other.heard.length, 1, 'another tab is (and not what it posted itself)')
   own.stop()
   other.stop()
 })
@@ -211,10 +228,27 @@ test('notices: a tab does not hear its own writes', async () => {
 test('notices: unsubscribing stops them', async () => {
   const db = freshDb()
   const b = listen(db)
+  // A second listener of the same tab, on the same channel: what it hears, the first would have
+  // heard in the same breath.
+  const still = listen(db)
   b.stop()
   await inTab('A', () => new VirtualFileSystem({ dbName: db }).write('/a', 'x'))
-  await settle()
+  await until(() => still.heard.length > 0, 'the notice, in the listener left on')
   assert.equal(b.heard.length, 0)
+  // The last listener gone, the tab's channel is closed: a write then reaches nobody there. A
+  // page of the origin sees it posted; a listener put on after it hears only what comes after.
+  still.stop()
+  const page = spyChannel(channelOf(db))
+  await inTab('A', () => new VirtualFileSystem({ dbName: db }).write('/b', 'x'))
+  await until(() => page.messages.length > 0, 'the second write, announced')
+  const late = listen(db)
+  mark(db)
+  await marked(late.heard)
+  assert.deepEqual(late.heard, [MARK])
+  assert.equal(b.heard.length, 0)
+  assert.equal(still.heard.length, 1)
+  late.stop()
+  page.close()
 })
 
 test('notices: an in-memory store sends none (nothing of it is shared)', async () => {
@@ -227,8 +261,14 @@ test('notices: an in-memory store sends none (nothing of it is shared)', async (
     await memory.write('/a', 'x')
     await new MemoryStore().replace('s', [{ role: 'user', content: 'x' }])
   })
-  await settle()
-  assert.deepEqual(spy.messages, [])
+  // The default database's channel, after both writes: the test's own notice, and nothing else.
+  mark('agent-web')
+  await until(() => spy.messages.length > 0, "the test's own notice")
+  await spy.drained()
+  assert.deepEqual(
+    spy.messages.map((m) => (m as { key?: string }).key),
+    [MARK.key],
+  )
   spy.close()
 })
 
@@ -254,7 +294,8 @@ test('notices: removing a lesson, deleting and clearing runs are announced too',
     await runs.onRunComplete({ runId: 'r1', status: 'complete' } as unknown as RunSnapshot)
     await runs.clear()
   })
-  await settle(60)
+  mark(db)
+  await marked(b.heard)
   assert.deepEqual(
     b.heard.filter((c) => c.kind === 'skills' || c.kind === 'runs'),
     [
@@ -281,12 +322,15 @@ test('notices: postStorageChange for a store of your own - and what it will not 
     postStorageChange(db, { kind: 'files', op: 'put', key: 'x'.repeat(2000) })
     postStorageChange(undefined, { kind: 'files', op: 'put', key: '/a' })
   })
-  await settle()
+  mark(db)
+  await marked(b.heard)
   assert.deepEqual(b.heard, [
     { kind: 'chats', op: 'put', key: 'chat-9' },
     { kind: 'credentials', op: 'put' },
+    MARK,
   ])
-  assert.equal(spy.messages.length, 2)
+  await spy.drained()
+  assert.equal(spy.messages.length, 3, "the two notices and the test's own")
   b.stop()
   spy.close()
 })
@@ -317,11 +361,10 @@ for (const [what, message] of malformed) {
     const page = spyChannel(channelOf(db))
     const b = listen(db)
     page.post(message)
-    await settle()
-    assert.deepEqual(b.heard, [])
-    // ...while the well-formed one gets through, with only the fields a notice has.
+    // ...while the well-formed one gets through, with only the fields a notice has. The same page
+    // posts it after the bad one: when it is heard, the bad one has been and gone.
     page.post({ ...valid, extra: 'ignored', value: 'never passed on' })
-    await settle()
+    await until(() => b.heard.length > 0, 'the well-formed notice')
     assert.deepEqual(b.heard, [{ kind: 'files', op: 'put', key: '/a' }])
     b.stop()
     page.close()
@@ -357,8 +400,12 @@ test('notices: two copies of the library in one page are ONE tab - they never he
   const stopOther = inTab('B', () => onStorageChange(db, (c) => heardElsewhere.push(c)))
   // The CJS copy writes in the same tab.
   await inTab('A', () => new cjs.VirtualFileSystem({ dbName: db }).write('/a', 'x'))
-  await settle()
-  assert.deepEqual(heardByEsm, [], 'the other copy in this tab is this tab')
+  await until(() => heardElsewhere.length > 0, 'the notice, in another tab')
+  // The ESM copy's listener is alive and has caught up: it hears another tab's notice, posted
+  // after the write was announced.
+  mark(db, 'B')
+  await marked(heardByEsm)
+  assert.deepEqual(heardByEsm, [MARK], 'the other copy in this tab is this tab')
   assert.equal(heardElsewhere.length, 1, 'another tab hears it')
   stopEsm()
   stopOther()

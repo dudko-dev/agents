@@ -68,6 +68,9 @@ import {
 import type { AgentToolSet } from '../tools/types.js'
 import { createCallCounter, schemaHintOf, wrapToolsForRun } from '../tools/wrap.js'
 import { createWaitClock } from '../wait-clock.js'
+import { askUserRouteOf, createAskUserTool, type AskUserChannel } from '../tools/ask-user.js'
+import { ASK_USER_TOOL, resolveAskUser } from '../tools/ask-user-shared.js'
+
 import { portOf, type RunControl, type RunControlPort } from './control.js'
 import { executeStep, replanWanted } from './executor.js'
 import type {
@@ -148,6 +151,9 @@ import {
   type SessionRelay,
 } from '../sync/session.js'
 import { currentTab, lockManager } from '../sync/tab.js'
+
+/** `askUser` resolved, with its handler (the agent's own). */
+type AskUserSettingsOf = NonNullable<ReturnType<typeof resolveAskUser>>
 
 export interface RunOptions {
   onEvent?: AgentEventHandler
@@ -453,6 +459,15 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
   // model started - what it takes over from the run that started it.
   const dynamicSubagents = resolveDynamicSubagents(config.subagents)
   const seed = spawnSeedOf(config)
+  // What `askUser` switches on (ask_user): only when somebody can answer - the host's handler, or
+  // (a subagent the host defined, run in-process) the run that called it, or (a helper the model
+  // started) its caller. Checked here: a value that is not usable is a configuration error.
+  const askUserSettings = resolveAskUser(config.askUser)
+  const askUserRoute = askUserRouteOf(config)
+  const askUserOn = seed
+    ? seed.askUser !== undefined
+    : askUserSettings !== undefined &&
+      (askUserRoute !== undefined || askUserSettings.onQuestion !== undefined)
   // Build the executor once; a stage without an override reuses it instead of
   // constructing a second identical model (for web-llm that would mean loading
   // the same weights into the GPU again).
@@ -691,6 +706,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
   const reserved = [
     ...(skills.length || learning ? SKILL_TOOL_NAMES : []),
     ...(strategy === 'search' ? [FIND_TOOLS_NAME] : []),
+    ...(askUserOn ? [ASK_USER_TOOL] : []),
   ]
   for (const name of reserved) {
     if (Object.hasOwn(baseTools, name)) {
@@ -700,6 +716,13 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
     }
   }
   const builtinTools = new Set<string>(reserved)
+  // The question tool (one per agent): each run's channel reaches it through `agentRun.askUser`.
+  const askUserTool = askUserOn
+    ? createAskUserTool(
+        (seed?.askUser ?? askUserRoute)?.settings ?? (askUserSettings as AskUserSettingsOf),
+        (m) => log.warn(m),
+      )
+    : undefined
   // How much of the window the fixed part of every prompt takes (see promptOverheadTokens). The
   // skills are read live: a lesson the agent writes mid-run grows the index.
   const fixedPromptTokens = (active: Skill[]): number =>
@@ -1075,6 +1098,21 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
         ),
       )
     }
+    // The run's way to the person: a helper's is its caller's (one count for the whole tree), a
+    // subagent's the calling run's (`routeAskUser`, marked), the host's run makes its own.
+    const askChannel: AskUserChannel | undefined = !askUserTool
+      ? undefined
+      : seed
+        ? seed.askUser
+        : (askUserRoute ?? {
+            handler: (askUserSettings as AskUserSettingsOf).onQuestion as AskUserChannel['handler'],
+            settings: {
+              timeoutMs: (askUserSettings as AskUserSettingsOf).timeoutMs,
+              maxPerRun: (askUserSettings as AskUserSettingsOf).maxPerRun,
+            },
+            asked: { count: resumed?.questionsAsked ?? 0 },
+          })
+    if (askUserTool) builtins[ASK_USER_TOOL] = askUserTool
     if (strategy === 'search') {
       builtins[FIND_TOOLS_NAME] = createFindToolsTool(
         () => catalog,
@@ -1113,6 +1151,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
         clock,
         mcpSkills: mcpSkillsActing,
         sessionLocks: () => sessionLocks,
+        ...(askChannel ? { askUser: askChannel } : {}),
       },
     )
     // Take what the user sent since the last boundary and hand it to the model: recorded (a
@@ -1273,6 +1312,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
         : {}),
       ...(sandboxNotes ? { sandbox: sandboxNotes } : {}),
       ...(spawnBuiltIn ? { subagents: true as const } : {}),
+      ...(askChannel ? { askUser: true as const } : {}),
       ...(mcpInstructions ? { mcpInstructions } : {}),
       discovered: () => discovered,
       builtinTools,
@@ -1433,6 +1473,10 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
         ...(escalationCount ? { escalations: escalationCount } : {}),
         ...(spawnRun && !seed && spawnRun.root.spawned
           ? { subagentsSpawned: spawnRun.root.spawned }
+          : {}),
+        // The run's own count only: a helper's and a routed subagent's are their caller's.
+        ...(askChannel && !seed && !askUserRoute && askChannel.asked.count
+          ? { questionsAsked: askChannel.asked.count }
           : {}),
         attempt,
         ...extra,

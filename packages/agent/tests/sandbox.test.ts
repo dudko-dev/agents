@@ -131,12 +131,19 @@ test('guard timeout: a slow start (a busy machine) is not the guest time - and t
 })
 
 test('guard concurrency: more than four runs queue instead of starting more workers at once', async () => {
-  const tool = createSandboxTool({ timeoutMs: 2000 })
+  // (The limit is not what this test is about: ample.)
+  const tool = createSandboxTool({ timeoutMs: 30_000 })
   const before = sandboxStats.workers
   const all = Array.from({ length: 6 }, (_, i) =>
-    call(tool, `await new Promise((r) => setTimeout(r, 300)); ${i}`),
+    call(tool, `await new Promise((r) => setTimeout(r, 1000)); ${i}`),
   )
-  await new Promise((r) => setTimeout(r, 150))
+  // Wait for the four to have started (not for a while), then look: the guests are still at
+  // work (a second each), so a fifth that did not queue would be there as well.
+  for (let i = 0; sandboxStats.workers - before < 4; i += 1) {
+    assert.ok(i < 6000, 'four workers started')
+    await new Promise((r) => setTimeout(r, 5))
+  }
+  await new Promise((r) => setImmediate(r))
   assert.equal(sandboxStats.workers - before, 4, 'four started, two wait')
   const results = await Promise.all(all)
   assert.deepEqual(

@@ -11,6 +11,7 @@ import type { AgentTool } from '../tools/types.js'
 import { withSessionLocks } from '../sync/session.js'
 import { toolRunContextOf } from '../tools/wrap.js'
 import { createWaitClock, followClock, followHumanWaits, type IWaitClock } from '../wait-clock.js'
+import { routeAskUser, type AskUserChannel } from '../tools/ask-user.js'
 import { adoptSubagentEvent } from './dynamic-shared.js'
 import {
   safePost,
@@ -297,15 +298,22 @@ export const createSubagentTool = (opts: SubagentToolOptions): AgentTool => {
     id: string,
     elicitations: { count: number } | undefined,
     sessionLocks: readonly string[],
+    askUser: { channel: AskUserChannel; depth: number } | undefined,
   ): Promise<ChildOutcome> => {
     const config = { ...(opts.config as BrowserAgentConfig), ...profile?.config }
     // One child per task: its host tools are gated by THIS parent run. A
     // direct model (incl. a loaded WebLLM engine) is passed through, not rebuilt.
     // The child's own tools are marked as a subagent's calls too (the host tools already are).
-    const agent: Agent = await createAgent({
+    const childConfig: BrowserAgentConfig = {
       ...config,
       tools: { ...asSubagentCalls(config.tools, id, elicitations), ...hostTools },
-    })
+    }
+    // A child the host lets ask (`askUser` in its config) asks through THIS run: its handler, its
+    // count and cap, the question marked with the task's id - never through a handler of its own.
+    if (askUser && config.askUser !== undefined && config.askUser !== false) {
+      routeAskUser(childConfig, askUser.channel, { id, depth: askUser.depth })
+    }
+    const agent: Agent = await createAgent(childConfig)
     let runError: string | undefined
     // A child whose config names the parent's session runs under the parent's hold of its lock:
     // waiting for it would wait for the run that waits for the child.
@@ -544,6 +552,12 @@ export const createSubagentTool = (opts: SubagentToolOptions): AgentTool => {
                 id,
                 runCtx?.elicitations,
                 runCtx?.sessionLocks?.() ?? [],
+                runCtx?.askUser
+                  ? {
+                      channel: runCtx.askUser,
+                      depth: (runCtx.subagent?.depth ?? runCtx.askUser.subagent?.depth ?? 0) + 1,
+                    }
+                  : undefined,
               )
         ).catch((err: unknown) => {
           // The user's stop wins over a deadline that fired at the same moment.

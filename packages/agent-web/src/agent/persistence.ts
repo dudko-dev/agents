@@ -75,6 +75,8 @@ export interface RunSnapshot {
   escalations?: number
   /** Helpers the model started so far (counts against `subagents.dynamic.maxChildren` on resume). */
   subagentsSpawned?: number
+  /** Questions `ask_user` put to the person so far (counts against `askUser.maxPerRun` on resume). */
+  questionsAsked?: number
   /**
    * The attempt that wrote the snapshot: 1 for the run as first started, one more for every
    * resume - the `attempt` of its events. A resume records its attempt BEFORE any of its events

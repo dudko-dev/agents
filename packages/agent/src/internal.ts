@@ -1,5 +1,6 @@
 import type { LanguageModel, ToolSet } from 'ai'
 import type { IApprovalController } from './approval.ts'
+import type { IAskUserChannel } from './ask-user.ts'
 import type { RunControlPort } from './control.ts'
 import type { ISpawnReservation } from './subagent-dynamic-shared.ts'
 import type { McpSkillConsent, McpSkillRunConsent } from './mcp-skills.ts'
@@ -83,6 +84,9 @@ export interface IRunState {
   // Questions MCP servers asked the user in this run (`onElicitation`), its helpers' calls
   // included: counted on the state of the run the host started (elicitation.maxPerRun).
   elicitations?: { count: number }
+  // The way to the person of ask_user (config.askUser), on the state of the run the host started
+  // only: a helper's run walks up to it (askUserChannelOf), one count for the tree.
+  askUser?: IAskUserChannel
   // The run's clock (wait-clock.ts): its step limit (`llmTimeoutMs`) and the time limits of the
   // subagents it calls are deadlines of it, and it is stopped while a tool call of the run - or
   // of a subagent below it - waits for a person (a tool approval, an MCP elicitation).
@@ -130,6 +134,11 @@ export interface IAgentInternalContext {
   // Set while spawn_subagent is among the tools (config.subagents.dynamic): the planner's and the
   // executor's prompts say when a helper is worth it.
   subagents?: { dynamic: true }
+  // Set while ask_user is among the built-in tools (config.askUser): how a run the host starts
+  // makes its channel - the agent's own handler and settings, or (a subagent the host defined,
+  // run in-process) the channel of the run that called it. The planner's and the executor's
+  // prompts say when a question is worth it.
+  askUser?: { own?: Omit<IAskUserChannel, 'asked' | 'subagent'>; route?: IAskUserChannel }
   // On the context of a helper's run only: handed to its run state by the runner.
   spawn?: ISpawnScope
   // The rendered instructions of the connected MCP servers whose tools are mounted (the planner's

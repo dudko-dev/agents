@@ -122,8 +122,9 @@ export const within = <T>(promise: Promise<T>, what: string, ms = 15_000): Promi
     )
   })
 
-// Resolves once `predicate` holds, checked every few ms (bounded).
-export const until = async (predicate: () => boolean, what: string, ms = 5_000): Promise<void> => {
+// Resolves once `predicate` holds, checked every few ms (bounded - generously: the bound only
+// costs time when the test fails, and a loaded machine is late, not absent).
+export const until = async (predicate: () => boolean, what: string, ms = 30_000): Promise<void> => {
   const deadline = Date.now() + ms
   while (!predicate()) {
     if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}`)

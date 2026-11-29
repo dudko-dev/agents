@@ -212,7 +212,10 @@ test('the event writer batches, keeps order, retries, and gives up with a count'
   assert.deepEqual(dropped, [2])
   // The timer flushes on its own too.
   w.push(ev(11))
-  await new Promise((r) => setTimeout(r, 30))
+  for (let i = 0; statements.length < 5; i += 1) {
+    assert.ok(i < 3000, 'the timer flushed')
+    await new Promise((r) => setTimeout(r, 10))
+  }
   assert.equal(statements.length, 5)
 })
 

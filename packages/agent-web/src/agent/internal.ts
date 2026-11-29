@@ -130,6 +130,11 @@ export interface AgentContext {
    */
   subagents?: true
   /**
+   * Set while `ask_user` is among the tools (`config.askUser`): the planner's and the executor's
+   * prompts say when a question is worth it (the one exception to "never ask the user").
+   */
+  askUser?: true
+  /**
    * The rendered instructions of the MCP servers whose tools are mounted (`renderMcpInstructions`);
    * absent when none sent any or `config.mcpInstructions` is false. Built once, when the agent is
    * created, so it is the same text in every call of every run.

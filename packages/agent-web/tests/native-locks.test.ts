@@ -12,7 +12,7 @@ import {
   type BrowserAgentConfig,
 } from '../dist/index.js'
 import { scriptedModel, stageOf, type CallInfo, type Reply } from './helpers/scripted-model.ts'
-import { gate, inTab, settle, until } from './helpers/tabs.ts'
+import { gate, inTab, until } from './helpers/tabs.ts'
 
 // The session lock on a REAL Web Locks implementation: Node's own `navigator.locks` (Node 24+).
 // Every other suite runs on the fake of tests/helpers/tabs.ts, which the library prefers to a
@@ -26,7 +26,10 @@ delete (globalThis as Record<symbol, unknown>)[LOCKS_TEST]
 
 interface NativeLocks {
   request: (...a: unknown[]) => Promise<unknown>
-  query: () => Promise<{ held?: { name?: string; mode?: string }[] }>
+  query: () => Promise<{
+    held?: { name?: string; mode?: string }[]
+    pending?: { name?: string; mode?: string }[]
+  }>
 }
 const native = (globalThis as { navigator?: { locks?: NativeLocks } }).navigator?.locks
 const skip = native ? false : 'this runtime has no navigator.locks (Node 22): the e2e drives one'
@@ -34,6 +37,9 @@ const skip = native ? false : 'this runtime has no navigator.locks (Node 22): th
 let n = 0
 const freshDb = () => `native-${process.pid}-${(n += 1)}`
 const held = async () => ((await native!.query()).held ?? []).map((l) => `${l.mode}:${l.name}`)
+const pending = async () => ((await native!.query()).pending ?? []).map((l) => String(l.name))
+const lockOf = (db: string) =>
+  `@dudko.dev/agent-web/session:${encodeURIComponent(db)}:${encodeURIComponent('s')}`
 
 const route =
   (who: string) =>
@@ -100,9 +106,10 @@ test(
     await a.started
     assert.equal((await held()).filter((h) => h.startsWith('exclusive:')).length, 1, 'A holds it')
     const second = b.run('second')
-    await until(() => b.events.length > 0, 3000, 'session.busy')
+    await until(() => b.events.length > 0, 'session.busy')
     assert.deepEqual(b.events[0], { type: 'session.busy', sessionId: 's', heldBy: 'another-tab' })
-    await settle(100)
+    // Its request is in the lock manager's queue behind A's hold: it cannot move until A lets go.
+    await until(async () => (await pending()).includes(lockOf(db)), "B's request, pending")
     assert.equal(b.calls.length, 0, 'B waits: no model call')
     a.release()
     assert.equal((await first).final, 'answer from A')
@@ -127,8 +134,9 @@ test(
     // A watcher in C: it asks query(), it takes no lock - runs in a row with 'fail' all go.
     const watch = inTab('C', () => watchSession({ dbName: db, sessionId: 's' }))
     try {
-      await settle(50)
+      // Asked of the lock manager itself: a watcher holds nothing and asks for nothing.
       assert.deepEqual(await held(), [])
+      assert.deepEqual(await pending(), [])
       for (const goal of ['one', 'two']) {
         assert.equal((await b.run(goal, 'fail')).final, 'answer from B', goal)
       }
@@ -159,7 +167,7 @@ test(
     const waiting = inTab('B', () =>
       b.run('second', { signal: stop.signal, onEvent: (e) => events.push(e) }),
     )
-    await until(() => events.some((e) => e.type === 'session.busy'), 3000, 'session.busy')
+    await until(() => events.some((e) => e.type === 'session.busy'), 'session.busy')
     stop.abort()
     const result = await waiting
     assert.equal(result.stopped, true)
@@ -171,7 +179,12 @@ test(
     // what matters is that the stopped run never comes to hold the session.
     a.release()
     await first
-    await settle(100)
+    // The aborted request leaves `pending` once the lock is free: wait for the queue to be empty,
+    // then look at who holds the lock.
+    await until(
+      async () => (await pending()).length === 0,
+      'the aborted request to leave the queue',
+    )
     const after = await native!.query()
     assert.deepEqual(after.held ?? [], [], 'the stopped wait never took the lock')
     assert.deepEqual((after as { pending?: unknown[] }).pending ?? [], [])

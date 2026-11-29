@@ -224,8 +224,12 @@ describe('the engine (real SQLite, on Node)', () => {
     const held = JSON.stringify(collector.rows).length
     assert.ok(held < SQL_LIMITS.maxOutputChars + 2 * SQL_LIMITS.maxCellChars + 100, `${held}`)
     // The same through the engine, on the real SQLite.
+    // "Never pile up" is about memory, so memory is what is measured: the process's high-water
+    // mark must not move by anything like the 1.2 GB the cells add up to. (This used to be a
+    // bound on the time the query took - 1.2 GB of cells made and decoded - which says nothing
+    // about piling up and was missed on a loaded machine.)
     const engine = createSqlEngine(sqlite3)
-    const started = Date.now()
+    const peakBefore = process.resourceUsage().maxRSS
     const r = engine.run(
       "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 300) SELECT i, printf('%.*c', 4000000, 'x') AS cell FROM n",
     )
@@ -235,7 +239,8 @@ describe('the engine (real SQLite, on Node)', () => {
     assert.ok(
       JSON.stringify({ columns: r.columns, rows: r.rows }).length <= SQL_LIMITS.maxOutputChars,
     )
-    assert.ok(Date.now() - started < 10_000)
+    const grewMb = (process.resourceUsage().maxRSS - peakBefore) / 1024
+    assert.ok(grewMb < 400, `the peak memory grew by ${Math.round(grewMb)} MB`)
     engine.close()
   })
   test('the size cap holds: past maxDatabaseBytes an insert fails with "full"', () => {

@@ -1,0 +1,9 @@
+dist/
+.env
+.e2e/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+.terraform/
+*.zip

@@ -17,7 +17,7 @@ import {
   type PipelineDefinition,
 } from '../dist/index.js'
 import { scriptedModel, stageOf, type CallInfo, type Reply } from './helpers/scripted-model.ts'
-import { gate, inTab, installFakeLocks, settle, until } from './helpers/tabs.ts'
+import { gate, inTab, installFakeLocks, until, UNTIL_MS } from './helpers/tabs.ts'
 
 // One session, one runner: a run of a session whose memory the tabs share holds the session's
 // Web Lock for its whole duration - here the fake LockManager of tests/helpers/tabs.ts, which the
@@ -90,10 +90,11 @@ test("lock 'wait' (default): a second tab's run of the session waits, then reads
   const first = a.run('first goal')
   await a.started
   const second = b.run('second goal')
-  await until(() => b.events.length > 0, 3000, 'session.busy')
+  await until(() => b.events.length > 0, 'session.busy')
   // Before run.start, unnumbered: the run is not a run yet.
   assert.deepEqual(b.events[0], { type: 'session.busy', sessionId: 's', heldBy: 'another-tab' })
-  await settle()
+  // Its request is in the lock's queue behind A's hold: from here it cannot move until A lets go.
+  await until(() => locks.waiting(lockOf(db)) === 1, "B's request, queued")
   assert.equal(b.calls.length, 0, 'it waits: no model call, nothing of the session read')
   assert.equal(b.events.length, 1)
 
@@ -122,7 +123,7 @@ test("lock 'wait': a second run in THIS tab says so", async () => {
   const first = a.run('one')
   await a.started
   const second = a2.run('two')
-  await until(() => a2.events.length > 0, 3000, 'session.busy')
+  await until(() => a2.events.length > 0, 'session.busy')
   assert.deepEqual(a2.events[0], { type: 'session.busy', sessionId: 's', heldBy: 'this-tab' })
   a.release()
   await Promise.all([first, second])
@@ -190,7 +191,7 @@ test('lock: a stop while it waits ends the wait - no run.start, no model call, n
   await a.started
   const stop = new AbortController()
   const second = b.run('second goal', { signal: stop.signal })
-  await until(() => b.events.length > 0, 3000, 'session.busy')
+  await until(() => b.events.length > 0, 'session.busy')
   assert.equal(locks.waiting(lockOf(db)), 1)
   stop.abort()
   const rb = await second
@@ -295,7 +296,7 @@ test('lock: manual compaction waits for a run of its session', async () => {
     compacted = true
     return r
   })
-  await settle()
+  await until(() => locks.waiting(lockOf(db)) === 1, "the compaction's request, queued")
   assert.equal(compacted, false, 'it waits for the run')
   a.release()
   await first
@@ -305,7 +306,8 @@ test('lock: manual compaction waits for a run of its session', async () => {
 
 // ── what runs under a run: it must never wait for the run that waits for it ──────────────────
 
-const timeout = (ms: number, what: string) =>
+// A deadlock never finishes: the bound only has to be longer than any run of a loaded machine.
+const timeout = (what: string, ms = UNTIL_MS) =>
   new Promise<never>((_, reject) =>
     setTimeout(() => reject(new Error(`deadlock? ${what} did not finish`)), ms).unref(),
   )
@@ -346,7 +348,7 @@ test('lock: an in-process subagent configured with the parent session runs under
         },
       }),
     ),
-    timeout(4000, 'the parent run'),
+    timeout('the parent run'),
   ])
   assert.equal(result.final, 'parent done')
   assert.ok(childEvents.some((e) => e.type === 'final'))
@@ -386,7 +388,7 @@ test('lock: a helper the model starts has no memory of its own - it never locks'
   const events: AgentEvent[] = []
   const result = await Promise.race([
     inTab('A', () => agent.run('PARENT-GOAL delegate', { onEvent: (e) => events.push(e) })),
-    timeout(4000, 'the run with a helper'),
+    timeout('the run with a helper'),
   ])
   assert.equal(result.final, 'parent done')
   assert.ok(events.some((e) => e.type === 'subagent.complete'))
@@ -450,7 +452,7 @@ test('lock: pipeline nodes each have a session of their own - parallel nodes nev
   )
   const result = await Promise.race([
     inTab('A', () => pipeline.run({ input: 'go' })),
-    timeout(5000, 'the pipeline'),
+    timeout('the pipeline'),
   ])
   assert.ok(result.outputs.left && result.outputs.right)
   assert.equal(arrived, 2)
@@ -493,22 +495,24 @@ test('lock: without navigator.locks there is no lock - runs go as before, with o
 test("lock: a shared hold or a queued request is not a run - 'fail' waits for it instead of refusing", async () => {
   const db = freshDb()
   // Someone looks at the session (a shared hold): not an exclusive holder, so not a run.
-  let letGo!: () => void
+  let letGo: (() => void) | undefined
   void locks.request(lockOf(db), { mode: 'shared' }, () => new Promise<void>((r) => (letGo = r)))
-  await settle()
+  await until(() => letGo !== undefined, 'the shared hold')
   const a = await agentIn('A', {
     memory: new IndexedDBStore({ dbName: db }),
     sessionLock: 'fail',
     free: true,
   })
   const run = a.run('go')
-  await settle()
+  // Queued behind the shared hold: it asked who holds the session before it queued, and whether
+  // to say busy (or to refuse) was decided then.
+  await until(() => locks.waiting(lockOf(db)) === 1, "the run's request, queued")
   assert.equal(
     a.events.some((e) => e.type === 'session.busy'),
     false,
     'no busy',
   )
-  letGo()
+  letGo?.()
   assert.equal((await run).final, 'answer from A', 'it ran, no SessionBusyError')
 })
 
@@ -542,7 +546,7 @@ test('lock: the first wait of an agent is said in the log (a host that ignores s
     const first = a.run('one')
     await a.started
     const second = b.run('two')
-    await until(() => b.events.filter((e) => e.type === 'session.busy').length > i, 3000, 'busy')
+    await until(() => b.events.filter((e) => e.type === 'session.busy').length > i, 'busy')
     a.release()
     await Promise.all([first, second])
   }

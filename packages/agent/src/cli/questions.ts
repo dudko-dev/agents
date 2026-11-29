@@ -4,11 +4,18 @@ import type {
   McpElicitationResult,
 } from '../mcp-elicitation.ts'
 import type { McpSkillConsentView } from '../mcp-skills.ts'
-import type { IToolApprovalContext, IToolApprovalRequest, ToolApprovalDecision } from '../types.ts'
+import type { AskUserAnswer, AskUserContext } from '../ask-user-shared.ts'
+import type {
+  IAskUserRequest,
+  IToolApprovalContext,
+  IToolApprovalRequest,
+  ToolApprovalDecision,
+} from '../types.ts'
+import { answerQuestionAtPrompt, questionClosedLine } from './ask.ts'
 import { answerElicitationAtPrompt } from './elicit.ts'
 
-// The questions the REPL puts to the person while a run goes - tool approvals and MCP
-// elicitations - one at a time, at the one prompt. Pure but for the `question` and `print` it is
+// The questions the REPL puts to the person while a run goes - tool approvals, MCP elicitations
+// and the agent's own questions (ask_user) - one at a time, at the one prompt. Pure but for the `question` and `print` it is
 // given (the REPL's readline and console), so it is tested without a terminal.
 //
 // A question the agent no longer wants - its signal aborted: the bound ran out (a tool
@@ -48,6 +55,8 @@ export interface IPromptQuestions {
     request: McpElicitationRequest,
     ctx: McpElicitationContext,
   ) => Promise<McpElicitationResult>
+  /** `askUser.onQuestion` (AGENT_ASK_USER=on). */
+  question: (request: IAskUserRequest, ctx: AskUserContext) => Promise<AskUserAnswer>
   /** True, once, for a question closed at the prompt: its line is already printed. */
   closedAtPrompt: (id: string) => boolean
 }
@@ -210,6 +219,12 @@ export const createPromptQuestions = (deps: IPromptQuestionsDeps): IPromptQuesti
       enqueue((): Promise<McpElicitationResult> =>
         show(request.id, ctx.signal, elicitationClosedLine, (ask) =>
           answerElicitationAtPrompt(request, ask),
+        ),
+      ),
+    question: (request, ctx) =>
+      enqueue((): Promise<AskUserAnswer> =>
+        show(request.id, ctx.signal, questionClosedLine, (ask) =>
+          answerQuestionAtPrompt(request, ask),
         ),
       ),
     closedAtPrompt: (id) => closed.delete(id),
