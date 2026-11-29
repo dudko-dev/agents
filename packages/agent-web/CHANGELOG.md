@@ -1,3 +1,8 @@
+# 0.0.52 / 2026-11-29
+
+### :tada: Enhancements
+- The model sees the picture it generated: `media.viewGenerated` (the same name and rules as the Node package). After a successful `generate_image`, an executor model that reads pictures gets the picture itself as an image part of that call's tool result, in its next request only; from the request after it the picture is taken out again and a line says it was shown. The picture is never in the tool's output, an event, the result, a checkpoint or memory. Only for an adapter that sends a tool result's image as an image (Gemini, Claude, OpenAI's Responses API, xAI, DeepSeek); Chat Completions and OpenAI-compatible endpoints never get one. Default: on where the executor's model reads pictures. Bounded at 1568 px / 3.75 MiB (a larger picture goes as `fitReference`'s copy, or not at all): about 1,100-1,600 input tokens once (#151)
+
 # 0.0.51 / 2026-11-29
 
 ### :tada: Enhancements

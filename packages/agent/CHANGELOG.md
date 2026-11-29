@@ -1,3 +1,8 @@
+# 0.0.59 / 2026-11-29
+
+### :tada: Enhancements
+- The model sees the picture it generated: `media.viewGenerated`. After a successful `generate_image`, an executor model that reads pictures gets the picture itself as an image part of that call's tool result, in its next request only; from the request after it the picture is taken out again and a line says it was shown. So the model can check a picture against the request, make a wrong one again and say later what it drew. The picture is never in the tool's output, an event, the trace, the result, a snapshot, the call journal or the conversation kept. Only for an adapter that sends a tool result's image as an image (Gemini, Claude, OpenAI's Responses API, xAI, DeepSeek), read from the model's `provider`; Chat Completions and OpenAI-compatible endpoints never get one, whatever the setting. Default: on for a model known to read pictures; `true` for any model of those adapters, `false` the path alone. Bounded at 1568 px / 3.75 MiB (a larger picture goes as `fitReference`'s copy, or not at all): about 1,100-1,600 input tokens once (#151)
+
 # 0.0.58 / 2026-11-29
 
 ### :tada: Enhancements
