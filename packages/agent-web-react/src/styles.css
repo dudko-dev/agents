@@ -2921,6 +2921,13 @@
   background: #fff;
   color-scheme: light;
 }
+/* A frame whose app is told `dark`: the dark scheme on the element (the documents inside declare
+   the same) and the host's own surface behind it, so an app with a transparent body sits on the
+   chat's colour. An app that declares no scheme still gets the browser's light canvas. */
+.awr-frame__iframe[data-color-scheme='dark'] {
+  background: var(--awr-bg);
+  color-scheme: dark;
+}
 .awr-frame__foot {
   display: flex;
   align-items: center;

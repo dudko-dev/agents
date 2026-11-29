@@ -60,10 +60,15 @@ test('on its own origin: the frames, the header, the menu, and a real Origin on 
   const shell = (await outer.getAttribute('srcdoc')) ?? ''
   expect(shell).not.toContain('<script')
   const proxy = page.frameLocator(`iframe[title="${APP_TITLE}"]`).locator('#proxy')
-  const proxyUrl = (await proxy.getAttribute('src')) ?? ''
+  // The page's URL: the policy in the path, the frame's colour scheme (the demo is dark) as the
+  // query - and the shell's `frame-src` is the path ALONE (a path source ignores the query).
+  const src = (await proxy.getAttribute('src')) ?? ''
+  expect(src).toMatch(/\?scheme=dark$/)
+  const proxyUrl = src.replace(/\?scheme=dark$/, '')
   expect(proxyUrl.startsWith(`${origin}/sandbox/v1/`)).toBe(true)
   expect(shell).toContain("script-src 'none'")
   expect(shell).toContain(`frame-src ${proxyUrl};`)
+  expect(shell).not.toContain('frame-src ' + src)
   await expect(proxy).toHaveAttribute('sandbox', 'allow-scripts allow-same-origin')
   expect(await proxy.getAttribute('allow')).toBeNull()
   // The sandbox page's frame for the app: scripts and its origin, nothing else.
@@ -288,7 +293,7 @@ test('guard: another origin cannot frame the sandbox page, and gets nothing from
       .frameLocator(`iframe[title="${APP_TITLE}"]`)
       .locator('#proxy')
       .getAttribute('src')) ?? ''
-  expect(proxyUrl).toMatch(/\/sandbox\/v1\/[A-Za-z0-9_-]+$/)
+  expect(proxyUrl).toMatch(/\/sandbox\/v1\/[A-Za-z0-9_-]+\?scheme=dark$/)
   const foreign = await counted(
     '<!doctype html><iframe id="f"></iframe><script>window.got = []; ' +
       "addEventListener('message', (e) => window.got.push(e.data)); " +

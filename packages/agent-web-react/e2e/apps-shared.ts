@@ -3,6 +3,7 @@ import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import type { ILocalMcpServer } from '@dudko.dev/test-servers'
 import { mockGemini, plan, type GeminiCall, type GeminiReply } from './gemini.ts'
+import { distance, lightness, pixelsOf, rgbOf, type Rgb } from './png.ts'
 
 /**
  * What `apps.spec.ts` and `apps-sandbox.spec.ts` share: the counted endpoints, the scripted run,
@@ -159,4 +160,46 @@ export const runProbes = async (app: FrameLocator) => {
   await app.getByRole('button', { name: 'Run probes' }).click()
   await expect(app.locator('body')).toHaveAttribute('data-probes', 'done', { timeout: 15_000 })
   return async (name: string) => (await app.locator(`[data-probe="${name}"]`).textContent())?.trim()
+}
+
+/**
+ * The canvas around an app's content: the colours at the left and right edges of its frame (the
+ * test app's body padding: nothing of the app is drawn there), read off a screenshot. With the
+ * host's dark surface behind a transparent app, these are that surface; with an opaque canvas,
+ * the canvas.
+ */
+export const canvasOf = async (page: Page): Promise<{ edges: Rgb[]; surface: Rgb }> => {
+  const outer = outerOf(page)
+  // Only where the frame is SEEN: a tall app runs under the chat's header and composer.
+  await outer.scrollIntoViewIfNeeded()
+  const box = await outer.boundingBox()
+  const body = page.locator('.awr-chat__body')
+  const view = (await body.count()) > 0 ? await body.first().boundingBox() : null
+  if (!box) throw new Error('the frame is not drawn')
+  const top = view ? Math.max(box.y, view.y) : box.y
+  const bottom = view ? Math.min(box.y + box.height, view.y + view.height) : box.y + box.height
+  expect(bottom - top).toBeGreaterThan(40)
+  const y = top - box.y + Math.min(40, (bottom - top) / 2)
+  const edges = await pixelsOf(page, outer, [
+    [3, y],
+    [-3, y],
+  ])
+  const surface = rgbOf(await outer.evaluate((el) => getComputedStyle(el).backgroundColor))
+  return { edges, surface }
+}
+
+/** The app is on the host's own dark surface (the frame element's), not on white. */
+export const expectHostDark = async (page: Page) => {
+  const { edges, surface } = await canvasOf(page)
+  expect(lightness(surface)).toBeLessThan(60)
+  for (const edge of edges) {
+    expect(lightness(edge)).toBeLessThan(60)
+    expect(distance(edge, surface)).toBeLessThanOrEqual(3)
+  }
+}
+
+/** The app is on a light canvas (a light host, or an app that declares no scheme). */
+export const expectLightCanvas = async (page: Page) => {
+  const { edges } = await canvasOf(page)
+  for (const edge of edges) expect(lightness(edge)).toBeGreaterThan(230)
 }
