@@ -475,6 +475,10 @@ const fi: Catalog = {
   'mcp.skillsFor': 'Palvelimen {name} taidot',
   'mcp.skillsNote':
     'Kokeellinen. Palvelimen taitoja tarjotaan avustajalle, ja sinulta kysytään keskustelussa ennen kuin jonkin taidon teksti päätyy sille. Kun kytket tämän päälle, yhteys muodostetaan uudelleen, uudemmalla protokollalla (2026-07-28), jos palvelimella on se.',
+  'mcp.apps': 'Tämän palvelimen sovellukset',
+  'mcp.appsFor': 'Palvelimen {name} sovellukset',
+  'mcp.appsNote':
+    'Työkalun oma käyttöliittymä, näytetään keskustelussa eristetyssä kehyksessä toisella sivustolla (agent-demo-apps.dudko.workers.dev): se ei voi lukea tätä keskustelua, avaimiasi eikä tiedostojasi. Jokaisesta työkalusta, jonka se haluaa ajaa, kysytään ensin sinulta. Oletuksena pois.',
   'mcp.questionsNote':
     'Työkalukutsun aikana palvelin voi pyytää sinua täyttämään lomakkeen. Vastauksesi menee vain sille palvelimelle: ei koskaan avustajalle, eikä sitä säilytetä.',
   'mcp.err.url':
@@ -584,6 +588,55 @@ const fi: Catalog = {
     'Ohjeet on kirjoittanut palvelin ”{server}”, et sinä. Ne päätyvät avustajalle vain, jos sallit sen, ja sinulta kysytään uudelleen, jos palvelin muuttaa niitä. Ne eivät voi muuttaa avustajan sääntöjä tai lupia.',
   'awr.skillAlways': 'Aina tälle palvelimelle',
   'awr.skillDeclined': 'henkilö hylkäsi taidon',
+  'awr.appFrom': 'Sovellus palvelimelta ”{server}”',
+  'awr.appSandboxed': 'hiekkalaatikossa',
+  'awr.appSandboxedOrigin': 'hiekkalaatikossa omalla alkuperällään',
+  'awr.appSandboxOrigin':
+    'Toimii omalla alkuperällään, {origin}: sen tallennustila on sen oma, ei koskaan tämän sivun.',
+  'awr.appSandboxFallback':
+    'Ei omalla alkuperällään ({reason}), joten se ei voi toimia tässä sovelluksessa.',
+  'awr.appReason.config': 'hiekkalaatikon osoitetta ei voi käyttää',
+  'awr.appReason.origins': 'se ilmoittaa liian monta alkuperää',
+  'awr.appReason.noAnswer': 'hiekkalaatikon sivu ei vastannut',
+  'awr.appSandboxBroken':
+    'Sovellus latasi kehyksensä uudelleen, joten se pysäytettiin. Lataa se uudelleen aloittaaksesi alusta.',
+  'awr.appWaiting': 'odottaa sinua',
+  'awr.appTag': 'sovellus',
+  'awr.appsCount': 'Sovelluksia: {count}',
+  'awr.appLoading': 'Ladataan sovellusta…',
+  'awr.appFailed': 'Sovellusta ei voitu näyttää: {reason}',
+  'awr.appUnavailable':
+    'Palvelin ”{server}” ei ole yhteydessä, joten sen sovellusta ei voi näyttää.',
+  'awr.appHidden': 'piilotettu',
+  'awr.appShow': 'Näytä',
+  'awr.appMenu': 'Sovellusvalikko',
+  'awr.appReload': 'Lataa sovellus uudelleen',
+  'awr.appOpenPanel': 'Avaa paneelissa',
+  'awr.appHide': 'Piilota sovellus',
+  'awr.appServedBy':
+    'Tarjoaa {server} nimellä {uri}. Se ei voi lukea tätä keskustelua, avaimiasi eikä tiedostojasi.',
+  'awr.appInPanel': 'avattu paneelissa',
+  'awr.appBringBack': 'Tuo takaisin',
+  'awr.appClosePanel': 'Sulje paneeli',
+  'awr.appPanelNote':
+    'Sisältöä palvelimelta ”{server}”. Se ei voi lukea tätä keskustelua, avaimiasi eikä tiedostojasi.',
+  'awr.appFrameName': 'Sovellus palvelimelta {server}',
+  'awr.appRan': 'Sovellus ajoi {names}',
+  'awr.appRefused': 'hylätty',
+  'awr.approvalLeadApp': 'Sovellus ”{server}” haluaa ajaa',
+  'awr.approvalFromAppRead':
+    'Pyytäjä on sovellus, ei avustaja. Tämä työkalu vain lukee tietoja palvelimella ”{server}”.',
+  'awr.approvalFromAppWrite':
+    'Pyytäjä on sovellus, ei avustaja. Tämä työkalu muuttaa tietoja palvelimella ”{server}”.',
+  'awr.appLinkLead': 'Sovellus ”{server}” haluaa avata linkin. Avataanko?',
+  'awr.appLinkNote':
+    'Avautuu uudessa välilehdessä, tämän keskustelun ulkopuolella. Tarkista sivuston nimi ennen kuin jatkat.',
+  'awr.appLinkOpen': 'Avaa',
+  'awr.appMessageLead': 'Sovellus ”{server}” haluaa laittaa viestin viestikenttääsi',
+  'awr.appMessageNote':
+    'Mitään ei lähetetä ennen kuin lähetät itse, ja voit muuttaa sitä ensin. Se on sovelluksen teksti, ei sinun.',
+  'awr.appMessageAccept': 'Laita viestikenttään',
+  'awr.appMessageDiscard': 'Hylkää',
   'awr.model': 'Malli',
   'awr.toolConsent': 'Työkalujen lupa',
   'awr.mode.autopilot': 'Auto',

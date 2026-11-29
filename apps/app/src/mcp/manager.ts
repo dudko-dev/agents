@@ -14,7 +14,12 @@ import {
 } from '@dudko.dev/agent-web/mcp'
 // The React package's queue of a server's questions (pure: no React, no SDK) - the one its own
 // hooks hand the core as `onElicitation`, for a host that connects by itself.
-import { createElicitationQueue, type PendingElicitation } from '@dudko.dev/agent-web-react/mcp'
+import {
+  createElicitationQueue,
+  mcpAppsRouter,
+  type PendingElicitation,
+} from '@dudko.dev/agent-web-react/mcp'
+import type { McpAppsConnectionLike } from '@dudko.dev/agent-web-react'
 import { STORAGE, mcpHeadersRef, onOtherTabChange } from '../storage.ts'
 import { connectProblem, createServerFetch, newTrace, type FetchTrace } from './fetch.ts'
 import { clearPending, takeOAuthReturn, writePending, type OAuthReturn } from './oauth-return.ts'
@@ -54,6 +59,12 @@ export interface McpSnapshot {
    * server's text only, never an answer. The chat shows them; `answerElicitation` answers.
    */
   elicitations: PendingElicitation[]
+  /**
+   * MCP Apps of the servers whose apps are on (`record.apps`), for the chat's frames: absent when
+   * none is - and then the chat draws no app. Every read and call names its server and goes to
+   * that server's live connection; one whose apps are off has none to give (the router refuses).
+   */
+  apps?: McpAppsConnectionLike
   /** The tools of every connected server, for the agent's config. */
   tools: AgentToolSet
   /** Changes when `tools` does: what the agent is rebuilt on. */
@@ -104,6 +115,11 @@ export class McpManager {
   private readonly vault = new IndexedDBVault({ dbName: STORAGE.core })
   private version = 0
   private readonly questions = createElicitationQueue({ onChange: () => this.publish() })
+  /** One router for the page's life: a frame keeps it while connections come and go. */
+  private readonly appsRouter = mcpAppsRouter((server) => {
+    const record = this.records.find((r) => r.name === server)
+    return record?.apps ? this.live.get(record.id)?.connection : undefined
+  })
   private snapshot: McpSnapshot
   private started: Promise<void> | undefined
 
@@ -138,6 +154,7 @@ export class McpManager {
         ...(this.views.get(record.id) ?? { status: 'off' as const, tools: [] }),
       })),
       elicitations: this.questions.pending(),
+      ...(this.records.some((r) => r.apps && r.enabled) ? { apps: this.appsRouter } : {}),
       tools,
       version: this.version,
     }
@@ -336,6 +353,9 @@ export class McpManager {
           // A server's questions to the person (forms only): `MCP_ELICITATION`.
           onElicitation: this.questions.handler,
           elicitation: { ...MCP_ELICITATION },
+          // Its apps only when the person turned them on for this server: the extension declared,
+          // `_meta.ui` read, its app-only tools kept for its frame. Off: the wire as before.
+          ...(record.apps ? { apps: true } : {}),
         },
       )
       if (!current()) {
@@ -480,6 +500,18 @@ export class McpManager {
   async setSkills(id: string, skills: boolean): Promise<void> {
     this.sync()
     this.records = this.records.map((r) => (r.id === id ? { ...r, skills } : r))
+    writeRecords(this.records)
+    this.publish()
+    if (this.records.find((r) => r.id === id)?.enabled) await this.connect(id)
+  }
+
+  /**
+   * The server's apps on or off (Settings → MCP servers): kept in its record, and the server
+   * connected again when it is on - the extension is declared in the handshake.
+   */
+  async setApps(id: string, apps: boolean): Promise<void> {
+    this.sync()
+    this.records = this.records.map((r) => (r.id === id ? { ...r, apps } : r))
     writeRecords(this.records)
     this.publish()
     if (this.records.find((r) => r.id === id)?.enabled) await this.connect(id)

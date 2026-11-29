@@ -427,6 +427,7 @@ export const McpSchema = z.array(
     enabled: z.boolean(),
     // Added after the first backups: one made before it has none (= off, as the list reads it).
     skills: z.boolean().default(false),
+    apps: z.boolean().default(false),
   }),
 )
 

@@ -460,6 +460,10 @@ const ht: Catalog = {
   'mcp.skillsFor': 'Konpetans sèvè {name}',
   'mcp.skillsNote':
     'Eksperimantal. Yo ofri asistan an konpetans sèvè a, e y ap mande w nan chat la anvan tèks youn ladan yo rive kote l. Lè w aktive l, li rekonekte, ak pwotokòl ki pi nouvo a (2026-07-28) si sèvè a genyen l.',
+  'mcp.apps': 'Aplikasyon sèvè sa a',
+  'mcp.appsFor': 'Aplikasyon sèvè {name}',
+  'mcp.appsNote':
+    'Pwòp entèfas yon zouti, ki parèt nan chat la nan yon ankadreman izole sou yon lòt sit (agent-demo-apps.dudko.workers.dev): li pa ka li chat sa a, kle ou yo ni fichye ou yo. Chak zouti li vle lanse, y ap mande w anvan. Fèmen pa defo.',
   'mcp.questionsNote':
     'Pandan yon apèl zouti, yon sèvè ka mande w ranpli yon fòm. Repons ou ale sèlman bay sèvè sa a: janm bay asistan an, e yo pa kenbe l.',
   'mcp.err.url':
@@ -568,6 +572,52 @@ const ht: Catalog = {
     'Se sèvè “{server}” ki ekri enstriksyon sa yo, pa ou. Yo rive kote asistan an sèlman si ou pèmèt sa, e y ap mande w ankò si sèvè a chanje yo. Yo pa ka chanje règ ni otorizasyon asistan an.',
   'awr.skillAlways': 'Toujou pou sèvè sa a',
   'awr.skillDeclined': 'moun nan te refize konpetans lan',
+  'awr.appFrom': 'Aplikasyon sèvè “{server}”',
+  'awr.appSandboxed': 'izole',
+  'awr.appSandboxedOrigin': 'izole sou pwòp orijin li',
+  'awr.appSandboxOrigin':
+    'Li mache sou pwòp orijin li, {origin}: depo li se pa l, janm pa paj sa a.',
+  'awr.appSandboxFallback':
+    'Li pa sou yon orijin pa l ({reason}), kidonk li pa ka mache nan aplikasyon sa a.',
+  'awr.appReason.config': 'yo pa ka sèvi ak adrès espas izole a',
+  'awr.appReason.origins': 'li deklare twòp orijin',
+  'awr.appReason.noAnswer': 'paj espas izole a pa t reponn',
+  'awr.appSandboxBroken':
+    'Aplikasyon an te rechaje ankadreman l, kidonk yo kanpe l. Rechaje l pou l rekòmanse.',
+  'awr.appWaiting': 'ap tann ou',
+  'awr.appTag': 'aplikasyon',
+  'awr.appsCount': 'Aplikasyon: {count}',
+  'awr.appLoading': 'Aplikasyon an ap chaje…',
+  'awr.appFailed': 'Yo pa t ka montre aplikasyon an: {reason}',
+  'awr.appUnavailable': 'Sèvè “{server}” pa konekte, kidonk yo pa ka montre aplikasyon li.',
+  'awr.appHidden': 'kache',
+  'awr.appShow': 'Montre',
+  'awr.appMenu': 'Meni aplikasyon',
+  'awr.appReload': 'Rechaje aplikasyon an',
+  'awr.appOpenPanel': 'Louvri nan panno a',
+  'awr.appHide': 'Kache aplikasyon an',
+  'awr.appServedBy': '{server} bay li kòm {uri}. Li pa ka li chat sa a, kle ou yo ni fichye ou yo.',
+  'awr.appInPanel': 'louvri nan panno a',
+  'awr.appBringBack': 'Mennen l tounen',
+  'awr.appClosePanel': 'Fèmen panno a',
+  'awr.appPanelNote': 'Kontni sèvè “{server}”. Li pa ka li chat sa a, kle ou yo ni fichye ou yo.',
+  'awr.appFrameName': 'Aplikasyon sèvè {server}',
+  'awr.appRan': 'Aplikasyon an te lanse {names}',
+  'awr.appRefused': 'refize',
+  'awr.approvalLeadApp': 'Aplikasyon “{server}” vle lanse',
+  'awr.approvalFromAppRead':
+    'Se aplikasyon an ki mande, pa asistan an. Zouti sa a sèlman li done sou sèvè “{server}”.',
+  'awr.approvalFromAppWrite':
+    'Se aplikasyon an ki mande, pa asistan an. Zouti sa a chanje done sou sèvè “{server}”.',
+  'awr.appLinkLead': 'Aplikasyon “{server}” vle louvri yon lyen. Louvri l?',
+  'awr.appLinkNote':
+    'Li louvri nan yon nouvo onglè, deyò chat sa a. Verifye non sit la anvan ou kontinye.',
+  'awr.appLinkOpen': 'Louvri',
+  'awr.appMessageLead': 'Aplikasyon “{server}” vle mete yon mesaj nan bwat mesaj ou',
+  'awr.appMessageNote':
+    'Anyen pa voye jiskaske ou voye l ou menm, e ou ka chanje l anvan. Se tèks aplikasyon an, pa pa w.',
+  'awr.appMessageAccept': 'Mete l nan bwat mesaj la',
+  'awr.appMessageDiscard': 'Jete',
   'awr.model': 'Modèl',
   'awr.toolConsent': 'Pèmisyon pou zouti yo',
   'awr.mode.autopilot': 'Oto',

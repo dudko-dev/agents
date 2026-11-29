@@ -487,6 +487,10 @@ const ca: Catalog = {
   'mcp.skillsFor': 'Habilitats del servidor {name}',
   'mcp.skillsNote':
     'Experimental. Les habilitats del servidor s’ofereixen a l’assistent, i se us pregunta al xat abans que el text d’una li arribi. Activar-ho torna a connectar, amb el protocol més nou (2026-07-28) si el servidor el té.',
+  'mcp.apps': 'Apps d’aquest servidor',
+  'mcp.appsFor': 'Apps del servidor {name}',
+  'mcp.appsNote':
+    'La interfície pròpia d’una eina, mostrada al xat en un marc aïllat en un altre lloc (agent-demo-apps.dudko.workers.dev): no pot llegir aquest xat, les vostres claus ni els vostres fitxers. Cada eina que vulgui executar se us pregunta primer. Desactivat per defecte.',
   'mcp.questionsNote':
     'Durant una crida a una eina, un servidor us pot demanar que ompliu un formulari. La vostra resposta va només a aquest servidor: mai a l’assistent, i no es desa.',
   'mcp.err.url':
@@ -600,6 +604,55 @@ const ca: Catalog = {
     'Instruccions escrites pel servidor «{server}», no per vós. Només arriben a l’assistent si ho permeteu, i se us tornarà a preguntar si el servidor les canvia. No poden canviar les regles ni els permisos de l’assistent.',
   'awr.skillAlways': 'Sempre per a aquest servidor',
   'awr.skillDeclined': 'la persona ha rebutjat l’habilitat',
+  'awr.appFrom': 'App del servidor «{server}»',
+  'awr.appSandboxed': 'aïllada',
+  'awr.appSandboxedOrigin': 'aïllada en el seu propi origen',
+  'awr.appSandboxOrigin':
+    'S’executa en el seu propi origen, {origin}: el seu emmagatzematge és seu, mai d’aquesta pàgina.',
+  'awr.appSandboxFallback':
+    'No és en un origen propi ({reason}), així que no es pot executar en aquesta app.',
+  'awr.appReason.config': 'l’adreça de l’entorn aïllat no es pot fer servir',
+  'awr.appReason.origins': 'declara massa orígens',
+  'awr.appReason.noAnswer': 'la pàgina de l’entorn aïllat no ha respost',
+  'awr.appSandboxBroken':
+    'L’app ha recarregat el seu marc, per això s’ha aturat. Recarregueu-la per començar de nou.',
+  'awr.appWaiting': 'us espera',
+  'awr.appTag': 'app',
+  'awr.appsCount': 'Apps: {count}',
+  'awr.appLoading': 'S’està carregant l’app…',
+  'awr.appFailed': 'No s’ha pogut mostrar l’app: {reason}',
+  'awr.appUnavailable':
+    'El servidor «{server}» no està connectat, així que la seva app no es pot mostrar.',
+  'awr.appHidden': 'amagada',
+  'awr.appShow': 'Mostra',
+  'awr.appMenu': 'Menú de l’app',
+  'awr.appReload': 'Recarrega l’app',
+  'awr.appOpenPanel': 'Obre al tauler',
+  'awr.appHide': 'Amaga l’app',
+  'awr.appServedBy':
+    'La serveix {server} com a {uri}. No pot llegir aquest xat, les vostres claus ni els vostres fitxers.',
+  'awr.appInPanel': 'oberta al tauler',
+  'awr.appBringBack': 'Torna-la',
+  'awr.appClosePanel': 'Tanca el tauler',
+  'awr.appPanelNote':
+    'Contingut del servidor «{server}». No pot llegir aquest xat, les vostres claus ni els vostres fitxers.',
+  'awr.appFrameName': 'App del servidor {server}',
+  'awr.appRan': 'L’app ha executat {names}',
+  'awr.appRefused': 'rebutjat',
+  'awr.approvalLeadApp': 'L’app «{server}» vol executar',
+  'awr.approvalFromAppRead':
+    'Ho demana l’app, no l’assistent. Aquesta eina només llegeix dades al servidor «{server}».',
+  'awr.approvalFromAppWrite':
+    'Ho demana l’app, no l’assistent. Aquesta eina canvia dades al servidor «{server}».',
+  'awr.appLinkLead': 'L’app «{server}» vol obrir un enllaç. L’obriu?',
+  'awr.appLinkNote':
+    'S’obre en una pestanya nova, fora d’aquest xat. Comproveu el nom del lloc abans de continuar.',
+  'awr.appLinkOpen': 'Obre',
+  'awr.appMessageLead': 'L’app «{server}» vol posar un missatge al vostre quadre de missatge',
+  'awr.appMessageNote':
+    'No s’envia res fins que no ho envieu vosaltres, i abans el podeu canviar. És el text de l’app, no el vostre.',
+  'awr.appMessageAccept': 'Posa al quadre de missatge',
+  'awr.appMessageDiscard': 'Descarta',
   'awr.model': 'Model',
   'awr.toolConsent': 'Permís per a les eines',
   'awr.mode.autopilot': 'Auto',

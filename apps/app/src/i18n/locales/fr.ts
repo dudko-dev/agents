@@ -491,6 +491,10 @@ const fr: Catalog = {
   'mcp.skillsFor': 'Compétences du serveur {name}',
   'mcp.skillsNote':
     'Expérimental. Les compétences du serveur sont proposées à l’assistant, et on vous demande dans le chat avant que le texte de l’une d’elles lui parvienne. L’activer reconnecte le serveur, avec le protocole plus récent (2026-07-28) s’il le propose.',
+  'mcp.apps': 'Apps de ce serveur',
+  'mcp.appsFor': 'Apps du serveur {name}',
+  'mcp.appsNote':
+    'L’interface propre d’un outil, affichée dans le chat dans un cadre isolé sur un autre site (agent-demo-apps.dudko.workers.dev) : elle ne peut lire ni ce chat, ni vos clés, ni vos fichiers. Chaque outil qu’elle veut exécuter vous est d’abord demandé. Désactivé par défaut.',
   'mcp.questionsNote':
     'Pendant un appel d’outil, un serveur peut vous demander de remplir un formulaire. Votre réponse ne va qu’à ce serveur : jamais à l’assistant, et elle n’est pas conservée.',
   'mcp.err.url':
@@ -607,6 +611,55 @@ const fr: Catalog = {
     'Des instructions écrites par le serveur « {server} », pas par vous. Elles ne parviennent à l’assistant que si vous l’autorisez, et la question vous est reposée si le serveur les modifie. Elles ne peuvent pas changer les règles ni les autorisations de l’assistant.',
   'awr.skillAlways': 'Toujours pour ce serveur',
   'awr.skillDeclined': 'la personne a refusé la compétence',
+  'awr.appFrom': 'App du serveur « {server} »',
+  'awr.appSandboxed': 'dans un bac à sable',
+  'awr.appSandboxedOrigin': 'dans un bac à sable sur sa propre origine',
+  'awr.appSandboxOrigin':
+    'Tourne sur sa propre origine, {origin} : son stockage est le sien, jamais celui de cette page.',
+  'awr.appSandboxFallback':
+    'Pas sur une origine à elle ({reason}) : elle ne peut donc pas tourner dans cette app.',
+  'awr.appReason.config': 'l’adresse du bac à sable n’est pas utilisable',
+  'awr.appReason.origins': 'elle déclare trop d’origines',
+  'awr.appReason.noAnswer': 'la page du bac à sable n’a pas répondu',
+  'awr.appSandboxBroken':
+    'L’app a rechargé son cadre, elle a donc été arrêtée. Rechargez-la pour recommencer.',
+  'awr.appWaiting': 'vous attend',
+  'awr.appTag': 'app',
+  'awr.appsCount': 'Apps : {count}',
+  'awr.appLoading': 'Chargement de l’app…',
+  'awr.appFailed': 'L’app n’a pas pu être affichée : {reason}',
+  'awr.appUnavailable':
+    'Le serveur « {server} » n’est pas connecté : son app ne peut pas être affichée.',
+  'awr.appHidden': 'masquée',
+  'awr.appShow': 'Afficher',
+  'awr.appMenu': 'Menu de l’app',
+  'awr.appReload': 'Recharger l’app',
+  'awr.appOpenPanel': 'Ouvrir dans le panneau',
+  'awr.appHide': 'Masquer l’app',
+  'awr.appServedBy':
+    'Fournie par {server} sous {uri}. Elle ne peut lire ni ce chat, ni vos clés, ni vos fichiers.',
+  'awr.appInPanel': 'ouverte dans le panneau',
+  'awr.appBringBack': 'Ramener',
+  'awr.appClosePanel': 'Fermer le panneau',
+  'awr.appPanelNote':
+    'Contenu du serveur « {server} ». Il ne peut lire ni ce chat, ni vos clés, ni vos fichiers.',
+  'awr.appFrameName': 'App du serveur {server}',
+  'awr.appRan': 'L’app a exécuté {names}',
+  'awr.appRefused': 'refusé',
+  'awr.approvalLeadApp': 'L’app « {server} » veut exécuter',
+  'awr.approvalFromAppRead':
+    'Demandé par l’app, pas par l’assistant. Cet outil ne fait que lire des données sur le serveur « {server} ».',
+  'awr.approvalFromAppWrite':
+    'Demandé par l’app, pas par l’assistant. Cet outil modifie des données sur le serveur « {server} ».',
+  'awr.appLinkLead': 'L’app « {server} » veut ouvrir un lien. L’ouvrir ?',
+  'awr.appLinkNote':
+    'S’ouvre dans un nouvel onglet, hors de ce chat. Vérifiez le nom du site avant de continuer.',
+  'awr.appLinkOpen': 'Ouvrir',
+  'awr.appMessageLead': 'L’app « {server} » veut placer un message dans votre zone de saisie',
+  'awr.appMessageNote':
+    'Rien n’est envoyé tant que vous ne l’envoyez pas vous-même, et vous pouvez le modifier d’abord. C’est le texte de l’app, pas le vôtre.',
+  'awr.appMessageAccept': 'Placer dans la zone de saisie',
+  'awr.appMessageDiscard': 'Ignorer',
   'awr.model': 'Modèle',
   'awr.toolConsent': 'Autorisation des outils',
   'awr.mode.autopilot': 'Auto',

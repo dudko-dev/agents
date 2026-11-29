@@ -550,8 +550,21 @@ its own.
   `protocol` is passed - the wire as before); its skills ride on its tools into the agent, and
   each one's text is asked for on the package's skill card (`toolApproval.onRequest`, the core's
   `'once-per-skill'`). No `mcpSkills` / `consent` / `dynamic` setting may let one in unasked, and
-  no consent rule names a skill (`tests/consent.test.ts`). MCP Apps are OFF (nothing declared to
-  a server): they need a sandbox origin. Labels: `awr.elicit*`, `awr.skill*` (URL mode's, the
+  no consent rule names a skill (`tests/consent.test.ts`). MCP Apps are a per-server switch too,
+  `record.apps`, OFF by default (the same reading and backup rules): on, the connection is made
+  with `apps: true` (the extension declared, `_meta.ui` read); the snapshot then carries `apps`, ONE
+  `mcpAppsRouter` for the page's life that hands a frame the live connection of a server whose
+  apps are on and nothing else; `ChatScreen` passes it to `AgentChat` `mcpApps` with `appSandbox` =
+  `APP_SANDBOX` (`mcp/app-sandbox.ts`: `https://agent-demo-apps.dudko.workers.dev/sandbox/v1`,
+  `apps/app-sandbox` - another SITE, workers.dev; named in that file only). A tool an app asks to
+  run goes through the core's `approveAppToolCall` (the agent's mode, autopilot raised to
+  ask-writes; `CONSENT_RULES` never match a server's tool); a link or a message it offers waits
+  for the person; full screen, downloads and `appSampling` are NOT offered (`tests/mcp.test.ts`).
+  If the sandbox page does not answer, the package falls back to its opaque frame, whose `srcdoc`
+  inherits this app's `script-src 'self'`: the app does not run, and the frame says why - nothing
+  is loosened for it. `e2e/mcp-apps.spec.ts` answers the PRODUCTION address with the Worker's own
+  handler (`mcpAppSandboxResponse`, this page's origin allowed): the shipped address, under the
+  site's CSP in `test:e2e:site`. Labels: `awr.elicit*`, `awr.skill*` (URL mode's, the
   `'ask'` note and the dynamic-skill sentences are not mounted: the app sets none of them).
   Guards: `tests/mcp.test.ts` (incl. the source scans: who
   may call `fetch`, who imports the connector, where a header's value goes) + mutation checks;
@@ -648,17 +661,25 @@ pnpm nx typecheck app && pnpm nx format:check app
   microphone is the page's own; adding one with `microphone=()` would switch dictation off -
   `tests/voice.test.ts` fails on it. The speech synthesis and recognition of the browser are not
   page requests (no CSP applies).
+- **`frame-src` is ONE origin**, `https://agent-demo-apps.dudko.workers.dev` (the MCP Apps phase):
+  an app's frame (the React package's `srcdoc` shell) loads the sandbox page from there, and
+  nothing else may be framed. `tests/mcp.test.ts` pins it to `APP_SANDBOX_ORIGIN` (and that the
+  origin is https, on workers.dev, never under dudko.dev); `tests/html-preview.test.ts` pins it
+  and that the preview's shell keeps its own `frame-src 'none'`; `e2e/mcp-apps.spec.ts` under
+  `test:e2e:site` proves an app runs there with zero violations of the app (mutation: back to
+  `'none'`, the test fails). Never a second source, a wildcard or a scheme.
 - **HTML preview.** An `.html` file (under an answer: the package's `FileChips`; in Files:
   `ui/HtmlFilePreview.tsx`) is drawn by the React package's `SandboxedFrame`: two nested
   `srcdoc` frames with `sandbox=""` (an opaque origin: no DOM, storage, IndexedDB or vault of the
   app; no script, popup, form, top navigation), the package's no-network policy as the
   document's first element, and the shell's `frame-src 'none'`. It needed NO change to the
-  header: a `srcdoc` frame is not a load `frame-src 'none'` refuses, and it INHERITS the app's
-  policy - so `frame-src 'none'` also stops a previewed page navigating its frame, and
+  header: a `srcdoc` frame is not a load `frame-src` refuses, and it INHERITS the app's policy
+  - the shell's own `frame-src 'none'` stops a previewed page navigating its frame (the app's
+  header alone would let it reach the apps' sandbox page now), and
   `script-src 'self'` would refuse a page's inline script even in a frame with `allow-scripts`.
   Hence the preview is static, always: `scripts` stays `false`, and "scripts on" cannot be
   offered without `'unsafe-inline'` in the app's own `script-src` - never add it, nor
-  `'unsafe-eval'`, nor a source to `frame-src`. The guards: `e2e/html-preview.spec.ts` (ported
+  `'unsafe-eval'`, nor another source to `frame-src`. The guards: `e2e/html-preview.spec.ts` (ported
   from the package's `e2e/files.spec.ts`; run under the real headers by `test:e2e:site`) and
   `tests/html-preview.test.ts` (the header, and that the app has no `scripts: true`, no frame or
   `srcdoc` of its own, no markup from a string). A change to either side needs a mutation check.
