@@ -186,14 +186,29 @@ test('pipeline: an aborted signal resolves with stoppedBy "aborted", as agent.ru
 test('pipeline: a signal aborts a runNode pipeline too', async () => {
   const pipeline = createPipeline(
     { version: 1, entry: 'a', nodes: [{ id: 'a' }, { id: 'b' }], edges: [{ from: 'a', to: 'b' }] },
-    { runNode: () => new Promise((resolve) => setTimeout(() => resolve({ text: 'late' }), 200)) },
+    // The node answers only when the test lets it - after the run has ended.
+    {
+      runNode: () => {
+        controller.abort()
+        return held.then(() => {
+          answered = true
+          return { text: 'late' }
+        })
+      },
+    },
   )
   const controller = new AbortController()
-  setTimeout(() => controller.abort(), 20)
-  const started = Date.now()
+  let answered = false
+  let release!: () => void
+  const held = new Promise<void>((resolve) => (release = resolve))
+  // A run that waited for the node would get its answer only from this, long after - and fail
+  // the check below rather than hang the suite.
+  const fallback = setTimeout(() => release(), 30_000)
   const result = await pipeline.run({ input: 'x', signal: controller.signal })
   assert.equal(result.stoppedBy, 'aborted')
-  assert.ok(Date.now() - started < 150, 'the run did not wait for the node')
+  assert.equal(answered, false, 'the run did not wait for the node')
+  clearTimeout(fallback)
+  release()
 })
 
 test('pipeline: an agent run that fails is a failed node, not an answer', async () => {

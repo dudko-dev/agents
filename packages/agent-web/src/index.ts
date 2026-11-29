@@ -235,7 +235,13 @@ export {
 export type { Learning, LearningConfig, SaveSkillInput, SkillStore } from './learning.js'
 
 // ── Config ───────────────────────────────────────────────────────────────────
-export { outputCapNotice, resolveBudgets, resolveConfig, stageOutputCap } from './config.js'
+export {
+  outputCapNotice,
+  resolveBudgets,
+  resolveConfig,
+  stageOutputCap,
+  stageReasons,
+} from './config.js'
 export type {
   BrowserAgentConfig,
   OutputCap,
@@ -461,6 +467,32 @@ export type {
   ToolPermission,
 } from './tools/approval.js'
 export {
+  ASK_USER_DESCRIPTION_MAX_CHARS,
+  ASK_USER_LABEL_MAX_CHARS,
+  ASK_USER_MAX_OPTIONS,
+  ASK_USER_MAX_PER_RUN,
+  ASK_USER_MIN_OPTIONS,
+  ASK_USER_OTHER_MAX_CHARS,
+  ASK_USER_QUESTION_MAX_CHARS,
+  ASK_USER_TIMEOUT_MAX_MS,
+  ASK_USER_TIMEOUT_MS,
+  ASK_USER_TOOL,
+  AskUserInputError,
+  checkAskUserAnswer,
+  checkAskUserInput,
+  cleanAskUserText,
+} from './tools/ask-user-shared.js'
+export type {
+  AskUserAction,
+  AskUserAnswer,
+  AskUserCheckedAnswer,
+  AskUserContext,
+  AskUserOption,
+  AskUserQuestion,
+  AskUserReason,
+} from './tools/ask-user-shared.js'
+export type { AskUserConfig, AskUserHandler, AskUserRequest } from './tools/ask-user.js'
+export {
   searchTools,
   renderSearchCatalog,
   toolCatalogOf,
@@ -516,7 +548,7 @@ export type {
 } from './sync/session.js'
 
 // ── Prompts ──────────────────────────────────────────────────────────────────
-export { defaultPrompts, withSystem } from './prompts.js'
+export { defaultPrompts, NO_ATTACHMENT_NOTE, withSystem } from './prompts.js'
 export type {
   Prompts,
   PromptParts,

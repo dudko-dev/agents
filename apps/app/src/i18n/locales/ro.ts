@@ -11,7 +11,6 @@ const ro: Catalog = {
   'prov.anthropic': 'Modele Claude.',
   'prov.openai': 'Modele GPT.',
   'prov.openrouter': 'O singură cheie pentru modelele multor companii.',
-  'prov.cloudflare': 'Modele Workers AI prin AI Gateway-ul dumneavoastră.',
   'prov.deepseek': 'Modele DeepSeek.',
   'prov.qwen': 'Modele Qwen de la Alibaba Cloud.',
   'prov.kimi': 'Modele Kimi de la Moonshot AI.',
@@ -32,14 +31,6 @@ const ro: Catalog = {
   'region.singapore': 'Internațional (Singapore)',
   'region.china': 'China',
   'region.beijing': 'China (Beijing)',
-  'cf.accountId': 'ID cont',
-  'cf.gatewayId': 'ID gateway',
-  'cf.apiToken': 'Token API',
-  'cf.gatewayToken': 'Token gateway (opțional)',
-  'cf.gatewayTokenHint': 'Doar pentru un gateway cu autentificarea activată.',
-  'cf.note':
-    'Cererile pleacă din această pagină direct către Cloudflare AI Gateway. Tokenul are nevoie de permisiunea Workers AI. Verificarea trimite o singură cerere minusculă.',
-  'cf.badAccount': 'ID-ul contului are 32 de caractere: cifre și literele de la a la f.',
   'err.unauthorized':
     'Furnizorul nu a acceptat cheia (401). Verificați dacă a fost copiată întreagă.',
   'err.forbidden': 'Cheia nu are acces la aceasta (403). Verificați-i permisiunile.',
@@ -48,13 +39,11 @@ const ro: Catalog = {
     'Furnizorul a refuzat: soldul contului s-a epuizat ({status}). Reîncărcați-l la furnizor și încercați din nou.',
   'err.contentFilter':
     'Filtrul de conținut al furnizorului a refuzat această cerere ({status}). Reformulați-o și încercați din nou.',
-  'err.notFound': 'Furnizorul nu cunoaște această adresă (404). Verificați contul și gateway-ul.',
+  'err.notFound': 'Furnizorul nu cunoaște această adresă (404).',
   'err.server': 'Furnizorul a răspuns cu o eroare ({status}). Încercați din nou puțin mai târziu.',
   'err.network':
     'Furnizorul nu a putut fi contactat. Verificați conexiunea; cererea poate fi blocată și de o extensie a browserului.',
   'err.offline': 'Nu sunteți conectat la internet. Conectați-vă și încercați din nou.',
-  'err.cloudflare':
-    'Cloudflare nu a răspuns browserului. Verificați ID-ul contului și ID-ul gateway-ului, dacă gateway-ul există și dacă tokenul îl poate folosi.',
   'err.noModels':
     'Cheia funcționează, dar furnizorul nu are niciun model de chat care să poată apela instrumente.',
   'err.badResponse': 'Furnizorul a răspuns altfel decât se aștepta aplicația.',
@@ -69,6 +58,8 @@ const ro: Catalog = {
   'tiers.medium': 'Echilibrat',
   'tiers.mediumHint': 'Face cea mai mare parte a muncii.',
   'tiers.cheap': 'Rapid',
+  'tiers.single':
+    'Chatul folosește {model} pentru tot. Acestea trei se aplică din nou când alegeți „Automat” în chat.',
   'tiers.cheapHint': 'Pași simpli, la cel mai mic cost.',
   'tiers.auto': 'Automat',
   'tiers.window': 'context: {tokens} tokenuri',
@@ -79,8 +70,6 @@ const ro: Catalog = {
   },
   'tiers.reused':
     'Acest furnizor are mai puțin de trei modele potrivite, așa că un model are mai multe roluri.',
-  'tiers.static':
-    'Cloudflare nu permite unui browser să citească lista de modele, așa că aceasta este lista integrată a modelelor Workers AI care pot apela instrumente.',
   'tiers.updated': 'Listă din {date}',
   'tiers.refresh': 'Reîmprospătați lista',
   'tiers.continue': 'Începeți conversația',
@@ -103,6 +92,8 @@ const ro: Catalog = {
   'chat.try3': 'Ajută-mă să scriu un refuz politicos la o invitație',
   'chat.settings': 'Setări',
   'chat.provider': 'Furnizor',
+  'chat.auto': 'Automat',
+  'chat.allModels': 'Toate modelele…',
   'files.add': 'Adăugați fișiere',
   'files.downloadAll': 'Descarcă tot (.zip)',
   'files.clear': 'Ștergeți toate fișierele',
@@ -136,6 +127,7 @@ const ro: Catalog = {
   'img.refused': 'Imaginea nu a fost creată. {reason}',
   'set.title': 'Setări',
   'set.back': 'Înapoi la conversație',
+  'set.closeConfirm': 'Închideți fără a salva? Ce ați scris în formular se va pierde.',
   'set.language': 'Limbă',
   'set.languageAuto': 'Automat: {language}',
   'set.providers': 'Furnizori',
@@ -158,6 +150,101 @@ const ro: Catalog = {
     'Elimină din acest browser cheile, conversațiile, listele de modele și setările dumneavoastră, precum și copia offline a aplicației. Furnizorii nu păstrează nimic din acestea.',
   'set.deleteAllConfirm':
     'Ștergeți cheile, conversațiile, listele de modele și setările de pe acest dispozitiv? Acțiunea nu poate fi anulată.',
+  // ── skills and MCP servers ──
+  'set.tabApp': 'Aplicație și date',
+  'common.cancel': 'Anulează',
+  'sk.title': 'Abilități',
+  'sk.lead':
+    'O abilitate este un set de instrucțiuni pentru un tip de sarcină. Asistentul vede descrierea fiecărei abilități și citește restul numai când o sarcină are nevoie.',
+  'sk.dataNote':
+    'Totul într-o abilitate este text. Aplicația nu rulează nimic din ea: asistentul îi poate citi fișierele și rulează cod numai în propriul mediu izolat, după ce vă întreabă. O abilitate pe care o adăugați este răspunderea dumneavoastră.',
+  'sk.builtin': 'Încorporate',
+  'sk.yours': 'Abilitățile dumneavoastră',
+  'sk.none': 'Nu ați adăugat încă nicio abilitate.',
+  'sk.add': 'Adaugă o abilitate',
+  'sk.addHint':
+    'Un fișier Markdown (.md) sau o arhivă .zip ori .skill cu unul sau mai multe dosare de abilități (fiecare cu un SKILL.md).',
+  'sk.use': 'Folosește abilitatea {name}',
+  'sk.view': 'Vezi',
+  'sk.delete': 'Șterge',
+  'sk.deleteConfirm': 'Ștergeți abilitatea {name} de pe acest dispozitiv?',
+  'sk.files': 'Fișiere: {count}',
+  'sk.skipped': 'Lăsate deoparte (nu sunt text): {count}',
+  'sk.reviewTitle': 'Adaugă la abilitățile dumneavoastră',
+  'sk.name': 'Nume',
+  'sk.description': 'Când se folosește',
+  'sk.save': 'Adaugă',
+  'sk.replace': 'Înlocuiește abilitatea pe care o aveți deja cu acest nume',
+  'sk.err.type': 'Alegeți un fișier .md, .zip sau .skill.',
+  'sk.err.archive': 'Acest fișier nu este o arhivă ZIP sau este deteriorat.',
+  'sk.err.big':
+    'Arhiva este prea mare: prea multe fișiere, prea mulți octeți sau se dezarhivează în mult mai mult decât dimensiunea ei.',
+  'sk.err.entry':
+    'Arhiva conține o intrare care nu poate fi folosită: o cale în afara arhivei, o legătură sau același nume de două ori.',
+  'sk.err.encrypted': 'Arhiva este protejată cu parolă. Eliminați parola și încercați din nou.',
+  'sk.err.method':
+    'Arhiva folosește o compresie pe care aplicația nu o poate citi. Salvați-o ca ZIP standard.',
+  'sk.err.noSkill': 'Nu s-a găsit niciun SKILL.md în arhivă.',
+  'sk.err.frontmatter':
+    'SKILL.md trebuie să fie text care începe cu un nume și o descriere între linii ---.',
+  'sk.err.name':
+    'Un nume este format din litere latine mici, cifre și cratime simple, cel mult 64 de caractere.',
+  'sk.err.description': 'Este necesară o descriere, de cel mult 1024 de caractere.',
+  'sk.err.size': 'Abilitatea este prea mare.',
+  'sk.err.builtin': 'O abilitate încorporată are acest nume. Alegeți altul.',
+  'sk.err.limit': 'Aplicația nu păstrează mai multe abilități. Ștergeți mai întâi una.',
+  'mcp.title': 'Servere MCP',
+  'mcp.lead':
+    'Conectați propriile servere de instrumente (Model Context Protocol, prin HTTP). Asistentul le poate apela apoi instrumentele, iar ce trimite ajunge la acel server. Un server pe care îl adăugați este răspunderea dumneavoastră.',
+  'mcp.empty': 'Încă nu există servere.',
+  'mcp.add': 'Adaugă un server',
+  'mcp.url': 'Adresă',
+  'mcp.name': 'Nume (opțional)',
+  'mcp.auth': 'Autorizare',
+  'mcp.authNone': 'Niciuna',
+  'mcp.authHeaders': 'Antete',
+  'mcp.authOauth': 'Autentificare (OAuth)',
+  'mcp.headerName': 'Numele antetului',
+  'mcp.headerValue': 'Valoare',
+  'mcp.headerAdd': 'Adaugă un antet',
+  'mcp.headersNote':
+    'Valorile sunt criptate și păstrate pe acest dispozitiv, la fel ca cheile dumneavoastră. Sunt trimise numai acestui server.',
+  'mcp.oauthNote':
+    'Veți fi trimis la pagina de autentificare a serverului și adus înapoi aici. Autentificarea este păstrată criptat pe acest dispozitiv.',
+  'mcp.connecting': 'Se conectează…',
+  'mcp.needsAuth': 'Este necesară autentificarea',
+  'mcp.notConnected': 'Neconectat',
+  'mcp.use': 'Folosește serverul {name}',
+  'mcp.reconnect': 'Conectează din nou',
+  'mcp.remove': 'Elimină',
+  'mcp.removeConfirm':
+    'Eliminați {name} de pe acest dispozitiv, împreună cu antetele și autentificarea lui?',
+  'mcp.signIn': 'Autentificare',
+  'mcp.signOut': 'Deconectare',
+  'mcp.tools': 'Instrumente: {count}',
+  'mcp.readOnly': 'doar citire',
+  'mcp.toolsNote':
+    'Un instrument care nu este marcat ca fiind doar pentru citire vă întreabă înainte de a rula.',
+  'mcp.err.url':
+    'Introduceți o adresă web ca https://example.com/mcp, fără nume de utilizator sau parolă în ea.',
+  'mcp.err.insecure':
+    'Se pot folosi numai adrese https:// (http:// funcționează doar pentru localhost).',
+  'mcp.err.duplicate': 'Acest server este deja în listă.',
+  'mcp.err.header':
+    'Fiecare antet are nevoie de un nume și de o valoare pe o singură linie. Unele nume sunt stabilite de browser și nu pot fi folosite.',
+  'mcp.err.limit': 'Aplicația nu păstrează mai multe servere. Eliminați mai întâi unul.',
+  'mcp.err.noAnswer':
+    'Niciun răspuns de la server. Este inaccesibil sau nu permite cereri de la {origin} (setările lui CORS trebuie să permită această adresă).',
+  'mcp.err.corsHeaders':
+    'Unele cereri au rămas fără răspuns. Serverul, sau serverul lui de autentificare, trebuie să permită {origin} și antetele cererilor în setările CORS.',
+  'mcp.err.elsewhere':
+    'Serverul a îndreptat aplicația către altă adresă ({host}). Aceasta nu este urmată.',
+  'mcp.err.unauthorized':
+    'Serverul a refuzat cererea ({status}). Verificați antetele sau alegeți autentificarea.',
+  'mcp.err.status': 'Serverul a răspuns cu o eroare ({status}).',
+  'mcp.err.timeout': 'Serverul nu a răspuns la timp.',
+  'mcp.err.failed': 'Conectarea nu a reușit: acesta nu răspunde ca un server MCP.',
+  'mcp.err.oauth': 'Autentificarea nu a fost finalizată. Încercați din nou.',
   'pwa.install': 'Instalați aplicația',
   'pwa.installShort': 'Instalați',
   'pwa.iosHint': 'Pentru instalare, atingeți Partajați, apoi „Adaugă pe ecranul principal”.',

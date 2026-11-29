@@ -1,7 +1,7 @@
 import type { LanguageModel, ToolSet } from 'ai'
 import { z } from 'zod'
 import { createAgent, type IAgent } from './agent.ts'
-import { stageCallOptions } from './call-options.ts'
+import { stageCallOptions, withReasoningRoom } from './call-options.ts'
 import {
   askDecisionModel,
   decisionEventOf,
@@ -128,23 +128,32 @@ const pickRoute = async (
   const schema = z.object({
     route: z.enum(labels as [string, ...string[]]).describe('The label of the chosen route'),
   })
+  // What a call the default cap cut off while the model reasoned cost, before it was repeated.
+  let wasted = emptyUsage()
+  const once = () =>
+    generateStructured({
+      model,
+      schema,
+      ...stageCallOptions(config, 'replanner', PIPELINE_ROUTER_SYSTEM),
+      prompt: renderPipelineRoutePrompt(node, text),
+      abortSignal: withTimeout(signal, config.llmTimeoutMs ?? 0),
+    })
   try {
     const r = await withRetry(
       () =>
-        generateStructured({
-          model,
-          schema,
-          ...stageCallOptions(config, 'replanner', PIPELINE_ROUTER_SYSTEM),
-          prompt: renderPipelineRoutePrompt(node, text),
-          abortSignal: withTimeout(signal, config.llmTimeoutMs ?? 0),
+        withReasoningRoom(config, 'replanner', once, (_err, spent) => {
+          if (spent) wasted = addUsage(wasted, spent)
         }),
       { maxRetries: config.llmMaxRetries ?? 2, signal },
     )
-    return { route: matchPipelineRoute(node, r.object), usage: normalizeUsage(r.usage) }
+    return {
+      route: matchPipelineRoute(node, r.object),
+      usage: addUsage(wasted, normalizeUsage(r.usage)),
+    }
   } catch (err) {
     if (signal.aborted) throw err
     // What a failed structured attempt cost still counts.
-    return { usage: usageOfError(err) ?? emptyUsage() }
+    return { usage: addUsage(wasted, usageOfError(err) ?? emptyUsage()) }
   }
 }
 

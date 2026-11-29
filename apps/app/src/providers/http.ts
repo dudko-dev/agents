@@ -1,4 +1,4 @@
-import { ProviderError, errorOfFailedRequest, errorOfStatus, type Unreachable } from './errors.ts'
+import { ProviderError, errorOfFailedRequest, errorOfStatus } from './errors.ts'
 
 /** The `fetch` a provider call uses (the page's, or a test's). */
 export type Fetch = (input: string, init?: RequestInit) => Promise<Response>
@@ -51,20 +51,19 @@ const isOnline = (): boolean => typeof navigator === 'undefined' || navigator.on
 
 /**
  * One request of a listing or a key check, with the failure said as a ProviderError: no answer
- * (said as `unreachable`, or offline), an HTTP status, a body too large or not JSON. Redirects are
+ * (the network, or offline), an HTTP status, a body too large or not JSON. Redirects are
  * refused (`redirect: 'error'`), whatever `fetch` is given.
  */
 export const requestJson = async (
   fetchImpl: Fetch,
   url: string,
   init: RequestInit,
-  unreachable: Unreachable,
 ): Promise<unknown> => {
   let res: Response
   try {
     res = await fetchImpl(url, { ...init, redirect: 'error' })
   } catch {
-    throw errorOfFailedRequest(unreachable, isOnline())
+    throw errorOfFailedRequest(isOnline())
   }
   if (!res.ok) throw errorOfStatus(res.status)
   return readJsonCapped(res)

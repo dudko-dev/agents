@@ -12,28 +12,34 @@ export const Page = ({
   install,
   children,
   wide = false,
-  language = true,
+  head,
 }: {
   install: ReturnType<typeof useInstall>
   children: ReactNode
   wide?: boolean
-  /** The language picker in the bar (Settings has its own). */
-  language?: boolean
-}) => (
-  <div className="page">
-    <header className="page__bar">
-      <span className="brand">
-        <Mark size={22} />
-        <span>Agent</span>
-      </span>
-      <span className="page__tools">
-        <InstallButton install={install} />
-        {language && <LanguageSelect id="page-language" compact />}
-      </span>
-    </header>
-    <main className={wide ? 'page__main page__main--wide' : 'page__main'}>{children}</main>
-  </div>
-)
+  /** The sticky header of a screen above the chat (`ScreenHead`): it takes the bar's place. */
+  head?: ReactNode
+}) =>
+  head ? (
+    <div className="page page--screen">
+      {head}
+      <main className={wide ? 'page__main page__main--wide' : 'page__main'}>{children}</main>
+    </div>
+  ) : (
+    <div className="page">
+      <header className="page__bar">
+        <span className="brand">
+          <Mark size={22} />
+          <span>Agent</span>
+        </span>
+        <span className="page__tools">
+          <InstallButton install={install} />
+          <LanguageSelect id="page-language" compact />
+        </span>
+      </header>
+      <main className={wide ? 'page__main page__main--wide' : 'page__main'}>{children}</main>
+    </div>
+  )
 
 /** The first screen: what this is, and the provider to connect. */
 export const ProviderPicker = ({

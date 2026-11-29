@@ -1,7 +1,7 @@
 import type { LanguageModel } from 'ai'
 import type { MediaImageModel } from '@dudko.dev/agent-web'
 import type { Classified } from '../models/families.ts'
-import { ProviderError, type ProviderErrorCode, type Unreachable } from './errors.ts'
+import { ProviderError, type ProviderErrorCode } from './errors.ts'
 import type { Fetch } from './http.ts'
 import type {
   Credential,
@@ -28,7 +28,6 @@ export interface ProviderDef {
     | 'prov.anthropic'
     | 'prov.openai'
     | 'prov.openrouter'
-    | 'prov.cloudflare'
     | 'prov.deepseek'
     | 'prov.qwen'
     | 'prov.kimi'
@@ -36,8 +35,6 @@ export interface ProviderDef {
   keyUrl: string
   fields: CredentialField[]
   capabilities: ProviderCapabilities
-  /** How a request that got no answer is said (`errors.ts`). */
-  unreachable: Unreachable
   /**
    * Read the models with the credential - which is how the key is checked. Its code (and zod) is
    * a lazy chunk, loaded at a key check or a refresh. Throws a ProviderError.

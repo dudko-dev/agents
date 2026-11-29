@@ -21,7 +21,9 @@ import {
   DATABASE_URL,
   exited,
   gatewayConfig,
+  heldAnswer,
   inProcessGateway,
+  LOST_WORKER_HEARTBEAT_MS,
   migrated,
   planJson,
   readSse,
@@ -51,6 +53,7 @@ let queue: string
 let dir: string
 let notes: string
 const children: ChildProcess[] = []
+const hung = heldAnswer()
 const calls: Record<string, number> = {}
 const count = (key: string): number => (calls[key] = (calls[key] ?? 0) + 1)
 
@@ -94,7 +97,7 @@ before(async () => {
         }
         // The first worker hangs in write's second round until it is killed; the second answers.
         if (node === 'write' && n === 1) {
-          return { text: 'never seen', delayMs: 20_000 }
+          return { text: 'never seen', after: hung.until }
         }
         return { text: `${node} did it (${toolResults(req).join(' | ')})` }
       }
@@ -112,11 +115,14 @@ before(async () => {
   })
   queue = uniqueQueue('pipecrash')
   gateway = await inProcessGateway(
-    gatewayConfig(temporal, queue, { session: sessionOptions({ heartbeatTimeoutMs: 3000 }) }),
+    gatewayConfig(temporal, queue, {
+      session: sessionOptions({ heartbeatTimeoutMs: LOST_WORKER_HEARTBEAT_MS }),
+    }),
   )
 })
 
 after(async () => {
+  hung.release()
   for (const c of children) c.kill('SIGKILL')
   await gateway?.close()
   await temporal?.teardown()

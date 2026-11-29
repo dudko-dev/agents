@@ -23,6 +23,7 @@ import {
   workerConfig,
   type ILocalOpenAI,
   type ISseEvent,
+  heldAnswer,
 } from './harness.ts'
 
 let temporal: TestWorkflowEnvironment
@@ -32,6 +33,7 @@ let worker: IRunningWorker
 let gateway: IRunningGateway
 let base: string
 let executorCalls = 0
+const hung = heldAnswer()
 
 before(async () => {
   pool = await migrated()
@@ -41,8 +43,9 @@ before(async () => {
     if (stage === 'planner') return { text: planJson(['a']) }
     if (stage === 'synthesizer') return { text: 'the answer' }
     executorCalls += 1
-    // The first step hangs (long enough to be stopped); later ones answer at once.
-    return executorCalls === 1 ? { text: 'too late', delayMs: 8000 } : { text: 'did it' }
+    // The first step hangs until the test is over (it is stopped meanwhile); later ones answer
+    // at once.
+    return executorCalls === 1 ? { text: 'too late', after: hung.until } : { text: 'did it' }
   })
   const queue = uniqueQueue('stop')
   worker = await inProcessWorker(workerConfig(temporal, queue, agentConfig(llm.baseURL)))
@@ -51,6 +54,7 @@ before(async () => {
 })
 
 after(async () => {
+  hung.release()
   await gateway?.close()
   worker?.shutdown()
   await worker?.done
@@ -74,14 +78,15 @@ test('stop cancels the running turn; the session takes the next message; end end
     )
     return r.rowCount ? true : undefined
   })
-  const asked = Date.now()
   const stop = await client.post(`/sessions/${sessionId}/stop`)
   assert.equal(stop.status, 202)
 
   const first = await readSse(`${base}/sessions/${sessionId}/events`, client.headers, ended(1))
   const marker = first.events.at(-1)!.data.event
   assert.equal(marker.status, 'stopped')
-  assert.ok(Date.now() - asked < 6000, 'stopped before the hung model call answered')
+  // The hung call is answered only once the test is over: a stop that waited for it would not
+  // have ended the turn at all.
+  assert.equal(hung.released, false, 'stopped before the hung model call answered')
   const runId = marker.runId as string
   const snap = await pool.query<{ status: string }>(
     'SELECT status FROM swarm_runs WHERE run_id = $1',

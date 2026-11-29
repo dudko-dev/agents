@@ -148,8 +148,22 @@ instead of throwing.
 
 `plan → (execute step → replan on block/failure)* → synthesize → compress`, with:
 
-- **Intent gate** — an empty plan (greeting/question/unclear) short-circuits to a
-  friendly answer; no tools run.
+- **Intent gate** — an empty plan (a greeting, small talk, a question that needs no tool) runs
+  no tools and hands over to the **answering stage**: the synthesizer's model, called with
+  `direct`, writes the answer from the message, the conversation, the state and the attachments,
+  streamed like any other. The planner decides, it does not answer. It used to: the prompt said
+  "put the answer itself in `thought`", so one field was both private reasoning and the user's
+  answer - and a model that reasoned in it (or returned it empty, the output cap spent on
+  thoughts) had its reasoning, or a hard-coded English sentence, shown as the reply. An
+  `answer` field next to `thought` was the cheaper fix (no second call for "hello") and was not
+  taken: an answer inside a JSON object cannot stream, is written under the planner's small
+  cap, and still tempts a model to explain itself there. One more call for small talk buys one
+  rule - `thought` is never an answer - in both tool-modes. A planner that returns nothing
+  readable is a failure (`error`, `code: 'no-plan'`), not an empty plan, and an empty answer is
+  `code: 'no-answer'`: no stock sentence is ever a final answer. The nudged retry for an empty
+  plan stays only where it was needed - a prompted-mode (tiny) planner with tools mounted, which
+  answers "done!" without acting; for a capable model it doubled the cost of every question
+  that needs no tool.
 - **Grounded steps** — optional `describeState()` is re-read before each phase so
   the model always sees the real, mutated world.
 - **Replan** — by default after a **blocked** step (`[BLOCKER]` sentinel) or an
@@ -375,7 +389,18 @@ that **thinks** gets no default cap: on OpenAI and Gemini the reasoning counts a
 before the step wrote anything - or cut a tool call's arguments mid-JSON. And a call the cap
 **cut off** (`finishReason: 'length'`) says so in the log, naming the cap and how to lift it: a
 truncated step is otherwise silent, and a default cap makes it something a host can hit without
-ever having set a limit. Only the share sizes differ between the two packages (the browser ones
+ever having set a limit.
+
+"A stage that thinks" cannot be read from the config alone: Gemini 2.5+ and GPT-5 reason by
+default, with no `thinking` set, and the planner's 2000-token cap was spent on thoughts in
+production ("cut off at 2000 tokens, the default cap", then no plan). A table of models that
+reason by default would be out of date with every release, so the rule looks at what a call
+reports: reasoning tokens in a call's usage mark the stage (`observeReasoning`, per agent - a
+WeakMap keyed by the config object, so neither package's call signatures changed), a marked
+stage has no default cap, and a planner / replanner / answering / route call that the default
+cap cut off while the model reasoned is repeated once without it. The first cut costs one
+wasted call per agent; a host that knows its model thinks avoids it with `thinking` or
+`limits.perCall.<stage>: 0`. Only the share sizes differ between the two packages (the browser ones
 are smaller: a page talks to small windows more often).
 
 ## Model tiers and escalation
@@ -1173,8 +1198,9 @@ form is ordinary, and the step used to end under them (the elicitation answered 
 - **One clock per run, on the run context** (`ToolRunContext.clock`): the executor's step limit
   and the `timeoutMs` of every subagent the run's tool calls start are its deadlines. The
   consent gate pauses it from `tool.approval-requested` to the decision, an MCP question from
-  `mcp.elicitation-requested` to the answer. Nothing else does: a tool that is merely slow is
-  still cut.
+  `mcp.elicitation-requested` to the answer, the agent's own question (`ask_user`) from
+  `user.question-asked` to `user.question-answered`. Nothing else does: a tool that is merely
+  slow is still cut.
 - **Resumed, never reset.** A deadline keeps what it had left when the clock stopped; a fresh
   limit after every question would let a run that asks often never time out, and a limit
   extended past the wait would hide a real hang.
@@ -1214,6 +1240,58 @@ form is ordinary, and the step used to end under them (the elicitation answered 
   denial quoting a number nobody set - and a wait of more than 24 days outlives any page and any
   run anyway. A negative number or `NaN` is a configuration error at `createAgent` (or the
   connect, for an elicitation), never a silent "no bound".
+
+## Asking the user (`ask_user`): opt-in, capped, the answer for the model only
+
+The agent is autonomous by design (it states assumptions instead of asking); `askUser` lets the
+model ask anyway, for the case a guess is wrong half the time - "generate an image or draw it?".
+
+- **Opt-in, and absent means absent.** Off by default, and on only when somebody can answer:
+  without `onQuestion` (or a calling run to route to) there is no tool, no prompt note and no
+  change on the wire - the tests compare every model call with `askUser` absent, `false`, `true`
+  and `{}`. An option that changed the prompts of every agent would move every cached prefix and
+  every measured behaviour; an agent that asks when nobody can answer would only time out.
+- **A tool, not a stage.** The question is a tool call of the executor, so it is bound to a step,
+  goes through the native and the prompted tool-modes unchanged, lands in the trace, and is
+  recorded and replayed by the Node sibling's call journal like any tool result. A planner-level
+  "clarify first" stage would cost a model call on every run that does not need it. The planner
+  and the executor get one note each, the one exception to "never ask the user"; the replanner
+  keeps its rule.
+- **A built-in with a budget of its own.** No consent gate (asking a person whether the agent may
+  ask that person is a double question) and no tool-call budget: `maxPerRun` (3) is its budget.
+  An agent must not nag: past the cap the model is told to decide, and nobody is asked - not even
+  told, so a host's UI never shows a question nobody asked.
+- **Bounds in the tool, not the schema.** 2-6 options, 80 / 200 / 500 characters, no two labels
+  alike. Anthropic's structured output refuses `maxItems`, and a schema refusal is a provider
+  error the model cannot read; a refusal from the tool is a sentence it can act on ("give 2 to 6
+  options (got 1)"), and costs no question.
+- **Cleaned like a server's text.** The model's words reach a person exactly as an MCP server's
+  do: control, zero-width and bidi-override characters removed (the same character class as
+  `mcp/elicitation.ts`), a label on one line - before the host or an event sees them.
+- **No typed text in events.** The person's own words (`allowOther`) are input for the model, so
+  they are the tool's result - and nothing else: `user.question-answered` carries the labels
+  picked at most, like `mcp.elicitation-answered` carries field names. Question events are what a
+  UI, a relay to other tabs and a log see; free text there would travel further than the
+  person meant it to.
+- **Not answered is an answer.** A timeout, a failed handler, an answer that does not fit, a stop:
+  the model is told plainly that there is no answer and to go on with its best judgment and say
+  what it assumed - never left to guess what "cancelled" meant, and never retried.
+- **A person's time is not the step's.** The question pauses the run's clock like an approval
+  (`wait-clock.ts`, whose `humanWaitOf` knows the two question events, so a subagent tool above
+  follows too); its own bound is `timeoutMs`, 5 minutes by default, for the reasons approval's is.
+- **Subagents ask through the run that called them.** One person, one queue, one cap: a helper the
+  model started shares its caller's channel (handler, count) - it can only have what the caller
+  has, and a helper of an agent without `ask_user` has none (`askUser` is taken out of a
+  helper's config, like `egress` and `media`). A subagent the host defined asks only when its own
+  config sets `askUser`, and then through the calling run, marked with its id: the host who wired
+  a handler on the parent answers every question of the tree. A worker child cannot: a function
+  does not cross, and a question across the boundary is not worth a protocol of its own yet.
+- **Parking is the server's.** In a page `{ park: true }` counts as not answered (reason
+  `cannot-park`), as for approvals: a tab cannot wait outside itself. The Node sibling parks the
+  turn on it (`deferResult`), with the question's id the parked item's.
+- **One shared file.** The rules, the texts the model reads and the two event builders are
+  `tools/ask-user-shared.ts`, a byte-for-byte copy of the Node package's `src/ask-user-shared.ts`:
+  the same shapes in both cores by construction.
 
 ## MCP Apps: the host reads, the browser draws
 

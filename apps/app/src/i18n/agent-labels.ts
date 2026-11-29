@@ -134,7 +134,10 @@ export const agentLabelsOf = (t: Translate, locale: string): AgentLabelsOverride
   imageZoom: t('awr.imageZoom'),
   imageCount: (index, total) => t('awr.imageCount', { index, total }),
   mediaFile: (path) => t('awr.mediaImage', { path }),
-  usageMedia: (count) => t('awr.usageMedia', { count }),
+  // "Pictures made": the pictures, not the calls - a generation that failed made none, and a
+  // run whose only call failed says nothing here (the chat says why it failed).
+  usageMedia: (_calls, made) =>
+    made.imagesGenerated > 0 ? t('awr.usageMedia', { count: made.imagesGenerated }) : '',
   filesWritten: (count) => t('awr.filesWritten', { count }),
   filesCount: (count) => t('awr.filesCount', { count }),
   showInFiles: t('awr.showInFiles'),

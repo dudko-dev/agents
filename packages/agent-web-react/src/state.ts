@@ -180,6 +180,9 @@ export const createInitialAgentState = (): AgentUiState => ({
 })
 
 /** Clear only the per-run view; keep the transcript, totals, status and seq counter. */
+/** The core's sentinel for a step the executor could not complete (its `BLOCKER`). */
+const BLOCKER_MARK = '[BLOCKER]'
+
 const resetRun = (state: AgentUiState): AgentUiState => ({
   ...createInitialAgentState(),
   status: state.status,
@@ -910,7 +913,13 @@ const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): 
     case 'step.text-delta':
       return {
         ...state,
-        steps: patchStep(state.steps, event.step.id, (s) => ({ ...s, text: s.text + event.delta })),
+        // "[BLOCKER]" is the executor's signal to the core that a step cannot be completed (the
+        // core strips it from the step's summary): never a word for the user. Stripped from the
+        // text as it accumulates, so a marker split across two deltas goes too.
+        steps: patchStep(state.steps, event.step.id, (s) => ({
+          ...s,
+          text: (s.text + event.delta).split(BLOCKER_MARK).join(''),
+        })),
       }
 
     case 'step.tool-call': {
@@ -1354,6 +1363,7 @@ const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): 
         ? {
             ...withoutBusy(keepSubmitted(state)),
             error: event.error,
+            errorCode: event.code,
             messages: finalizeAssistant(
               state.messages,
               state.finalText || `Error: ${event.error}`,
@@ -1470,6 +1480,7 @@ export const agentStateReducer = (state: AgentUiState, action: AgentAction): Age
         ...state,
         status: action.status,
         error: action.status === 'error' ? action.error : undefined,
+        errorCode: undefined,
       }
     case 'remote': {
       const remote = action.remote

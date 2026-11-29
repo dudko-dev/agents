@@ -164,6 +164,18 @@ checks, the cursor, the HTTP API - is `swarm-shared` (`examples/swarm-shared`, i
   tests kill a real worker process (`main.ts worker`, or `tests/integration/notes-worker.ts`: the
   same with a native write tool, so a test can count the writes); `zombie.test.ts` pauses one
   (SIGSTOP) instead and wakes it (SIGCONT) once the retry has finished the turn.
+  No margin a loaded machine can miss: a model call that must still be open when the test acts is
+  held on a promise (`heldAnswer`, the scripted model's `after`), never on a `delayMs` the kill /
+  pause / stop has to beat; "in parallel" is a `rendezvous`, not two timestamps; a test that loses
+  a worker uses `LOST_WORKER_HEARTBEAT_MS` (a lost worker never heartbeats, so a long timeout only
+  costs that long once - a short one is a window the SURVIVOR can miss, and every counted
+  `attempt` is then off by one). A paused worker with free activity slots keeps its long polls
+  open: Temporal hands it the retries, each one lost to the heartbeat timeout - the zombie test's
+  paused worker has ONE slot (`WORKER_MAX_CONCURRENT_TURNS=1`) so it cannot be handed any.
+  A turn that did not end as expected says why: `assertTurnEnded` / `explainSession`
+  (`helpers/diagnostics.ts`: the `turn.ended` payload, the run rows, the error events, the
+  activity's attempts from Temporal - `watchActivities` keeps who each attempt was handed to,
+  which the history forgets - and the end of each child worker's output).
 
 ```bash
 pnpm nx run-many -t typecheck format:check build test -p swarm,swarm-shared

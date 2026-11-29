@@ -7,11 +7,15 @@ import { ErrorBoundary } from './ui/ErrorBoundary.tsx'
 import { loadCatalog } from './i18n/catalogs.ts'
 import { en } from './i18n/en.ts'
 import { applyDocumentLanguage, browserLocale, I18nProvider } from './i18n/react.tsx'
+import { captureOAuthReturn } from './mcp/oauth-return.ts'
 import { registerServiceWorker } from './pwa/register.ts'
 import { watchViewport } from './pwa/viewport.ts'
 import { readSettings, writeSettings } from './state/settings.ts'
 import { reloadOnStaleChunks } from './stale-chunks.ts'
 
+// An OAuth answer in the address (a sign-in to an MCP server coming back) is taken out of it
+// before anything else runs.
+const signedIn = captureOAuthReturn()
 reloadOnStaleChunks()
 registerServiceWorker()
 watchViewport()
@@ -29,7 +33,7 @@ const boot = async () => {
         onLanguage={(language) => writeSettings({ ...readSettings(), language })}
       >
         <ErrorBoundary>
-          <App />
+          <App openMcp={signedIn} />
         </ErrorBoundary>
       </I18nProvider>
     </StrictMode>,

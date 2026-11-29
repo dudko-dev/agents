@@ -16,8 +16,16 @@ import {
   type IUsage,
   type ModelTier,
 } from './loop-types.js'
-import { capNotice, imageRefusal, promptFor, stageCall, type AgentContext } from './internal.js'
+import {
+  capNotice,
+  cutWhileReasoning,
+  imageRefusal,
+  promptFor,
+  stageCall,
+  type AgentContext,
+} from './internal.js'
 import { SPAWN_EXECUTOR_NOTE } from '../subagent/dynamic-shared.js'
+import { ASK_USER_EXECUTOR_NOTE } from '../tools/ask-user-shared.js'
 
 /**
  * Split the executor's reply into a clean summary and a structural `blocked`
@@ -122,6 +130,7 @@ export const executeStep = async (
   const active = ctx.activeSkills?.() ?? []
   const parts = ctx.prompts.executor({
     goal,
+    ...(ctx.attachmentsNote ? { attachments: ctx.attachmentsNote } : {}),
     state,
     step: step.description,
     index,
@@ -136,6 +145,7 @@ export const executeStep = async (
     ...(ctx.learning?.nudge ? { learning: { fetch: Boolean(ctx.tools[WEB_FETCH_TOOL]) } } : {}),
     ...(ctx.sandbox ? { sandbox: ctx.sandbox.executor } : {}),
     ...(ctx.subagents ? { subagents: SPAWN_EXECUTOR_NOTE } : {}),
+    ...(ctx.askUser ? { askUser: ASK_USER_EXECUTOR_NOTE } : {}),
   })
 
   // What an escalated attempt is shown of the attempts before it goes into the USER prompt here,
@@ -215,6 +225,9 @@ export const executeStep = async (
   // arguments (a file body) end mid-JSON and the call never happens.
   const cut = capNotice(ctx, 'executor', loop.finishReason)
   if (cut) ctx.log.warn(cut)
+  // A model seen to reason here (one that thinks by default) has no default cap from the next
+  // step on: the rule of a stage that thinks. A step is not repeated - its tools may have run.
+  cutWhileReasoning(ctx, 'executor', loop.finishReason, loop.usage)
 
   const { summary, blocked } = splitBlocker(loop.text)
   return {

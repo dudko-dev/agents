@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { Suspense, lazy, useState } from 'react'
+import type { MessageKey } from '../i18n/en.ts'
 import { useI18n } from '../i18n/react.tsx'
 import { canMakeImages, pickImageModel } from '../models/image.ts'
 import { useModels } from '../models/store.ts'
@@ -9,7 +10,61 @@ import type { useInstall } from '../pwa/use-install.ts'
 import { InstallSection } from './Install.tsx'
 import { ErrorText } from './KeyForm.tsx'
 import { LanguageSelect } from './LanguageSelect.tsx'
-import { BackIcon } from './Mark.tsx'
+
+/** Skills and MCP servers bring the core's parser and the MCP connector: chunks of their own. */
+const SkillsSection = lazy(() => import('./settings/SkillsSection.tsx'))
+const McpSection = lazy(() => import('./settings/McpSection.tsx'))
+
+export const SETTINGS_TABS = ['providers', 'models', 'images', 'skills', 'mcp', 'app'] as const
+export type SettingsTab = (typeof SETTINGS_TABS)[number]
+
+const TAB_LABEL: Record<SettingsTab, MessageKey> = {
+  providers: 'set.providers',
+  models: 'set.models',
+  images: 'img.title',
+  skills: 'sk.title',
+  mcp: 'mcp.title',
+  app: 'set.tabApp',
+}
+
+/** A connected provider's three models, and the way to change them. */
+const ModelsRow = ({
+  id,
+  chosen,
+  onModels,
+}: {
+  id: ProviderId
+  /** The one model chosen in the chat's menu for this provider, if any. */
+  chosen: string | undefined
+  onModels: () => void
+}) => {
+  const { t } = useI18n()
+  const { picks, eligible } = useModels(id)
+  const single = eligible.find((m) => m.id === chosen)
+  return (
+    <li className="card prow" data-models={id}>
+      <div className="prow__head">
+        <span className="prow__name">{PROVIDERS[id].label}</span>
+      </div>
+      {picks && (
+        <dl className="picks">
+          {(['smart', 'medium', 'cheap'] as const).map((tier) => (
+            <div key={tier}>
+              <dt className="muted small">{t(`tiers.${tier}`)}</dt>
+              <dd>{picks[tier].model.label}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {single && <p className="note">{t('tiers.single', { model: single.label })}</p>}
+      <div className="prow__actions">
+        <button type="button" className="btn btn--small" onClick={onModels}>
+          {t('set.models')}
+        </button>
+      </div>
+    </li>
+  )
+}
 
 /** One provider's row: connected or not, whether it answers in the chat, and what can be done. */
 const ProviderRow = ({
@@ -199,12 +254,16 @@ const DeleteEverything = ({ onDelete }: { onDelete: () => Promise<void> }) => {
 }
 
 export const SettingsScreen = ({
+  tab,
+  onTab,
   connected,
   operator,
   imageProvider,
   onImageProvider,
+  skillsOff,
+  onSkillsOff,
+  chatModels,
   install,
-  onBack,
   onUse,
   onConnect,
   onModels,
@@ -212,12 +271,18 @@ export const SettingsScreen = ({
   onRemove,
   onDeleteEverything,
 }: {
+  /** The section shown (the app keeps it, so coming back from Models returns to it). */
+  tab: SettingsTab
+  onTab: (tab: SettingsTab) => void
   connected: ProviderId[]
   operator: ProviderId | undefined
   imageProvider: ProviderId | undefined
   onImageProvider: (id: ProviderId | undefined) => void
+  skillsOff: string[]
+  onSkillsOff: (names: string[]) => void
+  /** The one model chosen per provider in the chat's menu (none: Auto). */
+  chatModels: Partial<Record<ProviderId, string>>
   install: ReturnType<typeof useInstall>
-  onBack: () => void
   onUse: (id: ProviderId) => void
   onConnect: (id: ProviderId) => void
   onModels: (id: ProviderId) => void
@@ -228,68 +293,116 @@ export const SettingsScreen = ({
   const { t } = useI18n()
   return (
     <div className="settings">
-      <div className="settings__head">
-        <button
-          type="button"
-          className="iconbtn"
-          onClick={onBack}
-          aria-label={t('set.back')}
-          title={t('set.back')}
-        >
-          <BackIcon />
-        </button>
-        <h1>{t('set.title')}</h1>
+      <div className="tabs" role="tablist" aria-label={t('set.title')}>
+        {SETTINGS_TABS.map((id) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            id={`set-tab-${id}`}
+            aria-selected={tab === id}
+            aria-controls="set-panel"
+            className="tabs__tab"
+            onClick={() => onTab(id)}
+          >
+            {t(TAB_LABEL[id])}
+          </button>
+        ))}
       </div>
-      <section className="settings__section" aria-labelledby="set-language">
-        <h2 id="set-language" className="section-title">
-          <label htmlFor="settings-language">{t('set.language')}</label>
-        </h2>
-        <LanguageSelect id="settings-language" />
-      </section>
-      <section className="settings__section" aria-labelledby="set-providers">
-        <h2 id="set-providers" className="section-title">
-          {t('set.providers')}
-        </h2>
-        <ul className="prows" role="list">
-          {PROVIDER_ORDER.map((id) => (
-            <ProviderRow
-              key={id}
-              id={id}
-              connected={connected.includes(id)}
-              operator={operator === id}
-              onUse={() => onUse(id)}
-              onConnect={() => onConnect(id)}
-              onModels={() => onModels(id)}
-              onRecheck={() => onRecheck(id)}
-              onRemove={() => onRemove(id)}
-            />
-          ))}
-        </ul>
-      </section>
-      {connected.length > 0 && (
-        <ImagesSection
-          connected={connected}
-          provider={imageProvider}
-          onProvider={onImageProvider}
-        />
-      )}
-      {(install.installed || install.canInstall || install.iosHint) && (
-        <section className="settings__section" aria-labelledby="set-install">
-          <h2 id="set-install" className="section-title">
-            {t('pwa.install')}
-          </h2>
-          <InstallSection install={install} />
-        </section>
-      )}
-      <section className="settings__section" aria-labelledby="set-data">
-        <h2 id="set-data" className="section-title">
-          {t('set.data')}
-        </h2>
-        <p className="muted">{t('set.dataText')}</p>
-        <p className="muted">{t('set.dataFiles')}</p>
-        <p className="muted small">{t('set.deleteAllText')}</p>
-        <DeleteEverything onDelete={onDeleteEverything} />
-      </section>
+      <div
+        id="set-panel"
+        role="tabpanel"
+        aria-labelledby={`set-tab-${tab}`}
+        className="settings__panel"
+      >
+        {tab === 'providers' && (
+          <section className="settings__section" aria-labelledby="set-providers">
+            <h2 id="set-providers" className="section-title">
+              {t('set.providers')}
+            </h2>
+            <ul className="prows" role="list">
+              {PROVIDER_ORDER.map((id) => (
+                <ProviderRow
+                  key={id}
+                  id={id}
+                  connected={connected.includes(id)}
+                  operator={operator === id}
+                  onUse={() => onUse(id)}
+                  onConnect={() => onConnect(id)}
+                  onModels={() => onModels(id)}
+                  onRecheck={() => onRecheck(id)}
+                  onRemove={() => onRemove(id)}
+                />
+              ))}
+            </ul>
+          </section>
+        )}
+        {tab === 'models' && (
+          <section className="settings__section" aria-labelledby="set-models">
+            <h2 id="set-models" className="section-title">
+              {t('set.models')}
+            </h2>
+            {connected.length === 0 ? (
+              <p className="note">{t('onb.pick')}</p>
+            ) : (
+              <ul className="prows" role="list">
+                {connected.map((id) => (
+                  <ModelsRow
+                    key={id}
+                    id={id}
+                    chosen={chatModels[id]}
+                    onModels={() => onModels(id)}
+                  />
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
+        {tab === 'images' && (
+          <ImagesSection
+            connected={connected}
+            provider={imageProvider}
+            onProvider={onImageProvider}
+          />
+        )}
+        {tab === 'skills' && (
+          <Suspense fallback={<p className="muted">…</p>}>
+            <SkillsSection off={skillsOff} onOff={onSkillsOff} />
+          </Suspense>
+        )}
+        {tab === 'mcp' && (
+          <Suspense fallback={<p className="muted">…</p>}>
+            <McpSection />
+          </Suspense>
+        )}
+        {tab === 'app' && (
+          <>
+            <section className="settings__section" aria-labelledby="set-language">
+              <h2 id="set-language" className="section-title">
+                <label htmlFor="settings-language">{t('set.language')}</label>
+              </h2>
+              <LanguageSelect id="settings-language" />
+            </section>
+            {(install.installed || install.canInstall || install.iosHint) && (
+              <section className="settings__section" aria-labelledby="set-install">
+                <h2 id="set-install" className="section-title">
+                  {t('pwa.install')}
+                </h2>
+                <InstallSection install={install} />
+              </section>
+            )}
+            <section className="settings__section" aria-labelledby="set-data">
+              <h2 id="set-data" className="section-title">
+                {t('set.data')}
+              </h2>
+              <p className="muted">{t('set.dataText')}</p>
+              <p className="muted">{t('set.dataFiles')}</p>
+              <p className="muted small">{t('set.deleteAllText')}</p>
+              <DeleteEverything onDelete={onDeleteEverything} />
+            </section>
+          </>
+        )}
+      </div>
     </div>
   )
 }

@@ -1,8 +1,14 @@
 import { IndexedDBVault } from '@dudko.dev/agent-web'
 import { PROVIDER_ORDER } from '../providers/registry.ts'
-import { isProviderId, type Credential, type ProviderId } from '../providers/types.ts'
+import {
+  REMOVED_PROVIDERS,
+  isProviderId,
+  type Credential,
+  type ProviderId,
+} from '../providers/types.ts'
 import { STORAGE } from '../storage.ts'
 import { credentialRef, decodeCredential, encodeCredential } from './credentials.ts'
+import { deleteRemovedModels } from './models-db.ts'
 
 /**
  * The app's credentials in the core's vault (AES-GCM with a non-extractable key, IndexedDB). No
@@ -34,3 +40,21 @@ export const saveCredential = (provider: ProviderId, credential: Credential): Pr
 
 export const removeCredential = (provider: ProviderId): Promise<void> =>
   vault.deleteSecret(credentialRef(provider))
+
+let forgotten: Promise<void> | undefined
+
+/**
+ * What an install still holds of a provider the app no longer offers (`REMOVED_PROVIDERS`): its
+ * credential - a secret nothing can use any more - is deleted from the vault, and its model list
+ * with the person's choices from the models database. Once per page, before the connected
+ * providers are read; a credential is deleted only when it is there (no write otherwise).
+ */
+export const forgetRemovedProviders = (): Promise<void> =>
+  (forgotten ??= (async () => {
+    const refs = REMOVED_PROVIDERS.map((id) => `${PREFIX}${id}`)
+    const stored = (await vault.listSecretIds()).filter((id) => refs.includes(id))
+    for (const ref of stored) await vault.deleteSecret(ref)
+    await deleteRemovedModels()
+  })().catch(() => {
+    /* no storage here: nothing to remove */
+  }))

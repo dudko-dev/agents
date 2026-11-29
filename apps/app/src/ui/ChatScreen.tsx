@@ -6,11 +6,12 @@ import { fileProblemMessage } from '../files/errors.ts'
 import { FILE_LIMITS } from '../files/limits.ts'
 import type { Workspace, WriteFailure } from '../files/workspace.ts'
 import { useI18n } from '../i18n/react.tsx'
+import { QUICK, quickModelId, quickModels } from '../models/quick.ts'
 import type { TierPicks } from '../models/tiers.ts'
 import type { UnavailableModel } from '../agent/use-unavailable.ts'
 import { PROVIDERS } from '../providers/registry.ts'
 import { toUserError } from '../providers/user-error.ts'
-import type { ProviderId } from '../providers/types.ts'
+import type { ModelInfo, ProviderId } from '../providers/types.ts'
 import type { useInstall } from '../pwa/use-install.ts'
 import { InstallButton } from './Install.tsx'
 import { GearIcon, InfoIcon, Mark } from './Mark.tsx'
@@ -145,6 +146,10 @@ export const ChatScreen = ({
   operator,
   connected,
   picks,
+  autoPicks,
+  eligible,
+  chatModel,
+  onChatModel,
   run,
   unavailable,
   imageRefusals,
@@ -160,6 +165,11 @@ export const ChatScreen = ({
   operator: ProviderId
   connected: ProviderId[]
   picks: TierPicks | undefined
+  /** The tiers as Auto has them; the models one can be chosen from; the one chosen (or Auto). */
+  autoPicks: TierPicks | undefined
+  eligible: ModelInfo[]
+  chatModel: string | undefined
+  onChatModel: (id: string | undefined) => void
   /** How a message is run: the agent's run, watched for models the key cannot use. */
   run: UseAgentReturn['run']
   /** By assistant message id: the models its run could not use (`agent/use-unavailable.ts`). */
@@ -179,6 +189,9 @@ export const ChatScreen = ({
   // message is sent: only then is it a file of the workspace.
   const [held] = useState(() => new HeldAttachments())
   useEffect(() => keepSentAttachments(files, held), [files, held])
+  // The composer writes a message's attachments through this view: placed beside a file of the
+  // same name, never over it (`Workspace.forComposer`).
+  const composerFiles = useMemo(() => files.forComposer(), [files])
   const convertFile = useMemo(
     () =>
       createAttachConverter({
@@ -189,10 +202,45 @@ export const ChatScreen = ({
       }),
     [held, t],
   )
+  // The model chip's menu: one flat list (the composer's menu has one section and one checked
+  // row) - the providers when there are several, then Auto, the provider's models, "All models…".
+  const modelMenu = useMemo(() => {
+    const providers =
+      connected.length > 1
+        ? connected.map((id) => ({
+            id: `${QUICK.provider}${id}`,
+            label: PROVIDERS[id].label,
+            group: id === operator ? t('set.operator') : t('chat.provider'),
+          }))
+        : []
+    if (!autoPicks) return providers
+    const quick = quickModels(autoPicks, eligible, chatModel)
+    const tierNames = (tiers: readonly ('smart' | 'medium' | 'cheap')[]) =>
+      tiers.map((tier) => t(`tiers.${tier}`)).join(' · ')
+    return [
+      ...providers,
+      {
+        id: quickModelId(undefined),
+        label: t('chat.auto'),
+        group: [
+          ...new Set(
+            (['smart', 'medium', 'cheap'] as const).map((tier) => autoPicks[tier].model.label),
+          ),
+        ].join(' · '),
+      },
+      ...quick.models.map((q) => ({
+        id: quickModelId(q.model.id),
+        label: q.model.label,
+        ...(q.tiers.length ? { group: tierNames(q.tiers) } : {}),
+      })),
+      { id: QUICK.all, label: t('chat.allModels') },
+    ]
+  }, [connected, operator, autoPicks, eligible, chatModel, t])
+  const answering = eligible.find((m) => m.id === chatModel)
   return (
     <AgentChat
       controller={controller}
-      files={files}
+      files={composerFiles}
       components={{ FilesPanel: WorkspacePanel }}
       // An HTML file is drawn in the React package's sandboxed frame, scripts off (`HTML_PREVIEW`).
       htmlPreview={HTML_PREVIEW}
@@ -246,16 +294,18 @@ export const ChatScreen = ({
       showApprovalMode
       composer={{
         model: {
+          // What will answer: the one chosen model, or Auto (the three tiers).
           label: picks
-            ? `${PROVIDERS[operator].label} · ${picks.medium.model.label}`
+            ? `${PROVIDERS[operator].label} · ${answering ? answering.label : t('chat.auto')}`
             : PROVIDERS[operator].label,
-          options: connected.map((id) => ({
-            id,
-            label: PROVIDERS[id].label,
-            group: t('chat.provider'),
-          })),
-          value: operator,
-          onSelect: (id) => onOperator(id as ProviderId),
+          options: modelMenu,
+          value: quickModelId(answering?.id),
+          onSelect: (id) => {
+            if (id === QUICK.all) onModels()
+            else if (id.startsWith(QUICK.provider))
+              onOperator(id.slice(QUICK.provider.length) as ProviderId)
+            else onChatModel(id.slice(QUICK.model.length) || undefined)
+          },
         },
         // "+", paste and drop. Images go at the size providers bill for (the composer's
         // `downscaleImage`); every PDF goes as Markdown (`convertFile`).

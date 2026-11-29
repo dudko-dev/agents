@@ -906,6 +906,26 @@ test('UsageBadge: media and decision calls show only when there were some', () =
     ),
     /медиа: 3/,
   )
+  // "Pictures made" is not "calls made": the label is given what the calls produced, so a
+  // generation that failed is not shown as a picture - and an empty label shows nothing.
+  const pictures = {
+    usageMedia: (_calls: number, made: { imagesGenerated: number }) =>
+      made.imagesGenerated ? `pictures: ${made.imagesGenerated}` : '',
+  }
+  const failedOnly = html(
+    createElement(UsageBadge, { usage: usage(5, 5, { mediaCalls: 1 }), labels: pictures }),
+  )
+  assert.doesNotMatch(failedOnly, /pictures/)
+  assert.doesNotMatch(failedOnly, /· *</, 'no dangling separator')
+  assert.match(
+    html(
+      createElement(UsageBadge, {
+        usage: usage(5, 5, { mediaCalls: 2, imagesGenerated: 1 }),
+        labels: pictures,
+      }),
+    ),
+    /pictures: 1</,
+  )
 })
 
 test('docs/chat.md lists every label key (a new label must be documented)', () => {

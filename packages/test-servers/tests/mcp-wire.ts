@@ -210,10 +210,15 @@ export const modernStream = (
 ): Promise<IWireStream> =>
   openStream(url, { method: 'POST', ...modernRequest(method, params, opts) })
 
-/** Wait until `check` holds: for what the server does after it has answered. */
-export const until = async (check: () => boolean, label: string): Promise<void> => {
-  for (let i = 0; i < 200; i += 1) {
+/**
+ * Wait until `check` holds: for what the server does after it has answered. Bounded by time,
+ * generously (it only costs time when the test fails: a loaded machine is late, not absent).
+ */
+export const until = async (check: () => boolean, label: string, ms = 30_000): Promise<void> => {
+  const end = Date.now() + ms
+  for (;;) {
     if (check()) return
+    if (Date.now() > end) break
     await new Promise((resolve) => setTimeout(resolve, 10))
   }
   throw new Error(`timed out waiting for ${label}`)

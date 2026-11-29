@@ -312,6 +312,13 @@ run: the core carries on with the plan it has. The step it ran after shows a war
 "Replanning failed, continuing with the plan" (the provider's error is its tooltip) - and nothing
 is put in `error`. `showReplanFailed={false}` (chat / message list / step list) hides it.
 
+**A run that ended without an answer.** Two failures of the core come with a code next to the
+text, in `agent.errorCode`: `'no-plan'` (the planner returned nothing readable - cut off by an
+output cap, say) and `'no-answer'` (the model wrote no answer to a message that needed no tool).
+The turn shows the core's English error text; a host that wants its own words (and language)
+reads the code. A message that needs no tool is otherwise an ordinary streamed answer with no
+plan above it.
+
 ```ts
 step.tier // 'light' | 'standard' | 'strong' - where the step is now (undefined: tiers off)
 step.model // that tier's model id
@@ -1290,7 +1297,7 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
   `approvalLeadHelper` *(fn: role?, depth)*.
 - **Image viewer:** `imageOpen` *(fn: name)*, `imagePrevious`, `imageNext`, `imageZoom`, `imageCount` *(fn: index, total)* (it also uses `close`, `download`, `fileDownload`).
 - **Media, decisions, search:** `mediaImage` *(fn: path)*, `mediaAudio` *(fn: path)*, `mediaFile`
-  *(fn: path)*, `transcriptOf` *(fn: name)*, `transcriptNote`, `usageMedia` *(fn: n)*,
+  *(fn: path)*, `transcriptOf` *(fn: name)*, `transcriptNote`, `usageMedia` *(fn: calls, made - `calls` counts failed ones too; "pictures made" is `made.imagesGenerated`; `''` hides it)*,
   `usageDecisions` *(fn: n)*, `decisionAccepted` *(fn: choice, confidence)*, `decisionFellBack`
   *(fn: reason, detail)*, `decisionReasons` *(map by `low-confidence` / `invalid-choice` /
   `invalid-confidence` / `error` / `timeout` / `needs-model`)*, `searchQuery`, `searchNoResults`,

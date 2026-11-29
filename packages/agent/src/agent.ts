@@ -37,9 +37,17 @@ import { createSearchTools } from './web-search.ts'
 import { createMedia } from './media.ts'
 import { createFindToolsTool, FIND_TOOLS_TOOL } from './tool-search.ts'
 import { accumulateUsage, normalizeUsage } from './utils.ts'
-import { wrapToolSet, type IToolWrapDeps } from './tool-wrap.ts'
+import { wrapTool, wrapToolSet, type IToolWrapDeps } from './tool-wrap.ts'
+import {
+  answerParkedAskUser,
+  askUserRouteOf,
+  countReplayedQuestion,
+  createAskUserTool,
+} from './ask-user.ts'
+import { ASK_USER_TOOL, resolveAskUser } from './ask-user-shared.ts'
 import type {
   AgentEvent,
+  AskUserHandler,
   EventHandler,
   IAgentConfig,
   IAgentRunOptions,
@@ -248,6 +256,32 @@ export const createAgent = async (
       builtIn: true,
     },
   )
+  // What config.askUser switches on (ask_user): a built-in - no consent gate, no tool-call budget,
+  // a cap of its own - whose answer the journal records and replays (a person is never asked twice
+  // for one call) and which may park the run. Only when somebody can answer: the host's handler,
+  // or (a subagent the host defined, run in-process) the run that called it.
+  const askUserSettings = resolveAskUser(config.askUser)
+  const askUserRoute = askUserSettings ? askUserRouteOf(config) : undefined
+  const askUserOwn = askUserSettings?.onQuestion
+    ? {
+        handler: askUserSettings.onQuestion as AskUserHandler,
+        settings: { timeoutMs: askUserSettings.timeoutMs, maxPerRun: askUserSettings.maxPerRun },
+      }
+    : undefined
+  const askUserChannel = askUserRoute ?? askUserOwn
+  if (askUserChannel) {
+    builtinTools[ASK_USER_TOOL] = wrapTool(
+      ASK_USER_TOOL,
+      createAskUserTool(askUserChannel.settings),
+      wrapDeps,
+      {
+        builtIn: true,
+        journaled: true,
+        replayed: countReplayedQuestion,
+        deferredAnswer: answerParkedAskUser,
+      },
+    )
+  }
   // What config.egress switches on (web_fetch). A tool of the same name in config.tools wins.
   const egressTools = createEgressTools(config.egress)
   // What config.sandbox switches on (run_js). Off = nothing is created: no tool, no engine, no worker.
@@ -573,6 +607,14 @@ export const createAgent = async (
     ...(mcpSkillConsent ? { mcpSkillConsent } : {}),
     ...(media ? { media } : {}),
     ...(lease ? { lease } : {}),
+    ...(askUserChannel
+      ? {
+          askUser: {
+            ...(askUserOwn ? { own: askUserOwn } : {}),
+            ...(askUserRoute ? { route: askUserRoute } : {}),
+          },
+        }
+      : {}),
   }
   // Only between runs (here, a refresh, a reconnect): a run keeps the text it started with.
   const syncMcpInstructions = (text: string): void => {
@@ -624,6 +666,28 @@ export const createAgent = async (
   let closed = false
   let reconnecting = false
   let refreshing = false
+  // Settled when the refresh in flight is over, applied or failed (see `refreshOver`).
+  let refreshSettled: Promise<void> = Promise.resolve()
+  // A refresh in flight is waited for, never reported to the caller: it starts by itself (a
+  // server's notice, the end of a run), so a host cannot know one is going, and "retry shortly"
+  // made two runs in a row fail at random. The wait ends with the refresh (each of its requests
+  // has the MCP client's own timeout; close() ends it by closing the connection) or with the
+  // caller's signal. Callers re-check the lifecycle flags afterwards, with no await in between.
+  const refreshOver = async (signal?: AbortSignal): Promise<void> => {
+    while (refreshing) {
+      if (signal?.aborted) {
+        throw new DOMException('Aborted', 'AbortError')
+      }
+      await new Promise<void>((resolve) => {
+        const done = (): void => {
+          signal?.removeEventListener('abort', done)
+          resolve()
+        }
+        signal?.addEventListener('abort', done, { once: true })
+        void refreshSettled.then(done)
+      })
+    }
+  }
   // Server names whose tools/list_changed has fired but whose refresh is
   // deferred because activeRuns > 0 or another lifecycle op is in flight.
   const pendingRefreshes = new Set<string>()
@@ -670,6 +734,10 @@ export const createAgent = async (
       return
     }
     refreshing = true
+    let settle = (): void => {}
+    refreshSettled = new Promise<void>((resolve) => {
+      settle = resolve
+    })
     try {
       while (pendingRefreshes.size > 0 && activeRuns === 0 && !closed && !reconnecting) {
         const next = pendingRefreshes.values().next().value as string
@@ -682,6 +750,7 @@ export const createAgent = async (
       }
     } finally {
       refreshing = false
+      settle()
     }
   }
 
@@ -697,6 +766,9 @@ export const createAgent = async (
 
   return {
     run: async (options: IAgentRunOptions) => {
+      // A run that arrives during a tool refresh waits for it and starts on the refreshed
+      // tools; the checks below are made again after the wait.
+      await refreshOver(options.signal)
       if (closed) {
         throw new Error('Agent is closed')
       }
@@ -706,9 +778,6 @@ export const createAgent = async (
       // observe a half-deleted ToolSet.
       if (reconnecting) {
         throw new Error('Agent is reconnecting; retry shortly')
-      }
-      if (refreshing) {
-        throw new Error('Agent is refreshing tools; retry shortly')
       }
       const cap = config.maxConcurrentRuns
       if (typeof cap === 'number' && cap > 0 && activeRuns >= cap) {
@@ -725,8 +794,8 @@ export const createAgent = async (
       } finally {
         activeRuns--
         // Drain deferred tool refreshes once we go quiescent. Fire-and-forget:
-        // the next caller of run() either sees the refresh applied or gets
-        // the 'refreshing' rejection and retries.
+        // the next caller of run() waits for it (`refreshOver`) and sees the
+        // refresh applied.
         void drainPendingRefreshes()
       }
     },
@@ -783,14 +852,13 @@ export const createAgent = async (
     setToolApprovalMode: (mode: ToolApprovalMode) => approval.setMode(mode),
     getToolApprovalMode: () => approval.getMode(),
     reconnect: async () => {
+      // As in run(): a refresh that the last run left behind is waited for.
+      await refreshOver()
       if (closed) {
         throw new Error('Agent is closed')
       }
       if (reconnecting) {
         throw new Error('Already reconnecting')
-      }
-      if (refreshing) {
-        throw new Error('Agent is refreshing tools; retry shortly')
       }
       if (activeRuns > 0) {
         throw new Error(`Cannot reconnect with ${activeRuns} active run(s)`)

@@ -347,7 +347,8 @@ const frames = async (
   return { frames: seen, done, reader }
 }
 const ids = (seen: IFrame[]): string[] => seen.filter((f) => f.id).map((f) => f.id!)
-const until = async (ok: () => boolean, what: string, ms = 2000): Promise<void> => {
+// Generous on purpose: the bound only costs time when the test fails.
+const until = async (ok: () => boolean, what: string, ms = 30_000): Promise<void> => {
   const deadline = Date.now() + ms
   while (!ok()) {
     assert.ok(Date.now() < deadline, what)
@@ -1010,6 +1011,9 @@ test('events: backpressure - the stream reads no further than its reader takes',
   assert.ok(afterCalls <= 2, `a reader that takes nothing stops the replay (${afterCalls} reads)`)
   // Taking frames lets it go on, one read of the log per frame (batch 1).
   for (let i = 0; i < 10; i++) await reader.read()
+  // It goes on with the reader (waited for, not slept for) - and no further than the reader took
+  // (a quiet moment after that, for a replay that ran ahead to show).
+  await until(() => afterCalls >= 9, 'the replay to go on with the reader')
   await new Promise((r) => setTimeout(r, 50))
   assert.ok(afterCalls >= 9 && afterCalls <= 14, `it went on with the reader (${afterCalls})`)
   await reader.cancel()

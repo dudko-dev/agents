@@ -148,6 +148,36 @@ test('a top-level run error finalizes the turn; a step error does not', () => {
   assert.match(s.messages.at(-1)!.content, /model unreachable/)
 })
 
+test('a run error with a code (no plan, no answer) keeps the code for the host to translate', () => {
+  let s = event(createInitialAgentState(), { type: 'run.start', goal: 'x' })
+  s = event(s, {
+    type: 'error',
+    phase: 'run',
+    error: '[synthesizer] the model returned no text (finish reason: stop)',
+    code: 'no-answer',
+  })
+  assert.equal(s.errorCode, 'no-answer')
+  assert.equal(s.messages.at(-1)?.pending, false)
+  assert.equal(s.messages.at(-1)?.error, true)
+  // The next run starts clean.
+  s = event(s, { type: 'run.start', goal: 'y' })
+  assert.equal(s.errorCode, undefined)
+  assert.equal(s.error, undefined)
+})
+
+test('an empty plan answered directly: the streamed answer is the turn, and no plan is shown', () => {
+  let s = event(createInitialAgentState(), { type: 'run.start', goal: 'hello' })
+  s = event(s, { type: 'final.text-delta', delta: 'Hi' })
+  s = event(s, { type: 'final.text-delta', delta: ' there' })
+  assert.equal(s.messages.at(-1)?.content, 'Hi there')
+  assert.equal(s.messages.at(-1)?.pending, true)
+  s = event(s, { type: 'final', text: 'Hi there!' })
+  assert.equal(s.messages.at(-1)?.content, 'Hi there!')
+  assert.equal(s.messages.at(-1)?.pending, false)
+  assert.equal(s.plan, undefined)
+  assert.deepEqual(s.steps, [])
+})
+
 test('a second run keeps the transcript but clears the per-run view', () => {
   let s = createInitialAgentState()
   s = event(s, { type: 'run.start', goal: 'first' })
@@ -1803,4 +1833,14 @@ test("webSearchOf reads the search tool's result and nothing else; a link is alw
   assert.deepEqual(webSearchOf(JSON.stringify(out)), view, 'a result that came back as text')
   for (const other of [undefined, 'web_search failed: HTTP 401', { results: [] }, [1], 42])
     assert.equal(webSearchOf(other), undefined)
+})
+
+test('the executor’s "[BLOCKER]" signal never shows in a step’s text, even split across deltas', () => {
+  const step = { id: 's1', description: 'Make the picture' }
+  let s = event(createInitialAgentState(), { type: 'run.start', goal: 'x' })
+  s = event(s, { type: 'plan.created', plan: { thought: '', steps: [step] } })
+  s = event(s, { type: 'step.start', step, index: 1, total: 1 })
+  s = event(s, { type: 'step.text-delta', step, delta: 'The service refused. [BLO' })
+  s = event(s, { type: 'step.text-delta', step, delta: 'CKER] I did not try again. [BLOCKER]' })
+  assert.equal(s.steps[0].text, 'The service refused.  I did not try again. ')
 })

@@ -519,6 +519,11 @@ h1 {
   .providers {
     grid-template-columns: 1fr 1fr;
   }
+
+  /* An odd number of cards: the last takes its whole row, not half of it beside an empty cell. */
+  .providers > li:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
 }
 
 .provider {
@@ -560,17 +565,6 @@ h1 {
   display: flex;
   flex-direction: column;
   gap: 14px;
-}
-
-.keyform__head {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin: -6px 0 0 -8px;
-}
-
-.keyform__head h2 {
-  font-size: 1.25rem;
 }
 
 /* ── models ───────────────────────────────────────────────────────────────── */
@@ -629,11 +623,65 @@ h1 {
   gap: 24px;
 }
 
-.settings__head {
+/* The header of a screen above the chat (ui/ScreenHead.tsx): it stays at the top while the
+   screen scrolls - Back, the title, Close - on a solid background, below the status bar of an
+   installed app (the page's own top inset is the header's here). */
+.page--screen {
+  padding-top: 0;
+}
+
+.screenhead {
+  --screenhead-row: 56px;
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  padding-top: env(safe-area-inset-top, 0px);
+  border-bottom: 1px solid var(--c-border);
+  background: var(--c-bg);
+}
+
+.screenhead__row {
+  width: 100%;
+  max-width: 34rem;
+  min-height: var(--screenhead-row);
+  margin: 0 auto;
+  padding: 0 max(8px, env(safe-area-inset-right, 0px)) 0 max(8px, env(safe-area-inset-left, 0px));
   display: flex;
   align-items: center;
   gap: 4px;
-  margin-left: -8px;
+}
+
+.page--screen:has(.page__main--wide) .screenhead__row {
+  max-width: 44rem;
+}
+
+.screenhead__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 1.25rem;
+  line-height: 1.3;
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  hyphens: manual;
+}
+
+.screenhead__close {
+  margin-left: auto;
+}
+
+/* Settings' tabs stay under the header where there is room for both (a desktop window); on a
+   phone only the header stays, and the tabs scroll away with the screen. */
+@media (min-width: 48rem) and (min-height: 36rem) {
+  .page--screen .settings > .tabs {
+    position: sticky;
+    top: calc(56px + 1px + env(safe-area-inset-top, 0px));
+    z-index: 2;
+    margin: -12px 0;
+    padding: 12px 0;
+    background: var(--c-bg);
+  }
 }
 
 .prows {
@@ -1046,4 +1094,255 @@ h1 {
     min-height: 40px;
     align-items: center;
   }
+}
+
+/* ── settings: sections as tabs, skills, MCP servers ─────────────────────── */
+/* In Settings every control is at least 40 px tall: it is used on a phone as much as anywhere. */
+.settings .btn--small {
+  min-height: 40px;
+}
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.tabs__tab {
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--c-text-muted);
+  font: inherit;
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+.tabs__tab:hover {
+  color: var(--c-text);
+}
+.tabs__tab[aria-selected='true'] {
+  border-color: var(--c-accent);
+  background: var(--c-accent-soft);
+  color: var(--c-text);
+}
+.settings__panel,
+.settings__section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.settings__panel {
+  gap: 24px;
+}
+.settings__section .section-title {
+  margin-bottom: 0;
+}
+.subsection-title {
+  margin-top: 8px;
+  font-size: 1rem;
+  font-weight: 650;
+}
+.mono {
+  font-family: var(--font-mono);
+}
+.wrap {
+  overflow-wrap: anywhere;
+}
+.prow__state {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.picks {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+.picks dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A switch: the checkbox is the whole 44 px target, the track is what is seen. */
+.switch {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 52px;
+  height: 44px;
+  flex: none;
+  cursor: pointer;
+}
+.switch input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.switch__track {
+  width: 40px;
+  height: 24px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--c-border-strong);
+  background: var(--c-surface-2);
+  transition: background var(--dur-fast) var(--ease-settle);
+  pointer-events: none;
+}
+.switch__track::after {
+  content: '';
+  display: block;
+  width: 18px;
+  height: 18px;
+  margin: 2px;
+  border-radius: 50%;
+  background: var(--c-text-muted);
+  transition: transform var(--dur-fast) var(--ease-settle);
+}
+.switch input:checked + .switch__track {
+  border-color: var(--c-accent);
+  background: var(--c-accent-soft);
+}
+.switch input:checked + .switch__track::after {
+  transform: translateX(16px);
+  background: var(--c-accent-strong);
+}
+[dir='rtl'] .switch input:checked + .switch__track::after {
+  transform: translateX(-16px);
+}
+.switch input:focus-visible + .switch__track {
+  outline: 2px solid var(--c-focus);
+  outline-offset: 2px;
+}
+.switch input:disabled + .switch__track {
+  opacity: 0.5;
+}
+
+.check,
+.choice__option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.check input,
+.choice__option input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  flex: none;
+  accent-color: var(--c-accent);
+}
+.choice {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.choice legend {
+  padding: 0;
+  font-weight: 550;
+}
+.choice__options {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 20px;
+}
+.header-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+@media (max-width: 560px) {
+  .header-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.tools summary {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  color: var(--c-text-muted);
+}
+.tools summary::before {
+  content: '▸';
+}
+.tools[open] summary::before {
+  content: '▾';
+}
+.tools ul {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.tools li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.tools li .muted {
+  flex-basis: 100%;
+}
+
+.skill-review {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.skill-review__item {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 14px;
+  border: 0;
+  border-bottom: 1px solid var(--c-border);
+}
+.skill-review textarea.input {
+  resize: vertical;
+}
+.skill-view__text {
+  max-height: 320px;
+  overflow: auto;
+  margin: 0;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  background: var(--c-code-bg);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.skill-view__files {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  color: var(--c-text-muted);
+  overflow-wrap: anywhere;
+}
+
+/* The composer's menus (model, consent): rows tall enough to touch, and the menu within the
+   screen - it scrolls inside itself. */
+.app .awr-menu--pop {
+  max-width: calc(100vw - 16px);
+  max-height: min(60vh, 420px);
+}
+.app .awr-menu--pop .awr-menu__item {
+  min-height: 40px;
+}
+.app .awr-menu--pop .awr-menu__group {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: end;
 }

@@ -11,7 +11,6 @@ const pl: Catalog = {
   'prov.anthropic': 'Modele Claude.',
   'prov.openai': 'Modele GPT.',
   'prov.openrouter': 'Jeden klucz do modeli wielu firm.',
-  'prov.cloudflare': 'Modele Workers AI przez Twój AI Gateway.',
   'prov.deepseek': 'Modele DeepSeek.',
   'prov.qwen': 'Modele Qwen od Alibaba Cloud.',
   'prov.kimi': 'Modele Kimi od Moonshot AI.',
@@ -32,14 +31,6 @@ const pl: Catalog = {
   'region.singapore': 'Międzynarodowy (Singapur)',
   'region.china': 'Chiny',
   'region.beijing': 'Chiny (Pekin)',
-  'cf.accountId': 'Identyfikator konta',
-  'cf.gatewayId': 'Identyfikator bramy',
-  'cf.apiToken': 'Token API',
-  'cf.gatewayToken': 'Token bramy (opcjonalnie)',
-  'cf.gatewayTokenHint': 'Tylko dla bramy z włączonym uwierzytelnianiem.',
-  'cf.note':
-    'Żądania idą z tej strony prosto do Cloudflare AI Gateway. Token potrzebuje uprawnienia Workers AI. Do sprawdzenia wysyłane jest jedno malutkie żądanie.',
-  'cf.badAccount': 'Identyfikator konta ma 32 znaki: cyfry i litery od a do f.',
   'err.unauthorized':
     'Dostawca nie przyjął klucza (401). Sprawdź, czy został skopiowany w całości.',
   'err.forbidden': 'Klucz nie ma do tego dostępu (403). Sprawdź jego uprawnienia.',
@@ -48,13 +39,11 @@ const pl: Catalog = {
     'Dostawca odmówił: saldo konta zostało wyczerpane ({status}). Doładuj je u dostawcy i spróbuj ponownie.',
   'err.contentFilter':
     'Filtr treści dostawcy odrzucił to żądanie ({status}). Sformułuj je inaczej i spróbuj ponownie.',
-  'err.notFound': 'Dostawca nie zna tego adresu (404). Sprawdź konto i bramę.',
+  'err.notFound': 'Dostawca nie zna tego adresu (404).',
   'err.server': 'Dostawca odpowiedział błędem ({status}). Spróbuj ponownie za chwilę.',
   'err.network':
     'Nie udało się połączyć z dostawcą. Sprawdź połączenie; żądanie może też blokować rozszerzenie przeglądarki.',
   'err.offline': 'Brak połączenia z internetem. Połącz się i spróbuj ponownie.',
-  'err.cloudflare':
-    'Cloudflare nie odpowiedział przeglądarce. Sprawdź identyfikator konta i bramy, czy brama istnieje i czy token może z niej korzystać.',
   'err.noModels':
     'Klucz działa, ale dostawca nie ma modelu czatu, który potrafi wywoływać narzędzia.',
   'err.badResponse': 'Dostawca odpowiedział inaczej, niż oczekiwała aplikacja.',
@@ -69,6 +58,8 @@ const pl: Catalog = {
   'tiers.medium': 'Zrównoważony',
   'tiers.mediumHint': 'Wykonuje większość pracy.',
   'tiers.cheap': 'Szybki',
+  'tiers.single':
+    'Czat używa do wszystkiego modelu {model}. Te trzy obowiązują ponownie, gdy wybierzesz w czacie „Auto”.',
   'tiers.cheapHint': 'Proste kroki po najniższej cenie.',
   'tiers.auto': 'Automatycznie',
   'tiers.window': 'kontekst: {tokens} tokenów',
@@ -80,8 +71,6 @@ const pl: Catalog = {
   },
   'tiers.reused':
     'Ten dostawca ma mniej niż trzy odpowiednie modele, więc jeden model pełni więcej niż jedną rolę.',
-  'tiers.static':
-    'Cloudflare nie pozwala przeglądarce pobrać listy modeli, dlatego to wbudowana lista modeli Workers AI, które potrafią wywoływać narzędzia.',
   'tiers.updated': 'Lista z {date}',
   'tiers.refresh': 'Odśwież listę',
   'tiers.continue': 'Zacznij rozmowę',
@@ -104,6 +93,8 @@ const pl: Catalog = {
   'chat.try3': 'Pomóż mi napisać uprzejmą odmowę zaproszenia',
   'chat.settings': 'Ustawienia',
   'chat.provider': 'Dostawca',
+  'chat.auto': 'Auto',
+  'chat.allModels': 'Wszystkie modele…',
   'files.add': 'Dodaj pliki',
   'files.downloadAll': 'Pobierz wszystko (.zip)',
   'files.clear': 'Usuń wszystkie pliki',
@@ -136,6 +127,7 @@ const pl: Catalog = {
   'img.refused': 'Obraz nie powstał. {reason}',
   'set.title': 'Ustawienia',
   'set.back': 'Wróć do czatu',
+  'set.closeConfirm': 'Zamknąć bez zapisywania? To, co wpisano w formularzu, zostanie utracone.',
   'set.language': 'Język',
   'set.languageAuto': 'Automatycznie: {language}',
   'set.providers': 'Dostawcy',
@@ -158,6 +150,99 @@ const pl: Catalog = {
     'Usuwa z tej przeglądarki Twoje klucze, czaty, listy modeli i ustawienia oraz kopię offline aplikacji. Dostawcy niczego z tego nie przechowują.',
   'set.deleteAllConfirm':
     'Usunąć Twoje klucze, czaty, listy modeli i ustawienia z tego urządzenia? Tego nie można cofnąć.',
+  // ── skills and MCP servers ──
+  'set.tabApp': 'Aplikacja i dane',
+  'common.cancel': 'Anuluj',
+  'sk.title': 'Umiejętności',
+  'sk.lead':
+    'Umiejętność to zestaw instrukcji do pewnego rodzaju zadań. Asystent widzi opis każdej umiejętności, a resztę czyta tylko wtedy, gdy zadanie tego wymaga.',
+  'sk.dataNote':
+    'Wszystko w umiejętności jest tekstem. Aplikacja niczego z niej nie uruchamia: asystent może czytać jej pliki, a kod wykonuje tylko we własnej piaskownicy, po zapytaniu Cię o zgodę. Za dodaną przez siebie umiejętność odpowiadasz Ty.',
+  'sk.builtin': 'Wbudowane',
+  'sk.yours': 'Twoje umiejętności',
+  'sk.none': 'Nie dodano jeszcze żadnej umiejętności.',
+  'sk.add': 'Dodaj umiejętność',
+  'sk.addHint':
+    'Plik Markdown (.md) albo archiwum .zip lub .skill z jednym lub kilkoma folderami umiejętności (każdy z plikiem SKILL.md).',
+  'sk.use': 'Używaj umiejętności {name}',
+  'sk.view': 'Pokaż',
+  'sk.delete': 'Usuń',
+  'sk.deleteConfirm': 'Usunąć umiejętność {name} z tego urządzenia?',
+  'sk.files': 'Pliki: {count}',
+  'sk.skipped': 'Pominięte (nie tekst): {count}',
+  'sk.reviewTitle': 'Dodaj do swoich umiejętności',
+  'sk.name': 'Nazwa',
+  'sk.description': 'Kiedy jej używać',
+  'sk.save': 'Dodaj',
+  'sk.replace': 'Zastąp umiejętność o tej nazwie, którą już masz',
+  'sk.err.type': 'Wybierz plik .md, .zip lub .skill.',
+  'sk.err.archive': 'Ten plik nie jest archiwum ZIP albo jest uszkodzony.',
+  'sk.err.big':
+    'Archiwum jest za duże: za dużo plików, za dużo bajtów albo rozpakowuje się do rozmiaru wielokrotnie większego niż jego własny.',
+  'sk.err.entry':
+    'Archiwum zawiera wpis, którego nie można użyć: ścieżkę poza archiwum, dowiązanie albo tę samą nazwę dwa razy.',
+  'sk.err.encrypted': 'Archiwum jest chronione hasłem. Usuń hasło i spróbuj ponownie.',
+  'sk.err.method':
+    'Archiwum używa kompresji, której ta aplikacja nie odczyta. Zapisz je jako zwykły ZIP.',
+  'sk.err.noSkill': 'W archiwum nie znaleziono pliku SKILL.md.',
+  'sk.err.frontmatter':
+    'SKILL.md musi być tekstem, który zaczyna się od nazwy i opisu między wierszami ---.',
+  'sk.err.name': 'Nazwa to małe litery łacińskie, cyfry i pojedyncze łączniki, do 64 znaków.',
+  'sk.err.description': 'Potrzebny jest opis, do 1024 znaków.',
+  'sk.err.size': 'Umiejętność jest za duża.',
+  'sk.err.builtin': 'Tę nazwę ma wbudowana umiejętność. Wybierz inną.',
+  'sk.err.limit': 'Aplikacja nie przechowuje więcej umiejętności. Najpierw usuń jedną.',
+  'mcp.title': 'Serwery MCP',
+  'mcp.lead':
+    'Podłącz własne serwery narzędzi (Model Context Protocol, przez HTTP). Asystent może wtedy wywoływać ich narzędzia, a to, co wysyła, trafia na ten serwer. Za dodany przez siebie serwer odpowiadasz Ty.',
+  'mcp.empty': 'Nie ma jeszcze serwerów.',
+  'mcp.add': 'Dodaj serwer',
+  'mcp.url': 'Adres',
+  'mcp.name': 'Nazwa (opcjonalnie)',
+  'mcp.auth': 'Autoryzacja',
+  'mcp.authNone': 'Brak',
+  'mcp.authHeaders': 'Nagłówki',
+  'mcp.authOauth': 'Logowanie (OAuth)',
+  'mcp.headerName': 'Nazwa nagłówka',
+  'mcp.headerValue': 'Wartość',
+  'mcp.headerAdd': 'Dodaj nagłówek',
+  'mcp.headersNote':
+    'Wartości są szyfrowane i przechowywane na tym urządzeniu, tak jak Twoje klucze. Są wysyłane tylko do tego serwera.',
+  'mcp.oauthNote':
+    'Przejdziesz na stronę logowania serwera i wrócisz tutaj. Logowanie jest przechowywane na tym urządzeniu w postaci zaszyfrowanej.',
+  'mcp.connecting': 'Łączenie…',
+  'mcp.needsAuth': 'Wymagane logowanie',
+  'mcp.notConnected': 'Nie połączono',
+  'mcp.use': 'Używaj serwera {name}',
+  'mcp.reconnect': 'Połącz ponownie',
+  'mcp.remove': 'Usuń',
+  'mcp.removeConfirm': 'Usunąć {name} z tego urządzenia razem z jego nagłówkami i logowaniem?',
+  'mcp.signIn': 'Zaloguj się',
+  'mcp.signOut': 'Wyloguj się',
+  'mcp.tools': 'Narzędzia: {count}',
+  'mcp.readOnly': 'tylko odczyt',
+  'mcp.toolsNote':
+    'Narzędzie, które nie jest oznaczone jako tylko do odczytu, pyta Cię przed uruchomieniem.',
+  'mcp.err.url':
+    'Wpisz adres internetowy, np. https://example.com/mcp, bez nazwy użytkownika i hasła.',
+  'mcp.err.insecure':
+    'Można używać tylko adresów https:// (http:// działa wyłącznie dla localhost).',
+  'mcp.err.duplicate': 'Ten serwer jest już na liście.',
+  'mcp.err.header':
+    'Każdy nagłówek potrzebuje nazwy i wartości w jednym wierszu. Niektóre nazwy ustawia przeglądarka i nie można ich użyć.',
+  'mcp.err.limit': 'Aplikacja nie przechowuje więcej serwerów. Najpierw usuń jeden.',
+  'mcp.err.noAnswer':
+    'Brak odpowiedzi serwera. Jest nieosiągalny albo nie zezwala na żądania z {origin} (jego ustawienia CORS muszą zezwalać na ten adres).',
+  'mcp.err.corsHeaders':
+    'Część żądań pozostała bez odpowiedzi. Serwer albo jego serwer logowania musi zezwolić na {origin} i nagłówki żądań w ustawieniach CORS.',
+  'mcp.err.elsewhere':
+    'Serwer skierował aplikację pod inny adres ({host}). Aplikacja tam nie przechodzi.',
+  'mcp.err.unauthorized':
+    'Serwer odrzucił żądanie ({status}). Sprawdź nagłówki albo wybierz logowanie.',
+  'mcp.err.status': 'Serwer odpowiedział błędem ({status}).',
+  'mcp.err.timeout': 'Serwer nie odpowiedział na czas.',
+  'mcp.err.failed': 'Nie udało się połączyć: to nie odpowiada jak serwer MCP.',
+  'mcp.err.oauth': 'Logowanie nie zostało ukończone. Spróbuj ponownie.',
   'pwa.install': 'Zainstaluj aplikację',
   'pwa.installShort': 'Zainstaluj',
   'pwa.iosHint': 'Aby zainstalować: stuknij „Udostępnij”, a potem „Do ekranu początkowego”.',

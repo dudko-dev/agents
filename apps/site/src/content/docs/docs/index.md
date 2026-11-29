@@ -42,7 +42,7 @@ Model providers are optional peer dependencies: install only the ones you use, f
 - **[Security](/docs/browser/security/)** — what the key vault, the web fetch tool and the learning
   notebook protect, and what they do not.
 - **[Deploy](/docs/deploy/)** — running the Node agent for many conversations: one process, or a
-  swarm of workers behind one HTTP API on Temporal and Postgres or on Cloudflare.
+  swarm of workers behind one HTTP API on Temporal and Postgres, on Cloudflare or on Google Cloud.
 - **[Chat components](/docs/react/chat/)** — the drop-in chat and every part of it.
 - **[Live demo](/demo/)** — the React package running in your browser, with your own key or a
   local model.

@@ -27,11 +27,8 @@ export const listQwen = async (
   fetchImpl: Fetch,
   now = Date.now(),
 ): Promise<Listing> => {
-  const body = await requestJson(
-    fetchImpl,
-    `${qwenBaseUrl(credential)}/models`,
-    { headers: { authorization: `Bearer ${credential.apiKey}` } },
-    'network',
-  )
-  return { provider: 'qwen', models: parseQwenModels(body), source: 'live', fetchedAt: now }
+  const body = await requestJson(fetchImpl, `${qwenBaseUrl(credential)}/models`, {
+    headers: { authorization: `Bearer ${credential.apiKey}` },
+  })
+  return { provider: 'qwen', models: parseQwenModels(body), fetchedAt: now }
 }

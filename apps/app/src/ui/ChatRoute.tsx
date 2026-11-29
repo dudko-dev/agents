@@ -1,5 +1,5 @@
 import '../zod-config.ts'
-import { useEffect } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { ToolApprovalMode } from '@dudko.dev/agent-web'
 import { ChatHistoryStore, useChatHistory } from '@dudko.dev/agent-web-react'
 import { useAppAgent, type ImageChoice } from '../agent/use-app-agent.ts'
@@ -7,8 +7,13 @@ import { useUnavailableRun } from '../agent/use-unavailable.ts'
 import { LOCALE_META } from '../i18n/meta.ts'
 import { useI18n } from '../i18n/react.tsx'
 import type { TierPicks } from '../models/tiers.ts'
-import type { ProviderId } from '../providers/types.ts'
+import type { ModelInfo, ProviderId } from '../providers/types.ts'
 import type { useInstall } from '../pwa/use-install.ts'
+import { applyMoves } from '../files/moves.ts'
+import { hasServers } from '../mcp/records.ts'
+import { useMcp } from '../mcp/use-mcp.ts'
+import { BUILTIN_SKILLS } from '../skills/index.ts'
+import { activeSkills, getSkillsStore, useUserSkills } from '../skills/store.ts'
 import { STORAGE } from '../storage.ts'
 import { ChatScreen } from './ChatScreen.tsx'
 
@@ -25,9 +30,18 @@ export default function ChatRoute(props: {
   connected: ProviderId[]
   /** Changes when the operator's credential does: the agent is rebuilt (never the secret itself). */
   credentialVersion: number
+  /** What a run uses: the tiers (Auto), or one model in all three roles. */
   picks: TierPicks | undefined
+  /** The tiers as Auto has them, and the models one can be chosen from (the composer's menu). */
+  autoPicks: TierPicks | undefined
+  eligible: ModelInfo[]
+  /** The one model that answers, or undefined: Auto. */
+  chatModel: string | undefined
+  onChatModel: (id: string | undefined) => void
   /** The image model in use (Settings: Images), or undefined when the assistant makes none. */
   image: ImageChoice | undefined
+  /** The skills switched off in Settings, by name. */
+  skillsOff: string[]
   approvalMode: ToolApprovalMode
   onApprovalMode: (mode: ToolApprovalMode) => void
   onOperator: (id: ProviderId) => void
@@ -40,11 +54,29 @@ export default function ChatRoute(props: {
   banner: React.ReactNode
 }) {
   const { locale } = useI18n()
+  // The person's own skills (Settings: Skills), with the built-in ones, minus what is off.
+  const [skillStore] = useState(() => getSkillsStore(BUILTIN_SKILLS.map((s) => s.name)))
+  useEffect(() => void skillStore.load().catch(() => {}), [skillStore])
+  const own = useUserSkills(skillStore)
+  const off = props.skillsOff.join('\n')
+  const skills = useMemo(
+    () => ({
+      list: activeSkills(BUILTIN_SKILLS, own.skills, off ? off.split('\n') : []),
+      // Changes when the stored skills do (`rev`), when they are first read, and with what is off.
+      key: `${own.rev}:${own.skills.map((s) => s.name).join(',')}|${off}`,
+    }),
+    [own.skills, own.rev, off],
+  )
+  // The person's MCP servers: the connector is loaded only when there is one to connect.
+  const [wantMcp] = useState(hasServers)
+  const mcp = useMcp(wantMcp).state
   const { agent, files, takeUnavailable, takeImageRefusals } = useAppAgent({
     provider: props.operator,
     credentialVersion: props.credentialVersion,
     picks: props.picks,
     image: props.image,
+    skills,
+    mcp,
     approvalMode: props.approvalMode,
     locale,
     languageName: LOCALE_META[locale].name,
@@ -68,6 +100,20 @@ export default function ChatRoute(props: {
     picks: props.picks,
   })
 
+  // Where an attachment landed under another name than the composer asked for (another
+  // message's file had it), the message that goes says so.
+  const watchedRun = unavailable.run
+  const run = useMemo<typeof watchedRun>(
+    () => (goal, options) => {
+      const moved = applyMoves(goal, options?.attachments, files.takeMoves())
+      return watchedRun(
+        moved.goal,
+        moved.attachments ? { ...options, attachments: moved.attachments } : options,
+      )
+    },
+    [watchedRun, files],
+  )
+
   // The manifest's "New chat" shortcut: /app/?action=new-chat.
   useEffect(() => {
     if (chats.loading) return
@@ -87,7 +133,11 @@ export default function ChatRoute(props: {
         operator={props.operator}
         connected={props.connected}
         picks={props.picks}
-        run={unavailable.run}
+        autoPicks={props.autoPicks}
+        eligible={props.eligible}
+        chatModel={props.chatModel}
+        onChatModel={props.onChatModel}
+        run={run}
         unavailable={unavailable.unavailable}
         imageRefusals={unavailable.imageRefusals}
         onModels={props.onModels}

@@ -1402,12 +1402,18 @@ test('journal: without a journal a start that cannot go on record is still only 
 
 test('journal: once the lease is lost, nothing more is appended', async () => {
   const store = makeStore()
+  // The tool outlives the lease (its renew fails a third of the TTL in), and says when it is done.
+  let began = false
+  let done!: () => void
+  const finished = new Promise<void>((resolve) => (done = resolve))
   const tools = {
     send_email: tool({
       description: 'Send an email (slow).',
       inputSchema: z.object({ to: z.string() }),
       execute: async () => {
+        began = true
         await new Promise((resolve) => setTimeout(resolve, 800))
+        setImmediate(done)
         return 'sent'
       },
     }),
@@ -1426,8 +1432,11 @@ test('journal: once the lease is lost, nothing more is appended', async () => {
       }),
     )
     await assert.rejects(agent.run({ input: 'mail a' }), RunLeaseError)
-    // Wait for the tool to finish: its result must not be appended for a run this worker lost.
-    await new Promise((resolve) => setTimeout(resolve, 900))
+    // The tool has finished (waited for, not slept for; a run that lost the lease before the call
+    // never starts it) - and a quiet period after it, in which its result would have been
+    // appended: it must not be, for a run this worker lost.
+    if (began) await finished
+    await new Promise((resolve) => setTimeout(resolve, 100))
     assert.ok(!store.appends.some((e) => e.kind === 'tool'), store.timeline.join(' '))
   })
 })

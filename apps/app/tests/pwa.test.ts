@@ -17,13 +17,12 @@ const at = (url: string, method = 'GET', mode = '') =>
   strategyFor(new URL(url, ORIGIN), method, ORIGIN, '/app/', mode)
 
 describe('the service worker never caches what is not the app', () => {
-  test('provider APIs and AI Gateway: passed through, never touched', () => {
+  test('provider APIs: passed through, never touched', () => {
     for (const url of [
       'https://generativelanguage.googleapis.com/v1beta/models',
       'https://api.anthropic.com/v1/messages',
       'https://api.openai.com/v1/responses',
       'https://openrouter.ai/api/v1/chat/completions',
-      'https://gateway.ai.cloudflare.com/v1/acc/default/compat/chat/completions',
       'https://api.deepseek.com/chat/completions',
       'https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions',
       'https://api.moonshot.ai/v1/chat/completions',
@@ -37,15 +36,7 @@ describe('the service worker never caches what is not the app', () => {
     }
   })
   test('other paths of the site: passed through (/demo/, /mcp/, /relay/, the docs, the root)', () => {
-    for (const path of [
-      '/',
-      '/demo/',
-      '/mcp/demo',
-      '/relay/cloudflare/x',
-      '/docs/',
-      '/apps/',
-      '/app',
-    ])
+    for (const path of ['/', '/demo/', '/mcp/demo', '/relay/x', '/docs/', '/apps/', '/app'])
       assert.equal(at(path), 'pass', path)
   })
   test('anything but GET: passed through', () => {

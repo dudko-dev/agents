@@ -35,11 +35,8 @@ export const listDeepSeek = async (
   fetchImpl: Fetch,
   now = Date.now(),
 ): Promise<Listing> => {
-  const body = await requestJson(
-    fetchImpl,
-    `${DEEPSEEK_BASE_URL}/models`,
-    { headers: { authorization: `Bearer ${credential.apiKey}` } },
-    'network',
-  )
-  return { provider: 'deepseek', models: parseDeepSeekModels(body), source: 'live', fetchedAt: now }
+  const body = await requestJson(fetchImpl, `${DEEPSEEK_BASE_URL}/models`, {
+    headers: { authorization: `Bearer ${credential.apiKey}` },
+  })
+  return { provider: 'deepseek', models: parseDeepSeekModels(body), fetchedAt: now }
 }

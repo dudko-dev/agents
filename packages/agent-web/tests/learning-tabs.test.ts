@@ -10,7 +10,7 @@ import {
   type StorageChange,
 } from '../dist/index.js'
 import { scriptedModel } from './helpers/scripted-model.ts'
-import { inTab, settle } from './helpers/tabs.ts'
+import { inTab, until } from './helpers/tabs.ts'
 
 // The notebook in two tabs: tab A's agent writes a lesson into a store the tabs share (a
 // `VfsSkillStore` on the IndexedDB file system); tab B hears a `skills` notice and reloads.
@@ -38,8 +38,10 @@ test('learning: another tab writes a lesson - a skills notice, and reloadLearned
   const stop = inTab('B', () => onStorageChange(db, (c) => heard.push(c)))
   const storeA = inTab('A', () => new VfsSkillStore(new VirtualFileSystem({ dbName: db })))
   await inTab('A', () => storeA.save(lesson('retry-on-429', 'Wait, then try again.')))
-  await settle()
-  assert.ok(heard.some((c) => c.kind === 'skills' && c.key === 'retry-on-429'))
+  await until(
+    () => heard.some((c) => c.kind === 'skills' && c.key === 'retry-on-429'),
+    'the skills notice',
+  )
 
   const reloaded = await b.reloadLearnedSkills()
   assert.deepEqual(

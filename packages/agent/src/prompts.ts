@@ -6,6 +6,7 @@ import {
   sandboxPromptNote,
 } from './sandbox-engine.ts'
 import { SPAWN_EXECUTOR_NOTE, SPAWN_PLANNER_NOTE } from './subagent-dynamic-shared.ts'
+import { ASK_USER_EXECUTOR_NOTE, ASK_USER_PLANNER_NOTE } from './ask-user-shared.ts'
 import { renderActiveSkills, renderSkillsIndex } from './skills.ts'
 import { renderEarlierAttempts, type IEarlierAttempt } from './tiers.ts'
 import { FIND_TOOLS_TOOL, renderSearchCatalog } from './tool-search.ts'
@@ -207,7 +208,7 @@ The tool catalogue is large; the list below may be abridged. suggestedTools are 
 const PLANNER_SKILLS_ADDENDUM = `
 
 SKILL SELECTION:
-Skills are packaged instructions for specific kinds of work. Set "skills" to the names of the skills from the SKILLS list below that apply to this request (leave it empty when none does). Their instructions are given to the executor.`
+Skills are packaged instructions for specific kinds of work. Set "skills" to the names of the skills from the SKILLS list below that apply to this request (leave it empty when none does). Only names from the SKILLS list go there - never a tool's name: tools go in a step's suggestedTools. Their instructions are given to the executor.`
 
 // Only in the prompts of an agent with config.executorTiers: runs without it send what they
 // always did. Run-stable (it depends on the configuration only).
@@ -238,6 +239,9 @@ export interface ISystemParts {
   // Set while spawn_subagent is callable (config.subagents.dynamic). Run-stable, like `sandbox`.
   // Planner and executor only.
   subagents?: { dynamic: true }
+  // Set while ask_user is callable (config.askUser). Run-stable, like `sandbox`. Planner and
+  // executor only: when a question is worth it - the one exception to "never ask the user".
+  askUser?: true
   // The rendered instructions of the connected MCP servers (renderMcpInstructions), '' or absent
   // when no server sent any. Fixed for a run: the runner works on a copy of the agent's context.
   // Planner and executor only - the stages that choose and call tools.
@@ -274,6 +278,12 @@ const subagentsSection = (
 ): string =>
   subagents ? `\n\nHELPERS:\n${stage === 'planner' ? SPAWN_PLANNER_NOTE : SPAWN_EXECUTOR_NOTE}` : ''
 
+// Only in the prompts of an agent with ask_user: runs without it send what they always did.
+const askUserSection = (askUser: true | undefined, stage: 'planner' | 'executor'): string =>
+  askUser
+    ? `\n\nASKING THE USER:\n${stage === 'planner' ? ASK_USER_PLANNER_NOTE : ASK_USER_EXECUTOR_NOTE}`
+    : ''
+
 const skillsIndexSection = (skills: ISkill[] | undefined): string =>
   skills?.length ? `\n\nSKILLS:\n${renderSkillsIndex(skills)}` : ''
 
@@ -303,6 +313,7 @@ export const composePlannerSystem = (
   ) +
   sandboxSection(parts.sandbox, 'planner') +
   subagentsSection(parts.subagents, 'planner') +
+  askUserSection(parts.askUser, 'planner') +
   skillsIndexSection(parts.skills) +
   mcpInstructionsSection(parts.mcpInstructions) +
   `\n\nAvailable tools:\n${renderCatalogFor(parts.catalog, parts.mode)}`
@@ -363,6 +374,7 @@ export const composeExecutorSystem = (
   (parts.learning ? learningNote(parts.learning.fetch) : '') +
   sandboxSection(parts.sandbox, 'executor') +
   subagentsSection(parts.subagents, 'executor') +
+  askUserSection(parts.askUser, 'executor') +
   mcpInstructionsSection(parts.mcpInstructions) +
   activeSkillsSection(parts.skills, parts.activeSkills)
 

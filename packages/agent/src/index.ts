@@ -337,12 +337,43 @@ export type {
   ISubagentsConfig,
   SubagentDefaultTools,
 } from './subagent-dynamic-shared.ts'
+// Asking the user a question with choices (config.askUser): the bounds, the checks a host can run
+// on a parked question's input or on an answer, and the names.
+export {
+  ASK_USER_DESCRIPTION_MAX_CHARS,
+  ASK_USER_LABEL_MAX_CHARS,
+  ASK_USER_MAX_OPTIONS,
+  ASK_USER_MAX_PER_RUN,
+  ASK_USER_MIN_OPTIONS,
+  ASK_USER_OTHER_MAX_CHARS,
+  ASK_USER_QUESTION_MAX_CHARS,
+  ASK_USER_TIMEOUT_MAX_MS,
+  ASK_USER_TIMEOUT_MS,
+  ASK_USER_TOOL,
+  AskUserInputError,
+  checkAskUserAnswer,
+  checkAskUserInput,
+  cleanAskUserText,
+} from './ask-user-shared.ts'
+export type {
+  AskUserAction,
+  AskUserAnswer,
+  AskUserCheckedAnswer,
+  AskUserContext,
+  AskUserOption,
+  AskUserQuestion,
+  AskUserReason,
+} from './ask-user-shared.ts'
 
 export type {
   AgentEvent,
   AgentModel,
   AgentStage,
+  AskUserDecision,
+  AskUserHandler,
   BudgetKind,
+  IAskUserConfig,
+  IAskUserRequest,
   EventHandler,
   IAgentConfig,
   IAgentRunOptions,

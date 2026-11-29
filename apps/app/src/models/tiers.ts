@@ -57,11 +57,6 @@ const newestPerFamily = (list: Classified[]): Classified[] => {
 
 /** How the families of one tier are ordered against each other, per provider. */
 const acrossFamilies = (provider: ProviderId, tier: Tier) => {
-  if (provider === 'cloudflare') {
-    return tier === 'cheap'
-      ? (a: Classified, b: Classified) => priceOf(a.model) - priceOf(b.model)
-      : (a: Classified, b: Classified) => (b.strength ?? 0) - (a.strength ?? 0) || newerFirst(a, b)
-  }
   if (provider === 'openrouter') {
     // One key, many vendors: the most recent release of a flagship / a middle family, and the
     // cheapest of the light ones.
@@ -74,7 +69,7 @@ const acrossFamilies = (provider: ProviderId, tier: Tier) => {
 }
 
 const reasonOf = (provider: ProviderId, tier: Tier, c: Classified): PickReason =>
-  tier === 'cheap' && (provider === 'cloudflare' || provider === 'openrouter')
+  tier === 'cheap' && provider === 'openrouter'
     ? { code: 'cheapest' }
     : { code: 'newest', family: c.family, preview: c.preview }
 

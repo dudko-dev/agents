@@ -11,7 +11,6 @@ const ptBR: Catalog = {
   'prov.anthropic': 'Modelos Claude.',
   'prov.openai': 'Modelos GPT.',
   'prov.openrouter': 'Uma só chave para modelos de muitas empresas.',
-  'prov.cloudflare': 'Modelos Workers AI pelo seu AI Gateway.',
   'prov.deepseek': 'Modelos DeepSeek.',
   'prov.qwen': 'Modelos Qwen da Alibaba Cloud.',
   'prov.kimi': 'Modelos Kimi da Moonshot AI.',
@@ -32,14 +31,6 @@ const ptBR: Catalog = {
   'region.singapore': 'Internacional (Singapura)',
   'region.china': 'China',
   'region.beijing': 'China (Pequim)',
-  'cf.accountId': 'ID da conta',
-  'cf.gatewayId': 'ID do gateway',
-  'cf.apiToken': 'Token de API',
-  'cf.gatewayToken': 'Token do gateway (opcional)',
-  'cf.gatewayTokenHint': 'Só para um gateway com autenticação ativada.',
-  'cf.note':
-    'As solicitações vão desta página direto para o Cloudflare AI Gateway. O token precisa da permissão Workers AI. A verificação envia uma única solicitação minúscula.',
-  'cf.badAccount': 'Um ID de conta tem 32 caracteres: números e as letras de a a f.',
   'err.unauthorized': 'O provedor não aceitou a chave (401). Confira se ela foi copiada inteira.',
   'err.forbidden': 'A chave não tem acesso a isso (403). Confira as permissões dela.',
   'err.rateLimited':
@@ -48,13 +39,11 @@ const ptBR: Catalog = {
     'O provedor recusou: o saldo da conta acabou ({status}). Recarregue no provedor e tente de novo.',
   'err.contentFilter':
     'O filtro de conteúdo do provedor recusou este pedido ({status}). Escreva de outra forma e tente de novo.',
-  'err.notFound': 'O provedor não conhece este endereço (404). Confira a conta e o gateway.',
+  'err.notFound': 'O provedor não conhece este endereço (404).',
   'err.server': 'O provedor respondeu com um erro ({status}). Tente de novo daqui a pouco.',
   'err.network':
     'Não foi possível falar com o provedor. Confira a conexão; uma extensão do navegador também pode bloquear a solicitação.',
   'err.offline': 'Você está sem internet. Conecte-se e tente de novo.',
-  'err.cloudflare':
-    'A Cloudflare não respondeu ao navegador. Confira o ID da conta e o ID do gateway, se o gateway existe e se o token pode usá-lo.',
   'err.noModels':
     'A chave funciona, mas o provedor não tem nenhum modelo de chat que saiba usar ferramentas.',
   'err.badResponse': 'O provedor respondeu de um jeito que o app não esperava.',
@@ -70,6 +59,8 @@ const ptBR: Catalog = {
   'tiers.medium': 'Equilibrado',
   'tiers.mediumHint': 'Faz a maior parte do trabalho.',
   'tiers.cheap': 'Rápido',
+  'tiers.single':
+    'O chat usa {model} para tudo. Estes três voltam a valer quando você escolher “Automático” no chat.',
   'tiers.cheapHint': 'Etapas simples, pelo menor custo.',
   'tiers.auto': 'Automático',
   'tiers.window': '{tokens} tokens de contexto',
@@ -80,8 +71,6 @@ const ptBR: Catalog = {
   },
   'tiers.reused':
     'Este provedor tem menos de três modelos adequados, então um modelo faz mais de um papel.',
-  'tiers.static':
-    'A Cloudflare não deixa um navegador ler a lista de modelos, então esta é a lista embutida de modelos Workers AI que sabem usar ferramentas.',
   'tiers.updated': 'Lista de {date}',
   'tiers.refresh': 'Atualizar a lista',
   'tiers.continue': 'Começar a conversar',
@@ -104,6 +93,8 @@ const ptBR: Catalog = {
   'chat.try3': 'Me ajude a escrever uma recusa educada a um convite',
   'chat.settings': 'Configurações',
   'chat.provider': 'Provedor',
+  'chat.auto': 'Automático',
+  'chat.allModels': 'Todos os modelos…',
   'files.add': 'Adicionar arquivos',
   'files.downloadAll': 'Baixar tudo (.zip)',
   'files.clear': 'Apagar todos os arquivos',
@@ -137,6 +128,7 @@ const ptBR: Catalog = {
   'img.refused': 'A imagem não foi criada. {reason}',
   'set.title': 'Configurações',
   'set.back': 'Voltar ao chat',
+  'set.closeConfirm': 'Fechar sem salvar? O que você digitou no formulário será perdido.',
   'set.language': 'Idioma',
   'set.languageAuto': 'Automático: {language}',
   'set.providers': 'Provedores',
@@ -159,6 +151,101 @@ const ptBR: Catalog = {
     'Remove deste navegador suas chaves, conversas, listas de modelos e configurações, e a cópia offline do app. Os provedores não guardam nada disso.',
   'set.deleteAllConfirm':
     'Apagar suas chaves, conversas, listas de modelos e configurações deste dispositivo? Não dá para desfazer.',
+  // ── skills and MCP servers ──
+  'set.tabApp': 'Aplicativo e dados',
+  'common.cancel': 'Cancelar',
+  'sk.title': 'Habilidades',
+  'sk.lead':
+    'Uma habilidade é um conjunto de instruções para um tipo de tarefa. O assistente vê a descrição de cada habilidade e só lê o restante quando uma tarefa precisa.',
+  'sk.dataNote':
+    'Tudo em uma habilidade é texto. O aplicativo não executa nada dela: o assistente pode ler seus arquivos e só executa código em seu próprio ambiente isolado, depois de perguntar a você. Uma habilidade que você adiciona é de sua responsabilidade.',
+  'sk.builtin': 'Integradas',
+  'sk.yours': 'Suas habilidades',
+  'sk.none': 'Você ainda não adicionou nenhuma habilidade.',
+  'sk.add': 'Adicionar uma habilidade',
+  'sk.addHint':
+    'Um arquivo Markdown (.md), ou um arquivo .zip ou .skill com uma ou mais pastas de habilidades (cada uma com um SKILL.md).',
+  'sk.use': 'Usar a habilidade {name}',
+  'sk.view': 'Ver',
+  'sk.delete': 'Excluir',
+  'sk.deleteConfirm': 'Excluir a habilidade {name} deste dispositivo?',
+  'sk.files': 'Arquivos: {count}',
+  'sk.skipped': 'Deixados de fora (não são texto): {count}',
+  'sk.reviewTitle': 'Adicionar às suas habilidades',
+  'sk.name': 'Nome',
+  'sk.description': 'Quando usar',
+  'sk.save': 'Adicionar',
+  'sk.replace': 'Substituir a habilidade que você já tem com este nome',
+  'sk.err.type': 'Escolha um arquivo .md, .zip ou .skill.',
+  'sk.err.archive': 'Este arquivo não é um arquivo ZIP, ou está danificado.',
+  'sk.err.big':
+    'O arquivo compactado é grande demais: arquivos demais, bytes demais, ou ele se descompacta em muito mais do que seu tamanho.',
+  'sk.err.entry':
+    'O arquivo compactado tem uma entrada que não pode ser usada: um caminho fora do arquivo, um link ou o mesmo nome duas vezes.',
+  'sk.err.encrypted':
+    'O arquivo compactado está protegido por senha. Remova a senha e tente de novo.',
+  'sk.err.method':
+    'O arquivo usa uma compactação que este aplicativo não sabe ler. Salve-o como ZIP padrão.',
+  'sk.err.noSkill': 'Nenhum SKILL.md foi encontrado no arquivo compactado.',
+  'sk.err.frontmatter':
+    'SKILL.md precisa ser um texto que começa com um nome e uma descrição entre linhas ---.',
+  'sk.err.name':
+    'Um nome são letras latinas minúsculas, dígitos e hifens simples, até 64 caracteres.',
+  'sk.err.description': 'É preciso uma descrição, de até 1024 caracteres.',
+  'sk.err.size': 'A habilidade é grande demais.',
+  'sk.err.builtin': 'Uma habilidade integrada tem este nome. Escolha outro.',
+  'sk.err.limit': 'O aplicativo não guarda mais habilidades. Exclua uma primeiro.',
+  'mcp.title': 'Servidores MCP',
+  'mcp.lead':
+    'Conecte seus próprios servidores de ferramentas (Model Context Protocol, por HTTP). O assistente poderá chamar as ferramentas deles, e o que ele envia vai para esse servidor. Um servidor que você adiciona é de sua responsabilidade.',
+  'mcp.empty': 'Ainda não há servidores.',
+  'mcp.add': 'Adicionar um servidor',
+  'mcp.url': 'Endereço',
+  'mcp.name': 'Nome (opcional)',
+  'mcp.auth': 'Autorização',
+  'mcp.authNone': 'Nenhuma',
+  'mcp.authHeaders': 'Cabeçalhos',
+  'mcp.authOauth': 'Entrar (OAuth)',
+  'mcp.headerName': 'Nome do cabeçalho',
+  'mcp.headerValue': 'Valor',
+  'mcp.headerAdd': 'Adicionar um cabeçalho',
+  'mcp.headersNote':
+    'Os valores são criptografados e guardados neste dispositivo, como suas chaves. Eles são enviados apenas a este servidor.',
+  'mcp.oauthNote':
+    'Você será levado à página de login do servidor e trazido de volta para cá. O login fica guardado criptografado neste dispositivo.',
+  'mcp.connecting': 'Conectando…',
+  'mcp.needsAuth': 'É preciso entrar',
+  'mcp.notConnected': 'Não conectado',
+  'mcp.use': 'Usar o servidor {name}',
+  'mcp.reconnect': 'Conectar de novo',
+  'mcp.remove': 'Remover',
+  'mcp.removeConfirm': 'Remover {name} deste dispositivo, com seus cabeçalhos e seu login?',
+  'mcp.signIn': 'Entrar',
+  'mcp.signOut': 'Sair',
+  'mcp.tools': 'Ferramentas: {count}',
+  'mcp.readOnly': 'somente leitura',
+  'mcp.toolsNote':
+    'Uma ferramenta que não está marcada como somente leitura pergunta a você antes de ser executada.',
+  'mcp.err.url':
+    'Digite um endereço web como https://example.com/mcp, sem nome de usuário nem senha nele.',
+  'mcp.err.insecure':
+    'Só é possível usar endereços https:// (http:// funciona apenas para localhost).',
+  'mcp.err.duplicate': 'Este servidor já está na lista.',
+  'mcp.err.header':
+    'Cada cabeçalho precisa de um nome e de um valor em uma só linha. Alguns nomes são definidos pelo navegador e não podem ser usados.',
+  'mcp.err.limit': 'O aplicativo não guarda mais servidores. Remova um primeiro.',
+  'mcp.err.noAnswer':
+    'Sem resposta do servidor. Ele está inacessível, ou não permite solicitações de {origin} (as configurações CORS dele precisam permitir este endereço).',
+  'mcp.err.corsHeaders':
+    'Algumas solicitações ficaram sem resposta. O servidor, ou seu servidor de login, precisa permitir {origin} e os cabeçalhos das solicitações nas configurações CORS.',
+  'mcp.err.elsewhere':
+    'O servidor apontou o aplicativo para outro endereço ({host}). Isso não é seguido.',
+  'mcp.err.unauthorized':
+    'O servidor recusou a solicitação ({status}). Confira os cabeçalhos, ou escolha entrar.',
+  'mcp.err.status': 'O servidor respondeu com um erro ({status}).',
+  'mcp.err.timeout': 'O servidor não respondeu a tempo.',
+  'mcp.err.failed': 'Não foi possível conectar: isto não responde como um servidor MCP.',
+  'mcp.err.oauth': 'O login não foi concluído. Tente de novo.',
   'pwa.install': 'Instalar o app',
   'pwa.installShort': 'Instalar',
   'pwa.iosHint': 'Para instalar, toque em Compartilhar e depois em "Adicionar à Tela de Início".',

@@ -243,15 +243,30 @@ test('pipeline: an aborted signal rejects with an AbortError, as agent.run does'
 test('pipeline: a signal aborts a runNode pipeline too', async () => {
   const pipeline = createPipeline(
     { version: 1, entry: 'a', nodes: [{ id: 'a' }, { id: 'b' }], edges: [{ from: 'a', to: 'b' }] },
-    { runNode: () => new Promise((resolve) => setTimeout(() => resolve({ text: 'late' }), 200)) },
+    // The node answers only when the test lets it - after the run has ended.
+    {
+      runNode: () => {
+        controller.abort()
+        return held.then(() => {
+          answered = true
+          return { text: 'late' }
+        })
+      },
+    },
   )
   const controller = new AbortController()
-  setTimeout(() => controller.abort(), 20)
-  const started = Date.now()
+  let answered = false
+  let release!: () => void
+  const held = new Promise<void>((resolve) => (release = resolve))
+  // A run that waited for the node would get its answer only from this, long after - and fail
+  // the check below rather than hang the suite.
+  const fallback = setTimeout(() => release(), 30_000)
   await assert.rejects(pipeline.run({ input: 'x', signal: controller.signal }), {
     name: 'AbortError',
   })
-  assert.ok(Date.now() - started < 150, 'the run did not wait for the node')
+  assert.equal(answered, false, 'the run did not wait for the node')
+  clearTimeout(fallback)
+  release()
 })
 
 test('nodeResolver: names become config, an unknown name fails the node clearly', async () => {
@@ -356,6 +371,29 @@ test('pickPipelineRoute: an answer that is not a label is no route; no routes, n
         name: 'AbortError',
       },
     )
+  } finally {
+    await llm.close()
+  }
+})
+
+test('pickPipelineRoute: a route call cut off at the default cap while the model reasoned is repeated without it', async () => {
+  let calls = 0
+  const llm = await startLocalOpenAI((): IScriptedReply => {
+    calls += 1
+    return calls === 1
+      ? { text: '', cutOff: true, usage: { completion: 1000, reasoning: 1000 } }
+      : { text: JSON.stringify({ route: 'revise' }) }
+  })
+  try {
+    // llmMaxRetries: 0 - the repeat is the cap rule's own (call-options.ts), not a retry.
+    const config = { ...baseConfig(llm.baseURL), llmMaxRetries: 0 }
+    const picked = await pickPipelineRoute(reviewer, 'Needs work.', { config })
+    assert.equal(picked.route, 'revise')
+    assert.deepEqual(
+      llm.requests.map((r) => r.max_tokens ?? r.max_completion_tokens),
+      [1000, undefined],
+    )
+    assert.equal(picked.usage.reasoningTokens, 1000, 'the cut attempt is counted')
   } finally {
     await llm.close()
   }

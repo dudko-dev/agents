@@ -576,6 +576,12 @@ export interface AgentUiState {
    * `replan.failed` and `StepView.replanFailed`).
    */
   error?: string
+  /**
+   * The core's code of a run error a host may want to say in its own words: `'no-plan'` (the
+   * planner returned nothing readable) or `'no-answer'` (the model wrote no answer). Absent for
+   * every other error.
+   */
+  errorCode?: 'no-plan' | 'no-answer'
   /** True when the last run was aborted via stop(). */
   stopped: boolean
   /** A chat-style transcript built from every run, for chat UIs. */

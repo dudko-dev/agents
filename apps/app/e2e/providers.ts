@@ -197,31 +197,6 @@ export const mockAnthropic = async (page: Page) => {
   })
 }
 
-/** Cloudflare AI Gateway: `blocked` - the browser gets no answer (as a refused preflight); else the key check passes and the gateway lists nothing. */
-export const mockCloudflare = async (page: Page, mode: 'blocked' | 'ok') => {
-  const seen: string[] = []
-  await page.route('https://gateway.ai.cloudflare.com/**', async (route) => {
-    seen.push(`${route.request().method()} ${new URL(route.request().url()).pathname}`)
-    if (mode === 'blocked') return route.abort('failed')
-    if (route.request().method() === 'OPTIONS')
-      return route.fulfill({
-        status: 204,
-        headers: { ...CORS, 'access-control-allow-headers': '*' },
-      })
-    if (route.request().url().endsWith('/chat/completions'))
-      return route.fulfill(
-        json({
-          id: 'x',
-          choices: [
-            { index: 0, message: { role: 'assistant', content: 'p' }, finish_reason: 'length' },
-          ],
-        }),
-      )
-    return route.fulfill(json({ error: 'not found' }, 404))
-  })
-  return seen
-}
-
 /** Connect Google from the first screen with a (fake) key; ends on the models screen. */
 export const connectGoogle = async (page: Page) => {
   await page.getByRole('button', { name: /^Google AI/ }).click()

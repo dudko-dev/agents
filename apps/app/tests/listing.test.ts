@@ -1,22 +1,14 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
-import { CLOUDFLARE_MODELS } from '../src/providers/cloudflare-models.ts'
 import {
   errorMessageKey,
   errorOfFailedRequest,
   errorOfStatus,
   ProviderError,
 } from '../src/providers/errors.ts'
-import {
-  cloudflareBaseUrl,
-  listModels,
-  parseCloudflareModels,
-  parseGoogleModels,
-  type Fetch,
-} from '../src/providers/listing.ts'
+import { listModels, parseGoogleModels, type Fetch } from '../src/providers/listing.ts'
 import { MAX_LISTING_BYTES } from '../src/providers/http.ts'
-import { isCloudflareAccountId, isCloudflareGatewayId } from '../src/providers/registry.ts'
 
 const fixture = (name: string) =>
   JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8'))
@@ -38,12 +30,6 @@ const fakeFetch = (route: (url: URL, init?: RequestInit) => Response | Promise<R
 const header = (init: RequestInit | undefined, name: string) =>
   new Headers(init?.headers).get(name) ?? undefined
 
-const CF = {
-  accountId: '0123456789abcdef0123456789abcdef',
-  gatewayId: 'my-gw',
-  apiToken: 'cf-token',
-}
-
 describe('parsers', () => {
   test('Google: generateContent models, ids without "models/", windows from the listing', () => {
     const models = parseGoogleModels(fixture('google-models.json'))
@@ -54,23 +40,6 @@ describe('parsers', () => {
     assert.ok(!models.some((m) => m.id === 'aqa'))
     assert.equal(models.find((m) => m.id.startsWith('gemma'))?.tools, false)
   })
-  test("Cloudflare: the gateway's workers-ai models, matched to the built-in list", () => {
-    const models = parseCloudflareModels({
-      data: [
-        { id: 'workers-ai/@cf/zai-org/glm-5.3' },
-        { id: 'openai/gpt-5' },
-        { id: 'workers-ai/@cf/x/new-9b' },
-      ],
-    })
-    assert.deepEqual(
-      models.map((m) => m.id),
-      ['@cf/zai-org/glm-5.3', '@cf/x/new-9b'],
-    )
-    assert.equal(models[0].contextWindow, 1_048_576)
-  })
-})
-
-describe('requests', () => {
   test('Google: the key in x-goog-api-key, pages followed by pageToken', async () => {
     const all = fixture('google-models.json').models
     const { fetch, calls } = fakeFetch((url) =>
@@ -86,7 +55,7 @@ describe('requests', () => {
       'https://generativelanguage.googleapis.com/v1beta/models',
     )
     assert.equal(listing.models.length, parseGoogleModels({ models: all }).length)
-    assert.deepEqual([listing.source, listing.fetchedAt], ['live', 42])
+    assert.equal(listing.fetchedAt, 42)
   })
   test('Google: a cursor that repeats ends the listing', async () => {
     const { fetch, calls } = fakeFetch(() => json({ models: [], nextPageToken: 'same' }))
@@ -130,39 +99,6 @@ describe('requests', () => {
     })
     assert.equal(bad.calls.length, 1, 'no listing after a refused key')
   })
-  test('Cloudflare: one completion of one token through AI Gateway, then the built-in list when the gateway lists nothing', async () => {
-    const { fetch, calls } = fakeFetch((url) =>
-      url.pathname.endsWith('/chat/completions') ? json({ choices: [] }) : json({}, 404),
-    )
-    const listing = await listModels('cloudflare', { ...CF, gatewayToken: 'gw-token' }, fetch)
-    assert.equal(
-      calls[0].url.href,
-      'https://gateway.ai.cloudflare.com/v1/0123456789abcdef0123456789abcdef/my-gw/compat/chat/completions',
-    )
-    assert.equal(calls[0].init?.method, 'POST')
-    assert.equal(header(calls[0].init, 'authorization'), 'Bearer cf-token')
-    assert.equal(header(calls[0].init, 'cf-aig-authorization'), 'Bearer gw-token')
-    const body = JSON.parse(String(calls[0].init?.body))
-    assert.equal(body.max_tokens, 1)
-    assert.match(body.model, /^workers-ai\/@cf\//)
-    assert.equal(listing.source, 'static')
-    assert.deepEqual(listing.models, CLOUDFLARE_MODELS)
-  })
-  test('Cloudflare: no gateway token, no cf-aig-authorization header; the default gateway', async () => {
-    const { fetch, calls } = fakeFetch(() => json({}, 404))
-    await assert.rejects(listModels('cloudflare', { ...CF, gatewayId: '' }, fetch), {
-      code: 'not-found',
-    })
-    assert.equal(header(calls[0].init, 'cf-aig-authorization'), undefined)
-    assert.equal(
-      cloudflareBaseUrl({ ...CF, gatewayId: '' }),
-      'https://gateway.ai.cloudflare.com/v1/0123456789abcdef0123456789abcdef/default/compat',
-    )
-  })
-  test('Cloudflare: a request the browser could not make is said as Cloudflare refusing the browser', async () => {
-    const { fetch } = fakeFetch(() => Promise.reject(new TypeError('Failed to fetch')))
-    await assert.rejects(listModels('cloudflare', CF, fetch), { code: 'cloudflare' })
-  })
   test('statuses and failures become words', async () => {
     for (const [status, code] of [
       [401, 'unauthorized'],
@@ -184,8 +120,8 @@ describe('requests', () => {
     await assert.rejects(listModels('openai', { apiKey: 'k' }, notJson.fetch), {
       code: 'bad-response',
     })
-    assert.equal(errorOfFailedRequest('network', false).code, 'offline')
-    assert.equal(errorOfFailedRequest('cloudflare', true).code, 'cloudflare')
+    assert.equal(errorOfFailedRequest(false).code, 'offline')
+    assert.equal(errorOfFailedRequest(true).code, 'network')
     assert.equal(errorOfStatus(402).code, 'server')
     assert.equal(errorMessageKey('rate-limited'), 'err.rateLimited')
   })
@@ -204,11 +140,6 @@ describe('requests', () => {
       for (const c of calls) assert.ok(!c.url.href.includes('SECRET-KEY'), provider)
     }
   })
-  test('a Cloudflare account ID is 32 hex characters', () => {
-    assert.equal(isCloudflareAccountId(CF.accountId), true)
-    assert.equal(isCloudflareAccountId('0123'), false)
-    assert.equal(isCloudflareAccountId('../../etc/passwd/0123456789abcdef'), false)
-  })
   test('every listing request refuses redirects, whatever fetch it is given', async () => {
     for (const provider of [
       'google',
@@ -224,24 +155,6 @@ describe('requests', () => {
       assert.ok(calls.length > 0)
       for (const c of calls) assert.equal(c.init?.redirect, 'error', provider)
     }
-    const cf = fakeFetch(() => json({}))
-    await listModels('cloudflare', CF, cf.fetch)
-    for (const c of cf.calls) assert.equal(c.init?.redirect, 'error', 'cloudflare')
-  })
-  test('Cloudflare ids are checked where the URL is made, not only in the form', async () => {
-    for (const bad of [
-      { ...CF, accountId: '../../x' },
-      { ...CF, accountId: '0123456789abcdef0123456789abcdef/../y' },
-      { ...CF, gatewayId: 'gw/../../evil' },
-      { ...CF, gatewayId: 'gw?x=1' },
-      { ...CF, gatewayId: 'a'.repeat(65) },
-    ]) {
-      assert.throws(() => cloudflareBaseUrl(bad), { code: 'invalid-credential' })
-      const { fetch, calls } = fakeFetch(() => json({}))
-      await assert.rejects(listModels('cloudflare', bad, fetch), { code: 'invalid-credential' })
-      assert.equal(calls.length, 0, 'nothing was sent')
-    }
-    assert.equal(isCloudflareGatewayId('my-gw_2'), true)
   })
   test('a listing is checked: a model whose name is not a string is left out; a page that is not a listing is refused', () => {
     const models = parseGoogleModels({

@@ -11,7 +11,6 @@ const de: Catalog = {
   'prov.anthropic': 'Claude-Modelle.',
   'prov.openai': 'GPT-Modelle.',
   'prov.openrouter': 'Ein Schlüssel für Modelle vieler Firmen.',
-  'prov.cloudflare': 'Workers-AI-Modelle über Ihr AI Gateway.',
   'prov.deepseek': 'DeepSeek-Modelle.',
   'prov.qwen': 'Qwen-Modelle von Alibaba Cloud.',
   'prov.kimi': 'Kimi-Modelle von Moonshot AI.',
@@ -32,14 +31,6 @@ const de: Catalog = {
   'region.singapore': 'International (Singapur)',
   'region.china': 'China',
   'region.beijing': 'China (Peking)',
-  'cf.accountId': 'Konto-ID',
-  'cf.gatewayId': 'Gateway-ID',
-  'cf.apiToken': 'API-Token',
-  'cf.gatewayToken': 'Gateway-Token (optional)',
-  'cf.gatewayTokenHint': 'Nur für ein Gateway mit aktivierter Authentifizierung.',
-  'cf.note':
-    'Anfragen gehen von dieser Seite direkt an Cloudflare AI Gateway. Das API-Token braucht die Berechtigung für Workers AI. Die Prüfung sendet eine winzige Anfrage.',
-  'cf.badAccount': 'Eine Konto-ID hat 32 Zeichen: Ziffern und die Buchstaben a bis f.',
   'err.unauthorized':
     'Der Anbieter hat den Schlüssel nicht akzeptiert (401). Prüfen Sie, ob er vollständig kopiert wurde.',
   'err.forbidden': 'Der Schlüssel hat dafür keine Berechtigung (403). Prüfen Sie seine Rechte.',
@@ -49,14 +40,12 @@ const de: Catalog = {
     'Der Anbieter hat abgelehnt: Das Guthaben des Kontos ist aufgebraucht ({status}). Laden Sie es beim Anbieter auf und versuchen Sie es erneut.',
   'err.contentFilter':
     'Der Inhaltsfilter des Anbieters hat diese Anfrage abgelehnt ({status}). Formulieren Sie sie anders und versuchen Sie es erneut.',
-  'err.notFound': 'Der Anbieter kennt diese Adresse nicht (404). Prüfen Sie Konto und Gateway.',
+  'err.notFound': 'Der Anbieter kennt diese Adresse nicht (404).',
   'err.server':
     'Der Anbieter hat mit einem Fehler geantwortet ({status}). Versuchen Sie es gleich noch einmal.',
   'err.network':
     'Der Anbieter ist nicht erreichbar. Prüfen Sie die Verbindung; auch eine Browsererweiterung kann die Anfrage blockieren.',
   'err.offline': 'Sie sind offline. Stellen Sie eine Verbindung her und versuchen Sie es erneut.',
-  'err.cloudflare':
-    'Cloudflare hat dem Browser nicht geantwortet. Prüfen Sie Konto-ID und Gateway-ID, ob das Gateway existiert und ob das Token es nutzen darf.',
   'err.noModels':
     'Der Schlüssel funktioniert, aber der Anbieter hat kein Chatmodell, das Werkzeuge aufrufen kann.',
   'err.badResponse': 'Der Anbieter hat anders geantwortet, als die App erwartet hat.',
@@ -71,14 +60,14 @@ const de: Catalog = {
   'tiers.medium': 'Ausgewogen',
   'tiers.mediumHint': 'Erledigt den Großteil der Arbeit.',
   'tiers.cheap': 'Schnell',
+  'tiers.single':
+    'Im Chat ist {model} für alles eingestellt. Diese drei gelten wieder, sobald Sie im Chat „Auto“ wählen.',
   'tiers.cheapHint': 'Einfache Schritte zum niedrigsten Preis.',
   'tiers.auto': 'Automatisch',
   'tiers.window': '{tokens} Token Kontext',
   'tiers.count': { one: '{count} passendes Modell', other: '{count} passende Modelle' },
   'tiers.reused':
     'Dieser Anbieter hat weniger als drei passende Modelle, daher übernimmt ein Modell mehrere Rollen.',
-  'tiers.static':
-    'Cloudflare lässt einen Browser die Modellliste nicht abrufen, daher ist dies die eingebaute Liste der Workers-AI-Modelle, die Werkzeuge aufrufen können.',
   'tiers.updated': 'Liste vom {date}',
   'tiers.refresh': 'Liste aktualisieren',
   'tiers.continue': 'Unterhaltung beginnen',
@@ -102,6 +91,8 @@ const de: Catalog = {
   'chat.try3': 'Hilf mir, eine Einladung höflich abzusagen',
   'chat.settings': 'Einstellungen',
   'chat.provider': 'Anbieter',
+  'chat.auto': 'Auto',
+  'chat.allModels': 'Alle Modelle…',
   'files.add': 'Dateien hinzufügen',
   'files.downloadAll': 'Alle herunterladen (.zip)',
   'files.clear': 'Alle Dateien löschen',
@@ -136,6 +127,7 @@ const de: Catalog = {
   'img.refused': 'Das Bild wurde nicht erstellt. {reason}',
   'set.title': 'Einstellungen',
   'set.back': 'Zurück zum Chat',
+  'set.closeConfirm': 'Ohne Speichern schließen? Ihre Eingaben im Formular gehen verloren.',
   'set.language': 'Sprache',
   'set.languageAuto': 'Automatisch: {language}',
   'set.providers': 'Anbieter',
@@ -158,6 +150,100 @@ const de: Catalog = {
     'Entfernt Ihre Schlüssel, Unterhaltungen, Modelllisten und Einstellungen aus diesem Browser sowie die Offline-Kopie der App. Die Anbieter speichern nichts davon.',
   'set.deleteAllConfirm':
     'Ihre Schlüssel, Unterhaltungen, Modelllisten und Einstellungen von diesem Gerät löschen? Das lässt sich nicht rückgängig machen.',
+  // ── skills and MCP servers ──
+  'set.tabApp': 'App und Daten',
+  'common.cancel': 'Abbrechen',
+  'sk.title': 'Skills',
+  'sk.lead':
+    'Ein Skill ist eine Sammlung von Anweisungen für eine Art von Aufgabe. Der Assistent sieht die Beschreibung jedes Skills und liest den Rest nur, wenn eine Aufgabe ihn braucht.',
+  'sk.dataNote':
+    'Alles in einem Skill ist Text. Die App führt nichts daraus aus: Der Assistent kann die Dateien lesen und führt Code nur in seiner eigenen Sandbox aus, nachdem er Sie gefragt hat. Für einen Skill, den Sie hinzufügen, sind Sie verantwortlich.',
+  'sk.builtin': 'Eingebaut',
+  'sk.yours': 'Ihre Skills',
+  'sk.none': 'Sie haben noch keine Skills hinzugefügt.',
+  'sk.add': 'Skill hinzufügen',
+  'sk.addHint':
+    'Eine Markdown-Datei (.md) oder ein .zip- oder .skill-Archiv mit einem oder mehreren Skill-Ordnern (jeder mit einer SKILL.md).',
+  'sk.use': 'Skill {name} verwenden',
+  'sk.view': 'Ansehen',
+  'sk.delete': 'Löschen',
+  'sk.deleteConfirm': 'Den Skill {name} von diesem Gerät löschen?',
+  'sk.files': 'Dateien: {count}',
+  'sk.skipped': 'Ausgelassen (kein Text): {count}',
+  'sk.reviewTitle': 'Zu Ihren Skills hinzufügen',
+  'sk.name': 'Name',
+  'sk.description': 'Wann er verwendet wird',
+  'sk.save': 'Hinzufügen',
+  'sk.replace': 'Den vorhandenen Skill mit diesem Namen ersetzen',
+  'sk.err.type': 'Wählen Sie eine .md-, .zip- oder .skill-Datei.',
+  'sk.err.archive': 'Diese Datei ist kein ZIP-Archiv oder sie ist beschädigt.',
+  'sk.err.big':
+    'Das Archiv ist zu groß: zu viele Dateien, zu viele Bytes, oder es entpackt sich auf ein Vielfaches seiner Größe.',
+  'sk.err.entry':
+    'Das Archiv enthält einen Eintrag, der nicht verwendet werden kann: einen Pfad außerhalb des Archivs, einen Link oder denselben Namen zweimal.',
+  'sk.err.encrypted':
+    'Das Archiv ist mit einem Passwort geschützt. Entfernen Sie das Passwort und versuchen Sie es erneut.',
+  'sk.err.method':
+    'Das Archiv nutzt eine Kompression, die diese App nicht lesen kann. Speichern Sie es als normales ZIP.',
+  'sk.err.noSkill': 'Im Archiv wurde keine SKILL.md gefunden.',
+  'sk.err.frontmatter':
+    'SKILL.md muss Text sein, der mit einem Namen und einer Beschreibung zwischen ---Zeilen beginnt.',
+  'sk.err.name':
+    'Ein Name besteht aus lateinischen Kleinbuchstaben, Ziffern und einzelnen Bindestrichen, bis zu 64 Zeichen.',
+  'sk.err.description': 'Eine Beschreibung ist nötig, bis zu 1024 Zeichen.',
+  'sk.err.size': 'Der Skill ist zu groß.',
+  'sk.err.builtin': 'Ein eingebauter Skill trägt diesen Namen. Wählen Sie einen anderen.',
+  'sk.err.limit': 'Mehr Skills speichert die App nicht. Löschen Sie zuerst einen.',
+  'mcp.title': 'MCP-Server',
+  'mcp.lead':
+    'Verbinden Sie eigene Tool-Server (Model Context Protocol, über HTTP). Der Assistent kann dann deren Tools aufrufen, und was er sendet, geht an diesen Server. Für einen Server, den Sie hinzufügen, sind Sie verantwortlich.',
+  'mcp.empty': 'Noch keine Server.',
+  'mcp.add': 'Server hinzufügen',
+  'mcp.url': 'Adresse',
+  'mcp.name': 'Name (optional)',
+  'mcp.auth': 'Autorisierung',
+  'mcp.authNone': 'Keine',
+  'mcp.authHeaders': 'Header',
+  'mcp.authOauth': 'Anmelden (OAuth)',
+  'mcp.headerName': 'Header-Name',
+  'mcp.headerValue': 'Wert',
+  'mcp.headerAdd': 'Header hinzufügen',
+  'mcp.headersNote':
+    'Die Werte werden verschlüsselt auf diesem Gerät gespeichert, wie Ihre Schlüssel. Sie werden nur an diesen Server gesendet.',
+  'mcp.oauthNote':
+    'Sie werden zur Anmeldeseite des Servers geleitet und hierher zurückgebracht. Die Anmeldung wird verschlüsselt auf diesem Gerät gespeichert.',
+  'mcp.connecting': 'Verbinde…',
+  'mcp.needsAuth': 'Anmeldung nötig',
+  'mcp.notConnected': 'Nicht verbunden',
+  'mcp.use': 'Server {name} verwenden',
+  'mcp.reconnect': 'Erneut verbinden',
+  'mcp.remove': 'Entfernen',
+  'mcp.removeConfirm': '{name} mit seinen Headern und seiner Anmeldung von diesem Gerät entfernen?',
+  'mcp.signIn': 'Anmelden',
+  'mcp.signOut': 'Abmelden',
+  'mcp.tools': 'Tools: {count}',
+  'mcp.readOnly': 'nur lesend',
+  'mcp.toolsNote': 'Ein Tool, das nicht als „nur lesend“ markiert ist, fragt Sie, bevor es läuft.',
+  'mcp.err.url':
+    'Geben Sie eine Webadresse wie https://example.com/mcp ein, ohne Benutzernamen oder Passwort darin.',
+  'mcp.err.insecure':
+    'Es können nur https://-Adressen verwendet werden (http:// funktioniert nur für localhost).',
+  'mcp.err.duplicate': 'Dieser Server steht schon in der Liste.',
+  'mcp.err.header':
+    'Jeder Header braucht einen Namen und einen Wert in einer Zeile. Manche Namen setzt der Browser, sie können nicht verwendet werden.',
+  'mcp.err.limit': 'Mehr Server speichert die App nicht. Entfernen Sie zuerst einen.',
+  'mcp.err.noAnswer':
+    'Keine Antwort vom Server. Er ist nicht erreichbar oder erlaubt keine Anfragen von {origin} (seine CORS-Einstellungen müssen diese Adresse erlauben).',
+  'mcp.err.corsHeaders':
+    'Einige Anfragen blieben ohne Antwort. Der Server oder sein Anmeldeserver muss {origin} und die Anfrage-Header in seinen CORS-Einstellungen erlauben.',
+  'mcp.err.elsewhere':
+    'Der Server hat die App an eine andere Adresse verwiesen ({host}). Dem wird nicht gefolgt.',
+  'mcp.err.unauthorized':
+    'Der Server hat die Anfrage abgelehnt ({status}). Prüfen Sie die Header oder wählen Sie die Anmeldung.',
+  'mcp.err.status': 'Der Server hat mit einem Fehler geantwortet ({status}).',
+  'mcp.err.timeout': 'Der Server hat nicht rechtzeitig geantwortet.',
+  'mcp.err.failed': 'Verbindung nicht möglich: Das antwortet nicht wie ein MCP-Server.',
+  'mcp.err.oauth': 'Die Anmeldung wurde nicht abgeschlossen. Versuchen Sie es erneut.',
   'pwa.install': 'App installieren',
   'pwa.installShort': 'Installieren',
   'pwa.iosHint': 'Zum Installieren tippen Sie auf „Teilen“ und dann auf „Zum Home-Bildschirm“.',
