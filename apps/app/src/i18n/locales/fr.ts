@@ -171,6 +171,88 @@ const fr: Catalog = {
     'Supprime de ce navigateur vos clés, conversations, listes de modèles et paramètres, ainsi que la copie hors ligne de l’application. Les fournisseurs n’en gardent rien.',
   'set.deleteAllConfirm':
     'Supprimer vos clés, conversations, listes de modèles et paramètres de cet appareil ? Cette action est irréversible.',
+  'set.deleteAllGo': 'Tout supprimer',
+  'bk.backUpFirst': 'Sauvegarder d’abord',
+  'bk.title': 'Sauvegarde',
+  'bk.lead':
+    'Un seul fichier avec vos discussions, réglages, choix de modèles, compétences et serveurs MCP – et, si vous le souhaitez, vos fichiers et vos clés. Gardez-le hors de ce navigateur : dans Fichiers, sur un stockage en ligne ou sur un ordinateur.',
+  'bk.ios':
+    'Sur iPhone et iPad, chaque copie de l’app sur l’écran d’accueil garde ses propres clés, discussions et fichiers : une copie ajoutée à nouveau démarre vide, et supprimer une copie efface ce qu’elle contient. Pour passer à une nouvelle copie, sauvegardez dans l’ancienne et restaurez dans la nouvelle.',
+  'bk.last': 'Dernière sauvegarde : {date}',
+  'bk.never': 'Dernière sauvegarde : jamais',
+  'bk.backUp': 'Sauvegarder',
+  'bk.restore': 'Restaurer une sauvegarde',
+  'bk.start': 'Vous venez d’une autre copie de l’app ? Restaurez sa sauvegarde ici.',
+  'bk.includeFiles': 'Inclure les fichiers',
+  'bk.filesCount': 'Fichiers : {count}, {size}',
+  'bk.passphraseTitle': 'Clés (facultatif)',
+  'bk.passphrase': 'Phrase secrète',
+  'bk.passphraseAgain': 'Phrase secrète, à nouveau',
+  'bk.passphraseHint':
+    'Au moins {min} caractères. Quelques mots sans lien entre eux se retiennent facilement et se devinent difficilement.',
+  'bk.strength.weak': 'Robustesse : faible',
+  'bk.strength.fair': 'Robustesse : moyenne',
+  'bk.strength.strong': 'Robustesse : élevée',
+  'bk.noKeys':
+    'Sans phrase secrète, les clés ne sont pas dans cette sauvegarde – vous les saisirez à nouveau après la restauration.',
+  'bk.withKeys':
+    'Vos clés et les valeurs des en-têtes MCP entrent dans la sauvegarde, chiffrées avec cette phrase secrète. Sans elle, personne ne peut les lire, pas même cette app. Gardez la phrase secrète à part du fichier.',
+  'bk.oauthNote':
+    'Les connexions aux serveurs MCP ne sont jamais dans une sauvegarde : après la restauration, reconnectez-vous.',
+  'bk.download': 'Télécharger la sauvegarde',
+  'bk.saved': 'Enregistrée sous {name}. Gardez-la hors de ce navigateur.',
+  'bk.err.short': 'La phrase secrète fait moins de {min} caractères.',
+  'bk.err.mismatch': 'Les deux phrases secrètes ne sont pas identiques.',
+  'bk.err.files':
+    'Vos fichiers dépassent {mb} Mo au total : c’est trop pour une sauvegarde. Décochez « Inclure les fichiers » ou supprimez d’abord quelques fichiers.',
+  'bk.err.failed': 'La sauvegarde n’a pas pu être créée. Rien n’a été enregistré.',
+  'bk.restoreLead':
+    'Choisissez un fichier de sauvegarde créé par cette app. Rien n’est écrit avant que vous ayez vu ce qu’il contient.',
+  'bk.choose': 'Choisir le fichier de sauvegarde',
+  'bk.made': 'Créée le {date}.',
+  'bk.part.chats': 'Discussions : {count}',
+  'bk.part.settings': 'Réglages (les vôtres sont remplacés)',
+  'bk.part.models': 'Choix de modèles : {count}',
+  'bk.part.skills': 'Compétences : {count}',
+  'bk.part.mcp': 'Serveurs MCP : {count}',
+  'bk.part.bad': 'Cette partie n’a pas passé les vérifications et est laissée de côté.',
+  'bk.replaceSkills': 'Remplacer mes compétences du même nom : {names}',
+  'bk.merge':
+    'Les discussions et les fichiers s’ajoutent aux vôtres, rien des vôtres n’est écrasé. Une discussion présente des deux côtés reste dans sa version la plus récente.',
+  'bk.keysInside': 'Les clés sont dans cette sauvegarde, protégées par une phrase secrète.',
+  'bk.keysOutside': 'Les clés ne sont pas dans cette sauvegarde – vous les saisirez à nouveau.',
+  'bk.keysPassphrase': 'Phrase secrète de la sauvegarde',
+  'bk.restoreNow': 'Restaurer',
+  'bk.restoreNoKeys': 'Restaurer sans les clés',
+  'bk.err.notBackup': 'Ce fichier n’est pas une sauvegarde de cette app.',
+  'bk.err.damaged':
+    'Cette sauvegarde est endommagée ou a été modifiée : elle ne peut pas être lue. Rien n’a été restauré.',
+  'bk.err.tooLarge': 'Ce fichier est plus gros que ne peut l’être une sauvegarde de cette app.',
+  'bk.err.newer':
+    'Cette sauvegarde a été créée par une version plus récente de l’app. Rechargez l’app pour la mettre à jour, puis réessayez.',
+  'bk.err.needPassphrase':
+    'Saisissez la phrase secrète de la sauvegarde, ou restaurez sans les clés.',
+  'bk.err.passphrase':
+    'Cette phrase secrète n’ouvre pas les clés de cette sauvegarde. Rien n’a été restauré.',
+  'bk.err.write':
+    'cette partie n’a pas pu être écrite (le stockage est-il plein ?) et rien n’en a été gardé.',
+  'bk.done': 'Restauration terminée. Redémarrez l’app pour tout voir.',
+  'bk.res.chats':
+    'Discussions : ajoutées {added}, mises à jour {updated}, laissées telles quelles {kept}.',
+  'bk.res.files':
+    'Fichiers : ajoutés {added} (dont {renamed} à côté d’un fichier du même nom), déjà présents {same}.',
+  'bk.res.skills':
+    'Compétences : ajoutées {added}, remplacées {replaced}, les vôtres gardées {kept}.',
+  'bk.res.mcp': 'Serveurs MCP : ajoutés {added}, déjà présents {kept}.',
+  'bk.res.models': 'Choix de modèles : restaurés.',
+  'bk.res.settings': 'Réglages : restaurés.',
+  'bk.res.keys': 'Clés : restaurées {added}, gardées {kept} (cet appareil a les siennes).',
+  'bk.res.noKeys':
+    'Aucune clé n’a été restaurée : saisissez-les à nouveau dans Réglages, Fournisseurs.',
+  'bk.res.signIn': 'Serveurs MCP avec connexion : reconnectez-vous dans Réglages, Serveurs MCP.',
+  'bk.res.noHeaders':
+    'Les serveurs MCP dont les valeurs d’en-tête n’étaient pas dans la sauvegarde ne peuvent pas se connecter : supprimez-les et ajoutez-les à nouveau avec leurs valeurs.',
+  'bk.restart': 'Redémarrer l’app',
   // ── skills and MCP servers ──
   'set.tabApp': 'Application et données',
   'common.cancel': 'Annuler',

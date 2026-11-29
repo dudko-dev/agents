@@ -35,6 +35,10 @@ import { useOnline } from './ui/use-online.ts'
 
 /** The chat and all it needs (core, AI SDK, zod, the React package's chat): a chunk of its own. */
 const ChatRoute = lazy(() => import('./ui/ChatRoute.tsx'))
+/** A new copy of the app starts here: "Restore from a backup" (the backup chunk, on demand). */
+const RestoreStart = lazy(() =>
+  import('./ui/settings/BackupSection.tsx').then((m) => ({ default: m.RestoreStart })),
+)
 
 const Splash = () => (
   <div className="splash" aria-busy="true">
@@ -401,6 +405,9 @@ export const App = ({
         onPick={(provider) => open({ name: 'connect', provider })}
       />
       <p className="muted small">{t('onb.more')}</p>
+      <Suspense fallback={null}>
+        <RestoreStart />
+      </Suspense>
     </Page>
   )
 }

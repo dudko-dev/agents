@@ -345,8 +345,12 @@ test('Delete everything on this device clears the servers, their headers and sig
     ).toBe(true)
 
   await page.getByRole('tab', { name: 'App and data' }).click()
-  page.once('dialog', (d) => void d.accept())
   await page.getByRole('button', { name: 'Delete everything on this device' }).click()
+  // The confirmation offers a backup first; this test deletes.
+  await page
+    .getByTestId('delete-dialog')
+    .getByRole('button', { name: 'Delete everything', exact: true })
+    .click()
   await expect(page.getByRole('heading', { name: 'Your assistant, in this browser' })).toBeVisible()
   const left = (await findAtRest(page, SECRET)).rows
   for (const part of [

@@ -291,14 +291,17 @@ export interface UnzipOptions {
 }
 
 /**
- * The files of an archive, unpacked. The bounds hold on what is really unpacked: each chunk is
- * counted as it arrives against the file's cap, the total and the ratio to its packed size, and
- * the unpacking stops at the first byte over.
+ * The files of an archive, unpacked ONE AT A TIME: a file is handed over once it passed every
+ * check (its size, its CRC-32), and the next is not read before the caller asks for it - so what
+ * is held is the archive and one file, not every file at once (a backup of the whole workspace).
+ * The bounds hold on what is really unpacked: each chunk is counted as it arrives against the
+ * file's cap, the total and the ratio to its packed size, and the unpacking stops at the first
+ * byte over. The directory and the packed ranges are checked before the first file is unpacked.
  */
-export const readZip = async (
+export async function* unzipEach(
   archive: Uint8Array,
   options: UnzipOptions = {},
-): Promise<UnzippedFile[]> => {
+): AsyncGenerator<UnzippedFile> {
   const limits = options.limits ?? UNZIP_LIMITS
   const inflate = options.inflate ?? inflateRaw
   const entries = listZip(archive, limits).filter((e) => !e.directory)
@@ -310,7 +313,6 @@ export const readZip = async (
     if (ranges[i].from < ranges[i - 1].end)
       throw new UnzipError('corrupt', `"${ranges[i].name}" overlaps another file`, ranges[i].name)
 
-  const out: UnzippedFile[] = []
   let total = 0
   for (const entry of entries) {
     if (options.accept && !options.accept(entry.name)) continue
@@ -345,7 +347,16 @@ export const readZip = async (
     }
     if (crc32(bytes) !== entry.crc)
       throw new UnzipError('corrupt', `"${entry.name}" does not match its checksum`, entry.name)
-    out.push({ name: entry.name, bytes })
+    yield { name: entry.name, bytes }
   }
+}
+
+/** The files of an archive, unpacked, all of them (`unzipEach`, collected). */
+export const readZip = async (
+  archive: Uint8Array,
+  options: UnzipOptions = {},
+): Promise<UnzippedFile[]> => {
+  const out: UnzippedFile[] = []
+  for await (const file of unzipEach(archive, options)) out.push(file)
   return out
 }

@@ -11,6 +11,7 @@ import { PROVIDERS, PROVIDER_ORDER } from '../providers/registry.ts'
 import type { ProviderId } from '../providers/types.ts'
 import type { useInstall } from '../pwa/use-install.ts'
 import { PICTURE_CHOICES, type PictureChoice } from '../state/settings.ts'
+import { Dialog } from './Dialog.tsx'
 import { InstallSection } from './Install.tsx'
 import { ErrorText } from './KeyForm.tsx'
 import { LanguageSelect } from './LanguageSelect.tsx'
@@ -20,6 +21,8 @@ import { TIER_TEXT, fallbackText } from './TiersScreen.tsx'
 /** Skills and MCP servers bring the core's parser and the MCP connector: chunks of their own. */
 const SkillsSection = lazy(() => import('./settings/SkillsSection.tsx'))
 const McpSection = lazy(() => import('./settings/McpSection.tsx'))
+/** Backup and restore bring zod, the ZIP reader and the stores' readers: a chunk of their own. */
+const BackupSection = lazy(() => import('./settings/BackupSection.tsx'))
 
 export const SETTINGS_TABS = ['providers', 'models', 'images', 'skills', 'mcp', 'app'] as const
 export type SettingsTab = (typeof SETTINGS_TABS)[number]
@@ -330,23 +333,63 @@ const ImagesSection = ({
   )
 }
 
-/** "Delete everything on this device", after a confirmation. */
-const DeleteEverything = ({ onDelete }: { onDelete: () => Promise<void> }) => {
+/**
+ * "Delete everything on this device", after a confirmation that offers a backup first (a new
+ * copy of the app, or this one after the deletion, can be given everything back from it).
+ */
+const DeleteEverything = ({
+  onDelete,
+  onBackUpFirst,
+}: {
+  onDelete: () => Promise<void>
+  onBackUpFirst: () => void
+}) => {
   const { t } = useI18n()
+  const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
   return (
-    <button
-      type="button"
-      className="btn btn--danger"
-      disabled={busy}
-      onClick={() => {
-        if (!window.confirm(t('set.deleteAllConfirm'))) return
-        setBusy(true)
-        void onDelete().finally(() => setBusy(false))
-      }}
-    >
-      {t('set.deleteAll')}
-    </button>
+    <>
+      <button type="button" className="btn btn--danger" onClick={() => setAsking(true)}>
+        {t('set.deleteAll')}
+      </button>
+      {asking && (
+        <Dialog
+          title={t('set.deleteAll')}
+          onClose={() => setAsking(false)}
+          busy={busy}
+          testId="delete-dialog"
+        >
+          <p>{t('set.deleteAllConfirm')}</p>
+          <div className="prow__actions dialog__actions">
+            <button
+              type="button"
+              className="btn btn--primary"
+              disabled={busy}
+              onClick={() => {
+                setAsking(false)
+                onBackUpFirst()
+              }}
+            >
+              {t('bk.backUpFirst')}
+            </button>
+            <button
+              type="button"
+              className="btn btn--danger"
+              disabled={busy}
+              onClick={() => {
+                setBusy(true)
+                void onDelete().finally(() => setBusy(false))
+              }}
+            >
+              {t('set.deleteAllGo')}
+            </button>
+            <button type="button" className="btn" disabled={busy} onClick={() => setAsking(false)}>
+              {t('common.cancel')}
+            </button>
+          </div>
+        </Dialog>
+      )}
+    </>
   )
 }
 
@@ -400,6 +443,7 @@ export const SettingsScreen = ({
   onDeleteEverything: () => Promise<void>
 }) => {
   const { t } = useI18n()
+  const [backingUp, setBackingUp] = useState(false)
   return (
     <div className="settings">
       <div className="tabs" role="tablist" aria-label={t('set.title')}>
@@ -505,6 +549,9 @@ export const SettingsScreen = ({
                 <InstallSection install={install} />
               </section>
             )}
+            <Suspense fallback={<p className="muted">…</p>}>
+              <BackupSection open={backingUp} onOpen={setBackingUp} iosNote={!install.ios} />
+            </Suspense>
             <section className="settings__section" aria-labelledby="set-data">
               <h2 id="set-data" className="section-title">
                 {t('set.data')}
@@ -512,7 +559,10 @@ export const SettingsScreen = ({
               <p className="muted">{t('set.dataText')}</p>
               <p className="muted">{t('set.dataFiles')}</p>
               <p className="muted small">{t('set.deleteAllText')}</p>
-              <DeleteEverything onDelete={onDeleteEverything} />
+              <DeleteEverything
+                onDelete={onDeleteEverything}
+                onBackUpFirst={() => setBackingUp(true)}
+              />
             </section>
           </>
         )}

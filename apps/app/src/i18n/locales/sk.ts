@@ -166,6 +166,84 @@ const sk: Catalog = {
     'Odstráni z tohto prehliadača vaše kľúče, konverzácie, zoznamy modelov a nastavenia aj offline kópiu aplikácie. Poskytovatelia z toho nič neuchovávajú.',
   'set.deleteAllConfirm':
     'Vymazať vaše kľúče, konverzácie, zoznamy modelov a nastavenia z tohto zariadenia? Nedá sa to vrátiť.',
+  'set.deleteAllGo': 'Vymazať všetko',
+  'bk.backUpFirst': 'Najprv zálohovať',
+  'bk.title': 'Záloha',
+  'bk.lead':
+    'Jeden súbor s vašimi chatmi, nastaveniami, zvolenými modelmi, zručnosťami a servermi MCP – a ak chcete, aj so súbormi a kľúčmi. Uchovávajte ho mimo tohto prehliadača: v Súboroch, v cloude alebo v počítači.',
+  'bk.ios':
+    'Na iPhone a iPade má každá kópia aplikácie na ploche vlastné kľúče, chaty a súbory: znova pridaná kópia začína prázdna a odstránením kópie sa vymaže všetko, čo obsahuje. Ak chcete prejsť na novú kópiu, zálohujte v starej a obnovte v novej.',
+  'bk.last': 'Posledná záloha: {date}',
+  'bk.never': 'Posledná záloha: zatiaľ žiadna',
+  'bk.backUp': 'Zálohovať',
+  'bk.restore': 'Obnoviť zo zálohy',
+  'bk.start': 'Prechádzate z inej kópie aplikácie? Obnovte tu jej zálohu.',
+  'bk.includeFiles': 'Zahrnúť súbory',
+  'bk.filesCount': 'Súbory: {count}, {size}',
+  'bk.passphraseTitle': 'Kľúče (nepovinné)',
+  'bk.passphrase': 'Heslová fráza',
+  'bk.passphraseAgain': 'Heslová fráza znova',
+  'bk.passphraseHint':
+    'Aspoň {min} znakov. Niekoľko nesúvisiacich slov sa ľahko pamätá a ťažko uhádne.',
+  'bk.strength.weak': 'Sila: slabá',
+  'bk.strength.fair': 'Sila: stredná',
+  'bk.strength.strong': 'Sila: silná',
+  'bk.noKeys': 'Bez heslovej frázy nie sú kľúče v tejto zálohe – po obnovení ich zadáte znova.',
+  'bk.withKeys':
+    'Vaše kľúče a hodnoty hlavičiek MCP pôjdu do zálohy, zašifrované touto heslovou frázou. Bez nej ich nikto neprečíta, ani táto aplikácia. Heslovú frázu uchovávajte oddelene od súboru.',
+  'bk.oauthNote':
+    'Prihlásenia do serverov MCP nie sú nikdy v zálohe: po obnovení sa prihláste znova.',
+  'bk.download': 'Stiahnuť zálohu',
+  'bk.saved': 'Uložené ako {name}. Uchovávajte ju mimo tohto prehliadača.',
+  'bk.err.short': 'Heslová fráza je kratšia ako {min} znakov.',
+  'bk.err.mismatch': 'Obe heslové frázy nie sú rovnaké.',
+  'bk.err.files':
+    'Vaše súbory majú spolu viac ako {mb} MB: na jednu zálohu je to priveľa. Zrušte označenie „Zahrnúť súbory“ alebo najprv niektoré súbory vymažte.',
+  'bk.err.failed': 'Zálohu sa nepodarilo vytvoriť. Nič sa neuložilo.',
+  'bk.restoreLead':
+    'Vyberte súbor zálohy z tejto aplikácie. Nič sa nezapíše, kým neuvidíte, čo obsahuje.',
+  'bk.choose': 'Vybrať súbor zálohy',
+  'bk.made': 'Vytvorené {date}.',
+  'bk.part.chats': 'Chaty: {count}',
+  'bk.part.settings': 'Nastavenia (vaše budú nahradené)',
+  'bk.part.models': 'Zvolené modely: {count}',
+  'bk.part.skills': 'Zručnosti: {count}',
+  'bk.part.mcp': 'Servery MCP: {count}',
+  'bk.part.bad': 'Táto časť neprešla kontrolou a vynecháva sa.',
+  'bk.replaceSkills': 'Nahradiť moje zručnosti s rovnakým názvom: {names}',
+  'bk.merge':
+    'Chaty a súbory sa pridajú vedľa vašich a nič vaše sa neprepíše. Chat, ktorý je na oboch miestach, zostane v novšej verzii.',
+  'bk.keysInside': 'Kľúče sú v tejto zálohe, chránené heslovou frázou.',
+  'bk.keysOutside': 'Kľúče v tejto zálohe nie sú – zadáte ich znova.',
+  'bk.keysPassphrase': 'Heslová fráza zálohy',
+  'bk.restoreNow': 'Obnoviť',
+  'bk.restoreNoKeys': 'Obnoviť bez kľúčov',
+  'bk.err.notBackup': 'Tento súbor nie je zálohou tejto aplikácie.',
+  'bk.err.damaged':
+    'Táto záloha je poškodená alebo bola zmenená a nedá sa prečítať. Nič sa neobnovilo.',
+  'bk.err.tooLarge': 'Tento súbor je väčší, než môže byť záloha tejto aplikácie.',
+  'bk.err.newer':
+    'Túto zálohu vytvorila novšia verzia aplikácie. Načítajte aplikáciu znova, aby sa aktualizovala, a skúste to znova.',
+  'bk.err.needPassphrase': 'Zadajte heslovú frázu zálohy alebo obnovte bez kľúčov.',
+  'bk.err.passphrase': 'Táto heslová fráza neotvorí kľúče tejto zálohy. Nič sa neobnovilo.',
+  'bk.err.write':
+    'túto časť sa nepodarilo zapísať (nie je úložisko plné?) a nič z nej sa nezachovalo.',
+  'bk.done': 'Obnovené. Spustite aplikáciu znova, aby ste videli všetko.',
+  'bk.res.chats':
+    'Chaty: pridané – {added}, aktualizované – {updated}, ponechané bez zmeny – {kept}.',
+  'bk.res.files':
+    'Súbory: pridané – {added} (z toho vedľa súboru s rovnakým názvom – {renamed}), už tu boli – {same}.',
+  'bk.res.skills':
+    'Zručnosti: pridané – {added}, nahradené – {replaced}, vašich ponechaných – {kept}.',
+  'bk.res.mcp': 'Servery MCP: pridané – {added}, už tu boli – {kept}.',
+  'bk.res.models': 'Zvolené modely: obnovené.',
+  'bk.res.settings': 'Nastavenia: obnovené.',
+  'bk.res.keys': 'Kľúče: obnovené – {added}, ponechané – {kept} (toto zariadenie má vlastné).',
+  'bk.res.noKeys': 'Neobnovili sa žiadne kľúče: zadajte ich znova v Nastavenia, Poskytovatelia.',
+  'bk.res.signIn': 'Servery MCP s prihlásením: prihláste sa znova v Nastavenia, Servery MCP.',
+  'bk.res.noHeaders':
+    'Servery MCP, ktorých hodnoty hlavičiek neboli v zálohe, sa nemôžu pripojiť: odstráňte ich a pridajte znova aj s hodnotami.',
+  'bk.restart': 'Spustiť aplikáciu znova',
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplikácia a údaje',
   'common.cancel': 'Zrušiť',

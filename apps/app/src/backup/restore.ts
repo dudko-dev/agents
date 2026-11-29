@@ -1,0 +1,306 @@
+import type { McpServerRecord } from '../mcp/servers.ts'
+import { MCP_LIMITS, serverNameOf } from '../mcp/servers.ts'
+import type { Credential, ProviderId } from '../providers/types.ts'
+import type { AppSettings } from '../state/settings.ts'
+import type { BackupSkill, ModelChoices } from './format.ts'
+import { backupFiles, type BackupChat, type CheckedKeys, type OpenedBackup } from './read.ts'
+
+/**
+ * Writing a checked backup (`read.ts`) into the app's stores, after the person said so. Each part
+ * is all or nothing: it was checked whole before anything is written, and a write that fails half
+ * way (the browser's storage is full) undoes what that part wrote - the part is then `failed`,
+ * and the others go on. Nothing of the person's is lost to a restore:
+ *
+ * - chats are merged by id: of two with one id, the one updated later stays;
+ * - a file never replaces one: a name that is taken gets a free one beside it (`place`), and a
+ *   file with the very same bytes is not written twice;
+ * - a skill of a name the person has is replaced only when they said so;
+ * - an MCP server already in the list (its address) stays as it is;
+ * - a provider connected here keeps its own key;
+ * - the settings and the model choices are the backup's (the dialog says so first).
+ *
+ * The keys go into the core's vault through the same call the key form's does (`save`).
+ */
+export interface StoredMemory {
+  role: 'system' | 'user' | 'assistant'
+  content: string
+  ts?: number
+}
+
+export interface RestoreTarget {
+  chats: {
+    /** One read-and-write: `merge` gets the stored record and returns what to keep. */
+    putMerged: (
+      id: string,
+      merge: (stored: BackupChat | undefined) => BackupChat,
+    ) => Promise<BackupChat>
+    put: (record: BackupChat) => Promise<void>
+    delete: (id: string) => Promise<void>
+  }
+  /** The agent's memory of a chat (the core's `ContextStore`, by the chat's id). */
+  memory: {
+    load: (id: string) => Promise<StoredMemory[]>
+    replace: (id: string, messages: StoredMemory[]) => Promise<void>
+    clear: (id: string) => Promise<void>
+  }
+  settings: { read: () => AppSettings; write: (settings: AppSettings) => void }
+  models: {
+    get: (provider: ProviderId) => Promise<unknown>
+    put: (choices: ModelChoices) => Promise<void>
+    /** Put back what `get` gave (undefined: nothing was there). */
+    reset: (provider: ProviderId, before: unknown) => Promise<void>
+  }
+  skills: {
+    list: () => Promise<BackupSkill[]>
+    /** Returns why not (nothing written then). */
+    save: (skill: BackupSkill, replace: boolean) => Promise<string | undefined>
+    remove: (name: string) => Promise<void>
+  }
+  mcp: {
+    read: () => McpServerRecord[]
+    write: (records: McpServerRecord[]) => void
+    setHeaders: (id: string, headers: Record<string, string>) => Promise<void>
+    deleteHeaders: (id: string) => Promise<void>
+    newId: () => string
+  }
+  files: {
+    /**
+     * A new file: never over another (`Workspace.place`). Where it is, and whether it was
+     * written (not: a file with these very bytes was there already).
+     */
+    place: (
+      path: string,
+      content: string | Uint8Array,
+      mimeType: string,
+    ) => Promise<{ path: string; written: boolean }>
+    delete: (path: string) => Promise<void>
+  }
+  credentials: {
+    connected: () => Promise<ProviderId[]>
+    save: (provider: ProviderId, credential: Credential) => Promise<void>
+    remove: (provider: ProviderId) => Promise<void>
+  }
+  /** The page gets a turn between two files. */
+  pause?: () => Promise<void>
+}
+
+export interface RestoreChoice {
+  chats: boolean
+  settings: boolean
+  models: boolean
+  skills: boolean
+  mcp: boolean
+  files: boolean
+  /** A skill of a name the person has is replaced (else theirs is kept). */
+  replaceSkills: boolean
+  /** The keys the passphrase opened (`checkKeys`); absent: no key is restored. */
+  keys?: CheckedKeys
+}
+
+export type Outcome<T> = { ok: true; counts: T } | { ok: false }
+
+export interface RestoreResult {
+  chats?: Outcome<{ added: number; updated: number; kept: number }>
+  files?: Outcome<{ added: number; renamed: number; same: number }>
+  skills?: Outcome<{ added: number; replaced: number; kept: number }>
+  mcp?: Outcome<{ added: number; kept: number; signIn: number; noHeaders: number }>
+  models?: Outcome<{ restored: number }>
+  settings?: Outcome<{ restored: number }>
+  keys?: Outcome<{ added: number; kept: number }>
+}
+
+/** What the model remembers of a restored chat: exactly the transcript the person can read. */
+export const memoryOf = (record: BackupChat): StoredMemory[] => {
+  const messages = Array.isArray(record.messages) ? record.messages : []
+  return messages.flatMap((m) => {
+    const { role, content, error } = (m ?? {}) as {
+      role?: unknown
+      content?: unknown
+      error?: unknown
+    }
+    if ((role !== 'user' && role !== 'assistant') || typeof content !== 'string') return []
+    if (!content.trim() || error === true) return []
+    return [{ role, content }]
+  })
+}
+
+/** Run `part`; on a throw, `undo` what it did, and the part is `failed`. */
+const allOrNothing = async <T>(
+  part: (undo: (step: () => Promise<void>) => void) => Promise<T>,
+): Promise<Outcome<T>> => {
+  const undos: (() => Promise<void>)[] = []
+  try {
+    return { ok: true, counts: await part((step) => undos.push(step)) }
+  } catch {
+    for (const step of undos.reverse()) await step().catch(() => {})
+    return { ok: false }
+  }
+}
+
+const restoreChats = (chats: BackupChat[], target: RestoreTarget) =>
+  allOrNothing(async (undo) => {
+    const counts = { added: 0, updated: 0, kept: 0 }
+    for (const chat of chats) {
+      let before: BackupChat | undefined
+      const written = await target.chats.putMerged(chat.id, (stored) => {
+        before = stored
+        return stored && stored.updatedAt >= chat.updatedAt ? stored : chat
+      })
+      if (written !== chat) {
+        counts.kept += 1
+        continue
+      }
+      const memory = await target.memory.load(chat.id)
+      const previous = before
+      undo(async () => {
+        if (previous) await target.chats.put(previous)
+        else await target.chats.delete(chat.id)
+        if (memory.length) await target.memory.replace(chat.id, memory)
+        else await target.memory.clear(chat.id)
+      })
+      await target.memory.replace(chat.id, memoryOf(chat))
+      if (previous) counts.updated += 1
+      else counts.added += 1
+    }
+    return counts
+  })
+
+const decodeText = (bytes: Uint8Array): string =>
+  new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+
+const restoreFiles = (opened: OpenedBackup, target: RestoreTarget) =>
+  allOrNothing(async (undo) => {
+    const counts = { added: 0, renamed: 0, same: 0 }
+    for await (const { info, bytes } of backupFiles(opened)) {
+      const content = info.text ? decodeText(bytes) : bytes
+      const placed = await target.files.place(info.path, content, info.mimeType)
+      if (!placed.written) counts.same += 1
+      else {
+        undo(() => target.files.delete(placed.path))
+        counts.added += 1
+        if (placed.path !== info.path) counts.renamed += 1
+      }
+      if (target.pause) await target.pause()
+    }
+    return counts
+  })
+
+const restoreSkills = (skills: BackupSkill[], replace: boolean, target: RestoreTarget) =>
+  allOrNothing(async (undo) => {
+    const counts = { added: 0, replaced: 0, kept: 0 }
+    const before = await target.skills.list()
+    for (const skill of skills) {
+      const own = before.find((s) => s.name === skill.name)
+      if (own && !replace) {
+        counts.kept += 1
+        continue
+      }
+      const problem = await target.skills.save(skill, Boolean(own))
+      if (problem) throw new Error(problem)
+      undo(async () => {
+        if (own) await target.skills.save(own, true)
+        else await target.skills.remove(skill.name)
+      })
+      if (own) counts.replaced += 1
+      else counts.added += 1
+    }
+    return counts
+  })
+
+const restoreMcp = (
+  servers: McpServerRecord[],
+  keys: CheckedKeys | undefined,
+  target: RestoreTarget,
+) =>
+  allOrNothing(async (undo) => {
+    const counts = { added: 0, kept: 0, signIn: 0, noHeaders: 0 }
+    const list = target.mcp.read()
+    const next = [...list]
+    for (const server of servers) {
+      if (next.some((r) => r.url === server.url)) {
+        counts.kept += 1
+        continue
+      }
+      const id = next.some((r) => r.id === server.id) ? target.mcp.newId() : server.id
+      const record: McpServerRecord = {
+        ...server,
+        id,
+        name: serverNameOf(
+          server.name,
+          server.url,
+          next.map((r) => r.name),
+        ),
+      }
+      next.push(record)
+      counts.added += 1
+      if (record.auth === 'oauth') counts.signIn += 1
+      if (record.auth === 'headers') {
+        const headers = keys?.mcpHeaders[server.id]
+        if (headers) {
+          undo(() => target.mcp.deleteHeaders(id))
+          await target.mcp.setHeaders(id, headers)
+        } else counts.noHeaders += 1
+      }
+    }
+    if (next.length > MCP_LIMITS.maxServers) throw new Error('too many servers')
+    if (counts.added > 0) {
+      undo(async () => target.mcp.write(list))
+      target.mcp.write(next)
+    }
+    return counts
+  })
+
+const restoreModels = (models: ModelChoices[], target: RestoreTarget) =>
+  allOrNothing(async (undo) => {
+    for (const choices of models) {
+      const before = await target.models.get(choices.provider)
+      undo(() => target.models.reset(choices.provider, before))
+      await target.models.put(choices)
+    }
+    return { restored: models.length }
+  })
+
+const restoreKeys = (keys: CheckedKeys, target: RestoreTarget) =>
+  allOrNothing(async (undo) => {
+    const counts = { added: 0, kept: 0 }
+    const here = await target.credentials.connected()
+    for (const [id, credential] of Object.entries(keys.providers) as [ProviderId, Credential][]) {
+      if (here.includes(id)) {
+        counts.kept += 1
+        continue
+      }
+      undo(() => target.credentials.remove(id))
+      await target.credentials.save(id, credential)
+      counts.added += 1
+    }
+    return counts
+  })
+
+/** Write what the person chose of a checked backup. Parts that were not chosen are untouched. */
+export const restoreBackup = async (
+  opened: OpenedBackup,
+  choice: RestoreChoice,
+  target: RestoreTarget,
+): Promise<RestoreResult> => {
+  const result: RestoreResult = {}
+  if (choice.files && opened.files?.ok) result.files = await restoreFiles(opened, target)
+  if (choice.chats && opened.chats?.ok)
+    result.chats = await restoreChats(opened.chats.value, target)
+  if (choice.skills && opened.skills?.ok)
+    result.skills = await restoreSkills(opened.skills.value, choice.replaceSkills, target)
+  if (choice.mcp && opened.mcp?.ok)
+    result.mcp = await restoreMcp(opened.mcp.value, choice.keys, target)
+  if (choice.models && opened.models?.ok)
+    result.models = await restoreModels(opened.models.value, target)
+  if (choice.settings && opened.settings?.ok) {
+    const settings = opened.settings.value
+    result.settings = await allOrNothing(async (undo) => {
+      const before = target.settings.read()
+      undo(async () => target.settings.write(before))
+      target.settings.write(settings)
+      return { restored: 1 }
+    })
+  }
+  if (choice.keys) result.keys = await restoreKeys(choice.keys, target)
+  return result
+}

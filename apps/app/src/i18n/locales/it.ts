@@ -165,6 +165,85 @@ const it: Catalog = {
     'Rimuove da questo browser le tue chiavi, chat, elenchi di modelli e impostazioni, e la copia offline dell’app. I fornitori non ne conservano nulla.',
   'set.deleteAllConfirm':
     'Eliminare chiavi, chat, elenchi di modelli e impostazioni da questo dispositivo? Non si può annullare.',
+  'set.deleteAllGo': 'Elimina tutto',
+  'bk.backUpFirst': 'Prima fai un backup',
+  'bk.title': 'Backup',
+  'bk.lead':
+    'Un solo file con le tue chat, impostazioni, modelli scelti, skill e server MCP – e, se vuoi, i tuoi file e le tue chiavi. Conservalo fuori da questo browser: in File, su un cloud o su un computer.',
+  'bk.ios':
+    'Su iPhone e iPad ogni copia dell’app nella schermata Home ha chiavi, chat e file suoi: una copia aggiunta di nuovo parte vuota, e rimuovere una copia cancella ciò che contiene. Per passare a una copia nuova, fai un backup in quella vecchia e ripristinalo in quella nuova.',
+  'bk.last': 'Ultimo backup: {date}',
+  'bk.never': 'Ultimo backup: mai',
+  'bk.backUp': 'Fai un backup',
+  'bk.restore': 'Ripristina da un backup',
+  'bk.start': 'Arrivi da un’altra copia dell’app? Ripristina qui il suo backup.',
+  'bk.includeFiles': 'Includi i file',
+  'bk.filesCount': 'File: {count}, {size}',
+  'bk.passphraseTitle': 'Chiavi (facoltativo)',
+  'bk.passphrase': 'Passphrase',
+  'bk.passphraseAgain': 'Ripeti la passphrase',
+  'bk.passphraseHint':
+    'Almeno {min} caratteri. Alcune parole senza legame tra loro sono facili da ricordare e difficili da indovinare.',
+  'bk.strength.weak': 'Robustezza: bassa',
+  'bk.strength.fair': 'Robustezza: media',
+  'bk.strength.strong': 'Robustezza: alta',
+  'bk.noKeys':
+    'Senza passphrase le chiavi non sono in questo backup – dopo il ripristino le inserirai di nuovo.',
+  'bk.withKeys':
+    'Le tue chiavi e i valori delle intestazioni MCP entrano nel backup, cifrati con questa passphrase. Senza di essa nessuno può leggerli, nemmeno questa app. Conserva la passphrase separata dal file.',
+  'bk.oauthNote':
+    'Gli accessi ai server MCP non sono mai in un backup: dopo il ripristino, accedi di nuovo.',
+  'bk.download': 'Scarica il backup',
+  'bk.saved': 'Salvato come {name}. Conservalo fuori da questo browser.',
+  'bk.err.short': 'La passphrase è più corta di {min} caratteri.',
+  'bk.err.mismatch': 'Le due passphrase non coincidono.',
+  'bk.err.files':
+    'I tuoi file superano in tutto {mb} MB: troppo per un backup. Togli la spunta a «Includi i file» o elimina prima qualche file.',
+  'bk.err.failed': 'Non è stato possibile fare il backup. Non è stato salvato nulla.',
+  'bk.restoreLead':
+    'Scegli un file di backup fatto da questa app. Non viene scritto nulla prima che tu abbia visto cosa contiene.',
+  'bk.choose': 'Scegli il file di backup',
+  'bk.made': 'Fatto il {date}.',
+  'bk.part.chats': 'Chat: {count}',
+  'bk.part.settings': 'Impostazioni (le tue vengono sostituite)',
+  'bk.part.models': 'Modelli scelti: {count}',
+  'bk.part.skills': 'Skill: {count}',
+  'bk.part.mcp': 'Server MCP: {count}',
+  'bk.part.bad': 'Questa parte non ha superato i controlli e viene lasciata fuori.',
+  'bk.replaceSkills': 'Sostituisci le mie skill con lo stesso nome: {names}',
+  'bk.merge':
+    'Chat e file si aggiungono ai tuoi, e nulla di tuo viene sovrascritto. Una chat presente in entrambi resta nella versione più recente.',
+  'bk.keysInside': 'Le chiavi sono in questo backup, protette da una passphrase.',
+  'bk.keysOutside': 'Le chiavi non sono in questo backup – le inserirai di nuovo.',
+  'bk.keysPassphrase': 'Passphrase del backup',
+  'bk.restoreNow': 'Ripristina',
+  'bk.restoreNoKeys': 'Ripristina senza le chiavi',
+  'bk.err.notBackup': 'Questo file non è un backup di questa app.',
+  'bk.err.damaged':
+    'Questo backup è danneggiato o è stato modificato, quindi non si può leggere. Non è stato ripristinato nulla.',
+  'bk.err.tooLarge': 'Questo file è più grande di quanto possa essere un backup di questa app.',
+  'bk.err.newer':
+    'Questo backup è stato fatto da una versione più recente dell’app. Ricarica l’app per aggiornarla e riprova.',
+  'bk.err.needPassphrase': 'Inserisci la passphrase del backup, oppure ripristina senza le chiavi.',
+  'bk.err.passphrase':
+    'Questa passphrase non apre le chiavi di questo backup. Non è stato ripristinato nulla.',
+  'bk.err.write':
+    'non è stato possibile scrivere questa parte (lo spazio è pieno?) e non ne è stato tenuto nulla.',
+  'bk.done': 'Ripristinato. Riavvia l’app per vedere tutto.',
+  'bk.res.chats': 'Chat: aggiunte {added}, aggiornate {updated}, lasciate com’erano {kept}.',
+  'bk.res.files':
+    'File: aggiunti {added} (di cui {renamed} accanto a un file con lo stesso nome), già presenti {same}.',
+  'bk.res.skills': 'Skill: aggiunte {added}, sostituite {replaced}, tue tenute {kept}.',
+  'bk.res.mcp': 'Server MCP: aggiunti {added}, già presenti {kept}.',
+  'bk.res.models': 'Modelli scelti: ripristinati.',
+  'bk.res.settings': 'Impostazioni: ripristinate.',
+  'bk.res.keys': 'Chiavi: ripristinate {added}, tenute {kept} (questo dispositivo ha le sue).',
+  'bk.res.noKeys':
+    'Non è stata ripristinata nessuna chiave: inseriscile di nuovo in Impostazioni, Fornitori.',
+  'bk.res.signIn': 'Server MCP con accesso: accedi di nuovo in Impostazioni, Server MCP.',
+  'bk.res.noHeaders':
+    'I server MCP i cui valori di intestazione non erano nel backup non possono connettersi: rimuovili e aggiungili di nuovo con i loro valori.',
+  'bk.restart': 'Riavvia l’app',
   // ── skills and MCP servers ──
   'set.tabApp': 'App e dati',
   'common.cancel': 'Annulla',

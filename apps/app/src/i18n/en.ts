@@ -183,6 +183,83 @@ export const en = {
     "Removes your keys, chats, model lists and settings from this browser, and the app's offline copy. Providers keep nothing of it.",
   'set.deleteAllConfirm':
     'Delete your keys, chats, model lists and settings from this device? This cannot be undone.',
+  'set.deleteAllGo': 'Delete everything',
+  'bk.backUpFirst': 'Back up first',
+  'bk.title': 'Backup',
+  'bk.lead':
+    'One file with your chats, settings, model choices, skills and MCP servers - and, if you choose, your files and your keys. Keep it outside this browser: in Files, on a cloud drive or on a computer.',
+  'bk.ios':
+    'On iPhone and iPad, each copy of the app on the Home Screen keeps its own keys, chats and files: a copy added again starts empty, and removing a copy deletes what it holds. To move to a new copy, back up in the old one and restore in the new one.',
+  'bk.last': 'Last backup: {date}',
+  'bk.never': 'Last backup: never',
+  'bk.backUp': 'Back up',
+  'bk.restore': 'Restore from a backup',
+  'bk.start': 'Moving from another copy of the app? Restore its backup here.',
+  'bk.includeFiles': 'Include files',
+  'bk.filesCount': 'Files: {count}, {size}',
+  'bk.passphraseTitle': 'Keys (optional)',
+  'bk.passphrase': 'Passphrase',
+  'bk.passphraseAgain': 'Passphrase again',
+  'bk.passphraseHint':
+    'At least {min} characters. A few unrelated words are easy to remember and hard to guess.',
+  'bk.strength.weak': 'Strength: weak',
+  'bk.strength.fair': 'Strength: fair',
+  'bk.strength.strong': 'Strength: strong',
+  'bk.noKeys':
+    'Without a passphrase the keys are not in this backup - you will enter them again after a restore.',
+  'bk.withKeys':
+    'Your keys and MCP header values go into the backup, encrypted with this passphrase. Without it nobody can read them, not even this app. Keep the passphrase apart from the file.',
+  'bk.oauthNote': 'Sign-ins to MCP servers are never in a backup: after a restore, sign in again.',
+  'bk.download': 'Download the backup',
+  'bk.saved': 'Saved as {name}. Keep it outside this browser.',
+  'bk.err.short': 'The passphrase is shorter than {min} characters.',
+  'bk.err.mismatch': 'The two passphrases are not the same.',
+  'bk.err.files':
+    'Your files are more than {mb} MB together: too much for one backup. Untick “Include files”, or delete some files first.',
+  'bk.err.failed': 'The backup could not be made. Nothing was saved.',
+  'bk.restoreLead':
+    'Choose a backup file this app made. Nothing is written before you have seen what is in it.',
+  'bk.choose': 'Choose the backup file',
+  'bk.made': 'Made on {date}.',
+  'bk.part.chats': 'Chats: {count}',
+  'bk.part.settings': 'Settings (yours are replaced)',
+  'bk.part.models': 'Model choices: {count}',
+  'bk.part.skills': 'Skills: {count}',
+  'bk.part.mcp': 'MCP servers: {count}',
+  'bk.part.bad': 'This part did not pass the checks and is left out.',
+  'bk.replaceSkills': 'Replace my skills of the same name: {names}',
+  'bk.merge':
+    'Chats and files are added beside yours, and nothing of yours is overwritten. A chat that is in both stays in its newer version.',
+  'bk.keysInside': 'Keys are in this backup, under a passphrase.',
+  'bk.keysOutside': 'Keys are not in this backup - you will enter them again.',
+  'bk.keysPassphrase': "The backup's passphrase",
+  'bk.restoreNow': 'Restore',
+  'bk.restoreNoKeys': 'Restore without the keys',
+  'bk.err.notBackup': 'This file is not a backup of this app.',
+  'bk.err.damaged':
+    'This backup is damaged or was changed, so it cannot be read. Nothing was restored.',
+  'bk.err.tooLarge': 'This file is larger than a backup of this app can be.',
+  'bk.err.newer':
+    'This backup was made by a newer version of the app. Reload the app to update it, then try again.',
+  'bk.err.needPassphrase': "Type the backup's passphrase, or restore without the keys.",
+  'bk.err.passphrase':
+    'This passphrase does not open the keys of this backup. Nothing was restored.',
+  'bk.err.write':
+    'this part could not be written (is the storage full?), and nothing of it was kept.',
+  'bk.done': 'Restored. Restart the app to see everything.',
+  'bk.res.chats': 'Chats: {added} added, {updated} updated, {kept} kept as they were here.',
+  'bk.res.files':
+    'Files: {added} added ({renamed} of them beside a file of the same name), {same} were here already.',
+  'bk.res.skills': 'Skills: {added} added, {replaced} replaced, {kept} of yours kept.',
+  'bk.res.mcp': 'MCP servers: {added} added, {kept} were here already.',
+  'bk.res.models': 'Model choices: restored.',
+  'bk.res.settings': 'Settings: restored.',
+  'bk.res.keys': 'Keys: {added} restored, {kept} kept (this device has its own).',
+  'bk.res.noKeys': 'No keys were restored: enter them again in Settings, Providers.',
+  'bk.res.signIn': 'MCP servers that sign in: sign in again in Settings, MCP servers.',
+  'bk.res.noHeaders':
+    'MCP servers whose header values were not in the backup cannot connect: remove them and add them again with their values.',
+  'bk.restart': 'Restart the app',
   // ── skills and MCP servers ──
   'set.tabApp': 'App and data',
   'common.cancel': 'Cancel',

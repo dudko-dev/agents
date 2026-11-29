@@ -1,3 +1,4 @@
+import { execSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import react from '@vitejs/plugin-react'
@@ -6,6 +7,25 @@ import { buildManifest } from './src/pwa/manifest.ts'
 import type { ShellPlan } from './src/pwa/sw-core.ts'
 
 const at = (p: string) => fileURLToPath(new URL(p, import.meta.url))
+
+/**
+ * The build a backup names in its manifest (`app.version`): the commit it was built from - the
+ * Workers Builds checkout's, or git's here - or `local`.
+ */
+const appVersion = (() => {
+  const sha =
+    process.env.WORKERS_CI_COMMIT_SHA ??
+    (() => {
+      try {
+        return execSync('git rev-parse HEAD', { stdio: ['ignore', 'pipe', 'ignore'] })
+          .toString()
+          .trim()
+      } catch {
+        return ''
+      }
+    })()
+  return /^[0-9a-f]{7,40}$/.test(sha) ? sha.slice(0, 12) : 'local'
+})()
 
 // Served at https://agent.dudko.dev/app/ (apps/site/scripts/assemble.mjs copies `dist` there).
 const base = (process.env.APP_BASE ?? '/app/').replace(/\/*$/, '/')
@@ -127,12 +147,13 @@ const appShell = (): Plugin => ({
     // The chat route (core, AI SDK, zod, the React package's chat): lazy, but precached - a
     // returning person opens the app on the chat, offline too.
     for (const c of chunks) if (c.facadeModuleId?.endsWith('/src/ui/ChatRoute.tsx')) add(c)
-    // Settings' Skills and MCP sections: lazy and small, precached so that opening them offline
+    // Settings' Skills, MCP and Backup sections: lazy and small, precached so that opening them offline
     // shows them. The MCP connector they load on demand (the core's `./mcp` and the MCP SDK,
     // ~70 KB gzipped) is NOT in the shell: it is fetched when a person has a server or opens
     // that section, and kept then by the run-time cache of `/assets/`.
     for (const c of chunks)
-      if (/\/src\/ui\/settings\/(Skills|Mcp)Section\.tsx$/.test(c.facadeModuleId ?? '')) add(c)
+      if (/\/src\/ui\/settings\/(Skills|Mcp|Backup)Section\.tsx$/.test(c.facadeModuleId ?? ''))
+        add(c)
     for (const name of WORKER_FILES) if (bundle[name]) shell.add(name)
 
     const html = bundle['index.html']
@@ -171,6 +192,7 @@ const devManifest = (): Plugin => ({
 
 export default defineConfig({
   base,
+  define: { __APP_VERSION__: JSON.stringify(appVersion) },
   build: {
     outDir: 'dist',
     emptyOutDir: true,

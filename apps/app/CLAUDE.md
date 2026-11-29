@@ -172,7 +172,8 @@ its own.
   `models-db` record), `autoAcross`; a backup's settings go through it too; `roles` per capability - `chat` now, `image` / `speech` /
   `transcription` / `embeddings` / `decision` / `search` for later phases), `models-db`,
   `use-connections` (ids + a version per provider; `navigator.storage.persist()` after the first
-  key), `wipe` ("Delete everything on this device").
+  key), `wipe` ("Delete everything on this device"; its confirmation is a dialog that offers
+  "Back up first").
 - `src/agent/` — `consent` (the tools that run without a card: see Principles), `instructions` (the system instruction: run-stable, answers in the user's
   language, when to compute with `run_js` / `run_sql`; `describeContext` carries the date;
   `systemInstruction(pictures, imageModel)` adds ONE fixed sentence per `settings.pictures` -
@@ -222,10 +223,42 @@ its own.
   a skill is shown. Guards: `tests/skills.test.ts`, each with a mutation check. The core's
   `learning` (the agent's own lessons) is not switched on.
 - `src/files/unzip.ts` — the ZIP reader of our own (central directory +
-  `DecompressionStream('deflate-raw')`). A security boundary: every refusal (names, links,
+  `DecompressionStream('deflate-raw')`; `unzipEach` hands the files over one at a time, `readZip`
+  collects them). A security boundary: every refusal (names, links,
   encrypted, method, duplicates, caps counted while inflating, the ratio, overlapping entries,
   size / CRC mismatch) has a test in `tests/unzip.test.ts` and a mutation check; nothing in an
   archive is opened as an archive.
+- `src/backup/` — backup and restore (Settings → App and data, and the start screen of an empty
+  copy: on iOS each Home Screen copy has storage of its own - `bk.ios` says so there and in the
+  install hint). A security boundary: the file is somebody else's bytes. `format` (ONE ZIP by
+  `files/zip.ts`: `manifest.json` - format, version, created, the build, counts, a random id -,
+  `chats/<n>.json` one chat record each, `settings.json` as stored, `models.json` the choices
+  only, `skills.json` the person's own, `mcp.json` the records, `files.json` + `files/<n>`: the
+  workspace's files under NUMBERS, never their names; `keys.enc.json` ONLY with a passphrase; the
+  zod schemas; `BACKUP_UNZIP_LIMITS`: what the writer can make - `ZIP_LIMITS` - and no more),
+  `keys` (PBKDF2-SHA256, 600 000 rounds, 16-byte salt → AES-GCM 256, 12-byte IV, additional data
+  bound to the manifest's id; WebCrypto only; a file's rounds are taken only up to
+  `maxIterations`; `PASSPHRASE_MIN` 12; `passphraseStrength`), `write` (`makeBackup`: files
+  refused before a byte is read when over `ZIP_LIMITS`; `source.keys()` is called only with a
+  passphrase; `packFor` STORES an entry that would pack tighter than the reader's ratio guard
+  takes), `read` (`openBackup`: the size before reading, every entry a backup's, the manifest
+  - a newer version refused in words -, counts that match, then each part checked WHOLE:
+  `ChatSchema`, `migrateSettings`, `checkSkill` + the core's parser + no built-in name + paths
+  inside the folder, `parseRecords` + `checkServerUrl` + `serverNameOf`, `workspacePath`
+  exactly; every file unpacked once and checked; `checkKeys` after decryption), `restore`
+  (`restoreBackup` into a `RestoreTarget`: chats merged by id - the later `updatedAt` stays, the
+  memory rebuilt from the transcript -, files `place`d, skills replaced only when asked, a
+  server already listed (its URL) kept, a connected provider's key kept; all or nothing per part,
+  a failed write undone), `app-io` (the app's stores as source and target: credentials through
+  `saveCredential`, header values to the vault by `mcpHeadersRef` - never Web Storage, React
+  state or a log; `last-backup` in `localStorage`, a time only). OAuth sign-ins are NOT backed up
+  (a refresh token of a third party in a travelling file; signing in again is one click). UI:
+  `ui/settings/BackupSection.tsx` (lazy, precached; the passphrase fields are uncontrolled and
+  read at submit; the opened backup is a ref, not state; after a restore the app reloads) and
+  `ui/Dialog.tsx` (`<dialog>`; also "Delete everything", which offers "Back up first"). Guards:
+  `tests/backup.test.ts`, `tests/backup-keys.test.ts`, `tests/backup-sources.test.ts` (each with a
+  mutation check) and `e2e/backup.spec.ts` (two copies: back up, delete everything, restore; the
+  key and the header at rest and in React; a wrong passphrase writes nothing).
 - `src/mcp/` — the person's MCP servers. `servers` (pure: `checkServerUrl` - https, or http on
   loopback only; no userinfo -, names that can start a tool name and never hold `__`, header
   names / values, `parseRecords`: the stored list is checked AGAIN when read), `records` (the
@@ -288,7 +321,7 @@ pnpm nx typecheck app && pnpm nx format:check app
 - Prettier as the root (`src/**/*.{ts,tsx,css}`, `tests`, `e2e`, the configs).
 - Imports with `.ts` / `.tsx` extensions (Vite and Node's type stripping both read them).
 - Settings is tabs (`SETTINGS_TABS`: Providers, Models, Images, Skills, MCP servers, App and
-  data); Skills and MCP are lazy chunks, precached (the MCP connector is not: ~70 KB gzipped,
+  data); Skills, MCP and Backup are lazy chunks, precached (the MCP connector is not: ~70 KB gzipped,
   fetched on demand). In Settings every control is at least 40 px tall.
 - Prettier is run on `.ts` / `.tsx` / `.css` only (the package's `format` script): `prettier
   --write src` would also rewrite the built-in `SKILL.md` files and the JSON fixtures.

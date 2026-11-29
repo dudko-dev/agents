@@ -167,6 +167,84 @@ const pl: Catalog = {
     'Usuwa z tej przeglądarki Twoje klucze, czaty, listy modeli i ustawienia oraz kopię offline aplikacji. Dostawcy niczego z tego nie przechowują.',
   'set.deleteAllConfirm':
     'Usunąć Twoje klucze, czaty, listy modeli i ustawienia z tego urządzenia? Tego nie można cofnąć.',
+  'set.deleteAllGo': 'Usuń wszystko',
+  'bk.backUpFirst': 'Najpierw kopia zapasowa',
+  'bk.title': 'Kopia zapasowa',
+  'bk.lead':
+    'Jeden plik z czatami, ustawieniami, wybranymi modelami, umiejętnościami i serwerami MCP – a jeśli chcesz, także z plikami i kluczami. Przechowuj go poza tą przeglądarką: w Plikach, w chmurze lub na komputerze.',
+  'bk.ios':
+    'Na iPhonie i iPadzie każda kopia aplikacji na ekranie początkowym ma własne klucze, czaty i pliki: kopia dodana ponownie zaczyna od zera, a usunięcie kopii kasuje to, co w niej było. Aby przejść na nową kopię, zrób kopię zapasową w starej i przywróć ją w nowej.',
+  'bk.last': 'Ostatnia kopia zapasowa: {date}',
+  'bk.never': 'Ostatnia kopia zapasowa: jeszcze nie było',
+  'bk.backUp': 'Utwórz kopię zapasową',
+  'bk.restore': 'Przywróć z kopii zapasowej',
+  'bk.start': 'Przechodzisz z innej kopii aplikacji? Przywróć tutaj jej kopię zapasową.',
+  'bk.includeFiles': 'Dołącz pliki',
+  'bk.filesCount': 'Pliki: {count}, {size}',
+  'bk.passphraseTitle': 'Klucze (opcjonalnie)',
+  'bk.passphrase': 'Fraza hasła',
+  'bk.passphraseAgain': 'Fraza hasła ponownie',
+  'bk.passphraseHint':
+    'Co najmniej {min} znaków. Kilka niezwiązanych ze sobą słów łatwo zapamiętać i trudno odgadnąć.',
+  'bk.strength.weak': 'Siła: słaba',
+  'bk.strength.fair': 'Siła: średnia',
+  'bk.strength.strong': 'Siła: duża',
+  'bk.noKeys': 'Bez frazy hasła kluczy nie ma w tej kopii – po przywróceniu wpiszesz je ponownie.',
+  'bk.withKeys':
+    'Twoje klucze i wartości nagłówków MCP trafią do kopii, zaszyfrowane tą frazą hasła. Bez niej nikt ich nie odczyta, nawet ta aplikacja. Przechowuj frazę hasła osobno od pliku.',
+  'bk.oauthNote':
+    'Logowania do serwerów MCP nigdy nie trafiają do kopii: po przywróceniu zaloguj się ponownie.',
+  'bk.download': 'Pobierz kopię zapasową',
+  'bk.saved': 'Zapisano jako {name}. Przechowuj ją poza tą przeglądarką.',
+  'bk.err.short': 'Fraza hasła ma mniej niż {min} znaków.',
+  'bk.err.mismatch': 'Obie frazy hasła nie są takie same.',
+  'bk.err.files':
+    'Twoje pliki mają razem ponad {mb} MB: to za dużo na jedną kopię. Odznacz „Dołącz pliki” albo najpierw usuń część plików.',
+  'bk.err.failed': 'Nie udało się utworzyć kopii zapasowej. Nic nie zapisano.',
+  'bk.restoreLead':
+    'Wybierz plik kopii zapasowej tej aplikacji. Nic nie zostanie zapisane, zanim zobaczysz, co w nim jest.',
+  'bk.choose': 'Wybierz plik kopii',
+  'bk.made': 'Utworzono {date}.',
+  'bk.part.chats': 'Czaty: {count}',
+  'bk.part.settings': 'Ustawienia (twoje zostaną zastąpione)',
+  'bk.part.models': 'Wybrane modele: {count}',
+  'bk.part.skills': 'Umiejętności: {count}',
+  'bk.part.mcp': 'Serwery MCP: {count}',
+  'bk.part.bad': 'Ta część nie przeszła kontroli i zostaje pominięta.',
+  'bk.replaceSkills': 'Zastąp moje umiejętności o tej samej nazwie: {names}',
+  'bk.merge':
+    'Czaty i pliki zostaną dodane obok twoich, nic twojego nie zostanie nadpisane. Czat, który jest w obu miejscach, zostaje w nowszej wersji.',
+  'bk.keysInside': 'Klucze są w tej kopii, chronione frazą hasła.',
+  'bk.keysOutside': 'Kluczy nie ma w tej kopii – wpiszesz je ponownie.',
+  'bk.keysPassphrase': 'Fraza hasła kopii',
+  'bk.restoreNow': 'Przywróć',
+  'bk.restoreNoKeys': 'Przywróć bez kluczy',
+  'bk.err.notBackup': 'Ten plik nie jest kopią zapasową tej aplikacji.',
+  'bk.err.damaged':
+    'Ta kopia jest uszkodzona lub została zmieniona i nie da się jej odczytać. Nic nie przywrócono.',
+  'bk.err.tooLarge': 'Ten plik jest większy, niż może być kopia zapasowa tej aplikacji.',
+  'bk.err.newer':
+    'Tę kopię utworzyła nowsza wersja aplikacji. Odśwież aplikację, aby ją zaktualizować, i spróbuj ponownie.',
+  'bk.err.needPassphrase': 'Wpisz frazę hasła kopii albo przywróć bez kluczy.',
+  'bk.err.passphrase': 'Ta fraza hasła nie otwiera kluczy tej kopii. Nic nie przywrócono.',
+  'bk.err.write':
+    'tej części nie udało się zapisać (czy pamięć jest pełna?) i nic z niej nie zachowano.',
+  'bk.done': 'Przywrócono. Uruchom aplikację ponownie, aby zobaczyć wszystko.',
+  'bk.res.chats':
+    'Czaty: dodane – {added}, zaktualizowane – {updated}, pozostawione bez zmian – {kept}.',
+  'bk.res.files':
+    'Pliki: dodane – {added} (w tym obok pliku o tej samej nazwie – {renamed}), już były – {same}.',
+  'bk.res.skills':
+    'Umiejętności: dodane – {added}, zastąpione – {replaced}, twoje zachowane – {kept}.',
+  'bk.res.mcp': 'Serwery MCP: dodane – {added}, już były – {kept}.',
+  'bk.res.models': 'Wybrane modele: przywrócone.',
+  'bk.res.settings': 'Ustawienia: przywrócone.',
+  'bk.res.keys': 'Klucze: przywrócone – {added}, zachowane – {kept} (to urządzenie ma własne).',
+  'bk.res.noKeys': 'Nie przywrócono żadnych kluczy: wpisz je ponownie w Ustawienia, Dostawcy.',
+  'bk.res.signIn': 'Serwery MCP z logowaniem: zaloguj się ponownie w Ustawienia, Serwery MCP.',
+  'bk.res.noHeaders':
+    'Serwery MCP, których wartości nagłówków nie było w kopii, nie mogą się połączyć: usuń je i dodaj ponownie z wartościami.',
+  'bk.restart': 'Uruchom aplikację ponownie',
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplikacja i dane',
   'common.cancel': 'Anuluj',

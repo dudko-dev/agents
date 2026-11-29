@@ -163,6 +163,87 @@ const nl: Catalog = {
     'Verwijdert je sleutels, chats, modellijsten en instellingen uit deze browser, en de offline kopie van de app. Aanbieders bewaren hier niets van.',
   'set.deleteAllConfirm':
     'Je sleutels, chats, modellijsten en instellingen van dit apparaat verwijderen? Dit kan niet ongedaan worden gemaakt.',
+  'set.deleteAllGo': 'Alles verwijderen',
+  'bk.backUpFirst': 'Eerst een back-up maken',
+  'bk.title': 'Back-up',
+  'bk.lead':
+    'Eén bestand met je chats, instellingen, gekozen modellen, vaardigheden en MCP-servers – en, als je wilt, je bestanden en je sleutels. Bewaar het buiten deze browser: in Bestanden, in een cloud of op een computer.',
+  'bk.ios':
+    'Op iPhone en iPad heeft elke kopie van de app op het beginscherm eigen sleutels, chats en bestanden: een opnieuw toegevoegde kopie begint leeg, en een kopie verwijderen wist wat erin zit. Om naar een nieuwe kopie te gaan, maak je een back-up in de oude en zet je die terug in de nieuwe.',
+  'bk.last': 'Laatste back-up: {date}',
+  'bk.never': 'Laatste back-up: nog nooit',
+  'bk.backUp': 'Back-up maken',
+  'bk.restore': 'Terugzetten uit een back-up',
+  'bk.start': 'Kom je van een andere kopie van de app? Zet hier de back-up daarvan terug.',
+  'bk.includeFiles': 'Bestanden meenemen',
+  'bk.filesCount': 'Bestanden: {count}, {size}',
+  'bk.passphraseTitle': 'Sleutels (optioneel)',
+  'bk.passphrase': 'Wachtwoordzin',
+  'bk.passphraseAgain': 'Wachtwoordzin nogmaals',
+  'bk.passphraseHint':
+    'Minstens {min} tekens. Een paar losse woorden zijn makkelijk te onthouden en moeilijk te raden.',
+  'bk.strength.weak': 'Sterkte: zwak',
+  'bk.strength.fair': 'Sterkte: redelijk',
+  'bk.strength.strong': 'Sterkte: sterk',
+  'bk.noKeys':
+    'Zonder wachtwoordzin zitten de sleutels niet in deze back-up – na het terugzetten voer je ze opnieuw in.',
+  'bk.withKeys':
+    'Je sleutels en de waarden van de MCP-headers gaan in de back-up, versleuteld met deze wachtwoordzin. Zonder die zin kan niemand ze lezen, ook deze app niet. Bewaar de wachtwoordzin los van het bestand.',
+  'bk.oauthNote':
+    'Aanmeldingen bij MCP-servers zitten nooit in een back-up: meld je na het terugzetten opnieuw aan.',
+  'bk.download': 'Back-up downloaden',
+  'bk.saved': 'Opgeslagen als {name}. Bewaar het buiten deze browser.',
+  'bk.err.short': 'De wachtwoordzin is korter dan {min} tekens.',
+  'bk.err.mismatch': 'De twee wachtwoordzinnen zijn niet gelijk.',
+  'bk.err.files':
+    'Je bestanden zijn samen groter dan {mb} MB: te veel voor één back-up. Vink ‘Bestanden meenemen’ uit of verwijder eerst wat bestanden.',
+  'bk.err.failed': 'De back-up kon niet worden gemaakt. Er is niets opgeslagen.',
+  'bk.restoreLead':
+    'Kies een back-upbestand van deze app. Er wordt niets geschreven voordat je hebt gezien wat erin zit.',
+  'bk.choose': 'Back-upbestand kiezen',
+  'bk.made': 'Gemaakt op {date}.',
+  'bk.part.chats': 'Chats: {count}',
+  'bk.part.settings': 'Instellingen (de jouwe worden vervangen)',
+  'bk.part.models': 'Gekozen modellen: {count}',
+  'bk.part.skills': 'Vaardigheden: {count}',
+  'bk.part.mcp': 'MCP-servers: {count}',
+  'bk.part.bad': 'Dit deel kwam niet door de controles en blijft erbuiten.',
+  'bk.replaceSkills': 'Mijn vaardigheden met dezelfde naam vervangen: {names}',
+  'bk.merge':
+    'Chats en bestanden komen naast de jouwe en niets van jou wordt overschreven. Een chat die aan beide kanten staat, blijft in zijn nieuwste versie.',
+  'bk.keysInside': 'De sleutels zitten in deze back-up, beschermd met een wachtwoordzin.',
+  'bk.keysOutside': 'De sleutels zitten niet in deze back-up – je voert ze opnieuw in.',
+  'bk.keysPassphrase': 'Wachtwoordzin van de back-up',
+  'bk.restoreNow': 'Terugzetten',
+  'bk.restoreNoKeys': 'Terugzetten zonder sleutels',
+  'bk.err.notBackup': 'Dit bestand is geen back-up van deze app.',
+  'bk.err.damaged':
+    'Deze back-up is beschadigd of gewijzigd en kan niet worden gelezen. Er is niets teruggezet.',
+  'bk.err.tooLarge': 'Dit bestand is groter dan een back-up van deze app kan zijn.',
+  'bk.err.newer':
+    'Deze back-up is gemaakt door een nieuwere versie van de app. Laad de app opnieuw om hem bij te werken en probeer het dan nog eens.',
+  'bk.err.needPassphrase': 'Voer de wachtwoordzin van de back-up in, of zet terug zonder sleutels.',
+  'bk.err.passphrase':
+    'Deze wachtwoordzin opent de sleutels van deze back-up niet. Er is niets teruggezet.',
+  'bk.err.write':
+    'dit deel kon niet worden geschreven (is de opslag vol?) en er is niets van bewaard.',
+  'bk.done': 'Teruggezet. Start de app opnieuw om alles te zien.',
+  'bk.res.chats': 'Chats: toegevoegd {added}, bijgewerkt {updated}, ongewijzigd gelaten {kept}.',
+  'bk.res.files':
+    'Bestanden: toegevoegd {added} (waarvan {renamed} naast een bestand met dezelfde naam), al aanwezig {same}.',
+  'bk.res.skills':
+    'Vaardigheden: toegevoegd {added}, vervangen {replaced}, die van jou behouden {kept}.',
+  'bk.res.mcp': 'MCP-servers: toegevoegd {added}, al aanwezig {kept}.',
+  'bk.res.models': 'Gekozen modellen: teruggezet.',
+  'bk.res.settings': 'Instellingen: teruggezet.',
+  'bk.res.keys':
+    'Sleutels: teruggezet {added}, behouden {kept} (dit apparaat heeft eigen sleutels).',
+  'bk.res.noKeys':
+    'Er zijn geen sleutels teruggezet: voer ze opnieuw in bij Instellingen, Aanbieders.',
+  'bk.res.signIn': 'MCP-servers met aanmelding: meld je opnieuw aan bij Instellingen, MCP-servers.',
+  'bk.res.noHeaders':
+    'MCP-servers waarvan de headerwaarden niet in de back-up zaten, kunnen geen verbinding maken: verwijder ze en voeg ze opnieuw toe met hun waarden.',
+  'bk.restart': 'App opnieuw starten',
   // ── skills and MCP servers ──
   'set.tabApp': 'App en gegevens',
   'common.cancel': 'Annuleren',

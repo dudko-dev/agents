@@ -167,6 +167,89 @@ const de: Catalog = {
     'Entfernt Ihre Schlüssel, Unterhaltungen, Modelllisten und Einstellungen aus diesem Browser sowie die Offline-Kopie der App. Die Anbieter speichern nichts davon.',
   'set.deleteAllConfirm':
     'Ihre Schlüssel, Unterhaltungen, Modelllisten und Einstellungen von diesem Gerät löschen? Das lässt sich nicht rückgängig machen.',
+  'set.deleteAllGo': 'Alles löschen',
+  'bk.backUpFirst': 'Zuerst sichern',
+  'bk.title': 'Sicherung',
+  'bk.lead':
+    'Eine Datei mit Ihren Chats, Einstellungen, Modellwahlen, Skills und MCP-Servern – und, wenn Sie möchten, Ihren Dateien und Schlüsseln. Bewahren Sie sie außerhalb dieses Browsers auf: in „Dateien“, in einem Cloud-Speicher oder auf einem Computer.',
+  'bk.ios':
+    'Auf iPhone und iPad hat jede Kopie der App auf dem Home-Bildschirm ihre eigenen Schlüssel, Chats und Dateien: Eine neu hinzugefügte Kopie beginnt leer, und wer eine Kopie entfernt, löscht, was sie enthält. Für den Umzug in eine neue Kopie sichern Sie in der alten und stellen in der neuen wieder her.',
+  'bk.last': 'Letzte Sicherung: {date}',
+  'bk.never': 'Letzte Sicherung: noch keine',
+  'bk.backUp': 'Sichern',
+  'bk.restore': 'Aus einer Sicherung wiederherstellen',
+  'bk.start':
+    'Sie wechseln von einer anderen Kopie der App? Stellen Sie hier deren Sicherung wieder her.',
+  'bk.includeFiles': 'Dateien einschließen',
+  'bk.filesCount': 'Dateien: {count}, {size}',
+  'bk.passphraseTitle': 'Schlüssel (optional)',
+  'bk.passphrase': 'Passphrase',
+  'bk.passphraseAgain': 'Passphrase wiederholen',
+  'bk.passphraseHint':
+    'Mindestens {min} Zeichen. Einige Wörter ohne Zusammenhang sind leicht zu merken und schwer zu erraten.',
+  'bk.strength.weak': 'Stärke: schwach',
+  'bk.strength.fair': 'Stärke: mittel',
+  'bk.strength.strong': 'Stärke: stark',
+  'bk.noKeys':
+    'Ohne Passphrase sind die Schlüssel nicht in dieser Sicherung – nach dem Wiederherstellen geben Sie sie erneut ein.',
+  'bk.withKeys':
+    'Ihre Schlüssel und die Header-Werte der MCP-Server kommen in die Sicherung, verschlüsselt mit dieser Passphrase. Ohne sie kann niemand sie lesen, auch diese App nicht. Bewahren Sie die Passphrase getrennt von der Datei auf.',
+  'bk.oauthNote':
+    'Anmeldungen bei MCP-Servern sind nie in einer Sicherung: Melden Sie sich nach dem Wiederherstellen erneut an.',
+  'bk.download': 'Sicherung herunterladen',
+  'bk.saved': 'Gespeichert als {name}. Bewahren Sie sie außerhalb dieses Browsers auf.',
+  'bk.err.short': 'Die Passphrase ist kürzer als {min} Zeichen.',
+  'bk.err.mismatch': 'Die beiden Passphrasen stimmen nicht überein.',
+  'bk.err.files':
+    'Ihre Dateien sind zusammen größer als {mb} MB – zu viel für eine Sicherung. Deaktivieren Sie „Dateien einschließen“ oder löschen Sie zuerst einige Dateien.',
+  'bk.err.failed': 'Die Sicherung konnte nicht erstellt werden. Es wurde nichts gespeichert.',
+  'bk.restoreLead':
+    'Wählen Sie eine Sicherungsdatei dieser App. Nichts wird geschrieben, bevor Sie gesehen haben, was darin ist.',
+  'bk.choose': 'Sicherungsdatei wählen',
+  'bk.made': 'Erstellt am {date}.',
+  'bk.part.chats': 'Chats: {count}',
+  'bk.part.settings': 'Einstellungen (Ihre werden ersetzt)',
+  'bk.part.models': 'Modellwahlen: {count}',
+  'bk.part.skills': 'Skills: {count}',
+  'bk.part.mcp': 'MCP-Server: {count}',
+  'bk.part.bad': 'Dieser Teil hat die Prüfung nicht bestanden und wird ausgelassen.',
+  'bk.replaceSkills': 'Meine Skills gleichen Namens ersetzen: {names}',
+  'bk.merge':
+    'Chats und Dateien kommen neben Ihre, nichts von Ihnen wird überschrieben. Ein Chat, der in beiden ist, bleibt in seiner neueren Fassung.',
+  'bk.keysInside': 'Die Schlüssel sind in dieser Sicherung, geschützt durch eine Passphrase.',
+  'bk.keysOutside': 'Die Schlüssel sind nicht in dieser Sicherung – Sie geben sie erneut ein.',
+  'bk.keysPassphrase': 'Passphrase der Sicherung',
+  'bk.restoreNow': 'Wiederherstellen',
+  'bk.restoreNoKeys': 'Ohne Schlüssel wiederherstellen',
+  'bk.err.notBackup': 'Diese Datei ist keine Sicherung dieser App.',
+  'bk.err.damaged':
+    'Diese Sicherung ist beschädigt oder wurde verändert und kann nicht gelesen werden. Es wurde nichts wiederhergestellt.',
+  'bk.err.tooLarge': 'Diese Datei ist größer, als eine Sicherung dieser App sein kann.',
+  'bk.err.newer':
+    'Diese Sicherung stammt von einer neueren Version der App. Laden Sie die App neu, um sie zu aktualisieren, und versuchen Sie es dann noch einmal.',
+  'bk.err.needPassphrase':
+    'Geben Sie die Passphrase der Sicherung ein oder stellen Sie ohne Schlüssel wieder her.',
+  'bk.err.passphrase':
+    'Diese Passphrase öffnet die Schlüssel dieser Sicherung nicht. Es wurde nichts wiederhergestellt.',
+  'bk.err.write':
+    'dieser Teil konnte nicht geschrieben werden (ist der Speicher voll?), und nichts davon wurde behalten.',
+  'bk.done': 'Wiederhergestellt. Starten Sie die App neu, um alles zu sehen.',
+  'bk.res.chats':
+    'Chats: hinzugefügt {added}, aktualisiert {updated}, unverändert belassen {kept}.',
+  'bk.res.files':
+    'Dateien: hinzugefügt {added} (davon {renamed} neben einer Datei gleichen Namens), bereits vorhanden {same}.',
+  'bk.res.skills': 'Skills: hinzugefügt {added}, ersetzt {replaced}, Ihre behalten {kept}.',
+  'bk.res.mcp': 'MCP-Server: hinzugefügt {added}, bereits vorhanden {kept}.',
+  'bk.res.models': 'Modellwahlen: wiederhergestellt.',
+  'bk.res.settings': 'Einstellungen: wiederhergestellt.',
+  'bk.res.keys': 'Schlüssel: wiederhergestellt {added}, behalten {kept} (dieses Gerät hat eigene).',
+  'bk.res.noKeys':
+    'Es wurden keine Schlüssel wiederhergestellt: Geben Sie sie unter Einstellungen, Anbieter erneut ein.',
+  'bk.res.signIn':
+    'MCP-Server mit Anmeldung: Melden Sie sich unter Einstellungen, MCP-Server erneut an.',
+  'bk.res.noHeaders':
+    'MCP-Server, deren Header-Werte nicht in der Sicherung waren, können sich nicht verbinden: Entfernen Sie sie und fügen Sie sie mit den Werten erneut hinzu.',
+  'bk.restart': 'App neu starten',
   // ── skills and MCP servers ──
   'set.tabApp': 'App und Daten',
   'common.cancel': 'Abbrechen',
