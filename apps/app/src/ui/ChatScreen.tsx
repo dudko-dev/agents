@@ -562,8 +562,13 @@ export const ChatScreen = ({
           },
         },
         // "+", paste and drop. Images go at the size providers bill for (the composer's
-        // `downscaleImage`); every PDF goes as Markdown (`convertFile`).
-        attachments: { maxBytes: FILE_LIMITS.maxFileBytes },
+        // `downscaleImage`); every PDF goes as Markdown (`convertFile`). The cap is on what goes:
+        // a 13 MB photo is sent as a few hundred KB, a 30 MB PDF as its text - not refused. One
+        // message: the package's 20 pictures and 20 MB.
+        attachments: {
+          maxBytes: FILE_LIMITS.maxFileBytes,
+          maxSourceBytes: FILE_LIMITS.maxSourceBytes,
+        },
         convertFile,
         convert: 'always',
         // The mic only with an engine (Settings: Voice); the permission is asked at the tap.

@@ -121,6 +121,9 @@ const es: Catalog = {
   'files.note':
     'Los archivos se quedan en este navegador. El asistente puede leerlos y escribir otros nuevos.',
   'files.tooLarge': '{name} ocupa más de {mb} MB, así que no se ha añadido.',
+  'files.tooManyPixels': '{name} tiene más de {mp} megapíxeles, así que no se ha añadido.',
+  'files.originalNotKept':
+    '{name} ocupa más de {mb} MB, así que en este dispositivo solo se ha guardado su texto: el original no se ha guardado.',
   'files.quota':
     'En este navegador ya no queda sitio para {name}. Borra algunos archivos y vuelve a intentarlo.',
   'files.failed': 'No se ha podido guardar {name}.',
@@ -578,6 +581,11 @@ const es: Catalog = {
   'awr.attachTitle': 'Adjuntar archivos o imágenes (también puedes pegarlos o soltarlos)',
   'awr.attachmentsOnly': '(adjuntos)',
   'awr.binaryText': '{name} no es un archivo de texto, así que no se puede adjuntar como texto.',
+  'awr.downscaledFrom': 'reducida de {size}',
+  'awr.convertedFrom': 'convertido de {name}',
+  'awr.tooManyImages':
+    '{names}: no se ha añadido - en un mensaje caben como máximo {max} imágenes.',
+  'awr.messageTooLarge': '{names}: no se ha añadido - el mensaje superaría los {mb} MB.',
   'awr.filesEmpty':
     'Aún no hay archivos. Aquí aparece lo que adjuntas y lo que escribe el asistente.',
   'awr.download': 'Descargar',

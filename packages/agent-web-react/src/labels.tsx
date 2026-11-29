@@ -120,7 +120,17 @@ export interface AgentLabels {
   attachmentsOnly: string
   seeAttachments: string
   tooLarge: (name: string, mb: number) => string
+  /** A picture with more pixels than `attachments.imageMaxSourcePixels` (in millions). */
+  tooManyPixels: (name: string, megapixels: number) => string
   binaryText: (name: string) => string
+  /** An attachment's note: an image sent smaller (`size` is `bytes` of the original). */
+  downscaledFrom: (size: string) => string
+  /** An attachment's note: a file sent as the text `convertFile` made of it. */
+  convertedFrom: (name: string) => string
+  /** Files left out: the message has `attachments.maxImages` pictures (`names`: up to three). */
+  tooManyImages: (names: string, max: number) => string
+  /** Files left out: the message would carry more than `attachments.maxTotalBytes` (in MB). */
+  messageTooLarge: (names: string, mb: number) => string
   commandGroups: { commands: string; consent: string; skills: string }
   commandDescriptions: {
     compact: string
@@ -634,7 +644,13 @@ export const defaultLabels: AgentLabels = {
   attachmentsOnly: '(attachments)',
   seeAttachments: 'See the attachments.',
   tooLarge: (name, mb) => `${name} is larger than ${mb} MB.`,
+  tooManyPixels: (name, megapixels) =>
+    `${name} has more than ${megapixels} megapixels — too large a picture to attach.`,
   binaryText: (name) => `${name} looks binary — it can't be attached as text.`,
+  downscaledFrom: (size) => `downscaled from ${size}`,
+  convertedFrom: (name) => `converted from ${name}`,
+  tooManyImages: (names, max) => `${names}: not added — at most ${max} pictures go in one message.`,
+  messageTooLarge: (names, mb) => `${names}: not added — the message would be over ${mb} MB.`,
   commandGroups: { commands: 'Commands', consent: 'Consent', skills: 'Skills' },
   commandDescriptions: {
     compact: 'Summarise the conversation to free context',

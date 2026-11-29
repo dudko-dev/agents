@@ -129,6 +129,114 @@ export const withAttachments = (text: string, files: ComposerAttachment[]): stri
   return `${text}\n\nAttached file(s):\n${blocks.join('\n\n')}`
 }
 
+/**
+ * The size bounds of an attachment (`<AgentComposer attachments={…}>`; these are the defaults).
+ * - `maxBytes`: what is SENT. A file that goes as it is, by its size; one the composer transforms
+ *   first, by the result - an image it downscales (a 13 MB photo goes as a few hundred KB), a
+ *   file the host's `convertFile` turns into text (a 30 MB PDF goes as its Markdown).
+ * - `maxSourceBytes`: the ORIGINAL of one it transforms, judged before it is read or decoded.
+ * - `imageMaxSourcePixels`: the original of an image it downscales, by the pixels its header
+ *   declares (`imageSizeOf`) - a decoded picture takes ~4 bytes a pixel. A format whose header is
+ *   not read is held to the bytes only.
+ * - `maxImages` / `maxTotalBytes`: ONE message - its pictures, and what all its attachments carry
+ *   together (`messageOverLimit`), so a batch never meets the provider's request-size error.
+ */
+export interface AttachmentBounds {
+  maxBytes: number
+  maxSourceBytes: number
+  imageMaxSourcePixels: number
+  maxImages: number
+  maxTotalBytes: number
+}
+
+export const ATTACHMENT_BOUNDS: AttachmentBounds = {
+  maxBytes: 20 * 1024 * 1024,
+  // The largest JPEGs a phone writes (a 200 MP shot: ~20-40 MB) pass, and a long PDF with its
+  // pictures; past this it is read into memory for nothing the model would get.
+  maxSourceBytes: 50 * 1024 * 1024,
+  // The largest phone sensor (200 MP: 16320 × 12240) passes, ~800 MB decoded; past this is a
+  // scan, a render or a decompression bomb (a PNG of a few KB can declare 30000 × 30000 px).
+  imageMaxSourcePixels: 200_000_000,
+  // Under what the providers take in one request (Anthropic: 100 pictures, 32 MB; OpenAI: 50 MB).
+  maxImages: 20,
+  maxTotalBytes: 20 * 1024 * 1024,
+}
+
+/**
+ * How an attachment goes to the model: `'convert'` - as the text the host's `convertFile` makes
+ * of it (`converts`: the composer will call it for this file); `'downscale'` - an image of a type
+ * the composer draws smaller (not GIF - animated - or SVG - drawn at any size), while
+ * `imageMaxDimension` is not false; `'none'` - as it is.
+ */
+export type AttachmentTransform = 'none' | 'downscale' | 'convert'
+
+export const attachmentTransformOf = (input: {
+  kind: ComposerAttachment['kind']
+  mediaType: string
+  imageMaxDimension: number | false
+  converts: boolean
+}): AttachmentTransform =>
+  input.converts
+    ? 'convert'
+    : input.kind === 'image' &&
+        input.imageMaxDimension !== false &&
+        input.mediaType !== 'image/gif' &&
+        input.mediaType !== 'image/svg+xml'
+      ? 'downscale'
+      : 'none'
+
+/** The bound an attachment is over, and its value (bytes or pixels). */
+export type AttachmentOverLimit = { bound: 'bytes' | 'pixels'; limit: number }
+
+/**
+ * Which bound an attachment is over, or undefined. `stage` is when it is judged: `'original'` -
+ * the file as picked (and, for an image to downscale, its pixels when known); `'sent'` - what
+ * goes to the model (the downscaled image, the converted text, or the file as it is). The
+ * original of one the composer transforms is held to `maxSourceBytes` - never below `maxBytes`,
+ * so nothing that passed before is refused for its size - and an image's to
+ * `imageMaxSourcePixels`; what is sent, to `maxBytes`. One it does not transform: `maxBytes` on
+ * the original, as it is.
+ */
+export const attachmentOverLimit = (
+  file: { bytes: number; pixels?: number },
+  stage: 'original' | 'sent',
+  transform: AttachmentTransform,
+  bounds: AttachmentBounds,
+): AttachmentOverLimit | undefined => {
+  if (stage === 'original' && transform !== 'none') {
+    const sourceBytes = Math.max(bounds.maxSourceBytes, bounds.maxBytes)
+    if (file.bytes > sourceBytes) return { bound: 'bytes', limit: sourceBytes }
+    if (
+      transform === 'downscale' &&
+      file.pixels !== undefined &&
+      file.pixels > bounds.imageMaxSourcePixels
+    )
+      return { bound: 'pixels', limit: bounds.imageMaxSourcePixels }
+    return undefined
+  }
+  return file.bytes > bounds.maxBytes ? { bound: 'bytes', limit: bounds.maxBytes } : undefined
+}
+
+/**
+ * Which limit of ONE message adding `next` to the attachments already in it would break:
+ * `'images'` - it is a picture and `maxImages` are there; `'bytes'` - what they would carry
+ * together is over `maxTotalBytes`. Each counts as it goes (`bytes`): a picture as downscaled, a
+ * converted file as its text, a text file as itself. undefined: it fits.
+ */
+export const messageOverLimit = (
+  inMessage: readonly Pick<ComposerAttachment, 'kind' | 'bytes'>[],
+  next: Pick<ComposerAttachment, 'kind' | 'bytes'>,
+  bounds: Pick<AttachmentBounds, 'maxImages' | 'maxTotalBytes'>,
+): 'images' | 'bytes' | undefined => {
+  if (
+    next.kind === 'image' &&
+    inMessage.filter((a) => a.kind === 'image').length >= bounds.maxImages
+  )
+    return 'images'
+  const total = inMessage.reduce((n, a) => n + a.bytes, 0)
+  return total + next.bytes > bounds.maxTotalBytes ? 'bytes' : undefined
+}
+
 /** The transcript label for a message with attachments. */
 export const attachmentLabel = (text: string, files: ComposerAttachment[]): string =>
   files.length ? `${text}\n📎 ${files.map((f) => f.name).join(', ')}` : text

@@ -119,6 +119,10 @@ const qu: Catalog = {
   'files.note':
     'Archivokunaqa kay navegadorpi qhipakun. Yanapaqqa ñawinchayta, musuqkunata qillqaytapas atin.',
   'files.tooLarge': '{name} nisqaqa {mb} MB-manta aswan hatunmi, chayrayku mana yapasqachu.',
+  'files.tooManyPixels':
+    '{name} nisqaqa {mp} megapíxel-manta aswan achkam, chayrayku mana yapasqachu.',
+  'files.originalNotKept':
+    '{name} nisqaqa {mb} MB-manta aswan hatunmi, chayrayku kay antapi qillqallan waqaychasqa - ñawpaq kaqninqa mana waqaychasqachu.',
   'files.quota':
     'Kay navegadorpiqa manañam {name} nisqapaq kanchu maypi churanapaq. Wakin archivokunata pichay, wakmantataq ruray.',
   'files.failed': '{name} nisqata manam waqaychayta atikurqanchu.',
@@ -564,6 +568,11 @@ const qu: Catalog = {
   'awr.attachmentsOnly': '(tinkisqakuna)',
   'awr.binaryText':
     '{name} nisqaqa manam qillqa archivochu, chayrayku manam qillqa hina tinkiyta atikunchu.',
+  'awr.downscaledFrom': '{size}-manta huchuyachisqa',
+  'awr.convertedFrom': '{name}-manta tikrasqa',
+  'awr.tooManyImages': '{names}: mana yapasqachu - huk willakuypiqa {max} siq’ikunallam kanman.',
+  'awr.messageTooLarge':
+    '{names}: mana yapasqachu - willakuyqa {mb} MB-manta aswan hatunmi kanman.',
   'awr.filesEmpty':
     'Manaraqmi archivokuna kanchu. Tinkisqayki, yanapaqpa qillqasqanpas kaypi rikhurinqa.',
   'awr.download': 'Uraykachiy',

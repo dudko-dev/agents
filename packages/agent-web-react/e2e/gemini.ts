@@ -14,8 +14,8 @@ export interface GeminiCall {
   user: string
   /** Function responses already in the conversation (tool-loop position). */
   functionResponses: { name: string; response: unknown }[]
-  /** Inline files sent (images, PDFs). */
-  inlineData: { mimeType: string; bytes: number }[]
+  /** Inline files sent (images, PDFs): `bytes` is the base64 length, `data` the base64 itself. */
+  inlineData: { mimeType: string; bytes: number; data: string }[]
   /** Names of the functions offered to the model on this call. */
   tools: string[]
   /**
@@ -235,7 +235,11 @@ export const mockGemini = async (
         .map((p) => p.functionResponse as { name: string; response: unknown }),
       inlineData: parts
         .filter((p) => p.inlineData)
-        .map((p) => ({ mimeType: p.inlineData!.mimeType, bytes: p.inlineData!.data.length })),
+        .map((p) => ({
+          mimeType: p.inlineData!.mimeType,
+          bytes: p.inlineData!.data.length,
+          data: p.inlineData!.data,
+        })),
       tools: (body.tools ?? []).flatMap((t) => (t.functionDeclarations ?? []).map((d) => d.name)),
       modalities: body.generationConfig?.responseModalities,
       thinkingLevel: body.generationConfig?.thinkingConfig?.thinkingLevel,

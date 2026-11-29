@@ -113,6 +113,9 @@ const sq: Catalog = {
   'files.note':
     'Skedarët mbeten në këtë shfletues. Asistenti mund t’i lexojë dhe të shkruajë të rinj.',
   'files.tooLarge': '{name} është më i madh se {mb} MB, prandaj nuk u shtua.',
+  'files.tooManyPixels': '{name} ka më shumë se {mp} megapiksel, prandaj nuk u shtua.',
+  'files.originalNotKept':
+    '{name} është më i madh se {mb} MB, prandaj në këtë pajisje u ruajt vetëm teksti i tij - origjinali nuk u ruajt.',
   'files.quota': 'Ky shfletues nuk ka më vend për {name}. Fshini disa skedarë dhe provoni përsëri.',
   'files.failed': '{name} nuk mund të ruhej.',
   'files.zipTooLarge':
@@ -551,6 +554,10 @@ const sq: Catalog = {
   'awr.attachTitle': 'Bashkëngjit skedarë ose figura (mund edhe t’i ngjitni ose t’i lëshoni këtu)',
   'awr.attachmentsOnly': '(bashkëngjitje)',
   'awr.binaryText': '{name} nuk është skedar teksti, prandaj nuk mund të bashkëngjitet si tekst.',
+  'awr.downscaledFrom': 'zvogëluar nga {size}',
+  'awr.convertedFrom': 'shndërruar nga {name}',
+  'awr.tooManyImages': '{names}: nuk u shtua - në një mesazh hyjnë të shumtën {max} figura.',
+  'awr.messageTooLarge': '{names}: nuk u shtua - mesazhi do të kalonte {mb} MB.',
   'awr.filesEmpty':
     'Ende nuk ka skedarë. Këtu shfaqet ajo që bashkëngjitni dhe ajo që shkruan asistenti.',
   'awr.download': 'Shkarko',

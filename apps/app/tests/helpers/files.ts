@@ -3,9 +3,10 @@ import type { JobAnswer, JobWorkerLike } from '../../src/tools/docs/job.ts'
 
 /**
  * A small real PDF: one page per entry, each line of an entry a line of text (Helvetica). A page
- * with no lines has no text at all - what a scan looks like to a parser.
+ * with no lines has no text at all - what a scan looks like to a parser. `padBytes` adds an
+ * object of that many bytes of stream data that no page uses: a large file, the same text.
  */
-export const makePdf = (pages: string[][]): Uint8Array => {
+export const makePdf = (pages: string[][], options: { padBytes?: number } = {}): Uint8Array => {
   const esc = (s: string) => s.replace(/[\\()]/g, (c) => `\\${c}`)
   const objects: string[] = []
   const kids = pages.map((_, i) => `${4 + i * 2} 0 R`).join(' ')
@@ -20,6 +21,10 @@ export const makePdf = (pages: string[][]): Uint8Array => {
       `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents ${5 + i * 2} 0 R >>`
     objects[5 + i * 2] = `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`
   })
+  if (options.padBytes)
+    objects.push(
+      `<< /Length ${options.padBytes} >>\nstream\n${'0'.repeat(options.padBytes)}\nendstream`,
+    )
   let out = '%PDF-1.4\n'
   const offsets: number[] = []
   for (let n = 1; n < objects.length; n++) {

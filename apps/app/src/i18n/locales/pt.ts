@@ -118,6 +118,9 @@ const pt: Catalog = {
   'files.clearConfirm': 'Apagar todos os ficheiros deste dispositivo? Não é possível anular.',
   'files.note': 'Os ficheiros ficam neste navegador. O assistente pode lê-los e escrever novos.',
   'files.tooLarge': '{name} tem mais de {mb} MB, por isso não foi adicionado.',
+  'files.tooManyPixels': '{name} tem mais de {mp} megapíxeis, por isso não foi adicionado.',
+  'files.originalNotKept':
+    '{name} tem mais de {mb} MB, por isso só o texto foi guardado neste dispositivo - o original não foi guardado.',
   'files.quota':
     'Este navegador já não tem espaço para {name}. Apague alguns ficheiros e tente de novo.',
   'files.failed': 'Não foi possível guardar {name}.',
@@ -575,6 +578,10 @@ const pt: Catalog = {
   'awr.attachTitle': 'Anexar ficheiros ou imagens (também os pode colar ou largar)',
   'awr.attachmentsOnly': '(anexos)',
   'awr.binaryText': '{name} não é um ficheiro de texto, por isso não pode ser anexado como texto.',
+  'awr.downscaledFrom': 'reduzida de {size}',
+  'awr.convertedFrom': 'convertido de {name}',
+  'awr.tooManyImages': '{names}: não adicionado - cabem no máximo {max} imagens numa mensagem.',
+  'awr.messageTooLarge': '{names}: não adicionado - a mensagem passaria de {mb} MB.',
   'awr.filesEmpty':
     'Ainda não há ficheiros. Aqui aparece o que anexar e o que o assistente escrever.',
   'awr.download': 'Transferir',

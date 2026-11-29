@@ -114,6 +114,9 @@ const tr: Catalog = {
   'files.clearConfirm': 'Bu cihazdaki tüm dosyalar silinsin mi? Bu işlem geri alınamaz.',
   'files.note': 'Dosyalar bu tarayıcıda kalır. Asistan onları okuyabilir ve yenilerini yazabilir.',
   'files.tooLarge': '{name} {mb} MB’tan büyük olduğu için eklenmedi.',
+  'files.tooManyPixels': '{name} {mp} megapikselden büyük olduğu için eklenmedi.',
+  'files.originalNotKept':
+    '{name} {mb} MB’tan büyük olduğu için bu cihazda yalnızca metni saklandı; orijinal kaydedilmedi.',
   'files.quota': 'Bu tarayıcıda {name} için yer kalmadı. Bazı dosyaları silip yeniden deneyin.',
   'files.failed': '{name} kaydedilemedi.',
   'files.zipTooLarge':
@@ -546,6 +549,10 @@ const tr: Catalog = {
   'awr.attachTitle': 'Dosya veya resim ekleyin (yapıştırabilir ya da buraya bırakabilirsiniz)',
   'awr.attachmentsOnly': '(ekler)',
   'awr.binaryText': '{name} bir metin dosyası değil, bu yüzden metin olarak eklenemez.',
+  'awr.downscaledFrom': '{size} boyutundan küçültüldü',
+  'awr.convertedFrom': '{name} dosyasından dönüştürüldü',
+  'awr.tooManyImages': '{names}: eklenmedi - bir mesajda en fazla {max} görsel olabilir.',
+  'awr.messageTooLarge': '{names}: eklenmedi - mesaj {mb} MB’ı aşardı.',
   'awr.filesEmpty': 'Henüz dosya yok. Eklediğiniz ve asistanın yazdığı dosyalar burada görünür.',
   'awr.download': 'İndir',
   'awr.delete': 'Sil',

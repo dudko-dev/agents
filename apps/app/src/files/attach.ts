@@ -1,6 +1,7 @@
 import type { Translate } from '../i18n/format.ts'
 import type { JobWorkerLike } from '../tools/docs/job.ts'
 import { convertPdf, isScanned, pdfAttachment } from '../tools/docs/pdf.ts'
+import { FILE_LIMITS } from './limits.ts'
 import { safeFileName } from './names.ts'
 import type { Workspace } from './workspace.ts'
 
@@ -15,8 +16,11 @@ const isPdf = (file: File) => file.type === 'application/pdf' || /\.pdf$/i.test(
 export interface HeldPdf {
   /** The message's attachment, as the composer got it: what is recognised at send time. */
   text: string
-  /** The original, to keep next to its Markdown. */
-  pdf: { path: string; bytes: Uint8Array }
+  /**
+   * The original, to keep next to its Markdown - `bytes` absent when it is over the workspace's
+   * cap: it is not held, and the send says it was not kept (its text is).
+   */
+  pdf: { path: string; bytes?: Uint8Array }
   /** A long document, whole (the message carries its beginning). */
   full?: { path: string; text: string }
 }
@@ -35,7 +39,7 @@ export class HeldAttachments {
 
   hold(entry: HeldPdf): void {
     this.held.push(entry)
-    const bytes = () => this.held.reduce((n, e) => n + e.pdf.bytes.length, 0)
+    const bytes = () => this.held.reduce((n, e) => n + (e.pdf.bytes?.length ?? 0), 0)
     while (
       this.held.length > 1 &&
       (this.held.length > HELD_LIMITS.entries || bytes() > HELD_LIMITS.bytes)
@@ -66,15 +70,23 @@ export class HeldAttachments {
  *   only then): said in words, instead of the run failing at the provider.
  */
 export const createAttachConverter =
-  (deps: { held: HeldAttachments; pdfWorker: () => JobWorkerLike; t: Translate }) =>
+  (deps: {
+    held: HeldAttachments
+    pdfWorker: () => JobWorkerLike
+    t: Translate
+    /** The largest original kept in the workspace (default: its cap, `FILE_LIMITS.maxFileBytes`). */
+    keepUpTo?: number
+  }) =>
   async (file: File): Promise<{ text: string; name: string }> => {
     const { t } = deps
     if (!isPdf(file))
       throw new AttachError(t(file.type.startsWith('image/') ? 'att.noImages' : 'att.noFiles'))
     const name = safeFileName(file.name, 'document.pdf')
     const bytes = new Uint8Array(await file.arrayBuffer())
-    // The original, kept for the send (the conversion takes the buffer: a copy).
-    const original = bytes.slice()
+    // The original, kept for the send (the conversion takes the buffer: a copy) - unless the
+    // workspace could not keep it: then it is not held at all, and only its text goes and stays.
+    const keeps = bytes.length <= (deps.keepUpTo ?? FILE_LIMITS.maxFileBytes)
+    const original = keeps ? bytes.slice() : undefined
     let result
     try {
       result = await convertPdf(deps.pdfWorker, bytes)
@@ -86,7 +98,7 @@ export const createAttachConverter =
     const attachment = pdfAttachment(result, name)
     deps.held.hold({
       text: attachment.text,
-      pdf: { path: `/attachments/${name}`, bytes: original },
+      pdf: { path: `/attachments/${name}`, ...(original ? { bytes: original } : {}) },
       ...(attachment.full ? { full: attachment.full } : {}),
     })
     return { text: attachment.text, name: attachment.name }
@@ -97,15 +109,19 @@ export const createAttachConverter =
  * workspace (`/attachments/…`), and the Markdown of a held PDF arriving there is the signal - its
  * original, and a long document's whole text, are written with it, before the run starts (the
  * composer awaits its write). One that cannot be kept (the size cap, the browser's quota) is said
- * by the workspace (`onWriteFailure`); the message still goes. Returns how to stop.
+ * by the workspace (`onWriteFailure`); an original over the cap, never held, is said the same way
+ * (`not-kept`: its text was kept); the message still goes. Returns how to stop.
  */
 export const keepSentAttachments = (files: Workspace, held: HeldAttachments): (() => void) =>
   files.onWritten(async (path, content) => {
     if (typeof content !== 'string' || !path.startsWith('/attachments/')) return
     const entry = held.take(content)
     if (!entry) return
+    if (!entry.pdf.bytes) files.report({ path: entry.pdf.path, problem: 'not-kept' })
     const writes: [string, string | Uint8Array, string][] = [
-      [entry.pdf.path, entry.pdf.bytes, 'application/pdf'],
+      ...(entry.pdf.bytes
+        ? ([[entry.pdf.path, entry.pdf.bytes, 'application/pdf']] as [string, Uint8Array, string][])
+        : []),
       ...(entry.full
         ? ([[entry.full.path, entry.full.text, 'text/markdown']] as [string, string, string][])
         : []),

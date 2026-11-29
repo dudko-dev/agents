@@ -117,6 +117,9 @@ const hr: Catalog = {
   'files.clearConfirm': 'Izbrisati sve datoteke s ovog uređaja? To se ne može poništiti.',
   'files.note': 'Datoteke ostaju u ovom pregledniku. Asistent ih može čitati i stvarati nove.',
   'files.tooLarge': 'Datoteka {name} veća je od {mb} MB pa nije dodana.',
+  'files.tooManyPixels': 'Slika {name} ima više od {mp} megapiksela pa nije dodana.',
+  'files.originalNotKept':
+    'Datoteka {name} veća je od {mb} MB pa je na ovom uređaju spremljen samo njezin tekst - izvornik nije spremljen.',
   'files.quota':
     'U ovom pregledniku više nema mjesta za {name}. Izbrišite neke datoteke i pokušajte ponovno.',
   'files.failed': 'Datoteku {name} nije bilo moguće spremiti.',
@@ -559,6 +562,10 @@ const hr: Catalog = {
   'awr.attachTitle': 'Priloži datoteke ili slike (možete ih i zalijepiti ili ispustiti)',
   'awr.attachmentsOnly': '(privici)',
   'awr.binaryText': '{name} nije tekstna datoteka pa se ne može priložiti kao tekst.',
+  'awr.downscaledFrom': 'smanjeno s {size}',
+  'awr.convertedFrom': 'pretvoreno iz {name}',
+  'awr.tooManyImages': '{names}: nije dodano - u jednu poruku stane najviše {max} slika.',
+  'awr.messageTooLarge': '{names}: nije dodano - poruka bi bila veća od {mb} MB.',
   'awr.filesEmpty':
     'Još nema datoteka. Ovdje će se pojaviti ono što priložite i ono što zapiše asistent.',
   'awr.download': 'Preuzmi',

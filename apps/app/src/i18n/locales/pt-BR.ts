@@ -120,6 +120,9 @@ const ptBR: Catalog = {
   'files.note':
     'Os arquivos ficam neste navegador. O assistente pode ler esses arquivos e escrever novos.',
   'files.tooLarge': '{name} tem mais de {mb} MB, por isso não foi adicionado.',
+  'files.tooManyPixels': '{name} tem mais de {mp} megapixels, por isso não foi adicionado.',
+  'files.originalNotKept':
+    '{name} tem mais de {mb} MB, por isso só o texto foi guardado neste dispositivo - o original não foi salvo.',
   'files.quota':
     'Este navegador não tem mais espaço para {name}. Apague alguns arquivos e tente de novo.',
   'files.failed': 'Não foi possível salvar {name}.',
@@ -573,6 +576,10 @@ const ptBR: Catalog = {
   'awr.attachTitle': 'Anexar arquivos ou imagens (você também pode colar ou soltar aqui)',
   'awr.attachmentsOnly': '(anexos)',
   'awr.binaryText': '{name} não é um arquivo de texto, por isso não pode ser anexado como texto.',
+  'awr.downscaledFrom': 'reduzida de {size}',
+  'awr.convertedFrom': 'convertido de {name}',
+  'awr.tooManyImages': '{names}: não adicionado - cabem no máximo {max} imagens em uma mensagem.',
+  'awr.messageTooLarge': '{names}: não adicionado - a mensagem passaria de {mb} MB.',
   'awr.filesEmpty':
     'Ainda não há arquivos. Aqui aparece o que você anexa e o que o assistente escreve.',
   'awr.download': 'Baixar',
