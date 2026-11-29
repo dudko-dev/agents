@@ -337,7 +337,9 @@ its own.
 - `src/pwa/` — `manifest`, `sw-core` (pure: pages are never stored at run time - an OAuth
   callback's query must not reach Cache Storage - offline they get the shell; `/assets/` kept only
   as script / style / wasm / font / image; answers only from the app's own `agent-app-shell-*`
-  caches; an old version's cache kept while other windows are open), `sw` (one classic script; the
+  caches, matched with `ignoreVary` (a hashed file or the shell is the same bytes whatever the
+  request's headers: Vite's preview answers `Vary: Origin`, and with it the install's copies missed
+  the page's module requests - offline the app did not start; `e2e/pwa.spec.ts`); an old version's cache kept while other windows are open), `sw` (one classic script; the
   install fails, and leaves no cache, when a shell file is not a 200; it never skips waiting by
   itself), `register` + `use-update` + `update-policy` (a new version takes over at once when idle,
   after "Update ready - Reload" during a run or a draft), `install` + `use-install`.
