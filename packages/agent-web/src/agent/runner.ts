@@ -18,7 +18,14 @@ import {
   estimateMessagesTokens,
   estimateTokens,
 } from '../memory/compress.js'
+import {
+  createActionRecorder,
+  neutralizeActionRecords,
+  withActionRecord,
+  type ActionFileOp,
+} from '../memory/action-record.js'
 import type { StoredMessage } from '../memory/store.js'
+import { fileToolBindingOf } from '../files/tools.js'
 import { buildModelFromStage, resolveStage } from '../providers/registry.js'
 import { defaultPrompts, hasAttachedMark, NO_ATTACHMENT_NOTE, type Prompts } from '../prompts.js'
 import {
@@ -222,6 +229,14 @@ export interface RunResult {
    * stopped or ended). Send them as the next run. Empty when everything was delivered.
    */
   undelivered?: string[]
+  /**
+   * The runner's record of what the run DID - `[done: ...]`: each tool it called and how the calls
+   * ended, the files written or deleted, the media made (and whether generate_image's reference
+   * pictures were used), the helpers, whether a question was answered - as the session memory keeps
+   * it on the assistant's message (see `withActionRecord`). Absent when no tool ran. A stopped or
+   * failed run has it too: what it did before it ended.
+   */
+  actionRecord?: string
 }
 
 export interface CompactOptions {
@@ -642,6 +657,12 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
   const baseTools: AgentToolSet = sandbox
     ? { ...filterTools(sandbox.tools, config.availableTools, config.excludedTools), ...hostTools }
     : hostTools
+  // The tools that write or delete a workspace file, by their binding (any prefix): the action
+  // record keeps the paths they wrote.
+  const fileOp = (name: string): ActionFileOp | undefined => {
+    const op = Object.hasOwn(baseTools, name) ? fileToolBindingOf(baseTools[name])?.op : undefined
+    return op === 'write' || op === 'delete' ? op : undefined
+  }
   // The prompts mention run_js only while it is the sandbox's own tool (not filtered out, not
   // replaced by a host tool of the same name).
   const sandboxNotes =
@@ -934,8 +955,13 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
     // resume, `seq` counts the events of one attempt from 1 - (attempt, seq) is their total order
     // across crashes and reloads.
     const attempt = resumed ? resumeAttemptOf(resumed) : 1
+    // What the turn DID, read from its own events as they are emitted (and, resuming, from the
+    // calls of the steps already done): the session memory keeps it with the answer.
+    const actions = createActionRecorder({ fileOp })
+    for (const done of resumed?.trace ?? []) for (const call of done.toolCalls) actions.add(call)
     let seq = 0
     const emit = (event: AgentEvent): void => {
+      actions.observe(event)
       const numbered = { ...event, seq: ++seq, attempt }
       try {
         opts.onEvent?.(numbered)
@@ -981,6 +1007,15 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
       } catch {
         /* persistence is best-effort */
       }
+    }
+    // The assistant's turn as memory keeps it: the answer and, on its last line, the runner's
+    // record of what the turn did. A turn that ended without an answer (stopped, failed) keeps its
+    // record too - when a tool ran; with none there is nothing to keep.
+    const rememberTurn = async (answer: string, ended?: 'stopped' | 'failed'): Promise<void> => {
+      const record = actions.record()
+      if (record) result.actionRecord = record
+      if (!answer && !record) return
+      await remember({ role: 'assistant', content: withActionRecord(answer, record, ended) })
     }
 
     // ── per-run tool state: skills, discovered tools, call budget, current step
@@ -1174,7 +1209,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
           ...(m.origin ? { origin: m.origin } : {}),
         })
         log.info(`message from the user (delivered at ${at}):`, m.text)
-        void remember({ role: 'user', content: m.text })
+        void remember({ role: 'user', content: neutralizeActionRecords(m.text) })
       }
       return taken.map((m) => m.text)
     }
@@ -1340,15 +1375,18 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
     if (!resumed)
       await remember({
         role: 'user',
+        // Only the runner writes a "[done: ...]": the user's own look-alike is made harmless.
         content: images.length
-          ? `${text}\n[attached: ${images.map((f, i) => f.name ?? `${attachmentKind(f)} ${i + 1}`).join(', ')}]`
-          : text,
+          ? `${neutralizeActionRecords(text)}\n[attached: ${images.map((f, i) => f.name ?? `${attachmentKind(f)} ${i + 1}`).join(', ')}]`
+          : neutralizeActionRecords(text),
       })
     log.info('run:', text, images.length ? `(+${images.length} image(s))` : '')
 
-    const stop = (): RunResult => {
+    // A stop keeps what the turn did before it (when a tool ran) in the session memory.
+    const stop = async (): Promise<RunResult> => {
       emit({ type: 'stopped' })
       result.stopped = true
+      await rememberTurn('', 'stopped')
       return result
     }
 
@@ -1421,7 +1459,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
           return result
         }
         emit({ type: 'final', text: direct.text })
-        await remember({ role: 'assistant', content: direct.text })
+        await rememberTurn(direct.text)
         result.final = direct.text
         return result
       }
@@ -1855,7 +1893,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
       }
       log.info(`done — ${result.applied} tool call(s) applied over ${result.steps} step(s)`)
       emit({ type: 'final', text: summary })
-      await remember({ role: 'assistant', content: summary })
+      await rememberTurn(summary)
       result.final = summary
 
       // 4) COMPACT persisted history (legacy chars threshold, or the configured
@@ -1897,6 +1935,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
       emit({ type: 'error', phase: 'run', error: errMessage(err) })
       result.final = errMessage(err)
       track.error = errMessage(err)
+      await rememberTurn('', 'failed')
       return result
     }
   }

@@ -964,6 +964,47 @@ sibling's `@dudko.dev/agent/pipeline-engine` is the same file. It is a copy of t
 entry carries, not the same objects: an error thrown by one is not `instanceof` the other's class -
 compare `error.name`. More: [docs/capabilities.md](docs/capabilities.md#pipelines-a-graph-of-agents).
 
+## Memory: what a turn said, and what it did
+
+With `memory` (`IndexedDBStore` / `MemoryStore`) every run keeps its turn in the session: the user's
+message (with `[attached: …]` naming its files) and the answer, and on the answer's last line the
+runner's record of what the turn **did**:
+
+```text
+Here you are on a dinosaur.
+[done: generate_image → /media/image-1a2b3c4d5e6f.png (reference /attachments/me.png used); fs_write /notes.md; web_search ×2]
+```
+
+The next turns' planner and answering stage read it in their `CONVERSATION SO FAR`, with one fixed
+sentence saying what such a line is (`ACTION_RECORD_NOTE`, in the user prompt and only while a record
+is shown: the system prompts do not change). Without it a later turn knows only what an answer
+SAID: "did you use my photo?" was answered "no" from a vague earlier answer, though the photo had
+gone with the prompt.
+
+- **Written by the runner, never by a model**, from the run's own events: each tool by name, how its
+  calls ended (`×n`, `failed`, `denied`, `unfinished` - no result came before a stop), the paths the
+  file tools wrote or deleted, what `generate_image` / `generate_speech` made and generate_image's
+  reference pictures (`used` / `NOT used`), which helper (`spawn_subagent`, by its role), whether a
+  question was answered (`ask_user`: `answered` / `declined` / `not answered` - never the words),
+  the files a `run_js` program wrote. A helper's own calls are its own run's. `find_tools`,
+  `load_skill` and `read_skill_file` are left out; a turn without a tool call has no record.
+- **Bounded and cleaned**: at most 300 characters (`ACTION_RECORD_MAX_CHARS`, then "; and n more"),
+  three paths per tool (", +n more"), a path or name at most 60 characters, one line, no bracket,
+  `;`, control or invisible character. A path the model chose is data, never instructions.
+- **Only the runner writes one**: a `[done:` in a model's answer, a summary or the user's own message
+  is kept as `(done:`.
+- **A stopped or failed run** keeps what it did before it ended (when a tool ran):
+  `(The run was stopped before it answered.)` and the record.
+- **Clipping and compaction keep it**: a message clipped to 400 characters in the planner's prompt
+  keeps its record, and a compaction summary keeps the records of the turns it folds in after the
+  model's text (the newest, up to 900 characters); the summariser is told what they are.
+- `result.actionRecord` is the record (also on a stopped or failed run); `withActionRecord(text,
+  record)` makes the stored text, for a host that keeps a transcript of its own; `actionRecordOf(x)`
+  reads it from a result. A transcript rebuilt from a UI's messages (a backup restore) has none.
+
+Details: [the memory](docs/capabilities.md#memory-what-a-turn-said-and-what-it-did) ·
+[why the runner writes it](docs/design.md#the-action-record-written-by-the-runner-not-the-model).
+
 ## Several tabs
 
 An installed PWA window and a browser tab of the same site share IndexedDB - the vault, the files,
@@ -1059,7 +1100,7 @@ Details: [Several tabs](docs/capabilities.md#several-tabs) ·
 | `systemPrompt` / `prompts` | — | prepended to every phase / override any phase's prompt builder |
 | `mcpInstructions` | `true` | show the model the `instructions` MCP servers send on connect (planner + executor, marked third-party, capped); `false` keeps them out |
 | `describeState` | — | serialize world state into prompt context |
-| `memory` | — | `ContextStore` (`IndexedDBStore` / `MemoryStore`); recent turns are read back into the planner prompt |
+| `memory` | — | `ContextStore` (`IndexedDBStore` / `MemoryStore`); recent turns are read back into the planner prompt, each answer with the runner's record of what its turn did (`[done: …]`, `result.actionRecord`) - see [Memory](#memory-what-a-turn-said-and-what-it-did) |
 | `sessionId` | — | names the stored conversation in `memory`, and the bucket `agent.sessionUsage()` counts into |
 | `sessionRelay` | `{ control: true }` | what the session's running tab offers the site's other tabs: its events (posted once a tab asks) and, with `control`, a message (`origin: 'another-tab'`) or a stop. `{ control: false }`: watchable only; `false`: nothing relayed — see [security](docs/security.md#several-tabs-what-crosses-and-who-can-post) |
 | `sessionLock` | `'wait'` | one run per session across the site's tabs, when `memory` is shared (`IndexedDBStore`): a second run of the session waits for the first (`session.busy` / `session.acquired`), `'fail'` throws `SessionBusyError`, `'off'` = no lock and no relay (the last write wins). The running tab relays the run to the others (`watchSession`) — see [Several tabs](#several-tabs) |

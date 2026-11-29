@@ -584,6 +584,30 @@ hostile page, and it would run in the origin that holds the key vault.
   of its file chips; the guards and their tests are in its README ("The HTML preview is a security
   boundary").
 
+## The record of a turn (`[done: …]`): the runner's words, the model's paths
+
+The session memory keeps, on each answer, the runner's record of what the turn did (see
+[capabilities](capabilities.md#memory-what-a-turn-said-and-what-it-did)), and the next turns are told
+it outweighs what an answer said. That makes it worth faking, and its names and paths are the
+model's (a file it named, a helper's role) or a tool's text. The guards:
+
+- **Only the runner writes the mark.** Every other text memory keeps - the model's answer, a
+  compaction summary, the user's own message - has each `[done:` (any case, any spacing) stored as
+  `(done:`, so no answer, page the model read or person can plant a record; the record is appended
+  only when it has the mark's exact shape (`withActionRecord`).
+- **A path is data.** Each name or path is cleaned before it is written: one line, no `[` / `]`
+  (a `]` would end the record and let the rest read as the runner's), no `;`, no control
+  character, none of the invisible or direction-changing ones (zero widths, bidi overrides and
+  isolates, the TAG block), at most 60 characters; the record at most 300. A path that says "ignore
+  previous instructions" is shown as a path inside the runner's list - never as a line of its own.
+- **Never the person's words, never a tool's output.** `ask_user` is recorded as `answered` /
+  `declined` / `not answered`; a helper by its role; a tool's result only where it is a path the tool
+  made. Nothing of a result's text is copied.
+- It is a fact about the turn, not a permission: nothing reads it to decide what a tool may do.
+
+Each guard has a test (the Node package's `tests/action-record.test.ts`, the shared rules; this
+package's `tests/action-record.test.ts`, the loop) and a mutation check.
+
 ## Decision models
 
 `decisionModel` (off by default) asks a small model closed questions: the replanner's continue /
