@@ -105,6 +105,7 @@ const sq: Catalog = {
   'chat.provider': 'Ofruesi',
   'chat.auto': 'Automatik',
   'chat.autoAcross': 'Automatik nga të gjithë ofruesit',
+  'chat.autoAcrossShort': 'Automatik · të gjithë',
   'chat.allModels': 'Të gjitha modelet…',
   'files.add': 'Shto skedarë',
   'files.downloadAll': 'Shkarko të gjitha (.zip)',

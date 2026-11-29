@@ -108,6 +108,7 @@ const fi: Catalog = {
   'chat.provider': 'Tarjoaja',
   'chat.auto': 'Automaattinen',
   'chat.autoAcross': 'Automaattinen kaikista tarjoajista',
+  'chat.autoAcrossShort': 'Automaattinen · kaikki',
   'chat.allModels': 'Kaikki mallit…',
   'files.add': 'Lisää tiedostoja',
   'files.downloadAll': 'Lataa kaikki (.zip)',

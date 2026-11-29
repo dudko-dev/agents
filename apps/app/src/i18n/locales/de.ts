@@ -110,6 +110,7 @@ const de: Catalog = {
   'chat.provider': 'Anbieter',
   'chat.auto': 'Auto',
   'chat.autoAcross': 'Auto über alle Anbieter',
+  'chat.autoAcrossShort': 'Auto · alle',
   'chat.allModels': 'Alle Modelle…',
   'files.add': 'Dateien hinzufügen',
   'files.downloadAll': 'Alle herunterladen (.zip)',

@@ -743,10 +743,17 @@ export const ChatScreen = ({
               : acrossInUse
                 ? t('chat.autoAcross')
                 : `${PROVIDERS[operator].label} · ${t('chat.auto')}`,
-          // On a phone, when that does not fit: the model without its provider (the full label
-          // stays the tooltip). Auto across providers has no shorter name.
-          ...(picks && !acrossInUse
-            ? { shortLabel: answering && chatModel ? answering.label : t('chat.auto') }
+          // On a phone, when that does not fit: the model without its provider, "Auto", or "Auto ·
+          // all" for Auto across providers (the full label stays the tooltip).
+          ...(picks
+            ? {
+                shortLabel:
+                  answering && chatModel
+                    ? answering.label
+                    : acrossInUse
+                      ? t('chat.autoAcrossShort')
+                      : t('chat.auto'),
+              }
             : {}),
           options: modelMenu,
           value: menuValue,

@@ -111,6 +111,7 @@ const ro: Catalog = {
   'chat.provider': 'Furnizor',
   'chat.auto': 'Automat',
   'chat.autoAcross': 'Automat, de la toți furnizorii',
+  'chat.autoAcrossShort': 'Automat · toți',
   'chat.allModels': 'Toate modelele…',
   'files.add': 'Adăugați fișiere',
   'files.downloadAll': 'Descarcă tot (.zip)',

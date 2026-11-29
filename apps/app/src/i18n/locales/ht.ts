@@ -105,6 +105,7 @@ const ht: Catalog = {
   'chat.provider': 'Founisè',
   'chat.auto': 'Otomatik',
   'chat.autoAcross': 'Otomatik nan tout founisè yo',
+  'chat.autoAcrossShort': 'Otomatik · tout',
   'chat.allModels': 'Tout modèl yo…',
   'files.add': 'Ajoute fichye',
   'files.downloadAll': 'Telechaje tout (.zip)',

@@ -109,6 +109,7 @@ const hu: Catalog = {
   'chat.provider': 'Szolgáltató',
   'chat.auto': 'Automatikus',
   'chat.autoAcross': 'Automatikus, minden szolgáltatóból',
+  'chat.autoAcrossShort': 'Automatikus · mind',
   'chat.allModels': 'Minden modell…',
   'files.add': 'Fájlok hozzáadása',
   'files.downloadAll': 'Összes letöltése (.zip)',

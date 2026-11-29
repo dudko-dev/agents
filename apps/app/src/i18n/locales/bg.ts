@@ -107,6 +107,7 @@ const bg: Catalog = {
   'chat.provider': 'Доставчик',
   'chat.auto': 'Авто',
   'chat.autoAcross': 'Авто сред всички доставчици',
+  'chat.autoAcrossShort': 'Авто · всички',
   'chat.allModels': 'Всички модели…',
   'files.add': 'Добави файлове',
   'files.downloadAll': 'Изтегляне на всички (.zip)',

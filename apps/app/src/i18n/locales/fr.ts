@@ -113,6 +113,7 @@ const fr: Catalog = {
   'chat.provider': 'Fournisseur',
   'chat.auto': 'Auto',
   'chat.autoAcross': 'Auto, tous fournisseurs confondus',
+  'chat.autoAcrossShort': 'Auto · tous',
   'chat.allModels': 'Tous les modèles…',
   'files.add': 'Ajouter des fichiers',
   'files.downloadAll': 'Tout télécharger (.zip)',

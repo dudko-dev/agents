@@ -126,6 +126,7 @@ export const en = {
   'chat.provider': 'Provider',
   'chat.auto': 'Auto',
   'chat.autoAcross': 'Auto across providers',
+  'chat.autoAcrossShort': 'Auto · all',
   'chat.allModels': 'All models…',
 
   // ── files, documents, images ──

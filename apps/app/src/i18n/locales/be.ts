@@ -111,6 +111,7 @@ const be: Catalog = {
   'chat.provider': 'Пастаўшчык',
   'chat.auto': 'Аўта',
   'chat.autoAcross': 'Аўта сярод усіх пастаўшчыкоў',
+  'chat.autoAcrossShort': 'Аўта · усе',
   'chat.allModels': 'Усе мадэлі…',
   'files.add': 'Дадаць файлы',
   'files.downloadAll': 'Спампаваць усё (.zip)',
