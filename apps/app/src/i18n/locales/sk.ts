@@ -128,8 +128,14 @@ const sk: Catalog = {
   'files.zipTooLarge':
     'Súbory majú spolu viac ako {mb} MB: to je na jeden archív v tomto prehliadači priveľa. Stiahnite ich jednotlivo.',
   'files.zipFailed': 'Archív sa nepodarilo vytvoriť.',
-  'pdf.scanned':
-    'Toto PDF je sken: obsahuje obrázky strán bez textu, takže nie je čo čítať. Rozpoznávanie textu tu nie je k dispozícii.',
+  'pdf.scanSeen': 'Sken · strany, ktoré asistent vidí: {shown} z {total}',
+  'pdf.scanNoImages': 'Sken · tento model chatu nečíta obrázky, takže ho asistent nevidí',
+  'pdf.mixedSeen': 'Naskenované strany, ktoré asistent vidí ako obrázky: {shown} z {pages}',
+  'pdf.mixedNoImages': 'Naskenované strany, ktoré tento model chatu neprečíta: {pages}',
+  'pdf.scanReading': 'Číta sa sken {name}: strana {page} z {total}',
+  'pdf.scanStop': 'Zastaviť',
+  'pdf.scanUnreadable': 'Toto PDF je sken a žiadnu jeho stranu sa nepodarilo prečítať ako obrázok.',
+  'pdf.scanStopped': 'Zastavené: z {name} sa nič nepriložilo.',
   'pdf.failed':
     'Toto PDF sa nepodarilo prečítať. Môže byť poškodené, chránené heslom alebo príliš veľké.',
   'att.noImages':
@@ -371,6 +377,8 @@ const sk: Catalog = {
   'ks.title': 'Vyhľadávanie vo vašich súboroch a chatoch',
   'ks.lead':
     'Asistent nájde, čo hľadáte, v textových súboroch vášho pracovného priestoru (poznámky, Markdown, CSV, JSON, HTML), v texte priložených PDF a vo vašich starších chatoch, aj keď nepoviete, kde to je. Index, v ktorom hľadá, je len v tomto zariadení a nič nestojí: modelu, ktorý odpovedá, ide len to, čo hľadanie nájde, ako zvyšok konverzácie. Súbory nad {max} MB sa vynechávajú.',
+  'ks.scans':
+    'Naskenované PDF nemá text, takže v tomto hľadaní nie je: asistent číta jeho strany ako obrázky v chate, ku ktorému ste ho priložili.',
   'ks.on': 'Hľadať v mojich súboroch a chatoch',
   'ks.off':
     'Vypnuté: asistent nemôže hľadať vo vašich súboroch a chatoch a index je z tohto zariadenia vymazaný. Zapnite, aby sa znova zostavil.',

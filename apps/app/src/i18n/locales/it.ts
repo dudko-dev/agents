@@ -126,8 +126,16 @@ const it: Catalog = {
   'files.zipTooLarge':
     'I file superano {mb} MB in totale: troppo per un solo archivio in questo browser. Scaricali uno alla volta.',
   'files.zipFailed': 'Non è stato possibile creare l’archivio.',
-  'pdf.scanned':
-    'Questo PDF è una scansione: contiene immagini di pagine senza testo, quindi non c’è nulla da leggere. Il riconoscimento del testo qui non è disponibile.',
+  'pdf.scanSeen': "Scansione · pagine che l'assistente vede: {shown} di {total}",
+  'pdf.scanNoImages':
+    "Scansione · questo modello di chat non legge le immagini, quindi l'assistente non la vede",
+  'pdf.mixedSeen': "Pagine scansionate che l'assistente vede come immagini: {shown} di {pages}",
+  'pdf.mixedNoImages': 'Pagine scansionate che questo modello di chat non può leggere: {pages}',
+  'pdf.scanReading': 'Lettura della scansione {name}: pagina {page} di {total}',
+  'pdf.scanStop': 'Interrompi',
+  'pdf.scanUnreadable':
+    'Questo PDF è una scansione e nessuna delle sue pagine è stata letta come immagine.',
+  'pdf.scanStopped': 'Interrotto: nulla di {name} è stato allegato.',
   'pdf.failed':
     'Non è stato possibile leggere questo PDF. Potrebbe essere danneggiato, protetto da password o troppo grande.',
   'att.noImages':
@@ -373,6 +381,8 @@ const it: Catalog = {
   'ks.title': 'Ricerca nei tuoi file e nelle tue chat',
   'ks.lead':
     'L’assistente può trovare ciò che cerchi nei file di testo del tuo spazio di lavoro (note, Markdown, CSV, JSON, HTML), nel testo dei PDF allegati e nelle tue chat passate, senza che tu dica dove si trova. L’indice in cui cerca resta solo su questo dispositivo e non costa nulla: al modello che risponde va solo ciò che la ricerca trova, come il resto della chat. I file oltre {max} MB vengono esclusi.',
+  'ks.scans':
+    "Un PDF scansionato non ha testo, quindi non è in questa ricerca: l'assistente ne legge le pagine come immagini nella chat in cui l'hai allegato.",
   'ks.on': 'Cerca nei miei file e nelle mie chat',
   'ks.off':
     'Disattivato: l’assistente non può cercare nei tuoi file e nelle tue chat, e l’indice è eliminato da questo dispositivo. Attivalo per ricostruirlo.',

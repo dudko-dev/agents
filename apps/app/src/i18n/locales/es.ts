@@ -130,8 +130,16 @@ const es: Catalog = {
   'files.zipTooLarge':
     'Los archivos ocupan más de {mb} MB en total: demasiado para un solo archivo comprimido en este navegador. Descárgalos uno por uno.',
   'files.zipFailed': 'No se pudo crear el archivo comprimido.',
-  'pdf.scanned':
-    'Este PDF es un escaneo: contiene imágenes de páginas sin texto, así que no hay nada que leer. Aquí no hay reconocimiento de texto.',
+  'pdf.scanSeen': 'Escaneo · páginas que ve el asistente: {shown} de {total}',
+  'pdf.scanNoImages':
+    'Escaneo · este modelo de chat no lee imágenes, así que el asistente no lo ve',
+  'pdf.mixedSeen': 'Páginas escaneadas que el asistente ve como imágenes: {shown} de {pages}',
+  'pdf.mixedNoImages': 'Páginas escaneadas que este modelo de chat no puede leer: {pages}',
+  'pdf.scanReading': 'Leyendo el escaneo {name}: página {page} de {total}',
+  'pdf.scanStop': 'Detener',
+  'pdf.scanUnreadable':
+    'Este PDF es un escaneo y no se pudo leer ninguna de sus páginas como imagen.',
+  'pdf.scanStopped': 'Detenido: no se adjuntó nada de {name}.',
   'pdf.failed':
     'No se ha podido leer este PDF. Puede estar dañado, protegido con contraseña o ser demasiado grande.',
   'att.noImages':
@@ -379,6 +387,8 @@ const es: Catalog = {
   'ks.title': 'Búsqueda en tus archivos y chats',
   'ks.lead':
     'El asistente puede encontrar cosas en los archivos de texto de tu espacio de trabajo (notas, Markdown, CSV, JSON, HTML), en el texto de los PDF adjuntos y en tus chats anteriores, sin que le digas dónde están. El índice en el que busca está solo en este dispositivo y no cuesta nada: al modelo que responde solo llega lo que encuentra la búsqueda, como el resto del chat. Los archivos de más de {max} MB se dejan fuera.',
+  'ks.scans':
+    'Un PDF escaneado no tiene texto, así que no está en esta búsqueda: el asistente lee sus páginas como imágenes en el chat donde lo adjuntaste.',
   'ks.on': 'Buscar en mis archivos y chats',
   'ks.off':
     'Desactivado: el asistente no puede buscar en tus archivos y chats, y el índice se borra de este dispositivo. Actívalo para crearlo de nuevo.',

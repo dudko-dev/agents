@@ -35,7 +35,8 @@ An everyday assistant that runs entirely in the browser, built on
 - **Files and documents, on the device**: a workspace of files in the browser (attach with "+",
   paste or drop; the Files panel; download one or all as a .zip; delete) that the assistant reads and writes
   (`fs_list` / `fs_read` / `fs_write` / `fs_delete`). An attached PDF becomes Markdown in a Web
-  Worker ([`@dudko.dev/pdf-to-md-core`](https://pdf2md.dudko.dev), no OCR: a scan is said so);
+  Worker ([`@dudko.dev/pdf-to-md-core`](https://pdf2md.dudko.dev), no OCR: a scan's pages go to a
+  chat model that reads images as pictures - at most 20 a message - and to one that does not, a note says so);
   a picture becomes an SVG (`vectorize_image`,
   [`@dudko.dev/vectorize-core`](https://vectorize.dudko.dev)); a CSV or JSON file becomes a table
   (`sql_load_file`), and `run_js` reads the files (`fs.readFile`). Nothing is uploaded anywhere.
@@ -132,6 +133,7 @@ nothing is switched or retried by itself.
 | An attached PDF | converted when attached, saved when the message is SENT: the PDF as it came, plus `name.md`; one removed before sending leaves nothing. A document over 40 000 characters is sent as its beginning (`name.excerpt.md`) with the path of the whole text |
 | Download all (.zip) | made in the browser: every file under its path; up to 512 MB of files together, otherwise said in words |
 | An HTML file | drawn in a sandboxed frame: static (its scripts never run), no network, no access to the app; "Source" shows its text |
+| A scanned PDF (no text) | its pages as pictures, when the chat model reads images: the first 20 pages (the rest are named to the model and to you), each the page's own picture out of the PDF made smaller in a worker (1568 px / 1.15 MP, JPEG, at most 800 KB; a page over 40 MP is not decoded), saved when sent as `name-page-N.jpg` next to the PDF and the note `name.scan.md`; the attachment says how many pages the assistant sees. "Reading the scan…: page 3 of 20" above the composer has Stop (the pages read so far go). With a model that reads no images nothing is read, and the attachment and the model are told. A text PDF with scanned pages: its text, and those pages as pictures. Not in the search over your files (no text) |
 | PDF → Markdown, raster → SVG | one Web Worker per job, stopped after 60 s; a trace works on at most 2 megapixels |
 | `sql_load_file` | 8 million characters, 200 000 rows, 200 columns of one file; the task's database stays capped at 64 MB |
 | Images made | 4 per answer; a refusal (no quota on the key) is said in words - never retried, no other model tried |

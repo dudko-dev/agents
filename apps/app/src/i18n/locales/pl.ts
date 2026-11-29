@@ -128,8 +128,15 @@ const pl: Catalog = {
   'files.zipTooLarge':
     'Pliki zajmują razem ponad {mb} MB: to za dużo na jedno archiwum w tej przeglądarce. Pobierz je pojedynczo.',
   'files.zipFailed': 'Nie udało się utworzyć archiwum.',
-  'pdf.scanned':
-    'Ten PDF to skan: zawiera obrazy stron bez tekstu, więc nie ma czego czytać. Rozpoznawanie tekstu nie jest tu dostępne.',
+  'pdf.scanSeen': 'Skan · strony widoczne dla asystenta: {shown} z {total}',
+  'pdf.scanNoImages': 'Skan · ten model czatu nie czyta obrazów, więc asystent go nie widzi',
+  'pdf.mixedSeen': 'Zeskanowane strony widoczne dla asystenta jako obrazy: {shown} z {pages}',
+  'pdf.mixedNoImages': 'Zeskanowane strony, których ten model czatu nie odczyta: {pages}',
+  'pdf.scanReading': 'Czytanie skanu {name}: strona {page} z {total}',
+  'pdf.scanStop': 'Zatrzymaj',
+  'pdf.scanUnreadable':
+    'Ten PDF jest skanem i żadnej jego strony nie udało się odczytać jako obrazu.',
+  'pdf.scanStopped': 'Zatrzymano: nic z {name} nie zostało dołączone.',
   'pdf.failed':
     'Nie udało się odczytać tego PDF-a. Może być uszkodzony, chroniony hasłem albo za duży.',
   'att.noImages':
@@ -373,6 +380,8 @@ const pl: Catalog = {
   'ks.title': 'Wyszukiwanie w twoich plikach i czatach',
   'ks.lead':
     'Asystent znajdzie to, czego szukasz, w plikach tekstowych twojego obszaru roboczego (notatki, Markdown, CSV, JSON, HTML), w tekście załączonych PDF-ów i w twoich dawnych czatach, nawet gdy nie powiesz, gdzie to jest. Indeks, który przeszukuje, jest tylko na tym urządzeniu i nic nie kosztuje: do modelu, który odpowiada, trafia tylko to, co wyszukiwanie znalazło, jak reszta rozmowy. Pliki większe niż {max} MB są pomijane.',
+  'ks.scans':
+    'Zeskanowany PDF nie ma tekstu, więc nie ma go w tym wyszukiwaniu: asystent czyta jego strony jako obrazy w czacie, do którego go dołączono.',
   'ks.on': 'Przeszukuj moje pliki i czaty',
   'ks.off':
     'Wyłączone: asystent nie może przeszukiwać twoich plików i czatów, a indeks jest usunięty z tego urządzenia. Włącz, aby zbudować go od nowa.',

@@ -122,8 +122,14 @@ const tr: Catalog = {
   'files.zipTooLarge':
     'Dosyalar toplamda {mb} MB’tan büyük: bu tarayıcıda tek bir arşiv için fazla. Dosyaları tek tek indirin.',
   'files.zipFailed': 'Arşiv oluşturulamadı.',
-  'pdf.scanned':
-    'Bu PDF bir taramadır: metin içermeyen sayfa görüntülerinden oluşur, bu yüzden okunacak bir şey yoktur. Metin tanıma burada kullanılamaz.',
+  'pdf.scanSeen': 'Tarama · asistanın gördüğü sayfalar: {shown}/{total}',
+  'pdf.scanNoImages': 'Tarama · bu sohbet modeli resim okuyamıyor, bu yüzden asistan onu göremiyor',
+  'pdf.mixedSeen': 'Asistanın resim olarak gördüğü taranmış sayfalar: {shown}/{pages}',
+  'pdf.mixedNoImages': 'Bu sohbet modelinin okuyamadığı taranmış sayfalar: {pages}',
+  'pdf.scanReading': '{name} taraması okunuyor: sayfa {page}/{total}',
+  'pdf.scanStop': 'Durdur',
+  'pdf.scanUnreadable': 'Bu PDF bir tarama ve sayfalarının hiçbiri resim olarak okunamadı.',
+  'pdf.scanStopped': 'Durduruldu: {name} dosyasından hiçbir şey eklenmedi.',
   'pdf.failed': 'Bu PDF okunamadı. Bozuk, parola korumalı veya çok büyük olabilir.',
   'att.noImages':
     'Sohbet modeli görselleri okuyamıyor. Ayarlar’dan başka bir model seçin veya görseli sözcüklerle anlatın.',
@@ -368,6 +374,8 @@ const tr: Catalog = {
   'ks.title': 'Dosyalarında ve sohbetlerinde arama',
   'ks.lead':
     'Asistan, çalışma alanındaki metin dosyalarında (notlar, Markdown, CSV, JSON, HTML), eklediğin PDF’lerin metninde ve önceki sohbetlerinde, nerede olduklarını söylemesen de bir şeyleri bulabilir. Aradığı dizin yalnızca bu cihazda durur ve hiçbir ücreti yoktur: yanıt veren modele, sohbetin geri kalanı gibi, yalnızca aramanın bulduğu gider. {max} MB’tan büyük dosyalar dışarıda bırakılır.',
+  'ks.scans':
+    'Taranmış bir PDF metin içermez, bu yüzden bu aramada yer almaz: asistan sayfalarını eklediğiniz sohbette resim olarak okur.',
   'ks.on': 'Dosyalarımda ve sohbetlerimde ara',
   'ks.off':
     'Kapalı: asistan dosyalarında ve sohbetlerinde arama yapamaz ve dizin bu cihazdan silinir. Yeniden oluşturmak için aç.',

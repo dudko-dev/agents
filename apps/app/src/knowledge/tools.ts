@@ -121,7 +121,7 @@ export const createKnowledgeTools = (deps: KnowledgeToolsDeps): AgentToolSet => 
   return {
     [SEARCH_FILES_TOOL]: defineTool({
       description:
-        "Search the text of the user's files in this browser's workspace (notes, Markdown, text, CSV, JSON, HTML, and PDFs they attached - by their converted text) for words, a name or a number, when you do not know which file has it. Hits name the file and its lines (startLine-endLine) with a short snippet: read the part you need with fs_read and those lines before you rely on it. Matching is by words (case and accents do not matter, word endings do: try another form of a word if nothing is found).",
+        "Search the text of the user's files in this browser's workspace (notes, Markdown, text, CSV, JSON, HTML, and PDFs they attached - by their converted text; a scanned PDF has no text and is not in it) for words, a name or a number, when you do not know which file has it. Hits name the file and its lines (startLine-endLine) with a short snippet: read the part you need with fs_read and those lines before you rely on it. Matching is by words (case and accents do not matter, word endings do: try another form of a word if nothing is found).",
       inputSchema: z.object({
         query: z.string().describe('The words to look for, e.g. "invoice 4417" or "allotment"'),
         paths: z

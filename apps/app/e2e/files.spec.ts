@@ -172,14 +172,14 @@ test('a PDF taken out of the composer before sending leaves nothing on the devic
   expect(await workspacePaths(page)).toEqual([])
 })
 
-test('a scanned PDF (no text) and a file that is not a PDF are said in words; nothing is attached', async ({
+test('a PDF with no text and no picture (e2e/scan.spec.ts has real scans) and a file that is not a PDF are said in words; nothing is attached', async ({
   page,
 }) => {
   await mockGemini(page)
   await start(page)
   await attach(page, 'scan.pdf', 'application/pdf', makePdf([[]]))
   await expect(page.locator('.awr-notice')).toContainText(
-    'scan.pdf: This PDF is a scan: pictures of pages with no text in them',
+    'scan.pdf: This PDF is a scan, and none of its pages could be read as a picture.',
   )
   await expect(page.locator('.awr-files .awr-file')).toHaveCount(0)
   await attach(page, 'broken.pdf', 'application/pdf', new TextEncoder().encode('not a pdf'))

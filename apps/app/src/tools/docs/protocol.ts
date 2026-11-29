@@ -34,3 +34,33 @@ export interface VectorizeResult {
   pathCount: number
   colors: number
 }
+
+/** Page → the scan worker: a PDF's bytes (moved) and the pages to read as pictures. */
+export interface ScanRequest {
+  bytes: Uint8Array
+  /** 1-indexed, in order; at most `SCAN_LIMITS.pages` (`tools/docs/scan.ts`). */
+  pages: number[]
+}
+
+/** One page read as a picture, or why it could not be. */
+export type ScanPage =
+  | {
+      kind: 'page'
+      page: number
+      ok: true
+      /** The page's picture as sent (JPEG, moved): within `SCAN_LIMITS`' size. */
+      bytes: Uint8Array
+      mediaType: string
+      width: number
+      height: number
+    }
+  | {
+      kind: 'page'
+      page: number
+      ok: false
+      /** `no-picture`: the page draws none; `too-large`: over `maxSourcePixels`; `failed`. */
+      reason: 'no-picture' | 'too-large' | 'failed'
+    }
+
+/** The scan worker → the page: a page as it is done, then `done` (or `failed`: none after it). */
+export type ScanMessage = ScanPage | { kind: 'done' } | { kind: 'failed' }
