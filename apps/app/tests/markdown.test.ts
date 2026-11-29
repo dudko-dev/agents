@@ -54,6 +54,35 @@ describe('blocks', () => {
     ])
   })
 
+  test('a code block indented under a list item is code (Gemini writes it 8 spaces in)', () => {
+    const blocks = parseMarkdown(
+      [
+        '1. Run this:',
+        '',
+        '        ```python',
+        '        def f():',
+        '            return 1',
+        '        ```',
+        '',
+        '2. Then this.',
+      ].join('\n'),
+    )
+    assert.deepEqual(
+      blocks.map((b) => b.t),
+      ['list', 'code', 'list'],
+    )
+    // The fence's indent is taken off every line; the code's own is kept.
+    assert.deepEqual(blocks[1], { t: 'code', lang: 'python', v: 'def f():\n    return 1' })
+    assert.equal(blocks[2].t === 'list' && blocks[2].start, 2)
+  })
+
+  test('a fence indented by a tab, closed at another indent, is one code block', () => {
+    assert.deepEqual(parseMarkdown('\t```\n\tx = 1\n  ```\nafter'), [
+      { t: 'code', lang: '', v: 'x = 1' },
+      { t: 'p', c: [{ t: 'text', v: 'after' }] },
+    ])
+  })
+
   test('headings, quotes, rules', () => {
     const blocks = parseMarkdown('## Total\n> quoted **text**\n\n---')
     assert.deepEqual(

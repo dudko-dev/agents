@@ -279,13 +279,16 @@ pnpm nx typecheck app && pnpm nx format:check app
   characters at a time, and nothing already on the screen may change its kind, lose text, show
   its markers or get shorter - each is a jump of everything under it. `ui/markdown/stream.ts`
   has the rules (`settled`: the last line waits while it is only marker characters, a closing
-  fence in the making, or a table's header before its rule line; `parseInline`'s `tail`: emphasis
+  fence in the making (inside a code block a line of blanks too: it may be the fence's indent), or
+  a table's header before its rule line; `parseInline`'s `tail`: emphasis
   and code open at the end are drawn as closed, a link as its text; `parseStreaming`: blocks
   before the last blank line are parsed once and kept as the same objects, so a piece costs the
   last block, not the answer). `<Markdown streaming>` is given `m.pending`; the finished answer
   is parsed whole and must be exactly what was on the screen. Table cells are one line (a long
   one wraps in a column of its own width): columns sharing the width re-wrap each other's rows.
-  A new construct in `parse.ts` needs its rule there. Guards: `tests/markdown-stream.test.ts`
+  A new construct in `parse.ts` needs its rule there. A fence is read at any indentation
+  (`parse.ts` and `stream.ts` share the rule): a model writes a code block under a list item with
+  the item's indent (Gemini: 8 spaces), and the scanner has no indented code blocks. Guards: `tests/markdown-stream.test.ts`
   (the long answer of `tests/helpers/long-answer.ts` written out in pieces of several sizes)
   and `e2e/jitter.spec.ts` - that answer streamed into the chat on phone screens
   (`e2e/stream.ts`: `paceStreams` hands the SDK the scripted answer in pieces over time,

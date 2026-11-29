@@ -1,7 +1,7 @@
 /**
  * A long Markdown answer with everything an answer has: paragraphs, bold / italic / struck, inline
- * code, a link and a bare URL, headings, a numbered list with a nested list, two code blocks, a
- * table, a quote, a bullet list. `tests/markdown-stream.test.ts` writes it out piece by piece;
+ * code, a link and a bare URL, headings, a numbered list with a nested list, three code blocks (one
+ * indented under a list item, as Gemini writes it), a table, a quote, a bullet list. `tests/markdown-stream.test.ts` writes it out piece by piece;
  * `e2e/jitter.spec.ts` streams it into the chat on a phone.
  */
 const FENCE = '```'
@@ -61,7 +61,20 @@ export const LONG_ANSWER = [
   '',
   '- a batch times out — retry it with half the size;',
   '- the replica lags — pause until `lag_seconds` is under **30**;',
-  '- a checksum differs — stop, diff that day, and do not continue until it is explained.',
+  '- a checksum differs — stop, diff that day, and do not continue until it is explained:',
+  '',
+  // Under a list item, with the item's indent - as Gemini writes it.
+  `        ${FENCE}sql`,
+  '        -- the days whose counts differ',
+  '        SELECT day, count(*) FROM orders GROUP BY day',
+  '        EXCEPT',
+  '        SELECT day, count(*) FROM orders_v2 GROUP BY day;',
+  '',
+  '        -- then the rows of one such day',
+  '        SELECT id FROM orders WHERE day = :day',
+  '        EXCEPT',
+  '        SELECT id FROM orders_v2 WHERE day = :day;',
+  `        ${FENCE}`,
   '',
   'If all of that holds, the switch is a config change and a deploy, and the rollback is the same config change the other way. See https://example.com/runbooks/orders-v2 for the runbook, and ping me when the first night is done.',
 ].join('\n')
