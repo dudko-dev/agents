@@ -52,9 +52,13 @@ const sk: Catalog = {
   'err.run':
     'Odpoveď sa nepodarilo dokončiť. Skúste to znova; ak sa to opakuje, skontrolujte poskytovateľa a jeho modely v nastaveniach.',
   'tiers.title': 'Modely',
+  'tiers.providerTitle': 'Modely poskytovateľa {provider}',
   'tiers.lead': 'Vybrané pre vás z ponuky {provider}. Každý môžete zmeniť.',
   'tiers.leadAll':
     'Vybrané pre vás z ponuky vašich poskytovateľov. Pre každú rolu môžete zvoliť akýkoľvek model ktoréhokoľvek z nich.',
+  'tiers.providerLead':
+    'Model, ktorý {provider} dáva každej role. Zvoľte niektorý z jeho modelov a použije sa pre túto rolu.',
+  'tiers.allRoles': 'Roly naprieč všetkými poskytovateľmi',
   'tiers.smart': 'Múdry',
   'tiers.smartHint': 'Plánuje prácu a píše odpoveď.',
   'tiers.medium': 'Vyvážený',
@@ -68,7 +72,10 @@ const sk: Catalog = {
   'tiers.fallback':
     'Vami zvolený model {model} ({provider}) teraz nie je dostupný, preto pre túto rolu platí „Automaticky“.',
   'tiers.inUse': 'Používané',
+  'tiers.inUseHere': 'Používa sa',
+  'tiers.inUseElsewhere': 'Používa sa: {model} · {provider}',
   'tiers.auto': 'Automaticky',
+  'tiers.chooseHere': 'Zvoľte model…',
   'tiers.window': 'kontext: {tokens} tokenov',
   'tiers.count': {
     one: '{count} vhodný model',

@@ -50,9 +50,13 @@ const hr: Catalog = {
   'err.run':
     'Odgovor nije bilo moguće dovršiti. Pokušajte ponovno; ako se ponavlja, provjerite pružatelja i njegove modele u postavkama.',
   'tiers.title': 'Modeli',
+  'tiers.providerTitle': 'Modeli pružatelja {provider}',
   'tiers.lead': 'Odabrani za vas iz ponude pružatelja {provider}. Svaki možete promijeniti.',
   'tiers.leadAll':
     'Odabrani za vas iz ponude vaših pružatelja. Za svaku ulogu možete odabrati bilo koji model bilo kojeg od njih.',
+  'tiers.providerLead':
+    'Model koji {provider} daje svakoj ulozi. Odaberite jedan od njegovih modela da biste ga koristili za tu ulogu.',
+  'tiers.allRoles': 'Uloge kod svih pružatelja',
   'tiers.smart': 'Pametni',
   'tiers.smartHint': 'Planira posao i piše odgovor.',
   'tiers.medium': 'Uravnoteženi',
@@ -66,7 +70,10 @@ const hr: Catalog = {
   'tiers.fallback':
     'Model koji ste odabrali, {model} ({provider}), sada nije dostupan, pa se za ovu ulogu koristi „Automatski”.',
   'tiers.inUse': 'U upotrebi',
+  'tiers.inUseHere': 'U upotrebi',
+  'tiers.inUseElsewhere': 'U upotrebi: {model} · {provider}',
   'tiers.auto': 'Automatski',
+  'tiers.chooseHere': 'Odaberite model…',
   'tiers.window': 'kontekst: {tokens} tokena',
   'tiers.count': {
     one: '{count} prikladan model',

@@ -51,10 +51,14 @@ const tr: Catalog = {
   'err.run':
     'Yanıt tamamlanamadı. Tekrar deneyin; yinelenirse ayarlardan sağlayıcıyı ve modellerini kontrol edin.',
   'tiers.title': 'Modeller',
+  'tiers.providerTitle': '{provider} modelleri',
   'tiers.lead':
     '{provider} tarafından sunulanlar arasından sizin için seçildi. Her birini değiştirebilirsiniz.',
   'tiers.leadAll':
     'Sağlayıcılarınızın sunduklarından sizin için seçildi. Her rol, herhangi birinin herhangi bir modeli olabilir.',
+  'tiers.providerLead':
+    '{provider} sağlayıcısının her role verdiği model. O rolde kullanmak için modellerinden birini seçin.',
+  'tiers.allRoles': 'Tüm sağlayıcılardaki roller',
   'tiers.smart': 'Akıllı',
   'tiers.smartHint': 'İşi planlar ve yanıtı yazar.',
   'tiers.medium': 'Dengeli',
@@ -68,7 +72,10 @@ const tr: Catalog = {
   'tiers.fallback':
     'Seçiminiz {model} ({provider}) şu anda kullanılamıyor, bu yüzden bu rol için “Otomatik” kullanılıyor.',
   'tiers.inUse': 'Kullanımda',
+  'tiers.inUseHere': 'Kullanımda',
+  'tiers.inUseElsewhere': 'Kullanımda: {model} · {provider}',
   'tiers.auto': 'Otomatik',
+  'tiers.chooseHere': 'Bir model seçin…',
   'tiers.window': '{tokens} token bağlam',
   'tiers.count': { one: '{count} uygun model', other: '{count} uygun model' },
   'tiers.reused':

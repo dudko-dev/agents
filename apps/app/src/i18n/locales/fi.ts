@@ -52,9 +52,13 @@ const fi: Catalog = {
   'err.run':
     'Vastausta ei voitu viedä loppuun. Yritä uudelleen; jos sama toistuu, tarkista palveluntarjoaja ja sen mallit asetuksista.',
   'tiers.title': 'Mallit',
+  'tiers.providerTitle': '{provider}: mallit',
   'tiers.lead': 'Valittu sinulle siitä, mitä {provider} tarjoaa. Voit vaihtaa minkä tahansa.',
   'tiers.leadAll':
     'Valittu sinulle siitä, mitä tarjoajasi tarjoavat. Jokaiseen rooliin voi valita minkä tahansa niiden mallin.',
+  'tiers.providerLead':
+    'Malli, jonka {provider} antaa kullekin roolille. Valitse jokin sen malleista käyttääksesi sitä tässä roolissa.',
+  'tiers.allRoles': 'Roolit kaikilta tarjoajilta',
   'tiers.smart': 'Älykäs',
   'tiers.smartHint': 'Suunnittelee työn ja kirjoittaa vastauksen.',
   'tiers.medium': 'Tasapainoinen',
@@ -68,7 +72,10 @@ const fi: Catalog = {
   'tiers.fallback':
     'Valintasi {model} ({provider}) ei ole nyt käytettävissä, joten tähän rooliin käytetään automaattista valintaa.',
   'tiers.inUse': 'Käytössä',
+  'tiers.inUseHere': 'Käytössä',
+  'tiers.inUseElsewhere': 'Käytössä: {model} · {provider}',
   'tiers.auto': 'Automaattinen',
+  'tiers.chooseHere': 'Valitse malli…',
   'tiers.window': 'konteksti {tokens} tokenia',
   'tiers.count': { one: '{count} sopiva malli', other: '{count} sopivaa mallia' },
   'tiers.reused':

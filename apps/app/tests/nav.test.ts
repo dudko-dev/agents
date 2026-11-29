@@ -16,6 +16,11 @@ describe('a history entry of the app, read back from the browser', () => {
       screen: { name: 'connect', provider: 'qwen' },
       depth: 2,
     })
+    // A provider's own models (its card's Models), told apart from the roles across providers.
+    assert.deepEqual(entryOf({ screen: { name: 'models', provider: 'anthropic' }, depth: 2 }), {
+      screen: { name: 'models', provider: 'anthropic' },
+      depth: 2,
+    })
     assert.deepEqual(entryOf({ screen: { name: 'home' }, depth: 0 }), { screen: HOME, depth: 0 })
   })
   test("an earlier version's entries: start and chat are home, no depth is the first entry", () => {
@@ -38,6 +43,16 @@ describe('a history entry of the app, read back from the browser', () => {
       depth: 1,
     })
     assert.deepEqual(entryOf({ screen: { name: 'tiers' }, depth: 1 }), { screen: HOME, depth: 1 })
+    assert.deepEqual(entryOf({ screen: { name: 'models' }, depth: 2 }), { screen: HOME, depth: 2 })
+    assert.deepEqual(entryOf({ screen: { name: 'models', provider: 'cloudflare' }, depth: 2 }), {
+      screen: HOME,
+      depth: 2,
+    })
+    // What is read back is only what the app writes: no other field of a state is carried.
+    assert.deepEqual(
+      entryOf({ screen: { name: 'models', provider: 'google', tier: 'smart' }, depth: 2 }),
+      { screen: { name: 'models', provider: 'google' }, depth: 2 },
+    )
     assert.deepEqual(entryOf({ screen: { name: 'admin' }, depth: 3 }), { screen: HOME, depth: 3 })
     for (const depth of [-1, 1.5, '2', null, Number.NaN])
       assert.equal(entryOf({ screen: { name: 'settings' }, depth })?.depth, 0)

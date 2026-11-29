@@ -8,7 +8,16 @@ import { isProviderId, type ProviderId } from './providers/types.ts'
 export type Screen =
   | { name: 'home' }
   | { name: 'connect'; provider: ProviderId }
+  /**
+   * Models: the three roles across every connected provider ("Auto across providers", each
+   * role's choice of any provider's model); `provider`'s models are listed first.
+   */
   | { name: 'tiers'; provider: ProviderId }
+  /**
+   * One provider's models (its card's Models): what it gives each role and a choice among its
+   * own models. With one provider connected it is the same screen as `tiers`.
+   */
+  | { name: 'models'; provider: ProviderId }
   | { name: 'settings' }
 
 /** A history entry of the app: its screen, and how many entries it is above the first one. */
@@ -31,7 +40,7 @@ export const entryOf = (state: unknown): Entry | undefined => {
   const { name, provider } = screen as { name?: unknown; provider?: unknown }
   const at = typeof depth === 'number' && Number.isInteger(depth) && depth > 0 ? depth : 0
   if (name === 'settings') return { screen: { name }, depth: at }
-  if ((name === 'connect' || name === 'tiers') && isProviderId(provider))
+  if ((name === 'connect' || name === 'tiers' || name === 'models') && isProviderId(provider))
     return { screen: { name, provider }, depth: at }
   return { screen: HOME, depth: at }
 }
