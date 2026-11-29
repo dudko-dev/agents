@@ -201,7 +201,7 @@ const fr: Catalog = {
   'voice.lead': 'Parlez au lieu de taper, et écoutez les réponses.',
   'voice.stt': 'Parole en texte',
   'voice.sttNone':
-    'Aucun de vos fournisseurs ne transforme ici la parole en texte (Google et OpenAI le font).',
+    'Aucun de vos fournisseurs ne transforme ici la parole en texte (Google, OpenAI et OpenRouter le font).',
   'voice.sttModel': 'Modèle parole en texte',
   'voice.sttSends':
     'Un enregistrement part chez {provider} avec votre clé, seulement quand vous utilisez le micro. Il n’est pas gardé sur cet appareil, sauf si vous l’envoyez comme message vocal.',
@@ -209,6 +209,8 @@ const fr: Catalog = {
     'OpenAI facture à la minute d’audio : environ $0.003 (gpt-4o-mini-transcribe) à $0.006 (gpt-4o-transcribe, whisper-1).',
   'voice.sttCostGoogle':
     'Google facture l’audio en jetons d’entrée du modèle (environ 25 par seconde) ; une clé gratuite a une limite quotidienne.',
+  'voice.sttCostOpenrouter':
+    'Sur cet appareil, l’enregistrement est converti en fichier WAV ; OpenRouter le transmet au fournisseur du modèle choisi, à qui il est demandé d’écrire seulement ce qui a été dit. Il est facturé comme entrée audio de ce modèle, aux prix qu’OpenRouter indique pour lui.',
   'voice.dictation': 'Dictée : le micro de la zone de message',
   'voice.engine': 'Reconnu par',
   'voice.engineProvider': '{provider}, avec votre clé',
@@ -241,6 +243,10 @@ const fr: Catalog = {
     'Ce navigateur ne sait pas lire à voix haute. Choisissez la voix d’un fournisseur, ou un autre navigateur.',
   'voice.failed': 'La parole en texte n’a pas marché : {reason}',
   'voice.readFailed': 'La lecture à voix haute n’a pas marché : {reason}',
+  'voice.notTranscript':
+    'Le modèle n’a pas répondu par une transcription de ce qui a été dit : choisissez un autre modèle de parole en texte dans Réglages → Voix.',
+  'voice.unreadable': 'Ce navigateur n’a pas pu lire l’enregistrement.',
+  'voice.tooLong': 'L’enregistrement dure plus de 5 minutes.',
   'set.title': 'Réglages',
   'set.back': 'Retour à la discussion',
   'set.closeConfirm':

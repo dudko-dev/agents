@@ -7,6 +7,8 @@ import es from './es.ts'
  */
 const es419: Catalog = {
   ...es,
+  'voice.notTranscript':
+    'El modelo no respondió con una transcripción de lo que se dijo: elige otro modelo de voz a texto en Configuración → Voz.',
   'awr.mediaReferencesUnused':
     'No se usó: este modelo de imágenes no acepta imágenes de referencia: {names}',
   'onb.more': 'Podrás conectar más proveedores después, en la configuración.',

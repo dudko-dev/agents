@@ -1,0 +1,24 @@
+{
+  "_note": "The SHAPE of an OpenAI-compatible chat completion as OpenRouter answers it (not recorded).",
+  "id": "gen-test-0001",
+  "provider": "Mistral",
+  "model": "mistralai/voxtral-small-25",
+  "object": "chat.completion",
+  "created": 1790000000,
+  "choices": [
+    {
+      "index": 0,
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "message": {
+        "role": "assistant",
+        "content": "<transcript>Book a table for two at seven.</transcript>"
+      }
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 52,
+    "completion_tokens": 14,
+    "total_tokens": 66
+  }
+}

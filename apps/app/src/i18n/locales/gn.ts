@@ -189,7 +189,8 @@ const gn: Catalog = {
   'voice.title': "Ñe'ẽ",
   'voice.lead': "Eñe'ẽ ehai rangue, ha ehendu umi mbohovái.",
   'voice.stt': "Ñe'ẽ jehai",
-  'voice.sttNone': "Ni peteĩ ne proveedor ndojapói ko'ápe ñe'ẽ jehai (Google ha OpenAI ojapo).",
+  'voice.sttNone':
+    "Ni peteĩ ne proveedor ndojapói ko'ápe ñe'ẽ jehai (Google, OpenAI ha OpenRouter ojapo).",
   'voice.sttModel': "Ñe'ẽ jehai modelo",
   'voice.sttSends':
     "Ñe'ẽ ñongatupy oho {provider}-pe ne clave reheve, emoporu jave micrófono añoite. Ndopytái ko dispositivo-pe nde remondóiramo ñe'ẽ marandúramo.",
@@ -197,6 +198,8 @@ const gn: Catalog = {
     "OpenAI ohepyme'ẽka audio minuto rehe: $0.003 rupi (gpt-4o-mini-transcribe) $0.006 peve (gpt-4o-transcribe, whisper-1).",
   'voice.sttCostGoogle':
     "Google ohepyme'ẽka audio modelo token jeikeháicha (25 rupi peteĩ segundo-pe); clave gratuita oguereko límite ára ha ára.",
+  'voice.sttCostOpenrouter':
+    "Ko dispositivo-pe pe grabación oiko WAV archivo-ramo; OpenRouter ombohasa modelo reiporavóva proveedor-pe, ha ojejerure chupe ohai haĝua oje'éva añoite. Ojepaga upe modelo audio jeikeháicha, OpenRouter he'iháicha hepykue.",
   'voice.dictation': "Ñe'ẽ jehai: micrófono marandu ryru-pe",
   'voice.engine': 'Ohechakuaa',
   'voice.engineProvider': '{provider}, ne clave reheve',
@@ -228,6 +231,10 @@ const gn: Catalog = {
     "Ko kundaharaha ndaikatúi omoñe'ẽ hatã. Eiporavo proveedor ñe'ẽ, térã ambue kundaharaha.",
   'voice.failed': "Ñe'ẽ jehai ndoikói: {reason}",
   'voice.readFailed': "Moñe'ẽ hatã ndoikói: {reason}",
+  'voice.notTranscript':
+    "Pe modelo ndombohováiri oje'éva jehaípe: eiporavo ambue modelo ñe'ẽ jehai Ñemboheko → Ñe'ẽ-pe.",
+  'voice.unreadable': "Ko kundaharaha ndaikatúi omoñe'ẽ pe grabación.",
+  'voice.tooLong': "Pe grabación ipukuve 5 aravo'ívagui.",
   'set.title': 'Ñemboheko',
   'set.back': 'Eho jey chat-pe',
   'set.closeConfirm': '¿Emboty eñongatu’ỹre? Pe ehaíva formulario-pe okañýta.',
