@@ -181,6 +181,11 @@ test('the gateway refuses what it should', async () => {
   assert.equal(ready.status, 200)
 })
 
+// The idle timeout of the test below: the session must NOT end between its two turns (the gap is
+// one HTTP request of the test's - a loaded machine can take seconds over it; 4 s was the margin),
+// and the test then waits this long once for it to end by itself.
+const IDLE_MS = 10_000
+
 test('continue-as-new carries the session; an idle session ends', async () => {
   const client = api(base)
   // Started here rather than by the gateway: options of its own (one turn per run, a short idle).
@@ -189,7 +194,7 @@ test('continue-as-new carries the session; an idle session ends', async () => {
   const handle = await temporal.client.workflow.start(SESSION_WORKFLOW, {
     taskQueue: queue,
     workflowId: workflowIdOf(sessionId),
-    args: [{ sessionId, options: sessionOptions({ maxTurnsPerRun: 1, idleTimeoutMs: 4000 }) }],
+    args: [{ sessionId, options: sessionOptions({ maxTurnsPerRun: 1, idleTimeoutMs: IDLE_MS }) }],
   })
   const firstRun = handle.firstExecutionRunId
   for (const [turn, text] of [
@@ -217,7 +222,7 @@ test('continue-as-new carries the session; an idle session ends', async () => {
       const s = await client.get(`/sessions/${sessionId}`)
       return s.body.status === 'ended' ? s : undefined
     },
-    20_000,
+    120_000,
     250,
   )
   assert.equal((ended.body.turns as unknown[]).length, 2)

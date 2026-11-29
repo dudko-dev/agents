@@ -9,7 +9,9 @@ export const readSse = async (
   url: string,
   headers: Record<string, string>,
   stop: (seen: ISseEvent[]) => boolean,
-  timeoutMs = 30_000,
+  // Generous on purpose: it only costs time when the test fails, and a loaded machine is late,
+  // not absent.
+  timeoutMs = 120_000,
 ): Promise<{ status: number; events: ISseEvent[] }> => {
   const ac = new AbortController()
   const timer = setTimeout(() => ac.abort(), timeoutMs)

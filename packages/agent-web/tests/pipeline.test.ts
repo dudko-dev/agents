@@ -517,6 +517,12 @@ test('pipeline: the default maxRuns is 25', async () => {
 test('pipeline: a node that throws rejects the run, names the node and aborts its siblings', async () => {
   let siblingSignal: AbortSignal | undefined
   let siblingFinished = false
+  // The sibling is still at work when the other node fails, and stays so until the test lets it
+  // finish: no delay the failure would have to beat.
+  let started!: () => void
+  const siblingStarted = new Promise<void>((resolve) => (started = resolve))
+  let finish!: () => void
+  const mayFinish = new Promise<void>((resolve) => (finish = resolve))
   const events: Record<string, unknown>[] = []
   const pipeline = createPipeline(
     graph('a', nodes('a', 'bad', 'slow', 'after'), [
@@ -527,18 +533,22 @@ test('pipeline: a node that throws rejects the run, names the node and aborts it
     {
       runNode: async (node, _input, ctx) => {
         if (node.id === 'bad') {
-          await sleep(5)
+          await siblingStarted
           throw new Error('boom')
         }
         if (node.id === 'slow') {
           siblingSignal = ctx.signal
-          await sleep(40)
+          started()
+          await mayFinish
           siblingFinished = true
         }
         return { text: node.id }
       },
     },
   )
+  // A run that waited for the sibling would wait for this - and then fail the checks below,
+  // not hang the suite.
+  const fallback = setTimeout(() => (started(), finish()), 30_000)
   await assert.rejects(
     pipeline.run({ input: 'x', onEvent: (e) => events.push(e as Record<string, unknown>) }),
     (err: unknown) => {
@@ -551,7 +561,11 @@ test('pipeline: a node that throws rejects the run, names the node and aborts it
   )
   assert.equal(siblingSignal?.aborted, true, 'the sibling was told to stop')
   assert.equal(siblingFinished, false, 'the run did not wait for it')
-  await sleep(60)
+  // The sibling answers after all: whatever the run would still do with it has a turn to show.
+  clearTimeout(fallback)
+  finish()
+  await sleep(0)
+  assert.equal(siblingFinished, true)
   const types = events.map((e) => e.type)
   assert.ok(types.includes('pipeline.node.failed'))
   assert.equal(types.at(-1), 'pipeline.node.failed', 'nothing is reported after the failure')

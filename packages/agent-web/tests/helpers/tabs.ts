@@ -158,30 +158,79 @@ export const installFakeLocks = (): FakeLocks & { hide: () => void; restore: () 
 /**
  * Everything posted on a channel, as another page of the origin would see it - and the way to
  * post as one (an untrusted page: whatever it likes).
+ *
+ * `drained()` resolves once everything posted on the channel BEFORE the call has reached this spy:
+ * it posts a marker from a channel of its own and waits for it. A BroadcastChannel hands a message
+ * to every other channel of the name when it is posted, and each receiver takes its messages in
+ * that order - so the marker arrives after all of them. It is how a test says "and nothing else
+ * was posted" without sleeping: wait for what must be there, then `drained()`, then look.
+ * (The marker is not a message of the library's - no version, no type: every listener of the
+ * library drops it unread, and the spy keeps it out of `messages`.)
  */
+const DRAIN = '@dudko.dev/agent-web:test-drain'
+let drains = 0
 export const spyChannel = (name: string) => {
   const channel = new BroadcastChannel(name)
   ;(channel as unknown as { unref?: () => void }).unref?.()
   const messages: unknown[] = []
-  channel.onmessage = (e: MessageEvent) => messages.push(e.data)
+  const markers = new Set<number>()
+  channel.onmessage = (e: MessageEvent) => {
+    const marker = (e.data as { [DRAIN]?: number } | null)?.[DRAIN]
+    if (typeof marker === 'number') return void markers.add(marker)
+    messages.push(e.data)
+    for (const hear of [...heard]) hear(e.data)
+  }
+  const heard: ((message: unknown) => void)[] = []
   return {
     messages,
+    /** Called with every message as it arrives (after it is in `messages`). */
+    heard,
     post: (m: unknown) => channel.postMessage(m),
+    drained: async (): Promise<void> => {
+      const marker = (drains += 1)
+      const other = new BroadcastChannel(name)
+      other.postMessage({ [DRAIN]: marker })
+      try {
+        await until(() => markers.has(marker), 'the channel to drain')
+      } finally {
+        other.close()
+      }
+    },
     close: () => channel.close(),
   }
 }
 
-/** Let queued messages and callbacks run (BroadcastChannel delivers on a later task). */
-export const settle = (ms = 30) => new Promise((r) => setTimeout(r, ms))
+/**
+ * How long `until` waits before it gives up. Generous on purpose: it only costs time when the
+ * test fails, and a loaded machine delivers late, never never.
+ */
+export const UNTIL_MS = 30_000
 
 /** Wait until `check()` holds (or fail after `ms`). */
-export const until = async (check: () => boolean, ms = 3000, what = 'condition'): Promise<void> => {
+export const until = async (
+  check: () => boolean | Promise<boolean>,
+  what = 'condition',
+  ms = UNTIL_MS,
+): Promise<void> => {
   const end = Date.now() + ms
-  while (!check()) {
+  while (!(await check())) {
     if (Date.now() > end) throw new Error(`timed out waiting for ${what}`)
-    await new Promise((r) => setTimeout(r, 5))
+    await new Promise((r) => setTimeout(r, 2))
   }
 }
+
+/**
+ * One turn of the event loop: the promise jobs already queued run, and so does a message that
+ * has already arrived. Not a wait for anything to ARRIVE - `until` is.
+ */
+export const turn = (): Promise<void> => new Promise((r) => setImmediate(r))
+
+/**
+ * Real time passing, for the two things a test cannot wait on a signal for: the library's own
+ * real-time bound (a rate limit that must have run out) and a quiet period after a positive
+ * signal ("the timer that would have fired by now did not"). Never to let a message arrive.
+ */
+export const elapse = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
 
 /** A promise with its resolver: a tool that blocks until the test lets it go. */
 export const gate = () => {

@@ -15,7 +15,9 @@ import {
   DATABASE_URL,
   exited,
   gatewayConfig,
+  heldAnswer,
   inProcessGateway,
+  LOST_WORKER_HEARTBEAT_MS,
   migrated,
   planJson,
   readSse,
@@ -38,6 +40,7 @@ let pool: pg.Pool
 let llm: ILocalOpenAI
 let gateway: IRunningGateway
 const children: ChildProcess[] = []
+const hung = heldAnswer()
 const calls: Record<string, number> = {}
 let queue: string
 
@@ -61,7 +64,7 @@ before(async () => {
       if (stage === 'synthesizer') return { text: `child says ${task}` }
       // The first worker hangs in each child's step until it is killed; the second answers.
       return calls[`child-${task}-executor`] === 1
-        ? { text: 'never seen', delayMs: 20_000 }
+        ? { text: 'never seen', after: hung.until }
         : { text: `looked into ${task}` }
     }
     count(`parent-${stage}`)
@@ -80,11 +83,14 @@ before(async () => {
   })
   queue = uniqueQueue('subcrash')
   gateway = await inProcessGateway(
-    gatewayConfig(temporal, queue, { session: sessionOptions({ heartbeatTimeoutMs: 3000 }) }),
+    gatewayConfig(temporal, queue, {
+      session: sessionOptions({ heartbeatTimeoutMs: LOST_WORKER_HEARTBEAT_MS }),
+    }),
   )
 })
 
 after(async () => {
+  hung.release()
   for (const c of children) c.kill('SIGKILL')
   await gateway?.close()
   await temporal?.teardown()

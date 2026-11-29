@@ -13,7 +13,9 @@ import {
   DATABASE_URL,
   exited,
   gatewayConfig,
+  heldAnswer,
   inProcessGateway,
+  LOST_WORKER_HEARTBEAT_MS,
   migrated,
   planJson,
   readSse,
@@ -33,6 +35,7 @@ let llm: ILocalOpenAI
 let gateway: IRunningGateway
 const children: ChildProcess[] = []
 const calls: Record<string, number> = {}
+const hung = heldAnswer()
 let queue: string
 
 before(async () => {
@@ -48,16 +51,19 @@ before(async () => {
     calls[step] = (calls[step] ?? 0) + 1
     // The first worker hangs in step b until it is killed; the second answers at once.
     return step === 'b' && calls[step] === 1
-      ? { text: 'never seen', delayMs: 15_000 }
+      ? { text: 'never seen', after: hung.until }
       : { text: `did ${step}` }
   })
   queue = uniqueQueue('crash')
   gateway = await inProcessGateway(
-    gatewayConfig(temporal, queue, { session: sessionOptions({ heartbeatTimeoutMs: 3000 }) }),
+    gatewayConfig(temporal, queue, {
+      session: sessionOptions({ heartbeatTimeoutMs: LOST_WORKER_HEARTBEAT_MS }),
+    }),
   )
 })
 
 after(async () => {
+  hung.release()
   for (const c of children) c.kill('SIGKILL')
   await gateway?.close()
   await temporal?.teardown()

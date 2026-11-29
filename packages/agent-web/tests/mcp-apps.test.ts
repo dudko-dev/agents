@@ -43,6 +43,7 @@ import {
   type McpElicitationRequest,
 } from '../dist/mcp.js'
 import { captureMcpWire, type IWireRequest } from './helpers/mcp-wire.ts'
+import { useVirtualTime } from './helpers/virtual-time.ts'
 import { scriptedModel, stageOf, type CallInfo, type Reply } from './helpers/scripted-model.ts'
 
 // MCP Apps (`apps: true`, the `io.modelcontextprotocol/ui` extension) in the browser connector
@@ -975,19 +976,6 @@ for (const era of ERAS) {
   })
 }
 
-const sleep = (ms: number, signal?: AbortSignal): Promise<void> =>
-  new Promise((resolve, reject) => {
-    const timer = setTimeout(resolve, ms)
-    signal?.addEventListener(
-      'abort',
-      () => {
-        clearTimeout(timer)
-        reject(signal.reason ?? new Error('aborted'))
-      },
-      { once: true },
-    )
-  })
-
 /** A person who decides an app's request only when the test says so. */
 const heldDecision = () => {
   let release: (approved: boolean) => void = () => {}
@@ -997,11 +985,30 @@ const heldDecision = () => {
   return { decided, release: (approved = true) => release(approved) }
 }
 
-test("agent: an app's request waits outside the run's clock - the step's limit runs on", async () => {
+// The step's limit in these two tests, on VIRTUAL time (helpers/virtual-time.ts): it moves only
+// when the test ticks it, so the model's and the machine's real latency never counts against it
+// (as a real 300 ms limit it ended the step before the question was even asked, on a loaded
+// machine). It is also the planner's bound in REAL time: ample.
+const APP_STEP = 30_000
+
+/**
+ * Until the app's request is with the person. Bounded: a request never put to them fails the
+ * test instead of hanging it.
+ */
+const appAsked = async (events: AgentEvent[]): Promise<void> => {
+  const end = Date.now() + APP_STEP
+  while (!events.some((e) => e.type === 'tool.approval-requested')) {
+    if (Date.now() > end) throw new Error("the app's request never reached the person")
+    await new Promise((resolve) => setImmediate(resolve))
+  }
+}
+
+test("agent: an app's request waits outside the run's clock - the step's limit runs on", async (t) => {
   // The run is not waiting for the person an app asks: a step that hangs still ends at its
   // limit while the app's request - made while that step runs - is open, and the request is
   // decided after the run.
-  const times = { startedAt: 0, endedAt: 0 }
+  const vt = useVirtualTime(t)
+  const seen = { asked: false, running: -1, endedAtTheLimit: false }
   const held = heldDecision()
   const appEvents: AgentEvent[] = []
   let appCall: Promise<void> | undefined
@@ -1009,18 +1016,22 @@ test("agent: an app's request waits outside the run's clock - the step's limit r
   const agent: Agent = await createAgent({
     model: model.model,
     toolMode: 'native',
-    chatTimeoutMs: 300,
+    chatTimeoutMs: APP_STEP,
     tools: {
       hang: defineTool({
         description: 'Never returns',
         inputSchema: z.object({}),
         execute: async (_input, { abortSignal }) => {
-          times.startedAt = Date.now()
           appCall ??= agent.approveAppToolCall(bookCall(), (e) => appEvents.push(e))
-          await sleep(60_000, abortSignal).catch((err: unknown) => {
-            times.endedAt = Date.now()
-            throw err
-          })
+          // The app's request is with the person...
+          await appAsked(appEvents)
+          seen.asked = true
+          // ...and the step's limit still runs: it comes due while that request is open.
+          seen.running = vt.running
+          vt.tick(APP_STEP)
+          await new Promise((resolve) => setImmediate(resolve))
+          seen.endedAtTheLimit = abortSignal?.aborted === true
+          if (abortSignal?.aborted) throw abortSignal.reason ?? new Error('aborted')
           return 'never'
         },
       }),
@@ -1033,9 +1044,9 @@ test("agent: an app's request waits outside the run's clock - the step's limit r
   })
   const runEvents: AgentEvent[] = []
   await agent.run('Do the work', { onEvent: (e) => runEvents.push(e) })
-  assert.ok(times.endedAt > 0, 'the step never ended')
-  const took = times.endedAt - times.startedAt
-  assert.ok(took < 1500, `the app's open request held the step's clock (${took} ms)`)
+  assert.ok(seen.asked, "the app's request never reached the person")
+  assert.ok(seen.running > 0, "the app's open request held the step's clock")
+  assert.equal(seen.endedAtTheLimit, true, 'the step ended at its limit')
   // Each side has its own events: the app's request is not the run's.
   assert.equal(
     runEvents.some((e) => e.type === 'tool.approval-requested'),
@@ -1050,18 +1061,21 @@ test("agent: an app's request waits outside the run's clock - the step's limit r
   )
 })
 
-test("agent: the run's own wait still stops its clock while an app's request is open", async () => {
+test("agent: the run's own wait still stops its clock while an app's request is open", async (t) => {
   // Both are with the person at once: the model's write (decided after longer than the step's
   // limit - the step must not end under it) and the app's (open all along). Deciding one never
   // starts the clock the other stopped, nor the reverse.
+  const vt = useVirtualTime(t)
   const ran: string[] = []
   const held = heldDecision()
+  const appEvents: AgentEvent[] = []
+  let bothOpen = false
   let appCall: Promise<void> | undefined
   const model = scriptedModel(actor([{ name: 'save_note', args: { text: 'a' } }]))
   const agent: Agent = await createAgent({
     model: model.model,
     toolMode: 'native',
-    chatTimeoutMs: 300,
+    chatTimeoutMs: APP_STEP,
     tools: {
       save_note: defineTool({
         description: 'Save a note',
@@ -1077,14 +1091,18 @@ test("agent: the run's own wait still stops its clock while an app's request is 
       onRequest: async (req) => {
         if (req.app) return held.decided
         // The app asks while the model's request is with the person.
-        appCall ??= agent.approveAppToolCall(bookCall())
-        await sleep(800)
+        appCall ??= agent.approveAppToolCall(bookCall(), (e) => appEvents.push(e))
+        await appAsked(appEvents)
+        bothOpen = true
+        // Both requests are open: the person takes far longer than the step's limit.
+        vt.tick(APP_STEP * 3)
         return true
       },
     },
   })
   const events: AgentEvent[] = []
   const result = await agent.run('Do the work', { onEvent: (e) => events.push(e) })
+  assert.ok(bothOpen, "the app's request never reached the person")
   assert.deepEqual(ran, ['a'], "the step ended under the run's own approval")
   assert.deepEqual(
     result.trace.flatMap((st) => st.toolCalls.map((c) => [c.name, c.ok])),

@@ -29,6 +29,7 @@ import {
   type IChildWaiting,
   type ICursor,
   type IParkedRequest,
+  type ISessionOptions,
   type ISessionView,
 } from 'swarm-shared'
 import { insertSessionSql } from '../../src/backend.ts'
@@ -47,6 +48,7 @@ import {
   gatewayConfig,
   inProcessGateway,
   inProcessWorker,
+  LOST_WORKER_HEARTBEAT_MS,
   migrated,
   planJson,
   readSse,
@@ -264,14 +266,19 @@ const codeOf = (r: { body: Record<string, unknown> }): string | undefined =>
   (r.body.error as { code?: string } | undefined)?.code
 
 // A session started on another task queue (the deny worker's, the crash workers'), as the
-// gateway would start it on its own.
-const startOn = async (queue: string, text: string): Promise<string> => {
+// gateway would start it on its own. A session that loses a worker gets the heartbeat timeout of
+// one that does (`LOST_WORKER_HEARTBEAT_MS`, harness.ts).
+const startOn = async (
+  queue: string,
+  text: string,
+  options: Partial<ISessionOptions> = {},
+): Promise<string> => {
   const sessionId = randomUUID()
   await pool.query(insertSessionSql, [sessionId, workflowIdOf(sessionId)])
   await temporal.client.workflow.signalWithStart(SESSION_WORKFLOW, {
     taskQueue: queue,
     workflowId: workflowIdOf(sessionId),
-    args: [{ sessionId, options: sessionOptions() }],
+    args: [{ sessionId, options: sessionOptions(options) }],
     signal: 'message',
     signalArgs: [{ id: 'm1', text, at: 1 }],
   })
@@ -641,7 +648,9 @@ test('(g) a worker killed while a child waits changes nothing: another one resum
   })
   const a = childWorker(env('worker-a'), NOTES_WORKER)
   processes.push(a)
-  const sessionId = await startOn(crashQueue, 'writers: crash')
+  const sessionId = await startOn(crashQueue, 'writers: crash', {
+    heartbeatTimeoutMs: LOST_WORKER_HEARTBEAT_MS,
+  })
   const parked = await waitingFor(sessionId, 1, 90_000)
   const w = parked.waiting![0]!
   assert.equal(readFileSync(notes, 'utf8'), '', 'nothing written yet')

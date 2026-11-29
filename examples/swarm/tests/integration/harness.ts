@@ -4,6 +4,7 @@
 // provider, no key), and the swarm's own worker and gateway.
 import { spawn, type ChildProcess } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { TestWorkflowEnvironment } from '@temporalio/testing'
 import type { IAgentConfig } from '@dudko.dev/agent'
@@ -15,6 +16,7 @@ import { createPool } from '../../src/db/pool.ts'
 import { startGateway, type IRunningGateway } from '../../src/gateway-main.ts'
 import { silentLogger } from '../../src/log.ts'
 import { startWorker, type IRunningWorker } from '../../src/worker.ts'
+import { keepOutput } from './helpers/diagnostics.ts'
 import {
   startLocalOpenAI,
   systemOf,
@@ -41,6 +43,12 @@ export {
 export const roundOf = (req: IChatRequest): number =>
   req.messages.filter((m) => m.role === 'assistant').length
 export { readSse, type ISseEvent } from '../helpers/sse.ts'
+export {
+  assertTurnEnded,
+  explainSession,
+  outputTail,
+  watchActivities,
+} from './helpers/diagnostics.ts'
 
 export const DATABASE_URL = process.env.DATABASE_URL ?? ''
 if (!DATABASE_URL) {
@@ -104,10 +112,20 @@ export const agentConfig = (baseURL: string, extra: Partial<IAgentConfig> = {}):
   ...extra,
 })
 
+// The heartbeat timeout of a test that LOSES a worker (killed, paused): how long Temporal waits
+// before it retries the turn elsewhere. A lost worker never heartbeats, whatever the timeout, so
+// its length costs such a test that long once per loss and nothing else - while a short one is a
+// window the surviving worker (a heartbeat every LEASE_TTL_MS / 3 = 500 ms) must never miss, on
+// however loaded a machine: missed once, its attempt is retried and every `attempt` a test counts
+// is off by one. 3 s was missed on CI.
+export const LOST_WORKER_HEARTBEAT_MS = 10_000
+
 export const sessionOptions = (extra: Partial<ISessionOptions> = {}): ISessionOptions => ({
   idleTimeoutMs: 0,
   turnTimeoutMs: 120_000,
-  heartbeatTimeoutMs: 3000,
+  // No test with these defaults loses a worker: the timeout is never waited for, only never to
+  // be missed by a live one.
+  heartbeatTimeoutMs: 30_000,
   maxTurnAttempts: 5,
   maxTurnsPerRun: 100,
   historyMaxChars: 200_000,
@@ -171,11 +189,23 @@ export const childWorker = (env: Record<string, string>, script = MAIN): ChildPr
       stdio: ['ignore', 'pipe', 'pipe'],
     },
   )
-  child.stdout?.resume()
+  // The end of its output is kept for a failure's message (helpers/diagnostics.ts).
+  keepOutput(child)
   child.stderr?.on('data', (d: Buffer) => {
     if (process.env.SWARM_TEST_VERBOSE) process.stderr.write(d)
   })
   return child
+}
+
+// A process's state as the kernel has it (`T` = stopped by a signal), or undefined where /proc is
+// not there (not Linux): a test that pauses a worker waits for the pause to have happened.
+export const processState = (pid: number | undefined): string | undefined => {
+  try {
+    const stat = readFileSync(`/proc/${pid}/stat`, 'utf8')
+    return stat.slice(stat.lastIndexOf(')') + 2).split(' ')[0]
+  } catch {
+    return undefined
+  }
 }
 
 export const exited = (child: ChildProcess): Promise<number | null> =>
@@ -183,10 +213,51 @@ export const exited = (child: ChildProcess): Promise<number | null> =>
     ? Promise.resolve(child.exitCode)
     : new Promise((resolve) => child.once('exit', (code) => resolve(code)))
 
+// A call the model never answers while the test runs ("hangs until its worker is killed", "until
+// the turn is stopped"): `{ after: hold.until }` in a script, `hold.release()` in `after()` so the
+// endpoint can close. Not a long delay: a delay is a deadline the kill or the stop has to beat.
+// `released` says whether the answer may have gone out: what ended before it did not wait for it.
+export const heldAnswer = (): { until: Promise<void>; release: () => void; released: boolean } => {
+  let open!: () => void
+  const until = new Promise<void>((resolve) => (open = resolve))
+  const hold = {
+    until,
+    released: false,
+    release: () => {
+      hold.released = true
+      open()
+    },
+  }
+  return hold
+}
+
+// "These calls are in flight at the same time", without a clock: the n-th call of each name is
+// answered only once the n-th call of EVERY name has been asked. Callers that ran one after the
+// other would wait for each other for ever (and the test would time out); that it finishes is
+// the proof.
+export const rendezvous = (names: readonly string[]): ((name: string) => Promise<void>) => {
+  const asked: Record<string, number> = {}
+  const rounds: { arrived: Set<string>; open: () => void; opened: Promise<void> }[] = []
+  return (name) => {
+    const n = (asked[name] = (asked[name] ?? 0) + 1) - 1
+    let round = rounds[n]
+    if (!round) {
+      let open!: () => void
+      const opened = new Promise<void>((resolve) => (open = resolve))
+      round = rounds[n] = { arrived: new Set(), open, opened }
+    }
+    round.arrived.add(name)
+    if (names.every((x) => round.arrived.has(x))) round.open()
+    return round.opened
+  }
+}
+
+// The default is generous on purpose: a timeout only costs time when the test fails, and a
+// loaded machine is late, not absent.
 export const until = async <T>(
   what: string,
   fn: () => Promise<T | undefined> | T | undefined,
-  timeoutMs = 30_000,
+  timeoutMs = 120_000,
   everyMs = 100,
 ): Promise<T> => {
   const deadline = Date.now() + timeoutMs

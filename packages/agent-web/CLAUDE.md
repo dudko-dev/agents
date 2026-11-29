@@ -454,7 +454,15 @@ waiting for it. OFF
   Browser only; never reuse the Node names `runLease` / `sharedLimits`. A message on the channel is
   untrusted (any page of the origin can post): every guard has a test in `tests/storage-notices`,
   `session-lock`, `session-watch` and a mutation check; the real Web Locks / BroadcastChannel are
-  exercised by the React package's e2e.
+  exercised by the React package's e2e. Those suites (and `native-locks`, `learning-tabs`, the
+  React package's `tabs`) NEVER sleep to let a message arrive (`tests/helpers/tabs.ts`): a wait is
+  `until(condition)` on something the library produced, and "nothing happened" is asserted after a
+  positive signal that comes later on the same path - a notice or an ask posted after it by the
+  same sender, `spy.drained()`, a second listener on the same channel, the request seen in the
+  lock's queue. A test must pass run alone (`--test-name-pattern`): one that needs the tests
+  before it to have warmed the channel up is a race (two `watch guard` tests were - they failed
+  alone every time, and in CI under load). `elapse(ms)` is only for the library's own real-time
+  bounds (the resync interval, the 'gone' grace), after the signal, never instead of one.
 - `src/webmcp/` — optional `./webmcp` subpath: publish a ToolSet through the browser's WebMCP API
   and use a page's WebMCP tools as one. No dependency; a no-op where the browser has no WebMCP.
 - `src/{parse,prompts,events,config,index}.ts`.

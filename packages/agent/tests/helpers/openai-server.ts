@@ -36,6 +36,11 @@ export interface IScriptedReply {
   /** Hold the answer this long (a slow model, to act mid-run). */
   delayMs?: number
   /**
+   * Hold the answer until this settles (then `delayMs`, if any): the test acts while the call is
+   * open and lets the model answer when it has - no race against a delay.
+   */
+  after?: Promise<unknown>
+  /**
    * Answer with this HTTP status and an OpenAI-shaped error body instead of a completion (a
    * provider that is down, or that refuses the key). Sent with `retry-after-ms: 1`, so the
    * SDK's own retries of a 5xx / 429 do not slow a test down.
@@ -223,10 +228,17 @@ export const startLocalOpenAI = async (script: Script): Promise<ILocalOpenAI> =>
           res.end(jsonBody(reply))
         }
       }
-      if (reply.delayMs) {
-        setTimeout(answer, reply.delayMs)
+      const send = (): void => {
+        if (reply.delayMs) {
+          setTimeout(answer, reply.delayMs)
+        } else {
+          answer()
+        }
+      }
+      if (reply.after) {
+        void reply.after.then(send, send)
       } else {
-        answer()
+        send()
       }
     })
   })

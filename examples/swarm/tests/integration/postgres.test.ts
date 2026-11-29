@@ -24,7 +24,7 @@ import {
   SUPERSEDED_FENCE,
   writeSnapshotSql,
 } from '../../src/db/runs.ts'
-import { DATABASE_URL, migrated } from './harness.ts'
+import { DATABASE_URL, migrated, until } from './harness.ts'
 
 let pool: pg.Pool
 
@@ -141,8 +141,12 @@ test('events: batched, ordered by (turn, attempt, seq), NOTIFY on insert, NUL su
     assert.equal(tail.length, 3)
     const limited = await store.after(sessionId, { turn: 0, attempt: 0, seq: 0 }, 2)
     assert.equal(limited.length, 2)
-    // The trigger notifies once per statement, with the session id.
-    await new Promise((r) => setTimeout(r, 100))
+    // The trigger notifies once per statement, with the session id (delivered on the listener's
+    // own connection: waited for, not slept for).
+    await until(
+      'the notices',
+      () => notified.filter((p) => p === sessionId).length >= 4 || undefined,
+    )
     assert.ok(notified.filter((p) => p === sessionId).length >= 4)
   } finally {
     await listener.end()

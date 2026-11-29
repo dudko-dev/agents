@@ -499,6 +499,13 @@
   `features-integration.test.ts`, which drives thinking, limits, compaction,
   skills, approval, tool search and subagents (worker + in-process) the same
   way. No key, ~7s.
+- No margin a loaded machine can miss: a model call the test must act during (a line typed into
+  the REPL, an abort) is held on a promise (the scripted reply's `after`), not on a `delayMs` the
+  action has to beat - a delay is only for a model that is slow by design, against a bound in the
+  same process; a sandbox guest whose test is not about its time limit gets an ample one
+  (`sandbox-engine.test.ts`: `run`; `runToItsLimit` for the guards that reach it); a wait is
+  `until(condition)` with a generous bound, and "nothing happened" is a quiet period AFTER a
+  positive signal.
 - `tests/live-model.test.ts` — the same loop against a REAL model. Skipped
   unless `AGENT_LIVE_MODEL_URL` points at an OpenAI-compatible endpoint; CI
   starts one via `live-model.yml`. Asserts mechanics only (the loop finished, a
