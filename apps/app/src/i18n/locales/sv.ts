@@ -180,6 +180,50 @@ const sv: Catalog = {
   'search.disabled':
     'Webbsökning är avstängd för det här kontot; dess administratör kan slå på den.',
   'search.action': 'Inställningar för webbsökning',
+  'voice.title': 'Röst',
+  'voice.lead': 'Prata i stället för att skriva, och lyssna på svaren.',
+  'voice.stt': 'Tal till text',
+  'voice.sttNone':
+    'Ingen av dina leverantörer gör om tal till text här (Google och OpenAI gör det).',
+  'voice.sttModel': 'Tal-till-text-modell',
+  'voice.sttSends':
+    'En inspelning går till {provider} med din nyckel, bara när du använder mikrofonen. Den sparas inte på enheten om du inte skickar den som röstmeddelande.',
+  'voice.sttCostOpenai':
+    'OpenAI debiterar per minut ljud: cirka $0.003 (gpt-4o-mini-transcribe) till $0.006 (gpt-4o-transcribe, whisper-1).',
+  'voice.sttCostGoogle':
+    'Google debiterar ljudet som indatatokens för modellen (cirka 25 per sekund); en gratisnyckel har en daglig gräns.',
+  'voice.dictation': 'Diktering: mikrofonen i meddelandefältet',
+  'voice.engine': 'Känns igen av',
+  'voice.engineProvider': '{provider}, med din nyckel',
+  'voice.engineBrowser': 'Webbläsarens egen taltjänst',
+  'voice.engineBrowserNote':
+    'Med webbläsarens tjänst går din röst till webbläsarens tillverkare – Google i Chrome, Apple i Safari – inte till en leverantör du har anslutit.',
+  'voice.messages': 'Röstmeddelanden',
+  'voice.messagesNote':
+    '{provider} gör om ett röstmeddelande till text innan assistenten läser det; inspelningen sparas med dina filer.',
+  'voice.readTitle': 'Uppläsning',
+  'voice.read': 'En Lyssna-knapp vid varje svar',
+  'voice.readBy': 'Läses av',
+  'voice.readDevice': 'Enhetens röster (gratis)',
+  'voice.readDeviceNote':
+    'De flesta av webbläsarens röster finns på enheten och fungerar offline; en onlineröst (markerad) skickar texten till webbläsarens tillverkare.',
+  'voice.online': 'online',
+  'voice.readProvider': 'En röst från {provider}',
+  'voice.readSends':
+    'Svarets text går till {provider} med din nyckel varje gång du trycker på Lyssna.',
+  'voice.ttsModel': 'Text-till-tal-modell',
+  'voice.ttsCostOpenai':
+    'OpenAI debiterar den upplästa texten: cirka $0.015 per minut (gpt-4o-mini-tts), $15 per miljon tecken (tts-1).',
+  'voice.ttsCostGoogle':
+    'Google debiterar talet som utdatatokens för modellen; en gratisnyckel har en daglig gräns.',
+  'voice.voice': 'Röst',
+  'voice.voiceDefault': 'webbläsarens standard',
+  'voice.noDeviceVoice':
+    'Webbläsaren har ingen röst för det här språket: svaren läses med dess standardröst.',
+  'voice.cannotRead':
+    'Webbläsaren kan inte läsa upp. Välj en leverantörs röst eller en annan webbläsare.',
+  'voice.failed': 'Tal till text fungerade inte: {reason}',
+  'voice.readFailed': 'Uppläsningen fungerade inte: {reason}',
   'set.title': 'Inställningar',
   'set.back': 'Tillbaka till chatten',
   'set.closeConfirm': 'Stänga utan att spara? Det du har skrivit i formuläret går förlorat.',
@@ -562,6 +606,34 @@ const sv: Catalog = {
   'awr.htmlTaller': 'Gör förhandsvisningen högre',
   'awr.htmlShorter': 'Gör förhandsvisningen lägre',
   'awr.usageMedia': 'Skapade bilder: {count}',
+  'awr.dictate': 'Diktera',
+  'awr.dictateTitle': 'Diktering: prata och redigera sedan orden innan du skickar',
+  'awr.stopDictation': 'Stoppa dikteringen',
+  'awr.listening': 'Lyssnar … tryck på mikrofonen igen för att avsluta',
+  'awr.transcribing': 'Transkriberar …',
+  'awr.micDenied':
+    'Mikrofonen är blockerad för den här webbplatsen. Tillåt den i webbläsarens webbplatsinställningar (ikonen bredvid adressen) och försök igen.',
+  'awr.micMissing': 'Ingen mikrofon hittades på enheten.',
+  'awr.micBusy': 'Mikrofonen används av en annan app.',
+  'awr.micUnsupported': 'Webbläsaren kan inte spela in ljud på den här sidan.',
+  'awr.dictationFailed': 'Dikteringen fungerade inte.',
+  'awr.recordVoiceMessage': 'Spela in ett röstmeddelande',
+  'awr.voiceMessage': 'Röstmeddelande',
+  'awr.recording': 'Spelar in {elapsed}',
+  'awr.recordingDone': 'Bifoga inspelningen',
+  'awr.recordingCancel': 'Släng inspelningen',
+  'awr.recordingLimit': 'Inspelningen nådde sin maxlängd och stoppades; den är bifogad.',
+  'awr.audioAttachment': 'Röstmeddelande {name}',
+  'awr.transcriptOf': 'Transkription av {name}',
+  'awr.transcriptNote':
+    'Det som sades i din inspelning, så som tal-till-text-modellen hörde det. Det kan finnas fel.',
+  'awr.readAloud': 'Lyssna',
+  'awr.readAloudPause': 'Pausa',
+  'awr.readAloudResume': 'Fortsätt',
+  'awr.readAloudStop': 'Sluta läsa',
+  'awr.readAloudLoading': 'Förbereder ljudet …',
+  'awr.readAloudCode': 'Här finns ett kodblock; det läses inte upp.',
+  'awr.readAloudFailed': 'Det gick inte att läsa upp.',
 }
 
 export default sv

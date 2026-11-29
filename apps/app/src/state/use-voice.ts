@@ -1,0 +1,195 @@
+import { useCallback, useMemo } from 'react'
+import type { SpeechChoice, TranscriptionChoice } from '../agent/voice.ts'
+import { useModels } from '../models/store.ts'
+import {
+  pickVoiceModel,
+  providerVoice,
+  resolveVoiceProvider,
+  voiceModels,
+} from '../models/voice.ts'
+import type { ModelInfo, ProviderId } from '../providers/types.ts'
+import type { AppSettings, DictationEngine, ReadAloudEngine, SettingsPatch } from './settings.ts'
+
+/** What the chat does with voice (Settings: Voice), resolved from the settings and the providers. */
+export interface ChatVoice {
+  /** The composer's mic: through the person's provider, the browser's own service, or none. */
+  dictation: { engine: 'provider'; choice: TranscriptionChoice } | { engine: 'browser' } | undefined
+  /** Voice messages: the model the core transcribes them with; undefined: no record button. */
+  voiceMessages: TranscriptionChoice | undefined
+  /** The Listen button: the device's voices, a provider's, or none. */
+  readAloud:
+    | { engine: 'device'; voice: string | undefined }
+    | { engine: 'provider'; choice: SpeechChoice }
+    | undefined
+}
+
+/** Settings → Voice: what it shows and changes. */
+export interface VoiceSettings {
+  dictation: boolean
+  onDictation: (on: boolean) => void
+  dictationEngine: DictationEngine
+  onDictationEngine: (engine: DictationEngine) => void
+  voiceMessages: boolean
+  onVoiceMessages: (on: boolean) => void
+  /** The speech-to-text provider (or the one it would be), its models, the pick and the app's. */
+  stt: VoiceSide
+  onSttProvider: (id: ProviderId) => void
+  onSttModel: (id: string | undefined) => void
+  readAloud: boolean
+  onReadAloud: (on: boolean) => void
+  readAloudEngine: ReadAloudEngine
+  onReadAloudEngine: (engine: ReadAloudEngine) => void
+  tts: VoiceSide & { voice: string }
+  onTtsProvider: (id: ProviderId) => void
+  onTtsModel: (id: string | undefined) => void
+  onTtsVoice: (voice: string | undefined) => void
+  deviceVoice: string | undefined
+  onDeviceVoice: (voiceURI: string | undefined) => void
+}
+
+export interface VoiceSide {
+  provider: ProviderId | undefined
+  models: ModelInfo[]
+  /** The model in use and whether the person chose it. */
+  pick: { model: ModelInfo; chosen: boolean } | undefined
+  /** What the app would pick by itself (the "Automatic" row names it). */
+  auto: ModelInfo | undefined
+  loaded: boolean
+}
+
+/**
+ * Voice from the settings: the speech-to-text and text-to-speech providers (the person's, else the
+ * chat's, else the first connected one that can - never one not connected), their models from the
+ * listing, and what the chat gets. The browser's dictation only when the person chose it; a
+ * provider's voice only when chosen too - the device's is the default.
+ */
+export const useVoice = (input: {
+  settings: AppSettings
+  operator: ProviderId | undefined
+  connected: readonly ProviderId[]
+  versions: Partial<Record<ProviderId, number>>
+  update: (patch: SettingsPatch) => void
+}): { chat: ChatVoice; settings: VoiceSettings } => {
+  const { settings, operator, connected, versions, update } = input
+  const side = (kind: 'transcription' | 'speech') => {
+    const chosen = kind === 'transcription' ? settings.roles.transcription : settings.roles.speech
+    return resolveVoiceProvider({ kind, chosen, operator, connected })
+  }
+  const sttProvider = side('transcription')
+  const ttsProvider = side('speech')
+  const sttModels = useModels(sttProvider)
+  const ttsModels = useModels(ttsProvider)
+  const sideOf = (
+    kind: 'transcription' | 'speech',
+    provider: ProviderId | undefined,
+    loaded: { record?: { listing: { models: ModelInfo[] } }; loaded: boolean },
+    chosen: { provider: ProviderId; id: string } | undefined,
+  ): VoiceSide => {
+    const listed = loaded.record?.listing.models ?? []
+    const override = chosen && chosen.provider === provider ? chosen.id : undefined
+    return {
+      provider,
+      models: provider ? voiceModels(kind, provider, listed) : [],
+      pick: provider ? pickVoiceModel(kind, provider, listed, override) : undefined,
+      auto: provider ? pickVoiceModel(kind, provider, listed)?.model : undefined,
+      loaded: loaded.loaded,
+    }
+  }
+  const stt = sideOf('transcription', sttProvider, sttModels, settings.transcriptionModel)
+  const tts = sideOf('speech', ttsProvider, ttsModels, settings.speechModel)
+  const ttsVoice = ttsProvider ? providerVoice(ttsProvider, settings.speechVoice) : ''
+
+  const sttId = stt.pick?.model.id
+  const sttLabel = stt.pick?.model.label
+  const sttVersion = sttProvider ? (versions[sttProvider] ?? 0) : 0
+  const sttChoice = useMemo<TranscriptionChoice | undefined>(
+    () =>
+      sttProvider && sttId
+        ? {
+            provider: sttProvider,
+            modelId: sttId,
+            ...(sttLabel ? { label: sttLabel } : {}),
+            credentialVersion: sttVersion,
+          }
+        : undefined,
+    [sttProvider, sttId, sttLabel, sttVersion],
+  )
+  const ttsId = tts.pick?.model.id
+  const ttsLabel = tts.pick?.model.label
+  const ttsVersion = ttsProvider ? (versions[ttsProvider] ?? 0) : 0
+  const ttsChoice = useMemo<SpeechChoice | undefined>(
+    () =>
+      ttsProvider && ttsId
+        ? {
+            provider: ttsProvider,
+            modelId: ttsId,
+            ...(ttsLabel ? { label: ttsLabel } : {}),
+            credentialVersion: ttsVersion,
+            voice: ttsVoice,
+          }
+        : undefined,
+    [ttsProvider, ttsId, ttsLabel, ttsVersion, ttsVoice],
+  )
+
+  const dictationOn = settings.dictation
+  const engine = settings.dictationEngine
+  const dictation = useMemo<ChatVoice['dictation']>(
+    () =>
+      !dictationOn
+        ? undefined
+        : engine === 'browser'
+          ? { engine: 'browser' }
+          : sttChoice
+            ? { engine: 'provider', choice: sttChoice }
+            : undefined,
+    [dictationOn, engine, sttChoice],
+  )
+  const readOn = settings.readAloud
+  const readEngine = settings.readAloudEngine
+  const deviceVoice = settings.deviceVoice
+  const readAloud = useMemo<ChatVoice['readAloud']>(
+    () =>
+      !readOn
+        ? undefined
+        : readEngine === 'provider' && ttsChoice
+          ? { engine: 'provider', choice: ttsChoice }
+          : { engine: 'device', voice: deviceVoice },
+    [readOn, readEngine, ttsChoice, deviceVoice],
+  )
+  const chat = useMemo<ChatVoice>(
+    () => ({
+      dictation,
+      voiceMessages: settings.voiceMessages ? sttChoice : undefined,
+      readAloud,
+    }),
+    [dictation, settings.voiceMessages, sttChoice, readAloud],
+  )
+
+  const set = useCallback((patch: SettingsPatch) => update(patch), [update])
+  return {
+    chat,
+    settings: {
+      dictation: settings.dictation,
+      onDictation: (dictation) => set({ dictation }),
+      dictationEngine: settings.dictationEngine,
+      onDictationEngine: (dictationEngine) => set({ dictationEngine }),
+      voiceMessages: settings.voiceMessages,
+      onVoiceMessages: (voiceMessages) => set({ voiceMessages }),
+      stt,
+      onSttProvider: (id) => set((stored) => ({ roles: { ...stored.roles, transcription: id } })),
+      onSttModel: (id) =>
+        set({ transcriptionModel: id && sttProvider ? { provider: sttProvider, id } : undefined }),
+      readAloud: settings.readAloud,
+      onReadAloud: (readAloud) => set({ readAloud }),
+      readAloudEngine: settings.readAloudEngine,
+      onReadAloudEngine: (readAloudEngine) => set({ readAloudEngine }),
+      tts: { ...tts, voice: ttsVoice },
+      onTtsProvider: (id) => set((stored) => ({ roles: { ...stored.roles, speech: id } })),
+      onTtsModel: (id) =>
+        set({ speechModel: id && ttsProvider ? { provider: ttsProvider, id } : undefined }),
+      onTtsVoice: (speechVoice) => set({ speechVoice }),
+      deviceVoice: settings.deviceVoice,
+      onDeviceVoice: (deviceVoice) => set({ deviceVoice }),
+    },
+  }
+}

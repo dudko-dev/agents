@@ -187,6 +187,50 @@ const qu: Catalog = {
   'search.disabled':
     'Llika maskayqa kay cuentapaq wañuchisqa kachkan; kamachiqnin kawsachiyta atin.',
   'search.action': 'Maskaypa kamachinakuna',
+  'voice.title': 'Kunka',
+  'voice.lead': 'Qillqanaykipa rantinpi rimay, kutichiykunatataq uyariy.',
+  'voice.stt': 'Rimaymanta qillqaman',
+  'voice.sttNone':
+    'Mana mayqin proveedorniykipas kaypi rimayta qillqaman tikranchu (Google, OpenAI ima tikran).',
+  'voice.sttModel': 'Rimay qillqaman modelo',
+  'voice.sttSends':
+    'Huñusqa rimayqa {provider}-man llavekiwan rin, micrófonota llamk’achiptiyki chayllam. Kay dispositivopi mana waqaychakunchu, kunka willakuy hina mana kachaptiykiqa.',
+  'voice.sttCostOpenai':
+    'OpenAI sapa minuto audiomanta cobran: yaqa $0.003 (gpt-4o-mini-transcribe) $0.006 kama (gpt-4o-transcribe, whisper-1).',
+  'voice.sttCostGoogle':
+    'Google audiota modelopa yaykuq tokenninkunahina cobran (yaqa 25 sapa segundo); mana qullqiyuq llaveqa sapa p’unchaw limiteyuq.',
+  'voice.dictation': 'Rimaspa qillqay: willakuy ukupi micrófono',
+  'voice.engine': 'Pi riqsin',
+  'voice.engineProvider': '{provider}, llavekiwan',
+  'voice.engineBrowser': 'Navegadorpa kikin rimay servicion',
+  'voice.engineBrowserNote':
+    'Navegadorpa servicionwanqa kunkaykiqa ruraqninmanmi rin — Chrome-pi Google, Safari-pi Apple —, mana tinkichisqayki proveedormanchu.',
+  'voice.messages': 'Kunka willakuykuna',
+  'voice.messagesNote':
+    '{provider} kunka willakuyta qillqaman tikran yanapaq ñawinchananpaq ñawpaqta; huñusqa rimayqa archivoykikunawan waqaychakun.',
+  'voice.readTitle': 'Kunkawan ñawinchay',
+  'voice.read': 'Sapa kutichiypi Uyariy botón',
+  'voice.readBy': 'Pi ñawinchan',
+  'voice.readDevice': 'Kay dispositivopa kunkankuna (mana qullqiyuq)',
+  'voice.readDeviceNote':
+    'Navegadorpa kunkankunamanta astawanqa kay dispositivopim kachkan, mana internetwanpas llamk’an; internetpi kunkaqa (marcasqa) qillqata navegador ruraqman kachan.',
+  'voice.online': 'internetpi',
+  'voice.readProvider': '{provider}-pa kunkan',
+  'voice.readSends':
+    'Kutichiypa qillqanqa {provider}-man llavekiwan rin, Uyariyta ñit’iptiyki sapa kuti.',
+  'voice.ttsModel': 'Qillqa rimayman modelo',
+  'voice.ttsCostOpenai':
+    'OpenAI ñawinchasqa qillqamanta cobran: yaqa $0.015 sapa minuto (gpt-4o-mini-tts), $15 sapa hunu sanampa (tts-1).',
+  'voice.ttsCostGoogle':
+    'Google rimayta modelopa lluqsiq tokenninkunahina cobran; mana qullqiyuq llaveqa sapa p’unchaw limiteyuq.',
+  'voice.voice': 'Kunka',
+  'voice.voiceDefault': 'navegadorpa ñawpaq kunkan',
+  'voice.noDeviceVoice':
+    'Kay navegadorqa mana kay simipaq kunkayuqchu: kutichiykunaqa ñawpaq kunkanwan ñawinchakun.',
+  'voice.cannotRead':
+    'Kay navegadorqa mana kunkawan ñawinchayta atinchu. Huk proveedorpa kunkanta akllay, utaq huk navegadorta.',
+  'voice.failed': 'Rimay qillqaman mana llamk’anchu: {reason}',
+  'voice.readFailed': 'Kunkawan ñawinchay mana llamk’anchu: {reason}',
   'set.title': 'Kamachinakuna',
   'set.back': 'Chatman kutiy',
   'set.closeConfirm': '¿Mana waqaychaspa wichqankichu? Formulariopi qillqasqayki chinkanqa.',
@@ -578,6 +622,35 @@ const qu: Catalog = {
   'awr.htmlTaller': 'Ñawpaq qhawayta aswan sayayniyuqta ruway',
   'awr.htmlShorter': 'Ñawpaq qhawayta aswan pisi sayayniyuqta ruway',
   'awr.usageMedia': 'Ruwasqa rikch’aykuna: {count}',
+  'awr.dictate': 'Rimaspa qillqay',
+  'awr.dictateTitle':
+    'Rimaspa qillqay: rimay, chaymanta kachanaykipaq ñawpaqta simikunata allichay',
+  'awr.stopDictation': 'Rimaspa qillqayta sayachiy',
+  'awr.listening': 'Uyarichkani… tukunaykipaq micrófonota yapamanta ñit’iy',
+  'awr.transcribing': 'Qillqaman tikrachkan…',
+  'awr.micDenied':
+    'Micrófonoqa kay webpaq hark’asqam. Navegadorpa web configuracionninpi saqiy (direcciónpa ladonpi ícono), chaymanta yapamanta ruray.',
+  'awr.micMissing': 'Kay dispositivopi mana micrófono tarikunchu.',
+  'awr.micBusy': 'Micrófonotaqa huk aplicación llamk’achichkan.',
+  'awr.micUnsupported': 'Kay navegadorqa kay p’anqapi mana uyarinata huñuyta atinchu.',
+  'awr.dictationFailed': 'Rimaspa qillqay mana llamk’anchu.',
+  'awr.recordVoiceMessage': 'Kunka willakuyta huñuy',
+  'awr.voiceMessage': 'Kunka willakuy',
+  'awr.recording': 'Huñuchkan {elapsed}',
+  'awr.recordingDone': 'Huñusqata yapay',
+  'awr.recordingCancel': 'Huñusqata wikch’uy',
+  'awr.recordingLimit': 'Huñusqaqa aswan suni kayninman chayaspa sayarqan; yapasqañam.',
+  'awr.audioAttachment': 'Kunka willakuy {name}',
+  'awr.transcriptOf': '{name}-pa qillqasqan',
+  'awr.transcriptNote':
+    'Huñusqaykipi ima nisqa, rimay qillqaman modelo uyarisqanman hina. Pantasqayuq kanman.',
+  'awr.readAloud': 'Uyariy',
+  'awr.readAloudPause': 'Samachiy',
+  'awr.readAloudResume': 'Qatipay',
+  'awr.readAloudStop': 'Ñawinchayta sayachiy',
+  'awr.readAloudLoading': 'Audiota wakichichkan…',
+  'awr.readAloudCode': 'Kaypi huk código kachkan; mana ñawinchakunchu.',
+  'awr.readAloudFailed': 'Mana kunkawan ñawinchakuyta atikurqanchu.',
 }
 
 export default qu

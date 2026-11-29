@@ -393,11 +393,17 @@ describe('the way back from a sign-in', () => {
 
 describe('the Content-Security-Policy of /app/*, and what it relies on', () => {
   const headers = readFileSync(new URL('../../site/public/_headers', import.meta.url), 'utf8')
-  const policy = /^\/app\/\*\n\s+Content-Security-Policy: (.*)$/m.exec(headers)![1]
-  test('the policy, whole: only connect-src is wide (any https host, http on this machine)', () => {
+  // Read INSIDE the test, from the `/app/*` rule's lines wherever the CSP is among them: parsed in
+  // the describe body, a header line added before it threw there - which node:test reports as
+  // `not ok` with `# fail 0` and exit 0, a guard that cannot fail.
+  const policyOf = (): string | undefined => {
+    const rule = /^\/app\/\*\n((?:[ \t]+\S.*(?:\n|$))+)/m.exec(headers)?.[1] ?? ''
+    return /^[ \t]+Content-Security-Policy: (.*)$/m.exec(rule)?.[1]
+  }
+  test('the policy, whole: only connect-src is wide (any https host, http on this machine); media from blob: only', () => {
     assert.equal(
-      policy,
-      "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; frame-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'",
+      policyOf(),
+      "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; frame-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'",
     )
   })
   test("the page makes a request in two places only: the providers' fetch and a server's fetch", () => {

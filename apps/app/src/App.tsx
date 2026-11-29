@@ -4,6 +4,7 @@ import { useI18n } from './i18n/react.tsx'
 import type { Tier } from './models/families.ts'
 import { imagesTakeReferences, resolveImageProvider } from './models/image.ts'
 import { pickSearchModel, resolveSearchProvider } from './models/search.ts'
+import { useVoice } from './state/use-voice.ts'
 import { effectivePicks } from './models/quick.ts'
 import {
   acrossOn,
@@ -269,6 +270,14 @@ export const App = ({
       }),
     [update, searchCandidate],
   )
+  // Voice (Settings: Voice): who transcribes and who reads aloud, with which model and voice.
+  const voice = useVoice({
+    settings,
+    operator,
+    connected,
+    versions: connections.versions,
+    update,
+  })
   const searchSettings = {
     enabled: settings.webSearch,
     onEnabled: setWebSearch,
@@ -461,6 +470,7 @@ export const App = ({
           pictures={settings.pictures}
           onPictures={setPictures}
           search={searchSettings}
+          voice={voice.settings}
           install={install}
           onUse={setChatProvider}
           onConnect={(id) => open({ name: 'connect', provider: id })}
@@ -492,6 +502,7 @@ export const App = ({
           image={image}
           pictures={settings.pictures}
           search={search}
+          voice={voice.chat}
           skillsOff={settings.skillsOff}
           approvalMode={settings.approvalMode}
           onApprovalMode={setApprovalMode}

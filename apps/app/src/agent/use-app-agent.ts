@@ -7,6 +7,7 @@ import {
   type BrowserAgentConfig,
   type AgentToolSet,
   type MediaImageModel,
+  type MediaTranscriptionModel,
   type Skill,
   type ToolApprovalMode,
 } from '@dudko.dev/agent-web'
@@ -15,7 +16,8 @@ import { getWorkspace } from '../files/workspace.ts'
 import { TIERS } from '../models/families.ts'
 import type { ProviderListing, RolePicks } from '../models/rank.ts'
 import { runFacts } from '../models/roles.ts'
-import { watchImageModel, watchModel } from '../models/watch.ts'
+import { watchImageModel, watchModel, watchTranscriptionModel } from '../models/watch.ts'
+import type { TranscriptionChoice } from './voice.ts'
 import { PROVIDERS, buildModel } from '../providers/registry.ts'
 import type { ProviderId } from '../providers/types.ts'
 import { onFreeze } from '../state/other-tabs.ts'
@@ -48,7 +50,11 @@ export const SANDBOX_LIMITS = {
   maxCodeChars: 20_000,
 } as const
 
-/** Images one run may make (`media.maxCalls`): each is paid for with the person's key. */
+/**
+ * Media calls one run may make (`media.maxCalls`): images made and voice messages transcribed
+ * together - each is paid for with the person's key. A run makes at most four images, fewer when
+ * it had voice messages to transcribe.
+ */
 export const MAX_IMAGES_PER_RUN = 4
 
 /** The image model in use: whose it is and which (`models/image.ts` picks it). */
@@ -73,6 +79,8 @@ interface Built {
   medium: LanguageModel
   cheap: LanguageModel
   image?: MediaImageModel
+  /** The speech-to-text model voice messages are transcribed with, before planning. */
+  transcription?: MediaTranscriptionModel
   /** The helpers' models, by profile name (with more than one provider connected). */
   helpers: { profile: HelperProfile; model: LanguageModel }[]
 }
@@ -102,6 +110,11 @@ export const useAppAgent = (options: {
   listings: readonly ProviderListing[]
   /** The model `generate_image` uses; undefined: the tool is not mounted. */
   image: ImageChoice | undefined
+  /**
+   * The speech-to-text model voice messages (and attached audio) are transcribed with before
+   * planning (Settings: Voice, voice messages on); undefined: audio goes as a file, as before.
+   */
+  transcription: TranscriptionChoice | undefined
   /** Who searches the web, with which model (Settings: Web search); undefined: no `web_search`. */
   search: SearchChoice | undefined
   /** The skills in use (built-in and the person's own, minus the ones off) and what changes with them. */
@@ -114,7 +127,7 @@ export const useAppAgent = (options: {
   locale: string
   languageName: string
 }) => {
-  const { picks, image, listings, versions } = options
+  const { picks, image, transcription, listings, versions } = options
   // The helpers' profiles: from the listings of more than one provider (none with one).
   const profiles = useMemo(() => helperProfiles(listings, (p) => PROVIDERS[p].label), [listings])
   // Every model of the run: the three roles', then the helpers'.
@@ -130,6 +143,9 @@ export const useAppAgent = (options: {
         `helpers:${profiles.map((p) => p.name).join(',')}`,
         image
           ? `image:${image.provider}:${image.modelId}:${image.references ? 'refs' : 'text'}:v${image.credentialVersion}`
+          : '',
+        transcription
+          ? `stt:${transcription.provider}:${transcription.modelId}:v${transcription.credentialVersion}`
           : '',
       ].join('|')
     : ''
@@ -191,9 +207,21 @@ export const useAppAgent = (options: {
             )
           })().catch(() => undefined)
         : undefined
-      return { models, imageModel }
+      // The speech-to-text model, likewise with its own provider's credential (voice messages).
+      const transcriptionModel = transcription
+        ? await (async () => {
+            const own = await getCredential(transcription.provider)
+            const factory = PROVIDERS[transcription.provider].transcription
+            if (!own || !factory) return undefined
+            return watchTranscriptionModel(
+              await factory.build(transcription.modelId, own),
+              transcription.provider,
+            )
+          })().catch(() => undefined)
+        : undefined
+      return { models, imageModel, transcriptionModel }
     })().then(
-      ({ models, imageModel }) => {
+      ({ models, imageModel, transcriptionModel }) => {
         if (!active) return
         const of = (t: (typeof TIERS)[number]) =>
           models.get(slotKey({ provider: picks[t].provider, id: picks[t].model.id }))!
@@ -203,6 +231,7 @@ export const useAppAgent = (options: {
           medium: of('medium'),
           cheap: of('cheap'),
           ...(imageModel ? { image: imageModel } : {}),
+          ...(transcriptionModel ? { transcription: transcriptionModel } : {}),
           helpers: profiles.map((profile) => ({
             profile,
             model: models.get(slotKey({ provider: profile.provider, id: profile.model.id }))!,
@@ -330,11 +359,16 @@ export const useAppAgent = (options: {
       // read by the core in the same call - no card of their own: they go to the image provider
       // the person chose, and the call still only adds a file); one that takes none makes the
       // picture from the text, and the tool's result says so.
-      ...(ready?.image
+      // Voice messages: with a speech-to-text model the core transcribes attached audio once,
+      // before planning (the audio never reaches the language model), and mounts
+      // `transcribe_audio` for audio files of the workspace (a write for consent: it asks).
+      ...(ready?.image || ready?.transcription
         ? {
             media: {
-              imageModel: ready.image,
-              imageInputs: Boolean(image?.references),
+              ...(ready.image
+                ? { imageModel: ready.image, imageInputs: Boolean(image?.references) }
+                : {}),
+              ...(ready.transcription ? { transcriptionModel: ready.transcription } : {}),
               files,
               maxCalls: MAX_IMAGES_PER_RUN,
             },

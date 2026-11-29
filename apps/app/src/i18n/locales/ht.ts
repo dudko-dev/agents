@@ -175,6 +175,47 @@ const ht: Catalog = {
     'Modèl sa a pa disponib pou kle sa a ({status}): chwazi yon lòt modèl pou rechèch la.',
   'search.disabled': 'Rechèch sou entènèt fèmen pou kont sa a; administratè li ka louvri l.',
   'search.action': 'Paramèt rechèch la',
+  'voice.title': 'Vwa',
+  'voice.lead': 'Pale olye de tape, epi koute repons yo.',
+  'voice.stt': 'Vwa an tèks',
+  'voice.sttNone': 'Okenn nan founisè ou yo pa fè vwa vin tèks isit la (Google ak OpenAI fè l).',
+  'voice.sttModel': 'Modèl vwa an tèks',
+  'voice.sttSends':
+    'Yon anrejistreman ale kay {provider} ak kle ou, sèlman lè ou sèvi ak mikwofòn nan. Li pa rete sou aparèy sa a sof si ou voye l kòm mesaj vokal.',
+  'voice.sttCostOpenai':
+    'OpenAI fè peye pa minit odyo: anviwon $0.003 (gpt-4o-mini-transcribe) rive $0.006 (gpt-4o-transcribe, whisper-1).',
+  'voice.sttCostGoogle':
+    'Google fè peye odyo a kòm token antre modèl la (anviwon 25 pa segonn); yon kle gratis gen yon limit chak jou.',
+  'voice.dictation': 'Dikte: mikwofòn ki nan bwat mesaj la',
+  'voice.engine': 'Ki rekonèt li',
+  'voice.engineProvider': '{provider}, ak kle pa ou',
+  'voice.engineBrowser': 'Sèvis vwa navigatè a menm',
+  'voice.engineBrowserNote':
+    'Avèk sèvis navigatè a, vwa ou ale kay moun ki fè navigatè a — Google nan Chrome, Apple nan Safari — pa kay yon founisè ou konekte.',
+  'voice.messages': 'Mesaj vokal',
+  'voice.messagesNote':
+    '{provider} fè yon mesaj vokal tounen tèks anvan asistan an li l; anrejistreman an rete ak fichye ou yo.',
+  'voice.readTitle': 'Li awotvwa',
+  'voice.read': 'Yon bouton Koute sou chak repons',
+  'voice.readBy': 'Ki li li',
+  'voice.readDevice': 'Vwa aparèy sa a (gratis)',
+  'voice.readDeviceNote':
+    'Pifò nan vwa navigatè a sou aparèy sa a epi yo mache san entènèt; yon vwa sou entènèt (ki make) voye tèks la bay moun ki fè navigatè a.',
+  'voice.online': 'sou entènèt',
+  'voice.readProvider': 'Yon vwa {provider}',
+  'voice.readSends': 'Tèks repons lan ale kay {provider} ak kle ou chak fwa ou peze Koute.',
+  'voice.ttsModel': 'Modèl tèks an vwa',
+  'voice.ttsCostOpenai':
+    'OpenAI fè peye pou tèks ki li a: anviwon $0.015 pa minit (gpt-4o-mini-tts), $15 pou chak milyon karaktè (tts-1).',
+  'voice.ttsCostGoogle':
+    'Google fè peye vwa a kòm token sòti modèl la; yon kle gratis gen yon limit chak jou.',
+  'voice.voice': 'Vwa',
+  'voice.voiceDefault': 'vwa navigatè a pa defo',
+  'voice.noDeviceVoice': 'Navigatè sa a pa gen vwa pou lang sa a: repons yo li ak vwa pa defo li.',
+  'voice.cannotRead':
+    'Navigatè sa a pa ka li awotvwa. Chwazi vwa yon founisè, oswa yon lòt navigatè.',
+  'voice.failed': 'Vwa an tèks pa mache: {reason}',
+  'voice.readFailed': 'Li awotvwa pa mache: {reason}',
   'set.title': 'Paramèt',
   'set.back': 'Retounen nan chat la',
   'set.closeConfirm': 'Fèmen san anrejistre? Sa ou te tape nan fòm nan ap pèdi.',
@@ -548,6 +589,34 @@ const ht: Catalog = {
   'awr.htmlTaller': 'Fè apèsi a pi wo',
   'awr.htmlShorter': 'Fè apèsi a pi ba',
   'awr.usageMedia': 'Imaj ki fèt: {count}',
+  'awr.dictate': 'Dikte',
+  'awr.dictateTitle': 'Dikte: pale, apre korije mo yo anvan ou voye',
+  'awr.stopDictation': 'Sispann dikte',
+  'awr.listening': 'M ap koute… tape mikwofòn nan ankò pou fini',
+  'awr.transcribing': 'Ap transkri…',
+  'awr.micDenied':
+    'Mikwofòn nan bloke pou sit sa a. Pèmèt li nan paramèt sit navigatè a (ikòn ki bò adrès la), epi eseye ankò.',
+  'awr.micMissing': 'Pa gen okenn mikwofòn sou aparèy sa a.',
+  'awr.micBusy': 'Yon lòt aplikasyon ap sèvi ak mikwofòn nan.',
+  'awr.micUnsupported': 'Navigatè sa a pa ka anrejistre son sou paj sa a.',
+  'awr.dictationFailed': 'Dikte a pa mache.',
+  'awr.recordVoiceMessage': 'Anrejistre yon mesaj vokal',
+  'awr.voiceMessage': 'Mesaj vokal',
+  'awr.recording': 'Anrejistreman {elapsed}',
+  'awr.recordingDone': 'Tache anrejistreman an',
+  'awr.recordingCancel': 'Jete anrejistreman an',
+  'awr.recordingLimit': 'Anrejistreman an rive nan limit li epi li kanpe; li tache.',
+  'awr.audioAttachment': 'Mesaj vokal {name}',
+  'awr.transcriptOf': 'Transkripsyon {name}',
+  'awr.transcriptNote':
+    'Sa ki te di nan anrejistreman ou, jan modèl vwa an tèks la tande l. Ka gen erè.',
+  'awr.readAloud': 'Koute',
+  'awr.readAloudPause': 'Poz',
+  'awr.readAloudResume': 'Kontinye',
+  'awr.readAloudStop': 'Sispann li',
+  'awr.readAloudLoading': 'Ap prepare odyo a…',
+  'awr.readAloudCode': 'Isit la gen yon blòk kòd; yo pa li l.',
+  'awr.readAloudFailed': 'Li pa t ka li awotvwa.',
 }
 
 export default ht

@@ -1,6 +1,6 @@
 import * as core from '@dudko.dev/agent-web'
 import type { IUsage } from '@dudko.dev/agent-web'
-import type { ChatMessage } from './types.js'
+import type { ChatAttachment, ChatMessage } from './types.js'
 
 /**
  * Saved conversations — the transcript a chat UI shows (messages with their
@@ -212,12 +212,41 @@ export class ChatHistoryStore {
   }
 }
 
-/** A chat's title: its first user message, trimmed. */
-export const chatTitle = (messages: ChatMessage[]): string => {
-  const first = messages
-    .find((m) => m.role === 'user')
-    ?.content.replace(/\s+/g, ' ')
-    .trim()
+/** The words a chat's title and a message of attachments only are said with (`AgentLabels`'). */
+export interface AttachmentTexts {
+  /** A recording - audio attachments only (default "Voice message"). */
+  voiceMessage?: string
+}
+
+/**
+ * A message of attachments only, in words - where a text is needed (a chat's title, the name a
+ * screen reader gives the message): `voiceMessage` when every attachment is audio (a voice
+ * message), else the files' names.
+ */
+export const attachmentsText = (
+  attachments: readonly ChatAttachment[],
+  texts: AttachmentTexts = {},
+): string =>
+  attachments.length > 0 && attachments.every((a) => a.mediaType.toLowerCase().startsWith('audio/'))
+    ? (texts.voiceMessage ?? 'Voice message')
+    : attachments.map((a) => a.name).join(', ')
+
+const oneLine = (text: string | undefined): string => (text ?? '').replace(/\s+/g, ' ').trim()
+
+/**
+ * A chat's title: its first user message, trimmed. A first message of attachments only is named
+ * by what was said in it once the run has transcribed it (the next answer's transcript of an
+ * attachment), else by `attachmentsText` - "Voice message", or the files' names.
+ */
+export const chatTitle = (messages: ChatMessage[], texts: AttachmentTexts = {}): string => {
+  const at = messages.findIndex((m) => m.role === 'user')
+  const user = at >= 0 ? messages[at] : undefined
+  let first = oneLine(user?.content)
+  if (!first && user?.attachments?.length) {
+    const answer = messages.slice(at + 1).find((m) => m.role === 'assistant')
+    const heard = answer?.transcripts?.find((t) => t.source === 'attachment')?.text
+    first = oneLine(heard) || oneLine(attachmentsText(user.attachments, texts))
+  }
   if (!first) return 'New chat'
   return first.length > 60 ? `${first.slice(0, 59)}…` : first
 }

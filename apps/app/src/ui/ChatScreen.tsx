@@ -5,7 +5,16 @@ import type {
   UseAgentReturn,
   UseChatHistoryReturn,
 } from '@dudko.dev/agent-web-react'
-import { AgentChat, SubagentRow } from '@dudko.dev/agent-web-react'
+import {
+  AgentChat,
+  SubagentRow,
+  createAudioSpeaker,
+  createBrowserSpeaker,
+  createRecordingRecognizer,
+} from '@dudko.dev/agent-web-react'
+import { synthesizeWith, transcribeWith } from '../agent/voice.ts'
+import { getCredential } from '../state/vault.ts'
+import type { ChatVoice } from '../state/use-voice.ts'
 import { HeldAttachments, createAttachConverter, keepSentAttachments } from '../files/attach.ts'
 import { fileProblemMessage } from '../files/errors.ts'
 import { FILE_LIMITS } from '../files/limits.ts'
@@ -310,6 +319,7 @@ const modelOptions = (input: {
  * (attachments by "+", paste and drop; the Files panel; the files and the pictures an answer made).
  */
 export const ChatScreen = ({
+  voice,
   agent,
   files,
   chats,
@@ -333,6 +343,8 @@ export const ChatScreen = ({
   install,
   onSettings,
 }: {
+  /** Dictation, voice messages and read aloud (Settings: Voice). */
+  voice: ChatVoice
   agent: UseAgentReturn
   /** The person's files: attachments are saved there, the assistant reads and writes it. */
   files: Workspace
@@ -368,8 +380,34 @@ export const ChatScreen = ({
   install: ReturnType<typeof useInstall>
   onSettings: () => void
 }) => {
-  const { t, labels } = useI18n()
+  const { t, labels, locale } = useI18n()
   const controller = useMemo(() => ({ ...agent, run }), [agent, run])
+  // Dictation through the person's provider: the React package's recorder, then ONE call to that
+  // provider's speech-to-text model with its key (decrypted at the call). The browser's own
+  // service only when the person chose it (Settings: Voice).
+  const dictating = voice.dictation?.engine === 'provider' ? voice.dictation.choice : undefined
+  const createRecognizer = useMemo(
+    () =>
+      dictating
+        ? createRecordingRecognizer({
+            transcribe: transcribeWith(dictating, { credential: getCredential, t }),
+          })
+        : undefined,
+    [dictating, t],
+  )
+  // Read aloud: the device's voices (the default), or the provider's (its key, at each Listen).
+  const reading = voice.readAloud
+  const speak = useMemo(
+    () =>
+      !reading
+        ? undefined
+        : reading.engine === 'provider'
+          ? createAudioSpeaker({
+              synthesize: synthesizeWith(reading.choice, { credential: getCredential, t }),
+            })
+          : createBrowserSpeaker({ voice: reading.voice }),
+    [reading, t],
+  )
   // A PDF becomes Markdown in a Web Worker (a lazy chunk, fetched with the first PDF); a file the
   // chat model cannot read is refused in the UI's words. The PDF is held in memory until its
   // message is sent: only then is it a file of the workspace.
@@ -501,6 +539,7 @@ export const ChatScreen = ({
       }}
       showApprovalMode
       renderSubagent={renderSubagent}
+      readAloud={speak ? { speak, lang: locale } : undefined}
       composer={{
         model: {
           // What will answer: the one chosen model, Auto across providers, or Auto (the three roles).
@@ -537,7 +576,12 @@ export const ChatScreen = ({
         },
         convertFile,
         convert: 'always',
-        speech: false,
+        // The mic only with an engine (Settings: Voice); the permission is asked at the tap.
+        speech: voice.dictation
+          ? { lang: locale, ...(createRecognizer ? { createRecognizer } : {}) }
+          : false,
+        // A voice message only with a speech-to-text model the core transcribes it with.
+        voiceMessage: Boolean(voice.voiceMessages),
         skillCommands: false,
         showAgents: false,
       }}

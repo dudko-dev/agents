@@ -201,6 +201,49 @@ export const en = {
   'search.disabled':
     'Web search is switched off for this account; its administrator can turn it on.',
   'search.action': 'Web search settings',
+  'voice.title': 'Voice',
+  'voice.lead': 'Speak instead of typing, and listen to the answers.',
+  'voice.stt': 'Speech to text',
+  'voice.sttNone': 'None of your providers turns speech into text here (Google and OpenAI do).',
+  'voice.sttModel': 'Speech-to-text model',
+  'voice.sttSends':
+    'A recording goes to {provider} with your key, only when you use the microphone. It is not kept on this device unless you send it as a voice message.',
+  'voice.sttCostOpenai':
+    'OpenAI bills by the minute of audio: about $0.003 (gpt-4o-mini-transcribe) to $0.006 (gpt-4o-transcribe, whisper-1).',
+  'voice.sttCostGoogle':
+    'Google bills the audio as input tokens of the model (about 25 a second); a free-tier key has a daily limit.',
+  'voice.dictation': 'Dictation: the microphone in the message box',
+  'voice.engine': 'Recognised by',
+  'voice.engineProvider': '{provider}, with your key',
+  'voice.engineBrowser': "The browser's own speech service",
+  'voice.engineBrowserNote':
+    "With the browser's service your voice goes to the browser's maker - Google in Chrome, Apple in Safari - not to a provider you connected.",
+  'voice.messages': 'Voice messages',
+  'voice.messagesNote':
+    '{provider} turns a voice message into text before the assistant reads it; the recording is kept with your files.',
+  'voice.readTitle': 'Read aloud',
+  'voice.read': 'A Listen button on each answer',
+  'voice.readBy': 'Read by',
+  'voice.readDevice': "This device's voices (free)",
+  'voice.readDeviceNote':
+    "Most of the browser's voices are on this device and work offline; an online one (marked) sends the text to the browser's maker.",
+  'voice.online': 'online',
+  'voice.readProvider': 'A voice of {provider}',
+  'voice.readSends':
+    "The answer's text goes to {provider} with your key each time you press Listen.",
+  'voice.ttsModel': 'Text-to-speech model',
+  'voice.ttsCostOpenai':
+    'OpenAI bills by the text read: about $0.015 a minute (gpt-4o-mini-tts), $15 per million characters (tts-1).',
+  'voice.ttsCostGoogle':
+    'Google bills the speech as output tokens of the model; a free-tier key has a daily limit.',
+  'voice.voice': 'Voice',
+  'voice.voiceDefault': "the browser's default",
+  'voice.noDeviceVoice':
+    'This browser has no voice for this language: answers are read with its default voice.',
+  'voice.cannotRead':
+    "This browser cannot read aloud. Choose a provider's voice, or another browser.",
+  'voice.failed': 'Speech to text did not work: {reason}',
+  'voice.readFailed': 'Reading aloud did not work: {reason}',
 
   // ── settings ──
   'set.title': 'Settings',
@@ -586,6 +629,34 @@ export const en = {
   'awr.htmlTaller': 'Make the preview taller',
   'awr.htmlShorter': 'Make the preview shorter',
   'awr.usageMedia': 'Pictures made: {count}',
+  'awr.dictate': 'Dictate',
+  'awr.dictateTitle': 'Dictate: speak, then edit the words before sending',
+  'awr.stopDictation': 'Stop dictation',
+  'awr.listening': 'Listening… tap the microphone again to finish',
+  'awr.transcribing': 'Transcribing…',
+  'awr.micDenied':
+    "The microphone is blocked for this site. Allow it in the browser's site settings (the icon beside the address), then try again.",
+  'awr.micMissing': 'No microphone was found on this device.',
+  'awr.micBusy': 'The microphone is in use by another app.',
+  'awr.micUnsupported': 'This browser cannot record audio on this page.',
+  'awr.dictationFailed': 'Dictation did not work.',
+  'awr.recordVoiceMessage': 'Record a voice message',
+  'awr.voiceMessage': 'Voice message',
+  'awr.recording': 'Recording {elapsed}',
+  'awr.recordingDone': 'Attach the recording',
+  'awr.recordingCancel': 'Discard the recording',
+  'awr.recordingLimit': 'The recording reached its longest and was stopped; it is attached.',
+  'awr.audioAttachment': 'Voice message {name}',
+  'awr.transcriptOf': 'Transcript of {name}',
+  'awr.transcriptNote':
+    'What was said in your recording, as the speech-to-text model heard it. It may be misheard.',
+  'awr.readAloud': 'Listen',
+  'awr.readAloudPause': 'Pause',
+  'awr.readAloudResume': 'Resume',
+  'awr.readAloudStop': 'Stop reading',
+  'awr.readAloudLoading': 'Preparing the audio…',
+  'awr.readAloudCode': 'Here is a code block; it is not read out.',
+  'awr.readAloudFailed': 'It could not be read aloud.',
 } satisfies Record<string, Entry>
 
 export type MessageKey = keyof typeof en
