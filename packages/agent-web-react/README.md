@@ -948,7 +948,8 @@ The state is made of plain, exported view types you can render with your own com
 `StepView` (a step and its `ToolCallView`s; `StepEscalationView` for its escalations), `ApprovalView`, `ElicitationView` (a question an MCP server put to the user in the middle of a tool call - `state.elicitations`, see below), `SubagentView`, `UserNoteView` /
 `QueuedMessageView` (steering), `LessonView` / `FetchView` (the notebook and the pages fetched),
 `BudgetView`, `CompactionView`, `AttachmentView`, `ChatMessage` (a transcript entry that keeps its
-own steps, usage and duration). Outside `<AgentChat>`, `useAgentContext()` returns the controller of
+own steps, usage and duration; `stopped` on an answer whose run was stopped - with no text, the chat
+shows the `answerStopped` label: the state holds no UI text). Outside `<AgentChat>`, `useAgentContext()` returns the controller of
 the enclosing `<AgentProvider>` (it throws outside one; `useOptionalAgentContext()` returns
 `undefined` instead), and `useLabels()` the labels in effect.
 
@@ -981,14 +982,19 @@ the hooks keep them in step, with nothing to configure beyond a shared `memory`
   chat is read again from what that tab saved. `watch: false` switches this off.
 - **One run per conversation.** A run started here while the conversation runs elsewhere waits
   for it (`sessionBusy`, "Waiting for the other tab to finish this conversation…", the goal shown
-  queued) and then goes, with that turn in the agent's memory; a saved chat keeps both turns, in
-  order (`saveChat`: one transaction, merged by message identity).
+  queued - "waiting for the other tab to finish", `queuedForSession`, its `queued` entry marked
+  `session`, while the wait lasts) and then goes, with that turn in the agent's memory; a saved chat
+  keeps both turns, in order (`saveChat`: one transaction, merged by message identity).
+- **Another tab deletes or upgrades the database** ("delete everything", a newer copy of the site):
+  `ChatHistoryStore` closes its connection on `versionchange`, like the core's stores, so that tab is
+  not held up; the next use opens a new, empty database (after an upgrade by a newer copy, an error
+  until a reload).
 - **What another tab changed appears here without a reload:** a key in the vault
   (`useCredentials().version`), the files (`useVirtualFiles`), the saved chats (`useChatHistory`),
   the agent's notebook (`learned`, through `agent.reloadLearnedSkills()`).
 
 `<AgentChat>` shows the notes above the composer (`showOtherTabs`; labels `remoteRunning`,
-`remoteWaitingConsent`, `remoteGone`, `sessionBusy`, `fromAnotherTab`). Details: [docs/chat.md](docs/chat.md#several-tabs).
+`remoteWaitingConsent`, `remoteGone`, `sessionBusy`, `queuedForSession`, `fromAnotherTab`). Details: [docs/chat.md](docs/chat.md#several-tabs).
 
 ## How it fits together
 

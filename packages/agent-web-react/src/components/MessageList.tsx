@@ -293,7 +293,15 @@ export const MessageList = ({
                 ) : null}
                 {(m.content || m.pending || !m.attachments?.length) && (
                   <div className="awr-msg__bubble">
-                    {m.content ? (renderContent ? renderContent(m) : m.content) : null}
+                    {m.content ? (
+                      renderContent ? (
+                        renderContent(m)
+                      ) : (
+                        m.content
+                      )
+                    ) : m.stopped && !m.pending ? (
+                      <span className="awr-msg__stopped">{L.answerStopped}</span>
+                    ) : null}
                     {m.pending && !m.content && (
                       <SpinnerIcon size={14} className="awr-msg__pending" />
                     )}

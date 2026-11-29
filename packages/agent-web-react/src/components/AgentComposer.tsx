@@ -836,7 +836,9 @@ export const AgentComposer = ({
             {q.origin === 'another-tab' && (
               <span className="awr-queued__origin">{L.fromAnotherTab}</span>
             )}
-            <span className="awr-queued__state">{L.queuedWaiting}</span>
+            <span className="awr-queued__state">
+              {q.session ? L.queuedForSession(q.session) : L.queuedWaiting}
+            </span>
           </div>
         ))}
         {agent.undelivered.length > 0 && (

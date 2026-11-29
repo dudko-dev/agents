@@ -70,21 +70,45 @@ export class ChatHistoryStore {
     this.dbName = this.memory ? undefined : this.name
   }
 
+  /**
+   * The store's connection, opened on first use. Never in another tab's way: when another
+   * connection asks to delete or upgrade the database (`versionchange` - another tab's
+   * `indexedDB.deleteDatabase`, a newer copy of this package), it is closed at once, so that
+   * request goes ahead instead of waiting for this tab to close; one the browser closed by itself
+   * (site data cleared) is let go too. The next use opens the database again - after a deletion a
+   * new, empty one (no chats: `list()` is empty, a save starts it again); after an upgrade by a
+   * newer copy, the open fails until the page is reloaded with that copy.
+   */
   private open(): Promise<IDBDatabase> {
-    this.db ??= new Promise<IDBDatabase>((resolve, reject) => {
+    if (this.db) return this.db
+    const opening: Promise<IDBDatabase> = new Promise<IDBDatabase>((resolve, reject) => {
       const r = indexedDB.open(this.name, DB_VERSION)
       r.onupgradeneeded = () => {
         if (!r.result.objectStoreNames.contains(this.storeName)) {
           r.result.createObjectStore(this.storeName, { keyPath: 'id' })
         }
       }
-      r.onsuccess = () => resolve(r.result)
+      r.onsuccess = () => {
+        const db = r.result
+        const forget = () => {
+          if (this.db === opening) this.db = undefined
+        }
+        // Listeners, not `onversionchange` / `onclose`: a host's own handler on the connection
+        // is not replaced, and cannot replace these.
+        db.addEventListener('versionchange', () => {
+          forget()
+          db.close()
+        })
+        db.addEventListener('close', forget)
+        resolve(db)
+      }
       r.onerror = () => reject(r.error)
     }).catch((err: unknown) => {
-      this.db = undefined
+      if (this.db === opening) this.db = undefined
       throw err
     })
-    return this.db
+    this.db = opening
+    return opening
   }
 
   private async tx(mode: IDBTransactionMode): Promise<IDBObjectStore> {

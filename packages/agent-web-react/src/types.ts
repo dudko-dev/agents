@@ -97,6 +97,13 @@ export interface ChatMessage {
   apps?: AppView[]
   /** Assistant turn ended with an error. */
   error?: boolean
+  /**
+   * Assistant turn: the run was stopped (by the user, here or in another tab) before it was done.
+   * `content` is what it had written by then - `''` when nothing: the chat shows the
+   * `answerStopped` label in its place (the reducer keeps no UI text). A chat saved before this
+   * existed has the old `'Stopped.'` as its content, and shows that.
+   */
+  stopped?: true
 }
 
 /** A single tool call as it appears in a step, streamed then finalized. */
@@ -372,6 +379,13 @@ export interface QueuedMessageView {
   text: string
   /** Another tab of the site sent it to this run (the core's session relay). */
   origin?: 'another-tab'
+  /**
+   * What the user sent waits with a run of this tab's that waits for the SESSION (`sessionBusy`):
+   * the other run of the conversation holds it - in another tab, or in this one. The entry is
+   * there only while that wait lasts (the run then starts with it); the chat shows
+   * `queuedForSession` for it, not `queuedWaiting`.
+   */
+  session?: SessionHolder
 }
 
 /**
