@@ -18,7 +18,9 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Agent" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <!-- "black", not "black-translucent": the installed app starts UNDER the status bar, on the
+         system's own black, instead of being drawn beneath it (the bar over the header). -->
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="dudko.dev agents" />
     <meta property="og:title" content="Agent · dudko.dev" />

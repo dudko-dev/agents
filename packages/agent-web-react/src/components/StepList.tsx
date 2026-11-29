@@ -1,6 +1,7 @@
 import { Fragment } from 'react'
 import type { ReactNode } from 'react'
 import { useLabels, type AgentLabels, type AgentLabelsOverride } from '../labels.js'
+import { imageExtensionOf, ImageThumb } from './ImageViewer.js'
 import type {
   ApprovalView,
   DecisionView,
@@ -114,9 +115,14 @@ export const ToolCallRow = ({
       {images.length > 0 && (
         <div className="awr-tool__images">
           {images.map((src, i) => (
-            <a key={i} href={src} target="_blank" rel="noreferrer">
-              <img className="awr-thumb" src={src} alt={`${call.name} result ${i + 1}`} />
-            </a>
+            <ImageThumb
+              key={i}
+              src={src}
+              name={`${call.name}-${i + 1}${imageExtensionOf(src)}`}
+              alt={`${call.name} result ${i + 1}`}
+              imgClassName="awr-thumb"
+              labels={labels}
+            />
           ))}
         </div>
       )}
@@ -256,9 +262,8 @@ const StepItem = ({
           <CheckIcon size={14} />
         )}
       </span>
-      <span className="awr-step__index">
-        {step.index}/{step.total}
-      </span>
+      {/* One text: "1/2" is one word, on one line (styles.css). */}
+      <span className="awr-step__index">{`${step.index}/${step.total}`}</span>
       <span className="awr-step__desc">{step.step.description}</span>
     </div>
     {showTiers && step.tier && (

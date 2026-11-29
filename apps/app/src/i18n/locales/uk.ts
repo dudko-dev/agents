@@ -384,6 +384,11 @@ const uk: Catalog = {
   'awr.noAttachmentsWhileBusy':
     'Не можна додавати файли, поки асистент працює. Надішліть їх із наступним повідомленням.',
   'awr.mediaImage': 'Картинка, створена асистентом: {path}',
+  'awr.imageOpen': 'Відкрити зображення {name}',
+  'awr.imagePrevious': 'Попереднє зображення',
+  'awr.imageNext': 'Наступне зображення',
+  'awr.imageZoom': 'Повний розмір',
+  'awr.imageCount': '{index} з {total}',
   'awr.filesWritten': 'Файлів створено в цій відповіді: {count}',
   'awr.filesCount': 'Файлів: {count}',
   'awr.showInFiles': 'Показати у файлах',

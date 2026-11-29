@@ -5,6 +5,7 @@ import type { VirtualFileSystem } from '@dudko.dev/agent-web'
 import { ChatHistoryStore } from '../chat-history.js'
 import { useOptionalAgentContext } from '../context.js'
 import type { UseAgentReturn } from '../hooks/use-agent.js'
+import { useFollowScroll } from '../hooks/use-follow-scroll.js'
 import { useChatHistory, type UseChatHistoryReturn } from '../hooks/use-chat-history.js'
 import {
   useMcpAppHost,
@@ -22,6 +23,7 @@ import { ContextMeter } from './ContextMeter.js'
 import { ElicitationPrompt, type ElicitationPromptProps } from './ElicitationPrompt.js'
 import { FilesPanel, type FilesPanelProps } from './FilesPanel.js'
 import { AlertIcon, FileIcon, HistoryIcon } from './icons.js'
+import { ImageViewerProvider, type RenderImageViewer } from './ImageViewer.js'
 import { MessageList, type MessageListProps } from './MessageList.js'
 import { ModelLoadBar } from './ModelLoadBar.js'
 import { decisionNote, type RenderToolCall } from './StepList.js'
@@ -65,6 +67,8 @@ export interface AgentChatClassNames {
   footer?: string
   sidebar?: string
   files?: string
+  /** The shade beside an open side panel on a narrow chat (a tap on it closes the panel). */
+  scrim?: string
 }
 
 export interface AgentChatProps {
@@ -207,6 +211,13 @@ export interface AgentChatProps {
   /** A server's question (gets the built-in card as `fallback`, and `answer`). */
   renderElicitation?: ElicitationPromptProps['renderElicitation']
   slots?: AgentChatSlots
+  /**
+   * How a picture in the transcript opens: in the image viewer over the chat (default true),
+   * or - `false` - as a link in a new tab, as it used to.
+   */
+  imageViewer?: boolean
+  /** The image viewer drawn your way; `fallback` is the built-in `<ImageViewer>`. */
+  renderImageViewer?: RenderImageViewer
   components?: AgentChatComponents
   /** Override any text (i18n); applies to every part inside. */
   labels?: AgentLabelsOverride
@@ -365,6 +376,8 @@ const AgentChatInner = ({
   renderFileContent,
   renderApproval,
   slots = {},
+  imageViewer = true,
+  renderImageViewer,
   components = {},
   theme = 'auto',
   classNames = {},
@@ -432,21 +445,26 @@ const AgentChatInner = ({
     if (narrow) setHistoryOpen(false)
   }
 
-  // Follow the transcript while the user is at the bottom; leave them be when
-  // they scrolled up to read.
-  const bodyRef = useRef<HTMLDivElement>(null)
-  const stickRef = useRef(true)
+  // On a narrow panel an open side panel lies over the chat: a tap beside it (on the scrim) or
+  // Esc closes it, as the × does. A key something else already took (a dialog's Esc) is left be.
+  const overlayOpen =
+    narrow === true && ((Boolean(chats) && historyOpen) || (Boolean(files) && filesOpen))
+  const closeOverlays = () => {
+    setHistoryOpen(false)
+    setFilesOpen(false)
+  }
   useEffect(() => {
-    const el = bodyRef.current
-    if (el && stickRef.current) el.scrollTop = el.scrollHeight
-  }, [
-    agent.messages,
-    agent.steps,
-    agent.finalText,
-    agent.modelLoad,
-    agent.pendingApprovals,
-    elicitations,
-  ])
+    if (!overlayOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      setHistoryOpen(false)
+      setFilesOpen(false)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [overlayOpen])
+
+  const bodyRef = useRef<HTMLDivElement>(null)
 
   // MCP Apps: the host (reads, consent), the theme they are told, the one in the panel.
   const appHost = useMcpAppHost({
@@ -466,6 +484,16 @@ const AgentChatInner = ({
     onAppPanel?.(app)
   }
   const appsOn = showApps && Boolean(mcpApps)
+
+  // Follow the transcript while the user is at the end; leave them be when they moved up to
+  // read (hooks/use-follow-scroll.ts). A message of their own takes the view to the end. While no
+  // run is under way, a part that grows by itself (an app's frame, an activity they opened)
+  // unfolds where it is.
+  useFollowScroll(
+    bodyRef,
+    agent.messages.filter((m) => m.role === 'user').length,
+    agent.isRunning || agent.messages.some((m) => m.pending),
+  )
   const panelAllowed = appPanel !== false && appPanel !== null
   const panelTarget = typeof appPanel === 'object' && appPanel ? appPanel : undefined
   const asSheet = !panelTarget && (appPanel === 'sheet' || Boolean(narrow))
@@ -625,6 +653,13 @@ const AgentChatInner = ({
       style={style}
       data-awr-theme={theme === 'auto' ? undefined : theme}
     >
+      {overlayOpen && (
+        <div
+          className={cx('awr-chat__scrim', classNames.scrim)}
+          aria-hidden="true"
+          onClick={closeOverlays}
+        />
+      )}
       {chats && historyOpen && (
         <aside className={cx('awr-chat__sidebar', classNames.sidebar)}>
           <HistoryList
@@ -657,14 +692,7 @@ const AgentChatInner = ({
       <div className={cx('awr-chat__main', classNames.main)}>
         {header}
 
-        <div
-          className={cx('awr-chat__body', classNames.body)}
-          ref={bodyRef}
-          onScroll={(e) => {
-            const el = e.currentTarget
-            stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80
-          }}
-        >
+        <div className={cx('awr-chat__body', classNames.body)} ref={bodyRef}>
           {slots.beforeMessages}
           <Messages
             messages={agent.messages}
@@ -698,6 +726,8 @@ const AgentChatInner = ({
             renderToolCall={renderToolCall}
             showApps={appsOn}
             renderApp={appsOn ? drawApp : undefined}
+            imageViewer={imageViewer}
+            renderImageViewer={renderImageViewer}
           />
           <Approvals
             approvals={agent.pendingApprovals}
@@ -799,7 +829,10 @@ const AgentChatInner = ({
 
       {files && filesOpen && (
         <aside className={cx('awr-chat__files', classNames.files)}>
-          <Files files={files} />
+          {/* A picture previewed in Files opens the way the transcript's do. */}
+          <ImageViewerProvider enabled={imageViewer} render={renderImageViewer}>
+            <Files files={files} />
+          </ImageViewerProvider>
           <button
             type="button"
             className="awr-iconbtn awr-chat__closeside"

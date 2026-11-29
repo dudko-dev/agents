@@ -5,6 +5,7 @@ import type { AppView, ChatAttachment, ChatMessage, MediaView, WrittenFileView }
 import { formatDuration, formatTokens } from './format.js'
 import { BookIcon, BrainIcon, FileIcon, GlobeIcon, SpinnerIcon } from './icons.js'
 import { FileChips, type FileChipsProps } from './FileChips.js'
+import { ImageThumb, ImageViewerProvider, type RenderImageViewer } from './ImageViewer.js'
 import { GeneratedMedia, TranscriptBlock } from './Media.js'
 import { StepList, type RenderToolCall } from './StepList.js'
 import type { RenderSubagent } from './SubagentTree.js'
@@ -83,6 +84,13 @@ export interface MessageListProps {
   renderApp?: (app: AppView, message: ChatMessage) => ReactNode
   /** Draw the apps of an answer (default true; needs `renderApp`). */
   showApps?: boolean
+  /**
+   * How a picture (an attachment, a generated image, an image a tool returned) opens: in the
+   * image viewer over the chat (default true), or - `false` - as a link in a new tab.
+   */
+  imageViewer?: boolean
+  /** The viewer drawn your way; `fallback` is the built-in `<ImageViewer>`. */
+  renderImageViewer?: RenderImageViewer
   labels?: AgentLabelsOverride
   className?: string
 }
@@ -99,12 +107,16 @@ export const usageLine = (usage: IUsage | undefined, durationMs?: number): strin
   return parts.join(' · ')
 }
 
-/** The built-in attachment: an image thumbnail (opens full size) or a file chip. */
+/** The built-in attachment: an image thumbnail (opens in the viewer) or a file chip. */
 export const AttachmentView = ({ attachment: a }: { attachment: ChatAttachment }) =>
   a.dataUrl && a.mediaType.startsWith('image/') ? (
-    <a href={a.dataUrl} target="_blank" rel="noreferrer" title={a.path ?? a.name}>
-      <img className="awr-thumb awr-thumb--msg" src={a.dataUrl} alt={a.name} />
-    </a>
+    <ImageThumb
+      src={a.dataUrl}
+      name={a.path ?? a.name}
+      alt={a.name}
+      imgClassName="awr-thumb awr-thumb--msg"
+      title={a.path ?? a.name}
+    />
   ) : (
     <span className="awr-chip awr-file" title={a.path ?? a.mediaType}>
       <FileIcon size={13} /> {a.name}
@@ -176,6 +188,8 @@ export const MessageList = ({
   renderToolCall,
   renderApp,
   showApps = true,
+  imageViewer = true,
+  renderImageViewer,
   labels,
   className,
 }: MessageListProps) => {
@@ -184,156 +198,160 @@ export const MessageList = ({
     return empty ? <div className="awr-messages__empty">{empty}</div> : null
   }
   return (
-    <div className={['awr-messages', className].filter(Boolean).join(' ')}>
-      {messages.map((m) => {
-        const steps = m.steps ?? []
-        const hasActivity =
-          showActivity &&
-          (steps.length > 0 || (m.subagents?.length ?? 0) > 0 || (m.pending && !!liveExtra))
-        const usage = showUsage ? usageLine(m.usage, m.durationMs) : ''
-        const node = (
-          <div
-            key={m.id}
-            className={`awr-msg awr-msg--${m.role}${m.error ? ' awr-msg--error' : ''}${m.pending ? ' is-pending' : ''}`}
-          >
-            <div className="awr-msg__col">
-              {m.role === 'assistant' && hasActivity && (
-                <details className="awr-activity" open={m.pending || activityOpen}>
-                  <summary className="awr-activity__summary">
-                    {activitySummary(
-                      m,
-                      showToolCalls,
-                      showLearned,
-                      showTiers,
-                      showFileChips,
-                      L,
-                      showApps && Boolean(renderApp),
+    <ImageViewerProvider enabled={imageViewer} render={renderImageViewer}>
+      <div className={['awr-messages', className].filter(Boolean).join(' ')}>
+        {messages.map((m) => {
+          const steps = m.steps ?? []
+          const hasActivity =
+            showActivity &&
+            (steps.length > 0 || (m.subagents?.length ?? 0) > 0 || (m.pending && !!liveExtra))
+          const usage = showUsage ? usageLine(m.usage, m.durationMs) : ''
+          const node = (
+            <div
+              key={m.id}
+              className={`awr-msg awr-msg--${m.role}${m.error ? ' awr-msg--error' : ''}${m.pending ? ' is-pending' : ''}`}
+            >
+              <div className="awr-msg__col">
+                {m.role === 'assistant' && hasActivity && (
+                  <details className="awr-activity" open={m.pending || activityOpen}>
+                    <summary className="awr-activity__summary">
+                      {activitySummary(
+                        m,
+                        showToolCalls,
+                        showLearned,
+                        showTiers,
+                        showFileChips,
+                        L,
+                        showApps && Boolean(renderApp),
+                      )}
+                    </summary>
+                    {m.pending && liveExtra}
+                    <StepList
+                      steps={steps}
+                      subagents={m.subagents}
+                      approvals={m.approvals}
+                      notes={m.notes}
+                      showNotes={showNotes}
+                      onStopSubagent={m.pending ? onStopSubagent : undefined}
+                      showToolCalls={showToolCalls}
+                      showUsage={showUsage}
+                      showThoughts={showThoughts}
+                      showTiers={showTiers}
+                      showReplanFailed={showReplanFailed}
+                      showDecisions={showDecisions}
+                      showSearchResults={showSearchResults}
+                      showSubagents={showSubagents}
+                      renderToolCall={renderToolCall}
+                      renderSubagent={renderSubagent}
+                      labels={labels}
+                    />
+                    {showLearned && m.fetches?.length ? (
+                      <ul className="awr-fetches">
+                        {m.fetches.map((f, i) => (
+                          <li
+                            key={i}
+                            className={`awr-fetch${f.allowed ? '' : ' awr-fetch--refused'}`}
+                          >
+                            <GlobeIcon size={12} /> <code>{f.url}</code>{' '}
+                            <span className="awr-fetch__result">
+                              {f.allowed ? (f.status ?? 'ok') : L.fetchRefused(f.reason ?? '')}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                    {showLearned && m.learned?.length ? (
+                      <p className="awr-learned">
+                        <BookIcon size={12} /> {L.learnedNow(m.learned.join(', '))}
+                      </p>
+                    ) : null}
+                    {showThoughts && m.reasoning?.trim() && (
+                      <details className="awr-thought">
+                        <summary>
+                          <BrainIcon size={13} /> {L.answerThoughts}
+                        </summary>
+                        <p className="awr-thought__text">{m.reasoning.trim()}</p>
+                      </details>
                     )}
-                  </summary>
-                  {m.pending && liveExtra}
-                  <StepList
-                    steps={steps}
-                    subagents={m.subagents}
-                    approvals={m.approvals}
-                    notes={m.notes}
-                    showNotes={showNotes}
-                    onStopSubagent={m.pending ? onStopSubagent : undefined}
-                    showToolCalls={showToolCalls}
-                    showUsage={showUsage}
-                    showThoughts={showThoughts}
-                    showTiers={showTiers}
-                    showReplanFailed={showReplanFailed}
-                    showDecisions={showDecisions}
-                    showSearchResults={showSearchResults}
-                    showSubagents={showSubagents}
-                    renderToolCall={renderToolCall}
-                    renderSubagent={renderSubagent}
+                  </details>
+                )}
+                {showApps && renderApp && m.role === 'assistant' && m.apps?.length ? (
+                  <div className="awr-msg__apps">
+                    {m.apps.map((app) => (
+                      <div key={app.id} className="awr-msg__app">
+                        {renderApp(app, m)}
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+                {showMedia && m.transcripts?.length ? (
+                  <div className="awr-msg__transcripts">
+                    {m.transcripts.map((t, i) => (
+                      <TranscriptBlock key={i} transcript={t} labels={labels} />
+                    ))}
+                  </div>
+                ) : null}
+                {(m.content || m.pending || !m.attachments?.length) && (
+                  <div className="awr-msg__bubble">
+                    {m.content ? (renderContent ? renderContent(m) : m.content) : null}
+                    {m.pending && !m.content && (
+                      <SpinnerIcon size={14} className="awr-msg__pending" />
+                    )}
+                  </div>
+                )}
+                {showMedia && m.media?.length ? (
+                  <div className="awr-msg__media">
+                    {m.media.map((item, i) => {
+                      const built = (
+                        <GeneratedMedia key={i} media={item} files={files} labels={labels} />
+                      )
+                      return renderMedia ? (
+                        <span key={i} className="awr-msg__mediaitem">
+                          {renderMedia(item, m, built)}
+                        </span>
+                      ) : (
+                        built
+                      )
+                    })}
+                  </div>
+                ) : null}
+                {showFileChips && m.role === 'assistant' && m.writtenFiles?.length ? (
+                  <FileChips
+                    written={m.writtenFiles}
+                    files={files}
+                    htmlPreview={htmlPreview}
+                    onShowFiles={onShowFiles}
+                    renderFile={
+                      renderFile ? (f, fallback) => renderFile(f, m, fallback) : undefined
+                    }
+                    renderFileContent={renderFileContent}
                     labels={labels}
                   />
-                  {showLearned && m.fetches?.length ? (
-                    <ul className="awr-fetches">
-                      {m.fetches.map((f, i) => (
-                        <li
-                          key={i}
-                          className={`awr-fetch${f.allowed ? '' : ' awr-fetch--refused'}`}
-                        >
-                          <GlobeIcon size={12} /> <code>{f.url}</code>{' '}
-                          <span className="awr-fetch__result">
-                            {f.allowed ? (f.status ?? 'ok') : L.fetchRefused(f.reason ?? '')}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
-                  {showLearned && m.learned?.length ? (
-                    <p className="awr-learned">
-                      <BookIcon size={12} /> {L.learnedNow(m.learned.join(', '))}
-                    </p>
-                  ) : null}
-                  {showThoughts && m.reasoning?.trim() && (
-                    <details className="awr-thought">
-                      <summary>
-                        <BrainIcon size={13} /> {L.answerThoughts}
-                      </summary>
-                      <p className="awr-thought__text">{m.reasoning.trim()}</p>
-                    </details>
-                  )}
-                </details>
-              )}
-              {showApps && renderApp && m.role === 'assistant' && m.apps?.length ? (
-                <div className="awr-msg__apps">
-                  {m.apps.map((app) => (
-                    <div key={app.id} className="awr-msg__app">
-                      {renderApp(app, m)}
-                    </div>
-                  ))}
-                </div>
-              ) : null}
-              {showMedia && m.transcripts?.length ? (
-                <div className="awr-msg__transcripts">
-                  {m.transcripts.map((t, i) => (
-                    <TranscriptBlock key={i} transcript={t} labels={labels} />
-                  ))}
-                </div>
-              ) : null}
-              {(m.content || m.pending || !m.attachments?.length) && (
-                <div className="awr-msg__bubble">
-                  {m.content ? (renderContent ? renderContent(m) : m.content) : null}
-                  {m.pending && !m.content && (
-                    <SpinnerIcon size={14} className="awr-msg__pending" />
-                  )}
-                </div>
-              )}
-              {showMedia && m.media?.length ? (
-                <div className="awr-msg__media">
-                  {m.media.map((item, i) => {
-                    const built = (
-                      <GeneratedMedia key={i} media={item} files={files} labels={labels} />
-                    )
-                    return renderMedia ? (
-                      <span key={i} className="awr-msg__mediaitem">
-                        {renderMedia(item, m, built)}
+                ) : null}
+                {m.attachments?.length ? (
+                  <div className="awr-msg__attachments" aria-label={L.attachments}>
+                    {m.attachments.map((a, i) => (
+                      <span key={i} className="awr-msg__attachment">
+                        {renderAttachment ? (
+                          renderAttachment(a, m)
+                        ) : (
+                          <AttachmentView attachment={a} />
+                        )}
                       </span>
-                    ) : (
-                      built
-                    )
-                  })}
-                </div>
-              ) : null}
-              {showFileChips && m.role === 'assistant' && m.writtenFiles?.length ? (
-                <FileChips
-                  written={m.writtenFiles}
-                  files={files}
-                  htmlPreview={htmlPreview}
-                  onShowFiles={onShowFiles}
-                  renderFile={renderFile ? (f, fallback) => renderFile(f, m, fallback) : undefined}
-                  renderFileContent={renderFileContent}
-                  labels={labels}
-                />
-              ) : null}
-              {m.attachments?.length ? (
-                <div className="awr-msg__attachments" aria-label={L.attachments}>
-                  {m.attachments.map((a, i) => (
-                    <span key={i} className="awr-msg__attachment">
-                      {renderAttachment ? (
-                        renderAttachment(a, m)
-                      ) : (
-                        <AttachmentView attachment={a} />
-                      )}
-                    </span>
-                  ))}
-                </div>
-              ) : null}
-              {m.role === 'assistant' && usage && !m.pending && (
-                <div className="awr-msg__usage" title={L.usageTitle}>
-                  {usage}
-                </div>
-              )}
+                    ))}
+                  </div>
+                ) : null}
+                {m.role === 'assistant' && usage && !m.pending && (
+                  <div className="awr-msg__usage" title={L.usageTitle}>
+                    {usage}
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
-        )
-        return renderMessage ? <div key={m.id}>{renderMessage(m, node)}</div> : node
-      })}
-    </div>
+          )
+          return renderMessage ? <div key={m.id}>{renderMessage(m, node)}</div> : node
+        })}
+      </div>
+    </ImageViewerProvider>
   )
 }

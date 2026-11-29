@@ -361,6 +361,11 @@ const fi: Catalog = {
   'awr.noAttachmentsWhileBusy':
     'Tiedostoja ei voi lisätä avustajan työskennellessä. Lähetä ne seuraavan viestisi mukana.',
   'awr.mediaImage': 'Avustajan luoma kuva: {path}',
+  'awr.imageOpen': 'Avaa kuva {name}',
+  'awr.imagePrevious': 'Edellinen kuva',
+  'awr.imageNext': 'Seuraava kuva',
+  'awr.imageZoom': 'Täysi koko',
+  'awr.imageCount': '{index} / {total}',
   'awr.filesWritten': 'Tässä vastauksessa kirjoitetut tiedostot: {count}',
   'awr.filesCount': 'Tiedostot: {count}',
   'awr.showInFiles': 'Näytä tiedostoissa',

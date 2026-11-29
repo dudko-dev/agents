@@ -387,6 +387,11 @@ const pl: Catalog = {
   'awr.noAttachmentsWhileBusy':
     'Nie można dodawać plików, gdy asystent pracuje. Wyślij je z następną wiadomością.',
   'awr.mediaImage': 'Obraz utworzony przez asystenta: {path}',
+  'awr.imageOpen': 'Otwórz obraz {name}',
+  'awr.imagePrevious': 'Poprzedni obraz',
+  'awr.imageNext': 'Następny obraz',
+  'awr.imageZoom': 'Pełny rozmiar',
+  'awr.imageCount': '{index} z {total}',
   'awr.filesWritten': 'Pliki zapisane w tej odpowiedzi: {count}',
   'awr.filesCount': 'Pliki: {count}',
   'awr.showInFiles': 'Pokaż w plikach',

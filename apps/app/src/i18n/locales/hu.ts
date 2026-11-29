@@ -367,6 +367,11 @@ const hu: Catalog = {
   'awr.noAttachmentsWhileBusy':
     'Nem lehet fájlokat hozzáadni, amíg az asszisztens dolgozik. Küldje el őket a következő üzenettel.',
   'awr.mediaImage': 'Az asszisztens által készített kép: {path}',
+  'awr.imageOpen': 'Kép megnyitása: {name}',
+  'awr.imagePrevious': 'Előző kép',
+  'awr.imageNext': 'Következő kép',
+  'awr.imageZoom': 'Teljes méret',
+  'awr.imageCount': '{index} / {total}',
   'awr.filesWritten': 'Ebben a válaszban írt fájlok: {count}',
   'awr.filesCount': 'Fájlok: {count}',
   'awr.showInFiles': 'Megjelenítés a fájlok között',

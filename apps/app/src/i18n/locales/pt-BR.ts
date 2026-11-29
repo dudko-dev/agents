@@ -382,6 +382,11 @@ const ptBR: Catalog = {
   'awr.noAttachmentsWhileBusy':
     'Não dá para adicionar arquivos enquanto o assistente trabalha. Envie com a sua próxima mensagem.',
   'awr.mediaImage': 'Imagem criada pelo assistente: {path}',
+  'awr.imageOpen': 'Abrir a imagem {name}',
+  'awr.imagePrevious': 'Imagem anterior',
+  'awr.imageNext': 'Próxima imagem',
+  'awr.imageZoom': 'Tamanho real',
+  'awr.imageCount': '{index} de {total}',
   'awr.filesWritten': 'Arquivos escritos nesta resposta: {count}',
   'awr.filesCount': 'Arquivos: {count}',
   'awr.showInFiles': 'Mostrar em Arquivos',

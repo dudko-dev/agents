@@ -360,6 +360,11 @@ const sq: Catalog = {
   'awr.noAttachmentsWhileBusy':
     'Nuk mund të shtohen skedarë ndërsa asistenti punon. Dërgojini me mesazhin tuaj të ardhshëm.',
   'awr.mediaImage': 'Figurë e krijuar nga asistenti: {path}',
+  'awr.imageOpen': 'Hap figurën {name}',
+  'awr.imagePrevious': 'Figura e mëparshme',
+  'awr.imageNext': 'Figura tjetër',
+  'awr.imageZoom': 'Madhësia e plotë',
+  'awr.imageCount': '{index} nga {total}',
   'awr.filesWritten': 'Skedarë të shkruar në këtë përgjigje: {count}',
   'awr.filesCount': 'Skedarë: {count}',
   'awr.showInFiles': 'Shfaq te Skedarët',

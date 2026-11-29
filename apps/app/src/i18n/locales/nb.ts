@@ -356,6 +356,11 @@ const nb: Catalog = {
   'awr.noAttachmentsWhileBusy':
     'Filer kan ikke legges til mens assistenten arbeider. Send dem med neste melding.',
   'awr.mediaImage': 'Bilde laget av assistenten: {path}',
+  'awr.imageOpen': 'Åpne bildet {name}',
+  'awr.imagePrevious': 'Forrige bilde',
+  'awr.imageNext': 'Neste bilde',
+  'awr.imageZoom': 'Full størrelse',
+  'awr.imageCount': '{index} av {total}',
   'awr.filesWritten': 'Filer skrevet i dette svaret: {count}',
   'awr.filesCount': 'Filer: {count}',
   'awr.showInFiles': 'Vis i Filer',

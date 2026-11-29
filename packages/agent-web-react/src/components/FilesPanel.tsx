@@ -4,6 +4,7 @@ import type { VirtualFileInfo, VirtualFileSystem } from '@dudko.dev/agent-web'
 import { useVirtualFiles } from '../hooks/use-virtual-files.js'
 import { useLabels, type AgentLabelsOverride } from '../labels.js'
 import { DownloadIcon, FileIcon, PlusIcon, XIcon } from './icons.js'
+import { ImageThumb } from './ImageViewer.js'
 
 export interface FilesPanelProps {
   /** The workspace (the core's `VirtualFileSystem`). */
@@ -156,7 +157,14 @@ export const FilesPanel = ({
       {preview && (
         <div className="awr-filepreview">
           {preview.kind === 'image' ? (
-            <img src={preview.src} alt={preview.path} />
+            // A click (Enter, Space) opens it over the chat, fitted to the screen.
+            <ImageThumb
+              src={preview.src}
+              name={preview.path}
+              alt={preview.path}
+              title={preview.path}
+              labels={labels}
+            />
           ) : (
             <pre>
               {preview.text.length > PREVIEW_CHARS
