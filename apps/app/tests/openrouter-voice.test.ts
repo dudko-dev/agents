@@ -428,3 +428,16 @@ describe('voice messages through OpenRouter: the core gets the same model, watch
     assert.equal(r.durationInSeconds, 1.2)
   })
 })
+
+describe('the bundle', () => {
+  test('guard: the module imports nothing of `ai` at run time (a static import moved the package into a chunk the entry loads, before zod-config: a CSP violation)', () => {
+    const source = readFileSync(
+      new URL('../src/providers/openrouter-voice.ts', import.meta.url),
+      'utf8',
+    )
+    const imports = source.match(/^import [^\n]*$/gm) ?? []
+    for (const line of imports.filter((l) => /from 'ai'|from "ai"|import\('ai'\)/.test(l)))
+      assert.match(line, /^import type /, line)
+    assert.equal(/import\(\s*['"]ai['"]\s*\)/.test(source), false)
+  })
+})

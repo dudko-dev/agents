@@ -1,4 +1,4 @@
-import { generateText, type LanguageModel } from 'ai'
+import type { LanguageModel } from 'ai'
 import type { MediaTranscriptionModel } from '@dudko.dev/agent-web'
 import { VoiceInputError } from './voice-error.ts'
 
@@ -129,6 +129,15 @@ export const transcriptOf = (
   return text
 }
 
+/**
+ * The chat model's own call (the AI SDK's provider spec, v4 - what `@openrouter/ai-sdk-provider`
+ * 3.1.0 implements), not `generateText`: this chunk imports nothing of `ai` at run time. With a
+ * static `ai` import the bundler moved the package into a chunk the page's entry loads eagerly,
+ * whose zod schemas are built before `zod-config.ts` turns zod's eval probe off - a CSP violation
+ * under the site's headers. One request, no retry (a retry is a second charge).
+ */
+export type ChatModelV4 = Extract<LanguageModel, { specificationVersion: 'v4' }>
+
 type TranscriptionV4 = Extract<MediaTranscriptionModel, { specificationVersion: 'v4' }>
 type CallOptions = Parameters<TranscriptionV4['doGenerate']>[0]
 
@@ -145,7 +154,7 @@ const stopIfAborted = (signal: AbortSignal | undefined) => {
  */
 export const chatTranscriptionModel = (
   modelId: string,
-  chat: LanguageModel,
+  chat: ChatModelV4,
   decode: DecodeAudio = browserDecodeAudio,
 ): MediaTranscriptionModel => {
   const model: TranscriptionV4 = {
@@ -163,25 +172,25 @@ export const chatTranscriptionModel = (
       const wav = encodeWav(decoded)
       // Stopped while it was decoded: nothing goes.
       stopIfAborted(abortSignal)
-      const result = await generateText({
-        model: chat,
-        system: TRANSCRIBE_INSTRUCTIONS,
-        messages: [
+      const result = await chat.doGenerate({
+        prompt: [
+          { role: 'system', content: TRANSCRIBE_INSTRUCTIONS },
           {
             role: 'user',
             content: [
               { type: 'text', text: 'Transcribe this audio.' },
-              { type: 'file', data: wav, mediaType: 'audio/wav' },
+              { type: 'file', data: { type: 'data', data: wav }, mediaType: 'audio/wav' },
             ],
           },
         ],
         temperature: 0,
         maxOutputTokens: maxTranscriptTokens(seconds),
-        maxRetries: 0,
         ...(abortSignal ? { abortSignal } : {}),
       })
+      // The text parts of the answer (a model that reasons first gives its reasoning apart).
+      const answer = result.content.map((part) => (part.type === 'text' ? part.text : '')).join('')
       return {
-        text: transcriptOf(result.text, result.finishReason, seconds),
+        text: transcriptOf(answer, result.finishReason.unified, seconds),
         segments: [],
         language: undefined,
         durationInSeconds: seconds,

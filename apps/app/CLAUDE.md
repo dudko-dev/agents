@@ -824,9 +824,11 @@ pnpm nx typecheck app && pnpm nx format:check app
   - OpenRouter, speech to text only (2026-11-29, from `@openrouter/ai-sdk-provider` 3.1.0's source:
     no `transcription` / `speech` model; its chat model sends an audio file part as `input_audio`,
     formats `wav mp3 aiff aac ogg flac m4a pcm16 pcm24` - NOT WebM, which Chrome records). So
-    `providers/openrouter-voice.ts` wraps ONE chat completion as an AI SDK transcription model
-    (`chatTranscriptionModel`: dictation's `transcribe` and the core's `media.transcriptionModel`
-    take it unchanged): the recording decoded on the device (`OfflineAudioContext`) and sent as 16 kHz
+    `providers/openrouter-voice.ts` wraps ONE chat completion (the chat model's own `doGenerate`,
+    spec v4 - NOT `generateText`: a run-time `ai` import there moved the package into a chunk the
+    page's entry loads eagerly, its zod schemas built before `zod-config.ts`, a CSP violation under
+    the site's headers; a test pins it) as an AI SDK transcription model (`chatTranscriptionModel`:
+    dictation's `transcribe` and the core's `media.transcriptionModel` take it unchanged): the recording decoded on the device (`OfflineAudioContext`) and sent as 16 kHz
     mono 16-bit WAV; bounds before anything goes - 20 MB read, 5 minutes (`too-long`), undecodable
     (`unreadable`), an abort after decoding sends nothing; a fixed instruction, temperature 0, no
     tools, `maxOutputTokens` by the length, no retry; the answer kept to the text between

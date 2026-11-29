@@ -79,7 +79,7 @@ export const openrouter: ProviderDef = {
       ])
       const chat = createOpenRouter({ apiKey: credential.apiKey, fetch: providerFetch }).chat(
         modelId,
-      ) as LanguageModel
+      )
       return chatTranscriptionModel(modelId, chat)
     },
     cost: 'voice.sttCostOpenrouter',
