@@ -129,7 +129,14 @@ export const ES_LABELS: AgentLabels = {
   attachmentsOnly: '(adjuntos)',
   seeAttachments: 'Ver los adjuntos.',
   tooLarge: (name, mb) => `${name} supera los ${mb} MB.`,
+  tooManyPixels: (name, megapixels) =>
+    `${name} tiene más de ${megapixels} megapíxeles: es una imagen demasiado grande para adjuntarla.`,
   binaryText: (name) => `${name} parece binario: no se puede adjuntar como texto.`,
+  downscaledFrom: (size) => `reducida desde ${size}`,
+  convertedFrom: (name) => `convertido de ${name}`,
+  tooManyImages: (names, max) =>
+    `${names}: no se adjuntó; caben como máximo ${max} imágenes en un mensaje.`,
+  messageTooLarge: (names, mb) => `${names}: no se adjuntó; el mensaje superaría los ${mb} MB.`,
   commandGroups: { commands: 'Comandos', consent: 'Consentimiento', skills: 'Habilidades' },
   commandDescriptions: {
     compact: 'Resumir la conversación para liberar contexto',
@@ -586,8 +593,16 @@ export const DE_LABELS: AgentLabels = {
   attachmentsOnly: '(Anhänge)',
   seeAttachments: 'Siehe Anhänge.',
   tooLarge: (name, mb) => `${name} ist größer als ${mb} MB.`,
+  tooManyPixels: (name, megapixels) =>
+    `${name} hat mehr als ${megapixels} Megapixel – ein zu großes Bild zum Anhängen.`,
   binaryText: (name) =>
     `${name} sieht nach einer Binärdatei aus – sie kann nicht als Text angehängt werden.`,
+  downscaledFrom: (size) => `verkleinert von ${size}`,
+  convertedFrom: (name) => `umgewandelt aus ${name}`,
+  tooManyImages: (names, max) =>
+    `${names}: nicht angehängt – in eine Nachricht passen höchstens ${max} Bilder.`,
+  messageTooLarge: (names, mb) =>
+    `${names}: nicht angehängt – die Nachricht wäre größer als ${mb} MB.`,
   commandGroups: { commands: 'Befehle', consent: 'Freigabe', skills: 'Skills' },
   commandDescriptions: {
     compact: 'Unterhaltung zusammenfassen, um Kontext freizugeben',
