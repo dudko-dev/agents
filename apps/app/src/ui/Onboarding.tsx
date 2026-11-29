@@ -82,8 +82,8 @@ export const OnboardingIntro = () => {
 
 /** The site's terms of use (outside the app's scope: a tab of its own, the app stays). */
 export const TERMS_URL = '/terms/'
-/** Where to donate: the project's own page, which lists the ways (the site's /terms/ too). */
-export const SUPPORT_URL = 'https://dudko.dev/donate'
+/** The site's page of every way to support the project (outside the app's scope: a tab of its own). */
+export const SUPPORT_URL = '/support/'
 
 /**
  * What the app is, in one line, and the two links: the terms of use and support. On the start
@@ -97,7 +97,7 @@ export const LegalLinks = () => {
       <a href={TERMS_URL} target="_blank" rel="noopener">
         {t('legal.terms')}
       </a>{' '}
-      <a href={SUPPORT_URL} target="_blank" rel="noopener noreferrer">
+      <a href={SUPPORT_URL} target="_blank" rel="noopener">
         {t('legal.support')}
       </a>
     </p>

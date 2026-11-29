@@ -5,8 +5,8 @@ import { connectGoogle, mockGemini, plan, sidewaysScroll } from './providers.ts'
 import { expect, test } from './test.ts'
 
 /**
- * What the app is and where its terms are: one line and two links (the site's terms of use, the
- * project's donation page) on the start screen - before any key is connected - and in Settings →
+ * What the app is and where its terms are: one line and two links (the site's terms of use and its
+ * support page) on the start screen - before any key is connected - and in Settings →
  * App and data. Each opens a tab of its own, so the app stays; each is a target of 40 px.
  */
 
@@ -18,7 +18,7 @@ const checkLinks = async (page: Page) => {
   await expect(terms).toHaveAttribute('href', '/terms/')
   await expect(terms).toHaveAttribute('target', '_blank')
   const support = legal(page).getByRole('link', { name: 'Support the project' })
-  await expect(support).toHaveAttribute('href', 'https://dudko.dev/donate')
+  await expect(support).toHaveAttribute('href', '/support/')
   await expect(support).toHaveAttribute('target', '_blank')
   await expect(support).toHaveAttribute('rel', /noopener/)
   for (const link of [terms, support]) {

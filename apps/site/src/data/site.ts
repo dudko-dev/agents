@@ -7,13 +7,21 @@ export const REPO = 'https://github.com/dudko-dev/agents'
 
 /**
  * Where to donate: the same list as the repository's `.github/FUNDING.yml` and the packages'
- * `funding` (one source for the footer and the terms page). A donation buys nothing: /terms/.
+ * `funding` (one source for /support/ and the terms page). A donation buys nothing: /terms/.
  */
 export const DONATE = [
-  { label: 'Donate', href: 'https://dudko.dev/donate' },
-  { label: 'Buy Me a Coffee', href: 'https://www.buymeacoffee.com/dudko.dev' },
-  { label: 'PayPal', href: 'https://paypal.me/dudkodev' },
-  { label: 'Patreon', href: 'https://patreon.com/dudko_dev' },
+  {
+    label: 'Donate',
+    href: 'https://dudko.dev/donate',
+    note: "Every way to give, on the author's site.",
+  },
+  {
+    label: 'Buy Me a Coffee',
+    href: 'https://www.buymeacoffee.com/dudko.dev',
+    note: 'A one-off gift by card, no account needed.',
+  },
+  { label: 'PayPal', href: 'https://paypal.me/dudkodev', note: 'Any amount, through PayPal.' },
+  { label: 'Patreon', href: 'https://patreon.com/dudko_dev', note: 'A monthly contribution.' },
 ] as const
 
 /** When /terms/ last changed: shown at its top. */

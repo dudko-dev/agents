@@ -55,8 +55,10 @@ private apps and private examples (with their shared package):
   pdf-to-md-core under its noncommercial licence, no exception), not resold; the three published packages must never depend on them; a new dependency
   under a non-MIT licence goes on that page too);
   `TERMS_UPDATED` in `src/data/site.ts` is its date (change it with the text). `DONATE` there is
-  the list of donation links (the same as `.github/FUNDING.yml` and the packages' `funding`): the
-  footer and the terms page show it. The app links both (`LegalLinks`).
+  the list of donation links (the same as `.github/FUNDING.yml` and the packages' `funding`), shown
+  on `/support/` (`src/pages/support.astro`) and in the terms. `/support/` must never get lost: the
+  landing page's band after the final call, the header (wide screens), every page's footer, the
+  docs' sidebar (`astro.config.mjs`), the terms and the app (`LegalLinks`) link it - keep each of them.
   Files for machines (`llms.txt`, `robots.txt`, the sitemap, the manifest) are never linked from the
   interface - no footer or menu entry: crawlers find them by their well-known paths. Check every
   page at phone width for sideways scroll before pushing.

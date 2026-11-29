@@ -74,6 +74,8 @@ export default defineConfig({
         { label: 'App', link: '/app/', attrs: { 'data-astro-reload': '' } },
         { label: 'Live demo', link: '/demo/', attrs: { 'data-astro-reload': '' } },
         { label: 'Pipeline editor (live)', link: '/pipeline/', attrs: { 'data-astro-reload': '' } },
+        // /support/ must never get lost: the docs reach it from every page's sidebar.
+        { label: 'Support the project', link: '/support/' },
       ],
       plugins: [
         starlightLlmsTxt({

@@ -262,18 +262,6 @@ a:hover {
   color: var(--c-text-faint);
   font-size: var(--text-sm);
 }
-/* The donation links: one line that wraps, each a link of its own (tall enough to touch). */
-.footer__support {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 var(--space-4);
-}
-.footer__support a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.75rem;
-}
 .footer__links {
   display: flex;
   flex-wrap: wrap;
