@@ -5,13 +5,15 @@ import type { ProviderId } from '../../providers/types.ts'
 /**
  * The tabs of Settings. Web search sits beside Images: like it, a capability with a provider, a
  * model and a cost of its own - and the text of what a search sends. It is shown only when a
- * connected provider can search (`visibleTabs`).
+ * connected provider can search (`visibleTabs`). Memory - what the assistant keeps about the
+ * person - comes before what the person adds to it (skills, servers).
  */
 export const SETTINGS_TABS = [
   'providers',
   'models',
   'images',
   'search',
+  'memory',
   'skills',
   'mcp',
   'app',
@@ -23,6 +25,7 @@ export const TAB_LABEL: Record<SettingsTab, MessageKey> = {
   models: 'set.models',
   images: 'img.title',
   search: 'search.title',
+  memory: 'mem.title',
   skills: 'sk.title',
   mcp: 'mcp.title',
   app: 'set.tabApp',

@@ -247,6 +247,7 @@ const cs: Catalog = {
   'bk.part.models': 'Zvolené modely: {count}',
   'bk.part.skills': 'Dovednosti: {count}',
   'bk.part.mcp': 'Servery MCP: {count}',
+  'bk.part.memory': 'Paměť: {count}',
   'bk.part.bad': 'Tato část neprošla kontrolou a vynechává se.',
   'bk.replaceSkills': 'Nahradit mé dovednosti stejného názvu: {names}',
   'bk.merge':
@@ -274,6 +275,8 @@ const cs: Catalog = {
   'bk.res.skills':
     'Dovednosti: přidáno – {added}, nahrazeno – {replaced}, vašich ponecháno – {kept}.',
   'bk.res.mcp': 'Servery MCP: přidáno – {added}, už tu byly – {kept}.',
+  'bk.res.memory': 'Paměť: přidáno {added}, {kept} už tu bylo.',
+  'bk.res.memoryFull': 'Paměť je plná: vynecháno {count}.',
   'bk.res.models': 'Zvolené modely: obnoveny.',
   'bk.res.settings': 'Nastavení: obnoveno.',
   'bk.res.keys': 'Klíče: obnoveno – {added}, ponecháno – {kept} (toto zařízení má vlastní).',
@@ -285,6 +288,34 @@ const cs: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplikace a data',
   'common.cancel': 'Zrušit',
+  'mem.title': 'Paměť',
+  'mem.lead':
+    'Co si asistent o vás pamatuje v každém novém chatu: vaše jméno, vaše město, jaké odpovědi máte rádi. Uloží fakt, když ho požádáte, ať si něco zapamatuje, nebo když mu řeknete něco užitečného na později, a každé uložení ukáže v chatu s tlačítkem Zpět. Uchovává se v tomto zařízení a posílá se s každým požadavkem modelu, který odpovídá.',
+  'mem.on': 'Pamatovat si věci o mně',
+  'mem.off':
+    'Vypnuto: asistent zde nic nevidí ani neukládá. Co je uloženo, zůstane, dokud to nesmažete.',
+  'mem.addLabel': 'Přidejte fakt o sobě',
+  'mem.add': 'Přidat',
+  'mem.addHint': 'Jeden krátký fakt, například „Používám metrické jednotky“. Nejvýše {max} znaků.',
+  'mem.count': 'Uloženo: {count} z {max}',
+  'mem.none': 'Zatím si nic nepamatuje.',
+  'mem.byYou': 'Přidali jste vy · {date}',
+  'mem.byAssistant': 'Uložil asistent · {date}',
+  'mem.edit': 'Upravit',
+  'mem.editLabel': 'Fakt',
+  'mem.save': 'Uložit',
+  'mem.forgetAll': 'Zapomenout vše',
+  'mem.forgetAllConfirm': 'Zapomenout vše, co si o vás asistent pamatuje? Nelze to vrátit zpět.',
+  'mem.data':
+    'Paměť je součástí zálohy jako data, stejně jako vaše chaty: není pod heslovou frází. „Smazat vše v tomto zařízení“ ji smaže také.',
+  'mem.err.empty': 'Nejdřív napište fakt.',
+  'mem.err.long': 'Fakt může mít nejvýše {max} znaků. Rozdělte ho na kratší.',
+  'mem.err.secret': 'Vypadá to jako heslo nebo klíč. Paměť takové věci nikdy neukládá.',
+  'mem.err.card': 'Vypadá to jako číslo karty. Paměť ho nikdy neukládá.',
+  'mem.err.duplicate': 'Tohle už si pamatuje.',
+  'mem.err.full': 'Paměť je plná. Smažte nějaký fakt, aby bylo místo.',
+  'mem.err.missing': 'Tento fakt už v paměti není.',
+  'mem.err.failed': 'Nepodařilo se uložit. Zkuste to znovu.',
   'sk.title': 'Dovednosti',
   'sk.lead':
     'Dovednost je sada pokynů pro určitý druh úkolu. Asistent vidí popis každé dovednosti a zbytek čte, jen když to úkol potřebuje.',
@@ -539,6 +570,11 @@ const cs: Catalog = {
   'awr.filesEmpty': 'Zatím žádné soubory. Objeví se tu to, co přiložíte, a to, co zapíše asistent.',
   'awr.download': 'Stáhnout',
   'awr.delete': 'Smazat',
+  'awr.memorySaved': 'Zapamatováno',
+  'awr.memoryUpdated': 'Paměť aktualizována',
+  'awr.memoryForgotten': 'Zapomenuto',
+  'awr.memoryUndo': 'Zpět',
+  'awr.memoryUndone': 'Vráceno zpět',
   'awr.preview': 'Náhled',
   'awr.remove': 'Odebrat {name}',
   'awr.noAttachmentsWhileBusy':

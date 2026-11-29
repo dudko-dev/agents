@@ -19,6 +19,7 @@ import {
   formatElapsed,
   imageSizeOf,
   LearnedSkills,
+  MemoryCard,
   menuKeyTarget,
   menuSections,
   mergeLabels,
@@ -872,6 +873,109 @@ test('MessageList: the activity summary counts escalations, and only when there 
     html(createElement(MessageList, { messages: msg(true), showTiers: false })),
     /1 step · 0 tool calls</,
   )
+})
+
+// ── tool cards: a call drawn in the answer (a fact remembered) ──────────────
+
+test('MessageList: a tool card sits in the answer, outside the folded activity and above the text - only for the calls the host draws', () => {
+  const call = (name: string, fact: string) => ({
+    name,
+    input: { fact },
+    output: { remembered: true, fact },
+    ok: true,
+    status: 'done' as const,
+  })
+  const step: StepView = {
+    id: 'a',
+    index: 1,
+    total: 1,
+    step: { id: 'a', description: 'Step a' },
+    text: '',
+    reasoning: '',
+    toolCalls: [call('remember_fact', 'Prefers metric units'), call('fs_list', '/')],
+    status: 'done',
+    blocked: false,
+  }
+  const messages: ChatMessage[] = [
+    // A user turn never gets a card, even one that carries steps (a chat read from a file).
+    { id: 'u', role: 'user', content: 'remember that', pending: false, steps: [step] },
+    { id: 'm', role: 'assistant', content: 'Noted.', pending: false, steps: [step] },
+  ]
+  const seen: string[] = []
+  const drawn = html(
+    createElement(MessageList, {
+      messages,
+      renderToolCard: (c, m) => {
+        seen.push(`${m.id}:${c.name}`)
+        return c.name === 'remember_fact'
+          ? createElement(MemoryCard, {
+              kind: 'saved',
+              text: String(c.output && (c.output as { fact: string }).fact),
+            })
+          : null
+      },
+    }),
+  )
+  // Called for every call of the assistant turn, never for a user turn.
+  assert.deepEqual(seen, ['m:remember_fact', 'm:fs_list'])
+  assert.equal(drawn.match(/class="awr-msg__card"/g)?.length, 1)
+  const card = drawn.indexOf('awr-msg__cards')
+  const activityEnd = drawn.indexOf('</details>')
+  assert.ok(activityEnd > 0 && card > activityEnd, 'after the activity, not inside it')
+  assert.ok(card < drawn.indexOf('Noted.'), 'above the text')
+  assert.match(drawn, /Remembered<\/span><span class="awr-memory__text">Prefers metric units</)
+  // Without the render prop, or with showToolCards off: no card at all.
+  assert.doesNotMatch(html(createElement(MessageList, { messages })), /awr-msg__card/)
+  assert.doesNotMatch(
+    html(
+      createElement(MessageList, {
+        messages,
+        showToolCards: false,
+        renderToolCard: () => createElement('b', null, 'x'),
+      }),
+    ),
+    /awr-msg__card/,
+  )
+  // A host that draws nothing for any call leaves no empty box.
+  assert.doesNotMatch(
+    html(createElement(MessageList, { messages, renderToolCard: () => null })),
+    /awr-msg__cards/,
+  )
+})
+
+test('MemoryCard: the label of what happened, the fact as text, Undo until it is undone', () => {
+  const saved = html(
+    createElement(MemoryCard, { kind: 'saved', text: '<b>Lives in Lyon</b>', onUndo: () => {} }),
+  )
+  assert.match(saved, /data-memory="saved"/)
+  assert.match(saved, />Remembered</)
+  assert.ok(saved.includes('&lt;b&gt;Lives in Lyon&lt;/b&gt;'), 'text, never markup')
+  assert.doesNotMatch(saved, /<b>/)
+  assert.match(saved, /<button[^>]*aria-label="Undo: &lt;b&gt;Lives in Lyon/)
+  assert.match(saved, />Undo<\/button>/)
+  assert.match(
+    html(createElement(MemoryCard, { kind: 'updated', text: 'x', onUndo: () => {} })),
+    />Memory updated</,
+  )
+  const forgotten = html(createElement(MemoryCard, { kind: 'forgotten', text: 'x', undone: true }))
+  assert.match(forgotten, />Forgotten</)
+  assert.match(forgotten, /is-undone/)
+  assert.match(forgotten, />Undone</)
+  assert.doesNotMatch(forgotten, /<button/)
+  // No handler: no button (a read-only view of what happened).
+  assert.doesNotMatch(html(createElement(MemoryCard, { kind: 'saved', text: 'x' })), /<button/)
+  const ru = html(
+    createElement(MemoryCard, {
+      kind: 'saved',
+      text: 'x',
+      onUndo: () => {},
+      problem: 'Full.',
+      labels: { memorySaved: 'Запомнено', memoryUndo: 'Отменить' },
+    }),
+  )
+  assert.match(ru, />Запомнено</)
+  assert.match(ru, />Отменить<\/button>/)
+  assert.match(ru, /role="alert"[^>]*>Full\.</)
 })
 
 // ── the notebook and what was fetched ────────────────────────────────────────

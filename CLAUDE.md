@@ -26,7 +26,9 @@ private apps and private examples (with their shared package):
   Google's grounding, Anthropic, OpenAI, OpenRouter, Kimi, Qwen - with its own key; the
   person's own skills (a `.md`, a `.zip` or Anthropic's `.skill`, read by the app's own ZIP reader;
   text only, nothing executed) and MCP servers (Streamable HTTP: no authorization, headers kept in
-  the vault, or OAuth) - for which `/app/*`'s `connect-src` is any https host; a model menu in the
+  the vault, or OAuth) - for which `/app/*`'s `connect-src` is any https host; a memory of
+  facts about the person (Settings → Memory, on by default: in every new chat's instruction as
+  data, saved and forgotten by two app tools with Undo in the chat); a model menu in the
   composer (Auto, Auto across providers, or one model of any provider for everything); 33 UI
   languages. Its own `CLAUDE.md` has the rules (storage namespace, tiers, guards).
 - `apps/site` — https://agent.dudko.dev: the landing page and the docs (Astro + Starlight), with the

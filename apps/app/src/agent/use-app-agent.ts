@@ -39,6 +39,9 @@ import type { PictureChoice } from '../state/settings.ts'
 import { describeContext, systemInstruction } from './instructions.ts'
 import { searchConfig, type SearchChoice, type SearchFailure } from './search.ts'
 import { providerFetch } from '../providers/http.ts'
+import type { Fact } from '../memory/facts.ts'
+import { getFactsStore } from '../memory/store.ts'
+import { createMemoryTools } from '../memory/tools.ts'
 
 /** run_js's limits: small programs, exact results (the core's bounds: see its sandbox docs). */
 export const SANDBOX_LIMITS = {
@@ -80,7 +83,8 @@ interface Built {
  * a Web Worker, with `sql_load_file`); PDF → Markdown and raster → SVG in workers of their own;
  * `generate_image` when a provider that makes images is chosen; `web_search` when the person
  * turned search on (`search.ts`: the search provider's own server-side search); the skills (built-in and the
- * person's own) and the tools of the person's MCP servers; the system
+ * person's own) and the tools of the person's MCP servers; with memory on, the facts kept about
+ * the person (in the instruction, as data) and `remember_fact` / `forget_fact`; the system
  * instruction; the consent gate in the user's mode (`consent.ts`: making a picture or a derived
  * file does not ask; code, writes, deletes do).
  */
@@ -102,6 +106,11 @@ export const useAppAgent = (options: {
   skills: { list: Skill[]; key: string }
   /** The tools of the person's connected MCP servers, and what changes with them. */
   mcp: { tools: AgentToolSet; version: number }
+  /**
+   * Memory (Settings → Memory): the facts kept about the person and what changes with them;
+   * undefined - memory is off: no facts in the instruction, no `remember_fact` / `forget_fact`.
+   */
+  facts: { list: readonly Fact[]; key: string } | undefined
   approvalMode: ToolApprovalMode
   /** When the person asks for a picture: ask, always generate, always draw (Settings: Images). */
   pictures: PictureChoice
@@ -236,19 +245,28 @@ export const useAppAgent = (options: {
     }),
   }))
   const [memory] = useState(() => new IndexedDBStore({ dbName: STORAGE.core }))
+  // The assistant's memory of the person: its two tools, on the app's one store (`memory/`).
+  const [memoryTools] = useState(() => createMemoryTools(getFactsStore()))
 
-  // What the person added - skills, MCP servers' tools - is part of the agent's config, and a
-  // change of it rebuilds the agent. Never under a run: a server that connects, or a skill saved
-  // in another window, while the assistant works is taken up when it has finished.
-  const wanted = { skills: options.skills, mcp: options.mcp }
+  // What the person added - skills, MCP servers' tools, the facts of the memory - is part of the
+  // agent's config, and a change of it rebuilds the agent. Never under a run: a server that
+  // connects, a skill saved in another window, or a fact the assistant saves while it works is
+  // taken up when it has finished - so the system prompt of a run never changes under it.
+  const wanted = { skills: options.skills, mcp: options.mcp, facts: options.facts }
   const [extras, setExtras] = useState(wanted)
-  const extrasKey = (e: typeof wanted) => `${e.skills.key}|${e.mcp.version}`
+  const extrasKey = (e: typeof wanted) =>
+    `${e.skills.key}|${e.mcp.version}|${e.facts ? `memory:${e.facts.key}` : 'no-memory'}`
 
   const ready = built && built.key === key ? built : undefined
   // The picture rule of the setting, for the image model in use - one fixed sentence: the
   // instruction changes only when the setting or the model does (a rebuild), never between runs.
   const imageName = ready?.image ? (image?.label ?? image?.modelId) : undefined
-  const instruction = systemInstruction(options.pictures, imageName, Boolean(searching))
+  const instruction = systemInstruction(
+    options.pictures,
+    imageName,
+    Boolean(searching),
+    extras.facts?.list,
+  )
   // The window every step fits (the smallest of the three) and whether a picture can be read
   // (the AND of the three).
   const facts = picks ? runFacts(picks) : undefined
@@ -304,6 +322,8 @@ export const useAppAgent = (options: {
         ...extras.mcp.tools,
         ...tools,
         ...(helperTool ? { [HELPER_TOOL]: helperTool } : {}),
+        // The run's own: never among the helpers' (`helperTool` gets `tools` and the MCP ones).
+        ...(extras.facts ? memoryTools : {}),
       },
       // Bound to the workspace through the file tools: `fs.readFile` / `fs.writeFile` in a program
       // pass the consent gate as fs_read / fs_write do.
@@ -341,7 +361,7 @@ export const useAppAgent = (options: {
       clientName: 'agent.dudko.dev/app',
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [ready, options.approvalMode, vision, extras, instruction, helperTool, searching],
+    [ready, options.approvalMode, vision, extras, instruction, helperTool, searching, memoryTools],
   )
 
   const agent = useAgent(config, {

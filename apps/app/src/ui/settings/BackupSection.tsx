@@ -228,7 +228,15 @@ export const BackupDialog = ({
 }
 
 type PartChoice = Omit<RestoreChoice, 'keys' | 'replaceSkills'>
-const CHOOSABLE: (keyof PartChoice)[] = ['chats', 'files', 'skills', 'mcp', 'models', 'settings']
+const CHOOSABLE: (keyof PartChoice)[] = [
+  'chats',
+  'facts',
+  'files',
+  'skills',
+  'mcp',
+  'models',
+  'settings',
+]
 
 const OPEN_PROBLEM: Record<BackupError['code'], MessageKey> = {
   'not-backup': 'bk.err.notBackup',
@@ -241,6 +249,7 @@ const OPEN_PROBLEM: Record<BackupError['code'], MessageKey> = {
 
 const COUNTED = {
   chats: 'bk.part.chats',
+  facts: 'bk.part.memory',
   skills: 'bk.part.skills',
   mcp: 'bk.part.mcp',
   models: 'bk.part.models',
@@ -257,7 +266,7 @@ const partLine = (
   if (!p) return undefined
   if (part === 'settings') return { label: t('bk.part.settings'), ok: p.ok }
   // A part that failed its checks is counted as the manifest says (nothing of it is used).
-  const count = p.ok ? (p.value as unknown[]).length : opened.manifest.contents[part]
+  const count = p.ok ? (p.value as unknown[]).length : (opened.manifest.contents[part] ?? 0)
   // Nothing of a kind in the backup: no line for it.
   if (p.ok && count === 0) return undefined
   if (part === 'files') {
@@ -299,6 +308,9 @@ const resultLines = (
   said(r.files, 'files', () => (r.files?.ok ? t('bk.res.files', r.files.counts) : ''))
   said(r.skills, 'skills', () => (r.skills?.ok ? t('bk.res.skills', r.skills.counts) : ''))
   said(r.mcp, 'mcp', () => (r.mcp?.ok ? t('bk.res.mcp', r.mcp.counts) : ''))
+  said(r.facts, 'facts', () => (r.facts?.ok ? t('bk.res.memory', r.facts.counts) : ''))
+  if (r.facts?.ok && r.facts.counts.full > 0)
+    lines.push({ text: t('bk.res.memoryFull', { count: r.facts.counts.full }), ok: false })
   if (r.mcp?.ok && r.mcp.counts.signIn > 0) lines.push({ text: t('bk.res.signIn'), ok: true })
   if (r.mcp?.ok && r.mcp.counts.noHeaders > 0) lines.push({ text: t('bk.res.noHeaders'), ok: true })
   said(r.models, 'models', () => t('bk.res.models'))
@@ -334,6 +346,7 @@ export const RestoreDialog = ({ onClose }: { onClose: () => void }) => {
     files: true,
     skills: true,
     mcp: true,
+    facts: true,
     models: true,
     settings: true,
   })

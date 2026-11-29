@@ -147,12 +147,14 @@ const appShell = (): Plugin => ({
     // The chat route (core, AI SDK, zod, the React package's chat): lazy, but precached - a
     // returning person opens the app on the chat, offline too.
     for (const c of chunks) if (c.facadeModuleId?.endsWith('/src/ui/ChatRoute.tsx')) add(c)
-    // Settings' Skills, MCP and Backup sections: lazy and small, precached so that opening them offline
-    // shows them. The MCP connector they load on demand (the core's `./mcp` and the MCP SDK,
+    // Settings' Memory, Skills, MCP and Backup sections: lazy and small, precached so that opening
+    // them offline shows them. The MCP connector they load on demand (the core's `./mcp` and the MCP SDK,
     // ~70 KB gzipped) is NOT in the shell: it is fetched when a person has a server or opens
     // that section, and kept then by the run-time cache of `/assets/`.
     for (const c of chunks)
-      if (/\/src\/ui\/settings\/(Skills|Mcp|Backup)Section\.tsx$/.test(c.facadeModuleId ?? ''))
+      if (
+        /\/src\/ui\/settings\/(Memory|Skills|Mcp|Backup)Section\.tsx$/.test(c.facadeModuleId ?? '')
+      )
         add(c)
     for (const name of WORKER_FILES) if (bundle[name]) shell.add(name)
 

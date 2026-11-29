@@ -34,7 +34,7 @@ app with a single hook and (optionally) a set of pre-styled components:
   [docs/chat.md](docs/chat.md#talking-to-the-agent-while-it-works).
 - 🧩 **Building blocks** — `<AgentComposer>`, `<MessageList>`, `<StepList>`,
   `<ToolApprovalPrompt>`, `<ElicitationPrompt>`, `<ApprovalModeSwitch>`, `<ChatHistoryList>`, `<FilesPanel>`,
-  `<LearnedSkills>`, `<ContextMeter>`, `<PlanView>`, `<ModelLoadBar>`, `<UsageBadge>`, `<ApiKeyForm>`; hooks `useChatHistory`,
+  `<LearnedSkills>`, `<MemoryCard>`, `<ContextMeter>`, `<PlanView>`, `<ModelLoadBar>`, `<UsageBadge>`, `<ApiKeyForm>`; hooks `useChatHistory`,
   `useVirtualFiles`, `useSpeechToText`, `useFollowScroll` (a transcript that follows the answer and leaves a reader where they are); MCP hooks `useMcp` / `useMcpServers` live in
   [`@dudko.dev/agent-web-react/mcp`](#mcp-hooks-live-in-their-own-subpath).
 - 🔑 **`useCredentials`** — store BYOK API keys **encrypted at rest**
@@ -862,6 +862,7 @@ use them standalone. The full guide: [docs/chat.md](docs/chat.md).
 | `<ChatHistoryList>` | Saved chats (from `useChatHistory`; the list follows what other tabs of the site save). |
 | `<FilesPanel>` | A `VirtualFileSystem`, live: preview, download, delete, upload. |
 | `<LearnedSkills>` | The agent's notebook (`learning`): its lessons, where each came from, forget. |
+| `<MemoryCard>` | A fact your app remembered, changed or forgot about the user, as a card in the answer: what happened, the fact as text, Undo (`kind`, `text`, `onUndo`, `undone`, `problem`). Placed by `<AgentChat renderToolCard>` (a tool call drawn in the answer, outside the folded activity). See [docs/chat.md](docs/chat.md#tool-cards-a-call-drawn-in-the-answer). |
 | `<ContextMeter>` | Tokens by kind, budget bar, last compaction, Compact. |
 | `<PlanView>` | A plan's reasoning + step list. |
 | `<ModelLoadBar>` | WebLLM download/init progress. |

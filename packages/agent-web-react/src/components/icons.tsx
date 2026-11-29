@@ -158,6 +158,13 @@ export const BookIcon = ({ size, className }: IconProps) => (
   </svg>
 )
 
+/** A bookmark: something kept for later (a fact the app remembers). */
+export const BookmarkIcon = ({ size, className }: IconProps) => (
+  <svg {...base(size)} className={className}>
+    <path d="M6 3h12v18l-6-4-6 4Z" />
+  </svg>
+)
+
 export const GlobeIcon = ({ size, className }: IconProps) => (
   <svg {...base(size)} className={className}>
     <circle cx="12" cy="12" r="9" />

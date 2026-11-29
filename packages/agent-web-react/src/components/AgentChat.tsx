@@ -208,6 +208,10 @@ export interface AgentChatProps {
   renderMessage?: MessageListProps['renderMessage']
   renderAttachment?: MessageListProps['renderAttachment']
   renderToolCall?: RenderToolCall
+  /** A tool call as a card in the answer, outside the activity (`<MemoryCard>`; see `MessageList`). */
+  renderToolCard?: MessageListProps['renderToolCard']
+  /** Draw the tool cards (default true; needs `renderToolCard`). */
+  showToolCards?: boolean
   /** A node of the subagent tree. */
   renderSubagent?: RenderSubagent
   /** A generated image / audio file. */
@@ -383,6 +387,8 @@ const AgentChatInner = ({
   renderMessage,
   renderAttachment,
   renderToolCall,
+  renderToolCard,
+  showToolCards = true,
   renderSubagent,
   renderMedia,
   renderFile,
@@ -739,6 +745,8 @@ const AgentChatInner = ({
             renderMessage={renderMessage}
             renderAttachment={renderAttachment}
             renderToolCall={renderToolCall}
+            renderToolCard={renderToolCard}
+            showToolCards={showToolCards}
             showApps={appsOn}
             renderApp={appsOn ? drawApp : undefined}
             imageViewer={imageViewer}

@@ -129,6 +129,7 @@ export const App = ({
   const { screen, open, start, back, close } = useScreen()
   const [settingsTab, setSettingsTab] = useState<SettingsTab>(openMcp ? 'mcp' : 'providers')
   const setSkillsOff = useCallback((skillsOff: string[]) => update({ skillsOff }), [update])
+  const setMemory = useCallback((memory: boolean) => update({ memory }), [update])
 
   const { connected } = connections
   // The provider that answers in the chat: the user's choice while it is connected, else the first.
@@ -447,6 +448,8 @@ export const App = ({
           onTab={setSettingsTab}
           skillsOff={settings.skillsOff}
           onSkillsOff={setSkillsOff}
+          memory={settings.memory}
+          onMemory={setMemory}
           single={answering.single}
           roles={roles.inUse}
           across={across}
@@ -490,6 +493,7 @@ export const App = ({
           pictures={settings.pictures}
           search={search}
           skillsOff={settings.skillsOff}
+          memory={settings.memory}
           approvalMode={settings.approvalMode}
           onApprovalMode={setApprovalMode}
           onSettings={() => open({ name: 'settings' })}

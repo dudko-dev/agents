@@ -137,6 +137,7 @@ describe('stored state', () => {
         skillsOff: [],
         pictures: 'ask',
         webSearch: false,
+        memory: true,
       },
     )
     assert.equal(parseSettings('{"imageGeneration":false}').imageGeneration, false)
@@ -150,6 +151,12 @@ describe('stored state', () => {
     for (const bad of ['"always"', '1', 'null', '{"x":1}'])
       assert.equal(parseSettings(`{"v":3,"pictures":${bad}}`).pictures, 'ask', bad)
     assert.equal(parseSettings('{"imageGeneration":"no"}').imageGeneration, true)
+    // Memory: on unless it was turned off - a record of before the field reads as on.
+    assert.equal(DEFAULT_SETTINGS.memory, true)
+    assert.equal(parseSettings('{"v":4}').memory, true)
+    assert.equal(parseSettings('{"v":4,"memory":false}').memory, false)
+    for (const odd of ['"no"', '0', 'null', '{}'])
+      assert.equal(parseSettings(`{"v":4,"memory":${odd}}`).memory, true, odd)
     assert.deepEqual(
       parseSettings(
         '{"v":1,"language":"xx","roles":{"chat":"evil","image":"google","nope":"openai"},"approvalMode":"yolo"}',
@@ -176,6 +183,7 @@ describe('stored state', () => {
         skillsOff: [],
         pictures: 'ask',
         webSearch: false,
+        memory: true,
       },
     )
     assert.deepEqual(migrateSettings({ language: 'fr' }), { language: 'fr', v: 4, roles: {} })

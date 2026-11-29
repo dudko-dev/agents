@@ -251,6 +251,7 @@ const de: Catalog = {
   'bk.part.models': 'Modellwahlen: {count}',
   'bk.part.skills': 'Skills: {count}',
   'bk.part.mcp': 'MCP-Server: {count}',
+  'bk.part.memory': 'Gedächtnis: {count}',
   'bk.part.bad': 'Dieser Teil hat die Prüfung nicht bestanden und wird ausgelassen.',
   'bk.replaceSkills': 'Meine Skills gleichen Namens ersetzen: {names}',
   'bk.merge':
@@ -279,6 +280,8 @@ const de: Catalog = {
     'Dateien: hinzugefügt {added} (davon {renamed} neben einer Datei gleichen Namens), bereits vorhanden {same}.',
   'bk.res.skills': 'Skills: hinzugefügt {added}, ersetzt {replaced}, Ihre behalten {kept}.',
   'bk.res.mcp': 'MCP-Server: hinzugefügt {added}, bereits vorhanden {kept}.',
+  'bk.res.memory': 'Gedächtnis: {added} hinzugefügt, {kept} waren schon da.',
+  'bk.res.memoryFull': 'Das Gedächtnis ist voll: {count} weggelassen.',
   'bk.res.models': 'Modellwahlen: wiederhergestellt.',
   'bk.res.settings': 'Einstellungen: wiederhergestellt.',
   'bk.res.keys': 'Schlüssel: wiederhergestellt {added}, behalten {kept} (dieses Gerät hat eigene).',
@@ -292,6 +295,37 @@ const de: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'App und Daten',
   'common.cancel': 'Abbrechen',
+  'mem.title': 'Gedächtnis',
+  'mem.lead':
+    'Was der Assistent in jedem neuen Chat über dich weiß: deinen Namen, deine Stadt, wie du Antworten magst. Er speichert eine Tatsache, wenn du ihn bittest, sich etwas zu merken, oder wenn du ihm etwas erzählst, das später nützt, und zeigt jedes Speichern im Chat mit „Rückgängig“. Auf diesem Gerät gespeichert und mit jeder Anfrage an das Modell gesendet, das antwortet.',
+  'mem.on': 'Dinge über mich merken',
+  'mem.off':
+    'Aus: Der Assistent sieht und speichert hier nichts. Was gespeichert ist, bleibt, bis du es löschst.',
+  'mem.addLabel': 'Eine Tatsache über dich hinzufügen',
+  'mem.add': 'Hinzufügen',
+  'mem.addHint':
+    'Eine kurze Tatsache, zum Beispiel „Ich nutze metrische Einheiten“. Bis zu {max} Zeichen.',
+  'mem.count': 'Gespeichert: {count} von {max}',
+  'mem.none': 'Noch ist nichts gemerkt.',
+  'mem.byYou': 'Von dir hinzugefügt · {date}',
+  'mem.byAssistant': 'Vom Assistenten gespeichert · {date}',
+  'mem.edit': 'Bearbeiten',
+  'mem.editLabel': 'Die Tatsache',
+  'mem.save': 'Speichern',
+  'mem.forgetAll': 'Alles vergessen',
+  'mem.forgetAllConfirm':
+    'Alles vergessen, was der Assistent über dich weiß? Das lässt sich nicht rückgängig machen.',
+  'mem.data':
+    'Das Gedächtnis gehört zur Sicherung, als Daten wie deine Chats: Es steht nicht unter der Passphrase. „Alles auf diesem Gerät löschen“ entfernt es auch.',
+  'mem.err.empty': 'Schreib zuerst die Tatsache.',
+  'mem.err.long': 'Eine Tatsache darf bis zu {max} Zeichen lang sein. Teile sie in kürzere auf.',
+  'mem.err.secret':
+    'Das sieht nach einem Passwort oder Schlüssel aus. Das Gedächtnis speichert so etwas nie.',
+  'mem.err.card': 'Das sieht nach einer Kartennummer aus. Das Gedächtnis speichert so etwas nie.',
+  'mem.err.duplicate': 'Das ist schon gemerkt.',
+  'mem.err.full': 'Das Gedächtnis ist voll. Lösche eine Tatsache, um Platz zu schaffen.',
+  'mem.err.missing': 'Diese Tatsache ist nicht mehr im Gedächtnis.',
+  'mem.err.failed': 'Das ließ sich nicht speichern. Versuch es noch einmal.',
   'sk.title': 'Skills',
   'sk.lead':
     'Ein Skill ist eine Sammlung von Anweisungen für eine Art von Aufgabe. Der Assistent sieht die Beschreibung jedes Skills und liest den Rest nur, wenn eine Aufgabe ihn braucht.',
@@ -533,6 +567,11 @@ const de: Catalog = {
     'Noch keine Dateien. Hier erscheint, was Sie anhängen und was der Assistent schreibt.',
   'awr.download': 'Herunterladen',
   'awr.delete': 'Löschen',
+  'awr.memorySaved': 'Gemerkt',
+  'awr.memoryUpdated': 'Gedächtnis aktualisiert',
+  'awr.memoryForgotten': 'Vergessen',
+  'awr.memoryUndo': 'Rückgängig',
+  'awr.memoryUndone': 'Rückgängig gemacht',
   'awr.preview': 'Vorschau',
   'awr.remove': '{name} entfernen',
   'awr.noAttachmentsWhileBusy':

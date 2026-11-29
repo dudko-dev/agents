@@ -1,7 +1,14 @@
 import type { ReactNode } from 'react'
 import type { IUsage, VirtualFileSystem } from '@dudko.dev/agent-web'
 import { useLabels, type AgentLabels, type AgentLabelsOverride } from '../labels.js'
-import type { AppView, ChatAttachment, ChatMessage, MediaView, WrittenFileView } from '../types.js'
+import type {
+  AppView,
+  ChatAttachment,
+  ChatMessage,
+  MediaView,
+  ToolCallView,
+  WrittenFileView,
+} from '../types.js'
 import { formatDuration, formatTokens } from './format.js'
 import { BookIcon, BrainIcon, FileIcon, GlobeIcon, SpinnerIcon } from './icons.js'
 import { FileChips, type FileChipsProps } from './FileChips.js'
@@ -78,6 +85,15 @@ export interface MessageListProps {
   /** Tool calls inside the activity. */
   renderToolCall?: RenderToolCall
   /**
+   * A tool call as a card in the answer itself - outside the folded activity, above the text -
+   * for the calls the user should see without opening it (a fact remembered, an order placed):
+   * return a node for those (`<MemoryCard>` is one), `null` / `undefined` for the rest. Called for
+   * every tool call of an assistant turn, in order; nothing is drawn without it.
+   */
+  renderToolCard?: (call: ToolCallView, message: ChatMessage) => ReactNode
+  /** Draw the tool cards (default true; needs `renderToolCard`). */
+  showToolCards?: boolean
+  /**
    * The MCP Apps an answer's tool calls came with (`message.apps`), drawn between its activity
    * and its text. `<AgentChat mcpApps>` passes `<McpAppFrame>`; without this prop none is drawn.
    */
@@ -121,6 +137,20 @@ export const AttachmentView = ({ attachment: a }: { attachment: ChatAttachment }
     <span className="awr-chip awr-file" title={a.path ?? a.mediaType}>
       <FileIcon size={13} /> {a.name}
     </span>
+  )
+
+/** The cards the host draws for an answer's tool calls (`renderToolCard`): only what it returned. */
+const toolCardsOf = (
+  m: ChatMessage,
+  render: (call: ToolCallView, message: ChatMessage) => ReactNode,
+): { key: string; node: ReactNode }[] =>
+  (m.steps ?? []).flatMap((step, s) =>
+    step.toolCalls.flatMap((call, c) => {
+      const node = render(call, m)
+      return node === null || node === undefined || node === false
+        ? []
+        : [{ key: `${s}:${c}`, node }]
+    }),
   )
 
 const toolCallCount = (m: ChatMessage): number =>
@@ -186,6 +216,8 @@ export const MessageList = ({
   renderMessage,
   renderAttachment,
   renderToolCall,
+  renderToolCard,
+  showToolCards = true,
   renderApp,
   showApps = true,
   imageViewer = true,
@@ -206,6 +238,10 @@ export const MessageList = ({
             showActivity &&
             (steps.length > 0 || (m.subagents?.length ?? 0) > 0 || (m.pending && !!liveExtra))
           const usage = showUsage ? usageLine(m.usage, m.durationMs) : ''
+          const cards =
+            showToolCards && renderToolCard && m.role === 'assistant'
+              ? toolCardsOf(m, renderToolCard)
+              : []
           const node = (
             <div
               key={m.id}
@@ -274,6 +310,15 @@ export const MessageList = ({
                       </details>
                     )}
                   </details>
+                )}
+                {cards.length > 0 && (
+                  <div className="awr-msg__cards">
+                    {cards.map((card) => (
+                      <div key={card.key} className="awr-msg__card">
+                        {card.node}
+                      </div>
+                    ))}
+                  </div>
                 )}
                 {showApps && renderApp && m.role === 'assistant' && m.apps?.length ? (
                   <div className="awr-msg__apps">

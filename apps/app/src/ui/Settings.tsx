@@ -25,6 +25,8 @@ const SkillsSection = lazy(() => import('./settings/SkillsSection.tsx'))
 const McpSection = lazy(() => import('./settings/McpSection.tsx'))
 /** Backup and restore bring zod, the ZIP reader and the stores' readers: a chunk of their own. */
 const BackupSection = lazy(() => import('./settings/BackupSection.tsx'))
+/** Memory brings the core's credential scan and token estimate: a chunk of its own. */
+const MemorySection = lazy(() => import('./settings/MemorySection.tsx'))
 
 export { SETTINGS_TABS, visibleTabs, type SettingsTab } from './settings/tabs.ts'
 
@@ -505,6 +507,8 @@ export const SettingsScreen = ({
   search,
   skillsOff,
   onSkillsOff,
+  memory,
+  onMemory,
   single,
   roles,
   across,
@@ -538,6 +542,9 @@ export const SettingsScreen = ({
   }
   skillsOff: string[]
   onSkillsOff: (names: string[]) => void
+  /** Memory: on or off (what is kept is the memory store's). */
+  memory: boolean
+  onMemory: (on: boolean) => void
   /** The one model chosen in the chat's menu (none: Auto). */
   single: RoleModel | undefined
   /** The roles in use, and the choices that fell back to Auto. */
@@ -651,6 +658,11 @@ export const SettingsScreen = ({
             model={search.model}
             onModel={search.onModel}
           />
+        )}
+        {tab === 'memory' && (
+          <Suspense fallback={<p className="muted">…</p>}>
+            <MemorySection enabled={memory} onEnabled={onMemory} />
+          </Suspense>
         )}
         {tab === 'skills' && (
           <Suspense fallback={<p className="muted">…</p>}>

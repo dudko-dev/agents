@@ -7,6 +7,7 @@ import { MCP_LIMITS, isHeaderValue, parseRecords, serverNameOf } from '../mcp/se
 import type { McpServerRecord } from '../mcp/servers.ts'
 import { PROVIDERS } from '../providers/registry.ts'
 import { isProviderId, type Credential, type ProviderId } from '../providers/types.ts'
+import { FACT_ID, checkFact, type Fact } from '../memory/facts.ts'
 import { SKILL_LIMITS, checkSkill, skillMarkdownOf } from '../skills/import.ts'
 import { parseSettings, type AppSettings } from '../state/settings.ts'
 import {
@@ -14,6 +15,7 @@ import {
   BACKUP_VERSION,
   ChatSchema,
   ENTRY,
+  FactsSchema,
   FilesSchema,
   ManifestHeadSchema,
   ManifestSchema,
@@ -42,13 +44,15 @@ import { BackupError } from './write.ts'
  * package's history store keeps. A part that fails is left out WHOLE (`ok: false`); the rest can
  * still be restored. What makes the file itself unreadable is a `BackupError`.
  */
-export type PartName = 'chats' | 'settings' | 'models' | 'skills' | 'mcp' | 'files' | 'keys'
+export type PartName =
+  'chats' | 'settings' | 'models' | 'skills' | 'mcp' | 'facts' | 'files' | 'keys'
 export const PART_NAMES: PartName[] = [
   'chats',
   'settings',
   'models',
   'skills',
   'mcp',
+  'facts',
   'files',
   'keys',
 ]
@@ -67,6 +71,8 @@ export interface OpenedBackup {
   models?: Part<ModelChoices[]>
   skills?: Part<BackupSkill[]>
   mcp?: Part<McpServerRecord[]>
+  /** The memory's facts (version 2 on). */
+  facts?: Part<Fact[]>
   files?: Part<BackupFileInfo[]>
   keys?: Part<KeysEnvelope>
 }
@@ -170,6 +176,29 @@ export const checkMcp = (value: unknown): Part<McpServerRecord[]> => {
     if (serverNameOf(record.name, record.url, []) !== record.name) return fail
   }
   return { ok: true, value: kept }
+}
+
+/**
+ * The memory's facts: each one as the store would keep it (`checkFact`: one line, no credential,
+ * no card number, not over the caps, not the same fact twice) and an id of the store's shape, once.
+ */
+export const checkFacts = (value: unknown): Part<Fact[]> => {
+  const parsed = FactsSchema.safeParse(value)
+  if (!parsed.success) return fail
+  const out: Fact[] = []
+  for (const fact of parsed.data) {
+    if (!FACT_ID.test(fact.id) || out.some((f) => f.id === fact.id)) return fail
+    const checked = checkFact(fact.text, out)
+    if (!checked.ok || checked.text !== fact.text) return fail
+    out.push({
+      id: fact.id,
+      text: checked.text,
+      at: fact.at,
+      ...(fact.edited !== undefined ? { edited: fact.edited } : {}),
+      by: fact.by,
+    })
+  }
+  return { ok: true, value: out }
 }
 
 /**
@@ -323,7 +352,9 @@ export const openBackup = async (
     (contents.files > 0 && !names.includes(ENTRY.files)) ||
     (contents.models > 0 && !names.includes(ENTRY.models)) ||
     (contents.skills > 0 && !names.includes(ENTRY.skills)) ||
-    (contents.mcp > 0 && !names.includes(ENTRY.mcp))
+    (contents.mcp > 0 && !names.includes(ENTRY.mcp)) ||
+    ((contents.facts ?? 0) > 0 && !names.includes(ENTRY.facts)) ||
+    (manifest.version < 2 && names.includes(ENTRY.facts))
   )
     throw new BackupError('damaged', 'the manifest does not say what is in the archive')
 
@@ -359,6 +390,10 @@ export const openBackup = async (
   if (names.includes(ENTRY.mcp)) {
     const read = jsonOf(json.get(ENTRY.mcp))
     opened.mcp = counted(read.ok ? checkMcp(read.value) : fail, contents.mcp)
+  }
+  if (names.includes(ENTRY.facts)) {
+    const read = jsonOf(json.get(ENTRY.facts))
+    opened.facts = counted(read.ok ? checkFacts(read.value) : fail, contents.facts ?? 0)
   }
   if (names.includes(ENTRY.files)) {
     const read = jsonOf(json.get(ENTRY.files))

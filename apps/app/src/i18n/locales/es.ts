@@ -252,6 +252,7 @@ const es: Catalog = {
   'bk.part.models': 'Modelos elegidos: {count}',
   'bk.part.skills': 'Habilidades: {count}',
   'bk.part.mcp': 'Servidores MCP: {count}',
+  'bk.part.memory': 'Memoria: {count}',
   'bk.part.bad': 'Esta parte no ha superado las comprobaciones y se deja fuera.',
   'bk.replaceSkills': 'Reemplazar mis habilidades con el mismo nombre: {names}',
   'bk.merge':
@@ -280,6 +281,8 @@ const es: Catalog = {
   'bk.res.skills':
     'Habilidades: añadidas {added}, reemplazadas {replaced}, tuyas conservadas {kept}.',
   'bk.res.mcp': 'Servidores MCP: añadidos {added}, ya estaban {kept}.',
+  'bk.res.memory': 'Memoria: {added} añadidos, {kept} ya estaban aquí.',
+  'bk.res.memoryFull': 'La memoria está llena: {count} quedaron fuera.',
   'bk.res.models': 'Modelos elegidos: restaurados.',
   'bk.res.settings': 'Ajustes: restaurados.',
   'bk.res.keys':
@@ -294,6 +297,34 @@ const es: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplicación y datos',
   'common.cancel': 'Cancelar',
+  'mem.title': 'Memoria',
+  'mem.lead':
+    'Lo que el asistente recuerda de ti en cada chat nuevo: tu nombre, tu ciudad, cómo te gustan las respuestas. Guarda un dato cuando le pides que recuerde algo o cuando le cuentas algo útil para más adelante, y muestra cada guardado en el chat con «Deshacer». Se guarda en este dispositivo y se envía con cada petición al modelo que responde.',
+  'mem.on': 'Recordar cosas sobre mí',
+  'mem.off':
+    'Desactivado: el asistente no ve ni guarda nada de aquí. Lo guardado se queda hasta que lo borres.',
+  'mem.addLabel': 'Añade un dato sobre ti',
+  'mem.add': 'Añadir',
+  'mem.addHint': 'Un dato breve, por ejemplo «Uso unidades métricas». Hasta {max} caracteres.',
+  'mem.count': 'Guardados: {count} de {max}',
+  'mem.none': 'Todavía no se recuerda nada.',
+  'mem.byYou': 'Añadido por ti · {date}',
+  'mem.byAssistant': 'Guardado por el asistente · {date}',
+  'mem.edit': 'Editar',
+  'mem.editLabel': 'El dato',
+  'mem.save': 'Guardar',
+  'mem.forgetAll': 'Olvidarlo todo',
+  'mem.forgetAllConfirm': '¿Olvidar todo lo que el asistente recuerda de ti? No se puede deshacer.',
+  'mem.data':
+    'La memoria va en la copia de seguridad como datos, igual que tus chats: no está bajo la frase de contraseña. «Borrar todo en este dispositivo» también la borra.',
+  'mem.err.empty': 'Escribe primero el dato.',
+  'mem.err.long': 'Un dato puede tener hasta {max} caracteres. Divídelo en otros más cortos.',
+  'mem.err.secret': 'Esto parece una contraseña o una clave. La memoria nunca guarda una.',
+  'mem.err.card': 'Esto parece un número de tarjeta. La memoria nunca guarda uno.',
+  'mem.err.duplicate': 'Esto ya se recuerda.',
+  'mem.err.full': 'La memoria está llena. Borra un dato para hacer sitio.',
+  'mem.err.missing': 'Este dato ya no está en la memoria.',
+  'mem.err.failed': 'No se pudo guardar. Inténtalo de nuevo.',
   'sk.title': 'Habilidades',
   'sk.lead':
     'Una habilidad es un conjunto de instrucciones para un tipo de tarea. El asistente ve la descripción de cada habilidad y lee el resto solo cuando una tarea lo necesita.',
@@ -546,6 +577,11 @@ const es: Catalog = {
     'Aún no hay archivos. Aquí aparece lo que adjuntas y lo que escribe el asistente.',
   'awr.download': 'Descargar',
   'awr.delete': 'Borrar',
+  'awr.memorySaved': 'Recordado',
+  'awr.memoryUpdated': 'Memoria actualizada',
+  'awr.memoryForgotten': 'Olvidado',
+  'awr.memoryUndo': 'Deshacer',
+  'awr.memoryUndone': 'Deshecho',
   'awr.preview': 'Vista previa',
   'awr.remove': 'Quitar {name}',
   'awr.noAttachmentsWhileBusy':

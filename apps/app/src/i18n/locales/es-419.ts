@@ -32,6 +32,10 @@ const es419: Catalog = {
   'awr.status.error': 'No se pudo iniciar',
   'awr.compacted': 'La conversación se resumió para que quepa · {before} → {after} tokens',
   'awr.declinedReason': 'el usuario lo rechazó',
+  'mem.add': 'Agregar',
+  'mem.addLabel': 'Agrega un dato sobre ti',
+  'mem.byYou': 'Agregado por ti · {date}',
+  'bk.res.memory': 'Memoria: {added} agregados, {kept} ya estaban aquí.',
 }
 
 export default es419

@@ -86,6 +86,13 @@ export interface AppSettings {
    * listing has it, else the app's pick (`models/search.ts`). Absent: the app's pick.
    */
   searchModel?: RoleModel
+  /**
+   * Memory (Settings → Memory): the assistant knows the facts it keeps about the person in every
+   * new chat, and can save and forget them (`memory/`). ON unless the person turns it off; off,
+   * the agent gets neither the facts nor the tools - and what is kept stays until it is deleted.
+   * Added without a version: a record without it reads as on.
+   */
+  memory: boolean
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -97,6 +104,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   skillsOff: [],
   pictures: 'ask',
   webSearch: false,
+  memory: true,
 }
 
 const KEY = storageKey(SHARED_KEYS.settings)
@@ -213,6 +221,8 @@ export const parseSettings = (raw: string | null): AppSettings => {
       : DEFAULT_SETTINGS.pictures,
     // On only when it was turned on: anything else (absent, a string) is off.
     webSearch: value.webSearch === true,
+    // Off only when it was turned off: anything else (absent, a string) is on.
+    memory: value.memory !== false,
     ...(searchModel ? { searchModel } : {}),
     skillsOff: Array.isArray(value.skillsOff)
       ? [...new Set(value.skillsOff.filter((n): n is string => typeof n === 'string'))].slice(

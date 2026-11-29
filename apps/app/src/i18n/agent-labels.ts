@@ -66,6 +66,12 @@ export const agentLabelsOf = (t: Translate, locale: string): AgentLabelsOverride
     askAll: t('awr.cmd.askAll'),
     readOnly: t('awr.cmd.readOnly'),
   },
+  // ── a fact of the memory saved, changed or forgotten (the card in the answer) ──
+  memorySaved: t('awr.memorySaved'),
+  memoryUpdated: t('awr.memoryUpdated'),
+  memoryForgotten: t('awr.memoryForgotten'),
+  memoryUndo: t('awr.memoryUndo'),
+  memoryUndone: t('awr.memoryUndone'),
   historyEmpty: t('awr.historyEmpty'),
   deleteChat: t('awr.deleteChat'),
   messagesCount: (count) => t('awr.messagesCount', { count }),

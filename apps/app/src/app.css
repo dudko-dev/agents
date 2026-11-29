@@ -1156,6 +1156,20 @@ h1 {
   }
 }
 
+/* ── Settings → Memory: a fact added by hand, the facts kept ─────────────── */
+.memory-add .input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.memory-add .btn {
+  flex: none;
+}
+.fact__text {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
 /* ── settings: sections as tabs, skills, MCP servers ─────────────────────── */
 /* In Settings every control is at least 40 px tall: it is used on a phone as much as anywhere. */
 .settings .btn--small {

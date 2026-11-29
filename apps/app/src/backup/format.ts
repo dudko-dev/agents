@@ -17,6 +17,10 @@ import { PROVIDER_IDS } from '../providers/types.ts'
  * - `models.json` - the person's model choices per provider (never the listings: re-read);
  * - `skills.json` - the person's own skills (never the built-in ones);
  * - `mcp.json` - the MCP server list: records only, which hold no secret;
+ * - `memory.json` - the facts the assistant keeps about the person (Settings → Memory), as
+ *   data: like the chats they came from, NOT under the passphrase - no credential or card number
+ *   is ever kept in memory (`memory/facts.ts`), and a backup without a passphrase must still
+ *   bring the memory back. Since version 2;
  * - `files.json` + `files/<n>` - the workspace, when the person asked for it: an index (the
  *   path, the type, text or bytes) and each file's bytes under a number, so no name of the
  *   workspace is ever a name in the archive;
@@ -27,8 +31,11 @@ import { PROVIDER_IDS } from '../providers/types.ts'
  * checks every part with the schemas here and the app's own guards before anything is written.
  */
 export const BACKUP_FORMAT = 'agent.dudko.dev/app-backup'
-/** The version this app writes, and the newest it reads (a newer one is refused in words). */
-export const BACKUP_VERSION = 1
+/**
+ * The version this app writes, and the newest it reads (a newer one is refused in words).
+ * 2: `memory.json` (`contents.facts`); a version-1 file has none, and is read as it was.
+ */
+export const BACKUP_VERSION = 2
 
 export const ENTRY = {
   manifest: 'manifest.json',
@@ -36,6 +43,7 @@ export const ENTRY = {
   models: 'models.json',
   skills: 'skills.json',
   mcp: 'mcp.json',
+  facts: 'memory.json',
   files: 'files.json',
   keys: 'keys.enc.json',
 } as const
@@ -112,7 +120,7 @@ const label = (max: number) =>
 
 export const ManifestSchema = z.strictObject({
   format: z.literal(BACKUP_FORMAT),
-  version: z.literal(BACKUP_VERSION),
+  version: z.union([z.literal(1), z.literal(BACKUP_VERSION)]),
   /** Random: the encrypted keys are bound to it (one backup's keys do not open in another). */
   id: z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/),
   created: z.iso.datetime(),
@@ -123,6 +131,8 @@ export const ManifestSchema = z.strictObject({
     models: count,
     skills: count,
     mcp: count,
+    /** The memory's facts (version 2 on; absent in a version-1 file: none). */
+    facts: count.optional(),
     files: count,
     keys: z.boolean(),
   }),
@@ -363,6 +373,7 @@ export const SettingsSchema = z.looseObject({
     .optional(),
   autoAcross: z.boolean().optional(),
   skillsOff: z.array(z.string().max(64)).max(200).optional(),
+  memory: z.boolean().optional(),
 })
 
 const modelId = label(200).min(1)
@@ -403,6 +414,23 @@ export const McpSchema = z.array(
     enabled: z.boolean(),
   }),
 )
+
+/**
+ * The memory's facts, as the store keeps them: each read again by the store's own checks when it
+ * is restored (`checkFact`: no credential, no card number, the caps, a fact twice).
+ */
+export const FactsSchema = z
+  .array(
+    z.strictObject({
+      id: z.string().max(40),
+      text: z.string().max(2_000),
+      at: time,
+      edited: time.optional(),
+      by: z.enum(['assistant', 'person']),
+    }),
+  )
+  .max(1_000)
+export type BackupFact = z.infer<typeof FactsSchema>[number]
 
 /** A workspace file's type: `type/subtype`, nothing else (it becomes the file's MIME type). */
 const MIME = /^[a-z0-9][a-z0-9!#$&^_.+-]{0,63}\/[a-z0-9!#$&^_.+-]{1,63}$/i
