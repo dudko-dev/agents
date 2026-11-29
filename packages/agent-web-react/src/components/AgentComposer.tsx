@@ -59,6 +59,11 @@ export interface ComposerModelOption {
 export interface ComposerModelChip {
   /** What the chip says, e.g. "Gemini 3.5 Flash". */
   label: string
+  /**
+   * What it says when `label` does not fit (a phone) - e.g. "Auto" for "Google AI · Auto". Taken
+   * only while the full label would be cut; the full `label` stays its tooltip.
+   */
+  shortLabel?: string
   /** Models to switch to from the chip's menu (omit for a read-only label). */
   options?: ComposerModelOption[]
   value?: string
@@ -393,15 +398,28 @@ export const AgentComposer = ({
   // A narrow composer (a phone, a side panel) keeps one toolbar row by
   // dropping the chips' words — icons and numbers stay, words go to tooltips.
   const [compactBar, setCompactBar] = useState(false)
+  const [barWidth, setBarWidth] = useState(0)
   useEffect(() => {
     const el = rootRef.current
     if (!el || typeof ResizeObserver === 'undefined') return
-    const ro = new ResizeObserver(() =>
-      setCompactBar(el.getBoundingClientRect().width < compactWidth),
-    )
+    const ro = new ResizeObserver(() => {
+      const width = el.getBoundingClientRect().width
+      setCompactBar(width < compactWidth)
+      setBarWidth(Math.round(width))
+    })
     ro.observe(el)
     return () => ro.disconnect()
   }, [compactWidth])
+  // The model chip's `shortLabel` goes in only when the full label is cut: measured with the
+  // full one in place, again whenever the width or the label changes (before the browser paints).
+  const chipLabelRef = useRef<HTMLSpanElement>(null)
+  const [chipShort, setChipShort] = useState(false)
+  useLayoutEffect(() => setChipShort(false), [barWidth, model?.label, model?.shortLabel])
+  useLayoutEffect(() => {
+    const el = chipLabelRef.current
+    if (chipShort || !el || !model?.shortLabel) return
+    if (el.scrollWidth > el.clientWidth + 1) setChipShort(true)
+  })
   const fileRef = useRef<HTMLInputElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   // A draft handed in from outside (an app's accepted message): appended once per id.
@@ -1152,7 +1170,9 @@ export const AgentComposer = ({
               aria-expanded={menu === 'model'}
               title={[model?.label, thinkingLabel].filter(Boolean).join(' · ')}
             >
-              <span className="awr-tchip__label">{model?.label ?? L.model}</span>
+              <span className="awr-tchip__label" ref={chipLabelRef}>
+                {(chipShort && model?.shortLabel) || model?.label || L.model}
+              </span>
               {thinkingLabel && !compactBar && (
                 <span className="awr-tchip__sub">{thinkingLabel}</span>
               )}
