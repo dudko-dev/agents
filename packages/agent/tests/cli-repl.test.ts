@@ -98,13 +98,18 @@ const held = (): { until: Promise<void>; release: () => void } => {
 
 test('REPL: a line typed while the agent works is delivered at the step boundary, re-plans, and enters the history', async () => {
   // Step a answers only once the line typed meanwhile is queued: no delay the typing must beat.
+  // Each run's step a is held on its own: the second run must not finish before its line is in.
   const typed = held()
+  const typedAgain = held()
+  let stepA = 0
   const script: Script = (req) => {
     switch (stageOf(req)) {
       case 'planner':
         return { text: planJson('a', 'b') }
       case 'executor':
-        return stepOf(req) === 'a' ? { text: 'did a', after: typed.until } : { text: 'did b' }
+        if (stepOf(req) !== 'a') return { text: 'did b' }
+        stepA += 1
+        return { text: 'did a', after: stepA === 1 ? typed.until : typedAgain.until }
       case 'replanner':
         return { text: JSON.stringify({ mode: 'continue', reason: 'still fits' }) }
       default:
@@ -150,15 +155,16 @@ test('REPL: a line typed while the agent works is delivered at the step boundary
     repl.say('again')
     await repl.until(/\[step 1\][\s\S]*\[step 1\]/)
     repl.say('second note')
-    for (let i = 0; i < 800 && (repl.out().match(/\[meta\]/g) ?? []).length < 2; i += 1) {
-      await new Promise((r) => setTimeout(r, 25))
-    }
+    await repl.until(/\[you->agent\] queued[^\n]*second note/)
+    typedAgain.release()
+    await repl.until(/\[meta\][\s\S]*\[meta\]/)
     const queued = repl.out().match(/\[you->agent\] queued[^\n]*second note/g) ?? []
     assert.equal(queued.length, 1, 'said once, queued once')
     assert.equal(at(llm, 'replanner').length, 2, 'one forced look per run that was spoken to')
   } finally {
     await finish(repl).catch(() => repl.child.kill())
     typed.release()
+    typedAgain.release()
     await llm.close()
   }
 })
