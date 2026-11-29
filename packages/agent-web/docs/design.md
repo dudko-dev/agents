@@ -816,6 +816,24 @@ when the model is set (`transcribeAttachments: false` for a model that listens i
 tool, `transcribe_audio`, is the same call on a file of the workspace. No duration cap exists
 because none can be enforced before the call; the size cap can.
 
+**The picture made is shown once, outside the tool's output** (`media.viewGenerated`, on by
+default where the model reads pictures). A model that only gets a path cannot check what it made
+or answer "what did you draw?"; one that gets the picture in the result on every later call pays
+for it again and again, and the events, the trace, checkpoints and memory would carry megabytes.
+So the tool's output stays the path, the picture waits in the run (`IGeneratedPictures`: by tool
+call id, a step's at most 4) and the executor's `prepareStep` puts it into the NEXT request only -
+the newest result with that call's id, because some servers repeat ids across rounds - and takes
+it out of every later one (a request edited in `prepareStep` carries forward in the SDK, so the
+taking out is explicit, by the result's place: the loop only appends). The taking out runs
+before the clearing of stale results judges the request's size, the putting in after it. Not
+`toModelOutput`: what it returns is what the Node sibling's call journal records and the SDK
+keeps for every later round. The gate is the ADAPTER first (`provider`): Chat Completions and
+OpenAI-compatible adapters serialise a tool result's content to JSON text, and a picture there is
+megabytes of base64 - those never get one, whatever the host says. The bounds (1568 px, 3.75 MiB)
+are what Anthropic reads at full detail and its 5 MB per image after base64; a larger picture is
+shown as the host's `fitReference` copy or not at all, never the original. The cost, ~1 100-1 600
+tokens once a picture, was judged worth it against a model describing a picture it never saw.
+
 The pure part (caps, the sniffer, names, the budget, the transcript wrapper, the descriptions)
 is `tools/media-shared.ts`, a byte-for-byte copy of the Node sibling's file. The Node agent
 writes to its per-run directory instead of a virtual file system; everything else is the same.

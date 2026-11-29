@@ -63,6 +63,7 @@ import { createLearning } from '../learning.js'
 import { createEgressTools } from '../tools/egress.js'
 import { createSearchTools } from '../tools/web-search.js'
 import { createMedia } from '../tools/media.js'
+import { createGeneratedPictures, GENERATE_IMAGE_TOOL } from '../tools/media-shared.js'
 import { selectToolMode } from '../tools/mode.js'
 import { renderCatalog } from '../tools/prompted.js'
 import {
@@ -1171,6 +1172,9 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
         toolHint,
       )
     }
+    // media.viewGenerated: the pictures generate_image makes in this run, for its model.
+    const pictureDesk =
+      media?.pictures && baseTools[GENERATE_IMAGE_TOOL] ? createGeneratedPictures() : undefined
     const tools = wrapToolsForRun(
       { ...baseTools, ...builtins },
       {
@@ -1196,6 +1200,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
         mcpSkills: mcpSkillsActing,
         sessionLocks: () => sessionLocks,
         ...(askChannel ? { askUser: askChannel } : {}),
+        ...(pictureDesk ? { pictures: pictureDesk } : {}),
       },
     )
     // Take what the user sent since the last boundary and hand it to the model: recorded (a
@@ -1333,6 +1338,20 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
       ...(decisionModel ? { decisionModel } : {}),
       plannerMode,
       executorMode,
+      ...(pictureDesk
+        ? {
+            pictures: {
+              desk: pictureDesk,
+              setting: media?.pictures?.setting,
+              // The executor's answer is the attachments' (the host's `inputs` / `vision`
+              // included); a tier's model is judged the same way.
+              readsImages: (model: LanguageModel) =>
+                model === executorModel
+                  ? accepts.image
+                  : (config.inputs?.images ?? config.vision ?? supportsImages(model)),
+            },
+          }
+        : {}),
       tools,
       toolCatalog: plannerCatalog,
       prompts,

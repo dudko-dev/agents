@@ -13,6 +13,7 @@ import {
   createBrowserSpeaker,
   createRecordingRecognizer,
 } from '@dudko.dev/agent-web-react'
+import type { McpElicitationResult, PendingElicitation } from '@dudko.dev/agent-web-react/mcp'
 import { synthesizeWith, transcribeWith } from '../agent/voice.ts'
 import {
   lessonEventOf,
@@ -463,6 +464,8 @@ export const ChatScreen = ({
   kept,
   lessons,
   learned,
+  elicitations,
+  onElicitationAnswer,
 }: {
   /** Dictation, voice messages and read aloud (Settings: Voice). */
   voice: ChatVoice
@@ -507,6 +510,9 @@ export const ChatScreen = ({
   /** The lessons: what Undo on a lesson's card changes, and where each card stands. */
   lessons: LessonsStore
   learned: LessonsSnapshot
+  /** The questions the person's MCP servers wait on (forms), and where the answer goes. */
+  elicitations: PendingElicitation[]
+  onElicitationAnswer: ((id: string, result: McpElicitationResult) => boolean) | undefined
 }) => {
   const { t, labels, locale } = useI18n()
   const controller = useMemo(() => ({ ...agent, run }), [agent, run])
@@ -666,6 +672,10 @@ export const ChatScreen = ({
         )
       }}
       showApprovalMode
+      // A server's question during a tool call: the package's form, beside the consent cards. The
+      // answer goes to the manager and on to that server - never into the chat or to the model.
+      elicitations={elicitations}
+      onElicitationAnswer={onElicitationAnswer}
       renderSubagent={renderSubagent}
       // A note saved, changed or forgotten, a lesson written down, rewritten or forgotten: a card
       // in the answer, with its text and Undo. (The activity's "learned: …" line is off: the card

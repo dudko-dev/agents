@@ -66,6 +66,21 @@ describe('consent: what runs without a card, and what still asks', () => {
     for (const name of Object.keys(CONSENT_RULES)) assert.equal(name.includes('*'), false)
     assert.ok(Object.isFrozen(CONSENT_RULES))
   })
+  test("an MCP server's skill is asked for in the chat: no rule, no setting lets one in unasked", () => {
+    // The core asks through the same `onRequest` (toolName `load_skill`, the request's `skill`),
+    // and no mode or rule plays a part - but none may name it either, nor a skill's tools.
+    // The only names with "skill" in them are the notebook's own two - a lesson the assistant
+    // writes down for itself, on this device (`memory/lesson-store.ts`) -, never `load_skill` /
+    // `read_skill_file` (which read a skill: a server's among them), never a server's tool.
+    for (const name of Object.keys(CONSENT_RULES))
+      if (name !== 'save_skill' && name !== 'forget_skill')
+        assert.doesNotMatch(name, /skill/i, name)
+    for (const name of ['load_skill', 'read_skill_file'])
+      assert.equal(CONSENT_RULES[name], undefined, name)
+    const agent = readFileSync(new URL('../src/agent/use-app-agent.ts', import.meta.url), 'utf8')
+    // `mcpSkills.consent: 'never'` would let a server's text in without the card.
+    assert.doesNotMatch(agent, /mcpSkills|consent: ['"]/)
+  })
   test('the file tools as the core marks them: list and read are read-only, write and delete are not', () => {
     const tools = createFileTools(new Workspace({ memory: true })) as Record<string, never>
     assert.equal(isReadOnlyTool(tools.fs_list), true)

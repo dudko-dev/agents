@@ -12,6 +12,15 @@ import { createToolResultClearer } from './context-editing.ts'
 import { observeReasoning, outputCapNotice, stageCallOptions } from './call-options.ts'
 import type { IAgentInternalContext } from './internal.ts'
 import { isPendingToolOutput, journalRoundEnd } from './journal.ts'
+import { generatedPicturesOf } from './media.ts'
+import {
+  closeGeneratedPictures,
+  GENERATE_IMAGE_TOOL,
+  hideShownPictures,
+  readsPicturesByName,
+  showWaitingPictures,
+  viewsGeneratedPictures,
+} from './media-shared.ts'
 import { hasTokenLimits, limitsStopCondition, resolveLimits } from './limits.ts'
 import { effectiveToolStrategy } from './planner.ts'
 import { WEB_FETCH_TOOL } from './web-fetch.ts'
@@ -323,7 +332,21 @@ const runOnce = async (
           },
         )
       : undefined
-  const editMessages = caching.enabled || Boolean(clear)
+  // media.viewGenerated: the pictures generate_image makes in this step are shown to its model
+  // once, when it reads pictures (and its adapter carries them in a tool result).
+  const stepModel = attempt.model ?? ctx.executorModel
+  const pictures =
+    run && ctx.media?.pictures && tools[GENERATE_IMAGE_TOOL] ? generatedPicturesOf(run) : undefined
+  if (pictures) {
+    closeGeneratedPictures(pictures)
+    pictures.open = viewsGeneratedPictures(
+      stepModel,
+      ctx.media?.pictures?.setting,
+      readsPicturesByName(stepModel),
+    )
+  }
+  const viewing = Boolean(pictures?.open)
+  const editMessages = caching.enabled || Boolean(clear) || viewing
   const steered = ctx.takeRoundUpdates
 
   // The step's time limit, on the run's clock: it does not run while a tool call of the step
@@ -331,7 +354,7 @@ const runOnce = async (
   const deadline = deadlineSignal(run?.clock, signal, ctx.config.llmTimeoutMs ?? 0)
   try {
     const result = streamText({
-      model: stageModel(ctx, 'executor', attempt.model ?? ctx.executorModel),
+      model: stageModel(ctx, 'executor', stepModel),
       tools,
       ...(activeTools ? { activeTools } : {}),
       ...(active || editMessages || steered
@@ -350,7 +373,14 @@ const runOnce = async (
               const base: ModelMessage[] = said.length
                 ? [...messages, { role: 'user', content: renderUserMessages(said) }]
                 : messages
-              const next = withRollingBreakpoint(clear ? clear(base) : base, caching)
+              // A picture shown before is out of the request before its size is judged; one that
+              // waits goes in last.
+              const seen = pictures ? hideShownPictures(base, pictures) : base
+              const cleared = clear ? clear(seen) : seen
+              const next = withRollingBreakpoint(
+                pictures ? showWaitingPictures(cleared, pictures) : cleared,
+                caching,
+              )
               return {
                 ...(active ? { activeTools: [...active].filter((name) => name in tools) } : {}),
                 ...(editMessages || said.length ? { messages: next } : {}),
@@ -481,5 +511,9 @@ const runOnce = async (
     }
   } finally {
     deadline.done()
+    // Nothing this step made waits for another step: its prompt is built anew, from the trace.
+    if (pictures) {
+      closeGeneratedPictures(pictures)
+    }
   }
 }

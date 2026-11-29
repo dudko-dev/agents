@@ -11,6 +11,7 @@ import {
   sidewaysScroll,
   type GeminiCall,
   type GeminiReply,
+  resultText,
 } from './providers.ts'
 
 /**
@@ -90,7 +91,7 @@ test('a picture of "me": the attached photo goes to the image model WITH the pro
 
   // What the language model read back: the path and that it was used - never the bytes.
   const after = calls.filter((c) => c.stage === 'executor' && c.functionResponses.length)
-  const result = JSON.stringify(lastResult(after[0]).response)
+  const result = resultText(lastResult(after[0]))
   expect(result).toContain('"used":true')
   expect(result).toContain('/attachments/me.png')
   expect(result).not.toContain(photo64.slice(0, 40))
@@ -172,7 +173,7 @@ test('an image model that takes no reference pictures (DALL·E 3): made from the
   expect(calls.filter((c) => c.model.includes('image'))).toHaveLength(0)
   // What the model read back says plainly that the picture was not sent.
   const after = calls.filter((c) => c.stage === 'executor' && c.functionResponses.length)
-  const result = JSON.stringify(lastResult(after[0]).response)
+  const result = resultText(lastResult(after[0]))
   expect(result).toContain('"used":false')
   expect(result).toContain('was NOT sent')
   expect(result).toContain('made from the text prompt alone')
