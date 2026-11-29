@@ -891,7 +891,7 @@ pnpm nx typecheck app && pnpm nx format:check app
     `VoiceInputError` (`providers/voice-error.ts`), marked `[provider <id> voice <reason>]` and said
     as `voice.notTranscript` / `voice.unreadable` / `voice.tooLong`. Which models: the listing's
     `architecture.input_modalities` has `audio` and the output has text (`ModelInfo.audio`, kept
-    with or without tools - never a tier: `isChat` is `tools`; `LISTING_SCHEMA` 3; never a router -
+    with or without tools - never a tier: `isChat` is `tools`; `LISTING_SCHEMA` 3 (4 with the embedding models); never a router -
     no fixed price, the listing's `-1`). The default: a model whose listing BILLS audio
     (`pricing.audio` → `ModelInfo.audioPrice`) first - it hears it -, then priced before free, the
     cheapest AUDIO (not the text price), the newest. Checked live 2026-11-29 (one call each, through
@@ -924,7 +924,7 @@ pnpm nx typecheck app && pnpm nx format:check app
   - Google: `gemini-embedding-001` (the default: released, the cheaper; task types
     `RETRIEVAL_DOCUMENT` / `RETRIEVAL_QUERY`) and `gemini-embedding-2`, `outputDimensionality` 768,
     `batchEmbedContents` (100 a request). The listing keeps them (`embedContent`, `embedding: true`,
-    no tools - never a chat model; `LISTING_SCHEMA` 3). Preflight 200, the origin, `content-type,
+    no tools - never a chat model; `LISTING_SCHEMA` 4 - 3 was #159's audio models, so a listing it stored is read again). Preflight 200, the origin, `content-type,
     x-goog-api-key`. $0.15 / $0.20 per million tokens.
   - OpenAI: `text-embedding-3-small` (the default) / `-3-large` (`dimensions` 768) and `ada-002`
     (1,536), `POST /v1/embeddings`. Preflight 200, the origin, `authorization, content-type`.
