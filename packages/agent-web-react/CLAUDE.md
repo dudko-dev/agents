@@ -318,7 +318,15 @@ appFullscreen appDownloads appSampling>`, `useMcpAppHost({ downloads, sampling, 
   turn, keeps its turn before that one (a stored message without a time is never passed; only
   inserts). A relayed turn is never saved from the following tab and never instantiates an MCP
   app; a turn of the tab's own is saved even when a followed run's end reached it before its save
-  (`ownUnsaved`, in `useChatHistory`'s save). `tests/tabs.test.ts`, `e2e/tabs.spec.ts`,
+  (`ownUnsaved`, in `useChatHistory`'s save), and a re-read (another tab's save notice, the stale
+  read at a followed run's end) never replaces such a turn: it is saved (merged) first (`reread`).
+  The hook's reads and saves go one at a time (`serially`) and look at the view when their turn
+  comes; none saves while a run goes on or while a loaded record has not rendered yet
+  (`loadingRef`: what shows until then is what it replaces). `tests/chat-history.test.ts` places
+  each window frame by frame - the hook rendered under `tests/helpers/render-hook.ts` (React's own
+  `scheduler/unstable_mock` in `require.cache`: `commit()` stops before the effects, `flush()` runs
+  them; no DOM, no new dependency - import it FIRST), the other tab's notice on mocked
+  `setTimeout`, a store that counts and can hold a read. `tests/tabs.test.ts`, `e2e/tabs.spec.ts`,
   `e2e/session-lock.spec.ts`; the late save of a frozen tab in `apps/app/e2e/tabs.spec.ts` (both
   orders it may wake in: its save first, or what the other tab posted first).
 - `src/styles.css` — optional theme (light + dark).
