@@ -234,32 +234,71 @@ its own.
   chunks embedded by a connected provider's embedding model (`ProviderDef.embeddings`: Google,
   OpenAI, Qwen - below), the person's key decrypted at each call, from the PAGE (`agent/embed.ts`,
   `embedMany` through `providerFetch`, one request, no retry; a failure is an `EmbedError` kind,
-  never the provider's text) - the worker never calls out and never sees a key. `App` turns the
-  settings into ONE choice (`knowledge/progress.ts`' `setSemanticChoice`: provider, model, the
-  vectors' key `provider|model|dimensions`, the credential's version - none: off); the page's index
-  follows it (`app.ts` → `service.setSemantic`). The work (`service.ts`, after each pass): the worker
+  never the provider's text) - the worker never calls out and never sees a key. WHO embeds never
+  changes by itself (`models/embeddings.ts`' `resolveSemantic`, pure, tested): turning it on SAVES
+  the provider and the model Settings showed (`roles.embeddings` + `embeddingModel`); while on only
+  they embed - the chat's provider, a new connection, a better default never move it
+  (`resolveEmbeddingProvider` is only Settings' SUGGESTION while it is off). Another provider or
+  model while on is a switch Settings asks first (`semantic-switch`: what is sent where, the
+  estimate of everything) and then everything is embedded again. The saved provider disconnected
+  or unable, or the saved model gone from its listing: it turns itself OFF (`semanticOff` in the
+  settings says why, shown until it is on again; the vectors deleted) - never a fallback. Not known
+  yet - the vault unread or its read FAILED (`useConnections().failed`), the listing unread, a
+  placeholder, of an older `LISTING_SCHEMA`, or being read - is `unknown`: nothing sent AND nothing
+  cleared. `App` turns that into ONE setting (`knowledge/progress.ts`' `setSemanticChoice`: a
+  choice - provider, model, the vectors' key `provider|model|dimensions`, the credential's version
+  - `'off'` or `'unknown'`); the page's index follows it (`app.ts` → `service.setSemantic(embedder
+  | undefined | 'unknown')`); only an explicit off clears the vectors. The work (`service.ts`, after each pass): the worker
   hands out the text of chunks it HOLDS without a vector (`pending`: newest first, a random start
   among the first few batches so two tabs mostly take different ones, each checked against the
   database first - another tab's vector is loaded, not sent again), the embedder sends them, the
   worker keeps a vector only for that model and a chunk it still holds with the hash of that text
   (`putVectors`). Bounds (`EMBEDDING_LIMITS` in `knowledge/limits.ts`, each justified there): 32
   texts a request (and the provider's own: Qwen 10), 2,000 characters a text (cut by the worker AND
-  the page), 20 requests and 120,000 characters a minute, 8,000 vectors, a 429 waits 60 s three
-  times at most, a query 10 s. Stop / Resume / Try again in Settings (`progress.ts`' controls; a
-  stop lasts until Resume or the next start of the page). Vectors (`vectors.ts`: unit length,
-  `textHash`, `VectorIndex`, the relative cut - 60 candidates within 0.8 of the best) in the index's
-  database (`db.ts` version 2: `vectors` by `doc`, the model in `meta`): another model clears them
-  all, a replaced or removed chunk drops its own in the same transaction (`keptVectors`), "off"
-  clears them at the next contact with the worker (at once with one running). A search embeds its
-  query once (`embedQuery`), the worker fuses BM25F's list with the cosine one (`fuseRankings`);
-  without a query vector - off, no vectors, a failed or slow call - BM25F's alone, as before. The
-  query's tokens are charged to the run as phase `search` (`toolRunContextOf(options).addUsage`);
-  the building's tokens are shown in Settings (no run to charge; Gemini reports none - estimated).
-  Settings (`MemorySection.tsx`' `SemanticSearch`): what is sent where, the estimate (tokens ≈
-  characters / 4, the provider's dated price), the progress; without a provider that embeds, the
-  switch is disabled and says why. Not in a backup (derived: the README says so), "Delete
+  the page), 20 requests and 30,000 tokens a minute - the queries counted too (one over the bound
+  answers by words, never waits) - 8,000 vectors, a 429 waits 60 s three times at most (the wait
+  is the service's - `quotaUntil` - so a change during it never leaves the work `waiting`: it
+  restarts and waits the rest), a query 10 s. Tokens are ESTIMATED by `knowledge/tokens.ts` (the
+  core's `estimateTokens`, by kind of character, errs high: Cyrillic / CJK 2-4x English - never
+  characters / 4); the worker keeps each chunk's (`VectorStatus.tokens` / `pendingTokens`). One
+  tab embeds at a time: the loop runs under the Web Lock `EMBED_LOCK` (`exclusive`, injectable),
+  so the per-minute bounds hold across tabs (a hand-over may double one minute, once). The loop
+  (`embedLoop`): `fresh()` (no change waiting) before anything is SENT, `going()` after - a batch
+  paid for is kept whatever changed meanwhile (`putVectors` drops only chunks whose text changed);
+  `done` only when the worker reports nothing pending (a batch that came back empty because
+  another tab made it is drawn again); a loop that ends because its embedder was replaced (a newer
+  credential, another model) starts again with the new one. Stop / Resume / Try again in Settings
+  (`progress.ts`' controls; a stop lasts until Resume or the next start of the page): stopped or
+  failed, NO query is sent either; off, another model or Stop aborts a query in flight and its
+  answer is not used. Vectors (`vectors.ts`: unit length, `textHash`, `VectorIndex`, the cut - 60
+  candidates within 0.8 of the best AND over the model's absolute floor, `semanticFloor` in
+  `limits.ts`, each provider's value justified there: a query that means nothing in the index
+  finds nothing) in the index's database (`db.ts` version 2: `vectors` by `doc`, the model in
+  `meta`): another model clears them all, a replaced or removed chunk drops its own in the same
+  transaction (`keptVectors`). Off deletes them in every case: through the worker when the index
+  runs, and from the page directly (`drop.ts`' `dropKnowledgeVectors`: the reserved name, NO
+  version, never makes the database, closes on `versionchange` - the one place outside the worker
+  that opens it, pinned by `tests/knowledge.test.ts`), so a tab whose index never started deletes
+  them too; a vector is written only while the model stored is still the one it was made for,
+  checked in the write's own transaction (`putVectors(model, …)`), and `pending` hands nothing out
+  once another tab turned it off or changed it. The upgrade from version 1: blocked by a tab of
+  the older app, it waits `blockedWaitMs` (that app closes on `versionchange`, so it is short),
+  then fails as `Blocked`; the service keeps its worker, asks again after `waitMs` or at the next
+  search, and the tools say that another tab of an older app holds the index (reload or close it).
+  A search embeds its query once (`embedQuery`), the worker fuses BM25F's list with the cosine one
+  (`fuseRankings`) and marks a hit found by meaning ALONE (`match: 'meaning'` - the tools pass it
+  on, their descriptions say it is approximate and that `score` only orders); without a query
+  vector - off, not known, stopped, failed, no vectors, over the bound, a failed or slow call -
+  BM25F's alone, as before. The query's tokens are charged to the run as phase `search`
+  (`toolRunContextOf(options).addUsage`); the building's tokens are shown in Settings (no run to
+  charge; Gemini reports none - estimated). Settings (`MemorySection.tsx`' `SemanticSearch`): the
+  suggestion (off) or the saved provider and model (on), what is sent where, the estimate (the
+  estimated tokens, the provider's dated price), the progress, the switch to confirm, why it turned
+  itself off; without a provider that embeds, the switch is disabled and says why. Not in a backup (derived: the README says so), "Delete
   everything" deletes them with the index. Guards: `tests/semantic.test.ts` (+ mutation checks),
-  `e2e/semantic-search.spec.ts` (a scripted Gemini embedding model - a toy embedding of concepts -
+  `e2e/semantic-search.spec.ts` (scripted Gemini and OpenAI embedding models - a toy embedding of
+  concepts -; the chat moved to another provider sends nothing to it, the key removed turns it
+  off, an explicit switch asks and re-embeds, off deletes from a tab whose index never started;
   `SEMANTIC_RENDERS=<dir>` writes the Settings renders).
 - **What the app is, and its terms.** `ui/Onboarding.tsx`'s `LegalLinks`: one line (`legal.note`:
   free, open source, as is, no warranty) and two links - the site's `/terms/` (`TERMS_URL`) and

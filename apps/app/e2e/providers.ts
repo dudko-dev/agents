@@ -489,6 +489,47 @@ export const mockOpenAIAudio = async (
   return { transcriptions, speeches, raw }
 }
 
+/**
+ * OpenAI's embeddings (`POST /v1/embeddings`), scripted with the same toy embedding of concepts
+ * as Gemini's. Register it AFTER `mockChatApi` for the same host: Playwright tries the last route
+ * first, and this one passes every other path on. Every request is recorded (texts, model, key).
+ */
+export const mockOpenAIEmbeddings = async (page: Page) => {
+  const embeddings: EmbeddingCall[] = []
+  await page.route('https://api.openai.com/v1/embeddings', async (route: Route) => {
+    const req = route.request()
+    if (req.method() === 'OPTIONS')
+      return route.fulfill({
+        status: 204,
+        headers: { ...CORS, 'access-control-allow-headers': '*' },
+      })
+    const body = (req.postDataJSON() ?? {}) as {
+      model?: string
+      input?: string | string[]
+      dimensions?: number
+    }
+    const texts = Array.isArray(body.input) ? body.input : [body.input ?? '']
+    embeddings.push({
+      host: new URL(req.url()).host,
+      model: body.model ?? '',
+      texts,
+      dimensions: body.dimensions,
+      taskType: undefined,
+      key: (req.headers().authorization ?? '').replace(/^Bearer /, ''),
+    })
+    const tokens = texts.join(' ').length
+    return route.fulfill(
+      json({
+        object: 'list',
+        model: body.model,
+        data: texts.map((t, index) => ({ object: 'embedding', index, embedding: toyEmbedding(t) })),
+        usage: { prompt_tokens: tokens, total_tokens: tokens },
+      }),
+    )
+  })
+  return { embeddings }
+}
+
 /** A request as text: its method and URL, every header, the body. */
 export const rawOf = (req: ReturnType<Route['request']>): string =>
   [

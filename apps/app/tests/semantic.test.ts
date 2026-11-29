@@ -696,11 +696,13 @@ describe('the service: what the review found', () => {
     const pending = s.searchFiles('plumber invoice')
     for (let i = 0; i < 50 && !seen; i++) await new Promise((r) => setImmediate(r))
     assert.ok(seen, 'the query was sent')
+    const charged = s.spent.length
     s.service.setSemantic(undefined)
     assert.equal(seen.aborted, true, 'aborted by off')
     release()
-    // Words alone: nothing of "plumber invoice" is in any file's words.
+    // Words alone: nothing of "plumber invoice" is in any file's words - and its answer not used.
     assert.deepEqual((await pending).hits, [])
+    assert.equal(s.spent.length, charged, 'an aborted query is not used (nor charged)')
   })
 
   test('the queries count against the minute: over it, a search answers by words and sends nothing', async () => {
@@ -820,29 +822,38 @@ describe('the service: what the review found', () => {
   test('two tabs: "done" only when nothing waits - not when one batch was all made by the other', async () => {
     const files: Record<string, string> = {}
     for (let i = 0; i < 120; i++) files[`/s${i}.md`] = `Short note ${i}.`
+    // B's work waits for the lock while A builds; B's worker is on the model already, empty.
+    let open: () => void = () => {}
+    const gate = new Promise<void>((resolve) => (open = resolve))
     const a = await setup(files)
-    const b = await setup({}, undefined, { store: a.worker.store, ws: a.ws })
-    // Both tabs' indexes are built (B's engine holds no vector yet).
+    const b = await setup({}, undefined, {
+      store: a.worker.store,
+      ws: a.ws,
+      exclusive: async (_signal, work) => {
+        await gate
+        return work()
+      },
+    })
     a.service.setEnabled(true)
     b.service.setEnabled(true)
     await a.service.idle()
     await b.service.idle()
+    const recB = recording()
+    b.service.setSemantic(recB.embedder)
+    await new Promise((r) => setTimeout(r, 5))
     const recA = recording()
     a.service.setSemantic(recA.embedder)
     await a.settled()
     assert.equal(a.worker.store.vectorsById.size, a.worker.store.chunksById.size)
-    // B starts after A made them all: it takes them from the database, sends nothing, and says
-    // "Ready" only once it holds them all.
-    const recB = recording()
-    const states: string[] = []
-    b.service.setSemantic(recB.embedder)
+    // B goes on after A made them all: it takes them from the database, sends nothing, and says
+    // "Ready" only once it holds them all - never after one batch drawn came back empty.
+    open()
     await b.settled()
-    for (const p of b.progress) states.push(`${p.state}:${p.embedded}/${p.chunks}`)
     assert.equal(recB.calls.length, 0)
     assert.equal(b.service.semanticState, 'done')
     const done = b.progress.filter((p) => p.state === 'done')
     assert.ok(done.length > 0)
-    for (const p of done) assert.equal(p.embedded, p.chunks, states.join(' '))
+    for (const p of done) assert.equal(p.embedded, p.chunks, `${p.embedded}/${p.chunks}`)
   })
 
   test('one tab at a time: the work runs under the lock', async () => {
@@ -917,6 +928,8 @@ describe('the service: what the review found', () => {
       found.hits.map((h) => h.path),
       ['/garden.md'],
     )
+    // The same worker was asked again - none started beside it.
+    assert.equal(s.service.started, 1)
     s.service.stop()
   })
 })

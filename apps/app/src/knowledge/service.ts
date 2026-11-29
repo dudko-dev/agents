@@ -346,12 +346,9 @@ export class KnowledgeService {
     })
   }
 
-  /** The worker, started and its index read (false: it could not be). */
-  private open(): Promise<boolean> {
-    if (this.opened) return this.opened
-    if (this.frozen() || !this.enabled || this.gone) return Promise.resolve(false)
+  private startWorker(): WorkerClient {
     this.started++
-    const client = new WorkerClient(this.options.worker(), () => {
+    const client: WorkerClient = new WorkerClient(this.options.worker(), () => {
       // The worker ended by itself: its database was deleted or upgraded elsewhere, or it failed.
       // Not started again on this page (a new worker would make the deleted database again) -
       // until the switch is turned on again.
@@ -362,6 +359,15 @@ export class KnowledgeService {
       this.gone = true
     })
     this.client = client
+    return client
+  }
+
+  /** The worker, started and its index read (false: it could not be). */
+  private open(): Promise<boolean> {
+    if (this.opened) return this.opened
+    if (this.frozen() || !this.enabled || this.gone) return Promise.resolve(false)
+    // The worker of an open that was blocked is asked again - never a second one beside it.
+    const client = this.client && !this.client.closed ? this.client : this.startWorker()
     const opened = client.call({ op: 'open' }).then(async (r) => {
       if (r.op === 'error' && r.error === BLOCKED) {
         // Another tab of an older app holds the database: the worker stays, the open is asked
