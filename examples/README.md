@@ -70,11 +70,6 @@ one Worker, with no Temporal and no Postgres.
 Pick [the swarm on Google Cloud](swarm-gcp/README.md) when your project is already there and you
 want the platform to keep the state and drive the work, with no cluster of your own.
 
-- **It has never run on Google Cloud.** It was built and tested on the Firestore emulator and on a
-  stand-in for Cloud Tasks that the example brings; no Terraform `plan` was ever made, and its
-  costs and performance were not measured. Its README lists
-  [what that leaves unproven](swarm-gcp/README.md#what-was-only-tested-on-emulators-and-fakes):
-  read it before a first `terraform apply`.
 - **What you run**: a gateway service and a worker service from one image on Cloud Run
   ([`examples/swarm-gcp`](swarm-gcp)), or the same two handlers as Firebase Functions. Firestore,
   Cloud Tasks and Cloud Scheduler are the platform's.
@@ -93,17 +88,18 @@ want the platform to keep the state and drive the work, with no cluster of your 
   and a single model or tool call longer than that can never finish. An agent is made per attempt,
   so MCP servers are connected to (a stdio one started) at every attempt.
 
+**Status:** a reference implementation, tested end to end locally and in CI on every change that
+touches it - against the Firestore emulator and a stand-in for Cloud Tasks. It has not yet run on a
+live Google Cloud project:
+[what that leaves unproven](swarm-gcp/README.md#what-was-only-tested-on-emulators-and-fakes) is
+the checklist before a first `terraform apply`.
+
 ### AWS
 
 Pick [the swarm on AWS](swarm-aws/README.md) when your account is already there and you want the
 platform to keep the state and drive the work: DynamoDB and SQS, with the compute on Lambda or on
 ECS Fargate.
 
-- **It has never run on AWS.** It was built and tested on DynamoDB Local and on a stand-in for
-  SQS that the example brings; no Terraform `plan` was ever made, and its costs and performance
-  were not measured. Its README lists
-  [what that leaves unproven](swarm-aws/README.md#what-was-only-tested-on-stand-ins): read it
-  before a first `terraform apply`.
 - **What you run**: three Lambda functions ([`examples/swarm-aws`](swarm-aws)) - a gateway behind
   a streaming Function URL, and a worker for each of the two queues - or, from the same code, a
   gateway and a worker service on ECS Fargate. DynamoDB, SQS and EventBridge are the platform's.
@@ -122,6 +118,11 @@ ECS Fargate.
   the next attempt, from the journal. An agent is made per attempt, so MCP servers are connected
   to at every attempt. An open event stream on Lambda is one invocation, billed while it is open:
   see [Lambda or containers](swarm-aws/README.md#lambda-or-containers).
+
+**Status:** a reference implementation, tested end to end locally and in CI on every change that
+touches it - against DynamoDB Local and a stand-in for SQS. It has not yet run on a live AWS
+account: [what that leaves unproven](swarm-aws/README.md#what-was-only-tested-on-stand-ins) is the
+checklist before a first `terraform apply`.
 
 None of the four is deployed by this repository: each README's deploying section is the owner's
 commands.
