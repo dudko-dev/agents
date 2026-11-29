@@ -12,7 +12,7 @@ import type { StoredVector } from './vectors.ts'
 
 /**
  * The index on disk: the reserved database `STORAGE.knowledge`, opened in the index's Web Worker
- * only. Four stores - `meta` (the format and the tokenizer; the model of the vectors), `docs` (what
+ * (and by the page only to clear the vectors when "Search by meaning" is turned off: `drop.ts`). Four stores - `meta` (the format and the tokenizer; the model of the vectors), `docs` (what
  * each document is), `chunks` (each piece's text and words, by document), `vectors` (each chunk's
  * vector for "Search by meaning", by document: one model at a time, with the hash of the text it
  * was made of - version 2). It can be built again from the files and the chats (the vectors from
