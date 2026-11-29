@@ -21,6 +21,17 @@ import type { ICursor, IEventFeed, IStreamRow, ISubscription, WaitResult } from 
 import type { IPaths } from './firestore.ts'
 import { eventsAfter } from './store.ts'
 
+// The timers of a feed (the process's own unless a test gives its own).
+export interface ITimers {
+  set: (fire: () => void, ms: number) => unknown
+  clear: (handle: unknown) => void
+}
+
+const REAL_TIMERS: ITimers = {
+  set: (fire, ms) => setTimeout(fire, ms),
+  clear: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
+}
+
 interface IWaiter {
   pending: boolean
   wake?: (result: WaitResult) => void
@@ -32,7 +43,7 @@ interface IChannel {
   // The listener's first snapshot came: from then on only a new event notifies.
   live: boolean
   stop?: () => void
-  retry?: ReturnType<typeof setTimeout>
+  retry?: unknown
   failures: number
 }
 
@@ -69,7 +80,9 @@ export const createFirestoreFeed = (o: {
   log?: (message: string, fields?: Record<string, unknown>) => void
   // The longest wait between two tries of a failed listener.
   maxBackoffMs?: number
+  timers?: ITimers
 }): IFirestoreFeed => {
+  const timers = o.timers ?? REAL_TIMERS
   const channels = new Map<string, IChannel>()
   const maxBackoff = o.maxBackoffMs ?? 15_000
   let open = 0
@@ -105,7 +118,7 @@ export const createFirestoreFeed = (o: {
         })
         // Its readers read the log themselves until it is back.
         notify(ch)
-        ch.retry = setTimeout(
+        ch.retry = timers.set(
           () => {
             ch.retry = undefined
             listen(stream, ch)
@@ -120,7 +133,7 @@ export const createFirestoreFeed = (o: {
     if (ch.waiters.size) return
     ch.stop?.()
     ch.stop = undefined
-    if (ch.retry) clearTimeout(ch.retry)
+    if (ch.retry !== undefined) timers.clear(ch.retry)
     channels.delete(stream)
   }
 
@@ -150,15 +163,15 @@ export const createFirestoreFeed = (o: {
           // the listener failed.
           const early = !channel.live
           const done = (result: WaitResult): void => {
-            clearTimeout(timer)
+            timers.clear(timer)
             signal?.removeEventListener('abort', onAbort)
             w.wake = undefined
             resolve(result)
           }
           const onAbort = (): void => done('closed')
           const timer = early
-            ? setTimeout(() => done('notified'), Math.min(2000, 100 * 2 ** channel.failures))
-            : setTimeout(() => done('timeout'), ms)
+            ? timers.set(() => done('notified'), Math.min(2000, 100 * 2 ** channel.failures))
+            : timers.set(() => done('timeout'), ms)
           signal?.addEventListener('abort', onAbort, { once: true })
           w.wake = done
         }),

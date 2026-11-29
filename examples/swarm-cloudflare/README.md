@@ -90,7 +90,7 @@ read and the subscription to close by hand. An unauthenticated request never rea
 | `TURN_REFUSED` (non-retryable) | `NonRetryableError` (a refusal, refused credentials, a misconfiguration) | `src/workflows.ts` |
 | `endTurn` / `writeMarkers` activities | written by the object in the transition's own transaction | `src/session.ts` |
 | the session's timer (`condition(ready, idleTimeoutMs)`) | the object's alarm (with the outbox's retries and the watchdog) | `src/host.ts` |
-| the activity heartbeat = the lease | `runLease` on the object: a TTL by the object's clock (`LEASE_TTL_MS`), renewed every TTL/3; a newer attempt **revokes** the holder (its next renew says lost) and takes the run once the holder's lease has run out | [`src/store.ts`](src/store.ts) `leaseAcquire` |
+| the activity heartbeat = the lease | `runLease` on the object: a TTL by the object's clock (`LEASE_TTL_MS`) from its last **write**, renewed every TTL/3; a newer attempt **revokes** the holder (its next renew says lost) and takes the run once the holder's lease has run out. Every answer of the object that says held is a write of the lease - an event batch's too - so a renew may stand on a batch's answer for a third of the TTL and a healthy holder writes its lease at least every 2·TTL/3; a renew the object did not answer (the stub's error is `retryable` or `overloaded`) stands on the last write it confirmed while the next renew still comes inside that write's TTL - one lost RPC does not cost a healthy run its attempt | [`src/store.ts`](src/store.ts) `leaseAcquire`; `src/steps.ts` `createLeaseRenewer` |
 | a user's stop = activity cancellation | the answer of the lease's renew (and of every event batch): `stop` → the step aborts the run, which records `cancelled` | `src/steps.ts` |
 | `revokedReason` (heartbeat timeout, shutdown, ...) | the revoke above; the watchdog for an instance that errored or went silent | `src/host.ts` |
 | `swarm_runs` (snapshots, `fence`, `supersedeRun`) | the object's `runs` table, the same fences: checkpoint `>=`, resume `>`, nothing below the fence, supersede only without a plan | `src/store.ts` |
@@ -149,8 +149,10 @@ The semantics are [examples/swarm's](../swarm/README.md#parking-a-persons-answer
 how they run here:
 
 - **A turn** - `TurnWorkflow` `turn-<session>-<turn>`, steps `phase 0`, `phase 1`, ... (one per
-  park and resume). A stop while a step runs reaches it at its next lease renew or event batch (at
-  most TTL/3, 5 s by default); a stop while it is parked ends the turn at once (its items closed,
+  park and resume). A stop while a step runs reaches it with its next event batch or the next
+  lease renew that asks the object (within 2·TTL/3, 10 s by default: a renew may stand on a batch
+  answered just before the stop, and the one after it asks); a stop while it is parked ends the
+  turn at once (its items closed,
   its instance told to end). A stop between attempts (a retry's backoff) is read by the next
   attempt before it runs anything.
 - **Parking** - the step reports `parked`; the object records the items (what the gateway checks an
@@ -296,7 +298,7 @@ fails the request with the variable's name in the log (`/readyz` answers `miscon
 
 | Variable | Default | |
 | --- | --- | --- |
-| `LEASE_TTL_MS` | `15000` | The run lease's TTL (renewed every third of it; a stop reaches a step within that third); what `TURN_HEARTBEAT_TIMEOUT_MS` is to the Temporal swarm. The watchdog looks every four TTLs and nudges a step silent for three |
+| `LEASE_TTL_MS` | `15000` | The run lease's TTL (renewed every third of it, written at least every two thirds while the holder is healthy; a stop reaches a step that streams nothing within two thirds of it); what `TURN_HEARTBEAT_TIMEOUT_MS` is to the Temporal swarm. The watchdog looks every four TTLs and nudges a step silent for three |
 | `EVENT_MAX_BYTES` | `262144` | One stored event's cap (at most 1 MiB) |
 | `EVENT_FLUSH_MS` | `500` | How long a step buffers its run's events before one RPC (a subrequest) sends them; each batch renews the run's lease too, so a streaming run makes no renews of its own |
 | `SESSION_RETENTION_DAYS` | `30` | An ended session's storage is deleted this long after it ended; `0` keeps it |
@@ -416,8 +418,11 @@ pnpm nx run swarm-cloudflare:test:e2e      # wrangler dev, a few minutes
   the supersede, the lease, the events, the parked items, the blobs); the session's object (`SessionHost`)
   with the Workflow instances played by the test (every transition, the children, a child's wait,
   stop, the idle timer, the outbox, the watchdog); the steps with the real core against the
-  scripted model (a phase, a lost result, parking, a stop, a refusal, and both fences against an
-  attempt the engine gave up on); the Worker's gateway and backend and the object's streams; the
+  scripted model (a phase, a lost result, parking, a stop, a refusal, both fences against an
+  attempt the engine gave up on, and a renew the object did not answer); the lease as a step keeps
+  it (`tests/lease.test.ts`: every batch answer that says held is a write, a renew the object did
+  not answer stands only while the lease's last write holds, never turns "not held" into "held");
+  the Worker's gateway and backend and the object's streams; the
   configuration, the ids, the limiter; what keeps a session from getting stuck
   (`tests/durability.test.ts`: an event never dropped, a start given up failing its turn, the alarm
   set with the transaction, a crash between the commit and the drain, the watchdog's own deadline
@@ -426,7 +431,10 @@ pnpm nx run swarm-cloudflare:test:e2e      # wrangler dev, a few minutes
   themselves with `cloudflare:*` stubbed and a small engine playing the runtime
   (`tests/workflows.test.ts`: a `PipelineWorkflow` killed in the middle of its graph replays the
   same steps in the same order, makes none of them again and starts each visit once; a `settled`
-  wait that timed out is taken again); the log filter (`tests/redact.test.ts`). Why `node --test` and not `@cloudflare/vitest-pool-workers`:
+  wait that timed out is taken again); the log filter (`tests/redact.test.ts`). The tests that run the
+  real core move their own time (`tests/helpers/time.ts`: the core's lease timers, the object's
+  clock, a step's clock and its wait for a lease) and hold a slow model at a gate: nothing in them
+  waits on, or races, the clock. Why `node --test` and not `@cloudflare/vitest-pool-workers`:
   the code is written so that everything but the thin `cloudflare:*` classes runs in Node, so the
   state transitions and the guards are tested fast and without workerd (and mutation-checked in
   seconds), with the repository's one test runner; the platform glue - the bindings, the events

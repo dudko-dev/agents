@@ -124,6 +124,12 @@ export interface IStepDeps {
   pickRoute?: typeof pickPipelineRoute
   // A unique owner per attempt (the lease's holder).
   owner?: () => string
+  // The step's clock - what the lease's writes are timed by (a renew that got no answer stands
+  // on the last one only while it holds) - and its wait while it waits for a lease another attempt
+  // holds. Default Date.now and a timer; tests move their own time (nothing else of a step reads a
+  // clock).
+  clock?: () => number
+  sleep?: (ms: number) => Promise<void>
 }
 
 // A failure that will fail again (a limit, refused credentials, a misconfiguration): the Workflow
@@ -242,13 +248,19 @@ export const requestsOf = (
 export const coreAnswersOf = (answers: Record<string, IAnswer>): Record<string, ParkAnswer> =>
   Object.fromEntries(Object.entries(answers).map(([id, a]) => [id, a.value as ParkAnswer]))
 
+const errorMessage = (err: unknown): string => (err instanceof Error ? err.message : String(err))
+
 // --- the events ---------------------------------------------------------------------------------
 
 export interface IEventWriter {
   push: (event: AgentEvent) => void
   flush: () => Promise<void>
-  // What the last batch said of the lease, if it renewed it less than `withinMs` ago.
+  // What the last batch said of the lease, if it renewed it less than `withinMs` ago (every batch
+  // answer that says held is a WRITE of the lease: host.ts `appendEvents`).
   renewedWithin: (withinMs: number) => boolean | undefined
+  // The last renew of the lease a batch made (or its refusal), and when it was SENT (this step's
+  // clock): the write is no older than that.
+  lastRenew: () => { held: boolean; at: number } | undefined
 }
 
 // In batches (one RPC per flush, at most `maxBatch` events): a model streams its answer as many
@@ -323,6 +335,100 @@ export const createEventWriter = (
     flush,
     renewedWithin: (withinMs) =>
       renewed && now() - renewed.at < withinMs ? renewed.held : undefined,
+    lastRenew: () => renewed,
+  }
+}
+
+// --- the lease's renew ---------------------------------------------------------------------------
+
+// What a Durable Object stub throws for a call that got no answer (Cloudflare's documented error
+// properties): `retryable` - the connection was lost, the object was reset or moved; `overloaded` -
+// the object is too busy to take the call. Neither says anything of who holds the lease.
+export const isStoreBusy = (err: unknown): boolean => {
+  const e = err as { retryable?: unknown; overloaded?: unknown } | null
+  return e?.retryable === true || e?.overloaded === true
+}
+
+// How long an event batch's answer may stand for the core's renew. Every batch answer that says
+// held is a WRITE of the lease (host.ts `appendEvents` renews it in the object, unconditionally -
+// tests/lease.test.ts pins that), so a renew that stands on one is at most a third of the TTL
+// behind a write, and the next renew writes: a healthy holder writes its lease at least every
+// 2 * TTL / 3. (examples/swarm-gcp's batches could answer WITHOUT writing; there the window is a
+// sixth.)
+export const LEASE_SKIP_SHARE = 3
+export const leaseSkipMs = (ttlMs: number): number => Math.floor(ttlMs / LEASE_SKIP_SHARE)
+
+export interface ILeaseRenewer {
+  // What the core's `runLease.renew` is answered.
+  renew: (runId: string) => Promise<boolean>
+  // A write of the lease the object answered elsewhere (the take): whether it held, and when it
+  // was SENT (the step's clock).
+  confirmed: (held: boolean, at: number) => void
+}
+
+// The core renews the lease every TTL / 3 and takes a renew that answers false, throws, or does
+// not answer before the lease would run out as a LOST lease (it aborts the run at once). The lease
+// runs out one TTL after its last WRITE (store.ts `leaseRenew`: `until`, by the object's clock), and
+// a newer attempt takes the run only then. What is answered here keeps those two in step
+// (examples/swarm-gcp's `createLeaseRenewer`, the same rule):
+//   - an event batch that renewed the lease less than TTL / 3 ago stands for a renew (one call
+//     fewer while a run streams; a stop came with the batch's answer too);
+//   - a renew the object did not answer (`isStoreBusy`) says nothing about who holds the lease:
+//     the last confirmed answer stands, but only while the core's next renew still comes inside
+//     the TTL of the last write the object confirmed - after that the error goes to the core,
+//     which gives the run up before a newer attempt may take it; a lease the object said was NOT
+//     held is never made held by an error;
+//   - any other failure goes to the core as it is (a lost lease).
+export const createLeaseRenewer = (o: {
+  port: Pick<ISessionPort, 'heartbeat'>
+  // The step's event writer (its batches renew the lease too).
+  writer: () => Pick<IEventWriter, 'renewedWithin' | 'lastRenew'> | undefined
+  // The run this step holds, once it holds one.
+  bound: () => string | undefined
+  scope: StopScope
+  owner: string
+  ttlMs: number
+  clock: () => number
+  onStop: () => void
+  log: NonNullable<IStepDeps['log']>
+  fields?: Record<string, unknown>
+}): ILeaseRenewer => {
+  const { port, ttlMs, clock, log } = o
+  // The last write of the lease the object ANSWERED on this path (the take, the core's renews):
+  // whether it held, and when it was SENT - the write is no older than that.
+  let confirmed: { held: boolean; at: number } | undefined
+  return {
+    confirmed: (held, at) => {
+      confirmed = { held, at }
+    },
+    renew: async (runId) => {
+      const writer = runId === o.bound() ? o.writer() : undefined
+      const recent = writer?.renewedWithin(leaseSkipMs(ttlMs))
+      if (recent !== undefined) return recent
+      const sent = clock()
+      try {
+        const { held, stop } = await port.heartbeat(o.scope, runId, o.owner, ttlMs)
+        confirmed = { held, at: sent }
+        if (stop) o.onStop()
+        return held
+      } catch (err) {
+        // The object would not answer: one bad second must not abort a healthy run, spend an
+        // attempt and run its in-flight tool call again. The last write known - this path's, or
+        // an event batch's - stands while the next renew (a third of the TTL on) still comes
+        // inside its TTL.
+        const batch = writer?.lastRenew()
+        const last = batch && (!confirmed || batch.at > confirmed.at) ? batch : confirmed
+        if (isStoreBusy(err) && last?.held && clock() - last.at < ttlMs - Math.floor(ttlMs / 3)) {
+          log('warn', 'a lease renew got no answer from the object: the last one stands', {
+            ...o.fields,
+            runId,
+            error: errorMessage(err),
+          })
+          return true
+        }
+        throw err
+      }
+    },
   }
 }
 
@@ -346,8 +452,6 @@ export interface IRunOne {
   // The tool names of the session's subagents and pipelines (a child's items are all a client's).
   callNames?: { subagents: ReadonlySet<string>; pipelines: ReadonlySet<string> }
 }
-
-const errorMessage = (err: unknown): string => (err instanceof Error ? err.message : String(err))
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
 
@@ -414,7 +518,21 @@ export const runOne = async (deps: IStepDeps, o: IRunOne): Promise<TurnResult> =
   }
   const owner = deps.owner?.() ?? `step-${crypto.randomUUID()}`
   const ttlMs = deps.runtime.leaseTtlMs
+  const clock = deps.clock ?? Date.now
+  const wait = deps.sleep ?? sleep
   let bound: string | undefined
+  const renewer = createLeaseRenewer({
+    port,
+    writer: () => writer,
+    bound: () => bound,
+    scope: o.scope,
+    owner,
+    ttlMs,
+    clock,
+    onStop,
+    log,
+    fields: { stream, turn },
+  })
   const lease: IRunLease = {
     ttlMs,
     owner,
@@ -424,13 +542,15 @@ export const runOne = async (deps: IStepDeps, o: IRunOne): Promise<TurnResult> =
       }
       // Held by an older attempt: it is revoked now, and lets go at its next renew - or, if it is
       // gone, its lease runs out. Wait for that (up to twice the TTL), then take it.
-      const deadline = Date.now() + 2 * ttlMs
+      const deadline = clock() + 2 * ttlMs
+      let sent = clock()
       while (!(await port.leaseAcquire(runId, owner, ttlMs))) {
-        if (Date.now() > deadline) {
+        if (clock() > deadline) {
           log('warn', 'the run is held by another attempt', { stream, turn, runId })
           return false
         }
-        await sleep(Math.max(100, Math.floor(ttlMs / 4)))
+        await wait(Math.max(100, Math.floor(ttlMs / 4)))
+        sent = clock()
       }
       if (intent.kind === 'resume') {
         if ((await port.fenceRun(runId)) === undefined) {
@@ -450,17 +570,10 @@ export const runOne = async (deps: IStepDeps, o: IRunOne): Promise<TurnResult> =
         return false
       }
       bound = runId
+      renewer.confirmed(true, sent)
       return true
     },
-    renew: async (runId) => {
-      // An event batch renewed it a moment ago (a run streams): that answer stands - one call
-      // fewer per renew while events flow (a stop came with the batch's answer too).
-      const recent = runId === bound ? writer.renewedWithin(Math.floor(ttlMs / 3)) : undefined
-      if (recent !== undefined) return recent
-      const { held, stop: stopping } = await port.heartbeat(o.scope, runId, owner, ttlMs)
-      if (stopping) onStop()
-      return held
-    },
+    renew: renewer.renew,
     release: (runId) => port.leaseRelease(runId, owner),
   }
   const write = async (s: IRunSnapshot, mode: 'checkpoint' | 'resume'): Promise<void> => {
@@ -498,6 +611,7 @@ export const runOne = async (deps: IStepDeps, o: IRunOne): Promise<TurnResult> =
     onError: (err, dropped) =>
       log('warn', 'events dropped', { stream, turn, dropped, error: errorMessage(err) }),
     lease: () => (bound ? { runId: bound, owner, ttlMs } : undefined),
+    now: clock,
   })
   let last: { attempt?: number } = {}
   const onEvent = (event: AgentEvent): void => {

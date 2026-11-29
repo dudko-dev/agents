@@ -2,8 +2,12 @@
 // every one of them is refused - before its body is read, before anything touches Firestore -
 // unless the request is a task's; and what it answers decides what Cloud Tasks does next (done,
 // try again, later). With the real core against the scripted model, on the emulator.
+//
+// Every test runs on a clock it moves itself (helpers/time.ts), and the attempt's deadline timer
+// is one the test fires: nothing here waits for, or races, real time. A slow model is a call the
+// test holds at a gate.
 import assert from 'node:assert/strict'
-import { after, before, test } from 'node:test'
+import { after, before, test, type TestContext } from 'node:test'
 import { silentLogger, type ILogger } from 'swarm-shared'
 import { agentSetupFromEnv } from '../src/agent-config.ts'
 import { runtimeConfig } from '../src/config.ts'
@@ -31,11 +35,22 @@ import {
   type IScriptedReply,
 } from '../../../packages/agent/tests/helpers/openai-server.ts'
 import { closeStores, message, OPTIONS, SKIP, testSwarm, type ITestSwarm } from './helpers/store.ts'
+import { startGate, until, virtualTime, type IGate, type IVirtualTime } from './helpers/time.ts'
 
-const it = (name: string, fn: () => Promise<void>) => test(name, { skip: SKIP }, fn)
+const it = (name: string, fn: (tc: TestContext) => Promise<void>) => test(name, { skip: SKIP }, fn)
 
 const SECRET = 'a-local-secret-0123456789'
+const TTL = 1000
+const THIRD = Math.floor(TTL / 3)
 let llm: ILocalOpenAI
+// In front of the model: a call is "slow" for as long as the test holds it (helpers/time.ts).
+let gate: IGate
+
+interface ICase extends ITestSwarm {
+  time: IVirtualTime
+  // The deadline timers the workers of this test set (never fired by a clock).
+  timers: { fire: () => void; ms: number; cleared: boolean }[]
+}
 let override: ((req: IChatRequest) => IScriptedReply | undefined) | undefined
 
 const stageOf = (req: IChatRequest): string => {
@@ -64,40 +79,52 @@ before(async () => {
     if (stage === 'synthesizer') return { text: `final: ${userOf(req).slice(0, 20)}` }
     return { text: `results: ${toolResults(req).join(' | ')}` }
   })
+  gate = await startGate(llm.baseURL)
 })
 
 after(async () => {
+  await gate?.close()
   await llm?.close()
   await closeStores()
 })
 
-const stepsOf = (t: ITestSwarm, env: Record<string, string> = {}): IStepDeps => {
+const stepsOf = (t: ICase, env: Record<string, string> = {}): IStepDeps => {
   const vars = {
     AGENT_PROVIDER_TYPE: 'openai-compatible',
-    AGENT_BASE_URL: llm.baseURL,
+    AGENT_BASE_URL: gate.baseURL,
     AGENT_API_KEY: 'not-a-real-key',
     AGENT_MODEL: 'scripted',
     AGENT_LOG_LEVEL: 'none',
     AGENT_COMPACTION: 'off',
     AGENT_LLM_MAX_RETRIES: '0',
-    LEASE_TTL_MS: '1000',
+    LEASE_TTL_MS: String(TTL),
     EVENT_FLUSH_MS: '10',
     ...env,
   }
   return {
-    port: (sessionId) => t.swarm.port(sessionId),
+    port: (sessionId) => t.time.tracked(t.swarm.port(sessionId)),
     setup: agentSetupFromEnv(vars),
     runtime: runtimeConfig(vars),
+    clock: () => t.time.clock.now,
+    sleep: t.time.sleep,
   }
 }
 
-const workerOf = (t: ITestSwarm, over: Partial<IWorkerDeps> = {}) => {
+const workerOf = (t: ICase, over: Partial<IWorkerDeps> = {}) => {
   const steps = stepsOf(t)
   return createWorkerHandler({
     swarm: t.swarm,
     verify: createTaskVerifier({ mode: 'local-secret', secret: SECRET }),
     steps: () => steps,
     log: silentLogger,
+    now: () => t.time.clock.now,
+    setTimer: (fire, ms) => {
+      const timer = { fire, ms, cleared: false }
+      t.timers.push(timer)
+      return () => {
+        timer.cleared = true
+      }
+    },
     ...over,
   })
 }
@@ -119,10 +146,24 @@ const post = (
     }),
   )
 
-const session = async (o: Partial<typeof OPTIONS> = {}, text = 'hello'): Promise<ITestSwarm> => {
-  const t = testSwarm({ leaseTtlMs: 1000, realClock: true })
+const times = new WeakMap<TestContext, IVirtualTime>()
+
+// One clock per test, however many sessions it makes.
+const timeOf = (tc: TestContext): IVirtualTime => {
+  const time = times.get(tc) ?? virtualTime(tc, Math.floor(TTL / 12))
+  times.set(tc, time)
+  return time
+}
+
+const session = async (
+  tc: TestContext,
+  o: Partial<typeof OPTIONS> = {},
+  text = 'hello',
+): Promise<ICase> => {
+  const time = timeOf(tc)
+  const t = testSwarm({ leaseTtlMs: TTL, time })
   await t.swarm.create('s1', { ...OPTIONS, ...o }, 0, message(text))
-  return t
+  return { ...t, time, timers: [] }
 }
 
 const phaseDoc = async (t: ITestSwarm, scope = 'turn:1', k = 0): Promise<IPhaseDoc | undefined> =>
@@ -306,8 +347,9 @@ test('/healthz and /readyz: no auth, nothing touched; a wrong configuration answ
   assert.deepEqual(touched, [])
 })
 
-it('what a task may name: ids only - and a child only of its own session; nothing is written for a refusal', async () => {
-  const t = testSwarm()
+it('what a task may name: ids only - and a child only of its own session; nothing is written for a refusal', async (tc) => {
+  const time = timeOf(tc)
+  const t: ICase = { ...testSwarm({ time }), time, timers: [] }
   const worker = workerOf(t)
   const bad: [string, unknown][] = [
     ['/tasks/turn', { sessionId: 's1/../s2', turn: 1, k: 0 }],
@@ -354,8 +396,8 @@ it('what a task may name: ids only - and a child only of its own session; nothin
   assert.equal((await t.db.listCollections()).length, 0)
 })
 
-it('a turn task: the attempt runs and answers 2xx; delivered again, it is done already and nothing runs', async () => {
-  const t = await session()
+it('a turn task: the attempt runs and answers 2xx; delivered again, it is done already and nothing runs', async (tc) => {
+  const t = await session(tc)
   const worker = workerOf(t)
   const res = await post(worker, '/tasks/turn', { sessionId: 's1', turn: 1, k: 0 })
   assert.equal(res.status, 200)
@@ -377,8 +419,8 @@ it('a turn task: the attempt runs and answers 2xx; delivered again, it is done a
   assert.deepEqual(await sweep.json(), { drained: 0, timers: 0, purged: 0 })
 })
 
-it('an attempt that fails answers 500 (Cloud Tasks tries again) until the attempts ran out: then the turn FAILS and the task is done', async () => {
-  const t = await session({ maxTurnAttempts: 3 })
+it('an attempt that fails answers 500 (Cloud Tasks tries again) until the attempts ran out: then the turn FAILS and the task is done', async (tc) => {
+  const t = await session(tc, { maxTurnAttempts: 3 })
   const worker = workerOf(t)
   // A plan of two steps whose second step's call fails (past the core's own retries): the run
   // fails, the attempt throws.
@@ -424,8 +466,8 @@ it('an attempt that fails answers 500 (Cloud Tasks tries again) until the attemp
   }
 })
 
-it("attempts beyond the session's own count are refused whatever the queue does: the phase fails", async () => {
-  const t = await session({ maxTurnAttempts: 2 })
+it("attempts beyond the session's own count are refused whatever the queue does: the phase fails", async (tc) => {
+  const t = await session(tc, { maxTurnAttempts: 2 })
   const worker = workerOf(t)
   // Two attempts began and died without a word (their workers were killed).
   await t.swarm.core.beginAttempt('s1', 'turn:1', 0)
@@ -438,8 +480,8 @@ it("attempts beyond the session's own count are refused whatever the queue does:
 })
 
 // The review's M3: the run finished, and the word of it was lost with the last attempt.
-it('the last attempt finished its run but could not report it: the phase is COMPLETED from the record, not failed', async () => {
-  const t = await session({ maxTurnAttempts: 1 })
+it('the last attempt finished its run but could not report it: the phase is COMPLETED from the record, not failed', async (tc) => {
+  const t = await session(tc, { maxTurnAttempts: 1 })
   // The attempt's report to the session fails once (Firestore blinked at the worst moment).
   let lose = true
   const steps = stepsOf(t)
@@ -468,8 +510,8 @@ it('the last attempt finished its run but could not report it: the phase is COMP
   assert.match(String(record?.text), /^final:/)
 })
 
-it('a delivery after the attempts ran out reports a run that is complete on record instead of failing it', async () => {
-  const t = await session({ maxTurnAttempts: 1 })
+it('a delivery after the attempts ran out reports a run that is complete on record instead of failing it', async (tc) => {
+  const t = await session(tc, { maxTurnAttempts: 1 })
   const steps = stepsOf(t)
   // The one attempt: it ran the turn to its end and died before the session heard of it.
   await t.swarm.core.beginAttempt('s1', 'turn:1', 0)
@@ -499,8 +541,8 @@ it('a delivery after the attempts ran out reports a run that is complete on reco
   assert.equal(llm.requests.length, calls, 'nothing ran: it is read from the record')
 })
 
-it('the record cannot be read when the attempts ran out: the task is retried, the phase is not failed blind', async () => {
-  const t = await session({ maxTurnAttempts: 1 })
+it('the record cannot be read when the attempts ran out: the task is retried, the phase is not failed blind', async (tc) => {
+  const t = await session(tc, { maxTurnAttempts: 1 })
   await t.swarm.core.beginAttempt('s1', 'turn:1', 0)
   const steps = stepsOf(t)
   let down = true
@@ -525,65 +567,58 @@ it('the record cannot be read when the attempts ran out: the task is retried, th
 })
 
 // The review's H1 at the worker: a second delivery of a task whose attempt is alive.
-it('a second delivery of a running attempt answers 503 busy, uncounted; the attempt goes on and reports', async () => {
-  const t = await session()
+it('a second delivery of a running attempt answers 503 busy, uncounted; the attempt goes on and reports', async (tc) => {
+  const t = await session(tc)
   const worker = workerOf(t)
-  let slow = true
-  override = (req) => {
-    if (stageOf(req) === 'synthesizer' && slow) {
-      slow = false
-      return { text: 'final: slow', delayMs: 2500 }
-    }
-    return undefined
-  }
+  // The first attempt's synthesizer call is held: the attempt is alive, and renews its lease.
+  const slow = gate.hold((req) => stageOf(req) === 'synthesizer')
   try {
     const first = post(worker, '/tasks/turn', { sessionId: 's1', turn: 1, k: 0 })
-    for (let i = 0; i < 300 && slow; i++) await new Promise((r) => setTimeout(r, 10))
+    await slow.arrived
     const calls = llm.requests.length
+    // The duplicate watches the lease (for longer than a TTL, on the test's clock) while the
+    // holder renews it all along.
     const dup = await post(worker, '/tasks/turn', { sessionId: 's1', turn: 1, k: 0 })
     assert.deepEqual([dup.status, await dup.json()], [503, { status: 'busy' }])
     assert.ok(dup.headers.get('retry-after'))
+    assert.equal(slow.released, false, 'told busy while the attempt was still at work')
     assert.equal((await phaseDoc(t))?.attempts, 1, 'the duplicate is not an attempt')
     assert.equal(llm.requests.length, calls, 'it ran nothing')
+    slow.release()
     const res = await first
     assert.deepEqual([res.status, await res.json()], [200, { status: 'completed' }])
-    assert.equal((await turn(t))?.text, 'final: slow')
+    assert.match(String((await turn(t))?.text), /^final:/)
     assert.equal((await latestRunOfTurn(t.paths, 's1', 1))?.snapshot?.attempt, 1)
   } finally {
-    override = undefined
+    slow.release()
   }
 })
 
 // The count of attempts includes the ones under way. A delivery that finds it over the limit must
 // not fail a phase whose attempt is alive, nor one whose other attempts have not ended.
-it('out of attempts by the count, but an attempt that is alive holds the run: 503 busy, the phase is not failed', async () => {
-  const t = await session({ maxTurnAttempts: 1 })
+it('out of attempts by the count, but an attempt that is alive holds the run: 503 busy, the phase is not failed', async (tc) => {
+  const t = await session(tc, { maxTurnAttempts: 1 })
   const worker = workerOf(t)
-  let slow = true
-  override = (req) => {
-    if (stageOf(req) === 'synthesizer' && slow) {
-      slow = false
-      return { text: 'final: slow', delayMs: 2000 }
-    }
-    return undefined
-  }
+  const slow = gate.hold((req) => stageOf(req) === 'synthesizer')
   try {
     const first = post(worker, '/tasks/turn', { sessionId: 's1', turn: 1, k: 0 })
-    for (let i = 0; i < 300 && slow; i++) await new Promise((r) => setTimeout(r, 10))
+    await slow.arrived
     // The duplicate is attempt 2 of 1.
     const dup = await post(worker, '/tasks/turn', { sessionId: 's1', turn: 1, k: 0 })
     assert.deepEqual([dup.status, await dup.json()], [503, { status: 'busy' }])
+    assert.equal(slow.released, false, 'while the attempt was still at work')
     assert.equal((await phaseDoc(t))?.attempts, 1)
+    slow.release()
     const res = await first
     assert.deepEqual([res.status, await res.json()], [200, { status: 'completed' }])
     assert.equal((await turn(t))?.status, 'completed')
   } finally {
-    override = undefined
+    slow.release()
   }
 })
 
-it('attempts that are under way are not attempts that failed: a delivery over the count still runs', async () => {
-  const t = await session({ maxTurnAttempts: 1 })
+it('attempts that are under way are not attempts that failed: a delivery over the count still runs', async (tc) => {
+  const t = await session(tc, { maxTurnAttempts: 1 })
   const worker = workerOf(t)
   // The first task is gone; its redrive began an attempt that hangs (it waits for the store)
   // while a worker holds its request; the watchdog enqueued the phase once more.
@@ -596,7 +631,7 @@ it('attempts that are under way are not attempts that failed: a delivery over th
   const res = await post(worker, '/tasks/turn', { sessionId: 's1', turn: 1, k: 0, r: 2 })
   assert.deepEqual([res.status, await res.json()], [200, { status: 'completed' }])
   // The same, with that other attempt over (its task answered or dropped): out of attempts.
-  const u = await session({ maxTurnAttempts: 1 })
+  const u = await session(tc, { maxTurnAttempts: 1 })
   u.queue.states.set('turn-s1-1-0', 'absent')
   await u.swarm.core.redrive('s1', { turn: 1, k: 0 })
   await u.swarm.core.beginAttempt('s1', 'turn:1', 0, 1)
@@ -607,8 +642,8 @@ it('attempts that are under way are not attempts that failed: a delivery over th
   assert.deepEqual([over.status, await over.json()], [200, { status: 'failed' }])
 })
 
-it('the attempt that fails while another is under way is not the last one: retried, not failed', async () => {
-  const t = await session({ maxTurnAttempts: 2 })
+it('the attempt that fails while another is under way is not the last one: retried, not failed', async (tc) => {
+  const t = await session(tc, { maxTurnAttempts: 2 })
   const worker = workerOf(t)
   t.queue.states.set('turn-s1-1-0', 'absent')
   await t.swarm.core.redrive('s1', { turn: 1, k: 0 })
@@ -650,8 +685,8 @@ it('the attempt that fails while another is under way is not the last one: retri
 
 // A document locked by a transaction a dead process left open (Firestore keeps such a lock for up
 // to a minute), Firestore unavailable: the attempt could not take its run. Nothing ran.
-it('the store would not let the attempt take its run: 503 busy, not counted, nothing ran', async () => {
-  const t = await session({ maxTurnAttempts: 1 })
+it('the store would not let the attempt take its run: 503 busy, not counted, nothing ran', async (tc) => {
+  const t = await session(tc, { maxTurnAttempts: 1 })
   const steps = stepsOf(t)
   let locked = true
   const calls = llm.requests.length
@@ -683,7 +718,7 @@ it('the store would not let the attempt take its run: 503 busy, not counted, not
   const res = await post(worker, '/tasks/turn', { sessionId: 's1', turn: 1, k: 0 })
   assert.deepEqual([res.status, await res.json()], [200, { status: 'completed' }])
   // Any other failure of the store's (a bug, a refusal) is a failed attempt as before.
-  const u = await session({ maxTurnAttempts: 2 })
+  const u = await session(tc, { maxTurnAttempts: 2 })
   const stepsU = stepsOf(u)
   const broken = workerOf(u, {
     steps: () => ({
@@ -701,8 +736,8 @@ it('the store would not let the attempt take its run: 503 busy, not counted, not
   assert.equal((await u.paths.phase('s1', 'turn:1', 0).get()).data()?.attempts, 1)
 })
 
-it("a task the watchdog replaced is answered and dropped: the redrive is the phase's task", async () => {
-  const t = await session()
+it("a task the watchdog replaced is answered and dropped: the redrive is the phase's task", async (tc) => {
+  const t = await session(tc)
   const worker = workerOf(t)
   assert.equal(await t.swarm.core.redrive('s1', { turn: 1, k: 0 }), true)
   const calls = llm.requests.length
@@ -765,9 +800,9 @@ test("what is a platform error: Google's shapes, names and texts anywhere in the
   assert.doesNotMatch(new PlatformError('a journal append', iamDenied()).message, GOOGLE_TEXT)
 })
 
-it('an attempt that Firestore failed (an IAM denial) fails its turn with a fixed sentence: no Google text in the state or the stream', async () => {
+it('an attempt that Firestore failed (an IAM denial) fails its turn with a fixed sentence: no Google text in the state or the stream', async (tc) => {
   for (const where of ['appendJournal', 'started'] as const) {
-    const t = await session({ maxTurnAttempts: 1 })
+    const t = await session(tc, { maxTurnAttempts: 1 })
     const steps = stepsOf(t)
     const logged: string[] = []
     const worker = workerOf(t, {
@@ -810,8 +845,8 @@ it('an attempt that Firestore failed (an IAM denial) fails its turn with a fixed
   }
 })
 
-it('a refusal (the provider refuses the key; a configuration that cannot be read) fails the turn at once: no retry', async () => {
-  const t = await session()
+it('a refusal (the provider refuses the key; a configuration that cannot be read) fails the turn at once: no retry', async (tc) => {
+  const t = await session(tc)
   const worker = workerOf(t)
   override = (req) => (stageOf(req) === 'executor' ? { status: 401, text: 'bad key' } : undefined)
   try {
@@ -822,7 +857,7 @@ it('a refusal (the provider refuses the key; a configuration that cannot be read
   } finally {
     override = undefined
   }
-  const u = await session()
+  const u = await session(tc)
   const broken = workerOf(u, {
     steps: () => {
       throw new ConfigError('AGENT_MODEL is required')
@@ -833,22 +868,32 @@ it('a refusal (the provider refuses the key; a configuration that cannot be read
   assert.match(String((await turn(u))?.error), /AGENT_MODEL is required/)
 })
 
-it('an attempt over its time gives the run up and answers 500: the next delivery resumes it', async () => {
-  const t = await session({ turnTimeoutMs: 1000 })
+// "At its deadline, not at the slow answer": the synthesizer's answer is held at the gate; the
+// attempt's deadline timer (TURN_TIMEOUT_MS) is fired by the test, and the attempt gives the run up
+// at its next renew - the model never answered.
+it('an attempt over its time gives the run up and answers 500: the next delivery resumes it', async (tc) => {
+  const t = await session(tc, { turnTimeoutMs: 1000 })
   const worker = workerOf(t)
-  let slow = true
-  override = (req) => {
-    if (stageOf(req) === 'synthesizer' && slow) {
-      slow = false
-      return { text: 'late', delayMs: 4000 }
-    }
-    return undefined
-  }
+  const slow = gate.hold((req) => stageOf(req) === 'synthesizer')
   try {
-    const t0 = Date.now()
-    const res = await post(worker, '/tasks/turn', { sessionId: 's1', turn: 1, k: 0 })
+    let answered = false
+    const running = post(worker, '/tasks/turn', { sessionId: 's1', turn: 1, k: 0 }).finally(() => {
+      answered = true
+    })
+    await slow.arrived
+    // Its deadline timer is the session's TURN_TIMEOUT_MS: it fires.
+    assert.deepEqual(
+      t.timers.map((x) => x.ms),
+      [1000],
+    )
+    t.timers[0]!.fire()
+    // The attempt gives the run up at its next renew.
+    await t.time.advance(THIRD + 100)
+    await until('the attempt answered', () => answered)
+    const res = await running
     assert.equal(res.status, 500)
-    assert.ok(Date.now() - t0 < 3500, 'at its deadline, not at the slow answer')
+    assert.equal(slow.released, false, 'at its deadline, not when the model answered')
+    assert.equal(t.timers[0]!.cleared, true)
     assert.equal((await phaseDoc(t))?.attempts, 1, 'a timeout is an attempt')
     const run = (await latestRunOfTurn(t.paths, 's1', 1))!
     assert.equal((await t.paths.lease('s1', run.runId).get()).exists, false)
@@ -858,58 +903,78 @@ it('an attempt over its time gives the run up and answers 500: the next delivery
     assert.equal(llm.requests.slice(calls).filter((r) => stageOf(r) === 'planner').length, 0)
     assert.equal((await latestRunOfTurn(t.paths, 's1', 1))!.snapshot?.attempt, 2)
   } finally {
-    override = undefined
+    slow.release()
   }
 })
 
-it('a worker told to stop: its attempt gives the run up and answers 503 - not counted; new tasks are refused', async () => {
-  const t = await session()
+// "At its next renew": the executor's answer is held at the gate; the attempt gives the run up
+// when the time is moved on to its next renew - the model never answered. "At once" for the next
+// worker is what it DID: its first try took the lease, and it never slept.
+it('a worker told to stop: its attempt gives the run up and answers 503 - not counted; new tasks are refused', async (tc) => {
+  const t = await session(tc)
   const shutdown = new AbortController()
   const worker = workerOf(t, { shutdown: shutdown.signal })
-  let slow = true
-  override = (req) => {
-    if (stageOf(req) === 'executor' && slow) {
-      slow = false
-      return { text: 'slow', delayMs: 4000 }
-    }
-    return undefined
-  }
+  const slow = gate.hold((req) => stageOf(req) === 'executor')
   try {
-    const running = post(worker, '/tasks/turn', { sessionId: 's1', turn: 1, k: 0 })
-    for (let i = 0; i < 200 && !(await latestRunOfTurn(t.paths, 's1', 1))?.snapshot?.plan; i++) {
-      await new Promise((r) => setTimeout(r, 20))
-    }
+    let answered = false
+    const running = post(worker, '/tasks/turn', { sessionId: 's1', turn: 1, k: 0 }).finally(() => {
+      answered = true
+    })
+    await slow.arrived
+    await until('the plan is on record', async () =>
+      Boolean((await latestRunOfTurn(t.paths, 's1', 1))?.snapshot?.plan),
+    )
     assert.equal(worker.running(), 1)
-    const t0 = Date.now()
     shutdown.abort()
+    // At its next renew.
+    await t.time.advance(THIRD + 100)
+    await until('the attempt answered', () => answered)
     const res = await running
     assert.equal(res.status, 503)
     assert.equal(res.headers.get('retry-after'), '1')
-    assert.ok(Date.now() - t0 < 2500, 'at its next renew')
+    assert.equal(slow.released, false, 'given up while the model had not answered')
     await worker.idle()
     assert.equal((await phaseDoc(t))?.attempts, 0, 'not counted against the turn')
     assert.equal((await turn(t))?.status, undefined, 'the turn is not over')
     const refused = await post(worker, '/tasks/turn', { sessionId: 's1', turn: 1, k: 0 })
     assert.equal(refused.status, 503)
     // Another worker takes the task: at once (the lease was let go), from the journal.
-    const other = workerOf(t)
-    const t1 = Date.now()
+    const tries: boolean[] = []
+    const steps = stepsOf(t)
+    const other = workerOf(t, {
+      steps: () => ({
+        ...steps,
+        port: (sessionId) => {
+          const port = steps.port(sessionId)
+          return {
+            ...port,
+            leaseAcquire: async (...args: Parameters<typeof port.leaseAcquire>) => {
+              const got = await port.leaseAcquire(...args)
+              tries.push(got)
+              return got
+            },
+          }
+        },
+      }),
+    })
+    const waited = t.time.elapsed()
     const done = await post(other, '/tasks/turn', { sessionId: 's1', turn: 1, k: 0 })
     assert.deepEqual([done.status, await done.json()], [200, { status: 'completed' }])
-    assert.ok(Date.now() - t1 < 1500, `${Date.now() - t1} ms`)
+    assert.deepEqual(tries, [true], 'no wait for the lease: taken at the first try')
+    assert.equal(t.time.elapsed(), waited, 'no wait for the lease: it never slept')
   } finally {
-    override = undefined
+    slow.release()
   }
 })
 
-it('a worker that is full answers 429: Cloud Tasks delivers the task again later, nothing is counted', async () => {
-  const t = await session()
+it('a worker that is full answers 429: Cloud Tasks delivers the task again later, nothing is counted', async (tc) => {
+  const t = await session(tc)
   const worker = workerOf(t, { maxConcurrentTurns: 1 })
-  override = (req) => (stageOf(req) === 'executor' ? { text: 'slow', delayMs: 800 } : undefined)
+  const slow = gate.hold((req) => stageOf(req) === 'executor')
   try {
     const first = post(worker, '/tasks/turn', { sessionId: 's1', turn: 1, k: 0 })
-    for (let i = 0; i < 100 && worker.running() === 0; i++)
-      await new Promise((r) => setTimeout(r, 5))
+    await slow.arrived
+    assert.equal(worker.running(), 1)
     const second = await post(worker, '/tasks/child', {
       sessionId: 's1',
       workflowId: 'subagent-s1-run-1-a',
@@ -917,9 +982,10 @@ it('a worker that is full answers 429: Cloud Tasks delivers the task again later
     })
     assert.equal(second.status, 429)
     assert.equal(second.headers.get('retry-after'), '5')
+    slow.release()
     assert.equal((await first).status, 200)
     assert.equal((await phaseDoc(t))?.attempts, 1)
   } finally {
-    override = undefined
+    slow.release()
   }
 })

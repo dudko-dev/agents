@@ -22,6 +22,10 @@
 //   - `duplicate(id)` delivers a task a second time on demand (the service delivers at least
 //     once: a test decides when "twice" happens).
 //
+// Its clock and its timers (a task's schedule time, a retry's backoff, a dispatch deadline) are
+// the process's own unless a test gives its own (`now`, `timers`): then "at its time" and "after
+// its backoff" are steps the test takes, and each delivery says what backoff followed it.
+//
 // What only the real service shows, and this does not try to: its rate limiting (the token
 // bucket of `maxDispatchesPerSecond`, and the slow-down a 429 / 503 from the target starts), how
 // long a name stays taken (about an hour; nine days on a legacy queue), task and queue size
@@ -50,6 +54,20 @@ export interface IDelivery {
   body: string
   status: number | 'error' | 'deadline'
   at: number
+  // The backoff the next try of the task was scheduled after, from `at`; none when this one ended
+  // the task (a 2xx, its last attempt).
+  backoffMs?: number
+}
+
+// The fake's timers (the shape of src/feed.ts' ITimers).
+export interface IFakeTimers {
+  set: (fire: () => void, ms: number) => unknown
+  clear: (handle: unknown) => void
+}
+
+const REAL_TIMERS: IFakeTimers = {
+  set: (fire, ms) => setTimeout(fire, ms).unref(),
+  clear: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
 }
 
 interface IFakeTask {
@@ -66,7 +84,7 @@ interface IFakeTask {
   responseCount: number
   // The last attempt, as Cloud Tasks reports it.
   last?: { dispatchAt: number; responseAt?: number }
-  timer?: ReturnType<typeof setTimeout>
+  timer?: unknown
   running?: AbortController
 }
 
@@ -94,6 +112,9 @@ export interface ITasksFake {
   // Resolves when no task is running, waiting for a retry, or due within `soonMs` (a timer
   // scheduled for later does not count).
   idle: (timeoutMs?: number, soonMs?: number) => Promise<void>
+  // Resolves when every dispatch under way now has ended (answered, cut or broken) and what it
+  // decided (the next try, the end of the task) is made.
+  flushed: () => Promise<void>
   close: () => Promise<void>
 }
 
@@ -118,6 +139,7 @@ export const startTasksFake = async (
     location?: string
     queues?: Record<string, IFakeQueueConfig>
     now?: () => number
+    timers?: IFakeTimers
   } = {},
 ): Promise<ITasksFake> => {
   const project = o.project ?? 'demo-swarm-gcp'
@@ -135,6 +157,7 @@ export const startTasksFake = async (
     ]),
   )
   const now = o.now ?? Date.now
+  const timers = o.timers ?? REAL_TIMERS
   const tasks = new Map<string, IFakeTask>()
   // Every name ever used (a name is not free again here).
   const used = new Set<string>()
@@ -183,8 +206,8 @@ export const startTasksFake = async (
   const inFlight = new Set<Promise<void>>()
   const schedule = (t: IFakeTask): void => {
     if (closed) return
-    if (t.timer) clearTimeout(t.timer)
-    t.timer = setTimeout(
+    if (t.timer !== undefined) timers.clear(t.timer)
+    t.timer = timers.set(
       () => {
         const p = dispatch(t)
         inFlight.add(p)
@@ -192,7 +215,6 @@ export const startTasksFake = async (
       },
       Math.max(0, t.scheduleAt - now()),
     )
-    t.timer.unref()
   }
 
   const dispatch = async (t: IFakeTask): Promise<void> => {
@@ -222,7 +244,7 @@ export const startTasksFake = async (
         : {}),
     }
     let status: IDelivery['status'] = 'error'
-    const deadline = setTimeout(() => {
+    const deadline = timers.set(() => {
       status = 'deadline'
       ac.abort()
     }, t.deadlineMs)
@@ -239,14 +261,14 @@ export const startTasksFake = async (
     } catch {
       // The connection broke (the worker died), or the deadline cut it.
     } finally {
-      clearTimeout(deadline)
+      timers.clear(deadline)
       t.running = undefined
       // An attempt that got no answer ends too (the deadline, a broken connection): Cloud Tasks
       // records it, with the status it made up for it.
       if (t.last) t.last.responseAt = now()
       running.set(t.queue, (running.get(t.queue) ?? 1) - 1)
     }
-    deliveries.push({
+    const delivery: IDelivery = {
       queue: t.queue,
       name: t.id,
       url: t.url,
@@ -255,7 +277,8 @@ export const startTasksFake = async (
       body: t.body.toString('utf8'),
       status,
       at: now(),
-    })
+    }
+    deliveries.push(delivery)
     if (typeof status === 'number' && status >= 200 && status < 300) {
       tasks.delete(t.name)
     } else if (t.dispatchCount >= q.maxAttempts) {
@@ -265,7 +288,8 @@ export const startTasksFake = async (
         q.maxBackoffMs,
         q.minBackoffMs * 2 ** Math.min(attempt, q.maxDoublings),
       )
-      t.scheduleAt = now() + backoff
+      delivery.backoffMs = backoff
+      t.scheduleAt = delivery.at + backoff
       schedule(t)
     }
     settle()
@@ -427,7 +451,7 @@ export const startTasksFake = async (
     drop: (id) => {
       for (const [name, t] of tasks) {
         if (t.id === id) {
-          if (t.timer) clearTimeout(t.timer)
+          if (t.timer !== undefined) timers.clear(t.timer)
           t.running?.abort()
           tasks.delete(name)
           return true
@@ -474,11 +498,14 @@ export const startTasksFake = async (
         const poll = setInterval(check, 20)
         idleWaiters.push(check)
       }),
+    flushed: async () => {
+      await Promise.allSettled([...inFlight])
+    },
     close: async () => {
       closed = true
       idleWaiters = []
       for (const t of tasks.values()) {
-        if (t.timer) clearTimeout(t.timer)
+        if (t.timer !== undefined) timers.clear(t.timer)
         t.running?.abort()
       }
       await Promise.allSettled([...inFlight])

@@ -42,6 +42,7 @@
           "default",
           "^production",
           "{workspaceRoot}/packages/agent/tests/helpers/openai-server.ts",
+          "{workspaceRoot}/packages/agent/tests/helpers/lease-time.ts",
           "{workspaceRoot}/packages/test-servers/src/**/*"
         ]
       },
@@ -49,7 +50,8 @@
         "inputs": [
           "default",
           "^production",
-          "{workspaceRoot}/packages/agent/tests/helpers/openai-server.ts"
+          "{workspaceRoot}/packages/agent/tests/helpers/openai-server.ts",
+          "{workspaceRoot}/packages/agent/tests/helpers/lease-time.ts"
         ]
       },
       "test:e2e": {
