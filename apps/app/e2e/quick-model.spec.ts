@@ -181,3 +181,36 @@ test('the menu by keyboard, and on a phone: reachable, inside the screen, rows t
       .click({ position: { x: 5, y: 5 } })
   }
 })
+
+test("on a phone the header keeps the app's name and the model chip says the model, not a few letters of it", async ({
+  page,
+}) => {
+  await mockGemini(page, reply)
+  await start(page)
+  // A run, so the header shows the conversation's total too.
+  await send(page, 'hello there')
+  await expect(answer(page)).toContainText('Answered')
+  const cut = (selector: string) =>
+    page
+      .locator(selector)
+      .first()
+      .evaluate((el) => el.scrollWidth > el.clientWidth + 1)
+  for (const width of [430, 390, 375, 360, 320]) {
+    await page.setViewportSize({ width, height: 640 })
+    await expect(page.locator('.awr-chat__title')).toBeVisible()
+    expect(await cut('.awr-chat__title'), `${width}px: the name is cut`).toBe(false)
+    // Auto: the chip names the provider while it fits, and says "Auto" when it does not - never
+    // "G…"; the full label stays its tooltip.
+    const label = page.locator('.awr-popwrap--model .awr-tchip__label')
+    expect(await cut('.awr-popwrap--model .awr-tchip__label'), `${width}px: the chip is cut`).toBe(
+      false,
+    )
+    // While the full label fits it is shown (a wide composer); on a phone, whatever else the
+    // toolbar holds, the chip is never cut - the short label takes over when the full one would be.
+    if (width >= 430) await expect(label, `${width}px`).toHaveText('Google AI · Auto')
+    else await expect(label, `${width}px`).toHaveText(/^(Google AI · Auto|Auto)$/)
+    if (width === 320) await expect(label, `${width}px`).toHaveText('Auto')
+    await expect(chip(page)).toHaveAttribute('title', /Google AI · Auto/)
+    expect(await sidewaysScroll(page), `${width}px`).toBe(0)
+  }
+})
