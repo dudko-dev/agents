@@ -51,7 +51,10 @@
     The browser sibling uses the same names.
   - `call-options.ts` also owns the per-call output caps (`stageOutputCap`): `limits.perCall` wins (0 = no
     cap), otherwise a share of the context window between a floor and a ceiling (`OUTPUT_CAP_SHARES`), and
-    none for a stage that thinks (reasoning counts against the cap on OpenAI / Gemini). A call the cap cut
+    none for a stage that thinks (reasoning counts against the cap on OpenAI / Gemini) - by the config's
+    `thinking`, or seen to: `observeReasoning` marks a stage whose call reported reasoning tokens (models
+    that reason by default), and a plan / replanner decision / route call the DEFAULT cap cut off while
+    reasoning is repeated once without it (`withReasoningRoom`; the browser sibling's names). A call the cap cut
     off is reported (`outputCapNotice`, `withCapHint`). Never add a fixed default number: it is wrong at one
     end of the range of windows.
   - `compaction.ts` also owns the estimate (`estimateTokens`: script-aware, errs high) and the fixed-prompt
@@ -100,6 +103,18 @@
   - `control.ts` (`createRunControl`: send a message into a running loop, stop one
     subagent). The runner drains it at round / step / final boundaries; messages are
     recorded in `IRunState.userUpdates` and in run snapshots.
+  - `ask-user.ts` + `ask-user-shared.ts` (`config.askUser`): the `ask_user` tool - the MODEL asks
+    the person one closed question with 2-6 options through the host's `onQuestion`. Off without a
+    handler (no tool, no prompt note: the golden fixtures pass untouched). `ask-user-shared.ts`
+    (pure, no imports: bounds, text cleaning, the answer check, the per-run cap, the timeout, the
+    two events, the texts the model reads) is the SAME file as the browser sibling's
+    `src/tools/ask-user-shared.ts`, byte for byte - change both (`tests/ask-user-shared.test.ts`
+    compares them and tests every guard). The answered event never carries the person's own words.
+    A helper asks only through its caller's channel (one count for the tree); a worker or remote
+    subagent cannot ask. Under `persistence.journal`, `{ park: true }` parks the turn on a `kind:
+    'tool'` item (id = the question's) and the resume's answer is checked by the tool
+    (`IJournalToolHooks.answer`). The REPL's numbered question is `cli/ask.ts` (`AGENT_ASK_USER`).
+    A consent-like boundary: every guard has a test (`tests/ask-user*.test.ts`) and a mutation check.
   - Scale-out HOOKS (README, "Running on many workers"): small optional hooks, the host brings the
     broker / store - NO broker code, no runtime dependency here. Without them nothing changes: no
     timer, the models not even wrapped, the golden fixtures untouched (`tests/model-tiers.test.ts`

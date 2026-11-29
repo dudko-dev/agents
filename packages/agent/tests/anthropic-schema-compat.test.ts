@@ -4,6 +4,7 @@ import { zodSchema } from '@ai-sdk/provider-utils'
 import type { z } from 'zod'
 import { PlanSchema, TieredPlanSchema } from '../src/planner.ts'
 import { DecisionSchema, TieredDecisionSchema } from '../src/replanner.ts'
+import { ASK_USER_INPUT_SCHEMA } from '../src/ask-user-shared.ts'
 
 // Anthropic's native structured output (output_config.format.schema) rejects
 // `maxItems` on array types. This test guards against re-introducing it.
@@ -26,6 +27,14 @@ const cases: ReadonlyArray<readonly [string, z.ZodType]> = [
   ['TieredPlanSchema', TieredPlanSchema],
   ['TieredDecisionSchema (replanner)', TieredDecisionSchema],
 ]
+
+// The ask_user tool's input (config.askUser) is a JSON schema of its own: the same rule, and its
+// bounds are checked in execute instead.
+test('ask_user input schema: produces no forbidden Anthropic-incompatible JSON Schema keywords', () => {
+  const hits: string[] = []
+  collect(ASK_USER_INPUT_SCHEMA, '$', hits)
+  assert.deepEqual(hits, [], `ask_user's schema contains forbidden keys: ${hits.join(', ')}`)
+})
 
 for (const [name, schema] of cases) {
   test(`${name}: produces no forbidden Anthropic-incompatible JSON Schema keywords`, () => {

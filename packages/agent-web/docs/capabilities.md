@@ -109,6 +109,14 @@ and `stageOutputCap(config, stage, window)` says where one came from.
   the cap, so a default sized for the answer alone could leave a thinking model no room to write
   it. With `thinking` (or `stageThinking.<phase>`) on, that phase is sent without
   `maxOutputTokens` unless you set `perCall` for it yourself.
+- **A model that thinks without being asked to is noticed.** Gemini 2.5+, GPT-5 and others
+  reason by default, with no `thinking` in the config - so the config alone cannot say that a
+  phase thinks. The usage of every call does: once a call of a phase reports reasoning tokens,
+  that phase has no default cap for this agent any more (`stageReasons(config, stage)`). And a
+  planner, replanner, answering or route call that the default cap **cut off while the model
+  reasoned** is made once more, without the cap (a `retry` event says why; what the cut attempt
+  cost is counted). An executor step is not repeated - its tools may have run - but its next
+  step is uncapped. A cap you set yourself is yours: it stays, and the call is not repeated.
 - **A call the cap cuts off says so.** The executor and the synthesizer log a warning through
   `config.logger` (`[executor] the model's output was cut off at 1200 tokens, the default cap for
   this stage (a share of the 128000-token window); raise limits.perCall.executor, or set it to 0
@@ -624,6 +632,100 @@ Stopping the run (`signal`, `control.stopSubagent`) still ends a wait at once;
 token and tool-call budgets are not affected. There is no run-level time limit
 in the config; a limit you put on the run's `signal` yourself
 (`AbortSignal.timeout()`) is a stop like any other and is not paused.
+
+## Asking the user: a question with choices
+
+Off by default, the agent never asks: it picks the most reasonable reading and says what it
+assumed ([Autonomy](#autonomy)). With `askUser`, the **model** may ask the person ONE closed
+question instead of guessing - when the task leaves a choice only the person can make - and the
+person answers with a button:
+
+```ts
+const agent = await createAgent({
+  model,
+  tools,
+  askUser: {
+    // the host decides, never the model; `signal` aborts when the agent stops waiting
+    onQuestion: async (req, { signal }) => {
+      // req.question, req.options ({ label, description? }[]), req.multiple, req.allowOther,
+      // req.step, req.subagent - all the MODEL's text, cleaned: render it as plain text
+      const picked = await showButtons(req, { signal })
+      return picked ? { choice: [picked] } : { declined: true } // or { other: 'own words' }
+    },
+    timeoutMs: 300_000, // the default: 5 minutes; 0 or Infinity = until the run is stopped
+    maxPerRun: 3, // the default: an agent must not nag
+  },
+})
+```
+
+The model calls the built-in **`ask_user`** tool with
+`{ question, options: [{ label, description? }], multiple?, allowOther? }`. Its bounds are
+checked in the tool, not in the schema (Anthropic's structured output refuses `maxItems`): **2 to 6
+options** (`ASK_USER_MIN_OPTIONS` / `ASK_USER_MAX_OPTIONS`), a label of at most **80** characters,
+a description of at most **200**, a question of at most **500**, no two labels alike (letter case
+and spaces aside) - measured after control and bidirectional-override characters are removed and
+a label is put on one line. A bad input is a tool error that says what to fix ("give 2 to 6
+options (got 1)"), not a run failure: nobody is asked and nothing is counted. In the prompted
+tool-mode (tiny local models) the tool is in the catalogue with its parameter hint, like any other.
+
+**The answer.** `onQuestion` returns one of `{ choice: [label, ...] }` (labels exactly as offered;
+one unless `multiple`), `{ other: text }` (only when `allowOther`; cleaned, at most 2000 characters
+reach the model) or `{ declined: true }`. The tool's result tells the model in plain words what was
+chosen - `The user chose: "Draw it (SVG)". Go on with that.` - or that the person declined, did
+not answer in time, or could not be asked, and that it must go on with its best judgment and say
+what it assumed. A handler that throws, or answers anything else (a label that was not offered,
+two of `choice` / `other` / `declined`, several labels without `multiple`), counts as not
+answered (`automatic`, below); `{ park: true }` - the Node package's way to wait outside the run -
+is refused here the same way (`reason: 'cannot-park'`): a run in a page cannot wait for an answer
+outside it.
+
+**Without `onQuestion` there is no tool.** `askUser: true` (or `{}`) without a handler is "on, the
+handler comes later": [`useAgent`](https://www.npmjs.com/package/@dudko.dev/agent-web-react) fills
+it in; the core mounts nothing, and the tool list, the prompts and every model call are exactly
+what they are without `askUser`. With a handler the planner and the executor get one note each
+(`ASKING THE USER:` - the one exception to "never ask the user", run-stable, so the cached prefix
+does not move) and the executor gets the tool. A host tool named `ask_user` is refused at
+`createAgent`. `ask_user` is a built-in: no consent gate and no tool-call budget - it has a cap of
+its own.
+
+**The cap.** `maxPerRun` (default 3, a whole number of at least 1) questions per run, its helpers'
+and subagents' included. Past it the host is not asked and no event is emitted: the model is told
+it has asked the most allowed and must decide itself. A run's checkpoint keeps the count
+(`RunSnapshot.questionsAsked`): a resumed run does not get a fresh allowance.
+
+**Time.** A question waits `timeoutMs` for the answer (default **300 000**, `ASK_USER_TIMEOUT_MS`;
+`0`, `Infinity` or more than 2^31 - 1 = no bound of its own; negative or `NaN` fails
+`createAgent`), then counts as not answered (`action: 'timeout'`). While it waits the step's
+`chatTimeoutMs` - and the `timeoutMs` of every subagent above it - is stopped, as for a
+[tool approval](#tool-consent-and-autopilot), and goes on with the time it had left. Stopping the
+run ends the wait at once (`action: 'stopped'`). `onQuestion`'s `signal` aborts when the question
+ends without your answer (`TimeoutError` for the bound, `AbortError` for a stop, or the error your
+handler threw): take the buttons down then. It is never aborted once you answered.
+
+**Events.** `user.question-asked { id, question, options, multiple, allowOther, step?, subagent? }`
+when `onQuestion` is called, then `user.question-answered { id, action, automatic, choice?,
+reason? }`: `action` is `'choice'` (with the labels in `choice`), `'other'`, `'declined'`,
+`'timeout'` or `'stopped'`; `automatic` when nobody decided - a time limit, a stop, or a
+`'declined'` with `reason: 'handler-error' | 'invalid-answer' | 'cannot-park'`. The answered event
+**never carries the person's own words**: an `other` answer goes to the model as the tool's result
+(so it is in `step.tool-result` and the trace, like any tool result), never into a question event,
+a log line or an error message.
+
+**Subagents.** A helper the model started (`subagents.dynamic`) has `ask_user` when its caller has
+it, and asks through the caller: the same handler, one count for the tree, the request and the
+event marked `subagent: { id, depth }`; its events reach the run as `subagent.event` envelopes, and
+the run's clock stops while it waits. A helper of an agent without `ask_user` has none, whatever
+its config says. A subagent the host defined (`createSubagentTool({ config })`, in-process) has it
+only when its own config sets `askUser`, and then asks through **the run that called it** (that
+run's handler, its count and cap, marked with the subagent's id) - its own `onQuestion`, if any, is
+used only when it runs on its own. A worker subagent never asks (a function cannot cross into a
+worker). A pipeline node is an agent of its own: it asks through its own config's handler, and its
+events carry `nodeId` / `visit`.
+
+**Several tabs.** A question is answered only in the tab that runs the agent, like a tool
+approval: the relay shows the question to the other tabs ([`watchSession`](#several-tabs) relays
+`user.question-asked`, so they can say "waiting for an answer in another tab"), but no message on
+the channel answers it.
 
 ## Large tool catalogues (several MCP servers)
 
@@ -1748,6 +1850,17 @@ A UI should check `agent.capabilities` before accepting a paste or an upload
 Markdown first). Memory stores a text note of the attachments ("[attached:
 screen.png, spec.pdf]"), never their bytes.
 
+**The next message.** A file goes to the model with the message it was attached to, and with
+that message only: the next turn does not send it again (a picture is billed every time it is
+sent, and memory does not hold it). The conversation the model reads still says which turns had
+a file (the `[attached: …]` note survives the clipping of a long message), and a turn that
+carries none after a turn that carried one is told so in words (`NO_ATTACHMENT_NOTE`: nothing
+is attached to THIS message; earlier files are not visible now, only what was said about them;
+ask for the file again rather than describe one you cannot see). Without it a model reads
+"[attached: a.png]" twice in the history and answers a third "and this one?" as if a picture
+came with it. To let a follow-up look at the same picture again, pass it again in
+`run(goal, { images })` - the host has the bytes, the core does not keep them.
+
 ## Virtual file system
 
 ```ts
@@ -2765,9 +2878,25 @@ The default prompts make the agent act on its own:
 - the planner plans tool use for anything the tools can do **or look up** —
   questions that need data are real goals; an empty plan is reserved for pure
   greetings / small talk / questions answerable without tools;
+- an **empty plan is answered by the answering stage** (the synthesizer's model and prompt
+  builder, called with `direct: true`): one streamed call that reads the message, the
+  conversation, the state and what is attached. The planner's `thought` is its private note and
+  is never shown - a planner that only decides is cheap and cannot leak its reasoning as the
+  answer. It costs a second call for a greeting; `synthesize: false` does not switch it off (it
+  is the only answer there is). A custom `prompts.synthesizer` gets `direct`, `history` and
+  `attachments` in its context and must handle them;
+- a planner that returns **nothing readable** (no text, or text cut off) is not an empty plan:
+  the run ends with an `error` of `code: 'no-plan'` that names the cause. An answering call
+  that writes nothing ends it with `code: 'no-answer'`. No stock sentence stands in for an
+  answer;
+- a planner in the **prompted** tool-mode (tiny local models) that returns no steps for a
+  multi-word goal while tools are mounted is asked once more with a nudge - such models answer
+  "done!" without acting. A native-mode planner's empty plan is taken as it is;
 - no stage ever asks the user for confirmation or plans an "ask the user" step;
   ambiguity is resolved by the most reasonable interpretation, stated as an
-  assumption;
+  assumption - unless [`askUser`](#asking-the-user-a-question-with-choices) is on: then the
+  executor may ask ONE closed question with 2-6 options (at most `maxPerRun` per run) when only
+  the person can make the choice;
 - the executor uses `[BLOCKER]` only when a step is truly impossible (a tool is
   missing or denied, credentials or data are unavailable);
 - the replanner prefers routing around a failure over giving up;
@@ -2813,7 +2942,7 @@ neither.
 | `session.busy` | `sessionId, heldBy: 'another-tab' \| 'this-tab'` — [`sessionLock: 'wait'`](#several-tabs): the session is running already (in another tab of the site, or another run of this tab) and this run waits; nothing of it has happened yet. Before `run.start`, unnumbered |
 | `session.acquired` | `sessionId, waitedMs` — the wait is over and the run starts. Unnumbered |
 | `stopped` | — the run was stopped with `stop()` / an `AbortSignal` (or, while it [waited for its session](#several-tabs), the wait was) |
-| `error` | `phase: 'plan' \| 'execute' \| 'replan' \| 'synthesize' \| 'run', error` — only `run` ends the run; an `execute` error is a blocked step, a `replan` error a replanner that could not decide (the run continues) |
+| `error` | `phase: 'plan' \| 'execute' \| 'replan' \| 'synthesize' \| 'run', error, code?` — only `run` ends the run; an `execute` error is a blocked step, a `replan` error a replanner that could not decide (the run continues). `code` names a run failure a host may say in its own words: `'no-plan'` (the planner returned nothing readable - `error` says by what, e.g. the output cap) and `'no-answer'` (the model wrote no answer to a message that needed no tool); both come with no `final` event, and `result.final` is the error text |
 
 **Budgets, context and cost**
 
@@ -2832,6 +2961,8 @@ neither.
 | `tools.discovered` | `step?, query, names` — `find_tools` activated more tools |
 | `tool.approval-requested` | `id, name, input, readOnly, step?, subagent?, app?, mcpSkills?, skill?` (`subagent: { id, depth }` when a helper the model started is asking; `app: { server, tool, resourceUri }` when an [MCP App](#mcp-apps-a-servers-interface-for-a-tool) asks - `agent.approveAppToolCall`; `mcpSkills`: the call runs code while the run acts on these [MCP skills](#mcp-skills-experimental), so it is asked whatever the mode says; `skill` (`McpSkillConsentView`, with `name: 'load_skill'`): not a tool call but an [MCP server's skill](#mcp-skills-experimental) about to enter the model's context - its server, name, description, size, files and the text the model would read; `dynamic` / `noFileListing` for a [generated one](#mcp-skills-experimental): the copy the agent just read) |
 | `tool.approval-resolved` | `id, name, approved, reason?, automatic` |
+| `user.question-asked` | `id, question, options: { label, description? }[], multiple, allowOther, step?, subagent?` — the model asked the person a question ([`askUser`](#asking-the-user-a-question-with-choices)) and `onQuestion` is being called. The model's text, cleaned: show it as plain text. `subagent: { id, depth }` when a helper or a subagent asks |
+| `user.question-answered` | `id, action: 'choice' \| 'other' \| 'declined' \| 'timeout' \| 'stopped', automatic, choice?, reason?: 'handler-error' \| 'invalid-answer' \| 'cannot-park'` — how it ended: `choice` holds the labels picked; never the person's own words (an `other` answer goes to the model as the tool's result only). `automatic`: nobody decided |
 | `mcp.elicitation-requested` | `id, server, tool, mode: 'form' \| 'url', message, requestedSchema?, url?, step?, subagent?` — an MCP server asked the user for input during a tool call and the connection's `onElicitation` is being called. The server's text, cleaned and capped ([elicitation](#mcp-elicitation-a-server-asks-the-user)) |
 | `mcp.elicitation-answered` | `id, server, tool, action: 'accept' \| 'decline' \| 'cancel', automatic, reason?, fields?` — the question was settled. `fields`: the NAMES of the fields an accepted form was answered with, never a value. `automatic`: nobody decided, the tool call fails, `reason` says why |
 | `mcp.app` | `id, server, tool, toolName, resourceUri, input, result?, step?` — a tool that declares an [MCP App](#mcp-apps-a-servers-interface-for-a-tool) returned (a connection with `apps: true`); `result` is what the app is given, absent above 512 000 characters. Never the app's HTML |

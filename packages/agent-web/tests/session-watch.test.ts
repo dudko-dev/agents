@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { z } from 'zod'
 import {
+  ASK_USER_TOOL,
   createAgent,
   createRunControl,
   defineTool,
@@ -425,6 +426,7 @@ const malformedRequests: [string, unknown][] = [
   ['a message text that is not text', { v: 1, from: 'p1', t: 'send', id: 'r1', text: 42 }],
   ['an unknown type (an approval)', { v: 1, from: 'p1', t: 'approve', id: 'r1', approved: true }],
   ['an unknown type (a decision)', { v: 1, from: 'p1', t: 'tool.approval-resolved', id: 'r1' }],
+  ['an unknown type (an answer)', { v: 1, from: 'p1', t: 'answer', id: 'r1', choice: ['A'] }],
 ]
 
 for (const [what, message] of malformedRequests) {
@@ -504,6 +506,80 @@ test('watch guard: an approval is never answered from another tab - only the run
   await a.started
   a.release()
   assert.equal((await run).final, 'the answer')
+  b.watch.close()
+  page.close()
+})
+
+test('watch guard: the agent\u2019s question (ask_user) is never answered from another tab - the other tab only sees it', async () => {
+  const db = freshDb()
+  const asked = gate()
+  let answer!: (a: { choice: string[] }) => void
+  const model = scriptedModel((info: CallInfo): Reply => {
+    switch (stageOf(info)) {
+      case 'planner':
+        return { text: plan(['Ask']) }
+      case 'executor':
+        return info.toolResults === 0
+          ? {
+              toolCalls: [
+                {
+                  name: ASK_USER_TOOL,
+                  args: { question: 'Which?', options: [{ label: 'A' }, { label: 'B' }] },
+                },
+              ],
+            }
+          : { text: 'asked' }
+      default:
+        return { text: 'the answer' }
+    }
+  })
+  const agent = await inTab('A', () =>
+    createAgent({
+      model: model.model,
+      memory: new IndexedDBStore({ dbName: db }),
+      sessionId: 's',
+      askUser: {
+        onQuestion: () => {
+          asked.open()
+          return new Promise((res) => (answer = res))
+        },
+      },
+    }),
+  )
+  const page = spyChannel(channelOf(db))
+  const b = watcher(db)
+  const events: AgentEvent[] = []
+  const run = inTab('A', () =>
+    agent.run('the goal', { control: createRunControl(), onEvent: (e) => events.push(e) }),
+  )
+  await asked.opened
+  // The other tab SEES the question (to say "waiting for an answer in another tab")...
+  await until(
+    () => b.events.some((e) => e.type === 'user.question-asked'),
+    2000,
+    'the question, relayed',
+  )
+  const question = b.events.find((e) => e.type === 'user.question-asked') as { id: string }
+  // ...and every way a page might try to answer it from there goes nowhere.
+  for (const forged of [
+    { v: 1, from: 'p1', t: 'answer', id: question.id, choice: ['B'] },
+    { v: 1, from: 'p1', t: 'user.question-answered', id: question.id, action: 'choice' },
+    { v: 1, from: 'p1', t: 'question', id: 'r1', questionId: question.id, choice: ['B'] },
+  ]) {
+    page.post(forged)
+  }
+  await settle(100)
+  assert.equal(
+    events.filter((e) => e.type === 'user.question-answered').length,
+    0,
+    'nobody in the running tab answered',
+  )
+  answer({ choice: ['A'] })
+  assert.equal((await run).final, 'the answer')
+  const answered = events.find((e) => e.type === 'user.question-answered') as {
+    choice?: string[]
+  }
+  assert.deepEqual(answered.choice, ['A'], 'the running tab\u2019s answer, and only it')
   b.watch.close()
   page.close()
 })

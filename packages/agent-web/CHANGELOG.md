@@ -1,3 +1,14 @@
+# 0.0.45 / 2026-11-28
+
+### :tada: Enhancements
+- Exports `stageReasons` and `NO_ATTACHMENT_NOTE`
+
+### :bug: Fixes
+- A plan with no steps is answered by the synthesizer (streamed, with the conversation and its images), instead of the planner's own thought being shown as the answer. A run that ends with nothing readable fails with a code (the `error` event's `code`: `'no-plan'` or `'no-answer'`) instead of a made-up sentence
+- A model that reasons without being asked to is no longer cut off by a default output cap: a stage seen to reason has no default cap for this agent, and a plan, replanner or route call the default cap cut off while the model reasoned is repeated once without it (a `retry` event says why). A cap you set yourself stays
+- A follow-up message without a file is told that it has none (`NO_ATTACHMENT_NOTE`), so the model does not answer about a picture from an earlier turn as if it were attached
+- The planner's one nudged retry for a plan with no steps is used in the prompted mode only (tiny local models); a capable model's empty plan is its decision and is answered directly
+
 # 0.0.44 / 2026-11-28
 
 ### :tada: Enhancements

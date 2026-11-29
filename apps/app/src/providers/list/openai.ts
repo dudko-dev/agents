@@ -26,11 +26,8 @@ export const listOpenAI = async (
   fetchImpl: Fetch,
   now = Date.now(),
 ): Promise<Listing> => {
-  const body = await requestJson(
-    fetchImpl,
-    'https://api.openai.com/v1/models',
-    { headers: { authorization: `Bearer ${credential.apiKey}` } },
-    'network',
-  )
-  return { provider: 'openai', models: parseOpenAIModels(body), source: 'live', fetchedAt: now }
+  const body = await requestJson(fetchImpl, 'https://api.openai.com/v1/models', {
+    headers: { authorization: `Bearer ${credential.apiKey}` },
+  })
+  return { provider: 'openai', models: parseOpenAIModels(body), fetchedAt: now }
 }

@@ -67,12 +67,11 @@ export const listOpenRouter = async (
 ): Promise<Listing> => {
   const init = { headers: { authorization: `Bearer ${credential.apiKey}` } }
   // The model list is public: the key is checked on its own endpoint first.
-  await requestJson(fetchImpl, 'https://openrouter.ai/api/v1/key', init, 'network')
-  const body = await requestJson(fetchImpl, 'https://openrouter.ai/api/v1/models', init, 'network')
+  await requestJson(fetchImpl, 'https://openrouter.ai/api/v1/key', init)
+  const body = await requestJson(fetchImpl, 'https://openrouter.ai/api/v1/models', init)
   return {
     provider: 'openrouter',
     models: parseOpenRouterModels(body),
-    source: 'live',
     fetchedAt: now,
   }
 }

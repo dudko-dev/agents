@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { stageCallOptions, withCapHint } from './call-options.ts'
+import { stageCallOptions, withCapHint, withReasoningRoom } from './call-options.ts'
 import type { EffectiveToolStrategy, IAgentInternalContext } from './internal.ts'
 import {
   DEFAULT_PLAN_STEP_CAP,
@@ -100,6 +100,25 @@ export const filterPlanSkills = (
   return kept.length ? kept : undefined
 }
 
+// A structured call the default output cap cut off while the model reasoned is about to be made
+// again without the cap (call-options.ts `withReasoningRoom`): count what it cost and say why.
+export const reasoningCut = (
+  ctx: IAgentInternalContext,
+  phase: 'plan' | 'replan',
+  err: Error,
+  wasted: IUsage | undefined,
+): void => {
+  if (wasted) {
+    ctx.emit({ type: 'usage', phase, usage: wasted })
+  }
+  ctx.emit({
+    type: 'retry',
+    phase,
+    attempt: 1,
+    error: `${err.message} - the model spent ${wasted?.reasoningTokens ?? 0} of them reasoning: repeating the call without the default cap (this stage is not capped for this agent from now on)`,
+  })
+}
+
 export const createInitialPlan = async (
   input: string,
   history: IConversationTurn[] | undefined,
@@ -112,7 +131,13 @@ export const createInitialPlan = async (
     const cap = planStepCap(ctx)
 
     const { object, usage } = await withRetry(
-      () => streamPlanOnce(input, history, catalogMode, ctx, signal),
+      () =>
+        withReasoningRoom(
+          ctx.config,
+          'planner',
+          () => streamPlanOnce(input, history, catalogMode, ctx, signal),
+          (err, wasted) => reasoningCut(ctx, 'plan', err, wasted),
+        ),
       {
         maxRetries: ctx.config.llmMaxRetries ?? 2,
         signal,
@@ -191,6 +216,7 @@ const streamPlanOnce = async (
       skills: ctx.skills,
       ...(ctx.sandbox ? { sandbox: ctx.sandbox } : {}),
       ...(ctx.subagents ? { subagents: ctx.subagents } : {}),
+      ...(ctx.askUser ? { askUser: true as const } : {}),
       ...(ctx.mcpInstructions ? { mcpInstructions: ctx.mcpInstructions } : {}),
       ...(ctx.tiers ? { tiers: true } : {}),
     }),

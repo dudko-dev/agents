@@ -7,7 +7,12 @@ import {
 import type { MediaImageModel } from '@dudko.dev/agent-web'
 import type { ProviderId } from '../providers/types.ts'
 import { describeFailure, isModelUnavailable } from '../providers/unavailable.ts'
-import { isOutOfBalance, providerMarker } from '../providers/user-error.ts'
+import {
+  isOutOfBalance,
+  noImageMarker,
+  providerMarker,
+  toUserError,
+} from '../providers/user-error.ts'
 
 /**
  * A model call the provider answered "not available to this key". Thrown in place of the SDK's
@@ -100,24 +105,90 @@ export const watchModel = (
 }
 
 /**
+ * Why an image was not made, in a STABLE form for the chat model (which explains it to the user
+ * in their language and decides what to do next): `refused: content policy (PROHIBITED_CONTENT)`,
+ * `no quota`, `no image returned`, `not allowed`, `no answer`, `error`. Read from the marker the
+ * same way the chat's own notice is (`toUserError`), so the two never disagree. A reason CODE of
+ * the provider (one word) may be in it; the provider's own text never is.
+ */
+export const imageRefusalReason = (marker: string): string => {
+  const code = /no-image ([\w.-]+)\]/.exec(marker)?.[1]
+  switch (toUserError(marker).key) {
+    case 'err.contentFilter':
+      return code ? `refused: content policy (${code})` : 'refused: content policy'
+    case 'err.rateLimited':
+    case 'err.noBalance':
+      return 'no quota'
+    case 'err.unauthorized':
+    case 'err.forbidden':
+      return 'not allowed'
+    case 'err.badResponse':
+      return 'no image returned'
+    case 'err.network':
+    case 'err.offline':
+      return 'no answer'
+    default:
+      return 'error'
+  }
+}
+
+/** Whether a refusal is the provider's content policy: the one failure a reworded prompt can get past. */
+export const isPolicyRefusal = (marker: string): boolean =>
+  toUserError(marker).key === 'err.contentFilter'
+
+const DRAW_INSTEAD =
+  'Tell the user in one sentence why a generated picture could not be made; then, unless they asked for a photo or a generated image only, draw the picture yourself as an SVG file in /media, as your instructions say.'
+
+/**
  * An image the provider refused to make (no quota on this key, a blocked prompt, an error). The
- * message is for the chat model, which is told not to ask again; it carries the marker
+ * message is for the chat model: the reason in a stable form, whether one reworded attempt is
+ * worth making (a content-policy refusal only) and what to do instead; it carries the marker
  * (`providerMarker`) and never the provider's own text.
  */
 export class ImageRefusedError extends Error {
   override readonly name = 'ImageRefusedError'
   readonly marker: string
   constructor(marker: string) {
+    const reason = imageRefusalReason(marker)
     super(
-      `The image provider did not make the image ${marker}. Do not call generate_image again in this task: tell the user the image could not be made.`,
+      isPolicyRefusal(marker)
+        ? `generate_image failed - ${reason} ${marker}. Content filters often refuse a name, not the picture: you may call generate_image ONCE more in this task, with the prompt reworded to describe the subject without names of real people, brands or franchise characters and without violent wording - and tell the user that you reworded it and the prompt you used. If this already was the reworded attempt, do not call generate_image again. ${DRAW_INSTEAD}`
+        : `generate_image failed - ${reason} ${marker}. Do not call generate_image again in this task: asking again gets the same answer. ${DRAW_INSTEAD}`,
     )
     this.marker = marker
   }
 }
 
+const record = (v: unknown): Record<string, unknown> | undefined =>
+  v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : undefined
+
+/** An image model's answer that carries no image at all. */
+const isEmptyImageResult = (result: unknown): boolean => {
+  const images = record(result)?.images
+  return Array.isArray(images) && images.length === 0
+}
+
+/**
+ * Why an answer has no image, as the provider's own code word (Gemini: the prompt's
+ * `blockReason`, else the candidate's `finishReason` - `IMAGE_SAFETY`, `PROHIBITED_CONTENT`,
+ * `NO_IMAGE`...), else undefined. `noImageMarker` lets only a single word into the marker.
+ */
+const noImageReason = (result: unknown): string | undefined => {
+  const metadata = record(record(result)?.providerMetadata)
+  for (const entry of Object.values(metadata ?? {})) {
+    const m = record(entry)
+    const reason = [record(m?.promptFeedback)?.blockReason, m?.finishReason].find(
+      (w): w is string => typeof w === 'string',
+    )
+    if (reason) return reason
+  }
+  return undefined
+}
+
 /**
  * The image model, watched: a call the provider refused is reported (`onRefused`, with the
- * marker the chat says in the UI language) and rethrown as `ImageRefusedError`. Nothing is
+ * marker the chat says in the UI language) and rethrown as `ImageRefusedError`; so is an answer
+ * that came back without a picture (`[provider <id> no-image <reason>]`). Nothing is
  * retried (the core sends one request per call) and no other model is picked: the person decides.
  */
 export const watchImageModel = <M extends MediaImageModel>(
@@ -127,8 +198,9 @@ export const watchImageModel = <M extends MediaImageModel>(
 ): M => {
   const generate = model.doGenerate as (this: M, options: unknown) => PromiseLike<unknown>
   const doGenerate = async (options: unknown): Promise<unknown> => {
+    let result: unknown
     try {
-      return await generate.call(model, options)
+      result = await generate.call(model, options)
     } catch (err) {
       // Stopped by the user: not a refusal.
       if ((err as Error)?.name === 'AbortError') throw err
@@ -136,6 +208,15 @@ export const watchImageModel = <M extends MediaImageModel>(
       onRefused(marker)
       throw new ImageRefusedError(marker)
     }
+    // An answer with no picture in it (a prompt the provider's policy refused, or a model that
+    // answered in words): the AI SDK would throw a bare "No image generated" AFTER this call,
+    // where nothing here sees it - so it is a refusal here, with the provider's reason word.
+    if (isEmptyImageResult(result)) {
+      const marker = noImageMarker(provider, noImageReason(result))
+      onRefused(marker)
+      throw new ImageRefusedError(marker)
+    }
+    return result
   }
   // The model as it is (its version, provider, id, limits), with the one method watched.
   return new Proxy(model, {

@@ -6,8 +6,16 @@ import {
   type SystemModelMessage,
 } from 'ai'
 import { cachedInstructions, cachingProviderOptions, type ResolvedCaching } from '../caching.js'
-import { outputCapNotice, type BrowserAgentConfig, type ResolvedConfig } from '../config.js'
-import type { AgentEvent } from '../events.js'
+import {
+  observeReasoning,
+  outputCapNotice,
+  stageOutputCap,
+  stageReasons,
+  type BrowserAgentConfig,
+  type ResolvedConfig,
+} from '../config.js'
+import type { AgentEvent, Phase } from '../events.js'
+import { normalizeUsage, usageOfError } from '../llm/util.js'
 import type { StoredMessage } from '../memory/store.js'
 import type { Prompts, ToolCallMode } from '../prompts.js'
 import { withSystem } from '../prompts.js'
@@ -122,6 +130,11 @@ export interface AgentContext {
    */
   subagents?: true
   /**
+   * Set while `ask_user` is among the tools (`config.askUser`): the planner's and the executor's
+   * prompts say when a question is worth it (the one exception to "never ask the user").
+   */
+  askUser?: true
+  /**
    * The rendered instructions of the MCP servers whose tools are mounted (`renderMcpInstructions`);
    * absent when none sent any or `config.mcpInstructions` is false. Built once, when the agent is
    * created, so it is the same text in every call of every run.
@@ -141,6 +154,12 @@ export interface AgentContext {
   setCurrentStep?: (step: IPlanStep | undefined) => void
   /** Images / PDFs / files the user sent with this run's goal. */
   images?: RunFile[]
+  /**
+   * Set when this message carries no file but an earlier one of the session did: the sentence
+   * the planner and the direct answer are given, so that a model does not take an earlier
+   * message's picture for one it can see now.
+   */
+  attachmentsNote?: string
   /** Everything the user said while the run was going (`RunControl.send`), oldest first. */
   userUpdates?: () => string[]
   /**
@@ -229,12 +248,72 @@ export const stageCall = (
     cachingProviderOptions(caching, ctx.config.clientName, stage),
     thinking.providerOptions,
   )
+  // A stage seen to reason has no default cap any more (a cap the host set stays).
+  const cap = stageReasons(ctx.raw, stage)
+    ? (stageOutputCap(ctx.raw, stage, capWindow(ctx, stage)).tokens ?? 0)
+    : ctx.config.budgets[stage]
   return {
     system: cachedInstructions(system, caching),
     ...(thinking.reasoning ? { reasoning: thinking.reasoning } : {}),
     ...(providerOptions ? { providerOptions } : {}),
-    ...(ctx.config.budgets[stage] > 0 ? { maxOutputTokens: ctx.config.budgets[stage] } : {}),
+    ...(cap > 0 ? { maxOutputTokens: cap } : {}),
   }
+}
+
+// The window a stage's cap is judged against: the run's, or the tier's for the executor.
+const capWindow = (ctx: AgentContext, stage: ThinkingStage): number =>
+  (stage === 'executor' ? ctx.executorWindowTokens : undefined) ??
+  ctx.config.compaction.contextWindowTokens
+
+/**
+ * Report what a call of `stage` showed (`observeReasoning`): true when a DEFAULT cap cut the
+ * call off while the model reasoned, i.e. the call is worth repeating - the stage is uncapped
+ * from now on.
+ */
+export const cutWhileReasoning = (
+  ctx: AgentContext,
+  stage: ThinkingStage,
+  finishReason: string | undefined,
+  usage: IUsage | undefined,
+): boolean =>
+  observeReasoning(ctx.raw, stage, capWindow(ctx, stage), finishReason, usage?.reasoningTokens)
+
+/**
+ * One model call of a stage, with room to reason: when the stage's default output cap cut it off
+ * while the model was reasoning (a model that thinks by default - nothing in the config says
+ * so), the call is made ONCE more, without the cap. `run` must build its options when called
+ * (`stageCall` then leaves the cap out). What the cut attempt cost goes to `onWasted`; a `retry`
+ * event says why. Any other failure is thrown as it is.
+ */
+export const withReasoningRoom = async <T extends { finishReason?: string; usage?: unknown }>(
+  ctx: AgentContext,
+  stage: ThinkingStage,
+  phase: Phase,
+  run: () => Promise<T>,
+  onWasted: (usage: IUsage) => void,
+): Promise<T> => {
+  const again = (why: string, spent: IUsage): Promise<T> => {
+    onWasted(spent)
+    const message = `${why} - the model spent ${spent.reasoningTokens ?? 0} of them reasoning: repeating the call without the default cap (this stage is not capped for this agent from now on)`
+    ctx.log.warn(message)
+    ctx.emit({ type: 'retry', phase, attempt: 1, error: message })
+    return run()
+  }
+  let first: T
+  try {
+    first = await run()
+  } catch (err) {
+    if (aborted(ctx) || !NoObjectGeneratedError.isInstance(err)) throw err
+    // The notice is read BEFORE the stage is marked: afterwards there is no cap to name.
+    withCapHint(ctx, stage, err)
+    const spent = usageOfError(err)
+    if (!cutWhileReasoning(ctx, stage, err.finishReason, spent)) throw err
+    return again(err.message, spent)
+  }
+  const spent = normalizeUsage(first.usage as Parameters<typeof normalizeUsage>[0])
+  const notice = capNotice(ctx, stage, first.finishReason)
+  if (!cutWhileReasoning(ctx, stage, first.finishReason, spent)) return first
+  return again(notice ?? `[${stage}] the model's output was cut off`, spent)
 }
 
 /**
@@ -245,14 +324,7 @@ export const capNotice = (
   ctx: AgentContext,
   stage: ThinkingStage,
   finishReason: string | undefined,
-): string | undefined =>
-  outputCapNotice(
-    ctx.raw,
-    stage,
-    (stage === 'executor' ? ctx.executorWindowTokens : undefined) ??
-      ctx.config.compaction.contextWindowTokens,
-    finishReason,
-  )
+): string | undefined => outputCapNotice(ctx.raw, stage, capWindow(ctx, stage), finishReason)
 
 /**
  * A structured stage (planner, replanner) whose JSON was cut by the cap fails with a parse error
@@ -261,7 +333,7 @@ export const capNotice = (
 export const withCapHint = (ctx: AgentContext, stage: ThinkingStage, err: unknown): unknown => {
   if (NoObjectGeneratedError.isInstance(err)) {
     const notice = capNotice(ctx, stage, err.finishReason)
-    if (notice) err.message = `${err.message} - ${notice}`
+    if (notice && !err.message.includes(notice)) err.message = `${err.message} - ${notice}`
   }
   return err
 }

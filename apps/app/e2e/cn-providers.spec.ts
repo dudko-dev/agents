@@ -88,7 +88,7 @@ const everythingAtRest = (page: Page) =>
     return out
   })
 
-test('the start screen: eight providers in order, tidy at 1280, 390 and 320 px', async ({
+test('the start screen: seven providers in order, tidy at 1280, 390 and 320 px', async ({
   page,
 }) => {
   await page.goto('./')
@@ -97,7 +97,6 @@ test('the start screen: eight providers in order, tidy at 1280, 390 and 320 px',
     'Anthropic',
     'OpenAI',
     'OpenRouter',
-    'Cloudflare',
     'DeepSeek',
     'Qwen',
     'Kimi',
@@ -109,12 +108,20 @@ test('the start screen: eight providers in order, tidy at 1280, 390 and 320 px',
   ] as const) {
     await page.setViewportSize({ width, height: 800 })
     expect(await sidewaysScroll(page), `${width}px`).toBe(0)
-    // Full rows only: eight cards in two columns or in one, none left alone on a row.
-    const lefts = await page
-      .locator('.providers > li')
-      .evaluateAll((items) => items.map((li) => Math.round(li.getBoundingClientRect().left)))
-    expect(new Set(lefts).size, `${width}px`).toBe(columns)
-    expect(lefts.length % columns).toBe(0)
+    const boxes = await page.locator('.providers > li').evaluateAll((items) =>
+      items.map((li) => {
+        const { left, right } = li.getBoundingClientRect()
+        return { left: Math.round(left), right: Math.round(right) }
+      }),
+    )
+    const lefts = new Set(boxes.map((b) => b.left))
+    const rights = new Set(boxes.map((b) => b.right))
+    expect(lefts.size, `${width}px`).toBe(columns)
+    // Seven cards in two columns: the seventh takes its whole row, edge to edge - never a card
+    // beside an empty cell.
+    const last = boxes[boxes.length - 1]
+    expect(last.left, `${width}px`).toBe(Math.min(...lefts))
+    expect(last.right, `${width}px`).toBe(Math.max(...rights))
   }
   await page.getByRole('button', { name: /^Qwen/ }).click()
   await expect(page.getByLabel('Region')).toHaveValue('intl')
@@ -204,7 +211,7 @@ test('Qwen and Kimi: the region is where the key goes - and only there; the tier
 
   // A chat through Kimi's China platform: every call goes to api.moonshot.cn with its key.
   await page.getByRole('button', { name: 'Start chatting' }).click()
-  await page.getByRole('button', { name: 'Qwen · qwen3.7-plus' }).click()
+  await page.getByRole('button', { name: 'Qwen · Auto' }).click()
   await page.getByRole('menuitemradio', { name: 'Kimi' }).click()
   await send(page, 'What is the capital of France?')
   await expect(answer(page)).toHaveText('Paris is the capital of France.')

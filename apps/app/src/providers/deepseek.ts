@@ -13,7 +13,6 @@ export const deepseek: ProviderDef = {
   keyUrl: 'https://platform.deepseek.com/api_keys',
   fields: apiKeyField('sk-…'),
   capabilities: CHAT_ONLY,
-  unreachable: 'network',
   list: async (credential, fetchImpl, now) =>
     (await import('./list/deepseek.ts')).listDeepSeek(credential, fetchImpl, now),
   // `@ai-sdk/deepseek` sends `reasoning_content` back on every assistant turn, which the API

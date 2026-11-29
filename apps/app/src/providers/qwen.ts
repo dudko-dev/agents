@@ -61,7 +61,6 @@ export const qwen: ProviderDef = {
   keyUrl: 'https://www.alibabacloud.com/help/en/model-studio/get-api-key',
   fields: [...apiKeyField('sk-…'), regionField(QWEN_REGIONS)],
   capabilities: CHAT_ONLY,
-  unreachable: 'network',
   list: async (credential, fetchImpl, now) =>
     (await import('./list/qwen.ts')).listQwen(credential, fetchImpl, now),
   chat: async (modelId, credential) => {

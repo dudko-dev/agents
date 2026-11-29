@@ -204,16 +204,12 @@ describe('where a key check goes', () => {
 })
 
 describe('the Content-Security-Policy of /app/*', () => {
-  test('connect-src names exactly the hosts these providers call, and no wildcard', () => {
+  test('connect-src reaches these providers: every host is https (tests/mcp.test.ts pins the policy)', () => {
     const headers = readFileSync(new URL('../../site/public/_headers', import.meta.url), 'utf8')
     const connect = /connect-src ([^;]+);/.exec(headers)![1].split(' ')
-    const origins = [
-      'https://api.deepseek.com',
-      ...[...QWEN_REGIONS, ...KIMI_REGIONS].map((r) => new URL(r.baseUrl).origin),
-    ]
-    for (const origin of origins) assert.ok(connect.includes(origin), origin)
-    assert.equal(connect.filter((s) => /aliyuncs|moonshot|deepseek/.test(s)).length, origins.length)
-    assert.ok(!connect.some((s) => s.includes('*')))
+    assert.ok(connect.includes('https:'))
+    for (const r of [...QWEN_REGIONS, ...KIMI_REGIONS])
+      assert.equal(new URL(r.baseUrl).protocol, 'https:', r.baseUrl)
   })
 })
 

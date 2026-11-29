@@ -261,7 +261,16 @@ export interface AgentLabels {
   htmlFrameName: (path: string) => string
 
   // ── usage: calls that are not tokens ───────────────────────────────────────
-  usageMedia: (n: number) => string
+  /**
+   * `n` is the CALLS to the media models, failed ones included (`usage.mediaCalls`: what the
+   * run's cap counts). `made` is what came of them (`imagesGenerated`, `speechCharacters`,
+   * `transcriptionSeconds`): a label that says "pictures made" counts `made.imagesGenerated`,
+   * never `n` - a call that failed made nothing. An empty string shows nothing.
+   */
+  usageMedia: (
+    n: number,
+    made: { imagesGenerated: number; speechCharacters: number; transcriptionSeconds: number },
+  ) => string
   usageDecisions: (n: number) => string
 
   // ── decision model ─────────────────────────────────────────────────────────

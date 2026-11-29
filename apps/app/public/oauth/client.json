@@ -1,0 +1,11 @@
+{
+  "client_id": "https://agent.dudko.dev/app/oauth/client.json",
+  "client_name": "Agent (agent.dudko.dev)",
+  "client_uri": "https://agent.dudko.dev/app/",
+  "logo_uri": "https://agent.dudko.dev/apple-touch-icon.png",
+  "redirect_uris": ["https://agent.dudko.dev/app/"],
+  "grant_types": ["authorization_code", "refresh_token"],
+  "response_types": ["code"],
+  "token_endpoint_auth_method": "none",
+  "application_type": "web"
+}

@@ -23,7 +23,6 @@ export const en = {
   'prov.anthropic': 'Claude models.',
   'prov.openai': 'GPT models.',
   'prov.openrouter': 'One key for models from many companies.',
-  'prov.cloudflare': 'Workers AI models through your AI Gateway.',
   'prov.deepseek': 'DeepSeek models.',
   'prov.qwen': 'Qwen models from Alibaba Cloud.',
   'prov.kimi': 'Kimi models from Moonshot AI.',
@@ -46,14 +45,6 @@ export const en = {
   'region.singapore': 'International (Singapore)',
   'region.china': 'China',
   'region.beijing': 'China (Beijing)',
-  'cf.accountId': 'Account ID',
-  'cf.gatewayId': 'Gateway ID',
-  'cf.apiToken': 'API token',
-  'cf.gatewayToken': 'Gateway token (optional)',
-  'cf.gatewayTokenHint': 'Only for a gateway with authentication turned on.',
-  'cf.note':
-    'Calls go from this page straight to Cloudflare AI Gateway. The API token needs the Workers AI permission. The check sends one tiny request.',
-  'cf.badAccount': 'An account ID is 32 characters: digits and the letters a to f.',
 
   // ── errors, in words ──
   'err.unauthorized': 'The provider did not accept the key (401). Check that it was copied whole.',
@@ -64,13 +55,11 @@ export const en = {
     'The provider refused: the balance of the account is used up ({status}). Top it up with the provider and try again.',
   'err.contentFilter':
     'The provider’s content filter refused this request ({status}). Put it another way and try again.',
-  'err.notFound': 'The provider does not know this address (404). Check the account and gateway.',
+  'err.notFound': 'The provider does not know this address (404).',
   'err.server': 'The provider answered with an error ({status}). Try again in a while.',
   'err.network':
     'The provider could not be reached. Check the connection; a browser extension can also block the request.',
   'err.offline': 'You are offline. Connect to the internet and try again.',
-  'err.cloudflare':
-    'Cloudflare did not answer the browser. Check the account ID and gateway ID, that the gateway exists, and that the token may use it.',
   'err.noModels': 'The key works, but the provider lists no chat model that can use tools.',
   'err.badResponse': 'The provider answered in a way the app did not expect.',
   'err.invalidCredential':
@@ -86,14 +75,14 @@ export const en = {
   'tiers.medium': 'Balanced',
   'tiers.mediumHint': 'Does most of the work.',
   'tiers.cheap': 'Fast',
+  'tiers.single':
+    'The chat is set to {model} for everything. These three apply again when you choose Auto in the chat.',
   'tiers.cheapHint': 'Simple steps, at the lowest cost.',
   'tiers.auto': 'Automatic',
   'tiers.window': '{tokens} tokens of context',
   'tiers.count': { one: '{count} suitable model', other: '{count} suitable models' },
   'tiers.reused':
     'This provider has fewer than three suitable models, so one model takes more than one role.',
-  'tiers.static':
-    'Cloudflare does not let a browser list its models, so this is the app’s built-in list of Workers AI models that can use tools.',
   'tiers.updated': 'List from {date}',
   'tiers.refresh': 'Refresh the list',
   'tiers.continue': 'Start chatting',
@@ -118,6 +107,8 @@ export const en = {
   'chat.try3': 'Help me write a polite reply that declines an invitation',
   'chat.settings': 'Settings',
   'chat.provider': 'Provider',
+  'chat.auto': 'Auto',
+  'chat.allModels': 'All models…',
 
   // ── files, documents, images ──
   'files.add': 'Add files',
@@ -152,6 +143,7 @@ export const en = {
   // ── settings ──
   'set.title': 'Settings',
   'set.back': 'Back to the chat',
+  'set.closeConfirm': 'Close without saving? What you typed in the form will be lost.',
   'set.language': 'Language',
   'set.languageAuto': 'Automatic: {language}',
   'set.providers': 'Providers',
@@ -174,6 +166,99 @@ export const en = {
     "Removes your keys, chats, model lists and settings from this browser, and the app's offline copy. Providers keep nothing of it.",
   'set.deleteAllConfirm':
     'Delete your keys, chats, model lists and settings from this device? This cannot be undone.',
+  // ── skills and MCP servers ──
+  'set.tabApp': 'App and data',
+  'common.cancel': 'Cancel',
+  'sk.title': 'Skills',
+  'sk.lead':
+    "A skill is a set of instructions for a kind of task. The assistant sees each skill's description and reads the rest only when a task needs it.",
+  'sk.dataNote':
+    'Everything in a skill is text. The app runs nothing from it: the assistant can read its files, and runs code only in its own sandbox, after asking you. A skill you add is your responsibility.',
+  'sk.builtin': 'Built in',
+  'sk.yours': 'Your skills',
+  'sk.none': 'You have not added any skills yet.',
+  'sk.add': 'Add a skill',
+  'sk.addHint':
+    'A Markdown file (.md), or a .zip or .skill archive with one or more skill folders (each with a SKILL.md).',
+  'sk.use': 'Use the skill {name}',
+  'sk.view': 'View',
+  'sk.delete': 'Delete',
+  'sk.deleteConfirm': 'Delete the skill {name} from this device?',
+  'sk.files': 'Files: {count}',
+  'sk.skipped': 'Left out (not text): {count}',
+  'sk.reviewTitle': 'Add to your skills',
+  'sk.name': 'Name',
+  'sk.description': 'When to use it',
+  'sk.save': 'Add',
+  'sk.replace': 'Replace the skill you already have with this name',
+  'sk.err.type': 'Choose a .md, .zip or .skill file.',
+  'sk.err.archive': 'This file is not a ZIP archive, or it is damaged.',
+  'sk.err.big':
+    'The archive is too large: too many files, too many bytes, or it unpacks to far more than its size.',
+  'sk.err.entry':
+    'The archive has an entry that cannot be used: a path outside the archive, a link, or the same name twice.',
+  'sk.err.encrypted':
+    'The archive is protected with a password. Remove the password and try again.',
+  'sk.err.method':
+    'The archive uses a compression this app cannot read. Save it as a standard ZIP.',
+  'sk.err.noSkill': 'No SKILL.md was found in the archive.',
+  'sk.err.frontmatter':
+    'SKILL.md must be text that starts with a name and a description between --- lines.',
+  'sk.err.name':
+    'A name is lowercase Latin letters, digits and single hyphens, up to 64 characters.',
+  'sk.err.description': 'A description is needed, up to 1024 characters.',
+  'sk.err.size': 'The skill is too large.',
+  'sk.err.builtin': 'A built-in skill has this name. Choose another name.',
+  'sk.err.limit': 'That is the most skills the app keeps. Delete one first.',
+  'mcp.title': 'MCP servers',
+  'mcp.lead':
+    'Connect your own tool servers (Model Context Protocol, over HTTP). The assistant can then call their tools, and what it sends goes to that server. A server you add is your responsibility.',
+  'mcp.empty': 'No servers yet.',
+  'mcp.add': 'Add a server',
+  'mcp.url': 'Address',
+  'mcp.name': 'Name (optional)',
+  'mcp.auth': 'Authorization',
+  'mcp.authNone': 'None',
+  'mcp.authHeaders': 'Headers',
+  'mcp.authOauth': 'Sign in (OAuth)',
+  'mcp.headerName': 'Header name',
+  'mcp.headerValue': 'Value',
+  'mcp.headerAdd': 'Add a header',
+  'mcp.headersNote':
+    'Values are encrypted and kept on this device, like your keys. They are sent only to this server.',
+  'mcp.oauthNote':
+    "You will be sent to the server's sign-in page and brought back here. The sign-in is kept encrypted on this device.",
+  'mcp.connecting': 'Connecting…',
+  'mcp.needsAuth': 'Sign-in needed',
+  'mcp.notConnected': 'Not connected',
+  'mcp.use': 'Use the server {name}',
+  'mcp.reconnect': 'Connect again',
+  'mcp.remove': 'Remove',
+  'mcp.removeConfirm': 'Remove {name} from this device, with its headers and sign-in?',
+  'mcp.signIn': 'Sign in',
+  'mcp.signOut': 'Sign out',
+  'mcp.tools': 'Tools: {count}',
+  'mcp.readOnly': 'read-only',
+  'mcp.toolsNote': 'A tool that is not marked read-only asks you before it runs.',
+  'mcp.err.url':
+    'Enter a web address like https://example.com/mcp, without a user name or password in it.',
+  'mcp.err.insecure': 'Only https:// addresses can be used (http:// works for localhost only).',
+  'mcp.err.duplicate': 'This server is already in the list.',
+  'mcp.err.header':
+    'Each header needs a name and a value on one line. Some names are set by the browser and cannot be used.',
+  'mcp.err.limit': 'That is the most servers the app keeps. Remove one first.',
+  'mcp.err.noAnswer':
+    'No answer from the server. It is unreachable, or it does not allow requests from {origin} (its CORS settings must allow this address).',
+  'mcp.err.corsHeaders':
+    'Some requests got no answer. The server, or its sign-in server, must allow {origin} and the request headers in its CORS settings.',
+  'mcp.err.elsewhere':
+    'The server pointed the app to another address ({host}). That is not followed.',
+  'mcp.err.unauthorized':
+    'The server refused the request ({status}). Check the headers, or choose sign-in.',
+  'mcp.err.status': 'The server answered with an error ({status}).',
+  'mcp.err.timeout': 'The server did not answer in time.',
+  'mcp.err.failed': 'Could not connect: this does not answer as an MCP server.',
+  'mcp.err.oauth': 'Sign-in was not completed. Try again.',
 
   // ── install and offline ──
   'pwa.install': 'Install the app',

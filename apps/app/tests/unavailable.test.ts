@@ -256,7 +256,8 @@ describe("errors in words, never the provider's text", () => {
         params: { status: 429 },
       },
     )
-    assert.equal(toUserError('[provider cloudflare no-answer]').key, 'err.cloudflare')
+    // A chat saved while the app still offered Cloudflare: its marker is read as any no-answer.
+    assert.equal(toUserError('[provider cloudflare no-answer]').key, 'err.network')
     assert.equal(toUserError('[provider google no-answer]').key, 'err.network')
     assert.equal(toUserError('Error: API key not valid. AIza-placeholder-key').key, 'err.run')
     assert.equal(toUserError(new Error('anything')).key, 'err.run')

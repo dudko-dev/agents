@@ -48,7 +48,6 @@ export const google: ProviderDef = {
   keyUrl: 'https://aistudio.google.com/apikey',
   fields: apiKeyField('AIza…'),
   capabilities: CHAT_AND_IMAGES,
-  unreachable: 'network',
   list: async (credential, fetchImpl, now) =>
     (await import('./list/google.ts')).listGoogle(credential, fetchImpl, now),
   chat: async (modelId, credential) => {

@@ -10,7 +10,6 @@ export const openai: ProviderDef = {
   keyUrl: 'https://platform.openai.com/api-keys',
   fields: apiKeyField('sk-…'),
   capabilities: CHAT_AND_IMAGES,
-  unreachable: 'network',
   list: async (credential, fetchImpl, now) =>
     (await import('./list/openai.ts')).listOpenAI(credential, fetchImpl, now),
   chat: async (modelId, credential) => {

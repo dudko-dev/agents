@@ -1,0 +1,269 @@
+import type { MessageKey } from '../i18n/en.ts'
+
+/**
+ * A person's own MCP servers, as the app remembers them - and the checks on everything a person
+ * types into the form. Pure (no storage, no network): `store.ts` keeps the list, `manager.ts`
+ * connects. The record holds NO secret: a header's value lives in the vault only (by the
+ * server's id), an OAuth token in the core's own vault records.
+ */
+export type McpAuth = 'none' | 'headers' | 'oauth'
+
+export interface McpServerRecord {
+  /** Random, never shown: what the server's secrets are filed under. */
+  id: string
+  /** Shown, and the prefix of its tools: `<name>__<tool>`. */
+  name: string
+  /** The Streamable HTTP endpoint, as checked by `checkServerUrl`. */
+  url: string
+  auth: McpAuth
+  /** With `headers`: the names of the headers sent (their values are in the vault). */
+  headerNames: string[]
+  /** Off: not connected, and its tools are not the assistant's. */
+  enabled: boolean
+}
+
+export const MCP_LIMITS = {
+  maxServers: 12,
+  maxHeaders: 8,
+  maxHeaderValueChars: 4096,
+  maxUrlChars: 2048,
+  maxNameChars: 24,
+  /** Connecting and listing the tools, per server. */
+  connectTimeoutMs: 20_000,
+} as const
+
+export type McpProblem = { key: MessageKey; params?: Record<string, string | number> }
+
+const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]'])
+
+/** Whether a URL is a loopback address (where plain http is not mixed content). */
+export const isLoopback = (url: URL): boolean => LOOPBACK.has(url.hostname)
+
+/**
+ * A server's address as it may be used: an absolute `https:` URL - or `http:` on a loopback
+ * host, the one place a page served over https may still call (anything else is mixed content,
+ * refused here in words before the browser refuses it without any). No user name or password in
+ * it (the record is not encrypted), no fragment.
+ */
+export const checkServerUrl = (input: string): { url: string } | { problem: McpProblem } => {
+  const text = input.trim()
+  if (!text || text.length > MCP_LIMITS.maxUrlChars) return { problem: { key: 'mcp.err.url' } }
+  let url: URL
+  try {
+    url = new URL(text)
+  } catch {
+    return { problem: { key: 'mcp.err.url' } }
+  }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:')
+    return { problem: { key: 'mcp.err.url' } }
+  // Parsed, never matched as text: `http://localhost.example.com` is not localhost.
+  if (url.protocol === 'http:' && !isLoopback(url)) return { problem: { key: 'mcp.err.insecure' } }
+  if (url.username || url.password) return { problem: { key: 'mcp.err.url' } }
+  if (!url.hostname) return { problem: { key: 'mcp.err.url' } }
+  url.hash = ''
+  return { url: url.href }
+}
+
+/**
+ * A name for a server, from what was typed or from its host: letters, digits, `_` and `-` (what
+ * every provider takes in a tool's name, which the server's name starts), and not one taken.
+ */
+export const serverNameOf = (typed: string, url: string, taken: readonly string[]): string => {
+  const host = (() => {
+    try {
+      return new URL(url).hostname.replace(/^(www|mcp|api)\./, '').split('.')[0]
+    } catch {
+      return ''
+    }
+  })()
+  const clean = (s: string) =>
+    s
+      .normalize('NFKD')
+      .replace(/[^a-zA-Z0-9_-]+/g, '_')
+      .replace(/_{2,}/g, '_')
+      .replace(/^[_-]+|[_-]+$/g, '')
+      .slice(0, MCP_LIMITS.maxNameChars)
+      .replace(/[_-]+$/, '')
+  const base = clean(typed) || clean(host) || 'server'
+  if (!taken.includes(base)) return base
+  for (let n = 2; ; n++) {
+    const name = `${base.slice(0, MCP_LIMITS.maxNameChars - 3)}_${n}`
+    if (!taken.includes(name)) return name
+  }
+}
+
+// RFC 9110 `token`.
+const HEADER_NAME = /^[!#$%&'*+.^_`|~0-9A-Za-z-]{1,64}$/
+/**
+ * Headers a page cannot set (the browser drops them silently) or that the connection itself
+ * owns: a person who typed one would believe it is sent.
+ */
+const FORBIDDEN_HEADERS = new Set([
+  'accept-charset',
+  'accept-encoding',
+  'access-control-request-headers',
+  'access-control-request-method',
+  'connection',
+  'content-length',
+  'content-type',
+  'cookie',
+  'cookie2',
+  'date',
+  'dnt',
+  'expect',
+  'host',
+  'keep-alive',
+  'origin',
+  'referer',
+  'set-cookie',
+  'te',
+  'trailer',
+  'transfer-encoding',
+  'upgrade',
+  'user-agent',
+  'via',
+  'accept',
+  'mcp-session-id',
+  'mcp-protocol-version',
+  'mcp-method',
+  'mcp-name',
+  'last-event-id',
+])
+
+export const isHeaderName = (name: string): boolean =>
+  HEADER_NAME.test(name) &&
+  !FORBIDDEN_HEADERS.has(name.toLowerCase()) &&
+  !/^(proxy-|sec-)/i.test(name)
+
+/** A header's value: something, on one line, with no control character, of bounded length. */
+export const isHeaderValue = (value: string): boolean =>
+  value.length > 0 &&
+  value.length <= MCP_LIMITS.maxHeaderValueChars &&
+  // eslint-disable-next-line no-control-regex
+  !/[\u0000-\u0008\u000a-\u001f\u007f]/.test(value) &&
+  value === value.trim()
+
+export interface HeaderInput {
+  name: string
+  value: string
+}
+
+/** The headers of the form, checked: by name (one each, whatever the letters' case), with values. */
+export const checkHeaders = (
+  input: readonly HeaderInput[],
+): { headers: Record<string, string> } | { problem: McpProblem } => {
+  const rows = input
+    .map((h) => ({ name: h.name.trim(), value: h.value.trim() }))
+    .filter((h) => h.name || h.value)
+  if (rows.length === 0) return { problem: { key: 'mcp.err.header' } }
+  if (rows.length > MCP_LIMITS.maxHeaders) return { problem: { key: 'mcp.err.header' } }
+  const headers: Record<string, string> = {}
+  const seen = new Set<string>()
+  for (const { name, value } of rows) {
+    if (!isHeaderName(name) || seen.has(name.toLowerCase()))
+      return { problem: { key: 'mcp.err.header' } }
+    if (!isHeaderValue(value)) return { problem: { key: 'mcp.err.header' } }
+    seen.add(name.toLowerCase())
+    headers[name] = value
+  }
+  return { headers }
+}
+
+const isAuth = (v: unknown): v is McpAuth => v === 'none' || v === 'headers' || v === 'oauth'
+
+/**
+ * The stored list, every field checked again: the list is read from `localStorage`, which any
+ * script of the origin can write - a record whose address would not pass the form is dropped,
+ * never connected to.
+ */
+export const parseRecords = (raw: string | null): McpServerRecord[] => {
+  let list: unknown
+  try {
+    list = raw ? JSON.parse(raw) : []
+  } catch {
+    return []
+  }
+  if (!Array.isArray(list)) return []
+  const out: McpServerRecord[] = []
+  const names = new Set<string>()
+  const ids = new Set<string>()
+  for (const item of list) {
+    if (!item || typeof item !== 'object') continue
+    const r = item as Record<string, unknown>
+    if (typeof r.id !== 'string' || !/^[a-zA-Z0-9-]{8,64}$/.test(r.id) || ids.has(r.id)) continue
+    if (typeof r.name !== 'string' || !/^[a-zA-Z0-9_-]{1,24}$/.test(r.name) || names.has(r.name))
+      continue
+    if (typeof r.url !== 'string' || !isAuth(r.auth)) continue
+    const checked = checkServerUrl(r.url)
+    if ('problem' in checked || checked.url !== r.url) continue
+    const headerNames =
+      r.auth === 'headers' && Array.isArray(r.headerNames)
+        ? r.headerNames.filter((n): n is string => typeof n === 'string' && isHeaderName(n))
+        : []
+    ids.add(r.id)
+    names.add(r.name)
+    out.push({
+      id: r.id,
+      name: r.name,
+      url: r.url,
+      auth: r.auth,
+      headerNames: headerNames.slice(0, MCP_LIMITS.maxHeaders),
+      enabled: r.enabled !== false,
+    })
+    if (out.length >= MCP_LIMITS.maxServers) break
+  }
+  return out
+}
+
+/** What the form gives. */
+export interface NewServerInput {
+  name: string
+  url: string
+  auth: McpAuth
+  headers: readonly HeaderInput[]
+}
+
+/** A new record (and its header values, for the vault), or why not. */
+export const newServer = (
+  input: NewServerInput,
+  existing: readonly McpServerRecord[],
+  id: string,
+): { record: McpServerRecord; headers?: Record<string, string> } | { problem: McpProblem } => {
+  if (existing.length >= MCP_LIMITS.maxServers) return { problem: { key: 'mcp.err.limit' } }
+  const checked = checkServerUrl(input.url)
+  if ('problem' in checked) return checked
+  if (existing.some((r) => r.url === checked.url)) return { problem: { key: 'mcp.err.duplicate' } }
+  if (!isAuth(input.auth)) return { problem: { key: 'mcp.err.url' } }
+  let headers: Record<string, string> | undefined
+  if (input.auth === 'headers') {
+    const h = checkHeaders(input.headers)
+    if ('problem' in h) return h
+    headers = h.headers
+  }
+  const record: McpServerRecord = {
+    id,
+    name: serverNameOf(
+      input.name,
+      checked.url,
+      existing.map((r) => r.name),
+    ),
+    url: checked.url,
+    auth: input.auth,
+    headerNames: headers ? Object.keys(headers) : [],
+    enabled: true,
+  }
+  return headers ? { record, headers } : { record }
+}
+
+/** The page the authorization server sends the person back to: the app itself, nothing after it. */
+export const oauthRedirectUrl = (origin: string, base: string): string => `${origin}${base}`
+
+/**
+ * The app's OAuth client as a document (CIMD), where the page's address is in it: on
+ * agent.dudko.dev the app signs in as `public/oauth/client.json` to a server that takes such
+ * documents, and registers nothing; anywhere else (a preview, the tests) it registers itself.
+ */
+export const APP_ORIGIN = 'https://agent.dudko.dev'
+export const APP_CLIENT_METADATA_URL = `${APP_ORIGIN}/app/oauth/client.json`
+export const clientMetadataUrlFor = (origin: string, base: string): string | undefined =>
+  origin === APP_ORIGIN && base === '/app/' ? APP_CLIENT_METADATA_URL : undefined

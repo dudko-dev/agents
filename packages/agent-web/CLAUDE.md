@@ -204,6 +204,17 @@ behind every decision.
   helper's tool calls on every run above it. OFF without the switch: the same golden fixture as
   the tiers. Privilege boundary: every guard has a test in `tests/subagent-dynamic.test.ts` and a
   mutation check. In-process only.
+- `src/tools/ask-user.ts` + `ask-user-shared.ts` — `config.askUser`: the `ask_user` tool, with
+  which the MODEL asks the person one closed question with 2-6 options through the host's
+  `onQuestion`. Off without a handler (no tool, no prompt note; the golden fixtures pass untouched).
+  `ask-user-shared.ts` (pure, no imports) is a COPY of the server's `src/ask-user-shared.ts`, byte
+  for byte - change both (the server's `tests/ask-user-shared.test.ts` compares them and tests
+  every guard). A helper (`spawn_subagent`) asks through its caller's channel (`SpawnSeed.askUser`,
+  one count for the tree; `askUser` is stripped from its config); a host's in-process subagent with
+  `askUser` asks through the calling run (`routeAskUser`); a worker child cannot ask. A question is
+  relayed to other tabs as an event, but nothing on the channel answers it. The wait pauses the
+  run's clock (`wait-clock.ts`). The answered event never carries the person's own words. A
+  consent-like boundary: every guard has a test in `tests/ask-user.test.ts` and a mutation check.
 - `src/wait-clock.ts` (pure, no imports) — time limits that do not count the time a PERSON takes.
   One clock per run (made in `agent/runner.ts`, on `AgentContext.clock` and
   `ToolRunContext.clock`); the executor's step limit (`chatTimeoutMs`, `deadlineSignal` in
@@ -238,7 +249,15 @@ behind every decision.
   (1.1-1.4x real, never below): keep it that way. `agent.usage` / `sessionUsage` count from the usage as it
   arrives (`charge`), not at the end of a run; per-call output caps default to shares of the window
   (`stageOutputCap` in `config.ts`, the Node sibling's rules: the host's value wins, 0 = no cap, none for a
-  stage that thinks, a cut-off call is reported with `outputCapNotice`; only the share sizes differ). A
+  stage that thinks, a cut-off call is reported with `outputCapNotice`; only the share sizes differ). "Thinks"
+  is the config's `thinking` OR what a call's usage showed (`observeReasoning`: reasoning tokens mark the
+  stage for the agent - Gemini 2.5+ / GPT-5 reason by default - and a planner / replanner / answering /
+  route call the DEFAULT cap cut off while reasoning is repeated once without it, `withReasoningRoom`;
+  the Node sibling's names, `tests/direct-answer.test.ts` here and `tests/output-caps.test.ts` there). An
+  EMPTY plan is answered by the answering stage (`synthesizeAnswer(..., { direct: true })`), never from
+  the planner's `thought`; a planner that returned nothing is `error` `code: 'no-plan'`, an empty answer
+  `'no-answer'` - never a stock sentence; the nudged empty-plan retry is for a prompted-mode planner with
+  tools only; a turn without a file after one with a file is told so (`NO_ATTACHMENT_NOTE`). A
   replanner that fails both attempts degrades to `continue` and says so (`replan.decision.failed`, an
   `error` event of phase 'replan'): same names as the Node sibling, `tests/replan-failure.test.ts`.
 - `src/context-window.ts` — the model's real window (read from WebLLM models),

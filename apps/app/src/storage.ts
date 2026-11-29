@@ -18,6 +18,11 @@ export const STORAGE = {
   files: 'agent-app-files',
   /** The local knowledge index (the memory / RAG phase): its own database too, not opened yet. */
   knowledge: 'agent-app-knowledge',
+  /**
+   * The person's own skills (the core's file system, one folder per skill): a database of its
+   * own, so neither the files nor the keys are touched when a skill is.
+   */
+  skills: 'agent-app-skills',
   /** The service worker's Cache Storage (one cache per build: this, then the build's hash). */
   shellCache: 'agent-app-shell-',
   /** localStorage / sessionStorage keys. */
@@ -31,6 +36,7 @@ export const DATABASES = [
   STORAGE.models,
   STORAGE.files,
   STORAGE.knowledge,
+  STORAGE.skills,
 ] as const
 
 /** A localStorage / sessionStorage key of the app. */
@@ -38,6 +44,12 @@ export const storageKey = (name: string): string => `${STORAGE.prefix}${name}`
 
 /** What another tab of the app can change under this one. */
 export type SharedScope = 'credentials' | 'chats' | 'models' | 'settings'
+
+/**
+ * The secrets of a person's MCP server in the vault (`STORAGE.core`): its header values, as one
+ * encrypted record. (Its OAuth tokens are the core's own records there, by the server's URL.)
+ */
+export const mcpHeadersRef = (serverId: string): string => `app:mcp:${serverId}:headers`
 
 /**
  * Where the app's hooks hear that another tab changed something. Cross-tab sync (change notices

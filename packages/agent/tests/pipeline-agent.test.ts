@@ -376,6 +376,29 @@ test('pickPipelineRoute: an answer that is not a label is no route; no routes, n
   }
 })
 
+test('pickPipelineRoute: a route call cut off at the default cap while the model reasoned is repeated without it', async () => {
+  let calls = 0
+  const llm = await startLocalOpenAI((): IScriptedReply => {
+    calls += 1
+    return calls === 1
+      ? { text: '', cutOff: true, usage: { completion: 1000, reasoning: 1000 } }
+      : { text: JSON.stringify({ route: 'revise' }) }
+  })
+  try {
+    // llmMaxRetries: 0 - the repeat is the cap rule's own (call-options.ts), not a retry.
+    const config = { ...baseConfig(llm.baseURL), llmMaxRetries: 0 }
+    const picked = await pickPipelineRoute(reviewer, 'Needs work.', { config })
+    assert.equal(picked.route, 'revise')
+    assert.deepEqual(
+      llm.requests.map((r) => r.max_tokens ?? r.max_completion_tokens),
+      [1000, undefined],
+    )
+    assert.equal(picked.usage.reasoningTokens, 1000, 'the cut attempt is counted')
+  } finally {
+    await llm.close()
+  }
+})
+
 test('pickPipelineRoute: a confident decision model answers first; an unsure one hands over', async () => {
   const llm = await startLocalOpenAI(script('revise'))
   try {

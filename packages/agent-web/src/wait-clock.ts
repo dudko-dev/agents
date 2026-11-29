@@ -287,9 +287,9 @@ const MAX_NESTING = 64
 
 /**
  * Whether an event of a run (or of a subagent of it, at any depth) says that a person started
- * or stopped being asked: a tool approval or an MCP elicitation. `key` pairs the two events of
- * one question - the ids of the subagents the event passed through are part of it, since an id
- * is unique only within the agent that made it.
+ * or stopped being asked: a tool approval, an MCP elicitation or a question of `ask_user`. `key`
+ * pairs the two events of one question - the ids of the subagents the event passed through are
+ * part of it, since an id is unique only within the agent that made it.
  */
 export const humanWaitOf = (event: unknown): { key: string; waiting: boolean } | undefined => {
   let current = event as { type?: unknown; id?: unknown; event?: unknown } | null | undefined
@@ -310,6 +310,10 @@ export const humanWaitOf = (event: unknown): { key: string; waiting: boolean } |
       return { key: `${path}elicitation:${current.id}`, waiting: true }
     case 'mcp.elicitation-answered':
       return { key: `${path}elicitation:${current.id}`, waiting: false }
+    case 'user.question-asked':
+      return { key: `${path}question:${current.id}`, waiting: true }
+    case 'user.question-answered':
+      return { key: `${path}question:${current.id}`, waiting: false }
     default:
       return undefined
   }
