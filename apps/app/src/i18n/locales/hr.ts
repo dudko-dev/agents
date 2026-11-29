@@ -154,6 +154,86 @@ const hr: Catalog = {
     'Uklanja iz ovog preglednika vaše ključeve, razgovore, popise modela i postavke te izvanmrežnu kopiju aplikacije. Pružatelji ništa od toga ne čuvaju.',
   'set.deleteAllConfirm':
     'Izbrisati vaše ključeve, razgovore, popise modela i postavke s ovog uređaja? To se ne može poništiti.',
+  'set.deleteAllGo': 'Izbriši sve',
+  'bk.backUpFirst': 'Najprije sigurnosna kopija',
+  'bk.title': 'Sigurnosna kopija',
+  'bk.lead':
+    'Jedna datoteka s vašim razgovorima, postavkama, odabranim modelima, vještinama i MCP poslužiteljima – i, ako želite, s datotekama i ključevima. Čuvajte je izvan ovog preglednika: u Datotekama, u oblaku ili na računalu.',
+  'bk.ios':
+    'Na iPhoneu i iPadu svaka kopija aplikacije na početnom zaslonu ima vlastite ključeve, razgovore i datoteke: ponovno dodana kopija počinje prazna, a uklanjanje kopije briše sve što sadrži. Za prijelaz na novu kopiju napravite sigurnosnu kopiju u staroj i vratite je u novoj.',
+  'bk.last': 'Zadnja sigurnosna kopija: {date}',
+  'bk.never': 'Zadnja sigurnosna kopija: još nije bilo',
+  'bk.backUp': 'Napravi sigurnosnu kopiju',
+  'bk.restore': 'Vrati iz sigurnosne kopije',
+  'bk.start': 'Prelazite s druge kopije aplikacije? Ovdje vratite njezinu sigurnosnu kopiju.',
+  'bk.includeFiles': 'Uključi datoteke',
+  'bk.filesCount': 'Datoteke: {count}, {size}',
+  'bk.passphraseTitle': 'Ključevi (neobavezno)',
+  'bk.passphrase': 'Lozinka-fraza',
+  'bk.passphraseAgain': 'Lozinka-fraza ponovno',
+  'bk.passphraseHint':
+    'Najmanje {min} znakova. Nekoliko nepovezanih riječi lako je zapamtiti, a teško pogoditi.',
+  'bk.strength.weak': 'Jačina: slaba',
+  'bk.strength.fair': 'Jačina: srednja',
+  'bk.strength.strong': 'Jačina: jaka',
+  'bk.noKeys':
+    'Bez lozinke-fraze ključevi nisu u ovoj sigurnosnoj kopiji – nakon vraćanja unijet ćete ih ponovno.',
+  'bk.withKeys':
+    'Vaši ključevi i vrijednosti MCP zaglavlja idu u sigurnosnu kopiju, šifrirani ovom lozinkom-frazom. Bez nje ih nitko ne može pročitati, pa ni ova aplikacija. Lozinku-frazu čuvajte odvojeno od datoteke.',
+  'bk.oauthNote':
+    'Prijave na MCP poslužitelje nikad nisu u sigurnosnoj kopiji: nakon vraćanja prijavite se ponovno.',
+  'bk.download': 'Preuzmi sigurnosnu kopiju',
+  'bk.saved': 'Spremljeno kao {name}. Čuvajte je izvan ovog preglednika.',
+  'bk.err.short': 'Lozinka-fraza kraća je od {min} znakova.',
+  'bk.err.mismatch': 'Dvije lozinke-fraze nisu iste.',
+  'bk.err.files':
+    'Vaše datoteke zajedno imaju više od {mb} MB: previše za jednu sigurnosnu kopiju. Isključite „Uključi datoteke” ili najprije izbrišite neke datoteke.',
+  'bk.err.failed': 'Sigurnosnu kopiju nije bilo moguće napraviti. Ništa nije spremljeno.',
+  'bk.restoreLead':
+    'Odaberite datoteku sigurnosne kopije ove aplikacije. Ništa se ne zapisuje prije nego što vidite što je u njoj.',
+  'bk.choose': 'Odaberi datoteku sigurnosne kopije',
+  'bk.made': 'Napravljeno {date}.',
+  'bk.part.chats': 'Razgovori: {count}',
+  'bk.part.settings': 'Postavke (vaše se zamjenjuju)',
+  'bk.part.models': 'Odabrani modeli: {count}',
+  'bk.part.skills': 'Vještine: {count}',
+  'bk.part.mcp': 'MCP poslužitelji: {count}',
+  'bk.part.bad': 'Ovaj dio nije prošao provjere i izostavlja se.',
+  'bk.replaceSkills': 'Zamijeni moje vještine istog naziva: {names}',
+  'bk.merge':
+    'Razgovori i datoteke dodaju se uz vaše i ništa vaše se ne prepisuje. Razgovor koji postoji na oba mjesta ostaje u novijoj verziji.',
+  'bk.keysInside': 'Ključevi su u ovoj sigurnosnoj kopiji, zaštićeni lozinkom-frazom.',
+  'bk.keysOutside': 'Ključevi nisu u ovoj sigurnosnoj kopiji – unijet ćete ih ponovno.',
+  'bk.keysPassphrase': 'Lozinka-fraza sigurnosne kopije',
+  'bk.restoreNow': 'Vrati',
+  'bk.restoreNoKeys': 'Vrati bez ključeva',
+  'bk.err.notBackup': 'Ova datoteka nije sigurnosna kopija ove aplikacije.',
+  'bk.err.damaged':
+    'Ova sigurnosna kopija oštećena je ili izmijenjena i ne može se pročitati. Ništa nije vraćeno.',
+  'bk.err.tooLarge': 'Ova je datoteka veća nego što sigurnosna kopija ove aplikacije može biti.',
+  'bk.err.newer':
+    'Ovu sigurnosnu kopiju napravila je novija verzija aplikacije. Ponovno učitajte aplikaciju da se ažurira pa pokušajte ponovno.',
+  'bk.err.needPassphrase': 'Upišite lozinku-frazu sigurnosne kopije ili vratite bez ključeva.',
+  'bk.err.passphrase':
+    'Ova lozinka-fraza ne otvara ključeve ove sigurnosne kopije. Ništa nije vraćeno.',
+  'bk.err.write':
+    'ovaj dio nije bilo moguće zapisati (je li pohrana puna?) i ništa od njega nije zadržano.',
+  'bk.done': 'Vraćeno. Ponovno pokrenite aplikaciju da vidite sve.',
+  'bk.res.chats':
+    'Razgovori: dodano – {added}, ažurirano – {updated}, ostavljeno kako je bilo – {kept}.',
+  'bk.res.files':
+    'Datoteke: dodano – {added} (od toga uz datoteku istog naziva – {renamed}), već su bile tu – {same}.',
+  'bk.res.skills': 'Vještine: dodano – {added}, zamijenjeno – {replaced}, vaših zadržano – {kept}.',
+  'bk.res.mcp': 'MCP poslužitelji: dodano – {added}, već su bili tu – {kept}.',
+  'bk.res.models': 'Odabrani modeli: vraćeni.',
+  'bk.res.settings': 'Postavke: vraćene.',
+  'bk.res.keys': 'Ključevi: vraćeno – {added}, zadržano – {kept} (ovaj uređaj ima vlastite).',
+  'bk.res.noKeys': 'Nijedan ključ nije vraćen: unesite ih ponovno u Postavke, Pružatelji.',
+  'bk.res.signIn':
+    'MCP poslužitelji s prijavom: prijavite se ponovno u Postavke, MCP poslužitelji.',
+  'bk.res.noHeaders':
+    'MCP poslužitelji čije vrijednosti zaglavlja nisu bile u sigurnosnoj kopiji ne mogu se povezati: uklonite ih i ponovno dodajte s vrijednostima.',
+  'bk.restart': 'Ponovno pokreni aplikaciju',
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplikacija i podaci',
   'common.cancel': 'Odustani',

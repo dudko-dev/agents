@@ -148,6 +148,88 @@ const tr: Catalog = {
     'Anahtarlarınızı, sohbetlerinizi, model listelerinizi ve ayarlarınızı bu tarayıcıdan, uygulamanın çevrimdışı kopyasıyla birlikte kaldırır. Sağlayıcılar bunlardan hiçbirini saklamaz.',
   'set.deleteAllConfirm':
     'Anahtarlarınız, sohbetleriniz, model listeleriniz ve ayarlarınız bu cihazdan silinsin mi? Bu işlem geri alınamaz.',
+  'set.deleteAllGo': 'Her şeyi sil',
+  'bk.backUpFirst': 'Önce yedekle',
+  'bk.title': 'Yedek',
+  'bk.lead':
+    'Sohbetleriniz, ayarlarınız, seçtiğiniz modeller, becerileriniz ve MCP sunucularınızla tek bir dosya – isterseniz dosyalarınız ve anahtarlarınızla birlikte. Bu tarayıcının dışında saklayın: Dosyalar’da, bir bulutta ya da bir bilgisayarda.',
+  'bk.ios':
+    'iPhone ve iPad’de ana ekrandaki her uygulama kopyasının kendi anahtarları, sohbetleri ve dosyaları vardır: yeniden eklenen bir kopya boş başlar, bir kopyayı kaldırmak da içindekileri siler. Yeni bir kopyaya geçmek için eskisinde yedekleyin, yenisinde geri yükleyin.',
+  'bk.last': 'Son yedek: {date}',
+  'bk.never': 'Son yedek: henüz yok',
+  'bk.backUp': 'Yedekle',
+  'bk.restore': 'Yedekten geri yükle',
+  'bk.start':
+    'Uygulamanın başka bir kopyasından mı geliyorsunuz? Onun yedeğini burada geri yükleyin.',
+  'bk.includeFiles': 'Dosyaları da ekle',
+  'bk.filesCount': 'Dosyalar: {count}, {size}',
+  'bk.passphraseTitle': 'Anahtarlar (isteğe bağlı)',
+  'bk.passphrase': 'Parola cümlesi',
+  'bk.passphraseAgain': 'Parola cümlesi tekrar',
+  'bk.passphraseHint':
+    'En az {min} karakter. Birbiriyle ilgisiz birkaç sözcük kolay hatırlanır, zor tahmin edilir.',
+  'bk.strength.weak': 'Güç: zayıf',
+  'bk.strength.fair': 'Güç: orta',
+  'bk.strength.strong': 'Güç: güçlü',
+  'bk.noKeys':
+    'Parola cümlesi olmadan anahtarlar bu yedekte yer almaz – geri yüklemeden sonra onları yeniden gireceksiniz.',
+  'bk.withKeys':
+    'Anahtarlarınız ve MCP üst bilgi değerleri bu parola cümlesiyle şifrelenerek yedeğe girer. O olmadan kimse onları okuyamaz, bu uygulama da. Parola cümlesini dosyadan ayrı saklayın.',
+  'bk.oauthNote':
+    'MCP sunucularındaki oturumlar hiçbir zaman yedekte yer almaz: geri yüklemeden sonra yeniden oturum açın.',
+  'bk.download': 'Yedeği indir',
+  'bk.saved': '{name} olarak kaydedildi. Bu tarayıcının dışında saklayın.',
+  'bk.err.short': 'Parola cümlesi {min} karakterden kısa.',
+  'bk.err.mismatch': 'İki parola cümlesi aynı değil.',
+  'bk.err.files':
+    'Dosyalarınız toplamda {mb} MB’tan büyük: tek bir yedek için fazla. “Dosyaları da ekle” işaretini kaldırın ya da önce bazı dosyaları silin.',
+  'bk.err.failed': 'Yedek oluşturulamadı. Hiçbir şey kaydedilmedi.',
+  'bk.restoreLead':
+    'Bu uygulamanın oluşturduğu bir yedek dosyası seçin. İçinde ne olduğunu görmeden hiçbir şey yazılmaz.',
+  'bk.choose': 'Yedek dosyasını seç',
+  'bk.made': 'Oluşturulma: {date}.',
+  'bk.part.chats': 'Sohbetler: {count}',
+  'bk.part.settings': 'Ayarlar (sizinkiler değiştirilir)',
+  'bk.part.models': 'Seçilen modeller: {count}',
+  'bk.part.skills': 'Beceriler: {count}',
+  'bk.part.mcp': 'MCP sunucuları: {count}',
+  'bk.part.bad': 'Bu bölüm denetimlerden geçemedi ve dışarıda bırakıldı.',
+  'bk.replaceSkills': 'Aynı adlı becerilerimi değiştir: {names}',
+  'bk.merge':
+    'Sohbetler ve dosyalar sizinkilerin yanına eklenir, sizin hiçbir şeyinizin üzerine yazılmaz. İki tarafta da olan bir sohbet daha yeni sürümüyle kalır.',
+  'bk.keysInside': 'Anahtarlar bu yedekte, bir parola cümlesiyle korunuyor.',
+  'bk.keysOutside': 'Anahtarlar bu yedekte yok – onları yeniden gireceksiniz.',
+  'bk.keysPassphrase': 'Yedeğin parola cümlesi',
+  'bk.restoreNow': 'Geri yükle',
+  'bk.restoreNoKeys': 'Anahtarlar olmadan geri yükle',
+  'bk.err.notBackup': 'Bu dosya bu uygulamanın bir yedeği değil.',
+  'bk.err.damaged':
+    'Bu yedek bozuk ya da değiştirilmiş, bu yüzden okunamıyor. Hiçbir şey geri yüklenmedi.',
+  'bk.err.tooLarge': 'Bu dosya, bu uygulamanın bir yedeğinin olabileceğinden büyük.',
+  'bk.err.newer':
+    'Bu yedek uygulamanın daha yeni bir sürümüyle oluşturulmuş. Güncellemek için uygulamayı yeniden yükleyin, sonra tekrar deneyin.',
+  'bk.err.needPassphrase': 'Yedeğin parola cümlesini girin ya da anahtarlar olmadan geri yükleyin.',
+  'bk.err.passphrase':
+    'Bu parola cümlesi bu yedeğin anahtarlarını açmıyor. Hiçbir şey geri yüklenmedi.',
+  'bk.err.write': 'bu bölüm yazılamadı (depolama dolu mu?) ve ondan hiçbir şey tutulmadı.',
+  'bk.done': 'Geri yüklendi. Her şeyi görmek için uygulamayı yeniden başlatın.',
+  'bk.res.chats': 'Sohbetler: eklenen {added}, güncellenen {updated}, olduğu gibi kalan {kept}.',
+  'bk.res.files':
+    'Dosyalar: eklenen {added} (bunlardan {renamed} tanesi aynı adlı bir dosyanın yanına), zaten olan {same}.',
+  'bk.res.skills':
+    'Beceriler: eklenen {added}, değiştirilen {replaced}, korunan sizinkiler {kept}.',
+  'bk.res.mcp': 'MCP sunucuları: eklenen {added}, zaten olan {kept}.',
+  'bk.res.models': 'Seçilen modeller: geri yüklendi.',
+  'bk.res.settings': 'Ayarlar: geri yüklendi.',
+  'bk.res.keys':
+    'Anahtarlar: geri yüklenen {added}, korunan {kept} (bu cihazın kendi anahtarları var).',
+  'bk.res.noKeys':
+    'Hiçbir anahtar geri yüklenmedi: onları Ayarlar, Sağlayıcılar bölümünde yeniden girin.',
+  'bk.res.signIn':
+    'Oturum açılan MCP sunucuları: Ayarlar, MCP sunucuları bölümünde yeniden oturum açın.',
+  'bk.res.noHeaders':
+    'Üst bilgi değerleri yedekte olmayan MCP sunucuları bağlanamaz: onları kaldırın ve değerleriyle yeniden ekleyin.',
+  'bk.restart': 'Uygulamayı yeniden başlat',
   // ── skills and MCP servers ──
   'set.tabApp': 'Uygulama ve veriler',
   'common.cancel': 'İptal',

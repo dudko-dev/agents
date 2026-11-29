@@ -149,6 +149,85 @@ const sq: Catalog = {
     'Heq nga ky shfletues çelësat, bisedat, listat e modeleve dhe cilësimet tuaja, si dhe kopjen jashtë linje të aplikacionit. Ofruesit nuk ruajnë asgjë prej tyre.',
   'set.deleteAllConfirm':
     'Të fshihen çelësat, bisedat, listat e modeleve dhe cilësimet tuaja nga kjo pajisje? Kjo nuk mund të zhbëhet.',
+  'set.deleteAllGo': 'Fshi gjithçka',
+  'bk.backUpFirst': 'Bëni fillimisht një kopje',
+  'bk.title': 'Kopje rezervë',
+  'bk.lead':
+    'Një skedar i vetëm me bisedat, cilësimet, modelet e zgjedhura, aftësitë dhe serverët tuaj MCP – dhe, nëse doni, me skedarët dhe çelësat tuaj. Ruajeni jashtë këtij shfletuesi: te Skedarët, në një re ose në një kompjuter.',
+  'bk.ios':
+    'Në iPhone dhe iPad, çdo kopje e aplikacionit në ekranin bazë ka çelësat, bisedat dhe skedarët e vet: një kopje e shtuar sërish nis bosh, dhe heqja e një kopjeje fshin gjithçka që ajo mban. Për të kaluar në një kopje të re, bëni një kopje rezervë te e vjetra dhe rikthejeni te e reja.',
+  'bk.last': 'Kopja rezervë e fundit: {date}',
+  'bk.never': 'Kopja rezervë e fundit: asnjëherë',
+  'bk.backUp': 'Bëni kopje rezervë',
+  'bk.restore': 'Riktheni nga një kopje rezervë',
+  'bk.start': 'Po vini nga një kopje tjetër e aplikacionit? Riktheni këtu kopjen e saj rezervë.',
+  'bk.includeFiles': 'Përfshini skedarët',
+  'bk.filesCount': 'Skedarë: {count}, {size}',
+  'bk.passphraseTitle': 'Çelësat (opsionale)',
+  'bk.passphrase': 'Frazëkalimi',
+  'bk.passphraseAgain': 'Frazëkalimi sërish',
+  'bk.passphraseHint':
+    'Të paktën {min} shenja. Disa fjalë pa lidhje me njëra-tjetrën mbahen mend lehtë dhe gjenden vështirë.',
+  'bk.strength.weak': 'Fortësia: e dobët',
+  'bk.strength.fair': 'Fortësia: mesatare',
+  'bk.strength.strong': 'Fortësia: e fortë',
+  'bk.noKeys': 'Pa frazëkalim, çelësat nuk janë në këtë kopje – pas rikthimit do t’i jepni sërish.',
+  'bk.withKeys':
+    'Çelësat tuaj dhe vlerat e kokave MCP hyjnë në kopje, të fshehtëzuara me këtë frazëkalim. Pa të askush nuk mund t’i lexojë, as ky aplikacion. Ruajeni frazëkalimin veç skedarit.',
+  'bk.oauthNote':
+    'Hyrjet në serverët MCP nuk janë kurrë në një kopje rezervë: pas rikthimit, hyni sërish.',
+  'bk.download': 'Shkarkoni kopjen rezervë',
+  'bk.saved': 'U ruajt si {name}. Ruajeni jashtë këtij shfletuesi.',
+  'bk.err.short': 'Frazëkalimi ka më pak se {min} shenja.',
+  'bk.err.mismatch': 'Dy frazëkalimet nuk janë njësoj.',
+  'bk.err.files':
+    'Skedarët tuaj kalojnë gjithsej {mb} MB: shumë për një kopje. Hiqni shenjën te “Përfshini skedarët” ose fshini fillimisht disa skedarë.',
+  'bk.err.failed': 'Kopja rezervë nuk u bë dot. Nuk u ruajt asgjë.',
+  'bk.restoreLead':
+    'Zgjidhni një skedar kopjeje rezervë të bërë nga ky aplikacion. Nuk shkruhet asgjë para se të shihni çfarë ka brenda.',
+  'bk.choose': 'Zgjidhni skedarin e kopjes',
+  'bk.made': 'Bërë më {date}.',
+  'bk.part.chats': 'Biseda: {count}',
+  'bk.part.settings': 'Cilësimet (tuajat zëvendësohen)',
+  'bk.part.models': 'Modele të zgjedhura: {count}',
+  'bk.part.skills': 'Aftësi: {count}',
+  'bk.part.mcp': 'Serverë MCP: {count}',
+  'bk.part.bad': 'Kjo pjesë nuk i kaloi kontrollet dhe lihet jashtë.',
+  'bk.replaceSkills': 'Zëvendësoni aftësitë e mia me të njëjtin emër: {names}',
+  'bk.merge':
+    'Bisedat dhe skedarët shtohen pranë tuajave dhe asgjë e juaja nuk mbishkruhet. Një bisedë që është në të dyja mbetet në versionin më të ri.',
+  'bk.keysInside': 'Çelësat janë në këtë kopje, të mbrojtur me frazëkalim.',
+  'bk.keysOutside': 'Çelësat nuk janë në këtë kopje – do t’i jepni sërish.',
+  'bk.keysPassphrase': 'Frazëkalimi i kopjes',
+  'bk.restoreNow': 'Riktheni',
+  'bk.restoreNoKeys': 'Riktheni pa çelësat',
+  'bk.err.notBackup': 'Ky skedar nuk është kopje rezervë e këtij aplikacioni.',
+  'bk.err.damaged':
+    'Kjo kopje është e dëmtuar ose është ndryshuar, prandaj nuk lexohet dot. Nuk u rikthye asgjë.',
+  'bk.err.tooLarge':
+    'Ky skedar është më i madh se sa mund të jetë një kopje rezervë e këtij aplikacioni.',
+  'bk.err.newer':
+    'Kjo kopje është bërë nga një version më i ri i aplikacionit. Ringarkoni aplikacionin që të përditësohet dhe provoni sërish.',
+  'bk.err.needPassphrase': 'Jepni frazëkalimin e kopjes, ose riktheni pa çelësat.',
+  'bk.err.passphrase': 'Ky frazëkalim nuk i hap çelësat e kësaj kopjeje. Nuk u rikthye asgjë.',
+  'bk.err.write':
+    'kjo pjesë nuk u shkrua dot (mos është plot hapësira?) dhe nuk u mbajt asgjë prej saj.',
+  'bk.done': 'U rikthye. Rinisni aplikacionin që të shihni gjithçka.',
+  'bk.res.chats':
+    'Biseda: të shtuara {added}, të përditësuara {updated}, të lëna siç ishin {kept}.',
+  'bk.res.files':
+    'Skedarë: të shtuar {added} (prej tyre {renamed} pranë një skedari me të njëjtin emër), ishin tashmë {same}.',
+  'bk.res.skills':
+    'Aftësi: të shtuara {added}, të zëvendësuara {replaced}, tuajat të mbajtura {kept}.',
+  'bk.res.mcp': 'Serverë MCP: të shtuar {added}, ishin tashmë {kept}.',
+  'bk.res.models': 'Modelet e zgjedhura: u rikthyen.',
+  'bk.res.settings': 'Cilësimet: u rikthyen.',
+  'bk.res.keys': 'Çelësa: të rikthyer {added}, të mbajtur {kept} (kjo pajisje ka të vetët).',
+  'bk.res.noKeys': 'Nuk u rikthye asnjë çelës: jepini sërish te Cilësimet, Ofruesit.',
+  'bk.res.signIn': 'Serverë MCP me hyrje: hyni sërish te Cilësimet, Serverët MCP.',
+  'bk.res.noHeaders':
+    'Serverët MCP, vlerat e kokave të të cilëve nuk ishin në kopje, nuk lidhen dot: hiqini dhe shtojini sërish me vlerat.',
+  'bk.restart': 'Rinisni aplikacionin',
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplikacioni dhe të dhënat',
   'common.cancel': 'Anulo',

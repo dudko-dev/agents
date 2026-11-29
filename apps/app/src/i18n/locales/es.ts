@@ -158,6 +158,89 @@ const es: Catalog = {
     'Quita de este navegador tus claves, chats, listas de modelos y ajustes, y la copia sin conexión de la aplicación. Los proveedores no guardan nada de ello.',
   'set.deleteAllConfirm':
     '¿Borrar tus claves, chats, listas de modelos y ajustes de este dispositivo? No se puede deshacer.',
+  'set.deleteAllGo': 'Borrar todo',
+  'bk.backUpFirst': 'Hacer antes una copia',
+  'bk.title': 'Copia de seguridad',
+  'bk.lead':
+    'Un solo archivo con tus chats, ajustes, modelos elegidos, habilidades y servidores MCP – y, si quieres, tus archivos y tus claves. Guárdalo fuera de este navegador: en Archivos, en una nube o en un ordenador.',
+  'bk.ios':
+    'En iPhone y iPad, cada copia de la app en la pantalla de inicio guarda sus propias claves, chats y archivos: una copia añadida de nuevo empieza vacía, y quitar una copia borra lo que contiene. Para pasar a una copia nueva, haz una copia de seguridad en la antigua y restáurala en la nueva.',
+  'bk.last': 'Última copia de seguridad: {date}',
+  'bk.never': 'Última copia de seguridad: nunca',
+  'bk.backUp': 'Hacer una copia de seguridad',
+  'bk.restore': 'Restaurar una copia de seguridad',
+  'bk.start': '¿Vienes de otra copia de la app? Restaura aquí su copia de seguridad.',
+  'bk.includeFiles': 'Incluir los archivos',
+  'bk.filesCount': 'Archivos: {count}, {size}',
+  'bk.passphraseTitle': 'Claves (opcional)',
+  'bk.passphrase': 'Frase de contraseña',
+  'bk.passphraseAgain': 'Frase de contraseña otra vez',
+  'bk.passphraseHint':
+    'Al menos {min} caracteres. Unas cuantas palabras sin relación entre sí son fáciles de recordar y difíciles de adivinar.',
+  'bk.strength.weak': 'Solidez: baja',
+  'bk.strength.fair': 'Solidez: media',
+  'bk.strength.strong': 'Solidez: alta',
+  'bk.noKeys':
+    'Sin frase de contraseña, las claves no van en esta copia – tendrás que escribirlas de nuevo tras restaurar.',
+  'bk.withKeys':
+    'Tus claves y los valores de las cabeceras MCP van en la copia, cifrados con esta frase de contraseña. Sin ella nadie puede leerlos, ni siquiera esta app. Guarda la frase aparte del archivo.',
+  'bk.oauthNote':
+    'Los inicios de sesión en servidores MCP nunca van en una copia: tras restaurar, vuelve a iniciar sesión.',
+  'bk.download': 'Descargar la copia de seguridad',
+  'bk.saved': 'Guardada como {name}. Guárdala fuera de este navegador.',
+  'bk.err.short': 'La frase de contraseña tiene menos de {min} caracteres.',
+  'bk.err.mismatch': 'Las dos frases de contraseña no coinciden.',
+  'bk.err.files':
+    'Tus archivos ocupan más de {mb} MB en total: demasiado para una copia. Desmarca «Incluir los archivos» o borra antes algunos archivos.',
+  'bk.err.failed': 'No se pudo hacer la copia de seguridad. No se ha guardado nada.',
+  'bk.restoreLead':
+    'Elige un archivo de copia de seguridad de esta app. No se escribe nada antes de que veas lo que contiene.',
+  'bk.choose': 'Elegir el archivo de la copia',
+  'bk.made': 'Hecha el {date}.',
+  'bk.part.chats': 'Chats: {count}',
+  'bk.part.settings': 'Ajustes (los tuyos se reemplazan)',
+  'bk.part.models': 'Modelos elegidos: {count}',
+  'bk.part.skills': 'Habilidades: {count}',
+  'bk.part.mcp': 'Servidores MCP: {count}',
+  'bk.part.bad': 'Esta parte no ha superado las comprobaciones y se deja fuera.',
+  'bk.replaceSkills': 'Reemplazar mis habilidades con el mismo nombre: {names}',
+  'bk.merge':
+    'Los chats y los archivos se añaden junto a los tuyos y no se sobrescribe nada tuyo. Un chat que esté en los dos lados se queda en su versión más reciente.',
+  'bk.keysInside': 'Las claves están en esta copia, protegidas con una frase de contraseña.',
+  'bk.keysOutside': 'Las claves no están en esta copia – tendrás que escribirlas de nuevo.',
+  'bk.keysPassphrase': 'Frase de contraseña de la copia',
+  'bk.restoreNow': 'Restaurar',
+  'bk.restoreNoKeys': 'Restaurar sin las claves',
+  'bk.err.notBackup': 'Este archivo no es una copia de seguridad de esta app.',
+  'bk.err.damaged':
+    'Esta copia está dañada o ha sido modificada, así que no se puede leer. No se ha restaurado nada.',
+  'bk.err.tooLarge':
+    'Este archivo es más grande de lo que puede ser una copia de seguridad de esta app.',
+  'bk.err.newer':
+    'Esta copia la hizo una versión más nueva de la app. Recarga la app para actualizarla y vuelve a intentarlo.',
+  'bk.err.needPassphrase': 'Escribe la frase de contraseña de la copia, o restaura sin las claves.',
+  'bk.err.passphrase':
+    'Esta frase de contraseña no abre las claves de esta copia. No se ha restaurado nada.',
+  'bk.err.write':
+    'esta parte no se ha podido escribir (¿está lleno el almacenamiento?) y no se ha guardado nada de ella.',
+  'bk.done': 'Restaurado. Reinicia la app para verlo todo.',
+  'bk.res.chats': 'Chats: añadidos {added}, actualizados {updated}, sin cambios {kept}.',
+  'bk.res.files':
+    'Archivos: añadidos {added} ({renamed} de ellos junto a un archivo del mismo nombre), ya estaban {same}.',
+  'bk.res.skills':
+    'Habilidades: añadidas {added}, reemplazadas {replaced}, tuyas conservadas {kept}.',
+  'bk.res.mcp': 'Servidores MCP: añadidos {added}, ya estaban {kept}.',
+  'bk.res.models': 'Modelos elegidos: restaurados.',
+  'bk.res.settings': 'Ajustes: restaurados.',
+  'bk.res.keys':
+    'Claves: restauradas {added}, conservadas {kept} (este dispositivo tiene las suyas).',
+  'bk.res.noKeys':
+    'No se ha restaurado ninguna clave: escríbelas de nuevo en Ajustes, Proveedores.',
+  'bk.res.signIn':
+    'Servidores MCP con inicio de sesión: vuelve a iniciar sesión en Ajustes, Servidores MCP.',
+  'bk.res.noHeaders':
+    'Los servidores MCP cuyos valores de cabecera no estaban en la copia no pueden conectarse: quítalos y vuelve a añadirlos con sus valores.',
+  'bk.restart': 'Reiniciar la app',
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplicación y datos',
   'common.cancel': 'Cancelar',

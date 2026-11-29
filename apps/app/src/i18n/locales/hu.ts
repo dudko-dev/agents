@@ -154,6 +154,88 @@ const hu: Catalog = {
     'Eltávolítja ebből a böngészőből a kulcsait, csevegéseit, modelllistáit és beállításait, valamint az alkalmazás offline példányát. A szolgáltatók ebből semmit sem őriznek.',
   'set.deleteAllConfirm':
     'Törli a kulcsait, csevegéseit, modelllistáit és beállításait erről az eszközről? Ez nem vonható vissza.',
+  'set.deleteAllGo': 'Minden törlése',
+  'bk.backUpFirst': 'Előbb mentés',
+  'bk.title': 'Biztonsági mentés',
+  'bk.lead':
+    'Egyetlen fájl a csevegéseivel, beállításaival, választott modelljeivel, készségeivel és MCP-kiszolgálóival – és ha kéri, a fájljaival és kulcsaival. Tartsa ezen a böngészőn kívül: a Fájlok appban, egy felhőtárhelyen vagy egy számítógépen.',
+  'bk.ios':
+    'iPhone-on és iPaden az alkalmazás minden főképernyős példányának saját kulcsai, csevegései és fájljai vannak: az újra hozzáadott példány üresen indul, egy példány eltávolítása pedig törli, amit tartalmaz. Új példányra váltáshoz készítsen mentést a régiben, és állítsa vissza az újban.',
+  'bk.last': 'Utolsó mentés: {date}',
+  'bk.never': 'Utolsó mentés: még nem volt',
+  'bk.backUp': 'Mentés',
+  'bk.restore': 'Visszaállítás mentésből',
+  'bk.start': 'Az alkalmazás egy másik példányáról érkezik? Állítsa vissza itt annak mentését.',
+  'bk.includeFiles': 'Fájlokkal együtt',
+  'bk.filesCount': 'Fájlok: {count}, {size}',
+  'bk.passphraseTitle': 'Kulcsok (nem kötelező)',
+  'bk.passphrase': 'Jelmondat',
+  'bk.passphraseAgain': 'Jelmondat még egyszer',
+  'bk.passphraseHint':
+    'Legalább {min} karakter. Néhány egymáshoz nem kapcsolódó szót könnyű megjegyezni és nehéz kitalálni.',
+  'bk.strength.weak': 'Erősség: gyenge',
+  'bk.strength.fair': 'Erősség: közepes',
+  'bk.strength.strong': 'Erősség: erős',
+  'bk.noKeys':
+    'Jelmondat nélkül a kulcsok nincsenek ebben a mentésben – visszaállítás után újra meg kell adnia őket.',
+  'bk.withKeys':
+    'A kulcsai és az MCP-fejlécek értékei bekerülnek a mentésbe, ezzel a jelmondattal titkosítva. Nélküle senki sem tudja elolvasni őket, ez az alkalmazás sem. A jelmondatot a fájltól külön tárolja.',
+  'bk.oauthNote':
+    'Az MCP-kiszolgálókra való bejelentkezések soha nincsenek a mentésben: visszaállítás után jelentkezzen be újra.',
+  'bk.download': 'Mentés letöltése',
+  'bk.saved': 'Mentve ezen a néven: {name}. Tartsa ezen a böngészőn kívül.',
+  'bk.err.short': 'A jelmondat rövidebb {min} karakternél.',
+  'bk.err.mismatch': 'A két jelmondat nem egyezik.',
+  'bk.err.files':
+    'A fájljai együtt több mint {mb} MB-osak: ez túl sok egy mentéshez. Vegye ki a pipát a „Fájlokkal együtt” elől, vagy előbb töröljön néhány fájlt.',
+  'bk.err.failed': 'A mentés nem készült el. Semmi sem lett elmentve.',
+  'bk.restoreLead':
+    'Válasszon egy ezzel az alkalmazással készült mentésfájlt. Semmi sem íródik be, amíg nem látta, mi van benne.',
+  'bk.choose': 'Mentésfájl kiválasztása',
+  'bk.made': 'Készült: {date}.',
+  'bk.part.chats': 'Csevegések: {count}',
+  'bk.part.settings': 'Beállítások (az önéi lecserélődnek)',
+  'bk.part.models': 'Választott modellek: {count}',
+  'bk.part.skills': 'Készségek: {count}',
+  'bk.part.mcp': 'MCP-kiszolgálók: {count}',
+  'bk.part.bad': 'Ez a rész nem ment át az ellenőrzésen, ezért kimarad.',
+  'bk.replaceSkills': 'Az azonos nevű készségeim cseréje: {names}',
+  'bk.merge':
+    'A csevegések és a fájlok az önéi mellé kerülnek, és semmi sem íródik felül. Az a csevegés, amely mindkét helyen megvan, az újabb változatában marad.',
+  'bk.keysInside': 'A kulcsok ebben a mentésben vannak, jelmondattal védve.',
+  'bk.keysOutside': 'A kulcsok nincsenek ebben a mentésben – újra meg kell adnia őket.',
+  'bk.keysPassphrase': 'A mentés jelmondata',
+  'bk.restoreNow': 'Visszaállítás',
+  'bk.restoreNoKeys': 'Visszaállítás kulcsok nélkül',
+  'bk.err.notBackup': 'Ez a fájl nem ennek az alkalmazásnak a mentése.',
+  'bk.err.damaged':
+    'Ez a mentés sérült vagy módosították, ezért nem olvasható. Semmi sem lett visszaállítva.',
+  'bk.err.tooLarge': 'Ez a fájl nagyobb, mint amekkora ennek az alkalmazásnak egy mentése lehet.',
+  'bk.err.newer':
+    'Ezt a mentést az alkalmazás egy újabb verziója készítette. Töltse újra az alkalmazást a frissítéshez, majd próbálja újra.',
+  'bk.err.needPassphrase': 'Adja meg a mentés jelmondatát, vagy állítsa vissza kulcsok nélkül.',
+  'bk.err.passphrase':
+    'Ez a jelmondat nem nyitja meg ennek a mentésnek a kulcsait. Semmi sem lett visszaállítva.',
+  'bk.err.write':
+    'ezt a részt nem sikerült beírni (megtelt a tárhely?), és semmi sem maradt meg belőle.',
+  'bk.done': 'Visszaállítva. Indítsa újra az alkalmazást, hogy mindent lásson.',
+  'bk.res.chats':
+    'Csevegések: hozzáadva {added}, frissítve {updated}, változatlanul hagyva {kept}.',
+  'bk.res.files':
+    'Fájlok: hozzáadva {added} (ebből {renamed} egy azonos nevű fájl mellé), már megvolt {same}.',
+  'bk.res.skills': 'Készségek: hozzáadva {added}, lecserélve {replaced}, az önéi megtartva {kept}.',
+  'bk.res.mcp': 'MCP-kiszolgálók: hozzáadva {added}, már megvolt {kept}.',
+  'bk.res.models': 'Választott modellek: visszaállítva.',
+  'bk.res.settings': 'Beállítások: visszaállítva.',
+  'bk.res.keys':
+    'Kulcsok: visszaállítva {added}, megtartva {kept} (ennek az eszköznek sajátja van).',
+  'bk.res.noKeys':
+    'Egy kulcs sem lett visszaállítva: adja meg őket újra a Beállítások, Szolgáltatók részben.',
+  'bk.res.signIn':
+    'Bejelentkezést kérő MCP-kiszolgálók: jelentkezzen be újra a Beállítások, MCP-kiszolgálók részben.',
+  'bk.res.noHeaders':
+    'Azok az MCP-kiszolgálók, amelyek fejlécértékei nem voltak a mentésben, nem tudnak csatlakozni: távolítsa el őket, és adja hozzá újra az értékekkel.',
+  'bk.restart': 'Alkalmazás újraindítása',
   // ── skills and MCP servers ──
   'set.tabApp': 'Alkalmazás és adatok',
   'common.cancel': 'Mégse',

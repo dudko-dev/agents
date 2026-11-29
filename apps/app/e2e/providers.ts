@@ -25,6 +25,8 @@ export interface GeminiCall {
   model: string
   /** The media types of the image / file parts sent with the call (`inlineData`). */
   images: string[]
+  /** The key the call carried (`x-goog-api-key`). */
+  key: string
 }
 
 export type GeminiReply =
@@ -131,6 +133,7 @@ export const mockGemini = async (
       tools: (body.tools ?? []).flatMap((t) => (t.functionDeclarations ?? []).map((d) => d.name)),
       model: /\/models\/([^:/?]+)/.exec(req.url())?.[1] ?? '',
       images: parts.filter((p) => p.inlineData).map((p) => p.inlineData?.mimeType ?? ''),
+      key: req.headers()['x-goog-api-key'] ?? '',
     }
     calls.push(call)
     const reply = script(call)

@@ -146,6 +146,82 @@ const ht: Catalog = {
     'Retire kle ou yo, konvèsasyon yo, lis modèl yo ak paramèt ou yo nan navigatè sa a, ansanm ak kopi aplikasyon an san entènèt. Founisè yo pa kenbe anyen ladan yo.',
   'set.deleteAllConfirm':
     'Efase kle ou yo, konvèsasyon yo, lis modèl yo ak paramèt ou yo sou aparèy sa a? Ou pa ka defèt sa.',
+  'set.deleteAllGo': 'Efase tout',
+  'bk.backUpFirst': 'Fè yon sovgad anvan',
+  'bk.title': 'Sovgad',
+  'bk.lead':
+    'Yon sèl fichye ak chat ou yo, paramèt ou yo, modèl ou chwazi yo, konpetans ou yo ak sèvè MCP ou yo – epi, si ou vle, fichye ou yo ak kle ou yo. Kenbe l andeyò navigatè sa a: nan Fichye, nan yon nwaj oswa sou yon òdinatè.',
+  'bk.ios':
+    'Sou iPhone ak iPad, chak kopi aplikasyon an sou ekran dakèy la gen pwòp kle li, pwòp chat li ak pwòp fichye li: yon kopi ou ajoute ankò kòmanse vid, epi lè ou retire yon kopi, sa l te genyen efase. Pou pase sou yon nouvo kopi, fè yon sovgad nan ansyen an epi restore l nan nouvo a.',
+  'bk.last': 'Dènye sovgad: {date}',
+  'bk.never': 'Dènye sovgad: poko janm',
+  'bk.backUp': 'Fè yon sovgad',
+  'bk.restore': 'Restore apati yon sovgad',
+  'bk.start': 'Ou soti nan yon lòt kopi aplikasyon an? Restore sovgad li isit la.',
+  'bk.includeFiles': 'Mete fichye yo ladan l',
+  'bk.filesCount': 'Fichye: {count}, {size}',
+  'bk.passphraseTitle': 'Kle (si ou vle)',
+  'bk.passphrase': 'Fraz sekrè',
+  'bk.passphraseAgain': 'Fraz sekrè a ankò',
+  'bk.passphraseHint':
+    'Omwen {min} karaktè. Kèk mo ki pa gen rapò youn ak lòt fasil pou sonje e difisil pou devine.',
+  'bk.strength.weak': 'Fòs: fèb',
+  'bk.strength.fair': 'Fòs: mwayen',
+  'bk.strength.strong': 'Fòs: fò',
+  'bk.noKeys':
+    'San fraz sekrè, kle yo pa nan sovgad sa a – w ap antre yo ankò apre restorasyon an.',
+  'bk.withKeys':
+    'Kle ou yo ak valè antèt MCP yo ap antre nan sovgad la, chifre ak fraz sekrè sa a. San li pèsonn pa ka li yo, menm aplikasyon sa a pa kapab. Kenbe fraz sekrè a apa de fichye a.',
+  'bk.oauthNote':
+    'Koneksyon sou sèvè MCP yo pa janm nan yon sovgad: apre restorasyon an, konekte ankò.',
+  'bk.download': 'Telechaje sovgad la',
+  'bk.saved': 'Anrejistre kòm {name}. Kenbe l andeyò navigatè sa a.',
+  'bk.err.short': 'Fraz sekrè a gen mwens pase {min} karaktè.',
+  'bk.err.mismatch': 'De fraz sekrè yo pa menm.',
+  'bk.err.files':
+    'Fichye ou yo depase {mb} MB ansanm: twòp pou yon sèl sovgad. Retire mak la sou “Mete fichye yo ladan l”, oswa efase kèk fichye anvan.',
+  'bk.err.failed': 'Nou pa t ka fè sovgad la. Anyen pa t anrejistre.',
+  'bk.restoreLead':
+    'Chwazi yon fichye sovgad aplikasyon sa a te fè. Anyen p ap ekri anvan ou wè sa ki ladan l.',
+  'bk.choose': 'Chwazi fichye sovgad la',
+  'bk.made': 'Fèt {date}.',
+  'bk.part.chats': 'Chat: {count}',
+  'bk.part.settings': 'Paramèt (pa ou yo ap ranplase)',
+  'bk.part.models': 'Modèl chwazi: {count}',
+  'bk.part.skills': 'Konpetans: {count}',
+  'bk.part.mcp': 'Sèvè MCP: {count}',
+  'bk.part.bad': 'Pati sa a pa t pase verifikasyon yo, li rete deyò.',
+  'bk.replaceSkills': 'Ranplase konpetans mwen ki gen menm non: {names}',
+  'bk.merge':
+    'Chat ak fichye yo ajoute bò kote pa ou yo, epi anyen pa ou pa efase. Yon chat ki nan toude rete nan vèsyon ki pi resan an.',
+  'bk.keysInside': 'Kle yo nan sovgad sa a, pwoteje ak yon fraz sekrè.',
+  'bk.keysOutside': 'Kle yo pa nan sovgad sa a – w ap antre yo ankò.',
+  'bk.keysPassphrase': 'Fraz sekrè sovgad la',
+  'bk.restoreNow': 'Restore',
+  'bk.restoreNoKeys': 'Restore san kle yo',
+  'bk.err.notBackup': 'Fichye sa a se pa yon sovgad aplikasyon sa a.',
+  'bk.err.damaged':
+    'Sovgad sa a domaje oswa yo chanje l, kidonk nou pa ka li l. Anyen pa t restore.',
+  'bk.err.tooLarge': 'Fichye sa a pi gwo pase yon sovgad aplikasyon sa a ka ye.',
+  'bk.err.newer':
+    'Se yon vèsyon aplikasyon an ki pi nouvo ki te fè sovgad sa a. Rechaje aplikasyon an pou mete l ajou, epi eseye ankò.',
+  'bk.err.needPassphrase': 'Tape fraz sekrè sovgad la, oswa restore san kle yo.',
+  'bk.err.passphrase': 'Fraz sekrè sa a pa louvri kle sovgad sa a. Anyen pa t restore.',
+  'bk.err.write': 'nou pa t ka ekri pati sa a (eske espas la plen?), epi anyen ladan l pa t kenbe.',
+  'bk.done': 'Restore fini. Rekòmanse aplikasyon an pou w wè tout bagay.',
+  'bk.res.chats': 'Chat: ajoute {added}, mete ajou {updated}, kite jan yo te ye {kept}.',
+  'bk.res.files':
+    'Fichye: ajoute {added} ({renamed} ladan yo bò kote yon fichye ki gen menm non), te la deja {same}.',
+  'bk.res.skills': 'Konpetans: ajoute {added}, ranplase {replaced}, pa ou yo kenbe {kept}.',
+  'bk.res.mcp': 'Sèvè MCP: ajoute {added}, te la deja {kept}.',
+  'bk.res.models': 'Modèl chwazi: restore.',
+  'bk.res.settings': 'Paramèt: restore.',
+  'bk.res.keys': 'Kle: restore {added}, kenbe {kept} (aparèy sa a gen pa l).',
+  'bk.res.noKeys': 'Pa gen okenn kle ki restore: antre yo ankò nan Paramèt, Founisè yo.',
+  'bk.res.signIn': 'Sèvè MCP ki mande koneksyon: konekte ankò nan Paramèt, Sèvè MCP.',
+  'bk.res.noHeaders':
+    'Sèvè MCP ki pa t gen valè antèt yo nan sovgad la pa ka konekte: retire yo epi ajoute yo ankò ak valè yo.',
+  'bk.restart': 'Rekòmanse aplikasyon an',
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplikasyon ak done',
   'common.cancel': 'Anile',

@@ -548,8 +548,12 @@ test('Delete everything on this device also removes the files', async ({ page })
   await page.getByRole('button', { name: 'Settings' }).click()
   await page.getByRole('tab', { name: 'App and data' }).click()
   await expect(page.getByText('are deleted with everything else')).toBeVisible()
-  page.once('dialog', (d) => void d.accept())
   await page.getByRole('button', { name: 'Delete everything on this device' }).click()
+  // The confirmation offers a backup first; this test deletes.
+  await page
+    .getByTestId('delete-dialog')
+    .getByRole('button', { name: 'Delete everything', exact: true })
+    .click()
   await expect(page.getByRole('heading', { name: 'Your assistant, in this browser' })).toBeVisible()
   // (The app opens its own empty vault again as it starts over.)
   await expect.poll(names).not.toContain('agent-app-files')

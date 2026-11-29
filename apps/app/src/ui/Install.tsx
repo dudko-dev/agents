@@ -20,10 +20,25 @@ export const InstallButton = ({ install }: { install: InstallState }) => {
   )
 }
 
-/** The settings' install section: the button, the iOS hint, or "installed". */
+/**
+ * The settings' install section: the button, the iOS hint, or "installed". On an iPhone or iPad
+ * it also says that each copy of the app on the Home Screen keeps its own data - a copy added
+ * again starts empty, and removing one deletes what it holds (`bk.ios`): back up first.
+ */
 export const InstallSection = ({ install }: { install: InstallState }) => {
   const { t } = useI18n()
-  if (install.installed) return <p className="muted">{t('pwa.installed')}</p>
+  const iosNote = install.ios ? (
+    <p className="note" data-testid="ios-copies">
+      {t('bk.ios')}
+    </p>
+  ) : null
+  if (install.installed)
+    return (
+      <>
+        <p className="muted">{t('pwa.installed')}</p>
+        {iosNote}
+      </>
+    )
   if (install.canInstall) {
     return (
       <button type="button" className="btn" onClick={() => void install.install()}>
@@ -31,6 +46,12 @@ export const InstallSection = ({ install }: { install: InstallState }) => {
       </button>
     )
   }
-  if (install.iosHint) return <p className="muted">{t('pwa.iosHint')}</p>
+  if (install.iosHint)
+    return (
+      <>
+        <p className="muted">{t('pwa.iosHint')}</p>
+        {iosNote}
+      </>
+    )
   return null
 }

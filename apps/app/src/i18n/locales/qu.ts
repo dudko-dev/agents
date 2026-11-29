@@ -156,6 +156,89 @@ const qu: Catalog = {
     'Kay navegadormanta llaveykikunata, rimanakuykunata, modelo listakunata, configuracionta, aplicacionpa mana internetniyuq copiantapas qichun. Proveedorkunaqa manam imatapas waqaychankuchu.',
   'set.deleteAllConfirm':
     'Kay aparatomanta llaveykikunata, rimanakuykunata, modelo listakunata, configuraciontapas pichankichu? Manam kutichiyta atikunchu.',
+  'set.deleteAllGo': 'Tukuyta pichay',
+  'bk.backUpFirst': 'Ñawpaqta waqaychana copiata ruway',
+  'bk.title': 'Waqaychana copia',
+  'bk.lead':
+    'Huk archivolla chatniykikunawan, kamachinakunaykiwan, akllasqayki modelokunawan, yachayniykikunawan, MCP servidorniykikunawanpas – munaspaykiqa, archivoykikunawan claveykikunawanpas. Kay navegadormanta hawapi waqaychay: Archivospi, huk nubepi utaq huk computadorapi.',
+  'bk.ios':
+    'iPhonepi iPadpipas, pantalla de iniciopi sapanka aplicación copiaqa kikin clavenkunata, chatninkunata, archivonkunatapas waqaychan: yapamanta yapasqa copiaqa ch’usaqlla qallarin, huk copiata hurqospataq ukhunpi kaqkunata pichan. Musuq copiaman pasanaykipaq, mawk’a copiapi waqaychana copiata ruway, musuqpitaq kutichiy.',
+  'bk.last': 'Qhipa waqaychana copia: {date}',
+  'bk.never': 'Qhipa waqaychana copia: manaraq',
+  'bk.backUp': 'Waqaychana copiata ruway',
+  'bk.restore': 'Waqaychana copiamanta kutichiy',
+  'bk.start': '¿Aplicacionpa huk copianmantachu hamuchkanki? Kaypi waqaychana copianta kutichiy.',
+  'bk.includeFiles': 'Archivokunatapas churay',
+  'bk.filesCount': 'Archivokuna: {count}, {size}',
+  'bk.passphraseTitle': 'Clavekuna (munaspaqa)',
+  'bk.passphrase': 'Pakasqa rimay',
+  'bk.passphraseAgain': 'Pakasqa rimayta yapamanta',
+  'bk.passphraseHint':
+    'Aswan pisiqa {min} sanampa. Mana tupaq iskay kimsa simikunaqa mana sasachu yuyarinapaq, sasataq yachanapaq.',
+  'bk.strength.weak': 'Kallpan: pisi',
+  'bk.strength.fair': 'Kallpan: chawpi',
+  'bk.strength.strong': 'Kallpan: sinchi',
+  'bk.noKeys':
+    'Pakasqa rimay mana kaptinqa, clavekunaqa mana kay copiapichu kanku – kutichisqa qhipataq yapamanta qillqanki.',
+  'bk.withKeys':
+    'Claveykikuna MCP cabecerakunaq valorninkunapas copiaman yaykunku, kay pakasqa rimaywan pakasqa. Mana chaywanqa pipas mana ñawinchayta atinchu, kay aplicacionpas manam. Pakasqa rimayta archivomanta t’aqasqa waqaychay.',
+  'bk.oauthNote':
+    'MCP servidorkunaman yaykusqaykiqa mana hayk’appas copiapichu: kutichisqa qhipa, yapamanta yaykuy.',
+  'bk.download': 'Waqaychana copiata uraykachiy',
+  'bk.saved': '{name} nisqa hina waqaychasqa. Kay navegadormanta hawapi waqaychay.',
+  'bk.err.short': 'Pakasqa rimayqa {min} sanampamanta aswan pisi.',
+  'bk.err.mismatch': 'Iskaynin pakasqa rimaykunaqa manam kaqllachu.',
+  'bk.err.files':
+    'Archivoykikunaqa tukuypi {mb} MB nisqamanta aswan hatun: huk copiapaq ancha achka. “Archivokunatapas churay” nisqata hurquy, utaq ñawpaqta wakin archivokunata pichay.',
+  'bk.err.failed': 'Waqaychana copiata mana ruwayta atikurqanchu. Manam imapas waqaychakurqanchu.',
+  'bk.restoreLead':
+    'Kay aplicación ruwasqan waqaychana copia archivota akllay. Ukhunpi ima kasqanta manaraq rikuspaqa manam imapas qillqakunchu.',
+  'bk.choose': 'Copia archivota akllay',
+  'bk.made': 'Ruwasqa {date}.',
+  'bk.part.chats': 'Chatkuna: {count}',
+  'bk.part.settings': 'Kamachinakuna (qampaqkuna rantikunqa)',
+  'bk.part.models': 'Akllasqa modelokuna: {count}',
+  'bk.part.skills': 'Yachaykuna: {count}',
+  'bk.part.mcp': 'MCP servidorkuna: {count}',
+  'bk.part.bad': 'Kay partenqa mana qhawarisqakunata atiparqanchu, hawapi qhepan.',
+  'bk.replaceSkills': 'Kaq sutiyuq yachayniykunata rantiy: {names}',
+  'bk.merge':
+    'Chatkunapas archivokunapas qampaqkuna ladonpi yapakunku, qampaqmanta manam imapas hawanpi qillqakunchu. Iskayninpi kaq chatqa aswan musuq versionninpi qhepan.',
+  'bk.keysInside': 'Clavekunaqa kay copiapi kanku, pakasqa rimaywan amachasqa.',
+  'bk.keysOutside': 'Clavekunaqa manam kay copiapichu – yapamanta qillqanki.',
+  'bk.keysPassphrase': 'Copiaq pakasqa rimaynin',
+  'bk.restoreNow': 'Kutichiy',
+  'bk.restoreNoKeys': 'Mana clavekunayuq kutichiy',
+  'bk.err.notBackup': 'Kay archivoqa manam kay aplicacionpa waqaychana copianchu.',
+  'bk.err.damaged':
+    'Kay copiaqa waqllisqa utaq tikrasqa, chayrayku mana ñawinchakuyta atinchu. Manam imapas kutichikurqanchu.',
+  'bk.err.tooLarge':
+    'Kay archivoqa kay aplicacionpa waqaychana copian kayta atisqanmanta aswan hatun.',
+  'bk.err.newer':
+    'Kay copiataqa aplicacionpa aswan musuq versionnin ruwarqan. Aplicacionta yapamanta kargay musuqyachinapaq, chaymanta yapamanta pruebay.',
+  'bk.err.needPassphrase': 'Copiaq pakasqa rimayninta qillqay, utaq mana clavekunayuq kutichiy.',
+  'bk.err.passphrase':
+    'Kay pakasqa rimayqa manam kay copiaq clavenkunata kicharinchu. Manam imapas kutichikurqanchu.',
+  'bk.err.write':
+    'kay parteta mana qillqayta atikurqanchu (¿hunt’asqachu waqaychana?), manataq imapas chaymanta waqaychakurqanchu.',
+  'bk.done': 'Kutichisqa. Tukuyta rikunaykipaq aplicacionta yapamanta qallarichiy.',
+  'bk.res.chats': 'Chatkuna: yapasqa {added}, musuqyachisqa {updated}, kasqanpi saqisqa {kept}.',
+  'bk.res.files':
+    'Archivokuna: yapasqa {added} ({renamed} kaq sutiyuq archivoq ladonpi), ña karqanña {same}.',
+  'bk.res.skills':
+    'Yachaykuna: yapasqa {added}, rantisqa {replaced}, qampaqkuna waqaychasqa {kept}.',
+  'bk.res.mcp': 'MCP servidorkuna: yapasqa {added}, ña karqanña {kept}.',
+  'bk.res.models': 'Akllasqa modelokuna: kutichisqa.',
+  'bk.res.settings': 'Kamachinakuna: kutichisqa.',
+  'bk.res.keys':
+    'Clavekuna: kutichisqa {added}, waqaychasqa {kept} (kay aparatoqa kikin clavenkunayuq).',
+  'bk.res.noKeys':
+    'Manam ni huk clavepas kutichikurqanchu: Kamachinakuna, Quqkuna nisqapi yapamanta qillqay.',
+  'bk.res.signIn':
+    'Yaykunata mañaq MCP servidorkuna: Kamachinakuna, MCP servidorkuna nisqapi yapamanta yaykuy.',
+  'bk.res.noHeaders':
+    'Cabecera valorninkuna mana copiapi karqan MCP servidorkunaqa manam tinkuyta atinkuchu: hurquy, valorninkunawantaq yapamanta yapay.',
+  'bk.restart': 'Aplicacionta yapamanta qallarichiy',
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplicación hinallataq datokuna',
   'common.cancel': 'Saqiy',

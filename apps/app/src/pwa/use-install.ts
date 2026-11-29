@@ -59,6 +59,8 @@ export const useInstall = () => {
     canInstall: !installed && Boolean(deferred),
     /** iOS Safari, not installed: show how to add it to the Home Screen. */
     iosHint: !installed && ios,
+    /** An iPhone or iPad: each copy on the Home Screen has storage of its own (say so). */
+    ios,
     install,
   }
 }

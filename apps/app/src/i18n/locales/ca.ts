@@ -157,6 +157,87 @@ const ca: Catalog = {
     'Elimina d’aquest navegador les teves claus, xats, llistes de models i configuració, i la còpia fora de línia de l’aplicació. Els proveïdors no en guarden res.',
   'set.deleteAllConfirm':
     'Vols esborrar les teves claus, xats, llistes de models i configuració d’aquest dispositiu? No es pot desfer.',
+  'set.deleteAllGo': 'Esborra-ho tot',
+  'bk.backUpFirst': 'Fes primer una còpia',
+  'bk.title': 'Còpia de seguretat',
+  'bk.lead':
+    'Un sol fitxer amb els teus xats, la configuració, els models triats, les habilitats i els servidors MCP – i, si vols, els teus fitxers i les claus. Desa’l fora d’aquest navegador: a Fitxers, en un núvol o en un ordinador.',
+  'bk.ios':
+    'A l’iPhone i a l’iPad, cada còpia de l’app a la pantalla d’inici té les seves pròpies claus, xats i fitxers: una còpia afegida de nou comença buida, i treure una còpia esborra el que conté. Per passar a una còpia nova, fes una còpia de seguretat a l’antiga i restaura-la a la nova.',
+  'bk.last': 'Darrera còpia de seguretat: {date}',
+  'bk.never': 'Darrera còpia de seguretat: mai',
+  'bk.backUp': 'Fes una còpia de seguretat',
+  'bk.restore': 'Restaura una còpia de seguretat',
+  'bk.start': 'Véns d’una altra còpia de l’app? Restaura’n aquí la còpia de seguretat.',
+  'bk.includeFiles': 'Inclou els fitxers',
+  'bk.filesCount': 'Fitxers: {count}, {size}',
+  'bk.passphraseTitle': 'Claus (opcional)',
+  'bk.passphrase': 'Frase de pas',
+  'bk.passphraseAgain': 'Frase de pas un altre cop',
+  'bk.passphraseHint':
+    'Com a mínim {min} caràcters. Unes quantes paraules sense relació entre elles són fàcils de recordar i difícils d’endevinar.',
+  'bk.strength.weak': 'Robustesa: baixa',
+  'bk.strength.fair': 'Robustesa: mitjana',
+  'bk.strength.strong': 'Robustesa: alta',
+  'bk.noKeys':
+    'Sense frase de pas, les claus no són en aquesta còpia – les hauràs d’escriure de nou després de restaurar.',
+  'bk.withKeys':
+    'Les teves claus i els valors de les capçaleres MCP van a la còpia, xifrats amb aquesta frase de pas. Sense ella ningú no els pot llegir, ni tan sols aquesta app. Desa la frase de pas a part del fitxer.',
+  'bk.oauthNote':
+    'Els inicis de sessió als servidors MCP mai no van en una còpia: després de restaurar, torna a iniciar la sessió.',
+  'bk.download': 'Baixa la còpia de seguretat',
+  'bk.saved': 'Desada com a {name}. Desa-la fora d’aquest navegador.',
+  'bk.err.short': 'La frase de pas té menys de {min} caràcters.',
+  'bk.err.mismatch': 'Les dues frases de pas no coincideixen.',
+  'bk.err.files':
+    'Els teus fitxers ocupen més de {mb} MB en total: massa per a una còpia. Desmarca «Inclou els fitxers» o esborra abans alguns fitxers.',
+  'bk.err.failed': 'No s’ha pogut fer la còpia de seguretat. No s’ha desat res.',
+  'bk.restoreLead':
+    'Tria un fitxer de còpia de seguretat d’aquesta app. No s’escriu res abans que hagis vist què conté.',
+  'bk.choose': 'Tria el fitxer de la còpia',
+  'bk.made': 'Feta el {date}.',
+  'bk.part.chats': 'Xats: {count}',
+  'bk.part.settings': 'Configuració (la teva se substitueix)',
+  'bk.part.models': 'Models triats: {count}',
+  'bk.part.skills': 'Habilitats: {count}',
+  'bk.part.mcp': 'Servidors MCP: {count}',
+  'bk.part.bad': 'Aquesta part no ha superat les comprovacions i queda fora.',
+  'bk.replaceSkills': 'Substitueix les meves habilitats amb el mateix nom: {names}',
+  'bk.merge':
+    'Els xats i els fitxers s’afegeixen al costat dels teus i no se sobreescriu res teu. Un xat que sigui als dos llocs queda en la versió més recent.',
+  'bk.keysInside': 'Les claus són en aquesta còpia, protegides amb una frase de pas.',
+  'bk.keysOutside': 'Les claus no són en aquesta còpia – les hauràs d’escriure de nou.',
+  'bk.keysPassphrase': 'Frase de pas de la còpia',
+  'bk.restoreNow': 'Restaura',
+  'bk.restoreNoKeys': 'Restaura sense les claus',
+  'bk.err.notBackup': 'Aquest fitxer no és una còpia de seguretat d’aquesta app.',
+  'bk.err.damaged':
+    'Aquesta còpia està malmesa o s’ha modificat, i no es pot llegir. No s’ha restaurat res.',
+  'bk.err.tooLarge':
+    'Aquest fitxer és més gran del que pot ser una còpia de seguretat d’aquesta app.',
+  'bk.err.newer':
+    'Aquesta còpia la va fer una versió més nova de l’app. Torna a carregar l’app per actualitzar-la i torna-ho a provar.',
+  'bk.err.needPassphrase': 'Escriu la frase de pas de la còpia, o restaura sense les claus.',
+  'bk.err.passphrase':
+    'Aquesta frase de pas no obre les claus d’aquesta còpia. No s’ha restaurat res.',
+  'bk.err.write':
+    'aquesta part no s’ha pogut escriure (l’emmagatzematge és ple?) i no se n’ha conservat res.',
+  'bk.done': 'Restaurat. Reinicia l’app per veure-ho tot.',
+  'bk.res.chats': 'Xats: afegits {added}, actualitzats {updated}, sense canvis {kept}.',
+  'bk.res.files':
+    'Fitxers: afegits {added} ({renamed} d’ells al costat d’un fitxer amb el mateix nom), ja hi eren {same}.',
+  'bk.res.skills':
+    'Habilitats: afegides {added}, substituïdes {replaced}, teves conservades {kept}.',
+  'bk.res.mcp': 'Servidors MCP: afegits {added}, ja hi eren {kept}.',
+  'bk.res.models': 'Models triats: restaurats.',
+  'bk.res.settings': 'Configuració: restaurada.',
+  'bk.res.keys': 'Claus: restaurades {added}, conservades {kept} (aquest dispositiu té les seves).',
+  'bk.res.noKeys': 'No s’ha restaurat cap clau: escriu-les de nou a Configuració, Proveïdors.',
+  'bk.res.signIn':
+    'Servidors MCP amb inici de sessió: torna a iniciar la sessió a Configuració, Servidors MCP.',
+  'bk.res.noHeaders':
+    'Els servidors MCP els valors de capçalera dels quals no eren a la còpia no es poden connectar: treu-los i torna’ls a afegir amb els valors.',
+  'bk.restart': 'Reinicia l’app',
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplicació i dades',
   'common.cancel': 'Cancel·la',

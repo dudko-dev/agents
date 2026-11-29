@@ -152,6 +152,84 @@ const fi: Catalog = {
     'Poistaa tästä selaimesta avaimesi, keskustelusi, malliluettelosi ja asetuksesi sekä sovelluksen offline-kopion. Palveluntarjoajat eivät säilytä mitään tästä.',
   'set.deleteAllConfirm':
     'Poistetaanko avaimesi, keskustelusi, malliluettelosi ja asetuksesi tältä laitteelta? Tätä ei voi perua.',
+  'set.deleteAllGo': 'Poista kaikki',
+  'bk.backUpFirst': 'Varmuuskopioi ensin',
+  'bk.title': 'Varmuuskopio',
+  'bk.lead':
+    'Yksi tiedosto, jossa ovat keskustelusi, asetuksesi, valitut mallit, taidot ja MCP-palvelimet – ja halutessasi myös tiedostosi ja avaimesi. Säilytä se tämän selaimen ulkopuolella: Tiedostot-appissa, pilvessä tai tietokoneella.',
+  'bk.ios':
+    'iPhonessa ja iPadissa jokaisella Koti-valikkoon lisätyllä sovelluksen kopiolla on omat avaimet, keskustelut ja tiedostot: uudelleen lisätty kopio alkaa tyhjänä, ja kopion poistaminen poistaa sen sisällön. Kun siirryt uuteen kopioon, varmuuskopioi vanhassa ja palauta uudessa.',
+  'bk.last': 'Viimeisin varmuuskopio: {date}',
+  'bk.never': 'Viimeisin varmuuskopio: ei vielä',
+  'bk.backUp': 'Varmuuskopioi',
+  'bk.restore': 'Palauta varmuuskopiosta',
+  'bk.start': 'Tuletko sovelluksen toisesta kopiosta? Palauta sen varmuuskopio tässä.',
+  'bk.includeFiles': 'Mukaan myös tiedostot',
+  'bk.filesCount': 'Tiedostot: {count}, {size}',
+  'bk.passphraseTitle': 'Avaimet (valinnainen)',
+  'bk.passphrase': 'Salalause',
+  'bk.passphraseAgain': 'Salalause uudelleen',
+  'bk.passphraseHint':
+    'Vähintään {min} merkkiä. Muutama toisiinsa liittymätön sana on helppo muistaa ja vaikea arvata.',
+  'bk.strength.weak': 'Vahvuus: heikko',
+  'bk.strength.fair': 'Vahvuus: kohtalainen',
+  'bk.strength.strong': 'Vahvuus: vahva',
+  'bk.noKeys':
+    'Ilman salalausetta avaimet eivät ole tässä varmuuskopiossa – syötät ne uudelleen palautuksen jälkeen.',
+  'bk.withKeys':
+    'Avaimesi ja MCP-otsakkeiden arvot tulevat varmuuskopioon tällä salalauseella salattuina. Ilman sitä kukaan ei voi lukea niitä, ei edes tämä sovellus. Säilytä salalause erillään tiedostosta.',
+  'bk.oauthNote':
+    'MCP-palvelimille kirjautumiset eivät koskaan ole varmuuskopiossa: kirjaudu uudelleen palautuksen jälkeen.',
+  'bk.download': 'Lataa varmuuskopio',
+  'bk.saved': 'Tallennettu nimellä {name}. Säilytä se tämän selaimen ulkopuolella.',
+  'bk.err.short': 'Salalause on lyhyempi kuin {min} merkkiä.',
+  'bk.err.mismatch': 'Salalauseet eivät ole samat.',
+  'bk.err.files':
+    'Tiedostosi ovat yhteensä yli {mb} Mt: liikaa yhteen varmuuskopioon. Poista valinta ”Mukaan myös tiedostot” tai poista ensin joitakin tiedostoja.',
+  'bk.err.failed': 'Varmuuskopiota ei voitu tehdä. Mitään ei tallennettu.',
+  'bk.restoreLead':
+    'Valitse tämän sovelluksen tekemä varmuuskopio. Mitään ei kirjoiteta, ennen kuin olet nähnyt, mitä siinä on.',
+  'bk.choose': 'Valitse varmuuskopiotiedosto',
+  'bk.made': 'Tehty {date}.',
+  'bk.part.chats': 'Keskustelut: {count}',
+  'bk.part.settings': 'Asetukset (omasi korvataan)',
+  'bk.part.models': 'Valitut mallit: {count}',
+  'bk.part.skills': 'Taidot: {count}',
+  'bk.part.mcp': 'MCP-palvelimet: {count}',
+  'bk.part.bad': 'Tämä osa ei läpäissyt tarkistuksia, ja se jätetään pois.',
+  'bk.replaceSkills': 'Korvaa samannimiset taitoni: {names}',
+  'bk.merge':
+    'Keskustelut ja tiedostot lisätään omiesi rinnalle, eikä mitään omaasi kirjoiteta yli. Molemmissa oleva keskustelu jää uudempaan versioonsa.',
+  'bk.keysInside': 'Avaimet ovat tässä varmuuskopiossa salalauseen suojaamina.',
+  'bk.keysOutside': 'Avaimet eivät ole tässä varmuuskopiossa – syötät ne uudelleen.',
+  'bk.keysPassphrase': 'Varmuuskopion salalause',
+  'bk.restoreNow': 'Palauta',
+  'bk.restoreNoKeys': 'Palauta ilman avaimia',
+  'bk.err.notBackup': 'Tämä tiedosto ei ole tämän sovelluksen varmuuskopio.',
+  'bk.err.damaged':
+    'Tämä varmuuskopio on vaurioitunut tai sitä on muutettu, eikä sitä voi lukea. Mitään ei palautettu.',
+  'bk.err.tooLarge': 'Tämä tiedosto on suurempi kuin tämän sovelluksen varmuuskopio voi olla.',
+  'bk.err.newer':
+    'Tämän varmuuskopion teki sovelluksen uudempi versio. Lataa sovellus uudelleen päivittääksesi sen ja yritä sitten uudelleen.',
+  'bk.err.needPassphrase': 'Kirjoita varmuuskopion salalause tai palauta ilman avaimia.',
+  'bk.err.passphrase': 'Tämä salalause ei avaa tämän varmuuskopion avaimia. Mitään ei palautettu.',
+  'bk.err.write':
+    'tätä osaa ei voitu kirjoittaa (onko tallennustila täynnä?), eikä siitä säilytetty mitään.',
+  'bk.done': 'Palautettu. Käynnistä sovellus uudelleen nähdäksesi kaiken.',
+  'bk.res.chats': 'Keskustelut: lisätty {added}, päivitetty {updated}, ennallaan {kept}.',
+  'bk.res.files':
+    'Tiedostot: lisätty {added} (niistä {renamed} samannimisen tiedoston rinnalle), jo olemassa {same}.',
+  'bk.res.skills': 'Taidot: lisätty {added}, korvattu {replaced}, omiasi säilytetty {kept}.',
+  'bk.res.mcp': 'MCP-palvelimet: lisätty {added}, jo olemassa {kept}.',
+  'bk.res.models': 'Valitut mallit: palautettu.',
+  'bk.res.settings': 'Asetukset: palautettu.',
+  'bk.res.keys': 'Avaimet: palautettu {added}, säilytetty {kept} (tällä laitteella on omansa).',
+  'bk.res.noKeys': 'Avaimia ei palautettu: syötä ne uudelleen kohdassa Asetukset, Tarjoajat.',
+  'bk.res.signIn':
+    'Kirjautumista vaativat MCP-palvelimet: kirjaudu uudelleen kohdassa Asetukset, MCP-palvelimet.',
+  'bk.res.noHeaders':
+    'MCP-palvelimet, joiden otsakearvot eivät olleet varmuuskopiossa, eivät saa yhteyttä: poista ne ja lisää ne uudelleen arvoineen.',
+  'bk.restart': 'Käynnistä sovellus uudelleen',
   // ── skills and MCP servers ──
   'set.tabApp': 'Sovellus ja tiedot',
   'common.cancel': 'Peruuta',

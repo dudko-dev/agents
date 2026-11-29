@@ -155,6 +155,88 @@ const pt: Catalog = {
     'Remove deste navegador as suas chaves, conversas, listas de modelos e definições, e a cópia offline da aplicação. Os fornecedores não guardam nada disso.',
   'set.deleteAllConfirm':
     'Apagar as suas chaves, conversas, listas de modelos e definições deste dispositivo? Não é possível anular.',
+  'set.deleteAllGo': 'Apagar tudo',
+  'bk.backUpFirst': 'Fazer primeiro uma cópia',
+  'bk.title': 'Cópia de segurança',
+  'bk.lead':
+    'Um só ficheiro com as suas conversas, definições, modelos escolhidos, competências e servidores MCP – e, se quiser, os seus ficheiros e chaves. Guarde-o fora deste navegador: em Ficheiros, numa nuvem ou num computador.',
+  'bk.ios':
+    'No iPhone e no iPad, cada cópia da aplicação no ecrã principal guarda as suas próprias chaves, conversas e ficheiros: uma cópia adicionada de novo começa vazia, e remover uma cópia apaga o que ela contém. Para passar para uma cópia nova, faça uma cópia de segurança na antiga e restaure-a na nova.',
+  'bk.last': 'Última cópia de segurança: {date}',
+  'bk.never': 'Última cópia de segurança: nunca',
+  'bk.backUp': 'Fazer cópia de segurança',
+  'bk.restore': 'Restaurar uma cópia de segurança',
+  'bk.start': 'Vem de outra cópia da aplicação? Restaure aqui a cópia de segurança dela.',
+  'bk.includeFiles': 'Incluir os ficheiros',
+  'bk.filesCount': 'Ficheiros: {count}, {size}',
+  'bk.passphraseTitle': 'Chaves (opcional)',
+  'bk.passphrase': 'Frase-passe',
+  'bk.passphraseAgain': 'Frase-passe novamente',
+  'bk.passphraseHint':
+    'Pelo menos {min} caracteres. Algumas palavras sem relação entre si são fáceis de lembrar e difíceis de adivinhar.',
+  'bk.strength.weak': 'Robustez: fraca',
+  'bk.strength.fair': 'Robustez: média',
+  'bk.strength.strong': 'Robustez: forte',
+  'bk.noKeys':
+    'Sem frase-passe, as chaves não ficam nesta cópia – terá de as introduzir de novo depois de restaurar.',
+  'bk.withKeys':
+    'As suas chaves e os valores dos cabeçalhos MCP vão para a cópia, cifrados com esta frase-passe. Sem ela ninguém os pode ler, nem esta aplicação. Guarde a frase-passe longe do ficheiro.',
+  'bk.oauthNote':
+    'As sessões iniciadas em servidores MCP nunca vão numa cópia: depois de restaurar, inicie sessão de novo.',
+  'bk.download': 'Transferir a cópia de segurança',
+  'bk.saved': 'Guardada como {name}. Guarde-a fora deste navegador.',
+  'bk.err.short': 'A frase-passe tem menos de {min} caracteres.',
+  'bk.err.mismatch': 'As duas frases-passe não são iguais.',
+  'bk.err.files':
+    'Os seus ficheiros ocupam mais de {mb} MB no total: é demasiado para uma cópia. Desmarque «Incluir os ficheiros» ou apague primeiro alguns ficheiros.',
+  'bk.err.failed': 'Não foi possível fazer a cópia de segurança. Nada foi guardado.',
+  'bk.restoreLead':
+    'Escolha um ficheiro de cópia de segurança desta aplicação. Nada é escrito antes de ver o que contém.',
+  'bk.choose': 'Escolher o ficheiro da cópia',
+  'bk.made': 'Feita em {date}.',
+  'bk.part.chats': 'Conversas: {count}',
+  'bk.part.settings': 'Definições (as suas são substituídas)',
+  'bk.part.models': 'Modelos escolhidos: {count}',
+  'bk.part.skills': 'Competências: {count}',
+  'bk.part.mcp': 'Servidores MCP: {count}',
+  'bk.part.bad': 'Esta parte não passou nas verificações e fica de fora.',
+  'bk.replaceSkills': 'Substituir as minhas competências com o mesmo nome: {names}',
+  'bk.merge':
+    'As conversas e os ficheiros são acrescentados aos seus, e nada seu é substituído. Uma conversa que esteja nos dois lados fica na versão mais recente.',
+  'bk.keysInside': 'As chaves estão nesta cópia, protegidas por uma frase-passe.',
+  'bk.keysOutside': 'As chaves não estão nesta cópia – terá de as introduzir de novo.',
+  'bk.keysPassphrase': 'Frase-passe da cópia',
+  'bk.restoreNow': 'Restaurar',
+  'bk.restoreNoKeys': 'Restaurar sem as chaves',
+  'bk.err.notBackup': 'Este ficheiro não é uma cópia de segurança desta aplicação.',
+  'bk.err.damaged':
+    'Esta cópia está danificada ou foi alterada e não pode ser lida. Nada foi restaurado.',
+  'bk.err.tooLarge':
+    'Este ficheiro é maior do que uma cópia de segurança desta aplicação pode ser.',
+  'bk.err.newer':
+    'Esta cópia foi feita por uma versão mais recente da aplicação. Recarregue a aplicação para a atualizar e tente de novo.',
+  'bk.err.needPassphrase': 'Introduza a frase-passe da cópia, ou restaure sem as chaves.',
+  'bk.err.passphrase': 'Esta frase-passe não abre as chaves desta cópia. Nada foi restaurado.',
+  'bk.err.write':
+    'não foi possível escrever esta parte (o armazenamento está cheio?) e nada dela foi guardado.',
+  'bk.done': 'Restaurado. Reinicie a aplicação para ver tudo.',
+  'bk.res.chats':
+    'Conversas: adicionadas {added}, atualizadas {updated}, mantidas como estavam {kept}.',
+  'bk.res.files':
+    'Ficheiros: adicionados {added} ({renamed} deles ao lado de um ficheiro com o mesmo nome), já existiam {same}.',
+  'bk.res.skills':
+    'Competências: adicionadas {added}, substituídas {replaced}, suas mantidas {kept}.',
+  'bk.res.mcp': 'Servidores MCP: adicionados {added}, já existiam {kept}.',
+  'bk.res.models': 'Modelos escolhidos: restaurados.',
+  'bk.res.settings': 'Definições: restauradas.',
+  'bk.res.keys': 'Chaves: restauradas {added}, mantidas {kept} (este dispositivo tem as suas).',
+  'bk.res.noKeys':
+    'Nenhuma chave foi restaurada: introduza-as de novo em Definições, Fornecedores.',
+  'bk.res.signIn':
+    'Servidores MCP com início de sessão: inicie sessão de novo em Definições, Servidores MCP.',
+  'bk.res.noHeaders':
+    'Os servidores MCP cujos valores de cabeçalho não estavam na cópia não conseguem ligar-se: remova-os e adicione-os de novo com os valores.',
+  'bk.restart': 'Reiniciar a aplicação',
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplicação e dados',
   'common.cancel': 'Cancelar',
