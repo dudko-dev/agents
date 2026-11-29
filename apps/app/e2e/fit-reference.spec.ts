@@ -1,7 +1,14 @@
 import type { Page } from '@playwright/test'
 import { readdirSync } from 'node:fs'
 import { expect, test } from './test.ts'
-import { connectGoogle, mockGemini, plan, type GeminiCall, type GeminiReply } from './providers.ts'
+import {
+  connectGoogle,
+  mockGemini,
+  plan,
+  resultText,
+  type GeminiCall,
+  type GeminiReply,
+} from './providers.ts'
 
 /**
  * A reference picture larger than the image provider takes, in the BUILT app: a photo of the
@@ -281,7 +288,7 @@ test('a 6000 x 4000 photo and a 5000 x 3000 screenshot of the Files panel go to 
 
   // What the language model read: the paths and which went smaller - never the bytes.
   const after = calls.filter((c) => c.stage === 'executor' && c.functionResponses.length)
-  const result = JSON.stringify(lastResult(after[0]).response)
+  const result = resultText(lastResult(after[0]))
   expect(result).toContain('"fitted":["/uploads/photo.jpg","/uploads/screenshot.png"]')
   for (const p of made[0].inline) expect(result).not.toContain(p.data.slice(0, 40))
 
@@ -369,7 +376,7 @@ test('a 30000 x 30000 PNG header is refused before anything decodes it: no worke
   // The answer was written from what the tool said: the reason reached the model.
   await expect(answer(page)).toHaveText('That picture is too large to use.')
   const after = calls.filter((c) => c.stage === 'executor' && c.functionResponses.length)
-  const result = JSON.stringify(lastResult(after[0]).response)
+  const result = resultText(lastResult(after[0]))
   expect(result).toContain('30000x30000 px (900 MP)')
   expect(result).toContain('this one is not opened')
   expect(calls.filter((c) => c.model.includes('image'))).toHaveLength(0)
