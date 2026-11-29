@@ -263,5 +263,21 @@ test('the skills settings on a phone: 390 and 320 px, no sideways scroll, contro
         })),
       )
     for (const h of heights) expect(h.height, `${width}px ${h.what}`).toBeGreaterThanOrEqual(40)
+    // Each switch stays beside its name, on the right - a long name wraps, the switch does not.
+    const rows = await page.locator('.prow__head:has(.switch)').evaluateAll((heads) =>
+      heads.map((head) => {
+        const name = head.querySelector('.prow__name')!.getBoundingClientRect()
+        const sw = head.querySelector('.switch')!.getBoundingClientRect()
+        const box = head.getBoundingClientRect()
+        return {
+          name: head.querySelector('.prow__name')!.textContent,
+          besideName: sw.left >= name.right && sw.top < name.bottom,
+          atRight: Math.abs(sw.right - box.right) <= 1,
+        }
+      }),
+    )
+    expect(rows.length).toBeGreaterThanOrEqual(4)
+    for (const r of rows)
+      expect(r, `${width}px ${r.name}`).toMatchObject({ besideName: true, atRight: true })
   }
 })
