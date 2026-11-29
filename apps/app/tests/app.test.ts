@@ -187,6 +187,7 @@ describe('stored state', () => {
         readAloud: true,
         readAloudEngine: 'device',
         memory: true,
+        localSearch: true,
       },
     )
     assert.equal(parseSettings('{"imageGeneration":false}').imageGeneration, false)
@@ -206,6 +207,12 @@ describe('stored state', () => {
     assert.equal(parseSettings('{"v":4,"memory":false}').memory, false)
     for (const odd of ['"no"', '0', 'null', '{}'])
       assert.equal(parseSettings(`{"v":4,"memory":${odd}}`).memory, true, odd)
+    // Search over the files and chats: on unless it was turned off (it is local and free).
+    assert.equal(DEFAULT_SETTINGS.localSearch, true)
+    assert.equal(parseSettings('{"v":4}').localSearch, true)
+    assert.equal(parseSettings('{"v":4,"localSearch":false}').localSearch, false)
+    for (const odd of ['"no"', '0', 'null', '{}'])
+      assert.equal(parseSettings(`{"v":4,"localSearch":${odd}}`).localSearch, true, odd)
     assert.deepEqual(
       parseSettings(
         '{"v":1,"language":"xx","roles":{"chat":"evil","image":"google","nope":"openai"},"approvalMode":"yolo"}',
@@ -238,6 +245,7 @@ describe('stored state', () => {
         readAloud: true,
         readAloudEngine: 'device',
         memory: true,
+        localSearch: true,
       },
     )
     assert.deepEqual(migrateSettings({ language: 'fr' }), { language: 'fr', v: 4, roles: {} })

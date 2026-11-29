@@ -29,10 +29,60 @@ const bind = <T extends object>(t: T, binding: FileToolBinding): T => {
 export const fileToolBindingOf = (t: unknown): FileToolBinding | undefined =>
   t && typeof t === 'object' ? (t as { [FILE_TOOL]?: FileToolBinding })[FILE_TOOL] : undefined
 
+/** A line range `fs_read` was asked for: 1-based, inclusive; `to` undefined is to the end. */
+interface LineRange {
+  from: number
+  to?: number
+}
+
+/** The range of `fs_read`'s arguments, checked - or undefined for the whole file. Throws on a bad one. */
+const lineRangeOf = (startLine: unknown, endLine: unknown): LineRange | undefined => {
+  if (startLine === undefined && endLine === undefined) return undefined
+  const whole = (v: unknown) => typeof v === 'number' && Number.isInteger(v) && v >= 1
+  if (startLine !== undefined && !whole(startLine))
+    throw new Error('startLine is a whole number, 1 or more (1 is the first line)')
+  if (endLine !== undefined && !whole(endLine))
+    throw new Error('endLine is a whole number, 1 or more')
+  const from = (startLine as number | undefined) ?? 1
+  const to = endLine as number | undefined
+  if (to !== undefined && to < from)
+    throw new Error(`endLine (${to}) is before startLine (${from})`)
+  return { from, ...(to !== undefined ? { to } : {}) }
+}
+
+/**
+ * Lines `from`..`to` of a file, after one line that says which they are of how many - and, when
+ * they are more than `maxChars`, the whole lines that fit and the line to read on from.
+ */
+const readLines = (path: string, text: string, range: LineRange, maxChars: number): string => {
+  const lines = text.split('\n')
+  // A file that ends with a newline has no empty last line to read.
+  const count = lines.length > 1 && lines[lines.length - 1] === '' ? lines.length - 1 : lines.length
+  if (range.from > count)
+    throw new Error(`"${path}" has ${count} line${count === 1 ? '' : 's'}; startLine ${range.from} is past its end`)
+  const last = Math.min(range.to ?? count, count)
+  const out: string[] = []
+  let size = 0
+  let line = range.from
+  for (; line <= last; line++) {
+    const next = lines[line - 1]
+    // At least part of the first line, so a range always gives something to read.
+    if (size + next.length + 1 > maxChars && out.length > 0) break
+    out.push(next.length > maxChars ? `${next.slice(0, maxChars)}… [line cut]` : next)
+    size += next.length + 1
+  }
+  const shown = line - 1
+  const head = `[${path}, lines ${range.from}-${shown} of ${count}]`
+  const tail =
+    shown < last ? `\n… [truncated at ${maxChars} chars: read on from line ${shown + 1}]` : ''
+  return `${head}\n${out.join('\n')}${tail}`
+}
+
 /**
  * Tools that give the agent the virtual file system: list, read, write and
  * delete. Listing and reading are marked read-only, so the `ask-writes`
  * consent mode lets them through and asks before writes and deletes.
+ * `fs_read` takes an optional line range (`startLine` / `endLine`) for part of a long file.
  */
 export const createFileTools = (vfs: VirtualFileSystem, opts: FileToolsOptions = {}): ToolSet => {
   const p = opts.prefix ?? 'fs_'
@@ -57,14 +107,28 @@ export const createFileTools = (vfs: VirtualFileSystem, opts: FileToolsOptions =
     ),
     [`${p}read`]: markReadOnly(
       tool({
-        description: 'Read a text file from the workspace by its path.',
-        inputSchema: jsonSchema<{ path: string }>({
+        description:
+          'Read a text file from the workspace by its path. For part of a long file, pass a line range: startLine (1 is the first line) and endLine (inclusive; to the end when left out).',
+        inputSchema: jsonSchema<{ path: string; startLine?: number; endLine?: number }>({
           type: 'object',
-          properties: { path: { type: 'string', description: 'Absolute path, e.g. "/notes.md"' } },
+          properties: {
+            path: { type: 'string', description: 'Absolute path, e.g. "/notes.md"' },
+            startLine: {
+              type: 'integer',
+              minimum: 1,
+              description: 'The first line to read (1-based). Leave out for the whole file.',
+            },
+            endLine: {
+              type: 'integer',
+              minimum: 1,
+              description: 'The last line to read (inclusive). Leave out to read to the end.',
+            },
+          },
           required: ['path'],
           additionalProperties: false,
         }),
-        execute: async ({ path }) => {
+        execute: async ({ path, startLine, endLine }) => {
+          const range = lineRangeOf(startLine, endLine)
           const f = await vfs.read(path)
           if (!f) {
             const known = (await vfs.list()).map((x) => x.path).slice(0, 30)
@@ -74,6 +138,7 @@ export const createFileTools = (vfs: VirtualFileSystem, opts: FileToolsOptions =
             return `"${f.path}" is a binary file (${f.mimeType}, ${f.size} bytes) and cannot be read as text.`
           }
           const text = f.encoding === 'base64' ? atob(f.content) : f.content
+          if (range) return readLines(f.path, text, range, maxRead)
           return text.length > maxRead
             ? `${text.slice(0, maxRead)}… [truncated ${text.length - maxRead} chars]`
             : text

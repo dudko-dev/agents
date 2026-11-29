@@ -19,8 +19,8 @@ export const STORAGE = {
    */
   files: 'agent-app-files',
   /**
-   * The search index over the person's files and chats (the RAG phase): its own database, not
-   * opened yet - an index can be built again, so it is never in a backup.
+   * The search index over the person's files and chats (`knowledge/`: opened in its Web Worker
+   * only): its own database - an index can be built again, so it is never in a backup.
    */
   knowledge: 'agent-app-knowledge',
   /**
@@ -79,11 +79,14 @@ export const mcpHeadersRef = (serverId: string): string => `app:mcp:${serverId}:
  * - `skills` - the person's skills (the core's `files` notice of their file system, `STORAGE.skills`);
  * - `memory` - the facts the assistant keeps about the person (the app's own `host` notice,
  *   `STORAGE.memory`);
+ * - `chats` - a saved chat written or deleted (the React package's `chats` notice,
+ *   `STORAGE.chats`): the search index reads the chat list again (`knowledge/service.ts`) - the
+ *   chat screen itself follows through `useChatHistory`;
  * - `settings`, `mcp` - a localStorage key of `SHARED_KEYS` (the browser's `storage` event);
  * - `wiped`, `restored` - "Delete everything", or a backup restored, in another tab (the app's
  *   `host` notice of the device, `STORAGE.core`): this tab cannot follow that piece by piece, so it
  *   starts again (`state/other-tabs.ts`).
- * The saved chats and the agent's memory are not here: the React package's `useChatHistory` and
+ * The open chat and the agent's memory are not here: the React package's `useChatHistory` and
  * `useAgent` follow them (`STORAGE.chats`, `STORAGE.core`), with a run of another tab watched live.
  */
 export type SharedScope =
@@ -93,6 +96,7 @@ export type SharedScope =
   | 'files'
   | 'skills'
   | 'memory'
+  | 'chats'
   | 'settings'
   | 'mcp'
   | 'wiped'
@@ -121,6 +125,7 @@ const NOTICES: Partial<
   memory: { dbName: STORAGE.memory, accept: (c) => isHost(c, HOST_NOTICES.memory) },
   files: { dbName: STORAGE.files, accept: (c) => c.kind === 'files' },
   skills: { dbName: STORAGE.skills, accept: (c) => c.kind === 'files' },
+  chats: { dbName: STORAGE.chats, accept: (c) => c.kind === 'chats' },
   wiped: {
     dbName: STORAGE.core,
     accept: (c) => isHost(c, HOST_NOTICES.device) && c.op === 'clear',

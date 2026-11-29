@@ -125,6 +125,13 @@ export interface AppSettings {
    * Added without a version: a record without it reads as on.
    */
   memory: boolean
+  /**
+   * Search over the person's files and chats (Settings → Memory, "Search my files and chats"):
+   * `search_files` / `search_chats` over an index kept on this device only (`knowledge/`). ON
+   * unless turned off - it is local and free; off, no tool and no index (it is deleted). Added
+   * without a version: a record without it reads as on.
+   */
+  localSearch: boolean
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -142,6 +149,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   readAloud: true,
   readAloudEngine: 'device',
   memory: true,
+  localSearch: true,
 }
 
 const KEY = storageKey(SHARED_KEYS.settings)
@@ -266,6 +274,7 @@ export const parseSettings = (raw: string | null): AppSettings => {
     webSearch: value.webSearch === true,
     // Off only when it was turned off: anything else (absent, a string) is on.
     memory: value.memory !== false,
+    localSearch: value.localSearch !== false,
     ...(searchModel ? { searchModel } : {}),
     // Off only when turned off; the browser's dictation or the provider's voice only when chosen.
     dictation: value.dictation !== false,

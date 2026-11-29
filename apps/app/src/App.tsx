@@ -30,6 +30,7 @@ import {
 } from './state/settings.ts'
 import { useConnections } from './state/use-connections.ts'
 import { deleteEverything } from './state/wipe.ts'
+import { dropKnowledgeIndex } from './knowledge/drop.ts'
 import { KeyForm } from './ui/KeyForm.tsx'
 import { Mark } from './ui/Mark.tsx'
 import { OnboardingIntro, Page, ProviderPicker } from './ui/Onboarding.tsx'
@@ -131,6 +132,14 @@ export const App = ({
   const [settingsTab, setSettingsTab] = useState<SettingsTab>(openMcp ? 'mcp' : 'providers')
   const setSkillsOff = useCallback((skillsOff: string[]) => update({ skillsOff }), [update])
   const setMemory = useCallback((memory: boolean) => update({ memory }), [update])
+  // Off: no search tools - and the index is no longer kept on this device (it can be built again).
+  const setLocalSearch = useCallback(
+    (localSearch: boolean) => {
+      update({ localSearch })
+      if (!localSearch) void dropKnowledgeIndex()
+    },
+    [update],
+  )
 
   const { connected } = connections
   // The provider that answers in the chat: the user's choice while it is connected, else the first.
@@ -462,6 +471,8 @@ export const App = ({
           onSkillsOff={setSkillsOff}
           memory={settings.memory}
           onMemory={setMemory}
+          localSearch={settings.localSearch}
+          onLocalSearch={setLocalSearch}
           single={answering.single}
           roles={roles.inUse}
           across={across}
@@ -508,6 +519,7 @@ export const App = ({
           voice={voice.chat}
           skillsOff={settings.skillsOff}
           memory={settings.memory}
+          localSearch={settings.localSearch}
           approvalMode={settings.approvalMode}
           onApprovalMode={setApprovalMode}
           onSettings={() => open({ name: 'settings' })}
