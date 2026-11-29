@@ -143,6 +143,35 @@ const ptBR: Catalog = {
   'img.picturesNote':
     '“Perguntar para mim”: uma vez por conversa, o assistente pergunta se deve gerar uma imagem (usa a cota de imagens desta chave) ou desenhá-la em SVG.',
   'img.refused': 'A imagem não foi criada. {reason}',
+  'search.title': 'Busca na web',
+  'search.lead':
+    'O assistente pode pesquisar na web quando uma pergunta precisa de fatos atuais. Os resultados aparecem sob a etapa dele e a resposta os cita; um resultado abre em uma nova aba. O próprio app não baixa nenhuma página.',
+  'search.on': 'Pesquisar na web',
+  'search.model': 'Modelo que pesquisa',
+  'search.noModel': 'Esta chave do {provider} não tem nenhum modelo que possa pesquisar.',
+  'search.sends':
+    'Uma busca envia ao {provider} só a consulta que o assistente escreve - nunca a sua conversa nem os seus arquivos - com a sua chave do {provider}.',
+  'search.costGoogle':
+    'Cada busca é uma chamada curta ao Gemini com o Google Search. O nível gratuito do Google permite cerca de 20 buscas por dia por modelo e chave; alguns modelos, e contas mais novas, não têm buscas gratuitas.',
+  'search.costAnthropic':
+    'A Anthropic cobra US$ 10 a cada 1.000 buscas. Um administrador da conta pode desativar a busca na web.',
+  'search.costOpenai':
+    'A OpenAI cobra US$ 10 a cada 1.000 buscas com um modelo de raciocínio, US$ 25 sem ele.',
+  'search.costOpenrouter':
+    'O OpenRouter desconta cada busca dos seus créditos (cerca de US$ 0,007 com a busca Exa), também com um modelo gratuito.',
+  'search.costKimi': 'A Moonshot AI cobra US$ 0,005 por busca.',
+  'search.costQwen':
+    'O Model Studio cobra cada busca: US$ 10 a cada 1.000 em Singapura, cerca de US$ 0,57 a cada 1.000 em Pequim.',
+  'search.tokens':
+    'Os tokens do modelo de busca são cobrados à parte; eles contam no consumo da resposta, as tarifas por busca não.',
+  'search.failed': 'A busca na web não foi feita ({model}). {reason} A resposta seguiu sem ela.',
+  'search.quota':
+    'A cota de buscas deste modelo com esta chave acabou por enquanto ({status}), ou o plano da chave não inclui nenhuma.',
+  'search.notOffered':
+    'Este modelo não está disponível para esta chave ({status}): escolha outro modelo para a busca.',
+  'search.disabled':
+    'A busca na web está desativada para esta conta; o administrador dela pode ativá-la.',
+  'search.action': 'Configurações da busca na web',
   'set.title': 'Configurações',
   'set.back': 'Voltar ao chat',
   'set.closeConfirm': 'Fechar sem salvar? O que você digitou no formulário será perdido.',

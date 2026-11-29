@@ -37,6 +37,8 @@ import { createSqlTools } from '../tools/sql/tools.ts'
 import { CONSENT_RULES } from './consent.ts'
 import type { PictureChoice } from '../state/settings.ts'
 import { describeContext, systemInstruction } from './instructions.ts'
+import { searchConfig, type SearchChoice, type SearchFailure } from './search.ts'
+import { providerFetch } from '../providers/http.ts'
 
 /** run_js's limits: small programs, exact results (the core's bounds: see its sandbox docs). */
 export const SANDBOX_LIMITS = {
@@ -76,7 +78,8 @@ interface Built {
  * `ask_model` (helpers on other providers' models, `helpers.ts`); the workspace (`fs_*` over the
  * person's files); run_js (QuickJS in a Web Worker, bound to the workspace) and run_sql (SQLite in
  * a Web Worker, with `sql_load_file`); PDF → Markdown and raster → SVG in workers of their own;
- * `generate_image` when a provider that makes images is chosen; the skills (built-in and the
+ * `generate_image` when a provider that makes images is chosen; `web_search` when the person
+ * turned search on (`search.ts`: the search provider's own server-side search); the skills (built-in and the
  * person's own) and the tools of the person's MCP servers; the system
  * instruction; the consent gate in the user's mode (`consent.ts`: making a picture or a derived
  * file does not ask; code, writes, deletes do).
@@ -93,6 +96,8 @@ export const useAppAgent = (options: {
   listings: readonly ProviderListing[]
   /** The model `generate_image` uses; undefined: the tool is not mounted. */
   image: ImageChoice | undefined
+  /** Who searches the web, with which model (Settings: Web search); undefined: no `web_search`. */
+  search: SearchChoice | undefined
   /** The skills in use (built-in and the person's own, minus the ones off) and what changes with them. */
   skills: { list: Skill[]; key: string }
   /** The tools of the person's connected MCP servers, and what changes with them. */
@@ -125,6 +130,22 @@ export const useAppAgent = (options: {
   const unavailable = useRef(new Map<string, ModelFailure>())
   // The images a provider refused to make since the last `takeImageRefusals` (their markers).
   const imageRefusals = useRef<string[]>([])
+  // The searches that did not run since the last `takeSearchFailures`.
+  const searchFailures = useRef<SearchFailure[]>([])
+  // `web_search` (Settings: Web search): the core's built-in Google provider or an engine of the
+  // app's, each with ITS provider's key, read from the vault at each search (never held here).
+  const searchKey = options.search ? `${options.search.provider}|${options.search.modelId}` : ''
+  const searching = useMemo(
+    () =>
+      searchConfig(options.search, {
+        credential: getCredential,
+        fetch: providerFetch,
+        report: (failure) => searchFailures.current.push(failure),
+      }),
+    // `searchKey` stands for the choice; the key is read at each search.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [searchKey],
+  )
 
   useEffect(() => {
     let active = true
@@ -227,7 +248,7 @@ export const useAppAgent = (options: {
   // The picture rule of the setting, for the image model in use - one fixed sentence: the
   // instruction changes only when the setting or the model does (a rebuild), never between runs.
   const imageName = ready?.image ? (image?.label ?? image?.modelId) : undefined
-  const instruction = systemInstruction(options.pictures, imageName)
+  const instruction = systemInstruction(options.pictures, imageName, Boolean(searching))
   // The window every step fits (the smallest of the three) and whether a picture can be read
   // (the AND of the three).
   const facts = picks ? runFacts(picks) : undefined
@@ -295,6 +316,15 @@ export const useAppAgent = (options: {
       ...(ready?.image
         ? { media: { imageModel: ready.image, files, maxCalls: MAX_IMAGES_PER_RUN } }
         : {}),
+      // `web_search` only when the person turned it on: the query goes to the search provider,
+      // nothing of the conversation. Read-only for the consent gate (the core's default: one
+      // host, named here) - not in CONSENT_RULES. Helpers (`ask_model`) never get it.
+      ...(searching
+        ? {
+            search: searching.search,
+            ...(searching.credentials ? { credentials: searching.credentials } : {}),
+          }
+        : {}),
       // What the listing says of the three models (OpenRouter's does): a model known not to read
       // images refuses an attached one in words, before a token is spent.
       ...(vision !== undefined ? { inputs: { images: vision } } : {}),
@@ -311,10 +341,12 @@ export const useAppAgent = (options: {
       clientName: 'agent.dudko.dev/app',
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [ready, options.approvalMode, vision, extras, instruction, helperTool],
+    [ready, options.approvalMode, vision, extras, instruction, helperTool, searching],
   )
 
-  const agent = useAgent(config, { deps: [ready?.key ?? '', extrasKey(extras), instruction] })
+  const agent = useAgent(config, {
+    deps: [ready?.key ?? '', extrasKey(extras), instruction, searchKey],
+  })
   // Another tab deleted everything or restored a backup: this tab starts again, and its run (a
   // run of THIS tab's: `stop` never reaches another tab's) is stopped first, so that it writes
   // nothing more (`state/other-tabs.ts`).
@@ -340,6 +372,13 @@ export const useAppAgent = (options: {
     return failures
   }, [])
 
+  /** The searches that did not run since the last call (and forget them). */
+  const takeSearchFailures = useCallback((): SearchFailure[] => {
+    const failures = searchFailures.current
+    searchFailures.current = []
+    return failures
+  }, [])
+
   /** The markers of the images a provider refused since the last call (and forget them). */
   const takeImageRefusals = useCallback((): string[] => {
     const markers = imageRefusals.current
@@ -352,6 +391,7 @@ export const useAppAgent = (options: {
     files,
     takeUnavailable,
     takeImageRefusals,
+    takeSearchFailures,
     /** The helpers' profiles in use (for their model's name in the chat). */
     helpers: ready?.helpers.map((h) => h.profile) ?? [],
     ready: Boolean(ready),

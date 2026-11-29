@@ -142,6 +142,35 @@ const ro: Catalog = {
   'img.picturesNote':
     '„Să mă întrebe”: o dată pe conversație, asistentul întreabă dacă să genereze o imagine (folosește cota de imagini a acestei chei) sau să o deseneze ca SVG.',
   'img.refused': 'Imaginea nu a fost creată. {reason}',
+  'search.title': 'Căutare pe web',
+  'search.lead':
+    'Asistentul poate căuta pe web când o întrebare are nevoie de informații actuale. Rezultatele apar sub pasul lui, iar răspunsul le citează; un rezultat se deschide într-o filă nouă. Aplicația însăși nu descarcă nicio pagină.',
+  'search.on': 'Caută pe web',
+  'search.model': 'Modelul care caută',
+  'search.noModel': 'Această cheie {provider} nu are niciun model care poate căuta.',
+  'search.sends':
+    'O căutare trimite la {provider} doar interogarea scrisă de asistent - niciodată conversația sau fișierele dumneavoastră - cu cheia dumneavoastră {provider}.',
+  'search.costGoogle':
+    'Fiecare căutare este un apel scurt către Gemini cu Google Search. Nivelul gratuit Google permite aproximativ 20 de căutări pe zi pentru fiecare model și cheie; unele modele, și conturile mai noi, nu au căutări gratuite.',
+  'search.costAnthropic':
+    'Anthropic taxează 10 USD pentru 1.000 de căutări. Un administrator al contului poate dezactiva căutarea pe web.',
+  'search.costOpenai':
+    'OpenAI taxează 10 USD pentru 1.000 de căutări cu un model de raționament, 25 USD fără.',
+  'search.costOpenrouter':
+    'OpenRouter scade fiecare căutare din creditele dumneavoastră (circa 0,007 USD cu căutarea Exa), și cu un model gratuit.',
+  'search.costKimi': 'Moonshot AI taxează 0,005 USD pe căutare.',
+  'search.costQwen':
+    'Model Studio taxează fiecare căutare: 10 USD pentru 1.000 în Singapore, circa 0,57 USD pentru 1.000 în Beijing.',
+  'search.tokens':
+    'Tokenii modelului de căutare se adaugă; ei intră în consumul răspunsului, taxele pe căutare nu.',
+  'search.failed': 'Căutarea pe web nu a rulat ({model}). {reason} Răspunsul a continuat fără ea.',
+  'search.quota':
+    'Cota de căutare a acestui model cu această cheie s-a epuizat deocamdată ({status}) sau planul cheii nu are niciuna.',
+  'search.notOffered':
+    'Acest model nu este disponibil pentru această cheie ({status}): alegeți alt model pentru căutare.',
+  'search.disabled':
+    'Căutarea pe web este dezactivată pentru acest cont; administratorul lui o poate activa.',
+  'search.action': 'Setările căutării pe web',
   'set.title': 'Setări',
   'set.back': 'Înapoi la conversație',
   'set.closeConfirm': 'Închideți fără a salva? Ce ați scris în formular se va pierde.',

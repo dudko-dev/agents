@@ -141,6 +141,36 @@ const pt: Catalog = {
   'img.picturesNote':
     '«Perguntar-me»: uma vez por conversa, o assistente pergunta se deve gerar uma imagem (usa a quota de imagens desta chave) ou desenhá-la em SVG.',
   'img.refused': 'A imagem não foi criada. {reason}',
+  'search.title': 'Pesquisa na web',
+  'search.lead':
+    'O assistente pode pesquisar na web quando uma pergunta precisa de factos atuais. Os resultados aparecem sob o passo dele e a resposta cita-os; um resultado abre num novo separador. A própria aplicação não descarrega nenhuma página.',
+  'search.on': 'Pesquisar na web',
+  'search.model': 'Modelo que pesquisa',
+  'search.noModel': 'Esta chave do {provider} não tem nenhum modelo que consiga pesquisar.',
+  'search.sends':
+    'Uma pesquisa envia ao {provider} apenas a consulta que o assistente escreve - nunca a sua conversa nem os seus ficheiros - com a sua chave do {provider}.',
+  'search.costGoogle':
+    'Cada pesquisa é uma chamada curta ao Gemini com o Google Search. O nível gratuito da Google permite cerca de 20 pesquisas por dia por modelo e chave; alguns modelos, e as contas mais recentes, não têm pesquisas gratuitas.',
+  'search.costAnthropic':
+    'A Anthropic cobra 10 USD por cada 1000 pesquisas. Um administrador da conta pode desativar a pesquisa na web.',
+  'search.costOpenai':
+    'A OpenAI cobra 10 USD por cada 1000 pesquisas com um modelo de raciocínio, 25 USD sem ele.',
+  'search.costOpenrouter':
+    'O OpenRouter desconta cada pesquisa dos seus créditos (cerca de 0,007 USD com a pesquisa Exa), também com um modelo gratuito.',
+  'search.costKimi': 'A Moonshot AI cobra 0,005 USD por pesquisa.',
+  'search.costQwen':
+    'O Model Studio cobra cada pesquisa: 10 USD por cada 1000 em Singapura, cerca de 0,57 USD por cada 1000 em Pequim.',
+  'search.tokens':
+    'Os tokens do modelo de pesquisa acrescem; contam no consumo da resposta, as tarifas por pesquisa não.',
+  'search.failed':
+    'A pesquisa na web não foi feita ({model}). {reason} A resposta continuou sem ela.',
+  'search.quota':
+    'A quota de pesquisa deste modelo com esta chave esgotou-se por agora ({status}), ou o plano da chave não a inclui.',
+  'search.notOffered':
+    'Este modelo não está disponível para esta chave ({status}): escolha outro modelo para a pesquisa.',
+  'search.disabled':
+    'A pesquisa na web está desativada para esta conta; o administrador dela pode ativá-la.',
+  'search.action': 'Definições da pesquisa na web',
   'set.title': 'Definições',
   'set.back': 'Voltar à conversa',
   'set.closeConfirm': 'Fechar sem guardar? O que escreveu no formulário será perdido.',

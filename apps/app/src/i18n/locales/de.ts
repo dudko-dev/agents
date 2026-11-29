@@ -142,6 +142,35 @@ const de: Catalog = {
   'img.picturesNote':
     '„Mich fragen“: Einmal pro Chat fragt der Assistent, ob er ein Bild generieren (das verbraucht das Bildkontingent dieses Schlüssels) oder es als SVG zeichnen soll.',
   'img.refused': 'Das Bild wurde nicht erstellt. {reason}',
+  'search.title': 'Websuche',
+  'search.lead':
+    'Der Assistent kann im Web nachschlagen, wenn eine Frage aktuelle Fakten braucht. Die Ergebnisse stehen unter seinem Schritt, und die Antwort nennt sie als Quellen; ein Ergebnis öffnet sich in einem neuen Tab. Die App selbst ruft keine Seite ab.',
+  'search.on': 'Im Web suchen',
+  'search.model': 'Modell für die Suche',
+  'search.noModel': 'Dieser {provider}-Schlüssel listet kein Modell, das suchen kann.',
+  'search.sends':
+    'Eine Suche schickt {provider} nur die Suchanfrage, die der Assistent schreibt - nie Ihr Gespräch oder Ihre Dateien - mit Ihrem {provider}-Schlüssel.',
+  'search.costGoogle':
+    'Jede Suche ist ein kurzer Gemini-Aufruf mit Google Search. Die kostenlose Stufe von Google erlaubt etwa 20 Suchen pro Tag, Modell und Schlüssel; manche Modelle und neuere Konten haben keine kostenlosen Suchen.',
+  'search.costAnthropic':
+    'Anthropic berechnet 10 USD pro 1.000 Suchen. Ein Administrator des Kontos kann die Websuche abschalten.',
+  'search.costOpenai':
+    'OpenAI berechnet 10 USD pro 1.000 Suchen mit einem Reasoning-Modell, 25 USD ohne.',
+  'search.costOpenrouter':
+    'OpenRouter bucht jede Suche von Ihrem Guthaben ab (etwa 0,007 USD mit der Exa-Suche), auch bei einem kostenlosen Modell.',
+  'search.costKimi': 'Moonshot AI berechnet 0,005 USD pro Suche.',
+  'search.costQwen':
+    'Model Studio berechnet jede Suche: 10 USD pro 1.000 in Singapur, etwa 0,57 USD pro 1.000 in Peking.',
+  'search.tokens':
+    'Die Token des Suchmodells kommen hinzu; sie zählen zum Verbrauch der Antwort, die Gebühren pro Suche nicht.',
+  'search.failed': 'Die Websuche lief nicht ({model}). {reason} Die Antwort ging ohne sie weiter.',
+  'search.quota':
+    'Das Suchkontingent dieses Modells mit diesem Schlüssel ist vorerst aufgebraucht ({status}), oder der Tarif des Schlüssels enthält keines.',
+  'search.notOffered':
+    'Dieses Modell ist für diesen Schlüssel nicht verfügbar ({status}): Wählen Sie ein anderes Modell für die Suche.',
+  'search.disabled':
+    'Die Websuche ist für dieses Konto abgeschaltet; sein Administrator kann sie einschalten.',
+  'search.action': 'Einstellungen der Websuche',
   'set.title': 'Einstellungen',
   'set.back': 'Zurück zum Chat',
   'set.closeConfirm': 'Ohne Speichern schließen? Ihre Eingaben im Formular gehen verloren.',

@@ -3,6 +3,8 @@ import type { MessageKey } from '../i18n/en.ts'
 import { useI18n } from '../i18n/react.tsx'
 import { TIERS } from '../models/families.ts'
 import { canMakeImages, pickImageModel } from '../models/image.ts'
+import { canSearch, pickSearchModel, searchModels } from '../models/search.ts'
+import { TAB_LABEL, visibleTabs, type SettingsTab } from './settings/tabs.ts'
 import type { RolePicks } from '../models/rank.ts'
 import type { RoleFallback, RoleModel } from '../models/roles.ts'
 import { useListings, useModels } from '../models/store.ts'
@@ -24,17 +26,7 @@ const McpSection = lazy(() => import('./settings/McpSection.tsx'))
 /** Backup and restore bring zod, the ZIP reader and the stores' readers: a chunk of their own. */
 const BackupSection = lazy(() => import('./settings/BackupSection.tsx'))
 
-export const SETTINGS_TABS = ['providers', 'models', 'images', 'skills', 'mcp', 'app'] as const
-export type SettingsTab = (typeof SETTINGS_TABS)[number]
-
-const TAB_LABEL: Record<SettingsTab, MessageKey> = {
-  providers: 'set.providers',
-  models: 'set.models',
-  images: 'img.title',
-  skills: 'sk.title',
-  mcp: 'mcp.title',
-  app: 'set.tabApp',
-}
+export { SETTINGS_TABS, visibleTabs, type SettingsTab } from './settings/tabs.ts'
 
 /**
  * The roles in use: the model each runs on and on which provider, a choice that fell back to
@@ -333,6 +325,114 @@ const ImagesSection = ({
   )
 }
 
+/** What a search costs, per provider that searches (the catalog's sentence, dated in the docs). */
+const SEARCH_COST: Partial<Record<ProviderId, MessageKey>> = {
+  google: 'search.costGoogle',
+  anthropic: 'search.costAnthropic',
+  openai: 'search.costOpenai',
+  openrouter: 'search.costOpenrouter',
+  kimi: 'search.costKimi',
+  qwen: 'search.costQwen',
+}
+
+/**
+ * Web search: "Search the web" (OFF until the person turns it on), which connected provider
+ * searches and with which of its models (the app's pick from the listing - the cheapest that
+ * searches - or the person's), and in plain words what a search sends, to whom, and what it may
+ * cost. Only providers that can search are offered.
+ */
+const SearchSection = ({
+  connected,
+  enabled,
+  onEnabled,
+  provider,
+  onProvider,
+  model,
+  onModel,
+}: {
+  connected: ProviderId[]
+  enabled: boolean
+  onEnabled: (on: boolean) => void
+  /** The provider that searches - or would, once it is on. */
+  provider: ProviderId | undefined
+  onProvider: (id: ProviderId) => void
+  /** The person's search model of that provider (undefined: the app's pick). */
+  model: string | undefined
+  onModel: (id: string | undefined) => void
+}) => {
+  const { t } = useI18n()
+  const able = connected.filter(canSearch)
+  const models = useModels(provider)
+  const listed = models.record?.listing.models ?? []
+  const pick = provider ? pickSearchModel(provider, listed, model) : undefined
+  const auto = provider ? pickSearchModel(provider, listed) : undefined
+  const candidates = provider ? searchModels(provider, listed) : []
+  const name = provider ? PROVIDERS[provider].label : ''
+  const cost = provider ? SEARCH_COST[provider] : undefined
+  return (
+    <section className="settings__section" aria-labelledby="set-search" data-testid="search">
+      <h2 id="set-search" className="section-title">
+        {t('search.title')}
+      </h2>
+      <p className="muted">{t('search.lead')}</p>
+      <div className="fields">
+        <div className="across__row">
+          <span className="across__name">{t('search.on')}</span>
+          <Switch checked={enabled} label={t('search.on')} onChange={onEnabled} />
+        </div>
+        {enabled && able.length > 1 && (
+          <label className="field">
+            <span className="field__label">{t('chat.provider')}</span>
+            <select
+              className="select"
+              data-testid="search-provider"
+              value={provider ?? ''}
+              onChange={(e) => onProvider(e.target.value as ProviderId)}
+            >
+              {able.map((id) => (
+                <option key={id} value={id}>
+                  {PROVIDERS[id].label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {enabled && provider && pick && auto && (
+          <label className="field">
+            <span className="field__label">{t('search.model')}</span>
+            <select
+              className="select"
+              data-testid="search-model"
+              value={pick.chosen ? pick.model.id : ''}
+              onChange={(e) => onModel(e.target.value || undefined)}
+            >
+              <option value="">{t('img.auto', { model: auto.model.label })}</option>
+              {candidates.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label === m.id ? m.id : `${m.label} · ${m.id}`}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {enabled && provider && models.loaded && !models.refreshing && !pick && (
+          <p className="note">{t('search.noModel', { provider: name })}</p>
+        )}
+        {provider && (
+          <p className="note" data-testid="search-sends">
+            {t('search.sends', { provider: name })}
+          </p>
+        )}
+        {cost && (
+          <p className="muted small" data-testid="search-cost">
+            {t(cost)} {t('search.tokens')}
+          </p>
+        )}
+      </div>
+    </section>
+  )
+}
+
 /**
  * "Delete everything on this device", after a confirmation that offers a backup first (a new
  * copy of the app, or this one after the deletion, can be given everything back from it).
@@ -394,7 +494,7 @@ const DeleteEverything = ({
 }
 
 export const SettingsScreen = ({
-  tab,
+  tab: asked,
   onTab,
   connected,
   operator,
@@ -402,6 +502,7 @@ export const SettingsScreen = ({
   onImageProvider,
   pictures,
   onPictures,
+  search,
   skillsOff,
   onSkillsOff,
   single,
@@ -425,6 +526,15 @@ export const SettingsScreen = ({
   onImageProvider: (id: ProviderId | undefined) => void
   pictures: PictureChoice
   onPictures: (choice: PictureChoice) => void
+  /** Web search: on or off, the provider that searches (or would), the person's model. */
+  search: {
+    enabled: boolean
+    onEnabled: (on: boolean) => void
+    provider: ProviderId | undefined
+    onProvider: (id: ProviderId) => void
+    model: string | undefined
+    onModel: (id: string | undefined) => void
+  }
   skillsOff: string[]
   onSkillsOff: (names: string[]) => void
   /** The one model chosen in the chat's menu (none: Auto). */
@@ -444,10 +554,14 @@ export const SettingsScreen = ({
 }) => {
   const { t } = useI18n()
   const [backingUp, setBackingUp] = useState(false)
+  const tabs = visibleTabs(connected)
+  // A tab that is not shown (Web search, after the last provider that searches was removed) is
+  // the first one.
+  const tab = tabs.includes(asked) ? asked : tabs[0]
   return (
     <div className="settings">
       <div className="tabs" role="tablist" aria-label={t('set.title')}>
-        {SETTINGS_TABS.map((id) => (
+        {tabs.map((id) => (
           <button
             key={id}
             type="button"
@@ -521,6 +635,17 @@ export const SettingsScreen = ({
             onProvider={onImageProvider}
             pictures={pictures}
             onPictures={onPictures}
+          />
+        )}
+        {tab === 'search' && (
+          <SearchSection
+            connected={connected}
+            enabled={search.enabled}
+            onEnabled={search.onEnabled}
+            provider={search.provider}
+            onProvider={search.onProvider}
+            model={search.model}
+            onModel={search.onModel}
           />
         )}
         {tab === 'skills' && (

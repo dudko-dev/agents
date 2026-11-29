@@ -140,6 +140,36 @@ const hu: Catalog = {
   'img.picturesNote':
     '„Kérdezzen meg”: csevegésenként egyszer az asszisztens megkérdezi, hogy generáljon-e képet (ez ennek a kulcsnak a képkvótáját használja), vagy rajzolja meg SVG-ként.',
   'img.refused': 'A kép nem készült el. {reason}',
+  'search.title': 'Webes keresés',
+  'search.lead':
+    'Az asszisztens utánanézhet a weben, ha egy kérdéshez friss tények kellenek. Az eredmények a lépése alatt jelennek meg, és a válasz hivatkozik rájuk; egy eredmény új lapon nyílik meg. Maga az alkalmazás egyetlen oldalt sem tölt le.',
+  'search.on': 'Keresés a weben',
+  'search.model': 'Kereső modell',
+  'search.noModel': 'Ehhez a(z) {provider}-kulcshoz nincs keresni tudó modell.',
+  'search.sends':
+    'Egy keresés csak az asszisztens által írt keresőkifejezést küldi el a(z) {provider} részére - soha nem a beszélgetését vagy a fájljait -, az Ön {provider}-kulcsával.',
+  'search.costGoogle':
+    'Minden keresés egy rövid Gemini-hívás a Google Search-csel. A Google ingyenes szintje modellenként és kulcsonként napi körülbelül 20 keresést enged; egyes modelleknél és az újabb fiókoknál nincs ingyenes keresés.',
+  'search.costAnthropic':
+    'Az Anthropic 1000 keresésért 10 USD-t számláz. A fiók rendszergazdája kikapcsolhatja a webes keresést.',
+  'search.costOpenai':
+    'Az OpenAI 1000 keresésért 10 USD-t számláz érvelő modellel, 25 USD-t anélkül.',
+  'search.costOpenrouter':
+    'Az OpenRouter minden keresést a kreditjeiből von le (az Exa-kereséssel kb. 0,007 USD), ingyenes modellel is.',
+  'search.costKimi': 'A Moonshot AI keresésenként 0,005 USD-t számláz.',
+  'search.costQwen':
+    'A Model Studio minden keresést kiszámláz: Szingapúrban 1000 keresésért 10 USD-t, Pekingben körülbelül 0,57 USD-t.',
+  'search.tokens':
+    'A kereső modell tokenjei ezen felül jönnek; ezek beleszámítanak a válasz fogyasztásába, a keresési díjak nem.',
+  'search.failed':
+    'A webes keresés nem futott le ({model}). {reason} A válasz nélküle folytatódott.',
+  'search.quota':
+    'Ennek a modellnek a keresési kvótája ezzel a kulccsal egyelőre elfogyott ({status}), vagy a kulcs csomagjában nincs ilyen.',
+  'search.notOffered':
+    'Ez a modell nem érhető el ehhez a kulcshoz ({status}): válasszon másik modellt a kereséshez.',
+  'search.disabled':
+    'A webes keresés ki van kapcsolva ennél a fióknál; a rendszergazdája bekapcsolhatja.',
+  'search.action': 'A webes keresés beállításai',
   'set.title': 'Beállítások',
   'set.back': 'Vissza a csevegéshez',
   'set.closeConfirm': 'Bezárja mentés nélkül? Az űrlapba beírt adatok elvesznek.',

@@ -134,6 +134,34 @@ const tr: Catalog = {
   'img.picturesNote':
     '“Bana sor”: asistan her sohbette bir kez, görsel mi oluşturacağını (bu anahtarın görsel kotasını kullanır) yoksa SVG olarak mı çizeceğini sorar.',
   'img.refused': 'Resim oluşturulmadı. {reason}',
+  'search.title': 'Web araması',
+  'search.lead':
+    "Asistan, bir soru güncel bilgi gerektirdiğinde web'de arama yapabilir. Sonuçlar adımının altında görünür ve yanıt onlara atıf yapar; bir sonuç yeni sekmede açılır. Uygulamanın kendisi hiçbir sayfayı indirmez.",
+  'search.on': "Web'de ara",
+  'search.model': 'Arama yapan model',
+  'search.noModel': 'Bu {provider} anahtarında arama yapabilen bir model yok.',
+  'search.sends':
+    'Bir arama {provider} sağlayıcısına yalnızca asistanın yazdığı sorguyu gönderir - asla konuşmanızı veya dosyalarınızı değil - {provider} anahtarınızla.',
+  'search.costGoogle':
+    "Her arama, Google Search ile kısa bir Gemini çağrısıdır. Google'ın ücretsiz katmanı model ve anahtar başına günde yaklaşık 20 aramaya izin verir; bazı modellerde ve yeni hesaplarda ücretsiz arama yoktur.",
+  'search.costAnthropic':
+    'Anthropic 1.000 arama için 10 USD ücret alır. Hesabın bir yöneticisi web aramasını kapatabilir.',
+  'search.costOpenai':
+    'OpenAI, akıl yürüten bir modelle 1.000 arama için 10 USD, onsuz 25 USD ücret alır.',
+  'search.costOpenrouter':
+    'OpenRouter her aramayı kredilerinizden düşer (Exa aramasıyla yaklaşık 0,007 USD), ücretsiz bir modelde de.',
+  'search.costKimi': 'Moonshot AI arama başına 0,005 USD ücret alır.',
+  'search.costQwen':
+    "Model Studio her arama için ücret alır: Singapur'da 1.000 arama için 10 USD, Pekin'de 1.000 arama için yaklaşık 0,57 USD.",
+  'search.tokens':
+    "Arama modelinin token'ları buna eklenir; yanıtın kullanımına sayılırlar, arama başına ücretler sayılmaz.",
+  'search.failed': 'Web araması yapılmadı ({model}). {reason} Yanıt onsuz devam etti.',
+  'search.quota':
+    'Bu modelin bu anahtardaki arama kotası şimdilik doldu ({status}) ya da anahtarın planında hiç yok.',
+  'search.notOffered':
+    'Bu model bu anahtar için kullanılamıyor ({status}): arama için başka bir model seçin.',
+  'search.disabled': 'Web araması bu hesap için kapalı; yöneticisi açabilir.',
+  'search.action': 'Web araması ayarları',
   'set.title': 'Ayarlar',
   'set.back': 'Sohbete dön',
   'set.closeConfirm': 'Kaydetmeden kapatılsın mı? Forma yazdıklarınız kaybolacak.',

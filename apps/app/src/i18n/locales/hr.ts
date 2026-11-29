@@ -140,6 +140,36 @@ const hr: Catalog = {
   'img.picturesNote':
     '„Pitaj me”: jednom po razgovoru asistent pita treba li generirati sliku (troši kvotu slika ovog ključa) ili je nacrtati kao SVG.',
   'img.refused': 'Slika nije izrađena. {reason}',
+  'search.title': 'Pretraživanje weba',
+  'search.lead':
+    'Asistent može potražiti stvari na webu kad pitanje traži aktualne činjenice. Rezultati se prikazuju ispod njegova koraka, a odgovor ih navodi; rezultat se otvara u novoj kartici. Sama aplikacija ne dohvaća nijednu stranicu.',
+  'search.on': 'Pretraži web',
+  'search.model': 'Model koji pretražuje',
+  'search.noModel': 'Ovaj ključ za {provider} nema nijedan model koji može pretraživati.',
+  'search.sends':
+    'Pretraživanje šalje pružatelju {provider} samo upit koji asistent napiše - nikad vaš razgovor ni vaše datoteke - s vašim ključem za {provider}.',
+  'search.costGoogle':
+    'Svako pretraživanje kratak je poziv Geminiju s Google Searchom. Googleova besplatna razina dopušta oko 20 pretraživanja dnevno po modelu i ključu; neki modeli i noviji računi nemaju besplatnih pretraživanja.',
+  'search.costAnthropic':
+    'Anthropic naplaćuje 10 USD za 1.000 pretraživanja. Administrator računa može isključiti pretraživanje weba.',
+  'search.costOpenai':
+    'OpenAI naplaćuje 10 USD za 1.000 pretraživanja s modelom koji rasuđuje, 25 USD bez njega.',
+  'search.costOpenrouter':
+    'OpenRouter svako pretraživanje naplaćuje s vaših kredita (oko 0,007 USD s pretraživanjem Exa), i s besplatnim modelom.',
+  'search.costKimi': 'Moonshot AI naplaćuje 0,005 USD po pretraživanju.',
+  'search.costQwen':
+    'Model Studio naplaćuje svako pretraživanje: 10 USD za 1.000 u Singapuru, oko 0,57 USD za 1.000 u Pekingu.',
+  'search.tokens':
+    'Tokeni modela za pretraživanje dolaze povrh toga; broje se u potrošnju odgovora, naknade po pretraživanju ne.',
+  'search.failed':
+    'Pretraživanje weba nije provedeno ({model}). {reason} Odgovor je nastavljen bez njega.',
+  'search.quota':
+    'Kvota pretraživanja ovog modela s ovim ključem zasad je potrošena ({status}) ili je plan ključa nema.',
+  'search.notOffered':
+    'Ovaj model nije dostupan ovom ključu ({status}): odaberite drugi model za pretraživanje.',
+  'search.disabled':
+    'Pretraživanje weba isključeno je za ovaj račun; njegov administrator može ga uključiti.',
+  'search.action': 'Postavke pretraživanja weba',
   'set.title': 'Postavke',
   'set.back': 'Natrag na razgovor',
   'set.closeConfirm': 'Zatvoriti bez spremanja? Ono što ste upisali u obrazac bit će izgubljeno.',

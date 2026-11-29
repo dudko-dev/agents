@@ -27,6 +27,8 @@ export interface GeminiCall {
   images: string[]
   /** The key the call carried (`x-goog-api-key`). */
   key: string
+  /** A grounded search (the core's Google provider): the request carries `google_search`. */
+  search: boolean
   /** Everything of the request as text - its URL, every header, the body: what a leak would be in. */
   raw: string
 }
@@ -38,6 +40,8 @@ export type GeminiReply =
     | { call: { name: string; args: Record<string, unknown> } }
     /** An image model's answer: one picture (base64). */
     | { image: string; mimeType?: string }
+    /** A grounded search's answer: the text, and the sources it says each sentence came from. */
+    | { grounded: { text: string; sources: { title: string; uri: string; said?: string }[] } }
     | {
         error: {
           status: number
@@ -60,7 +64,7 @@ type Part = {
 type Body = {
   systemInstruction?: { parts?: Part[] }
   contents?: { role: string; parts?: Part[] }[]
-  tools?: { functionDeclarations?: { name: string }[] }[]
+  tools?: { functionDeclarations?: { name: string }[]; google_search?: unknown }[]
 }
 
 const stageOf = (system: string): GeminiCall['stage'] =>
@@ -144,6 +148,7 @@ export const mockGemini = async (
       model: /\/models\/([^:/?]+)/.exec(req.url())?.[1] ?? '',
       images: parts.filter((p) => p.inlineData).map((p) => p.inlineData?.mimeType ?? ''),
       key: req.headers()['x-goog-api-key'] ?? '',
+      search: (body.tools ?? []).some((t) => t.google_search !== undefined),
       raw: rawOf(req),
     }
     calls.push(call)
@@ -166,6 +171,33 @@ export const mockGemini = async (
           },
           reply.error.status,
         ),
+      )
+    }
+    if ('grounded' in reply) {
+      // What the Gemini API answers to a grounded search: the text, the sources as Google
+      // redirect links with the site's name, and which sentence came from which.
+      const { text, sources } = reply.grounded
+      return route.fulfill(
+        json({
+          candidates: [
+            {
+              content: { role: 'model', parts: [{ text }] },
+              finishReason: 'STOP',
+              index: 0,
+              groundingMetadata: {
+                groundingChunks: sources.map((s) => ({ web: { uri: s.uri, title: s.title } })),
+                groundingSupports: sources.flatMap((s, i) =>
+                  s.said ? [{ segment: { text: s.said }, groundingChunkIndices: [i] }] : [],
+                ),
+              },
+            },
+          ],
+          usageMetadata: {
+            promptTokenCount: 40,
+            toolUsePromptTokenCount: 60,
+            candidatesTokenCount: 30,
+          },
+        }),
       )
     }
     const candidate = {
@@ -262,6 +294,17 @@ export type ChatReply =
   | { call: { name: string; args: Record<string, unknown> } }
   | { error: { status: number; body: unknown } }
 
+/** A Responses API request (`POST …/responses`: the app's web search at OpenAI, Kimi, Qwen). */
+export interface ResponsesCall {
+  host: string
+  model: string
+  input: string
+  instructions: string
+  tools: unknown[]
+  authorization: string
+  raw: string
+}
+
 type ChatMessage = { role: string; content?: unknown }
 type ChatBody = {
   model?: string
@@ -288,10 +331,13 @@ export const mockChatApi = async (
   base: string,
   listing: unknown,
   script: (call: ChatCall) => ChatReply = () => ({ text: 'Hello.' }),
+  /** `POST …/responses` (a web search), answered with this status and body; none: not scripted. */
+  responses?: (call: ResponsesCall) => { status?: number; body: unknown },
 ) => {
   const { origin, pathname } = new URL(base)
   const prefix = pathname.replace(/\/$/, '')
   const calls: ChatCall[] = []
+  const searches: ResponsesCall[] = []
   const requests: { method: string; url: string; authorization: string; raw: string }[] = []
   await page.route(`${origin}/**`, async (route: Route) => {
     const req = route.request()
@@ -305,6 +351,21 @@ export const mockChatApi = async (
     requests.push({ method: req.method(), url: req.url(), authorization, raw: rawOf(req) })
     if (req.method() === 'GET' && url.pathname === `${prefix}/models`)
       return route.fulfill(json(listing))
+    if (responses && req.method() === 'POST' && url.pathname === `${prefix}/responses`) {
+      const body = (req.postDataJSON() ?? {}) as Record<string, unknown>
+      const search: ResponsesCall = {
+        host: url.host,
+        model: String(body.model ?? ''),
+        input: String(body.input ?? ''),
+        instructions: String(body.instructions ?? ''),
+        tools: Array.isArray(body.tools) ? body.tools : [],
+        authorization,
+        raw: rawOf(req),
+      }
+      searches.push(search)
+      const answer = responses(search)
+      return route.fulfill(json(answer.body, answer.status ?? 200))
+    }
     if (req.method() !== 'POST' || url.pathname !== `${prefix}/chat/completions`)
       return route.fulfill(json({ error: { message: 'not scripted', type: 'not_scripted' } }, 404))
     const body = (req.postDataJSON() ?? {}) as ChatBody
@@ -368,7 +429,7 @@ export const mockChatApi = async (
         'data: [DONE]\n\n',
     })
   })
-  return { calls, requests }
+  return { calls, requests, searches }
 }
 
 export const DEEPSEEK_API = 'https://api.deepseek.com'

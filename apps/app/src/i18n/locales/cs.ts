@@ -140,6 +140,35 @@ const cs: Catalog = {
   'img.picturesNote':
     '„Zeptat se mě“: jednou za chat se asistent zeptá, zda obrázek vygenerovat (čerpá kvótu obrázků tohoto klíče), nebo ho nakreslit jako SVG.',
   'img.refused': 'Obrázek nevznikl. {reason}',
+  'search.title': 'Vyhledávání na webu',
+  'search.lead':
+    'Asistent umí hledat na webu, když otázka potřebuje aktuální fakta. Výsledky se zobrazí pod jeho krokem a odpověď je cituje; výsledek se otevře na nové kartě. Samotná aplikace žádnou stránku nenačítá.',
+  'search.on': 'Hledat na webu',
+  'search.model': 'Model, který vyhledává',
+  'search.noModel': 'Tento klíč {provider} neuvádí žádný model, který umí vyhledávat.',
+  'search.sends':
+    'Vyhledávání posílá {provider} jen dotaz, který napíše asistent - nikdy vaši konverzaci ani vaše soubory - s vaším klíčem {provider}.',
+  'search.costGoogle':
+    'Každé hledání je krátké volání Gemini s Google Search. Bezplatná úroveň Googlu dovoluje asi 20 hledání denně na model a klíč; některé modely a novější účty žádná bezplatná hledání nemají.',
+  'search.costAnthropic':
+    'Anthropic účtuje 10 USD za 1 000 hledání. Správce účtu může vyhledávání na webu vypnout.',
+  'search.costOpenai':
+    'OpenAI účtuje 10 USD za 1 000 hledání s uvažujícím modelem, 25 USD bez něj.',
+  'search.costOpenrouter':
+    'OpenRouter strhává každé hledání z vašich kreditů (asi 0,007 USD s vyhledáváním Exa), i s bezplatným modelem.',
+  'search.costKimi': 'Moonshot AI účtuje 0,005 USD za hledání.',
+  'search.costQwen':
+    'Model Studio účtuje každé hledání: 10 USD za 1 000 v Singapuru, asi 0,57 USD za 1 000 v Pekingu.',
+  'search.tokens':
+    'Tokeny vyhledávacího modelu jsou navíc; počítají se do spotřeby odpovědi, poplatky za hledání ne.',
+  'search.failed':
+    'Vyhledávání na webu neproběhlo ({model}). {reason} Odpověď pokračovala bez něj.',
+  'search.quota':
+    'Kvóta hledání tohoto modelu na tomto klíči je zatím vyčerpaná ({status}), nebo ji tarif klíče nemá.',
+  'search.notOffered':
+    'Tento model není pro tento klíč dostupný ({status}): vyberte jiný model pro vyhledávání.',
+  'search.disabled': 'Vyhledávání na webu je pro tento účet vypnuté; jeho správce ho může zapnout.',
+  'search.action': 'Nastavení vyhledávání',
   'set.title': 'Nastavení',
   'set.back': 'Zpět do chatu',
   'set.closeConfirm': 'Zavřít bez uložení? To, co jste zadali do formuláře, se ztratí.',

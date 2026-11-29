@@ -76,8 +76,10 @@ export interface CredentialOption {
 
 /**
  * What a provider can do besides chat, filled in by the phase that brings each capability; until
- * then `undefined`, and the app offers none of it. `chat` (the three tiers) and `imageGeneration`
- * (where the provider's AI SDK package has an image model: `ProviderDef.image`) are live.
+ * then `undefined`, and the app offers none of it. `chat` (the three tiers), `imageGeneration`
+ * (where the provider's AI SDK package has an image model: `ProviderDef.image`) and
+ * `searchGrounding` (where the provider has a server-side web search that answers a browser:
+ * `ProviderDef.search`) are live.
  */
 export interface ProviderCapabilities {
   /** Chat with tool calls: the smart / medium / cheap tiers (`models/tiers.ts`). */
@@ -92,8 +94,11 @@ export interface ProviderCapabilities {
   embeddings: undefined
   /** A decision model (Gemini Decision, `decisionModelFromAiSdk`): arrives with the decisions phase. */
   decision: undefined
-  /** Search grounding (`web_search`): arrives with the web search and fetch phase. */
-  searchGrounding: undefined
+  /**
+   * Web search (`web_search`): true where `ProviderDef.search` is given - the provider's own
+   * server-side search, a separate call with the query only (`providers/search/`).
+   */
+  searchGrounding: true | undefined
 }
 
 export const CHAT_ONLY: ProviderCapabilities = {
@@ -108,3 +113,9 @@ export const CHAT_ONLY: ProviderCapabilities = {
 
 /** Chat, and images made by a model of the provider's own. */
 export const CHAT_AND_IMAGES: ProviderCapabilities = { ...CHAT_ONLY, imageGeneration: true }
+
+/** A provider's capabilities with web search (its `ProviderDef.search`). */
+export const withSearch = (capabilities: ProviderCapabilities): ProviderCapabilities => ({
+  ...capabilities,
+  searchGrounding: true,
+})

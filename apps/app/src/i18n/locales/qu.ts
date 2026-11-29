@@ -142,6 +142,36 @@ const qu: Catalog = {
   'img.picturesNote':
     '«Tapuway»: sapa chatpi huk kutilla, yanapaqqa tapun rikch’ayta ruwananta (kay llavepa rikch’ay cuotantam utilizan) utaq SVG hina siqinanta.',
   'img.refused': 'Rikch’ayqa manam ruwasqachu. {reason}',
+  'search.title': 'Llika maskay',
+  'search.lead':
+    'Yanapaqqa llikapi maskayta atin huk tapuy kunan pacha willakuykunata munaptin. Tarisqakunaqa ruwasqan ukhupi rikhurin, kutichiytaq paykunamanta willan; huk tarisqaqa musuq qhawanapi kichakun. Aplicacionqa manam ima p’anqatapas apamunchu.',
+  'search.on': 'Llikapi maskay',
+  'search.model': 'Maskaq modelo',
+  'search.noModel': 'Kay {provider} llaveqa manam maskayta atiq modelotachu qun.',
+  'search.sends':
+    'Huk maskayqa {provider}-man yanapaqpa qillqasqan tapuyllata apachin - manam hayk’appas rimanakuyniykita nitaq archivoykikunata - {provider} llaveykiwan.',
+  'search.costGoogle':
+    'Sapa maskayqa Gemini-man Google Search-wan huk pisi waqyaymi. Google-pa mana qullqiyuq nivelninqa sapa p’unchaw 20 hina maskayta sapa modelopaq llavepaqwan saqin; wakin modelokuna, musuq cuentakunapas, mana qullqiyuq maskayniyuqchu.',
+  'search.costAnthropic':
+    'Anthropic 1 000 maskaymanta 10 USD-ta cobran. Cuentapa kamachiqnin llika maskayta wañuchiyta atin.',
+  'search.costOpenai':
+    'OpenAI 1 000 maskaymanta 10 USD-ta cobran yuyaymanaq modelowan, 25 USD mana chaywan.',
+  'search.costOpenrouter':
+    'OpenRouter sapa maskayta creditoykikunamanta cobran (Exa maskaywan 0,007 USD hina), mana qullqiyuq modelowanpas.',
+  'search.costKimi': 'Moonshot AI sapa maskaymanta 0,005 USD-ta cobran.',
+  'search.costQwen':
+    'Model Studio sapa maskayta cobran: Singapurpi 1 000 maskaymanta 10 USD, Pekinpi 1 000 maskaymanta 0,57 USD hina.',
+  'search.tokens':
+    'Maskaq modelopa tokenninkunaqa yapakunmi; kutichiypa gastonpi yupakun, sapa maskaypa cobrayninkunataq manam.',
+  'search.failed':
+    'Llika maskayqa manam ruwakurqanchu ({model}). {reason} Kutichiyqa mana paywan puririrqan.',
+  'search.quota':
+    'Kay modelopa maskay cuotanqa kay llavewan kunanpaq tukukunña ({status}), utaq llavepa planninpi manam kanchu.',
+  'search.notOffered':
+    'Kay modeloqa manam kay llavepaq kanchu ({status}): maskaypaq huk modelota akllay.',
+  'search.disabled':
+    'Llika maskayqa kay cuentapaq wañuchisqa kachkan; kamachiqnin kawsachiyta atin.',
+  'search.action': 'Maskaypa kamachinakuna',
   'set.title': 'Kamachinakuna',
   'set.back': 'Chatman kutiy',
   'set.closeConfirm': '¿Mana waqaychaspa wichqankichu? Formulariopi qillqasqayki chinkanqa.',

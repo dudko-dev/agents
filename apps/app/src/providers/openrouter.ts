@@ -2,7 +2,7 @@ import type { LanguageModel } from 'ai'
 import { openrouterClass } from '../models/families.ts'
 import { apiKeyField, errorObjectOf, type ProviderDef } from './def.ts'
 import { providerFetch } from './http.ts'
-import { CHAT_AND_IMAGES } from './types.ts'
+import { CHAT_AND_IMAGES, withSearch } from './types.ts'
 
 export const openrouter: ProviderDef = {
   id: 'openrouter',
@@ -10,7 +10,7 @@ export const openrouter: ProviderDef = {
   blurb: 'prov.openrouter',
   keyUrl: 'https://openrouter.ai/keys',
   fields: apiKeyField('sk-or-…'),
-  capabilities: CHAT_AND_IMAGES,
+  capabilities: withSearch(CHAT_AND_IMAGES),
   list: async (credential, fetchImpl, now) =>
     (await import('./list/openrouter.ts')).listOpenRouter(credential, fetchImpl, now),
   chat: async (modelId, credential) => {
@@ -31,7 +31,21 @@ export const openrouter: ProviderDef = {
     // 403 is also moderation ("your input was flagged"): that is the input, not the model.
     if (statusCode === 403) return !metadata?.reasons && !metadata?.flagged_input
     return false
-  }, // `@openrouter/ai-sdk-provider`'s image model (OpenRouter's images API, the same host).
+  },
+  // The `web` plugin (Exa) on a chat completion of its own (`search/openrouter.ts`): any text
+  // model the listing keeps.
+  search: {
+    is: (m) => m.tools,
+    // A priced model before a free one (free models are rate-limited; the search is billed all
+    // the same); the cheapest, by the listing's price; then the newest.
+    rank: (m) => [
+      m.price && m.price.input + m.price.output > 0 ? 1 : 0,
+      m.price ? -(m.price.input + m.price.output) : Number.NEGATIVE_INFINITY,
+      m.created ?? 0,
+    ],
+    api: async () => (await import('./search/openrouter.ts')).openrouterSearch,
+  },
+  // `@openrouter/ai-sdk-provider`'s image model (OpenRouter's images API, the same host).
   image: {
     is: (m) => m.image === true,
     // One key, many vendors: the most recently released.

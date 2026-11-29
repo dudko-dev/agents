@@ -136,6 +136,34 @@ const gn: Catalog = {
   'img.picturesNote':
     '«Eporandu chéve»: peteĩ jey peteĩteĩ chat-pe, pytyvõhára oporandu ojapótapa ta’ãnga (oipuru ko clave ta’ãnga cuota) térã ohaíta SVG ramo.',
   'img.refused': 'Ta’ãnga noñemoheñóiri. {reason}',
+  'search.title': 'Ñeheka ñandutípe',
+  'search.lead':
+    'Pytyvõhára ikatu oheka ñandutípe peteĩ porandu oikotevẽ jave marandu ko’ãgaguáva. Umi ojejuhúva ojehechauka hembiapo guýpe ha mbohovái ohechauka mamógui ou; peteĩ ojejuhúva ojeipe’a peteĩ tendagua pyahúpe. Aplicación voi ndogueru mba’eve kuatiarogue.',
+  'search.on': 'Eheka ñandutípe',
+  'search.model': 'Modelo oheka va’erã',
+  'search.noModel': 'Ko {provider} clave ndorekói modelo ikatúva oheka.',
+  'search.sends':
+    'Peteĩ ñeheka omondo {provider}-pe porandu pytyvõhára ohaíva añónte - araka’eve nde ñemongeta térã nde marandurenda - nde {provider} clave ndive.',
+  'search.costGoogle':
+    'Peteĩteĩ ñeheka ha’e peteĩ ñehenói mbykymi Gemini-pe Google Search ndive. Google tarifa rei omoneĩ 20 ñeheka rupi ára ha modelo ha clave rupi; oĩ modelo ha cuenta pyahu ndorekóiva ñeheka rei.',
+  'search.costAnthropic':
+    'Anthropic ohepyme’ẽuka 10 USD 1.000 ñeheka rehe. Cuenta sãmbyhyhára ikatu omboguete ñeheka ñandutípe.',
+  'search.costOpenai':
+    'OpenAI ohepyme’ẽuka 10 USD 1.000 ñeheka rehe peteĩ modelo oñepy’amongetáva ndive, 25 USD hese’ỹre.',
+  'search.costOpenrouter':
+    'OpenRouter ohepyme’ẽuka peteĩteĩ ñeheka nde crédito-gui (haimete 0,007 USD Exa ñeheka ndive), modelo rei ndive avei.',
+  'search.costKimi': 'Moonshot AI ohepyme’ẽuka 0,005 USD peteĩ ñeheka rehe.',
+  'search.costQwen':
+    'Model Studio ohepyme’ẽuka peteĩteĩ ñeheka: 10 USD 1.000 rehe Singapur-pe, haimete 0,57 USD 1.000 rehe Beijing-pe.',
+  'search.tokens':
+    'Modelo ñeheka token oñembojoapy; ojepapa mbohovái jeporúpe, ñeheka repykuéra katu nahániri.',
+  'search.failed': 'Ñeheka ñandutípe ndojejapói ({model}). {reason} Mbohovái oho tenonde hese’ỹre.',
+  'search.quota':
+    'Ko modelo ñeheka cuota ko clave ndive opáma ko’ágã ({status}), térã clave plan ndorekói.',
+  'search.notOffered':
+    'Ko modelo ndaipóri ko clave peguarã ({status}): eiporavo ambue modelo ñeheka peguarã.',
+  'search.disabled': 'Ñeheka ñandutípe oñembogue ko cuenta peguarã; isãmbyhyhára ikatu omyandy.',
+  'search.action': 'Ñeheka ñemboheko',
   'set.title': 'Ñemboheko',
   'set.back': 'Eho jey chat-pe',
   'set.closeConfirm': '¿Emboty eñongatu’ỹre? Pe ehaíva formulario-pe okañýta.',

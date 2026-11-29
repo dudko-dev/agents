@@ -134,6 +134,34 @@ const da: Catalog = {
   'img.picturesNote':
     '»Spørg mig«: én gang pr. chat spørger assistenten, om den skal generere et billede (det bruger denne nøgles billedkvote) eller tegne det som SVG.',
   'img.refused': 'Billedet blev ikke lavet. {reason}',
+  'search.title': 'Websøgning',
+  'search.lead':
+    'Assistenten kan slå ting op på nettet, når et spørgsmål kræver aktuelle fakta. Resultaterne vises under dens trin, og svaret henviser til dem; et resultat åbnes i en ny fane. Appen henter ikke selv nogen side.',
+  'search.on': 'Søg på nettet',
+  'search.model': 'Model der søger',
+  'search.noModel': 'Denne {provider}-nøgle har ingen model, der kan søge.',
+  'search.sends':
+    'En søgning sender kun den forespørgsel, assistenten skriver, til {provider} - aldrig din samtale eller dine filer - med din {provider}-nøgle.',
+  'search.costGoogle':
+    'Hver søgning er et kort Gemini-kald med Google Search. Googles gratis niveau tillader omkring 20 søgninger om dagen pr. model og nøgle; nogle modeller og nyere konti har ingen gratis søgninger.',
+  'search.costAnthropic':
+    'Anthropic tager 10 USD pr. 1.000 søgninger. En administrator af kontoen kan slå websøgning fra.',
+  'search.costOpenai':
+    'OpenAI tager 10 USD pr. 1.000 søgninger med en ræsonnerende model, 25 USD uden.',
+  'search.costOpenrouter':
+    'OpenRouter trækker hver søgning fra dine kreditter (omkring 0,007 USD med Exa-søgning), også med en gratis model.',
+  'search.costKimi': 'Moonshot AI tager 0,005 USD pr. søgning.',
+  'search.costQwen':
+    'Model Studio tager betaling for hver søgning: 10 USD pr. 1.000 i Singapore, omkring 0,57 USD pr. 1.000 i Beijing.',
+  'search.tokens':
+    'Søgemodellens tokens kommer oveni; de tælles med i svarets forbrug, gebyrerne pr. søgning gør ikke.',
+  'search.failed': 'Websøgningen blev ikke udført ({model}). {reason} Svaret fortsatte uden den.',
+  'search.quota':
+    'Søgekvoten for denne model på denne nøgle er brugt op for nu ({status}), eller nøglens plan har ingen.',
+  'search.notOffered':
+    'Denne model er ikke tilgængelig for denne nøgle ({status}): vælg en anden model til søgning.',
+  'search.disabled': 'Websøgning er slået fra for denne konto; dens administrator kan slå den til.',
+  'search.action': 'Indstillinger for websøgning',
   'set.title': 'Indstillinger',
   'set.back': 'Tilbage til chatten',
   'set.closeConfirm': 'Luk uden at gemme? Det, du har skrevet i formularen, går tabt.',

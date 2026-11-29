@@ -138,6 +138,34 @@ const fi: Catalog = {
   'img.picturesNote':
     '”Kysy minulta”: kerran keskustelua kohden avustaja kysyy, luodaanko kuva (se kuluttaa tämän avaimen kuvakiintiötä) vai piirretäänkö se SVG:nä.',
   'img.refused': 'Kuvaa ei luotu. {reason}',
+  'search.title': 'Verkkohaku',
+  'search.lead':
+    'Avustaja voi etsiä tietoa verkosta, kun kysymys vaatii ajankohtaisia tietoja. Tulokset näkyvät sen vaiheen alla, ja vastaus viittaa niihin; tulos avautuu uudelle välilehdelle. Sovellus itse ei hae yhtään sivua.',
+  'search.on': 'Hae verkosta',
+  'search.model': 'Hakeva malli',
+  'search.noModel': 'Tällä {provider}-avaimella ei ole mallia, joka osaa hakea.',
+  'search.sends':
+    'Haku lähettää palveluun {provider} vain avustajan kirjoittaman hakulauseen - ei koskaan keskusteluasi tai tiedostojasi - {provider}-avaimellasi.',
+  'search.costGoogle':
+    'Jokainen haku on lyhyt Gemini-kutsu Google Searchin kanssa. Googlen ilmaistaso sallii noin 20 hakua päivässä mallia ja avainta kohden; joillakin malleilla ja uudemmilla tileillä ei ole ilmaisia hakuja.',
+  'search.costAnthropic':
+    'Anthropic veloittaa 10 USD 1 000 haulta. Tilin ylläpitäjä voi poistaa verkkohaun käytöstä.',
+  'search.costOpenai': 'OpenAI veloittaa 10 USD 1 000 haulta päättelevällä mallilla, 25 USD ilman.',
+  'search.costOpenrouter':
+    'OpenRouter veloittaa jokaisen haun krediiteistäsi (noin 0,007 USD Exa-haulla), myös ilmaisella mallilla.',
+  'search.costKimi': 'Moonshot AI veloittaa 0,005 USD haulta.',
+  'search.costQwen':
+    'Model Studio veloittaa jokaisesta hausta: 10 USD 1 000 haulta Singaporessa, noin 0,57 USD 1 000 haulta Pekingissä.',
+  'search.tokens':
+    'Hakumallin tokenit tulevat lisäksi; ne lasketaan vastauksen kulutukseen, hakukohtaiset maksut eivät.',
+  'search.failed': 'Verkkohaku ei toteutunut ({model}). {reason} Vastaus jatkui ilman sitä.',
+  'search.quota':
+    'Tämän mallin hakukiintiö tällä avaimella on toistaiseksi käytetty ({status}), tai avaimen sopimukseen ei kuulu sitä.',
+  'search.notOffered':
+    'Tämä malli ei ole tämän avaimen käytettävissä ({status}): valitse hakuun toinen malli.',
+  'search.disabled':
+    'Verkkohaku on poistettu käytöstä tältä tililtä; sen ylläpitäjä voi ottaa sen käyttöön.',
+  'search.action': 'Verkkohaun asetukset',
   'set.title': 'Asetukset',
   'set.back': 'Takaisin keskusteluun',
   'set.closeConfirm': 'Suljetaanko tallentamatta? Lomakkeeseen kirjoittamasi häviää.',

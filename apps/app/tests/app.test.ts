@@ -136,6 +136,7 @@ describe('stored state', () => {
         imageGeneration: true,
         skillsOff: [],
         pictures: 'ask',
+        webSearch: false,
       },
     )
     assert.equal(parseSettings('{"imageGeneration":false}').imageGeneration, false)
@@ -174,6 +175,7 @@ describe('stored state', () => {
         imageGeneration: true,
         skillsOff: [],
         pictures: 'ask',
+        webSearch: false,
       },
     )
     assert.deepEqual(migrateSettings({ language: 'fr' }), { language: 'fr', v: 4, roles: {} })

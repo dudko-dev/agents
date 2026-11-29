@@ -46,6 +46,11 @@ An everyday assistant that runs entirely in the browser, built on
   chat, with two buttons, whether to generate it (naming the image model) or draw it as an SVG
   (the core's `ask_user`); Settings → Images → "When I ask for a picture" makes it Always
   generate or Always draw instead (Ask me by default). Without an image model it draws.
+- **Looks things up on the web** - off until you turn it on (Settings → Web search): the
+  assistant gets `web_search` through a provider you already connected - Google (Google Search
+  by Gemini grounding), Anthropic, OpenAI, OpenRouter, Kimi or Qwen - with that provider's key and
+  nothing new. A search sends the query only, never the conversation; the results show under the
+  step and the answer cites them (see "Web search").
 - **Your own skills**: Settings → Skills takes a Markdown file, a `.zip` or Anthropic's `.skill`
   archive (see "Skills"). The built-in ones can be switched off.
 - **Your own MCP servers**: Settings → MCP servers connects tool servers over Streamable HTTP -
@@ -64,6 +69,32 @@ pnpm nx test:e2e app      # browser tests, every provider scripted
 ```
 
 See [CLAUDE.md](CLAUDE.md) for the layout and the rules.
+
+## Web search
+
+Settings → Web search (shown when a connected provider can search): **Search the web** is off
+until you turn it on; then which provider searches (when more than one can) and with which of its
+models - the app picks the cheapest that searches from the provider's own list, and you can pick
+another. The page says what a search sends (the query the assistant writes - never your
+conversation or files - to that provider, with your key for it) and what it may cost.
+
+| Provider | How it searches | What it costs (2026-11) |
+| --- | --- | --- |
+| Google AI | Google Search through Gemini grounding (the core's `search: { provider: 'google' }`): a short `generateContent` call with the query | a few hundred tokens; the free tier allows about 20 a day per model and key, and newer accounts and the 3.x models had none when measured |
+| Anthropic | the Messages API's web search tool, one search per call | $10 / 1,000 searches + tokens; an administrator can switch it off |
+| OpenAI | the Responses API's `web_search` | $10 / 1,000 with a reasoning model, $25 without, + tokens |
+| OpenRouter | its `web` plugin on Exa | about $0.007 a search from your credits + tokens |
+| Kimi | its Responses API's `web_search` (K3 models) | $0.005 a search + tokens |
+| Qwen | Model Studio's Responses API `web_search` | $10 / 1,000 (Singapore), about $0.57 (Beijing) + tokens |
+
+DeepSeek has no web search, so it is not offered. Each search is a request of its own to that
+provider's host, made from the page like every other call (no relay); the results come back as
+plain text and links, shown under the step - a link opens in a new tab, the app fetches no page,
+and the assistant has no tool to open one either. The search model's tokens are counted in the
+answer's usage; the per-search fees are not tokens and are not. A search that fails - the quota
+of the model on the key (Google's free tier), a model the key may not use, the key, the balance -
+is said under the answer with the model and the reason, and the answer goes on without it;
+nothing is switched or retried by itself.
 
 ## Files: what is kept where, and the limits
 

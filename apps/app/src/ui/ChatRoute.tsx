@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ToolApprovalMode } from '@dudko.dev/agent-web'
 import { ChatHistoryStore, useChatHistory } from '@dudko.dev/agent-web-react'
 import { useAppAgent, type ImageChoice } from '../agent/use-app-agent.ts'
+import type { SearchChoice } from '../agent/search.ts'
 import { useUnavailableRun } from '../agent/use-unavailable.ts'
 import { LOCALE_META } from '../i18n/meta.ts'
 import { useI18n } from '../i18n/react.tsx'
@@ -50,11 +51,15 @@ export default function ChatRoute(props: {
   image: ImageChoice | undefined
   /** When the person asks for a picture: ask, always generate, always draw (Settings: Images). */
   pictures: PictureChoice
+  /** Who searches the web and with which model (Settings: Web search), or undefined: search off. */
+  search: SearchChoice | undefined
   /** The skills switched off in Settings, by name. */
   skillsOff: string[]
   approvalMode: ToolApprovalMode
   onApprovalMode: (mode: ToolApprovalMode) => void
   onSettings: () => void
+  /** Settings, on Web search (a search that failed offers it). */
+  onSearchSettings: () => void
   onModels: () => void
   /** A run is going (the update notice waits for it). */
   onRunning: (running: boolean) => void
@@ -79,18 +84,20 @@ export default function ChatRoute(props: {
   // The person's MCP servers: the connector is loaded only when there is one to connect (one
   // added in another tab counts).
   const mcp = useMcp(useHasServers()).state
-  const { agent, files, takeUnavailable, takeImageRefusals, helpers } = useAppAgent({
-    versions: props.versions,
-    picks: props.picks,
-    listings: props.listings,
-    image: props.image,
-    skills,
-    mcp,
-    approvalMode: props.approvalMode,
-    pictures: props.pictures,
-    locale,
-    languageName: LOCALE_META[locale].name,
-  })
+  const { agent, files, takeUnavailable, takeImageRefusals, takeSearchFailures, helpers } =
+    useAppAgent({
+      versions: props.versions,
+      picks: props.picks,
+      listings: props.listings,
+      image: props.image,
+      search: props.search,
+      skills,
+      mcp,
+      approvalMode: props.approvalMode,
+      pictures: props.pictures,
+      locale,
+      languageName: LOCALE_META[locale].name,
+    })
 
   // The consent mode the user picks in the composer outlives the page. One changed in another tab
   // comes in through the settings (`props.approvalMode`) and is the agent's to take, not to undo.
@@ -116,6 +123,7 @@ export default function ChatRoute(props: {
     agent,
     takeUnavailable,
     takeImageRefusals,
+    takeSearchFailures,
     picks: props.picks,
     helpers,
   })
@@ -164,6 +172,8 @@ export default function ChatRoute(props: {
         run={run}
         unavailable={unavailable.unavailable}
         imageRefusals={unavailable.imageRefusals}
+        searchFailures={unavailable.searchFailures}
+        onSearchSettings={props.onSearchSettings}
         onModels={props.onModels}
         install={props.install}
         onSettings={props.onSettings}

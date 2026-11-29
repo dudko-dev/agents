@@ -7,9 +7,9 @@ import { SHARED_KEYS, onOtherTabChange, storageKey } from '../storage.ts'
 import { isFrozen } from './other-tabs.ts'
 
 /**
- * What a provider can be chosen for. `chat` and `image` are used now; each later phase reads its
- * own (`speech`, `transcription`, `embeddings`, `decision`, `search`), so a person can take images
- * from one provider and chat with another.
+ * What a provider can be chosen for. `chat`, `image` and `search` are used now; each later phase
+ * reads its own (`speech`, `transcription`, `embeddings`, `decision`), so a person can take images
+ * from one provider, search with another and chat with a third.
  */
 export const CAPABILITIES = [
   'chat',
@@ -74,6 +74,18 @@ export interface AppSettings {
    * Added without a version: a record without it reads as `ask`, the default - nothing to migrate.
    */
   pictures: PictureChoice
+  /**
+   * "Search the web" (Settings: Web search): the agent gets `web_search`, run by the provider of
+   * `roles.search` (or the chat's, or the first that can). OFF unless the person turns it on: a
+   * search sends its query to that provider and may cost money. Added without a version: a
+   * record without it reads as off.
+   */
+  webSearch: boolean
+  /**
+   * The person's search model, `{ provider, id }`: used while that provider searches and its
+   * listing has it, else the app's pick (`models/search.ts`). Absent: the app's pick.
+   */
+  searchModel?: RoleModel
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -84,6 +96,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   imageGeneration: true,
   skillsOff: [],
   pictures: 'ask',
+  webSearch: false,
 }
 
 const KEY = storageKey(SHARED_KEYS.settings)
@@ -169,6 +182,7 @@ export const parseSettings = (raw: string | null): AppSettings => {
   for (const capability of CAPABILITIES)
     if (isProviderId(storedRoles[capability])) roles[capability] = storedRoles[capability]
   const chatModel = parseRoleModel(value.chatModel)
+  const searchModel = parseRoleModel(value.searchModel)
   // A record of choices (even an empty one) is the person's since version 4; none: the earlier ones.
   const storedRoles4 =
     value.roleModels && typeof value.roleModels === 'object' && !Array.isArray(value.roleModels)
@@ -197,6 +211,9 @@ export const parseSettings = (raw: string | null): AppSettings => {
     pictures: PICTURE_CHOICES.includes(value.pictures as PictureChoice)
       ? (value.pictures as PictureChoice)
       : DEFAULT_SETTINGS.pictures,
+    // On only when it was turned on: anything else (absent, a string) is off.
+    webSearch: value.webSearch === true,
+    ...(searchModel ? { searchModel } : {}),
     skillsOff: Array.isArray(value.skillsOff)
       ? [...new Set(value.skillsOff.filter((n): n is string => typeof n === 'string'))].slice(
           0,

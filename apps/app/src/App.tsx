@@ -3,6 +3,7 @@ import type { ToolApprovalMode } from '@dudko.dev/agent-web'
 import { useI18n } from './i18n/react.tsx'
 import type { Tier } from './models/families.ts'
 import { resolveImageProvider } from './models/image.ts'
+import { pickSearchModel, resolveSearchProvider } from './models/search.ts'
 import { effectivePicks } from './models/quick.ts'
 import {
   acrossOn,
@@ -221,6 +222,58 @@ export const App = ({
     [update],
   )
   const setPictures = useCallback((pictures: PictureChoice) => update({ pictures }), [update])
+  // Who searches the web (Settings: Web search) - or would, once it is on - and with which model
+  // of its listing: the person's while that provider searches and lists it, else the app's pick.
+  const searchCandidate = resolveSearchProvider({
+    enabled: true,
+    chosen: settings.roles.search,
+    operator,
+    connected,
+  })
+  const searchModels = useModels(searchCandidate)
+  const searchOverride =
+    settings.searchModel && settings.searchModel.provider === searchCandidate
+      ? settings.searchModel.id
+      : undefined
+  const searchPick =
+    searchCandidate && searchModels.record
+      ? pickSearchModel(searchCandidate, searchModels.record.listing.models, searchOverride)
+      : undefined
+  const searchModelId = searchPick?.model.id
+  const searchLabel = searchPick?.model.label
+  const searchVersion = searchCandidate ? (connections.versions[searchCandidate] ?? 0) : 0
+  const search = useMemo(
+    () =>
+      settings.webSearch && searchCandidate && searchModelId
+        ? {
+            provider: searchCandidate,
+            modelId: searchModelId,
+            ...(searchLabel ? { label: searchLabel } : {}),
+            credentialVersion: searchVersion,
+          }
+        : undefined,
+    [settings.webSearch, searchCandidate, searchModelId, searchLabel, searchVersion],
+  )
+  const setWebSearch = useCallback((webSearch: boolean) => update({ webSearch }), [update])
+  const setSearchProvider = useCallback(
+    (id: ProviderId) => update((stored) => ({ roles: { ...stored.roles, search: id } })),
+    [update],
+  )
+  const setSearchModel = useCallback(
+    (id: string | undefined) =>
+      update({
+        searchModel: id && searchCandidate ? { provider: searchCandidate, id } : undefined,
+      }),
+    [update, searchCandidate],
+  )
+  const searchSettings = {
+    enabled: settings.webSearch,
+    onEnabled: setWebSearch,
+    provider: searchCandidate,
+    onProvider: setSearchProvider,
+    model: searchOverride,
+    onModel: setSearchModel,
+  }
   const viewed = screen.name === 'tiers' ? screen.provider : undefined
   const viewedModels = useModels(viewed)
 
@@ -367,6 +420,7 @@ export const App = ({
           onImageProvider={setImageProvider}
           pictures={settings.pictures}
           onPictures={setPictures}
+          search={searchSettings}
           install={install}
           onUse={setChatProvider}
           onConnect={(id) => open({ name: 'connect', provider: id })}
@@ -396,10 +450,15 @@ export const App = ({
           onAuto={setAuto}
           image={image}
           pictures={settings.pictures}
+          search={search}
           skillsOff={settings.skillsOff}
           approvalMode={settings.approvalMode}
           onApprovalMode={setApprovalMode}
           onSettings={() => open({ name: 'settings' })}
+          onSearchSettings={() => {
+            setSettingsTab('search')
+            open({ name: 'settings' })
+          }}
           onModels={() => open({ name: 'tiers', provider: operator })}
           onRunning={setRunning}
           install={install}

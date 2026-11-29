@@ -137,6 +137,36 @@ const nl: Catalog = {
   'img.picturesNote':
     '‘Vraag het mij’: één keer per chat vraagt de assistent of hij een afbeelding moet genereren (dat gebruikt het afbeeldingsquotum van deze sleutel) of tekenen als SVG.',
   'img.refused': 'De afbeelding is niet gemaakt. {reason}',
+  'search.title': 'Zoeken op het web',
+  'search.lead':
+    'De assistent kan dingen op het web opzoeken als een vraag actuele feiten nodig heeft. De resultaten staan onder zijn stap en het antwoord noemt ze als bron; een resultaat opent in een nieuw tabblad. De app zelf haalt geen enkele pagina op.',
+  'search.on': 'Op het web zoeken',
+  'search.model': 'Model dat zoekt',
+  'search.noModel': 'Deze {provider}-sleutel heeft geen model dat kan zoeken.',
+  'search.sends':
+    'Een zoekopdracht stuurt {provider} alleen de zoekvraag die de assistent schrijft - nooit je gesprek of je bestanden - met je {provider}-sleutel.',
+  'search.costGoogle':
+    'Elke zoekopdracht is een korte Gemini-aanroep met Google Search. De gratis laag van Google staat ongeveer 20 zoekopdrachten per dag per model en sleutel toe; sommige modellen, en nieuwere accounts, hebben geen gratis zoekopdrachten.',
+  'search.costAnthropic':
+    'Anthropic rekent 10 USD per 1.000 zoekopdrachten. Een beheerder van het account kan zoeken op het web uitzetten.',
+  'search.costOpenai':
+    'OpenAI rekent 10 USD per 1.000 zoekopdrachten met een redeneermodel, 25 USD zonder.',
+  'search.costOpenrouter':
+    'OpenRouter rekent elke zoekopdracht af van je tegoed (ongeveer 0,007 USD met de Exa-zoekfunctie), ook met een gratis model.',
+  'search.costKimi': 'Moonshot AI rekent 0,005 USD per zoekopdracht.',
+  'search.costQwen':
+    'Model Studio rekent elke zoekopdracht af: 10 USD per 1.000 in Singapore, ongeveer 0,57 USD per 1.000 in Beijing.',
+  'search.tokens':
+    'De tokens van het zoekmodel komen erbij; ze tellen mee in het verbruik van het antwoord, de kosten per zoekopdracht niet.',
+  'search.failed':
+    'Zoeken op het web is niet uitgevoerd ({model}). {reason} Het antwoord ging zonder verder.',
+  'search.quota':
+    'Het zoekquotum van dit model met deze sleutel is voorlopig op ({status}), of het abonnement van de sleutel heeft er geen.',
+  'search.notOffered':
+    'Dit model is niet beschikbaar voor deze sleutel ({status}): kies een ander model om te zoeken.',
+  'search.disabled':
+    'Zoeken op het web staat uit voor dit account; de beheerder ervan kan het aanzetten.',
+  'search.action': 'Instellingen voor zoeken op het web',
   'set.title': 'Instellingen',
   'set.back': 'Terug naar de chat',
   'set.closeConfirm':

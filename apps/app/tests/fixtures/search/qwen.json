@@ -1,0 +1,42 @@
+{
+  "_note": "SHAPE of a Model Studio Responses API answer with the web_search tool, from alibabacloud.com/help/en/model-studio/compatibility-with-openai-responses-api and .../web-search (read 2026-11-29): web_search_call with action.sources [{ type: url, url }] (no title), annotations [] and x_tools.web_search.count. Fields only: ids and texts are made up.",
+  "id": "resp_test",
+  "object": "response",
+  "status": "completed",
+  "model": "qwen3.8-flash",
+  "output": [
+    {
+      "type": "web_search_call",
+      "id": "ws_test",
+      "status": "completed",
+      "action": {
+        "type": "search",
+        "query": "node.js latest lts release",
+        "sources": [
+          { "type": "url", "url": "https://nodejs.example.org/en/about/releases" },
+          { "type": "url", "url": "https://news.example.com/node-26-lts" }
+        ]
+      }
+    },
+    {
+      "type": "message",
+      "id": "msg_test",
+      "status": "completed",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "output_text",
+          "text": "Node.js 26 is the active LTS line.",
+          "annotations": []
+        }
+      ]
+    }
+  ],
+  "usage": {
+    "input_tokens": 2410,
+    "output_tokens": 57,
+    "total_tokens": 2467,
+    "output_tokens_details": { "reasoning_tokens": 0 },
+    "x_tools": { "web_search": { "count": 1 } }
+  }
+}

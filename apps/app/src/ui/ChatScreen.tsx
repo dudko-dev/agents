@@ -18,6 +18,8 @@ import type { ProviderListing, RolePicks } from '../models/rank.ts'
 import { providersOf, type RoleModel } from '../models/roles.ts'
 import { eligibleModels } from '../models/tiers.ts'
 import type { UnavailableModel } from '../agent/use-unavailable.ts'
+import type { SearchFailure } from '../agent/search.ts'
+import type { MessageKey } from '../i18n/en.ts'
 import { PROVIDERS } from '../providers/registry.ts'
 import { toUserError } from '../providers/user-error.ts'
 import type { ProviderId } from '../providers/types.ts'
@@ -132,6 +134,67 @@ const ImageRefused = ({ markers }: { markers: string[] }) => {
           </p>
         )
       })}
+    </div>
+  )
+}
+
+/** Why a search did not run, in the catalog's words (the status where there was one). */
+const searchReason = (f: SearchFailure): { key: MessageKey; params?: Record<string, string> } => {
+  const status = f.status ? String(f.status) : ''
+  switch (f.kind) {
+    case 'quota':
+      return { key: 'search.quota', params: { status: status || '429' } }
+    case 'not-offered':
+      return { key: 'search.notOffered', params: { status: status || '404' } }
+    case 'disabled':
+      return { key: 'search.disabled' }
+    case 'refused':
+      return { key: f.status === 403 ? 'err.forbidden' : 'err.unauthorized' }
+    case 'no-balance':
+      return { key: 'err.noBalance', params: { status: status || '402' } }
+    case 'network':
+      return { key: 'err.network' }
+    case 'failed':
+      return { key: 'err.server', params: { status: status || '—' } }
+  }
+}
+
+/**
+ * A web search of the run that did not run: with which model of which provider, why - a quota,
+ * a model the key cannot use, the key, the account - and the way to Settings: Web search. The
+ * answer went on without it; nothing is switched or retried by itself.
+ */
+const SearchFailed = ({
+  failures,
+  onSettings,
+}: {
+  failures: SearchFailure[]
+  onSettings: () => void
+}) => {
+  const { t } = useI18n()
+  return (
+    <div className="unavailable" role="alert" data-testid="search-failed">
+      {failures.map((f) => {
+        const reason = searchReason(f)
+        return (
+          <p
+            key={`${f.provider}|${f.model}|${f.kind}`}
+            className="notice"
+            data-provider={f.provider}
+          >
+            <InfoIcon />
+            <span>
+              {t('search.failed', {
+                model: `${f.model} · ${PROVIDERS[f.provider].label}`,
+                reason: t(reason.key, reason.params),
+              })}
+            </span>
+          </p>
+        )
+      })}
+      <button type="button" className="btn" onClick={onSettings}>
+        {t('search.action')}
+      </button>
     </div>
   )
 }
@@ -264,6 +327,8 @@ export const ChatScreen = ({
   run,
   unavailable,
   imageRefusals,
+  searchFailures,
+  onSearchSettings,
   onModels,
   install,
   onSettings,
@@ -294,6 +359,10 @@ export const ChatScreen = ({
   unavailable: Record<string, UnavailableModel[]>
   /** By assistant message id: the images a provider refused to make (their markers). */
   imageRefusals: Record<string, string[]>
+  /** By assistant message id: the web searches of its run that did not run. */
+  searchFailures: Record<string, SearchFailure[]>
+  /** Open Settings on Web search. */
+  onSearchSettings: () => void
   /** Open Models for the operator. */
   onModels: () => void
   install: ReturnType<typeof useInstall>
@@ -404,12 +473,14 @@ export const ChatScreen = ({
         )
       }
       // Above the answer (or the run's error, when it said nothing of a model): the roles that
-      // failed on their provider - also when the run went on and answered.
+      // failed on their provider - also when the run went on and answered -, the pictures a
+      // provider refused and the web searches that did not run.
       renderMessage={(m, node) => {
         const notes =
           failed(m.id).length > 0 &&
           !(m.error && failed(m.id).some((f) => f.kind === 'unavailable'))
-        return notes || imageRefusals[m.id] ? (
+        const searches = searchFailures[m.id]
+        return notes || imageRefusals[m.id] || searches ? (
           <>
             {notes && (
               <div className="notices">
@@ -417,6 +488,11 @@ export const ChatScreen = ({
               </div>
             )}
             {imageRefusals[m.id] && <ImageRefused markers={imageRefusals[m.id]} />}
+            {searches && (
+              <div className="notices">
+                <SearchFailed failures={searches} onSettings={onSearchSettings} />
+              </div>
+            )}
             {node}
           </>
         ) : (
