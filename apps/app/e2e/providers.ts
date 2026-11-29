@@ -35,6 +35,16 @@ export interface GeminiCall {
   raw: string
 }
 
+/**
+ * What a function response told the model, as text: the result's JSON - or, when the result came
+ * as content (a generated picture with it: the core's `media.viewGenerated`), the text Gemini got
+ * in `response.content`, which is that JSON and the line that goes with the picture.
+ */
+export const resultText = (fr: { response: unknown } | undefined): string => {
+  const content = (fr?.response as { content?: unknown } | undefined)?.content
+  return typeof content === 'string' ? content : JSON.stringify(fr?.response)
+}
+
 export type GeminiReply =
   /** `thoughts`: the model's reasoning, sent before the text as a thought part. */
   (

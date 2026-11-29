@@ -318,6 +318,10 @@ its own.
   the core's `fitReferenceInWorker` on `src/fit-reference.worker.ts`, its `./fit-reference-worker`
   entry - a worker of its own, precached with the shell, ~2.5 KB), so the page never waits on
   the encode; the workspace file stays the original; nothing new asks (still `generate_image`).
+  The picture made goes back to the chat model once (the core's `media.viewGenerated`, on by
+  default - the app does not set it): Gemini, Claude and OpenAI's Responses API see it in the next
+  request, inline in generate_image's result; Qwen / Kimi / OpenRouter (OpenAI-compatible or Chat
+  Completions adapters) get the path alone. `e2e/pictures.spec.ts` reads the Gemini request.
   `e2e/fit-reference.spec.ts`: a 6000 x 4000 photo and a 5000 x 3000 screenshot drawn in the
   page, uploaded through the Files panel - the request's pictures within 4096 px / 8 MiB, the
   files unchanged, no long task while the workers ran -, a portrait photo with EXIF orientation,
