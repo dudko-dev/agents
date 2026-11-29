@@ -441,6 +441,10 @@ describe('reading a backup: the file is untrusted', () => {
     assert.equal(await chatWith((c) => (c.messages[1].role = 'system')), false)
     assert.equal(await chatWith((c) => (c.updatedAt = -1)), false)
     assert.equal(await chatWith((c) => (c.messages = null)), false)
+    // When a turn began is a time, or nothing.
+    assert.equal(await chatWith((c) => (c.messages[0].startedAt = 1_700_000_000_000)), true)
+    assert.equal(await chatWith((c) => (c.messages[0].startedAt = '1700000000000')), false)
+    assert.equal(await chatWith((c) => (c.messages[0].startedAt = -1)), false)
     // A field the React package adds later is kept as it is.
     assert.equal(await chatWith((c) => (c.messages[1].later = { x: 1 })), true)
   })

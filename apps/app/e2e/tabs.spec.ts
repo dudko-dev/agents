@@ -28,6 +28,7 @@ import {
   releaseStream,
   tapChannels,
   wake,
+  wakeOwnWork,
   wireOf,
   writesOf,
 } from './tabs.ts'
@@ -315,6 +316,142 @@ for (const size of [
       await expect(users(b)).toHaveText(['hello', 'slow job'])
       await expect(answers(b)).toHaveText(['Answer: hello', 'The picture is ready.'])
       expect(callsB.filter((c) => c.user.includes('Can you?'))).toEqual([])
+    } finally {
+      await context.close()
+    }
+  })
+}
+
+/** The saved chat's messages as stored (the one chat of the test), role and text. */
+const savedTurns = (page: Page) =>
+  page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((ok, fail) => {
+      const r = indexedDB.open('agent-app-chats')
+      r.onsuccess = () => ok(r.result)
+      r.onerror = () => fail(r.error)
+    })
+    try {
+      const store = Array.from(db.objectStoreNames)[0]
+      if (!store) return []
+      const rows = await new Promise<{ messages: { role: string; content: string }[] }[]>(
+        (ok, fail) => {
+          const r = db.transaction(store).objectStore(store).getAll()
+          r.onsuccess = () => ok(r.result as { messages: { role: string; content: string }[] }[])
+          r.onerror = () => fail(r.error)
+        },
+      )
+      return (rows[0]?.messages ?? []).map((m) => `${m.role}: ${m.content}`)
+    } finally {
+      db.close()
+    }
+  })
+
+// The owner's second case (the same iPhone): one chat in two tabs. A runs a turn and is frozen
+// once that run is over - it has given the session back (the core's `track.end`, before `run()`
+// resolves), but its save of the chat has not started. B followed that turn (B never saves it),
+// then the person writes in B: B's turn takes the free session, the agent's memory has A's turn,
+// and B saves the chat - without A's turn, which is not saved yet. A wakes and saves late. Its turn
+// used to land AFTER B's (the reloaded chat out of order) when A's save went first on waking; when
+// A first heard B's run end, A did not save its turn at all, and then showed B's record without it.
+for (const waking of [
+  { name: 'its save first', wakeA: wakeOwnWork },
+  { name: 'what B posted first', wakeA: wake },
+]) {
+  test(`a turn the frozen tab saves late keeps its place before the turn written in the other tab after it - the reloaded chat in order (on waking, ${waking.name})`, async ({
+    browser,
+    baseURL,
+  }) => {
+    const context = await browser.newContext({ baseURL, serviceWorkers: 'block', locale: 'en-US' })
+    try {
+      await freezable(context)
+      const step = hold()
+      const goals = ['hello', 'first job', 'second job']
+      const script = (c: GeminiCall): GeminiReply => {
+        if (latest(c, goals) !== 'first job') return plainly(goals)(c)
+        if (c.stage === 'planner') return plan('Do the first job')
+        if (c.stage === 'executor') return { text: 'Step done.', waitFor: step.opened }
+        if (c.stage === 'replanner')
+          return { text: JSON.stringify({ decision: 'continue', reason: 'ok' }) }
+        return { text: 'First job done.' }
+      }
+      const a = await tab(context)
+      const { calls: callsA } = await mockGemini(a, script)
+      await startA(a)
+      await send(a, 'hello')
+      await expect(answers(a).last()).toHaveText('Answer: hello')
+      const b = await tab(context)
+      await tapChannels(b)
+      const { calls: callsB } = await mockGemini(b, script)
+      await openB(b)
+      await expect(answers(b).last()).toHaveText('Answer: hello')
+
+      // A runs the first job; B follows it.
+      await send(a, 'first job')
+      await expect(note(b)).toContainText('working on this chat in another tab')
+      await expect(users(b).last()).toHaveText('first job')
+      await expect
+        .poll(() => callsA.filter((c) => c.stage === 'executor' && c.user.includes('first job')))
+        .toHaveLength(1)
+      // A is frozen; its run goes on to its end and gives the session back - what A does after
+      // that (the run resolving, the chat's save) waits for it to wake.
+      await freeze(a)
+      step.open()
+      await expect(answers(b).last()).toHaveText('First job done.')
+      await expect(note(b)).toHaveCount(0)
+      await expect.poll(() => heldIn(a)).toBeGreaterThan(0)
+      expect(await savedTurns(b)).toEqual(['user: hello', 'assistant: Answer: hello'])
+
+      // B's turn: the session is free, the agent's memory has A's turn; B saves its own.
+      await send(b, 'second job')
+      await expect(answers(b).last()).toHaveText('Answer: second job')
+      // B's run read the memory once A's had given the session back: A's turn is in its planner prompt.
+      const planner = callsB.find((c) => c.stage === 'planner' && c.user.includes('second job'))
+      expect(planner?.user).toContain('first job')
+      expect(planner?.user).toContain('First job done.')
+      await expect
+        .poll(() => savedTurns(b))
+        .toEqual([
+          'user: hello',
+          'assistant: Answer: hello',
+          'user: second job',
+          'assistant: Answer: second job',
+        ])
+
+      // A wakes and saves its turn late: in its place, before B's.
+      expect(await waking.wakeA(a)).toBeGreaterThan(0)
+      const inOrder = [
+        'user: hello',
+        'assistant: Answer: hello',
+        'user: first job',
+        'assistant: First job done.',
+        'user: second job',
+        'assistant: Answer: second job',
+      ]
+      await expect.poll(() => savedTurns(b)).toEqual(inOrder)
+      // What B posted meanwhile reaches A too (when it did not already): nothing changes.
+      await wake(a)
+      await expect(users(a)).toHaveText(['hello', 'first job', 'second job'])
+      await expect(users(b)).toHaveText(['hello', 'first job', 'second job'])
+      expect(await savedTurns(b)).toEqual(inOrder)
+      // B saved once, its own turn: never its copy of the turn it only followed (the page's wire,
+      // read before a reload starts it again).
+      const chatSaves = (await wireOf(b)).filter(
+        (m) => m.name.endsWith('storage:agent-app-chats') && m.data.includes('"kind":"chats"'),
+      )
+      expect(chatSaves).toHaveLength(1)
+      for (const page of [a, b]) {
+        await page.reload()
+        await expect(users(page)).toHaveText(['hello', 'first job', 'second job'])
+        await expect(answers(page)).toHaveText([
+          'Answer: hello',
+          'First job done.',
+          'Answer: second job',
+        ])
+      }
+      expect(await savedTurns(a)).toEqual(inOrder)
+      // Each turn ran once, where it was written.
+      expect(callsA.filter((c) => c.stage === 'planner')).toHaveLength(2)
+      expect(callsB.filter((c) => c.stage === 'planner')).toHaveLength(1)
     } finally {
       await context.close()
     }
