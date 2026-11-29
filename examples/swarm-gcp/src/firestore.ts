@@ -283,6 +283,62 @@ export const isStoreBusy = (err: unknown): boolean => {
   return code === 10 || code === 14 || code === 4
 }
 
+// What Google Cloud said - Firestore's answer, Cloud Tasks', the auth library's, a store refusal
+// of ours - anywhere in an error's chain of causes. Such a text goes to the log, never to a
+// client: it may name the project, a service account, a database or a queue (an IAM denial does).
+// Told by what the error IS: a gRPC status (Firestore's errors carry a numeric `code` with
+// `details` or `metadata`), the names of Google's client errors, or a text that names a service
+// account or a `projects/...` resource.
+const PLATFORM_NAMES = new Set([
+  'GoogleError',
+  'GaxiosError',
+  'ApiError',
+  'PartialFailureError',
+  'TaskQueueError',
+  'PlatformError',
+])
+const PLATFORM_TEXT = /@[a-z0-9.-]*gserviceaccount\.com\b|\bprojects\/[a-z0-9][a-z0-9.:-]*\//i
+export const isPlatformError = (err: unknown): boolean => {
+  let e: unknown = err
+  for (let depth = 0; depth < 8 && e && typeof e === 'object'; depth++) {
+    const o = e as {
+      name?: unknown
+      code?: unknown
+      details?: unknown
+      metadata?: unknown
+      message?: unknown
+      cause?: unknown
+    }
+    if (isStoreBusy(o)) return true
+    if (
+      typeof o.code === 'number' &&
+      (typeof o.details === 'string' || (o.metadata !== null && typeof o.metadata === 'object'))
+    ) {
+      return true
+    }
+    if (typeof o.name === 'string' && PLATFORM_NAMES.has(o.name)) return true
+    if (typeof o.message === 'string' && PLATFORM_TEXT.test(o.message)) return true
+    e = o.cause
+  }
+  return false
+}
+
+// A hook the core calls (persistence, the journal, the lease, the limiter) that the platform
+// failed: thrown in place of what Google Cloud said, which is its `cause` (for the log). Its
+// message is fixed - the core quotes a hook's error in its own errors and in the `log` events
+// that reach the stream.
+export class PlatformError extends Error {
+  constructor(what: string, cause: unknown) {
+    super(`${what}: the store could not serve it (the worker's log has why)`, { cause })
+    this.name = 'PlatformError'
+  }
+}
+
+// What a failed attempt tells the session (and so a client: `turn.ended`, the session's state)
+// when the platform failed it.
+export const PLATFORM_FAILURE =
+  "the attempt failed: Firestore or Cloud Tasks could not serve it (the worker's log has why)"
+
 // One transaction: everything `fn` writes commits together, or nothing does. Firestore runs `fn`
 // again when another writer got in the way (serializable: what `fn` read is what it decided on) -
 // AND when it could not learn whether a commit went through (the commit may have been applied: the

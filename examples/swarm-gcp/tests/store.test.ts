@@ -40,6 +40,8 @@ import {
   leaseLive,
   leaseRelease,
   leaseRenew,
+  leaseRenewal,
+  leaseSkipMs,
   loadJournal,
   loadRun,
   markAnswered,
@@ -571,6 +573,43 @@ it('a renew that comes sooner than `everyMs` answers without writing the documen
   assert.equal(await leaseAcquire(paths, S, 'run-1', 'b', 300, clock), true)
   now += 10
   assert.equal(await leaseRenew(paths, S, 'run-1', 'a', 300, clock, 100), false)
+})
+
+// How long a holder may go without WRITING its lease is what it has to spare: the lease runs out
+// one TTL after its last write. A batch writes it once its last write is a sixth of the TTL old,
+// and says whether it wrote - the attempt counts from writes, never from answers (steps.ts).
+it('a batch renews the lease only once its last write is a sixth of the TTL old, and says whether it wrote', async () => {
+  const { paths } = newStore()
+  const ttl = 6000
+  assert.equal(leaseSkipMs(ttl), 1000)
+  let now = 50_000
+  const clock = () => now
+  assert.equal(await leaseAcquire(paths, S, 'run-1', 'a', ttl, clock), true)
+  const at = async () => ((await paths.lease(S, 'run-1').get()).data() as { at: number }).at
+  now += 999
+  assert.deepEqual(await leaseRenewal(paths, S, 'run-1', 'a', ttl, clock, leaseSkipMs(ttl)), {
+    held: true,
+    wrote: false,
+  })
+  assert.equal(await at(), 50_000, 'inside the window: answered, not written')
+  now += 1
+  assert.deepEqual(await leaseRenewal(paths, S, 'run-1', 'a', ttl, clock, leaseSkipMs(ttl)), {
+    held: true,
+    wrote: true,
+  })
+  assert.equal(await at(), 51_000, 'a sixth of the TTL after the last write: written')
+  // The core's own renew (no window) always writes.
+  now += 1
+  assert.deepEqual(await leaseRenewal(paths, S, 'run-1', 'a', ttl, clock), {
+    held: true,
+    wrote: true,
+  })
+  assert.equal(await at(), 51_001)
+  // Somebody else's lease: lost, nothing written.
+  assert.deepEqual(await leaseRenewal(paths, S, 'run-1', 'b', ttl, clock, leaseSkipMs(ttl)), {
+    held: false,
+    wrote: false,
+  })
 })
 
 it('a lease is live while it has not run out: what tells an attempt that works from one that is gone', async () => {

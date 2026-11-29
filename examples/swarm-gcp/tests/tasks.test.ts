@@ -37,8 +37,21 @@ let answer: (r: IReceived) => { status: number; delayMs?: number; drop?: boolean
   status: 200,
 })
 
+// Requests the worker is still reading: `setup` waits for none, so a delivery of the previous
+// test (a task due at once, then the stand-in closed) is never counted as this test's.
+let reading = 0
+
 before(async () => {
   server = createServer((req, res) => {
+    reading += 1
+    let done = false
+    const settle = (): void => {
+      if (!done) {
+        done = true
+        reading -= 1
+      }
+    }
+    req.on('close', settle)
     const chunks: Buffer[] = []
     req.on('data', (c: Buffer) => chunks.push(c))
     req.on('end', () => {
@@ -47,6 +60,7 @@ before(async () => {
         headers: req.headers,
         body: Buffer.concat(chunks).toString(),
       }
+      settle()
       received.push(r)
       const a = answer(r)
       if (a.drop) {
@@ -72,6 +86,10 @@ const setup = async (
   over: Partial<ICloudTasksConfig> = {},
   queues?: Parameters<typeof startTasksFake>[0],
 ): Promise<{ fake: ITasksFake; cfg: ICloudTasksConfig }> => {
+  for (let i = 0; reading > 0; i += 1) {
+    if (i > 2000) throw new Error('the previous test left a request the worker never finished')
+    await new Promise((r) => setTimeout(r, 5))
+  }
   received.length = 0
   answer = () => ({ status: 200 })
   const fake = await startTasksFake(queues)

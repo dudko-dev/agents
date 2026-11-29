@@ -390,11 +390,27 @@ export const leaseAcquire = (
     return true
   })
 
+// How long a write of the lease may stand for the renews after it - what a healthy holder keeps to
+// spare. The lease runs out one TTL after its last WRITE (`leaseAcquire`: the database's clock),
+// and the core renews every TTL / 3. An event batch writes the lease only when its last write is
+// older than this (the document is not written more often than it needs to be), and the core's
+// own renew is skipped (an attempt's answer stands) only while a batch WROTE it less than this ago
+// (steps.ts). With a window of w the lease goes unwritten for at most TTL / 3 + w while the holder
+// is healthy, so it survives a stall of TTL - (TTL / 3 + w): LEASE_SKIP_SHARE keeps w at TTL / 6,
+// half a TTL to spare - and an answer that only repeats the last write is never older than TTL / 6.
+export const LEASE_SKIP_SHARE = 6
+export const leaseSkipMs = (ttlMs: number): number => Math.floor(ttlMs / LEASE_SKIP_SHARE)
+
+// A renew: still held, and whether it WROTE the lease (the time a holder counts its spare from).
+export interface ILeaseRenewal {
+  held: boolean
+  wrote: boolean
+}
+
 // Still the holder (not replaced by an attempt that took the run after this one's lease ran
-// out): extend. False: the lease is lost. `everyMs`: a
-// renew that comes sooner after the last one than this only answers (the document is not written
-// more often than it needs to be).
-export const leaseRenew = (
+// out): extend. `held: false`: the lease is lost. `everyMs`: a renew that comes sooner after the
+// last write than this only answers (`wrote: false`) - the document is not written.
+export const leaseRenewal = (
   p: IPaths,
   sessionId: string,
   runId: string,
@@ -402,20 +418,31 @@ export const leaseRenew = (
   ttlMs: number,
   now?: Clock,
   everyMs = 0,
-): Promise<boolean> =>
+): Promise<ILeaseRenewal> =>
   transact(p.db, async (u) => {
     const ref = p.lease(sessionId, runId)
     const held = await u.get<ILeaseDoc>(ref)
     if (!held || held.owner !== owner) {
-      return false
+      return { held: false, wrote: false }
     }
     const at = now ? now() : (u.readTimeMs ?? Date.now())
     if (everyMs > 0 && at - millisOf(held.at) < everyMs) {
-      return true
+      return { held: true, wrote: false }
     }
     u.set(ref, { owner, at: stamp(now), ttlMs, gcAt: gcAt(ttlMs) })
-    return true
+    return { held: true, wrote: true }
   })
+
+// The same, answering only whether it is still held.
+export const leaseRenew = async (
+  p: IPaths,
+  sessionId: string,
+  runId: string,
+  owner: string,
+  ttlMs: number,
+  now?: Clock,
+  everyMs = 0,
+): Promise<boolean> => (await leaseRenewal(p, sessionId, runId, owner, ttlMs, now, everyMs)).held
 
 export const leaseRelease = (
   p: IPaths,

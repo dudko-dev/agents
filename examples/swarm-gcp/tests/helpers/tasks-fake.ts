@@ -178,10 +178,20 @@ export const startTasksFake = async (
     for (const w of idleWaiters.splice(0)) w()
   }
 
+  // Dispatches under way: close() waits for them, so nothing of this stand-in reaches a worker
+  // after it has closed (a test's worker would see it as the NEXT test's delivery).
+  const inFlight = new Set<Promise<void>>()
   const schedule = (t: IFakeTask): void => {
     if (closed) return
     if (t.timer) clearTimeout(t.timer)
-    t.timer = setTimeout(() => void dispatch(t), Math.max(0, t.scheduleAt - now()))
+    t.timer = setTimeout(
+      () => {
+        const p = dispatch(t)
+        inFlight.add(p)
+        void p.finally(() => inFlight.delete(p))
+      },
+      Math.max(0, t.scheduleAt - now()),
+    )
     t.timer.unref()
   }
 
@@ -471,6 +481,7 @@ export const startTasksFake = async (
         if (t.timer) clearTimeout(t.timer)
         t.running?.abort()
       }
+      await Promise.allSettled([...inFlight])
       tasks.clear()
       server.closeAllConnections()
       await new Promise<void>((resolve) => server.close(() => resolve()))

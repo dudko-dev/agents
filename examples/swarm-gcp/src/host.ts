@@ -65,6 +65,8 @@ import {
   leaseAcquire,
   leaseRelease,
   leaseRenew,
+  leaseRenewal,
+  leaseSkipMs,
   leaseSeenAt,
   loadJournal,
   loadRun,
@@ -185,24 +187,24 @@ export class Swarm {
     return {
       started: (stream, turn, body) => core.started(stream, turn, body),
       // An attempt's events; with its lease, renewed too (its renew then needs no call of its
-      // own) - written at most every third of the TTL, however often the batches come.
+      // own) - written at most every sixth of the TTL, however often the batches come
+      // (store.ts `leaseSkipMs`). `wrote` says whether this batch wrote it: the attempt counts
+      // its spare from the last WRITE, not from the last answer.
       appendEvents: async (rows, scope, lease?: IBatchLease) => {
         await appendEvents(p, rows)
         const stop = await this.stopping(sessionId, scope)
         return {
           stop,
           ...(lease
-            ? {
-                held: await leaseRenew(
-                  p,
-                  sessionId,
-                  lease.runId,
-                  lease.owner,
-                  lease.ttlMs,
-                  clock,
-                  Math.floor(lease.ttlMs / 3),
-                ),
-              }
+            ? await leaseRenewal(
+                p,
+                sessionId,
+                lease.runId,
+                lease.owner,
+                lease.ttlMs,
+                clock,
+                leaseSkipMs(lease.ttlMs),
+              )
             : {}),
         }
       },

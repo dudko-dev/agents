@@ -97,7 +97,7 @@ listener on the stream's newest event (see [why](#why-this-way-where-there-was-a
 | the `runTurn` activity, its retries | a Cloud Task per phase → `POST /tasks/turn`; a failed attempt answers `500` and is delivered again; the attempts of a phase are the SESSION's count (`TURN_MAX_ATTEMPTS`) | [`src/worker.ts`](src/worker.ts), [`src/steps.ts`](src/steps.ts) |
 | `TURN_REFUSED` (non-retryable) | the worker fails the phase at once and answers `2xx` (a refusal, refused credentials, a misconfiguration) | `src/worker.ts` |
 | `startToCloseTimeout` | `TURN_TIMEOUT_MS`, at most 29 min: a task's request may take 30. The attempt gives its run up at the limit and the next one resumes it | `src/worker.ts`, `src/config.ts` |
-| the activity heartbeat = the lease | `runLease` in `leases/<run>`: a TTL by the **database's** clock (`LEASE_TTL_MS`), renewed every TTL/3; a holder that renews is **never replaced** - a second delivery of its task is answered `503 busy`, uncounted - and the run is taken only once the holder's lease has run out (it is gone) | [`src/store.ts`](src/store.ts) `leaseAcquire` |
+| the activity heartbeat = the lease | `runLease` in `leases/<run>`: a TTL by the **database's** clock (`LEASE_TTL_MS`) from its last **write**, renewed every TTL/3; a holder that renews is **never replaced** - a second delivery of its task is answered `503 busy`, uncounted - and the run is taken only once the holder's lease has run out (it is gone). A healthy holder writes its lease at least every TTL/2 (an event batch stands for a renew only if it *wrote* the lease less than TTL/6 ago), so it survives a stall of half a TTL; a renew Firestore does not answer (busy) stands on the last write it confirmed while the next renew still comes inside that write's TTL - one bad second does not cost a healthy run its attempt | [`src/store.ts`](src/store.ts) `leaseAcquire`, `leaseSkipMs`; `src/steps.ts` `createLeaseRenewer` |
 | a user's stop = activity cancellation | the answer of the lease's renew (and of every event batch): `stop` → the attempt aborts the run, which records `cancelled` | `src/steps.ts` |
 | heartbeat timeout → retried elsewhere | the **watchdog**: a phase nobody heard of for 3 TTLs whose task is gone, or handed to a silent worker, is enqueued again under a new name, which carries its generation (`r`): the task it replaced is answered and dropped if it shows up after all, and a phase enqueued again 10 times fails | `src/host.ts` `watchdog`, `src/session.ts` `beginAttempt` |
 | worker shutdown (`revokedReason`) | SIGTERM: attempts give their runs up, answer `503` (not counted), let their leases go; the next delivery resumes | `src/worker.ts` |
@@ -175,8 +175,8 @@ how they run here:
 
 - **A turn** - phases `0, 1, ...` (one per park and resume), each a task named
   `turn-<session>-<turn>-<phase>`. A stop while an attempt runs reaches it at its next lease renew
-  or event batch (at most TTL/3, 5 s by default); a stop while it is parked ends the turn at once
-  (its items closed; no task of it exists). A stop between attempts is read by the next attempt
+  or event batch (within half a TTL, 7.5 s by default; at once while it streams events); a stop
+  while it is parked ends the turn at once (its items closed; no task of it exists). A stop between attempts is read by the next attempt
   before it runs anything.
 - **Parking** - the attempt reports `parked` and its request ends; the session records the items
   (what the gateway checks an answer against), the reducer takes the answers (the authority), and
@@ -196,7 +196,8 @@ how they run here:
 
 ## What happens on a crash
 
-- **An attempt fails** (the provider fails past the agent's retries, a journal append is refused):
+- **An attempt fails** (the provider fails past the agent's retries, a journal append is refused,
+  a limiter bucket Firestore could not serve - not a refusal: it says nothing of the limit):
   the worker answers `500`, Cloud Tasks delivers the task again with backoff, and the next attempt
   resumes the run from its last snapshot. Once the phase's attempts ran out (`TURN_MAX_ATTEMPTS`,
   counted in Firestore, not by the queue) the turn **fails** and the task is done - unless its run
@@ -284,9 +285,10 @@ Each limit, then what is done about it.
 - **A document should not be written more than about once a second for long**. The session's
   document - the hot one - is written once per *transition* (a message, an answer, an outcome) and
   once more when its outbox is drained; never per event, never per heartbeat. Events are documents
-  of their own. A lease is written every third of its TTL however often event batches ask
-  (`leaseRenew`'s `everyMs`). A limiter bucket is written once per model call: at more than about a
-  call a second for long, use `LIMITER_SCOPE=model` to spread it. The creation limit's bucket is
+  of their own. A lease is written at most every sixth of its TTL however often event batches ask
+  (`leaseSkipMs`; the core's own renew, every third, writes it when no batch did lately). A
+  limiter bucket is written once per model call: at more than about a call a second for long, use
+  `LIMITER_SCOPE=model` to spread it. The creation limit's bucket is
   written once per `POST /sessions`.
 - **Ids in sequence slow a range down** (about 500 writes/s). An event's id is its cursor, so a
   stream's events are in sequence - within one stream. One attempt writes at most a few hundred
@@ -313,8 +315,8 @@ Nothing here was measured on Google Cloud; these are the things that grow.
 
 - **Firestore writes**: one document per stored event (a streaming model emits many `text.delta`
   events: this is the largest number by far), two journal entries per model or tool call, a
-  snapshot per planned step, a lease renew every `LEASE_TTL_MS / 3` per running attempt, about
-  five documents per transition. **Reads**: one per event replayed to each stream reader, one per
+  snapshot per planned step, a lease write every `LEASE_TTL_MS / 3` per running attempt (every
+  sixth while it streams events), about five documents per transition. **Reads**: one per event replayed to each stream reader, one per
   event batch per open stream (the listener), a handful per transition, three per event batch (the
   run's fence, the stop flag, the lease).
 - **Storage**: every model response and tool result is stored twice (the journal and the
@@ -340,12 +342,13 @@ behind the same `node:http` adapter.
 | --- | --- | --- |
 | What runs | the image ([`Dockerfile`](Dockerfile)): `gateway` and `worker` services | [`src/functions.ts`](src/functions.ts): `gateway` and `worker` HTTP functions, bundled by `build` into `dist/functions` |
 | The core it runs | the one in this tree (the image builds it) | the one **published on npm** at the version of `packages/agent` - Firebase installs dependencies from npm; a change to the core that is not released is not in a deployed function |
+| What it installs | `pnpm-lock.yaml`'s (`pnpm install --frozen-lockfile`, then `pnpm deploy --prod`) | `pnpm-lock.yaml`'s too: `dist/functions/package.json` names every dependency at one exact version, and `dist/functions/package-lock.json` (made from `pnpm-lock.yaml` by `build`) pins everything under them - Google's build runs `npm ci` when the source has one |
 | Event streams | yes, up to 60 min per request | yes (a 2nd gen function streams its response), up to 60 min per request (`timeoutSeconds: 3600`) |
 | An attempt's time | 30 min (Cloud Tasks' deadline) | the same |
 | Concurrency | per service (`containerConcurrency`: 250 / 20 - the worker's is its 10 attempts plus 10 slots for control tasks and the sweep) | per function (`concurrency`: 250 / 20, the same) |
 | The worker is not public | `ingress: internal` + `roles/run.invoker` for the tasks' account only + the OIDC check in code | `invoker: 'private'` (then grant the tasks' account) + the OIDC check in code; **no internal-only ingress from firebase.json** - set it on the underlying Cloud Run service if you want it |
 | The runtime | distroless, uid 1000, nothing writable but `/tmp`, no shell | Google's Node.js buildpack image |
-| stdio MCP servers | the command must be in the image (the distroless one has only `node`) | only what `npm install` brings |
+| stdio MCP servers | the command must be in the image (the distroless one has only `node`) | only what `npm ci` brings |
 | Secrets | Secret Manager references in the service | `secrets: [...]` on the function (`firebase functions:secrets:set`) |
 | Cold starts | `min_instances` (Terraform) | `minInstances` (add it in `src/functions.ts`) |
 
@@ -375,7 +378,7 @@ file (`<NAME>_FILE`: a Secret Manager secret mounted as a volume).
 | `WORKER_AUTH` | `oidc` | How the worker knows a task: `oidc` (Cloud Tasks' identity token), or `local-secret` - **local only** |
 | `TASKS_SERVICE_ACCOUNT` | - (required with `oidc`) | The service account Cloud Tasks and Cloud Scheduler sign their requests as |
 | `WORKER_OIDC_AUDIENCE` | `WORKER_URL` | The audience a task's token must carry |
-| `LEASE_TTL_MS` | `15000` | The run lease's TTL (renewed every third of it; a stop reaches an attempt within that third); what `TURN_HEARTBEAT_TIMEOUT_MS` is to the Temporal swarm. The watchdog looks every four TTLs and is patient for three |
+| `LEASE_TTL_MS` | `15000` | The run lease's TTL (renewed every third of it, written at least every half while the holder is healthy - its margin for a stall; a stop reaches an attempt within half of it); what `TURN_HEARTBEAT_TIMEOUT_MS` is to the Temporal swarm. The watchdog looks every four TTLs and is patient for three |
 | `EVENT_MAX_BYTES` | `262144` | One stored event's cap (at most 900000) |
 | `LOG_LEVEL` | `info` | One JSON line per entry (Cloud Logging), redacted |
 
@@ -531,7 +534,8 @@ gcloud scheduler jobs create http swarm-sweep --location "$REGION" --schedule '*
 queues, the accounts and the secrets):
 
 ```bash
-pnpm nx build swarm-gcp                           # dist/functions: the bundle and its package.json
+pnpm nx build swarm-gcp                           # dist/functions: the bundle, its package.json (exact
+                                                  # versions) and package-lock.json (all of it pinned)
 cd examples/swarm-gcp
 firebase login                                    # the owner's account
 firebase use "$PROJECT"
@@ -541,7 +545,7 @@ firebase functions:secrets:set AGENT_API_KEY
 # FIRESTORE_DATABASE, CLOUD_TASKS_LOCATION, WORKER_URL = the worker function's URL,
 # TASKS_SERVICE_ACCOUNT, AGENT_PROVIDER_TYPE, AGENT_MODEL, ...). It is rebuilt with dist: keep
 # your copy elsewhere and copy it in after each build.
-firebase deploy --only functions:swarm,firestore
+firebase deploy --only functions:swarm,firestore   # Google's build: `npm ci` from the lockfile
 # Then let the tasks' account - and nobody else - invoke the worker function:
 gcloud functions add-invoker-policy-binding worker --region "$REGION" \
   --member "serviceAccount:swarm-tasks@$PROJECT.iam.gserviceaccount.com"
@@ -596,6 +600,13 @@ Terraform sets (a test keeps the two in step); use one of them for those.
   field, never the line. A task request that is refused logs *why* (`audience`, `signature`, ...)
   and answers nothing. The Cloud Tasks client never quotes the API's answer (it can echo the
   request, and with it the local secret).
+- **What a client is told of a failure**: the model's or a tool's error as it is - never what
+  Google Cloud said. A Firestore, Cloud Tasks or auth-library error (an IAM denial names the
+  project and the service account; others the database or the queue), anywhere in an error's
+  chain, fails a turn with one fixed sentence (`worker.ts` `failureText`); the hooks the core calls
+  (snapshots, the journal, the lease, the limiter) throw a `PlatformError` with a fixed message in
+  its place, so the core's own errors and `log` events - which reach the stream - quote nothing of
+  it. The worker's log has the text (redacted). `tests/worker.test.ts` pins it with an IAM denial.
 - **`/healthz` and `/readyz`** (both services, unauthenticated) read nothing from Firestore and
   call nothing: a wrong worker configuration answers one word, the log has the reason.
 - **Denial of wallet.** The shared API has no per-user quota (it has one token): what bounds the
@@ -674,9 +685,13 @@ Everything. Nothing here has run on Google Cloud. What that means, concretely:
   timeouts); CPU throttling between requests; the ten seconds after SIGTERM; the image itself on
   Cloud Run's sandbox (it was built and started locally: read-only root, uid 1000).
 - **Firebase Functions**: `src/functions.ts` is typechecked and bundled, and the bundle's
-  dependency list is tested - it was never loaded by the Functions runtime or deployed. Streaming
-  through a function, `invoker: 'private'` with Cloud Tasks, and the installed `@dudko.dev/agent`
-  from npm matching this tree are all unproven.
+  dependency list is tested: exact versions, and a lockfile in which every dependency of every
+  package resolves, where npm looks, to the version `pnpm-lock.yaml` resolved, with its integrity
+  (`tests/deploy.test.ts`). It was never loaded by the Functions runtime or deployed. That Google's
+  build installs it with `npm ci` is the Node.js buildpack's documented rule, not seen; `npm ci`
+  of it warns that `@firebase/database` (under firebase-admin 14) asks for Node 24.12 while the
+  functions run on `nodejs22`. Streaming through a function, `invoker: 'private'` with Cloud
+  Tasks, and the installed `@dudko.dev/agent` from npm matching this tree are all unproven.
 - **Terraform**: `fmt` and `validate` pass (the configuration is well-formed against the provider's
   schema). No `plan` was ever made: IAM conditions on `roles/datastore.user`, the Firestore rules
   release's name for a named database, and API enablement order are the places a first `apply` is
@@ -709,12 +724,14 @@ tests always require it.
   (`session.test.ts`: every transition, six at once, children and their waits, the outbox and a
   process that dies before its drain, the timer, the watchdog, retention, no document for a
   made-up id); the attempts with the real core against the scripted model (`steps.test.ts`: a
-  phase, a lost result, parking, a stop, a refusal, an attempt over its time, and both fences
-  against an attempt that lost its run); a pipeline's replay (`pipeline.test.ts`); the task driver
-  against the Cloud Tasks stand-in (`tasks.test.ts`); the worker's auth (`task-auth.test.ts`) and
+  phase, a lost result, parking, a stop, a refusal, an attempt over its time, both fences
+  against an attempt that lost its run, and - on the core's lease clock, moved by the test - a
+  renew Firestore does not answer); how an attempt keeps its lease (`lease.test.ts`: what a renew
+  is answered, a batch's write, a healthy holder's margin at the worst moments for a batch); a
+  pipeline's replay (`pipeline.test.ts`); the task driver against the Cloud Tasks stand-in (`tasks.test.ts`); the worker's auth (`task-auth.test.ts`) and
   its handler (`worker.test.ts`); the gateway over Firestore (`gateway.test.ts`); the listener
   feed (`feed.test.ts`); the configuration, the limiter's math, the log filter; and what is
-  deployed, as text (`deploy.test.ts`).
+  deployed, as text (`deploy.test.ts`: also the functions' exact versions and their lockfile).
 - **End to end** (`e2e/*.test.ts`): the gateway and the worker as real processes
   (`node src/main.ts ...`), the emulator, the Cloud Tasks stand-in delivering over real HTTP, the
   scripted OpenAI-compatible model of `packages/agent/tests/helpers/openai-server.ts`, the MCP

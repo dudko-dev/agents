@@ -5,11 +5,14 @@
 //   - src/functions.ts is bundled with everything that is NOT on npm: this example's own code
 //     and `swarm-shared` (private, never published);
 //   - everything that is on npm stays an import, and is listed in dist/functions/package.json at
-//     the versions this workspace resolved: `@dudko.dev/agent` at the version of packages/agent
-//     (so the functions need that version PUBLISHED - a change to the core that is not released
-//     yet is not in a deployed function; the Cloud Run image, built from this tree, has it), the
-//     AI SDK providers, the Firestore client, firebase-functions and firebase-admin (which
-//     firebase-functions needs installed).
+//     the EXACT version this workspace resolved (scripts/functions-manifest.mjs) - never a range:
+//     `@dudko.dev/agent` at the version of packages/agent (so the functions need that version
+//     PUBLISHED - a change to the core that is not released yet is not in a deployed function; the
+//     Cloud Run image, built from this tree, has it), the AI SDK providers, the Firestore client,
+//     firebase-functions and firebase-admin (which firebase-functions needs installed);
+//   - dist/functions/package-lock.json pins what those depend on, to the last package: Google's
+//     build installs with `npm ci` when there is one, so a deploy installs what pnpm-lock.yaml
+//     resolved and was tested here, not whatever was published since.
 //
 // The Cloud Run image needs no bundle: it runs src/ as it is (Dockerfile). Offline: nothing here
 // touches the network.
@@ -17,16 +20,11 @@ import { build } from 'esbuild'
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { BUNDLED, functionsLockfile, functionsManifest } from './functions-manifest.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const out = join(root, 'dist', 'functions')
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
-const agent = JSON.parse(
-  readFileSync(join(root, '..', '..', 'packages', 'agent', 'package.json'), 'utf8'),
-)
-
-// Bundled: not on npm.
-const BUNDLED = new Set(['swarm-shared'])
 const external = Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }).filter(
   (name) => !BUNDLED.has(name),
 )
@@ -55,36 +53,11 @@ for (const input of Object.values(result.metafile.outputs)) {
     used.add(i.path.startsWith('@') ? parts.slice(0, 2).join('/') : parts[0])
   }
 }
-const versionOf = (name) =>
-  name === '@dudko.dev/agent'
-    ? `^${agent.version}`
-    : (pkg.dependencies[name] ?? pkg.devDependencies[name])
-const dependencies = Object.fromEntries(
-  [...new Set([...used, ...Object.keys(pkg.dependencies), 'firebase-admin', 'firebase-functions'])]
-    .filter((name) => !BUNDLED.has(name))
-    .sort()
-    .map((name) => [name, versionOf(name)]),
-)
-for (const [name, version] of Object.entries(dependencies)) {
-  if (typeof version !== 'string' || version.startsWith('workspace:')) {
-    throw new Error(`the functions' package.json cannot name ${name}: ${version}`)
-  }
-}
-writeFileSync(
-  join(out, 'package.json'),
-  `${JSON.stringify(
-    {
-      name: 'swarm-gcp-functions',
-      private: true,
-      type: 'module',
-      main: 'index.js',
-      engines: { node: '22' },
-      dependencies,
-    },
-    null,
-    2,
-  )}\n`,
-)
+const manifest = functionsManifest(root, [...used])
+const json = (value) => `${JSON.stringify(value, null, 2)}\n`
+writeFileSync(join(out, 'package.json'), json(manifest))
+const lock = functionsLockfile(root, manifest)
+writeFileSync(join(out, 'package-lock.json'), json(lock))
 console.log(
-  `dist/functions: index.js ${(readFileSync(join(out, 'index.js')).byteLength / 1024).toFixed(0)} kB, ${Object.keys(dependencies).length} dependencies`,
+  `dist/functions: index.js ${(readFileSync(join(out, 'index.js')).byteLength / 1024).toFixed(0)} kB, ${Object.keys(manifest.dependencies).length} dependencies (exact), ${Object.keys(lock.packages).length - 1} packages locked`,
 )
