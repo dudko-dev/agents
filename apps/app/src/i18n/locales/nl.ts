@@ -250,6 +250,9 @@ const nl: Catalog = {
     'Verwijdert je sleutels, chats, modellijsten en instellingen uit deze browser, en de offline kopie van de app. Aanbieders bewaren hier niets van.',
   'set.deleteAllConfirm':
     'Je sleutels, chats, modellijsten en instellingen van dit apparaat verwijderen? Dit kan niet ongedaan worden gemaakt.',
+  'legal.note': 'Gratis en open source, geleverd zoals het is, zonder garantie.',
+  'legal.terms': 'Gebruiksvoorwaarden',
+  'legal.support': 'Het project steunen',
   'set.deleteAllGo': 'Alles verwijderen',
   'bk.backUpFirst': 'Eerst een back-up maken',
   'bk.title': 'Back-up',
@@ -294,6 +297,7 @@ const nl: Catalog = {
   'bk.part.models': 'Gekozen modellen: {count}',
   'bk.part.skills': 'Vaardigheden: {count}',
   'bk.part.mcp': 'MCP-servers: {count}',
+  'bk.part.memory': 'Geheugen: {count}',
   'bk.part.bad': 'Dit deel kwam niet door de controles en blijft erbuiten.',
   'bk.replaceSkills': 'Mijn vaardigheden met dezelfde naam vervangen: {names}',
   'bk.merge':
@@ -321,6 +325,8 @@ const nl: Catalog = {
   'bk.res.skills':
     'Vaardigheden: toegevoegd {added}, vervangen {replaced}, die van jou behouden {kept}.',
   'bk.res.mcp': 'MCP-servers: toegevoegd {added}, al aanwezig {kept}.',
+  'bk.res.memory': 'Geheugen: {added} toegevoegd, {kept} waren er al.',
+  'bk.res.memoryFull': 'Het geheugen is vol: {count} weggelaten.',
   'bk.res.models': 'Gekozen modellen: teruggezet.',
   'bk.res.settings': 'Instellingen: teruggezet.',
   'bk.res.keys':
@@ -334,6 +340,35 @@ const nl: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'App en gegevens',
   'common.cancel': 'Annuleren',
+  'mem.title': 'Geheugen',
+  'mem.lead':
+    'Wat de assistent in elke nieuwe chat over je onthoudt: je naam, je stad, hoe je antwoorden graag hebt. Hij bewaart een feit wanneer je vraagt iets te onthouden, of wanneer je iets vertelt dat later nuttig is, en toont elke bewaring in de chat met Ongedaan maken. Bewaard op dit apparaat en met elk verzoek meegestuurd naar het model dat antwoordt.',
+  'mem.on': 'Dingen over mij onthouden',
+  'mem.off':
+    'Uit: de assistent ziet en bewaart hier niets. Wat bewaard is, blijft tot je het verwijdert.',
+  'mem.addLabel': 'Voeg een feit over jezelf toe',
+  'mem.add': 'Toevoegen',
+  'mem.addHint': 'Eén kort feit, bijvoorbeeld "Ik gebruik metrische eenheden". Tot {max} tekens.',
+  'mem.count': 'Bewaard: {count} van {max}',
+  'mem.none': 'Er is nog niets onthouden.',
+  'mem.byYou': 'Door jou toegevoegd · {date}',
+  'mem.byAssistant': 'Door de assistent bewaard · {date}',
+  'mem.edit': 'Bewerken',
+  'mem.editLabel': 'Het feit',
+  'mem.save': 'Opslaan',
+  'mem.forgetAll': 'Alles vergeten',
+  'mem.forgetAllConfirm':
+    'Alles vergeten wat de assistent over je onthoudt? Dit kan niet ongedaan worden gemaakt.',
+  'mem.data':
+    'Het geheugen zit als gegevens in de back-up, net als je chats: het valt niet onder de wachtwoordzin. "Alles op dit apparaat verwijderen" verwijdert het ook.',
+  'mem.err.empty': 'Schrijf eerst het feit.',
+  'mem.err.long': 'Een feit mag tot {max} tekens lang zijn. Splits het in kortere.',
+  'mem.err.secret': 'Dit lijkt op een wachtwoord of een sleutel. Het geheugen bewaart die nooit.',
+  'mem.err.card': 'Dit lijkt op een kaartnummer. Het geheugen bewaart dat nooit.',
+  'mem.err.duplicate': 'Dit is al onthouden.',
+  'mem.err.full': 'Het geheugen is vol. Verwijder een feit om ruimte te maken.',
+  'mem.err.missing': 'Dit feit staat niet meer in het geheugen.',
+  'mem.err.failed': 'Dit kon niet worden opgeslagen. Probeer het opnieuw.',
   'sk.title': 'Vaardigheden',
   'sk.lead':
     'Een vaardigheid is een set instructies voor een soort taak. De assistent ziet de beschrijving van elke vaardigheid en leest de rest alleen wanneer een taak die nodig heeft.',
@@ -575,6 +610,11 @@ const nl: Catalog = {
     'Nog geen bestanden. Wat je bijvoegt en wat de assistent schrijft, verschijnt hier.',
   'awr.download': 'Downloaden',
   'awr.delete': 'Verwijderen',
+  'awr.memorySaved': 'Onthouden',
+  'awr.memoryUpdated': 'Geheugen bijgewerkt',
+  'awr.memoryForgotten': 'Vergeten',
+  'awr.memoryUndo': 'Ongedaan maken',
+  'awr.memoryUndone': 'Ongedaan gemaakt',
   'awr.preview': 'Voorbeeld',
   'awr.remove': '{name} verwijderen',
   'awr.noAttachmentsWhileBusy':

@@ -1533,7 +1533,9 @@ test("inherits: none of the session - a helper neither reads nor writes the call
   for (const c of r.by('A')) assert.ok(!c.user.includes('EARLIER TURN'), stageOf(c))
   assert.deepEqual(
     (await memory.load('default')).map((m) => m.content),
-    ['EARLIER TURN', 'Do the work', 'root answer'],
+    // The answer carries the runner's record of the turn: the helper by its task, nothing of its
+    // own calls.
+    ['EARLIER TURN', 'Do the work', 'root answer\n[done: spawn_subagent (((A)) think)]'],
   )
 })
 

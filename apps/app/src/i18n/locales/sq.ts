@@ -247,6 +247,9 @@ const sq: Catalog = {
     'Heq nga ky shfletues çelësat, bisedat, listat e modeleve dhe cilësimet tuaja, si dhe kopjen jashtë linje të aplikacionit. Ofruesit nuk ruajnë asgjë prej tyre.',
   'set.deleteAllConfirm':
     'Të fshihen çelësat, bisedat, listat e modeleve dhe cilësimet tuaja nga kjo pajisje? Kjo nuk mund të zhbëhet.',
+  'legal.note': 'Falas dhe me burim të hapur, ofrohet siç është, pa garanci.',
+  'legal.terms': 'Kushtet e përdorimit',
+  'legal.support': 'Mbështet projektin',
   'set.deleteAllGo': 'Fshi gjithçka',
   'bk.backUpFirst': 'Bëni fillimisht një kopje',
   'bk.title': 'Kopje rezervë',
@@ -290,6 +293,7 @@ const sq: Catalog = {
   'bk.part.models': 'Modele të zgjedhura: {count}',
   'bk.part.skills': 'Aftësi: {count}',
   'bk.part.mcp': 'Serverë MCP: {count}',
+  'bk.part.memory': 'Kujtesa: {count}',
   'bk.part.bad': 'Kjo pjesë nuk i kaloi kontrollet dhe lihet jashtë.',
   'bk.replaceSkills': 'Zëvendësoni aftësitë e mia me të njëjtin emër: {names}',
   'bk.merge':
@@ -318,6 +322,8 @@ const sq: Catalog = {
   'bk.res.skills':
     'Aftësi: të shtuara {added}, të zëvendësuara {replaced}, tuajat të mbajtura {kept}.',
   'bk.res.mcp': 'Serverë MCP: të shtuar {added}, ishin tashmë {kept}.',
+  'bk.res.memory': 'Kujtesa: {added} të shtuara, {kept} ishin këtu tashmë.',
+  'bk.res.memoryFull': 'Kujtesa është plot: {count} mbetën jashtë.',
   'bk.res.models': 'Modelet e zgjedhura: u rikthyen.',
   'bk.res.settings': 'Cilësimet: u rikthyen.',
   'bk.res.keys': 'Çelësa: të rikthyer {added}, të mbajtur {kept} (kjo pajisje ka të vetët).',
@@ -329,6 +335,35 @@ const sq: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplikacioni dhe të dhënat',
   'common.cancel': 'Anulo',
+  'mem.title': 'Kujtesa',
+  'mem.lead':
+    'Çfarë mban mend asistenti për ju në çdo bisedë të re: emrin tuaj, qytetin tuaj, si i doni përgjigjet. Ruan një fakt kur i kërkoni të mbajë mend diçka ose kur i tregoni diçka të dobishme për më vonë, dhe e tregon çdo ruajtje në bisedë me «Zhbëje». Ruhet në këtë pajisje dhe dërgohet me çdo kërkesë te modeli që përgjigjet.',
+  'mem.on': 'Mbaj mend gjëra për mua',
+  'mem.off':
+    'Joaktive: asistenti nuk sheh dhe nuk ruan asgjë këtu. Ajo që është ruajtur mbetet derisa ta fshini.',
+  'mem.addLabel': 'Shtoni një fakt për veten',
+  'mem.add': 'Shto',
+  'mem.addHint':
+    'Një fakt i shkurtër, për shembull «Përdor njësitë metrike». Deri në {max} karaktere.',
+  'mem.count': 'Të ruajtura: {count} nga {max}',
+  'mem.none': 'Ende nuk mbahet mend asgjë.',
+  'mem.byYou': 'Shtuar nga ju · {date}',
+  'mem.byAssistant': 'Ruajtur nga asistenti · {date}',
+  'mem.edit': 'Ndrysho',
+  'mem.editLabel': 'Fakti',
+  'mem.save': 'Ruaj',
+  'mem.forgetAll': 'Harro gjithçka',
+  'mem.forgetAllConfirm': 'Të harrohet gjithçka që asistenti mban mend për ju? Kjo nuk zhbëhet.',
+  'mem.data':
+    'Kujtesa është pjesë e kopjes rezervë si të dhëna, ashtu si bisedat tuaja: nuk është nën frazëkalimin. «Fshini gjithçka në këtë pajisje» e fshin edhe atë.',
+  'mem.err.empty': 'Shkruani së pari faktin.',
+  'mem.err.long': 'Një fakt mund të ketë deri në {max} karaktere. Ndajeni në më të shkurtër.',
+  'mem.err.secret': 'Kjo duket si fjalëkalim ose çelës. Kujtesa nuk i ruan kurrë.',
+  'mem.err.card': 'Kjo duket si numër karte. Kujtesa nuk e ruan kurrë.',
+  'mem.err.duplicate': 'Kjo mbahet mend tashmë.',
+  'mem.err.full': 'Kujtesa është plot. Fshini një fakt për të liruar vend.',
+  'mem.err.missing': 'Ky fakt nuk është më në kujtesë.',
+  'mem.err.failed': 'Nuk u ruajt dot. Provoni sërish.',
   'sk.title': 'Aftësitë',
   'sk.lead':
     'Një aftësi është një grup udhëzimesh për një lloj detyre. Asistenti sheh përshkrimin e çdo aftësie dhe lexon pjesën tjetër vetëm kur një detyrë e kërkon.',
@@ -567,6 +602,11 @@ const sq: Catalog = {
     'Ende nuk ka skedarë. Këtu shfaqet ajo që bashkëngjitni dhe ajo që shkruan asistenti.',
   'awr.download': 'Shkarko',
   'awr.delete': 'Fshi',
+  'awr.memorySaved': 'U mbajt mend',
+  'awr.memoryUpdated': 'Kujtesa u përditësua',
+  'awr.memoryForgotten': 'U harrua',
+  'awr.memoryUndo': 'Zhbëje',
+  'awr.memoryUndone': 'U zhbë',
   'awr.preview': 'Parapamje',
   'awr.remove': 'Hiq {name}',
   'awr.noAttachmentsWhileBusy':

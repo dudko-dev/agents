@@ -40,10 +40,19 @@ export class IndexedDBStore implements ContextStore {
     postStorageChangeFrom(this.tab, this.dbName, { kind: 'session', op: 'put', key: sessionId })
   }
 
+  /**
+   * Read the session and write it with `message` added in ONE readwrite transaction: two appends
+   * (a message the user sent during a run, written without waiting, and the answer after it)
+   * cannot both read the same transcript and drop each other's message. They land in the order
+   * they were made.
+   */
   async append(sessionId: string, message: StoredMessage): Promise<void> {
-    const current = await this.load(sessionId)
-    current.push(message)
-    await this.replace(sessionId, current)
+    const db = await openAgentWebDB({ dbName: this.dbName })
+    const tx = db.transaction(SESSIONS_STORE, 'readwrite')
+    const stored = (await tx.store.get(sessionId)) as StoredMessage[] | undefined
+    await tx.store.put([...(Array.isArray(stored) ? stored : []), message], sessionId)
+    await tx.done
+    postStorageChangeFrom(this.tab, this.dbName, { kind: 'session', op: 'put', key: sessionId })
   }
 
   async clear(sessionId: string): Promise<void> {

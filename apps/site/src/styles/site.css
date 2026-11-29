@@ -112,9 +112,22 @@ a:hover {
   color: var(--c-text);
   background: var(--c-accent-soft);
 }
+/* Support: on every screen - a word on wide ones, a heart alone on phones. */
+.nav__links .nav__support {
+  gap: var(--space-2);
+  justify-content: center;
+  min-width: 2.75rem;
+}
+.nav__support svg {
+  flex: none;
+  color: var(--c-accent);
+}
 /* A phone has room for four, closer together: the repository is also in the footer. */
 @media (max-width: 30rem) {
   .nav__links .nav__wide {
+    display: none;
+  }
+  .nav__support-text {
     display: none;
   }
   .nav__bar {
@@ -123,8 +136,12 @@ a:hover {
   .nav__links {
     gap: 0;
   }
+  /* Five on a phone (four words and the heart): tighter, each still 44 px tall. */
   .nav__links a {
-    padding: 0 var(--space-2);
+    padding: 0 var(--space-1);
+  }
+  .nav__links .nav__support {
+    min-width: 2.5rem;
   }
 }
 /* The narrowest phones (320 px): the mark alone (the link keeps its name, aria-label). */

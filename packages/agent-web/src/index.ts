@@ -521,6 +521,13 @@ export type { ToolRunContext } from './tools/wrap.js'
 export { MemoryStore } from './memory/store.js'
 export type { ContextStore, StoredMessage } from './memory/store.js'
 export { IndexedDBStore } from './memory/sessions.js'
+// The runner's record of what a turn did, as memory keeps it on the assistant's message.
+export {
+  ACTION_RECORD_MAX_CHARS,
+  ACTION_RECORD_NOTE,
+  actionRecordOf,
+  withActionRecord,
+} from './memory/action-record.js'
 export type { IndexedDBStoreOptions } from './memory/sessions.js'
 // Run persistence: checkpoint a run, resume it after a reload or a crash.
 export { resolveResume } from './agent/persistence.js'

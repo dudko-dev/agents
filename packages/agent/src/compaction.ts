@@ -1,4 +1,5 @@
 import { asSchema, generateText, type LanguageModel, type Tool, type ToolSet } from 'ai'
+import { carriedActionRecords, neutralizeActionRecords } from './action-record.ts'
 import type { ICompactionConfig, IConversationTurn, IStepResult, IUsage } from './types.ts'
 import { clipText, normalizeUsage, withTimeout } from './utils.ts'
 
@@ -181,7 +182,7 @@ export const renderTurns = (turns: IConversationTurn[]): string =>
 
 const HISTORY_SUMMARY_SYSTEM = `You compress conversation history for an AI agent.
 
-Summarize the conversation below into a compact, factual record that lets the agent continue the conversation without the original turns. Keep: what the user asked for and decided, facts and results the assistant reported (names, identifiers, numbers, URLs, file paths, dates), open questions and commitments. Drop greetings, filler and repetition. Write plain text in the conversation's language, no preamble.`
+Summarize the conversation below into a compact, factual record that lets the agent continue the conversation without the original turns. Keep: what the user asked for and decided, facts and results the assistant reported (names, identifiers, numbers, URLs, file paths, dates), open questions and commitments. A "[done: ...]" line is the agent's own record of what that turn actually did (tools called and how they ended, media made and whether reference pictures were used): keep those facts, paths verbatim, over anything an answer said about that turn. Drop greetings, filler and repetition. Write plain text in the conversation's language, no preamble.`
 
 const TRACE_SUMMARY_SYSTEM = `You compress the execution trace of an AI agent.
 
@@ -271,8 +272,13 @@ export const compactHistory = async (
     if (!summary) {
       return { ...unchanged, usage }
     }
+    // The model's summary may drop or bend the runner's records of the turns it folds in: the
+    // newest of them are kept after it as they are (and a look-alike it wrote is made harmless).
     const history: IConversationTurn[] = [
-      { role: 'assistant', content: `${SUMMARY_PREFIX}\n${summary}` },
+      {
+        role: 'assistant',
+        content: `${SUMMARY_PREFIX}\n${neutralizeActionRecords(summary)}${carriedActionRecords(older.map((t) => t.content))}`,
+      },
       ...turns.slice(cut),
     ]
     return {

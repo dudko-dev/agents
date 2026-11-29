@@ -173,6 +173,10 @@ against its production build.
   `AgentComposer`, `MessageList`, `StepList` (+ `ToolCallRow`),
   `ToolApprovalPrompt`, `ElicitationPrompt`, `ApprovalModeSwitch`, `ChatHistoryList`, `FilesPanel`, `LearnedSkills`
   (the agent's notebook: `learned` in the state belongs to the agent, not the conversation),
+  `MemoryCard` (a fact the HOST's app remembered / changed / forgot, with Undo - the package keeps no
+  memory; drawn through `renderToolCard`, `MessageList`'s tool calls as cards in the answer, outside
+  the folded activity: the host returns a node for the calls it wants, `null` for the rest; labels
+  `memory*`),
   `SubagentTree` (+ `SubagentRow`: `subagents` in the state is a flat list that IS a tree -
   `parentId` / `depth`, nested by `subagentTree`; nested `subagent.event` envelopes are unwrapped in
   the reducer, and a helper's consent request is lifted from them), `Media` (`GeneratedMedia`: a

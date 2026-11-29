@@ -1,6 +1,7 @@
 import { IndexedDBStore, IndexedDBVault } from '@dudko.dev/agent-web'
 import { ChatHistoryStore, type ChatRecord } from '@dudko.dev/agent-web-react'
 import { getWorkspace } from '../files/workspace.ts'
+import { getFactsStore } from '../memory/store.ts'
 import { readRecords, writeRecords } from '../mcp/records.ts'
 import { modelsStore } from '../models/store.ts'
 import { PROVIDER_IDS } from '../providers/types.ts'
@@ -25,7 +26,8 @@ import type { BackupSource } from './write.ts'
 /**
  * The backup's parts from the app's own stores, and back into them - each store through its own
  * module (`storage.ts` names every one): the React package's chat history, the core's memory,
- * the settings, the models store, the skills store, the MCP list, the workspace, the vault.
+ * the settings, the models store, the skills store, the MCP list, the memory's facts, the
+ * workspace, the vault.
  *
  * Secrets: a provider's credential is decrypted (`getCredential`) and an MCP server's header
  * values read from the vault ONLY by `keys()`, which `makeBackup` calls only with a passphrase and
@@ -92,6 +94,11 @@ export const appBackupSource = (): BackupSource => ({
     }))
   },
   mcp: () => readRecords(),
+  facts: async () => {
+    const store = getFactsStore()
+    await store.load()
+    return store.list()
+  },
   files: {
     list: async () =>
       (await getWorkspace().list()).map((f) => ({
@@ -174,6 +181,20 @@ export const appRestoreTarget = (): RestoreTarget => {
       setHeaders: (id, headers) => vault().setSecret(mcpHeadersRef(id), JSON.stringify(headers)),
       deleteHeaders: (id) => vault().deleteSecret(mcpHeadersRef(id)),
       newId: () => globalThis.crypto.randomUUID(),
+    },
+    facts: {
+      list: async () => {
+        const store = getFactsStore()
+        await store.load()
+        return store.list()
+      },
+      putBack: async (fact) => {
+        const result = await getFactsStore().putBack(fact)
+        return result.ok ? { ok: true, id: result.fact.id } : { ok: false, problem: result.problem }
+      },
+      remove: async (id) => {
+        await getFactsStore().remove(id)
+      },
     },
     files: {
       place: async (path, content, mimeType) => {

@@ -59,6 +59,7 @@ function Assistant() {
 - [The decision model's note](#the-decision-models-note)
 - [Web search results](#web-search-results)
 - [The agent's notebook, and what it fetched](#the-agents-notebook-and-what-it-fetched)
+- [Tool cards: a call drawn in the answer](#tool-cards-a-call-drawn-in-the-answer)
 - [Attachments: images, PDFs, files, URLs](#attachments-images-pdfs-files-urls)
 - [Saved chats (IndexedDB)](#saved-chats-indexeddb)
 - [Workspace (virtual file system)](#workspace-virtual-file-system)
@@ -125,6 +126,7 @@ page that can move is moved, header and composer with it. For a transcript of yo
 | `htmlPreview` | `{}` | how a written `.html` file is previewed: `{ scripts?: boolean, height?: number }`, or `false` for source only |
 | `showDecisions` | `true` | the decision model's note under a step |
 | `showSearchResults` | `true` | a `web_search` call's results under its row |
+| `showToolCards` | `true` | the [tool cards](#tool-cards-a-call-drawn-in-the-answer) a host draws in an answer (needs `renderToolCard`) |
 | `showStatus` | `true` | the status dot in the header |
 | `showContext` | `false` | context meter above the composer (`number` = budget bar) |
 | `showQuestions` | `true` | a question the agent's model puts to the person (`ask_user`, with `askUser` on), where the consent cards are; see [below](#questions-from-the-agent-ask_user) |
@@ -1154,6 +1156,39 @@ follows it:
 Labels: `learnedNow`, `fetches`, `fetchRefused`, `notebookTitle`, `notebookEmpty`, `notebookForget`,
 `notebookRevision`, `notebookFrom`.
 
+## Tool cards: a call drawn in the answer
+
+Most tool calls belong in the activity, folded once the answer is done. A few the user should see
+without opening it - a fact the app remembered about them, an order placed - each with a way to take
+it back. `renderToolCard(call, message)` on `<AgentChat>` / `<MessageList>` draws them in the answer
+itself, between the activity and the text (where MCP Apps go): it is called for every tool call of an
+assistant turn, in order, and what it returns is drawn - `null` / `undefined` for the calls that get
+no card. Nothing is drawn without it; `showToolCards={false}` hides them. A saved chat keeps its tool
+calls (`message.steps`), so the cards come back with it.
+
+`<MemoryCard>` is one such card, for an app that keeps facts about the user (its own store and tools:
+the package keeps no memory) - what happened (`kind`: `saved`, `updated`, `forgotten`), the fact as
+text (`text`, never markup), and Undo (`onUndo`; the host does the work). `undone` - which the host
+knows from its store, so it holds after a reload and in another tab - puts "Undone" in place of the
+button; `problem` says why an Undo did not go through. The button is 40 px tall on a phone.
+
+```tsx
+<AgentChat
+  renderToolCard={(call) =>
+    call.name === 'remember_fact' && call.ok !== false && call.status === 'done' ? (
+      <MemoryCard
+        kind="saved"
+        text={(call.output as { fact: string }).fact}
+        undone={!facts.has((call.output as { id: string }).id)}
+        onUndo={() => facts.remove((call.output as { id: string }).id)}
+      />
+    ) : null
+  }
+/>
+```
+
+Labels: `memorySaved`, `memoryUpdated`, `memoryForgotten`, `memoryUndo`, `memoryUndone`.
+
 ## Attachments: images, PDFs, files, URLs
 
 What the composer does with each file:
@@ -1482,6 +1517,7 @@ rendering as `fallback`:
   renderContent={(m) => <Markdown>{m.content}</Markdown>}
   renderToolCall={(call, fallback) =>
     call.name === 'make_move' ? <li><ChessMove move={call.input} /></li> : fallback}
+  renderToolCard={(call, message) => (call.name === 'place_order' ? <OrderCard call={call} /> : null)}
   renderAttachment={(a) => <MyThumb attachment={a} />}
   renderMessage={(m, fallback) => <Animated key={m.id}>{fallback}</Animated>}
   renderApproval={(req, fallback) => fallback}
@@ -1558,6 +1594,7 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
   `replanFailed`.
 - **Notebook and fetches:** `learnedNow` *(fn: names)*, `fetches` *(fn: n)*, `fetchRefused` *(fn: reason)*,
   `notebookTitle`, `notebookEmpty`, `notebookForget`, `notebookRevision` *(fn: n)*, `notebookFrom`.
+- **Memory cards:** `memorySaved`, `memoryUpdated`, `memoryForgotten`, `memoryUndo`, `memoryUndone`.
 - **Composer:** `placeholder`, `listening`, `message`, `dropHint`, `attach`, `attachTitle`, `commands`,
   `commandsTitle`, `send`, `stop`, `dismiss`, `remove` *(fn: name)*, `dictate`, `dictateTitle`,
   `stopDictation`, `microphone`, `model`, `thinking`, `toolConsent`, `modes` *(map by approval mode:

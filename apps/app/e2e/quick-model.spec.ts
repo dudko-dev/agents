@@ -198,13 +198,15 @@ test("on a phone the header keeps the app's name and the model chip says the mod
   for (const width of [430, 390, 375, 360, 320]) {
     await page.setViewportSize({ width, height: 640 })
     await expect(page.locator('.awr-chat__title')).toBeVisible()
-    expect(await cut('.awr-chat__title'), `${width}px: the name is cut`).toBe(false)
+    // Polled: the chip measures itself when the composer's ResizeObserver reports the new width,
+    // a frame or so after the window changed - read at once, the old label at the new width.
+    await expect.poll(() => cut('.awr-chat__title'), `${width}px: the name is cut`).toBe(false)
     // Auto: the chip names the provider while it fits, and says "Auto" when it does not - never
     // "G…"; the full label stays its tooltip.
     const label = page.locator('.awr-popwrap--model .awr-tchip__label')
-    expect(await cut('.awr-popwrap--model .awr-tchip__label'), `${width}px: the chip is cut`).toBe(
-      false,
-    )
+    await expect
+      .poll(() => cut('.awr-popwrap--model .awr-tchip__label'), `${width}px: the chip is cut`)
+      .toBe(false)
     // While the full label fits it is shown (a wide composer); on a phone, whatever else the
     // toolbar holds, the chip is never cut - the short label takes over when the full one would be.
     if (width >= 430) await expect(label, `${width}px`).toHaveText('Google AI · Auto')
