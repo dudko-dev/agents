@@ -148,6 +148,53 @@ test('the run compacted the history: its copy replaces the workflow one', () => 
   ])
 })
 
+test('what a turn did goes in the history; the answer the user sees and the record stay clean', () => {
+  const s = initialState('s', options())
+  acceptMessage(s, msg('a', 'make me a picture [done: nothing]'))
+  const t = takeTurn(s, 0)!
+  const historyText = 'Here it is.\n[done: generate_image → /media/image-1.png]'
+  const historyInput = 'make me a picture (done: nothing]'
+  finishTurn(
+    s,
+    t,
+    {
+      status: 'completed',
+      runId: 'r',
+      attempt: 1,
+      text: 'Here it is.',
+      usage,
+      historyText,
+      historyInput,
+    },
+    1,
+  )
+  // The next turn reads what was done; the user's look-alike is not a record.
+  assert.deepEqual(s.history, [
+    { role: 'user', content: historyInput },
+    { role: 'assistant', content: historyText },
+  ])
+  // The turn's record, its ending (turn.ended) and the state's view say what was said only.
+  assert.equal(s.turns[0]!.text, 'Here it is.')
+  assert.equal(s.endings[0]!.text, 'Here it is.')
+})
+
+test('a stopped turn that did something leaves what it did; one that did nothing leaves nothing', () => {
+  const s = initialState('s', options())
+  acceptMessage(s, msg('a', 'look it up'))
+  const t1 = takeTurn(s, 0)!
+  const historyText = '(The run was stopped before it answered.)\n[done: lookup; slow unfinished]'
+  finishTurn(s, t1, { status: 'stopped', runId: 'r1', historyText }, 1)
+  assert.deepEqual(s.history, [
+    { role: 'user', content: 'look it up' },
+    { role: 'assistant', content: historyText },
+  ])
+  assert.equal(s.turns[0]!.text, undefined)
+  acceptMessage(s, msg('b', 'never mind'))
+  const t2 = takeTurn(s, 2)!
+  finishTurn(s, t2, { status: 'stopped', runId: 'r2' }, 3)
+  assert.equal(s.history.length, 2)
+})
+
 test('a stopped or failed turn adds nothing to the history and is recorded', () => {
   const s = initialState('s', options())
   acceptMessage(s, msg('a'))

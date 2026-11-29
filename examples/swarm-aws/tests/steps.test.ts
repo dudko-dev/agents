@@ -160,6 +160,11 @@ it('a phase end to end: the run in DynamoDB, its outcome taken; a second run of 
   const v = await viewOf(t)
   assert.equal(v.turns[0]?.status, 'completed')
   assert.equal(v.turns[0]?.text, 'final: written')
+  // The next turn reads what this one did (the runner's record); the answer shown is as said.
+  assert.deepEqual(v.history.at(-1), {
+    role: 'assistant',
+    content: 'final: written\n[done: write_note]',
+  })
   const row = (await latestRunOfTurn(t.paths, 's1', 1))!
   assert.equal(row.snapshot?.status, 'complete')
   assert.match(row.runId, /^run-[0-9a-f]{32}$/)
@@ -249,6 +254,29 @@ it('a stop reaches the running attempt through its heartbeat: the run is cancell
     const row = (await latestRunOfTurn(t.paths, 's1', 1))!
     assert.equal(row.snapshot?.status, 'cancelled')
     assert.equal((await viewOf(t)).turns[0]?.status, 'stopped')
+  } finally {
+    slow.release()
+  }
+})
+
+it('a stop after a tool ran leaves what the turn did in the history', async (tc) => {
+  const t = await session(tc, 'note: sigma')
+  // The executor's call after the write does not come until the test lets it.
+  const slow = gate.hold((req) => stageOf(req) === 'executor' && toolResults(req).length > 0)
+  try {
+    const run = runTurnPhase(depsOf(t), 's1', 1, 0)
+    await slow.arrived
+    assert.equal(writes('sigma'), 1)
+    await t.swarm.stop('s1', { at: 1 })
+    await t.time.advance(Math.floor(TTL / 3) + 100)
+    assert.deepEqual(await run, { status: 'stopped' })
+    assert.deepEqual((await viewOf(t)).history, [
+      { role: 'user', content: 'note: sigma' },
+      {
+        role: 'assistant',
+        content: '(The run was stopped before it answered.)\n[done: write_note]',
+      },
+    ])
   } finally {
     slow.release()
   }

@@ -27,12 +27,15 @@ import { createHash } from 'node:crypto'
 import { Context } from '@temporalio/activity'
 import { ApplicationFailure, type ActivityCancellationDetails } from '@temporalio/common'
 import {
+  actionRecordOf,
   addUsage,
   isAuthError,
   isModelCallRefused,
+  neutralizeActionRecords,
   pickPipelineRoute,
   renderPipelineNodeInput,
   RunLeaseError,
+  withActionRecord,
   type AgentEvent,
   type IAgent,
   type IAgentConfig,
@@ -62,6 +65,7 @@ import {
   type ISubagentCall,
   type ISubagentInput,
   type ITurnEnd,
+  type ITurnHistory,
   type ITurnInput,
   type PipelineNodeOutcome,
   type SubagentOutcome,
@@ -79,6 +83,24 @@ import { TURN_REFUSED } from './session-api.ts'
 // The core's isAuthError: the provider refused the credentials (401 / 403 anywhere down the cause
 // chain), so the next attempt would be refused too.
 export { isAuthError }
+
+// What the session's history keeps of a turn beyond its input and answer (swarm-shared's
+// ITurnHistory): the answer with the runner's record of what the turn did, the input with a
+// look-alike made harmless. Only what differs is carried, so a turn that ran no tool returns what
+// it returned before. The workflow cannot import the core: it is computed here.
+export const turnHistoryOf = (
+  input: string,
+  text: string,
+  record: string | undefined,
+  ended?: 'stopped',
+): ITurnHistory => {
+  const historyText = withActionRecord(text, record, ended)
+  const historyInput = neutralizeActionRecords(input)
+  return {
+    ...(historyText !== text ? { historyText } : {}),
+    ...(historyInput !== input ? { historyInput } : {}),
+  }
+}
 
 // A child's answer, as the parent's item gets it (and as Temporal carries it).
 export const SUBAGENT_TEXT_MAX_CHARS = 32_000
@@ -443,10 +465,12 @@ export const createActivities = (deps: IActivityDeps) => {
       }
       if (stop.signal.aborted) {
         const ran = existing()
+        const record = actionRecordOf(err)
         return {
           status: 'stopped',
           ...(ran ? { runId: ran } : {}),
           ...(last.attempt ? { attempt: last.attempt } : {}),
+          ...(record ? turnHistoryOf(o.input, '', record, 'stopped') : {}),
         }
       }
       if (isModelCallRefused(err) || isAuthError(err)) {
@@ -476,6 +500,7 @@ export const createActivities = (deps: IActivityDeps) => {
       text: result.text,
       usage: result.usage,
       ...(result.compactedHistory ? { compactedHistory: result.compactedHistory } : {}),
+      ...turnHistoryOf(o.input, result.text, result.actionRecord),
     }
   }
 

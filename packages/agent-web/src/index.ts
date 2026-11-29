@@ -526,6 +526,7 @@ export {
   ACTION_RECORD_MAX_CHARS,
   ACTION_RECORD_NOTE,
   actionRecordOf,
+  neutralizeActionRecords,
   withActionRecord,
 } from './memory/action-record.js'
 export type { IndexedDBStoreOptions } from './memory/sessions.js'
