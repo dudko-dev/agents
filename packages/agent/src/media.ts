@@ -27,7 +27,7 @@ import { runContext } from './context.ts'
 import type { IRunState } from './internal.ts'
 import {
   acceptMedia,
-  acceptReference,
+  checkReferenceFileSize,
   checkReferenceTotal,
   cleanMediaText,
   cleanTranscript,
@@ -42,7 +42,6 @@ import {
   MEDIA_MAX_AUDIO_INPUT_BYTES,
   MEDIA_MAX_IMAGE_BYTES,
   MEDIA_MAX_PROMPT_CHARS,
-  MEDIA_MAX_REFERENCE_BYTES,
   MEDIA_MAX_REFERENCE_IMAGES,
   MEDIA_MAX_SPEECH_BYTES,
   MEDIA_MAX_SPEECH_CHARS,
@@ -52,8 +51,11 @@ import {
   mediaLabel,
   mediaSize,
   mediaToken,
+  prepareReferences,
   referencePaths,
   referenceResult,
+  referenceUse,
+  resolveMediaFitTimeout,
   resolveMediaMaxCalls,
   resolveMediaTimeout,
   TRANSCRIBE_AUDIO_TOOL,
@@ -61,8 +63,11 @@ import {
   withTranscripts,
   type IMediaBudget,
   type IMediaUsage,
+  type IPreparedReferences,
+  type IReferenceFit,
   type IReferenceResult,
   type ITranscriptBlock,
+  type MediaFitReference,
   type MediaKind,
 } from './media-shared.ts'
 import {
@@ -91,6 +96,18 @@ export interface IMediaConfig {
   // declares (`supportsFileInputs`, the AI SDK's own capability; unknown counts as no). When it
   // takes none, a call with `images` makes the picture from the text alone and its result says so.
   imageInputs?: boolean
+  // Make a reference picture that is over the bounds (over 4096 px on its longer side, over 8 MiB,
+  // or the pictures of a call over 12 MiB together) small enough to send, instead of refusing it.
+  // Called only for a PNG / JPEG / WebP of the run's directory within the source bounds (50 MiB,
+  // 200 MP - read from its header, so nothing larger is ever decoded); its answer is checked again
+  // by the same guards. The file itself is never changed. This package ships no image codec: the
+  // host brings one, and it must not block the event loop (the hook is awaited, and no time bound
+  // can stop synchronous work) - `sharp` is fine (libvips on the libuv threadpool), a pure-JS
+  // resize belongs in a worker thread: `fitReferenceInWorker(module)`. Default: none - a picture
+  // over the bounds is refused.
+  fitReference?: MediaFitReference
+  // One call of `fitReference`, in ms (its `signal` is aborted then). Default 30_000.
+  fitTimeoutMs?: number
   // Mounts `generate_speech` (text becomes an audio file).
   speechModel?: MediaSpeechModel | IMediaModelSpec
   // Mounts `transcribe_audio` (an audio file of the run's directory becomes text), and lets a run
@@ -235,6 +252,12 @@ export const createMedia = async (config: IAgentConfig): Promise<IMedia | undefi
     ? (media.imageInputs ??
       (await (models.image as { supportsFileInputs?: unknown }).supportsFileInputs) === true)
     : false
+  if (media.fitReference !== undefined && typeof media.fitReference !== 'function') {
+    throw new Error('media.fitReference must be a function (e.g. fitReferenceInWorker(module))')
+  }
+  const fitTimeoutMs = resolveMediaFitTimeout(media.fitTimeoutMs)
+  // Pictures are made to fit only when they are sent at all.
+  const fitter = takesImages ? media.fitReference : undefined
   const voice = media.voice === undefined ? undefined : mediaToken(media.voice)
   if (media.voice !== undefined && !voice) {
     throw new Error('media.voice must be a plain voice id')
@@ -345,15 +368,7 @@ export const createMedia = async (config: IAgentConfig): Promise<IMedia | undefi
       ...saved,
       model: modelIdOf(model),
       // Paths and a count: never the pictures.
-      ...(references
-        ? {
-            references: {
-              used: references.used,
-              count: references.count,
-              paths: [...references.paths],
-            },
-          }
-        : {}),
+      ...(references ? { references: referenceUse(references) } : {}),
       ...(runContext.getStore()?.currentStep ? { step: runContext.getStore()?.currentStep } : {}),
     })
     return references ? { ...saved, references } : saved
@@ -384,10 +399,12 @@ export const createMedia = async (config: IAgentConfig): Promise<IMedia | undefi
 
   // The reference pictures of one call, read from the run's directory and checked before the
   // call is paid for: first every file by its size (each, and all of them together) before a
-  // byte of any is read, then each by its bytes.
+  // byte of any is read, then each by its bytes - and, with `media.fitReference`, one over the
+  // bounds made to fit (`prepareReferences`).
   const readReferences = async (
     paths: string[],
-  ): Promise<{ paths: string[]; bytes: Uint8Array[] }> => {
+    signal: AbortSignal | undefined,
+  ): Promise<IPreparedReferences> => {
     const files: string[] = []
     let declared = 0
     for (const asked of paths) {
@@ -406,27 +423,27 @@ export const createMedia = async (config: IAgentConfig): Promise<IMedia | undefi
       if (!info.isFile()) {
         throw new MediaError(`${what} is not a file`)
       }
-      if (info.size > MEDIA_MAX_REFERENCE_BYTES) {
-        throw new MediaError(
-          `${what} is ${info.size} bytes; a reference picture is at most ${MEDIA_MAX_REFERENCE_BYTES}`,
-        )
-      }
+      checkReferenceFileSize(info.size, what, Boolean(fitter))
+      // Together, by their sizes - unless the host makes them fit (then judged on what is sent).
       declared += info.size
-      checkReferenceTotal(declared)
+      if (!fitter) {
+        checkReferenceTotal(declared)
+      }
       files.push(file)
     }
-    // Then what they are, by their bytes (and what was read, held to the total again).
-    const out = { paths: [] as string[], bytes: [] as Uint8Array[] }
-    let total = 0
-    for (const file of files) {
-      const bytes = new Uint8Array(await readFile(file))
-      acceptReference(bytes, `${GENERATE_IMAGE_TOOL}: the picture "${path.basename(file)}"`)
-      total += bytes.length
-      checkReferenceTotal(total)
-      out.paths.push(file)
-      out.bytes.push(bytes)
-    }
-    return out
+    // Then what they are, by their bytes, one at a time (and what was read, held to the total
+    // again).
+    const fit: IReferenceFit | undefined = fitter
+      ? { fit: fitter, timeoutMs: fitTimeoutMs, ...(signal ? { signal } : {}) }
+      : undefined
+    return prepareReferences(
+      files.map((file) => ({
+        path: file,
+        what: `${GENERATE_IMAGE_TOOL}: the picture "${path.basename(file)}"`,
+        read: async () => new Uint8Array(await readFile(file)),
+      })),
+      fit,
+    )
   }
 
   const transcribeBytes = async (
@@ -457,6 +474,7 @@ export const createMedia = async (config: IAgentConfig): Promise<IMedia | undefi
         "in the run's media folder",
         "of this run's directory (by the path a tool returned)",
         takesImages,
+        Boolean(fitter),
       ),
       inputSchema: z.object({
         prompt: z.string().min(1).max(MEDIA_MAX_PROMPT_CHARS).describe('What the image shows'),
@@ -492,11 +510,12 @@ export const createMedia = async (config: IAgentConfig): Promise<IMedia | undefi
           throw new MediaError(`${GENERATE_IMAGE_TOOL}: aspectRatio must look like "16:9"`)
         }
         const asked = referencePaths(images)
-        // Read and checked before the call is paid for; not read at all for a model that takes
-        // none (the result says they were not sent).
-        const refs = takesImages && asked.length ? await readReferences(asked) : undefined
+        // Read and checked (and made to fit) before the call is paid for; not read at all for a
+        // model that takes none (the result says they were not sent).
+        const refs =
+          takesImages && asked.length ? await readReferences(asked, abortSignal) : undefined
         const references = asked.length
-          ? referenceResult(refs ? refs.paths : asked, Boolean(refs))
+          ? referenceResult(refs ? refs.paths : asked, Boolean(refs), refs?.fitted)
           : undefined
         const result = await call(
           GENERATE_IMAGE_TOOL,

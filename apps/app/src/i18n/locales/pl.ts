@@ -565,6 +565,7 @@ const pl: Catalog = {
   'awr.queuedWaiting': 'czeka na następny krok asystenta',
   'awr.queuedForSessionTab': 'czeka, aż druga karta skończy',
   'awr.queuedForSessionRun': 'czeka, aż skończy się druga odpowiedź',
+  'awr.queuedForOtherTab': 'czeka, aż druga karta ją odbierze',
   'awr.noteRound': 'napisano między wywołaniami narzędzi',
   'awr.noteStep': 'napisano po tym kroku',
   'awr.noteFinal': 'napisano przed odpowiedzią',

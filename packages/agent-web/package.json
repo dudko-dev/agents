@@ -5,7 +5,9 @@
   "type": "module",
   "sideEffects": [
     "./dist/sandbox-worker.js",
-    "./dist/sandbox-worker.cjs"
+    "./dist/sandbox-worker.cjs",
+    "./dist/fit-reference-worker.js",
+    "./dist/fit-reference-worker.cjs"
   ],
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
@@ -61,6 +63,16 @@
       "require": {
         "types": "./dist/sandbox-worker.d.cts",
         "default": "./dist/sandbox-worker.cjs"
+      }
+    },
+    "./fit-reference-worker": {
+      "import": {
+        "types": "./dist/fit-reference-worker.d.ts",
+        "default": "./dist/fit-reference-worker.js"
+      },
+      "require": {
+        "types": "./dist/fit-reference-worker.d.cts",
+        "default": "./dist/fit-reference-worker.cjs"
       }
     },
     "./pipeline-engine": {

@@ -23,7 +23,7 @@ import {
 } from '../dist/index.js'
 import * as core from '../dist/index.js'
 // Internal (not exported): what every hook that follows other tabs uses. No imports of its own.
-import { followOtherTabs } from '../src/util.ts'
+import { followOtherTabs, remoteAnswerOf } from '../src/util.ts'
 
 // Several tabs, the React side: the reducer folds another tab's run (relayed by the core's
 // watchSession) into the same state as a run of this tab's, the chat history store announces a
@@ -903,4 +903,169 @@ test('tabs: a sent goal shows at once, before its run has the session - then the
   assert.match(failed.messages[1].content, /busy/)
   // Another tab's run.start leaves this tab's sent turn alone.
   assert.equal(fold([run[0]], true, sent).submitted?.userId, sent.submitted?.userId)
+})
+
+// ── a message written to another tab's run: one owner ───────────────────────────────────────
+// `sendRemote` shows the text as waiting for the other tab until that tab answers - the core's
+// `send` has no time limit, because a tab the browser froze takes the message when it wakes. Its
+// run's own entry then takes the waiting one's place (once, not twice); only a refusal, or that
+// run's end without it, offers the text again.
+
+const act = (s: AgentUiState, action: AgentAction) => agentStateReducer(s, action)
+const sentTo = (id: string, text: string): AgentAction => ({ type: 'remote-send', id, text })
+const answered = (id: string, text: string, answer: 'taken' | 'refused' | 'unknown'): AgentAction =>
+  ({ type: 'remote-answer', id, text, answer }) as AgentAction
+const relayedQueued = (id: string, text: string, origin?: 'another-tab'): AgentEvent =>
+  ({ type: 'message.queued', id, text, ...(origin ? { origin } : {}) }) as AgentEvent
+const view = (s: AgentUiState) =>
+  s.queued.map((q) => [q.text, q.sentTo ?? q.origin ?? q.session ?? 'here'])
+
+test('tabs: a text sent to another tab’s run waits for that tab - then that run’s entry takes its place, once', () => {
+  const following = fold(run, true)
+  const waiting = act(following, sentTo('to-other-tab-1', 'Can you?'))
+  assert.deepEqual(view(waiting), [['Can you?', 'another-tab']])
+  assert.equal(waiting.queued[0].sentTo, 'another-tab')
+  assert.deepEqual(waiting.undelivered, [], 'not offered: no answer is not a refusal')
+  // That run took it: its own entry, marked from another tab, in the same place - one entry.
+  const taken = fold([relayedQueued('msg-1', 'Can you?', 'another-tab')], true, waiting)
+  assert.deepEqual(
+    taken.queued.map((q) => [q.id, q.text, q.origin, q.sentTo]),
+    [['msg-1', 'Can you?', 'another-tab', undefined]],
+  )
+  // ...and its answer, which comes after (the relay posts the event first), changes nothing.
+  const after = act(taken, answered('to-other-tab-1', 'Can you?', 'taken'))
+  assert.deepEqual(after.queued, taken.queued)
+  assert.deepEqual(after.undelivered, [])
+  // Delivered there: the entry becomes the note, as for any message.
+  const delivered = fold(
+    [
+      {
+        type: 'message.delivered',
+        id: 'msg-1',
+        text: 'Can you?',
+        at: 'step',
+        origin: 'another-tab',
+      } as AgentEvent,
+    ],
+    true,
+    after,
+  )
+  assert.deepEqual(delivered.queued, [])
+  assert.deepEqual(
+    delivered.notes.map((n) => n.text),
+    ['Can you?'],
+  )
+  // The answer before the event (no event seen yet - a replay still on its way): the entry goes,
+  // and the run's entry, when it comes, is the only one.
+  const early = act(waiting, answered('to-other-tab-1', 'Can you?', 'taken'))
+  assert.deepEqual(early.queued, [])
+  const late = fold([relayedQueued('msg-1', 'Can you?', 'another-tab')], true, early)
+  assert.deepEqual(view(late), [['Can you?', 'another-tab']])
+})
+
+test('tabs: what takes a waiting text’s place - that run’s entry for it, the oldest of the same words first', () => {
+  const waiting = [
+    sentTo('to-other-tab-1', 'yes'),
+    sentTo('to-other-tab-2', 'yes'),
+    sentTo('to-other-tab-3', 'x'.repeat(9000)),
+  ].reduce(act, fold(run, true))
+  // Not this tab's message: the run's own (no origin), or one that is not relayed (this tab's run).
+  const own = fold([relayedQueued('msg-1', 'yes')], true, waiting)
+  assert.deepEqual(
+    own.queued.filter((q) => q.sentTo).map((q) => q.id),
+    ['to-other-tab-1', 'to-other-tab-2', 'to-other-tab-3'],
+  )
+  const local = fold([relayedQueued('msg-1', 'yes', 'another-tab')], false, waiting)
+  assert.equal(local.queued.filter((q) => q.sentTo).length, 3)
+  // The oldest of two with the same words, in its place.
+  const first = fold([relayedQueued('msg-1', 'yes', 'another-tab')], true, waiting)
+  assert.deepEqual(
+    first.queued.map((q) => q.id),
+    ['msg-1', 'to-other-tab-2', 'to-other-tab-3'],
+  )
+  // The relay's clipped copy of a long text (RELAY_MAX_STRING, then '…') is that text's entry.
+  const clipped = `${'x'.repeat(7999)}…`
+  const long = fold([relayedQueued('msg-2', clipped, 'another-tab')], true, first)
+  assert.deepEqual(
+    long.queued.map((q) => q.id),
+    ['msg-1', 'to-other-tab-2', 'msg-2'],
+  )
+  // Other words are not it.
+  const other = fold([relayedQueued('msg-3', 'no', 'another-tab')], true, waiting)
+  assert.equal(other.queued.filter((q) => q.sentTo).length, 3)
+  assert.equal(other.queued.length, 4)
+})
+
+test('tabs: a text sent to another tab’s run comes back only when that tab refused it (or its run ended without it)', () => {
+  const following = fold(
+    [...run, relayedQueued('msg-1', 'from C', 'another-tab')] as AgentEvent[],
+    true,
+  )
+  const waiting = act(following, sentTo('to-other-tab-1', 'mine'))
+  const refused = act(waiting, answered('to-other-tab-1', 'mine', 'refused'))
+  assert.deepEqual(refused.undelivered, ['mine'])
+  assert.deepEqual(view(refused), [['from C', 'another-tab']], 'that run’s queue is not touched')
+  // Nothing more than what was refused, appended to what was already there.
+  const twice = act(
+    act(refused, sentTo('to-other-tab-2', 'again')),
+    answered('to-other-tab-2', 'again', 'refused'),
+  )
+  assert.deepEqual(twice.undelivered, ['mine', 'again'])
+  // The watch that sent it closed (another conversation in view): nothing is offered.
+  const unknown = act(waiting, answered('to-other-tab-1', 'mine', 'unknown'))
+  assert.deepEqual(unknown.undelivered, [])
+  assert.equal(
+    unknown.queued.some((q) => q.sentTo),
+    false,
+  )
+  // An answer for an entry that is gone (a conversation switched meanwhile) adds no entry.
+  const switched = act(waiting, { type: 'load', messages: [] } as AgentAction)
+  assert.deepEqual(act(switched, answered('to-other-tab-1', 'mine', 'unknown')).queued, [])
+})
+
+test('tabs: a text waiting for another tab outlives what is not that tab’s answer - a replay’s run.start, this tab’s run ending', () => {
+  const waiting = act(fold(run, true), sentTo('to-other-tab-1', 'hold on'))
+  // A replay (a late join, a resync) opens with the run's start again.
+  const replayed = fold([run[0]], true, waiting)
+  assert.deepEqual(view(replayed), [['hold on', 'another-tab']])
+  // Another run's start, followed here.
+  const next = fold([{ ...run[0], runId: 'r2' } as AgentEvent], true, waiting)
+  assert.deepEqual(view(next), [['hold on', 'another-tab']])
+  // A run of this tab's ended (its leftovers, or none): this tab's queue goes, not that.
+  const ended = act(waiting, { type: 'undelivered', texts: [] } as AgentAction)
+  assert.deepEqual(view(ended), [['hold on', 'another-tab']])
+  const stopped = act(waiting, { type: 'undelivered', texts: ['leftover'] } as AgentAction)
+  assert.deepEqual(view(stopped), [['hold on', 'another-tab']])
+  assert.deepEqual(stopped.undelivered, ['leftover'])
+})
+
+test('tabs: the composer says a text waits for the other tab to pick it up - not "Not delivered", not the next step', () => {
+  const waiting = act(fold(run, true), sentTo('to-other-tab-1', 'Can you?'))
+  const html = chat({ ...waiting, remote: { running: true, runId: 'r1' } })
+  assert.match(html, /class="awr-queued__text" title="Can you\?">Can you\?</)
+  assert.match(html, /class="awr-queued__state">waiting for the other tab to pick it up</)
+  assert.doesNotMatch(html, /Not delivered|Send now/)
+  assert.doesNotMatch(html, /waiting for the agent’s next step/)
+  assert.doesNotMatch(html, /from another tab/, 'this tab wrote it')
+  // Relabelled through `labels`.
+  assert.match(
+    chat(
+      { ...waiting, remote: { running: true, runId: 'r1' } },
+      { labels: { queuedForOtherTab: 'ждёт другую вкладку' } },
+    ),
+    /class="awr-queued__state">ждёт другую вкладку</,
+  )
+  // Refused: offered back, with Send now / Discard.
+  const refused = act(waiting, answered('to-other-tab-1', 'Can you?', 'refused'))
+  const back = chat({ ...refused, remote: { running: true, runId: 'r1' } })
+  assert.match(back, /Not delivered \(1 message\)/)
+  assert.match(back, /Send now/)
+  assert.doesNotMatch(back, /pick it up/)
+})
+
+test('tabs: what sendRemote makes of the answer - false after the watch closed offers nothing (that tab may still take it)', () => {
+  assert.equal(remoteAnswerOf(true, true), 'taken')
+  assert.equal(remoteAnswerOf(true, false), 'taken')
+  assert.equal(remoteAnswerOf(false, true), 'refused')
+  assert.equal(remoteAnswerOf(false, false), 'unknown')
 })

@@ -341,6 +341,28 @@ marked `origin: 'another-tab'`, and every tool call it leads to still passes the
   for the same reason - code that cleans up after itself must never reach into another tab's run by
   accident; reaching it is `stopRemote()` / `sendRemote()`, chosen by the UI that shows the run.
 
+**Why a message from another tab has no time limit.** `watchSession().send` used to give up after
+3 s without an answer and resolve `false`, and the React hook showed the text as "Not delivered"
+with **Send now**. A timeout is not a refusal. A phone freezes every tab out of sight (iOS does it
+within seconds); the message sits in the frozen tab's channel, and when that tab wakes its run takes
+it - delivers it, or runs it as the follow-up of what it left undelivered. Meanwhile **Send now** had
+started a run of the same text in the other tab, which waited for the session and then ran it
+again: one message, two owners, two answers (seen on an iPhone, 2026-11-29). So the answer is the
+running tab's, and only its: its acknowledgement, or the end of that run without one. The end is
+reliable because one tab's messages keep their order on a `BroadcastChannel` and the relay
+answers a message when it handles it, before it posts the run's end - an end with no answer before
+it means that run never took it. A tab that dies says nothing, so the third answer is the lock
+manager's: nobody holds the session any more (with the same grace as `gone`). A frozen tab keeps
+its lock - freezing pauses a page, it does not release what it holds - so it is never taken for
+gone, however long it sleeps, and the message waits as long as it does. The cost is a message that
+waits for minutes while its tab sleeps, shown as waiting for that tab, which is the truth. Two
+things keep a bound: `stop` (idempotent - a late stop stops the run it was meant for, and a second
+stop does nothing more), and `close()` (the watch stops knowing; it answers `false` without
+claiming the run refused - the React hook offers nothing then). And because the channel is open to
+every page of the origin, the answer and the end count only under the tab id the run was announced
+under; a page that copies that id is believed - a `BroadcastChannel` carries no sender identity -
+and could equally have sent the text itself ([security](./security.md#several-tabs-what-crosses-and-who-can-post)).
+
 **Why consent stays in the running tab.** The gate's state (its timeout, "always allow", the rules)
 is the running tab's, and the person in front of it is the one the agent acts for; an approval that
 crossed would make every same-origin page a way to grant the agent's writes. The relay shows that a
@@ -741,11 +763,28 @@ would cost tokens and could not be checked. Decisions, each with its reason:
   provider package's table also lags its provider (`@ai-sdk/google` 4.0.128 knows
   `gemini-3.1-flash-image-preview`, not the released `gemini-3.1-flash-image`), which is why the
   host can say it.
-- *Refuse over the pixel bound, do not downscale.* The Node sibling has no canvas, and a pure
-  header read (`imageDimensions`: PNG IHDR, the JPEG frame header, WebP's three kinds, GIF) is
-  the same code in both; resizing is the host's (the React composer already sends attachments at
-  1568 px). The bound (4096 px) lets a 12 MP phone photo through and stops a panorama or a
-  decompression bomb from being uploaded on the person's quota.
+- *Over the pixel bound: refused, or made smaller by the host when it is SENT.* The bounds are
+  checked by a pure header read (`imageDimensions`: PNG IHDR, the JPEG frame header, WebP's three
+  kinds, GIF), the same code in both cores, and nothing in the cores decodes a picture. The bound
+  (4096 px) lets a 12 MP phone photo through and stops a panorama from going out on the person's
+  quota. A photo kept as the original (a phone's 8000 px, 10 MB) was then unusable as a
+  reference, and the owner's call (2026-11-29) was to cut it down **when it is sent, optionally,
+  if it does not fit**: `media.fitReference`, a hook the core awaits for such a picture only,
+  whose answer goes through the same guards again. Why at send and not at upload: the file in
+  the workspace stays the person's original - the photo they download again, the picture
+  another tool reads, a provider with larger bounds later - and nothing is lost by storing it;
+  only the request is smaller, and only when it must be. Making it smaller at upload would throw
+  away detail for every later use to suit one, and would need every way a file enters the
+  workspace (an upload, an attachment, a tool's output, a restore) to do it. Why a hook, not
+  built in: the Node core has no canvas and must not take an image codec as a dependency (the
+  host brings `sharp`, or a worker), and the browser's codecs are best run in a worker the
+  host's bundler builds - so the browser core ships the implementation (`fitReferenceImage`)
+  and the worker entry, and the host wires them. Why the original has bounds of its own (50 MiB,
+  200 MP, read from the header): the hook DECODES, and a decompression bomb must never reach a
+  decoder. Why largest first over the total: it gives back the most, so the fewest pictures are
+  re-encoded. Why a time bound and a signal: a hook that never answers must not hold the run,
+  and a worker is terminated at the bound - which a synchronous hook on the calling thread
+  would not allow, hence the worker.
 - *Raster only, by the bytes*: PNG, JPEG, WebP - what Gemini and OpenAI's edits both take. GIF
   is left out (neither takes it) and SVG is markup, never a picture: a host that wants a drawing
   as a reference rasterises it itself, as an image of its own.

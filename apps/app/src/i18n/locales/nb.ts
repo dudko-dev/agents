@@ -539,6 +539,7 @@ const nb: Catalog = {
   'awr.queuedWaiting': 'venter på assistentens neste trinn',
   'awr.queuedForSessionTab': 'venter på at den andre fanen skal bli ferdig',
   'awr.queuedForSessionRun': 'venter på at det andre svaret skal bli ferdig',
+  'awr.queuedForOtherTab': 'venter på at den andre fanen skal ta imot den',
   'awr.noteRound': 'du skrev, mellom verktøykall',
   'awr.noteStep': 'du skrev, etter dette trinnet',
   'awr.noteFinal': 'du skrev, før svaret',

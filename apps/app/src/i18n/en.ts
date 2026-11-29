@@ -570,6 +570,7 @@ export const en = {
   'awr.queuedWaiting': 'waiting for the assistant’s next step',
   'awr.queuedForSessionTab': 'waiting for the other tab to finish',
   'awr.queuedForSessionRun': 'waiting for the other answer to finish',
+  'awr.queuedForOtherTab': 'waiting for the other tab to pick it up',
   'awr.noteRound': 'you said, between tool calls',
   'awr.noteStep': 'you said, after this step',
   'awr.noteFinal': 'you said, before the answer',

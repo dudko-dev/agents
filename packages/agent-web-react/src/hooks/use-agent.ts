@@ -38,7 +38,7 @@ import {
   pendingApprovalsOf,
 } from '../state.js'
 import type { AgentUiState, ApprovalView, ChatAttachment, ChatMessage } from '../types.js'
-import { errMessage, followOtherTabs } from '../util.js'
+import { errMessage, followOtherTabs, remoteAnswerOf } from '../util.js'
 
 export interface UseAgentOptions {
   /**
@@ -133,8 +133,10 @@ export interface UseAgentReturn extends AgentUiState {
   /**
    * Say something to the conversation's run in another tab (`remote`): it reaches that run's
    * model at its next boundary, marked as from another tab. `false` when no such run is followed
-   * or the text is empty. A message that tab refuses (or never answers) comes back in
-   * `undelivered`.
+   * or the text is empty. Until that tab answers, the text is in `queued` marked
+   * `sentTo: 'another-tab'` (shown "waiting for the other tab to pick it up") - with no time
+   * limit: a tab the browser froze answers when it wakes. Taken, that run's own entry takes its
+   * place; refused, or that run ended without it, it comes back in `undelivered`.
    */
   sendRemote: (text: string) => boolean
   /**
@@ -552,20 +554,23 @@ export const useAgent = (
   runRef.current = run
 
   const send = useCallback((text: string): boolean => controlRef.current?.send(text) ?? false, [])
+  // Ids of what this tab sent to another tab's run, while it waits for that tab's answer.
+  const remoteSendsRef = useRef(0)
   const sendRemote = useCallback((text: string): boolean => {
     const watch = watchRef.current
     const clean = typeof text === 'string' ? text.trim() : ''
     if (!watch?.state.running || !clean) return false
-    // Taken there, it comes back as `message.queued` (marked from another tab). Refused, or no
-    // answer: the text comes back here, to be sent again or dropped.
+    // Shown as waiting for that tab until it answers - however long: a tab the browser froze in
+    // the background answers when it wakes. Taken there, that run's own `message.queued` (marked
+    // from another tab) takes the entry's place. Refused, or that run ended without it: the text
+    // comes back here, to be sent again or dropped - and only then, so a message never has two
+    // runs. The watch closed (another conversation in view, or the view gone): nothing to offer
+    // here, and that tab may still take it.
+    const id = `to-other-tab-${(remoteSendsRef.current += 1)}`
+    dispatch({ type: 'remote-send', id, text: clean })
     void watch.send(clean).then((ok) => {
-      if (!ok) {
-        dispatch({
-          type: 'undelivered',
-          texts: [...stateRef.current.undelivered, clean],
-          keepQueued: true,
-        })
-      }
+      const answer = remoteAnswerOf(ok, watchRef.current === watch)
+      dispatch({ type: 'remote-answer', id, text: clean, answer })
     })
     return true
   }, [])

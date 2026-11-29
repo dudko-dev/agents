@@ -532,6 +532,7 @@ const ht: Catalog = {
   'awr.queuedWaiting': 'ap tann pwochen etap asistan an',
   'awr.queuedForSessionTab': 'ap tann lòt onglè a fini',
   'awr.queuedForSessionRun': 'ap tann lòt repons lan fini',
+  'awr.queuedForOtherTab': 'ap tann lòt onglè a pran l',
   'awr.noteRound': 'ou te di sa, ant de apèl zouti',
   'awr.noteStep': 'ou te di sa, apre etap sa a',
   'awr.noteFinal': 'ou te di sa, anvan repons lan',

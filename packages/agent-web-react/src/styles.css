@@ -1596,8 +1596,12 @@
 }
 .awr-queued__item {
   display: flex;
+  /* A narrow screen: what it waits for goes under the text, never over it (at 320 px the text was
+     squeezed to a letter, and a marked entry ran out of its own box). */
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  column-gap: 8px;
+  row-gap: 2px;
   padding: 5px 10px;
   border: 1px dashed var(--awr-border);
   border-radius: 8px;
@@ -1615,14 +1619,15 @@
   color: var(--awr-warn);
 }
 .awr-queued__text {
-  flex: 1;
+  flex: 1 1 4em;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .awr-queued__state {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
   color: var(--awr-muted);
 }
 .awr-queued__origin,

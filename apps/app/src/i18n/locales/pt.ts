@@ -563,6 +563,7 @@ const pt: Catalog = {
   'awr.queuedWaiting': 'à espera do próximo passo do assistente',
   'awr.queuedForSessionTab': 'à espera de que o outro separador termine',
   'awr.queuedForSessionRun': 'à espera de que termine a outra resposta',
+  'awr.queuedForOtherTab': 'à espera de que o outro separador a receba',
   'awr.noteRound': 'disse, entre chamadas de ferramentas',
   'awr.noteStep': 'disse, depois deste passo',
   'awr.noteFinal': 'disse, antes da resposta',

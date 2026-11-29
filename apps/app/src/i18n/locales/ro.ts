@@ -557,6 +557,7 @@ const ro: Catalog = {
   'awr.queuedWaiting': 'așteaptă următorul pas al asistentului',
   'awr.queuedForSessionTab': 'așteaptă ca cealaltă filă să termine',
   'awr.queuedForSessionRun': 'așteaptă să se termine celălalt răspuns',
+  'awr.queuedForOtherTab': 'așteaptă ca cealaltă filă să îl preia',
   'awr.noteRound': 'ați spus între apelurile de instrumente',
   'awr.noteStep': 'ați spus după acest pas',
   'awr.noteFinal': 'ați spus înainte de răspuns',

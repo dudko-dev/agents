@@ -561,6 +561,7 @@ const ptBR: Catalog = {
   'awr.queuedWaiting': 'aguardando a próxima etapa do assistente',
   'awr.queuedForSessionTab': 'aguardando a outra aba terminar',
   'awr.queuedForSessionRun': 'aguardando a outra resposta terminar',
+  'awr.queuedForOtherTab': 'aguardando a outra aba receber',
   'awr.noteRound': 'você disse, entre chamadas de ferramentas',
   'awr.noteStep': 'você disse, depois desta etapa',
   'awr.noteFinal': 'você disse, antes da resposta',
