@@ -55,7 +55,7 @@ export const virtualTime = (t: TestContext, stepMs: number): IVirtualTime => {
   const inflight = new Set<Promise<unknown>>()
   let hook: (() => Promise<void>) | undefined
   const settle = async (): Promise<void> => {
-    for (let quiet = 0; quiet < 3; ) {
+    for (let quiet = 0; quiet < 3;) {
       if (inflight.size) {
         await Promise.allSettled([...inflight])
         quiet = 0
