@@ -1,3 +1,13 @@
+# 0.0.40 / 2026-11-29
+
+### :tada: Enhancements
+- Read aloud in each answer's own language: `languageOfText` / `scriptOfText` / `scriptOfLanguage` (the script of the letters decides, the person's languages pick within it), and Listen right under the answer's text (#141)
+- Tool cards: `renderToolCard` shows a tool call as a card in the answer, outside the folded activity; `MemoryCard` for a saved, changed or forgotten fact with Undo - labels `memorySaved`, `memoryUpdated`, `memoryForgotten`, `memoryUndo`, `memoryUndone` (#140)
+- A message written while another tab runs the chat waits in the queue as "waiting for the other tab to pick it up" (label `queuedForOtherTab`), and the other run's own entry takes its place - shown once. "Not delivered" / Send now only when that tab refused it (#146; the full fix needs `@dudko.dev/agent-web` 0.0.51)
+
+### :bug: Bug Fixes
+- A queued message wraps: at 320 px it was squeezed to one letter (#146)
+
 # 0.0.39 / 2026-11-29
 
 ### :tada: Enhancements

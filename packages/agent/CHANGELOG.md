@@ -1,3 +1,9 @@
+# 0.0.58 / 2026-11-29
+
+### :tada: Enhancements
+- What a turn did: the runner keeps its own record of a run's tool calls, `result.actionRecord` (`[done: generate_image → /srv/media/image-….png (reference /srv/media/me.jpg used); lookup ×2]`), built from the run's events - each tool by name, `×n`, `failed` / `denied` / `unfinished`, media paths and whether generate_image's references were used, a helper's role, whether a question was answered (never the words); cleaned and capped at 300 characters. Store it with the answer: `withActionRecord(result.text, result.actionRecord)`, and the user's message as `neutralizeActionRecords(input)` (only the runner writes a record). A run that throws (a stop, a failure) carries it on the error, `actionRecordOf(err)`. `renderHistory` keeps it through the clip and adds `ACTION_RECORD_NOTE` to the user prompt while one is shown; compaction keeps the records of the turns it folds. The REPL keeps it, a cancelled turn too when a tool ran. New exports: `withActionRecord`, `actionRecordOf`, `neutralizeActionRecords`, `ACTION_RECORD_NOTE`, `ACTION_RECORD_MAX_CHARS` (#144, #147)
+- An oversized reference picture for `generate_image` can be made smaller instead of refused: `media.fitReference(picture, bounds, { signal })` (bounded by `media.fitTimeoutMs`, 30 s), asked only for a picture over 4096 px or 8 MiB and within the source bounds (50 MiB, 200 MP by the header); its answer goes through the same guards again. Over the 12 MiB total each picture gets an equal share, then the largest first. `fitReferenceInWorker(module)` runs the host's fitter in a `worker_threads` Worker (bytes transferred, terminated on answer or stop) (#145)
+
 # 0.0.57 / 2026-11-29
 
 ### :tada: Enhancements
