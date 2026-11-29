@@ -288,7 +288,10 @@ its own.
   `parseQuickId` (`model:<provider>|<id>`). The choice is `settings.chatModel` (`{ provider, id }`
   since version 4) and `settings.autoAcross`, global to chats. The sections and the arrow keys
   are the React package's (`ComposerModelOption.section`); `ui/ChatScreen.tsx` names the roles'
-  providers in the Auto rows (`rolesLine`). The chat provider (`roles.chat`, what plain Auto picks
+  providers in the Auto rows (`rolesLine`), and gives the chip a `shortLabel` (the model without
+  its provider; Auto across providers has none) that the React package shows only when the full
+  label would be cut. Under 360 px the header drops the conversation's total (`app.css`), so the
+  app's name stays whole (`e2e/quick-model.spec.ts`, 430 to 320 px). The chat provider (`roles.chat`, what plain Auto picks
   from) is switched in Settings → Providers, no longer in the menu.
 - `src/state/` — `vault` (the core's `IndexedDBVault` + `VaultCredentialStore`, from its
   `./secrets` entry: connected providers by their refs, nothing decrypted; a credential is
