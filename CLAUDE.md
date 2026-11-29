@@ -50,8 +50,9 @@ private apps and private examples (with their shared package):
   no warranty or liability, your keys and providers, the model's output, data on the device, and
   the two converters the app uses (`@dudko.dev/pdf-to-md-core`, `@dudko.dev/vectorize-core`: PolyForm
   Noncommercial 1.0.0 + Free Trial, NOT MIT - parts of the app (and the demo's PDFs) under their
-  own terms, used here by an exception from their author that is this project's alone and does not
-  pass to copies or forks, not resold; the three published packages must never depend on them; a new dependency
+  own terms, used by an exception from their author ONLY at https://agent.dudko.dev/app/ and
+  /demo/ (the addresses, not the project: it does not pass to copies or forks served elsewhere),
+  not resold; the three published packages must never depend on them; a new dependency
   under a non-MIT licence goes on that page too);
   `TERMS_UPDATED` in `src/data/site.ts` is its date (change it with the text). `DONATE` there is
   the list of donation links (the same as `.github/FUNDING.yml` and the packages' `funding`): the
