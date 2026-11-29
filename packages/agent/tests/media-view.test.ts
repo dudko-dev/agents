@@ -606,6 +606,40 @@ test('loop: a step holds at most four pictures for its model - a fifth made in t
   )
 })
 
+test('loop: five calls of one round made smaller at once - still four shown: the cap is held again when the pictures are ready', async () => {
+  const five: IScriptedReply = {
+    toolCalls: [0, 1, 2, 3, 4].map((i) => ({
+      name: 'generate_image',
+      args: { prompt: `sea ${i}` },
+    })),
+  }
+  const big = [0, 1, 2, 3, 4].map((i) => pngOf(3000 + i, 2000, 4000 + i))
+  // Every call waits in the hook until all five are there: they pass the first check together.
+  let arrived = 0
+  let all: () => void = () => {}
+  const together = new Promise<void>((resolve) => (all = resolve))
+  const fitReference: MediaFitReference = async () => {
+    arrived += 1
+    if (arrived === 5) all()
+    await together
+    return { bytes: jpegOf(1500, 1000, 2500 + arrived) }
+  }
+  await withStack(
+    [five],
+    async ({ llm, open }) => {
+      const agent = await open({ media: { fitReference } })
+      const result = await agent.run({ input: 'draw five seas' })
+      assert.equal(arrived, 5)
+      assert.equal(picturesIn(executorRounds(llm)[1]).flat().length, 4)
+      const notes = result.trace[0].toolCalls.map(
+        (c) => (c.output as { pictureNote?: string }).pictureNote,
+      )
+      assert.equal(notes.filter(Boolean).length, 1)
+    },
+    big,
+  )
+})
+
 // ── the call journal: a resume replays what had a picture in it ────────────────────────────────────
 
 test('journal: the picture is never on record, and a resume replays the round that saw it - no divergence, no second image', async () => {
