@@ -206,6 +206,7 @@ export const ES_LABELS: AgentLabels = {
     heldBy === 'this-tab'
       ? 'esperando a que termine la otra ejecución'
       : 'esperando a que termine la otra pestaña',
+  queuedForOtherTab: 'esperando a que la otra pestaña lo reciba',
   noteAt: {
     round: 'su mensaje, entre llamadas a herramientas',
     step: 'su mensaje, después de este paso',
@@ -701,6 +702,7 @@ export const DE_LABELS: AgentLabels = {
     heldBy === 'this-tab'
       ? 'wartet, bis der andere Lauf fertig ist'
       : 'wartet, bis der andere Tab fertig ist',
+  queuedForOtherTab: 'wartet, bis der andere Tab sie annimmt',
   noteAt: {
     round: 'Ihre Nachricht, zwischen Tool-Aufrufen',
     step: 'Ihre Nachricht, nach diesem Schritt',
