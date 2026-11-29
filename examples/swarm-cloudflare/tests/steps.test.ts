@@ -170,6 +170,11 @@ test('a phase end to end: the run on the object, its outcome taken; a second run
   assert.ok(v.ok)
   assert.equal(v.value.turns[0]?.status, 'completed')
   assert.equal(v.value.turns[0]?.text, 'final: written')
+  // The next turn reads what this one did (the runner's record); the answer shown is as said.
+  assert.deepEqual(v.value.history.at(-1), {
+    role: 'assistant',
+    content: 'final: written\n[done: write_note]',
+  })
   const row = latestRunOfTurn(sqlOf(t), 's1', 1)!
   assert.equal(row.snapshot?.status, 'complete')
   assert.match(row.runId, /^run-[0-9a-f]{32}$/)
@@ -272,6 +277,35 @@ test('a stop reaches the running step through its heartbeat: the run is cancelle
     assert.equal(row.snapshot?.status, 'cancelled')
     const v = t.host.view()
     assert.ok(v.ok && v.value.turns[0]?.status === 'stopped')
+  } finally {
+    slow.release()
+  }
+})
+
+test('a stop after a tool ran leaves what the turn did in the history', async (tc) => {
+  const t = await session(tc, 'note: sigma')
+  // The executor's call after the write does not come until the test lets it.
+  const slow = gate.hold((req) => stageOf(req) === 'executor' && toolResults(req).length > 0)
+  try {
+    let ended = false
+    const run = runTurnPhase(depsOf(t), 's1', 1, 0).finally(() => {
+      ended = true
+    })
+    await slow.arrived
+    assert.equal(writes('sigma'), 1)
+    t.host.stop({ at: 1 })
+    await t.time.advance(THIRD + 100)
+    await until('the run ended', () => ended)
+    assert.deepEqual(await run, { status: 'stopped' })
+    const v = t.host.view()
+    assert.ok(v.ok)
+    assert.deepEqual(v.value.history, [
+      { role: 'user', content: 'note: sigma' },
+      {
+        role: 'assistant',
+        content: '(The run was stopped before it answered.)\n[done: write_note]',
+      },
+    ])
   } finally {
     slow.release()
   }

@@ -999,8 +999,9 @@ gone with the prompt.
   keeps its record, and a compaction summary keeps the records of the turns it folds in after the
   model's text (the newest, up to 900 characters); the summariser is told what they are.
 - `result.actionRecord` is the record (also on a stopped or failed run); `withActionRecord(text,
-  record)` makes the stored text, for a host that keeps a transcript of its own; `actionRecordOf(x)`
-  reads it from a result. A transcript rebuilt from a UI's messages (a backup restore) has none.
+  record)` makes the stored text, for a host that keeps a transcript of its own (with
+  `neutralizeActionRecords(text)` for the user's own message); `actionRecordOf(x)` reads it from a
+  result. A transcript rebuilt from a UI's messages (a backup restore) has none.
 
 Details: [the memory](docs/capabilities.md#memory-what-a-turn-said-and-what-it-did) ·
 [why the runner writes it](docs/design.md#the-action-record-written-by-the-runner-not-the-model).

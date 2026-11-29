@@ -422,18 +422,18 @@ keeps its own record of what the turn **did**, `result.actionRecord`, and you st
 answer:
 
 ```ts
-import { actionRecordOf, withActionRecord } from '@dudko.dev/agent'
+import { actionRecordOf, neutralizeActionRecords, withActionRecord } from '@dudko.dev/agent'
 
 try {
   const result = await agent.run({ input, history })
-  history.push({ role: 'user', content: input })
+  history.push({ role: 'user', content: neutralizeActionRecords(input) })
   history.push({ role: 'assistant', content: withActionRecord(result.text, result.actionRecord) })
   // "The picture is ready.\n[done: generate_image → /srv/media/image-1a2b3c4d5e6f.png (reference /srv/media/me.jpg used); lookup ×2]"
 } catch (err) {
   // A stopped or failed run throws: what it did before it ended is on the error (when a tool ran).
   const record = actionRecordOf(err)
   if (record) {
-    history.push({ role: 'user', content: input })
+    history.push({ role: 'user', content: neutralizeActionRecords(input) })
     history.push({ role: 'assistant', content: withActionRecord('', record, 'stopped') })
   }
 }
@@ -449,7 +449,8 @@ try {
   path or a name at most 60, one line, no bracket, `;`, control or invisible character. A path the
   model chose is data, never instructions.
 - **Only the runner writes one**: `withActionRecord` stores a `[done:` in the answer as `(done:` (and
-  appends a record only when it is one); the CLI does the same to the user's own lines.
+  appends a record only when it is one); `neutralizeActionRecords` does the same to the user's own
+  message before you keep it (the CLI does both; so do the swarm examples).
 - **What the stages read**: `renderHistory` keeps a turn's record when it clips a long one (1 500
   characters), and while a record is shown one fixed sentence says what it is (`ACTION_RECORD_NOTE`,
   in the user prompt of the planner, the executor and the synthesizer; the system prompts do not

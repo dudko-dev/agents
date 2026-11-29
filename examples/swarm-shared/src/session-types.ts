@@ -261,10 +261,23 @@ export interface IStreamBatch {
   events: { seq: number; event: { type: string } & Record<string, unknown> }[]
 }
 
+// What the conversation keeps of a turn, when it is not just the user's input and the answer
+// (the activity computes it with the core: the workflow cannot import the core). Absent on a turn
+// that ran no tool and quoted no look-alike - and on every turn recorded before it existed, which
+// therefore replays as it did.
+export interface ITurnHistory {
+  // The answer with the runner's record of what the turn did (`withActionRecord`): a later turn
+  // reads it, the user sees `text`.
+  historyText?: string
+  // The user's input with a `[done:` look-alike made harmless (`neutralizeActionRecords`): only
+  // the runner writes a record.
+  historyInput?: string
+}
+
 // How a turn ended, as the activity reports it. A failure is not a value: the activity throws
 // (retryable or not) and the workflow records `failed` once Temporal gives up.
 export type TurnResult =
-  | {
+  | ({
       status: 'completed'
       runId: string
       attempt: number
@@ -272,8 +285,10 @@ export type TurnResult =
       usage: IUsage
       // The history the run was given, compacted by it; replaces the workflow's copy.
       compactedHistory?: IConversationTurn[]
-    }
-  | { status: 'stopped'; runId?: string; attempt?: number; usage?: IUsage }
+    } & ITurnHistory)
+  // A stopped turn is kept in the history only when it did something (`historyText`: what it did
+  // before the stop, `withActionRecord('', record, 'stopped')`); otherwise it leaves nothing.
+  | ({ status: 'stopped'; runId?: string; attempt?: number; usage?: IUsage } & ITurnHistory)
   // The run parked: it waits for every request's answer, then goes on as the same turn and the
   // same run. `turnAttempt` is the slot of the parked attempt in the turn's order (the subagent
   // markers go there, after the attempt's own events).
