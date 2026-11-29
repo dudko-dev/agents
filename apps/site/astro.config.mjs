@@ -50,6 +50,7 @@ export default defineConfig({
             { label: 'Temporal + Postgres', slug: 'docs/deploy/temporal' },
             { label: 'Cloudflare', slug: 'docs/deploy/cloudflare' },
             { label: 'Google Cloud', slug: 'docs/deploy/gcp' },
+            { label: 'AWS', slug: 'docs/deploy/aws' },
           ],
         },
         {
