@@ -241,11 +241,16 @@ its own.
   (`resolveEmbeddingProvider` is only Settings' SUGGESTION while it is off). Another provider or
   model while on is a switch Settings asks first (`semantic-switch`: what is sent where, the
   estimate of everything) and then everything is embedded again. The saved provider disconnected
-  or unable, or the saved model gone from its listing: it turns itself OFF (`semanticOff` in the
-  settings says why, shown until it is on again; the vectors deleted) - never a fallback. Not known
-  yet - the vault unread or its read FAILED (`useConnections().failed`), the listing unread, a
-  placeholder, of an older `LISTING_SCHEMA`, or being read - is `unknown`: nothing sent AND nothing
-  cleared. `App` turns that into ONE setting (`knowledge/progress.ts`' `setSemanticChoice`: a
+  or unable, or the saved model gone from its listing, or no provider saved at all (`unsaved`: a
+  record from before it was saved): it turns itself OFF (`semanticOff` in the settings says why -
+  `semanticOffOf`, `ks.semOffProvider` / `semOffModel` / `semOffUnsaved` - shown until it is on
+  again; the vectors deleted) - never a fallback. Not known yet - the vault unread or its read
+  FAILED (`useConnections().failed`), the listing unread, a placeholder, of an older
+  `LISTING_SCHEMA`, or being read (Models → Refresh) - is `unknown`: nothing more sent AND nothing
+  cleared; a batch already out is not aborted (it is paid for). Known again with the SAME model
+  (`chosenKey`, which a moment of not known does not forget) it carries on AS IT WAS: Stopped
+  stays stopped until Resume, a failure until Try again, a quota wait waits the rest with its
+  count; only another key is a new start. `App` turns that into ONE setting (`knowledge/progress.ts`' `setSemanticChoice`: a
   choice - provider, model, the vectors' key `provider|model|dimensions`, the credential's version
   - `'off'` or `'unknown'`); the page's index follows it (`app.ts` → `service.setSemantic(embedder
   | undefined | 'unknown')`); only an explicit off clears the vectors. The work (`service.ts`, after each pass): the worker
@@ -261,19 +266,28 @@ its own.
   restarts and waits the rest), a query 10 s. Tokens are ESTIMATED by `knowledge/tokens.ts` (the
   core's `estimateTokens`, by kind of character, errs high: Cyrillic / CJK 2-4x English - never
   characters / 4); the worker keeps each chunk's (`VectorStatus.tokens` / `pendingTokens`). One
-  tab embeds at a time: the loop runs under the Web Lock `EMBED_LOCK` (`exclusive`, injectable),
-  so the per-minute bounds hold across tabs (a hand-over may double one minute, once). The loop
-  (`embedLoop`): `fresh()` (no change waiting) before anything is SENT, `going()` after - a batch
-  paid for is kept whatever changed meanwhile (`putVectors` drops only chunks whose text changed);
+  tab embeds at a time: the loop runs under the Web Lock `EMBED_LOCK` (`exclusive`, injectable).
+  The per-minute bounds are the LOCK HOLDER's own: the lock changes hands whenever the holder's
+  loop ends for a pass (a file or a chat changed), and the new holder counts only what it sent
+  itself - across tabs a minute can reach about twice the bound, at each hand-over; a search's
+  query is not under the lock and counts only in its own tab's minute. The loop (`embedLoop`):
+  `fresh()` (no change waiting) before anything is SENT; after a batch came back `kept()` - the
+  model still the one chosen (`chosenKey`: a newer credential of it, or a moment not known, is
+  the same model), not aborted (off, another model, Stop abort), the same worker - so a batch
+  paid for is kept whatever changed meanwhile and never sent again (`putVectors` drops only
+  chunks whose text changed); a quota answer is noted under `kept()` too, a failure only while
+  `going()` (an old credential refused is not this choice's failure);
   `done` only when the worker reports nothing pending (a batch that came back empty because
   another tab made it is drawn again); a loop that ends because its embedder was replaced (a newer
   credential, another model) starts again with the new one. Stop / Resume / Try again in Settings
-  (`progress.ts`' controls; a stop lasts until Resume or the next start of the page): stopped or
-  failed, NO query is sent either; off, another model or Stop aborts a query in flight and its
-  answer is not used. Vectors (`vectors.ts`: unit length, `textHash`, `VectorIndex`, the cut - 60
+  (`progress.ts`' controls; a stop lasts until Resume or the next start of the page - not known
+  for a moment does not end it): stopped, failed or waiting after a 429 (`quotaUntil`), NO query
+  is sent either; off, another model or Stop aborts a query in flight and its answer is not
+  used. Vectors (`vectors.ts`: unit length, `textHash`, `VectorIndex`, the cut - 60
   candidates within 0.8 of the best AND over the model's absolute floor, `semanticFloor` in
-  `limits.ts`, each provider's value justified there: a query that means nothing in the index
-  finds nothing) in the index's database (`db.ts` version 2: `vectors` by `doc`, the model in
+  `limits.ts` - each provider's value a JUDGMENT from the ranges its models are reported to give,
+  not measured (no recorded similarities in the tests), erring high: a query that means nothing
+  in the index finds nothing, a relevant part just under the floor only by its words) in the index's database (`db.ts` version 2: `vectors` by `doc`, the model in
   `meta`): another model clears them all, a replaced or removed chunk drops its own in the same
   transaction (`keptVectors`). Off deletes them in every case: through the worker when the index
   runs, and from the page directly (`drop.ts`' `dropKnowledgeVectors`: the reserved name, NO
@@ -281,15 +295,21 @@ its own.
   that opens it, pinned by `tests/knowledge.test.ts`), so a tab whose index never started deletes
   them too; a vector is written only while the model stored is still the one it was made for,
   checked in the write's own transaction (`putVectors(model, …)`), and `pending` hands nothing out
-  once another tab turned it off or changed it. The upgrade from version 1: blocked by a tab of
-  the older app, it waits `blockedWaitMs` (that app closes on `versionchange`, so it is short),
-  then fails as `Blocked`; the service keeps its worker, asks again after `waitMs` or at the next
-  search, and the tools say that another tab of an older app holds the index (reload or close it).
+  once another tab turned it off or changed it. A KNOWN WINDOW, left as is: the model the vectors
+  are of is last-writer-wins (`engine.vectorModel` → `resetVectors`, no compare-and-set) - a tab
+  whose settings have not caught up yet (the storage event's delay) and whose loop starts in that
+  moment records its old model again and may send one batch for it, until its settings follow.
+  The upgrade from version 1: blocked by a tab of the older app, it waits `blockedWaitMs` (that
+  app closes on `versionchange`, so it is short), then fails as `Blocked` - and until that tab
+  lets go the WHOLE index waits, word search too: the service keeps its worker, asks again after
+  `waitMs` or at the next search, always over the ONE open request still queued (`db.ts`'
+  `request`: never a second beside it), and the tools say that another tab of an older app holds
+  the index (reload or close it).
   A search embeds its query once (`embedQuery`), the worker fuses BM25F's list with the cosine one
   (`fuseRankings`) and marks a hit found by meaning ALONE (`match: 'meaning'` - the tools pass it
-  on, their descriptions say it is approximate and that `score` only orders); without a query
-  vector - off, not known, stopped, failed, no vectors, over the bound, a failed or slow call -
-  BM25F's alone, as before. The query's tokens are charged to the run as phase `search`
+  on, pinned for both, their descriptions say it is approximate and that `score` only orders);
+  without a query vector - off, not known, stopped, failed, waiting after a 429, no vectors, over
+  the bound, a failed or slow call - BM25F's alone, as before. The query's tokens are charged to the run as phase `search`
   (`toolRunContextOf(options).addUsage`); the building's tokens are shown in Settings (no run to
   charge; Gemini reports none - estimated). Settings (`MemorySection.tsx`' `SemanticSearch`): the
   suggestion (off) or the saved provider and model (on), what is sent where, the estimate (the

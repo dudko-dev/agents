@@ -413,6 +413,8 @@ const da: Catalog = {
     'Søgning efter betydning slog sig selv fra: {provider}, som lavede vektorerne, er ikke længere tilsluttet eller kan ikke længere lave dem. Intet blev sendt til en anden udbyder, og vektorerne blev slettet. Slå den til igen for at vælge, hvem der laver dem.',
   'ks.semOffModel':
     'Søgning efter betydning slog sig selv fra: {model} er ikke længere på listen over modeller hos {provider}. Intet blev sendt til en anden model, og vektorerne blev slettet. Slå den til igen for at vælge en model.',
+  'ks.semOffUnsaved':
+    'Søgning efter betydning slog sig selv fra: der var ikke gemt nogen udbyder til at lave vektorerne. Intet blev sendt til en anden udbyder, og vektorerne blev slettet. Slå den til igen for at vælge, hvem der laver dem.',
   'ks.semSends':
     'Når det er slået til, sendes teksten fra dine indekserede filer og chats til {provider} ({model}) med din nøgle, nogle dele ad gangen, og laves om til vektorer - lister af tal, der står for betydningen. Hver søgning sender også sin forespørgsel. Vektorerne bliver på denne enhed; en backup indeholder dem ikke (de laves igen ud fra teksten). Slår du det fra, slettes de.',
   'ks.semSwitchAsk':

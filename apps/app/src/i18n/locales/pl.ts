@@ -425,6 +425,8 @@ const pl: Catalog = {
     'Wyszukiwanie według znaczenia wyłączyło się samo: {provider}, który tworzył wektory, nie jest już podłączony albo nie może już ich tworzyć. Nic nie zostało wysłane do innego dostawcy, a wektory zostały usunięte. Włącz je ponownie, aby wybrać, kto je tworzy.',
   'ks.semOffModel':
     'Wyszukiwanie według znaczenia wyłączyło się samo: {model} nie ma już na liście modeli {provider}. Nic nie zostało wysłane do innego modelu, a wektory zostały usunięte. Włącz je ponownie, aby wybrać model.',
+  'ks.semOffUnsaved':
+    'Wyszukiwanie według znaczenia wyłączyło się samo: nie zapisano dostawcy, który miałby tworzyć wektory. Nic nie zostało wysłane do innego dostawcy, a wektory zostały usunięte. Włącz je ponownie, aby wybrać, kto je tworzy.',
   'ks.semSends':
     'Po włączeniu tekst zaindeksowanych plików i czatów jest wysyłany do {provider} ({model}) z Twoim kluczem, po kilka części, i zamieniany na wektory - ciągi liczb oddające znaczenie. Każde wyszukiwanie wysyła też swoje zapytanie. Wektory zostają na tym urządzeniu; kopia zapasowa ich nie zawiera (tworzy się je ponownie z tekstu). Wyłączenie je usuwa.',
   'ks.semSwitchAsk':

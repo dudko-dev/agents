@@ -420,6 +420,8 @@ const sv: Catalog = {
     'Sökning efter betydelse stängde av sig själv: {provider}, som gjorde vektorerna, är inte längre ansluten eller kan inte längre göra dem. Inget skickades till någon annan leverantör, och vektorerna raderades. Slå på den igen för att välja vem som gör dem.',
   'ks.semOffModel':
     'Sökning efter betydelse stängde av sig själv: {model} finns inte längre i listan över modeller hos {provider}. Inget skickades till någon annan modell, och vektorerna raderades. Slå på den igen för att välja en modell.',
+  'ks.semOffUnsaved':
+    'Sökning efter betydelse stängde av sig själv: ingen leverantör var sparad för att göra vektorerna. Inget skickades till någon annan leverantör, och vektorerna raderades. Slå på den igen för att välja vem som gör dem.',
   'ks.semSends':
     'När det är på skickas texten från dina indexerade filer och chattar till {provider} ({model}) med din nyckel, några delar i taget, och görs om till vektorer - listor med tal som står för betydelsen. Varje sökning skickar också sin fråga. Vektorerna stannar på den här enheten; en säkerhetskopia innehåller dem inte (de görs om från texten). Av raderar dem.',
   'ks.semSwitchAsk':

@@ -434,6 +434,8 @@ const fr: Catalog = {
     'La recherche par le sens s’est désactivée d’elle-même : {provider}, qui faisait les vecteurs, n’est plus connecté ou ne peut plus les faire. Rien n’a été envoyé à un autre fournisseur, et les vecteurs ont été supprimés. Réactivez-la pour choisir qui les fait.',
   'ks.semOffModel':
     'La recherche par le sens s’est désactivée d’elle-même : {model} n’est plus dans la liste des modèles de {provider}. Rien n’a été envoyé à un autre modèle, et les vecteurs ont été supprimés. Réactivez-la pour choisir un modèle.',
+  'ks.semOffUnsaved':
+    'La recherche par le sens s’est désactivée d’elle-même : aucun fournisseur n’était enregistré pour faire les vecteurs. Rien n’a été envoyé à un autre fournisseur, et les vecteurs ont été supprimés. Réactivez-la pour choisir qui les fait.',
   'ks.semSends':
     'Activée, le texte de vos fichiers et discussions indexés est envoyé à {provider} ({model}) avec votre clé, quelques parties à la fois, et transformé en vecteurs - des listes de nombres qui représentent le sens. Chaque recherche envoie aussi sa requête. Les vecteurs restent sur cet appareil ; une sauvegarde ne les contient pas (ils sont refaits à partir du texte). La désactiver les supprime.',
   'ks.semSwitchAsk':

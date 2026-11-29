@@ -432,6 +432,8 @@ const es: Catalog = {
     'La búsqueda por significado se desactivó sola: {provider}, que hacía los vectores, ya no está conectado o ya no puede hacerlos. No se envió nada a otro proveedor y los vectores se borraron. Vuelve a activarla para elegir quién los hace.',
   'ks.semOffModel':
     'La búsqueda por significado se desactivó sola: {model} ya no está en la lista de modelos de {provider}. No se envió nada a otro modelo y los vectores se borraron. Vuelve a activarla para elegir un modelo.',
+  'ks.semOffUnsaved':
+    'La búsqueda por significado se desactivó sola: no había ningún proveedor guardado para hacer los vectores. No se envió nada a otro proveedor y los vectores se borraron. Vuelve a activarla para elegir quién los hace.',
   'ks.semSends':
     'Activada, el texto de tus archivos y chats indexados se envía a {provider} ({model}) con tu clave, unas pocas partes cada vez, y se convierte en vectores: listas de números que representan el significado. Cada búsqueda envía también su consulta. Los vectores se quedan en este dispositivo; una copia de seguridad no los incluye (se vuelven a hacer a partir del texto). Desactivarla los borra.',
   'ks.semSwitchAsk':

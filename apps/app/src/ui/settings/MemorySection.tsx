@@ -395,12 +395,14 @@ const SemanticSearch = ({
       </div>
       {stopped && (
         <p className="note" data-testid="semantic-stopped" data-reason={stopped.reason}>
-          {stopped.reason === 'model'
-            ? t('ks.semOffModel', {
-                provider: PROVIDERS[stopped.provider].label,
-                model: stopped.model ?? '',
-              })
-            : t('ks.semOffProvider', { provider: PROVIDERS[stopped.provider].label })}
+          {stopped.reason === 'unsaved'
+            ? t('ks.semOffUnsaved')
+            : stopped.reason === 'model'
+              ? t('ks.semOffModel', {
+                  provider: PROVIDERS[stopped.provider].label,
+                  model: stopped.model ?? '',
+                })
+              : t('ks.semOffProvider', { provider: PROVIDERS[stopped.provider].label })}
         </p>
       )}
       {unable && (

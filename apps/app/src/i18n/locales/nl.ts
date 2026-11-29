@@ -424,6 +424,8 @@ const nl: Catalog = {
     'Zoeken op betekenis is vanzelf uitgegaan: {provider}, die de vectoren maakte, is niet meer verbonden of kan ze niet meer maken. Er is niets naar een andere aanbieder gestuurd en de vectoren zijn verwijderd. Zet het weer aan om te kiezen wie ze maakt.',
   'ks.semOffModel':
     'Zoeken op betekenis is vanzelf uitgegaan: {model} staat niet meer in de lijst met modellen van {provider}. Er is niets naar een ander model gestuurd en de vectoren zijn verwijderd. Zet het weer aan om een model te kiezen.',
+  'ks.semOffUnsaved':
+    'Zoeken op betekenis is vanzelf uitgegaan: er was geen aanbieder opgeslagen om de vectoren te maken. Er is niets naar een andere aanbieder gestuurd en de vectoren zijn verwijderd. Zet het weer aan om te kiezen wie ze maakt.',
   'ks.semSends':
     'Aan wordt de tekst van uw geïndexeerde bestanden en chats met uw sleutel naar {provider} ({model}) gestuurd, een paar delen tegelijk, en omgezet in vectoren - reeksen getallen die voor de betekenis staan. Elke zoekopdracht stuurt ook haar vraag. De vectoren blijven op dit apparaat; een back-up bevat ze niet (ze worden opnieuw uit de tekst gemaakt). Uitzetten verwijdert ze.',
   'ks.semSwitchAsk':

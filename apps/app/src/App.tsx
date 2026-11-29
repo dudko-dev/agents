@@ -26,13 +26,19 @@ import {
   updateSettings,
   type AppSettings,
   type PictureChoice,
+  type SemanticOff,
   type SettingsPatch,
 } from './state/settings.ts'
 import { useConnections } from './state/use-connections.ts'
 import { deleteEverything } from './state/wipe.ts'
 import { dropKnowledgeIndex, dropKnowledgeVectors } from './knowledge/drop.ts'
 import { setSemanticChoice } from './knowledge/progress.ts'
-import { embeddingKey, resolveEmbeddingProvider, resolveSemantic } from './models/embeddings.ts'
+import {
+  embeddingKey,
+  resolveEmbeddingProvider,
+  resolveSemantic,
+  semanticOffOf,
+} from './models/embeddings.ts'
 import { KeyForm } from './ui/KeyForm.tsx'
 import { Mark } from './ui/Mark.tsx'
 import { LegalLinks, OnboardingIntro, Page, ProviderPicker } from './ui/Onboarding.tsx'
@@ -333,28 +339,17 @@ export const App = ({
       ),
     [semantic.kind, semanticOnProvider, semanticOnModel, embedVersion],
   )
-  const goneReason = semantic.kind === 'gone' ? semantic.reason : undefined
-  const goneProvider = semantic.kind === 'gone' ? semantic.provider : undefined
-  const goneModel = semantic.kind === 'gone' ? semantic.model : undefined
+  // Why it turned itself off (`semanticOffOf`), as a string the effect can depend on - the
+  // resolution is a new object at every render.
+  const goneOff = semantic.kind === 'gone' ? JSON.stringify(semanticOffOf(semantic)) : undefined
   const saveModel = semantic.kind === 'save' ? semantic.modelId : undefined
   const saveProvider = semantic.kind === 'save' ? semantic.provider : undefined
   useEffect(() => {
-    if (goneReason) {
-      // Turned off by itself: nothing is sent anywhere else, the vectors are deleted.
-      update((stored) =>
-        stored.semanticSearch
-          ? {
-              semanticSearch: false,
-              semanticOff: goneProvider
-                ? {
-                    reason: goneReason,
-                    provider: goneProvider,
-                    ...(goneModel ? { model: goneModel } : {}),
-                  }
-                : undefined,
-            }
-          : {},
-      )
+    if (goneOff) {
+      // Turned off by itself: nothing is sent anywhere else, the vectors are deleted, and
+      // Settings says why - also when no provider was saved at all.
+      const semanticOff = JSON.parse(goneOff) as SemanticOff
+      update((stored) => (stored.semanticSearch ? { semanticSearch: false, semanticOff } : {}))
       void dropKnowledgeVectors()
     } else if (saveModel && saveProvider) {
       // On with a provider and no model of it saved (a record from before the model was saved):
@@ -368,7 +363,7 @@ export const App = ({
           : {},
       )
     }
-  }, [goneReason, goneProvider, goneModel, saveModel, saveProvider, update])
+  }, [goneOff, saveModel, saveProvider, update])
   const semanticSettings: SemanticSettings = {
     enabled: semanticOn,
     onEnabled: (on, chosen) => {

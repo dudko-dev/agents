@@ -439,6 +439,8 @@ export const en = {
     'Search by meaning turned itself off: {provider}, which made the vectors, is no longer connected or can no longer make them. Nothing was sent to another provider, and the vectors were deleted. Turn it on again to choose who makes them.',
   'ks.semOffModel':
     'Search by meaning turned itself off: {model} is no longer in the list of models of {provider}. Nothing was sent to another model, and the vectors were deleted. Turn it on again to choose a model.',
+  'ks.semOffUnsaved':
+    'Search by meaning turned itself off: no provider was saved to make the vectors. Nothing was sent to another provider, and the vectors were deleted. Turn it on again to choose who makes them.',
   'ks.semSends':
     'On, the text of your indexed files and chats is sent to {provider} ({model}) with your key, a few parts at a time, and turned into vectors - lists of numbers that stand for the meaning. Each search sends its query too. The vectors stay on this device; a backup does not carry them (they are made again from the text). Off deletes them.',
   'ks.semSwitchAsk':

@@ -35,6 +35,7 @@ import {
   pickEmbeddingModel,
   resolveEmbeddingProvider,
   resolveSemantic,
+  semanticOffOf,
 } from '../src/models/embeddings.ts'
 import { LISTING_SCHEMA } from '../src/models/tiers.ts'
 import { parseGoogleModels } from '../src/providers/list/google.ts'
@@ -42,6 +43,8 @@ import { parseOpenAIModels } from '../src/providers/list/openai.ts'
 import { parseQwenModels } from '../src/providers/list/qwen.ts'
 import { PROVIDER_IDS } from '../src/providers/types.ts'
 import { DATABASES, STORAGE } from '../src/storage.ts'
+import { DEFAULT_SETTINGS, parseSettings } from '../src/state/settings.ts'
+import { IdbKnowledgeStore } from '../src/knowledge/db.ts'
 
 /**
  * "Search by meaning" (`knowledge/vectors.ts`, the vectors of `engine.ts` / `db.ts`, the embedding
@@ -395,6 +398,7 @@ const setup = async (
     exclusive?: <T>(signal: AbortSignal, work: () => Promise<T>) => Promise<T | undefined>
     /** A query's timeout never fires (the clock moves only for the work's waits). */
     noQueryTimeout?: boolean
+    chats?: ChatSource
   } = {},
 ) => {
   const worker = inPage(opts.store, tamper)
@@ -403,10 +407,11 @@ const setup = async (
   let clock = 0
   const waits: number[] = []
   const progress: SemanticProgress[] = []
+  const chats = opts.chats ?? noChats
   const service = new KnowledgeService({
     worker: worker.make,
     files: ws,
-    chats: noChats,
+    chats,
     settleMs: 0,
     startDelayMs: 0,
     now: () => clock,
@@ -422,17 +427,20 @@ const setup = async (
   })
   const tools = createKnowledgeTools({
     index: service,
-    chats: noChats,
+    chats,
     currentChat: () => undefined,
   })
   const spent: { usage: unknown; phase: unknown }[] = []
-  const searchFiles = async (query: string) =>
+  const run = async (name: 'search_files' | 'search_chats', query: string) =>
     (await (
-      tools.search_files as unknown as { execute: (i: unknown, o: unknown) => Promise<unknown> }
+      tools[name] as unknown as { execute: (i: unknown, o: unknown) => Promise<unknown> }
     ).execute(
       { query },
       { agentRun: { addUsage: (usage: unknown, phase: unknown) => spent.push({ usage, phase }) } },
-    )) as { hits: { path: string }[] }
+    )) as { hits: { path?: string; chatId?: string; match?: string }[] }
+  const searchFiles = async (query: string) =>
+    (await run('search_files', query)) as { hits: { path: string; match?: string }[] }
+  const searchChats = (query: string) => run('search_chats', query)
   /** Until the work settles (built, failed, stopped). */
   const settled = async () => {
     for (let i = 0; i < 400; i++) {
@@ -445,7 +453,18 @@ const setup = async (
     }
     throw new Error(`still ${service.semanticState}`)
   }
-  return { worker, ws, service, waits, progress, searchFiles, spent, settled, clock: () => clock }
+  return {
+    worker,
+    ws,
+    service,
+    waits,
+    progress,
+    searchFiles,
+    searchChats,
+    spent,
+    settled,
+    clock: () => clock,
+  }
 }
 
 const PIPES = 'Payment for the pipe repair, settled on Friday.'
@@ -817,6 +836,10 @@ describe('the service: what the review found', () => {
     assert.equal(s.service.semanticState, 'done')
     assert.ok(second.calls.length > 0, 'the newer one sent the rest')
     assert.equal(s.worker.store.vectorsById.size, s.worker.store.chunksById.size)
+    // The batch out when the credential changed was paid for: kept, never sent again.
+    const sent = [...first.calls, ...second.calls].flatMap((c) => c.texts)
+    assert.equal(sent.length, 100, `${sent.length} texts for 100 chunks`)
+    assert.equal(new Set(sent).size, 100)
   })
 
   test('two tabs: "done" only when nothing waits - not when one batch was all made by the other', async () => {
@@ -931,6 +954,250 @@ describe('the service: what the review found', () => {
     // The same worker was asked again - none started beside it.
     assert.equal(s.service.started, 1)
     s.service.stop()
+  })
+})
+
+describe('the service: known again, a quota wait, a batch out, the marks', () => {
+  const many = (n: number) => {
+    const files: Record<string, string> = {}
+    for (let i = 0; i < n; i++) files[`/s${i}.md`] = `Short note ${i}.`
+    return files
+  }
+  /** The same model as the app makes it again once it knows: a new object, the same key. */
+  const again = (embedder: Embedder): Embedder => ({ ...embedder })
+  const ticks = async (until: () => boolean) => {
+    for (let i = 0; i < 400 && !until(); i++) await new Promise((r) => setImmediate(r))
+  }
+
+  test('not known for a moment, then the same model: Stopped stays stopped until Resume', async () => {
+    const s = await setup(many(100))
+    let stop: () => void = () => {}
+    const rec = recording((n) => {
+      if (n === 1) stop()
+      return undefined
+    })
+    stop = () => s.service.pauseSemantic()
+    s.service.setEnabled(true)
+    s.service.setSemantic(rec.embedder)
+    await s.settled()
+    assert.equal(s.service.semanticState, 'paused')
+    const sent = rec.calls.length
+    // The saved provider's listing read again (Models → Refresh): not known, then the same model.
+    s.service.setSemantic('unknown')
+    s.service.setSemantic(again(rec.embedder))
+    await s.settled()
+    await new Promise((r) => setTimeout(r, 5))
+    assert.equal(s.service.semanticState, 'paused')
+    assert.equal(rec.calls.length, sent, 'nothing sent after Stop')
+    s.service.resumeSemantic()
+    await s.settled()
+    assert.equal(s.service.semanticState, 'done')
+  })
+
+  test('not known for a moment, then the same model: a failure is not retried by itself; another model starts anew', async () => {
+    const s = await setup({ '/pipes.md': PIPES, '/garden.md': GARDEN })
+    const rec = recording(() => new EmbedError('no-balance'))
+    s.service.setEnabled(true)
+    s.service.setSemantic(rec.embedder)
+    await s.settled()
+    assert.equal(s.service.semanticState, 'failed')
+    s.service.setSemantic('unknown')
+    s.service.setSemantic(again(rec.embedder))
+    await s.settled()
+    await new Promise((r) => setTimeout(r, 5))
+    assert.equal(s.service.semanticState, 'failed')
+    assert.equal(rec.calls.length, 1, 'not sent again until Try again')
+    // Another model after a moment not known is a new start.
+    const other = recording()
+    s.service.setSemantic('unknown')
+    s.service.setSemantic({ ...other.embedder, key: 'openai|text-embedding-3-small|768' })
+    await s.settled()
+    assert.equal(s.service.semanticState, 'done')
+    assert.ok(other.calls.length > 0)
+  })
+
+  test('not known for a moment during a quota wait: the wait and its count go on - three in a row at most', async () => {
+    let swapped = false
+    let s: Awaited<ReturnType<typeof setup>> | undefined
+    const rec = recording(() => new EmbedError('quota'))
+    s = await setup({ '/pipes.md': PIPES }, undefined, {
+      onSleep: (ms) => {
+        if (ms !== EMBEDDING_LIMITS.quotaWaitMs || swapped || !s) return
+        swapped = true
+        s.service.setSemantic('unknown')
+        s.service.setSemantic(again(rec.embedder))
+      },
+    })
+    s.service.setEnabled(true)
+    s.service.setSemantic(rec.embedder)
+    await s.settled()
+    assert.ok(swapped)
+    assert.equal(s.service.semanticState, 'failed')
+    assert.equal(rec.calls.length, 1 + EMBEDDING_LIMITS.maxQuotaWaits)
+  })
+
+  test('not known for a moment while a batch is out: the batch paid for is kept - nothing sent twice', async () => {
+    const s = await setup(many(100))
+    const rec = recording((n) => {
+      if (n === 1) s.service.setSemantic('unknown')
+      return undefined
+    })
+    s.service.setEnabled(true)
+    await s.service.idle()
+    s.service.setSemantic(rec.embedder)
+    await ticks(() => s.worker.store.vectorsById.size >= 32)
+    assert.equal(s.worker.store.vectorsById.size, 32, 'the batch out is kept')
+    await new Promise((r) => setTimeout(r, 5))
+    assert.equal(rec.calls.length, 1, 'nothing more sent while not known')
+    s.service.setSemantic(again(rec.embedder))
+    await s.settled()
+    assert.equal(s.service.semanticState, 'done')
+    const sent = rec.calls.flatMap((c) => c.texts)
+    assert.equal(sent.length, 100, `${sent.length} texts for 100 chunks`)
+    assert.equal(new Set(sent).size, 100)
+    assert.equal(s.worker.store.vectorsById.size, s.worker.store.chunksById.size)
+  })
+
+  test('…but turned off while it was out: nothing of it is kept', async () => {
+    const s = await setup(many(100))
+    const rec = recording((n) => {
+      if (n === 1) {
+        s.service.setSemantic('unknown')
+        s.service.setSemantic(undefined)
+      }
+      return undefined
+    })
+    s.service.setEnabled(true)
+    await s.service.idle()
+    s.service.setSemantic(rec.embedder)
+    await ticks(() => rec.calls.length > 0)
+    await new Promise((r) => setTimeout(r, 10))
+    assert.equal(s.service.semanticState, 'off')
+    assert.equal(rec.calls.length, 1)
+    assert.equal(s.worker.store.vectorsById.size, 0)
+    assert.equal(await s.worker.store.vectorModel(), undefined)
+  })
+
+  test('waiting after a 429: a search sends no query - words alone, as when Stopped', async () => {
+    let quota = false
+    let during: { state: string; queries: number; hits: string[] } | undefined
+    let s: Awaited<ReturnType<typeof setup>> | undefined
+    const rec = recording((n) =>
+      quota && rec.calls[n - 1]?.purpose === 'document' ? new EmbedError('quota') : undefined,
+    )
+    s = await setup({ '/pipes.md': PIPES, '/garden.md': GARDEN }, undefined, {
+      noQueryTimeout: true,
+      onSleep: async (ms) => {
+        if (ms !== EMBEDDING_LIMITS.quotaWaitMs || during || !s) return
+        quota = false
+        const before = rec.calls.length
+        const state = s.service.semanticState
+        const found = await s.searchFiles('plumber invoice')
+        during = {
+          state,
+          queries: rec.calls.slice(before).length,
+          hits: found.hits.map((h) => h.path),
+        }
+      },
+    })
+    s.service.setEnabled(true)
+    s.service.setSemantic(rec.embedder)
+    await s.settled()
+    assert.equal(s.service.semanticState, 'done')
+    quota = true
+    await s.ws.write('/more.md', 'Bread and soup for dinner.')
+    s.service.changed('files')
+    await s.settled()
+    // "plumber invoice" has none of the files' words: by meaning it would find the pipes - not now.
+    assert.deepEqual(during, { state: 'waiting', queries: 0, hits: [] })
+    assert.equal(s.service.semanticState, 'done')
+    assert.deepEqual(
+      (await s.searchFiles('plumber invoice')).hits.map((h) => h.path),
+      ['/pipes.md'],
+    )
+  })
+
+  test('the tools say which hits were found by meaning alone - files and chats', async () => {
+    const chats: ChatSource = {
+      list: async () => [{ id: 'chat-1', title: 'Friday', updatedAt: 5, messageCount: 1 }],
+      get: async (id) =>
+        id === 'chat-1'
+          ? {
+              id,
+              title: 'Friday',
+              updatedAt: 5,
+              messages: [{ role: 'user', content: 'We paid for the pipe repair on Friday.' }],
+            }
+          : undefined,
+    }
+    const s = await setup({ '/pipes.md': PIPES, '/garden.md': GARDEN }, undefined, {
+      noQueryTimeout: true,
+      chats,
+    })
+    const rec = recording()
+    s.service.setEnabled(true)
+    s.service.setSemantic(rec.embedder)
+    await s.settled()
+    assert.equal(s.service.semanticState, 'done')
+    const meaning = await s.searchFiles('plumber invoice')
+    assert.deepEqual(
+      meaning.hits.map((h) => [h.path, h.match]),
+      [['/pipes.md', 'meaning']],
+    )
+    // Found by its words (and by meaning too): no mark at all.
+    const words = await s.searchFiles('compost')
+    assert.deepEqual(
+      words.hits.map((h) => h.path),
+      ['/garden.md'],
+    )
+    assert.equal('match' in words.hits[0], false)
+    const chat = await s.searchChats('plumber invoice')
+    assert.deepEqual(
+      chat.hits.map((h) => [h.chatId, h.match]),
+      [['chat-1', 'meaning']],
+    )
+    assert.equal('match' in (await s.searchChats('repair')).hits[0], false)
+  })
+})
+
+describe('the index database held by another tab of the older app', () => {
+  test('while it stays blocked, an open asked again waits for the ONE request - none piles up', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    const g = globalThis as { indexedDB?: unknown }
+    const before = g.indexedDB
+    const requests: Record<string, unknown>[] = []
+    // A stand-in that reports every open as blocked (the other tab never lets go) until told.
+    g.indexedDB = {
+      open: () => {
+        const req: Record<string, unknown> = {}
+        requests.push(req)
+        queueMicrotask(() => (req.onblocked as (() => void) | undefined)?.())
+        return req
+      },
+    }
+    const flush = () => new Promise<void>((r) => setImmediate(r))
+    try {
+      const store = new IdbKnowledgeStore(() => {})
+      const open = () => (store as unknown as { db(): Promise<unknown> }).db()
+      for (let i = 0; i < 4; i++) {
+        const asked = open()
+        asked.catch(() => undefined)
+        await flush()
+        t.mock.timers.tick(EMBEDDING_LIMITS.blockedWaitMs)
+        await assert.rejects(asked, (err: Error) => err.name === BLOCKED)
+        await flush()
+      }
+      assert.equal(requests.length, 1, `${requests.length} open requests`)
+      // The other tab lets go: that same request opens, and its connection is the one used.
+      const db = { objectStoreNames: { contains: () => true }, close: () => {} }
+      requests[0].result = db
+      ;(requests[0].onsuccess as () => void)()
+      assert.equal(await open(), db)
+      assert.equal(requests.length, 1)
+    } finally {
+      g.indexedDB = before
+      t.mock.timers.reset()
+    }
   })
 })
 
@@ -1054,6 +1321,35 @@ describe('the providers that embed, and the call', () => {
       }),
       undefined,
     )
+  })
+
+  test('on with no provider saved (a record from before it was saved): off, and Settings is told why', () => {
+    const gone = resolveSemantic({
+      on: true,
+      provider: undefined,
+      model: undefined,
+      connectionsKnown: true,
+      connected: ['google', 'openai'],
+      listing: undefined,
+      refreshing: false,
+    })
+    assert.deepEqual(gone, { kind: 'gone', reason: 'unsaved' })
+    assert.ok(gone.kind === 'gone')
+    const off = semanticOffOf(gone)
+    assert.deepEqual(off, { reason: 'unsaved' })
+    // Kept in the settings and read back as it was - Settings says it (`ks.semOffUnsaved`).
+    const read = (semanticOff: unknown) =>
+      parseSettings(JSON.stringify({ ...DEFAULT_SETTINGS, semanticOff })).semanticOff
+    assert.deepEqual(read(off), { reason: 'unsaved' })
+    // The others name the provider (and the model) as before; one without its provider is none.
+    const provider = { kind: 'gone', reason: 'model', provider: 'google', model: 'm-1' } as const
+    assert.deepEqual(semanticOffOf(provider), { reason: 'model', provider: 'google', model: 'm-1' })
+    assert.deepEqual(read(semanticOffOf(provider)), {
+      reason: 'model',
+      provider: 'google',
+      model: 'm-1',
+    })
+    assert.equal(read({ reason: 'provider' }), undefined)
   })
 
   test('on, ONLY the saved provider and model embed: the chat’s provider, a new key or a removed one never move it', () => {

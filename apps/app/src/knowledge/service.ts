@@ -54,12 +54,18 @@ import {
  *   embeds its query once, with the same model, and the worker fuses the two rankings; without
  *   it (off, no vectors yet, a failed or slow call) the result is BM25F's alone.
  * - **Not known yet is not off.** Until the app knows the choice (`setSemantic('unknown')`: the
- *   vault or the listing not read yet, a read that failed), nothing is sent AND nothing is
- *   cleared; only an explicit off (`setSemantic(undefined)`) drops the vectors.
- * - **Stopped means stopped.** While Stopped or after a failure, a search sends no query either
- *   (BM25F alone); turning it off or changing the model aborts a query in flight.
+ *   vault or the listing not read yet, a read that failed), nothing more is sent AND nothing is
+ *   cleared; only an explicit off (`setSemantic(undefined)`) drops the vectors. Known again with
+ *   the SAME model, it carries on as it was: Stopped stays stopped, a failure is not retried by
+ *   itself, a quota wait waits the rest; a batch already out is kept, never sent again.
+ * - **Stopped means stopped.** While Stopped, after a failure or waiting after a quota answer, a
+ *   search sends no query either (BM25F alone); turning it off or changing the model aborts a
+ *   query in flight.
  * - **One tab at a time.** The work runs under a lock (`exclusive`, the Web Locks API where there
- *   is one), so two tabs never embed at once and the per-minute bounds hold across them.
+ *   is one), so two tabs never embed at once. The per-minute bounds are the lock holder's own:
+ *   the lock changes hands at every pass (a file or a chat changed) and the new holder counts
+ *   only what it sent itself, so across tabs one minute can reach about twice the bound; a
+ *   search's query is not under the lock and counts only in its own tab's minute.
  */
 
 /** The lock one tab's embedding work holds (a name, not storage). */
@@ -203,6 +209,12 @@ export class KnowledgeService {
   private embedder: Embedder | undefined
   /** Whether the app knows the choice yet (until then nothing is sent and nothing cleared). */
   private known = false
+  /**
+   * The key of the model last chosen (undefined: off, or never known). It outlives a moment of
+   * not known: the same model known again carries on as it was (`setSemantic`), and a batch out
+   * for it is kept (`embedLoop`).
+   */
+  private chosenKey: string | undefined
   private embedding: Promise<void> | undefined
   private embedAbort: AbortController | undefined
   /** The queries in flight (aborted by off, a change of model, Stop). */
@@ -527,28 +539,31 @@ export class KnowledgeService {
   /**
    * The embedder; none - an explicit off; or `'unknown'` - the app does not know the choice yet.
    * Another model starts over (the worker clears the vectors of the one before); off stops the
-   * work at once and the worker drops every vector; unknown stops the work and touches nothing.
+   * work at once and the worker drops every vector; unknown sends nothing more and touches
+   * nothing (a batch out is kept); the same model again carries on as it was.
    */
   setSemantic(next: Embedder | undefined | 'unknown'): void {
     if (next === 'unknown') {
-      // Not known (the vault or the listing not read, a read that failed): nothing is sent, and
-      // nothing is cleared - that is only for an explicit off.
+      // Not known (the vault or the listing not read, a read that failed): nothing more is sent,
+      // and nothing is cleared - that is only for an explicit off. A batch already out is not
+      // aborted: it is paid for, and kept while its model is still the one chosen (`embedLoop`).
       this.known = false
       if (this.embedder) {
         this.embedder = undefined
-        this.embedAbort?.abort()
         this.abortQueries()
       }
       return
     }
-    const wasKnown = this.known
+    const sameModel = next !== undefined && this.chosenKey === next.key
     this.known = true
-    const before = this.embedder
     this.embedder = next
-    if (wasKnown && before?.key === next?.key) {
-      // The same model with a newer credential: carry on with it (the loop running with the old
-      // one ends, and starts again with this one - `embedSoon`).
-      if (next && this.semantic === 'off') this.setState('starting')
+    this.chosenKey = next?.key
+    if (sameModel) {
+      // The same model - a newer credential, or known again after a moment not known: carry on
+      // as it was. Stopped stays stopped until Resume, a failure stays until Try again, a quota
+      // wait waits the rest. A loop running with the old one ends after its batch and starts
+      // again with this one (`embedSoon`).
+      if (this.semantic === 'off') this.setState('starting')
       this.embedSoon()
       return
     }
@@ -575,21 +590,21 @@ export class KnowledgeService {
 
   /** Stop: the request in flight is dropped, nothing more is sent - no query either - until `resume`. */
   pauseSemantic(): void {
-    if (!this.embedder || this.semantic === 'off') return
+    if (this.chosenKey === undefined || this.semantic === 'off') return
     this.embedAbort?.abort()
     this.abortQueries()
     this.setState('paused')
   }
 
   resumeSemantic(): void {
-    if (!this.embedder || this.semantic !== 'paused') return
+    if (this.chosenKey === undefined || this.semantic !== 'paused') return
     this.setState('starting')
     this.embedSoon()
   }
 
   /** Try again after a failure. */
   retrySemantic(): void {
-    if (!this.embedder || this.semantic !== 'failed') return
+    if (this.chosenKey === undefined || this.semantic !== 'failed') return
     this.failure = undefined
     this.quotaWaits = 0
     this.quotaUntil = 0
@@ -716,6 +731,16 @@ export class KnowledgeService {
     // batch already sent is kept whatever changed meanwhile: the worker refuses only the chunks
     // whose text changed (`putVectors`), never one paid for that is still there.
     const fresh = () => going() && !this.dirty.files && !this.dirty.chats
+    // A batch that came back: kept while its model is still the one chosen - a newer credential
+    // of it, or a moment not known, is the same model, and what was paid for is not sent again.
+    // Off, another model, Stop (they abort), the worker gone: dropped.
+    const kept = () =>
+      this.chosenKey === embedder.key &&
+      !ctl.signal.aborted &&
+      this.enabled &&
+      !this.frozen() &&
+      this.client === client &&
+      !client.closed
     const first = await client.call({ op: 'vectorModel', model: embedder.key })
     if (first.op !== 'vectors' || !going()) return
     this.noteVectors(first.status)
@@ -767,13 +792,16 @@ export class KnowledgeService {
           ctl.signal,
         )
       } catch (err) {
-        if (!going()) return
+        if (!kept()) return
         const kind = failureOf(err)
         if (kind === 'quota' && this.quotaWaits < EMBEDDING_LIMITS.maxQuotaWaits) {
+          // The provider's minute holds for the model whoever asks next (this loop or the next).
           this.quotaWaits++
           this.quotaUntil = this.now + EMBEDDING_LIMITS.quotaWaitMs
           continue
         }
+        // The old credential refused, or not known for a moment: not this choice's failure.
+        if (!going()) return
         this.failure = kind
         return this.setState('failed')
       }
@@ -783,10 +811,12 @@ export class KnowledgeService {
         this.sentTokens += tokens
         this.estimated = true
       }
-      // Turned off, another model, the worker gone: dropped. A file or a chat that changed
-      // meanwhile is NOT a reason - the vectors of what is still there are kept.
-      if (!going()) return
+      // Turned off, another model, Stop, the worker gone: dropped. A file or a chat that changed
+      // meanwhile, a newer credential or a moment not known is NOT a reason - the vectors of what
+      // is still there are kept.
+      if (!kept()) return
       if (made.vectors.length !== items.length) {
+        if (!going()) return
         this.failure = 'failed'
         return this.setState('failed')
       }
@@ -803,8 +833,9 @@ export class KnowledgeService {
   }
 
   /**
-   * The query's vector, with the same model - or nothing: off, not known, Stopped, failed, no
-   * vectors yet, over the minute's bounds, a failed or slow call, or turned off while it ran.
+   * The query's vector, with the same model - or nothing: off, not known, Stopped, failed,
+   * waiting after a quota answer, no vectors yet, over the minute's bounds, a failed or slow
+   * call, or turned off while it ran.
    */
   private async embedQuery(
     query: string,
@@ -813,8 +844,15 @@ export class KnowledgeService {
     const v = this.vectorStatus
     if (!embedder || !this.known || !v || v.model !== embedder.key || v.embedded < 1)
       return undefined
-    // Stopped ("nothing is sent until you resume") or failed (a refused key, no balance): no query.
-    if (this.semantic === 'off' || this.semantic === 'paused' || this.semantic === 'failed')
+    // Stopped ("nothing is sent until you resume"), failed (a refused key, no balance) or waiting
+    // out the provider's quota answer (a 429): no query - words alone.
+    if (
+      this.semantic === 'off' ||
+      this.semantic === 'paused' ||
+      this.semantic === 'failed' ||
+      this.semantic === 'waiting' ||
+      this.quotaUntil > this.now
+    )
       return undefined
     const tokens = embeddingTokens(query)
     // The queries count against the same minute; over it, words alone - a search never waits.

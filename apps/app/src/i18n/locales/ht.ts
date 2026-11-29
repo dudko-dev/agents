@@ -406,6 +406,8 @@ const ht: Catalog = {
     'Rechèch pa sans fèmen poukont li: {provider}, ki t ap fè vektè yo, pa konekte ankò oswa li pa ka fè yo ankò. Yo pa voye anyen bay yon lòt founisè, epi yo efase vektè yo. Limen l ankò pou w chwazi kiyès ki fè yo.',
   'ks.semOffModel':
     'Rechèch pa sans fèmen poukont li: {model} pa nan lis modèl {provider} yo ankò. Yo pa voye anyen bay yon lòt modèl, epi yo efase vektè yo. Limen l ankò pou w chwazi yon modèl.',
+  'ks.semOffUnsaved':
+    'Rechèch pa sans fèmen poukont li: pa t gen okenn founisè ki te anrejistre pou fè vektè yo. Yo pa voye anyen bay yon lòt founisè, epi yo efase vektè yo. Limen l ankò pou w chwazi kiyès ki fè yo.',
   'ks.semSends':
     'Lè l limen, tèks fichye ak chat ou ki endekse yo voye bay {provider} ({model}) ak kle ou, kèk pati alafwa, epi yo tounen vektè - lis chif ki reprezante sans lan. Chak rechèch voye demann li tou. Vektè yo rete sou aparèy sa a; yon backup pa pote yo (yo refè yo ak tèks la). Fèmen l efase yo.',
   'ks.semSwitchAsk':

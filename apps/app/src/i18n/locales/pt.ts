@@ -429,6 +429,8 @@ const pt: Catalog = {
     'A pesquisa por significado desligou-se sozinha: {provider}, que fazia os vetores, já não está ligado ou já não os consegue fazer. Nada foi enviado a outro fornecedor, e os vetores foram apagados. Ative-a de novo para escolher quem os faz.',
   'ks.semOffModel':
     'A pesquisa por significado desligou-se sozinha: {model} já não está na lista de modelos de {provider}. Nada foi enviado a outro modelo, e os vetores foram apagados. Ative-a de novo para escolher um modelo.',
+  'ks.semOffUnsaved':
+    'A pesquisa por significado desligou-se sozinha: nenhum fornecedor estava guardado para fazer os vetores. Nada foi enviado a outro fornecedor, e os vetores foram apagados. Ative-a de novo para escolher quem os faz.',
   'ks.semSends':
     'Ligada, o texto dos ficheiros e conversas indexados é enviado para {provider} ({model}) com a sua chave, algumas partes de cada vez, e transformado em vetores - listas de números que representam o significado. Cada pesquisa envia também a sua consulta. Os vetores ficam neste dispositivo; uma cópia de segurança não os inclui (são refeitos a partir do texto). Desligar apaga-os.',
   'ks.semSwitchAsk':

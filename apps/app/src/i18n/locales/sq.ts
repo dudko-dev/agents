@@ -417,6 +417,8 @@ const sq: Catalog = {
     'Kërkimi sipas kuptimit u fik vetë: {provider}, që bënte vektorët, nuk është më i lidhur ose nuk mund t’i bëjë më. Asgjë nuk u dërgua te një ofrues tjetër dhe vektorët u fshinë. Ndizeni përsëri për të zgjedhur kush i bën.',
   'ks.semOffModel':
     'Kërkimi sipas kuptimit u fik vetë: {model} nuk është më në listën e modeleve të {provider}. Asgjë nuk u dërgua te një model tjetër dhe vektorët u fshinë. Ndizeni përsëri për të zgjedhur një model.',
+  'ks.semOffUnsaved':
+    'Kërkimi sipas kuptimit u fik vetë: nuk ishte ruajtur asnjë ofrues për të bërë vektorët. Asgjë nuk u dërgua te një ofrues tjetër dhe vektorët u fshinë. Ndizeni përsëri për të zgjedhur kush i bën.',
   'ks.semSends':
     'Kur është ndezur, teksti i skedarëve dhe bisedave të indeksuara dërgohet te {provider} ({model}) me çelësin tuaj, disa pjesë njëherësh, dhe kthehet në vektorë - lista numrash që përfaqësojnë kuptimin. Çdo kërkim dërgon edhe pyetjen e vet. Vektorët mbeten në këtë pajisje; një kopje rezervë nuk i përmban (bëhen përsëri nga teksti). Fikja i fshin.',
   'ks.semSwitchAsk':

@@ -148,17 +148,16 @@ export interface AppSettings {
   embeddingModel?: RoleModel
   /**
    * Why "Search by meaning" turned itself off - the provider that made the vectors is no longer
-   * connected or can no longer make them (`provider`), or the model is gone from its listing
-   * (`model`) - and which they were, for Settings to say so. Cleared when it is turned on again.
+   * connected or can no longer make them (`provider`), the model is gone from its listing
+   * (`model`) - and which they were; or no provider was saved for it (`unsaved`: a record from
+   * before the provider was saved when it is turned on). For Settings to say so; cleared when it
+   * is turned on again.
    */
   semanticOff?: SemanticOff
 }
 
-export interface SemanticOff {
-  reason: 'provider' | 'model'
-  provider: ProviderId
-  model?: string
-}
+export type SemanticOff =
+  { reason: 'provider' | 'model'; provider: ProviderId; model?: string } | { reason: 'unsaved' }
 
 export const DEFAULT_SETTINGS: AppSettings = {
   v: SETTINGS_VERSION,
@@ -236,6 +235,7 @@ export const parseRoleModel = (value: unknown): RoleModel | undefined => {
 const parseSemanticOff = (value: unknown): SemanticOff | undefined => {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined
   const { reason, provider, model } = value as Record<string, unknown>
+  if (reason === 'unsaved') return { reason }
   if ((reason !== 'provider' && reason !== 'model') || !isProviderId(provider)) return undefined
   return {
     reason,

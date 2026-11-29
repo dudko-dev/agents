@@ -279,7 +279,10 @@ hit found by meaning alone - none of the words in it - is marked as such in the 
 (`match: "meaning"`), so the assistant knows it is approximate; and a part counts as found by
 meaning only above a floor of similarity for its model (each provider's models score unrelated
 text at another level - the values and why are in `src/knowledge/limits.ts`), so a search for
-something that is not there (an invoice number that does not exist) still finds nothing.
+something that is not there (an invoice number that does not exist) still finds nothing. The
+floors are a judgment from how these models are commonly reported to score, not measured here,
+and they err on the high side: a relevant part just under its model's floor is found by its
+words or not at all.
 
 **Who receives your text never changes by itself.** Turning it on saves the provider and the
 model Settings showed (before that, Settings suggests your pick, else the chat's provider, else
@@ -287,8 +290,10 @@ the first that can); only they embed, whatever the chat uses later or whatever y
 use another one, pick it in Settings: it asks first - what is sent where and what it costs, as
 everything is embedded again with it. If that provider's key is removed, or the model leaves its
 listing, Search by meaning turns itself OFF (the vectors deleted, nothing sent anywhere else) and
-Settings says why. While the app has not read your keys or the model's listing yet, nothing is
-sent and nothing is deleted.
+Settings says why - also when no provider was saved for it at all (it was turned on before the
+app saved one). While the app has not read your keys or the model's listing yet (or reads the
+listing again), nothing more is sent and nothing is deleted; then it carries on as it was - a
+Stop stays a Stop, a failure waits for Try again, and a batch already sent is kept.
 
 | Provider | Model the app picks (you can pick another) | Price (read 2026-11-29) |
 | --- | --- | --- |
@@ -308,10 +313,14 @@ not be checked from here (its listing keeps no embedding model) - a follow-up.
   them. Before you turn it on, Settings estimates the tokens and the price from what the index
   holds now; while it runs, it shows the progress, the tokens sent, and Stop. A batch already sent
   is kept when a file changes meanwhile (only the parts whose text changed are dropped).
-- **Two tabs**: one embeds at a time (a lock in the browser), so the bounds hold across them; the
-  other takes from the database what the first made. At a hand-over one minute may carry the bound
-  twice, once. A tab still on when another turns it off writes no vector after it.
-- **Stop** stops everything: the requests and the searches' queries, until you resume.
+- **Two tabs**: one embeds at a time (a lock in the browser); the other takes from the database
+  what the first made. The per-minute bound is counted by the tab that holds the lock, and the
+  lock changes hands whenever that tab's work pauses for a change (a file or a chat saved) - so
+  across tabs a minute can reach about twice the bound, each time it changes hands. A search's
+  query is not under the lock: it counts in its own tab's minute only. A tab still on when another
+  turns it off writes no vector after it.
+- **Stop** stops everything: the requests and the searches' queries, until you resume. While it
+  waits out a quota answer, a search sends no query either (words alone).
 - **A failure** (the key refused, the quota or balance, no answer) stops the work and says so -
   one minute's wait for a per-minute limit, three times at most; nothing else is retried. While it
   is stopped no query is sent either. Search by words goes on as before, and so does a search
@@ -326,8 +335,9 @@ not be checked from here (its listing keeps no embedding model) - a follow-up.
   also from a tab whose index never started; a query still in flight is aborted. Other tabs follow
   the setting; a vector another tab made is taken from the database, not sent again.
 - **After an update**: the index's database gains its vectors in a new version. A tab of the
-  older app lets go of it at once; one that does not leaves the search unavailable in the new tab
-  (the assistant says to reload or close the other tabs) until it does - then it goes on by itself.
+  older app lets go of it at once; one that does not (a frozen tab) leaves the search - by words
+  too - waiting in the new tab (the assistant says to reload or close the other tabs) until it
+  does; then it goes on by itself.
 
 ## MCP servers
 

@@ -421,6 +421,8 @@ const cs: Catalog = {
     'Hledání podle významu se samo vypnulo: {provider}, který vytvářel vektory, už není připojen nebo je už vytvářet nemůže. Nic nebylo odesláno jinému poskytovateli a vektory byly smazány. Zapněte je znovu a vyberte, kdo je bude vytvářet.',
   'ks.semOffModel':
     'Hledání podle významu se samo vypnulo: {model} už není v seznamu modelů {provider}. Nic nebylo odesláno jinému modelu a vektory byly smazány. Zapněte je znovu a vyberte model.',
+  'ks.semOffUnsaved':
+    'Hledání podle významu se samo vypnulo: nebyl uložen žádný poskytovatel, který by vytvářel vektory. Nic nebylo odesláno jinému poskytovateli a vektory byly smazány. Zapněte je znovu a vyberte, kdo je bude vytvářet.',
   'ks.semSends':
     'Když je zapnuté, text vašich indexovaných souborů a chatů se posílá do {provider} ({model}) s vaším klíčem, po několika částech, a mění se na vektory - řady čísel, které vyjadřují význam. Každé hledání pošle i svůj dotaz. Vektory zůstávají v tomto zařízení; záloha je neobsahuje (vytvoří se znovu z textu). Vypnutí je smaže.',
   'ks.semSwitchAsk':

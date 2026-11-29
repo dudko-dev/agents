@@ -429,6 +429,8 @@ const ca: Catalog = {
     'La cerca per significat s’ha desactivat sola: {provider}, que feia els vectors, ja no està connectat o ja no els pot fer. No s’ha enviat res a cap altre proveïdor, i els vectors s’han esborrat. Torna-la a activar per triar qui els fa.',
   'ks.semOffModel':
     'La cerca per significat s’ha desactivat sola: {model} ja no és a la llista de models de {provider}. No s’ha enviat res a cap altre model, i els vectors s’han esborrat. Torna-la a activar per triar un model.',
+  'ks.semOffUnsaved':
+    'La cerca per significat s’ha desactivat sola: no hi havia cap proveïdor desat per fer els vectors. No s’ha enviat res a cap altre proveïdor, i els vectors s’han esborrat. Torna-la a activar per triar qui els fa.',
   'ks.semSends':
     'Activada, el text dels fitxers i xats indexats s’envia a {provider} ({model}) amb la teva clau, unes quantes parts cada vegada, i es converteix en vectors: llistes de nombres que representen el significat. Cada cerca també envia la consulta. Els vectors es queden en aquest dispositiu; una còpia de seguretat no els inclou (es tornen a fer a partir del text). Desactivar-la els esborra.',
   'ks.semSwitchAsk':

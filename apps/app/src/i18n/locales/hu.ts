@@ -427,6 +427,8 @@ const hu: Catalog = {
     'A jelentés szerinti keresés magától kikapcsolt: a(z) {provider}, amely a vektorokat készítette, már nincs csatlakoztatva, vagy már nem tudja elkészíteni őket. Semmi sem ment más szolgáltatóhoz, a vektorok pedig törlődtek. Kapcsolja be újra, hogy kiválassza, ki készítse őket.',
   'ks.semOffModel':
     'A jelentés szerinti keresés magától kikapcsolt: a(z) {model} már nincs a(z) {provider} modelljeinek listáján. Semmi sem ment más modellhez, a vektorok pedig törlődtek. Kapcsolja be újra, hogy modellt válasszon.',
+  'ks.semOffUnsaved':
+    'A jelentés szerinti keresés magától kikapcsolt: nem volt elmentve szolgáltató, amely a vektorokat készíti. Semmi sem ment más szolgáltatóhoz, a vektorok pedig törlődtek. Kapcsolja be újra, hogy kiválassza, ki készítse őket.',
   'ks.semSends':
     'Bekapcsolva az indexelt fájlok és csevegések szövege az Ön kulcsával a(z) {provider} szolgáltatóhoz ({model}) kerül, egyszerre néhány rész, és vektorokká alakul - a jelentést kifejező számsorokká. Minden keresés a kérdését is elküldi. A vektorok ezen az eszközön maradnak; a biztonsági mentés nem tartalmazza őket (a szövegből újra elkészülnek). A kikapcsolás törli őket.',
   'ks.semSwitchAsk':

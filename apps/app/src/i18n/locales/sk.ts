@@ -421,6 +421,8 @@ const sk: Catalog = {
     'Vyhľadávanie podľa významu sa samo vyplo: {provider}, ktorý vytváral vektory, už nie je pripojený alebo ich už nemôže vytvárať. Nič sa neodoslalo inému poskytovateľovi a vektory boli vymazané. Zapnite ho znova a vyberte, kto ich bude vytvárať.',
   'ks.semOffModel':
     'Vyhľadávanie podľa významu sa samo vyplo: {model} už nie je v zozname modelov {provider}. Nič sa neodoslalo inému modelu a vektory boli vymazané. Zapnite ho znova a vyberte model.',
+  'ks.semOffUnsaved':
+    'Vyhľadávanie podľa významu sa samo vyplo: nebol uložený žiadny poskytovateľ, ktorý by vytváral vektory. Nič sa neodoslalo inému poskytovateľovi a vektory boli vymazané. Zapnite ho znova a vyberte, kto ich bude vytvárať.',
   'ks.semSends':
     'Keď je zapnuté, text vašich indexovaných súborov a chatov sa posiela do {provider} ({model}) s vaším kľúčom, po niekoľkých častiach, a mení sa na vektory - rady čísel, ktoré vyjadrujú význam. Každé hľadanie pošle aj svoj dopyt. Vektory zostávajú v tomto zariadení; záloha ich neobsahuje (vytvoria sa znova z textu). Vypnutie ich vymaže.',
   'ks.semSwitchAsk':

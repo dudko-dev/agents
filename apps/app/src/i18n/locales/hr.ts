@@ -424,6 +424,8 @@ const hr: Catalog = {
     'Pretraživanje po značenju samo se isključilo: {provider}, koji je izrađivao vektore, više nije povezan ili ih više ne može izrađivati. Ništa nije poslano drugom pružatelju, a vektori su izbrisani. Ponovno ga uključite da biste odabrali tko ih izrađuje.',
   'ks.semOffModel':
     'Pretraživanje po značenju samo se isključilo: {model} više nije na popisu modela pružatelja {provider}. Ništa nije poslano drugom modelu, a vektori su izbrisani. Ponovno ga uključite da biste odabrali model.',
+  'ks.semOffUnsaved':
+    'Pretraživanje po značenju samo se isključilo: nije bio spremljen nijedan pružatelj koji izrađuje vektore. Ništa nije poslano drugom pružatelju, a vektori su izbrisani. Ponovno ga uključite da biste odabrali tko ih izrađuje.',
   'ks.semSends':
     'Kad je uključeno, tekst vaših indeksiranih datoteka i razgovora šalje se pružatelju {provider} ({model}) s vašim ključem, nekoliko dijelova odjednom, i pretvara u vektore - nizove brojeva koji predstavljaju značenje. Svako pretraživanje šalje i svoj upit. Vektori ostaju na ovom uređaju; sigurnosna kopija ih ne sadrži (ponovno se izrađuju iz teksta). Isključivanje ih briše.',
   'ks.semSwitchAsk':

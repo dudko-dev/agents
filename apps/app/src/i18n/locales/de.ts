@@ -432,6 +432,8 @@ const de: Catalog = {
     'Die Suche nach Bedeutung hat sich selbst ausgeschaltet: {provider}, der die Vektoren erstellt hat, ist nicht mehr verbunden oder kann sie nicht mehr erstellen. An keinen anderen Anbieter wurde etwas gesendet, und die Vektoren wurden gelöscht. Schalten Sie sie wieder ein, um zu wählen, wer sie erstellt.',
   'ks.semOffModel':
     'Die Suche nach Bedeutung hat sich selbst ausgeschaltet: {model} steht nicht mehr in der Modellliste von {provider}. An kein anderes Modell wurde etwas gesendet, und die Vektoren wurden gelöscht. Schalten Sie sie wieder ein, um ein Modell zu wählen.',
+  'ks.semOffUnsaved':
+    'Die Suche nach Bedeutung hat sich selbst ausgeschaltet: Es war kein Anbieter gespeichert, der die Vektoren erstellt. An keinen anderen Anbieter wurde etwas gesendet, und die Vektoren wurden gelöscht. Schalten Sie sie wieder ein, um zu wählen, wer sie erstellt.',
   'ks.semSends':
     'Eingeschaltet wird der Text Ihrer indexierten Dateien und Chats mit Ihrem Schlüssel an {provider} ({model}) gesendet, einige Teile auf einmal, und in Vektoren verwandelt - Zahlenreihen, die für die Bedeutung stehen. Jede Suche sendet auch ihre Anfrage. Die Vektoren bleiben auf diesem Gerät; eine Sicherung enthält sie nicht (sie werden aus dem Text neu erstellt). Ausschalten löscht sie.',
   'ks.semSwitchAsk':

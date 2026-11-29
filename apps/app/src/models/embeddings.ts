@@ -1,5 +1,6 @@
 import { PROVIDERS } from '../providers/registry.ts'
 import type { Listing, ModelInfo, ProviderId } from '../providers/types.ts'
+import type { SemanticOff } from '../state/settings.ts'
 import type { RoleModel } from './roles.ts'
 import { isOutdated } from './tiers.ts'
 
@@ -101,8 +102,9 @@ export const embeddingEstimate = (
  * - `on` - the provider and the model SAVED when it was turned on (or the person changed to);
  * - `save` - on, the person just picked another provider: its model is to be saved (the one
  *   Settings showed - `pickEmbeddingModel`'s) before anything is sent;
- * - `gone` - on, but the saved provider is no longer connected or can no longer embed, or the
- *   saved model is no longer in its listing: it is to be turned OFF, and Settings says why. Never
+ * - `gone` - on, but the saved provider is no longer connected or can no longer embed, the saved
+ *   model is no longer in its listing, or no provider is saved at all (`unsaved`: a record from
+ *   before it was saved): it is to be turned OFF, and Settings says why (`semanticOffOf`). Never
  *   a fallback to another provider or model - the chat's provider, a new connection or a better
  *   default never change who receives the person's text.
  */
@@ -111,7 +113,8 @@ export type SemanticResolution =
   | { kind: 'unknown' }
   | { kind: 'on'; provider: ProviderId; modelId: string }
   | { kind: 'save'; provider: ProviderId; modelId: string }
-  | { kind: 'gone'; reason: 'provider' | 'model'; provider?: ProviderId; model?: string }
+  | { kind: 'gone'; reason: 'provider' | 'model'; provider: ProviderId; model?: string }
+  | { kind: 'gone'; reason: 'unsaved' }
 
 export const resolveSemantic = (input: {
   on: boolean
@@ -129,7 +132,7 @@ export const resolveSemantic = (input: {
   if (!input.connectionsKnown) return { kind: 'unknown' }
   const { provider } = input
   const model = input.model && input.model.provider === provider ? input.model.id : undefined
-  if (!provider) return { kind: 'gone', reason: 'provider' }
+  if (!provider) return { kind: 'gone', reason: 'unsaved' }
   if (!input.connected.includes(provider) || !canEmbed(provider))
     return { kind: 'gone', reason: 'provider', provider, ...(model ? { model } : {}) }
   const listing = input.listing
@@ -147,3 +150,9 @@ export const resolveSemantic = (input: {
     return { kind: 'gone', reason: 'model', provider, model }
   return { kind: 'on', provider, modelId: model }
 }
+
+/** Why it turned itself off, as the settings keep it for Settings to say (`semanticOff`). */
+export const semanticOffOf = (gone: Extract<SemanticResolution, { kind: 'gone' }>): SemanticOff =>
+  gone.reason === 'unsaved'
+    ? { reason: 'unsaved' }
+    : { reason: gone.reason, provider: gone.provider, ...(gone.model ? { model: gone.model } : {}) }

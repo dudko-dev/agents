@@ -25,9 +25,10 @@ import type { StoredVector } from './vectors.ts'
  *
  * The upgrade from version 1 (no vectors) waits while a tab of the older app still holds the
  * database - that app closes its connection on the upgrade's `versionchange`, so the wait is
- * short. One that does not let go within `blockedWaitMs` fails the open as `Blocked`; the open is
- * asked again at the next change (`service.ts`), and the upgrade, still queued, goes on as soon
- * as the other tab lets go.
+ * short. One that does not let go within `blockedWaitMs` fails the open as `Blocked`, and the
+ * index - word search too - waits for that tab: the open is asked again later (`service.ts`),
+ * always over the ONE request still queued (never a second beside it), and the upgrade goes on
+ * as soon as the other tab lets go.
  */
 
 const blocked = (): Error => {
@@ -60,6 +61,14 @@ const result = <T>(r: IDBRequest<T>): Promise<T> =>
 
 export class IdbKnowledgeStore implements KnowledgeStore {
   private opened: Promise<IDBDatabase> | undefined
+  /**
+   * The ONE open request of this worker until it ends - a blocked one included: an open asked
+   * again while it waits waits for that same request, so no second request queues up behind it.
+   */
+  private request: Promise<IDBDatabase> | undefined
+  /** That request is blocked (another tab holds the database at the older version). */
+  private blockedNow = false
+  private readonly onBlocked = new Set<() => void>()
   private closed = false
   private readonly onClosed: () => void
 
@@ -67,12 +76,9 @@ export class IdbKnowledgeStore implements KnowledgeStore {
     this.onClosed = onClosed
   }
 
-  private db(): Promise<IDBDatabase> {
-    if (this.closed) return Promise.reject(new Error('closed'))
-    this.opened ??= new Promise<IDBDatabase>((resolve, reject) => {
+  private openRequest(): Promise<IDBDatabase> {
+    return new Promise<IDBDatabase>((resolve, reject) => {
       const req = indexedDB.open(DB, VERSION)
-      let late: ReturnType<typeof setTimeout> | undefined
-      let given = false
       req.onupgradeneeded = () => {
         const db = req.result
         if (!db.objectStoreNames.contains(META)) db.createObjectStore(META)
@@ -83,14 +89,8 @@ export class IdbKnowledgeStore implements KnowledgeStore {
           db.createObjectStore(VECTORS, { keyPath: 'id' }).createIndex('doc', 'doc')
       }
       req.onsuccess = () => {
-        clearTimeout(late)
+        this.blockedNow = false
         const db = req.result
-        if (given) {
-          // The open was given up while blocked: this connection is not used - the next open,
-          // made now that nothing blocks it, is.
-          db.close()
-          return
-        }
         db.onversionchange = () => {
           db.close()
           this.closed = true
@@ -103,22 +103,54 @@ export class IdbKnowledgeStore implements KnowledgeStore {
         resolve(db)
       }
       req.onerror = () => {
-        clearTimeout(late)
+        this.blockedNow = false
+        this.request = undefined
         reject(req.error)
       }
-      // Another tab holds the database at the older version: wait for it to let go, a while.
+      // Another tab holds the database at the older version: each open waiting for this request
+      // waits a while (`blockedWaitMs`), then says so; the request itself stays queued.
       req.onblocked = () => {
+        this.blockedNow = true
+        for (const blocked of [...this.onBlocked]) blocked()
+      }
+    })
+  }
+
+  private db(): Promise<IDBDatabase> {
+    if (this.closed) return Promise.reject(new Error('closed'))
+    if (this.opened) return this.opened
+    const request = (this.request ??= this.openRequest())
+    const opening = new Promise<IDBDatabase>((resolve, reject) => {
+      let late: ReturnType<typeof setTimeout> | undefined
+      const giveUp = () => {
         clearTimeout(late)
         late = setTimeout(() => {
-          given = true
+          this.onBlocked.delete(giveUp)
           reject(blocked())
         }, EMBEDDING_LIMITS.blockedWaitMs)
       }
+      const settle = () => {
+        clearTimeout(late)
+        this.onBlocked.delete(giveUp)
+      }
+      request.then(
+        (db) => {
+          settle()
+          resolve(db)
+        },
+        (err: unknown) => {
+          settle()
+          reject(err)
+        },
+      )
+      this.onBlocked.add(giveUp)
+      if (this.blockedNow) giveUp()
     })
-    this.opened.catch(() => {
-      this.opened = undefined
+    this.opened = opening
+    opening.catch(() => {
+      if (this.opened === opening) this.opened = undefined
     })
-    return this.opened
+    return opening
   }
 
   async meta(): Promise<IndexMeta | undefined> {

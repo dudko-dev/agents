@@ -84,9 +84,11 @@ export type TextFormat = (typeof TEXT_EXTENSIONS)[keyof typeof TEXT_EXTENSIONS]
  *   core's estimate (`estimateTokens`: by kind of character - Cyrillic, Greek, CJK count two to
  *   four times what English does), which errs HIGH, so the real count stays under the bound in
  *   any script. A search's query counts too (one request, its tokens); a query over the bound is
- *   answered by words alone rather than wait. The bound is a tab's: one tab embeds at a time (a
- *   lock, `service.ts`), so two tabs do not double it - at a hand-over the new tab's minute starts
- *   empty, so one minute may see up to twice the bound once.
+ *   answered by words alone rather than wait. The bound is the lock holder's own: one tab embeds
+ *   at a time (a lock, `service.ts`), but the lock changes hands whenever the holder's work stops
+ *   for a pass (a file or a chat changed), and the new holder counts its own minute from what IT
+ *   sent - so across tabs one minute can reach about twice the bound, each time the lock changes
+ *   hands. A search's query is not under the lock and counts only in its own tab's minute.
  * - `maxVectors` 8,000: more than the chunks the index's 8 million characters make (~4,000-6,500),
  *   and at 768 numbers each ~25 MB in the worker's memory and on disk - a phone's worker holds it.
  * - `quotaWaitMs` 60 s and `maxQuotaWaits` 3: a 429 waits a minute and tries that batch again, at
@@ -97,7 +99,9 @@ export type TextFormat = (typeof TEXT_EXTENSIONS)[keyof typeof TEXT_EXTENSIONS]
  *   and never one under the model's absolute floor (`semanticFloor`), so a query that matches
  *   nothing finds nothing by meaning.
  * - `blockedWaitMs` 10 s: how long the index waits for another tab of an older app to let go of
- *   its database before it says so (it tries again at the next change).
+ *   its database before it says so. Until that tab lets go the whole index waits - word search
+ *   too (the tools say to reload or close the other tab); it tries again later, over the one open
+ *   request still queued.
  */
 export const EMBEDDING_LIMITS = {
   perRequest: 32,
@@ -117,7 +121,10 @@ export const EMBEDDING_LIMITS = {
  * The lowest cosine similarity a chunk may have to count as found by meaning, per model (the key
  * of the vectors: `provider|model|size`). Each provider's models put unrelated text at a different
  * level, so one number cannot do for all; each errs HIGH - on "nothing found", which the model can
- * say, rather than on unrelated hits it would take as answers (BM25F still finds the words):
+ * say, rather than on unrelated hits it would take as answers (BM25F still finds the words).
+ * These are a JUDGMENT from the ranges the providers' models are commonly reported to give, NOT
+ * measured here (no recorded similarities of these models are in the tests): a relevant passage
+ * just under a floor is found by its words or not at all. Change one with a measurement.
  *
  * - Google `gemini-embedding-*`: their similarities are compressed upwards - unrelated passages
  *   commonly score 0.5-0.6 and a passage that answers the query 0.7 and above - so 0.65.
