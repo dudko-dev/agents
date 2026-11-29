@@ -131,6 +131,10 @@ const ht: Catalog = {
   'img.picturesDraw': 'Toujou desinen',
   'img.picturesNote':
     '«Mande m»: yon fwa pa chat, asistan an mande si pou l jenere yon imaj (sa sèvi ak kota imaj kle sa a) oswa desinen l an SVG.',
+  'img.references':
+    'Pou yon imaj ou oswa yon bagay ou montre (yon foto ou tache, yon imaj nan fichye ou), asistan an voye imaj sa a bay {provider} ansanm ak deskripsyon an, pou rezilta a sanble l.',
+  'img.noReferences':
+    'Modèl imaj sa a travay ak mo sèlman: li pa ka sèvi ak yon foto ou tache, kidonk yon imaj ou p ap sanble w.',
   'img.refused': 'Imaj la pa fèt. {reason}',
   'search.title': 'Rechèch sou entènèt',
   'search.lead':
@@ -496,6 +500,8 @@ const ht: Catalog = {
   'awr.noAttachmentsWhileBusy':
     'Ou pa ka ajoute fichye pandan asistan an ap travay. Voye yo ak pwochen mesaj ou.',
   'awr.mediaImage': 'Imaj asistan an fè: {path}',
+  'awr.mediaReferences': 'Referans: {names}',
+  'awr.mediaReferencesUnused': 'Pa sèvi – modèl imaj sa a pa pran imaj referans: {names}',
   'awr.imageOpen': 'Louvri imaj {name}',
   'awr.imagePrevious': 'Imaj anvan an',
   'awr.imageNext': 'Imaj apre a',

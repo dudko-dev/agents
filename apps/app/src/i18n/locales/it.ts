@@ -139,6 +139,10 @@ const it: Catalog = {
   'img.picturesDraw': 'Disegna sempre',
   'img.picturesNote':
     '«Chiedimelo»: una volta per chat, l’assistente chiede se generare un’immagine (usa la quota di immagini di questa chiave) o disegnarla in SVG.',
+  'img.references':
+    'Per un’immagine di te o di qualcosa che mostri (una foto allegata, un’immagine dei tuoi file), l’assistente invia quell’immagine a {provider} insieme alla descrizione, perché il risultato le somigli.',
+  'img.noReferences':
+    'Questo modello di immagini lavora solo con le parole: non può usare una foto allegata, quindi un’immagine di te non ti somiglierà.',
   'img.refused': 'L’immagine non è stata creata. {reason}',
   'search.title': 'Ricerca web',
   'search.lead':
@@ -531,6 +535,9 @@ const it: Catalog = {
   'awr.noAttachmentsWhileBusy':
     'Non si possono aggiungere file mentre l’assistente lavora. Inviali con il prossimo messaggio.',
   'awr.mediaImage': 'Immagine creata dall’assistente: {path}',
+  'awr.mediaReferences': 'Riferimento: {names}',
+  'awr.mediaReferencesUnused':
+    'Non usata: questo modello di immagini non accetta immagini di riferimento: {names}',
   'awr.imageOpen': "Apri l'immagine {name}",
   'awr.imagePrevious': 'Immagine precedente',
   'awr.imageNext': 'Immagine successiva',

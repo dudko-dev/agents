@@ -32,6 +32,15 @@ export const MEDIA_MAX_SPEECH_CHARS = 4_000
 export const MEDIA_MAX_TRANSCRIPT_CHARS = 20_000
 // Audio files transcribed for one run's attachments at most.
 export const MEDIA_MAX_ATTACHED_AUDIO = 4
+// Reference pictures (`generate_image`'s `images`) sent with one prompt at most; each at most this
+// size, all of them together at most this much (Gemini takes 20 MB in one request, base64 adds a
+// third), and the longer side at most this many pixels. The bytes cap is checked before a file is
+// decoded. Pictures are not made smaller here (the Node agent has no canvas): a host downscales
+// what its people attach (the React composer does: 1568 px).
+export const MEDIA_MAX_REFERENCE_IMAGES = 4
+export const MEDIA_MAX_REFERENCE_BYTES = 8 * 1024 * 1024
+export const MEDIA_MAX_REFERENCE_TOTAL_BYTES = 12 * 1024 * 1024
+export const MEDIA_MAX_REFERENCE_SIDE = 4096
 // Where generated files go: this folder of the workspace (browser), of the run's directory (Node).
 export const MEDIA_FOLDER = 'media'
 
@@ -75,6 +84,14 @@ export const MEDIA_AUDIO_TYPES: Readonly<Record<string, string>> = {
   'audio/aac': 'aac',
   'audio/mp4': 'm4a',
   'audio/webm': 'webm',
+}
+
+// What an image model takes as a reference picture: PNG, JPEG and WebP. Not GIF (Gemini's image
+// models take none, nor do OpenAI's image edits), and never SVG: an SVG is markup, not a picture.
+export const MEDIA_REFERENCE_TYPES: Readonly<Record<string, string>> = {
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/webp': 'webp',
 }
 
 const ascii = (bytes: Uint8Array, at: number, text: string): boolean => {
@@ -170,6 +187,192 @@ export const acceptMedia = (
   }
   return { mediaType, ext }
 }
+
+// ── reference pictures ───────────────────────────────────────────────────────
+
+const u16be = (b: Uint8Array, i: number): number => (b[i] << 8) | b[i + 1]
+const u16le = (b: Uint8Array, i: number): number => b[i] | (b[i + 1] << 8)
+const u24le = (b: Uint8Array, i: number): number => b[i] | (b[i + 1] << 8) | (b[i + 2] << 16)
+const u32be = (b: Uint8Array, i: number): number => u16be(b, i) * 65536 + u16be(b, i + 2)
+
+export interface IImageSize {
+  width: number
+  height: number
+}
+
+const sizeOf = (width: number, height: number): IImageSize | undefined =>
+  width > 0 && height > 0 ? { width, height } : undefined
+
+// The size in pixels a PNG, JPEG, GIF or WebP says it is, read from its header (nothing is
+// decoded), or undefined when the bytes do not say (another format, a damaged or cut-off file).
+export const imageDimensions = (bytes: Uint8Array): IImageSize | undefined => {
+  const type = sniffMediaType(bytes)
+  if (type === 'image/png') {
+    // The first chunk is IHDR: its length, its name, then width and height.
+    return bytes.length >= 24 && ascii(bytes, 12, 'IHDR')
+      ? sizeOf(u32be(bytes, 16), u32be(bytes, 20))
+      : undefined
+  }
+  if (type === 'image/gif') {
+    return bytes.length >= 10 ? sizeOf(u16le(bytes, 6), u16le(bytes, 8)) : undefined
+  }
+  if (type === 'image/webp') {
+    if (ascii(bytes, 12, 'VP8 ')) {
+      // Lossy: a frame tag, the start code 9d 01 2a, then 14 bits of width and of height.
+      return bytes.length >= 30 && bytes[23] === 0x9d && bytes[24] === 0x01 && bytes[25] === 0x2a
+        ? sizeOf(u16le(bytes, 26) & 0x3fff, u16le(bytes, 28) & 0x3fff)
+        : undefined
+    }
+    if (ascii(bytes, 12, 'VP8L')) {
+      // Lossless: the signature 2f, then width - 1 and height - 1 in 14 bits each.
+      if (bytes.length < 25 || bytes[20] !== 0x2f) {
+        return undefined
+      }
+      const [b1, b2, b3, b4] = [bytes[21], bytes[22], bytes[23], bytes[24]]
+      return sizeOf(
+        1 + (((b2 & 0x3f) << 8) | b1),
+        1 + (((b4 & 0x0f) << 10) | (b3 << 2) | ((b2 & 0xc0) >> 6)),
+      )
+    }
+    if (ascii(bytes, 12, 'VP8X')) {
+      // Extended: the canvas's width - 1 and height - 1 in 24 bits each.
+      return bytes.length >= 30 ? sizeOf(1 + u24le(bytes, 24), 1 + u24le(bytes, 27)) : undefined
+    }
+    return undefined
+  }
+  if (type === 'image/jpeg') {
+    // The markers up to the first frame header (SOF0-SOF15 but DHT, JPG and DAC): its height
+    // and width. Every step moves forward, so the walk ends.
+    let i = 2
+    while (i + 9 <= bytes.length) {
+      if (bytes[i] !== 0xff) {
+        return undefined
+      }
+      const marker = bytes[i + 1]
+      if (marker === 0xff) {
+        i += 1
+        continue
+      }
+      if (marker === 0x01 || marker === 0xd8 || (marker >= 0xd0 && marker <= 0xd7)) {
+        i += 2
+        continue
+      }
+      if (marker === 0xd9 || marker === 0xda) {
+        return undefined
+      }
+      const length = u16be(bytes, i + 2)
+      if (length < 2) {
+        return undefined
+      }
+      if (
+        marker >= 0xc0 &&
+        marker <= 0xcf &&
+        marker !== 0xc4 &&
+        marker !== 0xc8 &&
+        marker !== 0xcc
+      ) {
+        return sizeOf(u16be(bytes, i + 7), u16be(bytes, i + 5))
+      }
+      i += 2 + length
+    }
+    return undefined
+  }
+  return undefined
+}
+
+export interface IAcceptedReference extends IAcceptedMedia, IImageSize {}
+
+// The checks a reference picture passes before it is sent to an image model: not empty, within
+// the size cap, its bytes a PNG, JPEG or WebP, its size in pixels readable and within the bound.
+// What the file is called or was declared to be is never asked. Throws MediaError.
+export const acceptReference = (bytes: Uint8Array, what: string): IAcceptedReference => {
+  if (!(bytes instanceof Uint8Array) || bytes.length === 0) {
+    throw new MediaError(`${what} is empty`)
+  }
+  if (bytes.length > MEDIA_MAX_REFERENCE_BYTES) {
+    throw new MediaError(
+      `${what} is ${mib(bytes.length)}; a reference picture is at most ${mib(MEDIA_MAX_REFERENCE_BYTES)} (${MEDIA_MAX_REFERENCE_BYTES} bytes)`,
+    )
+  }
+  const mediaType = sniffMediaType(bytes)
+  const ext = mediaType ? MEDIA_REFERENCE_TYPES[mediaType] : undefined
+  if (!mediaType || !ext) {
+    throw new MediaError(
+      `${what} is not a picture an image model takes as a reference (${Object.keys(MEDIA_REFERENCE_TYPES).join(', ')})` +
+        (mediaType ? `: its bytes are ${mediaType}` : ': its bytes are not a known image format'),
+    )
+  }
+  const size = imageDimensions(bytes)
+  if (!size) {
+    throw new MediaError(`${what}: its size in pixels cannot be read (a damaged or cut-off file)`)
+  }
+  if (Math.max(size.width, size.height) > MEDIA_MAX_REFERENCE_SIDE) {
+    throw new MediaError(
+      `${what} is ${size.width}x${size.height} px; a reference picture is at most ${MEDIA_MAX_REFERENCE_SIDE} px on its longer side`,
+    )
+  }
+  return { mediaType, ext, ...size }
+}
+
+// The reference pictures of one call together: refused once they come to more than the cap.
+// Called with the running total, before each file is decoded and again with what it decoded to.
+export const checkReferenceTotal = (total: number): void => {
+  if (total > MEDIA_MAX_REFERENCE_TOTAL_BYTES) {
+    throw new MediaError(
+      `${GENERATE_IMAGE_TOOL}: the reference pictures come to ${mib(total)}; together they are at most ${mib(MEDIA_MAX_REFERENCE_TOTAL_BYTES)}`,
+    )
+  }
+}
+
+// The `images` the model sent: a list of paths (one path alone is taken as a list of one),
+// trimmed, without repeats, at most MEDIA_MAX_REFERENCE_IMAGES. Whether a path is a file the run
+// may read is the caller's to decide. Throws MediaError.
+export const referencePaths = (input: unknown): string[] => {
+  if (input === undefined || input === null) {
+    return []
+  }
+  const list: unknown[] = typeof input === 'string' ? [input] : Array.isArray(input) ? input : [0]
+  const paths: string[] = []
+  for (const item of list) {
+    // A path is one line of text: no control character.
+    if (typeof item !== 'string' || item.length > 1024 || /[\u0000-\u001f\u007f]/.test(item)) {
+      throw new MediaError(`${GENERATE_IMAGE_TOOL}: images must be a list of file paths`)
+    }
+    const path = item.trim()
+    if (path && !paths.includes(path)) {
+      paths.push(path)
+    }
+  }
+  if (paths.length > MEDIA_MAX_REFERENCE_IMAGES) {
+    throw new MediaError(
+      `${GENERATE_IMAGE_TOOL}: ${paths.length} reference pictures; at most ${MEDIA_MAX_REFERENCE_IMAGES} go with one image`,
+    )
+  }
+  return paths
+}
+
+// What became of the reference pictures of one generate_image call: in its result (with the
+// sentence the model must read when they were not sent) and in its `media.generated` event.
+// Paths and a count only: the bytes are never in either.
+export interface IReferenceUse {
+  // Sent to the image model with the prompt (false: the model takes none; the text alone was).
+  used: boolean
+  count: number
+  paths: string[]
+}
+
+export interface IReferenceResult extends IReferenceUse {
+  note?: string
+}
+
+export const referencesNotUsed = (count: number): string =>
+  `This image model takes no reference pictures: the ${count === 1 ? 'picture' : `${count} pictures`} in "images" ${count === 1 ? 'was' : 'were'} NOT sent, and the image was made from the text prompt alone. ` +
+  "Do not say or suggest that it was made from the user's picture or looks like it: say that it was made from a description."
+
+export const referenceResult = (paths: string[], used: boolean): IReferenceResult =>
+  used
+    ? { used: true, count: paths.length, paths }
+    : { used: false, count: paths.length, paths, note: referencesNotUsed(paths.length) }
 
 // ── file names ───────────────────────────────────────────────────────────────
 
@@ -421,11 +624,23 @@ export const wrapTranscript = (block: ITranscriptBlock): string => {
 export const withTranscripts = (input: string, blocks: ITranscriptBlock[]): string =>
   blocks.length ? [input, ...blocks.map(wrapTranscript)].join('\n\n') : input
 
-export const generateImageDescription = (where: string): string =>
+// `from`: where the reference pictures of `images` are read (e.g. "of the workspace");
+// `takesImages`: whether this image model takes them (else the description says they are not sent).
+export const generateImageDescription = (
+  where: string,
+  from = 'of the workspace',
+  takesImages = false,
+): string =>
   'Generate ONE image from a text prompt. The image is saved as a file ' +
   `${where} and shown to the user; you get back its path, type and size - never the picture itself, ` +
   'so do not describe what it looks like beyond what you asked for. ' +
-  'The prompt is sent to an outside image-generation service: do not put secrets or private data into it. ' +
+  (takesImages
+    ? `images (optional): up to ${MEDIA_MAX_REFERENCE_IMAGES} paths of pictures ${from} (PNG, JPEG or WebP) that the image model SEES as references. ` +
+      'Pass them whenever the result must look like a real person, animal or thing the user showed you - a picture of the user ("me"), of someone or something of theirs, or "like this" / "in this style": ' +
+      'pass the picture itself (e.g. the photo they attached) and say in the prompt what to take from it ("the man in the first picture, riding a dinosaur"). Never describe a person\'s face or a thing in words instead of passing their picture. ' +
+      'The prompt and the pictures in images are sent to an outside image-generation service: do not put secrets or private data into them. '
+    : 'This image model takes no reference pictures: images are not sent and the picture is made from the text alone - when the user wants their own face, pet or thing in it, tell them it is made from a description and will not look like their photo. ' +
+      'The prompt is sent to an outside image-generation service: do not put secrets or private data into it. ') +
   'Each call costs money and a run has a small budget of media calls: generate only what the user asked for.'
 
 export const generateSpeechDescription = (where: string): string =>

@@ -11,6 +11,10 @@ import {
   MEDIA_MAX_AUDIO_INPUT_BYTES,
   MEDIA_MAX_IMAGE_BYTES,
   MEDIA_MAX_PROMPT_CHARS,
+  MEDIA_MAX_REFERENCE_BYTES,
+  MEDIA_MAX_REFERENCE_IMAGES,
+  MEDIA_MAX_REFERENCE_SIDE,
+  MEDIA_MAX_REFERENCE_TOTAL_BYTES,
   MEDIA_MAX_SPEECH_BYTES,
   MEDIA_MAX_SPEECH_CHARS,
   MEDIA_MAX_TRANSCRIPT_CHARS,
@@ -28,15 +32,19 @@ import {
 } from '../dist/index.js'
 import {
   base64Of,
+  gifOf,
   htmlBytes,
   jpegBytes,
+  jpegOf,
   mockImageModel,
   mockSpeechModel,
   mockTranscriptionModel,
   mp3Bytes,
   pngBytes,
+  pngOf,
   svgBytes,
   wavBytes,
+  webpOf,
 } from './helpers/media-models.ts'
 import { scriptedModel, stageOf, type CallInfo, type Reply } from './helpers/scripted-model.ts'
 
@@ -383,6 +391,331 @@ test('a generated file never replaces one that exists', async () => {
   } finally {
     globalThis.crypto.getRandomValues = real
   }
+})
+
+// ── generate_image: reference pictures ───────────────────────────────────────
+
+interface IReferenced extends ISaved {
+  references?: { used: boolean; count: number; paths: string[]; note?: string }
+}
+
+const photo = pngOf(640, 480, 2_000)
+const takes = (extra: Partial<IMediaConfig> = {}) => {
+  const image = mockImageModel(pngBytes(300), { supportsFileInputs: true })
+  return { image, media: { imageModel: image.model, ...extra } as IMediaConfig }
+}
+const put = (vfs: VirtualFileSystem, path: string, bytes: Uint8Array, mimeType = 'image/png') =>
+  vfs.write(path, bytes, { mimeType })
+
+test('references: a picture of the workspace goes with the prompt - the model gets text AND the image; the result and the event name the path, never the bytes', async () => {
+  const { image, media } = takes()
+  await withRun(media, async (h) => {
+    await put(h.vfs, '/attachments/me.png', photo)
+    const out = (await h.call(GENERATE_IMAGE_TOOL, {
+      prompt: 'the man in the picture, riding a dinosaur',
+      images: ['/attachments/me.png'],
+    })) as IReferenced
+    assert.equal(image.calls.length, 1)
+    assert.equal(image.calls[0].prompt, 'the man in the picture, riding a dinosaur')
+    assert.deepEqual(image.calls[0].files, [{ mediaType: 'image/png', bytes: photo }])
+    assert.deepEqual(out.references, { used: true, count: 1, paths: ['/attachments/me.png'] })
+    const generated = h.events.find((e) => e.type === 'media.generated')
+    assert.ok(generated?.type === 'media.generated')
+    assert.deepEqual(generated.references, {
+      used: true,
+      count: 1,
+      paths: ['/attachments/me.png'],
+    })
+    // Nothing of the picture in the result or in any event.
+    assert.ok(!JSON.stringify([out, h.events]).includes(base64Of(photo).slice(0, 40)))
+    // Charged as any image: one call, one image.
+    assert.equal(h.usage().mediaCalls, 1)
+    assert.equal(h.usage().imagesGenerated, 1)
+    // The picture is read, never changed or moved.
+    assert.deepEqual(await bytesAt(h.vfs, '/attachments/me.png'), photo)
+  })
+})
+
+test('references: what is sent is what the bytes are - a PNG named .jpg goes as a PNG; JPEG and every kind of WebP are taken', async () => {
+  const { image, media } = takes()
+  await withRun(media, async (h) => {
+    await put(h.vfs, '/attachments/odd.jpg', photo, 'image/jpeg')
+    await put(h.vfs, '/a.jpg', jpegOf(800, 600, 500), 'image/jpeg')
+    await put(h.vfs, '/b.webp', webpOf(300, 200, 'lossy'), 'image/webp')
+    await put(h.vfs, '/c.webp', webpOf(300, 200, 'lossless'), 'image/webp')
+    await put(h.vfs, '/d.webp', webpOf(300, 200, 'extended'), 'image/webp')
+    await h.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: ['/attachments/odd.jpg', '/a.jpg'] })
+    await h.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: ['/b.webp', '/c.webp', '/d.webp'] })
+    assert.deepEqual(
+      image.calls.map((c) => c.files?.map((f) => f.mediaType)),
+      [
+        ['image/png', 'image/jpeg'],
+        ['image/webp', 'image/webp', 'image/webp'],
+      ],
+    )
+  })
+})
+
+test('references: a model that takes none makes the picture from the text, and the result says plainly they were not sent', async () => {
+  // Declares nothing (unknown), or says no: not sent. The host's word wins either way.
+  for (const media of [
+    { imageModel: mockImageModel(pngBytes(300)).model },
+    { imageModel: mockImageModel(pngBytes(300), { supportsFileInputs: false }).model },
+    {
+      imageModel: mockImageModel(pngBytes(300), { supportsFileInputs: true }).model,
+      imageInputs: false,
+    },
+  ] as IMediaConfig[]) {
+    await withRun(media, async (h) => {
+      await put(h.vfs, '/attachments/me.png', photo)
+      const out = (await h.call(GENERATE_IMAGE_TOOL, {
+        prompt: 'me riding a dinosaur',
+        images: ['/attachments/me.png', '/not/even/there.png'],
+      })) as IReferenced
+      assert.match(out.path, /^\/media\/image-/)
+      assert.equal(out.references?.used, false)
+      assert.equal(out.references?.count, 2)
+      assert.deepEqual(out.references?.paths, ['/attachments/me.png', '/not/even/there.png'])
+      assert.match(out.references?.note ?? '', /takes no reference pictures/)
+      assert.match(out.references?.note ?? '', /were NOT sent/)
+      assert.match(out.references?.note ?? '', /made from the text prompt alone/)
+      const generated = h.events.find((e) => e.type === 'media.generated')
+      assert.ok(generated?.type === 'media.generated' && generated.references?.used === false)
+      assert.equal(h.usage().imagesGenerated, 1)
+    })
+  }
+  // And what the model was given: the text, no file.
+  const plain = mockImageModel(pngBytes(300))
+  await withRun({ imageModel: plain.model }, async (h) => {
+    await put(h.vfs, '/attachments/me.png', photo)
+    await h.call(GENERATE_IMAGE_TOOL, { prompt: 'me', images: ['/attachments/me.png'] })
+    assert.deepEqual(plain.calls, [{ prompt: 'me', size: undefined, aspectRatio: undefined, n: 1 }])
+  })
+})
+
+test('references: which models take them - the model object (supportsFileInputs, also as a promise), or the host (imageInputs)', async () => {
+  const sent = async (media: IMediaConfig, image: ReturnType<typeof mockImageModel>) => {
+    await withRun(media, async (h) => {
+      await put(h.vfs, '/p.png', photo)
+      await h.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: ['/p.png'] })
+    })
+    return image.calls[0].files?.length ?? 0
+  }
+  const promised = mockImageModel(pngBytes(300), { supportsFileInputs: Promise.resolve(true) })
+  assert.equal(await sent({ imageModel: promised.model }, promised), 1)
+  const unknown = mockImageModel(pngBytes(300))
+  assert.equal(await sent({ imageModel: unknown.model, imageInputs: true }, unknown), 1)
+  const maybe = mockImageModel(pngBytes(300), { supportsFileInputs: Promise.resolve(undefined) })
+  assert.equal(await sent({ imageModel: maybe.model }, maybe), 0)
+  await assert.rejects(
+    createMedia({
+      media: {
+        files: new VirtualFileSystem({ memory: true }),
+        imageModel: unknown.model,
+        imageInputs: 'yes' as never,
+      },
+    }),
+    /media\.imageInputs must be true or false/,
+  )
+  // The description says which: when to pass the person's picture, or that none is sent.
+  const describe = async (media: IMediaConfig) =>
+    String(
+      (
+        (await createMedia({
+          media: { files: new VirtualFileSystem({ memory: true }), ...media },
+        }))!.tools[GENERATE_IMAGE_TOOL] as { description?: string }
+      ).description,
+    )
+  const yes = await describe({ imageModel: unknown.model, imageInputs: true })
+  assert.match(yes, /SEES as references/)
+  assert.match(yes, /a picture of the user \("me"\)/)
+  assert.match(
+    yes,
+    /Never describe a person's face or a thing in words instead of passing their picture/,
+  )
+  assert.match(yes, /the pictures in images are sent to an outside image-generation service/)
+  const no = await describe({ imageModel: unknown.model })
+  assert.match(no, /takes no reference pictures: images are not sent/)
+  assert.doesNotMatch(no, /SEES/)
+})
+
+test('references: only files of the workspace - a path that leaves it, or names nothing, is refused before a call is paid for', async () => {
+  const { image, media } = takes()
+  await withRun(media, async (h) => {
+    await put(h.vfs, '/attachments/me.png', photo)
+    for (const images of [['../../etc/passwd'], ['/../x.png'], ['/attachments/none.png']]) {
+      await assert.rejects(
+        h.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images }),
+        /is not a file of the workspace|no file .* in the workspace/,
+      )
+    }
+    assert.equal(image.calls.length, 0)
+    assert.equal(h.usage().mediaCalls, undefined, 'nothing was spent')
+    assert.deepEqual(await h.files(), ['/attachments/me.png'])
+  })
+})
+
+test('references: each must BE a picture an image model takes, by its bytes - not a text file, SVG, HTML, GIF, audio or a cut-off file', async () => {
+  const { image, media } = takes()
+  await withRun(media, async (h) => {
+    await h.vfs.write('/notes.png', 'not a picture at all', { mimeType: 'text/plain' })
+    await put(h.vfs, '/drawing.png', svgBytes(), 'image/svg+xml')
+    await put(h.vfs, '/page.png', htmlBytes(), 'text/html')
+    await put(h.vfs, '/anim.png', gifOf(64, 64))
+    await put(h.vfs, '/sound.png', wavBytes())
+    await put(h.vfs, '/cut.png', pngBytes(20))
+    const cases: [string, RegExp][] = [
+      ['/notes.png', /is a text file, not a picture/],
+      ['/drawing.png', /not a picture an image model takes as a reference/],
+      ['/page.png', /not a picture an image model takes as a reference/],
+      ['/anim.png', /its bytes are image\/gif/],
+      ['/sound.png', /its bytes are audio\/wav/],
+      ['/cut.png', /its size in pixels cannot be read/],
+    ]
+    for (const [path, why] of cases) {
+      await assert.rejects(h.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: [path] }), why)
+    }
+    // One bad picture among good ones: the call is refused whole.
+    await put(h.vfs, '/good.png', photo)
+    await assert.rejects(
+      h.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: ['/good.png', '/drawing.png'] }),
+      /not a picture/,
+    )
+    assert.equal(image.calls.length, 0)
+    assert.equal(h.usage().mediaCalls, undefined)
+  })
+})
+
+test('references: bounded - the count, the bytes of one, of all of them, and the pixels', async () => {
+  const { image, media } = takes()
+  await withRun(media, async (h) => {
+    const many = Array.from({ length: MEDIA_MAX_REFERENCE_IMAGES + 1 }, (_, i) => `/p${i}.png`)
+    for (const p of many) await put(h.vfs, p, photo)
+    await assert.rejects(
+      h.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: many }),
+      new RegExp(
+        `${MEDIA_MAX_REFERENCE_IMAGES + 1} reference pictures; at most ${MEDIA_MAX_REFERENCE_IMAGES}`,
+      ),
+    )
+    // Exactly the cap is fine, and a path given twice is counted once.
+    await h.call(GENERATE_IMAGE_TOOL, {
+      prompt: 'x',
+      images: [...many.slice(0, MEDIA_MAX_REFERENCE_IMAGES), '/p0.png', ' /p1.png '],
+    })
+    assert.equal(image.calls.at(-1)?.files?.length, MEDIA_MAX_REFERENCE_IMAGES)
+    // Two spellings of one file are one picture.
+    await h.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: ['/p0.png', 'p0.png', '//p0.png'] })
+    assert.equal(image.calls.at(-1)?.files?.length, 1)
+
+    // The pixels: the longer side, exactly.
+    await put(h.vfs, '/wide.png', pngOf(MEDIA_MAX_REFERENCE_SIDE + 1, 10))
+    await put(h.vfs, '/tall.jpg', jpegOf(10, MEDIA_MAX_REFERENCE_SIDE + 1), 'image/jpeg')
+    await put(h.vfs, '/edge.png', pngOf(MEDIA_MAX_REFERENCE_SIDE, MEDIA_MAX_REFERENCE_SIDE))
+    for (const p of ['/wide.png', '/tall.jpg']) {
+      await assert.rejects(
+        h.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: [p] }),
+        new RegExp(`at most ${MEDIA_MAX_REFERENCE_SIDE} px on its longer side`),
+      )
+    }
+    await h.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: ['/edge.png'] })
+
+    // The bytes of one: exactly the cap is taken, a byte more is not.
+    await put(h.vfs, '/max.png', pngOf(100, 100, MEDIA_MAX_REFERENCE_BYTES))
+    await put(h.vfs, '/over.png', pngOf(100, 100, MEDIA_MAX_REFERENCE_BYTES + 1))
+    await h.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: ['/max.png'] })
+    await assert.rejects(
+      h.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: ['/over.png'] }),
+      /a reference picture is at most/,
+    )
+  })
+  // All of them together: two that pass one by one, too much together.
+  const big = Math.ceil(MEDIA_MAX_REFERENCE_TOTAL_BYTES / 2) + 1
+  const pair = takes()
+  await withRun(pair.media, async (h) => {
+    await put(h.vfs, '/a.png', pngOf(100, 100, big))
+    await put(h.vfs, '/b.png', pngOf(100, 100, big))
+    await assert.rejects(
+      h.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: ['/a.png', '/b.png'] }),
+      /the reference pictures come to .*; together they are at most/,
+    )
+    assert.equal(pair.image.calls.length, 0)
+  })
+})
+
+test('references: the size of a file is judged before a byte of it is decoded', async () => {
+  const image = mockImageModel(pngBytes(300), { supportsFileInputs: true })
+  const vfs = new VirtualFileSystem({ memory: true })
+  // A workspace that says the file is larger than the cap (its content is a small, good picture):
+  // only the declared size can refuse it.
+  const claims = Object.create(vfs) as VirtualFileSystem
+  claims.read = async (path: string) => {
+    const f = await vfs.read(path)
+    return f && f.path === '/huge.png' ? { ...f, size: MEDIA_MAX_REFERENCE_BYTES + 1 } : f
+  }
+  await put(vfs, '/huge.png', photo)
+  await withRun({ imageModel: image.model, files: claims }, async (h) => {
+    await assert.rejects(
+      h.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: ['/huge.png'] }),
+      /a reference picture is at most/,
+    )
+  })
+  // So is the total: two files that say they are over it together are refused before either
+  // is decoded (their content is small).
+  const half = Math.floor(MEDIA_MAX_REFERENCE_TOTAL_BYTES / 2) + 1
+  claims.read = async (path: string) => {
+    const f = await vfs.read(path)
+    return f && /^\/big-[ab]\.png$/.test(f.path) ? { ...f, size: half } : f
+  }
+  await put(vfs, '/big-a.png', photo)
+  await put(vfs, '/big-b.png', photo)
+  await withRun({ imageModel: image.model, files: claims }, async (h) => {
+    await assert.rejects(
+      h.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: ['/big-a.png', '/big-b.png'] }),
+      /the reference pictures come to .*; together they are at most/,
+    )
+  })
+  assert.equal(image.calls.length, 0)
+})
+
+test('references: what the model sends is checked - a list of paths, no control characters; one path alone is a list of one', async () => {
+  const { image, media } = takes()
+  await withRun(media, async (h) => {
+    await put(h.vfs, '/p.png', photo)
+    for (const images of [[42], ['/p.png\n/q.png'], ['/p.png\u0000'], ['x'.repeat(1025)], {}]) {
+      await assert.rejects(
+        h.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images }),
+        /images must be a list of file paths/,
+      )
+    }
+    // Through the prompted path (no schema) a bare string comes in: it is one path.
+    await h.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: '/p.png' })
+    // Empty: nothing to send, and no `references` in the result.
+    const out = (await h.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: [] })) as IReferenced
+    assert.equal(out.references, undefined)
+    assert.deepEqual(
+      image.calls.map((c) => c.files?.length),
+      [1, undefined],
+    )
+  })
+})
+
+test('references: the budget is as for any image - a call with pictures is one media call; past the cap nothing is read or sent', async () => {
+  const { image, media } = takes({ maxCalls: 1 })
+  await withRun(media, async (h) => {
+    await put(h.vfs, '/p.png', photo)
+    await h.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: ['/p.png'] })
+    await assert.rejects(
+      h.call(GENERATE_IMAGE_TOOL, { prompt: 'y', images: ['/p.png'] }),
+      MediaBudgetError,
+    )
+    assert.equal(image.calls.length, 1)
+    assert.deepEqual(mediaUsageOf(h.usage()), {
+      mediaCalls: 1,
+      imagesGenerated: 1,
+      speechCharacters: 0,
+      transcriptionSeconds: 0,
+    })
+  })
 })
 
 // ── generate_speech ──────────────────────────────────────────────────────────
@@ -878,6 +1211,51 @@ test('agent: image + speech - files in the workspace, the model sent paths and n
     .reduce((n, e) => n + (e.type === 'usage' ? e.usage.totalTokens : 0), 0)
   assert.equal(result.usage.totalTokens, tokens)
   assert.equal(events.filter((e) => e.type === 'usage' && e.phase === 'media').length, 2)
+})
+
+test('agent: a reference picture - the image model gets it, the language model gets a path and a count, and no event carries the bytes', async () => {
+  const me = jpegOf(1200, 1600, 40_000)
+  const vfs = new VirtualFileSystem({ memory: true })
+  await vfs.write('/attachments/me.jpg', me, { mimeType: 'image/jpeg' })
+  const img = mockImageModel(pngBytes(4_000), { supportsFileInputs: true })
+  const ride = {
+    name: 'generate_image',
+    args: {
+      prompt: 'the person in the picture riding a dinosaur',
+      images: ['/attachments/me.jpg'],
+    },
+  }
+  const model = scriptedModel(maker([ride]))
+  const agent = await createAgent({
+    model: model.model,
+    tools: createFileTools(vfs),
+    media: { imageModel: img.model },
+  })
+  const events: AgentEvent[] = []
+  const result = await agent.run('a picture of me riding a dinosaur', {
+    onEvent: (e) => events.push(e),
+  })
+  const call = result.trace[0].toolCalls[0]
+  assert.equal(call.ok, true)
+  assert.deepEqual(img.calls[0].files, [{ mediaType: 'image/jpeg', bytes: me }])
+  assert.deepEqual((call.output as IReferenced).references, {
+    used: true,
+    count: 1,
+    paths: ['/attachments/me.jpg'],
+  })
+  // The language model: the tool's description says when to pass a picture; the result it reads
+  // has the path; the picture's bytes are in no prompt, no event and no result.
+  const wire = sentTo(model)
+  assert.match(wire, /SEES as references/)
+  assert.ok(wire.includes('"used":true') && wire.includes('/attachments/me.jpg'))
+  assert.ok(!wire.includes(b64(me)), 'the picture reached a prompt')
+  assert.ok(!JSON.stringify([events, result]).includes(b64(me)))
+  assert.deepEqual(mediaUsageOf(result.usage), {
+    mediaCalls: 1,
+    imagesGenerated: 1,
+    speechCharacters: 0,
+    transcriptionSeconds: 0,
+  })
 })
 
 test('agent: the per-run cap - a loop cannot generate past media.maxCalls; the next run starts afresh', async () => {

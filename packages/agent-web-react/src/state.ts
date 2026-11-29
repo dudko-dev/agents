@@ -484,6 +484,15 @@ const mediaOf = (
   mediaType: event.mediaType,
   bytes: event.bytes,
   model: event.model,
+  ...(event.references
+    ? {
+        references: {
+          used: event.references.used === true,
+          count: event.references.count,
+          paths: [...event.references.paths],
+        },
+      }
+    : {}),
   ...(withStep && event.step ? { stepId: event.step.id } : {}),
 })
 

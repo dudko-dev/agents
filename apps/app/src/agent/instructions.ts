@@ -77,17 +77,35 @@ export const pictureRule = (choice: PictureChoice, imageModel: string | undefine
 }
 
 /**
- * The instruction with the picture rule of the setting (none without an image model) and the
- * sentence about the web of the search setting: it changes only when a setting does.
+ * What the assistant does with the person's own picture (a photo they attached, a picture in the
+ * workspace) when they want themselves or something of theirs in a generated one - by whether the
+ * image model takes reference pictures (`ProviderDef.image.references`). One fixed sentence per
+ * image model; empty without one.
+ */
+export const referenceRule = (imageModel: string | undefined, references: boolean): string => {
+  if (!imageModel) return ''
+  const model = modelName(imageModel)
+  return references
+    ? `- When the user wants a generated picture of themselves, of someone or something in a picture they gave you (a photo they attached, a picture in the workspace), or one "like this": pass that picture's path in generate_image's images (an attached picture is saved in /attachments - the message names the path) and say in the prompt what to take from it ("the man in the picture, riding a dinosaur"). The image model ${model} sees the picture: never describe their face or their thing in words instead of passing it. Pass a picture only when it belongs in the result.`
+    : `- The image model ${model} takes no reference pictures: it works from words alone. When the user wants a generated picture of themselves or of something in a photo they gave you, say before you make it that it will be made from a description and will not look like their photo; never say it was made from their picture.`
+}
+
+/**
+ * The instruction with the picture rule of the setting (none without an image model), the rule
+ * about the person's own pictures (by whether the image model takes references) and the sentence
+ * about the web of the search setting: it changes only when a setting or the model does.
  */
 export const systemInstruction = (
   choice: PictureChoice,
   imageModel: string | undefined,
   search = false,
+  references = false,
 ): string => {
-  const rule = pictureRule(choice, imageModel)
+  const rules = [pictureRule(choice, imageModel), referenceRule(imageModel, references)].filter(
+    Boolean,
+  )
   const head = headOf(search)
-  return `${head}${rule ? `${rule}\n` : ''}${DATA_LINE}`
+  return `${head}${rules.map((r) => `${r}\n`).join('')}${DATA_LINE}`
 }
 
 /** The per-run context (the user prompt's state block): today's date and time, and the UI language. */

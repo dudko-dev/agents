@@ -724,6 +724,34 @@ checkpoint. `media.generated` names the path, and `vfs.readDataUrl(path)` is the
 signature is a fact. `sniffMediaType` knows a short list (four image formats, seven audio
 containers) and everything else is refused - including SVG, which a page would execute.
 
+**Reference pictures: a path in, the bytes to the image model only.** `generate_image` takes
+`images`, paths of the workspace, and sends the files through the AI SDK's image prompt
+(`prompt: { text, images }`) - the one seam every provider package implements (Gemini's
+`generateContent`, OpenAI's edits endpoint, OpenRouter's `input_references`). The model names a
+picture it has seen (the message gives an attachment's path); it never handles the bytes, which
+would cost tokens and could not be checked. Decisions, each with its reason:
+
+- *A model that takes none makes the picture from the text, and says so* - not a refusal (the
+  owner's call, 2026-11-29): a refusal leaves the person with nothing; a picture from the
+  description with a result that says plainly that their photo was not sent leaves them a
+  picture and an agent that cannot claim otherwise. The files are then not even read.
+- *The capability is declared, not guessed*: `media.imageInputs`, else the model object's own
+  `supportsFileInputs` (an AI SDK field, `PromiseLike<boolean | undefined> | boolean`), and
+  "unknown" is no. Sending a picture to a model that ignores it would look like success; a
+  provider package's table also lags its provider (`@ai-sdk/google` 4.0.128 knows
+  `gemini-3.1-flash-image-preview`, not the released `gemini-3.1-flash-image`), which is why the
+  host can say it.
+- *Refuse over the pixel bound, do not downscale.* The Node sibling has no canvas, and a pure
+  header read (`imageDimensions`: PNG IHDR, the JPEG frame header, WebP's three kinds, GIF) is
+  the same code in both; resizing is the host's (the React composer already sends attachments at
+  1568 px). The bound (4096 px) lets a 12 MP phone photo through and stops a panorama or a
+  decompression bomb from being uploaded on the person's quota.
+- *Raster only, by the bytes*: PNG, JPEG, WebP - what Gemini and OpenAI's edits both take. GIF
+  is left out (neither takes it) and SVG is markup, never a picture: a host that wants a drawing
+  as a reference rasterises it itself, as an image of its own.
+- *The same budget*: a call with pictures is one media call, one image; nothing new to cap but
+  the count and the bytes of the pictures themselves.
+
 **Usage is counted in its own units.** An image is not tokens. Four optional numbers on `IUsage`
 (`mediaCalls`, `imagesGenerated`, `speechCharacters`, `transcriptionSeconds`) ride on the same
 `usage` events, phase `'media'`, with zero tokens. They are flat numbers, not a nested object,

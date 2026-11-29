@@ -2553,7 +2553,8 @@ requests (see [providers](providers.md)); behind a gateway of yours, give the sp
 
 | `media` field | |
 | --- | --- |
-| `imageModel` | Mounts `generate_image({ prompt, size?, aspectRatio? })`: one image per call. |
+| `imageModel` | Mounts `generate_image({ prompt, size?, aspectRatio?, images? })`: one image per call; `images` are [reference pictures](#reference-pictures-a-picture-of-me). |
+| `imageInputs` | Whether the image model takes reference pictures. Default: what the model object declares (`supportsFileInputs`; unknown counts as no). |
 | `speechModel` | Mounts `generate_speech({ text, voice?, language? })`. |
 | `transcriptionModel` | Audio attachments are transcribed to text; with a file system it also mounts `transcribe_audio({ path })`. |
 | `maxCalls` | Media calls **one run** may make, attachments included. Default `8` (`MEDIA_DEFAULT_MAX_CALLS`); `0` = no cap. |
@@ -2592,6 +2593,58 @@ user can download it, and it lasts as the file system does (IndexedDB by default
 - **`transcribe_audio({ path })`** reads an audio file of the workspace (an attachment the host
   stored under `/attachments`, a file `generate_speech` wrote). The workspace is all it can
   reach: a path that leaves the root is refused by the file system.
+
+### Reference pictures: "a picture of me"
+
+Ask for "a picture of me riding a dinosaur" with a photo attached, and an image model that only
+reads the prompt draws *someone*. Most image models can also take pictures with the prompt - the
+person's photo, their dog, a product, "like this" - and `generate_image` passes them:
+
+```ts
+// the model's call: paths of files of the workspace, never bytes
+generate_image({ prompt: 'the man in the picture, riding a dinosaur', images: ['/attachments/me.jpg'] })
+// what it reads back
+{ path: '/media/image-3f9a….png', mediaType: 'image/png', bytes: 1482113,
+  references: { used: true, count: 1, paths: ['/attachments/me.jpg'] } }
+```
+
+They go through the AI SDK's image prompt with images (`generateImage({ prompt: { text, images
+} })`; the provider package turns them into its API's input pictures - Gemini's image models get
+them in the `generateContent` request, OpenAI's GPT Image models through the image edits
+endpoint, OpenRouter's as `input_references`).
+
+- **Which models take them** is a capability: `media.imageInputs: true | false`, else what the
+  model object declares (`supportsFileInputs`, the AI SDK's own field - `@ai-sdk/openai` says true
+  for GPT Image and false for DALL·E 3; `@ai-sdk/google` says true only for the Gemini image ids
+  it knows, "unknown" for a newer one). Unknown counts as **no**: a host that knows better says
+  so (the app at agent.dudko.dev/app does, per model, from the providers' docs).
+- **A model that takes none is not refused.** The picture is made from the text alone, nothing
+  is read, and the result says so plainly - `references: { used: false, count, paths, note }`,
+  the note: *"This image model takes no reference pictures: the picture in "images" was NOT sent,
+  and the image was made from the text prompt alone. Do not say or suggest that it was made from
+  the user's picture..."* - so the agent never claims otherwise. The tool's description says
+  the same before any call (and, for a model that takes them, when to pass the person's picture:
+  a picture of them, of something of theirs, "like this" - never a face described in words).
+- **Only files of the workspace**: a path that leaves the root, or names no file, is refused;
+  each must BE a PNG, JPEG or WebP by its bytes (`sniffMediaType`; not GIF - Gemini and OpenAI's
+  edits take none - never SVG, never what the name or the stored type says). At most
+  `MEDIA_MAX_REFERENCE_IMAGES` (4) a call, `MEDIA_MAX_REFERENCE_BYTES` (8 MiB) each - judged by
+  the file's size before it is decoded - and `MEDIA_MAX_REFERENCE_TOTAL_BYTES` (12 MiB) together
+  (Gemini takes 20 MB in one request; base64 adds a third), the longer side at most
+  `MEDIA_MAX_REFERENCE_SIDE` (4096 px), read from the header (`imageDimensions`; a file whose
+  size cannot be read is refused). Everything is checked before the call is paid for; one bad
+  picture refuses the call whole.
+- **Pictures are not made smaller here.** The pixel rule refuses, it does not downscale: the
+  Node sibling has no canvas, and one rule serves both. Downscaling is the host's: the React
+  package's composer already sends attached pictures at 1568 px / 1.15 MP (`downscaleImage`),
+  which is what providers bill anyway.
+- **The bytes never reach the language model or an event**: the result and the
+  `media.generated` event carry the paths and a count (`references: { used, count, paths }`).
+- **Money as before**: a call with pictures is one media call and one image
+  (`mediaCalls`, `imagesGenerated`), under the same `media.maxCalls`. What an image provider
+  charges for the input pictures is its own (tokens of the image prompt).
+- **What leaves**: the pictures go to the image model's provider with the prompt
+  ([security](security.md#media-generate_image-generate_speech-transcribe_audio)).
 
 **Audio attachments.** Audio among `run(goal, { files, images })` - known by its media type, its
 file name or its bytes; given as bytes, base64 or a data URL - is transcribed **once**, before
@@ -2646,8 +2699,8 @@ that model; the tool descriptions tell the model so, and not to put secrets or p
 into them. See [security](security.md#media-generate_image-generate_speech-transcribe_audio).
 
 Not verified against a real provider in this repository's tests: they run on mock models that
-implement the SDK's interfaces. Image *editing*, streaming speech and live transcription are
-not wired; the React package does not render these events yet.
+implement the SDK's interfaces. Masks (inpainting), streaming speech and live transcription are
+not wired.
 
 ## Running code: the sandbox
 
@@ -3015,7 +3068,7 @@ neither.
 | `mcp.elicitation-answered` | `id, server, tool, action: 'accept' \| 'decline' \| 'cancel', automatic, reason?, fields?` — the question was settled. `fields`: the NAMES of the fields an accepted form was answered with, never a value. `automatic`: nobody decided, the tool call fails, `reason` says why |
 | `mcp.app` | `id, server, tool, toolName, resourceUri, input, result?, step?` — a tool that declares an [MCP App](#mcp-apps-a-servers-interface-for-a-tool) returned (a connection with `apps: true`); `result` is what the app is given, absent above 512 000 characters. Never the app's HTML |
 | `egress.request` | `url` (origin + path), `allowed`, `status?`, `reason?` — a `web_fetch` request (or `web_search`'s call to its [search API](#search-finding-the-page-to-fetch)), allowed or refused ([egress](#egress-what-the-model-may-fetch)) |
-| `media.generated` | `kind: 'image' \| 'speech'`, `path`, `mediaType`, `bytes`, `model`, `step?` — a media tool wrote a file to the virtual file system; read it with `vfs.readDataUrl(path)` ([media](#media-images-speech-and-transcription)) |
+| `media.generated` | `kind: 'image' \| 'speech'`, `path`, `mediaType`, `bytes`, `model`, `references?`, `step?` — a media tool wrote a file to the virtual file system; read it with `vfs.readDataUrl(path)`. `references` (`{ used, count, paths }`): the reference pictures of a `generate_image` call with `images`, and whether they were sent ([media](#reference-pictures-a-picture-of-me)) |
 | `file.written` | `path`, `mediaType`, `bytes`, `step?` — `fs_write` or the sandbox's `fs.writeFile` wrote a file to the virtual file system (after the write succeeded; the content is not in the event) ([virtual file system](#virtual-file-system)) |
 | `file.deleted` | `path`, `step?` — `fs_delete` removed a file that existed |
 | `media.transcribed` | `source: 'attachment' \| 'tool'`, `name`, `text`, `language?`, `durationInSeconds?`, `model` — an audio file became text |

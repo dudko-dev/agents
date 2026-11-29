@@ -139,6 +139,10 @@ const hu: Catalog = {
   'img.picturesDraw': 'Mindig rajzoljon',
   'img.picturesNote':
     '„Kérdezzen meg”: csevegésenként egyszer az asszisztens megkérdezi, hogy generáljon-e képet (ez ennek a kulcsnak a képkvótáját használja), vagy rajzolja meg SVG-ként.',
+  'img.references':
+    'Az Önről vagy valamiről, amit megmutat, készülő képhez (csatolt fotó, kép az Ön fájljai közül) az asszisztens ezt a képet a leírással együtt elküldi a(z) {provider} szolgáltatásnak, hogy az eredmény hasonlítson rá.',
+  'img.noReferences':
+    'Ez a képmodell csak szavakból dolgozik: csatolt fotót nem tud használni, ezért az Önről készült kép nem fog Önre hasonlítani.',
   'img.refused': 'A kép nem készült el. {reason}',
   'search.title': 'Webes keresés',
   'search.lead':
@@ -521,6 +525,8 @@ const hu: Catalog = {
   'awr.noAttachmentsWhileBusy':
     'Nem lehet fájlokat hozzáadni, amíg az asszisztens dolgozik. Küldje el őket a következő üzenettel.',
   'awr.mediaImage': 'Az asszisztens által készített kép: {path}',
+  'awr.mediaReferences': 'Minta: {names}',
+  'awr.mediaReferencesUnused': 'Nem használta – ez a képmodell nem fogad mintaképet: {names}',
   'awr.imageOpen': 'Kép megnyitása: {name}',
   'awr.imagePrevious': 'Előző kép',
   'awr.imageNext': 'Következő kép',

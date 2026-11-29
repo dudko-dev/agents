@@ -6,6 +6,7 @@ import type { MediaImageModel } from '@dudko.dev/agent-web'
 import {
   canMakeImages,
   imageModels,
+  imagesTakeReferences,
   pickImageModel,
   readsImages,
   resolveImageProvider,
@@ -167,6 +168,109 @@ describe('the image model, from the listing', () => {
     assert.equal(readsImages([]), undefined)
     const gemini = openrouter.find((m) => m.id === 'google/gemini-3.8-flash')
     assert.equal(gemini?.vision, true)
+  })
+})
+
+describe('which image models take reference pictures (the person’s photo, "like this")', () => {
+  test('every provider that makes images says it per model', () => {
+    for (const id of PROVIDER_IDS.filter(canMakeImages))
+      assert.equal(typeof PROVIDERS[id].image!.references, 'function', id)
+  })
+  test('Google: every Gemini image model of the listing', () => {
+    const ids = imageModels('google', google).map((m) => m.id)
+    assert.ok(ids.length >= 5)
+    for (const m of imageModels('google', google))
+      assert.equal(imagesTakeReferences('google', m), true, m.id)
+    assert.ok(ids.includes('gemini-3.1-flash-image'), 'the released id the SDK does not know')
+  })
+  test('OpenAI: GPT Image (the edits endpoint) - not DALL·E', () => {
+    const take = (id: string) => imagesTakeReferences('openai', model(id))
+    assert.equal(take('gpt-image-1'), true)
+    assert.equal(take('gpt-image-2.6-sunburst'), true)
+    assert.equal(take('dall-e-3'), false)
+    assert.equal(take('dall-e-2'), false)
+    assert.deepEqual(
+      imageModels('openai', openai).map((m) => [m.id, imagesTakeReferences('openai', m)]),
+      [
+        ['gpt-image-1', true],
+        ['dall-e-3', false],
+      ],
+    )
+  })
+  test('OpenRouter: where its listing says the model reads images', () => {
+    const listed = imageModels('openrouter', openrouter)
+    assert.deepEqual(
+      listed.map((m) => [m.id, imagesTakeReferences('openrouter', m)]),
+      [['google/gemini-3.1-flash-image', true]],
+    )
+    assert.equal(
+      imagesTakeReferences('openrouter', model('x/img', { image: true, vision: false })),
+      false,
+    )
+    assert.equal(imagesTakeReferences('openrouter', model('x/img', { image: true })), false)
+  })
+  test('nothing without a model, for a model that makes no images, or for a provider that makes none', () => {
+    assert.equal(imagesTakeReferences(undefined, model('gemini-3.1-flash-image')), false)
+    assert.equal(imagesTakeReferences('google', undefined), false)
+    assert.equal(imagesTakeReferences('google', model('gemini-3.8-flash')), false)
+    assert.equal(imagesTakeReferences('anthropic', model('claude-image-9')), false)
+  })
+  test('the agent tells the core (media.imageInputs) - the SDK’s own word would be "unknown" for a released Gemini id', async () => {
+    const source = readFileSync(new URL('../src/agent/use-app-agent.ts', import.meta.url), 'utf8')
+    assert.match(source, /imageInputs: Boolean\(image\?\.references\)/)
+    const built = await PROVIDERS.google.image!.build('gemini-3.1-flash-image', { apiKey: 'k' })
+    assert.equal(await (built as { supportsFileInputs?: unknown }).supportsFileInputs, undefined)
+  })
+  test('each factory’s model sends the picture with the prompt, as its API takes it', async (t) => {
+    const realFetch = globalThis.fetch
+    const seen: { url: string; body: string }[] = []
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const body = init?.body
+      seen.push({
+        url: String(input instanceof Request ? input.url : input),
+        body:
+          body instanceof FormData
+            ? [...body.entries()]
+                .map(([k, v]) => `${k}=${typeof v === 'string' ? v : `<${v.type} ${v.size}>`}`)
+                .join('&')
+            : String(body ?? ''),
+      })
+      return new Response(JSON.stringify({ error: { message: 'no', code: 'x' } }), {
+        status: 400,
+        headers: { 'content-type': 'application/json' },
+      })
+    }) as typeof fetch
+    t.after(() => {
+      globalThis.fetch = realFetch
+    })
+    // A PNG header is enough: nothing here decodes it.
+    const photo = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4])
+    const b64 = Buffer.from(photo).toString('base64')
+    const send = async (id: 'google' | 'openai' | 'openrouter', modelId: string) => {
+      const built = await PROVIDERS[id].image!.build(modelId, { apiKey: 'k' })
+      await generateImage({
+        model: built,
+        prompt: { text: 'me, riding a dinosaur', images: [photo] },
+        maxRetries: 0,
+      }).catch(() => {})
+      return seen.pop()!
+    }
+    const g = await send('google', 'gemini-3.1-flash-image')
+    assert.match(g.url, /models\/gemini-3\.1-flash-image:generateContent/)
+    assert.ok(g.body.includes(`"inlineData":{"mimeType":"image/png","data":"${b64}"}`), g.body)
+    assert.ok(g.body.includes('me, riding a dinosaur'))
+    const o = await send('openai', 'gpt-image-1')
+    assert.match(o.url, /\/v1\/images\/edits$/)
+    assert.match(o.body, /image=<image\/png 12>/)
+    assert.match(o.body, /prompt=me, riding a dinosaur/)
+    const r = await send('openrouter', 'google/gemini-3.1-flash-image')
+    assert.match(r.url, /openrouter\.ai\/api\/v1\/images$/)
+    assert.ok(
+      r.body.includes(
+        `"input_references":[{"type":"image_url","image_url":{"url":"data:image/png;base64,${b64}"}}]`,
+      ),
+      r.body,
+    )
   })
 })
 

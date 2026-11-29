@@ -155,6 +155,10 @@ export const en = {
   'img.picturesDraw': 'Always draw',
   'img.picturesNote':
     'Ask me: once per chat, the assistant asks whether to generate an image (it uses this key’s image quota) or to draw it as SVG.',
+  'img.references':
+    'For a picture of you or of something you show (an attached photo, a picture in your files), the assistant sends that picture to {provider} with the prompt, so that the result looks like it.',
+  'img.noReferences':
+    'This image model works from words alone: it cannot use a photo you attach, so a picture of you will not look like you.',
   'img.refused': 'The picture was not made. {reason}',
 
   // ── web search ──
@@ -534,6 +538,8 @@ export const en = {
   'awr.noAttachmentsWhileBusy':
     'Files cannot be added while the assistant is working. Send them with your next message.',
   'awr.mediaImage': 'Picture made by the assistant: {path}',
+  'awr.mediaReferences': 'Reference: {names}',
+  'awr.mediaReferencesUnused': 'Not used - this image model takes no reference pictures: {names}',
   'awr.imageOpen': 'Open picture {name}',
   'awr.imagePrevious': 'Previous picture',
   'awr.imageNext': 'Next picture',

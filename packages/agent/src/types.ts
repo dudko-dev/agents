@@ -7,6 +7,7 @@ import type { IEgressPolicy } from './safe-fetch.ts'
 import type { ISearchConfig } from './web-search.ts'
 import type { ISandboxConfig } from './sandbox-engine.ts'
 import type { IMediaConfig, IRunFile } from './media.ts'
+import type { IReferenceUse } from './media-shared.ts'
 import type {
   McpElicitationHandler,
   McpElicitationOptions,
@@ -1023,7 +1024,9 @@ type AgentEventBody =
     }
   | { type: 'skill.forgotten'; name: string }
   // A media tool (config.media) wrote a file: `path` is where (absolute), `mediaType` what its
-  // bytes are, `bytes` its size. The bytes themselves are in the file, never in an event.
+  // bytes are, `bytes` its size. `references`: a generate_image call with `images` - whether those
+  // pictures were sent (`used`; false: the model takes none), how many and their paths. The bytes
+  // themselves are in the files, never in an event.
   | {
       type: 'media.generated'
       kind: 'image' | 'speech'
@@ -1031,6 +1034,7 @@ type AgentEventBody =
       mediaType: string
       bytes: number
       model: string
+      references?: IReferenceUse
       step?: IPlanStep
     }
   // An audio file was transcribed: one the user attached to the run ('attachment') or one the

@@ -104,6 +104,43 @@ test('withAttachments inlines text files only, with a safe fence', () => {
   assert.equal(withAttachments('hi', []), 'hi')
 })
 
+test('withAttachments names where a picture or a file saved in the workspace is, so a tool can take it', () => {
+  const files: ComposerAttachment[] = [
+    { id: '1', name: 'a.md', kind: 'text', mediaType: 'text/markdown', text: 'x', bytes: 1 },
+    {
+      id: '2',
+      name: 'me "1".jpg',
+      kind: 'image',
+      mediaType: 'image/jpeg',
+      dataUrl: 'data:',
+      bytes: 1,
+      path: '/attachments/me-1.jpg',
+    },
+    {
+      id: '3',
+      name: 'r.pdf',
+      kind: 'pdf',
+      mediaType: 'application/pdf',
+      dataUrl: 'data:',
+      bytes: 1,
+      path: '/attachments/r.pdf',
+    },
+    // Not saved: nothing to name.
+    { id: '4', name: 'z.png', kind: 'image', mediaType: 'image/png', dataUrl: 'data:', bytes: 1 },
+  ]
+  assert.equal(
+    withAttachments('a picture of me', files),
+    'a picture of me\n\nAttached file(s):\n### a.md\n```\nx\n```\n\nAlso attached:\n' +
+      '- picture "me 1 .jpg" (also saved as /attachments/me-1.jpg)\n' +
+      '- PDF "r.pdf" (also saved as /attachments/r.pdf)',
+  )
+  assert.equal(
+    withAttachments('me', [files[1]]),
+    'me\n\nAlso attached:\n- picture "me 1 .jpg" (also saved as /attachments/me-1.jpg)',
+  )
+  assert.equal(withAttachments('hi', [files[3]]), 'hi')
+})
+
 test('attachmentRefusal names what to do for a model that cannot take the kind', () => {
   assert.match(attachmentRefusal('image', { images: false }) ?? '', /vision-capable/)
   assert.match(attachmentRefusal('pdf', { pdf: false }) ?? '', /convert it to text/)
