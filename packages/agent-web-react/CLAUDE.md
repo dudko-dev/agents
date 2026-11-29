@@ -56,7 +56,9 @@ against its production build.
   stable: a new factory aborts) and reports `finishing` / `errorMessage`. In the components:
   `AgentComposer` `speech.createRecognizer` and `voiceMessage` (the recording strip, Send off
   while recording, the recording added as an attachment without `convertFile` or a refusal),
-  `MessageList` / `AgentChat` `readAloud` (the Listen control on finished answers) and an audio
+  `MessageList` / `AgentChat` `readAloud` (the Listen control on finished answers, right under the
+  text - before pictures and files; each answer read in ITS language by the script of its letters,
+  `languageOfText`, never the UI's alone: an English UI spelled a Russian answer on iOS) and an audio
   attachment played from the workspace (`AttachmentView` with `files`), with the recorder's length
   (`ChatAttachment.durationMs`, `audioDuration`) and `settleAudioDuration` (Chrome's WebM has no
   duration: one seek past the end, back to the start). A message of attachments only has no text:

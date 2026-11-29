@@ -105,6 +105,12 @@ export interface ProviderSpeech {
   defaultVoice: string
   /** The format asked for: one an `<audio>` element plays (`mp3`; Gemini's is WAV). */
   format?: string
+  /**
+   * Said before the text (the AI SDK's `instructions`) for a model that takes its input as a
+   * prompt - an older Gemini TTS may answer an answer that ends in a question instead of reading
+   * it. Undefined for a model that takes a transcript. Fixed text, never the person's or the model's.
+   */
+  instructions?: (modelId: string) => string | undefined
   cost: MessageKey
 }
 
