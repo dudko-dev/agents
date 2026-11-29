@@ -68,7 +68,12 @@ import {
 import type { AgentToolSet } from '../tools/types.js'
 import { createCallCounter, schemaHintOf, wrapToolsForRun } from '../tools/wrap.js'
 import { createWaitClock } from '../wait-clock.js'
-import { askUserRouteOf, createAskUserTool, type AskUserChannel } from '../tools/ask-user.js'
+import {
+  askUserRouteOf,
+  createAskUserTool,
+  toolResultForLog,
+  type AskUserChannel,
+} from '../tools/ask-user.js'
 import { ASK_USER_TOOL, resolveAskUser } from '../tools/ask-user-shared.js'
 
 import { portOf, type RunControl, type RunControlPort } from './control.js'
@@ -1673,7 +1678,13 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
         stepResult.toolCalls
           .filter((c) => !c.ok)
           .forEach((c) => log.warn(`tool ${c.name} failed:`, c.output))
-        log.debug(`step ${stepNo} detail:`, stepResult)
+        log.debug(`step ${stepNo} detail:`, {
+          ...stepResult,
+          toolCalls: stepResult.toolCalls.map((c) => ({
+            ...c,
+            output: toolResultForLog(c.name, c.output),
+          })),
+        })
         emit({ type: 'step.complete', step, result: stepResult })
         // The step's own summary carries the data later steps and the answer
         // need ("found 3 open issues: #12, #15, #19") — not just a count.

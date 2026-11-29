@@ -26,6 +26,7 @@ import {
 } from './internal.js'
 import { SPAWN_EXECUTOR_NOTE } from '../subagent/dynamic-shared.js'
 import { ASK_USER_EXECUTOR_NOTE } from '../tools/ask-user-shared.js'
+import { toolResultForLog } from '../tools/ask-user.js'
 
 /**
  * Split the executor's reply into a clean summary and a structural `blocked`
@@ -202,7 +203,10 @@ export const executeStep = async (
         if (attempt.calls) inFlight.push({ name, input })
       },
       onToolResult: (name, output, ok) => {
-        ctx.log.debug(`tool result: ${name} ${ok ? 'ok' : 'FAILED'}`, output)
+        ctx.log.debug(
+          `tool result: ${name} ${ok ? 'ok' : 'FAILED'}`,
+          toolResultForLog(name, output),
+        )
         ctx.emit({ type: 'step.tool-result', step, name, output, ok })
         if (attempt.calls) {
           const at = inFlight.findIndex((c) => c.name === name)
