@@ -465,6 +465,12 @@ const fr: Catalog = {
   'mcp.readOnly': 'lecture seule',
   'mcp.toolsNote':
     'Un outil qui n’est pas marqué « lecture seule » vous demande avant de s’exécuter.',
+  'mcp.skills': 'Compétences de ce serveur',
+  'mcp.skillsFor': 'Compétences du serveur {name}',
+  'mcp.skillsNote':
+    'Expérimental. Les compétences du serveur sont proposées à l’assistant, et on vous demande dans le chat avant que le texte de l’une d’elles lui parvienne. L’activer reconnecte le serveur, avec le protocole plus récent (2026-07-28) s’il le propose.',
+  'mcp.questionsNote':
+    'Pendant un appel d’outil, un serveur peut vous demander de remplir un formulaire. Votre réponse ne va qu’à ce serveur : jamais à l’assistant, et elle n’est pas conservée.',
   'mcp.err.url':
     'Saisissez une adresse web comme https://example.com/mcp, sans nom d’utilisateur ni mot de passe.',
   'mcp.err.insecure':
@@ -530,6 +536,55 @@ const fr: Catalog = {
   'awr.steer': 'Envoyer à l’assistant',
   'awr.stop': 'Arrêter',
   'awr.dismiss': 'Fermer',
+  'awr.elicitTitle': 'Une question d’un serveur MCP',
+  'awr.elicitLead': 'Le serveur MCP « {server} » vous demande une réponse',
+  'awr.elicitDuring': 'pendant',
+  'awr.elicitFrom': 'Du serveur « {server} »',
+  'awr.elicitRequired': 'obligatoire',
+  'awr.elicitChoose': 'Choisir…',
+  'awr.elicitSubmit': 'Envoyer',
+  'awr.elicitDecline': 'Refuser',
+  'awr.elicitErr.required': '{field} est obligatoire.',
+  'awr.elicitErr.tooShort': '{field} doit compter au moins {limit} caractères.',
+  'awr.elicitErr.tooLong': '{field} doit compter au plus {limit} caractères.',
+  'awr.elicitErr.email': '{field} doit être une adresse e-mail.',
+  'awr.elicitErr.uri': '{field} doit être une adresse complète, comme https://example.com.',
+  'awr.elicitErr.date': '{field} doit être une date.',
+  'awr.elicitErr.dateTime': '{field} doit être une date et une heure.',
+  'awr.elicitErr.notNumber': '{field} doit être un nombre.',
+  'awr.elicitErr.notInteger': '{field} doit être un nombre entier.',
+  'awr.elicitErr.belowMinimum': '{field} doit valoir {limit} ou plus.',
+  'awr.elicitErr.aboveMaximum': '{field} doit valoir {limit} ou moins.',
+  'awr.elicitErr.notAnOption': '{field} doit être l’une des options.',
+  'awr.elicitErr.tooFew': '{field} : choisissez-en au moins {limit}.',
+  'awr.elicitErr.tooMany': '{field} : choisissez-en au plus {limit}.',
+  'awr.elicitFix': 'Champs à corriger : {count}',
+  'awr.elicitExpiresIn': 'Annulée automatiquement dans {time}',
+  'awr.elicitExpires': 'Annulée automatiquement si personne ne répond',
+  'awr.elicitAutomatic':
+    'Une question du serveur MCP « {server} » a reçu une réponse automatique, et l’appel de son outil n’a pas abouti : {reason}.',
+  'awr.elicitReason.timeout': 'personne n’a répondu à temps',
+  'awr.elicitReason.stopped': 'l’exécution a été arrêtée',
+  'awr.elicitReason.caps': 'trop de questions avaient déjà été posées',
+  'awr.elicitReason.cannotShow': 'la question ne peut pas être affichée ici',
+  'awr.elicitReason.subagent':
+    'un assistant secondaire n’a pas le droit de vous poser de questions',
+  'awr.elicitReason.invalidAnswer':
+    'la réponse ne correspondait pas au formulaire et n’a pas été envoyée',
+  'awr.skillLead': 'Le serveur « {server} » propose la compétence « {skill} »',
+  'awr.skillSize': 'SKILL.md {size}',
+  'awr.skillSizeFiles': 'SKILL.md {size} · autres fichiers : {count}',
+  'awr.skillByUri': 'Absente de la liste du serveur : l’assistant l’a demandée par son adresse.',
+  'awr.skillNested':
+    'Elle se trouve dans la compétence « {enclosing} » : autoriser celle-là n’a pas autorisé celle-ci.',
+  'awr.skillPreview': 'Afficher ce que l’assistant lirait',
+  'awr.skillFiles': 'Ses fichiers sont lus comme du texte et jamais exécutés : {paths}',
+  'awr.skillFilesMore':
+    'Ses fichiers sont lus comme du texte et jamais exécutés : {paths} et {count} de plus',
+  'awr.skillNote':
+    'Des instructions écrites par le serveur « {server} », pas par vous. Elles ne parviennent à l’assistant que si vous l’autorisez, et la question vous est reposée si le serveur les modifie. Elles ne peuvent pas changer les règles ni les autorisations de l’assistant.',
+  'awr.skillAlways': 'Toujours pour ce serveur',
+  'awr.skillDeclined': 'la personne a refusé la compétence',
   'awr.model': 'Modèle',
   'awr.toolConsent': 'Autorisation des outils',
   'awr.mode.autopilot': 'Auto',

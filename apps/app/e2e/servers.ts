@@ -13,9 +13,18 @@ export interface LocalMcpServer {
   /** Tool calls the server received. */
   calls: { name: string; args: unknown }[]
   /** Every JSON-RPC request and notification it received, in order (its method). */
-  requests: { method: string }[]
+  requests: { method: string; era?: 'legacy' | 'modern' }[]
   /** Bearer tokens the server accepts (with `requireAuth`). */
   validTokens: Set<string>
+  /** What each `initialize` declared as the client's capabilities (2025 revisions). */
+  initializeCapabilities: Record<string, unknown>[]
+  /** With `elicitationTools`: `quietResult` keeps the answers out of the tool's result. */
+  elicitationFaults: { quietResult?: boolean }
+  /** With `elicitationTools`: every round of every question - what the client answered. */
+  elicitations: { era?: string; responses?: Record<string, unknown> }[]
+  /** With `skills`: every `resources/read` / `skills/get` URI a client asked for. */
+  skillReads: string[]
+  skillGets: string[]
   close: () => Promise<void>
 }
 
@@ -30,6 +39,12 @@ export interface LocalMcpOptions {
   /** Answer CORS for this origin (`'*'`: any). Left out: no CORS header at all. */
   cors?: string
   requireAuth?: boolean
+  /** The revisions it speaks (default `'legacy'`; `'dual'`: 2025 and 2026-07-28). */
+  protocol?: 'legacy' | 'dual' | 'modern'
+  /** The `elicit_*` tools: each asks the client a question during its call. */
+  elicitationTools?: boolean
+  /** The Skills extension (2026-07-28): `<server>/git-workflow`, `pdf-processing`, … */
+  skills?: boolean
 }
 
 interface TestServers {

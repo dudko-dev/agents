@@ -279,10 +279,27 @@ and CORS headers that allow `https://agent.dudko.dev` and the request headers MC
 that gives the browser no answer is said so ("No answer from the server. It is unreachable, or
 it does not allow requests from …"), never "Failed to fetch". Redirects are not followed.
 
-Not in this version: a server's skills (the MCP Skills extension), questions a server asks in
-the middle of a call (elicitation) - both wait for their strings in the 33 languages - and MCP
-Apps (a server's own interface), which need a sandbox origin of their own: all three are off,
-and nothing of them is declared to a server.
+**A server's question to you (elicitation).** During a tool call a server may ask you to fill in
+a form; it appears in the chat beside the consent cards, naming the server and the tool. You
+submit, decline or cancel; a field that breaks the server's rules is said before anything is
+sent. Your answer goes to that server only - never to the assistant, into the chat, the saved
+conversation, the device's storage or a log - and the form's values are gone once it is sent.
+Always on (a tool call that asks would otherwise just fail), forms only: a server cannot make the
+app open a page of its choosing (URL mode is not offered), and a helper the assistant starts
+cannot ask you. A question waits up to five minutes; a server switched off or removed cancels it.
+
+**A server's skills (experimental).** A server may offer skills (the MCP Skills extension,
+2026-07-28): its "Skills from this server" switch, OFF until you turn it on for that server.
+Then the app connects again, offering the newer protocol revision the extension needs (a server
+without it still works as before), and the server's skills are offered to the assistant as
+`<server>/<skill>`. Nothing of a skill's text is read before the assistant picks one; then the
+chat shows a card - which server, which skill, its size, the very text the assistant would read
+(collapsed) - and the text reaches the model only after "Allow once" or "Always for this server"
+(asked again if the server changes it). A skill is third-party text: knowledge, never a rule; it
+cannot change consent, and its files are read as text, never run.
+
+Not in this version: MCP Apps (a server's own interface), which need a sandbox origin of their
+own: off, and nothing of them is declared to a server.
 
 ## Voice
 

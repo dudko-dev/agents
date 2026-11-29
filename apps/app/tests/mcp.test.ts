@@ -30,6 +30,7 @@ import {
   type McpServerRecord,
 } from '../src/mcp/servers.ts'
 import { mcpHeadersRef } from '../src/storage.ts'
+import { checkMcp } from '../src/backup/read.ts'
 
 const SRC = new URL('../src/', import.meta.url).pathname
 const files = (dir: string): string[] =>
@@ -57,6 +58,7 @@ const record = (over: Partial<McpServerRecord> = {}): McpServerRecord => ({
   auth: 'none',
   headerNames: [],
   enabled: true,
+  skills: false,
   ...over,
 })
 
@@ -238,6 +240,69 @@ describe('the list', () => {
     assert.deepEqual(parseRecords('{not json'), [])
     assert.deepEqual(parseRecords('{"a":1}'), [])
     assert.deepEqual(parseRecords(null), [])
+  })
+})
+
+describe("a server's skills, and its questions to the person", () => {
+  test('skills: off for a new server, and off unless the stored list says exactly true', () => {
+    const made = newServer(
+      { name: '', url: 'https://mcp.example.com/mcp', auth: 'none', headers: [] },
+      [],
+      'id-12345678',
+    )
+    assert.ok('record' in made)
+    assert.equal(made.record.skills, false)
+    const read = (skills: unknown) => {
+      const { skills: _drop, ...rest } = record()
+      return parseRecords(JSON.stringify([skills === undefined ? rest : { ...rest, skills }]))[0]
+        .skills
+    }
+    // An older list (no field), and anything that is not `true`: off.
+    for (const value of [undefined, false, 'true', 1, 'yes', {}, null])
+      assert.equal(read(value), false)
+    assert.equal(read(true), true)
+  })
+  test('a backup made before the switch reads as off; one with it on keeps it', () => {
+    const { skills: _drop, ...older } = record()
+    const opened = checkMcp([older])
+    assert.ok(opened.ok)
+    assert.equal(opened.value[0].skills, false)
+    const on = checkMcp([record({ skills: true })])
+    assert.ok(on.ok)
+    assert.equal(on.value[0].skills, true)
+    assert.equal(checkMcp([{ ...record(), skills: 'yes' }]).ok, false)
+  })
+  test('the connection: skills (and the revision they need) only for a server they are on for', () => {
+    const manager = read('mcp/manager.ts')
+    assert.equal(manager.match(/skills: true/g)?.length, 1)
+    assert.match(
+      manager,
+      /\.\.\.\(record\.skills \? \{ skills: true, protocol: 'auto' as const \} : \{\}\)/,
+    )
+    // Without them the connection is made as before: no `protocol` of its own anywhere else.
+    assert.equal(manager.match(/protocol: /g)?.length, 1)
+    // The skills come with the server's tools and are asked for in the chat (`once-per-skill`,
+    // the core's default): no consent setting that would let one in unasked.
+    for (const path of ['mcp/manager.ts', 'agent/use-app-agent.ts'])
+      assert.doesNotMatch(read(path), /consent: |mcpSkills|dynamic: true/, path)
+  })
+  test('questions: forms only, every connection hands them to the one queue', () => {
+    const manager = read('mcp/manager.ts')
+    assert.match(manager, /onElicitation: this\.questions\.handler,/)
+    assert.match(manager, /elicitation: \{ \.\.\.MCP_ELICITATION \},/)
+    // URL mode (a page a server names) is never declared, and a helper is never let ask.
+    assert.doesNotMatch(manager, /url: true|subagents: true/)
+    assert.match(
+      manager,
+      /MCP_ELICITATION: Readonly<McpElicitationOptions> = Object\.freeze\(\{\s*\}\)/,
+    )
+    // An answer goes to the queue and nowhere else: not kept, not in the snapshot.
+    assert.match(
+      manager,
+      /answerElicitation = \(id: string, result: McpElicitationResult\): boolean =>\s*this\.questions\.answer\(id, result\)\n/,
+    )
+    // A server closed (off, removed, connected again): its waiting questions are cancelled.
+    assert.match(manager, /if \(server\) this\.questions\.cancel\(\(q\) => q\.server === server\)/)
   })
 })
 

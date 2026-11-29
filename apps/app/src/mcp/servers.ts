@@ -20,6 +20,13 @@ export interface McpServerRecord {
   headerNames: string[]
   /** Off: not connected, and its tools are not the assistant's. */
   enabled: boolean
+  /**
+   * The server's skills (the MCP Skills extension, experimental): offered to the assistant, each
+   * one's text read only after the person allowed it in the chat. Off by default (absent = off):
+   * the extension is asked for, and the connection speaks the 2026-07-28 revision it needs, only
+   * when the person turns it on for THIS server.
+   */
+  skills: boolean
 }
 
 export const MCP_LIMITS = {
@@ -209,6 +216,8 @@ export const parseRecords = (raw: string | null): McpServerRecord[] => {
       auth: r.auth,
       headerNames: headerNames.slice(0, MCP_LIMITS.maxHeaders),
       enabled: r.enabled !== false,
+      // Only a stored `true` turns it on: anything else (an older list, a stray value) is off.
+      skills: r.skills === true,
     })
     if (out.length >= MCP_LIMITS.maxServers) break
   }
@@ -251,6 +260,7 @@ export const newServer = (
     auth: input.auth,
     headerNames: headers ? Object.keys(headers) : [],
     enabled: true,
+    skills: false,
   }
   return headers ? { record, headers } : { record }
 }
