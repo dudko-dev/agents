@@ -70,7 +70,7 @@ export default function ChatRoute(props: {
   /** What the page shows above the chat (offline, an update ready). */
   banner: React.ReactNode
 }) {
-  const { locale } = useI18n()
+  const { locale, t } = useI18n()
   // The person's own skills (Settings: Skills), with the built-in ones, minus what is off.
   const [skillStore] = useState(() => getSkillsStore(BUILTIN_SKILLS.map((s) => s.name)))
   useEffect(() => void skillStore.load().catch(() => {}), [skillStore])
@@ -120,7 +120,16 @@ export default function ChatRoute(props: {
   // which no longer waits for this tab to close (the libraries close on `versionchange`), would
   // be made again with it, or the restored chat overwritten. Read at each render: the one after
   // the stop already has it.
-  const chats = useChatHistory(agent, { store: CHATS, resumeLatest: true, enabled: !isFrozen() })
+  // A chat begun by a voice message is titled by its transcript once the run has it, else
+  // "Voice message" in the UI language (the React package's `chatTitle`).
+  const voiceMessage = t('awr.voiceMessage')
+  const titleLabels = useMemo(() => ({ voiceMessage }), [voiceMessage])
+  const chats = useChatHistory(agent, {
+    store: CHATS,
+    resumeLatest: true,
+    enabled: !isFrozen(),
+    labels: titleLabels,
+  })
   // A model the key cannot use: said in the chat, with the way to Models.
   // ... and an image the provider refused to make: said under that answer.
   const unavailable = useUnavailableRun({

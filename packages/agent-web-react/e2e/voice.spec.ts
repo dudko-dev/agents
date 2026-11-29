@@ -114,9 +114,15 @@ test('a voice message: recorded, attached, transcribed before planning, played i
   expect(calls.transcriptions[0].bytes).toBeGreaterThan(100)
   expect(calls.find((c) => c.stage === 'planner')?.user).toContain('Book a table for two at seven.')
   await expect(answer.locator('.awr-transcript__summary')).toContainText(/Transcript of voice-/)
-  // The person's message plays the recording, read from the workspace into a blob: URL.
-  const player = page.locator('.awr-msg--user audio')
+  // The person's message plays the recording, read from the workspace into a blob: URL - the
+  // recording alone, no text bubble, with its length.
+  const user = page.locator('.awr-msg--user').last()
+  const player = user.locator('audio')
   await expect(player).toHaveAttribute('src', /^blob:/)
+  await expect(user.locator('.awr-msg__bubble')).toHaveCount(0)
+  await expect(user.getByRole('group', { name: 'Voice message' })).toBeVisible()
+  await expect(user.locator('.awr-msg__audiolen')).toHaveText(/^0:0[1-9]$/)
+  await expect.poll(() => player.evaluate((a: HTMLAudioElement) => a.duration)).toBeGreaterThan(0.5)
 })
 
 test('a discarded recording sends nothing and lets the microphone go', async ({ page }) => {

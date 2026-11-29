@@ -169,12 +169,12 @@ const AttachedAudio = ({
   labels,
 }: {
   attachment: ChatAttachment
-  files: VirtualFileSystem
+  files?: VirtualFileSystem
   labels?: AgentLabelsOverride
 }) => {
   const L = useLabels(labels)
   const type = a.mediaType.toLowerCase().split(';')[0].trim()
-  const url = useFileUrl(files, a.path ?? '', a.path ? type : undefined)
+  const url = useFileUrl(files, a.path ?? '', files && a.path ? type : undefined)
   const length = lengthOf(a.durationMs)
   const said = length !== undefined ? L.audioDuration(formatClock(length)) : undefined
   return url ? (
@@ -203,7 +203,8 @@ const AttachedAudio = ({
 
 /**
  * The built-in attachment: an image thumbnail (opens in the viewer), an audio file as a player
- * (with `files` and the file's workspace path: read into a `blob:` URL), or a file chip.
+ * (with `files` and the file's workspace path: read into a `blob:` URL; else a chip with its
+ * length), or a file chip.
  */
 export const AttachmentView = ({
   attachment: a,
@@ -214,7 +215,7 @@ export const AttachmentView = ({
   files?: VirtualFileSystem
   labels?: AgentLabelsOverride
 }) =>
-  files && a.path && mediaFamilyOf(a.mediaType) === 'audio' ? (
+  mediaFamilyOf(a.mediaType) === 'audio' ? (
     <AttachedAudio attachment={a} files={files} labels={labels} />
   ) : a.dataUrl && a.mediaType.startsWith('image/') ? (
     <ImageThumb

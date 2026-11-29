@@ -27,8 +27,7 @@ export interface FilesPanelProps {
 }
 
 type Preview =
-  | { path: string; kind: 'image'; src: string }
-  | { path: string; kind: 'text'; text: string }
+  { path: string; kind: 'image'; src: string } | { path: string; kind: 'text'; text: string }
 
 const PREVIEW_CHARS = 20_000
 

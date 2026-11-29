@@ -50,6 +50,7 @@ export const agentLabelsOf = (t: Translate, locale: string): AgentLabelsOverride
   micBusy: t('awr.micBusy'),
   micUnsupported: t('awr.micUnsupported'),
   dictationFailed: t('awr.dictationFailed'),
+  recordVoiceMessage: t('awr.recordVoiceMessage'),
   voiceMessage: t('awr.voiceMessage'),
   recording: (elapsed) => t('awr.recording', { elapsed }),
   recordingDone: t('awr.recordingDone'),

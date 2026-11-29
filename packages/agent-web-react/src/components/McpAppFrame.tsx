@@ -87,8 +87,7 @@ const userActivation = (): boolean | undefined =>
 
 /** Where an app runs: an opaque frame of ours, or the sandbox page on its own origin. */
 type Placement =
-  | { mode: 'opaque'; reason?: McpAppSandboxReason }
-  | { mode: 'origin'; origin: string; url: string }
+  { mode: 'opaque'; reason?: McpAppSandboxReason } | { mode: 'origin'; origin: string; url: string }
 
 // Sandbox origins whose page did not answer, for the life of this page: the next frame does not
 // wait for them again (its Reload tries again).

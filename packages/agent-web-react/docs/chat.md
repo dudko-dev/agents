@@ -243,14 +243,31 @@ again -, no microphone as `micMissing`, one held by another app as `micBusy`, no
 (an insecure page) as `micUnsupported`; an error your `transcribe` throws is shown with its
 `message` as it is (say it in your user's language, and never put a key in it).
 
-**Voice messages.** `voiceMessage` (composer) adds a button beside "+": tap it to record - a strip
+**Voice messages.** `voiceMessage` (composer) adds a button (`recordVoiceMessage`) beside "+": tap it to record - a strip
 with the time, **Discard** and **Attach** -; the recording becomes an attachment
 (`voice-2026-11-29-105207.webm`, typed by its container) sent with the next message as a file. Use
 it with a core that transcribes audio attachments (`media.transcriptionModel`): the transcript
 then shows on the answer ("Transcript of voice-…webm") and, with `files`, the user's message plays
 the audio from the workspace (`/attachments/…`, an object URL - your CSP needs `media-src blob:`).
 `maxMs` is the longest (default 5 minutes); a recording that reaches it is stopped and attached
-(`recordingLimit`). Send is off while recording.
+(`recordingLimit`). Send is off while recording. A recording counts against the same limits as a
+file sent as it is (`maxBytes`, `maxTotalBytes`).
+
+The recording keeps the length the recorder measured (`ChatAttachment.durationMs`, saved with the
+chat): its chip and its player show it (`audioDuration`, `formatClock`: "0:07"). Chrome's WebM
+recordings carry no duration, so the native player would show 0:00 and could not seek;
+`settleAudioDuration` (run on `loadedmetadata`, only for a file whose duration is `Infinity`) sends
+the player past the end once - the browser then reads the file and sets its duration - and back
+to the start. Both: the measured length is right at once and in every browser; the fix makes the
+player's own time and seeking work.
+
+**A message of attachments only** has no text: the composer sends it with `label: ''`, and the
+user's turn shows its attachments alone - no bubble - as a group named by `attachmentsText`
+(`voiceMessage` for a recording, else the files' names). The model still gets the files and
+`seeAttachments`, as before. `chatTitle(messages, { voiceMessage })` titles a chat begun this way
+by the transcript of its recording once the run has it (`message.transcripts` of the answer), else
+by the same words; `useChatHistory(agent, { labels: { voiceMessage } })` passes yours, and
+`<AgentChat>`'s own history uses its labels.
 
 **Read aloud.** `<AgentChat readAloud={{ speak, lang }}>` (or `<MessageList readAloud>`) puts a
 **Listen** button on each finished answer: one answer is read at a time (starting another stops
@@ -1470,7 +1487,7 @@ tokens inside an element with class `awr-theme`.
 | | |
 | --- | --- |
 | `useAgent` | the agent, its UI state, `run(goal, { images, files, attachments, label })`, `send` / `stopSubagent` (steer a running agent), `forgetSkill` (the notebook), consent, the model's questions (`pendingQuestions`, `answerQuestion`), `compact`, `sessionId`, `loadChat` |
-| `useChatHistory` | saved chats over a `ChatHistoryStore` (follows the other tabs' saves; [several tabs](#several-tabs)) |
+| `useChatHistory` | saved chats over a `ChatHistoryStore` (follows the other tabs' saves; [several tabs](#several-tabs)); `labels: { voiceMessage }` - the title of a chat begun by attachments only (`chatTitle`, `attachmentsText`) |
 | `mergeChatRecord(view, stored, base)` | what `useChatHistory` saves when another tab saved the chat since this tab read it: the stored record, then this tab's own new messages - those not in `base.known`, by identity (pure; `base: ChatBase` = `{ known: Set<ChatMessage>, updatedAt }`) |
 | `saveChat(store, view, base)` | the save `useChatHistory` does: `mergeChatRecord` inside one readwrite transaction (`ChatHistoryStore.putMerged(id, merge)`) |
 | `unchangedSince(messages, base)` | the transcript is the very messages read or written - nothing to save |

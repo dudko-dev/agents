@@ -12,6 +12,7 @@ import {
   attachmentRefusal,
   attachmentTransformOf,
   ChatHistoryStore,
+  attachmentsText,
   chatTitle,
   createInitialAgentState,
   defaultLabels,
@@ -604,6 +605,30 @@ test('chatTitle uses the first user message; newChatId is unique', () => {
     'plan my day',
   )
   assert.equal(chatTitle([msg('1', 'user', 'x'.repeat(80))]).length, 60)
+  // A first message of attachments only: what was said in it once transcribed, else in words.
+  const voice = {
+    ...msg('1', 'user', ''),
+    attachments: [{ name: 'voice-1.webm', mediaType: 'audio/webm', durationMs: 4000 }],
+  }
+  assert.equal(chatTitle([voice]), 'Voice message')
+  assert.equal(chatTitle([voice], { voiceMessage: 'Sprachnachricht' }), 'Sprachnachricht')
+  const heard = {
+    ...msg('2', 'assistant', 'Booked.'),
+    transcripts: [
+      { source: 'attachment' as const, name: 'voice-1.webm', text: ' Book a  table ', model: 'm' },
+    ],
+  }
+  assert.equal(chatTitle([voice, heard], { voiceMessage: 'Sprachnachricht' }), 'Book a table')
+  const files = {
+    ...msg('1', 'user', '  '),
+    attachments: [
+      { name: 'a.png', mediaType: 'image/png' },
+      { name: 'b.pdf', mediaType: 'application/pdf' },
+    ],
+  }
+  assert.equal(chatTitle([files]), 'a.png, b.pdf')
+  assert.equal(attachmentsText(files.attachments), 'a.png, b.pdf')
+  assert.equal(attachmentsText(voice.attachments, { voiceMessage: 'Voice' }), 'Voice')
   assert.notEqual(newChatId(), newChatId())
 })
 

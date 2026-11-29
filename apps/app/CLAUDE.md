@@ -112,8 +112,13 @@ its own.
   dictation ONLY as an explicit choice (`dictationEngine: 'browser'`), with the sentence that it
   sends the voice to the browser's maker (Google in Chrome, Apple in Safari) - never the default,
   never for voice messages. Off = no mic / no record button / no Listen, and nothing recorded or
-  sent. Guards: `tests/voice.test.ts`, `e2e/voice.spec.ts` (+ mutation checks). Which providers,
-  and why not the others: "Voice" under Conventions.
+  sent. A voice message is a message of attachments only: no text bubble (the React package
+  sends it with `label: ''`), the recording and its length (`durationMs`, kept in the chat and
+  checked again by a backup's schema); the chat is titled by its transcript once the run has it,
+  else `awr.voiceMessage` ("Voice message") - `useChatHistory({ labels })` in `ui/ChatRoute.tsx`.
+  The model still gets the recording, transcribed, and the core's "See the attachments.". Guards:
+  `tests/voice.test.ts`, `e2e/voice.spec.ts` (+ mutation checks). Which providers, and why not the
+  others: "Voice" under Conventions.
 - **Every string through the catalog.** `src/i18n/en.ts` is the source (`MessageKey`); 32 more
   locales are lazily loaded chunks. A new key goes into every catalog in the same change
   (`tests/i18n.test.ts` fails on a missing key, a placeholder mismatch or a missing plural form).
@@ -460,7 +465,9 @@ pnpm nx typecheck app && pnpm nx format:check app
   audio is fetched by its SDK through `providerFetch` (`connect-src`), never loaded by URL. Proved
   by `test:e2e:site` (`e2e/voice.spec.ts` plays a provider's reading and a voice message under
   the header: zero violations) and pinned by `tests/mcp.test.ts` / `tests/voice.test.ts` (each with a
-  mutation check). There is no `Permissions-Policy` for `/app/*` (nor in `index.html`): the
+  mutation check). Both read the `/app/*` rule INSIDE the test: parsed in a `describe` body, a
+  header line added before the CSP threw there, which node:test reports as `not ok` with `# fail 0`
+  and exit 0 - the whole-policy pin passed silently with `'unsafe-inline'` added to `script-src`. There is no `Permissions-Policy` for `/app/*` (nor in `index.html`): the
   microphone is the page's own; adding one with `microphone=()` would switch dictation off -
   `tests/voice.test.ts` fails on it. The speech synthesis and recognition of the browser are not
   page requests (no CSP applies).

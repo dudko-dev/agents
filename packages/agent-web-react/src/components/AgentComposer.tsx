@@ -739,6 +739,7 @@ export const AgentComposer = ({
       dataUrl: await readDataUrl(audio.blob),
       bytes: audio.blob.size,
       durationMs: audio.durationMs,
+      note: L.audioDuration(formatClock(audio.durationMs)),
     }
     if (messageOverLimit(pendingRef.current, a, bounds) === 'bytes') {
       setAttachError(

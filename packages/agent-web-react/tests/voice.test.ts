@@ -14,6 +14,7 @@ import {
   micProblemOf,
   micProblemText,
   pickRecordingType,
+  settleAudioDuration,
   speakableText,
   splitForSpeech,
   startRecording,
@@ -608,7 +609,7 @@ test('the Listen button is on finished answers only, and only with readAloud', (
   assert.doesNotMatch(off, /awr-readaloud/)
 })
 
-test('an attached voice message is a player read from the workspace; without one it is a chip', () => {
+test('a message of attachments only: no text bubble, the attachments named as a group (a recording: Voice message)', () => {
   const messages: ChatMessage[] = [
     {
       id: 'u1',
@@ -620,13 +621,53 @@ test('an attached voice message is a player read from the workspace; without one
           mediaType: 'audio/webm',
           size: 6,
           path: '/attachments/voice-1.webm',
+          durationMs: 7400,
         },
       ],
     },
+    {
+      id: 'u2',
+      role: 'user',
+      content: 'Here',
+      attachments: [{ name: 'a.pdf', mediaType: 'application/pdf' }],
+    },
   ]
-  // On the server the file is not read yet: the chip with the wave icon stands for it.
   const markup = renderToStaticMarkup(createElement(MessageList, { messages }))
-  assert.match(markup, /voice-1\.webm/)
+  const [voice, text] = markup.split('awr-msg awr-msg--user').slice(1)
+  assert.doesNotMatch(voice, /awr-msg__bubble/, 'no empty bubble')
+  assert.match(voice, /role="group" aria-label="Voice message"/)
+  // Without the workspace (server-side) the recording is a chip, with its length.
+  assert.match(voice, /voice-1\.webm · 0:07/)
+  assert.match(text, /awr-msg__bubble/)
+  assert.match(text, /aria-label="Attachments"/)
+  const de = renderToStaticMarkup(
+    createElement(MessageList, {
+      messages: messages.slice(0, 1),
+      labels: { voiceMessage: 'Sprachnachricht', audioDuration: (c) => `${c} min` },
+    }),
+  )
+  assert.match(de, /aria-label="Sprachnachricht"/)
+  assert.match(de, /0:07 min/)
+})
+
+test('a WebM recording without a duration: the player is sent past its end once, then back to the start', () => {
+  const listeners: Record<string, () => void> = {}
+  const el = {
+    duration: Infinity,
+    currentTime: 0,
+    addEventListener: (type: string, fn: () => void) => (listeners[type] = fn),
+    removeEventListener: (type: string) => delete listeners[type],
+  }
+  settleAudioDuration(el as unknown as HTMLAudioElement)
+  assert.equal(el.currentTime, Number.MAX_SAFE_INTEGER)
+  el.duration = 7.4
+  listeners.durationchange()
+  assert.equal(el.currentTime, 0)
+  assert.deepEqual(Object.keys(listeners), [])
+  // A file that says its duration is left alone.
+  const known = { ...el, duration: 3, currentTime: 0 }
+  settleAudioDuration(known as unknown as HTMLAudioElement)
+  assert.equal(known.currentTime, 0)
 })
 
 test('a recording is named by when it was made; its length as a clock', () => {

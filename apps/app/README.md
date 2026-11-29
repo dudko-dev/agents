@@ -209,7 +209,9 @@ Settings → Voice: three switches, each on by default, and what each sends wher
   recording is sent as an audio file; the same provider turns it into text before the assistant
   reads it (the audio never reaches the chat model), the chat plays it and shows its transcript,
   and the file is kept in your files (`/attachments/`) like any attachment. A message and its
-  pictures share the run's four media calls.
+  pictures share the run's four media calls. The message shows the recording alone - a player with its length,
+  no text - and the chat is named by what you said once it is transcribed ("Voice message" until
+  then).
 - **Read aloud** - a **Listen** button under each answer, with Pause / Resume / Stop; one answer
   at a time. The answer is read as words: no Markdown marks, a link as its text, and a code block
   is not spelled out (it is said that there is one). By default with **this device's voices**:

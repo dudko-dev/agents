@@ -921,6 +921,9 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  /* Never wider than the column: a voice message's player shrinks to a phone's. */
+  max-width: 100%;
+  min-width: 0;
 }
 .awr-msg--user .awr-msg__attachments {
   justify-content: flex-end;
@@ -1158,6 +1161,11 @@
   gap: 8px;
   max-width: 100%;
   min-width: 0;
+}
+/* A voice message on a phone: the player shrinks to the column, never past its edge. */
+.awr-msg__attachment:has(> .awr-msg__audio) {
+  min-width: 0;
+  max-width: 100%;
 }
 .awr-msg__audio .awr-media__audio {
   flex: 1 1 auto;

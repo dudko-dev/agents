@@ -184,11 +184,7 @@ export const createQuestionQueue = (options: QuestionQueueOptions = {}): Questio
  * (`handler-error`, `invalid-answer`, `cannot-park`), or its action (`timeout`, `stopped`).
  */
 export type QuestionOutcomeReason =
-  | 'timeout'
-  | 'stopped'
-  | 'handler-error'
-  | 'invalid-answer'
-  | 'cannot-park'
+  'timeout' | 'stopped' | 'handler-error' | 'invalid-answer' | 'cannot-park'
 
 // ── the answer a prompt builds ───────────────────────────────────────────
 

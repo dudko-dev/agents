@@ -57,8 +57,15 @@ against its production build.
   `AgentComposer` `speech.createRecognizer` and `voiceMessage` (the recording strip, Send off
   while recording, the recording added as an attachment without `convertFile` or a refusal),
   `MessageList` / `AgentChat` `readAloud` (the Listen control on finished answers) and an audio
-  attachment played from the workspace (`AttachmentView` with `files`). Labels `transcribing`,
-  `mic*`, `dictationFailed`, `voiceMessage`, `recording*`, `audioAttachment`, `readAloud*`.
+  attachment played from the workspace (`AttachmentView` with `files`), with the recorder's length
+  (`ChatAttachment.durationMs`, `audioDuration`) and `settleAudioDuration` (Chrome's WebM has no
+  duration: one seek past the end, back to the start). A message of attachments only has no text:
+  the composer sends `label: ''`, `useAgent` shows the turn by its attachments, `MessageList` draws
+  no bubble and names the group by `attachmentsText` (`voiceMessage`, else the files' names);
+  `chatTitle` / `useChatHistory({ labels })` title such a chat by its recording's transcript, else
+  the same words. Labels `transcribing`,
+  `mic*`, `dictationFailed`, `recordVoiceMessage`, `voiceMessage` (the noun), `recording*`,
+  `audioAttachment`, `audioDuration`, `readAloud*`.
   Guards: `tests/voice.test.ts` (tracks stopped on every end, nothing sent on abort, the text
   read, the engines) and `e2e/voice.spec.ts` (the demo: Chromium's fake microphone, a voice
   message transcribed, read aloud with a stubbed `speechSynthesis`, a refused microphone) - each

@@ -139,8 +139,8 @@ export const mockGemini = async (
     listStatus?: number
     /** The listing as it is from the Nth request on (a re-check sees a changed list). */
     models?: (request: number) => unknown
-    /** What the speech-to-text model (`POST /v1beta/interactions`) heard. */
-    transcribe?: (call: TranscriptionCall) => string
+    /** What the speech-to-text model (`POST /v1beta/interactions`) heard - or its error status. */
+    transcribe?: (call: TranscriptionCall) => string | { status: number }
   } = {},
 ) => {
   const calls: GeminiCall[] = []
@@ -193,6 +193,14 @@ export const mockGemini = async (
         key: req.headers()['x-goog-api-key'] ?? '',
       }
       transcriptions.push(call)
+      const heard = options.transcribe?.(call) ?? '(heard)'
+      if (typeof heard !== 'string')
+        return route.fulfill(
+          json(
+            { error: { code: heard.status, message: 'Internal error', status: 'INTERNAL' } },
+            heard.status,
+          ),
+        )
       return route.fulfill(
         json({
           id: 'v1_test',
@@ -202,7 +210,7 @@ export const mockGemini = async (
           steps: [
             {
               type: 'model_output',
-              content: [{ type: 'text', text: options.transcribe?.(call) ?? '(heard)' }],
+              content: [{ type: 'text', text: heard }],
             },
           ],
           usage: { total_input_tokens: 40, total_output_tokens: 8, total_tokens: 48 },

@@ -432,6 +432,8 @@ const AgentChatInner = ({
   const own = useChatHistory(agent, {
     store: ownStore,
     enabled: Boolean(history) && !external,
+    // A chat begun by a voice message is titled in the chat's language.
+    labels: { voiceMessage: L.voiceMessage },
   })
   const chats = history ? (external ?? own) : undefined
 

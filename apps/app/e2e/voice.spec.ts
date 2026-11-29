@@ -177,15 +177,52 @@ test('a voice message: recorded, sent, transcribed before planning and answered;
   expect(gemini.transcriptions).toHaveLength(1)
   expect(gemini.transcriptions[0].key).toBe(GOOGLE_KEY)
   // The language model read the words, never the audio.
-  expect(gemini.calls.find((c) => c.stage === 'planner')?.user).toContain(HEARD)
+  const planner = gemini.calls.find((c) => c.stage === 'planner')?.user ?? ''
+  expect(planner).toContain(HEARD)
+  expect(planner).toContain('See the attachments.')
+  expect(planner).not.toContain('(attachments)')
   expect(gemini.calls.flatMap((c) => c.images)).toHaveLength(0)
   await expect(answer(page).locator('.awr-transcript__summary')).toContainText(
     /Transcript of voice-/,
   )
-  await expect(page.locator('.awr-msg--user audio')).toHaveAttribute('src', /^blob:/)
-  await expect(page.locator('.awr-msg--user audio')).toHaveAttribute(
-    'aria-label',
-    /^Voice message voice-/,
+  const user = page.locator('.awr-msg--user').last()
+  const player = user.locator('audio')
+  await expect(player).toHaveAttribute('src', /^blob:/)
+  await expect(player).toHaveAttribute('aria-label', /^Voice message voice-.*\(0:0\d\)$/)
+  // A message of attachments only: no text bubble ("(attachments)" no more) - the recording,
+  // named as a group, and its length as the recorder measured it.
+  await expect(user.locator('.awr-msg__bubble')).toHaveCount(0)
+  await expect(user.getByRole('group', { name: 'Voice message' })).toBeVisible()
+  await expect(user.locator('.awr-msg__audiolen')).toHaveText(/^0:0[1-9]$/)
+  // Chrome's WebM carries no duration: the player is made to read it, so its time is right too.
+  await expect.poll(() => player.evaluate((a: HTMLAudioElement) => a.duration)).toBeGreaterThan(0.5)
+  expect(await player.evaluate((a: HTMLAudioElement) => Number.isFinite(a.duration))).toBe(true)
+  expect(await player.evaluate((a: HTMLAudioElement) => a.currentTime)).toBe(0)
+  // The chat is titled by what was said, once the transcript is there.
+  await expect(page.locator('.awr-history__item.is-active .awr-history__title')).toHaveText(HEARD)
+})
+
+test('a voice message whose transcription failed: the chat is titled "Voice message", the failure said in words', async ({
+  page,
+}) => {
+  const gemini = await mockGemini(page, script, { transcribe: () => ({ status: 500 }) })
+  await start(page)
+  await page.getByRole('button', { name: 'Record a voice message' }).click()
+  await expect(page.getByRole('button', { name: 'Attach the recording' })).toBeEnabled()
+  await page.waitForTimeout(800)
+  await page.getByRole('button', { name: 'Attach the recording' }).click()
+  await page.getByRole('button', { name: 'Send' }).click()
+  await expect(answer(page).locator('.run-error')).toContainText(
+    'The provider answered with an error (500)',
+  )
+  expect(gemini.transcriptions).toHaveLength(1)
+  // Nothing reached the chat model: the run ended before planning.
+  expect(gemini.calls.filter((c) => c.stage === 'planner')).toHaveLength(0)
+  const user = page.locator('.awr-msg--user').last()
+  await expect(user.locator('.awr-msg__bubble')).toHaveCount(0)
+  await expect(user.getByRole('group', { name: 'Voice message' })).toBeVisible()
+  await expect(page.locator('.awr-history__item.is-active .awr-history__title')).toHaveText(
+    'Voice message',
   )
 })
 
@@ -330,6 +367,21 @@ for (const width of [320, 390]) {
     expect(strip!.x + strip!.width).toBeLessThanOrEqual(width)
     await page.getByRole('button', { name: 'Discard the recording' }).click()
     expect(await live(page)).toBe(0)
+    // A voice message sent: its player and its length fit the column.
+    await page.getByRole('button', { name: 'Record a voice message' }).click()
+    await expect(page.getByRole('button', { name: 'Attach the recording' })).toBeEnabled()
+    await page.waitForTimeout(1100)
+    await page.getByRole('button', { name: 'Attach the recording' }).click()
+    await page.getByRole('button', { name: 'Send' }).click()
+    const user = page.locator('.awr-msg--user').last()
+    await expect(user.locator('audio')).toBeVisible()
+    await expect(user.locator('.awr-msg__audiolen')).toBeVisible()
+    const player = (await user.locator('audio').boundingBox())!
+    const length = (await user.locator('.awr-msg__audiolen').boundingBox())!
+    expect(player.x).toBeGreaterThanOrEqual(0)
+    expect(length.x + length.width).toBeLessThanOrEqual(width)
+    expect(player.width, 'the player keeps a usable width').toBeGreaterThanOrEqual(150)
+    expect(await sidewaysScroll(page)).toBe(0)
     await openVoice(page)
     await expect(page.getByTestId('voice')).toBeVisible()
     expect(await sidewaysScroll(page)).toBe(0)
@@ -356,6 +408,7 @@ const RENDERS = process.env.VOICE_RENDERS
 const SIZES = [
   { name: 'desktop', width: 1280, height: 800 },
   { name: 'phone-390', width: 390, height: 844 },
+  { name: 'phone-320', width: 320, height: 640 },
 ]
 const contextAt = (browser: Browser, baseURL: string | undefined, size: (typeof SIZES)[number]) =>
   browser.newContext({
