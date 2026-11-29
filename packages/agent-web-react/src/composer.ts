@@ -1,3 +1,4 @@
+import type { AgentLabels } from './labels.js'
 import type { AgentUiState } from './types.js'
 
 /**
@@ -92,6 +93,8 @@ export interface ComposerAttachment {
   path?: string
   /** "converted from report.pdf" and the like. */
   note?: string
+  /** A recording's length in milliseconds (a voice message). */
+  durationMs?: number
 }
 
 /** The kind of an attachment from its media type and name. */
@@ -112,18 +115,32 @@ export const attachmentKindOf = (mediaType: string, name: string): ComposerAttac
 
 /**
  * The goal the agent receives: the typed text followed by each attached TEXT
- * file in a fenced block. Binary attachments travel as file parts instead.
+ * file in a fenced block. Binary attachments travel as file parts instead; the
+ * ones saved in the workspace (`path`) are named with it, so a tool can take
+ * the file itself (`generate_image`'s reference pictures).
  */
 export const withAttachments = (text: string, files: ComposerAttachment[]): string => {
   const texts = files.filter((f) => f.kind === 'text' && f.text !== undefined)
-  if (texts.length === 0) return text
+  // A picture or a file the model gets as itself: where it is in the workspace, so that a tool
+  // can take it by its path (generate_image's reference pictures, a PDF to convert).
+  const saved = files.filter((f) => f.kind !== 'text' && f.path)
+  if (texts.length === 0 && saved.length === 0) return text
   const blocks = texts.map((f) => {
     const body = f.text as string
     const fence = body.includes('```') ? '~~~' : '```'
     const where = f.path ? ` (also saved as ${f.path})` : ''
     return `### ${f.name}${where}\n${fence}\n${body}\n${fence}`
   })
-  return `${text}\n\nAttached file(s):\n${blocks.join('\n\n')}`
+  const kind = (f: ComposerAttachment) =>
+    f.kind === 'image' ? 'picture' : f.kind === 'pdf' ? 'PDF' : 'file'
+  const lines = saved.map(
+    (f) => `- ${kind(f)} "${f.name.replace(/["\s]+/g, ' ').trim()}" (also saved as ${f.path})`,
+  )
+  return [
+    text,
+    ...(blocks.length ? [`Attached file(s):\n${blocks.join('\n\n')}`] : []),
+    ...(lines.length ? [`Also attached:\n${lines.join('\n')}`] : []),
+  ].join('\n\n')
 }
 
 /**
@@ -375,4 +392,44 @@ export const noticesOf = (
     })
   }
   return out
+}
+
+/** A recording's length as a clock: `0:07`, `12:30`, `1:02:05`. */
+export const formatClock = (ms: number): string => {
+  const s = Math.max(0, Math.floor(ms / 1000))
+  const two = (n: number) => String(n).padStart(2, '0')
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  return h > 0 ? `${h}:${two(m)}:${two(s % 60)}` : `${m}:${two(s % 60)}`
+}
+
+/**
+ * What to say of a microphone or dictation failure: the recognizer's own words when it gave some
+ * (a host's transcription error, already in its language), else the label of the code - a refused
+ * permission says how to allow it again.
+ */
+export const micProblemText = (
+  code: string | undefined,
+  message: string | undefined,
+  labels: Pick<
+    AgentLabels,
+    'micDenied' | 'micMissing' | 'micBusy' | 'micUnsupported' | 'dictationFailed' | 'microphone'
+  >,
+): string => {
+  if (code === 'not-allowed' || code === 'service-not-allowed') return labels.micDenied
+  if (code === 'audio-capture') return labels.micMissing
+  if (code === 'busy') return labels.micBusy
+  if (code === 'unsupported') return labels.micUnsupported
+  if (message) return message
+  return code && code !== 'transcription' && code !== 'failed'
+    ? `${labels.dictationFailed} (${code})`
+    : labels.dictationFailed
+}
+
+/** A voice message's file name, from when it was recorded: `voice-2026-11-29-1052.webm`. */
+export const voiceMessageName = (at: Date, extension: string): string => {
+  const two = (n: number) => String(n).padStart(2, '0')
+  return `voice-${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}-${two(
+    at.getHours(),
+  )}${two(at.getMinutes())}${two(at.getSeconds())}.${extension}`
 }

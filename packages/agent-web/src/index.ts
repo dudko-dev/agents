@@ -424,6 +424,7 @@ export type {
 } from './tools/media.js'
 export {
   acceptMedia,
+  acceptReference,
   GENERATE_IMAGE_TOOL,
   GENERATE_SPEECH_TOOL,
   MEDIA_AUDIO_TYPES,
@@ -434,18 +435,24 @@ export {
   MEDIA_MAX_AUDIO_INPUT_BYTES,
   MEDIA_MAX_IMAGE_BYTES,
   MEDIA_MAX_PROMPT_CHARS,
+  MEDIA_MAX_REFERENCE_BYTES,
+  MEDIA_MAX_REFERENCE_IMAGES,
+  MEDIA_MAX_REFERENCE_SIDE,
+  MEDIA_MAX_REFERENCE_TOTAL_BYTES,
   MEDIA_MAX_SPEECH_BYTES,
   MEDIA_MAX_SPEECH_CHARS,
   MEDIA_MAX_TRANSCRIPT_CHARS,
+  MEDIA_REFERENCE_TYPES,
   MEDIA_TIMEOUT_MS,
   MediaBudgetError,
   MediaError,
+  imageDimensions,
   mediaUsageOf,
   sniffMediaType,
   TRANSCRIBE_AUDIO_TOOL,
   wrapTranscript,
 } from './tools/media-shared.js'
-export type { IMediaUsage, MediaKind } from './tools/media-shared.js'
+export type { IImageSize, IMediaUsage, IReferenceUse, MediaKind } from './tools/media-shared.js'
 export { renderCatalog, dispatch } from './tools/prompted.js'
 export { selectToolMode } from './tools/mode.js'
 export { promptHintOf } from './tools/types.js'

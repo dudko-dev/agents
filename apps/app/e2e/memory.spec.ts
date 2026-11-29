@@ -278,10 +278,11 @@ test('another tab sees the change: its Settings list follows, and its next run h
     .click()
   await expect(facts(a)).toHaveCount(0)
   await expect(a.getByText('Nothing is remembered yet.')).toBeVisible()
-  // B in the chat; A adds a fact; B's next run is built with it.
-  await backToChat(b)
+  // A adds a fact: B's list has it (B read its store again), and B's next run is built with it.
   await addFact(a, 'Works on a garden planner')
   await expect(facts(a)).toHaveText(['Works on a garden planner'])
+  await expect(facts(b)).toHaveText(['Works on a garden planner'])
+  await backToChat(b)
   const from = calls.length
   await send(b, 'Plan my week')
   await expect(answer(b)).toHaveText('Answer: Plan my week')

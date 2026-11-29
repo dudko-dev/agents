@@ -60,6 +60,9 @@ export const useFileUrl = (
   return url
 }
 
+/** The last segment of a path: what a person calls the file. */
+const baseName = (path: string): string => path.split(/[\\/]/).filter(Boolean).pop() ?? path
+
 export interface GeneratedMediaProps {
   media: MediaView
   /** The workspace the file is in (the core's `VirtualFileSystem`). Without it: a file chip. */
@@ -78,7 +81,7 @@ export const GeneratedMedia = ({ media, files, labels }: GeneratedMediaProps) =>
   const type = family ? media.mediaType.toLowerCase().split(';')[0].trim() : undefined
   const url = useFileUrl(files, media.path, type)
   if (url && family === 'image') {
-    return (
+    const thumb = (
       <ImageThumb
         className="awr-media awr-media--image"
         imgClassName="awr-media__img"
@@ -88,6 +91,21 @@ export const GeneratedMedia = ({ media, files, labels }: GeneratedMediaProps) =>
         title={media.path}
         labels={labels}
       />
+    )
+    const refs = media.references
+    if (!refs || refs.paths.length === 0) return thumb
+    // Which pictures the image model was given - or that it was given none: a line under it.
+    const names = refs.paths.map(baseName).join(', ')
+    return (
+      <span className="awr-media-refs">
+        {thumb}
+        <span
+          className={`awr-media__refs${refs.used ? '' : ' awr-media__refs--unused'}`}
+          title={refs.paths.join('\n')}
+        >
+          {refs.used ? L.mediaReferences(names) : L.mediaReferencesUnused(names)}
+        </span>
+      </span>
     )
   }
   if (url && family === 'audio') {

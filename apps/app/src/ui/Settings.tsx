@@ -2,7 +2,7 @@ import { Suspense, lazy, useState } from 'react'
 import type { MessageKey } from '../i18n/en.ts'
 import { useI18n } from '../i18n/react.tsx'
 import { TIERS } from '../models/families.ts'
-import { canMakeImages, pickImageModel } from '../models/image.ts'
+import { canMakeImages, imagesTakeReferences, pickImageModel } from '../models/image.ts'
 import { canSearch, pickSearchModel, searchModels } from '../models/search.ts'
 import { TAB_LABEL, visibleTabs, type SettingsTab } from './settings/tabs.ts'
 import type { RolePicks } from '../models/rank.ts'
@@ -13,6 +13,7 @@ import { PROVIDERS, PROVIDER_ORDER } from '../providers/registry.ts'
 import type { ProviderId } from '../providers/types.ts'
 import type { useInstall } from '../pwa/use-install.ts'
 import { PICTURE_CHOICES, type PictureChoice } from '../state/settings.ts'
+import type { VoiceSettings } from '../state/use-voice.ts'
 import { Dialog } from './Dialog.tsx'
 import { InstallSection } from './Install.tsx'
 import { ErrorText } from './KeyForm.tsx'
@@ -25,6 +26,8 @@ const SkillsSection = lazy(() => import('./settings/SkillsSection.tsx'))
 const McpSection = lazy(() => import('./settings/McpSection.tsx'))
 /** Backup and restore bring zod, the ZIP reader and the stores' readers: a chunk of their own. */
 const BackupSection = lazy(() => import('./settings/BackupSection.tsx'))
+/** Voice reads the browser's voices through the React package (in the chat's chunk): lazy too. */
+const VoiceSection = lazy(() => import('./settings/VoiceSection.tsx'))
 /** Memory brings the core's credential scan and token estimate: a chunk of its own. */
 const MemorySection = lazy(() => import('./settings/MemorySection.tsx'))
 
@@ -300,6 +303,14 @@ const ImagesSection = ({
           {provider && models.loaded && !models.refreshing && !pick && (
             <p className="note">{t('img.noModel', { provider: PROVIDERS[provider].label })}</p>
           )}
+          {/* What leaves with a picture of the person: their own picture, to this provider. */}
+          {provider && pick && (
+            <p className="muted small" data-testid="image-references">
+              {imagesTakeReferences(provider, pick.model)
+                ? t('img.references', { provider: PROVIDERS[provider].label })
+                : t('img.noReferences')}
+            </p>
+          )}
           {/* Only with an image model: without one the assistant always draws. */}
           {provider && pick && (
             <fieldset className="field choice" data-testid="image-pictures">
@@ -505,6 +516,7 @@ export const SettingsScreen = ({
   pictures,
   onPictures,
   search,
+  voice,
   skillsOff,
   onSkillsOff,
   memory,
@@ -540,6 +552,8 @@ export const SettingsScreen = ({
     model: string | undefined
     onModel: (id: string | undefined) => void
   }
+  /** Voice: dictation, voice messages, read aloud. */
+  voice: VoiceSettings
   skillsOff: string[]
   onSkillsOff: (names: string[]) => void
   /** Memory: on or off (what is kept is the memory store's). */
@@ -658,6 +672,11 @@ export const SettingsScreen = ({
             model={search.model}
             onModel={search.onModel}
           />
+        )}
+        {tab === 'voice' && (
+          <Suspense fallback={<p className="muted">…</p>}>
+            <VoiceSection connected={connected} voice={voice} />
+          </Suspense>
         )}
         {tab === 'memory' && (
           <Suspense fallback={<p className="muted">…</p>}>

@@ -222,6 +222,7 @@ export type {
 } from './media.ts'
 export {
   acceptMedia,
+  acceptReference,
   GENERATE_IMAGE_TOOL,
   GENERATE_SPEECH_TOOL,
   MEDIA_AUDIO_TYPES,
@@ -232,18 +233,24 @@ export {
   MEDIA_MAX_AUDIO_INPUT_BYTES,
   MEDIA_MAX_IMAGE_BYTES,
   MEDIA_MAX_PROMPT_CHARS,
+  MEDIA_MAX_REFERENCE_BYTES,
+  MEDIA_MAX_REFERENCE_IMAGES,
+  MEDIA_MAX_REFERENCE_SIDE,
+  MEDIA_MAX_REFERENCE_TOTAL_BYTES,
   MEDIA_MAX_SPEECH_BYTES,
   MEDIA_MAX_SPEECH_CHARS,
   MEDIA_MAX_TRANSCRIPT_CHARS,
+  MEDIA_REFERENCE_TYPES,
   MEDIA_TIMEOUT_MS,
   MediaBudgetError,
   MediaError,
+  imageDimensions,
   mediaUsageOf,
   sniffMediaType,
   TRANSCRIBE_AUDIO_TOOL,
   wrapTranscript,
 } from './media-shared.ts'
-export type { IMediaUsage, MediaKind } from './media-shared.ts'
+export type { IImageSize, IMediaUsage, IReferenceUse, MediaKind } from './media-shared.ts'
 export { buildMediaModelFromStage } from './provider.ts'
 export type { MediaModelKind } from './provider.ts'
 // Sandbox: the run_js tool (JavaScript in QuickJS/WebAssembly, in a worker thread).

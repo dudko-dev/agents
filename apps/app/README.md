@@ -51,6 +51,11 @@ An everyday assistant that runs entirely in the browser, built on
   by Gemini grounding), Anthropic, OpenAI, OpenRouter, Kimi or Qwen - with that provider's key and
   nothing new. A search sends the query only, never the conversation; the results show under the
   step and the answer cites them (see "Web search").
+- **Voice** (Settings → Voice): dictation - the mic in the message box: speak, the words land in
+  the box to edit -, voice messages (recorded, sent as audio, turned into text before the
+  assistant reads them) and a **Listen** button on each answer (this device's voices by default,
+  or a provider's). Speech to text through a provider you connected that has it (Google, OpenAI),
+  with its key; see "Voice".
 - **Remembers you** (Settings → Memory, on unless you turn it off): short facts about you - your
   name, city, language, units, diet, your projects, how you like answers - in every new chat. The
   assistant saves one when you ask ("remember that…") or when you say something durable, forgets
@@ -230,12 +235,55 @@ the middle of a call (elicitation) - both wait for their strings in the 33 langu
 Apps (a server's own interface), which need a sandbox origin of their own: all three are off,
 and nothing of them is declared to a server.
 
+## Voice
+
+Settings → Voice: three switches, each on by default, and what each sends where.
+
+- **Dictation** - the mic in the message box. Tap it (the browser asks for the microphone the
+  first time), speak, tap again: the recording goes to the provider that turns speech into text,
+  with your key, and the words land in the box to edit before you send. Nothing is recorded
+  before the tap, and the microphone is let go the moment you stop (the browser's red dot goes
+  away). The recording is not kept anywhere.
+- **Voice messages** - the waveform button beside "+": record, then **Attach** (or discard). The
+  recording is sent as an audio file; the same provider turns it into text before the assistant
+  reads it (the audio never reaches the chat model), the chat plays it and shows its transcript,
+  and the file is kept in your files (`/attachments/`) like any attachment. A message and its
+  pictures share the run's four media calls. The message shows the recording alone - a player with its length,
+  no text - and the chat is named by what you said once it is transcribed ("Voice message" until
+  then).
+- **Read aloud** - a **Listen** button under each answer, with Pause / Resume / Stop; one answer
+  at a time. The answer is read as words: no Markdown marks, a link as its text, and a code block
+  is not spelled out (it is said that there is one). By default with **this device's voices**:
+  free, and offline with a voice on the device (an online voice of the browser - Chrome's
+  "Google" voices - sends the text to the browser's maker; it is marked in the list). Or with a
+  **provider's voice** (you choose it): the answer's text goes to that provider with your key
+  each time you press Listen, and its audio is played in the page.
+
+| Provider | Speech to text | Read aloud | What it costs (2026-11) |
+| --- | --- | --- | --- |
+| Google AI | `gemini-3.5-transcribe` (the Interactions API) | the Gemini TTS models (Flash-Lite first), 30 voices | billed as the model's tokens (about 25 audio tokens a second, measured); free-tier keys have a daily limit |
+| OpenAI | `gpt-4o-mini-transcribe` / `gpt-4o-transcribe` / `whisper-1` | `gpt-4o-mini-tts`, `tts-1`, 9 voices | about $0.003-0.006 a minute to transcribe; about $0.015 a minute to read (`gpt-4o-mini-tts`) |
+
+Not offered: Anthropic, DeepSeek and Kimi have no speech API; Qwen's speech-to-text models are not
+in its model list (the app offers only listed models) and its voices answer with a link to a file
+on another host; OpenRouter has audio endpoints (they answer a browser) that its AI SDK package
+does not reach yet - see CLAUDE.md, "Voice: which providers". **The browser's own speech
+recognition** is offered for dictation only as a choice you make: it sends your voice to the
+browser's maker (Google in Chrome, Apple in Safari), not to a provider you connected - the
+setting says so; it is never the default.
+
+On an iPhone Safari records AAC in MP4 (`audio/mp4`): the app sends it as such, and Google
+transcribed such a file live (2026-11-29, a converted clip - not a recording made on a device;
+the app on iOS, installed or not, has not been tried).
+
 ### What the Content-Security-Policy gives up for this
 
 Before, `/app/*` could connect only to the model providers' hosts. A server a person adds is any
 host, and the header is static - so `connect-src` is now `'self' https: http://localhost:*
 http://127.0.0.1:*`. Everything else is as strict as it was (`script-src 'self'
-'wasm-unsafe-eval'`, `frame-src 'none'`, `form-action 'none'`, …).
+'wasm-unsafe-eval'`, `frame-src 'none'`, `form-action 'none'`, …). The voice phase added
+`media-src blob:` - audio the app holds (a recording, a voice message, a provider's reading) is
+played from an object URL; no host, no `data:`.
 
 What that gives up: the policy no longer stops the PAGE'S OWN code from sending something to an
 arbitrary https host. What still holds:

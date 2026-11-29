@@ -42,6 +42,19 @@ export const pickImageModel = (
   return best ? { model: best, chosen: false } : undefined
 }
 
+/**
+ * Whether the image model takes reference pictures with the prompt (the person's photo, "like
+ * this"): the provider's word on the model (`ProviderDef.image.references`, from its docs). False
+ * without a model or for a provider that makes no images here.
+ */
+export const imagesTakeReferences = (
+  provider: ProviderId | undefined,
+  model: ModelInfo | undefined,
+): boolean => {
+  const images = provider ? PROVIDERS[provider].image : undefined
+  return Boolean(images && model && images.is(model) && images.references(model))
+}
+
 /** Whether a provider can make images here at all. */
 export const canMakeImages = (provider: ProviderId): boolean =>
   PROVIDERS[provider].capabilities.imageGeneration === true && !!PROVIDERS[provider].image

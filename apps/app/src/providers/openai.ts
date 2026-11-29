@@ -1,7 +1,7 @@
 import { FAMILY_DATA, openaiClass } from '../models/families.ts'
 import { apiKeyField, errorObjectOf, versionOfId, type ProviderDef } from './def.ts'
 import { providerFetch } from './http.ts'
-import { CHAT_AND_IMAGES, withSearch } from './types.ts'
+import { CHAT_AND_IMAGES, withSearch, withVoice } from './types.ts'
 
 /** The API the app's chat and search call. */
 export const OPENAI_BASE_URL = 'https://api.openai.com/v1'
@@ -14,6 +14,31 @@ export const OPENAI_BASE_URL = 'https://api.openai.com/v1'
 const OPENAI_SEARCHES = /^(?:gpt-(?:4\.1|4o|[5-9])|o[34])(?:[.-]|$)/
 const OPENAI_NOT_SEARCH =
   /nano|pro|codex|chat-latest|search|realtime|audio|tts|transcribe|image|instruct/
+/**
+ * Speech to text and text to speech (developers.openai.com/api/docs/guides/speech-to-text and
+ * text-to-speech, read 2026-11-29; CORS: `POST /v1/audio/transcriptions` and `/v1/audio/speech`
+ * answer a browser's preflight with the page's origin, checked with curl that day): the
+ * `*-transcribe` models and `whisper-1` (not the diarizing one: it answers speaker turns, not a
+ * text); the `*-tts` models and `tts-1` / `tts-1-hd`.
+ */
+const OPENAI_TRANSCRIBES = (id: string): boolean =>
+  (/^gpt-[\w.-]*transcribe(?:-\d{4}-\d{2}-\d{2})?$/.test(id) && !/diarize/.test(id)) ||
+  id === 'whisper-1'
+const OPENAI_SPEAKS = (id: string): boolean =>
+  /^gpt-[\w.-]*-tts(?:-\d{4}-\d{2}-\d{2})?$/.test(id) || /^tts-1(?:-hd)?$/.test(id)
+/** The voices every OpenAI speech model takes (`tts-1` has fewer than the gpt ones). */
+export const OPENAI_VOICES = [
+  'alloy',
+  'ash',
+  'coral',
+  'echo',
+  'fable',
+  'nova',
+  'onyx',
+  'sage',
+  'shimmer',
+] as const
+
 /** A reasoning model (GPT-5 and later, the o series): it takes a reasoning effort. */
 const reasons = (id: string): boolean => /^(?:gpt-[5-9]|o\d)/.test(id)
 
@@ -23,7 +48,7 @@ export const openai: ProviderDef = {
   blurb: 'prov.openai',
   keyUrl: 'https://platform.openai.com/api-keys',
   fields: apiKeyField('sk-…'),
-  capabilities: withSearch(CHAT_AND_IMAGES),
+  capabilities: withVoice(withSearch(CHAT_AND_IMAGES)),
   list: async (credential, fetchImpl, now) =>
     (await import('./list/openai.ts')).listOpenAI(credential, fetchImpl, now),
   chat: async (modelId, credential) => {
@@ -62,6 +87,37 @@ export const openai: ProviderDef = {
         }),
       }),
   },
+  // The audio API (multipart upload of the recording; a JSON request for speech).
+  transcription: {
+    is: (m) => OPENAI_TRANSCRIBES(m.id),
+    // A mini first (half the price), a gpt model before whisper-1; then the newest.
+    rank: (m) => [/mini/.test(m.id) ? 1 : 0, m.id.startsWith('gpt-') ? 1 : 0, ...versionOfId(m.id)],
+    build: async (modelId, credential) => {
+      const { createOpenAI } = await import('@ai-sdk/openai')
+      return createOpenAI({ apiKey: credential.apiKey, fetch: providerFetch }).transcription(
+        modelId,
+      )
+    },
+    cost: 'voice.sttCostOpenai',
+  },
+  speech: {
+    is: (m) => OPENAI_SPEAKS(m.id),
+    // A gpt model (it follows the voice's tone) and its mini first; tts-1 before tts-1-hd.
+    rank: (m) => [
+      m.id.startsWith('gpt-') ? 1 : 0,
+      /mini/.test(m.id) ? 1 : 0,
+      /-hd/.test(m.id) ? 0 : 1,
+      ...versionOfId(m.id),
+    ],
+    build: async (modelId, credential) => {
+      const { createOpenAI } = await import('@ai-sdk/openai')
+      return createOpenAI({ apiKey: credential.apiKey, fetch: providerFetch }).speech(modelId)
+    },
+    voices: OPENAI_VOICES,
+    defaultVoice: 'alloy',
+    format: 'mp3',
+    cost: 'voice.ttsCostOpenai',
+  },
   image: {
     is: (m) => /^(gpt-image-|dall-e-)/.test(m.id),
     // GPT Image before DALL·E; the full model before its mini; then the newest.
@@ -70,6 +126,12 @@ export const openai: ProviderDef = {
       /mini|nano/.test(m.id) ? 0 : 1,
       ...versionOfId(m.id),
     ],
+    // GPT Image takes reference pictures through the image edits endpoint (OpenAI's API reference,
+    // "Create image edit", read 2026-11-29: GPT Image models, up to 16 images); `@ai-sdk/openai`
+    // 4.0.125 sends them there (`supportsFileInputs` true for the gpt-image ids it lists). Not
+    // DALL·E: DALL·E 3 has no edits, and DALL·E 2's edit takes one square PNG whose transparent
+    // part it repaints - not a reference.
+    references: (m) => /^gpt-image-/.test(m.id),
     build: async (modelId, credential) => {
       const { createOpenAI } = await import('@ai-sdk/openai')
       return createOpenAI({ apiKey: credential.apiKey, fetch: providerFetch }).image(modelId)

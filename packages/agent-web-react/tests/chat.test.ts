@@ -12,6 +12,7 @@ import {
   attachmentRefusal,
   attachmentTransformOf,
   ChatHistoryStore,
+  attachmentsText,
   chatTitle,
   createInitialAgentState,
   defaultLabels,
@@ -108,6 +109,43 @@ test('withAttachments inlines text files only, with a safe fence', () => {
   assert.match(goal, /^summarise\n\nAttached file\(s\):\n### a\.md\n~~~\nx ``` y\n~~~$/)
   assert.ok(!goal.includes('p.png'))
   assert.equal(withAttachments('hi', []), 'hi')
+})
+
+test('withAttachments names where a picture or a file saved in the workspace is, so a tool can take it', () => {
+  const files: ComposerAttachment[] = [
+    { id: '1', name: 'a.md', kind: 'text', mediaType: 'text/markdown', text: 'x', bytes: 1 },
+    {
+      id: '2',
+      name: 'me "1".jpg',
+      kind: 'image',
+      mediaType: 'image/jpeg',
+      dataUrl: 'data:',
+      bytes: 1,
+      path: '/attachments/me-1.jpg',
+    },
+    {
+      id: '3',
+      name: 'r.pdf',
+      kind: 'pdf',
+      mediaType: 'application/pdf',
+      dataUrl: 'data:',
+      bytes: 1,
+      path: '/attachments/r.pdf',
+    },
+    // Not saved: nothing to name.
+    { id: '4', name: 'z.png', kind: 'image', mediaType: 'image/png', dataUrl: 'data:', bytes: 1 },
+  ]
+  assert.equal(
+    withAttachments('a picture of me', files),
+    'a picture of me\n\nAttached file(s):\n### a.md\n```\nx\n```\n\nAlso attached:\n' +
+      '- picture "me 1 .jpg" (also saved as /attachments/me-1.jpg)\n' +
+      '- PDF "r.pdf" (also saved as /attachments/r.pdf)',
+  )
+  assert.equal(
+    withAttachments('me', [files[1]]),
+    'me\n\nAlso attached:\n- picture "me 1 .jpg" (also saved as /attachments/me-1.jpg)',
+  )
+  assert.equal(withAttachments('hi', [files[3]]), 'hi')
 })
 
 test('attachmentRefusal names what to do for a model that cannot take the kind', () => {
@@ -605,6 +643,30 @@ test('chatTitle uses the first user message; newChatId is unique', () => {
     'plan my day',
   )
   assert.equal(chatTitle([msg('1', 'user', 'x'.repeat(80))]).length, 60)
+  // A first message of attachments only: what was said in it once transcribed, else in words.
+  const voice = {
+    ...msg('1', 'user', ''),
+    attachments: [{ name: 'voice-1.webm', mediaType: 'audio/webm', durationMs: 4000 }],
+  }
+  assert.equal(chatTitle([voice]), 'Voice message')
+  assert.equal(chatTitle([voice], { voiceMessage: 'Sprachnachricht' }), 'Sprachnachricht')
+  const heard = {
+    ...msg('2', 'assistant', 'Booked.'),
+    transcripts: [
+      { source: 'attachment' as const, name: 'voice-1.webm', text: ' Book a  table ', model: 'm' },
+    ],
+  }
+  assert.equal(chatTitle([voice, heard], { voiceMessage: 'Sprachnachricht' }), 'Book a table')
+  const files = {
+    ...msg('1', 'user', '  '),
+    attachments: [
+      { name: 'a.png', mediaType: 'image/png' },
+      { name: 'b.pdf', mediaType: 'application/pdf' },
+    ],
+  }
+  assert.equal(chatTitle([files]), 'a.png, b.pdf')
+  assert.equal(attachmentsText(files.attachments), 'a.png, b.pdf')
+  assert.equal(attachmentsText(voice.attachments, { voiceMessage: 'Voice' }), 'Voice')
   assert.notEqual(newChatId(), newChatId())
 })
 

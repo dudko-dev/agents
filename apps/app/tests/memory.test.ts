@@ -207,7 +207,7 @@ describe('how the facts reach the model: data about the user, in a block of thei
   })
   test("in the app's instruction: last, after the rule that data is data; none without memory", () => {
     const facts = [fact('Prefers metric units')]
-    const on = systemInstruction('ask', undefined, false, facts)
+    const on = systemInstruction('ask', undefined, false, false, facts)
     const off = systemInstruction('ask', undefined, false)
     assert.ok(on.startsWith(off), 'the instruction without memory, then the memory')
     assert.ok(on.endsWith('memory>>>'))
@@ -216,7 +216,7 @@ describe('how the facts reach the model: data about the user, in a block of thei
     for (const word of [REMEMBER_TOOL, FORGET_TOOL, '<<<memory', 'How you remember'])
       assert.ok(!off.includes(word), word)
     // Stable: the same settings and facts give the same text, every run.
-    assert.equal(systemInstruction('ask', undefined, false, [...facts]), on)
+    assert.equal(systemInstruction('ask', undefined, false, false, [...facts]), on)
   })
   test('the rule says what is never kept, and the tool says it again', () => {
     for (const text of [MEMORY_RULE]) {

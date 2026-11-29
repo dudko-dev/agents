@@ -149,6 +149,10 @@ const hu: Catalog = {
   'img.picturesDraw': 'Mindig rajzoljon',
   'img.picturesNote':
     '„Kérdezzen meg”: csevegésenként egyszer az asszisztens megkérdezi, hogy generáljon-e képet (ez ennek a kulcsnak a képkvótáját használja), vagy rajzolja meg SVG-ként.',
+  'img.references':
+    'Az Önről vagy valamiről, amit megmutat, készülő képhez (csatolt fotó, kép az Ön fájljai közül) az asszisztens ezt a képet a leírással együtt elküldi a(z) {provider} szolgáltatásnak, hogy az eredmény hasonlítson rá.',
+  'img.noReferences':
+    'Ez a képmodell csak szavakból dolgozik: csatolt fotót nem tud használni, ezért az Önről készült kép nem fog Önre hasonlítani.',
   'img.refused': 'A kép nem készült el. {reason}',
   'search.title': 'Webes keresés',
   'search.lead':
@@ -180,6 +184,50 @@ const hu: Catalog = {
   'search.disabled':
     'A webes keresés ki van kapcsolva ennél a fióknál; a rendszergazdája bekapcsolhatja.',
   'search.action': 'A webes keresés beállításai',
+  'voice.title': 'Hang',
+  'voice.lead': 'Beszéljen gépelés helyett, és hallgassa meg a válaszokat.',
+  'voice.stt': 'Beszédből szöveg',
+  'voice.sttNone':
+    'Egyik szolgáltatója sem alakítja itt a beszédet szöveggé (a Google és az OpenAI igen).',
+  'voice.sttModel': 'Beszédfelismerő modell',
+  'voice.sttSends':
+    'A felvétel az Ön kulcsával a(z) {provider} felé megy, csak amikor a mikrofont használja. Az eszközön nem marad meg, hacsak nem hangüzenetként küldi el.',
+  'voice.sttCostOpenai':
+    'Az OpenAI a hang perce szerint számláz: kb. $0.003 (gpt-4o-mini-transcribe) – $0.006 (gpt-4o-transcribe, whisper-1).',
+  'voice.sttCostGoogle':
+    'A Google a hangot a modell bemeneti tokenjeiként számlázza (kb. 25 másodpercenként); az ingyenes kulcsnak napi korlátja van.',
+  'voice.dictation': 'Diktálás: a mikrofon az üzenetmezőben',
+  'voice.engine': 'Felismeri',
+  'voice.engineProvider': '{provider}, az Ön kulcsával',
+  'voice.engineBrowser': 'A böngésző saját beszédszolgáltatása',
+  'voice.engineBrowserNote':
+    'A böngésző szolgáltatásával a hangja a böngésző gyártójához kerül – Chrome-ban a Google-hoz, Safariban az Apple-höz –, nem egy Ön által csatlakoztatott szolgáltatóhoz.',
+  'voice.messages': 'Hangüzenetek',
+  'voice.messagesNote':
+    'A(z) {provider} szöveggé alakítja a hangüzenetet, mielőtt az asszisztens elolvassa; a felvétel a fájljai között marad.',
+  'voice.readTitle': 'Felolvasás',
+  'voice.read': 'Meghallgatás gomb minden válasznál',
+  'voice.readBy': 'Felolvassa',
+  'voice.readDevice': 'Az eszköz hangjai (ingyenes)',
+  'voice.readDeviceNote':
+    'A böngésző hangjainak többsége ezen az eszközön van, és offline is működik; egy online hang (jelölve) elküldi a szöveget a böngésző gyártójának.',
+  'voice.online': 'online',
+  'voice.readProvider': 'A(z) {provider} egyik hangja',
+  'voice.readSends':
+    'A válasz szövege az Ön kulcsával a(z) {provider} felé megy minden alkalommal, amikor a Meghallgatásra nyom.',
+  'voice.ttsModel': 'Felolvasó modell',
+  'voice.ttsCostOpenai':
+    'Az OpenAI a felolvasott szöveg után számláz: kb. $0.015 percenként (gpt-4o-mini-tts), $15 millió karakterenként (tts-1).',
+  'voice.ttsCostGoogle':
+    'A Google a beszédet a modell kimeneti tokenjeiként számlázza; az ingyenes kulcsnak napi korlátja van.',
+  'voice.voice': 'Hang',
+  'voice.voiceDefault': 'a böngésző alapértelmezettje',
+  'voice.noDeviceVoice':
+    'Ennek a böngészőnek nincs hangja ehhez a nyelvhez: a válaszokat az alapértelmezett hangjával olvassa fel.',
+  'voice.cannotRead':
+    'Ez a böngésző nem tud felolvasni. Válasszon egy szolgáltatói hangot vagy másik böngészőt.',
+  'voice.failed': 'A beszédfelismerés nem sikerült: {reason}',
+  'voice.readFailed': 'A felolvasás nem sikerült: {reason}',
   'set.title': 'Beállítások',
   'set.back': 'Vissza a csevegéshez',
   'set.closeConfirm': 'Bezárja mentés nélkül? Az űrlapba beírt adatok elvesznek.',
@@ -573,6 +621,8 @@ const hu: Catalog = {
   'awr.noAttachmentsWhileBusy':
     'Nem lehet fájlokat hozzáadni, amíg az asszisztens dolgozik. Küldje el őket a következő üzenettel.',
   'awr.mediaImage': 'Az asszisztens által készített kép: {path}',
+  'awr.mediaReferences': 'Minta: {names}',
+  'awr.mediaReferencesUnused': 'Nem használta – ez a képmodell nem fogad mintaképet: {names}',
   'awr.imageOpen': 'Kép megnyitása: {name}',
   'awr.imagePrevious': 'Előző kép',
   'awr.imageNext': 'Következő kép',
@@ -605,6 +655,34 @@ const hu: Catalog = {
   'awr.htmlTaller': 'Előnézet magasabbra állítása',
   'awr.htmlShorter': 'Előnézet alacsonyabbra állítása',
   'awr.usageMedia': 'Elkészített képek: {count}',
+  'awr.dictate': 'Diktálás',
+  'awr.dictateTitle': 'Diktálás: beszéljen, majd küldés előtt javítsa a szavakat',
+  'awr.stopDictation': 'Diktálás leállítása',
+  'awr.listening': 'Figyelek… a befejezéshez koppintson újra a mikrofonra',
+  'awr.transcribing': 'Átírás…',
+  'awr.micDenied':
+    'A mikrofon le van tiltva ezen a webhelyen. Engedélyezze a böngésző webhelybeállításaiban (a cím melletti ikon), majd próbálja újra.',
+  'awr.micMissing': 'Ezen az eszközön nem található mikrofon.',
+  'awr.micBusy': 'A mikrofont egy másik alkalmazás használja.',
+  'awr.micUnsupported': 'Ez a böngésző ezen az oldalon nem tud hangot rögzíteni.',
+  'awr.dictationFailed': 'A diktálás nem sikerült.',
+  'awr.recordVoiceMessage': 'Hangüzenet felvétele',
+  'awr.voiceMessage': 'Hangüzenet',
+  'awr.recording': 'Felvétel {elapsed}',
+  'awr.recordingDone': 'Felvétel csatolása',
+  'awr.recordingCancel': 'Felvétel elvetése',
+  'awr.recordingLimit': 'A felvétel elérte a leghosszabb időt, és leállt; csatolva van.',
+  'awr.audioAttachment': 'Hangüzenet: {name}',
+  'awr.transcriptOf': '{name} átirata',
+  'awr.transcriptNote':
+    'Ami a felvételén elhangzott, ahogy a beszédfelismerő modell hallotta. Tévedhetett.',
+  'awr.readAloud': 'Meghallgatás',
+  'awr.readAloudPause': 'Szünet',
+  'awr.readAloudResume': 'Folytatás',
+  'awr.readAloudStop': 'Felolvasás leállítása',
+  'awr.readAloudLoading': 'Hang előkészítése…',
+  'awr.readAloudCode': 'Itt egy kódblokk van; nem olvassuk fel.',
+  'awr.readAloudFailed': 'Nem sikerült felolvasni.',
 }
 
 export default hu

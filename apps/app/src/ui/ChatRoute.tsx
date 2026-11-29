@@ -4,6 +4,7 @@ import type { ToolApprovalMode } from '@dudko.dev/agent-web'
 import { ChatHistoryStore, useChatHistory } from '@dudko.dev/agent-web-react'
 import { useAppAgent, type ImageChoice } from '../agent/use-app-agent.ts'
 import type { SearchChoice } from '../agent/search.ts'
+import type { ChatVoice } from '../state/use-voice.ts'
 import { useUnavailableRun } from '../agent/use-unavailable.ts'
 import { LOCALE_META } from '../i18n/meta.ts'
 import { useI18n } from '../i18n/react.tsx'
@@ -54,6 +55,8 @@ export default function ChatRoute(props: {
   pictures: PictureChoice
   /** Who searches the web and with which model (Settings: Web search), or undefined: search off. */
   search: SearchChoice | undefined
+  /** Dictation, voice messages and read aloud as Settings: Voice has them. */
+  voice: ChatVoice
   /** The skills switched off in Settings, by name. */
   skillsOff: string[]
   /** Memory (Settings → Memory): the assistant knows and keeps facts about the person. */
@@ -70,7 +73,7 @@ export default function ChatRoute(props: {
   /** What the page shows above the chat (offline, an update ready). */
   banner: React.ReactNode
 }) {
-  const { locale } = useI18n()
+  const { locale, t } = useI18n()
   // The person's own skills (Settings: Skills), with the built-in ones, minus what is off.
   const [skillStore] = useState(() => getSkillsStore(BUILTIN_SKILLS.map((s) => s.name)))
   useEffect(() => void skillStore.load().catch(() => {}), [skillStore])
@@ -111,6 +114,7 @@ export default function ChatRoute(props: {
       picks: props.memory && !kept.loaded ? undefined : props.picks,
       listings: props.listings,
       image: props.image,
+      transcription: props.voice.voiceMessages,
       search: props.search,
       skills,
       mcp,
@@ -138,7 +142,16 @@ export default function ChatRoute(props: {
   // which no longer waits for this tab to close (the libraries close on `versionchange`), would
   // be made again with it, or the restored chat overwritten. Read at each render: the one after
   // the stop already has it.
-  const chats = useChatHistory(agent, { store: CHATS, resumeLatest: true, enabled: !isFrozen() })
+  // A chat begun by a voice message is titled by its transcript once the run has it, else
+  // "Voice message" in the UI language (the React package's `chatTitle`).
+  const voiceMessage = t('awr.voiceMessage')
+  const titleLabels = useMemo(() => ({ voiceMessage }), [voiceMessage])
+  const chats = useChatHistory(agent, {
+    store: CHATS,
+    resumeLatest: true,
+    enabled: !isFrozen(),
+    labels: titleLabels,
+  })
   // A model the key cannot use: said in the chat, with the way to Models.
   // ... and an image the provider refused to make: said under that answer.
   const unavailable = useUnavailableRun({
@@ -177,6 +190,7 @@ export default function ChatRoute(props: {
     <div className="app">
       {props.banner}
       <ChatScreen
+        voice={props.voice}
         agent={agent}
         files={files}
         chats={chats}

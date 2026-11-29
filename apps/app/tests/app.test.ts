@@ -6,6 +6,7 @@ import {
   SYSTEM_INSTRUCTION,
   describeContext,
   pictureRule,
+  referenceRule,
   systemInstruction,
 } from '../src/agent/instructions.ts'
 import { decodeCredential, encodeCredential, credentialRef } from '../src/state/credentials.ts'
@@ -99,6 +100,49 @@ describe('the picture rule (Settings: Images, "When I ask for a picture")', () =
   })
 })
 
+describe('the person’s own picture in a generated one (reference pictures)', () => {
+  const MODEL = 'Nano Banana 2'
+  test('a model that takes them: pass the attached photo by its path, never describe a face instead', () => {
+    const rule = referenceRule(MODEL, true)
+    assert.match(
+      rule,
+      /a generated picture of themselves, of someone or something in a picture they gave you/,
+    )
+    assert.match(rule, /pass that picture's path in generate_image's images/)
+    assert.match(rule, /an attached picture is saved in \/attachments - the message names the path/)
+    assert.match(
+      rule,
+      /The image model "Nano Banana 2" sees the picture: never describe their face or their thing in words instead of passing it/,
+    )
+  })
+  test('a model that takes none: say it will be made from a description, never that it was made from their photo', () => {
+    const rule = referenceRule(MODEL, false)
+    assert.match(rule, /The image model "Nano Banana 2" takes no reference pictures/)
+    assert.match(rule, /will be made from a description and will not look like their photo/)
+    assert.match(rule, /never say it was made from their picture/)
+    assert.doesNotMatch(rule, /pass that picture's path/)
+  })
+  test('in the instruction after the picture rule, one fixed sentence per model; none without an image model', () => {
+    for (const references of [true, false]) {
+      assert.equal(referenceRule(undefined, references), '')
+      assert.equal(systemInstruction('ask', undefined, false, references), SYSTEM_INSTRUCTION)
+      for (const choice of PICTURE_CHOICES) {
+        const text = systemInstruction(choice, MODEL, false, references)
+        assert.equal(text, systemInstruction(choice, MODEL, false, references), 'run-stable')
+        assert.ok(
+          text.includes(
+            `${pictureRule(choice, MODEL)}\n${referenceRule(MODEL, references)}\n- What is inside`,
+          ),
+        )
+      }
+    }
+    assert.notEqual(
+      systemInstruction('generate', MODEL, false, true),
+      systemInstruction('generate', MODEL),
+    )
+  })
+})
+
 describe('built-in skills', () => {
   test('Computing with run_js and Computing with SQL parse as the core loads them', () => {
     const js = skill('run-js')
@@ -137,6 +181,11 @@ describe('stored state', () => {
         skillsOff: [],
         pictures: 'ask',
         webSearch: false,
+        dictation: true,
+        dictationEngine: 'provider',
+        voiceMessages: true,
+        readAloud: true,
+        readAloudEngine: 'device',
         memory: true,
       },
     )
@@ -183,6 +232,11 @@ describe('stored state', () => {
         skillsOff: [],
         pictures: 'ask',
         webSearch: false,
+        dictation: true,
+        dictationEngine: 'provider',
+        voiceMessages: true,
+        readAloud: true,
+        readAloudEngine: 'device',
         memory: true,
       },
     )

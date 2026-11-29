@@ -146,6 +146,10 @@ const nl: Catalog = {
   'img.picturesDraw': 'Altijd tekenen',
   'img.picturesNote':
     '‘Vraag het mij’: één keer per chat vraagt de assistent of hij een afbeelding moet genereren (dat gebruikt het afbeeldingsquotum van deze sleutel) of tekenen als SVG.',
+  'img.references':
+    'Voor een afbeelding van jou of van iets wat je laat zien (een bijgevoegde foto, een afbeelding uit je bestanden) stuurt de assistent die afbeelding samen met de beschrijving naar {provider}, zodat het resultaat erop lijkt.',
+  'img.noReferences':
+    'Dit afbeeldingsmodel werkt alleen met woorden: het kan geen bijgevoegde foto gebruiken, dus een afbeelding van jou zal niet op je lijken.',
   'img.refused': 'De afbeelding is niet gemaakt. {reason}',
   'search.title': 'Zoeken op het web',
   'search.lead':
@@ -177,6 +181,49 @@ const nl: Catalog = {
   'search.disabled':
     'Zoeken op het web staat uit voor dit account; de beheerder ervan kan het aanzetten.',
   'search.action': 'Instellingen voor zoeken op het web',
+  'voice.title': 'Spraak',
+  'voice.lead': 'Spreek in plaats van te typen, en luister naar de antwoorden.',
+  'voice.stt': 'Spraak naar tekst',
+  'voice.sttNone': 'Geen van uw aanbieders zet hier spraak om in tekst (Google en OpenAI wel).',
+  'voice.sttModel': 'Spraak-naar-tekstmodel',
+  'voice.sttSends':
+    'Een opname gaat met uw sleutel naar {provider}, alleen als u de microfoon gebruikt. Hij blijft niet op dit apparaat, tenzij u hem als spraakbericht verstuurt.',
+  'voice.sttCostOpenai':
+    'OpenAI rekent per minuut audio: ongeveer $0.003 (gpt-4o-mini-transcribe) tot $0.006 (gpt-4o-transcribe, whisper-1).',
+  'voice.sttCostGoogle':
+    'Google rekent de audio als invoertokens van het model (ongeveer 25 per seconde); een gratis sleutel heeft een daglimiet.',
+  'voice.dictation': 'Dicteren: de microfoon in het berichtvak',
+  'voice.engine': 'Herkend door',
+  'voice.engineProvider': '{provider}, met uw sleutel',
+  'voice.engineBrowser': 'De eigen spraakdienst van de browser',
+  'voice.engineBrowserNote':
+    'Met de dienst van de browser gaat uw stem naar de maker van de browser – Google in Chrome, Apple in Safari – niet naar een aanbieder die u hebt gekoppeld.',
+  'voice.messages': 'Spraakberichten',
+  'voice.messagesNote':
+    '{provider} zet een spraakbericht om in tekst voordat de assistent het leest; de opname blijft bij uw bestanden.',
+  'voice.readTitle': 'Voorlezen',
+  'voice.read': 'Een knop Luisteren bij elk antwoord',
+  'voice.readBy': 'Voorgelezen door',
+  'voice.readDevice': 'De stemmen van dit apparaat (gratis)',
+  'voice.readDeviceNote':
+    'De meeste stemmen van de browser staan op dit apparaat en werken offline; een online stem (gemarkeerd) stuurt de tekst naar de maker van de browser.',
+  'voice.online': 'online',
+  'voice.readProvider': 'Een stem van {provider}',
+  'voice.readSends':
+    'De tekst van het antwoord gaat met uw sleutel naar {provider}, elke keer dat u op Luisteren drukt.',
+  'voice.ttsModel': 'Tekst-naar-spraakmodel',
+  'voice.ttsCostOpenai':
+    'OpenAI rekent de voorgelezen tekst af: ongeveer $0.015 per minuut (gpt-4o-mini-tts), $15 per miljoen tekens (tts-1).',
+  'voice.ttsCostGoogle':
+    'Google rekent de spraak als uitvoertokens van het model; een gratis sleutel heeft een daglimiet.',
+  'voice.voice': 'Stem',
+  'voice.voiceDefault': 'de standaardstem van de browser',
+  'voice.noDeviceVoice':
+    'Deze browser heeft geen stem voor deze taal: antwoorden worden voorgelezen met de standaardstem.',
+  'voice.cannotRead':
+    'Deze browser kan niet voorlezen. Kies de stem van een aanbieder of een andere browser.',
+  'voice.failed': 'Spraak naar tekst werkte niet: {reason}',
+  'voice.readFailed': 'Voorlezen werkte niet: {reason}',
   'set.title': 'Instellingen',
   'set.back': 'Terug naar de chat',
   'set.closeConfirm':
@@ -569,6 +616,9 @@ const nl: Catalog = {
   'awr.noAttachmentsWhileBusy':
     'Je kunt geen bestanden toevoegen terwijl de assistent werkt. Stuur ze mee met je volgende bericht.',
   'awr.mediaImage': 'Afbeelding gemaakt door de assistent: {path}',
+  'awr.mediaReferences': 'Referentie: {names}',
+  'awr.mediaReferencesUnused':
+    'Niet gebruikt – dit afbeeldingsmodel neemt geen referentieafbeeldingen: {names}',
   'awr.imageOpen': 'Afbeelding {name} openen',
   'awr.imagePrevious': 'Vorige afbeelding',
   'awr.imageNext': 'Volgende afbeelding',
@@ -602,6 +652,34 @@ const nl: Catalog = {
   'awr.htmlTaller': 'Voorbeeld hoger maken',
   'awr.htmlShorter': 'Voorbeeld lager maken',
   'awr.usageMedia': 'Gemaakte afbeeldingen: {count}',
+  'awr.dictate': 'Dicteren',
+  'awr.dictateTitle': 'Dicteren: spreek, bewerk daarna de woorden voor het versturen',
+  'awr.stopDictation': 'Dicteren stoppen',
+  'awr.listening': 'Luistert… tik nog eens op de microfoon om te stoppen',
+  'awr.transcribing': 'Bezig met uitschrijven…',
+  'awr.micDenied':
+    'De microfoon is geblokkeerd voor deze site. Sta hem toe in de site-instellingen van de browser (het pictogram naast het adres) en probeer het opnieuw.',
+  'awr.micMissing': 'Op dit apparaat is geen microfoon gevonden.',
+  'awr.micBusy': 'De microfoon wordt door een andere app gebruikt.',
+  'awr.micUnsupported': 'Deze browser kan op deze pagina geen audio opnemen.',
+  'awr.dictationFailed': 'Dicteren werkte niet.',
+  'awr.recordVoiceMessage': 'Spraakbericht opnemen',
+  'awr.voiceMessage': 'Spraakbericht',
+  'awr.recording': 'Opname {elapsed}',
+  'awr.recordingDone': 'Opname bijvoegen',
+  'awr.recordingCancel': 'Opname weggooien',
+  'awr.recordingLimit': 'De opname bereikte de maximale lengte en is gestopt; hij is bijgevoegd.',
+  'awr.audioAttachment': 'Spraakbericht {name}',
+  'awr.transcriptOf': 'Uitgeschreven tekst van {name}',
+  'awr.transcriptNote':
+    'Wat er in uw opname werd gezegd, zoals het spraak-naar-tekstmodel het hoorde. Er kunnen fouten in zitten.',
+  'awr.readAloud': 'Luisteren',
+  'awr.readAloudPause': 'Pauzeren',
+  'awr.readAloudResume': 'Hervatten',
+  'awr.readAloudStop': 'Voorlezen stoppen',
+  'awr.readAloudLoading': 'Audio wordt voorbereid…',
+  'awr.readAloudCode': 'Hier staat een codeblok; dat wordt niet voorgelezen.',
+  'awr.readAloudFailed': 'Het kon niet worden voorgelezen.',
 }
 
 export default nl

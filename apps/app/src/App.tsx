@@ -2,8 +2,9 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } fro
 import type { ToolApprovalMode } from '@dudko.dev/agent-web'
 import { useI18n } from './i18n/react.tsx'
 import type { Tier } from './models/families.ts'
-import { resolveImageProvider } from './models/image.ts'
+import { imagesTakeReferences, resolveImageProvider } from './models/image.ts'
 import { pickSearchModel, resolveSearchProvider } from './models/search.ts'
+import { useVoice } from './state/use-voice.ts'
 import { effectivePicks } from './models/quick.ts'
 import {
   acrossOn,
@@ -200,6 +201,8 @@ export const App = ({
   const imageModels = useModels(imageProvider)
   const imageModelId = imageModels.imagePick?.model.id
   const imageLabel = imageModels.imagePick?.model.label
+  // Whether that model takes the person's picture with the prompt (`ProviderDef.image.references`).
+  const imageReferences = imagesTakeReferences(imageProvider, imageModels.imagePick?.model)
   const imageVersion = imageProvider ? (connections.versions[imageProvider] ?? 0) : 0
   const image = useMemo(
     () =>
@@ -208,10 +211,11 @@ export const App = ({
             provider: imageProvider,
             modelId: imageModelId,
             ...(imageLabel ? { label: imageLabel } : {}),
+            references: imageReferences,
             credentialVersion: imageVersion,
           }
         : undefined,
-    [imageProvider, imageModelId, imageLabel, imageVersion],
+    [imageProvider, imageModelId, imageLabel, imageReferences, imageVersion],
   )
   const setImageProvider = useCallback(
     (id: ProviderId | undefined) =>
@@ -267,6 +271,14 @@ export const App = ({
       }),
     [update, searchCandidate],
   )
+  // Voice (Settings: Voice): who transcribes and who reads aloud, with which model and voice.
+  const voice = useVoice({
+    settings,
+    operator,
+    connected,
+    versions: connections.versions,
+    update,
+  })
   const searchSettings = {
     enabled: settings.webSearch,
     onEnabled: setWebSearch,
@@ -461,6 +473,7 @@ export const App = ({
           pictures={settings.pictures}
           onPictures={setPictures}
           search={searchSettings}
+          voice={voice.settings}
           install={install}
           onUse={setChatProvider}
           onConnect={(id) => open({ name: 'connect', provider: id })}
@@ -492,6 +505,7 @@ export const App = ({
           image={image}
           pictures={settings.pictures}
           search={search}
+          voice={voice.chat}
           skillsOff={settings.skillsOff}
           memory={settings.memory}
           approvalMode={settings.approvalMode}

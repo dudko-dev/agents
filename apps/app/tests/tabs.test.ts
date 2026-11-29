@@ -470,7 +470,8 @@ describe('one place for every channel', () => {
 
   test('a tab going away saves no chat: the history is off once frozen', () => {
     const route = readFileSync(join(SRC, 'ui/ChatRoute.tsx'), 'utf8')
-    const calls = [...route.matchAll(/useChatHistory\(([^\n]*)/g)].map((m) => m[1])
+    // The call's options, on one line or several.
+    const calls = [...route.matchAll(/useChatHistory\(\w+, \{([\s\S]*?)\}\)/g)].map((m) => m[1])
     assert.equal(calls.length, 1)
     assert.match(calls[0], /enabled: !isFrozen\(\)/)
   })

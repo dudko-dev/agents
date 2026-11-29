@@ -102,6 +102,7 @@ export interface RunGoalOptions {
   /**
    * What the transcript shows for this turn when it differs from what the
    * agent receives — e.g. the typed text without the attached files' contents.
+   * `''` with `attachments`: a message of attachments only - the transcript shows them, no text.
    */
   label?: string
   /** Images sent to the model with the goal (vision models; see `agent.capabilities`). */
@@ -460,7 +461,9 @@ export const useAgent = (
       const shownGoal = runOptions?.label ?? goal
       dispatch({ type: 'status', status: 'running' })
       // Shown at once: the run's own turn (`run.start`) comes once it has the session.
-      if (shownGoal.trim()) {
+      // A message of attachments only has no text to show (`label: ''`): its attachments are it.
+      const shownAtAll = Boolean(shownGoal.trim() || runOptions?.attachments?.length)
+      if (shownAtAll) {
         dispatch({
           type: 'submitted',
           goal: shownGoal,
@@ -481,14 +484,23 @@ export const useAgent = (
               startedRef.current = true
               began = true
             }
-            const shown = start && runOptions?.label ? { ...event, goal: runOptions.label } : event
+            const shown =
+              start && runOptions?.label !== undefined
+                ? { ...event, goal: runOptions.label }
+                : event
             dispatch({
               type: 'event',
               event: shown,
               maxEvents: optionsRef.current.maxEvents,
               at: Date.now(),
               // What the user sent waits with the run: shown as queued meanwhile.
-              ...(event.type === 'session.busy' && shownGoal.trim() ? { goal: shownGoal } : {}),
+              ...(event.type === 'session.busy' && shownAtAll
+                ? {
+                    goal:
+                      shownGoal.trim() ||
+                      (runOptions?.attachments ?? []).map((a) => a.name).join(', '),
+                  }
+                : {}),
               ...(start && runOptions?.attachments?.length
                 ? { attachments: runOptions.attachments }
                 : {}),

@@ -168,6 +168,8 @@ const Attachment = z.looseObject({
     .optional(),
   path: z.string().max(FILE_LIMITS.maxPathChars).optional(),
   size: tokens.optional(),
+  /** A voice message's length as recorded (milliseconds, under a day). */
+  durationMs: z.number().nonnegative().max(86_400_000).optional(),
 })
 const Media = z.looseObject({
   kind: z.enum(['image', 'speech']),

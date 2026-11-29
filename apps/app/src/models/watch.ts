@@ -4,7 +4,7 @@ import {
   type LanguageModel,
   type LanguageModelMiddleware,
 } from 'ai'
-import type { MediaImageModel } from '@dudko.dev/agent-web'
+import type { MediaImageModel, MediaTranscriptionModel } from '@dudko.dev/agent-web'
 import type { ProviderId } from '../providers/types.ts'
 import { describeFailure, isModelUnavailable } from '../providers/unavailable.ts'
 import {
@@ -237,6 +237,31 @@ export const watchImageModel = <M extends MediaImageModel>(
     return result
   }
   // The model as it is (its version, provider, id, limits), with the one method watched.
+  return new Proxy(model, {
+    get: (target, property) =>
+      property === 'doGenerate' ? doGenerate : Reflect.get(target, property, target),
+  })
+}
+
+/**
+ * A speech-to-text model given to the core (voice messages: `media.transcriptionModel`), watched
+ * like a chat model: a failed call throws the call's marker in place of the provider's text (which
+ * can quote the key) - the run then ends with that error, and the chat says it in the catalog's
+ * words (`toUserError`). A stop is passed on as it is.
+ */
+export const watchTranscriptionModel = <M extends MediaTranscriptionModel>(
+  model: M,
+  provider: ProviderId,
+): M => {
+  const generate = model.doGenerate as (this: M, options: unknown) => PromiseLike<unknown>
+  const doGenerate = async (options: unknown): Promise<unknown> => {
+    try {
+      return await generate.call(model, options)
+    } catch (err) {
+      if ((err as Error)?.name === 'AbortError') throw err
+      throw new Error(`speech to text failed ${providerMarker(provider, err)}`)
+    }
+  }
   return new Proxy(model, {
     get: (target, property) =>
       property === 'doGenerate' ? doGenerate : Reflect.get(target, property, target),

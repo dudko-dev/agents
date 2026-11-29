@@ -29,6 +29,71 @@ export const svgBytes = (): Uint8Array =>
 
 export const base64Of = (bytes: Uint8Array): string => Buffer.from(bytes).toString('base64')
 
+// Pictures whose headers say their size in pixels (what a reference picture is checked by), padded
+// to `size` bytes. Only the header is real: nothing here is ever decoded.
+const be32 = (n: number): number[] => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255]
+const le16 = (n: number): number[] => [n & 255, (n >>> 8) & 255]
+const le24 = (n: number): number[] => [n & 255, (n >>> 8) & 255, (n >>> 16) & 255]
+
+export const pngOf = (width: number, height: number, size = 96): Uint8Array =>
+  filled(
+    [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...be32(13), ...codes('IHDR')].concat(
+      be32(width),
+      be32(height),
+      [8, 6, 0, 0, 0],
+    ),
+    size,
+  )
+// A JPEG with an APP0 segment before its (baseline, or progressive) frame header.
+export const jpegOf = (width: number, height: number, size = 96, progressive = false): Uint8Array =>
+  filled(
+    [0xff, 0xd8, 0xff, 0xe0, 0, 16, ...codes('JFIF'), 0, 1, 1, 0, 0, 1, 0, 1, 0, 0]
+      .concat([0xff, progressive ? 0xc2 : 0xc0, 0, 17, 8], [(height >> 8) & 255, height & 255])
+      .concat([(width >> 8) & 255, width & 255, 3]),
+    size,
+  )
+export const webpOf = (
+  width: number,
+  height: number,
+  kind: 'lossy' | 'lossless' | 'extended' = 'lossy',
+  size = 96,
+): Uint8Array => {
+  const head = [...codes('RIFF'), 0, 0, 0, 0, ...codes('WEBP')]
+  if (kind === 'lossy') {
+    return filled(
+      [
+        ...head,
+        ...codes('VP8 '),
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0x9d,
+        0x01,
+        0x2a,
+        ...le16(width),
+        ...le16(height),
+      ],
+      size,
+    )
+  }
+  if (kind === 'lossless') {
+    const w = width - 1
+    const h = height - 1
+    const bits = [w & 255, ((w >> 8) & 0x3f) | ((h & 3) << 6), (h >> 2) & 255, (h >> 10) & 0x0f]
+    return filled([...head, ...codes('VP8L'), 0, 0, 0, 0, 0x2f, ...bits], size)
+  }
+  return filled(
+    [...head, ...codes('VP8X'), 10, 0, 0, 0, 0, 0, 0, 0, ...le24(width - 1), ...le24(height - 1)],
+    size,
+  )
+}
+export const gifOf = (width: number, height: number, size = 96): Uint8Array =>
+  filled([...codes('GIF89a'), ...le16(width), ...le16(height)], size)
+
 export interface IMockOptions {
   // Hold the answer this long.
   delayMs?: number
@@ -64,17 +129,48 @@ const wait = (options: IMockOptions, signal: AbortSignal | undefined): Promise<v
 
 const response = (modelId: string) => ({ timestamp: new Date(0), modelId, headers: undefined })
 
+export interface IImageCall {
+  prompt: unknown
+  size: unknown
+  aspectRatio: unknown
+  n: unknown
+  // Only when the call carried input pictures: what the model was given, as bytes.
+  files?: { mediaType: string; bytes: Uint8Array }[]
+}
+
 export const mockImageModel = (
   bytes: Uint8Array | (() => Uint8Array) = pngBytes(),
-  options: IMockOptions = {},
+  // `supportsFileInputs`: what the model object declares about reference pictures.
+  options: IMockOptions & { supportsFileInputs?: boolean | PromiseLike<boolean | undefined> } = {},
 ) => {
-  const calls: { prompt: unknown; size: unknown; aspectRatio: unknown; n: unknown }[] = []
+  const calls: IImageCall[] = []
   const model = new MockImageModelV4({
     provider: 'mock',
     modelId: 'mock-image-1',
     maxImagesPerCall: 1,
+    ...(options.supportsFileInputs !== undefined
+      ? { supportsFileInputs: options.supportsFileInputs }
+      : {}),
     doGenerate: async (o) => {
-      calls.push({ prompt: o.prompt, size: o.size, aspectRatio: o.aspectRatio, n: o.n })
+      calls.push({
+        prompt: o.prompt,
+        size: o.size,
+        aspectRatio: o.aspectRatio,
+        n: o.n,
+        ...(o.files
+          ? {
+              files: o.files.map((f) => ({
+                mediaType: f.type === 'file' ? f.mediaType : 'url',
+                bytes:
+                  f.type === 'file'
+                    ? typeof f.data === 'string'
+                      ? new Uint8Array(Buffer.from(f.data, 'base64'))
+                      : new Uint8Array(f.data)
+                    : new TextEncoder().encode(f.url),
+              })),
+            }
+          : {}),
+      })
       await wait(options, o.abortSignal)
       return {
         images: [typeof bytes === 'function' ? bytes() : bytes],

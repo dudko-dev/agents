@@ -151,6 +151,10 @@ const ro: Catalog = {
   'img.picturesDraw': 'Să deseneze mereu',
   'img.picturesNote':
     '„Să mă întrebe”: o dată pe conversație, asistentul întreabă dacă să genereze o imagine (folosește cota de imagini a acestei chei) sau să o deseneze ca SVG.',
+  'img.references':
+    'Pentru o imagine cu dumneavoastră sau cu ceva ce arătați (o fotografie atașată, o imagine din fișierele dumneavoastră), asistentul trimite acea imagine la {provider} împreună cu descrierea, ca rezultatul să semene cu ea.',
+  'img.noReferences':
+    'Acest model de imagini lucrează doar cu cuvinte: nu poate folosi o fotografie atașată, așa că o imagine cu dumneavoastră nu vă va semăna.',
   'img.refused': 'Imaginea nu a fost creată. {reason}',
   'search.title': 'Căutare pe web',
   'search.lead':
@@ -181,6 +185,50 @@ const ro: Catalog = {
   'search.disabled':
     'Căutarea pe web este dezactivată pentru acest cont; administratorul lui o poate activa.',
   'search.action': 'Setările căutării pe web',
+  'voice.title': 'Voce',
+  'voice.lead': 'Vorbiți în loc să tastați și ascultați răspunsurile.',
+  'voice.stt': 'Vorbire în text',
+  'voice.sttNone':
+    'Niciunul dintre furnizorii dvs. nu transformă aici vorbirea în text (Google și OpenAI o fac).',
+  'voice.sttModel': 'Model vorbire în text',
+  'voice.sttSends':
+    'O înregistrare merge la {provider} cu cheia dvs., doar când folosiți microfonul. Nu rămâne pe acest dispozitiv decât dacă o trimiteți ca mesaj vocal.',
+  'voice.sttCostOpenai':
+    'OpenAI taxează pe minut de audio: circa $0.003 (gpt-4o-mini-transcribe) până la $0.006 (gpt-4o-transcribe, whisper-1).',
+  'voice.sttCostGoogle':
+    'Google taxează audioul ca tokeni de intrare ai modelului (circa 25 pe secundă); o cheie gratuită are o limită zilnică.',
+  'voice.dictation': 'Dictare: microfonul din caseta de mesaj',
+  'voice.engine': 'Recunoscut de',
+  'voice.engineProvider': '{provider}, cu cheia dvs.',
+  'voice.engineBrowser': 'Serviciul de voce al browserului',
+  'voice.engineBrowserNote':
+    'Cu serviciul browserului, vocea dvs. merge la producătorul browserului – Google în Chrome, Apple în Safari –, nu la un furnizor pe care l-ați conectat.',
+  'voice.messages': 'Mesaje vocale',
+  'voice.messagesNote':
+    '{provider} transformă mesajul vocal în text înainte ca asistentul să-l citească; înregistrarea rămâne cu fișierele dvs.',
+  'voice.readTitle': 'Citire cu voce tare',
+  'voice.read': 'Un buton Ascultă la fiecare răspuns',
+  'voice.readBy': 'Citit de',
+  'voice.readDevice': 'Vocile acestui dispozitiv (gratuit)',
+  'voice.readDeviceNote':
+    'Majoritatea vocilor browserului sunt pe acest dispozitiv și merg offline; o voce online (marcată) trimite textul producătorului browserului.',
+  'voice.online': 'online',
+  'voice.readProvider': 'O voce {provider}',
+  'voice.readSends':
+    'Textul răspunsului merge la {provider} cu cheia dvs. de fiecare dată când apăsați Ascultă.',
+  'voice.ttsModel': 'Model text în vorbire',
+  'voice.ttsCostOpenai':
+    'OpenAI taxează textul citit: circa $0.015 pe minut (gpt-4o-mini-tts), $15 pe milion de caractere (tts-1).',
+  'voice.ttsCostGoogle':
+    'Google taxează vorbirea ca tokeni de ieșire ai modelului; o cheie gratuită are o limită zilnică.',
+  'voice.voice': 'Voce',
+  'voice.voiceDefault': 'vocea implicită a browserului',
+  'voice.noDeviceVoice':
+    'Acest browser nu are voce pentru această limbă: răspunsurile sunt citite cu vocea sa implicită.',
+  'voice.cannotRead':
+    'Acest browser nu poate citi cu voce tare. Alegeți vocea unui furnizor sau alt browser.',
+  'voice.failed': 'Vorbirea în text nu a mers: {reason}',
+  'voice.readFailed': 'Citirea cu voce tare nu a mers: {reason}',
   'set.title': 'Setări',
   'set.back': 'Înapoi la conversație',
   'set.closeConfirm': 'Închideți fără a salva? Ce ați scris în formular se va pierde.',
@@ -578,6 +626,9 @@ const ro: Catalog = {
   'awr.noAttachmentsWhileBusy':
     'Nu se pot adăuga fișiere cât timp asistentul lucrează. Trimiteți-le cu următorul mesaj.',
   'awr.mediaImage': 'Imagine creată de asistent: {path}',
+  'awr.mediaReferences': 'Referință: {names}',
+  'awr.mediaReferencesUnused':
+    'Nefolosită – acest model de imagini nu primește imagini de referință: {names}',
   'awr.imageOpen': 'Deschide imaginea {name}',
   'awr.imagePrevious': 'Imaginea anterioară',
   'awr.imageNext': 'Imaginea următoare',
@@ -612,6 +663,34 @@ const ro: Catalog = {
   'awr.htmlTaller': 'Mărește înălțimea previzualizării',
   'awr.htmlShorter': 'Micșorează înălțimea previzualizării',
   'awr.usageMedia': 'Imagini create: {count}',
+  'awr.dictate': 'Dictează',
+  'awr.dictateTitle': 'Dictare: vorbiți, apoi editați cuvintele înainte de trimitere',
+  'awr.stopDictation': 'Oprește dictarea',
+  'awr.listening': 'Ascult… atingeți din nou microfonul ca să terminați',
+  'awr.transcribing': 'Se transcrie…',
+  'awr.micDenied':
+    'Microfonul este blocat pentru acest site. Permiteți-l în setările site-ului din browser (pictograma de lângă adresă), apoi încercați din nou.',
+  'awr.micMissing': 'Nu s-a găsit niciun microfon pe acest dispozitiv.',
+  'awr.micBusy': 'Microfonul este folosit de altă aplicație.',
+  'awr.micUnsupported': 'Acest browser nu poate înregistra audio pe această pagină.',
+  'awr.dictationFailed': 'Dictarea nu a mers.',
+  'awr.recordVoiceMessage': 'Înregistrează un mesaj vocal',
+  'awr.voiceMessage': 'Mesaj vocal',
+  'awr.recording': 'Se înregistrează {elapsed}',
+  'awr.recordingDone': 'Atașează înregistrarea',
+  'awr.recordingCancel': 'Renunță la înregistrare',
+  'awr.recordingLimit': 'Înregistrarea a atins durata maximă și s-a oprit; este atașată.',
+  'awr.audioAttachment': 'Mesaj vocal {name}',
+  'awr.transcriptOf': 'Transcrierea {name}',
+  'awr.transcriptNote':
+    'Ce s-a spus în înregistrarea dvs., așa cum a auzit modelul de vorbire în text. Pot exista greșeli.',
+  'awr.readAloud': 'Ascultă',
+  'awr.readAloudPause': 'Pauză',
+  'awr.readAloudResume': 'Reia',
+  'awr.readAloudStop': 'Oprește citirea',
+  'awr.readAloudLoading': 'Se pregătește audio…',
+  'awr.readAloudCode': 'Aici este un bloc de cod; nu se citește.',
+  'awr.readAloudFailed': 'Nu a putut fi citit cu voce tare.',
 }
 
 export default ro

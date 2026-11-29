@@ -147,6 +147,10 @@ const fi: Catalog = {
   'img.picturesDraw': 'Piirrä aina',
   'img.picturesNote':
     '”Kysy minulta”: kerran keskustelua kohden avustaja kysyy, luodaanko kuva (se kuluttaa tämän avaimen kuvakiintiötä) vai piirretäänkö se SVG:nä.',
+  'img.references':
+    'Kun pyydät kuvaa itsestäsi tai jostain, mitä näytät (liitetty valokuva, kuva tiedostoistasi), avustaja lähettää sen kuvan kuvauksen kanssa palveluun {provider}, jotta tulos muistuttaa sitä.',
+  'img.noReferences':
+    'Tämä kuvamalli toimii vain sanojen varassa: se ei voi käyttää liitettyä valokuvaa, joten kuva sinusta ei näytä sinulta.',
   'img.refused': 'Kuvaa ei luotu. {reason}',
   'search.title': 'Verkkohaku',
   'search.lead':
@@ -176,6 +180,50 @@ const fi: Catalog = {
   'search.disabled':
     'Verkkohaku on poistettu käytöstä tältä tililtä; sen ylläpitäjä voi ottaa sen käyttöön.',
   'search.action': 'Verkkohaun asetukset',
+  'voice.title': 'Ääni',
+  'voice.lead': 'Puhu kirjoittamisen sijaan ja kuuntele vastaukset.',
+  'voice.stt': 'Puhe tekstiksi',
+  'voice.sttNone':
+    'Mikään palveluntarjoajistasi ei muuta täällä puhetta tekstiksi (Google ja OpenAI muuttavat).',
+  'voice.sttModel': 'Puhe tekstiksi -malli',
+  'voice.sttSends':
+    'Äänitys menee palveluun {provider} avaimellasi vain, kun käytät mikrofonia. Sitä ei säilytetä laitteella, ellet lähetä sitä ääniviestinä.',
+  'voice.sttCostOpenai':
+    'OpenAI laskuttaa äänen minuuttien mukaan: noin $0.003 (gpt-4o-mini-transcribe) – $0.006 (gpt-4o-transcribe, whisper-1).',
+  'voice.sttCostGoogle':
+    'Google laskuttaa äänen mallin syötetokeneina (noin 25 sekunnissa); ilmaisella avaimella on päiväraja.',
+  'voice.dictation': 'Sanelu: mikrofoni viestikentässä',
+  'voice.engine': 'Tunnistaja',
+  'voice.engineProvider': '{provider}, omalla avaimellasi',
+  'voice.engineBrowser': 'Selaimen oma puhepalvelu',
+  'voice.engineBrowserNote':
+    'Selaimen palvelua käytettäessä äänesi menee selaimen valmistajalle – Googlelle Chromessa, Applelle Safarissa – eikä yhdistämällesi palveluntarjoajalle.',
+  'voice.messages': 'Ääniviestit',
+  'voice.messagesNote':
+    '{provider} muuttaa ääniviestin tekstiksi ennen kuin avustaja lukee sen; äänitys säilytetään tiedostojesi kanssa.',
+  'voice.readTitle': 'Ääneen lukeminen',
+  'voice.read': 'Kuuntele-painike jokaisessa vastauksessa',
+  'voice.readBy': 'Lukija',
+  'voice.readDevice': 'Tämän laitteen äänet (maksuton)',
+  'voice.readDeviceNote':
+    'Useimmat selaimen äänet ovat tällä laitteella ja toimivat ilman verkkoa; verkkoääni (merkitty) lähettää tekstin selaimen valmistajalle.',
+  'voice.online': 'verkossa',
+  'voice.readProvider': 'Palvelun {provider} ääni',
+  'voice.readSends':
+    'Vastauksen teksti menee palveluun {provider} avaimellasi aina, kun painat Kuuntele.',
+  'voice.ttsModel': 'Teksti puheeksi -malli',
+  'voice.ttsCostOpenai':
+    'OpenAI laskuttaa luetusta tekstistä: noin $0.015 minuutilta (gpt-4o-mini-tts), $15 miljoonalta merkiltä (tts-1).',
+  'voice.ttsCostGoogle':
+    'Google laskuttaa puheen mallin tulostetokeneina; ilmaisella avaimella on päiväraja.',
+  'voice.voice': 'Ääni',
+  'voice.voiceDefault': 'selaimen oletus',
+  'voice.noDeviceVoice':
+    'Tällä selaimella ei ole ääntä tälle kielelle: vastaukset luetaan sen oletusäänellä.',
+  'voice.cannotRead':
+    'Tämä selain ei osaa lukea ääneen. Valitse palveluntarjoajan ääni tai toinen selain.',
+  'voice.failed': 'Puhe tekstiksi ei toiminut: {reason}',
+  'voice.readFailed': 'Ääneen lukeminen ei toiminut: {reason}',
   'set.title': 'Asetukset',
   'set.back': 'Takaisin keskusteluun',
   'set.closeConfirm': 'Suljetaanko tallentamatta? Lomakkeeseen kirjoittamasi häviää.',
@@ -560,6 +608,8 @@ const fi: Catalog = {
   'awr.noAttachmentsWhileBusy':
     'Tiedostoja ei voi lisätä avustajan työskennellessä. Lähetä ne seuraavan viestisi mukana.',
   'awr.mediaImage': 'Avustajan luoma kuva: {path}',
+  'awr.mediaReferences': 'Mallikuva: {names}',
+  'awr.mediaReferencesUnused': 'Ei käytetty – tämä kuvamalli ei ota mallikuvia: {names}',
   'awr.imageOpen': 'Avaa kuva {name}',
   'awr.imagePrevious': 'Edellinen kuva',
   'awr.imageNext': 'Seuraava kuva',
@@ -592,6 +642,34 @@ const fi: Catalog = {
   'awr.htmlTaller': 'Suurenna esikatselun korkeutta',
   'awr.htmlShorter': 'Pienennä esikatselun korkeutta',
   'awr.usageMedia': 'Luodut kuvat: {count}',
+  'awr.dictate': 'Sanele',
+  'awr.dictateTitle': 'Sanelu: puhu ja muokkaa sanoja ennen lähettämistä',
+  'awr.stopDictation': 'Lopeta sanelu',
+  'awr.listening': 'Kuunnellaan… lopeta napauttamalla mikrofonia uudelleen',
+  'awr.transcribing': 'Litteroidaan…',
+  'awr.micDenied':
+    'Mikrofoni on estetty tällä sivustolla. Salli se selaimen sivustoasetuksista (osoitteen vieressä oleva kuvake) ja yritä uudelleen.',
+  'awr.micMissing': 'Laitteesta ei löytynyt mikrofonia.',
+  'awr.micBusy': 'Mikrofoni on toisen sovelluksen käytössä.',
+  'awr.micUnsupported': 'Tämä selain ei voi äänittää tällä sivulla.',
+  'awr.dictationFailed': 'Sanelu ei toiminut.',
+  'awr.recordVoiceMessage': 'Äänitä ääniviesti',
+  'awr.voiceMessage': 'Ääniviesti',
+  'awr.recording': 'Äänitetään {elapsed}',
+  'awr.recordingDone': 'Liitä äänitys',
+  'awr.recordingCancel': 'Hylkää äänitys',
+  'awr.recordingLimit': 'Äänitys saavutti enimmäispituutensa ja pysähtyi; se on liitetty.',
+  'awr.audioAttachment': 'Ääniviesti {name}',
+  'awr.transcriptOf': 'Litterointi: {name}',
+  'awr.transcriptNote':
+    'Mitä äänityksessäsi sanottiin, kuten puhe tekstiksi -malli sen kuuli. Siinä voi olla virheitä.',
+  'awr.readAloud': 'Kuuntele',
+  'awr.readAloudPause': 'Tauko',
+  'awr.readAloudResume': 'Jatka',
+  'awr.readAloudStop': 'Lopeta lukeminen',
+  'awr.readAloudLoading': 'Valmistellaan ääntä…',
+  'awr.readAloudCode': 'Tässä on koodilohko; sitä ei lueta.',
+  'awr.readAloudFailed': 'Sitä ei voitu lukea ääneen.',
 }
 
 export default fi

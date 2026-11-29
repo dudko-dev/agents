@@ -41,7 +41,35 @@ against its production build.
   `mcpOAuthOptionsOfRecord`, so the same client comes back; `oauthRegistration` from
   `mcpOAuthRegistrationOf`),
   `use-mcp-servers` (several servers), `use-chat-history`, `use-virtual-files`,
-  `use-speech-to-text`.
+  `use-speech-to-text`, `use-audio-recorder`, `use-read-aloud`, `use-speech-voices` (voice, below).
+- Voice — `src/voice/record.ts` (no React: `startRecording` over `getUserMedia` + `MediaRecorder`
+  - the permission asked only there, EVERY track stopped when a recording ends: stopped,
+  cancelled, cut at `maxMs`, failed -; `pickRecordingType` (Opus in WebM, AAC in MP4 for Safari /
+  iOS), `audioTypeOf` / `audioExtensionOf`, `micProblemOf` → `MicProblem`), `src/voice/recognizer.ts`
+  (`createRecordingRecognizer`: a `SpeechRecognizerLike` that records and hands the audio to the
+  host's `transcribe`, one final result; `abort` sends nothing), `src/voice/speak.ts`
+  (`speakableText` - Markdown as words, code blocks never spelled out -, `splitForSpeech`,
+  `voiceFor` / `voicesOf`, `createBrowserSpeaker` over `speechSynthesis`, `createAudioSpeaker`
+  over a host's `synthesize` played from revoked `blob:` URLs; `SpeechOutputError` = the engine's
+  own failure, said with `readAloudFailed`); hooks `use-audio-recorder`, `use-read-aloud` (one
+  reading at a time), `use-speech-voices`; `useSpeechToText` takes `createRecognizer` (kept
+  stable: a new factory aborts) and reports `finishing` / `errorMessage`. In the components:
+  `AgentComposer` `speech.createRecognizer` and `voiceMessage` (the recording strip, Send off
+  while recording, the recording added as an attachment without `convertFile` or a refusal),
+  `MessageList` / `AgentChat` `readAloud` (the Listen control on finished answers) and an audio
+  attachment played from the workspace (`AttachmentView` with `files`), with the recorder's length
+  (`ChatAttachment.durationMs`, `audioDuration`) and `settleAudioDuration` (Chrome's WebM has no
+  duration: one seek past the end, back to the start). A message of attachments only has no text:
+  the composer sends `label: ''`, `useAgent` shows the turn by its attachments, `MessageList` draws
+  no bubble and names the group by `attachmentsText` (`voiceMessage`, else the files' names);
+  `chatTitle` / `useChatHistory({ labels })` title such a chat by its recording's transcript, else
+  the same words. Labels `transcribing`,
+  `mic*`, `dictationFailed`, `recordVoiceMessage`, `voiceMessage` (the noun), `recording*`,
+  `audioAttachment`, `audioDuration`, `readAloud*`.
+  Guards: `tests/voice.test.ts` (tracks stopped on every end, nothing sent on abort, the text
+  read, the engines) and `e2e/voice.spec.ts` (the demo: Chromium's fake microphone, a voice
+  message transcribed, read aloud with a stubbed `speechSynthesis`, a refused microphone) - each
+  with a mutation check. The demo turns on `voiceMessage` and `readAloud` (the device's voices).
 - `src/approval-queue.ts` — `createApprovalQueue`, the consent queue behind `useAgent`'s
   `approve` / `deny` (the core's `onRequest`): a request whose `signal` aborts (the core's
   `timeoutMs`, a stop) leaves it, so no stale resolver is kept. `tests/approval-queue.test.ts`.
@@ -372,11 +400,11 @@ pnpm nx build @dudko.dev/agent-web-react && pnpm --filter demo dev   # local dev
 pnpm nx run-many -t typecheck build -p demo
 ```
 
-CI (`.github/workflows/ci.yml`) runs the library job (typecheck → format:check →
-build → test), then a demo job (build lib → build demo) and a browser job
-(Playwright over the built demo). Release (`release.yml`)
-publishes to npm via Trusted Publishing after CI passes on `main`. Pages
-(`deploy-demo.yml`) builds and deploys the demo. Keep all green before pushing.
+CI (the root `.github/workflows/ci.yml`) runs the checks (typecheck → format:check → build →
+test) on Node 22 / 24 / 26 and three browser jobs side by side: "Browser (demo)" (this package's
+Playwright over the built demo), "Browser (app)" and "Browser (app under the site's headers)".
+Release (`release.yml`) publishes to npm via Trusted Publishing after CI passes on `main`; the
+site and the demo are deployed by Cloudflare. Keep all green before pushing.
 
 ## Conventions
 

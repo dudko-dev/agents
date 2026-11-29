@@ -4,15 +4,23 @@ import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import {
   acceptMedia,
+  acceptReference,
   addMediaUsage,
+  checkReferenceTotal,
   cleanTranscript,
   createMediaBudget,
   generateImageDescription,
   generateSpeechDescription,
+  imageDimensions,
   MEDIA_AUDIO_TYPES,
   MEDIA_DEFAULT_MAX_CALLS,
   MEDIA_IMAGE_TYPES,
+  MEDIA_MAX_REFERENCE_BYTES,
+  MEDIA_MAX_REFERENCE_IMAGES,
+  MEDIA_MAX_REFERENCE_SIDE,
+  MEDIA_MAX_REFERENCE_TOTAL_BYTES,
   MEDIA_MAX_TRANSCRIPT_CHARS,
+  MEDIA_REFERENCE_TYPES,
   mediaAspectRatio,
   MediaBudgetError,
   MediaError,
@@ -23,6 +31,9 @@ import {
   mediaToken,
   mediaUsageOf,
   randomMediaId,
+  referencePaths,
+  referenceResult,
+  referencesNotUsed,
   resolveMediaMaxCalls,
   resolveMediaTimeout,
   sniffMediaType,
@@ -32,12 +43,16 @@ import {
   wrapTranscript,
 } from '../src/media-shared.ts'
 import {
+  gifOf,
   htmlBytes,
   jpegBytes,
+  jpegOf,
   mp3Bytes,
   pngBytes,
+  pngOf,
   svgBytes,
   wavBytes,
+  webpOf,
 } from './helpers/media-models.ts'
 
 const here = (p: string): string => fileURLToPath(new URL(p, import.meta.url))
@@ -281,8 +296,226 @@ test('transcript: under the request, one block per file; no files, no change', (
   assert.equal(out.split('<<<transcript').length, 3)
 })
 
+// ── reference pictures ───────────────────────────────────────────────────────
+
+// Real files (ImageMagick, 321x123), whole or their first bytes: what a header looks like in the
+// wild, beyond the fixtures the helpers build.
+const real = (b64: string): Uint8Array => new Uint8Array(Buffer.from(b64, 'base64'))
+const REAL: Record<string, Uint8Array> = {
+  png: real(
+    'iVBORw0KGgoAAAANSUhEUgAAAUEAAAB7AQMAAADQVqANAAAAIGNIUk0AAHomAACAhAAA+gAAAIDoAAB1MAAA6mAAADqYAAAXcJy6UTwAAAAGUExURf8AAP///0EdNBEAAAABYktHRAH/Ai3eAAAAB3RJTUUH6gsdCxkgApNKJgAAABtJREFUWMPtwQENAAAAwqD3T+3sARQAAAAAwA0ULgABgRxbxgAAAABJRU5ErkJggg==',
+  ),
+  // Baseline: the frame header (SOF0) after two quantisation tables.
+  jpeg: real(
+    '/9j/4AAQSkZJRgABAQAAAAAAAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAB7AUEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAc=',
+  ),
+  // Progressive (SOF2).
+  progressive: real(
+    '/9j/4AAQSkZJRgABAQAAAAAAAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/2wBDAQMDAwQDBAgEBAgQCwkLEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBD/wgARCAB7AUEDAREAAhEBAxEB/8QAFQABAQAAAAAAAA==',
+  ),
+  lossy: real(
+    'UklGRqoAAABXRUJQVlA4IJ4AAABwDACdASpBAXsAPpFIoU0lpCMiIEgAsBIJaW7hdqlwAACfBb16KuEGQQ1VJrttFwgyCGqpNdtouEGQQ1VJsoQ1VJrttFwgyRRVwgyCGqpNdxjvty16KuEGQR2uEGQQ1VJrttWpeWvRVwgyAoAA/v9eKL//gN18W0y//+5wP+5wP+5wP424BOUZQU1ptf8JkX44L8o3xat+Ub4tW/AAAA==',
+  ),
+  lossless: real('UklGRiYAAABXRUJQVlA4TBoAAAAvQIEeAAcQ/Y/+BxSkbcDUv/3uRPQ/uf/KAg=='),
+  extended: real(
+    'UklGRqYAAABXRUJQVlA4WAoAAAAQAAAAQAEAegAAQUxQSAkAAAABBxAREYiI/gcAVlA4IHYAAAAwDACdASpBAXsAPpFIoU0lpCMiIEgAsBIJaW7hdrEbQBPa9FXCDIIaqk122i4QZBDVUmu20XCDIIaqk122i4QZBDVUmu20XCDIIaqk122i4QZBDVUmu20XCDIIaqk122i4QZBDVUmu20QgAP7/vBFl4AAAAAAA',
+  ),
+  gif: real(
+    'R0lGODlhQQF7APAAAP8AAAAAACH5BAAAAAAAIf8LSW1hZ2VNYWdpY2sOZ2FtbWE9MC40NTQ1NDUALAAAAABBAXsAAAI=',
+  ),
+}
+
+test('dimensions: the size in pixels is read from the header of a real PNG, JPEG (baseline and progressive), WebP (each kind) and GIF', () => {
+  for (const [name, bytes] of Object.entries(REAL)) {
+    assert.deepEqual(imageDimensions(bytes), { width: 321, height: 123 }, name)
+  }
+  // And from the helpers' fixtures, at the edges of each field.
+  assert.deepEqual(imageDimensions(pngOf(1, 65_535)), { width: 1, height: 65_535 })
+  assert.deepEqual(imageDimensions(jpegOf(65_535, 2)), { width: 65_535, height: 2 })
+  assert.deepEqual(imageDimensions(jpegOf(7, 9, 96, true)), { width: 7, height: 9 })
+  assert.deepEqual(imageDimensions(webpOf(16_383, 1, 'lossy')), { width: 16_383, height: 1 })
+  assert.deepEqual(imageDimensions(webpOf(16_384, 3, 'lossless')), { width: 16_384, height: 3 })
+  assert.deepEqual(imageDimensions(webpOf(1, 16_777_216, 'extended')), {
+    width: 1,
+    height: 16_777_216,
+  })
+  assert.deepEqual(imageDimensions(gifOf(640, 480)), { width: 640, height: 480 })
+})
+
+test('dimensions: undefined when the bytes do not say - another format, a cut-off header, a zero side, a broken marker walk', () => {
+  for (const bytes of [
+    new Uint8Array(0),
+    pngBytes(),
+    jpegBytes(),
+    htmlBytes(),
+    svgBytes(),
+    mp3Bytes(),
+    wavBytes(),
+    REAL.png.slice(0, 23),
+    REAL.jpeg.slice(0, 160),
+    REAL.lossy.slice(0, 29),
+    REAL.lossless.slice(0, 24),
+    REAL.extended.slice(0, 29),
+    REAL.gif.slice(0, 9),
+    pngOf(0, 10),
+    pngOf(10, 0),
+    gifOf(0, 5),
+    // A RIFF/WEBP whose first chunk is none of the three; a lossy frame without its start code;
+    // a lossless one without its signature.
+    text('RIFF0000WEBPALPH0000000000000000'),
+    (() => {
+      const b = webpOf(10, 10, 'lossy')
+      b[24] = 0
+      return b
+    })(),
+    (() => {
+      const b = webpOf(10, 10, 'lossless')
+      b[20] = 0
+      return b
+    })(),
+    // A JPEG whose scan starts before any frame header, or whose walk lands off a marker.
+    new Uint8Array([0xff, 0xd8, 0xff, 0xda, 0, 8, 0, 0, 0, 0, 0, 0]),
+    new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0, 0x12, 0x34, 0, 0, 0, 0]),
+    new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
+  ]) {
+    assert.equal(imageDimensions(bytes), undefined, Buffer.from(bytes.slice(0, 16)).toString('hex'))
+  }
+  // Fill bytes and standalone markers are stepped over.
+  assert.deepEqual(
+    imageDimensions(
+      new Uint8Array([
+        0xff, 0xd8, 0xff, 0xff, 0xff, 0xd0, 0xff, 0xc1, 0, 17, 8, 0, 5, 0, 6, 3, 0, 0, 0, 0,
+      ]),
+    ),
+    { width: 6, height: 5 },
+  )
+  // DHT (c4), JPG (c8) and DAC (cc) are not frame headers: skipped, not read as a size.
+  assert.deepEqual(
+    imageDimensions(
+      new Uint8Array([
+        0xff, 0xd8, 0xff, 0xc4, 0, 7, 0, 9, 9, 9, 9, 0xff, 0xcc, 0, 7, 0, 9, 9, 9, 9, 0xff, 0xc8, 0,
+        7, 0, 9, 9, 9, 9, 0xff, 0xc0, 0, 17, 8, 0, 2, 0, 3, 3, 0, 0, 0,
+      ]),
+    ),
+    { width: 3, height: 2 },
+  )
+})
+
+test('reference: PNG, JPEG and WebP are taken; GIF, SVG, HTML, audio and noise are not - by the bytes, whatever the name', () => {
+  assert.deepEqual(Object.keys(MEDIA_REFERENCE_TYPES).sort(), [
+    'image/jpeg',
+    'image/png',
+    'image/webp',
+  ])
+  assert.deepEqual(acceptReference(REAL.png, 'x'), {
+    mediaType: 'image/png',
+    ext: 'png',
+    width: 321,
+    height: 123,
+  })
+  assert.equal(acceptReference(REAL.jpeg, 'x').mediaType, 'image/jpeg')
+  assert.equal(acceptReference(REAL.progressive, 'x').mediaType, 'image/jpeg')
+  for (const kind of ['lossy', 'lossless', 'extended']) {
+    assert.equal(acceptReference(REAL[kind], 'x').mediaType, 'image/webp')
+  }
+  assert.throws(() => acceptReference(REAL.gif, 'the picture'), /its bytes are image\/gif/)
+  for (const bad of [svgBytes(), htmlBytes(), text('<svg xmlns="http://www.w3.org/2000/svg"/>')]) {
+    assert.throws(
+      () => acceptReference(bad, 'the picture'),
+      /the picture is not a picture an image model takes as a reference \(image\/png, image\/jpeg, image\/webp\): its bytes are not a known image format/,
+    )
+  }
+  assert.throws(() => acceptReference(mp3Bytes(), 'x'), /its bytes are audio\/mpeg/)
+  assert.throws(() => acceptReference(new Uint8Array(0), 'x'), /x is empty/)
+  assert.throws(() => acceptReference(undefined as never, 'x'), /x is empty/)
+  assert.throws(() => acceptReference(pngBytes(), 'x'), /its size in pixels cannot be read/)
+})
+
+test('reference: the caps are exact - bytes of one, the longer side, the total', () => {
+  acceptReference(pngOf(10, 10, MEDIA_MAX_REFERENCE_BYTES), 'x')
+  assert.throws(
+    () => acceptReference(pngOf(10, 10, MEDIA_MAX_REFERENCE_BYTES + 1), 'x'),
+    /a reference picture is at most 8 MiB \(8388608 bytes\)/,
+  )
+  acceptReference(pngOf(MEDIA_MAX_REFERENCE_SIDE, MEDIA_MAX_REFERENCE_SIDE), 'x')
+  acceptReference(jpegOf(MEDIA_MAX_REFERENCE_SIDE, 1), 'x')
+  for (const big of [
+    pngOf(MEDIA_MAX_REFERENCE_SIDE + 1, 1),
+    pngOf(1, MEDIA_MAX_REFERENCE_SIDE + 1),
+    jpegOf(1, MEDIA_MAX_REFERENCE_SIDE + 1),
+    webpOf(MEDIA_MAX_REFERENCE_SIDE + 1, 1, 'extended'),
+  ]) {
+    assert.throws(() => acceptReference(big, 'x'), /px; a reference picture is at most 4096 px/)
+  }
+  assert.equal(MEDIA_MAX_REFERENCE_SIDE, 4096)
+  assert.equal(MEDIA_MAX_REFERENCE_IMAGES, 4)
+  checkReferenceTotal(MEDIA_MAX_REFERENCE_TOTAL_BYTES)
+  assert.throws(
+    () => checkReferenceTotal(MEDIA_MAX_REFERENCE_TOTAL_BYTES + 1),
+    /the reference pictures come to 12 MiB; together they are at most 12 MiB/,
+  )
+  // Under Gemini's 20 MB for one request once base64 has added its third.
+  assert.ok((MEDIA_MAX_REFERENCE_TOTAL_BYTES * 4) / 3 < 20_000_000)
+})
+
+test('reference paths: a list of paths, trimmed, without repeats, at most the cap; a bare string is a list of one', () => {
+  assert.deepEqual(referencePaths(undefined), [])
+  assert.deepEqual(referencePaths(null), [])
+  assert.deepEqual(referencePaths([]), [])
+  assert.deepEqual(referencePaths('/a.png'), ['/a.png'])
+  assert.deepEqual(referencePaths([' /a.png ', '/a.png', '', '  ', '/b.png']), ['/a.png', '/b.png'])
+  const four = ['/1', '/2', '/3', '/4']
+  assert.deepEqual(referencePaths([...four, '/1']), four)
+  assert.throws(
+    () => referencePaths([...four, '/5']),
+    /5 reference pictures; at most 4 go with one image/,
+  )
+  for (const bad of [{}, 42, [1], [null], ['/a\n/b'], ['/a\u0000'], ['/a\t'], ['x'.repeat(1025)]]) {
+    assert.throws(
+      () => referencePaths(bad),
+      /images must be a list of file paths/,
+      JSON.stringify(bad),
+    )
+  }
+  assert.deepEqual(referencePaths(['x'.repeat(1024)]), ['x'.repeat(1024)])
+})
+
+test('reference result: used, or the sentence that says plainly they were not sent', () => {
+  assert.deepEqual(referenceResult(['/a.png'], true), { used: true, count: 1, paths: ['/a.png'] })
+  const not = referenceResult(['/a.png', '/b.png'], false)
+  assert.equal(not.used, false)
+  assert.equal(not.count, 2)
+  assert.match(not.note ?? '', /the 2 pictures in "images" were NOT sent/)
+  assert.match(not.note ?? '', /made from the text prompt alone/)
+  assert.match(not.note ?? '', /Do not say or suggest that it was made from the user's picture/)
+  assert.match(referencesNotUsed(1), /the picture in "images" was NOT sent/)
+})
+
+test("the image tool says when to pass the person's picture - or that this model takes none", () => {
+  const yes = generateImageDescription('in X', 'of the workspace', true)
+  assert.match(yes, /up to 4 paths of pictures of the workspace \(PNG, JPEG or WebP\)/)
+  assert.match(yes, /SEES as references/)
+  assert.match(
+    yes,
+    /a picture of the user \("me"\), of someone or something of theirs, or "like this"/,
+  )
+  assert.match(
+    yes,
+    /Never describe a person's face or a thing in words instead of passing their picture/,
+  )
+  assert.match(yes, /The prompt and the pictures in images are sent to an outside/)
+  const no = generateImageDescription('in X')
+  assert.match(no, /takes no reference pictures: images are not sent/)
+  assert.match(no, /will not look like their photo/)
+  assert.doesNotMatch(no, /SEES/)
+})
+
 test('the tools say where the bytes go and that the text leaves for an outside service', () => {
-  for (const d of [generateImageDescription('in X'), generateSpeechDescription('in X')]) {
+  for (const d of [
+    generateImageDescription('in X'),
+    generateImageDescription('in X', 'of Y', true),
+    generateSpeechDescription('in X'),
+  ]) {
     assert.match(d, /in X/)
     assert.match(d, /sent to an outside/)
     assert.match(d, /do not put secrets or private data/)

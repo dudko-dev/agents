@@ -23,7 +23,10 @@ private apps and private examples (with their shared package):
   files in the browser (attachments, PDF → Markdown and raster → SVG in Web Workers, CSV / JSON
   into SQL), images read by the chat model and made by an image model (`generate_image`); web search
   (`web_search`, off until turned on) through a connected provider's own server-side search -
-  Google's grounding, Anthropic, OpenAI, OpenRouter, Kimi, Qwen - with its own key; the
+  Google's grounding, Anthropic, OpenAI, OpenRouter, Kimi, Qwen - with its own key; voice
+  (Settings → Voice: dictation and voice messages through a connected provider's speech-to-text -
+  Google, OpenAI - with its key, a Listen button read by the device's voices or a provider's; the
+  browser's own recognition only as an explicit choice; `media-src blob:`); the
   person's own skills (a `.md`, a `.zip` or Anthropic's `.skill`, read by the app's own ZIP reader;
   text only, nothing executed) and MCP servers (Streamable HTTP: no authorization, headers kept in
   the vault, or OAuth) - for which `/app/*`'s `connect-src` is any https host; a memory of

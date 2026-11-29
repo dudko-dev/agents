@@ -151,6 +151,10 @@ const pl: Catalog = {
   'img.picturesDraw': 'Zawsze rysuj',
   'img.picturesNote':
     '„Zapytaj mnie”: raz na czat asystent pyta, czy wygenerować obraz (zużywa to limit obrazów tego klucza), czy narysować go jako SVG.',
+  'img.references':
+    'Przy obrazie z tobą lub z czymś, co pokazujesz (załączone zdjęcie, obraz z twoich plików), asystent wysyła ten obraz do {provider} razem z opisem, aby wynik był do niego podobny.',
+  'img.noReferences':
+    'Ten model obrazów pracuje tylko na słowach: nie może użyć załączonego zdjęcia, więc obraz z tobą nie będzie do ciebie podobny.',
   'img.refused': 'Obraz nie powstał. {reason}',
   'search.title': 'Wyszukiwanie w sieci',
   'search.lead':
@@ -182,6 +186,49 @@ const pl: Catalog = {
   'search.disabled':
     'Wyszukiwanie w sieci jest wyłączone dla tego konta; jego administrator może je włączyć.',
   'search.action': 'Ustawienia wyszukiwania',
+  'voice.title': 'Głos',
+  'voice.lead': 'Mów zamiast pisać i słuchaj odpowiedzi.',
+  'voice.stt': 'Mowa na tekst',
+  'voice.sttNone': 'Żaden z Twoich dostawców nie zamienia tu mowy na tekst (Google i OpenAI tak).',
+  'voice.sttModel': 'Model mowy na tekst',
+  'voice.sttSends':
+    'Nagranie trafia do {provider} z Twoim kluczem, tylko gdy używasz mikrofonu. Nie zostaje na tym urządzeniu, chyba że wyślesz je jako wiadomość głosową.',
+  'voice.sttCostOpenai':
+    'OpenAI pobiera opłatę za minutę dźwięku: ok. $0.003 (gpt-4o-mini-transcribe) do $0.006 (gpt-4o-transcribe, whisper-1).',
+  'voice.sttCostGoogle':
+    'Google rozlicza dźwięk jako tokeny wejściowe modelu (ok. 25 na sekundę); darmowy klucz ma dzienny limit.',
+  'voice.dictation': 'Dyktowanie: mikrofon w polu wiadomości',
+  'voice.engine': 'Rozpoznaje',
+  'voice.engineProvider': '{provider}, z Twoim kluczem',
+  'voice.engineBrowser': 'Własna usługa mowy przeglądarki',
+  'voice.engineBrowserNote':
+    'Z usługą przeglądarki Twój głos trafia do jej producenta – Google w Chrome, Apple w Safari – a nie do dostawcy, którego połączyłeś.',
+  'voice.messages': 'Wiadomości głosowe',
+  'voice.messagesNote':
+    '{provider} zamienia wiadomość głosową na tekst, zanim asystent ją przeczyta; nagranie zostaje z Twoimi plikami.',
+  'voice.readTitle': 'Czytanie na głos',
+  'voice.read': 'Przycisk Posłuchaj przy każdej odpowiedzi',
+  'voice.readBy': 'Czyta',
+  'voice.readDevice': 'Głosy tego urządzenia (za darmo)',
+  'voice.readDeviceNote':
+    'Większość głosów przeglądarki jest na tym urządzeniu i działa offline; głos online (oznaczony) wysyła tekst do producenta przeglądarki.',
+  'voice.online': 'online',
+  'voice.readProvider': 'Głos {provider}',
+  'voice.readSends':
+    'Tekst odpowiedzi trafia do {provider} z Twoim kluczem za każdym razem, gdy naciśniesz Posłuchaj.',
+  'voice.ttsModel': 'Model tekstu na mowę',
+  'voice.ttsCostOpenai':
+    'OpenAI pobiera opłatę za czytany tekst: ok. $0.015 za minutę (gpt-4o-mini-tts), $15 za milion znaków (tts-1).',
+  'voice.ttsCostGoogle':
+    'Google rozlicza mowę jako tokeny wyjściowe modelu; darmowy klucz ma dzienny limit.',
+  'voice.voice': 'Głos',
+  'voice.voiceDefault': 'domyślny głos przeglądarki',
+  'voice.noDeviceVoice':
+    'Ta przeglądarka nie ma głosu dla tego języka: odpowiedzi są czytane jej domyślnym głosem.',
+  'voice.cannotRead':
+    'Ta przeglądarka nie umie czytać na głos. Wybierz głos dostawcy albo inną przeglądarkę.',
+  'voice.failed': 'Zamiana mowy na tekst nie zadziałała: {reason}',
+  'voice.readFailed': 'Czytanie na głos nie zadziałało: {reason}',
   'set.title': 'Ustawienia',
   'set.back': 'Wróć do czatu',
   'set.closeConfirm': 'Zamknąć bez zapisywania? To, co wpisano w formularzu, zostanie utracone.',
@@ -589,6 +636,9 @@ const pl: Catalog = {
   'awr.noAttachmentsWhileBusy':
     'Nie można dodawać plików, gdy asystent pracuje. Wyślij je z następną wiadomością.',
   'awr.mediaImage': 'Obraz utworzony przez asystenta: {path}',
+  'awr.mediaReferences': 'Wzór: {names}',
+  'awr.mediaReferencesUnused':
+    'Nie użyto – ten model obrazów nie przyjmuje obrazów wzorcowych: {names}',
   'awr.imageOpen': 'Otwórz obraz {name}',
   'awr.imagePrevious': 'Poprzedni obraz',
   'awr.imageNext': 'Następny obraz',
@@ -621,6 +671,35 @@ const pl: Catalog = {
   'awr.htmlTaller': 'Zwiększ wysokość podglądu',
   'awr.htmlShorter': 'Zmniejsz wysokość podglądu',
   'awr.usageMedia': 'Utworzone obrazy: {count}',
+  'awr.dictate': 'Dyktuj',
+  'awr.dictateTitle': 'Dyktowanie: mów, potem popraw słowa przed wysłaniem',
+  'awr.stopDictation': 'Zatrzymaj dyktowanie',
+  'awr.listening': 'Słucham… dotknij mikrofonu ponownie, aby zakończyć',
+  'awr.transcribing': 'Przepisuję…',
+  'awr.micDenied':
+    'Mikrofon jest zablokowany dla tej strony. Zezwól na niego w ustawieniach strony w przeglądarce (ikona obok adresu) i spróbuj ponownie.',
+  'awr.micMissing': 'Na tym urządzeniu nie znaleziono mikrofonu.',
+  'awr.micBusy': 'Mikrofonu używa inna aplikacja.',
+  'awr.micUnsupported': 'Ta przeglądarka nie może nagrywać dźwięku na tej stronie.',
+  'awr.dictationFailed': 'Dyktowanie nie zadziałało.',
+  'awr.recordVoiceMessage': 'Nagraj wiadomość głosową',
+  'awr.voiceMessage': 'Wiadomość głosowa',
+  'awr.recording': 'Nagrywanie {elapsed}',
+  'awr.recordingDone': 'Załącz nagranie',
+  'awr.recordingCancel': 'Odrzuć nagranie',
+  'awr.recordingLimit':
+    'Nagranie osiągnęło maksymalną długość i zostało zatrzymane; jest załączone.',
+  'awr.audioAttachment': 'Wiadomość głosowa {name}',
+  'awr.transcriptOf': 'Transkrypcja {name}',
+  'awr.transcriptNote':
+    'To, co powiedziano w nagraniu, tak jak usłyszał to model mowy na tekst. Mogą być błędy.',
+  'awr.readAloud': 'Posłuchaj',
+  'awr.readAloudPause': 'Wstrzymaj',
+  'awr.readAloudResume': 'Wznów',
+  'awr.readAloudStop': 'Przestań czytać',
+  'awr.readAloudLoading': 'Przygotowuję dźwięk…',
+  'awr.readAloudCode': 'Tu jest blok kodu; nie jest czytany.',
+  'awr.readAloudFailed': 'Nie udało się przeczytać na głos.',
 }
 
 export default pl

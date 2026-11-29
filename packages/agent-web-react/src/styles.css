@@ -921,6 +921,9 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  /* Never wider than the column: a voice message's player shrinks to a phone's. */
+  max-width: 100%;
+  min-width: 0;
 }
 .awr-msg--user .awr-msg__attachments {
   justify-content: flex-end;
@@ -1091,6 +1094,93 @@
   flex-wrap: wrap;
   gap: 6px;
   padding: 0 4px;
+}
+.awr-mic.is-busy {
+  color: var(--awr-muted);
+}
+/* A voice message being recorded: a strip above the input, the dot, the time, Cancel / Attach. */
+.awr-voicebtn.is-on {
+  color: var(--awr-danger);
+}
+.awr-recording {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 4px 6px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--awr-danger) 10%, transparent);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.awr-recording__dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--awr-danger);
+  animation: awr-pulse 1.4s ease-in-out infinite;
+}
+.awr-recording__time {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.awr-recording__done:not(:disabled) {
+  color: var(--awr-accent);
+}
+/* An answer's Listen / Pause / Resume / Stop. */
+.awr-readaloud {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  font-size: 12px;
+  color: var(--awr-muted);
+}
+.awr-readaloud .awr-readaloud__btn,
+.awr-readaloud__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  text-decoration: none;
+}
+.awr-readaloud .awr-readaloud__btn:hover {
+  text-decoration: underline;
+}
+.awr-readaloud__error {
+  color: var(--awr-warn);
+  overflow-wrap: anywhere;
+}
+.awr-msg__audio {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-width: 0;
+}
+/* A voice message on a phone: the player shrinks to the column, never past its edge. */
+.awr-msg__attachment:has(> .awr-msg__audio) {
+  min-width: 0;
+  max-width: 100%;
+}
+.awr-msg__audio .awr-media__audio {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.awr-msg__audiolen {
+  flex: none;
+  font-size: 12px;
+  color: var(--awr-muted);
+  font-variant-numeric: tabular-nums;
+}
+@media (pointer: coarse) {
+  .awr-readaloud__btn {
+    min-height: 40px;
+  }
 }
 .awr-toolbar {
   display: flex;
@@ -1903,6 +1993,22 @@
   display: inline-flex;
   max-width: 100%;
   min-width: 0;
+}
+/* A generated picture with the line that names its reference pictures under it. */
+.awr-media-refs {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: min(100%, 360px);
+  min-width: 0;
+}
+.awr-media__refs {
+  font-size: 11px;
+  color: var(--awr-muted);
+  overflow-wrap: anywhere;
+}
+.awr-media__refs--unused {
+  color: var(--awr-warn);
 }
 .awr-media__img {
   display: block;

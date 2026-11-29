@@ -149,6 +149,10 @@ const hr: Catalog = {
   'img.picturesDraw': 'Uvijek nacrtaj',
   'img.picturesNote':
     '„Pitaj me”: jednom po razgovoru asistent pita treba li generirati sliku (troši kvotu slika ovog ključa) ili je nacrtati kao SVG.',
+  'img.references':
+    'Za sliku vas ili nečega što pokažete (priložena fotografija, slika iz vaših datoteka) asistent šalje tu sliku usluzi {provider} zajedno s opisom, kako bi joj rezultat bio sličan.',
+  'img.noReferences':
+    'Ovaj model slika radi samo s riječima: ne može koristiti priloženu fotografiju, pa slika vas neće nalikovati vama.',
   'img.refused': 'Slika nije izrađena. {reason}',
   'search.title': 'Pretraživanje weba',
   'search.lead':
@@ -180,6 +184,50 @@ const hr: Catalog = {
   'search.disabled':
     'Pretraživanje weba isključeno je za ovaj račun; njegov administrator može ga uključiti.',
   'search.action': 'Postavke pretraživanja weba',
+  'voice.title': 'Glas',
+  'voice.lead': 'Govorite umjesto tipkanja i slušajte odgovore.',
+  'voice.stt': 'Govor u tekst',
+  'voice.sttNone':
+    'Nijedan vaš pružatelj ovdje ne pretvara govor u tekst (Google i OpenAI to rade).',
+  'voice.sttModel': 'Model govora u tekst',
+  'voice.sttSends':
+    'Snimka ide na {provider} s vašim ključem, samo kad koristite mikrofon. Ne čuva se na ovom uređaju osim ako je ne pošaljete kao glasovnu poruku.',
+  'voice.sttCostOpenai':
+    'OpenAI naplaćuje po minuti zvuka: oko $0.003 (gpt-4o-mini-transcribe) do $0.006 (gpt-4o-transcribe, whisper-1).',
+  'voice.sttCostGoogle':
+    'Google naplaćuje zvuk kao ulazne tokene modela (oko 25 u sekundi); besplatni ključ ima dnevno ograničenje.',
+  'voice.dictation': 'Diktiranje: mikrofon u polju poruke',
+  'voice.engine': 'Prepoznaje',
+  'voice.engineProvider': '{provider}, s vašim ključem',
+  'voice.engineBrowser': 'Vlastita govorna usluga preglednika',
+  'voice.engineBrowserNote':
+    'S uslugom preglednika vaš glas ide proizvođaču preglednika – Googleu u Chromeu, Appleu u Safariju – a ne pružatelju kojeg ste povezali.',
+  'voice.messages': 'Glasovne poruke',
+  'voice.messagesNote':
+    '{provider} pretvara glasovnu poruku u tekst prije nego što je asistent pročita; snimka se čuva s vašim datotekama.',
+  'voice.readTitle': 'Čitanje naglas',
+  'voice.read': 'Gumb Poslušaj uz svaki odgovor',
+  'voice.readBy': 'Čita',
+  'voice.readDevice': 'Glasovi ovog uređaja (besplatno)',
+  'voice.readDeviceNote':
+    'Većina glasova preglednika nalazi se na ovom uređaju i radi bez mreže; mrežni glas (označen) šalje tekst proizvođaču preglednika.',
+  'voice.online': 'mrežni',
+  'voice.readProvider': 'Glas pružatelja {provider}',
+  'voice.readSends':
+    'Tekst odgovora ide na {provider} s vašim ključem svaki put kad pritisnete Poslušaj.',
+  'voice.ttsModel': 'Model teksta u govor',
+  'voice.ttsCostOpenai':
+    'OpenAI naplaćuje pročitani tekst: oko $0.015 po minuti (gpt-4o-mini-tts), $15 za milijun znakova (tts-1).',
+  'voice.ttsCostGoogle':
+    'Google naplaćuje govor kao izlazne tokene modela; besplatni ključ ima dnevno ograničenje.',
+  'voice.voice': 'Glas',
+  'voice.voiceDefault': 'zadani glas preglednika',
+  'voice.noDeviceVoice':
+    'Ovaj preglednik nema glas za ovaj jezik: odgovori se čitaju zadanim glasom.',
+  'voice.cannotRead':
+    'Ovaj preglednik ne može čitati naglas. Odaberite glas pružatelja ili drugi preglednik.',
+  'voice.failed': 'Govor u tekst nije uspio: {reason}',
+  'voice.readFailed': 'Čitanje naglas nije uspjelo: {reason}',
   'set.title': 'Postavke',
   'set.back': 'Natrag na razgovor',
   'set.closeConfirm': 'Zatvoriti bez spremanja? Ono što ste upisali u obrazac bit će izgubljeno.',
@@ -568,6 +616,9 @@ const hr: Catalog = {
   'awr.noAttachmentsWhileBusy':
     'Datoteke se ne mogu dodavati dok asistent radi. Pošaljite ih sa sljedećom porukom.',
   'awr.mediaImage': 'Slika koju je izradio asistent: {path}',
+  'awr.mediaReferences': 'Predložak: {names}',
+  'awr.mediaReferencesUnused':
+    'Nije korišteno – ovaj model slika ne prima slike predloške: {names}',
   'awr.imageOpen': 'Otvori sliku {name}',
   'awr.imagePrevious': 'Prethodna slika',
   'awr.imageNext': 'Sljedeća slika',
@@ -600,6 +651,34 @@ const hr: Catalog = {
   'awr.htmlTaller': 'Povećaj visinu pregleda',
   'awr.htmlShorter': 'Smanji visinu pregleda',
   'awr.usageMedia': 'Izrađene slike: {count}',
+  'awr.dictate': 'Diktiraj',
+  'awr.dictateTitle': 'Diktiranje: govorite, zatim uredite riječi prije slanja',
+  'awr.stopDictation': 'Zaustavi diktiranje',
+  'awr.listening': 'Slušam… ponovno dodirnite mikrofon za kraj',
+  'awr.transcribing': 'Prepisujem…',
+  'awr.micDenied':
+    'Mikrofon je blokiran za ovu stranicu. Dopustite ga u postavkama stranice u pregledniku (ikona pokraj adrese) pa pokušajte ponovno.',
+  'awr.micMissing': 'Na ovom uređaju nije pronađen mikrofon.',
+  'awr.micBusy': 'Mikrofon koristi druga aplikacija.',
+  'awr.micUnsupported': 'Ovaj preglednik ne može snimati zvuk na ovoj stranici.',
+  'awr.dictationFailed': 'Diktiranje nije uspjelo.',
+  'awr.recordVoiceMessage': 'Snimi glasovnu poruku',
+  'awr.voiceMessage': 'Glasovna poruka',
+  'awr.recording': 'Snimanje {elapsed}',
+  'awr.recordingDone': 'Priloži snimku',
+  'awr.recordingCancel': 'Odbaci snimku',
+  'awr.recordingLimit': 'Snimka je dosegla najdulje trajanje i zaustavljena je; priložena je.',
+  'awr.audioAttachment': 'Glasovna poruka {name}',
+  'awr.transcriptOf': 'Transkript datoteke {name}',
+  'awr.transcriptNote':
+    'Ono što je rečeno u vašoj snimci, kako ga je čuo model govora u tekst. Moguće su pogreške.',
+  'awr.readAloud': 'Poslušaj',
+  'awr.readAloudPause': 'Pauza',
+  'awr.readAloudResume': 'Nastavi',
+  'awr.readAloudStop': 'Prestani čitati',
+  'awr.readAloudLoading': 'Pripremam zvuk…',
+  'awr.readAloudCode': 'Ovdje je blok koda; ne čita se.',
+  'awr.readAloudFailed': 'Nije se moglo pročitati naglas.',
 }
 
 export default hr

@@ -197,6 +197,7 @@ describe('who searches', () => {
       'models',
       'images',
       'search',
+      'voice',
       'memory',
       'skills',
       'mcp',

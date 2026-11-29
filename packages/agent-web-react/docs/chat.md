@@ -163,7 +163,8 @@ page that can move is moved, header and composer with it. For a transcript of yo
 | `convertFile` / `convert` | file → text (e.g. PDF → Markdown), `'when-needed'` or `'always'` |
 | `files` | save attachments into a `VirtualFileSystem` under `/attachments/` |
 | `dropZone` | `'self'` (default), `'window'`, or a ref (`<AgentChat>` passes its panel). Files dropped there are attached, and so are files pasted there with Ctrl+V - in the message field, on anything inside the zone, or with nothing focused when the zone is the window or the last click was inside it. A paste into another field, and pasted text, are left alone |
-| `speech` | `false`, or `{ lang }` |
+| `speech` | `false`, or `{ lang, createRecognizer }` - the mic: the browser's Web Speech API, or your recognizer ([voice](#voice-dictation-voice-messages-read-aloud)) |
+| `voiceMessage` | `true` or `{ maxMs }`: a button beside "+" that records a voice message and attaches it (default `false`) |
 | `steering` / `showQueued` | typing to the agent while it works; the queue strips ([below](#talking-to-the-agent-while-it-works)) |
 | `showTimer` / `showAgents` / `showApprovalMode` / `showNotices` | toolbar parts |
 | `toolbarExtra` / `toolbarEnd` | your own toolbar content |
@@ -204,8 +205,95 @@ of options that share one goes under its heading - a provider's models under its
 - No label of the package is involved: the headings are the host's text.
 
 Speech to text uses `SpeechRecognition` / `webkitSpeechRecognition` (Chrome,
-Edge, Safari). In Chrome the audio is recognised by Google's service; the mic
-button only appears where the API exists.
+Edge, Safari) unless you give `speech.createRecognizer`. In Chrome the audio is recognised by
+Google's service, in Safari by Apple's - a third party your user did not pick; the mic button
+only appears where the API (or your recognizer) exists. See [voice](#voice-dictation-voice-messages-read-aloud)
+for a recognizer on your own model, voice messages and reading answers aloud.
+
+## Voice: dictation, voice messages, read aloud
+
+Three parts, each off unless you turn it on (the browser's mic is the composer's default, as
+before). The microphone is asked for only when the person taps a button, and **every track is
+stopped when the recording ends** - stopped, discarded, cut at its longest, failed or unmounted:
+the browser's recording indicator goes away. Nothing is kept by the package: the audio goes to
+your `transcribe` once, or becomes an attachment.
+
+**Dictation through your model.** `createRecordingRecognizer({ transcribe })` is a recognizer for
+`speech.createRecognizer` that records (`MediaRecorder`: Opus in WebM, AAC in MP4 on Safari / iOS)
+and, when the person taps the mic again, hands the audio to `transcribe(audio, { lang, signal })`
+- your call to a speech-to-text model with your user's key. The words land in the message box to
+edit before sending; meanwhile the mic shows a spinner and "Transcribing…"
+(`useSpeechToText().finishing`). Keep the factory stable (`useMemo`): a new one ends a dictation.
+
+```tsx
+const createRecognizer = useMemo(
+  () =>
+    createRecordingRecognizer({
+      transcribe: async (audio, { signal }) => {
+        const { text } = await transcribe({ model: openai.transcription('gpt-4o-mini-transcribe'),
+          audio: new Uint8Array(await audio.blob.arrayBuffer()), abortSignal: signal })
+        return text
+      },
+    }),
+  [],
+)
+<AgentChat composer={{ speech: { lang: 'en-US', createRecognizer } }} />
+```
+
+A failure is said in words: a refused permission (`not-allowed`) as `micDenied` - how to allow it
+again -, no microphone as `micMissing`, one held by another app as `micBusy`, no recording here
+(an insecure page) as `micUnsupported`; an error your `transcribe` throws is shown with its
+`message` as it is (say it in your user's language, and never put a key in it).
+
+**Voice messages.** `voiceMessage` (composer) adds a button (`recordVoiceMessage`) beside "+": tap it to record - a strip
+with the time, **Discard** and **Attach** -; the recording becomes an attachment
+(`voice-2026-11-29-105207.webm`, typed by its container) sent with the next message as a file. Use
+it with a core that transcribes audio attachments (`media.transcriptionModel`): the transcript
+then shows on the answer ("Transcript of voice-…webm") and, with `files`, the user's message plays
+the audio from the workspace (`/attachments/…`, an object URL - your CSP needs `media-src blob:`).
+`maxMs` is the longest (default 5 minutes); a recording that reaches it is stopped and attached
+(`recordingLimit`). Send is off while recording. A recording counts against the same limits as a
+file sent as it is (`maxBytes`, `maxTotalBytes`).
+
+The recording keeps the length the recorder measured (`ChatAttachment.durationMs`, saved with the
+chat): its chip and its player show it (`audioDuration`, `formatClock`: "0:07"). Chrome's WebM
+recordings carry no duration, so the native player would show 0:00 and could not seek;
+`settleAudioDuration` (run on `loadedmetadata`, only for a file whose duration is `Infinity`) sends
+the player past the end once - the browser then reads the file and sets its duration - and back
+to the start. Both: the measured length is right at once and in every browser; the fix makes the
+player's own time and seeking work.
+
+**A message of attachments only** has no text: the composer sends it with `label: ''`, and the
+user's turn shows its attachments alone - no bubble - as a group named by `attachmentsText`
+(`voiceMessage` for a recording, else the files' names). The model still gets the files and
+`seeAttachments`, as before. `chatTitle(messages, { voiceMessage })` titles a chat begun this way
+by the transcript of its recording once the run has it (`message.transcripts` of the answer), else
+by the same words; `useChatHistory(agent, { labels: { voiceMessage } })` passes yours, and
+`<AgentChat>`'s own history uses its labels.
+
+**Read aloud.** `<AgentChat readAloud={{ speak, lang }}>` (or `<MessageList readAloud>`) puts a
+**Listen** button on each finished answer: one answer is read at a time (starting another stops
+the first), with **Pause** / **Resume** / **Stop**. The answer's Markdown is read as words
+(`speakableText`: no markers, a link as its text, a URL as its host, a table's cells in turn, and a
+code block NOT read symbol by symbol - `readAloudCode` is said instead; `textOf` replaces it). Two
+engines, one shape (`SpeakText`):
+
+- `createBrowserSpeaker({ voice?, rate? })` - the browser's `speechSynthesis`: on the device, free,
+  offline with a local voice; a voice of `lang` is picked (`voiceFor`: the person's `voiceURI`,
+  else the exact language, else its base, a local voice first). `useSpeechVoices()` lists the
+  browser's voices for a picker (`voicesOf(voices, lang)`).
+- `createAudioSpeaker({ synthesize, maxChars? })` - any engine that makes audio, e.g. a provider's
+  text-to-speech model: each piece of the text (`maxChars`, default 2000) is made by
+  `synthesize(text, { lang, signal })` (a `Blob`), played from a `blob:` URL and revoked; the next
+  piece is made while one plays; Stop aborts the call in flight. iOS Safari plays an element
+  later only if it was played inside the tap, so a moment of silence is played on it at once
+  (`unlock`, default `true`): call the speaker from the click, as the Listen button does.
+
+A failure shows under the button: an error your `synthesize` throws with its message, an engine's
+own (`SpeechOutputError`) as `readAloudFailed`. `useReadAloud(speak, lang)` is the one-at-a-time
+logic on its own; `startRecording` / `useAudioRecorder` the recorder (`RecordedAudio`:
+`{ blob, mediaType, durationMs }`), with `pickRecordingType`, `audioTypeOf`, `audioExtensionOf`,
+`micProblemOf`, `micProblemText`.
 
 ## Talking to the agent while it works
 
@@ -478,7 +566,7 @@ run can write files and transcribe audio. The bytes are **never in the state**: 
 is in the workspace (`VirtualFileSystem`) at its `path`.
 
 ```ts
-agent.media // MediaView[] | undefined - { kind: 'image' | 'speech', path, mediaType, bytes, model, stepId? }
+agent.media // MediaView[] | undefined - { kind: 'image' | 'speech', path, mediaType, bytes, model, references?, stepId? }
 agent.transcripts // TranscriptView[] | undefined - { source, name, text, language?, durationInSeconds?, model }
 message.media / message.transcripts // the same, kept on each assistant turn
 step.media // the files that step's tool calls wrote
@@ -490,6 +578,11 @@ step.media // the files that step's tool calls wrote
   file is read from `files` into an object URL that is revoked when the message goes away. Only
   the types the core generates are rendered (PNG, JPEG, GIF, WebP; its audio list) - anything
   else, **SVG included**, a file that is gone, or no `files` at all is a chip with the path;
+- **a picture made with reference pictures** (`generate_image` with `images`: the person's photo,
+  "like this") with a line under it that names them - "Reference: me.jpg" - or, when the image
+  model takes none and made the picture from the text alone, "Not used - this image model takes
+  no reference pictures: me.jpg". `media.references` is `{ used, count, paths }` (paths, never
+  bytes; the full paths are the line's tooltip);
 - **a transcript** as a folded "Transcript of memo.mp3" block, marked as what was said in the
   user's file: it is content, shown as plain text, never as markup.
 
@@ -502,8 +595,8 @@ parts on their own; `mediaFamilyOf(mediaType)` says `'image'`, `'audio'` or `und
 run's, the turn's and the conversation's usage, and `<UsageBadge>` shows "· 2 media calls · 1
 decision call" when there were some (`showCalls={false}` hides them).
 
-Labels: `mediaImage`, `mediaAudio`, `mediaFile`, `transcriptOf`, `transcriptNote`, `usageMedia`,
-`usageDecisions`.
+Labels: `mediaImage`, `mediaAudio`, `mediaFile`, `mediaReferences`, `mediaReferencesUnused`,
+`transcriptOf`, `transcriptNote`, `usageMedia`, `usageDecisions`.
 
 ## Files written in a turn: chips, previews, the HTML frame
 
@@ -1177,7 +1270,10 @@ use the real file system). The composer saves attachments into it under
 download, delete, upload), and `createFileTools(files)` gives the agent
 `fs_list`, `fs_read` (read-only), `fs_write` and `fs_delete` over the same
 files — so "summarise the PDF I attached and save the summary next to it"
-works.
+works. The goal names where each saved picture or file is ("Also attached: - picture "me.jpg"
+(also saved as /attachments/me.jpg)"), so a tool can take the file itself by its path - the core's
+`generate_image` sends it to an image model that takes reference pictures ("a picture of me
+riding a dinosaur").
 
 `<FilesPanel>` (usable on its own) props: `allowUpload` / `allowDelete` (both default true),
 `uploadDir` (where uploads go, default `/uploads`), `onOpen(file)` (a row was clicked, in addition to
@@ -1435,13 +1531,16 @@ tokens inside an element with class `awr-theme`.
 | | |
 | --- | --- |
 | `useAgent` | the agent, its UI state, `run(goal, { images, files, attachments, label })`, `send` / `stopSubagent` (steer a running agent), `forgetSkill` (the notebook), consent, the model's questions (`pendingQuestions`, `answerQuestion`), `compact`, `sessionId`, `loadChat` |
-| `useChatHistory` | saved chats over a `ChatHistoryStore` (follows the other tabs' saves; [several tabs](#several-tabs)) |
+| `useChatHistory` | saved chats over a `ChatHistoryStore` (follows the other tabs' saves; [several tabs](#several-tabs)); `labels: { voiceMessage }` - the title of a chat begun by attachments only (`chatTitle`, `attachmentsText`) |
 | `mergeChatRecord(view, stored, base)` | what `useChatHistory` saves when another tab saved the chat since this tab read it: the stored record, then this tab's own new messages - those not in `base.known`, by identity (pure; `base: ChatBase` = `{ known: Set<ChatMessage>, updatedAt }`) |
 | `saveChat(store, view, base)` | the save `useChatHistory` does: `mergeChatRecord` inside one readwrite transaction (`ChatHistoryStore.putMerged(id, merge)`) |
 | `unchangedSince(messages, base)` | the transcript is the very messages read or written - nothing to save |
 | `lessonsOf` | the agent's own skills (`agent.listLearnedSkills()`) as `LessonView[]` - what the hook seeds the notebook with |
 | `useVirtualFiles` | a live listing of a `VirtualFileSystem` + upload / remove / read (re-read on another tab's `files` notice too) |
-| `useSpeechToText` | Web Speech API: `{ supported, listening, interim, start, stop, toggle }` |
+| `useSpeechToText` | Web Speech API, or `createRecognizer`: `{ supported, listening, finishing, interim, error, errorMessage, start, stop, toggle }` |
+| `createRecordingRecognizer` | a recognizer that records and hands the audio to your `transcribe` ([voice](#voice-dictation-voice-messages-read-aloud)) |
+| `useAudioRecorder` / `startRecording` | record from the microphone: `{ supported, state, elapsedMs, error, limited, start, stop, cancel, clear }`; every track stopped when it ends |
+| `useReadAloud` / `createBrowserSpeaker` / `createAudioSpeaker` / `useSpeechVoices` | read answers aloud: one at a time, the device's voices or an engine that makes audio; `speakableText`, `splitForSpeech`, `voiceFor`, `voicesOf` |
 | `useFollowScroll(ref, turn?, live?)` | what `<AgentChat>` does with its transcript's scroll position: `ref` is the scrolling element, whose children are the transcript's parts in normal flow; it stays at the end while content arrives, leaves the person where they read once they moved up, and goes to the end when `turn` changes (pass a value that changes when the person sends a message). `live` (default `true`): whether content is arriving - while it is not, a part that grows by itself without a render (an app's frame, a `<details>` opened) unfolds where it is instead of being followed. It turns the browser's own scroll anchoring off for that element (`overflow-anchor: none`) and keeps the place itself, the same in every engine. `followsAfterScroll(following, before, now)` / `followsAfterResize(…)` are its rule as pure functions over `ScrollMeasure`s (`{ scrollTop, scrollHeight, clientHeight }`), with `FOLLOW_LEAVE_PX` / `FOLLOW_REJOIN_PX` |
 | `useMcp` / `useMcpServers` | one or several MCP servers, merged tools — import from `@dudko.dev/agent-web-react/mcp`. With `apps: true` they declare MCP Apps and return `apps` for `<AgentChat mcpApps>`. `instructions` (on `useMcp`, and on each of `useMcpServers().servers`) is what the server told the agent in its handshake - third-party text that goes into the agent's prompt: show it to the user as the server's words. `protocol` (`useMcp`) / `servers[i].protocol` and `protocols` (`useMcpServers`) are the negotiated MCP revisions; a server is connected with `protocol: 'legacy' \| 'auto' \| 'modern'` (`connect` / `add`) and, experimentally, `skills: true` or `{ consent, dynamic }` (its MCP skills join the agent's catalog as `<server>/<skill>`, so the run's skills - `message.skills` - name the server; `servers[i].skills`; a skill is let into the agent's context only once a person allowed it, see [consent](#tool-consent)) and `apps: false` (that server's apps off, the hook's `apps` the default; `servers[i].apps`). `pendingElicitations` / `answerElicitation` are the servers' [questions to the user](#questions-from-mcp-servers-elicitation). Options: `clientName`, `clientMetadataUrl` (a client ID metadata document, CIMD, used as the OAuth `client_id` where the authorization server supports it; per server through `oauth.clientMetadataUrl`; `oauth.registration: 'auto' \| 'cimd' \| 'dcr'` per server - whichever the server supports, the document only, or dynamic registration only - and `oauthRegistration` / `servers[i].oauthRegistration` say which way was taken), `onLog`, `elicitation` (`true` or the core's settings; off by default), `apps` (off by default) — see the README |
 | `createQuestionQueue`, `askUserWith`, `questionTimeoutOf`, `questionChoiceOf`, `questionOtherOf`, `withoutOwnWords`, `askUserOutputKept` | the model's questions: the queue behind `useAgent`'s `answerQuestion` (`handler` as `askUser.onQuestion`; a question whose `signal` aborts leaves it; `answer`, `cancel`, `dispose`, `pending`), the hook's rule for `askUser`, the time limit, the card's answers and what of a question's result a view keeps ([above](#questions-from-the-agent-ask_user)) |
@@ -1483,10 +1582,19 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
   `commandsTitle`, `send`, `stop`, `dismiss`, `remove` *(fn: name)*, `dictate`, `dictateTitle`,
   `stopDictation`, `microphone`, `model`, `thinking`, `toolConsent`, `modes` *(map by approval mode:
   `{ label, hint }`)*, `timerRunning`, `timerLast`, `agents` *(fn: n)*, `agentsTitle`, `notices` *(map
-  of notice texts)*, `attachmentsOnly`, `seeAttachments`, `tooLarge` *(fn: name, mb)*, `tooManyPixels`
+  of notice texts)*, `attachmentsOnly` (no longer shown: a message of attachments only is its
+  attachments), `seeAttachments`, `tooLarge` *(fn: name, mb)*, `tooManyPixels`
   *(fn: name, megapixels)*, `binaryText` *(fn: name)*, `downscaledFrom` *(fn: size - the original's,
   as `bytes` writes it)*, `convertedFrom` *(fn: name)*, `tooManyImages` *(fn: names, max)*,
   `messageTooLarge` *(fn: names, mb)*, `commandGroups` *(map)*, `commandDescriptions` *(map)*, `thinkingLevels` *(map)*.
+- **Voice** ([below](#voice-dictation-voice-messages-read-aloud)): `transcribing`, `micDenied`,
+  `micMissing`, `micBusy`, `micUnsupported`, `dictationFailed`, `recordVoiceMessage` (the button),
+  `voiceMessage` (a recording in words: the title of a chat it starts until its transcript is
+  there, the name of a message that is only a recording), `recording` *(fn: elapsed)*,
+  `recordingDone`, `recordingCancel`, `recordingLimit`, `audioAttachment` *(fn: name)*,
+  `audioDuration` *(fn: clock - a recording's length beside its player, `formatClock`)*,
+  `readAloud`, `readAloudPause`, `readAloudResume`, `readAloudStop`, `readAloudLoading`,
+  `readAloudCode` (said in place of a code block; `''` skips it silently), `readAloudFailed`.
 - **Steering:** `placeholderBusy`, `steer`, `noAttachmentsWhileBusy`, `queuedWaiting`, `noteAt` *(map by
   `round` / `step` / `final`)*, `undelivered` *(fn: n)*, `sendUndelivered`, `discardUndelivered`,
   `stopSubagent`, `subagentStopped`.
@@ -1500,7 +1608,8 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
   `approvalLeadHelper` *(fn: role?, depth)*.
 - **Image viewer:** `imageOpen` *(fn: name)*, `imagePrevious`, `imageNext`, `imageZoom`, `imageCount` *(fn: index, total)* (it also uses `close`, `download`, `fileDownload`).
 - **Media, decisions, search:** `mediaImage` *(fn: path)*, `mediaAudio` *(fn: path)*, `mediaFile`
-  *(fn: path)*, `transcriptOf` *(fn: name)*, `transcriptNote`, `usageMedia` *(fn: calls, made - `calls` counts failed ones too; "pictures made" is `made.imagesGenerated`; `''` hides it)*,
+  *(fn: path)*, `mediaReferences` *(fn: names)*, `mediaReferencesUnused` *(fn: names)*,
+  `transcriptOf` *(fn: name)*, `transcriptNote`, `usageMedia` *(fn: calls, made - `calls` counts failed ones too; "pictures made" is `made.imagesGenerated`; `''` hides it)*,
   `usageDecisions` *(fn: n)*, `decisionAccepted` *(fn: choice, confidence)*, `decisionFellBack`
   *(fn: reason, detail)*, `decisionReasons` *(map by `low-confidence` / `invalid-choice` /
   `invalid-confidence` / `error` / `timeout` / `needs-model`)*, `searchQuery`, `searchNoResults`,

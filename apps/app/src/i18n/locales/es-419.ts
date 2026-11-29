@@ -7,6 +7,8 @@ import es from './es.ts'
  */
 const es419: Catalog = {
   ...es,
+  'awr.mediaReferencesUnused':
+    'No se usó: este modelo de imágenes no acepta imágenes de referencia: {names}',
   'onb.more': 'Podrás conectar más proveedores después, en la configuración.',
   'key.required': 'Completa este campo.',
   'err.unauthorized': 'El proveedor no aceptó la clave (401). Verifica que la copiaste completa.',

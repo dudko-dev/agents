@@ -143,6 +143,10 @@ const tr: Catalog = {
   'img.picturesDraw': 'Her zaman çiz',
   'img.picturesNote':
     '“Bana sor”: asistan her sohbette bir kez, görsel mi oluşturacağını (bu anahtarın görsel kotasını kullanır) yoksa SVG olarak mı çizeceğini sorar.',
+  'img.references':
+    'Sizin ya da gösterdiğiniz bir şeyin görseli için (eklenmiş bir fotoğraf, dosyalarınızdaki bir görsel) asistan, sonuç ona benzesin diye bu görseli açıklamayla birlikte {provider} hizmetine gönderir.',
+  'img.noReferences':
+    'Bu görsel modeli yalnızca sözcüklerle çalışır: eklenmiş bir fotoğrafı kullanamaz, bu yüzden sizin görseliniz size benzemez.',
   'img.refused': 'Resim oluşturulmadı. {reason}',
   'search.title': 'Web araması',
   'search.lead':
@@ -172,6 +176,49 @@ const tr: Catalog = {
     'Bu model bu anahtar için kullanılamıyor ({status}): arama için başka bir model seçin.',
   'search.disabled': 'Web araması bu hesap için kapalı; yöneticisi açabilir.',
   'search.action': 'Web araması ayarları',
+  'voice.title': 'Ses',
+  'voice.lead': 'Yazmak yerine konuşun ve yanıtları dinleyin.',
+  'voice.stt': 'Konuşmadan metne',
+  'voice.sttNone':
+    'Sağlayıcılarınızdan hiçbiri burada konuşmayı metne çevirmiyor (Google ve OpenAI çeviriyor).',
+  'voice.sttModel': 'Konuşmadan metne modeli',
+  'voice.sttSends':
+    'Kayıt, yalnızca mikrofonu kullandığınızda anahtarınızla {provider} sağlayıcısına gider. Sesli mesaj olarak göndermediğiniz sürece bu cihazda saklanmaz.',
+  'voice.sttCostOpenai':
+    'OpenAI ses dakikası başına ücret alır: yaklaşık $0.003 (gpt-4o-mini-transcribe) ile $0.006 (gpt-4o-transcribe, whisper-1).',
+  'voice.sttCostGoogle':
+    'Google sesi modelin girdi tokenleri olarak ücretlendirir (saniyede yaklaşık 25); ücretsiz anahtarın günlük sınırı vardır.',
+  'voice.dictation': 'Dikte: mesaj kutusundaki mikrofon',
+  'voice.engine': 'Tanıyan',
+  'voice.engineProvider': '{provider}, anahtarınızla',
+  'voice.engineBrowser': 'Tarayıcının kendi konuşma hizmeti',
+  'voice.engineBrowserNote':
+    'Tarayıcının hizmetiyle sesiniz tarayıcıyı yapana gider – Chrome’da Google, Safari’de Apple – bağladığınız bir sağlayıcıya değil.',
+  'voice.messages': 'Sesli mesajlar',
+  'voice.messagesNote':
+    '{provider}, asistan okumadan önce sesli mesajı metne çevirir; kayıt dosyalarınızla birlikte saklanır.',
+  'voice.readTitle': 'Sesli okuma',
+  'voice.read': 'Her yanıtta bir Dinle düğmesi',
+  'voice.readBy': 'Okuyan',
+  'voice.readDevice': 'Bu cihazın sesleri (ücretsiz)',
+  'voice.readDeviceNote':
+    'Tarayıcının seslerinin çoğu bu cihazdadır ve çevrimdışı çalışır; çevrimiçi bir ses (işaretli) metni tarayıcıyı yapana gönderir.',
+  'voice.online': 'çevrimiçi',
+  'voice.readProvider': '{provider} sesi',
+  'voice.readSends':
+    'Dinle’ye her bastığınızda yanıtın metni anahtarınızla {provider} sağlayıcısına gider.',
+  'voice.ttsModel': 'Metinden konuşmaya modeli',
+  'voice.ttsCostOpenai':
+    'OpenAI okunan metin için ücret alır: dakikada yaklaşık $0.015 (gpt-4o-mini-tts), milyon karakter başına $15 (tts-1).',
+  'voice.ttsCostGoogle':
+    'Google konuşmayı modelin çıktı tokenleri olarak ücretlendirir; ücretsiz anahtarın günlük sınırı vardır.',
+  'voice.voice': 'Ses',
+  'voice.voiceDefault': 'tarayıcının varsayılanı',
+  'voice.noDeviceVoice': 'Bu tarayıcının bu dil için sesi yok: yanıtlar varsayılan sesiyle okunur.',
+  'voice.cannotRead':
+    'Bu tarayıcı sesli okuyamıyor. Bir sağlayıcının sesini ya da başka bir tarayıcı seçin.',
+  'voice.failed': 'Konuşmadan metne çalışmadı: {reason}',
+  'voice.readFailed': 'Sesli okuma çalışmadı: {reason}',
   'set.title': 'Ayarlar',
   'set.back': 'Sohbete dön',
   'set.closeConfirm': 'Kaydetmeden kapatılsın mı? Forma yazdıklarınız kaybolacak.',
@@ -556,6 +603,9 @@ const tr: Catalog = {
   'awr.noAttachmentsWhileBusy':
     'Asistan çalışırken dosya eklenemez. Dosyaları bir sonraki mesajınızla gönderin.',
   'awr.mediaImage': 'Asistanın oluşturduğu resim: {path}',
+  'awr.mediaReferences': 'Referans: {names}',
+  'awr.mediaReferencesUnused':
+    'Kullanılmadı: bu görsel modeli referans görsel kabul etmez: {names}',
   'awr.imageOpen': '{name} görselini aç',
   'awr.imagePrevious': 'Önceki görsel',
   'awr.imageNext': 'Sonraki görsel',
@@ -588,6 +638,34 @@ const tr: Catalog = {
   'awr.htmlTaller': 'Önizlemeyi yükselt',
   'awr.htmlShorter': 'Önizlemeyi alçalt',
   'awr.usageMedia': 'Oluşturulan resimler: {count}',
+  'awr.dictate': 'Dikte et',
+  'awr.dictateTitle': 'Dikte: konuşun, sonra göndermeden önce sözcükleri düzenleyin',
+  'awr.stopDictation': 'Dikteyi durdur',
+  'awr.listening': 'Dinleniyor… bitirmek için mikrofona yeniden dokunun',
+  'awr.transcribing': 'Metne çevriliyor…',
+  'awr.micDenied':
+    'Mikrofon bu site için engellendi. Tarayıcının site ayarlarından (adresin yanındaki simge) izin verin, sonra yeniden deneyin.',
+  'awr.micMissing': 'Bu cihazda mikrofon bulunamadı.',
+  'awr.micBusy': 'Mikrofon başka bir uygulama tarafından kullanılıyor.',
+  'awr.micUnsupported': 'Bu tarayıcı bu sayfada ses kaydedemiyor.',
+  'awr.dictationFailed': 'Dikte çalışmadı.',
+  'awr.recordVoiceMessage': 'Sesli mesaj kaydet',
+  'awr.voiceMessage': 'Sesli mesaj',
+  'awr.recording': 'Kaydediliyor {elapsed}',
+  'awr.recordingDone': 'Kaydı ekle',
+  'awr.recordingCancel': 'Kaydı at',
+  'awr.recordingLimit': 'Kayıt en uzun süresine ulaştı ve durduruldu; eklendi.',
+  'awr.audioAttachment': 'Sesli mesaj {name}',
+  'awr.transcriptOf': '{name} dökümü',
+  'awr.transcriptNote':
+    'Kaydınızda söylenenler, konuşmadan metne modelinin duyduğu gibi. Hatalı duyulmuş olabilir.',
+  'awr.readAloud': 'Dinle',
+  'awr.readAloudPause': 'Duraklat',
+  'awr.readAloudResume': 'Sürdür',
+  'awr.readAloudStop': 'Okumayı durdur',
+  'awr.readAloudLoading': 'Ses hazırlanıyor…',
+  'awr.readAloudCode': 'Burada bir kod bloğu var; okunmuyor.',
+  'awr.readAloudFailed': 'Sesli okunamadı.',
 }
 
 export default tr
