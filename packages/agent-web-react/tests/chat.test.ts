@@ -612,6 +612,43 @@ test('MessageList: the turn says what the agent learned and what it fetched - an
   assert.doesNotMatch(hidden, /learned:|web request|awr-fetch/)
 })
 
+test('MessageList: a run stopped before it wrote anything shows the answerStopped label - relabelled, never the reducer’s text', () => {
+  const stopped = (over: Partial<ChatMessage> = {}): ChatMessage => ({
+    id: 'msg-1',
+    role: 'assistant',
+    content: '',
+    pending: false,
+    stopped: true,
+    ...over,
+  })
+  const bubble = (out: string) => /<div class="awr-msg__bubble">([\s\S]*?)<\/div>/.exec(out)?.[1]
+  const out = html(createElement(MessageList, { messages: [stopped()] }))
+  assert.equal(bubble(out), '<span class="awr-msg__stopped">Stopped.</span>')
+  const relabelled = html(
+    createElement(MessageList, {
+      messages: [stopped()],
+      labels: { answerStopped: 'Остановлено.' },
+    }),
+  )
+  assert.match(bubble(relabelled) ?? '', />Остановлено\.</)
+  // What it had written stays the answer; the label is only for an empty one.
+  const partial = html(createElement(MessageList, { messages: [stopped({ content: 'Half' })] }))
+  assert.equal(bubble(partial), 'Half')
+  // Not stopped: an empty answer shows nothing of the kind.
+  assert.doesNotMatch(
+    html(createElement(MessageList, { messages: [stopped({ stopped: undefined })] })),
+    /awr-msg__stopped|Stopped\./,
+  )
+  // A chat saved before the marker: its text is the content, shown as any answer is.
+  const legacy = html(
+    createElement(MessageList, {
+      messages: [stopped({ content: 'Stopped.', stopped: undefined })],
+      labels: { answerStopped: 'Остановлено.' },
+    }),
+  )
+  assert.equal(bubble(legacy), 'Stopped.')
+})
+
 // ── the subagent tree, media, decisions, web search ─────────────────────────
 
 const doneStep = (over: Partial<StepView> = {}): StepView => ({

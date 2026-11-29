@@ -172,6 +172,11 @@ test('a second run of the same conversation waits for the first, then goes with 
   await c.waitForTimeout(500)
   expect(callsC.filter((x) => x.user.includes('second question'))).toHaveLength(0)
   await expect(c.locator('.awr-queued__item').first()).toContainText('second question')
+  // ...waiting for the other tab, not for "the agent's next step": the run has not started.
+  await expect(c.locator('.awr-queued__item').first()).toContainText(
+    'waiting for the other tab to finish',
+  )
+  await expect(c.locator('.awr-queued__item').first()).not.toContainText('next step')
 
   release.open()
   await expect(answers(a).last()).toHaveText('Slow job done.')
@@ -188,6 +193,55 @@ test('a second run of the same conversation waits for the first, then goes with 
   await expect(answers(c)).toHaveText(['Hi.', 'Slow job done.', 'Second answer.'])
   await a.reload()
   await expect(a.locator('.awr-msg--user .awr-msg__bubble')).toHaveText(turns)
+})
+
+test('another tab deletes the databases this one has open: it is not held up, and this tab goes on saving into new ones', async ({
+  context,
+}) => {
+  const script = (c: GeminiCall): GeminiReply => {
+    if (c.user.includes('after the deletion')) {
+      return c.stage === 'planner' ? plan('Answer') : { text: 'Still here.' }
+    }
+    return c.stage === 'planner' ? plan('Say hi') : { text: 'Hi.' }
+  }
+  // A holds both: the core's database (the key, the agent's memory) and the saved chats.
+  const { a } = await firstChat(context, script)
+  // B, another tab of the origin, deletes them - the "delete everything" of a site.
+  const b = await context.newPage()
+  await mockGemini(b, script)
+  await b.goto('/')
+  await expect(answers(b).last()).toHaveText('Hi.')
+  const outcomes = await b.evaluate(
+    (names) =>
+      Promise.all(
+        names.map(
+          (name) =>
+            new Promise<string>((resolve) => {
+              const r = indexedDB.deleteDatabase(name)
+              r.onsuccess = () => resolve('deleted')
+              // Held up by a connection left open - in A, or in B itself.
+              r.onblocked = () => resolve('blocked')
+              r.onerror = () => resolve(`error: ${r.error?.name}`)
+            }),
+        ),
+      ),
+    ['agent-web', 'agent-web-demo-chats-notes'],
+  )
+  expect(outcomes).toEqual(['deleted', 'deleted'])
+  const left = async (page: Page) =>
+    page.evaluate(async () => (await indexedDB.databases()).map((d) => d.name).sort())
+
+  // A goes on: its next turn is answered, and saved - into a new chats database.
+  await send(a, 'after the deletion')
+  await expect(answers(a).last()).toHaveText('Still here.')
+  await expect.poll(() => left(a)).toContain('agent-web-demo-chats-notes')
+  // What A saved is what it had in view: a tab that goes on after another deleted everything
+  // writes into the new database (docs/chat.md, "Several tabs").
+  await a.reload()
+  await expect(a.locator('.awr-msg--user .awr-msg__bubble')).toHaveText([
+    'hello there',
+    'after the deletion',
+  ])
 })
 
 test('a tab closed mid-run: the other tab notices (the browser frees the lock) and says so', async ({

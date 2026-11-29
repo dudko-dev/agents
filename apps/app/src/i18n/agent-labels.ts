@@ -25,6 +25,7 @@ export const agentLabelsOf = (t: Translate, locale: string): AgentLabelsOverride
   steps: (count) => t('awr.steps', { count }),
   toolCalls: (count) => t('awr.toolCalls', { count }),
   answerThoughts: t('awr.answerThoughts'),
+  answerStopped: t('awr.answerStopped'),
   stepThoughts: t('awr.stepThoughts'),
   usageTitle: t('awr.usageTitle'),
   planned: t('awr.planned'),
@@ -100,6 +101,8 @@ export const agentLabelsOf = (t: Translate, locale: string): AgentLabelsOverride
   },
   questionDismiss: t('awr.dismiss'),
   queuedWaiting: t('awr.queuedWaiting'),
+  queuedForSession: (heldBy) =>
+    heldBy === 'this-tab' ? t('awr.queuedForSessionRun') : t('awr.queuedForSessionTab'),
   noteAt: { round: t('awr.noteRound'), step: t('awr.noteStep'), final: t('awr.noteFinal') },
   undelivered: (count) => t('awr.undelivered', { count }),
   sendUndelivered: t('awr.sendUndelivered'),

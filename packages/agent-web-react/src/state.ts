@@ -1392,7 +1392,7 @@ const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): 
           ? {
               queued: [
                 ...state.queued.filter((q) => q.id !== WAITING_ID),
-                { id: WAITING_ID, text: ctx.goal },
+                { id: WAITING_ID, text: ctx.goal, session: event.heldBy },
               ],
             }
           : {}),
@@ -1436,11 +1436,11 @@ const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): 
               ),
             }
           : {}),
-        messages: finalizeAssistant(
-          state.messages,
-          state.finalText || 'Stopped.',
-          runDuration(state, ctx.at),
-        ),
+        // What it had written, or nothing - the chat says "stopped" through its labels.
+        messages: finalizeAssistant(state.messages, state.finalText, {
+          ...runDuration(state, ctx.at),
+          stopped: true,
+        }),
       }
 
     case 'error':

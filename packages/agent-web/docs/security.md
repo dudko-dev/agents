@@ -17,6 +17,15 @@ browser.
   in IndexedDB. Nothing is ever written in plaintext.
 - All of this lives under one IndexedDB database owned by `storage/db.ts`
   (`keys`, `secrets`, `sessions` stores).
+- **A database deleted by another tab** (its "delete everything") takes the key with it: the
+  connection here closes so the deletion is not held up, and the next use opens a new, empty
+  database with a NEW key. A secret is always written under the key of the database it lands in
+  (the key is cached per connection; a secret encrypted while the deletion happened is refused,
+  never stored under a key the new database does not hold) - otherwise it would be ciphertext no
+  key on the device can open. A page of the origin could always delete the database: closing on
+  `versionchange` gives it nothing new.
+- **`@dudko.dev/agent-web/secrets`** exports the same vault and stores without the agent (a page
+  that only stores keys loads less code); nothing about the protection changes.
 
 API surface:
 

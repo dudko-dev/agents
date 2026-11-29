@@ -22,12 +22,16 @@ const OPTIONAL_PEERS = [
 //              @modelcontextprotocol/client never enters the core bundle.
 //   ./webmcp → the optional bridge to the browser's WebMCP API (a page's tools
 //              published from / consumed as an agent ToolSet); no extra dependency.
+//   ./secrets → the vault and the credential stores without the agent (only `idb`): an entry of
+//              its own also puts secrets/store.ts in a chunk, so even the main entry's
+//              VaultCredentialStore no longer drags the whole of index.js into a host's bundle.
 // All model providers, WebLLM, and the MCP SDK are external optional peers —
 // consumers install only what they use; we import them dynamically at runtime.
 const ENTRIES = {
   index: 'src/index.ts',
   mcp: 'src/mcp/index.ts',
   webmcp: 'src/webmcp/index.ts',
+  secrets: 'src/secrets/index.ts',
   // The Web Worker side of `config.sandbox` (run_js): the only entry that imports the
   // optional peer quickjs-emscripten by name, so a host bundles the engine into its worker.
   'sandbox-worker': 'src/sandbox/worker.ts',

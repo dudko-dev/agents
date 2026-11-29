@@ -48,6 +48,7 @@ export const ES_LABELS: AgentLabels = {
   fetches: (n) => count(n, 'solicitud web', 'solicitudes web'),
   fetchRefused: (reason) => `rechazada: ${reason}`,
   answerThoughts: 'Razonamiento sobre la respuesta',
+  answerStopped: 'Detenido.',
   stepThoughts: 'Razonamiento',
   usageTitle: 'Tokens gastados en esta respuesta, por tipo',
   attachments: 'Adjuntos',
@@ -175,6 +176,10 @@ export const ES_LABELS: AgentLabels = {
   noAttachmentsWhileBusy:
     'No se pueden añadir archivos mientras el agente trabaja: envíelos con el siguiente mensaje.',
   queuedWaiting: 'esperando el siguiente paso del agente',
+  queuedForSession: (heldBy) =>
+    heldBy === 'this-tab'
+      ? 'esperando a que termine la otra ejecución'
+      : 'esperando a que termine la otra pestaña',
   noteAt: {
     round: 'su mensaje, entre llamadas a herramientas',
     step: 'su mensaje, después de este paso',
@@ -509,6 +514,7 @@ export const DE_LABELS: AgentLabels = {
   fetches: (n) => count(n, 'Webanfrage', 'Webanfragen'),
   fetchRefused: (reason) => `abgelehnt: ${reason}`,
   answerThoughts: 'Überlegungen zur Antwort',
+  answerStopped: 'Angehalten.',
   stepThoughts: 'Überlegungen',
   usageTitle: 'Tokenverbrauch dieser Antwort, nach Art',
   attachments: 'Anhänge',
@@ -627,6 +633,10 @@ export const DE_LABELS: AgentLabels = {
   noAttachmentsWhileBusy:
     'Während der Agent arbeitet, können keine Dateien hinzugefügt werden – senden Sie sie mit Ihrer nächsten Nachricht.',
   queuedWaiting: 'wartet auf den nächsten Schritt des Agenten',
+  queuedForSession: (heldBy) =>
+    heldBy === 'this-tab'
+      ? 'wartet, bis der andere Lauf fertig ist'
+      : 'wartet, bis der andere Tab fertig ist',
   noteAt: {
     round: 'Ihre Nachricht, zwischen Tool-Aufrufen',
     step: 'Ihre Nachricht, nach diesem Schritt',

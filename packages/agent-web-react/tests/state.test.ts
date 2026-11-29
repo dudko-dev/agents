@@ -128,12 +128,44 @@ test('greeting path: an immediate final finalizes the assistant turn', () => {
   assert.equal(s.messages.at(-1)?.pending, false)
 })
 
-test('stop finalizes the pending turn without an error', () => {
+test('stop finalizes the pending turn without an error - marked stopped, with no UI text in the state', () => {
   let s = event(createInitialAgentState(), { type: 'run.start', goal: 'do a thing' })
   s = event(s, { type: 'stopped' })
   assert.equal(s.stopped, true)
-  assert.equal(s.messages.at(-1)?.pending, false)
-  assert.equal(s.messages.at(-1)?.content, 'Stopped.')
+  const answer = s.messages.at(-1)
+  assert.equal(answer?.pending, false)
+  assert.equal(answer?.error, undefined)
+  // Nothing was written: the content is empty, and the marker says why (the chat shows the
+  // `answerStopped` label for it). The reducer holds no English.
+  assert.equal(answer?.content, '')
+  assert.equal(answer?.stopped, true)
+  assert.doesNotMatch(JSON.stringify(s), /Stopped\./)
+})
+
+test('stop after part of the answer arrived keeps that part, marked stopped', () => {
+  let s = event(createInitialAgentState(), { type: 'run.start', goal: 'do a thing' })
+  s = event(s, { type: 'final.text-delta', delta: 'Half an ans' })
+  s = event(s, { type: 'stopped' })
+  assert.deepEqual(
+    [s.messages.at(-1)?.content, s.messages.at(-1)?.stopped, s.messages.at(-1)?.pending],
+    ['Half an ans', true, false],
+  )
+  // A run that was not stopped carries no marker.
+  let done = event(createInitialAgentState(), { type: 'run.start', goal: 'x' })
+  done = event(done, { type: 'final', text: 'Done.' })
+  assert.equal('stopped' in done.messages.at(-1)!, false)
+})
+
+test('a chat saved before the marker existed loads as it was: its "Stopped." is its content', () => {
+  const s = agentStateReducer(createInitialAgentState(), {
+    type: 'load',
+    messages: [
+      { id: 'msg-0', role: 'user', content: 'do a thing', pending: false },
+      { id: 'msg-1', role: 'assistant', content: 'Stopped.', pending: false },
+    ],
+  } as AgentAction)
+  assert.equal(s.messages[1].content, 'Stopped.')
+  assert.equal(s.messages[1].stopped, undefined)
 })
 
 test('a top-level run error finalizes the turn; a step error does not', () => {

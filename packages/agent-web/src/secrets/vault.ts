@@ -1,5 +1,5 @@
 import { openAgentWebDB, SECRETS_STORE } from '../storage/db.js'
-import { decryptJSON, encryptJSON, getOrCreateVaultKey, type EncryptedBlob } from './crypto.js'
+import { decryptJSON, encryptJSON, vaultKeyOf, type EncryptedBlob } from './crypto.js'
 
 export interface VaultOptions {
   /** Database name, forwarded to the shared IDB owner (default 'agent-web'). */
@@ -31,14 +31,14 @@ export class IndexedDBVault {
     this.dbName = opts.dbName
   }
 
-  private key(): Promise<CryptoKey> {
-    return getOrCreateVaultKey(this.dbName)
-  }
-
   /** Encrypt and store a secret string under `id`. */
   async setSecret(id: string, value: string): Promise<void> {
-    const blob = await encryptJSON(await this.key(), value)
+    // ONE connection for the key and the write: the secret is written under the key of the very
+    // database it lands in. A database deleted by another tab while this encrypts closes this
+    // connection, and the write then fails (the browser's InvalidStateError) - never a secret in
+    // the new database under a key it does not hold. The next call opens the new one.
     const db = await openAgentWebDB({ dbName: this.dbName })
+    const blob = await encryptJSON(await vaultKeyOf(db), value)
     await db.put(SECRETS_STORE, blob, id)
   }
 
@@ -47,7 +47,7 @@ export class IndexedDBVault {
     const db = await openAgentWebDB({ dbName: this.dbName })
     const blob = (await db.get(SECRETS_STORE, id)) as EncryptedBlob | undefined
     if (!blob) return undefined
-    return decryptJSON<string>(await this.key(), blob)
+    return decryptJSON<string>(await vaultKeyOf(db), blob)
   }
 
   async deleteSecret(id: string): Promise<void> {

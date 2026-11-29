@@ -60,8 +60,9 @@ export const mcpHeadersRef = (serverId: string): string => `app:mcp:${serverId}:
 
 /**
  * What another tab of the app can change under this one, and what this tab does about it:
- * - `credentials` - a provider's key stored or removed (the core's `credentials` notice of the
- *   vault, `STORAGE.core`): the connected providers are listed again, nothing decrypted for that;
+ * - `credentials` - a provider's key stored or removed (the core's `credentials` notice of its
+ *   `VaultCredentialStore`, `STORAGE.core`): the connected providers are listed again, nothing
+ *   decrypted for that;
  * - `oauth` - an MCP server's sign-in (the core's `oauth` notice, `STORAGE.core`);
  * - `models` - a listing or a model choice (the app's own `host` notice, `STORAGE.models`);
  * - `files` - the workspace (the core's `files` notice, `STORAGE.files`);
@@ -161,17 +162,15 @@ export const onOtherTabChange = (scope: SharedScope, listener: () => void): (() 
 /**
  * Tell the other tabs that a store of the app changed, after the write committed - names only,
  * never a key or a value:
- * - `credentials`: a provider's key stored or removed in the vault (`state/vault.ts` writes it
- *   through the core's `IndexedDBVault`, so the app posts the core's own `credentials` notice for
- *   it - which carries no name at all);
  * - `models`: a listing or a choice written (the app's `host` notice: which store);
  * - `wiped` / `restored`: "Delete everything" or a restore has done its writes (`host`, the device).
+ * A provider's key stored or removed is told by the core's own `VaultCredentialStore`
+ * (`state/vault.ts`): its `credentials` notice, which carries no name at all.
  */
 export const tellOtherTabs = (
-  what: 'credentials' | 'models' | 'wiped' | 'restored',
+  what: 'models' | 'wiped' | 'restored',
   op: 'put' | 'delete' = 'put',
 ): void => {
-  if (what === 'credentials') return postStorageChange(STORAGE.core, { kind: 'credentials', op })
   const notice = what === 'models' ? HOST_NOTICES.models : HOST_NOTICES.device
   postStorageChange(notice.dbName, {
     kind: 'host',

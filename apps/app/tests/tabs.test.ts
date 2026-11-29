@@ -176,13 +176,11 @@ describe('notices from another tab: which, never what', () => {
   test("what this tab tells the others names a store of the app's own - no key, no value", async () => {
     const onModels = spy(STORAGE.models)
     const onCore = spy(STORAGE.core)
-    tellOtherTabs('credentials')
-    tellOtherTabs('credentials', 'delete')
     tellOtherTabs('models')
     tellOtherTabs('models', 'delete')
     tellOtherTabs('wiped')
     tellOtherTabs('restored')
-    await until(() => onModels.messages.length === 2 && onCore.messages.length === 4, 'six')
+    await until(() => onModels.messages.length === 2 && onCore.messages.length === 2, 'four')
     const fields = (m: Record<string, unknown>) => {
       const { v, t, from, ...rest } = m
       assert.equal(v, 1)
@@ -195,9 +193,6 @@ describe('notices from another tab: which, never what', () => {
       { kind: 'host', op: 'delete', ns: 'models' },
     ])
     assert.deepEqual(onCore.messages.map(fields), [
-      // A key stored or removed: the vault's notice, which names nothing at all.
-      { kind: 'credentials', op: 'put' },
-      { kind: 'credentials', op: 'delete' },
       { kind: 'host', op: 'clear', ns: 'device' },
       { kind: 'host', op: 'put', ns: 'device' },
     ])
@@ -408,5 +403,24 @@ describe('one place for every channel', () => {
           .map((re) => `${p.slice(SRC.length)}: ${re}`)
       })
     assert.deepEqual(outside, [])
+  })
+
+  test("a key's notice is the core's own: the vault's store posts it, from the core's light entry", () => {
+    const vault = readFileSync(join(SRC, 'state/vault.ts'), 'utf8')
+    // In the first script: `./secrets` is the vault without the agent (the main entry's
+    // VaultCredentialStore once put ~700 kB there).
+    assert.match(vault, /from '@dudko\.dev\/agent-web\/secrets'/)
+    assert.doesNotMatch(vault, /from '@dudko\.dev\/agent-web'/)
+    // Stored and removed through the store that tells the other tabs (no ref, never a key).
+    assert.match(vault, /credentials\.setApiKey\(/)
+    assert.match(vault, /credentials\.deleteApiKey\(/)
+    assert.doesNotMatch(vault, /vault\.(setSecret|deleteSecret)\(\s*credentialRef/)
+  })
+
+  test('a tab going away saves no chat: the history is off once frozen', () => {
+    const route = readFileSync(join(SRC, 'ui/ChatRoute.tsx'), 'utf8')
+    const calls = [...route.matchAll(/useChatHistory\(([^\n]*)/g)].map((m) => m[1])
+    assert.equal(calls.length, 1)
+    assert.match(calls[0], /enabled: !isFrozen\(\)/)
   })
 })

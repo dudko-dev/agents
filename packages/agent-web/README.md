@@ -107,7 +107,8 @@ import {
 } from '@dudko.dev/agent-web'
 import { z } from 'zod'
 
-// 1. Store the user's key once (e.g. from a settings form). Encrypted at rest.
+// 1. Store the user's key once (e.g. from a settings form). Encrypted at rest. (A settings page
+//    that only stores keys can import it from '@dudko.dev/agent-web/secrets': no agent loaded.)
 const credentials = new VaultCredentialStore()
 await credentials.setApiKey('openai', userProvidedKey)
 
@@ -1010,6 +1011,14 @@ await watch.stop()
 - **`watchSession`**: the run's events (clipped), its state (`running`, `ended: 'done' | 'stopped' |
 'gone'`), a replay for a tab that joins late, `send` and `stop`. Tool approvals never cross: they
   are answered in the tab that runs the tool.
+- **A deletion or an upgrade in another tab is never held up**: the one connection per database
+  closes on `versionchange`; the next use opens a new, empty database after a deletion (the vault
+  makes a new key there), and fails with a `VersionError` after an upgrade by a newer copy, until a
+  reload.
+- **The vault without the agent**: `@dudko.dev/agent-web/secrets` (`IndexedDBVault`,
+  `VaultCredentialStore`, `MemoryCredentialStore`, `getOrCreateVaultKey`, `encryptJSON`,
+  `decryptJSON`) loads `idb` and the vault only - for a page that stores or lists keys before (or
+  without) the agent. The same objects as the main entry's.
 
 Details: [Several tabs](docs/capabilities.md#several-tabs) ·
 [what crosses, and who can post](docs/security.md#several-tabs-what-crosses-and-who-can-post) ·

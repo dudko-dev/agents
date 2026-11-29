@@ -1,4 +1,5 @@
 import 'fake-indexeddb/auto'
+import { forceCloseDatabase } from 'fake-indexeddb'
 import assert from 'node:assert/strict'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { mock, test } from 'node:test'
@@ -215,6 +216,60 @@ test('tabs: a saved chat is announced to the other tabs after it committed - by 
     stop()
     spy.close()
   }
+})
+
+// Another tab deletes the chats' database ("delete everything") or a newer copy upgrades it: the
+// browser sends `versionchange` to every open connection and waits (`blocked`) until each is
+// closed. In fake-indexeddb, as in a browser, that other tab is a second connection of the name.
+const fromAnotherConnection = (r: IDBOpenDBRequest, store: ChatHistoryStore) =>
+  new Promise<'done' | 'blocked'>((resolve, reject) => {
+    r.onsuccess = () => {
+      ;(r.result as IDBDatabase | undefined)?.close?.()
+      resolve('done')
+    }
+    r.onblocked = () => {
+      resolve('blocked')
+      // The answer is in; the request would wait for ever (and keep the process alive): the
+      // store's connection is closed the way the browser closes one.
+      void connectionOf(store)?.then((db) => forceCloseDatabase(db))
+    }
+    r.onerror = () => reject(r.error)
+  })
+const connectionOf = (store: ChatHistoryStore) =>
+  (store as unknown as { db?: Promise<IDBDatabase> }).db
+
+test('tabs: another tab deletes the chats’ database while this store has it open - it is not held up, and the store works again on a new, empty one', async () => {
+  const db = freshDb()
+  const store = new ChatHistoryStore({ dbName: db })
+  await store.put(record('chat-1', 'before'))
+  assert.equal((await store.list()).length, 1, 'its connection is open')
+  assert.equal(await fromAnotherConnection(indexedDB.deleteDatabase(db), store), 'done')
+  assert.deepEqual(await store.list(), [], 'the chats went with the database')
+  await store.put(record('chat-2', 'after'))
+  assert.equal((await store.get('chat-2'))?.messages[0].content, 'after')
+  const merged = await store.putMerged('chat-2', (stored) => ({ ...stored!, title: 'merged' }))
+  assert.equal(merged.title, 'merged')
+})
+
+test('tabs: an upgrade by another connection (a newer copy) is not held up either; this copy then says it cannot open it', async () => {
+  const db = freshDb()
+  const store = new ChatHistoryStore({ dbName: db })
+  await store.put(record('chat-1', 'before'))
+  assert.equal(await fromAnotherConnection(indexedDB.open(db, 99), store), 'done')
+  await assert.rejects(store.list(), { name: 'VersionError' })
+  // Nothing failed is kept: once the database is one this copy knows again, it opens.
+  assert.equal(await fromAnotherConnection(indexedDB.deleteDatabase(db), store), 'done')
+  assert.deepEqual(await store.list(), [])
+})
+
+test('tabs: a chats connection the browser closed by itself is let go - the next use opens a new one', async () => {
+  const db = freshDb()
+  const store = new ChatHistoryStore({ dbName: db })
+  await store.put(record('chat-1', 'kept'))
+  const first = await connectionOf(store)!
+  forceCloseDatabase(first)
+  assert.equal((await store.get('chat-1'))?.title, 'kept')
+  assert.notEqual(await connectionOf(store), first)
 })
 
 test('tabs: a chat write that fails is not announced; a chat store in memory announces nothing', async () => {
@@ -576,6 +631,60 @@ test('tabs: a goal waiting for the session shows as queued; a stop of that wait 
   )
 })
 
+test('tabs: a goal waiting for the session is marked so, only while the wait lasts - a followed run’s queue is not', () => {
+  // This tab follows another tab's run, which has a message of its own queued.
+  let s = agentStateReducer(createInitialAgentState(), {
+    type: 'remote',
+    remote: { running: true, runId: 'r1' },
+  })
+  s = fold([...run, { type: 'message.queued', id: 'q1', text: 'theirs' }], true, s)
+  const busy = (heldBy: 'another-tab' | 'this-tab', state: AgentUiState) =>
+    agentStateReducer(state, {
+      type: 'event',
+      event: { type: 'session.busy', sessionId: 's', heldBy },
+      goal: 'my question',
+    } as AgentAction)
+  const waiting = busy('another-tab', s)
+  assert.deepEqual(
+    waiting.queued.map((q) => [q.text, q.session]),
+    [
+      ['theirs', undefined],
+      ['my question', 'another-tab'],
+    ],
+  )
+  // Waiting for a run of this same tab: marked with who holds it.
+  assert.deepEqual(
+    busy('this-tab', createInitialAgentState()).queued.map((q) => q.session),
+    ['this-tab'],
+  )
+  // The wait over - the session acquired, or the wait stopped: the marked entry goes, the
+  // followed run's stays as it was.
+  for (const over of [
+    { type: 'session.acquired', sessionId: 's', waitedMs: 3 },
+    { type: 'stopped' },
+  ] as AgentEvent[]) {
+    assert.deepEqual(
+      fold([over], false, waiting).queued.map((q) => [q.text, q.session]),
+      [['theirs', undefined]],
+      over.type,
+    )
+  }
+  // A message queued after the run got the session is the steering kind again.
+  const started = fold(
+    [
+      { type: 'session.acquired', sessionId: 's', waitedMs: 3 },
+      { ...run[0], runId: 'r2' },
+      { type: 'message.queued', id: 'q2', text: 'more' },
+    ] as AgentEvent[],
+    false,
+    busy('another-tab', createInitialAgentState()),
+  )
+  assert.deepEqual(
+    started.queued.map((q) => [q.text, q.session]),
+    [['more', undefined]],
+  )
+})
+
 test('tabs: another tab’s app is never instantiated here; its elicitation requests are marked remote', () => {
   const app: AgentEvent = {
     type: 'mcp.app',
@@ -674,6 +783,30 @@ test('tabs: the chat says the conversation runs in another tab, that it waits th
   assert.match(
     chat({ sessionBusy: { heldBy: 'this-tab' } }),
     /Waiting for the other run of this conversation to finish/,
+  )
+})
+
+test('tabs: the composer says a goal waits for the other tab (or run) to finish - not for the agent’s next step', () => {
+  const queued = (session?: 'another-tab' | 'this-tab') => [
+    { id: 'waiting-for-session', text: 'my question', ...(session ? { session } : {}) },
+  ]
+  const tab = chat({ queued: queued('another-tab'), sessionBusy: { heldBy: 'another-tab' } })
+  assert.match(tab, /class="awr-queued__state">waiting for the other tab to finish</)
+  assert.doesNotMatch(tab, /waiting for the agent’s next step/)
+  const sameTab = chat({ queued: queued('this-tab'), sessionBusy: { heldBy: 'this-tab' } })
+  assert.match(sameTab, /class="awr-queued__state">waiting for the other run to finish</)
+  // A steering message is still what it was.
+  assert.match(
+    chat({ queued: queued() }),
+    /class="awr-queued__state">waiting for the agent’s next step</,
+  )
+  // Relabelled through `labels`, like every string.
+  assert.match(
+    chat(
+      { queued: queued('another-tab'), sessionBusy: { heldBy: 'another-tab' } },
+      { labels: { queuedForSession: (who: string) => `ждёт: ${who}` } },
+    ),
+    /class="awr-queued__state">ждёт: another-tab</,
   )
 })
 

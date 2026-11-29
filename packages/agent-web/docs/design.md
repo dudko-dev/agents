@@ -295,6 +295,23 @@ primitive for its job ([capabilities](./capabilities.md#several-tabs)):
   while another tab merely watched. Busy is decided the same way - `ifAvailable` says "not now",
   `query()` says whether an EXCLUSIVE holder (a run) is why.
 
+**Why a connection closes on `versionchange`, and the next use opens a new database.** A deletion
+or an upgrade waits for every open connection of the origin to close; a tab that keeps its own
+holds the other tab up for as long as it stays open - "delete everything" hung behind a tab the
+person forgot about. So the one connection per database is closed the moment it is asked (the
+browser lets the transactions under way finish), in the core and in the React chat store alike. A
+store used after that opens the database again rather than throwing for the rest of the page: after
+a deletion that is a new, empty database - the honest state of the device, and what a reload would
+find. Two things follow and are handled here, not left to luck: the vault key is cached per
+CONNECTION, not per name (a key kept by name would encrypt new secrets under a key the new database
+does not hold - unreadable after the next reload), and a secret encrypted while the deletion
+happened is written through the connection its key came from, so it fails once instead of landing
+in the new database under the old key. What the library cannot know is whether a tab SHOULD write
+again after another one deleted everything; its in-memory state is older than the device, and
+writing it re-creates what was deleted. That is the host's call (stop the writers on its own notice,
+reload) - the alternative, refusing every write for the rest of the page, would break a tab that
+simply goes on.
+
 **Why not a SharedWorker.** A SharedWorker could own the database and run the agent for every tab,
 and is the textbook answer to "one writer". It does not fit here: Chrome on Android and older
 Safari never shipped it; a local WebGPU / WebLLM model, Chrome's built-in model and the page's own
@@ -1434,6 +1451,15 @@ short version: this is safe for the **user's own key on their own device**;
 **shared/app-owned keys must go through a proxy or the gateway**, never the
 client.
 
+**Why `./secrets` is an entry of its own.** `VaultCredentialStore` was defined in `dist/index.js`
+itself (only the main entry used it, so the bundler kept it there), and `index.js` builds the
+agent's schemas at module scope: a host that imported the class pulled the whole agent - `ai`,
+`zod`, ~700 kB - into whatever script imported it, typically the first one of an app (the vault
+and the change notices did not: `./mcp` shares them, so they sat in a chunk). An entry that names
+the secrets puts them in a chunk of their own, so both paths are cheap, and gives a host a name that
+says "no agent here". A test reads the built graph (only `idb`), and the classes are the main
+entry's own objects, so one connection cache and one key per database hold across both.
+
 ## Memory
 
 `ContextStore` persists `{role, content, ts}[]` per `sessionId`.
@@ -1445,10 +1471,12 @@ holds its lock ([Several tabs](#several-tabs-broadcastchannel-and-web-locks-not-
 
 ## Build & packaging
 
-**tsup** → `dist/` as ESM + CJS + `.d.ts`, four entries: `.` (core), `./mcp`
+**tsup** → `dist/` as ESM + CJS + `.d.ts`, six entries: `.` (core), `./mcp`
 (the MCP connector, isolated so `@modelcontextprotocol/client` never enters the core
-bundle), `./webmcp` (the WebMCP bridge) and `./sandbox-worker` (the Web Worker side of
-`sandbox`, the only entry that names `quickjs-emscripten`), plus a standalone browser bundle
+bundle), `./webmcp` (the WebMCP bridge), `./secrets` (the vault and the credential stores without
+the agent), `./sandbox-worker` (the Web Worker side of
+`sandbox`, the only entry that names `quickjs-emscripten`) and `./pipeline-engine` (the engine
+alone), plus a standalone browser bundle
 `dist/agent-web.js` for a `<script type="module">` tag or a CDN. All model providers, WebLLM, and the MCP SDK are **optional peers**,
 imported dynamically — a consumer installs only what they use, and the core
 bundle contains **no `node:*`**. Target ES2022, `moduleResolution: Bundler`.

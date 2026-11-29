@@ -92,6 +92,12 @@ the reducer mirrors the run onto the message:
 User messages show their text and attachments: image thumbnails (click to open them in the
 [image viewer](#pictures-open-in-the-page-the-image-viewer)) and file chips. The header shows the conversation's total.
 
+A run that was **stopped** keeps what it had written as its answer and is marked
+`ChatMessage.stopped`; one stopped before it wrote anything has an empty `content`, and the chat
+shows the `answerStopped` label ("Stopped.") in its place - the reducer stores the mark, never the
+text, so the label follows the UI language (`answerStopped: ''` shows nothing). A chat saved before
+the mark existed has "Stopped." as its content and shows it as it was.
+
 **Scrolling.** While the view is at the end of the transcript it stays there as the answer
 arrives - set before the browser paints, for every change of size (a piece of text, a picture that
 loads, the activity folding, the on-screen keyboard), never animated. Once the person moves up -
@@ -273,7 +279,9 @@ needs the `@dudko.dev/agent-web` release after 0.0.43 - on an older core these p
 - **One run per conversation.** `run()` while the conversation runs elsewhere (or a second run in
   this tab) waits for it: `sessionBusy` (`{ heldBy: 'another-tab' | 'this-tab' }`) and "Waiting for
   the other tab to finish this conversation…" above the composer, and what you sent shows as queued
-  (`sessionBusy.goal`). Without a wait the sent turn shows at once anyway - a user message and a
+  (`sessionBusy.goal`) - "waiting for the other tab to finish" (`queuedForSession`; its entry in
+  `queued` carries `session: heldBy`), not the steering "waiting for the agent's next step", and
+  only while the wait lasts. Without a wait the sent turn shows at once anyway - a user message and a
   pending answer (`submitted`) - even before the run's `run.start`, which comes once the browser's
   lock manager has granted the session. It then goes, and reads the agent's memory only then - with the other run's
   turn in it. Stop ends the wait and nothing else: the run followed from the other tab goes on, and
@@ -320,9 +328,17 @@ apart), with the core's `sessionLock: 'off'`, or in a browser without `Broadcast
 The core's [security notes](https://github.com/dudko-dev/agents/blob/main/packages/agent-web/docs/security.md#several-tabs-what-crosses-and-who-can-post)
 say what crosses between tabs and why consent does not.
 
-Labels: `remoteRunning`, `remoteWaitingConsent`, `remoteGone`, `sessionBusy`, `fromAnotherTab` (the mark
-on a queued message, and on the note where it arrived, written from another tab - `origin:
-'another-tab'` on `QueuedMessageView` / `UserNoteView`).
+**Another tab deletes or upgrades the database** (its "delete everything", a newer copy of the
+site): the browser asks every open connection to close, and waits until each has. `ChatHistoryStore`
+closes its connection at once, like the core's stores, so that tab is not held up; the next use opens
+the database again - after a deletion a new, empty one (no chats; the next save starts it again),
+after an upgrade by a newer copy an error until this page is reloaded. A page that must not write
+again once another tab deleted everything stops its own saves (`useChatHistory({ enabled: false })`)
+or reloads, as it would on that tab's notice.
+
+Labels: `remoteRunning`, `remoteWaitingConsent`, `remoteGone`, `sessionBusy`, `queuedForSession`,
+`fromAnotherTab` (the mark on a queued message, and on the note where it arrived, written from another
+tab - `origin: 'another-tab'` on `QueuedMessageView` / `UserNoteView`).
 
 ## Model tiers, escalation and a replanner that failed
 
@@ -1079,7 +1095,9 @@ chats.remove(id)
 Chats are saved when a run settles, not on every streamed token - and not again when a chat is
 just opened. The store tells the site's other tabs which chat changed once the write has committed
 (a `chats` notice: the id, never a message; `store.dbName` is where): their lists follow, and an open
-chat another tab saved is read again. See [Several tabs](#several-tabs).
+chat another tab saved is read again. Another tab deleting the database is never held up by this
+one: the store closes its connection on `versionchange` and opens a new, empty database on its next
+use. See [Several tabs](#several-tabs).
 
 `<ChatHistoryList>` (the sidebar, usable on its own) also takes `renderChat(chat, active, fallback)`
 to draw a row yourself and `formatTime(ms)` for the timestamps.
@@ -1381,7 +1399,8 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
 
 - **Frame and transcript:** `emptyState`, `status` *(map by status)*, `history`, `newChat`, `files`,
   `totalUsage`, `showHistory`, `showFiles`, `close`, `steps` *(fn: n)*, `toolCalls` *(fn: n)*,
-  `subagents` *(fn: n)*, `skillsUsed` *(fn: names)*, `answerThoughts`, `stepThoughts`, `usageTitle`,
+  `subagents` *(fn: n)*, `skillsUsed` *(fn: names)*, `answerThoughts`, `answerStopped` (in place of
+  the answer of a run stopped before it wrote any), `stepThoughts`, `usageTitle`,
   `attachments`, `planned`, `replanned` *(fn: mode, reason)*, `failed`, `toolCostTitle`.
 - **Model tiers:** `tierNames` *(map by tier: `light` / `standard` / `strong`)*, `tierReasons` *(map by
   `planned` / `default` / `fallback`)*, `escalationReasons` *(map by `blocked` / `empty-result` /
@@ -1400,7 +1419,8 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
   `round` / `step` / `final`)*, `undelivered` *(fn: n)*, `sendUndelivered`, `discardUndelivered`,
   `stopSubagent`, `subagentStopped`.
 - **Other tabs:** `remoteRunning`, `remoteWaitingConsent`, `remoteGone`, `sessionBusy` *(fn: heldBy
-  `'another-tab'` / `'this-tab'`)*, `fromAnotherTab`.
+  `'another-tab'` / `'this-tab'`)*, `queuedForSession` *(fn: heldBy; what was sent, queued while this
+  tab's run waits for the session)*, `fromAnotherTab`.
 - **Files and saved chats:** `filesEmpty`, `upload`, `download`, `delete`, `preview`, `bytes` *(fn: n)*,
   `historyEmpty`, `deleteChat`, `messagesCount` *(fn: n)*.
 - **Subagent tree:** `subagentHelper`, `subagentStatus` *(map by `running` / `done` / `error` /

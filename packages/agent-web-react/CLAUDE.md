@@ -45,7 +45,11 @@ against its production build.
 - `src/approval-queue.ts` — `createApprovalQueue`, the consent queue behind `useAgent`'s
   `approve` / `deny` (the core's `onRequest`): a request whose `signal` aborts (the core's
   `timeoutMs`, a stop) leaves it, so no stale resolver is kept. `tests/approval-queue.test.ts`.
-- `src/chat-history.ts` — `ChatHistoryStore` (raw IndexedDB, memory fallback).
+- `src/chat-history.ts` — `ChatHistoryStore` (raw IndexedDB, memory fallback). Its connection is
+  closed on `versionchange` and let go on the browser's `close` (listeners, not the `on*`
+  properties), like the core's: another tab's deletion or upgrade is never held up, the next use
+  opens a new, empty database. `tests/tabs.test.ts` (+ a deletion in a real browser in
+  `e2e/tabs.spec.ts`).
 - `src/composer.ts` — the composer's pure helpers (slash commands, attachment
   kinds/refusals, notices, the chip menus' `menuSections` / `menuKeyTarget`: options with a
   `section` under its heading, in the order given; arrows / Home / End in `AgentComposer`'s

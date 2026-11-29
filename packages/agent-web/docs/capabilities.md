@@ -2038,7 +2038,27 @@ child does is the `subagent.event` stream, the same events the parent emits.
 Everything the agent keeps lives in IndexedDB, and every tab of the site - an installed PWA window
 and a browser tab are the common pair - shares it. Three things keep the tabs from working against
 each other. All are browser APIs (`BroadcastChannel`, Web Locks), no dependency; each is a no-op
-where the browser lacks its API, and nothing changes for a store in memory.
+where the browser lacks its API, and nothing changes for a store in memory. And no tab stands in
+another's way when it deletes or upgrades the database (**0.** below).
+
+**0. A deletion or an upgrade in another tab goes ahead.** `indexedDB.deleteDatabase` (a "delete
+everything") or a newer copy of the package opening the database at a higher version sends
+`versionchange` to every connection that is open, in every tab, and then WAITS (`blocked`) until each
+one is closed - a tab that keeps its connection holds the other tab up for as long as it stays open.
+The core's stores share one connection per database (`openAgentWebDB`), and it is closed at once on
+`versionchange` (the transactions under way finish first), so the other tab's request goes through;
+the React package's `ChatHistoryStore` does the same with its own. A connection the browser closes by
+itself (the site's data cleared) is let go too. What a store does when it is used afterwards:
+
+| What happened | The next use of any store on that database |
+| --- | --- |
+| deleted | opens it again: a **new, empty database** at this version. Nothing of before is there - no vault key, no secret, no session, no checkpoint, no file, no lesson - and what is written now is written into it. The vault makes a new key there: a secret is always written under the key of the database it lands in, and one that was being encrypted while the database was deleted is refused once (the browser's `InvalidStateError`), never stored under a key the new database does not hold |
+| upgraded by a newer copy | the open fails with a `VersionError` (this copy does not know the newer layout) until the page is reloaded with that copy; nothing failed is cached, so each call asks again |
+| closed by the browser | opens it again, as it is |
+
+A tab that should not write again after another tab deleted everything - its state in memory is now
+older than the device - stops its own writers before that tab deletes, or on its notice (a host's
+own `host` notice), and reloads: the library cannot know it should not.
 
 **1. Change notices.** Once a write has COMMITTED (its IndexedDB transaction is complete - not before,
 and never for a write that failed or did nothing), the store tells the other tabs which thing
@@ -2055,7 +2075,7 @@ const stop = onStorageChange('agent-web', (change) => {
 
 | `kind` | Posted by | `op` | `key` / `namespace` |
 | --- | --- | --- | --- |
-| `credentials` | `VaultCredentialStore` (`setApiKey` / `deleteApiKey`) | `put` / `delete` | none: re-read what you show |
+| `credentials` | `VaultCredentialStore` (`setApiKey` / `deleteApiKey`; also from `@dudko.dev/agent-web/secrets`) | `put` / `delete` | none: re-read what you show |
 | `oauth` | `VaultOAuthStorage` (an MCP server's OAuth record, `./mcp`) | `put` / `delete` | none |
 | `files` | `VirtualFileSystem` (`write` / `delete`; `clear` deletes one by one) | `put` / `delete` | the path / the file system's namespace |
 | `session` | `IndexedDBStore` (`replace` / `append` / `clear`) | `put` / `delete` | the session id |
@@ -2160,6 +2180,27 @@ watch.close()
   [docs/security.md](./security.md#several-tabs-what-crosses-and-who-can-post).
 - The relay needs a shared memory and the lock (it is how a tab knows it is the session's runner):
   nothing is relayed with `sessionLock: 'off'`, without Web Locks, or without BroadcastChannel.
+
+**The vault without the agent: `@dudko.dev/agent-web/secrets`.** The main entry loads the whole agent
+(`ai`, `zod`, its prompts and schemas): a page that only stores, lists or reads the user's keys - an
+onboarding screen, a settings form, an app's first script - imports the secrets from this entry,
+which loads `idb` and the vault's own few files (`tests/secrets-entry.test.ts` checks the built
+graph):
+
+```ts
+import { VaultCredentialStore, IndexedDBVault } from '@dudko.dev/agent-web/secrets'
+
+const credentials = new VaultCredentialStore() // posts the keyless `credentials` notice
+await credentials.setApiKey('openai', key)
+const refs = await new IndexedDBVault().listSecretIds() // nothing decrypted
+```
+
+It exports `IndexedDBVault`, `VaultCredentialStore`, `MemoryCredentialStore`, `getOrCreateVaultKey`,
+`encryptJSON`, `decryptJSON` and their types - the same objects as the main entry's (in an ES module
+build both load one chunk: one connection per database, one key), so the agent built later reads the
+key stored here. In CommonJS each entry is a copy of its own, on the same database. Importing the
+same names from the main entry now costs as little in a bundler that tree-shakes (they live in that
+chunk, not in `index.js`); the subpath says so explicitly.
 
 The React package does all of this for you: `useAgent` follows the conversation's run in another tab
 (`remote`; `sendRemote` / `stopRemote` reach that run, `send` / `stop` stay local), `useChatHistory`, `useCredentials`, `useVirtualFiles`

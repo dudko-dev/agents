@@ -44,6 +44,8 @@ export interface AgentLabels {
   /** Why a web request was refused. */
   fetchRefused: (reason: string) => string
   answerThoughts: string
+  /** In place of the answer of a run that was stopped before it wrote any (`ChatMessage.stopped`). */
+  answerStopped: string
   stepThoughts: string
   usageTitle: string
   attachments: string
@@ -136,6 +138,11 @@ export interface AgentLabels {
   noAttachmentsWhileBusy: string
   /** A message waiting to reach the agent. */
   queuedWaiting: string
+  /**
+   * What the user sent, waiting with a run of this tab's that waits for the conversation's other
+   * run (`sessionBusy`) - in another tab, or in this one - to finish. Shown only while that lasts.
+   */
+  queuedForSession: (heldBy: 'another-tab' | 'this-tab') => string
   /** Where a note landed: between tool calls / after a step / before the answer. */
   noteAt: Record<'round' | 'step' | 'final', string>
   /** Messages the run ended without delivering, offered for sending. */
@@ -517,6 +524,7 @@ export const defaultLabels: AgentLabels = {
   fetches: (n) => plural(n, 'web request', 'web requests'),
   fetchRefused: (reason) => `refused: ${reason}`,
   answerThoughts: 'Thinking about the answer',
+  answerStopped: 'Stopped.',
   stepThoughts: 'Thoughts',
   usageTitle: 'Tokens this answer spent, by kind',
   attachments: 'Attachments',
@@ -614,6 +622,10 @@ export const defaultLabels: AgentLabels = {
   noAttachmentsWhileBusy:
     'Files can’t be added while the agent is working — send them with your next message.',
   queuedWaiting: 'waiting for the agent’s next step',
+  queuedForSession: (heldBy) =>
+    heldBy === 'this-tab'
+      ? 'waiting for the other run to finish'
+      : 'waiting for the other tab to finish',
   noteAt: {
     round: 'you said, between tool calls',
     step: 'you said, after this step',

@@ -41,9 +41,17 @@ behind every decision.
 
 - `src/providers/` — `types`, `registry` (resolveStage/buildModelFromStage),
   `webllm`, `capabilities`.
-- `src/secrets/` — `crypto` (AES-GCM key), `vault` (IndexedDBVault),
-  `store` (CredentialStore).
-- `src/storage/db.ts` — the single IndexedDB owner (keys/secrets/sessions).
+- `src/secrets/` — `crypto` (AES-GCM key, cached per CONNECTION: a database deleted under the page
+  and opened again gets its own key), `vault` (IndexedDBVault; a secret is written through the
+  connection its key came from), `store` (CredentialStore), `index` - the `./secrets` entry (the
+  vault and the stores without the agent: `idb` only, the main entry's same objects;
+  `tests/secrets-entry.test.ts` reads the built graph - keep anything that imports `ai` / `zod` /
+  the agent out of these files).
+- `src/storage/db.ts` — the single IndexedDB owner (keys/secrets/sessions): one connection per
+  database, closed on `versionchange` (another tab's deletion or upgrade is never held up) and let
+  go when the browser closes it; the next use opens it again - a new, empty database after a
+  deletion, a `VersionError` after an upgrade by a newer copy. `tests/db-versionchange.test.ts`
+  (every store; each part has a mutation check).
 - `src/llm/` — `generate`/`stream`/`generateStructured` (`generateText` with `Output.object`: AI
   SDK v7 deprecates `generateObject` / `streamObject`, do not bring them back; the helper keeps a
   failed attempt a `NoObjectGeneratedError` with `usage` and `finishReason`), `tool-loop`, `context-editing`
@@ -474,7 +482,7 @@ waiting for it. OFF
 ```bash
 pnpm nx typecheck @dudko.dev/agent-web     # tsc --noEmit
 pnpm nx format:check @dudko.dev/agent-web  # prettier
-pnpm nx build @dudko.dev/agent-web         # tsup → dist (ESM + CJS + d.ts; entries: ., ./mcp, ./webmcp, ./sandbox-worker, ./pipeline-engine; + dist/agent-web.js)
+pnpm nx build @dudko.dev/agent-web         # tsup → dist (ESM + CJS + d.ts; entries: ., ./mcp, ./webmcp, ./secrets, ./sandbox-worker, ./pipeline-engine; + dist/agent-web.js)
 pnpm nx test @dudko.dev/agent-web          # node --test tests/*.test.ts (nx builds first: tests import dist)
 ```
 
