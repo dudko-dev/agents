@@ -62,7 +62,12 @@ test('a fresh profile without a key: everything is switched on, and what needs a
   await page.goto('/')
   await page.locator('.agentset__title').click()
 
-  for (const label of ['Let the agent learn', 'Let it run code', 'Let it start helpers']) {
+  for (const label of [
+    'Let the agent learn',
+    'Let it run code',
+    'Let it start helpers',
+    'Let it ask you',
+  ]) {
     await expect(page.getByLabel(label)).toBeChecked()
     await expect(stateOf(page, label)).toHaveText('on')
   }

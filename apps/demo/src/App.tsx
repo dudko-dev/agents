@@ -331,6 +331,8 @@ export const App = () => {
       // board (it then found White to move and "waited"), no replanner calls.
       maxPlanSteps: 1,
       replan: false,
+      // The board waits for the agent's move, not for an answer: no questions here.
+      askUser: undefined,
     },
     {
       deps: [...deps, analysts, skillsByTab.chess],

@@ -9,7 +9,12 @@ import { PROVIDERS } from './providers/registry.ts'
 import type { Credential, ProviderId } from './providers/types.ts'
 import { useInstall } from './pwa/use-install.ts'
 import { useUpdate } from './pwa/use-update.ts'
-import { readSettings, writeSettings, type AppSettings } from './state/settings.ts'
+import {
+  readSettings,
+  writeSettings,
+  type AppSettings,
+  type PictureChoice,
+} from './state/settings.ts'
 import { useConnections } from './state/use-connections.ts'
 import { deleteEverything } from './state/wipe.ts'
 import { KeyForm } from './ui/KeyForm.tsx'
@@ -146,13 +151,19 @@ export const App = ({
   })
   const imageModels = useModels(imageProvider)
   const imageModelId = imageModels.imagePick?.model.id
+  const imageLabel = imageModels.imagePick?.model.label
   const imageVersion = imageProvider ? (connections.versions[imageProvider] ?? 0) : 0
   const image = useMemo(
     () =>
       imageProvider && imageModelId
-        ? { provider: imageProvider, modelId: imageModelId, credentialVersion: imageVersion }
+        ? {
+            provider: imageProvider,
+            modelId: imageModelId,
+            ...(imageLabel ? { label: imageLabel } : {}),
+            credentialVersion: imageVersion,
+          }
         : undefined,
-    [imageProvider, imageModelId, imageVersion],
+    [imageProvider, imageModelId, imageLabel, imageVersion],
   )
   const setImageProvider = useCallback(
     (id: ProviderId | undefined) =>
@@ -163,6 +174,7 @@ export const App = ({
       ),
     [update],
   )
+  const setPictures = useCallback((pictures: PictureChoice) => update({ pictures }), [update])
   const viewed = screen.name === 'tiers' ? screen.provider : undefined
   const viewedModels = useModels(viewed)
 
@@ -296,6 +308,8 @@ export const App = ({
           operator={operator}
           imageProvider={imageProvider}
           onImageProvider={setImageProvider}
+          pictures={settings.pictures}
+          onPictures={setPictures}
           install={install}
           onUse={setChatProvider}
           onConnect={(id) => open({ name: 'connect', provider: id })}
@@ -321,6 +335,7 @@ export const App = ({
           chatModel={answering.single?.id}
           onChatModel={setChatModel}
           image={image}
+          pictures={settings.pictures}
           skillsOff={settings.skillsOff}
           approvalMode={settings.approvalMode}
           onApprovalMode={setApprovalMode}

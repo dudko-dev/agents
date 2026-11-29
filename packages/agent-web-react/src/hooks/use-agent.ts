@@ -11,6 +11,7 @@ import {
   type AppSamplingResult,
   type AppSamplingView,
   type AppToolCallRequest,
+  type AskUserAnswer,
   type BrowserAgentConfig,
   type CompactResult,
   type RunControl,
@@ -23,6 +24,12 @@ import {
   type ToolApprovalRequest,
 } from '@dudko.dev/agent-web'
 import { createApprovalQueue } from '../approval-queue.js'
+import {
+  askUserWith,
+  createQuestionQueue,
+  questionTimeoutOf,
+  type PendingQuestion,
+} from '../questions.js'
 import {
   agentStateReducer,
   agentStatusOf,
@@ -56,6 +63,13 @@ export interface UseAgentOptions {
    * (default true). Render them with `<ToolApprovalPrompt>`, or your own UI.
    */
   approvals?: boolean
+  /**
+   * Route the model's questions (`ask_user`) into the hook (`pendingQuestions`,
+   * `answerQuestion`) when the config turns `askUser` on without an `onQuestion` of its own
+   * (`askUser: true`, or `{ timeoutMs, maxPerRun }`; default true). A host's own `onQuestion` wins;
+   * `askUser` off stays off. Render them with `<QuestionPrompt>`, or your own UI.
+   */
+  questions?: boolean
   /**
    * What the run never showed the agent — a message sent while the answer was being
    * written — is sent as the next message, once the run has ended (default true).
@@ -155,6 +169,18 @@ export interface UseAgentReturn extends AgentUiState {
   approve: (id: string, options?: ApproveOptions) => void
   /** Refuse a pending call; the model is told and works around it. */
   deny: (id: string, reason?: string) => void
+  /**
+   * The model's questions waiting for the person in THIS tab (`ask_user`, when the hook answers
+   * them - see `UseAgentOptions.questions`), oldest first, each with `expiresAt` when the core
+   * stops waiting. Another tab's questions are in `questions` (marked `remote`), never here.
+   */
+  pendingQuestions: PendingQuestion[]
+  /**
+   * Answer one: `{ choice: [label] }` (labels as offered; several only when `multiple`),
+   * `{ other: text }` (only when `allowOther`) or `{ declined: true }`. False when no such question
+   * is waiting (answered, expired, stopped). The answer goes to the core and is not kept here.
+   */
+  answerQuestion: (id: string, answer: AskUserAnswer) => boolean
   /** The consent policy in effect. */
   approvalMode: ToolApprovalMode
   /** Switch the consent policy live — the "autopilot" toggle. */
@@ -238,6 +264,16 @@ export const useAgent = (
     (decision: ToolApprovalDecision) => approvals.settleAll(decision),
     [approvals],
   )
+  // The model's questions waiting for the person (ask_user), by id. One the core stops waiting
+  // for (its timeoutMs ran out, the run stopped) leaves by its signal; a run's end takes the rest
+  // down. The timeout is read from the config the agent was built with, when a question arrives.
+  const [pendingQuestions, setPendingQuestions] = useState<PendingQuestion[]>([])
+  const [questionQueue] = useState(() =>
+    createQuestionQueue({
+      timeoutMs: () => questionTimeoutOf(configRef.current.askUser),
+      onChange: setPendingQuestions,
+    }),
+  )
   const uiOnRequest = useCallback(
     (req: ToolApprovalRequest, ctx?: ToolApprovalContext) =>
       (req.app ? appApprovals : approvals).handler(req, ctx),
@@ -293,12 +329,18 @@ export const useAgent = (
     }
     // Consent requests come to the hook unless the host handles them itself.
     const routeApprovals = optionsRef.current.approvals !== false && !cfg.toolApproval?.onRequest
-    const built: BrowserAgentConfig = routeApprovals
-      ? {
-          ...cfg,
-          toolApproval: { ...cfg.toolApproval, mode: modeRef.current, onRequest: uiOnRequest },
-        }
-      : cfg
+    // ...and so do the model's questions, when askUser is on without a handler of the host's.
+    const askUser =
+      optionsRef.current.questions !== false
+        ? askUserWith(cfg.askUser, questionQueue.handler)
+        : cfg.askUser
+    const built: BrowserAgentConfig = {
+      ...cfg,
+      ...(routeApprovals
+        ? { toolApproval: { ...cfg.toolApproval, mode: modeRef.current, onRequest: uiOnRequest } }
+        : {}),
+      ...(askUser !== cfg.askUser ? { askUser } : {}),
+    }
     let cancelled = false
     setBuildStatus({ status: 'initializing' })
     createAgent(built)
@@ -391,8 +433,9 @@ export const useAgent = (
       abortRef.current?.abort()
       settleAll({ approved: false, reason: 'the view was closed' })
       appApprovals.settleAll({ approved: false, reason: 'the view was closed' })
+      questionQueue.dispose()
     },
-    [settleAll, appApprovals],
+    [settleAll, appApprovals, questionQueue],
   )
 
   // `run` calls itself (the follow-up of a run), so it is reached through a ref.
@@ -473,6 +516,8 @@ export const useAgent = (
         startedRef.current = false
         controlRef.current = undefined
         settleAll({ approved: false, reason: 'the run ended' })
+        // A question the core still had open is no one's now (the core stopped waiting already).
+        questionQueue.cancel()
         // Whatever the agent did meanwhile: rebuilt, still building, or gone.
         dispatch({ type: 'status', ...buildStatusRef.current })
         // Stopped while it waited for the session: what the user sent goes back to them.
@@ -490,7 +535,7 @@ export const useAgent = (
         }
       }
     },
-    [settleAll],
+    [settleAll, questionQueue],
   )
   runRef.current = run
 
@@ -528,9 +573,16 @@ export const useAgent = (
   const discardUndelivered = useCallback(() => dispatch({ type: 'undelivered', texts: [] }), [])
 
   const stop = useCallback(() => {
+    // The run's signal first: the core ends a question's wait as stopped, then nobody is asked.
     abortRef.current?.abort()
     settleAll({ approved: false, reason: 'stopped by the user' })
-  }, [settleAll])
+    questionQueue.cancel()
+  }, [settleAll, questionQueue])
+
+  const answerQuestion = useCallback(
+    (id: string, answer: AskUserAnswer): boolean => questionQueue.answer(id, answer),
+    [questionQueue],
+  )
 
   const reset = useCallback(() => {
     dispatch({ type: 'reset' })
@@ -675,6 +727,8 @@ export const useAgent = (
     pendingApprovals: pendingApprovalsOf(state),
     approve,
     deny,
+    pendingQuestions,
+    answerQuestion,
     approvalMode,
     setApprovalMode,
     approveAppToolCall,

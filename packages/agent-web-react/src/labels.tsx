@@ -11,6 +11,7 @@ import { defaultNoticeTexts, type NoticeTexts } from './composer.js'
 import type { ElicitationIssueKind, ElicitationOutcomeReason } from './elicitation.js'
 import type { FileKind } from './file-kinds.js'
 import type { McpAppSandboxReason } from './mcp-app.js'
+import type { QuestionOutcomeReason } from './questions.js'
 import type { AgentStatus } from './types.js'
 
 /**
@@ -340,6 +341,33 @@ export interface AgentLabels {
   /** Why a question was answered without anybody deciding, by the core's reason (+ `stopped`). */
   elicitationReasons: Record<ElicitationOutcomeReason, string>
   elicitationDismiss: string
+
+  // ── a question from the agent (ask_user) ───────────────────────────────────
+  /** The host's own line over the model's question. */
+  questionLead: string
+  /** The same when a helper asks; `role` is what the model wrote for it. */
+  questionLeadHelper: (role: string | undefined, depth: number) => string
+  /** "1 of 2" - several questions are waiting. */
+  questionCount: (index: number, total: number) => string
+  /** Under a question that takes several options. */
+  questionSeveral: string
+  /** Sends the options picked, or the person's own words. */
+  questionSend: string
+  /** Opens the field for an answer in the person's own words. */
+  questionOther: string
+  /** That field's label. */
+  questionOtherLabel: string
+  /** No answer: the agent goes on with its best judgment. */
+  questionSkip: string
+  /** "...in 4:05": when the agent stops waiting. */
+  questionExpiresIn: (time: string) => string
+  /** A question asked by the run in another tab: shown here, answered there. */
+  questionRemote: string
+  /** The agent went on without an answer; `reason` is one of `questionReasons`. */
+  questionAutomatic: (reason: string) => string
+  /** Why, by the core's reason (+ `timeout`, `stopped`). */
+  questionReasons: Record<QuestionOutcomeReason, string>
+  questionDismiss: string
 
   // ── MCP Apps (an app a server's tool came with) ────────────────────────────
   /** The host's label on an app's frame: "App from server “travel”". */
@@ -772,6 +800,27 @@ export const defaultLabels: AgentLabels = {
   },
   elicitationDismiss: 'Dismiss',
 
+  questionLead: 'The agent asks you',
+  questionLeadHelper: (role) =>
+    role ? `The helper “${role}” asks you` : 'A helper the agent started asks you',
+  questionCount: (index, total) => `${index} of ${total}`,
+  questionSeveral: 'Pick one or more, then Send.',
+  questionSend: 'Send',
+  questionOther: 'Other…',
+  questionOtherLabel: 'Your answer',
+  questionSkip: 'Skip',
+  questionExpiresIn: (time) => `If you do not answer, the agent decides by itself in ${time}`,
+  questionRemote: 'Answered in the other tab, where the agent is running.',
+  questionAutomatic: (reason) => `The agent went on without your answer: ${reason}.`,
+  questionReasons: {
+    timeout: 'nobody answered in time',
+    stopped: 'the run was stopped',
+    'handler-error': 'the question could not be shown',
+    'invalid-answer': 'the answer did not fit the question',
+    'cannot-park': 'the question could not wait here',
+  },
+  questionDismiss: 'Dismiss',
+
   appFrom: (server) => `App from server “${server}”`,
   appSandboxed: 'sandboxed',
   appSandboxedOrigin: 'sandboxed on its own origin',
@@ -892,6 +941,7 @@ export type AgentLabelsOverride = Partial<
     | 'decisionReasons'
     | 'elicitationErrors'
     | 'elicitationReasons'
+    | 'questionReasons'
     | 'fileKinds'
     | 'appSandboxReasons'
   >
@@ -909,6 +959,7 @@ export type AgentLabelsOverride = Partial<
   decisionReasons?: Partial<AgentLabels['decisionReasons']>
   elicitationErrors?: Partial<AgentLabels['elicitationErrors']>
   elicitationReasons?: Partial<AgentLabels['elicitationReasons']>
+  questionReasons?: Partial<AgentLabels['questionReasons']>
   fileKinds?: Partial<AgentLabels['fileKinds']>
   appSandboxReasons?: Partial<AgentLabels['appSandboxReasons']>
 }
@@ -927,6 +978,7 @@ const NESTED = [
   'decisionReasons',
   'elicitationErrors',
   'elicitationReasons',
+  'questionReasons',
   'fileKinds',
   'appSandboxReasons',
 ] as const

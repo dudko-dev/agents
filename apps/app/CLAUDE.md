@@ -146,12 +146,21 @@ its own.
   `use-connections` (ids + a version per provider; `navigator.storage.persist()` after the first
   key), `wipe` ("Delete everything on this device").
 - `src/agent/` — `consent` (the tools that run without a card: see Principles), `instructions` (the system instruction: run-stable, answers in the user's
-  language, when to compute with `run_js` / `run_sql`; `describeContext` carries the date),
+  language, when to compute with `run_js` / `run_sql`; `describeContext` carries the date;
+  `systemInstruction(pictures, imageModel)` adds ONE fixed sentence per `settings.pictures` -
+  `ask`: ask once per chat with `ask_user` "Generate an image" (the image model named, its quota) /
+  "Draw it as SVG", remembered for the chat; `generate` / `draw`: never ask - and none without an
+  image model, so the instruction changes only with the setting or the model, never per run),
   `use-app-agent` (the core config: model = medium, planner + synthesizer = smart,
   `executorTiers` light = cheap / strong = smart with escalation, compaction at the smallest
   window, sandbox, SQL tools, skills, memory; keyed on the credential's version, never the
-  secret), `use-unavailable` (the models a run could not use, said in the chat with a button to
-  Models; nothing stored, replaced or retried).
+  secret; `askUser: true` - the core's `ask_user`, answered by `useAgent`, the React package's
+  question card in the chat, labels `awr.question*`), `use-unavailable` (the models a run could
+  not use, said in the chat with a button to Models; nothing stored, replaced or retried).
+  `settings.pictures` (Settings → Images, "When I ask for a picture": Ask me / Always generate /
+  Always draw, shown only with an image model) has no version of its own: a record without it
+  reads as `ask`. `e2e/pictures.spec.ts`: the two buttons, Generate → `generate_image`, Draw →
+  an SVG in `/media` (through the `fs_write` card), the setting, phones.
 - `src/tools/sql/` — `run_sql` / `sql_tables`: `guard` (text checks, a first line: ATTACH /
   DETACH, `load_extension`, the size-cap PRAGMAs however quoted, `VACUUM INTO`, length), `engine`
   (the bounds that hold: `max_page_count`, temp storage in memory, `SQLITE_LIMIT_LENGTH`,

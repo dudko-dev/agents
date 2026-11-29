@@ -78,6 +78,27 @@ export const agentLabelsOf = (t: Translate, locale: string): AgentLabelsOverride
   consentAllowed: t('awr.consentAllowed'),
   consentDenied: (reason) =>
     reason ? t('awr.consentDeniedReason', { reason }) : t('awr.consentDenied'),
+  // ── the assistant's questions (ask_user): the card, its outcomes, another tab's ──
+  questionLead: t('awr.questionLead'),
+  questionCount: (index, total) => t('awr.imageCount', { index, total }),
+  questionSeveral: t('awr.questionSeveral'),
+  questionSend: t('awr.send'),
+  questionOther: t('awr.questionOther'),
+  questionOtherLabel: t('awr.questionOtherLabel'),
+  questionSkip: t('awr.questionSkip'),
+  questionExpiresIn: (time) => t('awr.questionExpiresIn', { time }),
+  questionRemote: t('awr.questionRemote'),
+  questionAutomatic: (reason) => t('awr.questionAutomatic', { reason }),
+  // A stop is never said (the person stopped it); a question cannot wait in a page (cannot-park):
+  // both are the failure the app can name.
+  questionReasons: {
+    timeout: t('awr.questionReasonTimeout'),
+    stopped: t('awr.questionReasonFailed'),
+    'handler-error': t('awr.questionReasonFailed'),
+    'invalid-answer': t('awr.questionReasonFailed'),
+    'cannot-park': t('awr.questionReasonFailed'),
+  },
+  questionDismiss: t('awr.dismiss'),
   queuedWaiting: t('awr.queuedWaiting'),
   noteAt: { round: t('awr.noteRound'), step: t('awr.noteStep'), final: t('awr.noteFinal') },
   undelivered: (count) => t('awr.undelivered', { count }),

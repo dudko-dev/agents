@@ -200,6 +200,7 @@ function Custom() {
 | `finalText` / `finalReasoning` | the streamed answer and its thoughts |
 | `usage` / `totalUsage` | tokens of this run / of the conversation, by kind - plus `mediaCalls` and `decisionCalls` (calls, not tokens) when the run made some |
 | `pendingApprovals`, `approve(id, { remember })`, `deny(id)` | tool consent (a request made by a helper the model started carries `subagent: { id, depth, name?, role? }`). A request the core stops waiting for - no decision within `toolApproval.timeoutMs` (default five minutes), the run stopped - is settled by the core and leaves the list; a late `approve` does nothing |
+| `pendingQuestions`, `answerQuestion(id, answer)` | the model's questions to the person (the core's `ask_user`, with `askUser` on in the config - see [Questions from the agent](#questions-from-the-agent--ask_user)): the ones waiting in THIS tab, oldest first (`PendingQuestion`: the core's request - `id`, `question`, `options`, `multiple`, `allowOther`, `step?`, `subagent?` - plus `expiresAt`). `answerQuestion` takes `{ choice: [label] }`, `{ other: text }` or `{ declined: true }` and returns false when the question is no longer waiting. How each ended is `questions` (`QuestionView[]`; never what was typed) |
 | `approvalMode` / `setApprovalMode(mode)` | the autopilot switch, live |
 | `approveAppToolCall(call, signal)` / `sampleForApp(request, approve, signal)` | for MCP Apps: an app's tool call through the agent's consent gate; an app's `sampling/createMessage` answered by the agent's model (the core's `Agent.sampleForApp`: checked, rate-limited, put to `approve`, no tools, none of the chat; its tokens count in `totalUsage` only, the answer goes to the caller only) - `<AgentChat>` wires both |
 | `compact()` | summarise the stored transcript now |
@@ -214,7 +215,9 @@ function Custom() {
 
 **Options:** `deps` (rebuild the agent when these change — e.g. on a model
 switch), `onEvent` (tap the raw event stream), `autoStart`, `maxEvents`,
-`approvals` (route consent requests into the hook; default true), `watch` (follow the
+`approvals` (route consent requests into the hook; default true), `questions` (answer the
+model's `ask_user` questions in the hook when `askUser` is on without an `onQuestion` of the
+host's; default true), `watch` (follow the
 conversation's run in another tab of the site - default true; needs a `memory` the tabs share,
 `IndexedDBStore`). The queue behind `approve` /
 `deny` is exported for a host that builds the core's agent itself: `createApprovalQueue()` gives
@@ -536,7 +539,7 @@ Two notes:
   hooks is what puts it in your build.
 - `oauthSupported` is `false` on cores older than `@dudko.dev/agent-web@0.0.9`,
   which introduced `BrowserOAuthProvider`; header auth still works there. The
-  peer floor is `>=0.0.44` — the first core with several tabs (`onStorageChange`, `watchSession`, the session lock), after MCP Apps (`approveAppToolCall`,
+  peer floor is `>=0.0.46` — the first core with `askUser` (the model's questions: `ask_user`, `user.question-*`), after several tabs (`onStorageChange`, `watchSession`, the session lock), MCP Apps (`approveAppToolCall`,
   `sampleForApp`), MCP skills with consent, `file.written`, elicitation and the
   OAuth `registration` choice this package's chat and hooks use, on top of model
   tiers, dynamic subagents, media and decision models, pipelines, the learning
@@ -725,6 +728,51 @@ A host that calls the core's `connectMcpHttp` itself can use the same queue the 
 > NAMES only), its events, the transcript, a saved chat or a log. The core sends it to the server
 > that asked and nowhere else - never to the model.
 
+## Questions from the agent — `ask_user`
+
+With the core's `askUser` on, the **model** may ask the person ONE closed question with 2-6
+options instead of guessing (the core's built-in `ask_user` tool; off by default - see the
+[core's docs](https://github.com/dudko-dev/agents/blob/main/packages/agent-web/docs/capabilities.md#asking-the-user-a-question-with-choices)).
+`useAgent` answers it when the config turns it on without a handler of its own:
+
+```tsx
+const agent = useAgent({ model, tools, askUser: true }) // or { timeoutMs, maxPerRun }
+<AgentChat controller={agent} /> // the question card appears where the consent cards are
+// or anywhere: <QuestionPrompt questions={agent.pendingQuestions}
+//   onAnswer={agent.answerQuestion} outcomes={agent.questions} />
+```
+
+- **Who answers.** `askUser: true` (or an object without `onQuestion`) makes the hook supply
+  `onQuestion` - its queue (`createQuestionQueue`, exported for a host that builds the agent
+  itself) - and the questions land in `pendingQuestions`. A host's own `askUser.onQuestion` wins
+  (then nothing reaches `pendingQuestions`); `askUser` off stays off, and the core mounts no tool.
+  `useAgent(config, { questions: false })` keeps the hook out of it.
+- **`<QuestionPrompt>`** draws one question at a time, with a count: the host's own line ("The
+  agent asks you", or which helper asks), the model's question, one button per option with its
+  description under it, and **Skip**. A single choice is answered by its button; with `multiple`
+  the options are toggles and **Send** sends them; with `allowOther` an **Other…** button opens a
+  field for the person's own words. Keys 1-6 pick an option while the card has the focus (Tab
+  reaches every button, Enter presses it, Esc closes the field), the card is a `role="group"`
+  named by the question, every target is at least 40 px tall, and nothing scrolls sideways at
+  320 px. Under it: the time left ("If you do not answer, the agent decides by itself in 4:59").
+- **Without an answer.** A question waits the core's `askUser.timeoutMs` (default five minutes;
+  the step's own limit stops meanwhile); then the core tells the model the person did not answer,
+  and the card says the agent went on without the answer, and why - as it does for a handler that
+  failed. Stop ends the wait at once (and the card goes, without a note). A run ending takes every
+  question still open down.
+- **Several tabs.** A question is answered only in the tab that runs the agent: a tab following
+  that run shows the question without its buttons ("Answered in the other tab…"), and "It waits
+  for an answer in the other tab." above the composer.
+
+> **Security.** The question and every option are the MODEL's text (the core cleans them of
+> control and bidirectional characters): the card shows them as text nodes, never as markup.
+> What the person types in Other… stays in the card's own state until Send hands it to
+> `answerQuestion`, which passes it to the core and keeps nothing. The core gives it to the model
+> as the tool's result; the reducer takes it out of everything it keeps (`withoutOwnWords`: an
+> `ask_user` result that is not known to hold labels only loses its `output` in the steps, the
+> transcript, a saved chat and the event log), and the core's `user.question-answered` event never
+> carries it. A host tapping `onEvent` sees the core's raw `step.tool-result`, words included.
+
 ## MCP Apps — a server's interface in the chat
 
 `apps: true` (on `useMcp` or `useMcpServers`) declares the [MCP Apps](https://github.com/modelcontextprotocol/ext-apps)
@@ -807,6 +855,7 @@ use them standalone. The full guide: [docs/chat.md](docs/chat.md).
 | `<SandboxedFrame>` / `<SourceView>` | Untrusted HTML inside chrome the host draws: `<iframe sandbox>` without `allow-same-origin`, by `srcdoc`, no network, fixed height (`html`, `scripts`, `title`, `label`, `actions`, `footer`, `height`) / a file's text with line numbers, never markup. See [the boundary](#the-html-preview-is-a-security-boundary). |
 | `<ToolApprovalPrompt>` | Consent cards (Allow once / Always / Deny); a helper's request says which helper asks (`showHelper`); an MCP App's says the APP asks, with the server's own tool name; an MCP server's skill gets its own card (the server, the skill, a collapsed preview of its text - `showSkillPreview` - and Allow once / Always for this server / Deny). |
 | `<ElicitationPrompt>` | A question an MCP server puts to the user during a tool call: a form (Submit / Decline / Cancel, checked by the core's rules) or a link opened only by a click, one at a time with a count, the time left, and the questions nobody answered (`elicitations`, `onAnswer`, `outcomes`, `showOutcomes`, `showExpiry`, `showHelper`, `renderElicitation`). See [MCP elicitation](#mcp-elicitation--a-server-asks-the-user). |
+| `<QuestionPrompt>` | A question the agent's model puts to the person (`ask_user`): its options as buttons (a description under each), toggles and Send when several may be picked, Other… for an answer in the person's own words, Skip, keys 1-6, the time left, and the questions the agent went on without; another tab's question without buttons (`questions`, `onAnswer`, `outcomes`, `showOutcomes`, `showExpiry`, `showHelper`, `showRemote`, `numberKeys`, `renderQuestion`). See [Questions from the agent](#questions-from-the-agent--ask_user). |
 | `<McpAppFrame>` / `<McpAppLine>` | An MCP App in host-drawn chrome ("App from server “travel” · sandboxed", panel, menu: reload / open in panel / hide): an opaque-origin frame - or, with `host.sandbox` (`useMcpAppHost({ sandbox })`, `<AgentChat appSandbox>`), an origin of its own behind your sandbox page ("· sandboxed on its own origin") - network only to the origins its resource declared, a bridge with an allow-list; inline, folded, in a panel or - with `allowFullscreen`, asked for by the app after a click in it - full screen over the chat with Exit / Esc (`app`, `host`, `variant`, `theme`, `defaultCollapsed`, `onOpenPanel`, `onClosePanel`, `showCalls`, `allowFullscreen`). `<AgentChat mcpApps>` places them under the answer. See [the boundary](#an-mcp-app-is-a-security-boundary). |
 | `<AppRequestPrompt>` | What an MCP App asks for besides a tool call: a link (its host highlighted, opened only on the user's click), a message (put in the message box as a draft, never sent for the user), a file (its sanitized name, type and size; saved by the page on Save file) or an answer of the agent's model (the app's text as text, the token cap; Allow once / Always for this app / Deny). |
 | `<ApprovalModeSwitch>` | Segmented consent-mode switch. |

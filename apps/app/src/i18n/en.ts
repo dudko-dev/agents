@@ -138,6 +138,12 @@ export const en = {
   'img.none':
     'None of the connected providers can make images here. Google AI, OpenAI and OpenRouter can.',
   'img.noModel': 'This {provider} key lists no image model.',
+  'img.pictures': 'When I ask for a picture',
+  'img.picturesAsk': 'Ask me',
+  'img.picturesGenerate': 'Always generate',
+  'img.picturesDraw': 'Always draw',
+  'img.picturesNote':
+    'Ask me: once per chat, the assistant asks whether to generate an image (it uses this key’s image quota) or to draw it as SVG.',
   'img.refused': 'The picture was not made. {reason}',
 
   // ── settings ──
@@ -335,6 +341,16 @@ export const en = {
   'awr.consentAllowed': 'allowed',
   'awr.consentDenied': 'denied',
   'awr.consentDeniedReason': 'denied: {reason}',
+  'awr.questionLead': 'The assistant asks you',
+  'awr.questionSeveral': 'Pick one or more, then Send.',
+  'awr.questionOther': 'Other…',
+  'awr.questionOtherLabel': 'Your answer',
+  'awr.questionSkip': 'Skip',
+  'awr.questionExpiresIn': 'If you do not answer, the assistant decides by itself in {time}',
+  'awr.questionRemote': 'Answered in the other tab, where the assistant is working.',
+  'awr.questionAutomatic': 'The assistant went on without your answer: {reason}.',
+  'awr.questionReasonTimeout': 'nobody answered in time',
+  'awr.questionReasonFailed': 'the question could not be put to you',
   'awr.queuedWaiting': 'waiting for the assistant’s next step',
   'awr.noteRound': 'you said, between tool calls',
   'awr.noteStep': 'you said, after this step',

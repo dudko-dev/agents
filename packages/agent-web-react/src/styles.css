@@ -2108,6 +2108,270 @@
   }
 }
 
+/* ── A question from the agent (ask_user) ─────────────────────────────────── */
+.awr-questions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.awr-question {
+  border: 1px solid color-mix(in srgb, var(--awr-accent) 45%, var(--awr-border));
+  background: color-mix(in srgb, var(--awr-accent) 7%, var(--awr-bg));
+  border-radius: 10px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  color: var(--awr-fg);
+  font-family: var(--awr-font);
+  font-size: 13px;
+}
+.awr-question--remote {
+  border-style: dashed;
+  background: var(--awr-subtle);
+}
+/* The host's own line: who asks. */
+.awr-question__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.awr-question__icon {
+  color: var(--awr-accent);
+  flex: none;
+  margin-top: 1px;
+}
+.awr-question__lead {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.awr-question__count {
+  flex: none;
+  font-weight: 500;
+  font-size: 12px;
+  color: var(--awr-muted);
+  border: 1px solid var(--awr-border);
+  border-radius: 999px;
+  padding: 1px 8px;
+  white-space: nowrap;
+}
+/* The model's question: its own words, as text. */
+.awr-question__text {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.awr-question__hint,
+.awr-question__remote {
+  margin: -4px 0 0;
+  font-size: 12px;
+  color: var(--awr-muted);
+}
+.awr-question__remote {
+  margin: 0;
+}
+/* One option per button: side by side while there is room, one under the other on a phone. */
+.awr-question__options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 8px;
+  min-width: 0;
+}
+.awr-question__option {
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--awr-border);
+  border-radius: 8px;
+  background: var(--awr-bg);
+  color: var(--awr-fg);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+/* Only where there is a pointer that hovers: on a touch screen a tap leaves :hover behind. */
+@media (hover: hover) {
+  .awr-question__option:hover {
+    border-color: var(--awr-accent);
+  }
+}
+.awr-question__option:focus-visible,
+.awr-question__input:focus-visible {
+  outline: 2px solid var(--awr-accent);
+  outline-offset: 1px;
+  border-color: var(--awr-accent);
+}
+.awr-question__option.is-picked {
+  border-color: var(--awr-accent);
+  background: color-mix(in srgb, var(--awr-accent) 14%, var(--awr-bg));
+}
+.awr-question__key {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 1px solid var(--awr-border);
+  color: var(--awr-muted);
+  font-family: var(--awr-mono);
+  font-size: 12px;
+  line-height: 1;
+}
+.awr-question__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 1px;
+}
+.awr-question__label {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.awr-question__desc {
+  font-size: 12px;
+  color: var(--awr-muted);
+  overflow-wrap: anywhere;
+}
+.awr-question__mark {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  border: 1px solid var(--awr-border);
+  color: var(--awr-accent-fg);
+}
+.awr-question__option.is-picked .awr-question__mark {
+  background: var(--awr-accent);
+  border-color: var(--awr-accent);
+}
+/* A question of the other tab: what it asks, without buttons. */
+.awr-question__list {
+  margin: 0;
+  padding: 0 0 0 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.awr-question__list li {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.awr-question__other {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+}
+.awr-question__otherlabel {
+  font-weight: 600;
+}
+.awr-question__otherrow {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+.awr-question__input {
+  box-sizing: border-box;
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--awr-border);
+  border-radius: 8px;
+  background: var(--awr-bg);
+  color: var(--awr-fg);
+  font: inherit;
+  font-size: 14px;
+}
+.awr-question__actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.awr-question__actions .awr-btn,
+.awr-question__otherrow .awr-btn {
+  min-height: 40px;
+  padding-left: 14px;
+  padding-right: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: none;
+}
+.awr-question__expiry {
+  margin: -2px 0 0;
+  font-size: 12px;
+  color: var(--awr-muted);
+  font-variant-numeric: tabular-nums;
+}
+/* A question the agent went on without. */
+.awr-question-outcome {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 8px 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--awr-warn) 45%, var(--awr-border));
+  background: color-mix(in srgb, var(--awr-warn) 8%, var(--awr-bg));
+  border-radius: 10px;
+  color: var(--awr-fg);
+  font-family: var(--awr-font);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.awr-question-outcome__icon {
+  color: var(--awr-warn);
+  flex: none;
+  margin-top: 11px;
+}
+.awr-question-outcome__text {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 0;
+  overflow-wrap: anywhere;
+}
+.awr-question-outcome__question {
+  color: var(--awr-muted);
+}
+.awr-question-outcome__dismiss {
+  flex: none;
+  width: 40px;
+  height: 40px;
+}
+@media (pointer: coarse) {
+  /* 16px keeps iOS from zooming into the field on focus. */
+  .awr-question__input {
+    font-size: 16px;
+  }
+  /* No keyboard to press them with: the number badges go. */
+  .awr-question__key {
+    display: none;
+  }
+}
+
 /* ── Files an answer wrote: chips, inline previews ────────────────────────── */
 .awr-msg__files {
   align-self: stretch;
