@@ -760,6 +760,14 @@ h1 {
 
 .prow__name {
   font-weight: 650;
+  /* The name takes what is left and wraps inside it: a long one (a skill's mono name) never
+     pushes the switch or the state at its side onto a line of their own. */
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.prow__state {
+  flex: none;
 }
 
 .prow__actions {
