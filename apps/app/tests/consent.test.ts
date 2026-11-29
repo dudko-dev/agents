@@ -34,6 +34,11 @@ describe('consent: what runs without a card, and what still asks', () => {
     assert.equal(decide(REPLACE_TOOL), 'ask', 'a replaced file is asked as a write')
     assert.equal(decide('fs_write', 'read-only'), 'deny')
   })
+  test("the assistant's memory - its notes and its lessons - runs without a card, in every mode", () => {
+    // The owner's choice: it stays on the device, and the card in the answer has Undo.
+    for (const name of ['remember_fact', 'forget_fact', 'save_skill', 'forget_skill'])
+      for (const mode of TOOL_APPROVAL_MODES) assert.equal(decide(name, mode), 'allow', name)
+  })
   test('an MCP tool asks, whatever it is called - also one named like ours with a server prefix', () => {
     for (const name of [
       'github__create_issue',
@@ -42,16 +47,21 @@ describe('consent: what runs without a card, and what still asks', () => {
       'x__vectorize_image',
       'generate_image2',
       'GENERATE_IMAGE',
+      'notes__save_skill',
+      'save_skill__x',
+      'forget_skills',
     ])
       assert.equal(decide(name), 'ask', name)
   })
-  test('the rules are exactly these five names: allow only, no glob, nothing else', () => {
+  test('the rules are exactly these seven names: allow only, no glob, nothing else', () => {
     assert.deepEqual(CONSENT_RULES, {
       generate_image: 'allow',
       pdf_to_markdown: 'allow',
       vectorize_image: 'allow',
       remember_fact: 'allow',
       forget_fact: 'allow',
+      save_skill: 'allow',
+      forget_skill: 'allow',
     })
     for (const name of Object.keys(CONSENT_RULES)) assert.equal(name.includes('*'), false)
     assert.ok(Object.isFrozen(CONSENT_RULES))

@@ -8,6 +8,7 @@ import type { McpServerRecord } from '../mcp/servers.ts'
 import { PROVIDERS } from '../providers/registry.ts'
 import { isProviderId, type Credential, type ProviderId } from '../providers/types.ts'
 import { FACT_ID, checkFact, type Fact } from '../memory/facts.ts'
+import { LESSON_LIMITS, checkLesson } from '../memory/lessons.ts'
 import { SKILL_LIMITS, checkSkill, skillMarkdownOf } from '../skills/import.ts'
 import { parseSettings, type AppSettings } from '../state/settings.ts'
 import {
@@ -17,6 +18,7 @@ import {
   ENTRY,
   FactsSchema,
   FilesSchema,
+  LessonsSchema,
   ManifestHeadSchema,
   ManifestSchema,
   McpSchema,
@@ -27,6 +29,7 @@ import {
   entryKind,
   fileEntry,
   type BackupFileInfo,
+  type BackupLesson,
   type BackupSkill,
   type Manifest,
   type ModelChoices,
@@ -45,7 +48,7 @@ import { BackupError } from './write.ts'
  * still be restored. What makes the file itself unreadable is a `BackupError`.
  */
 export type PartName =
-  'chats' | 'settings' | 'models' | 'skills' | 'mcp' | 'facts' | 'files' | 'keys'
+  'chats' | 'settings' | 'models' | 'skills' | 'mcp' | 'facts' | 'lessons' | 'files' | 'keys'
 export const PART_NAMES: PartName[] = [
   'chats',
   'settings',
@@ -53,6 +56,7 @@ export const PART_NAMES: PartName[] = [
   'skills',
   'mcp',
   'facts',
+  'lessons',
   'files',
   'keys',
 ]
@@ -71,8 +75,10 @@ export interface OpenedBackup {
   models?: Part<ModelChoices[]>
   skills?: Part<BackupSkill[]>
   mcp?: Part<McpServerRecord[]>
-  /** The memory's facts (version 2 on). */
+  /** The assistant's notes (version 2 on). */
   facts?: Part<Fact[]>
+  /** The assistant's lessons (version 3 on). */
+  lessons?: Part<BackupLesson[]>
   files?: Part<BackupFileInfo[]>
   keys?: Part<KeysEnvelope>
 }
@@ -202,6 +208,25 @@ export const checkFacts = (value: unknown): Part<Fact[]> => {
 }
 
 /**
+ * The assistant's lessons: each one exactly as the lesson store keeps it (`checkLesson` gives it
+ * back unchanged: a name the core takes, one clean line of "when", steps within the sizes, no
+ * credential anywhere, an origin of the store's shape), each name once, at most the notebook's
+ * cap.
+ */
+export const checkLessons = (value: unknown): Part<BackupLesson[]> => {
+  const parsed = LessonsSchema.safeParse(value)
+  if (!parsed.success || parsed.data.length > LESSON_LIMITS.maxLessons) return fail
+  const names = new Set<string>()
+  for (const lesson of parsed.data) {
+    if (names.has(lesson.name)) return fail
+    names.add(lesson.name)
+    const checked = checkLesson(lesson)
+    if (!checked.ok || JSON.stringify(checked.lesson) !== JSON.stringify(lesson)) return fail
+  }
+  return { ok: true, value: parsed.data }
+}
+
+/**
  * The workspace's index: each path is a path of the workspace EXACTLY as given (`workspacePath`:
  * never `..`, a control or text-direction character, too long - refused, not repaired), each
  * file under one number, the numbers the archive's `files/<n>` entries, the sizes in the caps.
@@ -311,27 +336,40 @@ export const openBackup = async (
   } catch (err) {
     throw unzipProblem(err)
   }
-  // Every entry is one a backup has: anything else, and this is not a backup of this app.
+  if (!names.includes(ENTRY.manifest)) throw new BackupError('not-backup', 'no manifest')
+  // The manifest first: a file of a newer version is said to be one - it may have entries this
+  // version does not know - before anything else of it is read.
+  let manifestBytes: Uint8Array | undefined
+  try {
+    for await (const file of unzipEach(archive, {
+      limits,
+      accept: (name) => name === ENTRY.manifest,
+    }))
+      manifestBytes = file.bytes
+  } catch (err) {
+    throw unzipProblem(err)
+  }
+  const head = jsonOf(manifestBytes)
+  const headParsed = head.ok ? ManifestHeadSchema.safeParse(head.value) : undefined
+  if (!headParsed?.success) throw new BackupError('not-backup', 'no manifest of a backup')
+  if (headParsed.data.version > BACKUP_VERSION)
+    throw new BackupError('newer', `version ${headParsed.data.version}`)
+  // Every entry is one a backup of this version has: anything else, and this is not a backup of
+  // this app.
   const kinds = names.map(entryKind)
-  if (kinds.some((k) => !k) || !names.includes(ENTRY.manifest))
-    throw new BackupError('not-backup', 'not a backup of this app')
+  if (kinds.some((k) => !k)) throw new BackupError('not-backup', 'not a backup of this app')
 
   const json = new Map<string, Uint8Array>()
   try {
     for await (const file of unzipEach(archive, {
       limits,
-      accept: (name) => entryKind(name)?.kind !== 'file',
+      accept: (name) => entryKind(name)?.kind !== 'file' && name !== ENTRY.manifest,
     }))
       json.set(file.name, file.bytes)
   } catch (err) {
     throw unzipProblem(err)
   }
 
-  const head = jsonOf(json.get(ENTRY.manifest))
-  const headParsed = head.ok ? ManifestHeadSchema.safeParse(head.value) : undefined
-  if (!headParsed?.success) throw new BackupError('not-backup', 'no manifest of a backup')
-  if (headParsed.data.version > BACKUP_VERSION)
-    throw new BackupError('newer', `version ${headParsed.data.version}`)
   const parsedManifest = ManifestSchema.safeParse(head.ok ? head.value : undefined)
   if (!parsedManifest.success) throw new BackupError('damaged', 'the manifest does not fit')
   const manifest = parsedManifest.data
@@ -354,7 +392,9 @@ export const openBackup = async (
     (contents.skills > 0 && !names.includes(ENTRY.skills)) ||
     (contents.mcp > 0 && !names.includes(ENTRY.mcp)) ||
     ((contents.facts ?? 0) > 0 && !names.includes(ENTRY.facts)) ||
-    (manifest.version < 2 && names.includes(ENTRY.facts))
+    (manifest.version < 2 && names.includes(ENTRY.facts)) ||
+    ((contents.lessons ?? 0) > 0 && !names.includes(ENTRY.lessons)) ||
+    (manifest.version < 3 && (names.includes(ENTRY.lessons) || contents.lessons !== undefined))
   )
     throw new BackupError('damaged', 'the manifest does not say what is in the archive')
 
@@ -394,6 +434,10 @@ export const openBackup = async (
   if (names.includes(ENTRY.facts)) {
     const read = jsonOf(json.get(ENTRY.facts))
     opened.facts = counted(read.ok ? checkFacts(read.value) : fail, contents.facts ?? 0)
+  }
+  if (names.includes(ENTRY.lessons)) {
+    const read = jsonOf(json.get(ENTRY.lessons))
+    opened.lessons = counted(read.ok ? checkLessons(read.value) : fail, contents.lessons ?? 0)
   }
   if (names.includes(ENTRY.files)) {
     const read = jsonOf(json.get(ENTRY.files))

@@ -1173,7 +1173,7 @@ h1 {
   }
 }
 
-/* ── Settings → Memory: a fact added by hand, the facts kept ─────────────── */
+/* ── Settings → Memory: the assistant's notes and lessons, a note told by hand ── */
 .memory-add .input {
   flex: 1 1 auto;
   min-width: 0;
@@ -1181,10 +1181,15 @@ h1 {
 .memory-add .btn {
   flex: none;
 }
-.fact__text {
+.fact__text,
+.lesson__when {
   margin: 0;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+}
+/* The person's own note: behind a quiet button at the bottom - the memory is the assistant's. */
+.memory-tell .btn--ghost {
+  color: var(--c-text-muted);
 }
 
 /* ── settings: sections as tabs, skills, MCP servers ─────────────────────── */

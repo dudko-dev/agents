@@ -24,11 +24,20 @@ export const STORAGE = {
    */
   knowledge: 'agent-app-knowledge',
   /**
-   * The assistant's memory of the person: the facts it keeps about them (Settings → Memory,
-   * `memory/store.ts`). A database of its own: "Forget everything" there clears this one and
-   * nothing else, and a backup carries it as data.
+   * The assistant's own notes, kept from one chat to the next (Settings → Memory,
+   * `memory/store.ts`): about the person, their work and projects, decisions, preferences. A
+   * database of its own: "Forget everything" there clears this one and the lessons and nothing
+   * else, and a backup carries it as data. (Named before the notes were more than facts about
+   * the person: the name stays - an install's notes are in it.)
    */
   memory: 'agent-app-memory',
+  /**
+   * The assistant's lessons - its notebook (the core's `learning`, `memory/lesson-store.ts`): the
+   * core's `VfsSkillStore` on a file system of its own, NOT the workspace - the model's file tools,
+   * the Files panel, the search index and "Download all" never reach it. A backup carries it as
+   * data, like the notes.
+   */
+  lessons: 'agent-app-lessons',
   /**
    * The person's own skills (the core's file system, one folder per skill): a database of its
    * own, so neither the files nor the keys are touched when a skill is.
@@ -49,6 +58,7 @@ export const DATABASES = [
   STORAGE.knowledge,
   STORAGE.skills,
   STORAGE.memory,
+  STORAGE.lessons,
 ] as const
 
 /** A localStorage / sessionStorage key of the app. */
@@ -77,8 +87,10 @@ export const mcpHeadersRef = (serverId: string): string => `app:mcp:${serverId}:
  * - `models` - a listing or a model choice (the app's own `host` notice, `STORAGE.models`);
  * - `files` - the workspace (the core's `files` notice, `STORAGE.files`);
  * - `skills` - the person's skills (the core's `files` notice of their file system, `STORAGE.skills`);
- * - `memory` - the facts the assistant keeps about the person (the app's own `host` notice,
- *   `STORAGE.memory`);
+ * - `memory` - the assistant's notes (the app's own `host` notice, `STORAGE.memory`);
+ * - `lessons` - the assistant's lessons (the core's `skills` notice of their `VfsSkillStore` and
+ *   the `files` notice of its file system, `STORAGE.lessons`; the React package's `useAgent`
+ *   hears the `skills` one too, and reads the agent's lessons again);
  * - `chats` - a saved chat written or deleted (the React package's `chats` notice,
  *   `STORAGE.chats`): the search index reads the chat list again (`knowledge/service.ts`) - the
  *   chat screen itself follows through `useChatHistory`;
@@ -96,6 +108,7 @@ export type SharedScope =
   | 'files'
   | 'skills'
   | 'memory'
+  | 'lessons'
   | 'chats'
   | 'settings'
   | 'mcp'
@@ -106,7 +119,7 @@ export type SharedScope =
 export const HOST_NOTICES = {
   /** The model listings and the choices kept with them (`state/models-db.ts`). */
   models: { dbName: STORAGE.models, namespace: 'models' },
-  /** The facts the assistant keeps about the person (`memory/store.ts`). */
+  /** The assistant's notes (`memory/store.ts`). */
   memory: { dbName: STORAGE.memory, namespace: 'memory' },
   /** Everything of the app on this device: deleted (`clear`) or restored from a backup (`put`). */
   device: { dbName: STORAGE.core, namespace: 'device' },
@@ -123,6 +136,12 @@ const NOTICES: Partial<
   oauth: { dbName: STORAGE.core, accept: (c) => c.kind === 'oauth' },
   models: { dbName: STORAGE.models, accept: (c) => isHost(c, HOST_NOTICES.models) },
   memory: { dbName: STORAGE.memory, accept: (c) => isHost(c, HOST_NOTICES.memory) },
+  // The core's `VfsSkillStore` (`skills`: a lesson saved or forgotten) and its file system
+  // (`files`: what an Undo could bring back) - both of the lessons' own database.
+  lessons: {
+    dbName: STORAGE.lessons,
+    accept: (c) => c.kind === 'skills' || c.kind === 'files',
+  },
   files: { dbName: STORAGE.files, accept: (c) => c.kind === 'files' },
   skills: { dbName: STORAGE.skills, accept: (c) => c.kind === 'files' },
   chats: { dbName: STORAGE.chats, accept: (c) => c.kind === 'chats' },
@@ -184,10 +203,11 @@ export const onOtherTabChange = (scope: SharedScope, listener: () => void): (() 
  * Tell the other tabs that a store of the app changed, after the write committed - names only,
  * never a key or a value:
  * - `models`: a listing or a choice written (the app's `host` notice: which store);
- * - `memory`: a fact saved, changed or forgotten (the same: which store - never which fact);
+ * - `memory`: a note saved, changed or forgotten (the same: which store - never which note);
  * - `wiped` / `restored`: "Delete everything" or a restore has done its writes (`host`, the device).
  * A provider's key stored or removed is told by the core's own `VaultCredentialStore`
- * (`state/vault.ts`): its `credentials` notice, which carries no name at all.
+ * (`state/vault.ts`): its `credentials` notice, which carries no name at all. A lesson saved or
+ * forgotten is told by the core's own `VfsSkillStore` (its `skills` notice: which lesson).
  */
 export const tellOtherTabs = (
   what: 'models' | 'memory' | 'wiped' | 'restored',
