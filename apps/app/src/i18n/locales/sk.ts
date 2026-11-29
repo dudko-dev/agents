@@ -296,6 +296,7 @@ const sk: Catalog = {
   'bk.part.models': 'Zvolené modely: {count}',
   'bk.part.skills': 'Zručnosti: {count}',
   'bk.part.mcp': 'Servery MCP: {count}',
+  'bk.part.memory': 'Pamäť: {count}',
   'bk.part.bad': 'Táto časť neprešla kontrolou a vynecháva sa.',
   'bk.replaceSkills': 'Nahradiť moje zručnosti s rovnakým názvom: {names}',
   'bk.merge':
@@ -323,6 +324,8 @@ const sk: Catalog = {
   'bk.res.skills':
     'Zručnosti: pridané – {added}, nahradené – {replaced}, vašich ponechaných – {kept}.',
   'bk.res.mcp': 'Servery MCP: pridané – {added}, už tu boli – {kept}.',
+  'bk.res.memory': 'Pamäť: pridaných {added}, {kept} tu už bolo.',
+  'bk.res.memoryFull': 'Pamäť je plná: vynechaných {count}.',
   'bk.res.models': 'Zvolené modely: obnovené.',
   'bk.res.settings': 'Nastavenia: obnovené.',
   'bk.res.keys': 'Kľúče: obnovené – {added}, ponechané – {kept} (toto zariadenie má vlastné).',
@@ -334,6 +337,34 @@ const sk: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplikácia a údaje',
   'common.cancel': 'Zrušiť',
+  'mem.title': 'Pamäť',
+  'mem.lead':
+    'Čo si asistent o vás pamätá v každom novom čete: vaše meno, vaše mesto, aké odpovede máte radi. Uloží fakt, keď ho požiadate, aby si niečo zapamätal, alebo keď mu poviete niečo užitočné na neskôr, a každé uloženie ukáže v čete s tlačidlom Späť. Uchováva sa v tomto zariadení a posiela sa s každou požiadavkou modelu, ktorý odpovedá.',
+  'mem.on': 'Pamätať si veci o mne',
+  'mem.off':
+    'Vypnuté: asistent tu nič nevidí ani neukladá. Čo je uložené, zostane, kým to nevymažete.',
+  'mem.addLabel': 'Pridajte fakt o sebe',
+  'mem.add': 'Pridať',
+  'mem.addHint': 'Jeden krátky fakt, napríklad „Používam metrické jednotky“. Najviac {max} znakov.',
+  'mem.count': 'Uložené: {count} z {max}',
+  'mem.none': 'Zatiaľ si nič nepamätá.',
+  'mem.byYou': 'Pridali ste vy · {date}',
+  'mem.byAssistant': 'Uložil asistent · {date}',
+  'mem.edit': 'Upraviť',
+  'mem.editLabel': 'Fakt',
+  'mem.save': 'Uložiť',
+  'mem.forgetAll': 'Zabudnúť všetko',
+  'mem.forgetAllConfirm': 'Zabudnúť všetko, čo si o vás asistent pamätá? Nedá sa to vrátiť späť.',
+  'mem.data':
+    'Pamäť je súčasťou zálohy ako údaje, rovnako ako vaše čety: nie je pod heslovou frázou. „Vymazať všetko v tomto zariadení“ ju vymaže tiež.',
+  'mem.err.empty': 'Najprv napíšte fakt.',
+  'mem.err.long': 'Fakt môže mať najviac {max} znakov. Rozdeľte ho na kratšie.',
+  'mem.err.secret': 'Vyzerá to ako heslo alebo kľúč. Pamäť také veci nikdy neukladá.',
+  'mem.err.card': 'Vyzerá to ako číslo karty. Pamäť ho nikdy neukladá.',
+  'mem.err.duplicate': 'Toto si už pamätá.',
+  'mem.err.full': 'Pamäť je plná. Vymažte nejaký fakt, aby bolo miesto.',
+  'mem.err.missing': 'Tento fakt už v pamäti nie je.',
+  'mem.err.failed': 'Nepodarilo sa uložiť. Skúste to znova.',
   'sk.title': 'Zručnosti',
   'sk.lead':
     'Zručnosť je súbor pokynov pre určitý druh úlohy. Asistent vidí opis každej zručnosti a zvyšok číta, len keď to úloha potrebuje.',
@@ -591,6 +622,11 @@ const sk: Catalog = {
     'Zatiaľ žiadne súbory. Objaví sa tu to, čo priložíte, a to, čo zapíše asistent.',
   'awr.download': 'Stiahnuť',
   'awr.delete': 'Vymazať',
+  'awr.memorySaved': 'Zapamätané',
+  'awr.memoryUpdated': 'Pamäť aktualizovaná',
+  'awr.memoryForgotten': 'Zabudnuté',
+  'awr.memoryUndo': 'Späť',
+  'awr.memoryUndone': 'Vrátené späť',
   'awr.preview': 'Náhľad',
   'awr.remove': 'Odstrániť {name}',
   'awr.noAttachmentsWhileBusy':

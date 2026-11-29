@@ -9,6 +9,8 @@ import type { ProviderId } from '../../providers/types.ts'
  * always shown: dictation, voice messages and read aloud are three switches with a provider, a
  * model, a voice and a cost each - too much for a corner of another tab -, and reading aloud with
  * the device's voices works with any provider (none needed).
+ * Memory - what the assistant keeps about the person - comes after Voice and before what the
+ * person adds to it (skills, servers).
  */
 export const SETTINGS_TABS = [
   'providers',
@@ -16,6 +18,7 @@ export const SETTINGS_TABS = [
   'images',
   'search',
   'voice',
+  'memory',
   'skills',
   'mcp',
   'app',
@@ -28,6 +31,7 @@ export const TAB_LABEL: Record<SettingsTab, MessageKey> = {
   images: 'img.title',
   search: 'search.title',
   voice: 'voice.title',
+  memory: 'mem.title',
   skills: 'sk.title',
   mcp: 'mcp.title',
   app: 'set.tabApp',

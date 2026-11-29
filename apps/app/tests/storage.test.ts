@@ -78,10 +78,15 @@ test('no name of the demo, the core or the React package defaults is used', () =
   assert.ok(cacheNameOf('abc').startsWith(STORAGE.shellCache))
 })
 
-test('the files and knowledge databases are named apart from the keys, and "delete everything" covers every database', async () => {
+test('the files, knowledge and memory databases are named apart from the keys, and "delete everything" covers every database', async () => {
   const { DATABASES } = await import('../src/storage.ts')
   assert.notEqual(STORAGE.files, STORAGE.core)
   assert.notEqual(STORAGE.knowledge, STORAGE.core)
+  // The memory's facts: a database of their own - not the index (which can be built again and is
+  // never in a backup), not the keys.
+  assert.equal(STORAGE.memory, 'agent-app-memory')
+  assert.notEqual(STORAGE.memory, STORAGE.knowledge)
+  assert.notEqual(STORAGE.memory, STORAGE.core)
   assert.equal(new Set(Object.values(STORAGE)).size, Object.values(STORAGE).length)
   for (const name of [
     STORAGE.core,
@@ -90,6 +95,13 @@ test('the files and knowledge databases are named apart from the keys, and "dele
     STORAGE.files,
     STORAGE.knowledge,
     STORAGE.skills,
+    STORAGE.memory,
   ])
     assert.ok((DATABASES as readonly string[]).includes(name), name)
+  // Every database of STORAGE is one "Delete everything" deletes (the caches and the Web Storage
+  // prefix are not databases).
+  const databases = Object.entries(STORAGE)
+    .filter(([k]) => k !== 'shellCache' && k !== 'prefix')
+    .map(([, v]) => v)
+  assert.deepEqual([...DATABASES].sort(), databases.sort())
 })

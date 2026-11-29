@@ -48,6 +48,7 @@ const otherTabs = await import('../src/state/other-tabs.ts')
 const records = await import('../src/mcp/records.ts')
 const modelsDb = await import('../src/state/models-db.ts')
 const { modelsStore } = await import('../src/models/store.ts')
+const { FactsStore } = await import('../src/memory/store.ts')
 
 /** The core's channel of a database (its naming: `@dudko.dev/agent-web/storage:<dbName>`). */
 const channelOf = (db: string) => `@dudko.dev/agent-web/storage:${encodeURIComponent(db)}`
@@ -98,6 +99,7 @@ describe('notices from another tab: which, never what', () => {
       listen('models'),
       listen('files'),
       listen('skills'),
+      listen('memory'),
       listen('wiped'),
       listen('restored'),
     ]
@@ -105,6 +107,7 @@ describe('notices from another tab: which, never what', () => {
     const models = page(STORAGE.models)
     const files = page(STORAGE.files)
     const skills = page(STORAGE.skills)
+    const memory = page(STORAGE.memory)
     core.post({ kind: 'credentials', op: 'put' })
     core.post({ kind: 'oauth', op: 'delete' })
     // Another store of the core database (the agent's memory) is nobody's here.
@@ -115,9 +118,18 @@ describe('notices from another tab: which, never what', () => {
     models.post({ kind: 'host', op: 'put', ns: 'something-else' })
     files.post({ kind: 'files', op: 'put', key: '/notes/a.md', ns: 'default' })
     skills.post({ kind: 'files', op: 'delete', key: '/x/SKILL.md', ns: 'default' })
+    // The memory's notice: the app's own `host` of ITS database - not another store's, not the
+    // models' namespace, and not on another database.
+    memory.post({ kind: 'host', op: 'put', ns: 'models' })
+    memory.post({ kind: 'files', op: 'put', key: '/x' })
+    models.post({ kind: 'host', op: 'put', ns: 'memory' })
+    memory.post({ kind: 'host', op: 'delete', ns: 'memory' })
     await until(
-      () => ['credentials', 'oauth', 'models', 'files', 'skills'].every((s) => heard[s].length),
-      'the five notices',
+      () =>
+        ['credentials', 'oauth', 'models', 'files', 'skills', 'memory'].every(
+          (s) => heard[s].length,
+        ),
+      'the six notices',
     )
     // Coalesced and settled: wait past the settle time, then nothing more comes.
     await new Promise((r) => setTimeout(r, SETTLE_MS * 3))
@@ -129,13 +141,33 @@ describe('notices from another tab: which, never what', () => {
         models: [[]],
         files: [[]],
         skills: [[]],
+        memory: [[]],
         wiped: [],
         restored: [],
       },
       'one call each, with no argument: nothing of a notice reaches a listener',
     )
     for (const off of offs) off()
-    for (const p of [core, models, files, skills]) p.close()
+    for (const p of [core, models, files, skills, memory]) p.close()
+  })
+
+  test("the memory's scope: only the app's own `memory` notice on ITS database", async () => {
+    let calls = 0
+    const off = onOtherTabChange('memory', () => calls++)
+    const wire = spy(STORAGE.memory)
+    const memory = page(STORAGE.memory)
+    memory.post({ kind: 'host', op: 'put', ns: 'models' })
+    memory.post({ kind: 'host', op: 'put', ns: 'device' })
+    memory.post({ kind: 'files', op: 'put', key: '/x' })
+    memory.post({ kind: 'session', op: 'put', key: 'chat-1' })
+    await until(() => wire.messages.length === 4, 'the four notices on the wire')
+    await new Promise((r) => setTimeout(r, SETTLE_MS * 3))
+    assert.equal(calls, 0, 'none of them is the memory')
+    memory.post({ kind: 'host', op: 'clear', ns: 'memory' })
+    await until(() => calls === 1, "the memory's own")
+    off()
+    wire.close()
+    memory.close()
   })
 
   test('a burst of notices is one call, after the last', async () => {
@@ -176,11 +208,19 @@ describe('notices from another tab: which, never what', () => {
   test("what this tab tells the others names a store of the app's own - no key, no value", async () => {
     const onModels = spy(STORAGE.models)
     const onCore = spy(STORAGE.core)
+    const onMemory = spy(STORAGE.memory)
     tellOtherTabs('models')
     tellOtherTabs('models', 'delete')
     tellOtherTabs('wiped')
     tellOtherTabs('restored')
-    await until(() => onModels.messages.length === 2 && onCore.messages.length === 2, 'four')
+    tellOtherTabs('memory')
+    await until(
+      () =>
+        onModels.messages.length === 2 &&
+        onCore.messages.length === 2 &&
+        onMemory.messages.length === 1,
+      'five',
+    )
     const fields = (m: Record<string, unknown>) => {
       const { v, t, from, ...rest } = m
       assert.equal(v, 1)
@@ -196,8 +236,11 @@ describe('notices from another tab: which, never what', () => {
       { kind: 'host', op: 'clear', ns: 'device' },
       { kind: 'host', op: 'put', ns: 'device' },
     ])
+    // Which store - never which fact, never its text.
+    assert.deepEqual(onMemory.messages.map(fields), [{ kind: 'host', op: 'put', ns: 'memory' }])
     onModels.close()
     onCore.close()
+    onMemory.close()
   })
 
   test('a localStorage key of another tab: heard by its key (or a clear), nothing else', () => {
@@ -340,11 +383,19 @@ describe('"Delete everything" or a restore in another tab: this one writes nothi
     assert.equal(otherTabs.takeReplacedNote(), undefined, 'said once')
   })
 
-  test('a frozen tab writes none of its own: settings, the MCP list, the model records', async () => {
+  test('a frozen tab writes none of its own: settings, the MCP list, the model records, the memory', async () => {
     otherTabs._resetOtherTabs()
     local.clear()
     await modelsDb.putModels(recordOf(1))
+    const facts = new FactsStore()
+    assert.ok((await facts.add('Prefers metric units', 'person')).ok)
     otherTabs.freeze()
+    await assert.rejects(() => facts.add('Lives in Lyon', 'person'), /frozen/)
+    await assert.rejects(() => facts.clear(), /frozen/)
+    assert.deepEqual(
+      facts.list().map((f) => f.text),
+      ['Prefers metric units'],
+    )
     settings.writeSettings({ ...settings.readSettings(), approvalMode: 'autopilot' })
     settings.updateSettings({ pictures: 'draw' })
     records.writeRecords([])

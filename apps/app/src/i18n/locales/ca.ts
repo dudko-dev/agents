@@ -299,6 +299,7 @@ const ca: Catalog = {
   'bk.part.models': 'Models triats: {count}',
   'bk.part.skills': 'Habilitats: {count}',
   'bk.part.mcp': 'Servidors MCP: {count}',
+  'bk.part.memory': 'Memòria: {count}',
   'bk.part.bad': 'Aquesta part no ha superat les comprovacions i queda fora.',
   'bk.replaceSkills': 'Substitueix les meves habilitats amb el mateix nom: {names}',
   'bk.merge':
@@ -327,6 +328,8 @@ const ca: Catalog = {
   'bk.res.skills':
     'Habilitats: afegides {added}, substituïdes {replaced}, teves conservades {kept}.',
   'bk.res.mcp': 'Servidors MCP: afegits {added}, ja hi eren {kept}.',
+  'bk.res.memory': 'Memòria: {added} afegits, {kept} ja hi eren.',
+  'bk.res.memoryFull': 'La memòria és plena: {count} no s’han afegit.',
   'bk.res.models': 'Models triats: restaurats.',
   'bk.res.settings': 'Configuració: restaurada.',
   'bk.res.keys': 'Claus: restaurades {added}, conservades {kept} (aquest dispositiu té les seves).',
@@ -339,6 +342,35 @@ const ca: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplicació i dades',
   'common.cancel': 'Cancel·la',
+  'mem.title': 'Memòria',
+  'mem.lead':
+    'El que l’assistent recorda de tu en cada xat nou: el teu nom, la teva ciutat, com t’agraden les respostes. Desa un fet quan li demanes que recordi alguna cosa o quan li dius alguna cosa útil per a més endavant, i mostra cada desament al xat amb «Desfés». Es guarda en aquest dispositiu i s’envia amb cada petició al model que respon.',
+  'mem.on': 'Recorda coses sobre mi',
+  'mem.off':
+    'Desactivat: l’assistent no veu ni desa res d’aquí. El que s’ha desat es queda fins que ho esborris.',
+  'mem.addLabel': 'Afegeix un fet sobre tu',
+  'mem.add': 'Afegeix',
+  'mem.addHint':
+    'Un fet breu, per exemple «Faig servir unitats mètriques». Fins a {max} caràcters.',
+  'mem.count': 'Desats: {count} de {max}',
+  'mem.none': 'Encara no es recorda res.',
+  'mem.byYou': 'Afegit per tu · {date}',
+  'mem.byAssistant': 'Desat per l’assistent · {date}',
+  'mem.edit': 'Edita',
+  'mem.editLabel': 'El fet',
+  'mem.save': 'Desa',
+  'mem.forgetAll': 'Oblida-ho tot',
+  'mem.forgetAllConfirm': 'Vols oblidar tot el que l’assistent recorda de tu? No es pot desfer.',
+  'mem.data':
+    'La memòria forma part de la còpia de seguretat com a dades, igual que els xats: no està sota la frase de pas. «Esborra-ho tot en aquest dispositiu» també l’esborra.',
+  'mem.err.empty': 'Primer escriu el fet.',
+  'mem.err.long': 'Un fet pot tenir fins a {max} caràcters. Divideix-lo en fets més curts.',
+  'mem.err.secret': 'Això sembla una contrasenya o una clau. La memòria no en guarda mai.',
+  'mem.err.card': 'Això sembla un número de targeta. La memòria no en guarda mai.',
+  'mem.err.duplicate': 'Això ja es recorda.',
+  'mem.err.full': 'La memòria és plena. Esborra un fet per fer-hi lloc.',
+  'mem.err.missing': 'Aquest fet ja no és a la memòria.',
+  'mem.err.failed': 'No s’ha pogut desar. Torna-ho a provar.',
   'sk.title': 'Habilitats',
   'sk.lead':
     'Una habilitat és un conjunt d’instruccions per a un tipus de tasca. L’assistent veu la descripció de cada habilitat i només llegeix la resta quan una tasca ho necessita.',
@@ -592,6 +624,11 @@ const ca: Catalog = {
     'Encara no hi ha fitxers. Aquí apareix el que adjuntes i el que escriu l’assistent.',
   'awr.download': 'Baixa',
   'awr.delete': 'Esborra',
+  'awr.memorySaved': 'Recordat',
+  'awr.memoryUpdated': 'Memòria actualitzada',
+  'awr.memoryForgotten': 'Oblidat',
+  'awr.memoryUndo': 'Desfés',
+  'awr.memoryUndone': 'Desfet',
   'awr.preview': 'Previsualització',
   'awr.remove': 'Treu {name}',
   'awr.noAttachmentsWhileBusy':

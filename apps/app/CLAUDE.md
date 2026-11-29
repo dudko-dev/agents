@@ -58,12 +58,14 @@ its own.
 - **Consent as the core does it.** `toolApproval` defaults to `ask-writes`: `run_js` is a write
   for consent, so it asks (the card shows the code), and so do `fs_write`, `fs_delete` and every
   MCP tool; `run_sql` / `sql_tables` are read-only (one in-memory database per run, nothing
-  outside it). Three tools run WITHOUT a card, by the core's `toolApproval.rules`
+  outside it). Five tools run WITHOUT a card, by the core's `toolApproval.rules`
   (`src/agent/consent.ts`, exact names, `'allow'`): `generate_image` (a new file in `/media`,
-  never over an existing one, at most 4 a run, only with an image model the person picked), and
+  never over an existing one, at most 4 a run, only with an image model the person picked),
   `pdf_to_markdown` / `vectorize_image` (a file derived from one of the workspace) - but when
   what those two would write is already there, they ask through the run's gate as `fs_write` of
-  that path (`replaceConsent` in `tools/docs/tools.ts`), before any work. A rule wins over the
+  that path (`replaceConsent` in `tools/docs/tools.ts`), before any work -, and the memory's
+  `remember_fact` / `forget_fact` (a fact about the person in the app's store on this device, the
+  owner's choice: checked by `checkFact`, shown as a card in the answer with Undo). A rule wins over the
   mode, so `generate_image` is not asked under "Ask always" and runs under "Read only" too (the
   core has no per-mode rule: a proposal). Do not weaken the default, and do not add a name or a
   glob to the rules: `tests/consent.test.ts` pins the list and that `run_js` / `fs_write` /
@@ -119,6 +121,25 @@ its own.
   The model still gets the recording, transcribed, and the core's "See the attachments.". Guards:
   `tests/voice.test.ts`, `e2e/voice.spec.ts` (+ mutation checks). Which providers, and why not the
   others: "Voice" under Conventions.
+- **Memory: facts about the person, as data.** Settings → Memory (on by default; `settings.memory`,
+  added without a version - absent = on). `src/memory/`: `facts` (pure: `checkFact` - one clean
+  line, the core's `findSecret` on the text as given and as cleaned, `hasCardNumber` (Luhn), the
+  same fact twice by `factKey`, `MEMORY_LIMITS` 100 facts / 300 characters / ~4,000 tokens by the
+  core's `estimateTokens`; `memoryInstruction` - `MEMORY_RULE` and the facts oldest first between
+  `<<<memory` / `memory>>>`, framed as data ABOUT the user, `factLine` cleans each again and spaces
+  out any run of three angle brackets), `store` (`FactsStore` on `STORAGE.memory`: every change ONE
+  readwrite transaction that reads, checks and writes - two tabs cannot both take the last place;
+  posts the `memory` host notice; `onversionchange` like `models-db`; page memory without
+  IndexedDB; frozen: refuses), `tools` (`remember_fact` - with `replaces` -, `forget_fact` by text;
+  writes, not read-only, run without a consent card by name in `CONSENT_RULES` - the card in the
+  answer with Undo is the person's check), `cards` (`memoryEventOf` reads a call's result
+  back field by field, `undoStateOf` from the store, so a card holds after a reload; `undoMemory`).
+  The core's `learning` was not used: a lesson is a skill picked by description and framed as the
+  agent's own experience; a fact is always relevant and the person's. The instruction takes the
+  facts from `use-app-agent`'s deferred `extras` - never mid-run; the agent is built once they
+  were read (`ChatRoute`). Helpers get none of it (`tests/memory.test.ts` scans the helper's
+  tools). The card is the React package's `MemoryCard`, drawn by `renderToolCard`. Guards:
+  `tests/memory.test.ts` (+ mutation checks), `e2e/memory.spec.ts`.
 - **Every string through the catalog.** `src/i18n/en.ts` is the source (`MessageKey`); 32 more
   locales are lazily loaded chunks. A new key goes into every catalog in the same change
   (`tests/i18n.test.ts` fails on a missing key, a placeholder mismatch or a missing plural form).
@@ -137,11 +158,12 @@ its own.
   (Back, title, Close - Close only when a provider is connected); `e2e/settings-close.spec.ts`; the chat itself is `ui/ChatRoute.tsx`, a lazy chunk (core, `ai`, zod, the React
   package's chat) loaded after onboarding and precached.
 - `src/storage.ts` — the namespace (see above), incl. the `files` database (the workspace; its
-  own, so clearing files never touches keys), the not-yet-opened `knowledge` database, and
+  own, so clearing files never touches keys), the not-yet-opened `knowledge` database (the RAG
+  index: it can be built again, never in a backup), the `memory` database (the facts), and
   `DATABASES` ("delete everything"); `SHARED_KEYS` (the localStorage keys another tab's write is
-  followed on), `HOST_NOTICES` (the app's own `host` notices: `models`, `device`),
+  followed on), `HOST_NOTICES` (the app's own `host` notices: `models`, `memory`, `device`),
   `onOtherTabChange` (what each `SharedScope` hears; the listener is told THAT, nothing else; a
-  burst is one call, `SETTLE_MS`) and `tellOtherTabs` (`credentials`, `models`, `wiped`,
+  burst is one call, `SETTLE_MS`) and `tellOtherTabs` (`credentials`, `models`, `memory`, `wiped`,
   `restored`) - see "Several tabs".
 - `src/files/` — `workspace` (`Workspace`: the core's `VirtualFileSystem` on `STORAGE.files`, plus
   `onWriteFailure` - a write that failed is said in the chat -, `place`: a NEW file of the
@@ -353,7 +375,11 @@ its own.
   install hint). A security boundary: the file is somebody else's bytes. `format` (ONE ZIP by
   `files/zip.ts`: `manifest.json` - format, version, created, the build, counts, a random id -,
   `chats/<n>.json` one chat record each, `settings.json` as stored, `models.json` the choices
-  only, `skills.json` the person's own, `mcp.json` the records, `files.json` + `files/<n>`: the
+  only, `skills.json` the person's own, `mcp.json` the records, `memory.json` the memory's facts
+  (version 2 on; data, NOT under the passphrase - the chats they came from are in the clear, a
+  backup without a passphrase must bring the memory back, and no credential is ever in it;
+  `checkFacts`: each through `checkFact` exactly as kept; restored merged - a fact there already
+  kept, a full memory leaves the rest out, counted), `files.json` + `files/<n>`: the
   workspace's files under NUMBERS, never their names; `keys.enc.json` ONLY with a passphrase; the
   zod schemas; `BACKUP_UNZIP_LIMITS`: what the writer can make - `ZIP_LIMITS` - and no more),
   `keys` (PBKDF2-SHA256, 600 000 rounds, 16-byte salt → AES-GCM 256, 12-byte IV, additional data
@@ -447,8 +473,8 @@ pnpm nx typecheck app && pnpm nx format:check app
 - Prettier as the root (`src/**/*.{ts,tsx,css}`, `tests`, `e2e`, the configs).
 - Imports with `.ts` / `.tsx` extensions (Vite and Node's type stripping both read them).
 - Settings is tabs (`SETTINGS_TABS`: Providers, Models, Images, Web search - only when a
-  connected provider can search -, Voice, Skills, MCP servers, App and data); Skills, MCP, Backup
-  and Voice are lazy chunks, precached (the MCP connector is not: ~70 KB gzipped,
+  connected provider can search -, Voice, Memory, Skills, MCP servers, App and data); Memory,
+  Skills, MCP, Backup and Voice are lazy chunks, precached (the MCP connector is not: ~70 KB gzipped,
   fetched on demand). In Settings every control is at least 40 px tall.
 - Prettier is run on `.ts` / `.tsx` / `.css` only (the package's `format` script): `prettier
   --write src` would also rewrite the built-in `SKILL.md` files and the JSON fixtures.
@@ -562,6 +588,8 @@ pnpm nx typecheck app && pnpm nx format:check app
     language is followed by `I18nProvider`'s `followLanguage` without being written again.
   - Files and skills (`files`, `skills`): the React package's panel follows by itself; the app's
     count and HTML preview (`WorkspacePanel`) and `SkillsStore` read again.
+  - The memory (`memory`, the app's `host` notice): `FactsStore` reads again - Settings' list and
+    the agent's next build (never mid-run) follow.
   - "Delete everything" / a restore (`wiped` / `restored`, the `device` notice, posted last -
     after the Web Storage was cleared and every deletion asked for, or after the restore's
     writes): the other tabs `startAgain` (`state/other-tabs.ts`): frozen (`writeSettings`,

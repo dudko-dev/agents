@@ -18,6 +18,7 @@ import { applyMoves } from '../files/moves.ts'
 import { useHasServers, useMcp } from '../mcp/use-mcp.ts'
 import { BUILTIN_SKILLS } from '../skills/index.ts'
 import { activeSkills, getSkillsStore, useUserSkills } from '../skills/store.ts'
+import { getFactsStore, useFacts } from '../memory/store.ts'
 import { STORAGE } from '../storage.ts'
 import { ChatScreen } from './ChatScreen.tsx'
 
@@ -58,6 +59,8 @@ export default function ChatRoute(props: {
   voice: ChatVoice
   /** The skills switched off in Settings, by name. */
   skillsOff: string[]
+  /** Memory (Settings → Memory): the assistant knows and keeps facts about the person. */
+  memory: boolean
   approvalMode: ToolApprovalMode
   onApprovalMode: (mode: ToolApprovalMode) => void
   onSettings: () => void
@@ -84,19 +87,38 @@ export default function ChatRoute(props: {
     }),
     [own.skills, own.rev, off],
   )
+  // The facts the assistant keeps about the person (another tab's change is read again by the
+  // store); with memory off the agent gets none of them, and no tool to keep one.
+  const [factStore] = useState(getFactsStore)
+  useEffect(() => void factStore.load().catch(() => {}), [factStore])
+  const kept = useFacts(factStore)
+  const facts = useMemo(
+    () =>
+      props.memory && kept.loaded
+        ? {
+            list: kept.facts,
+            // The facts themselves: what the instruction is made of.
+            key: kept.facts.map((f) => `${f.id}:${f.text}`).join('\n'),
+          }
+        : undefined,
+    [props.memory, kept],
+  )
   // The person's MCP servers: the connector is loaded only when there is one to connect (one
   // added in another tab counts).
   const mcp = useMcp(useHasServers()).state
   const { agent, files, takeUnavailable, takeImageRefusals, takeSearchFailures, helpers } =
     useAppAgent({
       versions: props.versions,
-      picks: props.picks,
+      // With memory on, the agent is built once the facts were read: a first message sent at
+      // once still has them.
+      picks: props.memory && !kept.loaded ? undefined : props.picks,
       listings: props.listings,
       image: props.image,
       transcription: props.voice.voiceMessages,
       search: props.search,
       skills,
       mcp,
+      facts,
       approvalMode: props.approvalMode,
       pictures: props.pictures,
       locale,
@@ -191,6 +213,8 @@ export default function ChatRoute(props: {
         onModels={props.onModels}
         install={props.install}
         onSettings={props.onSettings}
+        facts={factStore}
+        kept={kept.facts}
       />
     </div>
   )
