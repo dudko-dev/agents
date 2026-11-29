@@ -721,13 +721,15 @@ test('labels: every elicitation label has an English default, every reason the c
 
 // ── over real sockets: the queue as the core's onElicitation ─────────────
 
-const until = async <T>(read: () => T | undefined, what: string): Promise<T> => {
-  for (let i = 0; i < 500; i++) {
+// Bounded by time, generously (it only costs time when the test fails): a loaded machine is late.
+const until = async <T>(read: () => T | undefined, what: string, ms = 30_000): Promise<T> => {
+  const end = Date.now() + ms
+  for (;;) {
     const value = read()
     if (value !== undefined) return value
+    if (Date.now() > end) throw new Error(`timed out waiting for ${what}`)
     await new Promise((resolve) => setTimeout(resolve, 10))
   }
-  throw new Error(`timed out waiting for ${what}`)
 }
 
 type Connected = {

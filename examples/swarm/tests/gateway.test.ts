@@ -700,7 +700,7 @@ test('events: replay after the cursor (paged), Last-Event-ID wins, then live', a
     row(1, 1, 3),
     row(1, 2, 1),
   ])
-  const all = await readSse(`${base}/sessions/s1/events`, auth, (seen) => seen.length >= 5, 5000)
+  const all = await readSse(`${base}/sessions/s1/events`, auth, (seen) => seen.length >= 5)
   assert.equal(all.status, 200)
   assert.deepEqual(
     all.events.map((e) => e.id),
@@ -729,9 +729,11 @@ test('events: replay after the cursor (paged), Last-Event-ID wins, then live', a
     ['1:2:1'],
   )
 
-  // Live: the stream is open and caught up; a new row and its NOTIFY reach it.
-  const live = readSse(`${base}/sessions/s1/events?after=1:2:1`, auth, (s) => s.length >= 2, 5000)
-  await new Promise((r) => setTimeout(r, 150))
+  // Live: the stream is open and caught up; a new row and its NOTIFY reach it. (Caught up: it
+  // has read what was stored - the store reads at the call - so the rows below come live.)
+  const reads = afterCalls
+  const live = readSse(`${base}/sessions/s1/events?after=1:2:1`, auth, (s) => s.length >= 2)
+  await until(() => afterCalls > reads, 'the live stream to read what is stored')
   append('s1', row(1, 2, 2))
   append('s1', row(1, 2147483647, 0, 'turn.ended'))
   const got = await live
@@ -767,7 +769,8 @@ test('events: bad cursor 400, unknown session 404, idle streams get keep-alives'
 })
 
 test('events: the connection cap answers 503; shutdown ends the open streams', async () => {
-  await new Promise((r) => setTimeout(r, 100))
+  // The streams of the tests before are gone: the cap counts only this test's.
+  await until(() => hub.size() === 0, 'no stream open')
   const held = Array.from({ length: 3 }, () => {
     const ac = new AbortController()
     return {
@@ -789,11 +792,11 @@ test('events: the connection cap answers 503; shutdown ends the open streams', a
     }),
   )
   assert.ok(afterCalls >= before)
-  await new Promise((r) => setTimeout(r, 50))
-  assert.equal(hub.size(), 0)
+  await until(() => hub.size() === 0, 'every stream gone from the hub')
 })
 
-const until = async (ok: () => boolean, what: string, ms = 3000): Promise<void> => {
+// Generous on purpose: the bound only costs time when the test fails.
+const until = async (ok: () => boolean, what: string, ms = 30_000): Promise<void> => {
   const deadline = Date.now() + ms
   while (!ok()) {
     assert.ok(Date.now() < deadline, what)

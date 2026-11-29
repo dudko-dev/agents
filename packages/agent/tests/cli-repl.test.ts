@@ -88,14 +88,23 @@ const finish = async (repl: IRepl): Promise<void> => {
   ])
 }
 
+// A model answer held until the test lets it go (the scripted reply's `after`): the REPL acts
+// while the call is open, however slow the machine.
+const held = (): { until: Promise<void>; release: () => void } => {
+  let release!: () => void
+  const until = new Promise<void>((resolve) => (release = resolve))
+  return { until, release }
+}
+
 test('REPL: a line typed while the agent works is delivered at the step boundary, re-plans, and enters the history', async () => {
+  // Step a answers only once the line typed meanwhile is queued: no delay the typing must beat.
+  const typed = held()
   const script: Script = (req) => {
     switch (stageOf(req)) {
       case 'planner':
         return { text: planJson('a', 'b') }
       case 'executor':
-        // Step a is slow: there is time to type.
-        return stepOf(req) === 'a' ? { text: 'did a', delayMs: 1500 } : { text: 'did b' }
+        return stepOf(req) === 'a' ? { text: 'did a', after: typed.until } : { text: 'did b' }
       case 'replanner':
         return { text: JSON.stringify({ mode: 'continue', reason: 'still fits' }) }
       default:
@@ -109,6 +118,8 @@ test('REPL: a line typed while the agent works is delivered at the step boundary
     repl.say('go')
     await repl.until(/\[step 1\]/)
     repl.say('use metric units')
+    await repl.until(/\[you->agent\] queued/)
+    typed.release()
     await repl.until(/\[meta\]/)
 
     const out = repl.out()
@@ -147,11 +158,13 @@ test('REPL: a line typed while the agent works is delivered at the step boundary
     assert.equal(at(llm, 'replanner').length, 2, 'one forced look per run that was spoken to')
   } finally {
     await finish(repl).catch(() => repl.child.kill())
+    typed.release()
     await llm.close()
   }
 })
 
 test('REPL: a line typed while the answer is written is sent as the next prompt', async () => {
+  const typed = held()
   const script: Script = (req) => {
     switch (stageOf(req)) {
       case 'planner':
@@ -159,10 +172,11 @@ test('REPL: a line typed while the answer is written is sent as the next prompt'
       case 'executor':
         return { text: 'did a' }
       default:
-        // The first answer is slow; the follow-up's is not.
+        // The first answer waits until the line typed while it is written is queued (no delay
+        // the typing must beat); the follow-up's does not.
         return userOf(req).includes('one more thing')
           ? { text: 'Second answer.' }
-          : { text: 'First answer.', delayMs: 1500 }
+          : { text: 'First answer.', after: typed.until }
     }
   }
   const llm = await startLocalOpenAI(script)
@@ -176,6 +190,8 @@ test('REPL: a line typed while the answer is written is sent as the next prompt'
     }
     assert.equal(at(llm, 'synthesizer').length, 1)
     repl.say('and one more thing')
+    await repl.until(/\[you->agent\] queued/)
+    typed.release()
     await repl.until(/Second answer\./)
 
     const out = repl.out()
@@ -190,16 +206,18 @@ test('REPL: a line typed while the answer is written is sent as the next prompt'
     assert.ok(!at(llm, 'executor').some((r) => userOf(r).includes('NEW MESSAGE')))
   } finally {
     await finish(repl).catch(() => repl.child.kill())
+    typed.release()
     await llm.close()
   }
 })
 
 test('REPL: during a run a command is a hint, /agents says nothing runs, and Ctrl-C-free exit still works', async () => {
+  const typed = held()
   const script: Script = (req) =>
     stageOf(req) === 'planner'
       ? { text: planJson('a') }
       : stageOf(req) === 'executor'
-        ? { text: 'did a', delayMs: 1200 }
+        ? { text: 'did a', after: typed.until }
         : { text: 'Done.' }
   const llm = await startLocalOpenAI(script)
   const repl = startRepl(llm)
@@ -212,6 +230,9 @@ test('REPL: during a run a command is a hint, /agents says nothing runs, and Ctr
     repl.say('/compact') // a REPL command is not a message to the agent
     repl.say('/agents')
     repl.say('/stop')
+    // The step answers once the three were answered during the run (no delay to beat).
+    await repl.until(/\[stop\]\s+no subagent is running/)
+    typed.release()
     await repl.until(/\[meta\]/)
     const out = repl.out()
     assert.match(out, /\[hint\]\s+commands work between runs/)
@@ -221,6 +242,7 @@ test('REPL: during a run a command is a hint, /agents says nothing runs, and Ctr
     assert.equal(at(llm, 'replanner').length, 0, 'nothing was said, so nothing forced a replan')
   } finally {
     await finish(repl).catch(() => repl.child.kill())
+    typed.release()
     await llm.close()
   }
 })

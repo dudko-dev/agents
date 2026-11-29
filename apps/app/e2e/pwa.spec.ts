@@ -132,23 +132,45 @@ test('an app shell file that is not a 200 fails the install: nothing is cached, 
   context,
 }) => {
   await context.route('**/app/icons/icon-192.png', (route) => route.fulfill({ status: 500 }))
+  // The outcome of THIS page's registration, from the registration itself: the page's own
+  // `register()` call is followed to its worker, and that worker to its last state. Asking
+  // `getRegistration()` afterwards cannot tell "not registered yet" from "the failed install was
+  // removed" - and read as the second while it was the first, the caches were counted while the
+  // install was still filling them.
+  await page.addInitScript(() => {
+    const sw = navigator.serviceWorker
+    const register = sw.register.bind(sw)
+    ;(window as unknown as { installOutcome: Promise<string> }).installOutcome = new Promise(
+      (resolve) => {
+        sw.register = (...args: Parameters<typeof register>) =>
+          register(...args).then(
+            (reg) => {
+              const worker = reg.installing ?? reg.waiting ?? reg.active
+              const settled = () =>
+                worker && (worker.state === 'redundant' || worker.state === 'activated')
+              if (!worker) resolve('no worker')
+              else if (settled()) resolve(worker.state)
+              else
+                worker.addEventListener('statechange', () => {
+                  if (settled()) resolve(worker.state)
+                })
+              return reg
+            },
+            (err: unknown) => {
+              resolve(`refused: ${String(err)}`)
+              throw err
+            },
+          )
+      },
+    )
+  })
   await page.goto('./')
+  // 'redundant' is the install's rejection: the worker's `waitUntil` promise rejected - which it
+  // does only after it has deleted the cache it was filling.
   const state = await page.evaluate(
-    () =>
-      new Promise<string>((resolve) => {
-        void navigator.serviceWorker.getRegistration().then((reg) => {
-          const worker = reg?.installing ?? reg?.waiting ?? reg?.active
-          if (!worker) return resolve('none')
-          if (worker.state === 'redundant' || worker.state === 'activated')
-            return resolve(worker.state)
-          worker.addEventListener('statechange', () => {
-            if (worker.state === 'redundant' || worker.state === 'activated') resolve(worker.state)
-          })
-        })
-        setTimeout(() => resolve('timeout'), 10_000)
-      }),
+    () => (window as unknown as { installOutcome: Promise<string> }).installOutcome,
   )
-  expect(['redundant', 'none']).toContain(state)
+  expect(state).toBe('redundant')
   expect(await page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(false)
   expect(await page.evaluate(async () => (await caches.keys()).length)).toBe(0)
 })

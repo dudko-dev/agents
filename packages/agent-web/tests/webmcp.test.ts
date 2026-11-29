@@ -225,7 +225,8 @@ test("connectWebMcp: the page's tools become agent tools, run through executeToo
     inputSchema: { type: 'object', properties: {} },
   })
   listeners.toolchange()
-  await new Promise((r) => setTimeout(r, 10))
+  // The refresh is asynchronous: wait for what it reports, not for a while.
+  for (let i = 0; changed === 0 && i < 10_000; i += 1) await new Promise((r) => setImmediate(r))
   assert.deepEqual(Object.keys(web.tools), ['search', 'buy', 'more'])
   assert.equal(changed, 1)
   web.close()

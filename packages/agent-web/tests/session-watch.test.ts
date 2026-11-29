@@ -18,7 +18,7 @@ import {
   type SessionRunState,
 } from '../dist/index.js'
 import { scriptedModel, stageOf, type CallInfo, type Reply } from './helpers/scripted-model.ts'
-import { gate, inTab, installFakeLocks, settle, spyChannel, until } from './helpers/tabs.ts'
+import { elapse, gate, inTab, installFakeLocks, spyChannel, turn, until } from './helpers/tabs.ts'
 
 // A run watched and steered from ANOTHER tab: the tab that holds the session's lock relays the
 // run's events on the session's channel and answers a message and a stop - nothing else.
@@ -105,11 +105,11 @@ test('watch: another tab sees the run live, from run.start to the answer, then i
   const b = watcher(db)
   const run = a.run()
   await a.started
-  await until(() => b.watch.state.running, 2000, 'running')
+  await until(() => b.watch.state.running, 'running')
   assert.equal(b.watch.state.runId, a.events[0].type === 'run.start' ? a.events[0].runId : '?')
   a.release()
   await run
-  await until(() => !b.watch.state.running, 2000, 'idle')
+  await until(() => !b.watch.state.running, 'idle')
   // The same events, in the same order, numbered as the run numbered them.
   assert.deepEqual(b.events, cloned(a.events))
   assert.equal(b.events[0].type, 'run.start')
@@ -123,14 +123,13 @@ test('watch: a tab that joins late gets what happened so far first, then the res
   const a = await runner(db)
   const run = a.run()
   await a.started
-  await settle()
   const b = watcher(db)
-  await until(() => b.watch.state.running, 2000, 'the replay')
+  await until(() => b.watch.state.running, 'the replay')
   assert.ok(b.events.length > 0 && b.events[0].type === 'run.start', 'opens with the run')
   assert.deepEqual(b.events, cloned(a.events.slice(0, b.events.length)))
   a.release()
   await run
-  await until(() => !b.watch.state.running, 2000, 'idle')
+  await until(() => !b.watch.state.running, 'idle')
   assert.deepEqual(b.events, cloned(a.events), 'nothing missing, nothing twice')
   b.watch.close()
 })
@@ -142,13 +141,13 @@ test('watch: a message from another tab reaches the model at the next boundary',
   const b = watcher(db)
   const run = a.run({ control })
   await a.started
-  await until(() => b.watch.state.running, 2000, 'running')
+  await until(() => b.watch.state.running, 'running')
   assert.equal(await b.watch.send('  use metric units  '), true)
   a.release()
   await run
   const second = a.calls.filter((c) => stageOf(c) === 'executor')[1]
   assert.match(second.user, /use metric units/)
-  await until(() => b.events.some((e) => e.type === 'message.delivered'), 2000, 'delivered')
+  await until(() => b.events.some((e) => e.type === 'message.delivered'), 'delivered')
   assert.ok(b.events.some((e) => e.type === 'message.queued' && e.text === 'use metric units'))
   b.watch.close()
 })
@@ -160,19 +159,27 @@ test('watch: without a control on the run a message is refused (the run never pl
   const b = watcher(db)
   const run = a.run()
   await a.started
-  await until(() => b.watch.state.running, 2000, 'running')
-  const asked = Date.now()
-  assert.equal(await b.watch.send('hello'), false)
-  // Refused by the running tab - an answer, not a timeout.
-  assert.ok(Date.now() - asked < 1000, 'answered at once')
+  await until(() => b.watch.state.running, 'running')
+  // Refused by the running tab - its answer, not the watcher's timeout. A stop sent right after
+  // the message is taken (a run without a control can still be stopped), and the running tab
+  // answers the two in the order they were sent, on one channel: the refusal must be in first.
+  // (A refusal left to the watcher's timeout would come seconds after the stop's answer.)
+  const answered: string[] = []
+  const refused = b.watch.send('hello').then((ok) => (answered.push('message'), ok))
+  const stopped = b.watch.stop().then((ok) => (answered.push('stop'), ok))
+  assert.equal(await refused, false)
+  assert.equal(await stopped, true)
+  assert.deepEqual(answered, ['message', 'stop'], 'the refusal is an answer, not a timeout')
+  // Both answers were posted before the watcher had them: the page has them once it is drained.
+  await page.drained()
   assert.deepEqual(
     page.messages
       .filter((m) => (m as { t?: string }).t === 'ack')
       .map((m) => (m as { ok: boolean }).ok),
-    [false],
+    [false, true],
   )
   a.release()
-  await run
+  assert.equal((await run).stopped, true)
   b.watch.close()
   page.close()
 })
@@ -183,12 +190,12 @@ test('watch: Stop from another tab stops the run', async () => {
   const b = watcher(db)
   const run = a.run()
   await a.started
-  await until(() => b.watch.state.running, 2000, 'running')
+  await until(() => b.watch.state.running, 'running')
   assert.equal(await b.watch.stop(), true)
   a.release()
   const result = await run
   assert.equal(result.stopped, true)
-  await until(() => !b.watch.state.running, 2000, 'idle')
+  await until(() => !b.watch.state.running, 'idle')
   assert.equal(b.watch.state.ended, 'stopped')
   assert.ok(b.events.some((e) => e.type === 'stopped'))
   b.watch.close()
@@ -198,29 +205,36 @@ test('watch: a run in the SAME tab is not seen through the channel (its own onEv
   const db = freshDb()
   const a = await runner(db)
   const same = watcher(db, 'A')
+  // Another tab does see it: by the time its events are there, the run was announced and relayed.
+  const other = watcher(db)
   const run = a.run()
   await a.started
-  await settle(60)
+  await until(() => other.events.length > 0, 'the run, in another tab')
   assert.equal(same.watch.state.running, false)
   assert.deepEqual(same.events, [])
   a.release()
   await run
+  await until(() => other.watch.state.ended === 'done', 'the end, in another tab')
+  assert.equal(same.watch.state.running, false)
+  assert.deepEqual(same.events, [])
+  assert.deepEqual(same.states, [])
   same.watch.close()
+  other.watch.close()
 })
 
 test("watch: a tab that closes mid-run is noticed through the session's lock ('gone')", async () => {
   const db = freshDb()
   const name = channelOf(db)
   // Another tab took the lock and announced a run - then went away without a word.
-  let vanish!: () => void
+  let vanish: (() => void) | undefined
   void locks.request(name, {}, () => new Promise<void>((r) => (vanish = r)))
-  await settle()
+  await until(() => vanish !== undefined, 'the lock, taken')
   const page = spyChannel(name)
   const b = watcher(db)
   page.post({ v: 1, from: 'tabX', runId: 'run-x', t: 'run', state: 'running' })
-  await until(() => b.watch.state.running, 2000, 'running')
-  vanish()
-  await until(() => b.watch.state.ended === 'gone', 2000, 'gone')
+  await until(() => b.watch.state.running, 'running')
+  vanish?.()
+  await until(() => b.watch.state.ended === 'gone', 'gone')
   assert.equal(b.watch.state.running, false)
   b.watch.close()
   page.close()
@@ -230,14 +244,20 @@ test('watch: closed, it hears nothing more', async () => {
   const db = freshDb()
   const a = await runner(db)
   const b = watcher(db)
+  // A second watcher of the same tab, on the same channel: what it hears, the closed one would
+  // have heard in the same breath.
+  const open = watcher(db)
   b.watch.close()
   const run = a.run()
   await a.started
   a.release()
   await run
-  await settle(60)
+  await until(() => open.watch.state.ended === 'done', 'the whole run, in the watcher left open')
+  assert.ok(open.events.length > 0)
   assert.deepEqual(b.events, [])
+  assert.deepEqual(b.states, [])
   assert.equal(await b.watch.send('x'), false)
+  open.watch.close()
 })
 
 test('watch: without BroadcastChannel nothing crosses - the watch stays idle, the run still locks', async () => {
@@ -270,7 +290,7 @@ test('watch: events are clipped on the way (a string past RELAY_MAX_STRING), in 
   await a.started
   a.release()
   await run
-  await until(() => !b.watch.state.running, 2000, 'idle')
+  await until(() => !b.watch.state.running, 'idle')
   const at = (events: AgentEvent[]) =>
     events.find((e) => e.type === 'step.tool-result') as Extract<
       AgentEvent,
@@ -347,7 +367,7 @@ test('watch: no API key crosses - the model is built from the vault, every messa
   const result = await inTab('A', () => agent.run('hello'))
   assert.equal(result.final, 'the final answer')
   assert.ok(seenKeys.length > 0 && seenKeys.every((k) => k === `Bearer ${SECRET}`), 'it was used')
-  await until(() => b.watch.state.ended === 'done', 2000, 'done')
+  await until(() => b.watch.state.ended === 'done', 'done')
   const wire = JSON.stringify([sessionSpy.messages, storageSpy.messages, b.events])
   assert.ok(sessionSpy.messages.length > 3, 'the run was relayed')
   assert.ok(!wire.includes(SECRET), 'the key never crosses')
@@ -367,15 +387,25 @@ const rig = async (extra: Partial<BrowserAgentConfig> = {}) => {
   const page = spyChannel(channelOf(db))
   const run = a.run({ control })
   await a.started
-  await settle()
   const replies = (t: string) =>
     page.messages.filter((m) => (m as { t?: string }).t === t) as Record<string, unknown>[]
+  await until(() => replies('run').length > 0, 'the run, announced')
+  let asks = 0
   return {
     a,
     db,
     control,
     page,
     replies,
+    /**
+     * Resolves once the running tab has dealt with everything posted so far, and its answers are
+     * on the page: a `hello` of the page's own is answered (a replay) after them.
+     */
+    answered: async () => {
+      const id = `sync${(asks += 1)}`
+      page.post({ v: 1, from: 'p0', t: 'hello', id })
+      await until(() => replies('replay').some((m) => m.to === id), 'the running tab to catch up')
+    },
     finish: async () => {
       a.release()
       const r = await run
@@ -401,7 +431,7 @@ for (const [what, message] of malformedRequests) {
   test(`watch guard: a request with ${what} is ignored - no answer, no effect`, async () => {
     const r = await rig()
     r.page.post(message)
-    await settle(60)
+    await r.answered()
     assert.deepEqual(r.replies('ack'), [])
     assert.deepEqual(r.control.pending(), [])
     const result = await r.finish()
@@ -430,7 +460,6 @@ test('watch guard: an approval is never answered from another tab - only the run
   // The other tab SEES that the run waits for a person...
   await until(
     () => b.events.some((e) => e.type === 'tool.approval-requested'),
-    2000,
     'the request, relayed',
   )
   const request = b.events.find((e) => e.type === 'tool.approval-requested') as { id: string }
@@ -445,8 +474,25 @@ test('watch guard: an approval is never answered from another tab - only the run
   }
   let ran = false
   void a.started.then(() => (ran = true))
-  await settle(100)
+  // The running tab has dealt with all four once the last one - a message - is acknowledged...
+  await until(() => page.messages.some((m) => (m as { t?: string }).t === 'ack'), 'the ack')
+  // ...and whatever a forged answer would have set off (the decision's event, the tool) had a
+  // round trip of the channel to show: a question of the page's own, answered after them.
+  page.post({ v: 1, from: 'p1', t: 'hello', id: 'sync' })
+  await until(
+    () => page.messages.some((m) => (m as { t?: string; to?: string }).to === 'sync'),
+    'the running tab to catch up',
+  )
+  // A tool that a forged "yes" set going would start a few turns after that decision: a quiet
+  // period AFTER the round trip (the positive signal) gives it every chance to show.
+  await turn()
+  await elapse(100)
   assert.equal(ran, false, 'the tool did not run: nobody in the running tab said yes')
+  assert.equal(
+    a.events.some((e) => e.type === 'tool.approval-resolved'),
+    false,
+    'no decision was taken',
+  )
   // The text went in as a message for the model - not as a decision.
   assert.deepEqual(
     page.messages
@@ -465,7 +511,7 @@ test('watch guard: an approval is never answered from another tab - only the run
 test('watch guard: a message over RELAY_MAX_SEND_CHARS is refused, and nothing is queued', async () => {
   const r = await rig()
   r.page.post({ v: 1, from: 'p1', t: 'send', id: 'r1', text: 'x'.repeat(RELAY_MAX_SEND_CHARS + 1) })
-  await settle(60)
+  await r.answered()
   assert.deepEqual(
     r.replies('ack').map((m) => m.ok),
     [false],
@@ -473,7 +519,7 @@ test('watch guard: a message over RELAY_MAX_SEND_CHARS is refused, and nothing i
   assert.deepEqual(r.control.pending(), [])
   // The watcher refuses it before it is sent at all.
   const b = watcher(r.db)
-  await until(() => b.watch.state.running, 2000, 'running')
+  await until(() => b.watch.state.running, 'running')
   assert.equal(await b.watch.send('y'.repeat(RELAY_MAX_SEND_CHARS + 1)), false)
   b.watch.close()
   await r.finish()
@@ -484,7 +530,7 @@ test(`watch guard: at most RELAY_MAX_SENDS (${RELAY_MAX_SENDS}) messages from ot
   for (let i = 0; i <= RELAY_MAX_SENDS; i += 1) {
     r.page.post({ v: 1, from: 'p1', t: 'send', id: `r${i}`, text: `m${i}` })
   }
-  await settle(100)
+  await r.answered()
   const acks = r.replies('ack')
   assert.equal(acks.length, RELAY_MAX_SENDS + 1)
   assert.equal(acks.filter((m) => m.ok === true).length, RELAY_MAX_SENDS)
@@ -495,13 +541,15 @@ test(`watch guard: at most RELAY_MAX_SENDS (${RELAY_MAX_SENDS}) messages from ot
 
 test('watch: nothing of the run is posted until a tab asks - then a replay, then live events', async () => {
   const r = await rig()
-  assert.deepEqual(
-    r.page.messages.map((m) => (m as { t: string }).t),
-    ['run'],
-    'only "it runs": no event, no replay',
-  )
   r.page.post({ v: 1, from: 'p1', t: 'hello', id: 'w0' })
-  await until(() => r.replies('replay').length === 1, 2000, 'the replay')
+  await until(() => r.replies('replay').length === 1, 'the replay')
+  // Up to its answer to the ask (posted after everything the run had emitted by then - it was
+  // already in its tool), the running tab had said one thing.
+  assert.deepEqual(
+    r.page.messages.map((m) => (m as { t: string }).t).slice(0, 2),
+    ['run', 'replay'],
+    'only "it runs": no event, no replay, until a tab asked',
+  )
   const [first] = r.replies('replay')
   assert.ok((first.events as unknown[]).length > 0 && first.truncated === undefined)
   assert.equal((first.ns as number[]).length, (first.events as unknown[]).length)
@@ -513,10 +561,15 @@ test(`watch guard: one replay per ask, at most RELAY_MAX_REPLAYS_PER_SECOND full
   const r = await rig()
   r.page.post({ v: 1, from: 'p1', t: 'hello', id: 'w0' })
   r.page.post({ v: 1, from: 'p1', t: 'hello', id: 'w0' })
-  await settle(60)
-  assert.equal(r.replies('replay').length, 1, 'the same ask again gets nothing')
   for (let i = 1; i <= 9; i += 1) r.page.post({ v: 1, from: 'p1', t: 'hello', id: `w${i}` })
-  await until(() => r.replies('replay').length === 10, 2000, 'every ask answered')
+  await until(() => r.replies('replay').some((m) => m.to === 'w9'), 'the last ask answered')
+  // Answered in the order asked: by the answer to the last, the repeated first had its chance.
+  assert.equal(
+    r.replies('replay').filter((m) => m.to === 'w0').length,
+    1,
+    'the same ask again gets nothing',
+  )
+  assert.equal(r.replies('replay').length, 10, 'every ask answered, once')
   const replies = r.replies('replay')
   const full = replies.filter((m) => (m.events as unknown[]).length > 0)
   const empty = replies.filter((m) => (m.events as unknown[]).length === 0)
@@ -528,10 +581,10 @@ test(`watch guard: one replay per ask, at most RELAY_MAX_REPLAYS_PER_SECOND full
   )
   // A watcher refused a full replay still follows the run from there on.
   const b = watcher(r.db)
-  await until(() => b.watch.state.running, 2000, 'following')
+  await until(() => b.watch.state.running, 'following')
   assert.equal(b.watch.state.truncated, true)
   await r.finish()
-  await until(() => b.events.some((e) => e.type === 'final'), 2000, 'the rest of the run')
+  await until(() => b.events.some((e) => e.type === 'final'), 'the rest of the run')
   b.watch.close()
 })
 
@@ -556,17 +609,51 @@ const replay = (
 const final = { type: 'final', text: 'forged' }
 const hellos = (page: ReturnType<typeof spyChannel>) =>
   page.messages.filter((m) => (m as { t?: string }).t === 'hello') as { id: string }[]
-/** Make the watcher follow `runId` from its start, as the running tab would. */
+/**
+ * A watcher made after `page`, and the page has its first ask (a watcher asks "who runs this?"
+ * the moment it is made). From here on every ask the page sees answers something the page posted:
+ * counting them is exact. Without this wait a test that reads "the latest ask" may read the
+ * first one while the one it caused is still on its way - and answer an id the watcher has
+ * already replaced, which the watcher rightly drops.
+ */
+const watcherOn = async (page: ReturnType<typeof spyChannel>, db: string) => {
+  const b = watcher(db)
+  await until(() => hellos(page).length === 1, "the watcher's first ask")
+  return b
+}
+/** Announce `runId` as the running tab would; resolves with the id of the ask it caused. */
+const announce = async (page: ReturnType<typeof spyChannel>, runId: string): Promise<string> => {
+  const before = hellos(page).length
+  page.post(running(runId))
+  await until(() => hellos(page).length > before, 'its ask')
+  return hellos(page)[before].id
+}
+// The run each page plays the running tab for (see `follow`).
+const held = new WeakMap<object, { runId: string }>()
+/**
+ * Make the watcher follow `runId` from its start: the page plays the running tab - it announces
+ * the run and from then on answers EVERY ask with a replay of that run (nothing happened yet),
+ * as the running tab does. So whichever ask is the watcher's latest gets its answer, however the
+ * asks and the answers cross on the way. What the page posts next reaches the watcher after the
+ * announcement, and is passed on once the replay is in (an event that comes first is kept).
+ */
 const follow = async (
   page: ReturnType<typeof spyChannel>,
   b: ReturnType<typeof watcher>,
   runId: string,
 ) => {
-  const before = hellos(page).length
+  const playing = held.get(page)
+  if (playing) playing.runId = runId
+  else {
+    const now = { runId }
+    held.set(page, now)
+    page.heard.push((m) => {
+      const ask = m as { t?: string; id?: string }
+      if (ask.t === 'hello' && ask.id) page.post(replay(ask.id, [], now.runId))
+    })
+  }
   page.post(running(runId))
-  await until(() => hellos(page).length > before, 2000, 'its ask')
-  page.post(replay((hellos(page).at(-1) as { id: string }).id, [], runId))
-  await until(() => b.watch.state.running && b.watch.state.runId === runId, 2000, 'following')
+  await until(() => b.watch.state.running && b.watch.state.runId === runId, 'following')
 }
 type Page = ReturnType<typeof spyChannel>
 const forgedEvents: [string, (page: Page, b: ReturnType<typeof watcher>) => Promise<void>][] = [
@@ -587,45 +674,38 @@ const forgedEvents: [string, (page: Page, b: ReturnType<typeof watcher>) => Prom
   [
     'a run id that is not a run id',
     async (page) => {
+      // Not a run: the watcher asks nothing new, and its first ask is still the one it waits on -
+      // the replay is addressed right, and only its run id is wrong.
       page.post(running('../x'))
-      await settle()
       page.post(replay((hellos(page).at(-1) as { id: string }).id, [final], '../x'))
     },
   ],
   [
     'a replay for another watcher',
     async (page) => {
-      page.post(running('run-1'))
-      await settle()
+      await announce(page, 'run-1')
       page.post(replay('someoneelse', [final]))
     },
   ],
   [
     'a replay longer than RELAY_MAX_REPLAY_EVENTS',
     async (page) => {
-      page.post(running('run-1'))
-      await settle()
+      const ask = await announce(page, 'run-1')
       const many = Array.from({ length: 2001 }, () => ({ type: 'final.text-delta', delta: 'x' }))
-      page.post(replay((hellos(page).at(-1) as { id: string }).id, many))
+      page.post(replay(ask, many))
     },
   ],
   [
     'a replay with one bad event in it',
     async (page) => {
-      page.post(running('run-1'))
-      await settle()
-      page.post(replay((hellos(page).at(-1) as { id: string }).id, [final, 'not an event']))
+      page.post(replay(await announce(page, 'run-1'), [final, 'not an event']))
     },
   ],
   [
     'a replay whose entries are not numbered in order',
     async (page) => {
-      page.post(running('run-1'))
-      await settle()
       // Within the run's count (`n` 2), yet not rising: a repeated number.
-      page.post(
-        replay((hellos(page).at(-1) as { id: string }).id, [final, final], 'run-1', [1, 1], 2),
-      )
+      page.post(replay(await announce(page, 'run-1'), [final, final], 'run-1', [1, 1], 2))
     },
   ],
   [
@@ -641,17 +721,23 @@ for (const [what, forge] of forgedEvents) {
   test(`watch guard: ${what} is not passed on`, async () => {
     const db = freshDb()
     const page = spyChannel(channelOf(db))
-    const b = watcher(db)
-    await settle()
+    const b = await watcherOn(page, db)
     await forge(page, b)
-    await settle(60)
-    assert.deepEqual(b.events, [], 'nothing of the forgery reached the host')
-    assert.notEqual(b.watch.state.runId, '../x', 'never a bad run id')
-    // A well-formed run, and its next event, do reach it (a forged `n` silenced nothing).
+    // A well-formed run, and its next event, do reach it (a forged `n` silenced nothing) - and the
+    // forgery, posted before them by the same page, reached the watcher before them: when the real
+    // event is there, whatever the forgery was going to do is done.
     await follow(page, b, 'run-ok')
     page.post(ev('run-ok', 1, { type: 'final', text: 'ok' }))
-    await until(() => b.events.length > 0, 2000, 'the real event')
-    assert.deepEqual(b.events, [{ type: 'final', text: 'ok' }])
+    await until(() => b.events.length > 0, 'the real event')
+    assert.deepEqual(
+      b.events,
+      [{ type: 'final', text: 'ok' }],
+      'nothing of the forgery reached the host',
+    )
+    assert.ok(
+      b.states.every((state) => state.runId !== '../x'),
+      'never a bad run id',
+    )
     b.watch.close()
     page.close()
   })
@@ -664,17 +750,21 @@ test('watch guard: a gap or a forged `n` makes the watcher ask again, and the re
   const b = watcher(db)
   const run = a.run()
   await a.started
-  await until(() => b.events.length > 0, 2000, 'following')
+  await until(() => b.events.length > 0, 'following')
+  // The watcher asks again at most once a second (WATCH_RESYNC_MS, the library's own clock): its
+  // last ask must be that old before a gap makes it ask. A lower bound - late is as good.
+  await elapse(1100)
+  // Every ask so far is on the page by now: the next one is the gap's.
+  await page.drained()
   const asked = hellos(page).length
-  await settle(1100) // past the resync interval
   const live = page.messages.filter((m) => (m as { t?: string }).t === 'run')[0] as {
     runId: string
   }
   page.post(ev(live.runId, 1e9, final))
-  await until(() => hellos(page).length > asked, 2000, 'a new ask')
+  await until(() => hellos(page).length > asked, 'a new ask')
   a.release()
   await run
-  await until(() => !b.watch.state.running, 2000, 'idle')
+  await until(() => !b.watch.state.running, 'idle')
   assert.deepEqual(b.events, cloned(a.events), 'the forgery left nothing, missed nothing')
   b.watch.close()
   page.close()
@@ -683,10 +773,10 @@ test('watch guard: a gap or a forged `n` makes the watcher ask again, and the re
 test('watch guard: a key that reaches a prototype (`__proto__`) never crosses', async () => {
   const db = freshDb()
   const page = spyChannel(channelOf(db))
-  const b = watcher(db)
+  const b = await watcherOn(page, db)
   await follow(page, b, 'run-1')
   page.post(ev('run-1', 1, JSON.parse('{"type":"final","text":"x","__proto__":{"polluted":true}}')))
-  await until(() => b.events.length > 0, 2000, 'the event')
+  await until(() => b.events.length > 0, 'the event')
   const got = b.events[0] as unknown as Record<string, unknown>
   assert.equal(Object.getPrototypeOf(got), Object.prototype)
   assert.equal(got.polluted, undefined)
@@ -698,7 +788,7 @@ test('watch guard: a key that reaches a prototype (`__proto__`) never crosses', 
 test('watch guard: an oversized event from "the running tab" is clipped on arrival too', async () => {
   const db = freshDb()
   const page = spyChannel(channelOf(db))
-  const b = watcher(db)
+  const b = await watcherOn(page, db)
   await follow(page, b, 'run-1')
   page.post(
     ev('run-1', 1, {
@@ -708,7 +798,7 @@ test('watch guard: an oversized event from "the running tab" is clipped on arriv
       deep: { a: { b: { c: { d: { e: { f: { g: { h: { i: { j: 1 } } } } } } } } } },
     }),
   )
-  await until(() => b.events.length > 0, 2000, 'the event')
+  await until(() => b.events.length > 0, 'the event')
   const got = b.events[0] as unknown as {
     text: string
     list: unknown[]
@@ -730,7 +820,7 @@ test("watch: a message from another tab is marked as such on the running tab's e
   const b = watcher(db)
   const run = a.run({ control })
   await a.started
-  await until(() => b.watch.state.running, 2000, 'running')
+  await until(() => b.watch.state.running, 'running')
   control.send('typed here')
   assert.equal(await b.watch.send('typed there'), true)
   a.release()
@@ -752,7 +842,7 @@ test('watch: sessionRelay { control: false } - watched, never written to or stop
   const b = watcher(db)
   const run = a.run({ control })
   await a.started
-  await until(() => b.events.length > 0, 2000, 'followed')
+  await until(() => b.events.length > 0, 'followed')
   assert.equal(await b.watch.send('hello'), false)
   assert.equal(await b.watch.stop(), false)
   assert.deepEqual(control.pending(), [])
@@ -770,13 +860,12 @@ test('watch: sessionRelay false - the lock, and nothing posted at all', async ()
   await a.started
   assert.ok(locks.held().includes(channelOf(db)), 'still locked')
   page.post({ v: 1, from: 'p1', t: 'hello', id: 'w0' })
-  await settle(60)
-  assert.deepEqual(
-    page.messages.filter((m) => (m as { t?: string }).t !== 'hello'),
-    [],
-  )
   a.release()
   await run
+  // The whole run is over: whatever it posted - at its start, to the ask, at its end - is on the
+  // channel, and the page has all of it once the channel is drained.
+  await page.drained()
+  assert.deepEqual(page.messages, [])
   page.close()
 })
 
@@ -789,23 +878,49 @@ test("watch: 'gone' belongs to the run it was armed for - a resume under the sam
   const db = freshDb()
   const name = channelOf(db)
   const page = spyChannel(name)
-  let free!: () => void
-  void locks.request(name, {}, () => new Promise<void>((r) => (free = r)))
-  await settle()
-  const b = watcher(db)
+  let free: (() => void) | undefined
+  const take = async () => {
+    free = undefined
+    void locks.request(name, {}, () => new Promise<void>((r) => (free = r)))
+    await until(() => free !== undefined, 'the lock, taken')
+  }
+  await take()
+  const b = await watcherOn(page, db)
   await follow(page, b, 'run-x')
-  // The run ends and its resume (same id) starts at once - just as the watcher sees the lock free.
-  free()
-  // The watcher's next poll (a timer of the test's own keeps Node up meanwhile: the poll's is unref'd).
-  await Promise.race([new Promise<void>((resolve) => locks.onQuery.push(resolve)), settle(3000)])
-  await settle(5)
-  page.post({ v: 1, from: 'h1', runId: 'run-x', t: 'run', state: 'idle' })
-  void locks.request(name, {}, () => new Promise<void>((r) => (free = r)))
-  await follow(page, b, 'run-x')
-  await settle(500) // past the 300 ms grace of the check made before the resume
+  // The run ends and its resume (same id) starts at once - just as the watcher sees the lock
+  // free: in the very answer of its poll (the fake lock manager calls back right after it
+  // answered, before the watcher has read the answer). The end and the resume are on the channel
+  // before the watcher arms its 'gone' check, so they reach it before that check's 300 ms timer
+  // can fire - whatever the machine does meanwhile.
+  let resumed = 0
+  locks.onQuery.push(() => {
+    if ((resumed += 1) > 1) return
+    page.post({ v: 1, from: 'h1', runId: 'run-x', t: 'run', state: 'idle' })
+    void locks.request(name, {}, () => new Promise<void>((r) => (free = r)))
+    page.post(running('run-x'))
+  })
+  const before = b.states.length
+  free?.()
+  // (`until`'s timer keeps Node up meanwhile: the watcher's poll is unref'd.)
+  await until(() => resumed > 0, "the watcher's poll of the lock")
+  const armedAt = Date.now()
+  await until(
+    () => b.states.slice(before).some((state) => state.ended === 'done') && b.watch.state.running,
+    'the end, then the resume',
+  )
+  // Past the 300 ms grace of the check made before the resume (GONE_GRACE_MS, the library's own
+  // timer, armed before this one: it has fired by the time this one does). A quiet period after a
+  // positive signal - the resume is followed - not a wait for one.
+  await elapse(500)
+  assert.ok(Date.now() - armedAt >= 300, 'the grace is over')
   assert.equal(b.watch.state.running, true, 'the resume is not reported gone')
   assert.equal(b.watch.state.ended, undefined)
-  free()
+  assert.deepEqual(
+    b.states.filter((state) => state.ended === 'gone'),
+    [],
+    'at no point',
+  )
+  free?.()
   b.watch.close()
   page.close()
 })

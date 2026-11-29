@@ -65,7 +65,8 @@ export const captureMcpWire = async (
     // The 2025 revisions open a GET stream beside the first requests: wait for
     // it, so that it is in the record every time.
     if (protocol !== 'modern') {
-      const deadline = Date.now() + 3_000
+      // (Generous: a loaded machine opens it late, and a record without it is a false diff.)
+      const deadline = Date.now() + 30_000
       while (!seen.some((r) => r.method === 'GET') && Date.now() < deadline) {
         await new Promise((resolve) => setTimeout(resolve, 5))
       }
