@@ -28,6 +28,7 @@ import {
   type ThinkingLevel,
   type ThinkingStage,
 } from '../thinking.js'
+import type { IGeneratedPictures } from '../tools/media-shared.js'
 import type { AgentToolSet } from '../tools/types.js'
 import type { AgentLogger } from '../logger.js'
 import {
@@ -86,6 +87,16 @@ export interface AgentContext {
   plannerMode: ToolCallMode
   /** Tool-mode for the executor (from the executor model). */
   executorMode: ToolCallMode
+  /**
+   * Set when `generate_image`'s pictures may be shown to the executor's model
+   * (`media.viewGenerated` not off): the run's pictures, the host's setting, and whether a model
+   * is known to read pictures (the same answer the attachments get).
+   */
+  pictures?: {
+    desk: IGeneratedPictures
+    setting: boolean | undefined
+    readsImages: (model: LanguageModel) => boolean | undefined
+  }
   /** The run's tools (host + MCP + built-ins), already wrapped by the consent gate. */
   tools: AgentToolSet
   /** The catalogue as the planner sees it (condensed in search mode). */

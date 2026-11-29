@@ -81,11 +81,15 @@ let callSeq = 0
  * doGenerate (structured output, prompted rounds) and doStream (native tool
  * loop, synthesizer) are implemented, including reasoning and tool calls.
  */
-export const scriptedModel = (route: (info: CallInfo) => Reply) => {
+export const scriptedModel = (
+  route: (info: CallInfo) => Reply,
+  // Who the model says it is (`provider` / `modelId`): what the agent's capability checks read.
+  as: { provider?: string; modelId?: string } = {},
+) => {
   const calls: CallInfo[] = []
   const model = new MockLanguageModelV4({
-    provider: 'scripted',
-    modelId: 'scripted-1',
+    provider: as.provider ?? 'scripted',
+    modelId: as.modelId ?? 'scripted-1',
     // Accept links as-is (like Gemini / Claude), so the SDK never downloads them.
     supportedUrls: { '*/*': [/^https?:\/\//] },
     doGenerate: async (options: Record<string, unknown>) => {

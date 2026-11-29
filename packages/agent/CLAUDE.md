@@ -104,8 +104,19 @@
     `src/tools/media-shared.ts`, byte for byte: change both (`tests/media-shared.test.ts` compares
     them, and the two copies of `tests/helpers/media-models.ts`, the mock models). Models are the AI
     SDK's (`generateImage` / `generateSpeech` / `transcribe`), given as objects or as a stage block
-    resolved by `buildMediaModelFromStage` in `provider.ts`. Bytes never reach the language model:
-    files go to `<sandboxRoot>/<runId>/media/` (or `media.dir`), the result is a path. A call is a
+    resolved by `buildMediaModelFromStage` in `provider.ts`. Bytes never reach the language model's
+    CONTEXT: files go to `<sandboxRoot>/<runId>/media/` (or `media.dir`), the result is a path.
+    The one exception, `media.viewGenerated` (the browser sibling's name and rules): the picture
+    generate_image made waits in the run (`generatedPicturesOf(state)`, a WeakMap - never ON the
+    state, a snapshot copies that) and the executor's `prepareStep` shows it to a step model that
+    sees pictures in the NEXT request only - `hideShownPictures` BEFORE the stale-result clearer,
+    `showWaitingPictures` after it, by the result's place (ids repeat across rounds); the gate is
+    the adapter first (`carriesToolResultPictures`: Chat Completions / OpenAI-compatible would
+    stringify it - never), then `viewsGeneratedPictures(model, setting, readsPicturesByName)`;
+    1568 px / 3.75 MiB (`pictureForView`: `fitReference`'s copy, else not shown - `pictureNote`),
+    4 a step, checked again after the await. Never `toModelOutput`: the journal records that, and
+    hashes a generate_image result without its output (`withoutGeneratedPictures`) so a resume
+    replays. `tests/media-view.test.ts`, every guard with a mutation check. A call is a
     `usage` event of phase `'media'` (the flat `mediaCalls` / `imagesGenerated` / `speechCharacters` /
     `transcriptionSeconds` fields of `IUsage`, never tokens - flat numbers so that every generic
     usage sum, the pipeline's included, carries them), counted against

@@ -2655,6 +2655,7 @@ requests (see [providers](providers.md)); behind a gateway of yours, give the sp
 | `imageInputs` | Whether the image model takes reference pictures. Default: what the model object declares (`supportsFileInputs`; unknown counts as no). |
 | `fitReference` | Make a reference picture that is over the bounds small enough to send, instead of refusing it: `fitReferenceInWorker(() => new Worker(...))` (the browser's own codecs in a Web Worker), `fitReferenceImage`, or your own function. Default: none - refused. [Below](#pictures-over-the-bounds-made-smaller-when-sent). |
 | `fitTimeoutMs` | One call of `fitReference`. Default `30000` (`MEDIA_FIT_TIMEOUT_MS`). |
+| `viewGenerated` | Show the executor's model the picture `generate_image` made, **once**, in the request right after the call. Default: on where the step's model reads pictures; `true`: on for any model whose adapter carries a picture in a tool result; `false`: off - the path alone. [Below](#the-model-sees-the-picture-it-made). |
 | `speechModel` | Mounts `generate_speech({ text, voice?, language? })`. |
 | `transcriptionModel` | Audio attachments are transcribed to text; with a file system it also mounts `transcribe_audio({ path })`. |
 | `maxCalls` | Media calls **one run** may make, attachments included. Default `8` (`MEDIA_DEFAULT_MAX_CALLS`); `0` = no cap. |
@@ -2665,8 +2666,10 @@ requests (see [providers](providers.md)); behind a gateway of yours, give the sp
 | `speechFormat` | The format asked of the speech model (`'mp3'`, `'wav'`, ...). Default: the provider's. |
 | `transcribeAttachments` | `false` = attached audio goes to the language model as a file, as without `media` (for a model that listens itself). Default `true`. |
 
-**Where the bytes go.** Never to the language model: a base64 image in a tool result would fill
-the window (a local model's is a few thousand tokens) and be paid for again on every later call.
+**Where the bytes go.** Not into the context: a base64 image in a tool result would fill the
+window (a local model's is a few thousand tokens) and be paid for again on every later call. The
+one exception is the picture `generate_image` made, shown ONCE to a model that reads pictures
+([below](#the-model-sees-the-picture-it-made)).
 `generate_image` and `generate_speech` write a file into the
 [virtual file system](#virtual-file-system) and return `{ path, mediaType, bytes }`; the
 `media.generated` event carries the same, and `vfs.readDataUrl(path)` gives a UI the picture to
@@ -2693,6 +2696,47 @@ user can download it, and it lasts as the file system does (IndexedDB by default
 - **`transcribe_audio({ path })`** reads an audio file of the workspace (an attachment the host
   stored under `/attachments`, a file `generate_speech` wrote). The workspace is all it can
   reach: a path that leaves the root is refused by the file system.
+
+### The model sees the picture it made
+
+With only a path the model cannot check a picture against the request ("is the cat on the
+left?"), make a wrong one again, or say later what it drew - asked "what did you draw?", it
+guesses. So after a successful `generate_image`, a model that reads pictures gets the picture
+itself: an image part of that call's tool result (the AI SDK's tool-result content,
+`{ type: 'file', mediaType, data }`), in the executor's **next request only**. From the request
+after it the picture is taken out again and a line says it was shown; the model has seen it,
+and what it said about it is in the step's summary like any other finding.
+
+- **Only the model call sees the bytes.** The tool's output is `{ path, mediaType, bytes }` as
+  ever, and so are the `step.tool-result` and `media.generated` events, the trace, the result,
+  checkpoints and the session memory. The picture waits in the run's memory for that one request;
+  a step that ends first drops it, and the next step's prompt is built from the trace (text).
+- **Which models.** An executor model whose AI SDK adapter sends an image part of a tool result
+  as an image: Gemini (`google.generative-ai`, `google.vertex.chat`), Claude
+  (`anthropic.messages`), OpenAI's Responses API (`openai.responses`, `azure.responses` - the
+  `openai(id)` default), xAI (`xai.responses`), DeepSeek (`deepseek.chat` /
+  `deepseek.responses`) - read from the model object's `provider`. The others turn the content of
+  a tool result into JSON text: OpenAI's Chat Completions and every OpenAI-compatible endpoint
+  (Qwen, Kimi through it) would put megabytes of base64 into the prompt, so they **never** get
+  one, whatever the setting says; nor does the prompted tool mode (text). Among those adapters,
+  the default is on when the model reads pictures - the same answer the attachments get
+  (`inputs.images`, `vision`, else `supportsImages`; unknown = no). `viewGenerated: true` turns it
+  on for any model of those adapters, `false` off. Judged per step: a tier's model is judged on
+  its own.
+- **Bounded.** At most once a picture and 4 a step (`MEDIA_VIEW_MAX_WAITING`; one more is not
+  shown, and its result says so). At most 1568 px on the longer side and 3.75 MiB
+  (`MEDIA_VIEW_MAX_SIDE`, `MEDIA_VIEW_MAX_BYTES`): what Anthropic reads at full detail (it
+  scales anything larger down itself), inside OpenAI's 2048 px box, and 5 MB once base64 adds a
+  third - Anthropic's limit for one image. A picture over either is shown as a smaller copy made
+  by `media.fitReference` (asked with `{ maxSide: 1568, maxBytes: 3932160 }`, its answer checked
+  again; the workspace file stays the original) - or, without the hook, **not at all**: never the
+  full original. A picture that is not shown leaves `pictureNote` in the result: the sentence the
+  model reads (it has the path only, and is told not to describe the picture). Only PNG, JPEG
+  and WebP are shown.
+- **What it costs.** About 1 100-1 600 input tokens a picture whoever reads it (Claude ≈ width ×
+  height / 750, OpenAI 85 + 170 a 512 px tile, Gemini 258 a 768 px tile), once: at the default
+  media budget (8 calls) at most ~13 000 tokens a run. On by default: a model that cannot see
+  what it made describes a picture it never saw.
 
 ### Reference pictures: "a picture of me"
 

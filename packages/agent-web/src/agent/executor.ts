@@ -26,6 +26,11 @@ import {
 } from './internal.js'
 import { SPAWN_EXECUTOR_NOTE } from '../subagent/dynamic-shared.js'
 import { ASK_USER_EXECUTOR_NOTE } from '../tools/ask-user-shared.js'
+import {
+  closeGeneratedPictures,
+  GENERATE_IMAGE_TOOL,
+  viewsGeneratedPictures,
+} from '../tools/media-shared.js'
 import { toolResultForLog } from '../tools/ask-user.js'
 
 /**
@@ -161,7 +166,23 @@ export const executeStep = async (
   // The step's time limit, on the run's clock: it does not run while a tool call of the step
   // waits for a person (a tool approval, an MCP elicitation) - see wait-clock.ts.
   const deadline = deadlineSignal(ctx.clock, ctx.signal, ctx.config.chatTimeoutMs)
+  // media.viewGenerated: the pictures generate_image makes in this step are shown to its model
+  // once, when it reads pictures (and its adapter carries them in a tool result). Native tool
+  // calls only: the prompted path is text.
+  const pictures = ctx.pictures
+  if (pictures) {
+    closeGeneratedPictures(pictures.desk)
+    pictures.desk.open =
+      ctx.executorMode === 'native' &&
+      Boolean(ctx.tools[GENERATE_IMAGE_TOOL]) &&
+      viewsGeneratedPictures(
+        ctx.executorModel,
+        pictures.setting,
+        pictures.readsImages(ctx.executorModel),
+      )
+  }
   const loop = await runToolLoop(ctx.executorModel, {
+    ...(pictures?.desk.open ? { pictures: pictures.desk } : {}),
     mode: ctx.executorMode,
     ...stageCall(ctx, 'executor', parts.system),
     ...promptFor(ctx, prompt),
@@ -223,7 +244,11 @@ export const executeStep = async (
         err
       )
     })
-    .finally(deadline.done)
+    .finally(() => {
+      deadline.done()
+      // Nothing this step made waits for another step: its prompt is built anew.
+      if (pictures) closeGeneratedPictures(pictures.desk)
+    })
   ctx.log.debug('executor text:', loop.text)
   // A step the output cap cut off is silent otherwise: the text just stops, or a tool call's
   // arguments (a file body) end mid-JSON and the call never happens.

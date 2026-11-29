@@ -6,8 +6,10 @@
 // generateImage / generateSpeech / transcribe), given directly or as a stage block resolved by
 // the same provider factory as the language models.
 //
-// Bytes never go to the language model: a generated file is written under the run's directory
-// (or `media.dir`) and the model gets its path. What the bytes ARE is read from the bytes
+// A generated file is written under the run's directory (or `media.dir`) and the model gets its
+// path. The one exception is `media.viewGenerated`: a picture generate_image made is shown ONCE
+// to an executor model that reads pictures, in the request after the call (media-shared.ts,
+// `showWaitingPictures`), never in the tool's output. What the bytes ARE is read from the bytes
 // (media-shared.ts), file names are made here, and every call is counted against a per-run cap.
 import {
   generateImage,
@@ -31,6 +33,7 @@ import {
   checkReferenceTotal,
   cleanMediaText,
   cleanTranscript,
+  createGeneratedPictures,
   createMediaBudget,
   emptyMediaUsage,
   GENERATE_IMAGE_TOOL,
@@ -45,12 +48,16 @@ import {
   MEDIA_MAX_REFERENCE_IMAGES,
   MEDIA_MAX_SPEECH_BYTES,
   MEDIA_MAX_SPEECH_CHARS,
+  MEDIA_VIEW_FULL,
+  MEDIA_VIEW_MAX_WAITING,
   mediaAspectRatio,
   MediaError,
   mediaFileName,
   mediaLabel,
   mediaSize,
   mediaToken,
+  pictureForView,
+  pictureNotShown,
   prepareReferences,
   referencePaths,
   referenceResult,
@@ -58,9 +65,11 @@ import {
   resolveMediaFitTimeout,
   resolveMediaMaxCalls,
   resolveMediaTimeout,
+  resolveViewGenerated,
   TRANSCRIBE_AUDIO_TOOL,
   transcribeAudioDescription,
   withTranscripts,
+  type IGeneratedPictures,
   type IMediaBudget,
   type IMediaUsage,
   type IPreparedReferences,
@@ -108,6 +117,17 @@ export interface IMediaConfig {
   fitReference?: MediaFitReference
   // One call of `fitReference`, in ms (its `signal` is aborted then). Default 30_000.
   fitTimeoutMs?: number
+  // Show the executor's model the picture `generate_image` made, ONCE, in the request right after
+  // the call (an image part of that tool result), so it can check it against the request, make a
+  // wrong one again, and say later what it drew. Default: on where the step's model reads pictures
+  // (its adapter carries a picture in a tool result - Gemini, Claude, OpenAI's Responses API, xAI,
+  // DeepSeek - and it is not a text-only family); `true`: on for any model whose adapter carries
+  // it; `false`: off, the path alone as before. Never for an adapter that would send it as text
+  // (OpenAI's Chat Completions, an OpenAI-compatible endpoint). A picture over 1568 px or 3.75 MiB
+  // is shown as a smaller copy made by `fitReference`, or not at all. About 1 100-1 600 input
+  // tokens a picture. The bytes reach the model call only: never an event, the trace, a
+  // snapshot, the journal or the result.
+  viewGenerated?: boolean
   // Mounts `generate_speech` (text becomes an audio file).
   speechModel?: MediaSpeechModel | IMediaModelSpec
   // Mounts `transcribe_audio` (an audio file of the run's directory becomes text), and lets a run
@@ -144,6 +164,9 @@ export interface IMediaFile {
   // generate_image called with `images`: whether they were sent (`used`), how many, which paths,
   // and - when they were not - the sentence the model reads. Absent without `images`.
   references?: IReferenceResult
+  // generate_image on a step whose model is shown pictures, when this one is NOT shown (too
+  // large and not made smaller): the sentence the model reads. Absent otherwise.
+  pictureNote?: string
 }
 
 export interface ITranscription {
@@ -165,6 +188,10 @@ export interface IMedia {
   // The tools the configured models switch on (maybe none: a transcription model alone still
   // mounts transcribe_audio).
   tools: ToolSet
+  // Set when generate_image's pictures may be shown to the executor's model: `media.viewGenerated`
+  // as the host gave it (undefined = by the model). The executor opens the run's pictures
+  // (`generatedPicturesOf`) for a step whose model sees them.
+  pictures?: { setting: boolean | undefined }
   // The run's input with the transcripts of its audio attachments under it.
   attach: (input: string, files: IRunFile[], signal?: AbortSignal) => Promise<string>
 }
@@ -221,6 +248,18 @@ const inside = (root: string, file: string): boolean =>
 
 // The run's budget of media calls lives with the run's state (so it ends with the run).
 const budgets = new WeakMap<IRunState, IMediaBudget>()
+// So do the pictures waiting for the run's model (never ON the state: a snapshot copies that).
+const pictureDesks = new WeakMap<IRunState, IGeneratedPictures>()
+
+// The pictures of one run (made on first use).
+export const generatedPicturesOf = (state: IRunState): IGeneratedPictures => {
+  let desk = pictureDesks.get(state)
+  if (!desk) {
+    desk = createGeneratedPictures()
+    pictureDesks.set(state, desk)
+  }
+  return desk
+}
 
 export const createMedia = async (config: IAgentConfig): Promise<IMedia | undefined> => {
   const media = config.media
@@ -258,6 +297,10 @@ export const createMedia = async (config: IAgentConfig): Promise<IMedia | undefi
   const fitTimeoutMs = resolveMediaFitTimeout(media.fitTimeoutMs)
   // Pictures are made to fit only when they are sent at all.
   const fitter = takesImages ? media.fitReference : undefined
+  // The picture made, shown to the executor's model (a step whose model sees it opens the run's
+  // pictures); a large one made smaller by the same hook, whether or not references are sent.
+  const viewSetting = resolveViewGenerated(media.viewGenerated)
+  const views = Boolean(models.image) && viewSetting !== false
   const voice = media.voice === undefined ? undefined : mediaToken(media.voice)
   if (media.voice !== undefined && !voice) {
     throw new Error('media.voice must be a plain voice id')
@@ -475,6 +518,7 @@ export const createMedia = async (config: IAgentConfig): Promise<IMedia | undefi
         "of this run's directory (by the path a tool returned)",
         takesImages,
         Boolean(fitter),
+        views,
       ),
       inputSchema: z.object({
         prompt: z.string().min(1).max(MEDIA_MAX_PROMPT_CHARS).describe('What the image shows'),
@@ -492,7 +536,7 @@ export const createMedia = async (config: IAgentConfig): Promise<IMedia | undefi
       }),
       execute: async (
         { prompt, size, aspectRatio, images },
-        { abortSignal },
+        { abortSignal, toolCallId },
       ): Promise<IMediaFile> => {
         const text = cleanMediaText(prompt)
         if (!text) {
@@ -534,7 +578,44 @@ export const createMedia = async (config: IAgentConfig): Promise<IMedia | undefi
             }),
           () => ({ imagesGenerated: 1 }),
         )
-        return save('image', result.image.uint8Array, models.image, references)
+        const bytes = result.image.uint8Array
+        const saved = await save('image', bytes, models.image, references)
+        // The picture for the step's model, when it sees pictures: held for the next request
+        // (the tool's output stays the path), or a sentence why not.
+        const state = runContext.getStore()?.state
+        const desk = views && state ? pictureDesks.get(state) : undefined
+        if (!desk?.open || typeof toolCallId !== 'string' || !toolCallId) {
+          return saved
+        }
+        if (desk.waiting.size >= MEDIA_VIEW_MAX_WAITING) {
+          return {
+            ...saved,
+            pictureNote: pictureNotShown(MEDIA_VIEW_FULL),
+          }
+        }
+        const view = await pictureForView(
+          bytes,
+          saved.path,
+          media.fitReference
+            ? {
+                fit: media.fitReference,
+                timeoutMs: fitTimeoutMs,
+                ...(abortSignal ? { signal: abortSignal } : {}),
+              }
+            : undefined,
+        )
+        if ('note' in view) {
+          return { ...saved, pictureNote: view.note }
+        }
+        // Calls of one round run at once: the cap is held again once the picture is ready.
+        if (desk.waiting.size >= MEDIA_VIEW_MAX_WAITING) {
+          return { ...saved, pictureNote: pictureNotShown(MEDIA_VIEW_FULL) }
+        }
+        // Still open: the step may have ended while the picture was made smaller.
+        if (desk.open) {
+          desk.waiting.set(toolCallId, view.picture)
+        }
+        return saved
       },
     }) as Tool
   }
@@ -690,7 +771,7 @@ export const createMedia = async (config: IAgentConfig): Promise<IMedia | undefi
     return withTranscripts(input, blocks)
   }
 
-  return { tools, attach }
+  return { tools, attach, ...(views ? { pictures: { setting: viewSetting } } : {}) }
 }
 
 // The input of a run that carries attachments. Without a transcription model the run is refused
