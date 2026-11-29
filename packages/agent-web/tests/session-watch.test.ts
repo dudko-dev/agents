@@ -554,11 +554,7 @@ test('watch guard: the agent\u2019s question (ask_user) is never answered from a
   )
   await asked.opened
   // The other tab SEES the question (to say "waiting for an answer in another tab")...
-  await until(
-    () => b.events.some((e) => e.type === 'user.question-asked'),
-    2000,
-    'the question, relayed',
-  )
+  await until(() => b.events.some((e) => e.type === 'user.question-asked'), 'the question, relayed')
   const question = b.events.find((e) => e.type === 'user.question-asked') as { id: string }
   // ...and every way a page might try to answer it from there goes nowhere.
   for (const forged of [
@@ -568,7 +564,16 @@ test('watch guard: the agent\u2019s question (ask_user) is never answered from a
   ]) {
     page.post(forged)
   }
-  await settle(100)
+  // The running tab has dealt with all three once it answers a question of the page's own, posted
+  // after them (the positive signal); a quiet period after it gives a forged answer every chance
+  // to show.
+  page.post({ v: 1, from: 'p1', t: 'hello', id: 'sync' })
+  await until(
+    () => page.messages.some((m) => (m as { t?: string; to?: string }).to === 'sync'),
+    'the running tab to catch up',
+  )
+  await turn()
+  await elapse(100)
   assert.equal(
     events.filter((e) => e.type === 'user.question-answered').length,
     0,
