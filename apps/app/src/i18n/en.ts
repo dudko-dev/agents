@@ -126,6 +126,7 @@ export const en = {
   'chat.provider': 'Provider',
   'chat.auto': 'Auto',
   'chat.autoAcross': 'Auto across providers',
+  'chat.autoAcrossShort': 'Auto · all',
   'chat.allModels': 'All models…',
 
   // ── files, documents, images ──
@@ -501,6 +502,10 @@ export const en = {
   'mcp.skillsFor': 'Skills of the server {name}',
   'mcp.skillsNote':
     'Experimental. The server’s skills are offered to the assistant, and you are asked in the chat before the text of one reaches it. Turning this on connects again, with the newer protocol (2026-07-28) where the server has it.',
+  'mcp.apps': 'Apps from this server',
+  'mcp.appsFor': 'Apps of the server {name}',
+  'mcp.appsNote':
+    'A tool’s own interface, shown in the chat in a sandboxed frame on another site (agent-demo-apps.dudko.workers.dev): it cannot read this chat, your keys or your files. Every tool it wants to run is asked of you first. Off by default.',
   'mcp.questionsNote':
     'During a tool call a server may ask you to fill in a form. Your answer goes to that server only: never to the assistant, and it is not kept.',
   'mcp.err.url':
@@ -613,6 +618,53 @@ export const en = {
     'Instructions written by the server “{server}”, not by you. They reach the assistant only if you allow it, and you are asked again if the server changes them. They cannot change the assistant’s rules or approvals.',
   'awr.skillAlways': 'Always for this server',
   'awr.skillDeclined': 'the person declined the skill',
+  'awr.appFrom': 'App from the server “{server}”',
+  'awr.appSandboxed': 'sandboxed',
+  'awr.appSandboxedOrigin': 'sandboxed on its own origin',
+  'awr.appSandboxOrigin':
+    'Runs on its own origin, {origin}: its storage is its own, never this page’s.',
+  'awr.appSandboxFallback': 'Not on an origin of its own ({reason}), so it cannot run in this app.',
+  'awr.appReason.config': 'the sandbox address cannot be used',
+  'awr.appReason.origins': 'it declares too many origins',
+  'awr.appReason.noAnswer': 'the sandbox page did not answer',
+  'awr.appSandboxBroken':
+    'The app reloaded its frame, so it was stopped. Reload it to start again.',
+  'awr.appWaiting': 'waiting for you',
+  'awr.appTag': 'app',
+  'awr.appsCount': 'Apps: {count}',
+  'awr.appLoading': 'Loading the app…',
+  'awr.appFailed': 'The app could not be shown: {reason}',
+  'awr.appUnavailable': 'The server “{server}” is not connected, so its app cannot be shown.',
+  'awr.appHidden': 'hidden',
+  'awr.appShow': 'Show',
+  'awr.appMenu': 'App menu',
+  'awr.appReload': 'Reload the app',
+  'awr.appOpenPanel': 'Open in the panel',
+  'awr.appHide': 'Hide the app',
+  'awr.appServedBy':
+    'Served by {server} as {uri}. It cannot read this chat, your keys or your files.',
+  'awr.appInPanel': 'open in the panel',
+  'awr.appBringBack': 'Bring back',
+  'awr.appClosePanel': 'Close the panel',
+  'awr.appPanelNote':
+    'Content from the server “{server}”. It cannot read this chat, your keys or your files.',
+  'awr.appFrameName': 'App from the server {server}',
+  'awr.appRan': 'The app ran {names}',
+  'awr.appRefused': 'refused',
+  'awr.approvalLeadApp': 'The app “{server}” wants to run',
+  'awr.approvalFromAppRead':
+    'Asked by the app, not by the assistant. This tool only reads data on the server “{server}”.',
+  'awr.approvalFromAppWrite':
+    'Asked by the app, not by the assistant. This tool changes data on the server “{server}”.',
+  'awr.appLinkLead': 'The app “{server}” wants to open a link. Open it?',
+  'awr.appLinkNote':
+    'Opens in a new tab, outside this chat. Check the site name before you continue.',
+  'awr.appLinkOpen': 'Open',
+  'awr.appMessageLead': 'The app “{server}” wants to put a message in your message box',
+  'awr.appMessageNote':
+    'Nothing is sent until you send it yourself, and you can change it first. It is the app’s text, not yours.',
+  'awr.appMessageAccept': 'Put in the message box',
+  'awr.appMessageDiscard': 'Discard',
   'awr.model': 'Model',
   'awr.toolConsent': 'Permission to run tools',
   'awr.mode.autopilot': 'Auto',

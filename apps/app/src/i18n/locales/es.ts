@@ -113,6 +113,7 @@ const es: Catalog = {
   'chat.provider': 'Proveedor',
   'chat.auto': 'Automático',
   'chat.autoAcross': 'Automático entre proveedores',
+  'chat.autoAcrossShort': 'Automático · todos',
   'chat.allModels': 'Todos los modelos…',
   'files.add': 'Añadir archivos',
   'files.downloadAll': 'Descargar todo (.zip)',
@@ -495,6 +496,10 @@ const es: Catalog = {
   'mcp.skillsFor': 'Habilidades del servidor {name}',
   'mcp.skillsNote':
     'Experimental. Las habilidades del servidor se ofrecen al asistente, y se te pregunta en el chat antes de que el texto de una le llegue. Al activarlo se vuelve a conectar, con el protocolo más reciente (2026-07-28) si el servidor lo tiene.',
+  'mcp.apps': 'Apps de este servidor',
+  'mcp.appsFor': 'Apps del servidor {name}',
+  'mcp.appsNote':
+    'La interfaz propia de una herramienta, mostrada en el chat en un marco aislado en otro sitio (agent-demo-apps.dudko.workers.dev): no puede leer este chat, tus claves ni tus archivos. Cada herramienta que quiera ejecutar se te pregunta primero. Desactivado por defecto.',
   'mcp.questionsNote':
     'Durante una llamada a una herramienta, un servidor puede pedirte que rellenes un formulario. Tu respuesta va solo a ese servidor: nunca al asistente, y no se guarda.',
   'mcp.err.url':
@@ -608,6 +613,55 @@ const es: Catalog = {
     'Instrucciones escritas por el servidor «{server}», no por ti. Solo llegan al asistente si lo permites, y se te vuelve a preguntar si el servidor las cambia. No pueden cambiar las reglas ni los permisos del asistente.',
   'awr.skillAlways': 'Siempre para este servidor',
   'awr.skillDeclined': 'la persona rechazó la habilidad',
+  'awr.appFrom': 'App del servidor «{server}»',
+  'awr.appSandboxed': 'aislada',
+  'awr.appSandboxedOrigin': 'aislada en su propio origen',
+  'awr.appSandboxOrigin':
+    'Se ejecuta en su propio origen, {origin}: su almacenamiento es suyo, nunca de esta página.',
+  'awr.appSandboxFallback':
+    'No está en un origen propio ({reason}), así que no puede ejecutarse en esta app.',
+  'awr.appReason.config': 'la dirección del entorno aislado no se puede usar',
+  'awr.appReason.origins': 'declara demasiados orígenes',
+  'awr.appReason.noAnswer': 'la página del entorno aislado no respondió',
+  'awr.appSandboxBroken':
+    'La app recargó su marco, así que se detuvo. Recárgala para empezar de nuevo.',
+  'awr.appWaiting': 'te espera',
+  'awr.appTag': 'app',
+  'awr.appsCount': 'Apps: {count}',
+  'awr.appLoading': 'Cargando la app…',
+  'awr.appFailed': 'No se pudo mostrar la app: {reason}',
+  'awr.appUnavailable':
+    'El servidor «{server}» no está conectado, así que su app no se puede mostrar.',
+  'awr.appHidden': 'oculta',
+  'awr.appShow': 'Mostrar',
+  'awr.appMenu': 'Menú de la app',
+  'awr.appReload': 'Recargar la app',
+  'awr.appOpenPanel': 'Abrir en el panel',
+  'awr.appHide': 'Ocultar la app',
+  'awr.appServedBy':
+    'La sirve {server} como {uri}. No puede leer este chat, tus claves ni tus archivos.',
+  'awr.appInPanel': 'abierta en el panel',
+  'awr.appBringBack': 'Traer de vuelta',
+  'awr.appClosePanel': 'Cerrar el panel',
+  'awr.appPanelNote':
+    'Contenido del servidor «{server}». No puede leer este chat, tus claves ni tus archivos.',
+  'awr.appFrameName': 'App del servidor {server}',
+  'awr.appRan': 'La app ejecutó {names}',
+  'awr.appRefused': 'rechazado',
+  'awr.approvalLeadApp': 'La app «{server}» quiere ejecutar',
+  'awr.approvalFromAppRead':
+    'Lo pide la app, no el asistente. Esta herramienta solo lee datos en el servidor «{server}».',
+  'awr.approvalFromAppWrite':
+    'Lo pide la app, no el asistente. Esta herramienta cambia datos en el servidor «{server}».',
+  'awr.appLinkLead': 'La app «{server}» quiere abrir un enlace. ¿Abrirlo?',
+  'awr.appLinkNote':
+    'Se abre en una pestaña nueva, fuera de este chat. Revisa el nombre del sitio antes de seguir.',
+  'awr.appLinkOpen': 'Abrir',
+  'awr.appMessageLead': 'La app «{server}» quiere poner un mensaje en tu cuadro de mensaje',
+  'awr.appMessageNote':
+    'No se envía nada hasta que lo envíes tú, y puedes cambiarlo antes. Es el texto de la app, no el tuyo.',
+  'awr.appMessageAccept': 'Poner en el cuadro de mensaje',
+  'awr.appMessageDiscard': 'Descartar',
   'awr.model': 'Modelo',
   'awr.toolConsent': 'Permiso para herramientas',
   'awr.mode.autopilot': 'Auto',

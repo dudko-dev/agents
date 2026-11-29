@@ -110,6 +110,7 @@ const qu: Catalog = {
   'chat.provider': 'Quq',
   'chat.auto': 'Kikillanmanta',
   'chat.autoAcross': 'Kikillanmanta tukuy quqkunapi',
+  'chat.autoAcrossShort': 'Kikillanmanta · tukuy',
   'chat.allModels': 'Llapan modelokuna…',
   'files.add': 'Archivokunata yapay',
   'files.downloadAll': 'Llapanta uraykachiy (.zip)',
@@ -494,6 +495,10 @@ const qu: Catalog = {
   'mcp.skillsFor': 'Servidor {name} yachayninkuna',
   'mcp.skillsNote':
     'Pruebapi. Servidorpa yachayninkunataqa yanapaqman qunku, hukpa qillqan payman manaraq chayachkaptin chatpi tapusqayki. Hap’ichispaqa yapamanta tinkukun, aswan musuq protocolowan (2026-07-28) servidor kapuqtinqa.',
+  'mcp.apps': 'Kay servidorpa aplicacionninkuna',
+  'mcp.appsFor': 'Servidor {name} aplicacionninkuna',
+  'mcp.appsNote':
+    'Huk herramientapa kikin interfaznin, chatpi sapaqchasqa marcupi huk sitiopi rikuchisqa (agent-demo-apps.dudko.workers.dev): manam kay chatta, llaveykikunata nitaq willañiqiykikunata ñawinchayta atinchu. Sapa herramienta purichiyta munasqanmanta ñawpaqta qamta tapusunki. Mana hap’ichisqa kanmanta.',
   'mcp.questionsNote':
     'Herramienta waqyakuy chaykama huk servidor formulariota hunt’achinaykita mañasunkiman. Kutichiyniykiqa chay servidorllaman rin: manam hayk’aqpas yanapaqman, manataqmi waqaychakunchu.',
   'mcp.err.url':
@@ -604,6 +609,56 @@ const qu: Catalog = {
     'Kay kamachikuykunataqa servidor “{server}” qillqarqan, manam qamchu. Yanapaqman chayan saqiptiyki chayllam, servidor tikraptinqa yapamanta tapusqayki. Manam yanapaqpa kamachiyninkunata nitaq saqiyninkunata tikrayta atinkuchu.',
   'awr.skillAlways': 'Kay servidorpaq sapa kuti',
   'awr.skillDeclined': 'runaqa yachayta mana nirqan',
+  'awr.appFrom': '“{server}” servidorpa aplicacionnin',
+  'awr.appSandboxed': 'sapaqchasqa',
+  'awr.appSandboxedOrigin': 'sapaqchasqa kikin qallariyninpi',
+  'awr.appSandboxOrigin':
+    'Kikin qallariyninpi purin, {origin}: waqaychaynin paypam, manam hayk’aqpas kay p’anqapachu.',
+  'awr.appSandboxFallback':
+    'Manam kikin qallariyninpichu ({reason}), chaymi kay aplicacionpi mana puriyta atinchu.',
+  'awr.appReason.config': 'sapaqchasqa direccionta mana llamk’achiyta atikunchu',
+  'awr.appReason.origins': 'ancha askha qallariykunata willan',
+  'awr.appReason.noAnswer': 'sapaqchasqa p’anqaqa manam kutichirqanchu',
+  'awr.appSandboxBroken':
+    'Aplicacionqa marcunta yapamanta cargarqan, chaymi sayachisqa. Yapamanta cargay qallarinanpaq.',
+  'awr.appWaiting': 'suyasunki',
+  'awr.appTag': 'aplicacion',
+  'awr.appsCount': 'Aplicacionkuna: {count}',
+  'awr.appLoading': 'Aplicacion cargakuchkan…',
+  'awr.appFailed': 'Aplicacionqa manam rikuchiyta atikurqanchu: {reason}',
+  'awr.appUnavailable':
+    '“{server}” servidorqa manam tinkisqachu, chaymi aplicacionninta mana rikuchiyta atikunchu.',
+  'awr.appHidden': 'pakasqa',
+  'awr.appShow': 'Rikuchiy',
+  'awr.appMenu': 'Aplicacionpa menun',
+  'awr.appReload': 'Aplicacionta yapamanta cargay',
+  'awr.appOpenPanel': 'Panelpi kichay',
+  'awr.appHide': 'Aplicacionta pakay',
+  'awr.appServedBy':
+    '{server} {uri} hina qun. Manam kay chatta, llaveykikunata nitaq willañiqiykikunata ñawinchayta atinchu.',
+  'awr.appInPanel': 'panelpi kichasqa',
+  'awr.appBringBack': 'Kutichimuy',
+  'awr.appClosePanel': 'Panelta wichq’ay',
+  'awr.appPanelNote':
+    '“{server}” servidormanta. Manam kay chatta, llaveykikunata nitaq willañiqiykikunata ñawinchayta atinchu.',
+  'awr.appFrameName': '{server} servidorpa aplicacionnin',
+  'awr.appRan': 'Aplicacionqa {names} purichirqan',
+  'awr.appRefused': 'mana nisqa',
+  'awr.approvalLeadApp': '“{server}” aplicacionmi purichiyta munan',
+  'awr.approvalFromAppRead':
+    'Aplicacionmi mañakun, manam yanapaqchu. Kay herramientaqa “{server}” servidorpi willakuykunata ñawinchallan.',
+  'awr.approvalFromAppWrite':
+    'Aplicacionmi mañakun, manam yanapaqchu. Kay herramientaqa “{server}” servidorpi willakuykunata tikran.',
+  'awr.appLinkLead': '“{server}” aplicacionmi huk t’inkita kichayta munan. Kichanqachu?',
+  'awr.appLinkNote':
+    'Musuq pestañapi kichakun, kay chatmanta hawapi. Manaraq puririchkaspa sitiopa sutinta qhaway.',
+  'awr.appLinkOpen': 'Kichay',
+  'awr.appMessageLead':
+    '“{server}” aplicacionmi willakuyniyki cajaman huk willakuyta churayta munan',
+  'awr.appMessageNote':
+    'Manam imapas kachakunchu qam kikiyki kachanaykikama, ñawpaqtataq tikrayta atinki. Aplicacionpa qillqanmi, manam qampachu.',
+  'awr.appMessageAccept': 'Willakuy cajaman churay',
+  'awr.appMessageDiscard': 'Wikch’uy',
   'awr.model': 'Modelo',
   'awr.toolConsent': 'Herramientakunapaq permiso',
   'awr.mode.autopilot': 'Auto',

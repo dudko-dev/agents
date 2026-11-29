@@ -45,6 +45,8 @@ export interface LocalMcpOptions {
   elicitationTools?: boolean
   /** The Skills extension (2026-07-28): `<server>/git-workflow`, `pdf-processing`, … */
   skills?: boolean
+  /** MCP Apps: the "travel" tools (`flights.search` with its app `ui://travel/results.html`, …). */
+  appTools?: boolean
 }
 
 interface TestServers {

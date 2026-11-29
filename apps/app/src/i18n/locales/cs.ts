@@ -111,6 +111,7 @@ const cs: Catalog = {
   'chat.provider': 'Poskytovatel',
   'chat.auto': 'Automaticky',
   'chat.autoAcross': 'Automaticky napříč poskytovateli',
+  'chat.autoAcrossShort': 'Automaticky · všichni',
   'chat.allModels': 'Všechny modely…',
   'files.add': 'Přidat soubory',
   'files.downloadAll': 'Stáhnout vše (.zip)',
@@ -481,6 +482,10 @@ const cs: Catalog = {
   'mcp.skillsFor': 'Dovednosti serveru {name}',
   'mcp.skillsNote':
     'Experimentální. Dovednosti serveru se nabízejí asistentovi a než se k němu text některé dostane, zeptáme se vás v chatu. Zapnutí se připojí znovu, novějším protokolem (2026-07-28), pokud ho server má.',
+  'mcp.apps': 'Aplikace z tohoto serveru',
+  'mcp.appsFor': 'Aplikace serveru {name}',
+  'mcp.appsNote':
+    'Vlastní rozhraní nástroje, zobrazené v chatu v izolovaném rámci na jiném webu (agent-demo-apps.dudko.workers.dev): nemůže číst tento chat, vaše klíče ani soubory. Každý nástroj, který chce spustit, se nejdřív zeptá vás. Ve výchozím stavu vypnuto.',
   'mcp.questionsNote':
     'Během volání nástroje vás server může požádat o vyplnění formuláře. Odpověď jde jen tomu serveru: nikdy asistentovi a neuchovává se.',
   'mcp.err.url':
@@ -598,6 +603,54 @@ const cs: Catalog = {
     'Pokyny napsal server „{server}“, ne vy. K asistentovi se dostanou, jen když to povolíte, a zeptáme se znovu, pokud je server změní. Nemohou změnit pravidla ani povolení asistenta.',
   'awr.skillAlways': 'Vždy pro tento server',
   'awr.skillDeclined': 'člověk dovednost odmítl',
+  'awr.appFrom': 'Aplikace ze serveru „{server}“',
+  'awr.appSandboxed': 'v sandboxu',
+  'awr.appSandboxedOrigin': 'v sandboxu na vlastním původu',
+  'awr.appSandboxOrigin':
+    'Běží na vlastním původu, {origin}: její úložiště je její, nikdy této stránky.',
+  'awr.appSandboxFallback':
+    'Není na vlastním původu ({reason}), takže v této aplikaci nemůže běžet.',
+  'awr.appReason.config': 'adresu sandboxu nelze použít',
+  'awr.appReason.origins': 'deklaruje příliš mnoho původů',
+  'awr.appReason.noAnswer': 'stránka sandboxu neodpověděla',
+  'awr.appSandboxBroken':
+    'Aplikace znovu načetla svůj rámec, proto byla zastavena. Načtěte ji znovu, aby začala od začátku.',
+  'awr.appWaiting': 'čeká na vás',
+  'awr.appTag': 'aplikace',
+  'awr.appsCount': 'Aplikace: {count}',
+  'awr.appLoading': 'Načítání aplikace…',
+  'awr.appFailed': 'Aplikaci nelze zobrazit: {reason}',
+  'awr.appUnavailable': 'Server „{server}“ není připojen, takže jeho aplikaci nelze zobrazit.',
+  'awr.appHidden': 'skryto',
+  'awr.appShow': 'Zobrazit',
+  'awr.appMenu': 'Nabídka aplikace',
+  'awr.appReload': 'Znovu načíst aplikaci',
+  'awr.appOpenPanel': 'Otevřít v panelu',
+  'awr.appHide': 'Skrýt aplikaci',
+  'awr.appServedBy':
+    'Poskytuje {server} jako {uri}. Nemůže číst tento chat, vaše klíče ani soubory.',
+  'awr.appInPanel': 'otevřeno v panelu',
+  'awr.appBringBack': 'Vrátit zpět',
+  'awr.appClosePanel': 'Zavřít panel',
+  'awr.appPanelNote':
+    'Obsah ze serveru „{server}“. Nemůže číst tento chat, vaše klíče ani soubory.',
+  'awr.appFrameName': 'Aplikace ze serveru {server}',
+  'awr.appRan': 'Aplikace spustila {names}',
+  'awr.appRefused': 'odmítnuto',
+  'awr.approvalLeadApp': 'Aplikace „{server}“ chce spustit',
+  'awr.approvalFromAppRead':
+    'Žádá aplikace, ne asistent. Tento nástroj jen čte data na serveru „{server}“.',
+  'awr.approvalFromAppWrite':
+    'Žádá aplikace, ne asistent. Tento nástroj mění data na serveru „{server}“.',
+  'awr.appLinkLead': 'Aplikace „{server}“ chce otevřít odkaz. Otevřít?',
+  'awr.appLinkNote':
+    'Otevře se v nové kartě, mimo tento chat. Než budete pokračovat, zkontrolujte název webu.',
+  'awr.appLinkOpen': 'Otevřít',
+  'awr.appMessageLead': 'Aplikace „{server}“ chce vložit zprávu do vašeho pole pro zprávu',
+  'awr.appMessageNote':
+    'Nic se neodešle, dokud to sami neodešlete, a nejdřív ji můžete změnit. Je to text aplikace, ne váš.',
+  'awr.appMessageAccept': 'Vložit do pole pro zprávu',
+  'awr.appMessageDiscard': 'Zahodit',
   'awr.model': 'Model',
   'awr.toolConsent': 'Svolení k nástrojům',
   'awr.mode.autopilot': 'Auto',

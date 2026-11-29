@@ -3,7 +3,8 @@
 A Cloudflare Worker, private, never published. It serves ONE thing on its own host,
 **https://agent-demo-apps.dudko.workers.dev**: the MCP Apps sandbox page of
 [`@dudko.dev/agent-web-react/mcp-app-sandbox`](../../packages/agent-web-react/docs/chat.md#an-app-on-an-origin-of-its-own),
-at `/sandbox/v1/<policy>`. The demo (https://agent.dudko.dev/demo/) frames it, so that an MCP App
+at `/sandbox/v1/<policy>`. The demo (https://agent.dudko.dev/demo/) and the app
+(https://agent.dudko.dev/app/, for a server whose apps the person turned on) frame it, so that an MCP App
 runs on an origin of its own - `agent-demo-apps.dudko.workers.dev`, never `agent.dudko.dev` - with storage
 of its own and a real `Origin` on its requests (the specification's "sandbox proxy").
 

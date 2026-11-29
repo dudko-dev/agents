@@ -240,6 +240,17 @@ const ServerRow = ({ server, manager }: { server: McpServerView; manager: McpMan
         />
       </div>
       <p className="hint">{t('mcp.skillsNote')}</p>
+      {/* A tool's own interface in the chat: off until the person turns it on, here. */}
+      <div className="across__row" data-mcp-apps={record.apps ? 'on' : 'off'}>
+        <span className="across__name">{t('mcp.apps')}</span>
+        <Switch
+          checked={record.apps}
+          disabled={busy}
+          label={t('mcp.appsFor', { name: record.name })}
+          onChange={(on) => act(() => manager.setApps(record.id, on))}
+        />
+      </div>
+      <p className="hint">{t('mcp.appsNote')}</p>
       {status === 'connected' && (
         <details className="tools">
           <summary>{t('mcp.tools', { count: server.tools.length })}</summary>

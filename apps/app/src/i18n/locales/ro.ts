@@ -111,6 +111,7 @@ const ro: Catalog = {
   'chat.provider': 'Furnizor',
   'chat.auto': 'Automat',
   'chat.autoAcross': 'Automat, de la toți furnizorii',
+  'chat.autoAcrossShort': 'Automat · toți',
   'chat.allModels': 'Toate modelele…',
   'files.add': 'Adăugați fișiere',
   'files.downloadAll': 'Descarcă tot (.zip)',
@@ -488,6 +489,10 @@ const ro: Catalog = {
   'mcp.skillsFor': 'Abilitățile serverului {name}',
   'mcp.skillsNote':
     'Experimental. Abilitățile serverului sunt oferite asistentului și sunteți întrebat în chat înainte ca textul uneia să ajungă la el. Activarea reconectează, cu protocolul mai nou (2026-07-28) dacă serverul îl are.',
+  'mcp.apps': 'Aplicațiile acestui server',
+  'mcp.appsFor': 'Aplicațiile serverului {name}',
+  'mcp.appsNote':
+    'Interfața proprie a unui instrument, afișată în chat într-un cadru izolat pe alt site (agent-demo-apps.dudko.workers.dev): nu poate citi acest chat, cheile sau fișierele dvs. Fiecare instrument pe care vrea să-l ruleze vă este cerut întâi. Dezactivat implicit.',
   'mcp.questionsNote':
     'În timpul unui apel de instrument, un server vă poate cere să completați un formular. Răspunsul merge doar la acel server: niciodată la asistent, și nu este păstrat.',
   'mcp.err.url':
@@ -602,6 +607,55 @@ const ro: Catalog = {
     'Instrucțiuni scrise de serverul „{server}”, nu de dvs. Ajung la asistent doar dacă permiteți, iar veți fi întrebat din nou dacă serverul le schimbă. Nu pot schimba regulile sau permisiunile asistentului.',
   'awr.skillAlways': 'Mereu pentru acest server',
   'awr.skillDeclined': 'persoana a refuzat abilitatea',
+  'awr.appFrom': 'Aplicație de la serverul „{server}”',
+  'awr.appSandboxed': 'izolată',
+  'awr.appSandboxedOrigin': 'izolată pe propria origine',
+  'awr.appSandboxOrigin':
+    'Rulează pe propria origine, {origin}: stocarea ei este a ei, niciodată a acestei pagini.',
+  'awr.appSandboxFallback':
+    'Nu este pe o origine proprie ({reason}), deci nu poate rula în această aplicație.',
+  'awr.appReason.config': 'adresa mediului izolat nu poate fi folosită',
+  'awr.appReason.origins': 'declară prea multe origini',
+  'awr.appReason.noAnswer': 'pagina mediului izolat nu a răspuns',
+  'awr.appSandboxBroken':
+    'Aplicația și-a reîncărcat cadrul, așa că a fost oprită. Reîncărcați-o ca să înceapă din nou.',
+  'awr.appWaiting': 'vă așteaptă',
+  'awr.appTag': 'aplicație',
+  'awr.appsCount': 'Aplicații: {count}',
+  'awr.appLoading': 'Se încarcă aplicația…',
+  'awr.appFailed': 'Aplicația nu a putut fi afișată: {reason}',
+  'awr.appUnavailable':
+    'Serverul „{server}” nu este conectat, deci aplicația lui nu poate fi afișată.',
+  'awr.appHidden': 'ascunsă',
+  'awr.appShow': 'Arată',
+  'awr.appMenu': 'Meniul aplicației',
+  'awr.appReload': 'Reîncarcă aplicația',
+  'awr.appOpenPanel': 'Deschide în panou',
+  'awr.appHide': 'Ascunde aplicația',
+  'awr.appServedBy':
+    'Servită de {server} ca {uri}. Nu poate citi acest chat, cheile sau fișierele dvs.',
+  'awr.appInPanel': 'deschisă în panou',
+  'awr.appBringBack': 'Adu înapoi',
+  'awr.appClosePanel': 'Închide panoul',
+  'awr.appPanelNote':
+    'Conținut de la serverul „{server}”. Nu poate citi acest chat, cheile sau fișierele dvs.',
+  'awr.appFrameName': 'Aplicație de la serverul {server}',
+  'awr.appRan': 'Aplicația a rulat {names}',
+  'awr.appRefused': 'refuzat',
+  'awr.approvalLeadApp': 'Aplicația „{server}” vrea să ruleze',
+  'awr.approvalFromAppRead':
+    'Cerut de aplicație, nu de asistent. Acest instrument doar citește date pe serverul „{server}”.',
+  'awr.approvalFromAppWrite':
+    'Cerut de aplicație, nu de asistent. Acest instrument modifică date pe serverul „{server}”.',
+  'awr.appLinkLead': 'Aplicația „{server}” vrea să deschidă un link. Îl deschideți?',
+  'awr.appLinkNote':
+    'Se deschide într-o filă nouă, în afara acestui chat. Verificați numele site-ului înainte să continuați.',
+  'awr.appLinkOpen': 'Deschide',
+  'awr.appMessageLead': 'Aplicația „{server}” vrea să pună un mesaj în caseta dvs. de mesaj',
+  'awr.appMessageNote':
+    'Nu se trimite nimic până nu trimiteți dvs., și îl puteți modifica întâi. Este textul aplicației, nu al dvs.',
+  'awr.appMessageAccept': 'Pune în caseta de mesaj',
+  'awr.appMessageDiscard': 'Renunță',
   'awr.model': 'Model',
   'awr.toolConsent': 'Permisiune pentru instrumente',
   'awr.mode.autopilot': 'Auto',
