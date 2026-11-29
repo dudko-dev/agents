@@ -26,6 +26,7 @@ import {
   testSwarm,
   type ITestSwarm,
 } from './helpers/store.ts'
+import { until as waitUntil } from './helpers/time.ts'
 
 const it = (name: string, fn: () => Promise<void>) => test(name, { skip: SKIP }, fn)
 
@@ -215,8 +216,7 @@ it("a session through the API: created, read, a turn's events replayed from Fire
   )
   await r2.cancel()
   // The stream's subscriptions are let go when their readers leave.
-  for (let i = 0; i < 50 && feeds.at(-1)!.open() > 0; i++)
-    await new Promise((r) => setTimeout(r, 20))
+  await waitUntil('the readers left', () => feeds.at(-1)!.open() === 0)
   assert.equal(feeds.at(-1)!.open(), 0)
   assert.equal(feeds.at(-1)!.listeners(), 0)
 })

@@ -134,9 +134,12 @@ export interface IStepDeps {
   pickRoute?: typeof pickPipelineRoute
   // A unique owner per attempt (the lease's holder).
   owner?: () => string
-  // The clock the lease's writes are timed by (an attempt counts its spare from the last one).
-  // Default Date.now; tests give their own.
+  // The attempt's clock - what the lease's writes are timed by (an attempt counts its spare from
+  // the last one) and how long it watches a lease another attempt holds - and its wait while it
+  // watches. Default Date.now and a timer; tests move their own time (nothing else of an attempt
+  // reads a clock).
   clock?: () => number
+  sleep?: (ms: number) => Promise<void>
 }
 
 // A failure that will fail again (a limit, refused credentials, a misconfiguration): the task is
@@ -537,16 +540,17 @@ export async function runOne(deps: IStepDeps, o: IRunOne): Promise<RunOneResult>
   const owner = deps.owner?.() ?? `step-${crypto.randomUUID()}`
   const ttlMs = deps.runtime.leaseTtlMs
   const clock = deps.clock ?? Date.now
+  const wait = deps.sleep ?? sleep
   // Take a run's lease, waiting for a holder that may be gone: when the write that took it was
   // SENT (this attempt's clock). Undefined: it is held by an attempt that is alive (it kept
   // renewing), or this attempt is to give up.
   const take = async (runId: string): Promise<number | undefined> => {
-    const deadline = Date.now() + leaseWaitMs(ttlMs)
+    const deadline = clock() + leaseWaitMs(ttlMs)
     for (;;) {
       const sent = clock()
       if (await port.leaseAcquire(runId, owner, ttlMs)) return sent
-      if (Date.now() > deadline || o.moved?.aborted) return undefined
-      await sleep(Math.max(50, Math.floor(ttlMs / 8)))
+      if (clock() > deadline || o.moved?.aborted) return undefined
+      await wait(Math.max(50, Math.floor(ttlMs / 8)))
     }
   }
   let busy = false

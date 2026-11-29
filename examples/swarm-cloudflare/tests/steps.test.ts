@@ -4,9 +4,14 @@
 // Temporal and Postgres, here without workerd: a phase end to end, a lost result, parking, a stop,
 // a refusal, and the two fences against an attempt the engine gave up on that does not know it
 // yet (mirrors examples/swarm's tests/integration/zombie.test.ts): superseded before its first
-// snapshot, revoked from its lease after it.
+// snapshot, revoked from its lease after it. And a renew the object did not answer: it does not
+// cost a healthy run its attempt, for as long as the lease's last write still holds.
+//
+// No test here waits on, or races, the clock (helpers/time.ts): the core's lease timers, the
+// object's clock, the step's clock and its wait for a lease are one time the test moves; a slow
+// model is a call the test holds at a gate; a tool call in flight is one it holds.
 import assert from 'node:assert/strict'
-import { after, before, test } from 'node:test'
+import { after, before, test, type TestContext } from 'node:test'
 import { tool } from 'ai'
 import { z } from 'zod'
 import { agentSetupFromEnv } from '../src/agent-config.ts'
@@ -23,9 +28,24 @@ import {
   type IScriptedReply,
 } from '../../../packages/agent/tests/helpers/openai-server.ts'
 import { message, OPTIONS, testHost, type ITestHost } from './helpers/host.ts'
+import { startGate, until, virtualTime, type IGate, type IVirtualTime } from './helpers/time.ts'
 
 let llm: ILocalOpenAI
+// In front of the model: a call is "slow" for as long as the test holds it (helpers/time.ts).
+let gate: IGate
 const written: string[] = []
+// The write tool waits for this while it is set (a tool call in flight until the test says).
+let toolGate: Promise<void> | undefined
+const holdTool = (): (() => void) => {
+  let open!: () => void
+  toolGate = new Promise<void>((r) => (open = r))
+  return () => {
+    toolGate = undefined
+    open()
+  }
+}
+const TTL = 1000
+const THIRD = Math.floor(TTL / 3)
 // Per test: how the model answers (a request -> a reply, or undefined for the default).
 let override: ((req: IChatRequest) => IScriptedReply | undefined) | undefined
 
@@ -58,9 +78,11 @@ before(async () => {
     }
     return { text: `results: ${toolResults(req).join(' | ')}` }
   })
+  gate = await startGate(llm.baseURL)
 })
 
 after(async () => {
+  await gate?.close()
   await llm?.close()
 })
 
@@ -69,51 +91,78 @@ const writeNote = tool({
   inputSchema: z.object({ text: z.string() }),
   execute: async ({ text }) => {
     written.push(text)
+    if (toolGate) await toolGate
     return `wrote ${text}`
   },
 })
 
-const depsOf = (t: ITestHost, env: Record<string, string> = {}): IStepDeps => {
+// Every test runs on a clock it moves itself: the core's lease timers, the object's clock and a
+// step's clock and wait are all on it.
+interface ICase extends ITestHost {
+  time: IVirtualTime
+}
+
+const depsOf = (t: ICase, env: Record<string, string> = {}): IStepDeps => {
   const vars = {
     AGENT_PROVIDER_TYPE: 'openai-compatible',
-    AGENT_BASE_URL: llm.baseURL,
+    AGENT_BASE_URL: gate.baseURL,
     AGENT_API_KEY: 'not-a-real-key',
     AGENT_MODEL: 'scripted',
     AGENT_LOG_LEVEL: 'none',
     AGENT_COMPACTION: 'off',
     AGENT_MAX_ITERATIONS: '4',
     AGENT_MAX_STEPS_PER_TASK: '4',
-    LEASE_TTL_MS: '1000',
+    LEASE_TTL_MS: String(TTL),
     EVENT_FLUSH_MS: '10',
     ...env,
   }
   // The port is the host's methods, made async (an RPC stub's shape).
-  const port = new Proxy(t.host, {
-    get: (target, name) => {
-      const v = (target as unknown as Record<string | symbol, unknown>)[name]
-      return typeof v === 'function' ? async (...args: unknown[]) => v.apply(target, args) : v
-    },
-  }) as unknown as ISessionPort
+  const port = t.time.tracked(
+    new Proxy(t.host, {
+      get: (target, name) => {
+        const v = (target as unknown as Record<string | symbol, unknown>)[name]
+        return typeof v === 'function' ? async (...args: unknown[]) => v.apply(target, args) : v
+      },
+    }) as unknown as ISessionPort,
+  )
   return {
     port: () => port,
     setup: agentSetupFromEnv(vars, { tools: { write_note: writeNote } }),
     runtime: runtimeConfig(vars),
+    clock: () => t.time.clock.now,
+    sleep: t.time.sleep,
   }
 }
 
+// The port with some of its methods replaced (the port is a proxy over the host: its methods are
+// not own properties to spread).
+const overridden = (port: ISessionPort, over: Partial<ISessionPort>): ISessionPort =>
+  new Proxy(port, {
+    get: (target, name) =>
+      (over as Record<string | symbol, unknown>)[name] ??
+      (target as unknown as Record<string | symbol, unknown>)[name],
+  })
+
 const sqlOf = (t: ITestHost) => (t.host as unknown as { storage: { sql: never } }).storage.sql
 
-const session = async (text: string): Promise<ITestHost> => {
-  const t = testHost({ leaseTtlMs: 1000, realClock: true })
+// `stepMs`: how far one move of the clock goes at most (every renew that falls due on the way runs
+// and is answered before the next move).
+const session = async (
+  tc: TestContext,
+  text: string,
+  stepMs = Math.floor(TTL / 12),
+): Promise<ICase> => {
+  const time = virtualTime(tc, stepMs)
+  const t = testHost({ leaseTtlMs: TTL, clock: time.clock })
   t.host.create('s1', OPTIONS, message(text))
   await t.drain()
-  return t
+  return { ...t, time }
 }
 
 const writes = (text: string): number => written.filter((w) => w === text).length
 
-test('a phase end to end: the run on the object, its outcome taken; a second run of it does nothing', async () => {
-  const t = await session('note: alpha')
+test('a phase end to end: the run on the object, its outcome taken; a second run of it does nothing', async (tc) => {
+  const t = await session(tc, 'note: alpha')
   const deps = depsOf(t)
   assert.deepEqual(await runTurnPhase(deps, 's1', 1, 0), { status: 'completed' })
   assert.equal(writes('alpha'), 1)
@@ -131,8 +180,8 @@ test('a phase end to end: the run on the object, its outcome taken; a second run
   assert.equal(writes('alpha'), 1)
 })
 
-test('the outcome was lost before it reached the object: the retry returns it from the snapshot, no call made', async () => {
-  const t = await session('note: beta')
+test('the outcome was lost before it reached the object: the retry returns it from the snapshot, no call made', async (tc) => {
+  const t = await session(tc, 'note: beta')
   const deps = depsOf(t)
   // The first attempt ran the turn, but its report never arrived.
   const real = deps.port('s1')
@@ -157,8 +206,8 @@ test('the outcome was lost before it reached the object: the retry returns it fr
   assert.equal(writes('beta'), 1)
 })
 
-test('parking: ask-writes parks the phase; the answers resume the same run in the next one; the write runs once', async () => {
-  const t = await session('note: gamma')
+test('parking: ask-writes parks the phase; the answers resume the same run in the next one; the write runs once', async (tc) => {
+  const t = await session(tc, 'note: gamma')
   const deps = depsOf(t, { AGENT_TOOL_APPROVAL: 'ask-writes' })
   assert.deepEqual(await runTurnPhase(deps, 's1', 1, 0), { status: 'parked' })
   assert.equal(writes('gamma'), 0)
@@ -177,26 +226,59 @@ test('parking: ask-writes parks the phase; the answers resume the same run in th
   assert.equal(row.snapshot?.attempt, 2, 'the same run, one attempt on')
 })
 
-test('a stop reaches the running step through its heartbeat: the run is cancelled, the phase stopped', async () => {
-  const t = await session('note: delta')
-  override = (req) => (stageOf(req) === 'executor' ? { text: 'slow', delayMs: 4000 } : undefined)
+// "Before the slow answer" is what the step did, not a time: the executor's answer is held at the
+// gate, and the stop comes with the answer of the step's next renew (or of an event batch, which
+// renews too) - the model never answered.
+test('a stop reaches the running step through its heartbeat: the run is cancelled, the phase stopped', async (tc) => {
+  const t = await session(tc, 'note: delta')
+  // The executor's answer does not come until the test lets it.
+  const slow = gate.hold((req) => stageOf(req) === 'executor')
   try {
-    const run = runTurnPhase(depsOf(t), 's1', 1, 0)
-    setTimeout(() => t.host.stop({ at: 1 }), 600)
-    const t0 = Date.now()
+    // What the object answered the step's renews and batches: whether to stop.
+    const answers: boolean[] = []
+    const deps = depsOf(t)
+    const port = deps.port('s1')
+    const watched: IStepDeps = {
+      ...deps,
+      port: () =>
+        overridden(port, {
+          heartbeat: async (...args: Parameters<ISessionPort['heartbeat']>) => {
+            const answer = await port.heartbeat(...args)
+            answers.push(answer.stop)
+            return answer
+          },
+          appendEvents: async (...args: Parameters<ISessionPort['appendEvents']>) => {
+            const answer = await port.appendEvents(...args)
+            answers.push(answer.stop)
+            return answer
+          },
+        }),
+    }
+    let ended = false
+    const run = runTurnPhase(watched, 's1', 1, 0).finally(() => {
+      ended = true
+    })
+    await slow.arrived
+    const before = answers.length
+    t.host.stop({ at: 1 })
+    // The next renew (a third of the TTL on) answers stop, if no batch did before it.
+    await t.time.advance(THIRD + 100)
+    await until('the run ended', () => ended)
     assert.deepEqual(await run, { status: 'stopped' })
-    assert.ok(Date.now() - t0 < 3500, 'before the slow answer')
+    assert.ok(!answers.slice(0, before).includes(true), 'nothing said stop before the stop')
+    assert.ok(answers.slice(before).includes(true), 'the stop came with a renew or batch answer')
+    assert.equal(slow.released, false, 'stopped while the model had not answered')
     const row = latestRunOfTurn(sqlOf(t), 's1', 1)!
     assert.equal(row.snapshot?.status, 'cancelled')
     const v = t.host.view()
     assert.ok(v.ok && v.value.turns[0]?.status === 'stopped')
   } finally {
-    override = undefined
+    slow.release()
   }
 })
 
-test('a refusal (the provider refuses the key) is a TurnRefused: the Workflow does not retry it', async () => {
-  const t = await session('hello')
+test('a refusal (the provider refuses the key) is a TurnRefused: the Workflow does not retry it', async (tc) => {
+  const t = await session(tc, 'hello')
   override = (req) => (stageOf(req) === 'executor' ? { status: 401, text: 'bad key' } : undefined)
   try {
     await assert.rejects(
@@ -208,17 +290,10 @@ test('a refusal (the provider refuses the key) is a TurnRefused: the Workflow do
   }
 })
 
-test('an attempt the engine gave up on BEFORE its first snapshot is superseded: its write never runs, the turn ends once', async () => {
-  const t = await session('note: epsilon')
-  let first = true
-  // The first attempt's planner answer comes late: that attempt is "paused" before its plan.
-  override = (req) => {
-    if (stageOf(req) === 'planner' && first) {
-      first = false
-      return { text: plan, delayMs: 2500 }
-    }
-    return undefined
-  }
+test('an attempt the engine gave up on BEFORE its first snapshot is superseded: its write never runs, the turn ends once', async (tc) => {
+  const t = await session(tc, 'note: epsilon')
+  // The first attempt's planner answer is held: that attempt is "paused" before its plan.
+  const slow = gate.hold((req) => stageOf(req) === 'planner')
   try {
     const deps = depsOf(t)
     const zombie = runTurnPhase(deps, 's1', 1, 0).then(
@@ -226,18 +301,17 @@ test('an attempt the engine gave up on BEFORE its first snapshot is superseded: 
       (err: unknown) => ({ err }),
     )
     // Its run is bound (the lease's acquire), its planner call out.
-    for (let i = 0; i < 100 && !latestRunOfTurn(sqlOf(t), 's1', 1); i++) {
-      await new Promise((r) => setTimeout(r, 20))
-    }
-    const r1 = latestRunOfTurn(sqlOf(t), 's1', 1)!
+    await slow.arrived
+    const r1 = await until('run 1 is bound', () => latestRunOfTurn(sqlOf(t), 's1', 1))
     assert.equal(r1.runNo, 1)
     // The retry: run 1 has no plan - superseded; the turn's run 2 does the work.
     assert.deepEqual(await runTurnPhase(deps, 's1', 1, 0), { status: 'completed' })
     const r2 = latestRunOfTurn(sqlOf(t), 's1', 1)!
     assert.equal(r2.runNo, 2)
     assert.equal(writes('epsilon'), 1)
-    // The late attempt wakes: its first write is refused (or its first event batch answers stop:
-    // the phase it runs is over), it stops before any tool call runs.
+    // The late attempt's model answers: its first write is refused (or its first event batch
+    // answers stop: the phase it runs is over), it stops before any tool call runs.
+    slow.release()
     const late = await zombie
     if ('err' in late) {
       assert.match(
@@ -254,36 +328,75 @@ test('an attempt the engine gave up on BEFORE its first snapshot is superseded: 
     assert.equal(v.value.turns.length, 1)
     assert.equal(v.value.turns[0]?.runId, r2.runId)
   } finally {
-    override = undefined
+    slow.release()
   }
 })
 
-test('an attempt the engine gave up on AFTER its plan is revoked: it stops, the retry takes the run once its lease ran out', async () => {
-  const t = await session('note: zeta')
-  let slow = true
-  // The first attempt hangs in its executor call (after the plan is on record).
-  override = (req) => {
-    if (stageOf(req) === 'executor' && slow && toolResults(req).length === 0) {
-      slow = false
-      return { toolCalls: [{ name: 'write_note', args: { text: 'zeta' } }], delayMs: 2500 }
+// Every try of the retry at the run's lease: its answer, when (the test's clock), and until when
+// the lease was held just before it asked (the object's row).
+interface ITry {
+  got: boolean
+  at: number
+  until: number | undefined
+}
+
+const leaseUntil = (t: ICase, runId: string): number | undefined =>
+  (
+    sqlOf(t) as unknown as {
+      exec: (q: string, ...a: unknown[]) => { toArray: () => { until: number }[] }
     }
-    return undefined
-  }
+  )
+    .exec('SELECT until FROM lease WHERE run_id = ?', runId)
+    .toArray()[0]?.until
+
+test('an attempt the engine gave up on AFTER its plan is revoked: it stops, the retry takes the run once its lease ran out', async (tc) => {
+  const t = await session(tc, 'note: zeta')
+  // The first attempt hangs in its executor call (after the plan is on record).
+  const slow = gate.hold((req) => stageOf(req) === 'executor' && toolResults(req).length === 0)
   try {
     const deps = depsOf(t)
     const zombie = runTurnPhase(deps, 's1', 1, 0).then(
       (r) => ({ ok: r }),
       (err: unknown) => ({ err: err as Error }),
     )
-    for (let i = 0; i < 200 && !latestRunOfTurn(sqlOf(t), 's1', 1)?.snapshot?.plan; i++) {
-      await new Promise((r) => setTimeout(r, 20))
+    await slow.arrived
+    const r1 = await until('the plan is on record', () => {
+      const row = latestRunOfTurn(sqlOf(t), 's1', 1)
+      return row?.snapshot?.plan ? row : undefined
+    })
+    // The retry: the run has a plan - a resume, which must wait for the holder's lease. "Waited
+    // for it" is what the object answered the retry, on the test's clock: refused (and the holder
+    // revoked) while the lease held, taken once it had run out.
+    const tries: ITry[] = []
+    const port = deps.port('s1')
+    const watched: IStepDeps = {
+      ...deps,
+      port: () =>
+        overridden(port, {
+          leaseAcquire: async (...args: Parameters<ISessionPort['leaseAcquire']>) => {
+            const until = leaseUntil(t, r1.runId)
+            const at = t.time.clock.now
+            const got = await port.leaseAcquire(...args)
+            tries.push({ got, at, until })
+            return got
+          },
+        }),
     }
-    // The retry: the run has a plan - a resume, which must wait for the holder's lease.
-    const retry = await runTurnPhase(deps, 's1', 1, 0)
+    const retry = await runTurnPhase(watched, 's1', 1, 0)
     assert.deepEqual(retry, { status: 'completed' })
+    assert.ok(tries.length >= 2, `${tries.length} tries`)
+    assert.equal(tries[0]!.got, false, 'the holder had the lease: refused, and revoked')
+    assert.ok(
+      tries.slice(0, -1).every((x) => !x.got && x.until !== undefined && x.at < x.until),
+      'refused while the lease held',
+    )
+    const taken = tries.at(-1)!
+    assert.equal(taken.got, true)
+    assert.ok(taken.until !== undefined && taken.at >= taken.until, 'taken once it had run out')
     const late = await zombie
     assert.ok('err' in late, 'the revoked attempt failed')
     assert.match(late.err.message, /lease|lost the run|left this attempt/i)
+    assert.equal(slow.released, false, 'it stopped while its model call was still out')
     assert.equal(writes('zeta'), 1, 'the write ran once')
     const row = latestRunOfTurn(sqlOf(t), 's1', 1)!
     assert.equal(row.runNo, 1, 'the same run, resumed')
@@ -302,6 +415,132 @@ test('an attempt the engine gave up on AFTER its plan is revoked: it stops, the 
       false,
     )
   } finally {
-    override = undefined
+    slow.release()
+  }
+})
+
+// --- a renew the object did not answer --------------------------------------------------------------
+
+// The object would not answer a heartbeat: the shape of a Durable Object stub's error for a call
+// that got no answer (`retryable`: the connection was lost, the object was reset; `overloaded`).
+const unanswered = (): Error =>
+  Object.assign(new Error('Network connection lost.'), { retryable: true })
+
+const flakyHeartbeat = (
+  t: ICase,
+  deps: IStepDeps,
+  fail: () => boolean,
+  seen: { ok: number[]; refused: number[] },
+): IStepDeps => {
+  const port = deps.port('s1')
+  return {
+    ...deps,
+    port: () =>
+      overridden(port, {
+        heartbeat: async (...args: Parameters<ISessionPort['heartbeat']>) => {
+          const at = t.time.clock.now
+          if (fail()) {
+            seen.refused.push(at)
+            throw unanswered()
+          }
+          const answer = await port.heartbeat(...args)
+          seen.ok.push(at)
+          return answer
+        },
+      }),
+  }
+}
+
+// No batch renews the lease in these two: every renew is a heartbeat. The batches wait for the end
+// of the run (or a long timer of their own), and the clock moves a whole renew interval at a time:
+// a batch that flushes anyway lands at a renew's instant, a third of a TTL before the next one -
+// never within the window in which it would stand for it.
+const QUIET = { EVENT_FLUSH_MS: '10000' }
+
+// H3 on this platform: the core takes a renew that throws as a lost lease. Without the tolerance,
+// one RPC to the object that got no answer would abort a healthy run, spend an attempt, and run
+// its in-flight tool call again.
+test('a renew the object does not answer does not lose the run: the last answer stands, the step goes on, its tool runs once', async (tc) => {
+  const t = await session(tc, 'note: mu', THIRD)
+  const open = holdTool()
+  try {
+    let failing = 0
+    const seen = { ok: [] as number[], refused: [] as number[] }
+    const deps = flakyHeartbeat(
+      t,
+      depsOf(t, QUIET),
+      () => {
+        if (failing <= 0) return false
+        failing -= 1
+        return true
+      },
+      seen,
+    )
+    let ended = false
+    const run = runTurnPhase(deps, 's1', 1, 0)
+      .then(
+        (r) => ({ ok: r }),
+        (err: unknown) => ({ err: err as Error }),
+      )
+      .finally(() => {
+        ended = true
+      })
+    await until('the tool call is in flight', () => writes('mu') === 1)
+    // A renew gets no answer; the next one is answered again - and so, twice over.
+    for (let round = 0; round < 2 && !ended; round++) {
+      failing = 1
+      await t.time.advance(THIRD)
+      await t.time.advance(THIRD)
+    }
+    assert.equal(ended, false, 'the run goes on')
+    assert.equal(seen.refused.length, 2, 'two renews were not answered by the object')
+    assert.equal(seen.ok.length, 2, 'and the ones after them were')
+    open()
+    assert.deepEqual(await run, { ok: { status: 'completed' } })
+    assert.equal(writes('mu'), 1, 'the tool ran once')
+    const row = latestRunOfTurn(sqlOf(t), 's1', 1)!
+    assert.equal(row.snapshot?.attempt, 1, 'one attempt: the run was never given up')
+    assert.equal(row.fence, 0)
+  } finally {
+    open()
+  }
+})
+
+test('an object that answers no renew does lose the run - within one TTL of the last write it confirmed', async (tc) => {
+  const t = await session(tc, 'note: nu', THIRD)
+  const open = holdTool()
+  try {
+    let failing = false
+    const seen = { ok: [] as number[], refused: [] as number[] }
+    const deps = flakyHeartbeat(t, depsOf(t, QUIET), () => failing, seen)
+    let ended = false
+    const run = runTurnPhase(deps, 's1', 1, 0)
+      .then(
+        (r) => ({ ok: r }),
+        (err: unknown) => ({ err: err as Error }),
+      )
+      .finally(() => {
+        ended = true
+      })
+    await until('the tool call is in flight', () => writes('nu') === 1)
+    // One renew answered (the last write the object confirmed), then none.
+    await t.time.advance(THIRD)
+    assert.equal(seen.ok.length, 1, 'a renew was answered')
+    failing = true
+    for (let i = 0; i < 4 && !ended; i++) await t.time.advance(THIRD)
+    await until('the step gave the run up', () => ended)
+    const lost = await run
+    assert.ok('err' in lost, 'the step gave the run up')
+    assert.match(lost.err.message, /left this attempt/)
+    // The renew that was not tolerated is the last one asked: the run was given up then - less
+    // than one TTL after the last write, before the lease could run out under it.
+    const lastOk = seen.ok.at(-1)!
+    const gaveUp = seen.refused.at(-1)!
+    assert.ok(gaveUp - lastOk < TTL, `given up ${gaveUp - lastOk} ms after the last write`)
+    assert.ok(gaveUp + THIRD - lastOk >= TTL, 'and not before it had to')
+    assert.equal(seen.refused.length, 3, 'two unanswered renews were tolerated before that')
+    assert.equal(writes('nu'), 1)
+  } finally {
+    open()
   }
 })

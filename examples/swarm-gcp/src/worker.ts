@@ -69,6 +69,8 @@ export interface IWorkerDeps {
   maxConcurrentTurns?: number
   log?: ILogger
   now?: () => number
+  // The attempt's deadline timer: returns how to take it down (tests fire it themselves).
+  setTimer?: (fire: () => void, ms: number) => () => void
 }
 
 export interface IWorkerHandler {
@@ -105,6 +107,12 @@ const workflowIdOf = (v: unknown, sessionId: string): string => {
 
 export const createWorkerHandler = (deps: IWorkerDeps): IWorkerHandler => {
   const log = deps.log ?? silentLogger
+  const setTimer =
+    deps.setTimer ??
+    ((fire: () => void, ms: number) => {
+      const timer = setTimeout(fire, ms)
+      return () => clearTimeout(timer)
+    })
   const { swarm } = deps
   const max = deps.maxConcurrentTurns ?? 10
   let running = 0
@@ -196,7 +204,7 @@ export const createWorkerHandler = (deps: IWorkerDeps): IWorkerHandler => {
         if (!moved.signal.aborted) moved.abort(new Error(reason))
       }
       const onShutdown = give('the worker is shutting down')
-      const timer = setTimeout(give('the attempt timed out (TURN_TIMEOUT_MS)'), begin.timeoutMs)
+      const clearTimer = setTimer(give('the attempt timed out (TURN_TIMEOUT_MS)'), begin.timeoutMs)
       deps.shutdown?.addEventListener('abort', onShutdown, { once: true })
       try {
         const { status } = await run(deps.steps(), moved.signal)
@@ -228,7 +236,7 @@ export const createWorkerHandler = (deps: IWorkerDeps): IWorkerHandler => {
         }
         return jsonResponse(500, { status: 'retry' })
       } finally {
-        clearTimeout(timer)
+        clearTimer()
         deps.shutdown?.removeEventListener('abort', onShutdown)
       }
     } finally {
