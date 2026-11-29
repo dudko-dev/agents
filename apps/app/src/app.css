@@ -1346,3 +1346,104 @@ h1 {
   overflow-wrap: anywhere;
   text-align: end;
 }
+
+/* ── dialogs: backup, restore, delete everything ─────────────────────────── */
+/* The browser's modal <dialog>: a sheet that fits a phone (no sideways scroll at 320 px), scrolls
+   inside when it is taller than the window, and keeps clear of the notch and the home bar. */
+.dialog {
+  width: min(560px, calc(100vw - 24px));
+  max-width: none;
+  max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--c-surface);
+  color: var(--c-text);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.dialog::backdrop {
+  background: rgb(2 4 9 / 0.72);
+}
+.dialog__head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 12px 8px 20px;
+  background: var(--c-surface);
+}
+.dialog__title {
+  font-size: 1.125rem;
+  font-weight: 650;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.dialog__close {
+  min-width: 44px;
+  min-height: 44px;
+}
+.dialog__body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 4px 20px 20px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.dialog .prow__actions .btn,
+.dialog .btn {
+  min-height: 44px;
+}
+.dialog .choice legend {
+  margin-bottom: 8px;
+}
+.restore-parts,
+.restore-result {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.restore-result li {
+  padding: 4px 0;
+}
+.strength {
+  font-size: 0.875rem;
+  font-weight: 550;
+}
+.strength--weak {
+  color: var(--c-danger);
+}
+.strength--fair {
+  color: var(--c-warn);
+}
+.strength--strong {
+  color: var(--c-ok);
+}
+.restore-start {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--c-border);
+}
+@media (max-width: 480px) {
+  .dialog__body {
+    padding: 4px 16px 16px;
+  }
+  .dialog__head {
+    padding-left: 16px;
+  }
+  .dialog .prow__actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

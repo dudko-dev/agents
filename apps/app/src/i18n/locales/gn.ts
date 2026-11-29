@@ -144,6 +144,83 @@ const gn: Catalog = {
     'Oipe’a ko navegador-gui nde clave, ne ñe’ẽnguéra, modelo lista ha ñemboheko, ha aplicación kópia internet’ỹva. Proveedor-kuéra ndoñongatúi mba’eve.',
   'set.deleteAllConfirm':
     'Embogue piko nde clave, ne ñe’ẽnguéra, modelo lista ha ñemboheko ko aparatogui? Ndaikatúi oñembojevy.',
+  'set.deleteAllGo': 'Embogue opavave',
+  'bk.backUpFirst': 'Ejapo raẽ peteĩ copia',
+  'bk.title': 'Copia de seguridad',
+  'bk.lead':
+    'Peteĩ archivo añoite ne chat-kuéra, ne ñemboheko, umi modelo eiporavóva, ne katupyrykuéra ha ne servidor MCP-kuéra reheve – ha, reipotáramo, ne archivo ha ne clave-kuéra. Eñongatu ko navegador okápe: Archivos-pe, peteĩ nube-pe térã peteĩ computadora-pe.',
+  'bk.ios':
+    'iPhone ha iPad-pe, peteĩteĩ aplicación copia pantalla de inicio-pe oguereko ijupe guáva clave, chat ha archivo: peteĩ copia emoĩjeýva oñepyrũ nandi, ha peteĩ copia reipe’áramo oñembogue opa oguerekóva. Rehasa hag̃ua peteĩ copia pyahúpe, ejapo peteĩ copia de seguridad itujávape ha emoĩjey ipyahúpe.',
+  'bk.last': 'Copia paha: {date}',
+  'bk.never': 'Copia paha: ndaipóri gueteri',
+  'bk.backUp': 'Ejapo copia de seguridad',
+  'bk.restore': 'Emoĩjey peteĩ copia de seguridad-gui',
+  'bk.start': 'Reju aplicación ambue copia-gui? Emoĩjey ko’ápe icopia de seguridad.',
+  'bk.includeFiles': 'Emoinge umi archivo',
+  'bk.filesCount': 'Archivo-kuéra: {count}, {size}',
+  'bk.passphraseTitle': 'Clave-kuéra (reipotáramo)',
+  'bk.passphrase': 'Ñe’ẽ ñemi',
+  'bk.passphraseAgain': 'Ñe’ẽ ñemi jey',
+  'bk.passphraseHint':
+    'Mbovymíva {min} letra. Mokõi mbohapy ñe’ẽ ojoajúva’ỹ ojemandu’a porã ha hasy oñeguesa hag̃ua.',
+  'bk.strength.weak': 'Imbaretekue: ikangy',
+  'bk.strength.fair': 'Imbaretekue: mbytépe',
+  'bk.strength.strong': 'Imbaretekue: imbarete',
+  'bk.noKeys': 'Ñe’ẽ ñemi’ỹre, umi clave ndaipóri ko copia-pe – emoingejeýta umíva emoĩjey rire.',
+  'bk.withKeys':
+    'Ne clave-kuéra ha umi MCP cabecera valor oike copia-pe, oñemo’ã ko ñe’ẽ ñemípe. Hese’ỹre avave ndaikatúi omoñe’ẽ, ni ko aplicación jepe. Eñongatu ñe’ẽ ñemi archivo-gui mombyry.',
+  'bk.oauthNote':
+    'Umi jeike servidor MCP-pe ndoikéi araka’eve peteĩ copia-pe: emoĩjey rire, eike jey.',
+  'bk.download': 'Emboguejy copia de seguridad',
+  'bk.saved': 'Oñeñongatu {name} ramo. Eñongatu ko navegador okápe.',
+  'bk.err.short': 'Ñe’ẽ ñemi ipukumi {min} letra-gui.',
+  'bk.err.mismatch': 'Mokõivéva ñe’ẽ ñemi ndojojái.',
+  'bk.err.files':
+    'Ne archivo-kuéra ohasa {mb} MB oñondive: hetaiterei peteĩ copia-pe g̃uarã. Embogue “Emoinge umi archivo” jehechauka, térã embogue raẽ unos archivo.',
+  'bk.err.failed': 'Ndaikatúi oñejapo copia de seguridad. Mba’eve ndoñeñongatúi.',
+  'bk.restoreLead':
+    'Eiporavo peteĩ archivo copia de seguridad ko aplicación ojapova’ekue. Mba’eve ndojehaíri rehecha mboyve mba’épa oĩ ipype.',
+  'bk.choose': 'Eiporavo archivo copia',
+  'bk.made': 'Ojejapo {date}.',
+  'bk.part.chats': 'Chat-kuéra: {count}',
+  'bk.part.settings': 'Ñemboheko (nde mba’e oñemyengovéta)',
+  'bk.part.models': 'Modelo poravopyre: {count}',
+  'bk.part.skills': 'Katupyrykuéra: {count}',
+  'bk.part.mcp': 'Servidor MCP-kuéra: {count}',
+  'bk.part.bad': 'Ko párte ndohasái umi jehechajey ha opyta okápe.',
+  'bk.replaceSkills': 'Emyengovia che katupyry oguerekóva upe téra: {names}',
+  'bk.merge':
+    'Chat ha archivo-kuéra oñembojoapy nde mba’e ykére, ha mba’eve nde mba’e ndojehaijeýi hi’ári. Peteĩ chat oĩva mokõivévape opyta ipyahuvévape.',
+  'bk.keysInside': 'Umi clave oĩ ko copia-pe, oñemo’ã peteĩ ñe’ẽ ñemípe.',
+  'bk.keysOutside': 'Umi clave ndaipóri ko copia-pe – emoingejeýta umíva.',
+  'bk.keysPassphrase': 'Copia ñe’ẽ ñemi',
+  'bk.restoreNow': 'Emoĩjey',
+  'bk.restoreNoKeys': 'Emoĩjey clave’ỹre',
+  'bk.err.notBackup': 'Ko archivo ndaha’éi ko aplicación copia de seguridad.',
+  'bk.err.damaged':
+    'Ko copia oñembyai térã oñemoambue, upévare ndaikatúi oñemoñe’ẽ. Mba’eve ndojemoĩjeýi.',
+  'bk.err.tooLarge': 'Ko archivo tuichave ko aplicación copia de seguridad ikatúva-gui.',
+  'bk.err.newer':
+    'Ko copia ojapo aplicación versión ipyahuvéva. Emyanyhẽ jey aplicación oñembopyahu hag̃ua, ha eñeha’ã jey.',
+  'bk.err.needPassphrase': 'Ehai copia ñe’ẽ ñemi, térã emoĩjey clave’ỹre.',
+  'bk.err.passphrase': 'Ko ñe’ẽ ñemi nombojurujái ko copia clave-kuéra. Mba’eve ndojemoĩjeýi.',
+  'bk.err.write':
+    'ko párte ndaikatúi ojehai (henyhẽpa ñeñongatuha?), ha mba’eve hese ndoñeñongatúi.',
+  'bk.done': 'Ojemoĩjey. Embopyrũ jey aplicación rehecha hag̃ua opavave.',
+  'bk.res.chats': 'Chat-kuéra: oñembojoapy {added}, oñembopyahu {updated}, opyta upéicha {kept}.',
+  'bk.res.files':
+    'Archivo-kuéra: oñembojoapy {added} ({renamed} oĩ archivo peteĩ téra reheve ykére), oĩma {same}.',
+  'bk.res.skills':
+    'Katupyrykuéra: oñembojoapy {added}, oñemyengovia {replaced}, nde mba’e opyta {kept}.',
+  'bk.res.mcp': 'Servidor MCP-kuéra: oñembojoapy {added}, oĩma {kept}.',
+  'bk.res.models': 'Modelo poravopyre: ojemoĩjey.',
+  'bk.res.settings': 'Ñemboheko: ojemoĩjey.',
+  'bk.res.keys': 'Clave-kuéra: ojemoĩjey {added}, opyta {kept} (ko aparato oguereko imba’e).',
+  'bk.res.noKeys': 'Ni peteĩ clave ndojemoĩjeýi: emoingejey umíva Ñemboheko, Me’ẽhárakuéra-pe.',
+  'bk.res.signIn': 'Servidor MCP oikotevẽva jeike: eike jey Ñemboheko, Servidor MCP-kuéra-pe.',
+  'bk.res.noHeaders':
+    'Umi servidor MCP icabecera valor ndaipóriva copia-pe ndaikatúi oñembojoaju: eipe’a ha embojoapy jey ivalor reheve.',
+  'bk.restart': 'Embopyrũ jey aplicación',
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplicación ha dato',
   'common.cancel': 'Eheja',

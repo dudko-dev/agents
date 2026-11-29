@@ -42,6 +42,10 @@ An everyday assistant that runs entirely in the browser, built on
 - **Your own MCP servers**: Settings → MCP servers connects tool servers over Streamable HTTP -
   without authorization, with headers, or with a sign-in (OAuth) - see "MCP servers".
 - **Installable** (PWA): opens offline (answers need the network), in 33 languages.
+- **Backup and restore**: Settings → App and data → "Back up" makes ONE file (your chats,
+  settings, model choices, skills, MCP servers and, if you want, your files; your keys only
+  under a passphrase); "Restore from a backup" - also on the start screen of an empty copy -
+  reads it back. See "Backup and restore".
 
 ```bash
 pnpm nx build app         # → apps/app/dist
@@ -227,6 +231,62 @@ A NEW file of yours never replaces another:
   `vectorize_image` when what they would write is already there, ask before they replace.
   `generate_image` never takes a used name, and `sql_load_file` refuses a table that exists
   unless told to replace it.
+
+## Backup and restore
+
+Everything the app keeps is in this browser, and on an iPhone or iPad **each copy of the app on
+the Home Screen keeps its own**: a copy added again starts empty (no keys, no chats), and removing
+a copy deletes what it holds - nothing can be recovered (the vault's key cannot leave the copy).
+To move to a new copy: back up in the old one (Settings → App and data → Back up; the file is a
+download - on an iPhone, saved to Files), then in the new one tap "Restore from a backup" (on
+the start screen, or in Settings → App and data) and pick the file.
+
+**Back up** downloads `agent-backup-YYYY-MM-DD.zip`:
+
+| In it | |
+| --- | --- |
+| Chats | every saved chat, with its tool calls, usage and attached pictures |
+| Settings | as stored (with their version: an older backup is read by a newer app) |
+| Model choices | your per-tier picks and image model per provider - not the model lists, which are read again |
+| Skills | your own (the built-in ones come with the app) |
+| MCP servers | the list: names, addresses, how they sign in, header NAMES |
+| Files | the workspace, when "Include files" is ticked (the default); up to 512 MB together, as "Download all" |
+| Keys | ONLY with a passphrase: every connected provider's key (and region) and the MCP header values |
+
+- **Without a passphrase the file holds no key at all**, and the dialog says so: after a restore
+  you enter the keys again.
+- **With a passphrase** (typed twice, at least 12 characters, its strength shown) the keys are
+  encrypted in the browser: PBKDF2-SHA256 with 600 000 rounds and a random 16-byte salt makes an
+  AES-GCM 256 key; a random 12-byte IV; the file names the KDF, the rounds, the salt and the IV.
+  Without the passphrase nobody can read them, the app included - keep it apart from the file.
+  The passphrase stays in its field: it is never stored, logged or kept after the dialog closes.
+- **Sign-ins to MCP servers (OAuth) are never in a backup**: after a restore you sign in again
+  (one click). A sign-in is a long-lived refresh token of somebody else's service plus the
+  app's registration with it; a file that travels should not carry one, and a fresh sign-in
+  costs nothing.
+
+**Restore** reads the file as somebody else's (anyone can hand you one): it is checked whole
+before anything is written - the archive by the app's own ZIP reader and its caps, then every
+part (a chat to the shape the chat list keeps, text as text; a file's path as the workspace
+takes it; a skill as an imported one is checked; a server's address as the form checks it).
+You see when it was made, what is in it and whether keys are inside, and choose what to restore.
+A part that fails a check is left out whole and said so; the rest can still be restored.
+
+- **Keys** need the backup's passphrase. A wrong one is refused and nothing at all is written.
+  The keys go into this copy's encrypted vault exactly as a key typed into the key form does. A
+  provider already connected here keeps its own key.
+- **Chats** are merged by id: of two copies of one chat, the one updated later stays. The model
+  remembers a restored chat as its transcript (what you can read).
+- **Files** never replace yours: a name that is taken gets a free one beside it
+  (`note-2.txt`), and a file with the very same bytes is not added twice.
+- **Skills** of a name you already have are kept, unless you tick "Replace my skills of the
+  same name".
+- **MCP servers** already in the list (by address) stay as they are.
+- **Settings** and **model choices** are the backup's.
+
+Each part is all or nothing: one that cannot be written (the browser's storage is full) is
+undone and said so. Then the app restarts. "Delete everything on this device" offers "Back up
+first".
 
 ## One origin with the rest of the site (a decision, not an accident)
 

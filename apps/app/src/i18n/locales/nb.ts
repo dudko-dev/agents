@@ -143,6 +143,86 @@ const nb: Catalog = {
     'Fjerner nøklene, chattene, modellistene og innstillingene dine fra denne nettleseren, og appens frakoblede kopi. Leverandørene lagrer ingenting av det.',
   'set.deleteAllConfirm':
     'Slette nøklene, chattene, modellistene og innstillingene dine fra denne enheten? Dette kan ikke angres.',
+  'set.deleteAllGo': 'Slett alt',
+  'bk.backUpFirst': 'Ta sikkerhetskopi først',
+  'bk.title': 'Sikkerhetskopi',
+  'bk.lead':
+    'Én fil med chattene, innstillingene, de valgte modellene, ferdighetene og MCP-serverne dine – og, om du vil, filene og nøklene dine. Oppbevar den utenfor denne nettleseren: i Filer, i en sky eller på en datamaskin.',
+  'bk.ios':
+    'På iPhone og iPad har hver kopi av appen på Hjem-skjermen sine egne nøkler, chatter og filer: en kopi som legges til på nytt, starter tom, og når en kopi fjernes, slettes det den inneholder. For å flytte til en ny kopi tar du sikkerhetskopi i den gamle og gjenoppretter i den nye.',
+  'bk.last': 'Siste sikkerhetskopi: {date}',
+  'bk.never': 'Siste sikkerhetskopi: aldri',
+  'bk.backUp': 'Ta sikkerhetskopi',
+  'bk.restore': 'Gjenopprett fra en sikkerhetskopi',
+  'bk.start': 'Kommer du fra en annen kopi av appen? Gjenopprett sikkerhetskopien dens her.',
+  'bk.includeFiles': 'Ta med filer',
+  'bk.filesCount': 'Filer: {count}, {size}',
+  'bk.passphraseTitle': 'Nøkler (valgfritt)',
+  'bk.passphrase': 'Passordfrase',
+  'bk.passphraseAgain': 'Passordfrase igjen',
+  'bk.passphraseHint':
+    'Minst {min} tegn. Noen ord uten sammenheng er lette å huske og vanskelige å gjette.',
+  'bk.strength.weak': 'Styrke: svak',
+  'bk.strength.fair': 'Styrke: middels',
+  'bk.strength.strong': 'Styrke: sterk',
+  'bk.noKeys':
+    'Uten passordfrase er nøklene ikke i denne sikkerhetskopien – du må skrive dem inn igjen etter gjenopprettingen.',
+  'bk.withKeys':
+    'Nøklene dine og verdiene i MCP-hodene kommer med i sikkerhetskopien, kryptert med denne passordfrasen. Uten den kan ingen lese dem, heller ikke denne appen. Oppbevar passordfrasen atskilt fra filen.',
+  'bk.oauthNote':
+    'Pålogginger til MCP-servere er aldri med i en sikkerhetskopi: logg på igjen etter gjenopprettingen.',
+  'bk.download': 'Last ned sikkerhetskopien',
+  'bk.saved': 'Lagret som {name}. Oppbevar den utenfor denne nettleseren.',
+  'bk.err.short': 'Passordfrasen er kortere enn {min} tegn.',
+  'bk.err.mismatch': 'De to passordfrasene er ikke like.',
+  'bk.err.files':
+    'Filene dine er til sammen større enn {mb} MB: for mye for én sikkerhetskopi. Fjern haken ved «Ta med filer», eller slett noen filer først.',
+  'bk.err.failed': 'Sikkerhetskopien kunne ikke lages. Ingenting ble lagret.',
+  'bk.restoreLead':
+    'Velg en sikkerhetskopi denne appen har laget. Ingenting skrives før du har sett hva den inneholder.',
+  'bk.choose': 'Velg filen med sikkerhetskopien',
+  'bk.made': 'Laget {date}.',
+  'bk.part.chats': 'Chatter: {count}',
+  'bk.part.settings': 'Innstillinger (dine erstattes)',
+  'bk.part.models': 'Valgte modeller: {count}',
+  'bk.part.skills': 'Ferdigheter: {count}',
+  'bk.part.mcp': 'MCP-servere: {count}',
+  'bk.part.bad': 'Denne delen besto ikke kontrollen og utelates.',
+  'bk.replaceSkills': 'Erstatt ferdighetene mine med samme navn: {names}',
+  'bk.merge':
+    'Chatter og filer legges ved siden av dine, og ingenting av ditt overskrives. En chat som finnes begge steder, beholdes i den nyeste utgaven.',
+  'bk.keysInside': 'Nøklene er i denne sikkerhetskopien, beskyttet av en passordfrase.',
+  'bk.keysOutside': 'Nøklene er ikke i denne sikkerhetskopien – du må skrive dem inn igjen.',
+  'bk.keysPassphrase': 'Passordfrasen til sikkerhetskopien',
+  'bk.restoreNow': 'Gjenopprett',
+  'bk.restoreNoKeys': 'Gjenopprett uten nøklene',
+  'bk.err.notBackup': 'Denne filen er ikke en sikkerhetskopi fra denne appen.',
+  'bk.err.damaged':
+    'Denne sikkerhetskopien er skadet eller endret og kan ikke leses. Ingenting ble gjenopprettet.',
+  'bk.err.tooLarge': 'Denne filen er større enn en sikkerhetskopi fra denne appen kan være.',
+  'bk.err.newer':
+    'Denne sikkerhetskopien er laget av en nyere versjon av appen. Last inn appen på nytt for å oppdatere den, og prøv igjen.',
+  'bk.err.needPassphrase':
+    'Skriv inn passordfrasen til sikkerhetskopien, eller gjenopprett uten nøklene.',
+  'bk.err.passphrase':
+    'Denne passordfrasen åpner ikke nøklene i denne sikkerhetskopien. Ingenting ble gjenopprettet.',
+  'bk.err.write':
+    'denne delen kunne ikke skrives (er lagringen full?), og ingenting av den ble beholdt.',
+  'bk.done': 'Gjenopprettet. Start appen på nytt for å se alt.',
+  'bk.res.chats': 'Chatter: lagt til {added}, oppdatert {updated}, uendret {kept}.',
+  'bk.res.files':
+    'Filer: lagt til {added} (av dem {renamed} ved siden av en fil med samme navn), fantes fra før {same}.',
+  'bk.res.skills': 'Ferdigheter: lagt til {added}, erstattet {replaced}, dine beholdt {kept}.',
+  'bk.res.mcp': 'MCP-servere: lagt til {added}, fantes fra før {kept}.',
+  'bk.res.models': 'Valgte modeller: gjenopprettet.',
+  'bk.res.settings': 'Innstillinger: gjenopprettet.',
+  'bk.res.keys': 'Nøkler: gjenopprettet {added}, beholdt {kept} (denne enheten har egne).',
+  'bk.res.noKeys':
+    'Ingen nøkler ble gjenopprettet: skriv dem inn igjen under Innstillinger, Leverandører.',
+  'bk.res.signIn': 'MCP-servere med pålogging: logg på igjen under Innstillinger, MCP-servere.',
+  'bk.res.noHeaders':
+    'MCP-servere der verdiene i hodene ikke var i sikkerhetskopien, kan ikke koble til: fjern dem og legg dem til igjen med verdiene.',
+  'bk.restart': 'Start appen på nytt',
   // ── skills and MCP servers ──
   'set.tabApp': 'App og data',
   'common.cancel': 'Avbryt',

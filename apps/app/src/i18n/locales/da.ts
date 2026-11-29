@@ -142,6 +142,83 @@ const da: Catalog = {
     'Fjerner dine nøgler, chats, modellister og indstillinger fra denne browser samt appens offlinekopi. Udbyderne gemmer intet af det.',
   'set.deleteAllConfirm':
     'Slet dine nøgler, chats, modellister og indstillinger fra denne enhed? Det kan ikke fortrydes.',
+  'set.deleteAllGo': 'Slet alt',
+  'bk.backUpFirst': 'Tag en sikkerhedskopi først',
+  'bk.title': 'Sikkerhedskopi',
+  'bk.lead':
+    'Én fil med dine chats, indstillinger, valgte modeller, færdigheder og MCP-servere – og, hvis du vil, dine filer og dine nøgler. Opbevar den uden for denne browser: i Filer, i en sky eller på en computer.',
+  'bk.ios':
+    'På iPhone og iPad har hver kopi af appen på hjemmeskærmen sine egne nøgler, chats og filer: en kopi, der tilføjes igen, starter tom, og når en kopi fjernes, slettes det, den indeholder. Vil du flytte til en ny kopi, så tag en sikkerhedskopi i den gamle og gendan den i den nye.',
+  'bk.last': 'Seneste sikkerhedskopi: {date}',
+  'bk.never': 'Seneste sikkerhedskopi: aldrig',
+  'bk.backUp': 'Tag en sikkerhedskopi',
+  'bk.restore': 'Gendan fra en sikkerhedskopi',
+  'bk.start': 'Kommer du fra en anden kopi af appen? Gendan dens sikkerhedskopi her.',
+  'bk.includeFiles': 'Medtag filer',
+  'bk.filesCount': 'Filer: {count}, {size}',
+  'bk.passphraseTitle': 'Nøgler (valgfrit)',
+  'bk.passphrase': 'Adgangssætning',
+  'bk.passphraseAgain': 'Adgangssætning igen',
+  'bk.passphraseHint':
+    'Mindst {min} tegn. Nogle få ord uden sammenhæng er lette at huske og svære at gætte.',
+  'bk.strength.weak': 'Styrke: svag',
+  'bk.strength.fair': 'Styrke: middel',
+  'bk.strength.strong': 'Styrke: stærk',
+  'bk.noKeys':
+    'Uden adgangssætning er nøglerne ikke i denne sikkerhedskopi – du skal indtaste dem igen efter gendannelsen.',
+  'bk.withKeys':
+    'Dine nøgler og værdierne i MCP-headerne kommer med i sikkerhedskopien, krypteret med denne adgangssætning. Uden den kan ingen læse dem, heller ikke denne app. Opbevar adgangssætningen adskilt fra filen.',
+  'bk.oauthNote':
+    'Logins på MCP-servere er aldrig med i en sikkerhedskopi: log ind igen efter gendannelsen.',
+  'bk.download': 'Hent sikkerhedskopien',
+  'bk.saved': 'Gemt som {name}. Opbevar den uden for denne browser.',
+  'bk.err.short': 'Adgangssætningen er kortere end {min} tegn.',
+  'bk.err.mismatch': 'De to adgangssætninger er ikke ens.',
+  'bk.err.files':
+    'Dine filer fylder tilsammen mere end {mb} MB: for meget til én sikkerhedskopi. Fjern fluebenet ved »Medtag filer«, eller slet nogle filer først.',
+  'bk.err.failed': 'Sikkerhedskopien kunne ikke laves. Intet blev gemt.',
+  'bk.restoreLead':
+    'Vælg en sikkerhedskopi, som denne app har lavet. Der skrives intet, før du har set, hvad den indeholder.',
+  'bk.choose': 'Vælg filen med sikkerhedskopien',
+  'bk.made': 'Lavet {date}.',
+  'bk.part.chats': 'Chats: {count}',
+  'bk.part.settings': 'Indstillinger (dine erstattes)',
+  'bk.part.models': 'Valgte modeller: {count}',
+  'bk.part.skills': 'Færdigheder: {count}',
+  'bk.part.mcp': 'MCP-servere: {count}',
+  'bk.part.bad': 'Denne del bestod ikke kontrollen og udelades.',
+  'bk.replaceSkills': 'Erstat mine færdigheder med samme navn: {names}',
+  'bk.merge':
+    'Chats og filer lægges ved siden af dine, og intet af dit overskrives. En chat, der findes begge steder, beholdes i sin nyeste udgave.',
+  'bk.keysInside': 'Nøglerne er i denne sikkerhedskopi, beskyttet af en adgangssætning.',
+  'bk.keysOutside': 'Nøglerne er ikke i denne sikkerhedskopi – du skal indtaste dem igen.',
+  'bk.keysPassphrase': 'Sikkerhedskopiens adgangssætning',
+  'bk.restoreNow': 'Gendan',
+  'bk.restoreNoKeys': 'Gendan uden nøglerne',
+  'bk.err.notBackup': 'Denne fil er ikke en sikkerhedskopi fra denne app.',
+  'bk.err.damaged':
+    'Denne sikkerhedskopi er beskadiget eller ændret og kan ikke læses. Intet blev gendannet.',
+  'bk.err.tooLarge': 'Denne fil er større, end en sikkerhedskopi fra denne app kan være.',
+  'bk.err.newer':
+    'Denne sikkerhedskopi er lavet af en nyere version af appen. Genindlæs appen for at opdatere den, og prøv så igen.',
+  'bk.err.needPassphrase': 'Indtast sikkerhedskopiens adgangssætning, eller gendan uden nøglerne.',
+  'bk.err.passphrase':
+    'Denne adgangssætning åbner ikke nøglerne i denne sikkerhedskopi. Intet blev gendannet.',
+  'bk.err.write': 'denne del kunne ikke skrives (er lageret fuldt?), og intet af den blev beholdt.',
+  'bk.done': 'Gendannet. Genstart appen for at se det hele.',
+  'bk.res.chats': 'Chats: tilføjet {added}, opdateret {updated}, uændrede {kept}.',
+  'bk.res.files':
+    'Filer: tilføjet {added} (heraf {renamed} ved siden af en fil med samme navn), fandtes allerede {same}.',
+  'bk.res.skills': 'Færdigheder: tilføjet {added}, erstattet {replaced}, dine beholdt {kept}.',
+  'bk.res.mcp': 'MCP-servere: tilføjet {added}, fandtes allerede {kept}.',
+  'bk.res.models': 'Valgte modeller: gendannet.',
+  'bk.res.settings': 'Indstillinger: gendannet.',
+  'bk.res.keys': 'Nøgler: gendannet {added}, beholdt {kept} (denne enhed har sine egne).',
+  'bk.res.noKeys': 'Ingen nøgler blev gendannet: indtast dem igen under Indstillinger, Udbydere.',
+  'bk.res.signIn': 'MCP-servere med login: log ind igen under Indstillinger, MCP-servere.',
+  'bk.res.noHeaders':
+    'MCP-servere, hvis headerværdier ikke var i sikkerhedskopien, kan ikke forbinde: fjern dem, og tilføj dem igen med værdierne.',
+  'bk.restart': 'Genstart appen',
   // ── skills and MCP servers ──
   'set.tabApp': 'App og data',
   'common.cancel': 'Annuller',

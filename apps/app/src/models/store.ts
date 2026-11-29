@@ -107,6 +107,40 @@ export const modelsStore = {
     await putModels(next)
   },
 
+  /**
+   * The person's choices from a backup (never a listing: that is read again). Over a stored
+   * record, its overrides and image model become these; with none, a record with an EMPTY
+   * listing that is due for a refresh carries them until the listing comes (`load` reads it
+   * again at once, and `putListing` keeps the overrides).
+   */
+  async putChoices(
+    provider: ProviderId,
+    choices: { overrides: Partial<Record<Tier, string>>; imageModel?: string },
+  ): Promise<void> {
+    const before = entries.get(provider)?.record ?? (await getModels(provider))
+    const { imageModel: _drop, ...rest } = before ?? {
+      provider,
+      listing: { provider, models: [], fetchedAt: 0, schema: LISTING_SCHEMA },
+      overrides: {},
+    }
+    const record: ModelsRecord = {
+      ...rest,
+      overrides: { ...choices.overrides },
+      ...(choices.imageModel ? { imageModel: choices.imageModel } : {}),
+    }
+    await putModels(record)
+    // With no listing yet nothing is set here: the next `load` reads it and refreshes.
+    if (before) set(provider, { record })
+  },
+
+  /** A record back as it was before a restore (undefined: there was none). */
+  async putRecord(provider: ProviderId, record: ModelsRecord | undefined): Promise<void> {
+    if (record) await putModels(record)
+    else await deleteModels(provider)
+    entries.delete(provider)
+    for (const l of listeners) l()
+  },
+
   async forget(provider: ProviderId): Promise<void> {
     await deleteModels(provider)
     set(provider, { record: undefined, loaded: true, error: undefined })

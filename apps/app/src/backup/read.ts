@@ -1,0 +1,415 @@
+import { parseSkillMarkdown } from '@dudko.dev/agent-web'
+import { FILE_LIMITS } from '../files/limits.ts'
+import { PathError, workspacePath } from '../files/names.ts'
+import { UnzipError, listZip, unzipEach } from '../files/unzip.ts'
+import { ZIP_LIMITS } from '../files/zip.ts'
+import { MCP_LIMITS, isHeaderValue, parseRecords, serverNameOf } from '../mcp/servers.ts'
+import type { McpServerRecord } from '../mcp/servers.ts'
+import { PROVIDERS } from '../providers/registry.ts'
+import { isProviderId, type Credential, type ProviderId } from '../providers/types.ts'
+import { SKILL_LIMITS, checkSkill, skillMarkdownOf } from '../skills/import.ts'
+import { parseSettings, type AppSettings } from '../state/settings.ts'
+import {
+  BACKUP_UNZIP_LIMITS,
+  BACKUP_VERSION,
+  ChatSchema,
+  ENTRY,
+  FilesSchema,
+  ManifestHeadSchema,
+  ManifestSchema,
+  McpSchema,
+  ModelsSchema,
+  SettingsSchema,
+  SkillsSchema,
+  chatEntry,
+  entryKind,
+  fileEntry,
+  type BackupFileInfo,
+  type BackupSkill,
+  type Manifest,
+  type ModelChoices,
+} from './format.ts'
+import { KeysError, parseKeysEnvelope, type KeysEnvelope, type KeysPlain } from './keys.ts'
+import { BackupError } from './write.ts'
+
+/**
+ * A backup a person picked, read and checked - every part of it, before anything is written. The
+ * file is somebody else's bytes: it goes through the app's ZIP reader (`unzip.ts`: its caps, its
+ * refusals) with the backup's caps, every entry must be one a backup has, and each part is
+ * parsed with its schema (`format.ts`) and then by the app's own guards - `workspacePath` for
+ * files, `checkSkill` (and the core's skill parser) for skills, `parseRecords` / `checkServerUrl`
+ * for MCP servers, `migrateSettings` for settings, and the chat records to the shape the React
+ * package's history store keeps. A part that fails is left out WHOLE (`ok: false`); the rest can
+ * still be restored. What makes the file itself unreadable is a `BackupError`.
+ */
+export type PartName = 'chats' | 'settings' | 'models' | 'skills' | 'mcp' | 'files' | 'keys'
+export const PART_NAMES: PartName[] = [
+  'chats',
+  'settings',
+  'models',
+  'skills',
+  'mcp',
+  'files',
+  'keys',
+]
+
+export type Part<T> = { ok: true; value: T } | { ok: false }
+
+/** A chat record as the React package's history store holds it (`ChatRecord`). */
+export type BackupChat = { id: string; updatedAt: number } & Record<string, unknown>
+
+export interface OpenedBackup {
+  manifest: Manifest
+  /** The archive itself: the files are unpacked from it when they are written. */
+  archive: Uint8Array
+  chats?: Part<BackupChat[]>
+  settings?: Part<AppSettings>
+  models?: Part<ModelChoices[]>
+  skills?: Part<BackupSkill[]>
+  mcp?: Part<McpServerRecord[]>
+  files?: Part<BackupFileInfo[]>
+  keys?: Part<KeysEnvelope>
+}
+
+const fail = { ok: false } as const
+
+const textOf = (bytes: Uint8Array): string | undefined => {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+  } catch {
+    return undefined
+  }
+}
+
+const jsonOf = (bytes: Uint8Array | undefined): { ok: true; value: unknown } | { ok: false } => {
+  if (!bytes) return fail
+  const text = textOf(bytes)
+  if (text === undefined) return fail
+  try {
+    return { ok: true, value: JSON.parse(text) }
+  } catch {
+    return fail
+  }
+}
+
+// ── the parts, each checked whole ───────────────────────────────────────────
+
+export const checkChats = (values: unknown[]): Part<BackupChat[]> => {
+  const out: BackupChat[] = []
+  const ids = new Set<string>()
+  for (const value of values) {
+    const parsed = ChatSchema.safeParse(value)
+    if (!parsed.success || ids.has(parsed.data.id)) return fail
+    ids.add(parsed.data.id)
+    out.push(parsed.data as BackupChat)
+  }
+  return { ok: true, value: out }
+}
+
+/** Settings as stored, of any version: through `migrateSettings` (in `parseSettings`). */
+export const checkSettings = (value: unknown): Part<AppSettings> => {
+  const parsed = SettingsSchema.safeParse(value)
+  if (!parsed.success) return fail
+  return { ok: true, value: parseSettings(JSON.stringify(parsed.data)) }
+}
+
+export const checkModels = (value: unknown): Part<ModelChoices[]> => {
+  const parsed = ModelsSchema.safeParse(value)
+  if (!parsed.success) return fail
+  if (new Set(parsed.data.map((m) => m.provider)).size !== parsed.data.length) return fail
+  return { ok: true, value: parsed.data }
+}
+
+/** A skill's own file: a relative path inside its folder, as the workspace's rules take it. */
+export const skillFilePath = (path: string): boolean => {
+  if (!path || path.startsWith('/') || path.includes('\\')) return false
+  const segments = path.split('/')
+  if (segments.some((s) => !s || s === '.' || s === '..' || s.length > FILE_LIMITS.maxNameChars))
+    return false
+  try {
+    return workspacePath(path) === `/${path}` && path !== 'SKILL.md'
+  } catch {
+    return false
+  }
+}
+
+/** The person's skills: each as `checkSkill` and the core's parser take it, none a built-in's. */
+export const checkSkills = (value: unknown, builtin: readonly string[]): Part<BackupSkill[]> => {
+  const parsed = SkillsSchema.safeParse(value)
+  if (!parsed.success || parsed.data.length > SKILL_LIMITS.maxSkills) return fail
+  const names = new Set<string>()
+  for (const skill of parsed.data) {
+    if (checkSkill(skill) !== undefined) return fail
+    if (builtin.includes(skill.name) || names.has(skill.name)) return fail
+    names.add(skill.name)
+    const paths = new Set<string>()
+    for (const file of skill.files) {
+      if (!skillFilePath(file.path) || paths.has(file.path)) return fail
+      paths.add(file.path)
+    }
+    try {
+      const read = parseSkillMarkdown(skillMarkdownOf(skill), skill.files)
+      if (read.name !== skill.name) return fail
+    } catch {
+      return fail
+    }
+  }
+  return { ok: true, value: parsed.data }
+}
+
+/** The MCP list: every record exactly as `parseRecords` keeps it, every address `checkServerUrl`'s. */
+export const checkMcp = (value: unknown): Part<McpServerRecord[]> => {
+  const parsed = McpSchema.safeParse(value)
+  if (!parsed.success || parsed.data.length > MCP_LIMITS.maxServers) return fail
+  const kept = parseRecords(JSON.stringify(parsed.data))
+  if (kept.length !== parsed.data.length) return fail
+  // `parseRecords` takes a record only when `checkServerUrl` gives back its very address.
+  for (const [i, record] of parsed.data.entries()) {
+    if (JSON.stringify(kept[i]) !== JSON.stringify(record)) return fail
+    // A name that can start a tool's name: what the form makes of it (never `__` in it).
+    if (serverNameOf(record.name, record.url, []) !== record.name) return fail
+  }
+  return { ok: true, value: kept }
+}
+
+/**
+ * The workspace's index: each path is a path of the workspace EXACTLY as given (`workspacePath`:
+ * never `..`, a control or text-direction character, too long - refused, not repaired), each
+ * file under one number, the numbers the archive's `files/<n>` entries, the sizes in the caps.
+ */
+export const checkFiles = (
+  value: unknown,
+  entries: ReadonlySet<number>,
+): Part<BackupFileInfo[]> => {
+  const parsed = FilesSchema.safeParse(value)
+  if (!parsed.success) return fail
+  const paths = new Set<string>()
+  const numbers = new Set<number>()
+  let total = 0
+  for (const file of parsed.data) {
+    try {
+      if (workspacePath(file.path) !== file.path) return fail
+    } catch (err) {
+      if (err instanceof PathError) return fail
+      throw err
+    }
+    if (file.path.split('/').some((s) => s.length > FILE_LIMITS.maxNameChars)) return fail
+    if (paths.has(file.path) || numbers.has(file.n) || !entries.has(file.n)) return fail
+    paths.add(file.path)
+    numbers.add(file.n)
+    total += file.size
+  }
+  if (numbers.size !== entries.size || total > ZIP_LIMITS.maxTotalBytes) return fail
+  return { ok: true, value: parsed.data }
+}
+
+export interface CheckedKeys {
+  providers: Partial<Record<ProviderId, Credential>>
+  mcpHeaders: Record<string, Record<string, string>>
+}
+
+/**
+ * What the passphrase opened, checked: credentials only of providers the app has, with exactly
+ * their fields (a region one of the provider's); header values only for servers of the
+ * backup's list that send headers, under exactly the names the record has.
+ */
+export const checkKeys = (plain: KeysPlain, servers: readonly McpServerRecord[]): CheckedKeys => {
+  const damaged = () => new KeysError('damaged', 'the keys do not fit this backup')
+  const providers: CheckedKeys['providers'] = {}
+  for (const [id, fields] of Object.entries(plain.providers)) {
+    if (!isProviderId(id)) throw damaged()
+    const def = PROVIDERS[id]
+    const credential: Credential = {}
+    for (const [name, value] of Object.entries(fields)) {
+      const field = def.fields.find((f) => f.name === name)
+      if (!field || typeof value !== 'string' || value !== value.trim() || !value) throw damaged()
+      // eslint-disable-next-line no-control-regex
+      if (/[\u0000-\u001f\u007f]/.test(value) || value.length > 4096) throw damaged()
+      if (field.options && !field.options.some((o) => o.value === value)) throw damaged()
+      credential[name] = value
+    }
+    if (def.fields.some((f) => f.required && !credential[f.name])) throw damaged()
+    providers[id] = credential
+  }
+  const mcpHeaders: CheckedKeys['mcpHeaders'] = {}
+  for (const [id, headers] of Object.entries(plain.mcpHeaders)) {
+    const record = servers.find((r) => r.id === id && r.auth === 'headers')
+    if (!record) throw damaged()
+    const names = Object.keys(headers)
+    if (
+      names.length !== record.headerNames.length ||
+      !record.headerNames.every((n) => names.includes(n)) ||
+      !Object.values(headers).every((v) => typeof v === 'string' && isHeaderValue(v))
+    )
+      throw damaged()
+    mcpHeaders[id] = { ...headers }
+  }
+  return { providers, mcpHeaders }
+}
+
+// ── the file ─────────────────────────────────────────────────────────────────
+
+const unzipProblem = (err: unknown): BackupError => {
+  if (err instanceof UnzipError) {
+    if (err.code === 'not-zip') return new BackupError('not-backup', err.message)
+    if (err.code === 'too-large' || err.code === 'too-many')
+      return new BackupError('too-large', err.message)
+    return new BackupError('damaged', err.message)
+  }
+  return new BackupError('damaged', err instanceof Error ? err.message : String(err))
+}
+
+/** Before a byte is read: a file larger than any backup can be is refused by its size. */
+export const checkBackupSize = (size: number): void => {
+  if (size > BACKUP_UNZIP_LIMITS.maxArchiveBytes)
+    throw new BackupError('too-large', `more than ${BACKUP_UNZIP_LIMITS.maxArchiveBytes} bytes`)
+}
+
+/**
+ * Read a backup: the directory, the manifest (another format, or a newer version, refused in
+ * words), the parts. Every file of the workspace is unpacked once here and checked (its size,
+ * its CRC-32, text that is text) and dropped: it is unpacked again when it is written.
+ */
+export const openBackup = async (
+  archive: Uint8Array,
+  options: { builtinSkills: readonly string[] },
+): Promise<OpenedBackup> => {
+  checkBackupSize(archive.length)
+  const limits = BACKUP_UNZIP_LIMITS
+  let names: string[]
+  try {
+    names = listZip(archive, limits).map((e) => (e.directory ? `${e.name}/` : e.name))
+  } catch (err) {
+    throw unzipProblem(err)
+  }
+  // Every entry is one a backup has: anything else, and this is not a backup of this app.
+  const kinds = names.map(entryKind)
+  if (kinds.some((k) => !k) || !names.includes(ENTRY.manifest))
+    throw new BackupError('not-backup', 'not a backup of this app')
+
+  const json = new Map<string, Uint8Array>()
+  try {
+    for await (const file of unzipEach(archive, {
+      limits,
+      accept: (name) => entryKind(name)?.kind !== 'file',
+    }))
+      json.set(file.name, file.bytes)
+  } catch (err) {
+    throw unzipProblem(err)
+  }
+
+  const head = jsonOf(json.get(ENTRY.manifest))
+  const headParsed = head.ok ? ManifestHeadSchema.safeParse(head.value) : undefined
+  if (!headParsed?.success) throw new BackupError('not-backup', 'no manifest of a backup')
+  if (headParsed.data.version > BACKUP_VERSION)
+    throw new BackupError('newer', `version ${headParsed.data.version}`)
+  const parsedManifest = ManifestSchema.safeParse(head.ok ? head.value : undefined)
+  if (!parsedManifest.success) throw new BackupError('damaged', 'the manifest does not fit')
+  const manifest = parsedManifest.data
+  const { contents } = manifest
+
+  // What the manifest says is what the archive has.
+  const chatNumbers = kinds.flatMap((k) => (k?.kind === 'chat' ? [k.n] : []))
+  const fileNumbers = new Set(kinds.flatMap((k) => (k?.kind === 'file' ? [k.n] : [])))
+  const hasAll = (count: number, entry: (n: number) => string) =>
+    Array.from({ length: count }, (_, i) => entry(i + 1)).every((name) => names.includes(name))
+  if (
+    chatNumbers.length !== contents.chats ||
+    !hasAll(contents.chats, chatEntry) ||
+    fileNumbers.size !== contents.files ||
+    !hasAll(contents.files, fileEntry) ||
+    names.includes(ENTRY.settings) !== contents.settings ||
+    names.includes(ENTRY.keys) !== contents.keys ||
+    (contents.files > 0 && !names.includes(ENTRY.files)) ||
+    (contents.models > 0 && !names.includes(ENTRY.models)) ||
+    (contents.skills > 0 && !names.includes(ENTRY.skills)) ||
+    (contents.mcp > 0 && !names.includes(ENTRY.mcp))
+  )
+    throw new BackupError('damaged', 'the manifest does not say what is in the archive')
+
+  const opened: OpenedBackup = { manifest, archive }
+
+  if (contents.chats > 0) {
+    const values: unknown[] = []
+    let ok = true
+    for (let n = 1; n <= contents.chats && ok; n++) {
+      const read = jsonOf(json.get(chatEntry(n)))
+      if (read.ok) values.push(read.value)
+      else ok = false
+    }
+    opened.chats = ok ? checkChats(values) : fail
+  }
+  if (contents.settings) {
+    const read = jsonOf(json.get(ENTRY.settings))
+    opened.settings = read.ok ? checkSettings(read.value) : fail
+  }
+  const counted = <T>(part: Part<T[]>, count: number): Part<T[]> =>
+    part.ok && part.value.length !== count ? fail : part
+  if (names.includes(ENTRY.models)) {
+    const read = jsonOf(json.get(ENTRY.models))
+    opened.models = counted(read.ok ? checkModels(read.value) : fail, contents.models)
+  }
+  if (names.includes(ENTRY.skills)) {
+    const read = jsonOf(json.get(ENTRY.skills))
+    opened.skills = counted(
+      read.ok ? checkSkills(read.value, options.builtinSkills) : fail,
+      contents.skills,
+    )
+  }
+  if (names.includes(ENTRY.mcp)) {
+    const read = jsonOf(json.get(ENTRY.mcp))
+    opened.mcp = counted(read.ok ? checkMcp(read.value) : fail, contents.mcp)
+  }
+  if (names.includes(ENTRY.files)) {
+    const read = jsonOf(json.get(ENTRY.files))
+    let files = counted(read.ok ? checkFiles(read.value, fileNumbers) : fail, contents.files)
+    if (files.ok && files.value.length > 0) {
+      // Each file unpacked once (the reader's caps, its CRC), its size and its text checked.
+      const byEntry = new Map(files.value.map((f) => [fileEntry(f.n), f]))
+      try {
+        for await (const file of unzipEach(archive, {
+          limits,
+          accept: (name) => entryKind(name)?.kind === 'file',
+        })) {
+          const info = byEntry.get(file.name)
+          if (
+            !info ||
+            file.bytes.length !== info.size ||
+            file.bytes.length > FILE_LIMITS.maxFileBytes ||
+            (info.text && textOf(file.bytes) === undefined)
+          ) {
+            files = fail
+            break
+          }
+        }
+      } catch (err) {
+        throw unzipProblem(err)
+      }
+    }
+    opened.files = files
+  }
+  if (contents.keys) {
+    const read = jsonOf(json.get(ENTRY.keys))
+    try {
+      opened.keys = read.ok ? { ok: true, value: parseKeysEnvelope(read.value) } : fail
+    } catch {
+      opened.keys = fail
+    }
+  }
+  return opened
+}
+
+/** The workspace's files of a backup, unpacked one at a time as they are written. */
+export async function* backupFiles(
+  opened: OpenedBackup,
+): AsyncGenerator<{ info: BackupFileInfo; bytes: Uint8Array }> {
+  if (!opened.files?.ok) return
+  const byEntry = new Map(opened.files.value.map((f) => [fileEntry(f.n), f]))
+  for await (const file of unzipEach(opened.archive, {
+    limits: BACKUP_UNZIP_LIMITS,
+    accept: (name) => byEntry.has(name),
+  })) {
+    const info = byEntry.get(file.name)
+    if (info) yield { info, bytes: file.bytes }
+  }
+}

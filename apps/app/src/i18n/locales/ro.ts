@@ -150,6 +150,86 @@ const ro: Catalog = {
     'Elimină din acest browser cheile, conversațiile, listele de modele și setările dumneavoastră, precum și copia offline a aplicației. Furnizorii nu păstrează nimic din acestea.',
   'set.deleteAllConfirm':
     'Ștergeți cheile, conversațiile, listele de modele și setările de pe acest dispozitiv? Acțiunea nu poate fi anulată.',
+  'set.deleteAllGo': 'Ștergeți tot',
+  'bk.backUpFirst': 'Faceți întâi o copie',
+  'bk.title': 'Copie de rezervă',
+  'bk.lead':
+    'Un singur fișier cu conversațiile, setările, modelele alese, abilitățile și serverele MCP – și, dacă doriți, fișierele și cheile dvs. Păstrați-l în afara acestui browser: în Fișiere, într-un cloud sau pe un computer.',
+  'bk.ios':
+    'Pe iPhone și iPad, fiecare copie a aplicației de pe ecranul principal are propriile chei, conversații și fișiere: o copie adăugată din nou pornește goală, iar eliminarea unei copii șterge ce conține. Ca să treceți la o copie nouă, faceți o copie de rezervă în cea veche și restaurați-o în cea nouă.',
+  'bk.last': 'Ultima copie de rezervă: {date}',
+  'bk.never': 'Ultima copie de rezervă: niciodată',
+  'bk.backUp': 'Faceți o copie de rezervă',
+  'bk.restore': 'Restaurați dintr-o copie de rezervă',
+  'bk.start': 'Veniți de la altă copie a aplicației? Restaurați aici copia ei de rezervă.',
+  'bk.includeFiles': 'Includeți fișierele',
+  'bk.filesCount': 'Fișiere: {count}, {size}',
+  'bk.passphraseTitle': 'Chei (opțional)',
+  'bk.passphrase': 'Frază de acces',
+  'bk.passphraseAgain': 'Fraza de acces din nou',
+  'bk.passphraseHint':
+    'Cel puțin {min} caractere. Câteva cuvinte fără legătură între ele se rețin ușor și se ghicesc greu.',
+  'bk.strength.weak': 'Putere: slabă',
+  'bk.strength.fair': 'Putere: medie',
+  'bk.strength.strong': 'Putere: mare',
+  'bk.noKeys':
+    'Fără frază de acces, cheile nu sunt în această copie – după restaurare le veți introduce din nou.',
+  'bk.withKeys':
+    'Cheile dvs. și valorile anteturilor MCP intră în copie, criptate cu această frază de acces. Fără ea nimeni nu le poate citi, nici măcar această aplicație. Păstrați fraza de acces separat de fișier.',
+  'bk.oauthNote':
+    'Conectările la serverele MCP nu sunt niciodată într-o copie: după restaurare, conectați-vă din nou.',
+  'bk.download': 'Descărcați copia de rezervă',
+  'bk.saved': 'Salvată ca {name}. Păstrați-o în afara acestui browser.',
+  'bk.err.short': 'Fraza de acces are mai puțin de {min} caractere.',
+  'bk.err.mismatch': 'Cele două fraze de acces nu sunt la fel.',
+  'bk.err.files':
+    'Fișierele dvs. depășesc împreună {mb} MB: prea mult pentru o copie. Debifați „Includeți fișierele” sau ștergeți întâi câteva fișiere.',
+  'bk.err.failed': 'Copia de rezervă nu a putut fi făcută. Nu s-a salvat nimic.',
+  'bk.restoreLead':
+    'Alegeți un fișier de copie de rezervă făcut de această aplicație. Nu se scrie nimic înainte să vedeți ce conține.',
+  'bk.choose': 'Alegeți fișierul copiei',
+  'bk.made': 'Făcută pe {date}.',
+  'bk.part.chats': 'Conversații: {count}',
+  'bk.part.settings': 'Setări (ale dvs. sunt înlocuite)',
+  'bk.part.models': 'Modele alese: {count}',
+  'bk.part.skills': 'Abilități: {count}',
+  'bk.part.mcp': 'Servere MCP: {count}',
+  'bk.part.bad': 'Această parte nu a trecut verificările și este lăsată deoparte.',
+  'bk.replaceSkills': 'Înlocuiți abilitățile mele cu același nume: {names}',
+  'bk.merge':
+    'Conversațiile și fișierele se adaugă lângă ale dvs. și nimic de-al dvs. nu este suprascris. O conversație care există în ambele rămâne în versiunea mai nouă.',
+  'bk.keysInside': 'Cheile sunt în această copie, protejate de o frază de acces.',
+  'bk.keysOutside': 'Cheile nu sunt în această copie – le veți introduce din nou.',
+  'bk.keysPassphrase': 'Fraza de acces a copiei',
+  'bk.restoreNow': 'Restaurați',
+  'bk.restoreNoKeys': 'Restaurați fără chei',
+  'bk.err.notBackup': 'Acest fișier nu este o copie de rezervă a acestei aplicații.',
+  'bk.err.damaged':
+    'Această copie este deteriorată sau a fost modificată și nu poate fi citită. Nu s-a restaurat nimic.',
+  'bk.err.tooLarge':
+    'Acest fișier este mai mare decât poate fi o copie de rezervă a acestei aplicații.',
+  'bk.err.newer':
+    'Această copie a fost făcută de o versiune mai nouă a aplicației. Reîncărcați aplicația ca să o actualizați, apoi încercați din nou.',
+  'bk.err.needPassphrase': 'Introduceți fraza de acces a copiei sau restaurați fără chei.',
+  'bk.err.passphrase':
+    'Această frază de acces nu deschide cheile acestei copii. Nu s-a restaurat nimic.',
+  'bk.err.write':
+    'această parte nu a putut fi scrisă (este plină memoria?) și nu s-a păstrat nimic din ea.',
+  'bk.done': 'Restaurat. Reporniți aplicația ca să vedeți tot.',
+  'bk.res.chats':
+    'Conversații: adăugate {added}, actualizate {updated}, lăsate așa cum erau {kept}.',
+  'bk.res.files':
+    'Fișiere: adăugate {added} (dintre ele {renamed} lângă un fișier cu același nume), existau deja {same}.',
+  'bk.res.skills': 'Abilități: adăugate {added}, înlocuite {replaced}, ale dvs. păstrate {kept}.',
+  'bk.res.mcp': 'Servere MCP: adăugate {added}, existau deja {kept}.',
+  'bk.res.models': 'Modele alese: restaurate.',
+  'bk.res.settings': 'Setări: restaurate.',
+  'bk.res.keys': 'Chei: restaurate {added}, păstrate {kept} (acest dispozitiv le are pe ale lui).',
+  'bk.res.noKeys': 'Nu s-a restaurat nicio cheie: introduceți-le din nou în Setări, Furnizori.',
+  'bk.res.signIn': 'Servere MCP cu conectare: conectați-vă din nou în Setări, Servere MCP.',
+  'bk.res.noHeaders':
+    'Serverele MCP ale căror valori de antet nu erau în copie nu se pot conecta: eliminați-le și adăugați-le din nou cu valorile lor.',
+  'bk.restart': 'Reporniți aplicația',
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplicație și date',
   'common.cancel': 'Anulează',
