@@ -1,3 +1,8 @@
+# 0.0.60 / 2026-11-29
+
+### :tada: Enhancements
+- The REPL makes a reference picture over the bounds smaller instead of refusing it: with [`sharp`](https://sharp.pixelplumbing.com) installed (an optional peer, `npm install sharp` - loaded only with an image model and only if it resolves) `dd-agent` sets `media.fitReference` to the README's recipe - a PNG kept when its smaller copy fits, else a JPEG on white at 85 / 70 / 55, EXIF orientation applied, sharp's input bounded by the same 200 MP the agent checks from the header. `AGENT_MEDIA_FIT_REFERENCE`: `auto` (default) | `on` (sharp required) | `off`; the start line says which. Without sharp nothing changes. The library itself still ships no codec (#160)
+
 # 0.0.59 / 2026-11-29
 
 ### :tada: Enhancements
