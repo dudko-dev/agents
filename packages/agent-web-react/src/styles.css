@@ -974,6 +974,20 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* The name over its note ("downscaled from 13.1 MB"), both cut to the chip's width. */
+.awr-file__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.2;
+}
+.awr-file__note {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--awr-muted);
+}
 
 /* ── Buttons shared by the composer and panels ────────────────────────────── */
 .awr-iconbtn {

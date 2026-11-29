@@ -120,6 +120,9 @@ const ro: Catalog = {
   'files.note':
     'Fișierele rămân în acest browser. Asistentul le poate citi și poate scrie altele noi.',
   'files.tooLarge': '{name} este mai mare de {mb} MB, așa că nu a fost adăugat.',
+  'files.tooManyPixels': '{name} are peste {mp} megapixeli, așa că nu a fost adăugat.',
+  'files.originalNotKept':
+    '{name} este mai mare de {mb} MB, așa că pe acest dispozitiv a fost păstrat doar textul - originalul nu a fost salvat.',
   'files.quota':
     'Acest browser nu mai are loc pentru {name}. Ștergeți câteva fișiere și încercați din nou.',
   'files.failed': '{name} nu a putut fi salvat.',
@@ -530,6 +533,10 @@ const ro: Catalog = {
   'awr.attachTitle': 'Atașați fișiere sau imagini (le puteți și lipi sau trage aici)',
   'awr.attachmentsOnly': '(atașamente)',
   'awr.binaryText': '{name} nu este un fișier text, așa că nu poate fi atașat ca text.',
+  'awr.downscaledFrom': 'micșorată de la {size}',
+  'awr.convertedFrom': 'convertit din {name}',
+  'awr.tooManyImages': '{names}: nu a fost adăugat - într-un mesaj încap cel mult {max} imagini.',
+  'awr.messageTooLarge': '{names}: nu a fost adăugat - mesajul ar depăși {mb} MB.',
   'awr.filesEmpty':
     'Încă nu există fișiere. Aici apar cele pe care le atașați și cele scrise de asistent.',
   'awr.download': 'Descărcați',

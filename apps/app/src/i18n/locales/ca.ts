@@ -121,6 +121,9 @@ const ca: Catalog = {
   'files.note':
     'Els fitxers es queden en aquest navegador. L’assistent els pot llegir i escriure’n de nous.',
   'files.tooLarge': '{name} fa més de {mb} MB, així que no s’ha afegit.',
+  'files.tooManyPixels': '{name} té més de {mp} megapíxels, així que no s’ha afegit.',
+  'files.originalNotKept':
+    '{name} fa més de {mb} MB, així que en aquest dispositiu només se n’ha desat el text: l’original no s’ha desat.',
   'files.quota':
     'En aquest navegador ja no queda lloc per a {name}. Esborra alguns fitxers i torna-ho a provar.',
   'files.failed': 'No s’ha pogut desar {name}.',
@@ -536,6 +539,11 @@ const ca: Catalog = {
   'awr.attachTitle': 'Adjunta fitxers o imatges (també els pots enganxar o deixar anar)',
   'awr.attachmentsOnly': '(adjunts)',
   'awr.binaryText': '{name} no és un fitxer de text, així que no es pot adjuntar com a text.',
+  'awr.downscaledFrom': 'reduïda des de {size}',
+  'awr.convertedFrom': 'convertit de {name}',
+  'awr.tooManyImages':
+    '{names}: no s’ha afegit - en un missatge hi caben com a màxim {max} imatges.',
+  'awr.messageTooLarge': '{names}: no s’ha afegit - el missatge passaria de {mb} MB.',
   'awr.filesEmpty':
     'Encara no hi ha fitxers. Aquí apareix el que adjuntes i el que escriu l’assistent.',
   'awr.download': 'Baixa',

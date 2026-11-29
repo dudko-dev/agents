@@ -135,6 +135,9 @@ export const en = {
   'files.clearConfirm': 'Delete all files from this device? This cannot be undone.',
   'files.note': 'Files stay in this browser. The assistant can read them and write new ones.',
   'files.tooLarge': '{name} is larger than {mb} MB, so it was not added.',
+  'files.tooManyPixels': '{name} has more than {mp} megapixels, so it was not added.',
+  'files.originalNotKept':
+    '{name} is larger than {mb} MB, so only its text was kept on this device - the original was not saved.',
   'files.quota': 'This browser has no room left for {name}. Delete some files and try again.',
   'files.failed': '{name} could not be saved.',
   'files.zipTooLarge':
@@ -537,6 +540,10 @@ export const en = {
   'awr.attachTitle': 'Attach files or pictures (you can also paste or drop them)',
   'awr.attachmentsOnly': '(attachments)',
   'awr.binaryText': '{name} is not a text file, so it cannot be attached as text.',
+  'awr.downscaledFrom': 'reduced from {size}',
+  'awr.convertedFrom': 'converted from {name}',
+  'awr.tooManyImages': '{names}: not added - at most {max} pictures go in one message.',
+  'awr.messageTooLarge': '{names}: not added - this message would be over {mb} MB.',
   'awr.filesEmpty': 'No files yet. What you attach and what the assistant writes appears here.',
   'awr.download': 'Download',
   'awr.delete': 'Delete',

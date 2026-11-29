@@ -53,6 +53,10 @@ export {
   attachmentKindOf,
   withAttachments,
   attachmentRefusal,
+  ATTACHMENT_BOUNDS,
+  attachmentOverLimit,
+  attachmentTransformOf,
+  messageOverLimit,
   formatElapsed,
   noticesOf,
   steerIntent,
@@ -66,9 +70,12 @@ export type {
   NoticeTexts,
   SteerIntent,
   MenuSection,
+  AttachmentBounds,
+  AttachmentOverLimit,
+  AttachmentTransform,
 } from './composer.js'
-export { downscaleImage } from './image-resize.js'
-export type { DownscaleOptions } from './image-resize.js'
+export { downscaleImage, imageSizeOf } from './image-resize.js'
+export type { DownscaleOptions, ImageSize } from './image-resize.js'
 
 // ── Context ──────────────────────────────────────────────────────────────────
 export { AgentProvider, useAgentContext, useOptionalAgentContext } from './context.js'

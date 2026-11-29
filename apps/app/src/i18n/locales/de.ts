@@ -119,6 +119,9 @@ const de: Catalog = {
   'files.note':
     'Dateien bleiben in diesem Browser. Der Assistent kann sie lesen und neue schreiben.',
   'files.tooLarge': '{name} ist größer als {mb} MB und wurde deshalb nicht hinzugefügt.',
+  'files.tooManyPixels': '{name} hat mehr als {mp} Megapixel und wurde deshalb nicht hinzugefügt.',
+  'files.originalNotKept':
+    '{name} ist größer als {mb} MB, deshalb wurde auf diesem Gerät nur der Text gespeichert - das Original nicht.',
   'files.quota':
     'In diesem Browser ist kein Platz mehr für {name}. Löschen Sie einige Dateien und versuchen Sie es erneut.',
   'files.failed': '{name} konnte nicht gespeichert werden.',
@@ -525,6 +528,11 @@ const de: Catalog = {
   'awr.attachTitle': 'Dateien oder Bilder anhängen (Einfügen oder Ablegen geht auch)',
   'awr.attachmentsOnly': '(Anhänge)',
   'awr.binaryText': '{name} ist keine Textdatei und kann daher nicht als Text angehängt werden.',
+  'awr.downscaledFrom': 'verkleinert von {size}',
+  'awr.convertedFrom': 'umgewandelt aus {name}',
+  'awr.tooManyImages':
+    '{names}: nicht hinzugefügt - in eine Nachricht passen höchstens {max} Bilder.',
+  'awr.messageTooLarge': '{names}: nicht hinzugefügt - die Nachricht wäre größer als {mb} MB.',
   'awr.filesEmpty':
     'Noch keine Dateien. Hier erscheint, was Sie anhängen und was der Assistent schreibt.',
   'awr.download': 'Herunterladen',

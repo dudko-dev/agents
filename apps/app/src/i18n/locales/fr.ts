@@ -122,6 +122,9 @@ const fr: Catalog = {
   'files.note':
     'Les fichiers restent dans ce navigateur. L’assistant peut les lire et en écrire de nouveaux.',
   'files.tooLarge': '{name} dépasse {mb} Mo et n’a donc pas été ajouté.',
+  'files.tooManyPixels': '{name} dépasse {mp} mégapixels et n’a donc pas été ajouté.',
+  'files.originalNotKept':
+    '{name} dépasse {mb} Mo : seul son texte a été gardé sur cet appareil, l’original n’a pas été enregistré.',
   'files.quota':
     'Ce navigateur n’a plus de place pour {name}. Supprimez quelques fichiers et réessayez.',
   'files.failed': 'Impossible d’enregistrer {name}.',
@@ -537,6 +540,10 @@ const fr: Catalog = {
     'Joindre des fichiers ou des images (vous pouvez aussi les coller ou les déposer)',
   'awr.attachmentsOnly': '(pièces jointes)',
   'awr.binaryText': '{name} n’est pas un fichier texte et ne peut donc pas être joint comme texte.',
+  'awr.downscaledFrom': 'réduite (à l’origine {size})',
+  'awr.convertedFrom': 'converti à partir de {name}',
+  'awr.tooManyImages': '{names} : non ajouté - un message contient au plus {max} images.',
+  'awr.messageTooLarge': '{names} : non ajouté - le message dépasserait {mb} Mo.',
   'awr.filesEmpty':
     'Aucun fichier pour l’instant. Ce que vous joignez et ce que l’assistant écrit apparaît ici.',
   'awr.download': 'Télécharger',
