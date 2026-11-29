@@ -1,3 +1,10 @@
+# 0.0.55 / 2026-11-29
+
+### :tada: Enhancements
+- `askUser` (off by default): the model may ask the person ONE closed question with 2-6 options instead of guessing - the built-in `ask_user` tool, answered by your `onQuestion(request, { signal })` with a choice, the person's own words (`allowOther`) or a decline. At most `maxPerRun` (3) per run, helpers and subagents included; each waits `timeoutMs` (5 min) and the step's own time limit stops meanwhile; a stop ends the wait. Events `user.question-asked` / `user.question-answered` carry the labels picked, never the person's own words. The question and options are the model's text, cleaned of control and bidi characters: show them as plain text
+- Under a call journal an answer of `{ park: true }` parks the turn until the person answers (the swarm's pending items)
+- CLI: `AGENT_ASK_USER=on` prints the agent's question with numbered choices; type a number, your own answer when it allows one, or Enter to skip
+
 # 0.0.54 / 2026-11-28
 
 ### :bug: Fixes
