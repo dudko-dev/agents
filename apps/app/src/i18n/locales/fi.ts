@@ -510,6 +510,7 @@ const fi: Catalog = {
   'awr.queuedWaiting': 'odottaa avustajan seuraavaa vaihetta',
   'awr.queuedForSessionTab': 'odottaa, että toinen välilehti on valmis',
   'awr.queuedForSessionRun': 'odottaa, että toinen vastaus valmistuu',
+  'awr.queuedForOtherTab': 'odottaa, että toinen välilehti ottaa sen vastaan',
   'awr.noteRound': 'sanoit työkalukutsujen välissä',
   'awr.noteStep': 'sanoit tämän vaiheen jälkeen',
   'awr.noteFinal': 'sanoit ennen vastausta',

@@ -183,6 +183,11 @@ export interface AgentLabels {
    * run (`sessionBusy`) - in another tab, or in this one - to finish. Shown only while that lasts.
    */
   queuedForSession: (heldBy: 'another-tab' | 'this-tab') => string
+  /**
+   * What this tab said to the conversation's run in another tab (`sendRemote`), while that tab has
+   * not answered (it may be in the background, frozen by the browser): it is not refused.
+   */
+  queuedForOtherTab: string
   /** Where a note landed: between tool calls / after a step / before the answer. */
   noteAt: Record<'round' | 'step' | 'final', string>
   /** Messages the run ended without delivering, offered for sending. */
@@ -704,6 +709,7 @@ export const defaultLabels: AgentLabels = {
     heldBy === 'this-tab'
       ? 'waiting for the other run to finish'
       : 'waiting for the other tab to finish',
+  queuedForOtherTab: 'waiting for the other tab to pick it up',
   noteAt: {
     round: 'you said, between tool calls',
     step: 'you said, after this step',

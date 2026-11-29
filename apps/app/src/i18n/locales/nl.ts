@@ -516,6 +516,7 @@ const nl: Catalog = {
   'awr.queuedWaiting': 'wacht op de volgende stap van de assistent',
   'awr.queuedForSessionTab': 'wacht tot het andere tabblad klaar is',
   'awr.queuedForSessionRun': 'wacht tot het andere antwoord klaar is',
+  'awr.queuedForOtherTab': 'wacht tot het andere tabblad het oppakt',
   'awr.noteRound': 'je zei, tussen toolaanroepen',
   'awr.noteStep': 'je zei, na deze stap',
   'awr.noteFinal': 'je zei, vóór het antwoord',

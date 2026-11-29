@@ -522,6 +522,7 @@ const de: Catalog = {
   'awr.queuedWaiting': 'wartet auf den nächsten Schritt des Assistenten',
   'awr.queuedForSessionTab': 'wartet, bis der andere Tab fertig ist',
   'awr.queuedForSessionRun': 'wartet, bis die andere Antwort fertig ist',
+  'awr.queuedForOtherTab': 'wartet, bis der andere Tab sie annimmt',
   'awr.noteRound': 'Ihre Nachricht zwischen zwei Werkzeugaufrufen',
   'awr.noteStep': 'Ihre Nachricht nach diesem Schritt',
   'awr.noteFinal': 'Ihre Nachricht vor der Antwort',

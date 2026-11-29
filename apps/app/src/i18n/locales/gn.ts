@@ -505,6 +505,7 @@ const gn: Catalog = {
   'awr.queuedWaiting': 'oha’arõ pytyvõhára jeku’e upeigua',
   'awr.queuedForSessionTab': 'oha’arõ ambue tenda omohu’ã peve',
   'awr.queuedForSessionRun': 'oha’arõ ambue mbohovái opa peve',
+  'awr.queuedForOtherTab': 'oha’arõ ambue tenda ohupyty peve',
   'awr.noteRound': 'ere, herramienta ñehenói mbytépe',
   'awr.noteStep': 'ere, ko jeku’e rire',
   'awr.noteFinal': 'ere, mbohovái mboyve',

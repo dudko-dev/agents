@@ -1033,7 +1033,11 @@ export const AgentComposer = ({
               <span className="awr-queued__origin">{L.fromAnotherTab}</span>
             )}
             <span className="awr-queued__state">
-              {q.session ? L.queuedForSession(q.session) : L.queuedWaiting}
+              {q.sentTo
+                ? L.queuedForOtherTab
+                : q.session
+                  ? L.queuedForSession(q.session)
+                  : L.queuedWaiting}
             </span>
           </div>
         ))}

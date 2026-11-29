@@ -130,6 +130,7 @@ export const agentLabelsOf = (t: Translate, locale: string): AgentLabelsOverride
   queuedWaiting: t('awr.queuedWaiting'),
   queuedForSession: (heldBy) =>
     heldBy === 'this-tab' ? t('awr.queuedForSessionRun') : t('awr.queuedForSessionTab'),
+  queuedForOtherTab: t('awr.queuedForOtherTab'),
   noteAt: { round: t('awr.noteRound'), step: t('awr.noteStep'), final: t('awr.noteFinal') },
   undelivered: (count) => t('awr.undelivered', { count }),
   sendUndelivered: t('awr.sendUndelivered'),

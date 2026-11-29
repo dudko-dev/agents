@@ -528,6 +528,7 @@ const sk: Catalog = {
   'awr.queuedWaiting': 'čaká na ďalší krok asistenta',
   'awr.queuedForSessionTab': 'čaká, kým druhá karta skončí',
   'awr.queuedForSessionRun': 'čaká, kým skončí druhá odpoveď',
+  'awr.queuedForOtherTab': 'čaká, kým ju druhá karta prevezme',
   'awr.noteRound': 'povedali ste medzi volaniami nástrojov',
   'awr.noteStep': 'povedali ste po tomto kroku',
   'awr.noteFinal': 'povedali ste pred odpoveďou',

@@ -301,7 +301,13 @@ appFullscreen appDownloads appSampling>`, `useMcpAppHost({ downloads, sampling, 
 - `src/util.ts` — tiny shared helpers (`errMessage`).
   Also `followOtherTabs` (coalesced change notices from other tabs). Several tabs: `useAgent`'s
   `send` / `stop` are LOCAL, `sendRemote` / `stopRemote` reach a run in another tab (`remote`,
-  `sessionBusy` in the state); `ChatHistoryStore.putMerged` + `mergeChatRecord` / `saveChat` merge
+  `sessionBusy` in the state). A `sendRemote` text waits in `queued` (`sentTo: 'another-tab'`,
+  `queuedForOtherTab`; actions `remote-send` / `remote-answer`) for as long as that tab takes to
+  answer - the core's `send` has no timeout, because a frozen tab takes the message when it wakes;
+  that run's relayed `message.queued` replaces the entry by TEXT (`sentEntryOf`: the oldest waiting,
+  or the relay's clipped copy), and `undelivered` / Send now come only from a refusal or that run's
+  end - never both owners (`tests/tabs.test.ts`, the frozen tab in `e2e/tabs.spec.ts` through CDP's
+  `Page.setWebLifecycleState`). `ChatHistoryStore.putMerged` + `mergeChatRecord` / `saveChat` merge
   two tabs' saves by message identity in one transaction; a relayed turn is never saved from the
   following tab and never instantiates an MCP app. `tests/tabs.test.ts`, `e2e/tabs.spec.ts`,
   `e2e/session-lock.spec.ts`.

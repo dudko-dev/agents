@@ -523,6 +523,7 @@ const el: Catalog = {
   'awr.queuedWaiting': 'περιμένει το επόμενο βήμα του βοηθού',
   'awr.queuedForSessionTab': 'περιμένει να τελειώσει η άλλη καρτέλα',
   'awr.queuedForSessionRun': 'περιμένει να ολοκληρωθεί η άλλη απάντηση',
+  'awr.queuedForOtherTab': 'περιμένει να το παραλάβει η άλλη καρτέλα',
   'awr.noteRound': 'είπατε, ανάμεσα σε κλήσεις εργαλείων',
   'awr.noteStep': 'είπατε, μετά από αυτό το βήμα',
   'awr.noteFinal': 'είπατε, πριν από την απάντηση',

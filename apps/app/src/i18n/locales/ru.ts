@@ -526,6 +526,7 @@ const ru: Catalog = {
   'awr.queuedWaiting': 'ждёт следующего шага ассистента',
   'awr.queuedForSessionTab': 'ждёт, пока другая вкладка закончит',
   'awr.queuedForSessionRun': 'ждёт, пока закончится другой ответ',
+  'awr.queuedForOtherTab': 'ждёт, пока другая вкладка его примет',
   'awr.noteRound': 'вы сказали между вызовами инструментов',
   'awr.noteStep': 'вы сказали после этого шага',
   'awr.noteFinal': 'вы сказали перед ответом',

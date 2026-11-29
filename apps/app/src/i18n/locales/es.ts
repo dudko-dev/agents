@@ -531,6 +531,7 @@ const es: Catalog = {
   'awr.queuedWaiting': 'esperando el siguiente paso del asistente',
   'awr.queuedForSessionTab': 'esperando a que termine la otra pestaña',
   'awr.queuedForSessionRun': 'esperando a que termine la otra respuesta',
+  'awr.queuedForOtherTab': 'esperando a que la otra pestaña lo reciba',
   'awr.noteRound': 'dijiste, entre llamadas a herramientas',
   'awr.noteStep': 'dijiste, después de este paso',
   'awr.noteFinal': 'dijiste, antes de la respuesta',

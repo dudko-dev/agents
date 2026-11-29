@@ -521,6 +521,7 @@ const qu: Catalog = {
   'awr.queuedWaiting': 'yanapaqpa qatiq purichiyninta suyachkan',
   'awr.queuedForSessionTab': 'huk pestaña tukunankama suyachkan',
   'awr.queuedForSessionRun': 'huk kutichiy tukunankama suyachkan',
+  'awr.queuedForOtherTab': 'huk pestaña chaskinankama suyachkan',
   'awr.noteRound': 'nirqanki, herramienta waqyaykuna chawpipi',
   'awr.noteStep': 'nirqanki, kay purichiymanta qhipaman',
   'awr.noteFinal': 'nirqanki, kutichiymanta ñawpaqta',

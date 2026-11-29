@@ -501,6 +501,7 @@ const da: Catalog = {
   'awr.queuedWaiting': 'venter på assistentens næste trin',
   'awr.queuedForSessionTab': 'venter på, at den anden fane bliver færdig',
   'awr.queuedForSessionRun': 'venter på, at det andet svar bliver færdigt',
+  'awr.queuedForOtherTab': 'venter på, at den anden fane tager imod den',
   'awr.noteRound': 'du skrev, mellem værktøjskald',
   'awr.noteStep': 'du skrev, efter dette trin',
   'awr.noteFinal': 'du skrev, før svaret',

@@ -517,6 +517,7 @@ const hr: Catalog = {
   'awr.queuedWaiting': 'čeka sljedeći korak asistenta',
   'awr.queuedForSessionTab': 'čeka da druga kartica završi',
   'awr.queuedForSessionRun': 'čeka da završi drugi odgovor',
+  'awr.queuedForOtherTab': 'čeka da je druga kartica preuzme',
   'awr.noteRound': 'rekli ste između poziva alata',
   'awr.noteStep': 'rekli ste nakon ovog koraka',
   'awr.noteFinal': 'rekli ste prije odgovora',

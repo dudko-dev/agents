@@ -544,7 +544,9 @@ pnpm nx typecheck app && pnpm nx format:check app
     waits, `awr.sessionBusy*` - and its relay - a run of another tab followed live, written to
     and stopped from here (`sendRemote` / `stopRemote`, the composer picks them), its consent and
     questions answered ONLY where it runs). `showOtherTabs` stays on; its labels (`awr.remote*`,
-    `awr.sessionBusy*`, `awr.fromAnotherTab`) are in every catalog.
+    `awr.sessionBusy*`, `awr.queuedForOtherTab` - what this tab wrote to that run, until that tab
+    answers: no time limit, a tab iOS froze answers when it wakes -, `awr.fromAnotherTab`) are in
+    every catalog.
   - A key (`credentials`): the connected providers listed again by their refs, nothing
     decrypted; a provider that came or went changes the picks, and the agent is built again
     from them. `state/vault.ts` stores and removes through the core's `VaultCredentialStore`, which

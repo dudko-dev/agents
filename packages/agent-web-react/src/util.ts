@@ -58,3 +58,14 @@ export const followOtherTabs = (
     later.cancel()
   }
 }
+
+/**
+ * What `sendRemote` makes of `watchSession().send`'s answer: `true` - that tab took it; `false`
+ * while this view still watches that conversation - refused, or that run ended without it (the text
+ * is offered again); `false` after the watch was closed (another conversation, the view gone) -
+ * unknown: that tab may still take it, so nothing is offered.
+ */
+export const remoteAnswerOf = (
+  ok: boolean,
+  stillWatching: boolean,
+): 'taken' | 'refused' | 'unknown' => (ok ? 'taken' : stillWatching ? 'refused' : 'unknown')

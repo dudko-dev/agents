@@ -193,7 +193,7 @@ function Custom() {
 | --- | --- |
 | `run(goal, { images, files, attachments, label })` | Start a run (with attachments); resolves with the `RunResult`. When the conversation is running in another tab it waits for that run (`sessionBusy`), then goes with that turn in its memory |
 | `stop()` | Abort this tab's in-flight run (going, or waiting for the session). Never another tab's: that is `stopRemote()` |
-| `stopRemote()`, `sendRemote(text)` | Stop / write to the conversation's run in another tab (`remote?.running`). A text it refuses or never answers comes back as `undelivered`. `<AgentComposer>` uses them while it follows such a run |
+| `stopRemote()`, `sendRemote(text)` | Stop / write to the conversation's run in another tab (`remote?.running`). A text waits in `queued` (`sentTo: 'another-tab'`, "waiting for the other tab to pick it up") until that tab answers - with no time limit: a tab the browser froze answers when it wakes. Taken, that run's own entry takes its place; refused, or that run ended without it, it comes back as `undelivered`. `<AgentComposer>` uses them while it follows such a run |
 | `agent` | the core `Agent` itself (or `undefined` until built): `agent.usage` / `agent.sessionUsage()` (tokens spent, counted live; core ≥ 0.0.32), `agent.listLearnedSkills()`, `agent.capabilities` |
 | `forgetSkill(name)` | delete one of the agent's own lessons from its notebook |
 | `sendUndelivered()` / `discardUndelivered()` | send, or drop, what a stopped run never showed the agent |
@@ -985,7 +985,10 @@ the hooks keep them in step, with nothing to configure beyond a shared `memory`
 
 - **The conversation's run in another tab shows here live** (`useAgent`'s `remote`): its steps and
   answer stream in, `isRunning` is true, the composer's text goes to that run (`sendRemote`, shown
-  there "from another tab") and Stop stops it (`stopRemote`); `stop()` / `send()` stay this tab's.
+  there "from another tab"; here "waiting for the other tab to pick it up", `queuedForOtherTab`, until
+  that tab answers - a tab in the background may answer minutes later, and only a refusal, or the
+  end of its run without the text, offers it again, so one message never gets two runs) and Stop
+  stops it (`stopRemote`); `stop()` / `send()` stay this tab's.
   Its consent requests are shown as waiting there and are answered only there. When it ends, the
   chat is read again from what that tab saved. `watch: false` switches this off.
 - **One run per conversation.** A run started here while the conversation runs elsewhere waits
@@ -1002,7 +1005,7 @@ the hooks keep them in step, with nothing to configure beyond a shared `memory`
   the agent's notebook (`learned`, through `agent.reloadLearnedSkills()`).
 
 `<AgentChat>` shows the notes above the composer (`showOtherTabs`; labels `remoteRunning`,
-`remoteWaitingConsent`, `remoteGone`, `sessionBusy`, `queuedForSession`, `fromAnotherTab`). Details: [docs/chat.md](docs/chat.md#several-tabs).
+`remoteWaitingConsent`, `remoteGone`, `sessionBusy`, `queuedForSession`, `queuedForOtherTab`, `fromAnotherTab`). Details: [docs/chat.md](docs/chat.md#several-tabs).
 
 ## How it fits together
 

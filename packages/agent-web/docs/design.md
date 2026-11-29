@@ -341,6 +341,28 @@ marked `origin: 'another-tab'`, and every tool call it leads to still passes the
   for the same reason - code that cleans up after itself must never reach into another tab's run by
   accident; reaching it is `stopRemote()` / `sendRemote()`, chosen by the UI that shows the run.
 
+**Why a message from another tab has no time limit.** `watchSession().send` used to give up after
+3 s without an answer and resolve `false`, and the React hook showed the text as "Not delivered"
+with **Send now**. A timeout is not a refusal. A phone freezes every tab out of sight (iOS does it
+within seconds); the message sits in the frozen tab's channel, and when that tab wakes its run takes
+it - delivers it, or runs it as the follow-up of what it left undelivered. Meanwhile **Send now** had
+started a run of the same text in the other tab, which waited for the session and then ran it
+again: one message, two owners, two answers (seen on an iPhone, 2026-11-29). So the answer is the
+running tab's, and only its: its acknowledgement, or the end of that run without one. The end is
+reliable because one tab's messages keep their order on a `BroadcastChannel` and the relay
+answers a message when it handles it, before it posts the run's end - an end with no answer before
+it means that run never took it. A tab that dies says nothing, so the third answer is the lock
+manager's: nobody holds the session any more (with the same grace as `gone`). A frozen tab keeps
+its lock - freezing pauses a page, it does not release what it holds - so it is never taken for
+gone, however long it sleeps, and the message waits as long as it does. The cost is a message that
+waits for minutes while its tab sleeps, shown as waiting for that tab, which is the truth. Two
+things keep a bound: `stop` (idempotent - a late stop stops the run it was meant for, and a second
+stop does nothing more), and `close()` (the watch stops knowing; it answers `false` without
+claiming the run refused - the React hook offers nothing then). And because the channel is open to
+every page of the origin, the answer and the end count only under the tab id the run was announced
+under; a page that copies that id is believed - a `BroadcastChannel` carries no sender identity -
+and could equally have sent the text itself ([security](./security.md#several-tabs-what-crosses-and-who-can-post)).
+
 **Why consent stays in the running tab.** The gate's state (its timeout, "always allow", the rules)
 is the running tab's, and the person in front of it is the one the agent acts for; an approval that
 crossed would make every same-origin page a way to grant the agent's writes. The relay shows that a
