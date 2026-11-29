@@ -38,11 +38,14 @@ const updated = new Date(`${TERMS_UPDATED}T00:00:00Z`).toLocaleDateString('en-GB
         page or feature.
       </p>
       <p>
-        The code is open source under the <a href="/license/">MIT License</a>. You may use, copy,
-        change and distribute it, commercially too, on the License's conditions (keep its notice);
-        the License, not these terms, governs the code, and it disclaims warranty and liability as
-        these terms do. These terms govern this site and what it hosts: the pages, the app, the
-        demos and the demo MCP server.
+        The code of this project - the three packages, the app and the site, in{' '}
+        <a href={REPO}>its repository</a> - is open source under the{' '}
+        <a href="/license/">MIT License</a>. You may use, copy, change and distribute it,
+        commercially too, on the License's conditions (keep its notice); the License, not these
+        terms, governs that code, and it disclaims warranty and liability as these terms do. Two
+        components of the app are not that code and have licences of their own:{' '}
+        <a href="#components">see below</a>. These terms govern this site and what it hosts: the
+        pages, the app, the demos and the demo MCP server.
       </p>
 
       <h2>As is, without warranty</h2>
@@ -62,6 +65,30 @@ const updated = new Date(`${TERMS_UPDATED}T00:00:00Z`).toLocaleDateString('en-GB
         profit, charges from model providers, and anything an AI model or an agent wrote, made or
         did. Where the law does not allow a limitation, the liability is limited as far as the law
         allows.
+      </p>
+
+      <h2 id="components">Components under their own licences</h2>
+      <p>
+        The app turns PDF files into Markdown with{' '}
+        <a href="https://pdf2md.dudko.dev" rel="noopener"><code>@dudko.dev/pdf-to-md-core</code></a>{' '}
+        and pictures into SVG with{' '}
+        <a href="https://vectorize.dudko.dev" rel="noopener"><code>@dudko.dev/vectorize-core</code></a>.
+        Both run in your browser as parts of the app (the demo uses the first one too). They are
+        not part of the libraries: <code>@dudko.dev/agent</code>,{' '}
+        <code>@dudko.dev/agent-web</code> and <code>@dudko.dev/agent-web-react</code> neither
+        contain nor depend on them, and a project built on the libraries brings whatever converter
+        it chooses, under that converter's licence. Both are licensed only under their own terms,
+        which come with each package: the{' '}
+        <a href="https://polyformproject.org/licenses/noncommercial/1.0.0/" rel="noopener"
+          >PolyForm Noncommercial License 1.0.0</a
+        >, with the{' '}
+        <a href="https://polyformproject.org/licenses/free-trial/1.0.0/" rel="noopener"
+          >PolyForm Free Trial License 1.0.0</a
+        > for evaluation at work, and the notices of the third-party code they contain. The MIT
+        License of this project does not cover them, and neither do these terms. We do not sell,
+        resell or sublicense them: the app uses them at no charge, and using the app gives you no
+        licence to them beyond their own terms. Commercial use of them needs a licence from their
+        author; their pages say how.
       </p>
 
       <h2>Your keys, your providers</h2>

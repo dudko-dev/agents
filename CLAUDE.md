@@ -47,7 +47,11 @@ private apps and private examples (with their shared package):
   (Chromium and the Inter font; not part of the Cloudflare build) - run it after a visible change
   to the demo or the editor and commit the PNGs.
   `/terms/` (`src/pages/terms.astro`) is the terms of use - a free open-source project (commercial use of the code allowed by MIT), as is,
-  no warranty or liability, your keys and providers, the model's output, data on the device;
+  no warranty or liability, your keys and providers, the model's output, data on the device, and
+  the two converters the app uses (`@dudko.dev/pdf-to-md-core`, `@dudko.dev/vectorize-core`: PolyForm
+  Noncommercial 1.0.0 + Free Trial, NOT MIT - parts of the app (and the demo's PDFs) under their
+  own terms, not resold; the three published packages must never depend on them; a new dependency
+  under a non-MIT licence goes on that page too);
   `TERMS_UPDATED` in `src/data/site.ts` is its date (change it with the text). `DONATE` there is
   the list of donation links (the same as `.github/FUNDING.yml` and the packages' `funding`): the
   footer and the terms page show it. The app links both (`LegalLinks`).
