@@ -18,6 +18,9 @@ const frCA: Catalog = {
   'err.network': tight(fr['err.network']),
   'awr.mode.askWritesHint': tight(fr['awr.mode.askWritesHint']),
   'awr.cmd.readOnly': tight(fr['awr.cmd.readOnly']),
+  'voice.sttCostOpenrouter': tight(fr['voice.sttCostOpenrouter']),
+  'voice.notTranscript':
+    'Le modèle n’a pas répondu par une transcription de ce qui a été dit : choisissez un autre modèle de parole en texte dans Paramètres → Voix.',
 }
 
 export default frCA

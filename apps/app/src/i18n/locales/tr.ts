@@ -186,7 +186,7 @@ const tr: Catalog = {
   'voice.lead': 'Yazmak yerine konuşun ve yanıtları dinleyin.',
   'voice.stt': 'Konuşmadan metne',
   'voice.sttNone':
-    'Sağlayıcılarınızdan hiçbiri burada konuşmayı metne çevirmiyor (Google ve OpenAI çeviriyor).',
+    'Sağlayıcılarınızdan hiçbiri burada konuşmayı metne çevirmiyor (Google, OpenAI ve OpenRouter çeviriyor).',
   'voice.sttModel': 'Konuşmadan metne modeli',
   'voice.sttSends':
     'Kayıt, yalnızca mikrofonu kullandığınızda anahtarınızla {provider} sağlayıcısına gider. Sesli mesaj olarak göndermediğiniz sürece bu cihazda saklanmaz.',
@@ -194,6 +194,8 @@ const tr: Catalog = {
     'OpenAI ses dakikası başına ücret alır: yaklaşık $0.003 (gpt-4o-mini-transcribe) ile $0.006 (gpt-4o-transcribe, whisper-1).',
   'voice.sttCostGoogle':
     'Google sesi modelin girdi tokenleri olarak ücretlendirir (saniyede yaklaşık 25); ücretsiz anahtarın günlük sınırı vardır.',
+  'voice.sttCostOpenrouter':
+    "Bu cihazda kayıt bir WAV dosyasına dönüştürülür; OpenRouter onu seçilen modelin kendi sağlayıcısına iletir ve sağlayıcıdan yalnızca söyleneni yazması istenir. Bu modelin ses girdisi olarak, OpenRouter'ın onun için listelediği fiyatlarla ücretlendirilir.",
   'voice.dictation': 'Dikte: mesaj kutusundaki mikrofon',
   'voice.engine': 'Tanıyan',
   'voice.engineProvider': '{provider}, anahtarınızla',
@@ -225,6 +227,10 @@ const tr: Catalog = {
     'Bu tarayıcı sesli okuyamıyor. Bir sağlayıcının sesini ya da başka bir tarayıcı seçin.',
   'voice.failed': 'Konuşmadan metne çalışmadı: {reason}',
   'voice.readFailed': 'Sesli okuma çalışmadı: {reason}',
+  'voice.notTranscript':
+    'Model, söylenenin dökümüyle yanıt vermedi: Ayarlar → Ses bölümünden başka bir konuşmadan metne modeli seçin.',
+  'voice.unreadable': 'Bu tarayıcı kaydı okuyamadı.',
+  'voice.tooLong': 'Kayıt 5 dakikadan uzun.',
   'set.title': 'Ayarlar',
   'set.back': 'Sohbete dön',
   'set.closeConfirm': 'Kaydetmeden kapatılsın mı? Forma yazdıklarınız kaybolacak.',

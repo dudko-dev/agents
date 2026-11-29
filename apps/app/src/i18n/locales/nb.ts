@@ -187,7 +187,7 @@ const nb: Catalog = {
   'voice.lead': 'Snakk i stedet for å skrive, og lytt til svarene.',
   'voice.stt': 'Tale til tekst',
   'voice.sttNone':
-    'Ingen av leverandørene dine gjør tale om til tekst her (Google og OpenAI gjør det).',
+    'Ingen av leverandørene dine gjør tale om til tekst her (Google, OpenAI og OpenRouter gjør det).',
   'voice.sttModel': 'Tale-til-tekst-modell',
   'voice.sttSends':
     'Et opptak går til {provider} med nøkkelen din, bare når du bruker mikrofonen. Det lagres ikke på enheten med mindre du sender det som en talemelding.',
@@ -195,6 +195,8 @@ const nb: Catalog = {
     'OpenAI tar betalt per minutt lyd: omtrent $0.003 (gpt-4o-mini-transcribe) til $0.006 (gpt-4o-transcribe, whisper-1).',
   'voice.sttCostGoogle':
     'Google tar betalt for lyden som inndata-tokens til modellen (omtrent 25 i sekundet); en gratisnøkkel har en daglig grense.',
+  'voice.sttCostOpenrouter':
+    'På denne enheten blir opptaket gjort om til en WAV-fil; OpenRouter sender det videre til leverandøren av modellen du har valgt, som blir bedt om å skrive ned bare det som ble sagt. Det faktureres som lydinndata for modellen, til prisene OpenRouter oppgir for den.',
   'voice.dictation': 'Diktering: mikrofonen i meldingsfeltet',
   'voice.engine': 'Gjenkjennes av',
   'voice.engineProvider': '{provider}, med nøkkelen din',
@@ -226,6 +228,10 @@ const nb: Catalog = {
     'Denne nettleseren kan ikke lese høyt. Velg en leverandørs stemme eller en annen nettleser.',
   'voice.failed': 'Tale til tekst virket ikke: {reason}',
   'voice.readFailed': 'Høytlesningen virket ikke: {reason}',
+  'voice.notTranscript':
+    'Modellen svarte ikke med en transkripsjon av det som ble sagt: velg en annen tale-til-tekst-modell under Innstillinger → Tale.',
+  'voice.unreadable': 'Denne nettleseren kunne ikke lese opptaket.',
+  'voice.tooLong': 'Opptaket er lengre enn 5 minutter.',
   'set.title': 'Innstillinger',
   'set.back': 'Tilbake til chatten',
   'set.closeConfirm': 'Lukke uten å lagre? Det du har skrevet i skjemaet, går tapt.',

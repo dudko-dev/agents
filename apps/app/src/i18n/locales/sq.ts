@@ -189,7 +189,7 @@ const sq: Catalog = {
   'voice.lead': 'Flisni në vend që të shkruani dhe dëgjoni përgjigjet.',
   'voice.stt': 'Nga zëri në tekst',
   'voice.sttNone':
-    'Asnjë nga ofruesit tuaj nuk e kthen këtu zërin në tekst (Google dhe OpenAI po).',
+    'Asnjë nga ofruesit tuaj nuk e kthen këtu zërin në tekst (Google, OpenAI dhe OpenRouter po).',
   'voice.sttModel': 'Modeli zë në tekst',
   'voice.sttSends':
     'Një regjistrim shkon te {provider} me çelësin tuaj, vetëm kur përdorni mikrofonin. Nuk ruhet në këtë pajisje, përveç nëse e dërgoni si mesazh zanor.',
@@ -197,6 +197,8 @@ const sq: Catalog = {
     'OpenAI faturon sipas minutës së audios: rreth $0.003 (gpt-4o-mini-transcribe) deri në $0.006 (gpt-4o-transcribe, whisper-1).',
   'voice.sttCostGoogle':
     'Google e faturon audion si tokena hyrjeje të modelit (rreth 25 në sekondë); një çelës falas ka kufi ditor.',
+  'voice.sttCostOpenrouter':
+    'Në këtë pajisje regjistrimi kthehet në skedar WAV; OpenRouter ia kalon ofruesit të modelit të zgjedhur, të cilit i kërkohet të shkruajë vetëm atë që u tha. Faturohet si hyrje audio e atij modeli, me çmimet që OpenRouter jep për të.',
   'voice.dictation': 'Diktim: mikrofoni në kutinë e mesazhit',
   'voice.engine': 'E njeh',
   'voice.engineProvider': '{provider}, me çelësin tuaj',
@@ -229,6 +231,10 @@ const sq: Catalog = {
     'Ky shfletues nuk lexon dot me zë. Zgjidhni zërin e një ofruesi ose një shfletues tjetër.',
   'voice.failed': 'Zëri në tekst nuk funksionoi: {reason}',
   'voice.readFailed': 'Leximi me zë nuk funksionoi: {reason}',
+  'voice.notTranscript':
+    'Modeli nuk u përgjigj me transkriptimin e asaj që u tha: zgjidhni një model tjetër zë-në-tekst te Cilësimet → Zëri.',
+  'voice.unreadable': 'Ky shfletues nuk arriti ta lexojë regjistrimin.',
+  'voice.tooLong': 'Regjistrimi është më i gjatë se 5 minuta.',
   'set.title': 'Cilësimet',
   'set.back': 'Kthehu te biseda',
   'set.closeConfirm': 'Të mbyllet pa u ruajtur? Ajo që shkruat në formular do të humbasë.',

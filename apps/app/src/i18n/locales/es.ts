@@ -199,7 +199,7 @@ const es: Catalog = {
   'voice.lead': 'Hable en lugar de escribir y escuche las respuestas.',
   'voice.stt': 'De voz a texto',
   'voice.sttNone':
-    'Ninguno de sus proveedores convierte aquí la voz en texto (Google y OpenAI sí).',
+    'Ninguno de sus proveedores convierte aquí la voz en texto (Google, OpenAI y OpenRouter sí).',
   'voice.sttModel': 'Modelo de voz a texto',
   'voice.sttSends':
     'Una grabación va a {provider} con su clave, solo cuando usa el micrófono. No se guarda en este dispositivo salvo que la envíe como mensaje de voz.',
@@ -207,6 +207,8 @@ const es: Catalog = {
     'OpenAI cobra por minuto de audio: unos $0.003 (gpt-4o-mini-transcribe) a $0.006 (gpt-4o-transcribe, whisper-1).',
   'voice.sttCostGoogle':
     'Google cobra el audio como tokens de entrada del modelo (unos 25 por segundo); una clave gratuita tiene un límite diario.',
+  'voice.sttCostOpenrouter':
+    'En este dispositivo la grabación se convierte en un archivo WAV; OpenRouter la pasa al proveedor del modelo elegido, al que se le pide que escriba solo lo que se dijo. Se factura como entrada de audio de ese modelo, a los precios que OpenRouter indica para él.',
   'voice.dictation': 'Dictado: el micrófono del cuadro de mensaje',
   'voice.engine': 'Lo reconoce',
   'voice.engineProvider': '{provider}, con su clave',
@@ -239,6 +241,10 @@ const es: Catalog = {
     'Este navegador no puede leer en voz alta. Elija la voz de un proveedor u otro navegador.',
   'voice.failed': 'La voz a texto no funcionó: {reason}',
   'voice.readFailed': 'La lectura en voz alta no funcionó: {reason}',
+  'voice.notTranscript':
+    'El modelo no respondió con una transcripción de lo que se dijo: elige otro modelo de voz a texto en Ajustes → Voz.',
+  'voice.unreadable': 'Este navegador no pudo leer la grabación.',
+  'voice.tooLong': 'La grabación dura más de 5 minutos.',
   'set.title': 'Ajustes',
   'set.back': 'Volver al chat',
   'set.closeConfirm': '¿Cerrar sin guardar? Lo que has escrito en el formulario se perderá.',

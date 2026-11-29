@@ -196,7 +196,7 @@ const ro: Catalog = {
   'voice.lead': 'Vorbiți în loc să tastați și ascultați răspunsurile.',
   'voice.stt': 'Vorbire în text',
   'voice.sttNone':
-    'Niciunul dintre furnizorii dvs. nu transformă aici vorbirea în text (Google și OpenAI o fac).',
+    'Niciunul dintre furnizorii dvs. nu transformă aici vorbirea în text (Google, OpenAI și OpenRouter o fac).',
   'voice.sttModel': 'Model vorbire în text',
   'voice.sttSends':
     'O înregistrare merge la {provider} cu cheia dvs., doar când folosiți microfonul. Nu rămâne pe acest dispozitiv decât dacă o trimiteți ca mesaj vocal.',
@@ -204,6 +204,8 @@ const ro: Catalog = {
     'OpenAI taxează pe minut de audio: circa $0.003 (gpt-4o-mini-transcribe) până la $0.006 (gpt-4o-transcribe, whisper-1).',
   'voice.sttCostGoogle':
     'Google taxează audioul ca tokeni de intrare ai modelului (circa 25 pe secundă); o cheie gratuită are o limită zilnică.',
+  'voice.sttCostOpenrouter':
+    'Pe acest dispozitiv înregistrarea devine un fișier WAV; OpenRouter o transmite furnizorului modelului ales, căruia i se cere să scrie doar ce s-a spus. Se facturează ca intrare audio a acelui model, la prețurile pe care OpenRouter le indică pentru el.',
   'voice.dictation': 'Dictare: microfonul din caseta de mesaj',
   'voice.engine': 'Recunoscut de',
   'voice.engineProvider': '{provider}, cu cheia dvs.',
@@ -236,6 +238,10 @@ const ro: Catalog = {
     'Acest browser nu poate citi cu voce tare. Alegeți vocea unui furnizor sau alt browser.',
   'voice.failed': 'Vorbirea în text nu a mers: {reason}',
   'voice.readFailed': 'Citirea cu voce tare nu a mers: {reason}',
+  'voice.notTranscript':
+    'Modelul nu a răspuns cu o transcriere a ce s-a spus: alegeți alt model de vorbire în text în Setări → Voce.',
+  'voice.unreadable': 'Acest browser nu a putut citi înregistrarea.',
+  'voice.tooLong': 'Înregistrarea depășește 5 minute.',
   'set.title': 'Setări',
   'set.back': 'Înapoi la conversație',
   'set.closeConfirm': 'Închideți fără a salva? Ce ați scris în formular se va pierde.',

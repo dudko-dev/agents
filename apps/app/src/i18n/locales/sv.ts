@@ -192,7 +192,7 @@ const sv: Catalog = {
   'voice.lead': 'Prata i stället för att skriva, och lyssna på svaren.',
   'voice.stt': 'Tal till text',
   'voice.sttNone':
-    'Ingen av dina leverantörer gör om tal till text här (Google och OpenAI gör det).',
+    'Ingen av dina leverantörer gör om tal till text här (Google, OpenAI och OpenRouter gör det).',
   'voice.sttModel': 'Tal-till-text-modell',
   'voice.sttSends':
     'En inspelning går till {provider} med din nyckel, bara när du använder mikrofonen. Den sparas inte på enheten om du inte skickar den som röstmeddelande.',
@@ -200,6 +200,8 @@ const sv: Catalog = {
     'OpenAI debiterar per minut ljud: cirka $0.003 (gpt-4o-mini-transcribe) till $0.006 (gpt-4o-transcribe, whisper-1).',
   'voice.sttCostGoogle':
     'Google debiterar ljudet som indatatokens för modellen (cirka 25 per sekund); en gratisnyckel har en daglig gräns.',
+  'voice.sttCostOpenrouter':
+    'På den här enheten görs inspelningen om till en WAV-fil; OpenRouter skickar den vidare till den valda modellens egen leverantör, som ombeds skriva ned bara det som sades. Den debiteras som modellens ljudindata, till de priser OpenRouter anger för den.',
   'voice.dictation': 'Diktering: mikrofonen i meddelandefältet',
   'voice.engine': 'Känns igen av',
   'voice.engineProvider': '{provider}, med din nyckel',
@@ -232,6 +234,10 @@ const sv: Catalog = {
     'Webbläsaren kan inte läsa upp. Välj en leverantörs röst eller en annan webbläsare.',
   'voice.failed': 'Tal till text fungerade inte: {reason}',
   'voice.readFailed': 'Uppläsningen fungerade inte: {reason}',
+  'voice.notTranscript':
+    'Modellen svarade inte med en transkription av det som sades: välj en annan tal-till-text-modell under Inställningar → Röst.',
+  'voice.unreadable': 'Den här webbläsaren kunde inte läsa inspelningen.',
+  'voice.tooLong': 'Inspelningen är längre än 5 minuter.',
   'set.title': 'Inställningar',
   'set.back': 'Tillbaka till chatten',
   'set.closeConfirm': 'Stänga utan att spara? Det du har skrivit i formuläret går förlorat.',

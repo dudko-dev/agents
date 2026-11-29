@@ -36,14 +36,22 @@ const isChat = (m: Listed) =>
   (m.architecture?.output_modalities ?? ['text']).includes('text')
 /** A model that makes images (kept for `generate_image`, never for a tier). */
 const makesImages = (m: Listed) => (m.architecture?.output_modalities ?? []).includes('image')
+/**
+ * A model that takes audio and writes text (kept for speech to text, `openrouter-voice.ts`): by
+ * the listing's own `input_modalities` - no list of names.
+ */
+const hearsAudio = (m: Listed) =>
+  (m.architecture?.input_modalities ?? []).includes('audio') &&
+  (m.architecture?.output_modalities ?? ['text']).includes('text')
 
 /**
- * `GET /api/v1/models` of OpenRouter: the models that write text and take `tools`, and the ones
- * that make images (`image: true`; `tools` is what makes a model a chat model for the tiers).
+ * `GET /api/v1/models` of OpenRouter: the models that write text and take `tools`, the ones that
+ * make images (`image: true`) and the ones that take audio (`audio: true`); `tools` is what makes
+ * a model a chat model for the tiers.
  */
 export const parseOpenRouterModels = (body: unknown): ModelInfo[] =>
   pageOf(Page, Model, body, (p) => p.data)
-    .items.filter((m) => isChat(m) || makesImages(m))
+    .items.filter((m) => isChat(m) || makesImages(m) || hearsAudio(m))
     .map((m) => {
       const input = perMillion(m.pricing?.prompt)
       const output = perMillion(m.pricing?.completion)
@@ -57,6 +65,7 @@ export const parseOpenRouterModels = (body: unknown): ModelInfo[] =>
         tools: isChat(m),
         ...(makesImages(m) ? { image: true as const } : {}),
         ...(reads ? { vision: reads.includes('image') } : {}),
+        ...(hearsAudio(m) ? { audio: true as const } : {}),
       }
     })
 

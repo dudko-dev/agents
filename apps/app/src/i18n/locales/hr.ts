@@ -195,7 +195,7 @@ const hr: Catalog = {
   'voice.lead': 'Govorite umjesto tipkanja i slušajte odgovore.',
   'voice.stt': 'Govor u tekst',
   'voice.sttNone':
-    'Nijedan vaš pružatelj ovdje ne pretvara govor u tekst (Google i OpenAI to rade).',
+    'Nijedan vaš pružatelj ovdje ne pretvara govor u tekst (Google, OpenAI i OpenRouter to rade).',
   'voice.sttModel': 'Model govora u tekst',
   'voice.sttSends':
     'Snimka ide na {provider} s vašim ključem, samo kad koristite mikrofon. Ne čuva se na ovom uređaju osim ako je ne pošaljete kao glasovnu poruku.',
@@ -203,6 +203,8 @@ const hr: Catalog = {
     'OpenAI naplaćuje po minuti zvuka: oko $0.003 (gpt-4o-mini-transcribe) do $0.006 (gpt-4o-transcribe, whisper-1).',
   'voice.sttCostGoogle':
     'Google naplaćuje zvuk kao ulazne tokene modela (oko 25 u sekundi); besplatni ključ ima dnevno ograničenje.',
+  'voice.sttCostOpenrouter':
+    'Na ovom se uređaju snimka pretvara u WAV datoteku; OpenRouter je prosljeđuje pružatelju odabranog modela, od kojeg se traži da zapiše samo ono što je rečeno. Naplaćuje se kao audio ulaz tog modela, po cijenama koje OpenRouter za njega navodi.',
   'voice.dictation': 'Diktiranje: mikrofon u polju poruke',
   'voice.engine': 'Prepoznaje',
   'voice.engineProvider': '{provider}, s vašim ključem',
@@ -235,6 +237,10 @@ const hr: Catalog = {
     'Ovaj preglednik ne može čitati naglas. Odaberite glas pružatelja ili drugi preglednik.',
   'voice.failed': 'Govor u tekst nije uspio: {reason}',
   'voice.readFailed': 'Čitanje naglas nije uspjelo: {reason}',
+  'voice.notTranscript':
+    'Model nije odgovorio prijepisom onoga što je rečeno: odaberite drugi model govora u tekst u Postavke → Glas.',
+  'voice.unreadable': 'Ovaj preglednik nije mogao pročitati snimku.',
+  'voice.tooLong': 'Snimka je dulja od 5 minuta.',
   'set.title': 'Postavke',
   'set.back': 'Natrag na razgovor',
   'set.closeConfirm': 'Zatvoriti bez spremanja? Ono što ste upisali u obrazac bit će izgubljeno.',

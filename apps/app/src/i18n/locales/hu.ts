@@ -195,7 +195,7 @@ const hu: Catalog = {
   'voice.lead': 'Beszéljen gépelés helyett, és hallgassa meg a válaszokat.',
   'voice.stt': 'Beszédből szöveg',
   'voice.sttNone':
-    'Egyik szolgáltatója sem alakítja itt a beszédet szöveggé (a Google és az OpenAI igen).',
+    'Egyik szolgáltatója sem alakítja itt a beszédet szöveggé (a Google, az OpenAI és az OpenRouter igen).',
   'voice.sttModel': 'Beszédfelismerő modell',
   'voice.sttSends':
     'A felvétel az Ön kulcsával a(z) {provider} felé megy, csak amikor a mikrofont használja. Az eszközön nem marad meg, hacsak nem hangüzenetként küldi el.',
@@ -203,6 +203,8 @@ const hu: Catalog = {
     'Az OpenAI a hang perce szerint számláz: kb. $0.003 (gpt-4o-mini-transcribe) – $0.006 (gpt-4o-transcribe, whisper-1).',
   'voice.sttCostGoogle':
     'A Google a hangot a modell bemeneti tokenjeiként számlázza (kb. 25 másodpercenként); az ingyenes kulcsnak napi korlátja van.',
+  'voice.sttCostOpenrouter':
+    'Ezen az eszközön a felvétel WAV-fájllá alakul; az OpenRouter továbbadja a választott modell saját szolgáltatójának, amelytől azt kéri, hogy csak az elhangzottakat írja le. A modell hangbemeneteként számlázzák, az OpenRouter által hozzá megadott áron.',
   'voice.dictation': 'Diktálás: a mikrofon az üzenetmezőben',
   'voice.engine': 'Felismeri',
   'voice.engineProvider': '{provider}, az Ön kulcsával',
@@ -235,6 +237,10 @@ const hu: Catalog = {
     'Ez a böngésző nem tud felolvasni. Válasszon egy szolgáltatói hangot vagy másik böngészőt.',
   'voice.failed': 'A beszédfelismerés nem sikerült: {reason}',
   'voice.readFailed': 'A felolvasás nem sikerült: {reason}',
+  'voice.notTranscript':
+    'A modell nem az elhangzottak átiratával válaszolt: válasszon másik beszéd-szöveg modellt a Beállítások → Hang menüben.',
+  'voice.unreadable': 'Ez a böngésző nem tudta beolvasni a felvételt.',
+  'voice.tooLong': 'A felvétel hosszabb 5 percnél.',
   'set.title': 'Beállítások',
   'set.back': 'Vissza a csevegéshez',
   'set.closeConfirm': 'Bezárja mentés nélkül? Az űrlapba beírt adatok elvesznek.',

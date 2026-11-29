@@ -184,7 +184,8 @@ const ht: Catalog = {
   'voice.title': 'Vwa',
   'voice.lead': 'Pale olye de tape, epi koute repons yo.',
   'voice.stt': 'Vwa an tèks',
-  'voice.sttNone': 'Okenn nan founisè ou yo pa fè vwa vin tèks isit la (Google ak OpenAI fè l).',
+  'voice.sttNone':
+    'Okenn nan founisè ou yo pa fè vwa vin tèks isit la (Google, OpenAI ak OpenRouter fè l).',
   'voice.sttModel': 'Modèl vwa an tèks',
   'voice.sttSends':
     'Yon anrejistreman ale kay {provider} ak kle ou, sèlman lè ou sèvi ak mikwofòn nan. Li pa rete sou aparèy sa a sof si ou voye l kòm mesaj vokal.',
@@ -192,6 +193,8 @@ const ht: Catalog = {
     'OpenAI fè peye pa minit odyo: anviwon $0.003 (gpt-4o-mini-transcribe) rive $0.006 (gpt-4o-transcribe, whisper-1).',
   'voice.sttCostGoogle':
     'Google fè peye odyo a kòm token antre modèl la (anviwon 25 pa segonn); yon kle gratis gen yon limit chak jou.',
+  'voice.sttCostOpenrouter':
+    'Sou aparèy sa a, anrejistreman an vin tounen yon fichye WAV; OpenRouter pase l bay founisè modèl ou chwazi a, epi yo mande l ekri sèlman sa ki te di. Yo fakture l tankou antre odyo modèl sa a, ak pri OpenRouter bay pou li.',
   'voice.dictation': 'Dikte: mikwofòn ki nan bwat mesaj la',
   'voice.engine': 'Ki rekonèt li',
   'voice.engineProvider': '{provider}, ak kle pa ou',
@@ -222,6 +225,10 @@ const ht: Catalog = {
     'Navigatè sa a pa ka li awotvwa. Chwazi vwa yon founisè, oswa yon lòt navigatè.',
   'voice.failed': 'Vwa an tèks pa mache: {reason}',
   'voice.readFailed': 'Li awotvwa pa mache: {reason}',
+  'voice.notTranscript':
+    'Modèl la pa reponn ak yon transkripsyon sa ki te di: chwazi yon lòt modèl vwa an tèks nan Paramèt → Vwa.',
+  'voice.unreadable': 'Navigatè sa a pa t ka li anrejistreman an.',
+  'voice.tooLong': 'Anrejistreman an pi long pase 5 minit.',
   'set.title': 'Paramèt',
   'set.back': 'Retounen nan chat la',
   'set.closeConfirm': 'Fèmen san anrejistre? Sa ou te tape nan fòm nan ap pèdi.',

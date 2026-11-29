@@ -197,7 +197,7 @@ const de: Catalog = {
   'voice.lead': 'Sprechen statt tippen, und die Antworten anhören.',
   'voice.stt': 'Sprache zu Text',
   'voice.sttNone':
-    'Keiner Ihrer Anbieter macht hier aus Sprache Text (Google und OpenAI können es).',
+    'Keiner Ihrer Anbieter macht hier aus Sprache Text (Google, OpenAI und OpenRouter können es).',
   'voice.sttModel': 'Sprache-zu-Text-Modell',
   'voice.sttSends':
     'Eine Aufnahme geht mit Ihrem Schlüssel an {provider}, nur wenn Sie das Mikrofon benutzen. Auf diesem Gerät bleibt sie nur, wenn Sie sie als Sprachnachricht senden.',
@@ -205,6 +205,8 @@ const de: Catalog = {
     'OpenAI rechnet pro Minute Audio ab: etwa $0.003 (gpt-4o-mini-transcribe) bis $0.006 (gpt-4o-transcribe, whisper-1).',
   'voice.sttCostGoogle':
     'Google berechnet das Audio als Eingabe-Tokens des Modells (etwa 25 pro Sekunde); ein kostenloser Schlüssel hat ein Tageslimit.',
+  'voice.sttCostOpenrouter':
+    'Auf diesem Gerät wird die Aufnahme in eine WAV-Datei umgewandelt; OpenRouter gibt sie an den Anbieter des gewählten Modells weiter, der gebeten wird, nur das Gesagte aufzuschreiben. Abgerechnet wird sie als Audio-Eingabe dieses Modells, zu den Preisen, die OpenRouter dafür angibt.',
   'voice.dictation': 'Diktat: das Mikrofon im Nachrichtenfeld',
   'voice.engine': 'Erkannt von',
   'voice.engineProvider': '{provider}, mit Ihrem Schlüssel',
@@ -237,6 +239,10 @@ const de: Catalog = {
     'Dieser Browser kann nicht vorlesen. Wählen Sie die Stimme eines Anbieters oder einen anderen Browser.',
   'voice.failed': 'Sprache zu Text hat nicht funktioniert: {reason}',
   'voice.readFailed': 'Das Vorlesen hat nicht funktioniert: {reason}',
+  'voice.notTranscript':
+    'Das Modell hat nicht mit einer Abschrift des Gesagten geantwortet: Wählen Sie unter Einstellungen → Sprache ein anderes Sprache-zu-Text-Modell.',
+  'voice.unreadable': 'Dieser Browser konnte die Aufnahme nicht lesen.',
+  'voice.tooLong': 'Die Aufnahme ist länger als 5 Minuten.',
   'set.title': 'Einstellungen',
   'set.back': 'Zurück zum Chat',
   'set.closeConfirm': 'Ohne Speichern schließen? Ihre Eingaben im Formular gehen verloren.',

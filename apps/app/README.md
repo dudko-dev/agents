@@ -62,8 +62,8 @@ An everyday assistant that runs entirely in the browser, built on
 - **Voice** (Settings → Voice): dictation - the mic in the message box: speak, the words land in
   the box to edit -, voice messages (recorded, sent as audio, turned into text before the
   assistant reads them) and a **Listen** button on each answer (this device's voices by default,
-  or a provider's). Speech to text through a provider you connected that has it (Google, OpenAI),
-  with its key; see "Voice".
+  or a provider's). Speech to text through a provider you connected that has it (Google, OpenAI,
+  OpenRouter), with its key; see "Voice".
 - **Remembers between chats** (Settings → Memory, on unless you turn it off): the assistant keeps
   its own memory on this device and writes it itself - short notes on what will help later (your
   projects, decisions taken, what you prefer, the context of your work), in every new chat, and
@@ -346,11 +346,18 @@ Settings → Voice: three switches, each on by default, and what each sends wher
 | --- | --- | --- | --- |
 | Google AI | `gemini-3.5-transcribe` (the Interactions API) | the Gemini TTS models (Flash-Lite first), 30 voices | billed as the model's tokens (about 25 audio tokens a second, measured); free-tier keys have a daily limit |
 | OpenAI | `gpt-4o-mini-transcribe` / `gpt-4o-transcribe` / `whisper-1` | `gpt-4o-mini-tts`, `tts-1`, 9 voices | about $0.003-0.006 a minute to transcribe; about $0.015 a minute to read (`gpt-4o-mini-tts`) |
+| OpenRouter | a chat model whose listing says it takes audio (the cheapest priced one by default, or the one you choose), asked to write down only what was said | - (this device's voices) | that model's audio input at the prices OpenRouter lists for it |
 
 Not offered: Anthropic, DeepSeek and Kimi have no speech API; Qwen's speech-to-text models are not
 in its model list (the app offers only listed models) and its voices answer with a link to a file
-on another host; OpenRouter has audio endpoints (they answer a browser) that its AI SDK package
-does not reach yet - see CLAUDE.md, "Voice: which providers". **The browser's own speech
+on another host - see CLAUDE.md, "Voice: which providers". OpenRouter's AI SDK package has no
+speech-to-text or speech model, so with OpenRouter the app turns the recording into a WAV file on
+the device and sends it, with your key, as the audio input of one chat completion; OpenRouter
+passes it to that model's own provider. The model is told to put only the words between two tags;
+an answer without them, cut off, or longer than speech of that length could be is refused, never
+pasted into the box or given to the assistant as what you said. A recording longer than 5 minutes
+is refused before anything is sent. Read aloud has no OpenRouter voice: Listen uses this device's
+voices. **The browser's own speech
 recognition** is offered for dictation only as a choice you make: it sends your voice to the
 browser's maker (Google in Chrome, Apple in Safari), not to a provider you connected - the
 setting says so; it is never the default.

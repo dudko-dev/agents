@@ -198,7 +198,7 @@ const ptBR: Catalog = {
   'voice.lead': 'Fale em vez de digitar e ouça as respostas.',
   'voice.stt': 'Fala para texto',
   'voice.sttNone':
-    'Nenhum dos seus provedores transforma fala em texto aqui (Google e OpenAI transformam).',
+    'Nenhum dos seus provedores transforma fala em texto aqui (Google, OpenAI e OpenRouter transformam).',
   'voice.sttModel': 'Modelo de fala para texto',
   'voice.sttSends':
     'Uma gravação vai para {provider} com a sua chave, só quando você usa o microfone. Ela não fica neste dispositivo, a não ser que você a envie como mensagem de voz.',
@@ -206,6 +206,8 @@ const ptBR: Catalog = {
     'A OpenAI cobra por minuto de áudio: cerca de $0.003 (gpt-4o-mini-transcribe) a $0.006 (gpt-4o-transcribe, whisper-1).',
   'voice.sttCostGoogle':
     'O Google cobra o áudio como tokens de entrada do modelo (cerca de 25 por segundo); uma chave gratuita tem limite diário.',
+  'voice.sttCostOpenrouter':
+    'Neste dispositivo a gravação vira um arquivo WAV; o OpenRouter a repassa ao provedor do modelo escolhido, a quem se pede que escreva só o que foi dito. Ela é cobrada como entrada de áudio desse modelo, pelos preços que o OpenRouter informa para ele.',
   'voice.dictation': 'Ditado: o microfone na caixa de mensagem',
   'voice.engine': 'Reconhecido por',
   'voice.engineProvider': '{provider}, com a sua chave',
@@ -238,6 +240,10 @@ const ptBR: Catalog = {
     'Este navegador não consegue ler em voz alta. Escolha a voz de um provedor ou outro navegador.',
   'voice.failed': 'A fala para texto não funcionou: {reason}',
   'voice.readFailed': 'A leitura em voz alta não funcionou: {reason}',
+  'voice.notTranscript':
+    'O modelo não respondeu com uma transcrição do que foi dito: escolha outro modelo de fala para texto em Configurações → Voz.',
+  'voice.unreadable': 'Este navegador não conseguiu ler a gravação.',
+  'voice.tooLong': 'A gravação tem mais de 5 minutos.',
   'set.title': 'Configurações',
   'set.back': 'Voltar ao chat',
   'set.closeConfirm': 'Fechar sem salvar? O que você digitou no formulário será perdido.',

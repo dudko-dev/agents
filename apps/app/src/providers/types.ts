@@ -39,6 +39,11 @@ export interface ModelInfo {
   image?: true
   /** Whether it reads images, where the listing says (OpenRouter's input modalities). */
   vision?: boolean
+  /**
+   * It takes audio input and writes text, where the listing says (OpenRouter's input modalities):
+   * the models that can transcribe there.
+   */
+  audio?: true
 }
 
 /** What the app knows of a provider's models, and where that came from. */
@@ -122,6 +127,12 @@ export const CHAT_AND_IMAGES: ProviderCapabilities = { ...CHAT_ONLY, imageGenera
 export const withSearch = (capabilities: ProviderCapabilities): ProviderCapabilities => ({
   ...capabilities,
   searchGrounding: true,
+})
+
+/** A provider's capabilities with speech to text only (`ProviderDef.transcription`; no speech). */
+export const withTranscription = (capabilities: ProviderCapabilities): ProviderCapabilities => ({
+  ...capabilities,
+  transcription: true,
 })
 
 /** A provider's capabilities with its speech-to-text and text-to-speech models (`ProviderDef`'s). */

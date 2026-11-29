@@ -196,7 +196,7 @@ const it: Catalog = {
   'voice.lead': 'Parlate invece di scrivere e ascoltate le risposte.',
   'voice.stt': 'Dalla voce al testo',
   'voice.sttNone':
-    'Nessuno dei vostri fornitori trasforma qui la voce in testo (Google e OpenAI sì).',
+    'Nessuno dei vostri fornitori trasforma qui la voce in testo (Google, OpenAI e OpenRouter sì).',
   'voice.sttModel': 'Modello voce-testo',
   'voice.sttSends':
     'Una registrazione va a {provider} con la vostra chiave, solo quando usate il microfono. Non resta su questo dispositivo, a meno che non la inviate come messaggio vocale.',
@@ -204,6 +204,8 @@ const it: Catalog = {
     'OpenAI addebita al minuto di audio: circa $0.003 (gpt-4o-mini-transcribe) fino a $0.006 (gpt-4o-transcribe, whisper-1).',
   'voice.sttCostGoogle':
     'Google addebita l’audio come token di input del modello (circa 25 al secondo); una chiave gratuita ha un limite giornaliero.',
+  'voice.sttCostOpenrouter':
+    'Su questo dispositivo la registrazione diventa un file WAV; OpenRouter la passa al fornitore del modello scelto, a cui si chiede di scrivere solo ciò che è stato detto. È fatturata come input audio di quel modello, ai prezzi che OpenRouter indica per esso.',
   'voice.dictation': 'Dettatura: il microfono nella casella del messaggio',
   'voice.engine': 'Riconosciuto da',
   'voice.engineProvider': '{provider}, con la vostra chiave',
@@ -236,6 +238,10 @@ const it: Catalog = {
     'Questo browser non sa leggere ad alta voce. Scegliete la voce di un fornitore o un altro browser.',
   'voice.failed': 'La voce in testo non ha funzionato: {reason}',
   'voice.readFailed': 'La lettura ad alta voce non ha funzionato: {reason}',
+  'voice.notTranscript':
+    'Il modello non ha risposto con una trascrizione di ciò che è stato detto: scegliete un altro modello da voce a testo in Impostazioni → Voce.',
+  'voice.unreadable': 'Questo browser non è riuscito a leggere la registrazione.',
+  'voice.tooLong': 'La registrazione dura più di 5 minuti.',
   'set.title': 'Impostazioni',
   'set.back': 'Torna alla chat',
   'set.closeConfirm': 'Chiudere senza salvare? Ciò che hai scritto nel modulo andrà perso.',

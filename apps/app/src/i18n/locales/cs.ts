@@ -193,7 +193,8 @@ const cs: Catalog = {
   'voice.title': 'Hlas',
   'voice.lead': 'Mluvte místo psaní a poslouchejte odpovědi.',
   'voice.stt': 'Řeč na text',
-  'voice.sttNone': 'Žádný z vašich poskytovatelů zde nepřevádí řeč na text (Google a OpenAI ano).',
+  'voice.sttNone':
+    'Žádný z vašich poskytovatelů zde nepřevádí řeč na text (Google, OpenAI a OpenRouter ano).',
   'voice.sttModel': 'Model řeči na text',
   'voice.sttSends':
     'Nahrávka jde do {provider} s vaším klíčem, jen když použijete mikrofon. V tomto zařízení se neuchová, pokud ji neodešlete jako hlasovou zprávu.',
@@ -201,6 +202,8 @@ const cs: Catalog = {
     'OpenAI účtuje za minutu zvuku: asi $0.003 (gpt-4o-mini-transcribe) až $0.006 (gpt-4o-transcribe, whisper-1).',
   'voice.sttCostGoogle':
     'Google účtuje zvuk jako vstupní tokeny modelu (asi 25 za sekundu); bezplatný klíč má denní limit.',
+  'voice.sttCostOpenrouter':
+    'Na tomto zařízení se nahrávka převede na soubor WAV; OpenRouter ji předá poskytovateli zvoleného modelu, který je požádán, aby zapsal jen to, co zaznělo. Účtuje se jako zvukový vstup tohoto modelu, za ceny, které pro něj OpenRouter uvádí.',
   'voice.dictation': 'Diktování: mikrofon v poli zprávy',
   'voice.engine': 'Rozpoznává',
   'voice.engineProvider': '{provider}, s vaším klíčem',
@@ -233,6 +236,10 @@ const cs: Catalog = {
     'Tento prohlížeč neumí předčítat. Zvolte hlas poskytovatele nebo jiný prohlížeč.',
   'voice.failed': 'Převod řeči na text nefungoval: {reason}',
   'voice.readFailed': 'Předčítání nefungovalo: {reason}',
+  'voice.notTranscript':
+    'Model neodpověděl přepisem toho, co zaznělo: zvolte jiný model řeči na text v Nastavení → Hlas.',
+  'voice.unreadable': 'Tento prohlížeč nahrávku nedokázal přečíst.',
+  'voice.tooLong': 'Nahrávka je delší než 5 minut.',
   'set.title': 'Nastavení',
   'set.back': 'Zpět do chatu',
   'set.closeConfirm': 'Zavřít bez uložení? To, co jste zadali do formuláře, se ztratí.',
