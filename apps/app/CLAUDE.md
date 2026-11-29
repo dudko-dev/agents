@@ -16,14 +16,20 @@ its own.
   not add one. A provider that refuses browser calls is not offered, and never routed around
   (Cloudflare Workers AI / AI Gateway was removed on 2026-11-28: neither endpoint answers a
   browser's preflight; `REMOVED_PROVIDERS`, below).
-- **Keys at rest are the core's vault only**: `VaultCredentialStore` (AES-GCM, non-extractable
+- **Keys at rest are the core's vault only**: `IndexedDBVault` (AES-GCM, non-extractable
   key, IndexedDB). Never in `localStorage`, `sessionStorage`, a cache, a URL or a log.
   `e2e/app.spec.ts` ("the key at rest") scans every store; `tests/listing.test.ts` and
   `tests/registry.test.ts` pin that keys travel in headers only.
 - **One storage namespace.** Every database, store, cache and `localStorage` key is named in
   `src/storage.ts` (`STORAGE`, `storageKey`); `tests/storage.test.ts` scans `src/` and fails on a
-  store opened with another name. Cross-tab sync is the libraries' job: `onOtherTabChange` is the
-  seam, inert until they provide it - do not build a mechanism here.
+  store opened with another name. Every channel too: the core's notices are heard and posted,
+  and the browser's `storage` events heard, in `src/storage.ts` only (`tests/tabs.test.ts`).
+- **Several tabs: the libraries do it, the app composes it.** An installed window and a browser
+  tab share the storage. The core's change notices (`onStorageChange` / `postStorageChange`, one
+  channel per database), its session lock and run relay, and the React package's `useAgent` /
+  `useChatHistory` / `useVirtualFiles` do the work; the app wires them through ONE seam,
+  `onOtherTabChange(scope, listener)` (`storage.ts`, "Several tabs" below). Do not build a
+  channel, a lock or a poll of the app's own: what the libraries cannot do is a change to them.
 - **The app composes, the libraries do.** Agent logic stays in the core, UI in the React package
   (`AgentChat` configured by props, labels, slots). What the app cannot do through their public
   API is a proposal for them, not a patch in `node_modules` or a copy here.
@@ -78,7 +84,11 @@ its own.
   package's chat) loaded after onboarding and precached.
 - `src/storage.ts` — the namespace (see above), incl. the `files` database (the workspace; its
   own, so clearing files never touches keys), the not-yet-opened `knowledge` database, and
-  `DATABASES` ("delete everything").
+  `DATABASES` ("delete everything"); `SHARED_KEYS` (the localStorage keys another tab's write is
+  followed on), `HOST_NOTICES` (the app's own `host` notices: `models`, `device`),
+  `onOtherTabChange` (what each `SharedScope` hears; the listener is told THAT, nothing else; a
+  burst is one call, `SETTLE_MS`) and `tellOtherTabs` (`credentials`, `models`, `wiped`,
+  `restored`) - see "Several tabs".
 - `src/files/` — `workspace` (`Workspace`: the core's `VirtualFileSystem` on `STORAGE.files`, plus
   `onWriteFailure` - a write that failed is said in the chat -, `place`: a NEW file of the
   person's never replaces another - a free name beside it, or the very file when the bytes are
@@ -166,14 +176,20 @@ its own.
   from) is switched in Settings → Providers, no longer in the menu.
 - `src/state/` — `vault` (the core's `IndexedDBVault`: connected providers by their refs, nothing
   decrypted; a credential is decrypted at use and never held in React state - an e2e test walks
-  the fiber tree for the key), `credentials` (refs `app:<provider>`, fields as JSON), `settings`
+  the fiber tree for the key; a key stored or removed posts the core's `credentials` notice),
+  `credentials` (refs `app:<provider>`, fields as JSON), `other-tabs` (another tab's "Delete
+  everything" or restore: `freeze` - no write of the app's own, the run stopped - the reason in
+  this tab's `sessionStorage`, a reload; `takeReplacedNote` for the new page), `settings`
   (versioned `v`, `migrateSettings` - version 4: `chatModel` `{ provider, id }` (v3's chat
   provider's one id), `roleModels` (absent: the v3 choices, read from the chat provider's
   `models-db` record), `autoAcross`; a backup's settings go through it too; `roles` per capability - `chat` now, `image` / `speech` /
-  `transcription` / `embeddings` / `decision` / `search` for later phases), `models-db`,
-  `use-connections` (ids + a version per provider; `navigator.storage.persist()` after the first
-  key), `wipe` ("Delete everything on this device"; its confirmation is a dialog that offers
-  "Back up first").
+  `transcription` / `embeddings` / `decision` / `search` for later phases; `updateSettings` - a
+  patch over the settings AS STORED -, `followSettings`, `approvalModeToSave`), `models-db`
+  (writes resolve when committed and post `models`; `onversionchange` closes and starts the page
+  again), `use-connections` (ids + a version per provider; `navigator.storage.persist()` after
+  the first key; the listing is stored BEFORE the key, so another tab finds it), `wipe` ("Delete
+  everything on this device"; its confirmation is a dialog that offers "Back up first"; frozen
+  from its first step, the other tabs told last).
 - `src/agent/` — `consent` (the tools that run without a card: see Principles), `instructions` (the system instruction: run-stable, answers in the user's
   language, when to compute with `run_js` / `run_sql`; `describeContext` carries the date;
   `systemInstruction(pictures, imageModel)` adds ONE fixed sentence per `settings.pictures` -
@@ -218,7 +234,7 @@ its own.
   a nested archive or a binary file is left out and counted; two skills of one archive under one
   name are refused), `store` (`SkillsStore`: the core's `VirtualFileSystem` on `STORAGE.skills`,
   `/<name>/SKILL.md` + files; a built-in's name is refused, a taken name needs `replace`; other
-  tabs' changes through the core's `onStorageChange`), `activeSkills` (what the agent gets: both
+  tabs' changes through `onOtherTabChange('skills')`), `activeSkills` (what the agent gets: both
   kinds minus `settings.skillsOff`). NOTHING of a skill is executed by the app: say so wherever
   a skill is shown. Guards: `tests/skills.test.ts`, each with a mutation check. The core's
   `learning` (the agent's own lessons) is not switched on.
@@ -254,7 +270,8 @@ its own.
   state or a log; `last-backup` in `localStorage`, a time only). OAuth sign-ins are NOT backed up
   (a refresh token of a third party in a travelling file; signing in again is one click). UI:
   `ui/settings/BackupSection.tsx` (lazy, precached; the passphrase fields are uncontrolled and
-  read at submit; the opened backup is a ref, not state; after a restore the app reloads) and
+  read at submit; the opened backup is a ref, not state; after a restore the app reloads, and
+  the other tabs start again on the `restored` notice) and
   `ui/Dialog.tsx` (`<dialog>`; also "Delete everything", which offers "Back up first"). Guards:
   `tests/backup.test.ts`, `tests/backup-keys.test.ts`, `tests/backup-sources.test.ts` (each with a
   mutation check) and `e2e/backup.spec.ts` (two copies: back up, delete everything, restore; the
@@ -269,8 +286,11 @@ its own.
   redirects refused; `connectProblem`: a failure as a catalog sentence, never "Failed to
   fetch"), `manager` (the ONE module that imports the core's `./mcp`: a singleton owning the
   list, one connection per server, header values written to and read from the vault only, OAuth
-  through the core's `BrowserOAuthProvider` on `VaultOAuthStorage`), `use-mcp` (loads the
-  manager's chunk only when there is a server or the MCP settings are open). MCP skills,
+  through the core's `BrowserOAuthProvider` on `VaultOAuthStorage`; `sync`: the list as stored,
+  read again on another tab's change and before every change of this tab's - a server that left
+  it is closed here, its secrets left alone; an `oauth` notice connects a server that waits for
+  a sign-in), `use-mcp` (loads the manager's chunk only when there is a server - one added in
+  another tab counts, `useHasServers` - or the MCP settings are open). MCP skills,
   elicitation and MCP Apps are OFF (nothing declared to a server): each needs its strings in
   every locale, Apps a sandbox origin. Guards: `tests/mcp.test.ts` (incl. the source scans: who
   may call `fetch`, who imports the connector, where a header's value goes) + mutation checks;
@@ -396,6 +416,48 @@ pnpm nx typecheck app && pnpm nx format:check app
   `e2e/jitter.spec.ts` (the document did not scroll in any frame and cannot be scrolled). What
   no test here sees: iOS itself (WebKit is not in the sandbox, `display-mode: standalone` cannot
   be emulated) - a change is checked on a device.
+- **Several tabs.** What crosses, and what each tab does (`storage.ts`, `SharedScope`):
+  - Chats and the agent's memory: the React package (`useChatHistory` on `STORAGE.chats`,
+    `useAgent` on the memory's `STORAGE.core`: the core's session lock - a second run of a chat
+    waits, `awr.sessionBusy*` - and its relay - a run of another tab followed live, written to
+    and stopped from here (`sendRemote` / `stopRemote`, the composer picks them), its consent and
+    questions answered ONLY where it runs). `showOtherTabs` stays on; its labels (`awr.remote*`,
+    `awr.sessionBusy*`, `awr.fromAnotherTab`) are in every catalog.
+  - A key (`credentials`): the connected providers listed again by their refs, nothing
+    decrypted; a provider that came or went changes the picks, and the agent is built again
+    from them. The app posts the core's own `credentials` notice after its vault write (it uses
+    `IndexedDBVault`, not `VaultCredentialStore`: that class sits in the core's main chunk and
+    importing it put ~700 KB into the first script).
+  - The model records (`models`, the app's `host` notice): every record this tab read is read
+    again from IndexedDB (`modelsStore.reread`) - never a refresh, a decryption or a provider
+    request for a notice. Writes go over the record AS STORED.
+  - Settings and the MCP list (`settings`, `mcp`: the browser's `storage` event): read again
+    through their checks (`parseSettings` / `parseRecords`), never the event's text; written as
+    a patch over what is stored now (`updateSettings`, `McpManager.sync`), so a tab that missed
+    an event still writes nothing older; the chat's consent mode is stored only when the AGENT's
+    mode changed (`approvalModeToSave`), so another tab's choice is taken, not undone; the
+    language is followed by `I18nProvider`'s `followLanguage` without being written again.
+  - Files and skills (`files`, `skills`): the React package's panel follows by itself; the app's
+    count and HTML preview (`WorkspacePanel`) and `SkillsStore` read again.
+  - "Delete everything" / a restore (`wiped` / `restored`, the `device` notice, posted last -
+    after the Web Storage was cleared and every deletion asked for, or after the restore's
+    writes): the other tabs `startAgain` (`state/other-tabs.ts`): frozen (`writeSettings`,
+    `writeRecords`, `putModels` / `deleteModels` refuse; the run stopped), the reason kept,
+    reloaded, said on the new page (`tabs.wiped` / `tabs.restored`, `data-testid="replaced-note"`).
+    A tab that hears no notice learns of a deletion from its own models connection
+    (`onversionchange`) - and its reload is also what lets the deletion go on (no library closes
+    its connection on `versionchange`).
+  - A notice is somebody else's message (any page of the origin can post one): the listener gets
+    no argument and only reads its own store again; nothing of a notice is used (not even a
+    provider's name). No key, header value, message or file content crosses: the core's notices
+    carry a kind, an op and at most a name, and the app's `host` notices no name at all.
+  Guards: `tests/tabs.test.ts` (each with a mutation check) and `e2e/tabs.spec.ts` (two and three
+  pages of ONE context: chats, a run followed / written to / stopped / waited for / left, consent,
+  keys - B decrypts nothing and asks no provider, the wire read for both keys -, settings - a tab
+  that misses the `storage` event -, files, skills, MCP - the header nowhere but the vault -,
+  "Delete everything" and a restore that nothing undoes, the notes at 1280 / 390 / 320 px;
+  `TABS_RENDERS=<dir>` writes their renders). Not here: a chat RENAME (neither the app nor the
+  React package has one - a chat's title is its first message).
 - **A picture opens in the app.** The React package's image viewer (`imageViewer`, on by
   default): never a new window - in the installed app that is the browser. Its labels are
   `awr.image*` in every catalog; `e2e/viewer.spec.ts` (also under the site's CSP).

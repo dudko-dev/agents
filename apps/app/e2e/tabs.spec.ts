@@ -1,0 +1,788 @@
+import type { BrowserContext, Page } from '@playwright/test'
+import { findAtRest, findInReact } from './at-rest.ts'
+import {
+  DEEPSEEK_API,
+  connectGoogle,
+  fixture,
+  mockChatApi,
+  mockGemini,
+  plan,
+  sidewaysScroll,
+  type GeminiCall,
+  type GeminiReply,
+} from './providers.ts'
+import { startLocalMcpServer, type LocalMcpServer } from './servers.ts'
+import {
+  countDecrypts,
+  countWrites,
+  cspOf,
+  deaf,
+  decryptsOf,
+  hold,
+  holdStreams,
+  missStorageEvents,
+  openTab,
+  releaseStream,
+  tapChannels,
+  wireOf,
+  writesOf,
+} from './tabs.ts'
+import { expect, test } from './test.ts'
+
+/**
+ * Several tabs of the app - an installed window and a browser tab of the site are the common
+ * pair: two pages of ONE browser context (one origin: one IndexedDB, one localStorage) with the
+ * real BroadcastChannel and the real Web Locks. Tab A is the test's `page`; B (and C) are opened
+ * beside it. Nothing is reloaded unless a step says so. Only the providers' HTTP answers are
+ * scripted (`e2e/providers.ts`), per page.
+ */
+
+const KEY = 'AIza-test-key'
+const DEEPSEEK_KEY = 'sk-deepseek-tabs-key-0001'
+const HEADER = 'hdr-tabs-secret-0001'
+
+const servers: LocalMcpServer[] = []
+const tabs: Page[] = []
+test.afterEach(async () => {
+  for (const s of servers.splice(0)) await s.close().catch(() => {})
+  for (const tab of tabs.splice(0)) {
+    expect(await cspOf(tab).catch(() => []), 'CSP violations of another tab').toEqual([])
+  }
+})
+
+const tab = async (context: BrowserContext) => {
+  const t = await openTab(context)
+  tabs.push(t)
+  return t
+}
+
+const box = (page: Page) => page.getByRole('textbox', { name: 'Message' })
+const send = async (page: Page, text: string) => {
+  await box(page).fill(text)
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+}
+const answers = (page: Page) => page.locator('.awr-msg--assistant .awr-msg__bubble')
+const users = (page: Page) => page.locator('.awr-msg--user .awr-msg__bubble')
+const history = (page: Page) => page.locator('.awr-history__title')
+const note = (page: Page) => page.locator('.awr-tabnote')
+const stopButton = (page: Page) => page.locator('.awr-sendbtn--stop')
+const openSettings = async (page: Page, name: string) => {
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('tab', { name }).click()
+}
+const backToChat = (page: Page) => page.getByRole('button', { name: 'Back to the chat' }).click()
+
+/** The last of `goals` the call was given (each later goal of a chat comes after the earlier ones). */
+const latest = (c: GeminiCall, goals: string[]) =>
+  goals.filter((g) => c.user.includes(g)).at(-1) ?? '?'
+
+/** Plan one step, do it, answer with the goal it was asked: "Answer: <goal>". */
+const plainly =
+  (goals: string[]) =>
+  (c: GeminiCall): GeminiReply =>
+    c.stage === 'planner'
+      ? plan('Answer it')
+      : c.stage === 'executor'
+        ? { text: 'ok' }
+        : c.stage === 'replanner'
+          ? { text: JSON.stringify({ decision: 'continue', reason: 'ok' }) }
+          : { text: `Answer: ${latest(c, goals)}` }
+
+/** Tab A: a key connected, the chat open. */
+const startA = async (page: Page) => {
+  await page.goto('./')
+  await connectGoogle(page)
+  await page.getByRole('button', { name: 'Start chatting' }).click()
+  await expect(box(page)).toBeVisible()
+}
+
+/** Another tab on the same device: the key is there already, the latest chat opens. */
+const openB = async (b: Page) => {
+  await b.goto('./')
+  await expect(box(b)).toBeVisible()
+}
+
+// ── 1. chats ─────────────────────────────────────────────────────────────────────────────────
+
+test('chats: one started or deleted in a tab is in the other tab’s list without a reload, and two tabs keep each other’s messages', async ({
+  page: a,
+  context,
+}) => {
+  const goals = ['first chat', 'second chat', 'from B', 'from A again']
+  await mockGemini(a, plainly(goals))
+  await startA(a)
+  await send(a, 'first chat')
+  await expect(answers(a).last()).toHaveText('Answer: first chat')
+
+  const b = await tab(context)
+  await mockGemini(b, plainly(goals))
+  await openB(b)
+  await expect(users(b)).toHaveText(['first chat'])
+  await expect(history(b)).toHaveText(['first chat'])
+
+  // A new chat in A: B's list has it, B stays where it is.
+  await a.getByRole('button', { name: 'New chat' }).click()
+  await send(a, 'second chat')
+  await expect(answers(a).last()).toHaveText('Answer: second chat')
+  await expect(history(b)).toHaveText(['second chat', 'first chat'])
+  await expect(users(b)).toHaveText(['first chat'])
+
+  // B goes on with the first chat; A opens it and goes on too. Each tab's turn is kept: B (idle,
+  // on that chat) reads what A saved, and the record holds all three turns in order.
+  await send(b, 'from B')
+  await expect(answers(b).last()).toHaveText('Answer: from B')
+  await a.locator('.awr-history__open', { hasText: 'first chat' }).click()
+  await expect(users(a)).toHaveText(['first chat', 'from B'])
+  await send(a, 'from A again')
+  await expect(answers(a).last()).toHaveText('Answer: from A again')
+  const turns = ['first chat', 'from B', 'from A again']
+  await expect(users(b)).toHaveText(turns)
+  await expect(answers(b)).toHaveText(turns.map((t) => `Answer: ${t}`))
+  for (const t of [a, b]) {
+    await t.reload()
+    await expect(users(t)).toHaveText(turns)
+  }
+
+  // Deleted in A: gone from B's list.
+  await a.getByRole('button', { name: 'Delete the chat: second chat' }).click()
+  await expect(history(a)).toHaveText(['first chat'])
+  await expect(history(b)).toHaveText(['first chat'])
+})
+
+// ── 2. a run in another tab ──────────────────────────────────────────────────────────────────
+
+test('a run in another tab: B follows it live (the note, the answer as it is written), writes to it and stops it', async ({
+  page: a,
+  context,
+}) => {
+  const step = hold()
+  const script = (c: GeminiCall): GeminiReply => {
+    if (!c.user.includes('slow job')) return plainly(['hello'])(c)
+    if (c.stage === 'planner') return plan('Do the slow job')
+    if (c.stage === 'executor') return { text: 'Step done.', waitFor: step.opened }
+    if (c.stage === 'replanner')
+      return { text: JSON.stringify({ decision: 'continue', reason: 'ok' }) }
+    return { text: 'Metric it is,⏸ and here is the rest.' }
+  }
+  await holdStreams(a)
+  const { calls } = await mockGemini(a, script)
+  await startA(a)
+  await send(a, 'hello')
+  await expect(answers(a).last()).toHaveText('Answer: hello')
+
+  const b = await tab(context)
+  await mockGemini(b, script)
+  await openB(b)
+  await expect(answers(b).last()).toHaveText('Answer: hello')
+
+  await send(a, 'slow job')
+  await expect(note(b)).toHaveText(
+    'The assistant is working on this chat in another tab: follow it here, write to it or stop it.',
+  )
+  await expect(users(b).last()).toHaveText('slow job')
+  await expect(stopButton(b)).toBeVisible()
+
+  // Written in B, it goes to A's run: queued there, marked.
+  await box(b).fill('use metric units')
+  await b.getByRole('button', { name: 'Send to the assistant' }).click()
+  await expect(box(b)).toHaveValue('')
+  const queued = a.locator('.awr-queued__item')
+  await expect(queued).toContainText('use metric units')
+  await expect(queued).toContainText('from another tab')
+
+  // The step ends; the message reaches A's model before the answer, and the answer streams - B
+  // shows it while it is written.
+  step.open()
+  await expect
+    .poll(() => calls.some((c) => c.stage === 'synthesizer' && c.user.includes('use metric units')))
+    .toBe(true)
+  await expect(answers(b).last()).toContainText('Metric it is,')
+  await expect(answers(b).last()).not.toContainText('the rest')
+  await expect(note(b)).toBeVisible()
+
+  // Stop in B stops A's run.
+  await stopButton(b).click()
+  await expect(stopButton(a)).toHaveCount(0)
+  await expect(stopButton(b)).toHaveCount(0)
+  await expect(note(b)).toHaveCount(0)
+  await releaseStream(a)
+  await expect(answers(a).last()).not.toContainText('the rest')
+  await expect(answers(b).last()).not.toContainText('the rest')
+})
+
+test('a run in another tab that waits for consent: answered only where it runs - B says so, without buttons', async ({
+  page: a,
+  context,
+}) => {
+  const script = (c: GeminiCall): GeminiReply => {
+    if (!c.user.includes('compute it')) return plainly(['hello'])(c)
+    if (c.stage === 'planner') return plan('Compute')
+    if (c.stage === 'executor')
+      return c.functionResponses.length === 0
+        ? { call: { name: 'run_js', args: { code: '6 * 7' } } }
+        : { text: 'Computed.' }
+    if (c.stage === 'replanner')
+      return { text: JSON.stringify({ decision: 'continue', reason: 'ok' }) }
+    return { text: 'It is 42.' }
+  }
+  await mockGemini(a, script)
+  await startA(a)
+  await send(a, 'hello')
+  await expect(answers(a).last()).toHaveText('Answer: hello')
+  const b = await tab(context)
+  await mockGemini(b, script)
+  await openB(b)
+
+  await send(a, 'compute it')
+  const card = a.locator('.awr-approval').first()
+  await expect(card).toContainText('run_js')
+  await expect(note(b)).toContainText('It waits for your answer in the other tab.')
+  await expect(b.locator('.awr-approval')).toHaveCount(0)
+  await expect(b.getByRole('button', { name: 'Allow once' })).toHaveCount(0)
+  await expect(b.getByRole('button', { name: 'Deny' })).toHaveCount(0)
+
+  await card.getByRole('button', { name: 'Allow once' }).click()
+  await expect(answers(a).last()).toHaveText('It is 42.')
+  await expect(answers(b).last()).toHaveText('It is 42.')
+  await expect(note(b)).toHaveCount(0)
+})
+
+test('a second run of the same chat waits for the first (the note), then reads its turn', async ({
+  page: a,
+  context,
+}) => {
+  const release = hold()
+  const script = (c: GeminiCall): GeminiReply => {
+    if (c.user.includes('second question'))
+      return c.stage === 'planner' ? plan('Answer') : { text: 'Second answer.' }
+    if (!c.user.includes('slow job')) return plainly(['hello'])(c)
+    if (c.stage === 'planner') return plan('Do the slow job')
+    if (c.stage === 'executor') return { text: 'Step done.', waitFor: release.opened }
+    if (c.stage === 'replanner')
+      return { text: JSON.stringify({ decision: 'continue', reason: 'ok' }) }
+    return { text: 'Slow job done.' }
+  }
+  await mockGemini(a, script)
+  await startA(a)
+  await send(a, 'hello')
+  await expect(answers(a).last()).toHaveText('Answer: hello')
+
+  // C hears no other tab, so it does not know A is running: it starts a run of its own - what B
+  // does when it sends in the moment before it learns of A's run. Only the session's lock is
+  // between the two.
+  const c = await tab(context)
+  await deaf(c)
+  const callsC = await mockGemini(c, script)
+  await openB(c)
+  await expect(answers(c).last()).toHaveText('Answer: hello')
+
+  await send(a, 'slow job')
+  await expect(stopButton(a)).toBeVisible()
+  await send(c, 'second question')
+  await expect(note(c)).toHaveText('Waiting for the other tab to finish this chat…')
+  await expect(c.locator('.awr-queued__item').first()).toContainText('second question')
+  expect(callsC.calls.filter((x) => x.user.includes('second question'))).toHaveLength(0)
+
+  release.open()
+  await expect(answers(a).last()).toHaveText('Slow job done.')
+  await expect(answers(c).last()).toHaveText('Second answer.')
+  await expect(note(c)).toHaveCount(0)
+  // C read the chat's memory only once A was done: A's turn is in C's planner prompt.
+  const planner = callsC.calls.find((x) => x.stage === 'planner' && x.user.includes('second'))
+  expect(planner?.user).toContain('slow job')
+  expect(planner?.user).toContain('Slow job done.')
+  await expect(users(c)).toHaveText(['hello', 'slow job', 'second question'])
+})
+
+test('the tab that runs the chat closes mid-run: the other tab notices and says so', async ({
+  page: a,
+  context,
+}) => {
+  const never = hold()
+  const script = (c: GeminiCall): GeminiReply => {
+    if (!c.user.includes('slow job')) return plainly(['hello'])(c)
+    if (c.stage === 'planner') return plan('Do the slow job')
+    return { text: 'Step done.', waitFor: never.opened }
+  }
+  await mockGemini(a, script)
+  await startA(a)
+  await send(a, 'hello')
+  await expect(answers(a).last()).toHaveText('Answer: hello')
+  const b = await tab(context)
+  await mockGemini(b, script)
+  await openB(b)
+
+  await send(a, 'slow job')
+  await expect(note(b)).toContainText('working on this chat in another tab')
+  await a.close()
+  await expect(note(b)).toHaveText(
+    'The tab where the assistant was working on this chat closed before it finished.',
+  )
+  await expect(stopButton(b)).toHaveCount(0)
+  await expect(b.getByRole('button', { name: 'Send', exact: true })).toBeVisible()
+  never.open()
+})
+
+// ── 3. keys and providers ────────────────────────────────────────────────────────────────────
+
+test('a key connected or removed in one tab: the other tab’s providers, roles and menu follow - nothing decrypted, no key on the wire', async ({
+  page: a,
+  context,
+}) => {
+  await tapChannels(a)
+  const goals = ['hello']
+  const geminiA = await mockGemini(a, plainly(goals))
+  await mockChatApi(a, DEEPSEEK_API, fixture('deepseek-models.json'))
+  await startA(a)
+
+  const b = await tab(context)
+  await tapChannels(b)
+  await countDecrypts(b)
+  const geminiB = await mockGemini(b, plainly(goals))
+  const deepseekB = await mockChatApi(b, DEEPSEEK_API, fixture('deepseek-models.json'))
+  await openB(b)
+  await openSettings(b, 'Providers')
+  const row = b.locator('[data-provider="deepseek"]')
+  await expect(row.getByRole('button', { name: 'Connect' })).toBeVisible()
+  const decrypts = await decryptsOf(b)
+  const listings = geminiB.listing.requests
+
+  // DeepSeek connected in A.
+  await a.getByRole('button', { name: 'Settings' }).click()
+  await a.locator('[data-provider="deepseek"]').getByRole('button', { name: 'Connect' }).click()
+  await a.getByLabel('API key').fill(DEEPSEEK_KEY)
+  await a.getByRole('button', { name: 'Connect' }).click()
+  await expect(a.getByRole('heading', { name: 'Models' })).toBeVisible()
+
+  // B, not reloaded: connected there too. To know it, B read the vault's list of refs and A's
+  // listing - it decrypted nothing and asked no provider anything.
+  await expect(row.locator('.badge')).toHaveText('Connected')
+  await expect(row.getByRole('button', { name: 'Remove the key' })).toBeVisible()
+  expect(await decryptsOf(b)).toBe(decrypts)
+  expect(deepseekB.requests).toEqual([])
+  expect(geminiB.listing.requests).toBe(listings)
+  // The roles across both providers, and the menu's sections.
+  await b.getByRole('tab', { name: 'Models' }).click()
+  const roles = b.locator('[data-roles]')
+  await expect(roles.getByRole('switch', { name: 'Auto across providers' })).toBeChecked()
+  await expect(roles.locator('[data-tier="cheap"] .tier__provider')).toHaveText('DeepSeek')
+  await backToChat(b)
+  const chip = b.locator('.awr-popwrap--model .awr-tchip--btn')
+  await expect(chip).toHaveText('Auto across providers')
+  await chip.click()
+  await expect(b.getByRole('menu').getByRole('group', { name: 'DeepSeek' })).toBeVisible()
+  await b.keyboard.press('Escape')
+
+  // Removed in A: gone from B's menu and providers.
+  await a.getByRole('button', { name: 'Start chatting' }).click()
+  await a.getByRole('button', { name: 'Settings' }).click()
+  a.once('dialog', (d) => void d.accept())
+  await a
+    .locator('[data-provider="deepseek"]')
+    .getByRole('button', { name: 'Remove the key' })
+    .click()
+  await expect(
+    a.locator('[data-provider="deepseek"]').getByRole('button', { name: 'Connect' }),
+  ).toBeVisible()
+  await expect(chip).toHaveText('Google AI · Auto')
+  await chip.click()
+  await expect(b.getByRole('menu').getByRole('group', { name: 'DeepSeek' })).toHaveCount(0)
+  await b.keyboard.press('Escape')
+
+  // What crossed between the tabs: no key of either provider, and a key's notice names nothing.
+  const wire = [...(await wireOf(a)), ...(await wireOf(b))]
+  expect(wire.length).toBeGreaterThan(0)
+  for (const m of wire) {
+    expect(m.data).not.toContain(DEEPSEEK_KEY)
+    expect(m.data).not.toContain(KEY)
+  }
+  const notices = wire.map((m) => JSON.parse(m.data) as Record<string, unknown>)
+  const keys = notices.filter((n) => n.kind === 'credentials')
+  // Google connected at the start, DeepSeek connected, DeepSeek removed.
+  expect(keys.map((n) => n.op)).toEqual(['put', 'put', 'delete'])
+  for (const n of keys) expect(Object.keys(n).sort()).toEqual(['from', 'kind', 'op', 't', 'v'])
+  expect(geminiA.calls.every((c) => c.key === KEY)).toBe(true)
+})
+
+// ── 4. settings ──────────────────────────────────────────────────────────────────────────────
+
+test('settings changed in one tab apply in the other, are never written back older, and are checked as any read', async ({
+  page: a,
+  context,
+}) => {
+  const goals = ['hello', 'still fine?']
+  await mockGemini(a, plainly(goals))
+  await startA(a)
+  const b = await tab(context)
+  await countWrites(b, 'agent-app:settings')
+  await mockGemini(b, plainly(goals))
+  await openB(b)
+  // C misses the browser's storage events: it keeps the settings it read at load.
+  const c = await tab(context)
+  await missStorageEvents(c)
+  await mockGemini(c, plainly(goals))
+  await openB(c)
+
+  const mode = (page: Page) => page.locator('.awr-mode')
+  const pickMode = async (page: Page, name: RegExp) => {
+    await mode(page).click()
+    await page.getByRole('menuitemradio', { name }).click()
+  }
+  const stored = () =>
+    a.evaluate(() => JSON.parse(localStorage.getItem('agent-app:settings') ?? '{}'))
+
+  // The consent mode, picked in A: B takes it, and does not write its own back - B writes no
+  // settings at all for a change it only follows.
+  await pickMode(a, /^Read only/)
+  await expect(mode(b)).toHaveClass(/awr-mode--read-only/)
+  expect(await writesOf(b)).toBe(0)
+  await expect(mode(a)).toHaveClass(/awr-mode--read-only/)
+  expect((await stored()).approvalMode).toBe('read-only')
+
+  // A skill switched off and the language, in A's Settings.
+  await openSettings(a, 'Skills')
+  await a.locator('[data-skill="computing-with-sql"]').getByRole('switch').uncheck()
+  await a.getByRole('tab', { name: 'App and data' }).click()
+  await a.locator('#settings-language').selectOption('de')
+  await expect(b.getByRole('button', { name: 'Einstellungen' })).toBeVisible()
+  await a.locator('#settings-language').selectOption('auto')
+  await expect(b.getByRole('button', { name: 'Settings' })).toBeVisible()
+  await openSettings(b, 'Skills')
+  await expect(b.locator('[data-skill="computing-with-sql"]').getByRole('switch')).not.toBeChecked()
+  await backToChat(b)
+  expect(await writesOf(b)).toBe(0)
+
+  // C never heard of any of it - and its own change goes over what is stored, not over its copy.
+  await expect(mode(c)).toHaveClass(/awr-mode--ask-writes/)
+  await pickMode(c, /^Ask always/)
+  const after = await stored()
+  expect(after.approvalMode).toBe('ask-all')
+  expect(after.skillsOff).toEqual(['computing-with-sql'])
+  expect(after.language).toBe('auto')
+  await expect(mode(b)).toHaveClass(/awr-mode--ask-all/)
+
+  // Whatever another page of the origin writes there is read as any stored settings are: what
+  // no app has falls back to the defaults, and B goes on working.
+  await a.evaluate(() =>
+    localStorage.setItem(
+      'agent-app:settings',
+      JSON.stringify({ v: 4, approvalMode: 'yolo', language: 'xx', skillsOff: 'all', roles: 7 }),
+    ),
+  )
+  await expect(mode(b)).toHaveClass(/awr-mode--ask-writes/)
+  await expect(b.getByRole('button', { name: 'Settings' })).toBeVisible()
+  await send(b, 'still fine?')
+  await expect(answers(b).last()).toHaveText('Answer: still fine?')
+})
+
+// ── 5. files, skills, MCP servers ────────────────────────────────────────────────────────────
+
+test('the workspace, the skills and the MCP list follow in the other tab; a server removed there is closed here, its header only ever in the vault', async ({
+  page: a,
+  context,
+}) => {
+  const mcp = await startLocalMcpServer({ cors: '*', requireAuth: true })
+  servers.push(mcp)
+  mcp.validTokens.add(HEADER)
+  await tapChannels(a)
+  const toolsOf = (calls: GeminiCall[]) =>
+    calls.filter((c) => c.stage === 'executor').flatMap((c) => c.tools)
+  await mockGemini(a, plainly(['hello']))
+  await startA(a)
+  const b = await tab(context)
+  await tapChannels(b)
+  const gemB = await mockGemini(b, plainly(['use the tools', 'and now']))
+  await openB(b)
+
+  // Files: B's panel is open while A uploads and deletes.
+  await b.getByRole('button', { name: 'Show files' }).click()
+  await expect(b.getByText('No files yet.')).toBeVisible()
+  await a.getByRole('button', { name: 'Show files' }).click()
+  await a.getByTestId('workspace-upload').setInputFiles({
+    name: 'note.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('written in another tab'),
+  })
+  await expect(b.locator('.awr-filelist__path')).toHaveText(['/uploads/note.txt'])
+  await expect(b.getByRole('button', { name: 'Download all (.zip)' })).toBeVisible()
+  a.once('dialog', (d) => void d.accept())
+  await a.getByRole('button', { name: 'Delete all files' }).click()
+  await expect(b.getByText('No files yet.')).toBeVisible()
+  await expect(b.getByRole('button', { name: 'Download all (.zip)' })).toHaveCount(0)
+
+  // A server added in A (its header to the vault), while B stays in the chat: B loads the
+  // connector for it and connects, with the header it reads from the vault itself.
+  await openSettings(a, 'MCP servers')
+  await a.getByRole('button', { name: 'Add a server' }).click()
+  const form = a.getByTestId('mcp-form')
+  await form.getByLabel('Address').fill(mcp.url)
+  await form.getByLabel('Name (optional)').fill('vault')
+  await form.getByRole('radio', { name: 'Headers' }).check()
+  await form.getByLabel('Header name').fill('Authorization')
+  await form.getByLabel('Value').fill(`Bearer ${HEADER}`)
+  await form.getByRole('button', { name: 'Connect' }).click()
+  await expect(a.locator('[data-mcp="vault"]').getByRole('status')).toHaveText('Connected')
+  // One connection each: A's, and B's - B never left the chat.
+  await expect.poll(() => mcp.requests.filter((r) => r.method === 'initialize').length).toBe(2)
+  await openSettings(b, 'MCP servers')
+  await expect(b.locator('[data-mcp="vault"]').getByRole('status')).toHaveText('Connected')
+
+  // A skill added in A is in B's Settings.
+  await b.getByRole('tab', { name: 'Skills' }).click()
+  await a.getByRole('tab', { name: 'Skills' }).click()
+  await a.getByTestId('skill-file').setInputFiles({
+    name: 'house-style.md',
+    mimeType: 'text/markdown',
+    buffer: Buffer.from('# House style\n\nWrite short sentences.\n'),
+  })
+  await a.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(b.locator('[data-skill="house-style"]')).toBeVisible()
+  await backToChat(b)
+  await send(b, 'use the tools')
+  await expect(answers(b).last()).toHaveText('Answer: use the tools')
+  expect(toolsOf(gemB.calls)).toContain('vault__echo')
+
+  // Removed in A: closed in B, its tools gone from B's next run.
+  await a.getByRole('tab', { name: 'MCP servers' }).click()
+  a.once('dialog', (d) => void d.accept())
+  await a.locator('[data-mcp="vault"]').getByRole('button', { name: 'Remove' }).click()
+  await expect(a.locator('[data-mcp="vault"]')).toHaveCount(0)
+  await openSettings(b, 'MCP servers')
+  await expect(b.locator('[data-mcp="vault"]')).toHaveCount(0)
+  await expect(b.getByText('No servers yet.')).toBeVisible()
+  await backToChat(b)
+  const before = gemB.calls.length
+  await send(b, 'and now')
+  await expect(answers(b).last()).toHaveText('Answer: and now')
+  expect(toolsOf(gemB.calls.slice(before))).not.toContain('vault__echo')
+  expect(toolsOf(gemB.calls.slice(before))).toContain('run_js')
+
+  // The header: never on the wire, in either tab's storage or React state.
+  for (const m of [...(await wireOf(a)), ...(await wireOf(b))]) expect(m.data).not.toContain(HEADER)
+  expect((await findAtRest(b, HEADER)).where).toEqual([])
+  expect(await findInReact(b, HEADER)).toEqual([])
+  expect(await findInReact(a, HEADER)).toEqual([])
+})
+
+// ── 6. "Delete everything" and a restore ─────────────────────────────────────────────────────
+
+const deleteEverything = async (page: Page) => {
+  await openSettings(page, 'App and data')
+  await page.getByRole('button', { name: 'Delete everything on this device' }).click()
+  await page
+    .getByTestId('delete-dialog')
+    .getByRole('button', { name: 'Delete everything', exact: true })
+    .click()
+  await expect(page.getByRole('heading', { name: 'Your assistant, in this browser' })).toBeVisible()
+}
+
+/** What is left on the device of the app's data: rows of its databases and its Web Storage keys. */
+const leftOf = async (page: Page) =>
+  (await findAtRest(page, '\u0000none\u0000')).rows.filter(
+    (r) =>
+      /^agent-app[-\w]*\/(sessions|secrets|chats|models|files|runs)/.test(r) ||
+      /^web storage agent-app:(settings|mcp-servers)/.test(r),
+  )
+
+const WIPED =
+  'Everything on this device was deleted in another tab of the app, so this one started again.'
+
+test('"Delete everything" in one tab is not undone by another, even one in the middle of a run: it starts again and says so', async ({
+  page: a,
+  context,
+}) => {
+  const step = hold()
+  const script = (c: GeminiCall): GeminiReply => {
+    if (!c.user.includes('slow in B')) return plainly(['keep me?'])(c)
+    if (c.stage === 'planner') return plan('Do it slowly')
+    if (c.stage === 'executor') return { text: 'Step done.', waitFor: step.opened }
+    return { text: 'B is done.' }
+  }
+  await mockGemini(a, script)
+  await startA(a)
+  await send(a, 'keep me?')
+  await expect(answers(a).last()).toHaveText('Answer: keep me?')
+  const b = await tab(context)
+  // B hears of it by the notice alone: the database's own signal (a connection told of the
+  // deletion, the next test) is kept from the app here.
+  await b.addInitScript(() =>
+    Object.defineProperty(IDBDatabase.prototype, 'onversionchange', {
+      configurable: true,
+      get: () => null,
+      set: () => {},
+    }),
+  )
+  await mockGemini(b, script)
+  await openB(b)
+  // B holds the chat, its settings and a run that is going.
+  await b.locator('.awr-mode').click()
+  await b.getByRole('menuitemradio', { name: /^Auto Run every/ }).click()
+  await send(b, 'slow in B')
+  await expect(stopButton(b)).toBeVisible()
+
+  // What the scan below looks for is there now (it reads every row of the app's databases).
+  expect((await leftOf(a)).length).toBeGreaterThan(0)
+  await deleteEverything(a)
+  await expect(b.getByTestId('replaced-note')).toContainText(WIPED)
+  await expect(b.getByRole('heading', { name: 'Your assistant, in this browser' })).toBeVisible()
+  // B's run had been stopped: its step coming back now finds nobody to write.
+  step.open()
+  await a.reload()
+  await expect(a.getByRole('heading', { name: 'Your assistant, in this browser' })).toBeVisible()
+  // Nothing came back: no chat, no memory, no key, no setting, no model list.
+  expect(await leftOf(a)).toEqual([])
+  const all = (await findAtRest(a, 'keep me?')).where.concat(
+    (await findAtRest(a, 'slow in B')).where,
+  )
+  expect(all).toEqual([])
+  // The note is said once.
+  await b.reload()
+  await expect(b.getByRole('heading', { name: 'Your assistant, in this browser' })).toBeVisible()
+  await expect(b.getByTestId('replaced-note')).toHaveCount(0)
+})
+
+test('"Delete everything" reaches a tab that hears no notice too: the database\'s own signal starts it again', async ({
+  page: a,
+  context,
+}) => {
+  await mockGemini(a, plainly(['keep me?']))
+  await startA(a)
+  await send(a, 'keep me?')
+  await expect(answers(a).last()).toHaveText('Answer: keep me?')
+  const b = await tab(context)
+  await deaf(b)
+  await mockGemini(b, plainly(['keep me?']))
+  await openB(b)
+  await expect(answers(b).last()).toHaveText('Answer: keep me?')
+
+  await deleteEverything(a)
+  await expect(b.getByTestId('replaced-note')).toContainText(WIPED)
+  await a.reload()
+  await expect(a.getByRole('heading', { name: 'Your assistant, in this browser' })).toBeVisible()
+  expect(await leftOf(a)).toEqual([])
+})
+
+test('a restore in one tab is not undone by another: it starts again with what was restored, and says so', async ({
+  page: a,
+  context,
+}) => {
+  const goals = ['before the backup', 'after the restore']
+  await mockGemini(a, plainly(goals))
+  await startA(a)
+  await send(a, 'before the backup')
+  await expect(answers(a).last()).toHaveText('Answer: before the backup')
+  // The backup: the consent mode is the default then.
+  await openSettings(a, 'App and data')
+  await a.getByRole('button', { name: 'Back up', exact: true }).click()
+  const [download] = await Promise.all([
+    a.waitForEvent('download'),
+    a.getByTestId('backup-dialog').getByRole('button', { name: 'Download the backup' }).click(),
+  ])
+  const file = await download.path()
+  await a.getByTestId('backup-dialog').getByRole('button', { name: 'Close' }).last().click()
+
+  // Since then: Autopilot, in B - which holds it in memory.
+  const b = await tab(context)
+  await mockGemini(b, plainly(goals))
+  await openB(b)
+  await b.locator('.awr-mode').click()
+  await b.getByRole('menuitemradio', { name: /^Auto Run every/ }).click()
+  await expect(b.locator('.awr-mode')).toHaveClass(/awr-mode--autopilot/)
+
+  // Restored in A.
+  await a.getByRole('button', { name: 'Restore from a backup' }).click()
+  const dialog = a.getByTestId('restore-dialog')
+  await dialog.getByTestId('restore-file').setInputFiles(file!)
+  await dialog.getByRole('button', { name: 'Restore', exact: true }).click()
+  await expect(dialog.getByText('Restored. Restart the app to see everything.')).toBeVisible()
+
+  // B starts again with it, and says why.
+  await expect(b.getByTestId('replaced-note')).toContainText(
+    'A backup was restored in another tab of the app, so this one started again with it.',
+  )
+  await expect(b.locator('.awr-mode')).toHaveClass(/awr-mode--ask-writes/)
+  await expect(users(b)).toHaveText(['before the backup'])
+  await send(b, 'after the restore')
+  await expect(answers(b).last()).toHaveText('Answer: after the restore')
+  // Nothing of B's earlier copy came back.
+  expect(
+    await b.evaluate(() => JSON.parse(localStorage.getItem('agent-app:settings')!).approvalMode),
+  ).toBe('ask-writes')
+  await dialog.getByRole('button', { name: 'Restart the app' }).click()
+  await expect(a.locator('.awr-mode')).toHaveClass(/awr-mode--ask-writes/)
+  await expect(users(a)).toHaveText(['before the backup', 'after the restore'])
+})
+
+// ── phones, and what the notes look like ─────────────────────────────────────────────────────
+
+/** Where the renders go when asked for (`TABS_RENDERS=<dir>`): dark, at twice the pixels. */
+const RENDERS = process.env.TABS_RENDERS
+const SIZES = [
+  { name: 'desktop', width: 1280, height: 800, render: true },
+  { name: 'phone-390', width: 390, height: 844, render: true },
+  { name: 'phone-320', width: 320, height: 640, render: false },
+]
+
+for (const size of SIZES) {
+  test(`the other-tab notes at ${size.width} px: following, waiting, wiped - no sideways scroll`, async ({
+    browser,
+    baseURL,
+  }) => {
+    const context = await browser.newContext({
+      baseURL,
+      viewport: { width: size.width, height: size.height },
+      deviceScaleFactor: 2,
+      colorScheme: 'dark',
+      serviceWorkers: 'block',
+      locale: 'en-US',
+    })
+    const shot = async (page: Page, state: string) => {
+      expect(await sidewaysScroll(page), `${state} at ${size.width}`).toBe(0)
+      const box = await note(page).boundingBox()
+      if (box) expect(box.x + box.width).toBeLessThanOrEqual(size.width)
+      if (RENDERS && size.render)
+        await page.screenshot({ path: `${RENDERS}/${state}-${size.name}.png` })
+    }
+    try {
+      const release = hold()
+      const script = (c: GeminiCall): GeminiReply => {
+        if (c.user.includes('second question'))
+          return c.stage === 'planner' ? plan('Answer') : { text: 'Second answer.' }
+        if (!c.user.includes('Summarise the report')) return plainly(['hello'])(c)
+        if (c.stage === 'planner') return plan('Read the report', 'Summarise it')
+        if (c.stage === 'executor') return { text: 'Read it.', waitFor: release.opened }
+        return { text: 'The summary.' }
+      }
+      const a = await tab(context)
+      await mockGemini(a, script)
+      await startA(a)
+      await send(a, 'hello')
+      await expect(answers(a).last()).toHaveText('Answer: hello')
+      const b = await tab(context)
+      await mockGemini(b, script)
+      await openB(b)
+      const c = await tab(context)
+      await deaf(c)
+      await mockGemini(c, script)
+      await openB(c)
+
+      await send(a, 'Summarise the report')
+      await expect(note(b)).toContainText('working on this chat in another tab')
+      await expect(users(b).last()).toHaveText('Summarise the report')
+      await shot(b, 'following')
+
+      await send(c, 'second question')
+      await expect(note(c)).toHaveText('Waiting for the other tab to finish this chat…')
+      await shot(c, 'waiting')
+
+      release.open()
+      await expect(answers(c).last()).toHaveText('Second answer.')
+      await deleteEverything(a)
+      await expect(b.getByTestId('replaced-note')).toContainText(WIPED)
+      expect(await sidewaysScroll(b)).toBe(0)
+      if (RENDERS && size.render) await b.screenshot({ path: `${RENDERS}/wiped-${size.name}.png` })
+    } finally {
+      await context.close()
+    }
+  })
+}

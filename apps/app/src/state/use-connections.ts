@@ -29,7 +29,10 @@ export const useConnections = () => {
   const [versions, setVersions] = useState<Partial<Record<ProviderId, number>>>({})
   const [loaded, setLoaded] = useState(false)
   const [reads, setReads] = useState(0)
-  // Another tab connected or removed a provider: read the vault again (see storage.ts).
+  // Another tab stored or removed a key (the vault's notice says no more than that): the
+  // connected providers are listed again - by their refs, nothing decrypted. A provider that came
+  // or went changes the roles' picks, and the agent is built again from them (with the keys as
+  // they are now, decrypted for that build, as at a load); nothing else is rebuilt for a notice.
   useEffect(() => onOtherTabChange('credentials', () => setReads((n) => n + 1)), [])
   useEffect(() => {
     let active = true
@@ -54,8 +57,10 @@ export const useConnections = () => {
     const listing = await listModels(provider, credential)
     if (!pickTiers(provider, listing.models)) throw new ProviderError('no-models')
     const first = (await connectedProviders()).length === 0
-    await saveCredential(provider, credential)
+    // The listing first, then the key: another tab that hears of the key finds the listing
+    // there, and never asks the provider for it itself.
     await modelsStore.putListing(provider, listing)
+    await saveCredential(provider, credential)
     setConnected(await connectedProviders())
     bump(provider)
     if (first) requestPersistence()

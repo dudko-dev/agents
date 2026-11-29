@@ -10,10 +10,10 @@ import {
   finishMcpOAuth,
   type ConnectedMcp,
 } from '@dudko.dev/agent-web/mcp'
-import { STORAGE, mcpHeadersRef } from '../storage.ts'
+import { STORAGE, mcpHeadersRef, onOtherTabChange } from '../storage.ts'
 import { connectProblem, createServerFetch, newTrace, type FetchTrace } from './fetch.ts'
 import { clearPending, takeOAuthReturn, writePending, type OAuthReturn } from './oauth-return.ts'
-import { readRecords, writeRecords } from './records.ts'
+import { onRecordsChange, readRecords, writeRecords } from './records.ts'
 import {
   MCP_LIMITS,
   clientMetadataUrlFor,
@@ -131,10 +131,12 @@ export class McpManager {
 
   /**
    * Once per page: finish a sign-in that has just come back (`?code=…`, taken from the address
-   * before anything else ran: `records.ts`), then connect every server that is on.
+   * before anything else ran: `records.ts`), then connect every server that is on - and from
+   * then on follow what another tab changes (`followOtherTabs`).
    */
   start(): Promise<void> {
     return (this.started ??= (async () => {
+      this.followOtherTabs()
       const back = takeOAuthReturn()
       if (back) await this.finishSignIn(back)
       await Promise.all(
@@ -143,6 +145,60 @@ export class McpManager {
           .map((r) => this.connect(r.id)),
       )
     })())
+  }
+
+  /**
+   * Another tab of the app changed the list - a server added, removed, switched on or off - or
+   * signed in to a server: this tab follows. The list is read again from its storage and checked
+   * as any read (`readRecords`); a header's values are read from the vault only to connect, as
+   * always (nothing of them is in the list or the event). A server removed there is closed here:
+   * its secrets are already gone (that tab removed them), and nothing here writes them back.
+   */
+  private followOtherTabs(): void {
+    onRecordsChange(() => this.sync())
+    // Signed in there: a server here that waits for a sign-in (or failed) connects with it.
+    onOtherTabChange('oauth', () => {
+      for (const record of this.records) {
+        const status = this.views.get(record.id)?.status
+        if (
+          record.enabled &&
+          record.auth === 'oauth' &&
+          status !== 'connected' &&
+          status !== 'connecting'
+        )
+          void this.connect(record.id)
+      }
+    })
+  }
+
+  /**
+   * The list as stored now (another tab's change included), with this tab's connections made
+   * to match it: a server that left the list is closed and forgotten here, a new one connected
+   * when it is on, a switched one connected or closed. Every change of the list starts with it,
+   * so a tab never writes back an older list than the stored one.
+   */
+  private sync(): void {
+    const stored = readRecords()
+    if (JSON.stringify(stored) === JSON.stringify(this.records)) return
+    const before = new Map(this.records.map((r) => [r.id, r]))
+    const now = new Set(stored.map((r) => r.id))
+    this.records = stored
+    for (const id of before.keys()) {
+      if (now.has(id)) continue
+      void this.close(id)
+      this.live.delete(id)
+      this.views.delete(id)
+    }
+    for (const record of stored) {
+      const was = before.get(record.id)
+      if (was && JSON.stringify(was) === JSON.stringify(record)) continue
+      if (record.enabled) void this.connect(record.id)
+      else if (was) {
+        void this.close(record.id)
+        this.views.set(record.id, { status: 'off', tools: [] })
+      }
+    }
+    this.publish()
   }
 
   private provider(record: McpServerRecord): BrowserOAuthProvider {
@@ -347,6 +403,7 @@ export class McpManager {
 
   /** Add a server and connect it. The header values go to the vault here, and nowhere else. */
   async add(input: NewServerInput): Promise<{ id: string } | { problem: McpProblem }> {
+    this.sync()
     const made = newServer(input, this.records, crypto.randomUUID())
     if ('problem' in made) return made
     if (made.headers)
@@ -360,6 +417,7 @@ export class McpManager {
 
   /** On: connected, its tools the assistant's. Off: neither, with everything of it kept. */
   async setEnabled(id: string, enabled: boolean): Promise<void> {
+    this.sync()
     this.records = this.records.map((r) => (r.id === id ? { ...r, enabled } : r))
     writeRecords(this.records)
     if (enabled) return this.connect(id)
@@ -369,13 +427,14 @@ export class McpManager {
 
   /** Forget a server: its connection, its header values and its sign-in, all of it. */
   async remove(id: string): Promise<void> {
+    this.sync()
     const record = this.records.find((r) => r.id === id)
     if (!record) return
     await this.close(id)
     await this.forgetSecrets(record)
     this.live.delete(id)
     this.views.delete(id)
-    this.records = this.records.filter((r) => r.id !== id)
+    this.records = readRecords().filter((r) => r.id !== id)
     writeRecords(this.records)
     this.publish()
   }

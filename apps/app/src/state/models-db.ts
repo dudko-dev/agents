@@ -1,6 +1,7 @@
 import type { Tier } from '../models/families.ts'
 import { REMOVED_PROVIDERS, type Listing, type ProviderId } from '../providers/types.ts'
-import { STORAGE } from '../storage.ts'
+import { STORAGE, tellOtherTabs } from '../storage.ts'
+import { isFrozen, startAgain } from './other-tabs.ts'
 
 /** What is kept per provider: its listing (with the time it was read) and the user's own picks. */
 export interface ModelsRecord {
@@ -21,7 +22,20 @@ const open = (): Promise<IDBDatabase> => {
   opened ??= new Promise((resolve, reject) => {
     const req = indexedDB.open(DB, 1)
     req.onupgradeneeded = () => req.result.createObjectStore(STORE, { keyPath: 'provider' })
-    req.onsuccess = () => resolve(req.result)
+    req.onsuccess = () => {
+      const db = req.result
+      // Another tab deletes this database ("Delete everything": `newVersion` null) or a newer
+      // copy of the app upgrades it: this connection would hold that up, and what this page
+      // holds is older than the device now. Closed, and the page starts again - also where the
+      // other tab's notice cannot arrive (no BroadcastChannel). Not while this tab wipes itself.
+      db.onversionchange = (event) => {
+        if (isFrozen()) return
+        db.close()
+        opened = undefined
+        startAgain(event.newVersion === null ? 'wiped' : 'updated')
+      }
+      resolve(db)
+    }
     req.onerror = () => reject(req.error)
   })
   return opened
@@ -33,9 +47,18 @@ const tx = async <T>(
 ): Promise<T> => {
   const db = await open()
   return new Promise<T>((resolve, reject) => {
-    const req = run(db.transaction(STORE, mode).objectStore(STORE))
-    req.onsuccess = () => resolve(req.result)
+    const t = db.transaction(STORE, mode)
+    const req = run(t.objectStore(STORE))
+    let result: T
+    req.onsuccess = () => {
+      result = req.result
+      // A read has its answer; a write is done once its transaction COMMITTED (then another
+      // tab is told, and reads what was written).
+      if (mode === 'readonly') resolve(result)
+    }
     req.onerror = () => reject(req.error)
+    t.oncomplete = () => resolve(result)
+    t.onabort = () => reject(t.error ?? new Error('aborted'))
   })
 }
 
@@ -51,19 +74,27 @@ export const getModels = async (provider: ProviderId): Promise<ModelsRecord | un
   }
 }
 
+/**
+ * Store a provider's record, and tell the other tabs a record changed (which store - never which
+ * provider, never the record). Nothing is written by a tab that is going away (`isFrozen`).
+ */
 export const putModels = async (record: ModelsRecord): Promise<void> => {
+  if (isFrozen()) return
   memory.set(record.provider, record)
   try {
     await tx('readwrite', (s) => s.put(record))
+    tellOtherTabs('models')
   } catch {
     /* kept in memory */
   }
 }
 
 export const deleteModels = async (provider: ProviderId): Promise<void> => {
+  if (isFrozen()) return
   memory.delete(provider)
   try {
     await tx('readwrite', (s) => s.delete(provider))
+    tellOtherTabs('models', 'delete')
   } catch {
     /* nothing stored */
   }

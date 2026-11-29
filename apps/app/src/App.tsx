@@ -17,11 +17,14 @@ import { PROVIDERS } from './providers/registry.ts'
 import type { Credential, ProviderId } from './providers/types.ts'
 import { useInstall } from './pwa/use-install.ts'
 import { useUpdate } from './pwa/use-update.ts'
+import type { Replaced } from './state/other-tabs.ts'
 import {
+  followSettings,
   readSettings,
-  writeSettings,
+  updateSettings,
   type AppSettings,
   type PictureChoice,
+  type SettingsPatch,
 } from './state/settings.ts'
 import { useConnections } from './state/use-connections.ts'
 import { deleteEverything } from './state/wipe.ts'
@@ -97,24 +100,25 @@ const COMPOSER = '.awr-composer2__input'
 
 export const App = ({
   openMcp = false,
+  replaced,
 }: {
   /** A sign-in to an MCP server has just come back: open Settings on its servers. */
   openMcp?: boolean
+  /** This page was reloaded because another tab deleted everything or restored a backup. */
+  replaced?: Replaced
 }) => {
   const { t } = useI18n()
   const connections = useConnections()
   const install = useInstall()
   const online = useOnline()
   const [settings, setSettings] = useState<AppSettings>(readSettings)
-  const update = useCallback((patch: Partial<AppSettings>) => {
-    setSettings((s) => {
-      const next = { ...readSettings(), ...s, ...patch }
-      writeSettings(next)
-      return next
-    })
-  }, [])
+  // A change goes over the settings as stored now (another tab may have changed them since this
+  // one read them), and another tab's change is read back here: both tabs show the same.
+  const update = useCallback((patch: SettingsPatch) => setSettings(updateSettings(patch)), [])
+  useEffect(() => followSettings(setSettings), [])
+  const [note, setNote] = useState(replaced)
   const setChatProvider = useCallback(
-    (id: ProviderId) => update({ roles: { ...readSettings().roles, chat: id } }),
+    (id: ProviderId) => update((stored) => ({ roles: { ...stored.roles, chat: id } })),
     [update],
   )
   const setApprovalMode = useCallback(
@@ -177,10 +181,11 @@ export const App = ({
   // A role's model (Settings → Models): written with the other choices - the first change since
   // version 4 writes down the earlier ones too.
   const setRoleModel = useCallback(
-    (tier: Tier, choice: RoleModel | undefined) => {
-      const { [tier]: _drop, ...rest } = choices
-      update({ roleModels: choice ? { ...rest, [tier]: choice } : rest })
-    },
+    (tier: Tier, choice: RoleModel | undefined) =>
+      update((stored) => {
+        const { [tier]: _drop, ...rest } = stored.roleModels ?? choices
+        return { roleModels: choice ? { ...rest, [tier]: choice } : rest }
+      }),
     [choices, update],
   )
   // Who makes images (Settings: Images), and with which model of its listing.
@@ -208,9 +213,9 @@ export const App = ({
   )
   const setImageProvider = useCallback(
     (id: ProviderId | undefined) =>
-      update(
+      update((stored) =>
         id
-          ? { imageGeneration: true, roles: { ...readSettings().roles, image: id } }
+          ? { imageGeneration: true, roles: { ...stored.roles, image: id } }
           : { imageGeneration: false },
       ),
     [update],
@@ -277,6 +282,14 @@ export const App = ({
 
   const banner = (
     <>
+      {note && (
+        <p className="offline update" role="status" data-testid="replaced-note">
+          <span>{t(note === 'wiped' ? 'tabs.wiped' : 'tabs.restored')}</span>
+          <button type="button" className="btn btn--small" onClick={() => setNote(undefined)}>
+            {t('awr.dismiss')}
+          </button>
+        </p>
+      )}
       {!online && (
         <p className="offline" role="status">
           {t('pwa.offline')}

@@ -21,9 +21,11 @@ import { currentTab, hubOf, isRecord, scopeOf, SYNC_ID_RE, SYNC_VERSION, type Ta
  * - `skills` - `VfsSkillStore` (the agent's lessons): `key` = the lesson's name, `namespace` =
  *   the store's folder.
  * - `chats` - the React package's `ChatHistoryStore`: `key` = the chat id.
+ * - `host` - a store of the host's own that is none of the above (`postStorageChange`): `key` =
+ *   which record, `namespace` = which of the host's stores - names the host chose, never a value.
  */
 export type StorageChangeKind =
-  'credentials' | 'oauth' | 'files' | 'session' | 'runs' | 'skills' | 'chats'
+  'credentials' | 'oauth' | 'files' | 'session' | 'runs' | 'skills' | 'chats' | 'host'
 
 /** `put` = written (created or replaced), `delete` = one removed, `clear` = all of them removed. */
 export type StorageChangeOp = 'put' | 'delete' | 'clear'
@@ -33,7 +35,7 @@ export interface StorageChange {
   op: StorageChangeOp
   /** Which one (see `StorageChangeKind`); absent for `clear` and for the kinds that carry none. */
   key?: string
-  /** `files`: the file system's namespace; `skills`: the store's folder. */
+  /** `files`: the file system's namespace; `skills`: the store's folder; `host`: which store. */
   namespace?: string
 }
 
@@ -45,6 +47,7 @@ export const STORAGE_CHANGE_KINDS: readonly StorageChangeKind[] = [
   'runs',
   'skills',
   'chats',
+  'host',
 ]
 const OPS: readonly StorageChangeOp[] = ['put', 'delete', 'clear']
 // A notice names, it does not describe: a path, an id. Longer is not a name.
@@ -108,9 +111,10 @@ export const postStorageChangeFrom = (
 
 /**
  * Tell the other tabs that a store in database `dbName` changed - for a store of your own on
- * IndexedDB (the built-in ones post their own). Call it AFTER the write committed. Never put a
- * value in it: a notice says which, not what. A no-op without `dbName` or BroadcastChannel; a
- * notice of the wrong shape is dropped.
+ * IndexedDB (the built-in ones post their own): one of the built-in kinds when it keeps that kind
+ * of thing, `host` for anything else (`namespace` names which of your stores, `key` which record).
+ * Call it AFTER the write committed. Never put a value in it: a notice says which, not what. A
+ * no-op without `dbName` or BroadcastChannel; a notice of the wrong shape is dropped.
  */
 export const postStorageChange = (dbName: string | undefined, change: StorageChange): void =>
   postStorageChangeFrom(currentTab(), dbName, change)

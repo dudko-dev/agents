@@ -201,6 +201,11 @@ h1 {
   border-bottom-color: var(--c-border-strong);
   color: var(--c-text);
 }
+/* A long sentence (another tab replaced the data) wraps beside its button, not above it. */
+.offline.update > span {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
 
 /* ── pages (onboarding, models, settings) ─────────────────────────────────── */
 .page {

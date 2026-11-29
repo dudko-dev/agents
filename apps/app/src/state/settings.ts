@@ -3,7 +3,8 @@ import { isLocale, type Locale } from '../i18n/detect.ts'
 import { TIERS } from '../models/families.ts'
 import type { RoleModel, RoleModels } from '../models/roles.ts'
 import { REMOVED_PROVIDERS, isProviderId, type ProviderId } from '../providers/types.ts'
-import { storageKey } from '../storage.ts'
+import { SHARED_KEYS, onOtherTabChange, storageKey } from '../storage.ts'
+import { isFrozen } from './other-tabs.ts'
 
 /**
  * What a provider can be chosen for. `chat` and `image` are used now; each later phase reads its
@@ -85,7 +86,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   pictures: 'ask',
 }
 
-const KEY = storageKey('settings')
+const KEY = storageKey(SHARED_KEYS.settings)
 const MODES: ToolApprovalMode[] = ['autopilot', 'ask-writes', 'ask-all', 'read-only']
 
 /**
@@ -214,12 +215,52 @@ export const readSettings = (): AppSettings => {
 }
 
 export const writeSettings = (settings: AppSettings): void => {
+  // This tab is going away (it wipes the device, or another tab replaced it): nothing comes back.
+  if (isFrozen()) return
   try {
     localStorage.setItem(KEY, JSON.stringify(settings))
   } catch {
     /* private mode: the choice lasts for this visit */
   }
 }
+
+/** A change of the settings: the fields it sets, or a function of the settings AS STORED. */
+export type SettingsPatch = Partial<AppSettings> | ((stored: AppSettings) => Partial<AppSettings>)
+
+/**
+ * Change the settings: what is stored NOW is read again and only the patch goes over it - never
+ * this tab's copy, which another tab (an installed app window and a browser tab share the
+ * storage) may have changed since. Returns what was written.
+ */
+export const updateSettings = (patch: SettingsPatch): AppSettings => {
+  const stored = readSettings()
+  const next: AppSettings = {
+    ...stored,
+    ...(typeof patch === 'function' ? patch(stored) : patch),
+    v: SETTINGS_VERSION,
+  }
+  writeSettings(next)
+  return next
+}
+
+/**
+ * Another tab changed the settings: `apply` gets them read again from the storage, migrated and
+ * checked as any read is (`parseSettings`) - never the other tab's text as it came.
+ */
+export const followSettings = (apply: (settings: AppSettings) => void): (() => void) =>
+  onOtherTabChange('settings', () => apply(readSettings()))
+
+/**
+ * The consent mode to store after the chat's render: the agent's - but only when the AGENT's mode
+ * changed (the person picked one in the composer) and it is not what is stored. When the stored
+ * mode changed (another tab's choice, read back here), the agent still shows the old one for a
+ * render: that is not a choice, and writing it would undo the other tab's.
+ */
+export const approvalModeToSave = (
+  before: ToolApprovalMode,
+  now: ToolApprovalMode,
+  stored: ToolApprovalMode,
+): ToolApprovalMode | undefined => (now !== before && now !== stored ? now : undefined)
 
 /** The settings key (the "delete everything" of Settings removes it). */
 export const SETTINGS_KEY = KEY

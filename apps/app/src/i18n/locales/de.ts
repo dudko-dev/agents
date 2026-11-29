@@ -350,6 +350,10 @@ const de: Catalog = {
   'pwa.installed': 'Die App ist auf diesem Gerät installiert.',
   'pwa.updateReady': 'Eine neue Version der App ist bereit.',
   'pwa.reload': 'Neu laden',
+  'tabs.wiped':
+    'Alles auf diesem Gerät wurde in einem anderen Tab der App gelöscht, deshalb hat dieser Tab neu begonnen.',
+  'tabs.restored':
+    'In einem anderen Tab der App wurde eine Sicherung wiederhergestellt, deshalb hat dieser Tab mit ihr neu begonnen.',
   'app.crashed': 'Auf diesem Bildschirm ist etwas schiefgegangen.',
   'app.resetChat': 'Diese Unterhaltung zurücksetzen',
   'pwa.offline':
@@ -437,6 +441,14 @@ const de: Catalog = {
   },
   'awr.sendUndelivered': 'Jetzt senden',
   'awr.discardUndelivered': 'Verwerfen',
+  'awr.remoteRunning':
+    'Der Assistent arbeitet in einem anderen Tab an diesem Chat: Verfolgen Sie ihn hier, schreiben Sie ihm oder halten Sie ihn an.',
+  'awr.remoteWaitingConsent': 'Er wartet im anderen Tab auf Ihre Antwort.',
+  'awr.remoteGone':
+    'Der Tab, in dem der Assistent an diesem Chat gearbeitet hat, wurde geschlossen, bevor er fertig war.',
+  'awr.sessionBusyTab': 'Wartet, bis der andere Tab diesen Chat beendet hat…',
+  'awr.sessionBusyRun': 'Wartet, bis die andere Antwort in diesem Chat fertig ist…',
+  'awr.fromAnotherTab': 'aus einem anderen Tab',
   'awr.failed': 'fehlgeschlagen',
   'awr.toolCostTitle':
     'Geschätzte Token der Argumente und des Ergebnisses, das das Modell gelesen hat, sowie die Dauer des Aufrufs',

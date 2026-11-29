@@ -1,4 +1,13 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import type { AgentLabelsOverride } from '@dudko.dev/agent-web-react'
 import { agentLabelsOf } from './agent-labels.ts'
 import { loadCatalog } from './catalogs.ts'
@@ -38,25 +47,44 @@ const applyDocumentLanguage = (locale: Locale) => {
 export const I18nProvider = ({
   initial,
   onLanguage,
+  followLanguage,
   children,
 }: {
   initial: { language: 'auto' | Locale; locale: Locale; catalog: Catalog }
+  /** The person chose a language here: kept. */
   onLanguage: (language: 'auto' | Locale) => void
+  /** The language chosen in another tab, as it changes: shown here too (and not kept again). */
+  followLanguage?: (apply: (language: 'auto' | Locale) => void) => () => void
   children: ReactNode
 }) => {
   const [state, setState] = useState(initial)
   const detected = useMemo(browserLocale, [])
   const t = useMemo(() => createTranslator(state.locale, state.catalog, en), [state])
   const labels = useMemo(() => agentLabelsOf(t, state.locale), [t, state.locale])
-  const setLanguage = useCallback(
+  const show = useCallback(
     async (language: 'auto' | Locale) => {
       const locale = language === 'auto' ? detected : language
       const catalog = await loadCatalog(locale).catch(() => en)
       applyDocumentLanguage(locale)
       setState({ language, locale, catalog })
+    },
+    [detected],
+  )
+  const setLanguage = useCallback(
+    async (language: 'auto' | Locale) => {
+      await show(language)
       onLanguage(language)
     },
-    [detected, onLanguage],
+    [show, onLanguage],
+  )
+  const shown = useRef(state.language)
+  shown.current = state.language
+  useEffect(
+    () =>
+      followLanguage?.((language) => {
+        if (language !== shown.current) void show(language)
+      }),
+    [followLanguage, show],
   )
   const value = useMemo<I18n>(
     () => ({ locale: state.locale, language: state.language, detected, t, labels, setLanguage }),

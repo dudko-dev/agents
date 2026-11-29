@@ -348,6 +348,10 @@ const hu: Catalog = {
   'pwa.installed': 'Az alkalmazás telepítve van ezen az eszközön.',
   'pwa.updateReady': 'Elkészült az alkalmazás új verziója.',
   'pwa.reload': 'Újratöltés',
+  'tabs.wiped':
+    'Az alkalmazás egy másik lapján minden törlődött erről az eszközről, ezért ez a lap újraindult.',
+  'tabs.restored':
+    'Az alkalmazás egy másik lapján visszaállítottak egy mentést, ezért ez a lap azzal újraindult.',
   'app.crashed': 'Valami hiba történt ezen a képernyőn.',
   'app.resetChat': 'A csevegés visszaállítása',
   'pwa.offline':
@@ -434,6 +438,14 @@ const hu: Catalog = {
   },
   'awr.sendUndelivered': 'Küldés most',
   'awr.discardUndelivered': 'Elvetés',
+  'awr.remoteRunning':
+    'Az asszisztens egy másik lapon dolgozik ezen a csevegésen: kövesse itt, írjon neki, vagy állítsa le.',
+  'awr.remoteWaitingConsent': 'A másik lapon várja a válaszát.',
+  'awr.remoteGone':
+    'Bezárult a lap, ahol az asszisztens ezen a csevegésen dolgozott, mielőtt végzett volna.',
+  'awr.sessionBusyTab': 'Várakozás, amíg a másik lap befejezi ezt a csevegést…',
+  'awr.sessionBusyRun': 'Várakozás, amíg a csevegés másik válasza elkészül…',
+  'awr.fromAnotherTab': 'egy másik lapról',
   'awr.failed': 'sikertelen',
   'awr.toolCostTitle':
     'Az argumentumok és a modell által olvasott eredmény becsült tokenjei, valamint a hívás időtartama',

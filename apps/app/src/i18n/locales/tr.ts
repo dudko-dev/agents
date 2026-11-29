@@ -339,6 +339,10 @@ const tr: Catalog = {
   'pwa.installed': 'Uygulama bu cihazda yüklü.',
   'pwa.updateReady': 'Uygulamanın yeni sürümü hazır.',
   'pwa.reload': 'Yeniden yükle',
+  'tabs.wiped':
+    'Bu cihazdaki her şey uygulamanın başka bir sekmesinde silindi, bu yüzden bu sekme yeniden başladı.',
+  'tabs.restored':
+    'Uygulamanın başka bir sekmesinde bir yedek geri yüklendi, bu yüzden bu sekme onunla yeniden başladı.',
   'app.crashed': 'Bu ekranda bir şeyler ters gitti.',
   'app.resetChat': 'Bu sohbeti sıfırla',
   'pwa.offline':
@@ -422,6 +426,13 @@ const tr: Catalog = {
   'awr.undelivered': { one: 'İletilmedi ({count} mesaj)', other: 'İletilmedi ({count} mesaj)' },
   'awr.sendUndelivered': 'Şimdi gönder',
   'awr.discardUndelivered': 'Vazgeç',
+  'awr.remoteRunning':
+    'Asistan bu sohbet üzerinde başka bir sekmede çalışıyor: buradan izleyin, ona yazın ya da durdurun.',
+  'awr.remoteWaitingConsent': 'Diğer sekmede yanıtınızı bekliyor.',
+  'awr.remoteGone': 'Asistanın bu sohbet üzerinde çalıştığı sekme, iş bitmeden kapandı.',
+  'awr.sessionBusyTab': 'Diğer sekmenin bu sohbeti bitirmesi bekleniyor…',
+  'awr.sessionBusyRun': 'Bu sohbetteki diğer yanıtın bitmesi bekleniyor…',
+  'awr.fromAnotherTab': 'başka bir sekmeden',
   'awr.failed': 'başarısız',
   'awr.toolCostTitle':
     'Bağımsız değişkenlerin ve modelin okuduğu sonucun tahmini token sayısı ile çağrının süresi',

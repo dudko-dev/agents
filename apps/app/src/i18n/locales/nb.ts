@@ -337,6 +337,10 @@ const nb: Catalog = {
   'pwa.installed': 'Appen er installert på denne enheten.',
   'pwa.updateReady': 'En ny versjon av appen er klar.',
   'pwa.reload': 'Last inn på nytt',
+  'tabs.wiped':
+    'Alt på denne enheten ble slettet i en annen fane i appen, så denne fanen har startet på nytt.',
+  'tabs.restored':
+    'En sikkerhetskopi ble gjenopprettet i en annen fane i appen, så denne fanen har startet på nytt med den.',
   'app.crashed': 'Noe gikk galt på denne skjermen.',
   'app.resetChat': 'Tilbakestill denne chatten',
   'pwa.offline':
@@ -423,6 +427,14 @@ const nb: Catalog = {
   },
   'awr.sendUndelivered': 'Send nå',
   'awr.discardUndelivered': 'Forkast',
+  'awr.remoteRunning':
+    'Assistenten jobber med denne chatten i en annen fane: følg den her, skriv til den eller stopp den.',
+  'awr.remoteWaitingConsent': 'Den venter på svaret ditt i den andre fanen.',
+  'awr.remoteGone':
+    'Fanen der assistenten jobbet med denne chatten, ble lukket før den var ferdig.',
+  'awr.sessionBusyTab': 'Venter på at den andre fanen skal bli ferdig med denne chatten…',
+  'awr.sessionBusyRun': 'Venter på at det andre svaret i denne chatten skal bli ferdig…',
+  'awr.fromAnotherTab': 'fra en annen fane',
   'awr.failed': 'mislyktes',
   'awr.toolCostTitle':
     'Anslåtte tokens i argumentene og i resultatet modellen leste, og hvor lang tid kallet tok',

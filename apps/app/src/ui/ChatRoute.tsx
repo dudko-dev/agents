@@ -1,5 +1,5 @@
 import '../zod-config.ts'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ToolApprovalMode } from '@dudko.dev/agent-web'
 import { ChatHistoryStore, useChatHistory } from '@dudko.dev/agent-web-react'
 import { useAppAgent, type ImageChoice } from '../agent/use-app-agent.ts'
@@ -8,12 +8,11 @@ import { LOCALE_META } from '../i18n/meta.ts'
 import { useI18n } from '../i18n/react.tsx'
 import type { ProviderListing, RolePicks } from '../models/rank.ts'
 import type { RoleModel } from '../models/roles.ts'
-import type { PictureChoice } from '../state/settings.ts'
+import { approvalModeToSave, type PictureChoice } from '../state/settings.ts'
 import type { ProviderId } from '../providers/types.ts'
 import type { useInstall } from '../pwa/use-install.ts'
 import { applyMoves } from '../files/moves.ts'
-import { hasServers } from '../mcp/records.ts'
-import { useMcp } from '../mcp/use-mcp.ts'
+import { useHasServers, useMcp } from '../mcp/use-mcp.ts'
 import { BUILTIN_SKILLS } from '../skills/index.ts'
 import { activeSkills, getSkillsStore, useUserSkills } from '../skills/store.ts'
 import { STORAGE } from '../storage.ts'
@@ -76,9 +75,9 @@ export default function ChatRoute(props: {
     }),
     [own.skills, own.rev, off],
   )
-  // The person's MCP servers: the connector is loaded only when there is one to connect.
-  const [wantMcp] = useState(hasServers)
-  const mcp = useMcp(wantMcp).state
+  // The person's MCP servers: the connector is loaded only when there is one to connect (one
+  // added in another tab counts).
+  const mcp = useMcp(useHasServers()).state
   const { agent, files, takeUnavailable, takeImageRefusals, helpers } = useAppAgent({
     versions: props.versions,
     picks: props.picks,
@@ -92,11 +91,15 @@ export default function ChatRoute(props: {
     languageName: LOCALE_META[locale].name,
   })
 
-  // The consent mode the user picks in the composer outlives the page.
+  // The consent mode the user picks in the composer outlives the page. One changed in another tab
+  // comes in through the settings (`props.approvalMode`) and is the agent's to take, not to undo.
   const { onApprovalMode, onRunning } = props
+  const shownMode = useRef(agent.approvalMode as ToolApprovalMode)
   useEffect(() => {
-    if (agent.approvalMode !== props.approvalMode)
-      onApprovalMode(agent.approvalMode as ToolApprovalMode)
+    const now = agent.approvalMode as ToolApprovalMode
+    const save = approvalModeToSave(shownMode.current, now, props.approvalMode)
+    shownMode.current = now
+    if (save) onApprovalMode(save)
   }, [agent.approvalMode, props.approvalMode, onApprovalMode])
   useEffect(() => onRunning(agent.isRunning), [agent.isRunning, onRunning])
 

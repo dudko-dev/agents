@@ -348,6 +348,10 @@ const pt: Catalog = {
   'pwa.installed': 'A aplicação está instalada neste dispositivo.',
   'pwa.updateReady': 'Está pronta uma nova versão da aplicação.',
   'pwa.reload': 'Recarregar',
+  'tabs.wiped':
+    'Tudo o que havia neste dispositivo foi apagado noutro separador da aplicação, por isso este recomeçou.',
+  'tabs.restored':
+    'Foi restaurada uma cópia de segurança noutro separador da aplicação, por isso este recomeçou com ela.',
   'app.crashed': 'Algo correu mal neste ecrã.',
   'app.resetChat': 'Repor esta conversa',
   'pwa.offline':
@@ -443,6 +447,14 @@ const pt: Catalog = {
   },
   'awr.sendUndelivered': 'Enviar agora',
   'awr.discardUndelivered': 'Descartar',
+  'awr.remoteRunning':
+    'O assistente está a trabalhar nesta conversa noutro separador: acompanhe-o aqui, escreva-lhe ou pare-o.',
+  'awr.remoteWaitingConsent': 'Aguarda a sua resposta no outro separador.',
+  'awr.remoteGone':
+    'O separador onde o assistente trabalhava nesta conversa fechou-se antes de ele terminar.',
+  'awr.sessionBusyTab': 'À espera de que o outro separador termine esta conversa…',
+  'awr.sessionBusyRun': 'À espera de que termine a outra resposta desta conversa…',
+  'awr.fromAnotherTab': 'de outro separador',
   'awr.failed': 'falhou',
   'awr.toolCostTitle':
     'Tokens estimados dos argumentos e do resultado que o modelo leu, e a duração da chamada',

@@ -330,6 +330,10 @@ const ht: Catalog = {
   'pwa.installed': 'Aplikasyon an enstale sou aparèy sa a.',
   'pwa.updateReady': 'Yon nouvo vèsyon aplikasyon an pare.',
   'pwa.reload': 'Rechaje',
+  'tabs.wiped':
+    'Yo efase tout bagay sou aparèy sa a nan yon lòt onglè aplikasyon an, kidonk onglè sa a rekòmanse.',
+  'tabs.restored':
+    'Yo restore yon sovgad nan yon lòt onglè aplikasyon an, kidonk onglè sa a rekòmanse avè l.',
   'app.crashed': 'Gen yon bagay ki pa mache sou ekran sa a.',
   'app.resetChat': 'Reyinisyalize konvèsasyon sa a',
   'pwa.offline':
@@ -413,6 +417,13 @@ const ht: Catalog = {
   'awr.undelivered': { one: 'Pa rive ({count} mesaj)', other: 'Pa rive ({count} mesaj)' },
   'awr.sendUndelivered': 'Voye kounye a',
   'awr.discardUndelivered': 'Jete',
+  'awr.remoteRunning':
+    'Asistan an ap travay sou chat sa a nan yon lòt onglè: swiv li isit la, ekri l oswa kanpe l.',
+  'awr.remoteWaitingConsent': 'L ap tann repons ou nan lòt onglè a.',
+  'awr.remoteGone': 'Onglè kote asistan an t ap travay sou chat sa a fèmen anvan li te fini.',
+  'awr.sessionBusyTab': 'N ap tann lòt onglè a fini chat sa a…',
+  'awr.sessionBusyRun': 'N ap tann lòt repons nan chat sa a fini…',
+  'awr.fromAnotherTab': 'soti nan yon lòt onglè',
   'awr.failed': 'echwe',
   'awr.toolCostTitle':
     'Kantite token estime nan agiman yo ak nan rezilta modèl la li, ak konbyen tan apèl la pran',

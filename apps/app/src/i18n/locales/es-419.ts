@@ -25,6 +25,10 @@ const es419: Catalog = {
   'set.title': 'Configuración',
   'set.recheck': 'Verificar la clave',
   'pwa.iosHint': 'Para instalarla, toca Compartir y luego «Agregar a pantalla de inicio».',
+  'tabs.wiped':
+    'Se borró todo lo de este dispositivo en otra pestaña de la aplicación, así que esta volvió a empezar.',
+  'tabs.restored':
+    'Se restauró una copia de seguridad en otra pestaña de la aplicación, así que esta volvió a empezar con ella.',
   'awr.status.error': 'No se pudo iniciar',
   'awr.compacted': 'La conversación se resumió para que quepa · {before} → {after} tokens',
   'awr.declinedReason': 'el usuario lo rechazó',

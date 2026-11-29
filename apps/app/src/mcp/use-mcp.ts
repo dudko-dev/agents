@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { McpManager, McpSnapshot } from './manager.ts'
+import { hasServers, onRecordsChange } from './records.ts'
 
 const EMPTY: McpSnapshot = { servers: [], tools: {}, version: 0 }
 const noSubscription = () => () => {}
@@ -52,3 +53,9 @@ export const useMcp = (
   )
   return { manager, state, failed }
 }
+
+/**
+ * Whether there is a server to connect - and so whether the connector is loaded at all: read
+ * again when another tab changes the list (one added there is connected here too).
+ */
+export const useHasServers = (): boolean => useSyncExternalStore(onRecordsChange, hasServers)

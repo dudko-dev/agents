@@ -104,6 +104,13 @@ export const agentLabelsOf = (t: Translate, locale: string): AgentLabelsOverride
   undelivered: (count) => t('awr.undelivered', { count }),
   sendUndelivered: t('awr.sendUndelivered'),
   discardUndelivered: t('awr.discardUndelivered'),
+  // ── another tab of the app (an installed window and a browser tab share the chats) ──
+  remoteRunning: t('awr.remoteRunning'),
+  remoteWaitingConsent: t('awr.remoteWaitingConsent'),
+  remoteGone: t('awr.remoteGone'),
+  sessionBusy: (heldBy) =>
+    heldBy === 'this-tab' ? t('awr.sessionBusyRun') : t('awr.sessionBusyTab'),
+  fromAnotherTab: t('awr.fromAnotherTab'),
   failed: t('awr.failed'),
   toolCostTitle: t('awr.toolCostTitle'),
   tierNames: {

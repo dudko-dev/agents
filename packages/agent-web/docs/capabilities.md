@@ -2062,15 +2062,18 @@ const stop = onStorageChange('agent-web', (change) => {
 | `runs` | `IndexedDBRunStore` | `put` / `delete` / `clear` | the run id |
 | `skills` | `VfsSkillStore` (`save` / `remove`) | `put` / `delete` | the lesson's name / the store's folder |
 | `chats` | the React package's `ChatHistoryStore` | `put` / `delete` / `clear` | the chat id |
+| `host` | a store of your own that keeps none of the above (`postStorageChange`) | `put` / `delete` / `clear` | which record / which of your stores - names you choose |
 
 - One channel per database: `onStorageChange(dbName, listener)` hears only stores with that
   `dbName` (the built-in stores' default is `'agent-web'`; each store says its own in `store.dbName`,
   `undefined` for one in memory), so two apps on one origin with different databases never hear each
   other. A tab does not hear its own notices - it made the write. The unsubscribe it returns closes
   the channel with the last listener.
-- A store of your own posts with `postStorageChange(dbName, { kind, op, key? })` after its write
-  committed. A notice of another shape is dropped, never thrown; `credentials` / `oauth` never carry
-  a key, whoever posts them.
+- A store of your own posts with `postStorageChange(dbName, { kind, op, key?, namespace? })` after
+  its write committed: a built-in kind when it keeps that kind of thing, `host` for anything else
+  (a cache of your own, a list of choices) - `namespace` says which of your stores, `key` which
+  record, and both are names, never a value. A notice of another shape is dropped, never thrown;
+  `credentials` / `oauth` never carry a key, whoever posts them.
 - What arrives is checked before a listener sees it (any page of the site can post on the channel):
   a known `kind` and `op`, a name of at most 1024 characters (a namespace 256), nothing else passed
   on. See [docs/security.md](./security.md#several-tabs-what-crosses-and-who-can-post).

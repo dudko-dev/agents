@@ -33,18 +33,23 @@ export interface GeminiCall {
 
 export type GeminiReply =
   /** `thoughts`: the model's reasoning, sent before the text as a thought part. */
-  | { text: string; thoughts?: string }
-  | { call: { name: string; args: Record<string, unknown> } }
-  /** An image model's answer: one picture (base64). */
-  | { image: string; mimeType?: string }
-  | {
-      error: {
-        status: number
-        message: string
-        status_word?: string
-        details?: unknown[]
+  (
+    | { text: string; thoughts?: string }
+    | { call: { name: string; args: Record<string, unknown> } }
+    /** An image model's answer: one picture (base64). */
+    | { image: string; mimeType?: string }
+    | {
+        error: {
+          status: number
+          message: string
+          status_word?: string
+          details?: unknown[]
+        }
       }
-    }
+  ) & {
+    /** The answer is held until this settles (a run that is still going, for another tab to see). */
+    waitFor?: Promise<unknown>
+  }
 
 type Part = {
   inlineData?: { mimeType?: string; data?: string }
@@ -143,6 +148,11 @@ export const mockGemini = async (
     }
     calls.push(call)
     const reply = script(call)
+    if (reply.waitFor) {
+      await reply.waitFor.catch(() => undefined)
+      // The page went away, or stopped the run (the request was aborted) meanwhile.
+      if (page.isClosed()) return
+    }
     if ('error' in reply) {
       return route.fulfill(
         json(
@@ -176,15 +186,20 @@ export const mockGemini = async (
     }
     const chunk = { candidates: [candidate], usageMetadata: USAGE }
     const streaming = req.url().includes(':streamGenerateContent')
-    return route.fulfill(
-      streaming
-        ? {
-            status: 200,
-            headers: { 'content-type': 'text/event-stream', ...CORS },
-            body: `data: ${JSON.stringify(chunk)}\r\n\r\n`,
-          }
-        : json(chunk),
-    )
+    return route
+      .fulfill(
+        streaming
+          ? {
+              status: 200,
+              headers: { 'content-type': 'text/event-stream', ...CORS },
+              body: `data: ${JSON.stringify(chunk)}\r\n\r\n`,
+            }
+          : json(chunk),
+      )
+      .catch((err: unknown) => {
+        // A held answer whose request the page aborted (a stop) has nobody to go to.
+        if (!reply.waitFor) throw err
+      })
   })
   return { calls, listing, raw }
 }

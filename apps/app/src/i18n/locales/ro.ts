@@ -348,6 +348,10 @@ const ro: Catalog = {
   'pwa.installed': 'Aplicația este instalată pe acest dispozitiv.',
   'pwa.updateReady': 'O versiune nouă a aplicației este gata.',
   'pwa.reload': 'Reîncărcați',
+  'tabs.wiped':
+    'Tot de pe acest dispozitiv a fost șters într-o altă filă a aplicației, așa că această filă a pornit din nou.',
+  'tabs.restored':
+    'O copie de rezervă a fost restaurată într-o altă filă a aplicației, așa că această filă a pornit din nou cu ea.',
   'app.crashed': 'Ceva nu a mers bine pe acest ecran.',
   'app.resetChat': 'Resetați această conversație',
   'pwa.offline':
@@ -439,6 +443,14 @@ const ro: Catalog = {
   },
   'awr.sendUndelivered': 'Trimiteți acum',
   'awr.discardUndelivered': 'Renunțați',
+  'awr.remoteRunning':
+    'Asistentul lucrează la această conversație în altă filă: urmăriți-l aici, scrieți-i sau opriți-l.',
+  'awr.remoteWaitingConsent': 'Așteaptă răspunsul dumneavoastră în cealaltă filă.',
+  'awr.remoteGone':
+    'Fila în care asistentul lucra la această conversație s-a închis înainte ca el să termine.',
+  'awr.sessionBusyTab': 'Se așteaptă ca cealaltă filă să termine această conversație…',
+  'awr.sessionBusyRun': 'Se așteaptă să se termine celălalt răspuns din această conversație…',
+  'awr.fromAnotherTab': 'din altă filă',
   'awr.failed': 'eșuat',
   'awr.toolCostTitle':
     'Tokenuri estimate ale argumentelor și ale rezultatului citit de model, plus durata apelului',

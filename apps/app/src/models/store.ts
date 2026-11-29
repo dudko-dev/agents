@@ -77,9 +77,12 @@ export const modelsStore = {
     }
   },
 
-  /** A new listing (a key connected, checked again, refreshed): stored with the overrides kept. */
+  /**
+   * A new listing (a key connected, checked again, refreshed): stored with the overrides kept -
+   * those of the record AS STORED (another tab may have changed them since this one read it).
+   */
   async putListing(provider: ProviderId, listing: Listing): Promise<void> {
-    const before = entries.get(provider)?.record ?? (await getModels(provider))
+    const before = (await getModels(provider)) ?? entries.get(provider)?.record
     const record: ModelsRecord = {
       provider,
       listing: { ...listing, schema: LISTING_SCHEMA },
@@ -90,9 +93,9 @@ export const modelsStore = {
     set(provider, { record, loaded: true, error: undefined })
   },
 
-  /** The person's image model for a provider (undefined: back to the app's pick). */
+  /** The person's image model for a provider (undefined: back to the app's pick), over the stored record. */
   async setImageModel(provider: ProviderId, id: string | undefined): Promise<void> {
-    const record = entries.get(provider)?.record
+    const record = (await getModels(provider)) ?? entries.get(provider)?.record
     if (!record) return
     const { imageModel: _drop, ...rest } = record
     const next: ModelsRecord = id ? { ...rest, imageModel: id } : rest
@@ -110,7 +113,7 @@ export const modelsStore = {
     provider: ProviderId,
     choices: { overrides: Partial<Record<Tier, string>>; imageModel?: string },
   ): Promise<void> {
-    const before = entries.get(provider)?.record ?? (await getModels(provider))
+    const before = (await getModels(provider)) ?? entries.get(provider)?.record
     const { imageModel: _drop, ...rest } = before ?? {
       provider,
       listing: { provider, models: [], fetchedAt: 0, schema: LISTING_SCHEMA },
@@ -146,16 +149,23 @@ export const modelsStore = {
     revision++
     for (const l of listeners) l()
   },
+
+  /**
+   * Another tab wrote a listing or a choice: every record this tab has read is read again - from
+   * IndexedDB, and only that. Nothing of the notice is used (not even which provider), nothing is
+   * decrypted and no provider is asked: a record that is missing or old stays so until this tab
+   * refreshes it for a reason of its own.
+   */
+  async reread(): Promise<void> {
+    for (const id of [...entries.keys()]) {
+      if (!entries.get(id)?.loaded) continue
+      set(id, { record: await getModels(id) })
+    }
+  },
 }
 
-// Another tab changed a listing: read it again (the seam of storage.ts, inert for now).
-onOtherTabChange('models', () => {
-  for (const id of [...entries.keys()]) {
-    entries.delete(id)
-    revision++
-    void modelsStore.load(id)
-  }
-})
+// Another tab changed a listing or a choice (`tellOtherTabs('models')` in models-db.ts).
+onOtherTabChange('models', () => void modelsStore.reread().catch(() => {}))
 
 /** The same snapshot while nothing changed (`useSyncExternalStore` asks for it on every render). */
 const snapshots = new Map<string, { revision: number; value: ModelsEntry[] }>()

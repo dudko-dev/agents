@@ -353,6 +353,10 @@ const fr: Catalog = {
   'pwa.installed': 'L’application est installée sur cet appareil.',
   'pwa.updateReady': 'Une nouvelle version de l’application est prête.',
   'pwa.reload': 'Recharger',
+  'tabs.wiped':
+    'Tout ce qui était sur cet appareil a été supprimé dans un autre onglet de l’application : celui-ci a donc redémarré.',
+  'tabs.restored':
+    'Une sauvegarde a été restaurée dans un autre onglet de l’application : celui-ci a donc redémarré avec elle.',
   'app.crashed': 'Un problème est survenu sur cet écran.',
   'app.resetChat': 'Réinitialiser cette conversation',
   'pwa.offline':
@@ -448,6 +452,14 @@ const fr: Catalog = {
   },
   'awr.sendUndelivered': 'Envoyer maintenant',
   'awr.discardUndelivered': 'Abandonner',
+  'awr.remoteRunning':
+    'L’assistant travaille sur cette discussion dans un autre onglet : suivez-le ici, écrivez-lui ou arrêtez-le.',
+  'awr.remoteWaitingConsent': 'Il attend votre réponse dans l’autre onglet.',
+  'awr.remoteGone':
+    'L’onglet où l’assistant travaillait sur cette discussion s’est fermé avant qu’il ait fini.',
+  'awr.sessionBusyTab': 'En attente que l’autre onglet ait fini cette discussion…',
+  'awr.sessionBusyRun': 'En attente de la fin de l’autre réponse de cette discussion…',
+  'awr.fromAnotherTab': 'depuis un autre onglet',
   'awr.failed': 'échec',
   'awr.toolCostTitle':
     'Jetons estimés des arguments et du résultat lu par le modèle, et durée de l’appel',

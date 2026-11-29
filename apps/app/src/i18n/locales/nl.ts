@@ -345,6 +345,10 @@ const nl: Catalog = {
   'pwa.installed': 'De app is op dit apparaat geïnstalleerd.',
   'pwa.updateReady': 'Er is een nieuwe versie van de app klaar.',
   'pwa.reload': 'Opnieuw laden',
+  'tabs.wiped':
+    'Alles op dit apparaat is verwijderd in een ander tabblad van de app, dus dit tabblad is opnieuw begonnen.',
+  'tabs.restored':
+    'In een ander tabblad van de app is een back-up teruggezet, dus dit tabblad is ermee opnieuw begonnen.',
   'app.crashed': 'Er ging iets mis op dit scherm.',
   'app.resetChat': 'Deze chat resetten',
   'pwa.offline':
@@ -431,6 +435,14 @@ const nl: Catalog = {
   },
   'awr.sendUndelivered': 'Nu versturen',
   'awr.discardUndelivered': 'Weggooien',
+  'awr.remoteRunning':
+    'De assistent werkt in een ander tabblad aan deze chat: volg hem hier, schrijf hem of stop hem.',
+  'awr.remoteWaitingConsent': 'Hij wacht op je antwoord in het andere tabblad.',
+  'awr.remoteGone':
+    'Het tabblad waarin de assistent aan deze chat werkte, is gesloten voordat hij klaar was.',
+  'awr.sessionBusyTab': 'Wachten tot het andere tabblad klaar is met deze chat…',
+  'awr.sessionBusyRun': 'Wachten tot het andere antwoord in deze chat klaar is…',
+  'awr.fromAnotherTab': 'vanuit een ander tabblad',
   'awr.failed': 'mislukt',
   'awr.toolCostTitle':
     'Geschatte tokens van de argumenten en van het resultaat dat het model las, en hoe lang de aanroep duurde',

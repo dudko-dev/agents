@@ -995,7 +995,8 @@ await watch.stop()
 - **Change notices** (`credentials`, `oauth`, `files`, `session`, `runs`, `skills`, and the React
   package's `chats`): one channel per database name, sent after the transaction completed, never for
   a failed write, never heard by the tab that wrote. A store of your own posts with
-  `postStorageChange`. `agent.reloadLearnedSkills()` re-reads the notebook after a `skills` notice.
+  `postStorageChange` (kind `host` for one that keeps none of those: which store, which record -
+  names only). `agent.reloadLearnedSkills()` re-reads the notebook after a `skills` notice.
 - **`sessionLock`** (`'wait'` default, `'fail'`, `'off'`): the session's Web Lock for the run's whole
   duration, released however it ends (and by the browser when the tab closes). Subagents that share
   the session run under the parent's hold; helpers and pipeline nodes have sessions of their own.
