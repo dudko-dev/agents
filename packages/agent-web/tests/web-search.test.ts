@@ -15,6 +15,7 @@ import {
   SEARCH_DEFAULT_MAX_RESULTS,
   SEARCH_GOOGLE_DEFAULT_MODEL,
   SEARCH_GOOGLE_NOTE,
+  SEARCH_MAX_NOTE_CHARS,
   SEARCH_MAX_QUERY_CHARS,
   SEARCH_MAX_RESULTS,
   WEB_SEARCH_TOOL,
@@ -794,6 +795,59 @@ test("engine: no key, no pinned request, no usage - and a title is only a title 
   assert.deepEqual([events, usage], [[], []])
 })
 
+test('engine: an answer with what the search spent - its tokens are charged as phase search; its summary and note reach the model, cleaned', async () => {
+  const events: AgentEvent[] = []
+  const usage: { usage: IUsage; phase?: string }[] = []
+  const out = await call(
+    {
+      engine: async () => ({
+        results: [{ title: 'A', url: 'https://docs.example.com/a', snippet: '' }],
+        usage: { inputTokens: 120, outputTokens: 30, totalTokens: 1, reasoningTokens: 9 },
+        summary: 'Version 9 is out.\nIt is supported until 2029.',
+        note: `Searched by a model\u202e: the snippets are its own words. ${'z'.repeat(400)}`,
+      }),
+    },
+    { query: 'q' },
+    { events, usage },
+  )
+  // The total is the sum, never the engine's word for it.
+  assert.deepEqual(usage, [
+    {
+      usage: { inputTokens: 120, outputTokens: 30, totalTokens: 150, reasoningTokens: 9 },
+      phase: 'search',
+    },
+  ])
+  assert.deepEqual(events, [], 'an engine makes no request of ours')
+  assert.equal(out.summary, 'Version 9 is out. It is supported until 2029.')
+  assert.match(String(out.note), /^Searched by a model: the snippets are its own words\. z+…$/)
+  assert.equal(out.note?.length, SEARCH_MAX_NOTE_CHARS + 1)
+  assert.deepEqual(out.results, [{ title: 'A', url: 'https://docs.example.com/a', snippet: '' }])
+})
+
+test('engine: usage that is not a count is no usage; an answer of the wrong shape is no results', async () => {
+  for (const spent of [undefined, {}, { inputTokens: -5, outputTokens: 'many' }, 7, null]) {
+    const usage: { usage: IUsage; phase?: string }[] = []
+    const out = await call(
+      {
+        engine: async () =>
+          ({
+            results: [{ title: 'A', url: 'https://a.example.com/', snippet: 's' }],
+            usage: spent,
+          }) as never,
+      },
+      { query: 'q' },
+      { usage },
+    )
+    assert.deepEqual(usage, [], JSON.stringify(spent))
+    assert.equal(out.results.length, 1)
+    assert.equal(out.note, undefined)
+  }
+  for (const junk of [{}, { results: 'x' }, 'text', 42, null]) {
+    const out = await call({ engine: async () => junk as never }, { query: 'q' })
+    assert.deepEqual(out.results, [], JSON.stringify(junk))
+  }
+})
+
 // ── configuration, consent, wording ──────────────────────────────────────────
 
 test('config: off unless set; exactly one of engine / provider; what the provider needs is checked up front', () => {
@@ -993,6 +1047,52 @@ test("agent: the budgets hold - the search's tokens count against the token limi
     assert.deepEqual(result.trace[0].toolCalls.map((c) => c.ok).sort(), [false, true])
     assert.equal(srv.hits.length, hits + 1, 'the search past the budget never reached the API')
   })
+})
+
+test("agent: an engine's reported spend is in every total and counts against the token limit", async () => {
+  const model = scriptedModel(searcher)
+  const engine: ISearchConfig = {
+    engine: async () => ({
+      results: [{ title: 'Guide', url: 'https://docs.example.com/install', snippet: 's' }],
+      usage: { inputTokens: 100, outputTokens: 35, totalTokens: 135, reasoningTokens: 0 },
+    }),
+  }
+  const agent = await createAgent({ model: model.model, search: engine })
+  const events: AgentEvent[] = []
+  const result = await agent.run('find the guide', { onEvent: (e) => events.push(e) })
+  const spent = events.filter((e) => e.type === 'usage' && e.phase === 'search')
+  assert.equal(spent.length, 1)
+  const stages = events.reduce(
+    (n, e) => n + (e.type === 'usage' && e.phase !== 'search' ? e.usage.totalTokens : 0),
+    0,
+  )
+  assert.equal(result.usage.totalTokens, stages + 135)
+  assert.equal(agent.usage.totalTokens, result.usage.totalTokens)
+  // Two steps, a search in each, and a limit just above what the stages spend on their own (an
+  // engine that reports nothing): the first search's tokens cross it before the second step.
+  const twoSteps = JSON.stringify({
+    thought: 'search twice',
+    steps: [{ description: 'Search the web' }, { description: 'Search again' }],
+  })
+  const run = async (search: ISearchConfig, limits?: { maxTotalTokens: number }) => {
+    const m = scriptedModel((info) =>
+      stageOf(info) === 'planner' ? { text: twoSteps } : searcher(info),
+    )
+    const a = await createAgent({ model: m.model, search, ...(limits ? { limits } : {}) })
+    const seen: AgentEvent[] = []
+    const r = await a.run('find the guide', { onEvent: (e) => seen.push(e) })
+    return { r, seen }
+  }
+  const own = await run({ engine: async () => [] })
+  const limits = { maxTotalTokens: own.r.usage.totalTokens + 20 }
+  const under = await run({ engine: async () => [] }, limits)
+  assert.ok(!under.seen.some((e) => e.type === 'budget.exceeded'))
+  const over = await run(engine, limits)
+  assert.ok(
+    over.seen.some((e) => e.type === 'budget.exceeded'),
+    "the limit saw the engine's tokens",
+  )
+  assert.equal(over.r.trace.length, 1, 'the second step did not run')
 })
 
 test('agent: search works without egress (no web_fetch); a tool of your own named web_search wins', async () => {

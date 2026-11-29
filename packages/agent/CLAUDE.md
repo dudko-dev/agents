@@ -71,8 +71,9 @@
     function declarations. Third-party search APIs are not built in - they are README recipes for
     `engine`; do not add adapters back. The provider's request goes through `createSafeFetch`
     under `searchEgressPolicy` - the allow list is exactly the API's host, POST only, no redirect -
-    its tokens are a `usage` event of phase `'search'`, and results are filtered by the model's
-    `egress` policy. Result URLs are Google redirect links and are NEVER resolved here: the
+    its tokens are a `usage` event of phase `'search'` - and so are an `engine`'s when it answers
+    `{ results, usage }` (a search through a provider's model; `searchEngineAnswer` checks it) -,
+    and results are filtered by the model's `egress` policy. Result URLs are Google redirect links and are NEVER resolved here: the
     filter judges the redirect host, a site name (`searchSiteUrl`) is used only to drop a denied
     site, `web_fetch` follows a link with every hop re-judged) + `web-search-shared.ts` (pure, no
     imports, no clock: caps, cleaning of results, the provider as request builder / response

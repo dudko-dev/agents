@@ -61,10 +61,33 @@ export interface ISearchOptions {
 }
 
 /**
- * A search engine of the host's own: any function that answers a query with results. What it
- * returns is treated like a built-in adapter's answer - cleaned, capped and filtered.
+ * What a search engine function may answer in place of a bare list, when the search ran through a
+ * model - a provider's server-side search tool, one model call: the results, what the call spent,
+ * the model's own answer and a line on what the results are. Every field is checked as the rest of
+ * an engine's answer is (`searchEngineAnswer`).
  */
-export type SearchEngine = (query: string, options: ISearchOptions) => Promise<ISearchResult[]>
+export interface ISearchEngineAnswer {
+  results: ISearchResult[]
+  /**
+   * The model tokens the search spent, as its API reported them: charged to the run like the
+   * google provider's (a `usage` event of phase 'search', in every total and against the limits).
+   */
+  usage?: ISearchUsage
+  /** The model's answer from its sources: the model sees it, cut, when no result has a snippet. */
+  summary?: string
+  /** One line on what the results are - whose search, what the snippets are - for the model. */
+  note?: string
+}
+
+/**
+ * A search engine of the host's own: any function that answers a query with results - a bare
+ * list, or an `ISearchEngineAnswer` with what the search spent. What it returns is treated like a
+ * built-in adapter's answer - cleaned, capped and filtered.
+ */
+export type SearchEngine = (
+  query: string,
+  options: ISearchOptions,
+) => Promise<ISearchResult[] | ISearchEngineAnswer>
 
 /**
  * The built-in provider. One: Google Search through the Gemini API's grounding (`google_search`),
@@ -89,6 +112,8 @@ export const SEARCH_GOOGLE_DEFAULT_MODEL = 'gemini-2.5-flash-lite'
 export const SEARCH_GOOGLE_MAX_OUTPUT_TOKENS = 1024
 /** The most of the grounding model's answer a model sees as `summary`. */
 export const SEARCH_MAX_SUMMARY_CHARS = 1000
+/** The most of a result list's `note` (what the results are) a model sees. */
+export const SEARCH_MAX_NOTE_CHARS = 300
 
 /**
  * What the grounding model is told. Run-stable, and nothing of the conversation: the only other
@@ -140,6 +165,8 @@ export interface ISearchAnswer {
   summary?: unknown
   /** Absent when the API reported none. */
   usage?: ISearchUsage
+  /** What the results are (the google provider's `SEARCH_GOOGLE_NOTE`, an engine's own line). */
+  note?: string
 }
 
 // ── the adapter ──────────────────────────────────────────────────────────
@@ -288,7 +315,47 @@ export const parseSearchResponse = (provider: SearchProvider, json: unknown): IS
     inputTokens || outputTokens
       ? { inputTokens, outputTokens, totalTokens: inputTokens + outputTokens, reasoningTokens }
       : undefined
-  return { results, ...(summary ? { summary } : {}), ...(usage ? { usage } : {}) }
+  return {
+    results,
+    ...(summary ? { summary } : {}),
+    ...(usage ? { usage } : {}),
+    note: SEARCH_GOOGLE_NOTE,
+  }
+}
+
+/**
+ * What a search spent, as an engine reported it: whole non-negative token counts (anything else
+ * is 0), the total their sum, reasoning never more than the output. Undefined when it spent none.
+ */
+export const searchUsageOf = (raw: unknown): ISearchUsage | undefined => {
+  const u = record(raw)
+  const inputTokens = count(u.inputTokens)
+  const outputTokens = count(u.outputTokens)
+  const reasoningTokens = Math.min(count(u.reasoningTokens), outputTokens)
+  return inputTokens || outputTokens
+    ? { inputTokens, outputTokens, totalTokens: inputTokens + outputTokens, reasoningTokens }
+    : undefined
+}
+
+/**
+ * An engine's answer as the tool reads it. A bare list is the results and nothing else (no usage,
+ * no summary, no note); an `ISearchEngineAnswer` gives its `results` and - checked - its usage
+ * (`searchUsageOf`), its summary (a string; cleaned and cut when it is shown) and its note (cleaned
+ * and cut here). Anything else is no results. Still raw until `sanitizeSearchResults`.
+ */
+export const searchEngineAnswer = (raw: unknown): ISearchAnswer => {
+  if (Array.isArray(raw)) {
+    return { results: raw }
+  }
+  const o = record(raw)
+  const usage = searchUsageOf(o.usage)
+  const note = cleanSearchText(o.note, SEARCH_MAX_NOTE_CHARS)
+  return {
+    results: list(o.results),
+    ...(typeof o.summary === 'string' && o.summary.trim() ? { summary: o.summary } : {}),
+    ...(usage ? { usage } : {}),
+    ...(note ? { note } : {}),
+  }
 }
 
 // A machine-readable word of a Google API error (`RESOURCE_EXHAUSTED`, `API_KEY_INVALID`).
@@ -480,9 +547,9 @@ export const webSearchDescription = (canFetch: boolean, provider?: SearchProvide
 export interface ISearchToolResult {
   query: string
   results: ISearchResult[]
-  /** The google provider, when no source came with a snippet: the grounding model's answer, cut. */
+  /** When no source came with a snippet: the grounding (or engine's) model's answer, cut. */
   summary?: string
-  /** The google provider: what its URLs and its text are. */
+  /** What the URLs and the text are: the google provider's note, or an engine's own line. */
   note?: string
   filtered?: number
   truncated?: true
@@ -490,9 +557,10 @@ export interface ISearchToolResult {
 }
 
 /**
- * The tool's result, from the cleaned list and - for the google provider - the parsed answer.
- * The model's `summary` is attached only when there are sources, none of them carries a snippet
- * and none was filtered out: a summary cannot be cut to the sources that remain.
+ * The tool's result, from the cleaned list and the parsed answer (the google provider's, or an
+ * engine's `searchEngineAnswer`). The model's `summary` is attached only when there are sources,
+ * none of them carries a snippet and none was filtered out: a summary cannot be cut to the sources
+ * that remain. The answer's `note` goes with every result list, cleaned and cut.
  */
 export const searchToolResult = (
   query: string,
@@ -503,11 +571,12 @@ export const searchToolResult = (
     answer && clean.results.length > 0 && !clean.filtered && clean.results.every((r) => !r.snippet)
       ? cleanSearchText(answer.summary, SEARCH_MAX_SUMMARY_CHARS)
       : ''
+  const note = cleanSearchText(answer?.note, SEARCH_MAX_NOTE_CHARS)
   return {
     query,
     results: clean.results,
     ...(summary ? { summary } : {}),
-    ...(answer ? { note: SEARCH_GOOGLE_NOTE } : {}),
+    ...(note ? { note } : {}),
     ...(clean.filtered ? { filtered: clean.filtered } : {}),
     ...(clean.truncated ? { truncated: true as const } : {}),
     untrusted: true,

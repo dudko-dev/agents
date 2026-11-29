@@ -1306,7 +1306,7 @@ const agent = await createAgent({
 
 | `search` field | |
 |---|---|
-| `engine` | Your own `(query, { maxResults, freshness, signal }) => Promise<{ title, url, snippet, date? }[]>` - any search API, or an index of yours. Its requests are yours, like a tool you pass; its results get the same cleaning, caps and filter. Exactly one of `engine` / `provider`. |
+| `engine` | Your own `(query, { maxResults, freshness, signal }) => Promise<{ title, url, snippet, date? }[]>` - any search API, or an index of yours. Its requests are yours, like a tool you pass; its results get the same cleaning, caps and filter. A search that runs a model (a provider's server-side search tool) may answer `{ results, usage?, summary?, note? }` instead: `usage` (`{ inputTokens, outputTokens, reasoningTokens? }`, whole counts) is a `usage` event of phase `'search'` - in `result.usage`, `agent.usage` and against `limits`, like the google provider's -, `summary` (the model's answer) reaches the model when no result has a snippet, and `note` (one line on what the results are, 300 characters at most) goes with every result list. Exactly one of `engine` / `provider`. |
 | `provider` | `'google'`: the built-in provider, see below. The only value. |
 | `apiKey` | `provider` only: a Gemini (Google AI Studio) API key. Sent in the `x-goog-api-key` header to that API only. |
 | `model` | `provider` only: the Gemini model that makes the grounding call. Default `'gemini-2.5-flash-lite'`. |
@@ -1409,7 +1409,7 @@ The engine's host does not go into `egress.allow`: the function's requests are y
 
 **Approval.** `web_fetch` is read-only only when the policy names the hosts, because an open GET can carry data anywhere. A search reaches exactly one host and you named it, so by the same rule it is **read-only** (`ask-writes` and `read-only` let it run). That host still *sees the query*: a model that was talked into it could put private data into one. If queries must not leave unreviewed, set `search: { ..., readOnly: false }` (it then asks like a write) or a rule: `toolApproval: { rules: { web_search: 'ask' } }`. It is an ordinary tool otherwise: `maxToolCalls`, the tool-output cap, `excludedTools` and tool search all apply, and a tool of your own named `web_search` wins.
 
-**Events.** The provider's request emits the same `egress.request` as `web_fetch` (`url` is the API's origin and path - never the query string; `allowed`, `status` / `reason`), and its tokens a `usage` event of phase `'search'`. The query itself is in the ordinary `tool.call` event. A function `engine` makes its own requests and emits neither.
+**Events.** The provider's request emits the same `egress.request` as `web_fetch` (`url` is the API's origin and path - never the query string; `allowed`, `status` / `reason`), and its tokens a `usage` event of phase `'search'`. The query itself is in the ordinary `tool.call` event. A function `engine` makes its own requests: no `egress.request`, and a `usage` event of phase `'search'` only when it answered `usage`.
 
 What it is not: the providers' server-side search tools (Anthropic, OpenAI, Google). Those run inside the provider's API call, outside this policy; they are not wired here.
 

@@ -14,6 +14,7 @@ import {
   SEARCH_DEFAULT_MAX_RESULTS,
   SEARCH_GOOGLE_DEFAULT_MODEL,
   SEARCH_GOOGLE_NOTE,
+  SEARCH_MAX_NOTE_CHARS,
   SEARCH_MAX_RESULTS,
   WEB_SEARCH_TOOL,
   type AgentEvent,
@@ -728,6 +729,58 @@ test("engine: no key, no pinned request, no usage - and a title is only a title 
   assert.equal(out.note, undefined)
   assert.equal(out.summary, undefined)
   assert.deepEqual(events, [])
+})
+
+test('engine: an answer with what the search spent - its tokens are a usage event of phase search; its summary and note reach the model, cleaned', async () => {
+  const events: AgentEvent[] = []
+  const out = await call(
+    {
+      engine: async () => ({
+        results: [{ title: 'A', url: 'https://docs.example.com/a', snippet: '' }],
+        usage: { inputTokens: 120, outputTokens: 30, totalTokens: 1, reasoningTokens: 9 },
+        summary: 'Version 9 is out.\nIt is supported until 2029.',
+        note: `Searched by a model\u202e: the snippets are its own words. ${'z'.repeat(400)}`,
+      }),
+    },
+    { query: 'q' },
+    { events },
+  )
+  // The total is the sum, never the engine's word for it.
+  assert.deepEqual(events, [
+    {
+      type: 'usage',
+      phase: 'search',
+      usage: { inputTokens: 120, outputTokens: 30, totalTokens: 150, reasoningTokens: 9 },
+    },
+  ])
+  assert.equal(out.summary, 'Version 9 is out. It is supported until 2029.')
+  assert.match(String(out.note), /^Searched by a model: the snippets are its own words\. z+…$/)
+  assert.equal(out.note?.length, SEARCH_MAX_NOTE_CHARS + 1)
+  assert.deepEqual(out.results, [{ title: 'A', url: 'https://docs.example.com/a', snippet: '' }])
+})
+
+test('engine: usage that is not a count is no usage; an answer of the wrong shape is no results', async () => {
+  for (const usage of [undefined, {}, { inputTokens: -5, outputTokens: 'many' }, 7, null]) {
+    const events: AgentEvent[] = []
+    const out = await call(
+      {
+        engine: async () =>
+          ({
+            results: [{ title: 'A', url: 'https://a.example.com/', snippet: 's' }],
+            usage,
+          }) as never,
+      },
+      { query: 'q' },
+      { events },
+    )
+    assert.deepEqual(events, [], JSON.stringify(usage))
+    assert.equal(out.results.length, 1)
+    assert.equal(out.note, undefined)
+  }
+  for (const junk of [{}, { results: 'x' }, 'text', 42, null]) {
+    const out = await call({ engine: async () => junk as never }, { query: 'q' })
+    assert.deepEqual(out.results, [], JSON.stringify(junk))
+  }
 })
 
 // ── configuration ────────────────────────────────────────────────────────────

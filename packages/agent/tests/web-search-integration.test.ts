@@ -210,6 +210,36 @@ test('search and the budgets: its tokens count against the token limit', async (
   })
 })
 
+test('search and the budgets: an engine that reports what its search spent is counted like the provider', async () => {
+  await withStack(async ({ open }) => {
+    const limits = { maxTotalTokens: 120 }
+    const events: AgentEvent[] = []
+    const agent = await open({
+      search: {
+        engine: async () => ({
+          results: [{ title: 'Guide', url: 'https://docs.example.com/install', snippet: 's' }],
+          usage: { inputTokens: 100, outputTokens: 35, totalTokens: 135, reasoningTokens: 0 },
+        }),
+      },
+      limits,
+    })
+    const result = await agent.run({ input: 'find the guide', onEvent: (e) => events.push(e) })
+    const spent = events.filter((x) => x.type === 'usage' && x.phase === 'search')
+    assert.equal(spent.length, 1)
+    const stages = events
+      .filter((x) => x.type === 'usage' && x.phase !== 'search')
+      .reduce((n, x) => n + (x.type === 'usage' ? x.usage.totalTokens : 0), 0)
+    assert.equal(result.usage.totalTokens, stages + 135)
+    assert.equal(agent.usage.totalTokens, result.usage.totalTokens)
+    // The stages alone stay under the limit (the test above); with the engine's 135 tokens the
+    // run goes over it.
+    assert.ok(
+      events.some((e) => e.type === 'budget.exceeded'),
+      "the limit saw the engine's tokens",
+    )
+  })
+})
+
 test('search and the budgets: a search is a tool call - past maxToolCalls it never reaches the API', async () => {
   await withStack(async ({ srv, open }) => {
     const agent = await open({ search: google(srv), maxToolCalls: 1 })
