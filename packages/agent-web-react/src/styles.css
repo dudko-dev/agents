@@ -1740,6 +1740,91 @@
   color: var(--awr-muted);
   font-size: 12px;
 }
+/* ── tool cards: a call drawn in the answer (`renderToolCard`), e.g. a fact remembered ── */
+.awr-msg__cards {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.awr-memory {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 6px 6px 10px;
+  border: 1px solid var(--awr-border);
+  border-radius: var(--awr-radius);
+  background: var(--awr-subtle);
+  font-size: 13px;
+}
+.awr-memory__icon {
+  flex: none;
+  color: var(--awr-accent);
+}
+.awr-memory--forgotten .awr-memory__icon {
+  color: var(--awr-muted);
+}
+.awr-memory__body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.awr-memory__label {
+  color: var(--awr-muted);
+  font-size: 11px;
+}
+.awr-memory__text {
+  overflow-wrap: anywhere;
+}
+.awr-memory--forgotten .awr-memory__text,
+.awr-memory.is-undone .awr-memory__text {
+  color: var(--awr-muted);
+}
+.awr-memory--forgotten .awr-memory__text {
+  text-decoration: line-through;
+}
+.awr-memory--forgotten.is-undone .awr-memory__text {
+  text-decoration: none;
+}
+.awr-memory__problem {
+  color: var(--awr-danger);
+  font-size: 12px;
+}
+.awr-memory__undo {
+  flex: none;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--awr-border);
+  border-radius: 999px;
+  background: var(--awr-bg);
+  color: var(--awr-fg);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.awr-memory__undo:hover:not(:disabled) {
+  border-color: var(--awr-accent);
+}
+.awr-memory__undo:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.awr-memory__undone {
+  flex: none;
+  padding: 0 6px;
+  color: var(--awr-muted);
+  font-size: 12px;
+}
+@media (max-width: 480px), (pointer: coarse) {
+  .awr-memory__undo {
+    min-height: 40px;
+    min-width: 64px;
+  }
+}
 .awr-fetches {
   margin: 6px 0 0;
   padding: 0;

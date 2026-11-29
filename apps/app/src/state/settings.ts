@@ -118,6 +118,13 @@ export interface AppSettings {
   speechVoice?: string
   /** The device's voice (a `voiceURI`; one the browser no longer has is not used). */
   deviceVoice?: string
+  /**
+   * Memory (Settings → Memory): the assistant knows the facts it keeps about the person in every
+   * new chat, and can save and forget them (`memory/`). ON unless the person turns it off; off,
+   * the agent gets neither the facts nor the tools - and what is kept stays until it is deleted.
+   * Added without a version: a record without it reads as on.
+   */
+  memory: boolean
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -134,6 +141,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   voiceMessages: true,
   readAloud: true,
   readAloudEngine: 'device',
+  memory: true,
 }
 
 const KEY = storageKey(SHARED_KEYS.settings)
@@ -256,6 +264,8 @@ export const parseSettings = (raw: string | null): AppSettings => {
       : DEFAULT_SETTINGS.pictures,
     // On only when it was turned on: anything else (absent, a string) is off.
     webSearch: value.webSearch === true,
+    // Off only when it was turned off: anything else (absent, a string) is on.
+    memory: value.memory !== false,
     ...(searchModel ? { searchModel } : {}),
     // Off only when turned off; the browser's dictation or the provider's voice only when chosen.
     dictation: value.dictation !== false,

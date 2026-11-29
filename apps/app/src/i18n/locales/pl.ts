@@ -300,6 +300,7 @@ const pl: Catalog = {
   'bk.part.models': 'Wybrane modele: {count}',
   'bk.part.skills': 'Umiejętności: {count}',
   'bk.part.mcp': 'Serwery MCP: {count}',
+  'bk.part.memory': 'Pamięć: {count}',
   'bk.part.bad': 'Ta część nie przeszła kontroli i zostaje pominięta.',
   'bk.replaceSkills': 'Zastąp moje umiejętności o tej samej nazwie: {names}',
   'bk.merge':
@@ -327,6 +328,8 @@ const pl: Catalog = {
   'bk.res.skills':
     'Umiejętności: dodane – {added}, zastąpione – {replaced}, twoje zachowane – {kept}.',
   'bk.res.mcp': 'Serwery MCP: dodane – {added}, już były – {kept}.',
+  'bk.res.memory': 'Pamięć: dodano {added}, {kept} już tu było.',
+  'bk.res.memoryFull': 'Pamięć jest pełna: pominięto {count}.',
   'bk.res.models': 'Wybrane modele: przywrócone.',
   'bk.res.settings': 'Ustawienia: przywrócone.',
   'bk.res.keys': 'Klucze: przywrócone – {added}, zachowane – {kept} (to urządzenie ma własne).',
@@ -338,6 +341,35 @@ const pl: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplikacja i dane',
   'common.cancel': 'Anuluj',
+  'mem.title': 'Pamięć',
+  'mem.lead':
+    'Co asystent pamięta o Tobie w każdym nowym czacie: Twoje imię, Twoje miasto, jakie odpowiedzi lubisz. Zapisuje fakt, gdy poprosisz, by coś zapamiętał, albo gdy powiesz mu coś przydatnego na później, i pokazuje każdy zapis w czacie z przyciskiem Cofnij. Przechowywane na tym urządzeniu i wysyłane z każdym zapytaniem do modelu, który odpowiada.',
+  'mem.on': 'Zapamiętuj rzeczy o mnie',
+  'mem.off':
+    'Wyłączone: asystent niczego tu nie widzi ani nie zapisuje. To, co zapisane, zostaje, dopóki tego nie usuniesz.',
+  'mem.addLabel': 'Dodaj fakt o sobie',
+  'mem.add': 'Dodaj',
+  'mem.addHint': 'Jeden krótki fakt, na przykład „Używam jednostek metrycznych”. Do {max} znaków.',
+  'mem.count': 'Zapisane: {count} z {max}',
+  'mem.none': 'Na razie nic nie jest zapamiętane.',
+  'mem.byYou': 'Dodane przez Ciebie · {date}',
+  'mem.byAssistant': 'Zapisane przez asystenta · {date}',
+  'mem.edit': 'Edytuj',
+  'mem.editLabel': 'Fakt',
+  'mem.save': 'Zapisz',
+  'mem.forgetAll': 'Zapomnij wszystko',
+  'mem.forgetAllConfirm':
+    'Zapomnieć wszystko, co asystent pamięta o Tobie? Tego nie da się cofnąć.',
+  'mem.data':
+    'Pamięć jest częścią kopii zapasowej jako dane, jak Twoje czaty: nie jest chroniona frazą hasła. „Usuń wszystko z tego urządzenia” usuwa także ją.',
+  'mem.err.empty': 'Najpierw wpisz fakt.',
+  'mem.err.long': 'Fakt może mieć do {max} znaków. Podziel go na krótsze.',
+  'mem.err.secret': 'To wygląda na hasło lub klucz. Pamięć nigdy ich nie przechowuje.',
+  'mem.err.card': 'To wygląda na numer karty. Pamięć nigdy go nie przechowuje.',
+  'mem.err.duplicate': 'To jest już zapamiętane.',
+  'mem.err.full': 'Pamięć jest pełna. Usuń jakiś fakt, by zrobić miejsce.',
+  'mem.err.missing': 'Tego faktu nie ma już w pamięci.',
+  'mem.err.failed': 'Nie udało się zapisać. Spróbuj ponownie.',
   'sk.title': 'Umiejętności',
   'sk.lead':
     'Umiejętność to zestaw instrukcji do pewnego rodzaju zadań. Asystent widzi opis każdej umiejętności, a resztę czyta tylko wtedy, gdy zadanie tego wymaga.',
@@ -597,6 +629,11 @@ const pl: Catalog = {
     'Nie ma jeszcze plików. Pojawi się tu to, co załączysz, i to, co zapisze asystent.',
   'awr.download': 'Pobierz',
   'awr.delete': 'Usuń',
+  'awr.memorySaved': 'Zapamiętano',
+  'awr.memoryUpdated': 'Pamięć zaktualizowana',
+  'awr.memoryForgotten': 'Zapomniano',
+  'awr.memoryUndo': 'Cofnij',
+  'awr.memoryUndone': 'Cofnięto',
   'awr.preview': 'Podgląd',
   'awr.remove': 'Usuń {name}',
   'awr.noAttachmentsWhileBusy':

@@ -291,6 +291,7 @@ const gn: Catalog = {
   'bk.part.models': 'Modelo poravopyre: {count}',
   'bk.part.skills': 'Katupyrykuéra: {count}',
   'bk.part.mcp': 'Servidor MCP-kuéra: {count}',
+  'bk.part.memory': 'Mandu’a: {count}',
   'bk.part.bad': 'Ko párte ndohasái umi jehechajey ha opyta okápe.',
   'bk.replaceSkills': 'Emyengovia che katupyry oguerekóva upe téra: {names}',
   'bk.merge':
@@ -317,6 +318,8 @@ const gn: Catalog = {
   'bk.res.skills':
     'Katupyrykuéra: oñembojoapy {added}, oñemyengovia {replaced}, nde mba’e opyta {kept}.',
   'bk.res.mcp': 'Servidor MCP-kuéra: oñembojoapy {added}, oĩma {kept}.',
+  'bk.res.memory': 'Mandu’a: {added} oñembojoapy, {kept} oĩma ko’ápe.',
+  'bk.res.memoryFull': 'Mandu’a henyhẽma: {count} opyta okápe.',
   'bk.res.models': 'Modelo poravopyre: ojemoĩjey.',
   'bk.res.settings': 'Ñemboheko: ojemoĩjey.',
   'bk.res.keys': 'Clave-kuéra: ojemoĩjey {added}, opyta {kept} (ko aparato oguereko imba’e).',
@@ -328,6 +331,35 @@ const gn: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplicación ha dato',
   'common.cancel': 'Eheja',
+  'mem.title': 'Mandu’a',
+  'mem.lead':
+    'Mba’e pytyvõhára imandu’áva nderehe opa chat pyahúpe: nde réra, nde táva, mba’éichapa rehayhu umi mbohovái. Oñongatu peteĩ mba’e rejerurérõ chupe imandu’a hag̃ua peteĩ mba’ére, térã remombe’úrõ chupe peteĩ mba’e iporãva upe rire g̃uarã, ha ohechauka chat-pe opa ñeñongatu “Mbojevy” reheve. Oñeñongatu ko aparatope, ha oñemondo opa jerure ndive modelo ombohováivape.',
+  'mem.on': 'Nemandu’a che rehe',
+  'mem.off':
+    'Mbogue: pytyvõhára ndohechái ha noñongatúi mba’eve ko’ápe. Oñeñongatúva opyta rembogue peve.',
+  'mem.addLabel': 'Embojoapy peteĩ mba’e nderehe',
+  'mem.add': 'Embojoapy',
+  'mem.addHint': 'Peteĩ mba’e mbykymi, techapyrã “Aipuru unidad métrica”. {max} letra peve.',
+  'mem.count': 'Oñeñongatúva: {count} {max}-gui',
+  'mem.none': 'Ndaipóri gueteri mba’eve imandu’áva.',
+  'mem.byYou': 'Nde rembojoapy · {date}',
+  'mem.byAssistant': 'Pytyvõhára oñongatu · {date}',
+  'mem.edit': 'Mbohekopyahu',
+  'mem.editLabel': 'Mba’e',
+  'mem.save': 'Ñongatu',
+  'mem.forgetAll': 'Nderesarái opa mba’égui',
+  'mem.forgetAllConfirm':
+    '¿Nderesaráipa opa mba’e pytyvõhára imandu’áva nderehe? Ndaikatúi oñembojevy.',
+  'mem.data':
+    'Mandu’a oĩ copia de seguridad-pe dato ramo, nde chat-kuéraicha: ndaipóri ñe’ẽ ñemi guýpe. “Embogue opa mba’e ko aparatope” ombogue avei.',
+  'mem.err.empty': 'Ehai raẽ mba’e.',
+  'mem.err.long': 'Peteĩ mba’e ikatu oguereko {max} letra peve. Emboja’o mbykyvévape.',
+  'mem.err.secret': 'Kóva ojogua ñe’ẽñemi térã llave. Mandu’a noñongatúi araka’eve.',
+  'mem.err.card': 'Kóva ojogua tarjeta papapy. Mandu’a noñongatúi araka’eve.',
+  'mem.err.duplicate': 'Kóva oĩma imandu’ápe.',
+  'mem.err.full': 'Mandu’a henyhẽma. Embogue peteĩ mba’e reguereko hag̃ua tenda.',
+  'mem.err.missing': 'Ko mba’e ndaipóri ko’ág̃a mandu’ápe.',
+  'mem.err.failed': 'Ndaikatúi oñeñongatu. Eha’ã jey.',
   'sk.title': 'Katupyrykuéra',
   'sk.lead':
     'Peteĩ katupyry ha’e peteĩ instrucción aty peteĩ tembiapo ichaguápe g̃uarã. Pytyvõhára ohecha káda katupyry descripción ha omoñe’ẽ hembýva tembiapo oikotevẽ jave añoite.',
@@ -560,6 +592,11 @@ const gn: Catalog = {
     'Ndaipóri gueteri archivo. Ko’ápe ojehecháta rembojoapýva ha pytyvõhára ohaíva.',
   'awr.download': 'Emboguejy',
   'awr.delete': 'Embogue',
+  'awr.memorySaved': 'Imandu’áma',
+  'awr.memoryUpdated': 'Mandu’a oñembopyahu',
+  'awr.memoryForgotten': 'Oñembyesarái',
+  'awr.memoryUndo': 'Mbojevy',
+  'awr.memoryUndone': 'Oñembojevýma',
   'awr.preview': 'Jehecha ñepyrũ',
   'awr.remove': 'Eipe’a {name}',
   'awr.noAttachmentsWhileBusy':

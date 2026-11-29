@@ -6,6 +6,7 @@ import type { BackupChat } from '../../src/backup/read.ts'
 import type { RestoreTarget, StoredMemory } from '../../src/backup/restore.ts'
 import type { BackupSource, SourceFileInfo } from '../../src/backup/write.ts'
 import type { McpServerRecord } from '../../src/mcp/servers.ts'
+import { FactsStore } from '../../src/memory/store.ts'
 import type { Credential, ProviderId } from '../../src/providers/types.ts'
 import { DEFAULT_SETTINGS, type AppSettings } from '../../src/state/settings.ts'
 
@@ -33,6 +34,8 @@ export class World {
   headers = new Map<string, Record<string, string>>()
   files = new Map<string, MemoryFile>()
   credentials = new Map<ProviderId, Credential>()
+  /** The memory's facts: the app's own store, in this process's memory (Node has no IndexedDB). */
+  facts = new FactsStore()
   writes: string[] = []
   /** Throw on the Nth write of a kind (a full disk), counting from 1. */
   failOn?: { kind: string; at: number }
@@ -53,6 +56,10 @@ export class World {
       models: async () => [...this.models.values()],
       skills: async () => [...this.skills.values()],
       mcp: () => structuredClone(this.mcp),
+      facts: async () => {
+        await this.facts.load()
+        return this.facts.list()
+      },
       files: {
         list: async (): Promise<SourceFileInfo[]> =>
           [...this.files].map(([path, f]) => ({
@@ -158,6 +165,22 @@ export class World {
           this.headers.delete(id)
         },
         newId: () => `restored-${++this.ids}-0000`,
+      },
+      facts: {
+        list: async () => {
+          await this.facts.load()
+          return this.facts.list()
+        },
+        putBack: async (fact) => {
+          this.write('fact', fact.id)
+          const result = await this.facts.putBack(fact)
+          return result.ok
+            ? { ok: true, id: result.fact.id }
+            : { ok: false, problem: result.problem }
+        },
+        remove: async (id) => {
+          await this.facts.remove(id)
+        },
       },
       files: {
         place: async (path, content, mimeType) => {
@@ -285,6 +308,8 @@ export const fullWorld = (): World => {
     updatedAt: 6,
   })
   w.credentials.set('google', { apiKey: FAKE_KEY })
+  void w.facts.add('Prefers metric units', 'person')
+  void w.facts.add('Works on a garden planner', 'assistant')
   return w
 }
 

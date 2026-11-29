@@ -301,6 +301,7 @@ const pt: Catalog = {
   'bk.part.models': 'Modelos escolhidos: {count}',
   'bk.part.skills': 'Competências: {count}',
   'bk.part.mcp': 'Servidores MCP: {count}',
+  'bk.part.memory': 'Memória: {count}',
   'bk.part.bad': 'Esta parte não passou nas verificações e fica de fora.',
   'bk.replaceSkills': 'Substituir as minhas competências com o mesmo nome: {names}',
   'bk.merge':
@@ -329,6 +330,8 @@ const pt: Catalog = {
   'bk.res.skills':
     'Competências: adicionadas {added}, substituídas {replaced}, suas mantidas {kept}.',
   'bk.res.mcp': 'Servidores MCP: adicionados {added}, já existiam {kept}.',
+  'bk.res.memory': 'Memória: {added} adicionados, {kept} já cá estavam.',
+  'bk.res.memoryFull': 'A memória está cheia: {count} ficaram de fora.',
   'bk.res.models': 'Modelos escolhidos: restaurados.',
   'bk.res.settings': 'Definições: restauradas.',
   'bk.res.keys': 'Chaves: restauradas {added}, mantidas {kept} (este dispositivo tem as suas).',
@@ -342,6 +345,35 @@ const pt: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplicação e dados',
   'common.cancel': 'Cancelar',
+  'mem.title': 'Memória',
+  'mem.lead':
+    'O que o assistente se lembra sobre si em cada nova conversa: o seu nome, a sua cidade, como gosta das respostas. Guarda um facto quando lhe pede para se lembrar de algo, ou quando lhe diz algo útil para mais tarde, e mostra cada registo na conversa com «Anular». Fica neste dispositivo e é enviado com cada pedido ao modelo que responde.',
+  'mem.on': 'Lembrar-se de coisas sobre mim',
+  'mem.off':
+    'Desligado: o assistente não vê nem guarda nada aqui. O que está guardado fica até o apagar.',
+  'mem.addLabel': 'Adicione um facto sobre si',
+  'mem.add': 'Adicionar',
+  'mem.addHint': 'Um facto curto, por exemplo «Uso unidades métricas». Até {max} caracteres.',
+  'mem.count': 'Guardados: {count} de {max}',
+  'mem.none': 'Ainda nada foi guardado.',
+  'mem.byYou': 'Adicionado por si · {date}',
+  'mem.byAssistant': 'Guardado pelo assistente · {date}',
+  'mem.edit': 'Editar',
+  'mem.editLabel': 'O facto',
+  'mem.save': 'Guardar',
+  'mem.forgetAll': 'Esquecer tudo',
+  'mem.forgetAllConfirm':
+    'Esquecer tudo o que o assistente se lembra sobre si? Não é possível anular.',
+  'mem.data':
+    'A memória faz parte da cópia de segurança como dados, como as suas conversas: não fica sob a frase-passe. «Apagar tudo neste dispositivo» também a apaga.',
+  'mem.err.empty': 'Escreva primeiro o facto.',
+  'mem.err.long': 'Um facto pode ter até {max} caracteres. Divida-o em factos mais curtos.',
+  'mem.err.secret': 'Isto parece uma palavra-passe ou uma chave. A memória nunca guarda uma.',
+  'mem.err.card': 'Isto parece um número de cartão. A memória nunca guarda um.',
+  'mem.err.duplicate': 'Isto já está guardado.',
+  'mem.err.full': 'A memória está cheia. Apague um facto para abrir espaço.',
+  'mem.err.missing': 'Este facto já não está na memória.',
+  'mem.err.failed': 'Não foi possível guardar. Tente novamente.',
   'sk.title': 'Competências',
   'sk.lead':
     'Uma competência é um conjunto de instruções para um tipo de tarefa. O assistente vê a descrição de cada competência e só lê o resto quando uma tarefa precisa.',
@@ -593,6 +625,11 @@ const pt: Catalog = {
     'Ainda não há ficheiros. Aqui aparece o que anexar e o que o assistente escrever.',
   'awr.download': 'Transferir',
   'awr.delete': 'Apagar',
+  'awr.memorySaved': 'Guardado na memória',
+  'awr.memoryUpdated': 'Memória atualizada',
+  'awr.memoryForgotten': 'Esquecido',
+  'awr.memoryUndo': 'Anular',
+  'awr.memoryUndone': 'Anulado',
   'awr.preview': 'Pré-visualização',
   'awr.remove': 'Remover {name}',
   'awr.noAttachmentsWhileBusy':
