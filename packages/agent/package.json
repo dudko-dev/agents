@@ -1,6 +1,6 @@
 {
   "name": "@dudko.dev/agent",
-  "version": "0.0.59",
+  "version": "0.0.60",
   "type": "module",
   "description": "Tool-using planning agent over MCP servers, built on the Vercel AI SDK.",
   "keywords": [
@@ -116,6 +116,7 @@
     "@ai-sdk/openai-compatible": "^3.0.0",
     "@ai-sdk/xai": "^4.0.0",
     "quickjs-emscripten": "^0.32.0",
+    "sharp": ">=0.33.0",
     "workers-ai-provider": "^4.0.0"
   },
   "peerDependenciesMeta": {
@@ -149,6 +150,9 @@
     "quickjs-emscripten": {
       "optional": true
     },
+    "sharp": {
+      "optional": true
+    },
     "workers-ai-provider": {
       "optional": true
     }
@@ -168,6 +172,7 @@
     "@types/node": "^22.9.0",
     "prettier": "^3.10.1",
     "quickjs-emscripten": "^0.32.0",
+    "sharp": "0.35.5",
     "tsup": "^9.0.0",
     "typescript": "^6.0.3",
     "workers-ai-provider": "^4.0.1"

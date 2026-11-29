@@ -94,6 +94,9 @@
     the picture from the text and the result says so; over the bounds refused, or made smaller by
     the host's `media.fitReference` - the shared `prepareReferences`, see the browser sibling's
     CLAUDE.md: same names and rules; no codec here, the hook must not block the event loop) +
+    `cli/fit-reference.ts` (the REPL's fitter: `sharp`, an optional peer, imported only there, only
+    with an image model, only if it resolves - `AGENT_MEDIA_FIT_REFERENCE` auto | on | off; the
+    library itself still ships no codec; `tests/cli-fit-reference.test.ts`) +
     `media-fit.ts` (`fitReferenceInWorker(module)`: the host's module in a `worker_threads`
     Worker evaluated from a string - no file to resolve next to the build -, one per picture,
     bytes transferred, terminated on answer / abort; `tests/fixtures/fit-reference-module.ts`) +

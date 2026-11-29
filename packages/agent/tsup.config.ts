@@ -71,5 +71,8 @@ export default defineConfig([
     entry: { cli: 'src/cli/start.ts' },
     format: ['esm'],
     banner: { js: '#!/usr/bin/env node' },
+    // sharp: the optional peer the REPL loads, when installed, to make a reference picture
+    // smaller (src/cli/fit-reference.ts). Never bundled.
+    external: ['sharp'],
   },
 ])
