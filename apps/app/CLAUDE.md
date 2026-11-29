@@ -490,12 +490,31 @@ its own.
   read again on another tab's change and before every change of this tab's - a server that left
   it is closed here, its secrets left alone; an `oauth` notice connects a server that waits for
   a sign-in), `use-mcp` (loads the manager's chunk only when there is a server - one added in
-  another tab counts, `useHasServers` - or the MCP settings are open). MCP skills,
-  elicitation and MCP Apps are OFF (nothing declared to a server): each needs its strings in
-  every locale, Apps a sandbox origin. Guards: `tests/mcp.test.ts` (incl. the source scans: who
+  another tab counts, `useHasServers` - or the MCP settings are open). Elicitation (a server's
+  question to the person during a tool call) is ON for every server, FORMS ONLY
+  (`MCP_ELICITATION` in `manager.ts`: no `url`, no `subagents` - the app opens no page a server
+  names, a helper cannot ask): the manager owns ONE queue (the React package's
+  `createElicitationQueue`, from its `./mcp` entry - aliased in `vite.config.ts`), every
+  connection hands the core its `handler`, the snapshot carries `elicitations` (the server's
+  text only) and `answerElicitation` passes an answer straight to the queue - never kept,
+  published, logged or saved; `close` cancels that server's waiting questions. `ChatRoute` →
+  `ChatScreen` → `AgentChat` `elicitations` / `onElicitationAnswer` (the package's form). MCP
+  skills (experimental) are a per-server switch, `record.skills`, OFF by default (absent or
+  anything but `true` = off; a backup without it reads as off, `McpSchema`): on, the server is
+  connected with `skills: true` and `protocol: 'auto'` (the extension needs 2026-07-28; off, no
+  `protocol` is passed - the wire as before); its skills ride on its tools into the agent, and
+  each one's text is asked for on the package's skill card (`toolApproval.onRequest`, the core's
+  `'once-per-skill'`). No `mcpSkills` / `consent` / `dynamic` setting may let one in unasked, and
+  no consent rule names a skill (`tests/consent.test.ts`). MCP Apps are OFF (nothing declared to
+  a server): they need a sandbox origin. Labels: `awr.elicit*`, `awr.skill*` (URL mode's, the
+  `'ask'` note and the dynamic-skill sentences are not mounted: the app sets none of them).
+  Guards: `tests/mcp.test.ts` (incl. the source scans: who
   may call `fetch`, who imports the connector, where a header's value goes) + mutation checks;
   `e2e/mcp.spec.ts` runs against real servers on loopback (`@dudko.dev/test-servers`, loaded by
-  name in `e2e/servers.ts` so the app's typecheck does not walk into its sources).
+  name in `e2e/servers.ts` so the app's typecheck does not walk into its sources);
+  `e2e/mcp-extras.spec.ts` the question (answered in the form, never in what the model was sent,
+  the page, React or at rest) and the skills (off, then on: listed not read, the card, allowed
+  and denied) - `MCP_RENDERS=<dir>` writes their renders.
 - `src/pwa/` — `manifest`, `sw-core` (pure: pages are never stored at run time - an OAuth
   callback's query must not reach Cache Storage - offline they get the shell; `/assets/` kept only
   as script / style / wasm / font / image; answers only from the app's own `agent-app-shell-*`

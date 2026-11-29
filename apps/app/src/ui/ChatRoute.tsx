@@ -115,7 +115,7 @@ export default function ChatRoute(props: {
   )
   // The person's MCP servers: the connector is loaded only when there is one to connect (one
   // added in another tab counts).
-  const mcp = useMcp(useHasServers()).state
+  const { state: mcp, manager: mcpManager } = useMcp(useHasServers())
   const { agent, files, takeUnavailable, takeImageRefusals, takeSearchFailures, helpers } =
     useAppAgent({
       versions: props.versions,
@@ -228,6 +228,8 @@ export default function ChatRoute(props: {
         onSettings={props.onSettings}
         facts={factStore}
         kept={kept.facts}
+        elicitations={mcp.elicitations}
+        onElicitationAnswer={mcpManager?.answerElicitation}
       />
     </div>
   )

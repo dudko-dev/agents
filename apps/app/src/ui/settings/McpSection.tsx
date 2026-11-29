@@ -229,6 +229,17 @@ const ServerRow = ({ server, manager }: { server: McpServerView; manager: McpMan
         {record.headerNames.length > 0 && `: ${record.headerNames.join(', ')}`}
       </p>
       {server.problem && <Problem problem={server.problem} />}
+      {/* The server's skills (experimental): off until the person turns them on, here. */}
+      <div className="across__row" data-mcp-skills={record.skills ? 'on' : 'off'}>
+        <span className="across__name">{t('mcp.skills')}</span>
+        <Switch
+          checked={record.skills}
+          disabled={busy}
+          label={t('mcp.skillsFor', { name: record.name })}
+          onChange={(on) => act(() => manager.setSkills(record.id, on))}
+        />
+      </div>
+      <p className="hint">{t('mcp.skillsNote')}</p>
       {status === 'connected' && (
         <details className="tools">
           <summary>{t('mcp.tools', { count: server.tools.length })}</summary>
@@ -304,6 +315,7 @@ export default function McpSection() {
         {t('mcp.title')}
       </h2>
       <p className="muted">{t('mcp.lead')}</p>
+      <p className="hint">{t('mcp.questionsNote')}</p>
       {failed && (
         <p className="error" role="alert">
           {t('err.offline')}

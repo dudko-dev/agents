@@ -217,8 +217,13 @@ export default defineConfig({
         find: '@dudko.dev/agent-web-react/styles.css',
         replacement: at('../../packages/agent-web-react/dist/styles.css'),
       },
+      // The `./mcp` entry (the elicitation queue the MCP manager hands the core): its own file.
       {
-        find: '@dudko.dev/agent-web-react',
+        find: '@dudko.dev/agent-web-react/mcp',
+        replacement: at('../../packages/agent-web-react/dist/mcp.js'),
+      },
+      {
+        find: /^@dudko\.dev\/agent-web-react$/,
         replacement: at('../../packages/agent-web-react/dist/index.js'),
       },
     ],

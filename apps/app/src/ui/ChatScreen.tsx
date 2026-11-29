@@ -13,6 +13,7 @@ import {
   createBrowserSpeaker,
   createRecordingRecognizer,
 } from '@dudko.dev/agent-web-react'
+import type { McpElicitationResult, PendingElicitation } from '@dudko.dev/agent-web-react/mcp'
 import { synthesizeWith, transcribeWith } from '../agent/voice.ts'
 import { memoryEventOf, undoMemory, undoStateOf, type MemoryEvent } from '../memory/cards.ts'
 import type { Fact } from '../memory/facts.ts'
@@ -390,6 +391,8 @@ export const ChatScreen = ({
   onSettings,
   facts,
   kept,
+  elicitations,
+  onElicitationAnswer,
 }: {
   /** Dictation, voice messages and read aloud (Settings: Voice). */
   voice: ChatVoice
@@ -431,6 +434,9 @@ export const ChatScreen = ({
   facts: FactsStore
   /** The facts as stored now (newest first): where each card stands. */
   kept: readonly Fact[]
+  /** The questions the person's MCP servers wait on (forms), and where the answer goes. */
+  elicitations: PendingElicitation[]
+  onElicitationAnswer: ((id: string, result: McpElicitationResult) => boolean) | undefined
 }) => {
   const { t, labels, locale } = useI18n()
   const controller = useMemo(() => ({ ...agent, run }), [agent, run])
@@ -590,6 +596,10 @@ export const ChatScreen = ({
         )
       }}
       showApprovalMode
+      // A server's question during a tool call: the package's form, beside the consent cards. The
+      // answer goes to the manager and on to that server - never into the chat or to the model.
+      elicitations={elicitations}
+      onElicitationAnswer={onElicitationAnswer}
       renderSubagent={renderSubagent}
       // A fact saved, changed or forgotten: a card in the answer, with its text and Undo.
       renderToolCard={(call) => {
