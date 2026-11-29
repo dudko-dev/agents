@@ -255,6 +255,9 @@ const ptBR: Catalog = {
     'Remove deste navegador suas chaves, conversas, listas de modelos e configurações, e a cópia offline do app. Os provedores não guardam nada disso.',
   'set.deleteAllConfirm':
     'Apagar suas chaves, conversas, listas de modelos e configurações deste dispositivo? Não dá para desfazer.',
+  'legal.note': 'Gratuito e sem fins comerciais, fornecido como está, sem garantia.',
+  'legal.terms': 'Termos de uso',
+  'legal.support': 'Apoiar o projeto',
   'set.deleteAllGo': 'Apagar tudo',
   'bk.backUpFirst': 'Fazer backup antes',
   'bk.title': 'Backup',

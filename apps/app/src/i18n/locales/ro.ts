@@ -254,6 +254,9 @@ const ro: Catalog = {
     'Elimină din acest browser cheile, conversațiile, listele de modele și setările dumneavoastră, precum și copia offline a aplicației. Furnizorii nu păstrează nimic din acestea.',
   'set.deleteAllConfirm':
     'Ștergeți cheile, conversațiile, listele de modele și setările de pe acest dispozitiv? Acțiunea nu poate fi anulată.',
+  'legal.note': 'Gratuit și necomercial, furnizat ca atare, fără garanție.',
+  'legal.terms': 'Condiții de utilizare',
+  'legal.support': 'Susținerea proiectului',
   'set.deleteAllGo': 'Ștergeți tot',
   'bk.backUpFirst': 'Faceți întâi o copie',
   'bk.title': 'Copie de rezervă',

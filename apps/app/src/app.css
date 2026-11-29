@@ -292,6 +292,23 @@ h1 {
   font-size: 0.875rem;
 }
 
+/* What the app is, and the terms / support links: each link a target of 40 px, on a line that wraps. */
+.legal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 16px;
+  margin-top: 24px;
+}
+.legal span {
+  flex-basis: 100%;
+}
+.legal a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+}
+
 .note {
   padding: 10px 12px;
   border-left: 3px solid var(--c-accent);

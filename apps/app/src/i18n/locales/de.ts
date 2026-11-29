@@ -254,6 +254,9 @@ const de: Catalog = {
     'Entfernt Ihre Schlüssel, Unterhaltungen, Modelllisten und Einstellungen aus diesem Browser sowie die Offline-Kopie der App. Die Anbieter speichern nichts davon.',
   'set.deleteAllConfirm':
     'Ihre Schlüssel, Unterhaltungen, Modelllisten und Einstellungen von diesem Gerät löschen? Das lässt sich nicht rückgängig machen.',
+  'legal.note': 'Kostenlos und nicht kommerziell, bereitgestellt wie besehen, ohne Gewährleistung.',
+  'legal.terms': 'Nutzungsbedingungen',
+  'legal.support': 'Projekt unterstützen',
   'set.deleteAllGo': 'Alles löschen',
   'bk.backUpFirst': 'Zuerst sichern',
   'bk.title': 'Sicherung',

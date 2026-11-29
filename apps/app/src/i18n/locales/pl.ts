@@ -254,6 +254,9 @@ const pl: Catalog = {
     'Usuwa z tej przeglądarki Twoje klucze, czaty, listy modeli i ustawienia oraz kopię offline aplikacji. Dostawcy niczego z tego nie przechowują.',
   'set.deleteAllConfirm':
     'Usunąć Twoje klucze, czaty, listy modeli i ustawienia z tego urządzenia? Tego nie można cofnąć.',
+  'legal.note': 'Bezpłatny i niekomercyjny, udostępniany w obecnej postaci, bez gwarancji.',
+  'legal.terms': 'Warunki korzystania',
+  'legal.support': 'Wsparcie projektu',
   'set.deleteAllGo': 'Usuń wszystko',
   'bk.backUpFirst': 'Najpierw kopia zapasowa',
   'bk.title': 'Kopia zapasowa',

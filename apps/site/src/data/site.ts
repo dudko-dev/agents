@@ -4,6 +4,20 @@ import agentWebReact from '../../../../packages/agent-web-react/package.json'
 
 export const SITE = 'https://agent.dudko.dev'
 export const REPO = 'https://github.com/dudko-dev/agents'
+
+/**
+ * Where to donate: the same list as the repository's `.github/FUNDING.yml` and the packages'
+ * `funding` (one source for the footer and the terms page). A donation buys nothing: /terms/.
+ */
+export const DONATE = [
+  { label: 'Donate', href: 'https://dudko.dev/donate' },
+  { label: 'Buy Me a Coffee', href: 'https://www.buymeacoffee.com/dudko.dev' },
+  { label: 'PayPal', href: 'https://paypal.me/dudkodev' },
+  { label: 'Patreon', href: 'https://patreon.com/dudko_dev' },
+] as const
+
+/** When /terms/ last changed: shown at its top. */
+export const TERMS_UPDATED = '2026-11-29'
 export const TITLE = 'Planning AI agents for Node and the browser'
 export const DESCRIPTION =
   'Open-source TypeScript agents that plan, call MCP tools, replan and answer. One loop for Node servers and for the browser, with React bindings and a live demo.'

@@ -250,6 +250,9 @@ const nl: Catalog = {
     'Verwijdert je sleutels, chats, modellijsten en instellingen uit deze browser, en de offline kopie van de app. Aanbieders bewaren hier niets van.',
   'set.deleteAllConfirm':
     'Je sleutels, chats, modellijsten en instellingen van dit apparaat verwijderen? Dit kan niet ongedaan worden gemaakt.',
+  'legal.note': 'Gratis en niet-commercieel, geleverd zoals het is, zonder garantie.',
+  'legal.terms': 'Gebruiksvoorwaarden',
+  'legal.support': 'Het project steunen',
   'set.deleteAllGo': 'Alles verwijderen',
   'bk.backUpFirst': 'Eerst een back-up maken',
   'bk.title': 'Back-up',

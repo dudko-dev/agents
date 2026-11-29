@@ -255,6 +255,9 @@ const ca: Catalog = {
     'Elimina d’aquest navegador les teves claus, xats, llistes de models i configuració, i la còpia fora de línia de l’aplicació. Els proveïdors no en guarden res.',
   'set.deleteAllConfirm':
     'Vols esborrar les teves claus, xats, llistes de models i configuració d’aquest dispositiu? No es pot desfer.',
+  'legal.note': 'Gratuït i sense ànim de lucre, es proporciona tal com és, sense cap garantia.',
+  'legal.terms': "Condicions d'ús",
+  'legal.support': 'Donar suport al projecte',
   'set.deleteAllGo': 'Esborra-ho tot',
   'bk.backUpFirst': 'Fes primer una còpia',
   'bk.title': 'Còpia de seguretat',

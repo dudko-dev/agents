@@ -32,7 +32,7 @@ import { useConnections } from './state/use-connections.ts'
 import { deleteEverything } from './state/wipe.ts'
 import { KeyForm } from './ui/KeyForm.tsx'
 import { Mark } from './ui/Mark.tsx'
-import { OnboardingIntro, Page, ProviderPicker } from './ui/Onboarding.tsx'
+import { LegalLinks, OnboardingIntro, Page, ProviderPicker } from './ui/Onboarding.tsx'
 import { ScreenHead } from './ui/ScreenHead.tsx'
 import { SettingsScreen, type SettingsTab } from './ui/Settings.tsx'
 import { ProviderModelsScreen, TiersScreen } from './ui/TiersScreen.tsx'
@@ -532,6 +532,7 @@ export const App = ({
       <Suspense fallback={null}>
         <RestoreStart />
       </Suspense>
+      <LegalLinks />
     </Page>
   )
 }

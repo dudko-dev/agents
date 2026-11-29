@@ -44,6 +44,11 @@ private apps and private examples (with their shared package):
   rendered from `scripts/og-card.html` by `pnpm nx build site && pnpm --filter site og-cards`
   (Chromium and the Inter font; not part of the Cloudflare build) - run it after a visible change
   to the demo or the editor and commit the PNGs.
+  `/terms/` (`src/pages/terms.astro`) is the terms of use - a free, non-commercial project, as is,
+  no warranty or liability, your keys and providers, the model's output, data on the device;
+  `TERMS_UPDATED` in `src/data/site.ts` is its date (change it with the text). `DONATE` there is
+  the list of donation links (the same as `.github/FUNDING.yml` and the packages' `funding`): the
+  footer and the terms page show it. The app links both (`LegalLinks`).
   Files for machines (`llms.txt`, `robots.txt`, the sitemap, the manifest) are never linked from the
   interface - no footer or menu entry: crawlers find them by their well-known paths. Check every
   page at phone width for sideways scroll before pushing.

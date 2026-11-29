@@ -2,7 +2,7 @@
 import '../styles/tokens.css'
 import '../styles/site.css'
 import markRaw from '../assets/mark.svg?raw'
-import { REPO, SITE } from '../data/site'
+import { DONATE, REPO, SITE } from '../data/site'
 
 interface Props {
   title: string
@@ -71,6 +71,19 @@ const year = new Date().getFullYear()
           <p class="footer__note">
             MIT licensed. © {year} <a href="https://dudko.dev">Siarhei Dudko</a>.
           </p>
+          <p class="footer__note">
+            Free and non-commercial, provided as is: <a href="/terms/">terms of use</a>.
+          </p>
+          <p class="footer__note footer__support">
+            <span>Support the project:</span>
+            {
+              DONATE.map((d) => (
+                <a href={d.href} rel="noopener">
+                  {d.label}
+                </a>
+              ))
+            }
+          </p>
         </div>
         <nav class="footer__links" aria-label="Footer">
           <a href="/app/" data-astro-reload>The app</a>
@@ -84,6 +97,7 @@ const year = new Date().getFullYear()
           <a href={REPO}>GitHub</a>
           <a href="https://www.npmjs.com/org/dudko.dev">npm</a>
           <a href="/license/">License</a>
+          <a href="/terms/">Terms</a>
         </nav>
       </div>
     </footer>

@@ -1,0 +1,161 @@
+---
+// The terms of use of this site, the app, the demos and the demo MCP server. Plain text, kept
+// short: what the project is (free, non-commercial, as is), what it does not promise, and what is
+// whose (keys, providers, data, the model's output). The date is TERMS_UPDATED in data/site.ts.
+import Base from '../layouts/Base.astro'
+import { DONATE, REPO, TERMS_UPDATED } from '../data/site'
+
+const updated = new Date(`${TERMS_UPDATED}T00:00:00Z`).toLocaleDateString('en-GB', {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+})
+---
+
+<Base
+  title="Terms of use · dudko.dev agents"
+  description="Terms of use of agent.dudko.dev, its app and demos: a free, non-commercial open-source project, provided as is, without warranty or liability. Your keys, your providers."
+  path="/terms/"
+>
+  <section class="section">
+    <article class="wrap wrap--narrow terms">
+      <h1>Terms of use</h1>
+      <p class="terms__date">Last updated: <time datetime={TERMS_UPDATED}>{updated}</time></p>
+      <p class="terms__lead">
+        This site (agent.dudko.dev), its documentation, the app at <a href="/app/">/app/</a>, the
+        demo, the pipeline editor, the demo MCP server at <code>/mcp/demo</code> and the packages{' '}
+        <code>@dudko.dev/agent</code>, <code>@dudko.dev/agent-web</code> and{' '}
+        <code>@dudko.dev/agent-web-react</code> are a free, non-commercial, open-source project of{' '}
+        <a href="https://dudko.dev">Siarhei Dudko</a> ("we"). By using them you accept these terms.
+        If you do not accept them, do not use them.
+      </p>
+
+      <h2>Free and non-commercial</h2>
+      <p>
+        Nothing here is sold. There are no accounts, plans, payments or ads, and no contract for a
+        service: we promise no support, availability, response time or continued existence of any
+        page or feature. The code is open source under the <a href="/license/">MIT License</a>,
+        which governs the code; these terms govern this site and what it hosts.
+      </p>
+
+      <h2>As is, without warranty</h2>
+      <p>
+        Everything is provided "as is" and "as available", without warranty of any kind, express or
+        implied, including merchantability, fitness for a particular purpose, non-infringement,
+        accuracy, security, and operation without interruption or error. Pages and features may
+        change, break or stop at any time, without notice.
+      </p>
+
+      <h2>No liability</h2>
+      <p>
+        To the fullest extent the applicable law allows, the author and the contributors are not
+        liable for any loss or damage of any kind - direct, indirect, incidental, special,
+        consequential or punitive - arising from the use of, or the inability to use, the site, the
+        app, the demos, the demo MCP server or the packages. This includes lost or leaked data, lost
+        profit, charges from model providers, and anything an AI model or an agent wrote, made or
+        did. Where the law does not allow a limitation, the liability is limited as far as the law
+        allows.
+      </p>
+
+      <h2>Your keys, your providers</h2>
+      <p>
+        The app and the demo call AI model providers (such as Google, Anthropic, OpenAI, OpenRouter,
+        DeepSeek, Alibaba Cloud Model Studio and Moonshot AI) straight from your browser, with API
+        keys you supply. Your use of a provider is between you and that provider: its terms, prices
+        and data policies apply. You pay it for what is used with your key, including what an agent
+        spends for you - planning, tool calls, pictures, searches, speech. Set spending limits with
+        the provider. We are not affiliated with any provider; their names only say which service
+        you connect.
+      </p>
+
+      <h2>What a model makes</h2>
+      <p>
+        Models make mistakes. An answer, file, piece of code, picture or search result can be wrong,
+        incomplete, out of date or offensive. Check it before you rely on it; it is not
+        professional advice - medical, legal, financial or any other. An agent can also act: write
+        and delete files in its workspace, run code in its sandbox, call the MCP servers you connect.
+        You choose what it may do (its consent mode, the tools and servers you add), and you are
+        responsible for it.
+      </p>
+
+      <h2>Your data</h2>
+      <p>
+        The app keeps your keys (encrypted), chats, files, memory and settings in your browser, on
+        your device. We run no server that receives them, and nothing of them is sent to us. What
+        you send to a model goes to that model's provider. Clearing the browser's data, or "Delete
+        everything on this device", removes them for good; backups are yours to make and keep. The
+        site is served by Cloudflare, which processes technical data of each request (such as the IP
+        address) to deliver and protect it. The site sets no cookies of its own and runs no
+        analytics.
+      </p>
+
+      <h2>The demo MCP server</h2>
+      <p>
+        <code>/mcp/demo</code> is a public demonstration with limits against abuse. Do not send it
+        personal or confidential data. It may be limited, changed or switched off at any time.
+      </p>
+
+      <h2>Fair use</h2>
+      <p>
+        Do not use the site, the app or the demo server to break the law, to harm others, or to
+        attack, overload or probe them. A provider's own usage policy applies to what you ask its
+        models.
+      </p>
+
+      <h2 id="support">Support the project</h2>
+      <p>
+        The project is free. If it helps you, you can support it:{' '}
+        {
+          DONATE.map((d, i) => (
+            <>
+              {i > 0 && ', '}
+              <a href={d.href} rel="noopener">
+                {d.label}
+              </a>
+            </>
+          ))
+        }. A donation is a voluntary gift: it buys no service, support, priority, feature or
+        warranty, and it does not change these terms.
+      </p>
+
+      <h2>Changes and contact</h2>
+      <p>
+        These terms may change; the date at the top says when they last did. Using the site after a
+        change means you accept the new terms. Questions and reports: <a href={`${REPO}/issues`}
+          >the project's issues on GitHub</a
+        >.
+      </p>
+    </article>
+  </section>
+</Base>
+
+<style>
+  .terms h1 {
+    margin: 0 0 var(--space-2);
+    font-size: var(--text-4xl);
+    line-height: var(--leading-tight);
+  }
+  .terms h2 {
+    margin: var(--space-8) 0 var(--space-3);
+    /* A link to a section (#support) lands below the sticky header, not under it. */
+    scroll-margin-top: 6rem;
+    font-size: var(--text-xl);
+    line-height: var(--leading-tight);
+  }
+  .terms p {
+    margin: 0 0 var(--space-4);
+    color: var(--c-text-muted);
+    line-height: var(--leading-normal);
+  }
+  .terms__date {
+    font-size: var(--text-sm);
+  }
+  .terms__lead {
+    padding-bottom: var(--space-6);
+    border-bottom: 1px solid var(--c-border);
+  }
+  .terms code {
+    overflow-wrap: anywhere;
+  }
+</style>
