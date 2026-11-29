@@ -14,6 +14,7 @@ import {
 import { startLocalMcpServer, type LocalMcpServer } from './servers.ts'
 import {
   countDecrypts,
+  countWrites,
   cspOf,
   deaf,
   decryptsOf,
@@ -24,6 +25,7 @@ import {
   releaseStream,
   tapChannels,
   wireOf,
+  writesOf,
 } from './tabs.ts'
 import { expect, test } from './test.ts'
 
@@ -412,6 +414,7 @@ test('settings changed in one tab apply in the other, are never written back old
   await mockGemini(a, plainly(goals))
   await startA(a)
   const b = await tab(context)
+  await countWrites(b, 'agent-app:settings')
   await mockGemini(b, plainly(goals))
   await openB(b)
   // C misses the browser's storage events: it keeps the settings it read at load.
@@ -428,9 +431,11 @@ test('settings changed in one tab apply in the other, are never written back old
   const stored = () =>
     a.evaluate(() => JSON.parse(localStorage.getItem('agent-app:settings') ?? '{}'))
 
-  // The consent mode, picked in A: B takes it, and does not write its own back.
+  // The consent mode, picked in A: B takes it, and does not write its own back - B writes no
+  // settings at all for a change it only follows.
   await pickMode(a, /^Read only/)
   await expect(mode(b)).toHaveClass(/awr-mode--read-only/)
+  expect(await writesOf(b)).toBe(0)
   await expect(mode(a)).toHaveClass(/awr-mode--read-only/)
   expect((await stored()).approvalMode).toBe('read-only')
 
@@ -445,6 +450,7 @@ test('settings changed in one tab apply in the other, are never written back old
   await openSettings(b, 'Skills')
   await expect(b.locator('[data-skill="computing-with-sql"]').getByRole('switch')).not.toBeChecked()
   await backToChat(b)
+  expect(await writesOf(b)).toBe(0)
 
   // C never heard of any of it - and its own change goes over what is stored, not over its copy.
   await expect(mode(c)).toHaveClass(/awr-mode--ask-writes/)

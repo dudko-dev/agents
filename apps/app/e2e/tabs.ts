@@ -148,3 +148,18 @@ export const cspOf = (tab: Page): Promise<string[]> =>
   tab.isClosed()
     ? Promise.resolve([])
     : tab.evaluate(() => (window as unknown as { __csp?: string[] }).__csp ?? [])
+
+/** How many times the page wrote `key` to localStorage (`writesOf`). */
+export const countWrites = (page: Page, key: string) =>
+  page.addInitScript((key: string) => {
+    const w = window as unknown as { __writes: number }
+    w.__writes = 0
+    const setItem = Storage.prototype.setItem
+    Storage.prototype.setItem = function (this: Storage, k: string, v: string) {
+      if (this === window.localStorage && k === key) w.__writes++
+      return setItem.call(this, k, v)
+    }
+  }, key)
+
+export const writesOf = (page: Page): Promise<number> =>
+  page.evaluate(() => (window as unknown as { __writes: number }).__writes)

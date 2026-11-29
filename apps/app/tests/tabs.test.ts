@@ -55,6 +55,8 @@ const channelOf = (db: string) => `@dudko.dev/agent-web/storage:${encodeURICompo
 /** A page of the origin posting on a database's channel - any page can. */
 const page = (db: string) => {
   const ch = new BroadcastChannel(channelOf(db))
+  // A failed test that leaves it open must not keep the process alive.
+  ;(ch as unknown as { unref?: () => void }).unref?.()
   return {
     post: (message: Record<string, unknown>) =>
       ch.postMessage({ v: 1, t: 'change', from: 'otherTab1', ...message }),
@@ -65,6 +67,7 @@ const page = (db: string) => {
 /** Everything posted on a database's channel by this tab, as it arrives. */
 const spy = (db: string) => {
   const ch = new BroadcastChannel(channelOf(db))
+  ;(ch as unknown as { unref?: () => void }).unref?.()
   const messages: Record<string, unknown>[] = []
   ch.onmessage = (e) => messages.push(e.data as Record<string, unknown>)
   return { messages, close: () => ch.close() }
