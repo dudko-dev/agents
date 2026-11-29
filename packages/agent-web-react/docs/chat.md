@@ -910,6 +910,12 @@ a hostile app, `e2e/apps.spec.ts`):
   scripts, styles, images, fonts, media. Nothing declared, nothing reached. Each origin is checked
   again here (`mcpAppOrigin`): a keyword, a scheme, a path, `*` or a `;` that would add a directive
   is dropped. Nested frames, workers, plugins, forms and `<base>` are refused whatever was declared.
+- **WebAssembly compiles; code from strings does not.** The policy carries `'wasm-unsafe-eval'`
+  (a tracer, a codec, a parser built to WebAssembly runs in the app's frame; the specification's
+  default policy leaves it out, and a server cannot ask for it - it declares origins, not
+  keywords). It adds no reach: a module calls only what the app's own script hands it, and the
+  network is still `connect-src`. `eval`, `new Function` and string timers stay refused
+  (`'unsafe-eval'` is never granted, declared or not).
 - **No self-navigation, a policy it cannot pre-empt.** The app is framed by a shell document of
   ours: its policy is first in the app's own document AND inherited from the shell, and the shell's
   `frame-src 'none'` stops the app navigating itself (each navigation would be a request).
@@ -1071,7 +1077,7 @@ The page's headers (`mcpAppSandboxHeaders`) - serve them exactly, or the boundar
 
 | Header | Value | Why |
 | --- | --- | --- |
-| `Content-Security-Policy` | the app's policy (`default-src 'none'`, scripts / styles inline, its declared origins only, `frame-src 'none'`, `worker-src 'none'`, `form-action 'none'`, `base-uri 'none'`) + `frame-ancestors <hosts>` | the app's frame inherits it, and so does every document the app can reach on that origin; only your pages may frame it (a pattern is widened to `https://*.<rest>` here: CSP cannot say "one label"; the page's script holds it to one) |
+| `Content-Security-Policy` | the app's policy (`default-src 'none'`, scripts / styles inline, WebAssembly (`'wasm-unsafe-eval'`, never `'unsafe-eval'`), its declared origins only, `frame-src 'none'`, `worker-src 'none'`, `form-action 'none'`, `base-uri 'none'`) + `frame-ancestors <hosts>` | the app's frame inherits it, and so does every document the app can reach on that origin; only your pages may frame it (a pattern is widened to `https://*.<rest>` here: CSP cannot say "one label"; the page's script holds it to one) |
 | `X-Content-Type-Options` | `nosniff` | |
 | `Cache-Control` | `no-store` | a policy is never served from a stale copy |
 | `Referrer-Policy` | `no-referrer` | |

@@ -32,12 +32,18 @@ export interface McpAppPolicyOrigins {
  * network ONLY where the resource declared it. Nested frames, workers, plugins, forms and `<base>`
  * are refused whatever was declared (a frame the app may embed would also be a place it may
  * navigate itself to). The lists must already be checked origins: nothing here re-checks them.
+ *
+ * `'wasm-unsafe-eval'` lets the app compile WebAssembly (a tracer, a codec, a parser), which the
+ * specification's default policy leaves out and a server cannot ask for (it declares origins, not
+ * keywords). It adds no reach: a module only calls what the app's own script hands it, and the
+ * network stays `connect-src`. `eval`, `new Function` and string timers stay refused - that is
+ * `'unsafe-eval'`, which is never granted.
  */
 export const mcpAppPolicy = ({ connect, resources }: McpAppPolicyOrigins): string => {
   const from = resources.length > 0 ? ` ${resources.join(' ')}` : ''
   return [
     "default-src 'none'",
-    `script-src 'unsafe-inline'${from}`,
+    `script-src 'unsafe-inline' 'wasm-unsafe-eval'${from}`,
     `style-src 'unsafe-inline'${from}`,
     `img-src data: blob:${from}`,
     `font-src data:${from}`,

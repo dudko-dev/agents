@@ -1,3 +1,8 @@
+# 0.0.42 / 2026-11-29
+
+### :bug: Bug Fixes
+- Several tabs: a re-read of the open chat never replaces this tab's own unsaved turn. `useChatHistory` reads the chat again on another tab's save notice and at the end of a run followed from another tab; when this tab still has messages of its own that no saved record holds, they are saved first (merged by `mergeChatRecord`) and the merged record is shown - before, a tab the browser froze could lose its turn in a window of about one frame. The hook's reads and saves of the open chat go one at a time and look at the view when their turn comes, and none saves while a run goes on or while a loaded chat has not rendered yet (#162)
+
 # 0.0.41 / 2026-11-29
 
 ### :tada: Enhancements

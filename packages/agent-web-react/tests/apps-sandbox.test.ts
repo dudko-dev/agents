@@ -129,7 +129,7 @@ test('guard policy: the page’s frame and the sandbox page build the same polic
   assert.equal(policy, mcpAppCsp(declared))
   assert.match(policy, /connect-src https:\/\/api\.example\.com;/)
   assert.match(policy, /frame-src 'none'/)
-  assert.doesNotMatch(policy, /ok\.example|unsafe-eval|player/)
+  assert.doesNotMatch(policy, /ok\.example|'unsafe-eval'|player/)
 })
 
 // ── the policy in the URL ────────────────────────────────────────────────────────────────────

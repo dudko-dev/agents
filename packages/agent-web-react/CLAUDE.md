@@ -216,7 +216,9 @@ against its production build.
 - MCP Apps (the `io.modelcontextprotocol/ui` extension) — `src/mcp-app.ts`: the frame's security
   core as pure code (no React, no DOM): `mcpAppCsp` (the app's policy from its resource's declared
   origins ONLY, each re-checked with the core's `mcpAppOrigin`; frames / workers / `<base>` never
-  granted), `buildMcpAppDocument` (the shell: the policy first, one inner `sandbox="allow-scripts"`
+  granted; `'wasm-unsafe-eval'` always - WebAssembly compiles, a server cannot declare a keyword -
+  and `'unsafe-eval'` never: the test app's `wasm` / `eval` / `new-function` / `string-timer`
+  probes in both e2e modes), `buildMcpAppDocument` (the shell: the policy first, one inner `sandbox="allow-scripts"`
   frame with the same policy first in it, and `MCP_APP_RELAY` - by window, never the reserved
   `ui/notifications/sandbox-*`), `appLinkOf`, `appMessageTextOf`, and `McpAppBridge` (the
   extension's JSON-RPC: an allow-list of methods, parameters checked, `MCP_APP_MAX_IN_FLIGHT`,

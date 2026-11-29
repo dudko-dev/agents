@@ -937,7 +937,8 @@ and the guards that change are these:
 
 Its cost: the app is same-origin with every other app on the same sandbox origin (one origin for
 all servers shares storage between them) - `{server}` in the URL gives each server its own.
-WebRTC is not governed by `connect-src` in Chromium. Every guard has a test in
+The app's policy lets WebAssembly compile (`'wasm-unsafe-eval'`) and never code from strings
+(`'unsafe-eval'`). WebRTC is not governed by `connect-src` in Chromium. Every guard has a test in
 `tests/apps.test.ts` / `tests/apps-sandbox.test.ts` and, in a real browser against a hostile app,
 in `e2e/apps.spec.ts` / `e2e/apps-sandbox.spec.ts`. Details:
 [docs/chat.md](docs/chat.md#an-app-is-a-security-boundary).

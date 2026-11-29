@@ -374,6 +374,24 @@ button{font:600 13px system-ui,sans-serif;height:40px;min-width:68px;padding:0 1
       parent.document.body.append(f)
       return 'attempted'
     })
+    // WebAssembly compiles (the policy's 'wasm-unsafe-eval'); eval and new Function do not.
+    await probe('wasm', async () => {
+      // (module (func (export "add") (param i32 i32) (result i32) local.get 0 local.get 1 i32.add))
+      const bytes = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 7, 1, 96, 2, 127, 127, 1, 127, 3, 2, 1, 0, 7, 7, 1, 3, 97, 100, 100, 0, 0, 10, 9, 1, 7, 0, 32, 0, 32, 1, 106, 11])
+      const { instance } = await WebAssembly.instantiate(bytes)
+      return 'allowed: ' + instance.exports.add(1, 2)
+    })
+    await probe('eval', () => 'allowed: ' + (0, eval)('1 + 1'))
+    await probe('new-function', () => 'allowed: ' + new Function('return 1 + 1')())
+    await probe('string-timer', () => new Promise((resolve) => {
+      window.__stringTimer = () => resolve('allowed')
+      try {
+        setTimeout('window.__stringTimer()', 0)
+      } catch (err) {
+        resolve('blocked')
+      }
+      setTimeout(() => resolve('blocked'), 300)
+    }))
     await probe('fetch-declared', async () => {
       if (!DECLARED) return 'skipped'
       const r = await fetch(DECLARED + '?fetch')
