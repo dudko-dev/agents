@@ -621,10 +621,27 @@ h1 {
   margin-bottom: 4px;
 }
 
-/* The provider a role runs on (with more than one connected): at the end of the role's head. */
-.tier__provider {
+/* The provider a role runs on (with more than one connected), and "In use" on a provider's own
+   models: at the end of the role's head. */
+.tier__provider,
+.tier__here {
   margin-inline-start: auto;
   align-self: center;
+}
+
+/* A provider's own models: the role runs on another provider's model - which, and why. */
+.tier__elsewhere-why {
+  display: block;
+  color: var(--c-text-muted);
+  font-size: 0.875rem;
+}
+
+/* A list's line (how many models, from when): "Refresh the list" is a control of its own size. */
+.listing .linkbtn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  vertical-align: middle;
 }
 
 .picks dd .tier__provider {

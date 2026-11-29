@@ -43,6 +43,18 @@ its own.
   to another provider - `tests/helpers.test.ts` and `e2e/mix-providers.spec.ts` (every request of
   both providers read for the other's key) are the guards, each with a mutation check. The agent
   is keyed on every involved credential's VERSION, never on a secret.
+  Two screens show them (`nav.ts`): the ROLES (`tiers`: the In use card's Models, the chat's
+  "Choose another model", and where a connected key lands - with a second provider "Auto across
+  providers" turns on by default, so that is where what changed is seen and undone) - every
+  connected provider's models, "Auto across providers"; and ONE PROVIDER'S MODELS (`models`: its
+  card's Models in Settings → Models and → Providers) - what THAT provider gives each role (the
+  model in use when the role runs on it, else its own `pickTiers` pick), a list of its models
+  only, the same setter (`roleModels[tier] = { provider, id }`; "Automatic" clears the choice); a
+  role that runs on another provider's model says which ("In use: Claude Opus 5.5 · Anthropic")
+  and its list shows a placeholder, never this provider's model as in use; no "Auto across" switch
+  (global), a button to the roles instead. With one provider connected `models` IS the roles
+  screen (no extra step). `providerRoles` / `offeredModels` in `models/roles.ts`;
+  `e2e/provider-models.spec.ts`.
 - **Consent as the core does it.** `toolApproval` defaults to `ask-writes`: `run_js` is a write
   for consent, so it asks (the card shows the code), and so do `fs_write`, `fs_delete` and every
   MCP tool; `run_sql` / `sql_tables` are read-only (one in-memory database per run, nothing
@@ -91,9 +103,9 @@ its own.
 
 - `src/main.tsx` — boot: settings, locale detection, catalog, `<html lang>`, the root
   `ErrorBoundary` ("Reload" / "Reset this chat": never a blank page), SW registration (production
-  only). `src/App.tsx` — screens (start → connect → tiers → chat, settings), the chat provider
-  (`roles.chat`). `src/nav.ts` — the screens as history entries (`Screen`, `entryOf`: a state read
-  back from the browser is checked): `home` is the chat (or the start screen with no provider),
+  only). `src/App.tsx` — screens (start → connect → tiers → chat, settings; a provider's
+  `models`), the chat provider (`roles.chat`). `src/nav.ts` — the screens as history entries
+  (`Screen`, `entryOf`: a state read back from the browser is checked): `home` is the chat (or the start screen with no provider),
   every screen above it is one entry deeper, so the browser's Back is the Back button; Close and
   Esc go back that many entries at once (`useScreen` in `App.tsx`), asking first when a form
   holds typed text (`hasUnsavedInput`). `ui/ScreenHead.tsx` is the sticky header of those screens
@@ -186,7 +198,10 @@ its own.
   says so - Models' card, Settings → Models; the choice is kept), `legacyRoleModels` (before
   settings version 4: ids of the chat provider's `models-db` record), `acrossOn` (default on only
   with more than one provider), `singleRolePicks`, `runFacts` (the run's window = the smallest of
-  the three; `inputs.images` = the AND of their vision). `tests/roles.test.ts` on the fixtures.
+  the three; `inputs.images` = the AND of their vision), `offeredModels` / `providerRoles` (a
+  provider's own models screen: its models only; per role the model it gives and what its list
+  shows - this provider's chosen model, Automatic, or `elsewhere` when the role runs on another
+  provider's). `tests/roles.test.ts` on the fixtures.
 - `src/models/` — `families` (the family tables as one dated `FAMILY_DATA`; `tests/families.test.ts`
   fails when a fixture's newest model is in no family - update the data, or list it under
   `reviewedOutside`; Qwen's listing has ids only, so whether a model calls tools, its window and

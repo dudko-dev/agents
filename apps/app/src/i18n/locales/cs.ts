@@ -51,9 +51,13 @@ const cs: Catalog = {
   'err.run':
     'Odpověď se nepodařilo dokončit. Zkuste to znovu; pokud se to opakuje, zkontrolujte poskytovatele a jeho modely v nastavení.',
   'tiers.title': 'Modely',
+  'tiers.providerTitle': 'Modely poskytovatele {provider}',
   'tiers.lead': 'Vybrané pro vás z nabídky {provider}. Každý můžete změnit.',
   'tiers.leadAll':
     'Vybrané pro vás z nabídky vašich poskytovatelů. Pro každou roli můžete zvolit jakýkoli model kteréhokoli z nich.',
+  'tiers.providerLead':
+    'Model, který {provider} dává každé roli. Zvolte některý z jeho modelů a použije se pro tuto roli.',
+  'tiers.allRoles': 'Role napříč všemi poskytovateli',
   'tiers.smart': 'Chytrý',
   'tiers.smartHint': 'Plánuje práci a píše odpověď.',
   'tiers.medium': 'Vyvážený',
@@ -67,7 +71,10 @@ const cs: Catalog = {
   'tiers.fallback':
     'Vámi zvolený model {model} ({provider}) teď není dostupný, takže pro tuto roli platí „Automaticky“.',
   'tiers.inUse': 'Používané',
+  'tiers.inUseHere': 'Používá se',
+  'tiers.inUseElsewhere': 'Používá se: {model} · {provider}',
   'tiers.auto': 'Automaticky',
+  'tiers.chooseHere': 'Zvolte model…',
   'tiers.window': 'kontext: {tokens} tokenů',
   'tiers.count': {
     one: '{count} vhodný model',
