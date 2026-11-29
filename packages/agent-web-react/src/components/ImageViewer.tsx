@@ -231,6 +231,9 @@ export const ImageViewerProvider = ({
   <ImageViewerContext.Provider value={{ enabled, render }}>{children}</ImageViewerContext.Provider>
 )
 
+/** Whether pictures here open in the viewer (`imageViewer`; else `ImageThumb` is a plain link). */
+export const useImageViewerOn = (): boolean => useContext(ImageViewerContext).enabled
+
 /** `.png` for a `data:image/png…` URL (a picture that has no file name of its own). */
 export const imageExtensionOf = (src: string): string => {
   const type = /^data:image\/([a-z0-9.+-]+)/i.exec(src)?.[1]?.toLowerCase()

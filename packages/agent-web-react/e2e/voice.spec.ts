@@ -247,6 +247,20 @@ test("Listen reads an answer in ITS language (a Russian answer in an English int
 const fakeRecognition = (page: Page) =>
   page.addInitScript(() => {
     const w = window as unknown as Record<string, unknown>
+    // The page's running intervals by delay: the mic's clock must stop with the listening.
+    const running = new Map<number, number>()
+    const setI = window.setInterval.bind(window)
+    const clearI = window.clearInterval.bind(window)
+    window.setInterval = ((fn: TimerHandler, ms?: number, ...rest: unknown[]) => {
+      const id = setI(fn, ms, ...rest)
+      running.set(id, ms ?? 0)
+      return id
+    }) as typeof window.setInterval
+    window.clearInterval = (id?: number) => {
+      if (id !== undefined) running.delete(id)
+      clearI(id)
+    }
+    w.__intervals = (ms: number) => [...running.values()].filter((v) => v === ms).length
     let current: Record<string, unknown> | undefined
     class FakeRecognition {
       lang = ''
@@ -287,13 +301,20 @@ test('dictation: the mic is unmistakable while it listens - filled, a stop squar
   await mockGemini(page, () => ({ text: 'ok' }))
   await openWithKey(page)
   const mic = page.locator('.awr-mic')
-  await expect(mic).toHaveAttribute('aria-pressed', 'false')
+  // Not a toggle: its NAME says what it does (the APG: a name that changes means no aria-pressed).
+  await expect(mic).not.toHaveAttribute('aria-pressed')
   await expect(mic).toHaveAccessibleName('Dictate (speech to text)')
   const idle = await mic.evaluate((el) => getComputedStyle(el).backgroundColor)
+  // The 500 ms timers of the page before the mic listens (the clock adds one, only while on).
+  const timers = () =>
+    page.evaluate(() =>
+      (window as never as { __intervals: (ms: number) => number }).__intervals(500),
+    )
+  const baseline = await timers()
 
   await mic.click()
   await expect(mic).toHaveClass(/\bis-on\b/)
-  await expect(mic).toHaveAttribute('aria-pressed', 'true')
+  await expect(mic).not.toHaveAttribute('aria-pressed')
   await expect(mic).toHaveAccessibleName('Listening — tap to finish')
   await expect(mic).toHaveAttribute('title', 'Stop dictation')
   // A solid fill, not the idle button's - and it stays so under the pointer (a phone's tap
@@ -314,6 +335,7 @@ test('dictation: the mic is unmistakable while it listens - filled, a stop squar
   await expect(time).toHaveText('0:00')
   await expect(time).toHaveText('0:01', { timeout: 3000 })
   await expect(time).toHaveText('0:02', { timeout: 3000 })
+  expect(await timers()).toBe(baseline + 1)
 
   // The tap: finishing - calm, a spinner, no ring, no time - then the words, and idle again.
   await mic.click()
@@ -322,10 +344,12 @@ test('dictation: the mic is unmistakable while it listens - filled, a stop squar
     .toBe('stopping')
   await expect(mic).toHaveClass(/\bis-busy\b/)
   await expect(mic).not.toHaveClass(/\bis-on\b/)
-  await expect(mic).toHaveAttribute('aria-pressed', 'false')
+  await expect(mic).not.toHaveAttribute('aria-pressed')
   await expect(mic).toHaveAttribute('aria-busy', 'true')
   await expect(mic).toHaveAccessibleName('Transcribing…')
   await expect(time).toHaveCount(0)
+  // The clock's timer is gone with it: nothing ticks while the words are on their way.
+  await expect.poll(timers).toBe(baseline)
   expect(await mic.evaluate((el) => getComputedStyle(el, '::after').content)).toBe('none')
   await page.evaluate(() =>
     (window as never as { __endDictation: (t: string) => void }).__endDictation('Book a table'),
@@ -350,4 +374,46 @@ test.describe('dictation with reduced motion', () => {
     })
     expect(ring).toEqual({ name: 'none', opacity: '1', content: '""' })
   })
+})
+
+test('dictation on a 320 px phone: the clock beside the mic takes nothing from the message box', async ({
+  page,
+}) => {
+  await fakeRecognition(page)
+  await mockGemini(page, () => ({ text: 'ok' }))
+  await openWithKey(page)
+  await page.setViewportSize({ width: 320, height: 640 })
+  const input = page.getByRole('textbox', { name: 'Message' })
+  const composer = page.locator('.awr-composer2')
+  const mic = page.locator('.awr-mic')
+  // Words already in the box (dictation adds to them): one line nearly full at this width.
+  await input.fill('Book a table for two tonight')
+  const sizes = async () => ({
+    input: Math.round((await input.boundingBox())!.width),
+    composer: Math.round((await composer.boundingBox())!.height),
+    // The page's sideways overflow (the demo's own tabs already overflow at 320 px): the mic and
+    // its clock add none.
+    sideways: await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+  })
+  const before = await sizes()
+  await mic.click()
+  const time = page.locator('.awr-mic__time')
+  await expect(time).toHaveText('0:01', { timeout: 3000 })
+  expect(await sizes()).toEqual(before)
+  // It is seen: inside the composer, left of the button, not over it.
+  const [clock, button, box] = await Promise.all([
+    time.boundingBox(),
+    mic.boundingBox(),
+    composer.boundingBox(),
+  ])
+  expect(clock!.x + clock!.width).toBeLessThanOrEqual(button!.x)
+  expect(clock!.x).toBeGreaterThan(box!.x)
+  expect(clock!.width).toBeGreaterThan(20)
+  // And back: the same box once the words are in.
+  await mic.click()
+  await page.evaluate(() =>
+    (window as never as { __endDictation: (t: string) => void }).__endDictation('at seven'),
+  )
+  await expect(input).toHaveValue('Book a table for two tonight at seven')
+  expect((await sizes()).input).toBe(before.input)
 })

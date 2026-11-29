@@ -296,6 +296,7 @@ export {
   workspacePathOf,
   NAMED_FILES_MAX,
   NAMED_FILES_SCAN_MAX,
+  NAMED_FILES_TEXT_MAX,
 } from './named-files.js'
 export type { NamedFilesOptions } from './named-files.js'
 export type { FileKind } from './file-kinds.js'

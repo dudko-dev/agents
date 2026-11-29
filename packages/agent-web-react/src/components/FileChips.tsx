@@ -2,7 +2,6 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { VirtualFile, VirtualFileSystem } from '@dudko.dev/agent-web'
 import { fileKindOf, fileNameOf, type FileKind } from '../file-kinds.js'
-import { useVirtualFiles } from '../hooks/use-virtual-files.js'
 import {
   HTML_PREVIEW_MAX_CHARS,
   linkedFilesOf,
@@ -26,9 +25,10 @@ import {
   TableIcon,
   XIcon,
 } from './icons.js'
-import { ImageThumb } from './ImageViewer.js'
+import { ImageThumb, useImageViewerOn } from './ImageViewer.js'
 import { bytesOf, useFileUrl } from './Media.js'
 import { SandboxedFrame } from './SandboxedFrame.js'
+import { useWorkspaceListing } from './WorkspaceListing.js'
 
 /** How an `.html` file is previewed. */
 export interface HtmlPreviewOptions {
@@ -386,7 +386,8 @@ export interface FileChipsProps {
   heading?: ReactNode
   /**
    * A picture opens in the image viewer over the chat (`ImageViewer`, with the other pictures of
-   * its message) instead of inline under the chips (default false).
+   * its message) instead of inline under the chips (default false; inline all the same while the
+   * viewer is off - `imageViewer={false}`).
    */
   imagesInViewer?: boolean
   /** Shows a "Show in Files" link in that line. */
@@ -434,7 +435,8 @@ export const FileChips = ({
   className,
 }: FileChipsProps) => {
   const L = useLabels(labels)
-  const live = useVirtualFiles(vfs)
+  // The transcript's one listing (`<MessageList>`), or one of its own when used alone.
+  const live = useWorkspaceListing(vfs)
   const [openPath, setOpenPath] = useState<string | undefined>(defaultOpen)
   const [file, setFile] = useState<VirtualFile | undefined>()
 
@@ -536,7 +538,8 @@ export interface FileChipProps {
   onToggle?: () => void
   /**
    * A picture's thumbnail is a button that opens the image viewer, and so is its open button (no
-   * inline preview: `onToggle` is not called for it).
+   * inline preview: `onToggle` is not called for it) - while the viewer is on
+   * (`ImageViewerProvider`); with it off, the inline preview as without `viewer`.
    */
   viewer?: boolean
   labels?: AgentLabelsOverride
@@ -555,6 +558,7 @@ export const FileChip = ({
   labels,
 }: FileChipProps) => {
   const L = useLabels(labels)
+  const viewerOn = useImageViewerOn()
   const thumbRef = useRef<HTMLSpanElement>(null)
   const kind = fileKindOf(written.path, mediaType)
   const name = fileNameOf(written.path)
@@ -570,7 +574,8 @@ export const FileChip = ({
         .filter(Boolean)
         .join(' · ')
   // A picture in the viewer: its thumbnail opens it (and is one of the message's pictures there).
-  const inViewer = viewer && kind === 'image' && Boolean(thumb) && !gone
+  // With the viewer off (`imageViewer={false}`) it is previewed inline, as any other chip.
+  const inViewer = viewer && viewerOn && kind === 'image' && Boolean(thumb) && !gone
   return (
     <div
       className={`awr-filechip${open ? ' is-open' : ''}${gone ? ' is-gone' : ''}`}
@@ -662,7 +667,9 @@ export interface NamedFileChipsProps {
  * Markdown link (`pathsNamedIn`) - as chips under it, like the files it wrote: only a path that
  * is a file of the workspace's listing now (nothing is read to find out, nothing fetched), in
  * the order named, at most `max`. One that was shown and is then deleted stays, as gone. A
- * picture opens in the image viewer; the rest as `FileChips` previews them.
+ * picture opens in the image viewer (inline, as the rest, with `imageViewer={false}`); the rest
+ * as `FileChips` previews them. Under `<MessageList>` it reads the transcript's one listing of
+ * the workspace, and draws nothing - no chip, no hook of a chip - unless a path it names is in it.
  */
 export const NamedFileChips = (props: NamedFileChipsProps) => {
   const named = useMemo(() => pathsNamedIn(props.text), [props.text])
@@ -683,7 +690,8 @@ const NamedFileChipsOf = ({
   className,
 }: NamedFileChipsProps & { named: string[]; files: VirtualFileSystem }) => {
   const L = useLabels(labels)
-  const live = useVirtualFiles(vfs)
+  // The transcript's one listing (`<MessageList>`): no `list` of its own per answer.
+  const live = useWorkspaceListing(vfs)
   // What was shown, as it was: a file deleted afterwards keeps its chip (gone), not its place.
   const shown = useRef(new Map<string, WrittenFileView>())
   // By value: a host's new array each render is the same list.

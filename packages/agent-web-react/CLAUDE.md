@@ -68,7 +68,10 @@ against its production build.
   the same words.
   The mic while listening (`.awr-mic.is-on`): a solid `--awr-danger` disc, the stop square in
   `--awr-danger-fg`, a ring pulsing (`::after`, transform / opacity; still with reduced motion),
-  the time beside it (`.awr-mic__time`), named `micListening`; finishing is `.is-busy`, calm. Its
+  the time beside it (`.awr-mic__time`: its own component, mounted only while it listens - nothing
+  else renders twice a second - and out of the layout, so the input keeps its width), named
+  `micListening`, no `aria-pressed` (its name changes: the APG's button pattern); finishing is
+  `.is-busy`, calm. Its
   selectors carry `:hover`: iOS keeps a tapped button hovered and `.awr-iconbtn:hover:not(:disabled)`
   (0,3,0) painted the listening state back to grey - `e2e/voice.spec.ts`'s dictation tests (a
   stubbed `SpeechRecognition`; Chromium has both names) hover it and check the fill. Labels `transcribing`,
@@ -193,9 +196,17 @@ against its production build.
   nodes; + `NamedFileChips`: the workspace files a finished answer NAMES - `src/named-files.ts`,
   pure: `pathsNamedIn` (whole inline code spans and link / image destinations, never in a fenced
   block, never normalised), `namedFilesOf` (only what the workspace's LISTING has - no read, no
-  fetch -, minus the written / made ones, at most `NAMED_FILES_MAX` 12); a picture through
-  `ImageViewer` (`FileChips imagesInViewer`); `showNamedFiles`; `tests/named-files.test.ts` - each
-  guard with a mutation check - and `apps/app/e2e/named-files.spec.ts`), `SandboxedFrame` (untrusted HTML in host-drawn chrome), `McpAppFrame` / `McpAppLine` /
+  fetch -, minus the written / made ones while their chips show, at most `NAMED_FILES_MAX` 12); the
+  scan is LINEAR whatever the model writes (code spans by one pass over the backtick runs, never a
+  back-reference regex; the link text holds no bracket) and reads `NAMED_FILES_TEXT_MAX` (100,000)
+  characters - a back-reference regex froze a saved chat for seconds on a 20 KB answer; a picture
+  through `ImageViewer` (`FileChips imagesInViewer`, inline while `imageViewer={false}`);
+  `showNamedFiles` (default `showFileChips`); ONE listing of the workspace per `MessageList`
+  (`WorkspaceListing.tsx`: `WorkspaceListingProvider` / `useWorkspaceListing`, internal - every
+  chip group reads it; one used alone lists for itself); `tests/named-files.test.ts` - each guard
+  with a mutation check, the scan's time on texts built to make a regex crawl - `e2e/named-files.spec.ts`
+  (a test-only page, `fixtures/named-files-page.ts`: `list` counted, the viewer off, the defaults)
+  and `apps/app/e2e/named-files.spec.ts`), `SandboxedFrame` (untrusted HTML in host-drawn chrome), `McpAppFrame` / `McpAppLine` /
   `AppRequestPrompt` (MCP Apps, below),
   `ContextMeter`, `Composer` (minimal), `PlanView`, `ModelLoadBar`,
   `UsageBadge`, `ApiKeyForm`, `icons`, `format`. Docs: `docs/chat.md`.

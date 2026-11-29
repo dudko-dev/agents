@@ -359,6 +359,26 @@ const readDataUrl = (file: Blob): Promise<string> =>
 const safeName = (name: string): string => name.replace(/[^\w.-]+/g, '_').slice(0, 80) || 'file'
 
 /**
+ * How long the mic has listened, beside it (as the voice message's strip shows its time): mounted
+ * only while it listens, so the clock - not the composer - is what renders twice a second, and
+ * its timer is gone the moment the mic stops listening (while the words are on their way too).
+ * Out of the layout (`position: absolute`): starting dictation never narrows the input.
+ */
+const DictationClock = () => {
+  const [t0] = useState(() => Date.now())
+  const [now, setNow] = useState(t0)
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 500)
+    return () => clearInterval(id)
+  }, [])
+  return (
+    <span className="awr-mic__time" aria-hidden="true">
+      {formatClock(now - t0)}
+    </span>
+  )
+}
+
+/**
  * A full chat composer for the agent — the input plus everything around it:
  *
  * - banners for a limit that stopped the run, a compaction, a start failure,
@@ -486,15 +506,6 @@ export const AgentComposer = ({
   const showMic = speech !== false && stt.supported
   // Listening, and not finishing yet (`stop` keeps `listening` until the recognizer ends).
   const micOn = stt.listening && !stt.finishing
-  // How long the mic has listened: beside the button, as the voice message's strip shows it.
-  const [dictationMs, setDictationMs] = useState(0)
-  useEffect(() => {
-    if (!stt.listening) return setDictationMs(0)
-    const t0 = Date.now()
-    setDictationMs(0)
-    const id = setInterval(() => setDictationMs(Date.now() - t0), 500)
-    return () => clearInterval(id)
-  }, [stt.listening])
 
   // ── voice message ───────────────────────────────────────────────────────────
   const recorder = useAudioRecorder({
@@ -1288,17 +1299,16 @@ export const AgentComposer = ({
         />
         {showMic && (
           <span className={`awr-micbox${micOn ? ' is-on' : ''}${stt.finishing ? ' is-busy' : ''}`}>
-            {micOn && (
-              // The screen reader hears the button's name; the clock is for the eye.
-              <span className="awr-mic__time" aria-hidden="true">
-                {formatClock(dictationMs)}
-              </span>
-            )}
+            {/* The screen reader hears the button's name; the clock is for the eye. */}
+            {micOn && <DictationClock />}
+            {/* Not a toggle (no `aria-pressed`): its name says what it is doing and what a tap
+                does - Dictate / Listening, tap to finish / Transcribing -, and the APG's rule is
+                that a toggle's name never changes (a name that changes means no `aria-pressed`).
+                It also has three states, which a pressed / not pressed toggle cannot say. */}
             <button
               type="button"
               className={`awr-iconbtn awr-mic${micOn ? ' is-on' : ''}${stt.finishing ? ' is-busy' : ''}`}
               aria-label={stt.finishing ? L.transcribing : micOn ? L.micListening : L.dictate}
-              aria-pressed={micOn}
               aria-busy={stt.finishing || undefined}
               title={micOn ? L.stopDictation : stt.finishing ? L.transcribing : L.dictateTitle}
               onClick={stt.toggle}
