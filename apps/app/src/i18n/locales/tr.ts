@@ -107,6 +107,7 @@ const tr: Catalog = {
   'chat.provider': 'Sağlayıcı',
   'chat.auto': 'Otomatik',
   'chat.autoAcross': 'Tüm sağlayıcılarda otomatik',
+  'chat.autoAcrossShort': 'Otomatik · tümü',
   'chat.allModels': 'Tüm modeller…',
   'files.add': 'Dosya ekle',
   'files.downloadAll': 'Tümünü indir (.zip)',
@@ -506,6 +507,10 @@ const tr: Catalog = {
   'mcp.skillsFor': '{name} sunucusunun becerileri',
   'mcp.skillsNote':
     'Deneysel. Sunucunun becerileri asistana sunulur ve birinin metni ona ulaşmadan önce sohbette size sorulur. Açmak sunucuya yeniden bağlanır; sunucuda varsa daha yeni protokolle (2026-07-28).',
+  'mcp.apps': 'Bu sunucunun uygulamaları',
+  'mcp.appsFor': '{name} sunucusunun uygulamaları',
+  'mcp.appsNote':
+    'Bir aracın kendi arayüzü, sohbette başka bir sitede (agent-demo-apps.dudko.workers.dev) yalıtılmış bir çerçevede gösterilir: bu sohbeti, anahtarlarınızı veya dosyalarınızı okuyamaz. Çalıştırmak istediği her araç önce size sorulur. Varsayılan olarak kapalı.',
   'mcp.questionsNote':
     'Bir araç çağrısı sırasında sunucu sizden bir form doldurmanızı isteyebilir. Yanıtınız yalnızca o sunucuya gider: asla asistana gitmez ve saklanmaz.',
   'mcp.err.url':
@@ -614,6 +619,53 @@ const tr: Catalog = {
     'Talimatları siz değil, “{server}” sunucusu yazdı. Yalnızca izin verirseniz asistana ulaşırlar ve sunucu onları değiştirirse size yeniden sorulur. Asistanın kurallarını veya onaylarını değiştiremezler.',
   'awr.skillAlways': 'Bu sunucu için her zaman',
   'awr.skillDeclined': 'kişi beceriyi reddetti',
+  'awr.appFrom': '“{server}” sunucusundan uygulama',
+  'awr.appSandboxed': 'yalıtılmış',
+  'awr.appSandboxedOrigin': 'kendi kökeninde yalıtılmış',
+  'awr.appSandboxOrigin':
+    'Kendi kökeninde çalışır, {origin}: depolaması kendisinindir, asla bu sayfanınki değil.',
+  'awr.appSandboxFallback': 'Kendi kökeninde değil ({reason}), bu yüzden bu uygulamada çalışamaz.',
+  'awr.appReason.config': 'yalıtım ortamının adresi kullanılamıyor',
+  'awr.appReason.origins': 'çok fazla köken bildiriyor',
+  'awr.appReason.noAnswer': 'yalıtım ortamı sayfası yanıt vermedi',
+  'awr.appSandboxBroken':
+    'Uygulama çerçevesini yeniden yükledi, bu yüzden durduruldu. Baştan başlaması için yeniden yükleyin.',
+  'awr.appWaiting': 'sizi bekliyor',
+  'awr.appTag': 'uygulama',
+  'awr.appsCount': 'Uygulamalar: {count}',
+  'awr.appLoading': 'Uygulama yükleniyor…',
+  'awr.appFailed': 'Uygulama gösterilemedi: {reason}',
+  'awr.appUnavailable': '“{server}” sunucusu bağlı değil, bu yüzden uygulaması gösterilemiyor.',
+  'awr.appHidden': 'gizli',
+  'awr.appShow': 'Göster',
+  'awr.appMenu': 'Uygulama menüsü',
+  'awr.appReload': 'Uygulamayı yeniden yükle',
+  'awr.appOpenPanel': 'Panelde aç',
+  'awr.appHide': 'Uygulamayı gizle',
+  'awr.appServedBy':
+    '{server} tarafından {uri} olarak sunuluyor. Bu sohbeti, anahtarlarınızı veya dosyalarınızı okuyamaz.',
+  'awr.appInPanel': 'panelde açık',
+  'awr.appBringBack': 'Geri getir',
+  'awr.appClosePanel': 'Paneli kapat',
+  'awr.appPanelNote':
+    '“{server}” sunucusundan içerik. Bu sohbeti, anahtarlarınızı veya dosyalarınızı okuyamaz.',
+  'awr.appFrameName': '{server} sunucusundan uygulama',
+  'awr.appRan': 'Uygulama şunu çalıştırdı: {names}',
+  'awr.appRefused': 'reddedildi',
+  'awr.approvalLeadApp': '“{server}” uygulaması şunu çalıştırmak istiyor:',
+  'awr.approvalFromAppRead':
+    'Bunu asistan değil, uygulama istiyor. Bu araç “{server}” sunucusundaki verileri yalnızca okur.',
+  'awr.approvalFromAppWrite':
+    'Bunu asistan değil, uygulama istiyor. Bu araç “{server}” sunucusundaki verileri değiştirir.',
+  'awr.appLinkLead': '“{server}” uygulaması bir bağlantı açmak istiyor. Açılsın mı?',
+  'awr.appLinkNote':
+    'Bu sohbetin dışında, yeni bir sekmede açılır. Devam etmeden önce sitenin adını kontrol edin.',
+  'awr.appLinkOpen': 'Aç',
+  'awr.appMessageLead': '“{server}” uygulaması mesaj kutunuza bir mesaj koymak istiyor',
+  'awr.appMessageNote':
+    'Siz göndermeden hiçbir şey gönderilmez ve önce değiştirebilirsiniz. Bu sizin değil, uygulamanın metnidir.',
+  'awr.appMessageAccept': 'Mesaj kutusuna koy',
+  'awr.appMessageDiscard': 'At',
   'awr.model': 'Model',
   'awr.toolConsent': 'Araç izni',
   'awr.mode.autopilot': 'Otomatik',

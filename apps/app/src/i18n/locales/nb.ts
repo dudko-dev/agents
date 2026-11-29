@@ -107,6 +107,7 @@ const nb: Catalog = {
   'chat.provider': 'Leverandør',
   'chat.auto': 'Automatisk',
   'chat.autoAcross': 'Automatisk på tvers av leverandører',
+  'chat.autoAcrossShort': 'Automatisk · alle',
   'chat.allModels': 'Alle modeller…',
   'files.add': 'Legg til filer',
   'files.downloadAll': 'Last ned alle (.zip)',
@@ -503,6 +504,10 @@ const nb: Catalog = {
   'mcp.skillsFor': 'Ferdigheter fra serveren {name}',
   'mcp.skillsNote':
     'Eksperimentelt. Serverens ferdigheter tilbys assistenten, og du blir spurt i chatten før teksten i en av dem når den. Når du slår det på, kobles det til på nytt, med den nyere protokollen (2026-07-28) hvis serveren har den.',
+  'mcp.apps': 'Apper fra denne serveren',
+  'mcp.appsFor': 'Apper fra serveren {name}',
+  'mcp.appsNote':
+    'Et verktøys eget grensesnitt, vist i chatten i en avskjermet ramme på et annet nettsted (agent-demo-apps.dudko.workers.dev): det kan ikke lese denne chatten, nøklene eller filene dine. Hvert verktøy det vil kjøre, blir du spurt om først. Av som standard.',
   'mcp.questionsNote':
     'Under et verktøykall kan en server be deg fylle ut et skjema. Svaret ditt går bare til den serveren: aldri til assistenten, og det lagres ikke.',
   'mcp.err.url':
@@ -610,6 +615,54 @@ const nb: Catalog = {
     'Instruksjoner skrevet av serveren «{server}», ikke av deg. De når assistenten bare hvis du tillater det, og du blir spurt igjen hvis serveren endrer dem. De kan ikke endre assistentens regler eller godkjenninger.',
   'awr.skillAlways': 'Alltid for denne serveren',
   'awr.skillDeclined': 'personen avslo ferdigheten',
+  'awr.appFrom': 'App fra serveren «{server}»',
+  'awr.appSandboxed': 'i sandkasse',
+  'awr.appSandboxedOrigin': 'i sandkasse på egen opprinnelse',
+  'awr.appSandboxOrigin':
+    'Kjører på sin egen opprinnelse, {origin}: lagringen er dens egen, aldri denne sidens.',
+  'awr.appSandboxFallback':
+    'Ikke på sin egen opprinnelse ({reason}), så den kan ikke kjøre i denne appen.',
+  'awr.appReason.config': 'sandkassens adresse kan ikke brukes',
+  'awr.appReason.origins': 'den oppgir for mange opprinnelser',
+  'awr.appReason.noAnswer': 'sandkassens side svarte ikke',
+  'awr.appSandboxBroken':
+    'Appen lastet inn rammen sin på nytt og ble derfor stoppet. Last den inn på nytt for å begynne igjen.',
+  'awr.appWaiting': 'venter på deg',
+  'awr.appTag': 'app',
+  'awr.appsCount': 'Apper: {count}',
+  'awr.appLoading': 'Laster inn appen…',
+  'awr.appFailed': 'Appen kunne ikke vises: {reason}',
+  'awr.appUnavailable': 'Serveren «{server}» er ikke tilkoblet, så appen kan ikke vises.',
+  'awr.appHidden': 'skjult',
+  'awr.appShow': 'Vis',
+  'awr.appMenu': 'Appmeny',
+  'awr.appReload': 'Last inn appen på nytt',
+  'awr.appOpenPanel': 'Åpne i panelet',
+  'awr.appHide': 'Skjul appen',
+  'awr.appServedBy':
+    'Levert av {server} som {uri}. Den kan ikke lese denne chatten, nøklene eller filene dine.',
+  'awr.appInPanel': 'åpen i panelet',
+  'awr.appBringBack': 'Hent tilbake',
+  'awr.appClosePanel': 'Lukk panelet',
+  'awr.appPanelNote':
+    'Innhold fra serveren «{server}». Det kan ikke lese denne chatten, nøklene eller filene dine.',
+  'awr.appFrameName': 'App fra serveren {server}',
+  'awr.appRan': 'Appen kjørte {names}',
+  'awr.appRefused': 'avslått',
+  'awr.approvalLeadApp': 'Appen «{server}» vil kjøre',
+  'awr.approvalFromAppRead':
+    'Bedt om av appen, ikke av assistenten. Dette verktøyet leser bare data på serveren «{server}».',
+  'awr.approvalFromAppWrite':
+    'Bedt om av appen, ikke av assistenten. Dette verktøyet endrer data på serveren «{server}».',
+  'awr.appLinkLead': 'Appen «{server}» vil åpne en lenke. Åpne den?',
+  'awr.appLinkNote':
+    'Åpnes i en ny fane, utenfor denne chatten. Sjekk navnet på nettstedet før du fortsetter.',
+  'awr.appLinkOpen': 'Åpne',
+  'awr.appMessageLead': 'Appen «{server}» vil legge en melding i meldingsfeltet ditt',
+  'awr.appMessageNote':
+    'Ingenting sendes før du selv sender det, og du kan endre den først. Det er appens tekst, ikke din.',
+  'awr.appMessageAccept': 'Legg i meldingsfeltet',
+  'awr.appMessageDiscard': 'Forkast',
   'awr.model': 'Modell',
   'awr.toolConsent': 'Tillatelse til verktøy',
   'awr.mode.autopilot': 'Auto',

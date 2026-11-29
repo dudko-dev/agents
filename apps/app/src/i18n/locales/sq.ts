@@ -105,6 +105,7 @@ const sq: Catalog = {
   'chat.provider': 'Ofruesi',
   'chat.auto': 'Automatik',
   'chat.autoAcross': 'Automatik nga të gjithë ofruesit',
+  'chat.autoAcrossShort': 'Automatik · të gjithë',
   'chat.allModels': 'Të gjitha modelet…',
   'files.add': 'Shto skedarë',
   'files.downloadAll': 'Shkarko të gjitha (.zip)',
@@ -509,6 +510,10 @@ const sq: Catalog = {
   'mcp.skillsFor': 'Aftësitë e serverit {name}',
   'mcp.skillsNote':
     'Eksperimentale. Aftësitë e serverit i ofrohen asistentit dhe ju pyesim në bisedë para se teksti i ndonjërës t’i arrijë. Aktivizimi lidhet sërish, me protokollin më të ri (2026-07-28) nëse serveri e ka.',
+  'mcp.apps': 'Aplikacionet e këtij serveri',
+  'mcp.appsFor': 'Aplikacionet e serverit {name}',
+  'mcp.appsNote':
+    'Ndërfaqja e vetë një mjeti, e shfaqur në bisedë në një kornizë të izoluar në një sajt tjetër (agent-demo-apps.dudko.workers.dev): nuk mund ta lexojë këtë bisedë, çelësat apo skedarët tuaj. Çdo mjet që dëshiron të ekzekutojë ju kërkohet më parë juve. Joaktiv si parazgjedhje.',
   'mcp.questionsNote':
     'Gjatë thirrjes së një mjeti, një server mund t’ju kërkojë të plotësoni një formular. Përgjigjja juaj shkon vetëm te ai server: kurrë te asistenti, dhe nuk ruhet.',
   'mcp.err.url':
@@ -617,6 +622,56 @@ const sq: Catalog = {
     'Udhëzime të shkruara nga serveri “{server}”, jo nga ju. I arrijnë asistentit vetëm nëse e lejoni, dhe do t’ju pyesim sërish nëse serveri i ndryshon. Nuk mund të ndryshojnë rregullat ose lejet e asistentit.',
   'awr.skillAlways': 'Gjithmonë për këtë server',
   'awr.skillDeclined': 'personi e refuzoi aftësinë',
+  'awr.appFrom': 'Aplikacion nga serveri “{server}”',
+  'awr.appSandboxed': 'i izoluar',
+  'awr.appSandboxedOrigin': 'i izoluar në origjinën e vet',
+  'awr.appSandboxOrigin':
+    'Punon në origjinën e vet, {origin}: hapësira e ruajtjes është e veta, kurrë e kësaj faqeje.',
+  'awr.appSandboxFallback':
+    'Nuk është në një origjinë të vetën ({reason}), ndaj nuk mund të punojë në këtë aplikacion.',
+  'awr.appReason.config': 'adresa e mjedisit të izoluar nuk mund të përdoret',
+  'awr.appReason.origins': 'deklaron shumë origjina',
+  'awr.appReason.noAnswer': 'faqja e mjedisit të izoluar nuk u përgjigj',
+  'awr.appSandboxBroken':
+    'Aplikacioni ringarkoi kornizën e vet, ndaj u ndal. Ringarkojeni që të fillojë nga e para.',
+  'awr.appWaiting': 'ju pret',
+  'awr.appTag': 'aplikacion',
+  'awr.appsCount': 'Aplikacione: {count}',
+  'awr.appLoading': 'Po ngarkohet aplikacioni…',
+  'awr.appFailed': 'Aplikacioni nuk mund të shfaqej: {reason}',
+  'awr.appUnavailable':
+    'Serveri “{server}” nuk është i lidhur, ndaj aplikacioni i tij nuk mund të shfaqet.',
+  'awr.appHidden': 'i fshehur',
+  'awr.appShow': 'Shfaq',
+  'awr.appMenu': 'Menyja e aplikacionit',
+  'awr.appReload': 'Ringarko aplikacionin',
+  'awr.appOpenPanel': 'Hape në panel',
+  'awr.appHide': 'Fshihe aplikacionin',
+  'awr.appServedBy':
+    'Shërbehet nga {server} si {uri}. Nuk mund ta lexojë këtë bisedë, çelësat apo skedarët tuaj.',
+  'awr.appInPanel': 'i hapur në panel',
+  'awr.appBringBack': 'Ktheje',
+  'awr.appClosePanel': 'Mbyll panelin',
+  'awr.appPanelNote':
+    'Përmbajtje nga serveri “{server}”. Nuk mund ta lexojë këtë bisedë, çelësat apo skedarët tuaj.',
+  'awr.appFrameName': 'Aplikacion nga serveri {server}',
+  'awr.appRan': 'Aplikacioni ekzekutoi {names}',
+  'awr.appRefused': 'u refuzua',
+  'awr.approvalLeadApp': 'Aplikacioni “{server}” dëshiron të ekzekutojë',
+  'awr.approvalFromAppRead':
+    'E kërkon aplikacioni, jo asistenti. Ky mjet vetëm lexon të dhëna në serverin “{server}”.',
+  'awr.approvalFromAppWrite':
+    'E kërkon aplikacioni, jo asistenti. Ky mjet ndryshon të dhëna në serverin “{server}”.',
+  'awr.appLinkLead': 'Aplikacioni “{server}” dëshiron të hapë një lidhje. Ta hapë?',
+  'awr.appLinkNote':
+    'Hapet në një skedë të re, jashtë kësaj bisede. Kontrolloni emrin e sajtit para se të vazhdoni.',
+  'awr.appLinkOpen': 'Hap',
+  'awr.appMessageLead':
+    'Aplikacioni “{server}” dëshiron të vendosë një mesazh në kutinë tuaj të mesazhit',
+  'awr.appMessageNote':
+    'Asgjë nuk dërgohet derisa ta dërgoni vetë, dhe mund ta ndryshoni më parë. Është teksti i aplikacionit, jo i juaji.',
+  'awr.appMessageAccept': 'Vendose në kutinë e mesazhit',
+  'awr.appMessageDiscard': 'Hidhe',
   'awr.model': 'Modeli',
   'awr.toolConsent': 'Leje për mjetet',
   'awr.mode.autopilot': 'Auto',

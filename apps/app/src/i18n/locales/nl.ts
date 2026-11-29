@@ -107,6 +107,7 @@ const nl: Catalog = {
   'chat.provider': 'Aanbieder',
   'chat.auto': 'Automatisch',
   'chat.autoAcross': 'Automatisch over alle aanbieders',
+  'chat.autoAcrossShort': 'Automatisch · alle',
   'chat.allModels': 'Alle modellen…',
   'files.add': 'Bestanden toevoegen',
   'files.downloadAll': 'Alles downloaden (.zip)',
@@ -515,6 +516,10 @@ const nl: Catalog = {
   'mcp.skillsFor': 'Vaardigheden van de server {name}',
   'mcp.skillsNote':
     'Experimenteel. De vaardigheden van de server worden de assistent aangeboden, en je wordt in de chat gevraagd voordat de tekst van een vaardigheid hem bereikt. Aanzetten verbindt opnieuw, met het nieuwere protocol (2026-07-28) als de server dat heeft.',
+  'mcp.apps': 'Apps van deze server',
+  'mcp.appsFor': 'Apps van de server {name}',
+  'mcp.appsNote':
+    'De eigen interface van een tool, in de chat getoond in een afgeschermd frame op een andere site (agent-demo-apps.dudko.workers.dev): die kan deze chat, je sleutels en je bestanden niet lezen. Elke tool die ze wil uitvoeren, wordt eerst aan jou gevraagd. Standaard uit.',
   'mcp.questionsNote':
     'Tijdens een toolaanroep kan een server je vragen een formulier in te vullen. Je antwoord gaat alleen naar die server: nooit naar de assistent, en het wordt niet bewaard.',
   'mcp.err.url':
@@ -626,6 +631,55 @@ const nl: Catalog = {
     'Instructies geschreven door de server ‘{server}’, niet door jou. Ze bereiken de assistent alleen als je het toestaat, en je wordt opnieuw gevraagd als de server ze wijzigt. Ze kunnen de regels en toestemmingen van de assistent niet veranderen.',
   'awr.skillAlways': 'Altijd voor deze server',
   'awr.skillDeclined': 'de persoon weigerde de vaardigheid',
+  'awr.appFrom': 'App van de server ‘{server}’',
+  'awr.appSandboxed': 'in een sandbox',
+  'awr.appSandboxedOrigin': 'in een sandbox met een eigen oorsprong',
+  'awr.appSandboxOrigin':
+    'Draait op een eigen oorsprong, {origin}: de opslag is van de app zelf, nooit van deze pagina.',
+  'awr.appSandboxFallback':
+    'Niet op een eigen oorsprong ({reason}), dus de app kan hier niet draaien.',
+  'awr.appReason.config': 'het sandboxadres is niet bruikbaar',
+  'awr.appReason.origins': 'de app geeft te veel oorsprongen op',
+  'awr.appReason.noAnswer': 'de sandboxpagina antwoordde niet',
+  'awr.appSandboxBroken':
+    'De app laadde haar frame opnieuw en is daarom gestopt. Laad haar opnieuw om opnieuw te beginnen.',
+  'awr.appWaiting': 'wacht op jou',
+  'awr.appTag': 'app',
+  'awr.appsCount': 'Apps: {count}',
+  'awr.appLoading': 'App laden…',
+  'awr.appFailed': 'De app kon niet worden getoond: {reason}',
+  'awr.appUnavailable':
+    'De server ‘{server}’ is niet verbonden, dus de app kan niet worden getoond.',
+  'awr.appHidden': 'verborgen',
+  'awr.appShow': 'Tonen',
+  'awr.appMenu': 'App-menu',
+  'awr.appReload': 'App opnieuw laden',
+  'awr.appOpenPanel': 'In het paneel openen',
+  'awr.appHide': 'App verbergen',
+  'awr.appServedBy':
+    'Geleverd door {server} als {uri}. Ze kan deze chat, je sleutels en je bestanden niet lezen.',
+  'awr.appInPanel': 'geopend in het paneel',
+  'awr.appBringBack': 'Terughalen',
+  'awr.appClosePanel': 'Paneel sluiten',
+  'awr.appPanelNote':
+    'Inhoud van de server ‘{server}’. Die kan deze chat, je sleutels en je bestanden niet lezen.',
+  'awr.appFrameName': 'App van de server {server}',
+  'awr.appRan': 'De app voerde {names} uit',
+  'awr.appRefused': 'geweigerd',
+  'awr.approvalLeadApp': 'De app ‘{server}’ wil uitvoeren:',
+  'awr.approvalFromAppRead':
+    'Gevraagd door de app, niet door de assistent. Deze tool leest alleen gegevens op de server ‘{server}’.',
+  'awr.approvalFromAppWrite':
+    'Gevraagd door de app, niet door de assistent. Deze tool wijzigt gegevens op de server ‘{server}’.',
+  'awr.appLinkLead': 'De app ‘{server}’ wil een link openen. Openen?',
+  'awr.appLinkNote':
+    'Opent in een nieuw tabblad, buiten deze chat. Controleer de naam van de site voordat je verdergaat.',
+  'awr.appLinkOpen': 'Openen',
+  'awr.appMessageLead': 'De app ‘{server}’ wil een bericht in je invoerveld zetten',
+  'awr.appMessageNote':
+    'Er wordt niets verstuurd tot je het zelf verstuurt, en je kunt het eerst aanpassen. Het is de tekst van de app, niet de jouwe.',
+  'awr.appMessageAccept': 'In het invoerveld zetten',
+  'awr.appMessageDiscard': 'Weggooien',
   'awr.model': 'Model',
   'awr.toolConsent': 'Toestemming voor tools',
   'awr.mode.autopilot': 'Auto',

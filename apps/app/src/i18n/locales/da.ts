@@ -106,6 +106,7 @@ const da: Catalog = {
   'chat.provider': 'Udbyder',
   'chat.auto': 'Automatisk',
   'chat.autoAcross': 'Automatisk på tværs af udbydere',
+  'chat.autoAcrossShort': 'Automatisk · alle',
   'chat.allModels': 'Alle modeller…',
   'files.add': 'Tilføj filer',
   'files.downloadAll': 'Hent alle (.zip)',
@@ -501,6 +502,10 @@ const da: Catalog = {
   'mcp.skillsFor': 'Færdigheder fra serveren {name}',
   'mcp.skillsNote':
     'Eksperimentelt. Serverens færdigheder tilbydes assistenten, og du bliver spurgt i chatten, før teksten i en af dem når den. Når du slår det til, forbindes der igen, med den nyere protokol (2026-07-28), hvis serveren har den.',
+  'mcp.apps': 'Apps fra denne server',
+  'mcp.appsFor': 'Apps fra serveren {name}',
+  'mcp.appsNote':
+    'Et værktøjs egen brugerflade, vist i chatten i en afskærmet ramme på et andet websted (agent-demo-apps.dudko.workers.dev): den kan ikke læse denne chat, dine nøgler eller dine filer. Hvert værktøj, den vil køre, bliver du spurgt om først. Slået fra som standard.',
   'mcp.questionsNote':
     'Under et værktøjskald kan en server bede dig udfylde en formular. Dit svar går kun til den server: aldrig til assistenten, og det gemmes ikke.',
   'mcp.err.url':
@@ -608,6 +613,54 @@ const da: Catalog = {
     'Instruktioner skrevet af serveren “{server}”, ikke af dig. De når kun assistenten, hvis du tillader det, og du bliver spurgt igen, hvis serveren ændrer dem. De kan ikke ændre assistentens regler eller godkendelser.',
   'awr.skillAlways': 'Altid for denne server',
   'awr.skillDeclined': 'personen afviste færdigheden',
+  'awr.appFrom': 'App fra serveren “{server}”',
+  'awr.appSandboxed': 'i sandkasse',
+  'awr.appSandboxedOrigin': 'i sandkasse på egen oprindelse',
+  'awr.appSandboxOrigin':
+    'Kører på sin egen oprindelse, {origin}: dens lager er dens eget, aldrig denne sides.',
+  'awr.appSandboxFallback':
+    'Ikke på sin egen oprindelse ({reason}), så den kan ikke køre i denne app.',
+  'awr.appReason.config': 'sandkassens adresse kan ikke bruges',
+  'awr.appReason.origins': 'den angiver for mange oprindelser',
+  'awr.appReason.noAnswer': 'sandkassens side svarede ikke',
+  'awr.appSandboxBroken':
+    'Appen genindlæste sin ramme og blev derfor stoppet. Genindlæs den for at starte forfra.',
+  'awr.appWaiting': 'venter på dig',
+  'awr.appTag': 'app',
+  'awr.appsCount': 'Apps: {count}',
+  'awr.appLoading': 'Indlæser appen…',
+  'awr.appFailed': 'Appen kunne ikke vises: {reason}',
+  'awr.appUnavailable': 'Serveren “{server}” er ikke forbundet, så dens app kan ikke vises.',
+  'awr.appHidden': 'skjult',
+  'awr.appShow': 'Vis',
+  'awr.appMenu': 'Appmenu',
+  'awr.appReload': 'Genindlæs appen',
+  'awr.appOpenPanel': 'Åbn i panelet',
+  'awr.appHide': 'Skjul appen',
+  'awr.appServedBy':
+    'Leveret af {server} som {uri}. Den kan ikke læse denne chat, dine nøgler eller dine filer.',
+  'awr.appInPanel': 'åben i panelet',
+  'awr.appBringBack': 'Hent tilbage',
+  'awr.appClosePanel': 'Luk panelet',
+  'awr.appPanelNote':
+    'Indhold fra serveren “{server}”. Det kan ikke læse denne chat, dine nøgler eller dine filer.',
+  'awr.appFrameName': 'App fra serveren {server}',
+  'awr.appRan': 'Appen kørte {names}',
+  'awr.appRefused': 'afvist',
+  'awr.approvalLeadApp': 'Appen “{server}” vil køre',
+  'awr.approvalFromAppRead':
+    'Bedt om af appen, ikke af assistenten. Dette værktøj læser kun data på serveren “{server}”.',
+  'awr.approvalFromAppWrite':
+    'Bedt om af appen, ikke af assistenten. Dette værktøj ændrer data på serveren “{server}”.',
+  'awr.appLinkLead': 'Appen “{server}” vil åbne et link. Åbn det?',
+  'awr.appLinkNote':
+    'Åbner i en ny fane, uden for denne chat. Tjek sidens navn, før du fortsætter.',
+  'awr.appLinkOpen': 'Åbn',
+  'awr.appMessageLead': 'Appen “{server}” vil sætte en besked i dit beskedfelt',
+  'awr.appMessageNote':
+    'Intet sendes, før du selv sender det, og du kan ændre det først. Det er appens tekst, ikke din.',
+  'awr.appMessageAccept': 'Sæt i beskedfeltet',
+  'awr.appMessageDiscard': 'Kassér',
   'awr.model': 'Model',
   'awr.toolConsent': 'Tilladelse til værktøjer',
   'awr.mode.autopilot': 'Auto',

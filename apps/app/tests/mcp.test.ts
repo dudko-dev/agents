@@ -31,6 +31,7 @@ import {
 } from '../src/mcp/servers.ts'
 import { mcpHeadersRef } from '../src/storage.ts'
 import { checkMcp } from '../src/backup/read.ts'
+import { APP_SANDBOX, APP_SANDBOX_ORIGIN } from '../src/mcp/app-sandbox.ts'
 
 const SRC = new URL('../src/', import.meta.url).pathname
 const files = (dir: string): string[] =>
@@ -59,6 +60,7 @@ const record = (over: Partial<McpServerRecord> = {}): McpServerRecord => ({
   headerNames: [],
   enabled: true,
   skills: false,
+  apps: false,
   ...over,
 })
 
@@ -306,6 +308,71 @@ describe("a server's skills, and its questions to the person", () => {
   })
 })
 
+describe("a server's apps (MCP Apps)", () => {
+  test('off for a new server, and off unless the stored list (or a backup) says exactly true', () => {
+    const made = newServer(
+      { name: '', url: 'https://mcp.example.com/mcp', auth: 'none', headers: [] },
+      [],
+      'id-12345678',
+    )
+    assert.ok('record' in made)
+    assert.equal(made.record.apps, false)
+    const { apps: _drop, ...older } = record()
+    for (const value of [undefined, false, 'true', 1, {}, null])
+      assert.equal(
+        parseRecords(JSON.stringify([value === undefined ? older : { ...older, apps: value }]))[0]
+          .apps,
+        false,
+      )
+    assert.equal(parseRecords(JSON.stringify([record({ apps: true })]))[0].apps, true)
+    const opened = checkMcp([older])
+    assert.ok(opened.ok)
+    assert.equal(opened.value[0].apps, false)
+  })
+  test('declared only to a server they are on for; the frames reach only such a server', () => {
+    const manager = read('mcp/manager.ts')
+    assert.equal(manager.match(/apps: true/g)?.length, 1)
+    assert.match(manager, /\.\.\.\(record\.apps \? \{ apps: true \} : \{\}\),/)
+    // The router hands a frame the connection of a server whose apps are on, and nothing else.
+    assert.match(
+      manager,
+      /mcpAppsRouter\(\(server\) => \{\s*const record = this\.records\.find\(\(r\) => r\.name === server\)\s*return record\?\.apps \? this\.live\.get\(record\.id\)\?\.connection : undefined\s*\}\)/,
+    )
+    assert.match(
+      manager,
+      /\.\.\.\(this\.records\.some\(\(r\) => r\.apps && r\.enabled\) \? \{ apps: this\.appsRouter \} : \{\}\),/,
+    )
+  })
+  test('the sandbox page: one https origin on another site, and the only source frame-src allows', () => {
+    assert.equal(APP_SANDBOX.url, `${APP_SANDBOX_ORIGIN}/sandbox/v1`)
+    const origin = new URL(APP_SANDBOX_ORIGIN)
+    assert.equal(origin.protocol, 'https:')
+    assert.equal(origin.origin, APP_SANDBOX_ORIGIN)
+    // workers.dev is a public suffix: never a host under dudko.dev, where an app could set
+    // cookies for the site.
+    assert.ok(origin.hostname.endsWith('.workers.dev'))
+    assert.ok(!origin.hostname.endsWith('dudko.dev'))
+    assert.ok(Object.isFrozen(APP_SANDBOX))
+    const headers = readFileSync(new URL('../../site/public/_headers', import.meta.url), 'utf8')
+    const csp = headers
+      .split('\n')
+      .slice(headers.split('\n').findIndex((l) => l.trim() === '/app/*'))
+      .find((l) => /Content-Security-Policy:/.test(l))!
+    const frameSrc = /frame-src ([^;]*);/.exec(csp)?.[1]
+    assert.equal(frameSrc, APP_SANDBOX_ORIGIN)
+  })
+  test('the chat: the frames on that page, and nothing else an app may ask for', () => {
+    const screen = read('ui/ChatScreen.tsx')
+    assert.match(screen, /appSandbox=\{APP_SANDBOX\}/)
+    assert.equal(screen.match(/appSandbox=/g)?.length, 1)
+    assert.doesNotMatch(screen, /appFullscreen|appDownloads|appSampling/)
+    for (const s of sources)
+      // (the catalogs name the host to the person, as text)
+      if (s.path !== 'mcp/app-sandbox.ts' && !s.path.startsWith('i18n/'))
+        assert.doesNotMatch(s.code, /workers\.dev/, `${s.path}: the sandbox address is named once`)
+  })
+})
+
 describe('where a connection may send a request', () => {
   const server = 'https://mcp.example.com/mcp'
   const may = (target: string, auth: 'none' | 'headers' | 'oauth') =>
@@ -468,7 +535,7 @@ describe('the Content-Security-Policy of /app/*, and what it relies on', () => {
   test('the policy, whole: only connect-src is wide (any https host, http on this machine); media from blob: only', () => {
     assert.equal(
       policyOf(),
-      "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; frame-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'",
+      "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; frame-src https://agent-demo-apps.dudko.workers.dev; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'",
     )
   })
   test("the page makes a request in two places only: the providers' fetch and a server's fetch", () => {

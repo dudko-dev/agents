@@ -110,6 +110,7 @@ const hr: Catalog = {
   'chat.provider': 'Pružatelj',
   'chat.auto': 'Automatski',
   'chat.autoAcross': 'Automatski kod svih pružatelja',
+  'chat.autoAcrossShort': 'Automatski · svi',
   'chat.allModels': 'Svi modeli…',
   'files.add': 'Dodaj datoteke',
   'files.downloadAll': 'Preuzmi sve (.zip)',
@@ -513,6 +514,10 @@ const hr: Catalog = {
   'mcp.skillsFor': 'Vještine poslužitelja {name}',
   'mcp.skillsNote':
     'Eksperimentalno. Vještine poslužitelja nude se asistentu, a prije nego što tekst neke stigne do njega, pitat ćemo vas u razgovoru. Uključivanje ponovno povezuje, novijim protokolom (2026-07-28) ako ga poslužitelj ima.',
+  'mcp.apps': 'Aplikacije ovog poslužitelja',
+  'mcp.appsFor': 'Aplikacije poslužitelja {name}',
+  'mcp.appsNote':
+    'Vlastito sučelje alata, prikazano u razgovoru u izoliranom okviru na drugoj stranici (agent-demo-apps.dudko.workers.dev): ne može čitati ovaj razgovor, vaše ključeve ni datoteke. Svaki alat koji želi pokrenuti najprije se traži od vas. Zadano isključeno.',
   'mcp.questionsNote':
     'Tijekom poziva alata poslužitelj vas može zamoliti da ispunite obrazac. Vaš odgovor ide samo tom poslužitelju: nikad asistentu, i ne čuva se.',
   'mcp.err.url':
@@ -626,6 +631,55 @@ const hr: Catalog = {
     'Upute je napisao poslužitelj „{server}”, a ne vi. Asistentu stižu samo ako dopustite, a pitat ćemo vas ponovno ako ih poslužitelj promijeni. Ne mogu promijeniti pravila ni dopuštenja asistenta.',
   'awr.skillAlways': 'Uvijek za ovaj poslužitelj',
   'awr.skillDeclined': 'osoba je odbila vještinu',
+  'awr.appFrom': 'Aplikacija poslužitelja „{server}”',
+  'awr.appSandboxed': 'u izoliranom okruženju',
+  'awr.appSandboxedOrigin': 'u izoliranom okruženju na vlastitom podrijetlu',
+  'awr.appSandboxOrigin':
+    'Radi na vlastitom podrijetlu, {origin}: njezina pohrana je njezina, nikad ove stranice.',
+  'awr.appSandboxFallback':
+    'Nije na vlastitom podrijetlu ({reason}), pa ne može raditi u ovoj aplikaciji.',
+  'awr.appReason.config': 'adresa izoliranog okruženja ne može se koristiti',
+  'awr.appReason.origins': 'objavljuje previše podrijetla',
+  'awr.appReason.noAnswer': 'stranica izoliranog okruženja nije odgovorila',
+  'awr.appSandboxBroken':
+    'Aplikacija je ponovno učitala svoj okvir, pa je zaustavljena. Ponovno je učitajte da krene ispočetka.',
+  'awr.appWaiting': 'čeka vas',
+  'awr.appTag': 'aplikacija',
+  'awr.appsCount': 'Aplikacije: {count}',
+  'awr.appLoading': 'Učitavanje aplikacije…',
+  'awr.appFailed': 'Aplikaciju nije moguće prikazati: {reason}',
+  'awr.appUnavailable':
+    'Poslužitelj „{server}” nije povezan, pa se njegova aplikacija ne može prikazati.',
+  'awr.appHidden': 'skriveno',
+  'awr.appShow': 'Prikaži',
+  'awr.appMenu': 'Izbornik aplikacije',
+  'awr.appReload': 'Ponovno učitaj aplikaciju',
+  'awr.appOpenPanel': 'Otvori na ploči',
+  'awr.appHide': 'Sakrij aplikaciju',
+  'awr.appServedBy':
+    'Pruža je {server} kao {uri}. Ne može čitati ovaj razgovor, vaše ključeve ni datoteke.',
+  'awr.appInPanel': 'otvoreno na ploči',
+  'awr.appBringBack': 'Vrati',
+  'awr.appClosePanel': 'Zatvori ploču',
+  'awr.appPanelNote':
+    'Sadržaj poslužitelja „{server}”. Ne može čitati ovaj razgovor, vaše ključeve ni datoteke.',
+  'awr.appFrameName': 'Aplikacija poslužitelja {server}',
+  'awr.appRan': 'Aplikacija je pokrenula {names}',
+  'awr.appRefused': 'odbijeno',
+  'awr.approvalLeadApp': 'Aplikacija „{server}” želi pokrenuti',
+  'awr.approvalFromAppRead':
+    'Traži aplikacija, ne asistent. Ovaj alat samo čita podatke na poslužitelju „{server}”.',
+  'awr.approvalFromAppWrite':
+    'Traži aplikacija, ne asistent. Ovaj alat mijenja podatke na poslužitelju „{server}”.',
+  'awr.appLinkLead': 'Aplikacija „{server}” želi otvoriti poveznicu. Otvoriti?',
+  'awr.appLinkNote':
+    'Otvara se u novoj kartici, izvan ovog razgovora. Provjerite ime stranice prije nastavka.',
+  'awr.appLinkOpen': 'Otvori',
+  'awr.appMessageLead': 'Aplikacija „{server}” želi staviti poruku u vaše polje za poruku',
+  'awr.appMessageNote':
+    'Ništa se ne šalje dok to sami ne pošaljete, a prvo je možete promijeniti. To je tekst aplikacije, ne vaš.',
+  'awr.appMessageAccept': 'Stavi u polje za poruku',
+  'awr.appMessageDiscard': 'Odbaci',
   'awr.model': 'Model',
   'awr.toolConsent': 'Dopuštenje za alate',
   'awr.mode.autopilot': 'Auto',
