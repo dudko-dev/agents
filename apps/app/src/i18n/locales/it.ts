@@ -421,8 +421,15 @@ const it: Catalog = {
     'Nessuno dei fornitori collegati crea embedding qui (Google, OpenAI e Qwen sì). Collegane uno per attivarla; la ricerca per parole funziona come prima.',
   'ks.semModel': 'Modello di embedding',
   'ks.semNoModel': '{provider} non elenca alcun modello di embedding per questa chiave.',
+  'ks.semOffProvider':
+    'La ricerca per significato si è disattivata da sola: {provider}, che creava i vettori, non è più collegato o non può più crearli. Non è stato inviato nulla a un altro fornitore e i vettori sono stati eliminati. Riattivala per scegliere chi li crea.',
+  'ks.semOffModel':
+    'La ricerca per significato si è disattivata da sola: {model} non è più nell’elenco dei modelli di {provider}. Non è stato inviato nulla a un altro modello e i vettori sono stati eliminati. Riattivala per scegliere un modello.',
   'ks.semSends':
     'Attivata, il testo dei file e delle chat indicizzati viene inviato a {provider} ({model}) con la tua chiave, poche parti alla volta, e trasformato in vettori: elenchi di numeri che rappresentano il significato. Ogni ricerca invia anche la sua domanda. I vettori restano su questo dispositivo; un backup non li contiene (si rifanno dal testo). Disattivarla li elimina.',
+  'ks.semSwitchAsk':
+    'Passare a {provider} ({model})? Il testo di tutto il tuo indice viene inviato di nuovo lì con la tua chiave, e i vettori creati finora vengono eliminati.',
+  'ks.semSwitch': 'Cambia e invia di nuovo',
   'ks.semCost':
     'Da inviare per ciò che l’indice contiene ora: circa {tokens} token, circa {cost} al prezzo di listino del fornitore.',
   'ks.semCostUnknown': 'Da inviare per ciò che l’indice contiene ora: circa {tokens} token.',

@@ -9,7 +9,7 @@ import {
   publishProgress,
   registerSemanticControls,
   semanticChoice,
-  type SemanticChoice,
+  type SemanticSetting,
 } from './progress.ts'
 import { KnowledgeService } from './service.ts'
 import type { ChatSource } from './sources.ts'
@@ -32,8 +32,14 @@ export const getKnowledge = (chats: ChatSource): KnowledgeService => {
     onOtherTab: (scope, listener) => onOtherTabChange(scope, listener),
     onProgress: publishProgress,
   })
-  const follow = (choice: SemanticChoice | undefined) =>
-    created.setSemantic(choice ? embedderFor(choice, { credential: getCredential }) : undefined)
+  const follow = (choice: SemanticSetting) =>
+    created.setSemantic(
+      choice === 'unknown'
+        ? 'unknown'
+        : choice === 'off'
+          ? undefined
+          : embedderFor(choice, { credential: getCredential }),
+    )
   follow(semanticChoice())
   onSemanticChoice(follow)
   registerSemanticControls({

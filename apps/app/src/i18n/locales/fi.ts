@@ -414,8 +414,15 @@ const fi: Catalog = {
     'Mikään yhdistetyistä palveluntarjoajista ei tee täällä upotuksia (Google, OpenAI ja Qwen tekevät). Yhdistä jokin niistä, niin voit kytkeä tämän päälle; sanahaku toimii ennallaan.',
   'ks.semModel': 'Upotusmalli',
   'ks.semNoModel': '{provider} ei listaa tälle avaimelle upotusmallia.',
+  'ks.semOffProvider':
+    'Haku merkityksen mukaan kytkeytyi itse pois: {provider}, joka teki vektorit, ei ole enää yhdistettynä tai ei voi enää tehdä niitä. Mitään ei lähetetty toiselle palveluntarjoajalle, ja vektorit poistettiin. Kytke haku uudelleen päälle valitaksesi, kuka ne tekee.',
+  'ks.semOffModel':
+    'Haku merkityksen mukaan kytkeytyi itse pois: {model} ei ole enää palveluntarjoajan {provider} mallien luettelossa. Mitään ei lähetetty toiselle mallille, ja vektorit poistettiin. Kytke haku uudelleen päälle valitaksesi mallin.',
   'ks.semSends':
     'Kun se on päällä, indeksoitujen tiedostojesi ja keskustelujesi teksti lähetetään avaimellasi palveluun {provider} ({model}) muutama osa kerrallaan ja muutetaan vektoreiksi - merkitystä kuvaaviksi lukujonoiksi. Jokainen haku lähettää myös hakunsa. Vektorit pysyvät tällä laitteella; varmuuskopio ei sisällä niitä (ne tehdään uudelleen tekstistä). Pois kytkeminen poistaa ne.',
+  'ks.semSwitchAsk':
+    'Vaihdetaanko palveluun {provider} ({model})? Koko hakemistosi teksti lähetetään sinne uudelleen avaimellasi, ja tähän asti tehdyt vektorit poistetaan.',
+  'ks.semSwitch': 'Vaihda ja lähetä uudelleen',
   'ks.semCost':
     'Lähetettävää indeksin nykyisestä sisällöstä: noin {tokens} tokenia, noin {cost} palveluntarjoajan listahinnalla.',
   'ks.semCostUnknown': 'Lähetettävää indeksin nykyisestä sisällöstä: noin {tokens} tokenia.',

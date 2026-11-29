@@ -421,8 +421,15 @@ const pl: Catalog = {
     'Żaden z podłączonych dostawców nie tworzy tu embeddingów (Google, OpenAI i Qwen tak). Podłącz jednego z nich, aby to włączyć; wyszukiwanie po słowach działa jak dotąd.',
   'ks.semModel': 'Model embeddingów',
   'ks.semNoModel': '{provider} nie podaje dla tego klucza żadnego modelu embeddingów.',
+  'ks.semOffProvider':
+    'Wyszukiwanie według znaczenia wyłączyło się samo: {provider}, który tworzył wektory, nie jest już podłączony albo nie może już ich tworzyć. Nic nie zostało wysłane do innego dostawcy, a wektory zostały usunięte. Włącz je ponownie, aby wybrać, kto je tworzy.',
+  'ks.semOffModel':
+    'Wyszukiwanie według znaczenia wyłączyło się samo: {model} nie ma już na liście modeli {provider}. Nic nie zostało wysłane do innego modelu, a wektory zostały usunięte. Włącz je ponownie, aby wybrać model.',
   'ks.semSends':
     'Po włączeniu tekst zaindeksowanych plików i czatów jest wysyłany do {provider} ({model}) z Twoim kluczem, po kilka części, i zamieniany na wektory - ciągi liczb oddające znaczenie. Każde wyszukiwanie wysyła też swoje zapytanie. Wektory zostają na tym urządzeniu; kopia zapasowa ich nie zawiera (tworzy się je ponownie z tekstu). Wyłączenie je usuwa.',
+  'ks.semSwitchAsk':
+    'Przełączyć na {provider} ({model})? Tekst całego twojego indeksu zostanie tam wysłany ponownie z twoim kluczem, a dotąd utworzone wektory zostaną usunięte.',
+  'ks.semSwitch': 'Przełącz i wyślij ponownie',
   'ks.semCost':
     'Do wysłania za to, co indeks zawiera teraz: około {tokens} tokenów, około {cost} według cennika dostawcy.',
   'ks.semCostUnknown': 'Do wysłania za to, co indeks zawiera teraz: około {tokens} tokenów.',

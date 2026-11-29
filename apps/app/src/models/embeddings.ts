@@ -1,8 +1,9 @@
 import { PROVIDERS } from '../providers/registry.ts'
-import type { ModelInfo, ProviderId } from '../providers/types.ts'
-import { CHARS_PER_TOKEN } from '../knowledge/limits.ts'
+import type { Listing, ModelInfo, ProviderId } from '../providers/types.ts'
+import type { RoleModel } from './roles.ts'
+import { isOutdated } from './tiers.ts'
 
-export { CHARS_PER_TOKEN, EMBEDDING_LIMITS } from '../knowledge/limits.ts'
+export { EMBEDDING_LIMITS } from '../knowledge/limits.ts'
 
 /**
  * "Search by meaning" (Settings → Memory): which connected provider embeds the index's text, with
@@ -58,9 +59,9 @@ export const pickEmbeddingModel = (
 }
 
 /**
- * The provider that embeds: the person's choice while it is connected and can; else the chat's
- * provider when it can; else the first connected one that can. Whether it is ON is not decided
- * here (Settings shows the candidate before the switch is turned on).
+ * The provider Settings SUGGESTS while "Search by meaning" is off: the person's pick while it is
+ * connected and can; else the chat's provider when it can; else the first connected one that
+ * can. Never the one that embeds while it is on - that is the one saved (`resolveSemantic`).
  */
 export const resolveEmbeddingProvider = (input: {
   chosen: ProviderId | undefined
@@ -77,13 +78,72 @@ export const resolveEmbeddingProvider = (input: {
 export const embeddingKey = (provider: ProviderId, modelId: string): string =>
   `${provider}|${modelId}|${PROVIDERS[provider].embeddings?.dimensions(modelId) ?? 'native'}`
 
-/** The tokens of so many characters, and their price in US dollars (undefined: price unknown). */
+/**
+ * What sending so many tokens (the index's estimate: `knowledge/tokens.ts`, which errs high) to a
+ * model costs, in US dollars (undefined: price unknown).
+ */
 export const embeddingEstimate = (
   provider: ProviderId,
   modelId: string,
-  chars: number,
+  tokens: number,
 ): { tokens: number; usd: number | undefined } => {
-  const tokens = Math.ceil(Math.max(0, chars) / CHARS_PER_TOKEN)
+  const n = Math.max(0, Math.ceil(tokens))
   const price = PROVIDERS[provider].embeddings?.price(modelId)
-  return { tokens, usd: price === undefined ? undefined : (tokens / 1_000_000) * price }
+  return { tokens: n, usd: price === undefined ? undefined : (n / 1_000_000) * price }
+}
+
+/**
+ * What "Search by meaning" is, from the settings and what the app knows now:
+ *
+ * - `off` - turned off (Settings suggests `resolveEmbeddingProvider`'s candidate);
+ * - `unknown` - on, but the vault or the saved provider's listing is not read yet (or a read
+ *   failed): NOTHING is sent and nothing cleared until it is known;
+ * - `on` - the provider and the model SAVED when it was turned on (or the person changed to);
+ * - `save` - on, the person just picked another provider: its model is to be saved (the one
+ *   Settings showed - `pickEmbeddingModel`'s) before anything is sent;
+ * - `gone` - on, but the saved provider is no longer connected or can no longer embed, or the
+ *   saved model is no longer in its listing: it is to be turned OFF, and Settings says why. Never
+ *   a fallback to another provider or model - the chat's provider, a new connection or a better
+ *   default never change who receives the person's text.
+ */
+export type SemanticResolution =
+  | { kind: 'off' }
+  | { kind: 'unknown' }
+  | { kind: 'on'; provider: ProviderId; modelId: string }
+  | { kind: 'save'; provider: ProviderId; modelId: string }
+  | { kind: 'gone'; reason: 'provider' | 'model'; provider?: ProviderId; model?: string }
+
+export const resolveSemantic = (input: {
+  on: boolean
+  /** `roles.embeddings` and `embeddingModel`, as saved. */
+  provider: ProviderId | undefined
+  model: RoleModel | undefined
+  /** Whether the vault was read (a failed read is not known). */
+  connectionsKnown: boolean
+  connected: readonly ProviderId[]
+  /** The saved provider's listing as stored, and whether it is being read again now. */
+  listing: Listing | undefined
+  refreshing: boolean
+}): SemanticResolution => {
+  if (!input.on) return { kind: 'off' }
+  if (!input.connectionsKnown) return { kind: 'unknown' }
+  const { provider } = input
+  const model = input.model && input.model.provider === provider ? input.model.id : undefined
+  if (!provider) return { kind: 'gone', reason: 'provider' }
+  if (!input.connected.includes(provider) || !canEmbed(provider))
+    return { kind: 'gone', reason: 'provider', provider, ...(model ? { model } : {}) }
+  const listing = input.listing
+  // A listing not read yet, a placeholder, one of an older schema (no embedding models kept), or
+  // one being read again: not known.
+  if (!listing || listing.fetchedAt <= 0 || isOutdated(listing) || input.refreshing)
+    return { kind: 'unknown' }
+  if (!model) {
+    const pick = pickEmbeddingModel(provider, listing.models)
+    return pick
+      ? { kind: 'save', provider, modelId: pick.model.id }
+      : { kind: 'gone', reason: 'model', provider }
+  }
+  if (!embeddingModels(provider, listing.models).some((m) => m.id === model))
+    return { kind: 'gone', reason: 'model', provider, model }
+  return { kind: 'on', provider, modelId: model }
 }

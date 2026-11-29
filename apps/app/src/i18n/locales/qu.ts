@@ -429,8 +429,15 @@ const qu: Catalog = {
     'Manam mayqin tinkisqa proveedorpas kaypi embeddingsta ruranchu (Google, OpenAI, Qwen ruranku). Hukninta tinkiy kayta prendenaykipaq; simikunawan maskayqa kasqanpi hina llamk’an.',
   'ks.semModel': 'Embeddings modelo',
   'ks.semNoModel': '{provider} manam kay llaverpaq embeddings modelota rikuchinchu.',
+  'ks.semOffProvider':
+    'Ima niyasqanman hina maskayqa kikillanmanta wañukurqan: {provider}, vectorkunata ruraq, manañam tinkisqachu utaq manañam rurayta atinchu. Manam imapas huk proveedorman kachakurqanchu, vectorkunataq chinkachisqa karqan. Wakmanta prendey, pichus ruranqa chayta akllanaykipaq.',
+  'ks.semOffModel':
+    'Ima niyasqanman hina maskayqa kikillanmanta wañukurqan: {model} manañam {provider} nisqapa modelonkunapa listanpichu. Manam imapas huk modeloman kachakurqanchu, vectorkunataq chinkachisqa karqan. Wakmanta prendey huk modelota akllanaykipaq.',
   'ks.semSends':
     'Prendesqa kaptinqa, indexasqa archivoykikunapa chatniykikunapa qillqan {provider} ({model}) nisqaman llaveykiwan kachakun, as asllamanta, hinaspa vectorman tukun - ima niyasqanta rikuchiq yupay listakuna. Sapa maskaypas tapukuyninta kachan. Vectorkunaqa kay dispositivopi qhepakun; copia de seguridadqa manam apanchu (qillqamanta wakmanta rurakun). Wañuchiyqa chinkachin.',
+  'ks.semSwitchAsk':
+    '{provider} ({model}) nisqamanchu tikrayta munanki? Lliw indiceykipa qillqanmi wakmanta chayman kachakun llaveykiwan, kunankama rurasqa vectorkunataq chinkachisqa kanqa.',
+  'ks.semSwitch': 'Tikray hinaspa wakmanta kachay',
   'ks.semCost':
     'Índice kunan kaqninta kachanapaq: yaqa {tokens} token, yaqa {cost} proveedorpa chaninman hina.',
   'ks.semCostUnknown': 'Índice kunan kaqninta kachanapaq: yaqa {tokens} token.',

@@ -416,8 +416,15 @@ const sv: Catalog = {
     'Ingen av dina anslutna leverantörer gör embeddings här (Google, OpenAI och Qwen gör det). Anslut en av dem för att slå på detta; sökning efter ord fungerar som förut.',
   'ks.semModel': 'Embeddingmodell',
   'ks.semNoModel': '{provider} listar ingen embeddingmodell för den här nyckeln.',
+  'ks.semOffProvider':
+    'Sökning efter betydelse stängde av sig själv: {provider}, som gjorde vektorerna, är inte längre ansluten eller kan inte längre göra dem. Inget skickades till någon annan leverantör, och vektorerna raderades. Slå på den igen för att välja vem som gör dem.',
+  'ks.semOffModel':
+    'Sökning efter betydelse stängde av sig själv: {model} finns inte längre i listan över modeller hos {provider}. Inget skickades till någon annan modell, och vektorerna raderades. Slå på den igen för att välja en modell.',
   'ks.semSends':
     'När det är på skickas texten från dina indexerade filer och chattar till {provider} ({model}) med din nyckel, några delar i taget, och görs om till vektorer - listor med tal som står för betydelsen. Varje sökning skickar också sin fråga. Vektorerna stannar på den här enheten; en säkerhetskopia innehåller dem inte (de görs om från texten). Av raderar dem.',
+  'ks.semSwitchAsk':
+    'Byta till {provider} ({model})? Texten i hela ditt index skickas dit igen med din nyckel, och de vektorer som gjorts hittills raderas.',
+  'ks.semSwitch': 'Byt och skicka igen',
   'ks.semCost':
     'Att skicka för det indexet har nu: ungefär {tokens} tokens, ungefär {cost} till leverantörens listpris.',
   'ks.semCostUnknown': 'Att skicka för det indexet har nu: ungefär {tokens} tokens.',

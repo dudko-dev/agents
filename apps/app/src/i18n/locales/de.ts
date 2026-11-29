@@ -428,8 +428,15 @@ const de: Catalog = {
     'Keiner Ihrer verbundenen Anbieter erstellt hier Embeddings (Google, OpenAI und Qwen tun es). Verbinden Sie einen davon, um es einzuschalten; die Suche nach Wörtern funktioniert wie bisher.',
   'ks.semModel': 'Embedding-Modell',
   'ks.semNoModel': '{provider} listet für diesen Schlüssel kein Embedding-Modell.',
+  'ks.semOffProvider':
+    'Die Suche nach Bedeutung hat sich selbst ausgeschaltet: {provider}, der die Vektoren erstellt hat, ist nicht mehr verbunden oder kann sie nicht mehr erstellen. An keinen anderen Anbieter wurde etwas gesendet, und die Vektoren wurden gelöscht. Schalten Sie sie wieder ein, um zu wählen, wer sie erstellt.',
+  'ks.semOffModel':
+    'Die Suche nach Bedeutung hat sich selbst ausgeschaltet: {model} steht nicht mehr in der Modellliste von {provider}. An kein anderes Modell wurde etwas gesendet, und die Vektoren wurden gelöscht. Schalten Sie sie wieder ein, um ein Modell zu wählen.',
   'ks.semSends':
     'Eingeschaltet wird der Text Ihrer indexierten Dateien und Chats mit Ihrem Schlüssel an {provider} ({model}) gesendet, einige Teile auf einmal, und in Vektoren verwandelt - Zahlenreihen, die für die Bedeutung stehen. Jede Suche sendet auch ihre Anfrage. Die Vektoren bleiben auf diesem Gerät; eine Sicherung enthält sie nicht (sie werden aus dem Text neu erstellt). Ausschalten löscht sie.',
+  'ks.semSwitchAsk':
+    'Zu {provider} ({model}) wechseln? Der Text Ihres gesamten Index wird mit Ihrem Schlüssel erneut dorthin gesendet, und die bisher erstellten Vektoren werden gelöscht.',
+  'ks.semSwitch': 'Wechseln und neu senden',
   'ks.semCost':
     'Zu senden für das, was der Index jetzt enthält: etwa {tokens} Tokens, etwa {cost} zum Listenpreis des Anbieters.',
   'ks.semCostUnknown': 'Zu senden für das, was der Index jetzt enthält: etwa {tokens} Tokens.',

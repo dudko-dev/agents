@@ -420,8 +420,15 @@ const hr: Catalog = {
     'Nijedan od povezanih pružatelja ovdje ne izrađuje embeddinge (Google, OpenAI i Qwen izrađuju). Povežite jednog od njih da biste ovo uključili; pretraživanje po riječima radi kao i dosad.',
   'ks.semModel': 'Model za embeddinge',
   'ks.semNoModel': '{provider} za ovaj ključ ne navodi nijedan model za embeddinge.',
+  'ks.semOffProvider':
+    'Pretraživanje po značenju samo se isključilo: {provider}, koji je izrađivao vektore, više nije povezan ili ih više ne može izrađivati. Ništa nije poslano drugom pružatelju, a vektori su izbrisani. Ponovno ga uključite da biste odabrali tko ih izrađuje.',
+  'ks.semOffModel':
+    'Pretraživanje po značenju samo se isključilo: {model} više nije na popisu modela pružatelja {provider}. Ništa nije poslano drugom modelu, a vektori su izbrisani. Ponovno ga uključite da biste odabrali model.',
   'ks.semSends':
     'Kad je uključeno, tekst vaših indeksiranih datoteka i razgovora šalje se pružatelju {provider} ({model}) s vašim ključem, nekoliko dijelova odjednom, i pretvara u vektore - nizove brojeva koji predstavljaju značenje. Svako pretraživanje šalje i svoj upit. Vektori ostaju na ovom uređaju; sigurnosna kopija ih ne sadrži (ponovno se izrađuju iz teksta). Isključivanje ih briše.',
+  'ks.semSwitchAsk':
+    'Prebaciti na {provider} ({model})? Tekst cijelog vašeg indeksa ponovno se šalje onamo s vašim ključem, a dosad izrađeni vektori brišu se.',
+  'ks.semSwitch': 'Prebaci i pošalji ponovno',
   'ks.semCost':
     'Za slanje onoga što indeks sada sadrži: oko {tokens} tokena, oko {cost} po cjeniku pružatelja.',
   'ks.semCostUnknown': 'Za slanje onoga što indeks sada sadrži: oko {tokens} tokena.',

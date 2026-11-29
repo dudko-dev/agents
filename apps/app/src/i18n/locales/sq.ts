@@ -413,8 +413,15 @@ const sq: Catalog = {
     'Asnjë nga ofruesit e lidhur nuk bën embeddings këtu (Google, OpenAI dhe Qwen po). Lidhni njërin prej tyre për ta ndezur; kërkimi me fjalë punon si më parë.',
   'ks.semModel': 'Modeli i embeddings',
   'ks.semNoModel': '{provider} nuk liston asnjë model embeddings për këtë çelës.',
+  'ks.semOffProvider':
+    'Kërkimi sipas kuptimit u fik vetë: {provider}, që bënte vektorët, nuk është më i lidhur ose nuk mund t’i bëjë më. Asgjë nuk u dërgua te një ofrues tjetër dhe vektorët u fshinë. Ndizeni përsëri për të zgjedhur kush i bën.',
+  'ks.semOffModel':
+    'Kërkimi sipas kuptimit u fik vetë: {model} nuk është më në listën e modeleve të {provider}. Asgjë nuk u dërgua te një model tjetër dhe vektorët u fshinë. Ndizeni përsëri për të zgjedhur një model.',
   'ks.semSends':
     'Kur është ndezur, teksti i skedarëve dhe bisedave të indeksuara dërgohet te {provider} ({model}) me çelësin tuaj, disa pjesë njëherësh, dhe kthehet në vektorë - lista numrash që përfaqësojnë kuptimin. Çdo kërkim dërgon edhe pyetjen e vet. Vektorët mbeten në këtë pajisje; një kopje rezervë nuk i përmban (bëhen përsëri nga teksti). Fikja i fshin.',
+  'ks.semSwitchAsk':
+    'Të kalohet te {provider} ({model})? Teksti i gjithë indeksit tuaj dërgohet përsëri atje me çelësin tuaj, dhe vektorët e bërë deri tani fshihen.',
+  'ks.semSwitch': 'Kalo dhe dërgo përsëri',
   'ks.semCost':
     'Për të dërguar atë që ka tani indeksi: rreth {tokens} tokenë, rreth {cost} me çmimin e listës së ofruesit.',
   'ks.semCostUnknown': 'Për të dërguar atë që ka tani indeksi: rreth {tokens} tokenë.',

@@ -23,6 +23,7 @@ import {
 import { useModels } from '../../models/store.ts'
 import { PROVIDERS } from '../../providers/registry.ts'
 import type { ProviderId } from '../../providers/types.ts'
+import type { SemanticOff } from '../../state/settings.ts'
 import { getLessonsStore, useLessons } from '../../memory/lesson-store.ts'
 import { LESSON_LIMITS, lessonSources } from '../../memory/lessons.ts'
 import { getFactsStore, useFacts, type FactResult } from '../../memory/store.ts'
@@ -279,13 +280,18 @@ const AddNote = ({ full }: { full: boolean }) => {
 /** Search by meaning, as Settings shows and sets it (`App`). */
 export interface SemanticSettings {
   enabled: boolean
-  onEnabled: (on: boolean) => void
-  /** The provider that embeds - or would, once it is on (undefined: none can). */
+  /** On - with the provider and the model shown, which are saved and alone embed - or off. */
+  onEnabled: (on: boolean, chosen?: { provider: ProviderId; model: string }) => void
+  /** Off: the provider Settings suggests (undefined: none can); on: the one saved. */
   provider: ProviderId | undefined
   onProvider: (id: ProviderId) => void
-  /** The person's embedding model of that provider (undefined: the app's pick). */
+  /** Off: the person's model of that provider (undefined: the app's pick); on: the one saved. */
   model: string | undefined
   onModel: (id: string | undefined) => void
+  /** On: the person switches to another provider or model - everything is embedded again. */
+  onSwitch: (provider: ProviderId, model: string) => void
+  /** Why it turned itself off (until it is turned on again). */
+  stopped?: SemanticOff
 }
 
 const STATE_TEXT: Record<SemanticState, MessageKey | undefined> = {
@@ -311,9 +317,13 @@ const FAILURE_TEXT: Record<EmbedFailureKind, MessageKey> = {
 /**
  * "Search by meaning", under the index's switch: OFF until the person turns it on - it sends the
  * text of the indexed files and chats to a connected provider and costs money. Before the switch:
- * what is sent where, the estimate from the index's size and the model's price, that the vectors
- * stay on this device and are not in a backup. Without a provider that embeds, why it cannot be
- * turned on. On: the provider and the model, the progress, Stop / Resume / Try again.
+ * the suggested provider and model, what is sent where, the estimate from the index's size and
+ * the model's price, that the vectors stay on this device and are not in a backup. Turning it on
+ * saves the provider and the model shown: only they embed, whatever the chat uses or whatever is
+ * connected later. On: the progress, Stop / Resume / Try again; another provider or model is a
+ * switch the person confirms (what is sent where, what it costs - everything is sent again). Why
+ * it turned itself off (the provider or the model gone), until it is turned on again. Without a
+ * provider that embeds, why it cannot be turned on.
  */
 const SemanticSearch = ({
   connected,
@@ -324,17 +334,26 @@ const SemanticSearch = ({
 }) => {
   const { t, locale } = useI18n()
   const progress = useSyncExternalStore(onProgress, currentProgress, currentProgress)
-  const { provider } = semantic
+  const on = semantic.enabled
+  // While on: a switch the person is choosing - nothing changes until it is confirmed.
+  const [draft, setDraft] = useState<{ provider: ProviderId; model?: string } | undefined>()
+  useEffect(() => {
+    if (!on) setDraft(undefined)
+  }, [on])
   const able = connected.filter(canEmbed)
+  const provider = draft?.provider ?? semantic.provider
   const models = useModels(provider)
-  const listed = models.record?.listing.models ?? []
-  const pick = provider ? pickEmbeddingModel(provider, listed, semantic.model) : undefined
+  const listed =
+    models.record && models.record.provider === provider ? models.record.listing.models : []
+  const pick = provider
+    ? pickEmbeddingModel(provider, listed, draft ? draft.model : semantic.model)
+    : undefined
   const auto = provider ? pickEmbeddingModel(provider, listed) : undefined
   const candidates = provider ? embeddingModels(provider, listed) : []
   const name = provider ? PROVIDERS[provider].label : ''
-  const chars =
-    semantic.enabled && progress.state !== 'off' ? progress.pendingChars : progress.chars
-  const estimate = provider && pick ? embeddingEstimate(provider, pick.model.id, chars) : undefined
+  // On: what is left to send; a switch, or off: all of the index.
+  const tokens = on && !draft && progress.state !== 'off' ? progress.pendingTokens : progress.tokens
+  const estimate = provider && pick ? embeddingEstimate(provider, pick.model.id, tokens) : undefined
   const usd = (n: number) =>
     new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD' }).format(n)
   // A few cents or less: "< $0.01", never "$0.00".
@@ -345,7 +364,14 @@ const SemanticSearch = ({
         ? `< ${usd(0.01)}`
         : usd(estimate.usd)
   const unable = able.length === 0
-  const stateText = semantic.enabled ? STATE_TEXT[progress.state] : undefined
+  const stateText = on ? STATE_TEXT[progress.state] : undefined
+  const choose = (next: { provider: ProviderId; model?: string }) => {
+    if (!on) return
+    const same =
+      next.provider === semantic.provider && (next.model ?? semantic.model) === semantic.model
+    setDraft(same ? undefined : next)
+  }
+  const stopped = !on ? semantic.stopped : undefined
   return (
     <div
       className="fields"
@@ -357,12 +383,26 @@ const SemanticSearch = ({
       <div className="across__row">
         <span className="across__name">{t('ks.semOn')}</span>
         <Switch
-          checked={semantic.enabled && !unable}
+          checked={on && !unable}
           label={t('ks.semOn')}
-          disabled={unable || (!semantic.enabled && !pick)}
-          onChange={semantic.onEnabled}
+          disabled={unable || (!on && !(provider && pick))}
+          onChange={(next) =>
+            next
+              ? provider && pick && semantic.onEnabled(true, { provider, model: pick.model.id })
+              : semantic.onEnabled(false)
+          }
         />
       </div>
+      {stopped && (
+        <p className="note" data-testid="semantic-stopped" data-reason={stopped.reason}>
+          {stopped.reason === 'model'
+            ? t('ks.semOffModel', {
+                provider: PROVIDERS[stopped.provider].label,
+                model: stopped.model ?? '',
+              })
+            : t('ks.semOffProvider', { provider: PROVIDERS[stopped.provider].label })}
+        </p>
+      )}
       {unable && (
         <p className="note" data-testid="semantic-unable">
           {t('ks.semNoProvider')}
@@ -375,9 +415,14 @@ const SemanticSearch = ({
             className="select"
             data-testid="semantic-provider"
             value={provider ?? ''}
-            onChange={(e) => semantic.onProvider(e.target.value as ProviderId)}
+            onChange={(e) => {
+              const id = e.target.value as ProviderId
+              if (on) choose({ provider: id })
+              else semantic.onProvider(id)
+            }}
           >
-            {able.map((id) => (
+            {/* The saved provider, while on, even when it can no longer embed (it turns off). */}
+            {(provider && !able.includes(provider) ? [provider, ...able] : able).map((id) => (
               <option key={id} value={id}>
                 {PROVIDERS[id].label}
               </option>
@@ -391,10 +436,14 @@ const SemanticSearch = ({
           <select
             className="select"
             data-testid="semantic-model"
-            value={pick.chosen ? pick.model.id : ''}
-            onChange={(e) => semantic.onModel(e.target.value || undefined)}
+            value={on || pick.chosen ? pick.model.id : ''}
+            onChange={(e) => {
+              const id = e.target.value || undefined
+              if (on) choose({ provider, model: id ?? auto.model.id })
+              else semantic.onModel(id)
+            }}
           >
-            <option value="">{t('img.auto', { model: auto.model.label })}</option>
+            {!on && <option value="">{t('img.auto', { model: auto.model.label })}</option>}
             {candidates.map((m) => (
               <option key={m.id} value={m.id}>
                 {m.label === m.id ? m.id : `${m.label} · ${m.id}`}
@@ -408,19 +457,44 @@ const SemanticSearch = ({
           {t('ks.semNoModel', { provider: name })}
         </p>
       )}
-      {!unable && provider && pick && (
+      {!unable && provider && pick && !draft && (
         <p className="note" data-testid="semantic-sends">
           {t('ks.semSends', { provider: name, model: pick.model.label })}
         </p>
       )}
-      {!unable && estimate && chars > 0 && (
+      {!unable && draft && provider && pick && (
+        <p className="note" data-testid="semantic-switch">
+          {t('ks.semSwitchAsk', { provider: name, model: pick.model.label })}
+        </p>
+      )}
+      {!unable && estimate && tokens > 0 && (
         <p className="muted small" data-testid="semantic-estimate">
           {cost
             ? t('ks.semCost', { tokens: formatTokens(locale, estimate.tokens), cost })
             : t('ks.semCostUnknown', { tokens: formatTokens(locale, estimate.tokens) })}
         </p>
       )}
-      {semantic.enabled && !unable && (
+      {on && draft && (
+        <div className="prow__actions">
+          <button
+            type="button"
+            className="btn btn--primary"
+            data-testid="semantic-switch-confirm"
+            disabled={!(provider && pick)}
+            onClick={() => {
+              if (!provider || !pick) return
+              semantic.onSwitch(provider, pick.model.id)
+              setDraft(undefined)
+            }}
+          >
+            {t('ks.semSwitch')}
+          </button>
+          <button type="button" className="btn" onClick={() => setDraft(undefined)}>
+            {t('common.cancel')}
+          </button>
+        </div>
+      )}
+      {on && !unable && !draft && (
         <div data-testid="semantic-progress">
           {progress.state !== 'off' && progress.state !== 'starting' && (
             <p className="small" data-testid="semantic-count">

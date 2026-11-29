@@ -63,18 +63,22 @@ export const cosine = (a: Float32Array, b: Float32Array): number => {
 }
 
 /**
- * The chunks closest to a query, best first: at most `candidates`, and only those within
- * `relativeCut` of the best (an embedding ranks every chunk; the tail is noise for the fusion).
+ * The chunks closest to a query, best first: at most `candidates`, only those within
+ * `relativeCut` of the best (an embedding ranks every chunk; the tail is noise for the fusion),
+ * and none under `floor` - the model's absolute floor (`semanticFloor`): without it the best of
+ * unrelated chunks would always be "found", and a query that matches nothing would get hits.
  */
 export const semanticCut = (
   scored: readonly Scored[],
+  floor: number,
   candidates: number = EMBEDDING_LIMITS.candidates,
   relativeCut: number = EMBEDDING_LIMITS.relativeCut,
 ): Scored[] => {
   const sorted = [...scored].sort((a, b) => b.score - a.score || (a.id < b.id ? -1 : 1))
   const best = sorted[0]?.score ?? 0
-  if (!(best > 0)) return []
-  return sorted.filter((s) => s.score >= best * relativeCut).slice(0, candidates)
+  if (!(best > 0) || !(best >= floor)) return []
+  const cut = Math.max(floor, best * relativeCut)
+  return sorted.filter((s) => s.score >= cut).slice(0, candidates)
 }
 
 /** The vectors of the index in memory, of one model. */
@@ -115,13 +119,13 @@ export class VectorIndex {
     this.model = model
   }
 
-  /** Every chunk's similarity to `query` (unit length), the accepted ones only. */
-  rank(query: Float32Array, accept: (id: string, doc: string) => boolean): Scored[] {
+  /** The chunks close enough to `query` (unit length), the accepted ones only (`semanticCut`). */
+  rank(query: Float32Array, accept: (id: string, doc: string) => boolean, floor: number): Scored[] {
     const out: Scored[] = []
     for (const [id, e] of this.byId) {
       if (e.v.length !== query.length || !accept(id, e.doc)) continue
       out.push({ id, doc: e.doc, score: cosine(query, e.v) })
     }
-    return semanticCut(out)
+    return semanticCut(out, floor)
   }
 }

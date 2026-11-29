@@ -13,8 +13,16 @@
         "type": "search",
         "query": "node.js latest lts release",
         "sources": [
-          { "type": "url", "url": "https://nodejs.example.org/en/about/releases", "title": "Node.js Releases" },
-          { "type": "url", "url": "https://news.example.com/node-26-lts", "title": "Node.js 26 enters LTS" }
+          {
+            "type": "url",
+            "url": "https://nodejs.example.org/en/about/releases",
+            "title": "Node.js Releases"
+          },
+          {
+            "type": "url",
+            "url": "https://news.example.com/node-26-lts",
+            "title": "Node.js 26 enters LTS"
+          }
         ]
       }
     },

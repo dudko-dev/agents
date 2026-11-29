@@ -30,14 +30,15 @@ import {
 } from './state/settings.ts'
 import { useConnections } from './state/use-connections.ts'
 import { deleteEverything } from './state/wipe.ts'
-import { dropKnowledgeIndex } from './knowledge/drop.ts'
+import { dropKnowledgeIndex, dropKnowledgeVectors } from './knowledge/drop.ts'
 import { setSemanticChoice } from './knowledge/progress.ts'
-import { embeddingKey, pickEmbeddingModel, resolveEmbeddingProvider } from './models/embeddings.ts'
+import { embeddingKey, resolveEmbeddingProvider, resolveSemantic } from './models/embeddings.ts'
 import { KeyForm } from './ui/KeyForm.tsx'
 import { Mark } from './ui/Mark.tsx'
 import { LegalLinks, OnboardingIntro, Page, ProviderPicker } from './ui/Onboarding.tsx'
 import { ScreenHead } from './ui/ScreenHead.tsx'
 import { SettingsScreen, type SettingsTab } from './ui/Settings.tsx'
+import type { SemanticSettings } from './ui/settings/MemorySection.tsx'
 import { ProviderModelsScreen, TiersScreen } from './ui/TiersScreen.tsx'
 import { useOnline } from './ui/use-online.ts'
 
@@ -138,7 +139,11 @@ export const App = ({
   // Search by meaning goes with it: on again, it is asked for again (it sends the person's text).
   const setLocalSearch = useCallback(
     (localSearch: boolean) => {
-      update(localSearch ? { localSearch } : { localSearch, semanticSearch: false })
+      update(
+        localSearch
+          ? { localSearch }
+          : { localSearch, semanticSearch: false, semanticOff: undefined },
+      )
       if (!localSearch) void dropKnowledgeIndex()
     },
     [update],
@@ -283,55 +288,128 @@ export const App = ({
       }),
     [update, searchCandidate],
   )
-  // Search by meaning (Settings → Memory, under the index): who embeds - or would, once it is on -
-  // and with which model of its listing. The page's index follows the choice; none: nothing is
-  // sent and no vector is kept.
-  const embedCandidate = resolveEmbeddingProvider({
+  // Search by meaning (Settings → Memory, under the index). Off: Settings suggests a provider
+  // (the person's pick, else the chat's, else the first that can). On: ONLY the provider and the
+  // model saved when it was turned on (or the person switched to) - never the chat's provider or
+  // a new connection. Not known yet (the vault or the listing not read): nothing sent, nothing
+  // cleared. The saved one gone (its key removed, its model no longer listed): it turns itself
+  // off - the vectors deleted, Settings says why - never a fallback.
+  const semanticOn = settings.localSearch && settings.semanticSearch
+  const embedSuggest = resolveEmbeddingProvider({
     chosen: settings.roles.embeddings,
     operator,
     connected,
   })
-  const embedModels = useModels(embedCandidate)
-  const embedOverride =
-    settings.embeddingModel && settings.embeddingModel.provider === embedCandidate
-      ? settings.embeddingModel.id
-      : undefined
-  const embedPick =
-    embedCandidate && embedModels.record
-      ? pickEmbeddingModel(embedCandidate, embedModels.record.listing.models, embedOverride)
-      : undefined
-  const embedModelId = embedPick?.model.id
-  const embedVersion = embedCandidate ? (connections.versions[embedCandidate] ?? 0) : 0
-  const semanticOn = settings.localSearch && settings.semanticSearch
+  const embedProvider = semanticOn ? settings.roles.embeddings : embedSuggest
+  const embedModels = useModels(embedProvider)
+  const semantic = resolveSemantic({
+    on: semanticOn,
+    provider: settings.roles.embeddings,
+    model: settings.embeddingModel,
+    connectionsKnown: connections.loaded && !connections.failed,
+    connected,
+    listing:
+      embedModels.loaded && embedModels.record?.provider === settings.roles.embeddings
+        ? embedModels.record?.listing
+        : undefined,
+    refreshing: embedModels.refreshing === true,
+  })
+  const embedVersion = embedProvider ? (connections.versions[embedProvider] ?? 0) : 0
+  const semanticOnProvider = semantic.kind === 'on' ? semantic.provider : undefined
+  const semanticOnModel = semantic.kind === 'on' ? semantic.modelId : undefined
   useEffect(
     () =>
       setSemanticChoice(
-        semanticOn && embedCandidate && embedModelId
+        semanticOnProvider && semanticOnModel
           ? {
-              provider: embedCandidate,
-              modelId: embedModelId,
-              key: embeddingKey(embedCandidate, embedModelId),
+              provider: semanticOnProvider,
+              modelId: semanticOnModel,
+              key: embeddingKey(semanticOnProvider, semanticOnModel),
               credentialVersion: embedVersion,
             }
-          : undefined,
+          : semantic.kind === 'off' || semantic.kind === 'gone'
+            ? 'off'
+            : 'unknown',
       ),
-    [semanticOn, embedCandidate, embedModelId, embedVersion],
+    [semantic.kind, semanticOnProvider, semanticOnModel, embedVersion],
   )
-  const setSemanticSearch = useCallback(
-    (semanticSearch: boolean) => update({ semanticSearch }),
-    [update],
-  )
-  const semanticSettings = {
+  const goneReason = semantic.kind === 'gone' ? semantic.reason : undefined
+  const goneProvider = semantic.kind === 'gone' ? semantic.provider : undefined
+  const goneModel = semantic.kind === 'gone' ? semantic.model : undefined
+  const saveModel = semantic.kind === 'save' ? semantic.modelId : undefined
+  const saveProvider = semantic.kind === 'save' ? semantic.provider : undefined
+  useEffect(() => {
+    if (goneReason) {
+      // Turned off by itself: nothing is sent anywhere else, the vectors are deleted.
+      update((stored) =>
+        stored.semanticSearch
+          ? {
+              semanticSearch: false,
+              semanticOff: goneProvider
+                ? {
+                    reason: goneReason,
+                    provider: goneProvider,
+                    ...(goneModel ? { model: goneModel } : {}),
+                  }
+                : undefined,
+            }
+          : {},
+      )
+      void dropKnowledgeVectors()
+    } else if (saveModel && saveProvider) {
+      // On with a provider and no model of it saved (a record from before the model was saved):
+      // the model Settings shows for it is saved before anything is sent.
+      const provider = saveProvider
+      update((stored) =>
+        stored.semanticSearch &&
+        stored.roles.embeddings === provider &&
+        stored.embeddingModel?.provider !== provider
+          ? { embeddingModel: { provider, id: saveModel } }
+          : {},
+      )
+    }
+  }, [goneReason, goneProvider, goneModel, saveModel, saveProvider, update])
+  const semanticSettings: SemanticSettings = {
     enabled: semanticOn,
-    onEnabled: setSemanticSearch,
-    provider: embedCandidate,
+    onEnabled: (on, chosen) => {
+      if (!on) {
+        update({ semanticSearch: false })
+        void dropKnowledgeVectors()
+        return
+      }
+      if (!chosen) return
+      // On: the provider and the model Settings showed are saved - and only they embed.
+      update((stored) => ({
+        semanticSearch: true,
+        roles: { ...stored.roles, embeddings: chosen.provider },
+        embeddingModel: { provider: chosen.provider, id: chosen.model },
+        semanticOff: undefined,
+      }))
+    },
+    provider: embedProvider,
+    model:
+      settings.embeddingModel && settings.embeddingModel.provider === embedProvider
+        ? settings.embeddingModel.id
+        : undefined,
     onProvider: (id: ProviderId) =>
       update((stored) => ({ roles: { ...stored.roles, embeddings: id } })),
-    model: embedOverride,
     onModel: (id: string | undefined) =>
       update({
-        embeddingModel: id && embedCandidate ? { provider: embedCandidate, id } : undefined,
+        embeddingModel: id && embedProvider ? { provider: embedProvider, id } : undefined,
       }),
+    onSwitch: (provider, model) => {
+      // While on: the person switched - everything is embedded again with these (the worker
+      // clears the vectors of the model before).
+      update((stored) =>
+        stored.semanticSearch
+          ? {
+              roles: { ...stored.roles, embeddings: provider },
+              embeddingModel: { provider, id: model },
+            }
+          : {},
+      )
+    },
+    stopped: semanticOn ? undefined : settings.semanticOff,
   }
   // Voice (Settings: Voice): who transcribes and who reads aloud, with which model and voice.
   const voice = useVoice({

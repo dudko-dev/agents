@@ -402,8 +402,15 @@ const ht: Catalog = {
     'Okenn nan founisè ki konekte yo pa fè embeddings isit la (Google, OpenAI ak Qwen fè l). Konekte youn ladan yo pou limen sa; rechèch pa mo mache jan l ye a.',
   'ks.semModel': 'Modèl embeddings',
   'ks.semNoModel': '{provider} pa bay okenn modèl embeddings pou kle sa a.',
+  'ks.semOffProvider':
+    'Rechèch pa sans fèmen poukont li: {provider}, ki t ap fè vektè yo, pa konekte ankò oswa li pa ka fè yo ankò. Yo pa voye anyen bay yon lòt founisè, epi yo efase vektè yo. Limen l ankò pou w chwazi kiyès ki fè yo.',
+  'ks.semOffModel':
+    'Rechèch pa sans fèmen poukont li: {model} pa nan lis modèl {provider} yo ankò. Yo pa voye anyen bay yon lòt modèl, epi yo efase vektè yo. Limen l ankò pou w chwazi yon modèl.',
   'ks.semSends':
     'Lè l limen, tèks fichye ak chat ou ki endekse yo voye bay {provider} ({model}) ak kle ou, kèk pati alafwa, epi yo tounen vektè - lis chif ki reprezante sans lan. Chak rechèch voye demann li tou. Vektè yo rete sou aparèy sa a; yon backup pa pote yo (yo refè yo ak tèks la). Fèmen l efase yo.',
+  'ks.semSwitchAsk':
+    'Chanje pou {provider} ({model})? Yo voye tèks tout endèks ou a ba li ankò ak kle ou, epi yo efase vektè yo te fè jiskaprezan yo.',
+  'ks.semSwitch': 'Chanje epi voye ankò',
   'ks.semCost':
     'Pou voye sa endèks la genyen kounye a: anviwon {tokens} token, anviwon {cost} selon pri founisè a.',
   'ks.semCostUnknown': 'Pou voye sa endèks la genyen kounye a: anviwon {tokens} token.',

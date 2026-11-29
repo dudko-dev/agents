@@ -430,8 +430,15 @@ const fr: Catalog = {
     'Aucun de vos fournisseurs connectés ne fait d’embeddings ici (Google, OpenAI et Qwen, oui). Connectez-en un pour l’activer ; la recherche par mots fonctionne comme avant.',
   'ks.semModel': 'Modèle d’embeddings',
   'ks.semNoModel': '{provider} ne liste aucun modèle d’embeddings pour cette clé.',
+  'ks.semOffProvider':
+    'La recherche par le sens s’est désactivée d’elle-même : {provider}, qui faisait les vecteurs, n’est plus connecté ou ne peut plus les faire. Rien n’a été envoyé à un autre fournisseur, et les vecteurs ont été supprimés. Réactivez-la pour choisir qui les fait.',
+  'ks.semOffModel':
+    'La recherche par le sens s’est désactivée d’elle-même : {model} n’est plus dans la liste des modèles de {provider}. Rien n’a été envoyé à un autre modèle, et les vecteurs ont été supprimés. Réactivez-la pour choisir un modèle.',
   'ks.semSends':
     'Activée, le texte de vos fichiers et discussions indexés est envoyé à {provider} ({model}) avec votre clé, quelques parties à la fois, et transformé en vecteurs - des listes de nombres qui représentent le sens. Chaque recherche envoie aussi sa requête. Les vecteurs restent sur cet appareil ; une sauvegarde ne les contient pas (ils sont refaits à partir du texte). La désactiver les supprime.',
+  'ks.semSwitchAsk':
+    'Passer à {provider} ({model}) ? Le texte de tout votre index y est envoyé de nouveau avec votre clé, et les vecteurs faits jusqu’ici sont supprimés.',
+  'ks.semSwitch': 'Changer et renvoyer',
   'ks.semCost':
     'À envoyer pour ce que l’index contient maintenant : environ {tokens} tokens, environ {cost} au prix public du fournisseur.',
   'ks.semCostUnknown':

@@ -2,8 +2,10 @@
  * "Search by meaning" between the screens: a light module (no worker, no provider, no AI SDK) so
  * the app's first script and Settings can use it without the chat's chunk.
  *
- * - The CHOICE: which provider and model embed, or none - off (`setSemanticChoice`, from `App`,
- *   by the settings). The page's index (`app.ts`) follows it; nothing is sent while it is none.
+ * - The CHOICE: which provider and model embed, `'off'`, or `'unknown'` - not known yet
+ *   (`setSemanticChoice`, from `App`, by the settings: the provider and the model SAVED when it
+ *   was turned on, never another). The page's index (`app.ts`) follows it; nothing is sent while
+ *   it is off or unknown, and only off clears the vectors.
  * - The PROGRESS: what the index holds of the vectors and what the work is doing, for Settings.
  * - The CONTROLS: Stop / Resume / Try again from Settings, to the page's index.
  *
@@ -47,9 +49,11 @@ export interface SemanticProgress {
   /** Chunks with a vector, of the index's chunks. */
   embedded: number
   chunks: number
-  /** All the index's characters, and those still to send (an estimate's base). */
+  /** All the index's characters and tokens, and those still to send (an estimate's base). */
   chars: number
+  tokens: number
   pendingChars: number
+  pendingTokens: number
   /** Tokens sent on this page (the provider's count where it gives one, else an estimate). */
   sentTokens: number
   /** Whether `sentTokens` is partly an estimate (Gemini reports no count for embeddings). */
@@ -64,51 +68,63 @@ export const OFF_PROGRESS: SemanticProgress = {
   embedded: 0,
   chunks: 0,
   chars: 0,
+  tokens: 0,
   pendingChars: 0,
+  pendingTokens: 0,
   sentTokens: 0,
   estimated: false,
 }
 
-let choice: SemanticChoice | undefined
-const choiceListeners = new Set<(c: SemanticChoice | undefined) => void>()
+/** What the settings say: a choice, an explicit off, or not known yet (nothing done either way). */
+export type SemanticSetting = SemanticChoice | 'off' | 'unknown'
+
+let choice: SemanticSetting = 'unknown'
+const choiceListeners = new Set<(c: SemanticSetting) => void>()
 let progress: SemanticProgress = OFF_PROGRESS
 /** The index's numbers while "Search by meaning" is off (for the estimate before it is on). */
-let indexSize: { chunks: number; chars: number } | undefined
+let indexSize: IndexSize | undefined
 const progressListeners = new Set<() => void>()
 
-const same = (a: SemanticChoice | undefined, b: SemanticChoice | undefined) =>
-  a?.key === b?.key && a?.credentialVersion === b?.credentialVersion
+export interface IndexSize {
+  chunks: number
+  chars: number
+  tokens: number
+}
 
-/** The choice, by the settings (undefined: off). Listeners hear a change only. */
-export const setSemanticChoice = (next: SemanticChoice | undefined): void => {
+const same = (a: SemanticSetting, b: SemanticSetting) =>
+  typeof a === 'string' || typeof b === 'string'
+    ? a === b
+    : a.key === b.key && a.credentialVersion === b.credentialVersion
+
+/** The choice, by the settings. Listeners hear a change only. */
+export const setSemanticChoice = (next: SemanticSetting): void => {
   if (same(choice, next)) return
-  choice = next ? { ...next } : undefined
+  choice = typeof next === 'string' ? next : { ...next }
   for (const l of [...choiceListeners]) l(choice)
 }
 
-export const semanticChoice = (): SemanticChoice | undefined => choice
+export const semanticChoice = (): SemanticSetting => choice
 
-export const onSemanticChoice = (
-  listener: (c: SemanticChoice | undefined) => void,
-): (() => void) => {
+export const onSemanticChoice = (listener: (c: SemanticSetting) => void): (() => void) => {
   choiceListeners.add(listener)
   return () => choiceListeners.delete(listener)
 }
 
 export const publishProgress = (next: SemanticProgress): void => {
   progress = next
-  if (next.state !== 'off') indexSize = { chunks: next.chunks, chars: next.chars }
+  if (next.state !== 'off')
+    indexSize = { chunks: next.chunks, chars: next.chars, tokens: next.tokens }
   for (const l of [...progressListeners]) l()
 }
 
 /** The index's size as last seen (off: from its own status), for the estimate. */
-export const publishIndexSize = (size: { chunks: number; chars: number }): void => {
+export const publishIndexSize = (size: IndexSize): void => {
   indexSize = size
   for (const l of [...progressListeners]) l()
 }
 
 export const currentProgress = (): SemanticProgress => progress
-export const currentIndexSize = (): { chunks: number; chars: number } | undefined => indexSize
+export const currentIndexSize = (): IndexSize | undefined => indexSize
 
 export const onProgress = (listener: () => void): (() => void) => {
   progressListeners.add(listener)
@@ -133,7 +149,7 @@ export const retrySemantic = (): void => controls?.retry()
 
 /** For the tests: everything as at load. */
 export const resetSemanticForTests = (): void => {
-  choice = undefined
+  choice = 'unknown'
   choiceListeners.clear()
   progress = OFF_PROGRESS
   indexSize = undefined

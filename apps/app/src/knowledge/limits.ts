@@ -78,30 +78,65 @@ export type TextFormat = (typeof TEXT_EXTENSIONS)[keyof typeof TEXT_EXTENSIONS]
  * - `maxChunkChars` 2,000: the index's own largest chunk (`chunkMaxChars`); ~500-1,000 tokens,
  *   inside gemini-embedding-001's 2,048-token input. A longer one is cut, never split into more
  *   requests.
- * - `requestsPerMinute` 20 and `charsPerMinute` 120,000 (~30k tokens): under the free tiers'
- *   per-minute limits (Gemini's embeddings: 100 requests and 30k tokens a minute), so a free key
- *   is not refused halfway; a large index takes longer, in the background, with its progress.
+ * - `requestsPerMinute` 20 and `tokensPerMinute` 30,000: under the free tiers' per-minute limits
+ *   (Gemini's embeddings: 100 requests and 30k tokens a minute), so a free key is not refused
+ *   halfway; a large index takes longer, in the background, with its progress. The tokens are the
+ *   core's estimate (`estimateTokens`: by kind of character - Cyrillic, Greek, CJK count two to
+ *   four times what English does), which errs HIGH, so the real count stays under the bound in
+ *   any script. A search's query counts too (one request, its tokens); a query over the bound is
+ *   answered by words alone rather than wait. The bound is a tab's: one tab embeds at a time (a
+ *   lock, `service.ts`), so two tabs do not double it - at a hand-over the new tab's minute starts
+ *   empty, so one minute may see up to twice the bound once.
  * - `maxVectors` 8,000: more than the chunks the index's 8 million characters make (~4,000-6,500),
  *   and at 768 numbers each ~25 MB in the worker's memory and on disk - a phone's worker holds it.
  * - `quotaWaitMs` 60 s and `maxQuotaWaits` 3: a 429 waits a minute and tries that batch again, at
  *   most three times in a row; then the work stops and Settings says the quota was reached.
  * - `queryTimeoutMs` 10 s: a search waits this long for its query's vector, then answers by words.
- * - The relevance cut: `candidates` 60 chunks at most, and only those within `relativeCut` of the
- *   best similarity - an embedding ranks EVERY chunk, and the tail would only add noise to the
- *   fusion. Relative, not absolute: each model has its own scale of similarity.
+ * - The relevance cut: `candidates` 60 chunks at most, only those within `relativeCut` of the best
+ *   similarity - an embedding ranks EVERY chunk, and the tail would only add noise to the fusion -
+ *   and never one under the model's absolute floor (`semanticFloor`), so a query that matches
+ *   nothing finds nothing by meaning.
+ * - `blockedWaitMs` 10 s: how long the index waits for another tab of an older app to let go of
+ *   its database before it says so (it tries again at the next change).
  */
 export const EMBEDDING_LIMITS = {
   perRequest: 32,
   maxChunkChars: 2_000,
   requestsPerMinute: 20,
-  charsPerMinute: 120_000,
+  tokensPerMinute: 30_000,
   maxVectors: 8_000,
   quotaWaitMs: 60_000,
   maxQuotaWaits: 3,
   queryTimeoutMs: 10_000,
   candidates: 60,
   relativeCut: 0.8,
+  blockedWaitMs: 10_000,
 } as const
 
-/** Characters per token, for an estimate (the providers' own rule of thumb for English). */
-export const CHARS_PER_TOKEN = 4
+/**
+ * The lowest cosine similarity a chunk may have to count as found by meaning, per model (the key
+ * of the vectors: `provider|model|size`). Each provider's models put unrelated text at a different
+ * level, so one number cannot do for all; each errs HIGH - on "nothing found", which the model can
+ * say, rather than on unrelated hits it would take as answers (BM25F still finds the words):
+ *
+ * - Google `gemini-embedding-*`: their similarities are compressed upwards - unrelated passages
+ *   commonly score 0.5-0.6 and a passage that answers the query 0.7 and above - so 0.65.
+ * - OpenAI `text-embedding-3-*`: spread low - unrelated text around 0.0-0.2, a relevant passage
+ *   from about 0.35 up (OpenAI's own retrieval examples rank answers at 0.4-0.6) - so 0.35.
+ * - OpenAI `text-embedding-ada-002`: compressed high, like Gemini's - unrelated around 0.7, a
+ *   relevant passage 0.8 and above - so 0.8.
+ * - Qwen `text-embedding-v3` / `-v4`: unrelated text around 0.2-0.4, a relevant passage from
+ *   about 0.5 - so 0.5.
+ * - A model not named here: 0.65, the highest of the modern ones.
+ */
+export const SEMANTIC_FLOORS: readonly { match: RegExp; floor: number }[] = [
+  { match: /^google\|gemini-embedding-/, floor: 0.65 },
+  { match: /^openai\|text-embedding-ada-002\|/, floor: 0.8 },
+  { match: /^openai\|text-embedding-3-/, floor: 0.35 },
+  { match: /^qwen\|text-embedding-v/, floor: 0.5 },
+]
+export const DEFAULT_SEMANTIC_FLOOR = 0.65
+
+/** The absolute floor of a model's similarities (see `SEMANTIC_FLOORS`). */
+export const semanticFloor = (model: string | undefined): number =>
+  SEMANTIC_FLOORS.find((f) => model && f.match.test(model))?.floor ?? DEFAULT_SEMANTIC_FLOOR

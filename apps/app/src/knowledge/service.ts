@@ -1,4 +1,5 @@
 import {
+  BLOCKED,
   docChars,
   type KnowledgeRequest,
   type KnowledgeResponse,
@@ -7,7 +8,8 @@ import {
   type SearchRequest,
   type VectorStatus,
 } from './engine.ts'
-import { CHARS_PER_TOKEN, EMBEDDING_LIMITS, KNOWLEDGE_LIMITS } from './limits.ts'
+import { EMBEDDING_LIMITS, KNOWLEDGE_LIMITS } from './limits.ts'
+import { embeddingTokens } from './tokens.ts'
 import {
   EmbedError,
   OFF_PROGRESS,
@@ -51,7 +53,29 @@ import {
  *   search by words goes on as before. Stop / Resume / Try again come from Settings. A search
  *   embeds its query once, with the same model, and the worker fuses the two rankings; without
  *   it (off, no vectors yet, a failed or slow call) the result is BM25F's alone.
+ * - **Not known yet is not off.** Until the app knows the choice (`setSemantic('unknown')`: the
+ *   vault or the listing not read yet, a read that failed), nothing is sent AND nothing is
+ *   cleared; only an explicit off (`setSemantic(undefined)`) drops the vectors.
+ * - **Stopped means stopped.** While Stopped or after a failure, a search sends no query either
+ *   (BM25F alone); turning it off or changing the model aborts a query in flight.
+ * - **One tab at a time.** The work runs under a lock (`exclusive`, the Web Locks API where there
+ *   is one), so two tabs never embed at once and the per-minute bounds hold across them.
  */
+
+/** The lock one tab's embedding work holds (a name, not storage). */
+export const EMBED_LOCK = 'agent-app-embedding'
+
+/** Run `work` while holding the page's embedding lock - or at once where there are no locks. */
+const webLock = <T>(signal: AbortSignal, work: () => Promise<T>): Promise<T | undefined> => {
+  const locks = (globalThis as { navigator?: Navigator }).navigator?.locks
+  if (!locks?.request) return work()
+  return locks
+    .request(EMBED_LOCK, { signal }, () => work())
+    .catch((err: unknown) => {
+      if (signal.aborted) return undefined
+      throw err
+    })
+}
 
 /** The part of a Worker the service uses (a test passes a stand-in). */
 export type KnowledgeWorkerLike = Pick<Worker, 'postMessage' | 'addEventListener' | 'terminate'>
@@ -132,6 +156,8 @@ export interface KnowledgeServiceOptions {
   /** The time and a wait that a stop ends (the tests' clock). */
   now?: () => number
   sleep?: (ms: number, signal: AbortSignal) => Promise<void>
+  /** The lock the embedding work runs under (default: the Web Locks API, `EMBED_LOCK`). */
+  exclusive?: <T>(signal: AbortSignal, work: () => Promise<T>) => Promise<T | undefined>
 }
 
 const sleepFor = (ms: number, signal: AbortSignal): Promise<void> =>
@@ -162,6 +188,7 @@ export class KnowledgeService {
   private gone = false
   private dirty = { files: true, chats: true }
   private timer: ReturnType<typeof setTimeout> | undefined
+  private retryTimer: ReturnType<typeof setTimeout> | undefined
   private running: Promise<void> | undefined
   private waiters: (() => void)[] = []
   private fileList: { candidates: Candidate[]; tooLarge: number } | undefined
@@ -170,18 +197,27 @@ export class KnowledgeService {
   private offs: (() => void)[] = []
   /** Workers started (for the tests: switched off, none is). */
   started = 0
+  /** The worker's database is held by another tab of an older app (see `db.ts`). */
+  private blocked = false
   // Search by meaning.
   private embedder: Embedder | undefined
+  /** Whether the app knows the choice yet (until then nothing is sent and nothing cleared). */
+  private known = false
   private embedding: Promise<void> | undefined
   private embedAbort: AbortController | undefined
+  /** The queries in flight (aborted by off, a change of model, Stop). */
+  private readonly queries = new Set<AbortController>()
   private semantic: SemanticState = 'off'
   private failure: EmbedFailureKind | undefined
   private vectorStatus: VectorStatus | undefined
   private sentTokens = 0
   private estimated = false
   private queryFailed = false
-  /** The requests of the last minute: when, and how many characters. */
-  private sent: { at: number; chars: number }[] = []
+  /** The requests of the last minute, the queries' too: when, and their tokens (estimated). */
+  private sent: { at: number; tokens: number }[] = []
+  /** The 429s in a row, and until when the next request waits. */
+  private quotaWaits = 0
+  private quotaUntil = 0
 
   constructor(options: KnowledgeServiceOptions) {
     this.options = options
@@ -217,6 +253,9 @@ export class KnowledgeService {
     this.enabled = false
     clearTimeout(this.timer)
     this.timer = undefined
+    clearTimeout(this.retryTimer)
+    this.retryTimer = undefined
+    this.blocked = false
     for (const off of this.offs.splice(0)) off()
     const client = this.client
     this.client = undefined
@@ -226,6 +265,7 @@ export class KnowledgeService {
     this.fileList = undefined
     this.chatList = undefined
     this.embedAbort?.abort()
+    this.abortQueries()
     this.vectorStatus = undefined
     if (this.semantic !== 'off') this.setState(this.embedder ? 'starting' : 'off')
     this.settleWaiters()
@@ -236,6 +276,22 @@ export class KnowledgeService {
     if (!this.enabled) return
     this.dirty[what] = true
     this.schedule(this.options.settleMs ?? KNOWLEDGE_LIMITS.settleMs)
+  }
+
+  /** A pass again in a while (the database was held by another tab): every document looked at. */
+  private retrySoon(): void {
+    clearTimeout(this.retryTimer)
+    this.retryTimer = setTimeout(() => {
+      this.retryTimer = undefined
+      if (!this.enabled) return
+      this.dirty = { files: true, chats: true }
+      this.schedule(0)
+    }, this.options.waitMs ?? KNOWLEDGE_LIMITS.waitMs)
+  }
+
+  /** Whether the index waits for another tab of an older app to let go of its database. */
+  get isBlocked(): boolean {
+    return this.blocked
   }
 
   private schedule(delay: number): void {
@@ -306,7 +362,16 @@ export class KnowledgeService {
       this.gone = true
     })
     this.client = client
-    this.opened = client.call({ op: 'open' }).then(async (r) => {
+    const opened = client.call({ op: 'open' }).then(async (r) => {
+      if (r.op === 'error' && r.error === BLOCKED) {
+        // Another tab of an older app holds the database: the worker stays, the open is asked
+        // again after a while (the upgrade goes on as soon as that tab lets go).
+        this.blocked = true
+        if (this.opened === opened) this.opened = undefined
+        this.retrySoon()
+        return false
+      }
+      this.blocked = false
       if (r.op !== 'opened') {
         // No index to be had here (no IndexedDB in a private mode, a failed start): the worker
         // is ended, and not started again on this page - a search says it is not available.
@@ -314,17 +379,24 @@ export class KnowledgeService {
         return false
       }
       this.manifest = new Map(r.manifest.map((m) => [m.key, m]))
-      // The vectors' model as the setting is now - none (off) drops whatever is kept.
-      const v = await client.call({ op: 'vectorModel', model: this.embedder?.key })
+      // The vectors' model as the setting is now - an explicit off drops whatever is kept; not
+      // known yet changes nothing (the size only, for Settings).
+      const v = await client.call(
+        this.known ? { op: 'vectorModel', model: this.embedder?.key } : { op: 'vectorStatus' },
+      )
       if (v.op === 'vectors') this.noteVectors(v.status)
       return true
     })
-    return this.opened
+    this.opened = opened
+    return opened
   }
 
   /** One pass: bring the index to what the files and chats are now. False: stop trying. */
   private async pass(what: { files: boolean; chats: boolean }): Promise<boolean> {
-    if (!(await this.open()) || !this.client) return false
+    if (!(await this.open()) || !this.client) {
+      // Blocked: the dirty marks were set again for the retry - but not run now, in this loop.
+      return false
+    }
     const client = this.client
     const { files, chats } = this.options
     if (what.files || !this.fileList) {
@@ -413,13 +485,23 @@ export class KnowledgeService {
     request: SearchRequest,
   ): Promise<{ hits: SearchHit[]; status: KnowledgeStatus; embeddingTokens?: number }> {
     if (!this.enabled) throw new Error('search is off')
+    if (this.blocked) {
+      // Held by another tab when last tried: try again now, and bring the index up to date first.
+      clearTimeout(this.retryTimer)
+      this.retryTimer = undefined
+      this.dirty = { files: true, chats: true }
+      this.schedule(0)
+    }
     if (this.timer) {
       clearTimeout(this.timer)
       this.timer = undefined
       this.pump()
     }
     await this.idle(this.options.waitMs ?? KNOWLEDGE_LIMITS.waitMs)
-    if (!(await this.open()) || !this.client) throw new Error('the index is not available')
+    // Still held (the pass just tried): said at once, not tried a second time.
+    if (this.blocked) throw new Error('blocked')
+    if (!(await this.open()) || !this.client)
+      throw new Error(this.blocked ? 'blocked' : 'the index is not available')
     const client = this.client
     const meaning = await this.embedQuery(request.query)
     const r = await client.call({
@@ -437,40 +519,59 @@ export class KnowledgeService {
   // ---- Search by meaning ----
 
   /**
-   * The embedder, or none (off). Another model starts over (the worker clears the vectors of the
-   * one before); none stops the work at once and the worker drops every vector.
+   * The embedder; none - an explicit off; or `'unknown'` - the app does not know the choice yet.
+   * Another model starts over (the worker clears the vectors of the one before); off stops the
+   * work at once and the worker drops every vector; unknown stops the work and touches nothing.
    */
-  setSemantic(embedder: Embedder | undefined): void {
+  setSemantic(next: Embedder | undefined | 'unknown'): void {
+    if (next === 'unknown') {
+      // Not known (the vault or the listing not read, a read that failed): nothing is sent, and
+      // nothing is cleared - that is only for an explicit off.
+      this.known = false
+      if (this.embedder) {
+        this.embedder = undefined
+        this.embedAbort?.abort()
+        this.abortQueries()
+      }
+      return
+    }
+    const wasKnown = this.known
+    this.known = true
     const before = this.embedder
-    this.embedder = embedder
-    if (before?.key === embedder?.key) {
-      // The same model with a newer credential: carry on with it.
-      if (embedder && this.semantic === 'off') this.setState('starting')
+    this.embedder = next
+    if (wasKnown && before?.key === next?.key) {
+      // The same model with a newer credential: carry on with it (the loop running with the old
+      // one ends, and starts again with this one - `embedSoon`).
+      if (next && this.semantic === 'off') this.setState('starting')
       this.embedSoon()
       return
     }
     this.embedAbort?.abort()
+    this.abortQueries()
     this.failure = undefined
     this.queryFailed = false
     this.sentTokens = 0
     this.estimated = false
-    this.setState(embedder ? 'starting' : 'off')
+    this.quotaWaits = 0
+    this.quotaUntil = 0
+    this.setState(next ? 'starting' : 'off')
     const client = this.client
     if (client && this.opened && !this.frozen()) {
       void this.opened.then(async (ok) => {
         if (this.frozen()) return
-        if (!ok || this.client !== client || this.embedder !== embedder) return
-        const v = await client.call({ op: 'vectorModel', model: embedder?.key })
+        if (!ok || this.client !== client || this.embedder !== next || !this.known) return
+        const v = await client.call({ op: 'vectorModel', model: next?.key })
         if (v.op === 'vectors') this.noteVectors(v.status)
         this.embedSoon()
       })
     }
   }
 
-  /** Stop: the request in flight is dropped, nothing more is sent until `resume`. */
+  /** Stop: the request in flight is dropped, nothing more is sent - no query either - until `resume`. */
   pauseSemantic(): void {
     if (!this.embedder || this.semantic === 'off') return
     this.embedAbort?.abort()
+    this.abortQueries()
     this.setState('paused')
   }
 
@@ -484,12 +585,19 @@ export class KnowledgeService {
   retrySemantic(): void {
     if (!this.embedder || this.semantic !== 'failed') return
     this.failure = undefined
+    this.quotaWaits = 0
+    this.quotaUntil = 0
     this.setState('starting')
     this.embedSoon()
   }
 
   get semanticState(): SemanticState {
     return this.semantic
+  }
+
+  private abortQueries(): void {
+    for (const ctl of this.queries) ctl.abort()
+    this.queries.clear()
   }
 
   private progress(): SemanticProgress {
@@ -500,7 +608,9 @@ export class KnowledgeService {
       embedded: v?.embedded ?? 0,
       chunks: v?.chunks ?? 0,
       chars: v?.chars ?? 0,
+      tokens: v?.tokens ?? 0,
       pendingChars: v?.pendingChars ?? 0,
+      pendingTokens: v?.pendingTokens ?? 0,
       sentTokens: this.sentTokens,
       estimated: this.estimated,
       ...(this.failure ? { failure: this.failure } : {}),
@@ -517,7 +627,12 @@ export class KnowledgeService {
     this.vectorStatus = status
     if (this.semantic === 'off') {
       // Off: only the size of the index, for Settings' estimate before it is turned on.
-      this.options.onProgress?.({ ...OFF_PROGRESS, chunks: status.chunks, chars: status.chars })
+      this.options.onProgress?.({
+        ...OFF_PROGRESS,
+        chunks: status.chunks,
+        chars: status.chars,
+        tokens: status.tokens,
+      })
       return
     }
     if (this.embedder && status.model === this.embedder.key) {
@@ -532,24 +647,27 @@ export class KnowledgeService {
     return this.options.now?.() ?? Date.now()
   }
 
+  /** Whether one more request of `tokens` is within the per-minute bounds now. */
+  private withinMinute(tokens: number): boolean {
+    const now = this.now
+    this.sent = this.sent.filter((r) => now - r.at < 60_000)
+    const used = this.sent.reduce((n, r) => n + r.tokens, 0)
+    return (
+      this.sent.length === 0 ||
+      (this.sent.length < EMBEDDING_LIMITS.requestsPerMinute &&
+        used + tokens <= EMBEDDING_LIMITS.tokensPerMinute)
+    )
+  }
+
   /**
-   * Wait until one more request of `chars` characters is within the per-minute bounds (or the
-   * stop). A text longer than the whole minute's characters still goes - alone in its minute.
+   * Wait until one more request of `tokens` is within the per-minute bounds (or the stop). A text
+   * over the whole minute's tokens still goes - alone in its minute.
    */
-  private async throttle(chars: number, signal: AbortSignal): Promise<void> {
+  private async throttle(tokens: number, signal: AbortSignal): Promise<void> {
     const sleep = this.options.sleep ?? sleepFor
-    for (;;) {
-      const now = this.now
-      this.sent = this.sent.filter((r) => now - r.at < 60_000)
-      const used = this.sent.reduce((n, r) => n + r.chars, 0)
-      if (
-        this.sent.length === 0 ||
-        (this.sent.length < EMBEDDING_LIMITS.requestsPerMinute &&
-          used + chars <= EMBEDDING_LIMITS.charsPerMinute)
-      )
-        return
+    while (!this.withinMinute(tokens)) {
       if (signal.aborted) return
-      await sleep(Math.max(1, this.sent[0].at + 60_000 - now), signal)
+      await sleep(Math.max(1, this.sent[0].at + 60_000 - this.now), signal)
       if (signal.aborted) return
     }
   }
@@ -557,18 +675,22 @@ export class KnowledgeService {
   /** Start the work when there is something to do and nothing stands in its way. */
   private embedSoon(): void {
     if (this.embedding || this.running || !this.embedder || !this.enabled || this.frozen()) return
-    if (!['starting', 'building', 'done', 'full'].includes(this.semantic)) return
+    if (!['starting', 'building', 'waiting', 'done', 'full'].includes(this.semantic)) return
     if (this.dirty.files || this.dirty.chats || this.timer) return
     const embedder = this.embedder
     const ctl = new AbortController()
     this.embedAbort = ctl
-    this.embedding = this.embedLoop(embedder, ctl)
+    const exclusive = this.options.exclusive ?? webLock
+    this.embedding = exclusive(ctl.signal, () => this.embedLoop(embedder, ctl))
+      .then(() => undefined)
       .catch(() => undefined)
       .finally(() => {
         if (this.embedAbort === ctl) this.embedAbort = undefined
         this.embedding = undefined
         // A change came while it worked: the pass runs, then this again.
-        if (this.dirty.files || this.dirty.chats) this.schedule(0)
+        if (this.dirty.files || this.dirty.chats) return this.schedule(0)
+        // Replaced while it ran (a newer credential, another model): the work goes on with that.
+        if (this.embedder && this.embedder !== embedder) this.embedSoon()
       })
   }
 
@@ -578,23 +700,35 @@ export class KnowledgeService {
     const sleep = this.options.sleep ?? sleepFor
     const going = () =>
       this.embedder === embedder &&
+      this.known &&
       !ctl.signal.aborted &&
       this.enabled &&
       !this.frozen() &&
       this.client === client &&
-      !client.closed &&
-      !this.dirty.files &&
-      !this.dirty.chats
+      !client.closed
+    // Before anything is SENT, also no change waiting for its pass (it may take chunks out). A
+    // batch already sent is kept whatever changed meanwhile: the worker refuses only the chunks
+    // whose text changed (`putVectors`), never one paid for that is still there.
+    const fresh = () => going() && !this.dirty.files && !this.dirty.chats
     const first = await client.call({ op: 'vectorModel', model: embedder.key })
     if (first.op !== 'vectors' || !going()) return
     this.noteVectors(first.status)
-    let quotaWaits = 0
-    while (going()) {
-      if (this.vectorStatus?.full) return this.setState('full')
+    while (fresh()) {
+      const status = this.vectorStatus
+      // Another tab moved the vectors off this model (or off): nothing more from here.
+      if (status?.model !== embedder.key) return
+      if (status.full) return this.setState('full')
+      const wait = this.quotaUntil - this.now
+      if (wait > 0) {
+        if (this.semantic !== 'waiting') this.setState('waiting')
+        await sleep(wait, ctl.signal)
+        continue
+      }
       const perRequest = Math.max(
         1,
         Math.min(EMBEDDING_LIMITS.perRequest, embedder.maxPerCall ?? EMBEDDING_LIMITS.perRequest),
       )
+      const embeddedBefore = status.embedded
       const r = await client.call({ op: 'pending', model: embedder.key, max: perRequest })
       if (r.op !== 'pending' || !going()) return
       // Only what the index holds, as it handed it out - cut again here, whatever it said.
@@ -603,15 +737,22 @@ export class KnowledgeService {
         .map((i) => ({ ...i, text: i.text.slice(0, EMBEDDING_LIMITS.maxChunkChars) }))
       if (!items.length) {
         const v = await client.call({ op: 'vectorStatus' })
-        if (v.op === 'vectors') this.noteVectors(v.status)
-        if (this.semantic === 'building' || this.semantic === 'starting') this.setState('done')
+        if (v.op !== 'vectors') return
+        // `done` only when the worker says nothing waits (`noteVectors`) - never because one
+        // batch came back empty.
+        this.noteVectors(v.status)
+        if (v.status.model !== embedder.key || v.status.full || v.status.pending === 0) return
+        // Chunks still wait though none was handed out: another tab made those drawn (taken from
+        // the database just now) - draw again; else the stored chunks changed under this tab,
+        // and its next pass brings them back.
+        if (v.status.embedded > embeddedBefore) continue
         return
       }
       if (this.semantic !== 'building') this.setState('building')
-      const chars = items.reduce((n, i) => n + i.text.length, 0)
-      await this.throttle(chars, ctl.signal)
-      if (!going()) return
-      this.sent.push({ at: this.now, chars })
+      const tokens = items.reduce((n, i) => n + embeddingTokens(i.text), 0)
+      await this.throttle(tokens, ctl.signal)
+      if (!fresh()) return
+      this.sent.push({ at: this.now, tokens })
       let made: { vectors: number[][]; tokens?: number }
       try {
         made = await embedder.embed(
@@ -622,21 +763,22 @@ export class KnowledgeService {
       } catch (err) {
         if (!going()) return
         const kind = failureOf(err)
-        if (kind === 'quota' && quotaWaits < EMBEDDING_LIMITS.maxQuotaWaits) {
-          quotaWaits++
-          this.setState('waiting')
-          await sleep(EMBEDDING_LIMITS.quotaWaitMs, ctl.signal)
+        if (kind === 'quota' && this.quotaWaits < EMBEDDING_LIMITS.maxQuotaWaits) {
+          this.quotaWaits++
+          this.quotaUntil = this.now + EMBEDDING_LIMITS.quotaWaitMs
           continue
         }
         this.failure = kind
         return this.setState('failed')
       }
-      quotaWaits = 0
+      this.quotaWaits = 0
       if (made.tokens !== undefined) this.sentTokens += made.tokens
       else {
-        this.sentTokens += Math.ceil(chars / CHARS_PER_TOKEN)
+        this.sentTokens += tokens
         this.estimated = true
       }
+      // Turned off, another model, the worker gone: dropped. A file or a chat that changed
+      // meanwhile is NOT a reason - the vectors of what is still there are kept.
       if (!going()) return
       if (made.vectors.length !== items.length) {
         this.failure = 'failed'
@@ -654,21 +796,34 @@ export class KnowledgeService {
     }
   }
 
-  /** The query's vector, with the same model - or nothing (off, no vectors, a failed or slow call). */
+  /**
+   * The query's vector, with the same model - or nothing: off, not known, Stopped, failed, no
+   * vectors yet, over the minute's bounds, a failed or slow call, or turned off while it ran.
+   */
   private async embedQuery(
     query: string,
   ): Promise<{ semantic: { model: string; vector: number[] }; tokens: number } | undefined> {
     const embedder = this.embedder
     const v = this.vectorStatus
-    if (!embedder || this.semantic === 'off' || !v || v.model !== embedder.key || v.embedded < 1)
+    if (!embedder || !this.known || !v || v.model !== embedder.key || v.embedded < 1)
       return undefined
+    // Stopped ("nothing is sent until you resume") or failed (a refused key, no balance): no query.
+    if (this.semantic === 'off' || this.semantic === 'paused' || this.semantic === 'failed')
+      return undefined
+    const tokens = embeddingTokens(query)
+    // The queries count against the same minute; over it, words alone - a search never waits.
+    if (!this.withinMinute(tokens)) return undefined
+    this.sent.push({ at: this.now, tokens })
     const ctl = new AbortController()
+    this.queries.add(ctl)
     const sleep = this.options.sleep ?? sleepFor
     try {
       const made = await Promise.race([
         embedder.embed([query], 'query', ctl.signal),
         sleep(EMBEDDING_LIMITS.queryTimeoutMs, ctl.signal).then(() => undefined),
       ])
+      // Turned off or changed while it ran: its answer is not used.
+      if (ctl.signal.aborted || this.embedder !== embedder) return undefined
       const vector = made?.vectors[0]
       if (!made || !Array.isArray(vector)) throw new Error('no vector')
       if (this.queryFailed) {
@@ -677,13 +832,15 @@ export class KnowledgeService {
       }
       return {
         semantic: { model: embedder.key, vector },
-        tokens: made.tokens ?? Math.ceil(query.length / CHARS_PER_TOKEN),
+        tokens: made.tokens ?? tokens,
       }
     } catch {
+      if (ctl.signal.aborted || this.embedder !== embedder) return undefined
       this.queryFailed = true
       this.options.onProgress?.(this.progress())
       return undefined
     } finally {
+      this.queries.delete(ctl)
       ctl.abort()
     }
   }

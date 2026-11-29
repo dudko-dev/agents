@@ -411,8 +411,15 @@ const gn: Catalog = {
     'Ni peteĩ proveedor ojeikeva’ekue ndojapói embeddings ko’ápe (Google, OpenAI ha Qwen ojapo). Embojoaju peteĩ ijapytepekuéra emoñepyrũ hag̃ua; jeheka ñe’ẽ rupive omba’apo ojapo haguéicha.',
   'ks.semModel': 'Modelo embeddings',
   'ks.semNoModel': '{provider} ndohechaukái modelo embeddings ko clave-pe g̃uarã.',
+  'ks.semOffProvider':
+    'Jeheka he’iséicha oñembogue ijeheguiete: {provider}, ojapóva umi vector, noñembojoajúi véima térã ndaikatúi véima ojapo. Mba’eve noñemondói ambue proveedor-pe, ha umi vector oñemboguepaite. Emyendy jey eiporavo hag̃ua máva ojapóta chupekuéra.',
+  'ks.semOffModel':
+    'Jeheka he’iséicha oñembogue ijeheguiete: {model} ndaipóri véima {provider} modelo lista-pe. Mba’eve noñemondói ambue modelo-pe, ha umi vector oñemboguepaite. Emyendy jey eiporavo hag̃ua peteĩ modelo.',
   'ks.semSends':
     'Oñemyendýramo, ne archivo ha chat oñeindexa-va’ekue moñe’ẽrã oñemondo {provider} ({model})-pe ne clave reheve, mbovy mbovy, ha oiko vector-ramo - papapy lista ohechaukáva he’iséva. Opa jeheka omondo avei iporandu. Umi vector opyta ko dispositivo-pe; peteĩ copia de seguridad ndogueraháiva (ojejapo jey moñe’ẽrãgui). Oñembogue ramo oñemboguepaite.',
+  'ks.semSwitchAsk':
+    'Emoambuépa {provider} ({model})-pe? Ne índice tuichakue moñe’ẽrã oñemondo jey upépe ne clave reheve, ha umi vector ojejapo va’ekue ko’ág̃a peve oñemboguepaite.',
+  'ks.semSwitch': 'Emoambue ha emondo jey',
   'ks.semCost':
     'Oñemondo hag̃ua índice oguerekóva ko’ág̃a: {tokens} token rupi, {cost} rupi proveedor repy he’iháicha.',
   'ks.semCostUnknown': 'Oñemondo hag̃ua índice oguerekóva ko’ág̃a: {tokens} token rupi.',

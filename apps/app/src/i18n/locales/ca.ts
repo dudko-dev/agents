@@ -425,8 +425,15 @@ const ca: Catalog = {
     'Cap dels proveïdors connectats no fa embeddings aquí (Google, OpenAI i Qwen sí). Connecta’n un per activar-ho; la cerca per paraules funciona igual.',
   'ks.semModel': 'Model d’embeddings',
   'ks.semNoModel': '{provider} no mostra cap model d’embeddings per a aquesta clau.',
+  'ks.semOffProvider':
+    'La cerca per significat s’ha desactivat sola: {provider}, que feia els vectors, ja no està connectat o ja no els pot fer. No s’ha enviat res a cap altre proveïdor, i els vectors s’han esborrat. Torna-la a activar per triar qui els fa.',
+  'ks.semOffModel':
+    'La cerca per significat s’ha desactivat sola: {model} ja no és a la llista de models de {provider}. No s’ha enviat res a cap altre model, i els vectors s’han esborrat. Torna-la a activar per triar un model.',
   'ks.semSends':
     'Activada, el text dels fitxers i xats indexats s’envia a {provider} ({model}) amb la teva clau, unes quantes parts cada vegada, i es converteix en vectors: llistes de nombres que representen el significat. Cada cerca també envia la consulta. Els vectors es queden en aquest dispositiu; una còpia de seguretat no els inclou (es tornen a fer a partir del text). Desactivar-la els esborra.',
+  'ks.semSwitchAsk':
+    'Vols canviar a {provider} ({model})? El text de tot el teu índex s’hi torna a enviar amb la teva clau, i els vectors fets fins ara s’esborren.',
+  'ks.semSwitch': 'Canvia i torna a enviar',
   'ks.semCost':
     'Per enviar el que conté ara l’índex: uns {tokens} tokens, uns {cost} al preu de tarifa del proveïdor.',
   'ks.semCostUnknown': 'Per enviar el que conté ara l’índex: uns {tokens} tokens.',

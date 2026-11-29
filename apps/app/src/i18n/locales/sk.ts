@@ -417,8 +417,15 @@ const sk: Catalog = {
     'Žiadny z pripojených poskytovateľov tu embeddingy nevytvára (Google, OpenAI a Qwen áno). Pripojte jedného z nich, aby ste to mohli zapnúť; vyhľadávanie podľa slov funguje ďalej.',
   'ks.semModel': 'Model pre embeddingy',
   'ks.semNoModel': '{provider} pre tento kľúč neponúka žiadny model pre embeddingy.',
+  'ks.semOffProvider':
+    'Vyhľadávanie podľa významu sa samo vyplo: {provider}, ktorý vytváral vektory, už nie je pripojený alebo ich už nemôže vytvárať. Nič sa neodoslalo inému poskytovateľovi a vektory boli vymazané. Zapnite ho znova a vyberte, kto ich bude vytvárať.',
+  'ks.semOffModel':
+    'Vyhľadávanie podľa významu sa samo vyplo: {model} už nie je v zozname modelov {provider}. Nič sa neodoslalo inému modelu a vektory boli vymazané. Zapnite ho znova a vyberte model.',
   'ks.semSends':
     'Keď je zapnuté, text vašich indexovaných súborov a chatov sa posiela do {provider} ({model}) s vaším kľúčom, po niekoľkých častiach, a mení sa na vektory - rady čísel, ktoré vyjadrujú význam. Každé hľadanie pošle aj svoj dopyt. Vektory zostávajú v tomto zariadení; záloha ich neobsahuje (vytvoria sa znova z textu). Vypnutie ich vymaže.',
+  'ks.semSwitchAsk':
+    'Prejsť na {provider} ({model})? Text celého vášho indexu sa tam znova odošle s vaším kľúčom a doteraz vytvorené vektory sa vymažú.',
+  'ks.semSwitch': 'Prejsť a odoslať znova',
   'ks.semCost':
     'Na odoslanie toho, čo index teraz obsahuje: asi {tokens} tokenov, asi {cost} podľa cenníka poskytovateľa.',
   'ks.semCostUnknown': 'Na odoslanie toho, čo index teraz obsahuje: asi {tokens} tokenov.',

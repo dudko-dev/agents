@@ -421,8 +421,15 @@ const ro: Catalog = {
     'Niciunul dintre furnizorii conectați nu face embeddinguri aici (Google, OpenAI și Qwen fac). Conectați unul dintre ei ca să o porniți; căutarea după cuvinte merge ca înainte.',
   'ks.semModel': 'Model de embeddinguri',
   'ks.semNoModel': '{provider} nu listează niciun model de embeddinguri pentru această cheie.',
+  'ks.semOffProvider':
+    'Căutarea după sens s-a oprit singură: {provider}, care făcea vectorii, nu mai este conectat sau nu-i mai poate face. Nu s-a trimis nimic altui furnizor, iar vectorii au fost șterși. Porniți-o din nou ca să alegeți cine îi face.',
+  'ks.semOffModel':
+    'Căutarea după sens s-a oprit singură: {model} nu mai este în lista de modele a {provider}. Nu s-a trimis nimic altui model, iar vectorii au fost șterși. Porniți-o din nou ca să alegeți un model.',
   'ks.semSends':
     'Pornită, textul fișierelor și conversațiilor indexate este trimis la {provider} ({model}) cu cheia dvs., câteva părți o dată, și transformat în vectori - liste de numere care redau sensul. Fiecare căutare își trimite și întrebarea. Vectorii rămân pe acest dispozitiv; o copie de rezervă nu îi conține (se refac din text). Oprirea îi șterge.',
+  'ks.semSwitchAsk':
+    'Treceți la {provider} ({model})? Textul întregului index este trimis din nou acolo cu cheia dvs., iar vectorii făcuți până acum sunt șterși.',
+  'ks.semSwitch': 'Schimbați și trimiteți din nou',
   'ks.semCost':
     'De trimis pentru ce conține acum indexul: circa {tokens} tokeni, circa {cost} la prețul de listă al furnizorului.',
   'ks.semCostUnknown': 'De trimis pentru ce conține acum indexul: circa {tokens} tokeni.',

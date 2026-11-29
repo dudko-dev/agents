@@ -411,8 +411,15 @@ const nb: Catalog = {
     'Ingen av de tilkoblede leverandørene lager embeddings her (Google, OpenAI og Qwen gjør det). Koble til en av dem for å slå dette på; søk etter ord virker som før.',
   'ks.semModel': 'Embedding-modell',
   'ks.semNoModel': '{provider} viser ingen embedding-modell for denne nøkkelen.',
+  'ks.semOffProvider':
+    'Søk etter betydning slo seg av selv: {provider}, som laget vektorene, er ikke lenger tilkoblet eller kan ikke lenger lage dem. Ingenting ble sendt til en annen leverandør, og vektorene ble slettet. Slå det på igjen for å velge hvem som lager dem.',
+  'ks.semOffModel':
+    'Søk etter betydning slo seg av selv: {model} er ikke lenger på listen over modeller hos {provider}. Ingenting ble sendt til en annen modell, og vektorene ble slettet. Slå det på igjen for å velge en modell.',
   'ks.semSends':
     'Når det er på, sendes teksten fra de indekserte filene og chattene dine til {provider} ({model}) med nøkkelen din, noen deler om gangen, og gjøres om til vektorer - lister med tall som står for betydningen. Hvert søk sender også spørringen sin. Vektorene blir på denne enheten; en sikkerhetskopi har dem ikke med (de lages på nytt fra teksten). Av sletter dem.',
+  'ks.semSwitchAsk':
+    'Bytte til {provider} ({model})? Teksten i hele indeksen din sendes dit på nytt med nøkkelen din, og vektorene som er laget så langt, slettes.',
+  'ks.semSwitch': 'Bytt og send på nytt',
   'ks.semCost':
     'Å sende for det indeksen har nå: omtrent {tokens} tokens, omtrent {cost} til leverandørens listepris.',
   'ks.semCostUnknown': 'Å sende for det indeksen har nå: omtrent {tokens} tokens.',

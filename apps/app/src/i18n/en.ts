@@ -435,8 +435,15 @@ export const en = {
     'None of your connected providers makes embeddings here (Google, OpenAI and Qwen do). Connect one of them to turn this on; search by words works as it is.',
   'ks.semModel': 'Embedding model',
   'ks.semNoModel': '{provider} lists no embedding model for this key.',
+  'ks.semOffProvider':
+    'Search by meaning turned itself off: {provider}, which made the vectors, is no longer connected or can no longer make them. Nothing was sent to another provider, and the vectors were deleted. Turn it on again to choose who makes them.',
+  'ks.semOffModel':
+    'Search by meaning turned itself off: {model} is no longer in the list of models of {provider}. Nothing was sent to another model, and the vectors were deleted. Turn it on again to choose a model.',
   'ks.semSends':
     'On, the text of your indexed files and chats is sent to {provider} ({model}) with your key, a few parts at a time, and turned into vectors - lists of numbers that stand for the meaning. Each search sends its query too. The vectors stay on this device; a backup does not carry them (they are made again from the text). Off deletes them.',
+  'ks.semSwitchAsk':
+    'Switch to {provider} ({model})? The text of your whole index is sent to it again with your key, and the vectors made so far are deleted.',
+  'ks.semSwitch': 'Switch and send again',
   'ks.semCost':
     'To send for what the index holds now: about {tokens} tokens, about {cost} at the provider’s list price.',
   'ks.semCostUnknown': 'To send for what the index holds now: about {tokens} tokens.',

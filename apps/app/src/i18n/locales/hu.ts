@@ -423,8 +423,15 @@ const hu: Catalog = {
     'Egyik csatlakoztatott szolgáltató sem készít itt embeddingeket (a Google, az OpenAI és a Qwen igen). Csatlakoztasson egyet közülük a bekapcsoláshoz; a szavas keresés ugyanúgy működik.',
   'ks.semModel': 'Embedding-modell',
   'ks.semNoModel': 'A(z) {provider} ehhez a kulcshoz nem kínál embedding-modellt.',
+  'ks.semOffProvider':
+    'A jelentés szerinti keresés magától kikapcsolt: a(z) {provider}, amely a vektorokat készítette, már nincs csatlakoztatva, vagy már nem tudja elkészíteni őket. Semmi sem ment más szolgáltatóhoz, a vektorok pedig törlődtek. Kapcsolja be újra, hogy kiválassza, ki készítse őket.',
+  'ks.semOffModel':
+    'A jelentés szerinti keresés magától kikapcsolt: a(z) {model} már nincs a(z) {provider} modelljeinek listáján. Semmi sem ment más modellhez, a vektorok pedig törlődtek. Kapcsolja be újra, hogy modellt válasszon.',
   'ks.semSends':
     'Bekapcsolva az indexelt fájlok és csevegések szövege az Ön kulcsával a(z) {provider} szolgáltatóhoz ({model}) kerül, egyszerre néhány rész, és vektorokká alakul - a jelentést kifejező számsorokká. Minden keresés a kérdését is elküldi. A vektorok ezen az eszközön maradnak; a biztonsági mentés nem tartalmazza őket (a szövegből újra elkészülnek). A kikapcsolás törli őket.',
+  'ks.semSwitchAsk':
+    'Átvált erre: {provider} ({model})? A teljes index szövegét újra elküldjük oda az Ön kulcsával, az eddig készült vektorokat pedig töröljük.',
+  'ks.semSwitch': 'Váltás és újraküldés',
   'ks.semCost':
     'Az index jelenlegi tartalmának elküldése: kb. {tokens} token, kb. {cost} a szolgáltató listaárán.',
   'ks.semCostUnknown': 'Az index jelenlegi tartalmának elküldése: kb. {tokens} token.',

@@ -1,11 +1,13 @@
 import { STORAGE } from '../storage.ts'
 import {
+  BLOCKED,
   keptVectors,
   type IndexMeta,
   type KnowledgeStore,
   type StoredChunk,
   type StoredDoc,
 } from './engine.ts'
+import { EMBEDDING_LIMITS } from './limits.ts'
 import type { StoredVector } from './vectors.ts'
 
 /**
@@ -20,7 +22,19 @@ import type { StoredVector } from './vectors.ts'
  * When another tab deletes the database (or a newer app upgrades it), the connection is closed at
  * once - the deletion is never held up by this worker - and the worker does nothing more
  * (`onClosed`): a later write would make the database again.
+ *
+ * The upgrade from version 1 (no vectors) waits while a tab of the older app still holds the
+ * database - that app closes its connection on the upgrade's `versionchange`, so the wait is
+ * short. One that does not let go within `blockedWaitMs` fails the open as `Blocked`; the open is
+ * asked again at the next change (`service.ts`), and the upgrade, still queued, goes on as soon
+ * as the other tab lets go.
  */
+
+const blocked = (): Error => {
+  const err = new Error('another tab holds the database')
+  err.name = BLOCKED
+  return err
+}
 
 const DB = STORAGE.knowledge
 const VERSION = 2
@@ -57,6 +71,8 @@ export class IdbKnowledgeStore implements KnowledgeStore {
     if (this.closed) return Promise.reject(new Error('closed'))
     this.opened ??= new Promise<IDBDatabase>((resolve, reject) => {
       const req = indexedDB.open(DB, VERSION)
+      let late: ReturnType<typeof setTimeout> | undefined
+      let given = false
       req.onupgradeneeded = () => {
         const db = req.result
         if (!db.objectStoreNames.contains(META)) db.createObjectStore(META)
@@ -67,7 +83,14 @@ export class IdbKnowledgeStore implements KnowledgeStore {
           db.createObjectStore(VECTORS, { keyPath: 'id' }).createIndex('doc', 'doc')
       }
       req.onsuccess = () => {
+        clearTimeout(late)
         const db = req.result
+        if (given) {
+          // The open was given up while blocked: this connection is not used - the next open,
+          // made now that nothing blocks it, is.
+          db.close()
+          return
+        }
         db.onversionchange = () => {
           db.close()
           this.closed = true
@@ -79,8 +102,18 @@ export class IdbKnowledgeStore implements KnowledgeStore {
         }
         resolve(db)
       }
-      req.onerror = () => reject(req.error)
-      req.onblocked = () => reject(new Error('blocked'))
+      req.onerror = () => {
+        clearTimeout(late)
+        reject(req.error)
+      }
+      // Another tab holds the database at the older version: wait for it to let go, a while.
+      req.onblocked = () => {
+        clearTimeout(late)
+        late = setTimeout(() => {
+          given = true
+          reject(blocked())
+        }, EMBEDDING_LIMITS.blockedWaitMs)
+      }
     })
     this.opened.catch(() => {
       this.opened = undefined
@@ -214,11 +247,20 @@ export class IdbKnowledgeStore implements KnowledgeStore {
     return found.filter((v): v is StoredVector => !!v)
   }
 
-  async putVectors(list: readonly StoredVector[]): Promise<void> {
-    if (!list.length) return
+  async putVectors(model: string, list: readonly StoredVector[]): Promise<boolean> {
+    if (!list.length) return true
     const db = await this.db()
-    const t = db.transaction(VECTORS, 'readwrite')
-    for (const v of list) t.objectStore(VECTORS).put(v)
+    const t = db.transaction([META, VECTORS], 'readwrite')
+    let written = false
+    // The model as stored NOW, in the same transaction as the writes: a vector is never written
+    // after another tab turned "Search by meaning" off or changed its model.
+    const stored = t.objectStore(META).get(VECTOR_MODEL)
+    stored.onsuccess = () => {
+      if (stored.result !== model) return
+      written = true
+      for (const v of list) t.objectStore(VECTORS).put(v)
+    }
     await done(t)
+    return written
   }
 }

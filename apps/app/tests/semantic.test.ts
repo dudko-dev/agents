@@ -4,6 +4,7 @@ import { describe, test } from 'node:test'
 import { embedFailureOf, embedderFor } from '../src/agent/embed.ts'
 import { Workspace } from '../src/files/workspace.ts'
 import {
+  BLOCKED,
   KnowledgeEngine,
   MemoryKnowledgeStore,
   answerKnowledge,
@@ -12,7 +13,12 @@ import {
   type KnowledgeRequest,
   type KnowledgeResponse,
 } from '../src/knowledge/engine.ts'
-import { EMBEDDING_LIMITS } from '../src/knowledge/limits.ts'
+import {
+  DEFAULT_SEMANTIC_FLOOR,
+  EMBEDDING_LIMITS,
+  SEMANTIC_FLOORS,
+  semanticFloor,
+} from '../src/knowledge/limits.ts'
 import { INDEX_FORMAT } from '../src/knowledge/engine.ts'
 import { TOKENIZER_ID } from '../src/knowledge/tokenize.ts'
 import { EmbedError, type Embedder, type SemanticProgress } from '../src/knowledge/progress.ts'
@@ -20,6 +26,7 @@ import { fuseRankings, type Scored } from '../src/knowledge/rank.ts'
 import { KnowledgeService, type KnowledgeWorkerLike } from '../src/knowledge/service.ts'
 import type { ChatSource } from '../src/knowledge/sources.ts'
 import { createKnowledgeTools } from '../src/knowledge/tools.ts'
+import { embeddingTokens } from '../src/knowledge/tokens.ts'
 import { cosine, semanticCut, textHash, unitVector } from '../src/knowledge/vectors.ts'
 import {
   canEmbed,
@@ -27,7 +34,9 @@ import {
   embeddingKey,
   pickEmbeddingModel,
   resolveEmbeddingProvider,
+  resolveSemantic,
 } from '../src/models/embeddings.ts'
+import { LISTING_SCHEMA } from '../src/models/tiers.ts'
 import { parseGoogleModels } from '../src/providers/list/google.ts'
 import { parseOpenAIModels } from '../src/providers/list/openai.ts'
 import { parseQwenModels } from '../src/providers/list/qwen.ts'
@@ -94,14 +103,37 @@ describe('cosine, unit vectors and the cut', () => {
   test('the cut: only those near the best, at most the candidates', () => {
     const s = (id: string, score: number): Scored => ({ id, doc: id, score })
     assert.deepEqual(
-      semanticCut([s('a', 0.9), s('b', 0.8), s('c', 0.5)]).map((x) => x.id),
+      semanticCut([s('a', 0.9), s('b', 0.8), s('c', 0.5)], 0.1).map((x) => x.id),
       ['a', 'b'],
     )
     assert.equal(
-      semanticCut(Array.from({ length: 100 }, (_, i) => s(`x${i}`, 1))).length,
+      semanticCut(
+        Array.from({ length: 100 }, (_, i) => s(`x${i}`, 1)),
+        0.1,
+      ).length,
       EMBEDDING_LIMITS.candidates,
     )
-    assert.deepEqual(semanticCut([s('a', 0), s('b', -0.2)]), [])
+    assert.deepEqual(semanticCut([s('a', 0), s('b', -0.2)], 0), [])
+  })
+  test('the absolute floor: a best match under it finds nothing; over it, none under it', () => {
+    const s = (id: string, score: number): Scored => ({ id, doc: id, score })
+    // Unrelated chunks of a model whose unrelated text scores ~0.5: without a floor the best of
+    // them would always be a hit.
+    assert.deepEqual(semanticCut([s('a', 0.55), s('b', 0.5), s('c', 0.48)], 0.65), [])
+    assert.deepEqual(
+      semanticCut([s('a', 0.8), s('b', 0.66), s('c', 0.64)], 0.65).map((x) => x.id),
+      ['a', 'b'],
+    )
+  })
+  test('the floors per model: each provider its own, an unknown model the highest', () => {
+    assert.equal(semanticFloor('google|gemini-embedding-001|768'), 0.65)
+    assert.equal(semanticFloor('google|gemini-embedding-2|768'), 0.65)
+    assert.equal(semanticFloor('openai|text-embedding-3-small|768'), 0.35)
+    assert.equal(semanticFloor('openai|text-embedding-ada-002|native'), 0.8)
+    assert.equal(semanticFloor('qwen|text-embedding-v4|768'), 0.5)
+    assert.equal(semanticFloor('someone|new-model|512'), DEFAULT_SEMANTIC_FLOOR)
+    assert.equal(semanticFloor(undefined), DEFAULT_SEMANTIC_FLOOR)
+    assert.ok(SEMANTIC_FLOORS.length >= 4)
   })
   test('the text hash: the same text the same, another text another', () => {
     assert.equal(textHash('one'), textHash('one'))
@@ -149,6 +181,15 @@ describe('the vectors in the index', () => {
       hits.map((h) => ('path' in h ? h.path : '')),
       ['/pipes.md'],
     )
+    // Found by meaning alone - none of the query's words: said so in the hit.
+    assert.equal(hits[0].match, 'meaning')
+    // Found by its words (and by meaning too): no mark.
+    const both = await engine.search({
+      ...req,
+      query: 'pipe repair',
+      semantic: { model: MODEL, vector: toy('pipe repair') },
+    })
+    assert.equal(both[0].match, undefined)
     // Another model's vector, or another size: not used.
     for (const semantic of [
       { model: 'openai|text-embedding-3-small|768', vector: toy('plumber invoice') },
@@ -347,9 +388,17 @@ const recording = (fail?: (n: number) => EmbedError | undefined, maxPerCall?: nu
 const setup = async (
   files: Record<string, string>,
   tamper?: (res: KnowledgeResponse) => KnowledgeResponse,
+  opts: {
+    store?: MemoryKnowledgeStore
+    ws?: Workspace
+    onSleep?: (ms: number) => void | Promise<void>
+    exclusive?: <T>(signal: AbortSignal, work: () => Promise<T>) => Promise<T | undefined>
+    /** A query's timeout never fires (the clock moves only for the work's waits). */
+    noQueryTimeout?: boolean
+  } = {},
 ) => {
-  const worker = inPage(undefined, tamper)
-  const ws = new Workspace({ memory: true })
+  const worker = inPage(opts.store, tamper)
+  const ws = opts.ws ?? new Workspace({ memory: true })
   for (const [path, text] of Object.entries(files)) await ws.write(path, text)
   let clock = 0
   const waits: number[] = []
@@ -361,11 +410,15 @@ const setup = async (
     settleMs: 0,
     startDelayMs: 0,
     now: () => clock,
-    sleep: async (ms) => {
+    sleep: async (ms, signal) => {
+      if (opts.noQueryTimeout && ms === EMBEDDING_LIMITS.queryTimeoutMs)
+        return new Promise<void>((resolve) => signal.addEventListener('abort', () => resolve()))
       waits.push(ms)
       clock += ms
+      await opts.onSleep?.(ms)
     },
     onProgress: (p) => progress.push(p),
+    ...(opts.exclusive ? { exclusive: opts.exclusive } : {}),
   })
   const tools = createKnowledgeTools({
     index: service,
@@ -392,7 +445,7 @@ const setup = async (
     }
     throw new Error(`still ${service.semanticState}`)
   }
-  return { worker, service, waits, progress, searchFiles, spent, settled, clock: () => clock }
+  return { worker, ws, service, waits, progress, searchFiles, spent, settled, clock: () => clock }
 }
 
 const PIPES = 'Payment for the pipe repair, settled on Friday.'
@@ -462,10 +515,10 @@ describe('the service: off sends nothing; on, only what the index holds, within 
       assert.ok(c.texts.length <= 10, `${c.texts.length} texts`)
       for (const t of c.texts) assert.ok(t.length <= EMBEDDING_LIMITS.maxChunkChars)
     }
-    // 70 texts of ~2,100 characters: over 120,000 a minute, so it waited - never past the bounds.
+    // 70 texts of ~2,000 characters: over 30,000 tokens a minute, so it waited - never past the bounds.
     assert.ok(s.waits.length > 0, 'it waited for the minute')
-    const chars = calls.map((c) => c.texts.join('').length)
-    assert.ok(chars.every((n) => n <= EMBEDDING_LIMITS.charsPerMinute))
+    const tokens = calls.map((c) => embeddingTokens(c.texts.join('')))
+    assert.ok(tokens.every((n) => n <= EMBEDDING_LIMITS.tokensPerMinute))
     assert.ok(s.clock() >= 60_000)
   })
 
@@ -574,6 +627,379 @@ describe('the service: off sends nothing; on, only what the index holds, within 
   })
 })
 
+describe('the service: what the review found', () => {
+  /** A setup whose embedding work is done, every chunk with its vector. */
+  const built = async (
+    files: Record<string, string> = { '/pipes.md': PIPES, '/garden.md': GARDEN },
+  ) => {
+    const s = await setup(files, undefined, { noQueryTimeout: true })
+    const rec = recording()
+    s.service.setEnabled(true)
+    s.service.setSemantic(rec.embedder)
+    await s.settled()
+    assert.equal(s.service.semanticState, 'done')
+    return { ...s, ...rec }
+  }
+
+  test('Stopped: a search sends no query - words alone - until Resume', async () => {
+    const s = await built()
+    s.service.pauseSemantic()
+    assert.equal(s.service.semanticState, 'paused')
+    const before = s.calls.length
+    const words = await s.searchFiles('compost')
+    assert.deepEqual(
+      words.hits.map((h) => h.path),
+      ['/garden.md'],
+    )
+    // "plumber invoice" has no word of any file: by meaning it would be found - not while stopped.
+    assert.deepEqual((await s.searchFiles('plumber invoice')).hits, [])
+    assert.equal(s.calls.length, before, 'no query sent while stopped')
+    s.service.resumeSemantic()
+    await s.settled()
+    await s.searchFiles('plumber invoice')
+    assert.equal(s.calls.at(-1)?.purpose, 'query')
+  })
+
+  test('failed (no balance): a search sends no query either', async () => {
+    let fail = false
+    const s = await setup({ '/pipes.md': PIPES, '/garden.md': GARDEN })
+    const rec = recording(() => (fail ? new EmbedError('no-balance') : undefined))
+    s.service.setEnabled(true)
+    s.service.setSemantic(rec.embedder)
+    await s.settled()
+    fail = true
+    await s.ws.write('/more.md', 'Bread and soup for dinner.')
+    s.service.changed('files')
+    await s.settled()
+    assert.equal(s.service.semanticState, 'failed')
+    const before = rec.calls.length
+    await s.searchFiles('plumber invoice')
+    await s.searchFiles('compost')
+    assert.equal(rec.calls.length, before, 'no query sent after a failure')
+  })
+
+  test('a query in flight is aborted by turning it off; its answer is not used', async () => {
+    const s = await built()
+    let seen: AbortSignal | undefined
+    let release: () => void = () => {}
+    const hanging: Embedder = {
+      key: MODEL,
+      embed: (texts, _purpose, signal) => {
+        seen = signal
+        return new Promise((resolve) => {
+          release = () => resolve({ vectors: texts.map(toy) })
+        })
+      },
+    }
+    // The same model, a newer credential: the embedder is replaced, the vectors kept.
+    s.service.setSemantic(hanging)
+    const pending = s.searchFiles('plumber invoice')
+    for (let i = 0; i < 50 && !seen; i++) await new Promise((r) => setImmediate(r))
+    assert.ok(seen, 'the query was sent')
+    s.service.setSemantic(undefined)
+    assert.equal(seen.aborted, true, 'aborted by off')
+    release()
+    // Words alone: nothing of "plumber invoice" is in any file's words.
+    assert.deepEqual((await pending).hits, [])
+  })
+
+  test('the queries count against the minute: over it, a search answers by words and sends nothing', async () => {
+    const s = await built()
+    const before = s.calls.length
+    for (let i = 0; i < EMBEDDING_LIMITS.requestsPerMinute + 5; i++)
+      await s.searchFiles(`plumber ${i}`)
+    const queries = s.calls.slice(before).length
+    // The minute already holds the building's requests: never more than the bound in it.
+    assert.ok(queries < EMBEDDING_LIMITS.requestsPerMinute, `${queries} queries`)
+    assert.ok(queries > 0)
+  })
+
+  test('not known yet: nothing sent, nothing cleared; only an explicit off clears', async () => {
+    const s = await built()
+    const vectors = s.worker.store.vectorsById.size
+    assert.ok(vectors > 0)
+    const sent = s.calls.length
+    s.service.setSemantic('unknown')
+    await s.ws.write('/more.md', 'Bread and soup for dinner.')
+    s.service.changed('files')
+    await s.service.idle()
+    await new Promise((r) => setTimeout(r, 5))
+    assert.equal(s.calls.length, sent, 'nothing sent while not known')
+    assert.ok(s.worker.store.vectorsById.size >= vectors, 'nothing cleared while not known')
+    await s.searchFiles('plumber invoice')
+    assert.equal(s.calls.length, sent, 'no query while not known')
+    // Known again, the same model: the vectors are kept and only the new chunk is sent.
+    const again = recording()
+    s.service.setSemantic(again.embedder)
+    await s.settled()
+    assert.deepEqual(
+      again.calls.filter((c) => c.purpose === 'document').flatMap((c) => c.texts).length,
+      1,
+    )
+    // A fresh worker of a tab that does not know yet: the vectors on disk stay.
+    const other = await setup({}, undefined, { store: s.worker.store, ws: s.ws })
+    other.service.setEnabled(true)
+    await other.service.idle()
+    await new Promise((r) => setTimeout(r, 5))
+    assert.ok(s.worker.store.vectorsById.size > 0)
+    assert.equal(await s.worker.store.vectorModel(), MODEL)
+    // Off, explicitly: cleared.
+    s.service.setSemantic(undefined)
+    await new Promise((r) => setTimeout(r, 5))
+    assert.equal(s.worker.store.vectorsById.size, 0)
+  })
+
+  test('after a 429, a change in that minute does not leave the work "waiting" for ever', async () => {
+    const files: Record<string, string> = {}
+    for (let i = 0; i < 40; i++) files[`/s${i}.md`] = `Short note ${i}.`
+    let changed = false
+    let s: Awaited<ReturnType<typeof setup>> | undefined
+    s = await setup(files, undefined, {
+      onSleep: async (ms) => {
+        if (ms !== EMBEDDING_LIMITS.quotaWaitMs || changed || !s) return
+        // One chat saved (here: a file written) during the minute's wait.
+        changed = true
+        await s.ws.write('/late.md', 'A note written while it waited.')
+        s.service.changed('files')
+      },
+    })
+    const rec = recording((n) => (n === 1 ? new EmbedError('quota') : undefined))
+    s.service.setEnabled(true)
+    s.service.setSemantic(rec.embedder)
+    await s.settled()
+    assert.ok(changed)
+    assert.equal(s.service.semanticState, 'done')
+    const status = await s.worker.store.vectorsById.size
+    assert.equal(status, s.worker.store.chunksById.size)
+  })
+
+  test('a batch paid for is kept when a file changes while it is in flight - nothing sent twice', async () => {
+    const files: Record<string, string> = {}
+    for (let i = 0; i < 40; i++) files[`/s${i}.md`] = `Short note ${i}.`
+    const s = await setup(files)
+    let wrote = false
+    const rec = recording((n) => {
+      if (n === 1 && !wrote) {
+        wrote = true
+        void s.ws
+          .write('/late.md', 'A note written while the batch was out.')
+          .then(() => s.service.changed('files'))
+      }
+      return undefined
+    })
+    s.service.setEnabled(true)
+    s.service.setSemantic(rec.embedder)
+    await s.settled()
+    assert.equal(s.service.semanticState, 'done')
+    const sent = rec.calls.filter((c) => c.purpose === 'document').flatMap((c) => c.texts)
+    assert.equal(new Set(sent).size, sent.length, 'a text sent twice')
+    assert.equal(s.worker.store.vectorsById.size, s.worker.store.chunksById.size)
+  })
+
+  test('the same model with a newer credential while it works: the work goes on with it', async () => {
+    const files: Record<string, string> = {}
+    for (let i = 0; i < 100; i++) files[`/s${i}.md`] = `Short note ${i}.`
+    const s = await setup(files)
+    const second = recording()
+    let swapped = false
+    const first = recording((n) => {
+      if (n === 1 && !swapped) {
+        swapped = true
+        s.service.setSemantic(second.embedder)
+      }
+      return undefined
+    })
+    s.service.setEnabled(true)
+    s.service.setSemantic(first.embedder)
+    await s.settled()
+    assert.equal(s.service.semanticState, 'done')
+    assert.ok(second.calls.length > 0, 'the newer one sent the rest')
+    assert.equal(s.worker.store.vectorsById.size, s.worker.store.chunksById.size)
+  })
+
+  test('two tabs: "done" only when nothing waits - not when one batch was all made by the other', async () => {
+    const files: Record<string, string> = {}
+    for (let i = 0; i < 120; i++) files[`/s${i}.md`] = `Short note ${i}.`
+    const a = await setup(files)
+    const b = await setup({}, undefined, { store: a.worker.store, ws: a.ws })
+    // Both tabs' indexes are built (B's engine holds no vector yet).
+    a.service.setEnabled(true)
+    b.service.setEnabled(true)
+    await a.service.idle()
+    await b.service.idle()
+    const recA = recording()
+    a.service.setSemantic(recA.embedder)
+    await a.settled()
+    assert.equal(a.worker.store.vectorsById.size, a.worker.store.chunksById.size)
+    // B starts after A made them all: it takes them from the database, sends nothing, and says
+    // "Ready" only once it holds them all.
+    const recB = recording()
+    const states: string[] = []
+    b.service.setSemantic(recB.embedder)
+    await b.settled()
+    for (const p of b.progress) states.push(`${p.state}:${p.embedded}/${p.chunks}`)
+    assert.equal(recB.calls.length, 0)
+    assert.equal(b.service.semanticState, 'done')
+    const done = b.progress.filter((p) => p.state === 'done')
+    assert.ok(done.length > 0)
+    for (const p of done) assert.equal(p.embedded, p.chunks, states.join(' '))
+  })
+
+  test('one tab at a time: the work runs under the lock', async () => {
+    let held = 0
+    let most = 0
+    let queue: Promise<unknown> = Promise.resolve()
+    const lock = <T>(_signal: AbortSignal, work: () => Promise<T>): Promise<T | undefined> => {
+      const run = queue.then(async () => {
+        held++
+        most = Math.max(most, held)
+        try {
+          return await work()
+        } finally {
+          held--
+        }
+      })
+      queue = run.catch(() => undefined)
+      return run
+    }
+    const files: Record<string, string> = {}
+    for (let i = 0; i < 80; i++) files[`/s${i}.md`] = `Short note ${i}.`
+    const a = await setup(files, undefined, { exclusive: lock })
+    const b = await setup({}, undefined, { store: a.worker.store, ws: a.ws, exclusive: lock })
+    a.service.setEnabled(true)
+    b.service.setEnabled(true)
+    await a.service.idle()
+    await b.service.idle()
+    const recA = recording()
+    const recB = recording()
+    a.service.setSemantic(recA.embedder)
+    b.service.setSemantic(recB.embedder)
+    await a.settled()
+    await b.settled()
+    assert.equal(most, 1)
+    // Between them every chunk was sent once.
+    const sent = [...recA.calls, ...recB.calls].flatMap((c) => c.texts)
+    assert.equal(new Set(sent).size, sent.length)
+    assert.equal(b.service.semanticState, 'done')
+  })
+
+  test('the index held by another tab of an older app: searches say so; it is opened again later', async () => {
+    let blocked = true
+    const store = new MemoryKnowledgeStore()
+    const meta = store.meta.bind(store)
+    store.meta = async () => {
+      if (blocked) {
+        const err = new Error('held')
+        err.name = BLOCKED
+        throw err
+      }
+      return meta()
+    }
+    const s = await setup({ '/garden.md': GARDEN }, undefined, { store })
+    s.service.setEnabled(true)
+    await s.service.idle()
+    assert.equal(s.service.isBlocked, true)
+    const tools = createKnowledgeTools({
+      index: s.service,
+      chats: noChats,
+      currentChat: () => undefined,
+    })
+    await assert.rejects(
+      (tools.search_files as unknown as { execute: (i: unknown) => Promise<unknown> }).execute({
+        query: 'compost',
+      }),
+      /another tab of this app that runs an older version/,
+    )
+    // The other tab lets go: the next open works, and so does the search by words.
+    blocked = false
+    const found = await s.searchFiles('compost')
+    assert.deepEqual(
+      found.hits.map((h) => h.path),
+      ['/garden.md'],
+    )
+    s.service.stop()
+  })
+})
+
+describe('the vectors and the other tabs', () => {
+  test('a vector is never written once another tab turned it off (none recorded) or changed the model', async () => {
+    const store = new MemoryKnowledgeStore()
+    const engine = new KnowledgeEngine(store)
+    await engine.put(fileDoc('/pipes.md', 'Payment for the pipe repair, settled on Friday.'))
+    await engine.vectorModel(MODEL)
+    const items = await engine.pending(MODEL, 32)
+    assert.equal(items.length, 1)
+    // Another tab turns it off (its worker, or the page's direct clear: no model recorded).
+    await store.resetVectors(undefined)
+    const kept = await engine.putVectors(
+      MODEL,
+      items.map((i) => ({ id: i.id, hash: i.hash, vector: toy(i.text) })),
+    )
+    assert.equal(kept, 0)
+    assert.equal(store.vectorsById.size, 0)
+    assert.equal(engine.vectorStatus().model, undefined)
+    // And nothing more is handed out to send.
+    assert.deepEqual(await engine.pending(MODEL, 32), [])
+    // Another model, the same.
+    await engine.vectorModel(MODEL)
+    const again = await engine.pending(MODEL, 32)
+    await store.resetVectors('openai|text-embedding-3-small|768')
+    assert.deepEqual(await engine.pending(MODEL, 32), [])
+    assert.equal(
+      await engine.putVectors(
+        MODEL,
+        again.map((i) => ({ id: i.id, hash: i.hash, vector: toy(i.text) })),
+      ),
+      0,
+    )
+    assert.equal(store.vectorsById.size, 0)
+  })
+
+  test('a search by meaning can find nothing: a query that means nothing in the index gets no hit', async () => {
+    const engine = new KnowledgeEngine(new MemoryKnowledgeStore())
+    await engine.put(fileDoc('/pipes.md', 'Payment for the pipe repair, settled on Friday.'))
+    await engine.put(fileDoc('/garden.md', 'Compost and raised beds by the shed.'))
+    await embedAll(engine)
+    const hits = await engine.search({
+      kind: 'file',
+      query: 'zebra 4417',
+      limit: 8,
+      semantic: { model: MODEL, vector: toy('zebra 4417') },
+    })
+    assert.deepEqual(hits, [])
+  })
+
+  test('the estimate counts a script’s real cost: Cyrillic and CJK more than 4 characters a token', () => {
+    const en = 'The invoice from the plumber was paid on Friday.'
+    const ru = 'Счёт от сантехника оплачен в пятницу, всё в порядке.'
+    const zh = '水管工的发票已经在星期五付清了。'
+    assert.ok(embeddingTokens(en) >= Math.ceil(en.length / 4))
+    assert.ok(embeddingTokens(ru) >= Math.ceil(ru.length / 2), `${embeddingTokens(ru)}`)
+    assert.ok(embeddingTokens(zh) >= zh.length, `${embeddingTokens(zh)}`)
+  })
+
+  test('the minute’s bound is in estimated tokens: a Cyrillic index waits sooner than an English one', async () => {
+    const make = async (text: string) => {
+      const files: Record<string, string> = {}
+      for (let i = 0; i < 120; i++) files[`/n${i}.md`] = `${i} ${text.repeat(70)}`
+      const s = await setup(files)
+      const rec = recording(undefined, 8)
+      s.service.setEnabled(true)
+      s.service.setSemantic(rec.embedder)
+      await s.settled()
+      return { waits: s.waits.length, calls: rec.calls }
+    }
+    const ru = await make('Сантехник починил трубу. ')
+    for (const c of ru.calls)
+      assert.ok(
+        embeddingTokens(c.texts.join('')) <= EMBEDDING_LIMITS.tokensPerMinute ||
+          c.texts.length === 1,
+      )
+    const en = await make('The plumber fixed a pipe. ')
+    assert.ok(ru.waits > en.waits, `ru ${ru.waits}, en ${en.waits}`)
+  })
+})
+
 describe('the providers that embed, and the call', () => {
   test('Google, OpenAI and Qwen embed; Anthropic, DeepSeek, Kimi and OpenRouter do not', () => {
     assert.deepEqual(PROVIDER_IDS.filter(canEmbed), ['google', 'openai', 'qwen'])
@@ -593,7 +1019,7 @@ describe('the providers that embed, and the call', () => {
     assert.equal(pickEmbeddingModel('qwen', qwen)?.model.id, 'text-embedding-v4')
     assert.equal(pickEmbeddingModel('anthropic', google), undefined)
   })
-  test('who embeds: the choice while connected and able, else the chat’s, else the first', () => {
+  test('off, Settings only SUGGESTS: the pick while connected and able, else the chat’s, else the first', () => {
     const connected = ['anthropic', 'openai', 'google'] as const
     assert.equal(
       resolveEmbeddingProvider({ chosen: 'google', operator: 'openai', connected: [...connected] }),
@@ -616,13 +1042,110 @@ describe('the providers that embed, and the call', () => {
       undefined,
     )
   })
+
+  test('on, ONLY the saved provider and model embed: the chat’s provider, a new key or a removed one never move it', () => {
+    const google = parseGoogleModels(fixture('google-models.json'))
+    const listing = {
+      provider: 'google' as const,
+      models: google,
+      fetchedAt: 1,
+      schema: LISTING_SCHEMA,
+    }
+    const saved = {
+      on: true,
+      provider: 'google' as const,
+      model: { provider: 'google' as const, id: 'gemini-embedding-001' },
+      connectionsKnown: true,
+      listing,
+      refreshing: false,
+    }
+    // Google and OpenAI connected, the chat on Google: Google.
+    assert.deepEqual(resolveSemantic({ ...saved, connected: ['google', 'openai'] }), {
+      kind: 'on',
+      provider: 'google',
+      modelId: 'gemini-embedding-001',
+    })
+    // The chat moves to OpenAI (its suggestion would now be OpenAI): still Google - the chat's
+    // provider is not an input at all.
+    assert.equal(
+      resolveEmbeddingProvider({
+        chosen: undefined,
+        operator: 'openai',
+        connected: ['openai', 'google'],
+      }),
+      'openai',
+    )
+    assert.deepEqual(resolveSemantic({ ...saved, connected: ['openai', 'google', 'qwen'] }), {
+      kind: 'on',
+      provider: 'google',
+      modelId: 'gemini-embedding-001',
+    })
+    // The Google key removed: OFF, never OpenAI.
+    assert.deepEqual(resolveSemantic({ ...saved, connected: ['openai', 'qwen'] }), {
+      kind: 'gone',
+      reason: 'provider',
+      provider: 'google',
+      model: 'gemini-embedding-001',
+    })
+    // The saved model no longer listed: OFF, never the provider's other model.
+    const without = { ...listing, models: google.filter((m) => m.id !== 'gemini-embedding-001') }
+    assert.ok(pickEmbeddingModel('google', without.models), 'another model is there')
+    assert.deepEqual(resolveSemantic({ ...saved, connected: ['google'], listing: without }), {
+      kind: 'gone',
+      reason: 'model',
+      provider: 'google',
+      model: 'gemini-embedding-001',
+    })
+    // Off: off, whatever is saved.
+    assert.deepEqual(resolveSemantic({ ...saved, on: false, connected: ['google'] }), {
+      kind: 'off',
+    })
+  })
+
+  test('not known yet is not "gone": the vault unread or failed, the listing unread, outdated or being read', () => {
+    const google = parseGoogleModels(fixture('google-models.json'))
+    const listing = {
+      provider: 'google' as const,
+      models: google,
+      fetchedAt: 1,
+      schema: LISTING_SCHEMA,
+    }
+    const saved = {
+      on: true,
+      provider: 'google' as const,
+      model: { provider: 'google' as const, id: 'gemini-embedding-001' },
+      connectionsKnown: true,
+      connected: ['google' as const],
+      listing,
+      refreshing: false,
+    }
+    const unknown = { kind: 'unknown' }
+    // A vault read that failed reads as no provider at all: not known - not "the key is gone".
+    assert.deepEqual(resolveSemantic({ ...saved, connectionsKnown: false, connected: [] }), unknown)
+    assert.deepEqual(resolveSemantic({ ...saved, listing: undefined }), unknown)
+    // A listing stored before the embedding models were kept (#159's schema): read again first.
+    const old = {
+      ...listing,
+      schema: LISTING_SCHEMA - 1,
+      models: google.filter((m) => !m.embedding),
+    }
+    assert.deepEqual(resolveSemantic({ ...saved, listing: old }), unknown)
+    assert.deepEqual(resolveSemantic({ ...saved, listing: { ...listing, fetchedAt: 0 } }), unknown)
+    assert.deepEqual(resolveSemantic({ ...saved, refreshing: true }), unknown)
+    // On with the provider and no model of it saved: the one shown is saved first.
+    assert.deepEqual(resolveSemantic({ ...saved, model: undefined }), {
+      kind: 'save',
+      provider: 'google',
+      modelId: 'gemini-embedding-001',
+    })
+  })
   test('the key of the vectors names the model and its size; the estimate', () => {
     assert.equal(embeddingKey('google', 'gemini-embedding-001'), MODEL)
     assert.equal(
       embeddingKey('openai', 'text-embedding-ada-002'),
       'openai|text-embedding-ada-002|native',
     )
-    const e = embeddingEstimate('openai', 'text-embedding-3-small', 4_000_000)
+    const e = embeddingEstimate('openai', 'text-embedding-3-small', 1_000_000)
     assert.equal(e.tokens, 1_000_000)
     assert.ok(Math.abs((e.usd ?? 0) - 0.02) < 1e-9)
   })

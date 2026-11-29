@@ -425,8 +425,15 @@ const pt: Catalog = {
     'Nenhum dos fornecedores ligados faz embeddings aqui (Google, OpenAI e Qwen fazem). Ligue um deles para ativar; a pesquisa por palavras funciona como está.',
   'ks.semModel': 'Modelo de embeddings',
   'ks.semNoModel': '{provider} não lista nenhum modelo de embeddings para esta chave.',
+  'ks.semOffProvider':
+    'A pesquisa por significado desligou-se sozinha: {provider}, que fazia os vetores, já não está ligado ou já não os consegue fazer. Nada foi enviado a outro fornecedor, e os vetores foram apagados. Ative-a de novo para escolher quem os faz.',
+  'ks.semOffModel':
+    'A pesquisa por significado desligou-se sozinha: {model} já não está na lista de modelos de {provider}. Nada foi enviado a outro modelo, e os vetores foram apagados. Ative-a de novo para escolher um modelo.',
   'ks.semSends':
     'Ligada, o texto dos ficheiros e conversas indexados é enviado para {provider} ({model}) com a sua chave, algumas partes de cada vez, e transformado em vetores - listas de números que representam o significado. Cada pesquisa envia também a sua consulta. Os vetores ficam neste dispositivo; uma cópia de segurança não os inclui (são refeitos a partir do texto). Desligar apaga-os.',
+  'ks.semSwitchAsk':
+    'Mudar para {provider} ({model})? O texto de todo o seu índice é enviado de novo para lá com a sua chave, e os vetores feitos até agora são apagados.',
+  'ks.semSwitch': 'Mudar e enviar de novo',
   'ks.semCost':
     'Para enviar o que o índice tem agora: cerca de {tokens} tokens, cerca de {cost} ao preço de tabela do fornecedor.',
   'ks.semCostUnknown': 'Para enviar o que o índice tem agora: cerca de {tokens} tokens.',

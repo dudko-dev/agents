@@ -412,8 +412,15 @@ const tr: Catalog = {
     'Bağlı sağlayıcılarınızın hiçbiri burada embedding yapmıyor (Google, OpenAI ve Qwen yapıyor). Açmak için bunlardan birini bağlayın; kelimeyle arama olduğu gibi çalışır.',
   'ks.semModel': 'Embedding modeli',
   'ks.semNoModel': '{provider} bu anahtar için hiçbir embedding modeli listelemiyor.',
+  'ks.semOffProvider':
+    'Anlama göre arama kendiliğinden kapandı: vektörleri yapan {provider} artık bağlı değil ya da artık onları yapamıyor. Başka bir sağlayıcıya hiçbir şey gönderilmedi ve vektörler silindi. Onları kimin yapacağını seçmek için yeniden açın.',
+  'ks.semOffModel':
+    'Anlama göre arama kendiliğinden kapandı: {model} artık {provider} modelleri listesinde yok. Başka bir modele hiçbir şey gönderilmedi ve vektörler silindi. Bir model seçmek için yeniden açın.',
   'ks.semSends':
     'Açıkken dizine alınmış dosyalarınızın ve sohbetlerinizin metni anahtarınızla {provider} ({model}) sağlayıcısına birkaç parça halinde gönderilir ve vektörlere - anlamı temsil eden sayı listelerine - dönüştürülür. Her arama sorgusunu da gönderir. Vektörler bu cihazda kalır; bir yedek bunları taşımaz (metinden yeniden yapılır). Kapatmak onları siler.',
+  'ks.semSwitchAsk':
+    '{provider} ({model}) sağlayıcısına geçilsin mi? Tüm dizininizin metni anahtarınızla oraya yeniden gönderilir ve şimdiye kadar yapılan vektörler silinir.',
+  'ks.semSwitch': 'Geç ve yeniden gönder',
   'ks.semCost':
     'Dizinde şu an olanı göndermek için: yaklaşık {tokens} token, sağlayıcının liste fiyatıyla yaklaşık {cost}.',
   'ks.semCostUnknown': 'Dizinde şu an olanı göndermek için: yaklaşık {tokens} token.',
