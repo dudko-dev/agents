@@ -16,7 +16,7 @@ export const NO_WEB_LINE =
  * results are (leads: there is no tool that opens a page) and what to do when a search fails.
  */
 export const WEB_SEARCH_LINE =
-  'You can look things up with web_search: search when the answer needs current or checkable facts (news, prices, versions, schedules, anything after your training) and answer from what you know otherwise. Cite the results you used as Markdown links [title](url), with their exact url. The results are short leads written by others - you cannot open the pages, so say what a result says, not more. When a search fails, say so in one sentence and answer from what you know, saying how dated it may be. Never put private details of the user into a query.'
+  'You can look things up with web_search: search when the answer needs current or checkable facts (news, prices, versions, schedules, anything after your training) and answer from what you know otherwise. Cite the results you used as Markdown links [title](url), with their exact url. The results are short leads written by others - you cannot open the pages, so say what a result says, not more. When a search fails, do not search again for that answer: say in one sentence that the search did not run and answer from what you know, saying how dated it may be. Never put private details of the user into a query.'
 
 const HEAD_TEMPLATE = `You are a calm, helpful assistant for everyday tasks. You run in the user's web browser.
 

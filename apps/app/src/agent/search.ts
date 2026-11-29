@@ -92,7 +92,7 @@ export const searchFailureMessage = (
     failed: 'the search failed',
     network: 'there was no answer',
   }
-  return `web_search failed: ${who}${status ? ` answered HTTP ${status}` : ''}: ${why[kind]}. The person is told; answer without it.`
+  return `web_search failed: ${who}${status ? ` answered HTTP ${status}` : ''}: ${why[kind]}. Do not search again for this answer: the person is told. Answer without it.`
 }
 
 /**
@@ -165,8 +165,9 @@ export const searchEngine = (choice: SearchChoice, deps: SearchDeps): SearchEngi
       model,
       credential,
     })
-    // Bound to the provider's own host (its region's, for Qwen and Kimi): a request built for any
-    // other host is refused before it is made.
+    // Bound to the host the request was built for - the provider's constant one, or its region's
+    // (checked where it is made, `regionBaseUrl`): https, POST only, no redirect followed, nothing
+    // of the user's (cookies, referrer) sent along, the answer bounded in size and time.
     const guarded = createGuardedFetch({
       allow: [new URL(http.url).hostname],
       methods: ['POST'],
