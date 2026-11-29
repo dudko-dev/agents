@@ -102,6 +102,13 @@ export {
   withToolOutputLimit,
 } from './compaction.ts'
 export type { ICompactHistoryOptions, ICompactHistoryResult } from './compaction.ts'
+// The runner's record of what a turn did (`result.actionRecord`), to keep with the answer.
+export {
+  ACTION_RECORD_MAX_CHARS,
+  ACTION_RECORD_NOTE,
+  actionRecordOf,
+  withActionRecord,
+} from './action-record.ts'
 // Skills
 export { defineSkill, loadSkillsFromDir, parseSkillMarkdown } from './skills.ts'
 // Tool approval

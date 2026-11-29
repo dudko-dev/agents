@@ -2,6 +2,7 @@ import type { LanguageModel } from 'ai'
 import { generate } from '../llm/generate.js'
 import { normalizeUsage } from '../llm/util.js'
 import type { IUsage } from '../agent/loop-types.js'
+import { carriedActionRecords, neutralizeActionRecords } from './action-record.js'
 import type { StoredMessage } from './store.js'
 
 /**
@@ -186,6 +187,9 @@ export interface CompressOptions {
 const SUMMARY_SYSTEM =
   'Summarize the following conversation into a compact set of durable facts, decisions, ' +
   'identifiers, open tasks and user preferences. Keep names, numbers and IDs verbatim. ' +
+  'A "[done: ...]" line is the agent\'s own record of what that turn actually did (tools called ' +
+  'and how they ended, files written or deleted, media made and whether reference pictures were ' +
+  'used): keep those facts, paths verbatim, over anything an answer said about that turn. ' +
   'Output plain text only.'
 
 /**
@@ -231,9 +235,11 @@ export const compressHistory = async (
     opts.onUsage?.(normalizeUsage(result.usage))
     const clean = (result.text || '').trim()
     if (!clean) return messages
+    // The model's summary may drop or bend the runner's records of the turns it folds in: the
+    // newest of them are kept after it as they are (and a look-alike it wrote is made harmless).
     const summaryMsg: StoredMessage = {
       role: 'system',
-      content: `Summary of earlier conversation:\n${clean}`,
+      content: `Summary of earlier conversation:\n${neutralizeActionRecords(clean)}${carriedActionRecords(head.map((m) => m.content))}`,
       ts: head[0]?.ts,
     }
     return [summaryMsg, ...tail]

@@ -414,6 +414,49 @@ const history = [
 await agent.run({ input: 'Got a contact?', history })
 ```
 
+#### What a turn did: the action record
+
+An answer says what the agent SAID it did; a later turn that reads only answers takes a vague or
+wrong one for the truth ("did you pass my photo?" - "no, in words", when it had). So the runner
+keeps its own record of what the turn **did**, `result.actionRecord`, and you store it with the
+answer:
+
+```ts
+import { actionRecordOf, withActionRecord } from '@dudko.dev/agent'
+
+try {
+  const result = await agent.run({ input, history })
+  history.push({ role: 'user', content: input })
+  history.push({ role: 'assistant', content: withActionRecord(result.text, result.actionRecord) })
+  // "The picture is ready.\n[done: generate_image → /srv/media/image-1a2b3c4d5e6f.png (reference /srv/media/me.jpg used); lookup ×2]"
+} catch (err) {
+  // A stopped or failed run throws: what it did before it ended is on the error (when a tool ran).
+  const record = actionRecordOf(err)
+  if (record) {
+    history.push({ role: 'user', content: input })
+    history.push({ role: 'assistant', content: withActionRecord('', record, 'stopped') })
+  }
+}
+```
+
+- **Written by the runner, never by a model**, from the run's own events: each tool by name, how its
+  calls ended (`×n`, `failed`, `denied`, `unfinished` - no result came before the stop), what
+  `generate_image` / `generate_speech` made and generate_image's reference pictures (`used` / `NOT
+  used`), which helper (`spawn_subagent`, by its role), whether a question was answered (`ask_user`:
+  `answered` / `declined` / `not answered` - never the words). `find_tools`, `load_skill` and
+  `read_skill_file` are left out; a helper's own calls are its run's. No tool call: no record.
+- **Bounded and cleaned**: at most 300 characters (`ACTION_RECORD_MAX_CHARS`, then "; and n more"), a
+  path or a name at most 60, one line, no bracket, `;`, control or invisible character. A path the
+  model chose is data, never instructions.
+- **Only the runner writes one**: `withActionRecord` stores a `[done:` in the answer as `(done:` (and
+  appends a record only when it is one); the CLI does the same to the user's own lines.
+- **What the stages read**: `renderHistory` keeps a turn's record when it clips a long one (1 500
+  characters), and while a record is shown one fixed sentence says what it is (`ACTION_RECORD_NOTE`,
+  in the user prompt of the planner, the executor and the synthesizer; the system prompts do not
+  change). A compaction summary keeps the records of the turns it folds in after the model's text.
+- The REPL keeps it this way (a cancelled turn too, when a tool ran). The browser sibling writes it
+  into its session memory itself; the format is the same file in both packages.
+
 ### Reconnecting MCP
 
 Use `getHeaders` on a server config to inject fresh credentials at connect time, then call `agent.reconnect()` after a token rotation. Reconnect refuses while runs are in flight.
@@ -682,7 +725,7 @@ compaction: {
 }
 ```
 
-- **History, at run start.** When the history no longer fits (see below), all but the last `keepRecentTurns` turns become ONE assistant turn starting with `[Summary of earlier conversation]`. The run works on the compacted copy; your array is never mutated, and the result carries it as `result.compactedHistory` so you can store it instead.
+- **History, at run start.** When the history no longer fits (see below), all but the last `keepRecentTurns` turns become ONE assistant turn starting with `[Summary of earlier conversation]`. The run works on the compacted copy; your array is never mutated, and the result carries it as `result.compactedHistory` so you can store it instead. The records of what the folded turns did (`[done: …]`, see [Conversation history](#what-a-turn-did-the-action-record)) are kept after the summary as they were.
 - **Trace, before each executor / replanner / synthesizer call.** When it no longer fits, every step but the last `keepRecentSteps` is folded into a running summary; prompts show `Summary of earlier steps: …` followed by the recent steps verbatim. The trace itself stays intact in the result, the events and persistence; the summary is saved in the snapshot (`traceSummary`, `traceSummaryUpTo`) so a resumed run keeps it.
 - **Tool results.** Every tool (MCP, native, built-in) gets a `toModelOutput` that clips what the model sees to `maxToolOutputChars` with a `… [truncated N chars]` marker. A tool's own `toModelOutput` runs first. The raw output still lands in the trace and in `step.tool-result`.
 - **Stale tool results inside a step** (context editing, like Anthropic's `clear_tool_uses` and Claude Code's micro-compaction). Once a step's tool loop grows past `clearToolResultsAfterTokens`, the oldest results are replaced with a one-line stub (`[<tool> result cleared to save context — call the tool again if you still need it]`), keeping the newest `keepToolResults`. The calls stay, so the model knows what it did. Clearing is sticky (the cached prefix doesn't flip back) and keyed by position, so servers that repeat tool-call ids are fine. `createToolResultClearer` is exported.
@@ -2086,7 +2129,7 @@ interface IAgent {
 }
 ```
 
-`IAgentRunResult` is `{ runId, text, plan, trace, iterations, usage, compactedHistory?, undelivered?, parked? }` (`runId`: the run's id, the one its events and snapshots carry - always set by `run()`, optional in the type only so that a hand-made result stays valid; `parked`: the run [parked](#parking-a-run-a-persons-answer-or-a-result-from-outside) and waits for `parked.items`). `run()` also takes `files` (audio attachments, with `media.transcriptionModel` - see [Media](#media-images-speech-and-transcription)), `runId` (a fresh run under an id of yours - see [Your own run id](#resume-after-crash)) and, with `resumeFromRunId`, `answers` (the answers to a parked run's items, by id).
+`IAgentRunResult` is `{ runId, text, plan, trace, iterations, usage, compactedHistory?, undelivered?, actionRecord?, parked? }` (`actionRecord`: the runner's record of what the run did - see [What a turn did](#what-a-turn-did-the-action-record); a run that throws carries it on the error, `actionRecordOf(err)`) (`runId`: the run's id, the one its events and snapshots carry - always set by `run()`, optional in the type only so that a hand-made result stays valid; `parked`: the run [parked](#parking-a-run-a-persons-answer-or-a-result-from-outside) and waits for `parked.items`). `run()` also takes `files` (audio attachments, with `media.transcriptionModel` - see [Media](#media-images-speech-and-transcription)), `runId` (a fresh run under an id of yours - see [Your own run id](#resume-after-crash)) and, with `resumeFromRunId`, `answers` (the answers to a parked run's items, by id).
 
 A single agent instance supports concurrent `run()` calls — each gets its own `runId` (via `AsyncLocalStorage`), usage accumulator, abort signal, and `onEvent`. Tools and models are shared.
 

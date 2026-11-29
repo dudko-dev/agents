@@ -1,3 +1,4 @@
+import { ACTION_RECORD_NOTE, ACTION_RECORD_TAIL, hasActionRecord } from './action-record.ts'
 import { isSummaryTurn } from './compaction.ts'
 import { SAVE_SKILL_TOOL } from './learning.ts'
 import {
@@ -33,6 +34,17 @@ const HISTORY_CONTENT_LIMIT = 1500
 // A compaction summary carries more than an ordinary turn; give it room.
 const HISTORY_SUMMARY_LIMIT = 6000
 
+// A turn cut to `limit` characters, but never the runner's "[done: ...]" record at its end (what
+// the turn did: the tools, the media; a summary keeps several, one a line).
+const clipTurn = (content: string, limit: number): string => {
+  if (content.length <= limit) {
+    return content
+  }
+  const mark = ACTION_RECORD_TAIL.exec(content)?.[0] ?? ''
+  const body = mark ? content.slice(0, -mark.length) : content
+  return `${body.slice(0, Math.max(1, limit - mark.length))}... [truncated]${mark}`
+}
+
 export const renderHistory = (history: IConversationTurn[] | undefined): string => {
   if (!history?.length) {
     return '(no prior conversation)'
@@ -44,22 +56,18 @@ export const renderHistory = (history: IConversationTurn[] | undefined): string 
   const tail = rest.slice(-HISTORY_TURN_LIMIT)
   const skipped = rest.length - tail.length
   const lines: string[] = []
+  // With a "[done: ...]" record among the turns shown, one fixed sentence says what it is.
+  if ([...(summary ? [summary] : []), ...tail].some((t) => hasActionRecord(t.content))) {
+    lines.push(ACTION_RECORD_NOTE)
+  }
   if (summary) {
-    const content =
-      summary.content.length > HISTORY_SUMMARY_LIMIT
-        ? `${summary.content.slice(0, HISTORY_SUMMARY_LIMIT)}... [truncated]`
-        : summary.content
-    lines.push(`${summary.role}: ${content}`)
+    lines.push(`${summary.role}: ${clipTurn(summary.content, HISTORY_SUMMARY_LIMIT)}`)
   }
   if (skipped > 0) {
     lines.push(`(${skipped} earlier turns omitted)`)
   }
   for (const t of tail) {
-    const content =
-      t.content.length > HISTORY_CONTENT_LIMIT
-        ? `${t.content.slice(0, HISTORY_CONTENT_LIMIT)}... [truncated]`
-        : t.content
-    lines.push(`${t.role}: ${content}`)
+    lines.push(`${t.role}: ${clipTurn(t.content, HISTORY_CONTENT_LIMIT)}`)
   }
   return lines.join('\n')
 }

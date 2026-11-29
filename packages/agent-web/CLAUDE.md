@@ -78,7 +78,23 @@ behind every decision.
 - `src/memory/` — `store`, `sessions` (IndexedDBStore; `append` reads and writes in ONE readwrite
   transaction - a run writes without waiting, two appends must not drop each other;
   `tests/session-append.test.ts`), `runs` (IndexedDBRunStore /
-  MemoryRunStore), `compress` (compaction + `estimateTokens`).
+  MemoryRunStore), `compress` (compaction + `estimateTokens`), `action-record` (what a turn DID,
+  `[done: …]` on the last line of the stored answer: `createActionRecorder` fed by `emit` in
+  `runCore` - `step.tool-call` / `step.tool-result` paired by name, `file.written` while `run_js`
+  runs; a resume adds the trace's calls - each tool by name, `×n`, `failed` / `denied` /
+  `unfinished`, file tools' paths by their binding (`fileOp`), media paths and generate_image's
+  references `used` / `NOT used`, a helper's role, ask_user answered or not (never the words);
+  `cleanActionText` - one line, no bracket / `;` / control / invisible character, 60 characters;
+  the record 300 (`ACTION_RECORD_MAX_CHARS`); `neutralizeActionRecords`: a `[done:` anyone else
+  wrote - answer, summary, user - is kept as `(done:`; `withActionRecord`; `carriedActionRecords`:
+  compaction keeps the folded turns' records after the summary). Written by the runner only
+  (`rememberTurn`: the answer, or a stopped / failed run's fixed sentence, + the record; also
+  `RunResult.actionRecord`); `historyLine` keeps it through the 400-character clip and
+  `historyBlock` adds `ACTION_RECORD_NOTE` (user prompt, only while a record is shown: the system
+  prompts and the golden fixtures stay as they were). A COPY of the server's `src/action-record.ts`,
+  byte for byte - change both (the server's `tests/action-record.test.ts` compares them and tests
+  every rule; `tests/action-record.test.ts` here drives the loop). Every guard has a test and a
+  mutation check. Docs: README (Memory), `docs/capabilities.md`, `docs/security.md`, `docs/design.md`.
 - `src/tools/approval.ts` (consent gate), `search.ts` (find_tools / large
   catalogues), `wrap.ts` (per-run tool wrapping: gate, call budget, output cap).
 - `src/tools/egress.ts` — `config.egress` / `web_fetch`: the browser sibling of the server's

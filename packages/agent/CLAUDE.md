@@ -111,6 +111,21 @@
     usage sum, the pipeline's included, carries them), counted against
     `media.maxCalls` per run; `maxRetries: 0` on purpose. Security boundary: every guard has a test
     in `tests/media*.test.ts` and a mutation check. Tests never call a real provider.
+  - `action-record.ts` (pure, no imports): what a turn DID, `[done: …]` - each tool by name, `×n`,
+    `failed` / `denied` / `unfinished`, media paths and generate_image's references `used` / `NOT
+    used`, a helper's role, ask_user answered or not (never the words); cleaned to one line per
+    item (`cleanActionText`, 60 characters), 300 in all (`ACTION_RECORD_MAX_CHARS`). The runner
+    feeds `createActionRecorder` from `dispatch` in `runAgentLoop` (a resume adds the trace's
+    calls) and sets `result.actionRecord`; a ROOT run that throws carries it on the error
+    (`carryActionRecord`, not enumerable; `actionRecordOf`). This package keeps no conversation:
+    the host stores `withActionRecord(result.text, result.actionRecord)` (a `[done:` in the answer
+    kept as `(done:`) - the REPL does (`keepTurn` in `cli/run.ts`, a cancelled turn too when a tool
+    ran). `renderHistory` keeps the record through the 1 500-character clip and adds
+    `ACTION_RECORD_NOTE` (user prompt, only while a record is shown); `compactHistory` keeps the
+    folded turns' records after the summary (`carriedActionRecords`). The SAME file as the browser
+    sibling's `src/memory/action-record.ts`, byte for byte - change both
+    (`tests/action-record.test.ts` compares them and tests every rule). Every guard has a test and
+    a mutation check.
   - `control.ts` (`createRunControl`: send a message into a running loop, stop one
     subagent). The runner drains it at round / step / final boundaries; messages are
     recorded in `IRunState.userUpdates` and in run snapshots.

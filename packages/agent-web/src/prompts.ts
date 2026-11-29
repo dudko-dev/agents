@@ -22,6 +22,7 @@
 
 import { SAVE_SKILL_TOOL } from './learning.js'
 import { clip } from './llm/util.js'
+import { ACTION_RECORD_NOTE, hasActionRecord } from './memory/action-record.js'
 
 export type ToolCallMode = 'native' | 'prompted'
 
@@ -138,18 +139,23 @@ const stateBlock = (state?: string): string => (state && state.trim() ? `\n\nSTA
 
 // The last few session messages, capped so a long transcript can't crowd out
 // the goal (memory compression keeps the full story in a summary message).
-// A message is clipped, but never its "[attached: ...]" mark (the runner's record that the turn
-// carried files): it is what tells the model which turns had a picture.
+// A message is clipped, but never the runner's marks at its end: "[attached: ...]" (the turn
+// carried files - it is what tells the model which turns had a picture) and "[done: ...]" (what
+// the turn did - the tools, files, media; a summary keeps several, one a line).
 const ATTACHED_MARK = /\n\[attached: [^\]\n]*\]$/
+const RUNNER_MARKS = /(?:\n\[(?:attached|done): [^\]\n]*\])+$/
 const historyLine = (content: string, max: number): string => {
-  const mark = ATTACHED_MARK.exec(content)?.[0]
+  const mark = RUNNER_MARKS.exec(content)?.[0]
   if (!mark || content.length <= max) return clip(content, max)
   return `${clip(content.slice(0, -mark.length), Math.max(1, max - mark.length))}${mark}`
 }
+// With a "[done: ...]" record among the messages shown, one fixed sentence says what it is.
 const historyBlock = (history?: { role: string; content: string }[], perMessage = 400): string => {
   if (!history || history.length === 0) return ''
-  const lines = history.slice(-8).map((m) => `${m.role}: ${historyLine(m.content, perMessage)}`)
-  return `\n\nCONVERSATION SO FAR:\n${lines.join('\n')}`
+  const shown = history.slice(-8)
+  const lines = shown.map((m) => `${m.role}: ${historyLine(m.content, perMessage)}`)
+  const note = shown.some((m) => hasActionRecord(m.content)) ? `\n${ACTION_RECORD_NOTE}` : ''
+  return `\n\nCONVERSATION SO FAR:${note}\n${lines.join('\n')}`
 }
 
 /** True when a stored user message carries the runner's "[attached: ...]" mark. */
