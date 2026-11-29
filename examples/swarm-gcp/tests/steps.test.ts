@@ -140,8 +140,14 @@ const depsOf = (t: ICase, env: Record<string, string> = {}): IStepDeps => {
   }
 }
 
-const session = async (tc: TestContext, text: string): Promise<ICase> => {
-  const time = virtualTime(tc, Math.floor(TTL / 12))
+// `stepMs`: how far one move of the clock goes at most (every renew that falls due on the way runs
+// and is answered before the next move).
+const session = async (
+  tc: TestContext,
+  text: string,
+  stepMs = Math.floor(TTL / 12),
+): Promise<ICase> => {
+  const time = virtualTime(tc, stepMs)
   const t = testSwarm({ leaseTtlMs: TTL, time })
   await t.swarm.create('s1', OPTIONS, 0, message(text))
   return { ...t, time }
@@ -637,7 +643,10 @@ it('a second delivery while the first is still in its planner call is told busy:
 // --- a renew the store did not answer --------------------------------------------------------------
 
 // A renew happens exactly when the test moves the time a third of the TTL on, with nothing slept.
-// Whatever else runs (the model, Firestore) runs at its own pace and is waited for.
+// Whatever else runs (the model, Firestore) runs at its own pace and is waited for. The clock moves
+// a whole renew interval at a time here: an event batch (flushed on its own timer, whenever the run
+// pushes an event) then lands at a renew's instant, never within a sixth of a TTL before the next
+// one - so it never stands for a renew, and every renew these two count is a heartbeat.
 
 // Firestore would not answer a heartbeat: contention that outlived the transaction's retries (it
 // names the project: the core and a client must not see that).
@@ -681,7 +690,7 @@ test(
   'a renew the store does not answer (contention) does not lose the run: the last answer stands, the attempt goes on, its tool runs once',
   { skip: SKIP },
   async (tc) => {
-    const t = await session(tc, 'note: mu')
+    const t = await session(tc, 'note: mu', THIRD)
     const open = holdTool()
     try {
       let failing = 0
@@ -722,7 +731,7 @@ test(
   'a store that answers no renew does lose the run - within one TTL of the last write it confirmed, and saying nothing of Google',
   { skip: SKIP },
   async (tc) => {
-    const t = await session(tc, 'note: nu')
+    const t = await session(tc, 'note: nu', THIRD)
     const open = holdTool()
     try {
       let failing = false

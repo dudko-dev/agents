@@ -145,8 +145,14 @@ const overridden = (port: ISessionPort, over: Partial<ISessionPort>): ISessionPo
 
 const sqlOf = (t: ITestHost) => (t.host as unknown as { storage: { sql: never } }).storage.sql
 
-const session = async (tc: TestContext, text: string): Promise<ICase> => {
-  const time = virtualTime(tc, Math.floor(TTL / 12))
+// `stepMs`: how far one move of the clock goes at most (every renew that falls due on the way runs
+// and is answered before the next move).
+const session = async (
+  tc: TestContext,
+  text: string,
+  stepMs = Math.floor(TTL / 12),
+): Promise<ICase> => {
+  const time = virtualTime(tc, stepMs)
   const t = testHost({ leaseTtlMs: TTL, clock: time.clock })
   t.host.create('s1', OPTIONS, message(text))
   await t.drain()
@@ -445,14 +451,17 @@ const flakyHeartbeat = (
   }
 }
 
-// No batch renews the lease in these two: every renew is a heartbeat.
+// No batch renews the lease in these two: every renew is a heartbeat. The batches wait for the end
+// of the run (or a long timer of their own), and the clock moves a whole renew interval at a time:
+// a batch that flushes anyway lands at a renew's instant, a third of a TTL before the next one -
+// never within the window in which it would stand for it.
 const QUIET = { EVENT_FLUSH_MS: '10000' }
 
 // H3 on this platform: the core takes a renew that throws as a lost lease. Without the tolerance,
 // one RPC to the object that got no answer would abort a healthy run, spend an attempt, and run
 // its in-flight tool call again.
 test('a renew the object does not answer does not lose the run: the last answer stands, the step goes on, its tool runs once', async (tc) => {
-  const t = await session(tc, 'note: mu')
+  const t = await session(tc, 'note: mu', THIRD)
   const open = holdTool()
   try {
     let failing = 0
@@ -498,7 +507,7 @@ test('a renew the object does not answer does not lose the run: the last answer 
 })
 
 test('an object that answers no renew does lose the run - within one TTL of the last write it confirmed', async (tc) => {
-  const t = await session(tc, 'note: nu')
+  const t = await session(tc, 'note: nu', THIRD)
   const open = holdTool()
   try {
     let failing = false
