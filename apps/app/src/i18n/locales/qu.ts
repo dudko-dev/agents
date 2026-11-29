@@ -129,8 +129,16 @@ const qu: Catalog = {
   'files.zipTooLarge':
     'Archivokunaqa huñusqa {mb} MB-manta aswan hatunmi: kay navegadorpi huk archivollapaq nishu achkam. Sapa sapallata uraykachiy.',
   'files.zipFailed': 'Manam archivota ruwayta atikurqanchu.',
-  'pdf.scanned':
-    'Kay PDF-qa escaneasqam: mana qillqayuq raphikunapa rikch’ayninkunallam, chayrayku manam ima ñawinchanapaqpas kanchu. Qillqa riqsiyqa manam kaypi kanchu.',
+  'pdf.scanSeen': 'Escaneo · yanapaq rikusqan p’anqakuna: {shown} {total}-manta',
+  'pdf.scanNoImages':
+    'Escaneo · kay chat modeloqa manam siq’ikunata ñawinchanchu, chayrayku yanapaqqa manam rikunchu',
+  'pdf.mixedSeen': 'Escaneasqa p’anqakuna yanapaq siq’i hina rikusqan: {shown} {pages}-manta',
+  'pdf.mixedNoImages': 'Escaneasqa p’anqakuna kay chat modelo mana ñawinchayta atisqan: {pages}',
+  'pdf.scanReading': 'Escaneo {name} ñawinchakuchkan: p’anqa {page} {total}-manta',
+  'pdf.scanStop': 'Sayachiy',
+  'pdf.scanUnreadable':
+    'Kay PDFqa escaneom, manataq ni huk p’anqallanpas siq’i hina ñawinchakurqanchu.',
+  'pdf.scanStopped': 'Sayachisqa: {name}-manta manam imapas yapasqachu.',
   'pdf.failed':
     'Kay PDF-ta manam ñawinchayta atikurqanchu. Icha waqllisqa, contraseñawan harkasqa utaq llumpay hatun.',
   'att.noImages':
@@ -380,6 +388,8 @@ const qu: Catalog = {
   'ks.title': 'Willañiykikunapi rimanakuyniykikunapipas maskay',
   'ks.lead':
     'Yanapaqqa llamk’ana suyuykipi qillqa willañiykunapi (willakuykuna, Markdown, CSV, JSON, HTML), PDF k’askachisqaykikunap qillqanpi ñawpa rimanakuyniykikunapipas imakunatapas tarinman, maypi kasqanta mana niptiykipas. Maskanan indiceqa kay aparatollapim kan, manataq imapas qullqichu: kutichiq modelomanqa maskaypa tarisqanllam rin, rimanakuypa puchukayninhina. {max} MB aswan hatun willañiykunaqa hawapi qhepan.',
+  'ks.scans':
+    'Escaneasqa PDFqa mana qillqayuqchu, chayrayku manam kay maskaypichu: yanapaqqa p’anqankunata siq’i hina ñawinchan chat yapasqaykipi.',
   'ks.on': 'Willañiyniykunapi rimanakuyniykunapipas maskay',
   'ks.off':
     'Wañusqa: yanapaqqa manam willañiykikunapi rimanakuyniykikunapipas maskayta atinchu, indicetaq kay aparatomanta pichasqa. Hap’ichiy watiqmanta ruwanapaq.',
@@ -453,6 +463,12 @@ const qu: Catalog = {
   'mcp.tools': 'Herramientakuna: {count}',
   'mcp.readOnly': 'ñawinchanallapaq',
   'mcp.toolsNote': 'Mana ñawinchanallapaq nisqa herramientaqa manaraq purichkaspa tapusunki.',
+  'mcp.skills': 'Kay servidorpa yachayninkuna',
+  'mcp.skillsFor': 'Servidor {name} yachayninkuna',
+  'mcp.skillsNote':
+    'Pruebapi. Servidorpa yachayninkunataqa yanapaqman qunku, hukpa qillqan payman manaraq chayachkaptin chatpi tapusqayki. Hap’ichispaqa yapamanta tinkukun, aswan musuq protocolowan (2026-07-28) servidor kapuqtinqa.',
+  'mcp.questionsNote':
+    'Herramienta waqyakuy chaykama huk servidor formulariota hunt’achinaykita mañasunkiman. Kutichiyniykiqa chay servidorllaman rin: manam hayk’aqpas yanapaqman, manataqmi waqaychakunchu.',
   'mcp.err.url':
     'Huk web direccionta qillqay, https://example.com/mcp hina, mana usuario sutiyuq nitaq contraseñayuq.',
   'mcp.err.insecure': 'https:// direccionkunallam llamk’achikun (http:// localhostllapaqmi purin).',
@@ -513,6 +529,54 @@ const qu: Catalog = {
   'awr.steer': 'Yanapaqman apachiy',
   'awr.stop': 'Sayachiy',
   'awr.dismiss': 'Wichq’ay',
+  'awr.elicitTitle': 'MCP servidormanta tapukuy',
+  'awr.elicitLead': 'MCP servidor “{server}” kutichiyniykita mañakun',
+  'awr.elicitDuring': 'chaykama',
+  'awr.elicitFrom': '“{server}” servidormanta',
+  'awr.elicitRequired': 'necesitakun',
+  'awr.elicitChoose': 'Akllay…',
+  'awr.elicitSubmit': 'Kachay',
+  'awr.elicitDecline': 'Mana nispa',
+  'awr.elicitErr.required': '{field} necesitakun.',
+  'awr.elicitErr.tooShort': '{field} {limit} sanampayuq aswan pisimanta kanan.',
+  'awr.elicitErr.tooLong': '{field} {limit} sanampallayuq aswan askhamanta kanan.',
+  'awr.elicitErr.email': '{field} correo electronico kanan.',
+  'awr.elicitErr.uri': '{field} hunt’asqa direccion kanan, https://example.com hina.',
+  'awr.elicitErr.date': '{field} p’unchaw kanan.',
+  'awr.elicitErr.dateTime': '{field} p’unchaw hinallataq pacha kanan.',
+  'awr.elicitErr.notNumber': '{field} yupay kanan.',
+  'awr.elicitErr.notInteger': '{field} hunt’asqa yupay kanan.',
+  'awr.elicitErr.belowMinimum': '{field} {limit} utaq aswan askha kanan.',
+  'awr.elicitErr.aboveMaximum': '{field} {limit} utaq aswan pisi kanan.',
+  'awr.elicitErr.notAnOption': '{field} akllanakunamanta huk kanan.',
+  'awr.elicitErr.tooFew': '{field}: aswan pisimanta {limit} akllay.',
+  'awr.elicitErr.tooMany': '{field}: aswan askhamanta {limit} akllay.',
+  'awr.elicitFix': 'Allichanapaq camponakuna: {count}',
+  'awr.elicitExpiresIn': '{time} pachapi kikillanmanta chinkachisqa kanqa',
+  'awr.elicitExpires': 'Mana pipas kutichiptin kikillanmanta chinkachisqa kanqa',
+  'awr.elicitAutomatic':
+    'MCP servidor “{server}” tapukuyninqa kikillanmanta kutichisqa karqan, herramientanpa waqyakuyninpas manam tukukurqanchu: {reason}.',
+  'awr.elicitReason.timeout': 'manam pipas tiempopi kutichirqanchu',
+  'awr.elicitReason.stopped': 'purichiyqa sayachisqa karqan',
+  'awr.elicitReason.caps': 'ña ancha askha tapukuykuna karqan',
+  'awr.elicitReason.cannotShow': 'tapukuyqa manam kaypi rikuchiyta atikunchu',
+  'awr.elicitReason.subagent': 'yanapaqqa manam tapusunkimanchu',
+  'awr.elicitReason.invalidAnswer':
+    'kutichiyqa manam formularioman tupurqanchu, manataqmi kachasqachu karqan',
+  'awr.skillLead': 'Servidor “{server}” “{skill}” yachayta qun',
+  'awr.skillSize': 'SKILL.md {size}',
+  'awr.skillSizeFiles': 'SKILL.md {size} · aswan willañiqikuna: {count}',
+  'awr.skillByUri': 'Manam servidorpa listanpichu: yanapaqqa direccionninwan mañakurqan.',
+  'awr.skillNested': '“{enclosing}” yachaypa ukhunpim: chayta saqiyqa manam kaytachu saqirqan.',
+  'awr.skillPreview': 'Yanapaq ima ñawinchananta rikuchiy',
+  'awr.skillFiles':
+    'Willañiqinkunaqa qillqa hinallam ñawinchakun, manataqmi hayk’aqpas purichikunchu: {paths}',
+  'awr.skillFilesMore':
+    'Willañiqinkunaqa qillqa hinallam ñawinchakun, manataqmi hayk’aqpas purichikunchu: {paths}, {count} aswantaq',
+  'awr.skillNote':
+    'Kay kamachikuykunataqa servidor “{server}” qillqarqan, manam qamchu. Yanapaqman chayan saqiptiyki chayllam, servidor tikraptinqa yapamanta tapusqayki. Manam yanapaqpa kamachiyninkunata nitaq saqiyninkunata tikrayta atinkuchu.',
+  'awr.skillAlways': 'Kay servidorpaq sapa kuti',
+  'awr.skillDeclined': 'runaqa yachayta mana nirqan',
   'awr.model': 'Modelo',
   'awr.toolConsent': 'Herramientakunapaq permiso',
   'awr.mode.autopilot': 'Auto',

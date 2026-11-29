@@ -1089,6 +1089,19 @@ h1 {
   text-overflow: clip;
   overflow-wrap: anywhere;
 }
+/* An attachment's note is read whole: a scan's says how many pages the assistant sees
+   ("Scan · pages the assistant sees: 3 of 3"), and the number is at its end. */
+.app .awr-file__note {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+/* …and a chip whose note takes lines keeps its icon whole. */
+.app .awr-file > svg,
+.app .awr-file__thumb {
+  flex: none;
+}
 .app .awr-filelist__size {
   flex: none;
   white-space: nowrap;

@@ -124,8 +124,16 @@ const sv: Catalog = {
   'files.zipTooLarge':
     'Filerna är tillsammans större än {mb} MB: det är för mycket för ett arkiv i den här webbläsaren. Ladda ned dem en i taget.',
   'files.zipFailed': 'Arkivet kunde inte skapas.',
-  'pdf.scanned':
-    'Den här PDF-filen är en skanning: bilder av sidor utan text, så det finns inget att läsa. Textigenkänning finns inte här.',
+  'pdf.scanSeen': 'Skanning · sidor som assistenten ser: {shown} av {total}',
+  'pdf.scanNoImages':
+    'Skanning · den här chattmodellen kan inte läsa bilder, så assistenten ser den inte',
+  'pdf.mixedSeen': 'Skannade sidor som assistenten ser som bilder: {shown} av {pages}',
+  'pdf.mixedNoImages': 'Skannade sidor som den här chattmodellen inte kan läsa: {pages}',
+  'pdf.scanReading': 'Läser skanningen {name}: sida {page} av {total}',
+  'pdf.scanStop': 'Stoppa',
+  'pdf.scanUnreadable':
+    'Den här PDF-filen är en skanning, och ingen av dess sidor kunde läsas som en bild.',
+  'pdf.scanStopped': 'Stoppat: inget av {name} bifogades.',
   'pdf.failed':
     'Den här PDF-filen kunde inte läsas. Den kan vara skadad, lösenordsskyddad eller för stor.',
   'att.noImages':
@@ -369,6 +377,8 @@ const sv: Catalog = {
   'ks.title': 'Sökning i dina filer och chattar',
   'ks.lead':
     'Assistenten kan hitta saker i textfilerna i din arbetsyta (anteckningar, Markdown, CSV, JSON, HTML), i texten i bifogade PDF-filer och i dina tidigare chattar, utan att du säger var de finns. Indexet den söker i finns bara på den här enheten och kostar ingenting: bara det en sökning hittar skickas till modellen som svarar, precis som resten av chatten. Filer över {max} MB utelämnas.',
+  'ks.scans':
+    'En skannad PDF har ingen text, så den finns inte i den här sökningen: assistenten läser dess sidor som bilder i chatten du bifogade den i.',
   'ks.on': 'Sök i mina filer och chattar',
   'ks.off':
     'Av: assistenten kan inte söka i dina filer och chattar, och indexet är raderat från den här enheten. Slå på det för att bygga det igen.',
@@ -442,6 +452,12 @@ const sv: Catalog = {
   'mcp.tools': 'Verktyg: {count}',
   'mcp.readOnly': 'skrivskyddat',
   'mcp.toolsNote': 'Ett verktyg som inte är märkt som skrivskyddat frågar dig innan det körs.',
+  'mcp.skills': 'Färdigheter från den här servern',
+  'mcp.skillsFor': 'Färdigheter från servern {name}',
+  'mcp.skillsNote':
+    'Experimentellt. Serverns färdigheter erbjuds assistenten, och du får frågan i chatten innan texten i en av dem når den. När du slår på det ansluts servern igen, med det nyare protokollet (2026-07-28) om servern har det.',
+  'mcp.questionsNote':
+    'Under ett verktygsanrop kan en server be dig fylla i ett formulär. Ditt svar går bara till den servern: aldrig till assistenten, och det sparas inte.',
   'mcp.err.url':
     'Ange en webbadress som https://example.com/mcp, utan användarnamn eller lösenord i den.',
   'mcp.err.insecure': 'Bara https://-adresser kan användas (http:// fungerar bara för localhost).',
@@ -501,6 +517,53 @@ const sv: Catalog = {
   'awr.steer': 'Skicka till assistenten',
   'awr.stop': 'Stoppa',
   'awr.dismiss': 'Stäng',
+  'awr.elicitTitle': 'En fråga från en MCP-server',
+  'awr.elicitLead': 'MCP-servern ”{server}” ber om ditt svar',
+  'awr.elicitDuring': 'under',
+  'awr.elicitFrom': 'Från servern ”{server}”',
+  'awr.elicitRequired': 'obligatoriskt',
+  'awr.elicitChoose': 'Välj…',
+  'awr.elicitSubmit': 'Skicka',
+  'awr.elicitDecline': 'Avböj',
+  'awr.elicitErr.required': '{field} är obligatoriskt.',
+  'awr.elicitErr.tooShort': '{field} måste ha minst {limit} tecken.',
+  'awr.elicitErr.tooLong': '{field} får ha högst {limit} tecken.',
+  'awr.elicitErr.email': '{field} måste vara en e-postadress.',
+  'awr.elicitErr.uri':
+    '{field} måste vara en fullständig adress, till exempel https://example.com.',
+  'awr.elicitErr.date': '{field} måste vara ett datum.',
+  'awr.elicitErr.dateTime': '{field} måste vara ett datum och en tid.',
+  'awr.elicitErr.notNumber': '{field} måste vara ett tal.',
+  'awr.elicitErr.notInteger': '{field} måste vara ett heltal.',
+  'awr.elicitErr.belowMinimum': '{field} måste vara {limit} eller mer.',
+  'awr.elicitErr.aboveMaximum': '{field} måste vara {limit} eller mindre.',
+  'awr.elicitErr.notAnOption': '{field} måste vara ett av alternativen.',
+  'awr.elicitErr.tooFew': '{field}: välj minst {limit}.',
+  'awr.elicitErr.tooMany': '{field}: välj högst {limit}.',
+  'awr.elicitFix': 'Fält att rätta: {count}',
+  'awr.elicitExpiresIn': 'Avbryts automatiskt om {time}',
+  'awr.elicitExpires': 'Avbryts automatiskt om ingen svarar',
+  'awr.elicitAutomatic':
+    'En fråga från MCP-servern ”{server}” besvarades automatiskt och anropet av dess verktyg slutfördes inte: {reason}.',
+  'awr.elicitReason.timeout': 'ingen svarade i tid',
+  'awr.elicitReason.stopped': 'körningen stoppades',
+  'awr.elicitReason.caps': 'för många frågor hade redan ställts',
+  'awr.elicitReason.cannotShow': 'frågan kan inte visas här',
+  'awr.elicitReason.subagent': 'en hjälpare får inte fråga dig',
+  'awr.elicitReason.invalidAnswer': 'svaret passade inte formuläret och skickades inte',
+  'awr.skillLead': 'Servern ”{server}” erbjuder färdigheten ”{skill}”',
+  'awr.skillSize': 'SKILL.md {size}',
+  'awr.skillSizeFiles': 'SKILL.md {size} · fler filer: {count}',
+  'awr.skillByUri': 'Inte i serverns lista: assistenten bad om den via dess adress.',
+  'awr.skillNested':
+    'Den ligger inuti färdigheten ”{enclosing}”: att tillåta den tillät inte den här.',
+  'awr.skillPreview': 'Visa vad assistenten skulle läsa',
+  'awr.skillFiles': 'Dess filer läses som text och körs aldrig: {paths}',
+  'awr.skillFilesMore': 'Dess filer läses som text och körs aldrig: {paths} och {count} till',
+  'awr.skillNote':
+    'Instruktioner skrivna av servern ”{server}”, inte av dig. De når assistenten bara om du tillåter det, och du får frågan igen om servern ändrar dem. De kan inte ändra assistentens regler eller godkännanden.',
+  'awr.skillAlways': 'Alltid för den här servern',
+  'awr.skillDeclined': 'personen avböjde färdigheten',
   'awr.model': 'Modell',
   'awr.toolConsent': 'Tillstånd för verktyg',
   'awr.mode.autopilot': 'Auto',

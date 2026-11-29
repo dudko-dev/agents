@@ -128,8 +128,15 @@ const pl: Catalog = {
   'files.zipTooLarge':
     'Pliki zajmują razem ponad {mb} MB: to za dużo na jedno archiwum w tej przeglądarce. Pobierz je pojedynczo.',
   'files.zipFailed': 'Nie udało się utworzyć archiwum.',
-  'pdf.scanned':
-    'Ten PDF to skan: zawiera obrazy stron bez tekstu, więc nie ma czego czytać. Rozpoznawanie tekstu nie jest tu dostępne.',
+  'pdf.scanSeen': 'Skan · strony widoczne dla asystenta: {shown} z {total}',
+  'pdf.scanNoImages': 'Skan · ten model czatu nie czyta obrazów, więc asystent go nie widzi',
+  'pdf.mixedSeen': 'Zeskanowane strony widoczne dla asystenta jako obrazy: {shown} z {pages}',
+  'pdf.mixedNoImages': 'Zeskanowane strony, których ten model czatu nie odczyta: {pages}',
+  'pdf.scanReading': 'Czytanie skanu {name}: strona {page} z {total}',
+  'pdf.scanStop': 'Zatrzymaj',
+  'pdf.scanUnreadable':
+    'Ten PDF jest skanem i żadnej jego strony nie udało się odczytać jako obrazu.',
+  'pdf.scanStopped': 'Zatrzymano: nic z {name} nie zostało dołączone.',
   'pdf.failed':
     'Nie udało się odczytać tego PDF-a. Może być uszkodzony, chroniony hasłem albo za duży.',
   'att.noImages':
@@ -373,6 +380,8 @@ const pl: Catalog = {
   'ks.title': 'Wyszukiwanie w twoich plikach i czatach',
   'ks.lead':
     'Asystent znajdzie to, czego szukasz, w plikach tekstowych twojego obszaru roboczego (notatki, Markdown, CSV, JSON, HTML), w tekście załączonych PDF-ów i w twoich dawnych czatach, nawet gdy nie powiesz, gdzie to jest. Indeks, który przeszukuje, jest tylko na tym urządzeniu i nic nie kosztuje: do modelu, który odpowiada, trafia tylko to, co wyszukiwanie znalazło, jak reszta rozmowy. Pliki większe niż {max} MB są pomijane.',
+  'ks.scans':
+    'Zeskanowany PDF nie ma tekstu, więc nie ma go w tym wyszukiwaniu: asystent czyta jego strony jako obrazy w czacie, do którego go dołączono.',
   'ks.on': 'Przeszukuj moje pliki i czaty',
   'ks.off':
     'Wyłączone: asystent nie może przeszukiwać twoich plików i czatów, a indeks jest usunięty z tego urządzenia. Włącz, aby zbudować go od nowa.',
@@ -446,6 +455,12 @@ const pl: Catalog = {
   'mcp.readOnly': 'tylko odczyt',
   'mcp.toolsNote':
     'Narzędzie, które nie jest oznaczone jako tylko do odczytu, pyta Cię przed uruchomieniem.',
+  'mcp.skills': 'Umiejętności z tego serwera',
+  'mcp.skillsFor': 'Umiejętności serwera {name}',
+  'mcp.skillsNote':
+    'Eksperymentalne. Umiejętności serwera są oferowane asystentowi, a zanim tekst którejś do niego trafi, zapytamy Cię na czacie. Włączenie łączy ponownie, nowszym protokołem (2026-07-28), jeśli serwer go ma.',
+  'mcp.questionsNote':
+    'Podczas wywołania narzędzia serwer może poprosić Cię o wypełnienie formularza. Odpowiedź trafia tylko do tego serwera: nigdy do asystenta, i nie jest przechowywana.',
   'mcp.err.url':
     'Wpisz adres internetowy, np. https://example.com/mcp, bez nazwy użytkownika i hasła.',
   'mcp.err.insecure':
@@ -517,6 +532,52 @@ const pl: Catalog = {
   'awr.steer': 'Wyślij do asystenta',
   'awr.stop': 'Zatrzymaj',
   'awr.dismiss': 'Zamknij',
+  'awr.elicitTitle': 'Pytanie od serwera MCP',
+  'awr.elicitLead': 'Serwer MCP „{server}” prosi o Twoją odpowiedź',
+  'awr.elicitDuring': 'podczas',
+  'awr.elicitFrom': 'Od serwera „{server}”',
+  'awr.elicitRequired': 'wymagane',
+  'awr.elicitChoose': 'Wybierz…',
+  'awr.elicitSubmit': 'Wyślij',
+  'awr.elicitDecline': 'Odmów',
+  'awr.elicitErr.required': 'Pole „{field}” jest wymagane.',
+  'awr.elicitErr.tooShort': '„{field}” musi mieć co najmniej {limit} znaków.',
+  'awr.elicitErr.tooLong': '„{field}” może mieć najwyżej {limit} znaków.',
+  'awr.elicitErr.email': '„{field}” musi być adresem e-mail.',
+  'awr.elicitErr.uri': '„{field}” musi być pełnym adresem, np. https://example.com.',
+  'awr.elicitErr.date': '„{field}” musi być datą.',
+  'awr.elicitErr.dateTime': '„{field}” musi być datą i godziną.',
+  'awr.elicitErr.notNumber': '„{field}” musi być liczbą.',
+  'awr.elicitErr.notInteger': '„{field}” musi być liczbą całkowitą.',
+  'awr.elicitErr.belowMinimum': '„{field}” musi wynosić {limit} lub więcej.',
+  'awr.elicitErr.aboveMaximum': '„{field}” musi wynosić {limit} lub mniej.',
+  'awr.elicitErr.notAnOption': '„{field}” musi być jedną z opcji.',
+  'awr.elicitErr.tooFew': '{field}: wybierz co najmniej {limit}.',
+  'awr.elicitErr.tooMany': '{field}: wybierz najwyżej {limit}.',
+  'awr.elicitFix': 'Pola do poprawy: {count}',
+  'awr.elicitExpiresIn': 'Anulowane automatycznie za {time}',
+  'awr.elicitExpires': 'Anulowane automatycznie, jeśli pozostanie bez odpowiedzi',
+  'awr.elicitAutomatic':
+    'Pytanie od serwera MCP „{server}” dostało automatyczną odpowiedź, a wywołanie jego narzędzia się nie zakończyło: {reason}.',
+  'awr.elicitReason.timeout': 'nikt nie odpowiedział na czas',
+  'awr.elicitReason.stopped': 'uruchomienie zostało zatrzymane',
+  'awr.elicitReason.caps': 'zadano już zbyt wiele pytań',
+  'awr.elicitReason.cannotShow': 'pytania nie da się tu pokazać',
+  'awr.elicitReason.subagent': 'pomocnik nie może Cię pytać',
+  'awr.elicitReason.invalidAnswer': 'odpowiedź nie pasowała do formularza i nie została wysłana',
+  'awr.skillLead': 'Serwer „{server}” oferuje umiejętność „{skill}”',
+  'awr.skillSize': 'SKILL.md {size}',
+  'awr.skillSizeFiles': 'SKILL.md {size} · więcej plików: {count}',
+  'awr.skillByUri': 'Nie ma jej na liście serwera: asystent poprosił o nią po adresie.',
+  'awr.skillNested': 'Leży wewnątrz umiejętności „{enclosing}”: zgoda na tamtą nie objęła tej.',
+  'awr.skillPreview': 'Pokaż, co przeczytałby asystent',
+  'awr.skillFiles': 'Jej pliki są czytane jako tekst i nigdy nie są uruchamiane: {paths}',
+  'awr.skillFilesMore':
+    'Jej pliki są czytane jako tekst i nigdy nie są uruchamiane: {paths} i jeszcze {count}',
+  'awr.skillNote':
+    'Instrukcje napisał serwer „{server}”, nie Ty. Trafią do asystenta tylko za Twoją zgodą, a zapytamy ponownie, jeśli serwer je zmieni. Nie mogą zmienić zasad ani zgód asystenta.',
+  'awr.skillAlways': 'Zawsze dla tego serwera',
+  'awr.skillDeclined': 'osoba odrzuciła umiejętność',
   'awr.model': 'Model',
   'awr.toolConsent': 'Zgoda na narzędzia',
   'awr.mode.autopilot': 'Auto',

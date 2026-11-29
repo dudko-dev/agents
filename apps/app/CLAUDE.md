@@ -236,7 +236,8 @@ its own.
   original - and a long document's whole text - when the message is SENT: the composer's own
   save of the attachment under `/attachments/` is the signal, through `Workspace.onWritten`. A
   PDF removed from the composer, or left in a draft, leaves nothing on the device; an image or
-  file the chat model cannot read is refused in words), `zip` (a ZIP writer of our own: CRC-32,
+  file the chat model cannot read is refused in words; a scanned PDF: "Scanned PDFs" below),
+  `scan-reading` (`ScanReadings`: the reading in progress for `ChatScreen`'s line and its Stop), `zip` (a ZIP writer of our own: CRC-32,
   deflate by the browser's `CompressionStream` or stored, UTF-8 names; `zipEntryName` refuses
   `..`, absolute paths, backslashes, a name twice; caps in `ZIP_LIMITS`) and `export`
   (`zipWorkspace`: "Download all (.zip)" - refused before a byte is read when the files are
@@ -490,12 +491,31 @@ its own.
   read again on another tab's change and before every change of this tab's - a server that left
   it is closed here, its secrets left alone; an `oauth` notice connects a server that waits for
   a sign-in), `use-mcp` (loads the manager's chunk only when there is a server - one added in
-  another tab counts, `useHasServers` - or the MCP settings are open). MCP skills,
-  elicitation and MCP Apps are OFF (nothing declared to a server): each needs its strings in
-  every locale, Apps a sandbox origin. Guards: `tests/mcp.test.ts` (incl. the source scans: who
+  another tab counts, `useHasServers` - or the MCP settings are open). Elicitation (a server's
+  question to the person during a tool call) is ON for every server, FORMS ONLY
+  (`MCP_ELICITATION` in `manager.ts`: no `url`, no `subagents` - the app opens no page a server
+  names, a helper cannot ask): the manager owns ONE queue (the React package's
+  `createElicitationQueue`, from its `./mcp` entry - aliased in `vite.config.ts`), every
+  connection hands the core its `handler`, the snapshot carries `elicitations` (the server's
+  text only) and `answerElicitation` passes an answer straight to the queue - never kept,
+  published, logged or saved; `close` cancels that server's waiting questions. `ChatRoute` →
+  `ChatScreen` → `AgentChat` `elicitations` / `onElicitationAnswer` (the package's form). MCP
+  skills (experimental) are a per-server switch, `record.skills`, OFF by default (absent or
+  anything but `true` = off; a backup without it reads as off, `McpSchema`): on, the server is
+  connected with `skills: true` and `protocol: 'auto'` (the extension needs 2026-07-28; off, no
+  `protocol` is passed - the wire as before); its skills ride on its tools into the agent, and
+  each one's text is asked for on the package's skill card (`toolApproval.onRequest`, the core's
+  `'once-per-skill'`). No `mcpSkills` / `consent` / `dynamic` setting may let one in unasked, and
+  no consent rule names a skill (`tests/consent.test.ts`). MCP Apps are OFF (nothing declared to
+  a server): they need a sandbox origin. Labels: `awr.elicit*`, `awr.skill*` (URL mode's, the
+  `'ask'` note and the dynamic-skill sentences are not mounted: the app sets none of them).
+  Guards: `tests/mcp.test.ts` (incl. the source scans: who
   may call `fetch`, who imports the connector, where a header's value goes) + mutation checks;
   `e2e/mcp.spec.ts` runs against real servers on loopback (`@dudko.dev/test-servers`, loaded by
-  name in `e2e/servers.ts` so the app's typecheck does not walk into its sources).
+  name in `e2e/servers.ts` so the app's typecheck does not walk into its sources);
+  `e2e/mcp-extras.spec.ts` the question (answered in the form, never in what the model was sent,
+  the page, React or at rest) and the skills (off, then on: listed not read, the card, allowed
+  and denied) - `MCP_RENDERS=<dir>` writes their renders.
 - `src/pwa/` — `manifest`, `sw-core` (pure: pages are never stored at run time - an OAuth
   callback's query must not reach Cache Storage - offline they get the shell; `/assets/` kept only
   as script / style / wasm / font / image; answers only from the app's own `agent-app-shell-*`
@@ -766,6 +786,36 @@ pnpm nx typecheck app && pnpm nx format:check app
   What no test here sees: iOS (Safari's `MediaRecorder` gives `audio/mp4` - `audioTypeOf` names
   it, both providers took such a file -, the permission prompt of an installed copy, the
   speech voices of iOS). A change there is checked on a device.
+- **Scanned PDFs: their pages as pictures** (there is no OCR). `tools/docs/scan.ts` (pure:
+  `SCAN_LIMITS` - 20 pages a PDF, the composer's own `maxImages`, ~30k input tokens; a page at
+  1568 px / 1.15 MP, the composer's picture bounds, so it sends the page as made; a page's picture
+  decoded only up to 40 MP; 800 KB a page, one retry at a lower quality; 30 s a page -, `scanPlan`
+  (a scan: every page; a text PDF that is not `TextBased`: the parser's `pagesNeedingOcr`; the
+  first 20, the rest `unsent`), `fitSize`, `pagePicture` (the LARGEST picture the page draws - a
+  scanner writes one a page; no vectors), `scanNote` / `scanNoImagesNote` (the model's note:
+  which pages are which pictures, which did not go and why, and to tell the person),
+  `readScanPages` (the worker job: page by page, `onPage`, a signal and a per-page timeout that
+  keep the pages done, every answer checked against the pages asked, the worker terminated in
+  every case)), `scan.page.ts` (`scanPage`: `@dudko.dev/pdf-to-md-core/images`' `extractImages`
+  for ONE page - the converter already in the app, licensed and bundled as before; no new
+  dependency: pdf.js would be ~1 MB more for a renderer a scan does not need, since a scan's page
+  IS its picture - then an encoder), `scan.worker.ts` (same-origin module worker,
+  `createImageBitmap` + `OffscreenCanvas` → JPEG, one page's pixels at a time; it shares the PDF
+  worker's WebAssembly file; lazy like it, `LAZY_WORKER_ENTRY`). `files/attach.ts` decides: the
+  GATE `readsImages` (`ChatScreen`: `runFacts(picks).images !== false`, read at each file - unknown
+  tries, as the composer does for a picture) - false: no worker, the note to the model
+  (`name.scan.md`) and `pdf.scanNoImages` on the chip; true: the pages as `ConvertedFile.images`
+  (the React package attaches them as pictures of "+": its bounds, downscale, `/attachments/` on
+  send) with the note and `pdf.scanSeen` ("Scan · pages the assistant sees: 3 of 20"). Stop
+  (`ScanReadingLine`, `pdf.scanReading` / `pdf.scanStop`): the pages read so far go; none -
+  `pdf.scanStopped`. A text PDF with scanned pages: its text with the note in front, those pages
+  as pictures (`pdf.mixedSeen` / `pdf.mixedNoImages`; a listed page that draws no picture is not
+  counted - the parser lists thin text pages too). No page readable: `pdf.scanUnreadable`. The
+  index leaves `name.scan.md` out beside `name.pdf` (`knowledge/sources.ts`); `ks.scans` and
+  `search_files`' description say a scan is not searched. The chip's note wraps (`app.css`).
+  Guards: `tests/scan.test.ts` (each with a mutation check), `e2e/scan.spec.ts` (a page of text
+  drawn on a canvas made into a PDF; the request's pictures and their size, the 20-page cap, a
+  DeepSeek model that reads none - no scan worker, the note; `SCAN_RENDERS=<dir>` writes renders).
 - A new tool that takes a path from the model: `workspacePath` (and `outputPath` for what it
   writes) from `src/files/names.ts`, never the string as given.
 - The site serves `/app/assets/*` immutable and `/app/sw.js` + the manifest `no-cache`

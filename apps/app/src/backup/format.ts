@@ -416,6 +416,8 @@ export const McpSchema = z.array(
     auth: z.enum(['none', 'headers', 'oauth']),
     headerNames: z.array(z.string()),
     enabled: z.boolean(),
+    // Added after the first backups: one made before it has none (= off, as the list reads it).
+    skills: z.boolean().default(false),
   }),
 )
 

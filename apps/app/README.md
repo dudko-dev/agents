@@ -35,7 +35,8 @@ An everyday assistant that runs entirely in the browser, built on
 - **Files and documents, on the device**: a workspace of files in the browser (attach with "+",
   paste or drop; the Files panel; download one or all as a .zip; delete) that the assistant reads and writes
   (`fs_list` / `fs_read` / `fs_write` / `fs_delete`). An attached PDF becomes Markdown in a Web
-  Worker ([`@dudko.dev/pdf-to-md-core`](https://pdf2md.dudko.dev), no OCR: a scan is said so);
+  Worker ([`@dudko.dev/pdf-to-md-core`](https://pdf2md.dudko.dev), no OCR: a scan's pages go to a
+  chat model that reads images as pictures - at most 20 a message - and to one that does not, a note says so);
   a picture becomes an SVG (`vectorize_image`,
   [`@dudko.dev/vectorize-core`](https://vectorize.dudko.dev)); a CSV or JSON file becomes a table
   (`sql_load_file`), and `run_js` reads the files (`fs.readFile`). Nothing is uploaded anywhere.
@@ -132,6 +133,7 @@ nothing is switched or retried by itself.
 | An attached PDF | converted when attached, saved when the message is SENT: the PDF as it came, plus `name.md`; one removed before sending leaves nothing. A document over 40 000 characters is sent as its beginning (`name.excerpt.md`) with the path of the whole text |
 | Download all (.zip) | made in the browser: every file under its path; up to 512 MB of files together, otherwise said in words |
 | An HTML file | drawn in a sandboxed frame: static (its scripts never run), no network, no access to the app; "Source" shows its text |
+| A scanned PDF (no text) | its pages as pictures, when the chat model reads images: the first 20 pages (the rest are named to the model and to you), each the page's own picture out of the PDF made smaller in a worker (1568 px / 1.15 MP, JPEG, at most 800 KB; a page over 40 MP is not decoded), saved when sent as `name-page-N.jpg` next to the PDF and the note `name.scan.md`; the attachment says how many pages the assistant sees. "Reading the scan…: page 3 of 20" above the composer has Stop (the pages read so far go). With a model that reads no images nothing is read, and the attachment and the model are told. A text PDF with scanned pages: its text, and those pages as pictures. Not in the search over your files (no text) |
 | PDF → Markdown, raster → SVG | one Web Worker per job, stopped after 60 s; a trace works on at most 2 megapixels |
 | `sql_load_file` | 8 million characters, 200 000 rows, 200 columns of one file; the task's database stays capped at 64 MB |
 | Images made | 4 per answer; a refusal (no quota on the key) is said in words - never retried, no other model tried |
@@ -277,10 +279,27 @@ and CORS headers that allow `https://agent.dudko.dev` and the request headers MC
 that gives the browser no answer is said so ("No answer from the server. It is unreachable, or
 it does not allow requests from …"), never "Failed to fetch". Redirects are not followed.
 
-Not in this version: a server's skills (the MCP Skills extension), questions a server asks in
-the middle of a call (elicitation) - both wait for their strings in the 33 languages - and MCP
-Apps (a server's own interface), which need a sandbox origin of their own: all three are off,
-and nothing of them is declared to a server.
+**A server's question to you (elicitation).** During a tool call a server may ask you to fill in
+a form; it appears in the chat beside the consent cards, naming the server and the tool. You
+submit, decline or cancel; a field that breaks the server's rules is said before anything is
+sent. Your answer goes to that server only - never to the assistant, into the chat, the saved
+conversation, the device's storage or a log - and the form's values are gone once it is sent.
+Always on (a tool call that asks would otherwise just fail), forms only: a server cannot make the
+app open a page of its choosing (URL mode is not offered), and a helper the assistant starts
+cannot ask you. A question waits up to five minutes; a server switched off or removed cancels it.
+
+**A server's skills (experimental).** A server may offer skills (the MCP Skills extension,
+2026-07-28): its "Skills from this server" switch, OFF until you turn it on for that server.
+Then the app connects again, offering the newer protocol revision the extension needs (a server
+without it still works as before), and the server's skills are offered to the assistant as
+`<server>/<skill>`. Nothing of a skill's text is read before the assistant picks one; then the
+chat shows a card - which server, which skill, its size, the very text the assistant would read
+(collapsed) - and the text reaches the model only after "Allow once" or "Always for this server"
+(asked again if the server changes it). A skill is third-party text: knowledge, never a rule; it
+cannot change consent, and its files are read as text, never run.
+
+Not in this version: MCP Apps (a server's own interface), which need a sandbox origin of their
+own: off, and nothing of them is declared to a server.
 
 ## Voice
 

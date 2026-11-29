@@ -128,8 +128,14 @@ const sk: Catalog = {
   'files.zipTooLarge':
     'Súbory majú spolu viac ako {mb} MB: to je na jeden archív v tomto prehliadači priveľa. Stiahnite ich jednotlivo.',
   'files.zipFailed': 'Archív sa nepodarilo vytvoriť.',
-  'pdf.scanned':
-    'Toto PDF je sken: obsahuje obrázky strán bez textu, takže nie je čo čítať. Rozpoznávanie textu tu nie je k dispozícii.',
+  'pdf.scanSeen': 'Sken · strany, ktoré asistent vidí: {shown} z {total}',
+  'pdf.scanNoImages': 'Sken · tento model chatu nečíta obrázky, takže ho asistent nevidí',
+  'pdf.mixedSeen': 'Naskenované strany, ktoré asistent vidí ako obrázky: {shown} z {pages}',
+  'pdf.mixedNoImages': 'Naskenované strany, ktoré tento model chatu neprečíta: {pages}',
+  'pdf.scanReading': 'Číta sa sken {name}: strana {page} z {total}',
+  'pdf.scanStop': 'Zastaviť',
+  'pdf.scanUnreadable': 'Toto PDF je sken a žiadnu jeho stranu sa nepodarilo prečítať ako obrázok.',
+  'pdf.scanStopped': 'Zastavené: z {name} sa nič nepriložilo.',
   'pdf.failed':
     'Toto PDF sa nepodarilo prečítať. Môže byť poškodené, chránené heslom alebo príliš veľké.',
   'att.noImages':
@@ -371,6 +377,8 @@ const sk: Catalog = {
   'ks.title': 'Vyhľadávanie vo vašich súboroch a chatoch',
   'ks.lead':
     'Asistent nájde, čo hľadáte, v textových súboroch vášho pracovného priestoru (poznámky, Markdown, CSV, JSON, HTML), v texte priložených PDF a vo vašich starších chatoch, aj keď nepoviete, kde to je. Index, v ktorom hľadá, je len v tomto zariadení a nič nestojí: modelu, ktorý odpovedá, ide len to, čo hľadanie nájde, ako zvyšok konverzácie. Súbory nad {max} MB sa vynechávajú.',
+  'ks.scans':
+    'Naskenované PDF nemá text, takže v tomto hľadaní nie je: asistent číta jeho strany ako obrázky v chate, ku ktorému ste ho priložili.',
   'ks.on': 'Hľadať v mojich súboroch a chatoch',
   'ks.off':
     'Vypnuté: asistent nemôže hľadať vo vašich súboroch a chatoch a index je z tohto zariadenia vymazaný. Zapnite, aby sa znova zostavil.',
@@ -445,6 +453,12 @@ const sk: Catalog = {
   'mcp.readOnly': 'len na čítanie',
   'mcp.toolsNote':
     'Nástroj, ktorý nie je označený ako len na čítanie, sa vás pred spustením opýta.',
+  'mcp.skills': 'Zručnosti z tohto servera',
+  'mcp.skillsFor': 'Zručnosti servera {name}',
+  'mcp.skillsNote':
+    'Experimentálne. Zručnosti servera sa ponúkajú asistentovi a skôr než sa k nemu text niektorej dostane, opýtame sa vás v chate. Zapnutie sa pripojí znova, novším protokolom (2026-07-28), ak ho server má.',
+  'mcp.questionsNote':
+    'Počas volania nástroja vás server môže požiadať o vyplnenie formulára. Odpoveď ide len tomu serveru: nikdy asistentovi a neuchováva sa.',
   'mcp.err.url':
     'Zadajte webovú adresu ako https://example.com/mcp, bez používateľského mena a hesla.',
   'mcp.err.insecure': 'Možno použiť len adresy https:// (http:// funguje iba pre localhost).',
@@ -514,6 +528,52 @@ const sk: Catalog = {
   'awr.steer': 'Poslať asistentovi',
   'awr.stop': 'Zastaviť',
   'awr.dismiss': 'Zavrieť',
+  'awr.elicitTitle': 'Otázka od MCP servera',
+  'awr.elicitLead': 'MCP server „{server}“ žiada o vašu odpoveď',
+  'awr.elicitDuring': 'počas',
+  'awr.elicitFrom': 'Od servera „{server}“',
+  'awr.elicitRequired': 'povinné',
+  'awr.elicitChoose': 'Vyberte…',
+  'awr.elicitSubmit': 'Odoslať',
+  'awr.elicitDecline': 'Odmietnuť',
+  'awr.elicitErr.required': 'Pole „{field}“ je povinné.',
+  'awr.elicitErr.tooShort': '„{field}“ musí mať aspoň {limit} znakov.',
+  'awr.elicitErr.tooLong': '„{field}“ môže mať najviac {limit} znakov.',
+  'awr.elicitErr.email': '„{field}“ musí byť e-mailová adresa.',
+  'awr.elicitErr.uri': '„{field}“ musí byť úplná adresa, napr. https://example.com.',
+  'awr.elicitErr.date': '„{field}“ musí byť dátum.',
+  'awr.elicitErr.dateTime': '„{field}“ musí byť dátum a čas.',
+  'awr.elicitErr.notNumber': '„{field}“ musí byť číslo.',
+  'awr.elicitErr.notInteger': '„{field}“ musí byť celé číslo.',
+  'awr.elicitErr.belowMinimum': '„{field}“ musí byť {limit} alebo viac.',
+  'awr.elicitErr.aboveMaximum': '„{field}“ musí byť {limit} alebo menej.',
+  'awr.elicitErr.notAnOption': '„{field}“ musí byť jedna z možností.',
+  'awr.elicitErr.tooFew': '{field}: vyberte aspoň {limit}.',
+  'awr.elicitErr.tooMany': '{field}: vyberte najviac {limit}.',
+  'awr.elicitFix': 'Polia na opravu: {count}',
+  'awr.elicitExpiresIn': 'Automaticky sa zruší o {time}',
+  'awr.elicitExpires': 'Automaticky sa zruší, ak zostane bez odpovede',
+  'awr.elicitAutomatic':
+    'Otázka od MCP servera „{server}“ dostala automatickú odpoveď a volanie jeho nástroja sa nedokončilo: {reason}.',
+  'awr.elicitReason.timeout': 'nikto neodpovedal včas',
+  'awr.elicitReason.stopped': 'beh bol zastavený',
+  'awr.elicitReason.caps': 'už bolo položených priveľa otázok',
+  'awr.elicitReason.cannotShow': 'otázku tu nemožno zobraziť',
+  'awr.elicitReason.subagent': 'pomocník sa vás nesmie pýtať',
+  'awr.elicitReason.invalidAnswer': 'odpoveď nezodpovedala formuláru a nebola odoslaná',
+  'awr.skillLead': 'Server „{server}“ ponúka zručnosť „{skill}“',
+  'awr.skillSize': 'SKILL.md {size}',
+  'awr.skillSizeFiles': 'SKILL.md {size} · ďalšie súbory: {count}',
+  'awr.skillByUri': 'Nie je v zozname servera: asistent si ju vypýtal podľa adresy.',
+  'awr.skillNested': 'Je vnútri zručnosti „{enclosing}“: povolenie tej zručnosti nepovolilo túto.',
+  'awr.skillPreview': 'Ukázať, čo by asistent čítal',
+  'awr.skillFiles': 'Jej súbory sa čítajú ako text a nikdy sa nespúšťajú: {paths}',
+  'awr.skillFilesMore':
+    'Jej súbory sa čítajú ako text a nikdy sa nespúšťajú: {paths} a ďalších {count}',
+  'awr.skillNote':
+    'Pokyny napísal server „{server}“, nie vy. K asistentovi sa dostanú, len ak to povolíte, a opýtame sa znova, ak ich server zmení. Nemôžu zmeniť pravidlá ani povolenia asistenta.',
+  'awr.skillAlways': 'Vždy pre tento server',
+  'awr.skillDeclined': 'človek zručnosť odmietol',
   'awr.model': 'Model',
   'awr.toolConsent': 'Súhlas s nástrojmi',
   'awr.mode.autopilot': 'Auto',

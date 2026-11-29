@@ -160,7 +160,7 @@ page that can move is moved, header and composer with it. For a transcript of yo
 | `thinking` | `{ value, options?, onChange }` — shown next to the model; default levels `off` (the provider's default), `none` (thinking off), `low`, `medium`, `high` |
 | `commands` / `builtinCommands` / `skillCommands` | slash commands |
 | `attachments` | `false`, or `{ accept, maxBytes, imageMaxDimension, imageMaxPixels, maxSourceBytes, imageMaxSourcePixels, maxImages, maxTotalBytes }`. `maxBytes` (default 20 MB) is the size of what is SENT: an image the composer downscales is judged after downscaling, a file `convertFile` turns into text by the text; the original of either by `maxSourceBytes` (default 50 MB, never below `maxBytes`), and an image's by `imageMaxSourcePixels` (default 200 000 000, read from the file's header before anything is decoded). ONE message holds at most `maxImages` pictures (default 20) and `maxTotalBytes` (default 20 MB) of attachments together, counted as they go - see [below](#attachments-images-pdfs-files-urls) |
-| `convertFile` / `convert` | file → text (e.g. PDF → Markdown), `'when-needed'` or `'always'` |
+| `convertFile` / `convert` | file → text (e.g. PDF → Markdown), `'when-needed'` or `'always'`; the `ConvertedFile` may carry a `note` for the chip and `images` (`{ name, blob }[]`, e.g. a scan's pages) that go as pictures - [below](#attachments-images-pdfs-files-urls) |
 | `files` | save attachments into a `VirtualFileSystem` under `/attachments/` |
 | `dropZone` | `'self'` (default), `'window'`, or a ref (`<AgentChat>` passes its panel). Files dropped there are attached, and so are files pasted there with Ctrl+V - in the message field, on anything inside the zone, or with nothing focused when the zone is the window or the last click was inside it. A paste into another field, and pasted text, are left alone |
 | `speech` | `false`, or `{ lang, createRecognizer }` - the mic: the browser's Web Speech API, or your recognizer ([voice](#voice-dictation-voice-messages-read-aloud)) |
@@ -1239,7 +1239,15 @@ data) wants a `maxTotalBytes` of about 14 MB. `messageOverLimit(inMessage, next,
 rule.
 
 What a host keeps of a converted file's original is the host's business: the composer hands it
-to `convertFile` and attaches the text. A refusal is a sentence: `tooLarge` (with the bound that
+to `convertFile` and attaches the text. A `ConvertedFile` may also say the chip's `note` (instead
+of `convertedFrom`) and carry `images` - pictures that go with the text, such as the pages of a
+scanned PDF, each `{ name, blob }` (the blob's `type` an `image/*`): every one is attached as if it
+were an image of "+" - its pixels by `imageMaxSourcePixels`, downscaled to `imageMaxDimension` /
+`imageMaxPixels`, counted against `maxImages` and `maxTotalBytes` (one past them is left out and
+said), saved under `/attachments/` with the message. When the model cannot take pictures
+(`capabilities.images === false`), none is attached and the refusal is said; the text goes alone -
+so a host should say in the text what the pictures are, and decide before converting whether to
+make them at all. A refusal is a sentence: `tooLarge` (with the bound that
 was broken, in MB) or `tooManyPixels`. The defaults are `ATTACHMENT_BOUNDS`, and the decision is
 `attachmentOverLimit(file, stage, transform, bounds)` with `attachmentTransformOf({ kind,
 mediaType, imageMaxDimension, converts })`, and `messageOverLimit` - pure helpers, exported for

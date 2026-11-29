@@ -121,8 +121,15 @@ const sq: Catalog = {
   'files.zipTooLarge':
     'Skedarët janë së bashku më shumë se {mb} MB: është tepër për një arkiv të vetëm në këtë shfletues. Shkarkojini një nga një.',
   'files.zipFailed': 'Arkivi nuk mund të krijohej.',
-  'pdf.scanned':
-    'Ky PDF është skanim: përmban pamje faqesh pa tekst, prandaj nuk ka çfarë të lexohet. Njohja e tekstit nuk ofrohet këtu.',
+  'pdf.scanSeen': 'Skanim · faqe që sheh asistenti: {shown} nga {total}',
+  'pdf.scanNoImages': 'Skanim · ky model bisede nuk lexon figura, ndaj asistenti nuk e sheh',
+  'pdf.mixedSeen': 'Faqe të skanuara që asistenti i sheh si figura: {shown} nga {pages}',
+  'pdf.mixedNoImages': 'Faqe të skanuara që ky model bisede nuk mund t’i lexojë: {pages}',
+  'pdf.scanReading': 'Po lexohet skanimi {name}: faqja {page} nga {total}',
+  'pdf.scanStop': 'Ndalo',
+  'pdf.scanUnreadable':
+    'Ky PDF është skanim dhe asnjë nga faqet e tij nuk mund të lexohej si figurë.',
+  'pdf.scanStopped': 'U ndal: asgjë nga {name} nuk u bashkëngjit.',
   'pdf.failed':
     'Ky PDF nuk mund të lexohej. Mund të jetë i dëmtuar, i mbrojtur me fjalëkalim ose tepër i madh.',
   'att.noImages':
@@ -367,6 +374,8 @@ const sq: Catalog = {
   'ks.title': 'Kërkim në skedarët dhe bisedat tuaja',
   'ks.lead':
     'Asistenti mund të gjejë gjëra në skedarët tekst të hapësirës suaj të punës (shënime, Markdown, CSV, JSON, HTML), në tekstin e PDF-ve të bashkëngjitura dhe në bisedat tuaja të mëparshme, pa i thënë ku janë. Indeksi ku kërkon ndodhet vetëm në këtë pajisje dhe nuk kushton asgjë: te modeli që përgjigjet shkon vetëm ajo që gjen kërkimi, si pjesa tjetër e bisedës. Skedarët mbi {max} MB lihen jashtë.',
+  'ks.scans':
+    'Një PDF i skanuar nuk ka tekst, ndaj nuk është në këtë kërkim: asistenti i lexon faqet e tij si figura në bisedën ku e bashkëngjitët.',
   'ks.on': 'Kërko në skedarët dhe bisedat e mia',
   'ks.off':
     'Joaktive: asistenti nuk mund të kërkojë në skedarët dhe bisedat tuaja, dhe indeksi fshihet nga kjo pajisje. Aktivizojeni që të ndërtohet përsëri.',
@@ -442,6 +451,12 @@ const sq: Catalog = {
   'mcp.readOnly': 'vetëm lexim',
   'mcp.toolsNote':
     'Një mjet që nuk është shënuar si vetëm për lexim ju pyet para se të ekzekutohet.',
+  'mcp.skills': 'Aftësitë e këtij serveri',
+  'mcp.skillsFor': 'Aftësitë e serverit {name}',
+  'mcp.skillsNote':
+    'Eksperimentale. Aftësitë e serverit i ofrohen asistentit dhe ju pyesim në bisedë para se teksti i ndonjërës t’i arrijë. Aktivizimi lidhet sërish, me protokollin më të ri (2026-07-28) nëse serveri e ka.',
+  'mcp.questionsNote':
+    'Gjatë thirrjes së një mjeti, një server mund t’ju kërkojë të plotësoni një formular. Përgjigjja juaj shkon vetëm te ai server: kurrë te asistenti, dhe nuk ruhet.',
   'mcp.err.url':
     'Shkruani një adresë uebi si https://example.com/mcp, pa emër përdoruesi ose fjalëkalim në të.',
   'mcp.err.insecure': 'Mund të përdoren vetëm adresa https:// (http:// punon vetëm për localhost).',
@@ -502,6 +517,52 @@ const sq: Catalog = {
   'awr.steer': 'Dërgoja asistentit',
   'awr.stop': 'Ndalo',
   'awr.dismiss': 'Mbyll',
+  'awr.elicitTitle': 'Një pyetje nga një server MCP',
+  'awr.elicitLead': 'Serveri MCP “{server}” kërkon përgjigjen tuaj',
+  'awr.elicitDuring': 'gjatë',
+  'awr.elicitFrom': 'Nga serveri “{server}”',
+  'awr.elicitRequired': 'e detyrueshme',
+  'awr.elicitChoose': 'Zgjidhni…',
+  'awr.elicitSubmit': 'Dërgo',
+  'awr.elicitDecline': 'Refuzo',
+  'awr.elicitErr.required': '{field} është i detyrueshëm.',
+  'awr.elicitErr.tooShort': '{field} duhet të ketë të paktën {limit} karaktere.',
+  'awr.elicitErr.tooLong': '{field} mund të ketë më së shumti {limit} karaktere.',
+  'awr.elicitErr.email': '{field} duhet të jetë një adresë email-i.',
+  'awr.elicitErr.uri': '{field} duhet të jetë një adresë e plotë, si https://example.com.',
+  'awr.elicitErr.date': '{field} duhet të jetë një datë.',
+  'awr.elicitErr.dateTime': '{field} duhet të jetë një datë dhe një orë.',
+  'awr.elicitErr.notNumber': '{field} duhet të jetë një numër.',
+  'awr.elicitErr.notInteger': '{field} duhet të jetë një numër i plotë.',
+  'awr.elicitErr.belowMinimum': '{field} duhet të jetë {limit} ose më shumë.',
+  'awr.elicitErr.aboveMaximum': '{field} duhet të jetë {limit} ose më pak.',
+  'awr.elicitErr.notAnOption': '{field} duhet të jetë një nga opsionet.',
+  'awr.elicitErr.tooFew': '{field}: zgjidhni të paktën {limit}.',
+  'awr.elicitErr.tooMany': '{field}: zgjidhni më së shumti {limit}.',
+  'awr.elicitFix': 'Fusha për t’u korrigjuar: {count}',
+  'awr.elicitExpiresIn': 'Anulohet automatikisht pas {time}',
+  'awr.elicitExpires': 'Anulohet automatikisht nëse nuk përgjigjet askush',
+  'awr.elicitAutomatic':
+    'Një pyetje e serverit MCP “{server}” mori përgjigje automatike dhe thirrja e mjetit të tij nuk përfundoi: {reason}.',
+  'awr.elicitReason.timeout': 'askush nuk u përgjigj në kohë',
+  'awr.elicitReason.stopped': 'ekzekutimi u ndal',
+  'awr.elicitReason.caps': 'ishin bërë tashmë shumë pyetje',
+  'awr.elicitReason.cannotShow': 'pyetja nuk mund të shfaqet këtu',
+  'awr.elicitReason.subagent': 'një ndihmësi nuk i lejohet t’ju pyesë',
+  'awr.elicitReason.invalidAnswer': 'përgjigjja nuk i përshtatej formularit dhe nuk u dërgua',
+  'awr.skillLead': 'Serveri “{server}” ofron aftësinë “{skill}”',
+  'awr.skillSize': 'SKILL.md {size}',
+  'awr.skillSizeFiles': 'SKILL.md {size} · skedarë të tjerë: {count}',
+  'awr.skillByUri': 'Nuk është në listën e serverit: asistenti e kërkoi me adresën e saj.',
+  'awr.skillNested': 'Ndodhet brenda aftësisë “{enclosing}”: lejimi i asaj nuk e lejoi këtë.',
+  'awr.skillPreview': 'Shfaq çfarë do të lexonte asistenti',
+  'awr.skillFiles': 'Skedarët e saj lexohen si tekst dhe nuk ekzekutohen kurrë: {paths}',
+  'awr.skillFilesMore':
+    'Skedarët e saj lexohen si tekst dhe nuk ekzekutohen kurrë: {paths} dhe {count} të tjerë',
+  'awr.skillNote':
+    'Udhëzime të shkruara nga serveri “{server}”, jo nga ju. I arrijnë asistentit vetëm nëse e lejoni, dhe do t’ju pyesim sërish nëse serveri i ndryshon. Nuk mund të ndryshojnë rregullat ose lejet e asistentit.',
+  'awr.skillAlways': 'Gjithmonë për këtë server',
+  'awr.skillDeclined': 'personi e refuzoi aftësinë',
   'awr.model': 'Modeli',
   'awr.toolConsent': 'Leje për mjetet',
   'awr.mode.autopilot': 'Auto',

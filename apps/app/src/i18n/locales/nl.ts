@@ -124,8 +124,16 @@ const nl: Catalog = {
   'files.zipTooLarge':
     'De bestanden zijn samen groter dan {mb} MB: te veel voor één archief in deze browser. Download ze één voor één.',
   'files.zipFailed': 'Het archief kon niet worden gemaakt.',
-  'pdf.scanned':
-    'Deze pdf is een scan: afbeeldingen van pagina’s zonder tekst, dus er valt niets te lezen. Tekstherkenning is hier niet beschikbaar.',
+  'pdf.scanSeen': 'Scan · pagina’s die de assistent ziet: {shown} van {total}',
+  'pdf.scanNoImages':
+    'Scan · dit chatmodel kan geen afbeeldingen lezen, dus de assistent ziet hem niet',
+  'pdf.mixedSeen': 'Gescande pagina’s die de assistent als afbeeldingen ziet: {shown} van {pages}',
+  'pdf.mixedNoImages': 'Gescande pagina’s die dit chatmodel niet kan lezen: {pages}',
+  'pdf.scanReading': 'De scan {name} wordt gelezen: pagina {page} van {total}',
+  'pdf.scanStop': 'Stoppen',
+  'pdf.scanUnreadable':
+    'Deze pdf is een scan, en geen van de pagina’s kon als afbeelding worden gelezen.',
+  'pdf.scanStopped': 'Gestopt: er is niets van {name} bijgevoegd.',
   'pdf.failed':
     'Deze pdf kon niet worden gelezen. Hij is mogelijk beschadigd, beveiligd met een wachtwoord of te groot.',
   'att.noImages':
@@ -372,6 +380,8 @@ const nl: Catalog = {
   'ks.title': 'Zoeken in je bestanden en chats',
   'ks.lead':
     'De assistent kan dingen vinden in de tekstbestanden van je werkruimte (notities, Markdown, CSV, JSON, HTML), in de tekst van bijgevoegde pdf’s en in je eerdere chats, zonder dat je zegt waar ze staan. De index waarin hij zoekt staat alleen op dit apparaat en kost niets: alleen wat een zoekopdracht vindt, gaat naar het model dat antwoordt, net als de rest van de chat. Bestanden groter dan {max} MB worden overgeslagen.',
+  'ks.scans':
+    'Een gescande pdf heeft geen tekst en zit dus niet in deze zoekfunctie: de assistent leest de pagina’s als afbeeldingen in de chat waarin u hem hebt bijgevoegd.',
   'ks.on': 'Zoek in mijn bestanden en chats',
   'ks.off':
     'Uit: de assistent kan niet in je bestanden en chats zoeken, en de index is van dit apparaat verwijderd. Zet het aan om hem opnieuw op te bouwen.',
@@ -447,6 +457,12 @@ const nl: Catalog = {
   'mcp.readOnly': 'alleen-lezen',
   'mcp.toolsNote':
     'Een tool die niet als alleen-lezen is gemarkeerd, vraagt het je voordat hij draait.',
+  'mcp.skills': 'Vaardigheden van deze server',
+  'mcp.skillsFor': 'Vaardigheden van de server {name}',
+  'mcp.skillsNote':
+    'Experimenteel. De vaardigheden van de server worden de assistent aangeboden, en je wordt in de chat gevraagd voordat de tekst van een vaardigheid hem bereikt. Aanzetten verbindt opnieuw, met het nieuwere protocol (2026-07-28) als de server dat heeft.',
+  'mcp.questionsNote':
+    'Tijdens een toolaanroep kan een server je vragen een formulier in te vullen. Je antwoord gaat alleen naar die server: nooit naar de assistent, en het wordt niet bewaard.',
   'mcp.err.url':
     'Voer een webadres in zoals https://example.com/mcp, zonder gebruikersnaam of wachtwoord erin.',
   'mcp.err.insecure':
@@ -508,6 +524,54 @@ const nl: Catalog = {
   'awr.steer': 'Naar de assistent sturen',
   'awr.stop': 'Stoppen',
   'awr.dismiss': 'Sluiten',
+  'awr.elicitTitle': 'Een vraag van een MCP-server',
+  'awr.elicitLead': 'De MCP-server ‘{server}’ vraagt om je invoer',
+  'awr.elicitDuring': 'tijdens',
+  'awr.elicitFrom': 'Van de server ‘{server}’',
+  'awr.elicitRequired': 'verplicht',
+  'awr.elicitChoose': 'Kies…',
+  'awr.elicitSubmit': 'Versturen',
+  'awr.elicitDecline': 'Weigeren',
+  'awr.elicitErr.required': '{field} is verplicht.',
+  'awr.elicitErr.tooShort': '{field} moet minstens {limit} tekens hebben.',
+  'awr.elicitErr.tooLong': '{field} mag hoogstens {limit} tekens hebben.',
+  'awr.elicitErr.email': '{field} moet een e-mailadres zijn.',
+  'awr.elicitErr.uri': '{field} moet een volledig adres zijn, zoals https://example.com.',
+  'awr.elicitErr.date': '{field} moet een datum zijn.',
+  'awr.elicitErr.dateTime': '{field} moet een datum en tijd zijn.',
+  'awr.elicitErr.notNumber': '{field} moet een getal zijn.',
+  'awr.elicitErr.notInteger': '{field} moet een geheel getal zijn.',
+  'awr.elicitErr.belowMinimum': '{field} moet {limit} of meer zijn.',
+  'awr.elicitErr.aboveMaximum': '{field} moet {limit} of minder zijn.',
+  'awr.elicitErr.notAnOption': '{field} moet een van de opties zijn.',
+  'awr.elicitErr.tooFew': '{field}: kies er minstens {limit}.',
+  'awr.elicitErr.tooMany': '{field}: kies er hoogstens {limit}.',
+  'awr.elicitFix': 'Te verbeteren velden: {count}',
+  'awr.elicitExpiresIn': 'Wordt automatisch geannuleerd over {time}',
+  'awr.elicitExpires': 'Wordt automatisch geannuleerd als er geen antwoord komt',
+  'awr.elicitAutomatic':
+    'Een vraag van de MCP-server ‘{server}’ is automatisch beantwoord en de aanroep van zijn tool is niet afgerond: {reason}.',
+  'awr.elicitReason.timeout': 'niemand antwoordde op tijd',
+  'awr.elicitReason.stopped': 'de uitvoering is gestopt',
+  'awr.elicitReason.caps': 'er waren al te veel vragen gesteld',
+  'awr.elicitReason.cannotShow': 'de vraag kan hier niet worden getoond',
+  'awr.elicitReason.subagent': 'een helper mag jou niets vragen',
+  'awr.elicitReason.invalidAnswer':
+    'het antwoord paste niet bij het formulier en is niet verstuurd',
+  'awr.skillLead': 'De server ‘{server}’ biedt de vaardigheid ‘{skill}’ aan',
+  'awr.skillSize': 'SKILL.md {size}',
+  'awr.skillSizeFiles': 'SKILL.md {size} · meer bestanden: {count}',
+  'awr.skillByUri': 'Niet in de lijst van de server: de assistent vroeg erom via het adres.',
+  'awr.skillNested':
+    'Hij zit in de vaardigheid ‘{enclosing}’: toestemming voor die gaf geen toestemming voor deze.',
+  'awr.skillPreview': 'Tonen wat de assistent zou lezen',
+  'awr.skillFiles': 'De bestanden worden als tekst gelezen en nooit uitgevoerd: {paths}',
+  'awr.skillFilesMore':
+    'De bestanden worden als tekst gelezen en nooit uitgevoerd: {paths} en nog {count}',
+  'awr.skillNote':
+    'Instructies geschreven door de server ‘{server}’, niet door jou. Ze bereiken de assistent alleen als je het toestaat, en je wordt opnieuw gevraagd als de server ze wijzigt. Ze kunnen de regels en toestemmingen van de assistent niet veranderen.',
+  'awr.skillAlways': 'Altijd voor deze server',
+  'awr.skillDeclined': 'de persoon weigerde de vaardigheid',
   'awr.model': 'Model',
   'awr.toolConsent': 'Toestemming voor tools',
   'awr.mode.autopilot': 'Auto',

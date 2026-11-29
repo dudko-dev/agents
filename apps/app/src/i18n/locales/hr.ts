@@ -126,8 +126,15 @@ const hr: Catalog = {
   'files.zipTooLarge':
     'Datoteke zajedno imaju više od {mb} MB: to je previše za jednu arhivu u ovom pregledniku. Preuzmite ih jednu po jednu.',
   'files.zipFailed': 'Arhivu nije bilo moguće izraditi.',
-  'pdf.scanned':
-    'Ovaj PDF je sken: sadrži slike stranica bez teksta pa se nema što pročitati. Prepoznavanje teksta ovdje nije dostupno.',
+  'pdf.scanSeen': 'Sken · stranice koje asistent vidi: {shown} od {total}',
+  'pdf.scanNoImages': 'Sken · ovaj model chata ne čita slike, pa ga asistent ne vidi',
+  'pdf.mixedSeen': 'Skenirane stranice koje asistent vidi kao slike: {shown} od {pages}',
+  'pdf.mixedNoImages': 'Skenirane stranice koje ovaj model chata ne može pročitati: {pages}',
+  'pdf.scanReading': 'Čita se sken {name}: stranica {page} od {total}',
+  'pdf.scanStop': 'Zaustavi',
+  'pdf.scanUnreadable':
+    'Ovaj PDF je sken i nijedna njegova stranica nije se mogla pročitati kao slika.',
+  'pdf.scanStopped': 'Zaustavljeno: ništa iz {name} nije priloženo.',
   'pdf.failed':
     'Ovaj PDF nije bilo moguće pročitati. Možda je oštećen, zaštićen lozinkom ili prevelik.',
   'att.noImages':
@@ -374,6 +381,8 @@ const hr: Catalog = {
   'ks.title': 'Pretraživanje vaših datoteka i razgovora',
   'ks.lead':
     'Asistent može pronaći ono što tražite u tekstnim datotekama vašeg radnog prostora (bilješke, Markdown, CSV, JSON, HTML), u tekstu priloženih PDF-ova i u vašim prijašnjim razgovorima, i kad ne kažete gdje je. Indeks koji pretražuje nalazi se samo na ovom uređaju i ništa ne stoji: modelu koji odgovara ide samo ono što je pretraga pronašla, kao i ostatak razgovora. Datoteke veće od {max} MB se izostavljaju.',
+  'ks.scans':
+    'Skenirani PDF nema teksta, pa nije u ovom pretraživanju: asistent čita njegove stranice kao slike u chatu u koji ste ga priložili.',
   'ks.on': 'Pretražuj moje datoteke i razgovore',
   'ks.off':
     'Isključeno: asistent ne može pretraživati vaše datoteke i razgovore, a indeks je izbrisan s ovog uređaja. Uključite da se ponovno izgradi.',
@@ -445,6 +454,12 @@ const hr: Catalog = {
   'mcp.tools': 'Alati: {count}',
   'mcp.readOnly': 'samo čitanje',
   'mcp.toolsNote': 'Alat koji nije označen kao samo za čitanje pita vas prije pokretanja.',
+  'mcp.skills': 'Vještine ovog poslužitelja',
+  'mcp.skillsFor': 'Vještine poslužitelja {name}',
+  'mcp.skillsNote':
+    'Eksperimentalno. Vještine poslužitelja nude se asistentu, a prije nego što tekst neke stigne do njega, pitat ćemo vas u razgovoru. Uključivanje ponovno povezuje, novijim protokolom (2026-07-28) ako ga poslužitelj ima.',
+  'mcp.questionsNote':
+    'Tijekom poziva alata poslužitelj vas može zamoliti da ispunite obrazac. Vaš odgovor ide samo tom poslužitelju: nikad asistentu, i ne čuva se.',
   'mcp.err.url':
     'Unesite web-adresu poput https://example.com/mcp, bez korisničkog imena i lozinke u njoj.',
   'mcp.err.insecure': 'Mogu se koristiti samo adrese https:// (http:// radi samo za localhost).',
@@ -509,6 +524,53 @@ const hr: Catalog = {
   'awr.steer': 'Pošalji asistentu',
   'awr.stop': 'Zaustavi',
   'awr.dismiss': 'Odbaci',
+  'awr.elicitTitle': 'Pitanje MCP poslužitelja',
+  'awr.elicitLead': 'MCP poslužitelj „{server}” traži vaš odgovor',
+  'awr.elicitDuring': 'tijekom',
+  'awr.elicitFrom': 'Od poslužitelja „{server}”',
+  'awr.elicitRequired': 'obavezno',
+  'awr.elicitChoose': 'Odaberite…',
+  'awr.elicitSubmit': 'Pošalji',
+  'awr.elicitDecline': 'Odbij',
+  'awr.elicitErr.required': 'Polje „{field}” je obavezno.',
+  'awr.elicitErr.tooShort': '„{field}” mora imati najmanje {limit} znakova.',
+  'awr.elicitErr.tooLong': '„{field}” može imati najviše {limit} znakova.',
+  'awr.elicitErr.email': '„{field}” mora biti adresa e-pošte.',
+  'awr.elicitErr.uri': '„{field}” mora biti puna adresa, npr. https://example.com.',
+  'awr.elicitErr.date': '„{field}” mora biti datum.',
+  'awr.elicitErr.dateTime': '„{field}” mora biti datum i vrijeme.',
+  'awr.elicitErr.notNumber': '„{field}” mora biti broj.',
+  'awr.elicitErr.notInteger': '„{field}” mora biti cijeli broj.',
+  'awr.elicitErr.belowMinimum': '„{field}” mora biti {limit} ili više.',
+  'awr.elicitErr.aboveMaximum': '„{field}” mora biti {limit} ili manje.',
+  'awr.elicitErr.notAnOption': '„{field}” mora biti jedna od ponuđenih mogućnosti.',
+  'awr.elicitErr.tooFew': '{field}: odaberite najmanje {limit}.',
+  'awr.elicitErr.tooMany': '{field}: odaberite najviše {limit}.',
+  'awr.elicitFix': 'Polja za ispravak: {count}',
+  'awr.elicitExpiresIn': 'Automatski se otkazuje za {time}',
+  'awr.elicitExpires': 'Automatski se otkazuje ako ostane bez odgovora',
+  'awr.elicitAutomatic':
+    'Pitanje MCP poslužitelja „{server}” dobilo je automatski odgovor i poziv njegova alata nije dovršen: {reason}.',
+  'awr.elicitReason.timeout': 'nitko nije odgovorio na vrijeme',
+  'awr.elicitReason.stopped': 'pokretanje je zaustavljeno',
+  'awr.elicitReason.caps': 'već je postavljeno previše pitanja',
+  'awr.elicitReason.cannotShow': 'pitanje se ne može prikazati ovdje',
+  'awr.elicitReason.subagent': 'pomoćnik vas ne smije pitati',
+  'awr.elicitReason.invalidAnswer': 'odgovor nije odgovarao obrascu i nije poslan',
+  'awr.skillLead': 'Poslužitelj „{server}” nudi vještinu „{skill}”',
+  'awr.skillSize': 'SKILL.md {size}',
+  'awr.skillSizeFiles': 'SKILL.md {size} · još datoteka: {count}',
+  'awr.skillByUri': 'Nije na popisu poslužitelja: asistent ju je zatražio po adresi.',
+  'awr.skillNested':
+    'Nalazi se unutar vještine „{enclosing}”: dopuštenje za tu vještinu ne dopušta ovu.',
+  'awr.skillPreview': 'Prikaži što bi asistent pročitao',
+  'awr.skillFiles': 'Njezine datoteke čitaju se kao tekst i nikad se ne pokreću: {paths}',
+  'awr.skillFilesMore':
+    'Njezine datoteke čitaju se kao tekst i nikad se ne pokreću: {paths} i još {count}',
+  'awr.skillNote':
+    'Upute je napisao poslužitelj „{server}”, a ne vi. Asistentu stižu samo ako dopustite, a pitat ćemo vas ponovno ako ih poslužitelj promijeni. Ne mogu promijeniti pravila ni dopuštenja asistenta.',
+  'awr.skillAlways': 'Uvijek za ovaj poslužitelj',
+  'awr.skillDeclined': 'osoba je odbila vještinu',
   'awr.model': 'Model',
   'awr.toolConsent': 'Dopuštenje za alate',
   'awr.mode.autopilot': 'Auto',

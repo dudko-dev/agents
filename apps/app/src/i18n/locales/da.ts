@@ -121,8 +121,16 @@ const da: Catalog = {
   'files.zipTooLarge':
     'Filerne fylder tilsammen mere end {mb} MB: det er for meget til ét arkiv i denne browser. Hent dem én ad gangen.',
   'files.zipFailed': 'Arkivet kunne ikke oprettes.',
-  'pdf.scanned':
-    'Denne PDF er en scanning: billeder af sider uden tekst, så der er intet at læse. Tekstgenkendelse er ikke tilgængelig her.',
+  'pdf.scanSeen': 'Scanning · sider, assistenten ser: {shown} af {total}',
+  'pdf.scanNoImages':
+    'Scanning · denne chatmodel kan ikke læse billeder, så assistenten kan ikke se den',
+  'pdf.mixedSeen': 'Scannede sider, assistenten ser som billeder: {shown} af {pages}',
+  'pdf.mixedNoImages': 'Scannede sider, denne chatmodel ikke kan læse: {pages}',
+  'pdf.scanReading': 'Læser scanningen {name}: side {page} af {total}',
+  'pdf.scanStop': 'Stop',
+  'pdf.scanUnreadable':
+    'Denne PDF er en scanning, og ingen af dens sider kunne læses som et billede.',
+  'pdf.scanStopped': 'Stoppet: intet af {name} blev vedhæftet.',
   'pdf.failed':
     'Denne PDF kunne ikke læses. Den kan være beskadiget, beskyttet med adgangskode eller for stor.',
   'att.noImages':
@@ -361,6 +369,8 @@ const da: Catalog = {
   'ks.title': 'Søgning i dine filer og chats',
   'ks.lead':
     'Assistenten kan finde ting i tekstfilerne i dit arbejdsområde (noter, Markdown, CSV, JSON, HTML), i teksten fra vedhæftede PDF’er og i dine tidligere chats, uden at du siger, hvor de er. Indekset, den søger i, ligger kun på denne enhed og koster intet: kun det, en søgning finder, sendes til den model, der svarer, ligesom resten af chatten. Filer over {max} MB udelades.',
+  'ks.scans':
+    'En scannet PDF har ingen tekst, så den er ikke med i denne søgning: assistenten læser dens sider som billeder i den chat, du vedhæftede den i.',
   'ks.on': 'Søg i mine filer og chats',
   'ks.off':
     'Fra: assistenten kan ikke søge i dine filer og chats, og indekset er slettet fra denne enhed. Slå det til for at bygge det igen.',
@@ -435,6 +445,12 @@ const da: Catalog = {
   'mcp.readOnly': 'skrivebeskyttet',
   'mcp.toolsNote':
     'Et værktøj, der ikke er markeret som skrivebeskyttet, spørger dig, før det kører.',
+  'mcp.skills': 'Færdigheder fra denne server',
+  'mcp.skillsFor': 'Færdigheder fra serveren {name}',
+  'mcp.skillsNote':
+    'Eksperimentelt. Serverens færdigheder tilbydes assistenten, og du bliver spurgt i chatten, før teksten i en af dem når den. Når du slår det til, forbindes der igen, med den nyere protokol (2026-07-28), hvis serveren har den.',
+  'mcp.questionsNote':
+    'Under et værktøjskald kan en server bede dig udfylde en formular. Dit svar går kun til den server: aldrig til assistenten, og det gemmes ikke.',
   'mcp.err.url':
     'Indtast en webadresse som https://example.com/mcp, uden brugernavn eller adgangskode i den.',
   'mcp.err.insecure': 'Kun https://-adresser kan bruges (http:// virker kun for localhost).',
@@ -494,6 +510,52 @@ const da: Catalog = {
   'awr.steer': 'Send til assistenten',
   'awr.stop': 'Stop',
   'awr.dismiss': 'Luk',
+  'awr.elicitTitle': 'Et spørgsmål fra en MCP-server',
+  'awr.elicitLead': 'MCP-serveren “{server}” beder om dit svar',
+  'awr.elicitDuring': 'under',
+  'awr.elicitFrom': 'Fra serveren “{server}”',
+  'awr.elicitRequired': 'påkrævet',
+  'awr.elicitChoose': 'Vælg…',
+  'awr.elicitSubmit': 'Send',
+  'awr.elicitDecline': 'Afvis',
+  'awr.elicitErr.required': '{field} er påkrævet.',
+  'awr.elicitErr.tooShort': '{field} skal have mindst {limit} tegn.',
+  'awr.elicitErr.tooLong': '{field} må højst have {limit} tegn.',
+  'awr.elicitErr.email': '{field} skal være en e-mailadresse.',
+  'awr.elicitErr.uri': '{field} skal være en fuld adresse, fx https://example.com.',
+  'awr.elicitErr.date': '{field} skal være en dato.',
+  'awr.elicitErr.dateTime': '{field} skal være en dato og et klokkeslæt.',
+  'awr.elicitErr.notNumber': '{field} skal være et tal.',
+  'awr.elicitErr.notInteger': '{field} skal være et heltal.',
+  'awr.elicitErr.belowMinimum': '{field} skal være {limit} eller mere.',
+  'awr.elicitErr.aboveMaximum': '{field} skal være {limit} eller mindre.',
+  'awr.elicitErr.notAnOption': '{field} skal være en af mulighederne.',
+  'awr.elicitErr.tooFew': '{field}: vælg mindst {limit}.',
+  'awr.elicitErr.tooMany': '{field}: vælg højst {limit}.',
+  'awr.elicitFix': 'Felter der skal rettes: {count}',
+  'awr.elicitExpiresIn': 'Annulleres automatisk om {time}',
+  'awr.elicitExpires': 'Annulleres automatisk, hvis ingen svarer',
+  'awr.elicitAutomatic':
+    'Et spørgsmål fra MCP-serveren “{server}” blev besvaret automatisk, og kaldet af dens værktøj blev ikke fuldført: {reason}.',
+  'awr.elicitReason.timeout': 'ingen svarede i tide',
+  'awr.elicitReason.stopped': 'kørslen blev stoppet',
+  'awr.elicitReason.caps': 'der var allerede stillet for mange spørgsmål',
+  'awr.elicitReason.cannotShow': 'spørgsmålet kan ikke vises her',
+  'awr.elicitReason.subagent': 'en hjælper må ikke spørge dig',
+  'awr.elicitReason.invalidAnswer': 'svaret passede ikke til formularen og blev ikke sendt',
+  'awr.skillLead': 'Serveren “{server}” tilbyder færdigheden “{skill}”',
+  'awr.skillSize': 'SKILL.md {size}',
+  'awr.skillSizeFiles': 'SKILL.md {size} · flere filer: {count}',
+  'awr.skillByUri': 'Ikke på serverens liste: assistenten bad om den via dens adresse.',
+  'awr.skillNested':
+    'Den ligger inde i færdigheden “{enclosing}”: at tillade den tillod ikke denne.',
+  'awr.skillPreview': 'Vis, hvad assistenten ville læse',
+  'awr.skillFiles': 'Dens filer læses som tekst og køres aldrig: {paths}',
+  'awr.skillFilesMore': 'Dens filer læses som tekst og køres aldrig: {paths} og {count} mere',
+  'awr.skillNote':
+    'Instruktioner skrevet af serveren “{server}”, ikke af dig. De når kun assistenten, hvis du tillader det, og du bliver spurgt igen, hvis serveren ændrer dem. De kan ikke ændre assistentens regler eller godkendelser.',
+  'awr.skillAlways': 'Altid for denne server',
+  'awr.skillDeclined': 'personen afviste færdigheden',
   'awr.model': 'Model',
   'awr.toolConsent': 'Tilladelse til værktøjer',
   'awr.mode.autopilot': 'Auto',

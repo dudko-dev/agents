@@ -20,6 +20,7 @@ import {
   voiceMessageName,
   withAttachments,
   type AttachmentOverLimit,
+  type AttachmentTransform,
   type ComposerAttachment,
   type SlashCommand,
 } from '../composer.js'
@@ -90,6 +91,23 @@ export interface ConvertedFile {
   text: string
   /** Name of the text attachment (default: the file's name + ".md"). */
   name?: string
+  /** The attachment's note (default: `convertedFrom` - "converted from report.pdf"). */
+  note?: string
+  /**
+   * Pictures that go with the text (e.g. the pages of a scanned PDF): each is attached as an
+   * image the composer took itself - downscaled, counted against `maxImages` / `maxTotalBytes`,
+   * saved under `/attachments/` - and only when the model reads images (otherwise the refusal is
+   * said and the text goes alone).
+   */
+  images?: ConvertedImage[]
+}
+
+/** A picture a `convertFile` made (`ConvertedFile.images`). */
+export interface ConvertedImage {
+  /** Its attachment's name, e.g. "scan-page-1.jpg". */
+  name: string
+  /** The encoded picture; its `type` is the media type (an `image/*`). */
+  blob: Blob
 }
 
 export interface AgentComposerProps {
@@ -631,6 +649,63 @@ export const AgentComposer = ({
       if (full) noRoom[full].push(name)
       else setPending((cur) => [...cur, a])
     }
+    /**
+     * A file as it goes: an image at the size providers bill for (not the camera's), anything else
+     * as it is - also one the host did not convert after all - by its own size. Returns the
+     * sentence when it cannot go.
+     */
+    const sendAs = async (
+      name: string,
+      f: Blob,
+      kind: ComposerAttachment['kind'],
+      mediaType: string,
+      transform: AttachmentTransform,
+      id: string,
+    ): Promise<string | undefined> => {
+      const blob =
+        transform === 'downscale'
+          ? await downscaleImage(f, {
+              maxDimension: imageMax as number,
+              maxPixels: attachCfg.imageMaxPixels,
+            })
+          : f
+      const sentOver = attachmentOverLimit({ bytes: blob.size }, 'sent', transform, bounds)
+      if (sentOver) return overLimitText(name, sentOver)
+      add(name, {
+        id,
+        name,
+        kind,
+        mediaType: blob.type || mediaType,
+        dataUrl: await readDataUrl(blob),
+        bytes: blob.size,
+        ...(blob !== f ? { note: L.downscaledFrom(L.bytes(f.size)) } : {}),
+      })
+      return undefined
+    }
+    /** A picture a converter made: the bounds of an image of "+" (pixels, count, size), then `sendAs`. */
+    const addImage = async (name: string, blob: Blob, id: string): Promise<string | undefined> => {
+      const mediaType = blob.type || 'image/jpeg'
+      if (attachmentKindOf(mediaType, name) !== 'image') return L.binaryText(name)
+      const transform = attachmentTransformOf({
+        kind: 'image',
+        mediaType,
+        imageMaxDimension: imageMax,
+        converts: false,
+      })
+      const size = transform === 'downscale' ? await imageSizeOf(blob) : undefined
+      const over = attachmentOverLimit(
+        { bytes: blob.size, pixels: size && size.width * size.height },
+        'original',
+        transform,
+        bounds,
+      )
+      if (over) return overLimitText(name, over)
+      if (messageOverLimit(pendingRef.current, { kind: 'image', bytes: 0 }, bounds) === 'images') {
+        noRoom.images.push(name)
+        return undefined
+      }
+      return sendAs(name, blob, 'image', mediaType, transform, id)
+    }
     for (const f of list) {
       const mediaType = f.type || 'application/octet-stream'
       const name = f.name || `pasted-${Date.now()}.${mediaType.split('/')[1] ?? 'bin'}`
@@ -689,8 +764,19 @@ export const AgentComposer = ({
               mediaType: 'text/markdown',
               text: converted.text,
               bytes,
-              note: L.convertedFrom(name),
+              note: converted.note ?? L.convertedFrom(name),
             })
+            // Its pictures as pictures: the same bounds and downscale as an image of "+".
+            const images = converted.images ?? []
+            if (images.length > 0) {
+              const imageRefusal = attachmentRefusal('image', caps)
+              if (imageRefusal) problem = imageRefusal
+              else
+                for (const image of images) {
+                  const said = await addImage(image.name, image.blob, `att-${(attachSeq += 1)}`)
+                  if (said) problem = said
+                }
+            }
             continue
           }
         }
@@ -698,29 +784,8 @@ export const AgentComposer = ({
           problem = refusal
           continue
         }
-        // Images go at the size providers bill for, not the camera's.
-        const blob =
-          transform === 'downscale'
-            ? await downscaleImage(f, {
-                maxDimension: imageMax as number,
-                maxPixels: attachCfg.imageMaxPixels,
-              })
-            : f
-        // A file as it is - also one the host did not convert after all - by its own size.
-        const sentOver = attachmentOverLimit({ bytes: blob.size }, 'sent', transform, bounds)
-        if (sentOver) {
-          problem = overLimitText(name, sentOver)
-          continue
-        }
-        add(name, {
-          id,
-          name,
-          kind,
-          mediaType: blob.type || mediaType,
-          dataUrl: await readDataUrl(blob),
-          bytes: blob.size,
-          ...(blob !== f ? { note: L.downscaledFrom(L.bytes(f.size)) } : {}),
-        })
+        const said = await sendAs(name, f, kind, mediaType, transform, id)
+        if (said) problem = said
       } catch (err) {
         problem = `${name}: ${err instanceof Error ? err.message : String(err)}`
       }

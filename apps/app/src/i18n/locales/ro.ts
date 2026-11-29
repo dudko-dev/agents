@@ -129,8 +129,15 @@ const ro: Catalog = {
   'files.zipTooLarge':
     'Fișierele au împreună peste {mb} MB: prea mult pentru o singură arhivă în acest browser. Descarcă-le pe rând.',
   'files.zipFailed': 'Arhiva nu a putut fi creată.',
-  'pdf.scanned':
-    'Acest PDF este o scanare: conține imagini ale paginilor, fără text, deci nu este nimic de citit. Recunoașterea textului nu este disponibilă aici.',
+  'pdf.scanSeen': 'Scanare · pagini pe care asistentul le vede: {shown} din {total}',
+  'pdf.scanNoImages': 'Scanare · acest model de chat nu citește imagini, deci asistentul nu o vede',
+  'pdf.mixedSeen': 'Pagini scanate pe care asistentul le vede ca imagini: {shown} din {pages}',
+  'pdf.mixedNoImages': 'Pagini scanate pe care acest model de chat nu le poate citi: {pages}',
+  'pdf.scanReading': 'Se citește scanarea {name}: pagina {page} din {total}',
+  'pdf.scanStop': 'Oprește',
+  'pdf.scanUnreadable':
+    'Acest PDF este o scanare și niciuna dintre paginile sale nu a putut fi citită ca imagine.',
+  'pdf.scanStopped': 'Oprit: nimic din {name} nu a fost atașat.',
   'pdf.failed':
     'Acest PDF nu a putut fi citit. Poate fi deteriorat, protejat cu parolă sau prea mare.',
   'att.noImages':
@@ -374,6 +381,8 @@ const ro: Catalog = {
   'ks.title': 'Căutare în fișierele și conversațiile tale',
   'ks.lead':
     'Asistentul poate găsi lucruri în fișierele text din spațiul tău de lucru (notițe, Markdown, CSV, JSON, HTML), în textul PDF-urilor atașate și în conversațiile tale anterioare, fără să-i spui unde sunt. Indexul în care caută stă doar pe acest dispozitiv și nu costă nimic: la modelul care răspunde ajunge doar ce găsește căutarea, ca restul conversației. Fișierele de peste {max} MB sunt lăsate deoparte.',
+  'ks.scans':
+    'Un PDF scanat nu are text, deci nu este în această căutare: asistentul îi citește paginile ca imagini în chatul în care l-ați atașat.',
   'ks.on': 'Caută în fișierele și conversațiile mele',
   'ks.off':
     'Dezactivat: asistentul nu poate căuta în fișierele și conversațiile tale, iar indexul este șters de pe acest dispozitiv. Activează-l ca să fie construit din nou.',
@@ -449,6 +458,12 @@ const ro: Catalog = {
   'mcp.readOnly': 'doar citire',
   'mcp.toolsNote':
     'Un instrument care nu este marcat ca fiind doar pentru citire vă întreabă înainte de a rula.',
+  'mcp.skills': 'Abilitățile acestui server',
+  'mcp.skillsFor': 'Abilitățile serverului {name}',
+  'mcp.skillsNote':
+    'Experimental. Abilitățile serverului sunt oferite asistentului și sunteți întrebat în chat înainte ca textul uneia să ajungă la el. Activarea reconectează, cu protocolul mai nou (2026-07-28) dacă serverul îl are.',
+  'mcp.questionsNote':
+    'În timpul unui apel de instrument, un server vă poate cere să completați un formular. Răspunsul merge doar la acel server: niciodată la asistent, și nu este păstrat.',
   'mcp.err.url':
     'Introduceți o adresă web ca https://example.com/mcp, fără nume de utilizator sau parolă în ea.',
   'mcp.err.insecure':
@@ -514,6 +529,53 @@ const ro: Catalog = {
   'awr.steer': 'Trimiteți asistentului',
   'awr.stop': 'Opriți',
   'awr.dismiss': 'Închideți',
+  'awr.elicitTitle': 'O întrebare de la un server MCP',
+  'awr.elicitLead': 'Serverul MCP „{server}” vă cere un răspuns',
+  'awr.elicitDuring': 'în timpul',
+  'awr.elicitFrom': 'De la serverul „{server}”',
+  'awr.elicitRequired': 'obligatoriu',
+  'awr.elicitChoose': 'Alegeți…',
+  'awr.elicitSubmit': 'Trimite',
+  'awr.elicitDecline': 'Refuză',
+  'awr.elicitErr.required': '{field} este obligatoriu.',
+  'awr.elicitErr.tooShort': '{field} trebuie să aibă cel puțin {limit} caractere.',
+  'awr.elicitErr.tooLong': '{field} poate avea cel mult {limit} caractere.',
+  'awr.elicitErr.email': '{field} trebuie să fie o adresă de e-mail.',
+  'awr.elicitErr.uri': '{field} trebuie să fie o adresă completă, de exemplu https://example.com.',
+  'awr.elicitErr.date': '{field} trebuie să fie o dată.',
+  'awr.elicitErr.dateTime': '{field} trebuie să fie o dată și o oră.',
+  'awr.elicitErr.notNumber': '{field} trebuie să fie un număr.',
+  'awr.elicitErr.notInteger': '{field} trebuie să fie un număr întreg.',
+  'awr.elicitErr.belowMinimum': '{field} trebuie să fie {limit} sau mai mult.',
+  'awr.elicitErr.aboveMaximum': '{field} trebuie să fie {limit} sau mai puțin.',
+  'awr.elicitErr.notAnOption': '{field} trebuie să fie una dintre opțiuni.',
+  'awr.elicitErr.tooFew': '{field}: alegeți cel puțin {limit}.',
+  'awr.elicitErr.tooMany': '{field}: alegeți cel mult {limit}.',
+  'awr.elicitFix': 'Câmpuri de corectat: {count}',
+  'awr.elicitExpiresIn': 'Se anulează automat în {time}',
+  'awr.elicitExpires': 'Se anulează automat dacă nu răspunde nimeni',
+  'awr.elicitAutomatic':
+    'O întrebare a serverului MCP „{server}” a primit un răspuns automat, iar apelul instrumentului său nu s-a încheiat: {reason}.',
+  'awr.elicitReason.timeout': 'nimeni nu a răspuns la timp',
+  'awr.elicitReason.stopped': 'rularea a fost oprită',
+  'awr.elicitReason.caps': 'fuseseră deja puse prea multe întrebări',
+  'awr.elicitReason.cannotShow': 'întrebarea nu poate fi afișată aici',
+  'awr.elicitReason.subagent': 'un ajutor nu are voie să vă întrebe',
+  'awr.elicitReason.invalidAnswer': 'răspunsul nu se potrivea cu formularul și nu a fost trimis',
+  'awr.skillLead': 'Serverul „{server}” oferă abilitatea „{skill}”',
+  'awr.skillSize': 'SKILL.md {size}',
+  'awr.skillSizeFiles': 'SKILL.md {size} · alte fișiere: {count}',
+  'awr.skillByUri': 'Nu este în lista serverului: asistentul a cerut-o după adresă.',
+  'awr.skillNested':
+    'Se află în abilitatea „{enclosing}”: permisiunea pentru aceea nu a permis-o pe aceasta.',
+  'awr.skillPreview': 'Arată ce ar citi asistentul',
+  'awr.skillFiles': 'Fișierele ei sunt citite ca text și nu sunt rulate niciodată: {paths}',
+  'awr.skillFilesMore':
+    'Fișierele ei sunt citite ca text și nu sunt rulate niciodată: {paths} și încă {count}',
+  'awr.skillNote':
+    'Instrucțiuni scrise de serverul „{server}”, nu de dvs. Ajung la asistent doar dacă permiteți, iar veți fi întrebat din nou dacă serverul le schimbă. Nu pot schimba regulile sau permisiunile asistentului.',
+  'awr.skillAlways': 'Mereu pentru acest server',
+  'awr.skillDeclined': 'persoana a refuzat abilitatea',
   'awr.model': 'Model',
   'awr.toolConsent': 'Permisiune pentru instrumente',
   'awr.mode.autopilot': 'Auto',

@@ -225,6 +225,7 @@ export type {
   ComposerModelOption,
   ComposerThinkingChip,
   ConvertedFile,
+  ConvertedImage,
 } from './components/AgentComposer.js'
 export {
   MessageList,

@@ -127,8 +127,16 @@ const pt: Catalog = {
   'files.zipTooLarge':
     'Os ficheiros têm mais de {mb} MB no total: é demasiado para um só arquivo neste navegador. Transfira-os um a um.',
   'files.zipFailed': 'Não foi possível criar o arquivo.',
-  'pdf.scanned':
-    'Este PDF é uma digitalização: contém imagens de páginas sem texto, por isso não há nada para ler. O reconhecimento de texto não está disponível aqui.',
+  'pdf.scanSeen': 'Digitalização · páginas que o assistente vê: {shown} de {total}',
+  'pdf.scanNoImages':
+    'Digitalização · este modelo de chat não lê imagens, por isso o assistente não a vê',
+  'pdf.mixedSeen': 'Páginas digitalizadas que o assistente vê como imagens: {shown} de {pages}',
+  'pdf.mixedNoImages': 'Páginas digitalizadas que este modelo de chat não consegue ler: {pages}',
+  'pdf.scanReading': 'A ler a digitalização {name}: página {page} de {total}',
+  'pdf.scanStop': 'Parar',
+  'pdf.scanUnreadable':
+    'Este PDF é uma digitalização, e nenhuma das suas páginas pôde ser lida como imagem.',
+  'pdf.scanStopped': 'Parado: nada de {name} foi anexado.',
   'pdf.failed':
     'Não foi possível ler este PDF. Pode estar danificado, protegido por palavra-passe ou ser demasiado grande.',
   'att.noImages':
@@ -377,6 +385,8 @@ const pt: Catalog = {
   'ks.title': 'Pesquisa nos seus ficheiros e conversas',
   'ks.lead':
     'O assistente consegue encontrar coisas nos ficheiros de texto do seu espaço de trabalho (notas, Markdown, CSV, JSON, HTML), no texto dos PDF anexados e nas suas conversas anteriores, sem que diga onde estão. O índice em que pesquisa fica só neste dispositivo e não custa nada: ao modelo que responde só vai o que a pesquisa encontra, como o resto da conversa. Os ficheiros com mais de {max} MB ficam de fora.',
+  'ks.scans':
+    'Um PDF digitalizado não tem texto, por isso não está nesta pesquisa: o assistente lê as páginas como imagens no chat em que o anexou.',
   'ks.on': 'Pesquisar nos meus ficheiros e conversas',
   'ks.off':
     'Desligado: o assistente não pode pesquisar nos seus ficheiros e conversas, e o índice é apagado deste dispositivo. Ligue-o para o criar de novo.',
@@ -451,6 +461,12 @@ const pt: Catalog = {
   'mcp.readOnly': 'só leitura',
   'mcp.toolsNote':
     'Uma ferramenta que não está marcada como só de leitura pergunta-lhe antes de ser executada.',
+  'mcp.skills': 'Competências deste servidor',
+  'mcp.skillsFor': 'Competências do servidor {name}',
+  'mcp.skillsNote':
+    'Experimental. As competências do servidor são oferecidas ao assistente, e é-lhe perguntado no chat antes de o texto de uma lhe chegar. Ativar volta a ligar, com o protocolo mais recente (2026-07-28) se o servidor o tiver.',
+  'mcp.questionsNote':
+    'Durante uma chamada a uma ferramenta, um servidor pode pedir-lhe que preencha um formulário. A sua resposta vai só para esse servidor: nunca para o assistente, e não é guardada.',
   'mcp.err.url':
     'Introduza um endereço web como https://example.com/mcp, sem nome de utilizador nem palavra-passe.',
   'mcp.err.insecure':
@@ -516,6 +532,52 @@ const pt: Catalog = {
   'awr.steer': 'Enviar ao assistente',
   'awr.stop': 'Parar',
   'awr.dismiss': 'Fechar',
+  'awr.elicitTitle': 'Uma pergunta de um servidor MCP',
+  'awr.elicitLead': 'O servidor MCP «{server}» pede-lhe uma resposta',
+  'awr.elicitDuring': 'durante',
+  'awr.elicitFrom': 'Do servidor «{server}»',
+  'awr.elicitRequired': 'obrigatório',
+  'awr.elicitChoose': 'Escolha…',
+  'awr.elicitSubmit': 'Enviar',
+  'awr.elicitDecline': 'Recusar',
+  'awr.elicitErr.required': '{field} é obrigatório.',
+  'awr.elicitErr.tooShort': '{field} tem de ter pelo menos {limit} caracteres.',
+  'awr.elicitErr.tooLong': '{field} pode ter no máximo {limit} caracteres.',
+  'awr.elicitErr.email': '{field} tem de ser um endereço de email.',
+  'awr.elicitErr.uri': '{field} tem de ser um endereço completo, como https://example.com.',
+  'awr.elicitErr.date': '{field} tem de ser uma data.',
+  'awr.elicitErr.dateTime': '{field} tem de ser uma data e uma hora.',
+  'awr.elicitErr.notNumber': '{field} tem de ser um número.',
+  'awr.elicitErr.notInteger': '{field} tem de ser um número inteiro.',
+  'awr.elicitErr.belowMinimum': '{field} tem de ser {limit} ou mais.',
+  'awr.elicitErr.aboveMaximum': '{field} tem de ser {limit} ou menos.',
+  'awr.elicitErr.notAnOption': '{field} tem de ser uma das opções.',
+  'awr.elicitErr.tooFew': '{field}: escolha pelo menos {limit}.',
+  'awr.elicitErr.tooMany': '{field}: escolha no máximo {limit}.',
+  'awr.elicitFix': 'Campos a corrigir: {count}',
+  'awr.elicitExpiresIn': 'Cancelada automaticamente dentro de {time}',
+  'awr.elicitExpires': 'Cancelada automaticamente se ninguém responder',
+  'awr.elicitAutomatic':
+    'Uma pergunta do servidor MCP «{server}» teve resposta automática e a chamada à sua ferramenta não terminou: {reason}.',
+  'awr.elicitReason.timeout': 'ninguém respondeu a tempo',
+  'awr.elicitReason.stopped': 'a execução foi parada',
+  'awr.elicitReason.caps': 'já tinham sido feitas demasiadas perguntas',
+  'awr.elicitReason.cannotShow': 'a pergunta não pode ser mostrada aqui',
+  'awr.elicitReason.subagent': 'um ajudante não pode fazer-lhe perguntas',
+  'awr.elicitReason.invalidAnswer': 'a resposta não correspondia ao formulário e não foi enviada',
+  'awr.skillLead': 'O servidor «{server}» oferece a competência «{skill}»',
+  'awr.skillSize': 'SKILL.md {size}',
+  'awr.skillSizeFiles': 'SKILL.md {size} · mais ficheiros: {count}',
+  'awr.skillByUri': 'Não está na lista do servidor: o assistente pediu-a pelo endereço.',
+  'awr.skillNested': 'Está dentro da competência «{enclosing}»: permitir essa não permitiu esta.',
+  'awr.skillPreview': 'Mostrar o que o assistente leria',
+  'awr.skillFiles': 'Os seus ficheiros são lidos como texto e nunca executados: {paths}',
+  'awr.skillFilesMore':
+    'Os seus ficheiros são lidos como texto e nunca executados: {paths} e mais {count}',
+  'awr.skillNote':
+    'Instruções escritas pelo servidor «{server}», não por si. Só chegam ao assistente se o permitir, e voltará a ser perguntado se o servidor as alterar. Não podem mudar as regras nem as permissões do assistente.',
+  'awr.skillAlways': 'Sempre para este servidor',
+  'awr.skillDeclined': 'a pessoa recusou a competência',
   'awr.model': 'Modelo',
   'awr.toolConsent': 'Permissão para ferramentas',
   'awr.mode.autopilot': 'Auto',

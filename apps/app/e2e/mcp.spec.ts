@@ -118,7 +118,7 @@ test('a server without authorization: connected, its tools listed; in a run a re
 
   // Switched off: not connected, and its tools are no longer the assistant's.
   await page.getByRole('button', { name: 'Settings' }).click()
-  await row(page, 'docs').getByRole('switch').uncheck()
+  await row(page, 'docs').getByRole('switch', { name: 'Use the server docs' }).uncheck()
   await expect(row(page, 'docs').getByRole('status')).toHaveText('Off')
   await page.getByRole('button', { name: 'Back to the chat' }).click()
   const before = calls.length

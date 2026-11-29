@@ -128,8 +128,16 @@ const de: Catalog = {
   'files.zipTooLarge':
     'Die Dateien sind zusammen größer als {mb} MB: zu viel für ein Archiv in diesem Browser. Laden Sie sie einzeln herunter.',
   'files.zipFailed': 'Das Archiv konnte nicht erstellt werden.',
-  'pdf.scanned':
-    'Dieses PDF ist ein Scan: Es enthält Bilder von Seiten ohne Text, daher gibt es nichts zu lesen. Texterkennung ist hier nicht verfügbar.',
+  'pdf.scanSeen': 'Scan · Seiten, die der Assistent sieht: {shown} von {total}',
+  'pdf.scanNoImages':
+    'Scan · dieses Chatmodell kann keine Bilder lesen, der Assistent sieht ihn also nicht',
+  'pdf.mixedSeen': 'Gescannte Seiten, die der Assistent als Bilder sieht: {shown} von {pages}',
+  'pdf.mixedNoImages': 'Gescannte Seiten, die dieses Chatmodell nicht lesen kann: {pages}',
+  'pdf.scanReading': 'Der Scan {name} wird gelesen: Seite {page} von {total}',
+  'pdf.scanStop': 'Stopp',
+  'pdf.scanUnreadable':
+    'Dieses PDF ist ein Scan, und keine seiner Seiten konnte als Bild gelesen werden.',
+  'pdf.scanStopped': 'Gestoppt: Von {name} wurde nichts angehängt.',
   'pdf.failed':
     'Dieses PDF konnte nicht gelesen werden. Es ist möglicherweise beschädigt, passwortgeschützt oder zu groß.',
   'att.noImages':
@@ -380,6 +388,8 @@ const de: Catalog = {
   'ks.title': 'Suche in deinen Dateien und Chats',
   'ks.lead':
     'Der Assistent findet Dinge in den Textdateien deines Arbeitsbereichs (Notizen, Markdown, CSV, JSON, HTML), im Text angehängter PDFs und in deinen früheren Chats, ohne dass du sagen musst, wo sie sind. Der Index, den er durchsucht, liegt nur auf diesem Gerät und kostet nichts: Nur was eine Suche findet, geht an das Modell, das antwortet, wie der Rest des Chats. Dateien über {max} MB bleiben außen vor.',
+  'ks.scans':
+    'Ein gescanntes PDF hat keinen Text und ist daher nicht in dieser Suche: Der Assistent liest seine Seiten als Bilder in dem Chat, an den Sie es angehängt haben.',
   'ks.on': 'Meine Dateien und Chats durchsuchen',
   'ks.off':
     'Aus: Der Assistent kann deine Dateien und Chats nicht durchsuchen, und der Index ist von diesem Gerät gelöscht. Schalte es ein, um ihn neu aufzubauen.',
@@ -454,6 +464,12 @@ const de: Catalog = {
   'mcp.tools': 'Tools: {count}',
   'mcp.readOnly': 'nur lesend',
   'mcp.toolsNote': 'Ein Tool, das nicht als „nur lesend“ markiert ist, fragt Sie, bevor es läuft.',
+  'mcp.skills': 'Skills dieses Servers',
+  'mcp.skillsFor': 'Skills des Servers {name}',
+  'mcp.skillsNote':
+    'Experimentell. Die Skills des Servers werden dem Assistenten angeboten, und bevor der Text eines Skills ihn erreicht, werden Sie im Chat gefragt. Beim Einschalten wird neu verbunden, mit dem neueren Protokoll (2026-07-28), wo der Server es hat.',
+  'mcp.questionsNote':
+    'Während eines Werkzeugaufrufs kann ein Server Sie bitten, ein Formular auszufüllen. Ihre Antwort geht nur an diesen Server: nie an den Assistenten, und sie wird nicht gespeichert.',
   'mcp.err.url':
     'Geben Sie eine Webadresse wie https://example.com/mcp ein, ohne Benutzernamen oder Passwort darin.',
   'mcp.err.insecure':
@@ -515,6 +531,55 @@ const de: Catalog = {
   'awr.steer': 'An den Assistenten senden',
   'awr.stop': 'Anhalten',
   'awr.dismiss': 'Schließen',
+  'awr.elicitTitle': 'Eine Frage von einem MCP-Server',
+  'awr.elicitLead': 'Der MCP-Server „{server}“ bittet um Ihre Eingabe',
+  'awr.elicitDuring': 'während',
+  'awr.elicitFrom': 'Vom Server „{server}“',
+  'awr.elicitRequired': 'Pflichtfeld',
+  'awr.elicitChoose': 'Auswählen…',
+  'awr.elicitSubmit': 'Absenden',
+  'awr.elicitDecline': 'Ablehnen',
+  'awr.elicitErr.required': '„{field}“ ist ein Pflichtfeld.',
+  'awr.elicitErr.tooShort': '„{field}“ muss mindestens {limit} Zeichen haben.',
+  'awr.elicitErr.tooLong': '„{field}“ darf höchstens {limit} Zeichen haben.',
+  'awr.elicitErr.email': '„{field}“ muss eine E-Mail-Adresse sein.',
+  'awr.elicitErr.uri': '„{field}“ muss eine vollständige Adresse sein, etwa https://example.com.',
+  'awr.elicitErr.date': '„{field}“ muss ein Datum sein.',
+  'awr.elicitErr.dateTime': '„{field}“ muss ein Datum mit Uhrzeit sein.',
+  'awr.elicitErr.notNumber': '„{field}“ muss eine Zahl sein.',
+  'awr.elicitErr.notInteger': '„{field}“ muss eine ganze Zahl sein.',
+  'awr.elicitErr.belowMinimum': '„{field}“ muss {limit} oder mehr sein.',
+  'awr.elicitErr.aboveMaximum': '„{field}“ muss {limit} oder weniger sein.',
+  'awr.elicitErr.notAnOption': '„{field}“ muss eine der Optionen sein.',
+  'awr.elicitErr.tooFew': '{field}: Wählen Sie mindestens {limit}.',
+  'awr.elicitErr.tooMany': '{field}: Wählen Sie höchstens {limit}.',
+  'awr.elicitFix': 'Zu korrigierende Felder: {count}',
+  'awr.elicitExpiresIn': 'Wird automatisch abgebrochen in {time}',
+  'awr.elicitExpires': 'Wird automatisch abgebrochen, wenn niemand antwortet',
+  'awr.elicitAutomatic':
+    'Eine Frage des MCP-Servers „{server}“ wurde automatisch beantwortet, und sein Werkzeugaufruf wurde nicht abgeschlossen: {reason}.',
+  'awr.elicitReason.timeout': 'niemand hat rechtzeitig geantwortet',
+  'awr.elicitReason.stopped': 'der Lauf wurde gestoppt',
+  'awr.elicitReason.caps': 'es wurden schon zu viele Fragen gestellt',
+  'awr.elicitReason.cannotShow': 'die Frage kann hier nicht angezeigt werden',
+  'awr.elicitReason.subagent': 'ein Helfer darf Sie nicht fragen',
+  'awr.elicitReason.invalidAnswer':
+    'die Antwort passte nicht zum Formular und wurde nicht gesendet',
+  'awr.skillLead': 'Der Server „{server}“ bietet den Skill „{skill}“ an',
+  'awr.skillSize': 'SKILL.md {size}',
+  'awr.skillSizeFiles': 'SKILL.md {size} · weitere Dateien: {count}',
+  'awr.skillByUri':
+    'Nicht in der Liste des Servers: Der Assistent hat ihn über seine Adresse angefordert.',
+  'awr.skillNested':
+    'Er liegt im Skill „{enclosing}“: Dessen Freigabe hat diesen nicht freigegeben.',
+  'awr.skillPreview': 'Zeigen, was der Assistent lesen würde',
+  'awr.skillFiles': 'Seine Dateien werden als Text gelesen und nie ausgeführt: {paths}',
+  'awr.skillFilesMore':
+    'Seine Dateien werden als Text gelesen und nie ausgeführt: {paths} und {count} weitere',
+  'awr.skillNote':
+    'Anweisungen vom Server „{server}“, nicht von Ihnen. Sie erreichen den Assistenten nur, wenn Sie es erlauben, und Sie werden erneut gefragt, wenn der Server sie ändert. Sie können die Regeln und Freigaben des Assistenten nicht ändern.',
+  'awr.skillAlways': 'Immer für diesen Server',
+  'awr.skillDeclined': 'die Person hat den Skill abgelehnt',
   'awr.model': 'Modell',
   'awr.toolConsent': 'Erlaubnis für Werkzeuge',
   'awr.mode.autopilot': 'Auto',

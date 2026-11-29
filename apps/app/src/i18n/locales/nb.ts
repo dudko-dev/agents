@@ -122,8 +122,15 @@ const nb: Catalog = {
   'files.zipTooLarge':
     'Filene er til sammen større enn {mb} MB: det er for mye for ett arkiv i denne nettleseren. Last dem ned én om gangen.',
   'files.zipFailed': 'Arkivet kunne ikke opprettes.',
-  'pdf.scanned':
-    'Denne PDF-en er en skanning: bilder av sider uten tekst, så det er ingenting å lese. Tekstgjenkjenning er ikke tilgjengelig her.',
+  'pdf.scanSeen': 'Skanning · sider assistenten ser: {shown} av {total}',
+  'pdf.scanNoImages':
+    'Skanning · denne chatmodellen kan ikke lese bilder, så assistenten ser den ikke',
+  'pdf.mixedSeen': 'Skannede sider assistenten ser som bilder: {shown} av {pages}',
+  'pdf.mixedNoImages': 'Skannede sider denne chatmodellen ikke kan lese: {pages}',
+  'pdf.scanReading': 'Leser skanningen {name}: side {page} av {total}',
+  'pdf.scanStop': 'Stopp',
+  'pdf.scanUnreadable': 'Denne PDF-en er en skanning, og ingen av sidene kunne leses som bilde.',
+  'pdf.scanStopped': 'Stoppet: ingenting av {name} ble lagt ved.',
   'pdf.failed':
     'Denne PDF-en kunne ikke leses. Den kan være skadet, passordbeskyttet eller for stor.',
   'att.noImages':
@@ -364,6 +371,8 @@ const nb: Catalog = {
   'ks.title': 'Søk i filene og chattene dine',
   'ks.lead':
     'Assistenten kan finne ting i tekstfilene i arbeidsområdet ditt (notater, Markdown, CSV, JSON, HTML), i teksten fra vedlagte PDF-er og i de tidligere chattene dine, uten at du sier hvor de er. Indeksen den søker i, ligger bare på denne enheten og koster ingenting: bare det et søk finner, går til modellen som svarer, som resten av chatten. Filer over {max} MB utelates.',
+  'ks.scans':
+    'En skannet PDF har ingen tekst, så den er ikke med i dette søket: assistenten leser sidene som bilder i chatten du la den ved i.',
   'ks.on': 'Søk i filene og chattene mine',
   'ks.off':
     'Av: assistenten kan ikke søke i filene og chattene dine, og indeksen er slettet fra denne enheten. Slå det på for å bygge den på nytt.',
@@ -437,6 +446,12 @@ const nb: Catalog = {
   'mcp.tools': 'Verktøy: {count}',
   'mcp.readOnly': 'skrivebeskyttet',
   'mcp.toolsNote': 'Et verktøy som ikke er merket som skrivebeskyttet, spør deg før det kjører.',
+  'mcp.skills': 'Ferdigheter fra denne serveren',
+  'mcp.skillsFor': 'Ferdigheter fra serveren {name}',
+  'mcp.skillsNote':
+    'Eksperimentelt. Serverens ferdigheter tilbys assistenten, og du blir spurt i chatten før teksten i en av dem når den. Når du slår det på, kobles det til på nytt, med den nyere protokollen (2026-07-28) hvis serveren har den.',
+  'mcp.questionsNote':
+    'Under et verktøykall kan en server be deg fylle ut et skjema. Svaret ditt går bare til den serveren: aldri til assistenten, og det lagres ikke.',
   'mcp.err.url':
     'Skriv inn en nettadresse som https://example.com/mcp, uten brukernavn eller passord i den.',
   'mcp.err.insecure': 'Bare https://-adresser kan brukes (http:// virker bare for localhost).',
@@ -496,6 +511,52 @@ const nb: Catalog = {
   'awr.steer': 'Send til assistenten',
   'awr.stop': 'Stopp',
   'awr.dismiss': 'Lukk',
+  'awr.elicitTitle': 'Et spørsmål fra en MCP-server',
+  'awr.elicitLead': 'MCP-serveren «{server}» ber om svaret ditt',
+  'awr.elicitDuring': 'under',
+  'awr.elicitFrom': 'Fra serveren «{server}»',
+  'awr.elicitRequired': 'påkrevd',
+  'awr.elicitChoose': 'Velg…',
+  'awr.elicitSubmit': 'Send',
+  'awr.elicitDecline': 'Avslå',
+  'awr.elicitErr.required': '{field} er påkrevd.',
+  'awr.elicitErr.tooShort': '{field} må ha minst {limit} tegn.',
+  'awr.elicitErr.tooLong': '{field} kan ha høyst {limit} tegn.',
+  'awr.elicitErr.email': '{field} må være en e-postadresse.',
+  'awr.elicitErr.uri': '{field} må være en fullstendig adresse, for eksempel https://example.com.',
+  'awr.elicitErr.date': '{field} må være en dato.',
+  'awr.elicitErr.dateTime': '{field} må være en dato og et klokkeslett.',
+  'awr.elicitErr.notNumber': '{field} må være et tall.',
+  'awr.elicitErr.notInteger': '{field} må være et heltall.',
+  'awr.elicitErr.belowMinimum': '{field} må være {limit} eller mer.',
+  'awr.elicitErr.aboveMaximum': '{field} må være {limit} eller mindre.',
+  'awr.elicitErr.notAnOption': '{field} må være ett av alternativene.',
+  'awr.elicitErr.tooFew': '{field}: velg minst {limit}.',
+  'awr.elicitErr.tooMany': '{field}: velg høyst {limit}.',
+  'awr.elicitFix': 'Felt som må rettes: {count}',
+  'awr.elicitExpiresIn': 'Avbrytes automatisk om {time}',
+  'awr.elicitExpires': 'Avbrytes automatisk hvis ingen svarer',
+  'awr.elicitAutomatic':
+    'Et spørsmål fra MCP-serveren «{server}» ble besvart automatisk, og kallet på verktøyet ble ikke fullført: {reason}.',
+  'awr.elicitReason.timeout': 'ingen svarte i tide',
+  'awr.elicitReason.stopped': 'kjøringen ble stoppet',
+  'awr.elicitReason.caps': 'det var allerede stilt for mange spørsmål',
+  'awr.elicitReason.cannotShow': 'spørsmålet kan ikke vises her',
+  'awr.elicitReason.subagent': 'en hjelper får ikke spørre deg',
+  'awr.elicitReason.invalidAnswer': 'svaret passet ikke skjemaet og ble ikke sendt',
+  'awr.skillLead': 'Serveren «{server}» tilbyr ferdigheten «{skill}»',
+  'awr.skillSize': 'SKILL.md {size}',
+  'awr.skillSizeFiles': 'SKILL.md {size} · flere filer: {count}',
+  'awr.skillByUri': 'Ikke i serverens liste: assistenten ba om den via adressen.',
+  'awr.skillNested':
+    'Den ligger inne i ferdigheten «{enclosing}»: å tillate den tillot ikke denne.',
+  'awr.skillPreview': 'Vis hva assistenten ville lest',
+  'awr.skillFiles': 'Filene leses som tekst og kjøres aldri: {paths}',
+  'awr.skillFilesMore': 'Filene leses som tekst og kjøres aldri: {paths} og {count} til',
+  'awr.skillNote':
+    'Instruksjoner skrevet av serveren «{server}», ikke av deg. De når assistenten bare hvis du tillater det, og du blir spurt igjen hvis serveren endrer dem. De kan ikke endre assistentens regler eller godkjenninger.',
+  'awr.skillAlways': 'Alltid for denne serveren',
+  'awr.skillDeclined': 'personen avslo ferdigheten',
   'awr.model': 'Modell',
   'awr.toolConsent': 'Tillatelse til verktøy',
   'awr.mode.autopilot': 'Auto',

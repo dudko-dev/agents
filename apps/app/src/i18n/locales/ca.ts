@@ -130,8 +130,16 @@ const ca: Catalog = {
   'files.zipTooLarge':
     'Els fitxers ocupen més de {mb} MB en total: és massa per a un sol arxiu en aquest navegador. Baixa’ls d’un en un.',
   'files.zipFailed': 'No s’ha pogut crear l’arxiu.',
-  'pdf.scanned':
-    'Aquest PDF és un escaneig: conté imatges de pàgines sense text, així que no hi ha res per llegir. Aquí no hi ha reconeixement de text.',
+  'pdf.scanSeen': "Escaneig · pàgines que veu l'assistent: {shown} de {total}",
+  'pdf.scanNoImages':
+    "Escaneig · aquest model de xat no llegeix imatges, així que l'assistent no el veu",
+  'pdf.mixedSeen': "Pàgines escanejades que l'assistent veu com a imatges: {shown} de {pages}",
+  'pdf.mixedNoImages': 'Pàgines escanejades que aquest model de xat no pot llegir: {pages}',
+  'pdf.scanReading': "S'està llegint l'escaneig {name}: pàgina {page} de {total}",
+  'pdf.scanStop': 'Atura',
+  'pdf.scanUnreadable':
+    "Aquest PDF és un escaneig i no s'ha pogut llegir cap de les seves pàgines com a imatge.",
+  'pdf.scanStopped': "Aturat: no s'ha adjuntat res de {name}.",
   'pdf.failed':
     'No s’ha pogut llegir aquest PDF. Pot estar malmès, protegit amb contrasenya o ser massa gran.',
   'att.noImages':
@@ -377,6 +385,8 @@ const ca: Catalog = {
   'ks.title': 'Cerca als teus fitxers i xats',
   'ks.lead':
     'L’assistent pot trobar coses als fitxers de text del teu espai de treball (notes, Markdown, CSV, JSON, HTML), al text dels PDF adjunts i als teus xats anteriors, sense que li diguis on són. L’índex on cerca és només en aquest dispositiu i no costa res: al model que respon només hi arriba el que troba la cerca, com la resta del xat. Els fitxers de més de {max} MB es deixen fora.',
+  'ks.scans':
+    "Un PDF escanejat no té text, així que no és en aquesta cerca: l'assistent en llegeix les pàgines com a imatges al xat on l'heu adjuntat.",
   'ks.on': 'Cerca als meus fitxers i xats',
   'ks.off':
     'Desactivat: l’assistent no pot cercar als teus fitxers i xats, i l’índex s’esborra d’aquest dispositiu. Activa-ho per tornar-lo a crear.',
@@ -452,6 +462,12 @@ const ca: Catalog = {
   'mcp.readOnly': 'només lectura',
   'mcp.toolsNote':
     'Una eina que no està marcada com de només lectura us pregunta abans d’executar-se.',
+  'mcp.skills': 'Habilitats d’aquest servidor',
+  'mcp.skillsFor': 'Habilitats del servidor {name}',
+  'mcp.skillsNote':
+    'Experimental. Les habilitats del servidor s’ofereixen a l’assistent, i se us pregunta al xat abans que el text d’una li arribi. Activar-ho torna a connectar, amb el protocol més nou (2026-07-28) si el servidor el té.',
+  'mcp.questionsNote':
+    'Durant una crida a una eina, un servidor us pot demanar que ompliu un formulari. La vostra resposta va només a aquest servidor: mai a l’assistent, i no es desa.',
   'mcp.err.url':
     'Escriviu una adreça web com https://example.com/mcp, sense nom d’usuari ni contrasenya.',
   'mcp.err.insecure':
@@ -517,6 +533,52 @@ const ca: Catalog = {
   'awr.steer': 'Envia a l’assistent',
   'awr.stop': 'Atura',
   'awr.dismiss': 'Tanca',
+  'awr.elicitTitle': 'Una pregunta d’un servidor MCP',
+  'awr.elicitLead': 'El servidor MCP «{server}» us demana una resposta',
+  'awr.elicitDuring': 'durant',
+  'awr.elicitFrom': 'Del servidor «{server}»',
+  'awr.elicitRequired': 'obligatori',
+  'awr.elicitChoose': 'Trieu…',
+  'awr.elicitSubmit': 'Envia',
+  'awr.elicitDecline': 'Rebutja',
+  'awr.elicitErr.required': '{field} és obligatori.',
+  'awr.elicitErr.tooShort': '{field} ha de tenir almenys {limit} caràcters.',
+  'awr.elicitErr.tooLong': '{field} pot tenir com a màxim {limit} caràcters.',
+  'awr.elicitErr.email': '{field} ha de ser una adreça electrònica.',
+  'awr.elicitErr.uri': '{field} ha de ser una adreça completa, com ara https://example.com.',
+  'awr.elicitErr.date': '{field} ha de ser una data.',
+  'awr.elicitErr.dateTime': '{field} ha de ser una data i una hora.',
+  'awr.elicitErr.notNumber': '{field} ha de ser un nombre.',
+  'awr.elicitErr.notInteger': '{field} ha de ser un nombre enter.',
+  'awr.elicitErr.belowMinimum': '{field} ha de ser {limit} o més.',
+  'awr.elicitErr.aboveMaximum': '{field} ha de ser {limit} o menys.',
+  'awr.elicitErr.notAnOption': '{field} ha de ser una de les opcions.',
+  'awr.elicitErr.tooFew': '{field}: trieu-ne almenys {limit}.',
+  'awr.elicitErr.tooMany': '{field}: trieu-ne com a màxim {limit}.',
+  'awr.elicitFix': 'Camps per corregir: {count}',
+  'awr.elicitExpiresIn': 'Es cancel·la automàticament d’aquí a {time}',
+  'awr.elicitExpires': 'Es cancel·la automàticament si ningú no respon',
+  'awr.elicitAutomatic':
+    'Una pregunta del servidor MCP «{server}» s’ha respost automàticament i la crida a la seva eina no ha acabat: {reason}.',
+  'awr.elicitReason.timeout': 'ningú no ha respost a temps',
+  'awr.elicitReason.stopped': 'l’execució s’ha aturat',
+  'awr.elicitReason.caps': 'ja s’havien fet massa preguntes',
+  'awr.elicitReason.cannotShow': 'la pregunta no es pot mostrar aquí',
+  'awr.elicitReason.subagent': 'un ajudant no us pot fer preguntes',
+  'awr.elicitReason.invalidAnswer': 'la resposta no s’ajustava al formulari i no s’ha enviat',
+  'awr.skillLead': 'El servidor «{server}» ofereix l’habilitat «{skill}»',
+  'awr.skillSize': 'SKILL.md {size}',
+  'awr.skillSizeFiles': 'SKILL.md {size} · més fitxers: {count}',
+  'awr.skillByUri': 'No és a la llista del servidor: l’assistent l’ha demanada per l’adreça.',
+  'awr.skillNested': 'És dins l’habilitat «{enclosing}»: permetre aquella no ha permès aquesta.',
+  'awr.skillPreview': 'Mostra el que llegiria l’assistent',
+  'awr.skillFiles': 'Els seus fitxers es llegeixen com a text i no s’executen mai: {paths}',
+  'awr.skillFilesMore':
+    'Els seus fitxers es llegeixen com a text i no s’executen mai: {paths} i {count} més',
+  'awr.skillNote':
+    'Instruccions escrites pel servidor «{server}», no per vós. Només arriben a l’assistent si ho permeteu, i se us tornarà a preguntar si el servidor les canvia. No poden canviar les regles ni els permisos de l’assistent.',
+  'awr.skillAlways': 'Sempre per a aquest servidor',
+  'awr.skillDeclined': 'la persona ha rebutjat l’habilitat',
   'awr.model': 'Model',
   'awr.toolConsent': 'Permís per a les eines',
   'awr.mode.autopilot': 'Auto',

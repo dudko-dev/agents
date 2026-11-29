@@ -292,6 +292,7 @@ export const fullWorld = (): World => {
       auth: 'headers',
       headerNames: ['Authorization'],
       enabled: true,
+      skills: false,
     },
     {
       id: 'srv-bbbb-0002',
@@ -300,6 +301,7 @@ export const fullWorld = (): World => {
       auth: 'oauth',
       headerNames: [],
       enabled: true,
+      skills: false,
     },
   ]
   w.headers.set('srv-aaaa-0001', { Authorization: FAKE_HEADER })
