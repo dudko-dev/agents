@@ -77,6 +77,8 @@ Optional env vars (see env.example for the full list):
   AGENT_MEDIA_PROVIDER_TYPE   the provider of those models when not the main one (+ AGENT_MEDIA_API_KEY / _BASE_URL)
   AGENT_MEDIA_DIR             where generated files are kept (default ./agent-media)
   AGENT_MEDIA_MAX_CALLS       media calls one run may make (default 8; 0 = no cap)
+  AGENT_MEDIA_FIT_REFERENCE   auto | on | off: a reference picture over 4096 px / 8 MiB sent smaller with sharp
+                              when installed (npm install sharp; default auto), else refused
   AGENT_SPEECH_VOICE          the default voice of generate_speech (provider-specific id)
   AGENT_SANDBOX               on lets the model run JavaScript it wrote (run_js; needs quickjs-emscripten)
   AGENT_SANDBOX_TIMEOUT_MS    time limit of one run (default 5000, at most 60000)
