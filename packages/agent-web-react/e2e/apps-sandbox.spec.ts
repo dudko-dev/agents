@@ -136,6 +136,11 @@ test('guard: a hostile app keeps to its own origin - its storage, never the page
     expect(await verdict(name), name).toBe('blocked')
   }
   expect(await verdict('parent-frame')).toBe('attempted')
+  // The sandbox page's header policy: WebAssembly compiles, code from strings does not.
+  expect(await verdict('wasm')).toBe('allowed: 3')
+  for (const name of ['eval', 'new-function', 'string-timer']) {
+    expect(await verdict(name), name).toBe('blocked')
+  }
   expect(await verdict('fetch-declared')).toBe('allowed: 200')
   expect(declared.hits).toEqual(['/declared?fetch'])
   // A real Origin: its APIs can allow it by name.

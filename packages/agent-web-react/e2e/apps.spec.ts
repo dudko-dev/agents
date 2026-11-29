@@ -231,6 +231,11 @@ test('guard: what a hostile app tries fails - the page, storage, other origins, 
   ]) {
     expect(await verdict(name), name).toBe('blocked')
   }
+  // WebAssembly compiles ('wasm-unsafe-eval'); code from strings does not ('unsafe-eval' never).
+  expect(await verdict('wasm')).toBe('allowed: 3')
+  for (const name of ['eval', 'new-function', 'string-timer']) {
+    expect(await verdict(name), name).toBe('blocked')
+  }
   // The origin the resource declared is reachable: the policy comes from the metadata.
   expect(await verdict('fetch-declared')).toBe('allowed: 200')
   expect(declared.hits).toEqual(['/declared?fetch'])

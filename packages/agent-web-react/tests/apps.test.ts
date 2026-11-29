@@ -59,7 +59,8 @@ test('guard csp: nothing declared, no network at all - and nothing a policy coul
   const policy = mcpAppCsp()
   assert.equal(directive(policy, 'default-src'), "default-src 'none'")
   assert.equal(directive(policy, 'connect-src'), "connect-src 'none'")
-  assert.equal(directive(policy, 'script-src'), "script-src 'unsafe-inline'")
+  // WebAssembly compiles; eval / new Function / string timers do not ('unsafe-eval' never).
+  assert.equal(directive(policy, 'script-src'), "script-src 'unsafe-inline' 'wasm-unsafe-eval'")
   assert.equal(directive(policy, 'img-src'), 'img-src data: blob:')
   for (const name of [
     'frame-src',
@@ -71,7 +72,7 @@ test('guard csp: nothing declared, no network at all - and nothing a policy coul
   ]) {
     assert.equal(directive(policy, name), `${name} 'none'`, name)
   }
-  assert.doesNotMatch(policy, /https?:|\*|'self'|unsafe-eval/)
+  assert.doesNotMatch(policy, /https?:|\*|'self'|'unsafe-eval'/)
 })
 
 test('guard csp: declared origins and only them, each re-checked - an injected directive goes nowhere', () => {
@@ -89,14 +90,14 @@ test('guard csp: declared origins and only them, each re-checked - an injected d
   assert.equal(directive(policy, 'connect-src'), 'connect-src https://api.example.com')
   assert.equal(
     directive(policy, 'script-src'),
-    "script-src 'unsafe-inline' https://cdn.example.com",
+    "script-src 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.example.com",
   )
   assert.equal(directive(policy, 'style-src'), "style-src 'unsafe-inline' https://cdn.example.com")
   assert.equal(directive(policy, 'font-src'), 'font-src data: https://cdn.example.com')
   // Frames and <base> are never granted: a frame the app may embed is a place it may go.
   assert.equal(directive(policy, 'frame-src'), "frame-src 'none'")
   assert.equal(directive(policy, 'base-uri'), "base-uri 'none'")
-  assert.doesNotMatch(policy, /ok\.example|\*|unsafe-eval|player\.example|base\.example/)
+  assert.doesNotMatch(policy, /ok\.example|\*|'unsafe-eval'|player\.example|base\.example/)
   assert.equal(policy.split(';').length, mcpAppCsp().split(';').length, 'no directive was added')
   // What the app is told it was granted: the same lists.
   assert.deepEqual(
