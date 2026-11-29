@@ -1519,3 +1519,11 @@ h1 {
     padding-bottom: 16px;
   }
 }
+
+/* A phone's header keeps the app's name: under 360 px the conversation's total gives way (each
+   answer still shows its own usage under it). */
+@media (max-width: 359px) {
+  .app .awr-chat__header .awr-usage {
+    display: none;
+  }
+}
