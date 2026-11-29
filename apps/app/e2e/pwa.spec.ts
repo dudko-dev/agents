@@ -86,6 +86,32 @@ test('offline: the app shell opens and says the provider needs a network; nothin
   await context.setOffline(false)
 })
 
+test('offline from the first load the worker controls: every file comes from its caches, whatever Vary the server sent', async ({
+  page,
+  context,
+}) => {
+  // Vite's preview answers `Vary: Origin` (a CDN may too; the site's own headers do not). The
+  // install's copies were fetched without an Origin, a page's module requests carry one: matched
+  // with Vary, they missed, the worker went to the network, and offline the app did not start
+  // (it failed in CI). Under the preview this is that case; under the site's headers the same
+  // first offline start.
+  const failed: string[] = []
+  page.on('requestfailed', (r) => {
+    if (new URL(r.url()).pathname.startsWith('/app/assets/')) failed.push(new URL(r.url()).pathname)
+  })
+  await page.goto('./')
+  await page.evaluate(() => navigator.serviceWorker.ready)
+  // Installed; this page is not controlled yet. Offline now: the next load is the first one the
+  // worker controls, and every file it asks for must come from the install's cache.
+  await context.setOffline(true)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Your assistant, in this browser' })).toBeVisible()
+  await expect(page.getByRole('status')).toContainText('answers need a connection to the provider')
+  await page.waitForLoadState('networkidle')
+  expect(failed).toEqual([])
+  await context.setOffline(false)
+})
+
 const cachedUrls = (page: import('@playwright/test').Page) =>
   page.evaluate(async () => {
     const urls: string[] = []
