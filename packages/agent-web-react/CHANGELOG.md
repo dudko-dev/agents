@@ -1,3 +1,11 @@
+# 0.0.38 / 2026-11-29
+
+### :tada: Enhancements
+- Attachments are judged by what is sent: `attachments.maxBytes` holds a picture after it is downscaled (a 13 MB photo goes as a few hundred KB) and a file the host's `convertFile` turns into text by its text. The original of a file the composer transforms has its own bounds, checked before it is read or decoded: `attachments.maxSourceBytes` (default 50 MB, never below `maxBytes`) and, for a picture, `attachments.imageMaxSourcePixels` (default 200 MP, read from the PNG / JPEG / WebP header by the new `imageSizeOf`, nothing decoded) (#133)
+- Limits per message: `attachments.maxImages` (default 20) and `attachments.maxTotalBytes` (default 20 MB, a picture as downscaled, a converted file as its text). A file that does not fit is left out and said, the rest kept; a picture past the count is not read (#133)
+- The "downscaled from" / "converted from" note is drawn in the chip under the name (`.awr-file__note`), not only as a tooltip. Labels `downscaledFrom`, `convertedFrom` (both were hard-coded English), `tooManyPixels`, `tooManyImages`, `messageTooLarge` (#133)
+- Exported: `ATTACHMENT_BOUNDS`, `attachmentTransformOf`, `attachmentOverLimit`, `messageOverLimit`, `imageSizeOf`; types `AttachmentBounds`, `AttachmentTransform`, `AttachmentOverLimit` (#133)
+
 # 0.0.37 / 2026-11-29
 
 ### :tada: Enhancements
