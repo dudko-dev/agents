@@ -620,6 +620,8 @@ export const prepareReferences = async (
     }
     checkReferenceTotal(total)
     out.fitted.sort((a, b) => out.paths.indexOf(a) - out.paths.indexOf(b))
+    // Belt and braces: what is sent passes the checks of what is sent, whichever way it came.
+    out.bytes.forEach((bytes, i) => acceptReference(bytes, what[i]))
   }
   return out
 }

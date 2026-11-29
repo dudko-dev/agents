@@ -17,7 +17,7 @@ import { isReadOnlyTool } from '../src/approval.ts'
 import { runContext } from '../src/context.ts'
 import type { IRunState } from '../src/internal.ts'
 import { attachRunFiles, createMedia, type IMediaConfig, type IRunFile } from '../src/media.ts'
-import { fitReferenceInWorker } from '../src/media-fit.ts'
+import { fitReferenceInWorker, fitReferenceWorkerStats } from '../src/media-fit.ts'
 import {
   GENERATE_IMAGE_TOOL,
   imageDimensions,
@@ -902,6 +902,15 @@ test('fit: the hook is awaited, under a time bound - an async hook that never an
 
 const FIT_MODULE = new URL('./fixtures/fit-reference-module.ts', import.meta.url)
 
+// Resolves once `predicate` holds (bounded generously: the bound costs time only on a failure).
+const until = async (predicate: () => boolean, what: string, ms = 30_000): Promise<void> => {
+  const deadline = Date.now() + ms
+  while (!predicate()) {
+    if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}`)
+    await new Promise((resolve) => setTimeout(resolve, 5))
+  }
+}
+
 test("fitReferenceInWorker: the host's module runs in a worker thread - the bytes transferred, not copied; its answer checked by the agent", async () => {
   const fit = fitReferenceInWorker(FIT_MODULE)
   const bytes = jpegOf(6000, 4000, 70_000)
@@ -984,15 +993,20 @@ test('fitReferenceInWorker: a synchronous loop in the worker is terminated at th
     assert.ok(ticks >= 5, `the event loop kept running (${ticks} ticks)`)
     assert.equal(image.calls.length, 0)
   })
+  // The spinning worker is gone, not left behind.
+  await until(() => fitReferenceWorkerStats.running === 0, 'the worker was terminated')
   // And a stop terminates it too.
+  const started = fitReferenceWorkerStats.started
   const stop = new AbortController()
   const pending = fit(
     { bytes: jpegOf(6000, 4000), mediaType: 'image/jpeg', width: 6000, height: 4000, path: '/a' },
     { maxSide: 4096, maxBytes: 1_000 },
     { signal: stop.signal },
   )
+  assert.equal(fitReferenceWorkerStats.started, started + 1)
   stop.abort(new Error('stopped'))
   await assert.rejects(pending, /^Error: stopped$/)
+  await until(() => fitReferenceWorkerStats.running === 0, 'the stopped worker was terminated')
 })
 
 // ── generate_speech ──────────────────────────────────────────────────────────

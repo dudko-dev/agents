@@ -65,6 +65,10 @@ const ownBytes = (bytes: Uint8Array): Uint8Array =>
     ? bytes
     : bytes.slice()
 
+// The workers this process has started for fitReferenceInWorker, and those still running (tests
+// assert that a stopped one is gone).
+export const fitReferenceWorkerStats = { started: 0, running: 0 }
+
 const moduleHref = (module: string | URL): string => {
   if (module instanceof URL) {
     return module.href
@@ -128,6 +132,11 @@ export const fitReferenceInWorker = (
         reject(err)
         return
       }
+      fitReferenceWorkerStats.started += 1
+      fitReferenceWorkerStats.running += 1
+      worker.once('exit', () => {
+        fitReferenceWorkerStats.running -= 1
+      })
       let settled = false
       const finish = (fn: () => void): void => {
         if (settled) {

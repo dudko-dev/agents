@@ -936,6 +936,26 @@ test("fit: the hook's answer is checked again - a GIF, too large, a throw, nothi
   )
 })
 
+test("fit: a run stopped while the hook works stops the wait at once - the run's reason, the hook's signal aborted, nothing sent", async () => {
+  let entered: () => void = () => {}
+  const asked = new Promise<void>((r) => (entered = r))
+  const h = hook(() => {
+    entered()
+    return new Promise(() => {})
+  })
+  const { image, media } = takes({ fitReference: h.fit })
+  await withRun(media, async (run) => {
+    await put(run.vfs, '/me.jpg', jpegOf(6000, 4000), 'image/jpeg')
+    const stop = new AbortController()
+    const pending = run.call(GENERATE_IMAGE_TOOL, { prompt: 'x', images: ['/me.jpg'] }, stop.signal)
+    await asked
+    stop.abort(new Error('stopped by the user'))
+    await assert.rejects(pending, /^Error: stopped by the user$/)
+    assert.equal(h.calls[0].signal.aborted, true)
+    assert.equal(image.calls.length, 0)
+  })
+})
+
 test('fit: over the total the largest is made smaller first - and the pictures together then fit', async () => {
   const MiB = 1024 * 1024
   const h = hook((_p, bounds) => ({ bytes: pngOf(100, 100, bounds.maxBytes) }))

@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { readdirSync } from 'node:fs'
 import { expect, test } from './test.ts'
 import { connectGoogle, mockGemini, plan, type GeminiCall, type GeminiReply } from './providers.ts'
 
@@ -60,18 +61,22 @@ const whileFitting = (page: Page) =>
     }
     const lived = w.__fitWorkers.map((f) => ({ start: f.start, end: f.end || performance.now() }))
     const within = (t: number) => lived.some((f) => t >= f.start && t <= f.end)
-    // A task that runs while a worker works (any part of it inside the window). The task that
-    // ends as the worker is started (the core reading the file) and the one that starts with its
-    // answer (the image request being built) are the page's own work before and after the fit.
-    const overlap = (t: { start: number; duration: number }) =>
-      lived.some((f) => Math.min(t.start + t.duration, f.end) - Math.max(t.start, f.start) > 0)
-    const tasks = w.__longTasks.filter(overlap)
+    // How long a task kept the page busy WHILE a worker worked: the part of it inside the
+    // window. The task that starts the worker (the core reading the file, then starting it) and
+    // the one that begins with its answer (the image request being built) are the page's own
+    // work before and after the fit; only what overlaps the fit counts.
+    const inside = (t: { start: number; duration: number }) =>
+      Math.max(
+        0,
+        ...lived.map((f) => Math.min(t.start + t.duration, f.end) - Math.max(t.start, f.start)),
+      )
+    const tasks = w.__longTasks.map(inside)
     const frames = w.__frames.filter(within)
     const gaps = frames.slice(1).map((t, i) => t - frames[i])
     return {
       workers: lived.length,
       fitMs: lived.map((f) => Math.round(f.end - f.start)),
-      longestTask: Math.round(Math.max(0, ...tasks.map((t) => t.duration))),
+      longestTask: Math.round(Math.max(0, ...tasks)),
       frames: frames.length,
       longestGap: Math.round(Math.max(0, ...gaps)),
       longestTaskOfRun: Math.round(Math.max(0, ...w.__longTasks.map((t) => t.duration))),
@@ -368,4 +373,131 @@ test('a 30000 x 30000 PNG header is refused before anything decodes it: no worke
   expect(result).toContain('this one is not opened')
   expect(calls.filter((c) => c.model.includes('image'))).toHaveLength(0)
   expect((await whileFitting(page)).workers).toBe(0)
+})
+
+/** The fit worker of the built app (`dist/assets/fit-reference.worker-<hash>.js`). */
+const fitWorkerUrl = () => {
+  const name = readdirSync(new URL('../dist/assets/', import.meta.url)).find((f) =>
+    /^fit-reference\.worker-[\w-]+\.js$/.test(f),
+  )
+  if (!name) throw new Error('the build has no fit-reference worker')
+  return `assets/${name}`
+}
+
+test("the core's fitReferenceImage in the app's worker, on the browser's own codecs: falling quality and size until it fits, a PNG kept when it fits, transparency on white", async ({
+  page,
+}) => {
+  await page.goto('./')
+  const out = await page.evaluate(async (url) => {
+    const fit = (
+      bytes: Uint8Array,
+      mediaType: string,
+      width: number,
+      height: number,
+      bounds: { maxSide: number; maxBytes: number },
+    ) =>
+      new Promise<{ ok: boolean; bytes?: Uint8Array; mediaType?: string; error?: string }>(
+        (resolve) => {
+          const worker = new Worker(url, { type: 'module' })
+          worker.onmessage = (ev) => {
+            worker.terminate()
+            resolve(ev.data)
+          }
+          worker.postMessage(
+            {
+              type: 'fit-reference',
+              picture: { bytes, mediaType, width, height, path: '/x' },
+              bounds,
+            },
+            [bytes.buffer],
+          )
+        },
+      )
+    const look = async (answer: { bytes?: Uint8Array; mediaType?: string }) => {
+      if (!answer.bytes) return undefined
+      const bitmap = await createImageBitmap(new Blob([answer.bytes as Uint8Array<ArrayBuffer>]))
+      const c = new OffscreenCanvas(bitmap.width, bitmap.height)
+      const x = c.getContext('2d')!
+      x.drawImage(bitmap, 0, 0)
+      const corner = [...x.getImageData(0, 0, 1, 1).data]
+      const head = [...answer.bytes.subarray(0, 4)]
+      return {
+        width: bitmap.width,
+        height: bitmap.height,
+        bytes: answer.bytes.length,
+        mediaType: answer.mediaType,
+        head,
+        corner,
+      }
+    }
+    // A photo with grain: at 1024 px a first JPEG is far over 120 KB - the ladder must step down.
+    const noisy = async (w: number, h: number, type: string, alpha = false) => {
+      const c = new OffscreenCanvas(w, h)
+      const x = c.getContext('2d')!
+      if (!alpha) {
+        x.fillStyle = '#4a7'
+        x.fillRect(0, 0, w, h)
+      }
+      const band = x.createImageData(w, 200)
+      for (let i = 0; i < band.data.length; i += 4) {
+        const r = (i * 2654435761) >>> 24
+        band.data[i] = r
+        band.data[i + 1] = (r * 7) & 255
+        band.data[i + 2] = (r * 13) & 255
+        band.data[i + 3] = 255
+      }
+      for (let y = alpha ? 200 : 0; y < (alpha ? h - 200 : h); y += 200) x.putImageData(band, 0, y)
+      return new Uint8Array(await (await c.convertToBlob({ type, quality: 0.9 })).arrayBuffer())
+    }
+    const screenshot = async () => {
+      const c = new OffscreenCanvas(5000, 3000)
+      const x = c.getContext('2d')!
+      x.fillStyle = '#fff'
+      x.fillRect(0, 0, 5000, 3000)
+      x.fillStyle = '#123'
+      x.font = '40px sans-serif'
+      for (let y = 50; y < 3000; y += 70) x.fillText(`row ${y}: total 1,234.56`, 30, y)
+      return new Uint8Array(await (await c.convertToBlob({ type: 'image/png' })).arrayBuffer())
+    }
+    return {
+      ladder: await look(
+        await fit(await noisy(6000, 4000, 'image/jpeg'), 'image/jpeg', 6000, 4000, {
+          maxSide: 1024,
+          maxBytes: 120_000,
+        }),
+      ),
+      png: await look(
+        await fit(await screenshot(), 'image/png', 5000, 3000, {
+          maxSide: 2048,
+          maxBytes: 8 * 1024 * 1024,
+        }),
+      ),
+      transparent: await look(
+        await fit(await noisy(3000, 1000, 'image/png', true), 'image/png', 3000, 1000, {
+          maxSide: 3000,
+          maxBytes: 400_000,
+        }),
+      ),
+      nothing: await fit(await noisy(2000, 2000, 'image/jpeg'), 'image/jpeg', 2000, 2000, {
+        maxSide: 2000,
+        maxBytes: 100,
+      }),
+    }
+  }, fitWorkerUrl())
+  // Down the ladder: within 1024 px and 120 KB, a JPEG (FF D8 FF), the aspect kept.
+  expect(out.ladder).toBeDefined()
+  expect(out.ladder!.mediaType).toBe('image/jpeg')
+  expect(out.ladder!.head.slice(0, 3)).toEqual([0xff, 0xd8, 0xff])
+  expect(Math.max(out.ladder!.width, out.ladder!.height)).toBeLessThanOrEqual(1024)
+  expect(out.ladder!.bytes).toBeLessThanOrEqual(120_000)
+  expect(Math.abs(out.ladder!.width / out.ladder!.height - 1.5)).toBeLessThan(0.02)
+  // A screenshot that fits as a PNG stays one (89 50 4E 47), within 2048 px (the shorter side asked for: never stretched).
+  expect(out.png).toMatchObject({ width: 2047, height: 1228, mediaType: 'image/png' })
+  expect(out.png!.head).toEqual([0x89, 0x50, 0x4e, 0x47])
+  // A transparent PNG too large as a PNG becomes a JPEG - white where it was transparent.
+  expect(out.transparent!.mediaType).toBe('image/jpeg')
+  expect(out.transparent!.bytes).toBeLessThanOrEqual(400_000)
+  for (const channel of out.transparent!.corner.slice(0, 3)) expect(channel).toBeGreaterThan(245)
+  // Nothing fits in 100 bytes: no picture, said plainly (the agent then refuses it).
+  expect(out.nothing).toEqual({ type: 'fit-reference', ok: true })
 })
