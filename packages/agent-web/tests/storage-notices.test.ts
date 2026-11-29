@@ -335,6 +335,31 @@ test('notices: postStorageChange for a store of your own - and what it will not 
   spy.close()
 })
 
+test("notices: `host` - a store of the host's own that is none of the built-in kinds", async () => {
+  const db = freshDb()
+  const spy = spyChannel(channelOf(db))
+  const b = listen(db)
+  inTab('A', () => {
+    // A record of one of the host's stores (its name, its store), and a store cleared.
+    postStorageChange(db, { kind: 'host', op: 'put', key: 'google', namespace: 'models' })
+    postStorageChange(db, { kind: 'host', op: 'clear', namespace: 'device' })
+    // The same bounds as any name: a key that is not a name is not sent.
+    postStorageChange(db, { kind: 'host', op: 'put', key: 'x'.repeat(2000), namespace: 'models' })
+    postStorageChange(db, { kind: 'host', op: 'put', key: 'a', namespace: 'n'.repeat(300) })
+  })
+  mark(db)
+  await marked(b.heard)
+  assert.deepEqual(b.heard, [
+    { kind: 'host', op: 'put', key: 'google', namespace: 'models' },
+    { kind: 'host', op: 'clear', namespace: 'device' },
+    MARK,
+  ])
+  await spy.drained()
+  assert.equal(spy.messages.length, 3, "the two notices and the test's own")
+  b.stop()
+  spy.close()
+})
+
 // ── untrusted input: any page of the origin can post on the channel ──────────────────────────
 
 const valid = { v: 1, t: 'change', from: 'pageX', kind: 'files', op: 'put', key: '/a' }
@@ -352,6 +377,8 @@ const malformed: [string, unknown][] = [
   ['an empty key', { ...valid, key: '' }],
   ['a key longer than a name', { ...valid, key: '/'.padEnd(1025, 'a') }],
   ['a key on a keyless kind', { ...valid, kind: 'credentials', key: 'openai' }],
+  ['a host key longer than a name', { ...valid, kind: 'host', key: '/'.padEnd(1025, 'a') }],
+  ['a host namespace longer than a name', { ...valid, kind: 'host', ns: 'n'.repeat(257) }],
   ['a namespace longer than a name', { ...valid, ns: 'n'.repeat(257) }],
 ]
 

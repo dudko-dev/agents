@@ -341,6 +341,10 @@ const hr: Catalog = {
   'pwa.installed': 'Aplikacija je instalirana na ovom uređaju.',
   'pwa.updateReady': 'Nova verzija aplikacije je spremna.',
   'pwa.reload': 'Ponovno učitaj',
+  'tabs.wiped':
+    'Sve na ovom uređaju izbrisano je u drugoj kartici aplikacije, pa je ova kartica počela ispočetka.',
+  'tabs.restored':
+    'U drugoj kartici aplikacije vraćena je sigurnosna kopija, pa je ova kartica počela ispočetka s njom.',
   'app.crashed': 'Nešto je pošlo po zlu na ovom zaslonu.',
   'app.resetChat': 'Poništi ovaj razgovor',
   'pwa.offline':
@@ -432,6 +436,14 @@ const hr: Catalog = {
   },
   'awr.sendUndelivered': 'Pošalji sada',
   'awr.discardUndelivered': 'Odbaci',
+  'awr.remoteRunning':
+    'Asistent radi na ovom razgovoru u drugoj kartici: pratite ga ovdje, pišite mu ili ga zaustavite.',
+  'awr.remoteWaitingConsent': 'Čeka vaš odgovor u drugoj kartici.',
+  'awr.remoteGone':
+    'Kartica u kojoj je asistent radio na ovom razgovoru zatvorila se prije nego što je završio.',
+  'awr.sessionBusyTab': 'Čeka se da druga kartica završi ovaj razgovor…',
+  'awr.sessionBusyRun': 'Čeka se da završi drugi odgovor u ovom razgovoru…',
+  'awr.fromAnotherTab': 'iz druge kartice',
   'awr.failed': 'nije uspjelo',
   'awr.toolCostTitle':
     'Procijenjeni tokeni argumenata i rezultata koji je model pročitao te trajanje poziva',

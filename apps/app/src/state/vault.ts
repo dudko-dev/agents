@@ -6,7 +6,7 @@ import {
   type Credential,
   type ProviderId,
 } from '../providers/types.ts'
-import { STORAGE } from '../storage.ts'
+import { STORAGE, tellOtherTabs } from '../storage.ts'
 import { credentialRef, decodeCredential, encodeCredential } from './credentials.ts'
 import { deleteRemovedModels } from './models-db.ts'
 
@@ -35,11 +35,23 @@ export const connectedProviders = async (): Promise<ProviderId[]> => {
 export const getCredential = async (provider: ProviderId): Promise<Credential | undefined> =>
   decodeCredential(await vault.getSecret(credentialRef(provider)).catch(() => undefined))
 
-export const saveCredential = (provider: ProviderId, credential: Credential): Promise<void> =>
-  vault.setSecret(credentialRef(provider), encodeCredential(credential))
+/**
+ * Store a provider's credential, then tell the other tabs that a key changed - the core's
+ * `credentials` notice, as its `VaultCredentialStore` posts it: no ref, never a key - so their
+ * list of connected providers follows.
+ */
+export const saveCredential = async (
+  provider: ProviderId,
+  credential: Credential,
+): Promise<void> => {
+  await vault.setSecret(credentialRef(provider), encodeCredential(credential))
+  tellOtherTabs('credentials')
+}
 
-export const removeCredential = (provider: ProviderId): Promise<void> =>
-  vault.deleteSecret(credentialRef(provider))
+export const removeCredential = async (provider: ProviderId): Promise<void> => {
+  await vault.deleteSecret(credentialRef(provider))
+  tellOtherTabs('credentials', 'delete')
+}
 
 let forgotten: Promise<void> | undefined
 

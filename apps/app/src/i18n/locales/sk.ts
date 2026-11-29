@@ -342,6 +342,10 @@ const sk: Catalog = {
   'pwa.installed': 'Aplikácia je v tomto zariadení nainštalovaná.',
   'pwa.updateReady': 'Nová verzia aplikácie je pripravená.',
   'pwa.reload': 'Načítať znova',
+  'tabs.wiped':
+    'Všetko v tomto zariadení bolo vymazané na inej karte aplikácie, preto sa táto karta spustila znova.',
+  'tabs.restored':
+    'Na inej karte aplikácie bola obnovená záloha, preto sa táto karta spustila znova s ňou.',
   'app.crashed': 'Na tejto obrazovke sa niečo pokazilo.',
   'app.resetChat': 'Obnoviť túto konverzáciu',
   'pwa.offline':
@@ -445,6 +449,14 @@ const sk: Catalog = {
   },
   'awr.sendUndelivered': 'Odoslať teraz',
   'awr.discardUndelivered': 'Zahodiť',
+  'awr.remoteRunning':
+    'Asistent na tomto chate pracuje na inej karte: sledujte ho tu, píšte mu alebo ho zastavte.',
+  'awr.remoteWaitingConsent': 'Čaká na vašu odpoveď na druhej karte.',
+  'awr.remoteGone':
+    'Karta, na ktorej asistent na tomto chate pracoval, sa zatvorila skôr, než skončil.',
+  'awr.sessionBusyTab': 'Čaká sa, kým druhá karta dokončí tento chat…',
+  'awr.sessionBusyRun': 'Čaká sa, kým skončí druhá odpoveď v tomto chate…',
+  'awr.fromAnotherTab': 'z inej karty',
   'awr.failed': 'zlyhalo',
   'awr.toolCostTitle':
     'Odhad tokenov v argumentoch a vo výsledku, ktorý model prečítal, a trvanie volania',

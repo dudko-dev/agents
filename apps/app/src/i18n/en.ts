@@ -361,6 +361,10 @@ export const en = {
   'pwa.installed': 'The app is installed on this device.',
   'pwa.updateReady': 'A new version of the app is ready.',
   'pwa.reload': 'Reload',
+  'tabs.wiped':
+    'Everything on this device was deleted in another tab of the app, so this one started again.',
+  'tabs.restored':
+    'A backup was restored in another tab of the app, so this one started again with it.',
   'app.crashed': 'Something went wrong on this screen.',
   'app.resetChat': 'Reset this chat',
   'pwa.offline':
@@ -449,6 +453,14 @@ export const en = {
   },
   'awr.sendUndelivered': 'Send now',
   'awr.discardUndelivered': 'Discard',
+  'awr.remoteRunning':
+    'The assistant is working on this chat in another tab: follow it here, write to it or stop it.',
+  'awr.remoteWaitingConsent': 'It waits for your answer in the other tab.',
+  'awr.remoteGone':
+    'The tab where the assistant was working on this chat closed before it finished.',
+  'awr.sessionBusyTab': 'Waiting for the other tab to finish this chat…',
+  'awr.sessionBusyRun': 'Waiting for the other answer in this chat to finish…',
+  'awr.fromAnotherTab': 'from another tab',
   'awr.failed': 'failed',
   'awr.toolCostTitle':
     'Estimated tokens of the arguments and of the result the model read, and how long the call took',

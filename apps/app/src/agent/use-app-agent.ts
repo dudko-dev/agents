@@ -18,6 +18,7 @@ import { runFacts } from '../models/roles.ts'
 import { watchImageModel, watchModel } from '../models/watch.ts'
 import { PROVIDERS, buildModel } from '../providers/registry.ts'
 import type { ProviderId } from '../providers/types.ts'
+import { onFreeze } from '../state/other-tabs.ts'
 import { getCredential } from '../state/vault.ts'
 import { STORAGE } from '../storage.ts'
 import { buildKey, buildModels, slotKey, type ModelSlot } from './build.ts'
@@ -314,6 +315,12 @@ export const useAppAgent = (options: {
   )
 
   const agent = useAgent(config, { deps: [ready?.key ?? '', extrasKey(extras), instruction] })
+  // Another tab deleted everything or restored a backup: this tab starts again, and its run (a
+  // run of THIS tab's: `stop` never reaches another tab's) is stopped first, so that it writes
+  // nothing more (`state/other-tabs.ts`).
+  const stopRef = useRef(agent.stop)
+  stopRef.current = agent.stop
+  useEffect(() => onFreeze(() => stopRef.current()), [])
   const pending = extrasKey(wanted) !== extrasKey(extras)
   useEffect(() => {
     if (pending && !agent.isRunning) setExtras(wanted)

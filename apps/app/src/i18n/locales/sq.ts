@@ -339,6 +339,10 @@ const sq: Catalog = {
   'pwa.installed': 'Aplikacioni është instaluar në këtë pajisje.',
   'pwa.updateReady': 'Një version i ri i aplikacionit është gati.',
   'pwa.reload': 'Ringarko',
+  'tabs.wiped':
+    'Gjithçka në këtë pajisje u fshi në një skedë tjetër të aplikacionit, prandaj kjo skedë filloi nga e para.',
+  'tabs.restored':
+    'Në një skedë tjetër të aplikacionit u rikthye një kopje rezervë, prandaj kjo skedë filloi nga e para me të.',
   'app.crashed': 'Diçka shkoi keq në këtë ekran.',
   'app.resetChat': 'Rivendosni këtë bisedë',
   'pwa.offline':
@@ -425,6 +429,13 @@ const sq: Catalog = {
   },
   'awr.sendUndelivered': 'Dërgo tani',
   'awr.discardUndelivered': 'Hidh poshtë',
+  'awr.remoteRunning':
+    'Asistenti po punon për këtë bisedë në një skedë tjetër: ndiqeni këtu, shkruajini ose ndaleni.',
+  'awr.remoteWaitingConsent': 'Pret përgjigjen tuaj në skedën tjetër.',
+  'awr.remoteGone': 'Skeda ku asistenti po punonte për këtë bisedë u mbyll para se ai të mbaronte.',
+  'awr.sessionBusyTab': 'Në pritje që skeda tjetër ta mbarojë këtë bisedë…',
+  'awr.sessionBusyRun': 'Në pritje që të mbarojë përgjigjja tjetër në këtë bisedë…',
+  'awr.fromAnotherTab': 'nga një skedë tjetër',
   'awr.failed': 'dështoi',
   'awr.toolCostTitle':
     'Token-a të vlerësuar të argumenteve dhe të rezultatit që lexoi modeli, si dhe kohëzgjatja e thirrjes',

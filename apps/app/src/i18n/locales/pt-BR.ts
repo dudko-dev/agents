@@ -348,6 +348,9 @@ const ptBR: Catalog = {
   'pwa.installed': 'O app está instalado neste dispositivo.',
   'pwa.updateReady': 'Uma nova versão do app está pronta.',
   'pwa.reload': 'Recarregar',
+  'tabs.wiped': 'Tudo neste dispositivo foi apagado em outra aba do app, então esta aba recomeçou.',
+  'tabs.restored':
+    'Um backup foi restaurado em outra aba do app, então esta aba recomeçou com ele.',
   'app.crashed': 'Algo deu errado nesta tela.',
   'app.resetChat': 'Redefinir esta conversa',
   'pwa.offline':
@@ -443,6 +446,14 @@ const ptBR: Catalog = {
   },
   'awr.sendUndelivered': 'Enviar agora',
   'awr.discardUndelivered': 'Descartar',
+  'awr.remoteRunning':
+    'O assistente está trabalhando neste chat em outra aba: acompanhe aqui, escreva para ele ou pare-o.',
+  'awr.remoteWaitingConsent': 'Ele aguarda a sua resposta na outra aba.',
+  'awr.remoteGone':
+    'A aba em que o assistente trabalhava neste chat foi fechada antes de ele terminar.',
+  'awr.sessionBusyTab': 'Aguardando a outra aba terminar este chat…',
+  'awr.sessionBusyRun': 'Aguardando a outra resposta deste chat terminar…',
+  'awr.fromAnotherTab': 'de outra aba',
   'awr.failed': 'falhou',
   'awr.toolCostTitle':
     'Tokens estimados dos argumentos e do resultado que o modelo leu, e a duração da chamada',

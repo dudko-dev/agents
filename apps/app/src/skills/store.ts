@@ -1,11 +1,6 @@
 import { useSyncExternalStore } from 'react'
-import {
-  VirtualFileSystem,
-  onStorageChange,
-  parseSkillMarkdown,
-  type Skill,
-} from '@dudko.dev/agent-web'
-import { STORAGE } from '../storage.ts'
+import { VirtualFileSystem, parseSkillMarkdown, type Skill } from '@dudko.dev/agent-web'
+import { STORAGE, onOtherTabChange } from '../storage.ts'
 import {
   SKILL_LIMITS,
   checkSkill,
@@ -154,12 +149,7 @@ export const getSkillsStore = (builtin: Iterable<string>): SkillsStore => {
   if (store) return store
   store = new SkillsStore(new VirtualFileSystem({ dbName: STORAGE.skills }), builtin)
   // Another window added or removed a skill: read them again (a burst is one read).
-  let timer: ReturnType<typeof setTimeout> | undefined
-  onStorageChange(STORAGE.skills, (change) => {
-    if (change.kind !== 'files') return
-    clearTimeout(timer)
-    timer = setTimeout(() => void store?.reload().catch(() => {}), 150)
-  })
+  onOtherTabChange('skills', () => void store?.reload().catch(() => {}))
   return store
 }
 

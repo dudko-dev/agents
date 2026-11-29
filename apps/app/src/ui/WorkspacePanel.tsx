@@ -7,6 +7,7 @@ import { safeFileName } from '../files/names.ts'
 import { Workspace } from '../files/workspace.ts'
 import { ZIP_LIMITS, ZipError } from '../files/zip.ts'
 import { useI18n } from '../i18n/react.tsx'
+import { onOtherTabChange } from '../storage.ts'
 import { HtmlFilePreview, isHtmlFile } from './HtmlFilePreview.tsx'
 
 const TEXT_TYPE = /^text\/|json|xml|yaml|markdown|csv|javascript|typescript|svg/
@@ -67,9 +68,12 @@ export const WorkspacePanel = (props: FilesPanelProps) => {
       )
     read()
     const off = files.onChange(read)
+    // ...and what another tab wrote or deleted (the package's list follows it by itself).
+    const offOther = onOtherTabChange('files', read)
     return () => {
       active = false
       off()
+      offOther()
     }
   }, [files])
 

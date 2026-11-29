@@ -338,6 +338,10 @@ const sv: Catalog = {
   'pwa.installed': 'Appen är installerad på den här enheten.',
   'pwa.updateReady': 'En ny version av appen är klar.',
   'pwa.reload': 'Ladda om',
+  'tabs.wiped':
+    'Allt på den här enheten raderades i en annan flik i appen, så den här fliken har startat om.',
+  'tabs.restored':
+    'En säkerhetskopia återställdes i en annan flik i appen, så den här fliken har startat om med den.',
   'app.crashed': 'Något gick fel på den här skärmen.',
   'app.resetChat': 'Återställ den här chatten',
   'pwa.offline':
@@ -424,6 +428,14 @@ const sv: Catalog = {
   },
   'awr.sendUndelivered': 'Skicka nu',
   'awr.discardUndelivered': 'Släng',
+  'awr.remoteRunning':
+    'Assistenten arbetar med den här chatten i en annan flik: följ den här, skriv till den eller stoppa den.',
+  'awr.remoteWaitingConsent': 'Den väntar på ditt svar i den andra fliken.',
+  'awr.remoteGone':
+    'Fliken där assistenten arbetade med den här chatten stängdes innan den var klar.',
+  'awr.sessionBusyTab': 'Väntar på att den andra fliken ska bli klar med den här chatten…',
+  'awr.sessionBusyRun': 'Väntar på att det andra svaret i den här chatten ska bli klart…',
+  'awr.fromAnotherTab': 'från en annan flik',
   'awr.failed': 'misslyckades',
   'awr.toolCostTitle':
     'Uppskattade tokens i argumenten och i resultatet som modellen läste, och hur länge anropet tog',

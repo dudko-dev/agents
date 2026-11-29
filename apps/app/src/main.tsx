@@ -10,12 +10,17 @@ import { applyDocumentLanguage, browserLocale, I18nProvider } from './i18n/react
 import { captureOAuthReturn } from './mcp/oauth-return.ts'
 import { registerServiceWorker } from './pwa/register.ts'
 import { watchViewport } from './pwa/viewport.ts'
-import { readSettings, writeSettings } from './state/settings.ts'
+import { followReplacements, takeReplacedNote } from './state/other-tabs.ts'
+import { followSettings, readSettings, updateSettings } from './state/settings.ts'
 import { reloadOnStaleChunks } from './stale-chunks.ts'
 
 // An OAuth answer in the address (a sign-in to an MCP server coming back) is taken out of it
 // before anything else runs.
 const signedIn = captureOAuthReturn()
+// Reloaded because another tab deleted everything or restored a backup: said on this page. And
+// from now on such a change in another tab starts this page again (`state/other-tabs.ts`).
+const replaced = takeReplacedNote()
+followReplacements()
 reloadOnStaleChunks()
 registerServiceWorker()
 watchViewport()
@@ -30,10 +35,11 @@ const boot = async () => {
     <StrictMode>
       <I18nProvider
         initial={{ language: settings.language, locale, catalog }}
-        onLanguage={(language) => writeSettings({ ...readSettings(), language })}
+        onLanguage={(language) => updateSettings({ language })}
+        followLanguage={(apply) => followSettings((s) => apply(s.language))}
       >
         <ErrorBoundary>
-          <App openMcp={signedIn} />
+          <App openMcp={signedIn} replaced={replaced} />
         </ErrorBoundary>
       </I18nProvider>
     </StrictMode>,

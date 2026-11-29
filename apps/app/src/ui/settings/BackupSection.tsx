@@ -24,6 +24,7 @@ import { formatBytes, formatDateTime } from '../../i18n/format.ts'
 import { useI18n } from '../../i18n/react.tsx'
 import { BUILTIN_SKILLS } from '../../skills/index.ts'
 import { getSkillsStore } from '../../skills/store.ts'
+import { tellOtherTabs } from '../../storage.ts'
 import { Dialog } from '../Dialog.tsx'
 import { RevealButton } from '../KeyForm.tsx'
 
@@ -403,6 +404,9 @@ export const RestoreDialog = ({ onClose }: { onClose: () => void }) => {
       { ...chosen, replaceSkills, ...(keys ? { keys } : {}) },
       appRestoreTarget(),
     )
+    // Every other tab of the app holds what it read before: told, it starts again (this one does
+    // when the dialog closes) - so none writes its older copy over what was restored.
+    tellOtherTabs('restored')
     setView({ at: 'done', result, keys: Boolean(keys) })
   }
 

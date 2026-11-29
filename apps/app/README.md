@@ -365,6 +365,36 @@ Each part is all or nothing: one that cannot be written (the browser's storage i
 undone and said so. Then the app restarts. "Delete everything on this device" offers "Back up
 first".
 
+## Several windows and tabs
+
+The installed app and a browser tab of the site (or two tabs) share everything this browser
+keeps for the app: the keys, the chats, the files, the skills, the settings. They keep in step
+without a reload:
+
+- **Chats.** A chat started or deleted in one shows in the other's list. Both can go on with the
+  same chat: neither loses the other's messages.
+- **A chat the assistant is working on in another tab** shows live in this one - its steps and its
+  answer as it is written - with a note above the message field. What you type there goes to that
+  run (it is marked "from another tab" where it runs), and Stop stops it. A question for your
+  permission (running code, writing a file, a server's tool) is answered only in the tab where the
+  assistant runs: this one says it waits there. A second message started in another tab while the
+  first runs waits for it, then reads its answer. If that tab is closed mid-answer, this one says
+  so.
+- **Keys.** A provider connected or removed in one tab is connected or gone in the others - its
+  models, the roles and the menu with it. To know that, a tab lists which keys are stored; it
+  decrypts none of them, and no key crosses between tabs.
+- **Settings** (the consent mode, the models of the roles, pictures, skills on or off, the
+  language, ...): a change in one tab applies in the others, and a tab never writes its older copy
+  over it later.
+- **Files, your skills, your MCP servers** follow. A server removed in one tab is disconnected in
+  the others; its headers stay in the encrypted vault and nowhere else.
+- **"Delete everything" or "Restore from a backup"** in one tab: the other tabs start again at
+  once (and say why), so none of them writes back what was deleted or replaced.
+
+What crosses between tabs is which thing changed, never what it changed to: no key, no header,
+no message, no file. Any page of the site could send such a notice; a tab only reads its own
+storage again when it hears one.
+
 ## One origin with the rest of the site (a decision, not an accident)
 
 The app is served at `agent.dudko.dev/app/`, the same origin as the landing page, the docs, the

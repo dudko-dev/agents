@@ -350,6 +350,10 @@ const ca: Catalog = {
   'pwa.installed': 'L’aplicació està instal·lada en aquest dispositiu.',
   'pwa.updateReady': 'Hi ha una versió nova de l’aplicació a punt.',
   'pwa.reload': 'Torna a carregar',
+  'tabs.wiped':
+    'S’ha esborrat tot el que hi havia en aquest dispositiu des d’una altra pestanya de l’aplicació; per això aquesta ha tornat a començar.',
+  'tabs.restored':
+    'S’ha restaurat una còpia de seguretat des d’una altra pestanya de l’aplicació; per això aquesta ha tornat a començar amb ella.',
   'app.crashed': 'Alguna cosa ha anat malament en aquesta pantalla.',
   'app.resetChat': 'Restableix aquest xat',
   'pwa.offline':
@@ -445,6 +449,14 @@ const ca: Catalog = {
   },
   'awr.sendUndelivered': 'Envia ara',
   'awr.discardUndelivered': 'Descarta',
+  'awr.remoteRunning':
+    'L’assistent treballa en aquest xat en una altra pestanya: segueix-lo aquí, escriu-li o atura’l.',
+  'awr.remoteWaitingConsent': 'Espera la teva resposta a l’altra pestanya.',
+  'awr.remoteGone':
+    'La pestanya on l’assistent treballava en aquest xat s’ha tancat abans que acabés.',
+  'awr.sessionBusyTab': 'S’espera que l’altra pestanya acabi aquest xat…',
+  'awr.sessionBusyRun': 'S’espera que acabi l’altra resposta d’aquest xat…',
+  'awr.fromAnotherTab': 'des d’una altra pestanya',
   'awr.failed': 'error',
   'awr.toolCostTitle':
     'Tokens estimats dels arguments i del resultat que va llegir el model, i la durada de la crida',

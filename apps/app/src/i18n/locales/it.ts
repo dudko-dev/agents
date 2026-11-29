@@ -345,6 +345,10 @@ const it: Catalog = {
   'pwa.installed': 'L’app è installata su questo dispositivo.',
   'pwa.updateReady': 'È pronta una nuova versione dell’app.',
   'pwa.reload': 'Ricarica',
+  'tabs.wiped':
+    'In un’altra scheda dell’app è stato eliminato tutto da questo dispositivo, quindi questa scheda è ripartita.',
+  'tabs.restored':
+    'In un’altra scheda dell’app è stato ripristinato un backup, quindi questa scheda è ripartita con quello.',
   'app.crashed': 'Qualcosa è andato storto in questa schermata.',
   'app.resetChat': 'Reimposta questa chat',
   'pwa.offline':
@@ -440,6 +444,14 @@ const it: Catalog = {
   },
   'awr.sendUndelivered': 'Invia ora',
   'awr.discardUndelivered': 'Scarta',
+  'awr.remoteRunning':
+    'L’assistente sta lavorando a questa chat in un’altra scheda: seguilo qui, scrivigli o interrompilo.',
+  'awr.remoteWaitingConsent': 'Aspetta la tua risposta nell’altra scheda.',
+  'awr.remoteGone':
+    'La scheda in cui l’assistente lavorava a questa chat si è chiusa prima che finisse.',
+  'awr.sessionBusyTab': 'In attesa che l’altra scheda finisca questa chat…',
+  'awr.sessionBusyRun': 'In attesa che finisca l’altra risposta di questa chat…',
+  'awr.fromAnotherTab': 'da un’altra scheda',
   'awr.failed': 'non riuscita',
   'awr.toolCostTitle':
     'Token stimati degli argomenti e del risultato letto dal modello, e durata della chiamata',

@@ -337,6 +337,10 @@ const gn: Catalog = {
   'pwa.installed': 'Aplicación oĩma ko aparato-pe.',
   'pwa.updateReady': 'Aplicación pyahu oĩma.',
   'pwa.reload': 'Emyanyhẽ jey',
+  'tabs.wiped':
+    'Opa mba’e ko aparatope oñembogue aplicación ambue tendápe, upévare ko tenda oñepyrũ jey.',
+  'tabs.restored':
+    'Aplicación ambue tendápe oñemoĩjey peteĩ copia de seguridad, upévare ko tenda oñepyrũ jey hendive.',
   'app.crashed': 'Oĩ mba’e ndoikoporãiva ko pantalla-pe.',
   'app.resetChat': 'Emoñepyrũ jey ko ñe’ẽnguéra',
   'pwa.offline':
@@ -420,6 +424,13 @@ const gn: Catalog = {
   'awr.undelivered': { one: 'Ndoguahẽi ({count} marandu)', other: 'Ndoguahẽi ({count} marandu)' },
   'awr.sendUndelivered': 'Emondo ko’ag̃a',
   'awr.discardUndelivered': 'Embogue',
+  'awr.remoteRunning':
+    'Pytyvõhára omba’apo ko chat-pe ambue tendápe: ehecha ko’ápe, ehai chupe térã ejoko.',
+  'awr.remoteWaitingConsent': 'Oha’arõ nde mbohovái ambue tendápe.',
+  'awr.remoteGone': 'Tenda pytyvõhára omba’apohápe ko chat-pe oñemboty oparã mboyve.',
+  'awr.sessionBusyTab': 'Oha’arõ ambue tenda omohu’ã peve ko chat…',
+  'awr.sessionBusyRun': 'Oha’arõ ko chat ambue mbohovái opa peve…',
+  'awr.fromAnotherTab': 'ambue tendágui',
   'awr.failed': 'ojavy',
   'awr.toolCostTitle':
     'Mboy token oguereko argumento ha resultado modelo omoñe’ẽva’ekue, ha mboy aravo opyta ñehenói',

@@ -344,6 +344,10 @@ const pl: Catalog = {
   'pwa.installed': 'Aplikacja jest zainstalowana na tym urządzeniu.',
   'pwa.updateReady': 'Nowa wersja aplikacji jest gotowa.',
   'pwa.reload': 'Odśwież',
+  'tabs.wiped':
+    'W innej karcie aplikacji usunięto wszystko z tego urządzenia, więc ta karta zaczęła od nowa.',
+  'tabs.restored':
+    'W innej karcie aplikacji przywrócono kopię zapasową, więc ta karta zaczęła od nowa z nią.',
   'app.crashed': 'Coś poszło nie tak na tym ekranie.',
   'app.resetChat': 'Zresetuj ten czat',
   'pwa.offline':
@@ -447,6 +451,14 @@ const pl: Catalog = {
   },
   'awr.sendUndelivered': 'Wyślij teraz',
   'awr.discardUndelivered': 'Odrzuć',
+  'awr.remoteRunning':
+    'Asystent pracuje nad tym czatem w innej karcie: śledź go tutaj, napisz do niego albo go zatrzymaj.',
+  'awr.remoteWaitingConsent': 'Czeka na Twoją odpowiedź w drugiej karcie.',
+  'awr.remoteGone':
+    'Karta, w której asystent pracował nad tym czatem, została zamknięta, zanim skończył.',
+  'awr.sessionBusyTab': 'Czekam, aż druga karta skończy ten czat…',
+  'awr.sessionBusyRun': 'Czekam, aż skończy się druga odpowiedź w tym czacie…',
+  'awr.fromAnotherTab': 'z innej karty',
   'awr.failed': 'błąd',
   'awr.toolCostTitle':
     'Szacunkowa liczba tokenów w argumentach i w wyniku przeczytanym przez model oraz czas wywołania',

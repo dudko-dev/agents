@@ -340,6 +340,10 @@ const fi: Catalog = {
   'pwa.installed': 'Sovellus on asennettu tälle laitteelle.',
   'pwa.updateReady': 'Sovelluksen uusi versio on valmis.',
   'pwa.reload': 'Lataa uudelleen',
+  'tabs.wiped':
+    'Kaikki tältä laitteelta poistettiin sovelluksen toisessa välilehdessä, joten tämä välilehti aloitti alusta.',
+  'tabs.restored':
+    'Sovelluksen toisessa välilehdessä palautettiin varmuuskopio, joten tämä välilehti aloitti alusta sen kanssa.',
   'app.crashed': 'Tällä näkymällä tapahtui virhe.',
   'app.resetChat': 'Nollaa tämä keskustelu',
   'pwa.offline':
@@ -426,6 +430,14 @@ const fi: Catalog = {
   },
   'awr.sendUndelivered': 'Lähetä nyt',
   'awr.discardUndelivered': 'Hylkää',
+  'awr.remoteRunning':
+    'Avustaja työskentelee tämän keskustelun parissa toisessa välilehdessä: seuraa sitä täällä, kirjoita sille tai pysäytä se.',
+  'awr.remoteWaitingConsent': 'Se odottaa vastaustasi toisessa välilehdessä.',
+  'awr.remoteGone':
+    'Välilehti, jossa avustaja työskenteli tämän keskustelun parissa, suljettiin ennen kuin se valmistui.',
+  'awr.sessionBusyTab': 'Odotetaan, että toinen välilehti saa tämän keskustelun valmiiksi…',
+  'awr.sessionBusyRun': 'Odotetaan, että tämän keskustelun toinen vastaus valmistuu…',
+  'awr.fromAnotherTab': 'toisesta välilehdestä',
   'awr.failed': 'epäonnistui',
   'awr.toolCostTitle': 'Arvio argumenttien ja mallin lukeman tuloksen tokeneista sekä kutsun kesto',
   'awr.tier.light': 'kevyt',

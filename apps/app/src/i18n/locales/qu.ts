@@ -348,6 +348,10 @@ const qu: Catalog = {
   'pwa.installed': 'Aplicacionqa kay aparatopi churasqa kachkan.',
   'pwa.updateReady': 'Aplicacionpa musuq versionnin listoña.',
   'pwa.reload': 'Yapamanta kargay',
+  'tabs.wiped':
+    'Aplicacionpa huk pestañanpim kay aparatopi tukuy pichasqa karqan, chaymi kay pestañaqa musuqmanta qallarirqan.',
+  'tabs.restored':
+    'Aplicacionpa huk pestañanpim waqaychana copia kutichisqa karqan, chaymi kay pestañaqa chaywan musuqmanta qallarirqan.',
   'app.crashed': 'Kay pantallapi imapas mana allinchu rirqa.',
   'app.resetChat': 'Kay rimanakuyta musuqmanta qallariy',
   'pwa.offline':
@@ -434,6 +438,13 @@ const qu: Catalog = {
   },
   'awr.sendUndelivered': 'Kunan apachiy',
   'awr.discardUndelivered': 'Wikch’uy',
+  'awr.remoteRunning':
+    'Yanapaqqa huk pestañapim kay chatpi llamk’achkan: kaypi qatipay, qillqay utaq sayachiy.',
+  'awr.remoteWaitingConsent': 'Huk pestañapim kutichiyniykita suyachkan.',
+  'awr.remoteGone': 'Yanapaq kay chatpi llamk’asqan pestañaqa manaraq tukuchkaptinmi wichqakurqan.',
+  'awr.sessionBusyTab': 'Huk pestaña kay chatta tukunankama suyachkan…',
+  'awr.sessionBusyRun': 'Kay chatpa huk kutichiynin tukunankama suyachkan…',
+  'awr.fromAnotherTab': 'huk pestañamanta',
   'awr.failed': 'pantasqa',
   'awr.toolCostTitle':
     'Argumentokunaq, modelo ñawinchasqan resultadopa tokenninkuna yaqa yupasqa, waqyay hayk’a unarqan chaypas',

@@ -291,6 +291,7 @@ operation and at most a name. The per-kind choice:
 | `session`, `chats` | the session (chat) id | An id the host or the library minted (`chat-…`); the messages never |
 | `runs` | the run id | The id rule of every run id (`[A-Za-z0-9_-]{1,128}`); never the goal or a step |
 | `skills` | the lesson's name and folder | A name the guards made boring (`retry-on-429`); never its text |
+| `host` | the name and store the host gave (`postStorageChange`) | A store of the host's own: the library cannot see what its name means, so the same bounds as any name apply, and the host gives an id there (a provider, a record), never a value |
 
 A listener accepts only those fields, a name of at most 1024 characters (a namespace 256), and no
 name at all for the keyless kinds - whoever posted. `postStorageChange` refuses the same shapes, so
