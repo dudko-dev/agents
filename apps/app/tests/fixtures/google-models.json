@@ -34,10 +34,7 @@
       "displayName": "Gemini 2.5 Flash Preview TTS",
       "inputTokenLimit": 8192,
       "outputTokenLimit": 16384,
-      "supportedGenerationMethods": [
-        "countTokens",
-        "generateContent"
-      ]
+      "supportedGenerationMethods": ["countTokens", "generateContent"]
     },
     {
       "name": "models/gemini-2.5-pro-preview-tts",
@@ -45,11 +42,7 @@
       "displayName": "Gemini 2.5 Pro Preview TTS",
       "inputTokenLimit": 8192,
       "outputTokenLimit": 16384,
-      "supportedGenerationMethods": [
-        "countTokens",
-        "generateContent",
-        "batchGenerateContent"
-      ]
+      "supportedGenerationMethods": ["countTokens", "generateContent", "batchGenerateContent"]
     },
     {
       "name": "models/gemma-4-26b-a4b-it",
@@ -57,10 +50,7 @@
       "displayName": "Gemma 4 26B A4B IT",
       "inputTokenLimit": 262144,
       "outputTokenLimit": 32768,
-      "supportedGenerationMethods": [
-        "generateContent",
-        "countTokens"
-      ],
+      "supportedGenerationMethods": ["generateContent", "countTokens"],
       "thinking": true
     },
     {
@@ -69,10 +59,7 @@
       "displayName": "Gemma 4 31B IT",
       "inputTokenLimit": 262144,
       "outputTokenLimit": 32768,
-      "supportedGenerationMethods": [
-        "generateContent",
-        "countTokens"
-      ],
+      "supportedGenerationMethods": ["generateContent", "countTokens"],
       "thinking": true
     },
     {
@@ -137,11 +124,7 @@
       "displayName": "Nano Banana",
       "inputTokenLimit": 32768,
       "outputTokenLimit": 32768,
-      "supportedGenerationMethods": [
-        "generateContent",
-        "countTokens",
-        "batchGenerateContent"
-      ]
+      "supportedGenerationMethods": ["generateContent", "countTokens", "batchGenerateContent"]
     },
     {
       "name": "models/gemini-3-flash-preview",
@@ -219,11 +202,7 @@
       "displayName": "Nano Banana Pro",
       "inputTokenLimit": 131072,
       "outputTokenLimit": 32768,
-      "supportedGenerationMethods": [
-        "generateContent",
-        "countTokens",
-        "batchGenerateContent"
-      ],
+      "supportedGenerationMethods": ["generateContent", "countTokens", "batchGenerateContent"],
       "thinking": true
     },
     {
@@ -232,11 +211,7 @@
       "displayName": "Nano Banana Pro",
       "inputTokenLimit": 131072,
       "outputTokenLimit": 32768,
-      "supportedGenerationMethods": [
-        "generateContent",
-        "countTokens",
-        "batchGenerateContent"
-      ],
+      "supportedGenerationMethods": ["generateContent", "countTokens", "batchGenerateContent"],
       "thinking": true
     },
     {
@@ -245,11 +220,7 @@
       "displayName": "Nano Banana Pro",
       "inputTokenLimit": 131072,
       "outputTokenLimit": 32768,
-      "supportedGenerationMethods": [
-        "generateContent",
-        "countTokens",
-        "batchGenerateContent"
-      ],
+      "supportedGenerationMethods": ["generateContent", "countTokens", "batchGenerateContent"],
       "thinking": true
     },
     {
@@ -258,11 +229,7 @@
       "displayName": "Nano Banana 2",
       "inputTokenLimit": 65536,
       "outputTokenLimit": 65536,
-      "supportedGenerationMethods": [
-        "generateContent",
-        "countTokens",
-        "batchGenerateContent"
-      ],
+      "supportedGenerationMethods": ["generateContent", "countTokens", "batchGenerateContent"],
       "thinking": true
     },
     {
@@ -271,11 +238,7 @@
       "displayName": "Nano Banana 2",
       "inputTokenLimit": 65536,
       "outputTokenLimit": 65536,
-      "supportedGenerationMethods": [
-        "generateContent",
-        "countTokens",
-        "batchGenerateContent"
-      ],
+      "supportedGenerationMethods": ["generateContent", "countTokens", "batchGenerateContent"],
       "thinking": true
     },
     {
@@ -284,11 +247,7 @@
       "displayName": "Nano Banana 2 Lite",
       "inputTokenLimit": 65536,
       "outputTokenLimit": 65536,
-      "supportedGenerationMethods": [
-        "generateContent",
-        "countTokens",
-        "batchGenerateContent"
-      ],
+      "supportedGenerationMethods": ["generateContent", "countTokens", "batchGenerateContent"],
       "thinking": true
     },
     {
@@ -297,11 +256,7 @@
       "displayName": "Nano Banana 2.1",
       "inputTokenLimit": 65536,
       "outputTokenLimit": 65536,
-      "supportedGenerationMethods": [
-        "generateContent",
-        "countTokens",
-        "batchGenerateContent"
-      ],
+      "supportedGenerationMethods": ["generateContent", "countTokens", "batchGenerateContent"],
       "thinking": true
     },
     {
@@ -338,10 +293,7 @@
       "displayName": "Gemini Omni Flash Preview",
       "inputTokenLimit": 131072,
       "outputTokenLimit": 65536,
-      "supportedGenerationMethods": [
-        "generateContent",
-        "countTokens"
-      ],
+      "supportedGenerationMethods": ["generateContent", "countTokens"],
       "thinking": true
     },
     {
@@ -350,10 +302,7 @@
       "displayName": "Gemini Omni 1.1 Flash",
       "inputTokenLimit": 131072,
       "outputTokenLimit": 65536,
-      "supportedGenerationMethods": [
-        "generateContent",
-        "countTokens"
-      ],
+      "supportedGenerationMethods": ["generateContent", "countTokens"],
       "thinking": true
     },
     {
@@ -362,10 +311,7 @@
       "displayName": "Gemini Omni 1.2 Flash",
       "inputTokenLimit": 131072,
       "outputTokenLimit": 65536,
-      "supportedGenerationMethods": [
-        "generateContent",
-        "countTokens"
-      ],
+      "supportedGenerationMethods": ["generateContent", "countTokens"],
       "thinking": true
     },
     {
@@ -374,10 +320,7 @@
       "displayName": "Gemini 3.5 Transcribe",
       "inputTokenLimit": 98304,
       "outputTokenLimit": 32768,
-      "supportedGenerationMethods": [
-        "generateContent",
-        "countTokens"
-      ]
+      "supportedGenerationMethods": ["generateContent", "countTokens"]
     },
     {
       "name": "models/gemini-3.6-flash",
@@ -427,11 +370,7 @@
       "displayName": "Gemini 4 Argon",
       "inputTokenLimit": 1048576,
       "outputTokenLimit": 32768,
-      "supportedGenerationMethods": [
-        "generateContent",
-        "countTokens",
-        "batchGenerateContent"
-      ],
+      "supportedGenerationMethods": ["generateContent", "countTokens", "batchGenerateContent"],
       "thinking": true
     },
     {
@@ -440,11 +379,7 @@
       "displayName": "Gemini 4 Carbon",
       "inputTokenLimit": 1048576,
       "outputTokenLimit": 32768,
-      "supportedGenerationMethods": [
-        "generateContent",
-        "countTokens",
-        "batchGenerateContent"
-      ],
+      "supportedGenerationMethods": ["generateContent", "countTokens", "batchGenerateContent"],
       "thinking": true
     },
     {
@@ -453,11 +388,7 @@
       "displayName": "Gemini 4 Hydrogen",
       "inputTokenLimit": 1048576,
       "outputTokenLimit": 65536,
-      "supportedGenerationMethods": [
-        "generateContent",
-        "countTokens",
-        "batchGenerateContent"
-      ],
+      "supportedGenerationMethods": ["generateContent", "countTokens", "batchGenerateContent"],
       "thinking": true
     },
     {
@@ -466,11 +397,7 @@
       "displayName": "Gemini 4 Neon",
       "inputTokenLimit": 1048576,
       "outputTokenLimit": 65536,
-      "supportedGenerationMethods": [
-        "generateContent",
-        "countTokens",
-        "batchGenerateContent"
-      ],
+      "supportedGenerationMethods": ["generateContent", "countTokens", "batchGenerateContent"],
       "thinking": true
     },
     {
@@ -479,10 +406,7 @@
       "displayName": "Lyria 3 Clip Preview",
       "inputTokenLimit": 1048576,
       "outputTokenLimit": 65536,
-      "supportedGenerationMethods": [
-        "generateContent",
-        "countTokens"
-      ]
+      "supportedGenerationMethods": ["generateContent", "countTokens"]
     },
     {
       "name": "models/lyria-3-pro-preview",
@@ -490,10 +414,7 @@
       "displayName": "Lyria 3 Pro Preview",
       "inputTokenLimit": 1048576,
       "outputTokenLimit": 65536,
-      "supportedGenerationMethods": [
-        "generateContent",
-        "countTokens"
-      ]
+      "supportedGenerationMethods": ["generateContent", "countTokens"]
     },
     {
       "name": "models/lyria-3.5",
@@ -501,10 +422,7 @@
       "displayName": "Lyria 3.5",
       "inputTokenLimit": 1048576,
       "outputTokenLimit": 65536,
-      "supportedGenerationMethods": [
-        "generateContent",
-        "countTokens"
-      ]
+      "supportedGenerationMethods": ["generateContent", "countTokens"]
     },
     {
       "name": "models/gemini-3.1-flash-tts-preview",
@@ -512,11 +430,7 @@
       "displayName": "Gemini 3.1 Flash TTS Preview",
       "inputTokenLimit": 8192,
       "outputTokenLimit": 16384,
-      "supportedGenerationMethods": [
-        "generateContent",
-        "countTokens",
-        "batchGenerateContent"
-      ]
+      "supportedGenerationMethods": ["generateContent", "countTokens", "batchGenerateContent"]
     },
     {
       "name": "models/gemini-3.8-flash-tts",
@@ -524,11 +438,7 @@
       "displayName": "Gemini 3.8 Flash TTS",
       "inputTokenLimit": 8192,
       "outputTokenLimit": 16384,
-      "supportedGenerationMethods": [
-        "generateContent",
-        "countTokens",
-        "batchGenerateContent"
-      ]
+      "supportedGenerationMethods": ["generateContent", "countTokens", "batchGenerateContent"]
     },
     {
       "name": "models/gemini-3.8-flash-lite-tts",
@@ -536,11 +446,7 @@
       "displayName": "Gemini 3.8 Flash Lite TTS",
       "inputTokenLimit": 8192,
       "outputTokenLimit": 16384,
-      "supportedGenerationMethods": [
-        "generateContent",
-        "countTokens",
-        "batchGenerateContent"
-      ]
+      "supportedGenerationMethods": ["generateContent", "countTokens", "batchGenerateContent"]
     },
     {
       "name": "models/gemini-robotics-er-2-preview",
@@ -562,10 +468,7 @@
       "displayName": "Gemini 2.5 Computer Use Preview 10-2025",
       "inputTokenLimit": 131072,
       "outputTokenLimit": 65536,
-      "supportedGenerationMethods": [
-        "generateContent",
-        "countTokens"
-      ],
+      "supportedGenerationMethods": ["generateContent", "countTokens"],
       "thinking": true
     },
     {
@@ -574,10 +477,7 @@
       "displayName": "Antigravity Agent Preview",
       "inputTokenLimit": 1048576,
       "outputTokenLimit": 65536,
-      "supportedGenerationMethods": [
-        "generateContent",
-        "countTokens"
-      ]
+      "supportedGenerationMethods": ["generateContent", "countTokens"]
     },
     {
       "name": "models/antigravity-preview-09-2026",
@@ -585,10 +485,7 @@
       "displayName": "Antigravity Agent Preview",
       "inputTokenLimit": 1048576,
       "outputTokenLimit": 65536,
-      "supportedGenerationMethods": [
-        "generateContent",
-        "countTokens"
-      ]
+      "supportedGenerationMethods": ["generateContent", "countTokens"]
     },
     {
       "name": "models/antigravity-preview-latest",
@@ -596,10 +493,7 @@
       "displayName": "Antigravity Agent Preview Latest",
       "inputTokenLimit": 1048576,
       "outputTokenLimit": 65536,
-      "supportedGenerationMethods": [
-        "generateContent",
-        "countTokens"
-      ]
+      "supportedGenerationMethods": ["generateContent", "countTokens"]
     },
     {
       "name": "models/deep-research-max-preview-04-2026",
@@ -607,10 +501,7 @@
       "displayName": "Deep Research Max Preview (Apr-21-2026)",
       "inputTokenLimit": 1048576,
       "outputTokenLimit": 65536,
-      "supportedGenerationMethods": [
-        "generateContent",
-        "countTokens"
-      ],
+      "supportedGenerationMethods": ["generateContent", "countTokens"],
       "thinking": true
     },
     {
@@ -619,10 +510,7 @@
       "displayName": "Deep Research Preview (Apr-21-2026)",
       "inputTokenLimit": 1048576,
       "outputTokenLimit": 65536,
-      "supportedGenerationMethods": [
-        "generateContent",
-        "countTokens"
-      ],
+      "supportedGenerationMethods": ["generateContent", "countTokens"],
       "thinking": true
     },
     {
@@ -670,9 +558,7 @@
       "displayName": "Model that performs Attributed Question Answering.",
       "inputTokenLimit": 7168,
       "outputTokenLimit": 1024,
-      "supportedGenerationMethods": [
-        "generateAnswer"
-      ]
+      "supportedGenerationMethods": ["generateAnswer"]
     },
     {
       "name": "models/gemini-3.5-transcribe-live",
@@ -680,9 +566,7 @@
       "displayName": "Gemini 3.5 Transcribe Live",
       "inputTokenLimit": 131072,
       "outputTokenLimit": 65536,
-      "supportedGenerationMethods": [
-        "bidiGenerateContent"
-      ]
+      "supportedGenerationMethods": ["bidiGenerateContent"]
     },
     {
       "name": "models/gemini-2.5-flash-native-audio-latest",
@@ -690,10 +574,7 @@
       "displayName": "Gemini 2.5 Flash Native Audio Latest",
       "inputTokenLimit": 131072,
       "outputTokenLimit": 8192,
-      "supportedGenerationMethods": [
-        "countTokens",
-        "bidiGenerateContent"
-      ],
+      "supportedGenerationMethods": ["countTokens", "bidiGenerateContent"],
       "thinking": true
     },
     {
@@ -702,10 +583,7 @@
       "displayName": "Gemini 2.5 Flash Native Audio Preview 09-2025",
       "inputTokenLimit": 131072,
       "outputTokenLimit": 8192,
-      "supportedGenerationMethods": [
-        "countTokens",
-        "bidiGenerateContent"
-      ],
+      "supportedGenerationMethods": ["countTokens", "bidiGenerateContent"],
       "thinking": true
     },
     {
@@ -714,10 +592,7 @@
       "displayName": "Gemini 2.5 Flash Native Audio Preview 12-2025",
       "inputTokenLimit": 131072,
       "outputTokenLimit": 8192,
-      "supportedGenerationMethods": [
-        "countTokens",
-        "bidiGenerateContent"
-      ],
+      "supportedGenerationMethods": ["countTokens", "bidiGenerateContent"],
       "thinking": true
     },
     {
@@ -726,9 +601,7 @@
       "displayName": "Gemini 3.1 Flash Live Preview",
       "inputTokenLimit": 131072,
       "outputTokenLimit": 65536,
-      "supportedGenerationMethods": [
-        "bidiGenerateContent"
-      ]
+      "supportedGenerationMethods": ["bidiGenerateContent"]
     },
     {
       "name": "models/gemini-3.8-live",
@@ -736,9 +609,7 @@
       "displayName": "Gemini 3.8 Live",
       "inputTokenLimit": 131072,
       "outputTokenLimit": 65536,
-      "supportedGenerationMethods": [
-        "bidiGenerateContent"
-      ]
+      "supportedGenerationMethods": ["bidiGenerateContent"]
     },
     {
       "name": "models/gemini-3.8-live-extended-thinking",
@@ -746,9 +617,7 @@
       "displayName": "Gemini 3.8 Live Extended Thinking",
       "inputTokenLimit": 131072,
       "outputTokenLimit": 65536,
-      "supportedGenerationMethods": [
-        "bidiGenerateContent"
-      ],
+      "supportedGenerationMethods": ["bidiGenerateContent"],
       "thinking": true
     },
     {
@@ -757,9 +626,7 @@
       "displayName": "Genie 4",
       "inputTokenLimit": 1048576,
       "outputTokenLimit": 65536,
-      "supportedGenerationMethods": [
-        "bidiGenerateContent"
-      ]
+      "supportedGenerationMethods": ["bidiGenerateContent"]
     },
     {
       "name": "models/gemini-robotics-er-2-streaming-preview",
@@ -767,9 +634,7 @@
       "displayName": "Gemini Robotics-ER 2 Streaming Preview",
       "inputTokenLimit": 131072,
       "outputTokenLimit": 65536,
-      "supportedGenerationMethods": [
-        "bidiGenerateContent"
-      ]
+      "supportedGenerationMethods": ["bidiGenerateContent"]
     },
     {
       "name": "models/gemini-3.5-live-translate-preview",
@@ -777,9 +642,7 @@
       "displayName": "Gemini 3.5 Live Translate Preview",
       "inputTokenLimit": 16384,
       "outputTokenLimit": 32768,
-      "supportedGenerationMethods": [
-        "bidiGenerateContent"
-      ]
+      "supportedGenerationMethods": ["bidiGenerateContent"]
     },
     {
       "name": "models/lyria-realtime-exp",
@@ -787,9 +650,7 @@
       "displayName": "Lyria Realtime Experimental",
       "inputTokenLimit": 1048576,
       "outputTokenLimit": 65536,
-      "supportedGenerationMethods": [
-        "bidiGenerateMusic"
-      ]
+      "supportedGenerationMethods": ["bidiGenerateMusic"]
     },
     {
       "name": "models/gemini-decision-1",
@@ -797,9 +658,7 @@
       "displayName": "Gemini Decision 1",
       "inputTokenLimit": 262144,
       "outputTokenLimit": 1,
-      "supportedGenerationMethods": [
-        "createDecision"
-      ]
+      "supportedGenerationMethods": ["createDecision"]
     }
   ]
 }

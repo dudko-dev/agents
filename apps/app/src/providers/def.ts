@@ -1,4 +1,5 @@
 import type { LanguageModel } from 'ai'
+import type { EmbeddingModel } from 'ai'
 import type {
   MediaImageModel,
   MediaSpeechModel,
@@ -79,7 +80,39 @@ export interface ProviderDef {
   transcription?: ProviderTranscription
   /** Text to speech (read aloud with the provider's voice), likewise (`capabilities.speech`). */
   speech?: ProviderSpeech
-  // Later phases add their factories here (embeddings).
+  /**
+   * Embeddings for "Search by meaning" (Settings → Memory), for a provider whose AI SDK package
+   * has an embedding model and whose embeddings endpoint answers a browser (with
+   * `capabilities.embeddings`). Absent: the provider embeds nothing here.
+   */
+  embeddings?: ProviderEmbeddings
+}
+
+/**
+ * A provider's embedding models: which of its listing, the default, how many texts one request
+ * may carry, the size of the vectors asked for, the price - and the model.
+ */
+export interface ProviderEmbeddings {
+  /** Whether a listed model makes embeddings (from its docs, dated in the module). */
+  is: (model: ModelInfo) => boolean
+  /** How good a default a model is, as numbers compared left to right (higher first). */
+  rank: (model: ModelInfo) => number[]
+  /** Texts one request may carry, as the provider documents it (the app sends at most its own bound). */
+  maxPerCall: number
+  /**
+   * The size of the vectors asked for (`dimensions`), for a model that takes one; undefined: the
+   * model's own. What comes back is what is stored - its length is part of the vectors' key.
+   */
+  dimensions: (modelId: string) => number | undefined
+  /** The provider's options for a text of the index, or for a query (a task type). */
+  options?: (
+    modelId: string,
+    purpose: 'document' | 'query',
+  ) => Record<string, Record<string, string | number>> | undefined
+  /** US dollars per million input tokens, from the provider's price page (dated in the module). */
+  price: (modelId: string) => number | undefined
+  /** The AI SDK embedding model of an id (a lazy chunk), its calls through `providerFetch`. */
+  build: (modelId: string, credential: Credential) => Promise<EmbeddingModel>
 }
 
 /** A provider's speech-to-text models: which of its listing, the default, the model. */

@@ -8,7 +8,7 @@ import { isFrozen } from './other-tabs.ts'
 
 /**
  * What a provider can be chosen for. `chat`, `image`, `search`, `transcription` and `speech` are
- * used now; each later phase reads its own (`embeddings`, `decision`), so a person can take images
+ * used now, and `embeddings` ("Search by meaning"); the decisions phase reads its own (`decision`), so a person can take images
  * from one provider, search with another, dictate to a third and chat with a fourth.
  */
 export const CAPABILITIES = [
@@ -132,7 +132,32 @@ export interface AppSettings {
    * without a version: a record without it reads as on.
    */
   localSearch: boolean
+  /**
+   * "Search by meaning" (Settings → Memory, under the index): the text of the indexed files and
+   * chats is sent to the provider of `roles.embeddings` with the model of `embeddingModel` - BOTH
+   * saved when it is turned on (the ones Settings showed), and only ever changed by the person - to
+   * be turned into vectors, kept on this device, and each search's query too. OFF unless the
+   * person turns it on: it sends their text and costs money. Only with `localSearch`. Added
+   * without a version: a record without it reads as off.
+   */
+  semanticSearch: boolean
+  /**
+   * The embedding model, `{ provider, id }` (as `searchModel`): while it is off, the person's pick
+   * (absent: the app's); while on, the one saved when it was turned on - it never changes by itself.
+   */
+  embeddingModel?: RoleModel
+  /**
+   * Why "Search by meaning" turned itself off - the provider that made the vectors is no longer
+   * connected or can no longer make them (`provider`), the model is gone from its listing
+   * (`model`) - and which they were; or no provider was saved for it (`unsaved`: a record from
+   * before the provider was saved when it is turned on). For Settings to say so; cleared when it
+   * is turned on again.
+   */
+  semanticOff?: SemanticOff
 }
+
+export type SemanticOff =
+  { reason: 'provider' | 'model'; provider: ProviderId; model?: string } | { reason: 'unsaved' }
 
 export const DEFAULT_SETTINGS: AppSettings = {
   v: SETTINGS_VERSION,
@@ -150,6 +175,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   readAloudEngine: 'device',
   memory: true,
   localSearch: true,
+  semanticSearch: false,
 }
 
 const KEY = storageKey(SHARED_KEYS.settings)
@@ -206,6 +232,18 @@ export const parseRoleModel = (value: unknown): RoleModel | undefined => {
     : undefined
 }
 
+const parseSemanticOff = (value: unknown): SemanticOff | undefined => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const { reason, provider, model } = value as Record<string, unknown>
+  if (reason === 'unsaved') return { reason }
+  if ((reason !== 'provider' && reason !== 'model') || !isProviderId(provider)) return undefined
+  return {
+    reason,
+    provider,
+    ...(typeof model === 'string' && model.length > 0 && model.length <= 200 ? { model } : {}),
+  }
+}
+
 /** A stored record without the entries that name a removed provider (`provider`: where it is named). */
 const withoutRemoved = (
   stored: unknown,
@@ -237,6 +275,8 @@ export const parseSettings = (raw: string | null): AppSettings => {
   const chatModel = parseRoleModel(value.chatModel)
   const searchModel = parseRoleModel(value.searchModel)
   const transcriptionModel = parseRoleModel(value.transcriptionModel)
+  const embeddingModel = parseRoleModel(value.embeddingModel)
+  const semanticOff = parseSemanticOff(value.semanticOff)
   const speechModel = parseRoleModel(value.speechModel)
   const shortText = (v: unknown): string | undefined =>
     typeof v === 'string' && v.length > 0 && v.length <= 300 ? v : undefined
@@ -275,6 +315,10 @@ export const parseSettings = (raw: string | null): AppSettings => {
     // Off only when it was turned off: anything else (absent, a string) is on.
     memory: value.memory !== false,
     localSearch: value.localSearch !== false,
+    // On only when it was turned on (it sends the person's text and costs money).
+    semanticSearch: value.semanticSearch === true,
+    ...(embeddingModel ? { embeddingModel } : {}),
+    ...(semanticOff ? { semanticOff } : {}),
     ...(searchModel ? { searchModel } : {}),
     // Off only when turned off; the browser's dictation or the provider's voice only when chosen.
     dictation: value.dictation !== false,

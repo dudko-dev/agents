@@ -420,6 +420,50 @@ const es: Catalog = {
   'ks.on': 'Buscar en mis archivos y chats',
   'ks.off':
     'Desactivado: el asistente no puede buscar en tus archivos y chats, y el índice se borra de este dispositivo. Actívalo para crearlo de nuevo.',
+  'ks.semTitle': 'Búsqueda por significado',
+  'ks.semLead':
+    'También encuentra lo que quieres decir, no solo las palabras que escribes: «la factura del fontanero» puede encontrar una nota sobre «el pago de la reparación de la tubería». Necesita un proveedor conectado que haga embeddings, y está desactivada hasta que la actives.',
+  'ks.semOn': 'Búsqueda por significado',
+  'ks.semNoProvider':
+    'Ninguno de tus proveedores conectados hace embeddings aquí (Google, OpenAI y Qwen sí). Conecta uno de ellos para activarla; la búsqueda por palabras funciona igual.',
+  'ks.semModel': 'Modelo de embeddings',
+  'ks.semNoModel': '{provider} no muestra ningún modelo de embeddings para esta clave.',
+  'ks.semOffProvider':
+    'La búsqueda por significado se desactivó sola: {provider}, que hacía los vectores, ya no está conectado o ya no puede hacerlos. No se envió nada a otro proveedor y los vectores se borraron. Vuelve a activarla para elegir quién los hace.',
+  'ks.semOffModel':
+    'La búsqueda por significado se desactivó sola: {model} ya no está en la lista de modelos de {provider}. No se envió nada a otro modelo y los vectores se borraron. Vuelve a activarla para elegir un modelo.',
+  'ks.semOffUnsaved':
+    'La búsqueda por significado se desactivó sola: no había ningún proveedor guardado para hacer los vectores. No se envió nada a otro proveedor y los vectores se borraron. Vuelve a activarla para elegir quién los hace.',
+  'ks.semSends':
+    'Activada, el texto de tus archivos y chats indexados se envía a {provider} ({model}) con tu clave, unas pocas partes cada vez, y se convierte en vectores: listas de números que representan el significado. Cada búsqueda envía también su consulta. Los vectores se quedan en este dispositivo; una copia de seguridad no los incluye (se vuelven a hacer a partir del texto). Desactivarla los borra.',
+  'ks.semSwitchAsk':
+    '¿Cambiar a {provider} ({model})? El texto de todo tu índice se vuelve a enviar allí con tu clave, y los vectores hechos hasta ahora se borran.',
+  'ks.semSwitch': 'Cambiar y volver a enviar',
+  'ks.semCost':
+    'Para enviar lo que tiene ahora el índice: unos {tokens} tokens, unos {cost} al precio de lista del proveedor.',
+  'ks.semCostUnknown': 'Para enviar lo que tiene ahora el índice: unos {tokens} tokens.',
+  'ks.semProgress': 'Partes del índice con vectores: {embedded} de {chunks}.',
+  'ks.semStarting': 'Empieza cuando hay un chat abierto.',
+  'ks.semBuilding': 'Haciendo vectores, unas pocas partes cada vez…',
+  'ks.semWaiting':
+    'Se alcanzó el límite por minuto del proveedor: se volverá a intentar en un minuto.',
+  'ks.semDone': 'Listo: todo el índice se busca también por significado.',
+  'ks.semPaused': 'Detenida: no se envía nada hasta que la reanudes (o vuelvas a abrir la app).',
+  'ks.semFull':
+    'Se alcanzó el tope de {max} vectores: el resto del índice se busca solo por palabras.',
+  'ks.semFailed': 'Detenida: {reason} La búsqueda por palabras funciona como antes.',
+  'ks.semFail.refused': 'el proveedor rechazó la clave.',
+  'ks.semFail.quota': 'se agotó la cuota del proveedor.',
+  'ks.semFail.noBalance': 'la cuenta no tiene saldo.',
+  'ks.semFail.notOffered': 'este modelo no está disponible para esta clave.',
+  'ks.semFail.network': 'el proveedor no respondió.',
+  'ks.semFail.failed': 'no se pudo usar la respuesta del proveedor.',
+  'ks.semQueryFailed': 'La última búsqueda no pudo usar el significado y buscó solo por palabras.',
+  'ks.semSent': 'Enviado desde esta página hasta ahora: {tokens} tokens.',
+  'ks.semSentAbout': 'Enviado desde esta página hasta ahora: unos {tokens} tokens.',
+  'ks.semStop': 'Detener',
+  'ks.semResume': 'Reanudar',
+  'ks.semRetry': 'Reintentar',
   'sk.title': 'Habilidades',
   'sk.lead':
     'Una habilidad es un conjunto de instrucciones para un tipo de tarea. El asistente ve la descripción de cada habilidad y lee el resto solo cuando una tarea lo necesita.',

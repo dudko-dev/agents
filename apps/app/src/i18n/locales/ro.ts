@@ -413,6 +413,48 @@ const ro: Catalog = {
   'ks.on': 'Caută în fișierele și conversațiile mele',
   'ks.off':
     'Dezactivat: asistentul nu poate căuta în fișierele și conversațiile tale, iar indexul este șters de pe acest dispozitiv. Activează-l ca să fie construit din nou.',
+  'ks.semTitle': 'Căutare după sens',
+  'ks.semLead':
+    'Găsește și ce vreți să spuneți, nu doar cuvintele tastate: „factura de la instalator” poate găsi o notă despre „plata pentru repararea țevii”. Are nevoie de un furnizor conectat care face embeddinguri și este oprită până o porniți.',
+  'ks.semOn': 'Căutare după sens',
+  'ks.semNoProvider':
+    'Niciunul dintre furnizorii conectați nu face embeddinguri aici (Google, OpenAI și Qwen fac). Conectați unul dintre ei ca să o porniți; căutarea după cuvinte merge ca înainte.',
+  'ks.semModel': 'Model de embeddinguri',
+  'ks.semNoModel': '{provider} nu listează niciun model de embeddinguri pentru această cheie.',
+  'ks.semOffProvider':
+    'Căutarea după sens s-a oprit singură: {provider}, care făcea vectorii, nu mai este conectat sau nu-i mai poate face. Nu s-a trimis nimic altui furnizor, iar vectorii au fost șterși. Porniți-o din nou ca să alegeți cine îi face.',
+  'ks.semOffModel':
+    'Căutarea după sens s-a oprit singură: {model} nu mai este în lista de modele a {provider}. Nu s-a trimis nimic altui model, iar vectorii au fost șterși. Porniți-o din nou ca să alegeți un model.',
+  'ks.semOffUnsaved':
+    'Căutarea după sens s-a oprit singură: nu era salvat niciun furnizor care să facă vectorii. Nu s-a trimis nimic altui furnizor, iar vectorii au fost șterși. Porniți-o din nou ca să alegeți cine îi face.',
+  'ks.semSends':
+    'Pornită, textul fișierelor și conversațiilor indexate este trimis la {provider} ({model}) cu cheia dvs., câteva părți o dată, și transformat în vectori - liste de numere care redau sensul. Fiecare căutare își trimite și întrebarea. Vectorii rămân pe acest dispozitiv; o copie de rezervă nu îi conține (se refac din text). Oprirea îi șterge.',
+  'ks.semSwitchAsk':
+    'Treceți la {provider} ({model})? Textul întregului index este trimis din nou acolo cu cheia dvs., iar vectorii făcuți până acum sunt șterși.',
+  'ks.semSwitch': 'Schimbați și trimiteți din nou',
+  'ks.semCost':
+    'De trimis pentru ce conține acum indexul: circa {tokens} tokeni, circa {cost} la prețul de listă al furnizorului.',
+  'ks.semCostUnknown': 'De trimis pentru ce conține acum indexul: circa {tokens} tokeni.',
+  'ks.semProgress': 'Părți din index cu vectori: {embedded} din {chunks}.',
+  'ks.semStarting': 'Începe când o conversație e deschisă.',
+  'ks.semBuilding': 'Se fac vectorii, câteva părți o dată…',
+  'ks.semWaiting': 'S-a atins limita pe minut a furnizorului: o nouă încercare peste un minut.',
+  'ks.semDone': 'Gata: tot indexul se caută și după sens.',
+  'ks.semPaused': 'Oprită: nu se trimite nimic până nu reluați (sau redeschideți aplicația).',
+  'ks.semFull': 'S-a atins plafonul de {max} vectori: restul indexului se caută doar după cuvinte.',
+  'ks.semFailed': 'Oprită: {reason} Căutarea după cuvinte merge ca înainte.',
+  'ks.semFail.refused': 'furnizorul a refuzat cheia.',
+  'ks.semFail.quota': 'cota furnizorului a fost atinsă.',
+  'ks.semFail.noBalance': 'contul nu mai are sold.',
+  'ks.semFail.notOffered': 'acest model nu este disponibil pentru această cheie.',
+  'ks.semFail.network': 'furnizorul nu a răspuns.',
+  'ks.semFail.failed': 'răspunsul furnizorului nu a putut fi folosit.',
+  'ks.semQueryFailed': 'Ultima căutare nu a putut folosi sensul și a căutat doar după cuvinte.',
+  'ks.semSent': 'Trimiși de pe această pagină până acum: {tokens} tokeni.',
+  'ks.semSentAbout': 'Trimiși de pe această pagină până acum: circa {tokens} tokeni.',
+  'ks.semStop': 'Oprește',
+  'ks.semResume': 'Reia',
+  'ks.semRetry': 'Încearcă din nou',
   'sk.title': 'Abilități',
   'sk.lead':
     'O abilitate este un set de instrucțiuni pentru un tip de sarcină. Asistentul vede descrierea fiecărei abilități și citește restul numai când o sarcină are nevoie.',

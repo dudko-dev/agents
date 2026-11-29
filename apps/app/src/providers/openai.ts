@@ -1,7 +1,7 @@
 import { FAMILY_DATA, openaiClass } from '../models/families.ts'
 import { apiKeyField, errorObjectOf, versionOfId, type ProviderDef } from './def.ts'
 import { providerFetch } from './http.ts'
-import { CHAT_AND_IMAGES, withSearch, withVoice } from './types.ts'
+import { CHAT_AND_IMAGES, withEmbeddings, withSearch, withVoice } from './types.ts'
 
 /** The API the app's chat and search call. */
 export const OPENAI_BASE_URL = 'https://api.openai.com/v1'
@@ -39,6 +39,15 @@ export const OPENAI_VOICES = [
   'shimmer',
 ] as const
 
+/** The embedding models (developers.openai.com/api/docs/guides/embeddings, read 2026-11-29). */
+const OPENAI_EMBEDS = /^text-embedding-(?:3-small|3-large|ada-002)$/
+/** US dollars per million input tokens (OpenAI's pricing, read 2026-11-29). */
+const OPENAI_EMBEDDING_PRICE: Record<string, number> = {
+  'text-embedding-3-small': 0.02,
+  'text-embedding-3-large': 0.13,
+  'text-embedding-ada-002': 0.1,
+}
+
 /** A reasoning model (GPT-5 and later, the o series): it takes a reasoning effort. */
 const reasons = (id: string): boolean => /^(?:gpt-[5-9]|o\d)/.test(id)
 
@@ -48,7 +57,7 @@ export const openai: ProviderDef = {
   blurb: 'prov.openai',
   keyUrl: 'https://platform.openai.com/api-keys',
   fields: apiKeyField('sk-…'),
-  capabilities: withVoice(withSearch(CHAT_AND_IMAGES)),
+  capabilities: withEmbeddings(withVoice(withSearch(CHAT_AND_IMAGES))),
   list: async (credential, fetchImpl, now) =>
     (await import('./list/openai.ts')).listOpenAI(credential, fetchImpl, now),
   chat: async (modelId, credential) => {
@@ -117,6 +126,24 @@ export const openai: ProviderDef = {
     defaultVoice: 'alloy',
     format: 'mp3',
     cost: 'voice.ttsCostOpenai',
+  },
+  // "Search by meaning": `POST /v1/embeddings` (its preflight answers the page's origin with
+  // `authorization, content-type`, checked with curl 2026-11-29). The text-embedding-3 models take
+  // `dimensions` (768: a shorter vector of the same model, as OpenAI documents); ada-002 does not
+  // (1,536). Prices from OpenAI's pricing page, read 2026-11-29.
+  embeddings: {
+    is: (m) => OPENAI_EMBEDS.test(m.id),
+    // small (the cheapest, $0.02) before large before ada-002.
+    rank: (m) => [/-3-small$/.test(m.id) ? 2 : /-3-large$/.test(m.id) ? 1 : 0],
+    maxPerCall: 2048,
+    dimensions: (id) => (/^text-embedding-3-/.test(id) ? 768 : undefined),
+    price: (id) => OPENAI_EMBEDDING_PRICE[id],
+    build: async (modelId, credential) => {
+      const { createOpenAI } = await import('@ai-sdk/openai')
+      return createOpenAI({ apiKey: credential.apiKey, fetch: providerFetch }).embeddingModel(
+        modelId,
+      )
+    },
   },
   image: {
     is: (m) => /^(gpt-image-|dall-e-)/.test(m.id),

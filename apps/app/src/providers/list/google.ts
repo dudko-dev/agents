@@ -15,18 +15,27 @@ const Page = z.object({
   nextPageToken: z.string().optional(),
 })
 
-/** `GET /v1beta/models` of the Gemini API: the models that generate content. */
+/**
+ * `GET /v1beta/models` of the Gemini API: the models that generate content, and the ones that
+ * make embeddings (`embedContent`: kept with `embedding: true` and no tools - never a chat model;
+ * "Search by meaning" picks from them).
+ */
 export const parseGoogleModels = (body: unknown): ModelInfo[] =>
   pageOf(Page, Model, body, (p) => p.models)
-    .items.filter((m) => (m.supportedGenerationMethods ?? []).includes('generateContent'))
+    .items.filter((m) => {
+      const methods = m.supportedGenerationMethods ?? []
+      return methods.includes('generateContent') || methods.includes('embedContent')
+    })
     .map((m) => {
       const modelId = m.name.replace(/^models\//, '')
+      const generates = (m.supportedGenerationMethods ?? []).includes('generateContent')
       return {
         id: modelId,
         label: m.displayName || modelId,
         ...(m.inputTokenLimit ? { contextWindow: m.inputTokenLimit } : {}),
         // The Gemini API takes function declarations on every Gemini model; Gemma's are prompted.
-        tools: !modelId.startsWith('gemma'),
+        tools: generates && !modelId.startsWith('gemma'),
+        ...(generates ? {} : { embedding: true as const }),
       }
     })
 

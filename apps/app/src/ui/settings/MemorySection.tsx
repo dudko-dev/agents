@@ -1,9 +1,29 @@
-import { useEffect, useId, useState, type FormEvent } from 'react'
-import { formatDateTime } from '../../i18n/format.ts'
+import { useEffect, useId, useState, useSyncExternalStore, type FormEvent } from 'react'
+import { formatDateTime, formatTokens } from '../../i18n/format.ts'
+import type { MessageKey } from '../../i18n/en.ts'
 import { useI18n } from '../../i18n/react.tsx'
 import type { Skill } from '@dudko.dev/agent-web'
 import { MEMORY_LIMITS, type Fact } from '../../memory/facts.ts'
-import { KNOWLEDGE_LIMITS } from '../../knowledge/limits.ts'
+import { EMBEDDING_LIMITS, KNOWLEDGE_LIMITS } from '../../knowledge/limits.ts'
+import {
+  currentProgress,
+  onProgress,
+  pauseSemantic,
+  resumeSemantic,
+  retrySemantic,
+  type EmbedFailureKind,
+  type SemanticState,
+} from '../../knowledge/progress.ts'
+import {
+  canEmbed,
+  embeddingEstimate,
+  embeddingModels,
+  pickEmbeddingModel,
+} from '../../models/embeddings.ts'
+import { useModels } from '../../models/store.ts'
+import { PROVIDERS } from '../../providers/registry.ts'
+import type { ProviderId } from '../../providers/types.ts'
+import type { SemanticOff } from '../../state/settings.ts'
 import { getLessonsStore, useLessons } from '../../memory/lesson-store.ts'
 import { LESSON_LIMITS, lessonSources } from '../../memory/lessons.ts'
 import { getFactsStore, useFacts, type FactResult } from '../../memory/store.ts'
@@ -257,18 +277,289 @@ const AddNote = ({ full }: { full: boolean }) => {
   )
 }
 
+/** Search by meaning, as Settings shows and sets it (`App`). */
+export interface SemanticSettings {
+  enabled: boolean
+  /** On - with the provider and the model shown, which are saved and alone embed - or off. */
+  onEnabled: (on: boolean, chosen?: { provider: ProviderId; model: string }) => void
+  /** Off: the provider Settings suggests (undefined: none can); on: the one saved. */
+  provider: ProviderId | undefined
+  onProvider: (id: ProviderId) => void
+  /** Off: the person's model of that provider (undefined: the app's pick); on: the one saved. */
+  model: string | undefined
+  onModel: (id: string | undefined) => void
+  /** On: the person switches to another provider or model - everything is embedded again. */
+  onSwitch: (provider: ProviderId, model: string) => void
+  /** Why it turned itself off (until it is turned on again). */
+  stopped?: SemanticOff
+}
+
+const STATE_TEXT: Record<SemanticState, MessageKey | undefined> = {
+  off: undefined,
+  starting: 'ks.semStarting',
+  building: 'ks.semBuilding',
+  waiting: 'ks.semWaiting',
+  done: 'ks.semDone',
+  paused: 'ks.semPaused',
+  failed: undefined,
+  full: 'ks.semFull',
+}
+
+const FAILURE_TEXT: Record<EmbedFailureKind, MessageKey> = {
+  refused: 'ks.semFail.refused',
+  quota: 'ks.semFail.quota',
+  'no-balance': 'ks.semFail.noBalance',
+  'not-offered': 'ks.semFail.notOffered',
+  network: 'ks.semFail.network',
+  failed: 'ks.semFail.failed',
+}
+
+/**
+ * "Search by meaning", under the index's switch: OFF until the person turns it on - it sends the
+ * text of the indexed files and chats to a connected provider and costs money. Before the switch:
+ * the suggested provider and model, what is sent where, the estimate from the index's size and
+ * the model's price, that the vectors stay on this device and are not in a backup. Turning it on
+ * saves the provider and the model shown: only they embed, whatever the chat uses or whatever is
+ * connected later. On: the progress, Stop / Resume / Try again; another provider or model is a
+ * switch the person confirms (what is sent where, what it costs - everything is sent again). Why
+ * it turned itself off (the provider or the model gone), until it is turned on again. Without a
+ * provider that embeds, why it cannot be turned on.
+ */
+const SemanticSearch = ({
+  connected,
+  semantic,
+}: {
+  connected: ProviderId[]
+  semantic: SemanticSettings
+}) => {
+  const { t, locale } = useI18n()
+  const progress = useSyncExternalStore(onProgress, currentProgress, currentProgress)
+  const on = semantic.enabled
+  // While on: a switch the person is choosing - nothing changes until it is confirmed.
+  const [draft, setDraft] = useState<{ provider: ProviderId; model?: string } | undefined>()
+  useEffect(() => {
+    if (!on) setDraft(undefined)
+  }, [on])
+  const able = connected.filter(canEmbed)
+  const provider = draft?.provider ?? semantic.provider
+  const models = useModels(provider)
+  const listed =
+    models.record && models.record.provider === provider ? models.record.listing.models : []
+  const pick = provider
+    ? pickEmbeddingModel(provider, listed, draft ? draft.model : semantic.model)
+    : undefined
+  const auto = provider ? pickEmbeddingModel(provider, listed) : undefined
+  const candidates = provider ? embeddingModels(provider, listed) : []
+  const name = provider ? PROVIDERS[provider].label : ''
+  // On: what is left to send; a switch, or off: all of the index.
+  const tokens = on && !draft && progress.state !== 'off' ? progress.pendingTokens : progress.tokens
+  const estimate = provider && pick ? embeddingEstimate(provider, pick.model.id, tokens) : undefined
+  const usd = (n: number) =>
+    new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD' }).format(n)
+  // A few cents or less: "< $0.01", never "$0.00".
+  const cost =
+    estimate?.usd === undefined
+      ? undefined
+      : estimate.usd < 0.01
+        ? `< ${usd(0.01)}`
+        : usd(estimate.usd)
+  const unable = able.length === 0
+  const stateText = on ? STATE_TEXT[progress.state] : undefined
+  const choose = (next: { provider: ProviderId; model?: string }) => {
+    if (!on) return
+    const same =
+      next.provider === semantic.provider && (next.model ?? semantic.model) === semantic.model
+    setDraft(same ? undefined : next)
+  }
+  const stopped = !on ? semantic.stopped : undefined
+  return (
+    <div
+      className="fields"
+      role="group"
+      aria-label={t('ks.semTitle')}
+      data-testid="semantic-search"
+    >
+      <p className="muted small">{t('ks.semLead')}</p>
+      <div className="across__row">
+        <span className="across__name">{t('ks.semOn')}</span>
+        <Switch
+          checked={on && !unable}
+          label={t('ks.semOn')}
+          disabled={unable || (!on && !(provider && pick))}
+          onChange={(next) =>
+            next
+              ? provider && pick && semantic.onEnabled(true, { provider, model: pick.model.id })
+              : semantic.onEnabled(false)
+          }
+        />
+      </div>
+      {stopped && (
+        <p className="note" data-testid="semantic-stopped" data-reason={stopped.reason}>
+          {stopped.reason === 'unsaved'
+            ? t('ks.semOffUnsaved')
+            : stopped.reason === 'model'
+              ? t('ks.semOffModel', {
+                  provider: PROVIDERS[stopped.provider].label,
+                  model: stopped.model ?? '',
+                })
+              : t('ks.semOffProvider', { provider: PROVIDERS[stopped.provider].label })}
+        </p>
+      )}
+      {unable && (
+        <p className="note" data-testid="semantic-unable">
+          {t('ks.semNoProvider')}
+        </p>
+      )}
+      {!unable && able.length > 1 && (
+        <label className="field">
+          <span className="field__label">{t('chat.provider')}</span>
+          <select
+            className="select"
+            data-testid="semantic-provider"
+            value={provider ?? ''}
+            onChange={(e) => {
+              const id = e.target.value as ProviderId
+              if (on) choose({ provider: id })
+              else semantic.onProvider(id)
+            }}
+          >
+            {/* The saved provider, while on, even when it can no longer embed (it turns off). */}
+            {(provider && !able.includes(provider) ? [provider, ...able] : able).map((id) => (
+              <option key={id} value={id}>
+                {PROVIDERS[id].label}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {!unable && provider && pick && auto && (
+        <label className="field">
+          <span className="field__label">{t('ks.semModel')}</span>
+          <select
+            className="select"
+            data-testid="semantic-model"
+            value={on || pick.chosen ? pick.model.id : ''}
+            onChange={(e) => {
+              const id = e.target.value || undefined
+              if (on) choose({ provider, model: id ?? auto.model.id })
+              else semantic.onModel(id)
+            }}
+          >
+            {!on && <option value="">{t('img.auto', { model: auto.model.label })}</option>}
+            {candidates.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.label === m.id ? m.id : `${m.label} · ${m.id}`}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {!unable && provider && models.loaded && !models.refreshing && !pick && (
+        <p className="note" data-testid="semantic-no-model">
+          {t('ks.semNoModel', { provider: name })}
+        </p>
+      )}
+      {!unable && provider && pick && !draft && (
+        <p className="note" data-testid="semantic-sends">
+          {t('ks.semSends', { provider: name, model: pick.model.label })}
+        </p>
+      )}
+      {!unable && draft && provider && pick && (
+        <p className="note" data-testid="semantic-switch">
+          {t('ks.semSwitchAsk', { provider: name, model: pick.model.label })}
+        </p>
+      )}
+      {!unable && estimate && tokens > 0 && (
+        <p className="muted small" data-testid="semantic-estimate">
+          {cost
+            ? t('ks.semCost', { tokens: formatTokens(locale, estimate.tokens), cost })
+            : t('ks.semCostUnknown', { tokens: formatTokens(locale, estimate.tokens) })}
+        </p>
+      )}
+      {on && draft && (
+        <div className="prow__actions">
+          <button
+            type="button"
+            className="btn btn--primary"
+            data-testid="semantic-switch-confirm"
+            disabled={!(provider && pick)}
+            onClick={() => {
+              if (!provider || !pick) return
+              semantic.onSwitch(provider, pick.model.id)
+              setDraft(undefined)
+            }}
+          >
+            {t('ks.semSwitch')}
+          </button>
+          <button type="button" className="btn" onClick={() => setDraft(undefined)}>
+            {t('common.cancel')}
+          </button>
+        </div>
+      )}
+      {on && !unable && !draft && (
+        <div data-testid="semantic-progress">
+          {progress.state !== 'off' && progress.state !== 'starting' && (
+            <p className="small" data-testid="semantic-count">
+              {t('ks.semProgress', { embedded: progress.embedded, chunks: progress.chunks })}
+            </p>
+          )}
+          {stateText && (
+            <p className="muted small" data-testid="semantic-state" data-state={progress.state}>
+              {t(stateText, { max: EMBEDDING_LIMITS.maxVectors })}
+            </p>
+          )}
+          {progress.state === 'failed' && (
+            <p className="note" data-testid="semantic-state" data-state="failed">
+              {t('ks.semFailed', { reason: t(FAILURE_TEXT[progress.failure ?? 'failed']) })}
+            </p>
+          )}
+          {progress.queryFailed && <p className="note">{t('ks.semQueryFailed')}</p>}
+          {progress.sentTokens > 0 && (
+            <p className="muted small" data-testid="semantic-sent">
+              {t(progress.estimated ? 'ks.semSentAbout' : 'ks.semSent', {
+                tokens: formatTokens(locale, progress.sentTokens),
+              })}
+            </p>
+          )}
+          <div className="prow__actions">
+            {(progress.state === 'building' || progress.state === 'waiting') && (
+              <button type="button" className="btn" onClick={pauseSemantic}>
+                {t('ks.semStop')}
+              </button>
+            )}
+            {progress.state === 'paused' && (
+              <button type="button" className="btn" onClick={resumeSemantic}>
+                {t('ks.semResume')}
+              </button>
+            )}
+            {progress.state === 'failed' && (
+              <button type="button" className="btn" onClick={retrySemantic}>
+                {t('ks.semRetry')}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
 /**
  * The memory's index: search over the person's files and chats, under the notes and lessons -
  * what is searched, that the index is on this device only and free, and the switch (on by
  * default). Off: no search tools, and the index is deleted (`knowledge/drop.ts`, by the app's
- * setter).
+ * setter). Under it, with the index on, "Search by meaning".
  */
 const LocalSearch = ({
   enabled,
   onEnabled,
+  connected,
+  semantic,
 }: {
   enabled: boolean
   onEnabled: (on: boolean) => void
+  connected: ProviderId[]
+  semantic: SemanticSettings
 }) => {
   const { t } = useI18n()
   return (
@@ -293,6 +584,7 @@ const LocalSearch = ({
           </p>
         )}
       </div>
+      {enabled && <SemanticSearch connected={connected} semantic={semantic} />}
     </section>
   )
 }
@@ -311,11 +603,15 @@ export default function MemorySection({
   onEnabled,
   localSearch,
   onLocalSearch,
+  connected,
+  semantic,
 }: {
   enabled: boolean
   onEnabled: (on: boolean) => void
   localSearch: boolean
   onLocalSearch: (on: boolean) => void
+  connected: ProviderId[]
+  semantic: SemanticSettings
 }) {
   const { t } = useI18n()
   const memory = store()
@@ -433,7 +729,12 @@ export default function MemorySection({
           </Dialog>
         )}
       </section>
-      <LocalSearch enabled={localSearch} onEnabled={onLocalSearch} />
+      <LocalSearch
+        enabled={localSearch}
+        onEnabled={onLocalSearch}
+        connected={connected}
+        semantic={semantic}
+      />
     </>
   )
 }

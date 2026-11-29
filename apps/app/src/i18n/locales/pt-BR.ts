@@ -415,6 +415,49 @@ const ptBR: Catalog = {
   'ks.on': 'Buscar nos meus arquivos e conversas',
   'ks.off':
     'Desligado: o assistente não pode buscar nos seus arquivos e conversas, e o índice é apagado deste dispositivo. Ligue para criá-lo de novo.',
+  'ks.semTitle': 'Busca por significado',
+  'ks.semLead':
+    'Também encontra o que você quer dizer, não só as palavras digitadas: “a nota do encanador” pode encontrar uma anotação sobre “pagamento do conserto do cano”. Precisa de um provedor conectado que faça embeddings, e fica desativada até você ativar.',
+  'ks.semOn': 'Busca por significado',
+  'ks.semNoProvider':
+    'Nenhum dos seus provedores conectados faz embeddings aqui (Google, OpenAI e Qwen fazem). Conecte um deles para ativar; a busca por palavras funciona como está.',
+  'ks.semModel': 'Modelo de embeddings',
+  'ks.semNoModel': '{provider} não lista nenhum modelo de embeddings para esta chave.',
+  'ks.semOffProvider':
+    'A busca por significado se desligou sozinha: {provider}, que fazia os vetores, não está mais conectado ou não consegue mais fazê-los. Nada foi enviado para outro provedor, e os vetores foram apagados. Ative-a de novo para escolher quem os faz.',
+  'ks.semOffModel':
+    'A busca por significado se desligou sozinha: {model} não está mais na lista de modelos de {provider}. Nada foi enviado para outro modelo, e os vetores foram apagados. Ative-a de novo para escolher um modelo.',
+  'ks.semOffUnsaved':
+    'A busca por significado se desligou sozinha: nenhum provedor estava salvo para fazer os vetores. Nada foi enviado para outro provedor, e os vetores foram apagados. Ative-a de novo para escolher quem os faz.',
+  'ks.semSends':
+    'Ativada, o texto dos seus arquivos e conversas indexados é enviado ao {provider} ({model}) com a sua chave, algumas partes por vez, e transformado em vetores - listas de números que representam o significado. Cada busca envia também a sua consulta. Os vetores ficam neste dispositivo; um backup não os leva (são refeitos a partir do texto). Desativar apaga-os.',
+  'ks.semSwitchAsk':
+    'Trocar para {provider} ({model})? O texto de todo o seu índice é enviado de novo para lá com a sua chave, e os vetores feitos até agora são apagados.',
+  'ks.semSwitch': 'Trocar e enviar de novo',
+  'ks.semCost':
+    'Para enviar o que o índice tem agora: cerca de {tokens} tokens, cerca de {cost} pelo preço de tabela do provedor.',
+  'ks.semCostUnknown': 'Para enviar o que o índice tem agora: cerca de {tokens} tokens.',
+  'ks.semProgress': 'Partes do índice com vetores: {embedded} de {chunks}.',
+  'ks.semStarting': 'Começa quando uma conversa está aberta.',
+  'ks.semBuilding': 'Criando vetores, algumas partes por vez…',
+  'ks.semWaiting': 'O limite por minuto do provedor foi atingido: nova tentativa em um minuto.',
+  'ks.semDone': 'Pronto: todo o índice também é buscado por significado.',
+  'ks.semPaused': 'Parada: nada é enviado até você retomar (ou abrir o app de novo).',
+  'ks.semFull':
+    'O limite de {max} vetores foi atingido: o resto do índice é buscado só por palavras.',
+  'ks.semFailed': 'Parada: {reason} A busca por palavras funciona como antes.',
+  'ks.semFail.refused': 'o provedor recusou a chave.',
+  'ks.semFail.quota': 'a cota do provedor foi atingida.',
+  'ks.semFail.noBalance': 'a conta está sem saldo.',
+  'ks.semFail.notOffered': 'este modelo não está disponível para esta chave.',
+  'ks.semFail.network': 'o provedor não respondeu.',
+  'ks.semFail.failed': 'não foi possível usar a resposta do provedor.',
+  'ks.semQueryFailed': 'A última busca não pôde usar o significado e buscou só por palavras.',
+  'ks.semSent': 'Enviado desta página até agora: {tokens} tokens.',
+  'ks.semSentAbout': 'Enviado desta página até agora: cerca de {tokens} tokens.',
+  'ks.semStop': 'Parar',
+  'ks.semResume': 'Retomar',
+  'ks.semRetry': 'Tentar de novo',
   'sk.title': 'Habilidades',
   'sk.lead':
     'Uma habilidade é um conjunto de instruções para um tipo de tarefa. O assistente vê a descrição de cada habilidade e só lê o restante quando uma tarefa precisa.',

@@ -413,6 +413,50 @@ const it: Catalog = {
   'ks.on': 'Cerca nei miei file e nelle mie chat',
   'ks.off':
     'Disattivato: l’assistente non può cercare nei tuoi file e nelle tue chat, e l’indice è eliminato da questo dispositivo. Attivalo per ricostruirlo.',
+  'ks.semTitle': 'Ricerca per significato',
+  'ks.semLead':
+    'Trova anche ciò che intendi, non solo le parole che scrivi: «la fattura dell’idraulico» può trovare una nota sul «pagamento per la riparazione del tubo». Serve un fornitore collegato che crei embedding, ed è disattivata finché non la attivi.',
+  'ks.semOn': 'Ricerca per significato',
+  'ks.semNoProvider':
+    'Nessuno dei fornitori collegati crea embedding qui (Google, OpenAI e Qwen sì). Collegane uno per attivarla; la ricerca per parole funziona come prima.',
+  'ks.semModel': 'Modello di embedding',
+  'ks.semNoModel': '{provider} non elenca alcun modello di embedding per questa chiave.',
+  'ks.semOffProvider':
+    'La ricerca per significato si è disattivata da sola: {provider}, che creava i vettori, non è più collegato o non può più crearli. Non è stato inviato nulla a un altro fornitore e i vettori sono stati eliminati. Riattivala per scegliere chi li crea.',
+  'ks.semOffModel':
+    'La ricerca per significato si è disattivata da sola: {model} non è più nell’elenco dei modelli di {provider}. Non è stato inviato nulla a un altro modello e i vettori sono stati eliminati. Riattivala per scegliere un modello.',
+  'ks.semOffUnsaved':
+    'La ricerca per significato si è disattivata da sola: non era salvato nessun fornitore per creare i vettori. Non è stato inviato nulla a un altro fornitore e i vettori sono stati eliminati. Riattivala per scegliere chi li crea.',
+  'ks.semSends':
+    'Attivata, il testo dei file e delle chat indicizzati viene inviato a {provider} ({model}) con la tua chiave, poche parti alla volta, e trasformato in vettori: elenchi di numeri che rappresentano il significato. Ogni ricerca invia anche la sua domanda. I vettori restano su questo dispositivo; un backup non li contiene (si rifanno dal testo). Disattivarla li elimina.',
+  'ks.semSwitchAsk':
+    'Passare a {provider} ({model})? Il testo di tutto il tuo indice viene inviato di nuovo lì con la tua chiave, e i vettori creati finora vengono eliminati.',
+  'ks.semSwitch': 'Cambia e invia di nuovo',
+  'ks.semCost':
+    'Da inviare per ciò che l’indice contiene ora: circa {tokens} token, circa {cost} al prezzo di listino del fornitore.',
+  'ks.semCostUnknown': 'Da inviare per ciò che l’indice contiene ora: circa {tokens} token.',
+  'ks.semProgress': 'Parti dell’indice con vettori: {embedded} su {chunks}.',
+  'ks.semStarting': 'Inizia quando una chat è aperta.',
+  'ks.semBuilding': 'Creazione dei vettori, poche parti alla volta…',
+  'ks.semWaiting': 'Raggiunto il limite al minuto del fornitore: nuovo tentativo tra un minuto.',
+  'ks.semDone': 'Pronto: tutto l’indice viene cercato anche per significato.',
+  'ks.semPaused': 'Interrotta: non viene inviato nulla finché non riprendi (o riapri l’app).',
+  'ks.semFull':
+    'Raggiunto il limite di {max} vettori: il resto dell’indice viene cercato solo per parole.',
+  'ks.semFailed': 'Interrotta: {reason} La ricerca per parole funziona come prima.',
+  'ks.semFail.refused': 'il fornitore ha rifiutato la chiave.',
+  'ks.semFail.quota': 'la quota del fornitore è esaurita.',
+  'ks.semFail.noBalance': 'l’account non ha più credito.',
+  'ks.semFail.notOffered': 'questo modello non è disponibile per questa chiave.',
+  'ks.semFail.network': 'il fornitore non ha risposto.',
+  'ks.semFail.failed': 'non è stato possibile usare la risposta del fornitore.',
+  'ks.semQueryFailed':
+    'L’ultima ricerca non ha potuto usare il significato e ha cercato solo per parole.',
+  'ks.semSent': 'Inviati da questa pagina finora: {tokens} token.',
+  'ks.semSentAbout': 'Inviati da questa pagina finora: circa {tokens} token.',
+  'ks.semStop': 'Interrompi',
+  'ks.semResume': 'Riprendi',
+  'ks.semRetry': 'Riprova',
   'sk.title': 'Skill',
   'sk.lead':
     'Una skill è un insieme di istruzioni per un tipo di compito. L’assistente vede la descrizione di ogni skill e legge il resto solo quando un compito lo richiede.',

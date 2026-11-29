@@ -413,6 +413,51 @@ const pl: Catalog = {
   'ks.on': 'Przeszukuj moje pliki i czaty',
   'ks.off':
     'Wyłączone: asystent nie może przeszukiwać twoich plików i czatów, a indeks jest usunięty z tego urządzenia. Włącz, aby zbudować go od nowa.',
+  'ks.semTitle': 'Wyszukiwanie według znaczenia',
+  'ks.semLead':
+    'Znajduje też to, co masz na myśli, nie tylko wpisane słowa: „faktura od hydraulika” może znaleźć notatkę o „zapłacie za naprawę rury”. Potrzebny jest podłączony dostawca, który tworzy embeddingi; jest wyłączone, dopóki go nie włączysz.',
+  'ks.semOn': 'Wyszukiwanie według znaczenia',
+  'ks.semNoProvider':
+    'Żaden z podłączonych dostawców nie tworzy tu embeddingów (Google, OpenAI i Qwen tak). Podłącz jednego z nich, aby to włączyć; wyszukiwanie po słowach działa jak dotąd.',
+  'ks.semModel': 'Model embeddingów',
+  'ks.semNoModel': '{provider} nie podaje dla tego klucza żadnego modelu embeddingów.',
+  'ks.semOffProvider':
+    'Wyszukiwanie według znaczenia wyłączyło się samo: {provider}, który tworzył wektory, nie jest już podłączony albo nie może już ich tworzyć. Nic nie zostało wysłane do innego dostawcy, a wektory zostały usunięte. Włącz je ponownie, aby wybrać, kto je tworzy.',
+  'ks.semOffModel':
+    'Wyszukiwanie według znaczenia wyłączyło się samo: {model} nie ma już na liście modeli {provider}. Nic nie zostało wysłane do innego modelu, a wektory zostały usunięte. Włącz je ponownie, aby wybrać model.',
+  'ks.semOffUnsaved':
+    'Wyszukiwanie według znaczenia wyłączyło się samo: nie zapisano dostawcy, który miałby tworzyć wektory. Nic nie zostało wysłane do innego dostawcy, a wektory zostały usunięte. Włącz je ponownie, aby wybrać, kto je tworzy.',
+  'ks.semSends':
+    'Po włączeniu tekst zaindeksowanych plików i czatów jest wysyłany do {provider} ({model}) z Twoim kluczem, po kilka części, i zamieniany na wektory - ciągi liczb oddające znaczenie. Każde wyszukiwanie wysyła też swoje zapytanie. Wektory zostają na tym urządzeniu; kopia zapasowa ich nie zawiera (tworzy się je ponownie z tekstu). Wyłączenie je usuwa.',
+  'ks.semSwitchAsk':
+    'Przełączyć na {provider} ({model})? Tekst całego twojego indeksu zostanie tam wysłany ponownie z twoim kluczem, a dotąd utworzone wektory zostaną usunięte.',
+  'ks.semSwitch': 'Przełącz i wyślij ponownie',
+  'ks.semCost':
+    'Do wysłania za to, co indeks zawiera teraz: około {tokens} tokenów, około {cost} według cennika dostawcy.',
+  'ks.semCostUnknown': 'Do wysłania za to, co indeks zawiera teraz: około {tokens} tokenów.',
+  'ks.semProgress': 'Części indeksu z wektorami: {embedded} z {chunks}.',
+  'ks.semStarting': 'Zacznie się, gdy otwarty jest czat.',
+  'ks.semBuilding': 'Tworzenie wektorów, po kilka części…',
+  'ks.semWaiting': 'Osiągnięto limit dostawcy na minutę: kolejna próba za minutę.',
+  'ks.semDone': 'Gotowe: cały indeks jest przeszukiwany także według znaczenia.',
+  'ks.semPaused':
+    'Zatrzymano: nic nie jest wysyłane, dopóki nie wznowisz (lub ponownie nie otworzysz aplikacji).',
+  'ks.semFull':
+    'Osiągnięto limit {max} wektorów: reszta indeksu jest przeszukiwana tylko po słowach.',
+  'ks.semFailed': 'Zatrzymano: {reason} Wyszukiwanie po słowach działa jak wcześniej.',
+  'ks.semFail.refused': 'dostawca odrzucił klucz.',
+  'ks.semFail.quota': 'wyczerpano limit dostawcy.',
+  'ks.semFail.noBalance': 'na koncie nie ma już środków.',
+  'ks.semFail.notOffered': 'ten model nie jest dostępny dla tego klucza.',
+  'ks.semFail.network': 'dostawca nie odpowiedział.',
+  'ks.semFail.failed': 'nie dało się użyć odpowiedzi dostawcy.',
+  'ks.semQueryFailed':
+    'Ostatnie wyszukiwanie nie mogło użyć znaczenia, więc szukało tylko po słowach.',
+  'ks.semSent': 'Wysłano z tej strony do tej pory: {tokens} tokenów.',
+  'ks.semSentAbout': 'Wysłano z tej strony do tej pory: około {tokens} tokenów.',
+  'ks.semStop': 'Zatrzymaj',
+  'ks.semResume': 'Wznów',
+  'ks.semRetry': 'Spróbuj ponownie',
   'sk.title': 'Umiejętności',
   'sk.lead':
     'Umiejętność to zestaw instrukcji do pewnego rodzaju zadań. Asystent widzi opis każdej umiejętności, a resztę czyta tylko wtedy, gdy zadanie tego wymaga.',

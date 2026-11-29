@@ -8,16 +8,8 @@
       "context_length": 1048576,
       "architecture": {
         "modality": "text+image+file+audio+video->text",
-        "input_modalities": [
-          "text",
-          "image",
-          "file",
-          "audio",
-          "video"
-        ],
-        "output_modalities": [
-          "text"
-        ],
+        "input_modalities": ["text", "image", "file", "audio", "video"],
+        "output_modalities": ["text"],
         "tokenizer": "Other"
       },
       "pricing": {
@@ -27,12 +19,7 @@
         "image": "0",
         "audio": "0.00000075"
       },
-      "supported_parameters": [
-        "tools",
-        "tool_choice",
-        "temperature",
-        "max_tokens"
-      ]
+      "supported_parameters": ["tools", "tool_choice", "temperature", "max_tokens"]
     },
     {
       "id": "google/gemini-3.5-flash-lite",
@@ -41,16 +28,8 @@
       "context_length": 1048576,
       "architecture": {
         "modality": "text+image+file+audio+video->text",
-        "input_modalities": [
-          "text",
-          "image",
-          "file",
-          "audio",
-          "video"
-        ],
-        "output_modalities": [
-          "text"
-        ],
+        "input_modalities": ["text", "image", "file", "audio", "video"],
+        "output_modalities": ["text"],
         "tokenizer": "Other"
       },
       "pricing": {
@@ -60,12 +39,7 @@
         "image": "0",
         "audio": "0.0000003"
       },
-      "supported_parameters": [
-        "tools",
-        "tool_choice",
-        "temperature",
-        "max_tokens"
-      ]
+      "supported_parameters": ["tools", "tool_choice", "temperature", "max_tokens"]
     },
     {
       "id": "google/gemini-3.8-flash:free",
@@ -74,14 +48,8 @@
       "context_length": 1048576,
       "architecture": {
         "modality": "text+image+audio->text",
-        "input_modalities": [
-          "text",
-          "image",
-          "audio"
-        ],
-        "output_modalities": [
-          "text"
-        ],
+        "input_modalities": ["text", "image", "audio"],
+        "output_modalities": ["text"],
         "tokenizer": "Other"
       },
       "pricing": {
@@ -90,12 +58,7 @@
         "request": "0",
         "image": "0"
       },
-      "supported_parameters": [
-        "tools",
-        "tool_choice",
-        "temperature",
-        "max_tokens"
-      ]
+      "supported_parameters": ["tools", "tool_choice", "temperature", "max_tokens"]
     },
     {
       "id": "mistralai/voxtral-small-25",
@@ -104,13 +67,8 @@
       "context_length": 1048576,
       "architecture": {
         "modality": "text+audio->text",
-        "input_modalities": [
-          "text",
-          "audio"
-        ],
-        "output_modalities": [
-          "text"
-        ],
+        "input_modalities": ["text", "audio"],
+        "output_modalities": ["text"],
         "tokenizer": "Other"
       },
       "pricing": {
@@ -120,10 +78,7 @@
         "image": "0",
         "audio": "0.0001"
       },
-      "supported_parameters": [
-        "temperature",
-        "max_tokens"
-      ]
+      "supported_parameters": ["temperature", "max_tokens"]
     },
     {
       "id": "openai/gpt-audio-mini",
@@ -132,14 +87,8 @@
       "context_length": 1048576,
       "architecture": {
         "modality": "text+audio->text+audio",
-        "input_modalities": [
-          "text",
-          "audio"
-        ],
-        "output_modalities": [
-          "text",
-          "audio"
-        ],
+        "input_modalities": ["text", "audio"],
+        "output_modalities": ["text", "audio"],
         "tokenizer": "Other"
       },
       "pricing": {
@@ -149,10 +98,7 @@
         "image": "0",
         "audio": "0.0000006"
       },
-      "supported_parameters": [
-        "temperature",
-        "max_tokens"
-      ]
+      "supported_parameters": ["temperature", "max_tokens"]
     },
     {
       "id": "acme/speak-only",
@@ -161,12 +107,8 @@
       "context_length": 1048576,
       "architecture": {
         "modality": "text->audio",
-        "input_modalities": [
-          "text"
-        ],
-        "output_modalities": [
-          "audio"
-        ],
+        "input_modalities": ["text"],
+        "output_modalities": ["audio"],
         "tokenizer": "Other"
       },
       "pricing": {
@@ -175,10 +117,7 @@
         "request": "0",
         "image": "0"
       },
-      "supported_parameters": [
-        "temperature",
-        "max_tokens"
-      ]
+      "supported_parameters": ["temperature", "max_tokens"]
     },
     {
       "id": "acme/echo-audio",
@@ -187,12 +126,8 @@
       "context_length": 1048576,
       "architecture": {
         "modality": "audio->audio",
-        "input_modalities": [
-          "audio"
-        ],
-        "output_modalities": [
-          "audio"
-        ],
+        "input_modalities": ["audio"],
+        "output_modalities": ["audio"],
         "tokenizer": "Other"
       },
       "pricing": {
@@ -201,10 +136,7 @@
         "request": "0",
         "image": "0"
       },
-      "supported_parameters": [
-        "temperature",
-        "max_tokens"
-      ]
+      "supported_parameters": ["temperature", "max_tokens"]
     },
     {
       "id": "anthropic/claude-sonnet-5.5",
@@ -213,13 +145,8 @@
       "context_length": 1048576,
       "architecture": {
         "modality": "text+image->text",
-        "input_modalities": [
-          "text",
-          "image"
-        ],
-        "output_modalities": [
-          "text"
-        ],
+        "input_modalities": ["text", "image"],
+        "output_modalities": ["text"],
         "tokenizer": "Other"
       },
       "pricing": {
@@ -228,12 +155,7 @@
         "request": "0",
         "image": "0"
       },
-      "supported_parameters": [
-        "tools",
-        "tool_choice",
-        "temperature",
-        "max_tokens"
-      ]
+      "supported_parameters": ["tools", "tool_choice", "temperature", "max_tokens"]
     },
     {
       "id": "acme/omni-ember",
@@ -242,16 +164,8 @@
       "context_length": 262144,
       "architecture": {
         "modality": "text+image+audio->text",
-        "input_modalities": [
-          "text",
-          "image",
-          "video",
-          "file",
-          "audio"
-        ],
-        "output_modalities": [
-          "text"
-        ],
+        "input_modalities": ["text", "image", "video", "file", "audio"],
+        "output_modalities": ["text"],
         "tokenizer": "Other"
       },
       "pricing": {
@@ -260,13 +174,7 @@
         "request": "0",
         "image": "0"
       },
-      "supported_parameters": [
-        "tools",
-        "tool_choice",
-        "temperature",
-        "max_tokens",
-        "reasoning"
-      ]
+      "supported_parameters": ["tools", "tool_choice", "temperature", "max_tokens", "reasoning"]
     },
     {
       "id": "google/gemini-3.5-flash-lite:batch",
@@ -275,16 +183,8 @@
       "context_length": 1048576,
       "architecture": {
         "modality": "text+image+file+audio+video->text",
-        "input_modalities": [
-          "text",
-          "image",
-          "file",
-          "audio",
-          "video"
-        ],
-        "output_modalities": [
-          "text"
-        ],
+        "input_modalities": ["text", "image", "file", "audio", "video"],
+        "output_modalities": ["text"],
         "tokenizer": "Other"
       },
       "pricing": {
@@ -294,12 +194,7 @@
         "image": "0",
         "audio": "0.00000015"
       },
-      "supported_parameters": [
-        "tools",
-        "tool_choice",
-        "temperature",
-        "max_tokens"
-      ]
+      "supported_parameters": ["tools", "tool_choice", "temperature", "max_tokens"]
     },
     {
       "id": "openrouter/auto",
@@ -308,29 +203,15 @@
       "context_length": 2000000,
       "architecture": {
         "modality": "text+image+audio+file+video->text+image",
-        "input_modalities": [
-          "text",
-          "image",
-          "audio",
-          "file",
-          "video"
-        ],
-        "output_modalities": [
-          "text",
-          "image"
-        ],
+        "input_modalities": ["text", "image", "audio", "file", "video"],
+        "output_modalities": ["text", "image"],
         "tokenizer": "Router"
       },
       "pricing": {
         "prompt": "-1",
         "completion": "-1"
       },
-      "supported_parameters": [
-        "tools",
-        "tool_choice",
-        "temperature",
-        "max_tokens"
-      ]
+      "supported_parameters": ["tools", "tool_choice", "temperature", "max_tokens"]
     }
   ]
 }

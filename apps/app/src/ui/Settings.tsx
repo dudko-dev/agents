@@ -21,6 +21,7 @@ import { LanguageSelect } from './LanguageSelect.tsx'
 import { LegalLinks } from './Onboarding.tsx'
 import { Switch } from './settings/Switch.tsx'
 import { TIER_TEXT, fallbackText } from './TiersScreen.tsx'
+import type { SemanticSettings } from './settings/MemorySection.tsx'
 
 /** Skills and MCP servers bring the core's parser and the MCP connector: chunks of their own. */
 const SkillsSection = lazy(() => import('./settings/SkillsSection.tsx'))
@@ -524,6 +525,7 @@ export const SettingsScreen = ({
   onMemory,
   localSearch,
   onLocalSearch,
+  semantic,
   single,
   roles,
   across,
@@ -565,6 +567,8 @@ export const SettingsScreen = ({
   /** Search my files and chats (under the memory): on or off. */
   localSearch: boolean
   onLocalSearch: (on: boolean) => void
+  /** Search by meaning (under the index): on or off, the provider that embeds (or would), its model. */
+  semantic: SemanticSettings
   /** The one model chosen in the chat's menu (none: Auto). */
   single: RoleModel | undefined
   /** The roles in use, and the choices that fell back to Auto. */
@@ -691,6 +695,8 @@ export const SettingsScreen = ({
               onEnabled={onMemory}
               localSearch={localSearch}
               onLocalSearch={onLocalSearch}
+              connected={connected}
+              semantic={semantic}
             />
           </Suspense>
         )}

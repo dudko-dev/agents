@@ -417,6 +417,50 @@ const pt: Catalog = {
   'ks.on': 'Pesquisar nos meus ficheiros e conversas',
   'ks.off':
     'Desligado: o assistente não pode pesquisar nos seus ficheiros e conversas, e o índice é apagado deste dispositivo. Ligue-o para o criar de novo.',
+  'ks.semTitle': 'Pesquisa por significado',
+  'ks.semLead':
+    'Também encontra o que quer dizer, não só as palavras que escreve: «a fatura do canalizador» pode encontrar uma nota sobre «pagamento da reparação do cano». Precisa de um fornecedor ligado que faça embeddings, e está desligada até a ligar.',
+  'ks.semOn': 'Pesquisa por significado',
+  'ks.semNoProvider':
+    'Nenhum dos fornecedores ligados faz embeddings aqui (Google, OpenAI e Qwen fazem). Ligue um deles para ativar; a pesquisa por palavras funciona como está.',
+  'ks.semModel': 'Modelo de embeddings',
+  'ks.semNoModel': '{provider} não lista nenhum modelo de embeddings para esta chave.',
+  'ks.semOffProvider':
+    'A pesquisa por significado desligou-se sozinha: {provider}, que fazia os vetores, já não está ligado ou já não os consegue fazer. Nada foi enviado a outro fornecedor, e os vetores foram apagados. Ative-a de novo para escolher quem os faz.',
+  'ks.semOffModel':
+    'A pesquisa por significado desligou-se sozinha: {model} já não está na lista de modelos de {provider}. Nada foi enviado a outro modelo, e os vetores foram apagados. Ative-a de novo para escolher um modelo.',
+  'ks.semOffUnsaved':
+    'A pesquisa por significado desligou-se sozinha: nenhum fornecedor estava guardado para fazer os vetores. Nada foi enviado a outro fornecedor, e os vetores foram apagados. Ative-a de novo para escolher quem os faz.',
+  'ks.semSends':
+    'Ligada, o texto dos ficheiros e conversas indexados é enviado para {provider} ({model}) com a sua chave, algumas partes de cada vez, e transformado em vetores - listas de números que representam o significado. Cada pesquisa envia também a sua consulta. Os vetores ficam neste dispositivo; uma cópia de segurança não os inclui (são refeitos a partir do texto). Desligar apaga-os.',
+  'ks.semSwitchAsk':
+    'Mudar para {provider} ({model})? O texto de todo o seu índice é enviado de novo para lá com a sua chave, e os vetores feitos até agora são apagados.',
+  'ks.semSwitch': 'Mudar e enviar de novo',
+  'ks.semCost':
+    'Para enviar o que o índice tem agora: cerca de {tokens} tokens, cerca de {cost} ao preço de tabela do fornecedor.',
+  'ks.semCostUnknown': 'Para enviar o que o índice tem agora: cerca de {tokens} tokens.',
+  'ks.semProgress': 'Partes do índice com vetores: {embedded} de {chunks}.',
+  'ks.semStarting': 'Começa quando uma conversa está aberta.',
+  'ks.semBuilding': 'A criar vetores, algumas partes de cada vez…',
+  'ks.semWaiting':
+    'Foi atingido o limite por minuto do fornecedor: nova tentativa dentro de um minuto.',
+  'ks.semDone': 'Pronto: todo o índice também é pesquisado por significado.',
+  'ks.semPaused': 'Parada: nada é enviado até retomar (ou voltar a abrir a app).',
+  'ks.semFull':
+    'Foi atingido o limite de {max} vetores: o resto do índice é pesquisado só por palavras.',
+  'ks.semFailed': 'Parada: {reason} A pesquisa por palavras funciona como antes.',
+  'ks.semFail.refused': 'o fornecedor recusou a chave.',
+  'ks.semFail.quota': 'a quota do fornecedor foi atingida.',
+  'ks.semFail.noBalance': 'a conta não tem saldo.',
+  'ks.semFail.notOffered': 'este modelo não está disponível para esta chave.',
+  'ks.semFail.network': 'o fornecedor não respondeu.',
+  'ks.semFail.failed': 'não foi possível usar a resposta do fornecedor.',
+  'ks.semQueryFailed': 'A última pesquisa não pôde usar o significado e pesquisou só por palavras.',
+  'ks.semSent': 'Enviado desta página até agora: {tokens} tokens.',
+  'ks.semSentAbout': 'Enviado desta página até agora: cerca de {tokens} tokens.',
+  'ks.semStop': 'Parar',
+  'ks.semResume': 'Retomar',
+  'ks.semRetry': 'Tentar novamente',
   'sk.title': 'Competências',
   'sk.lead':
     'Uma competência é um conjunto de instruções para um tipo de tarefa. O assistente vê a descrição de cada competência e só lê o resto quando uma tarefa precisa.',

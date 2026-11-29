@@ -404,6 +404,50 @@ const tr: Catalog = {
   'ks.on': 'Dosyalarımda ve sohbetlerimde ara',
   'ks.off':
     'Kapalı: asistan dosyalarında ve sohbetlerinde arama yapamaz ve dizin bu cihazdan silinir. Yeniden oluşturmak için aç.',
+  'ks.semTitle': 'Anlama göre arama',
+  'ks.semLead':
+    'Yalnızca yazdığınız kelimeleri değil, ne demek istediğinizi de bulur: “tesisatçının faturası”, “boru tamiri için ödeme” hakkındaki bir notu bulabilir. Embedding yapan bağlı bir sağlayıcı gerekir ve siz açana kadar kapalıdır.',
+  'ks.semOn': 'Anlama göre arama',
+  'ks.semNoProvider':
+    'Bağlı sağlayıcılarınızın hiçbiri burada embedding yapmıyor (Google, OpenAI ve Qwen yapıyor). Açmak için bunlardan birini bağlayın; kelimeyle arama olduğu gibi çalışır.',
+  'ks.semModel': 'Embedding modeli',
+  'ks.semNoModel': '{provider} bu anahtar için hiçbir embedding modeli listelemiyor.',
+  'ks.semOffProvider':
+    'Anlama göre arama kendiliğinden kapandı: vektörleri yapan {provider} artık bağlı değil ya da artık onları yapamıyor. Başka bir sağlayıcıya hiçbir şey gönderilmedi ve vektörler silindi. Onları kimin yapacağını seçmek için yeniden açın.',
+  'ks.semOffModel':
+    'Anlama göre arama kendiliğinden kapandı: {model} artık {provider} modelleri listesinde yok. Başka bir modele hiçbir şey gönderilmedi ve vektörler silindi. Bir model seçmek için yeniden açın.',
+  'ks.semOffUnsaved':
+    'Anlama göre arama kendiliğinden kapandı: vektörleri yapacak bir sağlayıcı kaydedilmemişti. Başka bir sağlayıcıya hiçbir şey gönderilmedi ve vektörler silindi. Onları kimin yapacağını seçmek için yeniden açın.',
+  'ks.semSends':
+    'Açıkken dizine alınmış dosyalarınızın ve sohbetlerinizin metni anahtarınızla {provider} ({model}) sağlayıcısına birkaç parça halinde gönderilir ve vektörlere - anlamı temsil eden sayı listelerine - dönüştürülür. Her arama sorgusunu da gönderir. Vektörler bu cihazda kalır; bir yedek bunları taşımaz (metinden yeniden yapılır). Kapatmak onları siler.',
+  'ks.semSwitchAsk':
+    '{provider} ({model}) sağlayıcısına geçilsin mi? Tüm dizininizin metni anahtarınızla oraya yeniden gönderilir ve şimdiye kadar yapılan vektörler silinir.',
+  'ks.semSwitch': 'Geç ve yeniden gönder',
+  'ks.semCost':
+    'Dizinde şu an olanı göndermek için: yaklaşık {tokens} token, sağlayıcının liste fiyatıyla yaklaşık {cost}.',
+  'ks.semCostUnknown': 'Dizinde şu an olanı göndermek için: yaklaşık {tokens} token.',
+  'ks.semProgress': 'Vektörü olan dizin parçaları: {embedded} / {chunks}.',
+  'ks.semStarting': 'Bir sohbet açıkken başlar.',
+  'ks.semBuilding': 'Vektörler yapılıyor, birkaç parça birden…',
+  'ks.semWaiting': 'Sağlayıcının dakikalık sınırına ulaşıldı: bir dakika sonra yeniden denenecek.',
+  'ks.semDone': 'Hazır: dizinin tamamında anlama göre de arama yapılıyor.',
+  'ks.semPaused':
+    'Durduruldu: siz devam edene (ya da uygulamayı yeniden açana) kadar hiçbir şey gönderilmez.',
+  'ks.semFull':
+    '{max} vektör sınırına ulaşıldı: dizinin geri kalanında yalnızca kelimeyle arama yapılır.',
+  'ks.semFailed': 'Durduruldu: {reason} Kelimeyle arama eskisi gibi çalışır.',
+  'ks.semFail.refused': 'sağlayıcı anahtarı reddetti.',
+  'ks.semFail.quota': 'sağlayıcının kotası doldu.',
+  'ks.semFail.noBalance': 'hesapta bakiye kalmadı.',
+  'ks.semFail.notOffered': 'bu model bu anahtar için kullanılamıyor.',
+  'ks.semFail.network': 'sağlayıcı yanıt vermedi.',
+  'ks.semFail.failed': 'sağlayıcının yanıtı kullanılamadı.',
+  'ks.semQueryFailed': 'Son arama anlamı kullanamadı, bu yüzden yalnızca kelimeyle aradı.',
+  'ks.semSent': 'Bu sayfadan şimdiye kadar gönderilen: {tokens} token.',
+  'ks.semSentAbout': 'Bu sayfadan şimdiye kadar gönderilen: yaklaşık {tokens} token.',
+  'ks.semStop': 'Durdur',
+  'ks.semResume': 'Devam et',
+  'ks.semRetry': 'Tekrar dene',
   'sk.title': 'Beceriler',
   'sk.lead':
     'Beceri, bir görev türü için bir talimat kümesidir. Asistan her becerinin açıklamasını görür ve gerisini yalnızca bir görev gerektirdiğinde okur.',

@@ -74,7 +74,9 @@ An everyday assistant that runs entirely in the browser, built on
   unless you turn it off): "what did we decide about the garden plan last week?", "find the
   invoice with the number 4417" - the assistant searches the workspace's text files, the text of
   PDFs you attached and your past chats, with an index kept on this device only. Free, nothing
-  sent to build it. See "Search over your files and chats".
+  sent to build it. **Search by meaning** (off until you turn it on) adds what you MEAN - "the
+  invoice from the plumber" finds "payment for the pipe repair" - with embeddings from a provider
+  you connected (Google, OpenAI, Qwen). See "Search over your files and chats".
 - **Your own skills**: Settings → Skills takes a Markdown file, a `.zip` or Anthropic's `.skill`
   archive (see "Skills"). The built-in ones can be switched off.
 - **Your own MCP servers**: Settings → MCP servers connects tool servers over Streamable HTTP -
@@ -263,6 +265,79 @@ chats** (on by default - it is local and costs nothing).
   model that answers, like the rest of the chat. It is not in a backup (it is built again from the
   files and chats), and "Delete everything" removes it.
 - **Off**: no search tools, and the index is deleted from this device; on again, it is built again.
+
+### Search by meaning
+
+Under the switch: **Search by meaning**, OFF until you turn it on - it sends your text to a
+provider and costs money. On, the text of the indexed files and chats goes to a connected
+provider's embedding model with your key, straight from the browser, a few parts at a time, and
+comes back as vectors (lists of numbers that stand for the meaning), kept with the index on this
+device. A search then embeds its query once with the same model, ranks the parts by cosine
+similarity, and joins that list with the word search by reciprocal rank fusion: a file that
+shares no word with the question but means it is found, and a hit both find ranks first. A
+hit found by meaning alone - none of the words in it - is marked as such in the tool's result
+(`match: "meaning"`), so the assistant knows it is approximate; and a part counts as found by
+meaning only above a floor of similarity for its model (each provider's models score unrelated
+text at another level - the values and why are in `src/knowledge/limits.ts`), so a search for
+something that is not there (an invoice number that does not exist) still finds nothing. The
+floors are a judgment from how these models are commonly reported to score, not measured here,
+and they err on the high side: a relevant part just under its model's floor is found by its
+words or not at all.
+
+**Who receives your text never changes by itself.** Turning it on saves the provider and the
+model Settings showed (before that, Settings suggests your pick, else the chat's provider, else
+the first that can); only they embed, whatever the chat uses later or whatever you connect. To
+use another one, pick it in Settings: it asks first - what is sent where and what it costs, as
+everything is embedded again with it. If that provider's key is removed, or the model leaves its
+listing, Search by meaning turns itself OFF (the vectors deleted, nothing sent anywhere else) and
+Settings says why - also when no provider was saved for it at all (it was turned on before the
+app saved one). While the app has not read your keys or the model's listing yet (or reads the
+listing again), nothing more is sent and nothing is deleted; then it carries on as it was - a
+Stop stays a Stop, a failure waits for Try again, and a batch already sent is kept.
+
+| Provider | Model the app picks (you can pick another) | Price (read 2026-11-29) |
+| --- | --- | --- |
+| Google AI | `gemini-embedding-001` (768 numbers each), or `gemini-embedding-2` | $0.15 / $0.20 per million tokens |
+| OpenAI | `text-embedding-3-small` (768), `-3-large`, `ada-002` | $0.02 / $0.13 / $0.10 per million tokens |
+| Qwen | `text-embedding-v4` / `-v3` (768), at your key's region | about $0.07 per million tokens |
+
+Not offered: Anthropic, DeepSeek and Kimi have no embedding API; OpenRouter's embeddings could
+not be checked from here (its listing keeps no embedding model) - a follow-up.
+
+- **What is sent**: only the parts of files and chats the index already holds, each cut at 2,000
+  characters; at most 32 a request (Qwen 10), 20 requests and 30,000 tokens a minute, the queries
+  included (under the free tiers' per-minute limits; a search over it answers by words alone),
+  and at most 8,000 vectors (more than the index's 8 million characters make). The tokens are an
+  estimate by kind of character that errs high - Cyrillic, Greek and Chinese count two to four
+  times what English does, so neither the price shown nor the per-minute bound is too low for
+  them. Before you turn it on, Settings estimates the tokens and the price from what the index
+  holds now; while it runs, it shows the progress, the tokens sent, and Stop. A batch already sent
+  is kept when a file changes meanwhile (only the parts whose text changed are dropped).
+- **Two tabs**: one embeds at a time (a lock in the browser); the other takes from the database
+  what the first made. The per-minute bound is counted by the tab that holds the lock, and the
+  lock changes hands whenever that tab's work pauses for a change (a file or a chat saved) - so
+  across tabs a minute can reach about twice the bound, each time it changes hands. A search's
+  query is not under the lock: it counts in its own tab's minute only. A tab still on when another
+  turns it off writes no vector after it.
+- **Stop** stops everything: the requests and the searches' queries, until you resume. While it
+  waits out a quota answer, a search sends no query either (words alone).
+- **A failure** (the key refused, the quota or balance, no answer) stops the work and says so -
+  one minute's wait for a per-minute limit, three times at most; nothing else is retried. While it
+  is stopped no query is sent either. Search by words goes on as before, and so does a search
+  whose query could not be embedded.
+- **What it costs in a chat**: the query's tokens are counted with the run's usage (as a
+  search's); what building the vectors spends is shown in Settings (Gemini reports no count:
+  there it is an estimate).
+- **Where the vectors are**: in the index's own database, one model at a time, each with a hash
+  of the text it was made of. Another model embeds everything again; a part whose text changed,
+  or that is gone, loses its vector. A backup does not carry them (they are made again from the
+  text), "Delete everything" deletes them, and turning Search by meaning off deletes them at once -
+  also from a tab whose index never started; a query still in flight is aborted. Other tabs follow
+  the setting; a vector another tab made is taken from the database, not sent again.
+- **After an update**: the index's database gains its vectors in a new version. A tab of the
+  older app lets go of it at once; one that does not (a frozen tab) leaves the search - by words
+  too - waiting in the new tab (the assistant says to reload or close the other tabs) until it
+  does; then it goes on by itself.
 
 ## MCP servers
 

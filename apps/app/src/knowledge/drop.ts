@@ -26,3 +26,53 @@ export const dropKnowledgeIndex = (): Promise<void> => {
     req.onblocked = () => resolve()
   })
 }
+
+/**
+ * "Search by meaning" turned off: its vectors are no longer kept on this device - in every case,
+ * also in a tab whose index never started (Settings opened first) and whatever another tab is
+ * doing. The page's index drops them through its worker when it runs (`setSemantic(undefined)`);
+ * this clears them in the database directly too: the `vectors` store emptied and the model they
+ * were of forgotten, in one transaction - so a tab still on that has a batch in flight finds no
+ * model and writes nothing (`db.ts`' `putVectors`). The database is never made by this: one that
+ * is not there (or of the version before the vectors) is left as it is.
+ */
+export const dropKnowledgeVectors = (): Promise<void> => {
+  if (isFrozen() || typeof indexedDB === 'undefined') return Promise.resolve()
+  return new Promise((resolve) => {
+    let req: IDBOpenDBRequest
+    try {
+      // No version: the database as it is - opening never upgrades it.
+      req = indexedDB.open(STORAGE.knowledge)
+    } catch {
+      return resolve()
+    }
+    // There was none: not made by this (the open's own transaction is aborted).
+    req.onupgradeneeded = () => req.transaction?.abort()
+    req.onerror = () => resolve()
+    req.onblocked = () => resolve()
+    req.onsuccess = () => {
+      const db = req.result
+      // Another tab's deletion or upgrade is never held up by this connection.
+      db.onversionchange = () => db.close()
+      if (!db.objectStoreNames.contains('vectors') || !db.objectStoreNames.contains('meta')) {
+        db.close()
+        return resolve()
+      }
+      try {
+        const t = db.transaction(['meta', 'vectors'], 'readwrite')
+        t.objectStore('vectors').clear()
+        t.objectStore('meta').delete('vectors')
+        t.oncomplete =
+          t.onerror =
+          t.onabort =
+            () => {
+              db.close()
+              resolve()
+            }
+      } catch {
+        db.close()
+        resolve()
+      }
+    }
+  })
+}

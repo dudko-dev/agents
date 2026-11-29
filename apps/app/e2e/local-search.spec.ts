@@ -275,7 +275,7 @@ test.describe('phones', () => {
       await page.setViewportSize({ width, height: width > 400 ? 860 : 800 })
       await expect(section).toBeVisible()
       expect(await sidewaysScroll(page), `settings ${width}`).toBe(0)
-      const box = await section.locator('.switch').boundingBox()
+      const box = await section.locator('.switch').first().boundingBox()
       expect(box!.height, `switch ${width}`).toBeGreaterThanOrEqual(40)
       const text = await section.boundingBox()
       expect(text!.x + text!.width, `section ${width}`).toBeLessThanOrEqual(width)
@@ -283,7 +283,7 @@ test.describe('phones', () => {
     }
     // Off: the note, still within the screen.
     await page.setViewportSize({ width: 320, height: 800 })
-    await section.getByRole('switch').uncheck()
+    await section.getByRole('switch', { name: 'Search my files and chats' }).uncheck()
     await expect(page.getByTestId('local-search-off')).toBeVisible()
     expect(await sidewaysScroll(page), 'off 320').toBe(0)
     await render(page, 'settings-search-off-320')

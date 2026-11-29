@@ -31,12 +31,20 @@ const header = (init: RequestInit | undefined, name: string) =>
   new Headers(init?.headers).get(name) ?? undefined
 
 describe('parsers', () => {
-  test('Google: generateContent models, ids without "models/", windows from the listing', () => {
+  test('Google: generateContent models and the embedding ones, ids without "models/", windows from the listing', () => {
     const models = parseGoogleModels(fixture('google-models.json'))
     const flash = models.find((m) => m.id === 'gemini-3.8-flash')!
     assert.equal(flash.contextWindow, 1_048_576)
     assert.equal(flash.label, 'Gemini 3.8 Flash')
-    assert.ok(!models.some((m) => m.id.startsWith('gemini-embedding')), 'embedContent only')
+    // The embedding models are kept (for "Search by meaning"), never as chat models.
+    const embedding = models.filter((m) => m.id.startsWith('gemini-embedding'))
+    assert.deepEqual(embedding.map((m) => m.id).sort(), [
+      'gemini-embedding-001',
+      'gemini-embedding-2',
+      'gemini-embedding-2-preview',
+    ])
+    for (const m of embedding) assert.deepEqual([m.embedding, m.tools], [true, false])
+    assert.equal(flash.embedding, undefined)
     assert.ok(!models.some((m) => m.id === 'aqa'))
     assert.equal(models.find((m) => m.id.startsWith('gemma'))?.tools, false)
   })

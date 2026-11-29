@@ -421,6 +421,50 @@ const qu: Catalog = {
   'ks.on': 'Willañiyniykunapi rimanakuyniykunapipas maskay',
   'ks.off':
     'Wañusqa: yanapaqqa manam willañiykikunapi rimanakuyniykikunapipas maskayta atinchu, indicetaq kay aparatomanta pichasqa. Hap’ichiy watiqmanta ruwanapaq.',
+  'ks.semTitle': 'Ima niyasqanman hina maskay',
+  'ks.semLead':
+    'Ima niyasqaykitapas tarin, qillqasqayki simikunallatachu: “gasfiterumanta factura” tarinman “tubo allichaymanta pago” nisqa willakuyta. Embeddings ruraq tinkisqa proveedor necesitakun, hinallataq wañusqa kachkan prendenaykikama.',
+  'ks.semOn': 'Ima niyasqanman hina maskay',
+  'ks.semNoProvider':
+    'Manam mayqin tinkisqa proveedorpas kaypi embeddingsta ruranchu (Google, OpenAI, Qwen ruranku). Hukninta tinkiy kayta prendenaykipaq; simikunawan maskayqa kasqanpi hina llamk’an.',
+  'ks.semModel': 'Embeddings modelo',
+  'ks.semNoModel': '{provider} manam kay llaverpaq embeddings modelota rikuchinchu.',
+  'ks.semOffProvider':
+    'Ima niyasqanman hina maskayqa kikillanmanta wañukurqan: {provider}, vectorkunata ruraq, manañam tinkisqachu utaq manañam rurayta atinchu. Manam imapas huk proveedorman kachakurqanchu, vectorkunataq chinkachisqa karqan. Wakmanta prendey, pichus ruranqa chayta akllanaykipaq.',
+  'ks.semOffModel':
+    'Ima niyasqanman hina maskayqa kikillanmanta wañukurqan: {model} manañam {provider} nisqapa modelonkunapa listanpichu. Manam imapas huk modeloman kachakurqanchu, vectorkunataq chinkachisqa karqan. Wakmanta prendey huk modelota akllanaykipaq.',
+  'ks.semOffUnsaved':
+    'Ima niyasqanman hina maskayqa kikillanmanta wañukurqan: manam mayqan proveedorpas vectorkunata ruranampaq waqaychasqachu karqan. Manam imapas huk proveedorman kachakurqanchu, vectorkunataq chinkachisqa karqan. Wakmanta prendey, pichus ruranqa chayta akllanaykipaq.',
+  'ks.semSends':
+    'Prendesqa kaptinqa, indexasqa archivoykikunapa chatniykikunapa qillqan {provider} ({model}) nisqaman llaveykiwan kachakun, as asllamanta, hinaspa vectorman tukun - ima niyasqanta rikuchiq yupay listakuna. Sapa maskaypas tapukuyninta kachan. Vectorkunaqa kay dispositivopi qhepakun; copia de seguridadqa manam apanchu (qillqamanta wakmanta rurakun). Wañuchiyqa chinkachin.',
+  'ks.semSwitchAsk':
+    '{provider} ({model}) nisqamanchu tikrayta munanki? Lliw indiceykipa qillqanmi wakmanta chayman kachakun llaveykiwan, kunankama rurasqa vectorkunataq chinkachisqa kanqa.',
+  'ks.semSwitch': 'Tikray hinaspa wakmanta kachay',
+  'ks.semCost':
+    'Índice kunan kaqninta kachanapaq: yaqa {tokens} token, yaqa {cost} proveedorpa chaninman hina.',
+  'ks.semCostUnknown': 'Índice kunan kaqninta kachanapaq: yaqa {tokens} token.',
+  'ks.semProgress': 'Vectoryuq índice partekuna: {embedded} {chunks}manta.',
+  'ks.semStarting': 'Huk chat kichasqa kaptin qallarin.',
+  'ks.semBuilding': 'Vectorkuna rurakuchkan, as asllamanta…',
+  'ks.semWaiting': 'Proveedorpa sapa minuto limiten hunt’akun: huk minutomanta wakmanta.',
+  'ks.semDone': 'Listo: llapan índice ima niyasqanman hinapas maskakun.',
+  'ks.semPaused':
+    'Sayachisqa: manam imapas kachakunchu kutichinaykikama (otaq app wakmanta kichanaykikama).',
+  'ks.semFull': '{max} vector limite hunt’akun: índice puchuqninqa simikunawanlla maskakun.',
+  'ks.semFailed': 'Sayachisqa: {reason} Simikunawan maskayqa ñawpaq hina llamk’an.',
+  'ks.semFail.refused': 'proveedorqa llaveta mana chaskirqanchu.',
+  'ks.semFail.quota': 'proveedorpa cuotan tukukurqan.',
+  'ks.semFail.noBalance': 'cuentapi manaña saldo kanchu.',
+  'ks.semFail.notOffered': 'kay modeloqa manam kay llaverpaq kanchu.',
+  'ks.semFail.network': 'proveedorqa manam kutichirqanchu.',
+  'ks.semFail.failed': 'proveedorpa kutichiyninta mana llamk’achiyta atikurqanchu.',
+  'ks.semQueryFailed':
+    'Qhepa maskayqa manam ima niyasqanta llamk’achiyta atirqanchu, simikunawanlla maskarqan.',
+  'ks.semSent': 'Kay p’anqamanta kunankama kachasqa: {tokens} token.',
+  'ks.semSentAbout': 'Kay p’anqamanta kunankama kachasqa: yaqa {tokens} token.',
+  'ks.semStop': 'Sayachiy',
+  'ks.semResume': 'Kutichiy',
+  'ks.semRetry': 'Wakmanta ruray',
   'sk.title': 'Yachaykuna',
   'sk.lead':
     'Huk yachayqa huk rikch’aq llamk’anapaq kamachikuykunam. Yanapaqqa sapa yachaypa willakuyninta rikun, puchuqtataq llamk’ana munaptillan ñawinchan.',
