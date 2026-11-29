@@ -2202,8 +2202,11 @@
   text-align: left;
   cursor: pointer;
 }
-.awr-question__option:hover {
-  border-color: var(--awr-accent);
+/* Only where there is a pointer that hovers: on a touch screen a tap leaves :hover behind. */
+@media (hover: hover) {
+  .awr-question__option:hover {
+    border-color: var(--awr-accent);
+  }
 }
 .awr-question__option:focus-visible,
 .awr-question__input:focus-visible {
