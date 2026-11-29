@@ -252,7 +252,12 @@ export class KnowledgeService {
     })
     this.client = client
     this.opened = client.call({ op: 'open' }).then((r) => {
-      if (r.op !== 'opened') return false
+      if (r.op !== 'opened') {
+        // No index to be had here (no IndexedDB in a private mode, a failed start): the worker
+        // is ended, and not started again on this page - a search says it is not available.
+        client.close()
+        return false
+      }
       this.manifest = new Map(r.manifest.map((m) => [m.key, m]))
       return true
     })

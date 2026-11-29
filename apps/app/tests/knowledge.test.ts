@@ -447,7 +447,7 @@ const inPage = (store = new MemoryKnowledgeStore()) => {
   const closeFromWorker = () => {
     for (const l of listeners.get('message') ?? []) l({ data: { id: 0, op: 'closed' } })
   }
-  return { make, store, writes, closeFromWorker }
+  return { make, store, writes, closeFromWorker, ended: () => ended }
 }
 
 /** Saved chats, in memory. */
@@ -1037,6 +1037,35 @@ describe('a frozen tab writes nothing; a database deleted elsewhere is not made 
     service.setEnabled(true)
     await service.idle()
     assert.equal(service.started, 2)
+    service.stop()
+  })
+})
+
+describe('no index to be had (no IndexedDB, a failed start)', () => {
+  test('the worker is ended, a search says it is not available, and no worker is started for every change', async () => {
+    const store = new MemoryKnowledgeStore()
+    store.meta = async () => {
+      throw new Error('no IndexedDB here')
+    }
+    const worker = inPage(store)
+    const files = new Workspace({ memory: true })
+    const service = new KnowledgeService({
+      worker: worker.make,
+      files,
+      chats: chatsOf(),
+      settleMs: 0,
+      startDelayMs: 0,
+    })
+    service.setEnabled(true)
+    await service.idle()
+    await files.write('/a.md', 'alpha')
+    await service.idle()
+    await assert.rejects(
+      () => service.search({ kind: 'file', query: 'alpha', limit: 1 }),
+      /not available/,
+    )
+    assert.equal(service.started, 1)
+    assert.equal(worker.ended(), true, 'the worker is not left running')
     service.stop()
   })
 })
