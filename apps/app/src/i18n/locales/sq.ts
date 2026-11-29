@@ -178,6 +178,50 @@ const sq: Catalog = {
   'search.disabled':
     'Kërkimi në ueb është i çaktivizuar për këtë llogari; administratori i saj mund ta aktivizojë.',
   'search.action': 'Cilësimet e kërkimit në ueb',
+  'voice.title': 'Zëri',
+  'voice.lead': 'Flisni në vend që të shkruani dhe dëgjoni përgjigjet.',
+  'voice.stt': 'Nga zëri në tekst',
+  'voice.sttNone':
+    'Asnjë nga ofruesit tuaj nuk e kthen këtu zërin në tekst (Google dhe OpenAI po).',
+  'voice.sttModel': 'Modeli zë në tekst',
+  'voice.sttSends':
+    'Një regjistrim shkon te {provider} me çelësin tuaj, vetëm kur përdorni mikrofonin. Nuk ruhet në këtë pajisje, përveç nëse e dërgoni si mesazh zanor.',
+  'voice.sttCostOpenai':
+    'OpenAI faturon sipas minutës së audios: rreth $0.003 (gpt-4o-mini-transcribe) deri në $0.006 (gpt-4o-transcribe, whisper-1).',
+  'voice.sttCostGoogle':
+    'Google e faturon audion si tokena hyrjeje të modelit (rreth 25 në sekondë); një çelës falas ka kufi ditor.',
+  'voice.dictation': 'Diktim: mikrofoni në kutinë e mesazhit',
+  'voice.engine': 'E njeh',
+  'voice.engineProvider': '{provider}, me çelësin tuaj',
+  'voice.engineBrowser': 'Shërbimi i zërit i vetë shfletuesit',
+  'voice.engineBrowserNote':
+    'Me shërbimin e shfletuesit zëri juaj shkon te prodhuesi i shfletuesit – Google në Chrome, Apple në Safari – jo te një ofrues që keni lidhur.',
+  'voice.messages': 'Mesazhe zanore',
+  'voice.messagesNote':
+    '{provider} e kthen mesazhin zanor në tekst para se asistenti ta lexojë; regjistrimi ruhet me skedarët tuaj.',
+  'voice.readTitle': 'Lexim me zë',
+  'voice.read': 'Një buton Dëgjo te çdo përgjigje',
+  'voice.readBy': 'E lexon',
+  'voice.readDevice': 'Zërat e kësaj pajisjeje (falas)',
+  'voice.readDeviceNote':
+    'Shumica e zërave të shfletuesit janë në këtë pajisje dhe punojnë pa rrjet; një zë në linjë (i shënuar) ia dërgon tekstin prodhuesit të shfletuesit.',
+  'voice.online': 'në linjë',
+  'voice.readProvider': 'Një zë i {provider}',
+  'voice.readSends':
+    'Teksti i përgjigjes shkon te {provider} me çelësin tuaj sa herë që shtypni Dëgjo.',
+  'voice.ttsModel': 'Modeli tekst në zë',
+  'voice.ttsCostOpenai':
+    'OpenAI faturon tekstin e lexuar: rreth $0.015 në minutë (gpt-4o-mini-tts), $15 për milion karaktere (tts-1).',
+  'voice.ttsCostGoogle':
+    'Google e faturon zërin si tokena dalje të modelit; një çelës falas ka kufi ditor.',
+  'voice.voice': 'Zëri',
+  'voice.voiceDefault': 'zëri i parazgjedhur i shfletuesit',
+  'voice.noDeviceVoice':
+    'Ky shfletues nuk ka zë për këtë gjuhë: përgjigjet lexohen me zërin e tij të parazgjedhur.',
+  'voice.cannotRead':
+    'Ky shfletues nuk lexon dot me zë. Zgjidhni zërin e një ofruesi ose një shfletues tjetër.',
+  'voice.failed': 'Zëri në tekst nuk funksionoi: {reason}',
+  'voice.readFailed': 'Leximi me zë nuk funksionoi: {reason}',
   'set.title': 'Cilësimet',
   'set.back': 'Kthehu te biseda',
   'set.closeConfirm': 'Të mbyllet pa u ruajtur? Ajo që shkruat në formular do të humbasë.',
@@ -562,6 +606,35 @@ const sq: Catalog = {
   'awr.htmlTaller': 'Bëje parapamjen më të lartë',
   'awr.htmlShorter': 'Bëje parapamjen më të ulët',
   'awr.usageMedia': 'Figura të krijuara: {count}',
+  'awr.dictate': 'Dikto',
+  'awr.dictateTitle': 'Diktim: flisni, pastaj ndreqni fjalët para dërgimit',
+  'awr.stopDictation': 'Ndalo diktimin',
+  'awr.listening': 'Po dëgjoj… prekni sërish mikrofonin për të mbaruar',
+  'awr.transcribing': 'Po transkriptohet…',
+  'awr.micDenied':
+    'Mikrofoni është bllokuar për këtë sajt. Lejojeni te cilësimet e sajtit në shfletues (ikona pranë adresës) dhe provoni përsëri.',
+  'awr.micMissing': 'Në këtë pajisje nuk u gjet mikrofon.',
+  'awr.micBusy': 'Mikrofoni po përdoret nga një aplikacion tjetër.',
+  'awr.micUnsupported': 'Ky shfletues nuk mund të regjistrojë audio në këtë faqe.',
+  'awr.dictationFailed': 'Diktimi nuk funksionoi.',
+  'awr.recordVoiceMessage': 'Regjistro një mesazh zanor',
+  'awr.voiceMessage': 'Mesazh zanor',
+  'awr.recording': 'Po regjistrohet {elapsed}',
+  'awr.recordingDone': 'Bashkëngjit regjistrimin',
+  'awr.recordingCancel': 'Hidhe regjistrimin',
+  'awr.recordingLimit':
+    'Regjistrimi arriti kohëzgjatjen më të madhe dhe u ndal; është bashkëngjitur.',
+  'awr.audioAttachment': 'Mesazh zanor {name}',
+  'awr.transcriptOf': 'Transkripti i {name}',
+  'awr.transcriptNote':
+    'Çfarë u tha në regjistrimin tuaj, ashtu si e dëgjoi modeli zë në tekst. Mund të ketë gabime.',
+  'awr.readAloud': 'Dëgjo',
+  'awr.readAloudPause': 'Pauzë',
+  'awr.readAloudResume': 'Vazhdo',
+  'awr.readAloudStop': 'Ndalo leximin',
+  'awr.readAloudLoading': 'Po përgatitet audioja…',
+  'awr.readAloudCode': 'Këtu ka një bllok kodi; nuk lexohet.',
+  'awr.readAloudFailed': 'Nuk u lexua dot me zë.',
 }
 
 export default sq

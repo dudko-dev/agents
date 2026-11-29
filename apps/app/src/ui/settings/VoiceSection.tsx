@@ -1,0 +1,318 @@
+import {
+  speechSynthesisSupported,
+  useSpeechVoices,
+  voiceFor,
+  voicesOf,
+} from '@dudko.dev/agent-web-react'
+import { useI18n } from '../../i18n/react.tsx'
+import { canSpeak, canTranscribe } from '../../models/voice.ts'
+import { PROVIDERS } from '../../providers/registry.ts'
+import type { ProviderId } from '../../providers/types.ts'
+import type { VoiceSettings, VoiceSide } from '../../state/use-voice.ts'
+import { Switch } from './Switch.tsx'
+
+/** Whether this browser has a speech recognizer of its own (the Web Speech API). */
+const browserRecognizes = (): boolean =>
+  typeof window !== 'undefined' &&
+  ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window)
+
+/** A provider's model choice: "Automatic (the app's pick)" and every model of the kind. */
+const ModelSelect = ({
+  side,
+  label,
+  testId,
+  onModel,
+}: {
+  side: VoiceSide
+  label: string
+  testId: string
+  onModel: (id: string | undefined) => void
+}) => {
+  const { t } = useI18n()
+  if (!side.provider || !side.pick || !side.auto) return null
+  return (
+    <label className="field">
+      <span className="field__label">{label}</span>
+      <select
+        className="select"
+        data-testid={testId}
+        value={side.pick.chosen ? side.pick.model.id : ''}
+        onChange={(e) => onModel(e.target.value || undefined)}
+      >
+        <option value="">{t('img.auto', { model: side.auto.label })}</option>
+        {side.models.map((m) => (
+          <option key={m.id} value={m.id}>
+            {m.label === m.id ? m.id : `${m.label} · ${m.id}`}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
+
+/** The provider choice, shown when more than one connected provider can. */
+const ProviderSelect = ({
+  able,
+  value,
+  testId,
+  onProvider,
+}: {
+  able: ProviderId[]
+  value: ProviderId | undefined
+  testId: string
+  onProvider: (id: ProviderId) => void
+}) => {
+  const { t } = useI18n()
+  if (able.length < 2) return null
+  return (
+    <label className="field">
+      <span className="field__label">{t('chat.provider')}</span>
+      <select
+        className="select"
+        data-testid={testId}
+        value={value ?? ''}
+        onChange={(e) => onProvider(e.target.value as ProviderId)}
+      >
+        {able.map((id) => (
+          <option key={id} value={id}>
+            {PROVIDERS[id].label}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
+
+/**
+ * Settings → Voice: dictation (the composer's mic) and voice messages through the person's own
+ * provider that transcribes - or, for dictation only and only when chosen, the browser's own
+ * speech service, which the sentence says goes to the browser's maker -, and read aloud with the
+ * device's voices (the default: free, on the device) or a provider's (its key, its cost). Each
+ * feature on / off; what each sends where, and what it costs.
+ */
+export default function VoiceSection({
+  connected,
+  voice,
+}: {
+  connected: ProviderId[]
+  voice: VoiceSettings
+}) {
+  const { t, locale } = useI18n()
+  const voices = useSpeechVoices()
+  const sttAble = connected.filter(canTranscribe)
+  const ttsAble = connected.filter(canSpeak)
+  const stt = voice.stt
+  const tts = voice.tts
+  const sttName = stt.provider ? PROVIDERS[stt.provider].label : ''
+  const ttsName = tts.provider ? PROVIDERS[tts.provider].label : ''
+  const sttCost = stt.provider ? PROVIDERS[stt.provider].transcription?.cost : undefined
+  const ttsCost = tts.provider ? PROVIDERS[tts.provider].speech?.cost : undefined
+  const ttsVoices = tts.provider ? (PROVIDERS[tts.provider].speech?.voices ?? []) : []
+  const canBrowser = browserRecognizes()
+  const canRead = speechSynthesisSupported()
+  const ofLanguage = voicesOf(voices, locale)
+  const autoVoice = voiceFor(voices, locale)
+  const usesProvider = voice.readAloudEngine === 'provider' && Boolean(tts.provider)
+  return (
+    <section className="settings__section" aria-labelledby="set-voice" data-testid="voice">
+      <h2 id="set-voice" className="section-title">
+        {t('voice.title')}
+      </h2>
+      <p className="muted">{t('voice.lead')}</p>
+
+      <h3 className="subsection-title">{t('voice.stt')}</h3>
+      <div className="fields">
+        {sttAble.length === 0 ? (
+          <p className="note" data-testid="stt-none">
+            {t('voice.sttNone')}
+          </p>
+        ) : (
+          <>
+            <ProviderSelect
+              able={sttAble}
+              value={stt.provider}
+              testId="stt-provider"
+              onProvider={voice.onSttProvider}
+            />
+            <ModelSelect
+              side={stt}
+              label={t('voice.sttModel')}
+              testId="stt-model"
+              onModel={voice.onSttModel}
+            />
+            {stt.provider && (
+              <p className="note" data-testid="stt-sends">
+                {t('voice.sttSends', { provider: sttName })}
+              </p>
+            )}
+            {sttCost && <p className="muted small">{t(sttCost)}</p>}
+          </>
+        )}
+        <div className="across__row">
+          <span className="across__name">{t('voice.dictation')}</span>
+          <Switch
+            checked={voice.dictation}
+            label={t('voice.dictation')}
+            onChange={voice.onDictation}
+          />
+        </div>
+        {voice.dictation && (stt.provider || canBrowser) && (
+          <fieldset className="field choice" data-testid="dictation-engine">
+            <legend>{t('voice.engine')}</legend>
+            <div className="choice__options">
+              {stt.provider && (
+                <label className="choice__option">
+                  <input
+                    type="radio"
+                    name="dictation-engine"
+                    value="provider"
+                    checked={voice.dictationEngine === 'provider'}
+                    onChange={() => voice.onDictationEngine('provider')}
+                  />
+                  <span>{t('voice.engineProvider', { provider: sttName })}</span>
+                </label>
+              )}
+              {canBrowser && (
+                <label className="choice__option">
+                  <input
+                    type="radio"
+                    name="dictation-engine"
+                    value="browser"
+                    checked={voice.dictationEngine === 'browser'}
+                    onChange={() => voice.onDictationEngine('browser')}
+                  />
+                  <span>{t('voice.engineBrowser')}</span>
+                </label>
+              )}
+            </div>
+            {canBrowser && (
+              <p className="muted small" data-testid="browser-note">
+                {t('voice.engineBrowserNote')}
+              </p>
+            )}
+          </fieldset>
+        )}
+        {stt.provider && (
+          <>
+            <div className="across__row">
+              <span className="across__name">{t('voice.messages')}</span>
+              <Switch
+                checked={voice.voiceMessages}
+                label={t('voice.messages')}
+                onChange={voice.onVoiceMessages}
+              />
+            </div>
+            <p className="muted small">{t('voice.messagesNote', { provider: sttName })}</p>
+          </>
+        )}
+      </div>
+
+      <h3 className="subsection-title">{t('voice.readTitle')}</h3>
+      <div className="fields">
+        <div className="across__row">
+          <span className="across__name">{t('voice.read')}</span>
+          <Switch checked={voice.readAloud} label={t('voice.read')} onChange={voice.onReadAloud} />
+        </div>
+        {voice.readAloud && (
+          <>
+            {tts.provider && (
+              <fieldset className="field choice" data-testid="read-engine">
+                <legend>{t('voice.readBy')}</legend>
+                <div className="choice__options">
+                  <label className="choice__option">
+                    <input
+                      type="radio"
+                      name="read-engine"
+                      value="device"
+                      checked={!usesProvider}
+                      onChange={() => voice.onReadAloudEngine('device')}
+                    />
+                    <span>{t('voice.readDevice')}</span>
+                  </label>
+                  <label className="choice__option">
+                    <input
+                      type="radio"
+                      name="read-engine"
+                      value="provider"
+                      checked={usesProvider}
+                      onChange={() => voice.onReadAloudEngine('provider')}
+                    />
+                    <span>{t('voice.readProvider', { provider: ttsName })}</span>
+                  </label>
+                </div>
+              </fieldset>
+            )}
+            {!usesProvider &&
+              (!canRead ? (
+                <p className="note">{t('voice.cannotRead')}</p>
+              ) : (
+                <>
+                  <label className="field">
+                    <span className="field__label">{t('voice.voice')}</span>
+                    <select
+                      className="select"
+                      data-testid="device-voice"
+                      value={
+                        voice.deviceVoice && voices.some((v) => v.voiceURI === voice.deviceVoice)
+                          ? voice.deviceVoice
+                          : ''
+                      }
+                      onChange={(e) => voice.onDeviceVoice(e.target.value || undefined)}
+                    >
+                      <option value="">
+                        {t('img.auto', { model: autoVoice?.name ?? t('voice.voiceDefault') })}
+                      </option>
+                      {ofLanguage.map((v) => (
+                        <option key={v.voiceURI} value={v.voiceURI}>
+                          {v.localService === false ? `${v.name} · ${t('voice.online')}` : v.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {voices.length > 0 && ofLanguage.length === 0 && (
+                    <p className="note">{t('voice.noDeviceVoice')}</p>
+                  )}
+                  <p className="muted small">{t('voice.readDeviceNote')}</p>
+                </>
+              ))}
+            {usesProvider && tts.provider && (
+              <>
+                <ProviderSelect
+                  able={ttsAble}
+                  value={tts.provider}
+                  testId="tts-provider"
+                  onProvider={voice.onTtsProvider}
+                />
+                <ModelSelect
+                  side={tts}
+                  label={t('voice.ttsModel')}
+                  testId="tts-model"
+                  onModel={voice.onTtsModel}
+                />
+                <label className="field">
+                  <span className="field__label">{t('voice.voice')}</span>
+                  <select
+                    className="select"
+                    data-testid="tts-voice"
+                    value={tts.voice}
+                    onChange={(e) => voice.onTtsVoice(e.target.value || undefined)}
+                  >
+                    {ttsVoices.map((v) => (
+                      <option key={v} value={v}>
+                        {v}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <p className="note" data-testid="tts-sends">
+                  {t('voice.readSends', { provider: ttsName })}
+                </p>
+                {ttsCost && <p className="muted small">{t(ttsCost)}</p>}
+              </>
+            )}
+          </>
+        )}
+      </div>
+    </section>
+  )
+}

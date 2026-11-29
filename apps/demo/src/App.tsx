@@ -8,6 +8,7 @@ import {
   IndexedDBStore,
   MemoryStore,
   VfsSkillStore,
+  createBrowserSpeaker,
   createFileTools,
   createSubagentTool,
   useAgent,
@@ -426,7 +427,10 @@ export const App = () => {
   // Everything below is a prop of <AgentChat> — the "Chat UI" settings flip them.
   // English is the library's own labels; the other languages are complete sets (i18n.ts).
   const labels = settings.lang === 'en' ? undefined : LABELS[settings.lang]
+  // Read aloud with the device's own voices (free, nothing leaves the page).
+  const speak = useMemo(() => createBrowserSpeaker(), [])
   const chatCommon: Partial<AgentChatProps> = {
+    readAloud: { speak, lang: settings.lang },
     showContext: settings.maxTotalTokens || true,
     showThoughts: settings.showThoughts,
     showToolCalls: settings.showToolCalls,
@@ -475,6 +479,8 @@ export const App = () => {
     convertFile: pdfToMarkdown,
     // Drop files anywhere on the page.
     dropZone: 'window',
+    // Record a voice message: with a media provider's key it is transcribed before planning.
+    voiceMessage: true,
   })
   const mcpToolCount = Object.keys(mcp.tools).length + (mockCatalog ? 1 : 0)
 

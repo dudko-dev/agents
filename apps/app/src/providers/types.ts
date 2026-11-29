@@ -77,19 +77,23 @@ export interface CredentialOption {
 /**
  * What a provider can do besides chat, filled in by the phase that brings each capability; until
  * then `undefined`, and the app offers none of it. `chat` (the three tiers), `imageGeneration`
- * (where the provider's AI SDK package has an image model: `ProviderDef.image`) and
+ * (where the provider's AI SDK package has an image model: `ProviderDef.image`),
  * `searchGrounding` (where the provider has a server-side web search that answers a browser:
- * `ProviderDef.search`) are live.
+ * `ProviderDef.search`), `transcription` and `speech` (where its AI SDK package has the model and
+ * its audio endpoint answers a browser: `ProviderDef.transcription` / `ProviderDef.speech`) are
+ * live.
  */
 export interface ProviderCapabilities {
   /** Chat with tool calls: the smart / medium / cheap tiers (`models/tiers.ts`). */
   chat: true
   /** Image generation (`generate_image`): true where `ProviderDef.image` is given. */
   imageGeneration: true | undefined
-  /** Text to speech: arrives with the voice phase. */
-  speech: undefined
-  /** Speech to text: arrives with the voice phase. */
-  transcription: undefined
+  /** Text to speech (read aloud with the provider's voice): true where `ProviderDef.speech` is given. */
+  speech: true | undefined
+  /**
+   * Speech to text (dictation, voice messages): true where `ProviderDef.transcription` is given.
+   */
+  transcription: true | undefined
   /** Embeddings for the local knowledge index: arrive with the memory and RAG phase. */
   embeddings: undefined
   /** A decision model (Gemini Decision, `decisionModelFromAiSdk`): arrives with the decisions phase. */
@@ -118,4 +122,11 @@ export const CHAT_AND_IMAGES: ProviderCapabilities = { ...CHAT_ONLY, imageGenera
 export const withSearch = (capabilities: ProviderCapabilities): ProviderCapabilities => ({
   ...capabilities,
   searchGrounding: true,
+})
+
+/** A provider's capabilities with its speech-to-text and text-to-speech models (`ProviderDef`'s). */
+export const withVoice = (capabilities: ProviderCapabilities): ProviderCapabilities => ({
+  ...capabilities,
+  speech: true,
+  transcription: true,
 })

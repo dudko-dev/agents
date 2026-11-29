@@ -25,6 +25,57 @@ export type {
   UseSpeechToTextReturn,
   SpeechRecognizerLike,
 } from './hooks/use-speech-to-text.js'
+export { useAudioRecorder } from './hooks/use-audio-recorder.js'
+export type { UseAudioRecorderOptions, UseAudioRecorderReturn } from './hooks/use-audio-recorder.js'
+export { useReadAloud } from './hooks/use-read-aloud.js'
+export type { UseReadAloudReturn } from './hooks/use-read-aloud.js'
+export { useSpeechVoices } from './hooks/use-speech-voices.js'
+export {
+  MicError,
+  RECORDING_DEFAULT_MAX_MS,
+  RECORDING_TYPES,
+  audioExtensionOf,
+  audioTypeOf,
+  micProblemOf,
+  pickRecordingType,
+  recordingSupported,
+  startRecording,
+  stopTracks,
+} from './voice/record.js'
+export type {
+  MediaRecorderConstructorLike,
+  MediaRecorderLike,
+  MicProblem,
+  RecordedAudio,
+  Recording,
+  RecordingDeps,
+  StartRecordingOptions,
+} from './voice/record.js'
+export { createRecordingRecognizer } from './voice/recognizer.js'
+export type { RecordingRecognizerOptions, TranscribeAudio } from './voice/recognizer.js'
+export {
+  SpeechOutputError,
+  createAudioSpeaker,
+  createBrowserSpeaker,
+  speakableText,
+  speechSynthesisSupported,
+  splitForSpeech,
+  voiceFor,
+  voicesOf,
+} from './voice/speak.js'
+export type {
+  AudioLike,
+  AudioSpeakerOptions,
+  BrowserSpeakerOptions,
+  ReadAloudState,
+  SpeakText,
+  SpeakableOptions,
+  SpeechPlayback,
+  SpeechSynthesisLike,
+  SpeechUtteranceLike,
+  SpeechVoiceLike,
+  SynthesizeSpeech,
+} from './voice/speak.js'
 export { useCredentials } from './hooks/use-credentials.js'
 export type { UseCredentialsReturn } from './hooks/use-credentials.js'
 export { createWebLLMEngine, useWebLLMModel } from './hooks/use-webllm-model.js'
@@ -43,8 +94,13 @@ export type {
 } from './hooks/use-webllm-model.js'
 
 // ── Chat history, labels (i18n), composer helpers, images ────────────────────
-export { ChatHistoryStore, chatTitle, newChatId } from './chat-history.js'
-export type { ChatRecord, ChatSummary, ChatHistoryStoreOptions } from './chat-history.js'
+export { ChatHistoryStore, attachmentsText, chatTitle, newChatId } from './chat-history.js'
+export type {
+  AttachmentTexts,
+  ChatRecord,
+  ChatSummary,
+  ChatHistoryStoreOptions,
+} from './chat-history.js'
 export { AgentLabelsProvider, defaultLabels, mergeLabels, useLabels } from './labels.js'
 export type { AgentLabels, AgentLabelsOverride, AgentLabelsProviderProps } from './labels.js'
 export {
@@ -62,6 +118,9 @@ export {
   steerIntent,
   menuSections,
   menuKeyTarget,
+  formatClock,
+  micProblemText,
+  voiceMessageName,
 } from './composer.js'
 export type {
   SlashCommand,
@@ -163,8 +222,13 @@ export type {
   ComposerThinkingChip,
   ConvertedFile,
 } from './components/AgentComposer.js'
-export { MessageList, AttachmentView, usageLine } from './components/MessageList.js'
-export type { MessageListProps } from './components/MessageList.js'
+export {
+  MessageList,
+  AttachmentView,
+  settleAudioDuration,
+  usageLine,
+} from './components/MessageList.js'
+export type { MessageListProps, ReadAloudOptions } from './components/MessageList.js'
 export { ChatHistoryList } from './components/ChatHistoryList.js'
 export type { ChatHistoryListProps } from './components/ChatHistoryList.js'
 export { LearnedSkills } from './components/LearnedSkills.js'

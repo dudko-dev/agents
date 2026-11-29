@@ -6,6 +6,7 @@ import {
   ChatHistoryStore,
   chatTitle,
   newChatId,
+  type AttachmentTexts,
   type ChatRecord,
   type ChatSummary,
 } from '../chat-history.js'
@@ -19,6 +20,12 @@ export interface UseChatHistoryOptions {
   enabled?: boolean
   /** Open the most recent chat on mount (default true). */
   resumeLatest?: boolean
+  /**
+   * The words a chat that starts with attachments only is titled with (`chatTitle`): pass your
+   * `voiceMessage` label so that a chat begun by a voice message is named in your language until
+   * its transcript is there.
+   */
+  labels?: AttachmentTexts
 }
 
 export interface UseChatHistoryReturn {
@@ -86,6 +93,8 @@ export const mergeChatRecord = (
   view: ChatRecord,
   stored: ChatRecord | undefined,
   base: ChatBase | undefined,
+  /** The words of a title of attachments only (`chatTitle`). */
+  texts?: AttachmentTexts,
 ): { record: ChatRecord; merged: boolean } => {
   const local = view.messages.filter((m) => !m.remote)
   if (!stored || (base && stored.updatedAt <= base.updatedAt)) {
@@ -97,7 +106,7 @@ export const mergeChatRecord = (
     record: {
       ...view,
       createdAt: stored.createdAt,
-      title: chatTitle(messages),
+      title: chatTitle(messages, texts),
       messages,
       totalUsage: sumUsage(
         stored.totalUsage,
@@ -117,10 +126,11 @@ export const saveChat = async (
   store: ChatHistoryStore,
   view: ChatRecord,
   base: ChatBase | undefined,
+  texts?: AttachmentTexts,
 ): Promise<{ record: ChatRecord; merged: boolean }> => {
   let merged = false
   const record = await store.putMerged(view.id, (stored) => {
-    const out = mergeChatRecord(view, stored, base)
+    const out = mergeChatRecord(view, stored, base, texts)
     merged = out.merged
     return out.record
   })
@@ -142,6 +152,9 @@ export const useChatHistory = (
   options: UseChatHistoryOptions = {},
 ): UseChatHistoryReturn => {
   const enabled = options.enabled !== false
+  // The title words, read at each save (a new language is used from the next save on).
+  const textsRef = useRef(options.labels)
+  textsRef.current = options.labels
   const store = useMemo(() => options.store ?? new ChatHistoryStore(), [options.store])
   const [chats, setChats] = useState<ChatSummary[]>([])
   const [loading, setLoading] = useState(enabled)
@@ -255,7 +268,7 @@ export const useChatHistory = (
     createdRef.current.set(sessionId, createdAt)
     const view: ChatRecord = {
       id: sessionId,
-      title: chatTitle(messages),
+      title: chatTitle(messages, textsRef.current),
       createdAt,
       updatedAt: now,
       messages,
@@ -263,7 +276,7 @@ export const useChatHistory = (
     }
     void (async () => {
       // Another tab may have saved this chat since (it ran a turn while this one waited).
-      const { record, merged } = await saveChat(store, view, base)
+      const { record, merged } = await saveChat(store, view, base, textsRef.current)
       baseRef.current = {
         id: sessionId,
         known: new Set(merged ? record.messages : messages),

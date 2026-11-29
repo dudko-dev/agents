@@ -178,6 +178,48 @@ const gn: Catalog = {
     'Ko modelo ndaipóri ko clave peguarã ({status}): eiporavo ambue modelo ñeheka peguarã.',
   'search.disabled': 'Ñeheka ñandutípe oñembogue ko cuenta peguarã; isãmbyhyhára ikatu omyandy.',
   'search.action': 'Ñeheka ñemboheko',
+  'voice.title': "Ñe'ẽ",
+  'voice.lead': "Eñe'ẽ ehai rangue, ha ehendu umi mbohovái.",
+  'voice.stt': "Ñe'ẽ jehai",
+  'voice.sttNone': "Ni peteĩ ne proveedor ndojapói ko'ápe ñe'ẽ jehai (Google ha OpenAI ojapo).",
+  'voice.sttModel': "Ñe'ẽ jehai modelo",
+  'voice.sttSends':
+    "Ñe'ẽ ñongatupy oho {provider}-pe ne clave reheve, emoporu jave micrófono añoite. Ndopytái ko dispositivo-pe nde remondóiramo ñe'ẽ marandúramo.",
+  'voice.sttCostOpenai':
+    "OpenAI ohepyme'ẽka audio minuto rehe: $0.003 rupi (gpt-4o-mini-transcribe) $0.006 peve (gpt-4o-transcribe, whisper-1).",
+  'voice.sttCostGoogle':
+    "Google ohepyme'ẽka audio modelo token jeikeháicha (25 rupi peteĩ segundo-pe); clave gratuita oguereko límite ára ha ára.",
+  'voice.dictation': "Ñe'ẽ jehai: micrófono marandu ryru-pe",
+  'voice.engine': 'Ohechakuaa',
+  'voice.engineProvider': '{provider}, ne clave reheve',
+  'voice.engineBrowser': "Kundaharaha ñe'ẽ servicio",
+  'voice.engineBrowserNote':
+    "Kundaharaha servicio ndive ne ñe'ẽ oho kundaharaha apohára-pe — Google Chrome-pe, Apple Safari-pe — ndaha'éi proveedor nde rembojoajúva-pe.",
+  'voice.messages': "Ñe'ẽ marandu",
+  'voice.messagesNote':
+    "{provider} omoambue ñe'ẽ marandu jehaípe pytyvõhára omoñe'ẽ mboyve; ñe'ẽ ñongatupy opyta ne archivo-kuéra ndive.",
+  'voice.readTitle': "Moñe'ẽ hatã",
+  'voice.read': 'Votõ Ehendu opa mbohovái-pe',
+  'voice.readBy': "Omoñe'ẽ",
+  'voice.readDevice': "Ko dispositivo ñe'ẽ (rei)",
+  'voice.readDeviceNote':
+    "Kundaharaha ñe'ẽ hetavéva oĩ ko dispositivo-pe ha omba'apo red'ỹre; peteĩ en línea (oñemarkáva) omondo jehai kundaharaha apohára-pe.",
+  'voice.online': 'en línea',
+  'voice.readProvider': "{provider} ñe'ẽ",
+  'voice.readSends': 'Mbohovái jehai oho {provider}-pe ne clave reheve opa jey rejopy jave Ehendu.',
+  'voice.ttsModel': "Jehai ñe'ẽme modelo",
+  'voice.ttsCostOpenai':
+    "OpenAI ohepyme'ẽka jehai oñemoñe'ẽva rehe: $0.015 rupi minuto-pe (gpt-4o-mini-tts), $15 peteĩ millón letra rehe (tts-1).",
+  'voice.ttsCostGoogle':
+    "Google ohepyme'ẽka ñe'ẽ modelo token osẽháicha; clave gratuita oguereko límite ára ha ára.",
+  'voice.voice': "Ñe'ẽ",
+  'voice.voiceDefault': "kundaharaha ñe'ẽ ijypykuéva",
+  'voice.noDeviceVoice':
+    "Ko kundaharaha ndoguerekói ñe'ẽ ko ñe'ẽ rehegua: mbohovái oñemoñe'ẽ ñe'ẽ ijypykuéva reheve.",
+  'voice.cannotRead':
+    "Ko kundaharaha ndaikatúi omoñe'ẽ hatã. Eiporavo proveedor ñe'ẽ, térã ambue kundaharaha.",
+  'voice.failed': "Ñe'ẽ jehai ndoikói: {reason}",
+  'voice.readFailed': "Moñe'ẽ hatã ndoikói: {reason}",
   'set.title': 'Ñemboheko',
   'set.back': 'Eho jey chat-pe',
   'set.closeConfirm': '¿Emboty eñongatu’ỹre? Pe ehaíva formulario-pe okañýta.',
@@ -556,6 +598,34 @@ const gn: Catalog = {
   'awr.htmlTaller': 'Emoyvateve jehecha ñepyrũ',
   'awr.htmlShorter': 'Emboyvyve jehecha ñepyrũ',
   'awr.usageMedia': 'Ta’ãnga ojejapóva: {count}',
+  'awr.dictate': "Eñe'ẽ ehai hag̃ua",
+  'awr.dictateTitle': "Ñe'ẽ jehai: eñe'ẽ, upéi emoĩporã ñe'ẽ remondo mboyve",
+  'awr.stopDictation': "Ejoko ñe'ẽ jehai",
+  'awr.listening': 'Ahendúhína… ejopy jey micrófono ndepaha hag̃ua',
+  'awr.transcribing': 'Ojehaihína…',
+  'awr.micDenied':
+    "Micrófono ojejoko ko tenda-pe g̃uarã. Emoneĩ kundaharaha tenda ñemboheko-pe (ta'anga oĩva kundaharape ykére), upéi eñeha'ã jey.",
+  'awr.micMissing': 'Ndojejuhúi micrófono ko dispositivo-pe.',
+  'awr.micBusy': 'Ambue aplicación oiporuhína micrófono.',
+  'awr.micUnsupported': "Ko kundaharaha ndaikatúi oñongatu ñe'ẽ ko kuatiarogue-pe.",
+  'awr.dictationFailed': "Ñe'ẽ jehai ndoikói.",
+  'awr.recordVoiceMessage': "Eñongatu ñe'ẽ marandu",
+  'awr.voiceMessage': "Ñe'ẽ marandu",
+  'awr.recording': 'Oñongatuhína {elapsed}',
+  'awr.recordingDone': "Emoirũ ñe'ẽ ñongatupy",
+  'awr.recordingCancel': "Embogue ñe'ẽ ñongatupy",
+  'awr.recordingLimit': "Ñe'ẽ ñongatupy ohupyty ipukukueteve ha opa; oñemoirũma.",
+  'awr.audioAttachment': "Ñe'ẽ marandu {name}",
+  'awr.transcriptOf': '{name} jehai',
+  'awr.transcriptNote':
+    "Mba'épa oje'e ne ñe'ẽ ñongatupy-pe, ñe'ẽ jehai modelo ohendu haguéicha. Ikatu oĩ jejavy.",
+  'awr.readAloud': 'Ehendu',
+  'awr.readAloudPause': 'Mbopyta',
+  'awr.readAloudResume': 'Ehupi jey',
+  'awr.readAloudStop': "Ejoko moñe'ẽ",
+  'awr.readAloudLoading': "Oñembosako'ihína audio…",
+  'awr.readAloudCode': "Ko'ápe oĩ peteĩ código; noñemoñe'ẽi.",
+  'awr.readAloudFailed': "Ndaikatúi oñemoñe'ẽ hatã.",
 }
 
 export default gn

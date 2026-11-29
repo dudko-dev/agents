@@ -176,6 +176,47 @@ const da: Catalog = {
     'Denne model er ikke tilgængelig for denne nøgle ({status}): vælg en anden model til søgning.',
   'search.disabled': 'Websøgning er slået fra for denne konto; dens administrator kan slå den til.',
   'search.action': 'Indstillinger for websøgning',
+  'voice.title': 'Stemme',
+  'voice.lead': 'Tal i stedet for at skrive, og lyt til svarene.',
+  'voice.stt': 'Tale til tekst',
+  'voice.sttNone': 'Ingen af dine udbydere laver tale om til tekst her (Google og OpenAI gør).',
+  'voice.sttModel': 'Tale-til-tekst-model',
+  'voice.sttSends':
+    'En optagelse sendes til {provider} med din nøgle, kun når du bruger mikrofonen. Den gemmes ikke på enheden, medmindre du sender den som en talebesked.',
+  'voice.sttCostOpenai':
+    'OpenAI tager betaling pr. minut lyd: ca. $0.003 (gpt-4o-mini-transcribe) til $0.006 (gpt-4o-transcribe, whisper-1).',
+  'voice.sttCostGoogle':
+    'Google afregner lyden som input-tokens til modellen (ca. 25 i sekundet); en gratis nøgle har en daglig grænse.',
+  'voice.dictation': 'Diktering: mikrofonen i beskedfeltet',
+  'voice.engine': 'Genkendes af',
+  'voice.engineProvider': '{provider}, med din nøgle',
+  'voice.engineBrowser': 'Browserens egen taletjeneste',
+  'voice.engineBrowserNote':
+    'Med browserens tjeneste går din stemme til browserens producent – Google i Chrome, Apple i Safari – ikke til en udbyder, du har tilsluttet.',
+  'voice.messages': 'Talebeskeder',
+  'voice.messagesNote':
+    '{provider} laver en talebesked om til tekst, før assistenten læser den; optagelsen gemmes sammen med dine filer.',
+  'voice.readTitle': 'Oplæsning',
+  'voice.read': 'En Lyt-knap ved hvert svar',
+  'voice.readBy': 'Læses af',
+  'voice.readDevice': 'Enhedens stemmer (gratis)',
+  'voice.readDeviceNote':
+    'De fleste af browserens stemmer ligger på enheden og virker offline; en onlinestemme (markeret) sender teksten til browserens producent.',
+  'voice.online': 'online',
+  'voice.readProvider': 'En stemme fra {provider}',
+  'voice.readSends': 'Svarets tekst sendes til {provider} med din nøgle, hver gang du trykker Lyt.',
+  'voice.ttsModel': 'Tekst-til-tale-model',
+  'voice.ttsCostOpenai':
+    'OpenAI tager betaling for den læste tekst: ca. $0.015 pr. minut (gpt-4o-mini-tts), $15 pr. million tegn (tts-1).',
+  'voice.ttsCostGoogle':
+    'Google afregner talen som output-tokens fra modellen; en gratis nøgle har en daglig grænse.',
+  'voice.voice': 'Stemme',
+  'voice.voiceDefault': 'browserens standard',
+  'voice.noDeviceVoice':
+    'Browseren har ingen stemme til dette sprog: svarene læses med standardstemmen.',
+  'voice.cannotRead': 'Browseren kan ikke læse op. Vælg en udbyders stemme eller en anden browser.',
+  'voice.failed': 'Tale til tekst virkede ikke: {reason}',
+  'voice.readFailed': 'Oplæsningen virkede ikke: {reason}',
   'set.title': 'Indstillinger',
   'set.back': 'Tilbage til chatten',
   'set.closeConfirm': 'Luk uden at gemme? Det, du har skrevet i formularen, går tabt.',
@@ -556,6 +597,34 @@ const da: Catalog = {
   'awr.htmlTaller': 'Gør forhåndsvisningen højere',
   'awr.htmlShorter': 'Gør forhåndsvisningen lavere',
   'awr.usageMedia': 'Lavede billeder: {count}',
+  'awr.dictate': 'Diktér',
+  'awr.dictateTitle': 'Diktering: tal, og ret ordene, før du sender',
+  'awr.stopDictation': 'Stop diktering',
+  'awr.listening': 'Lytter … tryk på mikrofonen igen for at afslutte',
+  'awr.transcribing': 'Transskriberer …',
+  'awr.micDenied':
+    'Mikrofonen er blokeret for dette websted. Tillad den i browserens webstedsindstillinger (ikonet ved adressen), og prøv igen.',
+  'awr.micMissing': 'Der blev ikke fundet nogen mikrofon på enheden.',
+  'awr.micBusy': 'Mikrofonen bruges af en anden app.',
+  'awr.micUnsupported': 'Browseren kan ikke optage lyd på denne side.',
+  'awr.dictationFailed': 'Dikteringen virkede ikke.',
+  'awr.recordVoiceMessage': 'Optag en talebesked',
+  'awr.voiceMessage': 'Talebesked',
+  'awr.recording': 'Optager {elapsed}',
+  'awr.recordingDone': 'Vedhæft optagelsen',
+  'awr.recordingCancel': 'Kassér optagelsen',
+  'awr.recordingLimit': 'Optagelsen nåede sin maksimale længde og blev stoppet; den er vedhæftet.',
+  'awr.audioAttachment': 'Talebesked {name}',
+  'awr.transcriptOf': 'Udskrift af {name}',
+  'awr.transcriptNote':
+    'Det, der blev sagt i din optagelse, som tale-til-tekst-modellen hørte det. Der kan være fejl.',
+  'awr.readAloud': 'Lyt',
+  'awr.readAloudPause': 'Pause',
+  'awr.readAloudResume': 'Fortsæt',
+  'awr.readAloudStop': 'Stop oplæsning',
+  'awr.readAloudLoading': 'Forbereder lyden …',
+  'awr.readAloudCode': 'Her er en kodeblok; den læses ikke op.',
+  'awr.readAloudFailed': 'Det kunne ikke læses op.',
 }
 
 export default da

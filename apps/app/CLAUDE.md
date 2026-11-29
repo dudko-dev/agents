@@ -94,6 +94,31 @@ its own.
   or retried. Read-only for consent (the core's default): NOT in `CONSENT_RULES`. Helpers
   (`ask_model`) never get it. Guards: `tests/search.test.ts`, `e2e/search.spec.ts` (+ mutation
   checks). Which providers, and why the others are not: "Web search" under Conventions.
+- **Voice through the providers already connected - or the device.** Settings → Voice (a tab of
+  its own, always shown): dictation (the composer's mic), voice messages and read aloud, each on
+  by default and each a switch. Speech to text goes to ONE connected provider that has it
+  (`ProviderDef.transcription`: Google's `gemini-3.5-transcribe`, OpenAI's `*-transcribe` /
+  `whisper-1`; the person's choice, else the chat's provider, else the first that can - never
+  one not connected), with THAT provider's key decrypted at the call (`agent/voice.ts`:
+  `transcribeWith` - the React package's `createRecordingRecognizer` records, the AI SDK's
+  `transcribe` makes one request through `providerFetch`, no retry). A voice message is an audio
+  attachment: the core's `media.transcriptionModel` (built like the image model, its own key,
+  watched by `watchTranscriptionModel`: a failed call throws its marker, never the provider's
+  text) transcribes it before planning; the recording is a file of the workspace like any
+  attachment. Read aloud: the browser's `speechSynthesis` by default (the React package's
+  `createBrowserSpeaker`, a voice of the UI language); a provider's TTS only when chosen
+  (`synthesizeWith` + `createAudioSpeaker`: each piece of the answer to that provider with its
+  key, played from a `blob:` URL). The browser's own `SpeechRecognition` is offered for
+  dictation ONLY as an explicit choice (`dictationEngine: 'browser'`), with the sentence that it
+  sends the voice to the browser's maker (Google in Chrome, Apple in Safari) - never the default,
+  never for voice messages. Off = no mic / no record button / no Listen, and nothing recorded or
+  sent. A voice message is a message of attachments only: no text bubble (the React package
+  sends it with `label: ''`), the recording and its length (`durationMs`, kept in the chat and
+  checked again by a backup's schema); the chat is titled by its transcript once the run has it,
+  else `awr.voiceMessage` ("Voice message") - `useChatHistory({ labels })` in `ui/ChatRoute.tsx`.
+  The model still gets the recording, transcribed, and the core's "See the attachments.". Guards:
+  `tests/voice.test.ts`, `e2e/voice.spec.ts` (+ mutation checks). Which providers, and why not the
+  others: "Voice" under Conventions.
 - **Every string through the catalog.** `src/i18n/en.ts` is the source (`MessageKey`); 32 more
   locales are lazily loaded chunks. A new key goes into every catalog in the same change
   (`tests/i18n.test.ts` fails on a missing key, a placeholder mismatch or a missing plural form).
@@ -141,7 +166,7 @@ its own.
   case are made different in the archive).
 - `src/providers/` — one module per provider (`google.ts`, `anthropic.ts`, `openai.ts`,
   `openrouter.ts`, `deepseek.ts`, `qwen.ts`, `kimi.ts`), each a `ProviderDef`
-  (`def.ts`: fields, `list`, `chat`, `classify`, `isChat`, `isUnavailable`, `explain`; later phases add their factories there); `registry.ts` is a record
+  (`def.ts`: fields, `list`, `chat`, `classify`, `isChat`, `isUnavailable`, `explain`, `image`, `search`, `transcription`, `speech`; later phases add their factories there); `registry.ts` is a record
   of them - nothing else branches on a provider's name. A region (Qwen, Kimi) is a non-secret
   field of the credential, a `<select>` in the key form (`regionField`), and becomes a host only
   through `regionBaseUrl` - a value that is not one of the provider's is `invalid-credential`,
@@ -181,6 +206,19 @@ its own.
   Google key from). The settings: `webSearch` (default false), `searchModel`, `roles.search` -
   added without a version (absent = off). `ui/Settings.tsx`'s `SearchSection`;
   `ui/settings/tabs.ts` (`SETTINGS_TABS`, `visibleTabs`).
+- Voice — `src/models/voice.ts` (pure: `canTranscribe` / `canSpeak`, `voiceModels`,
+  `pickVoiceModel` from the listing by `ProviderDef.transcription|speech.rank` with the person's
+  choice on top, `resolveVoiceProvider`, `providerVoice`), `src/state/use-voice.ts` (`useVoice`:
+  the settings → `ChatVoice` for the chat and `VoiceSettings` for the tab), `src/agent/voice.ts`
+  (`transcribeWith`, `synthesizeWith`, `voiceErrorText`: `voice.failed` / `voice.readFailed` with
+  `toUserError` of the call's marker), `ui/settings/VoiceSection.tsx` (lazy, precached: it reads
+  the browser's voices through the React package). The settings: `dictation`, `dictationEngine`
+  (`provider` | `browser`), `voiceMessages`, `transcriptionModel`, `readAloud`, `readAloudEngine`
+  (`device` | `provider`), `speechModel`, `speechVoice`, `deviceVoice`, `roles.transcription` /
+  `roles.speech` - added without a version (absent = the defaults: on, provider, device).
+  `ChatScreen` gives the React package `composer.speech` (with the recognizer, or the browser's
+  with `browser`, or `false`), `composer.voiceMessage` and `readAloud`; `use-app-agent` the
+  transcription model (`media.transcriptionModel`, sharing `MAX_IMAGES_PER_RUN` media calls).
 - `src/models/image.ts` — the image role: `pickImageModel` (pure, from the listing:
   `ProviderDef.image.rank`, the person's choice on top), `resolveImageProvider`, `readsImages`.
   A provider makes images only where its AI SDK package has an image model (`ProviderDef.image`:
@@ -242,8 +280,8 @@ its own.
   this tab's `sessionStorage`, a reload; `takeReplacedNote` for the new page), `settings`
   (versioned `v`, `migrateSettings` - version 4: `chatModel` `{ provider, id }` (v3's chat
   provider's one id), `roleModels` (absent: the v3 choices, read from the chat provider's
-  `models-db` record), `autoAcross`; a backup's settings go through it too; `roles` per capability - `chat` now, `image` / `speech` /
-  `transcription` / `embeddings` / `decision` / `search` for later phases; `updateSettings` - a
+  `models-db` record), `autoAcross`; a backup's settings go through it too; `roles` per capability - `chat`, `image`, `search`,
+  `transcription`, `speech` now, `embeddings` / `decision` for later phases; `updateSettings` - a
   patch over the settings AS STORED -, `followSettings`, `approvalModeToSave`), `models-db`
   (writes resolve when committed and post `models`; `onversionchange` closes and starts the page
   again), `use-connections` (ids + a version per provider; `navigator.storage.persist()` after
@@ -406,8 +444,8 @@ pnpm nx typecheck app && pnpm nx format:check app
 - Prettier as the root (`src/**/*.{ts,tsx,css}`, `tests`, `e2e`, the configs).
 - Imports with `.ts` / `.tsx` extensions (Vite and Node's type stripping both read them).
 - Settings is tabs (`SETTINGS_TABS`: Providers, Models, Images, Web search - only when a
-  connected provider can search -, Skills, MCP servers, App and data); Skills, MCP and Backup
-  are lazy chunks, precached (the MCP connector is not: ~70 KB gzipped,
+  connected provider can search -, Voice, Skills, MCP servers, App and data); Skills, MCP, Backup
+  and Voice are lazy chunks, precached (the MCP connector is not: ~70 KB gzipped,
   fetched on demand). In Settings every control is at least 40 px tall.
 - Prettier is run on `.ts` / `.tsx` / `.css` only (the package's `format` script): `prettier
   --write src` would also rewrite the built-in `SKILL.md` files and the JSON fixtures.
@@ -430,6 +468,19 @@ pnpm nx typecheck app && pnpm nx format:check app
   WebAssembly (`'wasm-unsafe-eval'`), pictures are `data:` / `blob:` images, image generation
   calls the providers' hosts already listed, the archive is a `blob:` download, and the HTML
   preview is `srcdoc` frames (below).
+  The voice phase added ONE source: `media-src blob:` (with `default-src 'none'` an `<audio>` of
+  any source was refused). Every sound the app plays is an object URL of bytes it holds - the
+  voice message in the chat (read from the workspace by the React package's `useFileUrl`), a
+  provider's reading (`createAudioSpeaker`) - so no host and no `data:` is needed; a provider's
+  audio is fetched by its SDK through `providerFetch` (`connect-src`), never loaded by URL. Proved
+  by `test:e2e:site` (`e2e/voice.spec.ts` plays a provider's reading and a voice message under
+  the header: zero violations) and pinned by `tests/mcp.test.ts` / `tests/voice.test.ts` (each with a
+  mutation check). Both read the `/app/*` rule INSIDE the test: parsed in a `describe` body, a
+  header line added before the CSP threw there, which node:test reports as `not ok` with `# fail 0`
+  and exit 0 - the whole-policy pin passed silently with `'unsafe-inline'` added to `script-src`. There is no `Permissions-Policy` for `/app/*` (nor in `index.html`): the
+  microphone is the page's own; adding one with `microphone=()` would switch dictation off -
+  `tests/voice.test.ts` fails on it. The speech synthesis and recognition of the browser are not
+  page requests (no CSP applies).
 - **HTML preview.** An `.html` file (under an answer: the package's `FileChips`; in Files:
   `ui/HtmlFilePreview.tsx`) is drawn by the React package's `SandboxedFrame`: two nested
   `srcdoc` frames with `sandbox=""` (an opaque origin: no DOM, storage, IndexedDB or vault of the
@@ -573,6 +624,36 @@ pnpm nx typecheck app && pnpm nx format:check app
   a recorded-shape fixture and tests, its cost sentence (`search.cost<Id>`) in every catalog.
   What a search costs per call is not a token: Settings says it; the search model's tokens are
   counted (phase `search`).
+- **Voice: which providers, and how** (checked 2026-11-29: the APIs from each provider's current
+  docs, CORS by a preflight with curl from Origin https://agent.dudko.dev, `OPTIONS` with the
+  request's headers, no key). Offered:
+  - Google: speech to text `gemini-3.5-transcribe` (`@ai-sdk/google`'s transcription model: `POST
+    /v1beta/interactions`, the audio inline; preflight 200, the origin, `content-type,
+    x-goog-api-key`; not the `-live` models - a WebSocket); read aloud the Gemini TTS models
+    (`generateContent`, audio out as WAV; Flash-Lite first; 30 prebuilt voices, `Kore` by
+    default). Live 2026-11-29 on a free-tier key: a WebM / Opus and an MP4 / AAC clip were both
+    transcribed (87 audio tokens for 3.6 s), the TTS answered WAV;
+    `tests/fixtures/voice/google-*.json` are those answers' shapes.
+  - OpenAI: speech to text `*-transcribe` (not `-diarize`) and `whisper-1` (`POST
+    /v1/audio/transcriptions`, multipart; a mini first); read aloud `*-tts` and `tts-1` /
+    `tts-1-hd` (`POST /v1/audio/speech`, MP3; 9 voices, `alloy` by default). Both preflights 200,
+    the origin, `authorization` (+ `content-type`). No key here: the shapes are the docs'
+    (`tests/fixtures/voice/openai-transcription.json`).
+  Not offered: Anthropic, DeepSeek - no speech API; Kimi - its API has no ASR or TTS (its help
+  page says so); Qwen - its ASR models (`qwen3-asr-flash`, compatible-mode chat completions) are
+  not in `/compatible-mode/v1/models` (the recorded listing has none; the app offers listed models
+  only) and its TTS answers with a URL on Alibaba's OSS that the page would have to load (another
+  host for `media-src`); OpenRouter - `/api/v1/audio/transcriptions` and `/audio/speech` exist
+  and their preflight answers (204, `*`), but its AI SDK package has no transcription or speech
+  model, its listing keeps neither kind (they need `output_modalities`), and nothing could be
+  recorded from here - a follow-up with a recorded listing and answers. A provider that refuses a
+  browser is not offered, never routed around. A new one: `ProviderDef.transcription` / `.speech`
+  (`is`, `rank`, `build` with `providerFetch`, `cost`; `voices` / `defaultVoice` / `format`),
+  `withVoice(...)`, its cost sentence (`voice.sttCost<Id>` / `voice.ttsCost<Id>`) in every catalog,
+  a recorded-shape fixture and tests, an e2e route (`e2e/providers.ts`).
+  What no test here sees: iOS (Safari's `MediaRecorder` gives `audio/mp4` - `audioTypeOf` names
+  it, both providers took such a file -, the permission prompt of an installed copy, the
+  speech voices of iOS). A change there is checked on a device.
 - A new tool that takes a path from the model: `workspacePath` (and `outputPath` for what it
   writes) from `src/files/names.ts`, never the string as given.
 - The site serves `/app/assets/*` immutable and `/app/sw.js` + the manifest `no-cache`

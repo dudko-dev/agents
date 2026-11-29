@@ -44,6 +44,8 @@ export interface ChatAttachment {
   /** Where it was stored in the virtual file system, if it was. */
   path?: string
   size?: number
+  /** A recording's length in milliseconds, as the recorder measured it (a voice message). */
+  durationMs?: number
 }
 
 /** One turn of the chat transcript that a chat UI renders. */

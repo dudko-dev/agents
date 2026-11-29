@@ -7,9 +7,9 @@ import { SHARED_KEYS, onOtherTabChange, storageKey } from '../storage.ts'
 import { isFrozen } from './other-tabs.ts'
 
 /**
- * What a provider can be chosen for. `chat`, `image` and `search` are used now; each later phase
- * reads its own (`speech`, `transcription`, `embeddings`, `decision`), so a person can take images
- * from one provider, search with another and chat with a third.
+ * What a provider can be chosen for. `chat`, `image`, `search`, `transcription` and `speech` are
+ * used now; each later phase reads its own (`embeddings`, `decision`), so a person can take images
+ * from one provider, search with another, dictate to a third and chat with a fourth.
  */
 export const CAPABILITIES = [
   'chat',
@@ -30,6 +30,19 @@ export type Capability = (typeof CAPABILITIES)[number]
  */
 export const PICTURE_CHOICES = ['ask', 'generate', 'draw'] as const
 export type PictureChoice = (typeof PICTURE_CHOICES)[number]
+
+/**
+ * Who recognises dictation (Settings: Voice): `provider` - the person's connected provider that
+ * transcribes (`roles.transcription`, its key; the default); `browser` - the browser's own speech
+ * service (Chrome: Google's, Safari: Apple's), a third party the person did not connect: only when
+ * they choose it, and the setting says so.
+ */
+export const DICTATION_ENGINES = ['provider', 'browser'] as const
+export type DictationEngine = (typeof DICTATION_ENGINES)[number]
+
+/** Who reads answers aloud: `device` - the browser's own voices (the default); `provider` - its TTS. */
+export const READ_ALOUD_ENGINES = ['device', 'provider'] as const
+export type ReadAloudEngine = (typeof READ_ALOUD_ENGINES)[number]
 
 /** The version of the stored settings; `migrateSettings` brings any earlier one up to it. */
 export const SETTINGS_VERSION = 4
@@ -86,6 +99,25 @@ export interface AppSettings {
    * listing has it, else the app's pick (`models/search.ts`). Absent: the app's pick.
    */
   searchModel?: RoleModel
+  // Voice (Settings: Voice) - all added without a version: a record without them reads as below.
+  /** The composer's mic. On (it shows only with an engine: a provider that transcribes, or `browser`). */
+  dictation: boolean
+  /** Who recognises it (`DICTATION_ENGINES`); default `provider`. */
+  dictationEngine: DictationEngine
+  /** Voice messages: recorded, sent as audio, transcribed by `roles.transcription` before planning. */
+  voiceMessages: boolean
+  /** The person's speech-to-text model, `{ provider, id }` (as `searchModel`). */
+  transcriptionModel?: RoleModel
+  /** A Listen button on each answer. On. */
+  readAloud: boolean
+  /** Who reads (`READ_ALOUD_ENGINES`); default `device`. */
+  readAloudEngine: ReadAloudEngine
+  /** The person's text-to-speech model, `{ provider, id }`. */
+  speechModel?: RoleModel
+  /** The provider's voice (one of its `voices`; another is not used). */
+  speechVoice?: string
+  /** The device's voice (a `voiceURI`; one the browser no longer has is not used). */
+  deviceVoice?: string
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -97,6 +129,11 @@ export const DEFAULT_SETTINGS: AppSettings = {
   skillsOff: [],
   pictures: 'ask',
   webSearch: false,
+  dictation: true,
+  dictationEngine: 'provider',
+  voiceMessages: true,
+  readAloud: true,
+  readAloudEngine: 'device',
 }
 
 const KEY = storageKey(SHARED_KEYS.settings)
@@ -183,6 +220,12 @@ export const parseSettings = (raw: string | null): AppSettings => {
     if (isProviderId(storedRoles[capability])) roles[capability] = storedRoles[capability]
   const chatModel = parseRoleModel(value.chatModel)
   const searchModel = parseRoleModel(value.searchModel)
+  const transcriptionModel = parseRoleModel(value.transcriptionModel)
+  const speechModel = parseRoleModel(value.speechModel)
+  const shortText = (v: unknown): string | undefined =>
+    typeof v === 'string' && v.length > 0 && v.length <= 300 ? v : undefined
+  const speechVoice = shortText(value.speechVoice)
+  const deviceVoice = shortText(value.deviceVoice)
   // A record of choices (even an empty one) is the person's since version 4; none: the earlier ones.
   const storedRoles4 =
     value.roleModels && typeof value.roleModels === 'object' && !Array.isArray(value.roleModels)
@@ -214,6 +257,16 @@ export const parseSettings = (raw: string | null): AppSettings => {
     // On only when it was turned on: anything else (absent, a string) is off.
     webSearch: value.webSearch === true,
     ...(searchModel ? { searchModel } : {}),
+    // Off only when turned off; the browser's dictation or the provider's voice only when chosen.
+    dictation: value.dictation !== false,
+    dictationEngine: value.dictationEngine === 'browser' ? 'browser' : 'provider',
+    voiceMessages: value.voiceMessages !== false,
+    ...(transcriptionModel ? { transcriptionModel } : {}),
+    readAloud: value.readAloud !== false,
+    readAloudEngine: value.readAloudEngine === 'provider' ? 'provider' : 'device',
+    ...(speechModel ? { speechModel } : {}),
+    ...(speechVoice ? { speechVoice } : {}),
+    ...(deviceVoice ? { deviceVoice } : {}),
     skillsOff: Array.isArray(value.skillsOff)
       ? [...new Set(value.skillsOff.filter((n): n is string => typeof n === 'string'))].slice(
           0,

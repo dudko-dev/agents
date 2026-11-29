@@ -183,6 +183,49 @@ const cs: Catalog = {
     'Tento model není pro tento klíč dostupný ({status}): vyberte jiný model pro vyhledávání.',
   'search.disabled': 'Vyhledávání na webu je pro tento účet vypnuté; jeho správce ho může zapnout.',
   'search.action': 'Nastavení vyhledávání',
+  'voice.title': 'Hlas',
+  'voice.lead': 'Mluvte místo psaní a poslouchejte odpovědi.',
+  'voice.stt': 'Řeč na text',
+  'voice.sttNone': 'Žádný z vašich poskytovatelů zde nepřevádí řeč na text (Google a OpenAI ano).',
+  'voice.sttModel': 'Model řeči na text',
+  'voice.sttSends':
+    'Nahrávka jde do {provider} s vaším klíčem, jen když použijete mikrofon. V tomto zařízení se neuchová, pokud ji neodešlete jako hlasovou zprávu.',
+  'voice.sttCostOpenai':
+    'OpenAI účtuje za minutu zvuku: asi $0.003 (gpt-4o-mini-transcribe) až $0.006 (gpt-4o-transcribe, whisper-1).',
+  'voice.sttCostGoogle':
+    'Google účtuje zvuk jako vstupní tokeny modelu (asi 25 za sekundu); bezplatný klíč má denní limit.',
+  'voice.dictation': 'Diktování: mikrofon v poli zprávy',
+  'voice.engine': 'Rozpoznává',
+  'voice.engineProvider': '{provider}, s vaším klíčem',
+  'voice.engineBrowser': 'Vlastní řečová služba prohlížeče',
+  'voice.engineBrowserNote':
+    'Se službou prohlížeče jde váš hlas k jeho výrobci – Googlu v Chromu, Applu v Safari – ne k poskytovateli, kterého jste připojili.',
+  'voice.messages': 'Hlasové zprávy',
+  'voice.messagesNote':
+    '{provider} převede hlasovou zprávu na text dřív, než ji asistent přečte; nahrávka se uchová s vašimi soubory.',
+  'voice.readTitle': 'Předčítání',
+  'voice.read': 'Tlačítko Poslechnout u každé odpovědi',
+  'voice.readBy': 'Čte',
+  'voice.readDevice': 'Hlasy tohoto zařízení (zdarma)',
+  'voice.readDeviceNote':
+    'Většina hlasů prohlížeče je v tomto zařízení a funguje offline; online hlas (označený) posílá text výrobci prohlížeče.',
+  'voice.online': 'online',
+  'voice.readProvider': 'Hlas {provider}',
+  'voice.readSends':
+    'Text odpovědi jde do {provider} s vaším klíčem pokaždé, když stisknete Poslechnout.',
+  'voice.ttsModel': 'Model textu na řeč',
+  'voice.ttsCostOpenai':
+    'OpenAI účtuje přečtený text: asi $0.015 za minutu (gpt-4o-mini-tts), $15 za milion znaků (tts-1).',
+  'voice.ttsCostGoogle':
+    'Google účtuje řeč jako výstupní tokeny modelu; bezplatný klíč má denní limit.',
+  'voice.voice': 'Hlas',
+  'voice.voiceDefault': 'výchozí hlas prohlížeče',
+  'voice.noDeviceVoice':
+    'Tento prohlížeč nemá hlas pro tento jazyk: odpovědi se čtou výchozím hlasem.',
+  'voice.cannotRead':
+    'Tento prohlížeč neumí předčítat. Zvolte hlas poskytovatele nebo jiný prohlížeč.',
+  'voice.failed': 'Převod řeči na text nefungoval: {reason}',
+  'voice.readFailed': 'Předčítání nefungovalo: {reason}',
   'set.title': 'Nastavení',
   'set.back': 'Zpět do chatu',
   'set.closeConfirm': 'Zavřít bez uložení? To, co jste zadali do formuláře, se ztratí.',
@@ -582,6 +625,34 @@ const cs: Catalog = {
   'awr.htmlTaller': 'Zvětšit výšku náhledu',
   'awr.htmlShorter': 'Zmenšit výšku náhledu',
   'awr.usageMedia': 'Vytvořené obrázky: {count}',
+  'awr.dictate': 'Diktovat',
+  'awr.dictateTitle': 'Diktování: mluvte, pak slova před odesláním upravte',
+  'awr.stopDictation': 'Ukončit diktování',
+  'awr.listening': 'Poslouchám… dokončete dalším klepnutím na mikrofon',
+  'awr.transcribing': 'Přepisuji…',
+  'awr.micDenied':
+    'Mikrofon je pro tento web zablokovaný. Povolte ho v nastavení webu v prohlížeči (ikona vedle adresy) a zkuste to znovu.',
+  'awr.micMissing': 'V tomto zařízení nebyl nalezen žádný mikrofon.',
+  'awr.micBusy': 'Mikrofon používá jiná aplikace.',
+  'awr.micUnsupported': 'Tento prohlížeč nemůže na této stránce nahrávat zvuk.',
+  'awr.dictationFailed': 'Diktování nefungovalo.',
+  'awr.recordVoiceMessage': 'Nahrát hlasovou zprávu',
+  'awr.voiceMessage': 'Hlasová zpráva',
+  'awr.recording': 'Nahrávám {elapsed}',
+  'awr.recordingDone': 'Přiložit nahrávku',
+  'awr.recordingCancel': 'Zahodit nahrávku',
+  'awr.recordingLimit': 'Nahrávka dosáhla nejdelší délky a byla zastavena; je přiložená.',
+  'awr.audioAttachment': 'Hlasová zpráva {name}',
+  'awr.transcriptOf': 'Přepis {name}',
+  'awr.transcriptNote':
+    'Co zaznělo ve vaší nahrávce, jak to slyšel model řeči na text. Může obsahovat chyby.',
+  'awr.readAloud': 'Poslechnout',
+  'awr.readAloudPause': 'Pozastavit',
+  'awr.readAloudResume': 'Pokračovat',
+  'awr.readAloudStop': 'Přestat předčítat',
+  'awr.readAloudLoading': 'Připravuji zvuk…',
+  'awr.readAloudCode': 'Tady je blok kódu; nečte se.',
+  'awr.readAloudFailed': 'Nepodařilo se to přečíst nahlas.',
 }
 
 export default cs

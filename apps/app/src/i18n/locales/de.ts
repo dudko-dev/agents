@@ -185,6 +185,50 @@ const de: Catalog = {
   'search.disabled':
     'Die Websuche ist für dieses Konto abgeschaltet; sein Administrator kann sie einschalten.',
   'search.action': 'Einstellungen der Websuche',
+  'voice.title': 'Sprache',
+  'voice.lead': 'Sprechen statt tippen, und die Antworten anhören.',
+  'voice.stt': 'Sprache zu Text',
+  'voice.sttNone':
+    'Keiner Ihrer Anbieter macht hier aus Sprache Text (Google und OpenAI können es).',
+  'voice.sttModel': 'Sprache-zu-Text-Modell',
+  'voice.sttSends':
+    'Eine Aufnahme geht mit Ihrem Schlüssel an {provider}, nur wenn Sie das Mikrofon benutzen. Auf diesem Gerät bleibt sie nur, wenn Sie sie als Sprachnachricht senden.',
+  'voice.sttCostOpenai':
+    'OpenAI rechnet pro Minute Audio ab: etwa $0.003 (gpt-4o-mini-transcribe) bis $0.006 (gpt-4o-transcribe, whisper-1).',
+  'voice.sttCostGoogle':
+    'Google berechnet das Audio als Eingabe-Tokens des Modells (etwa 25 pro Sekunde); ein kostenloser Schlüssel hat ein Tageslimit.',
+  'voice.dictation': 'Diktat: das Mikrofon im Nachrichtenfeld',
+  'voice.engine': 'Erkannt von',
+  'voice.engineProvider': '{provider}, mit Ihrem Schlüssel',
+  'voice.engineBrowser': 'Der Sprachdienst des Browsers',
+  'voice.engineBrowserNote':
+    'Mit dem Dienst des Browsers geht Ihre Stimme an dessen Hersteller – Google in Chrome, Apple in Safari –, nicht an einen Anbieter, den Sie verbunden haben.',
+  'voice.messages': 'Sprachnachrichten',
+  'voice.messagesNote':
+    '{provider} macht aus einer Sprachnachricht Text, bevor der Assistent sie liest; die Aufnahme bleibt bei Ihren Dateien.',
+  'voice.readTitle': 'Vorlesen',
+  'voice.read': 'Eine Anhören-Taste an jeder Antwort',
+  'voice.readBy': 'Gelesen von',
+  'voice.readDevice': 'Die Stimmen dieses Geräts (kostenlos)',
+  'voice.readDeviceNote':
+    'Die meisten Stimmen des Browsers liegen auf diesem Gerät und funktionieren offline; eine Online-Stimme (markiert) schickt den Text an den Hersteller des Browsers.',
+  'voice.online': 'online',
+  'voice.readProvider': 'Eine Stimme von {provider}',
+  'voice.readSends':
+    'Der Text der Antwort geht mit Ihrem Schlüssel an {provider}, jedes Mal, wenn Sie Anhören drücken.',
+  'voice.ttsModel': 'Text-zu-Sprache-Modell',
+  'voice.ttsCostOpenai':
+    'OpenAI rechnet den gelesenen Text ab: etwa $0.015 pro Minute (gpt-4o-mini-tts), $15 pro Million Zeichen (tts-1).',
+  'voice.ttsCostGoogle':
+    'Google berechnet die Sprache als Ausgabe-Tokens des Modells; ein kostenloser Schlüssel hat ein Tageslimit.',
+  'voice.voice': 'Stimme',
+  'voice.voiceDefault': 'die Standardstimme des Browsers',
+  'voice.noDeviceVoice':
+    'Dieser Browser hat keine Stimme für diese Sprache: Antworten werden mit seiner Standardstimme gelesen.',
+  'voice.cannotRead':
+    'Dieser Browser kann nicht vorlesen. Wählen Sie die Stimme eines Anbieters oder einen anderen Browser.',
+  'voice.failed': 'Sprache zu Text hat nicht funktioniert: {reason}',
+  'voice.readFailed': 'Das Vorlesen hat nicht funktioniert: {reason}',
   'set.title': 'Einstellungen',
   'set.back': 'Zurück zum Chat',
   'set.closeConfirm': 'Ohne Speichern schließen? Ihre Eingaben im Formular gehen verloren.',
@@ -579,6 +623,35 @@ const de: Catalog = {
   'awr.htmlTaller': 'Vorschau höher machen',
   'awr.htmlShorter': 'Vorschau niedriger machen',
   'awr.usageMedia': 'Erstellte Bilder: {count}',
+  'awr.dictate': 'Diktieren',
+  'awr.dictateTitle': 'Diktat: sprechen, dann die Wörter vor dem Senden bearbeiten',
+  'awr.stopDictation': 'Diktat beenden',
+  'awr.listening': 'Hört zu … zum Beenden noch einmal aufs Mikrofon tippen',
+  'awr.transcribing': 'Wird transkribiert …',
+  'awr.micDenied':
+    'Das Mikrofon ist für diese Website blockiert. Erlauben Sie es in den Website-Einstellungen des Browsers (das Symbol neben der Adresse) und versuchen Sie es erneut.',
+  'awr.micMissing': 'Auf diesem Gerät wurde kein Mikrofon gefunden.',
+  'awr.micBusy': 'Das Mikrofon wird von einer anderen App verwendet.',
+  'awr.micUnsupported': 'Dieser Browser kann auf dieser Seite kein Audio aufnehmen.',
+  'awr.dictationFailed': 'Das Diktat hat nicht funktioniert.',
+  'awr.recordVoiceMessage': 'Sprachnachricht aufnehmen',
+  'awr.voiceMessage': 'Sprachnachricht',
+  'awr.recording': 'Aufnahme {elapsed}',
+  'awr.recordingDone': 'Aufnahme anhängen',
+  'awr.recordingCancel': 'Aufnahme verwerfen',
+  'awr.recordingLimit':
+    'Die Aufnahme hat ihre Höchstdauer erreicht und wurde beendet; sie ist angehängt.',
+  'awr.audioAttachment': 'Sprachnachricht {name}',
+  'awr.transcriptOf': 'Transkript von {name}',
+  'awr.transcriptNote':
+    'Was in Ihrer Aufnahme gesagt wurde, so wie das Sprache-zu-Text-Modell es gehört hat. Es kann sich verhört haben.',
+  'awr.readAloud': 'Anhören',
+  'awr.readAloudPause': 'Pause',
+  'awr.readAloudResume': 'Fortsetzen',
+  'awr.readAloudStop': 'Vorlesen beenden',
+  'awr.readAloudLoading': 'Audio wird vorbereitet …',
+  'awr.readAloudCode': 'Hier steht ein Codeblock; er wird nicht vorgelesen.',
+  'awr.readAloudFailed': 'Es konnte nicht vorgelesen werden.',
 }
 
 export default de

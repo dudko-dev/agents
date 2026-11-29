@@ -3,12 +3,37 @@ import type { IUsage, VirtualFileSystem } from '@dudko.dev/agent-web'
 import { useLabels, type AgentLabels, type AgentLabelsOverride } from '../labels.js'
 import type { AppView, ChatAttachment, ChatMessage, MediaView, WrittenFileView } from '../types.js'
 import { formatDuration, formatTokens } from './format.js'
-import { BookIcon, BrainIcon, FileIcon, GlobeIcon, SpinnerIcon } from './icons.js'
+import {
+  BookIcon,
+  BrainIcon,
+  FileIcon,
+  GlobeIcon,
+  PauseIcon,
+  PlayIcon,
+  SpeakerIcon,
+  SpinnerIcon,
+  StopIcon,
+  WaveIcon,
+} from './icons.js'
+import { useReadAloud, type UseReadAloudReturn } from '../hooks/use-read-aloud.js'
+import { speakableText, type SpeakText } from '../voice/speak.js'
+import { attachmentsText } from '../chat-history.js'
+import { formatClock } from '../composer.js'
 import { FileChips, type FileChipsProps } from './FileChips.js'
 import { ImageThumb, ImageViewerProvider, type RenderImageViewer } from './ImageViewer.js'
-import { GeneratedMedia, TranscriptBlock } from './Media.js'
+import { GeneratedMedia, TranscriptBlock, mediaFamilyOf, useFileUrl } from './Media.js'
 import { StepList, type RenderToolCall } from './StepList.js'
 import type { RenderSubagent } from './SubagentTree.js'
+
+/** Read the answers aloud: a Listen button on each finished answer (`<AgentChat readAloud>`). */
+export interface ReadAloudOptions {
+  /** The engine: `createBrowserSpeaker()` (the device's voices) or `createAudioSpeaker(...)`. Keep it stable. */
+  speak: SpeakText
+  /** The answers' language (BCP-47): the browser's voice is picked for it. */
+  lang?: string
+  /** What is read of an answer. Default: its Markdown as words (`speakableText`, code left out). */
+  textOf?: (message: ChatMessage) => string
+}
 
 export interface MessageListProps {
   messages: ChatMessage[]
@@ -75,6 +100,11 @@ export interface MessageListProps {
   renderMessage?: (message: ChatMessage, fallback: ReactNode) => ReactNode
   /** An attachment shown with a message (thumbnail / chip by default). */
   renderAttachment?: (attachment: ChatAttachment, message: ChatMessage) => ReactNode
+  /**
+   * A Listen button on each finished answer - one reading at a time, with Pause / Resume / Stop
+   * (default: none).
+   */
+  readAloud?: ReadAloudOptions
   /** Tool calls inside the activity. */
   renderToolCall?: RenderToolCall
   /**
@@ -107,9 +137,87 @@ export const usageLine = (usage: IUsage | undefined, durationMs?: number): strin
   return parts.join(' · ')
 }
 
-/** The built-in attachment: an image thumbnail (opens in the viewer) or a file chip. */
-export const AttachmentView = ({ attachment: a }: { attachment: ChatAttachment }) =>
-  a.dataUrl && a.mediaType.startsWith('image/') ? (
+/** A recorded length worth showing: a number of milliseconds, under a day. */
+const lengthOf = (ms: unknown): number | undefined =>
+  typeof ms === 'number' && Number.isFinite(ms) && ms >= 0 && ms < 86_400_000 ? ms : undefined
+
+/**
+ * Chrome's recordings (WebM from `MediaRecorder`) carry no duration: the native player shows
+ * 0:00 and cannot seek until the media was read to its end. Seeking far past the end makes the
+ * browser read it and set the duration; then it goes back to the start. Only for such a file.
+ */
+export const settleAudioDuration = (el: HTMLAudioElement): void => {
+  if (el.duration !== Infinity) return
+  const back = () => {
+    if (!Number.isFinite(el.duration)) return
+    el.removeEventListener('durationchange', back)
+    el.removeEventListener('timeupdate', back)
+    el.currentTime = 0
+  }
+  el.addEventListener('durationchange', back)
+  el.addEventListener('timeupdate', back)
+  el.currentTime = Number.MAX_SAFE_INTEGER
+}
+
+/**
+ * An attached audio file (a voice message) as a player, read from the workspace, with its length
+ * as the recorder measured it (`audioDuration`).
+ */
+const AttachedAudio = ({
+  attachment: a,
+  files,
+  labels,
+}: {
+  attachment: ChatAttachment
+  files?: VirtualFileSystem
+  labels?: AgentLabelsOverride
+}) => {
+  const L = useLabels(labels)
+  const type = a.mediaType.toLowerCase().split(';')[0].trim()
+  const url = useFileUrl(files, a.path ?? '', files && a.path ? type : undefined)
+  const length = lengthOf(a.durationMs)
+  const said = length !== undefined ? L.audioDuration(formatClock(length)) : undefined
+  return url ? (
+    <span className="awr-media awr-media--audio awr-msg__audio" title={a.path ?? a.name}>
+      <audio
+        className="awr-media__audio"
+        controls
+        preload="metadata"
+        src={url}
+        aria-label={said ? `${L.audioAttachment(a.name)} (${said})` : L.audioAttachment(a.name)}
+        onLoadedMetadata={(e) => settleAudioDuration(e.currentTarget)}
+      />
+      {said && (
+        <span className="awr-msg__audiolen" aria-hidden="true">
+          {said}
+        </span>
+      )}
+    </span>
+  ) : (
+    <span className="awr-chip awr-file" title={a.path ?? a.mediaType}>
+      <WaveIcon size={13} /> {a.name}
+      {said ? ` · ${said}` : ''}
+    </span>
+  )
+}
+
+/**
+ * The built-in attachment: an image thumbnail (opens in the viewer), an audio file as a player
+ * (with `files` and the file's workspace path: read into a `blob:` URL; else a chip with its
+ * length), or a file chip.
+ */
+export const AttachmentView = ({
+  attachment: a,
+  files,
+  labels,
+}: {
+  attachment: ChatAttachment
+  files?: VirtualFileSystem
+  labels?: AgentLabelsOverride
+}) =>
+  mediaFamilyOf(a.mediaType) === 'audio' ? (
+    <AttachedAudio attachment={a} files={files} labels={labels} />
+  ) : a.dataUrl && a.mediaType.startsWith('image/') ? (
     <ImageThumb
       src={a.dataUrl}
       name={a.path ?? a.name}
@@ -190,10 +298,12 @@ export const MessageList = ({
   showApps = true,
   imageViewer = true,
   renderImageViewer,
+  readAloud,
   labels,
   className,
 }: MessageListProps) => {
   const L = useLabels(labels)
+  const reader = useReadAloud(readAloud?.speak, readAloud?.lang)
   if (messages.length === 0) {
     return empty ? <div className="awr-messages__empty">{empty}</div> : null
   }
@@ -337,18 +447,39 @@ export const MessageList = ({
                   />
                 ) : null}
                 {m.attachments?.length ? (
-                  <div className="awr-msg__attachments" aria-label={L.attachments}>
+                  <div
+                    className="awr-msg__attachments"
+                    role="group"
+                    // A message of attachments only has no text: the group says what it is.
+                    aria-label={
+                      m.content.trim()
+                        ? L.attachments
+                        : attachmentsText(m.attachments, { voiceMessage: L.voiceMessage })
+                    }
+                  >
                     {m.attachments.map((a, i) => (
                       <span key={i} className="awr-msg__attachment">
                         {renderAttachment ? (
                           renderAttachment(a, m)
                         ) : (
-                          <AttachmentView attachment={a} />
+                          <AttachmentView attachment={a} files={files} labels={labels} />
                         )}
                       </span>
                     ))}
                   </div>
                 ) : null}
+                {readAloud && m.role === 'assistant' && m.content && !m.pending && !m.error && (
+                  <ReadAloudControl
+                    id={m.id}
+                    text={() =>
+                      readAloud.textOf
+                        ? readAloud.textOf(m)
+                        : speakableText(m.content, { code: L.readAloudCode })
+                    }
+                    reader={reader}
+                    labels={L}
+                  />
+                )}
                 {m.role === 'assistant' && usage && !m.pending && (
                   <div className="awr-msg__usage" title={L.usageTitle}>
                     {usage}
@@ -361,5 +492,75 @@ export const MessageList = ({
         })}
       </div>
     </ImageViewerProvider>
+  )
+}
+
+/** An answer's Listen button, and Pause / Resume / Stop while it is the one read. */
+const ReadAloudControl = ({
+  id,
+  text,
+  reader,
+  labels: L,
+}: {
+  id: string
+  /** Read at the click, not at every render. */
+  text: () => string
+  reader: UseReadAloudReturn
+  labels: AgentLabels
+}) => {
+  const mine = reader.current === id
+  const failed = reader.failed?.id === id ? reader.failed : undefined
+  return (
+    <div className="awr-readaloud" data-state={mine ? reader.state : 'idle'}>
+      {!mine ? (
+        <button
+          type="button"
+          className="awr-linkbtn awr-readaloud__btn"
+          onClick={() => reader.start(id, text())}
+          aria-label={L.readAloud}
+        >
+          <SpeakerIcon size={14} /> {L.readAloud}
+        </button>
+      ) : (
+        <>
+          {reader.state === 'loading' ? (
+            <span className="awr-readaloud__status" role="status">
+              <SpinnerIcon size={14} /> {L.readAloudLoading}
+            </span>
+          ) : reader.state === 'paused' ? (
+            <button
+              type="button"
+              className="awr-linkbtn awr-readaloud__btn"
+              onClick={reader.resume}
+              aria-label={L.readAloudResume}
+            >
+              <PlayIcon size={14} /> {L.readAloudResume}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="awr-linkbtn awr-readaloud__btn"
+              onClick={reader.pause}
+              aria-label={L.readAloudPause}
+            >
+              <PauseIcon size={14} /> {L.readAloudPause}
+            </button>
+          )}
+          <button
+            type="button"
+            className="awr-linkbtn awr-readaloud__btn"
+            onClick={reader.stop}
+            aria-label={L.readAloudStop}
+          >
+            <StopIcon size={14} /> {L.readAloudStop}
+          </button>
+        </>
+      )}
+      {failed && (
+        <span className="awr-readaloud__error" role="alert">
+          {failed.message ?? L.readAloudFailed}
+        </span>
+      )}
+    </div>
   )
 }

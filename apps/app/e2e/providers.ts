@@ -67,7 +67,48 @@ type Body = {
   systemInstruction?: { parts?: Part[] }
   contents?: { role: string; parts?: Part[] }[]
   tools?: { functionDeclarations?: { name: string }[]; google_search?: unknown }[]
+  generationConfig?: {
+    responseModalities?: string[]
+    speechConfig?: { voiceConfig?: { prebuiltVoiceConfig?: { voiceName?: string } } }
+  }
 }
+
+/** A call to a speech-to-text model: which, the audio's type and size, the key it carried. */
+export interface TranscriptionCall {
+  host: string
+  model: string
+  mimeType: string
+  bytes: number
+  key: string
+}
+
+/** A call to a text-to-speech model: which, what it was asked to say, the voice, the key. */
+export interface SpeechCall {
+  host: string
+  model: string
+  text: string
+  voice: string
+  key: string
+}
+
+/** A short WAV of silence (0.2 s, 24 kHz): what a speech model answers here - it plays and ends. */
+export const SILENT_WAV = (() => {
+  const samples = 4800
+  const buf = Buffer.alloc(44 + samples * 2)
+  buf.write('RIFF', 0)
+  buf.writeUInt32LE(36 + samples * 2, 4)
+  buf.write('WAVEfmt ', 8)
+  buf.writeUInt32LE(16, 16)
+  buf.writeUInt16LE(1, 20)
+  buf.writeUInt16LE(1, 22)
+  buf.writeUInt32LE(24000, 24)
+  buf.writeUInt32LE(48000, 28)
+  buf.writeUInt16LE(2, 32)
+  buf.writeUInt16LE(16, 34)
+  buf.write('data', 36)
+  buf.writeUInt32LE(samples * 2, 40)
+  return buf
+})()
 
 const stageOf = (system: string): GeminiCall['stage'] =>
   system.includes('REPLANNER')
@@ -98,9 +139,13 @@ export const mockGemini = async (
     listStatus?: number
     /** The listing as it is from the Nth request on (a re-check sees a changed list). */
     models?: (request: number) => unknown
+    /** What the speech-to-text model (`POST /v1beta/interactions`) heard - or its error status. */
+    transcribe?: (call: TranscriptionCall) => string | { status: number }
   } = {},
 ) => {
   const calls: GeminiCall[] = []
+  const transcriptions: TranscriptionCall[] = []
+  const speeches: SpeechCall[] = []
   const listing: { requests: number; keys: string[] } = { requests: 0, keys: [] }
   /** Every request but a preflight, as text (URL, headers, body). */
   const raw: string[] = []
@@ -133,7 +178,77 @@ export const mockGemini = async (
         json(options.models?.(listing.requests) ?? fixture('google-models.json')),
       )
     }
+    if (req.method() === 'POST' && url.pathname === '/v1beta/interactions') {
+      // The transcription model (gemini-3.5-transcribe): audio in, the text out.
+      const sent = (req.postDataJSON() ?? {}) as {
+        model?: string
+        input?: { type?: string; data?: string; mime_type?: string }[]
+      }
+      const audio = sent.input?.find((i) => i.type === 'audio')
+      const call: TranscriptionCall = {
+        host: url.host,
+        model: sent.model ?? '',
+        mimeType: audio?.mime_type ?? '',
+        bytes: Buffer.from(audio?.data ?? '', 'base64').length,
+        key: req.headers()['x-goog-api-key'] ?? '',
+      }
+      transcriptions.push(call)
+      const heard = options.transcribe?.(call) ?? '(heard)'
+      if (typeof heard !== 'string')
+        return route.fulfill(
+          json(
+            { error: { code: heard.status, message: 'Internal error', status: 'INTERNAL' } },
+            heard.status,
+          ),
+        )
+      return route.fulfill(
+        json({
+          id: 'v1_test',
+          status: 'completed',
+          object: 'interaction',
+          model: call.model,
+          steps: [
+            {
+              type: 'model_output',
+              content: [{ type: 'text', text: heard }],
+            },
+          ],
+          usage: { total_input_tokens: 40, total_output_tokens: 8, total_tokens: 48 },
+        }),
+      )
+    }
     const body = (req.postDataJSON() ?? {}) as Body
+    if (body.generationConfig?.responseModalities?.includes('AUDIO')) {
+      // A speech model (Gemini TTS): the text in, a WAV out.
+      speeches.push({
+        host: url.host,
+        model: /\/models\/([^:/?]+)/.exec(req.url())?.[1] ?? '',
+        text: (body.contents ?? [])
+          .flatMap((c) => c.parts ?? [])
+          .map((p) => p.text ?? '')
+          .join(''),
+        voice:
+          body.generationConfig.speechConfig?.voiceConfig?.prebuiltVoiceConfig?.voiceName ?? '',
+        key: req.headers()['x-goog-api-key'] ?? '',
+      })
+      return route.fulfill(
+        json({
+          candidates: [
+            {
+              content: {
+                role: 'model',
+                parts: [
+                  { inlineData: { mimeType: 'audio/wav', data: SILENT_WAV.toString('base64') } },
+                ],
+              },
+              finishReason: 'STOP',
+              index: 0,
+            },
+          ],
+          usageMetadata: { promptTokenCount: 3, candidatesTokenCount: 19, totalTokenCount: 22 },
+        }),
+      )
+    }
     const system = (body.systemInstruction?.parts ?? []).map((p) => p.text ?? '').join('\n')
     const parts = (body.contents ?? []).flatMap((c) =>
       (c.parts ?? []).map((p) => ({ role: c.role, ...p })),
@@ -238,7 +353,64 @@ export const mockGemini = async (
         if (!reply.waitFor) throw err
       })
   })
-  return { calls, listing, raw }
+  return { calls, listing, raw, transcriptions, speeches }
+}
+
+/**
+ * OpenAI's audio API (`POST /v1/audio/transcriptions` - a multipart upload - and
+ * `/v1/audio/speech`), scripted. Register it AFTER `mockChatApi` for the same host: Playwright
+ * tries the last route first, and this one passes every other path on.
+ */
+export const mockOpenAIAudio = async (
+  page: Page,
+  transcribe: (call: TranscriptionCall) => string = () => '(heard)',
+) => {
+  const transcriptions: TranscriptionCall[] = []
+  const speeches: SpeechCall[] = []
+  const raw: string[] = []
+  await page.route('https://api.openai.com/v1/audio/**', async (route: Route) => {
+    const req = route.request()
+    const url = new URL(req.url())
+    if (req.method() === 'OPTIONS')
+      return route.fulfill({
+        status: 204,
+        headers: { ...CORS, 'access-control-allow-headers': '*' },
+      })
+    raw.push(rawOf(req))
+    const key = (req.headers().authorization ?? '').replace(/^Bearer /, '')
+    if (url.pathname === '/v1/audio/transcriptions') {
+      const body = req.postDataBuffer() ?? Buffer.alloc(0)
+      const text = body.toString('latin1')
+      const call: TranscriptionCall = {
+        host: url.host,
+        model: /name="model"\r\n\r\n([^\r]+)/.exec(text)?.[1] ?? '',
+        mimeType: /name="file"[^\r]*\r\nContent-Type: ([^\r]+)/i.exec(text)?.[1] ?? '',
+        bytes: body.length,
+        key,
+      }
+      transcriptions.push(call)
+      return route.fulfill(
+        json({ text: transcribe(call), usage: { type: 'duration', seconds: 2 } }),
+      )
+    }
+    if (url.pathname === '/v1/audio/speech') {
+      const body = (req.postDataJSON() ?? {}) as { model?: string; input?: string; voice?: string }
+      speeches.push({
+        host: url.host,
+        model: body.model ?? '',
+        text: body.input ?? '',
+        voice: body.voice ?? '',
+        key,
+      })
+      return route.fulfill({
+        status: 200,
+        headers: { 'content-type': 'audio/wav', ...CORS },
+        body: SILENT_WAV,
+      })
+    }
+    return route.fulfill(json({ error: { message: 'not scripted' } }, 404))
+  })
+  return { transcriptions, speeches, raw }
 }
 
 /** A request as text: its method and URL, every header, the body. */
