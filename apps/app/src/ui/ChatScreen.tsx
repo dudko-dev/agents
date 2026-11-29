@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type {
   ComposerModelOption,
   SubagentNode,
@@ -23,13 +23,14 @@ import { memoryProblem } from './settings/memory-text.ts'
 import { HeldAttachments, createAttachConverter, keepSentAttachments } from '../files/attach.ts'
 import { fileProblemMessage } from '../files/errors.ts'
 import { FILE_LIMITS } from '../files/limits.ts'
+import { ScanReadings } from '../files/scan-reading.ts'
 import type { Workspace, WriteFailure } from '../files/workspace.ts'
 import { useI18n } from '../i18n/react.tsx'
 import type { HelperProfile } from '../agent/helpers.ts'
 import { TIERS, type Tier } from '../models/families.ts'
 import { QUICK, menuRows, parseQuickId, quickModelId } from '../models/quick.ts'
 import type { ProviderListing, RolePicks } from '../models/rank.ts'
-import { providersOf, type RoleModel } from '../models/roles.ts'
+import { providersOf, runFacts, type RoleModel } from '../models/roles.ts'
 import { eligibleModels } from '../models/tiers.ts'
 import type { UnavailableModel } from '../agent/use-unavailable.ts'
 import type { SearchFailure } from '../agent/search.ts'
@@ -229,6 +230,31 @@ const WriteProblem = ({ files }: { files: Workspace }) => {
       <span>{t(said.key, said.params)}</span>
       <button type="button" className="btn btn--small" onClick={() => setFailure(undefined)}>
         {t('awr.dismiss')}
+      </button>
+    </p>
+  )
+}
+
+/**
+ * A scan being read into the composer: "Reading the scan scan.pdf: page 3 of 20", and Stop - the
+ * pages read so far go with the message, the note says which did not (`files/attach.ts`).
+ */
+const ScanReadingLine = ({ readings }: { readings: ScanReadings }) => {
+  const { t } = useI18n()
+  const state = useSyncExternalStore(readings.subscribe, readings.snapshot)
+  if (!state) return null
+  return (
+    <p className="notice notice--bar" role="status" data-testid="scan-reading">
+      <InfoIcon />
+      <span>
+        {t('pdf.scanReading', {
+          name: state.name,
+          page: Math.min(state.done + 1, state.total),
+          total: state.total,
+        })}
+      </span>
+      <button type="button" className="btn btn--small" onClick={() => readings.stop()}>
+        {t('pdf.scanStop')}
       </button>
     </p>
   )
@@ -468,15 +494,27 @@ export const ChatScreen = ({
   // The composer writes a message's attachments through this view: placed beside a file of the
   // same name, never over it (`Workspace.forComposer`).
   const composerFiles = useMemo(() => files.forComposer(), [files])
+  // A scan's pages go as pictures only to a chat model that reads them - asked at each file,
+  // from the roles the agent runs on now (`runFacts`: the AND of the three; unknown = it tries,
+  // as the composer does for a picture). Read in a worker of their own, said above the composer
+  // with Stop (`ScanReadingLine`); a reading left going when the chat goes away is stopped.
+  const visionRef = useRef<boolean | undefined>(undefined)
+  visionRef.current = picks ? runFacts(picks).images : undefined
+  const [readings] = useState(() => new ScanReadings())
+  useEffect(() => () => readings.stopAll(), [readings])
   const convertFile = useMemo(
     () =>
       createAttachConverter({
         held,
         t,
+        readings,
+        readsImages: () => visionRef.current !== false,
         pdfWorker: () =>
           new Worker(new URL('../tools/docs/pdf.worker.ts', import.meta.url), { type: 'module' }),
+        scanWorker: () =>
+          new Worker(new URL('../tools/docs/scan.worker.ts', import.meta.url), { type: 'module' }),
       }),
-    [held, t],
+    [held, t, readings],
   )
   // The model chip's menu: Auto, Auto across providers (with several providers), then each
   // provider's models under its name (the chat provider's first), then "All models…".
@@ -643,7 +681,12 @@ export const ChatScreen = ({
         showAgents: false,
       }}
       slots={{
-        footerStart: <WriteProblem files={files} />,
+        footerStart: (
+          <>
+            <ScanReadingLine readings={readings} />
+            <WriteProblem files={files} />
+          </>
+        ),
         headerEnd: (
           <>
             <InstallButton install={install} />

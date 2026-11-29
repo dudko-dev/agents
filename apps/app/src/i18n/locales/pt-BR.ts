@@ -129,8 +129,16 @@ const ptBR: Catalog = {
   'files.zipTooLarge':
     'Os arquivos têm mais de {mb} MB no total: é demais para um único arquivo compactado neste navegador. Baixe-os um por um.',
   'files.zipFailed': 'Não foi possível criar o arquivo compactado.',
-  'pdf.scanned':
-    'Este PDF é uma digitalização: contém imagens de páginas sem texto, então não há nada para ler. O reconhecimento de texto não está disponível aqui.',
+  'pdf.scanSeen': 'Digitalização · páginas que o assistente vê: {shown} de {total}',
+  'pdf.scanNoImages':
+    'Digitalização · este modelo de chat não lê imagens, então o assistente não a vê',
+  'pdf.mixedSeen': 'Páginas digitalizadas que o assistente vê como imagens: {shown} de {pages}',
+  'pdf.mixedNoImages': 'Páginas digitalizadas que este modelo de chat não consegue ler: {pages}',
+  'pdf.scanReading': 'Lendo a digitalização {name}: página {page} de {total}',
+  'pdf.scanStop': 'Parar',
+  'pdf.scanUnreadable':
+    'Este PDF é uma digitalização, e nenhuma de suas páginas pôde ser lida como imagem.',
+  'pdf.scanStopped': 'Parado: nada de {name} foi anexado.',
   'pdf.failed':
     'Não foi possível ler este PDF. Ele pode estar danificado, protegido por senha ou ser grande demais.',
   'att.noImages':
@@ -375,6 +383,8 @@ const ptBR: Catalog = {
   'ks.title': 'Busca nos seus arquivos e conversas',
   'ks.lead':
     'O assistente consegue encontrar coisas nos arquivos de texto do seu espaço de trabalho (notas, Markdown, CSV, JSON, HTML), no texto dos PDFs anexados e nas suas conversas anteriores, sem que você diga onde estão. O índice em que ele busca fica só neste dispositivo e não custa nada: para o modelo que responde vai só o que a busca encontra, como o resto da conversa. Arquivos com mais de {max} MB ficam de fora.',
+  'ks.scans':
+    'Um PDF digitalizado não tem texto, então não está nesta busca: o assistente lê as páginas como imagens no chat em que você o anexou.',
   'ks.on': 'Buscar nos meus arquivos e conversas',
   'ks.off':
     'Desligado: o assistente não pode buscar nos seus arquivos e conversas, e o índice é apagado deste dispositivo. Ligue para criá-lo de novo.',

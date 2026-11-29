@@ -1,8 +1,17 @@
 import type { Translate } from '../i18n/format.ts'
 import type { JobWorkerLike } from '../tools/docs/job.ts'
-import { convertPdf, isScanned, pdfAttachment } from '../tools/docs/pdf.ts'
+import { convertPdf, pdfAttachment } from '../tools/docs/pdf.ts'
+import {
+  pageImageName,
+  readScanPages,
+  scanNoImagesNote,
+  scanNote,
+  scanPlan,
+} from '../tools/docs/scan.ts'
 import { FILE_LIMITS } from './limits.ts'
 import { safeFileName } from './names.ts'
+import type { ScanPage } from '../tools/docs/protocol.ts'
+import type { ScanReadings } from './scan-reading.ts'
 import type { Workspace } from './workspace.ts'
 
 /** A sentence for the person, already in the UI language (the composer shows it by the file's name). */
@@ -58,14 +67,29 @@ export class HeldAttachments {
   }
 }
 
+/** What the composer attaches for a file (the React package's `ConvertedFile`). */
+export interface AttachedFile {
+  text: string
+  name: string
+  /** The attachment's note, for the person (absent: the composer's "converted from …"). */
+  note?: string
+  /** The pages of a scan as pictures (the composer attaches them as images). */
+  images?: { name: string; blob: Blob }[]
+}
+
 /**
  * What the chat's composer does with a file the model does not get as it is (its `convertFile`):
  *
  * - **a PDF** (every one: the composer is set to convert always) is converted to Markdown in a
  *   Web Worker, and the Markdown is the message's attachment - so the model reads text, whatever
  *   it is, and pays for text. Nothing is written yet: the original (and a long document's whole
- *   text) is `held` until the message is SENT (`keepSentAttachments`). A scanned PDF has no
- *   text: said in words (there is no OCR here), and nothing is attached;
+ *   text) is `held` until the message is SENT (`keepSentAttachments`).
+ * - **a scanned PDF** (no text: there is no OCR here), or the scanned pages of one: when the chat
+ *   model reads pictures (`readsImages`), its pages - the first `SCAN_LIMITS.pages` - are read as
+ *   pictures in a worker of their own (`tools/docs/scan.ts`) and go with a note that says which
+ *   pages they are (and which did not go); the attachment's note tells the person how many pages
+ *   the assistant sees. When it does not, no worker starts: the note says so, to the model and
+ *   to the person. A long reading is said above the composer with Stop (`readings`).
  * - **an image, or another file, the chat model cannot read** (the composer calls this for them
  *   only then): said in words, instead of the run failing at the provider.
  */
@@ -73,35 +97,113 @@ export const createAttachConverter =
   (deps: {
     held: HeldAttachments
     pdfWorker: () => JobWorkerLike
+    /** The worker that reads a scan's pages as pictures. */
+    scanWorker: () => JobWorkerLike
+    /** Whether the chat model reads pictures NOW (asked at each file: the model can change). */
+    readsImages: () => boolean
+    /** The reading in progress, for the line above the composer and its Stop. */
+    readings?: ScanReadings
     t: Translate
     /** The largest original kept in the workspace (default: its cap, `FILE_LIMITS.maxFileBytes`). */
     keepUpTo?: number
   }) =>
-  async (file: File): Promise<{ text: string; name: string }> => {
+  async (file: File): Promise<AttachedFile> => {
     const { t } = deps
     if (!isPdf(file))
       throw new AttachError(t(file.type.startsWith('image/') ? 'att.noImages' : 'att.noFiles'))
     const name = safeFileName(file.name, 'document.pdf')
+    const stem = name.replace(/\.pdf$/i, '') || 'document'
     const bytes = new Uint8Array(await file.arrayBuffer())
-    // The original, kept for the send (the conversion takes the buffer: a copy) - unless the
+    // The original, kept for the send (each worker takes its own copy of the buffer) - unless the
     // workspace could not keep it: then it is not held at all, and only its text goes and stays.
     const keeps = bytes.length <= (deps.keepUpTo ?? FILE_LIMITS.maxFileBytes)
-    const original = keeps ? bytes.slice() : undefined
     let result
     try {
-      result = await convertPdf(deps.pdfWorker, bytes)
+      result = await convertPdf(deps.pdfWorker, bytes.slice())
     } catch {
       // Damaged, protected with a password, or too large to finish in time: one sentence.
       throw new AttachError(t('pdf.failed'))
     }
-    if (isScanned(result)) throw new AttachError(t('pdf.scanned'))
-    const attachment = pdfAttachment(result, name)
-    deps.held.hold({
-      text: attachment.text,
-      pdf: { path: `/attachments/${name}`, ...(original ? { bytes: original } : {}) },
-      ...(attachment.full ? { full: attachment.full } : {}),
-    })
-    return { text: attachment.text, name: attachment.name }
+    const hold = (text: string, full?: { path: string; text: string }) =>
+      deps.held.hold({
+        text,
+        pdf: { path: `/attachments/${name}`, ...(keeps ? { bytes } : {}) },
+        ...(full ? { full } : {}),
+      })
+    const plan = scanPlan(result)
+    if (plan.kind === 'none') {
+      const attachment = pdfAttachment(result, name)
+      hold(attachment.text, attachment.full)
+      return { text: attachment.text, name: attachment.name }
+    }
+    const scannedCount = plan.pages.length + plan.unsent.length
+    // A text PDF with scanned pages: its text, whatever comes of the pictures.
+    const textPart = plan.kind === 'mixed' ? pdfAttachment(result, name) : undefined
+    const textName = textPart?.name ?? `${stem}.scan.md`
+    // The gate: a model that reads no pictures gets none - no worker is started, and both the
+    // model and the person are told.
+    if (!deps.readsImages()) {
+      const note = scanNoImagesNote(name, plan)
+      const text = textPart ? `${note}\n\n${textPart.text}` : note
+      hold(text, textPart?.full)
+      return {
+        text,
+        name: textName,
+        note: textPart ? t('pdf.mixedNoImages', { pages: scannedCount }) : t('pdf.scanNoImages'),
+      }
+    }
+    const reading = deps.readings?.start(name, plan.pages.length)
+    const { pages, end } = await readScanPages(
+      deps.scanWorker,
+      { bytes: bytes.slice(), pages: plan.pages },
+      {
+        ...(reading ? { signal: reading.signal } : {}),
+        onPage: (_, done) => reading?.step(done),
+      },
+    ).finally(() => reading?.end())
+    const sent = pages.filter((p) => p.ok)
+    // In a text PDF, a page the parser listed that draws no picture is not a scanned page (a page
+    // of little text): it is left out of the count and the note. In a scan it is a page unread.
+    const notScanned = (p: ScanPage) => textPart !== undefined && !p.ok && p.reason === 'no-picture'
+    const read = pages.filter((p) => !notScanned(p))
+    const planned = textPart
+      ? {
+          ...plan,
+          pages: plan.pages.filter((n) => !pages.some((p) => p.page === n && notScanned(p))),
+        }
+      : plan
+    const outcome = {
+      sent: sent.map((p) => p.page),
+      unread: read.filter((p) => !p.ok).map((p) => p.page),
+      notReached: plan.pages.filter((p) => !pages.some((r) => r.page === p)),
+      stopped: end === 'stopped',
+    }
+    const scannedSeen = planned.pages.length + planned.unsent.length
+    if (textPart && scannedSeen === 0) {
+      // Nothing of it was a picture after all: the text PDF as it is.
+      hold(textPart.text, textPart.full)
+      return { text: textPart.text, name: textPart.name }
+    }
+    if (sent.length === 0 && !textPart)
+      throw new AttachError(
+        outcome.stopped ? t('pdf.scanStopped', { name }) : t('pdf.scanUnreadable'),
+      )
+    const note = scanNote(name, planned, outcome, stem)
+    const text = textPart ? `${note}\n\n${textPart.text}` : note
+    hold(text, textPart?.full)
+    return {
+      text,
+      name: textName,
+      note: textPart
+        ? t('pdf.mixedSeen', { shown: sent.length, pages: scannedSeen })
+        : t('pdf.scanSeen', { shown: sent.length, total: plan.pageCount }),
+      images: sent.map((p) => ({
+        name: pageImageName(stem, p.page),
+        blob: new Blob([(p as { bytes: Uint8Array<ArrayBuffer> }).bytes], {
+          type: (p as { mediaType: string }).mediaType,
+        }),
+      })),
+    }
   }
 
 /**

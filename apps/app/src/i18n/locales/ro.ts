@@ -129,8 +129,15 @@ const ro: Catalog = {
   'files.zipTooLarge':
     'Fișierele au împreună peste {mb} MB: prea mult pentru o singură arhivă în acest browser. Descarcă-le pe rând.',
   'files.zipFailed': 'Arhiva nu a putut fi creată.',
-  'pdf.scanned':
-    'Acest PDF este o scanare: conține imagini ale paginilor, fără text, deci nu este nimic de citit. Recunoașterea textului nu este disponibilă aici.',
+  'pdf.scanSeen': 'Scanare · pagini pe care asistentul le vede: {shown} din {total}',
+  'pdf.scanNoImages': 'Scanare · acest model de chat nu citește imagini, deci asistentul nu o vede',
+  'pdf.mixedSeen': 'Pagini scanate pe care asistentul le vede ca imagini: {shown} din {pages}',
+  'pdf.mixedNoImages': 'Pagini scanate pe care acest model de chat nu le poate citi: {pages}',
+  'pdf.scanReading': 'Se citește scanarea {name}: pagina {page} din {total}',
+  'pdf.scanStop': 'Oprește',
+  'pdf.scanUnreadable':
+    'Acest PDF este o scanare și niciuna dintre paginile sale nu a putut fi citită ca imagine.',
+  'pdf.scanStopped': 'Oprit: nimic din {name} nu a fost atașat.',
   'pdf.failed':
     'Acest PDF nu a putut fi citit. Poate fi deteriorat, protejat cu parolă sau prea mare.',
   'att.noImages':
@@ -374,6 +381,8 @@ const ro: Catalog = {
   'ks.title': 'Căutare în fișierele și conversațiile tale',
   'ks.lead':
     'Asistentul poate găsi lucruri în fișierele text din spațiul tău de lucru (notițe, Markdown, CSV, JSON, HTML), în textul PDF-urilor atașate și în conversațiile tale anterioare, fără să-i spui unde sunt. Indexul în care caută stă doar pe acest dispozitiv și nu costă nimic: la modelul care răspunde ajunge doar ce găsește căutarea, ca restul conversației. Fișierele de peste {max} MB sunt lăsate deoparte.',
+  'ks.scans':
+    'Un PDF scanat nu are text, deci nu este în această căutare: asistentul îi citește paginile ca imagini în chatul în care l-ați atașat.',
   'ks.on': 'Caută în fișierele și conversațiile mele',
   'ks.off':
     'Dezactivat: asistentul nu poate căuta în fișierele și conversațiile tale, iar indexul este șters de pe acest dispozitiv. Activează-l ca să fie construit din nou.',

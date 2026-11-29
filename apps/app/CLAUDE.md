@@ -236,7 +236,8 @@ its own.
   original - and a long document's whole text - when the message is SENT: the composer's own
   save of the attachment under `/attachments/` is the signal, through `Workspace.onWritten`. A
   PDF removed from the composer, or left in a draft, leaves nothing on the device; an image or
-  file the chat model cannot read is refused in words), `zip` (a ZIP writer of our own: CRC-32,
+  file the chat model cannot read is refused in words; a scanned PDF: "Scanned PDFs" below),
+  `scan-reading` (`ScanReadings`: the reading in progress for `ChatScreen`'s line and its Stop), `zip` (a ZIP writer of our own: CRC-32,
   deflate by the browser's `CompressionStream` or stored, UTF-8 names; `zipEntryName` refuses
   `..`, absolute paths, backslashes, a name twice; caps in `ZIP_LIMITS`) and `export`
   (`zipWorkspace`: "Download all (.zip)" - refused before a byte is read when the files are
@@ -760,6 +761,36 @@ pnpm nx typecheck app && pnpm nx format:check app
   What no test here sees: iOS (Safari's `MediaRecorder` gives `audio/mp4` - `audioTypeOf` names
   it, both providers took such a file -, the permission prompt of an installed copy, the
   speech voices of iOS). A change there is checked on a device.
+- **Scanned PDFs: their pages as pictures** (there is no OCR). `tools/docs/scan.ts` (pure:
+  `SCAN_LIMITS` - 20 pages a PDF, the composer's own `maxImages`, ~30k input tokens; a page at
+  1568 px / 1.15 MP, the composer's picture bounds, so it sends the page as made; a page's picture
+  decoded only up to 40 MP; 800 KB a page, one retry at a lower quality; 30 s a page -, `scanPlan`
+  (a scan: every page; a text PDF that is not `TextBased`: the parser's `pagesNeedingOcr`; the
+  first 20, the rest `unsent`), `fitSize`, `pagePicture` (the LARGEST picture the page draws - a
+  scanner writes one a page; no vectors), `scanNote` / `scanNoImagesNote` (the model's note:
+  which pages are which pictures, which did not go and why, and to tell the person),
+  `readScanPages` (the worker job: page by page, `onPage`, a signal and a per-page timeout that
+  keep the pages done, every answer checked against the pages asked, the worker terminated in
+  every case)), `scan.page.ts` (`scanPage`: `@dudko.dev/pdf-to-md-core/images`' `extractImages`
+  for ONE page - the converter already in the app, licensed and bundled as before; no new
+  dependency: pdf.js would be ~1 MB more for a renderer a scan does not need, since a scan's page
+  IS its picture - then an encoder), `scan.worker.ts` (same-origin module worker,
+  `createImageBitmap` + `OffscreenCanvas` → JPEG, one page's pixels at a time; it shares the PDF
+  worker's WebAssembly file; lazy like it, `LAZY_WORKER_ENTRY`). `files/attach.ts` decides: the
+  GATE `readsImages` (`ChatScreen`: `runFacts(picks).images !== false`, read at each file - unknown
+  tries, as the composer does for a picture) - false: no worker, the note to the model
+  (`name.scan.md`) and `pdf.scanNoImages` on the chip; true: the pages as `ConvertedFile.images`
+  (the React package attaches them as pictures of "+": its bounds, downscale, `/attachments/` on
+  send) with the note and `pdf.scanSeen` ("Scan · pages the assistant sees: 3 of 20"). Stop
+  (`ScanReadingLine`, `pdf.scanReading` / `pdf.scanStop`): the pages read so far go; none -
+  `pdf.scanStopped`. A text PDF with scanned pages: its text with the note in front, those pages
+  as pictures (`pdf.mixedSeen` / `pdf.mixedNoImages`; a listed page that draws no picture is not
+  counted - the parser lists thin text pages too). No page readable: `pdf.scanUnreadable`. The
+  index leaves `name.scan.md` out beside `name.pdf` (`knowledge/sources.ts`); `ks.scans` and
+  `search_files`' description say a scan is not searched. The chip's note wraps (`app.css`).
+  Guards: `tests/scan.test.ts` (each with a mutation check), `e2e/scan.spec.ts` (a page of text
+  drawn on a canvas made into a PDF; the request's pictures and their size, the 20-page cap, a
+  DeepSeek model that reads none - no scan worker, the note; `SCAN_RENDERS=<dir>` writes renders).
 - A new tool that takes a path from the model: `workspacePath` (and `outputPath` for what it
   writes) from `src/files/names.ts`, never the string as given.
 - The site serves `/app/assets/*` immutable and `/app/sw.js` + the manifest `no-cache`

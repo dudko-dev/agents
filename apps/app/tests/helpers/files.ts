@@ -109,3 +109,111 @@ export const inlineWorker = <Q, R>(
     } as unknown as JobWorkerLike
   }
 }
+
+/** A page of `makeScanPdf`: a gray picture drawn over the whole page, or text, or nothing. */
+export type ScanPdfPage =
+  | { picture: { width: number; height: number; gray?: (x: number, y: number) => number } }
+  | { text: string[] }
+  | { blank: true }
+
+/**
+ * A small real PDF whose pages are PICTURES (what a scanner writes): each `picture` page draws one
+ * 8-bit gray image (Flate) over the whole page - by default dark bars like lines of text on white;
+ * a `text` page is real text (Helvetica); a `blank` page draws nothing. Made with code: no fixture.
+ */
+export const makeScanPdf = (pages: ScanPdfPage[]): Uint8Array => {
+  const objects: Buffer[] = []
+  const kids = pages.map((_, i) => `${4 + i * 3} 0 R`).join(' ')
+  objects[1] = Buffer.from('<< /Type /Catalog /Pages 2 0 R >>')
+  objects[2] = Buffer.from(`<< /Type /Pages /Kids [${kids}] /Count ${pages.length} >>`)
+  objects[3] = Buffer.from(
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+  )
+  const textLike = (x: number, y: number) =>
+    y % 28 < 12 && y > 40 && x > 30 && (x >> 3) % 5 !== 0 ? 30 : 255
+  pages.forEach((p, i) => {
+    const page = 4 + i * 3
+    let content = ''
+    let resources = '<< /Font << /F1 3 0 R >> >>'
+    if ('picture' in p) {
+      const { width, height } = p.picture
+      const gray = p.picture.gray ?? textLike
+      const raw = Buffer.alloc(width * height)
+      for (let y = 0; y < height; y++)
+        for (let x = 0; x < width; x++) raw[y * width + x] = gray(x, y)
+      const data = deflateSync(raw)
+      objects[page + 2] = Buffer.concat([
+        Buffer.from(
+          `<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode /Length ${data.length} >>\nstream\n`,
+        ),
+        data,
+        Buffer.from('\nendstream'),
+      ])
+      content = 'q 612 0 0 792 0 0 cm /Im0 Do Q'
+      resources = `<< /XObject << /Im0 ${page + 2} 0 R >> >>`
+    } else {
+      if ('text' in p)
+        content = `BT /F1 12 Tf 72 720 Td ${p.text.map((l) => `(${l}) Tj 0 -18 Td`).join(' ')} ET`
+      objects[page + 2] = Buffer.from('<< /Length 0 >>\nstream\n\nendstream')
+    }
+    objects[page] = Buffer.from(
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources ${resources} /Contents ${page + 1} 0 R >>`,
+    )
+    objects[page + 1] = Buffer.from(
+      `<< /Length ${content.length} >>\nstream\n${content}\nendstream`,
+    )
+  })
+  const parts: Buffer[] = [Buffer.from('%PDF-1.4\n')]
+  let length = parts[0].length
+  const offsets: number[] = []
+  for (let n = 1; n < objects.length; n++) {
+    offsets[n] = length
+    const obj = Buffer.concat([Buffer.from(`${n} 0 obj\n`), objects[n], Buffer.from('\nendobj\n')])
+    parts.push(obj)
+    length += obj.length
+  }
+  let tail = `xref\n0 ${objects.length}\n0000000000 65535 f \n`
+  for (let n = 1; n < objects.length; n++)
+    tail += `${String(offsets[n]).padStart(10, '0')} 00000 n \n`
+  tail += `trailer\n<< /Size ${objects.length} /Root 1 0 R >>\nstartxref\n${length}\n%%EOF\n`
+  parts.push(Buffer.from(tail))
+  return new Uint8Array(Buffer.concat(parts))
+}
+
+/**
+ * A stand-in for a worker that answers SEVERAL messages to one request (the scan worker): `work`
+ * gets the request and a `post`; `log` counts what was made and terminated. After `terminate`
+ * nothing more is delivered, as with a real worker.
+ */
+export const streamWorker = <Q, M>(
+  work: (request: Q, post: (m: M) => void) => Promise<void> | void,
+  log: { made: number; terminated: number; requests: Q[] } = {
+    made: 0,
+    terminated: 0,
+    requests: [],
+  },
+): (() => JobWorkerLike) => {
+  return () => {
+    log.made++
+    const listeners: Record<string, ((event: never) => void)[]> = {}
+    let alive = true
+    return {
+      addEventListener: (type: string, listener: (event: never) => void) => {
+        ;(listeners[type] ??= []).push(listener)
+      },
+      postMessage: (request: Q) => {
+        log.requests.push(request)
+        const post = (data: M) => {
+          if (alive) listeners.message?.forEach((l) => l({ data } as never))
+        }
+        void Promise.resolve()
+          .then(() => work(request, post))
+          .catch(() => alive && listeners.error?.forEach((l) => l({} as never)))
+      },
+      terminate: () => {
+        alive = false
+        log.terminated++
+      },
+    } as unknown as JobWorkerLike
+  }
+}
