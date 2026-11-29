@@ -170,6 +170,27 @@ describe('notices from another tab: which, never what', () => {
     memory.close()
   })
 
+  test("the chats' scope (the search index): only the React package's `chats` notice on ITS database, told nothing", async () => {
+    const heard: unknown[][] = []
+    const off = onOtherTabChange('chats', (...args: unknown[]) => heard.push(args))
+    const wire = spy(STORAGE.chats)
+    const chats = page(STORAGE.chats)
+    const files = page(STORAGE.files)
+    chats.post({ kind: 'files', op: 'put', key: '/x' })
+    chats.post({ kind: 'host', op: 'put', ns: 'memory' })
+    files.post({ kind: 'chats', op: 'put', key: 'chat-1' })
+    await until(() => wire.messages.length === 2, 'the two notices on the chats channel')
+    await new Promise((r) => setTimeout(r, SETTLE_MS * 3))
+    assert.deepEqual(heard, [], 'none of them is a chat of this database')
+    chats.post({ kind: 'chats', op: 'delete', key: 'chat-1' })
+    await until(() => heard.length === 1, "the chats' own")
+    assert.deepEqual(heard, [[]], 'the listener is told THAT, not which chat')
+    off()
+    wire.close()
+    chats.close()
+    files.close()
+  })
+
   test('a burst of notices is one call, after the last', async () => {
     let calls = 0
     const off = onOtherTabChange('files', () => calls++)

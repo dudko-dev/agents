@@ -376,6 +376,12 @@ const es: Catalog = {
   'mem.err.full': 'La memoria está llena. Borra un dato para hacer sitio.',
   'mem.err.missing': 'Este dato ya no está en la memoria.',
   'mem.err.failed': 'No se pudo guardar. Inténtalo de nuevo.',
+  'ks.title': 'Búsqueda en tus archivos y chats',
+  'ks.lead':
+    'El asistente puede encontrar cosas en los archivos de texto de tu espacio de trabajo (notas, Markdown, CSV, JSON, HTML), en el texto de los PDF adjuntos y en tus chats anteriores, sin que le digas dónde están. El índice en el que busca está solo en este dispositivo y no cuesta nada: al modelo que responde solo llega lo que encuentra la búsqueda, como el resto del chat. Los archivos de más de {max} MB se dejan fuera.',
+  'ks.on': 'Buscar en mis archivos y chats',
+  'ks.off':
+    'Desactivado: el asistente no puede buscar en tus archivos y chats, y el índice se borra de este dispositivo. Actívalo para crearlo de nuevo.',
   'sk.title': 'Habilidades',
   'sk.lead':
     'Una habilidad es un conjunto de instrucciones para un tipo de tarea. El asistente ve la descripción de cada habilidad y lee el resto solo cuando una tarea lo necesita.',

@@ -522,6 +522,8 @@ export const SettingsScreen = ({
   onSkillsOff,
   memory,
   onMemory,
+  localSearch,
+  onLocalSearch,
   single,
   roles,
   across,
@@ -560,6 +562,9 @@ export const SettingsScreen = ({
   /** Memory: on or off (what is kept is the memory store's). */
   memory: boolean
   onMemory: (on: boolean) => void
+  /** Search my files and chats (under the memory): on or off. */
+  localSearch: boolean
+  onLocalSearch: (on: boolean) => void
   /** The one model chosen in the chat's menu (none: Auto). */
   single: RoleModel | undefined
   /** The roles in use, and the choices that fell back to Auto. */
@@ -681,7 +686,12 @@ export const SettingsScreen = ({
         )}
         {tab === 'memory' && (
           <Suspense fallback={<p className="muted">…</p>}>
-            <MemorySection enabled={memory} onEnabled={onMemory} />
+            <MemorySection
+              enabled={memory}
+              onEnabled={onMemory}
+              localSearch={localSearch}
+              onLocalSearch={onLocalSearch}
+            />
           </Suspense>
         )}
         {tab === 'skills' && (

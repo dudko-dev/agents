@@ -377,6 +377,12 @@ const de: Catalog = {
   'mem.err.full': 'Das Gedächtnis ist voll. Lösche eine Tatsache, um Platz zu schaffen.',
   'mem.err.missing': 'Diese Tatsache ist nicht mehr im Gedächtnis.',
   'mem.err.failed': 'Das ließ sich nicht speichern. Versuch es noch einmal.',
+  'ks.title': 'Suche in deinen Dateien und Chats',
+  'ks.lead':
+    'Der Assistent findet Dinge in den Textdateien deines Arbeitsbereichs (Notizen, Markdown, CSV, JSON, HTML), im Text angehängter PDFs und in deinen früheren Chats, ohne dass du sagen musst, wo sie sind. Der Index, den er durchsucht, liegt nur auf diesem Gerät und kostet nichts: Nur was eine Suche findet, geht an das Modell, das antwortet, wie der Rest des Chats. Dateien über {max} MB bleiben außen vor.',
+  'ks.on': 'Meine Dateien und Chats durchsuchen',
+  'ks.off':
+    'Aus: Der Assistent kann deine Dateien und Chats nicht durchsuchen, und der Index ist von diesem Gerät gelöscht. Schalte es ein, um ihn neu aufzubauen.',
   'sk.title': 'Skills',
   'sk.lead':
     'Ein Skill ist eine Sammlung von Anweisungen für eine Art von Aufgabe. Der Assistent sieht die Beschreibung jedes Skills und liest den Rest nur, wenn eine Aufgabe ihn braucht.',

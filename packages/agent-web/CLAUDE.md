@@ -314,7 +314,10 @@ behind every decision.
 - `src/files/` — `vfs` (VirtualFileSystem, IndexedDB `files` store) + `tools`
   (createFileTools). `fs_write` / `fs_delete` (and the sandbox's `fs.writeFile`, `sandbox/index.ts`)
   emit `file.written` / `file.deleted` through the tool's run context, AFTER the write succeeded:
-  it is how a UI knows the files of a turn. Browser only - the Node sibling has no VFS.
+  it is how a UI knows the files of a turn. `fs_read` takes an optional line range (`startLine` /
+  `endLine`, 1-based, inclusive: `lineRangeOf` checks it, `readLines` answers with a `[path, lines
+  A-B of N]` head and stops at a whole line under `maxReadChars`); without one it is unchanged.
+  `tests/files-images.test.ts`. Browser only - the Node sibling has no VFS.
 - `src/mcp/` — optional HTTP connector (`./mcp` subpath): `http` (transport,
   mount, refresh) + `oauth` (OAuth 2.1 provider, vault-backed tokens; `registration: 'auto' |
   'cimd' | 'dcr'` - how the client is registered, the Node package's names and rules: change both.

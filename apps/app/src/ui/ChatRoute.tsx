@@ -19,6 +19,7 @@ import { useHasServers, useMcp } from '../mcp/use-mcp.ts'
 import { BUILTIN_SKILLS } from '../skills/index.ts'
 import { activeSkills, getSkillsStore, useUserSkills } from '../skills/store.ts'
 import { getFactsStore, useFacts } from '../memory/store.ts'
+import { getKnowledge } from '../knowledge/app.ts'
 import { STORAGE } from '../storage.ts'
 import { ChatScreen } from './ChatScreen.tsx'
 
@@ -61,6 +62,8 @@ export default function ChatRoute(props: {
   skillsOff: string[]
   /** Memory (Settings → Memory): the assistant knows and keeps facts about the person. */
   memory: boolean
+  /** Search my files and chats (Settings → Memory): the local index and its three tools. */
+  localSearch: boolean
   approvalMode: ToolApprovalMode
   onApprovalMode: (mode: ToolApprovalMode) => void
   onSettings: () => void
@@ -103,6 +106,13 @@ export default function ChatRoute(props: {
         : undefined,
     [props.memory, kept],
   )
+  // The search over the person's files and chats: the page's one index (a Web Worker, started
+  // only with the setting on, lazily), kept up to date with the workspace and the saved chats.
+  const [knowledge] = useState(() => getKnowledge(CHATS))
+  useEffect(
+    () => knowledge.setEnabled(props.localSearch && !isFrozen()),
+    [knowledge, props.localSearch],
+  )
   // The person's MCP servers: the connector is loaded only when there is one to connect (one
   // added in another tab counts).
   const mcp = useMcp(useHasServers()).state
@@ -119,6 +129,7 @@ export default function ChatRoute(props: {
       skills,
       mcp,
       facts,
+      knowledge: { on: props.localSearch, index: knowledge, chats: CHATS },
       approvalMode: props.approvalMode,
       pictures: props.pictures,
       locale,
@@ -152,6 +163,8 @@ export default function ChatRoute(props: {
     enabled: !isFrozen(),
     labels: titleLabels,
   })
+  // A chat of this tab saved or deleted (the list is read again after each): the index looks.
+  useEffect(() => knowledge.changed('chats'), [knowledge, chats.chats])
   // A model the key cannot use: said in the chat, with the way to Models.
   // ... and an image the provider refused to make: said under that answer.
   const unavailable = useUnavailableRun({

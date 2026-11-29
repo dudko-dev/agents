@@ -379,6 +379,12 @@ const fr: Catalog = {
   'mem.err.full': 'La mémoire est pleine. Supprimez un fait pour faire de la place.',
   'mem.err.missing': 'Ce fait n’est plus en mémoire.',
   'mem.err.failed': 'Impossible d’enregistrer. Réessayez.',
+  'ks.title': 'Recherche dans vos fichiers et vos discussions',
+  'ks.lead':
+    'L’assistant peut retrouver des choses dans les fichiers texte de votre espace de travail (notes, Markdown, CSV, JSON, HTML), dans le texte des PDF joints et dans vos anciennes discussions, sans que vous disiez où elles sont. L’index où il cherche reste sur cet appareil et ne coûte rien : seul ce qu’une recherche trouve part au modèle qui répond, comme le reste de la discussion. Les fichiers de plus de {max} Mo sont laissés de côté.',
+  'ks.on': 'Chercher dans mes fichiers et mes discussions',
+  'ks.off':
+    'Désactivé : l’assistant ne peut pas chercher dans vos fichiers et vos discussions, et l’index est supprimé de cet appareil. Activez-le pour le reconstruire.',
   'sk.title': 'Compétences',
   'sk.lead':
     'Une compétence est un ensemble d’instructions pour un type de tâche. L’assistant voit la description de chaque compétence et ne lit le reste que lorsqu’une tâche en a besoin.',

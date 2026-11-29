@@ -374,6 +374,12 @@ const ca: Catalog = {
   'mem.err.full': 'La memòria és plena. Esborra un fet per fer-hi lloc.',
   'mem.err.missing': 'Aquest fet ja no és a la memòria.',
   'mem.err.failed': 'No s’ha pogut desar. Torna-ho a provar.',
+  'ks.title': 'Cerca als teus fitxers i xats',
+  'ks.lead':
+    'L’assistent pot trobar coses als fitxers de text del teu espai de treball (notes, Markdown, CSV, JSON, HTML), al text dels PDF adjunts i als teus xats anteriors, sense que li diguis on són. L’índex on cerca és només en aquest dispositiu i no costa res: al model que respon només hi arriba el que troba la cerca, com la resta del xat. Els fitxers de més de {max} MB es deixen fora.',
+  'ks.on': 'Cerca als meus fitxers i xats',
+  'ks.off':
+    'Desactivat: l’assistent no pot cercar als teus fitxers i xats, i l’índex s’esborra d’aquest dispositiu. Activa-ho per tornar-lo a crear.',
   'sk.title': 'Habilitats',
   'sk.lead':
     'Una habilitat és un conjunt d’instruccions per a un tipus de tasca. L’assistent veu la descripció de cada habilitat i només llegeix la resta quan una tasca ho necessita.',

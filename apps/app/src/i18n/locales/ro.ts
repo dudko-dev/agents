@@ -371,6 +371,12 @@ const ro: Catalog = {
   'mem.err.full': 'Memoria este plină. Șterge un fapt ca să faci loc.',
   'mem.err.missing': 'Acest fapt nu mai este în memorie.',
   'mem.err.failed': 'Nu s-a putut salva. Încearcă din nou.',
+  'ks.title': 'Căutare în fișierele și conversațiile tale',
+  'ks.lead':
+    'Asistentul poate găsi lucruri în fișierele text din spațiul tău de lucru (notițe, Markdown, CSV, JSON, HTML), în textul PDF-urilor atașate și în conversațiile tale anterioare, fără să-i spui unde sunt. Indexul în care caută stă doar pe acest dispozitiv și nu costă nimic: la modelul care răspunde ajunge doar ce găsește căutarea, ca restul conversației. Fișierele de peste {max} MB sunt lăsate deoparte.',
+  'ks.on': 'Caută în fișierele și conversațiile mele',
+  'ks.off':
+    'Dezactivat: asistentul nu poate căuta în fișierele și conversațiile tale, iar indexul este șters de pe acest dispozitiv. Activează-l ca să fie construit din nou.',
   'sk.title': 'Abilități',
   'sk.lead':
     'O abilitate este un set de instrucțiuni pentru un tip de sarcină. Asistentul vede descrierea fiecărei abilități și citește restul numai când o sarcină are nevoie.',

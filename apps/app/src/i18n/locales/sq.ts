@@ -364,6 +364,12 @@ const sq: Catalog = {
   'mem.err.full': 'Kujtesa është plot. Fshini një fakt për të liruar vend.',
   'mem.err.missing': 'Ky fakt nuk është më në kujtesë.',
   'mem.err.failed': 'Nuk u ruajt dot. Provoni sërish.',
+  'ks.title': 'Kërkim në skedarët dhe bisedat tuaja',
+  'ks.lead':
+    'Asistenti mund të gjejë gjëra në skedarët tekst të hapësirës suaj të punës (shënime, Markdown, CSV, JSON, HTML), në tekstin e PDF-ve të bashkëngjitura dhe në bisedat tuaja të mëparshme, pa i thënë ku janë. Indeksi ku kërkon ndodhet vetëm në këtë pajisje dhe nuk kushton asgjë: te modeli që përgjigjet shkon vetëm ajo që gjen kërkimi, si pjesa tjetër e bisedës. Skedarët mbi {max} MB lihen jashtë.',
+  'ks.on': 'Kërko në skedarët dhe bisedat e mia',
+  'ks.off':
+    'Joaktive: asistenti nuk mund të kërkojë në skedarët dhe bisedat tuaja, dhe indeksi fshihet nga kjo pajisje. Aktivizojeni që të ndërtohet përsëri.',
   'sk.title': 'Aftësitë',
   'sk.lead':
     'Një aftësi është një grup udhëzimesh për një lloj detyre. Asistenti sheh përshkrimin e çdo aftësie dhe lexon pjesën tjetër vetëm kur një detyrë e kërkon.',

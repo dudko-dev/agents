@@ -372,6 +372,12 @@ const ptBR: Catalog = {
   'mem.err.full': 'A memória está cheia. Apague um fato para abrir espaço.',
   'mem.err.missing': 'Este fato não está mais na memória.',
   'mem.err.failed': 'Não foi possível salvar. Tente de novo.',
+  'ks.title': 'Busca nos seus arquivos e conversas',
+  'ks.lead':
+    'O assistente consegue encontrar coisas nos arquivos de texto do seu espaço de trabalho (notas, Markdown, CSV, JSON, HTML), no texto dos PDFs anexados e nas suas conversas anteriores, sem que você diga onde estão. O índice em que ele busca fica só neste dispositivo e não custa nada: para o modelo que responde vai só o que a busca encontra, como o resto da conversa. Arquivos com mais de {max} MB ficam de fora.',
+  'ks.on': 'Buscar nos meus arquivos e conversas',
+  'ks.off':
+    'Desligado: o assistente não pode buscar nos seus arquivos e conversas, e o índice é apagado deste dispositivo. Ligue para criá-lo de novo.',
   'sk.title': 'Habilidades',
   'sk.lead':
     'Uma habilidade é um conjunto de instruções para um tipo de tarefa. O assistente vê a descrição de cada habilidade e só lê o restante quando uma tarefa precisa.',

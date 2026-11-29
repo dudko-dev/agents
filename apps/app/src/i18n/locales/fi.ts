@@ -365,6 +365,12 @@ const fi: Catalog = {
   'mem.err.full': 'Muisti on täynnä. Poista jokin tieto, jotta tilaa vapautuu.',
   'mem.err.missing': 'Tätä tietoa ei ole enää muistissa.',
   'mem.err.failed': 'Tallennus ei onnistunut. Yritä uudelleen.',
+  'ks.title': 'Haku tiedostoistasi ja keskusteluistasi',
+  'ks.lead':
+    'Avustaja löytää asioita työtilasi tekstitiedostoista (muistiinpanot, Markdown, CSV, JSON, HTML), liittämiesi PDF-tiedostojen tekstistä ja aiemmista keskusteluistasi, vaikka et kertoisi, missä ne ovat. Hakemisto, josta se hakee, on vain tällä laitteella eikä maksa mitään: vastaavalle mallille menee vain se, mitä haku löytää, kuten muukin keskustelu. Yli {max} Mt:n tiedostot jätetään pois.',
+  'ks.on': 'Hae tiedostoistani ja keskusteluistani',
+  'ks.off':
+    'Pois päältä: avustaja ei voi hakea tiedostoistasi ja keskusteluistasi, ja hakemisto on poistettu tältä laitteelta. Kytke päälle, niin se rakennetaan uudelleen.',
   'sk.title': 'Taidot',
   'sk.lead':
     'Taito on joukko ohjeita tietynlaiseen tehtävään. Avustaja näkee jokaisen taidon kuvauksen ja lukee loput vain, kun tehtävä sitä tarvitsee.',

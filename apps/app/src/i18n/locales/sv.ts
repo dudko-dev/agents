@@ -366,6 +366,12 @@ const sv: Catalog = {
   'mem.err.full': 'Minnet är fullt. Radera ett faktum för att få plats.',
   'mem.err.missing': 'Det här faktumet finns inte längre i minnet.',
   'mem.err.failed': 'Det gick inte att spara. Försök igen.',
+  'ks.title': 'Sökning i dina filer och chattar',
+  'ks.lead':
+    'Assistenten kan hitta saker i textfilerna i din arbetsyta (anteckningar, Markdown, CSV, JSON, HTML), i texten i bifogade PDF-filer och i dina tidigare chattar, utan att du säger var de finns. Indexet den söker i finns bara på den här enheten och kostar ingenting: bara det en sökning hittar skickas till modellen som svarar, precis som resten av chatten. Filer över {max} MB utelämnas.',
+  'ks.on': 'Sök i mina filer och chattar',
+  'ks.off':
+    'Av: assistenten kan inte söka i dina filer och chattar, och indexet är raderat från den här enheten. Slå på det för att bygga det igen.',
   'sk.title': 'Färdigheter',
   'sk.lead':
     'En färdighet är en uppsättning instruktioner för en typ av uppgift. Assistenten ser beskrivningen av varje färdighet och läser resten bara när en uppgift behöver det.',

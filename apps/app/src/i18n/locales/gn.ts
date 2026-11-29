@@ -360,6 +360,12 @@ const gn: Catalog = {
   'mem.err.full': 'Mandu’a henyhẽma. Embogue peteĩ mba’e reguereko hag̃ua tenda.',
   'mem.err.missing': 'Ko mba’e ndaipóri ko’ág̃a mandu’ápe.',
   'mem.err.failed': 'Ndaikatúi oñeñongatu. Eha’ã jey.',
+  'ks.title': 'Jeheka nde marandurenda ha nde ñomongetáme',
+  'ks.lead':
+    'Pytyvõhára ikatu otopa mba’e nde rembiapo renda marandurenda moñe’ẽrãme (jehaipy, Markdown, CSV, JSON, HTML), PDF remoirũva moñe’ẽrãme ha nde ñomongeta ymaguarépe, ndéve nde’íri ramo jepe moõpa oĩ. Índice ohekahápe oĩ ko mba’e’okápe añoite ha ndovaléi mba’eve: modelo ombohováivape ohópa umi jeheka otopáva añoite, ñomongeta hembyre ojoguáicha. Marandurenda {max} MB ohasáva ndoikéi.',
+  'ks.on': 'Eheka che marandurendápe ha che ñomongetáme',
+  'ks.off':
+    'Mbogue: pytyvõhára ndaikatúi oheka nde marandurenda ha nde ñomongetáme, ha índice oñemboguéma ko mba’e’okágui. Emyandy ojejapo jey hag̃ua.',
   'sk.title': 'Katupyrykuéra',
   'sk.lead':
     'Peteĩ katupyry ha’e peteĩ instrucción aty peteĩ tembiapo ichaguápe g̃uarã. Pytyvõhára ohecha káda katupyry descripción ha omoñe’ẽ hembýva tembiapo oikotevẽ jave añoite.',

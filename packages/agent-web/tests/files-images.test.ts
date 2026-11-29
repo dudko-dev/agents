@@ -104,6 +104,71 @@ test('createFileTools: list / read / write / delete, read-only tools marked, bin
   ])
 })
 
+test('fs_read takes a line range: those lines, said which of how many; the cap cuts at a whole line and says where to read on', async () => {
+  const vfs = new VirtualFileSystem({ memory: true })
+  const lines = Array.from({ length: 12 }, (_, i) => `line ${i + 1}`)
+  await vfs.write('/long.md', `${lines.join('\n')}\n`)
+  const tools = createFileTools(vfs, { maxReadChars: 30 })
+  // Without a range: as before (the whole file up to the cap).
+  assert.match(
+    String(await callTool(tools, 'fs_read', { path: '/long.md' })),
+    /^line 1\n.*truncated/s,
+  )
+  assert.equal(
+    await callTool(tools, 'fs_read', { path: '/long.md', startLine: 3, endLine: 4 }),
+    '[/long.md, lines 3-4 of 12]\nline 3\nline 4',
+  )
+  // To the end when endLine is left out, past the end is the last line, and the trailing newline is no line.
+  assert.equal(
+    await callTool(tools, 'fs_read', { path: '/long.md', startLine: 11 }),
+    '[/long.md, lines 11-12 of 12]\nline 11\nline 12',
+  )
+  assert.equal(
+    await callTool(tools, 'fs_read', { path: '/long.md', startLine: 12, endLine: 99 }),
+    '[/long.md, lines 12-12 of 12]\nline 12',
+  )
+  // Over the cap: whole lines only, and the line to read on from.
+  assert.equal(
+    await callTool(tools, 'fs_read', { path: '/long.md', startLine: 1, endLine: 12 }),
+    '[/long.md, lines 1-4 of 12]\nline 1\nline 2\nline 3\nline 4\n… [truncated at 30 chars: read on from line 5]',
+  )
+  // A line longer than the cap: its start, never nothing.
+  await vfs.write('/wide.txt', `${'x'.repeat(50)}\nend`)
+  assert.equal(
+    await callTool(tools, 'fs_read', { path: '/wide.txt', startLine: 1 }),
+    `[/wide.txt, lines 1-1 of 2]\n${'x'.repeat(30)}… [line cut]\n… [truncated at 30 chars: read on from line 2]`,
+  )
+  // Bad ranges are refused in words.
+  await assert.rejects(
+    () => callTool(tools, 'fs_read', { path: '/long.md', startLine: 13 }),
+    /has 12 lines; startLine 13 is past its end/,
+  )
+  await assert.rejects(
+    () => callTool(tools, 'fs_read', { path: '/long.md', startLine: 5, endLine: 4 }),
+    /endLine \(4\) is before startLine \(5\)/,
+  )
+  for (const startLine of [0, -1, 1.5, '2'])
+    await assert.rejects(
+      () => callTool(tools, 'fs_read', { path: '/long.md', startLine }),
+      /startLine is a whole number/,
+    )
+  await assert.rejects(
+    () => callTool(tools, 'fs_read', { path: '/long.md', endLine: 0 }),
+    /endLine is a whole number/,
+  )
+  // A binary file is still refused as text, with or without a range.
+  await vfs.writeDataUrl('/p.png', PNG)
+  assert.match(
+    String(await callTool(tools, 'fs_read', { path: '/p.png', startLine: 1 })),
+    /binary file/,
+  )
+  // The schema says so (the model sees it).
+  const schema = (tools.fs_read as { inputSchema: { jsonSchema: Record<string, unknown> } })
+    .inputSchema.jsonSchema as { properties: Record<string, unknown>; required: string[] }
+  assert.deepEqual(Object.keys(schema.properties), ['path', 'startLine', 'endLine'])
+  assert.deepEqual(schema.required, ['path'])
+})
+
 test('file tools tell the run what they wrote and deleted: file.written / file.deleted', async () => {
   const vfs = new VirtualFileSystem({ memory: true, maxFileBytes: 64 })
   const tools = createFileTools(vfs)

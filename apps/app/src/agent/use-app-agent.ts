@@ -45,6 +45,9 @@ import { providerFetch } from '../providers/http.ts'
 import type { Fact } from '../memory/facts.ts'
 import { getFactsStore } from '../memory/store.ts'
 import { createMemoryTools } from '../memory/tools.ts'
+import type { KnowledgeService } from '../knowledge/service.ts'
+import type { ChatSource } from '../knowledge/sources.ts'
+import { createKnowledgeTools } from '../knowledge/tools.ts'
 
 /** run_js's limits: small programs, exact results (the core's bounds: see its sandbox docs). */
 export const SANDBOX_LIMITS = {
@@ -110,7 +113,9 @@ interface Built {
  * `generate_image` when a provider that makes images is chosen; `web_search` when the person
  * turned search on (`search.ts`: the search provider's own server-side search); the skills (built-in and the
  * person's own) and the tools of the person's MCP servers; with memory on, the facts kept about
- * the person (in the instruction, as data) and `remember_fact` / `forget_fact`; the system
+ * the person (in the instruction, as data) and `remember_fact` / `forget_fact`; with the search of
+ * the person's files and chats on, `search_files` / `search_chats` / `read_chat_excerpt` over the
+ * local index (`knowledge/`: read-only, nothing sent anywhere); the system
  * instruction; the consent gate in the user's mode (`consent.ts`: making a picture or a derived
  * file does not ask; code, writes, deletes do).
  */
@@ -142,6 +147,11 @@ export const useAppAgent = (options: {
    * undefined - memory is off: no facts in the instruction, no `remember_fact` / `forget_fact`.
    */
   facts: { list: readonly Fact[]; key: string } | undefined
+  /**
+   * The search of the person's files and chats (Settings → Memory, "Search my files and chats"):
+   * the page's index and the saved chats; `on` false - no search tools, no sentence about them.
+   */
+  knowledge: { on: boolean; index: KnowledgeService; chats: ChatSource }
   approvalMode: ToolApprovalMode
   /** When the person asks for a picture: ask, always generate, always draw (Settings: Images). */
   pictures: PictureChoice
@@ -296,15 +306,30 @@ export const useAppAgent = (options: {
   const [memory] = useState(() => new IndexedDBStore({ dbName: STORAGE.core }))
   // The assistant's memory of the person: its two tools, on the app's one store (`memory/`).
   const [memoryTools] = useState(() => createMemoryTools(getFactsStore()))
+  // The search of the person's files and chats: its three tools, on the page's one index. The
+  // chat a run is in (the agent's session) is left out of `search_chats`.
+  const session = useRef<string | undefined>(undefined)
+  const [knowledgeTools] = useState(() =>
+    createKnowledgeTools({
+      index: options.knowledge.index,
+      chats: options.knowledge.chats,
+      currentChat: () => session.current,
+    }),
+  )
 
   // What the person added - skills, MCP servers' tools, the facts of the memory - is part of the
   // agent's config, and a change of it rebuilds the agent. Never under a run: a server that
   // connects, a skill saved in another window, or a fact the assistant saves while it works is
   // taken up when it has finished - so the system prompt of a run never changes under it.
-  const wanted = { skills: options.skills, mcp: options.mcp, facts: options.facts }
+  const wanted = {
+    skills: options.skills,
+    mcp: options.mcp,
+    facts: options.facts,
+    localSearch: options.knowledge.on,
+  }
   const [extras, setExtras] = useState(wanted)
   const extrasKey = (e: typeof wanted) =>
-    `${e.skills.key}|${e.mcp.version}|${e.facts ? `memory:${e.facts.key}` : 'no-memory'}`
+    `${e.skills.key}|${e.mcp.version}|${e.facts ? `memory:${e.facts.key}` : 'no-memory'}|${e.localSearch ? 'search' : 'no-search'}`
 
   const ready = built && built.key === key ? built : undefined
   // The picture rule of the setting, for the image model in use - one fixed sentence: the
@@ -316,6 +341,7 @@ export const useAppAgent = (options: {
     Boolean(searching),
     Boolean(image?.references),
     extras.facts?.list,
+    extras.localSearch,
   )
   // The window every step fits (the smallest of the three) and whether a picture can be read
   // (the AND of the three).
@@ -374,6 +400,8 @@ export const useAppAgent = (options: {
         ...(helperTool ? { [HELPER_TOOL]: helperTool } : {}),
         // The run's own: never among the helpers' (`helperTool` gets `tools` and the MCP ones).
         ...(extras.facts ? memoryTools : {}),
+        // Read-only: the core's default lets them run without a card - not in CONSENT_RULES.
+        ...(extras.localSearch ? knowledgeTools : {}),
       },
       // Bound to the workspace through the file tools: `fs.readFile` / `fs.writeFile` in a program
       // pass the consent gate as fs_read / fs_write do.
@@ -434,12 +462,23 @@ export const useAppAgent = (options: {
       clientName: 'agent.dudko.dev/app',
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [ready, options.approvalMode, vision, extras, instruction, helperTool, searching, memoryTools],
+    [
+      ready,
+      options.approvalMode,
+      vision,
+      extras,
+      instruction,
+      helperTool,
+      searching,
+      memoryTools,
+      knowledgeTools,
+    ],
   )
 
   const agent = useAgent(config, {
     deps: [ready?.key ?? '', extrasKey(extras), instruction, searchKey],
   })
+  session.current = agent.sessionId
   // Another tab deleted everything or restored a backup: this tab starts again, and its run (a
   // run of THIS tab's: `stop` never reaches another tab's) is stopped first, so that it writes
   // nothing more (`state/other-tabs.ts`).

@@ -365,6 +365,12 @@ const tr: Catalog = {
   'mem.err.full': 'Bellek dolu. Yer açmak için bir bilgiyi sil.',
   'mem.err.missing': 'Bu bilgi artık bellekte değil.',
   'mem.err.failed': 'Kaydedilemedi. Yeniden dene.',
+  'ks.title': 'Dosyalarında ve sohbetlerinde arama',
+  'ks.lead':
+    'Asistan, çalışma alanındaki metin dosyalarında (notlar, Markdown, CSV, JSON, HTML), eklediğin PDF’lerin metninde ve önceki sohbetlerinde, nerede olduklarını söylemesen de bir şeyleri bulabilir. Aradığı dizin yalnızca bu cihazda durur ve hiçbir ücreti yoktur: yanıt veren modele, sohbetin geri kalanı gibi, yalnızca aramanın bulduğu gider. {max} MB’tan büyük dosyalar dışarıda bırakılır.',
+  'ks.on': 'Dosyalarımda ve sohbetlerimde ara',
+  'ks.off':
+    'Kapalı: asistan dosyalarında ve sohbetlerinde arama yapamaz ve dizin bu cihazdan silinir. Yeniden oluşturmak için aç.',
   'sk.title': 'Beceriler',
   'sk.lead':
     'Beceri, bir görev türü için bir talimat kümesidir. Asistan her becerinin açıklamasını görür ve gerisini yalnızca bir görev gerektirdiğinde okur.',
