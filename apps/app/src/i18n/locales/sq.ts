@@ -247,7 +247,7 @@ const sq: Catalog = {
     'Heq nga ky shfletues çelësat, bisedat, listat e modeleve dhe cilësimet tuaja, si dhe kopjen jashtë linje të aplikacionit. Ofruesit nuk ruajnë asgjë prej tyre.',
   'set.deleteAllConfirm':
     'Të fshihen çelësat, bisedat, listat e modeleve dhe cilësimet tuaja nga kjo pajisje? Kjo nuk mund të zhbëhet.',
-  'legal.note': 'Falas dhe jotregtar, ofrohet siç është, pa garanci.',
+  'legal.note': 'Falas dhe me burim të hapur, ofrohet siç është, pa garanci.',
   'legal.terms': 'Kushtet e përdorimit',
   'legal.support': 'Mbështet projektin',
   'set.deleteAllGo': 'Fshi gjithçka',

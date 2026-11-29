@@ -249,7 +249,7 @@ const fi: Catalog = {
     'Poistaa tästä selaimesta avaimesi, keskustelusi, malliluettelosi ja asetuksesi sekä sovelluksen offline-kopion. Palveluntarjoajat eivät säilytä mitään tästä.',
   'set.deleteAllConfirm':
     'Poistetaanko avaimesi, keskustelusi, malliluettelosi ja asetuksesi tältä laitteelta? Tätä ei voi perua.',
-  'legal.note': 'Maksuton ja ei-kaupallinen, tarjotaan sellaisenaan, ilman takuuta.',
+  'legal.note': 'Maksuton ja avointa lähdekoodia, tarjotaan sellaisenaan, ilman takuuta.',
   'legal.terms': 'Käyttöehdot',
   'legal.support': 'Tue projektia',
   'set.deleteAllGo': 'Poista kaikki',

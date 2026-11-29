@@ -256,7 +256,7 @@ const qu: Catalog = {
     'Kay navegadormanta llaveykikunata, rimanakuykunata, modelo listakunata, configuracionta, aplicacionpa mana internetniyuq copiantapas qichun. Proveedorkunaqa manam imatapas waqaychankuchu.',
   'set.deleteAllConfirm':
     'Kay aparatomanta llaveykikunata, rimanakuykunata, modelo listakunata, configuraciontapas pichankichu? Manam kutichiyta atikunchu.',
-  'legal.note': 'Mana qullqiyuq, mana qhatunapaq, kasqanman hina qusqa, mana garantíayuq.',
+  'legal.note': 'Mana qullqiyuq, kichasqa código nisqayuq, kasqanman hina qusqa, mana garantíayuq.',
   'legal.terms': "Llamk'achinapaq kamachikuykuna",
   'legal.support': "Llamk'ayta yanapay",
   'set.deleteAllGo': 'Tukuyta pichay',

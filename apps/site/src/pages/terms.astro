@@ -1,6 +1,6 @@
 ---
 // The terms of use of this site, the app, the demos and the demo MCP server. Plain text, kept
-// short: what the project is (free, non-commercial, as is), what it does not promise, and what is
+// short: what the project is (free, open source, as is), what it does not promise, and what is
 // whose (keys, providers, data, the model's output). The date is TERMS_UPDATED in data/site.ts.
 import Base from '../layouts/Base.astro'
 import { DONATE, REPO, TERMS_UPDATED } from '../data/site'
@@ -15,7 +15,7 @@ const updated = new Date(`${TERMS_UPDATED}T00:00:00Z`).toLocaleDateString('en-GB
 
 <Base
   title="Terms of use · dudko.dev agents"
-  description="Terms of use of agent.dudko.dev, its app and demos: a free, non-commercial open-source project, provided as is, without warranty or liability. Your keys, your providers."
+  description="Terms of use of agent.dudko.dev, its app and demos: a free open-source project, provided as is, without warranty or liability. Your keys, your providers."
   path="/terms/"
 >
   <section class="section">
@@ -26,17 +26,23 @@ const updated = new Date(`${TERMS_UPDATED}T00:00:00Z`).toLocaleDateString('en-GB
         This site (agent.dudko.dev), its documentation, the app at <a href="/app/">/app/</a>, the
         demo, the pipeline editor, the demo MCP server at <code>/mcp/demo</code> and the packages{' '}
         <code>@dudko.dev/agent</code>, <code>@dudko.dev/agent-web</code> and{' '}
-        <code>@dudko.dev/agent-web-react</code> are a free, non-commercial, open-source project of{' '}
+        <code>@dudko.dev/agent-web-react</code> are a free, open-source project of{' '}
         <a href="https://dudko.dev">Siarhei Dudko</a> ("we"). By using them you accept these terms.
         If you do not accept them, do not use them.
       </p>
 
-      <h2>Free and non-commercial</h2>
+      <h2>Free, and open source</h2>
       <p>
-        Nothing here is sold. There are no accounts, plans, payments or ads, and no contract for a
+        We sell nothing here. There are no accounts, plans, payments or ads, and no contract for a
         service: we promise no support, availability, response time or continued existence of any
-        page or feature. The code is open source under the <a href="/license/">MIT License</a>,
-        which governs the code; these terms govern this site and what it hosts.
+        page or feature.
+      </p>
+      <p>
+        The code is open source under the <a href="/license/">MIT License</a>. You may use, copy,
+        change and distribute it, commercially too, on the License's conditions (keep its notice);
+        the License, not these terms, governs the code, and it disclaims warranty and liability as
+        these terms do. These terms govern this site and what it hosts: the pages, the app, the
+        demos and the demo MCP server.
       </p>
 
       <h2>As is, without warranty</h2>

@@ -249,7 +249,7 @@ const sv: Catalog = {
     'Tar bort dina nycklar, chattar, modellistor och inställningar från den här webbläsaren, och appens offlinekopia. Leverantörerna sparar inget av det.',
   'set.deleteAllConfirm':
     'Radera dina nycklar, chattar, modellistor och inställningar från den här enheten? Det går inte att ångra.',
-  'legal.note': 'Gratis och icke-kommersiellt, tillhandahålls i befintligt skick, utan garanti.',
+  'legal.note': 'Gratis och öppen källkod, tillhandahålls i befintligt skick, utan garanti.',
   'legal.terms': 'Användarvillkor',
   'legal.support': 'Stöd projektet',
   'set.deleteAllGo': 'Radera allt',

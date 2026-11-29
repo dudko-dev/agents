@@ -245,7 +245,7 @@ const gn: Catalog = {
     'Oipe’a ko navegador-gui nde clave, ne ñe’ẽnguéra, modelo lista ha ñemboheko, ha aplicación kópia internet’ỹva. Proveedor-kuéra ndoñongatúi mba’eve.',
   'set.deleteAllConfirm':
     'Embogue piko nde clave, ne ñe’ẽnguéra, modelo lista ha ñemboheko ko aparatogui? Ndaikatúi oñembojevy.',
-  'legal.note': "Rei ha ndaha'éi ñemuhápe, oñeme'ẽ ojejapo haguéicha, garantía'ỹre.",
+  'legal.note': "Rei ha código ojepe'áva, oñeme'ẽ ojejapo haguéicha, garantía'ỹre.",
   'legal.terms': "Mba'éichapa ojeporu",
   'legal.support': 'Eipytyvõ tembiapópe',
   'set.deleteAllGo': 'Embogue opavave',

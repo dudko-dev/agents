@@ -62,7 +62,7 @@ An everyday assistant that runs entirely in the browser, built on
   without authorization, with headers, or with a sign-in (OAuth) - see "MCP servers".
 - **Installable** (PWA): opens offline (answers need the network), in 33 languages.
 - **Terms and support**: the start screen and Settings → App and data say what the app is (free,
-  non-commercial, provided as is, with no warranty) and link the site's
+  open source, provided as is, with no warranty) and link the site's
   [terms of use](https://agent.dudko.dev/terms/) and the project's donation page.
 - **Backup and restore**: Settings → App and data → "Back up" makes ONE file (your chats,
   settings, model choices, skills, MCP servers and, if you want, your files; your keys only

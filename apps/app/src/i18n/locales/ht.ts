@@ -241,7 +241,7 @@ const ht: Catalog = {
     'Retire kle ou yo, konvèsasyon yo, lis modèl yo ak paramèt ou yo nan navigatè sa a, ansanm ak kopi aplikasyon an san entènèt. Founisè yo pa kenbe anyen ladan yo.',
   'set.deleteAllConfirm':
     'Efase kle ou yo, konvèsasyon yo, lis modèl yo ak paramèt ou yo sou aparèy sa a? Ou pa ka defèt sa.',
-  'legal.note': 'Gratis epi pa komèsyal, li bay jan li ye a, san garanti.',
+  'legal.note': 'Gratis epi sous louvri, li bay jan li ye a, san garanti.',
   'legal.terms': 'Kondisyon itilizasyon',
   'legal.support': 'Sipòte pwojè a',
   'set.deleteAllGo': 'Efase tout',

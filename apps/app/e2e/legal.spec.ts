@@ -13,9 +13,7 @@ import { expect, test } from './test.ts'
 const legal = (page: Page) => page.getByTestId('legal')
 
 const checkLinks = async (page: Page) => {
-  await expect(legal(page)).toContainText(
-    'Free and non-commercial, provided as is, with no warranty.',
-  )
+  await expect(legal(page)).toContainText('Free and open source, provided as is, with no warranty.')
   const terms = legal(page).getByRole('link', { name: 'Terms of use' })
   await expect(terms).toHaveAttribute('href', '/terms/')
   await expect(terms).toHaveAttribute('target', '_blank')

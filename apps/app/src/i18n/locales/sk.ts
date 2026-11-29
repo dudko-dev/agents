@@ -253,7 +253,7 @@ const sk: Catalog = {
     'Odstráni z tohto prehliadača vaše kľúče, konverzácie, zoznamy modelov a nastavenia aj offline kópiu aplikácie. Poskytovatelia z toho nič neuchovávajú.',
   'set.deleteAllConfirm':
     'Vymazať vaše kľúče, konverzácie, zoznamy modelov a nastavenia z tohto zariadenia? Nedá sa to vrátiť.',
-  'legal.note': 'Zadarmo a nekomerčne, poskytované tak, ako je, bez záruky.',
+  'legal.note': 'Zadarmo a s otvoreným kódom, poskytované tak, ako je, bez záruky.',
   'legal.terms': 'Podmienky používania',
   'legal.support': 'Podporiť projekt',
   'set.deleteAllGo': 'Vymazať všetko',

@@ -244,7 +244,7 @@ const tr: Catalog = {
     'Anahtarlarınızı, sohbetlerinizi, model listelerinizi ve ayarlarınızı bu tarayıcıdan, uygulamanın çevrimdışı kopyasıyla birlikte kaldırır. Sağlayıcılar bunlardan hiçbirini saklamaz.',
   'set.deleteAllConfirm':
     'Anahtarlarınız, sohbetleriniz, model listeleriniz ve ayarlarınız bu cihazdan silinsin mi? Bu işlem geri alınamaz.',
-  'legal.note': 'Ücretsiz ve ticari değil, olduğu gibi ve hiçbir garanti olmadan sunulur.',
+  'legal.note': 'Ücretsiz ve açık kaynak, olduğu gibi ve hiçbir garanti olmadan sunulur.',
   'legal.terms': 'Kullanım koşulları',
   'legal.support': 'Projeye destek',
   'set.deleteAllGo': 'Her şeyi sil',

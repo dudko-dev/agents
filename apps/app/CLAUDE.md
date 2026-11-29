@@ -120,7 +120,7 @@ its own.
   `tests/voice.test.ts`, `e2e/voice.spec.ts` (+ mutation checks). Which providers, and why not the
   others: "Voice" under Conventions.
 - **What the app is, and its terms.** `ui/Onboarding.tsx`'s `LegalLinks`: one line (`legal.note`:
-  free, non-commercial, as is, no warranty) and two links - the site's `/terms/` (`TERMS_URL`) and
+  free, open source, as is, no warranty) and two links - the site's `/terms/` (`TERMS_URL`) and
   the project's donation page (`SUPPORT_URL`), each in a tab of its own, 40 px targets - at the
   bottom of the start screen (before any key) and in Settings → App and data. `e2e/legal.spec.ts`
   (`LEGAL_RENDERS=<dir>` writes renders). The terms themselves are the site's

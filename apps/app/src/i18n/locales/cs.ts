@@ -251,7 +251,7 @@ const cs: Catalog = {
     'Odstraní z tohoto prohlížeče vaše klíče, konverzace, seznamy modelů a nastavení i offline kopii aplikace. Poskytovatelé z toho nic neuchovávají.',
   'set.deleteAllConfirm':
     'Smazat vaše klíče, konverzace, seznamy modelů a nastavení z tohoto zařízení? Nelze to vrátit.',
-  'legal.note': 'Zdarma a nekomerční, poskytováno tak, jak je, bez záruky.',
+  'legal.note': 'Zdarma a s otevřeným kódem, poskytováno tak, jak je, bez záruky.',
   'legal.terms': 'Podmínky použití',
   'legal.support': 'Podpořit projekt',
   'set.deleteAllGo': 'Smazat vše',
