@@ -864,7 +864,11 @@ test('fit: over the total, the LARGEST picture over its share is made smaller fi
     ],
   )
   // A hook that does not bring them under: each tried once, then refused for the total.
-  const stubborn = fitter(({ picture }) => ({ bytes: picture.bytes }))
+  // (A third call would be a picture asked twice: it answers what refuses it, so the test ends.)
+  let asked = 0
+  const stubborn = fitter(({ picture }) =>
+    ++asked > 2 ? { bytes: gifOf(1, 1) } : { bytes: picture.bytes },
+  )
   await assert.rejects(
     prepareReferences(
       ['/1.png', '/2.png'].map((p) => source(p, pngOf(100, 100, 7 * MiB))),
