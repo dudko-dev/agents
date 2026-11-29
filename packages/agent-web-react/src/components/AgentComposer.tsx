@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ClipboardEvent, CSSProperties, KeyboardEvent, ReactNode, RefObject } from 'react'
 import type { RunFile, ToolApprovalMode, VirtualFileSystem } from '@dudko.dev/agent-web'
 import {
@@ -6,6 +6,8 @@ import {
   attachmentRefusal,
   filterCommands,
   formatElapsed,
+  menuKeyTarget,
+  menuSections,
   noticesOf,
   parseSlash,
   steerIntent,
@@ -35,11 +37,25 @@ import {
   XIcon,
 } from './icons.js'
 
+/** One row of the model chip's menu. */
+export interface ComposerModelOption {
+  id: string
+  label: string
+  /** A short note at the end of the row (a family, the roles it plays...). */
+  group?: string
+  /**
+   * The section the row is drawn in: consecutive rows with the same `section` go under one
+   * heading (a `role="group"` named by it), in the order given - the arrow keys go the same way.
+   * Rows without one are drawn without a heading.
+   */
+  section?: string
+}
+
 export interface ComposerModelChip {
   /** What the chip says, e.g. "Gemini 3.5 Flash". */
   label: string
   /** Models to switch to from the chip's menu (omit for a read-only label). */
-  options?: { id: string; label: string; group?: string }[]
+  options?: ComposerModelOption[]
   value?: string
   onSelect?: (id: string) => void
 }
@@ -168,6 +184,43 @@ const ModeIcon = ({ mode }: { mode: ToolApprovalMode }) =>
 
 type Menu = 'commands' | 'model' | 'mode' | undefined
 
+/**
+ * A chip's open menu by keyboard: the checked row (else the first) takes the focus when it opens,
+ * ArrowUp / ArrowDown / Home / End move between its rows in the order they are drawn (sections
+ * included), Escape closes it and gives the focus back to the chip. Tab still goes from row to row.
+ */
+const useMenuKeys = (
+  open: boolean,
+  menuRef: RefObject<HTMLDivElement | null>,
+  chipRef: RefObject<HTMLButtonElement | null>,
+  close: () => void,
+) => {
+  useEffect(() => {
+    if (!open) return
+    const menu = menuRef.current
+    const rows = menu ? [...menu.querySelectorAll<HTMLElement>('[role^="menuitem"]')] : []
+    ;(rows.find((r) => r.getAttribute('aria-checked') === 'true') ?? rows[0])?.focus()
+  }, [open, menuRef])
+  return (e: KeyboardEvent<HTMLDivElement>) => {
+    const menu = menuRef.current
+    if (!menu) return
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      close()
+      chipRef.current?.focus()
+      return
+    }
+    const rows = [...menu.querySelectorAll<HTMLElement>('[role^="menuitem"]')]
+    const to = menuKeyTarget(e.key, rows.indexOf(document.activeElement as HTMLElement), rows.length)
+    if (to === undefined) return
+    e.preventDefault()
+    rows[to].focus()
+  }
+}
+
+/** ArrowDown / ArrowUp on a closed chip opens its menu (the menu button's keys). */
+const opensMenu = (key: string): boolean => key === 'ArrowDown' || key === 'ArrowUp'
+
 let attachSeq = 0
 
 // useLayoutEffect warns during SSR; menus only exist in the browser anyway.
@@ -291,6 +344,10 @@ export const AgentComposer = ({
   const rootRef = useRef<HTMLDivElement>(null)
   const modelRef = useRef<HTMLSpanElement>(null)
   const modeRef = useRef<HTMLSpanElement>(null)
+  const modelChipRef = useRef<HTMLButtonElement>(null)
+  const modeChipRef = useRef<HTMLButtonElement>(null)
+  const modelMenuRef = useRef<HTMLDivElement>(null)
+  const modeMenuRef = useRef<HTMLDivElement>(null)
   // Where the drop overlay goes: over the whole drop zone, not just the input.
   const [dropRect, setDropRect] = useState<CSSProperties>()
   // A narrow composer (a phone, a side panel) keeps one toolbar row by
@@ -435,6 +492,9 @@ export const AgentComposer = ({
   const commandsStyle = useMenuPlacement(paletteOpen, rootRef, 'stretch')
   const modelStyle = useMenuPlacement(menu === 'model', modelRef, 'left')
   const modeStyle = useMenuPlacement(menu === 'mode', modeRef, 'right')
+  const closeMenu = () => setMenu(undefined)
+  const modelMenuKeys = useMenuKeys(menu === 'model', modelMenuRef, modelChipRef, closeMenu)
+  const modeMenuKeys = useMenuKeys(menu === 'mode', modeMenuRef, modeChipRef, closeMenu)
 
   useEffect(() => setActive(0), [text, menu])
 
@@ -974,8 +1034,15 @@ export const AgentComposer = ({
           <span className="awr-popwrap awr-popwrap--model" ref={modelRef}>
             <button
               type="button"
+              ref={modelChipRef}
               className="awr-tchip awr-tchip--btn"
               onClick={() => setMenu(menu === 'model' ? undefined : 'model')}
+              onKeyDown={(e) => {
+                if (menu !== 'model' && opensMenu(e.key)) {
+                  e.preventDefault()
+                  setMenu('model')
+                }
+              }}
               aria-haspopup="menu"
               aria-expanded={menu === 'model'}
               title={[model?.label, thinkingLabel].filter(Boolean).join(' · ')}
@@ -986,7 +1053,13 @@ export const AgentComposer = ({
               )}
             </button>
             {menu === 'model' && (
-              <div className="awr-menu awr-menu--pop" style={modelStyle} role="menu">
+              <div
+                className="awr-menu awr-menu--pop"
+                style={modelStyle}
+                role="menu"
+                ref={modelMenuRef}
+                onKeyDown={modelMenuKeys}
+              >
                 {thinking && (
                   <>
                     <div className="awr-menu__head">{L.thinking}</div>
@@ -1010,22 +1083,46 @@ export const AgentComposer = ({
                 {model?.options?.length ? (
                   <>
                     <div className="awr-menu__head">{L.model}</div>
-                    {model.options.map((o) => (
-                      <button
-                        key={o.id}
-                        type="button"
-                        role="menuitemradio"
-                        aria-checked={model.value === o.id}
-                        className={`awr-menu__item${model.value === o.id ? ' is-active' : ''}`}
-                        onClick={() => {
-                          model.onSelect?.(o.id)
-                          setMenu(undefined)
-                        }}
-                      >
-                        {o.label}
-                        {o.group && <span className="awr-menu__group">{o.group}</span>}
-                      </button>
-                    ))}
+                    {menuSections(model.options).map((run, i, runs) => {
+                      const rows = run.options.map((o) => (
+                        <button
+                          key={o.id}
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={model.value === o.id}
+                          className={`awr-menu__item${model.value === o.id ? ' is-active' : ''}`}
+                          onClick={() => {
+                            model.onSelect?.(o.id)
+                            setMenu(undefined)
+                          }}
+                        >
+                          {o.label}
+                          {o.group && <span className="awr-menu__group">{o.group}</span>}
+                        </button>
+                      ))
+                      if (run.section)
+                        return (
+                          <div
+                            key={`s${i}`}
+                            role="group"
+                            aria-label={run.section}
+                            className="awr-menu__section"
+                          >
+                            <div className="awr-menu__head awr-menu__sectionhead" aria-hidden="true">
+                              {run.section}
+                            </div>
+                            {rows}
+                          </div>
+                        )
+                      // Rows without a section after a section: set apart by a rule.
+                      return runs[i - 1]?.section ? (
+                        <div key={`s${i}`} className="awr-menu__section awr-menu__section--plain">
+                          {rows}
+                        </div>
+                      ) : (
+                        <Fragment key={`s${i}`}>{rows}</Fragment>
+                      )
+                    })}
                   </>
                 ) : null}
               </div>
@@ -1040,9 +1137,16 @@ export const AgentComposer = ({
           <span className="awr-popwrap" ref={modeRef}>
             <button
               type="button"
+              ref={modeChipRef}
               className={`awr-tchip awr-tchip--btn awr-mode awr-mode--${agent.approvalMode}`}
               title={MODE_CHIP[agent.approvalMode].hint}
               onClick={() => setMenu(menu === 'mode' ? undefined : 'mode')}
+              onKeyDown={(e) => {
+                if (menu !== 'mode' && opensMenu(e.key)) {
+                  e.preventDefault()
+                  setMenu('mode')
+                }
+              }}
               aria-haspopup="menu"
               aria-expanded={menu === 'mode'}
               aria-label={`${L.toolConsent}: ${MODE_CHIP[agent.approvalMode].label}`}
@@ -1051,7 +1155,13 @@ export const AgentComposer = ({
               {!compactBar && ` ${MODE_CHIP[agent.approvalMode].label}`}
             </button>
             {menu === 'mode' && (
-              <div className="awr-menu awr-menu--pop" style={modeStyle} role="menu">
+              <div
+                className="awr-menu awr-menu--pop"
+                style={modeStyle}
+                role="menu"
+                ref={modeMenuRef}
+                onKeyDown={modeMenuKeys}
+              >
                 <div className="awr-menu__head">{L.toolConsent}</div>
                 {MODES.map((m) => (
                   <button

@@ -54,6 +54,8 @@ const hu: Catalog = {
     'A választ nem sikerült befejezni. Próbálja újra; ha ismétlődik, ellenőrizze a szolgáltatót és modelljeit a beállításokban.',
   'tiers.title': 'Modellek',
   'tiers.lead': 'Az Ön számára választva a(z) {provider} kínálatából. Bármelyik lecserélhető.',
+  'tiers.leadAll':
+    'Az Ön számára választva a szolgáltatói kínálatából. Minden szerephez bármelyikük bármely modellje választható.',
   'tiers.smart': 'Okos',
   'tiers.smartHint': 'Megtervezi a munkát, és megírja a választ.',
   'tiers.medium': 'Kiegyensúlyozott',
@@ -62,6 +64,11 @@ const hu: Catalog = {
   'tiers.single':
     'A csevegés mindenre a(z) {model} modellt használja. Ez a három újra érvényes, ha a csevegésben az „Automatikus” lehetőséget választja.',
   'tiers.cheapHint': 'Egyszerű lépések a legalacsonyabb áron.',
+  'tiers.acrossHint':
+    'Minden szerepet az összes szolgáltatója közül választunk: a legerősebb modellt az „Okos”, a legjobb ár-érték arányút a „Kiegyensúlyozott”, a legolcsóbbat a „Gyors” szerephez. Minden hívás a saját szolgáltatójához megy, annak saját kulcsával.',
+  'tiers.fallback':
+    'Az Ön által választott {model} ({provider}) most nem érhető el, ezért ehhez a szerephez az „Automatikus” beállítás érvényes.',
+  'tiers.inUse': 'Használatban',
   'tiers.auto': 'Automatikus',
   'tiers.window': '{tokens} token kontextus',
   'tiers.count': { one: '{count} megfelelő modell', other: '{count} megfelelő modell' },
@@ -71,6 +78,8 @@ const hu: Catalog = {
   'tiers.refresh': 'Lista frissítése',
   'tiers.continue': 'Beszélgetés indítása',
   'unavail.message': 'A(z) {model} ({tier}) modell ezzel a kulccsal nem érhető el.',
+  'unavail.noBalance': '{model} ({tier}): a(z) {provider}-fiók egyenlege elfogyott.',
+  'unavail.refused': '{model} ({tier}): a(z) {provider} nem fogadta el a kulcsot.',
   'unavail.action': 'Másik modell választása',
   'reason.newest': 'a legújabb {family}',
   'reason.newestPreview': 'a legújabb {family}, előzetes verzió',
@@ -81,6 +90,7 @@ const hu: Catalog = {
   'reason.reused': 'ugyanaz, mint „{tier}”',
   'reason.only': 'az egyetlen megfelelő modell',
   'reason.override': 'az Ön választása',
+  'reason.across': '{reason}, a szolgáltatói közül a legjobb erre a szerepre',
   'chat.emptyTitle': 'Miben segíthetek?',
   'chat.emptyLead':
     'Kérdezzen bármilyen nyelven. Pontos válaszokhoz — összegek, dátumok, egy lista rendbetétele — egy kis programot is futtathatok.',
@@ -91,6 +101,7 @@ const hu: Catalog = {
   'chat.settings': 'Beállítások',
   'chat.provider': 'Szolgáltató',
   'chat.auto': 'Automatikus',
+  'chat.autoAcross': 'Automatikus, minden szolgáltatóból',
   'chat.allModels': 'Minden modell…',
   'files.add': 'Fájlok hozzáadása',
   'files.downloadAll': 'Összes letöltése (.zip)',
@@ -146,7 +157,7 @@ const hu: Catalog = {
   'set.models': 'Modellek',
   'set.data': 'Az Ön adatai',
   'set.dataText':
-    'A kulcsok, a csevegések és a beállítások ebben a böngészőben maradnak. Az üzenetek csak a csevegésben válaszoló szolgáltatóhoz jutnak el.',
+    'A kulcsok, a csevegések és a beállítások ebben a böngészőben maradnak. Az üzenetek csak azokhoz a szolgáltatókhoz jutnak el, amelyek modelljei a csevegésben válaszolnak, mindegyikhez a saját kulcsával.',
   'set.dataFiles':
     'Az Ön által hozzáadott és az asszisztens által írt fájlok is ebben a böngészőben tárolódnak, és minden mással együtt törlődnek.',
   'set.deleteAll': 'Minden törlése erről az eszközről',

@@ -148,7 +148,7 @@ page that can move is moved, header and composer with it. For a transcript of yo
 
 | Prop | |
 | --- | --- |
-| `model` | `{ label, options?, value?, onSelect? }` — chip and switcher |
+| `model` | `{ label, options?, value?, onSelect? }` — chip and switcher. An option is `{ id, label, group?, section? }`: `group` is a note at the end of its row; consecutive options with the same `section` go under one heading (a `role="group"` named by it), in the order given - see [below](#the-model-menu-sections-and-keys) |
 | `thinking` | `{ value, options?, onChange }` — shown next to the model; default levels `off` (the provider's default), `none` (thinking off), `low`, `medium`, `high` |
 | `commands` / `builtinCommands` / `skillCommands` | slash commands |
 | `attachments` | `false`, or `{ accept, maxBytes, imageMaxDimension, imageMaxPixels }` |
@@ -162,6 +162,38 @@ page that can move is moved, header and composer with it. For a transcript of yo
 | `compactWidth` | below this width (px) the toolbar chips show icons and numbers only (default 460) |
 | `renderAttachment` | render a pending attachment chip yourself |
 | `labels`, `placeholder`, `disabled`, `className` | |
+
+### The model menu: sections and keys
+
+The model chip's menu draws its options in the order given. Give options a `section` and each run
+of options that share one goes under its heading - a provider's models under its name, say:
+
+```tsx
+<AgentComposer
+  model={{
+    label: 'Auto',
+    value,
+    onSelect,
+    options: [
+      { id: 'auto', label: 'Auto', group: 'the three tiers' },
+      { id: 'google|gemini-3.8-flash', label: 'Gemini 3.8 Flash', section: 'Google AI' },
+      { id: 'anthropic|claude-opus-5-5', label: 'Claude Opus 5.5', section: 'Anthropic' },
+      { id: 'all', label: 'All models…' },
+    ],
+  }}
+/>
+```
+
+- A section is a `role="group"` named by its heading; options without one are drawn without a
+  heading, set apart from a section before them by a rule. A section that comes back later in the
+  list is drawn again where it is: options are never moved (`menuSections(options)` is the same
+  grouping as a pure function).
+- The keys, in both chip menus (model and consent): when the menu opens the checked row has the
+  focus (else the first); ArrowDown / ArrowUp move to the next / previous row, through the
+  sections and round at the ends, Home / End to the first / last (`menuKeyTarget`); Enter or Space
+  picks the row; Escape closes the menu and gives the focus back to the chip; Tab still moves
+  from row to row. ArrowDown or ArrowUp on the chip opens its menu.
+- No label of the package is involved: the headings are the host's text.
 
 Speech to text uses `SpeechRecognition` / `webkitSpeechRecognition` (Chrome,
 Edge, Safari). In Chrome the audio is recognised by Google's service; the mic

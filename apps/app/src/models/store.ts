@@ -1,4 +1,4 @@
-import { useMemo, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { ProviderError, asProviderError } from '../providers/errors.ts'
 import { listModels } from '../providers/registry.ts'
 import type { Listing, ProviderId } from '../providers/types.ts'
@@ -6,14 +6,14 @@ import { deleteModels, getModels, putModels, type ModelsRecord } from '../state/
 import { getCredential } from '../state/vault.ts'
 import { onOtherTabChange } from '../storage.ts'
 import { eligibleModels } from './tiers.ts'
-import type { Tier } from './families.ts'
-import { LISTING_SCHEMA, applyOverrides, isOutdated, isStale, pickTiers } from './tiers.ts'
+import { LISTING_SCHEMA, isOutdated, isStale, pickTiers } from './tiers.ts'
 import { imageModels, pickImageModel } from './image.ts'
 
 /**
  * The one owner of the providers' model listings: reading them (IndexedDB), refreshing them (on
  * demand, or when older than seven days), storing a new one (a key connected or checked again),
- * the user's overrides, forgetting a provider. Every view reads it through `useModels`
+ * the choices kept before settings version 4 (`overrides`, read as the chat provider's),
+ * forgetting a provider. Every view reads it through `useModels` / `useListings`
  * (`useSyncExternalStore`), so a change anywhere - Settings' "Check the key", the Models screen -
  * is the picks everywhere at once.
  */
@@ -29,9 +29,12 @@ const EMPTY: ModelsEntry = { loaded: false, refreshing: false }
 const entries = new Map<ProviderId, ModelsEntry>()
 const listeners = new Set<() => void>()
 const loading = new Set<ProviderId>()
+// Changes with every entry: what `useListings` keys its snapshot on.
+let revision = 0
 
 const set = (provider: ProviderId, patch: Partial<ModelsEntry>) => {
   entries.set(provider, { ...(entries.get(provider) ?? EMPTY), ...patch })
+  revision++
   for (const l of listeners) l()
 }
 
@@ -86,17 +89,6 @@ export const modelsStore = {
     set(provider, { record, loaded: true, error: undefined })
   },
 
-  async setOverride(provider: ProviderId, tier: Tier, id: string | undefined): Promise<void> {
-    const record = entries.get(provider)?.record
-    if (!record) return
-    const overrides = { ...record.overrides }
-    if (id) overrides[tier] = id
-    else delete overrides[tier]
-    const next = { ...record, overrides }
-    set(provider, { record: next })
-    await putModels(next)
-  },
-
   /** The person's image model for a provider (undefined: back to the app's pick). */
   async setImageModel(provider: ProviderId, id: string | undefined): Promise<void> {
     const record = entries.get(provider)?.record
@@ -115,6 +107,7 @@ export const modelsStore = {
   /** Everything forgotten (the "delete everything" of Settings). */
   reset(): void {
     entries.clear()
+    revision++
     for (const l of listeners) l()
   },
 }
@@ -123,11 +116,50 @@ export const modelsStore = {
 onOtherTabChange('models', () => {
   for (const id of [...entries.keys()]) {
     entries.delete(id)
+    revision++
     void modelsStore.load(id)
   }
 })
 
-/** A provider's models: the record, the three picks with the user's overrides, the eligible list. */
+/** The same snapshot while nothing changed (`useSyncExternalStore` asks for it on every render). */
+const snapshots = new Map<string, { revision: number; value: ModelsEntry[] }>()
+const snapshotOf = (providers: readonly ProviderId[]): ModelsEntry[] => {
+  const key = providers.join(',')
+  const cached = snapshots.get(key)
+  if (cached && cached.revision === revision) return cached.value
+  const value = providers.map((p) => modelsStore.get(p))
+  snapshots.set(key, { revision, value })
+  return value
+}
+const NONE: ModelsEntry[] = []
+
+/**
+ * The listings of several providers at once (the connected ones: the roles may be any of their
+ * models), each read when first asked for. `loaded`: every one was read (it may have none).
+ */
+export const useListings = (providers: readonly ProviderId[]) => {
+  const list = useSyncExternalStore(
+    modelsStore.subscribe,
+    () => snapshotOf(providers),
+    () => NONE,
+  )
+  useEffect(() => {
+    for (const p of providers) if (!modelsStore.get(p).loaded) void modelsStore.load(p)
+  }, [providers, list])
+  const loaded = list.length === providers.length && list.every((e) => e.loaded)
+  const listings = useMemo(
+    () =>
+      list.flatMap((e, i) =>
+        e.record && e.record.provider === providers[i]
+          ? [{ provider: providers[i], models: e.record.listing.models }]
+          : [],
+      ),
+    [list, providers],
+  )
+  return { entries: list, listings, loaded }
+}
+
+/** A provider's models: the record, its own three picks, the eligible list. */
 export const useModels = (provider: ProviderId | undefined) => {
   const entry = useSyncExternalStore(
     modelsStore.subscribe,
@@ -136,12 +168,11 @@ export const useModels = (provider: ProviderId | undefined) => {
   )
   if (provider && !entry.loaded) void modelsStore.load(provider)
   const { record } = entry
+  // The provider's own three (what Auto picks from it); the person's choices are per role, across
+  // providers, in the settings (`models/roles.ts`).
   const picks = useMemo(() => {
     if (!record || !provider || record.provider !== provider) return undefined
-    const auto = pickTiers(provider, record.listing.models)
-    return auto
-      ? applyOverrides(provider, auto, record.overrides, record.listing.models)
-      : undefined
+    return pickTiers(provider, record.listing.models)
   }, [record, provider])
   const eligible = useMemo(
     () => (record && provider ? eligibleModels(provider, record.listing.models) : []),
@@ -168,7 +199,5 @@ export const useModels = (provider: ProviderId | undefined) => {
     setImageModel: (id: string | undefined) =>
       provider ? modelsStore.setImageModel(provider, id) : Promise.resolve(),
     refresh: () => (provider ? modelsStore.refresh(provider).catch(() => {}) : Promise.resolve()),
-    setOverride: (tier: Tier, id: string | undefined) =>
-      provider ? modelsStore.setOverride(provider, tier, id) : Promise.resolve(),
   }
 }

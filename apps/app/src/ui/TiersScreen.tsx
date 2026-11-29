@@ -2,13 +2,16 @@ import { useId } from 'react'
 import { useI18n } from '../i18n/react.tsx'
 import { formatDateTime, formatTokens, type Translate } from '../i18n/format.ts'
 import { TIERS, type Tier } from '../models/families.ts'
-import type { PickReason, TierPicks } from '../models/tiers.ts'
+import type { ProviderListing, RolePicks } from '../models/rank.ts'
+import type { RoleFallback, RoleModel, RoleModels } from '../models/roles.ts'
+import { useModels } from '../models/store.ts'
+import { eligibleModels, type PickReason } from '../models/tiers.ts'
 import { PROVIDERS } from '../providers/registry.ts'
-import type { Listing, ModelInfo, ProviderId } from '../providers/types.ts'
-import type { ProviderError } from '../providers/errors.ts'
+import type { ModelInfo, ProviderId } from '../providers/types.ts'
 import { ErrorText } from './KeyForm.tsx'
+import { Switch } from './settings/Switch.tsx'
 
-const TIER_TEXT: Record<
+export const TIER_TEXT: Record<
   Tier,
   [
     'tiers.smart' | 'tiers.medium' | 'tiers.cheap',
@@ -39,51 +42,138 @@ export const reasonText = (t: Translate, reason: PickReason): string => {
       return t('reason.only')
     case 'override':
       return t('reason.override')
+    case 'across':
+      return t('reason.across', { reason: reasonText(t, reason.of) })
   }
+}
+
+/** A role's choice that could not be used, in words: the model (its id when the list is gone) and whose. */
+export const fallbackText = (
+  t: Translate,
+  fallback: RoleFallback,
+  listings: readonly ProviderListing[],
+): string => {
+  const { provider, id } = fallback.choice
+  const known = listings.find((l) => l.provider === provider)?.models.find((m) => m.id === id)
+  return t('tiers.fallback', { model: known?.label ?? id, provider: PROVIDERS[provider].label })
 }
 
 const optionLabel = (m: ModelInfo) => (m.label === m.id ? m.id : `${m.label} · ${m.id}`)
 
-/** The three models picked for a provider, why, and a choice from its whole list for each. */
+/** A role's choice as the value of its `<select>`; '' is Auto. */
+export const choiceValue = (choice: RoleModel | undefined): string =>
+  choice ? `${choice.provider}|${choice.id}` : ''
+
+const choiceOf = (value: string): RoleModel | undefined => {
+  const bar = value.indexOf('|')
+  if (bar <= 0) return undefined
+  const provider = value.slice(0, bar) as ProviderId
+  return PROVIDERS[provider] ? { provider, id: value.slice(bar + 1) } : undefined
+}
+
+/** One provider's list: how many models, from when, and "Refresh the list". */
+const ListingLine = ({ provider, named }: { provider: ProviderId; named: boolean }) => {
+  const { t, locale } = useI18n()
+  const m = useModels(provider)
+  if (!m.record) return null
+  return (
+    <>
+      <p className="muted small" data-listing={provider}>
+        {named ? `${PROVIDERS[provider].label}: ` : ''}
+        {t('tiers.count', { count: m.eligible.length })} ·{' '}
+        {t('tiers.updated', { date: formatDateTime(locale, m.record.listing.fetchedAt) })}{' '}
+        <button
+          type="button"
+          className="linkbtn"
+          onClick={() => void m.refresh()}
+          disabled={m.refreshing}
+        >
+          {t('tiers.refresh')}
+        </button>
+      </p>
+      {m.error && <ErrorText error={m.error} />}
+    </>
+  )
+}
+
+/**
+ * Models: the three roles, the model each runs on and on which provider, why, and a choice for
+ * each from every connected provider's list (Auto, then each provider's models in a group of its
+ * own). With more than one provider: "Auto across providers". A choice that cannot be used any
+ * more says so, and the role runs on Auto.
+ */
 export const TiersScreen = ({
   provider,
-  listing,
+  connected,
   picks,
-  eligible,
-  overrides,
-  onOverride,
-  onRefresh,
-  refreshing,
-  error,
+  fallbacks,
+  listings,
+  choices,
+  onChoice,
+  across,
+  onAcross,
   onContinue,
 }: {
+  /** The provider the screen was opened for (after its key was connected, or from its row). */
   provider: ProviderId
-  listing: Listing
-  picks: TierPicks
-  eligible: ModelInfo[]
-  overrides: Partial<Record<Tier, string>>
-  onOverride: (tier: Tier, id: string | undefined) => void
-  onRefresh: () => void
-  refreshing: boolean
-  error?: ProviderError
+  connected: readonly ProviderId[]
+  /** The roles in use (Auto - or Auto across providers - with the choices on top). */
+  picks: RolePicks
+  fallbacks: readonly RoleFallback[]
+  listings: readonly ProviderListing[]
+  choices: RoleModels
+  onChoice: (tier: Tier, choice: RoleModel | undefined) => void
+  across: boolean
+  onAcross: (on: boolean) => void
   onContinue: () => void
 }) => {
   const { t, locale } = useI18n()
   const base = useId()
+  const several = connected.length > 1
+  // The selects' groups: each connected provider's models, the one the screen is for first.
+  const groups = [provider, ...connected.filter((p) => p !== provider)].flatMap((p) => {
+    const listing = listings.find((l) => l.provider === p)
+    return listing ? [{ provider: p, models: eligibleModels(p, listing.models) }] : []
+  })
+  const options = (models: ModelInfo[], p: ProviderId) =>
+    models.map((m) => (
+      <option key={`${p}|${m.id}`} value={choiceValue({ provider: p, id: m.id })}>
+        {optionLabel(m)}
+      </option>
+    ))
   return (
     <section className="tiers" aria-label={t('tiers.title')}>
-      <p className="lead">{t('tiers.lead', { provider: PROVIDERS[provider].label })}</p>
+      <p className="lead">
+        {several ? t('tiers.leadAll') : t('tiers.lead', { provider: PROVIDERS[provider].label })}
+      </p>
+      {several && (
+        <div className="card across" data-testid="across">
+          <div className="across__row">
+            <span className="across__name" id={`${base}-across`}>
+              {t('chat.autoAcross')}
+            </span>
+            <Switch checked={across} label={t('chat.autoAcross')} onChange={onAcross} />
+          </div>
+          <p className="muted small">{t('tiers.acrossHint')}</p>
+        </div>
+      )}
       <ul className="tierlist" role="list">
         {TIERS.map((tier) => {
           const pick = picks[tier]
           const id = `${base}-${tier}`
+          const fallback = fallbacks.find((f) => f.tier === tier)
+          // A choice in use is selected; one that fell back to Auto is not (the note says it).
+          const value = fallback ? '' : choiceValue(choices[tier])
           return (
-            <li key={tier} className="card tier" data-tier={tier}>
+            <li key={tier} className="card tier" data-tier={tier} data-provider={pick.provider}>
               <div className="tier__head">
                 <label htmlFor={id} className="tier__name">
                   {t(TIER_TEXT[tier][0])}
                 </label>
                 <span className="tier__hint">{t(TIER_TEXT[tier][1])}</span>
+                {several && (
+                  <span className="badge tier__provider">{PROVIDERS[pick.provider].label}</span>
+                )}
               </div>
               <p className="tier__model">{pick.model.label}</p>
               <p className="tier__reason">
@@ -92,32 +182,34 @@ export const TiersScreen = ({
                   ? ` · ${t('tiers.window', { tokens: formatTokens(locale, pick.model.contextWindow) })}`
                   : ''}
               </p>
+              {fallback && (
+                <p className="note tier__fallback" role="status">
+                  {fallbackText(t, fallback, listings)}
+                </p>
+              )}
               <select
                 id={id}
                 className="select"
-                value={overrides[tier] ?? ''}
-                onChange={(e) => onOverride(tier, e.target.value || undefined)}
+                value={value}
+                onChange={(e) => onChoice(tier, choiceOf(e.target.value))}
               >
                 <option value="">{t('tiers.auto')}</option>
-                {eligible.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {optionLabel(m)}
-                  </option>
-                ))}
+                {several
+                  ? groups.map((g) => (
+                      <optgroup key={g.provider} label={PROVIDERS[g.provider].label}>
+                        {options(g.models, g.provider)}
+                      </optgroup>
+                    ))
+                  : groups.map((g) => options(g.models, g.provider))}
               </select>
             </li>
           )
         })}
       </ul>
       {picks.distinct < 3 && <p className="note">{t('tiers.reused')}</p>}
-      <p className="muted small">
-        {t('tiers.count', { count: eligible.length })} ·{' '}
-        {t('tiers.updated', { date: formatDateTime(locale, listing.fetchedAt) })}{' '}
-        <button type="button" className="linkbtn" onClick={onRefresh} disabled={refreshing}>
-          {t('tiers.refresh')}
-        </button>
-      </p>
-      {error && <ErrorText error={error} />}
+      {groups.map((g) => (
+        <ListingLine key={g.provider} provider={g.provider} named={several} />
+      ))}
       <button type="button" className="btn btn--primary" onClick={onContinue}>
         {t('tiers.continue')}
       </button>

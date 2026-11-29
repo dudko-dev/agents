@@ -1,8 +1,11 @@
 import { Suspense, lazy, useState } from 'react'
 import type { MessageKey } from '../i18n/en.ts'
 import { useI18n } from '../i18n/react.tsx'
+import { TIERS } from '../models/families.ts'
 import { canMakeImages, pickImageModel } from '../models/image.ts'
-import { useModels } from '../models/store.ts'
+import type { RolePicks } from '../models/rank.ts'
+import type { RoleFallback, RoleModel } from '../models/roles.ts'
+import { useListings, useModels } from '../models/store.ts'
 import { asProviderError, type ProviderError } from '../providers/errors.ts'
 import { PROVIDERS, PROVIDER_ORDER } from '../providers/registry.ts'
 import type { ProviderId } from '../providers/types.ts'
@@ -11,6 +14,8 @@ import { PICTURE_CHOICES, type PictureChoice } from '../state/settings.ts'
 import { InstallSection } from './Install.tsx'
 import { ErrorText } from './KeyForm.tsx'
 import { LanguageSelect } from './LanguageSelect.tsx'
+import { Switch } from './settings/Switch.tsx'
+import { TIER_TEXT, fallbackText } from './TiersScreen.tsx'
 
 /** Skills and MCP servers bring the core's parser and the MCP connector: chunks of their own. */
 const SkillsSection = lazy(() => import('./settings/SkillsSection.tsx'))
@@ -28,20 +33,80 @@ const TAB_LABEL: Record<SettingsTab, MessageKey> = {
   app: 'set.tabApp',
 }
 
-/** A connected provider's three models, and the way to change them. */
-const ModelsRow = ({
-  id,
-  chosen,
+/**
+ * The roles in use: the model each runs on and on which provider, a choice that fell back to
+ * Auto, the one model chosen in the chat's menu, "Auto across providers" (with several), and the
+ * way to change them.
+ */
+const RolesRow = ({
+  roles,
+  single,
+  connected,
+  across,
+  onAcross,
   onModels,
 }: {
-  id: ProviderId
-  /** The one model chosen in the chat's menu for this provider, if any. */
-  chosen: string | undefined
+  roles: { picks: RolePicks | undefined; fallbacks: RoleFallback[] }
+  single: RoleModel | undefined
+  connected: ProviderId[]
+  across: boolean
+  onAcross: (on: boolean) => void
   onModels: () => void
 }) => {
   const { t } = useI18n()
-  const { picks, eligible } = useModels(id)
-  const single = eligible.find((m) => m.id === chosen)
+  const { listings } = useListings(connected)
+  const several = connected.length > 1
+  const { picks } = roles
+  const one = single
+    ? listings.find((l) => l.provider === single.provider)?.models.find((m) => m.id === single.id)
+    : undefined
+  return (
+    <li className="card prow" data-roles>
+      <div className="prow__head">
+        <span className="prow__name">{t('tiers.inUse')}</span>
+      </div>
+      {picks && (
+        <dl className="picks">
+          {TIERS.map((tier) => (
+            <div key={tier} data-tier={tier}>
+              <dt className="muted small">{t(TIER_TEXT[tier][0])}</dt>
+              <dd>
+                <span className="picks__model">{picks[tier].model.label}</span>
+                {several && (
+                  <span className="badge tier__provider">
+                    {PROVIDERS[picks[tier].provider].label}
+                  </span>
+                )}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {roles.fallbacks.map((f) => (
+        <p key={f.tier} className="note" data-fallback={f.tier}>
+          {t(TIER_TEXT[f.tier][0])}: {fallbackText(t, f, listings)}
+        </p>
+      ))}
+      {single && one && <p className="note">{t('tiers.single', { model: one.label })}</p>}
+      {several && (
+        <div className="across__row">
+          <span className="across__name">{t('chat.autoAcross')}</span>
+          <Switch checked={across} label={t('chat.autoAcross')} onChange={onAcross} />
+        </div>
+      )}
+      <div className="prow__actions">
+        <button type="button" className="btn btn--small" onClick={onModels}>
+          {t('set.models')}
+        </button>
+      </div>
+    </li>
+  )
+}
+
+/** A connected provider's own three models (what Auto picks from it), and the way to the list. */
+const ModelsRow = ({ id, onModels }: { id: ProviderId; onModels: () => void }) => {
+  const { t } = useI18n()
+  const { picks } = useModels(id)
   return (
     <li className="card prow" data-models={id}>
       <div className="prow__head">
@@ -49,15 +114,14 @@ const ModelsRow = ({
       </div>
       {picks && (
         <dl className="picks">
-          {(['smart', 'medium', 'cheap'] as const).map((tier) => (
+          {TIERS.map((tier) => (
             <div key={tier}>
-              <dt className="muted small">{t(`tiers.${tier}`)}</dt>
+              <dt className="muted small">{t(TIER_TEXT[tier][0])}</dt>
               <dd>{picks[tier].model.label}</dd>
             </div>
           ))}
         </dl>
       )}
-      {single && <p className="note">{t('tiers.single', { model: single.label })}</p>}
       <div className="prow__actions">
         <button type="button" className="btn btn--small" onClick={onModels}>
           {t('set.models')}
@@ -297,7 +361,10 @@ export const SettingsScreen = ({
   onPictures,
   skillsOff,
   onSkillsOff,
-  chatModels,
+  single,
+  roles,
+  across,
+  onAcross,
   install,
   onUse,
   onConnect,
@@ -317,8 +384,13 @@ export const SettingsScreen = ({
   onPictures: (choice: PictureChoice) => void
   skillsOff: string[]
   onSkillsOff: (names: string[]) => void
-  /** The one model chosen per provider in the chat's menu (none: Auto). */
-  chatModels: Partial<Record<ProviderId, string>>
+  /** The one model chosen in the chat's menu (none: Auto). */
+  single: RoleModel | undefined
+  /** The roles in use, and the choices that fell back to Auto. */
+  roles: { picks: RolePicks | undefined; fallbacks: RoleFallback[] }
+  /** "Auto across providers" (with more than one provider connected). */
+  across: boolean
+  onAcross: (on: boolean) => void
   install: ReturnType<typeof useInstall>
   onUse: (id: ProviderId) => void
   onConnect: (id: ProviderId) => void
@@ -383,13 +455,16 @@ export const SettingsScreen = ({
               <p className="note">{t('onb.pick')}</p>
             ) : (
               <ul className="prows" role="list">
+                <RolesRow
+                  roles={roles}
+                  single={single}
+                  connected={connected}
+                  across={across}
+                  onAcross={onAcross}
+                  onModels={() => onModels(operator ?? connected[0])}
+                />
                 {connected.map((id) => (
-                  <ModelsRow
-                    key={id}
-                    id={id}
-                    chosen={chatModels[id]}
-                    onModels={() => onModels(id)}
-                  />
+                  <ModelsRow key={id} id={id} onModels={() => onModels(id)} />
                 ))}
               </ul>
             )}

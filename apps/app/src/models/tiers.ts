@@ -12,6 +12,8 @@ export type PickReason =
   | { code: 'reused'; of: Tier }
   | { code: 'only' }
   | { code: 'override' }
+  /** Auto across providers: this provider's own pick (`of`) was the best of all for the role. */
+  | { code: 'across'; of: PickReason }
 
 export interface TierPick {
   model: ModelInfo

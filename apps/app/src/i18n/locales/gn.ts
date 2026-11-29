@@ -54,6 +54,8 @@ const gn: Catalog = {
     'Mbohovái ndaikatúi oñembopaha. Eñeha’ã jey; ojejapo jeýramo, ehesa’ỹijo proveedor ha imodelokuéra ñemboheko-pe.',
   'tiers.title': 'Modelokuéra',
   'tiers.lead': 'Ojeporavo ndéve {provider} ome’ẽva apytégui. Ikatu emoambue oimeraẽva.',
+  'tiers.leadAll':
+    'Ojeporavo ndéve ne me’ẽhára ome’ẽva apytégui. Peteĩteĩ tembiaporã ikatu oimeraẽ modelo oimeraẽ me’ẽhára mba’e.',
   'tiers.smart': 'Arandu',
   'tiers.smartHint': 'Ohesa’ỹijo tembiapo ha ohai mbohovái.',
   'tiers.medium': 'Ojoja',
@@ -62,6 +64,11 @@ const gn: Catalog = {
   'tiers.single':
     'Chat oipuru {model} opa mba’erã. Ko’ã mbohapy oiko jey reiporavo vove “Ijeheguiete” chat-pe.',
   'tiers.cheapHint': 'Tembiapo hasy’ỹva, hepy’ive’ỹme.',
+  'tiers.acrossHint':
+    'Peteĩteĩ tembiaporã ojeporavo opaite ne me’ẽhára apytégui: imbaretevéva "Arandu"-pe guarã, iporãvéva hepýpe "Ojoja"-pe guarã, ihepy’ive’ỹva "Pya’e"-pe guarã. Peteĩteĩ jehenói oho ijehegua me’ẽhárape, ijehegua clave ndive.',
+  'tiers.fallback':
+    'Ne poravopyre, {model} ({provider}), ndaipóri ko’ág̃a, upévare ko tembiaporãme ojeporu "Ijeheguiete".',
+  'tiers.inUse': 'Ojeporúva',
   'tiers.auto': 'Ijehegui',
   'tiers.window': '{tokens} token contexto',
   'tiers.count': { one: '{count} modelo oiporãva', other: '{count} modelo oiporãva' },
@@ -71,6 +78,8 @@ const gn: Catalog = {
   'tiers.refresh': 'Embopyahu lista',
   'tiers.continue': 'Eñepyrũ eñomongeta',
   'unavail.message': '{model} ({tier}) ndaipóri ko clave ndive.',
+  'unavail.noBalance': '{model} ({tier}): {provider} cuenta saldo opáma.',
+  'unavail.refused': '{model} ({tier}): {provider} nomoneĩri clave.',
   'unavail.action': 'Eiporavo ambue modelo',
   'reason.newest': '{family} ipyahuvéva',
   'reason.newestPreview': '{family} ipyahuvéva, ñeha’ãrã',
@@ -81,6 +90,7 @@ const gn: Catalog = {
   'reason.reused': 'peteĩchagua «{tier}» ndive',
   'reason.only': 'modelo oiporãva peteĩñoha',
   'reason.override': 'ne poravopyre',
+  'reason.across': '{reason}, iporãvéva ne me’ẽhára apytépe ko tembiaporãme g̃uarã',
   'chat.emptyTitle': '¿Mba’éicha ikatu roipytyvõ?',
   'chat.emptyLead':
     'Eporandu oimeraẽ ñe’ẽme. Mbohovái hekopete hag̃ua, ñembojuaju, ára térã peteĩ lista ñemohenda, ikatu amomba’apo peteĩ programa michĩ.',
@@ -90,6 +100,7 @@ const gn: Catalog = {
   'chat.settings': 'Ñemboheko',
   'chat.provider': 'Me’ẽhára',
   'chat.auto': 'Ijeheguiete',
+  'chat.autoAcross': 'Ijeheguiete opaite me’ẽhára ndive',
   'chat.allModels': 'Opaite modelo…',
   'files.add': 'Embojoapy archivokuéra',
   'files.downloadAll': 'Emboguejy opavave (.zip)',
@@ -142,7 +153,7 @@ const gn: Catalog = {
   'set.models': 'Modelokuéra',
   'set.data': 'Ne marandu',
   'set.dataText':
-    'Umi clave, chat ha ñemboheko opyta ko navegador-pe. Ne marandu oho me’ẽhára ombohováivape chat-pe añoite.',
+    'Umi clave, chat ha ñemboheko opyta ko navegador-pe. Ne marandu oho umi me’ẽhára imodelo ombohováivape chat-pe añoite, peteĩteĩ ijehegua clave ndive.',
   'set.dataFiles':
     'Archivo rembojoapýva ha pytyvõhára ohaíva oñeñongatu avei ko kundahárape, ha oñembogue opaite ambue mba’e ndive.',
   'set.deleteAll': 'Embogue opa mba’e ko aparatope',

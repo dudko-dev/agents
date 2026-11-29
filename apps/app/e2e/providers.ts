@@ -25,6 +25,10 @@ export interface GeminiCall {
   model: string
   /** The media types of the image / file parts sent with the call (`inlineData`). */
   images: string[]
+  /** The key the call carried (`x-goog-api-key`). */
+  key: string
+  /** Everything of the request as text - its URL, every header, the body: what a leak would be in. */
+  raw: string
 }
 
 export type GeminiReply =
@@ -87,9 +91,12 @@ export const mockGemini = async (
 ) => {
   const calls: GeminiCall[] = []
   const listing: { requests: number; keys: string[] } = { requests: 0, keys: [] }
+  /** Every request but a preflight, as text (URL, headers, body). */
+  const raw: string[] = []
   await page.route('https://generativelanguage.googleapis.com/**', async (route: Route) => {
     const req = route.request()
     const url = new URL(req.url())
+    if (req.method() !== 'OPTIONS') raw.push(rawOf(req))
     if (req.method() === 'OPTIONS')
       return route.fulfill({
         status: 204,
@@ -131,6 +138,8 @@ export const mockGemini = async (
       tools: (body.tools ?? []).flatMap((t) => (t.functionDeclarations ?? []).map((d) => d.name)),
       model: /\/models\/([^:/?]+)/.exec(req.url())?.[1] ?? '',
       images: parts.filter((p) => p.inlineData).map((p) => p.inlineData?.mimeType ?? ''),
+      key: req.headers()['x-goog-api-key'] ?? '',
+      raw: rawOf(req),
     }
     calls.push(call)
     const reply = script(call)
@@ -177,8 +186,16 @@ export const mockGemini = async (
         : json(chunk),
     )
   })
-  return { calls, listing }
+  return { calls, listing, raw }
 }
+
+/** A request as text: its method and URL, every header, the body. */
+export const rawOf = (req: ReturnType<Route['request']>): string =>
+  [
+    `${req.method()} ${req.url()}`,
+    ...Object.entries(req.headers()).map(([k, v]) => `${k}: ${v}`),
+    req.postData() ?? '',
+  ].join('\n')
 
 /** Anthropic's model list (the recorded pages); other calls are not scripted. */
 export const mockAnthropic = async (page: Page) => {
@@ -221,6 +238,8 @@ export interface ChatCall {
   tools: string[]
   /** The Authorization header the request carried. */
   authorization: string
+  /** Everything of the request as text (URL, headers, body). */
+  raw: string
 }
 
 export type ChatReply =
@@ -258,7 +277,7 @@ export const mockChatApi = async (
   const { origin, pathname } = new URL(base)
   const prefix = pathname.replace(/\/$/, '')
   const calls: ChatCall[] = []
-  const requests: { method: string; url: string; authorization: string }[] = []
+  const requests: { method: string; url: string; authorization: string; raw: string }[] = []
   await page.route(`${origin}/**`, async (route: Route) => {
     const req = route.request()
     const url = new URL(req.url())
@@ -268,7 +287,7 @@ export const mockChatApi = async (
         headers: { ...CORS, 'access-control-allow-headers': '*' },
       })
     const authorization = req.headers().authorization ?? ''
-    requests.push({ method: req.method(), url: req.url(), authorization })
+    requests.push({ method: req.method(), url: req.url(), authorization, raw: rawOf(req) })
     if (req.method() === 'GET' && url.pathname === `${prefix}/models`)
       return route.fulfill(json(listing))
     if (req.method() !== 'POST' || url.pathname !== `${prefix}/chat/completions`)
@@ -291,6 +310,7 @@ export const mockChatApi = async (
       toolResults: messages.filter((m) => m.role === 'tool').map((m) => textOf(m.content)),
       tools: (body.tools ?? []).map((t) => t.function?.name ?? ''),
       authorization,
+      raw: rawOf(req),
     }
     calls.push(call)
     const reply = script(call)

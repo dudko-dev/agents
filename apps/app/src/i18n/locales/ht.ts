@@ -51,6 +51,8 @@ const ht: Catalog = {
     'Repons lan pa t ka fini. Eseye ankò; si sa kontinye rive, verifye founisè a ak modèl li yo nan paramèt yo.',
   'tiers.title': 'Modèl yo',
   'tiers.lead': 'Nou chwazi yo pou ou nan sa {provider} ofri. Ou ka chanje nenpòt nan yo.',
+  'tiers.leadAll':
+    'Nou chwazi yo pou ou nan sa founisè ou yo ofri. Chak wòl ka nenpòt modèl nenpòt nan yo.',
   'tiers.smart': 'Entèlijan',
   'tiers.smartHint': 'Li planifye travay la epi li ekri repons lan.',
   'tiers.medium': 'Balanse',
@@ -59,6 +61,11 @@ const ht: Catalog = {
   'tiers.single':
     'Chat la sèvi ak {model} pou tout bagay. Twa sa yo aplike ankò lè ou chwazi “Otomatik” nan chat la.',
   'tiers.cheapHint': 'Etap senp yo, pou pi ba pri a.',
+  'tiers.acrossHint':
+    'Chak wòl chwazi nan tout founisè ou yo: pi fò a pou "Entèlijan", pi bon valè a pou "Balanse", pi bon mache a pou "Rapid". Chak apèl ale kay pwòp founisè li, ak pwòp kle li.',
+  'tiers.fallback':
+    'Chwa ou, {model} ({provider}), pa disponib kounye a, kidonk wòl sa a sèvi ak "Otomatik".',
+  'tiers.inUse': 'Ap itilize',
   'tiers.auto': 'Otomatik',
   'tiers.window': '{tokens} token kontèks',
   'tiers.count': { one: '{count} modèl ki bon', other: '{count} modèl ki bon' },
@@ -68,6 +75,8 @@ const ht: Catalog = {
   'tiers.refresh': 'Rafrechi lis la',
   'tiers.continue': 'Kòmanse pale',
   'unavail.message': '{model} ({tier}) pa disponib ak kle sa a.',
+  'unavail.noBalance': '{model} ({tier}): balans kont {provider} lan fini.',
+  'unavail.refused': '{model} ({tier}): {provider} pa aksepte kle a.',
   'unavail.action': 'Chwazi yon lòt modèl',
   'reason.newest': '{family} ki pi nouvo a',
   'reason.newestPreview': '{family} ki pi nouvo a, yon vèsyon esè',
@@ -78,6 +87,7 @@ const ht: Catalog = {
   'reason.reused': 'menm ak “{tier}”',
   'reason.only': 'sèl modèl ki bon an',
   'reason.override': 'chwa pa w',
+  'reason.across': '{reason}, pi bon nan founisè ou yo pou wòl sa a',
   'chat.emptyTitle': 'Kijan m ka ede w?',
   'chat.emptyLead':
     'Poze kesyon nan nenpòt lang. Pou repons egzak, tankou adisyon, dat oswa ranje yon lis, mwen ka lanse yon ti pwogram.',
@@ -87,6 +97,7 @@ const ht: Catalog = {
   'chat.settings': 'Paramèt',
   'chat.provider': 'Founisè',
   'chat.auto': 'Otomatik',
+  'chat.autoAcross': 'Otomatik nan tout founisè yo',
   'chat.allModels': 'Tout modèl yo…',
   'files.add': 'Ajoute fichye',
   'files.downloadAll': 'Telechaje tout (.zip)',
@@ -138,7 +149,7 @@ const ht: Catalog = {
   'set.models': 'Modèl yo',
   'set.data': 'Done ou yo',
   'set.dataText':
-    'Kle yo, chat yo ak paramèt yo rete nan navigatè sa a. Mesaj ou yo ale sèlman bay founisè ki reponn nan chat la.',
+    'Kle yo, chat yo ak paramèt yo rete nan navigatè sa a. Mesaj ou yo ale sèlman bay founisè ki gen modèl ki reponn nan chat la, chak ak pwòp kle li.',
   'set.dataFiles':
     'Fichye ou ajoute ak sa asistan an ekri yo rete nan navigatè sa a tou, epi yo efase ansanm ak tout rès la.',
   'set.deleteAll': 'Efase tout bagay sou aparèy sa a',

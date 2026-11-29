@@ -47,7 +47,10 @@ against its production build.
   `timeoutMs`, a stop) leaves it, so no stale resolver is kept. `tests/approval-queue.test.ts`.
 - `src/chat-history.ts` — `ChatHistoryStore` (raw IndexedDB, memory fallback).
 - `src/composer.ts` — the composer's pure helpers (slash commands, attachment
-  kinds/refusals, notices); `src/image-resize.ts` — `downscaleImage`.
+  kinds/refusals, notices, the chip menus' `menuSections` / `menuKeyTarget`: options with a
+  `section` under its heading, in the order given; arrows / Home / End in `AgentComposer`'s
+  `useMenuKeys` - `e2e/model-menu.spec.ts` on the demo, whose models are sectioned by provider);
+  `src/image-resize.ts` — `downscaleImage`.
 - `src/labels.tsx` — every UI string (`defaultLabels`, `AgentLabelsProvider`,
   `useLabels`); components take `labels` overrides.
 - MCP elicitation (a server asks the USER something during a tool call), in four parts:

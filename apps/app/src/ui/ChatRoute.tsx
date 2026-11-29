@@ -6,9 +6,10 @@ import { useAppAgent, type ImageChoice } from '../agent/use-app-agent.ts'
 import { useUnavailableRun } from '../agent/use-unavailable.ts'
 import { LOCALE_META } from '../i18n/meta.ts'
 import { useI18n } from '../i18n/react.tsx'
-import type { TierPicks } from '../models/tiers.ts'
+import type { ProviderListing, RolePicks } from '../models/rank.ts'
+import type { RoleModel } from '../models/roles.ts'
 import type { PictureChoice } from '../state/settings.ts'
-import type { ModelInfo, ProviderId } from '../providers/types.ts'
+import type { ProviderId } from '../providers/types.ts'
 import type { useInstall } from '../pwa/use-install.ts'
 import { applyMoves } from '../files/moves.ts'
 import { hasServers } from '../mcp/records.ts'
@@ -29,16 +30,22 @@ const CHATS = new ChatHistoryStore({ dbName: STORAGE.chats })
 export default function ChatRoute(props: {
   operator: ProviderId
   connected: ProviderId[]
-  /** Changes when the operator's credential does: the agent is rebuilt (never the secret itself). */
-  credentialVersion: number
-  /** What a run uses: the tiers (Auto), or one model in all three roles. */
-  picks: TierPicks | undefined
-  /** The tiers as Auto has them, and the models one can be chosen from (the composer's menu). */
-  autoPicks: TierPicks | undefined
-  eligible: ModelInfo[]
+  /** A counter per provider that changes with its credential: the agent is rebuilt (never the secret). */
+  versions: Partial<Record<ProviderId, number>>
+  /** What is known of the connected providers' models (the menu's sections, the helpers). */
+  listings: readonly ProviderListing[]
+  /** What a run uses: the three roles (Auto), or one model in all three. */
+  picks: RolePicks | undefined
+  /** The roles as Auto has them, and as Auto across providers has them (with several providers). */
+  autoPicks: RolePicks | undefined
+  acrossPicks: RolePicks | undefined
+  /** Auto picks across providers. */
+  across: boolean
   /** The one model that answers, or undefined: Auto. */
-  chatModel: string | undefined
-  onChatModel: (id: string | undefined) => void
+  chatModel: RoleModel | undefined
+  onChatModel: (choice: RoleModel | undefined) => void
+  /** Auto chosen in the menu: across the providers or not. */
+  onAuto: (across: boolean) => void
   /** The image model in use (Settings: Images), or undefined when the assistant makes none. */
   image: ImageChoice | undefined
   /** When the person asks for a picture: ask, always generate, always draw (Settings: Images). */
@@ -47,7 +54,6 @@ export default function ChatRoute(props: {
   skillsOff: string[]
   approvalMode: ToolApprovalMode
   onApprovalMode: (mode: ToolApprovalMode) => void
-  onOperator: (id: ProviderId) => void
   onSettings: () => void
   onModels: () => void
   /** A run is going (the update notice waits for it). */
@@ -73,10 +79,10 @@ export default function ChatRoute(props: {
   // The person's MCP servers: the connector is loaded only when there is one to connect.
   const [wantMcp] = useState(hasServers)
   const mcp = useMcp(wantMcp).state
-  const { agent, files, takeUnavailable, takeImageRefusals } = useAppAgent({
-    provider: props.operator,
-    credentialVersion: props.credentialVersion,
+  const { agent, files, takeUnavailable, takeImageRefusals, helpers } = useAppAgent({
+    versions: props.versions,
     picks: props.picks,
+    listings: props.listings,
     image: props.image,
     skills,
     mcp,
@@ -102,6 +108,7 @@ export default function ChatRoute(props: {
     takeUnavailable,
     takeImageRefusals,
     picks: props.picks,
+    helpers,
   })
 
   // Where an attachment landed under another name than the composer asked for (another
@@ -138,15 +145,18 @@ export default function ChatRoute(props: {
         connected={props.connected}
         picks={props.picks}
         autoPicks={props.autoPicks}
-        eligible={props.eligible}
+        acrossPicks={props.acrossPicks}
+        across={props.across}
+        listings={props.listings}
+        helpers={helpers}
         chatModel={props.chatModel}
         onChatModel={props.onChatModel}
+        onAuto={props.onAuto}
         run={run}
         unavailable={unavailable.unavailable}
         imageRefusals={unavailable.imageRefusals}
         onModels={props.onModels}
         install={props.install}
-        onOperator={props.onOperator}
         onSettings={props.onSettings}
       />
     </div>

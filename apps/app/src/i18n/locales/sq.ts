@@ -51,6 +51,8 @@ const sq: Catalog = {
     'Përgjigjja nuk mund të përfundohej. Provoni sërish; nëse përsëritet, kontrolloni ofruesin dhe modelet e tij te cilësimet.',
   'tiers.title': 'Modelet',
   'tiers.lead': 'Të zgjedhura për ju nga oferta e {provider}. Mund ta ndryshoni secilin.',
+  'tiers.leadAll':
+    'Të zgjedhura për ju nga oferta e ofruesve tuaj. Çdo rol mund të jetë çdo model i cilitdo prej tyre.',
   'tiers.smart': 'I zgjuar',
   'tiers.smartHint': 'Planifikon punën dhe shkruan përgjigjen.',
   'tiers.medium': 'I balancuar',
@@ -59,6 +61,11 @@ const sq: Catalog = {
   'tiers.single':
     'Biseda përdor {model} për gjithçka. Këto tre vlejnë sërish kur zgjidhni “Automatik” në bisedë.',
   'tiers.cheapHint': 'Hapa të thjeshtë, me koston më të ulët.',
+  'tiers.acrossHint':
+    'Çdo rol zgjidhet nga të gjithë ofruesit tuaj: modeli më i fortë për “I zgjuar”, vlera më e mirë për “I balancuar”, më i liri për “I shpejtë”. Çdo thirrje shkon te ofruesi i vet, me çelësin e vet.',
+  'tiers.fallback':
+    'Zgjedhja juaj, {model} ({provider}), nuk është e disponueshme tani, prandaj për këtë rol përdoret “Automatik”.',
+  'tiers.inUse': 'Në përdorim',
   'tiers.auto': 'Automatik',
   'tiers.window': '{tokens} token-a kontekst',
   'tiers.count': { one: '{count} model i përshtatshëm', other: '{count} modele të përshtatshme' },
@@ -68,6 +75,8 @@ const sq: Catalog = {
   'tiers.refresh': 'Rifresko listën',
   'tiers.continue': 'Filloni bisedën',
   'unavail.message': 'Modeli {model} ({tier}) nuk është i disponueshëm me këtë çelës.',
+  'unavail.noBalance': '{model} ({tier}): balanca e llogarisë {provider} ka mbaruar.',
+  'unavail.refused': '{model} ({tier}): {provider} nuk e pranoi çelësin.',
   'unavail.action': 'Zgjidhni një model tjetër',
   'reason.newest': '{family} më i ri',
   'reason.newestPreview': '{family} më i ri, version paraprak',
@@ -78,6 +87,7 @@ const sq: Catalog = {
   'reason.reused': 'i njëjti me „{tier}”',
   'reason.only': 'modeli i vetëm i përshtatshëm',
   'reason.override': 'zgjedhja juaj',
+  'reason.across': '{reason}, më i miri nga ofruesit tuaj për këtë rol',
   'chat.emptyTitle': 'Si mund t’ju ndihmoj?',
   'chat.emptyLead':
     'Pyesni në çdo gjuhë. Për përgjigje të sakta, si shuma, data ose rregullimi i një liste, mund të ekzekutoj një program të vogël.',
@@ -87,6 +97,7 @@ const sq: Catalog = {
   'chat.settings': 'Cilësimet',
   'chat.provider': 'Ofruesi',
   'chat.auto': 'Automatik',
+  'chat.autoAcross': 'Automatik nga të gjithë ofruesit',
   'chat.allModels': 'Të gjitha modelet…',
   'files.add': 'Shto skedarë',
   'files.downloadAll': 'Shkarko të gjitha (.zip)',
@@ -141,7 +152,7 @@ const sq: Catalog = {
   'set.models': 'Modelet',
   'set.data': 'Të dhënat tuaja',
   'set.dataText':
-    'Çelësat, bisedat dhe cilësimet mbeten në këtë shfletues. Mesazhet tuaja shkojnë vetëm te ofruesi që përgjigjet në bisedë.',
+    'Çelësat, bisedat dhe cilësimet mbeten në këtë shfletues. Mesazhet tuaja shkojnë vetëm te ofruesit, modelet e të cilëve përgjigjen në bisedë, secili me çelësin e vet.',
   'set.dataFiles':
     'Skedarët që shtoni dhe ata që shkruan asistenti ruhen gjithashtu në këtë shfletues dhe fshihen bashkë me gjithçka tjetër.',
   'set.deleteAll': 'Fshini gjithçka në këtë pajisje',

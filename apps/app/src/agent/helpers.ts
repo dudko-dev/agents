@@ -1,0 +1,181 @@
+import type { BrowserAgentConfig } from '@dudko.dev/agent-web'
+import { toolRunContextOf } from '@dudko.dev/agent-web'
+import type { Tool } from 'ai'
+import { DEFAULT_WINDOW } from '../models/families.ts'
+import { acrossPicks, providerPicks, type ProviderListing } from '../models/rank.ts'
+import type { ModelInfo, ProviderId } from '../providers/types.ts'
+
+/**
+ * Helpers on other providers' models, on the agent's request: the core's subagent tool
+ * (`createSubagentTool`) with one PROFILE per model the agent may hand a task to - `deep` (the
+ * strongest model of all the connected providers), `fast` (the cheapest capable one) and one per
+ * provider (`claude`, `gemini`, `gpt`, ...: its smart model). The agent picks one by name and its
+ * description; the person can ask for one ("ask Claude to review this"). Mounted only with more
+ * than one provider connected: with one there is no other model to ask.
+ *
+ * Bounded, conservatively (`HELPER_LIMITS`): a helper cannot start helpers (its config has no
+ * subagent tool and no `subagents`), at most `perRun` of them per answer, `maxConcurrent` at
+ * once, each with a small loop, a token budget and a time limit; its tokens are charged to the
+ * run. Its only tools are the run's own, given as the subagent tool's HOST tools: every call goes
+ * through the run's consent gate (the person's mode and rules) - so its own gate lets everything
+ * through to that one. It works on the same workspace. Each helper's model is built with its own
+ * provider's key (`agent/build.ts`), like the roles'.
+ */
+
+/** The tool's name (in the run's tool set). */
+export const HELPER_TOOL = 'ask_model'
+
+export const HELPER_LIMITS = {
+  /** Helpers one answer may start (refused after that, in words the agent reads). */
+  perRun: 4,
+  /** Running at once; more wait. */
+  maxConcurrent: 2,
+  /** One helper's time (not counting a person's answer to a consent card). */
+  timeoutMs: 180_000,
+  /** The text handed back to the agent. */
+  outputMaxChars: 8_000,
+  /** The helper's own loop. */
+  maxIterations: 4,
+  maxPlanSteps: 4,
+  maxRevisions: 1,
+  maxToolCalls: 12,
+  /** Input + output tokens of one helper. */
+  maxTotalTokens: 200_000,
+} as const
+
+/** The short name a provider's profile has: what a person and the agent call its models. */
+export const PROVIDER_HANDLE: Record<ProviderId, string> = {
+  google: 'gemini',
+  anthropic: 'claude',
+  openai: 'gpt',
+  openrouter: 'openrouter',
+  deepseek: 'deepseek',
+  qwen: 'qwen',
+  kimi: 'kimi',
+}
+
+/** The vendor's own name for its models, in a profile's description. */
+const VENDOR: Record<ProviderId, string> = {
+  google: 'Gemini',
+  anthropic: 'Claude',
+  openai: 'GPT',
+  openrouter: 'OpenRouter',
+  deepseek: 'DeepSeek',
+  qwen: 'Qwen',
+  kimi: 'Kimi',
+}
+
+/** One model the agent may hand a task to. */
+export interface HelperProfile {
+  name: string
+  provider: ProviderId
+  model: ModelInfo
+  /** For the agent: when to pick it (English, like the core's own tool texts). */
+  description: string
+}
+
+/**
+ * The profiles, from the connected providers' listings (more than one, each able to drive the
+ * agent; else none). Pure: the same listings give the same profiles. `label` is a provider's name.
+ */
+export const helperProfiles = (
+  listings: readonly ProviderListing[],
+  label: (provider: ProviderId) => string,
+): HelperProfile[] => {
+  const own = listings
+    .map((l) => ({ provider: l.provider, picks: providerPicks(l.provider, l.models) }))
+    .filter((p) => p.picks)
+  if (own.length < 2) return []
+  const across = acrossPicks(listings)
+  if (!across) return []
+  const on = (provider: ProviderId, model: ModelInfo) => `${model.label} (${label(provider)})`
+  const out: HelperProfile[] = [
+    {
+      name: 'deep',
+      provider: across.smart.provider,
+      model: across.smart.model,
+      description: `The strongest model available: ${on(across.smart.provider, across.smart.model)}. For a hard problem, a careful review or a second opinion on something that matters.`,
+    },
+    {
+      name: 'fast',
+      provider: across.cheap.provider,
+      model: across.cheap.model,
+      description: `The cheapest capable model: ${on(across.cheap.provider, across.cheap.model)}. For a quick lookup, a summary or a simple sub-task.`,
+    },
+  ]
+  for (const { provider, picks } of own) {
+    const model = picks!.smart.model
+    out.push({
+      name: PROVIDER_HANDLE[provider],
+      provider,
+      model,
+      description: `${on(provider, model)}. When the person asks for ${VENDOR[provider]} (e.g. "ask ${VENDOR[provider]} to check this"), or for an independent opinion from another vendor's model.`,
+    })
+  }
+  return out
+}
+
+/** What the agent reads about the tool (the profiles are listed after it by the core). */
+export const HELPER_DESCRIPTION = `Hand one self-contained task to another model and get its answer back: a second opinion, a review, a sub-task for a stronger or a cheaper model, or the model the person names. The helper sees only the task you write - put everything it needs in it - and the person's files. At most ${HELPER_LIMITS.perRun} per answer; use it when another model really helps, not for every step.`
+
+/** The helper's system instruction: run-stable, like the agent's own. */
+export const HELPER_INSTRUCTION = [
+  'You are a helper: another assistant handed you one task, and only that task is what you know.',
+  'Do it, and answer with the result itself - complete and plain, for that assistant to use - in the language of the task.',
+  "The person's files are there to read (fs_list, fs_read); write one (fs_write) only when the task asks for it: the person is asked first.",
+].join(' ')
+
+/**
+ * A helper's config: the model of its profile, nothing of its own beyond the loop - no tools (the
+ * run's come as host tools, through the run's gate), no sandbox, media, skills, memory, subagents
+ * or questions to the person. Its own gate is `autopilot` BECAUSE it has no tool of its own:
+ * every tool it can call asks the run's gate inside the call (`createSubagentTool`'s host tools).
+ */
+export const helperConfig = (
+  model: BrowserAgentConfig['model'],
+  window: number | undefined,
+): BrowserAgentConfig => ({
+  model,
+  systemPrompt: HELPER_INSTRUCTION,
+  tools: {},
+  toolApproval: { mode: 'autopilot' },
+  maxIterations: HELPER_LIMITS.maxIterations,
+  maxPlanSteps: HELPER_LIMITS.maxPlanSteps,
+  maxRevisions: HELPER_LIMITS.maxRevisions,
+  maxToolCalls: HELPER_LIMITS.maxToolCalls,
+  limits: { maxTotalTokens: HELPER_LIMITS.maxTotalTokens },
+  compaction: { auto: true, contextWindowTokens: window ?? DEFAULT_WINDOW },
+  clientName: 'agent.dudko.dev/app',
+})
+
+/** The refusal past the per-answer cap: a tool error the agent reads and goes on without. */
+export const helpersUsedUp = (max: number): string =>
+  `${HELPER_TOOL}: ${max} helpers were already asked in this answer - that is the limit. Carry on with what you have.`
+
+/**
+ * The subagent tool, with at most `max` delegations per run (the core bounds how many run AT
+ * ONCE, not how many a run starts). Counted per run by the run's id (`toolRunContextOf`); a call
+ * past the cap throws before anything starts. The tool is otherwise as given.
+ */
+export const limitPerRun = <T extends Tool>(tool: T, max: number): T => {
+  const execute = (tool as { execute?: (input: unknown, options: unknown) => unknown }).execute
+  if (typeof execute !== 'function') return tool
+  // The last runs' counts (a run's id is not reused); a few are kept, the oldest go.
+  const counts = new Map<string, number>()
+  const copy = Object.defineProperties({}, Object.getOwnPropertyDescriptors(tool)) as T
+  Object.defineProperty(copy, 'execute', {
+    value: async (input: unknown, options: unknown) => {
+      const run = toolRunContextOf(options)?.runId ?? ''
+      const used = counts.get(run) ?? 0
+      if (used >= max) throw new Error(helpersUsedUp(max))
+      counts.delete(run)
+      counts.set(run, used + 1)
+      while (counts.size > 16) counts.delete(counts.keys().next().value!)
+      return execute.call(tool, input, options)
+    },
+    enumerable: true,
+    writable: true,
+    configurable: true,
+  })
+  return copy
+}

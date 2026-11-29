@@ -52,6 +52,8 @@ const cs: Catalog = {
     'Odpověď se nepodařilo dokončit. Zkuste to znovu; pokud se to opakuje, zkontrolujte poskytovatele a jeho modely v nastavení.',
   'tiers.title': 'Modely',
   'tiers.lead': 'Vybrané pro vás z nabídky {provider}. Každý můžete změnit.',
+  'tiers.leadAll':
+    'Vybrané pro vás z nabídky vašich poskytovatelů. Pro každou roli můžete zvolit jakýkoli model kteréhokoli z nich.',
   'tiers.smart': 'Chytrý',
   'tiers.smartHint': 'Plánuje práci a píše odpověď.',
   'tiers.medium': 'Vyvážený',
@@ -60,6 +62,11 @@ const cs: Catalog = {
   'tiers.single':
     'Chat používá na všechno model {model}. Tyto tři platí znovu, až v chatu zvolíte „Automaticky“.',
   'tiers.cheapHint': 'Jednoduché kroky za nejnižší cenu.',
+  'tiers.acrossHint':
+    'Každá role se vybírá ze všech vašich poskytovatelů: nejsilnější model pro „Chytrý“, nejvýhodnější pro „Vyvážený“, nejlevnější pro „Rychlý“. Každé volání jde ke svému poskytovateli, s jeho vlastním klíčem.',
+  'tiers.fallback':
+    'Vámi zvolený model {model} ({provider}) teď není dostupný, takže pro tuto roli platí „Automaticky“.',
+  'tiers.inUse': 'Používané',
   'tiers.auto': 'Automaticky',
   'tiers.window': 'kontext: {tokens} tokenů',
   'tiers.count': {
@@ -74,6 +81,8 @@ const cs: Catalog = {
   'tiers.refresh': 'Obnovit seznam',
   'tiers.continue': 'Začít konverzaci',
   'unavail.message': 'Model {model} ({tier}) není s tímto klíčem dostupný.',
+  'unavail.noBalance': '{model} ({tier}): zůstatek účtu {provider} je vyčerpán.',
+  'unavail.refused': '{model} ({tier}): {provider} klíč nepřijal.',
   'unavail.action': 'Vybrat jiný model',
   'reason.newest': 'nejnovější {family}',
   'reason.newestPreview': 'nejnovější {family}, předběžná verze',
@@ -84,6 +93,7 @@ const cs: Catalog = {
   'reason.reused': 'stejný jako „{tier}“',
   'reason.only': 'jediný vhodný model',
   'reason.override': 'vaše volba',
+  'reason.across': '{reason}, nejlepší z vašich poskytovatelů pro tuto roli',
   'chat.emptyTitle': 'S čím pomoci?',
   'chat.emptyLead':
     'Ptejte se v jakémkoli jazyce. Pro přesné odpovědi — součty, data, úklid seznamu — umím spustit malý program.',
@@ -93,6 +103,7 @@ const cs: Catalog = {
   'chat.settings': 'Nastavení',
   'chat.provider': 'Poskytovatel',
   'chat.auto': 'Automaticky',
+  'chat.autoAcross': 'Automaticky napříč poskytovateli',
   'chat.allModels': 'Všechny modely…',
   'files.add': 'Přidat soubory',
   'files.downloadAll': 'Stáhnout vše (.zip)',
@@ -146,7 +157,7 @@ const cs: Catalog = {
   'set.models': 'Modely',
   'set.data': 'Vaše data',
   'set.dataText':
-    'Klíče, chaty a nastavení zůstávají v tomto prohlížeči. Zprávy jdou jen poskytovateli, který odpovídá v chatu.',
+    'Klíče, chaty a nastavení zůstávají v tomto prohlížeči. Zprávy jdou jen poskytovatelům, jejichž modely odpovídají v chatu, každému s jeho vlastním klíčem.',
   'set.dataFiles':
     'Soubory, které přidáte a které zapíše asistent, se také uchovávají v tomto prohlížeči a mažou se spolu se vším ostatním.',
   'set.deleteAll': 'Smazat vše v tomto zařízení',

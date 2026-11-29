@@ -55,6 +55,8 @@ const ca: Catalog = {
     'No s’ha pogut acabar la resposta. Torna-ho a provar; si continua passant, revisa el proveïdor i els seus models a la configuració.',
   'tiers.title': 'Models',
   'tiers.lead': 'Triats per a tu entre el que ofereix {provider}. Pots canviar-ne qualsevol.',
+  'tiers.leadAll':
+    'Triats per a tu entre el que ofereixen els teus proveïdors. Cada paper pot ser qualsevol model de qualsevol d’ells.',
   'tiers.smart': 'Intel·ligent',
   'tiers.smartHint': 'Planifica la feina i escriu la resposta.',
   'tiers.medium': 'Equilibrat',
@@ -63,6 +65,11 @@ const ca: Catalog = {
   'tiers.single':
     'El xat fa servir {model} per a tot. Aquests tres tornen a aplicar-se quan trieu «Automàtic» al xat.',
   'tiers.cheapHint': 'Passos senzills, al cost més baix.',
+  'tiers.acrossHint':
+    'Cada paper es tria entre tots els teus proveïdors: el més potent per a «Intel·ligent», el de millor relació qualitat-preu per a «Equilibrat», el més barat per a «Ràpid». Cada crida va al seu propi proveïdor, amb la seva pròpia clau.',
+  'tiers.fallback':
+    'La teva tria, {model} ({provider}), ara no està disponible, així que aquest paper fa servir «Automàtic».',
+  'tiers.inUse': 'En ús',
   'tiers.auto': 'Automàtic',
   'tiers.window': '{tokens} tokens de context',
   'tiers.count': {
@@ -76,6 +83,8 @@ const ca: Catalog = {
   'tiers.refresh': 'Actualitza la llista',
   'tiers.continue': 'Comença a xatejar',
   'unavail.message': '{model} ({tier}) no està disponible amb aquesta clau.',
+  'unavail.noBalance': '{model} ({tier}): el saldo del compte de {provider} s’ha esgotat.',
+  'unavail.refused': '{model} ({tier}): {provider} no ha acceptat la clau.',
   'unavail.action': 'Tria un altre model',
   'reason.newest': '{family} més recent',
   'reason.newestPreview': '{family} més recent, en versió preliminar',
@@ -86,6 +95,7 @@ const ca: Catalog = {
   'reason.reused': 'el mateix que «{tier}»',
   'reason.only': 'l’únic model adequat',
   'reason.override': 'la teva tria',
+  'reason.across': '{reason}, el millor dels teus proveïdors per a aquest paper',
   'chat.emptyTitle': 'En què et puc ajudar?',
   'chat.emptyLead':
     'Pregunta en qualsevol llengua. Per a respostes exactes, com sumes, dates o endreçar una llista, puc executar un petit programa.',
@@ -95,6 +105,7 @@ const ca: Catalog = {
   'chat.settings': 'Configuració',
   'chat.provider': 'Proveïdor',
   'chat.auto': 'Automàtic',
+  'chat.autoAcross': 'Automàtic entre proveïdors',
   'chat.allModels': 'Tots els models…',
   'files.add': 'Afegeix fitxers',
   'files.downloadAll': 'Baixa-ho tot (.zip)',
@@ -149,7 +160,7 @@ const ca: Catalog = {
   'set.models': 'Models',
   'set.data': 'Les teves dades',
   'set.dataText':
-    'Les claus, els xats i la configuració es queden en aquest navegador. Els teus missatges només van al proveïdor que respon al xat.',
+    'Les claus, els xats i la configuració es queden en aquest navegador. Els teus missatges només van als proveïdors els models dels quals responen al xat, cadascun amb la seva pròpia clau.',
   'set.dataFiles':
     'Els fitxers que afegeixes i els que escriu l’assistent també es guarden en aquest navegador i s’esborren amb tota la resta.',
   'set.deleteAll': 'Esborra-ho tot en aquest dispositiu',

@@ -55,6 +55,8 @@ const de: Catalog = {
     'Die Antwort konnte nicht fertiggestellt werden. Versuchen Sie es erneut; passiert es wieder, prüfen Sie den Anbieter und seine Modelle in den Einstellungen.',
   'tiers.title': 'Modelle',
   'tiers.lead': 'Für Sie aus dem Angebot von {provider} ausgewählt. Jedes lässt sich ändern.',
+  'tiers.leadAll':
+    'Für Sie aus dem Angebot Ihrer Anbieter ausgewählt. Jede Rolle kann jedes Modell jedes Anbieters übernehmen.',
   'tiers.smart': 'Klug',
   'tiers.smartHint': 'Plant die Arbeit und schreibt die Antwort.',
   'tiers.medium': 'Ausgewogen',
@@ -63,6 +65,11 @@ const de: Catalog = {
   'tiers.single':
     'Im Chat ist {model} für alles eingestellt. Diese drei gelten wieder, sobald Sie im Chat „Auto“ wählen.',
   'tiers.cheapHint': 'Einfache Schritte zum niedrigsten Preis.',
+  'tiers.acrossHint':
+    'Jede Rolle wird aus all Ihren Anbietern gewählt: das stärkste Modell für „Klug“, das mit dem besten Preis-Leistungs-Verhältnis für „Ausgewogen“, das günstigste für „Schnell“. Jeder Aufruf geht an seinen eigenen Anbieter, mit dessen eigenem Schlüssel.',
+  'tiers.fallback':
+    'Ihre Wahl, {model} ({provider}), ist gerade nicht verfügbar, daher gilt für diese Rolle „Auto“.',
+  'tiers.inUse': 'In Verwendung',
   'tiers.auto': 'Automatisch',
   'tiers.window': '{tokens} Token Kontext',
   'tiers.count': { one: '{count} passendes Modell', other: '{count} passende Modelle' },
@@ -72,6 +79,8 @@ const de: Catalog = {
   'tiers.refresh': 'Liste aktualisieren',
   'tiers.continue': 'Unterhaltung beginnen',
   'unavail.message': '{model} ({tier}) ist mit diesem Schlüssel nicht verfügbar.',
+  'unavail.noBalance': '{model} ({tier}): Das Guthaben des {provider}-Kontos ist aufgebraucht.',
+  'unavail.refused': '{model} ({tier}): {provider} hat den Schlüssel nicht akzeptiert.',
   'unavail.action': 'Anderes Modell wählen',
   'reason.newest': 'neuestes {family}',
   'reason.newestPreview': 'neuestes {family}, eine Vorschauversion',
@@ -82,6 +91,7 @@ const de: Catalog = {
   'reason.reused': 'dasselbe wie „{tier}“',
   'reason.only': 'das einzige passende Modell',
   'reason.override': 'Ihre Wahl',
+  'reason.across': '{reason}, das beste Ihrer Anbieter für diese Rolle',
   'chat.emptyTitle': 'Wobei kann ich helfen?',
   'chat.emptyLead':
     'Fragen Sie in jeder Sprache. Für genaue Antworten – Summen, Daten, eine Liste ordnen – kann ich ein kleines Programm ausführen.',
@@ -92,6 +102,7 @@ const de: Catalog = {
   'chat.settings': 'Einstellungen',
   'chat.provider': 'Anbieter',
   'chat.auto': 'Auto',
+  'chat.autoAcross': 'Auto über alle Anbieter',
   'chat.allModels': 'Alle Modelle…',
   'files.add': 'Dateien hinzufügen',
   'files.downloadAll': 'Alle herunterladen (.zip)',
@@ -148,7 +159,7 @@ const de: Catalog = {
   'set.models': 'Modelle',
   'set.data': 'Ihre Daten',
   'set.dataText':
-    'Schlüssel, Chats und Einstellungen bleiben in diesem Browser. Ihre Nachrichten gehen nur an den Anbieter, der im Chat antwortet.',
+    'Schlüssel, Chats und Einstellungen bleiben in diesem Browser. Ihre Nachrichten gehen nur an die Anbieter, deren Modelle im Chat antworten, jeweils mit deren eigenem Schlüssel.',
   'set.dataFiles':
     'Dateien, die Sie hinzufügen und die der Assistent schreibt, werden ebenfalls in diesem Browser aufbewahrt und mit allem anderen gelöscht.',
   'set.deleteAll': 'Alles auf diesem Gerät löschen',

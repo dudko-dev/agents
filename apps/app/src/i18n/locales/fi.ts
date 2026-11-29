@@ -53,6 +53,8 @@ const fi: Catalog = {
     'Vastausta ei voitu viedä loppuun. Yritä uudelleen; jos sama toistuu, tarkista palveluntarjoaja ja sen mallit asetuksista.',
   'tiers.title': 'Mallit',
   'tiers.lead': 'Valittu sinulle siitä, mitä {provider} tarjoaa. Voit vaihtaa minkä tahansa.',
+  'tiers.leadAll':
+    'Valittu sinulle siitä, mitä tarjoajasi tarjoavat. Jokaiseen rooliin voi valita minkä tahansa niiden mallin.',
   'tiers.smart': 'Älykäs',
   'tiers.smartHint': 'Suunnittelee työn ja kirjoittaa vastauksen.',
   'tiers.medium': 'Tasapainoinen',
@@ -61,6 +63,11 @@ const fi: Catalog = {
   'tiers.single':
     'Keskustelu käyttää kaikkeen mallia {model}. Nämä kolme ovat taas käytössä, kun valitset keskustelussa ”Automaattinen”.',
   'tiers.cheapHint': 'Yksinkertaiset vaiheet edullisimmin.',
+  'tiers.acrossHint':
+    'Jokainen rooli valitaan kaikista tarjoajistasi: vahvin malli rooliin ”Älykäs”, edullisin laatuunsa nähden rooliin ”Tasapainoinen”, halvin rooliin ”Nopea”. Jokainen kutsu menee omalle tarjoajalleen sen omalla avaimella.',
+  'tiers.fallback':
+    'Valintasi {model} ({provider}) ei ole nyt käytettävissä, joten tähän rooliin käytetään automaattista valintaa.',
+  'tiers.inUse': 'Käytössä',
   'tiers.auto': 'Automaattinen',
   'tiers.window': 'konteksti {tokens} tokenia',
   'tiers.count': { one: '{count} sopiva malli', other: '{count} sopivaa mallia' },
@@ -70,6 +77,8 @@ const fi: Catalog = {
   'tiers.refresh': 'Päivitä luettelo',
   'tiers.continue': 'Aloita keskustelu',
   'unavail.message': '{model} ({tier}) ei ole käytettävissä tällä avaimella.',
+  'unavail.noBalance': '{model} ({tier}): {provider}-tilin saldo on käytetty loppuun.',
+  'unavail.refused': '{model} ({tier}): {provider} ei hyväksynyt avainta.',
   'unavail.action': 'Valitse toinen malli',
   'reason.newest': 'uusin {family}',
   'reason.newestPreview': 'uusin {family}, esiversio',
@@ -80,6 +89,7 @@ const fi: Catalog = {
   'reason.reused': 'sama kuin ”{tier}”',
   'reason.only': 'ainoa sopiva malli',
   'reason.override': 'oma valintasi',
+  'reason.across': '{reason}, tarjoajiesi paras tähän rooliin',
   'chat.emptyTitle': 'Miten voin auttaa?',
   'chat.emptyLead':
     'Kysy millä kielellä tahansa. Tarkkoja vastauksia varten, kuten summia, päivämääriä tai luettelon siistimistä, voin ajaa pienen ohjelman.',
@@ -90,6 +100,7 @@ const fi: Catalog = {
   'chat.settings': 'Asetukset',
   'chat.provider': 'Tarjoaja',
   'chat.auto': 'Automaattinen',
+  'chat.autoAcross': 'Automaattinen kaikista tarjoajista',
   'chat.allModels': 'Kaikki mallit…',
   'files.add': 'Lisää tiedostoja',
   'files.downloadAll': 'Lataa kaikki (.zip)',
@@ -144,7 +155,7 @@ const fi: Catalog = {
   'set.models': 'Mallit',
   'set.data': 'Tietosi',
   'set.dataText':
-    'Avaimet, keskustelut ja asetukset pysyvät tässä selaimessa. Viestisi menevät vain tarjoajalle, joka vastaa keskustelussa.',
+    'Avaimet, keskustelut ja asetukset pysyvät tässä selaimessa. Viestisi menevät vain niille tarjoajille, joiden mallit vastaavat keskustelussa, kullekin sen omalla avaimella.',
   'set.dataFiles':
     'Myös lisäämäsi ja avustajan kirjoittamat tiedostot säilytetään tässä selaimessa, ja ne poistetaan kaiken muun mukana.',
   'set.deleteAll': 'Poista kaikki tältä laitteelta',

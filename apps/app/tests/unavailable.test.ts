@@ -6,7 +6,7 @@ import { describeUnavailable } from '../src/agent/use-unavailable.ts'
 import { ProviderError } from '../src/providers/errors.ts'
 import { providerMarker, toUserError } from '../src/providers/user-error.ts'
 import { ModelUnavailableError, watchModel } from '../src/models/watch.ts'
-import { pickTiers } from '../src/models/tiers.ts'
+import { providerPicks } from '../src/models/rank.ts'
 import { describeFailure, failedCallOf, isModelUnavailable } from '../src/providers/unavailable.ts'
 import { PROVIDER_IDS, type ModelInfo, type ProviderId } from '../src/providers/types.ts'
 
@@ -187,17 +187,105 @@ describe('what the chat says', () => {
     { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash', tools: true },
     { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash Lite', tools: true },
   ]
-  const picks = pickTiers('google', models)!
+  const picks = providerPicks('google', models)!
 
-  test('the model by its label, with the tiers it plays', () => {
+  test('the model by its label, with the roles it plays, on its provider, and why', () => {
     assert.equal(picks.smart.model.id, 'gemini-3.1-pro-preview')
-    assert.deepEqual(describeUnavailable(['gemini-3.1-pro-preview'], picks), [
-      { id: 'gemini-3.1-pro-preview', label: 'Gemini 3.1 Pro Preview', tiers: ['smart'] },
+    assert.deepEqual(
+      describeUnavailable(
+        [{ provider: 'google', id: 'gemini-3.1-pro-preview', kind: 'unavailable' }],
+        picks,
+      ),
+      [
+        {
+          provider: 'google',
+          id: 'gemini-3.1-pro-preview',
+          label: 'Gemini 3.1 Pro Preview',
+          kind: 'unavailable',
+          tiers: ['smart'],
+          helpers: [],
+        },
+      ],
+    )
+  })
+
+  test('each model once per kind; an id the picks do not know keeps its id', () => {
+    const x = { provider: 'google' as const, id: 'x', kind: 'unavailable' as const }
+    assert.deepEqual(describeUnavailable([x, x], picks), [
+      { provider: 'google', id: 'x', label: 'x', kind: 'unavailable', tiers: [], helpers: [] },
     ])
   })
 
-  test('each model once; an id the picks do not know keeps its id', () => {
-    assert.deepEqual(describeUnavailable(['x', 'x'], picks), [{ id: 'x', label: 'x', tiers: [] }])
+  test("a role is matched by provider AND id: the same id on another provider is not that role's", () => {
+    const [failure] = describeUnavailable(
+      [{ provider: 'qwen', id: 'gemini-3.1-pro-preview', kind: 'no-balance' }],
+      picks,
+    )
+    assert.deepEqual(failure.tiers, [])
+    assert.equal(failure.kind, 'no-balance')
+  })
+
+  test("a helper's model that plays no role is named by its profile", () => {
+    const [failure] = describeUnavailable(
+      [{ provider: 'anthropic', id: 'claude-opus-5-5', kind: 'refused' }],
+      picks,
+      [
+        {
+          name: 'claude',
+          provider: 'anthropic',
+          model: { id: 'claude-opus-5-5', label: 'Claude Opus 5.5' },
+        },
+      ],
+    )
+    assert.deepEqual(
+      [failure.label, failure.helpers, failure.tiers],
+      ['Claude Opus 5.5', ['claude'], []],
+    )
+  })
+})
+
+describe('a refusal of the balance or the key is reported, per model, and goes on as before', () => {
+  const run = async (provider: ProviderId, statusCode: number, body: unknown) => {
+    const inner = failing(() => apiError({ provider, case: '', statusCode, body }))
+    const refused: string[] = []
+    const unavailable: string[] = []
+    const model = watchModel(
+      inner as never,
+      provider,
+      'm',
+      (id) => unavailable.push(id),
+      (r) => refused.push(r),
+    )
+    const err = await generateText({ model, prompt: 'hi', maxRetries: 0 }).catch((e) => e)
+    return { err, refused, unavailable }
+  }
+  test('DeepSeek 402, Qwen 400 Arrearage, Kimi 429 quota: no-balance', async () => {
+    for (const [provider, status, body] of [
+      ['deepseek', 402, { error: { message: 'Insufficient Balance', type: 'unknown_error' } }],
+      ['qwen', 400, { error: { code: 'Arrearage', message: 'Access denied' } }],
+      [
+        'kimi',
+        429,
+        { error: { type: 'exceeded_current_quota_error', message: 'Your account is suspended' } },
+      ],
+    ] as const) {
+      const { err, refused, unavailable } = await run(provider, status, body)
+      assert.deepEqual(refused, ['no-balance'], provider)
+      assert.deepEqual(unavailable, [], provider)
+      assert.ok(APICallError.isInstance(err), provider)
+    }
+  })
+  test('401 / 403: the key refused; a 429 rate limit and a 503 are not reported', async () => {
+    const google401 = await run('google', 401, { error: { code: 401, status: 'UNAUTHENTICATED' } })
+    assert.deepEqual(google401.refused, ['refused'])
+    const openai403 = await run('openai', 403, { error: { message: 'no', type: 'x' } })
+    assert.deepEqual(openai403.refused, ['refused'])
+    const limited = await run('google', 429, {
+      error: { code: 429, status: 'RESOURCE_EXHAUSTED' },
+    })
+    assert.deepEqual(limited.refused, [])
+    const busy = await run('google', 503, { error: { code: 503, status: 'UNAVAILABLE' } })
+    assert.deepEqual(busy.refused, [])
   })
 })
 

@@ -1236,6 +1236,19 @@
   color: var(--awr-muted);
   font-size: 11px;
 }
+/* A model menu's sections (`ComposerModelOption.section`): a heading over each run of rows, a
+ * rule between two runs. */
+.awr-menu__section + .awr-menu__section,
+.awr-menu__item + .awr-menu__section,
+.awr-menu__section--plain {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--awr-border);
+}
+.awr-menu__item:focus-visible {
+  outline: 2px solid var(--awr-accent);
+  outline-offset: -2px;
+}
 
 /* Banners above the input. */
 .awr-notices {

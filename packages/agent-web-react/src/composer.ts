@@ -153,6 +153,51 @@ export const attachmentRefusal = (
   return undefined
 }
 
+/** One run of a chip menu's rows that share a `section` (none: rows drawn without a heading). */
+export interface MenuSection<T> {
+  section?: string
+  options: T[]
+}
+
+/**
+ * A chip menu's rows as the menu draws them: each run of rows that share a `section` under one
+ * heading, in the order given (the host orders them - the keyboard goes the same way). A section
+ * that comes back later is a new run: rows are never moved. Pure.
+ */
+export const menuSections = <T extends { section?: string }>(
+  options: readonly T[],
+): MenuSection<T>[] => {
+  const out: MenuSection<T>[] = []
+  for (const option of options) {
+    const section = option.section || undefined
+    const last = out[out.length - 1]
+    if (last && last.section === section) last.options.push(option)
+    else out.push({ ...(section ? { section } : {}), options: [option] })
+  }
+  return out
+}
+
+/**
+ * The row a key moves to in a menu of `count` rows from row `index` (-1: none focused): ArrowDown /
+ * ArrowUp to the next / previous (around the ends), Home / End to the first / last. Undefined for
+ * any other key, or an empty menu. Pure.
+ */
+export const menuKeyTarget = (key: string, index: number, count: number): number | undefined => {
+  if (count <= 0) return undefined
+  switch (key) {
+    case 'ArrowDown':
+      return index < 0 ? 0 : (index + 1) % count
+    case 'ArrowUp':
+      return index < 0 ? count - 1 : (index - 1 + count) % count
+    case 'Home':
+      return 0
+    case 'End':
+      return count - 1
+    default:
+      return undefined
+  }
+}
+
 /** 950 → "0s", 61_000 → "1m 1s", 3_725_000 → "1h 2m". */
 export const formatElapsed = (ms: number): string => {
   const s = Math.max(0, Math.floor(ms / 1000))

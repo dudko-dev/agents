@@ -54,6 +54,8 @@ const ptBR: Catalog = {
   'tiers.title': 'Modelos',
   'tiers.lead':
     'Escolhidos para você entre o que {provider} oferece. Você pode trocar qualquer um.',
+  'tiers.leadAll':
+    'Escolhidos para você entre o que seus provedores oferecem. Cada papel pode ser de qualquer modelo de qualquer um deles.',
   'tiers.smart': 'Inteligente',
   'tiers.smartHint': 'Planeja o trabalho e escreve a resposta.',
   'tiers.medium': 'Equilibrado',
@@ -62,6 +64,11 @@ const ptBR: Catalog = {
   'tiers.single':
     'O chat usa {model} para tudo. Estes três voltam a valer quando você escolher “Automático” no chat.',
   'tiers.cheapHint': 'Etapas simples, pelo menor custo.',
+  'tiers.acrossHint':
+    'Cada papel é escolhido entre todos os seus provedores: o mais forte para “Inteligente”, o de melhor custo-benefício para “Equilibrado”, o mais barato para “Rápido”. Cada chamada vai para o próprio provedor, com a própria chave.',
+  'tiers.fallback':
+    'Sua escolha, {model} ({provider}), não está disponível agora, então este papel usa “Automático”.',
+  'tiers.inUse': 'Em uso',
   'tiers.auto': 'Automático',
   'tiers.window': '{tokens} tokens de contexto',
   'tiers.count': {
@@ -75,6 +82,8 @@ const ptBR: Catalog = {
   'tiers.refresh': 'Atualizar a lista',
   'tiers.continue': 'Começar a conversar',
   'unavail.message': '{model} ({tier}) não está disponível com esta chave.',
+  'unavail.noBalance': '{model} ({tier}): o saldo da conta {provider} acabou.',
+  'unavail.refused': '{model} ({tier}): {provider} não aceitou a chave.',
   'unavail.action': 'Escolher outro modelo',
   'reason.newest': '{family} mais recente',
   'reason.newestPreview': '{family} mais recente, em versão prévia',
@@ -85,6 +94,7 @@ const ptBR: Catalog = {
   'reason.reused': 'o mesmo que "{tier}"',
   'reason.only': 'o único modelo adequado',
   'reason.override': 'sua escolha',
+  'reason.across': '{reason}, o melhor dos seus provedores para este papel',
   'chat.emptyTitle': 'Como posso ajudar?',
   'chat.emptyLead':
     'Pergunte em qualquer idioma. Para respostas exatas, como somas, datas ou organizar uma lista, posso rodar um pequeno programa.',
@@ -94,6 +104,7 @@ const ptBR: Catalog = {
   'chat.settings': 'Configurações',
   'chat.provider': 'Provedor',
   'chat.auto': 'Automático',
+  'chat.autoAcross': 'Automático entre provedores',
   'chat.allModels': 'Todos os modelos…',
   'files.add': 'Adicionar arquivos',
   'files.downloadAll': 'Baixar tudo (.zip)',
@@ -149,7 +160,7 @@ const ptBR: Catalog = {
   'set.models': 'Modelos',
   'set.data': 'Seus dados',
   'set.dataText':
-    'Chaves, chats e configurações ficam neste navegador. Suas mensagens só vão para o provedor que responde no chat.',
+    'Chaves, chats e configurações ficam neste navegador. Suas mensagens só vão para os provedores cujos modelos respondem no chat, cada um com a própria chave.',
   'set.dataFiles':
     'Os arquivos que você adiciona e os que o assistente escreve também ficam neste navegador e são apagados com todo o resto.',
   'set.deleteAll': 'Apagar tudo neste dispositivo',
