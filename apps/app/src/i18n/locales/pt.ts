@@ -111,6 +111,7 @@ const pt: Catalog = {
   'chat.provider': 'Fornecedor',
   'chat.auto': 'Automático',
   'chat.autoAcross': 'Automático entre fornecedores',
+  'chat.autoAcrossShort': 'Automático · todos',
   'chat.allModels': 'Todos os modelos…',
   'files.add': 'Adicionar ficheiros',
   'files.downloadAll': 'Transferir tudo (.zip)',

@@ -108,6 +108,7 @@ const sv: Catalog = {
   'chat.provider': 'Leverantör',
   'chat.auto': 'Automatiskt',
   'chat.autoAcross': 'Automatiskt över alla leverantörer',
+  'chat.autoAcrossShort': 'Automatiskt · alla',
   'chat.allModels': 'Alla modeller…',
   'files.add': 'Lägg till filer',
   'files.downloadAll': 'Ladda ned alla (.zip)',

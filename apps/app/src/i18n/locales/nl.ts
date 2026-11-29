@@ -107,6 +107,7 @@ const nl: Catalog = {
   'chat.provider': 'Aanbieder',
   'chat.auto': 'Automatisch',
   'chat.autoAcross': 'Automatisch over alle aanbieders',
+  'chat.autoAcrossShort': 'Automatisch · alle',
   'chat.allModels': 'Alle modellen…',
   'files.add': 'Bestanden toevoegen',
   'files.downloadAll': 'Alles downloaden (.zip)',

@@ -111,6 +111,7 @@ const cs: Catalog = {
   'chat.provider': 'Poskytovatel',
   'chat.auto': 'Automaticky',
   'chat.autoAcross': 'Automaticky napříč poskytovateli',
+  'chat.autoAcrossShort': 'Automaticky · všichni',
   'chat.allModels': 'Všechny modely…',
   'files.add': 'Přidat soubory',
   'files.downloadAll': 'Stáhnout vše (.zip)',

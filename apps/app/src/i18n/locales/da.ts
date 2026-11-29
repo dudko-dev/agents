@@ -106,6 +106,7 @@ const da: Catalog = {
   'chat.provider': 'Udbyder',
   'chat.auto': 'Automatisk',
   'chat.autoAcross': 'Automatisk på tværs af udbydere',
+  'chat.autoAcrossShort': 'Automatisk · alle',
   'chat.allModels': 'Alle modeller…',
   'files.add': 'Tilføj filer',
   'files.downloadAll': 'Hent alle (.zip)',

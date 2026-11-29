@@ -107,6 +107,7 @@ const nb: Catalog = {
   'chat.provider': 'Leverandør',
   'chat.auto': 'Automatisk',
   'chat.autoAcross': 'Automatisk på tvers av leverandører',
+  'chat.autoAcrossShort': 'Automatisk · alle',
   'chat.allModels': 'Alle modeller…',
   'files.add': 'Legg til filer',
   'files.downloadAll': 'Last ned alle (.zip)',

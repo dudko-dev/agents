@@ -112,6 +112,7 @@ const uk: Catalog = {
   'chat.provider': 'Постачальник',
   'chat.auto': 'Авто',
   'chat.autoAcross': 'Авто серед усіх постачальників',
+  'chat.autoAcrossShort': 'Авто · усі',
   'chat.allModels': 'Усі моделі…',
   'files.add': 'Додати файли',
   'files.downloadAll': 'Завантажити все (.zip)',

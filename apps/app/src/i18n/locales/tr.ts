@@ -107,6 +107,7 @@ const tr: Catalog = {
   'chat.provider': 'Sağlayıcı',
   'chat.auto': 'Otomatik',
   'chat.autoAcross': 'Tüm sağlayıcılarda otomatik',
+  'chat.autoAcrossShort': 'Otomatik · tümü',
   'chat.allModels': 'Tüm modeller…',
   'files.add': 'Dosya ekle',
   'files.downloadAll': 'Tümünü indir (.zip)',

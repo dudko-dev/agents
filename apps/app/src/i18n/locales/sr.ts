@@ -110,6 +110,7 @@ const sr: Catalog = {
   'chat.provider': 'Добављач',
   'chat.auto': 'Аутоматски',
   'chat.autoAcross': 'Аутоматски код свих добављача',
+  'chat.autoAcrossShort': 'Аутоматски · сви',
   'chat.allModels': 'Сви модели…',
   'files.add': 'Додај датотеке',
   'files.downloadAll': 'Преузми све (.zip)',

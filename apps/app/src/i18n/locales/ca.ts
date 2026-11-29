@@ -113,6 +113,7 @@ const ca: Catalog = {
   'chat.provider': 'Proveïdor',
   'chat.auto': 'Automàtic',
   'chat.autoAcross': 'Automàtic entre proveïdors',
+  'chat.autoAcrossShort': 'Automàtic · tots',
   'chat.allModels': 'Tots els models…',
   'files.add': 'Afegeix fitxers',
   'files.downloadAll': 'Baixa-ho tot (.zip)',

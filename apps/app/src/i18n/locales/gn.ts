@@ -108,6 +108,7 @@ const gn: Catalog = {
   'chat.provider': 'Me’ẽhára',
   'chat.auto': 'Ijeheguiete',
   'chat.autoAcross': 'Ijeheguiete opaite me’ẽhára ndive',
+  'chat.autoAcrossShort': 'Ijeheguiete · opaite',
   'chat.allModels': 'Opaite modelo…',
   'files.add': 'Embojoapy archivokuéra',
   'files.downloadAll': 'Emboguejy opavave (.zip)',

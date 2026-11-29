@@ -109,6 +109,7 @@ const el: Catalog = {
   'chat.provider': 'Πάροχος',
   'chat.auto': 'Αυτόματα',
   'chat.autoAcross': 'Αυτόματα από όλους τους παρόχους',
+  'chat.autoAcrossShort': 'Αυτόματα · όλοι',
   'chat.allModels': 'Όλα τα μοντέλα…',
   'files.add': 'Προσθήκη αρχείων',
   'files.downloadAll': 'Λήψη όλων (.zip)',

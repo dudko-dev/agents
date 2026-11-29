@@ -112,6 +112,7 @@ const ptBR: Catalog = {
   'chat.provider': 'Provedor',
   'chat.auto': 'Automático',
   'chat.autoAcross': 'Automático entre provedores',
+  'chat.autoAcrossShort': 'Automático · todos',
   'chat.allModels': 'Todos os modelos…',
   'files.add': 'Adicionar arquivos',
   'files.downloadAll': 'Baixar tudo (.zip)',

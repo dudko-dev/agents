@@ -110,6 +110,7 @@ const hr: Catalog = {
   'chat.provider': 'Pružatelj',
   'chat.auto': 'Automatski',
   'chat.autoAcross': 'Automatski kod svih pružatelja',
+  'chat.autoAcrossShort': 'Automatski · svi',
   'chat.allModels': 'Svi modeli…',
   'files.add': 'Dodaj datoteke',
   'files.downloadAll': 'Preuzmi sve (.zip)',

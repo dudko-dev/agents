@@ -110,6 +110,7 @@ const qu: Catalog = {
   'chat.provider': 'Quq',
   'chat.auto': 'Kikillanmanta',
   'chat.autoAcross': 'Kikillanmanta tukuy quqkunapi',
+  'chat.autoAcrossShort': 'Kikillanmanta · tukuy',
   'chat.allModels': 'Llapan modelokuna…',
   'files.add': 'Archivokunata yapay',
   'files.downloadAll': 'Llapanta uraykachiy (.zip)',

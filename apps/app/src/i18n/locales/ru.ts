@@ -110,6 +110,7 @@ const ru: Catalog = {
   'chat.provider': 'Провайдер',
   'chat.auto': 'Авто',
   'chat.autoAcross': 'Авто по всем провайдерам',
+  'chat.autoAcrossShort': 'Авто · все',
   'chat.allModels': 'Все модели…',
   'files.add': 'Добавить файлы',
   'files.downloadAll': 'Скачать всё (.zip)',

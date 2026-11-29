@@ -112,6 +112,7 @@ const sk: Catalog = {
   'chat.provider': 'Poskytovateľ',
   'chat.auto': 'Automaticky',
   'chat.autoAcross': 'Automaticky naprieč poskytovateľmi',
+  'chat.autoAcrossShort': 'Automaticky · všetci',
   'chat.allModels': 'Všetky modely…',
   'files.add': 'Pridať súbory',
   'files.downloadAll': 'Stiahnuť všetko (.zip)',
