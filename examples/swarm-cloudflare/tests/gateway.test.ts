@@ -16,6 +16,7 @@ import { createWorkerGateway } from '../src/gateway.ts'
 import { SessionHost } from '../src/host.ts'
 import { memoryStorage } from './helpers/sqlite.ts'
 import { completed, message, OPTIONS } from './helpers/host.ts'
+import { until } from './helpers/time.ts'
 
 const TOKEN = 'unit-test-token-0123456789'
 const config = (extra: Partial<IApiConfig> = {}): IApiConfig => ({
@@ -310,12 +311,29 @@ test("the object's stream: replay after the cursor, Last-Event-ID wins, then liv
     1,
   )
   assert.deepEqual(header, ['1:2147483647:0'])
-  // Live: open at the end, then the next turn's marker is written.
+  // Live: open at the end, then - once the reader waits for news (the live path, not a replay) -
+  // the next turn's marker is written.
+  const subscribe = host.hub.subscribe
+  let waits = 0
+  const woke: string[] = []
+  host.hub.subscribe = (stream) => {
+    const sub = subscribe(stream)
+    return {
+      ...sub,
+      wait: async (ms, signal) => {
+        waits += 1
+        const result = await sub.wait(ms, signal)
+        woke.push(result)
+        return result
+      },
+    }
+  }
   const live = await host.fetch(new Request(`${url}?after=1:2147483647:0`, { headers: auth }))
   const frames = readFrames(live, 1)
-  await new Promise((r) => setTimeout(r, 50))
+  await until('the reader waits for news', () => waits > 0)
   host.started(SID, 2, { input: 'more' })
   assert.deepEqual(await frames, ['2:0:0'])
+  assert.equal(woke[0], 'notified', 'woken by the write - not by a keep-alive')
 })
 
 test("the object's stream: the token is checked again, an unknown stream is a 404, the cap holds", async () => {
@@ -339,9 +357,7 @@ test("the object's stream: the token is checked again, an unknown stream is a 40
   assert.equal(host.hub.open(), 2)
   // The client went away (the body cancelled): its slot is free.
   await one.body!.cancel()
-  for (let i = 0; i < 20 && host.hub.open() !== 1; i++) {
-    await new Promise((r) => setTimeout(r, 10))
-  }
+  await until('its slot is free', () => host.hub.open() === 1)
   assert.equal(host.hub.open(), 1)
   await two.body!.cancel()
 })

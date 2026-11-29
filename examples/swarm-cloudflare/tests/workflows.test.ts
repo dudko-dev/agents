@@ -200,8 +200,12 @@ const driver = (t: ITestHost, engine: Engine, order: (nodeId: string) => number)
   return { pump, visits }
 }
 
+// Pump the engine until the instance got where the test waits for it. The bound is a hang guard
+// (an instance that never gets there fails here, by name), never an expectation.
 const settle = async (pump: () => Promise<void>, until: () => boolean): Promise<void> => {
-  for (let i = 0; i < 200 && !until(); i++) {
+  const end = Date.now() + 30_000
+  while (!until()) {
+    if (Date.now() > end) throw new Error('hang guard: the instance never got there')
     await pump()
     await new Promise((r) => setTimeout(r, 2))
   }
