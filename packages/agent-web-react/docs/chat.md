@@ -272,15 +272,21 @@ by the same words; `useChatHistory(agent, { labels: { voiceMessage } })` passes 
 `<AgentChat>`'s own history uses its labels.
 
 **Read aloud.** `<AgentChat readAloud={{ speak, lang }}>` (or `<MessageList readAloud>`) puts a
-**Listen** button on each finished answer: one answer is read at a time (starting another stops
-the first), with **Pause** / **Resume** / **Stop**. The answer's Markdown is read as words
+**Listen** button on each finished answer, right under its text (before its pictures and files):
+one answer is read at a time (starting another stops the first), with **Pause** / **Resume** /
+**Stop**. Each answer is read in ITS language, not the interface's: the script of its letters
+decides (`languageOfText(text, [lang, ...navigator.languages])` - the first of those written in
+that script, else the script's usual language), so a Russian answer in an English interface is
+read by a Russian voice. Which language of ONE script (English or French) cannot be told from the
+letters: the person's order decides. The answer's Markdown is read as words
 (`speakableText`: no markers, a link as its text, a URL as its host, a table's cells in turn, and a
 code block NOT read symbol by symbol - `readAloudCode` is said instead; `textOf` replaces it). Two
 engines, one shape (`SpeakText`):
 
 - `createBrowserSpeaker({ voice?, rate? })` - the browser's `speechSynthesis`: on the device, free,
-  offline with a local voice; a voice of `lang` is picked (`voiceFor`: the person's `voiceURI`,
-  else the exact language, else its base, a local voice first). `useSpeechVoices()` lists the
+  offline with a local voice; a voice of the text's language is picked (`voiceFor`: the person's
+  `voiceURI` when it reads that language's script, else the exact language, else its base, a local
+  voice first). `useSpeechVoices()` lists the
   browser's voices for a picker (`voicesOf(voices, lang)`).
 - `createAudioSpeaker({ synthesize, maxChars? })` - any engine that makes audio, e.g. a provider's
   text-to-speech model: each piece of the text (`maxChars`, default 2000) is made by
@@ -1540,7 +1546,7 @@ tokens inside an element with class `awr-theme`.
 | `useSpeechToText` | Web Speech API, or `createRecognizer`: `{ supported, listening, finishing, interim, error, errorMessage, start, stop, toggle }` |
 | `createRecordingRecognizer` | a recognizer that records and hands the audio to your `transcribe` ([voice](#voice-dictation-voice-messages-read-aloud)) |
 | `useAudioRecorder` / `startRecording` | record from the microphone: `{ supported, state, elapsedMs, error, limited, start, stop, cancel, clear }`; every track stopped when it ends |
-| `useReadAloud` / `createBrowserSpeaker` / `createAudioSpeaker` / `useSpeechVoices` | read answers aloud: one at a time, the device's voices or an engine that makes audio; `speakableText`, `splitForSpeech`, `voiceFor`, `voicesOf` |
+| `useReadAloud` / `createBrowserSpeaker` / `createAudioSpeaker` / `useSpeechVoices` | read answers aloud: one at a time, the device's voices or an engine that makes audio, in each answer's own language; `speakableText`, `splitForSpeech`, `voiceFor`, `voicesOf`, `languageOfText`, `scriptOfText`, `scriptOfLanguage` (type `SpeechScript`) |
 | `useFollowScroll(ref, turn?, live?)` | what `<AgentChat>` does with its transcript's scroll position: `ref` is the scrolling element, whose children are the transcript's parts in normal flow; it stays at the end while content arrives, leaves the person where they read once they moved up, and goes to the end when `turn` changes (pass a value that changes when the person sends a message). `live` (default `true`): whether content is arriving - while it is not, a part that grows by itself without a render (an app's frame, a `<details>` opened) unfolds where it is instead of being followed. It turns the browser's own scroll anchoring off for that element (`overflow-anchor: none`) and keeps the place itself, the same in every engine. `followsAfterScroll(following, before, now)` / `followsAfterResize(…)` are its rule as pure functions over `ScrollMeasure`s (`{ scrollTop, scrollHeight, clientHeight }`), with `FOLLOW_LEAVE_PX` / `FOLLOW_REJOIN_PX` |
 | `useMcp` / `useMcpServers` | one or several MCP servers, merged tools — import from `@dudko.dev/agent-web-react/mcp`. With `apps: true` they declare MCP Apps and return `apps` for `<AgentChat mcpApps>`. `instructions` (on `useMcp`, and on each of `useMcpServers().servers`) is what the server told the agent in its handshake - third-party text that goes into the agent's prompt: show it to the user as the server's words. `protocol` (`useMcp`) / `servers[i].protocol` and `protocols` (`useMcpServers`) are the negotiated MCP revisions; a server is connected with `protocol: 'legacy' \| 'auto' \| 'modern'` (`connect` / `add`) and, experimentally, `skills: true` or `{ consent, dynamic }` (its MCP skills join the agent's catalog as `<server>/<skill>`, so the run's skills - `message.skills` - name the server; `servers[i].skills`; a skill is let into the agent's context only once a person allowed it, see [consent](#tool-consent)) and `apps: false` (that server's apps off, the hook's `apps` the default; `servers[i].apps`). `pendingElicitations` / `answerElicitation` are the servers' [questions to the user](#questions-from-mcp-servers-elicitation). Options: `clientName`, `clientMetadataUrl` (a client ID metadata document, CIMD, used as the OAuth `client_id` where the authorization server supports it; per server through `oauth.clientMetadataUrl`; `oauth.registration: 'auto' \| 'cimd' \| 'dcr'` per server - whichever the server supports, the document only, or dynamic registration only - and `oauthRegistration` / `servers[i].oauthRegistration` say which way was taken), `onLog`, `elicitation` (`true` or the core's settings; off by default), `apps` (off by default) — see the README |
 | `createQuestionQueue`, `askUserWith`, `questionTimeoutOf`, `questionChoiceOf`, `questionOtherOf`, `withoutOwnWords`, `askUserOutputKept` | the model's questions: the queue behind `useAgent`'s `answerQuestion` (`handler` as `askUser.onQuestion`; a question whose `signal` aborts leaves it; `answer`, `cancel`, `dispose`, `pending`), the hook's rule for `askUser`, the time limit, the card's answers and what of a question's result a view keeps ([above](#questions-from-the-agent-ask_user)) |

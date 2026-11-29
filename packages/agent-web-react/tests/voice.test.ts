@@ -19,6 +19,9 @@ import {
   splitForSpeech,
   startRecording,
   voiceFor,
+  languageOfText,
+  scriptOfLanguage,
+  scriptOfText,
   voiceMessageName,
   type AudioLike,
   type ChatMessage,
@@ -609,6 +612,27 @@ test('the Listen button is on finished answers only, and only with readAloud', (
   assert.doesNotMatch(off, /awr-readaloud/)
 })
 
+test("guard: Listen sits right under the answer's text - before its pictures and files, not under them", () => {
+  const messages: ChatMessage[] = [
+    {
+      id: 'a1',
+      role: 'assistant',
+      content: 'Here you are.',
+      media: [
+        { kind: 'image', path: '/media/dino.png', mediaType: 'image/png', bytes: 10, model: 'm' },
+      ],
+    },
+  ]
+  const speak = createBrowserSpeaker({ synth: fakeSynth().synth, createUtterance: utterance })
+  const html = renderToStaticMarkup(
+    createElement(MessageList, { messages, readAloud: { speak, lang: 'en' } }),
+  )
+  const bubble = html.indexOf('awr-msg__bubble')
+  const listen = html.indexOf('awr-readaloud"')
+  const media = html.indexOf('awr-msg__media')
+  assert.ok(bubble >= 0 && listen > bubble && media > listen, html)
+})
+
 test('a message of attachments only: no text bubble, the attachments named as a group (a recording: Voice message)', () => {
   const messages: ChatMessage[] = [
     {
@@ -678,4 +702,45 @@ test('a recording is named by when it was made; its length as a clock', () => {
   assert.equal(formatClock(7_400), '0:07')
   assert.equal(formatClock(754_000), '12:34')
   assert.equal(formatClock(3_725_000), '1:02:05')
+})
+
+test("guard: an answer is read in ITS language - the letters' script decides, the person's languages pick within it", () => {
+  // The bug: an English interface read a Russian answer with an English voice (gibberish on iOS).
+  assert.equal(languageOfText('Вот картинка: вы едете на динозавре.', ['en']), 'ru')
+  assert.equal(languageOfText('Вот картинка.', ['en', 'uk-UA']), 'uk-UA')
+  assert.equal(languageOfText('Here is the picture.', ['ru', 'en-GB']), 'en-GB')
+  assert.equal(languageOfText('Here is the picture.', ['ru']), 'en')
+  assert.equal(languageOfText('Voici la photo.', ['fr-FR', 'en']), 'fr-FR')
+  // Mostly Cyrillic with a few Latin words (a name, code): Cyrillic.
+  assert.equal(languageOfText('Используйте функцию fetch и метод JSON для этого.', ['en']), 'ru')
+  assert.equal(languageOfText('今日は良い天気です', ['en']), 'ja')
+  assert.equal(languageOfText('今天天气很好', ['en']), 'zh')
+  assert.equal(languageOfText('안녕하세요', ['en']), 'ko')
+  assert.equal(languageOfText('Γεια σου κόσμε', ['en']), 'el')
+  assert.equal(languageOfText('Zdravo svete', ['sr-Latn', 'sr']), 'sr-Latn')
+  assert.equal(languageOfText('Здраво свете', ['sr-Latn', 'sr']), 'sr')
+  // No letters: the first preferred; none at all: undefined.
+  assert.equal(languageOfText('12 + 30 = 42', ['de', 'en']), 'de')
+  assert.equal(languageOfText('12', []), undefined)
+  assert.equal(languageOfText('', [undefined, 'en']), 'en')
+})
+
+test('scripts: of a language and of a text', () => {
+  assert.equal(scriptOfLanguage('ru-RU'), 'cyrillic')
+  assert.equal(scriptOfLanguage('sr_Latn_RS'), 'latin')
+  assert.equal(scriptOfLanguage('ja'), 'kana')
+  assert.equal(scriptOfLanguage('pt-BR'), 'latin')
+  assert.equal(scriptOfText('12 34 !?'), undefined)
+  assert.equal(scriptOfText('ab где'), 'cyrillic')
+  assert.equal(scriptOfText('東京タワー'), 'kana')
+})
+
+test("guard: the person's voice reads only texts of its script; another script gets a voice of its own", () => {
+  const voices = [
+    { voiceURI: 'samantha', name: 'Samantha', lang: 'en-US', localService: true },
+    { voiceURI: 'milena', name: 'Milena', lang: 'ru-RU', localService: true },
+  ]
+  assert.equal(voiceFor(voices, 'en-US', 'samantha')?.voiceURI, 'samantha')
+  assert.equal(voiceFor(voices, 'ru', 'samantha')?.voiceURI, 'milena')
+  assert.equal(voiceFor(voices, undefined, 'samantha')?.voiceURI, 'samantha')
 })

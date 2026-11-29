@@ -87,6 +87,9 @@ export const synthesizeWith =
         text,
         voice: choice.voice,
         ...(def.format ? { outputFormat: def.format } : {}),
+        ...(def.instructions?.(choice.modelId)
+          ? { instructions: def.instructions(choice.modelId) }
+          : {}),
         abortSignal: signal,
         maxRetries: 0,
       })
