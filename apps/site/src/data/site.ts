@@ -24,6 +24,9 @@ export const DONATE = [
   { label: 'Patreon', href: 'https://patreon.com/dudko_dev', note: 'A monthly contribution.' },
 ] as const
 
+/** Who sponsors the project: shown on /support/ under "Sponsors". */
+export const SPONSORS = [{ name: 'dudko.dev', href: 'https://dudko.dev' }] as const
+
 /** When /terms/ last changed: shown at its top. */
 export const TERMS_UPDATED = '2026-11-29'
 export const TITLE = 'Planning AI agents for Node and the browser'

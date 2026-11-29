@@ -3,7 +3,7 @@
 // repository's .github/FUNDING.yml), and the other ways to help. Linked from the landing page, the
 // header (wide screens), every page's footer, the terms and the app: keep those ways in.
 import Base from '../layouts/Base.astro'
-import { DONATE, REPO } from '../data/site'
+import { DONATE, REPO, SPONSORS } from '../data/site'
 ---
 
 <Base
@@ -29,6 +29,20 @@ import { DONATE, REPO } from '../data/site'
               <p>{d.note}</p>
               <a class="btn btn--primary" href={d.href} rel="noopener">
                 {d.label}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+
+      <h2 class="support__more">Sponsors</h2>
+      <p class="support__thanks">Thank you to those who keep the project going.</p>
+      <ul class="support__sponsors" role="list">
+        {
+          SPONSORS.map((s) => (
+            <li>
+              <a class="card support__sponsor" href={s.href} rel="noopener">
+                {s.name}
               </a>
             </li>
           ))
@@ -96,6 +110,30 @@ import { DONATE, REPO } from '../data/site'
   .support__more {
     margin: var(--space-12) 0 var(--space-3);
     font-size: var(--text-xl);
+  }
+  .support__thanks {
+    margin: 0 0 var(--space-4);
+    color: var(--c-text-muted);
+  }
+  .support__sponsors {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .support__sponsor {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: var(--space-3) var(--space-6);
+    color: var(--c-text);
+    font-weight: 700;
+    text-decoration: none;
+  }
+  .support__sponsor:hover {
+    border-color: var(--c-border-strong);
   }
   .support__list {
     margin: 0;
