@@ -261,7 +261,16 @@ its own.
   (`img.references` / `img.noReferences`). The photo's path reaches the model because the React
   composer names saved attachments in the goal ("(also saved as /attachments/…)"). Reading the
   photo is part of the `generate_image` call: no card of its own (it goes only to the image
-  provider the person chose; the call still only adds a file). `e2e/references.spec.ts`.
+  provider the person chose; the call still only adds a file). `e2e/references.spec.ts`. A
+  picture over what the provider takes (a Files-panel photo is kept as the original, often
+  8000 px) goes as a smaller copy: `media.fitReference` = `FIT_REFERENCE` (`use-app-agent.ts`:
+  the core's `fitReferenceInWorker` on `src/fit-reference.worker.ts`, its `./fit-reference-worker`
+  entry - a worker of its own, precached with the shell, ~2.5 KB), so the page never waits on
+  the encode; the workspace file stays the original; nothing new asks (still `generate_image`).
+  `e2e/fit-reference.spec.ts`: a 6000 x 4000 photo and a 5000 x 3000 screenshot drawn in the
+  page, uploaded through the Files panel - the request's pictures within 4096 px / 8 MiB, the
+  files unchanged, no long task while the workers ran -, a portrait photo with EXIF orientation,
+  and a 30000 x 30000 PNG header refused with no worker started.
 - `src/models/rank.ts` — Auto across providers: `RANK_DATA` (dated; a quality class and a cost
   class per family key - every family a provider picks from needs one, `tests/roles.test.ts`;
   `minWindow`; resellers), `rankAcross` (per role: a window that fits, then Smart quality /

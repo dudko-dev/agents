@@ -763,11 +763,28 @@ would cost tokens and could not be checked. Decisions, each with its reason:
   provider package's table also lags its provider (`@ai-sdk/google` 4.0.128 knows
   `gemini-3.1-flash-image-preview`, not the released `gemini-3.1-flash-image`), which is why the
   host can say it.
-- *Refuse over the pixel bound, do not downscale.* The Node sibling has no canvas, and a pure
-  header read (`imageDimensions`: PNG IHDR, the JPEG frame header, WebP's three kinds, GIF) is
-  the same code in both; resizing is the host's (the React composer already sends attachments at
-  1568 px). The bound (4096 px) lets a 12 MP phone photo through and stops a panorama or a
-  decompression bomb from being uploaded on the person's quota.
+- *Over the pixel bound: refused, or made smaller by the host when it is SENT.* The bounds are
+  checked by a pure header read (`imageDimensions`: PNG IHDR, the JPEG frame header, WebP's three
+  kinds, GIF), the same code in both cores, and nothing in the cores decodes a picture. The bound
+  (4096 px) lets a 12 MP phone photo through and stops a panorama from going out on the person's
+  quota. A photo kept as the original (a phone's 8000 px, 10 MB) was then unusable as a
+  reference, and the owner's call (2026-11-29) was to cut it down **when it is sent, optionally,
+  if it does not fit**: `media.fitReference`, a hook the core awaits for such a picture only,
+  whose answer goes through the same guards again. Why at send and not at upload: the file in
+  the workspace stays the person's original - the photo they download again, the picture
+  another tool reads, a provider with larger bounds later - and nothing is lost by storing it;
+  only the request is smaller, and only when it must be. Making it smaller at upload would throw
+  away detail for every later use to suit one, and would need every way a file enters the
+  workspace (an upload, an attachment, a tool's output, a restore) to do it. Why a hook, not
+  built in: the Node core has no canvas and must not take an image codec as a dependency (the
+  host brings `sharp`, or a worker), and the browser's codecs are best run in a worker the
+  host's bundler builds - so the browser core ships the implementation (`fitReferenceImage`)
+  and the worker entry, and the host wires them. Why the original has bounds of its own (50 MiB,
+  200 MP, read from the header): the hook DECODES, and a decompression bomb must never reach a
+  decoder. Why largest first over the total: it gives back the most, so the fewest pictures are
+  re-encoded. Why a time bound and a signal: a hook that never answers must not hold the run,
+  and a worker is terminated at the bound - which a synchronous hook on the calling thread
+  would not allow, hence the worker.
 - *Raster only, by the bytes*: PNG, JPEG, WebP - what Gemini and OpenAI's edits both take. GIF
   is left out (neither takes it) and SVG is markup, never a picture: a host that wants a drawing
   as a reference rasterises it itself, as an image of its own.

@@ -221,6 +221,16 @@ describe('which image models take reference pictures (the person’s photo, "lik
     const built = await PROVIDERS.google.image!.build('gemini-3.1-flash-image', { apiKey: 'k' })
     assert.equal(await (built as { supportsFileInputs?: unknown }).supportsFileInputs, undefined)
   })
+  test('a reference picture over the bounds goes as a smaller copy made in a Web Worker (media.fitReference), on by default', () => {
+    const source = readFileSync(new URL('../src/agent/use-app-agent.ts', import.meta.url), 'utf8')
+    assert.match(source, /fitReference: FIT_REFERENCE,/)
+    assert.match(
+      source,
+      /export const FIT_REFERENCE = fitReferenceInWorker\(\s*\(\) => new Worker\(new URL\('\.\.\/fit-reference\.worker\.ts', import\.meta\.url\), \{ type: 'module' \}\),?\s*\)/,
+    )
+    const worker = readFileSync(new URL('../src/fit-reference.worker.ts', import.meta.url), 'utf8')
+    assert.match(worker, /^import '@dudko\.dev\/agent-web\/fit-reference-worker'$/m)
+  })
   test('each factory’s model sends the picture with the prompt, as its API takes it', async (t) => {
     const realFetch = globalThis.fetch
     const seen: { url: string; body: string }[] = []
