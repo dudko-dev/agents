@@ -1,3 +1,11 @@
+# 0.0.46 / 2026-11-29
+
+### :tada: Enhancements
+- `askUser` (off by default): the model may ask the person ONE closed question with 2-6 options instead of guessing - the built-in `ask_user` tool, answered by your `onQuestion(request, { signal })` with a choice, the person's own words (`allowOther`) or a decline (`true` / `{}` mounts it once a handler is given, e.g. by `useAgent`). At most `maxPerRun` (3) per run, helpers and subagents included; each waits `timeoutMs` (5 min) and the step's own time limit stops meanwhile; a stop ends the wait. Events `user.question-asked` / `user.question-answered` carry the labels picked, never the person's own words. A question never crosses tabs. The question and options are the model's text, cleaned of control and bidi characters: show them as plain text
+
+### :bug: Fixes
+- An answer in prose keeps its fenced code blocks: the final text no longer strips the ``` fences (the code fell apart into paragraphs when the finished answer replaced the streamed one). A JSON reply is still unwrapped
+
 # 0.0.45 / 2026-11-28
 
 ### :tada: Enhancements
