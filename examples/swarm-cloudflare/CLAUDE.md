@@ -36,6 +36,9 @@ keep it out). No version bumps, no CHANGELOG.
   the hooks on the object, `runOne`, the fences' client side). `src/backend.ts` + `src/gateway.ts` -
   the Worker's `ISessionBackend` and its routing (streams forwarded after the bearer check).
 - `src/redact.ts` - the log filter. `tests/helpers/cloudflare.ts` - `cloudflare:*` stubbed for Node.
+  `tests/helpers/time.ts` - virtual time for the tests that run the real core (the core's lease
+  timers, the object's clock, a step's clock and wait), a gate in front of the scripted model, and
+  `until` (a hang guard, never an expectation) - the same helper as examples/swarm-aws' and -gcp's.
 - `src/agent-config.ts` (env -> agent config, providers built in code, HTTP MCP only),
   `src/subagents.ts`, `src/pipelines.ts`, `src/child-ask.ts` - adapted copies of examples/swarm's
   (budget closures instead of AsyncLocalStorage). `src/config.ts`, `src/env.ts` - the env.
@@ -59,6 +62,26 @@ keep it out). No version bumps, no CHANGELOG.
   or event batch of a phase that is not the current one answers stop, and a step's events below
   its run's fence are not written (`unfencedRows`). `tests/store.test.ts`, `tests/session.test.ts`,
   `tests/durability.test.ts`, `tests/steps.test.ts` (with the real core) pin them.
+- **The holder's lease** (`steps.ts` `createLeaseRenewer`; host.ts `heartbeat`, `appendEvents`):
+  every answer of the object that says held is a WRITE of the lease (`until` = the object's clock +
+  TTL), an event batch's included - `tests/lease.test.ts` pins it. So the core's renew may stand on
+  a batch's answer for a third of the TTL (`LEASE_SKIP_SHARE`), and a healthy holder writes at least
+  every 2 * TTL / 3. A renew the object did not answer (`isStoreBusy`: a stub error with `retryable`
+  or `overloaded`) stands on the last confirmed write (the take, a renew, a batch) only while the
+  core's next renew still falls inside its TTL; then the error goes to the core, which gives the
+  run up before a newer attempt may take it. "Not held" is never turned into "held"; any other
+  error goes to the core at once. If a batch ever answers held WITHOUT writing (a write skipped
+  because the last one is recent), the skip window must shrink to examples/swarm-gcp's (TTL / 6 of
+  the last write that wrote). A change here needs a test in `tests/lease.test.ts` or
+  `tests/steps.test.ts` and a mutation check (answer held after the TTL ran out, turn not held into
+  held, swallow the error for good - each must fail a test). The rule is examples/swarm-gcp's
+  `createLeaseRenewer` (a copy, not shared: the error classes, the error shielding, the skip window
+  and the attempt's `moved` differ); when one changes, check the other.
+- **Tests wait on what the code did, never on the clock.** A slow model is a call held at the gate,
+  a tool in flight is one the test holds, a lease's TTL passes when the test moves the virtual time
+  (`tests/helpers/time.ts`); "it waited for the lease" is the object's answers on the test's clock,
+  "before the slow answer" is the model never having answered. No sleep as a wait, no wall-clock
+  bound; a poll for a condition is `until` (a hang guard).
 - **Answers are checked three times**: by the gateway (swarm-shared), by the reducer or the child's
   wait in the object, by the core. A child's answer is routed only to a child that exists and still
   waits; a parked item is looked up in its own session only.

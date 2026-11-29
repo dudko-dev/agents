@@ -3,6 +3,10 @@
 // time, retries with backoff, the OIDC token on the way to the worker (and the worker's check of
 // it, src/task-auth.ts), the shared secret of a local try, what a task's state says. The fake's
 // header lists what only the real service would show.
+//
+// What depends on time - a schedule time, a retry's backoff, a task that waits for its next try -
+// runs on timers the test moves (helpers/timers.ts), shared by the client and the stand-in: "at its
+// time, not before" and "after its backoff" are steps of the test, never sleeps.
 import assert from 'node:assert/strict'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -20,6 +24,8 @@ import {
   type ICloudTasksConfig,
 } from '../src/tasks.ts'
 import { startTasksFake, type ITasksFake } from './helpers/tasks-fake.ts'
+import { until } from './helpers/time.ts'
+import { manualTimers, type IManualTimers } from './helpers/timers.ts'
 
 const EMAIL = 'swarm-tasks@demo-swarm-gcp.iam.gserviceaccount.com'
 
@@ -32,8 +38,9 @@ interface IReceived {
 let server: Server
 let workerUrl: string
 const received: IReceived[] = []
-// `drop`: the worker dies with the request (the connection breaks, nothing is answered).
-let answer: (r: IReceived) => { status: number; delayMs?: number; drop?: boolean } = () => ({
+// `drop`: the worker dies with the request (the connection breaks, nothing is answered); `held`:
+// it answers once that promise resolves (a worker at work).
+let answer: (r: IReceived) => { status: number; held?: Promise<void>; drop?: boolean } = () => ({
   status: 200,
 })
 
@@ -67,10 +74,10 @@ before(async () => {
         req.socket.destroy()
         return
       }
-      setTimeout(() => {
+      void (a.held ?? Promise.resolve()).then(() => {
         res.writeHead(a.status, { 'content-type': 'application/json' })
         res.end('{}')
-      }, a.delayMs ?? 0)
+      })
     })
   })
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
@@ -86,6 +93,7 @@ const setup = async (
   over: Partial<ICloudTasksConfig> = {},
   queues?: Parameters<typeof startTasksFake>[0],
 ): Promise<{ fake: ITasksFake; cfg: ICloudTasksConfig }> => {
+  // The previous test's last request read to its end (a hang guard of about 10 s, not a bound).
   for (let i = 0; reading > 0; i += 1) {
     if (i > 2000) throw new Error('the previous test left a request the worker never finished')
     await new Promise((r) => setTimeout(r, 5))
@@ -184,11 +192,38 @@ test('the request the service is sent: the queue, the digest name, the deadline,
   }
 })
 
+// The client and the stand-in on one clock the test moves: what is dispatched when is exact.
+const onTimers = async (
+  over: Partial<ICloudTasksConfig> = {},
+  fakeOptions: Parameters<typeof startTasksFake>[0] = {},
+): Promise<{
+  fake: ITasksFake
+  cfg: ICloudTasksConfig
+  timers: IManualTimers
+  // Move the time on, and wait for what it dispatched to end.
+  step: (ms: number) => Promise<void>
+}> => {
+  const timers = manualTimers(Date.parse('2026-06-01T00:00:00Z'))
+  const { fake, cfg } = await setup(
+    { ...over, now: timers.now },
+    { ...fakeOptions, now: timers.now, timers },
+  )
+  return {
+    fake,
+    cfg,
+    timers,
+    step: async (ms) => {
+      await timers.run(ms)
+      await fake.flushed()
+    },
+  }
+}
+
 test('a scheduled task is delivered at its time, not before; one beyond 30 days is scheduled for the last day it may be', async () => {
-  const { fake, cfg } = await setup()
+  const { fake, cfg, timers, step } = await onTimers()
   try {
     const queue = createCloudTasks(cfg)
-    const at = Date.now() + 700
+    const at = timers.now() + 700
     await queue.enqueue({
       queue: 'control',
       name: 'timer-s1-a',
@@ -196,14 +231,16 @@ test('a scheduled task is delivered at its time, not before; one beyond 30 days 
       body: { at },
       at,
     })
+    assert.equal(fake.created.at(-1)!.task.scheduleTime, new Date(at).toISOString())
     assert.equal(await queue.state('control', 'timer-s1-a'), 'scheduled')
-    await new Promise((r) => setTimeout(r, 300))
-    assert.equal(received.length, 0)
-    await new Promise((r) => setTimeout(r, 700))
-    assert.equal(received.length, 1)
-    assert.ok(Date.now() >= at)
+    assert.deepEqual(timers.pending(), [700], 'due at its time')
+    await step(699)
+    assert.equal(received.length, 0, 'not before')
+    await step(1)
+    assert.equal(received.length, 1, 'at its time')
+    assert.equal(fake.deliveries[0]!.at, at)
     // A deadline a year away: accepted (the service refuses more than 30 days ahead).
-    const far = Date.now() + 365 * 86_400_000
+    const far = timers.now() + 365 * 86_400_000
     assert.equal(
       await queue.enqueue({
         queue: 'control',
@@ -215,8 +252,7 @@ test('a scheduled task is delivered at its time, not before; one beyond 30 days 
       'created',
     )
     const scheduled = Date.parse(String(fake.created.at(-1)!.task.scheduleTime))
-    assert.ok(scheduled - Date.now() <= MAX_SCHEDULE_AHEAD_MS + 1000)
-    assert.ok(scheduled - Date.now() > MAX_SCHEDULE_AHEAD_MS - 60_000)
+    assert.equal(scheduled - timers.now(), MAX_SCHEDULE_AHEAD_MS, 'the last day it may be')
     // A time in the past is "now".
     await queue.enqueue({
       queue: 'control',
@@ -231,8 +267,11 @@ test('a scheduled task is delivered at its time, not before; one beyond 30 days 
   }
 })
 
+// The stand-in's retries are Cloud Tasks' (what the other tests lean on): exponential from
+// minBackoff, capped at maxBackoff - each try comes after its backoff and not before, with its
+// retry count in the header.
 test('a failed delivery is retried with backoff until it succeeds; a 2xx ends it', async () => {
-  const { fake, cfg } = await setup(
+  const { fake, cfg, timers, step } = await onTimers(
     {},
     {
       queues: { 'swarm-turns': { minBackoffMs: 100, maxBackoffMs: 400 }, 'swarm-control': {} },
@@ -241,22 +280,33 @@ test('a failed delivery is retried with backoff until it succeeds; a 2xx ends it
   try {
     const queue = createCloudTasks(cfg)
     let n = 0
-    answer = () => ({ status: ++n <= 3 ? 500 : 200 })
-    const t0 = Date.now()
+    answer = () => ({ status: ++n <= 4 ? 500 : 200 })
     await queue.enqueue(turnTask())
-    await fake.idle(5000)
-    assert.equal(received.length, 4)
+    await step(0)
+    assert.equal(received.length, 1)
+    // 100, 200, 400, then 400 again (the cap) between the five tries.
+    for (const backoff of [100, 200, 400, 400]) {
+      assert.deepEqual(timers.pending(), [backoff], `the next try is ${backoff} ms away`)
+      const tries: number = received.length
+      await step(backoff - 1)
+      assert.equal(received.length, tries, `not before its ${backoff} ms`)
+      await step(1)
+      assert.equal(received.length, tries + 1, `after its ${backoff} ms`)
+    }
+    assert.deepEqual(timers.pending(), [], 'a 2xx ends it')
     assert.deepEqual(
       received.map((r) => r.headers['x-cloudtasks-taskretrycount']),
-      ['0', '1', '2', '3'],
+      ['0', '1', '2', '3', '4'],
     )
-    // 100 + 200 + 400 between the four tries.
-    assert.ok(Date.now() - t0 >= 650, `${Date.now() - t0} ms`)
-    const gaps = fake.deliveries.slice(1).map((d, i) => d.at - fake.deliveries[i]!.at)
-    assert.ok(gaps[0]! >= 90 && gaps[1]! >= 190 && gaps[2]! >= 390, gaps.join(','))
     assert.deepEqual(
-      fake.deliveries.map((d) => d.status),
-      [500, 500, 500, 200],
+      fake.deliveries.map((d) => [d.status, d.backoffMs]),
+      [
+        [500, 100],
+        [500, 200],
+        [500, 400],
+        [500, 400],
+        [200, undefined],
+      ],
     )
   } finally {
     await fake.close()
@@ -264,7 +314,7 @@ test('a failed delivery is retried with backoff until it succeeds; a 2xx ends it
 })
 
 test("a task dropped after its queue's attempts is absent; one handed to a silent worker is running", async () => {
-  const { fake, cfg } = await setup(
+  const { fake, cfg, timers, step } = await onTimers(
     {},
     {
       queues: { 'swarm-turns': { maxAttempts: 2, minBackoffMs: 400 }, 'swarm-control': {} },
@@ -274,28 +324,31 @@ test("a task dropped after its queue's attempts is absent; one handed to a silen
     const queue = createCloudTasks(cfg)
     answer = () => ({ status: 500 })
     await queue.enqueue(turnTask())
-    await fake.idle(3000)
+    await step(0)
+    await step(400)
     assert.equal(received.length, 2)
     assert.equal(await queue.state('turns', 'turn-s1-1-0'), 'absent')
-    // A worker that does not answer: the task is running until its deadline.
-    answer = () => ({ status: 200, delayMs: 1500 })
+    // A worker that does not answer: the task is running until it does (or its deadline).
+    let respond!: () => void
+    answer = () => ({ status: 200, held: new Promise<void>((r) => (respond = r)) })
     await queue.enqueue(turnTask('turn-s1-2-0'))
-    await new Promise((r) => setTimeout(r, 300))
+    // Dispatched (its answer is the worker's to give: nothing to wait for).
+    await timers.run(0)
+    await until('the worker read the task', () => received.length === 3)
     assert.equal(await queue.state('turns', 'turn-s1-2-0'), 'running')
-    await fake.idle(5000)
+    respond()
+    await fake.flushed()
+    assert.equal(await queue.state('turns', 'turn-s1-2-0'), 'absent')
     // An attempt nobody answered (the worker died), and the task waits out its backoff: it is
     // SCHEDULED - Cloud Tasks will deliver it; the watchdog must not enqueue another.
     const before = received.length
     answer = () => ({ status: 200, drop: true })
     await queue.enqueue(turnTask('turn-s1-3-0'))
-    for (let i = 0; i < 100 && received.length === before; i++) {
-      await new Promise((r) => setTimeout(r, 10))
-    }
-    await new Promise((r) => setTimeout(r, 100))
+    await step(0)
     assert.equal(received.length, before + 1, 'dispatched once, never answered')
+    assert.equal(fake.deliveries.at(-1)!.backoffMs, 400, 'its next try is a backoff away')
     assert.equal(await queue.state('turns', 'turn-s1-3-0'), 'scheduled', 'in its backoff')
     answer = () => ({ status: 200 })
-    assert.equal(await queue.state('turns', 'turn-s1-2-0'), 'absent')
     assert.equal(await queue.state('turns', 'never-made'), 'absent')
   } finally {
     await fake.close()

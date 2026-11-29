@@ -64,7 +64,10 @@ bumps, no CHANGELOG.
   `package-lock.json` - `scripts/functions-manifest.mjs`: EXACT versions from the workspace's
   lockfile, never a range; the buildpack installs with `npm ci`), `scripts/local.ts` (`dev`).
 - `tests/` - `node --test`, in `pnpm check` (the ones that need Firestore skip without the
-  emulator - loudly: `ci.yml` has none, `swarm-gcp.yml` requires it). `tests/helpers/tasks-fake.ts` - the Cloud Tasks stand-in. `e2e/` - real processes
+  emulator - loudly: `ci.yml` has none, `swarm-gcp.yml` requires it). `tests/helpers/tasks-fake.ts` - the Cloud Tasks stand-in (its clock and timers injectable). `tests/helpers/time.ts` - virtual time for the
+  tests that run the real core (the core's lease timers, the store's clock, an attempt's clock and
+  wait), a gate in front of the scripted model, `until` (a hang guard); `tests/helpers/timers.ts`
+  - timers a test moves (the feed, the stand-in). The same helpers as examples/swarm-aws'. `e2e/` - real processes
   (`test:e2e`, not in `pnpm check`; `swarm-gcp.yml`).
 
 ## Rules
@@ -102,6 +105,15 @@ bumps, no CHANGELOG.
   so a healthy holder writes at least every TTL/2; a renew the store did not answer (busy) stands
   on the last confirmed write only while the next renew still falls inside its TTL, then the error
   goes to the core. `tests/lease.test.ts` (on the emulator) and `tests/steps.test.ts` pin them.
+  examples/swarm-cloudflare's `createLeaseRenewer` is the same rule (a copy: its error classes, the
+  shielding and the skip window differ - every batch answer there is a write); change both.
+- **Tests wait on what the code did, never on the clock.** A slow model is a call held at the gate,
+  a tool in flight is one the test holds, a lease's TTL passes when the test moves the virtual time;
+  "it waited for the lease" is the store's answers on the test's clock, "at its deadline, not at the
+  slow answer" is the deadline timer the test fired and the model never having answered; the feed's
+  and the stand-in's timers are steps of manual timers. No sleep as a wait, no wall-clock bound; a
+  poll for a condition is `until`. The only real-time waits are the two tests of the emulator's own
+  clock (`tests/store.test.ts`), with margins of two TTLs.
 - **What Firestore or Cloud Tasks said of a failure goes to the log, never to a client**: the
   hooks the core calls throw a `PlatformError` with a fixed message (`firestore.ts`
   `isPlatformError`: gRPC shapes, Google error names, service-account emails, `projects/...`

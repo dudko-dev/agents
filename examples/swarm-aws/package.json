@@ -53,6 +53,7 @@
           "default",
           "^production",
           "{workspaceRoot}/packages/agent/tests/helpers/openai-server.ts",
+          "{workspaceRoot}/packages/agent/tests/helpers/lease-time.ts",
           "{workspaceRoot}/packages/test-servers/src/**/*"
         ]
       },
@@ -61,6 +62,7 @@
           "default",
           "^production",
           "{workspaceRoot}/packages/agent/tests/helpers/openai-server.ts",
+          "{workspaceRoot}/packages/agent/tests/helpers/lease-time.ts",
           {
             "env": "DYNAMODB_ENDPOINT"
           },

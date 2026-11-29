@@ -6,6 +6,10 @@
 // tests/integration/zombie.test.ts): superseded before its first snapshot, fenced out of its run
 // after it - both only once its lease RAN OUT. An attempt that is alive is never touched: a second
 // delivery of its task is told `busy`.
+//
+// No test here waits on, or races, the clock (helpers/time.ts): the core's lease timers, the
+// lease's clock in Firestore, the attempt's clock and its wait for a lease are one time the test
+// moves; a slow model is a call the test holds at a gate; a tool call in flight is one it holds.
 import assert from 'node:assert/strict'
 import { after, before, test, type TestContext } from 'node:test'
 import { tool } from 'ai'
@@ -35,15 +39,15 @@ import {
   type ILocalOpenAI,
   type IScriptedReply,
 } from '../../../packages/agent/tests/helpers/openai-server.ts'
-import { useLeaseTime, type ILeaseTime } from '../../../packages/agent/tests/helpers/lease-time.ts'
 import { closeStores, message, OPTIONS, SKIP, testSwarm, type ITestSwarm } from './helpers/store.ts'
+import { startGate, until, virtualTime, type IGate, type IVirtualTime } from './helpers/time.ts'
 
-const it = (name: string, fn: () => Promise<void>) => test(name, { skip: SKIP }, fn)
+const it = (name: string, fn: (tc: TestContext) => Promise<void>) => test(name, { skip: SKIP }, fn)
 
 let llm: ILocalOpenAI
+// In front of the model: a call is "slow" for as long as the test holds it (helpers/time.ts).
+let gate: IGate
 const written: string[] = []
-// How long the write tool takes (a tool call in flight).
-let toolDelayMs = 0
 // The write tool waits for this while it is set (a tool call in flight until the test says).
 let toolGate: Promise<void> | undefined
 const holdTool = (): (() => void) => {
@@ -54,6 +58,8 @@ const holdTool = (): (() => void) => {
     open()
   }
 }
+const TTL = 1000
+const THIRD = Math.floor(TTL / 3)
 // Per test: how the model answers (a request -> a reply, or undefined for the default).
 let override: ((req: IChatRequest) => IScriptedReply | undefined) | undefined
 
@@ -86,9 +92,11 @@ before(async () => {
     }
     return { text: `results: ${toolResults(req).join(' | ')}` }
   })
+  gate = await startGate(llm.baseURL)
 })
 
 after(async () => {
+  await gate?.close()
   await llm?.close()
   await closeStores()
 })
@@ -98,37 +106,51 @@ const writeNote = tool({
   inputSchema: z.object({ text: z.string() }),
   execute: async ({ text }) => {
     written.push(text)
-    if (toolDelayMs) await new Promise((r) => setTimeout(r, toolDelayMs))
     if (toolGate) await toolGate
     return `wrote ${text}`
   },
 })
 
-const depsOf = (t: ITestSwarm, env: Record<string, string> = {}): IStepDeps => {
+// Every test runs on a clock it moves itself: the core's lease timers, the lease's clock in
+// Firestore and an attempt's clock and wait are all on it.
+interface ICase extends ITestSwarm {
+  time: IVirtualTime
+}
+
+const depsOf = (t: ICase, env: Record<string, string> = {}): IStepDeps => {
   const vars = {
     AGENT_PROVIDER_TYPE: 'openai-compatible',
-    AGENT_BASE_URL: llm.baseURL,
+    AGENT_BASE_URL: gate.baseURL,
     AGENT_API_KEY: 'not-a-real-key',
     AGENT_MODEL: 'scripted',
     AGENT_LOG_LEVEL: 'none',
     AGENT_COMPACTION: 'off',
     AGENT_MAX_ITERATIONS: '4',
     AGENT_MAX_STEPS_PER_TASK: '4',
-    LEASE_TTL_MS: '1000',
+    LEASE_TTL_MS: String(TTL),
     EVENT_FLUSH_MS: '10',
     ...env,
   }
   return {
-    port: (sessionId) => t.swarm.port(sessionId),
+    port: (sessionId) => t.time.tracked(t.swarm.port(sessionId)),
     setup: agentSetupFromEnv(vars, { tools: { write_note: writeNote } }),
     runtime: runtimeConfig(vars),
+    clock: () => t.time.clock.now,
+    sleep: t.time.sleep,
   }
 }
 
-const session = async (text: string): Promise<ITestSwarm> => {
-  const t = testSwarm({ leaseTtlMs: 1000, realClock: true })
+// `stepMs`: how far one move of the clock goes at most (every renew that falls due on the way runs
+// and is answered before the next move).
+const session = async (
+  tc: TestContext,
+  text: string,
+  stepMs = Math.floor(TTL / 12),
+): Promise<ICase> => {
+  const time = virtualTime(tc, stepMs)
+  const t = testSwarm({ leaseTtlMs: TTL, time })
   await t.swarm.create('s1', OPTIONS, 0, message(text))
-  return t
+  return { ...t, time }
 }
 
 const writes = (text: string): number => written.filter((w) => w === text).length
@@ -139,8 +161,8 @@ const viewOf = async (t: ITestSwarm) => {
   return v.value
 }
 
-it('a phase end to end: the run in Firestore, its outcome taken; a second run of it does nothing', async () => {
-  const t = await session('note: alpha')
+it('a phase end to end: the run in Firestore, its outcome taken; a second run of it does nothing', async (tc) => {
+  const t = await session(tc, 'note: alpha')
   const deps = depsOf(t)
   assert.deepEqual(await runTurnPhase(deps, 's1', 1, 0), { status: 'completed' })
   assert.equal(writes('alpha'), 1)
@@ -175,8 +197,8 @@ it('a phase end to end: the run in Firestore, its outcome taken; a second run of
   assert.equal(writes('alpha'), 1)
 })
 
-it('the outcome was lost before it reached the session: the retry returns it from the snapshot, no call made', async () => {
-  const t = await session('note: beta')
+it('the outcome was lost before it reached the session: the retry returns it from the snapshot, no call made', async (tc) => {
+  const t = await session(tc, 'note: beta')
   const deps = depsOf(t)
   // The first attempt ran the turn, but its report never arrived.
   const real = deps.port('s1')
@@ -202,8 +224,8 @@ it('the outcome was lost before it reached the session: the retry returns it fro
   assert.equal(writes('beta'), 1)
 })
 
-it('parking: ask-writes parks the phase; the answers resume the same run in the next one; the write runs once', async () => {
-  const t = await session('note: gamma')
+it('parking: ask-writes parks the phase; the answers resume the same run in the next one; the write runs once', async (tc) => {
+  const t = await session(tc, 'note: gamma')
   const deps = depsOf(t, { AGENT_TOOL_APPROVAL: 'ask-writes' })
   assert.deepEqual(await runTurnPhase(deps, 's1', 1, 0), { status: 'parked' })
   assert.equal(writes('gamma'), 0)
@@ -221,25 +243,66 @@ it('parking: ask-writes parks the phase; the answers resume the same run in the 
   assert.equal(row.snapshot?.attempt, 2, 'the same run, one attempt on')
 })
 
-it('a stop reaches the running attempt through its heartbeat: the run is cancelled, the phase stopped', async () => {
-  const t = await session('note: delta')
-  override = (req) => (stageOf(req) === 'executor' ? { text: 'slow', delayMs: 4000 } : undefined)
+// "Before the slow answer" is what the attempt did, not a time: the executor's answer is held at
+// the gate, and the stop comes with the answer of the attempt's next renew (or of an event batch,
+// which renews too) - the model never answered.
+it('a stop reaches the running attempt through its heartbeat: the run is cancelled, the phase stopped', async (tc) => {
+  const t = await session(tc, 'note: delta')
+  // The executor's answer does not come until the test lets it.
+  const slow = gate.hold((req) => stageOf(req) === 'executor')
   try {
-    const run = runTurnPhase(depsOf(t), 's1', 1, 0)
-    setTimeout(() => void t.swarm.stop('s1', { at: 1 }), 600)
-    const t0 = Date.now()
+    // What the session answered the attempt's renews and batches: whether to stop.
+    const answers: { via: string; stop: boolean }[] = []
+    const deps = depsOf(t)
+    const watched: IStepDeps = {
+      ...deps,
+      port: (sessionId) => {
+        const port = deps.port(sessionId)
+        return {
+          ...port,
+          heartbeat: async (...args: Parameters<typeof port.heartbeat>) => {
+            const answer = await port.heartbeat(...args)
+            answers.push({ via: 'heartbeat', stop: answer.stop })
+            return answer
+          },
+          appendEvents: async (...args: Parameters<typeof port.appendEvents>) => {
+            const answer = await port.appendEvents(...args)
+            answers.push({ via: 'batch', stop: answer.stop })
+            return answer
+          },
+        }
+      },
+    }
+    let ended = false
+    const run = runTurnPhase(watched, 's1', 1, 0).finally(() => {
+      ended = true
+    })
+    await slow.arrived
+    const before = answers.length
+    await t.swarm.stop('s1', { at: 1 })
+    // The next renew (a third of the TTL on) answers stop, if no batch did before it.
+    await t.time.advance(THIRD + 100)
+    await until('the run ended', () => ended)
     assert.deepEqual(await run, { status: 'stopped' })
-    assert.ok(Date.now() - t0 < 3500, 'before the slow answer')
+    assert.ok(
+      answers.slice(0, before).every((a) => !a.stop),
+      'nothing said stop before the stop was made',
+    )
+    assert.ok(
+      answers.slice(before).some((a) => a.stop),
+      'the stop came with a renew or batch answer',
+    )
+    assert.equal(slow.released, false, 'stopped while the model had not answered')
     const row = (await latestRunOfTurn(t.paths, 's1', 1))!
     assert.equal(row.snapshot?.status, 'cancelled')
     assert.equal((await viewOf(t)).turns[0]?.status, 'stopped')
   } finally {
-    override = undefined
+    slow.release()
   }
 })
 
-it('a refusal (the provider refuses the key) is a TurnRefused: the task is not retried', async () => {
-  const t = await session('hello')
+it('a refusal (the provider refuses the key) is a TurnRefused: the task is not retried', async (tc) => {
+  const t = await session(tc, 'hello')
   override = (req) => (stageOf(req) === 'executor' ? { status: 401, text: 'bad key' } : undefined)
   try {
     await assert.rejects(
@@ -251,27 +314,34 @@ it('a refusal (the provider refuses the key) is a TurnRefused: the task is not r
   }
 })
 
-it('an attempt that reaches its deadline gives its run up: nothing more is written, the lease is let go, the next attempt resumes from the journal', async () => {
-  const t = await session('note: eta')
-  let slow = true
-  // The synthesizer's answer comes late: the write has run and is on record by then.
-  override = (req) => {
-    if (stageOf(req) === 'synthesizer' && slow) {
-      slow = false
-      return { text: 'late', delayMs: 3000 }
-    }
-    return undefined
-  }
+// "At its next renew, not at the slow answer": the synthesizer's answer is held at the gate (it
+// never comes while the attempt runs), and the attempt gives the run up when the time is moved
+// on to its next renew.
+it('an attempt that reaches its deadline gives its run up: nothing more is written, the lease is let go, the next attempt resumes from the journal', async (tc) => {
+  const t = await session(tc, 'note: eta')
+  // The synthesizer's answer is held: the write has run and is on record by then.
+  const slow = gate.hold((req) => stageOf(req) === 'synthesizer')
   try {
     const deps = depsOf(t)
     const moved = new AbortController()
-    setTimeout(() => moved.abort(new Error('the attempt timed out (TURN_TIMEOUT_MS)')), 900)
-    const t0 = Date.now()
-    await assert.rejects(
-      runTurnPhase(deps, 's1', 1, 0, moved.signal),
-      (err: unknown) => err instanceof AttemptMoved && /timed out/.test(err.message),
-    )
-    assert.ok(Date.now() - t0 < 2500, 'at its next renew, not at the slow answer')
+    let ended = false
+    const run = runTurnPhase(deps, 's1', 1, 0, moved.signal)
+      .then(
+        (r) => ({ ok: r }),
+        (err: unknown) => ({ err }),
+      )
+      .finally(() => {
+        ended = true
+      })
+    await slow.arrived
+    moved.abort(new Error('the attempt timed out (TURN_TIMEOUT_MS)'))
+    // It gives the run up at its next renew - not when the model answers (it never does here).
+    await t.time.advance(THIRD + 100)
+    await until('the attempt gave the run up', () => ended)
+    const gave = await run
+    assert.ok('err' in gave && gave.err instanceof AttemptMoved, 'the attempt moved')
+    assert.match((gave.err as Error).message, /timed out/)
+    assert.equal(slow.released, false, 'given up while the model had not answered')
     assert.equal(writes('eta'), 1)
     const row = (await latestRunOfTurn(t.paths, 's1', 1))!
     assert.notEqual(row.snapshot?.status, 'complete')
@@ -279,8 +349,10 @@ it('an attempt that reaches its deadline gives its run up: nothing more is writt
     assert.equal((await t.paths.lease('s1', row.runId).get()).exists, false, 'the lease is let go')
     assert.equal((await viewOf(t)).status, 'running', "the turn is still the session's")
     // The task is delivered again: at once (no lease to wait out), and nothing is done twice.
-    // "At once" is what the attempt DID, not a time: its first try at the lease took it.
+    // "At once" is what the attempt DID, not a time: its first try at the lease took it, and it
+    // never slept.
     const before = llm.requests.length
+    const waited = t.time.elapsed()
     const tries: boolean[] = []
     const watched: IStepDeps = {
       ...deps,
@@ -298,20 +370,21 @@ it('an attempt that reaches its deadline gives its run up: nothing more is writt
     }
     assert.deepEqual(await runTurnPhase(watched, 's1', 1, 0), { status: 'completed' })
     assert.deepEqual(tries, [true], 'no wait for the lease: taken at the first try')
+    assert.equal(t.time.elapsed(), waited, 'no wait for the lease: it never slept')
     assert.equal(writes('eta'), 1, 'the write is answered from the journal')
     const again = llm.requests.slice(before)
     assert.equal(again.filter((r) => stageOf(r) === 'planner').length, 0)
     assert.equal(again.filter((r) => stageOf(r) === 'executor').length, 0)
     assert.equal((await latestRunOfTurn(t.paths, 's1', 1))!.snapshot?.attempt, 2)
   } finally {
-    override = undefined
+    slow.release()
   }
 })
 
 // An attempt that is GONE while its work is still in flight - its process paused (SIGSTOP, a VM
 // frozen), cut off from Firestore: nothing of it reaches the store until it wakes. Here: its port
 // answers nothing while `frozen`.
-const pausable = (t: ITestSwarm, deps: IStepDeps) => {
+const pausable = (deps: IStepDeps) => {
   let gate: Promise<void> | undefined
   let open: (() => void) | undefined
   const port: IStepDeps['port'] = (sessionId) =>
@@ -337,36 +410,72 @@ const pausable = (t: ITestSwarm, deps: IStepDeps) => {
   }
 }
 
-it('an attempt that died BEFORE its first snapshot is superseded once its lease ran out: its write never runs, the turn ends once', async () => {
-  const t = await session('note: epsilon')
-  let first = true
-  // The first attempt's planner answer comes late, and the attempt is paused before it.
-  override = (req) => {
-    if (stageOf(req) === 'planner' && first) {
-      first = false
-      return { text: plan, delayMs: 2500 }
+// Every try of an attempt at a run's lease: the run, the answer, and when (the test's clock).
+interface ITry {
+  runId: string
+  got: boolean
+  at: number
+}
+
+const watchingTakes = (t: ICase, deps: IStepDeps, tries: ITry[]): IStepDeps => ({
+  ...deps,
+  port: (sessionId) => {
+    const port = deps.port(sessionId)
+    return {
+      ...port,
+      leaseAcquire: async (runId, owner, ttlMs) => {
+        const at = t.time.clock.now
+        const got = await port.leaseAcquire(runId, owner, ttlMs)
+        tries.push({ runId, got, at })
+        return got
+      },
     }
-    return undefined
-  }
+  },
+})
+
+// When the run's lease was written last (the test's clock: the store's under this test).
+const leaseWrittenAt = async (t: ICase, runId: string): Promise<number> =>
+  ((await t.paths.lease('s1', runId).get()).data() as { at: number }).at
+
+// "It waited for the lease to run out" is what the store answered the retry, on the test's clock:
+// refused while the lease was live, taken at a try no earlier than one TTL after its last write.
+const assertTakenOnceRanOut = (tries: ITry[], runId: string, lastWrite: number): void => {
+  const mine = tries.filter((x) => x.runId === runId)
+  assert.ok(mine.length >= 2, `${mine.length} tries at the run's lease`)
+  assert.equal(mine[0]!.got, false, 'its holder had not let go: the first try was refused')
+  assert.equal(mine.at(-1)!.got, true, 'and the run was taken')
+  assert.ok(
+    mine.slice(0, -1).every((x) => !x.got),
+    'refused until it was taken',
+  )
+  const taken = mine.at(-1)!.at - lastWrite
+  assert.ok(taken >= TTL, `taken ${taken} ms after the lease's last write: it had run out`)
+}
+
+it('an attempt that died BEFORE its first snapshot is superseded once its lease ran out: its write never runs, the turn ends once', async (tc) => {
+  const t = await session(tc, 'note: epsilon')
+  // The first attempt's planner answer is held, and the attempt is paused before it comes.
+  const slow = gate.hold((req) => stageOf(req) === 'planner')
   try {
     const deps = depsOf(t)
-    const dead = pausable(t, deps)
+    const dead = pausable(deps)
     const zombie = runTurnPhase(dead.deps, 's1', 1, 0).then(
       (r) => ({ ok: r }),
       (err: unknown) => ({ err }),
     )
     // Its run is bound (the lease's acquire), its planner call out.
-    for (let i = 0; i < 200 && !(await latestRunOfTurn(t.paths, 's1', 1)); i++) {
-      await new Promise((r) => setTimeout(r, 20))
-    }
-    const r1 = (await latestRunOfTurn(t.paths, 's1', 1))!
+    await slow.arrived
+    const r1 = await until('run 1 is bound', () => latestRunOfTurn(t.paths, 's1', 1))
     assert.equal(r1.runNo, 1)
     dead.pause()
     // The retry: run 1 has no plan, and its holder renews no more - superseded once the lease
     // ran out; the turn's run 2 does the work.
-    const t0 = Date.now()
-    assert.deepEqual(await runTurnPhase(deps, 's1', 1, 0), { status: 'completed' })
-    assert.ok(Date.now() - t0 >= 500, 'it waited for the lease to run out')
+    const lastWrite = await leaseWrittenAt(t, r1.runId)
+    const tries: ITry[] = []
+    assert.deepEqual(await runTurnPhase(watchingTakes(t, deps, tries), 's1', 1, 0), {
+      status: 'completed',
+    })
+    assertTakenOnceRanOut(tries, r1.runId, lastWrite)
     const r2 = (await latestRunOfTurn(t.paths, 's1', 1))!
     assert.equal(r2.runNo, 2)
     assert.equal(writes('epsilon'), 1)
@@ -386,9 +495,11 @@ it('an attempt that died BEFORE its first snapshot is superseded once its lease 
       } as never),
       false,
     )
-    // The paused attempt wakes: its first write is refused (or its first event batch answers
-    // stop: the phase it runs is over), it stops before any tool call runs.
+    // The paused attempt wakes, and its model answers: its first write is refused (or its first
+    // event batch answers stop: the phase it runs is over; or it gave the run up already: its
+    // renews went unanswered for a TTL), it stops before any tool call runs.
     dead.wake()
+    slow.release()
     const late = await zombie
     if ('err' in late) {
       assert.match(
@@ -404,36 +515,35 @@ it('an attempt that died BEFORE its first snapshot is superseded once its lease 
     assert.equal(v.turns.length, 1)
     assert.equal(v.turns[0]?.runId, r2.runId)
   } finally {
-    override = undefined
+    slow.release()
   }
 })
 
-it('an attempt that died AFTER its plan loses the run once its lease ran out: the retry resumes it, the write runs once', async () => {
-  const t = await session('note: zeta')
-  let slow = true
+it('an attempt that died AFTER its plan loses the run once its lease ran out: the retry resumes it, the write runs once', async (tc) => {
+  const t = await session(tc, 'note: zeta')
   // The first attempt hangs in its executor call (after the plan is on record), and is paused.
-  override = (req) => {
-    if (stageOf(req) === 'executor' && slow && toolResults(req).length === 0) {
-      slow = false
-      return { toolCalls: [{ name: 'write_note', args: { text: 'zeta' } }], delayMs: 2500 }
-    }
-    return undefined
-  }
+  const slow = gate.hold((req) => stageOf(req) === 'executor' && toolResults(req).length === 0)
   try {
     const deps = depsOf(t)
-    const dead = pausable(t, deps)
+    const dead = pausable(deps)
     const zombie = runTurnPhase(dead.deps, 's1', 1, 0).then(
       (r) => ({ ok: r }),
       (err: unknown) => ({ err: err as Error }),
     )
-    for (let i = 0; i < 300 && !(await latestRunOfTurn(t.paths, 's1', 1))?.snapshot?.plan; i++) {
-      await new Promise((r) => setTimeout(r, 20))
-    }
+    await slow.arrived
+    const r1 = await until('the plan is on record', async () => {
+      const row = await latestRunOfTurn(t.paths, 's1', 1)
+      return row?.snapshot?.plan ? row : undefined
+    })
     dead.pause()
     // The retry: the run has a plan - a resume, once the holder's lease ran out.
-    const retry = await runTurnPhase(deps, 's1', 1, 0)
+    const lastWrite = await leaseWrittenAt(t, r1.runId)
+    const tries: ITry[] = []
+    const retry = await runTurnPhase(watchingTakes(t, deps, tries), 's1', 1, 0)
     assert.deepEqual(retry, { status: 'completed' })
+    assertTakenOnceRanOut(tries, r1.runId, lastWrite)
     dead.wake()
+    slow.release()
     const late = await zombie
     assert.ok('err' in late, 'the attempt that lost the run failed')
     assert.match(late.err.message, /lease|lost the run|left this attempt|may not append/i)
@@ -460,26 +570,34 @@ it('an attempt that died AFTER its plan loses the run once its lease ran out: th
     ).map((r) => r.cursor.attempt)
     assert.ok(attempts.every((a) => a >= 2))
   } finally {
-    override = undefined
+    slow.release()
   }
 })
 
 // The review's H1. A task is delivered at least once - and now and then twice, while the first
 // delivery's attempt is alive and well. The second must not touch it.
-it('a second delivery while a tool call is in flight is told busy: the attempt goes on, the tool ran once, nothing was fenced', async () => {
-  const t = await session('note: theta')
-  toolDelayMs = 2500
+// "It waited a lease out before it called the holder alive" is the store's answers to the
+// duplicate on the test's clock: refused at every try for longer than a TTL (a holder that is gone
+// would have let its lease run out by then), while the holder renewed.
+it('a second delivery while a tool call is in flight is told busy: the attempt goes on, the tool ran once, nothing was fenced', async (tc) => {
+  const t = await session(tc, 'note: theta')
+  const open = holdTool()
   try {
     const deps = depsOf(t)
     const first = runTurnPhase(deps, 's1', 1, 0)
-    for (let i = 0; i < 300 && writes('theta') === 0; i++) {
-      await new Promise((r) => setTimeout(r, 10))
-    }
-    assert.equal(writes('theta'), 1, 'the tool call is in flight')
-    // Longer than a lease's TTL: the holder renews all the while.
-    const t0 = Date.now()
-    await assert.rejects(runTurnPhase(deps, 's1', 1, 0), AttemptBusy)
-    assert.ok(Date.now() - t0 >= 1000, 'it waited a lease out before it called the holder alive')
+    await until('the tool call is in flight', () => writes('theta') === 1)
+    // The duplicate watches the lease for longer than a TTL: the holder renews all the while.
+    const tries: ITry[] = []
+    const waited = t.time.elapsed()
+    await assert.rejects(runTurnPhase(watchingTakes(t, deps, tries), 's1', 1, 0), AttemptBusy)
+    assert.ok(tries.length >= 2 && tries.every((x) => !x.got), 'refused at every try')
+    assert.ok(
+      tries.at(-1)!.at - tries[0]!.at >= TTL,
+      'it watched a lease out before it called the holder alive',
+    )
+    assert.ok(t.time.elapsed() - waited >= TTL)
+    assert.equal(writes('theta'), 1, 'still in flight: the duplicate started nothing')
+    open()
     assert.deepEqual(await first, { status: 'completed' })
     assert.equal(writes('theta'), 1, 'the write ran once')
     const row = (await latestRunOfTurn(t.paths, 's1', 1))!
@@ -493,29 +611,22 @@ it('a second delivery while a tool call is in flight is told busy: the attempt g
     assert.deepEqual(await runTurnPhase(deps, 's1', 1, 0), { status: 'completed' })
     assert.equal(writes('theta'), 1)
   } finally {
-    toolDelayMs = 0
+    open()
   }
 })
 
-it('a second delivery while the first is still in its planner call is told busy: the run is not superseded', async () => {
-  const t = await session('note: iota')
-  let first = true
-  override = (req) => {
-    if (stageOf(req) === 'planner' && first) {
-      first = false
-      return { text: plan, delayMs: 2500 }
-    }
-    return undefined
-  }
+it('a second delivery while the first is still in its planner call is told busy: the run is not superseded', async (tc) => {
+  const t = await session(tc, 'note: iota')
+  const slowPlan = gate.hold((req) => stageOf(req) === 'planner')
   try {
     const deps = depsOf(t)
     const before = llm.requests.length
     const slow = runTurnPhase(deps, 's1', 1, 0)
-    for (let i = 0; i < 200 && !(await latestRunOfTurn(t.paths, 's1', 1)); i++) {
-      await new Promise((r) => setTimeout(r, 20))
-    }
-    const r1 = (await latestRunOfTurn(t.paths, 's1', 1))!
+    await slowPlan.arrived
+    const r1 = await until('run 1 is bound', () => latestRunOfTurn(t.paths, 's1', 1))
     await assert.rejects(runTurnPhase(deps, 's1', 1, 0), AttemptBusy)
+    assert.equal(slowPlan.released, false, 'the first attempt is still in its planner call')
+    slowPlan.release()
     assert.deepEqual(await slow, { status: 'completed' })
     const row = (await latestRunOfTurn(t.paths, 's1', 1))!
     assert.equal(row.runId, r1.runId, 'the same run: nothing superseded it')
@@ -525,50 +636,17 @@ it('a second delivery while the first is still in its planner call is told busy:
     const planners = llm.requests.slice(before).filter((r) => stageOf(r) === 'planner')
     assert.equal(planners.length, 1, 'one planner call: the duplicate ran nothing')
   } finally {
-    override = undefined
+    slowPlan.release()
   }
 })
 
-// --- the lease on virtual time -------------------------------------------------------------------
+// --- a renew the store did not answer --------------------------------------------------------------
 
-// The core's lease timers on the test's time (its own seam), and the attempt's clock and the
-// store's on the same: a renew happens exactly when the test moves the time a third of the TTL on,
-// with nothing slept. Whatever else runs (the model, Firestore) runs at its own pace and is waited
-// for.
-const TTL = 1000
-const THIRD = Math.floor(TTL / 3)
-
-interface IVirtual {
-  t: ITestSwarm
-  time: ILeaseTime
-  // Moves the time on by `ms` and waits for the renew that falls due to have been answered.
-  advance: (ms: number) => Promise<void>
-}
-
-const until = async (what: string, ok: () => boolean, ms = 30_000): Promise<void> => {
-  const end = Date.now() + ms
-  while (!ok()) {
-    if (Date.now() > end) throw new Error(`timed out waiting: ${what}`)
-    await new Promise((r) => setTimeout(r, 5))
-  }
-}
-
-const virtualSession = async (tc: TestContext, text: string): Promise<IVirtual> => {
-  const time = useLeaseTime(tc)
-  const t = testSwarm({ leaseTtlMs: TTL })
-  await t.swarm.create('s1', OPTIONS, 0, message(text))
-  return {
-    t,
-    time,
-    advance: async (ms) => {
-      // A renew the core makes is answered, then the core sets its next renew and its expiry.
-      const before = time.set
-      t.clock.now += ms
-      time.tick(ms)
-      await until('the renew was answered', () => time.set >= before + 2 || time.running === 0)
-    },
-  }
-}
+// A renew happens exactly when the test moves the time a third of the TTL on, with nothing slept.
+// Whatever else runs (the model, Firestore) runs at its own pace and is waited for. The clock moves
+// a whole renew interval at a time here: an event batch (flushed on its own timer, whenever the run
+// pushes an event) then lands at a renew's instant, never within a sixth of a TTL before the next
+// one - so it never stands for a renew, and every renew these two count is a heartbeat.
 
 // Firestore would not answer a heartbeat: contention that outlived the transaction's retries (it
 // names the project: the core and a client must not see that).
@@ -581,19 +659,18 @@ const contention = (): Error =>
   )
 
 const flakyHeartbeat = (
-  v: IVirtual,
+  t: ICase,
   deps: IStepDeps,
   fail: () => boolean,
   seen: { ok: number[]; refused: number[] },
 ): IStepDeps => ({
   ...deps,
-  clock: () => v.t.clock.now,
   port: (sessionId) => {
     const port = deps.port(sessionId)
     return {
       ...port,
       heartbeat: async (...args: Parameters<typeof port.heartbeat>) => {
-        const at = v.t.clock.now
+        const at = t.time.clock.now
         if (fail()) {
           seen.refused.push(at)
           throw contention()
@@ -613,14 +690,14 @@ test(
   'a renew the store does not answer (contention) does not lose the run: the last answer stands, the attempt goes on, its tool runs once',
   { skip: SKIP },
   async (tc) => {
-    const v = await virtualSession(tc, 'note: mu')
+    const t = await session(tc, 'note: mu', THIRD)
     const open = holdTool()
     try {
       let failing = 0
       const seen = { ok: [] as number[], refused: [] as number[] }
       const deps = flakyHeartbeat(
-        v,
-        depsOf(v.t),
+        t,
+        depsOf(t),
         () => {
           if (failing <= 0) return false
           failing -= 1
@@ -633,15 +710,15 @@ test(
       // A renew gets no answer; the next one is answered again - and so, twice over.
       for (let round = 0; round < 2; round++) {
         failing = 1
-        await v.advance(THIRD)
-        await v.advance(THIRD)
+        await t.time.advance(THIRD)
+        await t.time.advance(THIRD)
       }
       assert.equal(seen.refused.length, 2, 'two renews were not answered by the store')
       assert.equal(seen.ok.length, 2, 'and the ones after them were')
       open()
       assert.deepEqual(await run, { status: 'completed' })
       assert.equal(writes('mu'), 1, 'the tool ran once')
-      const row = (await latestRunOfTurn(v.t.paths, 's1', 1))!
+      const row = (await latestRunOfTurn(t.paths, 's1', 1))!
       assert.equal(row.snapshot?.attempt, 1, 'one attempt: the run was never given up')
       assert.equal(row.fence, 0)
     } finally {
@@ -654,12 +731,12 @@ test(
   'a store that answers no renew does lose the run - within one TTL of the last write it confirmed, and saying nothing of Google',
   { skip: SKIP },
   async (tc) => {
-    const v = await virtualSession(tc, 'note: nu')
+    const t = await session(tc, 'note: nu', THIRD)
     const open = holdTool()
     try {
       let failing = false
       const seen = { ok: [] as number[], refused: [] as number[] }
-      const deps = flakyHeartbeat(v, depsOf(v.t), () => failing, seen)
+      const deps = flakyHeartbeat(t, depsOf(t), () => failing, seen)
       let ended = false
       const run = runTurnPhase(deps, 's1', 1, 0)
         .then(
@@ -671,11 +748,11 @@ test(
         })
       await until('the tool call is in flight', () => writes('nu') === 1)
       // One renew answered (the last write the store confirmed), then none.
-      await v.advance(THIRD)
+      await t.time.advance(THIRD)
       assert.equal(seen.ok.length, 1, 'a renew was answered')
       failing = true
-      for (let i = 0; i < 4 && !ended; i++) await v.advance(THIRD)
-      await until('the attempt gave the run up', () => ended, 10_000)
+      for (let i = 0; i < 4 && !ended; i++) await t.time.advance(THIRD)
+      await until('the attempt gave the run up', () => ended)
       const lost = await run
       assert.ok('err' in lost, 'the attempt gave the run up')
       assert.match(lost.err.message, /left this attempt/)
@@ -697,8 +774,8 @@ test(
 // Of the same class as H3: a limiter bucket Firestore could not serve refused the model call (the
 // core takes a throw of `beforeModelCall` as a refusal) - and a refusal fails the turn at once,
 // with no retry. It said nothing about the limit: the attempt failed, and is tried again.
-it('a limiter bucket Firestore could not serve is not a refusal: the attempt fails and the next one runs the turn', async () => {
-  const t = await session('hello')
+it('a limiter bucket Firestore could not serve is not a refusal: the attempt fails and the next one runs the turn', async (tc) => {
+  const t = await session(tc, 'hello')
   let failing = true
   const base = depsOf(t, { LIMITER_REFILL_PER_SECOND: '1000' })
   const deps: IStepDeps = {
@@ -715,8 +792,9 @@ it('a limiter bucket Firestore could not serve is not a refusal: the attempt fai
   })
   failing = false
   assert.deepEqual(await runTurnPhase(deps, 's1', 1, 0), { status: 'completed' })
-  // A limit that is really reached is still a refusal.
-  const u = await session('hello')
+  // A limit that is really reached is still a refusal (another session, on the same time).
+  const u: ICase = { ...testSwarm({ leaseTtlMs: TTL, time: t.time }), time: t.time }
+  await u.swarm.create('s1', OPTIONS, 0, message('hello'))
   await assert.rejects(
     runTurnPhase(
       {

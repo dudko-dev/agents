@@ -32,6 +32,7 @@ import {
   USAGE,
   type ITestSwarm,
 } from './helpers/store.ts'
+import { until } from './helpers/time.ts'
 
 const it = (name: string, fn: () => Promise<void>) => test(name, { skip: SKIP }, fn)
 
@@ -646,9 +647,7 @@ it('a process that dies between its commit and its drain: the sweep of another m
   // The first process commits the session and its first turn, then hangs in its drain forever.
   t.queue.hold()
   void t.swarm.create('s1', OPTIONS, 0, message('hello'))
-  for (let i = 0; i < 100 && !(await t.paths.session('s1').get()).exists; i++) {
-    await new Promise((r) => setTimeout(r, 20))
-  }
+  await until('the session is committed', async () => (await t.paths.session('s1').get()).exists)
   assert.equal(t.queue.tasks.length, 0)
   const m = await meta(t)
   assert.ok(m.outboxAt !== undefined, 'the commit left the outbox marked')
