@@ -350,6 +350,16 @@ const softwareLd = {
       </div>
     </div>
   </section>
+
+  <section class="section support-band" aria-labelledby="support-title">
+    <div class="wrap wrap--narrow support-band__box reveal">
+      <div>
+        <h2 id="support-title">Free, open source, no ads</h2>
+        <p>If it helps you, you can help it go on.</p>
+      </div>
+      <a class="link-arrow" href="/support/">Support the project</a>
+    </div>
+  </section>
 </Base>
 
 <style>
@@ -690,6 +700,28 @@ const softwareLd = {
     max-width: 36rem;
     color: var(--c-text-muted);
     line-height: var(--leading-normal);
+  }
+  /* Support: after the final call, quieter than it, always on the page. */
+  .support-band {
+    padding-top: 0;
+  }
+  .support-band__box {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-6);
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--space-6);
+    border: 1px solid var(--c-border);
+    border-radius: var(--radius-lg);
+  }
+  .support-band__box h2 {
+    margin: 0;
+    font-size: var(--text-xl);
+  }
+  .support-band__box p {
+    margin: var(--space-1) 0 0;
+    color: var(--c-text-muted);
   }
 </style>
 

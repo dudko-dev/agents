@@ -46,6 +46,19 @@ private apps and private examples (with their shared package):
   rendered from `scripts/og-card.html` by `pnpm nx build site && pnpm --filter site og-cards`
   (Chromium and the Inter font; not part of the Cloudflare build) - run it after a visible change
   to the demo or the editor and commit the PNGs.
+  `/terms/` (`src/pages/terms.astro`) is the terms of use - a free open-source project (commercial use of the code allowed by MIT), as is,
+  no warranty or liability, your keys and providers, the model's output, data on the device, and
+  the two converters the app uses (`@dudko.dev/pdf-to-md-core`, `@dudko.dev/vectorize-core`: PolyForm
+  Noncommercial 1.0.0 + Free Trial, NOT MIT - parts of the app (and the demo's PDFs) under their
+  own terms, used by an exception from their author ONLY at https://agent.dudko.dev/app/ (the
+  address, not the project: it does not pass to copies or forks served elsewhere; the demo uses
+  pdf-to-md-core under its noncommercial licence, no exception), not resold; the three published packages must never depend on them; a new dependency
+  under a non-MIT licence goes on that page too);
+  `TERMS_UPDATED` in `src/data/site.ts` is its date (change it with the text). `DONATE` there is
+  the list of donation links (the same as `.github/FUNDING.yml` and the packages' `funding`), shown
+  on `/support/` (`src/pages/support.astro`) and in the terms. `/support/` must never get lost: the
+  landing page's band after the final call, the header (wide screens), every page's footer, the
+  docs' sidebar (`astro.config.mjs`), the terms and the app (`LegalLinks`) link it - keep each of them.
   Files for machines (`llms.txt`, `robots.txt`, the sitemap, the manifest) are never linked from the
   interface - no footer or menu entry: crawlers find them by their well-known paths. Check every
   page at phone width for sideways scroll before pushing.

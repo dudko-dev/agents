@@ -253,6 +253,9 @@ const hu: Catalog = {
     'Eltávolítja ebből a böngészőből a kulcsait, csevegéseit, modelllistáit és beállításait, valamint az alkalmazás offline példányát. A szolgáltatók ebből semmit sem őriznek.',
   'set.deleteAllConfirm':
     'Törli a kulcsait, csevegéseit, modelllistáit és beállításait erről az eszközről? Ez nem vonható vissza.',
+  'legal.note': 'Ingyenes és nyílt forráskódú, úgy, ahogy van, garancia nélkül.',
+  'legal.terms': 'Felhasználási feltételek',
+  'legal.support': 'A projekt támogatása',
   'set.deleteAllGo': 'Minden törlése',
   'bk.backUpFirst': 'Előbb mentés',
   'bk.title': 'Biztonsági mentés',

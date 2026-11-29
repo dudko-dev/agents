@@ -140,6 +140,12 @@ its own.
   were read (`ChatRoute`). Helpers get none of it (`tests/memory.test.ts` scans the helper's
   tools). The card is the React package's `MemoryCard`, drawn by `renderToolCard`. Guards:
   `tests/memory.test.ts` (+ mutation checks), `e2e/memory.spec.ts`.
+- **What the app is, and its terms.** `ui/Onboarding.tsx`'s `LegalLinks`: one line (`legal.note`:
+  free, open source, as is, no warranty) and two links - the site's `/terms/` (`TERMS_URL`) and
+  the site's `/support/` (`SUPPORT_URL`: every way to give), each in a tab of its own, 40 px targets - at the
+  bottom of the start screen (before any key) and in Settings → App and data. `e2e/legal.spec.ts`
+  (`LEGAL_RENDERS=<dir>` writes renders). The terms themselves are the site's
+  (`apps/site/src/pages/terms.astro`).
 - **Every string through the catalog.** `src/i18n/en.ts` is the source (`MessageKey`); 32 more
   locales are lazily loaded chunks. A new key goes into every catalog in the same change
   (`tests/i18n.test.ts` fails on a missing key, a placeholder mismatch or a missing plural form).

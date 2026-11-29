@@ -39,6 +39,13 @@ An everyday assistant that runs entirely in the browser, built on
   a picture becomes an SVG (`vectorize_image`,
   [`@dudko.dev/vectorize-core`](https://vectorize.dudko.dev)); a CSV or JSON file becomes a table
   (`sql_load_file`), and `run_js` reads the files (`fs.readFile`). Nothing is uploaded anywhere.
+  The two converters are parts of the app under their own licences (PolyForm Noncommercial 1.0.0,
+  with the PolyForm Free Trial for evaluation at work), not this project's MIT License, and they
+  are not resold. Their author permits their use, as an exception, only in the app served at
+  `https://agent.dudko.dev/app/` (the demo uses pdf-to-md-core under its noncommercial licence,
+  with no exception): a copy or fork of the app served at another address gets no right to them
+  and needs its own licence
+  ([terms of use](https://agent.dudko.dev/terms/#components)).
 - **Reads and makes pictures**: an attached image goes to a chat model that can see it (downscaled
   first); `generate_image` uses an image model of Google AI, OpenAI or OpenRouter, picked from the
   key's own listing (Settings → Images; each picture is paid for with the key; at most 4 an
@@ -66,6 +73,10 @@ An everyday assistant that runs entirely in the browser, built on
 - **Your own MCP servers**: Settings → MCP servers connects tool servers over Streamable HTTP -
   without authorization, with headers, or with a sign-in (OAuth) - see "MCP servers".
 - **Installable** (PWA): opens offline (answers need the network), in 33 languages.
+- **Terms and support**: the start screen and Settings → App and data say what the app is (free,
+  open source, provided as is, with no warranty) and link the site's
+  [terms of use](https://agent.dudko.dev/terms/) and how to
+  [support the project](https://agent.dudko.dev/support/).
 - **Backup and restore**: Settings → App and data → "Back up" makes ONE file (your chats,
   settings, model choices, skills, MCP servers and, if you want, your files; your keys only
   under a passphrase); "Restore from a backup" - also on the start screen of an empty copy -

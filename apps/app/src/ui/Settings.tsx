@@ -18,6 +18,7 @@ import { Dialog } from './Dialog.tsx'
 import { InstallSection } from './Install.tsx'
 import { ErrorText } from './KeyForm.tsx'
 import { LanguageSelect } from './LanguageSelect.tsx'
+import { LegalLinks } from './Onboarding.tsx'
 import { Switch } from './settings/Switch.tsx'
 import { TIER_TEXT, fallbackText } from './TiersScreen.tsx'
 
@@ -723,6 +724,9 @@ export const SettingsScreen = ({
                 onDelete={onDeleteEverything}
                 onBackUpFirst={() => setBackingUp(true)}
               />
+            </section>
+            <section className="settings__section" aria-label={t('legal.terms')}>
+              <LegalLinks />
             </section>
           </>
         )}

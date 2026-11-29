@@ -79,3 +79,27 @@ export const OnboardingIntro = () => {
     </div>
   )
 }
+
+/** The site's terms of use (outside the app's scope: a tab of its own, the app stays). */
+export const TERMS_URL = '/terms/'
+/** The site's page of every way to support the project (outside the app's scope: a tab of its own). */
+export const SUPPORT_URL = '/support/'
+
+/**
+ * What the app is, in one line, and the two links: the terms of use and support. On the start
+ * screen (before a key is connected) and in Settings → App and data.
+ */
+export const LegalLinks = () => {
+  const { t } = useI18n()
+  return (
+    <p className="legal muted small" data-testid="legal">
+      <span>{t('legal.note')}</span>{' '}
+      <a href={TERMS_URL} target="_blank" rel="noopener">
+        {t('legal.terms')}
+      </a>{' '}
+      <a href={SUPPORT_URL} target="_blank" rel="noopener">
+        {t('legal.support')}
+      </a>
+    </p>
+  )
+}

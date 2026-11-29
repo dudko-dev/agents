@@ -259,6 +259,9 @@ const fr: Catalog = {
     'Supprime de ce navigateur vos clés, conversations, listes de modèles et paramètres, ainsi que la copie hors ligne de l’application. Les fournisseurs n’en gardent rien.',
   'set.deleteAllConfirm':
     'Supprimer vos clés, conversations, listes de modèles et paramètres de cet appareil ? Cette action est irréversible.',
+  'legal.note': 'Gratuit et open source, fourni tel quel, sans garantie.',
+  'legal.terms': "Conditions d'utilisation",
+  'legal.support': 'Soutenir le projet',
   'set.deleteAllGo': 'Tout supprimer',
   'bk.backUpFirst': 'Sauvegarder d’abord',
   'bk.title': 'Sauvegarde',
