@@ -560,6 +560,7 @@ const it: Catalog = {
   'awr.queuedWaiting': 'in attesa del prossimo passaggio dell’assistente',
   'awr.queuedForSessionTab': 'in attesa che l’altra scheda finisca',
   'awr.queuedForSessionRun': 'in attesa che finisca l’altra risposta',
+  'awr.queuedForOtherTab': 'in attesa che l’altra scheda lo riceva',
   'awr.noteRound': 'hai detto, tra due chiamate a strumenti',
   'awr.noteStep': 'hai detto, dopo questo passaggio',
   'awr.noteFinal': 'hai detto, prima della risposta',

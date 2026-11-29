@@ -564,6 +564,7 @@ const uk: Catalog = {
   'awr.queuedWaiting': 'чекає наступного кроку асистента',
   'awr.queuedForSessionTab': 'чекає, поки інша вкладка завершить',
   'awr.queuedForSessionRun': 'чекає, поки завершиться інша відповідь',
+  'awr.queuedForOtherTab': 'чекає, поки інша вкладка його прийме',
   'awr.noteRound': 'ви сказали між викликами інструментів',
   'awr.noteStep': 'ви сказали після цього кроку',
   'awr.noteFinal': 'ви сказали перед відповіддю',

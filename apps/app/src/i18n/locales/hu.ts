@@ -556,6 +556,7 @@ const hu: Catalog = {
   'awr.queuedWaiting': 'az asszisztens következő lépésére vár',
   'awr.queuedForSessionTab': 'arra vár, hogy a másik lap befejezze',
   'awr.queuedForSessionRun': 'arra vár, hogy a másik válasz elkészüljön',
+  'awr.queuedForOtherTab': 'arra vár, hogy a másik lap átvegye',
   'awr.noteRound': 'ezt mondta két eszközhívás között',
   'awr.noteStep': 'ezt mondta e lépés után',
   'awr.noteFinal': 'ezt mondta a válasz előtt',

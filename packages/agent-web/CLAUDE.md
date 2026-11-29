@@ -485,9 +485,15 @@ waiting for it. OFF
   posted after the commit, names only - never data or secrets), `session` (`acquireSessionLock` -
   `sessionLock: 'wait' | 'fail' | 'off'` -, the relay of a locked run's events to watchers after their
   `hello`, `watchSession`, `sessionRelay: false | { control }`: remote send / stop, never approvals).
+  A remote `send`'s answer is the running tab's and NOTHING else decides it while that run goes: its
+  ack, that run's end said by its own tab (`idle`) with no ack before it (one tab's messages keep
+  their order), the session's lock seen free, or `close()` - never a timer: a tab the browser froze
+  takes the message when it wakes, and a timeout shown as "not delivered" gave one message two runs.
+  Only the tab id the run was announced under answers or ends it (`Ask.from`); `stop` keeps its 3 s
+  (idempotent). `tests/session-send.test.ts` freezes a tab by holding what its channels receive.
   Browser only; never reuse the Node names `runLease` / `sharedLimits`. A message on the channel is
   untrusted (any page of the origin can post): every guard has a test in `tests/storage-notices`,
-  `session-lock`, `session-watch` and a mutation check; the real Web Locks / BroadcastChannel are
+  `session-lock`, `session-watch`, `session-send` and a mutation check; the real Web Locks / BroadcastChannel are
   exercised by the React package's e2e. Those suites (and `native-locks`, `learning-tabs`, the
   React package's `tabs`) NEVER sleep to let a message arrive (`tests/helpers/tabs.ts`): a wait is
   `until(condition)` on something the library produced, and "nothing happened" is asserted after a

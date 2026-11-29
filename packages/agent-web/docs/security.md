@@ -352,6 +352,26 @@ turn easier: it is a ready-made door into the run. `sessionRelay: { control: fal
 run stays watchable; a message or stop from another tab is refused), `sessionRelay: false` turns the
 relay off. It cannot hold a tab's run hostage beyond the session's lock (below).
 
+**Who answers a message.** The tab that sent it waits for the running tab's answer with no time
+limit (a frozen tab answers when it wakes - [design](./design.md#several-tabs-broadcastchannel-and-web-locks-not-a-sharedworker)):
+its acknowledgement, or its run's end with no acknowledgement before it, or the session's lock free.
+What a page of the origin could do with that, and what stops it:
+
+- *Answer for the run* - post an `ack` for the request id it heard ("refused", so the text is
+  offered again and a second run handles it; or "taken", so a refused text is lost), or *end the
+  run* (`run` `idle`), or *announce another run* so the watcher looks elsewhere. The watcher takes an
+  answer or an end only under the tab id the run was announced under, and an end only for the run
+  the message went to; a new run in view decides nothing about a message sent to the one before.
+  Each has a test in `tests/session-send.test.ts` (a forgery posted while the running tab is frozen,
+  then that tab's own answer decides) and a mutation check.
+- *Make the session look free* - it cannot: it cannot release a lock another tab holds. It can hold
+  the lock itself after the run ends, and the message then waits instead of being answered - the
+  safe side (no second owner), and the same denial of service as holding the session's lock (below).
+- What is left: a page that copies the running tab's id (it hears it on the channel) is believed -
+  a `BroadcastChannel` carries no sender identity, and nothing posted on it can be told from the
+  real tab's. Such a page could also send the same text to the run itself, twice, or stop the run:
+  the forgery gives it nothing it did not have.
+
 **Why approvals do not cross.** A `tool.approval-requested` is relayed, so the other tab can say "it
 waits for an answer there"; there is NO message that answers it, and `useAgent` there leaves it out
 of `pendingApprovals`. Consent is given where the tool runs, for three reasons: the person looking at

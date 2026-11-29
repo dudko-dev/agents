@@ -16,6 +16,7 @@ import type {
   DecisionView,
   LessonView,
   MediaView,
+  QueuedMessageView,
   RemoteRunView,
   StepView,
   SubagentNode,
@@ -71,6 +72,19 @@ export type AgentAction =
    * clears `undelivered` too (the follow-up was sent, or the user discarded them).
    */
   | { type: 'undelivered'; texts: string[]; keepQueued?: boolean }
+  /**
+   * `sendRemote`: the text went to the conversation's run in another tab, which has not answered
+   * yet - shown in `queued`, marked `sentTo: 'another-tab'`, until `remote-answer` with this `id`
+   * (or that run's own `message.queued` for it, which takes its place).
+   */
+  | { type: 'remote-send'; id: string; text: string }
+  /**
+   * That tab's answer to `remote-send` `id`: `taken` (its run has it), `refused` (refused, or its
+   * run ended without taking it - the text comes back in `undelivered`, to send again or drop), or
+   * `unknown` (the watch that sent it was closed - another conversation is in view: nothing is
+   * offered, as that tab may still take it). Either way the waiting entry goes.
+   */
+  | { type: 'remote-answer'; id: string; text: string; answer: 'taken' | 'refused' | 'unknown' }
   /**
    * The user sent a goal and this tab's run is getting going: its turn is shown at once (a
    * user message and a pending answer), until the run's `run.start` takes its place.
@@ -194,7 +208,33 @@ const resetRun = (state: AgentUiState): AgentUiState => ({
   learned: state.learned,
   // An MCP App's request is the user's, not the run's: it waits across runs.
   approvals: state.approvals.filter((a) => a.app && a.status === 'pending'),
+  // So is what this tab sent to another tab's run, until that tab answers (a replay that opens
+  // with the run's start is not an answer).
+  queued: sentToOtherTab(state.queued),
 })
+
+/** The entries of what this tab sent to another tab's run and is still waiting on. */
+const sentToOtherTab = (queued: QueuedMessageView[]): QueuedMessageView[] =>
+  queued.filter((q) => q.sentTo === 'another-tab')
+
+/**
+ * The entry of what this tab sent to another tab's run that a `message.queued` of that run is
+ * (the oldest waiting one with the same text), or -1. By TEXT, because nothing else is shared:
+ * the run there numbers its messages itself (`msg-<n>`) and the request id of `watchSession`
+ * never reaches an event. Its own text, trimmed as here, or a copy the relay clipped (ending in
+ * `…`, a prefix of this one). The order holds: that tab takes one tab's messages in the order
+ * they were sent. A third tab sending the same words at once could be taken for this one - the
+ * view only: what this tab offers back (`undelivered`) follows its own answer, never this match.
+ */
+const sentEntryOf = (queued: QueuedMessageView[], text: string): number =>
+  queued.findIndex(
+    (q) =>
+      q.sentTo === 'another-tab' &&
+      (q.text === text ||
+        (text.endsWith('…') &&
+          q.text.length > text.length &&
+          q.text.startsWith(text.slice(0, -1)))),
+  )
 
 /** Apply `fn` to the step whose id matches, leaving the rest untouched. */
 const patchStep = (steps: StepView[], id: string, fn: (s: StepView) => StepView): StepView[] =>
@@ -1188,16 +1228,20 @@ const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): 
       // Another tab's app is that tab's: a frame here would load it and run its calls again.
       return ctx.remote ? state : addApp(state, event)
 
-    case 'message.queued':
-      return state.queued.some((q) => q.id === event.id)
-        ? state
-        : {
-            ...state,
-            queued: [
-              ...state.queued,
-              { id: event.id, text: event.text, ...(event.origin ? { origin: event.origin } : {}) },
-            ],
-          }
+    case 'message.queued': {
+      if (state.queued.some((q) => q.id === event.id)) return state
+      const entry: QueuedMessageView = {
+        id: event.id,
+        text: event.text,
+        ...(event.origin ? { origin: event.origin } : {}),
+      }
+      // Another tab's run took what THIS tab sent it: its entry takes the place of the one that
+      // waited for that tab - shown once, not twice.
+      const mine =
+        ctx.remote && event.origin === 'another-tab' ? sentEntryOf(state.queued, event.text) : -1
+      if (mine < 0) return { ...state, queued: [...state.queued, entry] }
+      return { ...state, queued: state.queued.map((q, i) => (i === mine ? entry : q)) }
+    }
 
     case 'message.delivered': {
       // Anchored where it landed: inside the executing step (between tool calls),
@@ -1621,11 +1665,30 @@ export const agentStateReducer = (state: AgentUiState, action: AgentAction): Age
     }
     case 'undelivered':
       // `keepQueued`: a message another tab refused - the run's queue there is not this one's.
+      // What this tab sent to another tab's run waits for that tab, not for this run.
       return {
         ...state,
-        queued: action.keepQueued ? state.queued : [],
+        queued: action.keepQueued ? state.queued : sentToOtherTab(state.queued),
         undelivered: action.texts,
       }
+    case 'remote-send':
+      return state.queued.some((q) => q.id === action.id)
+        ? state
+        : {
+            ...state,
+            queued: [
+              ...state.queued,
+              { id: action.id, text: action.text, sentTo: 'another-tab' as const },
+            ],
+          }
+    case 'remote-answer': {
+      const queued = state.queued.filter((q) => q.id !== action.id)
+      // Refused, or that run ended without it: offered back. Taken: that run shows it (its own
+      // `message.queued`, then where it arrived). Unknown: not this view's to offer.
+      return action.answer === 'refused'
+        ? { ...state, queued, undelivered: [...state.undelivered, action.text] }
+        : { ...state, queued }
+    }
     case 'load': {
       // Ids of the loaded messages must not collide with ones minted later.
       const maxSeq = action.messages.reduce((n, m) => {

@@ -394,6 +394,15 @@ export interface QueuedMessageView {
    * `queuedForSession` for it, not `queuedWaiting`.
    */
   session?: SessionHolder
+  /**
+   * What THIS tab said to the conversation's run in another tab (`sendRemote`), while that tab has
+   * not answered: the chat shows `queuedForOtherTab` for it. That tab answers when it takes the
+   * message - then its own entry (`message.queued`, marked `origin: 'another-tab'`) takes this
+   * one's place - or refuses it, or its run ends without it: then the text comes back in
+   * `undelivered`. A tab the browser froze in the background answers when it wakes; until then the
+   * entry stays.
+   */
+  sentTo?: 'another-tab'
 }
 
 /**

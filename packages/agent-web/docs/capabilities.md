@@ -2235,18 +2235,33 @@ const watch = watchSession({
   onEvent: (event) => render(event), // the other tab's run, live
   onState: (s) => setRunningElsewhere(s.running), // { running, runId?, ended?: 'done' | 'stopped' | 'gone' }
 })
-await watch.send('use metric units') // true once that tab took it
+await watch.send('use metric units') // true once that tab took it (no time limit: see below)
 await watch.stop()
 watch.close()
 ```
 
 - A run in THIS tab is not seen through the channel - its own `onEvent` has it.
-- `send` resolves `false` when nothing runs, the run has no `control` (it never planned for messages),
-  the text is empty or over `RELAY_MAX_SEND_CHARS` (32 000), the run already took `RELAY_MAX_SENDS`
-  (50) messages from other tabs, or no answer came in 3 s.
+- **What `send` answers is the running tab's answer**, and nothing else decides it while that run
+  goes: `true` when that tab took the message; `false` when it refused it (the run has no `control` -
+  it never planned for messages -, already took `RELAY_MAX_SENDS` (50) messages from other tabs, or
+  is finishing), or when the run ended without taking it - its tab said the run is over (`done`,
+  `stopped`; it answers a message before it says that, and one tab's messages keep their order, so
+  an end with no answer before it means the run never took it), or nobody holds the session any more
+  (`gone`). **There is no time limit**: a phone freezes every tab out of sight, and a frozen tab
+  takes the message when it wakes - "no answer yet" is not a refusal, and a UI that offered the text
+  again would hand one message to two runs. A frozen tab still holds the session's lock, so it is
+  never taken for `gone`, however long it sleeps. `false` at once when nothing runs or the text is
+  empty or over `RELAY_MAX_SEND_CHARS` (32 000), and on `close()` - then that tab may still take it
+  (the watch no longer knows). Only the tab the run was announced under decides: an answer, or an
+  end, posted under another tab's id is ignored. Where the browser cannot say who holds the session
+  (no `navigator.locks.query()`), a message to a run whose tab closed waits until `close()`.
+- `stop` resolves `true` when that tab took it, `false` when it refused or no answer came in 3 s: a
+  stop may give up, being idempotent (a stop a frozen tab takes late stops the run it was meant for,
+  and asking again stops it once).
 - A tab that closes or crashes mid-run never says so: the watcher asks `navigator.locks.query()`
-  once a second whether a tab still holds the session (it takes no lock itself, so it never makes a
-  run wait or fail) and reports `ended: 'gone'` when none does.
+  once a second - while it follows a run, or a message it sent waits for its answer - whether a tab
+  still holds the session (it takes no lock itself, so it never makes a run wait or fail) and
+  reports `ended: 'gone'` when none does.
 - Replays are rate-limited (`RELAY_MAX_REPLAYS_PER_SECOND`, 8): past that a watcher gets an empty
   one and follows from now. A watcher takes events only in order; a gap makes it ask again
   (`hello`, at most once a second).

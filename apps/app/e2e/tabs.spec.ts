@@ -18,12 +18,16 @@ import {
   cspOf,
   deaf,
   decryptsOf,
+  freezable,
+  freeze,
+  heldIn,
   hold,
   holdStreams,
   missStorageEvents,
   openTab,
   releaseStream,
   tapChannels,
+  wake,
   wireOf,
   writesOf,
 } from './tabs.ts'
@@ -209,6 +213,113 @@ test('a run in another tab: B follows it live (the note, the answer as it is wri
   await expect(answers(a).last()).not.toContainText('the rest')
   await expect(answers(b).last()).not.toContainText('the rest')
 })
+
+// The owner's case (an iPhone, 2026-11-29): one chat in two tabs, a run going in A, A in the
+// background - frozen by the browser - and a message written in B. It used to come back as "Not
+// delivered" after 3 s; Send now then ran it in B as well as in A, which took it when it woke: one
+// message, two answers. Now B shows it waiting for A, and A's run takes it once. At phone widths,
+// rendered when asked (`TABS_RENDERS=<dir>`).
+for (const size of [
+  { name: 'phone-390', width: 390, height: 844 },
+  { name: 'phone-320', width: 320, height: 640 },
+]) {
+  test(`a message written to a tab the browser froze mid-run waits for it, then one turn handles it once (${size.width} px)`, async ({
+    browser,
+    baseURL,
+  }) => {
+    const context = await browser.newContext({
+      baseURL,
+      viewport: { width: size.width, height: size.height },
+      deviceScaleFactor: 2,
+      colorScheme: 'dark',
+      serviceWorkers: 'block',
+      locale: 'en-US',
+    })
+    try {
+      await freezable(context)
+      const step = hold()
+      const script = (c: GeminiCall): GeminiReply => {
+        if (!c.user.includes('slow job')) return plainly(['hello'])(c)
+        if (c.stage === 'planner') return plan('Do the slow job')
+        if (c.stage === 'executor') return { text: 'Step done.', waitFor: step.opened }
+        if (c.stage === 'replanner')
+          return { text: JSON.stringify({ decision: 'continue', reason: 'ok' }) }
+        return { text: 'The picture is ready.' }
+      }
+      const a = await tab(context)
+      const { calls: callsA } = await mockGemini(a, script)
+      await startA(a)
+      await send(a, 'hello')
+      await expect(answers(a).last()).toHaveText('Answer: hello')
+      const b = await tab(context)
+      const { calls: callsB } = await mockGemini(b, script)
+      await openB(b)
+      await expect(answers(b).last()).toHaveText('Answer: hello')
+
+      await send(a, 'slow job')
+      await expect(note(b)).toContainText('working on this chat in another tab')
+      await expect(users(b).last()).toHaveText('slow job')
+      await expect
+        .poll(
+          () => callsA.filter((c) => c.stage === 'executor' && c.user.includes('slow job')).length,
+        )
+        .toBe(1)
+
+      // A goes to the background and is frozen (`freeze`: what reaches it waits).
+      await freeze(a)
+
+      await box(b).fill('Can you?')
+      await b.getByRole('button', { name: 'Send to the assistant' }).click()
+      await expect(box(b)).toHaveValue('')
+      const queued = b.locator('.awr-queued__item')
+      await expect(queued).toHaveCount(1)
+      await expect(queued).toContainText('waiting for the other tab to pick it up')
+      await expect.poll(() => heldIn(a)).toBeGreaterThan(0)
+      // Past the 3 s after which B used to say "Not delivered": still waiting for A.
+      await b.waitForTimeout(3_500)
+      await expect(queued).toContainText('waiting for the other tab to pick it up')
+      await expect(b.locator('.awr-queued__item--undelivered')).toHaveCount(0)
+      await expect(b.getByRole('button', { name: 'Send now' })).toHaveCount(0)
+      await expect(note(b)).toContainText('working on this chat in another tab')
+      expect(await sidewaysScroll(b), `waiting at ${size.width}`).toBe(0)
+      const item = await queued.boundingBox()
+      expect(item && item.x + item.width).toBeLessThanOrEqual(size.width)
+      if (RENDERS) await b.screenshot({ path: `${RENDERS}/remote-send-waiting-${size.name}.png` })
+
+      expect(await a.locator('.awr-queued__item').count(), 'nothing reached A while frozen').toBe(0)
+      expect(await wake(a)).toBeGreaterThan(0)
+
+      // A took it: B's entry is A's run's own now - one, marked.
+      await expect(queued).toHaveCount(1)
+      await expect(queued).toContainText('from another tab')
+      await expect(queued).toContainText('waiting for the assistant’s next step')
+      if (RENDERS) await b.screenshot({ path: `${RENDERS}/remote-send-taken-${size.name}.png` })
+      step.open()
+      await expect(answers(a).last()).toHaveText('The picture is ready.')
+      await expect(answers(b).last()).toHaveText('The picture is ready.')
+      // One turn handled it: A's, which planned twice in all (hello, slow job) and gave it to the
+      // model before the answer; B never ran it.
+      expect(callsA.filter((c) => c.stage === 'planner')).toHaveLength(2)
+      expect(callsA.some((c) => c.stage === 'synthesizer' && c.user.includes('Can you?'))).toBe(
+        true,
+      )
+      expect(callsB.filter((c) => c.user.includes('Can you?'))).toEqual([])
+      for (const page of [a, b]) {
+        await expect(users(page)).toHaveText(['hello', 'slow job'])
+        await expect(answers(page)).toHaveText(['Answer: hello', 'The picture is ready.'])
+        await expect(page.locator('.awr-queued__item')).toHaveCount(0)
+      }
+      await expect(note(b)).toHaveCount(0)
+      // The saved chat: one message, one turn.
+      await b.reload()
+      await expect(users(b)).toHaveText(['hello', 'slow job'])
+      await expect(answers(b)).toHaveText(['Answer: hello', 'The picture is ready.'])
+      expect(callsB.filter((c) => c.user.includes('Can you?'))).toEqual([])
+    } finally {
+      await context.close()
+    }
+  })
+}
 
 test('a run in another tab that waits for consent: answered only where it runs - B says so, without buttons', async ({
   page: a,

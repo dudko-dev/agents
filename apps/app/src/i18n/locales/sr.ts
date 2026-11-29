@@ -546,6 +546,7 @@ const sr: Catalog = {
   'awr.queuedWaiting': 'чека следећи корак асистента',
   'awr.queuedForSessionTab': 'чека да друга картица заврши',
   'awr.queuedForSessionRun': 'чека да се заврши други одговор',
+  'awr.queuedForOtherTab': 'чека да је друга картица преузме',
   'awr.noteRound': 'рекли сте између позива алатки',
   'awr.noteStep': 'рекли сте после овог корака',
   'awr.noteFinal': 'рекли сте пре одговора',
