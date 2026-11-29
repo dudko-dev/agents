@@ -34,13 +34,14 @@ const appCsp = (): Map<string, string[]> => {
 }
 
 describe('the HTML preview: what holds it, pinned', () => {
-  test("the app's own policy: scripts only its own files, never inline or eval; no frame may load anything", () => {
+  test("the app's own policy: scripts only its own files, never inline or eval; a frame may load the apps' sandbox page only", () => {
     const csp = appCsp()
     assert.deepEqual(csp.get('default-src'), ["'none'"])
     assert.deepEqual(csp.get('script-src'), ["'self'", "'wasm-unsafe-eval'"])
-    // A previewed page is a `srcdoc` frame: it needs no source here, and a frame that navigates
-    // (a link, `location = …`) is refused by this.
-    assert.deepEqual(csp.get('frame-src'), ["'none'"])
+    // A previewed page is a `srcdoc` frame: it needs no source here. The one source is the MCP
+    // Apps sandbox page (another site, `mcp/app-sandbox.ts`); a previewed page that navigates (a
+    // link, `location = …`) is refused by its shell's own `frame-src 'none'` (below) all the same.
+    assert.deepEqual(csp.get('frame-src'), ['https://agent-demo-apps.dudko.workers.dev'])
     assert.deepEqual(csp.get('frame-ancestors'), ["'none'"])
     assert.deepEqual(csp.get('object-src'), ["'none'"])
     assert.deepEqual(csp.get('base-uri'), ["'none'"])
@@ -110,5 +111,9 @@ describe('the HTML preview: what holds it, pinned', () => {
     assert.equal(shell.match(/<iframe /g)?.length, 1, 'the page cannot write into the shell')
     assert.match(shell, /<iframe sandbox="" /)
     assert.ok(shell.indexOf('Content-Security-Policy') < shell.indexOf('<iframe'))
+    // The shell's own `frame-src 'none'`: what stops a previewed page navigating its frame now
+    // that the app's policy names the apps' sandbox page.
+    const shellPolicy = /http-equiv="Content-Security-Policy" content="([^"]*)"/.exec(shell)?.[1]
+    assert.ok(shellPolicy?.includes("frame-src 'none'"), shellPolicy)
   })
 })

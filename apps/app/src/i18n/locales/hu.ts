@@ -456,6 +456,10 @@ const hu: Catalog = {
   'mcp.skillsFor': 'A(z) {name} kiszolgáló készségei',
   'mcp.skillsNote':
     'Kísérleti. A kiszolgáló készségeit felkínáljuk az asszisztensnek, és mielőtt egy készség szövege hozzá jutna, a csevegésben megkérdezzük Önt. Bekapcsoláskor újracsatlakozik, az újabb protokollal (2026-07-28), ha a kiszolgáló ismeri.',
+  'mcp.apps': 'A kiszolgáló alkalmazásai',
+  'mcp.appsFor': 'A(z) {name} kiszolgáló alkalmazásai',
+  'mcp.appsNote':
+    'Egy eszköz saját felülete, a csevegésben jelenik meg egy elkülönített keretben, másik webhelyen (agent-demo-apps.dudko.workers.dev): nem olvashatja ezt a csevegést, a kulcsait és a fájljait. Minden eszközt, amelyet futtatna, előbb Öntől kérdez meg. Alapértelmezés szerint ki.',
   'mcp.questionsNote':
     'Egy eszközhívás közben a kiszolgáló megkérheti, hogy töltsön ki egy űrlapot. A válasza csak ahhoz a kiszolgálóhoz megy: soha nem az asszisztenshez, és nem tároljuk.',
   'mcp.err.url':
@@ -566,6 +570,55 @@ const hu: Catalog = {
     'Utasítások a(z) „{server}” kiszolgálótól, nem Öntől. Csak akkor jutnak el az asszisztenshez, ha engedélyezi, és újra megkérdezzük, ha a kiszolgáló megváltoztatja őket. Nem változtathatják meg az asszisztens szabályait és engedélyeit.',
   'awr.skillAlways': 'Mindig ennél a kiszolgálónál',
   'awr.skillDeclined': 'a felhasználó elutasította a készséget',
+  'awr.appFrom': 'Alkalmazás a(z) „{server}” kiszolgálótól',
+  'awr.appSandboxed': 'elkülönítve',
+  'awr.appSandboxedOrigin': 'elkülönítve, saját eredeten',
+  'awr.appSandboxOrigin':
+    'Saját eredeten fut, {origin}: a tárolója a sajátja, soha nem ezé az oldalé.',
+  'awr.appSandboxFallback':
+    'Nem saját eredeten van ({reason}), ezért ebben az alkalmazásban nem futhat.',
+  'awr.appReason.config': 'az elkülönített környezet címe nem használható',
+  'awr.appReason.origins': 'túl sok eredetet ad meg',
+  'awr.appReason.noAnswer': 'az elkülönített környezet oldala nem válaszolt',
+  'awr.appSandboxBroken':
+    'Az alkalmazás újratöltötte a keretét, ezért leállt. Töltse be újra, hogy elölről kezdje.',
+  'awr.appWaiting': 'Önre vár',
+  'awr.appTag': 'alkalmazás',
+  'awr.appsCount': 'Alkalmazások: {count}',
+  'awr.appLoading': 'Az alkalmazás betöltése…',
+  'awr.appFailed': 'Az alkalmazás nem jeleníthető meg: {reason}',
+  'awr.appUnavailable':
+    'A(z) „{server}” kiszolgáló nincs csatlakoztatva, ezért az alkalmazása nem jeleníthető meg.',
+  'awr.appHidden': 'elrejtve',
+  'awr.appShow': 'Megjelenítés',
+  'awr.appMenu': 'Alkalmazásmenü',
+  'awr.appReload': 'Alkalmazás újratöltése',
+  'awr.appOpenPanel': 'Megnyitás a panelen',
+  'awr.appHide': 'Alkalmazás elrejtése',
+  'awr.appServedBy':
+    'Szolgáltatja: {server}, ezen a címen: {uri}. Nem olvashatja ezt a csevegést, a kulcsait és a fájljait.',
+  'awr.appInPanel': 'megnyitva a panelen',
+  'awr.appBringBack': 'Visszahozás',
+  'awr.appClosePanel': 'Panel bezárása',
+  'awr.appPanelNote':
+    'Tartalom a(z) „{server}” kiszolgálótól. Nem olvashatja ezt a csevegést, a kulcsait és a fájljait.',
+  'awr.appFrameName': 'Alkalmazás a(z) {server} kiszolgálótól',
+  'awr.appRan': 'Az alkalmazás futtatta: {names}',
+  'awr.appRefused': 'elutasítva',
+  'awr.approvalLeadApp': 'A(z) „{server}” alkalmazás futtatni szeretné:',
+  'awr.approvalFromAppRead':
+    'Az alkalmazás kéri, nem az asszisztens. Ez az eszköz csak olvas adatokat a(z) „{server}” kiszolgálón.',
+  'awr.approvalFromAppWrite':
+    'Az alkalmazás kéri, nem az asszisztens. Ez az eszköz módosít adatokat a(z) „{server}” kiszolgálón.',
+  'awr.appLinkLead': 'A(z) „{server}” alkalmazás meg akar nyitni egy hivatkozást. Megnyitja?',
+  'awr.appLinkNote':
+    'Új lapon nyílik meg, ezen a csevegésen kívül. Folytatás előtt ellenőrizze a webhely nevét.',
+  'awr.appLinkOpen': 'Megnyitás',
+  'awr.appMessageLead': 'A(z) „{server}” alkalmazás üzenetet tenne az üzenetmezőbe',
+  'awr.appMessageNote':
+    'Semmi sem megy el, amíg Ön el nem küldi, és előbb módosíthatja. Ez az alkalmazás szövege, nem az Öné.',
+  'awr.appMessageAccept': 'Üzenetmezőbe tesz',
+  'awr.appMessageDiscard': 'Elvetés',
   'awr.model': 'Modell',
   'awr.toolConsent': 'Engedély az eszközökhöz',
   'awr.mode.autopilot': 'Auto',

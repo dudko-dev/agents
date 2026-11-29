@@ -291,6 +291,7 @@ export const fullWorld = (): World => {
       headerNames: ['Authorization'],
       enabled: true,
       skills: false,
+      apps: false,
     },
     {
       id: 'srv-bbbb-0002',
@@ -300,6 +301,7 @@ export const fullWorld = (): World => {
       headerNames: [],
       enabled: true,
       skills: false,
+      apps: false,
     },
   ]
   w.headers.set('srv-aaaa-0001', { Authorization: FAKE_HEADER })

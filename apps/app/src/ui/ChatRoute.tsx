@@ -230,6 +230,7 @@ export default function ChatRoute(props: {
         kept={kept.facts}
         elicitations={mcp.elicitations}
         onElicitationAnswer={mcpManager?.answerElicitation}
+        mcpApps={mcp.apps}
       />
     </div>
   )

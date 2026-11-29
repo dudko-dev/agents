@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type {
   ComposerModelOption,
+  McpAppsConnectionLike,
   SubagentNode,
   UseAgentReturn,
   UseChatHistoryReturn,
@@ -14,6 +15,7 @@ import {
   createRecordingRecognizer,
 } from '@dudko.dev/agent-web-react'
 import type { McpElicitationResult, PendingElicitation } from '@dudko.dev/agent-web-react/mcp'
+import { APP_SANDBOX } from '../mcp/app-sandbox.ts'
 import { synthesizeWith, transcribeWith } from '../agent/voice.ts'
 import { memoryEventOf, undoMemory, undoStateOf, type MemoryEvent } from '../memory/cards.ts'
 import type { Fact } from '../memory/facts.ts'
@@ -393,6 +395,7 @@ export const ChatScreen = ({
   kept,
   elicitations,
   onElicitationAnswer,
+  mcpApps,
 }: {
   /** Dictation, voice messages and read aloud (Settings: Voice). */
   voice: ChatVoice
@@ -437,6 +440,8 @@ export const ChatScreen = ({
   /** The questions the person's MCP servers wait on (forms), and where the answer goes. */
   elicitations: PendingElicitation[]
   onElicitationAnswer: ((id: string, result: McpElicitationResult) => boolean) | undefined
+  /** The apps of the servers whose apps are on (none: no app is drawn). */
+  mcpApps: McpAppsConnectionLike | undefined
 }) => {
   const { t, labels, locale } = useI18n()
   const controller = useMemo(() => ({ ...agent, run }), [agent, run])
@@ -600,6 +605,13 @@ export const ChatScreen = ({
       // answer goes to the manager and on to that server - never into the chat or to the model.
       elicitations={elicitations}
       onElicitationAnswer={onElicitationAnswer}
+      // A tool's app (MCP Apps, a server whose apps are on): the package's frame, on the sandbox
+      // page's origin (`APP_SANDBOX`, the one `frame-src` of the CSP). Every tool it asks to run
+      // goes through the agent's gate (`approveAppToolCall`: ask before changes at least); a link
+      // or a message it offers waits for the person. Nothing else an app may ask for is on: no
+      // full screen, no download, no call to the model (`appSampling`).
+      mcpApps={mcpApps}
+      appSandbox={APP_SANDBOX}
       renderSubagent={renderSubagent}
       // A fact saved, changed or forgotten: a card in the answer, with its text and Undo.
       renderToolCard={(call) => {

@@ -27,6 +27,12 @@ export interface McpServerRecord {
    * when the person turns it on for THIS server.
    */
   skills: boolean
+  /**
+   * MCP Apps: a tool's own interface, drawn in the chat in a sandboxed frame on another origin
+   * (`APP_SANDBOX`). Off by default (absent = off): the extension is declared to THIS server only
+   * when the person turns it on.
+   */
+  apps: boolean
 }
 
 export const MCP_LIMITS = {
@@ -218,6 +224,7 @@ export const parseRecords = (raw: string | null): McpServerRecord[] => {
       enabled: r.enabled !== false,
       // Only a stored `true` turns it on: anything else (an older list, a stray value) is off.
       skills: r.skills === true,
+      apps: r.apps === true,
     })
     if (out.length >= MCP_LIMITS.maxServers) break
   }
@@ -261,6 +268,7 @@ export const newServer = (
     headerNames: headers ? Object.keys(headers) : [],
     enabled: true,
     skills: false,
+    apps: false,
   }
   return headers ? { record, headers } : { record }
 }

@@ -446,6 +446,10 @@ const sv: Catalog = {
   'mcp.skillsFor': 'Färdigheter från servern {name}',
   'mcp.skillsNote':
     'Experimentellt. Serverns färdigheter erbjuds assistenten, och du får frågan i chatten innan texten i en av dem når den. När du slår på det ansluts servern igen, med det nyare protokollet (2026-07-28) om servern har det.',
+  'mcp.apps': 'Appar från den här servern',
+  'mcp.appsFor': 'Appar från servern {name}',
+  'mcp.appsNote':
+    'Ett verktygs eget gränssnitt, visat i chatten i en avskärmad ram på en annan webbplats (agent-demo-apps.dudko.workers.dev): det kan inte läsa den här chatten, dina nycklar eller dina filer. Varje verktyg det vill köra frågas du om först. Av som standard.',
   'mcp.questionsNote':
     'Under ett verktygsanrop kan en server be dig fylla i ett formulär. Ditt svar går bara till den servern: aldrig till assistenten, och det sparas inte.',
   'mcp.err.url':
@@ -554,6 +558,54 @@ const sv: Catalog = {
     'Instruktioner skrivna av servern ”{server}”, inte av dig. De når assistenten bara om du tillåter det, och du får frågan igen om servern ändrar dem. De kan inte ändra assistentens regler eller godkännanden.',
   'awr.skillAlways': 'Alltid för den här servern',
   'awr.skillDeclined': 'personen avböjde färdigheten',
+  'awr.appFrom': 'App från servern ”{server}”',
+  'awr.appSandboxed': 'i sandlåda',
+  'awr.appSandboxedOrigin': 'i sandlåda på eget ursprung',
+  'awr.appSandboxOrigin':
+    'Körs på ett eget ursprung, {origin}: dess lagring är dess egen, aldrig den här sidans.',
+  'awr.appSandboxFallback':
+    'Inte på ett eget ursprung ({reason}), så den kan inte köras i den här appen.',
+  'awr.appReason.config': 'sandlådans adress kan inte användas',
+  'awr.appReason.origins': 'den anger för många ursprung',
+  'awr.appReason.noAnswer': 'sandlådans sida svarade inte',
+  'awr.appSandboxBroken':
+    'Appen laddade om sin ram och stoppades därför. Ladda om den för att börja om.',
+  'awr.appWaiting': 'väntar på dig',
+  'awr.appTag': 'app',
+  'awr.appsCount': 'Appar: {count}',
+  'awr.appLoading': 'Läser in appen…',
+  'awr.appFailed': 'Appen kunde inte visas: {reason}',
+  'awr.appUnavailable': 'Servern ”{server}” är inte ansluten, så dess app kan inte visas.',
+  'awr.appHidden': 'dold',
+  'awr.appShow': 'Visa',
+  'awr.appMenu': 'Appmeny',
+  'awr.appReload': 'Ladda om appen',
+  'awr.appOpenPanel': 'Öppna i panelen',
+  'awr.appHide': 'Dölj appen',
+  'awr.appServedBy':
+    'Levereras av {server} som {uri}. Den kan inte läsa den här chatten, dina nycklar eller dina filer.',
+  'awr.appInPanel': 'öppen i panelen',
+  'awr.appBringBack': 'Hämta tillbaka',
+  'awr.appClosePanel': 'Stäng panelen',
+  'awr.appPanelNote':
+    'Innehåll från servern ”{server}”. Det kan inte läsa den här chatten, dina nycklar eller dina filer.',
+  'awr.appFrameName': 'App från servern {server}',
+  'awr.appRan': 'Appen körde {names}',
+  'awr.appRefused': 'avböjt',
+  'awr.approvalLeadApp': 'Appen ”{server}” vill köra',
+  'awr.approvalFromAppRead':
+    'Begärt av appen, inte av assistenten. Det här verktyget läser bara data på servern ”{server}”.',
+  'awr.approvalFromAppWrite':
+    'Begärt av appen, inte av assistenten. Det här verktyget ändrar data på servern ”{server}”.',
+  'awr.appLinkLead': 'Appen ”{server}” vill öppna en länk. Öppna den?',
+  'awr.appLinkNote':
+    'Öppnas i en ny flik, utanför den här chatten. Kontrollera webbplatsens namn innan du fortsätter.',
+  'awr.appLinkOpen': 'Öppna',
+  'awr.appMessageLead': 'Appen ”{server}” vill lägga ett meddelande i din meddelanderuta',
+  'awr.appMessageNote':
+    'Inget skickas förrän du själv skickar det, och du kan ändra det först. Det är appens text, inte din.',
+  'awr.appMessageAccept': 'Lägg i meddelanderutan',
+  'awr.appMessageDiscard': 'Kasta',
   'awr.model': 'Modell',
   'awr.toolConsent': 'Tillstånd för verktyg',
   'awr.mode.autopilot': 'Auto',

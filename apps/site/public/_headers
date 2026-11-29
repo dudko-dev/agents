@@ -29,9 +29,12 @@
 # with these headers and fails on any CSP violation. media-src is blob: only (the voice phase): a
 # voice message, a recording and a provider's read-aloud audio are played from object URLs the app
 # makes of bytes it holds - no host, no data: URL. No Permissions-Policy here: the microphone is
-# the page's own (asked for when the person taps it).
+# the page's own (asked for when the person taps it). frame-src is ONE origin, the MCP Apps sandbox
+# page (apps/app-sandbox on workers.dev - another site): a server's app, when the person turned a
+# server's apps on, runs there, never on this origin. Nothing else may be framed; the HTML preview's
+# srcdoc frames keep their own frame-src 'none' (apps/app/tests/html-preview.test.ts).
 /app/*
-  Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; frame-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; frame-src https://agent-demo-apps.dudko.workers.dev; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'
 
 # The app's hashed files never change. Its service worker and manifest are
 # re-checked on every load - a new build is a new worker - and the worker caches the app shell

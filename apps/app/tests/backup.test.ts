@@ -537,6 +537,7 @@ describe('reading a backup: the file is untrusted', () => {
       headerNames: [],
       enabled: true,
       skills: false,
+      apps: false,
     }
     assert.equal(checkMcp([good]).ok, true)
     for (const url of [
@@ -565,6 +566,7 @@ describe('reading a backup: the file is untrusted', () => {
         headerNames: ['Authorization'],
         enabled: true,
         skills: false,
+        apps: false,
       },
     ]
     const ok = { providers: { google: { apiKey: FAKE_KEY } }, mcpHeaders: {} }
@@ -670,6 +672,7 @@ describe('restoring: nothing of the person is lost', () => {
         headerNames: [],
         enabled: true,
         skills: false,
+        apps: false,
       },
     ]
     const result = await restoreInto(to, opened, { keys })

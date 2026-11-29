@@ -29,7 +29,9 @@ private apps and private examples (with their shared package):
   browser's own recognition only as an explicit choice; `media-src blob:`); the
   person's own skills (a `.md`, a `.zip` or Anthropic's `.skill`, read by the app's own ZIP reader;
   text only, nothing executed) and MCP servers (Streamable HTTP: no authorization, headers kept in
-  the vault, or OAuth) - for which `/app/*`'s `connect-src` is any https host; a memory of
+  the vault, or OAuth; a server's questions as forms in the chat, its skills and its apps each a
+  switch of that server, off by default) - for which `/app/*`'s `connect-src` is any https host
+  and its `frame-src` the apps' sandbox page only; a memory of
   facts about the person (Settings → Memory, on by default: in every new chat's instruction as
   data, saved and forgotten by two app tools with Undo in the chat); a model menu in the
   composer (Auto, Auto across providers, or one model of any provider for everything); 33 UI
@@ -67,8 +69,10 @@ private apps and private examples (with their shared package):
   in code; bundled to `apps/worker/dist/index.js`. The demo's `vite dev` / `vite preview` serve the
   same handler on Node (`apps/worker/src/node.ts`), which is what the browser tests talk to.
 - `apps/app-sandbox` — a SECOND Cloudflare Worker, NOT the site's: https://agent-demo-apps.dudko.workers.dev,
-  the MCP Apps sandbox page (`/sandbox/v1/<policy>`, 404 elsewhere) the demo frames so that an app
-  runs on an origin of its own. A thin deployment of the React package's `./mcp-app-sandbox`
+  the MCP Apps sandbox page (`/sandbox/v1/<policy>`, 404 elsewhere) the demo AND the app (`/app/`,
+  a server whose apps the person turned on) frame so that an app runs on an origin of its own -
+  the one source of `/app/*`'s `frame-src`; its allowed hosts already include
+  `https://agent.dudko.dev`. A thin deployment of the React package's `./mcp-app-sandbox`
   entry (the page, its headers and guards live and are tested there); its own `wrangler.jsonc`
   (workers.dev only - never a host under dudko.dev, where an app could set cookies for all of
   dudko.dev; the allowed hosts in `vars`), its own Workers Builds project.

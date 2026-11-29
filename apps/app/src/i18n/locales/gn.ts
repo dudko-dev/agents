@@ -441,6 +441,10 @@ const gn: Catalog = {
   'mcp.skillsFor': 'Servidor {name} katupyry',
   'mcp.skillsNote':
     'Ñeha’ã. Servidor katupyry oñeme’ẽ pytyvõhárape, ha ojeporandu ndéve chat-pe peteĩva moñe’ẽrã og̃uahẽ mboyve chupe. Emyandýramo oñembojoaju jey, protocolo ipyahuvéva (2026-07-28) reheve servidor oguerekóramo.',
+  'mcp.apps': 'Ko servidor aplicación',
+  'mcp.appsFor': 'Servidor {name} aplicación',
+  'mcp.appsNote':
+    'Peteĩ herramienta interfaz tee, ojehechaukáva chat-pe peteĩ jyvyra ñemi’ãme ambue tendápe (agent-demo-apps.dudko.workers.dev): ndaikatúi omoñe’ẽ ko chat, ne llave ni ne marandurenda. Opa herramienta omomba’apose ojeporandu raẽ ndéve. Ojedesactiva ijypýpe.',
   'mcp.questionsNote':
     'Peteĩ herramienta jeheñói aja servidor ikatu ojerure ndéve emyenyhẽ peteĩ formulario. Nembohovái oho upe servidor-pe añoite: ni araka’eve pytyvõhárape, ha noñeñongatúi.',
   'mcp.err.url':
@@ -550,6 +554,55 @@ const gn: Catalog = {
     'Servidor “{server}” ohai ko’ã tembiapoukapy, ndaha’éi nde. Og̃uahẽ pytyvõhárape nemoneĩramo añoite, ha ojeporandujeýta ndéve servidor omoambuéramo. Ndaikatúi omoambue pytyvõhára rembiapoukapy ni imoneĩ.',
   'awr.skillAlways': 'Tapiaite ko servidor-pe g̃uarã',
   'awr.skillDeclined': 'tapicha nomoneĩri katupyry',
+  'awr.appFrom': 'Aplicación servidor “{server}” mba’e',
+  'awr.appSandboxed': 'ñemi’ãme',
+  'awr.appSandboxedOrigin': 'ñemi’ãme iñepyrũha teépe',
+  'awr.appSandboxOrigin':
+    'Omba’apo iñepyrũha teépe, {origin}: iñongatuha imba’e, ni araka’eve ko kuatiarogue mba’e.',
+  'awr.appSandboxFallback':
+    'Ndaipóri iñepyrũha teépe ({reason}), upévare ndaikatúi omba’apo ko aplicación-pe.',
+  'awr.appReason.config': 'ndaikatúi ojeporu ñemi’ã pyendapy',
+  'awr.appReason.origins': 'he’i hetaiterei ñepyrũha',
+  'awr.appReason.noAnswer': 'ñemi’ã kuatiarogue ndombohováiri',
+  'awr.appSandboxBroken':
+    'Aplicación omyanyhẽjey ijyvyrakuéra, upévare oñemboty. Emyanyhẽjey oñepyrũjey hag̃ua.',
+  'awr.appWaiting': 'ohaarõ ndéve',
+  'awr.appTag': 'aplicación',
+  'awr.appsCount': 'Aplicación: {count}',
+  'awr.appLoading': 'Oñemyanyhẽ aplicación…',
+  'awr.appFailed': 'Ndaikatúi ojehechauka aplicación: {reason}',
+  'awr.appUnavailable':
+    'Servidor “{server}” noñembojoajúi, upévare ndaikatúi ojehechauka iaplicación.',
+  'awr.appHidden': 'kañymbyre',
+  'awr.appShow': 'Ehechauka',
+  'awr.appMenu': 'Aplicación poravorã',
+  'awr.appReload': 'Emyanyhẽjey aplicación',
+  'awr.appOpenPanel': 'Eipe’a panel-pe',
+  'awr.appHide': 'Emokañy aplicación',
+  'awr.appServedBy':
+    '{server} ome’ẽ {uri} ramo. Ndaikatúi omoñe’ẽ ko chat, ne llave ni ne marandurenda.',
+  'awr.appInPanel': 'ojepe’a panel-pe',
+  'awr.appBringBack': 'Egueru jey',
+  'awr.appClosePanel': 'Emboty panel',
+  'awr.appPanelNote':
+    'Servidor “{server}” mba’e. Ndaikatúi omoñe’ẽ ko chat, ne llave ni ne marandurenda.',
+  'awr.appFrameName': 'Aplicación servidor {server} mba’e',
+  'awr.appRan': 'Aplicación omomba’apo {names}',
+  'awr.appRefused': 'oñemboyke',
+  'awr.approvalLeadApp': 'Aplicación “{server}” omomba’apose',
+  'awr.approvalFromAppRead':
+    'Aplicación ojerure, ndaha’éi pytyvõhára. Ko herramienta omoñe’ẽnte mba’ekuaarã servidor “{server}”-pe.',
+  'awr.approvalFromAppWrite':
+    'Aplicación ojerure, ndaha’éi pytyvõhára. Ko herramienta omoambue mba’ekuaarã servidor “{server}”-pe.',
+  'awr.appLinkLead': 'Aplicación “{server}” oipe’ase peteĩ juajuha. Eipe’a?',
+  'awr.appLinkNote':
+    'Ojepe’a tendayke pyahúpe, ko chat okápe. Ehesa’ỹijo tenda réra eho mboyve tenonde.',
+  'awr.appLinkOpen': 'Eipe’a',
+  'awr.appMessageLead': 'Aplicación “{server}” omoĩse peteĩ ñe’ẽmondo ne ñe’ẽmondorãme',
+  'awr.appMessageNote':
+    'Mba’eve nog̃uahẽi nde nemondo peve, ha ikatu remoambue raẽ. Aplicación moñe’ẽrã, ndaha’éi nde mba’e.',
+  'awr.appMessageAccept': 'Emoĩ ñe’ẽmondorãme',
+  'awr.appMessageDiscard': 'Emombo',
   'awr.model': 'Modelo',
   'awr.toolConsent': 'Herramienta permiso',
   'awr.mode.autopilot': 'Auto',
