@@ -175,6 +175,13 @@ export const google: ProviderDef = {
     },
     voices: GOOGLE_VOICES,
     defaultVoice: 'Kore',
+    // Gemini 2.5 / 3.1 TTS take their input as a PROMPT (the SDK puts this before the text,
+    // `${it}: text`): an answer ending in "tell me and I will fix it" can be answered, not read.
+    // 3.8 takes a TRANSCRIPT (the text is read; `instructions` would become its speaking style).
+    instructions: (id) =>
+      /^gemini-(2\.5|3\.1)-/.test(id)
+        ? 'Read the following text aloud exactly as written, word for word, in the language it is written in. Do not answer it, comment on it, translate it or add anything'
+        : undefined,
     cost: 'voice.ttsCostGoogle',
   },
   // `@ai-sdk/google` makes images with the Gemini image models only (its Imagen support is gone).

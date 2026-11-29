@@ -200,3 +200,41 @@ test.describe('the microphone refused', () => {
     await expect(page.locator('.awr-recording')).toHaveCount(0)
   })
 })
+
+test("Listen reads an answer in ITS language (a Russian answer in an English interface) and sits right under the answer's text", async ({
+  page,
+}) => {
+  await instrument(page)
+  await mockGemini(page, (c) =>
+    c.stage === 'planner' ? plan('Answer') : { text: 'Готово: столик на двоих в семь.' },
+  )
+  await openWithKey(page)
+  await page.getByRole('textbox', { name: 'Message' }).fill('Book a table')
+  await page.getByRole('button', { name: 'Send' }).click()
+  const answer = page.locator('.awr-msg--assistant').last()
+  const listen = answer.getByRole('button', { name: 'Listen' })
+  await expect(listen).toBeVisible()
+  // Right under the text it reads: nothing of the answer between the bubble and the button.
+  const between = await answer.evaluate((el) => {
+    const bubble = el.querySelector('.awr-msg__bubble')!
+    const control = el.querySelector('.awr-readaloud, [data-readaloud]') ?? null
+    const button = [...el.querySelectorAll('button')].find((b) => b.textContent?.includes('Listen'))
+    const holder = control ?? button!.parentElement!
+    let n = bubble.nextElementSibling
+    let count = 0
+    while (n && n !== holder && !n.contains(button!)) {
+      count++
+      n = n.nextElementSibling
+    }
+    return count
+  })
+  expect(between).toBe(0)
+  await listen.click()
+  await expect(answer.getByRole('button', { name: 'Pause' })).toBeVisible()
+  const said = await page.evaluate(
+    () => (window as unknown as { __said: { text: string; lang: string }[] }).__said,
+  )
+  expect(said.length).toBeGreaterThan(0)
+  for (const s of said) expect(s.lang.toLowerCase().startsWith('ru'), s.lang).toBe(true)
+  await answer.getByRole('button', { name: 'Stop reading' }).click()
+})

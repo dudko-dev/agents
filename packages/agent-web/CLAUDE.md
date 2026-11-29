@@ -75,7 +75,9 @@ behind every decision.
   state and prompt plumbing the stages share; not public). Every event of a run is numbered in
   ONE place (`emit` in `runCore`: `seq` from 1 per attempt, `attempt` +1 per resume) - the Node
   sibling's names and rules (`tests/event-order.test.ts` in both packages).
-- `src/memory/` — `store`, `sessions` (IndexedDBStore), `runs` (IndexedDBRunStore /
+- `src/memory/` — `store`, `sessions` (IndexedDBStore; `append` reads and writes in ONE readwrite
+  transaction - a run writes without waiting, two appends must not drop each other;
+  `tests/session-append.test.ts`), `runs` (IndexedDBRunStore /
   MemoryRunStore), `compress` (compaction + `estimateTokens`), `action-record` (what a turn DID,
   `[done: …]` on the last line of the stored answer: `createActionRecorder` fed by `emit` in
   `runCore` - `step.tool-call` / `step.tool-result` paired by name, `file.written` while `run_js`

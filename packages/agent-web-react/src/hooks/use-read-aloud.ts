@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReadAloudState, SpeakText, SpeechPlayback } from '../voice/speak.js'
+import { languageOfText } from '../voice/speak.js'
 
 export interface UseReadAloudReturn {
   /** The id of what is being read (a message's), or undefined. */
@@ -17,6 +18,10 @@ export interface UseReadAloudReturn {
   resume: () => void
   stop: () => void
 }
+
+/** The browser's languages, in the person's order (none outside a browser). */
+const browserLanguages = (): readonly string[] =>
+  typeof navigator !== 'undefined' && Array.isArray(navigator.languages) ? navigator.languages : []
 
 /**
  * One reading at a time over a list (the chat's answers): `start` stops the one before, `stop`
@@ -51,7 +56,8 @@ export const useReadAloud = (speak: SpeakText | undefined, lang?: string): UseRe
       let handle: SpeechPlayback
       try {
         handle = speak(text, {
-          lang: langRef.current,
+          // The TEXT's language: a Russian answer in an English interface is read in Russian.
+          lang: languageOfText(text, [langRef.current, ...browserLanguages()]),
           onState: (s) => {
             if (playback.current === mine) setState(s)
           },
