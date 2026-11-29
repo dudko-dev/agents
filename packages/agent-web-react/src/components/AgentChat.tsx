@@ -65,6 +65,8 @@ export interface AgentChatClassNames {
   footer?: string
   sidebar?: string
   files?: string
+  /** The shade beside an open side panel on a narrow chat (a tap on it closes the panel). */
+  scrim?: string
 }
 
 export interface AgentChatProps {
@@ -432,6 +434,25 @@ const AgentChatInner = ({
     if (narrow) setHistoryOpen(false)
   }
 
+  // On a narrow panel an open side panel lies over the chat: a tap beside it (on the scrim) or
+  // Esc closes it, as the × does. A key something else already took (a dialog's Esc) is left be.
+  const overlayOpen =
+    narrow === true && ((Boolean(chats) && historyOpen) || (Boolean(files) && filesOpen))
+  const closeOverlays = () => {
+    setHistoryOpen(false)
+    setFilesOpen(false)
+  }
+  useEffect(() => {
+    if (!overlayOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      setHistoryOpen(false)
+      setFilesOpen(false)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [overlayOpen])
+
   // Follow the transcript while the user is at the bottom; leave them be when
   // they scrolled up to read.
   const bodyRef = useRef<HTMLDivElement>(null)
@@ -625,6 +646,13 @@ const AgentChatInner = ({
       style={style}
       data-awr-theme={theme === 'auto' ? undefined : theme}
     >
+      {overlayOpen && (
+        <div
+          className={cx('awr-chat__scrim', classNames.scrim)}
+          aria-hidden="true"
+          onClick={closeOverlays}
+        />
+      )}
       {chats && historyOpen && (
         <aside className={cx('awr-chat__sidebar', classNames.sidebar)}>
           <HistoryList
