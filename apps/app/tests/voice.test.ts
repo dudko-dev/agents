@@ -336,7 +336,23 @@ describe('read aloud with a provider voice: one request per piece, its own key',
       body.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,
       'Puck',
     )
+    // 3.8 takes a transcript: the text as it is, no style added.
+    assert.equal(body.contents[0].parts[0].text, 'Hello there.')
+    assert.equal(body.contents[0].parts[0].speechMetadata, undefined)
     assertOwnKeyOnly(sent, 'google', 'generativelanguage.googleapis.com')
+  })
+
+  test('guard: an older Gemini TTS (a prompt, not a transcript) is told to READ the text, not answer it', async () => {
+    const sent = stubFetch(() => json(fixture('voice/google-tts.json')))
+    await synthesizeWith(choice('google', 'gemini-2.5-flash-preview-tts', 'Kore'), {
+      credential,
+      t,
+    })('If something is wrong, tell me and I will fix the prompt.', {
+      signal: new AbortController().signal,
+    })
+    const said: string = JSON.parse(sent[0].body).contents[0].parts[0].text
+    assert.match(said, /^Read the following text aloud exactly as written, word for word/)
+    assert.ok(said.endsWith(': If something is wrong, tell me and I will fix the prompt.'), said)
   })
 
   test("guard: a failed reading is said in the catalog's words, without the provider's text", async () => {
