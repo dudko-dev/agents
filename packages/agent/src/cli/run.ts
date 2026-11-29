@@ -15,6 +15,7 @@ import { createAgent, createRunControl, loadSkillsFromDir } from '../index.ts'
 import { actionRecordOf, neutralizeActionRecords, withActionRecord } from '../action-record.ts'
 import { isSummaryTurn, resolveCompaction } from '../compaction.ts'
 import { loadConfig, skillsDirFromEnv } from './config.ts'
+import { applyFitReference, describeFitReference, parseFitReferenceMode } from './fit-reference.ts'
 import { parseElicitationMode } from './elicit.ts'
 import { createPromptQuestions, type IPromptQuestions } from './questions.ts'
 import { describeSubagents, parseLiveLine, resolveSubagent, shortId } from './live.ts'
@@ -111,6 +112,11 @@ const trimHistory = (history: IConversationTurn[]): void => {
 
 export const runRepl = async (): Promise<void> => {
   const config = loadConfig()
+  // A reference picture over the bounds made smaller by sharp, when installed (an optional peer).
+  const fit = await applyFitReference(
+    config.media,
+    parseFitReferenceMode(process.env.AGENT_MEDIA_FIT_REFERENCE),
+  )
   const skillsDir = skillsDirFromEnv()
   if (skillsDir) {
     config.skills = await loadSkillsFromDir(skillsDir)
@@ -133,6 +139,10 @@ export const runRepl = async (): Promise<void> => {
     } skills=${config.skills?.length ?? 0}`,
   )
   console.log(`[mcp]     servers=${mcpNames.length ? mcpNames.join(', ') : '(none)'}`)
+  const fitLine = describeFitReference(fit.status, fit.message)
+  if (fitLine) {
+    console.log(fitLine)
+  }
   console.log(
     '[hint]    commands: /status, /usage, /tools, /history, /audio <file>, /reset, /compact, /autopilot, /approval <mode>, /reconnect, /exit\n',
   )

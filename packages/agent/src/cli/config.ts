@@ -23,6 +23,7 @@ import type { ISandboxConfig } from '../sandbox.ts'
 import type { ISubagentsConfig } from '../subagent-dynamic-shared.ts'
 import type { ISearchConfig } from '../web-search.ts'
 import type { IMediaConfig } from '../media.ts'
+import { parseFitReferenceMode } from './fit-reference.ts'
 import { SEARCH_MAX_RESULTS, SEARCH_PROVIDERS } from '../web-search-shared.ts'
 
 const PROVIDERS: readonly ProviderType[] = [
@@ -515,7 +516,9 @@ export const parseSearch = (env: NodeJS.ProcessEnv = process.env): ISearchConfig
 // AGENT_MEDIA_API_KEY / AGENT_MEDIA_BASE_URL / AGENT_MEDIA_PROVIDER_OPTIONS name another (one
 // block for the three). AGENT_MEDIA_DIR is where generated files are kept (default
 // ./agent-media), AGENT_MEDIA_MAX_CALLS the media calls one run may make, AGENT_SPEECH_VOICE the
-// default voice. Setting any of those without a model is an error, not a silent no-op.
+// default voice. AGENT_MEDIA_FIT_REFERENCE (auto | on | off) is whether a reference picture over
+// the bounds is sent as a smaller copy made by sharp, when installed (fit-reference.ts). Setting any
+// of those without a model is an error, not a silent no-op.
 export const MEDIA_DEFAULT_DIR = './agent-media'
 export const parseMedia = (env: NodeJS.ProcessEnv = process.env): IMediaConfig | undefined => {
   const image = env.AGENT_IMAGE_MODEL?.trim()
@@ -525,12 +528,17 @@ export const parseMedia = (env: NodeJS.ProcessEnv = process.env): IMediaConfig |
   const dir = env.AGENT_MEDIA_DIR?.trim()
   const maxRaw = env.AGENT_MEDIA_MAX_CALLS?.trim()
   const voice = env.AGENT_SPEECH_VOICE?.trim()
+  const fit = env.AGENT_MEDIA_FIT_REFERENCE?.trim()
+  // Checked here (a wrong value stops the REPL before anything); applied by the REPL, which
+  // loads sharp (`applyFitReference` in fit-reference.ts) - an import cannot happen in a sync parse.
+  parseFitReferenceMode(fit)
   if (!image && !speech && !transcription) {
     const stray = [
       block && 'AGENT_MEDIA_PROVIDER_TYPE / _BASE_URL / _API_KEY / _PROVIDER_OPTIONS',
       dir && 'AGENT_MEDIA_DIR',
       maxRaw && 'AGENT_MEDIA_MAX_CALLS',
       voice && 'AGENT_SPEECH_VOICE',
+      fit && 'AGENT_MEDIA_FIT_REFERENCE',
     ].filter(Boolean)
     if (stray.length) {
       throw new Error(
@@ -541,6 +549,9 @@ export const parseMedia = (env: NodeJS.ProcessEnv = process.env): IMediaConfig |
   }
   if (voice && !speech) {
     throw new Error('AGENT_SPEECH_VOICE set but AGENT_SPEECH_MODEL is not')
+  }
+  if (fit && !image) {
+    throw new Error('AGENT_MEDIA_FIT_REFERENCE set but AGENT_IMAGE_MODEL is not')
   }
   const maxCalls = maxRaw ? Number(maxRaw) : undefined
   if (maxCalls !== undefined && !(Number.isInteger(maxCalls) && maxCalls >= 0)) {
