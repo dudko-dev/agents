@@ -211,7 +211,11 @@ const useMenuKeys = (
       return
     }
     const rows = [...menu.querySelectorAll<HTMLElement>('[role^="menuitem"]')]
-    const to = menuKeyTarget(e.key, rows.indexOf(document.activeElement as HTMLElement), rows.length)
+    const to = menuKeyTarget(
+      e.key,
+      rows.indexOf(document.activeElement as HTMLElement),
+      rows.length,
+    )
     if (to === undefined) return
     e.preventDefault()
     rows[to].focus()
@@ -1108,7 +1112,10 @@ export const AgentComposer = ({
                             aria-label={run.section}
                             className="awr-menu__section"
                           >
-                            <div className="awr-menu__head awr-menu__sectionhead" aria-hidden="true">
+                            <div
+                              className="awr-menu__head awr-menu__sectionhead"
+                              aria-hidden="true"
+                            >
                               {run.section}
                             </div>
                             {rows}
