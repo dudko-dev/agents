@@ -2,8 +2,12 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 
 import type { ClipboardEvent, CSSProperties, KeyboardEvent, ReactNode, RefObject } from 'react'
 import type { RunFile, ToolApprovalMode, VirtualFileSystem } from '@dudko.dev/agent-web'
 import {
+  ATTACHMENT_BOUNDS,
   attachmentKindOf,
+  attachmentOverLimit,
   attachmentRefusal,
+  attachmentTransformOf,
+  messageOverLimit,
   filterCommands,
   formatElapsed,
   menuKeyTarget,
@@ -12,12 +16,13 @@ import {
   parseSlash,
   steerIntent,
   withAttachments,
+  type AttachmentOverLimit,
   type ComposerAttachment,
   type SlashCommand,
 } from '../composer.js'
 import type { UseAgentReturn } from '../hooks/use-agent.js'
 import { useSpeechToText } from '../hooks/use-speech-to-text.js'
-import { downscaleImage } from '../image-resize.js'
+import { downscaleImage, imageSizeOf } from '../image-resize.js'
 import { useLabels, type AgentLabels, type AgentLabelsOverride } from '../labels.js'
 import type { ChatAttachment } from '../types.js'
 import {
@@ -101,7 +106,11 @@ export interface AgentComposerProps {
     | {
         /** The file picker's `accept`. */
         accept?: string
-        /** Refuse larger files (default 20 MB). */
+        /**
+         * Refuse larger files (default 20 MB) - judged on what is SENT: an image the composer
+         * downscales by the result (a 13 MB photo goes as a few hundred KB), a file `convertFile`
+         * turns into text by the text.
+         */
         maxBytes?: number
         /**
          * Downscale images to this longest edge before sending (default 1568 —
@@ -110,6 +119,24 @@ export interface AgentComposerProps {
         imageMaxDimension?: number | false
         /** …and to this many pixels (default 1 150 000). */
         imageMaxPixels?: number
+        /**
+         * The original of a file it downscales or converts may be this large (default 50 MB;
+         * never below `maxBytes`): a larger one is refused before it is read.
+         */
+        maxSourceBytes?: number
+        /**
+         * The original of an image it downscales may have this many pixels, read from its header
+         * before it is decoded (default 200 000 000 - a decoded picture takes ~4 bytes a pixel).
+         * Formats whose header is not read: the bytes only.
+         */
+        imageMaxSourcePixels?: number
+        /** Pictures in one message, those already attached included (default 20). */
+        maxImages?: number
+        /**
+         * What one message's attachments carry together (default 20 MB): a picture as downscaled,
+         * a converted file as its text. A file that would go over it is not added.
+         */
+        maxTotalBytes?: number
       }
   /**
    * Turn a file into text — e.g. PDF → Markdown with `@dudko.dev/pdf-to-md-core`.
@@ -339,7 +366,16 @@ export const AgentComposer = ({
   const MODE_CHIP = L.modes
   const DEFAULT_THINKING = thinkingDefaults(L)
   const [text, setText] = useState('')
-  const [pending, setPending] = useState<ComposerAttachment[]>([])
+  const [pending, setPendingState] = useState<ComposerAttachment[]>([])
+  // The attachments as they are now, also between a change and its render: a batch still being
+  // read (a second drop, a slow downscale) counts against what the first one already added.
+  const pendingRef = useRef<ComposerAttachment[]>([])
+  const setPending = (
+    next: ComposerAttachment[] | ((cur: ComposerAttachment[]) => ComposerAttachment[]),
+  ) => {
+    pendingRef.current = typeof next === 'function' ? next(pendingRef.current) : next
+    setPendingState(pendingRef.current)
+  }
   const [menu, setMenu] = useState<Menu>(undefined)
   const [active, setActive] = useState(0)
   const [dismissed, setDismissed] = useState<Set<string>>(() => new Set())
@@ -526,18 +562,58 @@ export const AgentComposer = ({
 
   // ── attachments ─────────────────────────────────────────────────────────────
   const attachCfg = typeof attachments === 'object' ? attachments : {}
-  const maxBytes = attachCfg.maxBytes ?? 20 * 1024 * 1024
+  const bounds = {
+    maxBytes: attachCfg.maxBytes ?? ATTACHMENT_BOUNDS.maxBytes,
+    maxSourceBytes: attachCfg.maxSourceBytes ?? ATTACHMENT_BOUNDS.maxSourceBytes,
+    imageMaxSourcePixels: attachCfg.imageMaxSourcePixels ?? ATTACHMENT_BOUNDS.imageMaxSourcePixels,
+    maxImages: attachCfg.maxImages ?? ATTACHMENT_BOUNDS.maxImages,
+    maxTotalBytes: attachCfg.maxTotalBytes ?? ATTACHMENT_BOUNDS.maxTotalBytes,
+  }
   const imageMax = attachCfg.imageMaxDimension ?? 1568
+  const overLimitText = (name: string, over: AttachmentOverLimit) =>
+    over.bound === 'pixels'
+      ? L.tooManyPixels(name, Math.round(over.limit / 1_000_000))
+      : L.tooLarge(name, Math.round(over.limit / 1024 / 1024))
 
   const addFiles = async (list: File[]) => {
-    const added: ComposerAttachment[] = []
     let problem: string | undefined
+    // Files the message has no room for: a picture past `maxImages`, anything past `maxTotalBytes`.
+    const noRoom = { images: [] as string[], bytes: [] as string[] }
+    /** Into the message - when it still fits there (counted with what it holds NOW). */
+    const add = (name: string, a: ComposerAttachment) => {
+      const full = messageOverLimit(pendingRef.current, a, bounds)
+      if (full) noRoom[full].push(name)
+      else setPending((cur) => [...cur, a])
+    }
     for (const f of list) {
       const mediaType = f.type || 'application/octet-stream'
       const name = f.name || `pasted-${Date.now()}.${mediaType.split('/')[1] ?? 'bin'}`
       const kind = attachmentKindOf(mediaType, name)
-      if (f.size > maxBytes) {
-        problem = L.tooLarge(name, Math.round(maxBytes / 1024 / 1024))
+      // A kind the model can't take is converted to text when the host can (and every PDF with
+      // `convert: 'always'`); otherwise refused with a sentence the user can act on.
+      const refusal = attachmentRefusal(kind, caps)
+      const converts = Boolean(convertFile && (refusal || (kind === 'pdf' && convert === 'always')))
+      // Downscaled or converted: `maxBytes` on what goes, the source bounds on the original.
+      const transform = attachmentTransformOf({
+        kind,
+        mediaType,
+        imageMaxDimension: imageMax,
+        converts,
+      })
+      const size = transform === 'downscale' ? await imageSizeOf(f) : undefined
+      const pixels = size && size.width * size.height
+      const over = attachmentOverLimit({ bytes: f.size, pixels }, 'original', transform, bounds)
+      if (over) {
+        problem = overLimitText(name, over)
+        continue
+      }
+      // A picture past the message's count is not even read.
+      if (
+        kind === 'image' &&
+        transform !== 'convert' &&
+        messageOverLimit(pendingRef.current, { kind, bytes: 0 }, bounds) === 'images'
+      ) {
+        noRoom.images.push(name)
         continue
       }
       try {
@@ -548,24 +624,26 @@ export const AgentComposer = ({
             problem = L.binaryText(name)
             continue
           }
-          added.push({ id, name, kind, mediaType, text: content, bytes: f.size })
+          add(name, { id, name, kind, mediaType, text: content, bytes: f.size })
           continue
         }
-        // A kind the model can't take: convert it to text when the host can,
-        // otherwise refuse with a sentence the user can act on.
-        const refusal = attachmentRefusal(kind, caps)
-        const wantConvert = convertFile && (refusal || (kind === 'pdf' && convert === 'always'))
-        if (wantConvert && convertFile) {
+        if (converts && convertFile) {
           const converted = await convertFile(f)
           if (converted) {
-            added.push({
+            const bytes = new Blob([converted.text]).size
+            const sentOver = attachmentOverLimit({ bytes }, 'sent', transform, bounds)
+            if (sentOver) {
+              problem = overLimitText(name, sentOver)
+              continue
+            }
+            add(name, {
               id,
               name: converted.name ?? `${name}.md`,
               kind: 'text',
               mediaType: 'text/markdown',
               text: converted.text,
-              bytes: converted.text.length,
-              note: `converted from ${name}`,
+              bytes,
+              note: L.convertedFrom(name),
             })
             continue
           }
@@ -576,27 +654,41 @@ export const AgentComposer = ({
         }
         // Images go at the size providers bill for, not the camera's.
         const blob =
-          kind === 'image' && imageMax !== false
+          transform === 'downscale'
             ? await downscaleImage(f, {
-                maxDimension: imageMax,
+                maxDimension: imageMax as number,
                 maxPixels: attachCfg.imageMaxPixels,
               })
             : f
-        added.push({
+        // A file as it is - also one the host did not convert after all - by its own size.
+        const sentOver = attachmentOverLimit({ bytes: blob.size }, 'sent', transform, bounds)
+        if (sentOver) {
+          problem = overLimitText(name, sentOver)
+          continue
+        }
+        add(name, {
           id,
           name,
           kind,
           mediaType: blob.type || mediaType,
           dataUrl: await readDataUrl(blob),
           bytes: blob.size,
-          ...(blob !== f ? { note: `downscaled from ${L.bytes(f.size)}` } : {}),
+          ...(blob !== f ? { note: L.downscaledFrom(L.bytes(f.size)) } : {}),
         })
       } catch (err) {
         problem = `${name}: ${err instanceof Error ? err.message : String(err)}`
       }
     }
-    setAttachError(problem)
-    if (added.length) setPending((cur) => [...cur, ...added])
+    const names = (list: string[]) =>
+      list.length > 3 ? `${list.slice(0, 3).join(', ')}, …` : list.join(', ')
+    const said = [
+      problem,
+      noRoom.images.length ? L.tooManyImages(names(noRoom.images), bounds.maxImages) : '',
+      noRoom.bytes.length
+        ? L.messageTooLarge(names(noRoom.bytes), Math.round(bounds.maxTotalBytes / 1024 / 1024))
+        : '',
+    ]
+    setAttachError(said.filter(Boolean).join(' ') || undefined)
     if (fileRef.current) fileRef.current.value = ''
   }
 
@@ -935,7 +1027,14 @@ export const AgentComposer = ({
                 ) : (
                   <FileIcon size={14} />
                 )}
-                <span className="awr-file__name">{a.name}</span>
+                {a.note ? (
+                  <span className="awr-file__text">
+                    <span className="awr-file__name">{a.name}</span>
+                    <span className="awr-file__note">{a.note}</span>
+                  </span>
+                ) : (
+                  <span className="awr-file__name">{a.name}</span>
+                )}
                 <button
                   type="button"
                   className="awr-iconbtn"

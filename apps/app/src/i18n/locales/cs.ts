@@ -118,6 +118,9 @@ const cs: Catalog = {
   'files.clearConfirm': 'Smazat všechny soubory z tohoto zařízení? Nelze to vrátit zpět.',
   'files.note': 'Soubory zůstávají v tomto prohlížeči. Asistent je může číst a vytvářet nové.',
   'files.tooLarge': 'Soubor {name} je větší než {mb} MB, proto nebyl přidán.',
+  'files.tooManyPixels': 'Obrázek {name} má více než {mp} megapixelů, proto nebyl přidán.',
+  'files.originalNotKept':
+    'Soubor {name} je větší než {mb} MB, proto se v tomto zařízení uložil jen jeho text - originál uložen nebyl.',
   'files.quota':
     'V tomto prohlížeči už není místo pro {name}. Smažte některé soubory a zkuste to znovu.',
   'files.failed': 'Soubor {name} se nepodařilo uložit.',
@@ -529,6 +532,10 @@ const cs: Catalog = {
   'awr.attachTitle': 'Přiložit soubory nebo obrázky (můžete je také vložit nebo přetáhnout)',
   'awr.attachmentsOnly': '(přílohy)',
   'awr.binaryText': '{name} není textový soubor, proto ho nelze přiložit jako text.',
+  'awr.downscaledFrom': 'zmenšeno z {size}',
+  'awr.convertedFrom': 'převedeno z {name}',
+  'awr.tooManyImages': '{names}: nepřidáno - do jedné zprávy se vejde nejvýš {max} obrázků.',
+  'awr.messageTooLarge': '{names}: nepřidáno - zpráva by měla víc než {mb} MB.',
   'awr.filesEmpty': 'Zatím žádné soubory. Objeví se tu to, co přiložíte, a to, co zapíše asistent.',
   'awr.download': 'Stáhnout',
   'awr.delete': 'Smazat',

@@ -114,6 +114,9 @@ const nb: Catalog = {
   'files.clearConfirm': 'Slette alle filer fra denne enheten? Dette kan ikke angres.',
   'files.note': 'Filene blir i denne nettleseren. Assistenten kan lese dem og skrive nye.',
   'files.tooLarge': '{name} er større enn {mb} MB, så den ble ikke lagt til.',
+  'files.tooManyPixels': '{name} har mer enn {mp} megapiksler, så det ble ikke lagt til.',
+  'files.originalNotKept':
+    '{name} er større enn {mb} MB, så bare teksten ble lagret på denne enheten - originalen ble ikke lagret.',
   'files.quota': 'Denne nettleseren har ikke mer plass til {name}. Slett noen filer og prøv igjen.',
   'files.failed': '{name} kunne ikke lagres.',
   'files.zipTooLarge':
@@ -504,6 +507,10 @@ const nb: Catalog = {
   'awr.attachTitle': 'Legg ved filer eller bilder (du kan også lime inn eller slippe dem)',
   'awr.attachmentsOnly': '(vedlegg)',
   'awr.binaryText': '{name} er ikke en tekstfil, så den kan ikke legges ved som tekst.',
+  'awr.downscaledFrom': 'forminsket fra {size}',
+  'awr.convertedFrom': 'konvertert fra {name}',
+  'awr.tooManyImages': '{names}: ikke lagt til - én melding kan ha høyst {max} bilder.',
+  'awr.messageTooLarge': '{names}: ikke lagt til - meldingen ville blitt større enn {mb} MB.',
   'awr.filesEmpty': 'Ingen filer ennå. Det du legger ved og det assistenten skriver, vises her.',
   'awr.download': 'Last ned',
   'awr.delete': 'Slett',

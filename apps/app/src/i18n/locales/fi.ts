@@ -115,6 +115,9 @@ const fi: Catalog = {
   'files.clearConfirm': 'Poistetaanko kaikki tiedostot tältä laitteelta? Tätä ei voi perua.',
   'files.note': 'Tiedostot pysyvät tässä selaimessa. Avustaja voi lukea niitä ja kirjoittaa uusia.',
   'files.tooLarge': '{name} on suurempi kuin {mb} Mt, joten sitä ei lisätty.',
+  'files.tooManyPixels': 'Kuvassa {name} on yli {mp} megapikseliä, joten sitä ei lisätty.',
+  'files.originalNotKept':
+    '{name} on suurempi kuin {mb} Mt, joten tälle laitteelle tallennettiin vain sen teksti - alkuperäistä ei tallennettu.',
   'files.quota':
     'Tässä selaimessa ei ole enää tilaa tiedostolle {name}. Poista joitakin tiedostoja ja yritä uudelleen.',
   'files.failed': 'Tiedostoa {name} ei voitu tallentaa.',
@@ -508,6 +511,10 @@ const fi: Catalog = {
     'Liitä tiedostoja tai kuvia (voit myös liittää ne leikepöydältä tai pudottaa ne)',
   'awr.attachmentsOnly': '(liitteet)',
   'awr.binaryText': '{name} ei ole tekstitiedosto, joten sitä ei voi liittää tekstinä.',
+  'awr.downscaledFrom': 'pienennetty, alun perin {size}',
+  'awr.convertedFrom': 'muunnettu tiedostosta {name}',
+  'awr.tooManyImages': '{names}: ei lisätty - yhteen viestiin mahtuu enintään {max} kuvaa.',
+  'awr.messageTooLarge': '{names}: ei lisätty - viesti olisi yli {mb} Mt.',
   'awr.filesEmpty': 'Ei vielä tiedostoja. Tässä näkyy se, mitä liität ja mitä avustaja kirjoittaa.',
   'awr.download': 'Lataa',
   'awr.delete': 'Poista',

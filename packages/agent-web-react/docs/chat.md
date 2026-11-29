@@ -157,7 +157,7 @@ page that can move is moved, header and composer with it. For a transcript of yo
 | `model` | `{ label, options?, value?, onSelect? }` — chip and switcher. An option is `{ id, label, group?, section? }`: `group` is a note at the end of its row; consecutive options with the same `section` go under one heading (a `role="group"` named by it), in the order given - see [below](#the-model-menu-sections-and-keys) |
 | `thinking` | `{ value, options?, onChange }` — shown next to the model; default levels `off` (the provider's default), `none` (thinking off), `low`, `medium`, `high` |
 | `commands` / `builtinCommands` / `skillCommands` | slash commands |
-| `attachments` | `false`, or `{ accept, maxBytes, imageMaxDimension, imageMaxPixels }` |
+| `attachments` | `false`, or `{ accept, maxBytes, imageMaxDimension, imageMaxPixels, maxSourceBytes, imageMaxSourcePixels, maxImages, maxTotalBytes }`. `maxBytes` (default 20 MB) is the size of what is SENT: an image the composer downscales is judged after downscaling, a file `convertFile` turns into text by the text; the original of either by `maxSourceBytes` (default 50 MB, never below `maxBytes`), and an image's by `imageMaxSourcePixels` (default 200 000 000, read from the file's header before anything is decoded). ONE message holds at most `maxImages` pictures (default 20) and `maxTotalBytes` (default 20 MB) of attachments together, counted as they go - see [below](#attachments-images-pdfs-files-urls) |
 | `convertFile` / `convert` | file → text (e.g. PDF → Markdown), `'when-needed'` or `'always'` |
 | `files` | save attachments into a `VirtualFileSystem` under `/attachments/` |
 | `dropZone` | `'self'` (default), `'window'`, or a ref (`<AgentChat>` passes its panel). Files dropped there are attached, and so are files pasted there with Ctrl+V - in the message field, on anything inside the zone, or with nothing focused when the zone is the window or the last click was inside it. A paste into another field, and pasted text, are left alone |
@@ -1051,7 +1051,7 @@ What the composer does with each file:
 | Kind | Goes to the model as | When the model can't take it |
 | --- | --- | --- |
 | text (`.md`, `.json`, `.ts`, …) | inlined into the goal, fenced | — (every model reads text) |
-| image | a file part (downscaled to ≤ 1568 px / 1.15 MP first) | refused with a sentence the user can act on |
+| image | a file part (downscaled to ≤ 1568 px / 1.15 MP first; the chip says "downscaled from 13.1 MB") | refused with a sentence the user can act on |
 | PDF | a file part | converted with `convertFile` if given, else refused |
 | other | a file part | `convertFile`, else refused |
 
@@ -1063,6 +1063,38 @@ to do instead — never a raw provider error.
 Images are downscaled because providers bill images by their pixel size and
 resize anything larger themselves; a 12 MP phone photo costs the same tokens
 as its 1.15 MP version but uploads ten times slower.
+
+The size cap (`attachments.maxBytes`) is checked on what goes, so a photo larger than the cap is
+downscaled and sent, and a PDF the host converts (`convertFile`) goes as its text - neither is
+refused for the size of its original. Which bound applies when:
+
+| What | Judged before it is read | Judged on what goes |
+| --- | --- | --- |
+| an image the composer downscales (not GIF / SVG, `imageMaxDimension` not `false`) | its bytes by `maxSourceBytes` (50 MB; never below `maxBytes`), its pixels by `imageMaxSourcePixels` (200 MP) when its header says them (PNG, JPEG, WebP) - a decoded picture takes ~4 bytes a pixel | the result by `maxBytes`: a picture the browser could not decode goes on as it is and is held to the cap (a HEIC on a browser that has no decoder for it, say) |
+| a file the host converts (`convertFile`: a PDF with `convert: 'always'`, a kind the model cannot take) | its bytes by `maxSourceBytes` | the text by `maxBytes` (its UTF-8 bytes); one the host did not convert after all (`undefined`) goes as it is, by its own size |
+| everything else (text, PDF without a converter, other files, GIF, SVG, any image with downscaling off) | its bytes by `maxBytes`, as it is | - |
+
+One message has limits of its own, so that a batch never meets the provider's request-size
+error: at most `maxImages` pictures (20) and `maxTotalBytes` (20 MB) of attachments together -
+what they carry: a picture as downscaled, a converted file as its text, a text file as itself.
+They count what the composer already holds plus each file as it is added ("+", paste or drop,
+one batch after another); a file that does not fit is left out and said (`tooManyImages`,
+`messageTooLarge`: its name, up to three), the others are kept, and nothing reaches the
+provider. A picture past the count is not even read. A data part travels base64-encoded (a third
+larger on the wire): a provider whose limit counts the encoded request (Gemini's 20 MB of inline
+data) wants a `maxTotalBytes` of about 14 MB. `messageOverLimit(inMessage, next, bounds)` is the
+rule.
+
+What a host keeps of a converted file's original is the host's business: the composer hands it
+to `convertFile` and attaches the text. A refusal is a sentence: `tooLarge` (with the bound that
+was broken, in MB) or `tooManyPixels`. The defaults are `ATTACHMENT_BOUNDS`, and the decision is
+`attachmentOverLimit(file, stage, transform, bounds)` with `attachmentTransformOf({ kind,
+mediaType, imageMaxDimension, converts })`, and `messageOverLimit` - pure helpers, exported for
+a composer of your own; `imageSizeOf(blob)` reads a picture's size from its header (a few small
+reads, nothing decoded; `undefined` for other formats). A chip shows its attachment's note under
+the name (`.awr-file__note`: `downscaledFrom`, `convertedFrom`); `renderAttachment` draws the
+chip yourself. A picture re-encoded on the way loses its metadata (EXIF: the place, the camera);
+one already within 1568 px / 1.15 MP goes as it is, byte for byte.
 
 The core also takes URLs: `agent.run(goal, { files: [{ data: new
 URL('https://…/report.pdf') }] })` — providers that accept links fetch them
@@ -1389,7 +1421,8 @@ tokens inside an element with class `awr-theme`.
 | `useAgentContext` / `useOptionalAgentContext` | the controller of the enclosing `<AgentProvider>` (the first throws outside one, the second returns `undefined`) |
 | `useLabels` / `mergeLabels` / `defaultLabels` | the labels in effect, merged over a base, and the English defaults ([below](#label-reference)) |
 | `parseSlash`, `filterCommands`, `attachmentKindOf`, `withAttachments`, `attachmentRefusal`, `noticesOf`, `formatElapsed`, `usageLine` | the composer's and transcript's pure logic |
-| `downscaleImage` | the image downscaler |
+| `ATTACHMENT_BOUNDS`, `attachmentOverLimit`, `attachmentTransformOf`, `messageOverLimit` | the attachment size bounds and which applies when; the limits of one message ([above](#attachments-images-pdfs-files-urls)) |
+| `downscaleImage`, `imageSizeOf` | the image downscaler; a picture's size from its file's header (PNG, JPEG, WebP; nothing decoded) |
 
 ## Label reference
 
@@ -1413,8 +1446,10 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
   `commandsTitle`, `send`, `stop`, `dismiss`, `remove` *(fn: name)*, `dictate`, `dictateTitle`,
   `stopDictation`, `microphone`, `model`, `thinking`, `toolConsent`, `modes` *(map by approval mode:
   `{ label, hint }`)*, `timerRunning`, `timerLast`, `agents` *(fn: n)*, `agentsTitle`, `notices` *(map
-  of notice texts)*, `attachmentsOnly`, `seeAttachments`, `tooLarge` *(fn: name, mb)*, `binaryText`
-  *(fn: name)*, `commandGroups` *(map)*, `commandDescriptions` *(map)*, `thinkingLevels` *(map)*.
+  of notice texts)*, `attachmentsOnly`, `seeAttachments`, `tooLarge` *(fn: name, mb)*, `tooManyPixels`
+  *(fn: name, megapixels)*, `binaryText` *(fn: name)*, `downscaledFrom` *(fn: size - the original's,
+  as `bytes` writes it)*, `convertedFrom` *(fn: name)*, `tooManyImages` *(fn: names, max)*,
+  `messageTooLarge` *(fn: names, mb)*, `commandGroups` *(map)*, `commandDescriptions` *(map)*, `thinkingLevels` *(map)*.
 - **Steering:** `placeholderBusy`, `steer`, `noAttachmentsWhileBusy`, `queuedWaiting`, `noteAt` *(map by
   `round` / `step` / `final`)*, `undelivered` *(fn: n)*, `sendUndelivered`, `discardUndelivered`,
   `stopSubagent`, `subagentStopped`.

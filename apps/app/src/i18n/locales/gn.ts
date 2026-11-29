@@ -115,6 +115,9 @@ const gn: Catalog = {
   'files.clearConfirm': 'Embogue piko opaite archivo ko aparatogui? Ndaikatúi oñembojevy.',
   'files.note': 'Archivokuéra opyta ko kundahárape. Pytyvõhára ikatu omoñe’ẽ ha ohai ipyahúva.',
   'files.tooLarge': '{name} tuichave {mb} MB-gui, upévare noñembojoapýi.',
+  'files.tooManyPixels': '{name} oguereko hetave {mp} megapíxel-gui, upévare noñembojoapýi.',
+  'files.originalNotKept':
+    '{name} tuichave {mb} MB-gui, upévare ko mba’e’okápe oñeñongatu iñe’ẽ añoite - ijypykue noñeñongatúi.',
   'files.quota':
     'Ko kundahára ndoguerekovéima tenda {name}-pe g̃uarã. Embogue mbovymi archivo ha eñeha’ã jey.',
   'files.failed': 'Ndaikatúi oñeñongatu {name}.',
@@ -500,6 +503,10 @@ const gn: Catalog = {
   'awr.attachTitle': 'Embojoapy archivo térã ta’ãnga (ikatu avei emboja térã epoi ko’ápe)',
   'awr.attachmentsOnly': '(mbojoapypyre)',
   'awr.binaryText': '{name} ndaha’éi moñe’ẽrã archivo, upévare ndaikatúi oñembojoapy moñe’ẽrãicha.',
+  'awr.downscaledFrom': 'oñemomichĩ {size}-gui',
+  'awr.convertedFrom': 'oñembohasa {name}-gui',
+  'awr.tooManyImages': '{names}: noñembojoapýi - peteĩ marandúpe ikatu oĩ {max} ta’ãnga añoite.',
+  'awr.messageTooLarge': '{names}: noñembojoapýi - pe marandu ohasáta {mb} MB-gui.',
   'awr.filesEmpty':
     'Ndaipóri gueteri archivo. Ko’ápe ojehecháta rembojoapýva ha pytyvõhára ohaíva.',
   'awr.download': 'Emboguejy',

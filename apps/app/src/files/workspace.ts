@@ -45,6 +45,11 @@ export class Workspace extends VirtualFileSystem {
     return () => this.failureListeners.delete(listener)
   }
 
+  /** A file that is not written because it could not be kept (`not-kept`): said as a failure is. */
+  report(failure: WriteFailure): void {
+    for (const listener of this.failureListeners) listener(failure)
+  }
+
   override async write(
     path: string,
     content: string | Uint8Array,

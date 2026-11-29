@@ -115,6 +115,9 @@ const nl: Catalog = {
     'Alle bestanden van dit apparaat verwijderen? Dit kan niet ongedaan worden gemaakt.',
   'files.note': 'Bestanden blijven in deze browser. De assistent kan ze lezen en nieuwe schrijven.',
   'files.tooLarge': '{name} is groter dan {mb} MB en is daarom niet toegevoegd.',
+  'files.tooManyPixels': '{name} heeft meer dan {mp} megapixel en is daarom niet toegevoegd.',
+  'files.originalNotKept':
+    '{name} is groter dan {mb} MB, daarom is op dit apparaat alleen de tekst bewaard - het origineel niet.',
   'files.quota':
     'Deze browser heeft geen ruimte meer voor {name}. Verwijder wat bestanden en probeer het opnieuw.',
   'files.failed': '{name} kon niet worden opgeslagen.',
@@ -515,6 +518,11 @@ const nl: Catalog = {
   'awr.attachTitle': 'Bestanden of afbeeldingen bijvoegen (plakken of neerzetten kan ook)',
   'awr.attachmentsOnly': '(bijlagen)',
   'awr.binaryText': '{name} is geen tekstbestand en kan daarom niet als tekst worden bijgevoegd.',
+  'awr.downscaledFrom': 'verkleind van {size}',
+  'awr.convertedFrom': 'omgezet uit {name}',
+  'awr.tooManyImages':
+    '{names}: niet toegevoegd - in één bericht passen hooguit {max} afbeeldingen.',
+  'awr.messageTooLarge': '{names}: niet toegevoegd - het bericht zou groter worden dan {mb} MB.',
   'awr.filesEmpty':
     'Nog geen bestanden. Wat je bijvoegt en wat de assistent schrijft, verschijnt hier.',
   'awr.download': 'Downloaden',

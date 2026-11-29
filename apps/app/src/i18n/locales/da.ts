@@ -113,6 +113,9 @@ const da: Catalog = {
   'files.clearConfirm': 'Slet alle filer fra denne enhed? Det kan ikke fortrydes.',
   'files.note': 'Filerne bliver i denne browser. Assistenten kan læse dem og skrive nye.',
   'files.tooLarge': '{name} er større end {mb} MB, så den blev ikke tilføjet.',
+  'files.tooManyPixels': '{name} har mere end {mp} megapixel, så det blev ikke tilføjet.',
+  'files.originalNotKept':
+    '{name} er større end {mb} MB, så kun teksten blev gemt på denne enhed - originalen blev ikke gemt.',
   'files.quota': 'Denne browser har ikke mere plads til {name}. Slet nogle filer, og prøv igen.',
   'files.failed': '{name} kunne ikke gemmes.',
   'files.zipTooLarge':
@@ -502,6 +505,10 @@ const da: Catalog = {
   'awr.attachTitle': 'Vedhæft filer eller billeder (du kan også indsætte eller slippe dem)',
   'awr.attachmentsOnly': '(vedhæftninger)',
   'awr.binaryText': '{name} er ikke en tekstfil, så den kan ikke vedhæftes som tekst.',
+  'awr.downscaledFrom': 'formindsket fra {size}',
+  'awr.convertedFrom': 'konverteret fra {name}',
+  'awr.tooManyImages': '{names}: ikke tilføjet - der kan højst være {max} billeder i én besked.',
+  'awr.messageTooLarge': '{names}: ikke tilføjet - beskeden ville blive større end {mb} MB.',
   'awr.filesEmpty': 'Ingen filer endnu. Det, du vedhæfter, og det, assistenten skriver, vises her.',
   'awr.download': 'Download',
   'awr.delete': 'Slet',

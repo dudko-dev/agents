@@ -119,6 +119,9 @@ const pl: Catalog = {
   'files.clearConfirm': 'Usunąć wszystkie pliki z tego urządzenia? Tego nie da się cofnąć.',
   'files.note': 'Pliki zostają w tej przeglądarce. Asystent może je czytać i tworzyć nowe.',
   'files.tooLarge': 'Plik {name} jest większy niż {mb} MB, więc nie został dodany.',
+  'files.tooManyPixels': 'Obraz {name} ma więcej niż {mp} megapikseli, więc nie został dodany.',
+  'files.originalNotKept':
+    'Plik {name} jest większy niż {mb} MB, więc na tym urządzeniu zapisano tylko jego tekst - oryginał nie został zapisany.',
   'files.quota':
     'W tej przeglądarce nie ma już miejsca na {name}. Usuń część plików i spróbuj ponownie.',
   'files.failed': 'Nie udało się zapisać {name}.',
@@ -535,6 +538,11 @@ const pl: Catalog = {
   'awr.attachTitle': 'Załącz pliki lub obrazy (możesz je też wkleić albo upuścić)',
   'awr.attachmentsOnly': '(załączniki)',
   'awr.binaryText': '{name} nie jest plikiem tekstowym, więc nie można go załączyć jako tekstu.',
+  'awr.downscaledFrom': 'zmniejszono z {size}',
+  'awr.convertedFrom': 'przekonwertowano z {name}',
+  'awr.tooManyImages':
+    '{names}: nie dodano - w jednej wiadomości mieści się najwyżej {max} obrazów.',
+  'awr.messageTooLarge': '{names}: nie dodano - wiadomość przekroczyłaby {mb} MB.',
   'awr.filesEmpty':
     'Nie ma jeszcze plików. Pojawi się tu to, co załączysz, i to, co zapisze asystent.',
   'awr.download': 'Pobierz',

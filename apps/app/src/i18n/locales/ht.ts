@@ -112,6 +112,9 @@ const ht: Catalog = {
   'files.clearConfirm': 'Efase tout fichye yo sou aparèy sa a? Ou pa ka defèt sa.',
   'files.note': 'Fichye yo rete nan navigatè sa a. Asistan an ka li yo epi ekri lòt.',
   'files.tooLarge': '{name} pi gwo pase {mb} MB, kidonk li pa ajoute.',
+  'files.tooManyPixels': '{name} gen plis pase {mp} megapiksèl, kidonk li pa ajoute.',
+  'files.originalNotKept':
+    '{name} pi gwo pase {mb} MB, kidonk se sèlman tèks li ki rete sou aparèy sa a - orijinal la pa anrejistre.',
   'files.quota': 'Navigatè sa a pa gen plas ankò pou {name}. Efase kèk fichye epi eseye ankò.',
   'files.failed': 'Nou pa t ka anrejistre {name}.',
   'files.zipTooLarge':
@@ -495,6 +498,10 @@ const ht: Catalog = {
   'awr.attachTitle': 'Atache fichye oswa imaj (ou ka kole yo oswa lage yo isit la tou)',
   'awr.attachmentsOnly': '(atachman)',
   'awr.binaryText': '{name} pa yon fichye tèks, kidonk li pa ka atache kòm tèks.',
+  'awr.downscaledFrom': 'redwi soti {size}',
+  'awr.convertedFrom': 'konvèti soti nan {name}',
+  'awr.tooManyImages': '{names}: pa ajoute - yon mesaj ka gen {max} foto pou pi plis.',
+  'awr.messageTooLarge': '{names}: pa ajoute - mesaj la ta pase {mb} MB.',
   'awr.filesEmpty': 'Poko gen fichye. Sa ou atache ak sa asistan an ekri ap parèt isit la.',
   'awr.download': 'Telechaje',
   'awr.delete': 'Efase',
