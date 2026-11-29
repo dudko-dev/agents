@@ -71,7 +71,7 @@ export const PAGES = [
     'examples/README.md',
     'deploy/index',
     'Deploy the Node agent',
-    'Which deployment of the Node agent to pick: one process, or a swarm on self-hosted Temporal and Postgres, on Cloudflare Durable Objects and Workflows, or on Google Cloud Firestore, Cloud Tasks and Cloud Run, and the HTTP API the three swarms share.',
+    'Which deployment of the Node agent to pick: one process, or a swarm on self-hosted Temporal and Postgres, on Cloudflare Durable Objects and Workflows, on Google Cloud Firestore, Cloud Tasks and Cloud Run, or on AWS DynamoDB, SQS and Lambda, and the HTTP API the four swarms share.',
   ],
   [
     'examples/swarm/README.md',
@@ -90,6 +90,12 @@ export const PAGES = [
     'deploy/gcp',
     'Swarm on Google Cloud',
     'The same swarm on Google Cloud: Firestore for a session, a Cloud Task per attempt of a turn, Cloud Run or Firebase Functions to run it, with the same HTTP API, its limits, its configuration, Terraform to deploy it and what was only tested on emulators.',
+  ],
+  [
+    'examples/swarm-aws/README.md',
+    'deploy/aws',
+    'Swarm on AWS',
+    'The same swarm on AWS: DynamoDB for a session, an SQS message per attempt of a turn, Lambda or ECS Fargate to run it, with the same HTTP API, the limits of DynamoDB, SQS and Lambda, its configuration, Terraform to deploy it and what was only tested on stand-ins.',
   ],
 ].map(([source, route, title, description]) => ({ source, route, title, description }))
 

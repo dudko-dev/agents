@@ -32,6 +32,16 @@
   },
   "nx": {
     "targets": {
+      "build": {
+        "inputs": [
+          "default",
+          "^production",
+          "{workspaceRoot}/packages/*/README.md",
+          "{workspaceRoot}/packages/*/docs/*.md",
+          "{workspaceRoot}/examples/README.md",
+          "{workspaceRoot}/examples/*/README.md"
+        ]
+      },
       "typecheck": {
         "dependsOn": [
           "build"

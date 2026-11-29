@@ -1,3 +1,13 @@
+# 0.0.34 / 2026-11-29
+
+### :tada: Enhancements
+- Pictures open in the page: `ImageViewer`, a modal dialog over the chat (focus kept and given back, Esc / backdrop / close, previous / next over the pictures of one message, swipe, zoom, Download), for the pictures of messages, generated media, tool images and the files panel's preview - never a new window (in an installed app that left the app). `imageViewer={false}` keeps the old link, `renderImageViewer` replaces the viewer. Labels `imageOpen`, `imagePrevious`, `imageNext`, `imageZoom`, `imageCount`
+- On a narrow chat the chat beside an open side panel (chats, files) is shaded, and a tap on it closes the panel; Esc does too. Token `--awr-scrim`, `classNames.scrim`
+
+### :bug: Fixes
+- The transcript no longer jumps while an answer streams: it follows the end before the browser paints (a layout effect and a ResizeObserver; the browser's scroll anchoring is replaced by the chat's own, the same in every browser), a person who moved up to read is left where they are, and a part that grows by itself while nothing runs (an app's frame, an opened activity) unfolds in place. The header and the composer keep their height
+- A step's counter ("1/2") never wraps or shrinks, and earlier steps take a new step's total (rows read 1/2, 2/2 - not 1/1, 2/2)
+
 # 0.0.33 / 2026-11-28
 
 ### :tada: Enhancements

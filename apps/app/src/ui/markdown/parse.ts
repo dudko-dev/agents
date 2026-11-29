@@ -312,7 +312,9 @@ export const parseInline = (source: string, depth = 0, tail = false): Inline[] =
 
 // ── blocks ──────────────────────────────────────────────────────────────────
 
-const FENCE = /^ {0,3}(`{3,}|~{3,})\s*([\w+#.-]*)/
+// Any indentation: a model puts a code block under a list item with the item's indent (Gemini:
+// 8 spaces), and this scanner has no indented code blocks for it to be instead.
+const FENCE = /^([ \t]*)(`{3,}|~{3,})\s*([\w+#.-]*)/
 const HEADING = /^ {0,3}(#{1,6})\s+(.*?)\s*#*\s*$/
 const HR = /^ {0,3}([-*_])(?:\s*\1){2,}\s*$/
 const BULLET = /^( *)([-*+])\s+(.*)$/
@@ -375,10 +377,14 @@ export const parseMarkdown = (text: string, depth = 0, streaming = false): Block
     const fence = FENCE.exec(line)
     if (fence) {
       const body: string[] = []
+      // The code's own indentation is kept; the fence's is taken off every line.
+      const indent = new RegExp(`^[ \\t]{0,${fence[1].length}}`)
       i++
-      while (i < lines.length && !lines[i].trimStart().startsWith(fence[1])) body.push(lines[i++])
+      while (i < lines.length && !lines[i].trimStart().startsWith(fence[2])) {
+        body.push(lines[i++].replace(indent, ''))
+      }
       i++
-      out.push({ t: 'code', lang: fence[2], v: body.join('\n') })
+      out.push({ t: 'code', lang: fence[3], v: body.join('\n') })
       continue
     }
     const heading = HEADING.exec(line)

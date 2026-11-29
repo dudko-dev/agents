@@ -10,7 +10,7 @@ import { parseMarkdown, type Block } from './parse.ts'
  * 1. A finished line is drawn as it will stay. Only the LAST line can be held back, and only
  *    while it cannot be told what it is:
  *    - it is nothing but marker characters so far (`#`, `-`, `1.`, `>`, `` ` ``, `|`, `*`, `---`);
- *    - inside a code block, it may be the closing fence;
+ *    - inside a code block, it may be the closing fence (or, still blank, its indent);
  *    - it starts with `|` and may be a table's header (held with the rule line under it, until
  *      that line is complete: then it is a table, or two lines of text).
  * 2. An inline construct open where the text ends is drawn as if it closed there (`parseInline`'s
@@ -24,7 +24,8 @@ import { parseMarkdown, type Block } from './parse.ts'
  * takes the model to write it. A finished answer is parsed whole, without any of this.
  */
 
-const FENCE = /^ {0,3}(`{3,}|~{3,})/
+/** A fence at any indentation, as `parse.ts` reads it. */
+const FENCE = /^[ \t]*(`{3,}|~{3,})/
 /** A line of marker characters only: it can still become a heading, a list, a rule, a fence… */
 const MARKERS_ONLY = /^[\s#>*+\-_|`~=:\d.)]{0,16}$/
 /** What a table's rule line looks like, whole or in part. */
@@ -54,9 +55,10 @@ export const settled = (text: string): string => {
   const lastLine = lines[n - 1]
   const cut = (count: number) => lines.slice(0, n - count).join('\n') + (n > count ? '\n' : '')
   if (fence) {
-    // The closing fence, one character at a time, is not a line of code.
+    // The closing fence, one character at a time, is not a line of code - nor is its indent
+    // (a fence under a list item is written 8 spaces in), so a line of blanks waits too.
     const t = lastLine.trim()
-    return t && fence.startsWith(t) ? cut(1) : text
+    return !t || fence.startsWith(t) ? cut(1) : text
   }
   // A table's header, and the rule line being written under it.
   const inTable = (k: number) => pipes(lines[k]) && !blank(lines[k])
