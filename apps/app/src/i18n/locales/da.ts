@@ -188,7 +188,8 @@ const da: Catalog = {
   'voice.title': 'Stemme',
   'voice.lead': 'Tal i stedet for at skrive, og lyt til svarene.',
   'voice.stt': 'Tale til tekst',
-  'voice.sttNone': 'Ingen af dine udbydere laver tale om til tekst her (Google og OpenAI gør).',
+  'voice.sttNone':
+    'Ingen af dine udbydere laver tale om til tekst her (Google, OpenAI og OpenRouter gør).',
   'voice.sttModel': 'Tale-til-tekst-model',
   'voice.sttSends':
     'En optagelse sendes til {provider} med din nøgle, kun når du bruger mikrofonen. Den gemmes ikke på enheden, medmindre du sender den som en talebesked.',
@@ -196,6 +197,8 @@ const da: Catalog = {
     'OpenAI tager betaling pr. minut lyd: ca. $0.003 (gpt-4o-mini-transcribe) til $0.006 (gpt-4o-transcribe, whisper-1).',
   'voice.sttCostGoogle':
     'Google afregner lyden som input-tokens til modellen (ca. 25 i sekundet); en gratis nøgle har en daglig grænse.',
+  'voice.sttCostOpenrouter':
+    'På denne enhed bliver optagelsen lavet om til en WAV-fil; OpenRouter giver den videre til den valgte models egen udbyder, som bliver bedt om kun at skrive det ned, der blev sagt. Den afregnes som modellens lydinput, til de priser OpenRouter angiver for den.',
   'voice.dictation': 'Diktering: mikrofonen i beskedfeltet',
   'voice.engine': 'Genkendes af',
   'voice.engineProvider': '{provider}, med din nøgle',
@@ -226,6 +229,10 @@ const da: Catalog = {
   'voice.cannotRead': 'Browseren kan ikke læse op. Vælg en udbyders stemme eller en anden browser.',
   'voice.failed': 'Tale til tekst virkede ikke: {reason}',
   'voice.readFailed': 'Oplæsningen virkede ikke: {reason}',
+  'voice.notTranscript':
+    'Modellen svarede ikke med en udskrift af det, der blev sagt: vælg en anden tale-til-tekst-model under Indstillinger → Stemme.',
+  'voice.unreadable': 'Denne browser kunne ikke læse optagelsen.',
+  'voice.tooLong': 'Optagelsen er længere end 5 minutter.',
   'set.title': 'Indstillinger',
   'set.back': 'Tilbage til chatten',
   'set.closeConfirm': 'Luk uden at gemme? Det, du har skrevet i formularen, går tabt.',

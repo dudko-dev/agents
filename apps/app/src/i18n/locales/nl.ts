@@ -193,7 +193,8 @@ const nl: Catalog = {
   'voice.title': 'Spraak',
   'voice.lead': 'Spreek in plaats van te typen, en luister naar de antwoorden.',
   'voice.stt': 'Spraak naar tekst',
-  'voice.sttNone': 'Geen van uw aanbieders zet hier spraak om in tekst (Google en OpenAI wel).',
+  'voice.sttNone':
+    'Geen van uw aanbieders zet hier spraak om in tekst (Google, OpenAI en OpenRouter wel).',
   'voice.sttModel': 'Spraak-naar-tekstmodel',
   'voice.sttSends':
     'Een opname gaat met uw sleutel naar {provider}, alleen als u de microfoon gebruikt. Hij blijft niet op dit apparaat, tenzij u hem als spraakbericht verstuurt.',
@@ -201,6 +202,8 @@ const nl: Catalog = {
     'OpenAI rekent per minuut audio: ongeveer $0.003 (gpt-4o-mini-transcribe) tot $0.006 (gpt-4o-transcribe, whisper-1).',
   'voice.sttCostGoogle':
     'Google rekent de audio als invoertokens van het model (ongeveer 25 per seconde); een gratis sleutel heeft een daglimiet.',
+  'voice.sttCostOpenrouter':
+    'Op dit apparaat wordt de opname een WAV-bestand; OpenRouter geeft het door aan de aanbieder van het gekozen model, die wordt gevraagd alleen op te schrijven wat er werd gezegd. Het wordt gefactureerd als audio-invoer van dat model, tegen de prijzen die OpenRouter ervoor vermeldt.',
   'voice.dictation': 'Dicteren: de microfoon in het berichtvak',
   'voice.engine': 'Herkend door',
   'voice.engineProvider': '{provider}, met uw sleutel',
@@ -233,6 +236,10 @@ const nl: Catalog = {
     'Deze browser kan niet voorlezen. Kies de stem van een aanbieder of een andere browser.',
   'voice.failed': 'Spraak naar tekst werkte niet: {reason}',
   'voice.readFailed': 'Voorlezen werkte niet: {reason}',
+  'voice.notTranscript':
+    'Het model antwoordde niet met een transcriptie van wat er werd gezegd: kies een ander spraak-naar-tekstmodel bij Instellingen → Spraak.',
+  'voice.unreadable': 'Deze browser kon de opname niet lezen.',
+  'voice.tooLong': 'De opname duurt langer dan 5 minuten.',
   'set.title': 'Instellingen',
   'set.back': 'Terug naar de chat',
   'set.closeConfirm':

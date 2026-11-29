@@ -191,7 +191,7 @@ const fi: Catalog = {
   'voice.lead': 'Puhu kirjoittamisen sijaan ja kuuntele vastaukset.',
   'voice.stt': 'Puhe tekstiksi',
   'voice.sttNone':
-    'Mikään palveluntarjoajistasi ei muuta täällä puhetta tekstiksi (Google ja OpenAI muuttavat).',
+    'Mikään palveluntarjoajistasi ei muuta täällä puhetta tekstiksi (Google, OpenAI ja OpenRouter muuttavat).',
   'voice.sttModel': 'Puhe tekstiksi -malli',
   'voice.sttSends':
     'Äänitys menee palveluun {provider} avaimellasi vain, kun käytät mikrofonia. Sitä ei säilytetä laitteella, ellet lähetä sitä ääniviestinä.',
@@ -199,6 +199,8 @@ const fi: Catalog = {
     'OpenAI laskuttaa äänen minuuttien mukaan: noin $0.003 (gpt-4o-mini-transcribe) – $0.006 (gpt-4o-transcribe, whisper-1).',
   'voice.sttCostGoogle':
     'Google laskuttaa äänen mallin syötetokeneina (noin 25 sekunnissa); ilmaisella avaimella on päiväraja.',
+  'voice.sttCostOpenrouter':
+    'Tällä laitteella tallenne muunnetaan WAV-tiedostoksi; OpenRouter välittää sen valitun mallin omalle palveluntarjoajalle, jota pyydetään kirjoittamaan vain se, mitä sanottiin. Se laskutetaan mallin äänisyötteenä OpenRouterin sille ilmoittamin hinnoin.',
   'voice.dictation': 'Sanelu: mikrofoni viestikentässä',
   'voice.engine': 'Tunnistaja',
   'voice.engineProvider': '{provider}, omalla avaimellasi',
@@ -231,6 +233,10 @@ const fi: Catalog = {
     'Tämä selain ei osaa lukea ääneen. Valitse palveluntarjoajan ääni tai toinen selain.',
   'voice.failed': 'Puhe tekstiksi ei toiminut: {reason}',
   'voice.readFailed': 'Ääneen lukeminen ei toiminut: {reason}',
+  'voice.notTranscript':
+    'Malli ei vastannut litteroinnilla siitä, mitä sanottiin: valitse toinen puhe tekstiksi -malli kohdassa Asetukset → Ääni.',
+  'voice.unreadable': 'Tämä selain ei pystynyt lukemaan tallennetta.',
+  'voice.tooLong': 'Tallenne on yli 5 minuutin pituinen.',
   'set.title': 'Asetukset',
   'set.back': 'Takaisin keskusteluun',
   'set.closeConfirm': 'Suljetaanko tallentamatta? Lomakkeeseen kirjoittamasi häviää.',

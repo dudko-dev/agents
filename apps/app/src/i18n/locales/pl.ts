@@ -197,7 +197,8 @@ const pl: Catalog = {
   'voice.title': 'Głos',
   'voice.lead': 'Mów zamiast pisać i słuchaj odpowiedzi.',
   'voice.stt': 'Mowa na tekst',
-  'voice.sttNone': 'Żaden z Twoich dostawców nie zamienia tu mowy na tekst (Google i OpenAI tak).',
+  'voice.sttNone':
+    'Żaden z Twoich dostawców nie zamienia tu mowy na tekst (Google, OpenAI i OpenRouter tak).',
   'voice.sttModel': 'Model mowy na tekst',
   'voice.sttSends':
     'Nagranie trafia do {provider} z Twoim kluczem, tylko gdy używasz mikrofonu. Nie zostaje na tym urządzeniu, chyba że wyślesz je jako wiadomość głosową.',
@@ -205,6 +206,8 @@ const pl: Catalog = {
     'OpenAI pobiera opłatę za minutę dźwięku: ok. $0.003 (gpt-4o-mini-transcribe) do $0.006 (gpt-4o-transcribe, whisper-1).',
   'voice.sttCostGoogle':
     'Google rozlicza dźwięk jako tokeny wejściowe modelu (ok. 25 na sekundę); darmowy klucz ma dzienny limit.',
+  'voice.sttCostOpenrouter':
+    'Na tym urządzeniu nagranie zamienia się w plik WAV; OpenRouter przekazuje je dostawcy wybranego modelu, którego prosi się o zapisanie tylko tego, co zostało powiedziane. Rozliczane jest jako wejście audio tego modelu, po cenach, które OpenRouter dla niego podaje.',
   'voice.dictation': 'Dyktowanie: mikrofon w polu wiadomości',
   'voice.engine': 'Rozpoznaje',
   'voice.engineProvider': '{provider}, z Twoim kluczem',
@@ -237,6 +240,10 @@ const pl: Catalog = {
     'Ta przeglądarka nie umie czytać na głos. Wybierz głos dostawcy albo inną przeglądarkę.',
   'voice.failed': 'Zamiana mowy na tekst nie zadziałała: {reason}',
   'voice.readFailed': 'Czytanie na głos nie zadziałało: {reason}',
+  'voice.notTranscript':
+    'Model nie odpowiedział transkrypcją tego, co zostało powiedziane: wybierz inny model mowy na tekst w Ustawienia → Głos.',
+  'voice.unreadable': 'Ta przeglądarka nie mogła odczytać nagrania.',
+  'voice.tooLong': 'Nagranie jest dłuższe niż 5 minut.',
   'set.title': 'Ustawienia',
   'set.back': 'Wróć do czatu',
   'set.closeConfirm': 'Zamknąć bez zapisywania? To, co wpisano w formularzu, zostanie utracone.',

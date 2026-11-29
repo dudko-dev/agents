@@ -1,4 +1,3 @@
-import { LISTING_SCHEMA } from '../src/models/tiers.ts'
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
@@ -49,6 +48,7 @@ const otherTabs = await import('../src/state/other-tabs.ts')
 const records = await import('../src/mcp/records.ts')
 const modelsDb = await import('../src/state/models-db.ts')
 const { modelsStore } = await import('../src/models/store.ts')
+const { LISTING_SCHEMA } = await import('../src/models/tiers.ts')
 const { FactsStore } = await import('../src/memory/store.ts')
 
 /** The core's channel of a database (its naming: `@dudko.dev/agent-web/storage:<dbName>`). */

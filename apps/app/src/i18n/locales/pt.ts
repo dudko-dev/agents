@@ -198,7 +198,7 @@ const pt: Catalog = {
   'voice.lead': 'Fale em vez de escrever e ouça as respostas.',
   'voice.stt': 'Fala para texto',
   'voice.sttNone':
-    'Nenhum dos seus fornecedores transforma aqui a fala em texto (a Google e a OpenAI sim).',
+    'Nenhum dos seus fornecedores transforma aqui a fala em texto (a Google, a OpenAI e o OpenRouter sim).',
   'voice.sttModel': 'Modelo de fala para texto',
   'voice.sttSends':
     'Uma gravação vai para {provider} com a sua chave, só quando usa o microfone. Não fica neste dispositivo, a menos que a envie como mensagem de voz.',
@@ -206,6 +206,8 @@ const pt: Catalog = {
     'A OpenAI cobra ao minuto de áudio: cerca de $0.003 (gpt-4o-mini-transcribe) a $0.006 (gpt-4o-transcribe, whisper-1).',
   'voice.sttCostGoogle':
     'A Google cobra o áudio como tokens de entrada do modelo (cerca de 25 por segundo); uma chave gratuita tem um limite diário.',
+  'voice.sttCostOpenrouter':
+    'Neste dispositivo a gravação é convertida num ficheiro WAV; o OpenRouter passa-a ao fornecedor do modelo escolhido, a quem se pede que escreva apenas o que foi dito. É cobrada como entrada de áudio desse modelo, aos preços que o OpenRouter indica para ele.',
   'voice.dictation': 'Ditado: o microfone na caixa de mensagem',
   'voice.engine': 'Reconhecido por',
   'voice.engineProvider': '{provider}, com a sua chave',
@@ -238,6 +240,10 @@ const pt: Catalog = {
     'Este navegador não consegue ler em voz alta. Escolha a voz de um fornecedor ou outro navegador.',
   'voice.failed': 'A fala para texto não funcionou: {reason}',
   'voice.readFailed': 'A leitura em voz alta não funcionou: {reason}',
+  'voice.notTranscript':
+    'O modelo não respondeu com uma transcrição do que foi dito: escolha outro modelo de fala para texto em Definições → Voz.',
+  'voice.unreadable': 'Este navegador não conseguiu ler a gravação.',
+  'voice.tooLong': 'A gravação tem mais de 5 minutos.',
   'set.title': 'Definições',
   'set.back': 'Voltar à conversa',
   'set.closeConfirm': 'Fechar sem guardar? O que escreveu no formulário será perdido.',

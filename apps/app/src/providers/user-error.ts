@@ -3,6 +3,7 @@ import { PROVIDERS } from './registry.ts'
 import { ProviderError, errorMessageKey, errorOfStatus, type ProviderErrorCode } from './errors.ts'
 import { describeFailure, failedCallOf, failureWord } from './unavailable.ts'
 import { isProviderId, type ProviderId } from './types.ts'
+import { VoiceInputError } from './voice-error.ts'
 
 /**
  * What a failed provider call may leave in the app: `[provider <id> <status> <code word>]` or
@@ -11,6 +12,8 @@ import { isProviderId, type ProviderId } from './types.ts'
  * `models/watch.ts` puts it in place of every provider error a model call throws.
  */
 export const providerMarker = (provider: ProviderId, err: unknown): string => {
+  // The app's own refusal of a recording (`voice-error.ts`): its reason word, no provider text.
+  if (err instanceof VoiceInputError) return `[provider ${provider} voice ${err.reason}]`
   const call = failedCallOf(err)
   return call
     ? `[provider ${provider} ${describeFailure(err)}]`
@@ -30,7 +33,14 @@ export const noImageMarker = (provider: ProviderId, reason: string | undefined):
 const POLICY_REASON = /SAFETY|PROHIBITED|BLOCK|RECITATION|SPII|content.?filter|moderation/i
 
 const MARKER =
-  /\[provider ([a-z]+) (?:(\d{3})(?: ([\w.-]+))?|no-answer|(no-image)(?: ([\w.-]+))?)\]/
+  /\[provider ([a-z]+) (?:(\d{3})(?: ([\w.-]+))?|no-answer|(no-image)(?: ([\w.-]+))?|voice (no-transcript|unreadable|too-long))\]/
+
+/** A recording refused by the app's own speech-to-text step, in words (`voice-error.ts`). */
+const VOICE_KEYS = {
+  'no-transcript': 'voice.notTranscript',
+  unreadable: 'voice.unreadable',
+  'too-long': 'voice.tooLong',
+} as const satisfies Record<string, MessageKey>
 
 /**
  * What a provider's answer means, as a code: the provider's own reading of its status and code
@@ -86,6 +96,7 @@ export const toUserError = (err: unknown): UserError => {
       const code = codeOfAnswer(m[1], Number(m[2]), m[3])
       return { key: errorMessageKey(code), params: { status: Number(m[2]) } }
     }
+    if (m[6]) return { key: VOICE_KEYS[m[6] as keyof typeof VOICE_KEYS] }
     // No picture in the answer: the provider's policy refused it, or the model made none.
     if (m[4]) {
       return m[5] && POLICY_REASON.test(m[5])

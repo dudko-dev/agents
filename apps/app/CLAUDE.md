@@ -102,7 +102,8 @@ its own.
   its own, always shown): dictation (the composer's mic), voice messages and read aloud, each on
   by default and each a switch. Speech to text goes to ONE connected provider that has it
   (`ProviderDef.transcription`: Google's `gemini-3.5-transcribe`, OpenAI's `*-transcribe` /
-  `whisper-1`; the person's choice, else the chat's provider, else the first that can - never
+  `whisper-1`, OpenRouter's chat models that take audio - `providers/openrouter-voice.ts`; the
+  person's choice, else the chat's provider, else the first that can - never
   one not connected), with THAT provider's key decrypted at the call (`agent/voice.ts`:
   `transcribeWith` - the React package's `createRecordingRecognizer` records, the AI SDK's
   `transcribe` makes one request through `providerFetch`, no retry). A voice message is an audio
@@ -874,14 +875,42 @@ pnpm nx typecheck app && pnpm nx format:check app
     `tts-1-hd` (`POST /v1/audio/speech`, MP3; 9 voices, `alloy` by default). Both preflights 200,
     the origin, `authorization` (+ `content-type`). No key here: the shapes are the docs'
     (`tests/fixtures/voice/openai-transcription.json`).
+  - OpenRouter, speech to text only (2026-11-29, from `@openrouter/ai-sdk-provider` 3.1.0's source:
+    no `transcription` / `speech` model; its chat model sends an audio file part as `input_audio`,
+    formats `wav mp3 aiff aac ogg flac m4a pcm16 pcm24` - NOT WebM, which Chrome records). So
+    `providers/openrouter-voice.ts` wraps ONE chat completion (the chat model's own `doGenerate`,
+    spec v4 - NOT `generateText`: a run-time `ai` import there moved the package into a chunk the
+    page's entry loads eagerly, its zod schemas built before `zod-config.ts`, a CSP violation under
+    the site's headers; a test pins it) as an AI SDK transcription model (`chatTranscriptionModel`:
+    dictation's `transcribe` and the core's `media.transcriptionModel` take it unchanged): the recording decoded on the device (`OfflineAudioContext`) and sent as 16 kHz
+    mono 16-bit WAV; bounds before anything goes - 20 MB read, 5 minutes (`too-long`), undecodable
+    (`unreadable`), an abort after decoding sends nothing; a fixed instruction, temperature 0, no
+    tools, `maxOutputTokens` by the length, no retry; the answer kept to the text between
+    `<transcript>` tags (`transcriptOf`) - no tags, cut off (`length`), or longer than 40 characters a
+    second + 200 is `no-transcript`, never pasted or handed to the agent. The refusals are
+    `VoiceInputError` (`providers/voice-error.ts`), marked `[provider <id> voice <reason>]` and said
+    as `voice.notTranscript` / `voice.unreadable` / `voice.tooLong`. Which models: the listing's
+    `architecture.input_modalities` has `audio` and the output has text (`ModelInfo.audio`, kept
+    with or without tools - never a tier: `isChat` is `tools`; `LISTING_SCHEMA` 3; never a router -
+    no fixed price, the listing's `-1`). The default: a model whose listing BILLS audio
+    (`pricing.audio` → `ModelInfo.audioPrice`) first - it hears it -, then priced before free, the
+    cheapest AUDIO (not the text price), the newest. Checked live 2026-11-29 (one call each, through
+    the environment's OpenRouter key; the PR's own `chatTranscriptionModel`, a 5 s Russian clip):
+    `google/gemini-3.5-flash-lite` (the default by that rule) and `gemini-2.5-flash-lite` wrote it
+    word for word ($0.0001 / $0.00007); `meta/muse-ember` - the cheapest by its TEXT price, no audio
+    price listed, the default before this rule - heard nothing (0 audio tokens, an empty answer
+    after 1,128 reasoning tokens: `no-transcript`). OpenRouter's `:batch` variants answer 404 on
+    `chat/completions` and are not kept at all (the listing had 65, 63 with `tools`); a router
+    (`openrouter/auto`) is never the image model either. Cost: that model's audio input at
+    OpenRouter's listed prices (`voice.sttCostOpenrouter`). No read aloud: no speech model and no
+    audio output in the package - Listen stays on the device's voices. The fixture
+    (`voice/openrouter-models-audio.json`) carries the live listing's audio prices of that day. Guards: `tests/openrouter-voice.test.ts`, the OpenRouter block of `e2e/voice.spec.ts`
+    (+ mutation checks).
   Not offered: Anthropic, DeepSeek - no speech API; Kimi - its API has no ASR or TTS (its help
   page says so); Qwen - its ASR models (`qwen3-asr-flash`, compatible-mode chat completions) are
   not in `/compatible-mode/v1/models` (the recorded listing has none; the app offers listed models
   only) and its TTS answers with a URL on Alibaba's OSS that the page would have to load (another
-  host for `media-src`); OpenRouter - `/api/v1/audio/transcriptions` and `/audio/speech` exist
-  and their preflight answers (204, `*`), but its AI SDK package has no transcription or speech
-  model, its listing keeps neither kind (they need `output_modalities`), and nothing could be
-  recorded from here - a follow-up with a recorded listing and answers. A provider that refuses a
+  host for `media-src`). A provider that refuses a
   browser is not offered, never routed around. A new one: `ProviderDef.transcription` / `.speech`
   (`is`, `rank`, `build` with `providerFetch`, `cost`; `voices` / `defaultVoice` / `format`),
   `withVoice(...)`, its cost sentence (`voice.sttCost<Id>` / `voice.ttsCost<Id>`) in every catalog,

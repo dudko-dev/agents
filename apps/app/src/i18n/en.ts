@@ -211,7 +211,8 @@ export const en = {
   'voice.title': 'Voice',
   'voice.lead': 'Speak instead of typing, and listen to the answers.',
   'voice.stt': 'Speech to text',
-  'voice.sttNone': 'None of your providers turns speech into text here (Google and OpenAI do).',
+  'voice.sttNone':
+    'None of your providers turns speech into text here (Google, OpenAI and OpenRouter do).',
   'voice.sttModel': 'Speech-to-text model',
   'voice.sttSends':
     'A recording goes to {provider} with your key, only when you use the microphone. It is not kept on this device unless you send it as a voice message.',
@@ -219,6 +220,8 @@ export const en = {
     'OpenAI bills by the minute of audio: about $0.003 (gpt-4o-mini-transcribe) to $0.006 (gpt-4o-transcribe, whisper-1).',
   'voice.sttCostGoogle':
     'Google bills the audio as input tokens of the model (about 25 a second); a free-tier key has a daily limit.',
+  'voice.sttCostOpenrouter':
+    "On this device the recording is turned into a WAV file; OpenRouter passes it to the chosen model's own provider, which is asked to write down only what was said. It is billed as that model's audio input, at the prices OpenRouter lists for it.",
   'voice.dictation': 'Dictation: the microphone in the message box',
   'voice.engine': 'Recognised by',
   'voice.engineProvider': '{provider}, with your key',
@@ -251,6 +254,10 @@ export const en = {
     "This browser cannot read aloud. Choose a provider's voice, or another browser.",
   'voice.failed': 'Speech to text did not work: {reason}',
   'voice.readFailed': 'Reading aloud did not work: {reason}',
+  'voice.notTranscript':
+    'The model did not answer with a transcript of what was said: choose another speech-to-text model in Settings → Voice.',
+  'voice.unreadable': 'This browser could not read the recording.',
+  'voice.tooLong': 'The recording is longer than 5 minutes.',
 
   // ── settings ──
   'set.title': 'Settings',

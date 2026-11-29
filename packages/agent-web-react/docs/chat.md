@@ -404,6 +404,12 @@ needs the `@dudko.dev/agent-web` release after 0.0.43 - on an older core these p
   ones. A turn this tab only followed from the other tab is never saved from here (it is marked
   `remote: true` on its `ChatMessage`s and that tab saves its own, unclipped); a turn of this tab's
   own is saved even when such a run reached this tab before its save began (a frozen tab, waking).
+  Reading the chat again never replaces this tab's own unsaved messages: when the other tab's save
+  notice arrives, or a run this tab followed ends, while a turn of this tab's is in no saved record
+  yet - even in the frame between its run's end and its save - that turn is saved first, merged
+  onto the other tab's record, and the merged record is shown. The hook's reads and saves of the
+  open chat go one at a time, each looking at the view as it is when its turn comes; nothing is
+  saved while a run goes on here, nor while a record it read is still on its way to the screen.
 - **What another tab changed appears without a reload:** a key stored or removed
   (`useCredentials().version` changes - re-query `hasKey`), a file written or deleted
   (`useVirtualFiles` re-reads its listing), a chat saved, deleted or cleared (`useChatHistory`
@@ -1288,7 +1294,8 @@ chats.remove(id)
 Chats are saved when a run settles, not on every streamed token - and not again when a chat is
 just opened. The store tells the site's other tabs which chat changed once the write has committed
 (a `chats` notice: the id, never a message; `store.dbName` is where): their lists follow, and an open
-chat another tab saved is read again. Another tab deleting the database is never held up by this
+chat another tab saved is read again - after this tab's own unsaved turn, if it has one, is saved
+(merged). Another tab deleting the database is never held up by this
 one: the store closes its connection on `versionchange` and opens a new, empty database on its next
 use. See [Several tabs](#several-tabs).
 

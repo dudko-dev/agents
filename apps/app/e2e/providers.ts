@@ -702,3 +702,88 @@ export const QWEN_API = {
   cn: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
 }
 export const KIMI_API = { intl: 'https://api.moonshot.ai/v1', cn: 'https://api.moonshot.cn/v1' }
+
+// ── OpenRouter ───────────────────────────────────────────────────────────────
+
+export const OPENROUTER_API = 'https://openrouter.ai/api/v1'
+
+/** A speech-to-text call through OpenRouter: a chat completion that carries `input_audio`. */
+export interface OpenRouterAudioCall {
+  model: string
+  /** `input_audio.format` - `wav`, as the app sends every recording. */
+  format: string
+  /** The decoded audio's size, and whether it is a RIFF / WAVE file. */
+  bytes: number
+  wav: boolean
+  system: string
+  temperature: unknown
+  tools: unknown
+  /** The key the call carried (Authorization). */
+  key: string
+  raw: string
+}
+
+/**
+ * OpenRouter, scripted (never the real one): `GET /api/v1/key` (the key check), the listing, the
+ * chat completions of the agent (`mockChatApi`, routed by stage), and the speech-to-text calls -
+ * a chat completion with an audio part - answered by `transcribe` (the model's whole answer).
+ */
+export const mockOpenRouter = async (
+  page: Page,
+  listing: unknown,
+  script: (call: ChatCall) => ChatReply = () => ({ text: 'Hello.' }),
+  transcribe: (call: OpenRouterAudioCall) => string = () => '<transcript>(heard)</transcript>',
+) => {
+  const chat = await mockChatApi(page, OPENROUTER_API, listing, script)
+  const audio: OpenRouterAudioCall[] = []
+  await page.route(`${OPENROUTER_API}/key`, (route) =>
+    route.request().method() === 'OPTIONS'
+      ? route.fulfill({ status: 204, headers: { ...CORS, 'access-control-allow-headers': '*' } })
+      : route.fulfill(json({ data: { label: 'test', usage: 0, limit: null } })),
+  )
+  // Registered after `mockChatApi`: tried first; anything without audio goes on to it.
+  await page.route(`${OPENROUTER_API}/chat/completions`, async (route) => {
+    const req = route.request()
+    if (req.method() !== 'POST') return route.fallback()
+    const body = (req.postDataJSON() ?? {}) as ChatBody & { temperature?: unknown }
+    const parts = (body.messages ?? []).flatMap((m) => (Array.isArray(m.content) ? m.content : []))
+    const part = parts.find((p) => (p as { type?: string }).type === 'input_audio') as
+      { input_audio?: { data?: string; format?: string } } | undefined
+    if (!part) return route.fallback()
+    const data = Buffer.from(part.input_audio?.data ?? '', 'base64')
+    const call: OpenRouterAudioCall = {
+      model: body.model ?? '',
+      format: part.input_audio?.format ?? '',
+      bytes: data.length,
+      wav:
+        data.subarray(0, 4).toString('latin1') === 'RIFF' &&
+        data.subarray(8, 12).toString('latin1') === 'WAVE',
+      system: (body.messages ?? [])
+        .filter((m) => m.role === 'system')
+        .map((m) => textOf(m.content))
+        .join('\n'),
+      temperature: body.temperature,
+      tools: body.tools,
+      key: (req.headers().authorization ?? '').replace(/^Bearer /, ''),
+      raw: rawOf(req),
+    }
+    audio.push(call)
+    return route.fulfill(
+      json({
+        id: 'gen-test',
+        model: call.model,
+        object: 'chat.completion',
+        created: 1,
+        choices: [
+          {
+            index: 0,
+            finish_reason: 'stop',
+            message: { role: 'assistant', content: transcribe(call) },
+          },
+        ],
+        usage: { prompt_tokens: 50, completion_tokens: 12, total_tokens: 62 },
+      }),
+    )
+  })
+  return { ...chat, audio }
+}

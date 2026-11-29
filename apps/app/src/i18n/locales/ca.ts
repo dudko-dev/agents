@@ -199,7 +199,7 @@ const ca: Catalog = {
   'voice.lead': 'Parleu en lloc d’escriure i escolteu les respostes.',
   'voice.stt': 'De veu a text',
   'voice.sttNone':
-    'Cap dels vostres proveïdors no converteix aquí la veu en text (Google i OpenAI sí).',
+    'Cap dels vostres proveïdors no converteix aquí la veu en text (Google, OpenAI i OpenRouter sí).',
   'voice.sttModel': 'Model de veu a text',
   'voice.sttSends':
     'Una gravació va a {provider} amb la vostra clau, només quan feu servir el micròfon. No es desa en aquest dispositiu tret que l’envieu com a missatge de veu.',
@@ -207,6 +207,8 @@ const ca: Catalog = {
     'OpenAI cobra per minut d’àudio: uns $0.003 (gpt-4o-mini-transcribe) a $0.006 (gpt-4o-transcribe, whisper-1).',
   'voice.sttCostGoogle':
     'Google factura l’àudio com a tokens d’entrada del model (uns 25 per segon); una clau gratuïta té un límit diari.',
+  'voice.sttCostOpenrouter':
+    'En aquest dispositiu la gravació es converteix en un fitxer WAV; OpenRouter el passa al proveïdor del model triat, a qui es demana que escrigui només el que s’ha dit. Es factura com a entrada d’àudio d’aquest model, als preus que OpenRouter hi indica.',
   'voice.dictation': 'Dictat: el micròfon del quadre de missatge',
   'voice.engine': 'Ho reconeix',
   'voice.engineProvider': '{provider}, amb la vostra clau',
@@ -239,6 +241,10 @@ const ca: Catalog = {
     'Aquest navegador no pot llegir en veu alta. Trieu la veu d’un proveïdor o un altre navegador.',
   'voice.failed': 'La veu a text no ha funcionat: {reason}',
   'voice.readFailed': 'La lectura en veu alta no ha funcionat: {reason}',
+  'voice.notTranscript':
+    'El model no ha respost amb una transcripció del que s’ha dit: trieu un altre model de veu a text a Configuració → Veu.',
+  'voice.unreadable': 'Aquest navegador no ha pogut llegir la gravació.',
+  'voice.tooLong': 'La gravació dura més de 5 minuts.',
   'set.title': 'Configuració',
   'set.back': 'Torna al xat',
   'set.closeConfirm': 'Vols tancar sense desar? El que has escrit al formulari es perdrà.',

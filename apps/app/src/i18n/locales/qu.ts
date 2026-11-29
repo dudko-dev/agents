@@ -200,7 +200,7 @@ const qu: Catalog = {
   'voice.lead': 'Qillqanaykipa rantinpi rimay, kutichiykunatataq uyariy.',
   'voice.stt': 'Rimaymanta qillqaman',
   'voice.sttNone':
-    'Mana mayqin proveedorniykipas kaypi rimayta qillqaman tikranchu (Google, OpenAI ima tikran).',
+    'Mana mayqin proveedorniykipas kaypi rimayta qillqaman tikranchu (Google, OpenAI, OpenRouter ima tikran).',
   'voice.sttModel': 'Rimay qillqaman modelo',
   'voice.sttSends':
     'Huñusqa rimayqa {provider}-man llavekiwan rin, micrófonota llamk’achiptiyki chayllam. Kay dispositivopi mana waqaychakunchu, kunka willakuy hina mana kachaptiykiqa.',
@@ -208,6 +208,8 @@ const qu: Catalog = {
     'OpenAI sapa minuto audiomanta cobran: yaqa $0.003 (gpt-4o-mini-transcribe) $0.006 kama (gpt-4o-transcribe, whisper-1).',
   'voice.sttCostGoogle':
     'Google audiota modelopa yaykuq tokenninkunahina cobran (yaqa 25 sapa segundo); mana qullqiyuq llaveqa sapa p’unchaw limiteyuq.',
+  'voice.sttCostOpenrouter':
+    'Kay dispositivopi grabacionqa WAV archivoman tikrakun; OpenRouterqa akllasqayki modelopa proveedorninman apachin, paymanmi mañakun rimasqallata qillqanampaq. Chay modelopa audio yaykuyninhina cobrakun, OpenRouter paypaq nisqan chaninkunawan.',
   'voice.dictation': 'Rimaspa qillqay: willakuy ukupi micrófono',
   'voice.engine': 'Pi riqsin',
   'voice.engineProvider': '{provider}, llavekiwan',
@@ -240,6 +242,10 @@ const qu: Catalog = {
     'Kay navegadorqa mana kunkawan ñawinchayta atinchu. Huk proveedorpa kunkanta akllay, utaq huk navegadorta.',
   'voice.failed': 'Rimay qillqaman mana llamk’anchu: {reason}',
   'voice.readFailed': 'Kunkawan ñawinchay mana llamk’anchu: {reason}',
+  'voice.notTranscript':
+    'Modeloqa manam rimasqapa qillqasqanwan kutichirqanchu: Kamachinakuna → Kunka nisqapi huk rimaymanta qillqaman modelota akllay.',
+  'voice.unreadable': 'Kay navegadorqa manam grabacionta ñawinchayta atirqanchu.',
+  'voice.tooLong': 'Grabacionqa 5 minutomanta aswan unaymi.',
   'set.title': 'Kamachinakuna',
   'set.back': 'Chatman kutiy',
   'set.closeConfirm': '¿Mana waqaychaspa wichqankichu? Formulariopi qillqasqayki chinkanqa.',

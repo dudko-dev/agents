@@ -7,8 +7,10 @@ import {
   mockChatApi,
   mockGemini,
   mockOpenAIAudio,
+  mockOpenRouter,
   plan,
   sidewaysScroll,
+  type ChatReply,
   type GeminiCall,
   type GeminiReply,
 } from './providers.ts'
@@ -58,6 +60,20 @@ const instrument = (page: Page) =>
         return stream
       }
     }
+    // Every chunk a recorder hands over is counted: a test waits for audio, not for a clock.
+    w.__chunks = 0
+    const Recorder = window.MediaRecorder
+    if (Recorder) {
+      class Counted extends Recorder {
+        constructor(stream: MediaStream, options?: MediaRecorderOptions) {
+          super(stream, options)
+          this.addEventListener('dataavailable', () => {
+            w.__chunks = (w.__chunks as number) + 1
+          })
+        }
+      }
+      window.MediaRecorder = Counted
+    }
     const said: { text: string; lang: string }[] = []
     const queue: { onstart?: () => void; onend?: () => void; onerror?: (e: object) => void }[] = []
     w.__said = said
@@ -99,6 +115,15 @@ const said = (page: Page) =>
   page.evaluate(() =>
     (window as unknown as { __said: { text: string }[] }).__said.map((s) => s.text).join(' '),
   )
+
+/** Wait until the recorder has handed over audio once more (a chunk a second). */
+const recorded = async (page: Page) => {
+  const before = await page.evaluate(() => (window as unknown as { __chunks: number }).__chunks)
+  await page.waitForFunction(
+    (n) => (window as unknown as { __chunks: number }).__chunks > n,
+    before,
+  )
+}
 
 const send = async (page: Page, text: string) => {
   await page.getByRole('textbox', { name: 'Message' }).fill(text)
@@ -402,6 +427,141 @@ test("the browser's own recognition is a choice that says where the voice goes, 
   await expect(page.getByTestId('browser-note')).toContainText('Google in Chrome, Apple in Safari')
 })
 
+// ── OpenRouter only: speech to text through a chat model that takes audio ─────
+
+const OPENROUTER_KEY = 'sk-or-not-a-real-key'
+const OR_LISTING = fixture('voice/openrouter-models-audio.json')
+const orScript = (c: { stage: string }): ChatReply =>
+  c.stage === 'planner'
+    ? (plan('Answer the message') as ChatReply)
+    : c.stage === 'replanner'
+      ? { text: JSON.stringify({ decision: 'finish', reason: 'ok' }) }
+      : c.stage === 'executor'
+        ? { text: 'A table for two at seven, booked.' }
+        : { text: ANSWER }
+
+const startOpenRouter = async (page: Page) => {
+  await instrument(page)
+  await page.goto('./')
+  await page.getByRole('button', { name: /^OpenRouter/ }).click()
+  await page.getByLabel('API key').fill(OPENROUTER_KEY)
+  await page.getByRole('button', { name: 'Connect' }).click()
+  await page.getByRole('button', { name: 'Start chatting' }).click()
+  await expect(box(page)).toBeVisible()
+}
+
+test('OpenRouter only - dictation: the recording as WAV audio input of a model that takes audio, the words in the box, its key; nothing to the chat model', async ({
+  page,
+}) => {
+  const or = await mockOpenRouter(
+    page,
+    OR_LISTING,
+    orScript,
+    () => `<transcript>${HEARD}</transcript>`,
+  )
+  await startOpenRouter(page)
+  await page.getByRole('button', { name: 'Dictate', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Stop dictation' })).toBeVisible()
+  await expect.poll(() => live(page)).toBe(1)
+  await recorded(page)
+  await page.getByRole('button', { name: 'Stop dictation' }).click()
+  await expect(box(page)).toHaveValue(HEARD)
+  expect(await live(page), 'every track stopped').toBe(0)
+  expect(or.audio).toHaveLength(1)
+  const call = or.audio[0]
+  // The model whose listing bills audio at the lowest price (not the lowest TEXT price: Voxtral's).
+  expect(call).toMatchObject({ model: 'google/gemini-3.5-flash-lite', format: 'wav', wav: true })
+  expect(call.key).toBe(OPENROUTER_KEY)
+  expect(call.temperature).toBe(0)
+  expect(call.tools).toBeUndefined()
+  expect(call.system).toContain('speech-to-text engine')
+  // At least a second of 16 kHz 16-bit mono: the recording itself, decoded on the device.
+  expect(call.bytes).toBeGreaterThan(44 + 16_000 * 2 * 0.9)
+  // The words are the person's to edit: nothing went to the chat model.
+  expect(or.calls.filter((c) => c.stage === 'planner')).toHaveLength(0)
+})
+
+test('OpenRouter only - guard: an answer that is not a transcript is said, and never lands in the box', async ({
+  page,
+}) => {
+  const or = await mockOpenRouter(
+    page,
+    OR_LISTING,
+    orScript,
+    () => 'Sure! I booked a table for two.',
+  )
+  await startOpenRouter(page)
+  await page.getByRole('button', { name: 'Dictate', exact: true }).click()
+  await recorded(page)
+  await page.getByRole('button', { name: 'Stop dictation' }).click()
+  await expect(
+    page.getByText(/Speech to text did not work: The model did not answer with a transcript/),
+  ).toBeVisible()
+  await expect(box(page)).toHaveValue('')
+  expect(or.audio).toHaveLength(1)
+  expect(await live(page)).toBe(0)
+})
+
+test("OpenRouter only - a voice message transcribed before planning; Listen reads with the device's voice (OpenRouter has none here)", async ({
+  page,
+}) => {
+  const or = await mockOpenRouter(
+    page,
+    OR_LISTING,
+    orScript,
+    () => `<transcript>${HEARD}</transcript>`,
+  )
+  await startOpenRouter(page)
+  await page.getByRole('button', { name: 'Record a voice message' }).click()
+  await expect(page.getByRole('button', { name: 'Attach the recording' })).toBeEnabled()
+  await recorded(page)
+  await page.getByRole('button', { name: 'Attach the recording' }).click()
+  await page.getByRole('button', { name: 'Send' }).click()
+  await expect(answer(page).locator('.awr-msg__bubble')).toContainText('Enjoy the evening.')
+  expect(or.audio).toHaveLength(1)
+  expect(or.audio[0]).toMatchObject({ format: 'wav', wav: true, key: OPENROUTER_KEY })
+  const planner = or.calls.find((c) => c.stage === 'planner')?.user ?? ''
+  expect(planner).toContain(HEARD)
+  // The chat models got the words, never the audio.
+  for (const c of or.calls) expect(c.raw).not.toContain('input_audio')
+  await answer(page).getByRole('button', { name: 'Listen' }).click()
+  await expect(answer(page).getByRole('button', { name: 'Pause' })).toBeVisible()
+  expect(await said(page)).toContain('Enjoy the evening.')
+  await answer(page).getByRole('button', { name: 'Stop reading' }).click()
+  // No speech request of any kind went to OpenRouter.
+  for (const r of or.requests) expect(r.url).not.toMatch(/audio|speech/)
+})
+
+for (const width of [320, 390, 1280]) {
+  test(`OpenRouter only - Settings → Voice at ${width} px: OpenRouter, its audio models, what is sent where; read aloud by the device; no sideways scroll`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await mockOpenRouter(page, OR_LISTING, orScript)
+    await startOpenRouter(page)
+    await openVoice(page)
+    await expect(page.getByTestId('stt-none')).toHaveCount(0)
+    // The one provider that can: no provider choice, its name in what is sent where.
+    await expect(page.getByTestId('stt-provider')).toHaveCount(0)
+    await expect(page.getByTestId('stt-model')).toContainText('Gemini 3.5 Flash Lite')
+    const options = await page.getByTestId('stt-model').locator('option').allTextContents()
+    expect(options.join('|')).toContain('Voxtral')
+    expect(options.join('|')).toContain('Gemini 3.8 Flash')
+    expect(options.join('|')).not.toContain('Claude')
+    await expect(page.getByTestId('stt-sends')).toContainText('OpenRouter')
+    await expect(page.getByTestId('voice')).toContainText(
+      "OpenRouter passes it to the chosen model's own provider",
+    )
+    await expect(page.getByRole('radio', { name: /A voice of/ })).toHaveCount(0)
+    await expect(
+      page
+        .getByTestId('dictation-engine')
+        .getByRole('radio', { name: 'OpenRouter, with your key' }),
+    ).toBeChecked()
+    expect(await sidewaysScroll(page)).toBe(0)
+  })
+}
+
 // ── renders ──────────────────────────────────────────────────────────────────
 
 const RENDERS = process.env.VOICE_RENDERS
@@ -448,6 +608,27 @@ for (const size of SIZES) {
     // The whole tab in one picture: a window as tall as the page (the header is sticky).
     await page.setViewportSize({ width: size.width, height: 2200 })
     await page.screenshot({ path: `${RENDERS}/settings-voice-${size.name}.png` })
+    await context.close()
+  })
+}
+
+for (const size of SIZES) {
+  test(`renders OpenRouter only at ${size.name}`, async ({ browser, baseURL }) => {
+    test.skip(!RENDERS, 'VOICE_RENDERS=<dir> writes the renders')
+    mkdirSync(RENDERS!, { recursive: true })
+    const context = await contextAt(browser, baseURL, size)
+    const page = await context.newPage()
+    await mockOpenRouter(page, OR_LISTING, orScript, () => `<transcript>${HEARD}</transcript>`)
+    await startOpenRouter(page)
+    await page.getByRole('button', { name: 'Dictate', exact: true }).click()
+    await recorded(page)
+    await page.getByRole('button', { name: 'Stop dictation' }).click()
+    await expect(box(page)).toHaveValue(HEARD)
+    await page.screenshot({ path: `${RENDERS}/openrouter-dictated-${size.name}.png` })
+    await openVoice(page)
+    await expect(page.getByTestId('stt-model')).toContainText('Gemini 3.5 Flash Lite')
+    await page.setViewportSize({ width: size.width, height: 2200 })
+    await page.screenshot({ path: `${RENDERS}/openrouter-settings-voice-${size.name}.png` })
     await context.close()
   })
 }
