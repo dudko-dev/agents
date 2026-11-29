@@ -81,7 +81,9 @@ export interface Skipped {
  * The files of the workspace the index keeps: text by extension (pictures, audio, PDFs and other
  * binaries are not - a PDF's text is its converted `.md`), up to `maxFileBytes`. A long PDF's
  * beginning (`report.excerpt.md`, the message's attachment) is left out when its whole text
- * (`report.md`) is there beside it: the same words twice.
+ * (`report.md`) is there beside it: the same words twice. A scanned PDF has no text to keep: the
+ * note its message carried (`scan.scan.md`, which pages went as pictures) is left out beside the
+ * PDF (`scan.pdf`) - it is the app's words about the file, not the file's.
  */
 export const fileCandidates = (
   files: readonly FileInfo[],
@@ -94,6 +96,7 @@ export const fileCandidates = (
     if (!format) continue
     if (/\.excerpt\.md$/i.test(f.path) && paths.has(f.path.replace(/\.excerpt\.md$/i, '.md')))
       continue
+    if (/\.scan\.md$/i.test(f.path) && paths.has(f.path.replace(/\.scan\.md$/i, '.pdf'))) continue
     if (f.size > KNOWLEDGE_LIMITS.maxFileBytes) {
       tooLarge++
       continue

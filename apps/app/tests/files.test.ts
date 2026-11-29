@@ -25,6 +25,7 @@ import { toUserError } from '../src/providers/user-error.ts'
 import { convertPdfBytes } from '../src/tools/docs/pdf.convert.ts'
 import type { PdfRequest, PdfResult } from '../src/tools/docs/protocol.ts'
 import { inlineWorker, makePdf } from './helpers/files.ts'
+import { scanWorkerOnNode } from './helpers/scan.ts'
 
 const t = createTranslator('en', en, en)
 
@@ -140,6 +141,9 @@ describe('the workspace', () => {
 
 describe('attaching a file the model does not get as it is', () => {
   const pdfWorker = inlineWorker<PdfRequest, PdfResult>(convertPdfBytes)
+  // The scan worker's own work on Node (a stand-in encoder); a model that reads pictures.
+  const scanWorker = scanWorkerOnNode()
+  const readsImages = () => true
   const file = (bytes: Uint8Array, name: string, type: string) =>
     new File([bytes as BlobPart], name, { type })
 
@@ -150,7 +154,12 @@ describe('attaching a file the model does not get as it is', () => {
     const files = new Workspace(workspace)
     const held = new HeldAttachments()
     const stop = keepSentAttachments(files, held)
-    return { files, held, stop, convert: createAttachConverter({ held, pdfWorker, t }) }
+    return {
+      files,
+      held,
+      stop,
+      convert: createAttachConverter({ held, pdfWorker, scanWorker, readsImages, t }),
+    }
   }
   const paths = async (files: Workspace) => (await files.list()).map((f) => f.path)
   const quarterly = () =>
@@ -226,11 +235,11 @@ describe('attaching a file the model does not get as it is', () => {
     const whole = await files.read('/attachments/book.md')
     assert.ok(whole && whole.content.length > FILE_LIMITS.maxInlineChars)
   })
-  test('a scanned PDF (no text layer) is said in words, and nothing is attached or held', async () => {
+  test('a PDF with no text and no picture on any page is said in words, and nothing is attached or held', async () => {
     const { held, convert } = setup()
     await assert.rejects(convert(file(makePdf([[]]), 'scan.pdf', 'application/pdf')), (err) => {
       assert.ok(err instanceof AttachError)
-      assert.equal(err.message, en['pdf.scanned'])
+      assert.equal(err.message, en['pdf.scanUnreadable'])
       return true
     })
     assert.equal(held.size, 0)
@@ -244,6 +253,8 @@ describe('attaching a file the model does not get as it is', () => {
     const broken = createAttachConverter({
       held,
       t,
+      scanWorker,
+      readsImages,
       pdfWorker: inlineWorker<PdfRequest, PdfResult>(() => Promise.reject(new Error('wasm'))),
     })
     await assert.rejects(broken(file(makePdf([['x']]), 'a.pdf', 'application/pdf')), {
@@ -296,7 +307,14 @@ describe('attaching a file the model does not get as it is', () => {
       keepSentAttachments(files, held)
       const failures: WriteFailure[] = []
       files.onWriteFailure((f) => failures.push(f))
-      const convert = createAttachConverter({ held, pdfWorker, t, keepUpTo })
+      const convert = createAttachConverter({
+        held,
+        pdfWorker,
+        scanWorker,
+        readsImages,
+        t,
+        keepUpTo,
+      })
       await send(files, await convert(file(pdf, 'a.pdf', 'application/pdf')))
       assert.deepEqual(
         await paths(files),
@@ -328,7 +346,13 @@ describe('attaching a file the model does not get as it is', () => {
     assert.equal(texts.size, 2)
   })
   test('an image or another file the chat model cannot read: said in words (the composer asks only then)', async () => {
-    const convert = createAttachConverter({ held: new HeldAttachments(), pdfWorker, t })
+    const convert = createAttachConverter({
+      held: new HeldAttachments(),
+      pdfWorker,
+      scanWorker,
+      readsImages,
+      t,
+    })
     await assert.rejects(convert(file(new Uint8Array([1]), 'a.png', 'image/png')), {
       message: en['att.noImages'],
     })

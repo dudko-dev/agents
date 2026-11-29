@@ -124,8 +124,14 @@ const fi: Catalog = {
   'files.zipTooLarge':
     'Tiedostot ovat yhteensä yli {mb} Mt: se on liikaa yhdelle arkistolle tässä selaimessa. Lataa ne yksi kerrallaan.',
   'files.zipFailed': 'Arkistoa ei voitu luoda.',
-  'pdf.scanned':
-    'Tämä PDF on skannaus: siinä on sivujen kuvia ilman tekstiä, joten luettavaa ei ole. Tekstintunnistusta ei ole täällä käytettävissä.',
+  'pdf.scanSeen': 'Skannaus · sivuja, jotka avustaja näkee: {shown}/{total}',
+  'pdf.scanNoImages': 'Skannaus · tämä keskustelumalli ei lue kuvia, joten avustaja ei näe sitä',
+  'pdf.mixedSeen': 'Skannatut sivut, jotka avustaja näkee kuvina: {shown}/{pages}',
+  'pdf.mixedNoImages': 'Skannatut sivut, joita tämä keskustelumalli ei voi lukea: {pages}',
+  'pdf.scanReading': 'Luetaan skannausta {name}: sivu {page}/{total}',
+  'pdf.scanStop': 'Pysäytä',
+  'pdf.scanUnreadable': 'Tämä PDF on skannaus, eikä yhtäkään sen sivua voitu lukea kuvana.',
+  'pdf.scanStopped': 'Pysäytetty: tiedostosta {name} ei liitetty mitään.',
   'pdf.failed':
     'Tätä PDF-tiedostoa ei voitu lukea. Se voi olla vioittunut, salasanalla suojattu tai liian suuri.',
   'att.noImages':
@@ -368,6 +374,8 @@ const fi: Catalog = {
   'ks.title': 'Haku tiedostoistasi ja keskusteluistasi',
   'ks.lead':
     'Avustaja löytää asioita työtilasi tekstitiedostoista (muistiinpanot, Markdown, CSV, JSON, HTML), liittämiesi PDF-tiedostojen tekstistä ja aiemmista keskusteluistasi, vaikka et kertoisi, missä ne ovat. Hakemisto, josta se hakee, on vain tällä laitteella eikä maksa mitään: vastaavalle mallille menee vain se, mitä haku löytää, kuten muukin keskustelu. Yli {max} Mt:n tiedostot jätetään pois.',
+  'ks.scans':
+    'Skannatussa PDF:ssä ei ole tekstiä, joten se ei ole tässä haussa: avustaja lukee sen sivut kuvina keskustelussa, johon liitit sen.',
   'ks.on': 'Hae tiedostoistani ja keskusteluistani',
   'ks.off':
     'Pois päältä: avustaja ei voi hakea tiedostoistasi ja keskusteluistasi, ja hakemisto on poistettu tältä laitteelta. Kytke päälle, niin se rakennetaan uudelleen.',

@@ -129,8 +129,16 @@ const qu: Catalog = {
   'files.zipTooLarge':
     'Archivokunaqa huñusqa {mb} MB-manta aswan hatunmi: kay navegadorpi huk archivollapaq nishu achkam. Sapa sapallata uraykachiy.',
   'files.zipFailed': 'Manam archivota ruwayta atikurqanchu.',
-  'pdf.scanned':
-    'Kay PDF-qa escaneasqam: mana qillqayuq raphikunapa rikch’ayninkunallam, chayrayku manam ima ñawinchanapaqpas kanchu. Qillqa riqsiyqa manam kaypi kanchu.',
+  'pdf.scanSeen': 'Escaneo · yanapaq rikusqan p’anqakuna: {shown} {total}-manta',
+  'pdf.scanNoImages':
+    'Escaneo · kay chat modeloqa manam siq’ikunata ñawinchanchu, chayrayku yanapaqqa manam rikunchu',
+  'pdf.mixedSeen': 'Escaneasqa p’anqakuna yanapaq siq’i hina rikusqan: {shown} {pages}-manta',
+  'pdf.mixedNoImages': 'Escaneasqa p’anqakuna kay chat modelo mana ñawinchayta atisqan: {pages}',
+  'pdf.scanReading': 'Escaneo {name} ñawinchakuchkan: p’anqa {page} {total}-manta',
+  'pdf.scanStop': 'Sayachiy',
+  'pdf.scanUnreadable':
+    'Kay PDFqa escaneom, manataq ni huk p’anqallanpas siq’i hina ñawinchakurqanchu.',
+  'pdf.scanStopped': 'Sayachisqa: {name}-manta manam imapas yapasqachu.',
   'pdf.failed':
     'Kay PDF-ta manam ñawinchayta atikurqanchu. Icha waqllisqa, contraseñawan harkasqa utaq llumpay hatun.',
   'att.noImages':
@@ -380,6 +388,8 @@ const qu: Catalog = {
   'ks.title': 'Willañiykikunapi rimanakuyniykikunapipas maskay',
   'ks.lead':
     'Yanapaqqa llamk’ana suyuykipi qillqa willañiykunapi (willakuykuna, Markdown, CSV, JSON, HTML), PDF k’askachisqaykikunap qillqanpi ñawpa rimanakuyniykikunapipas imakunatapas tarinman, maypi kasqanta mana niptiykipas. Maskanan indiceqa kay aparatollapim kan, manataq imapas qullqichu: kutichiq modelomanqa maskaypa tarisqanllam rin, rimanakuypa puchukayninhina. {max} MB aswan hatun willañiykunaqa hawapi qhepan.',
+  'ks.scans':
+    'Escaneasqa PDFqa mana qillqayuqchu, chayrayku manam kay maskaypichu: yanapaqqa p’anqankunata siq’i hina ñawinchan chat yapasqaykipi.',
   'ks.on': 'Willañiyniykunapi rimanakuyniykunapipas maskay',
   'ks.off':
     'Wañusqa: yanapaqqa manam willañiykikunapi rimanakuyniykikunapipas maskayta atinchu, indicetaq kay aparatomanta pichasqa. Hap’ichiy watiqmanta ruwanapaq.',
