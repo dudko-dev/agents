@@ -382,6 +382,11 @@ const ca: Catalog = {
   'awr.noAttachmentsWhileBusy':
     'No es poden afegir fitxers mentre l’assistent treballa. Envia’ls amb el teu proper missatge.',
   'awr.mediaImage': 'Imatge creada per l’assistent: {path}',
+  'awr.imageOpen': 'Obre la imatge {name}',
+  'awr.imagePrevious': 'Imatge anterior',
+  'awr.imageNext': 'Imatge següent',
+  'awr.imageZoom': 'Mida completa',
+  'awr.imageCount': '{index} de {total}',
   'awr.filesWritten': 'Fitxers escrits en aquesta resposta: {count}',
   'awr.filesCount': 'Fitxers: {count}',
   'awr.showInFiles': 'Mostra a Fitxers',

@@ -232,6 +232,11 @@ export const ES_LABELS: AgentLabels = {
       : 'Un ayudante iniciado por el agente quiere ejecutar',
 
   mediaImage: (path) => `Imagen generada ${path}`,
+  imageOpen: (name) => `Abrir la imagen ${name}`,
+  imagePrevious: 'Imagen anterior',
+  imageNext: 'Imagen siguiente',
+  imageZoom: 'Tamaño completo',
+  imageCount: (index, total) => `${index} de ${total}`,
   mediaAudio: (path) => `Audio generado ${path}`,
   mediaFile: (path) => `Archivo generado ${path}`,
   transcriptOf: (name) => `Transcripción de ${name}`,
@@ -664,6 +669,11 @@ export const DE_LABELS: AgentLabels = {
       : 'Ein vom Agenten gestarteter Helfer möchte ausführen:',
 
   mediaImage: (path) => `Generiertes Bild ${path}`,
+  imageOpen: (name) => `Bild ${name} öffnen`,
+  imagePrevious: 'Vorheriges Bild',
+  imageNext: 'Nächstes Bild',
+  imageZoom: 'Volle Größe',
+  imageCount: (index, total) => `${index} von ${total}`,
   mediaAudio: (path) => `Generiertes Audio ${path}`,
   mediaFile: (path) => `Generierte Datei ${path}`,
   transcriptOf: (name) => `Transkript von ${name}`,

@@ -128,6 +128,11 @@ export const agentLabelsOf = (t: Translate, locale: string): AgentLabelsOverride
   preview: t('awr.preview'),
   bytes: (n) => formatBytes(locale, n),
   mediaImage: (path) => t('awr.mediaImage', { path }),
+  imageOpen: (name) => t('awr.imageOpen', { name }),
+  imagePrevious: t('awr.imagePrevious'),
+  imageNext: t('awr.imageNext'),
+  imageZoom: t('awr.imageZoom'),
+  imageCount: (index, total) => t('awr.imageCount', { index, total }),
   mediaFile: (path) => t('awr.mediaImage', { path }),
   // "Pictures made": the pictures, not the calls - a generation that failed made none, and a
   // run whose only call failed says nothing here (the chat says why it failed).

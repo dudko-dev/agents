@@ -235,5 +235,9 @@ export const parsePlainText = (raw: string): string => {
   const text = stripFences(raw)
   const obj = asObject(text)
   if (obj && typeof obj.reply === 'string') return obj.reply.trim()
-  return looksLikeJson(text) ? '' : text.trim()
+  if (looksLikeJson(text)) return ''
+  // Prose: the fences are the answer's own code blocks. They stay, so the final text is what
+  // was streamed (`final.text-delta`) - a UI drawing Markdown would otherwise see every code
+  // block of a finished answer fall apart into paragraphs.
+  return stripThinking(raw || '').trim()
 }

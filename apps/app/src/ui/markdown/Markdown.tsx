@@ -1,5 +1,6 @@
-import { Fragment, memo, type ReactNode } from 'react'
+import { Fragment, memo, useRef, type ReactNode } from 'react'
 import { parseMarkdown, type Block, type Inline } from './parse.ts'
+import { emptyStream, parseStreaming } from './stream.ts'
 
 /**
  * An answer's Markdown as React elements - never as HTML, so nothing a model writes becomes
@@ -30,6 +31,19 @@ const inlines = (runs: Inline[], key: string): ReactNode[] =>
         )
     }
   })
+
+/**
+ * A table cell with a sentence in it wraps, in a column of its own width; every other cell is one
+ * line, and a table wider than the screen scrolls in its box. So a table's rows keep their
+ * height when another row arrives (columns that share the width re-wrap each other's cells).
+ */
+const LONG_CELL = 48
+const length = (runs: Inline[]): number =>
+  runs.reduce(
+    (n, r) => n + (r.t === 'text' || r.t === 'code' ? r.v.length : r.t === 'br' ? 1 : length(r.c)),
+    0,
+  )
+const longCell = (runs: Inline[]): boolean => length(runs) > LONG_CELL
 
 const block = (b: Block, key: string): ReactNode => {
   switch (b.t) {
@@ -81,7 +95,11 @@ const block = (b: Block, key: string): ReactNode => {
               {b.rows.map((row, r) => (
                 <tr key={r}>
                   {row.map((c, i) => (
-                    <td key={i} style={b.align[i] ? { textAlign: b.align[i] } : undefined}>
+                    <td
+                      key={i}
+                      className={longCell(c) ? 'md-cell--long' : undefined}
+                      style={b.align[i] ? { textAlign: b.align[i] } : undefined}
+                    >
                       {inlines(c, `${key}.${r}.${i}`)}
                     </td>
                   ))}
@@ -109,6 +127,28 @@ export const parseCached = (text: string): Block[] => {
   return blocks
 }
 
-export const Markdown = memo(({ text }: { text: string }) => (
-  <div className="md">{parseCached(text).map((b, i) => block(b, `b${i}`))}</div>
-))
+/** One block: a finished block of a growing answer is the same object, and is not drawn again. */
+const BlockView = memo(({ b, k }: { b: Block; k: string }) => block(b, k))
+
+/**
+ * `streaming`: the answer is still being written - drawn by the rules of `stream.ts`, so that
+ * what is on the screen does not change its kind or height as the rest arrives; only its last
+ * block is parsed again, and nothing goes to the cache of parses (each piece would be an entry).
+ * One component for both, so the finished answer takes over the same elements.
+ */
+export const Markdown = memo(
+  ({ text, streaming = false }: { text: string; streaming?: boolean }) => {
+    // Kept across renders on purpose: the parse of the text so far is what the next one builds on.
+    const parse = useRef(emptyStream())
+    if (streaming) parse.current = parseStreaming(parse.current, text)
+    else if (parse.current.done) parse.current = emptyStream()
+    const blocks = streaming ? parse.current.blocks : parseCached(text)
+    return (
+      <div className="md">
+        {blocks.map((b, i) => (
+          <BlockView key={`b${i}`} b={b} k={`b${i}`} />
+        ))}
+      </div>
+    )
+  },
+)

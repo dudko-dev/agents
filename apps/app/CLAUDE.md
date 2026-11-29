@@ -209,7 +209,8 @@ its own.
   `HtmlFilePreview` in place of the package's text preview; `SvgPicture`: an SVG file as an
   `<img>`, never as markup; `HtmlFilePreview`: `HTML_PREVIEW` (`{ scripts: false }`, what
   `ChatScreen` passes as `htmlPreview`) and the panel's frame - see "HTML preview"; `markdown/`: the answers' Markdown - a linear scanner,
-  elements only, links only http(s) / mailto, parses cached by content); `src/app.css`.
+  elements only, links only http(s) / mailto, parses cached by content; `stream.ts` is the answer
+  WHILE IT IS WRITTEN - see "A streamed answer does not jump"); `src/app.css`.
 - `src/zod-config.ts` — zod `jitless` (its `new Function` probe is a CSP violation), imported first
   wherever zod comes in.
 - `vite.config.ts` — the app shell plan (entry, the chat route, the run_js and run_sql workers'
@@ -274,6 +275,46 @@ pnpm nx typecheck app && pnpm nx format:check app
   from the package's `e2e/files.spec.ts`; run under the real headers by `test:e2e:site`) and
   `tests/html-preview.test.ts` (the header, and that the app has no `scripts: true`, no frame or
   `srcdoc` of its own, no markup from a string). A change to either side needs a mutation check.
+- **A streamed answer does not jump.** While an answer is written its text is drawn a few
+  characters at a time, and nothing already on the screen may change its kind, lose text, show
+  its markers or get shorter - each is a jump of everything under it. `ui/markdown/stream.ts`
+  has the rules (`settled`: the last line waits while it is only marker characters, a closing
+  fence in the making, or a table's header before its rule line; `parseInline`'s `tail`: emphasis
+  and code open at the end are drawn as closed, a link as its text; `parseStreaming`: blocks
+  before the last blank line are parsed once and kept as the same objects, so a piece costs the
+  last block, not the answer). `<Markdown streaming>` is given `m.pending`; the finished answer
+  is parsed whole and must be exactly what was on the screen. Table cells are one line (a long
+  one wraps in a column of its own width): columns sharing the width re-wrap each other's rows.
+  A new construct in `parse.ts` needs its rule there. Guards: `tests/markdown-stream.test.ts`
+  (the long answer of `tests/helpers/long-answer.ts` written out in pieces of several sizes)
+  and `e2e/jitter.spec.ts` - that answer streamed into the chat on phone screens
+  (`e2e/stream.ts`: `paceStreams` hands the SDK the scripted answer in pieces over time,
+  `recordFrames` / `jitterOf` look at every animation frame), asserting per frame, never on
+  durations: no block flips or shrinks, no markers, no frame away from the end while following,
+  nothing on the screen moves down, the header and the composer keep their box, and a reader
+  further up is not moved. The scroll position itself is the React package's (`useFollowScroll`).
+- **Installed on a phone (and any phone tab): the window.** With the chat on the screen the
+  DOCUMENT never scrolls and is exactly as tall as the window; only the transcript
+  (`.awr-chat__body`) scrolls. `app.css`: `html` is `var(--app-height, 100dvh)` (under
+  `@supports`; `100%` is short by the status bar in an iOS standalone app drawn under it - the
+  empty band below the composer), `html:has(.app)` and its `body` are `overflow: hidden;
+  overscroll-behavior: none`, every edge has its `env(safe-area-inset-*)` (the chat's top on
+  `.app`, the composer's bottom, the sides of header / transcript / composer / side panels /
+  pages). `src/pwa/viewport.ts` (`watchViewport`, pure `appHeightOf`): while an on-screen
+  keyboard covers the page the app gets the visible height as `--app-height` and the window is
+  put back at 0, so the header stays and the composer sits on the keyboard (a pinch-zoom is
+  not a keyboard; the pages are left to the browser). `index.html`:
+  `apple-mobile-web-app-status-bar-style` is `black` - the app starts under the status bar, not
+  beneath it (iOS reads it when the app is ADDED to the Home Screen: an installed copy keeps the
+  old value until it is added again). Never `100vh`. Guards: `tests/viewport.test.ts`,
+  `e2e/pwa-layout.spec.ts` (an iPhone's insets through `Emulation.setSafeAreaInsetsOverride`,
+  upright and on its side; a keyboard as the visual viewport reports it), and every run of
+  `e2e/jitter.spec.ts` (the document did not scroll in any frame and cannot be scrolled). What
+  no test here sees: iOS itself (WebKit is not in the sandbox, `display-mode: standalone` cannot
+  be emulated) - a change is checked on a device.
+- **A picture opens in the app.** The React package's image viewer (`imageViewer`, on by
+  default): never a new window - in the installed app that is the browser. Its labels are
+  `awr.image*` in every catalog; `e2e/viewer.spec.ts` (also under the site's CSP).
 - A new image provider: `ProviderDef.image` (`is`, `rank`, `build`) with
   `capabilities: CHAT_AND_IMAGES`, its listing keeping the image models (bump `LISTING_SCHEMA` in
   `models/tiers.ts` when what is kept of a listing changes: stored listings are then read again),

@@ -23,6 +23,29 @@ const event = (state: AgentUiState, e: AgentEvent, maxEvents?: number): AgentUiS
 
 const step = { id: 's1', description: 'Add a note' }
 
+test('every step shows the plan as it is now: a replan that grew it renumbers the earlier rows', () => {
+  const second = { id: 's2', description: 'Check the note' }
+  let s = createInitialAgentState()
+  s = event(s, { type: 'run.start', goal: 'add a note' })
+  s = event(s, { type: 'plan.created', plan: { thought: '', steps: [step] } })
+  s = event(s, { type: 'step.start', step, index: 1, total: 1 })
+  s = event(s, {
+    type: 'step.complete',
+    step,
+    result: { step, summary: 'added', blocked: false, toolCalls: [] },
+  })
+  // The replanner added a step: the plan is two long now.
+  s = event(s, { type: 'plan.revised', plan: { thought: '', steps: [second] }, reason: 'check it' })
+  s = event(s, { type: 'step.start', step: second, index: 2, total: 2 })
+  const rows = (steps: { index: number; total: number }[] | undefined) =>
+    (steps ?? []).map((v) => `${v.index}/${v.total}`)
+  assert.deepEqual(rows(s.steps), ['1/2', '2/2'])
+  // The answer's activity block reads the same.
+  assert.deepEqual(rows(s.messages.find((m) => m.role === 'assistant')?.steps), ['1/2', '2/2'])
+  // What else the first step had is untouched.
+  assert.equal(s.steps[0].status, 'done')
+})
+
 test('run.start opens a user turn and a pending assistant turn', () => {
   const s = event(createInitialAgentState(), { type: 'run.start', goal: 'hello' })
   assert.equal(s.goal, 'hello')

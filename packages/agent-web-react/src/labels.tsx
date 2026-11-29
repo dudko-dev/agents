@@ -198,6 +198,13 @@ export interface AgentLabels {
   // ── generated media and transcripts ────────────────────────────────────────
   /** Alt text of a generated image; `path` is where it is in the workspace. */
   mediaImage: (path: string) => string
+  /** A picture in the transcript: the thumbnail's accessible name (it opens the viewer). */
+  imageOpen: (name: string) => string
+  /** The image viewer: the other pictures of the message, the zoom switch, "2 of 5". */
+  imagePrevious: string
+  imageNext: string
+  imageZoom: string
+  imageCount: (index: number, total: number) => string
   /** The accessible name of a generated audio player. */
   mediaAudio: (path: string) => string
   /** A generated file that cannot be shown here (no workspace, the file is gone, an unknown type). */
@@ -634,6 +641,11 @@ export const defaultLabels: AgentLabels = {
     role ? `The helper “${role}” wants to run` : 'A helper the agent started wants to run',
 
   mediaImage: (path) => `Generated image ${path}`,
+  imageOpen: (name) => `Open image ${name}`,
+  imagePrevious: 'Previous image',
+  imageNext: 'Next image',
+  imageZoom: 'Zoom',
+  imageCount: (index, total) => `${index} of ${total}`,
   mediaAudio: (path) => `Generated audio ${path}`,
   mediaFile: (path) => `Generated file ${path}`,
   transcriptOf: (name) => `Transcript of ${name}`,

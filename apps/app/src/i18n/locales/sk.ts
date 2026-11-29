@@ -385,6 +385,11 @@ const sk: Catalog = {
   'awr.noAttachmentsWhileBusy':
     'Súbory nemožno pridávať, kým asistent pracuje. Pošlite ich s ďalšou správou.',
   'awr.mediaImage': 'Obrázok vytvorený asistentom: {path}',
+  'awr.imageOpen': 'Otvoriť obrázok {name}',
+  'awr.imagePrevious': 'Predchádzajúci obrázok',
+  'awr.imageNext': 'Ďalší obrázok',
+  'awr.imageZoom': 'Plná veľkosť',
+  'awr.imageCount': '{index} z {total}',
   'awr.filesWritten': 'Súbory zapísané v tejto odpovedi: {count}',
   'awr.filesCount': 'Súbory: {count}',
   'awr.showInFiles': 'Zobraziť v súboroch',

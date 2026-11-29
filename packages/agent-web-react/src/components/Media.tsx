@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { MEDIA_AUDIO_TYPES, MEDIA_IMAGE_TYPES, type VirtualFileSystem } from '@dudko.dev/agent-web'
 import { useLabels, type AgentLabelsOverride } from '../labels.js'
+import { ImageThumb } from './ImageViewer.js'
 import type { MediaView, TranscriptView } from '../types.js'
 import { FileIcon } from './icons.js'
 
@@ -78,15 +79,15 @@ export const GeneratedMedia = ({ media, files, labels }: GeneratedMediaProps) =>
   const url = useFileUrl(files, media.path, type)
   if (url && family === 'image') {
     return (
-      <a
+      <ImageThumb
         className="awr-media awr-media--image"
-        href={url}
-        target="_blank"
-        rel="noopener noreferrer"
+        imgClassName="awr-media__img"
+        src={url}
+        name={media.path}
+        alt={L.mediaImage(media.path)}
         title={media.path}
-      >
-        <img className="awr-media__img" src={url} alt={L.mediaImage(media.path)} />
-      </a>
+        labels={labels}
+      />
     )
   }
   if (url && family === 'audio') {

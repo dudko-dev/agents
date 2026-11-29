@@ -52,6 +52,7 @@ function Assistant() {
 - [Talking to the agent while it works](#talking-to-the-agent-while-it-works)
 - [Several tabs](#several-tabs)
 - [Subagents and helpers: the tree](#subagents-and-helpers-the-tree)
+- [Pictures open in the page: the image viewer](#pictures-open-in-the-page-the-image-viewer)
 - [Generated media and transcripts](#generated-media-and-transcripts)
 - [Files written in a turn: chips, previews, the HTML frame](#files-written-in-a-turn-chips-previews-the-html-frame)
 - [MCP Apps: a server's interface in the chat](#mcp-apps-a-servers-interface-in-the-chat)
@@ -74,7 +75,9 @@ the reducer mirrors the run onto the message:
 
 - a collapsible summary ("2 steps · 3 tool calls · skills: …"), open while the
   answer is being produced;
-- every step with its streamed text and thoughts;
+- every step with its streamed text and thoughts, numbered against the plan as it is now ("1/2,
+  2/2" once a replan added a step - every row, not only the new one; the counter keeps its line,
+  the description wraps);
 - **every tool call** — name, arguments, status, ≈tokens of its arguments and
   of the result fed back to the model, its duration, and any images it
   returned (data URLs or `{ type: 'image' }` parts are shown as thumbnails);
@@ -85,8 +88,22 @@ the reducer mirrors the run onto the message:
 - the answer's thoughts (when the model thinks);
 - a usage line with **tokens by kind**: `in 12k · out 456 · think 120 · cached 9k · 4.2 s`.
 
-User messages show their text and attachments: image thumbnails (click to open
-full size) and file chips. The header shows the conversation's total.
+User messages show their text and attachments: image thumbnails (click to open them in the
+[image viewer](#pictures-open-in-the-page-the-image-viewer)) and file chips. The header shows the conversation's total.
+
+**Scrolling.** While the view is at the end of the transcript it stays there as the answer
+arrives - set before the browser paints, for every change of size (a piece of text, a picture that
+loads, the activity folding, the on-screen keyboard), never animated. Once the person moves up -
+by any distance - the view is theirs: nothing that arrives moves what they read (the chat keeps
+the place itself, the same in every engine - Safari has no scroll anchoring), and it follows again
+when they go back down to the end or send a message. With no run under way, a part that grows by
+itself (an app's frame they click in, an activity they open) unfolds where it is - the view does not
+move what is under their finger. The header and the composer keep their
+height; only the transcript between them gives way, and a fling at its end stays in it
+(`overscroll-behavior: contain`). Give the chat a bounded height (`height: 100%` in a parent
+as tall as the window, or a fixed one) and keep the page itself from scrolling: on a phone a
+page that can move is moved, header and composer with it. For a transcript of your own:
+[`useFollowScroll`](#hooks-and-helpers-for-your-own-ui).
 
 | Prop | Default | |
 | --- | --- | --- |
@@ -374,6 +391,31 @@ Without subagents the state and the markup are exactly what they were.
 
 Labels: `subagentHelper`, `subagentStatus`, `subagentTokens`, `subagentTools`, `subagentNoTools`,
 `approvalLeadHelper`, and `stopSubagent` / `subagentStopped` from the steering set.
+
+## Pictures open in the page: the image viewer
+
+A picture in the transcript - an attached image, a generated one, an image a tool returned - and
+a picture previewed in the Files panel is a button. Click, Enter or Space opens it **over the chat, in the page**: fitted to the screen,
+with the file's name, the other pictures of the same message one arrow away (← / →, the buttons,
+a swipe on a touch screen; "2 of 5"), a click on the picture (or the Zoom button) to see it at
+full size and pan it, and **Download** - a link with `download` and the file's name, so the
+bytes are saved and nothing navigates. Esc, the close button or a click beside the picture
+close it, and focus goes back to the thumbnail. It is a modal dialog (`role="dialog"`,
+`aria-modal`, labelled by the file name): focus stays inside, the page behind does not scroll.
+Nothing is opened in another window - no `target="_blank"`, no `window.open` - which matters in
+an installed PWA (a new window is the browser, outside the app) and for `data:` URLs (a browser
+may refuse one as a page). The picture is only ever an `<img>`: an SVG is never markup.
+
+| | |
+| --- | --- |
+| `imageViewer` (`<AgentChat>`, `<MessageList>`) | `true` (default); `false` keeps the old behaviour - a link that opens the picture in a new tab |
+| `renderImageViewer` | `(props: ImageViewerProps, fallback) => ReactNode` - the viewer your way; `fallback` is the built-in one |
+| `<ImageViewer images index onIndex onClose>` | the dialog itself (`ViewerImage` = `{ src, name, alt? }`), for a UI of your own; render it inside `.awr-chat` or an `.awr-theme` element for the tokens |
+| `<ImageThumb src name alt>` | the thumbnail button that opens it; it collects the pictures of the `.awr-msg` it is in. `<ImageViewerProvider enabled render>` sets how the thumbnails under it open |
+
+Its motion is one short fade, off under `prefers-reduced-motion`. Classes `awr-imgbtn`,
+`awr-viewer*`; the controls are 40 px. Labels: `imageOpen`, `imagePrevious`, `imageNext`,
+`imageZoom`, `imageCount` (and `close`, `download`, `fileDownload`).
 
 ## Generated media and transcripts
 
@@ -1016,7 +1058,9 @@ works.
 
 `<FilesPanel>` (usable on its own) props: `allowUpload` / `allowDelete` (both default true),
 `uploadDir` (where uploads go, default `/uploads`), `onOpen(file)` (a row was clicked, in addition to
-the preview) and `renderFile(file, fallback)` to draw a row yourself.
+the preview) and `renderFile(file, fallback)` to draw a row yourself. A picture's preview opens the
+[image viewer](#pictures-open-in-the-page-the-image-viewer) when clicked (inside `<AgentChat>` it
+follows `imageViewer` / `renderImageViewer`).
 
 ## Tool consent
 
@@ -1202,6 +1246,7 @@ tokens inside an element with class `awr-theme`.
 | `lessonsOf` | the agent's own skills (`agent.listLearnedSkills()`) as `LessonView[]` - what the hook seeds the notebook with |
 | `useVirtualFiles` | a live listing of a `VirtualFileSystem` + upload / remove / read (re-read on another tab's `files` notice too) |
 | `useSpeechToText` | Web Speech API: `{ supported, listening, interim, start, stop, toggle }` |
+| `useFollowScroll(ref, turn?, live?)` | what `<AgentChat>` does with its transcript's scroll position: `ref` is the scrolling element, whose children are the transcript's parts in normal flow; it stays at the end while content arrives, leaves the person where they read once they moved up, and goes to the end when `turn` changes (pass a value that changes when the person sends a message). `live` (default `true`): whether content is arriving - while it is not, a part that grows by itself without a render (an app's frame, a `<details>` opened) unfolds where it is instead of being followed. It turns the browser's own scroll anchoring off for that element (`overflow-anchor: none`) and keeps the place itself, the same in every engine. `followsAfterScroll(following, before, now)` / `followsAfterResize(…)` are its rule as pure functions over `ScrollMeasure`s (`{ scrollTop, scrollHeight, clientHeight }`), with `FOLLOW_LEAVE_PX` / `FOLLOW_REJOIN_PX` |
 | `useMcp` / `useMcpServers` | one or several MCP servers, merged tools — import from `@dudko.dev/agent-web-react/mcp`. With `apps: true` they declare MCP Apps and return `apps` for `<AgentChat mcpApps>`. `instructions` (on `useMcp`, and on each of `useMcpServers().servers`) is what the server told the agent in its handshake - third-party text that goes into the agent's prompt: show it to the user as the server's words. `protocol` (`useMcp`) / `servers[i].protocol` and `protocols` (`useMcpServers`) are the negotiated MCP revisions; a server is connected with `protocol: 'legacy' \| 'auto' \| 'modern'` (`connect` / `add`) and, experimentally, `skills: true` or `{ consent, dynamic }` (its MCP skills join the agent's catalog as `<server>/<skill>`, so the run's skills - `message.skills` - name the server; `servers[i].skills`; a skill is let into the agent's context only once a person allowed it, see [consent](#tool-consent)) and `apps: false` (that server's apps off, the hook's `apps` the default; `servers[i].apps`). `pendingElicitations` / `answerElicitation` are the servers' [questions to the user](#questions-from-mcp-servers-elicitation). Options: `clientName`, `clientMetadataUrl` (a client ID metadata document, CIMD, used as the OAuth `client_id` where the authorization server supports it; per server through `oauth.clientMetadataUrl`; `oauth.registration: 'auto' \| 'cimd' \| 'dcr'` per server - whichever the server supports, the document only, or dynamic registration only - and `oauthRegistration` / `servers[i].oauthRegistration` say which way was taken), `onLog`, `elicitation` (`true` or the core's settings; off by default), `apps` (off by default) — see the README |
 | `elicitationFields`, `elicitationInitialDraft`, `elicitationFormAnswer`, `elicitationLink`, `formatCountdown` | the elicitation prompt's pure logic ([above](#questions-from-mcp-servers-elicitation)) |
 | `mcpOAuthProviderOptions` | the options the MCP hooks hand the core's OAuth provider for one server (pure; same subpath) |
@@ -1250,6 +1295,7 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
 - **Subagent tree:** `subagentHelper`, `subagentStatus` *(map by `running` / `done` / `error` /
   `stopped`)*, `subagentTokens` *(fn: tokens)*, `subagentTools` *(fn: names)*, `subagentNoTools`,
   `approvalLeadHelper` *(fn: role?, depth)*.
+- **Image viewer:** `imageOpen` *(fn: name)*, `imagePrevious`, `imageNext`, `imageZoom`, `imageCount` *(fn: index, total)* (it also uses `close`, `download`, `fileDownload`).
 - **Media, decisions, search:** `mediaImage` *(fn: path)*, `mediaAudio` *(fn: path)*, `mediaFile`
   *(fn: path)*, `transcriptOf` *(fn: name)*, `transcriptNote`, `usageMedia` *(fn: calls, made - `calls` counts failed ones too; "pictures made" is `made.imagesGenerated`; `''` hides it)*,
   `usageDecisions` *(fn: n)*, `decisionAccepted` *(fn: choice, confidence)*, `decisionFellBack`
