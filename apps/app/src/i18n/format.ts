@@ -60,7 +60,9 @@ export const formatBytes = (locale: string, bytes: number): string => {
   return new Intl.NumberFormat(locale, {
     style: 'unit',
     unit,
-    unitDisplay: 'short',
+    // Bytes in full: the short form is "25 byte" in English (and "byte" in Japanese) - the long
+    // one is "25 bytes", "25 байт", "25 バイト". kB and MB stay short.
+    unitDisplay: unit === 'byte' ? 'long' : 'short',
     maximumFractionDigits: unit === 'megabyte' ? 1 : 0,
   }).format(value)
 }
