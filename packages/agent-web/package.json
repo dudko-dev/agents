@@ -43,6 +43,16 @@
         "default": "./dist/webmcp.cjs"
       }
     },
+    "./secrets": {
+      "import": {
+        "types": "./dist/secrets.d.ts",
+        "default": "./dist/secrets.js"
+      },
+      "require": {
+        "types": "./dist/secrets.d.cts",
+        "default": "./dist/secrets.cjs"
+      }
+    },
     "./sandbox-worker": {
       "import": {
         "types": "./dist/sandbox-worker.d.ts",

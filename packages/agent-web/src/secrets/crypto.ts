@@ -1,3 +1,4 @@
+import type { IDBPDatabase } from 'idb'
 import { KEYS_STORE, openAgentWebDB } from '../storage/db.js'
 
 const KEY_ID = 'vault-key-v1'
@@ -10,8 +11,7 @@ const webcrypto = (): Crypto => {
   return c
 }
 
-const loadOrCreateKey = async (dbName?: string): Promise<CryptoKey> => {
-  const db = await openAgentWebDB({ dbName })
+const loadOrCreateKey = async (db: IDBPDatabase): Promise<CryptoKey> => {
   const existing = (await db.get(KEYS_STORE, KEY_ID)) as CryptoKey | undefined
   if (existing) return existing
   const key = await webcrypto().subtle.generateKey(
@@ -33,7 +33,27 @@ const loadOrCreateKey = async (dbName?: string): Promise<CryptoKey> => {
   return key
 }
 
-const keyCache = new Map<string, Promise<CryptoKey>>()
+/**
+ * The key of each CONNECTION, not of each database name: a database deleted under this page (by
+ * another tab) and opened again is a new database, without the old key - a key kept by name would
+ * go on encrypting under a key that database does not hold, and those secrets could never be read
+ * after a reload. A new connection reads (or makes) the key of the database it is open on.
+ */
+const keyCache = new WeakMap<IDBPDatabase, Promise<CryptoKey>>()
+
+/** The vault key of the database `db` is open on (read once per connection, or made). */
+export const vaultKeyOf = (db: IDBPDatabase): Promise<CryptoKey> => {
+  let p = keyCache.get(db)
+  if (!p) {
+    const loading = loadOrCreateKey(db)
+    p = loading
+    keyCache.set(db, loading)
+    loading.catch(() => {
+      if (keyCache.get(db) === loading) keyCache.delete(db)
+    })
+  }
+  return p
+}
 
 /**
  * Fetch (or lazily create) the vault's AES-GCM key. The key is generated
@@ -43,22 +63,13 @@ const keyCache = new Map<string, Promise<CryptoKey>>()
  * can only be used to encrypt / decrypt. That is what makes at-rest storage of
  * the secrets meaningful (see IndexedDBVault's threat model).
  *
- * Concurrent callers share one in-flight promise per DB, and creation is
+ * Concurrent callers share one in-flight promise per connection, and creation is
  * double-checked in a single IDB transaction, so two racing writers can never
- * end up encrypting under different keys.
+ * end up encrypting under different keys. It is the key of the database as it is NOW: after
+ * another tab deleted it, the key of the new one.
  */
-export const getOrCreateVaultKey = (dbName?: string): Promise<CryptoKey> => {
-  const cacheKey = dbName ?? 'agent-web'
-  let p = keyCache.get(cacheKey)
-  if (!p) {
-    p = loadOrCreateKey(dbName)
-    keyCache.set(cacheKey, p)
-    p.catch(() => {
-      if (keyCache.get(cacheKey) === p) keyCache.delete(cacheKey)
-    })
-  }
-  return p
-}
+export const getOrCreateVaultKey = async (dbName?: string): Promise<CryptoKey> =>
+  vaultKeyOf(await openAgentWebDB({ dbName }))
 
 export interface EncryptedBlob {
   /** 96-bit random IV, fresh per write. */
