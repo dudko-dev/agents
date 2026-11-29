@@ -127,7 +127,7 @@ page that can move is moved, header and composer with it. For a transcript of yo
 | `emptyState` | `labels.emptyState` | what the transcript shows before the first message (any node) |
 | `defaultHistoryOpen` | wide panel: yes · narrow: no | whether the saved-chats sidebar starts open |
 | `defaultFilesOpen` | `false` | whether the Files panel starts open |
-| `narrowWidth` | `760` | below this width (px) the side panels overlay the chat |
+| `narrowWidth` | `760` | below this width (px) the side panels overlay the chat; a tap on the shaded chat beside an open one, or Esc, closes it |
 
 ## Composer
 
@@ -1027,7 +1027,9 @@ persistent `memory` (`IndexedDBStore`) and a reopened chat continues with the
 model's context intact.
 
 The sidebar sits beside a wide panel and overlays a narrow one (under
-`narrowWidth`, default 760 px), where it starts closed.
+`narrowWidth`, default 760 px), where it starts closed. There the chat beside an open
+panel is shaded (`--awr-scrim`), and a tap on it, Esc or the × closes the panel - the
+files panel too.
 
 ```ts
 const store = new ChatHistoryStore({ dbName: 'my-app-chats' }) // or { memory: true }
@@ -1229,8 +1231,9 @@ afterMessages, footerStart, sidebar }}` (`header: false` hides it).
 `components={{ Composer, MessageList, HistoryList, FilesPanel, ApprovalPrompt, ElicitationPrompt }}`.
 
 **Theme** — `theme="auto" | "light" | "dark"`, the `--awr-*` custom properties
-(colours, radius, fonts, `--awr-sidebar-width`, `--awr-files-width`),
-`classNames={{ root, main, header, body, footer, sidebar, files }}` and
+(colours, radius, fonts, `--awr-sidebar-width`, `--awr-files-width`, `--awr-scrim` - the
+shade beside an open side panel on a narrow chat; `transparent` hides it, a tap still closes),
+`classNames={{ root, main, header, body, footer, sidebar, files, scrim }}` and
 `className` / `style`. Components used outside `<AgentChat>` get the theme
 tokens inside an element with class `awr-theme`.
 
