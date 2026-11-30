@@ -131,7 +131,7 @@ behind every decision.
   `transcriptionSeconds` fields of `IUsage`, never tokens) and counted against `media.maxCalls`
   per run (read from the run's usage, so a resume inherits it). `generate_image`'s `images`:
   reference pictures of the VFS sent with the prompt (`generateImage({ prompt: { text, images }
-})`) to a model that takes them (`media.imageInputs`, else the model's `supportsFileInputs`;
+  })`) to a model that takes them (`media.imageInputs`, else the model's `supportsFileInputs`;
   unknown = no) - one that takes none makes the picture from the text and its result says so
   (`referenceResult`), never a refusal; each checked by size before decoding, then by its bytes
   (`acceptReference`: PNG / JPEG / WebP, `imageDimensions` within 4096 px), count and total
@@ -187,9 +187,9 @@ behind every decision.
   docs/security.md): the caps, the `otherwise` rule, the condition input bound and the join
   deferral each need a test and a mutation check. The scheduler is PUBLIC, the same names as the
   Node sibling: `preparePipeline` + `runPipelineGraph(plan, runNode, { input, signal?, onEvent?,
-onAbort? })` (`onAbort` default 'reject'; createPipeline passes 'resolve'), so a host runs the
+  onAbort? })` (`onAbort` default 'reject'; createPipeline passes 'resolve'), so a host runs the
   graph with its own node runner; `pickPipelineRoute(node, text, { agent, config, signal?,
-onEvent? })` is the route call on its own (decision model, then the planner model), and
+  onEvent? })` is the route call on its own (decision model, then the planner model), and
   createPipeline is built on exactly these. The engine is a DETERMINISTIC scheduler by contract
   (its header): no clock (`Date`, `performance`), no randomness (`Math.random`, `crypto`), no
   timers, no I/O, no imports, no global the language does not define - `DOMException` /
@@ -331,11 +331,11 @@ onEvent? })` is the route call on its own (decision model, then the planner mode
   emit `file.written` / `file.deleted` through the tool's run context, AFTER the write succeeded:
   it is how a UI knows the files of a turn. `fs_read` takes an optional line range (`startLine` /
   `endLine`, 1-based, inclusive: `lineRangeOf` checks it, `readLines` answers with a `[path, lines
-A-B of N]` head and stops at a whole line under `maxReadChars`); without one it is unchanged.
+  A-B of N]` head and stops at a whole line under `maxReadChars`); without one it is unchanged.
   `tests/files-images.test.ts`. Browser only - the Node sibling has no VFS.
 - `src/mcp/` — optional HTTP connector (`./mcp` subpath): `http` (transport,
   mount, refresh) + `oauth` (OAuth 2.1 provider, vault-backed tokens; `registration: 'auto' |
-'cimd' | 'dcr'` - how the client is registered, the Node package's names and rules: change both.
+  'cimd' | 'dcr'` - how the client is registered, the Node package's names and rules: change both.
   `'cimd'` refuses in `clientInformation()`, before the SDK can register; a stored client of the
   other kind is forgotten with its tokens; the kind is stamped on the stored record. Every rule has
   a test in `tests/mcp-oauth-registration.test.ts` - the same tests in both packages, over the test
@@ -396,8 +396,8 @@ A-B of N]` head and stops at a whole line under `maxReadChars`); without one it 
   session when there is one; it does not ask the user). The gate is the agent's:
   `Agent.approveAppToolCall` (`agent/runner.ts`): `toolApproval` with `'autopilot'` raised to
   `'ask-writes'` and "always allow" kept in a set of its own (`ToolApprovalRequest.app`); its wait
-  (and a question during `callAppTool`) is on NO run's clock (`wait-clock.ts`): the run is not
-  waiting for it. OFF
+(and a question during `callAppTool`) is on NO run's clock (`wait-clock.ts`): the run is not
+waiting for it. OFF
   without `apps`: no capability, no `_meta` read, every tool mounted - `tests/mcp-apps.test.ts`
   compares the wire with the fixture. Security boundary: every guard has a test there and needs a
   mutation check. Per server: `McpHttpServerConfig.apps` wins over the connection's
@@ -426,7 +426,7 @@ A-B of N]` head and stops at a whole line under `maxReadChars`); without one it 
   generation (CSP), and the same engine in the Node-run tests as in a page - never
   `/validators/ajv` (`new Function`, and ~295 kB) and never the internal `/_shims`.
   The revision is a per-server opt-in, `McpHttpServerConfig.protocol: 'legacy' | 'auto' |
-'modern'` (`mcpProtocolMode` / `mcpVersionNegotiation` in `shared.ts` map it to the SDK's
+  'modern'` (`mcpProtocolMode` / `mcpVersionNegotiation` in `shared.ts` map it to the SDK's
   `versionNegotiation`: nothing is passed for `'legacy'`, `'auto'`, a pin to 2026-07-28 for
   `'modern'`). Without the field the client is built with the options it always had: the same
   wire and the same CORS request headers - `tests/mcp-protocol.test.ts` compares every request

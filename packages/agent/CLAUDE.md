@@ -127,7 +127,7 @@
     in `tests/media*.test.ts` and a mutation check. Tests never call a real provider.
   - `action-record.ts` (pure, no imports): what a turn DID, `[done: …]` - each tool by name, `×n`,
     `failed` / `denied` / `unfinished`, media paths and generate_image's references `used` / `NOT
-used`, a helper's role, ask_user answered or not (never the words); cleaned to one line per
+    used`, a helper's role, ask_user answered or not (never the words); cleaned to one line per
     item (`cleanActionText`, 60 characters), 300 in all (`ACTION_RECORD_MAX_CHARS`). The runner
     feeds `createActionRecorder` from `dispatch` in `runAgentLoop` (a resume adds the trace's
     calls) and sets `result.actionRecord`; a ROOT run that throws carries it on the error
@@ -152,7 +152,7 @@ used`, a helper's role, ask_user answered or not (never the words); cleaned to o
     compares them and tests every guard). The answered event never carries the person's own words.
     A helper asks only through its caller's channel (one count for the tree); a worker or remote
     subagent cannot ask. Under `persistence.journal`, `{ park: true }` parks the turn on a `kind:
-'tool'` item (id = the question's) and the resume's answer is checked by the tool
+    'tool'` item (id = the question's) and the resume's answer is checked by the tool
     (`IJournalToolHooks.answer`). The REPL's numbered question is `cli/ask.ts` (`AGENT_ASK_USER`).
     A consent-like boundary: every guard has a test (`tests/ask-user*.test.ts`) and a mutation check.
   - Scale-out HOOKS (README, "Running on many workers"): small optional hooks, the host brings the
@@ -185,7 +185,7 @@ used`, a helper's role, ask_user answered or not (never the words); cleaned to o
       test in `tests/run-lease.test.ts` and a mutation check.
     - `shared-limits.ts` (`config.sharedLimits`, Node only): one AI SDK middleware
       (`wrapLanguageModel`) around the stage's model, applied AT THE CALL SITE (`stageModel(ctx,
-stage, model)`, `limitedModel` for the pipeline's route call): the planner model serves the
+      stage, model)`, `limitedModel` for the pipeline's route call): the planner model serves the
       planner, the replanner and the route call, the synthesizer model the answer and the summaries,
       so the stage is named where the call is made. A new language-model call MUST go through it
       (`tests/shared-limits.test.ts` counts the hook's calls per stage against the endpoint's log).
@@ -374,14 +374,14 @@ stage, model)`, `limitedModel` for the pipeline's route call): the planner model
     `resolveMcpSkillServer`: the server the model names, never a search; `mcpSkillRoomRefusal`;
     `assignAddedMcpSkillName`) and the person's consent before a skill's text enters the context
     (`McpSkillConsent` `'once-per-skill'` default / `'ask'` / `'never'`, per server `skills:
-{ consent }` over `config.mcpSkills.consent`; `decideMcpSkillConsent` / `recordMcpSkillConsent`,
+    { consent }` over `config.mcpSkills.consent`; `decideMcpSkillConsent` / `recordMcpSkillConsent`,
     the grant bound to `mcpSkillGrantKey` - server, URI, every digest; nested skills
     (`mcpSkillEnclosingUri`) never covered by another yes; `mcpSkillConsentView` - the body is
     the model's text exactly), and a directory of a skill (`read_skill_file` on a directory, for
     every kind of skill: `skillDirectoryRef` - root `''` / `.` / `./` / `/`, never a URI, `..`,
     `?`, `#` or `\` -, `skillDirectoryChildren` / `skillDirectoryOf`, `resolveMcpSkillPath` - a
     listed file wins -, `skillDirectoryListing` - `{ name, directory, files, directories, more?,
-notServed?, note? }`, 64 at most). The listing comes from the HELD entry; with `directoryRead`
+    notServed?, note? }`, 64 at most). The listing comes from the HELD entry; with `directoryRead`
     declared, the catalog's `readDirectory` (present only then) sends `resources/directory/read` to
     that server for `<root>[/<dir>]` and `compareMcpSkillDirectory` only counts what it lists
     beyond the entry (never named: `mcpSkillDirectoryNote` is counts only) and marks `notServed`;
@@ -518,7 +518,7 @@ notServed?, note? }`, 64 at most). The listing comes from the HELD entry; with `
     wrappers) + `context.ts` (`runContext`, the AsyncLocalStorage that carries run id, emit and state
     into tools). Neither is public API.
   - `cli/` — the `dd-agent` REPL (`start.ts` entry, `args.ts` flags + `--help`, `config.ts` env →
-    `IAgentConfig`, `run.ts` the REPL and its slash commands, `live.ts` what a line typed _while_ a
+    `IAgentConfig`, `run.ts` the REPL and its slash commands, `live.ts` what a line typed *while* a
     run goes means, `questions.ts` the approval / elicitation / skill questions at the prompt -
     `skillApprovalPrompt` says a generated skill's "no checksums" and "SKILL.md alone": one at a
     time, and one the agent stops waiting for - its `signal` aborted - closed with one line, the
@@ -595,7 +595,6 @@ The release, live-model, autoupdate and Claude workflows now live at the monorep
 file name or command differs, the root file is right.
 
 This repo follows the unified `autoupdate-with-claude` baseline (same template across siblings). Several workarounds are intentional:
-
 - `autoupdate.yml` uses `GITHUB_TOKEN` and explicitly dispatches `test.yml` (the `CI` workflow) after PR creation, because events created via `GITHUB_TOKEN` don't trigger `pull_request` workflows.
 - `autoupdate.yml` dispatches `claude.yml` directly via `workflow_dispatch` instead of relying on an `@claude` PR comment.
 - Releases stay wired through `release.yml` (npm Trusted Publisher), which fires via `workflow_run` after a successful CI on `main`. There is no `release-on-version-bump.yml` here — it would conflict with the existing tag/publish chain.

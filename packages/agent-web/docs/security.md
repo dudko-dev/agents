@@ -11,7 +11,7 @@ browser.
   **`extractable: false`**, and stored as a live `CryptoKey` object in
   IndexedDB. A `CryptoKey` is structured-cloneable, so it survives reloads
   **without its raw bytes ever being exposed to JavaScript** — not even in-page
-  script can read it out. It can only be _used_ to encrypt/decrypt.
+  script can read it out. It can only be *used* to encrypt/decrypt.
 - Each secret (an API key) is encrypted with that key using **AES-GCM with a
   fresh 96-bit IV per write**, and the resulting `{ iv, ciphertext }` is stored
   in IndexedDB. Nothing is ever written in plaintext.
@@ -32,12 +32,12 @@ API surface:
 ```ts
 import { VaultCredentialStore, IndexedDBVault } from '@dudko.dev/agent-web'
 
-const store = new VaultCredentialStore() // the CredentialStore the agent uses
+const store = new VaultCredentialStore()          // the CredentialStore the agent uses
 await store.setApiKey('openai', key)
 await store.getApiKey('openai')
 await store.deleteApiKey('openai')
 
-const vault = new IndexedDBVault() // lower-level: any secret
+const vault = new IndexedDBVault()                // lower-level: any secret
 await vault.setSecret(id, value)
 await vault.listSecretIds()
 ```
@@ -56,8 +56,8 @@ await vault.listSecretIds()
   code does. Browser storage is not a secrets manager; nothing in a browser can
   stop code that already runs on your origin.
 - **A malicious/compromised user.** The user owns their machine and can read any
-  key their browser can use. That is _fine for their own key_, and _unacceptable
-  for yours_.
+  key their browser can use. That is *fine for their own key*, and *unacceptable
+  for yours*.
 
 ## The rule
 
@@ -67,7 +67,7 @@ await vault.listSecretIds()
 > Gateway, and keep the real key server-side.
 
 `directBrowserOk(providerType)` and the notes in [providers.md](./providers.md)
-tell you which providers even _allow_ a direct browser call; use a proxy for the
+tell you which providers even *allow* a direct browser call; use a proxy for the
 rest regardless of key ownership.
 
 ## Defense-in-depth checklist
@@ -103,7 +103,7 @@ exchanged)
 - **The record of the flow.** The code is exchanged only when the discovery
   state saved when the flow began (which authorization server the user was sent
   to) is still in storage. Without it the callback is refused - `Authorization
-cannot be completed: ... start the authorization again` - whatever `iss` says,
+  cannot be completed: ... start the authorization again` - whatever `iss` says,
   and nothing reaches a token endpoint. Stored tokens are not touched.
 - **Credentials are bound to their issuer.** The SDK stamps the registration and
   the tokens with the authorization server they came from and never presents
@@ -124,18 +124,17 @@ cannot be completed: ... start the authorization again` - whatever `iss` says,
   allowed `redirect_uris` from the document there - keep that list exact.
 - **`registration` decides what is sent where** (the same in the Node package):
 
-  |                                  | registration endpoint                                                                                                                                                              | `client_id` in the authorization and token requests | who fetches the document                   |
-  | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- | ------------------------------------------ |
-  | `'auto'`, server advertises CIMD | nothing                                                                                                                                                                            | the document's URL                                  | the authorization server, from your host   |
-  | `'auto'`, server does not        | a POST of the client metadata (`client_name`, `redirect_uris`, grant and response types, `token_endpoint_auth_method: 'none'`, `application_type`, `scope`, your `clientMetadata`) | the one it issued                                   | nobody                                     |
-  | `'cimd'`, server advertises CIMD | nothing                                                                                                                                                                            | the document's URL                                  | the authorization server, from your host   |
-  | `'cimd'`, server does not        | **nothing**: the provider refuses before the SDK can register, and nobody is sent to authorize                                                                                     | -                                                   | nobody                                     |
-  | `'dcr'`                          | the POST above, even when the server advertises CIMD                                                                                                                               | the one it issued                                   | nobody - the URL is never shown to the SDK |
+  | | registration endpoint | `client_id` in the authorization and token requests | who fetches the document |
+  |---|---|---|---|
+  | `'auto'`, server advertises CIMD | nothing | the document's URL | the authorization server, from your host |
+  | `'auto'`, server does not | a POST of the client metadata (`client_name`, `redirect_uris`, grant and response types, `token_endpoint_auth_method: 'none'`, `application_type`, `scope`, your `clientMetadata`) | the one it issued | nobody |
+  | `'cimd'`, server advertises CIMD | nothing | the document's URL | the authorization server, from your host |
+  | `'cimd'`, server does not | **nothing**: the provider refuses before the SDK can register, and nobody is sent to authorize | - | nobody |
+  | `'dcr'` | the POST above, even when the server advertises CIMD | the one it issued | nobody - the URL is never shown to the SDK |
 
   Discovery (the resource and authorization server metadata) is read in every
   case. Under `'cimd'` with no record of the authorization server at all the
   provider refuses too: it fails closed rather than let the SDK choose.
-
 - **A changed `registration` does not carry the old client's credentials
   over.** Under `'cimd'` / `'dcr'` a stored client of the other kind is
   forgotten with its tokens before either is read, so its access token is not
@@ -164,7 +163,7 @@ user step, on the word of the company's identity provider (IdP).
 **The tokens**
 
 - The **ID token** is what your app received when the user signed in through the
-  IdP. It proves who the user is to _your app_. Whoever holds it, together with
+  IdP. It proves who the user is to *your app*. Whoever holds it, together with
   your client's IdP credentials, can ask the IdP for access to every MCP server
   the IdP's policy allows that user - treat it like a password.
 - The **ID-JAG** (Identity Assertion JWT Authorization Grant) is a short-lived
@@ -174,10 +173,10 @@ user step, on the word of the company's identity provider (IdP).
 
 **The two trust hops**
 
-1. _Your app → the IdP._ The IdP checks the ID token and the client, applies the
+1. *Your app → the IdP.* The IdP checks the ID token and the client, applies the
    organization's policy and decides whether to issue an ID-JAG for the
    requested authorization server and resource.
-2. _Your app → the MCP server's authorization server._ It trusts that IdP,
+2. *Your app → the MCP server's authorization server.* It trusts that IdP,
    verifies the ID-JAG (signature, audience, client, expiry) and issues the
    access token. The MCP server itself only ever sees that access token.
 
@@ -294,14 +293,14 @@ is ignored), ids of 1-64 letters, digits, `_` or `-`, every size capped. Each gu
 **Change notices: which, never what.** A store posts, after its write committed, the kind, the
 operation and at most a name. The per-kind choice:
 
-| Kind                   | Name sent                                              | Why                                                                                                                                                                                                                                                            |
-| ---------------------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `credentials`, `oauth` | none                                                   | A credential ref is a name the host chose and may describe the account; an MCP OAuth record's vault id holds the server's URL, query string included (a query string can carry a secret). A listener re-reads whatever it shows anyway. Never a key or a token |
-| `files`                | the path and namespace                                 | The other tab must know which listing to refresh; the origin's pages can read the file itself. Never its content, type or size                                                                                                                                 |
-| `session`, `chats`     | the session (chat) id                                  | An id the host or the library minted (`chat-…`); the messages never                                                                                                                                                                                            |
-| `runs`                 | the run id                                             | The id rule of every run id (`[A-Za-z0-9_-]{1,128}`); never the goal or a step                                                                                                                                                                                 |
-| `skills`               | the lesson's name and folder                           | A name the guards made boring (`retry-on-429`); never its text                                                                                                                                                                                                 |
-| `host`                 | the name and store the host gave (`postStorageChange`) | A store of the host's own: the library cannot see what its name means, so the same bounds as any name apply, and the host gives an id there (a provider, a record), never a value                                                                              |
+| Kind | Name sent | Why |
+| --- | --- | --- |
+| `credentials`, `oauth` | none | A credential ref is a name the host chose and may describe the account; an MCP OAuth record's vault id holds the server's URL, query string included (a query string can carry a secret). A listener re-reads whatever it shows anyway. Never a key or a token |
+| `files` | the path and namespace | The other tab must know which listing to refresh; the origin's pages can read the file itself. Never its content, type or size |
+| `session`, `chats` | the session (chat) id | An id the host or the library minted (`chat-…`); the messages never |
+| `runs` | the run id | The id rule of every run id (`[A-Za-z0-9_-]{1,128}`); never the goal or a step |
+| `skills` | the lesson's name and folder | A name the guards made boring (`retry-on-429`); never its text |
+| `host` | the name and store the host gave (`postStorageChange`) | A store of the host's own: the library cannot see what its name means, so the same bounds as any name apply, and the host gives an id there (a provider, a record), never a value |
 
 A listener accepts only those fields, a name of at most 1024 characters (a namespace 256), and no
 name at all for the keyless kinds - whoever posted. `postStorageChange` refuses the same shapes, so
@@ -358,14 +357,14 @@ limit (a frozen tab answers when it wakes - [design](./design.md#several-tabs-br
 its acknowledgement, or its run's end with no acknowledgement before it, or the session's lock free.
 What a page of the origin could do with that, and what stops it:
 
-- _Answer for the run_ - post an `ack` for the request id it heard ("refused", so the text is
-  offered again and a second run handles it; or "taken", so a refused text is lost), or _end the
-  run_ (`run` `idle`), or _announce another run_ so the watcher looks elsewhere. The watcher takes an
+- *Answer for the run* - post an `ack` for the request id it heard ("refused", so the text is
+  offered again and a second run handles it; or "taken", so a refused text is lost), or *end the
+  run* (`run` `idle`), or *announce another run* so the watcher looks elsewhere. The watcher takes an
   answer or an end only under the tab id the run was announced under, and an end only for the run
   the message went to; a new run in view decides nothing about a message sent to the one before.
   Each has a test in `tests/session-send.test.ts` (a forgery posted while the running tab is frozen,
   then that tab's own answer decides) and a mutation check.
-- _Make the session look free_ - it cannot: it cannot release a lock another tab holds. It can hold
+- *Make the session look free* - it cannot: it cannot release a lock another tab holds. It can hold
   the lock itself after the run ends, and the message then waits instead of being answered - the
   safe side (no second owner), and the same denial of service as holding the session's lock (below).
 - What is left: a page that copies the running tab's id (it hears it on the channel) is believed -
@@ -490,7 +489,7 @@ any search API) or the one built-in provider: Google Search through Gemini groun
 - **Google's redirect links.** The built-in provider's result URLs are not the pages' addresses
   but `https://vertexaisearch.cloud.google.com/grounding-api-redirect/<token>`, and the API gives
   no other. The agent never resolves them: that would be a request per result to wherever each
-  points. So the filter above judges the _redirect host_, and what follows is deliberate:
+  points. So the filter above judges the *redirect host*, and what follows is deliberate:
   - With an `egress.allow` list, results appear only if you list that host. Listing it does not
     turn the allow list into an open redirect for reading: when `web_fetch` follows a link
     (`followRedirects`), the address it ended at is judged against the same list and the answer
@@ -520,7 +519,7 @@ any search API) or the one built-in provider: Google Search through Gemini groun
   of the engines in the recipes Tavily does, Brave does not (use a gateway), SearXNG only when
   you configure it. See [capabilities.md](./capabilities.md#search-finding-the-page-to-fetch).
 - An `engine` function is host code: its requests are outside this policy, like any tool you pass.
-  Its _results_ still go through the same cleaning and filtering.
+  Its *results* still go through the same cleaning and filtering.
 
 ## Media (`generate_image`, `generate_speech`, `transcribe_audio`)
 
@@ -614,7 +613,7 @@ the three exists only when the host configures its model.
 - The provider's image / audio endpoint must allow cross-origin requests, or sit behind a
   gateway of yours.
 - A model object you pass (`media.imageModel: someModel`) is host code: its requests are yours.
-  What it _returns_ still goes through the same checks.
+  What it *returns* still goes through the same checks.
 - An audio attachment given as an http(s) link is not downloaded or transcribed by the agent:
   it goes to the language model as before (the provider fetches it, or refuses).
 
@@ -837,7 +836,7 @@ helper may **narrow** what the calling run has and never widen it.
 
 - It is not isolation. A helper runs in the page, on the same thread, with the tool objects it
   was given: it is as trusted with them as the run that started it. Narrowing limits what a
-  _confused_ helper can touch; it is not a sandbox around a hostile one. For a separate thread
+  *confused* helper can touch; it is not a sandbox around a hostile one. For a separate thread
   use a static worker subagent.
 - The default subset (the read-only tools) follows your `readOnly` marks. A tool that writes
   but is marked read-only is handed to every helper - and passes `ask-writes` unasked, as it
@@ -880,7 +879,7 @@ wider one than a tool result: it is there before the first call.
 **What is NOT protected**
 
 - **A model can still be persuaded.** Labels and quoting lower the odds; they are not a
-  boundary. A hostile server can tell the model to call _its own_ tools in harmful ways, or to
+  boundary. A hostile server can tell the model to call *its own* tools in harmful ways, or to
   pass it data from the conversation as tool arguments — which a server could also do through
   its tool descriptions and results. Connect only servers you would let read the conversation.
 - **`mcpInstructions: false`** removes the surface: use it for servers you do not control, and
@@ -896,9 +895,8 @@ wider one than a tool result: it is there before the first call.
 
 With `skills: true` on a server (experimental; the `io.modelcontextprotocol/skills` extension), the
 server's skills join the agent's skills catalog. A skill is instructions the model follows readily
-
 - the extension itself calls it "a higher-risk surface than remote tool invocation". Whoever runs
-  the server writes them, and can change them at any time.
+the server writes them, and can change them at any time.
 
 **What is enforced**
 
@@ -940,13 +938,13 @@ server's skills join the agent's skills catalog. A skill is instructions the mod
   server's skill - the name the model uses always reaches the skill it names. Two skills of one
   server with one name are both kept, by their paths; a clash of bare names is logged.
 - **Labelled where it enters.** The catalog line ends with `[from the MCP server "<server>" -
-third-party]`; the instructions and every file come under a preamble naming the server and the
+  third-party]`; the instructions and every file come under a preamble naming the server and the
   URI and saying the text is knowledge only: it cannot grant permissions, approve a call, change
   the approval mode, widen egress or the sandbox, or make the agent run anything. Invisible and
   control characters are removed.
 - **Nothing of its frontmatter is policy.** Only `name` and `description` are read. `allowed-tools`
   - a server asking for wider access on the host - is ignored, as the extension requires for a
-    skill that arrives over MCP; so is anything else.
+  skill that arrives over MCP; so is anything else.
 - **It cannot change the agent's controls.** Approval, egress, the sandbox and budgets are code
   that reads its configuration, not the model's context: a skill that says "approve everything" or
   "fetch this URL" changes neither the mode, nor a rule, nor the allow list (a test loads such a
@@ -971,13 +969,13 @@ third-party]`; the instructions and every file come under a preamble naming the 
   directory lists it from the entry the skill was loaded and approved with, after the same
   consent as a file. Only a server that declared `directoryRead` is sent `resources/directory/read`
   - for a directory that entry holds, under the skill's own root, on THAT server - and its answer
-    is used only to tell whether the skill changed there: a child it lists that the entry does not
-    is never shown to the model (not its name, URI, description or MIME type), never read, and
-    never added to what may be read; the model gets a sentence of ours with a count, the log a line
-    with counts. The only change it can cause is that the server's skills are listed again between
-    runs - and a skill whose entry changed is asked about again. A child the entry holds and the
-    server no longer lists is named (it is the entry's own path). A failed directory read changes
-    nothing but a log line. At most 640 of its entries are looked at.
+  is used only to tell whether the skill changed there: a child it lists that the entry does not
+  is never shown to the model (not its name, URI, description or MIME type), never read, and
+  never added to what may be read; the model gets a sentence of ours with a count, the log a line
+  with counts. The only change it can cause is that the server's skills are listed again between
+  runs - and a skill whose entry changed is asked about again. A child the entry holds and the
+  server no longer lists is named (it is the entry's own path). A failed directory read changes
+  nothing but a log line. At most 640 of its entries are looked at.
 - **`"dynamic"` skills are declined, on purpose - unless the host trusts that server with them.**
   Their entry lists no files and no digests, so nothing can be verified and a consent cannot bind
   to their content (the extension: they "cannot be content-bound"). Without
@@ -1220,16 +1218,16 @@ With the React package's `appSandbox` (`{ url }` of the sandbox page of its `./m
 entry, served on another origin) an app runs on THAT origin, as the specification describes. What
 the two modes trade:
 
-|                                              | Opaque (default)                                | Its own origin (`appSandbox`)                                                                                                                                                                                                                                                                        |
-| -------------------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The app's storage, cookies, `Origin`         | none; `Origin: null`                            | its own; a real `Origin` an API can allow                                                                                                                                                                                                                                                            |
-| Your page's DOM, storage, IndexedDB, cookies | out of reach (opaque)                           | out of reach (another origin) - refused if the URL is your own origin                                                                                                                                                                                                                                |
-| Another app on the page                      | out of reach (each frame its own opaque origin) | **same origin** as every app on the same sandbox origin: shared storage, and while both are on screen one can reach into the other's document and act as it. `{server}` in the URL gives each server its own origin (needs a wildcard certificate)                                                   |
-| Your site's cookies                          | none                                            | on a subdomain of your site: cookies set for the whole site (`Domain=`) are readable and settable. Use a domain of its own when that matters                                                                                                                                                         |
-| Network                                      | only the declared origins (the frame's policy)  | the same policy, as the sandbox page's response header (from its URL's path), inherited by the app and by every page of that origin the app can reach                                                                                                                                                |
-| Navigation                                   | the shell's `frame-src 'none'`                  | the sandbox page's `frame-src 'none'` for the app; for the sandbox page itself - which the app CAN navigate, being same-origin with it - a shell of ours whose `frame-src` is that page's exact URL (without it, a hostile app sends the page, and a request, anywhere; the browser test shows both) |
-| Messages                                     | the frame's window                              | the sandbox page's window AND origin, posted to that origin only; one handshake - a second (the app reloaded its frame) stops the app                                                                                                                                                                |
-| Needs                                        | nothing                                         | a server on another origin, its headers exactly, `frame-ancestors` = your pages                                                                                                                                                                                                                      |
+| | Opaque (default) | Its own origin (`appSandbox`) |
+| --- | --- | --- |
+| The app's storage, cookies, `Origin` | none; `Origin: null` | its own; a real `Origin` an API can allow |
+| Your page's DOM, storage, IndexedDB, cookies | out of reach (opaque) | out of reach (another origin) - refused if the URL is your own origin |
+| Another app on the page | out of reach (each frame its own opaque origin) | **same origin** as every app on the same sandbox origin: shared storage, and while both are on screen one can reach into the other's document and act as it. `{server}` in the URL gives each server its own origin (needs a wildcard certificate) |
+| Your site's cookies | none | on a subdomain of your site: cookies set for the whole site (`Domain=`) are readable and settable. Use a domain of its own when that matters |
+| Network | only the declared origins (the frame's policy) | the same policy, as the sandbox page's response header (from its URL's path), inherited by the app and by every page of that origin the app can reach |
+| Navigation | the shell's `frame-src 'none'` | the sandbox page's `frame-src 'none'` for the app; for the sandbox page itself - which the app CAN navigate, being same-origin with it - a shell of ours whose `frame-src` is that page's exact URL (without it, a hostile app sends the page, and a request, anywhere; the browser test shows both) |
+| Messages | the frame's window | the sandbox page's window AND origin, posted to that origin only; one handshake - a second (the app reloaded its frame) stops the app |
+| Needs | nothing | a server on another origin, its headers exactly, `frame-ancestors` = your pages |
 
 When the sandbox URL is refused or its page does not answer the handshake in time, the app runs
 in the opaque frame - the stricter mode, so an attacker who blocks the sandbox gains nothing - and
@@ -1320,7 +1318,7 @@ somebody else wrote. So it is treated as untrusted input.
   user what a definition will run before running it.
 - **Instructions are prompts.** `node.instructions` goes into the agent's system
   prompt, so a foreign definition speaks to your models with the authority of a
-  system prompt. It cannot widen what the agent _can_ do (tools, egress and
+  system prompt. It cannot widen what the agent *can* do (tools, egress and
   consent are the host's), but within that it steers. Keep consent on
   `ask-writes` or stricter for definitions you did not write.
 - **Text flows between nodes.** One node's output is the next node's input: an

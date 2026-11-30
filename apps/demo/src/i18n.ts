@@ -403,6 +403,8 @@ export const ES_LABELS: AgentLabels = {
   },
   fileOpen: (name) => `Abrir ${name}`,
   fileClose: (name) => `Cerrar la vista previa de ${name}`,
+  fileLinkOpen: (text, name) =>
+    text.trim() === name ? `Abrir ${name}` : `${text} - abrir el archivo ${name}`,
   fileDownload: (name) => `Descargar ${name}`,
   fileBy: (name) => `de ${name}`,
   fileGone: 'ya no está en el espacio de trabajo',
@@ -908,6 +910,8 @@ export const DE_LABELS: AgentLabels = {
   },
   fileOpen: (name) => `${name} öffnen`,
   fileClose: (name) => `Vorschau von ${name} schließen`,
+  fileLinkOpen: (text, name) =>
+    text.trim() === name ? `${name} öffnen` : `${text} - Datei ${name} öffnen`,
   fileDownload: (name) => `${name} herunterladen`,
   fileBy: (name) => `von ${name}`,
   fileGone: 'nicht mehr im Arbeitsbereich',

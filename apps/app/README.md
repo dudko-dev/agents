@@ -108,14 +108,14 @@ models - the app picks the cheapest that searches from the provider's own list, 
 another. The page says what a search sends (the query the assistant writes - never your
 conversation or files - to that provider, with your key for it) and what it may cost.
 
-| Provider   | How it searches                                                                                                                     | What it costs (2026-11)                                                                                                                   |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Google AI  | Google Search through Gemini grounding (the core's `search: { provider: 'google' }`): a short `generateContent` call with the query | a few hundred tokens; the free tier allows about 20 a day per model and key, and newer accounts and the 3.x models had none when measured |
-| Anthropic  | the Messages API's web search tool, one search per call                                                                             | $10 / 1,000 searches + tokens; an administrator can switch it off                                                                         |
-| OpenAI     | the Responses API's `web_search`                                                                                                    | $10 / 1,000 with a reasoning model, $25 without, + tokens                                                                                 |
-| OpenRouter | its `web` plugin on Exa                                                                                                             | about $0.007 a search from your credits + tokens                                                                                          |
-| Kimi       | its Responses API's `web_search` (K3 models)                                                                                        | $0.005 a search + tokens                                                                                                                  |
-| Qwen       | Model Studio's Responses API `web_search`                                                                                           | $10 / 1,000 (Singapore), about $0.57 (Beijing) + tokens                                                                                   |
+| Provider | How it searches | What it costs (2026-11) |
+| --- | --- | --- |
+| Google AI | Google Search through Gemini grounding (the core's `search: { provider: 'google' }`): a short `generateContent` call with the query | a few hundred tokens; the free tier allows about 20 a day per model and key, and newer accounts and the 3.x models had none when measured |
+| Anthropic | the Messages API's web search tool, one search per call | $10 / 1,000 searches + tokens; an administrator can switch it off |
+| OpenAI | the Responses API's `web_search` | $10 / 1,000 with a reasoning model, $25 without, + tokens |
+| OpenRouter | its `web` plugin on Exa | about $0.007 a search from your credits + tokens |
+| Kimi | its Responses API's `web_search` (K3 models) | $0.005 a search + tokens |
+| Qwen | Model Studio's Responses API `web_search` | $10 / 1,000 (Singapore), about $0.57 (Beijing) + tokens |
 
 DeepSeek has no web search, so it is not offered. Each search is a request of its own to that
 provider's host, made from the page like every other call (no relay); the results come back as
@@ -128,18 +128,18 @@ nothing is switched or retried by itself.
 
 ## Files: what is kept where, and the limits
 
-|                              |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Where                        | IndexedDB database `agent-app-files` (its own: deleting files never touches the keys)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| Folders                      | `/attachments` (sent with a message), `/uploads` (the Files panel), `/media` (generated pictures), anything else the assistant wrote                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| One file                     | at most 10 MB; a larger one, or one the browser has no room for, is refused in words                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| An attached PDF              | converted when attached, saved when the message is SENT: the PDF as it came, plus `name.md`; one removed before sending leaves nothing. A document over 40 000 characters is sent as its beginning (`name.excerpt.md`) with the path of the whole text                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| Download all (.zip)          | made in the browser: every file under its path; up to 512 MB of files together, otherwise said in words                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| An HTML file                 | drawn in a sandboxed frame: static (its scripts never run), no network, no access to the app; "Source" shows its text                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| A scanned PDF (no text)      | its pages as pictures, when the chat model reads images: the first 20 pages (the rest are named to the model and to you), each the page's own picture out of the PDF made smaller in a worker (1568 px / 1.15 MP, JPEG, at most 800 KB; a page over 40 MP is not decoded), saved when sent as `name-page-N.jpg` next to the PDF and the note `name.scan.md`; the attachment says how many pages the assistant sees. "Reading the scan…: page 3 of 20" above the composer has Stop (the pages read so far go). With a model that reads no images nothing is read, and the attachment and the model are told. A text PDF with scanned pages: its text, and those pages as pictures. Not in the search over your files (no text) |
-| PDF → Markdown, raster → SVG | one Web Worker per job, stopped after 60 s; a trace works on at most 2 megapixels                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `sql_load_file`              | 8 million characters, 200 000 rows, 200 columns of one file; the task's database stays capped at 64 MB                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| Images made                  | 4 per answer; a refusal (no quota on the key) is said in words - never retried, no other model tried                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| | |
+| --- | --- |
+| Where | IndexedDB database `agent-app-files` (its own: deleting files never touches the keys) |
+| Folders | `/attachments` (sent with a message), `/uploads` (the Files panel), `/media` (generated pictures), anything else the assistant wrote |
+| One file | at most 10 MB; a larger one, or one the browser has no room for, is refused in words |
+| An attached PDF | converted when attached, saved when the message is SENT: the PDF as it came, plus `name.md`; one removed before sending leaves nothing. A document over 40 000 characters is sent as its beginning (`name.excerpt.md`) with the path of the whole text |
+| Download all (.zip) | made in the browser: every file under its path; up to 512 MB of files together, otherwise said in words |
+| An HTML file | drawn in a sandboxed frame: static (its scripts never run), no network, no access to the app; "Source" shows its text |
+| A scanned PDF (no text) | its pages as pictures, when the chat model reads images: the first 20 pages (the rest are named to the model and to you), each the page's own picture out of the PDF made smaller in a worker (1568 px / 1.15 MP, JPEG, at most 800 KB; a page over 40 MP is not decoded), saved when sent as `name-page-N.jpg` next to the PDF and the note `name.scan.md`; the attachment says how many pages the assistant sees. "Reading the scan…: page 3 of 20" above the composer has Stop (the pages read so far go). With a model that reads no images nothing is read, and the attachment and the model are told. A text PDF with scanned pages: its text, and those pages as pictures. Not in the search over your files (no text) |
+| PDF → Markdown, raster → SVG | one Web Worker per job, stopped after 60 s; a trace works on at most 2 megapixels |
+| `sql_load_file` | 8 million characters, 200 000 rows, 200 columns of one file; the task's database stays capped at 64 MB |
+| Images made | 4 per answer; a refusal (no quota on the key) is said in words - never retried, no other model tried |
 
 A file is **data**. Its name is one path segment of the workspace whatever it was called on the
 device; a path the assistant gives a tool cannot leave the workspace; an SVG or HTML file is never
@@ -254,8 +254,8 @@ chats** (on by default - it is local and costs nothing).
   plain text, one line per line, cut.
 - **Matching** is by words: case and accents do not matter ("cafe" finds "Café"), in any language
   - Chinese, Japanese and Korean by pairs of characters. Word endings do: there is no stemming
-    (a word of 4 letters or more also finds the longer words it begins - "garden" finds "gardens",
-    "договор" finds "договора" - but "сад" does not find "саду").
+  (a word of 4 letters or more also finds the longer words it begins - "garden" finds "gardens",
+  "договор" finds "договора" - but "сад" does not find "саду").
 - **Caps**: a file over 2 MB is left out (and the assistant is told how many were); the index
   holds about 8 million characters in all - the newest files and chats first, the oldest left out
   and counted; a chat's newest 300,000 characters.
@@ -295,11 +295,11 @@ app saved one). While the app has not read your keys or the model's listing yet 
 listing again), nothing more is sent and nothing is deleted; then it carries on as it was - a
 Stop stays a Stop, a failure waits for Try again, and a batch already sent is kept.
 
-| Provider  | Model the app picks (you can pick another)                         | Price (read 2026-11-29)                  |
-| --------- | ------------------------------------------------------------------ | ---------------------------------------- |
-| Google AI | `gemini-embedding-001` (768 numbers each), or `gemini-embedding-2` | $0.15 / $0.20 per million tokens         |
-| OpenAI    | `text-embedding-3-small` (768), `-3-large`, `ada-002`              | $0.02 / $0.13 / $0.10 per million tokens |
-| Qwen      | `text-embedding-v4` / `-v3` (768), at your key's region            | about $0.07 per million tokens           |
+| Provider | Model the app picks (you can pick another) | Price (read 2026-11-29) |
+| --- | --- | --- |
+| Google AI | `gemini-embedding-001` (768 numbers each), or `gemini-embedding-2` | $0.15 / $0.20 per million tokens |
+| OpenAI | `text-embedding-3-small` (768), `-3-large`, `ada-002` | $0.02 / $0.13 / $0.10 per million tokens |
+| Qwen | `text-embedding-v4` / `-v3` (768), at your key's region | about $0.07 per million tokens |
 
 Not offered: Anthropic, DeepSeek and Kimi have no embedding API; OpenRouter's embeddings could
 not be checked from here (its listing keeps no embedding model) - a follow-up.
@@ -425,11 +425,11 @@ Settings → Voice: three switches, each on by default, and what each sends wher
   **provider's voice** (you choose it): the answer's text goes to that provider with your key
   each time you press Listen, and its audio is played in the page.
 
-| Provider   | Speech to text                                                                                                                                     | Read aloud                                          | What it costs (2026-11)                                                                                    |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Google AI  | `gemini-3.5-transcribe` (the Interactions API)                                                                                                     | the Gemini TTS models (Flash-Lite first), 30 voices | billed as the model's tokens (about 25 audio tokens a second, measured); free-tier keys have a daily limit |
-| OpenAI     | `gpt-4o-mini-transcribe` / `gpt-4o-transcribe` / `whisper-1`                                                                                       | `gpt-4o-mini-tts`, `tts-1`, 9 voices                | about $0.003-0.006 a minute to transcribe; about $0.015 a minute to read (`gpt-4o-mini-tts`)               |
-| OpenRouter | a chat model whose listing says it takes audio (the cheapest priced one by default, or the one you choose), asked to write down only what was said | - (this device's voices)                            | that model's audio input at the prices OpenRouter lists for it                                             |
+| Provider | Speech to text | Read aloud | What it costs (2026-11) |
+| --- | --- | --- | --- |
+| Google AI | `gemini-3.5-transcribe` (the Interactions API) | the Gemini TTS models (Flash-Lite first), 30 voices | billed as the model's tokens (about 25 audio tokens a second, measured); free-tier keys have a daily limit |
+| OpenAI | `gpt-4o-mini-transcribe` / `gpt-4o-transcribe` / `whisper-1` | `gpt-4o-mini-tts`, `tts-1`, 9 voices | about $0.003-0.006 a minute to transcribe; about $0.015 a minute to read (`gpt-4o-mini-tts`) |
+| OpenRouter | a chat model whose listing says it takes audio (the cheapest priced one by default, or the one you choose), asked to write down only what was said | - (this device's voices) | that model's audio input at the prices OpenRouter lists for it |
 
 Not offered: Anthropic, DeepSeek and Kimi have no speech API; Qwen's speech-to-text models are not
 in its model list (the app offers only listed models) and its voices answer with a link to a file
@@ -545,17 +545,16 @@ can be any model of any connected provider:
 With two or more providers connected the assistant has one more tool, `ask_model` - the core's
 `createSubagentTool` with a PROFILE per model it may hand a task to:
 
-| Profile                                                             | Model                                                                             |
-| ------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `deep`                                                              | the strongest model of all the connected providers (Auto across providers' Smart) |
-| `fast`                                                              | the cheapest capable one (Auto across providers' Fast)                            |
-| `gemini`, `claude`, `gpt`, `openrouter`, `deepseek`, `qwen`, `kimi` | that provider's smart model (one per connected provider)                          |
+| Profile | Model |
+| --- | --- |
+| `deep` | the strongest model of all the connected providers (Auto across providers' Smart) |
+| `fast` | the cheapest capable one (Auto across providers' Fast) |
+| `gemini`, `claude`, `gpt`, `openrouter`, `deepseek`, `qwen`, `kimi` | that provider's smart model (one per connected provider) |
 
 Each profile's description says when to use it, so the assistant can decide to ask another model
-
 - or do it because you asked ("ask Claude to review this"). A helper sees only the task it is
-  given and the files of the workspace; its answer comes back as the tool's result, and the chat
-  shows it under the step with its profile, the model it ran on, its tokens and its time.
+given and the files of the workspace; its answer comes back as the tool's result, and the chat
+shows it under the step with its profile, the model it ran on, its tokens and its time.
 
 Bounded, conservatively (`HELPER_LIMITS` in `agent/helpers.ts`): at most 4 helpers per answer and
 2 at once; each with a short loop (4 steps, 12 tool calls), 200 000 tokens and 3 minutes; its
@@ -600,8 +599,8 @@ A NEW file of yours never replaces another:
 
 - an upload (`/uploads/`) or an attachment (`/attachments/`) whose name is taken gets a free one
   - `report-2.pdf`, `report-3.pdf`, … (the extension kept, the name within 80 characters) -
-    unless its bytes are exactly the file that is there: then that file is the one, and nothing is
-    kept twice. The message is told the path its file really has;
+  unless its bytes are exactly the file that is there: then that file is the one, and nothing is
+  kept twice. The message is told the path its file really has;
 - names are cleaned first (`a b.pdf` and `a_b.pdf`, or two Unicode forms of one name, are one
   name), so such a pair is handled the same way;
 - the workspace tells `Report.PDF` from `report.pdf` (the assistant may write both), but a new
@@ -624,16 +623,16 @@ the start screen, or in Settings → App and data) and pick the file.
 
 **Back up** downloads `agent-backup-YYYY-MM-DD.zip`:
 
-| In it         |                                                                                                                                                                                                                        |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Chats         | every saved chat, with its tool calls, usage and attached pictures                                                                                                                                                     |
-| Settings      | as stored (with their version: an older backup is read by a newer app) - since settings version 4 with the model of each role (`{ provider, id }`), "Auto across providers" and the one model of the menu              |
+| In it | |
+| --- | --- |
+| Chats | every saved chat, with its tool calls, usage and attached pictures |
+| Settings | as stored (with their version: an older backup is read by a newer app) - since settings version 4 with the model of each role (`{ provider, id }`), "Auto across providers" and the one model of the menu |
 | Model choices | the image model per provider, and the per-tier picks of an install from before settings version 4 (read as the chat provider's while the settings have no per-role record) - not the model lists, which are read again |
-| Skills        | your own (the built-in ones come with the app)                                                                                                                                                                         |
-| MCP servers   | the list: names, addresses, how they sign in, header NAMES                                                                                                                                                             |
-| Memory        | the assistant's notes (since backup version 2) and its lessons (since version 3), as data - not under the passphrase (see "Memory")                                                                                    |
-| Files         | the workspace, when "Include files" is ticked (the default); up to 512 MB together, as "Download all"                                                                                                                  |
-| Keys          | ONLY with a passphrase: every connected provider's key (and region) and the MCP header values                                                                                                                          |
+| Skills | your own (the built-in ones come with the app) |
+| MCP servers | the list: names, addresses, how they sign in, header NAMES |
+| Memory | the assistant's notes (since backup version 2) and its lessons (since version 3), as data - not under the passphrase (see "Memory") |
+| Files | the workspace, when "Include files" is ticked (the default); up to 512 MB together, as "Download all" |
+| Keys | ONLY with a passphrase: every connected provider's key (and region) and the MCP header values |
 
 Not in it: the search index of your files and chats - it is built again from them after a restore.
 

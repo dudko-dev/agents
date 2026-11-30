@@ -1,38 +1,32 @@
 # 0.0.60 / 2026-11-29
 
 ### :tada: Enhancements
-
 - The REPL makes a reference picture over the bounds smaller instead of refusing it: with [`sharp`](https://sharp.pixelplumbing.com) installed (an optional peer, `npm install sharp` - loaded only with an image model and only if it resolves) `dd-agent` sets `media.fitReference` to the README's recipe - a PNG kept when its smaller copy fits, else a JPEG on white at 85 / 70 / 55, EXIF orientation applied, sharp's input bounded by the same 200 MP the agent checks from the header. `AGENT_MEDIA_FIT_REFERENCE`: `auto` (default) | `on` (sharp required) | `off`; the start line says which. Without sharp nothing changes. The library itself still ships no codec (#160)
 
 # 0.0.59 / 2026-11-29
 
 ### :tada: Enhancements
-
 - The model sees the picture it generated: `media.viewGenerated`. After a successful `generate_image`, an executor model that reads pictures gets the picture itself as an image part of that call's tool result, in its next request only; from the request after it the picture is taken out again and a line says it was shown. So the model can check a picture against the request, make a wrong one again and say later what it drew. The picture is never in the tool's output, an event, the trace, the result, a snapshot, the call journal or the conversation kept. Only for an adapter that sends a tool result's image as an image (Gemini, Claude, OpenAI's Responses API, xAI, DeepSeek), read from the model's `provider`; Chat Completions and OpenAI-compatible endpoints never get one, whatever the setting. Default: on for a model known to read pictures; `true` for any model of those adapters, `false` the path alone. Bounded at 1568 px / 3.75 MiB (a larger picture goes as `fitReference`'s copy, or not at all): about 1,100-1,600 input tokens once (#151)
 
 # 0.0.58 / 2026-11-29
 
 ### :tada: Enhancements
-
 - What a turn did: the runner keeps its own record of a run's tool calls, `result.actionRecord` (`[done: generate_image → /srv/media/image-….png (reference /srv/media/me.jpg used); lookup ×2]`), built from the run's events - each tool by name, `×n`, `failed` / `denied` / `unfinished`, media paths and whether generate_image's references were used, a helper's role, whether a question was answered (never the words); cleaned and capped at 300 characters. Store it with the answer: `withActionRecord(result.text, result.actionRecord)`, and the user's message as `neutralizeActionRecords(input)` (only the runner writes a record). A run that throws (a stop, a failure) carries it on the error, `actionRecordOf(err)`. `renderHistory` keeps it through the clip and adds `ACTION_RECORD_NOTE` to the user prompt while one is shown; compaction keeps the records of the turns it folds. The REPL keeps it, a cancelled turn too when a tool ran. New exports: `withActionRecord`, `actionRecordOf`, `neutralizeActionRecords`, `ACTION_RECORD_NOTE`, `ACTION_RECORD_MAX_CHARS` (#144, #147)
 - An oversized reference picture for `generate_image` can be made smaller instead of refused: `media.fitReference(picture, bounds, { signal })` (bounded by `media.fitTimeoutMs`, 30 s), asked only for a picture over 4096 px or 8 MiB and within the source bounds (50 MiB, 200 MP by the header); its answer goes through the same guards again. Over the 12 MiB total each picture gets an equal share, then the largest first. `fitReferenceInWorker(module)` runs the host's fitter in a `worker_threads` Worker (bytes transferred, terminated on answer or stop) (#145)
 
 # 0.0.57 / 2026-11-29
 
 ### :tada: Enhancements
-
 - Reference pictures for `generate_image({ prompt, images? })`: up to 4 pictures the run can already read (the person's photo, "like this") go with the prompt through the AI SDK's image prompt with images, to an image model that takes them. Which models take them: `media.imageInputs`, else the model object's own `supportsFileInputs` (unknown counts as no). A model that takes none is not refused: the picture is made from the text, nothing is read, and the result says so (`references: { used: false, count, paths, note }`). Guards: files the run can read only, PNG / JPEG / WebP judged by their bytes, `MEDIA_MAX_REFERENCE_IMAGES` (4), `MEDIA_MAX_REFERENCE_BYTES` (8 MiB) each and `MEDIA_MAX_REFERENCE_TOTAL_BYTES` (12 MiB) in all, `MEDIA_MAX_REFERENCE_SIDE` (4096 px, read from the header), all checked before the call is paid for; no bytes in the context or an event. `media.generated` carries `references?` (`{ used, count, paths }`). New exports: `acceptReference`, `imageDimensions`, `MEDIA_REFERENCE_TYPES` and the four caps; types `IImageSize`, `IReferenceUse` (#136)
 
 # 0.0.56 / 2026-11-29
 
 ### :tada: Enhancements
-
 - A `search.engine` may answer `{ results, usage?, summary?, note? }` instead of a bare list (a bare list works as before): `usage` - what the search spent - is checked (`searchUsageOf`: whole non-negative counts, the total recomputed, reasoning within the output) and charged like the `google` provider's, a `usage` event of phase `'search'` that counts in `result.usage`, `agent.usage`, `sessionUsage` and against `limits`; `summary` follows the provider's rule; `note` (one line, at most `SEARCH_MAX_NOTE_CHARS`, cleaned) goes with every result list. New exports: `searchEngineAnswer`, `searchUsageOf`, `SEARCH_MAX_NOTE_CHARS`, `ISearchEngineAnswer` (#128)
 
 # 0.0.55 / 2026-11-29
 
 ### :tada: Enhancements
-
 - `askUser` (off by default): the model may ask the person ONE closed question with 2-6 options instead of guessing - the built-in `ask_user` tool, answered by your `onQuestion(request, { signal })` with a choice, the person's own words (`allowOther`) or a decline. At most `maxPerRun` (3) per run, helpers and subagents included; each waits `timeoutMs` (5 min) and the step's own time limit stops meanwhile; a stop ends the wait. Events `user.question-asked` / `user.question-answered` carry the labels picked, never the person's own words. The question and options are the model's text, cleaned of control and bidi characters: show them as plain text
 - Under a call journal an answer of `{ park: true }` parks the turn until the person answers (the swarm's pending items)
 - CLI: `AGENT_ASK_USER=on` prints the agent's question with numbered choices; type a number, your own answer when it allows one, or Enter to skip
@@ -40,7 +34,6 @@
 # 0.0.54 / 2026-11-28
 
 ### :bug: Fixes
-
 - A model that reasons without being asked to (Gemini 2.5+, GPT-5 and others, with no `thinking` in the config) is no longer cut off by a default output cap: once a stage's call reports reasoning tokens, that stage has no default cap for this agent, and a plan, a replanner decision or a pipeline's route call the default cap cut off while the model reasoned is repeated once without it (a `retry` event says why; what the cut attempt cost is counted). An executor step is not repeated. A cap you set yourself stays
 - A run or a reconnect that arrives while the MCP tool list is being refreshed waits for the refresh and works on the new tools, instead of being refused with "Agent is refreshing tools; retry shortly"
 - The planner is told that only names from the skills list go in `skills`, never a tool's name
@@ -48,11 +41,9 @@
 # 0.0.53 / 2026-11-28
 
 ### :tada: Enhancements
-
 - A stage may run on a ready AI SDK model object: `model` (top level and per stage) takes an `AgentModel` next to a provider spec, so a host builds the model its own way (`providerType` / `apiKey` become optional with it). A subagent in a worker thread still needs a spec and says so
 
 ### :bug: Fixes
-
 - A run that failed or was stopped inside a step, or while writing the answer, resumes where it stood: its snapshot keeps the boundary it reached, and with a call journal the finished tool calls of that step are replayed instead of made again
 - A parked run lists its pending items in the order of the calls (by journal position), whatever order their records were written in
 - MCP tool output schemas are checked without code generation where the runtime forbids it (Cloudflare Workers and other runtimes without `new Function`)
@@ -61,13 +52,11 @@
 # 0.0.52 / 2026-11-28
 
 ### :bug: Fixes
-
 - With `persistence.journal`, `persistence.onRunStart` is no longer fail-open: a run whose start cannot be written ends as failed before its first step (an `error` event of phase `'plan'`, the snapshot `failed`). Such a run could never be resumed (no snapshot) nor started again under its id (it has journal entries), so a run replacing it would have repeated its tools' writes. Without a journal nothing changes: the write stays a warning
 
 # 0.0.51 / 2026-11-28
 
 ### :tada: Enhancements
-
 - Updated dependencies: ai
 - Scale-out hooks, all optional (without them nothing changes): every event carries `seq` and `attempt`, a total order across crashes, and a resume records its attempt before it emits anything; `runLease` (acquire, renew, a lost lease aborts the run and writes nothing more, `lease.lost`); `sharedLimits` (`beforeModelCall` may delay or refuse every language-model call, `ModelCallRefusedError`; `afterModelCall` gets the usage); `createSubagentTool({ isolation: 'remote', dispatch })` runs a subagent elsewhere; `examples/scale-out-memory.ts`
 - A call journal, `persistence.journal` (`append`, `load`; needs `loadRun`): every model response and tool result is on record before it is acted on, and a resume replays them instead of calling the model or the tool again (`journal.diverged` on the first mismatch)
@@ -76,13 +65,11 @@
 - `agent.run({ runId })`: a fresh run under the caller's id (refused when the id has a snapshot or journal entries); `isAuthError` exported
 
 ### :bug: Fixes
-
 - Pipelines: a `join: 'all'` inside a loop around a fan-out started only one branch; edges back to a loop's head are now left out before the start-everyone fallback
 
 # 0.0.50 / 2026-11-27
 
 ### :tada: Enhancements
-
 - MCP skills: `read_skill_file` on a directory path (`.`, `templates/`) lists its direct children, for every kind of skill. An MCP skill is listed from the entry it was approved with; where the server declared `directoryRead`, `resources/directory/read` is asked only to see whether the skill changed there - what it lists beyond the entry is counted, never named, a file it no longer lists is marked `notServed`, and the server's skills are re-read before the next run
 - MCP skills: `"dynamic"` skills (no checksums from the server), opt-in per server with `skills: { dynamic: true }`. Before the user is asked, the agent reads a copy of the skill (its `SKILL.md`, and every file where the server can list them) within bounds (512 files, 16 MiB, 64 directories, depth 8; 64 MiB per agent), computes the checksums itself and binds the consent to them; the model reads only that copy, from memory. Off by default: such skills are declined as before
 - CLI: `MCP_SERVERS` takes `skills` (`true` or `{ "consent", "dynamic" }`, with `"protocol": "auto"` or `"modern"`) and `connectTimeoutMs` per server; before a server's skill reaches the model the REPL shows it - whose it is, its size, the first lines of what the model would read - and asks `[y]es / [n]o / [a]lways for this server`
@@ -90,7 +77,6 @@
 # 0.0.49 / 2026-11-27
 
 ### :tada: Enhancements
-
 - **Breaking for `config.search`:** the Brave, Tavily and SearXNG adapters are gone from the library. `search` takes your own `engine` function (a few lines for any provider), or `provider: 'google'` - Google Search through Gemini grounding, with its tokens reported under the usage phase `'search'`
 - MCP 2026-07-28 per server: `protocol: 'legacy' | 'auto' | 'modern'` (`'legacy'` keeps the 2025 revisions, the default)
 - MCP elicitation: a server may ask the user something during a tool call - `onElicitation(request, { signal })` (form or URL), with limits per call and run; events `mcp.elicitation-requested` / `mcp.elicitation-answered`. Off by default
@@ -104,7 +90,6 @@
 # 0.0.48 / 2026-11-26
 
 ### :tada: Enhancements
-
 - MCP runs on the 2.x SDK (`@modelcontextprotocol/client` ^2.4, a dependency: nothing to install); the wire is unchanged (protocol 2025-11-25). Errors from the SDK lost the `MCP error <code>: ` prefix, and an authorization finished without stored discovery state is refused: authorize again
 - A 403 `insufficient_scope` in the middle of a session: an interactive OAuth provider fails the call with the scope the server asked for, a non-interactive one asks again once
 - Decision model: a question without a context is sent with its prompt as the state (the live API refuses an empty one); an option without a description is described by its id
@@ -112,7 +97,6 @@
 # 0.0.47 / 2026-11-26
 
 ### :tada: Enhancements
-
 - Model tiers: `executorTiers` (`light` / `standard` / `strong`) - the planner rates a step and the executor runs it on that tier's model; `escalation` retries a failed step on the next stronger tier (new event `step.escalated`)
 - `web_search`: `config.search` with Brave, Tavily and SearXNG adapters or your own engine; results filtered by the egress policy and treated as untrusted text
 - `decisionModel`: a decision model answers the replanner's continue / finish and a pipeline route, with a confidence threshold and fallback to the ordinary call (new event `decision`)
@@ -126,7 +110,6 @@
 # 0.0.46 / 2026-11-26
 
 ### :tada: Enhancements
-
 - Pipelines: `createPipeline` runs a graph of agents with conditions and loops, described in plain JSON
 - Sandbox: `config.sandbox` gives the model `run_js` - its JavaScript runs in QuickJS (WebAssembly) in a worker thread with time and memory limits (optional peer `quickjs-emscripten`); CLI: `AGENT_SANDBOX`
 - MCP OAuth: client ID metadata documents (`clientMetadataUrl`), `application_type`, the `iss` of the authorization response is checked (RFC 9207)
@@ -135,161 +118,135 @@
 # 0.0.45 / 2026-11-26
 
 ### :tada: Enhancements
-
 - Updated dependencies: ai
 
 # 0.0.43 / 2026-11-21
 
 ### :tada: Enhancements
-
 - Updated dependencies: @ai-sdk/amazon-bedrock, @ai-sdk/anthropic, @ai-sdk/azure, @ai-sdk/deepseek, @ai-sdk/google, @ai-sdk/google-vertex, @ai-sdk/openai, @ai-sdk/openai-compatible, @ai-sdk/xai, ai
 
 # 0.0.42 / 2026-11-14
 
 ### :tada: Enhancements
-
 - Updated dependencies: @ai-sdk/amazon-bedrock, @ai-sdk/anthropic, @ai-sdk/azure, @ai-sdk/deepseek, @ai-sdk/google, @ai-sdk/google-vertex, @ai-sdk/openai, @ai-sdk/openai-compatible, @ai-sdk/xai, ai, prettier
 
 # 0.0.36 / 2026-11-07
 
 ### :tada: Enhancements
-
 - Updated dependencies: @ai-sdk/amazon-bedrock, @ai-sdk/anthropic, @ai-sdk/azure, @ai-sdk/deepseek, @ai-sdk/google, @ai-sdk/google-vertex, @ai-sdk/openai, @ai-sdk/openai-compatible, @ai-sdk/xai, ai
 
 # 0.0.35 / 2026-10-31
 
 ### :tada: Enhancements
-
 - Updated dependencies: @ai-sdk/amazon-bedrock, @ai-sdk/anthropic, @ai-sdk/azure, @ai-sdk/deepseek, @ai-sdk/google, @ai-sdk/google-vertex, @ai-sdk/openai, @ai-sdk/openai-compatible, @ai-sdk/xai, ai
 
 # 0.0.34 / 2026-10-24
 
 ### :tada: Enhancements
-
 - Updated dependencies: @ai-sdk/amazon-bedrock, @ai-sdk/anthropic, @ai-sdk/azure, @ai-sdk/deepseek, @ai-sdk/google, @ai-sdk/google-vertex, @ai-sdk/openai, @ai-sdk/openai-compatible, @ai-sdk/xai, @modelcontextprotocol/sdk, @opentelemetry/api, ai, workers-ai-provider
 
 # 0.0.33 / 2026-10-17
 
 ### :tada: Enhancements
-
 - Updated dependencies: @ai-sdk/amazon-bedrock, @ai-sdk/anthropic, @ai-sdk/azure, @ai-sdk/deepseek, @ai-sdk/google, @ai-sdk/google-vertex, @ai-sdk/openai, @ai-sdk/openai-compatible, @ai-sdk/xai, ai, prettier, tsup, zod
 
 # 0.0.32 / 2026-10-10
 
 ### :tada: Enhancements
-
 - Updated dependencies: @ai-sdk/amazon-bedrock, @ai-sdk/anthropic, @ai-sdk/azure, @ai-sdk/deepseek, @ai-sdk/google, @ai-sdk/google-vertex, @ai-sdk/openai, @ai-sdk/openai-compatible, @ai-sdk/xai, @modelcontextprotocol/sdk, ai
 
 # 0.0.30 / 2026-09-26
 
 ### :tada: Enhancements
-
 - Updated dependencies: @ai-sdk/amazon-bedrock, @ai-sdk/anthropic, @ai-sdk/azure, @ai-sdk/deepseek, @ai-sdk/google, @ai-sdk/google-vertex, @ai-sdk/openai, @ai-sdk/openai-compatible, @ai-sdk/xai, @modelcontextprotocol/sdk, ai, prettier
 
 # 0.0.29 / 2026-09-19
 
 ### :tada: Enhancements
-
 - Updated dependencies: @ai-sdk/amazon-bedrock, @ai-sdk/anthropic, @ai-sdk/azure, @ai-sdk/deepseek, @ai-sdk/google, @ai-sdk/google-vertex, @ai-sdk/openai, @ai-sdk/openai-compatible, @ai-sdk/xai, ai, prettier, typescript, zod
 
 # 0.0.28 / 2026-09-12
 
 ### :tada: Enhancements
-
 - Updated dependencies: @ai-sdk/amazon-bedrock, @ai-sdk/anthropic, @ai-sdk/azure, @ai-sdk/deepseek, @ai-sdk/google, @ai-sdk/google-vertex, @ai-sdk/openai, @ai-sdk/openai-compatible, @ai-sdk/xai, ai, typescript, zod
 
 # 0.0.27 / 2026-09-05
 
 ### :tada: Enhancements
-
 - Updated dependencies: @ai-sdk/amazon-bedrock, @ai-sdk/anthropic, @ai-sdk/azure, @ai-sdk/deepseek, @ai-sdk/google, @ai-sdk/google-vertex, @ai-sdk/openai, @ai-sdk/openai-compatible, @ai-sdk/xai, ai, typescript, zod
 
 # 0.0.26 / 2026-08-29
 
 ### :tada: Enhancements
-
 - Updated dependencies: @ai-sdk/amazon-bedrock, @ai-sdk/anthropic, @ai-sdk/azure, @ai-sdk/deepseek, @ai-sdk/google, @ai-sdk/google-vertex, @ai-sdk/openai, @ai-sdk/openai-compatible, @ai-sdk/xai, ai, typescript, zod
 
 # 0.0.25 / 2026-08-21
 
 ### :tada: Enhancements
-
 - Updated dependencies: @ai-sdk/amazon-bedrock, @ai-sdk/anthropic, @ai-sdk/azure, @ai-sdk/deepseek, @ai-sdk/google, @ai-sdk/google-vertex, @ai-sdk/openai, @ai-sdk/openai-compatible, @ai-sdk/xai, ai, typescript
 
 # 0.0.21 / 2026-08-14
 
 ### :tada: Enhancements
-
 - Updated dependencies: @ai-sdk/amazon-bedrock, @ai-sdk/anthropic, @ai-sdk/azure, @ai-sdk/deepseek, @ai-sdk/google, @ai-sdk/google-vertex, @ai-sdk/openai, @ai-sdk/openai-compatible, @ai-sdk/xai, ai, typescript
 
 # 0.0.20 / 2026-08-07
 
 ### :tada: Enhancements
-
 - Updated dependencies: @ai-sdk/amazon-bedrock, @ai-sdk/anthropic, @ai-sdk/azure, @ai-sdk/deepseek, @ai-sdk/google, @ai-sdk/google-vertex, @ai-sdk/openai, @ai-sdk/openai-compatible, @ai-sdk/xai, ai, typescript
 
 # 0.0.19 / 2026-08-01
 
 ### :tada: Enhancements
-
 - Updated dependencies: @ai-sdk/amazon-bedrock, @ai-sdk/anthropic, @ai-sdk/azure, @ai-sdk/deepseek, @ai-sdk/google, @ai-sdk/google-vertex, @ai-sdk/openai, @ai-sdk/openai-compatible, @ai-sdk/xai, @modelcontextprotocol/sdk, ai, typescript
 
 # 0.0.18 / 2026-07-25
 
 ### :tada: Enhancements
-
 - Updated dependencies: @ai-sdk/amazon-bedrock, @ai-sdk/anthropic, @ai-sdk/azure, @ai-sdk/deepseek, @ai-sdk/google, @ai-sdk/google-vertex, @ai-sdk/openai, @ai-sdk/openai-compatible, @ai-sdk/xai, ai, prettier, typescript, workers-ai-provider
 
 # 0.0.16 / 2026-07-02
 
 ### :tada: Enhancements
-
 - README: cross-link to the browser sibling package [`@dudko.dev/agent-web`](https://www.npmjs.com/package/@dudko.dev/agent-web)
 
 # 0.0.15 / 2026-06-20
 
 ### :tada: Enhancements
-
 - Updated dependencies: @ai-sdk/amazon-bedrock, @ai-sdk/anthropic, @ai-sdk/azure, @ai-sdk/deepseek, @ai-sdk/google, @ai-sdk/google-vertex, @ai-sdk/openai, @ai-sdk/openai-compatible, @ai-sdk/xai, ai, workers-ai-provider
 
 # 0.0.14 / 2026-06-13
 
 ### :tada: Enhancements
-
 - Updated dependencies: @ai-sdk/amazon-bedrock, @ai-sdk/anthropic, @ai-sdk/azure, @ai-sdk/deepseek, @ai-sdk/google, @ai-sdk/google-vertex, @ai-sdk/openai, @ai-sdk/openai-compatible, @ai-sdk/xai, ai, prettier
 
 # 0.0.13 / 2026-06-06
 
 ### :tada: Enhancements
-
 - Updated dependencies: @ai-sdk/amazon-bedrock, @ai-sdk/azure, @ai-sdk/google-vertex, @ai-sdk/openai, @ai-sdk/xai, ai
 
 # 0.0.12 / 2026-05-30
 
 ### :tada: Enhancements
-
 - Updated dependencies: @ai-sdk/amazon-bedrock, @ai-sdk/anthropic, @ai-sdk/azure, @ai-sdk/google, @ai-sdk/google-vertex, @ai-sdk/openai, ai
 
 # 0.0.11 / 2026-05-23
 
 ### :tada: Enhancements
-
 - Updated dependencies: @ai-sdk/amazon-bedrock, @ai-sdk/anthropic, @ai-sdk/azure, @ai-sdk/google, @ai-sdk/google-vertex, @ai-sdk/openai, @ai-sdk/openai-compatible, @ai-sdk/xai, ai
 
 # 0.0.10 / 2026-05-15
 
 ### :tada: Enhancements
-
 - Updated dependencies: @ai-sdk/amazon-bedrock, @ai-sdk/anthropic, @ai-sdk/azure, @ai-sdk/deepseek, @ai-sdk/google, @ai-sdk/google-vertex, @ai-sdk/openai, @ai-sdk/xai, ai
 
 # 0.0.9 / 2026-05-08
 
 ### :tada: Enhancements
-
 - Updated dependencies: @ai-sdk/amazon-bedrock, @ai-sdk/anthropic, @ai-sdk/azure, @ai-sdk/deepseek, @ai-sdk/google, @ai-sdk/google-vertex, @ai-sdk/openai, @ai-sdk/openai-compatible, @ai-sdk/xai, ai, workers-ai-provider
 
 # 0.0.8 / 2026-05-06
 
 ### :tada: Enhancements
-
 - Updated dependencies: @ai-sdk/amazon-bedrock, @ai-sdk/anthropic, @ai-sdk/azure, @ai-sdk/deepseek, @ai-sdk/google, @ai-sdk/google-vertex, @ai-sdk/openai, @ai-sdk/openai-compatible, @ai-sdk/xai, ai, typescript, zod
+

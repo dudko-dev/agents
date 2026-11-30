@@ -71,17 +71,17 @@ createAgent({ model, thinking: { level: 'high', budgetTokens: 8_000, includeThou
 createAgent({
   model,
   limits: {
-    maxInputTokens: 200_000, // cumulative per run
-    maxOutputTokens: 20_000, // cumulative per run, thinking included
+    maxInputTokens: 200_000,   // cumulative per run
+    maxOutputTokens: 20_000,   // cumulative per run, thinking included
     maxReasoningTokens: 10_000,
     maxTotalTokens: 220_000,
     perCall: { planner: 800, executor: 1200, replanner: 400, synthesizer: 3000, compaction: 1024 },
   },
-  maxIterations: 8, // executed steps per run (incl. after a revise)
-  maxStepsPerTask: 4, // tool-calling rounds inside one step
-  maxRevisions: 2, // replanner "revise" decisions per run
-  maxToolCalls: 30, // tool calls per run
-  maxPlanSteps: 8, // steps in one plan
+  maxIterations: 8,     // executed steps per run (incl. after a revise)
+  maxStepsPerTask: 4,   // tool-calling rounds inside one step
+  maxRevisions: 2,      // replanner "revise" decisions per run
+  maxToolCalls: 30,     // tool calls per run
+  maxPlanSteps: 8,      // steps in one plan
 })
 ```
 
@@ -119,8 +119,8 @@ and `stageOutputCap(config, stage, window)` says where one came from.
   step is uncapped. A cap you set yourself is yours: it stays, and the call is not repeated.
 - **A call the cap cuts off says so.** The executor and the synthesizer log a warning through
   `config.logger` (`[executor] the model's output was cut off at 1200 tokens, the default cap for
-this stage (a share of the 128000-token window); raise limits.perCall.executor, or set it to 0
-for no cap`); a plan or a replanner decision cut in half carries the same reason in its `retry`
+  this stage (a share of the 128000-token window); raise limits.perCall.executor, or set it to 0
+  for no cap`); a plan or a replanner decision cut in half carries the same reason in its `retry`
   event instead of a bare "could not parse the response". `outputCapNotice` is exported.
 - The executor's cap also bounds what it can write into **one tool call** (a long file body,
   say): raise `perCall.executor` for an agent that writes files.
@@ -135,9 +135,9 @@ These are the Node sibling's rules; only the share sizes differ.
 The agent keeps the running total itself:
 
 ```ts
-agent.usage // everything this agent has spent, over all its runs (a snapshot)
-agent.sessionUsage() // the same for the agent's session (or sessionUsage('other-chat'))
-agent.resetUsage() // start counting again
+agent.usage                  // everything this agent has spent, over all its runs (a snapshot)
+agent.sessionUsage()         // the same for the agent's session (or sessionUsage('other-chat'))
+agent.resetUsage()           // start counting again
 ```
 
 It is counted call by call as the usage arrives - so a run that is stopped or fails still counts
@@ -175,16 +175,16 @@ fact it answers from.
 
 **What goes in**, per tool, in the order the tools were first called (`; ` between them):
 
-| Part                   | Example                                                                                  | What it says                                                                                                                               |
-| ---------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| the name               | `lookup`                                                                                 | one call that ran and succeeded                                                                                                            |
-| `×n`                   | `web_search ×2`                                                                          | n calls of that tool                                                                                                                       |
-| how they ended         | `send_mail failed`, `fs_write denied`, `save ×3 (1 failed, 1 denied)`, `slow unfinished` | `failed`: the tool failed; `denied`: the consent gate said no; `unfinished`: no result came - the run was stopped (or failed) while it ran |
-| a file tool's path     | `fs_write /notes.md`, `fs_delete /old.md (not found)`                                    | the paths `createFileTools`' write and delete calls touched (any prefix: by the tool's binding)                                            |
-| what a media tool made | `generate_image → /media/image-1a2b.png (reference /attachments/me.png used)`            | the file's path; with `images`, the reference pictures and whether they were sent - `used`, or `NOT used` (the image model takes none)     |
-| which helper           | `spawn_subagent (a careful link checker)`                                                | the role the model gave the helper (else the start of its task); a static subagent is its tool's name                                      |
-| a question             | `ask_user (answered)`                                                                    | `answered`, `declined` or `not answered` - never what the person said                                                                      |
-| a program's files      | `run_js (wrote /out.csv)`                                                                | the files a `run_js` program wrote                                                                                                         |
+| Part | Example | What it says |
+| --- | --- | --- |
+| the name | `lookup` | one call that ran and succeeded |
+| `×n` | `web_search ×2` | n calls of that tool |
+| how they ended | `send_mail failed`, `fs_write denied`, `save ×3 (1 failed, 1 denied)`, `slow unfinished` | `failed`: the tool failed; `denied`: the consent gate said no; `unfinished`: no result came - the run was stopped (or failed) while it ran |
+| a file tool's path | `fs_write /notes.md`, `fs_delete /old.md (not found)` | the paths `createFileTools`' write and delete calls touched (any prefix: by the tool's binding) |
+| what a media tool made | `generate_image → /media/image-1a2b.png (reference /attachments/me.png used)` | the file's path; with `images`, the reference pictures and whether they were sent - `used`, or `NOT used` (the image model takes none) |
+| which helper | `spawn_subagent (a careful link checker)` | the role the model gave the helper (else the start of its task); a static subagent is its tool's name |
+| a question | `ask_user (answered)` | `answered`, `declined` or `not answered` - never what the person said |
+| a program's files | `run_js (wrote /out.csv)` | the files a `run_js` program wrote |
 
 Up to three paths or roles per tool (`, +n more`); the whole record at most 300 characters
 (`ACTION_RECORD_MAX_CHARS`; what does not fit is `; and n more`). `find_tools`, `load_skill` and
@@ -232,12 +232,12 @@ app's backup restore - has the answers without records: the turns after it start
 
 What each stage sees:
 
-| Stage       | System prompt (stable, cached)                | User prompt (dynamic)                                                                          |
-| ----------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| Planner     | role, skills index, tool catalogue            | goal, recent conversation, `describeState`                                                     |
-| Executor    | role, skills index, active skill instructions | goal, state, earlier steps **with their results**, current step (+ catalogue in prompted mode) |
-| Replanner   | role, active skills                           | goal, state, progress, remaining plan                                                          |
-| Synthesizer | role, active skills                           | goal, state, progress, **tool findings**                                                       |
+| Stage | System prompt (stable, cached) | User prompt (dynamic) |
+| --- | --- | --- |
+| Planner | role, skills index, tool catalogue | goal, recent conversation, `describeState` |
+| Executor | role, skills index, active skill instructions | goal, state, earlier steps **with their results**, current step (+ catalogue in prompted mode) |
+| Replanner | role, active skills | goal, state, progress, remaining plan |
+| Synthesizer | role, active skills | goal, state, progress, **tool findings** |
 
 Each executed step contributes its executor summary (the data it found) to every
 later step and to the answer, and the synthesizer also gets clipped excerpts of
@@ -251,19 +251,19 @@ createAgent({
   model,
   memory: new IndexedDBStore(),
   compaction: {
-    auto: true, // default
+    auto: true,                  // default
     contextWindowTokens: 128_000,
-    thresholdRatio: 0.85, // default: compact at 85% of the window (0 < ratio <= 1)
+    thresholdRatio: 0.85,        // default: compact at 85% of the window (0 < ratio <= 1)
     // thresholdTokens: 100_000, // ...or an absolute number; it wins over the ratio
-    keepRecentTurns: 4, // transcript messages kept verbatim
-    keepRecentSteps: 3, // run steps kept verbatim
+    keepRecentTurns: 4,          // transcript messages kept verbatim
+    keepRecentSteps: 3,          // run steps kept verbatim
     summaryMaxTokens: 1024,
-    maxToolOutputChars: 20_000, // per tool result, as the MODEL sees it
+    maxToolOutputChars: 20_000,  // per tool result, as the MODEL sees it
     clearToolResultsAfterTokens: 32_000, // default: a quarter of the window; 0 = never
-    keepToolResults: 3, // newest tool results kept verbatim when clearing
+    keepToolResults: 3,          // newest tool results kept verbatim when clearing
   },
 })
-await agent.compact() // manual: summarise the stored transcript now
+await agent.compact()           // manual: summarise the stored transcript now
 ```
 
 - **History** — before planning (and after the run) a transcript that no longer fits is
@@ -330,14 +330,11 @@ from the window, and the window must be the model's real one:
   createWebLLMModel('Qwen3.5-2B-q4f16_1-MLC', { contextWindowTokens: 32_768 })
   // under a bundler, with your own factory:
   import { prebuiltAppConfig } from '@mlc-ai/web-llm'
-  webLLM(id, {
-    engineConfig: { appConfig: withWebLLMContextWindow(prebuiltAppConfig, id, 32_768) },
-  })
+  webLLM(id, { engineConfig: { appConfig: withWebLLMContextWindow(prebuiltAppConfig, id, 32_768) } })
   ```
 
   (`@browser-ai/web-llm` ignores its top-level `appConfig` setting — it has to
   go in `engineConfig`.)
-
 - **Sizes follow the window**: with a small window the threshold (½), the
   tool-result clearing point (¼), the cap on one tool result (a quarter of the
   window) and the verbatim results kept (1 below 16k) shrink with it — also
@@ -383,21 +380,21 @@ Cache reads/writes show up as `usage.cachedInputTokens` / `cacheWriteTokens`.
 The agent follows the practices coding agents (Claude Code, the Claude and
 GitHub Copilot extensions) use to keep a long session cheap:
 
-| Practice                      | How the agent does it                                                                            | Knob                                           |
-| ----------------------------- | ------------------------------------------------------------------------------------------------ | ---------------------------------------------- |
-| Stable, cacheable prefix      | system prompts hold only run-stable content; deterministic tool order; dynamic state goes last   | `promptCaching`                                |
-| Cache the growing loop        | rolling Anthropic breakpoint on the newest message; OpenAI `promptCacheKey` per stage            | `promptCaching: { ttl }`                       |
-| Don't send every tool         | above `toolSearchThreshold` the model gets a compact catalogue and `find_tools` (deferred tools) | `toolSelectionStrategy`, `toolSearchThreshold` |
-| Load instructions on demand   | skills: only name + description in the prompt, the body on activation                            | `skills`                                       |
-| Cap tool output               | per result, as the model sees it (events keep the full value)                                    | `compaction.maxToolOutputChars`                |
-| Clear stale tool results      | oldest results in a long loop become stubs                                                       | `compaction.clearToolResultsAfterTokens`       |
-| Auto-compact                  | history and run trace summarised past a threshold; `agent.compact()` on demand                   | `compaction`                                   |
-| Isolate side quests           | subagents run in their own context; only their answer returns                                    | `createSubagentTool`                           |
-| Pass results, not transcripts | later steps and the answer get step summaries + clipped findings, not raw loops                  | —                                              |
-| Bound everything              | token caps per run / per kind, tool-call and plan-step caps                                      | `limits`, `maxToolCalls`, `maxPlanSteps`       |
-| Think only where it pays      | thinking per stage (e.g. on for the planner, off for the synthesizer)                            | `stageThinking`                                |
-| Cheaper model for summaries   | compaction and the answer use the `synthesizer` stage model                                      | `synthesizer`                                  |
-| Small images                  | the React composer downsizes images before sending (≈1.15 MP), the size providers bill for       | `<AgentComposer imageMaxDimension>`            |
+| Practice | How the agent does it | Knob |
+| --- | --- | --- |
+| Stable, cacheable prefix | system prompts hold only run-stable content; deterministic tool order; dynamic state goes last | `promptCaching` |
+| Cache the growing loop | rolling Anthropic breakpoint on the newest message; OpenAI `promptCacheKey` per stage | `promptCaching: { ttl }` |
+| Don't send every tool | above `toolSearchThreshold` the model gets a compact catalogue and `find_tools` (deferred tools) | `toolSelectionStrategy`, `toolSearchThreshold` |
+| Load instructions on demand | skills: only name + description in the prompt, the body on activation | `skills` |
+| Cap tool output | per result, as the model sees it (events keep the full value) | `compaction.maxToolOutputChars` |
+| Clear stale tool results | oldest results in a long loop become stubs | `compaction.clearToolResultsAfterTokens` |
+| Auto-compact | history and run trace summarised past a threshold; `agent.compact()` on demand | `compaction` |
+| Isolate side quests | subagents run in their own context; only their answer returns | `createSubagentTool` |
+| Pass results, not transcripts | later steps and the answer get step summaries + clipped findings, not raw loops | — |
+| Bound everything | token caps per run / per kind, tool-call and plan-step caps | `limits`, `maxToolCalls`, `maxPlanSteps` |
+| Think only where it pays | thinking per stage (e.g. on for the planner, off for the synthesizer) | `stageThinking` |
+| Cheaper model for summaries | compaction and the answer use the `synthesizer` stage model | `synthesizer` |
+| Small images | the React composer downsizes images before sending (≈1.15 MP), the size providers bill for | `<AgentComposer imageMaxDimension>` |
 
 The usage events break every call down by kind (input / output / thinking /
 cache read / cache write) and by phase, so the effect is measurable:
@@ -410,12 +407,7 @@ shape (a `SKILL.md` with `name` / `description` frontmatter, a markdown body,
 optional bundled files).
 
 ```ts
-import {
-  createAgent,
-  defineSkill,
-  parseSkillMarkdown,
-  loadSkillFromUrl,
-} from '@dudko.dev/agent-web'
+import { createAgent, defineSkill, parseSkillMarkdown, loadSkillFromUrl } from '@dudko.dev/agent-web'
 
 const skills = [
   defineSkill({ name: 'release-notes', description: 'Write release notes', content: '…' }),
@@ -531,9 +523,9 @@ What happens, in order:
      digest - `mcpSkillGrantKey` - so a skill the server changed is asked about again);
    - `'ask'` - asked in every run that loads it ("Always for this server" still holds);
    - `'never'` - never asked: what the extension did before, for a server the host vetted.
-     A **nested** skill (its `SKILL.md` inside another listed or known skill's directory) is asked
-     about on its own: its enclosing skill's yes does not cover it, nor does "Always for this
-     server". Nothing is kept on disk: grants last as long as the agent (helpers share them).
+   A **nested** skill (its `SKILL.md` inside another listed or known skill's directory) is asked
+   about on its own: its enclosing skill's yes does not cover it, nor does "Always for this
+   server". Nothing is kept on disk: grants last as long as the agent (helpers share them).
 5. **Files.** `read_skill_file({ name, path })` reads one file of a loaded skill: only a path the
    entry it was LOADED with lists (never a URI, an absolute path or `..` - a skill cannot point a
    read at another skill or another server), from its own server, verified the same way, text only,
@@ -561,8 +553,8 @@ What happens, in order:
      named in `notServed` (a read of it will fail), with a `note`;
    - a directory read that fails (`-32602`, the SDK's capability error, a bad result) leaves the
      listing to the entry alone: no note, a `warn` line; a stop of the run still stops it.
-     Without `directoryRead` the method is never called; without `skills` nothing of it exists.
-     A generated skill (step 8) is listed from its snapshot, and compared the same way.
+   Without `directoryRead` the method is never called; without `skills` nothing of it exists.
+   A generated skill (step 8) is listed from its snapshot, and compared the same way.
 6. **Changes.** The extension has no notice of its own: a server announces a change of its skills
    as a resource list change. With `onToolsChanged`, the connection listens for
    `notifications/resources/list_changed` too (on 2026-07-28, `resourcesListChanged` on the same
@@ -589,7 +581,7 @@ What happens, in order:
    path, `docs/internal/git-workflow`, when `docs/git-workflow` is taken). A URI already in the
    catalog for that server is that skill: nothing is asked of the server.
 8. **Generated skills (opt-in).** A server that generates a skill publishes `"resources":
-"dynamic"` instead of the list of its files: there are no digests, so nothing could be verified
+   "dynamic"` instead of the list of its files: there are no digests, so nothing could be verified
    and no consent could bind to the content. Such an entry is declined (step 2) unless that
    server's config says `skills: { dynamic: true }` - per server, on purpose: there is no
    agent-wide switch (`mcpSkills` stays consent only). Then:
@@ -664,12 +656,12 @@ const agent = await createAgent({
 agent.setToolApprovalMode('autopilot') // the "autopilot" switch, live — even mid-run
 ```
 
-| Mode         | Read-only tools | Other tools         |
-| ------------ | --------------- | ------------------- |
-| `autopilot`  | run             | run                 |
-| `ask-writes` | run             | ask                 |
-| `ask-all`    | ask             | ask                 |
-| `read-only`  | run             | refused (no prompt) |
+| Mode | Read-only tools | Other tools |
+| --- | --- | --- |
+| `autopilot` | run | run |
+| `ask-writes` | run | ask |
+| `ask-all` | ask | ask |
+| `read-only` | run | refused (no prompt) |
 
 Decision order per call: a tool the user chose to **always allow**
 (`remember: true`) → the most specific `rules` entry (an exact name, else the
@@ -833,19 +825,18 @@ every call wastes the window — and OpenAI rejects more than 128 tools.
 
 **Selection** — `toolSelectionStrategy` (default `'auto'`):
 
-| Strategy        | Executor sees                                                                        | Planner sees                          |
-| --------------- | ------------------------------------------------------------------------------------ | ------------------------------------- |
-| `all`           | every tool                                                                           | full catalogue                        |
-| `plan-narrowed` | the step's `suggestedTools`                                                          | full catalogue                        |
-| `search`        | built-ins + the step's suggested tools + tools discovered earlier, plus `find_tools` | condensed catalogue grouped by server |
-| `auto`          | `all` up to `toolSearchThreshold` (40) tools, `search` above                         | —                                     |
+| Strategy | Executor sees | Planner sees |
+| --- | --- | --- |
+| `all` | every tool | full catalogue |
+| `plan-narrowed` | the step's `suggestedTools` | full catalogue |
+| `search` | built-ins + the step's suggested tools + tools discovered earlier, plus `find_tools` | condensed catalogue grouped by server |
+| `auto` | `all` up to `toolSearchThreshold` (40) tools, `search` above | — |
 
 `find_tools({ query, server?, limit? })` ranks the catalogue by keywords (name
-
 > server > description, prefix matching, no model call) and activates the hits
-> for the rest of the run (`tools.discovered` event). In prompted mode the newly
-> available tools — with parameter hints derived from their JSON schemas — are
-> listed in the next round's prompt. `searchTools(catalog, query)` is exported.
+for the rest of the run (`tools.discovered` event). In prompted mode the newly
+available tools — with parameter hints derived from their JSON schemas — are
+listed in the next round's prompt. `searchTools(catalog, query)` is exported.
 
 ## MCP server instructions and structured results
 
@@ -886,12 +877,12 @@ Server "docs":
 beside `content`. The specification asks such a server to send the value twice — structured, and
 serialized as a text block for older clients. The model gets it **once**:
 
-| The server sent                                            | The model (and the trace) gets                                                                                |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `content` only                                             | what it always did: the text, or the list of parts                                                            |
-| `structuredContent` + the same JSON as text                | the structured value, as JSON                                                                                 |
+| The server sent | The model (and the trace) gets |
+| --- | --- |
+| `content` only | what it always did: the text, or the list of parts |
+| `structuredContent` + the same JSON as text | the structured value, as JSON |
 | `structuredContent` + other content (a sentence, an image) | `{ structuredContent, content }` — a text part is dropped only when it parses to exactly the structured value |
-| `isError: true`                                            | a thrown tool error with the text of `content`, as before                                                     |
+| `isError: true` | a thrown tool error with the text of `content`, as before |
 
 Image and other non-text parts pass through as before, and `compaction.maxToolOutputChars` caps
 the result whatever its shape — in native and in prompted tool mode alike.
@@ -931,11 +922,11 @@ for `'modern'` (so `'modern'` stays on the revision this package is tested again
 learns a newer one, while `'auto'` takes the newest the SDK and the server share). The Node
 sibling has the same field with the same meaning.
 
-| Client \ server speaks | 2025 only                                                                                         | both       | 2026-07-28 only                                   |
-| ---------------------- | ------------------------------------------------------------------------------------------------- | ---------- | ------------------------------------------------- |
-| `'legacy'` / unset     | 2025-11-25                                                                                        | 2025-11-25 | error: `Unsupported protocol version: 2025-11-25` |
-| `'auto'`               | 2025-11-25 (one `server/discover` first, answered "no")                                           | 2026-07-28 | 2026-07-28                                        |
-| `'modern'`             | error: `… did not offer pinned protocol version 2026-07-28 … - protocol: 'modern' accepts only …` | 2026-07-28 | 2026-07-28                                        |
+| Client \ server speaks | 2025 only | both | 2026-07-28 only |
+| --- | --- | --- | --- |
+| `'legacy'` / unset | 2025-11-25 | 2025-11-25 | error: `Unsupported protocol version: 2025-11-25` |
+| `'auto'` | 2025-11-25 (one `server/discover` first, answered "no") | 2026-07-28 | 2026-07-28 |
+| `'modern'` | error: `… did not offer pinned protocol version 2026-07-28 … - protocol: 'modern' accepts only …` | 2026-07-28 | 2026-07-28 |
 
 Both errors come in one exchange, not after a timeout. `ConnectedMcp.protocols` lists
 `{ server, version, era }` for every connected server (`era` is `'modern'` from 2026-07-28 on).
@@ -953,8 +944,8 @@ Both errors come in one exchange, not after a timeout. `ConnectedMcp.protocols` 
   the SDK reads a blocked probe as "a 2025 server". So against a server whose
   `Access-Control-Allow-Headers` lacks the two headers, `'auto'` connects on 2025-11-25 (if the
   server speaks it) and this connector logs `warn`: `the version probe (server/discover) was
-blocked before it reached the server, so the connection uses 2025-11-25 - … one carrying
-Mcp-Method / Mcp-Name was blocked …`; `'modern'` fails with the same explanation. Outside a
+  blocked before it reached the server, so the connection uses 2025-11-25 - … one carrying
+  Mcp-Method / Mcp-Name was blocked …`; `'modern'` fails with the same explanation. Outside a
   page (a worker has no `window`) the SDK treats a blocked probe as an error in both modes; the
   explanation is attached there too. `diagnoseMcpCors(url, fetch, { protocol })` finds the
   headers by sending one request per header, only after a failure.
@@ -973,19 +964,19 @@ Mcp-Method / Mcp-Name was blocked …`; `'modern'` fails with the same explanati
     refresh-and-retry), 404 / 405 / `-32601` (the server does not offer the method), `-32602`,
     a client that is not connected, and an acknowledgement without `toolsListChanged` (`info`,
     and the stream is closed). One `warn` line: `could not subscribe to tool list changes - … ;
-not tried again: …`.
+    not tried again: …`.
   - **When.** Attempt n waits `min(60 s, 1 s × 2^(n-1))` less a random share of up to half: at
     most 1, 2, 4, 8, 16, 32 s, then 60 s. The count starts over only after a stream stayed up
     60 s; a stream acknowledged and lost sooner counts, so a flapping server is given up on
     after **10 attempts in a row** like a dead one (`warn`: `… gave up after 10 attempts in a
-row - …`).
+    row - …`).
   - **Once it is back** (`info`: `listening for tool list changes again (attempt n); the tool
-list is read again`) `onToolsChanged(server)` fires once - the callback a notice calls, so a
+    list is read again`) `onToolsChanged(server)` fires once - the callback a notice calls, so a
     host reacts exactly as to a notice (`refreshServer`). Notices that arrive meanwhile on the
     new stream fire it as usual.
   - **Logs.** One `warn` per loss or failed attempt, with the attempt and the delay
     (`[mcp] wx: the tool list change stream ended (dropped); listening again in 0.8 s (attempt
-1 of 10)`); the transport may add a `transport error` line of its own for the same loss.
+    1 of 10)`); the transport may add a `transport error` line of its own for the same loss.
   - **`close()`** takes down a pending retry, the stability timer and an attempt in flight
     before the clients close: no timer outlives the connection. An open stream is ended by the
     client's own close (no extra request).
@@ -994,7 +985,7 @@ list is read again`) `onToolsChanged(server)` fires once - the callback a notice
   stream, no `Last-Event-ID`; `reconnection` on the config applies to 2025 connections only.
 - **`input_required`.** The SDK is told not to answer it (`inputRequired.autoFulfill: false`), so
   nothing is retried by it. Without `onElicitation` the call fails with `MCP tool "x" did not
-finish: the server asked for more input …`: the client declares no elicitation capability, and
+  finish: the server asked for more input …`: the client declares no elicitation capability, and
   a server that checks refuses such a tool with `-32021` before it runs. With `onElicitation` the
   connector answers it itself - see [MCP elicitation](#mcp-elicitation-a-server-asks-the-user).
 - **OAuth** works as on 2025: the probe is the first request to be answered 401, and the token
@@ -1003,7 +994,7 @@ finish: the server asked for more input …`: the client declares no elicitation
 ## MCP elicitation: a server asks the user
 
 A tool of an MCP server may need something only the user has and ask for it in the middle of
-the call. That is _elicitation_: the server asks, the **host** answers through a callback, and
+the call. That is *elicitation*: the server asks, the **host** answers through a callback, and
 the call goes on. The option is on the MCP connection (`@dudko.dev/agent-web/mcp`), because the
 capability is declared in the handshake:
 
@@ -1013,13 +1004,7 @@ const mcp = await connectMcpHttp(servers, {
     const values = await showForm(request, signal) // your UI; undefined when dismissed
     return values ? { action: 'accept', content: values } : { action: 'cancel' }
   },
-  elicitation: {
-    timeoutMs: 300_000,
-    maxPerToolCall: 5,
-    maxPerRun: 20,
-    url: false,
-    subagents: false,
-  },
+  elicitation: { timeoutMs: 300_000, maxPerToolCall: 5, maxPerRun: 20, url: false, subagents: false },
 })
 const agent = await createAgent({ model, tools: mcp.tools })
 ```
@@ -1032,13 +1017,13 @@ recorded before the option existed. `elicitation` without a callback changes not
 on adds a capability to `initialize` (2025) or to each request's `_meta` (2026-07-28) and **no
 request header**.
 
-| `elicitation`    | Default  |                                                                                                                                                                                                                                                                                                    |
-| ---------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `timeoutMs`      | `300000` | How long one question waits for the callback (a person is answering). `0` or `Infinity` = no limit of its own (the question waits until the run is stopped), and so is a value above 2^31 - 1 ms (about 24.8 days, the longest delay a timer holds). A negative number or `NaN` fails the connect. |
-| `maxPerToolCall` | `5`      | Questions one tool call may ask.                                                                                                                                                                                                                                                                   |
-| `maxPerRun`      | `20`     | Questions one run may be asked, its helpers' calls included.                                                                                                                                                                                                                                       |
-| `url`            | `false`  | Also accept URL mode: the server sends a link for the user to open.                                                                                                                                                                                                                                |
-| `subagents`      | `false`  | Let a tool call made by a helper (a subagent) ask too.                                                                                                                                                                                                                                             |
+| `elicitation` | Default | |
+| --- | --- | --- |
+| `timeoutMs` | `300000` | How long one question waits for the callback (a person is answering). `0` or `Infinity` = no limit of its own (the question waits until the run is stopped), and so is a value above 2^31 - 1 ms (about 24.8 days, the longest delay a timer holds). A negative number or `NaN` fails the connect. |
+| `maxPerToolCall` | `5` | Questions one tool call may ask. |
+| `maxPerRun` | `20` | Questions one run may be asked, its helpers' calls included. |
+| `url` | `false` | Also accept URL mode: the server sends a link for the user to open. |
+| `subagents` | `false` | Let a tool call made by a helper (a subagent) ask too. |
 
 **The callback** gets a `McpElicitationRequest` - `id`, `server` (its key in the servers you
 connected), `tool` (the tool's name as the model called it), `mode`, `message`, and
@@ -1070,7 +1055,7 @@ are exported from `./mcp` for a UI that wants to check a form before submitting 
   within its limits, every required field there, no field the form did not ask for. One that
   does not fit is not sent.
 - The answer goes to the server that asked and nowhere else: not the model's context, not an
-  event (`mcp.elicitation-answered` has the field _names_), not a log line, not a run
+  event (`mcp.elicitation-answered` has the field *names*), not a log line, not a run
   checkpoint. A callback that throws is reported by the kind of error only.
 - URL mode: `https:` only (`http:` on a loopback host), no credentials in the link; the link is
   handed to the callback and never fetched or opened by this package - no `window.open`.
@@ -1103,12 +1088,12 @@ passed on with a note.
 
 **Subagents.** A question reaches the user only from a call of the run the host started:
 
-| Who calls the tool                                                                                                 | Default                                     | With `elicitation: { subagents: true }`         |
-| ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------- | ----------------------------------------------- |
-| The run itself                                                                                                     | asks                                        | asks                                            |
-| A helper the model started (`subagents.dynamic`)                                                                   | cancelled, callback not called              | asks; the request has `subagent: { id, depth }` |
-| A subagent tool's child that was given the tools (`config.tools`, or host `tools` - in-process or behind a worker) | cancelled, callback not called              | asks; the request has `subagent`                |
-| A worker subagent that connects on its own inside the worker                                                       | its own connection, its own `onElicitation` | -                                               |
+| Who calls the tool | Default | With `elicitation: { subagents: true }` |
+| --- | --- | --- |
+| The run itself | asks | asks |
+| A helper the model started (`subagents.dynamic`) | cancelled, callback not called | asks; the request has `subagent: { id, depth }` |
+| A subagent tool's child that was given the tools (`config.tools`, or host `tools` - in-process or behind a worker) | cancelled, callback not called | asks; the request has `subagent` |
+| A worker subagent that connects on its own inside the worker | its own connection, its own `onElicitation` | - |
 
 **Events** (inside a run; outside one the callback is still called, and nothing is emitted):
 `mcp.elicitation-requested` when the callback is called, `mcp.elicitation-answered` when the
@@ -1180,28 +1165,28 @@ This package is the data side of a host; drawing the app is a UI's (the React pa
 [demo server](#try-it-the-demo-server)'s `trip_board` comes with an app. On a connection made with
 `apps: true` (`./mcp`):
 
-| What                                                                                                                                                              | Where                               |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| the extension declared in the handshake: `capabilities.extensions['io.modelcontextprotocol/ui'] = { mimeTypes: ['text/html;profile=mcp-app'] }`                   | `connectMcpHttp`                    |
+| What | Where |
+| --- | --- |
+| the extension declared in the handshake: `capabilities.extensions['io.modelcontextprotocol/ui'] = { mimeTypes: ['text/html;profile=mcp-app'] }` | `connectMcpHttp` |
 | each tool's `_meta.ui`: its app (`resourceUri`; the deprecated flat `_meta['ui/resourceUri']` too) and who may call it (`visibility`, default `['model', 'app']`) | at list time; `McpCatalogEntry.app` |
-| a tool whose `visibility` leaves out `'model'` is not mounted (it is for its app)                                                                                 | `tools`, `catalog`                  |
-| a tool with an app emits `mcp.app` in the run when a result arrives (also an `isError` one): `id, server, tool, toolName, resourceUri, input, result?, step?`     | the tool's `execute`                |
-| the app's document: `apps.readUiResource(server, uri)` → `{ server, uri, html, csp, refusedDomains, permissions, prefersBorder?, domain? }`                       | `ConnectedMcp.apps`                 |
-| the tools an app may call: `apps.appTool(server, name)` → `{ name, key, readOnly, visibility, … }` or `undefined`                                                 | `ConnectedMcp.apps`                 |
-| a call for an app: `apps.callAppTool(server, name, args)` → the raw result for the app                                                                            | `ConnectedMcp.apps`                 |
-| consent for that call: `agent.approveAppToolCall(call, onEvent?, signal?)`                                                                                        | the agent                           |
-| a file an app links to, for a download the UI asks about: `apps.readResource(server, uri, { maxBytes? })` → `{ uri, mimeType?, bytes }`                           | `ConnectedMcp.apps`                 |
-| a completion an app asks for: `agent.sampleForApp(request, { approve, … })` ([below](#an-app-asks-the-model))                                                     | the agent                           |
+| a tool whose `visibility` leaves out `'model'` is not mounted (it is for its app) | `tools`, `catalog` |
+| a tool with an app emits `mcp.app` in the run when a result arrives (also an `isError` one): `id, server, tool, toolName, resourceUri, input, result?, step?` | the tool's `execute` |
+| the app's document: `apps.readUiResource(server, uri)` → `{ server, uri, html, csp, refusedDomains, permissions, prefersBorder?, domain? }` | `ConnectedMcp.apps` |
+| the tools an app may call: `apps.appTool(server, name)` → `{ name, key, readOnly, visibility, … }` or `undefined` | `ConnectedMcp.apps` |
+| a call for an app: `apps.callAppTool(server, name, args)` → the raw result for the app | `ConnectedMcp.apps` |
+| consent for that call: `agent.approveAppToolCall(call, onEvent?, signal?)` | the agent |
+| a file an app links to, for a download the UI asks about: `apps.readResource(server, uri, { maxBytes? })` → `{ uri, mimeType?, bytes }` | `ConnectedMcp.apps` |
+| a completion an app asks for: `agent.sampleForApp(request, { approve, … })` ([below](#an-app-asks-the-model)) | the agent |
 
 **One server's apps off.** `McpHttpServerConfig.apps` wins over the connection's `apps`
 (`mcpAppsModeOf(server, connection)`):
 
-| Server's `apps` | Connection's `apps` | Mode         | What happens                                                                                                                                                                                                                                                                                                                                                        |
-| --------------- | ------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| -               | `true`              | `'on'`       | as above                                                                                                                                                                                                                                                                                                                                                            |
-| `true`          | any                 | `'on'`       | as above, for this server alone                                                                                                                                                                                                                                                                                                                                     |
-| `false`         | any                 | `'declined'` | the extension is NOT declared to it; `_meta.ui` is read for `visibility` only: a tool for its app only is mounted for nobody (it is for an app that will never run here); every other tool is the model's as a plain tool - no `McpCatalogEntry.app`, no `mcp.app`; `readUiResource`, `appTool`, `readResource` and `callAppTool` refuse it before anything is sent |
-| -               | - / `false`         | `'off'`      | MCP Apps unknown: nothing declared, `_meta` not read, every tool mounted - the wire and the tools of before                                                                                                                                                                                                                                                         |
+| Server's `apps` | Connection's `apps` | Mode | What happens |
+| --- | --- | --- | --- |
+| - | `true` | `'on'` | as above |
+| `true` | any | `'on'` | as above, for this server alone |
+| `false` | any | `'declined'` | the extension is NOT declared to it; `_meta.ui` is read for `visibility` only: a tool for its app only is mounted for nobody (it is for an app that will never run here); every other tool is the model's as a plain tool - no `McpCatalogEntry.app`, no `mcp.app`; `readUiResource`, `appTool`, `readResource` and `callAppTool` refuse it before anything is sent |
+| - | - / `false` | `'off'` | MCP Apps unknown: nothing declared, `_meta` not read, every tool mounted - the wire and the tools of before |
 
 **A file an app links to.** The draft revision's `ui/download-file` lets an app hand the host a
 `ResourceLink`; "the host can retrieve the content directly from the URI". This package never
@@ -1329,14 +1314,12 @@ provider takes and does:
 
 ```ts
 new BrowserOAuthProvider({
-  serverUrl,
-  redirectUrl,
-  clientName: 'my-app',
-  scope: 'mcp:tools',
-  clientMetadata: { software_id: '…' }, // merged over the registration defaults
+  serverUrl, redirectUrl,
+  clientName: 'my-app', scope: 'mcp:tools',
+  clientMetadata: { software_id: '…' },       // merged over the registration defaults
   clientMetadataUrl: 'https://my-app.example/oauth/client.json', // CIMD, optional
-  registration: 'auto', // or 'cimd' (the document only) / 'dcr' (DCR only)
-  storage, // default: the encrypted vault
+  registration: 'auto',                       // or 'cimd' (the document only) / 'dcr' (DCR only)
+  storage,                                    // default: the encrypted vault
 })
 ```
 
@@ -1349,8 +1332,8 @@ new BrowserOAuthProvider({
     `client_id` is `clientMetadataUrl`; with no such client and an authorization
     server that does not advertise support (a literal `true`), the provider
     throws before the SDK can register (`… does not support client ID metadata
-documents (CIMD), which this connection requires (registration: 'cimd') -
-nothing was sent to its registration endpoint`) and drops the stored
+    documents (CIMD), which this connection requires (registration: 'cimd') -
+    nothing was sent to its registration endpoint`) and drops the stored
     discovery state, so the next attempt reads the metadata again. Needs
     `clientMetadataUrl` (the constructor throws without one);
   - `'dcr'`: dynamic registration only - `provider.clientMetadataUrl` is
@@ -1363,7 +1346,6 @@ nothing was sent to its registration endpoint`) and drops the stored
   `await provider.registrationKind()` is how the stored client was made
   (`'cimd'` / `'dcr'`, or `undefined` when there is none this provider would
   use).
-
 - **A changed `registration`** never reuses the other kind's client: under
   `'cimd'` / `'dcr'`, the first read of the client or a token (once per
   provider) forgets a stored client of the other kind together with its tokens,
@@ -1373,7 +1355,7 @@ nothing was sent to its registration endpoint`) and drops the stored
   without the stamp is CIMD when its `client_id` is the document configured
   now.
 - **Registration defaults**: a public client (`token_endpoint_auth_method:
-'none'`, PKCE), `authorization_code` + `refresh_token`, `application_type` by the
+  'none'`, PKCE), `authorization_code` + `refresh_token`, `application_type` by the
   redirect URL (`'web'` for an https page, `'native'` for a loopback one).
 - **Stored per server URL**: tokens, the client, the PKCE verifier, the `state`,
   and the discovery state (the authorization server and its metadata), which
@@ -1383,7 +1365,7 @@ nothing was sent to its registration endpoint`) and drops the stored
 - **On the way back** `finishMcpOAuth` checks `state`, then the `iss` parameter
   (RFC 9207, `checkAuthorizationResponseIssuer`), then that the discovery state
   of the flow is still in storage (without it: `Authorization cannot be
-completed: ... start the authorization again`, and nothing is exchanged), then
+  completed: ... start the authorization again`, and nothing is exchanged), then
   exchanges the code. See
   [security.md](./security.md#mcp-oauth-the-authorization-response).
 - **The issuer stamp**: the SDK puts an `issuer` field on the registration and
@@ -1391,7 +1373,7 @@ completed: ... start the authorization again`, and nothing is exchanged), then
   another authorization server read as absent (a clean new authorization);
   values with no stamp (older versions) are used and stamped on first use.
 - **`403 insufficient_scope`** fails the tool call with `Insufficient scope:
-required "<scope>"` and starts no authorization (the transport runs with
+  required "<scope>"` and starts no authorization (the transport runs with
   `onInsufficientScope: 'throw'` for any provider that has a `redirectUrl`).
   The enterprise provider, which has no human step, asks once for the wider
   scope and retries once.
@@ -1407,40 +1389,31 @@ provider decides (ID-JAG; the README has the flow).
 ```ts
 createEnterpriseOAuthProvider({
   serverUrl,
-  clientId,
-  clientSecret, // this client at the MCP authorization server
-  clientAuthMethod, // 'client_secret_basic' | 'client_secret_post' | 'private_key_jwt' | 'none'
-  privateKey,
-  algorithm,
-  keyId, // for 'private_key_jwt'
-  assertionAudience, // 'issuer' (default) | 'token-endpoint': the assertion's aud
-  assertionType, // 'client-authentication+jwt' (default) | 'JWT': its typ
-  expectedIssuer, // that server's issuer; required with a secret or a key
+  clientId, clientSecret,            // this client at the MCP authorization server
+  clientAuthMethod,                  // 'client_secret_basic' | 'client_secret_post' | 'private_key_jwt' | 'none'
+  privateKey, algorithm, keyId,      // for 'private_key_jwt'
+  assertionAudience,                 // 'issuer' (default) | 'token-endpoint': the assertion's aud
+  assertionType,                     // 'client-authentication+jwt' (default) | 'JWT': its typ
+  expectedIssuer,                    // that server's issuer; required with a secret or a key
   idp: {
-    tokenEndpoint,
-    clientId,
-    clientSecret,
-    clientAuthMethod, // 'client_secret_basic' | 'client_secret_post' | 'private_key_jwt'
-    privateKey,
-    algorithm,
-    keyId,
-    issuer, // for 'private_key_jwt'
-    assertionAudience,
-    assertionType, // as above, for the assertion sent to the IdP
+    tokenEndpoint, clientId, clientSecret,
+    clientAuthMethod,                // 'client_secret_basic' | 'client_secret_post' | 'private_key_jwt'
+    privateKey, algorithm, keyId, issuer, // for 'private_key_jwt'
+    assertionAudience, assertionType, // as above, for the assertion sent to the IdP
   },
-  getIdToken: () => idToken, // called each time a new ID-JAG is needed
-  scope, // asked of the IdP
-  storage, // default: the encrypted vault
-  expirySkewSeconds, // default 30
-  fetch, // for the request to the IdP
-  onLog, // (level, message): the redacted detail of a refusal
+  getIdToken: () => idToken,         // called each time a new ID-JAG is needed
+  scope,                             // asked of the IdP
+  storage,                           // default: the encrypted vault
+  expirySkewSeconds,                 // default 30
+  fetch,                             // for the request to the IdP
+  onLog,                             // (level, message): the redacted detail of a refusal
 })
 ```
 
 - **`expectedIssuer`**: when the MCP server points at any other authorization
   server, nothing is sent. Required with `clientSecret` and with
   `private_key_jwt` - the constructor throws (`clientSecret needs
-expectedIssuer`, `private_key_jwt needs expectedIssuer`), because without it
+  expectedIssuer`, `private_key_jwt needs expectedIssuer`), because without it
   the MCP server's metadata would choose who receives the secret, or the
   audience of the signed assertion. A client with no credential at the
   authorization server may omit it: the only thing sent there is then the
@@ -1488,7 +1461,6 @@ expectedIssuer`, `private_key_jwt needs expectedIssuer`), because without it
   throws when the provider is built. `'token-endpoint'` is the weaker form (see
   [security.md](security.md#mcp-enterprise-managed-authorization-id-jag)): use it only for
   a server that refuses the default.
-
 - **`clientId` as a client ID metadata document (CIMD)**: an https URL with a
   path of its own. It takes no `clientSecret`; use `private_key_jwt` (the
   document lists the keys in `jwks` / `jwks_uri` and says
@@ -1513,7 +1485,7 @@ expectedIssuer`, `private_key_jwt needs expectedIssuer`), because without it
 - **`EnterpriseOAuthError`**: `hop` (`'discovery' | 'idp' | 'authorization-server'`)
   and `code` (the OAuth error). A refusal by the authorization server has a
   short message - `MCP authorization server refused the ID-JAG grant:
-access_denied (HTTP 400)` - at connect and mid-session alike (a token that
+  access_denied (HTTP 400)` - at connect and mid-session alike (a token that
   died during a run and could not be replaced fails the tool call with it). The
   server's own text goes to `onLog` at `warn`, or to the package logger
   (`[agent-web]`, `warn`) when no `onLog` was given, after every token,
@@ -1547,11 +1519,9 @@ const analyst = createSubagentTool({
   name: 'analyst',
   description: 'Analyse a chess position deeply.',
   worker: () => new Worker(new URL('./analyst.worker.ts', import.meta.url), { type: 'module' }),
-  workerConfig: {
-    model: { providerType: 'google', model: 'gemini-3.5-flash', credentialRef: 'google' },
-  },
-  credentials, // resolves the key in the main thread, per task
-  tools: { get_board }, // host tools, called back over RPC
+  workerConfig: { model: { providerType: 'google', model: 'gemini-3.5-flash', credentialRef: 'google' } },
+  credentials,           // resolves the key in the main thread, per task
+  tools: { get_board },  // host tools, called back over RPC
   timeoutMs: 60_000,
 })
 createAgent({ model, tools: { researcher, analyst } })
@@ -1566,7 +1536,7 @@ serveSubagentWorker({
   // Bundlers can't resolve the core's dynamic provider imports in a worker —
   // import the factory statically and build the model here.
   resolveModel: (spec) => createGoogleGenerativeAI({ apiKey: spec.apiKey })(spec.model),
-  tools: { deep_search: defineTool({/* CPU-heavy, runs off the main thread */}) },
+  tools: { deep_search: defineTool({ /* CPU-heavy, runs off the main thread */ }) },
 })
 ```
 
@@ -1611,14 +1581,14 @@ const researcher = createSubagentTool({
 
 - The tool gains an optional `profile` argument, an enum of the names; leaving it
   out runs the base config. Each profile's `description` is appended to the tool's
-  description, so the parent chooses by _when to use it_ — write them that way.
+  description, so the parent chooses by *when to use it* — write them that way.
 - A profile's fields are laid **over** the base config, field by field and
   shallow: a profile's `limits` replaces the base's `limits`, it is not merged
   into it. Anything in `BrowserAgentConfig` can differ — the model (even another
   provider), `thinking`, limits, `systemPrompt`, `skills`, `tools`.
 - For a Web Worker subagent the override is `workerConfig` (its model is a
   serializable `ProviderModelSpec`, and a `credentialRef` is resolved to a key in
-  the main thread for _that profile's_ model). Setting `config` on a worker
+  the main thread for *that profile's* model). Setting `config` on a worker
   profile, or `workerConfig` on an in-process one, is refused when the tool is
   created.
 - The choice is bounded by what **you** listed: the parent cannot pick an
@@ -1659,16 +1629,16 @@ conclusion is all that is needed - and that it spends this run's budget.
 **A helper can only have less than the run that starts it.** It is built from the calling
 agent's own pieces - nothing is resolved from a spec again:
 
-|                                                           | What a helper gets                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Tools                                                     | A subset of the caller's tool **objects**, by name. A name the caller does not have - never passed, filtered by `availableTools` / `excludedTools`, or not handed down to this helper - is **refused** with a message, not dropped. Without `tools`: the caller's read-only tools (`defaultTools: 'all'` makes it all of them); `tools: []` is a helper that only reasons.                                                                                                                                                                   |
-| MCP tools, `egress`, `search`, `sandbox`, the file system | Nothing of its own. `web_fetch`, `web_search`, `run_js`, the file tools and every MCP tool are the caller's objects, so they reach exactly what they reach in the caller: the same egress policy, the same search credential, the same server connection, the same `VirtualFileSystem` namespace. A helper given `run_js` gets the sandbox's prompt notes too - and with them what `run_js` can do in the caller, the workspace binding included (its `fs` calls pass the gate under the file tools' names, as always).                      |
-| Models                                                    | The caller's resolved model **objects**: planner, executor, synthesizer and the `executorTiers` (a helper's planner rates its steps, and they run on the same tier models, with the same escalation rules). A loaded WebLLM engine is shared, not loaded again.                                                                                                                                                                                                                                                                              |
-| Consent                                                   | The **same** state: the mode as it is at the moment of each call (a mode you switch mid-run applies to a helper's next call), the same `rules`, the same "always allow" choices. A helper's write under `ask-writes` asks the same `onRequest`, with `subagent: { id, depth }` on the request and on `tool.approval-requested`. Starting a helper is itself not a write (so `ask-writes` and `read-only` let it through and still ask about / refuse what the helper does); `ask-all` asks about it, and a rule on `spawn_subagent` applies. |
-| System prompt                                             | The host's (`systemPrompt`, `prompts`, `describeState`), unchanged. `role` is model-written text: it is put in front of the task, under a line that says where it came from - never in the system prompt.                                                                                                                                                                                                                                                                                                                                    |
-| Context                                                   | The task (and the role). No memory, no session transcript, none of the caller's steps.                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| Skills                                                    | Read: the same index, `load_skill` and `read_skill_file` (the caller's lessons included, still marked as lessons). **Never the notebook**: `save_skill` / `forget_skill` are refused by name and left out of `'all'` - a helper sees a part of the task and none of its outcome, so it reports what it learned and the caller decides what is a lesson.                                                                                                                                                                                      |
-| Limits                                                    | Its own caps, each inside the caller's - see below.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| | What a helper gets |
+| --- | --- |
+| Tools | A subset of the caller's tool **objects**, by name. A name the caller does not have - never passed, filtered by `availableTools` / `excludedTools`, or not handed down to this helper - is **refused** with a message, not dropped. Without `tools`: the caller's read-only tools (`defaultTools: 'all'` makes it all of them); `tools: []` is a helper that only reasons. |
+| MCP tools, `egress`, `search`, `sandbox`, the file system | Nothing of its own. `web_fetch`, `web_search`, `run_js`, the file tools and every MCP tool are the caller's objects, so they reach exactly what they reach in the caller: the same egress policy, the same search credential, the same server connection, the same `VirtualFileSystem` namespace. A helper given `run_js` gets the sandbox's prompt notes too - and with them what `run_js` can do in the caller, the workspace binding included (its `fs` calls pass the gate under the file tools' names, as always). |
+| Models | The caller's resolved model **objects**: planner, executor, synthesizer and the `executorTiers` (a helper's planner rates its steps, and they run on the same tier models, with the same escalation rules). A loaded WebLLM engine is shared, not loaded again. |
+| Consent | The **same** state: the mode as it is at the moment of each call (a mode you switch mid-run applies to a helper's next call), the same `rules`, the same "always allow" choices. A helper's write under `ask-writes` asks the same `onRequest`, with `subagent: { id, depth }` on the request and on `tool.approval-requested`. Starting a helper is itself not a write (so `ask-writes` and `read-only` let it through and still ask about / refuse what the helper does); `ask-all` asks about it, and a rule on `spawn_subagent` applies. |
+| System prompt | The host's (`systemPrompt`, `prompts`, `describeState`), unchanged. `role` is model-written text: it is put in front of the task, under a line that says where it came from - never in the system prompt. |
+| Context | The task (and the role). No memory, no session transcript, none of the caller's steps. |
+| Skills | Read: the same index, `load_skill` and `read_skill_file` (the caller's lessons included, still marked as lessons). **Never the notebook**: `save_skill` / `forget_skill` are refused by name and left out of `'all'` - a helper sees a part of the task and none of its outcome, so it reports what it learned and the caller decides what is a lesson. |
+| Limits | Its own caps, each inside the caller's - see below. |
 
 There is no parameter for a model, a provider, a limit, a timeout or a consent mode: the tool's
 input schema is `task`, `role`, `tools` (`additionalProperties: false`), and a call with any
@@ -1676,14 +1646,14 @@ other key is refused, not quietly cleaned.
 
 **Limits.** Each has a default and a test.
 
-| Setting         | Default  | What it bounds                                                                                                                                                                                                                                                                                                                                                                          |
-| --------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `maxDepth`      | `1`      | How deep helpers nest. `1`: the run's helpers are not offered `spawn_subagent` at all. At most `4`. A helper's helper narrows from **its** parent's tools.                                                                                                                                                                                                                              |
-| `maxChildren`   | `8`      | Helpers one run starts in all, its helpers' helpers included; a resumed run keeps counting. The next call is refused.                                                                                                                                                                                                                                                                   |
-| `maxConcurrent` | `3`      | Helpers of one parent running at once; further calls wait their turn.                                                                                                                                                                                                                                                                                                                   |
-| `budgetShare`   | `0.5`    | The share of what is **left** of the caller's run limits one helper may take: each of `limits.maxTotalTokens` / `maxInputTokens` / `maxOutputTokens` / `maxReasoningTokens` the caller has, and `maxToolCalls`. "Left" is after what the caller has spent and what its running helpers may still spend. Also the helper's `maxIterations` (that share of the caller's cap, at least 1). |
-| `minTokens`     | `2000`   | A helper is not started with a smaller total or input share (a quarter of it for the output cap; one tool call) - the call is refused with the numbers.                                                                                                                                                                                                                                 |
-| `timeoutMs`     | `300000` | Time limit of one helper (`0` = none). It stops while a person is asked something (an approval, an MCP question) in the helper or in the run that called it, and goes on with what it had left. The run itself has no time limit to share; `chatTimeoutMs` applies to each of the helper's calls as to the caller's.                                                                    |
+| Setting | Default | What it bounds |
+| --- | --- | --- |
+| `maxDepth` | `1` | How deep helpers nest. `1`: the run's helpers are not offered `spawn_subagent` at all. At most `4`. A helper's helper narrows from **its** parent's tools. |
+| `maxChildren` | `8` | Helpers one run starts in all, its helpers' helpers included; a resumed run keeps counting. The next call is refused. |
+| `maxConcurrent` | `3` | Helpers of one parent running at once; further calls wait their turn. |
+| `budgetShare` | `0.5` | The share of what is **left** of the caller's run limits one helper may take: each of `limits.maxTotalTokens` / `maxInputTokens` / `maxOutputTokens` / `maxReasoningTokens` the caller has, and `maxToolCalls`. "Left" is after what the caller has spent and what its running helpers may still spend. Also the helper's `maxIterations` (that share of the caller's cap, at least 1). |
+| `minTokens` | `2000` | A helper is not started with a smaller total or input share (a quarter of it for the output cap; one tool call) - the call is refused with the numbers. |
+| `timeoutMs` | `300000` | Time limit of one helper (`0` = none). It stops while a person is asked something (an approval, an MCP question) in the helper or in the run that called it, and goes on with what it had left. The run itself has no time limit to share; `chatTimeoutMs` applies to each of the helper's calls as to the caller's. |
 
 A helper's tokens are charged to the caller as they are spent (`usage` events with
 `phase: 'subagent'`), all the way up, so they count against the run's limits and in
@@ -1699,7 +1669,7 @@ caller reads "the helper was stopped by the user ... carry on without its result
 
 **Isolation.** In-process only: a helper shares the page's thread with the run. A Web Worker
 cannot be handed live tools, a loaded model or the consent gate, and a helper is defined by
-_sharing_ them; a subagent that needs its own thread is a static one (`createSubagentTool` with
+*sharing* them; a subagent that needs its own thread is a static one (`createSubagentTool` with
 `worker`), which a helper can call if it is given that tool.
 
 **Escalation and resume.** With `executorTiers`, a step retried on a stronger tier does not run
@@ -1729,7 +1699,7 @@ from the stream alone:
   The chain of ids around an event is its ancestry, innermost last, and its length is the depth.
 - `subagent.complete` `{ id, text, usage }` / `subagent.error` `{ id, error, stopped?, usage? }`
   - the node's end. `usage` is everything spent under that node (its own helpers included),
-    already charged to its parent.
+  already charged to its parent.
 
 Every `subagent.start` is emitted with `depth: 1` and the caller's `runId`; each subagent it
 passes through on the way up adds a level, and the first one puts its own `id` in `parentId`
@@ -1743,8 +1713,7 @@ node.
 const nodes = new Map()
 const walk = (e) => {
   if (e.type === 'subagent.start') nodes.set(e.id, { ...e, status: 'running' })
-  if (e.type === 'subagent.complete')
-    Object.assign(nodes.get(e.id), { status: 'done', usage: e.usage })
+  if (e.type === 'subagent.complete') Object.assign(nodes.get(e.id), { status: 'done', usage: e.usage })
   if (e.type === 'subagent.error')
     Object.assign(nodes.get(e.id), { status: e.stopped ? 'stopped' : 'failed', usage: e.usage })
   if (e.type === 'subagent.event') walk(e.event)
@@ -1761,8 +1730,8 @@ steps the planner rated too low.
 const agent = await createAgent({
   model: { providerType: 'anthropic', model: 'claude-sonnet-4-5', credentialRef: 'anthropic' }, // `standard`
   executorTiers: {
-    light: localModel, // a LanguageModel, a spec, or a partial override
-    strong: { model: 'claude-opus-4-5' }, // inherits the base provider and key
+    light: localModel,                       // a LanguageModel, a spec, or a partial override
+    strong: { model: 'claude-opus-4-5' },    // inherits the base provider and key
   },
   // escalation: { maxPerStep: 1, maxPerRun: 3 }, // the defaults once tiers are on; false = off
 })
@@ -1798,7 +1767,7 @@ model's in `compaction.contextWindowTokens`. It has to be the smallest because t
 the transcript are compacted before anyone knows which tier a step - or its escalation - lands
 on, and a prompt that does not fit a local model is refused outright. So a 4k light model keeps
 the prompts of a run small even for the steps the strong model runs; what the strong model may
-_write_ still follows its own window (its own when known, else the one you stated).
+*write* still follows its own window (its own when known, else the one you stated).
 
 **Escalation.** When a step fails in a way a stronger model could fix, it is retried on the next
 stronger configured tier before the replanner is consulted: once per step and three times per run
@@ -1808,18 +1777,18 @@ safety net: a mis-rated step would fail outright, and the replanner (another pai
 to plan around a failure that a model you already configured would not have had. `escalation:
 false` turns it off; without tiers it does nothing.
 
-| Escalates (`reason`)                                                                                 | Does not                                                                                                                           |
-| ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `blocked` - the executor ended with `[BLOCKER]`                                                      | a stop                                                                                                                             |
-| `empty-result` - no text and no successful tool call                                                 | refused credentials (401 / 403)                                                                                                    |
-| `tool-arguments` - the same tool got arguments that did not parse twice, and never a good call after | a rate limit (429): that is for retry and backoff                                                                                  |
-| `output-cut` - the output cap cut the answer                                                         | a spent budget (`limits`, `maxToolCalls`)                                                                                          |
-| `error` - the model call failed                                                                      | a tool the user or the consent policy denied; a timeout; attachments the model cannot take; a tool that failed for its own reasons |
+| Escalates (`reason`) | Does not |
+| --- | --- |
+| `blocked` - the executor ended with `[BLOCKER]` | a stop |
+| `empty-result` - no text and no successful tool call | refused credentials (401 / 403) |
+| `tool-arguments` - the same tool got arguments that did not parse twice, and never a good call after | a rate limit (429): that is for retry and backoff |
+| `output-cut` - the output cap cut the answer | a spent budget (`limits`, `maxToolCalls`) |
+| `error` - the model call failed | a tool the user or the consent policy denied; a timeout; attachments the model cannot take; a tool that failed for its own reasons |
 
 What is not escalated is handled as it always was: the step is recorded as blocked and the
 replanner decides.
 
-**Side effects.** An escalated attempt _continues_ the step. It is shown, in its user prompt
+**Side effects.** An escalated attempt *continues* the step. It is shown, in its user prompt
 (whatever `prompts.executor` you supplied), every tool call the earlier attempt made with its
 arguments and result, and is told the calls that succeeded really happened. That is advice; this
 is the guarantee: a call to a tool that is not read-only, with the same arguments as a call that
@@ -1828,7 +1797,7 @@ earlier result back, marked as such, without a consent prompt, without counting 
 `maxToolCalls` or `RunResult.applied`. Read-only tools (`defineTool({ readOnly: true })`, an MCP
 `readOnlyHint`) run again freely, a call that failed runs again, and within one attempt nothing
 is held back. The step's `toolCalls` holds every attempt's calls. The limit of the guarantee: a
-write the stronger model repeats with _different_ arguments is a different call - mark tools
+write the stronger model repeats with *different* arguments is a different call - mark tools
 read-only where they are, and keep writes idempotent where you can.
 
 **Events and results.** `step.start` gains `tier`, `model`, `tierReason`; `step.escalated`
@@ -1851,18 +1820,14 @@ a step's complexity.
 
 ## Decision models
 
-A _decision model_ does not write text: it is given a closed question and answers with one of the options and a probability, in a fraction of the time and price of a language-model call. `decisionModel` (off by default) lets the agent ask one where an ordinary model call only picks from a list.
+A *decision model* does not write text: it is given a closed question and answers with one of the options and a probability, in a fraction of the time and price of a language-model call. `decisionModel` (off by default) lets the agent ask one where an ordinary model call only picks from a list.
 
 ```ts
 const agent = await createAgent({
   model,
   credentials, // the CredentialStore holding the user's key under 'google-key'
   // Gemini Decision 1, called from the page with the user's key.
-  decisionModel: {
-    providerType: 'google',
-    model: 'gemini-decision-1',
-    credentialRef: 'google-key',
-  },
+  decisionModel: { providerType: 'google', model: 'gemini-decision-1', credentialRef: 'google-key' },
   decision: { confidenceThreshold: 0.85, timeoutMs: 3000 },
 })
 ```
@@ -1876,45 +1841,36 @@ const agent = await createAgent({
 interface IDecisionModel {
   name?: string
   decide(
-    question: {
-      id: string
-      prompt: string
-      options: { id: string; description?: string }[]
-      context?: string
-    },
+    question: { id: string; prompt: string; options: { id: string; description?: string }[]; context?: string },
     options: { abortSignal?: AbortSignal },
-  ): Promise<{
-    choice: string
-    confidence: number
-    usage?: { inputTokens?: number; outputTokens?: number }
-  }>
+  ): Promise<{ choice: string; confidence: number; usage?: { inputTokens?: number; outputTokens?: number } }>
 }
 ```
 
 **CORS decides what works from a page** (checked with an unauthenticated preflight on 2026-11-26):
 
-| API                                                                         | From a page                                                                                                                                                                                                                                       |
-| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Google Decisions API (`generativelanguage.googleapis.com/v1beta/decisions`) | **yes** - the preflight allows any origin and the `x-goog-api-key` header. This is the built-in spec.                                                                                                                                             |
-| TypeSafe System One (`api.typesafe.ai/v1/systemone`, Jev)                   | **no** - the preflight answers `400 Disallowed CORS origin`. Call it through a gateway of yours and pass an `IDecisionModel` (or `decisionModelFromAiSdk(createTypeSafeAi({ baseURL }).decisionModel('jev-latest'))` with `@ai-sdk/typesafe-ai`). |
-| Jev through OpenRouter (`openrouter.ai/api/alpha/decisions`)                | the preflight allows any origin; no built-in spec - pass an `IDecisionModel`.                                                                                                                                                                     |
+| API | From a page |
+|---|---|
+| Google Decisions API (`generativelanguage.googleapis.com/v1beta/decisions`) | **yes** - the preflight allows any origin and the `x-goog-api-key` header. This is the built-in spec. |
+| TypeSafe System One (`api.typesafe.ai/v1/systemone`, Jev) | **no** - the preflight answers `400 Disallowed CORS origin`. Call it through a gateway of yours and pass an `IDecisionModel` (or `decisionModelFromAiSdk(createTypeSafeAi({ baseURL }).decisionModel('jev-latest'))` with `@ai-sdk/typesafe-ai`). |
+| Jev through OpenRouter (`openrouter.ai/api/alpha/decisions`) | the preflight allows any origin; no built-in spec - pass an `IDecisionModel`. |
 
-| The decision model says                                                                                               | What happens                                                                                        |
-| --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| an option, with `confidence >= decision.confidenceThreshold` (default `0.8`, `DEFAULT_DECISION_CONFIDENCE_THRESHOLD`) | it is used; the model call it stands for is not made                                                |
-| an option, below the threshold                                                                                        | the ordinary model call runs (`reason: 'low-confidence'`)                                           |
-| something that is not one of the options                                                                              | the ordinary model call runs (`'invalid-choice'`)                                                   |
-| a confidence that is not a number in 0..1                                                                             | the ordinary model call runs (`'invalid-confidence'`)                                               |
-| nothing within `decision.timeoutMs` (default `5000`; `0` = no limit)                                                  | the call is aborted, the ordinary model call runs (`'timeout'`)                                     |
-| an error (the API is down, a 429, a refusal, a blocked input)                                                         | the ordinary model call runs (`'error'`)                                                            |
-| `revise`, at the replanner                                                                                            | the replanner runs (`'needs-model'`): a revised plan is text, which a decision model does not write |
+| The decision model says | What happens |
+|---|---|
+| an option, with `confidence >= decision.confidenceThreshold` (default `0.8`, `DEFAULT_DECISION_CONFIDENCE_THRESHOLD`) | it is used; the model call it stands for is not made |
+| an option, below the threshold | the ordinary model call runs (`reason: 'low-confidence'`) |
+| something that is not one of the options | the ordinary model call runs (`'invalid-choice'`) |
+| a confidence that is not a number in 0..1 | the ordinary model call runs (`'invalid-confidence'`) |
+| nothing within `decision.timeoutMs` (default `5000`; `0` = no limit) | the call is aborted, the ordinary model call runs (`'timeout'`) |
+| an error (the API is down, a 429, a refusal, a blocked input) | the ordinary model call runs (`'error'`) |
+| `revise`, at the replanner | the replanner runs (`'needs-model'`): a revised plan is text, which a decision model does not write |
 
 "The ordinary model call runs" means exactly that: the same request as without a decision model, byte for byte (`tests/decision.test.ts` compares them). A stop of the run is still a stop.
 
 **Where it is asked.**
 
-- **The replanner's decision** (`decision.replan`, default on). At the point where the replanner would be called, the decision model is asked _continue / finish / revise_ about the same text the replanner would read. A confident `continue` or `finish` is the decision. It is **not** asked when the replanner runs because the user sent a message (`RunControl.send`): what the user wants now is not a closed question.
-- **A pipeline node's route** (`decision.route`, default on). A node with two or more `routes` asks the decision model of _that node's agent config_ which label its answer takes, with each route's `description`. A confident label is the route and the route call is not made. A choice question always spreads its probability over the labels, even when none fits, so "none of them" (which lets an `otherwise` edge fire) can only come from the fallback: keep the threshold high where that matters.
+- **The replanner's decision** (`decision.replan`, default on). At the point where the replanner would be called, the decision model is asked *continue / finish / revise* about the same text the replanner would read. A confident `continue` or `finish` is the decision. It is **not** asked when the replanner runs because the user sent a message (`RunControl.send`): what the user wants now is not a closed question.
+- **A pipeline node's route** (`decision.route`, default on). A node with two or more `routes` asks the decision model of *that node's agent config* which label its answer takes, with each route's `description`. A confident label is the route and the route call is not made. A choice question always spreads its probability over the labels, even when none fits, so "none of them" (which lets an `otherwise` edge fire) can only come from the fallback: keep the threshold high where that matters.
 
 Not wired, on purpose, yet: answering directly instead of planning, the tier of a step (the planner already rates steps in the call it makes anyway, so there is no call to save), and picking tools or skills from a large catalogue (that needs ranking many options per step, a different shape from one closed question).
 
@@ -1922,7 +1878,7 @@ Not wired, on purpose, yet: answering directly instead of planning, the tier of 
 
 **Never a security control.** The decision model is not consulted for tool approval, for egress, for the sandbox or for anything else that lets the model do more: those are decided in code. A decision model that says "approve" with confidence 1 approves nothing (`tests/decision.test.ts` runs exactly that). The worst a wrong answer does is end a plan early or take the wrong route of a pipeline - which is why the threshold is yours to set. See [security.md](security.md#decision-models).
 
-**What exists (checked 2026-11-26, from the vendors' own documentation).** Google's _Decisions API_ (`POST https://generativelanguage.googleapis.com/v1beta/decisions`, header `x-goog-api-key`, model `gemini-decision-1`; [docs](https://aistudio.google.com/docs/decisions-api)) and TypeSafe's _System One_ API for Jev (`POST https://api.typesafe.ai/v1/systemone`, `Authorization: Bearer`; [docs](https://docs.typesafe.ai), [OpenAPI](https://api.typesafe.ai/openapi.json)). Both take shared input and a map of typed questions; a `choice` question takes a map of option -> description and answers with `choice`, `probabilities` (one per option) and `confidence`; both bill input tokens only. The AI SDK this package is built on already speaks to both through `experimental_decide` (`google.decisionModel(...)` in `@ai-sdk/google`, `typeSafeAi.decisionModel(...)` in `@ai-sdk/typesafe-ai`), so there is no HTTP client of ours to maintain: `decisionModelFromAiSdk` adapts any of them. That AI SDK API is marked experimental and may change in a patch release.
+**What exists (checked 2026-11-26, from the vendors' own documentation).** Google's *Decisions API* (`POST https://generativelanguage.googleapis.com/v1beta/decisions`, header `x-goog-api-key`, model `gemini-decision-1`; [docs](https://aistudio.google.com/docs/decisions-api)) and TypeSafe's *System One* API for Jev (`POST https://api.typesafe.ai/v1/systemone`, `Authorization: Bearer`; [docs](https://docs.typesafe.ai), [OpenAPI](https://api.typesafe.ai/openapi.json)). Both take shared input and a map of typed questions; a `choice` question takes a map of option -> description and answers with `choice`, `probabilities` (one per option) and `confidence`; both bill input tokens only. The AI SDK this package is built on already speaks to both through `experimental_decide` (`google.decisionModel(...)` in `@ai-sdk/google`, `typeSafeAi.decisionModel(...)` in `@ai-sdk/typesafe-ai`), so there is no HTTP client of ours to maintain: `decisionModelFromAiSdk` adapts any of them. That AI SDK API is marked experimental and may change in a patch release.
 
 ## Images, PDFs, files and URLs in — and models that can't take them
 
@@ -1946,22 +1902,22 @@ browser: subject to CORS). The kind comes from the media type
 What the model takes is `agent.capabilities` — `{ images, pdf, files }`, each
 `true` / `false` / `undefined`:
 
-|                                                                                                     | images | pdf   | other files |
-| --------------------------------------------------------------------------------------------------- | ------ | ----- | ----------- |
-| Gemini, Claude, OpenAI GPT-4o/4.1/5                                                                 | ✓      | ✓     | tried       |
-| xAI Grok                                                                                            | ✓      | tried | tried       |
-| DeepSeek, `gpt-3.5`, `o1-mini`…                                                                     | ✗      | ✗     | tried       |
-| Local vision models (WebLLM `Phi-3.5-vision…`; ids naming vision / VL / LLaVA / SmolVLM / Gemma 3n) | ✓      | ✗     | ✗           |
-| Other local models (WebLLM, built-in AI)                                                            | ✗      | ✗     | ✗           |
-| OpenAI-compatible servers                                                                           | tried  | tried | tried       |
+| | images | pdf | other files |
+| --- | --- | --- | --- |
+| Gemini, Claude, OpenAI GPT-4o/4.1/5 | ✓ | ✓ | tried |
+| xAI Grok | ✓ | tried | tried |
+| DeepSeek, `gpt-3.5`, `o1-mini`… | ✗ | ✗ | tried |
+| Local vision models (WebLLM `Phi-3.5-vision…`; ids naming vision / VL / LLaVA / SmolVLM / Gemma 3n) | ✓ | ✗ | ✗ |
+| Other local models (WebLLM, built-in AI) | ✗ | ✗ | ✗ |
+| OpenAI-compatible servers | tried | tried | tried |
 
 Override with `vision` (images) or `inputs: { images, pdf, files }`.
 
 - **Known ✗** — the run ends immediately, no tokens spent, with an `error`
   event (phase `run`) and `RunResult.final` set to a message the user can act
-  on: _The model "…" can't take PDF files. Convert the PDF to text first (e.g.
+  on: *The model "…" can't take PDF files. Convert the PDF to text first (e.g.
   PDF → Markdown), or switch to a model that reads PDFs such as Gemini, Claude
-  or GPT-4o/GPT-5._ (`AttachmentsNotSupportedError`; `ImagesNotSupportedError`
+  or GPT-4o/GPT-5.* (`AttachmentsNotSupportedError`; `ImagesNotSupportedError`
   for images.)
 - **Tried** — a provider refusal is turned into the same message ("the provider
   said: …") instead of a raw API error.
@@ -2122,12 +2078,12 @@ result.undelivered // messages the run never got to show the model — send them
 A message is **not an interrupt**. The run never cuts a tool call short (it may be a
 write); the message waits for the next boundary and is then shown to the model:
 
-| It arrives…                                               | It is shown…                                                                              | `message.delivered` `at` |
-| --------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------ |
-| during a step, while tools are being called               | to the executor on its **next round** of that step, as a user turn after the tool results | `round`                  |
-| between steps                                             | to the **replanner**, and to every later step                                             | `step`                   |
-| after the last step, before the answer is written         | to the synthesizer                                                                        | `final`                  |
-| while the answer is being written, or after the run ended | to **nobody** — it comes back in `result.undelivered`                                     | —                        |
+| It arrives… | It is shown… | `message.delivered` `at` |
+| --- | --- | --- |
+| during a step, while tools are being called | to the executor on its **next round** of that step, as a user turn after the tool results | `round` |
+| between steps | to the **replanner**, and to every later step | `step` |
+| after the last step, before the answer is written | to the synthesizer | `final` |
+| while the answer is being written, or after the run ended | to **nobody** — it comes back in `result.undelivered` | — |
 
 - **A message always makes the replanner look at the plan again**, at the end of the step
   it was delivered in: a plan made before the user spoke may no longer be the right one.
@@ -2177,11 +2133,11 @@ The core's stores share one connection per database (`openAgentWebDB`), and it i
 the React package's `ChatHistoryStore` does the same with its own. A connection the browser closes by
 itself (the site's data cleared) is let go too. What a store does when it is used afterwards:
 
-| What happened            | The next use of any store on that database                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| deleted                  | opens it again: a **new, empty database** at this version. Nothing of before is there - no vault key, no secret, no session, no checkpoint, no file, no lesson - and what is written now is written into it. The vault makes a new key there: a secret is always written under the key of the database it lands in, and one that was being encrypted while the database was deleted is refused once (the browser's `InvalidStateError`), never stored under a key the new database does not hold |
-| upgraded by a newer copy | the open fails with a `VersionError` (this copy does not know the newer layout) until the page is reloaded with that copy; nothing failed is cached, so each call asks again                                                                                                                                                                                                                                                                                                                     |
-| closed by the browser    | opens it again, as it is                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| What happened | The next use of any store on that database |
+| --- | --- |
+| deleted | opens it again: a **new, empty database** at this version. Nothing of before is there - no vault key, no secret, no session, no checkpoint, no file, no lesson - and what is written now is written into it. The vault makes a new key there: a secret is always written under the key of the database it lands in, and one that was being encrypted while the database was deleted is refused once (the browser's `InvalidStateError`), never stored under a key the new database does not hold |
+| upgraded by a newer copy | the open fails with a `VersionError` (this copy does not know the newer layout) until the page is reloaded with that copy; nothing failed is cached, so each call asks again |
+| closed by the browser | opens it again, as it is |
 
 A tab that should not write again after another tab deleted everything - its state in memory is now
 older than the device - stops its own writers before that tab deletes, or on its notice (a host's
@@ -2200,16 +2156,16 @@ const stop = onStorageChange('agent-web', (change) => {
 })
 ```
 
-| `kind`        | Posted by                                                                                       | `op`                       | `key` / `namespace`                                    |
-| ------------- | ----------------------------------------------------------------------------------------------- | -------------------------- | ------------------------------------------------------ |
-| `credentials` | `VaultCredentialStore` (`setApiKey` / `deleteApiKey`; also from `@dudko.dev/agent-web/secrets`) | `put` / `delete`           | none: re-read what you show                            |
-| `oauth`       | `VaultOAuthStorage` (an MCP server's OAuth record, `./mcp`)                                     | `put` / `delete`           | none                                                   |
-| `files`       | `VirtualFileSystem` (`write` / `delete`; `clear` deletes one by one)                            | `put` / `delete`           | the path / the file system's namespace                 |
-| `session`     | `IndexedDBStore` (`replace` / `append` / `clear`)                                               | `put` / `delete`           | the session id                                         |
-| `runs`        | `IndexedDBRunStore`                                                                             | `put` / `delete` / `clear` | the run id                                             |
-| `skills`      | `VfsSkillStore` (`save` / `remove`)                                                             | `put` / `delete`           | the lesson's name / the store's folder                 |
-| `chats`       | the React package's `ChatHistoryStore`                                                          | `put` / `delete` / `clear` | the chat id                                            |
-| `host`        | a store of your own that keeps none of the above (`postStorageChange`)                          | `put` / `delete` / `clear` | which record / which of your stores - names you choose |
+| `kind` | Posted by | `op` | `key` / `namespace` |
+| --- | --- | --- | --- |
+| `credentials` | `VaultCredentialStore` (`setApiKey` / `deleteApiKey`; also from `@dudko.dev/agent-web/secrets`) | `put` / `delete` | none: re-read what you show |
+| `oauth` | `VaultOAuthStorage` (an MCP server's OAuth record, `./mcp`) | `put` / `delete` | none |
+| `files` | `VirtualFileSystem` (`write` / `delete`; `clear` deletes one by one) | `put` / `delete` | the path / the file system's namespace |
+| `session` | `IndexedDBStore` (`replace` / `append` / `clear`) | `put` / `delete` | the session id |
+| `runs` | `IndexedDBRunStore` | `put` / `delete` / `clear` | the run id |
+| `skills` | `VfsSkillStore` (`save` / `remove`) | `put` / `delete` | the lesson's name / the store's folder |
+| `chats` | the React package's `ChatHistoryStore` | `put` / `delete` / `clear` | the chat id |
+| `host` | a store of your own that keeps none of the above (`postStorageChange`) | `put` / `delete` / `clear` | which record / which of your stores - names you choose |
 
 - One channel per database: `onStorageChange(dbName, listener)` hears only stores with that
   `dbName` (the built-in stores' default is `'agent-web'`; each store says its own in `store.dbName`,
@@ -2233,11 +2189,11 @@ const stop = onStorageChange('agent-web', (change) => {
 releases it when it ends, is stopped or throws (the browser releases it if the tab closes or
 crashes). A second run of the same session, in another tab or in this one:
 
-| `sessionLock`      | The second run                                                                                                                                                                                                                                                                               |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sessionLock` | The second run |
+| --- | --- |
 | `'wait'` (default) | waits: `session.busy` (`heldBy: 'another-tab' \| 'this-tab'`) while it waits, `session.acquired` (`waitedMs`) when it may go. Only then does it read the session's memory, so it sees the first run's turn. A stop ends the wait: `stopped`, `result.stopped`, no `run.start`, no model call |
-| `'fail'`           | `run()` throws `SessionBusyError` (`sessionId`, `heldBy`) at once - only when a run holds the session (`navigator.locks.query()` shows an exclusive holder; a tab that only follows it holds nothing); nothing of the run happens                                                            |
-| `'off'`            | runs at once, as before this existed: two tabs on one session write over each other's memory (the last write wins), and nothing is relayed                                                                                                                                                   |
+| `'fail'` | `run()` throws `SessionBusyError` (`sessionId`, `heldBy`) at once - only when a run holds the session (`navigator.locks.query()` shows an exclusive holder; a tab that only follows it holds nothing); nothing of the run happens |
+| `'off'` | runs at once, as before this existed: two tabs on one session write over each other's memory (the last write wins), and nothing is relayed |
 
 - The lock is taken before the run reads or writes anything of the session (a resume's checkpoint
   is read once to learn its session, and again under the lock). `session.busy` and
@@ -2271,11 +2227,11 @@ a tab that joins late - what happened so far, from `run.start`. It answers two r
 for the run (through the run's `RunControl`, as `control.send` there, marked `origin: 'another-tab'`
 on its `message.queued` / `message.delivered`) and stop.
 
-| `sessionRelay`                |                                                                                   |
-| ----------------------------- | --------------------------------------------------------------------------------- |
-| `{ control: true }` (default) | relayed, and another tab may send the run a message or stop it                    |
-| `{ control: false }`          | relayed (watchable), never steered: a message or stop from another tab is refused |
-| `false`                       | the lock only: nothing is relayed, the run cannot be followed                     |
+| `sessionRelay` | |
+| --- | --- |
+| `{ control: true }` (default) | relayed, and another tab may send the run a message or stop it |
+| `{ control: false }` | relayed (watchable), never steered: a message or stop from another tab is refused |
+| `false` | the lock only: nothing is relayed, the run cannot be followed |
 
 ```ts
 import { watchSession } from '@dudko.dev/agent-web'
@@ -2366,13 +2322,13 @@ createAgent({ model, learning: true }) // this session (the agent's lifetime)
 const vfs = new VirtualFileSystem()
 createAgent({ model, learning: { store: new VfsSkillStore(vfs) } })
 
-agent.skills // [{ name, description, learned? }] - live
+agent.skills              // [{ name, description, learned? }] - live
 agent.listLearnedSkills() // the agent's own, with origin: when, which run, revision, where it read
 await agent.forgetSkill('image-format-jpg') // one went stale
 await agent.reloadLearnedSkills() // another tab wrote to the store (a `skills` notice)
 ```
 
-It is a _knowledge_ feature and nothing else:
+It is a *knowledge* feature and nothing else:
 
 - **Knowledge, never policy.** A lesson is loaded under a header saying it is the agent's own
   hint, not an instruction from the user; the user's request and your rules win a conflict. It
@@ -2417,7 +2373,7 @@ The policy has the same shape and names as the server's `createSafeFetch`
 (`@dudko.dev/agent`): `allow` / `deny` (hosts, `*.subdomains`, IPs, CIDRs — deny wins, allow is
 exclusive), `allowPrivateNetwork`, `protocols` (default https), `ports` (default 443), `methods`
 (default GET), `maxResponseBytes` (2 MB), `timeoutMs` (15 s). What a page **can** enforce, it
-does _before_ a request is made: scheme, port, method, credentials in the URL, the host lists,
+does *before* a request is made: scheme, port, method, credentials in the URL, the host lists,
 IP literals (loopback, private, link-local, metadata — also in IPv6, mapped or tunnelled, and the
 URL parser's `2130706433` / `0x7f.1` / `127.1` tricks) and names that are internal by shape
 (`localhost`, `*.local`, `*.internal`, a bare `intranet`). Nothing of the user's rides along (no
@@ -2430,7 +2386,7 @@ What a page **cannot** do, and a server can:
   the browser's Private Network Access rules — but prefer an `allow` list, or give `egress.fetch`
   a gateway that runs the server-side safe fetch and so gets the full protection.
 - **See where a redirect goes.** So a redirect **fails the request** by default (`bad-redirect`);
-  `followRedirects: true` follows it and judges only the _final_ URL — after the request was made,
+  `followRedirects: true` follows it and judges only the *final* URL — after the request was made,
   withholding what it returned.
 
 Approval: an open-internet `web_fetch` is a way to leak data through the URL, so it asks like a
@@ -2460,18 +2416,18 @@ createAgent({
 })
 ```
 
-| `search` field        |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `engine`              | your own `(query, { maxResults, freshness, signal }) => Promise<{ title, url, snippet, date? }[]>` - any search API, or an index of yours. Its requests are yours; its results get the same cleaning, caps and filter. A search that runs a model (a provider's server-side search tool) may answer `{ results, usage?, summary?, note? }` instead: `usage` (`{ inputTokens, outputTokens, reasoningTokens? }`, whole counts) is charged like the google provider's - a `usage` event of phase `'search'`, in `result.usage`, `agent.usage`, `sessionUsage` and against `limits` -, `summary` (the model's answer) reaches the model when no result has a snippet, and `note` (one line on what the results are, 300 characters at most) goes with every result list. Exactly one of `engine` / `provider`. |
-| `provider`            | `'google'`: the built-in provider, see below. The only value.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `credentialRef`       | `provider` only: where the Gemini (Google AI Studio) API key is kept in `config.credentials` - it can be the same ref a Gemini model uses. Read at each call (a rotated key is picked up), sent in the `x-goog-api-key` header to that API only. An inline `apiKey` is refused.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `model`               | `provider` only: the Gemini model that makes the grounding call. Default `'gemini-2.5-flash-lite'`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `baseURL`             | `provider` only: replaces the public endpoint (`https://generativelanguage.googleapis.com`) with a gateway of yours (`credentialRef` is then optional)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `maxResults`          | results per call when the model does not say. Default 5, never more than 10.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `allowPrivateNetwork` | `provider` only: let the **search API itself** (your gateway) be on a private address or an internal-looking name. Widens nothing else.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `timeoutMs`           | `provider` only: whole request to the search API (default 15 s)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `readOnly`            | how the consent gate sees a search. Default `true`; `false` makes it ask like a write.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `fetch`               | `provider` only: the fetch the provider uses (default `globalThis.fetch`); it stays bound to the search policy                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `search` field | |
+|---|---|
+| `engine` | your own `(query, { maxResults, freshness, signal }) => Promise<{ title, url, snippet, date? }[]>` - any search API, or an index of yours. Its requests are yours; its results get the same cleaning, caps and filter. A search that runs a model (a provider's server-side search tool) may answer `{ results, usage?, summary?, note? }` instead: `usage` (`{ inputTokens, outputTokens, reasoningTokens? }`, whole counts) is charged like the google provider's - a `usage` event of phase `'search'`, in `result.usage`, `agent.usage`, `sessionUsage` and against `limits` -, `summary` (the model's answer) reaches the model when no result has a snippet, and `note` (one line on what the results are, 300 characters at most) goes with every result list. Exactly one of `engine` / `provider`. |
+| `provider` | `'google'`: the built-in provider, see below. The only value. |
+| `credentialRef` | `provider` only: where the Gemini (Google AI Studio) API key is kept in `config.credentials` - it can be the same ref a Gemini model uses. Read at each call (a rotated key is picked up), sent in the `x-goog-api-key` header to that API only. An inline `apiKey` is refused. |
+| `model` | `provider` only: the Gemini model that makes the grounding call. Default `'gemini-2.5-flash-lite'`. |
+| `baseURL` | `provider` only: replaces the public endpoint (`https://generativelanguage.googleapis.com`) with a gateway of yours (`credentialRef` is then optional) |
+| `maxResults` | results per call when the model does not say. Default 5, never more than 10. |
+| `allowPrivateNetwork` | `provider` only: let the **search API itself** (your gateway) be on a private address or an internal-looking name. Widens nothing else. |
+| `timeoutMs` | `provider` only: whole request to the search API (default 15 s) |
+| `readOnly` | how the consent gate sees a search. Default `true`; `false` makes it ask like a write. |
+| `fetch` | `provider` only: the fetch the provider uses (default `globalThis.fetch`); it stays bound to the search policy |
 
 ### The `google` provider: Google Search through Gemini grounding
 
@@ -2480,12 +2436,12 @@ built-in `google_search` tool, a fixed instruction ("search, then report what th
 a few sentences") and the query - **nothing of the conversation**. Google runs the search, the
 model writes a short answer, and the API returns the sources it used (`groundingMetadata`). The
 Gemini API answers a page directly (its preflight allows the `x-goog-api-key` header; checked
-2026-11-26). A key in a page is a key its user can read: it must be _the user's own_ (BYOK), or
+2026-11-26). A key in a page is a key its user can read: it must be *the user's own* (BYOK), or
 the call goes through your gateway (`baseURL`).
 
 - **Why a separate call.** The Gemini API refuses a request that carries both its built-in search
-  and function declarations (measured 2026-11-26 on `gemini-2.5-flash-lite`: HTTP 400 _"Built-in
-  tools ({google_search}) and Function Calling cannot be combined in the same request"_), and an
+  and function declarations (measured 2026-11-26 on `gemini-2.5-flash-lite`: HTTP 400 *"Built-in
+  tools ({google_search}) and Function Calling cannot be combined in the same request"*), and an
   agent's every step carries function declarations. So the agent cannot switch on the model's own
   search; it asks for it in a call of its own - which also works when the agent itself runs on
   another model, a local one included.
@@ -2497,7 +2453,7 @@ the call goes through your gateway (`baseURL`).
   wrong key) reports no usage and counts none. Nothing is retried.
 - **Which models answer a free-tier key.** Measured on 2026-11-26 with five free-tier Google AI
   Studio keys: `gemini-2.5-flash-lite` and `gemini-2.5-flash` answered with grounding on three of
-  them and **HTTP 404 on the two newest accounts** (_"no longer available to new users"_);
+  them and **HTTP 404 on the two newest accounts** (*"no longer available to new users"*);
   `gemini-3.1-flash-lite`, `gemini-3.5-flash-lite`, `gemini-3.8-flash` and
   `gemini-flash-lite-latest` answered **HTTP 429** on every key (whether grounding has no free
   quota there or the day's quota was spent is not known). The default is the cheapest one that
@@ -2515,7 +2471,7 @@ the call goes through your gateway (`baseURL`).
     leads - a site's name and what Google's model said of it. A user who clicks one in your UI
     is taken to the page.
   - With an `egress.allow` list, a result is on the list only if `vertexaisearch.cloud.google.com`
-    is: without it every result is filtered out. With it, where a followed redirect _ended_ is
+    is: without it every result is filtered out. With it, where a followed redirect *ended* is
     still judged against the same list, and the answer is withheld when it is not on it (after
     the fact - a browser cannot stop the hop; see [Egress](#egress-what-the-model-may-fetch)).
   - The filter can see only the redirect host, not the page's. A result whose site name is on
@@ -2539,11 +2495,11 @@ cross-origin reads, or is unreachable").
 Any other search API is a function you pass as `engine`. A browser only lets a page read an API
 that allows cross-origin requests, and that decides which of them work from a page:
 
-| API     | request                                                                                                                                                                | cross-origin from a page?                                                                                                                                                                 |
-| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Tavily  | `POST https://api.tavily.com/search`, `Authorization: Bearer` ([docs](https://docs.tavily.com/documentation/api-reference/endpoint/search))                            | **Yes** - its preflight answers `Access-Control-Allow-Origin: *` and allows the `authorization` header (checked 2026-11; not a documented promise).                                       |
-| Brave   | `GET https://api.search.brave.com/res/v1/web/search`, `X-Subscription-Token` ([docs](https://api-dashboard.search.brave.com/app/documentation/web-search/get-started)) | **No** - the API answers a preflight with 405 and no CORS headers (checked 2026-11). Call a gateway of yours that adds the key, or use the Node package.                                  |
-| SearXNG | `GET {instance}/search?format=json`, no key ([docs](https://docs.searxng.org/dev/search_api.html))                                                                     | **Only if you make it so** - serve the instance from your page's origin or have your reverse proxy add the CORS headers. The instance must list `json` under `search.formats` (else 403). |
+| API | request | cross-origin from a page? |
+|---|---|---|
+| Tavily | `POST https://api.tavily.com/search`, `Authorization: Bearer` ([docs](https://docs.tavily.com/documentation/api-reference/endpoint/search)) | **Yes** - its preflight answers `Access-Control-Allow-Origin: *` and allows the `authorization` header (checked 2026-11; not a documented promise). |
+| Brave | `GET https://api.search.brave.com/res/v1/web/search`, `X-Subscription-Token` ([docs](https://api-dashboard.search.brave.com/app/documentation/web-search/get-started)) | **No** - the API answers a preflight with 405 and no CORS headers (checked 2026-11). Call a gateway of yours that adds the key, or use the Node package. |
+| SearXNG | `GET {instance}/search?format=json`, no key ([docs](https://docs.searxng.org/dev/search_api.html)) | **Only if you make it so** - serve the instance from your page's origin or have your reverse proxy add the CORS headers. The instance must list `json` under `search.formats` (else 403). |
 
 Bind the engine's request to the API's host with `createGuardedFetch` (no cookies, no referrer,
 no redirect followed, bounded in size and time), read the key from the `CredentialStore` at each
@@ -2554,29 +2510,19 @@ import { createGuardedFetch, type CredentialStore, type SearchEngine } from '@du
 
 // Tavily. Host: api.tavily.com. Key: Authorization: Bearer, from the vault.
 const tavilyFetch = createGuardedFetch({ allow: ['api.tavily.com'], methods: ['POST'] })
-export const tavily =
-  (credentials: CredentialStore, ref: string): SearchEngine =>
+export const tavily = (credentials: CredentialStore, ref: string): SearchEngine =>
   async (query, { maxResults, freshness, signal }) => {
     const key = await credentials.getApiKey(ref)
     if (!key) throw new Error('web_search failed: no Tavily API key is saved')
     const res = await tavilyFetch('https://api.tavily.com/search', {
       method: 'POST',
       headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
-      body: JSON.stringify({
-        query,
-        max_results: maxResults,
-        ...(freshness ? { time_range: freshness } : {}),
-      }),
+      body: JSON.stringify({ query, max_results: maxResults, ...(freshness ? { time_range: freshness } : {}) }),
       signal,
     })
     if (!res.ok) throw new Error(`web_search failed: Tavily answered HTTP ${res.status}`)
     const { results = [] } = (await res.json()) as { results?: any[] }
-    return results.map((r) => ({
-      title: r.title,
-      url: r.url,
-      snippet: r.content,
-      date: r.published_date,
-    }))
+    return results.map((r) => ({ title: r.title, url: r.url, snippet: r.content, date: r.published_date }))
   }
 
 // SearXNG (your instance, CORS enabled, no key). Host: yours.
@@ -2592,12 +2538,7 @@ export const searxng = (baseURL: string): SearchEngine => {
     const res = await sxFetch(url.href, { headers: { accept: 'application/json' }, signal })
     if (!res.ok) throw new Error(`web_search failed: SearXNG answered HTTP ${res.status}`)
     const { results = [] } = (await res.json()) as { results?: any[] }
-    return results.map((r) => ({
-      title: r.title,
-      url: r.url,
-      snippet: r.content,
-      date: r.publishedDate ?? undefined,
-    }))
+    return results.map((r) => ({ title: r.title, url: r.url, snippet: r.content, date: r.publishedDate ?? undefined }))
   }
 }
 
@@ -2614,12 +2555,7 @@ export const brave: SearchEngine = async (query, { maxResults, freshness, signal
   const res = await gatewayFetch(url.href, { headers: { accept: 'application/json' }, signal })
   if (!res.ok) throw new Error(`web_search failed: Brave answered HTTP ${res.status}`)
   const body = (await res.json()) as { web?: { results?: any[] } }
-  return (body.web?.results ?? []).map((r) => ({
-    title: r.title,
-    url: r.url,
-    snippet: r.description,
-    date: r.page_age ?? r.age,
-  }))
+  return (body.web?.results ?? []).map((r) => ({ title: r.title, url: r.url, snippet: r.description, date: r.page_age ?? r.age }))
 }
 
 // createAgent({ ..., credentials, search: { engine: tavily(credentials, 'tavily') } })
@@ -2713,22 +2649,22 @@ agent is created. A bare string is not taken: it would mean the SDK's global gat
 Calling a provider's image / audio API from a page needs that API to allow cross-origin
 requests (see [providers](providers.md)); behind a gateway of yours, give the spec its `baseURL`.
 
-| `media` field           |                                                                                                                                                                                                                                                                                                                         |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `imageModel`            | Mounts `generate_image({ prompt, size?, aspectRatio?, images? })`: one image per call; `images` are [reference pictures](#reference-pictures-a-picture-of-me).                                                                                                                                                          |
-| `imageInputs`           | Whether the image model takes reference pictures. Default: what the model object declares (`supportsFileInputs`; unknown counts as no).                                                                                                                                                                                 |
-| `fitReference`          | Make a reference picture that is over the bounds small enough to send, instead of refusing it: `fitReferenceInWorker(() => new Worker(...))` (the browser's own codecs in a Web Worker), `fitReferenceImage`, or your own function. Default: none - refused. [Below](#pictures-over-the-bounds-made-smaller-when-sent). |
-| `fitTimeoutMs`          | One call of `fitReference`. Default `30000` (`MEDIA_FIT_TIMEOUT_MS`).                                                                                                                                                                                                                                                   |
-| `viewGenerated`         | Show the executor's model the picture `generate_image` made, **once**, in the request right after the call. Default: on where the step's model reads pictures; `true`: on for any model whose adapter carries a picture in a tool result; `false`: off - the path alone. [Below](#the-model-sees-the-picture-it-made).  |
-| `speechModel`           | Mounts `generate_speech({ text, voice?, language? })`.                                                                                                                                                                                                                                                                  |
-| `transcriptionModel`    | Audio attachments are transcribed to text; with a file system it also mounts `transcribe_audio({ path })`.                                                                                                                                                                                                              |
-| `maxCalls`              | Media calls **one run** may make, attachments included. Default `8` (`MEDIA_DEFAULT_MAX_CALLS`); `0` = no cap.                                                                                                                                                                                                          |
-| `timeoutMs`             | One call to a media model. Default `120000`.                                                                                                                                                                                                                                                                            |
-| `files`                 | The `VirtualFileSystem` generated files go to. Default: the one of the mounted file tools.                                                                                                                                                                                                                              |
-| `folder`                | The folder of that file system. Default `/media`.                                                                                                                                                                                                                                                                       |
-| `voice`                 | The voice of `generate_speech` when the model names none (a provider-specific id).                                                                                                                                                                                                                                      |
-| `speechFormat`          | The format asked of the speech model (`'mp3'`, `'wav'`, ...). Default: the provider's.                                                                                                                                                                                                                                  |
-| `transcribeAttachments` | `false` = attached audio goes to the language model as a file, as without `media` (for a model that listens itself). Default `true`.                                                                                                                                                                                    |
+| `media` field | |
+| --- | --- |
+| `imageModel` | Mounts `generate_image({ prompt, size?, aspectRatio?, images? })`: one image per call; `images` are [reference pictures](#reference-pictures-a-picture-of-me). |
+| `imageInputs` | Whether the image model takes reference pictures. Default: what the model object declares (`supportsFileInputs`; unknown counts as no). |
+| `fitReference` | Make a reference picture that is over the bounds small enough to send, instead of refusing it: `fitReferenceInWorker(() => new Worker(...))` (the browser's own codecs in a Web Worker), `fitReferenceImage`, or your own function. Default: none - refused. [Below](#pictures-over-the-bounds-made-smaller-when-sent). |
+| `fitTimeoutMs` | One call of `fitReference`. Default `30000` (`MEDIA_FIT_TIMEOUT_MS`). |
+| `viewGenerated` | Show the executor's model the picture `generate_image` made, **once**, in the request right after the call. Default: on where the step's model reads pictures; `true`: on for any model whose adapter carries a picture in a tool result; `false`: off - the path alone. [Below](#the-model-sees-the-picture-it-made). |
+| `speechModel` | Mounts `generate_speech({ text, voice?, language? })`. |
+| `transcriptionModel` | Audio attachments are transcribed to text; with a file system it also mounts `transcribe_audio({ path })`. |
+| `maxCalls` | Media calls **one run** may make, attachments included. Default `8` (`MEDIA_DEFAULT_MAX_CALLS`); `0` = no cap. |
+| `timeoutMs` | One call to a media model. Default `120000`. |
+| `files` | The `VirtualFileSystem` generated files go to. Default: the one of the mounted file tools. |
+| `folder` | The folder of that file system. Default `/media`. |
+| `voice` | The voice of `generate_speech` when the model names none (a provider-specific id). |
+| `speechFormat` | The format asked of the speech model (`'mp3'`, `'wav'`, ...). Default: the provider's. |
+| `transcribeAttachments` | `false` = attached audio goes to the language model as a file, as without `media` (for a model that listens itself). Default `true`. |
 
 **Where the bytes go.** Not into the context: a base64 image in a tool result would fill the
 window (a local model's is a few thousand tokens) and be paid for again on every later call. The
@@ -2744,7 +2680,7 @@ user can download it, and it lasts as the file system does (IndexedDB by default
   file tools are bound to. Without either `createAgent` throws. The alternative - handing the
   bytes to the host in an event - would give two places for a file and a megabyte-sized event
   that cannot be forwarded to a worker or kept in a checkpoint; `new VirtualFileSystem({ memory:
-true })` is one line for a host that wants no persistence. A transcription model alone needs
+  true })` is one line for a host that wants no persistence. A transcription model alone needs
   none (attachments work; `transcribe_audio` is then not mounted).
 - **What a file is, is read from its bytes.** The signature decides the type and the extension;
   what the provider declared is ignored. Only PNG, JPEG, GIF and WebP are written as images, and
@@ -2805,7 +2741,7 @@ and what it said about it is in the step's summary like any other finding.
 ### Reference pictures: "a picture of me"
 
 Ask for "a picture of me riding a dinosaur" with a photo attached, and an image model that only
-reads the prompt draws _someone_. Most image models can also take pictures with the prompt - the
+reads the prompt draws *someone*. Most image models can also take pictures with the prompt - the
 person's photo, their dog, a product, "like this" - and `generate_image` passes them:
 
 ```ts
@@ -2828,9 +2764,9 @@ endpoint, OpenRouter's as `input_references`).
   so (the app at agent.dudko.dev/app does, per model, from the providers' docs).
 - **A model that takes none is not refused.** The picture is made from the text alone, nothing
   is read, and the result says so plainly - `references: { used: false, count, paths, note }`,
-  the note: _"This image model takes no reference pictures: the picture in "images" was NOT sent,
+  the note: *"This image model takes no reference pictures: the picture in "images" was NOT sent,
   and the image was made from the text prompt alone. Do not say or suggest that it was made from
-  the user's picture..."_ - so the agent never claims otherwise. The tool's description says
+  the user's picture..."* - so the agent never claims otherwise. The tool's description says
   the same before any call (and, for a model that takes them, when to pass the person's picture:
   a picture of them, of something of theirs, "like this" - never a face described in words).
 - **Only files of the workspace**: a path that leaves the root, or names no file, is refused;
@@ -2846,7 +2782,7 @@ endpoint, OpenRouter's as `input_references`).
   Without the hook nothing is decoded or made smaller here.
 - **The bytes never reach the language model or an event**: the result and the
   `media.generated` event carry the paths and a count (`references: { used, count, paths,
-fitted? }`).
+  fitted? }`).
 - **Money as before**: a call with pictures is one media call and one image
   (`mediaCalls`, `imagesGenerated`), under the same `media.maxCalls`. What an image provider
   charges for the input pictures is its own (tokens of the image prompt).
@@ -2892,9 +2828,9 @@ const agent = await createAgent({
 - **Its answer is checked again by the same guards**: a PNG, JPEG or WebP by its bytes (what
   the hook says the type is, is ignored), within 4096 px and 8 MiB, and the total. `undefined`,
   a throw, or no answer within `media.fitTimeoutMs` (30 s; the hook's `signal` is aborted then,
-  and when the run stops) refuses the picture, with the reason: _"… is 6000x4000 px, 9 MiB, over
-  what is sent, and it could not be made smaller"_ (or _"making it smaller failed"_, _"it was not
-  made smaller within 30000 ms"_). The thrown text is not passed to the model.
+  and when the run stops) refuses the picture, with the reason: *"… is 6000x4000 px, 9 MiB, over
+  what is sent, and it could not be made smaller"* (or *"making it smaller failed"*, *"it was not
+  made smaller within 30000 ms"*). The thrown text is not passed to the model.
 - **Over the total, the largest first.** Pictures that each fit but come to more than 12 MiB
   together: the largest one still over its share is made smaller - to what the others leave
   room for, never less than its share - then the next largest, each at most once, until they
@@ -2904,7 +2840,7 @@ const agent = await createAgent({
 - **One at a time**: the pictures are read, checked and made smaller in turn, so one original at
   most is in memory with the copies.
 - **The result says so**, paths only: `references: { used: true, count: 2, paths: [...],
-fitted: ['/uploads/me.jpg'] }`, in the result and in `media.generated` - no bytes, no sizes.
+  fitted: ['/uploads/me.jpg'] }`, in the result and in `media.generated` - no bytes, no sizes.
   With the hook, the tool's description adds that a picture over 4096 px or 8 MiB is sent as a
   smaller copy and listed under `fitted`.
 - **Without the hook nothing changes**: such a picture is refused, as before.
@@ -2914,7 +2850,7 @@ fitted: ['/uploads/me.jpg'] }`, in the result and in `media.generated` - no byte
 `undefined` where they are missing):
 
 - It decodes AND scales in one step: `createImageBitmap(blob, { resizeWidth | resizeHeight,
-resizeQuality: 'high' })`, so the full-size picture is never drawn. Only the shorter side is
+  resizeQuality: 'high' })`, so the full-size picture is never drawn. Only the shorter side is
   asked for, so the picture is never stretched; a phone's portrait photo (stored landscape with
   an EXIF orientation the browser applies) is noticed and decoded once more at its turned size -
   it comes out upright, 4096 px on its longer side. A browser that ignores the resize options
@@ -2971,7 +2907,7 @@ when it reports none). `mediaUsageOf(usage)` returns the four, or `undefined` wh
 model was called. They are absent until one is, token counts never include them, and the token caps of
 [`limits`](#token-limits-and-step-caps) do not see it. What bounds it is `media.maxCalls`: once
 a run has made that many media calls - of any kind, attachments and a resumed run's earlier
-calls included - the next one fails with _"media budget exhausted"_ and the model is told to
+calls included - the next one fails with *"media budget exhausted"* and the model is told to
 finish with what it has. Calls made in the same model step cannot slip past the cap together. A
 failed call is **not retried** by the agent (`maxRetries: 0`): a retry is a second charge nobody
 asked for; the model decides whether to try again, within the cap.
@@ -2994,7 +2930,7 @@ not wired.
 ## Running code: the sandbox
 
 Ask a model to "run it on the test data" and, with nothing to run it in, it writes the
-code and _describes_ an output. Switch on `sandbox` and the run is a real tool call:
+code and *describes* an output. Switch on `sandbox` and the run is a real tool call:
 
 ```ts
 // npm install quickjs-emscripten   (an optional peer: only needed with `sandbox`)
@@ -3065,7 +3001,7 @@ and at most four run at once.
   `.js` file is an ES module when imported and CommonJS when required. The loader is
   given the files a program names by a **literal** path (followed through their own
   imports) before the run starts: a computed `require(name)` finds nothing, and a file
-  written during a run is a module of the _next_ run.
+  written during a run is a module of the *next* run.
 - `fs.readFile(path)`, `fs.writeFile(path, text)`, `fs.readdir(path)` — all **async**
   (`await` them), text only, at most 1 000 000 characters a file and 500 calls a run.
 - The guest gets what the file tools grant and no more: a read-only mount
@@ -3097,23 +3033,14 @@ const definition = {
   version: 1,
   entry: 'writer',
   nodes: [
-    {
-      id: 'writer',
-      name: 'Writer',
-      instructions: 'Write the text the request asks for.',
-      model: 'smart',
-    },
+    { id: 'writer', name: 'Writer', instructions: 'Write the text the request asks for.', model: 'smart' },
     {
       id: 'reviewer',
       name: 'Reviewer',
       instructions: 'Review the text. Be strict.',
       routes: [{ label: 'approve', description: 'ready to publish' }, { label: 'revise' }],
     },
-    {
-      id: 'publisher',
-      instructions: 'Format the approved text for publication.',
-      tools: ['files'],
-    },
+    { id: 'publisher', instructions: 'Format the approved text for publication.', tools: ['files'] },
   ],
   edges: [
     { from: 'writer', to: 'reviewer' },
@@ -3139,28 +3066,28 @@ const result = await pipeline.run({ input: 'A release note for v2', signal, onEv
 
 **The definition** is data: `{ version: 1, name?, entry, nodes, edges, limits? }`.
 
-| Field                                                | Meaning                                                                                                                                                                                                                |
-| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `entry`                                              | The id of the node that receives the request.                                                                                                                                                                          |
-| `nodes[].id`, `name?`                                | The id is unique; the name is what other nodes and a UI see.                                                                                                                                                           |
-| `nodes[].instructions?`                              | The node's role, added to its agent's system prompt.                                                                                                                                                                   |
-| `nodes[].model?`, `skills?`, `tools?`, `mcpServers?` | **Names** the host resolves - never a model object, never a key.                                                                                                                                                       |
-| `nodes[].routes?`                                    | `{ label, description? }[]`: after it answers, the node picks one.                                                                                                                                                     |
-| `nodes[].join?`                                      | `'all'` (default) or `'any'`, see below.                                                                                                                                                                               |
-| `nodes[].settings?`                                  | Handed to the host's resolver untouched; never applied by itself.                                                                                                                                                      |
-| `nodes[].position?`                                  | `{ x, y }` for an editor; the runner ignores it.                                                                                                                                                                       |
-| `edges[]`                                            | `{ id?, from, to, when? }`. Ids are unique; an edge without one is given `e<its position>` (`e0`, `e1`, ...). `pipeline.definition` and `normalizePipeline(definition)` return the definition with every id filled in. |
-| `limits?`                                            | `maxNodeVisits` (per node, default 3, 1-100), `maxRuns` (all nodes, default 25, 1-1000).                                                                                                                               |
+| Field | Meaning |
+| --- | --- |
+| `entry` | The id of the node that receives the request. |
+| `nodes[].id`, `name?` | The id is unique; the name is what other nodes and a UI see. |
+| `nodes[].instructions?` | The node's role, added to its agent's system prompt. |
+| `nodes[].model?`, `skills?`, `tools?`, `mcpServers?` | **Names** the host resolves - never a model object, never a key. |
+| `nodes[].routes?` | `{ label, description? }[]`: after it answers, the node picks one. |
+| `nodes[].join?` | `'all'` (default) or `'any'`, see below. |
+| `nodes[].settings?` | Handed to the host's resolver untouched; never applied by itself. |
+| `nodes[].position?` | `{ x, y }` for an editor; the runner ignores it. |
+| `edges[]` | `{ id?, from, to, when? }`. Ids are unique; an edge without one is given `e<its position>` (`e0`, `e1`, ...). `pipeline.definition` and `normalizePipeline(definition)` return the definition with every id filled in. |
+| `limits?` | `maxNodeVisits` (per node, default 3, 1-100), `maxRuns` (all nodes, default 25, 1-1000). |
 
 **Conditions** (`edge.when`; absent = `always`):
 
-| `kind`      | Fires when                                                                                     |
-| ----------- | ---------------------------------------------------------------------------------------------- |
-| `always`    | Always.                                                                                        |
-| `contains`  | The output contains `text` - a plain substring, case-insensitive unless `caseSensitive: true`. |
-| `matches`   | `pattern` (with `flags` from `imsu`) occurs in the output.                                     |
-| `route`     | The node picked the route `label`.                                                             |
-| `otherwise` | No other edge of the same node fired. At most one per node.                                    |
+| `kind` | Fires when |
+| --- | --- |
+| `always` | Always. |
+| `contains` | The output contains `text` - a plain substring, case-insensitive unless `caseSensitive: true`. |
+| `matches` | `pattern` (with `flags` from `imsu`) occurs in the output. |
+| `route` | The node picked the route `label`. |
+| `otherwise` | No other edge of the same node fired. At most one per node. |
 
 `contains` and `matches` look at the first 50,000 characters of an output. A pattern is at most 500
 characters and is **not** run by `RegExp`: it is compiled to a matcher that cannot backtrack, so
@@ -3176,11 +3103,11 @@ validation. It answers the same as `RegExp.test` on what it accepts.
   `otherwise` fires only if none of the node's other edges did. A fired edge activates its target
   for a later wave and carries the source's output to it.
 - **Join.** A node activated by several edges gets all their outputs in one visit. With
-  `join: 'all'` an activated node is _deferred_ while any other activated node can still reach it
+  `join: 'all'` an activated node is *deferred* while any other activated node can still reach it
   through the graph (conditions aside) - so a fan-in waits for its slower branch even when the
   branches have different lengths. If every activated node is deferred (they reach each other
   through a loop), only the waits within one pass of the loop count: a wait that holds only by
-  going round, back to the loop's _head_ (the node every path from the entry into the loop
+  going round, back to the loop's *head* (the node every path from the entry into the loop
   passes), is for the next pass and is dropped. If that still leaves every node deferred, all of
   them run. `join: 'any'` never defers: the node runs once per wave it is activated in.
 - **Loops** are allowed. When starting a node would exceed `maxNodeVisits` for it, or `maxRuns` for
@@ -3190,13 +3117,13 @@ validation. It answers the same as `RegExp.test` on what it accepts.
 - **A fan-in inside a loop.** A loop that goes back to the fan-out or to any node before it
   (`a → b → join`, `a → c → d → join`, `join → a`) works: on every pass the join waits for its
   slower branch and runs once with both outputs, whatever the order of the edges. A loop that goes
-  back _into_ a branch (`join → c` instead) has no head - it is entered at `c` and at the join -,
+  back *into* a branch (`join → c` instead) has no head - it is entered at `c` and at the join -,
   so the join and that branch wait for each other, both run, and the join fires without that
   branch: loop back to a node before the fan-out, or use `join: 'any'` there. The pass rule is
   asked only when every activated node waits: a node outside a loop that the loop feeds
   (`a ↔ b`, `a → x`) still waits while the loop goes on, and runs once, with the output of every
   pass.
-- **The end.** The run ends when nothing is activated. A _terminal_ visit is one that activated
+- **The end.** The run ends when nothing is activated. A *terminal* visit is one that activated
   nothing (no edge fired, or a cap dropped what it fired). `result.text` is the output of the last
   terminal node to finish; several of the same wave are joined under `## <name>` headings.
 - **A node that throws fails the pipeline**: `run` rejects with a `PipelineNodeError` (`nodeId`,
@@ -3221,15 +3148,15 @@ order, `usage` is the sum over all nodes.
 
 **Events** (through `run({ onEvent })`):
 
-| Event                    | Payload                                                                                                                            |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `pipeline.started`       | `pipeline?` - the definition's name                                                                                                |
-| `pipeline.node.started`  | `nodeId, visit, from` - the ids of the nodes whose outputs it got                                                                  |
-| `pipeline.node.finished` | `nodeId, visit, text, route?, usage?`                                                                                              |
-| `pipeline.node.failed`   | `nodeId, visit, error` (a string)                                                                                                  |
-| `pipeline.node.skipped`  | `nodeId, from, reason: 'maxRuns' \| 'maxNodeVisits'` - an edge fired towards the node, a cap refused the visit                     |
-| `pipeline.edge`          | `from, to, edgeId, visit, fired` - one per outgoing edge, right after the source finished; `visit` is the visit of the source node |
-| `pipeline.finished`      | `stoppedBy?: 'maxRuns' \| 'maxNodeVisits' \| 'aborted', runs`                                                                      |
+| Event | Payload |
+| --- | --- |
+| `pipeline.started` | `pipeline?` - the definition's name |
+| `pipeline.node.started` | `nodeId, visit, from` - the ids of the nodes whose outputs it got |
+| `pipeline.node.finished` | `nodeId, visit, text, route?, usage?` |
+| `pipeline.node.failed` | `nodeId, visit, error` (a string) |
+| `pipeline.node.skipped` | `nodeId, from, reason: 'maxRuns' \| 'maxNodeVisits'` - an edge fired towards the node, a cap refused the visit |
+| `pipeline.edge` | `from, to, edgeId, visit, fired` - one per outgoing edge, right after the source finished; `visit` is the visit of the source node |
+| `pipeline.finished` | `stoppedBy?: 'maxRuns' \| 'maxNodeVisits' \| 'aborted', runs` |
 
 Every event of a node's own agent is forwarded unchanged, plus `nodeId` and `visit`.
 
@@ -3320,77 +3247,77 @@ neither.
 
 **The loop**
 
-| Event                                            | Payload                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `run.start`                                      | `goal, runId?, resumed?: { completedSteps, remainingSteps }` — `runId` names the run for [`persistence`](#resuming-an-interrupted-run)                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `model.load`                                     | `progress, text` — a local WebLLM model's weights downloading. In the union for hosts that forward WebLLM's `initProgressCallback`; the agent does not emit it by itself yet                                                                                                                                                                                                                                                                                                                                                                                             |
-| `plan.thought-delta`                             | `delta` — the planner's thought, streamed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `plan.step-added`                                | `step, index` — a step is coherent enough to show; the plan can still change                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `plan.created`                                   | `plan` — the canonical plan                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `plan.revised`                                   | `plan, reason` — the replanner replaced the remaining steps                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `step.start`                                     | `step, index, total` - with [model tiers](#model-tiers-and-escalation) also `tier, model, tierReason: 'planned' \| 'default' \| 'fallback'`: the tier the step starts on and why                                                                                                                                                                                                                                                                                                                                                                                         |
-| `step.escalated`                                 | `step, from, to, model, reason: 'blocked' \| 'empty-result' \| 'tool-arguments' \| 'output-cut' \| 'error'` - the step failed on tier `from` and is retried on the stronger tier `to` ([escalation](#model-tiers-and-escalation))                                                                                                                                                                                                                                                                                                                                        |
-| `step.text-delta`                                | `step, delta`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `step.reasoning-delta` / `final.reasoning-delta` | `step, delta` / `delta` — the executor's / synthesizer's thoughts ([thinking](#thinking))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `step.tool-call` / `step.tool-result`            | `step, name, input` / `step, name, output, ok`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `step.complete`                                  | `step, result` - with tiers the result carries `tier`, `model` and `escalations`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `replan.decision`                                | `mode: 'continue' \| 'revise' \| 'finish', reason, byUser?, failed?, confidence?` — `confidence` when a [decision model](#decision-models) made the decision and the replanner was not called; `byUser` when the replanner ran because the user sent a message; `failed: true` when the replanner call itself failed (its structured attempt and the prompted fallback) and `continue` is the fallback: the run carries on with the plan it has, an `error` event of phase `replan` comes just before, and the messages it was to weigh are weighed at the next boundary |
-| `final.text-delta`                               | `delta` — the answer, streamed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `final`                                          | `text` — the answer, whole                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `retry`                                          | `phase: 'plan' \| 'execute' \| 'replan' \| 'synthesize', attempt, error`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `session.busy`                                   | `sessionId, heldBy: 'another-tab' \| 'this-tab'` — [`sessionLock: 'wait'`](#several-tabs): the session is running already (in another tab of the site, or another run of this tab) and this run waits; nothing of it has happened yet. Before `run.start`, unnumbered                                                                                                                                                                                                                                                                                                    |
-| `session.acquired`                               | `sessionId, waitedMs` — the wait is over and the run starts. Unnumbered                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `stopped`                                        | — the run was stopped with `stop()` / an `AbortSignal` (or, while it [waited for its session](#several-tabs), the wait was)                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `error`                                          | `phase: 'plan' \| 'execute' \| 'replan' \| 'synthesize' \| 'run', error, code?` — only `run` ends the run; an `execute` error is a blocked step, a `replan` error a replanner that could not decide (the run continues). `code` names a run failure a host may say in its own words: `'no-plan'` (the planner returned nothing readable - `error` says by what, e.g. the output cap) and `'no-answer'` (the model wrote no answer to a message that needed no tool); both come with no `final` event, and `result.final` is the error text                               |
+| Event | Payload |
+| --- | --- |
+| `run.start` | `goal, runId?, resumed?: { completedSteps, remainingSteps }` — `runId` names the run for [`persistence`](#resuming-an-interrupted-run) |
+| `model.load` | `progress, text` — a local WebLLM model's weights downloading. In the union for hosts that forward WebLLM's `initProgressCallback`; the agent does not emit it by itself yet |
+| `plan.thought-delta` | `delta` — the planner's thought, streamed |
+| `plan.step-added` | `step, index` — a step is coherent enough to show; the plan can still change |
+| `plan.created` | `plan` — the canonical plan |
+| `plan.revised` | `plan, reason` — the replanner replaced the remaining steps |
+| `step.start` | `step, index, total` - with [model tiers](#model-tiers-and-escalation) also `tier, model, tierReason: 'planned' \| 'default' \| 'fallback'`: the tier the step starts on and why |
+| `step.escalated` | `step, from, to, model, reason: 'blocked' \| 'empty-result' \| 'tool-arguments' \| 'output-cut' \| 'error'` - the step failed on tier `from` and is retried on the stronger tier `to` ([escalation](#model-tiers-and-escalation)) |
+| `step.text-delta` | `step, delta` |
+| `step.reasoning-delta` / `final.reasoning-delta` | `step, delta` / `delta` — the executor's / synthesizer's thoughts ([thinking](#thinking)) |
+| `step.tool-call` / `step.tool-result` | `step, name, input` / `step, name, output, ok` |
+| `step.complete` | `step, result` - with tiers the result carries `tier`, `model` and `escalations` |
+| `replan.decision` | `mode: 'continue' \| 'revise' \| 'finish', reason, byUser?, failed?, confidence?` — `confidence` when a [decision model](#decision-models) made the decision and the replanner was not called; `byUser` when the replanner ran because the user sent a message; `failed: true` when the replanner call itself failed (its structured attempt and the prompted fallback) and `continue` is the fallback: the run carries on with the plan it has, an `error` event of phase `replan` comes just before, and the messages it was to weigh are weighed at the next boundary |
+| `final.text-delta` | `delta` — the answer, streamed |
+| `final` | `text` — the answer, whole |
+| `retry` | `phase: 'plan' \| 'execute' \| 'replan' \| 'synthesize', attempt, error` |
+| `session.busy` | `sessionId, heldBy: 'another-tab' \| 'this-tab'` — [`sessionLock: 'wait'`](#several-tabs): the session is running already (in another tab of the site, or another run of this tab) and this run waits; nothing of it has happened yet. Before `run.start`, unnumbered |
+| `session.acquired` | `sessionId, waitedMs` — the wait is over and the run starts. Unnumbered |
+| `stopped` | — the run was stopped with `stop()` / an `AbortSignal` (or, while it [waited for its session](#several-tabs), the wait was) |
+| `error` | `phase: 'plan' \| 'execute' \| 'replan' \| 'synthesize' \| 'run', error, code?` — only `run` ends the run; an `execute` error is a blocked step, a `replan` error a replanner that could not decide (the run continues). `code` names a run failure a host may say in its own words: `'no-plan'` (the planner returned nothing readable - `error` says by what, e.g. the output cap) and `'no-answer'` (the model wrote no answer to a message that needed no tool); both come with no `final` event, and `result.final` is the error text |
 
 **Budgets, context and cost**
 
-| Event               | Payload                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `decision`          | `point: 'replan' \| 'route', accepted, choice?, confidence?, threshold, reason?, error?, durationMs, model?` — a [decision model](#decision-models) was asked a question; `reason` (`'low-confidence' \| 'invalid-choice' \| 'invalid-confidence' \| 'error' \| 'timeout' \| 'needs-model'`) says why the ordinary model call ran instead                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `usage`             | `phase: 'plan' \| 'execute' \| 'replan' \| 'synthesize' \| 'compact' \| 'subagent' \| 'decision' \| 'media' \| 'search' \| 'app', usage` — per LLM call; counted live into [`agent.usage`](#usage-what-a-session-has-spent). Phase `'app'` is a completion an MCP App asked for ([`agent.sampleForApp`](#an-app-asks-the-model)), outside any run: given to its `onEvent`, never a run's. Phase `'search'` is the model call behind a [`web_search` through Google](#the-google-provider-google-search-through-gemini-grounding): the tokens its API reported. Phase `'decision'` is a decision-model call (`usage.decisionCalls: 1` plus the tokens its API reported). Phase `'media'` is a call to a [media model](#media-images-speech-and-transcription): zero tokens, and the media fields of `usage` (`mediaCalls`, ...) with the units |
-| `budget.exceeded`   | `kind: 'input' \| 'output' \| 'reasoning' \| 'total' \| 'tool-calls', tokens, cap`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `context.compacted` | `scope: 'history' \| 'trace' \| 'tool-results', beforeTokens, afterTokens`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Event | Payload |
+| --- | --- |
+| `decision` | `point: 'replan' \| 'route', accepted, choice?, confidence?, threshold, reason?, error?, durationMs, model?` — a [decision model](#decision-models) was asked a question; `reason` (`'low-confidence' \| 'invalid-choice' \| 'invalid-confidence' \| 'error' \| 'timeout' \| 'needs-model'`) says why the ordinary model call ran instead |
+| `usage` | `phase: 'plan' \| 'execute' \| 'replan' \| 'synthesize' \| 'compact' \| 'subagent' \| 'decision' \| 'media' \| 'search' \| 'app', usage` — per LLM call; counted live into [`agent.usage`](#usage-what-a-session-has-spent). Phase `'app'` is a completion an MCP App asked for ([`agent.sampleForApp`](#an-app-asks-the-model)), outside any run: given to its `onEvent`, never a run's. Phase `'search'` is the model call behind a [`web_search` through Google](#the-google-provider-google-search-through-gemini-grounding): the tokens its API reported. Phase `'decision'` is a decision-model call (`usage.decisionCalls: 1` plus the tokens its API reported). Phase `'media'` is a call to a [media model](#media-images-speech-and-transcription): zero tokens, and the media fields of `usage` (`mediaCalls`, ...) with the units |
+| `budget.exceeded` | `kind: 'input' \| 'output' \| 'reasoning' \| 'total' \| 'tool-calls', tokens, cap` |
+| `context.compacted` | `scope: 'history' \| 'trace' \| 'tool-results', beforeTokens, afterTokens` |
 
 **Tools, skills and consent**
 
-| Event                       | Payload                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `skill.activated`           | `name, by: 'plan' \| 'tool', server?` (`server`: the MCP server of a skill served with `skills: true`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `tools.discovered`          | `step?, query, names` — `find_tools` activated more tools                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `tool.approval-requested`   | `id, name, input, readOnly, step?, subagent?, app?, mcpSkills?, skill?` (`subagent: { id, depth }` when a helper the model started is asking; `app: { server, tool, resourceUri }` when an [MCP App](#mcp-apps-a-servers-interface-for-a-tool) asks - `agent.approveAppToolCall`; `mcpSkills`: the call runs code while the run acts on these [MCP skills](#mcp-skills-experimental), so it is asked whatever the mode says; `skill` (`McpSkillConsentView`, with `name: 'load_skill'`): not a tool call but an [MCP server's skill](#mcp-skills-experimental) about to enter the model's context - its server, name, description, size, files and the text the model would read; `dynamic` / `noFileListing` for a [generated one](#mcp-skills-experimental): the copy the agent just read) |
-| `tool.approval-resolved`    | `id, name, approved, reason?, automatic`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `user.question-asked`       | `id, question, options: { label, description? }[], multiple, allowOther, step?, subagent?` — the model asked the person a question ([`askUser`](#asking-the-user-a-question-with-choices)) and `onQuestion` is being called. The model's text, cleaned: show it as plain text. `subagent: { id, depth }` when a helper or a subagent asks                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `user.question-answered`    | `id, action: 'choice' \| 'other' \| 'declined' \| 'timeout' \| 'stopped', automatic, choice?, reason?: 'handler-error' \| 'invalid-answer' \| 'cannot-park'` — how it ended: `choice` holds the labels picked; never the person's own words (an `other` answer goes to the model as the tool's result only). `automatic`: nobody decided                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `mcp.elicitation-requested` | `id, server, tool, mode: 'form' \| 'url', message, requestedSchema?, url?, step?, subagent?` — an MCP server asked the user for input during a tool call and the connection's `onElicitation` is being called. The server's text, cleaned and capped ([elicitation](#mcp-elicitation-a-server-asks-the-user))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `mcp.elicitation-answered`  | `id, server, tool, action: 'accept' \| 'decline' \| 'cancel', automatic, reason?, fields?` — the question was settled. `fields`: the NAMES of the fields an accepted form was answered with, never a value. `automatic`: nobody decided, the tool call fails, `reason` says why                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `mcp.app`                   | `id, server, tool, toolName, resourceUri, input, result?, step?` — a tool that declares an [MCP App](#mcp-apps-a-servers-interface-for-a-tool) returned (a connection with `apps: true`); `result` is what the app is given, absent above 512 000 characters. Never the app's HTML                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `egress.request`            | `url` (origin + path), `allowed`, `status?`, `reason?` — a `web_fetch` request (or `web_search`'s call to its [search API](#search-finding-the-page-to-fetch)), allowed or refused ([egress](#egress-what-the-model-may-fetch))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `media.generated`           | `kind: 'image' \| 'speech'`, `path`, `mediaType`, `bytes`, `model`, `references?`, `step?` — a media tool wrote a file to the virtual file system; read it with `vfs.readDataUrl(path)`. `references` (`{ used, count, paths, fitted? }`): the reference pictures of a `generate_image` call with `images`, whether they were sent, and which went as a smaller copy ([media](#reference-pictures-a-picture-of-me))                                                                                                                                                                                                                                                                                                                                                                          |
-| `file.written`              | `path`, `mediaType`, `bytes`, `step?` — `fs_write` or the sandbox's `fs.writeFile` wrote a file to the virtual file system (after the write succeeded; the content is not in the event) ([virtual file system](#virtual-file-system))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `file.deleted`              | `path`, `step?` — `fs_delete` removed a file that existed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `media.transcribed`         | `source: 'attachment' \| 'tool'`, `name`, `text`, `language?`, `durationInSeconds?`, `model` — an audio file became text                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `skill.learned`             | `name, description, update, chars, sources` — the agent wrote a lesson down ([learning](#learning-lessons-that-outlive-the-task))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `skill.forgotten`           | `name` — a lesson was deleted                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Event | Payload |
+| --- | --- |
+| `skill.activated` | `name, by: 'plan' \| 'tool', server?` (`server`: the MCP server of a skill served with `skills: true`) |
+| `tools.discovered` | `step?, query, names` — `find_tools` activated more tools |
+| `tool.approval-requested` | `id, name, input, readOnly, step?, subagent?, app?, mcpSkills?, skill?` (`subagent: { id, depth }` when a helper the model started is asking; `app: { server, tool, resourceUri }` when an [MCP App](#mcp-apps-a-servers-interface-for-a-tool) asks - `agent.approveAppToolCall`; `mcpSkills`: the call runs code while the run acts on these [MCP skills](#mcp-skills-experimental), so it is asked whatever the mode says; `skill` (`McpSkillConsentView`, with `name: 'load_skill'`): not a tool call but an [MCP server's skill](#mcp-skills-experimental) about to enter the model's context - its server, name, description, size, files and the text the model would read; `dynamic` / `noFileListing` for a [generated one](#mcp-skills-experimental): the copy the agent just read) |
+| `tool.approval-resolved` | `id, name, approved, reason?, automatic` |
+| `user.question-asked` | `id, question, options: { label, description? }[], multiple, allowOther, step?, subagent?` — the model asked the person a question ([`askUser`](#asking-the-user-a-question-with-choices)) and `onQuestion` is being called. The model's text, cleaned: show it as plain text. `subagent: { id, depth }` when a helper or a subagent asks |
+| `user.question-answered` | `id, action: 'choice' \| 'other' \| 'declined' \| 'timeout' \| 'stopped', automatic, choice?, reason?: 'handler-error' \| 'invalid-answer' \| 'cannot-park'` — how it ended: `choice` holds the labels picked; never the person's own words (an `other` answer goes to the model as the tool's result only). `automatic`: nobody decided |
+| `mcp.elicitation-requested` | `id, server, tool, mode: 'form' \| 'url', message, requestedSchema?, url?, step?, subagent?` — an MCP server asked the user for input during a tool call and the connection's `onElicitation` is being called. The server's text, cleaned and capped ([elicitation](#mcp-elicitation-a-server-asks-the-user)) |
+| `mcp.elicitation-answered` | `id, server, tool, action: 'accept' \| 'decline' \| 'cancel', automatic, reason?, fields?` — the question was settled. `fields`: the NAMES of the fields an accepted form was answered with, never a value. `automatic`: nobody decided, the tool call fails, `reason` says why |
+| `mcp.app` | `id, server, tool, toolName, resourceUri, input, result?, step?` — a tool that declares an [MCP App](#mcp-apps-a-servers-interface-for-a-tool) returned (a connection with `apps: true`); `result` is what the app is given, absent above 512 000 characters. Never the app's HTML |
+| `egress.request` | `url` (origin + path), `allowed`, `status?`, `reason?` — a `web_fetch` request (or `web_search`'s call to its [search API](#search-finding-the-page-to-fetch)), allowed or refused ([egress](#egress-what-the-model-may-fetch)) |
+| `media.generated` | `kind: 'image' \| 'speech'`, `path`, `mediaType`, `bytes`, `model`, `references?`, `step?` — a media tool wrote a file to the virtual file system; read it with `vfs.readDataUrl(path)`. `references` (`{ used, count, paths, fitted? }`): the reference pictures of a `generate_image` call with `images`, whether they were sent, and which went as a smaller copy ([media](#reference-pictures-a-picture-of-me)) |
+| `file.written` | `path`, `mediaType`, `bytes`, `step?` — `fs_write` or the sandbox's `fs.writeFile` wrote a file to the virtual file system (after the write succeeded; the content is not in the event) ([virtual file system](#virtual-file-system)) |
+| `file.deleted` | `path`, `step?` — `fs_delete` removed a file that existed |
+| `media.transcribed` | `source: 'attachment' \| 'tool'`, `name`, `text`, `language?`, `durationInSeconds?`, `model` — an audio file became text |
+| `skill.learned` | `name, description, update, chars, sources` — the agent wrote a lesson down ([learning](#learning-lessons-that-outlive-the-task)) |
+| `skill.forgotten` | `name` — a lesson was deleted |
 
 **Subagents and steering**
 
-| Event                                                                        | Payload                                                                                                                                                                                                                                                                                                                                        |
-| ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Event | Payload |
+| --- | --- |
 | `subagent.start` / `subagent.event` / `subagent.complete` / `subagent.error` | `id, name` + `task, parentId, depth, profile?, dynamic?, role?, tools?` / `event` / `text, usage` / `error, stopped?, usage?` — a static subagent or a helper the model started; see [the subagent tree](#the-subagent-tree-from-the-events). The envelope's `seq` is the parent run's; the `event` inside keeps the child's `seq` / `attempt` |
-| `message.queued`                                                             | `id, text, origin?: 'another-tab'` — a `RunControl.send()` is waiting for a boundary (`origin`: [sent from another tab](#several-tabs))                                                                                                                                                                                                        |
-| `message.delivered`                                                          | `id, text, at: 'round' \| 'step' \| 'final', origin?: 'another-tab'` — the model has seen it                                                                                                                                                                                                                                                   |
+| `message.queued` | `id, text, origin?: 'another-tab'` — a `RunControl.send()` is waiting for a boundary (`origin`: [sent from another tab](#several-tabs)) |
+| `message.delivered` | `id, text, at: 'round' \| 'step' \| 'final', origin?: 'another-tab'` — the model has seen it |
 
 **Pipelines** ([pipelines](#pipelines-a-graph-of-agents))
 
-| Event                    | Payload                                                                                                        |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------- |
-| `pipeline.started`       | `pipeline?` — the definition's name                                                                            |
-| `pipeline.node.started`  | `nodeId, visit, from` — a node visit began; `from` = the nodes whose outputs it got                            |
-| `pipeline.node.finished` | `nodeId, visit, text, route?, usage?`                                                                          |
-| `pipeline.node.failed`   | `nodeId, visit, error` — the run rejects; no `pipeline.finished` follows                                       |
-| `pipeline.node.skipped`  | `nodeId, from, reason: 'maxRuns' \| 'maxNodeVisits'` — an edge fired towards the node, a cap refused the visit |
-| `pipeline.edge`          | `from, to, edgeId, visit, fired` — one per outgoing edge of a node that finished; `visit` is the source node's |
-| `pipeline.finished`      | `stoppedBy?: 'maxRuns' \| 'maxNodeVisits' \| 'aborted', runs`                                                  |
+| Event | Payload |
+| --- | --- |
+| `pipeline.started` | `pipeline?` — the definition's name |
+| `pipeline.node.started` | `nodeId, visit, from` — a node visit began; `from` = the nodes whose outputs it got |
+| `pipeline.node.finished` | `nodeId, visit, text, route?, usage?` |
+| `pipeline.node.failed` | `nodeId, visit, error` — the run rejects; no `pipeline.finished` follows |
+| `pipeline.node.skipped` | `nodeId, from, reason: 'maxRuns' \| 'maxNodeVisits'` — an edge fired towards the node, a cap refused the visit |
+| `pipeline.edge` | `from, to, edgeId, visit, fired` — one per outgoing edge of a node that finished; `visit` is the source node's |
+| `pipeline.finished` | `stoppedBy?: 'maxRuns' \| 'maxNodeVisits' \| 'aborted', runs` |
 
 Every event a pipeline forwards from a node's agent carries `nodeId` and `visit`.
