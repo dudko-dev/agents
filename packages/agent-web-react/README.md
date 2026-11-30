@@ -197,6 +197,12 @@ function Custom() {
 }
 ```
 
+`useAgent` is `@dudko.dev/agent-web-ui/controller`'s `createAgentController` and React: the
+hook makes a controller when the component mounts, hands it the latest config and options after
+every render, tells it to rebuild when `deps` change, reads its snapshot through
+`useSyncExternalStore` and disposes it on unmount (StrictMode's second mount gets a new one). A
+front end of another framework wraps the same controller (see that package's README).
+
 `useAgent(config, options)` returns the full [`AgentUiState`](src/types.ts) plus:
 
 | Field | Description |

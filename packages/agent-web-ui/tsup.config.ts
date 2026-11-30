@@ -37,6 +37,8 @@ export default defineConfig({
   // - `canvas`: the generic canvas's maths and strings (nothing of agents).
   // - `markdown`: the answers' Markdown as a tree (parser, streaming parser, renderer helpers):
   //   nothing a chat without Markdown should carry; it imports nothing but its own chunks.
+  // - `controller`: the agent as a store (`createAgentController`) - what every binding wraps. It
+  //   imports the core's `createAgent` at run time, which the main entry does not.
   entry: {
     index: 'src/index.ts',
     'mcp-app': 'src/mcp-app-entry.ts',
@@ -44,6 +46,7 @@ export default defineConfig({
     pipeline: 'src/pipeline.ts',
     canvas: 'src/canvas/index.ts',
     markdown: 'src/markdown/index.ts',
+    controller: 'src/controller.ts',
     // The chat's labels in each language (see LOCALE_ENTRIES).
     'locales/index': 'src/locales/index.ts',
     ...LOCALE_ENTRIES,

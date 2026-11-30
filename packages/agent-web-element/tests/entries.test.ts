@@ -4,8 +4,9 @@ import test from 'node:test'
 import { gzipSync } from 'node:zlib'
 
 // What the built files carry and import: React INSIDE (a page without React), the core and the
-// ui package OUTSIDE in the npm build (one core and one ui package on a page), only the core
-// outside in the browser build; never the MCP SDK or the core's ./mcp.
+// ui package OUTSIDE in the npm build (one core and one ui package on a page - its entries, the
+// `./controller` the bundled useAgent wraps among them), only the core outside in the browser
+// build; never the MCP SDK or the core's ./mcp.
 
 const dist = new URL('../dist/', import.meta.url)
 const read = (path: string) => readFileSync(new URL(path, dist), 'utf8')
@@ -32,7 +33,11 @@ test('npm build: imports only the core and the ui package (React bundled)', () =
   assert.ok(files.includes('index.js') && files.includes('element.js'))
   const all = new Set(files.flatMap((f) => importsOf(read(f))))
   for (const spec of all)
-    assert.match(spec, /^@dudko\.dev\/agent-web(-ui(\/(locales|markdown|mcp-app))?)?$/, spec)
+    assert.match(
+      spec,
+      /^@dudko\.dev\/agent-web(-ui(\/(locales|markdown|mcp-app|controller))?)?$/,
+      spec,
+    )
   assert.ok(all.has('@dudko.dev/agent-web'))
   assert.ok(all.has('@dudko.dev/agent-web-ui'))
 })

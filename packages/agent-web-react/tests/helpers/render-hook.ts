@@ -92,6 +92,11 @@ export interface RenderedHook<P, R> {
 export interface RenderHookOptions {
   /** Runs around every piece of React's work (e.g. naming the tab the hook lives in). */
   within?: <T>(fn: () => T) => T
+  /**
+   * Render under `<StrictMode>`: in development React mounts the component, unmounts it and
+   * mounts it again (every effect run, cleaned up and run again) - what a host's dev build does.
+   */
+  strict?: boolean
 }
 
 /**
@@ -115,7 +120,11 @@ export const renderHook = <P, R>(
   const throwIfFailed = () => {
     if (errors.length) throw errors.shift()
   }
-  const render = () => within(() => root.render(React.createElement(Host, { props })))
+  const render = () =>
+    within(() => {
+      const host = React.createElement(Host, { props })
+      root.render(options.strict ? React.createElement(React.StrictMode, null, host) : host)
+    })
   // React hands an update to the scheduler from a microtask: let it, then do the work.
   const flush = async () => {
     await Promise.resolve()
