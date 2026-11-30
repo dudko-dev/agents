@@ -1,12 +1,12 @@
 ---
 title: Overview
-description: What the three dudko.dev agent packages are, how they relate, and which one to start with.
+description: What the dudko.dev agent packages are, how they relate, and which one to start with.
 ---
 
-Three npm packages share one planning loop: **plan → execute → replan → answer**. The planner
-turns a request into ordered steps, the executor runs each step by calling tools, the replanner
-decides after a step whether to continue, revise the plan or stop, and the synthesizer writes
-the answer.
+One planning loop, **plan → execute → replan → answer**, in two agents and the packages that put
+its chat on a page. The planner turns a request into ordered steps, the executor runs each step by
+calling tools, the replanner decides after a step whether to continue, revise the plan or stop,
+and the synthesizer writes the answer.
 
 ## Which package
 
@@ -15,17 +15,28 @@ the answer.
 | A server, a job or a CLI in Node | [`@dudko.dev/agent`](/docs/node/) | stdio and HTTP MCP servers, OAuth 2.1, a REPL CLI, persistence and resume, OpenTelemetry, a safe fetch |
 | An agent inside a web page, with no backend | [`@dudko.dev/agent-web`](/docs/browser/) | bring-your-own-key cloud models or local WebGPU models, an encrypted key vault, HTTP MCP, a virtual file system |
 | A React app | [`@dudko.dev/agent-web-react`](/docs/react/) | the `useAgent` hook, a provider and a drop-in chat over the browser agent |
+| A Vue 3 app | [`@dudko.dev/agent-web-vue`](/docs/vue/) | the `useAgent()` composable: the chat as Vue state, tied to your component |
+| An Angular app | [`@dudko.dev/agent-web-angular`](/docs/angular/) | `injectAgent()`: the chat state as signals, plus its methods |
+| A Svelte 4 or 5 app | [`@dudko.dev/agent-web-svelte`](/docs/svelte/) | `createAgent()`: the chat as a Svelte store, SSR-safe |
+| A page on any stack, or none | [`@dudko.dev/agent-web-element`](/docs/element/) | `<dd-agent-chat>`: the whole chat as one web component, in its own Shadow DOM |
+| A chat for another framework | [`@dudko.dev/agent-web-ui`](/docs/ui/) | the chat's logic with no framework: the state, a controller, labels in 33 languages, Markdown |
 
 The Node and the browser agent are siblings, not layers: neither depends on the other. They keep
 the same config field names, event names and semantics, so what you learn in one applies to the
-other. The React package is a layer over the browser agent and has no agent logic of its own.
+other. The other packages are layers over the browser agent and have no agent logic of their own:
+`agent-web-ui` holds what the chat shows, worked out with no framework, and the React, Vue,
+Angular and Svelte packages and the web component are built on it.
 
 ## Install
 
 ```bash
-npm install @dudko.dev/agent                                # Node
-npm install @dudko.dev/agent-web ai zod                     # browser
-npm install @dudko.dev/agent-web-react @dudko.dev/agent-web # React
+npm install @dudko.dev/agent                                      # Node
+npm install @dudko.dev/agent-web ai zod                           # browser
+npm install @dudko.dev/agent-web-react @dudko.dev/agent-web       # React
+npm install @dudko.dev/agent-web-vue @dudko.dev/agent-web vue     # Vue
+npm install @dudko.dev/agent-web-angular @dudko.dev/agent-web     # Angular
+npm install @dudko.dev/agent-web-svelte @dudko.dev/agent-web      # Svelte
+npm install @dudko.dev/agent-web-element @dudko.dev/agent-web     # a web component
 ```
 
 Model providers are optional peer dependencies: install only the ones you use, for example
@@ -44,7 +55,8 @@ Model providers are optional peer dependencies: install only the ones you use, f
 - **[Deploy](/docs/deploy/)** — running the Node agent for many conversations: one process, or a
   swarm of workers behind one HTTP API on Temporal and Postgres, on Cloudflare, on Google Cloud or
   on AWS.
-- **[Chat components](/docs/react/chat/)** — the drop-in chat and every part of it.
+- **[Chat components](/docs/react/chat/)** — the drop-in chat and every part of it. The web
+  component is the same chat for a page without React.
 - **[Live demo](/demo/)** — the React package running in your browser, with your own key or a
   local model.
 

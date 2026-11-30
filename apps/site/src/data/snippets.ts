@@ -1,4 +1,4 @@
-// The quick starts of the three READMEs, shortened. Keep them runnable: they are what a visitor
+// The quick starts of the Node, browser and React READMEs, shortened. Keep them runnable: they are what a visitor
 // copies first.
 export const SNIPPETS = [
   {

@@ -88,8 +88,8 @@ const scale = [
 
 const faq = [
   {
-    q: 'What is the difference between the three packages?',
-    a: '<code>@dudko.dev/agent</code> runs in Node and is meant for servers and CLIs. <code>@dudko.dev/agent-web</code> runs the same plan, execute, replan, answer loop inside a browser tab. <code>@dudko.dev/agent-web-react</code> is a React layer over the browser package: a hook and ready components. The two agents share config names, event names and behaviour, so moving between them is mostly a matter of where the code runs.',
+    q: 'Which package do I need?',
+    a: '<code>@dudko.dev/agent</code> runs in Node and is meant for servers and CLIs. <code>@dudko.dev/agent-web</code> runs the same plan, execute, replan, answer loop inside a browser tab. The two agents share config names, event names and behaviour, so moving between them is mostly a matter of where the code runs. To put the browser agent’s chat on a page, add the package for your framework: <code>@dudko.dev/agent-web-react</code>, <code>-vue</code>, <code>-angular</code> or <code>-svelte</code>, or <code>@dudko.dev/agent-web-element</code>, one web component for a page on any stack. All of them are built on <code>@dudko.dev/agent-web-ui</code>, the chat’s logic with no framework, which you can use to build your own.',
   },
   {
     q: 'Do I need a backend to use the browser agent?',
@@ -145,8 +145,8 @@ const softwareLd = {
         <p class="eyebrow"><span class="dot" aria-hidden="true"></span>Open source · MIT · TypeScript</p>
         <h1>Agents that plan, use your tools and answer.<br />In Node and in the browser.</h1>
         <p class="lead">
-          One planning loop in three npm packages: a server agent over MCP, the same agent running
-          entirely in a browser tab, and React components to put it on a page.
+          One planning loop: a server agent over MCP, the same agent running entirely in a browser
+          tab, and its chat for React, Vue, Angular, Svelte or any page as a web component.
         </p>
         <div class="cta">
           <a class="btn btn--primary" href="/demo/" data-astro-reload>Try the live demo</a>
@@ -182,18 +182,43 @@ const softwareLd = {
 
   <section class="section" aria-labelledby="packages-title">
     <div class="wrap">
-      <h2 id="packages-title" class="section__title">Three packages, one loop</h2>
+      <h2 id="packages-title" class="section__title">One loop, every place it runs</h2>
       <p class="section__lead">
-        Pick where the agent runs. Config fields, events and behaviour carry over.
+        Pick where the agent runs, then what your page is built with. Config fields, events and
+        behaviour carry over.
       </p>
-      <ul class="packages" role="list">
+      <h3 class="packages__group">The agent</h3>
+      <ul class="packages packages--agents" role="list">
         {
-          PACKAGES.map((p) => (
+          PACKAGES.filter((p) => p.group === 'agent').map((p) => (
             <li class="card package reveal">
               <p class="package__where">{p.where}</p>
-              <h3>
+              <h4>
                 <a href={p.docs}>{p.name}</a>
-              </h3>
+              </h4>
+              <p class="package__summary">{p.summary}</p>
+              <div class="install">
+                <code>{p.install}</code>
+                <button type="button" class="copy" data-copy={p.install} aria-label={`Copy: ${p.install}`}>
+                  Copy
+                </button>
+              </div>
+              <p class="package__meta">
+                v{p.version} · <a href={`https://www.npmjs.com/package/${p.name}`}>npm</a>
+              </p>
+            </li>
+          ))
+        }
+      </ul>
+      <h3 class="packages__group">Its chat, on your page</h3>
+      <ul class="packages" role="list">
+        {
+          PACKAGES.filter((p) => p.group === 'chat').map((p) => (
+            <li class="card package reveal">
+              <p class="package__where">{p.where}</p>
+              <h4>
+                <a href={p.docs}>{p.name}</a>
+              </h4>
               <p class="package__summary">{p.summary}</p>
               <div class="install">
                 <code>{p.install}</code>
@@ -469,9 +494,20 @@ const softwareLd = {
     padding: 0;
     list-style: none;
   }
+  .packages__group {
+    margin: var(--space-10) 0 0;
+    font-size: var(--text-lg);
+    line-height: var(--leading-snug);
+  }
+  .packages__group + .packages {
+    margin-top: var(--space-4);
+  }
   @media (min-width: 48rem) {
     .packages {
       grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .packages--agents {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     .features {
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -495,14 +531,14 @@ const softwareLd = {
     font-size: var(--text-sm);
     font-weight: 600;
   }
-  .package h3,
+  .package h4,
   .feature h3,
   .loop h3 {
     margin: 0;
     font-size: var(--text-lg);
     line-height: var(--leading-snug);
   }
-  .package h3 {
+  .package h4 {
     font-family: var(--font-mono);
     font-size: var(--text-base);
     overflow-wrap: anywhere;

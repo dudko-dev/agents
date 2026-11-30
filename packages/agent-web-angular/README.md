@@ -1,9 +1,12 @@
 # @dudko.dev/agent-web-angular
 
 [![npm](https://img.shields.io/npm/v/@dudko.dev/agent-web-angular.svg)](https://www.npmjs.com/package/@dudko.dev/agent-web-angular)
+[![downloads](https://img.shields.io/npm/dy/@dudko.dev/agent-web-angular.svg)](https://www.npmjs.com/package/@dudko.dev/agent-web-angular)
 [![license](https://img.shields.io/npm/l/@dudko.dev/agent-web-angular.svg)](https://github.com/dudko-dev/agents/blob/main/LICENSE)
+[![last commit](https://img.shields.io/github/last-commit/dudko-dev/agents.svg?path=packages%2Fagent-web-angular)](https://github.com/dudko-dev/agents/commits/main/packages/agent-web-angular)
+[![release](https://img.shields.io/github/v/release/dudko-dev/agents.svg?filter=agent-web-angular-v*&label=release)](https://github.com/dudko-dev/agents/releases)
 
-**[agent.dudko.dev](https://agent.dudko.dev)** · [source](https://github.com/dudko-dev/agents/tree/main/packages/agent-web-angular)
+**[agent.dudko.dev](https://agent.dudko.dev)** · [docs](https://agent.dudko.dev/docs/angular/) · [live demo](https://agent.dudko.dev/demo/) · [source](https://github.com/dudko-dev/agents/tree/main/packages/agent-web-angular)
 
 Angular bindings for [`@dudko.dev/agent-web`](https://www.npmjs.com/package/@dudko.dev/agent-web),
 the in-browser LLM agent. One function, `injectAgent`: the agent's chat state as Angular
@@ -17,6 +20,26 @@ It is thin. Everything the agent does in a view - building it, folding its event
 consent and question queues, steering, other tabs, usage - is
 [`@dudko.dev/agent-web-ui`](https://www.npmjs.com/package/@dudko.dev/agent-web-ui)'s
 `createAgentController`. This package only makes its snapshot a signal and its life Angular's.
+
+<!-- family -->
+## The family
+
+One planning loop: two agents, and the layers that put its chat on a page. Every package has its
+page at [agent.dudko.dev/docs](https://agent.dudko.dev/docs/). The
+[live demo](https://agent.dudko.dev/demo/) and the [app](https://agent.dudko.dev/app/) are built
+on them.
+
+| Package | What it is |
+| --- | --- |
+| [`@dudko.dev/agent`](https://agent.dudko.dev/docs/node/) | The agent in Node: stdio and HTTP MCP servers, OAuth 2.1, a REPL CLI, persistence and resume |
+| [`@dudko.dev/agent-web`](https://agent.dudko.dev/docs/browser/) | The same agent in a browser tab, with no backend: your own key or a local WebGPU model |
+| [`@dudko.dev/agent-web-ui`](https://agent.dudko.dev/docs/ui/) | Its chat with no framework: the state, a controller, labels in 33 languages, Markdown |
+| [`@dudko.dev/agent-web-react`](https://agent.dudko.dev/docs/react/) | React: the `useAgent` hook and a ready chat panel |
+| [`@dudko.dev/agent-web-element`](https://agent.dudko.dev/docs/element/) | `<dd-agent-chat>`: the whole chat as a web component, for a page on any stack |
+| [`@dudko.dev/agent-web-vue`](https://agent.dudko.dev/docs/vue/) | Vue 3: the `useAgent()` composable |
+| **[`@dudko.dev/agent-web-angular`](https://agent.dudko.dev/docs/angular/)** (this package) | Angular: `injectAgent()`, the chat state as signals |
+| [`@dudko.dev/agent-web-svelte`](https://agent.dudko.dev/docs/svelte/) | Svelte 4 and 5: `createAgent()`, the chat state as a store |
+<!-- /family -->
 
 ## Install
 
