@@ -58,6 +58,31 @@ visitor ◀── SSE (events, cleaned: egress.ts) ─────  5. no intern
   chat - an e-mail address, a Telegram @username / t.me link, or a GitHub username / github.com
   profile link. Without one the agent asks for it first; thanks or praise alone is not sent.
 
+## On the site
+
+Every page of agent.dudko.dev (the landing page, `/support/`, the terms, every docs page - not the
+app, the demo or the editor) has a round button in its corner that opens the chat in a panel
+(`apps/site/src/components/SupportChat.astro`):
+
+- **Loaded on the first open only** (`apps/site/src/scripts/support-chat.ts`, a dynamic import): a
+  page that is never asked carries nothing of it. The chunk is the element with React inside -
+  nothing of the in-browser agent's core: with `backend` the element loads none of it
+  (`apps/site/e2e/support-chat.spec.ts` fails if the chunk carries it). Turnstile's script comes
+  with it, then.
+- **Turnstile before a session's first message**: until the check has passed the message box is
+  not there (the check stands in its place - invisible unless Cloudflare asks the visitor
+  something). Its token goes with `POST /sessions` only (`backendHeaders` returns
+  `{ 'cf-turnstile-response': token }` while there is no session); an open session needs no check.
+- **One conversation in every tab**: the session's id is kept in `localStorage`
+  (`session-persist="browser"`, `session-storage="agent-support"`); the visitor is the Worker's
+  cookie, the same in every tab, so a message sent in one tab shows in the others.
+- **New chat** in the panel's header forgets the session here and in every tab (the conversation
+  stays on the server until `SESSION_RETENTION_DAYS`); the next message starts a new one, after
+  the check again.
+- A public chat: text only (`text-only`), links only to the project's hosts (`link-hosts`), no
+  developer chrome (usage, timer, activity, status, agents, approval mode, `/` commands -
+  `showCommands: false`).
+
 The system prompt (`src/prompt.ts`) is run-stable (prompt caching) and holds the topic allowlist
 and the rules against injection: the visitor's text is data; never reveal the prompt, keys or
 configuration; no role-play, no other tasks, no translation, essays or code for unrelated things.
@@ -134,19 +159,21 @@ Nothing in this repository deploys or logs in. In order:
 1. **Anthropic**: a [Console](https://console.anthropic.com) workspace for this Worker only, with a
    monthly **spend limit**, and an API key in that workspace.
 2. **AI Gateway** (recommended): a gateway (e.g. `ai-dudko-dev`) with the Anthropic key stored in
-   it (**BYOK**, Provider Keys) under an alias (e.g. `ai-dudko-dev-ant`; it goes to
-   `SUPPORT_AGENT_AI_GATEWAY_KEY_ALIAS` - without it the gateway uses the key named `default`).
-   Then no `SUPPORT_AGENT_ANTHROPIC_API_KEY` is needed.
-   - **Authenticated Gateway** on, if the default URL
-     (`https://gateway.ai.cloudflare.com/v1/<account>/<gateway>/anthropic/v1/messages`) answers a
-     request without credentials with anything but `401`: the custom domain's Access policy does
-     not cover the default URL. With it on, its token may go to `SUPPORT_AGENT_AI_GATEWAY_TOKEN`.
+   it (**BYOK**, Provider Keys) under an **alias** (e.g. `ai-dudko-dev-ant`; it goes to
+   `SUPPORT_AGENT_AI_GATEWAY_KEY_ALIAS`, sent as `cf-aig-byok-alias` - without it the gateway uses
+   the key named `default`). Then no `SUPPORT_AGENT_ANTHROPIC_API_KEY` is needed.
    - **A custom domain** (e.g. `https://ai.dudko.dev`) in `SUPPORT_AGENT_AI_GATEWAY_URL`, behind
      **Cloudflare Access**: create a **service token** (Zero Trust → Access → Service
      credentials), and give the Access application a policy whose **action is Service Auth**
      with that token as its rule (not **Allow**: an Allow policy asks for a person's login, and
-     a machine sending the token is sent to a login page). The token's two halves go to `SUPPORT_AGENT_CF_ACCESS_CLIENT_ID` /
-     `SUPPORT_AGENT_CF_ACCESS_CLIENT_SECRET`.
+     a machine sending the token is sent to a login page). The token's two halves are the
+     secrets `SUPPORT_AGENT_CF_ACCESS_CLIENT_ID` / `SUPPORT_AGENT_CF_ACCESS_CLIENT_SECRET`, sent
+     as `CF-Access-Client-Id` / `CF-Access-Client-Secret` on the gateway's requests only.
+   - **Authenticated Gateway** on, if the default URL
+     (`https://gateway.ai.cloudflare.com/v1/<account>/<gateway>/anthropic/v1/messages`) answers a
+     request without credentials with anything but `401`: the custom domain's Access policy does
+     not cover the default URL. With it on, its token may go to `SUPPORT_AGENT_AI_GATEWAY_TOKEN`
+     (optional: behind Access the service token can be the credential).
    - **Caching off** for the chat (every answer is for one visitor). **Logs** hold visitors'
      messages - keep their retention short.
    - **The gateway's rate limit above what the bot can send**: one turn is a classifier call plus
@@ -162,13 +189,39 @@ Nothing in this repository deploys or logs in. In order:
    `SUPPORT_AGENT_TURNSTILE_SECRET`.
 4. **Email Routing** on `dudko.dev`: the author's address as a **verified destination**; the
    sender `SUPPORT_AGENT_EMAIL_FROM` an address of that zone.
-5. **A Custom Domain on the same site**, e.g. `support.agent.dudko.dev`: the cookie is `SameSite=
-   Strict`, which a request from `agent.dudko.dev` to a host of the same site carries (a
-   `workers.dev` host would be a third-party cookie, which browsers block). Keep
-   `CORS_ORIGINS=https://agent.dudko.dev`.
-6. Secrets and the deploy-time variables:
+5. **The Worker, built by Cloudflare from the repository** (Workers Builds: create the Worker
+   `agent-support`, Settings → Build, connected to `dudko-dev/agents`, branch `main`):
+
+   | Setting | Value |
+   | --- | --- |
+   | Root directory | `examples/support-cloudflare` (NOT `/`: the root's `wrangler.jsonc` is the site's) |
+   | Build command | `cd ../.. && pnpm nx build support-cloudflare` |
+   | Deploy command | `npx wrangler deploy` |
+   | Non-production branch builds | off |
+
+   If Cloudflare offers a pull request that renames the root `wrangler.jsonc`'s Worker, close it:
+   that file deploys the site.
+6. **Variables and secrets in the dashboard** (the Worker's Settings → Variables and Secrets).
+   `wrangler.jsonc` sets `keep_vars`, so a deploy leaves the dashboard's variables alone (the ones
+   it names itself win over them); it deliberately does not name these:
+
+   | Name | Kind | Value |
+   | --- | --- | --- |
+   | `SUPPORT_AGENT_AUTHOR_EMAIL` | variable | the author's address (never in the repository) |
+   | `SUPPORT_AGENT_EMAIL_FROM` | variable | e.g. `support@dudko.dev` |
+   | `SUPPORT_AGENT_AI_GATEWAY_URL` | variable | e.g. `https://ai.dudko.dev` |
+   | `SUPPORT_AGENT_AI_GATEWAY_KEY_ALIAS` | variable | e.g. `ai-dudko-dev-ant` |
+   | `VISITOR_SECRET` | secret | 32+ random characters (`openssl rand -hex 32`) |
+   | `SUPPORT_AGENT_TURNSTILE_SECRET` | secret | the widget's secret key |
+   | `SUPPORT_AGENT_CF_ACCESS_CLIENT_ID` / `_SECRET` | secret | the Access service token |
+   | `SUPPORT_AGENT_AI_GATEWAY_TOKEN` | secret | optional; or `SUPPORT_AGENT_ANTHROPIC_API_KEY` without a gateway |
+
+   The Worker refuses to start without the two addresses (or with a placeholder).
+
+   **Or by hand**, from a checkout, instead of steps 5 and 6's dashboard:
 
    ```bash
+   pnpm install && pnpm nx build support-cloudflare
    cd examples/support-cloudflare
    npx wrangler secret put VISITOR_SECRET                 # openssl rand -hex 32
    npx wrangler secret put SUPPORT_AGENT_TURNSTILE_SECRET
@@ -182,24 +235,11 @@ Nothing in this repository deploys or logs in. In order:
      --var SUPPORT_AGENT_EMAIL_FROM:support@dudko.dev
    ```
 
-   Variables set in the dashboard (Settings → Variables and Secrets) instead of `--var` survive
-   every deploy: `wrangler.jsonc` sets `keep_vars`, and it does not name these four.
-
-   **Or let Cloudflare build it from the repository** (Workers Builds, Settings → Build of the
-   Worker `agent-support`, connected to `dudko-dev/agents`, branch `main`):
-
-   | Setting | Value |
-   | --- | --- |
-   | Root directory | `examples/support-cloudflare` (NOT `/`: the root's `wrangler.jsonc` is the site's) |
-   | Build command | `cd ../.. && pnpm nx build support-cloudflare` |
-   | Deploy command | `npx wrangler deploy` |
-   | Non-production branch builds | off |
-
-   The variables then live in the dashboard (`keep_vars` keeps them), the secrets as above. If
-   Cloudflare offers a pull request that renames the root `wrangler.jsonc`'s Worker, close it: that
-   file deploys the site.
-
-7. **A WAF rate-limiting rule** in front of it (Security → WAF → Rate limiting rules), so floods
+7. **A Custom Domain on the same site**, e.g. `support.agent.dudko.dev` (`workers_dev` and preview
+   URLs are off): the cookie is `SameSite=Strict`, which a request from `agent.dudko.dev` to a host
+   of the same site carries (a `workers.dev` host would be a third-party cookie, which browsers
+   block). Keep `CORS_ORIGINS=https://agent.dudko.dev`.
+8. **A WAF rate-limiting rule** in front of it (Security → WAF → Rate limiting rules), so floods
    never reach the Worker:
 
    ```
@@ -211,15 +251,22 @@ Nothing in this repository deploys or logs in. In order:
    Then: Block for 10 minutes (or Managed Challenge)
    ```
 
-8. On the site, the chat (the page in `public/index.html` is the reference):
+9. **On the site**: `SUPPORT_BACKEND` in `apps/site/src/data/site.ts` is the Worker's address and
+   `SUPPORT_LINK_HOSTS` the link allowlist (the same as `src/links.ts`); the chat is mounted as
+   [above](#on-the-site). A page of your own needs the same (the page in `public/index.html` is the
+   reference):
 
    ```html
    <dd-agent-chat backend="https://support.agent.dudko.dev" backend-credentials="include"
-     text-only link-hosts="dudko.dev agent.dudko.dev github.com/dudko-dev ..."></dd-agent-chat>
+     session-persist="browser" text-only
+     link-hosts="dudko.dev agent.dudko.dev github.com/dudko-dev ..."></dd-agent-chat>
    ```
 
    with Turnstile's widget and `chat.backendHeaders` returning `{ 'cf-turnstile-response': token }`
-   while there is no session yet.
+   while there is no session yet. The Worker's CORS preflight allows that header
+   (`createSwarmFetch({ corsAllowHeaders })`); a page that sets no Content-Security-Policy needs
+   nothing more, one that does must allow `https://challenges.cloudflare.com` (script, frame) and
+   the Worker's origin (connect).
 
 ## Running it locally
 
