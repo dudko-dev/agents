@@ -1,0 +1,13 @@
+// `@dudko.dev/agent-web-vue`: the in-browser agent's controller (`@dudko.dev/agent-web-ui/controller`)
+// as Vue 3 state. Headless: no components - the whole chat for Vue is `<dd-agent-chat>`
+// (`@dudko.dev/agent-web-element`).
+export { useAgent, type UseAgentOptions, type UseAgentReturn } from './use-agent.js'
+export { AGENT_KEY, injectAgent, provideAgent } from './context.js'
+export type {
+  AgentControllerActions,
+  AgentControllerOptions,
+  AgentControllerSnapshot,
+  AppToolCall,
+  ApproveOptions,
+  RunGoalOptions,
+} from '@dudko.dev/agent-web-ui/controller'

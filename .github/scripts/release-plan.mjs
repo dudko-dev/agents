@@ -5,9 +5,20 @@
 // component that bundles them.
 import { execFileSync } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { withPublishedDeps } from './release-deps.mjs'
+import { sourceCurrent } from './release-source.mjs'
 
-const DIRS = ['agent', 'agent-web', 'agent-web-ui', 'agent-web-svelte', 'agent-web-react', 'agent-web-element']
+const DIRS = [
+  'agent',
+  'agent-web',
+  'agent-web-ui',
+  'agent-web-vue',
+  'agent-web-angular',
+  'agent-web-svelte',
+  'agent-web-react',
+  'agent-web-element',
+]
 
 const isPublished = (name, version) => {
   try {
@@ -35,8 +46,10 @@ const packages = DIRS.map((dir) => {
 const unpublished = packages.filter((p) => !isPublished(p.name, p.version))
 
 // Every package of the workspace, published or not: a dependant is held back until the workspace
-// packages it pins at run time are on npm (`release-deps.mjs` says why).
+// packages it pins at run time are on npm, as the code it is built against (`release-deps.mjs`
+// says why).
 const workspace = new Map()
+const dirOf = new Map()
 for (const entry of readdirSync(new URL('../../packages/', import.meta.url), {
   withFileTypes: true,
 })) {
@@ -46,15 +59,22 @@ for (const entry of readdirSync(new URL('../../packages/', import.meta.url), {
       readFileSync(new URL(`../../packages/${entry.name}/package.json`, import.meta.url)),
     )
     workspace.set(pkg.name, pkg)
+    dirOf.set(pkg.name, entry.name)
   } catch {
     // A directory without a manifest is not a package.
   }
 }
-const { publish: todo, held } = withPublishedDeps(unpublished, workspace, isPublished)
-for (const { pkg, missing } of held) {
-  // A warning, not a failure: what can go, goes; this one goes in the next release run. On
+const root = fileURLToPath(new URL('../../', import.meta.url))
+const isCurrent = (name, version) => sourceCurrent({ cwd: root, dir: dirOf.get(name), version })
+const { publish: todo, held } = withPublishedDeps(unpublished, workspace, isPublished, isCurrent)
+for (const { pkg, missing, stale } of held) {
+  // A warning, not a failure: what can go, goes; this one goes in a later release run. On
   // stderr: stdout is the step's `$GITHUB_OUTPUT`.
-  const text = `not publishing ${pkg.name}@${pkg.version} yet: it depends on ${missing.join(', ')}, which is not on npm. Publish that first, then run the release again.`
+  const why = [
+    missing.length ? `it depends on ${missing.join(', ')}, which is not on npm - publish that first` : '',
+    stale.length ? `it depends on ${stale.join(', ')}` : '',
+  ].filter(Boolean)
+  const text = `not publishing ${pkg.name}@${pkg.version} yet: ${why.join('; ')}. Then run the release again.`
   console.error(process.argv.includes('--human') ? `HELD     ${text}` : `::warning::${text}`)
 }
 

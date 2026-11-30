@@ -5,5 +5,7 @@ src/content/docs/docs/browser
 src/content/docs/docs/react
 src/content/docs/docs/ui
 src/content/docs/docs/element
+src/content/docs/docs/vue
+src/content/docs/docs/angular
 src/content/docs/docs/svelte
 src/content/docs/docs/deploy
