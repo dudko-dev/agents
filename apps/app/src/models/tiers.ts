@@ -185,9 +185,11 @@ export const isStale = (fetchedAt: number, now: number): boolean =>
  * What the app keeps of a listing. 2: the models that make images are kept too (OpenRouter's), and
  * whether a model reads images. 3: OpenRouter's models that take audio are kept too (`audio`: they
  * transcribe there). 4: Gemini's embedding models are kept too (`embedding: true`, for "Search by
- * meaning"). A stored listing of an earlier schema is read again like a stale one.
+ * meaning"). 5: OpenRouter's embedding models are kept too (`/api/v1/models?output_modalities=
+ * embeddings`, `embedding: true`; `embeddingsUnread` when they could not be read). A stored
+ * listing of an earlier schema is read again like a stale one.
  */
-export const LISTING_SCHEMA = 4
+export const LISTING_SCHEMA = 5
 
 export const isOutdated = (listing: { schema?: number }): boolean =>
   (listing.schema ?? 1) < LISTING_SCHEMA

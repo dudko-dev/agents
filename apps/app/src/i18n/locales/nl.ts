@@ -417,9 +417,13 @@ const nl: Catalog = {
     'Vindt ook wat u bedoelt, niet alleen de getypte woorden: ‘de factuur van de loodgieter’ kan een notitie over ‘betaling voor de reparatie van de leiding’ vinden. Er is een verbonden aanbieder nodig die embeddings maakt, en het staat uit tot u het aanzet.',
   'ks.semOn': 'Zoeken op betekenis',
   'ks.semNoProvider':
-    'Geen van uw verbonden aanbieders maakt hier embeddings (Google, OpenAI en Qwen wel). Verbind er een om dit aan te zetten; zoeken op woorden werkt zoals het is.',
+    'Geen van uw verbonden aanbieders maakt hier embeddings (Google, OpenAI, OpenRouter en Qwen wel). Verbind er een om dit aan te zetten; zoeken op woorden werkt zoals het is.',
   'ks.semModel': 'Embeddingmodel',
   'ks.semNoModel': '{provider} geeft geen embeddingmodel voor deze sleutel.',
+  'ks.semNoAuto':
+    'Hier wordt geen model van {provider} automatisch gekozen (alleen een betaald model voor veel talen, met ruimte voor een lang deel, zou dat zijn): kies er een om dit aan te zetten.',
+  'ks.semUnread':
+    'De embeddingmodellen van {provider} konden nu niet gelezen worden: er wordt niets verstuurd tot ze gelezen zijn. Zoeken op woorden werkt zoals het is.',
   'ks.semOffProvider':
     'Zoeken op betekenis is vanzelf uitgegaan: {provider}, die de vectoren maakte, is niet meer verbonden of kan ze niet meer maken. Er is niets naar een andere aanbieder gestuurd en de vectoren zijn verwijderd. Zet het weer aan om te kiezen wie ze maakt.',
   'ks.semOffModel':
@@ -448,6 +452,8 @@ const nl: Catalog = {
   'ks.semFail.noBalance': 'het account heeft geen tegoed meer.',
   'ks.semFail.notOffered': 'dit model is niet beschikbaar voor deze sleutel.',
   'ks.semFail.network': 'de aanbieder antwoordde niet.',
+  'ks.semFail.unusable':
+    'het model stuurde vectoren die niet bewaard kunnen worden (een andere grootte dan gevraagd of dan die van de bewaarde): kies een ander embeddingmodel.',
   'ks.semFail.failed': 'het antwoord van de aanbieder was niet bruikbaar.',
   'ks.semQueryFailed':
     'De laatste zoekopdracht kon de betekenis niet gebruiken en zocht alleen op woorden.',

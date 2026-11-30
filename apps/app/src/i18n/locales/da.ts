@@ -406,9 +406,13 @@ const da: Catalog = {
     'Finder også det, du mener, ikke kun de ord, du skriver: “regningen fra VVS-manden” kan finde en note om “betaling for reparation af røret”. Det kræver en tilsluttet udbyder, der laver embeddings, og det er slået fra, til du slår det til.',
   'ks.semOn': 'Søgning efter betydning',
   'ks.semNoProvider':
-    'Ingen af dine tilsluttede udbydere laver embeddings her (Google, OpenAI og Qwen gør). Tilslut en af dem for at slå det til; søgning efter ord virker som før.',
+    'Ingen af dine tilsluttede udbydere laver embeddings her (Google, OpenAI, OpenRouter og Qwen gør). Tilslut en af dem for at slå det til; søgning efter ord virker som før.',
   'ks.semModel': 'Embedding-model',
   'ks.semNoModel': '{provider} viser ingen embedding-model for denne nøgle.',
+  'ks.semNoAuto':
+    'Ingen model fra {provider} vælges automatisk her (kun en betalt model lavet til mange sprog, med plads til en lang del, ville blive valgt): vælg en for at slå det til.',
+  'ks.semUnread':
+    'Embedding-modellerne fra {provider} kunne ikke læses lige nu: intet sendes, før de er læst. Søgning efter ord virker som før.',
   'ks.semOffProvider':
     'Søgning efter betydning slog sig selv fra: {provider}, som lavede vektorerne, er ikke længere tilsluttet eller kan ikke længere lave dem. Intet blev sendt til en anden udbyder, og vektorerne blev slettet. Slå den til igen for at vælge, hvem der laver dem.',
   'ks.semOffModel':
@@ -436,6 +440,8 @@ const da: Catalog = {
   'ks.semFail.noBalance': 'kontoen har ingen saldo tilbage.',
   'ks.semFail.notOffered': 'denne model er ikke tilgængelig for denne nøgle.',
   'ks.semFail.network': 'udbyderen svarede ikke.',
+  'ks.semFail.unusable':
+    'modellen sendte vektorer, der ikke kan gemmes (en anden størrelse end den bedte om eller end de gemte): vælg en anden embedding-model.',
   'ks.semFail.failed': 'udbyderens svar kunne ikke bruges.',
   'ks.semQueryFailed': 'Den seneste søgning kunne ikke bruge betydning og søgte kun efter ord.',
   'ks.semSent': 'Sendt fra denne side indtil nu: {tokens} tokens.',

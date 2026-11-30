@@ -9,6 +9,7 @@ import { eligibleModels } from './tiers.ts'
 import type { Tier } from './families.ts'
 import { LISTING_SCHEMA, isOutdated, isStale, pickTiers } from './tiers.ts'
 import { imageModels, pickImageModel } from './image.ts'
+import { keepEmbeddings } from './embeddings.ts'
 
 /**
  * The one owner of the providers' model listings: reading them (IndexedDB), refreshing them (on
@@ -79,13 +80,15 @@ export const modelsStore = {
 
   /**
    * A new listing (a key connected, checked again, refreshed): stored with the overrides kept -
-   * those of the record AS STORED (another tab may have changed them since this one read it).
+   * those of the record AS STORED (another tab may have changed them since this one read it) -,
+   * and, when its embedding models could not be read this time, the stored record's
+   * (`keepEmbeddings`): a failed request of theirs never takes them away.
    */
   async putListing(provider: ProviderId, listing: Listing): Promise<void> {
     const before = (await getModels(provider)) ?? entries.get(provider)?.record
     const record: ModelsRecord = {
       provider,
-      listing: { ...listing, schema: LISTING_SCHEMA },
+      listing: { ...keepEmbeddings(listing, before?.listing), schema: LISTING_SCHEMA },
       overrides: before?.overrides ?? {},
       ...(before?.imageModel ? { imageModel: before.imageModel } : {}),
     }
