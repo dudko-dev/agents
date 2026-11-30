@@ -14,6 +14,9 @@ const fr: Catalog = {
   'prov.deepseek': 'Modèles DeepSeek.',
   'prov.qwen': "Modèles Qwen d'Alibaba Cloud.",
   'prov.kimi': 'Modèles Kimi de Moonshot AI.',
+  'prov.local':
+    'Votre propre serveur : Ollama, LM Studio, llama.cpp, vLLM. En général sans clé ; s’il tourne sur cet ordinateur, rien ne quitte l’ordinateur.',
+  'prov.localName': 'Serveur local',
   'key.title': 'Connecter {provider}',
   'key.apiKey': 'Clé API',
   'key.getKey': 'Où obtenir une clé',
@@ -27,10 +30,52 @@ const fr: Catalog = {
   'key.required': 'Remplissez ce champ.',
   'key.region': 'Région',
   'key.regionHint': 'Une clé ne fonctionne que dans la région où elle a été créée.',
+  'key.baseUrl': 'Adresse du serveur',
+  'key.baseUrlHint':
+    'Son adresse compatible OpenAI. http simple uniquement sur localhost ou 127.0.0.1.',
+  'key.apiKeyOptional': 'Clé d’API (facultative)',
+  'key.apiKeyOptionalHint':
+    'Seulement si le serveur en demande une. Elle n’est envoyée qu’à cette adresse.',
+  'key.window': 'Fenêtre de contexte (jetons)',
+  'key.windowHint':
+    'Indiquez la fenêtre avec laquelle le serveur a été lancé (l’aide ci-dessous dit comment). Vide : ce qu’indique le serveur, sinon 4 096.',
+  'key.tools': 'Appels d’outils',
+  'key.toolsHint': 'En cas de doute, gardez le premier : il fonctionne avec tout modèle.',
+  'key.images': 'Images',
   'region.international': 'International',
   'region.singapore': 'International (Singapour)',
   'region.china': 'Chine',
   'region.beijing': 'Chine (Pékin)',
+  'opt.toolsPrompted': 'Par des instructions (tout modèle)',
+  'opt.toolsNative': 'Appel de fonctions natif',
+  'opt.imagesNo': 'Les modèles ne lisent que du texte',
+  'opt.imagesYes': 'Les modèles lisent aussi les images',
+  'local.note':
+    'Pour vérifier l’adresse, l’application demande au serveur sa liste de modèles. L’adresse et la clé sont ensuite enregistrées chiffrées dans ce navigateur.',
+  'local.test': 'Tester la connexion',
+  'local.testing': 'Test en cours…',
+  'local.testOk': 'Le serveur à {url} répond. Modèles : {count} - {models}',
+  'local.help.title': 'Comment démarrer votre serveur pour cette page',
+  'local.help.intro':
+    'L’application appelle le serveur directement depuis cette page : rien ne passe par un tiers. Démarrez le serveur, autorisez cette page ({origin}), puis saisissez son adresse ci-dessus.',
+  'local.help.address': 'Adresse :',
+  'local.help.allow': 'Autoriser cette page :',
+  'local.help.ollamaMac': 'Application macOS : exécutez ceci, puis redémarrez Ollama :',
+  'local.help.ollamaLinux':
+    'Service Linux : exécutez systemctl edit ollama.service, ajoutez cette ligne sous [Service], puis systemctl daemon-reload et redémarrez Ollama :',
+  'local.help.lmstudioApp':
+    'Dans l’application : Developer → Server Settings → Enable CORS. Ou lancez le serveur avec :',
+  'local.help.llamaNote':
+    'Il accepte toute page sauf s’il tourne avec --tools, --agent ou MCP ; les versions récentes écoutent sur le port 9931.',
+  'local.help.window':
+    'Indiquez la fenêtre de contexte que le serveur utilise réellement (Ollama : OLLAMA_CONTEXT_LENGTH, llama-server : -c, vLLM : --max-model-len).',
+  'local.help.permission':
+    'Chrome, Edge et Firefox peuvent demander si ce site peut accéder aux appareils de votre réseau : autorisez-le.',
+  'local.help.safari':
+    'Safari (Mac, iPhone, iPad) ne laisse pas un site web joindre un serveur de votre ordinateur : utilisez Chrome, Edge ou Firefox.',
+  'local.help.lan':
+    'Un serveur sur un autre ordinateur de votre réseau (http://192.168…) est refusé par les navigateurs et par la politique de sécurité de l’application : donnez-lui une adresse https.',
+  'local.help.more': 'Plus dans le guide de l’application',
   'err.unauthorized':
     'Le fournisseur a refusé la clé (401). Vérifiez qu’elle a été copiée en entier.',
   'err.forbidden': 'La clé n’a pas accès à cette ressource (403). Vérifiez ses autorisations.',
@@ -50,6 +95,27 @@ const fr: Catalog = {
   'err.badResponse': 'Le fournisseur a répondu d’une manière que l’application n’attendait pas.',
   'err.invalidCredential':
     'Certaines informations n’ont pas la forme attendue par le fournisseur. Vérifiez-les et réessayez.',
+  'err.localUnreachable':
+    'Rien n’a répondu à {url}. Vérifiez que le serveur tourne à cette adresse et sur ce port. Dans Safari, un site web ne peut pas joindre votre ordinateur : utilisez Chrome, Edge ou Firefox.',
+  'err.localCors':
+    'Le serveur à {url} a répondu mais a refusé cette page (CORS). Autorisez {origin} - {fix} - puis redémarrez-le.',
+  'err.localBlocked':
+    'Le navigateur ne laisse pas ce site joindre {url}. Autorisez l’accès à votre réseau ou à cet appareil dans les paramètres du site (à côté de la barre d’adresse), puis réessayez.',
+  'err.localUrlInvalid':
+    'Ce n’est pas une adresse de serveur. Saisissez par exemple http://localhost:11434/v1.',
+  'err.localUrlScheme': 'Seules les adresses http:// et https:// sont acceptées.',
+  'err.localUrlInsecure':
+    'Le http simple ne fonctionne qu’avec localhost ou 127.0.0.1 (cet ordinateur) : ailleurs, les navigateurs le refusent depuis une page https, tout comme la politique de sécurité de l’application. Pour un serveur sur un autre ordinateur, utilisez https.',
+  'err.localUrlUserinfo':
+    'Ne mettez ni nom d’utilisateur ni mot de passe dans l’adresse : saisissez la clé dans son propre champ.',
+  'err.localUrlQuery': 'Saisissez l’adresse sans ? ni #.',
+  'err.localUrlOutside':
+    'L’application n’a envoyé aucune requête hors de l’adresse du serveur ({base}) : seule cette adresse reçoit la clé.',
+  'err.localWindow': 'La fenêtre de contexte est un nombre de jetons, à partir de 2 048.',
+  'err.localNoModels':
+    'Le serveur répond, mais ne liste aucun modèle de discussion. Téléchargez ou chargez-en un d’abord (par exemple ollama pull llama3.2).',
+  'err.localRun':
+    'Votre serveur local n’a pas répondu. Vérifiez qu’il tourne toujours et accepte cette page (Réglages → Fournisseurs → Serveur local).',
   'err.run':
     'La réponse n’a pas pu être terminée. Réessayez ; si cela se répète, vérifiez le fournisseur et ses modèles dans les paramètres.',
   'tiers.title': 'Modèles',
@@ -140,6 +206,8 @@ const fr: Catalog = {
   'pdf.scanStop': 'Arrêter',
   'pdf.scanUnreadable':
     "Ce PDF est un scan, et aucune de ses pages n'a pu être lue comme une image.",
+  'pdf.scanProtected':
+    "Ce PDF est protégé par un mot de passe ou soumis à des restrictions, ses pages numérisées ne peuvent donc pas être lues ici. Une copie enregistrée sans protection (par exemple imprimée en PDF) peut l'être.",
   'pdf.scanStopped': "Arrêté : rien de {name} n'a été joint.",
   'pdf.failed':
     'Impossible de lire ce PDF. Il est peut-être endommagé, protégé par un mot de passe ou trop volumineux.',
@@ -426,7 +494,7 @@ const fr: Catalog = {
     'Désactivé : l’assistant ne peut pas chercher dans vos fichiers et vos discussions, et l’index est supprimé de cet appareil. Activez-le pour le reconstruire.',
   'ks.semTitle': 'Recherche par le sens',
   'ks.semLead':
-    'Trouve aussi ce que vous voulez dire, pas seulement les mots tapés : « la facture du plombier » peut trouver une note sur « le paiement de la réparation du tuyau ». Il faut un fournisseur connecté qui fait des embeddings, et c’est désactivé tant que vous ne l’activez pas.',
+    'Trouve aussi ce que vous voulez dire, pas seulement les mots tapés : « la facture du plombier » peut trouver une note sur « le paiement de la réparation du tuyau ». Il faut un fournisseur connecté qui fait des embeddings, ou un modèle téléchargé sur cet appareil, et c’est désactivé tant que vous ne l’activez pas.',
   'ks.semOn': 'Recherche par le sens',
   'ks.semNoProvider':
     'Aucun de vos fournisseurs connectés ne fait d’embeddings ici (Google, OpenAI, OpenRouter et Qwen, oui). Connectez-en un pour l’activer ; la recherche par mots fonctionne comme avant.',
@@ -442,6 +510,56 @@ const fr: Catalog = {
     'La recherche par le sens s’est désactivée d’elle-même : {model} n’est plus dans la liste des modèles de {provider}. Rien n’a été envoyé à un autre modèle, et les vecteurs ont été supprimés. Réactivez-la pour choisir un modèle.',
   'ks.semOffUnsaved':
     'La recherche par le sens s’est désactivée d’elle-même : aucun fournisseur n’était enregistré pour faire les vecteurs. Rien n’a été envoyé à un autre fournisseur, et les vecteurs ont été supprimés. Réactivez-la pour choisir qui les fait.',
+  'ks.semOffDevice':
+    'La recherche par le sens s’est désactivée d’elle-même : son modèle n’est pas sur cet appareil - supprimé, effacé par le navigateur, ou c’est un autre appareil (une sauvegarde ne le contient pas). Rien n’a été envoyé à un fournisseur, et les vecteurs ont été supprimés. Téléchargez de nouveau le modèle pour la réactiver.',
+  'od.title': 'Sur cet appareil',
+  'od.unsupported': 'Ce navigateur ne peut pas exécuter de modèles sur l’appareil.',
+  'od.tooBig':
+    'Ce modèle est trop gros pour cet appareil : le navigateur fermerait l’onglet pendant qu’il tourne. Choisissez-en un plus petit, ou un fournisseur.',
+  'od.downloading': 'Téléchargement : {loaded} sur {total}',
+  'od.stop': 'Arrêter',
+  'od.ready': 'Téléchargé : {size} sur cet appareil.',
+  'od.delete': 'Supprimer le modèle téléchargé',
+  'od.stopped':
+    'Arrêté. Les fichiers arrivés entiers sont gardés : un nouveau téléchargement reprend à partir de là.',
+  'od.failed': 'Le téléchargement n’a pas abouti. Rien d’abîmé n’est gardé - réessayez.',
+  'od.consentAsk': 'Télécharger {model} sur cet appareil ?',
+  'od.consentWhat':
+    '{size} depuis Hugging Face (huggingface.co), gardés dans ce navigateur sur cet appareil. Il fonctionne ici : vos enregistrements et le texte de vos fichiers et conversations ne sont envoyés nulle part pour lui. Ce qu’il produit poursuit son chemin comme tout ce que vous écrivez : une transcription dans votre message, les passages qu’une recherche trouve au modèle de la conversation. Son moteur d’exécution ({runtime}) vient de ce site.',
+  'od.license': 'Licence : {license}.',
+  'od.heavy':
+    'Un gros modèle pour cet appareil : sur un iPhone, ou un appareil avec peu de mémoire, le navigateur peut fermer l’onglet pendant qu’il tourne. Essayez-le d’abord sur quelque chose de court.',
+  'od.download': 'Télécharger ({size})',
+  'od.start': 'Télécharger le modèle ({size})…',
+  'od.semNote':
+    'Le texte des fichiers et conversations indexés est transformé en vecteurs par {model} sur cet appareil : rien n’est envoyé pour cela, et c’est gratuit. Ce qu’une recherche trouve va toujours au modèle de la conversation, comme avec tout fournisseur. La première fois, cela prend un moment.',
+  'od.first': 'Téléchargez d’abord le modèle pour l’activer.',
+  'od.sttModel': 'Modèle sur cet appareil',
+  'od.sttNote':
+    'Votre voix est transformée en texte par Whisper sur cet appareil : l’enregistrement n’est pas envoyé, et c’est gratuit ; le texte va ensuite au modèle de la conversation comme tout ce que vous tapez. Whisper reçoit la langue de l’application ({language}) et n’en détecte pas d’autre : pour dicter dans une autre langue, changez la langue de l’application ({where}) ou choisissez un fournisseur. Whisper base est plus rapide ; Whisper small fait moins d’erreurs (en russe, environ moitié moins), mais pèse trois fois plus au téléchargement comme au travail.',
+  'od.messagesNote':
+    'Un message vocal est gardé comme fichier de votre espace de travail et transcrit sur cet appareil avant que l’assistant ne planifie sa réponse : l’enregistrement reste ici, son texte va au modèle de la conversation.',
+  'od.sttMissing': 'le modèle n’est pas sur cet appareil (téléchargez-le dans Réglages → Voix)',
+  'od.sttFailed':
+    'le modèle de cet appareil n’a pas pu tourner (le navigateur manque peut-être de mémoire)',
+  'od.sttTimeout': 'le modèle de cet appareil a pris trop de temps et a été arrêté',
+  'od.sttAbsent':
+    'La reconnaissance vocale est réglée sur cet appareil, mais {model} n’est pas là - supprimé, effacé par le navigateur, ou c’est un autre appareil. Téléchargez-le ci-dessous, ou choisissez un fournisseur : d’ici là, pas de reconnaissance vocale.',
+  'od.offline': 'Il fonctionne hors ligne : le modèle et son moteur d’exécution sont gardés ici.',
+  'od.mayEvict':
+    'Le navigateur peut le supprimer quand l’appareil manque de place - et Safari, pour un site non ajouté à l’écran d’accueil, après 7 jours sans visite. Il peut être téléchargé de nouveau.',
+  'od.noSpace':
+    'Pas assez de place : le navigateur laisse {free} à ce site, et le modèle demande {size}. Libérez de l’espace, ou choisissez un fournisseur.',
+  'od.deleteAskSearch':
+    'Supprimer {model} ({size}) de cet appareil ? La recherche par le sens se désactive et ses vecteurs sont supprimés. Vous pourrez le télécharger de nouveau et la réactiver.',
+  'od.deleteAskVoice':
+    'Supprimer {model} ({size}) de cet appareil ? La reconnaissance vocale sur cet appareil s’arrête jusqu’à ce que vous le téléchargiez de nouveau - aucun fournisseur ne prend le relais.',
+  'od.errMissing':
+    'Le message vocal n’a pas pu être transcrit : le modèle n’est pas sur cet appareil (téléchargez-le dans Réglages → Voix).',
+  'od.errTimeout':
+    'Le message vocal n’a pas pu être transcrit : le modèle de cet appareil a pris trop de temps et a été arrêté.',
+  'od.errFailed':
+    'Le message vocal n’a pas pu être transcrit : le modèle de cet appareil n’a pas pu tourner (le navigateur manque peut-être de mémoire).',
   'ks.semSends':
     'Activée, le texte de vos fichiers et discussions indexés est envoyé à {provider} ({model}) avec votre clé, quelques parties à la fois, et transformé en vecteurs - des listes de nombres qui représentent le sens. Chaque recherche envoie aussi sa requête. Les vecteurs restent sur cet appareil ; une sauvegarde ne les contient pas (ils sont refaits à partir du texte). La désactiver les supprime.',
   'ks.semSwitchAsk':
@@ -470,6 +588,9 @@ const fr: Catalog = {
   'ks.semFail.unusable':
     'le modèle a envoyé des vecteurs impossibles à garder (d’une autre taille que celle demandée ou que celle des vecteurs gardés) : choisissez un autre modèle d’embeddings.',
   'ks.semFail.failed': 'la réponse du fournisseur n’a pas pu être utilisée.',
+  'ks.semFail.deviceMissing': 'le modèle n’est plus sur cet appareil.',
+  'ks.semFail.deviceFailed':
+    'le modèle de cet appareil n’a pas pu tourner (le navigateur manque peut-être de mémoire).',
   'ks.semQueryFailed':
     'La dernière recherche n’a pas pu utiliser le sens et a cherché par mots seulement.',
   'ks.semSent': 'Envoyé depuis cette page jusqu’ici : {tokens} tokens.',
@@ -586,7 +707,7 @@ const fr: Catalog = {
   'mcp.apps': 'Apps de ce serveur',
   'mcp.appsFor': 'Apps du serveur {name}',
   'mcp.appsNote':
-    'L’interface propre d’un outil, affichée dans le chat dans un cadre isolé sur un autre site (agent-demo-apps.dudko.workers.dev) : elle ne peut lire ni ce chat, ni vos clés, ni vos fichiers. Un outil qu’elle veut lancer suit les mêmes autorisations que celles de l’assistant, sauf qu’en mode « Auto » un outil qui ne fait pas que lire vous demande quand même d’abord. Désactivé par défaut.',
+    'L’interface propre d’un outil, affichée dans le chat dans un cadre isolé sur un autre site (agent-demo-apps.dudko.workers.dev) : elle ne peut lire ni ce chat, ni vos clés, ni vos fichiers. Ses outils suivent la permission que vous avez choisie pour les outils : en Auto, ils s’exécutent sans demander ; en Demander, un changement attend votre réponse ; en Lecture seule, il est refusé. Une autorisation que vous donnez à un outil dans la liste ci-dessous passe avant le mode. Désactivé par défaut.',
   'mcp.questionsNote':
     'Pendant un appel d’outil, un serveur peut vous demander de remplir un formulaire. Votre réponse ne va qu’à ce serveur : jamais à l’assistant, et elle n’est pas conservée.',
   'mcp.err.url':
@@ -716,6 +837,8 @@ const fr: Catalog = {
   'awr.appSandboxBroken':
     'L’app a rechargé son cadre, elle a donc été arrêtée. Rechargez-la pour recommencer.',
   'awr.appWaiting': 'vous attend',
+  'awr.appWaitingFocus': 'Aller à ce que l’app attend',
+  'awr.appPromptsLabel': 'Ce qu’attend l’app du serveur « {server} »',
   'awr.appTag': 'app',
   'awr.appsCount': 'Apps : {count}',
   'awr.appLoading': 'Chargement de l’app…',
@@ -727,6 +850,7 @@ const fr: Catalog = {
   'awr.appMenu': 'Menu de l’app',
   'awr.appReload': 'Recharger l’app',
   'awr.appOpenPanel': 'Ouvrir dans le panneau',
+  'awr.appTaller': 'Plus haute que le chat : cette app défile dans son cadre.',
   'awr.appHide': 'Masquer l’app',
   'awr.appServedBy':
     'Fournie par {server} sous {uri}. Elle ne peut lire ni ce chat, ni vos clés, ni vos fichiers.',
@@ -755,7 +879,8 @@ const fr: Catalog = {
   'awr.model': 'Modèle',
   'awr.toolConsent': 'Autorisation des outils',
   'awr.mode.autopilot': 'Auto',
-  'awr.mode.autopilotHint': 'Exécuter tous les outils sans demander',
+  'awr.mode.autopilotHint':
+    'Ne jamais demander : tout outil s’exécute, celui de l’assistant comme celui d’une appli ; une règle fixée pour un outil s’applique toujours',
   'awr.mode.askWrites': 'Demander',
   'awr.mode.askWritesHint':
     'Les outils en lecture seule tout de suite ; demander avant tout ce qui exécute du code ou modifie des données',
@@ -861,6 +986,51 @@ const fr: Catalog = {
   'awr.convertedFrom': 'converti à partir de {name}',
   'awr.tooManyImages': '{names} : non ajouté - un message contient au plus {max} images.',
   'awr.messageTooLarge': '{names} : non ajouté - le message dépasserait {mb} Mo.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Texte collé · {count} caractère',
+    many: 'Texte collé · {count} caractères',
+    other: 'Texte collé · {count} caractères',
+  },
+  'awr.dictatedText': {
+    one: 'Texte dicté · {count} caractère',
+    many: 'Texte dicté · {count} caractères',
+    other: 'Texte dicté · {count} caractères',
+  },
+  'awr.inputLimit': {
+    one: 'Un message contient au plus {count} caractère',
+    many: 'Un message contient au plus {count} caractères',
+    other: 'Un message contient au plus {count} caractères',
+  },
+  'awr.inputLimitReached': {
+    one: 'Le message est plein : {count} caractère. Un texte collé plus long est joint comme fichier.',
+    many: 'Le message est plein : {count} caractères. Un texte collé plus long est joint comme fichier.',
+    other:
+      'Le message est plein : {count} caractères. Un texte collé plus long est joint comme fichier.',
+  },
+  'awr.longTextRefused': {
+    one: 'Le texte est plus long qu’un message ne peut en contenir ({count} caractère) : il n’a pas été inséré.',
+    many: 'Le texte est plus long qu’un message ne peut en contenir ({count} caractères) : il n’a pas été inséré.',
+    other:
+      'Le texte est plus long qu’un message ne peut en contenir ({count} caractères) : il n’a pas été inséré.',
+  },
+  'awr.inputLimitFull': {
+    one: 'Le message est plein : {count} caractère.',
+    many: 'Le message est plein : {count} caractères.',
+    other: 'Le message est plein : {count} caractères.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Texte collé joint comme fichier : {count} caractère',
+    many: 'Texte collé joint comme fichier : {count} caractères',
+    other: 'Texte collé joint comme fichier : {count} caractères',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Texte dicté joint comme fichier : {count} caractère',
+    many: 'Texte dicté joint comme fichier : {count} caractères',
+    other: 'Texte dicté joint comme fichier : {count} caractères',
+  },
+  'awr.attachmentSaveFailed':
+    '{names} : impossible de l’enregistrer sur cet appareil, le message n’a donc pas été envoyé. Libérez de l’espace ou retirez le fichier, puis renvoyez le message.',
   'awr.filesEmpty':
     'Aucun fichier pour l’instant. Ce que vous joignez et ce que l’assistant écrit apparaît ici.',
   'awr.download': 'Télécharger',
@@ -894,6 +1064,7 @@ const fr: Catalog = {
   'awr.kind.text': 'Texte',
   'awr.kind.file': 'Fichier',
   'awr.fileOpen': 'Ouvrir {name}',
+  'awr.fileLinkOpen': '{text} - ouvrir le fichier {name}',
   'awr.fileDownload': 'Télécharger {name}',
   'awr.fileGone': 'n’est plus dans les fichiers',
   'awr.fileNoPreview': 'Ce type de fichier n’a pas d’aperçu. Téléchargez-le pour l’ouvrir.',

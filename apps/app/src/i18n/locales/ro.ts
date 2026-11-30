@@ -14,6 +14,9 @@ const ro: Catalog = {
   'prov.deepseek': 'Modele DeepSeek.',
   'prov.qwen': 'Modele Qwen de la Alibaba Cloud.',
   'prov.kimi': 'Modele Kimi de la Moonshot AI.',
+  'prov.local':
+    'Propriul tău server: Ollama, LM Studio, llama.cpp, vLLM. De obicei fără cheie; dacă rulează pe acest computer, nimic nu iese din computer.',
+  'prov.localName': 'Server local',
   'key.title': 'Conectare: {provider}',
   'key.apiKey': 'Cheie API',
   'key.getKey': 'De unde obțineți o cheie',
@@ -27,10 +30,51 @@ const ro: Catalog = {
   'key.required': 'Completați acest câmp.',
   'key.region': 'Regiune',
   'key.regionHint': 'O cheie funcționează doar în regiunea în care a fost creată.',
+  'key.baseUrl': 'Adresa serverului',
+  'key.baseUrlHint':
+    'Adresa sa compatibilă cu OpenAI. http simplu doar pe localhost sau 127.0.0.1.',
+  'key.apiKeyOptional': 'Cheie API (opțională)',
+  'key.apiKeyOptionalHint': 'Doar dacă serverul cere una. Este trimisă numai la această adresă.',
+  'key.window': 'Fereastră de context (tokeni)',
+  'key.windowHint':
+    'Setează fereastra cu care a fost pornit serverul (ajutorul de mai jos spune cum). Gol: ce indică serverul, altfel 4.096.',
+  'key.tools': 'Apeluri de instrumente',
+  'key.toolsHint': 'Dacă nu ești sigur, păstrează prima: merge cu orice model.',
+  'key.images': 'Imagini',
   'region.international': 'Internațional',
   'region.singapore': 'Internațional (Singapore)',
   'region.china': 'China',
   'region.beijing': 'China (Beijing)',
+  'opt.toolsPrompted': 'Prin instrucțiuni (orice model)',
+  'opt.toolsNative': 'Apelare nativă de funcții',
+  'opt.imagesNo': 'Modelele citesc doar text',
+  'opt.imagesYes': 'Modelele citesc și imagini',
+  'local.note':
+    'Pentru a verifica adresa, aplicația cere serverului lista de modele. Apoi adresa și cheia sunt păstrate criptat în acest browser.',
+  'local.test': 'Testează conexiunea',
+  'local.testing': 'Se testează…',
+  'local.testOk': 'Serverul de la {url} răspunde. Modele: {count} - {models}',
+  'local.help.title': 'Cum pornești serverul pentru această pagină',
+  'local.help.intro':
+    'Aplicația apelează serverul direct din această pagină: nimic nu trece prin altcineva. Pornește serverul, lasă-l să accepte această pagină ({origin}), apoi introdu adresa lui mai sus.',
+  'local.help.address': 'Adresă:',
+  'local.help.allow': 'Lasă-l să accepte această pagină:',
+  'local.help.ollamaMac': 'Aplicația macOS: rulează asta, apoi repornește Ollama:',
+  'local.help.ollamaLinux':
+    'Serviciu Linux: rulează systemctl edit ollama.service, adaugă această linie sub [Service], apoi systemctl daemon-reload și repornește Ollama:',
+  'local.help.lmstudioApp':
+    'În aplicație: Developer → Server Settings → Enable CORS. Sau pornește serverul cu:',
+  'local.help.llamaNote':
+    'Acceptă orice pagină, cu excepția cazului în care rulează cu --tools, --agent sau MCP; versiunile noi ascultă pe portul 9931.',
+  'local.help.window':
+    'Setează fereastra de context pe care serverul o folosește cu adevărat (Ollama: OLLAMA_CONTEXT_LENGTH, llama-server: -c, vLLM: --max-model-len).',
+  'local.help.permission':
+    'Chrome, Edge și Firefox pot întreba dacă acest site poate accesa dispozitive din rețeaua ta: permite.',
+  'local.help.safari':
+    'Safari (Mac, iPhone, iPad) nu lasă un site să acceseze un server de pe computerul tău: folosește Chrome, Edge sau Firefox.',
+  'local.help.lan':
+    'Un server de pe alt computer din rețeaua ta (http://192.168…) este refuzat de browsere și de politica de securitate a aplicației: dă-i o adresă https.',
+  'local.help.more': 'Mai multe în ghidul aplicației',
   'err.unauthorized':
     'Furnizorul nu a acceptat cheia (401). Verificați dacă a fost copiată întreagă.',
   'err.forbidden': 'Cheia nu are acces la aceasta (403). Verificați-i permisiunile.',
@@ -49,6 +93,27 @@ const ro: Catalog = {
   'err.badResponse': 'Furnizorul a răspuns altfel decât se aștepta aplicația.',
   'err.invalidCredential':
     'Unele date nu sunt în forma folosită de furnizor. Verificați-le și încercați din nou.',
+  'err.localUnreachable':
+    'Nimic nu a răspuns la {url}. Verifică dacă serverul rulează la această adresă și port. În Safari un site nu poate ajunge la computerul tău: folosește Chrome, Edge sau Firefox.',
+  'err.localCors':
+    'Serverul de la {url} a răspuns, dar a refuzat această pagină (CORS). Lasă-l să accepte {origin} - {fix} - și repornește-l.',
+  'err.localBlocked':
+    'Browserul nu lasă acest site să acceseze {url}. Permite accesul la rețea sau la acest dispozitiv în setările site-ului (lângă bara de adrese), apoi încearcă din nou.',
+  'err.localUrlInvalid':
+    'Aceasta nu este o adresă de server. Introdu una ca http://localhost:11434/v1.',
+  'err.localUrlScheme': 'Se pot folosi doar adrese http:// și https://.',
+  'err.localUrlInsecure':
+    'http simplu funcționează doar pe localhost sau 127.0.0.1 (acest computer): în rest browserele îl refuză dintr-o pagină https, la fel și politica de securitate a aplicației. Pentru un server pe alt computer folosește https.',
+  'err.localUrlUserinfo':
+    'Nu pune nume de utilizator sau parolă în adresă: introdu cheia în câmpul ei.',
+  'err.localUrlQuery': 'Introdu adresa fără ? sau #.',
+  'err.localUrlOutside':
+    'Aplicația nu a trimis nicio cerere în afara adresei serverului ({base}): doar acea adresă primește cheia.',
+  'err.localWindow': 'Fereastra de context este un număr de tokeni, de la 2.048 în sus.',
+  'err.localNoModels':
+    'Serverul răspunde, dar nu are niciun model de chat. Descarcă sau încarcă unul mai întâi (de exemplu ollama pull llama3.2).',
+  'err.localRun':
+    'Serverul tău local nu a răspuns. Verifică dacă încă rulează și acceptă această pagină (Setări → Furnizori → Server local).',
   'err.run':
     'Răspunsul nu a putut fi terminat. Încercați din nou; dacă se repetă, verificați furnizorul și modelele lui în setări.',
   'tiers.title': 'Modele',
@@ -138,6 +203,8 @@ const ro: Catalog = {
   'pdf.scanStop': 'Oprește',
   'pdf.scanUnreadable':
     'Acest PDF este o scanare și niciuna dintre paginile sale nu a putut fi citită ca imagine.',
+  'pdf.scanProtected':
+    'Acest PDF este protejat cu parolă sau are restricții, așa că paginile sale scanate nu pot fi citite aici. O copie salvată fără protecție (de exemplu, tipărită ca PDF) poate fi citită.',
   'pdf.scanStopped': 'Oprit: nimic din {name} nu a fost atașat.',
   'pdf.failed':
     'Acest PDF nu a putut fi citit. Poate fi deteriorat, protejat cu parolă sau prea mare.',
@@ -417,7 +484,7 @@ const ro: Catalog = {
     'Dezactivat: asistentul nu poate căuta în fișierele și conversațiile tale, iar indexul este șters de pe acest dispozitiv. Activează-l ca să fie construit din nou.',
   'ks.semTitle': 'Căutare după sens',
   'ks.semLead':
-    'Găsește și ce vreți să spuneți, nu doar cuvintele tastate: „factura de la instalator” poate găsi o notă despre „plata pentru repararea țevii”. Are nevoie de un furnizor conectat care face embeddinguri și este oprită până o porniți.',
+    'Găsește și ce vreți să spuneți, nu doar cuvintele tastate: „factura de la instalator” poate găsi o notă despre „plata pentru repararea țevii”. Are nevoie de un furnizor conectat care face embeddinguri sau de un model descărcat pe acest dispozitiv și este oprită până o porniți.',
   'ks.semOn': 'Căutare după sens',
   'ks.semNoProvider':
     'Niciunul dintre furnizorii conectați nu face embeddinguri aici (Google, OpenAI, OpenRouter și Qwen fac). Conectați unul dintre ei ca să o porniți; căutarea după cuvinte merge ca înainte.',
@@ -433,6 +500,55 @@ const ro: Catalog = {
     'Căutarea după sens s-a oprit singură: {model} nu mai este în lista de modele a {provider}. Nu s-a trimis nimic altui model, iar vectorii au fost șterși. Porniți-o din nou ca să alegeți un model.',
   'ks.semOffUnsaved':
     'Căutarea după sens s-a oprit singură: nu era salvat niciun furnizor care să facă vectorii. Nu s-a trimis nimic altui furnizor, iar vectorii au fost șterși. Porniți-o din nou ca să alegeți cine îi face.',
+  'ks.semOffDevice':
+    'Căutarea după sens s-a oprit singură: modelul ei nu e pe acest dispozitiv - a fost șters, browserul l-a eliminat sau acesta e alt dispozitiv (o copie de siguranță nu îl conține). Nu s-a trimis nimic niciunui furnizor, iar vectorii au fost șterși. Descarcă modelul din nou ca s-o pornești.',
+  'od.title': 'Pe acest dispozitiv',
+  'od.unsupported': 'Acest browser nu poate rula modele pe dispozitiv.',
+  'od.tooBig':
+    'Acest model este prea mare pentru acest dispozitiv: browserul ar închide fila în timp ce rulează. Alegeți unul mai mic sau un furnizor.',
+  'od.downloading': 'Se descarcă: {loaded} din {total}',
+  'od.stop': 'Oprește',
+  'od.ready': 'Descărcat: {size} pe acest dispozitiv.',
+  'od.delete': 'Șterge modelul descărcat',
+  'od.stopped': 'Oprit. Fișierele sosite întregi rămân: o nouă descărcare continuă de acolo.',
+  'od.failed': 'Descărcarea nu s-a terminat. Nu se păstrează nimic deteriorat - încercați din nou.',
+  'od.consentAsk': 'Descărcați {model} pe acest dispozitiv?',
+  'od.consentWhat':
+    '{size} de la Hugging Face (huggingface.co), păstrați în acest browser pe acest dispozitiv. Rulează aici: înregistrările tale și textul fișierelor și conversațiilor tale nu sunt trimise nicăieri pentru el. Ce produce merge mai departe ca orice scrii: o transcriere în mesajul tău, pasajele găsite de o căutare către modelul conversației. Mediul său de execuție ({runtime}) vine de pe acest site.',
+  'od.license': 'Licență: {license}.',
+  'od.heavy':
+    'Un model mare pentru acest dispozitiv: pe un iPhone sau pe un dispozitiv cu puțină memorie, browserul poate închide fila în timp ce rulează. Încercați-l mai întâi pe ceva scurt.',
+  'od.download': 'Descarcă ({size})',
+  'od.start': 'Descarcă modelul ({size})…',
+  'od.semNote':
+    'Textul fișierelor și conversațiilor indexate e transformat în vectori de {model} pe acest dispozitiv: nu se trimite nimic pentru asta și e gratuit. Ce găsește o căutare merge în continuare la modelul conversației, ca la orice furnizor. Prima dată durează puțin.',
+  'od.first': 'Descărcați mai întâi modelul ca să porniți asta.',
+  'od.sttModel': 'Model pe acest dispozitiv',
+  'od.sttNote':
+    'Vocea ta e transformată în text de Whisper pe acest dispozitiv: înregistrarea nu e trimisă și e gratuit; textul merge apoi la modelul conversației ca orice tastezi. Whisper primește limba aplicației ({language}) și nu recunoaște alta: ca să dictezi în altă limbă, schimbă limba aplicației ({where}) sau alege un furnizor. Whisper base e mai rapid; Whisper small greșește mai rar (în rusă cam la jumătate), dar e de trei ori mai mare la descărcare și la lucru.',
+  'od.messagesNote':
+    'Un mesaj vocal e păstrat ca fișier al spațiului tău de lucru și transcris pe acest dispozitiv înainte ca asistentul să-și planifice răspunsul: înregistrarea rămâne aici, textul ei merge la modelul conversației.',
+  'od.sttMissing': 'modelul nu este pe acest dispozitiv (descărcați-l din Setări → Voce)',
+  'od.sttFailed':
+    'modelul de pe acest dispozitiv nu a putut rula (poate browserului îi lipsește memoria)',
+  'od.sttTimeout': 'modelul de pe acest dispozitiv a durat prea mult și a fost oprit',
+  'od.sttAbsent':
+    'Recunoașterea vorbirii e setată pe acest dispozitiv, dar {model} nu e aici - a fost șters, browserul l-a eliminat sau acesta e alt dispozitiv. Descarcă-l mai jos sau alege un furnizor: până atunci nu există recunoaștere a vorbirii.',
+  'od.offline': 'Funcționează fără rețea: modelul și mediul său de execuție sunt păstrate aici.',
+  'od.mayEvict':
+    'Browserul îl poate elimina când dispozitivul rămâne fără spațiu - iar Safari, pentru un site neadăugat pe ecranul principal, după 7 zile fără vizită. Poate fi descărcat din nou.',
+  'od.noSpace':
+    'Nu e destul spațiu: browserul lasă acestui site {free}, iar modelul are nevoie de {size}. Eliberează spațiu sau alege un furnizor.',
+  'od.deleteAskSearch':
+    'Ștergi {model} ({size}) de pe acest dispozitiv? Căutarea după sens se oprește și vectorii ei se șterg. Îl poți descărca din nou și o poți porni.',
+  'od.deleteAskVoice':
+    'Ștergi {model} ({size}) de pe acest dispozitiv? Recunoașterea vorbirii pe acest dispozitiv se oprește până îl descarci din nou - niciun furnizor nu preia.',
+  'od.errMissing':
+    'Mesajul vocal nu a putut fi transcris: modelul nu e pe acest dispozitiv (descarcă-l din Setări → Voce).',
+  'od.errTimeout':
+    'Mesajul vocal nu a putut fi transcris: modelul de pe acest dispozitiv a durat prea mult și a fost oprit.',
+  'od.errFailed':
+    'Mesajul vocal nu a putut fi transcris: modelul de pe acest dispozitiv nu a putut rula (poate browserului îi lipsește memorie).',
   'ks.semSends':
     'Pornită, textul fișierelor și conversațiilor indexate este trimis la {provider} ({model}) cu cheia dvs., câteva părți o dată, și transformat în vectori - liste de numere care redau sensul. Fiecare căutare își trimite și întrebarea. Vectorii rămân pe acest dispozitiv; o copie de rezervă nu îi conține (se refac din text). Oprirea îi șterge.',
   'ks.semSwitchAsk':
@@ -457,6 +573,9 @@ const ro: Catalog = {
   'ks.semFail.unusable':
     'modelul a trimis vectori care nu pot fi păstrați (de altă mărime decât cea cerută sau decât a celor păstrați): alegeți alt model de embeddinguri.',
   'ks.semFail.failed': 'răspunsul furnizorului nu a putut fi folosit.',
+  'ks.semFail.deviceMissing': 'modelul nu mai e pe acest dispozitiv.',
+  'ks.semFail.deviceFailed':
+    'modelul de pe acest dispozitiv nu a putut rula (poate browserului îi lipsește memorie).',
   'ks.semQueryFailed': 'Ultima căutare nu a putut folosi sensul și a căutat doar după cuvinte.',
   'ks.semSent': 'Trimiși de pe această pagină până acum: {tokens} tokeni.',
   'ks.semSentAbout': 'Trimiși de pe această pagină până acum: circa {tokens} tokeni.',
@@ -573,7 +692,7 @@ const ro: Catalog = {
   'mcp.apps': 'Aplicațiile acestui server',
   'mcp.appsFor': 'Aplicațiile serverului {name}',
   'mcp.appsNote':
-    'Interfața proprie a unui instrument, afișată în chat într-un cadru izolat pe alt site (agent-demo-apps.dudko.workers.dev): nu poate citi acest chat, cheile sau fișierele dvs. Un instrument pe care vrea să îl ruleze urmează aceleași permisiuni ca ale asistentului, doar că în „Auto” unul care nu doar citește vă întreabă totuși întâi. Dezactivat implicit.',
+    'Interfața proprie a unui instrument, afișată în chat într-un cadru izolat pe alt site (agent-demo-apps.dudko.workers.dev): nu poate citi acest chat, cheile sau fișierele dvs. Instrumentele sale urmează permisiunea aleasă de dvs. pentru instrumente: în Auto rulează fără să întrebe, în Întreabă o schimbare așteaptă răspunsul dvs., iar în Doar citire este refuzată. O permisiune pe care o dați unui instrument din lista de mai jos are prioritate față de mod. Dezactivat implicit.',
   'mcp.questionsNote':
     'În timpul unui apel de instrument, un server vă poate cere să completați un formular. Răspunsul merge doar la acel server: niciodată la asistent, și nu este păstrat.',
   'mcp.err.url':
@@ -701,6 +820,8 @@ const ro: Catalog = {
   'awr.appSandboxBroken':
     'Aplicația și-a reîncărcat cadrul, așa că a fost oprită. Reîncărcați-o ca să înceapă din nou.',
   'awr.appWaiting': 'vă așteaptă',
+  'awr.appWaitingFocus': 'Mergi la ce așteaptă aplicația',
+  'awr.appPromptsLabel': 'Ce așteaptă aplicația de la serverul „{server}”',
   'awr.appTag': 'aplicație',
   'awr.appsCount': 'Aplicații: {count}',
   'awr.appLoading': 'Se încarcă aplicația…',
@@ -712,6 +833,7 @@ const ro: Catalog = {
   'awr.appMenu': 'Meniul aplicației',
   'awr.appReload': 'Reîncarcă aplicația',
   'awr.appOpenPanel': 'Deschide în panou',
+  'awr.appTaller': 'Mai înaltă decât chatul - această aplicație derulează în cadrul ei.',
   'awr.appHide': 'Ascunde aplicația',
   'awr.appServedBy':
     'Servită de {server} ca {uri}. Nu poate citi acest chat, cheile sau fișierele dvs.',
@@ -740,7 +862,8 @@ const ro: Catalog = {
   'awr.model': 'Model',
   'awr.toolConsent': 'Permisiune pentru instrumente',
   'awr.mode.autopilot': 'Auto',
-  'awr.mode.autopilotHint': 'Rulează orice instrument fără să întrebe',
+  'awr.mode.autopilotHint':
+    'Nu întreba niciodată: rulează orice instrument, al asistentului și al unei aplicații; o regulă setată pentru un instrument se aplică în continuare',
   'awr.mode.askWrites': 'Întreabă',
   'awr.mode.askWritesHint':
     'Instrumentele care doar citesc rulează direct; întreabă înainte de tot ce rulează cod sau schimbă date',
@@ -845,6 +968,50 @@ const ro: Catalog = {
   'awr.convertedFrom': 'convertit din {name}',
   'awr.tooManyImages': '{names}: nu a fost adăugat - într-un mesaj încap cel mult {max} imagini.',
   'awr.messageTooLarge': '{names}: nu a fost adăugat - mesajul ar depăși {mb} MB.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Text lipit · {count} caracter',
+    few: 'Text lipit · {count} caractere',
+    other: 'Text lipit · {count} de caractere',
+  },
+  'awr.dictatedText': {
+    one: 'Text dictat · {count} caracter',
+    few: 'Text dictat · {count} caractere',
+    other: 'Text dictat · {count} de caractere',
+  },
+  'awr.inputLimit': {
+    one: 'Un mesaj are cel mult {count} caracter',
+    few: 'Un mesaj are cel mult {count} caractere',
+    other: 'Un mesaj are cel mult {count} de caractere',
+  },
+  'awr.inputLimitReached': {
+    one: 'Mesajul este plin: {count} caracter. Un text lipit mai lung se atașează ca fișier.',
+    few: 'Mesajul este plin: {count} caractere. Un text lipit mai lung se atașează ca fișier.',
+    other: 'Mesajul este plin: {count} de caractere. Un text lipit mai lung se atașează ca fișier.',
+  },
+  'awr.longTextRefused': {
+    one: 'Textul este mai lung decât încape într-un mesaj ({count} caracter) - nu a fost inserat.',
+    few: 'Textul este mai lung decât încape într-un mesaj ({count} caractere) - nu a fost inserat.',
+    other:
+      'Textul este mai lung decât încape într-un mesaj ({count} de caractere) - nu a fost inserat.',
+  },
+  'awr.inputLimitFull': {
+    one: 'Mesajul este plin: {count} caracter.',
+    few: 'Mesajul este plin: {count} caractere.',
+    other: 'Mesajul este plin: {count} de caractere.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Textul lipit a fost atașat ca fișier: {count} caracter',
+    few: 'Textul lipit a fost atașat ca fișier: {count} caractere',
+    other: 'Textul lipit a fost atașat ca fișier: {count} de caractere',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Textul dictat a fost atașat ca fișier: {count} caracter',
+    few: 'Textul dictat a fost atașat ca fișier: {count} caractere',
+    other: 'Textul dictat a fost atașat ca fișier: {count} de caractere',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: nu a putut fi salvat pe acest dispozitiv, așa că mesajul nu a fost trimis. Eliberați spațiu sau eliminați fișierul, apoi trimiteți din nou.',
   'awr.filesEmpty':
     'Încă nu există fișiere. Aici apar cele pe care le atașați și cele scrise de asistent.',
   'awr.download': 'Descărcați',
@@ -878,6 +1045,7 @@ const ro: Catalog = {
   'awr.kind.text': 'Text',
   'awr.kind.file': 'Fișier',
   'awr.fileOpen': 'Deschideți {name}',
+  'awr.fileLinkOpen': '{text} - deschideți fișierul {name}',
   'awr.fileDownload': 'Descărcați {name}',
   'awr.fileGone': 'nu mai este printre fișiere',
   'awr.fileNoPreview':

@@ -394,8 +394,12 @@ behind every decision.
   (`readUiResource` - only a URI a tool of THAT server declares in its current listing, cached
   per connection, a refused read not kept; `appTool`; `callAppTool` - through the elicitation
   session when there is one; it does not ask the user). The gate is the agent's:
-  `Agent.approveAppToolCall` (`agent/runner.ts`): `toolApproval` with `'autopilot'` raised to
-  `'ask-writes'` and "always allow" kept in a set of its own (`ToolApprovalRequest.app`); its wait
+  `Agent.approveAppToolCall` (`agent/runner.ts`): `toolApproval` as it is - its mode too:
+  `'autopilot'` asks nothing for an app (the owner's decision, 2026-11-30; a rule still wins) - and
+  "always allow" kept in a set of its own (`options.remembered`, the host's, else the agent's;
+  `ToolApprovalRequest.app`), under `appGrantKey` (`McpAppTool.serverId` - opaque, new per
+  connection, never the name - the tool and the app's resource), and decided AFTER a `'deny'` rule
+  and `'read-only'` (a grant never outranks a refusal); its wait
 (and a question during `callAppTool`) is on NO run's clock (`wait-clock.ts`): the run is not
 waiting for it. OFF
   without `apps`: no capability, no `_meta` used (read for `ConnectedMcp.listed`'s description

@@ -13,6 +13,12 @@ export interface ShellPlan {
   scope: string
   /** Same-origin URLs to cache on install: the page, its entry scripts and styles, the workers, the icons. */
   precache: string[]
+  /**
+   * The on-device models' runtime (its worker's script and chunks - transformers.js,
+   * onnxruntime-web - and their WebAssembly): cached on install ONLY while a model is kept on the
+   * device (`deviceModelsKept`), and when a download asks for it - never for everyone.
+   */
+  ondevice: string[]
 }
 
 export type Strategy = 'navigate' | 'network-first' | 'cache-first' | 'pass'
@@ -47,6 +53,17 @@ export const strategyFor = (
 const PREFIX = 'agent-app-shell-'
 
 export const cacheNameOf = (version: string): string => `${PREFIX}${version}`
+
+// STORAGE.deviceModels (src/storage.ts), written out like PREFIX (tests/storage.test.ts holds the
+// two equal): the models downloaded to the device. The worker only LOOKS whether it has an entry;
+// it never answers from it, writes it or deletes it.
+export const DEVICE_MODELS_CACHE = 'agent-app-device-models'
+
+/** What a new version caches on install: the shell, and the on-device runtime while a model is kept. */
+export const installList = (plan: ShellPlan, modelKept: boolean): string[] =>
+  modelKept
+    ? [...plan.precache, ...plan.ondevice.filter((u) => !plan.precache.includes(u))]
+    : plan.precache
 
 /** The app's own caches among the origin's: this version's first, then the earlier ones. */
 export const ownCaches = (names: string[], version: string): string[] => [

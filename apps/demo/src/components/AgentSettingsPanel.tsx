@@ -235,7 +235,7 @@ export const AgentSettingsPanel = ({
         />
         <p className="settings__note">
           {settings.approvalMode === 'autopilot'
-            ? 'Autopilot: the agent runs every tool on its own.'
+            ? 'Autopilot: the agent runs every tool on its own. So does an MCP App in the chat: its writes and deletes run without asking (its links, messages and files still ask). A per-tool rule still applies.'
             : settings.approvalMode === 'ask-writes'
               ? `Read-only tools run freely; you approve anything that changes state (${writeExample}).`
               : settings.approvalMode === 'ask-all'
@@ -596,6 +596,7 @@ export const AgentSettingsPanel = ({
               ['showUsage', 'Token usage'],
               ['history', 'Saved chats (IndexedDB)'],
               ['filesPanel', 'Files panel'],
+              ['messageLimit', 'Message limit (4,000 characters)'],
             ] as const
           ).map(([key, label]) => (
             <label key={key}>

@@ -1191,10 +1191,27 @@ tool, open a link, put a message in the chat. Everything below is a guard with a
   mounted ones (`…_2` when its name sanitizes to a mounted tool's), so a host's rule or grant for
   the model's tool never decides an app-only one, nor the reverse (`ConnectedMcp.listed` carries
   the same keys).
-- **An app never writes without the user.** `agent.approveAppToolCall` is the agent's gate with
-  `'autopilot'` raised to `'ask-writes'` for apps; "always allow" given to an app is the app's
-  alone. Read-only tools of its server run without a prompt (as for the model under
-  `'ask-writes'`) - a host that wants every call asked sets a rule (`'travel__*': 'ask'`).
+- **An app's calls follow the person's choice of consent.** `agent.approveAppToolCall` is the
+  agent's gate, mode included: under `'ask-writes'` an app's write waits for the person (read-only
+  tools of its server run without a prompt, as for the model), under `'ask-all'` everything
+  does, `'read-only'` refuses its writes. Under `'autopilot'` NOTHING is asked - an app's write
+  and a destructive tool run as the model's do. Auto is the person's explicit choice of a mode
+  that never asks (the owner's decision, 2026-11-30); a host that turns it on for them - as a
+  default, or by offering it - should say what it means for apps where it is chosen, as the React
+  package's labels and the demo's settings do. Until 2026-11 apps were held to `'ask-writes'`
+  under autopilot; an app that asked before every action made "never ask" untrue and taught
+  people to click through. To keep one tool gated whatever the mode, a rule: `rules: {
+  'travel__book_*': 'ask' }` asks under autopilot too, `'deny'` refuses. The guards that are not
+  consent do not depend on the mode: an app calls only its own server's tools that let it, at
+  most `MCP_APP_MAX_IN_FLIGHT` at once, with checked arguments; its links, messages, downloads
+  and sampling keep their own prompts under every mode. "Always allow" given to an app is the
+  app's alone (never the model's): kept under `appGrantKey` - the server's identity on its
+  connection (`McpAppTool.serverId`, new for every connection: a server removed and another added
+  under the same name inherits nothing), the tool, the app's resource - for the page's life by a
+  host that passes `options.remembered` (a reload forgets it), and it never outranks a refusal or
+  a rule that asks: a `'deny'` rule and `'read-only'` are decided before it, and so is a rule's
+  `'ask'` - "ask every time" set after the grant still asks -, so a rule or a mode set later
+  still holds (`tests/mcp-apps.test.ts`, each with a mutation check).
 
 **What the host must do** (the React package does all of it; do the same if you draw apps
 yourself):
@@ -1210,6 +1227,11 @@ yourself):
   named as the one asking. Open a link only on the user's click, with the host shown.
 - Draw your controls outside the frame: an app can paint anything inside its box, including a
   fake "Allow" button.
+- Guard your "yes" against input meant for the app: the app chooses WHEN a request appears
+  (while the person types, holds a key or double-clicks in it) and its layout moves what is
+  around it. Never move the focus to an accept button; take a press on it only once it has been
+  on screen and still for a moment, and only a press that began after that (the React package's
+  `ArmedButton`, 500 ms, as browsers guard their own permission prompts).
 
 **Two modes: an opaque frame (the default) or an origin of its own (opt-in).** The 2026-01-26
 revision wants a web host to frame apps through a sandbox proxy on a DIFFERENT ORIGIN with

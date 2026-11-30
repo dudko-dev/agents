@@ -103,7 +103,7 @@ export const ES_LABELS: AgentLabels = {
   modes: {
     autopilot: {
       label: 'Auto',
-      hint: 'Piloto automático: ejecutar todas las herramientas sin preguntar',
+      hint: 'No preguntar nunca: se ejecuta cualquier herramienta, del asistente y de una app. Las reglas por herramienta siguen valiendo',
     },
     'ask-writes': {
       label: 'Preguntar',
@@ -157,6 +157,23 @@ export const ES_LABELS: AgentLabels = {
   tooManyImages: (names, max) =>
     `${names}: no se adjuntó; caben como máximo ${max} imágenes en un mensaje.`,
   messageTooLarge: (names, mb) => `${names}: no se adjuntó; el mensaje superaría los ${mb} MB.`,
+  pastedText: (chars) =>
+    `Texto pegado · ${chars.toLocaleString('es')} ${form(chars, 'carácter', 'caracteres')}`,
+  dictatedText: (chars) =>
+    `Texto dictado · ${chars.toLocaleString('es')} ${form(chars, 'carácter', 'caracteres')}`,
+  inputCount: (n, max) => `${n.toLocaleString('es')} / ${max.toLocaleString('es')}`,
+  inputLimit: (max) => `El mensaje admite hasta ${max.toLocaleString('es')} caracteres`,
+  inputLimitReached: (max) =>
+    `El mensaje está lleno: ${max.toLocaleString('es')} caracteres. Un texto pegado más largo se adjunta como archivo.`,
+  longTextRefused: (max) =>
+    `El texto es más largo de lo que admite un mensaje (${max.toLocaleString('es')} caracteres); no se insertó.`,
+  inputLimitFull: (max) => `El mensaje está lleno: ${max.toLocaleString('es')} caracteres.`,
+  pastedAsFile: (chars) =>
+    `Texto pegado adjuntado como archivo: ${chars.toLocaleString('es')} ${form(chars, 'carácter', 'caracteres')}`,
+  dictatedAsFile: (chars) =>
+    `Texto dictado adjuntado como archivo: ${chars.toLocaleString('es')} ${form(chars, 'carácter', 'caracteres')}`,
+  attachmentSaveFailed: (names) =>
+    `${names}: no se pudo guardar en los archivos, así que el mensaje no se envió. Libera espacio o quítalo y vuelve a enviarlo.`,
   commandGroups: { commands: 'Comandos', consent: 'Consentimiento', skills: 'Habilidades' },
   commandDescriptions: {
     compact: 'Resumir la conversación para liberar contexto',
@@ -403,6 +420,8 @@ export const ES_LABELS: AgentLabels = {
   },
   fileOpen: (name) => `Abrir ${name}`,
   fileClose: (name) => `Cerrar la vista previa de ${name}`,
+  fileLinkOpen: (text, name) =>
+    text.trim() === name ? `Abrir ${name}` : `${text} - abrir el archivo ${name}`,
   fileDownload: (name) => `Descargar ${name}`,
   fileBy: (name) => `de ${name}`,
   fileGone: 'ya no está en el espacio de trabajo',
@@ -444,6 +463,8 @@ export const ES_LABELS: AgentLabels = {
   },
   appSandboxBroken: 'La app recargó su marco, así que se detuvo. Recárguela para empezar de nuevo.',
   appWaiting: 'le espera',
+  appWaitingFocus: 'Ir a lo que la app espera',
+  appPromptsLabel: (server) => `Lo que espera la app del servidor «${server}»`,
   appTag: 'app',
   appsCount: (n) => count(n, 'app', 'apps'),
   appLoading: 'Cargando la app…',
@@ -455,6 +476,7 @@ export const ES_LABELS: AgentLabels = {
   appMenu: 'Menú de la app',
   appReload: 'Recargar la app',
   appOpenPanel: 'Abrir en el panel',
+  appTaller: 'Más alta que el chat: esta app se desplaza dentro de su marco.',
   appHide: 'Ocultar la app',
   appServedBy: (server, uri) =>
     `La sirve ${server} como ${uri}. No puede leer este chat, sus claves ni sus archivos.`,
@@ -481,6 +503,7 @@ export const ES_LABELS: AgentLabels = {
   appMessageDiscard: 'Descartar',
   appFullscreenBadge: 'pantalla completa',
   appFullscreenExit: 'Salir de pantalla completa',
+  appFullscreenEnter: 'Pantalla completa',
   appFullscreenKey: 'Esc',
   appDownloadLead: (server) => `La app «${server}» quiere guardar un archivo en su dispositivo`,
   appDownloadType: (mimeType) => mimeType ?? 'tipo no indicado',
@@ -603,12 +626,16 @@ export const DE_LABELS: AgentLabels = {
   recording: (elapsed) => `Aufnahme ${elapsed}`,
   recordingDone: 'Aufnahme anhängen',
   recordingCancel: 'Aufnahme verwerfen',
-  recordingLimit: 'Die Aufnahme hat ihre Höchstdauer erreicht und wurde beendet; sie ist angehängt.',
+  recordingLimit:
+    'Die Aufnahme hat ihre Höchstdauer erreicht und wurde beendet; sie ist angehängt.',
   model: 'Modell',
   thinking: 'Nachdenken',
   toolConsent: 'Tool-Freigabe',
   modes: {
-    autopilot: { label: 'Auto', hint: 'Autopilot – alle Tools ohne Rückfrage ausführen' },
+    autopilot: {
+      label: 'Auto',
+      hint: 'Nie fragen: Jedes Tool läuft, das des Assistenten wie das einer App. Regeln für einzelne Tools gelten weiter',
+    },
     'ask-writes': {
       label: 'Fragen',
       hint: 'Lesende Tools laufen ohne Rückfrage; vor allem, was etwas ändern kann, wird gefragt',
@@ -656,6 +683,21 @@ export const DE_LABELS: AgentLabels = {
     `${names}: nicht angehängt – in eine Nachricht passen höchstens ${max} Bilder.`,
   messageTooLarge: (names, mb) =>
     `${names}: nicht angehängt – die Nachricht wäre größer als ${mb} MB.`,
+  pastedText: (chars) => `Eingefügter Text · ${chars.toLocaleString('de')} Zeichen`,
+  dictatedText: (chars) => `Diktierter Text · ${chars.toLocaleString('de')} Zeichen`,
+  inputCount: (n, max) => `${n.toLocaleString('de')} / ${max.toLocaleString('de')}`,
+  inputLimit: (max) => `Die Nachricht fasst bis zu ${max.toLocaleString('de')} Zeichen`,
+  inputLimitReached: (max) =>
+    `Die Nachricht ist voll: ${max.toLocaleString('de')} Zeichen. Ein längerer eingefügter Text wird als Datei angehängt.`,
+  longTextRefused: (max) =>
+    `Der Text ist länger, als eine Nachricht fasst (${max.toLocaleString('de')} Zeichen) – er wurde nicht eingefügt.`,
+  inputLimitFull: (max) => `Die Nachricht ist voll: ${max.toLocaleString('de')} Zeichen.`,
+  pastedAsFile: (chars) =>
+    `Eingefügter Text als Datei angehängt: ${chars.toLocaleString('de')} Zeichen`,
+  dictatedAsFile: (chars) =>
+    `Diktierter Text als Datei angehängt: ${chars.toLocaleString('de')} Zeichen`,
+  attachmentSaveFailed: (names) =>
+    `${names}: konnte nicht in den Dateien gespeichert werden, die Nachricht wurde nicht gesendet. Gib Speicher frei oder entferne die Datei und sende erneut.`,
   commandGroups: { commands: 'Befehle', consent: 'Freigabe', skills: 'Skills' },
   commandDescriptions: {
     compact: 'Unterhaltung zusammenfassen, um Kontext freizugeben',
@@ -907,6 +949,8 @@ export const DE_LABELS: AgentLabels = {
   },
   fileOpen: (name) => `${name} öffnen`,
   fileClose: (name) => `Vorschau von ${name} schließen`,
+  fileLinkOpen: (text, name) =>
+    text.trim() === name ? `${name} öffnen` : `${text} - Datei ${name} öffnen`,
   fileDownload: (name) => `${name} herunterladen`,
   fileBy: (name) => `von ${name}`,
   fileGone: 'nicht mehr im Arbeitsbereich',
@@ -949,6 +993,8 @@ export const DE_LABELS: AgentLabels = {
   appSandboxBroken:
     'Die App hat ihren Rahmen neu geladen und wurde deshalb angehalten. Laden Sie sie neu, um von vorn zu beginnen.',
   appWaiting: 'wartet auf Sie',
+  appWaitingFocus: 'Zu dem, worauf die App wartet',
+  appPromptsLabel: (server) => `Worauf die App vom Server „${server}“ wartet`,
   appTag: 'App',
   appsCount: (n) => count(n, 'App', 'Apps'),
   appLoading: 'Die App wird geladen…',
@@ -960,6 +1006,7 @@ export const DE_LABELS: AgentLabels = {
   appMenu: 'App-Menü',
   appReload: 'App neu laden',
   appOpenPanel: 'Im Seitenbereich öffnen',
+  appTaller: 'Höher als der Chat - diese App scrollt in ihrem Rahmen.',
   appHide: 'App ausblenden',
   appServedBy: (server, uri) =>
     `Bereitgestellt von ${server} als ${uri}. Sie kann diesen Chat, Ihre Schlüssel und Ihre Dateien nicht lesen.`,
@@ -986,6 +1033,7 @@ export const DE_LABELS: AgentLabels = {
   appMessageDiscard: 'Verwerfen',
   appFullscreenBadge: 'Vollbild',
   appFullscreenExit: 'Vollbild beenden',
+  appFullscreenEnter: 'Vollbild',
   appFullscreenKey: 'Esc',
   appDownloadLead: (server) => `Die App „${server}“ möchte eine Datei auf Ihrem Gerät speichern`,
   appDownloadType: (mimeType) => mimeType ?? 'Typ nicht angegeben',

@@ -29,7 +29,16 @@ export interface SemanticChoice {
  * stops instead (`embedLoop`).
  */
 export type EmbedFailureKind =
-  'refused' | 'quota' | 'no-balance' | 'not-offered' | 'network' | 'unusable' | 'failed'
+  | 'refused'
+  | 'quota'
+  | 'no-balance'
+  | 'not-offered'
+  | 'network'
+  | 'unusable'
+  | 'failed'
+  /** On this device (`ondevice/`): its model is not here any more / could not run. */
+  | 'device-missing'
+  | 'device-failed'
 
 export type SemanticState =
   /** Off: nothing is sent, no vector is kept. */
@@ -168,6 +177,11 @@ export interface Embedder {
   key: string
   /** Texts one request may carry, as the provider takes them (the app sends at most its own bound). */
   maxPerCall?: number
+  /**
+   * A model on THIS device (`ondevice/`): nothing is sent, nothing costs, no quota - the
+   * per-minute bounds do not apply (the device's CPU is the bound: small batches in a worker).
+   */
+  local?: boolean
   embed(
     texts: string[],
     purpose: 'document' | 'query',

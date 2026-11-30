@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { useLabels, type AgentLabels, type AgentLabelsOverride } from '../labels.js'
 import type { ApprovalView, SkillConsentView } from '../types.js'
 import { previewValue } from './format.js'
+import { ArmedButton } from './ArmedButton.js'
 import { ShieldIcon } from './icons.js'
 
 export interface ToolApprovalPromptProps {
@@ -10,7 +11,8 @@ export interface ToolApprovalPromptProps {
   onApprove: (id: string, options?: { remember?: boolean }) => void
   onDeny: (id: string, reason?: string) => void
   /**
-   * Offer "Always allow" (remembers the tool for the agent's life) - and, on a request about an
+   * Offer "Always allow" (remembers the tool for the agent's life - for an MCP App's request, that
+   * app's tool for the page's life, `useAgent`'s `appToolGrants`) - and, on a request about an
    * MCP server's skill, "Always for this server" (that server's skills for the agent's life,
    * nested ones excepted). Default true. A function decides per request: e.g. `false` for a
    * tool the host's own rule says to ask about every time (a remembered "always allow" would
@@ -167,6 +169,9 @@ export const ToolApprovalPrompt = ({
             className={`awr-approval${helper ? ' awr-approval--helper' : ''}${app ? ' awr-approval--app' : ''}`}
             data-subagent={helper?.id}
             data-app-server={app?.server}
+            data-app={app?.frame}
+            // An app's card is where its "waiting for you" badge takes the focus - never a button.
+            tabIndex={app ? -1 : undefined}
           >
             <div className="awr-approval__head">
               <ShieldIcon size={14} className="awr-approval__icon" />
@@ -190,21 +195,45 @@ export const ToolApprovalPrompt = ({
               <p className="awr-approval__from">{L.approvalFromApp(app.server, a.readOnly)}</p>
             )}
             <div className="awr-approval__actions">
-              <button
-                type="button"
-                className="awr-btn awr-btn--primary"
-                onClick={() => onApprove(a.id)}
-              >
-                {L.approve}
-              </button>
-              {mayRemember(a) && (
-                <button
-                  type="button"
-                  className="awr-btn"
-                  onClick={() => onApprove(a.id, { remember: true })}
-                >
-                  {L.alwaysAllow}
-                </button>
+              {app ? (
+                // An app chooses when its request appears - while the person types, or under a
+                // click aimed at the app: its "yes" takes a press only once it has been shown and
+                // still for a moment (`ArmedButton`, `createPromptArming`).
+                <>
+                  <ArmedButton
+                    className="awr-btn awr-btn--primary"
+                    onActivate={() => onApprove(a.id)}
+                  >
+                    {L.approve}
+                  </ArmedButton>
+                  {mayRemember(a) && (
+                    <ArmedButton
+                      className="awr-btn"
+                      onActivate={() => onApprove(a.id, { remember: true })}
+                    >
+                      {L.alwaysAllow}
+                    </ArmedButton>
+                  )}
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="awr-btn awr-btn--primary"
+                    onClick={() => onApprove(a.id)}
+                  >
+                    {L.approve}
+                  </button>
+                  {mayRemember(a) && (
+                    <button
+                      type="button"
+                      className="awr-btn"
+                      onClick={() => onApprove(a.id, { remember: true })}
+                    >
+                      {L.alwaysAllow}
+                    </button>
+                  )}
+                </>
               )}
               <button
                 type="button"

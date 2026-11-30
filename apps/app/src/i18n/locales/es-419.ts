@@ -7,6 +7,13 @@ import es from './es.ts'
  */
 const es419: Catalog = {
   ...es,
+  'od.errMissing':
+    'No se pudo transcribir el mensaje de voz: el modelo no está en este dispositivo (descárgalo en Configuración → Voz).',
+  'od.sttMissing': es['od.sttMissing'].replace('Ajustes', 'Configuración'),
+  'prov.local':
+    'Tu propio servidor: Ollama, LM Studio, llama.cpp, vLLM. Normalmente sin clave; si está en esta computadora, nada sale de la computadora.',
+  'local.help.ollamaLinux':
+    'Servicio de Linux: ejecuta systemctl edit ollama.service, agrega esta línea bajo [Service], luego systemctl daemon-reload y reinicia Ollama:',
   'voice.notTranscript':
     'El modelo no respondió con una transcripción de lo que se dijo: elige otro modelo de voz a texto en Configuración → Voz.',
   'awr.mediaReferencesUnused':

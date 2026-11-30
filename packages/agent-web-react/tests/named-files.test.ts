@@ -340,3 +340,34 @@ test('MessageList: no named chips for a running answer or for the person`s own m
   assert.doesNotMatch(out, /awr-msg__files--named/)
   assert.doesNotMatch(out, /in this answer/)
 })
+
+// ── a link in the answer: WorkspaceFileLink ──────────────────────────────────
+
+test('WorkspaceFileLink: without a workspace, the words as plain text - no button, no link', async () => {
+  const { WorkspaceFileLink } = await import('../dist/index.js')
+  const out = html(
+    createElement(WorkspaceFileLink, { path: '/media/a.png', text: 'the picture' }, 'the picture'),
+  )
+  assert.equal(out, 'the picture')
+})
+
+test('WorkspaceFileLink: while the listing is not known, the words as plain text', async () => {
+  const { WorkspaceFileLink } = await import('../dist/index.js')
+  const files = new VirtualFileSystem({ memory: true })
+  await files.write('/media/a.png', 'x')
+  // The first render (the listing still loading) is what a server render shows.
+  const out = html(
+    createElement(
+      WorkspaceFileLink,
+      { path: '/media/a.png', files },
+      createElement('b', null, 'a'),
+    ),
+  )
+  assert.equal(out, '<b>a</b>')
+  assert.doesNotMatch(out, /<a |<button/)
+})
+
+test('fileLinkOpen: the words and the name; the name once when they are the same', () => {
+  assert.equal(defaultLabels.fileLinkOpen('the picture', 'a.png'), 'the picture - open a.png')
+  assert.equal(defaultLabels.fileLinkOpen('a.png', 'a.png'), 'Open a.png')
+})

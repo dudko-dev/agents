@@ -5,6 +5,7 @@ import type { ProviderDef } from './def.ts'
 import { google } from './google.ts'
 import { providerFetch, type Fetch } from './http.ts'
 import { kimi } from './kimi.ts'
+import { local } from './local.ts'
 import { openai } from './openai.ts'
 import { openrouter } from './openrouter.ts'
 import { qwen } from './qwen.ts'
@@ -21,6 +22,7 @@ export const PROVIDERS: Record<ProviderId, ProviderDef> = {
   deepseek,
   qwen,
   kimi,
+  local,
 }
 
 /** The order of the picker. */
@@ -32,6 +34,7 @@ export const PROVIDER_ORDER: ProviderId[] = [
   'deepseek',
   'qwen',
   'kimi',
+  'local',
 ]
 
 /** Read a provider's models with a credential (= check the key). Throws a ProviderError. */

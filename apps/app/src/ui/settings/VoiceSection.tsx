@@ -9,7 +9,28 @@ import { canSpeak, canTranscribe } from '../../models/voice.ts'
 import { PROVIDERS } from '../../providers/registry.ts'
 import type { ProviderId } from '../../providers/types.ts'
 import type { VoiceSettings, VoiceSide } from '../../state/use-voice.ts'
+import { formatBytes } from '../../i18n/format.ts'
+import {
+  DEVICE_MODELS,
+  DEVICE_STT_MODELS,
+  browserAbility,
+  deviceFit,
+  modelBytes,
+  whisperLanguage,
+  type DeviceModelId,
+} from '../../ondevice/models.ts'
+import { useDeviceModel } from '../../ondevice/client.ts'
+import { DeviceModel } from './DeviceModel.tsx'
 import { Switch } from './Switch.tsx'
+
+/** A language's name in the UI language (`ru` → "русский"), or its code where the browser has none. */
+const languageName = (locale: string, code: string): string => {
+  try {
+    return new Intl.DisplayNames([locale], { type: 'language' }).of(code) ?? code
+  } catch {
+    return code
+  }
+}
 
 /** Whether this browser has a speech recognizer of its own (the Web Speech API). */
 const browserRecognizes = (): boolean =>
@@ -103,7 +124,7 @@ export default function VoiceSection({
   const ttsAble = connected.filter(canSpeak)
   const stt = voice.stt
   const tts = voice.tts
-  const sttName = stt.provider ? PROVIDERS[stt.provider].label : ''
+  const providerName = stt.provider ? PROVIDERS[stt.provider].label : ''
   const ttsName = tts.provider ? PROVIDERS[tts.provider].label : ''
   const sttCost = stt.provider ? PROVIDERS[stt.provider].transcription?.cost : undefined
   const ttsCost = tts.provider ? PROVIDERS[tts.provider].speech?.cost : undefined
@@ -113,6 +134,15 @@ export default function VoiceSection({
   const ofLanguage = voicesOf(voices, locale)
   const autoVoice = voiceFor(voices, locale)
   const usesProvider = voice.readAloudEngine === 'provider' && Boolean(tts.provider)
+  // Speech to text on this device (the downloaded Whisper), where the browser can run it.
+  const ability = browserAbility()
+  const deviceOffered = DEVICE_STT_MODELS.some((id) => deviceFit(id, ability) !== 'unsupported')
+  // Chosen (here, or in a backup restored here): shown as chosen even where it cannot run, so the
+  // person sees why there is no speech to text and can choose a provider.
+  const onDevice = voice.sttEngine === 'device'
+  const deviceState = useDeviceModel(voice.deviceSttModel).state
+  const sttName = onDevice ? t('od.title') : providerName
+  const hasStt = onDevice || Boolean(stt.provider)
   return (
     <section className="settings__section" aria-labelledby="set-voice" data-testid="voice">
       <h2 id="set-voice" className="section-title">
@@ -122,7 +152,66 @@ export default function VoiceSection({
 
       <h3 className="subsection-title">{t('voice.stt')}</h3>
       <div className="fields">
-        {sttAble.length === 0 ? (
+        {(deviceOffered || onDevice) && (
+          <fieldset className="field choice" data-testid="stt-engine">
+            <legend>{t('voice.engine')}</legend>
+            <div className="choice__options">
+              {sttAble.length > 0 && (
+                <label className="choice__option">
+                  <input
+                    type="radio"
+                    name="stt-engine"
+                    value="provider"
+                    checked={!onDevice}
+                    onChange={() => voice.onSttEngine('provider')}
+                  />
+                  <span>{t('voice.engineProvider', { provider: providerName })}</span>
+                </label>
+              )}
+              <label className="choice__option">
+                <input
+                  type="radio"
+                  name="stt-engine"
+                  value="device"
+                  checked={onDevice}
+                  onChange={() => voice.onSttEngine('device')}
+                />
+                <span>{t('od.title')}</span>
+              </label>
+            </div>
+          </fieldset>
+        )}
+        {onDevice ? (
+          <>
+            <label className="field">
+              <span className="field__label">{t('od.sttModel')}</span>
+              <select
+                className="select"
+                data-testid="stt-device-model"
+                value={voice.deviceSttModel}
+                onChange={(e) => voice.onDeviceSttModel(e.target.value as DeviceModelId)}
+              >
+                {DEVICE_STT_MODELS.map((id) => (
+                  <option key={id} value={id}>
+                    {`${DEVICE_MODELS[id].label} · ${formatBytes(locale, modelBytes(id))}`}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="note" data-testid="stt-sends" data-engine="device">
+              {t('od.sttNote', {
+                language: languageName(locale, whisperLanguage(locale) ?? 'en'),
+                where: `${t('set.title')} → ${t('set.tabApp')}`,
+              })}
+            </p>
+            {deviceState === 'missing' && (
+              <p className="note" data-testid="stt-device-absent">
+                {t('od.sttAbsent', { model: DEVICE_MODELS[voice.deviceSttModel].label })}
+              </p>
+            )}
+            <DeviceModel id={voice.deviceSttModel} />
+          </>
+        ) : sttAble.length === 0 ? (
           <p className="note" data-testid="stt-none">
             {t('voice.sttNone')}
           </p>
@@ -156,11 +245,11 @@ export default function VoiceSection({
             onChange={voice.onDictation}
           />
         </div>
-        {voice.dictation && (stt.provider || canBrowser) && (
+        {voice.dictation && (hasStt || canBrowser) && (
           <fieldset className="field choice" data-testid="dictation-engine">
             <legend>{t('voice.engine')}</legend>
             <div className="choice__options">
-              {stt.provider && (
+              {hasStt && (
                 <label className="choice__option">
                   <input
                     type="radio"
@@ -169,7 +258,11 @@ export default function VoiceSection({
                     checked={voice.dictationEngine === 'provider'}
                     onChange={() => voice.onDictationEngine('provider')}
                   />
-                  <span>{t('voice.engineProvider', { provider: sttName })}</span>
+                  <span>
+                    {onDevice
+                      ? t('od.title')
+                      : t('voice.engineProvider', { provider: providerName })}
+                  </span>
                 </label>
               )}
               {canBrowser && (
@@ -192,7 +285,7 @@ export default function VoiceSection({
             )}
           </fieldset>
         )}
-        {stt.provider && (
+        {hasStt && (
           <>
             <div className="across__row">
               <span className="across__name">{t('voice.messages')}</span>
@@ -202,7 +295,9 @@ export default function VoiceSection({
                 onChange={voice.onVoiceMessages}
               />
             </div>
-            <p className="muted small">{t('voice.messagesNote', { provider: sttName })}</p>
+            <p className="muted small">
+              {onDevice ? t('od.messagesNote') : t('voice.messagesNote', { provider: sttName })}
+            </p>
           </>
         )}
       </div>

@@ -14,6 +14,9 @@ const hu: Catalog = {
   'prov.deepseek': 'DeepSeek-modellek.',
   'prov.qwen': 'Az Alibaba Cloud Qwen-modelljei.',
   'prov.kimi': 'A Moonshot AI Kimi-modelljei.',
+  'prov.local':
+    'A saját szervere: Ollama, LM Studio, llama.cpp, vLLM. Általában kulcs nélkül; ha ezen a számítógépen fut, semmi sem hagyja el a számítógépet.',
+  'prov.localName': 'Helyi szerver',
   'key.title': 'Csatlakozás: {provider}',
   'key.apiKey': 'API-kulcs',
   'key.getKey': 'Hol kaphat kulcsot',
@@ -27,10 +30,50 @@ const hu: Catalog = {
   'key.required': 'Töltse ki ezt a mezőt.',
   'key.region': 'Régió',
   'key.regionHint': 'A kulcs csak abban a régióban működik, ahol létrehozták.',
+  'key.baseUrl': 'Szerver címe',
+  'key.baseUrlHint': 'OpenAI-kompatibilis címe. Sima http csak localhost vagy 127.0.0.1 esetén.',
+  'key.apiKeyOptional': 'API-kulcs (nem kötelező)',
+  'key.apiKeyOptionalHint': 'Csak ha a szerver kér egyet. Csak erre a címre kerül elküldésre.',
+  'key.window': 'Kontextusablak (token)',
+  'key.windowHint':
+    'Adja meg azt az ablakot, amellyel a szervert elindította (az alábbi súgó megmondja, hogyan). Üresen: amit a szerver megad, különben 4096.',
+  'key.tools': 'Eszközhívások',
+  'key.toolsHint': 'Ha bizonytalan, hagyja az elsőt: bármely modellel működik.',
+  'key.images': 'Képek',
   'region.international': 'Nemzetközi',
   'region.singapore': 'Nemzetközi (Szingapúr)',
   'region.china': 'Kína',
   'region.beijing': 'Kína (Peking)',
+  'opt.toolsPrompted': 'Utasításokon át (bármely modell)',
+  'opt.toolsNative': 'Natív függvényhívás',
+  'opt.imagesNo': 'A modellek csak szöveget olvasnak',
+  'opt.imagesYes': 'A modellek képeket is olvasnak',
+  'local.note':
+    'A cím ellenőrzéséhez az alkalmazás lekéri a szervertől a modellek listáját. Ezután a cím és a kulcs titkosítva kerül tárolásra ebben a böngészőben.',
+  'local.test': 'Kapcsolat tesztelése',
+  'local.testing': 'Tesztelés…',
+  'local.testOk': 'A(z) {url} címen lévő szerver válaszol. Modellek: {count} - {models}',
+  'local.help.title': 'Így indítsa el a szerverét ehhez az oldalhoz',
+  'local.help.intro':
+    'Az alkalmazás közvetlenül ebből az oldalból hívja a szervert: semmi sem megy át másokon. Indítsa el a szervert, engedélyezze neki ezt az oldalt ({origin}), majd adja meg fent a címét.',
+  'local.help.address': 'Cím:',
+  'local.help.allow': 'Engedélyezze neki ezt az oldalt:',
+  'local.help.ollamaMac': 'macOS-alkalmazás: futtassa ezt, majd indítsa újra az Ollamát:',
+  'local.help.ollamaLinux':
+    'Linux-szolgáltatás: futtassa a systemctl edit ollama.service parancsot, adja hozzá ezt a sort a [Service] alá, majd systemctl daemon-reload, és indítsa újra az Ollamát:',
+  'local.help.lmstudioApp':
+    'Az alkalmazásban: Developer → Server Settings → Enable CORS. Vagy indítsa a szervert így:',
+  'local.help.llamaNote':
+    'Minden oldalt elfogad, kivéve ha --tools, --agent vagy MCP mellett fut; az újabb változatok a 9931-es porton figyelnek.',
+  'local.help.window':
+    'Adja meg azt a kontextusablakot, amelyet a szerver valóban használ (Ollama: OLLAMA_CONTEXT_LENGTH, llama-server: -c, vLLM: --max-model-len).',
+  'local.help.permission':
+    'A Chrome, az Edge és a Firefox megkérdezheti, elérheti-e ez a webhely a hálózata eszközeit: engedélyezze.',
+  'local.help.safari':
+    'A Safari (Mac, iPhone, iPad) nem engedi, hogy egy webhely elérje a számítógépén futó szervert: használja a Chrome-ot, az Edge-et vagy a Firefoxot.',
+  'local.help.lan':
+    'A hálózat egy másik gépén futó szervert (http://192.168…) a böngészők és az alkalmazás biztonsági szabályzata is elutasítja: adjon neki https-címet.',
+  'local.help.more': 'Bővebben az alkalmazás útmutatójában',
   'err.unauthorized':
     'A szolgáltató nem fogadta el a kulcsot (401). Ellenőrizze, hogy teljes egészében másolta-e.',
   'err.forbidden': 'A kulcsnak nincs ehhez hozzáférése (403). Ellenőrizze a jogosultságait.',
@@ -50,6 +93,26 @@ const hu: Catalog = {
   'err.badResponse': 'A szolgáltató nem úgy válaszolt, ahogy az alkalmazás várta.',
   'err.invalidCredential':
     'Néhány adat nem a szolgáltató által várt formában van. Ellenőrizze őket, és próbálja újra.',
+  'err.localUnreachable':
+    'A(z) {url} címen semmi sem válaszolt. Ellenőrizze, hogy a szerver ezen a címen és porton fut-e. Safariban egy webhely nem éri el a számítógépét: használja a Chrome-ot, az Edge-et vagy a Firefoxot.',
+  'err.localCors':
+    'A(z) {url} szerver válaszolt, de elutasította ezt az oldalt (CORS). Engedélyezze neki: {origin} - {fix} -, majd indítsa újra.',
+  'err.localBlocked':
+    'A böngésző nem engedi, hogy ez a webhely elérje ezt: {url}. Engedélyezze a hálózat vagy az eszköz elérését a webhely beállításaiban (a címsor mellett), majd próbálja újra.',
+  'err.localUrlInvalid': 'Ez nem szervercím. Adjon meg például ilyet: http://localhost:11434/v1.',
+  'err.localUrlScheme': 'Csak http:// és https:// címek használhatók.',
+  'err.localUrlInsecure':
+    'A sima http csak localhost vagy 127.0.0.1 esetén működik (ez a számítógép): máshol a böngészők elutasítják egy https-oldalról, és az alkalmazás biztonsági szabályzata is. Másik gépen futó szerverhez használjon https-t.',
+  'err.localUrlUserinfo':
+    'Ne írjon felhasználónevet vagy jelszót a címbe: a kulcsot a saját mezőjébe adja meg.',
+  'err.localUrlQuery': 'A címet ? és # nélkül adja meg.',
+  'err.localUrlOutside':
+    'Az alkalmazás nem küldött kérést a szerver címén ({base}) kívülre: csak ez a cím kapja meg a kulcsot.',
+  'err.localWindow': 'A kontextusablak tokenek száma, legalább 2048.',
+  'err.localNoModels':
+    'A szerver válaszol, de nincs csevegőmodellje. Előbb töltsön le vagy be egyet (például ollama pull llama3.2).',
+  'err.localRun':
+    'A helyi szervere nem válaszolt. Ellenőrizze, hogy még fut-e és elfogadja-e ezt az oldalt (Beállítások → Szolgáltatók → Helyi szerver).',
   'err.run':
     'A választ nem sikerült befejezni. Próbálja újra; ha ismétlődik, ellenőrizze a szolgáltatót és modelljeit a beállításokban.',
   'tiers.title': 'Modellek',
@@ -135,6 +198,8 @@ const hu: Catalog = {
   'pdf.scanReading': 'A(z) {name} szkennelt fájl olvasása: {page}. oldal / {total}',
   'pdf.scanStop': 'Leállítás',
   'pdf.scanUnreadable': 'Ez a PDF szkennelt, és egyik oldalát sem sikerült képként beolvasni.',
+  'pdf.scanProtected':
+    'Ez a PDF jelszóval védett vagy korlátozott, ezért a beszkennelt oldalai itt nem olvashatók. Egy védelem nélkül mentett másolat (például PDF-be nyomtatva) olvasható.',
   'pdf.scanStopped': 'Leállítva: a(z) {name} fájlból semmi sem lett csatolva.',
   'pdf.failed':
     'Ezt a PDF-et nem sikerült elolvasni. Lehet, hogy sérült, jelszóval védett vagy túl nagy.',
@@ -419,7 +484,7 @@ const hu: Catalog = {
     'Ki: az asszisztens nem kereshet a fájljaidban és a csevegéseidben, az index pedig törlődik erről az eszközről. Kapcsold be, és újra elkészül.',
   'ks.semTitle': 'Keresés jelentés szerint',
   'ks.semLead':
-    'Azt is megtalálja, amire gondol, nem csak a beírt szavakat: „a vízszerelő számlája” megtalálhat egy jegyzetet a „csőjavítás kifizetéséről”. Olyan csatlakoztatott szolgáltató kell hozzá, amely embeddingeket készít, és ki van kapcsolva, amíg be nem kapcsolja.',
+    'Azt is megtalálja, amire gondol, nem csak a beírt szavakat: „a vízszerelő számlája” megtalálhat egy jegyzetet a „csőjavítás kifizetéséről”. Olyan csatlakoztatott szolgáltató kell hozzá, amely embeddingeket készít, vagy egy erre az eszközre letöltött modell, és ki van kapcsolva, amíg be nem kapcsolja.',
   'ks.semOn': 'Keresés jelentés szerint',
   'ks.semNoProvider':
     'Egyik csatlakoztatott szolgáltató sem készít itt embeddingeket (a Google, az OpenAI, az OpenRouter és a Qwen igen). Csatlakoztasson egyet közülük a bekapcsoláshoz; a szavas keresés ugyanúgy működik.',
@@ -435,6 +500,56 @@ const hu: Catalog = {
     'A jelentés szerinti keresés magától kikapcsolt: a(z) {model} már nincs a(z) {provider} modelljeinek listáján. Semmi sem ment más modellhez, a vektorok pedig törlődtek. Kapcsolja be újra, hogy modellt válasszon.',
   'ks.semOffUnsaved':
     'A jelentés szerinti keresés magától kikapcsolt: nem volt elmentve szolgáltató, amely a vektorokat készíti. Semmi sem ment más szolgáltatóhoz, a vektorok pedig törlődtek. Kapcsolja be újra, hogy kiválassza, ki készítse őket.',
+  'ks.semOffDevice':
+    'A jelentés szerinti keresés magától kikapcsolt: a modellje nincs ezen az eszközön - törölték, a böngésző eltávolította, vagy ez egy másik eszköz (a biztonsági mentés nem viszi magával). Semmi nem ment el szolgáltatóhoz, és a vektorok törlődtek. Töltsd le újra a modellt a bekapcsoláshoz.',
+  'od.title': 'Ezen az eszközön',
+  'od.unsupported': 'Ez a böngésző nem tud modelleket futtatni az eszközön.',
+  'od.tooBig':
+    'Ez a modell túl nagy ehhez az eszközhöz: a böngésző futás közben bezárná a lapot. Válasszon kisebbet vagy egy szolgáltatót.',
+  'od.downloading': 'Letöltés: {loaded} / {total}',
+  'od.stop': 'Leállítás',
+  'od.ready': 'Letöltve: {size} ezen az eszközön.',
+  'od.delete': 'A letöltött modell törlése',
+  'od.stopped':
+    'Leállítva. A teljesen megérkezett fájlok megmaradnak: az újabb letöltés onnan folytatja.',
+  'od.failed': 'A letöltés nem fejeződött be. Semmi sérült nem marad meg - próbálja újra.',
+  'od.consentAsk': 'Letölti a(z) {model} modellt erre az eszközre?',
+  'od.consentWhat':
+    '{size} a Hugging Face-ről (huggingface.co), ebben a böngészőben tárolva ezen az eszközön. Itt fut: a felvételeid és a fájljaid és csevegéseid szövege nem megy el sehová miatta. Amit készít, úgy halad tovább, mint bármi, amit írsz: az átirat az üzenetedbe, a keresés által talált részletek a csevegés modelljéhez. A futtatókörnyezete ({runtime}) erről a webhelyről jön.',
+  'od.license': 'Licenc: {license}.',
+  'od.heavy':
+    'Nagy modell ehhez az eszközhöz: iPhone-on vagy kevés memóriájú eszközön a böngésző futás közben bezárhatja a lapot. Először valami röviddel próbálja ki.',
+  'od.download': 'Letöltés ({size})',
+  'od.start': 'A modell letöltése ({size})…',
+  'od.semNote':
+    'Az indexelt fájlok és csevegések szövegét a {model} alakítja vektorokká ezen az eszközön: ehhez semmi nem megy el, és ingyenes. Amit a keresés talál, továbbra is a csevegés modelljéhez kerül, mint bármely szolgáltatónál. Először eltart egy ideig.',
+  'od.first': 'A bekapcsoláshoz előbb töltse le a modellt.',
+  'od.sttModel': 'Modell ezen az eszközön',
+  'od.sttNote':
+    'A hangodat a Whisper alakítja szöveggé ezen az eszközön: a felvétel nem megy el, és ingyenes; a szöveg ezután a csevegés modelljéhez kerül, mint bármi, amit begépelsz. A Whisper az alkalmazás nyelvét kapja meg ({language}), és mást nem ismer fel: ha más nyelven diktálnál, válts nyelvet az alkalmazásban ({where}), vagy válassz szolgáltatót. A Whisper base gyorsabb; a Whisper small kevesebbet hibázik (oroszul nagyjából feleannyit), de háromszor nagyobb letöltésben és munkában.',
+  'od.messagesNote':
+    'A hangüzenet a munkaterületed fájljaként tárolódik, és ezen az eszközön íródik át, mielőtt az asszisztens megtervezi a válaszát: a felvétel itt marad, a szövege a csevegés modelljéhez kerül.',
+  'od.sttMissing': 'a modell nincs ezen az eszközön (töltse le a Beállítások → Hang részben)',
+  'od.sttFailed':
+    'az eszközön lévő modell nem tudott futni (lehet, hogy a böngészőnek kevés a memóriája)',
+  'od.sttTimeout': 'az eszközön futó modell túl sokáig dolgozott, és le lett állítva',
+  'od.sttAbsent':
+    'A beszédfelismerés erre az eszközre van állítva, de a(z) {model} nincs itt - törölték, a böngésző eltávolította, vagy ez egy másik eszköz. Töltsd le lent, vagy válassz szolgáltatót: addig nincs beszédfelismerés.',
+  'od.offline': 'Hálózat nélkül is működik: a modell és a futtatókörnyezete itt van tárolva.',
+  'od.mayEvict':
+    'A böngésző eltávolíthatja, ha az eszközön kevés a hely - a Safari pedig a Főképernyőhöz nem adott webhelynél 7 nap látogatás nélkül. Újra letölthető.',
+  'od.noSpace':
+    'Nincs elég hely: a böngésző {free} helyet hagy ennek a webhelynek, a modellnek pedig {size} kell. Szabadíts fel helyet, vagy válassz szolgáltatót.',
+  'od.deleteAskSearch':
+    'Törlöd a(z) {model} modellt ({size}) erről az eszközről? A jelentés szerinti keresés kikapcsol, és a vektorai törlődnek. Újra letöltheted és bekapcsolhatod.',
+  'od.deleteAskVoice':
+    'Törlöd a(z) {model} modellt ({size}) erről az eszközről? A beszédfelismerés ezen az eszközön leáll, amíg újra le nem töltöd - egy szolgáltató sem veszi át.',
+  'od.errMissing':
+    'A hangüzenetet nem sikerült átírni: a modell nincs ezen az eszközön (töltsd le a Beállítások → Hang részben).',
+  'od.errTimeout':
+    'A hangüzenetet nem sikerült átírni: az eszközön futó modell túl sokáig dolgozott, és le lett állítva.',
+  'od.errFailed':
+    'A hangüzenetet nem sikerült átírni: az eszközön lévő modell nem tudott futni (lehet, hogy a böngészőnek kevés a memóriája).',
   'ks.semSends':
     'Bekapcsolva az indexelt fájlok és csevegések szövege az Ön kulcsával a(z) {provider} szolgáltatóhoz ({model}) kerül, egyszerre néhány rész, és vektorokká alakul - a jelentést kifejező számsorokká. Minden keresés a kérdését is elküldi. A vektorok ezen az eszközön maradnak; a biztonsági mentés nem tartalmazza őket (a szövegből újra elkészülnek). A kikapcsolás törli őket.',
   'ks.semSwitchAsk':
@@ -460,6 +575,9 @@ const hu: Catalog = {
   'ks.semFail.unusable':
     'a modell olyan vektorokat küldött, amelyeket nem lehet megtartani (más méretűek, mint a kért vagy a már tárolt méret): válasszon másik embedding-modellt.',
   'ks.semFail.failed': 'a szolgáltató válaszát nem lehetett használni.',
+  'ks.semFail.deviceMissing': 'a modell már nincs ezen az eszközön.',
+  'ks.semFail.deviceFailed':
+    'az eszközön lévő modell nem tudott futni (lehet, hogy a böngészőnek kevés a memóriája).',
   'ks.semQueryFailed':
     'Az utolsó keresés nem tudta használni a jelentést, ezért csak szavakra keresett.',
   'ks.semSent': 'Erről az oldalról eddig elküldve: {tokens} token.',
@@ -578,7 +696,7 @@ const hu: Catalog = {
   'mcp.apps': 'A kiszolgáló alkalmazásai',
   'mcp.appsFor': 'A(z) {name} kiszolgáló alkalmazásai',
   'mcp.appsNote':
-    'Egy eszköz saját felülete, a csevegésben jelenik meg egy elkülönített keretben, másik webhelyen (agent-demo-apps.dudko.workers.dev): nem olvashatja ezt a csevegést, a kulcsait és a fájljait. Az általa futtatni kívánt eszköz ugyanazokat az engedélyeket követi, mint az asszisztensé, kivéve, hogy „Auto” módban a nem csak olvasó eszköz így is előbb megkérdezi. Alapértelmezés szerint ki.',
+    'Egy eszköz saját felülete, a csevegésben jelenik meg egy elkülönített keretben, másik webhelyen (agent-demo-apps.dudko.workers.dev): nem olvashatja ezt a csevegést, a kulcsait és a fájljait. Az eszközei az eszközökre választott engedélyt követik: Auto módban kérdés nélkül futnak, Kérdez módban egy változtatás az Ön válaszára vár, Csak olvasás módban elutasításra kerül. Az alábbi listában egy eszköznek adott engedély elsőbbséget élvez a móddal szemben. Alapértelmezés szerint ki.',
   'mcp.questionsNote':
     'Egy eszközhívás közben a kiszolgáló megkérheti, hogy töltsön ki egy űrlapot. A válasza csak ahhoz a kiszolgálóhoz megy: soha nem az asszisztenshez, és nem tároljuk.',
   'mcp.err.url':
@@ -702,6 +820,8 @@ const hu: Catalog = {
   'awr.appSandboxBroken':
     'Az alkalmazás újratöltötte a keretét, ezért leállt. Töltse be újra, hogy elölről kezdje.',
   'awr.appWaiting': 'Önre vár',
+  'awr.appWaitingFocus': 'Ugrás arra, amire az alkalmazás vár',
+  'awr.appPromptsLabel': 'Amire a(z) „{server}” kiszolgáló alkalmazása vár',
   'awr.appTag': 'alkalmazás',
   'awr.appsCount': 'Alkalmazások: {count}',
   'awr.appLoading': 'Az alkalmazás betöltése…',
@@ -713,6 +833,7 @@ const hu: Catalog = {
   'awr.appMenu': 'Alkalmazásmenü',
   'awr.appReload': 'Alkalmazás újratöltése',
   'awr.appOpenPanel': 'Megnyitás a panelen',
+  'awr.appTaller': 'Magasabb a csevegésnél - ez az alkalmazás a keretén belül görget.',
   'awr.appHide': 'Alkalmazás elrejtése',
   'awr.appServedBy':
     'Szolgáltatja: {server}, ezen a címen: {uri}. Nem olvashatja ezt a csevegést, a kulcsait és a fájljait.',
@@ -741,7 +862,8 @@ const hu: Catalog = {
   'awr.model': 'Modell',
   'awr.toolConsent': 'Engedély az eszközökhöz',
   'awr.mode.autopilot': 'Auto',
-  'awr.mode.autopilotHint': 'Minden eszközt kérdés nélkül futtat',
+  'awr.mode.autopilotHint':
+    'Soha nem kérdez: minden eszköz fut, az asszisztensé és egy alkalmazásé is; egy eszközre beállított szabály továbbra is érvényes',
   'awr.mode.askWrites': 'Kérdez',
   'awr.mode.askWritesHint':
     'A csak olvasó eszközök azonnal futnak; rákérdez mindenre, ami kódot futtat vagy adatot módosít',
@@ -842,6 +964,42 @@ const hu: Catalog = {
   'awr.convertedFrom': 'átalakítva ebből: {name}',
   'awr.tooManyImages': '{names}: nem lett hozzáadva - egy üzenetben legfeljebb {max} kép lehet.',
   'awr.messageTooLarge': '{names}: nem lett hozzáadva - az üzenet nagyobb lenne {mb} MB-nál.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Beillesztett szöveg · {count} karakter',
+    other: 'Beillesztett szöveg · {count} karakter',
+  },
+  'awr.dictatedText': {
+    one: 'Diktált szöveg · {count} karakter',
+    other: 'Diktált szöveg · {count} karakter',
+  },
+  'awr.inputLimit': {
+    one: 'Egy üzenetbe legfeljebb {count} karakter fér',
+    other: 'Egy üzenetbe legfeljebb {count} karakter fér',
+  },
+  'awr.inputLimitReached': {
+    one: 'Az üzenet megtelt: {count} karakter. A hosszabb beillesztett szöveg fájlként csatolódik.',
+    other:
+      'Az üzenet megtelt: {count} karakter. A hosszabb beillesztett szöveg fájlként csatolódik.',
+  },
+  'awr.longTextRefused': {
+    one: 'A szöveg hosszabb, mint ami egy üzenetbe fér ({count} karakter) - nem került be.',
+    other: 'A szöveg hosszabb, mint ami egy üzenetbe fér ({count} karakter) - nem került be.',
+  },
+  'awr.inputLimitFull': {
+    one: 'Az üzenet megtelt: {count} karakter.',
+    other: 'Az üzenet megtelt: {count} karakter.',
+  },
+  'awr.pastedAsFile': {
+    one: 'A beillesztett szöveg fájlként csatolva: {count} karakter',
+    other: 'A beillesztett szöveg fájlként csatolva: {count} karakter',
+  },
+  'awr.dictatedAsFile': {
+    one: 'A diktált szöveg fájlként csatolva: {count} karakter',
+    other: 'A diktált szöveg fájlként csatolva: {count} karakter',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: nem sikerült menteni ezen az eszközön, ezért az üzenet nem lett elküldve. Szabadítson fel helyet, vagy távolítsa el a fájlt, majd küldje el újra.',
   'awr.filesEmpty':
     'Még nincsenek fájlok. Itt jelenik meg, amit csatol, és amit az asszisztens ír.',
   'awr.download': 'Letöltés',
@@ -874,6 +1032,7 @@ const hu: Catalog = {
   'awr.kind.text': 'Szöveg',
   'awr.kind.file': 'Fájl',
   'awr.fileOpen': '{name} megnyitása',
+  'awr.fileLinkOpen': '{text} - a(z) {name} fájl megnyitása',
   'awr.fileDownload': '{name} letöltése',
   'awr.fileGone': 'már nincs a fájlok között',
   'awr.fileNoPreview': 'Ennek a fájltípusnak nincs előnézete. Töltse le a megnyitásához.',

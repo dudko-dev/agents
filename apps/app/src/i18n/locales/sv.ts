@@ -14,6 +14,9 @@ const sv: Catalog = {
   'prov.deepseek': 'DeepSeek-modeller.',
   'prov.qwen': 'Qwen-modeller från Alibaba Cloud.',
   'prov.kimi': 'Kimi-modeller från Moonshot AI.',
+  'prov.local':
+    'Din egen server: Ollama, LM Studio, llama.cpp, vLLM. Oftast ingen nyckel; körs den på den här datorn lämnar inget datorn.',
+  'prov.localName': 'Lokal server',
   'key.title': 'Anslut {provider}',
   'key.apiKey': 'API-nyckel',
   'key.getKey': 'Var du får en nyckel',
@@ -27,10 +30,51 @@ const sv: Catalog = {
   'key.required': 'Fyll i det här fältet.',
   'key.region': 'Region',
   'key.regionHint': 'En nyckel fungerar bara i den region där den skapades.',
+  'key.baseUrl': 'Serveradress',
+  'key.baseUrlHint':
+    'Dess OpenAI-kompatibla adress. Vanlig http bara på localhost eller 127.0.0.1.',
+  'key.apiKeyOptional': 'API-nyckel (valfri)',
+  'key.apiKeyOptionalHint': 'Bara om servern kräver en. Den skickas bara till den här adressen.',
+  'key.window': 'Kontextfönster (token)',
+  'key.windowHint':
+    'Ange fönstret som servern startades med (hjälpen nedan visar hur). Tomt: det servern anger, annars 4 096.',
+  'key.tools': 'Verktygsanrop',
+  'key.toolsHint': 'Om du är osäker, behåll det första: det fungerar med alla modeller.',
+  'key.images': 'Bilder',
   'region.international': 'Internationell',
   'region.singapore': 'Internationell (Singapore)',
   'region.china': 'Kina',
   'region.beijing': 'Kina (Peking)',
+  'opt.toolsPrompted': 'Via instruktioner (alla modeller)',
+  'opt.toolsNative': 'Inbyggda funktionsanrop',
+  'opt.imagesNo': 'Modellerna läser bara text',
+  'opt.imagesYes': 'Modellerna läser även bilder',
+  'local.note':
+    'För att kontrollera adressen ber appen servern om dess lista över modeller. Sedan sparas adressen och nyckeln krypterade i den här webbläsaren.',
+  'local.test': 'Testa anslutningen',
+  'local.testing': 'Testar…',
+  'local.testOk': 'Servern på {url} svarar. Modeller: {count} - {models}',
+  'local.help.title': 'Så startar du din server för den här sidan',
+  'local.help.intro':
+    'Appen anropar servern direkt från den här sidan: inget går via någon annan. Starta servern, låt den godta den här sidan ({origin}) och ange sedan dess adress ovan.',
+  'local.help.address': 'Adress:',
+  'local.help.allow': 'Låt den godta den här sidan:',
+  'local.help.ollamaMac': 'macOS-appen: kör detta och starta sedan om Ollama:',
+  'local.help.ollamaLinux':
+    'Linux-tjänst: kör systemctl edit ollama.service, lägg till den här raden under [Service], sedan systemctl daemon-reload och starta om Ollama:',
+  'local.help.lmstudioApp':
+    'I appen: Developer → Server Settings → Enable CORS. Eller starta servern med:',
+  'local.help.llamaNote':
+    'Den godtar alla sidor om den inte körs med --tools, --agent eller MCP; nyare versioner lyssnar på port 9931.',
+  'local.help.window':
+    'Ange det kontextfönster servern faktiskt använder (Ollama: OLLAMA_CONTEXT_LENGTH, llama-server: -c, vLLM: --max-model-len).',
+  'local.help.permission':
+    'Chrome, Edge och Firefox kan fråga om den här webbplatsen får nå enheter i ditt nätverk: tillåt det.',
+  'local.help.safari':
+    'Safari (Mac, iPhone, iPad) låter inte en webbplats nå en server på din dator: använd Chrome, Edge eller Firefox.',
+  'local.help.lan':
+    'En server på en annan dator i ditt nätverk (http://192.168…) nekas av webbläsare och av appens säkerhetspolicy: ge den en https-adress.',
+  'local.help.more': 'Mer i appens guide',
   'err.unauthorized':
     'Leverantören godtog inte nyckeln (401). Kontrollera att hela nyckeln kom med.',
   'err.forbidden': 'Nyckeln har inte åtkomst till detta (403). Kontrollera dess behörigheter.',
@@ -50,6 +94,27 @@ const sv: Catalog = {
   'err.badResponse': 'Leverantören svarade på ett sätt som appen inte väntade sig.',
   'err.invalidCredential':
     'Några av uppgifterna har inte den form som leverantören använder. Kontrollera dem och försök igen.',
+  'err.localUnreachable':
+    'Inget svarade på {url}. Kontrollera att servern körs på den här adressen och porten. I Safari kan en webbplats inte nå din dator: använd Chrome, Edge eller Firefox.',
+  'err.localCors':
+    'Servern på {url} svarade men nekade den här sidan (CORS). Låt den godta {origin} - {fix} - och starta om den.',
+  'err.localBlocked':
+    'Webbläsaren låter inte den här webbplatsen nå {url}. Tillåt åtkomst till nätverket eller den här enheten i webbplatsens inställningar (vid adressfältet) och försök igen.',
+  'err.localUrlInvalid':
+    'Det här är ingen serveradress. Ange till exempel http://localhost:11434/v1.',
+  'err.localUrlScheme': 'Bara http://- och https://-adresser kan användas.',
+  'err.localUrlInsecure':
+    'Vanlig http fungerar bara på localhost eller 127.0.0.1 (den här datorn): på andra ställen nekar webbläsare det från en https-sida, och det gör appens säkerhetspolicy också. Använd https för en server på en annan dator.',
+  'err.localUrlUserinfo':
+    'Lägg inget användarnamn eller lösenord i adressen: ange nyckeln i dess eget fält.',
+  'err.localUrlQuery': 'Ange adressen utan ? eller #.',
+  'err.localUrlOutside':
+    'Appen skickade ingen begäran utanför serverns adress ({base}): bara den adressen får nyckeln.',
+  'err.localWindow': 'Kontextfönstret är ett antal token, från 2 048 och uppåt.',
+  'err.localNoModels':
+    'Servern svarar men har ingen chattmodell. Hämta eller läs in en först (till exempel ollama pull llama3.2).',
+  'err.localRun':
+    'Din lokala server svarade inte. Kontrollera att den fortfarande körs och godtar den här sidan (Inställningar → Leverantörer → Lokal server).',
   'err.run':
     'Svaret kunde inte slutföras. Försök igen; händer det igen, kontrollera leverantören och dess modeller under Inställningar.',
   'tiers.title': 'Modeller',
@@ -134,6 +199,8 @@ const sv: Catalog = {
   'pdf.scanStop': 'Stoppa',
   'pdf.scanUnreadable':
     'Den här PDF-filen är en skanning, och ingen av dess sidor kunde läsas som en bild.',
+  'pdf.scanProtected':
+    'Den här PDF-filen är lösenordsskyddad eller begränsad, så dess skannade sidor kan inte läsas här. En kopia som sparats utan skydd (till exempel utskriven till PDF) kan läsas.',
   'pdf.scanStopped': 'Stoppat: inget av {name} bifogades.',
   'pdf.failed':
     'Den här PDF-filen kunde inte läsas. Den kan vara skadad, lösenordsskyddad eller för stor.',
@@ -412,7 +479,7 @@ const sv: Catalog = {
     'Av: assistenten kan inte söka i dina filer och chattar, och indexet är raderat från den här enheten. Slå på det för att bygga det igen.',
   'ks.semTitle': 'Sökning efter betydelse',
   'ks.semLead':
-    'Hittar också det du menar, inte bara orden du skriver: ”fakturan från rörmokaren” kan hitta en anteckning om ”betalning för rörreparationen”. Det behöver en ansluten leverantör som gör embeddings, och det är av tills du slår på det.',
+    'Hittar också det du menar, inte bara orden du skriver: ”fakturan från rörmokaren” kan hitta en anteckning om ”betalning för rörreparationen”. Det behöver en ansluten leverantör som gör embeddings, eller en modell som hämtats till den här enheten, och det är av tills du slår på det.',
   'ks.semOn': 'Sökning efter betydelse',
   'ks.semNoProvider':
     'Ingen av dina anslutna leverantörer gör embeddings här (Google, OpenAI, OpenRouter och Qwen gör det). Anslut en av dem för att slå på detta; sökning efter ord fungerar som förut.',
@@ -428,6 +495,54 @@ const sv: Catalog = {
     'Sökning efter betydelse stängde av sig själv: {model} finns inte längre i listan över modeller hos {provider}. Inget skickades till någon annan modell, och vektorerna raderades. Slå på den igen för att välja en modell.',
   'ks.semOffUnsaved':
     'Sökning efter betydelse stängde av sig själv: ingen leverantör var sparad för att göra vektorerna. Inget skickades till någon annan leverantör, och vektorerna raderades. Slå på den igen för att välja vem som gör dem.',
+  'ks.semOffDevice':
+    'Sökning efter betydelse stängde av sig själv: dess modell finns inte på den här enheten - raderad, rensad av webbläsaren, eller så är det här en annan enhet (en säkerhetskopia tar inte med den). Inget skickades till en leverantör, och vektorerna raderades. Hämta modellen igen för att slå på den.',
+  'od.title': 'På den här enheten',
+  'od.unsupported': 'Den här webbläsaren kan inte köra modeller på enheten.',
+  'od.tooBig':
+    'Den här modellen är för stor för den här enheten: webbläsaren skulle stänga fliken medan den körs. Välj en mindre, eller en leverantör.',
+  'od.downloading': 'Hämtar: {loaded} av {total}',
+  'od.stop': 'Stoppa',
+  'od.ready': 'Hämtad: {size} på den här enheten.',
+  'od.delete': 'Radera den hämtade modellen',
+  'od.stopped': 'Stoppad. Filerna som kom hela sparas: en ny hämtning fortsätter därifrån.',
+  'od.failed': 'Hämtningen blev inte klar. Inget trasigt sparas - försök igen.',
+  'od.consentAsk': 'Hämta {model} till den här enheten?',
+  'od.consentWhat':
+    '{size} från Hugging Face (huggingface.co), sparas i den här webbläsaren på den här enheten. Den körs här: dina inspelningar och texten i dina filer och chattar skickas ingenstans för den. Det den gör går vidare som allt du skriver: en transkription in i ditt meddelande, de avsnitt en sökning hittar till chattens modell. Dess körmiljö ({runtime}) kommer från den här webbplatsen.',
+  'od.license': 'Licens: {license}.',
+  'od.heavy':
+    'En stor modell för den här enheten: på en iPhone, eller en enhet med lite minne, kan webbläsaren stänga fliken medan den körs. Prova den först på något kort.',
+  'od.download': 'Hämta ({size})',
+  'od.start': 'Hämta modellen ({size})…',
+  'od.semNote':
+    'Texten i de indexerade filerna och chattarna görs om till vektorer av {model} på den här enheten: inget skickas för det, och det är gratis. Det en sökning hittar går fortfarande till chattens modell, som med vilken leverantör som helst. Första gången tar det en stund.',
+  'od.first': 'Hämta modellen först för att slå på det här.',
+  'od.sttModel': 'Modell på den här enheten',
+  'od.sttNote':
+    'Din röst blir text med Whisper på den här enheten: inspelningen skickas inte, och det är gratis; texten går sedan till chattens modell som allt du skriver. Whisper får appens språk ({language}) och känner inte igen något annat: vill du diktera på ett annat språk, byt appens språk ({where}) eller välj en leverantör. Whisper base är snabbare; Whisper small gör färre fel (på ryska ungefär hälften så många), men är tre gånger så stor att hämta och att köra.',
+  'od.messagesNote':
+    'Ett röstmeddelande sparas som en fil i din arbetsyta och transkriberas på den här enheten innan assistenten planerar sitt svar: inspelningen stannar här, dess text går till chattens modell.',
+  'od.sttMissing': 'modellen finns inte på den här enheten (hämta den under Inställningar → Röst)',
+  'od.sttFailed': 'modellen på den här enheten kunde inte köras (webbläsaren saknar kanske minne)',
+  'od.sttTimeout': 'modellen på den här enheten tog för lång tid och stoppades',
+  'od.sttAbsent':
+    'Taligenkänning är inställd på den här enheten, men {model} finns inte här - raderad, rensad av webbläsaren, eller så är det här en annan enhet. Hämta den nedan, eller välj en leverantör: tills dess finns ingen taligenkänning.',
+  'od.offline': 'Den fungerar offline: modellen och dess körmiljö sparas här.',
+  'od.mayEvict':
+    'Webbläsaren kan ta bort den när enheten får ont om utrymme - och Safari, för en webbplats som inte lagts till på hemskärmen, efter 7 dagar utan besök. Den kan hämtas igen.',
+  'od.noSpace':
+    'Inte tillräckligt med utrymme: webbläsaren ger den här webbplatsen {free}, och modellen behöver {size}. Frigör utrymme, eller välj en leverantör.',
+  'od.deleteAskSearch':
+    'Radera {model} ({size}) från den här enheten? Sökning efter betydelse stängs av och dess vektorer raderas. Du kan hämta den igen och slå på den.',
+  'od.deleteAskVoice':
+    'Radera {model} ({size}) från den här enheten? Taligenkänning på den här enheten upphör tills du hämtar den igen - ingen leverantör tar över.',
+  'od.errMissing':
+    'Röstmeddelandet kunde inte transkriberas: modellen finns inte på den här enheten (hämta den under Inställningar → Röst).',
+  'od.errTimeout':
+    'Röstmeddelandet kunde inte transkriberas: modellen på den här enheten tog för lång tid och stoppades.',
+  'od.errFailed':
+    'Röstmeddelandet kunde inte transkriberas: modellen på den här enheten kunde inte köras (webbläsaren har kanske för lite minne).',
   'ks.semSends':
     'När det är på skickas texten från dina indexerade filer och chattar till {provider} ({model}) med din nyckel, några delar i taget, och görs om till vektorer - listor med tal som står för betydelsen. Varje sökning skickar också sin fråga. Vektorerna stannar på den här enheten; en säkerhetskopia innehåller dem inte (de görs om från texten). Av raderar dem.',
   'ks.semSwitchAsk':
@@ -452,6 +567,9 @@ const sv: Catalog = {
   'ks.semFail.unusable':
     'modellen skickade vektorer som inte kan sparas (en annan storlek än den begärda eller än de sparade): välj en annan embeddingmodell.',
   'ks.semFail.failed': 'leverantörens svar gick inte att använda.',
+  'ks.semFail.deviceMissing': 'modellen finns inte längre på den här enheten.',
+  'ks.semFail.deviceFailed':
+    'modellen på den här enheten kunde inte köras (webbläsaren har kanske för lite minne).',
   'ks.semQueryFailed':
     'Den senaste sökningen kunde inte använda betydelse och sökte bara efter ord.',
   'ks.semSent': 'Skickat från den här sidan hittills: {tokens} tokens.',
@@ -568,7 +686,7 @@ const sv: Catalog = {
   'mcp.apps': 'Appar från den här servern',
   'mcp.appsFor': 'Appar från servern {name}',
   'mcp.appsNote':
-    'Ett verktygs eget gränssnitt, visat i chatten i en avskärmad ram på en annan webbplats (agent-demo-apps.dudko.workers.dev): det kan inte läsa den här chatten, dina nycklar eller dina filer. Ett verktyg som den vill köra följer samma behörigheter som assistentens, förutom att ett verktyg som inte bara läser ändå frågar dig först i ”Auto”. Av som standard.',
+    'Ett verktygs eget gränssnitt, visat i chatten i en avskärmad ram på en annan webbplats (agent-demo-apps.dudko.workers.dev): det kan inte läsa den här chatten, dina nycklar eller dina filer. Dess verktyg följer den behörighet du valt för verktyg: under Auto körs de utan att fråga, under Fråga väntar en ändring på ditt svar, och under Endast läsning avvisas den. En behörighet du ger ett enskilt verktyg i listan nedan går före läget. Av som standard.',
   'mcp.questionsNote':
     'Under ett verktygsanrop kan en server be dig fylla i ett formulär. Ditt svar går bara till den servern: aldrig till assistenten, och det sparas inte.',
   'mcp.err.url':
@@ -690,6 +808,8 @@ const sv: Catalog = {
   'awr.appSandboxBroken':
     'Appen laddade om sin ram och stoppades därför. Ladda om den för att börja om.',
   'awr.appWaiting': 'väntar på dig',
+  'awr.appWaitingFocus': 'Gå till det appen väntar på',
+  'awr.appPromptsLabel': 'Det appen från servern ”{server}” väntar på',
   'awr.appTag': 'app',
   'awr.appsCount': 'Appar: {count}',
   'awr.appLoading': 'Läser in appen…',
@@ -700,6 +820,7 @@ const sv: Catalog = {
   'awr.appMenu': 'Appmeny',
   'awr.appReload': 'Ladda om appen',
   'awr.appOpenPanel': 'Öppna i panelen',
+  'awr.appTaller': 'Högre än chatten - den här appen rullar inuti sin ram.',
   'awr.appHide': 'Dölj appen',
   'awr.appServedBy':
     'Levereras av {server} som {uri}. Den kan inte läsa den här chatten, dina nycklar eller dina filer.',
@@ -728,7 +849,8 @@ const sv: Catalog = {
   'awr.model': 'Modell',
   'awr.toolConsent': 'Tillstånd för verktyg',
   'awr.mode.autopilot': 'Auto',
-  'awr.mode.autopilotHint': 'Kör alla verktyg utan att fråga',
+  'awr.mode.autopilotHint':
+    'Fråga aldrig: alla verktyg körs, assistentens och en apps; en regel satt för ett verktyg gäller fortfarande',
   'awr.mode.askWrites': 'Fråga',
   'awr.mode.askWritesHint':
     'Verktyg som bara läser direkt; fråga före allt som kör kod eller ändrar data',
@@ -828,6 +950,41 @@ const sv: Catalog = {
   'awr.convertedFrom': 'konverterad från {name}',
   'awr.tooManyImages': '{names}: inte tillagd - högst {max} bilder får plats i ett meddelande.',
   'awr.messageTooLarge': '{names}: inte tillagd - meddelandet skulle bli större än {mb} MB.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Inklistrad text · {count} tecken',
+    other: 'Inklistrad text · {count} tecken',
+  },
+  'awr.dictatedText': {
+    one: 'Dikterad text · {count} tecken',
+    other: 'Dikterad text · {count} tecken',
+  },
+  'awr.inputLimit': {
+    one: 'Ett meddelande rymmer högst {count} tecken',
+    other: 'Ett meddelande rymmer högst {count} tecken',
+  },
+  'awr.inputLimitReached': {
+    one: 'Meddelandet är fullt: {count} tecken. En längre inklistrad text bifogas som en fil.',
+    other: 'Meddelandet är fullt: {count} tecken. En längre inklistrad text bifogas som en fil.',
+  },
+  'awr.longTextRefused': {
+    one: 'Texten är längre än ett meddelande rymmer ({count} tecken) - den infogades inte.',
+    other: 'Texten är längre än ett meddelande rymmer ({count} tecken) - den infogades inte.',
+  },
+  'awr.inputLimitFull': {
+    one: 'Meddelandet är fullt: {count} tecken.',
+    other: 'Meddelandet är fullt: {count} tecken.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Inklistrad text bifogad som fil: {count} tecken',
+    other: 'Inklistrad text bifogad som fil: {count} tecken',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Dikterad text bifogad som fil: {count} tecken',
+    other: 'Dikterad text bifogad som fil: {count} tecken',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: kunde inte sparas på den här enheten, så meddelandet skickades inte. Frigör utrymme eller ta bort filen och skicka igen.',
   'awr.filesEmpty': 'Inga filer än. Det du bifogar och det assistenten skriver visas här.',
   'awr.download': 'Ladda ner',
   'awr.delete': 'Radera',
@@ -860,6 +1017,7 @@ const sv: Catalog = {
   'awr.kind.text': 'Text',
   'awr.kind.file': 'Fil',
   'awr.fileOpen': 'Öppna {name}',
+  'awr.fileLinkOpen': '{text} - öppna filen {name}',
   'awr.fileDownload': 'Ladda ner {name}',
   'awr.fileGone': 'finns inte längre bland filerna',
   'awr.fileNoPreview':

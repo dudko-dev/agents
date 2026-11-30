@@ -16,6 +16,9 @@ An everyday assistant that runs entirely in the browser, built on
   proxy. These three make no images here. Cloudflare Workers AI / AI Gateway is not offered
   either: neither endpoint answers a browser's preflight (checked 2026-11-28), so it cannot be
   called without a server in between (see "A provider that was removed").
+- **Or your own model server** ("Local server"): Ollama, LM Studio, llama.cpp's `llama-server`,
+  vLLM or any OpenAI-compatible server - on your computer (then nothing leaves it, and usually no
+  key is needed) or at an https address of yours (see "A local server").
 - **Three models, picked for you** from the provider's own list: a smart one plans and writes the
   answer, a balanced one does the work, a fast one takes the light steps. Each can be changed -
   to a model of ANY connected provider. With two or more providers, **Auto across providers**
@@ -100,6 +103,73 @@ pnpm nx test:e2e app      # browser tests, every provider scripted
 
 See [CLAUDE.md](CLAUDE.md) for the layout and the rules.
 
+## A local server
+
+"Local server" on the start screen (or Settings → Providers) connects the app to an
+OpenAI-compatible server of your own. The page calls it straight from the browser, like any
+provider - there is no relay of ours - so a server on your computer sees requests from the origin
+`https://agent.dudko.dev`, and must be told to accept them (CORS). The form has the address, an
+optional key (only if the server asks for one; kept in the vault, sent to that address only), the
+context window, how tools are called and whether the models read pictures; "Test connection"
+lists the models (how many, the first few, and the address as the app will use it) and stores
+nothing. A server on this computer keeps everything on it; a server elsewhere (any https
+address) gets what any provider gets - the chat, the files sent with it, the key if there is one.
+
+How to start each server for the app (from each server's docs, read 2026-11-30; what was not
+checked is said below the table):
+
+| Server | Address | Let it accept the page |
+| --- | --- | --- |
+| Ollama | `http://localhost:11434/v1` | `OLLAMA_ORIGINS=https://agent.dudko.dev ollama serve`; macOS app: `launchctl setenv OLLAMA_ORIGINS "https://agent.dudko.dev"`, then restart it; Linux service: `systemctl edit ollama.service` → `[Service]` `Environment="OLLAMA_ORIGINS=https://agent.dudko.dev"`, `systemctl daemon-reload`, restart; Windows: a user environment variable, then restart Ollama. |
+| LM Studio | `http://localhost:1234/v1` | Developer → Server Settings → **Enable CORS**, or `lms server start --cors`. |
+| llama.cpp (`llama-server`) | `http://localhost:8080/v1` (newer builds default to port 9931) | Nothing by default (`--cors-origins` defaults to `*`). With `--tools`, `--agent` or MCP on it falls back to localhost: add `--cors-origins https://agent.dudko.dev` - one origin. Tool calls need `--jinja` (on by default now). |
+| vLLM | `http://localhost:8000/v1` | `vllm serve <model> --allowed-origins '["https://agent.dudko.dev"]'` (JSON; cross-origin access is off by default since 0.32.0). `--api-key` if you want a key. |
+
+Checked, with the source (2026-11-30): llama-server's default port 9931, `--cors-origins`
+(default `*`, `localhost` with `--tools` / `--agent` / MCP) and `--jinja` (on) - its
+`tools/server/README.md` on `master`; vLLM's empty default `allowed_origins` since 0.32.0 - the
+CVE-2026-115917 advisories (some docs still show the old `['*']`); Ollama's default window -
+docs.ollama.com/context-length. **Not checked**: Ollama's default list of allowed origins
+(localhost-like only, as recalled); that llama-server sends a list of `--cors-origins` as one
+header value (why the table says one origin); LM Studio's menu path and that its CORS is off
+unless set; what Ollama does with a prompt longer than its window (cut or dropped, silently or
+not).
+
+- **The window.** Only vLLM's listing says the window it runs a model with (`max_model_len`);
+  the others' do not (llama-server's `n_ctx_train` is the TRAINED window, not used; nothing
+  else in its `meta` is read). Without one the app assumes 4,096 tokens - Ollama's own default
+  on a machine with less than 24 GiB of VRAM (32k up to 48 GiB, 256k above:
+  docs.ollama.com/context-length, read 2026-11-30). Set the window the server was started with
+  in the form (Ollama: `OLLAMA_CONTEXT_LENGTH`, llama-server: `-c`, vLLM: `--max-model-len`).
+- **Tools.** By default the app asks for tool calls in the core's prompted JSON ("Through
+  instructions"), which any model can write; "Native function calling" is for a model and a
+  server that support it. A run that uses a model without native tool calls runs ALL its stages
+  prompted (the core's tool mode is one per run) - so Auto across providers gives such a model
+  no role while a model with native tool calls is connected.
+- **Pictures** are off unless you say the models read them.
+- **Roles.** Its models are free and of unknown quality: alone they take the three roles by size
+  (the biggest plans and answers). With a cloud provider connected and Auto across providers on
+  (the default once two providers are connected), Smart is always a cloud model, and a local
+  model takes Balanced or Fast only when its tool calls are native and its window is at least
+  128k. With Auto across providers off, Auto is the three of the provider that answers in the
+  chat - all three local when that is the local server.
+- **Browsers.** Chrome / Edge (the prompt since 142) and Firefox (rolled out from 151, on by
+  default since 153) may ask whether the site may reach this device or your network: allow it (a
+  refusal is said in words, with where to turn it back on; the app asks the browser only for a
+  server on this device or at a local-network address, by its host). **Safari does not work**:
+  it treats `http://localhost` from an https page as mixed content (WebKit bug 171934, open on
+  2026-11-30). A server on ANOTHER computer of your network (`http://192.168.…`) is refused by
+  the browsers and by the app's Content-Security-Policy - give it an https address (a reverse
+  proxy with a certificate) and enter that.
+- **Not checked by the app's tests**: they run the page on `http://127.0.0.1` (the server on
+  another port, so CORS applies), not on an https page. The real path - `https://agent.dudko.dev`
+  calling `http://localhost`: mixed content, Chrome's Local Network Access prompt, and its
+  `targetAddressSpace: 'loopback'` option, which Chrome's guide asks for and the app does not
+  set - must be checked once in a real browser.
+- When the server cannot be reached, the error says which case it is: nothing listens there; it
+  answered a plain request but refused this page (CORS - with the setting to change, guessed by
+  the port); or the browser's permission is off.
+
 ## Web search
 
 Settings → Web search (shown when a connected provider can search): **Search the web** is off
@@ -134,9 +204,10 @@ nothing is switched or retried by itself.
 | Folders | `/attachments` (sent with a message), `/uploads` (the Files panel), `/media` (generated pictures), anything else the assistant wrote |
 | One file | at most 10 MB; a larger one, or one the browser has no room for, is refused in words |
 | An attached PDF | converted when attached, saved when the message is SENT: the PDF as it came, plus `name.md`; one removed before sending leaves nothing. A document over 40 000 characters is sent as its beginning (`name.excerpt.md`) with the path of the whole text |
+| A long paste | the message box holds 4,000 characters (a counter shows near the limit); a paste, dictation or anything a keyboard inserts that would go over it is not inserted and never cut - the whole text becomes `pasted-<date-time>.txt`, saved in `/attachments` when the message is sent (removed or left unsent, nothing is kept; when it cannot be saved, the message is not sent and stays in the box). The assistant gets its first 4,000 characters and the file's path and reads on in the file; an attached `.txt` / `.md` longer than that goes the same way |
 | Download all (.zip) | made in the browser: every file under its path; up to 512 MB of files together, otherwise said in words |
 | An HTML file | drawn in a sandboxed frame: static (its scripts never run), no network, no access to the app; "Source" shows its text |
-| A scanned PDF (no text) | its pages as pictures, when the chat model reads images: the first 20 pages (the rest are named to the model and to you), each the page's own picture out of the PDF made smaller in a worker (1568 px / 1.15 MP, JPEG, at most 800 KB; a page over 40 MP is not decoded), saved when sent as `name-page-N.jpg` next to the PDF and the note `name.scan.md`; the attachment says how many pages the assistant sees. "Reading the scan…: page 3 of 20" above the composer has Stop (the pages read so far go). With a model that reads no images nothing is read, and the attachment and the model are told. A text PDF with scanned pages: its text, and those pages as pictures. Not in the search over your files (no text) |
+| A scanned PDF (no text) | its pages as pictures, when the chat model reads images: the first 20 pages (the rest are named to the model and to you), each page as a viewer shows it, made smaller in a worker (1568 px / 1.15 MP, JPEG, at most 800 KB): the page's pictures in any encoding scanners and fax software write - JPEG, CCITT G3 / G4, JBIG2, JPEG 2000, 1-bit or gray Flate, stencil masks in their ink over what is below -, placed where the page draws them (a page in strips is one page) and turned by its /Rotate; a page whose pictures would decode to more than 40 MP (a 600 dpi A4 page, colour too, is 35), or inflate past 8 bytes a pixel of it, is not decoded - read from the streams' own numbers before anything is decoded or inflated; an encrypted PDF's scanned pages (a password or restrictions) are not read, and both you and the assistant are told why and that a copy saved without protection - printed to PDF, say - can be; a page drawing more than 512 pictures goes as its largest, and the assistant is told, saved when sent as `name-page-N.jpg` next to the PDF and the note `name.scan.md`; the attachment says how many pages the assistant sees. "Reading the scan…: page 3 of 20" above the composer has Stop (the pages read so far go). With a model that reads no images nothing is read, and the attachment and the model are told. A text PDF with scanned pages: its text, and those pages as pictures. Not in the search over your files (no text) |
 | PDF → Markdown, raster → SVG | one Web Worker per job, stopped after 60 s; a trace works on at most 2 megapixels |
 | `sql_load_file` | 8 million characters, 200 000 rows, 200 columns of one file; the task's database stays capped at 64 MB |
 | Images made | 4 per answer; a refusal (no quota on the key) is said in words - never retried, no other model tried |
@@ -353,6 +424,58 @@ Not offered: Anthropic, DeepSeek and Kimi have no embedding API.
   older app lets go of it at once; one that does not (a frozen tab) leaves the search - by words
   too - waiting in the new tab (the assistant says to reload or close the other tabs) until it
   does; then it goes on by itself.
+
+## Models on this device
+
+Search by meaning and speech to text (dictation, voice messages) can run **on this device**
+instead of at a provider: Settings → Memory, "Provider" → **On this device**, and Settings →
+Voice, "Recognised by" → **On this device**. Your recordings and the text of your files and chats
+are not sent anywhere to make it work, and it costs nothing; what the model makes goes on like
+anything you write - a transcript into your message, the passages a search finds to the chat's
+model. Nothing is downloaded until you ask: Settings first shows the size, that it comes from
+Hugging Face (huggingface.co), that it is kept in this browser, what stays and what goes, the
+licence, whether the browser has room for it - only **Download** starts it. A progress bar with
+**Stop** (the files that arrived whole stay, the next download goes on from there), then
+"Downloaded" with **Delete the downloaded model** (asked first: it turns its feature off).
+
+| Model | For | Download | Licence |
+| --- | --- | --- | --- |
+| [multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small) (8-bit) | Search by meaning | 129 MB | MIT |
+| [Whisper base](https://huggingface.co/openai/whisper-base) (8-bit, the default) | Speech to text | 76 MB | Apache-2.0 |
+| [Whisper small](https://huggingface.co/openai/whisper-small) (8-bit) | Speech to text | 240 MB | Apache-2.0 |
+
+Every file comes from a pinned commit of its repository and is kept only at exactly its listed
+size with its listed SHA-256 (both from the repository's own listing). Plus the runtime from this
+site, at the first use: 14.1 MB - onnxruntime-web's WebAssembly (13.6 MB, 3.5 MB compressed) and
+transformers.js with the runtime's JavaScript (525 kB, 146 kB compressed) - nothing of it for
+anyone who never chooses a model here. Sizes here are as Settings says them, and as Chrome's and
+Firefox's storage pages count (a MB is 1,048,576 bytes); Safari's settings count by thousands, so
+there the same files read about 5 % larger. Both models are multilingual. Whisper small makes about
+half the mistakes of base in Russian (OpenAI's paper: 11.4 % against 20.5 % of words wrong on
+FLEURS) for three times the download and the work. The app tells Whisper the app's language and
+Whisper detects no other: to dictate in another language, switch the app's language (Settings →
+App and data) or choose a provider; for a language Whisper does not know it assumes English. A
+long text is embedded in pieces that the model reads whole (it reads 512 tokens), its vector their
+mean.
+
+They run in workers of the app (never on the page's thread) on the CPU, through WebAssembly - not
+WebGPU: onnxruntime-web's WebGPU build is a 25.6 MiB file, over what the site's host serves as one
+file, and the app loads code from its own address only. A model's worker stops after two minutes
+without work (its memory freed); **Stop** on a dictation stops its model at once. After the
+download it works offline: the app's service worker keeps the runtime, on this version and every
+later one while a model is on the device (Settings says "It works offline" once it is kept). A
+model that is on the device is chosen by you and never swapped: deleted while in use, Search by
+meaning turns itself off and says why, and dictation loses its mic - no provider takes over. The
+files are kept in the browser's Cache Storage (`agent-app-device-models`); **Delete everything on
+this device** removes them; a backup does not carry them (they can be downloaded again - a backup
+restored on another device says the model is not there).
+
+On an iPhone the browser closes a tab that takes too much memory, without a warning and at a
+limit it does not publish: Settings warns before the download of any model there, and does not
+offer Whisper small (over 200 MB) at all - nor on a device that says it has 2 GB of memory or
+less; there the two models never run at the same time. An iPhone before iOS 16.4 (no WebAssembly
+SIMD) is not offered a model at all. Safari may also delete a site's storage after 7 days without
+a visit unless it is on the Home Screen. Not tried on an iPhone yet.
 
 ## MCP servers
 

@@ -17,6 +17,9 @@ const qu: Catalog = {
   'prov.deepseek': 'DeepSeek modelokuna.',
   'prov.qwen': 'Alibaba Cloudpa Qwen modelonkuna.',
   'prov.kimi': 'Moonshot AIpa Kimi modelonkuna.',
+  'prov.local':
+    'Kikiykipa servidorniyki: Ollama, LM Studio, llama.cpp, vLLM. Sapanmanta mana llaveyuq; kay computadorapi kaptinqa, imapas mana computadoramanta lluqsinchu.',
+  'prov.localName': 'Kaypi servidor',
   'key.title': '{provider} tinkiy',
   'key.apiKey': 'API llave',
   'key.getKey': 'Maypi llaveta tarinki',
@@ -30,10 +33,51 @@ const qu: Catalog = {
   'key.required': 'Kay campota hunt’ay.',
   'key.region': 'Suyu',
   'key.regionHint': 'Huk llave ruwasqa suyullanpi llamk’an.',
+  'key.baseUrl': 'Servidorpa tiyanan',
+  'key.baseUrlHint': 'OpenAI-wan tupaq tiyanan. Ch’uya http localhost utaq 127.0.0.1-pi kaqlla.',
+  'key.apiKeyOptional': 'API llave (munaspaqa)',
+  'key.apiKeyOptionalHint': 'Servidor mañakuptinlla. Kay tiyananmanlla kachakun.',
+  'key.window': 'Contexto ventana (token)',
+  'key.windowHint':
+    'Servidor qallarichisqa ventanata churay (urapi yanapay imaynatam willan). Ch’usaq: servidor willasqan, mana chayqa 4096.',
+  'key.tools': 'Llamk’anakunata waqyay',
+  'key.toolsHint': 'Mana yachaspaqa, ñawpaqta saqiy: mayqin modelowanpas llamk’an.',
+  'key.images': 'Siq’ikuna',
   'region.international': 'Hawa suyukuna',
   'region.singapore': 'Hawa suyukuna (Singapur)',
   'region.china': 'China',
   'region.beijing': 'China (Pekín)',
+  'opt.toolsPrompted': 'Kamachikuykunawan (mayqin modelopas)',
+  'opt.toolsNative': 'Kikin función waqyay',
+  'opt.imagesNo': 'Modelokunaqa qillqallata ñawinchan',
+  'opt.imagesYes': 'Modelokunaqa siq’ikunatapas ñawinchan',
+  'local.note':
+    'Tiyananta qhawanapaq, aplicaciónqa servidormanta modelokunap listanta mañan. Chaymanta tiyananpas llavepas pakasqa kay navegadorpi waqaychakun.',
+  'local.test': 'Tinkiyta pruebay',
+  'local.testing': 'Pruebachkan…',
+  'local.testOk': 'Servidorqa {url}-pi kutichin. Modelokuna: {count} - {models}',
+  'local.help.title': 'Imaynatam servidorniykita kay p’anqapaq qallarichinki',
+  'local.help.intro':
+    'Aplicaciónqa kay p’anqamanta servidorta waqyan: imapas mana hukninnintachu purin. Servidorta qallarichiy, kay p’anqata ({origin}) chaskichun, chaymanta tiyananta hanaqpi qillqay.',
+  'local.help.address': 'Tiyanan:',
+  'local.help.allow': 'Kay p’anqata chaskichun:',
+  'local.help.ollamaMac':
+    'macOS aplicación: kayta purichiy, chaymanta Ollamata wakmanta qallarichiy:',
+  'local.help.ollamaLinux':
+    'Linux servicio: systemctl edit ollama.service purichiy, kay siq’ita [Service] uranpi yapay, chaymanta systemctl daemon-reload, Ollamatataq wakmanta qallarichiy:',
+  'local.help.lmstudioApp':
+    'Aplicaciónpi: Developer → Server Settings → Enable CORS. Utaq servidorta kayhina qallarichiy:',
+  'local.help.llamaNote':
+    'Llapan p’anqakunata chaskin, --tools, --agent utaq MCP-wan mana purispaqa; musuq versiónkunaqa 9931 puertopi uyarin.',
+  'local.help.window':
+    'Servidor cheqaqta llamk’achisqan contexto ventanata churay (Ollama: OLLAMA_CONTEXT_LENGTH, llama-server: -c, vLLM: --max-model-len).',
+  'local.help.permission':
+    'Chrome, Edge, Firefox ima tapukunkuman kay sitio red-niykipi aparatokunaman chayanmanchu: saqiy.',
+  'local.help.safari':
+    'Safari (Mac, iPhone, iPad) mana saqinchu huk sitio computadoraykipi servidorman chayananta: Chrome, Edge utaq Firefox llamk’achiy.',
+  'local.help.lan':
+    'Red-niykipi huk computadorapi servidorta (http://192.168…) navegadorkunapas aplicaciónpa seguridad kamachikuyninpas mana chaskinchu: https tiyananta quy.',
+  'local.help.more': 'Aswan aplicaciónpa yanapakuyninpi',
   'err.unauthorized': 'Quqqa llaveta mana chaskinchu (401). Llapanta copiasqaykita qhawariy.',
   'err.forbidden': 'Llaveqa kayman mana yaykuyta atinchu (403). Permisonkunata qhawariy.',
   'err.rateLimited': 'Quqqa kunanqa mana munanchu (429): ancha achka mañakuy, utaq cuota tukukun.',
@@ -51,6 +95,27 @@ const qu: Catalog = {
   'err.badResponse': 'Quqqa aplicacionpa mana suyasqanman hina kutichin.',
   'err.invalidCredential':
     'Wakin willakuykunaqa mana proveedorpa munasqan hinachu. Qhawariy hinaspa yapamanta ruway.',
+  'err.localUnreachable':
+    '{url}-pi mana imapas kutichirqanchu. Qhaway servidor kay tiyananpi puertopi purichkanchus. Safari-pi huk sitio mana computadoraykiman chayanchu: Chrome, Edge utaq Firefox llamk’achiy.',
+  'err.localCors':
+    '{url}-pi servidorqa kutichirqan, ichaqa kay p’anqata mana chaskirqanchu (CORS). {origin}-ta chaskichun - {fix} - hinaspa watiqmanta qallarichiy.',
+  'err.localBlocked':
+    'Navegadorqa mana saqinchu kay sitio {url}-man chayananta. Sitiopa configuraciónninpi (tiyanan barra kinrayninpi) red-niykiman utaq kay aparatoman yaykuyta saqiy, hinaspa watiqmanta ruway.',
+  'err.localUrlInvalid':
+    'Kayqa mana servidorpa tiyanannchu. Kayhinata qillqay: http://localhost:11434/v1.',
+  'err.localUrlScheme': 'http:// https:// tiyanankunallata llamk’achiyta atikun.',
+  'err.localUrlInsecure':
+    'Ch’uya http localhost utaq 127.0.0.1-pi kaqlla llamk’an (kay computadora): hukkunapiqa navegadorkuna https p’anqamanta mana chaskinchu, aplicaciónpa seguridad kamachikuyninpas. Huk computadorapi servidorpaqqa https llamk’achiy.',
+  'err.localUrlUserinfo':
+    'Tiyananpi ama usuario sutita nitaq contraseñata churaychu: llaveta kikin camponpi qillqay.',
+  'err.localUrlQuery': 'Tiyananta ? # mana kaqta qillqay.',
+  'err.localUrlOutside':
+    'Aplicaciónqa mana servidorpa tiyananmanta ({base}) hawaman mañakuyta kacharqanchu: chay tiyanallam llaveta chaskin.',
+  'err.localWindow': 'Contexto ventanaqa tokenkunap yupaynin, 2048-manta hanaqman.',
+  'err.localNoModels':
+    'Servidorqa kutichin, ichaqa mana chat modelonnchu kan. Ñawpaqta hukta uraykachiy utaq churay (ollama pull llama3.2 hina).',
+  'err.localRun':
+    'Kaypi servidorniyki mana kutichirqanchu. Qhaway purichkanraqchus kay p’anqatapas chaskinchus (Kamachinakuna → Quqkuna → Kaypi servidor).',
   'err.run':
     'Kutichiyqa manam tukusqachu. Yapamanta ruway; sapa kuti kaqlla kaptinqa, proveedorta modelonkunatapas qhawariy configuracionpi.',
   'tiers.title': 'Modelokuna',
@@ -139,6 +204,8 @@ const qu: Catalog = {
   'pdf.scanStop': 'Sayachiy',
   'pdf.scanUnreadable':
     'Kay PDFqa escaneom, manataq ni huk p’anqallanpas siq’i hina ñawinchakurqanchu.',
+  'pdf.scanProtected':
+    'Kay PDFqa contraseñawan amachasqam otaq hark’asqam, chayrayku escaneasqa p’anqankunaqa manam kaypi ñawinchakuyta atikunchu. Amachaynaq waqaychasqa huk copiataqa (ahinataq, PDF hina imprimisqata) ñawinchakuyta atikunmi.',
   'pdf.scanStopped': 'Sayachisqa: {name}-manta manam imapas yapasqachu.',
   'pdf.failed':
     'Kay PDF-ta manam ñawinchayta atikurqanchu. Icha waqllisqa, contraseñawan harkasqa utaq llumpay hatun.',
@@ -425,7 +492,7 @@ const qu: Catalog = {
     'Wañusqa: yanapaqqa manam willañiykikunapi rimanakuyniykikunapipas maskayta atinchu, indicetaq kay aparatomanta pichasqa. Hap’ichiy watiqmanta ruwanapaq.',
   'ks.semTitle': 'Ima niyasqanman hina maskay',
   'ks.semLead':
-    'Ima niyasqaykitapas tarin, qillqasqayki simikunallatachu: “gasfiterumanta factura” tarinman “tubo allichaymanta pago” nisqa willakuyta. Embeddings ruraq tinkisqa proveedor necesitakun, hinallataq wañusqa kachkan prendenaykikama.',
+    'Ima niyasqaykitapas tarin, qillqasqayki simikunallatachu: “gasfiterumanta factura” tarinman “tubo allichaymanta pago” nisqa willakuyta. Embeddings ruraq tinkisqa proveedor necesitakun, utaq kay antawaman uraykachisqa modelo, hinallataq wañusqa kachkan prendenaykikama.',
   'ks.semOn': 'Ima niyasqanman hina maskay',
   'ks.semNoProvider':
     'Manam mayqin tinkisqa proveedorpas kaypi embeddingsta ruranchu (Google, OpenAI, OpenRouter, Qwen ruranku). Hukninta tinkiy kayta prendenaykipaq; simikunawan maskayqa kasqanpi hina llamk’an.',
@@ -441,6 +508,57 @@ const qu: Catalog = {
     'Ima niyasqanman hina maskayqa kikillanmanta wañukurqan: {model} manañam {provider} nisqapa modelonkunapa listanpichu. Manam imapas huk modeloman kachakurqanchu, vectorkunataq chinkachisqa karqan. Wakmanta prendey huk modelota akllanaykipaq.',
   'ks.semOffUnsaved':
     'Ima niyasqanman hina maskayqa kikillanmanta wañukurqan: manam mayqan proveedorpas vectorkunata ruranampaq waqaychasqachu karqan. Manam imapas huk proveedorman kachakurqanchu, vectorkunataq chinkachisqa karqan. Wakmanta prendey, pichus ruranqa chayta akllanaykipaq.',
+  'ks.semOffDevice':
+    'Ima niyasqanman hina maskayqa kikillanmanta wañukurqan: modelonqa manam kay antawapichu - qullusqa, maskana pichasqa, utaq kayqa huk antawam (huk waqaychasqa kopiaqa manam apanchu). Manam imapas mayqan qukuqmanpas kachakurqanchu, vectorkunataq chinkachisqa karqan. Modelota wakmanta uraykachiy wakmanta prendenaykipaq.',
+  'od.title': 'Kay antawapi',
+  'od.unsupported': 'Kay maskanaqa manam atinchu modelokunata antawapi llamk’achiyta.',
+  'od.tooBig':
+    'Kay modeloqa ancha hatunmi kay antawapaq: maskanaqa llamk’ashaqtin wichq’anmanmi. Aswan huch’uyta akllay, utaq huk qukuqta.',
+  'od.downloading': 'Uraykachichkan: {loaded} {total}manta',
+  'od.stop': 'Sayachiy',
+  'od.ready': 'Uraykachisqañam: {size} kay antawapi.',
+  'od.delete': 'Uraykachisqa modelota qulluy',
+  'od.stopped':
+    'Sayachisqa. Hunt’asqa chayamuq willañiqikunaqa waqaychasqam: wakmanta uraykachiyqa chaymanta purin.',
+  'od.failed':
+    'Uraykachiyqa manam tukurqanchu. Manam ima p’akisqapas waqaychakunchu - wakmanta ruray.',
+  'od.consentAsk': '¿{model} kay antawaman uraykachinkichu?',
+  'od.consentWhat':
+    '{size} Hugging Face (huggingface.co) nisqamanta, kay maskanapi kay antawapi waqaychasqa. Kaypim llamk’an: grabacionniykikuna, willañiqikunaykipa rimanakuyniykikunapa qillqanpas manam maymanpas paypaq kachakunchu. Ruwasqanqa qillqasqaykihinam purin: transcripcionqa willakuyniykiman, maskay tarisqan rakikunataq rimanakuypa modelonman. Llamk’achiqnin ({runtime}) kay k’itimanta hamun.',
+  'od.license': 'Saqillay: {license}.',
+  'od.heavy':
+    'Kay antawapaq hatun modelo: iPhone-pi, utaq pisi yuyayniyuq antawapi, maskanaqa llamk’ashaqtin wichq’anmanmi. Ñawpaqta huk pisi kaqwan pruebay.',
+  'od.download': 'Uraykachiy ({size})',
+  'od.start': 'Modelota uraykachiy ({size})…',
+  'od.semNote':
+    'Ñiqichasqa willañiqikunapa rimanakuykunapa qillqanqa vector-man tukun {model} nisqawan kay antawapi: manam imapas chaypaq kachakunchu, mana qullqiyuqmi. Maskay tarisqanqa rimanakuypa modelonmanmi rillanpuni, ima qukuqwanpas hina. Ñawpaq kutipiqa unayllan.',
+  'od.first': 'Kayta hap’ichinapaq ñawpaqta modelota uraykachiy.',
+  'od.sttModel': 'Kay antawapi modelo',
+  'od.sttNote':
+    'Kunkaykiqa qillqaman tukun Whisper nisqawan kay antawapi: grabacionqa manam kachakunchu, mana qullqiyuqmi; chaymantataq qillqaqa rimanakuypa modelonman rin qillqasqaykihina. Whisperqa aplicacionpa siminta ({language}) chaskin, manataq huk simita riqsinchu: huk simipi rimanaykipaq, aplicacionpa siminta tikray ({where}) utaq huk qukuqta akllay. Whisper base aswan utqaymi; Whisper small aswan pisita pantan (runasimi rusopi kuskan hina), ichaqa kinsa kuti aswan hatunmi uraykachiypi llamk’aypipas.',
+  'od.messagesNote':
+    'Kunka willakuyqa llamk’anaykipa willañiqinhinam waqaychakun, kay antawapitaq qillqakun yanapaq kutichiyninta yuyaymanachkaptin: grabacionqa kaypim qhepan, qillqantaq rimanakuypa modelonman rin.',
+  'od.sttMissing': 'modeloqa manam kay antawapichu (Kamachinakuna → Kunka nisqapi uraykachiy)',
+  'od.sttFailed':
+    'kay antawapi modeloqa manam llamk’ayta atirqanchu (maskanaqa yuyayninta pisichkanmanmi)',
+  'od.sttTimeout': 'kay antawapi modeloqa ancha unaytam llamk’arqan, sayachisqataq karqan',
+  'od.sttAbsent':
+    'Rimay riqsiyqa kay antawapaq churasqam, ichaqa {model} manam kaypichu - qullusqa, maskana pichasqa, utaq kayqa huk antawam. Uraypi uraykachiy, utaq huk qukuqta akllay: chaykamaqa manam rimay riqsiy kanchu.',
+  'od.offline': 'Mana llikawan llamk’an: modelopas llamk’achiqninpas kaypim waqaychasqa.',
+  'od.mayEvict':
+    'Maskanaqa qulluyta atin antawapi k’iti pisiptin - Safaritaq, mana Qallariy pantallaman yapasqa k’itipaq, 7 p’unchaw mana watukusqa kaptin. Wakmanta uraykachiyta atikun.',
+  'od.noSpace':
+    'Manam aypanchu k’iti: maskanaqa kay k’itipaq {free} saqin, modelotaq {size} munan. K’itita kacharichiy, utaq huk qukuqta akllay.',
+  'od.deleteAskSearch':
+    '¿{model} ({size}) kay antawamanta qulluykuchu? Ima niyasqanman hina maskayqa wañun, vectorninkunataq qullukun. Wakmanta uraykachispa prendeyta atinki.',
+  'od.deleteAskVoice':
+    '¿{model} ({size}) kay antawamanta qulluykuchu? Kay antawapi rimay riqsiyqa sayan wakmanta uraykachinaykikama - manam mayqan qukuqpas rantinchu.',
+  'od.errMissing':
+    'Kunka willakuyqa manam qillqakuyta atirqanchu: modeloqa manam kay antawapichu (Kamachinakuna → Kunka nisqapi uraykachiy).',
+  'od.errTimeout':
+    'Kunka willakuyqa manam qillqakuyta atirqanchu: kay antawapi modeloqa ancha unaytam llamk’arqan, sayachisqataq karqan.',
+  'od.errFailed':
+    'Kunka willakuyqa manam qillqakuyta atirqanchu: kay antawapi modeloqa manam llamk’ayta atirqanchu (maskanaqa yuyayninta pisichkanmanmi).',
   'ks.semSends':
     'Prendesqa kaptinqa, indexasqa archivoykikunapa chatniykikunapa qillqan {provider} ({model}) nisqaman llaveykiwan kachakun, as asllamanta, hinaspa vectorman tukun - ima niyasqanta rikuchiq yupay listakuna. Sapa maskaypas tapukuyninta kachan. Vectorkunaqa kay dispositivopi qhepakun; copia de seguridadqa manam apanchu (qillqamanta wakmanta rurakun). Wañuchiyqa chinkachin.',
   'ks.semSwitchAsk':
@@ -466,6 +584,9 @@ const qu: Catalog = {
   'ks.semFail.unusable':
     'modeloqa mana waqaychay atina vectorkunata kacharirqan (mañakusqamanta utaq waqaychasqakunamanta hukniray hatun kayniyuq): huk embeddings modelota akllay.',
   'ks.semFail.failed': 'proveedorpa kutichiyninta mana llamk’achiyta atikurqanchu.',
+  'ks.semFail.deviceMissing': 'modeloqa manañam kay antawapichu.',
+  'ks.semFail.deviceFailed':
+    'kay antawapi modeloqa manam llamk’ayta atirqanchu (maskanaqa yuyayninta pisichkanmanmi).',
   'ks.semQueryFailed':
     'Qhepa maskayqa manam ima niyasqanta llamk’achiyta atirqanchu, simikunawanlla maskarqan.',
   'ks.semSent': 'Kay p’anqamanta kunankama kachasqa: {tokens} token.',
@@ -583,7 +704,7 @@ const qu: Catalog = {
   'mcp.apps': 'Kay servidorpa aplicacionninkuna',
   'mcp.appsFor': 'Servidor {name} aplicacionninkuna',
   'mcp.appsNote':
-    'Huk herramientapa kikin interfaznin, chatpi sapaqchasqa marcupi huk sitiopi rikuchisqa (agent-demo-apps.dudko.workers.dev): manam kay chatta, llaveykikunata nitaq willañiqiykikunata ñawinchayta atinchu. Llamk’achiyta munasqan llamk’anaqa yanapaqpa saqillayninkunallatam qatin, ichaqa “Auto” nisqapi mana ñawirinallapaq kaqqa ñawpaqtaraq tapusunki. Mana hap’ichisqa kanmanta.',
+    'Huk herramientapa kikin interfaznin, chatpi sapaqchasqa marcupi huk sitiopi rikuchisqa (agent-demo-apps.dudko.workers.dev): manam kay chatta, llaveykikunata nitaq willañiqiykikunata ñawinchayta atinchu. Herramientankunaqa herramientakunapaq akllasqayki permisota qatin: Auto nisqapi mana tapuspa purinku; Tapuy nisqapi huk tikrayqa kutichiyniykita suyan; Ñawinchayllapaq nisqapi mana chaskisqachu. Uraypi listapi huk llamk’anaman saqillayta qoptiykiqa, kamachiymanta ñawpaqmi. Mana hap’ichisqa kanmanta.',
   'mcp.questionsNote':
     'Herramienta waqyakuy chaykama huk servidor formulariota hunt’achinaykita mañasunkiman. Kutichiyniykiqa chay servidorllaman rin: manam hayk’aqpas yanapaqman, manataqmi waqaychakunchu.',
   'mcp.err.url':
@@ -707,6 +828,8 @@ const qu: Catalog = {
   'awr.appSandboxBroken':
     'Aplicacionqa marcunta yapamanta cargarqan, chaymi sayachisqa. Yapamanta cargay qallarinanpaq.',
   'awr.appWaiting': 'suyasunki',
+  'awr.appWaitingFocus': 'Aplicación suyasqanman riy',
+  'awr.appPromptsLabel': '“{server}” servidorpa aplicacionnin ima suyasqan',
   'awr.appTag': 'aplicacion',
   'awr.appsCount': 'Aplicacionkuna: {count}',
   'awr.appLoading': 'Aplicacion cargakuchkan…',
@@ -718,6 +841,7 @@ const qu: Catalog = {
   'awr.appMenu': 'Aplicacionpa menun',
   'awr.appReload': 'Aplicacionta yapamanta cargay',
   'awr.appOpenPanel': 'Panelpi kichay',
+  'awr.appTaller': 'Chatmanta aswan hatun - kay aplicacionqa marcun ukhupi kuyun.',
   'awr.appHide': 'Aplicacionta pakay',
   'awr.appServedBy':
     '{server} {uri} hina qun. Manam kay chatta, llaveykikunata nitaq willañiqiykikunata ñawinchayta atinchu.',
@@ -747,7 +871,8 @@ const qu: Catalog = {
   'awr.model': 'Modelo',
   'awr.toolConsent': 'Herramientakunapaq permiso',
   'awr.mode.autopilot': 'Auto',
-  'awr.mode.autopilotHint': 'Llapan herramientakunata mana tapuspa purichiy',
+  'awr.mode.autopilotHint':
+    'Ama hayk’appas tapuy: llapan herramientakuna purin, asistentepa hinallataq huk apppa; huk herramientapaq churasqa kamachiyqa kallanpuni',
   'awr.mode.askWrites': 'Tapuy',
   'awr.mode.askWritesHint':
     'Ñawinchaq herramientakuna chaylla; tapuy codigota purichiqkunamanta utaq willakuykunata tikraqkunamanta ñawpaqta',
@@ -850,6 +975,43 @@ const qu: Catalog = {
   'awr.tooManyImages': '{names}: mana yapasqachu - huk willakuypiqa {max} siq’ikunallam kanman.',
   'awr.messageTooLarge':
     '{names}: mana yapasqachu - willakuyqa {mb} MB-manta aswan hatunmi kanman.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'K’askachisqa qillqa · {count} sananpa',
+    other: 'K’askachisqa qillqa · {count} sananpa',
+  },
+  'awr.dictatedText': {
+    one: 'Rimasqa qillqa · {count} sananpa',
+    other: 'Rimasqa qillqa · {count} sananpa',
+  },
+  'awr.inputLimit': {
+    one: 'Huk willakuypiqa {count} sananpallam kanman',
+    other: 'Huk willakuypiqa {count} sananpallam kanman',
+  },
+  'awr.inputLimitReached': {
+    one: 'Willakuyqa hunt’asqañam: {count} sananpa. Aswan suni k’askachisqa qillqaqa archivo hina tinkisqa.',
+    other:
+      'Willakuyqa hunt’asqañam: {count} sananpa. Aswan suni k’askachisqa qillqaqa archivo hina tinkisqa.',
+  },
+  'awr.longTextRefused': {
+    one: 'Qillqaqa huk willakuypa chaskisqanmanta aswan sunim ({count} sananpa) - mana churasqachu.',
+    other:
+      'Qillqaqa huk willakuypa chaskisqanmanta aswan sunim ({count} sananpa) - mana churasqachu.',
+  },
+  'awr.inputLimitFull': {
+    one: 'Willakuyqa hunt’asqañam: {count} sananpa.',
+    other: 'Willakuyqa hunt’asqañam: {count} sananpa.',
+  },
+  'awr.pastedAsFile': {
+    one: 'K’askachisqa qillqaqa archivo hina tinkisqa: {count} sananpa',
+    other: 'K’askachisqa qillqaqa archivo hina tinkisqa: {count} sananpa',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Rimasqa qillqaqa archivo hina tinkisqa: {count} sananpa',
+    other: 'Rimasqa qillqaqa archivo hina tinkisqa: {count} sananpa',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: mana kay dispositivopi waqaychakuyta atikurqanchu, chayrayku willakuyqa mana apachisqachu. Tiyayta kacharichiy utaq archivota hurquy, chaymanta yapamanta apachiy.',
   'awr.filesEmpty':
     'Manaraqmi archivokuna kanchu. Tinkisqayki, yanapaqpa qillqasqanpas kaypi rikhurinqa.',
   'awr.download': 'Uraykachiy',
@@ -883,6 +1045,7 @@ const qu: Catalog = {
   'awr.kind.text': 'Qillqa',
   'awr.kind.file': 'Archivo',
   'awr.fileOpen': '{name} nisqata kichay',
+  'awr.fileLinkOpen': '{text} - {name} willañiqita kichay',
   'awr.fileDownload': '{name} nisqata uraykachiy',
   'awr.fileGone': 'manañam archivokunapichu',
   'awr.fileNoPreview': 'Kay laya archivoqa manam ñawpaq qhawayniyuqchu. Kichanaykipaq uraykachiy.',

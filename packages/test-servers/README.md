@@ -209,6 +209,8 @@ resource, served by both SDK generations.
 | `flights.search` | `resourceUri: ui://travel/results.html` | read-only; three flights as `structuredContent` (`TRAVEL_FLIGHTS`) and a sentence |
 | `flights.book` | the app, `visibility: ['model', 'app']` | writes; answers `booked:<flight>` |
 | `flights.refresh` | the app, `visibility: ['app']` | read-only, for the app only |
+| `flights.hold` | the app, `visibility: ['app']` | for the app only; writes, not destructive (`readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false` - as a real app's "spend one of the account's" call); answers `held:<flight>` |
+| `flights.cancel` | the app, `visibility: ['app']` | for the app only; destructive (`destructiveHint: true`); answers `cancelled:<booking>` |
 | `flights.admin` | `visibility: ['model']` | for the model only; an app may not call it |
 | `flights.bad` | `resourceUri: ui://travel/bad.html` | its "app" is plain `text/html`: not an app |
 
@@ -222,8 +224,14 @@ ignores the theme: a light document that declares no scheme, with a transparent 
 `ui://travel/results.html` is `text/html;profile=mcp-app` with `_meta.ui.csp.connectDomains` from
 the option, `permissions: { camera: {} }` and `prefersBorder: true`. The app (`travelAppHtml`,
 `src/mcp-app.ts`) speaks the extension's JSON-RPC by hand: it renders the tool's input and
-result, calls `flights.book` / `flights.refresh` / `flights.admin`, asks for a link
-(`TRAVEL_CHECKOUT_URL`), a message (`TRAVEL_MESSAGE`) and a height of 5000 px, and - its buttons
+result, calls `flights.book` / `flights.refresh` / `flights.admin` / `flights.hold` ("Hold a
+seat"; "Hold in a moment": 700 ms later, with the focus moved to its "Note" field, as an app
+timing its request to the person's typing; "Hold on the next press": on the next pointerdown
+anywhere in it, the first click of a double-click) / `flights.cancel` ("Cancel booking"), asks
+for a link (`TRAVEL_CHECKOUT_URL`), a message
+(`TRAVEL_MESSAGE`) and a height of 5000 px ("Taller"), really grows by 300 px a click ("Grow":
+the height it reports is its content's), writes what its own document scrolls into its status
+("Measure": `scroll: <scrollHeight>/<innerHeight>`), and - its buttons
 "Run probes", "Talk to the page", "Leave" - tries the page's DOM, `top.location`, storage,
 cookies, IndexedDB, a popup, navigating the top window, `fetch` and an image to the undeclared
 URL, `fetch` to the declared one, `postMessage` straight to the top window, and navigating

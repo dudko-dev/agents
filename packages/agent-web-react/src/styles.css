@@ -186,7 +186,9 @@
   /* A fling that reaches the end of the transcript stops there: it is not handed on to the
      page, which on a phone would scroll or bounce the whole window. */
   overscroll-behavior: contain;
-  padding: 16px;
+  /* Its top padding, as a property: a tall app's sticky head sits flush with the top (below). */
+  --awr-chat-pad-top: 16px;
+  padding: var(--awr-chat-pad-top) 16px 16px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -1077,6 +1079,28 @@
   field-sizing: content;
   min-height: 2.6em;
 }
+/* The box's counter near its limit (`longText`): quiet, under the end of the input. */
+.awr-composer2__count {
+  align-self: flex-end;
+  margin-top: -4px;
+  padding: 0 6px;
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--awr-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.awr-composer2__count.is-full {
+  color: var(--awr-warn);
+}
+.awr-composer2__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .awr-composer2__interim {
   font-size: 12px;
   color: var(--awr-muted);
@@ -1727,7 +1751,8 @@
     max-width: 100%;
   }
   .awr-chat__body {
-    padding: 12px 10px;
+    --awr-chat-pad-top: 12px;
+    padding: var(--awr-chat-pad-top) 10px 12px;
   }
   .awr-chat__footer {
     padding: 6px 8px 8px;
@@ -3692,4 +3717,146 @@
 }
 .awr-viewer__nav--next {
   right: max(8px, env(safe-area-inset-right, 0px));
+}
+/* An app's prompts where the app is (panel, sheet, full screen): host-drawn chrome ABOVE the
+   frame - a flex item of its own, so the frame's box never meets it, never under the app and never
+   scrolled away with the app's content. It scrolls itself when it is tall; the app keeps the rest. */
+.awr-frame__prompts {
+  position: relative;
+  z-index: 1;
+  flex: 0 1 auto;
+  max-height: 60%;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 8px 10px;
+  border-top: 1px solid color-mix(in srgb, var(--awr-warn) 45%, var(--awr-border));
+  background: var(--awr-bg);
+}
+.awr-frame__prompts:focus {
+  outline: none;
+}
+.awr-frame__prompts .awr-approvals {
+  margin: 0;
+}
+.awr-frame--app.has-prompts .awr-frame__iframe {
+  min-height: 120px;
+}
+button.awr-frame__state {
+  cursor: pointer;
+  background: transparent;
+  font: inherit;
+  font-size: 11px;
+}
+button.awr-frame__state:hover,
+button.awr-frame__state:focus-visible {
+  background: color-mix(in srgb, var(--awr-warn) 14%, transparent);
+}
+.awr-frame__tall {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  padding: 5px 10px;
+  border-top: 1px solid color-mix(in srgb, var(--awr-fg) 14%, var(--awr-border));
+  font-size: 11.5px;
+  color: var(--awr-muted);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.awr-frame__tall .awr-frame__show {
+  margin-left: auto;
+}
+/* A "yes" to an MCP App before it takes a press (`ArmedButton`): shown, not yet armed. */
+.awr-btn.is-arming {
+  opacity: 0.55;
+  cursor: default;
+}
+/* An inline app taller than the view keeps the host's label in sight while it scrolls by: the
+   head sticks to the top of the transcript (`overflow: clip` - not `hidden` - lets it), so a
+   tall app cannot pass for the chat over several screens. A sticky box stops at the scroller's
+   padding: `top` takes the transcript's top padding back (`--awr-chat-pad-top`, set where that
+   padding is), so the head is flush with the visible top and no strip of the app shows above
+   it. A host that changes the transcript's top padding sets the property with it. */
+.awr-frame--app:not(.awr-frame--panel):not(.awr-frame--fullscreen) {
+  overflow: clip;
+}
+.awr-frame--app:not(.awr-frame--panel):not(.awr-frame--fullscreen) > .awr-frame__head {
+  position: sticky;
+  top: calc(-1 * var(--awr-chat-pad-top, 0px));
+  z-index: 2;
+  background: var(--awr-bg);
+  border-radius: 10px 10px 0 0;
+}
+
+/* ── A link in an answer to a workspace file: inline text that reads as a link ───
+   A span (role="button"), never a <button>: a button is one box, and its words could not
+   break across lines with the text around them. */
+.awr-filelink {
+  color: var(--awr-accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  border-radius: 2px;
+  -webkit-tap-highlight-color: transparent;
+}
+.awr-filelink:hover {
+  text-decoration-thickness: 2px;
+}
+.awr-filelink:focus-visible {
+  outline: 2px solid var(--awr-accent);
+  outline-offset: 2px;
+}
+.awr-filelink code {
+  color: inherit;
+}
+/* Its file's preview, over the chat. */
+.awr-filedialog {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(12px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px))
+    max(12px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+  background: color-mix(in srgb, var(--awr-bg) 80%, transparent);
+  color: var(--awr-fg);
+  font-family: var(--awr-font);
+  font-size: 14px;
+}
+.awr-filedialog__panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(760px, 100%);
+  max-height: 100%;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 8px 12px 12px;
+  border: 1px solid var(--awr-border);
+  border-radius: 12px;
+  background: var(--awr-bg);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.35);
+}
+.awr-filedialog__bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.awr-filedialog__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.awr-filedialog .awr-iconbtn {
+  width: 36px;
+  height: 36px;
+}
+.awr-filedialog .awr-fileview {
+  margin: 0;
 }

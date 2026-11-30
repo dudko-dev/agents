@@ -26,6 +26,9 @@ export const en = {
   'prov.deepseek': 'DeepSeek models.',
   'prov.qwen': 'Qwen models from Alibaba Cloud.',
   'prov.kimi': 'Kimi models from Moonshot AI.',
+  'prov.local':
+    'Your own server: Ollama, LM Studio, llama.cpp, vLLM. Usually no key; on this computer, nothing leaves it.',
+  'prov.localName': 'Local server',
 
   // ── the key form ──
   'key.title': 'Connect {provider}',
@@ -41,10 +44,50 @@ export const en = {
   'key.required': 'Fill in this field.',
   'key.region': 'Region',
   'key.regionHint': 'A key works only in the region where it was made.',
+  'key.baseUrl': 'Server address',
+  'key.baseUrlHint': 'Its OpenAI-compatible address. Plain http only at localhost or 127.0.0.1.',
+  'key.apiKeyOptional': 'API key (optional)',
+  'key.apiKeyOptionalHint': 'Only if the server asks for one. It is sent to this address only.',
+  'key.window': 'Context window (tokens)',
+  'key.windowHint':
+    'Set it to the window the server was started with (the help below says how). Empty: what the server lists, else 4,096.',
+  'key.tools': 'Tool calls',
+  'key.toolsHint': 'If unsure, keep the first: it works with any model.',
+  'key.images': 'Pictures',
   'region.international': 'International',
   'region.singapore': 'International (Singapore)',
   'region.china': 'China',
   'region.beijing': 'China (Beijing)',
+  'opt.toolsPrompted': 'Through instructions (any model)',
+  'opt.toolsNative': 'Native function calling',
+  'opt.imagesNo': 'The models read text only',
+  'opt.imagesYes': 'The models also read pictures',
+  'local.note':
+    'To check the address, the app asks the server for its list of models. Then the address and the key are stored encrypted in this browser.',
+  'local.test': 'Test connection',
+  'local.testing': 'Testing…',
+  'local.testOk': 'The server at {url} answers. Models: {count} - {models}',
+  'local.help.title': 'How to start your server for this page',
+  'local.help.intro':
+    'The app calls the server straight from this page: nothing goes through anyone else. Start the server, let it accept this page ({origin}), then enter its address above.',
+  'local.help.address': 'Address:',
+  'local.help.allow': 'Let it accept this page:',
+  'local.help.ollamaMac': 'macOS app: run this, then restart Ollama:',
+  'local.help.ollamaLinux':
+    'Linux service: run systemctl edit ollama.service, add this line under [Service], then systemctl daemon-reload and restart Ollama:',
+  'local.help.lmstudioApp':
+    'In the app: Developer → Server Settings → Enable CORS. Or start the server with:',
+  'local.help.llamaNote':
+    'It accepts every page unless it runs with --tools, --agent or MCP; newer builds listen on port 9931.',
+  'local.help.window':
+    'Set the context window to the one the server really uses (Ollama: OLLAMA_CONTEXT_LENGTH, llama-server: -c, vLLM: --max-model-len).',
+  'local.help.permission':
+    'Chrome, Edge and Firefox may ask whether this site may reach devices on your network: allow it.',
+  'local.help.safari':
+    'Safari (Mac, iPhone, iPad) does not let a website reach a server on your computer: use Chrome, Edge or Firefox.',
+  'local.help.lan':
+    'A server on another computer of your network (http://192.168…) is refused by browsers and by the app’s security policy: give it an https address.',
+  'local.help.more': 'More in the app’s guide',
 
   // ── errors, in words ──
   'err.unauthorized': 'The provider did not accept the key (401). Check that it was copied whole.',
@@ -64,6 +107,26 @@ export const en = {
   'err.badResponse': 'The provider answered in a way the app did not expect.',
   'err.invalidCredential':
     'Some of the details are not in the form the provider uses. Check them and try again.',
+  'err.localUnreachable':
+    'Nothing answered at {url}. Check that the server is running on this address and port. In Safari a website cannot reach your computer: use Chrome, Edge or Firefox.',
+  'err.localCors':
+    'The server at {url} answered but refused this page (CORS). Let it accept {origin} - {fix} - and restart it.',
+  'err.localBlocked':
+    'The browser does not let this site reach {url}. Allow access to your network or this device in the site’s settings (next to the address bar), then try again.',
+  'err.localUrlInvalid': 'This is not a server address. Enter one like http://localhost:11434/v1.',
+  'err.localUrlScheme': 'Only http:// and https:// addresses can be used.',
+  'err.localUrlInsecure':
+    'Plain http works only at localhost or 127.0.0.1 (this computer): from an https page browsers refuse it elsewhere, and so does the app’s security policy. For a server on another computer use https.',
+  'err.localUrlUserinfo':
+    'Put no user name or password in the address: enter the key in its own field.',
+  'err.localUrlQuery': 'Enter the address without ? or #.',
+  'err.localUrlOutside':
+    'The app did not send a request outside the server’s address ({base}): only that address gets the key.',
+  'err.localWindow': 'The context window is a number of tokens, from 2,048 up.',
+  'err.localNoModels':
+    'The server answers, but lists no chat model. Pull or load one on it first (for example ollama pull llama3.2).',
+  'err.localRun':
+    'Your local server did not answer. Check that it is still running and accepts this page (Settings → Providers → Local server).',
   'err.run':
     'The answer could not be finished. Try again; if it keeps happening, check the provider and its models in Settings.',
 
@@ -151,6 +214,8 @@ export const en = {
   'pdf.scanReading': 'Reading the scan {name}: page {page} of {total}',
   'pdf.scanStop': 'Stop',
   'pdf.scanUnreadable': 'This PDF is a scan, and none of its pages could be read as a picture.',
+  'pdf.scanProtected':
+    'This PDF is password-protected or restricted, so its scanned pages cannot be read here. A copy saved without protection (for example, printed to PDF) can be.',
   'pdf.scanStopped': 'Stopped: nothing of {name} was attached.',
   'pdf.failed':
     'This PDF could not be read. It may be damaged, protected with a password, or too large.',
@@ -431,7 +496,7 @@ export const en = {
     'Off: the assistant cannot search your files and chats, and the index is deleted from this device. Turn it on to build it again.',
   'ks.semTitle': 'Search by meaning',
   'ks.semLead':
-    'Also finds what you mean, not only the words you type: “the invoice from the plumber” can find a note about “payment for the pipe repair”. It needs a connected provider that makes embeddings, and it is off until you turn it on.',
+    'Also finds what you mean, not only the words you type: “the invoice from the plumber” can find a note about “payment for the pipe repair”. It needs a connected provider that makes embeddings, or a model downloaded to this device, and it is off until you turn it on.',
   'ks.semOn': 'Search by meaning',
   'ks.semNoProvider':
     'None of your connected providers makes embeddings here (Google, OpenAI, OpenRouter and Qwen do). Connect one of them to turn this on; search by words works as it is.',
@@ -447,6 +512,55 @@ export const en = {
     'Search by meaning turned itself off: {model} is no longer in the list of models of {provider}. Nothing was sent to another model, and the vectors were deleted. Turn it on again to choose a model.',
   'ks.semOffUnsaved':
     'Search by meaning turned itself off: no provider was saved to make the vectors. Nothing was sent to another provider, and the vectors were deleted. Turn it on again to choose who makes them.',
+  'ks.semOffDevice':
+    'Search by meaning turned itself off: its model is not on this device - deleted, cleared by the browser, or this is another device (a backup does not carry it). Nothing was sent to a provider, and the vectors were deleted. Download the model again to turn it back on.',
+  'od.title': 'On this device',
+  'od.unsupported': 'This browser cannot run models on the device.',
+  'od.tooBig':
+    'This model is too big for this device: the browser would close the tab while it runs. Choose a smaller one, or a provider.',
+  'od.downloading': 'Downloading: {loaded} of {total}',
+  'od.stop': 'Stop',
+  'od.ready': 'Downloaded: {size} on this device.',
+  'od.delete': 'Delete the downloaded model',
+  'od.stopped':
+    'Stopped. The files that arrived whole are kept: downloading again goes on from there.',
+  'od.failed': 'The download did not finish. Nothing broken is kept - try again.',
+  'od.consentAsk': 'Download {model} to this device?',
+  'od.consentWhat':
+    '{size} from Hugging Face (huggingface.co), kept in this browser on this device. It runs here: your recordings and the text of your files and chats are not sent anywhere for it. What it makes goes on like anything you write: a transcript into your message, the passages a search finds to the chat’s model. Its runtime ({runtime}) comes from this site.',
+  'od.license': 'Licence: {license}.',
+  'od.heavy':
+    'A big model for this device: on an iPhone, or a device with little memory, the browser may close the tab while it runs. Try it on something short first.',
+  'od.download': 'Download ({size})',
+  'od.start': 'Download the model ({size})…',
+  'od.semNote':
+    'The text of the indexed files and chats is turned into vectors by {model} on this device: nothing is sent to make them, and it is free. What a search finds still goes to the chat’s model, as with any provider. The first time it takes a while.',
+  'od.first': 'Download the model first to turn this on.',
+  'od.sttModel': 'Model on this device',
+  'od.sttNote':
+    'Your voice is turned into text by Whisper on this device: the recording is not sent, and it is free; the text then goes to the chat’s model like anything you type. Whisper is told the app’s language ({language}) and does not detect another: to dictate in another language, switch the app’s language ({where}) or choose a provider. Whisper base is quicker; Whisper small makes fewer mistakes (in Russian about half as many) but is three times the download and the work.',
+  'od.messagesNote':
+    'A voice message is kept as a file of your workspace and transcribed on this device before the assistant plans its answer: the recording stays here, its text goes to the chat’s model.',
+  'od.sttMissing': 'the model is not on this device (download it in Settings → Voice)',
+  'od.sttFailed': 'the model on this device could not run (the browser may be short of memory)',
+  'od.sttTimeout': 'the model on this device took too long and was stopped',
+  'od.sttAbsent':
+    'Speech to text is set to run on this device, but {model} is not here - deleted, cleared by the browser, or this is another device. Download it below, or choose a provider: until then there is no speech to text.',
+  'od.offline': 'It works offline: the model and its runtime are kept here.',
+  'od.mayEvict':
+    'The browser may remove it when the device runs short of space - and Safari, for a site not added to the Home Screen, after 7 days without a visit. It can be downloaded again.',
+  'od.noSpace':
+    'Not enough room: the browser leaves this site {free}, and the model needs {size}. Free some space, or choose a provider.',
+  'od.deleteAskSearch':
+    'Delete {model} ({size}) from this device? Search by meaning turns off and its vectors are deleted. You can download it again and turn it back on.',
+  'od.deleteAskVoice':
+    'Delete {model} ({size}) from this device? Speech to text on this device stops until you download it again - no provider takes over.',
+  'od.errMissing':
+    'The voice message could not be transcribed: the model is not on this device (download it in Settings → Voice).',
+  'od.errTimeout':
+    'The voice message could not be transcribed: the model on this device took too long and was stopped.',
+  'od.errFailed':
+    'The voice message could not be transcribed: the model on this device could not run (the browser may be short of memory).',
   'ks.semSends':
     'On, the text of your indexed files and chats is sent to {provider} ({model}) with your key, a few parts at a time, and turned into vectors - lists of numbers that stand for the meaning. Each search sends its query too. The vectors stay on this device; a backup does not carry them (they are made again from the text). Off deletes them.',
   'ks.semSwitchAsk':
@@ -472,6 +586,9 @@ export const en = {
   'ks.semFail.unusable':
     'the model sent vectors that cannot be kept (another size than asked for, or than the ones kept): choose another embedding model.',
   'ks.semFail.failed': 'the provider’s answer could not be used.',
+  'ks.semFail.deviceMissing': 'the model is not on this device any more.',
+  'ks.semFail.deviceFailed':
+    'the model on this device could not run (the browser may be short of memory).',
   'ks.semQueryFailed': 'The last search could not use meaning, so it searched by words only.',
   'ks.semSent': 'Sent from this page so far: {tokens} tokens.',
   'ks.semSentAbout': 'Sent from this page so far: about {tokens} tokens.',
@@ -587,7 +704,7 @@ export const en = {
   'mcp.apps': 'Apps from this server',
   'mcp.appsFor': 'Apps of the server {name}',
   'mcp.appsNote':
-    'A tool’s own interface, shown in the chat in a sandboxed frame on another site (agent-demo-apps.dudko.workers.dev): it cannot read this chat, your keys or your files. A tool it wants to run follows the same permissions as the assistant’s, except that in Auto one that is not read-only still asks you first. Off by default.',
+    'A tool’s own interface, shown in the chat in a sandboxed frame on another site (agent-demo-apps.dudko.workers.dev): it cannot read this chat, your keys or your files. Its tools follow the permission you chose for tools: under Auto they run without asking, under Ask a change waits for your answer, under Read only it is refused. A permission you give one tool in the list below comes before the mode. Off by default.',
   'mcp.questionsNote':
     'During a tool call a server may ask you to fill in a form. Your answer goes to that server only: never to the assistant, and it is not kept.',
   'mcp.err.url':
@@ -712,6 +829,8 @@ export const en = {
   'awr.appSandboxBroken':
     'The app reloaded its frame, so it was stopped. Reload it to start again.',
   'awr.appWaiting': 'waiting for you',
+  'awr.appWaitingFocus': 'Go to what the app is waiting for',
+  'awr.appPromptsLabel': 'What the app from the server “{server}” is waiting for',
   'awr.appTag': 'app',
   'awr.appsCount': 'Apps: {count}',
   'awr.appLoading': 'Loading the app…',
@@ -722,6 +841,7 @@ export const en = {
   'awr.appMenu': 'App menu',
   'awr.appReload': 'Reload the app',
   'awr.appOpenPanel': 'Open in the panel',
+  'awr.appTaller': 'Taller than the chat - this app scrolls inside its frame.',
   'awr.appHide': 'Hide the app',
   'awr.appServedBy':
     'Served by {server} as {uri}. It cannot read this chat, your keys or your files.',
@@ -750,7 +870,8 @@ export const en = {
   'awr.model': 'Model',
   'awr.toolConsent': 'Permission to run tools',
   'awr.mode.autopilot': 'Auto',
-  'awr.mode.autopilotHint': 'Run every tool without asking',
+  'awr.mode.autopilotHint':
+    'Never ask: every tool runs, the assistant’s and an app’s; a rule set for a tool still applies',
   'awr.mode.askWrites': 'Ask',
   'awr.mode.askWritesHint':
     'Run tools that only read; ask before anything that runs code or changes data',
@@ -849,6 +970,41 @@ export const en = {
   'awr.convertedFrom': 'converted from {name}',
   'awr.tooManyImages': '{names}: not added - at most {max} pictures go in one message.',
   'awr.messageTooLarge': '{names}: not added - this message would be over {mb} MB.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Pasted text · {count} character',
+    other: 'Pasted text · {count} characters',
+  },
+  'awr.dictatedText': {
+    one: 'Dictated text · {count} character',
+    other: 'Dictated text · {count} characters',
+  },
+  'awr.inputLimit': {
+    one: 'A message holds up to {count} character',
+    other: 'A message holds up to {count} characters',
+  },
+  'awr.inputLimitReached': {
+    one: 'The message is full: {count} character. A longer paste is attached as a file.',
+    other: 'The message is full: {count} characters. A longer paste is attached as a file.',
+  },
+  'awr.longTextRefused': {
+    one: 'The text is longer than a message holds ({count} character) - it was not inserted.',
+    other: 'The text is longer than a message holds ({count} characters) - it was not inserted.',
+  },
+  'awr.inputLimitFull': {
+    one: 'The message is full: {count} character.',
+    other: 'The message is full: {count} characters.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Pasted text attached as a file: {count} character',
+    other: 'Pasted text attached as a file: {count} characters',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Dictated text attached as a file: {count} character',
+    other: 'Dictated text attached as a file: {count} characters',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: could not be saved on this device, so the message was not sent. Free some space or remove it, then send again.',
   'awr.filesEmpty': 'No files yet. What you attach and what the assistant writes appears here.',
   'awr.download': 'Download',
   'awr.delete': 'Delete',
@@ -880,6 +1036,7 @@ export const en = {
   'awr.kind.text': 'Text',
   'awr.kind.file': 'File',
   'awr.fileOpen': 'Open {name}',
+  'awr.fileLinkOpen': '{text} - open the file {name}',
   'awr.fileDownload': 'Download {name}',
   'awr.fileGone': 'no longer in the files',
   'awr.fileNoPreview': 'This kind of file has no preview. Download it to open it.',

@@ -61,6 +61,7 @@ function Assistant() {
 - [The agent's notebook, and what it fetched](#the-agents-notebook-and-what-it-fetched)
 - [Tool cards: a call drawn in the answer](#tool-cards-a-call-drawn-in-the-answer)
 - [Attachments: images, PDFs, files, URLs](#attachments-images-pdfs-files-urls)
+  - [A limit on the message box: long pastes as files](#a-limit-on-the-message-box-long-pastes-as-files)
 - [Saved chats (IndexedDB)](#saved-chats-indexeddb)
 - [Workspace (virtual file system)](#workspace-virtual-file-system)
 - [Tool consent](#tool-consent)
@@ -162,10 +163,11 @@ page that can move is moved, header and composer with it. For a transcript of yo
 | `commands` / `builtinCommands` / `skillCommands` | slash commands |
 | `attachments` | `false`, or `{ accept, maxBytes, imageMaxDimension, imageMaxPixels, maxSourceBytes, imageMaxSourcePixels, maxImages, maxTotalBytes }`. `maxBytes` (default 20 MB) is the size of what is SENT: an image the composer downscales is judged after downscaling, a file `convertFile` turns into text by the text; the original of either by `maxSourceBytes` (default 50 MB, never below `maxBytes`), and an image's by `imageMaxSourcePixels` (default 200 000 000, read from the file's header before anything is decoded). ONE message holds at most `maxImages` pictures (default 20) and `maxTotalBytes` (default 20 MB) of attachments together, counted as they go - see [below](#attachments-images-pdfs-files-urls) |
 | `convertFile` / `convert` | file → text (e.g. PDF → Markdown), `'when-needed'` or `'always'`; the `ConvertedFile` may carry a `note` for the chip and `images` (`{ name, blob }[]`, e.g. a scan's pages) that go as pictures - [below](#attachments-images-pdfs-files-urls) |
-| `files` | save attachments into a `VirtualFileSystem` under `/attachments/` |
+| `files` | save attachments into a `VirtualFileSystem` under `/attachments/`, each as a NEW file (`report-2.pdf` when `report.pdf` is there) and BEFORE the message goes: when a write fails the message is not sent, said in words (`attachmentSaveFailed`), and the text and the chips stay - [workspace](#workspace-virtual-file-system) |
 | `dropZone` | `'self'` (default), `'window'`, or a ref (`<AgentChat>` passes its panel). Files dropped there are attached, and so are files pasted there with Ctrl+V - in the message field, on anything inside the zone, or with nothing focused when the zone is the window or the last click was inside it. A paste into another field, and pasted text, are left alone |
 | `speech` | `false`, or `{ lang, createRecognizer }` - the mic: the browser's Web Speech API, or your recognizer ([voice](#voice-dictation-voice-messages-read-aloud)) |
 | `voiceMessage` | `true` or `{ maxMs }`: a button beside "+" that records a voice message and attaches it (default `false`) |
+| `longText` / `showInputCounter` | the message box's limit, `{ maxInputChars, excerptChars?, readTool? }` (default `false`: no limit, as before): one character typed into a full box stops, a quiet counter from 90%; any longer text that would go over it - a paste, a drop, a keyboard's chip, an IME's commit, a dictation, a `draft` - becomes the WHOLE text as a `.txt` attachment. `excerptChars` (off unless given; needs `createFileTools` over `files`): a long text attachment reaches the model as its beginning and its path - [below](#a-limit-on-the-message-box-long-pastes-as-files) |
 | `steering` / `showQueued` | typing to the agent while it works; the queue strips ([below](#talking-to-the-agent-while-it-works)) |
 | `showTimer` / `showAgents` / `showApprovalMode` / `showNotices` | toolbar parts. On a compact bar (under `compactWidth`) the timer shows only while a run goes: the last run's time gives way to the model chip (each answer shows its own) |
 | `toolbarExtra` / `toolbarEnd` | your own toolbar content |
@@ -787,7 +789,31 @@ with `imageViewer={false}`, inline under the chips like any other preview; other
 the written files do (SVG as source, HTML in the sandboxed frame); Download as today. `<NamedFileChips text files exclude max>` is the part on its
 own; `<FileChips heading imagesInViewer>` what it draws with.
 
-Labels: `filesWritten`, `filesNamed`, `filesCount`, `showInFiles`, `fileKinds`, `fileOpen`, `fileClose`,
+**A link in the answer itself.** `<WorkspaceFileLink path text>{words}</WorkspaceFileLink>` is
+what a host's Markdown renderer (`renderContent`) draws for a link whose destination is a
+workspace path (`workspacePathOf` of the percent-decoded destination - the same rules): the
+link's words, link-styled (`.awr-filelink`), as a `<span role="button">` - focusable, opened with
+a click, Enter or Space, and words that break across lines like the text around them (a
+`<button>` is one box: a long link would move to the next line whole). Never an `<a href>`:
+nothing is navigated to, no window opened, nothing fetched; a renderer should draw the words as
+words - no link inside them (the app's Markdown makes none). Under `<MessageList files>` it reads
+the transcript's ONE listing (no listing of its own per message; looked up by path in one map) -
+which `<MessageList>` keeps only while `showFileChips` or `showNamedFiles` is on: with both off
+there is no listing, and every link is its words. Only a file the listing has is a link - a path
+it does not have, or no workspace, is the words as plain text. A click reads the file then: a
+picture opens in the image viewer (in the dialog below while `imageViewer={false}`), any other
+kind in the preview the chips use - HTML only in the sandboxed frame, text as text, SVG as its
+source (or as your `renderFileContent` draws it, as the chips do) - in a modal dialog over the
+chat (`.awr-filedialog`: Esc, the backdrop or Close; focus kept inside and returned to the link).
+The dialog keeps the file it opened: one deleted meanwhile is said there (`fileGone`), and it
+opens again only on a click; a picture that cannot be read opens the dialog saying so. A dialog
+opened from inside another (a Markdown file in the preview linking another file) takes the keys
+until it closes - Esc closes the top one only. Its accessible name is `fileLinkOpen(text, name)`
+- the words and the file's name. `files`, `htmlPreview`, `renderFileContent` override what it
+takes from the transcript; the transcript's preview settings are read by an open dialog only,
+so a host's new `renderFileContent` each render does not draw the links again.
+
+Labels: `filesWritten`, `filesNamed`, `filesCount`, `showInFiles`, `fileKinds`, `fileOpen`, `fileClose`, `fileLinkOpen`,
 `fileDownload`, `fileBy`, `fileGone`, `fileNoPreview`, `fileCut`, `fileShowRest`, `fileShowLess`,
 `fileRendered`, `fileSource`, `closePreview`, `fileLines`, `htmlFrameTitle`, `htmlSandboxed`,
 `htmlNoNetwork`, `htmlSourceNote`, `htmlScripts`, `htmlLinkedFiles`, `htmlTooLarge`, `htmlTaller`,
@@ -826,9 +852,14 @@ What the user sees:
   - a **tool call** - "The app “travel” wants to run `flights.book`", its arguments, "Asked by
     the app, not by the agent. This tool changes data on the server “travel”." - **Allow once**,
     **Always allow**, **Deny**. It is the agent's own consent gate (`useAgent().approveAppToolCall`,
-    the core's `approveAppToolCall`): the same rules and modes, except that an app never writes
-    silently - under autopilot its writes still ask - and "Always allow" given to an app is the
-    app's alone. Read-only tools of its server run without a prompt. Denied, the app gets an
+    the core's `approveAppToolCall`): the same rules and modes as the agent's own calls - under
+    Auto (autopilot) nothing is asked, under Ask a write is, a per-tool rule (`'ask'` / `'deny'`)
+    wins over every mode - and "Always allow" given to an app is the app's alone: that tool, that
+    app (its resource), that connection of its server (`McpAppTool.serverId` - a server removed and
+    another added under the same name inherits nothing), kept for the page's life (`useAgent`'s
+    `appToolGrants`: a rebuilt agent or a remounted chat keeps it, a reload forgets it). It never
+    outranks a refusal: a `'deny'` rule or Read-only added later still refuses. Read-only tools of
+    its server run without a prompt. Denied, the app gets an
     error. While a request waits the frame says "waiting for you";
   - a **link** - "The app “travel” wants to open a link. Open it?" with the address, its **host
     highlighted**, and "Opens in a new tab, outside this chat." It opens only on **Open** (in a new
@@ -850,8 +881,41 @@ What the user sees:
     is told `-1`, MCP's "user rejected"). The answer goes to the app only: it is never in the
     transcript, the memory or the model's context; its tokens count in the header's total.
 
-  While an app shown full screen waits for the user, it goes back inline: a prompt is never under
-  an app.
+  **A prompt is drawn where the app is.** While the app is inline, its prompts are in the
+  transcript, with the agent's. In the panel, the phone's sheet or full screen, they are drawn
+  in THAT chrome - host-drawn, above the frame and outside its box (a flex item of the chrome's
+  own, so the frame never covers it and it never scrolls away with the app's content; tall, it
+  scrolls itself and the app keeps the rest) - and the transcript leaves them out: one card,
+  answered where it is (the same buttons, the same queue, `renderApproval` / `renderAppRequest`
+  apply there too). A request belongs to the FRAME that made it (`ApprovalView.app.frame`): two
+  frames of one app each have their own. When a prompt appears in the chrome, the focus moves to
+  its region (`appPromptsLabel`) - never to a button - and only when the person was in the app
+  (its frame, its chrome) or nowhere: a prompt never takes the focus from the message box. Full
+  screen stays full screen (Esc, Exit and the focus guards as before - the prompt is part of the
+  dialog; full screen is one of the package's dialog layers, so Esc is its only while it is the
+  topmost - a picture or a file opened over it takes the keys, one below it gets none). The "waiting for you" badge is a button that takes the focus to the prompt, wherever
+  it is - the region, or this app's card in the transcript (`appWaitingFocus`).
+
+  **An app's "yes" is armed.** The app chooses WHEN its request appears - while the person types,
+  holds a key, or double-clicks something in the app - and its layout decides where. So every
+  button that says yes to an app (a tool call's **Allow once** / **Always allow**, a link's
+  **Open**, a file's **Save file**, sampling's **Allow once** / **Always for this app**, a
+  message's **Put in the message box**) takes a press only once it has been on screen, uncovered
+  and still for `PROMPT_ARM_MS` (500 ms), as a browser's own permission prompts do; until then it
+  is `aria-disabled` and dimmed. It is disarmed again the moment it moves, is covered or leaves
+  the screen, and the wait starts over. A click counts only when its press began after the
+  arming (a pointerdown, or an Enter / Space keydown, on the button), a key repeat never counts,
+  and a key that does not count is swallowed. The buttons that say no are plain - refusing is
+  never delayed - and the agent's own consent cards are as before. `<ArmedButton>` and the pure
+  `createPromptArming` are exported for a host that draws its own cards.
+
+  Guards: the prompt's box never meets the frame's, a pointer on it is the host's, never the
+  app's (`e2e/apps.spec.ts` - the sheet on a phone at 390 and 320 px, the panel on a wide screen
+  -, `e2e/demo-server-app.spec.ts` - full screen at 1280, 390 and 320 px); keys typed in the
+  message box while an app asks on a timer, Space and Enter held, and a double-click on the app's
+  top edge as the prompt appears approve nothing, and a real click after the arming does
+  (`e2e/apps.spec.ts`); the arming itself, the cards and the frame match in
+  `tests/app-prompts.test.ts`.
 
   One question per app at a time; an app cannot pile prompts up. The consent area keeps one
   order: tool calls (the agent's and the apps'), then what apps ask besides (links, messages),
@@ -884,12 +948,19 @@ approval.app // { server, tool, resourceUri } - an app asks, not the agent
 | `renderAppRequest(request, fallback)` | - | draw a link / message / file / sampling request yourself |
 
 The parts on their own: `<McpAppFrame app host variant? theme? defaultCollapsed? onOpenPanel?
-onClosePanel? showCalls? allowFullscreen?>`, `<McpAppLine app note action onAction>`,
+onClosePanel? showCalls? allowFullscreen? renderPrompts? onDisplayChange? onFocusPrompt?>`
+(`renderPrompts`: the app's pending prompts, drawn in its chrome while it is in the panel or full
+screen - and with it a full-screen app stays full screen while it waits; `onDisplayChange(mode)`:
+it went full screen or back inline; `onFocusPrompt`: the badge's click while the prompt is in the
+transcript), `<McpAppLine app note action onAction>`,
 `<AppRequestPrompt requests onAnswer(id, accept, { always? }) renderRequest?>`,
 `useMcpAppHost({ connection, approve, approvals, sandbox?, downloads?, sampling?, sample? })` (what
 `<AgentChat>` uses: `read`, `callTool`, `openLink`, `message`, `downloadFile` and `sample` (each
 present only when on - absent, the app is not offered it), `requests`, `answer`, `draft`,
-`isWaiting`, `sandbox`; `sample` is `useAgent().sampleForApp`), and `<AgentComposer draft={{ id,
+`isWaiting`, `pendingFor(app)` - its consent requests and other requests, what `renderPrompts`
+draws -, `sandbox`; `isApprovalOfApp(approval, app)` is the match - by the frame a request
+names, else by server and resource; `sample` is `useAgent().sampleForApp`), `<ArmedButton
+onActivate armMs?>` and `createPromptArming(armMs?)` (an app's "yes", above; `PROMPT_ARM_MS`), and `<AgentComposer draft={{ id,
 text }}>` (an accepted message, appended once per `id`, never sent). `<MessageList renderApp
 showApps>` draws `message.apps`. A request is an `AppRequestView` - `kind: 'link' | 'message' |
 'download' | 'sampling'`, with `link`, `text`, `download` (`AppDownloadView`: `{ name, mimeType?,
@@ -963,7 +1034,24 @@ a hostile app, `e2e/apps.spec.ts`):
   `visibility` leaves out `'app'`, is refused before anyone is asked.
 - **The host draws the chrome; the host decides the height.** The label, the controls, the menu and
   every prompt are outside the frame - an app can paint a fake "Allow" inside its box, never on
-  yours. Its size is its wish, clamped to 120 - 800 px.
+  yours. Inline, its height is its whole wish (`ui/notifications/size-changed`): the frame has no
+  scroller of its own, and the transcript is the ONE thing that scrolls - a finger over the app
+  on a phone scrolls the chat. The wish is bounded by 120 px and a cap, `appHeightCap`: three
+  heights of the chat's visible transcript (rounded down to 100 px), never less than 800 px and
+  never more than 6000 - so a phone allows about 1800 px, a desktop window about 2400, and an app
+  that grows forever stops there. The app is told the cap as `containerDimensions.maxHeight`
+  (again in `host-context-changed` when the chat's size changes it, not on every pixel). While a
+  frame is shown its cap only grows (`nextAppHeightCap`): a keyboard, a rotation or a relayout for
+  a touch screen never gives an app that was drawn whole a scroller of its own; a new frame starts
+  from the cap of its moment, and the app is told the cap again only when it grows. The
+  chat's height is the smaller of the transcript's box and the window - a chat that is not given
+  a height grows with its frames, and would otherwise raise the cap with each. An app's size
+  reports are applied once per frame drawn (the last of them), so one that swings its height
+  reflows the transcript at most once a frame. Only an app taller than the cap scrolls inside its
+  frame, and the chrome then says so (`appTaller`) with **Open in panel** - and **Full screen**
+  (`appFullscreenEnter`) where the host allows it (`appFullscreen`) and the app declared it.
+  While a tall frame scrolls by, its head - the host's label and menu - sticks to the top of the
+  transcript: an app cannot pass for the chat over several screens.
 
 What it does **not** do, in this version:
 
@@ -1010,8 +1098,8 @@ in the transcript is kept. Esc works while the focus is on the host's chrome - i
 frame the keys are the app's, which the browser gives your page no way to see - so the button is
 always there; the demo's board takes Esc back itself. `inline` is always granted (the way back
 needs no gesture). Each change reaches the app as `ui/notifications/host-context-changed` -
-`displayMode`, and `containerDimensions` (fixed `width` / `height` full screen, `maxHeight` 800
-inline); a reload starts it inline again. **Picture-in-picture is not offered**: a frame that floats
+`displayMode`, and `containerDimensions` (fixed `width` / `height` full screen, `maxHeight` the
+inline cap, `appHeightCap`); a reload starts it inline again. **Picture-in-picture is not offered**: a frame that floats
 over the chat while the user does something else is the easiest place for an app to pass for the
 host's own interface - a fake prompt, a fake composer - and it would have to stay clear of the
 prompts it may cause. An app asking for `pip` is answered with its current mode.
@@ -1179,12 +1267,12 @@ the whole site (`Domain=example.com`) are the app's to read and to set. Use a do
 when your site has such cookies.
 
 Labels: `appFrom`, `appSandboxed`, `appSandboxedOrigin`, `appSandboxOrigin`, `appSandboxFallback`,
-`appSandboxReasons`, `appSandboxBroken`, `appWaiting`, `appTag`, `appsCount`, `appLoading`, `appFailed`,
-`appUnavailable`, `appHidden`, `appShow`, `appMenu`, `appReload`, `appOpenPanel`, `appHide`,
+`appSandboxReasons`, `appSandboxBroken`, `appWaiting`, `appWaitingFocus`, `appPromptsLabel`, `appTag`, `appsCount`, `appLoading`, `appFailed`,
+`appUnavailable`, `appHidden`, `appShow`, `appMenu`, `appReload`, `appOpenPanel`, `appTaller`, `appHide`,
 `appServedBy`, `appInPanel`, `appBringBack`, `appClosePanel`, `appPanelNote`, `appFrameName`,
 `appRan`, `appRefused`, `approvalLeadApp`, `approvalFromApp`, `appLinkLead`, `appLinkNote`,
 `appLinkOpen`, `appCancel`, `appMessageLead`, `appMessageNote`, `appMessageAccept`,
-`appMessageDiscard`, `appFullscreenBadge`, `appFullscreenExit`, `appFullscreenKey`,
+`appMessageDiscard`, `appFullscreenBadge`, `appFullscreenExit`, `appFullscreenEnter`, `appFullscreenKey`,
 `appDownloadLead`, `appDownloadType`, `appDownloadSize`, `appDownloadSource`, `appDownloadNote`,
 `appDownloadSave`, `appSamplingLead`, `appSamplingSystem`, `appSamplingRole`, `appSamplingImages`,
 `appSamplingTokens`, `appSamplingNote`, `appSamplingAllow`, `appSamplingAlways`, `appSamplingDeny`.
@@ -1340,6 +1428,79 @@ URL('https://…/report.pdf') }] })` — providers that accept links fetch them
 themselves; for the rest the AI SDK downloads them (from a browser: subject to
 CORS).
 
+
+### A limit on the message box: long pastes as files
+
+`longText: { maxInputChars: 4000 }` (composer, or `<AgentChat composer={{ longText }}>`; off by
+default - a host that does not set it gets the box it had: no limit, no counter, nothing routed)
+gives the box ONE limit, counted in UTF-16 code units (what the counter shows: a letter is 1, an
+emoji 2, a line break 1 - a pasted CRLF becomes one LF, as a textarea holds it). The rule: **one
+character typed into a full box is not inserted (typing stops); any longer text that would take the
+box over the limit is never cut - the whole of it becomes a text attachment.** There is no
+`maxLength`: the browser's cuts silently (an Android keyboard's clipboard chip, the phone's own
+dictation, an IME's commit, a text expander), and Safari counts it in graphemes. What each way in
+does:
+
+- **Typing** (`beforeinput` `insertText` of one character, `insertLineBreak` / `insertParagraph`):
+  stopped at the limit - cancelled, nothing else happens. One character is one grapheme
+  (`isOneCharacter`: a letter, an emoji with its modifiers).
+- **A paste** (Ctrl+V / Cmd+V, a context menu, a phone's paste): the `paste` event, then
+  `beforeinput` `insertFromPaste`. One that fits - what is there, minus the selection it replaces,
+  plus the paste (`insertionFits`) - is inserted; one that would go over is NOT inserted and never
+  cut: the whole text becomes a text attachment `pasted-2026-11-30-140509.txt` (`longTextName`;
+  `-2`, `-3`… when the message already holds that name), shown as "Pasted text · 12,345
+  characters" (`pastedText`; its tooltip is the text's beginning) with the usual remove. The box
+  stays as it was. A paste with files keeps the file path. `.txt`, not `.md`: it is plain text as
+  it was given - a paste of code or a log is no document - and every reader of the workspace takes
+  it as text.
+- **Anything else the browser lets the composer cancel** - a drop (`insertFromDrop`), a keyboard's
+  clipboard chip or suggested word and the phone's own dictation (`insertText` of more than one
+  character), a yank (`insertFromYank`) - the same as a paste, decided in `beforeinput`: the box
+  never holds it, not even for one event.
+- **What cannot be cancelled** - an IME's composition (judged when it ends: while it composes the
+  box is the IME's), a spelling fix (`insertReplacementText`: what it replaces is not the
+  selection), a `beforeinput` that is not cancelable: judged after it, in `onChange` and at
+  `compositionend`. When the box went over the limit, the part that was inserted (`overflowOf`:
+  between the common start and end of the box before and after, never splitting an emoji) is
+  taken back out - the box goes back to what it was - and attached whole; one character is just
+  dropped. On a phone whose keyboard composes every word, a word typed into a full box therefore
+  becomes a small file rather than being cut.
+- **A dictation** (the composer's mic) whose words would take the box over the limit goes the same
+  way, whole - even one word: `dictation-….txt`, "Dictated text · N characters" (`dictatedText`).
+  So does a `draft` (an MCP app's message). Several final phrases in one recognizer event all land.
+- **The bounds**: the attachment is held to `maxBytes` and the message's `maxTotalBytes` like any
+  file; over them it is refused in words (`tooLarge`, `messageTooLarge`), never truncated. With
+  `attachments={false}` a long text is refused in words (`longTextRefused`).
+- **The counter**: from 90% of the limit (`INPUT_COUNTER_FROM`, `inputCounterShown`), "3,650 /
+  4,000" (`inputCount`, titled `inputLimit`) under the end of the box, in the warning colour when
+  full; the box is `aria-describedby` it only while it shows. `showInputCounter={false}` hides it.
+- **The polite live region** (always there with a limit): "Pasted text attached as a file: N
+  characters" (`pastedAsFile`, `dictatedAsFile`) when a text became a file - the box did not change,
+  so nothing else would say it -, else `inputLimitReached` at the limit ("… A longer paste is
+  attached as a file."), or `inputLimitFull` with attachments off (no file is promised). Never every
+  keystroke.
+- **What the model gets** - opt-in: `excerptChars` (the app and the demo set 4,000), and only for
+  an agent with the core's `createFileTools` over the same `files` (the note names `readTool`,
+  default `fs_read`; give `ws_read` for `createFileTools(vfs, { prefix: 'ws_' })`). Then
+  `withAttachments(text, files, { excerptChars, readTool })`: a text attachment longer than
+  `excerptChars` that was saved in `files` goes as its BEGINNING - cut at a line's end in the second
+  half of the bound (`textExcerpt`) - a note (`excerptNote`: how many characters and lines of how
+  many, counted as `fs_read` counts them - a last line break starts no line, `lineCountOf` - and
+  "read on with fs_read from line N") and the file's path, named once in the block's heading;
+  never the whole text. Without `excerptChars` every text attachment goes whole, as before. Also
+  with it, a "+" text or Markdown file is excerpted the same way; one the host converted
+  (`convertFile`, `ComposerAttachment.converted`) goes as the host made it - the host decides how
+  much of a document goes.
+- **The file** is the workspace's, written under `/attachments/` when the message is SENT (a
+  removed chip or an unsent draft writes nothing) - as a new file, and before the message goes: a
+  failed write sends nothing ([workspace](#workspace-virtual-file-system)), so an excerpt always has
+  its file and a long text never goes whole for want of one.
+
+Why the bound is the box's own limit: the goal goes to every stage of a run (planner, executor,
+answering) and is paid each time, and later turns see only a clip of it; a message carries at most
+what a person could type, plus a few thousand characters of each long text - enough to know what it
+is - and the agent reads on with its file tools when the answer needs it.
+
 ## Saved chats (IndexedDB)
 
 `history` on `<AgentChat>`: `true` (a default `ChatHistoryStore`), your own
@@ -1378,7 +1539,19 @@ to draw a row yourself and `formatTime(ms)` for the timestamps.
 
 `files` takes the core's `VirtualFileSystem` (IndexedDB, browser only — in Node
 use the real file system). The composer saves attachments into it under
-`/attachments/`, the Files panel shows it live (preview text and images,
+`/attachments/` - each as a NEW file, never over another (`/attachments/report-2.pdf` when
+`report.pdf` is there, or when the same message holds two of that name; `freeAttachmentPath`). A
+host that names attachments itself gives the workspace a `saveAttachment(path, content, { mimeType,
+encoding })` (`AttachmentFiles`): it is asked for `/attachments/<name>`, answers `{ path, created }`
+- where the file is, never over another; `created: false` for the very same file already there -
+and the composer names THAT path to the model and writes nothing itself (the app keeps a file of
+the same bytes once this way). Either way, and
+before the message goes, all or nothing (`saveAttachments`): when one write fails - no room, over
+the workspace's `maxFileBytes`, any error - the files already written for it are deleted again, the
+message is NOT sent, the composer says so (`attachmentSaveFailed`) and keeps the text and the chips
+to send again; nothing reaches the model. The goal names the path each one got. Keep
+`attachments.maxBytes` at or below the workspace's `maxFileBytes` (the core's default is 10 MB, the
+composer's 20 MB): a file between the two is accepted as a chip and refused at send. The Files panel shows it live (preview text and images,
 download, delete, upload), and `createFileTools(files)` gives the agent
 `fs_list`, `fs_read` (read-only), `fs_write` and `fs_delete` over the same
 files — so "summarise the PDF I attached and save the summary next to it"
@@ -1662,7 +1835,8 @@ tokens inside an element with class `awr-theme`.
 | `elicitationFields`, `elicitationInitialDraft`, `elicitationFormAnswer`, `elicitationLink`, `formatCountdown` | the elicitation prompt's pure logic ([above](#questions-from-mcp-servers-elicitation)) |
 | `mcpOAuthProviderOptions` | the options the MCP hooks hand the core's OAuth provider for one server (pure; same subpath) |
 | `useMcpAppHost` | MCP Apps: reads an app from its server, puts its tool calls through the agent's gate, holds its link / message / file / sampling requests ([above](#mcp-apps-a-servers-interface-in-the-chat)); `sandbox: { url, timeoutMs? }` runs apps on an origin of their own ([above](#an-app-on-an-origin-of-its-own)); `downloads`, `sampling` + `sample` turn on what an app may ask for besides ([above](#what-an-app-may-ask-for-besides-a-tool-call)). `mcpAppsRouter` (`./mcp`) is the stable `apps` the MCP hooks return |
-| `McpAppBridge`, `buildMcpAppDocument`, `mcpAppCsp`, `appLinkOf`, `appMessageTextOf`, `clampAppHeight` | the frame's security core, pure: the bridge without a DOM, the shell, the policy, the link and message checks |
+| `McpAppBridge`, `buildMcpAppDocument`, `mcpAppCsp`, `appLinkOf`, `appMessageTextOf`, `clampAppHeight`, `appHeightCap`, `nextAppHeightCap` (`APP_MAX_HEIGHT`, `APP_HEIGHT_SCREENS`, `APP_HEIGHT_CEILING`) | the frame's security core, pure: the bridge without a DOM, the shell, the policy, the link and message checks |
+| `createPromptArming`, `PROMPT_ARM_MS` | an app's "yes" button's input protection, pure: armed after 500 ms shown and still, disarmed by a move; a press from before the arming or a key repeat never counts (`<ArmedButton>` reads the screen for it) |
 | `agentStateReducer` | the pure event → UI reducer |
 | `agentStatusOf(state)` | the status `useAgent` returns: `running` while another tab runs the conversation and this one is `ready` / `idle`, else its own |
 | `pendingApprovalsOf(state)` | the consent requests this tab can answer: pending, and not another tab's (`ApprovalView.remote`) - `useAgent`'s `pendingApprovals` |
@@ -1701,7 +1875,11 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
   attachments), `seeAttachments`, `tooLarge` *(fn: name, mb)*, `tooManyPixels`
   *(fn: name, megapixels)*, `binaryText` *(fn: name)*, `downscaledFrom` *(fn: size - the original's,
   as `bytes` writes it)*, `convertedFrom` *(fn: name)*, `tooManyImages` *(fn: names, max)*,
-  `messageTooLarge` *(fn: names, mb)*, `commandGroups` *(map)*, `commandDescriptions` *(map)*, `thinkingLevels` *(map)*.
+  `messageTooLarge` *(fn: names, mb)*, `pastedText` *(fn: chars)*, `dictatedText` *(fn: chars)*,
+  `inputCount` *(fn: count, max)*, `inputLimit` *(fn: max)*, `inputLimitReached` *(fn: max)*,
+  `inputLimitFull` *(fn: max)*, `pastedAsFile` *(fn: chars)*, `dictatedAsFile` *(fn: chars)*,
+  `longTextRefused` *(fn: max)* ([long pastes](#a-limit-on-the-message-box-long-pastes-as-files)),
+  `attachmentSaveFailed` *(fn: names)* ([workspace](#workspace-virtual-file-system)), `commandGroups` *(map)*, `commandDescriptions` *(map)*, `thinkingLevels` *(map)*.
 - **Voice** ([below](#voice-dictation-voice-messages-read-aloud)): `transcribing`, `micDenied`,
   `micMissing`, `micBusy`, `micUnsupported`, `dictationFailed`, `recordVoiceMessage` (the button),
   `voiceMessage` (a recording in words: the title of a chat it starts until its transcript is
@@ -1732,7 +1910,8 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
   `searchFiltered` *(fn: n)*, `searchTruncated`.
 - **Files of a turn:** `filesWritten` *(fn: n)*, `filesNamed` *(fn: n)*, `filesCount` *(fn: n)*, `showInFiles`, `fileKinds`
   *(map by `html` / `markdown` / `csv` / `json` / `image` / `code` / `text` / `file`)*, `fileOpen`
-  *(fn: name)*, `fileClose` *(fn: name)*, `fileDownload` *(fn: name)*, `fileBy` *(fn: name)*,
+  *(fn: name)*, `fileClose` *(fn: name)*, `fileLinkOpen` *(fn: text, name - a link to a
+  workspace file in an answer, `WorkspaceFileLink`)*, `fileDownload` *(fn: name)*, `fileBy` *(fn: name)*,
   `fileGone`, `fileNoPreview`, `fileCut` *(fn: chars)*, `fileShowRest`, `fileShowLess`,
   `fileRendered`, `fileSource`, `closePreview`, `fileLines` *(fn: n)*.
 - **HTML preview:** `htmlFrameTitle`, `htmlSandboxed`, `htmlNoNetwork`, `htmlSourceNote`,
@@ -1767,14 +1946,14 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
   `stopped` / `cap-per-call` / `cap-per-run` / `unsupported-schema` / `unsupported-mode` /
   `insecure-url` / `invalid-request` / `subagent` / `handler-error` / `invalid-answer` /
   `after-failure` / `no-tool-call`)*, `elicitationDismiss`.
-- **MCP Apps:** `appFrom` *(fn: server)*, `appSandboxed`, `appWaiting`, `appTag`, `appsCount`
+- **MCP Apps:** `appFrom` *(fn: server)*, `appSandboxed`, `appWaiting`, `appWaitingFocus`, `appPromptsLabel` *(fn: server)*, `appTag`, `appsCount`
   *(fn: n)*, `appLoading`, `appFailed` *(fn: reason)*, `appUnavailable` *(fn: server)*, `appHidden`,
-  `appShow`, `appMenu`, `appReload`, `appOpenPanel`, `appHide`, `appServedBy` *(fn: server, uri)*,
+  `appShow`, `appMenu`, `appReload`, `appOpenPanel`, `appTaller`, `appHide`, `appServedBy` *(fn: server, uri)*,
   `appInPanel`, `appBringBack`, `appClosePanel`, `appPanelNote` *(fn: server)*, `appFrameName`
   *(fn: server)*, `appRan` *(fn: names)*, `appRefused`, `approvalLeadApp` *(fn: server)*,
   `approvalFromApp` *(fn: server, readOnly)*, `appLinkLead` *(fn: server)*, `appLinkNote`,
   `appLinkOpen`, `appCancel`, `appMessageLead` *(fn: server)*, `appMessageNote`,
-  `appMessageAccept`, `appMessageDiscard`, `appFullscreenBadge`, `appFullscreenExit`,
+  `appMessageAccept`, `appMessageDiscard`, `appFullscreenBadge`, `appFullscreenExit`, `appFullscreenEnter`,
   `appFullscreenKey`, `appDownloadLead` *(fn: server)*, `appDownloadType` *(fn: mimeType)*,
   `appDownloadSize` *(fn: bytes)*, `appDownloadSource` *(fn: source, server)*, `appDownloadNote`,
   `appDownloadSave`, `appSamplingLead` *(fn: server)*, `appSamplingSystem`, `appSamplingRole`

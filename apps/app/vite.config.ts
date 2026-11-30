@@ -5,6 +5,7 @@ import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin, type Rolldown } from 'vite'
 import { buildManifest } from './src/pwa/manifest.ts'
 import type { ShellPlan } from './src/pwa/sw-core.ts'
+import { RUNTIME_BYTES } from './src/ondevice/models.ts'
 
 const at = (p: string) => fileURLToPath(new URL(p, import.meta.url))
 
@@ -38,12 +39,21 @@ const base = (process.env.APP_BASE ?? '/app/').replace(/\/*$/, '/')
  */
 const WORKER_FILES = new Set<string>()
 /**
- * The document workers (PDF → Markdown: 4.9 MB of WebAssembly; raster → SVG: 1.1 MB) are NOT part
+ * The document workers (PDF → Markdown: 4.9 MB of WebAssembly; raster → SVG: 1.1 MB) and the
+ * on-device models' worker (transformers.js + onnxruntime-web's 13.6 MB of WebAssembly) are NOT part
  * of the app shell: installing the app must not download megabytes for a tool most visits never
  * use. Each is fetched with the first PDF or the first trace, and kept then by the service
  * worker's run-time cache of `/assets/` (cache-first: sw-core.ts), so it works offline afterwards.
  */
-const LAZY_WORKER_ENTRY = /\/src\/tools\/docs\/[\w-]+\.worker\.ts$/
+const LAZY_WORKER_ENTRY = /\/src\/(tools\/docs|ondevice)\/[\w-]+\.worker\.ts$/
+/**
+ * The on-device models' worker files (its entry, its chunks - transformers.js, onnxruntime-web -
+ * and their WebAssembly): not in the shell either, but named in the plan (`ShellPlan.ondevice`),
+ * so the service worker keeps them once a model is on the device - at the download, and on every
+ * later install while one is kept - and the model works offline, after an update too.
+ */
+const ONDEVICE_WORKER_ENTRY = /\/src\/ondevice\/ondevice\.worker\.ts$/
+const ONDEVICE_FILES = new Set<string>()
 /** Worker builds of their own that nothing starts (SQLite's Worker1): left out of the page's bundle. */
 const DEAD_WORKER_ENTRIES = new Set<string>()
 
@@ -82,6 +92,21 @@ const workerFiles = (): Plugin => ({
     for (const f of Object.values(bundle))
       if (f.type === 'chunk' && f.isEntry && dead(f.facadeModuleId))
         DEAD_WORKER_ENTRIES.add(f.fileName)
+    // The on-device runtime: named for the plan's `ondevice`, not the shell.
+    if (
+      Object.values(bundle).some(
+        (f) =>
+          f.type === 'chunk' && f.isEntry && ONDEVICE_WORKER_ENTRY.test(f.facadeModuleId ?? ''),
+      )
+    ) {
+      for (const f of Object.values(bundle)) {
+        if (f.type !== 'chunk' || DEAD_WORKER_ENTRIES.has(f.fileName)) continue
+        ONDEVICE_FILES.add(f.fileName)
+        for (const a of f.viteMetadata?.importedAssets ?? [])
+          if (a.endsWith('.wasm') && bundle[a]) ONDEVICE_FILES.add(a)
+      }
+      return
+    }
     // The document workers stay out of the shell (see LAZY_WORKER_ENTRY).
     if (
       Object.values(bundle).some(
@@ -177,7 +202,27 @@ const appShell = (): Plugin => ({
         ),
         ...[...shell].sort().map((f) => `${base}${f}`),
       ],
+      ondevice: [...ONDEVICE_FILES]
+        .filter((f) => bundle[f])
+        .sort()
+        .map((f) => `${base}${f}`),
     }
+    if (!plan.ondevice.some((u) => u.endsWith('.wasm')))
+      throw new Error('app-shell: the on-device runtime has no WebAssembly in the plan')
+    // The size the consent says (`RUNTIME_BYTES`) is the size of these files, within 1 %.
+    const runtime = [...ONDEVICE_FILES].reduce((n, f) => {
+      const file = bundle[f]
+      if (!file) return n
+      if (file.type === 'chunk') return n + Buffer.byteLength(file.code)
+      return (
+        n +
+        (typeof file.source === 'string' ? Buffer.byteLength(file.source) : file.source.byteLength)
+      )
+    }, 0)
+    if (Math.abs(runtime - RUNTIME_BYTES) > RUNTIME_BYTES / 100)
+      throw new Error(
+        `app-shell: the on-device runtime is ${runtime} bytes, RUNTIME_BYTES says ${RUNTIME_BYTES} (src/ondevice/models.ts)`,
+      )
     if (!sw.code.includes('__APP_SHELL__')) throw new Error('app-shell: no __APP_SHELL__ in sw.js')
     sw.code = sw.code.replaceAll('__APP_SHELL__', JSON.stringify(plan))
   },
@@ -217,6 +262,14 @@ export default defineConfig({
         find: '@dudko.dev/agent-web-react/styles.css',
         replacement: at('../../packages/agent-web-react/dist/styles.css'),
       },
+      // The on-device models (`src/ondevice/`): transformers.js imports onnxruntime-web's WebGPU
+      // build, whose WebAssembly is 25.6 MiB - over the 25 MiB a static asset may be on
+      // Cloudflare. Its WebAssembly-only build instead (CPU; 13.6 MB, its factory bundled): the
+      // file is the app's own, hashed under `/app/assets/`, never a CDN.
+      {
+        find: /^onnxruntime-web\/webgpu$/,
+        replacement: fileURLToPath(import.meta.resolve('onnxruntime-web/wasm')),
+      },
       // The `./mcp` entry (the elicitation queue the MCP manager hands the core): its own file.
       {
         find: '@dudko.dev/agent-web-react/mcp',
@@ -239,6 +292,8 @@ export default defineConfig({
       '@sqlite.org/sqlite-wasm',
       '@dudko.dev/pdf-to-md-core',
       '@dudko.dev/vectorize-core',
+      '@huggingface/transformers',
+      'onnxruntime-web',
     ],
   },
 })

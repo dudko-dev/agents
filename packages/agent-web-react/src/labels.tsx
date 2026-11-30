@@ -148,6 +148,29 @@ export interface AgentLabels {
   tooManyImages: (names: string, max: number) => string
   /** Files left out: the message would carry more than `attachments.maxTotalBytes` (in MB). */
   messageTooLarge: (names: string, mb: number) => string
+  /** A paste too long for the message box, as an attachment's note (`longText`): its length. */
+  pastedText: (chars: number) => string
+  /** The same for a dictation too long for the box. */
+  dictatedText: (chars: number) => string
+  /** The box's counter near its limit (`longText`): "3,650 / 4,000". */
+  inputCount: (count: number, max: number) => string
+  /** The counter's label (its tooltip and accessible name). */
+  inputLimit: (max: number) => string
+  /** Said (politely, to a screen reader too) when the box is full. */
+  inputLimitReached: (max: number) => string
+  /** The same with attachments off: no file is promised. */
+  inputLimitFull: (max: number) => string
+  /** Said to a screen reader when a paste (or any insertion) became a file: its length. */
+  pastedAsFile: (chars: number) => string
+  /** The same for a dictation that became a file. */
+  dictatedAsFile: (chars: number) => string
+  /** A long paste with attachments off: it is not inserted, and not cut either. */
+  longTextRefused: (max: number) => string
+  /**
+   * An attachment could not be written into the workspace (no room, too large, an error): the
+   * message was NOT sent and everything stays in the composer.
+   */
+  attachmentSaveFailed: (names: string) => string
   commandGroups: { commands: string; consent: string; skills: string }
   commandDescriptions: {
     compact: string
@@ -320,6 +343,11 @@ export interface AgentLabels {
   fileOpen: (name: string) => string
   /** The same button while the preview is open. */
   fileClose: (name: string) => string
+  /**
+   * A link in an answer to a workspace file (`WorkspaceFileLink`): the button's accessible name,
+   * from the link's words and the file's name.
+   */
+  fileLinkOpen: (text: string, name: string) => string
   /** The download button of a chip (accessible name). */
   fileDownload: (name: string) => string
   /** On a chip: the subagent that wrote the file. */
@@ -478,6 +506,10 @@ export interface AgentLabels {
   appSandboxBroken: string
   /** The badge while a request of the app waits for the user. */
   appWaiting: string
+  /** The "waiting for you" badge is a button: its title (it takes the focus to the prompt). */
+  appWaitingFocus: string
+  /** The region of an app's prompts drawn in its panel / sheet / full screen chrome. */
+  appPromptsLabel: (server: string) => string
   /** The tag on the tool call an app came with, and the activity summary's count. */
   appTag: string
   appsCount: (n: number) => string
@@ -493,6 +525,8 @@ export interface AgentLabels {
   appMenu: string
   appReload: string
   appOpenPanel: string
+  /** Under an inline app taller than the chat shows inline (`appHeightCap`): it scrolls inside. */
+  appTaller: string
   appHide: string
   /** The note at the bottom of the menu. */
   appServedBy: (server: string, uri: string) => string
@@ -523,6 +557,8 @@ export interface AgentLabels {
   /** The app shown full screen (`<McpAppFrame allowFullscreen>`): the badge, the way back. */
   appFullscreenBadge: string
   appFullscreenExit: string
+  /** The note under an inline app taller than the chat: show it full screen (when it may be). */
+  appFullscreenEnter: string
   /** The key that exits too, shown on the button. */
   appFullscreenKey: string
   /** A file the app asks to save (`<AppRequestPrompt>`). */
@@ -576,6 +612,10 @@ export interface AgentLabels {
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
+/** "12,345 characters" (grouped: a long paste's length is read at a glance). */
+const characters = (n: number) =>
+  `${n.toLocaleString('en-US')} ${n === 1 ? 'character' : 'characters'}`
 
 const kb = (n: number): string =>
   n < 1024
@@ -663,7 +703,10 @@ export const defaultLabels: AgentLabels = {
   thinking: 'Thinking',
   toolConsent: 'Tool consent',
   modes: {
-    autopilot: { label: 'Auto', hint: 'Autopilot — run every tool without asking' },
+    autopilot: {
+      label: 'Auto',
+      hint: 'Never ask: every tool runs - the assistant’s and an app’s. Per-tool rules still apply',
+    },
     'ask-writes': {
       label: 'Ask',
       hint: 'Run read-only tools freely; ask before anything that may change state',
@@ -689,6 +732,19 @@ export const defaultLabels: AgentLabels = {
   convertedFrom: (name) => `converted from ${name}`,
   tooManyImages: (names, max) => `${names}: not added — at most ${max} pictures go in one message.`,
   messageTooLarge: (names, mb) => `${names}: not added — the message would be over ${mb} MB.`,
+  pastedText: (chars) => `Pasted text · ${characters(chars)}`,
+  dictatedText: (chars) => `Dictated text · ${characters(chars)}`,
+  inputCount: (count, max) => `${count.toLocaleString('en-US')} / ${max.toLocaleString('en-US')}`,
+  inputLimit: (max) => `The message holds up to ${max.toLocaleString('en-US')} characters`,
+  inputLimitReached: (max) =>
+    `The message is full: ${max.toLocaleString('en-US')} characters. A longer paste is attached as a file.`,
+  inputLimitFull: (max) => `The message is full: ${max.toLocaleString('en-US')} characters.`,
+  pastedAsFile: (chars) => `Pasted text attached as a file: ${characters(chars)}`,
+  dictatedAsFile: (chars) => `Dictated text attached as a file: ${characters(chars)}`,
+  longTextRefused: (max) =>
+    `The text is longer than a message holds (${max.toLocaleString('en-US')} characters) — it was not inserted.`,
+  attachmentSaveFailed: (names) =>
+    `${names}: could not be saved in the files, so the message was not sent. Free some space or remove it, then send again.`,
   commandGroups: { commands: 'Commands', consent: 'Consent', skills: 'Skills' },
   commandDescriptions: {
     compact: 'Summarise the conversation to free context',
@@ -832,6 +888,7 @@ export const defaultLabels: AgentLabels = {
   },
   fileOpen: (name) => `Open ${name}`,
   fileClose: (name) => `Close preview of ${name}`,
+  fileLinkOpen: (text, name) => (text.trim() === name ? `Open ${name}` : `${text} - open ${name}`),
   fileDownload: (name) => `Download ${name}`,
   fileBy: (name) => `by ${name}`,
   fileGone: 'no longer in the workspace',
@@ -976,6 +1033,8 @@ export const defaultLabels: AgentLabels = {
   },
   appSandboxBroken: 'The app reloaded its frame, so it was stopped. Reload it to start again.',
   appWaiting: 'waiting for you',
+  appWaitingFocus: 'Go to what the app is waiting for',
+  appPromptsLabel: (server) => `What the app from “${server}” is waiting for`,
   appTag: 'app',
   appsCount: (n) => plural(n, 'app', 'apps'),
   appLoading: 'Loading the app…',
@@ -987,6 +1046,7 @@ export const defaultLabels: AgentLabels = {
   appMenu: 'App menu',
   appReload: 'Reload app',
   appOpenPanel: 'Open in panel',
+  appTaller: 'Taller than the chat - this app scrolls inside its frame.',
   appHide: 'Hide app',
   appServedBy: (server, uri) =>
     `Served by ${server} as ${uri}. It cannot read this chat, your keys or your files.`,
@@ -1012,6 +1072,7 @@ export const defaultLabels: AgentLabels = {
   appMessageDiscard: 'Discard',
   appFullscreenBadge: 'full screen',
   appFullscreenExit: 'Exit full screen',
+  appFullscreenEnter: 'Full screen',
   appFullscreenKey: 'Esc',
   appDownloadLead: (server) => `The app “${server}” wants to save a file to your device`,
   appDownloadType: (mimeType) => mimeType ?? 'type not given',

@@ -14,6 +14,9 @@ const pt: Catalog = {
   'prov.deepseek': 'Modelos DeepSeek.',
   'prov.qwen': 'Modelos Qwen da Alibaba Cloud.',
   'prov.kimi': 'Modelos Kimi da Moonshot AI.',
+  'prov.local':
+    'O seu próprio servidor: Ollama, LM Studio, llama.cpp, vLLM. Em geral sem chave; se correr neste computador, nada sai do computador.',
+  'prov.localName': 'Servidor local',
   'key.title': 'Ligar {provider}',
   'key.apiKey': 'Chave de API',
   'key.getKey': 'Onde obter uma chave',
@@ -27,10 +30,51 @@ const pt: Catalog = {
   'key.required': 'Preencha este campo.',
   'key.region': 'Região',
   'key.regionHint': 'Uma chave só funciona na região onde foi criada.',
+  'key.baseUrl': 'Endereço do servidor',
+  'key.baseUrlHint':
+    'O seu endereço compatível com OpenAI. http simples só em localhost ou 127.0.0.1.',
+  'key.apiKeyOptional': 'Chave de API (opcional)',
+  'key.apiKeyOptionalHint': 'Só se o servidor pedir uma. É enviada apenas para este endereço.',
+  'key.window': 'Janela de contexto (tokens)',
+  'key.windowHint':
+    'Indique a janela com que o servidor foi iniciado (a ajuda abaixo diz como). Vazio: o que o servidor indicar, senão 4096.',
+  'key.tools': 'Chamadas de ferramentas',
+  'key.toolsHint': 'Em caso de dúvida, mantenha a primeira: funciona com qualquer modelo.',
+  'key.images': 'Imagens',
   'region.international': 'Internacional',
   'region.singapore': 'Internacional (Singapura)',
   'region.china': 'China',
   'region.beijing': 'China (Pequim)',
+  'opt.toolsPrompted': 'Através de instruções (qualquer modelo)',
+  'opt.toolsNative': 'Chamada de funções nativa',
+  'opt.imagesNo': 'Os modelos só leem texto',
+  'opt.imagesYes': 'Os modelos também leem imagens',
+  'local.note':
+    'Para verificar o endereço, a aplicação pede ao servidor a sua lista de modelos. Depois, o endereço e a chave são guardados cifrados neste navegador.',
+  'local.test': 'Testar a ligação',
+  'local.testing': 'A testar…',
+  'local.testOk': 'O servidor em {url} responde. Modelos: {count} - {models}',
+  'local.help.title': 'Como iniciar o seu servidor para esta página',
+  'local.help.intro':
+    'A aplicação chama o servidor diretamente desta página: nada passa por terceiros. Inicie o servidor, deixe-o aceitar esta página ({origin}) e escreva o seu endereço acima.',
+  'local.help.address': 'Endereço:',
+  'local.help.allow': 'Deixe-o aceitar esta página:',
+  'local.help.ollamaMac': 'Aplicação para macOS: execute isto e depois reinicie o Ollama:',
+  'local.help.ollamaLinux':
+    'Serviço Linux: execute systemctl edit ollama.service, acrescente esta linha em [Service], depois systemctl daemon-reload e reinicie o Ollama:',
+  'local.help.lmstudioApp':
+    'Na aplicação: Developer → Server Settings → Enable CORS. Ou inicie o servidor com:',
+  'local.help.llamaNote':
+    'Aceita qualquer página, a menos que corra com --tools, --agent ou MCP; as versões recentes escutam na porta 9931.',
+  'local.help.window':
+    'Indique a janela de contexto que o servidor usa realmente (Ollama: OLLAMA_CONTEXT_LENGTH, llama-server: -c, vLLM: --max-model-len).',
+  'local.help.permission':
+    'O Chrome, o Edge e o Firefox podem perguntar se este site pode aceder a dispositivos da sua rede: permita.',
+  'local.help.safari':
+    'O Safari (Mac, iPhone, iPad) não deixa um site aceder a um servidor do seu computador: use o Chrome, o Edge ou o Firefox.',
+  'local.help.lan':
+    'Um servidor noutro computador da sua rede (http://192.168…) é recusado pelos navegadores e pela política de segurança da aplicação: dê-lhe um endereço https.',
+  'local.help.more': 'Mais no guia da aplicação',
   'err.unauthorized': 'O fornecedor não aceitou a chave (401). Confirme que a copiou por inteiro.',
   'err.forbidden': 'A chave não tem acesso a isto (403). Verifique as permissões dela.',
   'err.rateLimited':
@@ -49,6 +93,27 @@ const pt: Catalog = {
   'err.badResponse': 'O fornecedor respondeu de uma forma que a aplicação não esperava.',
   'err.invalidCredential':
     'Alguns dados não estão no formato usado pelo fornecedor. Verifique-os e tente novamente.',
+  'err.localUnreachable':
+    'Nada respondeu em {url}. Verifique se o servidor está a correr neste endereço e porta. No Safari um site não consegue aceder ao seu computador: use o Chrome, o Edge ou o Firefox.',
+  'err.localCors':
+    'O servidor em {url} respondeu mas recusou esta página (CORS). Deixe-o aceitar {origin} - {fix} - e reinicie-o.',
+  'err.localBlocked':
+    'O navegador não deixa este site aceder a {url}. Permita o acesso à sua rede ou a este dispositivo nas definições do site (junto à barra de endereço) e tente de novo.',
+  'err.localUrlInvalid':
+    'Isto não é um endereço de servidor. Escreva um como http://localhost:11434/v1.',
+  'err.localUrlScheme': 'Só podem ser usados endereços http:// e https://.',
+  'err.localUrlInsecure':
+    'O http simples só funciona em localhost ou 127.0.0.1 (este computador): noutros sítios os navegadores recusam-no a partir de uma página https, e a política de segurança da aplicação também. Para um servidor noutro computador use https.',
+  'err.localUrlUserinfo':
+    'Não ponha nome de utilizador nem palavra-passe no endereço: escreva a chave no seu próprio campo.',
+  'err.localUrlQuery': 'Escreva o endereço sem ? nem #.',
+  'err.localUrlOutside':
+    'A aplicação não enviou nenhum pedido fora do endereço do servidor ({base}): só esse endereço recebe a chave.',
+  'err.localWindow': 'A janela de contexto é um número de tokens, a partir de 2048.',
+  'err.localNoModels':
+    'O servidor responde, mas não tem nenhum modelo de conversa. Transfira ou carregue um primeiro (por exemplo, ollama pull llama3.2).',
+  'err.localRun':
+    'O seu servidor local não respondeu. Verifique se ainda está a correr e aceita esta página (Definições → Fornecedores → Servidor local).',
   'err.run':
     'Não foi possível concluir a resposta. Tente novamente; se voltar a acontecer, verifique o fornecedor e os seus modelos nas definições.',
   'tiers.title': 'Modelos',
@@ -137,6 +202,8 @@ const pt: Catalog = {
   'pdf.scanStop': 'Parar',
   'pdf.scanUnreadable':
     'Este PDF é uma digitalização, e nenhuma das suas páginas pôde ser lida como imagem.',
+  'pdf.scanProtected':
+    'Este PDF está protegido por palavra-passe ou tem restrições, por isso as suas páginas digitalizadas não podem ser lidas aqui. Uma cópia guardada sem proteção (por exemplo, impressa para PDF) pode.',
   'pdf.scanStopped': 'Parado: nada de {name} foi anexado.',
   'pdf.failed':
     'Não foi possível ler este PDF. Pode estar danificado, protegido por palavra-passe ou ser demasiado grande.',
@@ -421,7 +488,7 @@ const pt: Catalog = {
     'Desligado: o assistente não pode pesquisar nos seus ficheiros e conversas, e o índice é apagado deste dispositivo. Ligue-o para o criar de novo.',
   'ks.semTitle': 'Pesquisa por significado',
   'ks.semLead':
-    'Também encontra o que quer dizer, não só as palavras que escreve: «a fatura do canalizador» pode encontrar uma nota sobre «pagamento da reparação do cano». Precisa de um fornecedor ligado que faça embeddings, e está desligada até a ligar.',
+    'Também encontra o que quer dizer, não só as palavras que escreve: «a fatura do canalizador» pode encontrar uma nota sobre «pagamento da reparação do cano». Precisa de um fornecedor ligado que faça embeddings, ou de um modelo transferido para este dispositivo, e está desligada até a ligar.',
   'ks.semOn': 'Pesquisa por significado',
   'ks.semNoProvider':
     'Nenhum dos fornecedores ligados faz embeddings aqui (Google, OpenAI, OpenRouter e Qwen fazem). Ligue um deles para ativar; a pesquisa por palavras funciona como está.',
@@ -437,6 +504,56 @@ const pt: Catalog = {
     'A pesquisa por significado desligou-se sozinha: {model} já não está na lista de modelos de {provider}. Nada foi enviado a outro modelo, e os vetores foram apagados. Ative-a de novo para escolher um modelo.',
   'ks.semOffUnsaved':
     'A pesquisa por significado desligou-se sozinha: nenhum fornecedor estava guardado para fazer os vetores. Nada foi enviado a outro fornecedor, e os vetores foram apagados. Ative-a de novo para escolher quem os faz.',
+  'ks.semOffDevice':
+    'A pesquisa por significado desligou-se sozinha: o modelo dela não está neste dispositivo - foi apagado, o navegador limpou-o ou este é outro dispositivo (uma cópia de segurança não o leva). Nada foi enviado a um fornecedor e os vetores foram apagados. Transfira o modelo de novo para a voltar a ligar.',
+  'od.title': 'Neste dispositivo',
+  'od.unsupported': 'Este navegador não consegue executar modelos no dispositivo.',
+  'od.tooBig':
+    'Este modelo é grande demais para este dispositivo: o navegador fecharia o separador enquanto corre. Escolha um mais pequeno ou um fornecedor.',
+  'od.downloading': 'A transferir: {loaded} de {total}',
+  'od.stop': 'Parar',
+  'od.ready': 'Transferido: {size} neste dispositivo.',
+  'od.delete': 'Eliminar o modelo transferido',
+  'od.stopped':
+    'Parado. Os ficheiros que chegaram inteiros ficam guardados: transferir de novo continua daí.',
+  'od.failed': 'A transferência não terminou. Nada danificado fica guardado - tente de novo.',
+  'od.consentAsk': 'Transferir {model} para este dispositivo?',
+  'od.consentWhat':
+    '{size} da Hugging Face (huggingface.co), guardados neste navegador neste dispositivo. Funciona aqui: as suas gravações e o texto dos seus ficheiros e conversas não são enviados para lado nenhum por causa dele. O que produz segue como tudo o que escreve: uma transcrição para a sua mensagem, os excertos que uma pesquisa encontra para o modelo da conversa. O ambiente de execução ({runtime}) vem deste site.',
+  'od.license': 'Licença: {license}.',
+  'od.heavy':
+    'Um modelo grande para este dispositivo: num iPhone, ou num aparelho com pouca memória, o navegador pode fechar o separador enquanto corre. Experimente primeiro com algo curto.',
+  'od.download': 'Transferir ({size})',
+  'od.start': 'Transferir o modelo ({size})…',
+  'od.semNote':
+    'O texto dos ficheiros e conversas indexados é transformado em vetores pelo {model} neste dispositivo: nada é enviado para isso e é gratuito. O que uma pesquisa encontra continua a ir para o modelo da conversa, como com qualquer fornecedor. Da primeira vez demora um pouco.',
+  'od.first': 'Transfira primeiro o modelo para ligar isto.',
+  'od.sttModel': 'Modelo neste dispositivo',
+  'od.sttNote':
+    'A sua voz é transformada em texto pelo Whisper neste dispositivo: a gravação não é enviada e é gratuito; o texto segue depois para o modelo da conversa como tudo o que escreve. O Whisper recebe o idioma da aplicação ({language}) e não deteta outro: para ditar noutro idioma, mude o idioma da aplicação ({where}) ou escolha um fornecedor. O Whisper base é mais rápido; o Whisper small erra menos (em russo, cerca de metade), mas é três vezes maior na transferência e no trabalho.',
+  'od.messagesNote':
+    'Uma mensagem de voz é guardada como ficheiro do seu espaço de trabalho e transcrita neste dispositivo antes de o assistente planear a resposta: a gravação fica aqui, o texto vai para o modelo da conversa.',
+  'od.sttMissing': 'o modelo não está neste dispositivo (transfira-o em Definições → Voz)',
+  'od.sttFailed':
+    'o modelo deste dispositivo não conseguiu correr (talvez falte memória ao navegador)',
+  'od.sttTimeout': 'o modelo deste dispositivo demorou demasiado e foi parado',
+  'od.sttAbsent':
+    'O reconhecimento de voz está definido para este dispositivo, mas o {model} não está aqui - foi apagado, o navegador limpou-o ou este é outro dispositivo. Transfira-o abaixo ou escolha um fornecedor: até lá não há reconhecimento de voz.',
+  'od.offline': 'Funciona sem rede: o modelo e o seu ambiente de execução ficam aqui.',
+  'od.mayEvict':
+    'O navegador pode removê-lo quando o dispositivo ficar sem espaço - e o Safari, para um site que não está no ecrã principal, após 7 dias sem visita. Pode ser transferido de novo.',
+  'od.noSpace':
+    'Não há espaço suficiente: o navegador deixa {free} a este site e o modelo precisa de {size}. Liberte espaço ou escolha um fornecedor.',
+  'od.deleteAskSearch':
+    'Apagar {model} ({size}) deste dispositivo? A pesquisa por significado desliga-se e os vetores dela são apagados. Pode transferi-lo de novo e voltar a ligá-la.',
+  'od.deleteAskVoice':
+    'Apagar {model} ({size}) deste dispositivo? O reconhecimento de voz neste dispositivo para até o transferir de novo - nenhum fornecedor o substitui.',
+  'od.errMissing':
+    'Não foi possível transcrever a mensagem de voz: o modelo não está neste dispositivo (transfira-o em Definições → Voz).',
+  'od.errTimeout':
+    'Não foi possível transcrever a mensagem de voz: o modelo deste dispositivo demorou demasiado e foi parado.',
+  'od.errFailed':
+    'Não foi possível transcrever a mensagem de voz: o modelo deste dispositivo não conseguiu funcionar (talvez falte memória ao navegador).',
   'ks.semSends':
     'Ligada, o texto dos ficheiros e conversas indexados é enviado para {provider} ({model}) com a sua chave, algumas partes de cada vez, e transformado em vetores - listas de números que representam o significado. Cada pesquisa envia também a sua consulta. Os vetores ficam neste dispositivo; uma cópia de segurança não os inclui (são refeitos a partir do texto). Desligar apaga-os.',
   'ks.semSwitchAsk':
@@ -463,6 +580,9 @@ const pt: Catalog = {
   'ks.semFail.unusable':
     'o modelo enviou vetores que não podem ser guardados (de outro tamanho que o pedido ou que o dos já guardados): escolha outro modelo de embeddings.',
   'ks.semFail.failed': 'não foi possível usar a resposta do fornecedor.',
+  'ks.semFail.deviceMissing': 'o modelo já não está neste dispositivo.',
+  'ks.semFail.deviceFailed':
+    'o modelo deste dispositivo não conseguiu funcionar (talvez falte memória ao navegador).',
   'ks.semQueryFailed': 'A última pesquisa não pôde usar o significado e pesquisou só por palavras.',
   'ks.semSent': 'Enviado desta página até agora: {tokens} tokens.',
   'ks.semSentAbout': 'Enviado desta página até agora: cerca de {tokens} tokens.',
@@ -579,7 +699,7 @@ const pt: Catalog = {
   'mcp.apps': 'Apps deste servidor',
   'mcp.appsFor': 'Apps do servidor {name}',
   'mcp.appsNote':
-    'A interface própria de uma ferramenta, mostrada no chat numa moldura isolada noutro site (agent-demo-apps.dudko.workers.dev): não pode ler este chat, as suas chaves nem os seus ficheiros. Uma ferramenta que queira executar segue as mesmas permissões que as do assistente, exceto que em «Auto» uma que não é só de leitura pergunta-lhe primeiro na mesma. Desativado por predefinição.',
+    'A interface própria de uma ferramenta, mostrada no chat numa moldura isolada noutro site (agent-demo-apps.dudko.workers.dev): não pode ler este chat, as suas chaves nem os seus ficheiros. As suas ferramentas seguem a permissão que escolheu para as ferramentas: em Auto são executadas sem perguntar, em Perguntar uma alteração espera pela sua resposta e em Só leitura é recusada. Uma permissão que der a uma ferramenta na lista abaixo prevalece sobre o modo. Desativado por predefinição.',
   'mcp.questionsNote':
     'Durante uma chamada a uma ferramenta, um servidor pode pedir-lhe que preencha um formulário. A sua resposta vai só para esse servidor: nunca para o assistente, e não é guardada.',
   'mcp.err.url':
@@ -706,6 +826,8 @@ const pt: Catalog = {
   'awr.appSandboxBroken':
     'A app recarregou a sua moldura, por isso foi parada. Recarregue-a para recomeçar.',
   'awr.appWaiting': 'à sua espera',
+  'awr.appWaitingFocus': 'Ir para o que a app aguarda',
+  'awr.appPromptsLabel': 'O que a app do servidor «{server}» aguarda',
   'awr.appTag': 'app',
   'awr.appsCount': 'Apps: {count}',
   'awr.appLoading': 'A carregar a app…',
@@ -717,6 +839,7 @@ const pt: Catalog = {
   'awr.appMenu': 'Menu da app',
   'awr.appReload': 'Recarregar a app',
   'awr.appOpenPanel': 'Abrir no painel',
+  'awr.appTaller': 'Mais alta do que o chat: esta app desliza dentro da sua moldura.',
   'awr.appHide': 'Ocultar a app',
   'awr.appServedBy':
     'Servida por {server} como {uri}. Não pode ler este chat, as suas chaves nem os seus ficheiros.',
@@ -745,7 +868,8 @@ const pt: Catalog = {
   'awr.model': 'Modelo',
   'awr.toolConsent': 'Permissão para ferramentas',
   'awr.mode.autopilot': 'Auto',
-  'awr.mode.autopilotHint': 'Executar qualquer ferramenta sem perguntar',
+  'awr.mode.autopilotHint':
+    'Nunca perguntar: qualquer ferramenta é executada, do assistente e de uma app; uma regra definida para uma ferramenta continua a valer',
   'awr.mode.askWrites': 'Perguntar',
   'awr.mode.askWritesHint':
     'As ferramentas só de leitura de imediato; perguntar antes de tudo o que execute código ou altere dados',
@@ -854,6 +978,51 @@ const pt: Catalog = {
   'awr.convertedFrom': 'convertido de {name}',
   'awr.tooManyImages': '{names}: não adicionado - cabem no máximo {max} imagens numa mensagem.',
   'awr.messageTooLarge': '{names}: não adicionado - a mensagem passaria de {mb} MB.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Texto colado · {count} carácter',
+    many: 'Texto colado · {count} caracteres',
+    other: 'Texto colado · {count} caracteres',
+  },
+  'awr.dictatedText': {
+    one: 'Texto ditado · {count} carácter',
+    many: 'Texto ditado · {count} caracteres',
+    other: 'Texto ditado · {count} caracteres',
+  },
+  'awr.inputLimit': {
+    one: 'Uma mensagem leva até {count} carácter',
+    many: 'Uma mensagem leva até {count} caracteres',
+    other: 'Uma mensagem leva até {count} caracteres',
+  },
+  'awr.inputLimitReached': {
+    one: 'A mensagem está cheia: {count} carácter. Um texto colado mais longo é anexado como ficheiro.',
+    many: 'A mensagem está cheia: {count} caracteres. Um texto colado mais longo é anexado como ficheiro.',
+    other:
+      'A mensagem está cheia: {count} caracteres. Um texto colado mais longo é anexado como ficheiro.',
+  },
+  'awr.longTextRefused': {
+    one: 'O texto é mais longo do que cabe numa mensagem ({count} carácter) - não foi inserido.',
+    many: 'O texto é mais longo do que cabe numa mensagem ({count} caracteres) - não foi inserido.',
+    other:
+      'O texto é mais longo do que cabe numa mensagem ({count} caracteres) - não foi inserido.',
+  },
+  'awr.inputLimitFull': {
+    one: 'A mensagem está cheia: {count} carácter.',
+    many: 'A mensagem está cheia: {count} caracteres.',
+    other: 'A mensagem está cheia: {count} caracteres.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Texto colado anexado como ficheiro: {count} carácter',
+    many: 'Texto colado anexado como ficheiro: {count} caracteres',
+    other: 'Texto colado anexado como ficheiro: {count} caracteres',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Texto ditado anexado como ficheiro: {count} carácter',
+    many: 'Texto ditado anexado como ficheiro: {count} caracteres',
+    other: 'Texto ditado anexado como ficheiro: {count} caracteres',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: não foi possível guardar neste dispositivo, por isso a mensagem não foi enviada. Liberte espaço ou remova o ficheiro e envie de novo.',
   'awr.filesEmpty':
     'Ainda não há ficheiros. Aqui aparece o que anexar e o que o assistente escrever.',
   'awr.download': 'Transferir',
@@ -887,6 +1056,7 @@ const pt: Catalog = {
   'awr.kind.text': 'Texto',
   'awr.kind.file': 'Ficheiro',
   'awr.fileOpen': 'Abrir {name}',
+  'awr.fileLinkOpen': '{text} - abrir o ficheiro {name}',
   'awr.fileDownload': 'Transferir {name}',
   'awr.fileGone': 'já não está nos ficheiros',
   'awr.fileNoPreview': 'Este tipo de ficheiro não tem pré-visualização. Transfira-o para o abrir.',

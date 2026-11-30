@@ -1,6 +1,7 @@
 // ── Hooks ────────────────────────────────────────────────────────────────────
 export { useAgent } from './hooks/use-agent.js'
 export type {
+  AppToolCall,
   ApproveOptions,
   RunGoalOptions,
   UseAgentOptions,
@@ -125,6 +126,21 @@ export {
   formatClock,
   micProblemText,
   voiceMessageName,
+  textExcerpt,
+  excerptNote,
+  lineCountOf,
+  INPUT_COUNTER_FROM,
+  inputCounterShown,
+  boxLength,
+  insertionFits,
+  isOneCharacter,
+  longTextRoute,
+  overflowOf,
+  longTextName,
+  attachmentFileName,
+  freeAttachmentPath,
+  saveAttachments,
+  dataUrlParts,
 } from './composer.js'
 export type {
   SlashCommand,
@@ -136,6 +152,10 @@ export type {
   AttachmentBounds,
   AttachmentOverLimit,
   AttachmentTransform,
+  AttachmentTextOptions,
+  TextExcerpt,
+  AttachmentFiles,
+  SavedAttachments,
 } from './composer.js'
 export { downscaleImage, imageSizeOf } from './image-resize.js'
 export type { DownscaleOptions, ImageSize } from './image-resize.js'
@@ -277,6 +297,8 @@ export {
   FRAME_MIN_HEIGHT,
 } from './components/SandboxedFrame.js'
 export type { SandboxedFrameProps } from './components/SandboxedFrame.js'
+export { WorkspaceFileLink } from './components/WorkspaceFileLink.js'
+export type { WorkspaceFileLinkProps } from './components/WorkspaceFileLink.js'
 export {
   buildSandboxedDocument,
   escapeAttribute,
@@ -457,7 +479,11 @@ export { McpAppFrame, McpAppLine } from './components/McpAppFrame.js'
 export type { McpAppFrameProps, McpAppLineProps } from './components/McpAppFrame.js'
 export { AppRequestPrompt } from './components/AppRequestPrompt.js'
 export type { AppRequestPromptProps } from './components/AppRequestPrompt.js'
-export { useMcpAppHost } from './hooks/use-mcp-app-host.js'
+export { ArmedButton } from './components/ArmedButton.js'
+export type { ArmedButtonProps } from './components/ArmedButton.js'
+export { createPromptArming, PROMPT_ARM_MS } from './prompt-arming.js'
+export type { PromptArming } from './prompt-arming.js'
+export { isApprovalOfApp, useMcpAppHost } from './hooks/use-mcp-app-host.js'
 export type {
   AppDownloadView,
   AppRequestAnswerOptions,
@@ -468,8 +494,12 @@ export type {
 } from './hooks/use-mcp-app-host.js'
 export {
   APP_DEFAULT_HEIGHT,
+  APP_HEIGHT_CEILING,
+  APP_HEIGHT_SCREENS,
   APP_MAX_HEIGHT,
   APP_MIN_HEIGHT,
+  appHeightCap,
+  nextAppHeightCap,
   appDisplayModeAllowed,
   appDownloadOf,
   appDownloadRefusal,

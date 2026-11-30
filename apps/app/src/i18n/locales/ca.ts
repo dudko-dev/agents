@@ -14,6 +14,9 @@ const ca: Catalog = {
   'prov.deepseek': 'Models DeepSeek.',
   'prov.qwen': "Models Qwen d'Alibaba Cloud.",
   'prov.kimi': 'Models Kimi de Moonshot AI.',
+  'prov.local':
+    'El vostre propi servidor: Ollama, LM Studio, llama.cpp, vLLM. Normalment sense clau; si és en aquest ordinador, res no surt de l’ordinador.',
+  'prov.localName': 'Servidor local',
   'key.title': 'Connecta {provider}',
   'key.apiKey': 'Clau d’API',
   'key.getKey': 'On aconseguir una clau',
@@ -27,10 +30,51 @@ const ca: Catalog = {
   'key.required': 'Omple aquest camp.',
   'key.region': 'Regió',
   'key.regionHint': "Una clau només funciona a la regió on s'ha creat.",
+  'key.baseUrl': 'Adreça del servidor',
+  'key.baseUrlHint':
+    'La seva adreça compatible amb OpenAI. http sense xifrar només a localhost o 127.0.0.1.',
+  'key.apiKeyOptional': 'Clau d’API (opcional)',
+  'key.apiKeyOptionalHint': 'Només si el servidor en demana una. S’envia només a aquesta adreça.',
+  'key.window': 'Finestra de context (tokens)',
+  'key.windowHint':
+    'Indiqueu la finestra amb què s’ha iniciat el servidor (l’ajuda de sota explica com). Buit: el que indica el servidor; si no, 4.096.',
+  'key.tools': 'Crides a eines',
+  'key.toolsHint': 'Si no n’esteu segur, deixeu el primer: funciona amb qualsevol model.',
+  'key.images': 'Imatges',
   'region.international': 'Internacional',
   'region.singapore': 'Internacional (Singapur)',
   'region.china': 'Xina',
   'region.beijing': 'Xina (Pequín)',
+  'opt.toolsPrompted': 'Mitjançant instruccions (qualsevol model)',
+  'opt.toolsNative': 'Crida de funcions nativa',
+  'opt.imagesNo': 'Els models només llegeixen text',
+  'opt.imagesYes': 'Els models també llegeixen imatges',
+  'local.note':
+    'Per comprovar l’adreça, l’aplicació demana al servidor la llista de models. Després l’adreça i la clau es desen xifrades en aquest navegador.',
+  'local.test': 'Prova la connexió',
+  'local.testing': 'S’està provant…',
+  'local.testOk': 'El servidor de {url} respon. Models: {count} - {models}',
+  'local.help.title': 'Com iniciar el servidor per a aquesta pàgina',
+  'local.help.intro':
+    'L’aplicació crida el servidor directament des d’aquesta pàgina: res no passa per ningú més. Inicieu el servidor, feu que accepti aquesta pàgina ({origin}) i escriviu-ne l’adreça a dalt.',
+  'local.help.address': 'Adreça:',
+  'local.help.allow': 'Feu que accepti aquesta pàgina:',
+  'local.help.ollamaMac': 'Aplicació de macOS: executeu això i reinicieu Ollama:',
+  'local.help.ollamaLinux':
+    'Servei de Linux: executeu systemctl edit ollama.service, afegiu aquesta línia a [Service], després systemctl daemon-reload i reinicieu Ollama:',
+  'local.help.lmstudioApp':
+    'A l’aplicació: Developer → Server Settings → Enable CORS. O inicieu el servidor amb:',
+  'local.help.llamaNote':
+    'Accepta qualsevol pàgina tret que s’executi amb --tools, --agent o MCP; les versions noves escolten al port 9931.',
+  'local.help.window':
+    'Poseu la finestra de context que el servidor fa servir de debò (Ollama: OLLAMA_CONTEXT_LENGTH, llama-server: -c, vLLM: --max-model-len).',
+  'local.help.permission':
+    'Chrome, Edge i Firefox poden preguntar si aquest lloc pot accedir a dispositius de la vostra xarxa: permeteu-ho.',
+  'local.help.safari':
+    'Safari (Mac, iPhone, iPad) no deixa que un lloc web accedeixi a un servidor del vostre ordinador: feu servir Chrome, Edge o Firefox.',
+  'local.help.lan':
+    'Un servidor en un altre ordinador de la xarxa (http://192.168…) el rebutgen els navegadors i la política de seguretat de l’aplicació: doneu-li una adreça https.',
+  'local.help.more': 'Més a la guia de l’aplicació',
   'err.unauthorized':
     'El proveïdor no ha acceptat la clau (401). Comprova que l’has copiada sencera.',
   'err.forbidden': 'La clau no hi té accés (403). Revisa’n els permisos.',
@@ -51,6 +95,27 @@ const ca: Catalog = {
   'err.badResponse': 'El proveïdor ha respost d’una manera que l’aplicació no esperava.',
   'err.invalidCredential':
     'Algunes dades no tenen la forma que fa servir el proveïdor. Revisa-les i torna-ho a provar.',
+  'err.localUnreachable':
+    'No ha respost res a {url}. Comproveu que el servidor s’executa en aquesta adreça i port. A Safari un lloc web no pot accedir a l’ordinador: feu servir Chrome, Edge o Firefox.',
+  'err.localCors':
+    'El servidor de {url} ha respost però ha rebutjat aquesta pàgina (CORS). Feu que accepti {origin} - {fix} - i reinicieu-lo.',
+  'err.localBlocked':
+    'El navegador no deixa que aquest lloc accedeixi a {url}. Permeteu l’accés a la xarxa o a aquest dispositiu a la configuració del lloc (al costat de la barra d’adreces) i torneu-ho a provar.',
+  'err.localUrlInvalid':
+    'Això no és una adreça de servidor. Escriviu-ne una com http://localhost:11434/v1.',
+  'err.localUrlScheme': 'Només es poden fer servir adreces http:// i https://.',
+  'err.localUrlInsecure':
+    'L’http sense xifrar només funciona a localhost o 127.0.0.1 (aquest ordinador): en altres llocs els navegadors el rebutgen des d’una pàgina https, i també la política de seguretat de l’aplicació. Per a un servidor en un altre ordinador, feu servir https.',
+  'err.localUrlUserinfo':
+    'No poseu cap nom d’usuari ni contrasenya a l’adreça: escriviu la clau al seu camp.',
+  'err.localUrlQuery': 'Escriviu l’adreça sense ? ni #.',
+  'err.localUrlOutside':
+    'L’aplicació no ha enviat cap sol·licitud fora de l’adreça del servidor ({base}): només aquesta adreça rep la clau.',
+  'err.localWindow': 'La finestra de context és un nombre de tokens, a partir de 2.048.',
+  'err.localNoModels':
+    'El servidor respon, però no té cap model de xat. Primer baixeu-ne o carregueu-ne un (per exemple, ollama pull llama3.2).',
+  'err.localRun':
+    'El servidor local no ha respost. Comproveu que encara s’executa i accepta aquesta pàgina (Configuració → Proveïdors → Servidor local).',
   'err.run':
     'No s’ha pogut acabar la resposta. Torna-ho a provar; si continua passant, revisa el proveïdor i els seus models a la configuració.',
   'tiers.title': 'Models',
@@ -67,12 +132,12 @@ const ca: Catalog = {
   'tiers.mediumHint': 'Fa la major part de la feina.',
   'tiers.cheap': 'Ràpid',
   'tiers.single':
-    'El xat fa servir {model} per a tot. Aquests tres tornen a aplicar-se quan trieu «Automàtic» al xat.',
+    'El xat fa servir {model} per a tot. Aquests tres tornen a aplicar-se quan trieu «Auto» al xat.',
   'tiers.cheapHint': 'Passos senzills, al cost més baix.',
   'tiers.acrossHint':
     'Cada paper es tria entre tots els teus proveïdors: el més potent per a «Intel·ligent», el de millor relació qualitat-preu per a «Equilibrat», el més barat per a «Ràpid». Cada crida va al seu propi proveïdor, amb la seva pròpia clau.',
   'tiers.fallback':
-    'La teva tria, {model} ({provider}), ara no està disponible, així que aquest paper fa servir «Automàtic».',
+    'La teva tria, {model} ({provider}), ara no està disponible, així que aquest paper fa servir «Auto».',
   'tiers.inUse': 'En ús',
   'tiers.inUseHere': 'En ús',
   'tiers.inUseElsewhere': 'En ús: {model} · {provider}',
@@ -140,6 +205,8 @@ const ca: Catalog = {
   'pdf.scanStop': 'Atura',
   'pdf.scanUnreadable':
     "Aquest PDF és un escaneig i no s'ha pogut llegir cap de les seves pàgines com a imatge.",
+  'pdf.scanProtected':
+    'Aquest PDF està protegit amb contrasenya o té restriccions, així que les seves pàgines escanejades no es poden llegir aquí. Una còpia desada sense protecció (per exemple, impresa en PDF) sí que es pot llegir.',
   'pdf.scanStopped': "Aturat: no s'ha adjuntat res de {name}.",
   'pdf.failed':
     'No s’ha pogut llegir aquest PDF. Pot estar malmès, protegit amb contrasenya o ser massa gran.',
@@ -421,7 +488,7 @@ const ca: Catalog = {
     'Desactivat: l’assistent no pot cercar als teus fitxers i xats, i l’índex s’esborra d’aquest dispositiu. Activa-ho per tornar-lo a crear.',
   'ks.semTitle': 'Cerca per significat',
   'ks.semLead':
-    'També troba el que vols dir, no només les paraules que escrius: «la factura del lampista» pot trobar una nota sobre «el pagament de la reparació de la canonada». Cal un proveïdor connectat que faci embeddings, i està desactivada fins que l’activis.',
+    'També troba el que vols dir, no només les paraules que escrius: «la factura del lampista» pot trobar una nota sobre «el pagament de la reparació de la canonada». Cal un proveïdor connectat que faci embeddings, o un model baixat en aquest dispositiu, i està desactivada fins que l’activis.',
   'ks.semOn': 'Cerca per significat',
   'ks.semNoProvider':
     'Cap dels proveïdors connectats no fa embeddings aquí (Google, OpenAI, OpenRouter i Qwen sí). Connecta’n un per activar-ho; la cerca per paraules funciona igual.',
@@ -437,6 +504,56 @@ const ca: Catalog = {
     'La cerca per significat s’ha desactivat sola: {model} ja no és a la llista de models de {provider}. No s’ha enviat res a cap altre model, i els vectors s’han esborrat. Torna-la a activar per triar un model.',
   'ks.semOffUnsaved':
     'La cerca per significat s’ha desactivat sola: no hi havia cap proveïdor desat per fer els vectors. No s’ha enviat res a cap altre proveïdor, i els vectors s’han esborrat. Torna-la a activar per triar qui els fa.',
+  'ks.semOffDevice':
+    'La cerca per significat s’ha desactivat sola: el seu model no és en aquest dispositiu - s’ha esborrat, l’ha eliminat el navegador o aquest és un altre dispositiu (una còpia de seguretat no el porta). No s’ha enviat res a cap proveïdor i els vectors s’han esborrat. Torneu a baixar el model per tornar-la a activar.',
+  'od.title': 'En aquest dispositiu',
+  'od.unsupported': 'Aquest navegador no pot executar models al dispositiu.',
+  'od.tooBig':
+    'Aquest model és massa gran per a aquest dispositiu: el navegador tancaria la pestanya mentre funciona. Trieu-ne un de més petit o un proveïdor.',
+  'od.downloading': 'S’està baixant: {loaded} de {total}',
+  'od.stop': 'Atura',
+  'od.ready': 'Baixat: {size} en aquest dispositiu.',
+  'od.delete': 'Suprimeix el model baixat',
+  'od.stopped':
+    'Aturat. Es conserven els fitxers que han arribat sencers: si torneu a baixar, continua des d’allà.',
+  'od.failed': 'La baixada no s’ha acabat. No es conserva res malmès: torneu-ho a provar.',
+  'od.consentAsk': 'Voleu baixar {model} a aquest dispositiu?',
+  'od.consentWhat':
+    '{size} de Hugging Face (huggingface.co), desats en aquest navegador d’aquest dispositiu. Funciona aquí: les vostres gravacions i el text dels vostres fitxers i xats no s’envien enlloc per a això. El que produeix continua com tot el que escriviu: una transcripció al vostre missatge, els fragments que troba una cerca al model del xat. L’entorn d’execució ({runtime}) ve d’aquest lloc.',
+  'od.license': 'Llicència: {license}.',
+  'od.heavy':
+    'Un model gran per a aquest dispositiu: en un iPhone, o un dispositiu amb poca memòria, el navegador pot tancar la pestanya mentre funciona. Proveu-lo primer amb alguna cosa curta.',
+  'od.download': 'Baixa ({size})',
+  'od.start': 'Baixa el model ({size})…',
+  'od.semNote':
+    '{model} converteix en vectors el text dels fitxers i xats indexats en aquest dispositiu: no s’envia res per fer-ho i és gratuït. El que troba una cerca continua anant al model del xat, com amb qualsevol proveïdor. La primera vegada triga una estona.',
+  'od.first': 'Per activar-ho, primer baixeu el model.',
+  'od.sttModel': 'Model en aquest dispositiu',
+  'od.sttNote':
+    'Whisper converteix la vostra veu en text en aquest dispositiu: la gravació no s’envia i és gratuït; després el text va al model del xat com tot el que escriviu. Whisper rep l’idioma de l’aplicació ({language}) i no en detecta cap altre: per dictar en un altre idioma, canvieu l’idioma de l’aplicació ({where}) o trieu un proveïdor. Whisper base és més ràpid; Whisper small s’equivoca menys (en rus, més o menys la meitat), però és tres vegades més gran en baixada i en feina.',
+  'od.messagesNote':
+    'Un missatge de veu es desa com a fitxer del vostre espai de treball i es transcriu en aquest dispositiu abans que l’assistent planifiqui la resposta: la gravació es queda aquí, el seu text va al model del xat.',
+  'od.sttMissing': 'el model no és en aquest dispositiu (baixeu-lo a Configuració → Veu)',
+  'od.sttFailed':
+    'el model d’aquest dispositiu no s’ha pogut executar (potser al navegador li falta memòria)',
+  'od.sttTimeout': 'el model d’aquest dispositiu ha trigat massa i s’ha aturat',
+  'od.sttAbsent':
+    'El reconeixement de veu està configurat en aquest dispositiu, però {model} no hi és - s’ha esborrat, l’ha eliminat el navegador o aquest és un altre dispositiu. Baixeu-lo a sota o trieu un proveïdor: fins aleshores no hi ha reconeixement de veu.',
+  'od.offline': 'Funciona sense connexió: el model i el seu entorn d’execució es desen aquí.',
+  'od.mayEvict':
+    'El navegador el pot eliminar quan el dispositiu es quedi sense espai - i Safari, per a un lloc que no és a la pantalla d’inici, després de 7 dies sense visites. Es pot tornar a baixar.',
+  'od.noSpace':
+    'No hi ha prou espai: el navegador deixa {free} a aquest lloc i el model necessita {size}. Allibereu espai o trieu un proveïdor.',
+  'od.deleteAskSearch':
+    'Voleu esborrar {model} ({size}) d’aquest dispositiu? La cerca per significat es desactiva i els seus vectors s’esborren. El podeu tornar a baixar i tornar-la a activar.',
+  'od.deleteAskVoice':
+    'Voleu esborrar {model} ({size}) d’aquest dispositiu? El reconeixement de veu en aquest dispositiu s’atura fins que el torneu a baixar - cap proveïdor no el substitueix.',
+  'od.errMissing':
+    'No s’ha pogut transcriure el missatge de veu: el model no és en aquest dispositiu (baixeu-lo a Configuració → Veu).',
+  'od.errTimeout':
+    'No s’ha pogut transcriure el missatge de veu: el model d’aquest dispositiu ha trigat massa i s’ha aturat.',
+  'od.errFailed':
+    'No s’ha pogut transcriure el missatge de veu: el model d’aquest dispositiu no ha pogut funcionar (potser al navegador li falta memòria).',
   'ks.semSends':
     'Activada, el text dels fitxers i xats indexats s’envia a {provider} ({model}) amb la teva clau, unes quantes parts cada vegada, i es converteix en vectors: llistes de nombres que representen el significat. Cada cerca també envia la consulta. Els vectors es queden en aquest dispositiu; una còpia de seguretat no els inclou (es tornen a fer a partir del text). Desactivar-la els esborra.',
   'ks.semSwitchAsk':
@@ -463,6 +580,9 @@ const ca: Catalog = {
   'ks.semFail.unusable':
     'el model ha enviat vectors que no es poden desar (d’una mida diferent de la demanada o de la dels ja desats): tria un altre model d’embeddings.',
   'ks.semFail.failed': 'no s’ha pogut fer servir la resposta del proveïdor.',
+  'ks.semFail.deviceMissing': 'el model ja no és en aquest dispositiu.',
+  'ks.semFail.deviceFailed':
+    'el model d’aquest dispositiu no ha pogut funcionar (potser al navegador li falta memòria).',
   'ks.semQueryFailed':
     'L’última cerca no ha pogut fer servir el significat i ha cercat només per paraules.',
   'ks.semSent': 'Enviat des d’aquesta pàgina fins ara: {tokens} tokens.',
@@ -581,7 +701,7 @@ const ca: Catalog = {
   'mcp.apps': 'Apps d’aquest servidor',
   'mcp.appsFor': 'Apps del servidor {name}',
   'mcp.appsNote':
-    'La interfície pròpia d’una eina, mostrada al xat en un marc aïllat en un altre lloc (agent-demo-apps.dudko.workers.dev): no pot llegir aquest xat, les vostres claus ni els vostres fitxers. Una eina que vulgui executar segueix els mateixos permisos que les de l’assistent, excepte que en «Auto» una que no és només de lectura igualment et pregunta primer. Desactivat per defecte.',
+    'La interfície pròpia d’una eina, mostrada al xat en un marc aïllat en un altre lloc (agent-demo-apps.dudko.workers.dev): no pot llegir aquest xat, les vostres claus ni els vostres fitxers. Les seves eines segueixen el permís que heu triat per a les eines: amb «Auto» s’executen sense preguntar, amb «Pregunta» un canvi espera la vostra resposta i amb «Només lectura» es rebutja. Un permís que donis a una eina a la llista de sota té prioritat sobre el mode. Desactivat per defecte.',
   'mcp.questionsNote':
     'Durant una crida a una eina, un servidor us pot demanar que ompliu un formulari. La vostra resposta va només a aquest servidor: mai a l’assistent, i no es desa.',
   'mcp.err.url':
@@ -708,6 +828,8 @@ const ca: Catalog = {
   'awr.appSandboxBroken':
     'L’app ha recarregat el seu marc, per això s’ha aturat. Recarregueu-la per començar de nou.',
   'awr.appWaiting': 'us espera',
+  'awr.appWaitingFocus': 'Ves al que l’app espera',
+  'awr.appPromptsLabel': 'El que espera l’app del servidor «{server}»',
   'awr.appTag': 'app',
   'awr.appsCount': 'Apps: {count}',
   'awr.appLoading': 'S’està carregant l’app…',
@@ -719,6 +841,7 @@ const ca: Catalog = {
   'awr.appMenu': 'Menú de l’app',
   'awr.appReload': 'Recarrega l’app',
   'awr.appOpenPanel': 'Obre al tauler',
+  'awr.appTaller': 'Més alta que el xat: aquesta app es desplaça dins del seu marc.',
   'awr.appHide': 'Amaga l’app',
   'awr.appServedBy':
     'La serveix {server} com a {uri}. No pot llegir aquest xat, les vostres claus ni els vostres fitxers.',
@@ -747,7 +870,8 @@ const ca: Catalog = {
   'awr.model': 'Model',
   'awr.toolConsent': 'Permís per a les eines',
   'awr.mode.autopilot': 'Auto',
-  'awr.mode.autopilotHint': 'Executa qualsevol eina sense preguntar',
+  'awr.mode.autopilotHint':
+    'No preguntar mai: s’executa qualsevol eina, de l’assistent i d’una aplicació; una regla posada a una eina continua valent',
   'awr.mode.askWrites': 'Pregunta',
   'awr.mode.askWritesHint':
     'Les eines de només lectura, de seguida; pregunta abans de tot el que executi codi o canviï dades',
@@ -857,6 +981,50 @@ const ca: Catalog = {
   'awr.tooManyImages':
     '{names}: no s’ha afegit - en un missatge hi caben com a màxim {max} imatges.',
   'awr.messageTooLarge': '{names}: no s’ha afegit - el missatge passaria de {mb} MB.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Text enganxat · {count} caràcter',
+    many: 'Text enganxat · {count} caràcters',
+    other: 'Text enganxat · {count} caràcters',
+  },
+  'awr.dictatedText': {
+    one: 'Text dictat · {count} caràcter',
+    many: 'Text dictat · {count} caràcters',
+    other: 'Text dictat · {count} caràcters',
+  },
+  'awr.inputLimit': {
+    one: 'Un missatge admet fins a {count} caràcter',
+    many: 'Un missatge admet fins a {count} caràcters',
+    other: 'Un missatge admet fins a {count} caràcters',
+  },
+  'awr.inputLimitReached': {
+    one: 'El missatge és ple: {count} caràcter. Un text enganxat més llarg s’adjunta com a fitxer.',
+    many: 'El missatge és ple: {count} caràcters. Un text enganxat més llarg s’adjunta com a fitxer.',
+    other:
+      'El missatge és ple: {count} caràcters. Un text enganxat més llarg s’adjunta com a fitxer.',
+  },
+  'awr.longTextRefused': {
+    one: 'El text és més llarg del que admet un missatge ({count} caràcter): no s’ha inserit.',
+    many: 'El text és més llarg del que admet un missatge ({count} caràcters): no s’ha inserit.',
+    other: 'El text és més llarg del que admet un missatge ({count} caràcters): no s’ha inserit.',
+  },
+  'awr.inputLimitFull': {
+    one: 'El missatge és ple: {count} caràcter.',
+    many: 'El missatge és ple: {count} caràcters.',
+    other: 'El missatge és ple: {count} caràcters.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Text enganxat adjuntat com a fitxer: {count} caràcter',
+    many: 'Text enganxat adjuntat com a fitxer: {count} caràcters',
+    other: 'Text enganxat adjuntat com a fitxer: {count} caràcters',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Text dictat adjuntat com a fitxer: {count} caràcter',
+    many: 'Text dictat adjuntat com a fitxer: {count} caràcters',
+    other: 'Text dictat adjuntat com a fitxer: {count} caràcters',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: no s’ha pogut desar en aquest dispositiu, així que el missatge no s’ha enviat. Allibereu espai o traieu el fitxer i torneu-lo a enviar.',
   'awr.filesEmpty':
     'Encara no hi ha fitxers. Aquí apareix el que adjuntes i el que escriu l’assistent.',
   'awr.download': 'Baixa',
@@ -890,6 +1058,7 @@ const ca: Catalog = {
   'awr.kind.text': 'Text',
   'awr.kind.file': 'Fitxer',
   'awr.fileOpen': 'Obre {name}',
+  'awr.fileLinkOpen': '{text} - obre el fitxer {name}',
   'awr.fileDownload': 'Baixa {name}',
   'awr.fileGone': 'ja no és als fitxers',
   'awr.fileNoPreview': 'Aquest tipus de fitxer no té previsualització. Baixa’l per obrir-lo.',

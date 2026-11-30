@@ -14,6 +14,9 @@ const tr: Catalog = {
   'prov.deepseek': 'DeepSeek modelleri.',
   'prov.qwen': 'Alibaba Cloud’un Qwen modelleri.',
   'prov.kimi': 'Moonshot AI’ın Kimi modelleri.',
+  'prov.local':
+    'Kendi sunucunuz: Ollama, LM Studio, llama.cpp, vLLM. Genellikle anahtar gerekmez; bu bilgisayarda çalışıyorsa hiçbir şey bilgisayardan çıkmaz.',
+  'prov.localName': 'Yerel sunucu',
   'key.title': '{provider} bağlantısı',
   'key.apiKey': 'API anahtarı',
   'key.getKey': 'Anahtar nereden alınır',
@@ -27,10 +30,50 @@ const tr: Catalog = {
   'key.required': 'Bu alanı doldurun.',
   'key.region': 'Bölge',
   'key.regionHint': 'Bir anahtar yalnızca oluşturulduğu bölgede çalışır.',
+  'key.baseUrl': 'Sunucu adresi',
+  'key.baseUrlHint': 'OpenAI uyumlu adresi. Düz http yalnızca localhost veya 127.0.0.1 üzerinde.',
+  'key.apiKeyOptional': 'API anahtarı (isteğe bağlı)',
+  'key.apiKeyOptionalHint': 'Yalnızca sunucu isterse. Yalnızca bu adrese gönderilir.',
+  'key.window': 'Bağlam penceresi (token)',
+  'key.windowHint':
+    'Sunucunun başlatıldığı pencereyi girin (aşağıdaki yardım nasıl yapılacağını söyler). Boş: sunucunun bildirdiği, yoksa 4.096.',
+  'key.tools': 'Araç çağrıları',
+  'key.toolsHint': 'Emin değilseniz ilkini bırakın: her modelle çalışır.',
+  'key.images': 'Resimler',
   'region.international': 'Uluslararası',
   'region.singapore': 'Uluslararası (Singapur)',
   'region.china': 'Çin',
   'region.beijing': 'Çin (Pekin)',
+  'opt.toolsPrompted': 'Talimatlar yoluyla (her model)',
+  'opt.toolsNative': 'Yerel işlev çağırma',
+  'opt.imagesNo': 'Modeller yalnızca metin okur',
+  'opt.imagesYes': 'Modeller resimleri de okur',
+  'local.note':
+    'Adresi denetlemek için uygulama sunucudan model listesini ister. Ardından adres ve anahtar bu tarayıcıda şifreli olarak saklanır.',
+  'local.test': 'Bağlantıyı sına',
+  'local.testing': 'Sınanıyor…',
+  'local.testOk': '{url} adresindeki sunucu yanıt veriyor. Modeller: {count} - {models}',
+  'local.help.title': 'Sunucunuzu bu sayfa için nasıl başlatırsınız',
+  'local.help.intro':
+    'Uygulama sunucuyu doğrudan bu sayfadan çağırır: hiçbir şey başkasından geçmez. Sunucuyu başlatın, bu sayfayı ({origin}) kabul etmesine izin verin, ardından adresini yukarıya girin.',
+  'local.help.address': 'Adres:',
+  'local.help.allow': 'Bu sayfayı kabul etmesine izin verin:',
+  'local.help.ollamaMac': 'macOS uygulaması: bunu çalıştırın, sonra Ollama’yı yeniden başlatın:',
+  'local.help.ollamaLinux':
+    'Linux hizmeti: systemctl edit ollama.service çalıştırın, bu satırı [Service] altına ekleyin, sonra systemctl daemon-reload ve Ollama’yı yeniden başlatın:',
+  'local.help.lmstudioApp':
+    'Uygulamada: Developer → Server Settings → Enable CORS. Ya da sunucuyu şöyle başlatın:',
+  'local.help.llamaNote':
+    '--tools, --agent veya MCP ile çalışmıyorsa her sayfayı kabul eder; yeni sürümler 9931 numaralı bağlantı noktasını dinler.',
+  'local.help.window':
+    'Bağlam penceresini sunucunun gerçekten kullandığına ayarlayın (Ollama: OLLAMA_CONTEXT_LENGTH, llama-server: -c, vLLM: --max-model-len).',
+  'local.help.permission':
+    'Chrome, Edge ve Firefox bu sitenin ağınızdaki cihazlara erişip erişemeyeceğini sorabilir: izin verin.',
+  'local.help.safari':
+    'Safari (Mac, iPhone, iPad) bir web sitesinin bilgisayarınızdaki sunucuya erişmesine izin vermez: Chrome, Edge veya Firefox kullanın.',
+  'local.help.lan':
+    'Ağınızdaki başka bir bilgisayardaki sunucuyu (http://192.168…) tarayıcılar ve uygulamanın güvenlik ilkesi reddeder: ona bir https adresi verin.',
+  'local.help.more': 'Uygulama kılavuzunda daha fazlası',
   'err.unauthorized':
     'Sağlayıcı anahtarı kabul etmedi (401). Anahtarın tamamını kopyaladığınızdan emin olun.',
   'err.forbidden': 'Anahtarın buna erişimi yok (403). İzinlerini denetleyin.',
@@ -48,6 +91,27 @@ const tr: Catalog = {
   'err.badResponse': 'Sağlayıcı, uygulamanın beklemediği bir şekilde yanıt verdi.',
   'err.invalidCredential':
     'Bazı bilgiler sağlayıcının kullandığı biçimde değil. Kontrol edip tekrar deneyin.',
+  'err.localUnreachable':
+    '{url} adresinde hiçbir şey yanıt vermedi. Sunucunun bu adres ve bağlantı noktasında çalıştığını denetleyin. Safari’de bir web sitesi bilgisayarınıza erişemez: Chrome, Edge veya Firefox kullanın.',
+  'err.localCors':
+    '{url} adresindeki sunucu yanıt verdi ama bu sayfayı reddetti (CORS). {origin} adresini kabul etmesine izin verin - {fix} - ve yeniden başlatın.',
+  'err.localBlocked':
+    'Tarayıcı bu sitenin {url} adresine erişmesine izin vermiyor. Site ayarlarında (adres çubuğunun yanında) ağınıza veya bu cihaza erişime izin verin, sonra yeniden deneyin.',
+  'err.localUrlInvalid':
+    'Bu bir sunucu adresi değil. http://localhost:11434/v1 gibi bir adres girin.',
+  'err.localUrlScheme': 'Yalnızca http:// ve https:// adresleri kullanılabilir.',
+  'err.localUrlInsecure':
+    'Düz http yalnızca localhost veya 127.0.0.1 (bu bilgisayar) üzerinde çalışır: başka yerlerde tarayıcılar bunu bir https sayfasından reddeder, uygulamanın güvenlik ilkesi de öyle. Başka bir bilgisayardaki sunucu için https kullanın.',
+  'err.localUrlUserinfo':
+    'Adrese kullanıcı adı veya parola koymayın: anahtarı kendi alanına girin.',
+  'err.localUrlQuery': 'Adresi ? veya # olmadan girin.',
+  'err.localUrlOutside':
+    'Uygulama, sunucunun adresi ({base}) dışına istek göndermedi: anahtarı yalnızca bu adres alır.',
+  'err.localWindow': 'Bağlam penceresi bir token sayısıdır, 2.048 ve üzeri.',
+  'err.localNoModels':
+    'Sunucu yanıt veriyor ama sohbet modeli yok. Önce bir tane indirin veya yükleyin (örneğin ollama pull llama3.2).',
+  'err.localRun':
+    'Yerel sunucunuz yanıt vermedi. Hâlâ çalıştığını ve bu sayfayı kabul ettiğini denetleyin (Ayarlar → Sağlayıcılar → Yerel sunucu).',
   'err.run':
     'Yanıt tamamlanamadı. Tekrar deneyin; yinelenirse ayarlardan sağlayıcıyı ve modellerini kontrol edin.',
   'tiers.title': 'Modeller',
@@ -130,6 +194,8 @@ const tr: Catalog = {
   'pdf.scanReading': '{name} taraması okunuyor: sayfa {page}/{total}',
   'pdf.scanStop': 'Durdur',
   'pdf.scanUnreadable': 'Bu PDF bir tarama ve sayfalarının hiçbiri resim olarak okunamadı.',
+  'pdf.scanProtected':
+    'Bu PDF parolayla korunuyor veya kısıtlanmış, bu yüzden taranmış sayfaları burada okunamaz. Korumasız kaydedilmiş bir kopyası (örneğin PDF olarak yazdırılmış) okunabilir.',
   'pdf.scanStopped': 'Durduruldu: {name} dosyasından hiçbir şey eklenmedi.',
   'pdf.failed': 'Bu PDF okunamadı. Bozuk, parola korumalı veya çok büyük olabilir.',
   'att.noImages':
@@ -408,7 +474,7 @@ const tr: Catalog = {
     'Kapalı: asistan dosyalarında ve sohbetlerinde arama yapamaz ve dizin bu cihazdan silinir. Yeniden oluşturmak için aç.',
   'ks.semTitle': 'Anlama göre arama',
   'ks.semLead':
-    'Yalnızca yazdığınız kelimeleri değil, ne demek istediğinizi de bulur: “tesisatçının faturası”, “boru tamiri için ödeme” hakkındaki bir notu bulabilir. Embedding yapan bağlı bir sağlayıcı gerekir ve siz açana kadar kapalıdır.',
+    'Yalnızca yazdığınız kelimeleri değil, ne demek istediğinizi de bulur: “tesisatçının faturası”, “boru tamiri için ödeme” hakkındaki bir notu bulabilir. Embedding yapan bağlı bir sağlayıcı ya da bu cihaza indirilmiş bir model gerekir ve siz açana kadar kapalıdır.',
   'ks.semOn': 'Anlama göre arama',
   'ks.semNoProvider':
     'Bağlı sağlayıcılarınızın hiçbiri burada embedding yapmıyor (Google, OpenAI, OpenRouter ve Qwen yapıyor). Açmak için bunlardan birini bağlayın; kelimeyle arama olduğu gibi çalışır.',
@@ -424,6 +490,54 @@ const tr: Catalog = {
     'Anlama göre arama kendiliğinden kapandı: {model} artık {provider} modelleri listesinde yok. Başka bir modele hiçbir şey gönderilmedi ve vektörler silindi. Bir model seçmek için yeniden açın.',
   'ks.semOffUnsaved':
     'Anlama göre arama kendiliğinden kapandı: vektörleri yapacak bir sağlayıcı kaydedilmemişti. Başka bir sağlayıcıya hiçbir şey gönderilmedi ve vektörler silindi. Onları kimin yapacağını seçmek için yeniden açın.',
+  'ks.semOffDevice':
+    'Anlama göre arama kendiliğinden kapandı: modeli bu cihazda değil - silinmiş, tarayıcı temizlemiş ya da bu başka bir cihaz (yedek onu taşımaz). Hiçbir sağlayıcıya bir şey gönderilmedi ve vektörler silindi. Yeniden açmak için modeli tekrar indirin.',
+  'od.title': 'Bu cihazda',
+  'od.unsupported': 'Bu tarayıcı modelleri cihazda çalıştıramaz.',
+  'od.tooBig':
+    'Bu model bu cihaz için fazla büyük: çalışırken tarayıcı sekmeyi kapatır. Daha küçük bir model ya da bir sağlayıcı seçin.',
+  'od.downloading': 'İndiriliyor: {loaded} / {total}',
+  'od.stop': 'Durdur',
+  'od.ready': 'İndirildi: bu cihazda {size}.',
+  'od.delete': 'İndirilen modeli sil',
+  'od.stopped': 'Durduruldu. Tam gelen dosyalar saklanır: yeniden indirme oradan devam eder.',
+  'od.failed': 'İndirme tamamlanmadı. Bozuk hiçbir şey saklanmadı - yeniden deneyin.',
+  'od.consentAsk': '{model} bu cihaza indirilsin mi?',
+  'od.consentWhat':
+    'Hugging Face’ten (huggingface.co) {size}, bu cihazdaki bu tarayıcıda saklanır. Burada çalışır: kayıtlarınız ve dosyalarınızla sohbetlerinizin metni bunun için hiçbir yere gönderilmez. Ürettiği şey, yazdığınız her şey gibi yoluna devam eder: döküm mesajınıza, bir aramanın bulduğu parçalar sohbetin modeline. Çalışma ortamı ({runtime}) bu siteden gelir.',
+  'od.license': 'Lisans: {license}.',
+  'od.heavy':
+    'Bu cihaz için büyük bir model: iPhone’da ya da belleği az bir cihazda tarayıcı, model çalışırken sekmeyi kapatabilir. Önce kısa bir şeyle deneyin.',
+  'od.download': 'İndir ({size})',
+  'od.start': 'Modeli indir ({size})…',
+  'od.semNote':
+    'Dizinlenen dosyaların ve sohbetlerin metnini bu cihazda {model} vektörlere çevirir: bunun için hiçbir şey gönderilmez ve ücretsizdir. Bir aramanın bulduğu şey, her sağlayıcıda olduğu gibi yine sohbetin modeline gider. İlk seferde biraz sürer.',
+  'od.first': 'Bunu açmak için önce modeli indirin.',
+  'od.sttModel': 'Bu cihazdaki model',
+  'od.sttNote':
+    'Sesinizi bu cihazda Whisper metne çevirir: kayıt gönderilmez ve ücretsizdir; metin ardından yazdığınız her şey gibi sohbetin modeline gider. Whisper uygulamanın dilini ({language}) alır ve başka bir dili algılamaz: başka bir dilde dikte etmek için uygulamanın dilini değiştirin ({where}) ya da bir sağlayıcı seçin. Whisper base daha hızlıdır; Whisper small daha az hata yapar (Rusçada yaklaşık yarısı kadar), ama indirmesi de çalışması da üç kat büyüktür.',
+  'od.messagesNote':
+    'Sesli mesaj çalışma alanınızın bir dosyası olarak saklanır ve asistan yanıtını planlamadan önce bu cihazda dökümü çıkarılır: kayıt burada kalır, metni sohbetin modeline gider.',
+  'od.sttMissing': 'model bu cihazda değil (Ayarlar → Ses bölümünden indirin)',
+  'od.sttFailed': 'bu cihazdaki model çalışamadı (tarayıcının belleği yetmiyor olabilir)',
+  'od.sttTimeout': 'bu cihazdaki model çok uzun sürdü ve durduruldu',
+  'od.sttAbsent':
+    'Konuşma tanıma bu cihaza ayarlı, ama {model} burada değil - silinmiş, tarayıcı temizlemiş ya da bu başka bir cihaz. Aşağıdan indirin ya da bir sağlayıcı seçin: o zamana kadar konuşma tanıma yok.',
+  'od.offline': 'Çevrimdışı çalışır: model ve çalışma ortamı burada saklanır.',
+  'od.mayEvict':
+    'Cihazda yer azaldığında tarayıcı onu kaldırabilir - Safari ise Ana Ekran’a eklenmemiş bir site için 7 gün ziyaret edilmezse. Yeniden indirilebilir.',
+  'od.noSpace':
+    'Yeterli yer yok: tarayıcı bu siteye {free} bırakıyor, model ise {size} istiyor. Yer açın ya da bir sağlayıcı seçin.',
+  'od.deleteAskSearch':
+    '{model} ({size}) bu cihazdan silinsin mi? Anlama göre arama kapanır ve vektörleri silinir. Yeniden indirip açabilirsiniz.',
+  'od.deleteAskVoice':
+    '{model} ({size}) bu cihazdan silinsin mi? Bu cihazdaki konuşma tanıma, siz onu yeniden indirene kadar durur - hiçbir sağlayıcı devralmaz.',
+  'od.errMissing':
+    'Sesli mesajın dökümü çıkarılamadı: model bu cihazda değil (Ayarlar → Ses bölümünden indirin).',
+  'od.errTimeout':
+    'Sesli mesajın dökümü çıkarılamadı: bu cihazdaki model çok uzun sürdü ve durduruldu.',
+  'od.errFailed':
+    'Sesli mesajın dökümü çıkarılamadı: bu cihazdaki model çalışamadı (tarayıcının belleği yetmiyor olabilir).',
   'ks.semSends':
     'Açıkken dizine alınmış dosyalarınızın ve sohbetlerinizin metni anahtarınızla {provider} ({model}) sağlayıcısına birkaç parça halinde gönderilir ve vektörlere - anlamı temsil eden sayı listelerine - dönüştürülür. Her arama sorgusunu da gönderir. Vektörler bu cihazda kalır; bir yedek bunları taşımaz (metinden yeniden yapılır). Kapatmak onları siler.',
   'ks.semSwitchAsk':
@@ -450,6 +564,9 @@ const tr: Catalog = {
   'ks.semFail.unusable':
     'model saklanamayan vektörler gönderdi (istenenden ya da saklananlardan farklı boyutta): başka bir embedding modeli seçin.',
   'ks.semFail.failed': 'sağlayıcının yanıtı kullanılamadı.',
+  'ks.semFail.deviceMissing': 'model artık bu cihazda değil.',
+  'ks.semFail.deviceFailed':
+    'bu cihazdaki model çalışamadı (tarayıcının belleği yetmiyor olabilir).',
   'ks.semQueryFailed': 'Son arama anlamı kullanamadı, bu yüzden yalnızca kelimeyle aradı.',
   'ks.semSent': 'Bu sayfadan şimdiye kadar gönderilen: {tokens} token.',
   'ks.semSentAbout': 'Bu sayfadan şimdiye kadar gönderilen: yaklaşık {tokens} token.',
@@ -564,7 +681,7 @@ const tr: Catalog = {
   'mcp.apps': 'Bu sunucunun uygulamaları',
   'mcp.appsFor': '{name} sunucusunun uygulamaları',
   'mcp.appsNote':
-    'Bir aracın kendi arayüzü, sohbette başka bir sitede (agent-demo-apps.dudko.workers.dev) yalıtılmış bir çerçevede gösterilir: bu sohbeti, anahtarlarınızı veya dosyalarınızı okuyamaz. Çalıştırmak istediği bir araç asistanınkilerle aynı izinleri izler; yalnızca “Otomatik” kipinde salt okunur olmayan bir araç yine de önce size sorar. Varsayılan olarak kapalı.',
+    'Bir aracın kendi arayüzü, sohbette başka bir sitede (agent-demo-apps.dudko.workers.dev) yalıtılmış bir çerçevede gösterilir: bu sohbeti, anahtarlarınızı veya dosyalarınızı okuyamaz. Araçları, araçlar için seçtiğiniz izne uyar: Otomatik’te sormadan çalışır, Sor’da bir değişiklik yanıtınızı bekler, Yalnızca okuma’da reddedilir. Aşağıdaki listede tek bir araca verdiğiniz izin kipten önce gelir. Varsayılan olarak kapalı.',
   'mcp.questionsNote':
     'Bir araç çağrısı sırasında sunucu sizden bir form doldurmanızı isteyebilir. Yanıtınız yalnızca o sunucuya gider: asla asistana gitmez ve saklanmaz.',
   'mcp.err.url':
@@ -685,6 +802,8 @@ const tr: Catalog = {
   'awr.appSandboxBroken':
     'Uygulama çerçevesini yeniden yükledi, bu yüzden durduruldu. Baştan başlaması için yeniden yükleyin.',
   'awr.appWaiting': 'sizi bekliyor',
+  'awr.appWaitingFocus': 'Uygulamanın beklediği şeye git',
+  'awr.appPromptsLabel': '“{server}” sunucusundaki uygulamanın bekledikleri',
   'awr.appTag': 'uygulama',
   'awr.appsCount': 'Uygulamalar: {count}',
   'awr.appLoading': 'Uygulama yükleniyor…',
@@ -695,6 +814,7 @@ const tr: Catalog = {
   'awr.appMenu': 'Uygulama menüsü',
   'awr.appReload': 'Uygulamayı yeniden yükle',
   'awr.appOpenPanel': 'Panelde aç',
+  'awr.appTaller': 'Sohbetten uzun - bu uygulama kendi çerçevesinin içinde kayar.',
   'awr.appHide': 'Uygulamayı gizle',
   'awr.appServedBy':
     '{server} tarafından {uri} olarak sunuluyor. Bu sohbeti, anahtarlarınızı veya dosyalarınızı okuyamaz.',
@@ -723,7 +843,8 @@ const tr: Catalog = {
   'awr.model': 'Model',
   'awr.toolConsent': 'Araç izni',
   'awr.mode.autopilot': 'Otomatik',
-  'awr.mode.autopilotHint': 'Her aracı sormadan çalıştır',
+  'awr.mode.autopilotHint':
+    'Asla sorma: asistanın da bir uygulamanın da her aracı çalışır; bir araç için konan kural yine geçerlidir',
   'awr.mode.askWrites': 'Sor',
   'awr.mode.askWritesHint':
     'Yalnızca okuyan araçlar hemen; kod çalıştıran ya da veri değiştiren her şeyden önce sor',
@@ -819,6 +940,41 @@ const tr: Catalog = {
   'awr.convertedFrom': '{name} dosyasından dönüştürüldü',
   'awr.tooManyImages': '{names}: eklenmedi - bir mesajda en fazla {max} görsel olabilir.',
   'awr.messageTooLarge': '{names}: eklenmedi - mesaj {mb} MB’ı aşardı.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Yapıştırılan metin · {count} karakter',
+    other: 'Yapıştırılan metin · {count} karakter',
+  },
+  'awr.dictatedText': {
+    one: 'Dikte edilen metin · {count} karakter',
+    other: 'Dikte edilen metin · {count} karakter',
+  },
+  'awr.inputLimit': {
+    one: 'Bir mesaj en fazla {count} karakter alır',
+    other: 'Bir mesaj en fazla {count} karakter alır',
+  },
+  'awr.inputLimitReached': {
+    one: 'Mesaj dolu: {count} karakter. Daha uzun yapıştırılan metin dosya olarak eklenir.',
+    other: 'Mesaj dolu: {count} karakter. Daha uzun yapıştırılan metin dosya olarak eklenir.',
+  },
+  'awr.longTextRefused': {
+    one: 'Metin bir mesajın alabileceğinden uzun ({count} karakter) - eklenmedi.',
+    other: 'Metin bir mesajın alabileceğinden uzun ({count} karakter) - eklenmedi.',
+  },
+  'awr.inputLimitFull': {
+    one: 'Mesaj dolu: {count} karakter.',
+    other: 'Mesaj dolu: {count} karakter.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Yapıştırılan metin dosya olarak eklendi: {count} karakter',
+    other: 'Yapıştırılan metin dosya olarak eklendi: {count} karakter',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Dikte edilen metin dosya olarak eklendi: {count} karakter',
+    other: 'Dikte edilen metin dosya olarak eklendi: {count} karakter',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: bu cihaza kaydedilemedi, bu yüzden mesaj gönderilmedi. Yer açın ya da dosyayı kaldırın, sonra yeniden gönderin.',
   'awr.filesEmpty': 'Henüz dosya yok. Eklediğiniz ve asistanın yazdığı dosyalar burada görünür.',
   'awr.download': 'İndir',
   'awr.delete': 'Sil',
@@ -851,6 +1007,7 @@ const tr: Catalog = {
   'awr.kind.text': 'Metin',
   'awr.kind.file': 'Dosya',
   'awr.fileOpen': '{name} dosyasını aç',
+  'awr.fileLinkOpen': '{text} - {name} dosyasını aç',
   'awr.fileDownload': '{name} dosyasını indir',
   'awr.fileGone': 'artık dosyalar arasında değil',
   'awr.fileNoPreview': 'Bu tür dosyanın önizlemesi yok. Açmak için indirin.',

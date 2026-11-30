@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ClipboardEvent, CSSProperties, KeyboardEvent, ReactNode, RefObject } from 'react'
 import type { RunFile, ToolApprovalMode, VirtualFileSystem } from '@dudko.dev/agent-web'
 import {
@@ -23,6 +23,12 @@ import {
   type AttachmentTransform,
   type ComposerAttachment,
   type SlashCommand,
+  inputCounterShown,
+  isOneCharacter,
+  longTextName,
+  longTextRoute,
+  overflowOf,
+  saveAttachments,
 } from '../composer.js'
 import type { UseAgentReturn } from '../hooks/use-agent.js'
 import { useSpeechToText, type SpeechRecognizerLike } from '../hooks/use-speech-to-text.js'
@@ -227,6 +233,25 @@ export interface AgentComposerProps {
    * focuses the field; it is never sent: the user sends it, or not.
    */
   draft?: { id: string; text: string }
+  /**
+   * The message box's limit (default off: no limit, every text attachment inlined whole, as
+   * before). `maxInputChars` (UTF-16 code units, as the counter counts): ONE character typed into
+   * a full box is not inserted - typing stops there; any longer text that would take the box over
+   * it - a paste, a drop, a keyboard's clipboard chip or word, the phone's own dictation, an
+   * IME's commit, the mic's dictation, a `draft` - is NOT inserted and never cut: the whole of it
+   * becomes a text attachment (`pasted-<date-time>.txt`, "Pasted text · N characters"), under
+   * the same bounds as any file (`maxBytes`, `maxTotalBytes`: over them it is refused in words).
+   * With `attachments` off it is refused in words. No `maxLength` is set: it would cut.
+   *
+   * `excerptChars` (off unless given): a text attachment longer than this, saved in `files`,
+   * goes to the model as its beginning, a note and the file's path - the whole text is the
+   * workspace's, written when the message is sent. Only for an agent with the core's
+   * `createFileTools` over the same `files`: the note names `readTool` (default `fs_read`; give
+   * `${prefix}read` with another `prefix`).
+   */
+  longText?: false | { maxInputChars: number; excerptChars?: number; readTool?: string }
+  /** The counter under the box from 90% of `longText.maxInputChars` on (default true). */
+  showInputCounter?: boolean
   disabled?: boolean
   className?: string
 }
@@ -356,7 +381,11 @@ const readDataUrl = (file: Blob): Promise<string> =>
     r.readAsDataURL(file)
   })
 
-const safeName = (name: string): string => name.replace(/[^\w.-]+/g, '_').slice(0, 80) || 'file'
+/** The beginning of a pasted text, for its chip's tooltip (a line or two, never the whole). */
+const chipPreview = (text: string): string => {
+  const head = text.slice(0, 280).trimEnd()
+  return text.length > 280 ? `${head}…` : head
+}
 
 /**
  * How long the mic has listened, beside it (as the voice message's strip shows its time): mounted
@@ -421,6 +450,8 @@ export const AgentComposer = ({
   toolbarEnd,
   renderAttachment,
   draft,
+  longText = false,
+  showInputCounter = true,
   disabled = false,
   className,
 }: AgentComposerProps) => {
@@ -428,6 +459,34 @@ export const AgentComposer = ({
   const MODE_CHIP = L.modes
   const DEFAULT_THINKING = thinkingDefaults(L)
   const [text, setText] = useState('')
+  // The box as it is now, also between a change and its render: two dictated phrases in one
+  // result event both land (each reads what the one before it wrote).
+  const textRef = useRef('')
+  textRef.current = text
+  const put = (next: string) => {
+    textRef.current = next
+    setText(next)
+  }
+  const inputMax = longText ? longText.maxInputChars : undefined
+  const excerptChars = longText ? longText.excerptChars : undefined
+  const readTool = longText ? longText.readTool : undefined
+  // While an IME composes, the box is the IME's: what it commits is judged at its end.
+  const composingRef = useRef<string | undefined>(undefined)
+  // What was said last to a screen reader (a paste that became a file), until the next edit the
+  // box keeps (or a send) - not on a take-back, which puts the box back and IS what was said;
+  // `n` makes the same sentence a new one (two pastes of one length are two announcements).
+  const [announced, setAnnouncedState] = useState<{ text: string; n: number } | undefined>()
+  const setAnnounced = (said: string | undefined) =>
+    setAnnouncedState((cur) =>
+      said === undefined
+        ? cur === undefined
+          ? cur
+          : undefined
+        : { text: said, n: (cur?.n ?? 0) + 1 },
+    )
+  // The attachments are being written into `files` (the message goes once they are).
+  const [saving, setSaving] = useState(false)
+  const saveErrorRef = useRef<string | undefined>(undefined)
   const [pending, setPendingState] = useState<ComposerAttachment[]>([])
   // The attachments as they are now, also between a change and its render: a batch still being
   // read (a second drop, a slow downscale) counts against what the first one already added.
@@ -479,12 +538,16 @@ export const AgentComposer = ({
   })
   const fileRef = useRef<HTMLInputElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
+  const counterId = useId()
   // A draft handed in from outside (an app's accepted message): appended once per id.
   const draftId = draft?.id
   const draftText = draft?.text
   useEffect(() => {
     if (draftId === undefined || !draftText) return
-    setText((t) => (t.trim() ? `${t.trimEnd()}\n${draftText}` : draftText))
+    const t = textRef.current
+    const sep = t.trim() ? '\n' : ''
+    if (takeLongTextRef.current(draftText, sep, 'pasted'))
+      put(t.trim() ? `${t.trimEnd()}\n${draftText}` : draftText)
     inputRef.current?.focus()
   }, [draftId, draftText])
 
@@ -501,7 +564,13 @@ export const AgentComposer = ({
   const stt = useSpeechToText({
     lang: typeof speech === 'object' ? speech.lang : undefined,
     createRecognizer: typeof speech === 'object' ? speech.createRecognizer : undefined,
-    onFinal: (heard) => setText((t) => (t.trim() ? `${t.trimEnd()} ${heard}` : heard)),
+    onFinal: (heard) => {
+      const t = textRef.current
+      // The words go into the box when they fit there; else all of them as an attachment.
+      // `put`, not a render later: the next phrase of the same event appends to this one.
+      if (takeLongTextRef.current(heard, t.trim() ? ' ' : '', 'dictation'))
+        put(t.trim() ? `${t.trimEnd()} ${heard}` : heard)
+    },
   })
   const showMic = speech !== false && stt.supported
   // Listening, and not finishing yet (`stop` keeps `listening` until the recognizer ends).
@@ -787,6 +856,7 @@ export const AgentComposer = ({
               text: converted.text,
               bytes,
               note: converted.note ?? L.convertedFrom(name),
+              converted: true,
             })
             // Its pictures as pictures: the same bounds and downscale as an image of "+".
             const images = converted.images ?? []
@@ -869,12 +939,177 @@ export const AgentComposer = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [limited])
 
+  // ── a text too long for the box (`longText`) ──────────────────────────────────
+  /**
+   * The WHOLE of a text that would take the box over its limit, as a text attachment: never cut,
+   * never half in the box. Over the attachment bounds it is refused in words. Nothing is written
+   * anywhere: like any attachment, it is saved when the message is sent.
+   */
+  const addLongText = (content: string, kind: 'pasted' | 'dictation') => {
+    const name = longTextName(
+      new Date(),
+      kind,
+      pendingRef.current.map((a) => a.name),
+    )
+    const bytes = new Blob([content]).size
+    const over = attachmentOverLimit({ bytes }, 'sent', 'none', bounds)
+    if (over) {
+      setAttachError(overLimitText(name, over))
+      return
+    }
+    const a: ComposerAttachment = {
+      id: `att-${(attachSeq += 1)}`,
+      name,
+      kind: 'text',
+      mediaType: 'text/plain',
+      text: content,
+      bytes,
+      note: kind === 'dictation' ? L.dictatedText(content.length) : L.pastedText(content.length),
+    }
+    if (messageOverLimit(pendingRef.current, a, bounds) === 'bytes') {
+      setAttachError(L.messageTooLarge(name, Math.round(bounds.maxTotalBytes / 1024 / 1024)))
+      return
+    }
+    setAttachError(undefined)
+    setPending((cur) => [...cur, a])
+    // The box did not change: a screen reader hears where the text went.
+    setAnnounced(
+      kind === 'dictation' ? L.dictatedAsFile(content.length) : L.pastedAsFile(content.length),
+    )
+  }
+  /**
+   * Text arriving at the caret (`sep` goes before it): true = it fits, let it in; false = it was
+   * taken care of - attached whole, refused in words, or (one character typed into a full box)
+   * stopped - and must not be inserted. `at`: the box and its selection as the browser has them
+   * (an edit of the box itself); without it, the end of the box as the composer has it (a
+   * dictation, a draft).
+   */
+  const takeLongText = (
+    inserted: string,
+    sep: string,
+    kind: 'pasted' | 'dictation',
+    at?: { value: string; start: number; end: number },
+  ): boolean => {
+    const current = at?.value ?? textRef.current
+    const route = longTextRoute({
+      current,
+      start: at?.start ?? current.length,
+      end: at?.end ?? current.length,
+      inserted: sep + inserted,
+      max: inputMax,
+      attachments: attachments !== false,
+      fromBox: at !== undefined,
+    })
+    if (route === 'insert') return true
+    if (route === 'attach') addLongText(inserted, kind)
+    else if (route === 'refuse') setAttachError(L.longTextRefused(inputMax as number))
+    return false
+  }
+  const takeLongTextRef = useRef(takeLongText)
+  takeLongTextRef.current = takeLongText
+  const editOf = (el: HTMLTextAreaElement) => ({
+    value: el.value,
+    start: el.selectionStart ?? el.value.length,
+    end: el.selectionEnd ?? el.value.length,
+  })
+
   const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
-    if (attachments === false) return
-    const pasted = Array.from(e.clipboardData?.files ?? [])
-    if (pasted.length === 0) return // plain text: let the textarea take it
+    const pasted = attachments === false ? [] : Array.from(e.clipboardData?.files ?? [])
+    if (pasted.length === 0) {
+      // Plain text: the textarea takes it when it fits; else it becomes an attachment, whole.
+      const plain = e.clipboardData?.getData('text/plain') ?? ''
+      if (!plain || takeLongText(plain, '', 'pasted', editOf(e.currentTarget))) return
+      e.preventDefault()
+      return
+    }
     e.preventDefault()
     void addFiles(pasted)
+  }
+
+  /**
+   * The box's limit, decided BEFORE the browser inserts - for every insertion it lets us cancel:
+   * typing (one character into a full box stops), a paste or a drop without a `paste` event, a
+   * keyboard's clipboard chip or suggested word and the phone's own dictation (`insertText`), a
+   * kill-ring yank, a line break. A spelling fix (`insertReplacementText`: what it replaces is
+   * not the selection), an IME's composition and anything not cancellable are judged after it,
+   * by `onChange` / the composition's end (`overflowOf`). No `maxLength`: it cuts silently.
+   */
+  useEffect(() => {
+    const el = inputRef.current
+    if (!el || inputMax === undefined) return
+    const ROUTED = new Set([
+      'insertText',
+      'insertFromPaste',
+      'insertFromPasteAsQuotation',
+      'insertFromDrop',
+      'insertFromYank',
+      'insertLineBreak',
+      'insertParagraph',
+    ])
+    const onBeforeInput = (ev: Event) => {
+      const e = ev as InputEvent
+      if (!e.cancelable || e.isComposing || !ROUTED.has(e.inputType)) return
+      const inserted =
+        e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph'
+          ? '\n'
+          : (e.data ?? e.dataTransfer?.getData('text/plain') ?? '')
+      if (!inserted || takeLongTextRef.current(inserted, '', 'pasted', editOf(el))) return
+      e.preventDefault()
+    }
+    el.addEventListener('beforeinput', onBeforeInput)
+    return () => el.removeEventListener('beforeinput', onBeforeInput)
+  }, [inputMax])
+
+  /**
+   * What reached the box past `beforeinput` and took it over the limit is taken back out, whole:
+   * the box goes back to `prev`, and the inserted part (`overflowOf`) is attached - or, one
+   * character, dropped (typing stops). False: the edit stands.
+   */
+  const takeBackOverflow = (prev: string, next: string): boolean => {
+    if (inputMax === undefined) return false
+    const over = overflowOf(prev, next, inputMax)
+    if (!over) return false
+    if (!isOneCharacter(over.inserted)) {
+      if (attachments !== false) addLongText(over.inserted, 'pasted')
+      else setAttachError(L.longTextRefused(inputMax))
+    }
+    return true
+  }
+  // The value last taken back: an `input` that brings it again (Firefox's after the end of a
+  // composition) is the same edit, not a second one.
+  const takenBackRef = useRef<string | undefined>(undefined)
+  const onBoxChange = (next: string) => {
+    // A composition in progress is the IME's (taking text out of it breaks the IME): judged at
+    // its end. Without a limit this is what it always was.
+    if (inputMax === undefined || composingRef.current !== undefined) {
+      put(next)
+      return
+    }
+    // Not put: React gives the textarea back the value it had.
+    if (next === takenBackRef.current) return
+    if (takeBackOverflow(textRef.current, next)) {
+      takenBackRef.current = next
+      return
+    }
+    takenBackRef.current = undefined
+    setAnnounced(undefined)
+    put(next)
+  }
+  const onCompositionStart = () => {
+    composingRef.current = textRef.current
+  }
+  const onCompositionEnd = (e: { currentTarget: HTMLTextAreaElement }) => {
+    const before = composingRef.current
+    composingRef.current = undefined
+    if (before === undefined) return
+    const next = e.currentTarget.value
+    if (takeBackOverflow(before, next)) {
+      takenBackRef.current = next
+      put(before)
+      return
+    }
+    setAnnounced(undefined)
+    if (next !== textRef.current) put(next)
   }
 
   // Drag & drop onto the drop zone (the composer, a panel, or the window).
@@ -965,6 +1200,7 @@ export const AgentComposer = ({
 
   // ── submit ──────────────────────────────────────────────────────────────────
   const submit = () => {
+    if (saving) return
     const raw = text.trim()
     // While the agent works, text is said TO it; everything else waits for the next message.
     const intent = steerIntent({ raw, busy, steering, hasAttachments: pending.length > 0 })
@@ -1000,21 +1236,40 @@ export const AgentComposer = ({
   const send = async (goal: string, shown: string) => {
     if (stt.listening) stt.stop()
     const items = pending
-    setText('')
-    setPending([])
-    // Keep a copy in the workspace, so the agent's fs_* tools can reach it later.
-    if (vfs) {
-      for (const a of items) {
-        const path = `/attachments/${safeName(a.name)}`
-        try {
-          if (a.dataUrl) await vfs.writeDataUrl(path, a.dataUrl)
-          else if (a.text !== undefined) await vfs.write(path, a.text, { mimeType: a.mediaType })
-          a.path = path
-        } catch {
-          /* the message still goes out without the copy */
-        }
+    // A copy of each attachment in the workspace, so the agent's fs_* tools can reach it - each a
+    // NEW file, never over another. Written BEFORE the message goes: when a write fails nothing
+    // goes and everything stays here (the text, the chips), said in words - a text attachment
+    // must not reach the model whole, nor lose its file.
+    if (vfs && items.some((a) => a.dataUrl !== undefined || a.text !== undefined)) {
+      const sentText = textRef.current
+      setSaving(true)
+      let result: Awaited<ReturnType<typeof saveAttachments>>
+      try {
+        result = await saveAttachments(vfs, items)
+      } catch {
+        result = { saved: false, failed: items.map((a) => a.name) }
+      } finally {
+        setSaving(false)
       }
+      if (!result.saved) {
+        const said = L.attachmentSaveFailed(result.failed.join(', '))
+        saveErrorRef.current = said
+        setAttachError(said)
+        return
+      }
+      // A refusal of an earlier try is over.
+      setAttachError((e) => (e !== undefined && e === saveErrorRef.current ? undefined : e))
+      // What came while the files were written (a dictation's last words) stays in the box.
+      const now = textRef.current
+      put(
+        now === sentText ? '' : now.startsWith(sentText) ? now.slice(sentText.length).trim() : now,
+      )
+      setPending((cur) => cur.filter((a) => !items.includes(a)))
+    } else {
+      put('')
+      setPending([])
     }
+    setAnnounced(undefined)
     const toModel = (a: ComposerAttachment): RunFile => ({
       data: a.dataUrl as string,
       mediaType: a.mediaType,
@@ -1028,7 +1283,13 @@ export const AgentComposer = ({
       ...(a.path ? { path: a.path } : {}),
       ...(a.durationMs !== undefined ? { durationMs: a.durationMs } : {}),
     }))
-    const full = withAttachments(goal || L.seeAttachments, items)
+    const full = withAttachments(
+      goal || L.seeAttachments,
+      items,
+      excerptChars !== undefined
+        ? { excerptChars, ...(readTool !== undefined ? { readTool } : {}) }
+        : {},
+    )
     // The transcript shows the attachments as chips / thumbnails / players, not in the text; a
     // message of attachments only is them alone, with no text (`label: ''`).
     const label = shown
@@ -1105,7 +1366,9 @@ export const AgentComposer = ({
   const thinkingLabel = thinking
     ? (thinkingOptions.find((o) => o.id === thinking.value)?.label ?? thinking.value)
     : undefined
-  const canSend = ready && !recordingOn && (text.trim().length > 0 || pending.length > 0)
+  const canSend = ready && !recordingOn && !saving && (text.trim().length > 0 || pending.length > 0)
+  const counterShown =
+    inputMax !== undefined && showInputCounter && inputCounterShown(text.length, inputMax)
   const canSteer = busy && steering && text.trim().length > 0
   const queuedStrip =
     showQueued && (agent.queued.length > 0 || agent.undelivered.length > 0) ? (
@@ -1218,7 +1481,15 @@ export const AgentComposer = ({
             const remove = () => setPending((cur) => cur.filter((x) => x.id !== a.id))
             if (renderAttachment) return <span key={a.id}>{renderAttachment(a, remove)}</span>
             return (
-              <span key={a.id} className="awr-chip awr-file" title={a.note ?? a.mediaType}>
+              <span
+                key={a.id}
+                className="awr-chip awr-file"
+                title={
+                  a.kind === 'text' && a.text !== undefined && !a.converted && a.note
+                    ? `${a.note}\n\n${chipPreview(a.text)}`
+                    : (a.note ?? a.mediaType)
+                }
+              >
                 {a.kind === 'image' && a.dataUrl ? (
                   <img className="awr-file__thumb" src={a.dataUrl} alt={a.name} />
                 ) : a.mediaType.startsWith('audio/') ? (
@@ -1281,9 +1552,10 @@ export const AgentComposer = ({
           ref={inputRef}
           className="awr-composer2__input"
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => onBoxChange(e.target.value)}
           onKeyDown={onKeyDown}
           onPaste={onPaste}
+          {...(inputMax !== undefined ? { onCompositionStart, onCompositionEnd } : {})}
           placeholder={
             stt.finishing
               ? L.transcribing
@@ -1294,8 +1566,13 @@ export const AgentComposer = ({
                   : (placeholder ?? L.placeholder)
           }
           disabled={disabled}
+          // The attachments are being written: what is in the box is what goes.
+          {...(saving ? { readOnly: true, 'aria-busy': true } : {})}
           rows={2}
           aria-label={L.message}
+          // No `maxLength`: the browser's cuts silently (a keyboard's chip, an IME, Safari's
+          // graphemes) - the limit is the composer's own (`beforeinput`, `onBoxChange`).
+          {...(counterShown ? { 'aria-describedby': counterId } : {})}
         />
         {showMic && (
           <span className={`awr-micbox${micOn ? ' is-on' : ''}${stt.finishing ? ' is-busy' : ''}`}>
@@ -1326,6 +1603,34 @@ export const AgentComposer = ({
           </span>
         )}
       </div>
+      {inputMax !== undefined && (
+        <>
+          {counterShown && (
+            <div
+              id={counterId}
+              className={`awr-composer2__count${text.length >= inputMax ? ' is-full' : ''}`}
+              title={L.inputLimit(inputMax)}
+            >
+              {L.inputCount(text.length, inputMax)}
+            </div>
+          )}
+          {/* Polite: where a long text went (the box did not change), or that the box is full -
+              never every keystroke. */}
+          <span className="awr-composer2__sr" role="status" aria-live="polite">
+            {announced ? (
+              <span key={announced.n}>{announced.text}</span>
+            ) : showInputCounter && text.length >= inputMax ? (
+              attachments === false ? (
+                L.inputLimitFull(inputMax)
+              ) : (
+                L.inputLimitReached(inputMax)
+              )
+            ) : (
+              ''
+            )}
+          </span>
+        </>
+      )}
       {stt.listening && stt.interim && <div className="awr-composer2__interim">{stt.interim}</div>}
       {stt.finishing && (
         <div className="awr-composer2__interim" role="status">

@@ -2,9 +2,11 @@
 // `sw.js` at the app's root, with the build's plan put in place of `__APP_SHELL__`; registered by
 // register.ts in production builds only. The decisions are in sw-core.ts.
 import {
+  DEVICE_MODELS_CACHE,
   assetTypeOk,
   cacheNameOf,
   cacheable,
+  installList,
   ownCaches,
   staleCaches,
   strategyFor,
@@ -23,6 +25,7 @@ interface SwFetchEvent extends SwEvent {
 }
 interface SwMessageEvent extends SwEvent {
   data: unknown
+  ports: readonly MessagePort[]
 }
 declare const self: {
   addEventListener(type: 'install' | 'activate', listener: (event: SwEvent) => void): void
@@ -39,6 +42,32 @@ declare const self: {
 const plan = __APP_SHELL__
 const CACHE = cacheNameOf(plan.version)
 
+/** Whether a model is kept on the device (the cache has an entry): only looked at, never read. */
+const deviceModelsKept = async (): Promise<boolean> => {
+  try {
+    if (!(await caches.has(DEVICE_MODELS_CACHE))) return false
+    return (await (await caches.open(DEVICE_MODELS_CACHE)).keys()).length > 0
+  } catch {
+    return false
+  }
+}
+
+/** One file of the app fetched fresh and kept - or false. */
+const keep = async (cache: Cache, url: string): Promise<boolean> => {
+  const res = await fetch(url, { cache: 'no-cache' })
+  const asset = url.startsWith(`${plan.scope}assets/`)
+  if (!cacheable(res) || (asset && !assetTypeOk(res.headers.get('content-type')))) return false
+  await cache.put(url, res)
+  return true
+}
+
+/** Whether every file of the on-device runtime is in this version's cache. */
+const runtimeKept = async (): Promise<boolean> => {
+  const cache = await caches.open(CACHE)
+  for (const url of plan.ondevice) if (!(await cache.match(url, { ignoreVary: true }))) return false
+  return plan.ondevice.length > 0
+}
+
 // Install: every shell file fetched fresh from the network (nothing copied from another cache),
 // and the install fails - the previous version stays - if any of them is not a whole 200.
 self.addEventListener('install', (event) => {
@@ -46,13 +75,12 @@ self.addEventListener('install', (event) => {
     (async () => {
       const cache = await caches.open(CACHE)
       try {
+        // With a model on the device, its runtime is part of the shell: a new version keeps it,
+        // and the model works offline after every update.
         await Promise.all(
-          plan.precache.map(async (url) => {
-            const res = await fetch(url, { cache: 'no-cache' })
-            const asset = url.startsWith(`${plan.scope}assets/`)
-            if (!cacheable(res) || (asset && !assetTypeOk(res.headers.get('content-type'))))
-              throw new Error(`the app shell could not be cached: ${url} (${res.status})`)
-            await cache.put(url, res)
+          installList(plan, await deviceModelsKept()).map(async (url) => {
+            if (!(await keep(cache, url)))
+              throw new Error(`the app shell could not be cached: ${url}`)
           }),
         )
       } catch (err) {
@@ -67,7 +95,28 @@ self.addEventListener('install', (event) => {
 })
 
 self.addEventListener('message', (event) => {
-  if ((event.data as { type?: string } | null)?.type === 'skip-waiting') void self.skipWaiting()
+  const type = (event.data as { type?: string } | null)?.type
+  if (type === 'skip-waiting') void self.skipWaiting()
+  // A model was downloaded (`ondevice/client.ts`): keep its runtime now, so it works offline from
+  // this moment - and say whether it is kept. Only the plan's own files, never a URL of the page's.
+  const port = event.ports?.[0]
+  if (!port || (type !== 'keep-ondevice' && type !== 'ondevice-kept')) return
+  event.waitUntil(
+    (async () => {
+      let kept = false
+      try {
+        if (type === 'keep-ondevice') {
+          const cache = await caches.open(CACHE)
+          for (const url of plan.ondevice)
+            if (!(await cache.match(url, { ignoreVary: true }))) await keep(cache, url)
+        }
+        kept = await runtimeKept()
+      } catch {
+        kept = false
+      }
+      port.postMessage({ kept })
+    })(),
+  )
 })
 
 self.addEventListener('activate', (event) => {

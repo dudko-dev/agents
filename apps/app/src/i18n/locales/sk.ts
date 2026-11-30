@@ -14,6 +14,9 @@ const sk: Catalog = {
   'prov.deepseek': 'Modely DeepSeek.',
   'prov.qwen': 'Modely Qwen od Alibaba Cloud.',
   'prov.kimi': 'Modely Kimi od Moonshot AI.',
+  'prov.local':
+    'Váš vlastný server: Ollama, LM Studio, llama.cpp, vLLM. Zvyčajne bez kľúča; ak beží na tomto počítači, nič neopustí počítač.',
+  'prov.localName': 'Lokálny server',
   'key.title': 'Pripojiť: {provider}',
   'key.apiKey': 'Kľúč API',
   'key.getKey': 'Kde získať kľúč',
@@ -27,10 +30,51 @@ const sk: Catalog = {
   'key.required': 'Vyplňte toto pole.',
   'key.region': 'Región',
   'key.regionHint': 'Kľúč funguje len v regióne, v ktorom bol vytvorený.',
+  'key.baseUrl': 'Adresa servera',
+  'key.baseUrlHint':
+    'Jeho adresa kompatibilná s OpenAI. Obyčajné http len na localhost alebo 127.0.0.1.',
+  'key.apiKeyOptional': 'Kľúč API (voliteľný)',
+  'key.apiKeyOptionalHint': 'Len ak ho server vyžaduje. Posiela sa iba na túto adresu.',
+  'key.window': 'Kontextové okno (tokeny)',
+  'key.windowHint':
+    'Zadajte okno, s ktorým bol server spustený (ako, povie pomocník nižšie). Prázdne: čo uvádza server, inak 4 096.',
+  'key.tools': 'Volania nástrojov',
+  'key.toolsHint': 'Ak si nie ste istí, nechajte prvú: funguje s akýmkoľvek modelom.',
+  'key.images': 'Obrázky',
   'region.international': 'Medzinárodný',
   'region.singapore': 'Medzinárodný (Singapur)',
   'region.china': 'Čína',
   'region.beijing': 'Čína (Peking)',
+  'opt.toolsPrompted': 'Pomocou pokynov (akýkoľvek model)',
+  'opt.toolsNative': 'Natívne volanie funkcií',
+  'opt.imagesNo': 'Modely čítajú len text',
+  'opt.imagesYes': 'Modely čítajú aj obrázky',
+  'local.note':
+    'Na overenie adresy si aplikácia vyžiada od servera zoznam modelov. Adresa a kľúč sa potom uložia zašifrované v tomto prehliadači.',
+  'local.test': 'Otestovať pripojenie',
+  'local.testing': 'Testujem…',
+  'local.testOk': 'Server na {url} odpovedá. Modely: {count} - {models}',
+  'local.help.title': 'Ako spustiť server pre túto stránku',
+  'local.help.intro':
+    'Aplikácia volá server priamo z tejto stránky: nič nejde cez nikoho iného. Spustite server, povoľte mu túto stránku ({origin}) a potom zadajte jeho adresu vyššie.',
+  'local.help.address': 'Adresa:',
+  'local.help.allow': 'Povoľte mu túto stránku:',
+  'local.help.ollamaMac': 'Aplikácia pre macOS: spustite toto a potom reštartujte Ollama:',
+  'local.help.ollamaLinux':
+    'Služba v Linuxe: spustite systemctl edit ollama.service, pridajte tento riadok pod [Service], potom systemctl daemon-reload a reštartujte Ollama:',
+  'local.help.lmstudioApp':
+    'V aplikácii: Developer → Server Settings → Enable CORS. Alebo spustite server takto:',
+  'local.help.llamaNote':
+    'Prijíma každú stránku, pokiaľ nebeží s --tools, --agent alebo MCP; novšie zostavenia počúvajú na porte 9931.',
+  'local.help.window':
+    'Nastavte kontextové okno, ktoré server naozaj používa (Ollama: OLLAMA_CONTEXT_LENGTH, llama-server: -c, vLLM: --max-model-len).',
+  'local.help.permission':
+    'Chrome, Edge a Firefox sa môžu opýtať, či tento web smie pristupovať k zariadeniam vo vašej sieti: povoľte to.',
+  'local.help.safari':
+    'Safari (Mac, iPhone, iPad) nedovolí webu pristupovať k serveru na vašom počítači: použite Chrome, Edge alebo Firefox.',
+  'local.help.lan':
+    'Server na inom počítači vo vašej sieti (http://192.168…) odmietajú prehliadače aj bezpečnostné pravidlá aplikácie: dajte mu adresu https.',
+  'local.help.more': 'Viac v sprievodcovi aplikáciou',
   'err.unauthorized': 'Poskytovateľ kľúč neprijal (401). Skontrolujte, či je skopírovaný celý.',
   'err.forbidden': 'Kľúč k tomu nemá prístup (403). Skontrolujte jeho oprávnenia.',
   'err.rateLimited':
@@ -49,6 +93,26 @@ const sk: Catalog = {
   'err.badResponse': 'Poskytovateľ odpovedal inak, než aplikácia čakala.',
   'err.invalidCredential':
     'Niektoré údaje nemajú tvar, ktorý poskytovateľ používa. Skontrolujte ich a skúste to znova.',
+  'err.localUnreachable':
+    'Na {url} nič neodpovedalo. Skontrolujte, či server beží na tejto adrese a porte. V Safari sa web k vášmu počítaču nedostane: použite Chrome, Edge alebo Firefox.',
+  'err.localCors':
+    'Server na {url} odpovedal, ale túto stránku odmietol (CORS). Povoľte mu {origin} - {fix} - a reštartujte ho.',
+  'err.localBlocked':
+    'Prehliadač tomuto webu nedovolí prístup k {url}. Povoľte prístup k sieti alebo k tomuto zariadeniu v nastaveniach webu (vedľa panela s adresou) a skúste to znova.',
+  'err.localUrlInvalid': 'Toto nie je adresa servera. Zadajte napríklad http://localhost:11434/v1.',
+  'err.localUrlScheme': 'Možno použiť len adresy http:// a https://.',
+  'err.localUrlInsecure':
+    'Obyčajné http funguje len na localhost alebo 127.0.0.1 (tento počítač): inde ho prehliadače zo stránky https odmietajú, rovnako ako bezpečnostné pravidlá aplikácie. Pre server na inom počítači použite https.',
+  'err.localUrlUserinfo':
+    'Nevkladajte do adresy používateľské meno ani heslo: kľúč zadajte do jeho vlastného poľa.',
+  'err.localUrlQuery': 'Zadajte adresu bez ? alebo #.',
+  'err.localUrlOutside':
+    'Aplikácia neodoslala požiadavku mimo adresy servera ({base}): kľúč dostáva iba táto adresa.',
+  'err.localWindow': 'Kontextové okno je počet tokenov, od 2 048 vyššie.',
+  'err.localNoModels':
+    'Server odpovedá, ale nemá žiadny model na chat. Najprv nejaký stiahnite alebo načítajte (napríklad ollama pull llama3.2).',
+  'err.localRun':
+    'Váš lokálny server neodpovedal. Skontrolujte, či stále beží a prijíma túto stránku (Nastavenia → Poskytovatelia → Lokálny server).',
   'err.run':
     'Odpoveď sa nepodarilo dokončiť. Skúste to znova; ak sa to opakuje, skontrolujte poskytovateľa a jeho modely v nastaveniach.',
   'tiers.title': 'Modely',
@@ -136,6 +200,8 @@ const sk: Catalog = {
   'pdf.scanReading': 'Číta sa sken {name}: strana {page} z {total}',
   'pdf.scanStop': 'Zastaviť',
   'pdf.scanUnreadable': 'Toto PDF je sken a žiadnu jeho stranu sa nepodarilo prečítať ako obrázok.',
+  'pdf.scanProtected':
+    'Toto PDF je chránené heslom alebo obmedzeniami, preto sa jeho naskenované strany tu nedajú prečítať. Kópiu uloženú bez ochrany (napríklad vytlačenú do PDF) prečítať možno.',
   'pdf.scanStopped': 'Zastavené: z {name} sa nič nepriložilo.',
   'pdf.failed':
     'Toto PDF sa nepodarilo prečítať. Môže byť poškodené, chránené heslom alebo príliš veľké.',
@@ -413,7 +479,7 @@ const sk: Catalog = {
     'Vypnuté: asistent nemôže hľadať vo vašich súboroch a chatoch a index je z tohto zariadenia vymazaný. Zapnite, aby sa znova zostavil.',
   'ks.semTitle': 'Vyhľadávanie podľa významu',
   'ks.semLead':
-    'Nájde aj to, čo myslíte, nielen napísané slová: „faktúra od inštalatéra“ môže nájsť poznámku o „platbe za opravu potrubia“. Potrebuje pripojeného poskytovateľa, ktorý vytvára embeddingy, a je vypnuté, kým ho nezapnete.',
+    'Nájde aj to, čo myslíte, nielen napísané slová: „faktúra od inštalatéra“ môže nájsť poznámku o „platbe za opravu potrubia“. Potrebuje pripojeného poskytovateľa, ktorý vytvára embeddingy, alebo model stiahnutý do tohto zariadenia, a je vypnuté, kým ho nezapnete.',
   'ks.semOn': 'Vyhľadávanie podľa významu',
   'ks.semNoProvider':
     'Žiadny z pripojených poskytovateľov tu embeddingy nevytvára (Google, OpenAI, OpenRouter a Qwen áno). Pripojte jedného z nich, aby ste to mohli zapnúť; vyhľadávanie podľa slov funguje ďalej.',
@@ -429,6 +495,54 @@ const sk: Catalog = {
     'Vyhľadávanie podľa významu sa samo vyplo: {model} už nie je v zozname modelov {provider}. Nič sa neodoslalo inému modelu a vektory boli vymazané. Zapnite ho znova a vyberte model.',
   'ks.semOffUnsaved':
     'Vyhľadávanie podľa významu sa samo vyplo: nebol uložený žiadny poskytovateľ, ktorý by vytváral vektory. Nič sa neodoslalo inému poskytovateľovi a vektory boli vymazané. Zapnite ho znova a vyberte, kto ich bude vytvárať.',
+  'ks.semOffDevice':
+    'Hľadanie podľa významu sa samo vyplo: jeho model nie je v tomto zariadení - bol vymazaný, prehliadač ho odstránil alebo je to iné zariadenie (záloha ho neprenáša). Poskytovateľovi sa nič neposlalo a vektory boli vymazané. Stiahnite model znova, aby ste ho zapli.',
+  'od.title': 'V tomto zariadení',
+  'od.unsupported': 'Tento prehliadač nedokáže spúšťať modely v zariadení.',
+  'od.tooBig':
+    'Tento model je pre toto zariadenie príliš veľký: prehliadač by kartu počas behu zavrel. Vyberte menší alebo poskytovateľa.',
+  'od.downloading': 'Sťahovanie: {loaded} z {total}',
+  'od.stop': 'Zastaviť',
+  'od.ready': 'Stiahnuté: {size} v tomto zariadení.',
+  'od.delete': 'Odstrániť stiahnutý model',
+  'od.stopped': 'Zastavené. Súbory, ktoré prišli celé, zostávajú: ďalšie sťahovanie nadviaže.',
+  'od.failed': 'Sťahovanie sa nedokončilo. Nič poškodené sa neuchováva - skúste to znova.',
+  'od.consentAsk': 'Stiahnuť {model} do tohto zariadenia?',
+  'od.consentWhat':
+    '{size} z Hugging Face (huggingface.co), uložené v tomto prehliadači v tomto zariadení. Beží tu: vaše nahrávky a text vašich súborov a četov sa kvôli nemu nikam neposielajú. Čo vytvorí, ide ďalej ako všetko, čo napíšete: prepis do vašej správy, pasáže, ktoré nájde hľadanie, modelu četu. Jeho behové prostredie ({runtime}) pochádza z tohto webu.',
+  'od.license': 'Licencia: {license}.',
+  'od.heavy':
+    'Veľký model pre toto zariadenie: na iPhone alebo zariadení s malou pamäťou môže prehliadač kartu počas behu zavrieť. Skúste ho najprv na niečom krátkom.',
+  'od.download': 'Stiahnuť ({size})',
+  'od.start': 'Stiahnuť model ({size})…',
+  'od.semNote':
+    'Text indexovaných súborov a četov prevádza na vektory {model} v tomto zariadení: nič sa kvôli tomu neposiela a je to zadarmo. Čo nájde hľadanie, ide naďalej modelu četu, ako pri každom poskytovateľovi. Prvý raz to chvíľu trvá.',
+  'od.first': 'Ak to chcete zapnúť, najprv stiahnite model.',
+  'od.sttModel': 'Model v tomto zariadení',
+  'od.sttNote':
+    'Váš hlas prevádza na text Whisper v tomto zariadení: nahrávka sa neposiela a je to zadarmo; text potom ide modelu četu ako všetko, čo napíšete. Whisper dostáva jazyk aplikácie ({language}) a iný nerozpozná: ak chcete diktovať v inom jazyku, zmeňte jazyk aplikácie ({where}) alebo vyberte poskytovateľa. Whisper base je rýchlejší; Whisper small robí menej chýb (v ruštine zhruba polovicu), ale je trikrát väčší na stiahnutie aj na prácu.',
+  'od.messagesNote':
+    'Hlasová správa sa uloží ako súbor vášho pracovného priestoru a prepíše sa v tomto zariadení skôr, než asistent naplánuje odpoveď: nahrávka zostáva tu, jej text ide modelu četu.',
+  'od.sttMissing': 'model nie je v tomto zariadení (stiahnite ho v Nastavenia → Hlas)',
+  'od.sttFailed': 'model v tomto zariadení sa nepodarilo spustiť (prehliadaču možno chýba pamäť)',
+  'od.sttTimeout': 'model v tomto zariadení bežal príliš dlho a bol zastavený',
+  'od.sttAbsent':
+    'Rozpoznávanie reči je nastavené na toto zariadenie, ale {model} tu nie je - bol vymazaný, prehliadač ho odstránil alebo je to iné zariadenie. Stiahnite ho nižšie alebo vyberte poskytovateľa: dovtedy rozpoznávanie reči nie je.',
+  'od.offline': 'Funguje offline: model a jeho behové prostredie sú uložené tu.',
+  'od.mayEvict':
+    'Prehliadač ho môže odstrániť, keď v zariadení dôjde miesto - a Safari pri webe, ktorý nie je pridaný na plochu, po 7 dňoch bez návštevy. Dá sa stiahnuť znova.',
+  'od.noSpace':
+    'Málo miesta: prehliadač tomuto webu necháva {free} a model potrebuje {size}. Uvoľnite miesto alebo vyberte poskytovateľa.',
+  'od.deleteAskSearch':
+    'Vymazať {model} ({size}) z tohto zariadenia? Hľadanie podľa významu sa vypne a jeho vektory sa vymažú. Môžete ho stiahnuť znova a zapnúť.',
+  'od.deleteAskVoice':
+    'Vymazať {model} ({size}) z tohto zariadenia? Rozpoznávanie reči v tomto zariadení skončí, kým ho znova nestiahnete - žiadny poskytovateľ ho nenahradí.',
+  'od.errMissing':
+    'Hlasovú správu sa nepodarilo prepísať: model nie je v tomto zariadení (stiahnite ho v Nastavenia → Hlas).',
+  'od.errTimeout':
+    'Hlasovú správu sa nepodarilo prepísať: model v tomto zariadení bežal príliš dlho a bol zastavený.',
+  'od.errFailed':
+    'Hlasovú správu sa nepodarilo prepísať: model v tomto zariadení nemohol bežať (prehliadaču možno chýba pamäť).',
   'ks.semSends':
     'Keď je zapnuté, text vašich indexovaných súborov a chatov sa posiela do {provider} ({model}) s vaším kľúčom, po niekoľkých častiach, a mení sa na vektory - rady čísel, ktoré vyjadrujú význam. Každé hľadanie pošle aj svoj dopyt. Vektory zostávajú v tomto zariadení; záloha ich neobsahuje (vytvoria sa znova z textu). Vypnutie ich vymaže.',
   'ks.semSwitchAsk':
@@ -454,6 +568,9 @@ const sk: Catalog = {
   'ks.semFail.unusable':
     'model poslal vektory, ktoré sa nedajú uložiť (inej veľkosti, než bola požadovaná, alebo než majú uložené): zvoľte iný model pre embeddingy.',
   'ks.semFail.failed': 'odpoveď poskytovateľa sa nedala použiť.',
+  'ks.semFail.deviceMissing': 'model už v tomto zariadení nie je.',
+  'ks.semFail.deviceFailed':
+    'model v tomto zariadení nemohol bežať (prehliadaču možno chýba pamäť).',
   'ks.semQueryFailed': 'Posledné hľadanie nemohlo použiť význam, a tak hľadalo len podľa slov.',
   'ks.semSent': 'Z tejto stránky zatiaľ odoslané: {tokens} tokenov.',
   'ks.semSentAbout': 'Z tejto stránky zatiaľ odoslané: asi {tokens} tokenov.',
@@ -569,7 +686,7 @@ const sk: Catalog = {
   'mcp.apps': 'Aplikácie z tohto servera',
   'mcp.appsFor': 'Aplikácie servera {name}',
   'mcp.appsNote':
-    'Vlastné rozhranie nástroja, zobrazené v chate v izolovanom rámci na inej stránke (agent-demo-apps.dudko.workers.dev): nemôže čítať tento chat, vaše kľúče ani súbory. Nástroj, ktorý chce spustiť, sa riadi rovnakými povoleniami ako u asistenta, len v režime „Auto“ sa nástroj, ktorý nie je len na čítanie, aj tak najprv opýta vás. Predvolene vypnuté.',
+    'Vlastné rozhranie nástroja, zobrazené v chate v izolovanom rámci na inej stránke (agent-demo-apps.dudko.workers.dev): nemôže čítať tento chat, vaše kľúče ani súbory. Jeho nástroje sa riadia oprávnením, ktoré ste zvolili pre nástroje: v režime Auto sa spúšťajú bez pýtania, v režime Pýtať sa zmena čaká na vašu odpoveď a v režime Len čítanie sa odmietne. Povolenie, ktoré dáte jednotlivému nástroju v zozname nižšie, má prednosť pred režimom. Predvolene vypnuté.',
   'mcp.questionsNote':
     'Počas volania nástroja vás server môže požiadať o vyplnenie formulára. Odpoveď ide len tomu serveru: nikdy asistentovi a neuchováva sa.',
   'mcp.err.url':
@@ -700,6 +817,8 @@ const sk: Catalog = {
   'awr.appSandboxBroken':
     'Aplikácia znova načítala svoj rámec, preto bola zastavená. Načítajte ju znova, aby začala odznova.',
   'awr.appWaiting': 'čaká na vás',
+  'awr.appWaitingFocus': 'Prejsť k tomu, na čo aplikácia čaká',
+  'awr.appPromptsLabel': 'Na čo čaká aplikácia zo servera „{server}“',
   'awr.appTag': 'aplikácia',
   'awr.appsCount': 'Aplikácie: {count}',
   'awr.appLoading': 'Načítava sa aplikácia…',
@@ -711,6 +830,7 @@ const sk: Catalog = {
   'awr.appMenu': 'Ponuka aplikácie',
   'awr.appReload': 'Znova načítať aplikáciu',
   'awr.appOpenPanel': 'Otvoriť v paneli',
+  'awr.appTaller': 'Vyššia ako chat - táto aplikácia sa posúva vo svojom rámci.',
   'awr.appHide': 'Skryť aplikáciu',
   'awr.appServedBy':
     'Poskytuje {server} ako {uri}. Nemôže čítať tento chat, vaše kľúče ani súbory.',
@@ -739,7 +859,8 @@ const sk: Catalog = {
   'awr.model': 'Model',
   'awr.toolConsent': 'Súhlas s nástrojmi',
   'awr.mode.autopilot': 'Auto',
-  'awr.mode.autopilotHint': 'Spúšťať všetky nástroje bez pýtania',
+  'awr.mode.autopilotHint':
+    'Nikdy sa nepýtať: spustí sa každý nástroj, asistenta aj aplikácie; pravidlo nastavené pre nástroj platí ďalej',
   'awr.mode.askWrites': 'Pýtať sa',
   'awr.mode.askWritesHint':
     'Nástroje, ktoré len čítajú, hneď; pýtať sa pred všetkým, čo spúšťa kód alebo mení údaje',
@@ -850,6 +971,57 @@ const sk: Catalog = {
   'awr.convertedFrom': 'prevedené z {name}',
   'awr.tooManyImages': '{names}: nepridané - do jednej správy sa zmestí najviac {max} obrázkov.',
   'awr.messageTooLarge': '{names}: nepridané - správa by mala viac ako {mb} MB.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Vložený text · {count} znak',
+    few: 'Vložený text · {count} znaky',
+    many: 'Vložený text · {count} znaku',
+    other: 'Vložený text · {count} znakov',
+  },
+  'awr.dictatedText': {
+    one: 'Nadiktovaný text · {count} znak',
+    few: 'Nadiktovaný text · {count} znaky',
+    many: 'Nadiktovaný text · {count} znaku',
+    other: 'Nadiktovaný text · {count} znakov',
+  },
+  'awr.inputLimit': {
+    one: 'Správa pojme najviac {count} znak',
+    few: 'Správa pojme najviac {count} znaky',
+    many: 'Správa pojme najviac {count} znaku',
+    other: 'Správa pojme najviac {count} znakov',
+  },
+  'awr.inputLimitReached': {
+    one: 'Správa je plná: {count} znak. Dlhší vložený text sa priloží ako súbor.',
+    few: 'Správa je plná: {count} znaky. Dlhší vložený text sa priloží ako súbor.',
+    many: 'Správa je plná: {count} znaku. Dlhší vložený text sa priloží ako súbor.',
+    other: 'Správa je plná: {count} znakov. Dlhší vložený text sa priloží ako súbor.',
+  },
+  'awr.longTextRefused': {
+    one: 'Text je dlhší, než správa pojme ({count} znak) - nebol vložený.',
+    few: 'Text je dlhší, než správa pojme ({count} znaky) - nebol vložený.',
+    many: 'Text je dlhší, než správa pojme ({count} znaku) - nebol vložený.',
+    other: 'Text je dlhší, než správa pojme ({count} znakov) - nebol vložený.',
+  },
+  'awr.inputLimitFull': {
+    one: 'Správa je plná: {count} znak.',
+    few: 'Správa je plná: {count} znaky.',
+    many: 'Správa je plná: {count} znaku.',
+    other: 'Správa je plná: {count} znakov.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Vložený text priložený ako súbor: {count} znak',
+    few: 'Vložený text priložený ako súbor: {count} znaky',
+    many: 'Vložený text priložený ako súbor: {count} znaku',
+    other: 'Vložený text priložený ako súbor: {count} znakov',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Nadiktovaný text priložený ako súbor: {count} znak',
+    few: 'Nadiktovaný text priložený ako súbor: {count} znaky',
+    many: 'Nadiktovaný text priložený ako súbor: {count} znaku',
+    other: 'Nadiktovaný text priložený ako súbor: {count} znakov',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: nepodarilo sa uložiť do tohto zariadenia, preto správa nebola odoslaná. Uvoľnite miesto alebo súbor odstráňte a odošlite znova.',
   'awr.filesEmpty':
     'Zatiaľ žiadne súbory. Objaví sa tu to, čo priložíte, a to, čo zapíše asistent.',
   'awr.download': 'Stiahnuť',
@@ -882,6 +1054,7 @@ const sk: Catalog = {
   'awr.kind.text': 'Text',
   'awr.kind.file': 'Súbor',
   'awr.fileOpen': 'Otvoriť {name}',
+  'awr.fileLinkOpen': '{text} - otvoriť súbor {name}',
   'awr.fileDownload': 'Stiahnuť {name}',
   'awr.fileGone': 'v súboroch už nie je',
   'awr.fileNoPreview': 'Tento druh súboru nemá náhľad. Stiahnite ho a otvorte.',

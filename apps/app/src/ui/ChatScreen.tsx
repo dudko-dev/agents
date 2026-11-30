@@ -21,6 +21,7 @@ import { APP_SANDBOX } from '../mcp/app-sandbox.ts'
 import { mayRemember } from '../mcp/permissions.ts'
 import type { McpToolPermission } from '../mcp/servers.ts'
 import { synthesizeWith, transcribeWith } from '../agent/voice.ts'
+import { transcribeOnDeviceWith } from '../ondevice/adapters.ts'
 import {
   lessonEventOf,
   lessonTextOf,
@@ -577,15 +578,21 @@ export const ChatScreen = ({
   // Dictation through the person's provider: the React package's recorder, then ONE call to that
   // provider's speech-to-text model with its key (decrypted at the call). The browser's own
   // service only when the person chose it (Settings: Voice).
+  // On this device: the same recorder, the recording to the on-device Whisper (nothing sent).
   const dictating = voice.dictation?.engine === 'provider' ? voice.dictation.choice : undefined
+  const dictatingHere = voice.dictation?.engine === 'device' ? voice.dictation.model : undefined
   const createRecognizer = useMemo(
     () =>
       dictating
         ? createRecordingRecognizer({
             transcribe: transcribeWith(dictating, { credential: getCredential, t }),
           })
-        : undefined,
-    [dictating, t],
+        : dictatingHere
+          ? createRecordingRecognizer({
+              transcribe: transcribeOnDeviceWith(dictatingHere, locale, t),
+            })
+          : undefined,
+    [dictating, dictatingHere, locale, t],
   )
   // Read aloud: the device's voices (the default), or the provider's (its key, at each Listen).
   const reading = voice.readAloud
@@ -605,8 +612,9 @@ export const ChatScreen = ({
   // message is sent: only then is it a file of the workspace.
   const [held] = useState(() => new HeldAttachments())
   useEffect(() => keepSentAttachments(files, held), [files, held])
-  // The composer writes a message's attachments through this view: placed beside a file of the
-  // same name, never over it (`Workspace.forComposer`).
+  // The composer writes a message's attachments through this view, which NAMES them: placed
+  // beside a file of the same name, never over it, or the very file when it is there already
+  // (`Workspace.forComposer`'s `saveAttachment`); the composer names that path to the model.
   const composerFiles = useMemo(() => files.forComposer(), [files])
   // A scan's pages go as pictures only to a chat model that reads them - asked at each file,
   // from the roles the agent runs on now (`runFacts`: the AND of the three; unknown = it tries,
@@ -818,6 +826,13 @@ export const ChatScreen = ({
         },
         convertFile,
         convert: 'always',
+        // The box holds 4,000 characters; a longer paste is a .txt attachment of the WHOLE text,
+        // saved in /attachments/ on send, and the model gets its beginning and the path (the
+        // agent reads on with the core's fs_read over this workspace).
+        longText: {
+          maxInputChars: FILE_LIMITS.maxMessageChars,
+          excerptChars: FILE_LIMITS.maxMessageChars,
+        },
         // The mic only with an engine (Settings: Voice); the permission is asked at the tap.
         speech: voice.dictation
           ? { lang: locale, ...(createRecognizer ? { createRecognizer } : {}) }

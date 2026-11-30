@@ -14,6 +14,9 @@ const fi: Catalog = {
   'prov.deepseek': 'DeepSeek-mallit.',
   'prov.qwen': 'Alibaba Cloudin Qwen-mallit.',
   'prov.kimi': 'Moonshot AI:n Kimi-mallit.',
+  'prov.local':
+    'Oma palvelimesi: Ollama, LM Studio, llama.cpp, vLLM. Yleensä ei avainta; jos se on tällä tietokoneella, mikään ei lähde tietokoneelta.',
+  'prov.localName': 'Paikallinen palvelin',
   'key.title': 'Yhdistä {provider}',
   'key.apiKey': 'API-avain',
   'key.getKey': 'Mistä saat avaimen',
@@ -27,10 +30,51 @@ const fi: Catalog = {
   'key.required': 'Täytä tämä kenttä.',
   'key.region': 'Alue',
   'key.regionHint': 'Avain toimii vain sillä alueella, jolla se on luotu.',
+  'key.baseUrl': 'Palvelimen osoite',
+  'key.baseUrlHint':
+    'Sen OpenAI-yhteensopiva osoite. Pelkkä http vain osoitteissa localhost tai 127.0.0.1.',
+  'key.apiKeyOptional': 'API-avain (valinnainen)',
+  'key.apiKeyOptionalHint': 'Vain jos palvelin vaatii sen. Se lähetetään vain tähän osoitteeseen.',
+  'key.window': 'Konteksti-ikkuna (tokeneina)',
+  'key.windowHint':
+    'Anna ikkuna, jolla palvelin käynnistettiin (alla oleva ohje kertoo miten). Tyhjä: palvelimen ilmoittama, muuten 4 096.',
+  'key.tools': 'Työkalukutsut',
+  'key.toolsHint': 'Jos et ole varma, pidä ensimmäinen: se toimii minkä tahansa mallin kanssa.',
+  'key.images': 'Kuvat',
   'region.international': 'Kansainvälinen',
   'region.singapore': 'Kansainvälinen (Singapore)',
   'region.china': 'Kiina',
   'region.beijing': 'Kiina (Peking)',
+  'opt.toolsPrompted': 'Ohjeiden kautta (mikä tahansa malli)',
+  'opt.toolsNative': 'Natiivi funktiokutsu',
+  'opt.imagesNo': 'Mallit lukevat vain tekstiä',
+  'opt.imagesYes': 'Mallit lukevat myös kuvia',
+  'local.note':
+    'Osoitteen tarkistamiseksi sovellus pyytää palvelimelta sen malliluettelon. Sitten osoite ja avain tallennetaan salattuina tähän selaimeen.',
+  'local.test': 'Testaa yhteys',
+  'local.testing': 'Testataan…',
+  'local.testOk': 'Palvelin osoitteessa {url} vastaa. Malleja: {count} - {models}',
+  'local.help.title': 'Näin käynnistät palvelimesi tätä sivua varten',
+  'local.help.intro':
+    'Sovellus kutsuu palvelinta suoraan tältä sivulta: mikään ei kulje kenenkään muun kautta. Käynnistä palvelin, salli sille tämä sivu ({origin}) ja kirjoita sen osoite yllä.',
+  'local.help.address': 'Osoite:',
+  'local.help.allow': 'Salli sille tämä sivu:',
+  'local.help.ollamaMac': 'macOS-sovellus: suorita tämä ja käynnistä sitten Ollama uudelleen:',
+  'local.help.ollamaLinux':
+    'Linux-palvelu: suorita systemctl edit ollama.service, lisää tämä rivi kohtaan [Service], sitten systemctl daemon-reload ja käynnistä Ollama uudelleen:',
+  'local.help.lmstudioApp':
+    'Sovelluksessa: Developer → Server Settings → Enable CORS. Tai käynnistä palvelin näin:',
+  'local.help.llamaNote':
+    'Se hyväksyy kaikki sivut, ellei sitä ajeta valinnoilla --tools, --agent tai MCP; uudemmat versiot kuuntelevat porttia 9931.',
+  'local.help.window':
+    'Aseta konteksti-ikkuna, jota palvelin todella käyttää (Ollama: OLLAMA_CONTEXT_LENGTH, llama-server: -c, vLLM: --max-model-len).',
+  'local.help.permission':
+    'Chrome, Edge ja Firefox voivat kysyä, saako tämä sivusto käyttää verkkosi laitteita: salli se.',
+  'local.help.safari':
+    'Safari (Mac, iPhone, iPad) ei anna verkkosivuston käyttää tietokoneesi palvelinta: käytä Chromea, Edgeä tai Firefoxia.',
+  'local.help.lan':
+    'Selaimet ja sovelluksen tietoturvakäytäntö hylkäävät palvelimen verkon toisella koneella (http://192.168…): anna sille https-osoite.',
+  'local.help.more': 'Lisää sovelluksen oppaassa',
   'err.unauthorized': 'Tarjoaja ei hyväksynyt avainta (401). Tarkista, että kopioit sen kokonaan.',
   'err.forbidden': 'Avaimella ei ole pääsyä tähän (403). Tarkista sen oikeudet.',
   'err.rateLimited':
@@ -49,6 +93,27 @@ const fi: Catalog = {
   'err.badResponse': 'Tarjoaja vastasi eri tavalla kuin sovellus odotti.',
   'err.invalidCredential':
     'Osa tiedoista ei ole palveluntarjoajan käyttämässä muodossa. Tarkista ne ja yritä uudelleen.',
+  'err.localUnreachable':
+    'Osoitteessa {url} mikään ei vastannut. Tarkista, että palvelin on käynnissä tässä osoitteessa ja portissa. Safarissa verkkosivusto ei pääse tietokoneellesi: käytä Chromea, Edgeä tai Firefoxia.',
+  'err.localCors':
+    'Palvelin osoitteessa {url} vastasi mutta hylkäsi tämän sivun (CORS). Salli sille {origin} - {fix} - ja käynnistä se uudelleen.',
+  'err.localBlocked':
+    'Selain ei anna tämän sivuston käyttää osoitetta {url}. Salli verkon tai tämän laitteen käyttö sivuston asetuksissa (osoiterivin vieressä) ja yritä uudelleen.',
+  'err.localUrlInvalid':
+    'Tämä ei ole palvelimen osoite. Kirjoita esimerkiksi http://localhost:11434/v1.',
+  'err.localUrlScheme': 'Vain http://- ja https://-osoitteita voi käyttää.',
+  'err.localUrlInsecure':
+    'Pelkkä http toimii vain osoitteissa localhost tai 127.0.0.1 (tämä tietokone): muualla selaimet hylkäävät sen https-sivulta, kuten myös sovelluksen tietoturvakäytäntö. Käytä toisen koneen palvelimelle https:ää.',
+  'err.localUrlUserinfo':
+    'Älä laita käyttäjänimeä tai salasanaa osoitteeseen: kirjoita avain sen omaan kenttään.',
+  'err.localUrlQuery': 'Kirjoita osoite ilman merkkejä ? tai #.',
+  'err.localUrlOutside':
+    'Sovellus ei lähettänyt pyyntöä palvelimen osoitteen ({base}) ulkopuolelle: vain se osoite saa avaimen.',
+  'err.localWindow': 'Konteksti-ikkuna on tokenien määrä, vähintään 2 048.',
+  'err.localNoModels':
+    'Palvelin vastaa, mutta siinä ei ole keskustelumallia. Lataa ensin jokin (esimerkiksi ollama pull llama3.2).',
+  'err.localRun':
+    'Paikallinen palvelimesi ei vastannut. Tarkista, että se on yhä käynnissä ja sallii tämän sivun (Asetukset → Tarjoajat → Paikallinen palvelin).',
   'err.run':
     'Vastausta ei voitu viedä loppuun. Yritä uudelleen; jos sama toistuu, tarkista palveluntarjoaja ja sen mallit asetuksista.',
   'tiers.title': 'Mallit',
@@ -132,6 +197,8 @@ const fi: Catalog = {
   'pdf.scanReading': 'Luetaan skannausta {name}: sivu {page}/{total}',
   'pdf.scanStop': 'Pysäytä',
   'pdf.scanUnreadable': 'Tämä PDF on skannaus, eikä yhtäkään sen sivua voitu lukea kuvana.',
+  'pdf.scanProtected':
+    'Tämä PDF on suojattu salasanalla tai rajoitettu, joten sen skannattuja sivuja ei voi lukea täällä. Ilman suojausta tallennetun kopion (esimerkiksi PDF-tiedostoksi tulostetun) voi lukea.',
   'pdf.scanStopped': 'Pysäytetty: tiedostosta {name} ei liitetty mitään.',
   'pdf.failed':
     'Tätä PDF-tiedostoa ei voitu lukea. Se voi olla vioittunut, salasanalla suojattu tai liian suuri.',
@@ -410,7 +477,7 @@ const fi: Catalog = {
     'Pois päältä: avustaja ei voi hakea tiedostoistasi ja keskusteluistasi, ja hakemisto on poistettu tältä laitteelta. Kytke päälle, niin se rakennetaan uudelleen.',
   'ks.semTitle': 'Haku merkityksen mukaan',
   'ks.semLead':
-    'Löytää myös sen, mitä tarkoitat, ei vain kirjoittamiasi sanoja: ”putkimiehen lasku” voi löytää muistiinpanon ”maksu putken korjauksesta”. Se tarvitsee yhdistetyn palveluntarjoajan, joka tekee upotuksia (embeddings), ja se on pois päältä, kunnes kytket sen päälle.',
+    'Löytää myös sen, mitä tarkoitat, ei vain kirjoittamiasi sanoja: ”putkimiehen lasku” voi löytää muistiinpanon ”maksu putken korjauksesta”. Se tarvitsee yhdistetyn palveluntarjoajan, joka tekee upotuksia (embeddings), tai tälle laitteelle ladatun mallin, ja se on pois päältä, kunnes kytket sen päälle.',
   'ks.semOn': 'Haku merkityksen mukaan',
   'ks.semNoProvider':
     'Mikään yhdistetyistä palveluntarjoajista ei tee täällä upotuksia (Google, OpenAI, OpenRouter ja Qwen tekevät). Yhdistä jokin niistä, niin voit kytkeä tämän päälle; sanahaku toimii ennallaan.',
@@ -426,6 +493,54 @@ const fi: Catalog = {
     'Haku merkityksen mukaan kytkeytyi itse pois: {model} ei ole enää palveluntarjoajan {provider} mallien luettelossa. Mitään ei lähetetty toiselle mallille, ja vektorit poistettiin. Kytke haku uudelleen päälle valitaksesi mallin.',
   'ks.semOffUnsaved':
     'Haku merkityksen mukaan kytkeytyi itse pois: vektoreita tekevää palveluntarjoajaa ei ollut tallennettu. Mitään ei lähetetty toiselle palveluntarjoajalle, ja vektorit poistettiin. Kytke haku uudelleen päälle valitaksesi, kuka ne tekee.',
+  'ks.semOffDevice':
+    'Merkityshaku kytkeytyi itse pois: sen malli ei ole tällä laitteella - poistettu, selaimen tyhjentämä, tai tämä on toinen laite (varmuuskopio ei sisällä sitä). Tarjoajalle ei lähetetty mitään, ja vektorit poistettiin. Lataa malli uudelleen kytkeäksesi sen päälle.',
+  'od.title': 'Tällä laitteella',
+  'od.unsupported': 'Tämä selain ei pysty ajamaan malleja laitteella.',
+  'od.tooBig':
+    'Tämä malli on liian suuri tälle laitteelle: selain sulkisi välilehden mallin ollessa käynnissä. Valitse pienempi tai palveluntarjoaja.',
+  'od.downloading': 'Ladataan: {loaded} / {total}',
+  'od.stop': 'Pysäytä',
+  'od.ready': 'Ladattu: {size} tällä laitteella.',
+  'od.delete': 'Poista ladattu malli',
+  'od.stopped': 'Pysäytetty. Kokonaan saapuneet tiedostot säilyvät: uusi lataus jatkaa siitä.',
+  'od.failed': 'Lataus ei valmistunut. Mitään rikkinäistä ei säilytetä - yritä uudelleen.',
+  'od.consentAsk': 'Ladataanko {model} tälle laitteelle?',
+  'od.consentWhat':
+    '{size} Hugging Facesta (huggingface.co), tallennetaan tähän selaimeen tällä laitteella. Se toimii täällä: tallenteitasi ja tiedostojesi ja keskustelujesi tekstiä ei lähetetä sitä varten minnekään. Se, mitä se tuottaa, kulkee eteenpäin kuten kaikki mitä kirjoitat: litterointi viestiisi, haun löytämät kohdat keskustelun mallille. Sen suoritusympäristö ({runtime}) tulee tältä sivustolta.',
+  'od.license': 'Lisenssi: {license}.',
+  'od.heavy':
+    'Suuri malli tälle laitteelle: iPhonessa tai vähämuistisessa laitteessa selain voi sulkea välilehden mallin ollessa käynnissä. Kokeile ensin jollain lyhyellä.',
+  'od.download': 'Lataa ({size})',
+  'od.start': 'Lataa malli ({size})…',
+  'od.semNote':
+    '{model} muuttaa indeksoitujen tiedostojen ja keskustelujen tekstin vektoreiksi tällä laitteella: sitä varten ei lähetetä mitään, ja se on ilmaista. Haun löytämä menee silti keskustelun mallille, kuten minkä tahansa tarjoajan kanssa. Ensimmäisellä kerralla se kestää hetken.',
+  'od.first': 'Lataa ensin malli, jotta voit ottaa tämän käyttöön.',
+  'od.sttModel': 'Malli tällä laitteella',
+  'od.sttNote':
+    'Whisper muuttaa äänesi tekstiksi tällä laitteella: tallennetta ei lähetetä, ja se on ilmaista; teksti menee sitten keskustelun mallille kuten kaikki mitä kirjoitat. Whisper saa sovelluksen kielen ({language}) eikä tunnista muuta: sanellaksesi toisella kielellä vaihda sovelluksen kieli ({where}) tai valitse tarjoaja. Whisper base on nopeampi; Whisper small tekee vähemmän virheitä (venäjäksi noin puolet), mutta on kolme kertaa suurempi ladata ja ajaa.',
+  'od.messagesNote':
+    'Ääniviesti tallennetaan työtilasi tiedostoksi ja litteroidaan tällä laitteella ennen kuin avustaja suunnittelee vastauksensa: tallenne jää tänne, sen teksti menee keskustelun mallille.',
+  'od.sttMissing': 'malli ei ole tällä laitteella (lataa se kohdassa Asetukset → Ääni)',
+  'od.sttFailed': 'tämän laitteen mallia ei voitu ajaa (selaimelta voi puuttua muistia)',
+  'od.sttTimeout': 'tämän laitteen malli kesti liian kauan ja pysäytettiin',
+  'od.sttAbsent':
+    'Puheentunnistus on asetettu tälle laitteelle, mutta {model} ei ole täällä - poistettu, selaimen tyhjentämä, tai tämä on toinen laite. Lataa se alta tai valitse tarjoaja: siihen asti puheentunnistusta ei ole.',
+  'od.offline': 'Se toimii ilman verkkoa: malli ja sen suoritusympäristö säilytetään täällä.',
+  'od.mayEvict':
+    'Selain voi poistaa sen, kun laitteelta loppuu tila - ja Safari, jos sivustoa ei ole lisätty Koti-valikkoon, 7 päivän jälkeen ilman käyntiä. Sen voi ladata uudelleen.',
+  'od.noSpace':
+    'Tila ei riitä: selain jättää tälle sivustolle {free}, ja malli tarvitsee {size}. Vapauta tilaa tai valitse tarjoaja.',
+  'od.deleteAskSearch':
+    'Poistetaanko {model} ({size}) tältä laitteelta? Merkityshaku kytkeytyy pois ja sen vektorit poistetaan. Voit ladata sen uudelleen ja kytkeä haun päälle.',
+  'od.deleteAskVoice':
+    'Poistetaanko {model} ({size}) tältä laitteelta? Puheentunnistus tällä laitteella lakkaa, kunnes lataat sen uudelleen - mikään tarjoaja ei tule tilalle.',
+  'od.errMissing':
+    'Ääniviestiä ei voitu litteroida: malli ei ole tällä laitteella (lataa se kohdassa Asetukset → Ääni).',
+  'od.errTimeout':
+    'Ääniviestiä ei voitu litteroida: tämän laitteen malli kesti liian kauan ja pysäytettiin.',
+  'od.errFailed':
+    'Ääniviestiä ei voitu litteroida: tämän laitteen malli ei pystynyt toimimaan (selaimelta ehkä puuttuu muistia).',
   'ks.semSends':
     'Kun se on päällä, indeksoitujen tiedostojesi ja keskustelujesi teksti lähetetään avaimellasi palveluun {provider} ({model}) muutama osa kerrallaan ja muutetaan vektoreiksi - merkitystä kuvaaviksi lukujonoiksi. Jokainen haku lähettää myös hakunsa. Vektorit pysyvät tällä laitteella; varmuuskopio ei sisällä niitä (ne tehdään uudelleen tekstistä). Pois kytkeminen poistaa ne.',
   'ks.semSwitchAsk':
@@ -452,6 +567,9 @@ const fi: Catalog = {
   'ks.semFail.unusable':
     'malli lähetti vektoreita, joita ei voi tallentaa (eri kokoisia kuin pyydettiin tai kuin tallennetut): valitse toinen upotusmalli.',
   'ks.semFail.failed': 'palveluntarjoajan vastausta ei voitu käyttää.',
+  'ks.semFail.deviceMissing': 'malli ei ole enää tällä laitteella.',
+  'ks.semFail.deviceFailed':
+    'tämän laitteen malli ei pystynyt toimimaan (selaimelta ehkä puuttuu muistia).',
   'ks.semQueryFailed': 'Viimeisin haku ei voinut käyttää merkitystä, joten se haki vain sanoilla.',
   'ks.semSent': 'Tältä sivulta lähetetty tähän mennessä: {tokens} tokenia.',
   'ks.semSentAbout': 'Tältä sivulta lähetetty tähän mennessä: noin {tokens} tokenia.',
@@ -568,7 +686,7 @@ const fi: Catalog = {
   'mcp.apps': 'Tämän palvelimen sovellukset',
   'mcp.appsFor': 'Palvelimen {name} sovellukset',
   'mcp.appsNote':
-    'Työkalun oma käyttöliittymä, näytetään keskustelussa eristetyssä kehyksessä toisella sivustolla (agent-demo-apps.dudko.workers.dev): se ei voi lukea tätä keskustelua, avaimiasi eikä tiedostojasi. Sen haluama työkalu noudattaa samoja lupia kuin avustajalla, paitsi että tilassa ”Auto” työkalu, joka ei vain lue, kysyy silti ensin sinulta. Oletuksena pois.',
+    'Työkalun oma käyttöliittymä, näytetään keskustelussa eristetyssä kehyksessä toisella sivustolla (agent-demo-apps.dudko.workers.dev): se ei voi lukea tätä keskustelua, avaimiasi eikä tiedostojasi. Sen työkalut noudattavat työkaluille valitsemaasi lupaa: Auto-tilassa ne ajetaan kysymättä, Kysy-tilassa muutos odottaa vastaustasi ja Vain luku -tilassa se torjutaan. Lupa, jonka annat yksittäiselle työkalulle alla olevassa luettelossa, menee tilan edelle. Oletuksena pois.',
   'mcp.questionsNote':
     'Työkalukutsun aikana palvelin voi pyytää sinua täyttämään lomakkeen. Vastauksesi menee vain sille palvelimelle: ei koskaan avustajalle, eikä sitä säilytetä.',
   'mcp.err.url':
@@ -691,6 +809,8 @@ const fi: Catalog = {
   'awr.appSandboxBroken':
     'Sovellus latasi kehyksensä uudelleen, joten se pysäytettiin. Lataa se uudelleen aloittaaksesi alusta.',
   'awr.appWaiting': 'odottaa sinua',
+  'awr.appWaitingFocus': 'Siirry siihen, mitä sovellus odottaa',
+  'awr.appPromptsLabel': 'Mitä palvelimen ”{server}” sovellus odottaa',
   'awr.appTag': 'sovellus',
   'awr.appsCount': 'Sovelluksia: {count}',
   'awr.appLoading': 'Ladataan sovellusta…',
@@ -702,6 +822,7 @@ const fi: Catalog = {
   'awr.appMenu': 'Sovellusvalikko',
   'awr.appReload': 'Lataa sovellus uudelleen',
   'awr.appOpenPanel': 'Avaa paneelissa',
+  'awr.appTaller': 'Keskustelua korkeampi - tätä sovellusta vieritetään sen kehyksen sisällä.',
   'awr.appHide': 'Piilota sovellus',
   'awr.appServedBy':
     'Tarjoaa {server} nimellä {uri}. Se ei voi lukea tätä keskustelua, avaimiasi eikä tiedostojasi.',
@@ -730,7 +851,8 @@ const fi: Catalog = {
   'awr.model': 'Malli',
   'awr.toolConsent': 'Työkalujen lupa',
   'awr.mode.autopilot': 'Auto',
-  'awr.mode.autopilotHint': 'Aja kaikki työkalut kysymättä',
+  'awr.mode.autopilotHint':
+    'Älä koskaan kysy: kaikki työkalut ajetaan, avustajan ja sovelluksen; työkalulle asetettu sääntö on yhä voimassa',
   'awr.mode.askWrites': 'Kysy',
   'awr.mode.askWritesHint':
     'Vain lukevat työkalut heti; kysy ennen kaikkea, mikä ajaa koodia tai muuttaa tietoja',
@@ -830,6 +952,41 @@ const fi: Catalog = {
   'awr.convertedFrom': 'muunnettu tiedostosta {name}',
   'awr.tooManyImages': '{names}: ei lisätty - yhteen viestiin mahtuu enintään {max} kuvaa.',
   'awr.messageTooLarge': '{names}: ei lisätty - viesti olisi yli {mb} Mt.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Liitetty teksti · {count} merkki',
+    other: 'Liitetty teksti · {count} merkkiä',
+  },
+  'awr.dictatedText': {
+    one: 'Saneltu teksti · {count} merkki',
+    other: 'Saneltu teksti · {count} merkkiä',
+  },
+  'awr.inputLimit': {
+    one: 'Viestiin mahtuu enintään {count} merkki',
+    other: 'Viestiin mahtuu enintään {count} merkkiä',
+  },
+  'awr.inputLimitReached': {
+    one: 'Viesti on täynnä: {count} merkki. Pidempi liitetty teksti lisätään tiedostona.',
+    other: 'Viesti on täynnä: {count} merkkiä. Pidempi liitetty teksti lisätään tiedostona.',
+  },
+  'awr.longTextRefused': {
+    one: 'Teksti on pidempi kuin viestiin mahtuu ({count} merkki) - sitä ei lisätty.',
+    other: 'Teksti on pidempi kuin viestiin mahtuu ({count} merkkiä) - sitä ei lisätty.',
+  },
+  'awr.inputLimitFull': {
+    one: 'Viesti on täynnä: {count} merkki.',
+    other: 'Viesti on täynnä: {count} merkkiä.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Liitetty teksti lisättiin tiedostona: {count} merkki',
+    other: 'Liitetty teksti lisättiin tiedostona: {count} merkkiä',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Saneltu teksti lisättiin tiedostona: {count} merkki',
+    other: 'Saneltu teksti lisättiin tiedostona: {count} merkkiä',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: tallentaminen tälle laitteelle epäonnistui, joten viestiä ei lähetetty. Vapauta tilaa tai poista tiedosto ja lähetä uudelleen.',
   'awr.filesEmpty': 'Ei vielä tiedostoja. Tässä näkyy se, mitä liität ja mitä avustaja kirjoittaa.',
   'awr.download': 'Lataa',
   'awr.delete': 'Poista',
@@ -861,6 +1018,7 @@ const fi: Catalog = {
   'awr.kind.text': 'Teksti',
   'awr.kind.file': 'Tiedosto',
   'awr.fileOpen': 'Avaa {name}',
+  'awr.fileLinkOpen': '{text} - avaa tiedosto {name}',
   'awr.fileDownload': 'Lataa {name}',
   'awr.fileGone': 'ei ole enää tiedostoissa',
   'awr.fileNoPreview': 'Tämäntyyppisellä tiedostolla ei ole esikatselua. Lataa se avataksesi sen.',

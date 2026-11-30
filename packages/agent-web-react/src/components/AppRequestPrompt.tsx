@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { AppRequestAnswerOptions, AppRequestView } from '../hooks/use-mcp-app-host.js'
 import { useLabels, type AgentLabelsOverride } from '../labels.js'
+import { ArmedButton } from './ArmedButton.js'
 import { BotIcon, DownloadIcon, ExternalIcon, MessageIcon } from './icons.js'
 
 export interface AppRequestPromptProps {
@@ -36,19 +37,18 @@ export const AppRequestPrompt = ({
 }: AppRequestPromptProps) => {
   const L = useLabels(labels)
   if (requests.length === 0) return null
+  // The app chooses when a request appears - while the person types, or under a click aimed at
+  // the app: each "yes" takes a press only once it has been shown and still for a moment
+  // (`ArmedButton`). A "no" is a plain button.
   const actions = (accept: string, decline: string, id: string, always?: string) => (
     <div className="awr-approval__actions">
-      <button type="button" className="awr-btn awr-btn--primary" onClick={() => onAnswer(id, true)}>
+      <ArmedButton className="awr-btn awr-btn--primary" onActivate={() => onAnswer(id, true)}>
         {accept}
-      </button>
+      </ArmedButton>
       {always && (
-        <button
-          type="button"
-          className="awr-btn"
-          onClick={() => onAnswer(id, true, { always: true })}
-        >
+        <ArmedButton className="awr-btn" onActivate={() => onAnswer(id, true, { always: true })}>
           {always}
-        </button>
+        </ArmedButton>
       )}
       <button type="button" className="awr-btn" onClick={() => onAnswer(id, false)}>
         {decline}
@@ -61,7 +61,12 @@ export const AppRequestPrompt = ({
         let card: ReactNode
         if (r.kind === 'link' && r.link) {
           card = (
-            <div key={r.id} className="awr-approval awr-approval--app" data-app={r.appId}>
+            <div
+              key={r.id}
+              className="awr-approval awr-approval--app"
+              data-app={r.appId}
+              tabIndex={-1}
+            >
               <div className="awr-approval__head">
                 <ExternalIcon size={14} className="awr-approval__icon" />
                 <span>{L.appLinkLead(r.server)}</span>
@@ -82,6 +87,7 @@ export const AppRequestPrompt = ({
               key={r.id}
               className="awr-approval awr-approval--app awr-approval--download"
               data-app={r.appId}
+              tabIndex={-1}
             >
               <div className="awr-approval__head">
                 <DownloadIcon size={14} className="awr-approval__icon" />
@@ -106,6 +112,7 @@ export const AppRequestPrompt = ({
               key={r.id}
               className="awr-approval awr-approval--app awr-approval--sampling"
               data-app={r.appId}
+              tabIndex={-1}
             >
               <div className="awr-approval__head">
                 <BotIcon size={14} className="awr-approval__icon" />
@@ -136,7 +143,12 @@ export const AppRequestPrompt = ({
           )
         } else {
           card = (
-            <div key={r.id} className="awr-approval awr-approval--app" data-app={r.appId}>
+            <div
+              key={r.id}
+              className="awr-approval awr-approval--app"
+              data-app={r.appId}
+              tabIndex={-1}
+            >
               <div className="awr-approval__head">
                 <MessageIcon size={14} className="awr-approval__icon" />
                 <span>{L.appMessageLead(r.server)}</span>

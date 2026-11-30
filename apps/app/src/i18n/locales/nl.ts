@@ -14,6 +14,9 @@ const nl: Catalog = {
   'prov.deepseek': 'DeepSeek-modellen.',
   'prov.qwen': 'Qwen-modellen van Alibaba Cloud.',
   'prov.kimi': 'Kimi-modellen van Moonshot AI.',
+  'prov.local':
+    'Je eigen server: Ollama, LM Studio, llama.cpp, vLLM. Meestal geen sleutel; draait hij op deze computer, dan verlaat niets de computer.',
+  'prov.localName': 'Lokale server',
   'key.title': '{provider} koppelen',
   'key.apiKey': 'API-sleutel',
   'key.getKey': 'Waar je een sleutel krijgt',
@@ -27,10 +30,50 @@ const nl: Catalog = {
   'key.required': 'Vul dit veld in.',
   'key.region': 'Regio',
   'key.regionHint': 'Een sleutel werkt alleen in de regio waar hij is aangemaakt.',
+  'key.baseUrl': 'Serveradres',
+  'key.baseUrlHint': 'Het OpenAI-compatibele adres. Gewone http alleen op localhost of 127.0.0.1.',
+  'key.apiKeyOptional': 'API-sleutel (optioneel)',
+  'key.apiKeyOptionalHint': 'Alleen als de server erom vraagt. Hij gaat alleen naar dit adres.',
+  'key.window': 'Contextvenster (tokens)',
+  'key.windowHint':
+    'Vul het venster in waarmee de server is gestart (de hulp hieronder zegt hoe). Leeg: wat de server opgeeft, anders 4.096.',
+  'key.tools': 'Toolaanroepen',
+  'key.toolsHint': 'Twijfel je, laat dan de eerste staan: die werkt met elk model.',
+  'key.images': 'Afbeeldingen',
   'region.international': 'Internationaal',
   'region.singapore': 'Internationaal (Singapore)',
   'region.china': 'China',
   'region.beijing': 'China (Peking)',
+  'opt.toolsPrompted': 'Via instructies (elk model)',
+  'opt.toolsNative': 'Native function calling',
+  'opt.imagesNo': 'De modellen lezen alleen tekst',
+  'opt.imagesYes': 'De modellen lezen ook afbeeldingen',
+  'local.note':
+    'Om het adres te controleren vraagt de app de server om zijn lijst met modellen. Daarna worden adres en sleutel versleuteld in deze browser bewaard.',
+  'local.test': 'Verbinding testen',
+  'local.testing': 'Testen…',
+  'local.testOk': 'De server op {url} antwoordt. Modellen: {count} - {models}',
+  'local.help.title': 'Zo start je je server voor deze pagina',
+  'local.help.intro':
+    'De app roept de server rechtstreeks vanaf deze pagina aan: niets loopt via anderen. Start de server, laat hem deze pagina ({origin}) toestaan en vul hierboven zijn adres in.',
+  'local.help.address': 'Adres:',
+  'local.help.allow': 'Laat hem deze pagina toestaan:',
+  'local.help.ollamaMac': 'macOS-app: voer dit uit en start Ollama daarna opnieuw:',
+  'local.help.ollamaLinux':
+    'Linux-service: voer systemctl edit ollama.service uit, voeg deze regel toe onder [Service], daarna systemctl daemon-reload en start Ollama opnieuw:',
+  'local.help.lmstudioApp':
+    'In de app: Developer → Server Settings → Enable CORS. Of start de server met:',
+  'local.help.llamaNote':
+    'Hij staat elke pagina toe, tenzij hij draait met --tools, --agent of MCP; nieuwere builds luisteren op poort 9931.',
+  'local.help.window':
+    'Vul het contextvenster in dat de server echt gebruikt (Ollama: OLLAMA_CONTEXT_LENGTH, llama-server: -c, vLLM: --max-model-len).',
+  'local.help.permission':
+    'Chrome, Edge en Firefox kunnen vragen of deze site apparaten in je netwerk mag bereiken: sta het toe.',
+  'local.help.safari':
+    'Safari (Mac, iPhone, iPad) laat een website geen server op je computer bereiken: gebruik Chrome, Edge of Firefox.',
+  'local.help.lan':
+    'Een server op een andere computer in je netwerk (http://192.168…) wordt geweigerd door browsers en door het beveiligingsbeleid van de app: geef hem een https-adres.',
+  'local.help.more': 'Meer in de handleiding van de app',
   'err.unauthorized':
     'De aanbieder accepteerde de sleutel niet (401). Controleer of je hem helemaal hebt gekopieerd.',
   'err.forbidden': 'De sleutel heeft hier geen toegang toe (403). Controleer de rechten ervan.',
@@ -49,6 +92,26 @@ const nl: Catalog = {
   'err.badResponse': 'De aanbieder antwoordde anders dan de app verwachtte.',
   'err.invalidCredential':
     'Sommige gegevens hebben niet de vorm die de aanbieder gebruikt. Controleer ze en probeer het opnieuw.',
+  'err.localUnreachable':
+    'Niets antwoordde op {url}. Controleer of de server op dit adres en deze poort draait. In Safari kan een website je computer niet bereiken: gebruik Chrome, Edge of Firefox.',
+  'err.localCors':
+    'De server op {url} antwoordde maar weigerde deze pagina (CORS). Sta {origin} toe - {fix} - en start hem opnieuw.',
+  'err.localBlocked':
+    'De browser laat deze site {url} niet bereiken. Sta toegang tot je netwerk of dit apparaat toe in de site-instellingen (naast de adresbalk) en probeer het opnieuw.',
+  'err.localUrlInvalid': 'Dit is geen serveradres. Vul er een in zoals http://localhost:11434/v1.',
+  'err.localUrlScheme': 'Alleen http://- en https://-adressen kunnen worden gebruikt.',
+  'err.localUrlInsecure':
+    'Gewone http werkt alleen op localhost of 127.0.0.1 (deze computer): elders weigeren browsers het vanaf een https-pagina, en het beveiligingsbeleid van de app ook. Gebruik https voor een server op een andere computer.',
+  'err.localUrlUserinfo':
+    'Zet geen gebruikersnaam of wachtwoord in het adres: vul de sleutel in zijn eigen veld in.',
+  'err.localUrlQuery': 'Vul het adres in zonder ? of #.',
+  'err.localUrlOutside':
+    'De app heeft geen verzoek buiten het adres van de server ({base}) verstuurd: alleen dat adres krijgt de sleutel.',
+  'err.localWindow': 'Het contextvenster is een aantal tokens, vanaf 2.048.',
+  'err.localNoModels':
+    'De server antwoordt, maar heeft geen chatmodel. Download of laad er eerst een (bijvoorbeeld ollama pull llama3.2).',
+  'err.localRun':
+    'Je lokale server antwoordde niet. Controleer of hij nog draait en deze pagina toestaat (Instellingen → Aanbieders → Lokale server).',
   'err.run':
     'Het antwoord kon niet worden afgemaakt. Probeer het opnieuw; gebeurt het vaker, controleer dan de aanbieder en zijn modellen bij Instellingen.',
   'tiers.title': 'Modellen',
@@ -134,6 +197,8 @@ const nl: Catalog = {
   'pdf.scanStop': 'Stoppen',
   'pdf.scanUnreadable':
     'Deze pdf is een scan, en geen van de pagina’s kon als afbeelding worden gelezen.',
+  'pdf.scanProtected':
+    'Deze PDF is met een wachtwoord beveiligd of beperkt, dus de gescande pagina’s kunnen hier niet worden gelezen. Een kopie die zonder beveiliging is opgeslagen (bijvoorbeeld afgedrukt als PDF) wel.',
   'pdf.scanStopped': 'Gestopt: er is niets van {name} bijgevoegd.',
   'pdf.failed':
     'Deze pdf kon niet worden gelezen. Hij is mogelijk beschadigd, beveiligd met een wachtwoord of te groot.',
@@ -416,7 +481,7 @@ const nl: Catalog = {
     'Uit: de assistent kan niet in je bestanden en chats zoeken, en de index is van dit apparaat verwijderd. Zet het aan om hem opnieuw op te bouwen.',
   'ks.semTitle': 'Zoeken op betekenis',
   'ks.semLead':
-    'Vindt ook wat u bedoelt, niet alleen de getypte woorden: ‘de factuur van de loodgieter’ kan een notitie over ‘betaling voor de reparatie van de leiding’ vinden. Er is een verbonden aanbieder nodig die embeddings maakt, en het staat uit tot u het aanzet.',
+    'Vindt ook wat u bedoelt, niet alleen de getypte woorden: ‘de factuur van de loodgieter’ kan een notitie over ‘betaling voor de reparatie van de leiding’ vinden. Er is een verbonden aanbieder nodig die embeddings maakt, of een model dat op dit apparaat is gedownload, en het staat uit tot u het aanzet.',
   'ks.semOn': 'Zoeken op betekenis',
   'ks.semNoProvider':
     'Geen van uw verbonden aanbieders maakt hier embeddings (Google, OpenAI, OpenRouter en Qwen wel). Verbind er een om dit aan te zetten; zoeken op woorden werkt zoals het is.',
@@ -432,6 +497,57 @@ const nl: Catalog = {
     'Zoeken op betekenis is vanzelf uitgegaan: {model} staat niet meer in de lijst met modellen van {provider}. Er is niets naar een ander model gestuurd en de vectoren zijn verwijderd. Zet het weer aan om een model te kiezen.',
   'ks.semOffUnsaved':
     'Zoeken op betekenis is vanzelf uitgegaan: er was geen aanbieder opgeslagen om de vectoren te maken. Er is niets naar een andere aanbieder gestuurd en de vectoren zijn verwijderd. Zet het weer aan om te kiezen wie ze maakt.',
+  'ks.semOffDevice':
+    'Zoeken op betekenis is vanzelf uitgegaan: het model staat niet op dit apparaat - verwijderd, door de browser gewist, of dit is een ander apparaat (een back-up neemt het niet mee). Er is niets naar een aanbieder gestuurd en de vectoren zijn verwijderd. Download het model opnieuw om het weer aan te zetten.',
+  'od.title': 'Op dit apparaat',
+  'od.unsupported': 'Deze browser kan geen modellen op het apparaat draaien.',
+  'od.tooBig':
+    'Dit model is te groot voor dit apparaat: de browser zou het tabblad sluiten terwijl het draait. Kies een kleiner model of een provider.',
+  'od.downloading': 'Downloaden: {loaded} van {total}',
+  'od.stop': 'Stoppen',
+  'od.ready': 'Gedownload: {size} op dit apparaat.',
+  'od.delete': 'Gedownload model verwijderen',
+  'od.stopped':
+    'Gestopt. De bestanden die heel zijn aangekomen blijven bewaard: opnieuw downloaden gaat daar verder.',
+  'od.failed':
+    'Het downloaden is niet afgerond. Er blijft niets beschadigds achter - probeer het opnieuw.',
+  'od.consentAsk': '{model} naar dit apparaat downloaden?',
+  'od.consentWhat':
+    '{size} van Hugging Face (huggingface.co), bewaard in deze browser op dit apparaat. Het draait hier: je opnamen en de tekst van je bestanden en chats worden er nergens heen voor gestuurd. Wat het maakt, gaat verder zoals alles wat je schrijft: een transcriptie in je bericht, de passages die een zoekopdracht vindt naar het model van de chat. De runtime ({runtime}) komt van deze site.',
+  'od.license': 'Licentie: {license}.',
+  'od.heavy':
+    'Een groot model voor dit apparaat: op een iPhone, of een apparaat met weinig geheugen, kan de browser het tabblad sluiten terwijl het draait. Probeer het eerst op iets korts.',
+  'od.download': 'Downloaden ({size})',
+  'od.start': 'Het model downloaden ({size})…',
+  'od.semNote':
+    'De tekst van de geïndexeerde bestanden en chats wordt door {model} op dit apparaat omgezet in vectoren: daarvoor wordt niets verstuurd, en het is gratis. Wat een zoekopdracht vindt, gaat nog steeds naar het model van de chat, zoals bij elke aanbieder. De eerste keer duurt het even.',
+  'od.first': 'Download eerst het model om dit aan te zetten.',
+  'od.sttModel': 'Model op dit apparaat',
+  'od.sttNote':
+    'Je stem wordt door Whisper op dit apparaat omgezet in tekst: de opname wordt niet verstuurd en het is gratis; de tekst gaat daarna naar het model van de chat zoals alles wat je typt. Whisper krijgt de taal van de app ({language}) en herkent geen andere: wil je in een andere taal dicteren, wissel dan de taal van de app ({where}) of kies een aanbieder. Whisper base is sneller; Whisper small maakt minder fouten (in het Russisch ongeveer de helft), maar is drie keer zo groot om te downloaden en om te draaien.',
+  'od.messagesNote':
+    'Een spraakbericht wordt bewaard als bestand van je werkruimte en op dit apparaat getranscribeerd voordat de assistent zijn antwoord plant: de opname blijft hier, de tekst gaat naar het model van de chat.',
+  'od.sttMissing': 'het model staat niet op dit apparaat (download het in Instellingen → Spraak)',
+  'od.sttFailed':
+    'het model op dit apparaat kon niet draaien (de browser heeft misschien te weinig geheugen)',
+  'od.sttTimeout': 'het model op dit apparaat deed er te lang over en is gestopt',
+  'od.sttAbsent':
+    'Spraakherkenning staat op dit apparaat, maar {model} is hier niet - verwijderd, door de browser gewist, of dit is een ander apparaat. Download het hieronder, of kies een aanbieder: tot dan is er geen spraakherkenning.',
+  'od.offline': 'Het werkt offline: het model en de runtime worden hier bewaard.',
+  'od.mayEvict':
+    'De browser kan het verwijderen als het apparaat ruimte tekortkomt - en Safari, voor een site die niet op het beginscherm staat, na 7 dagen zonder bezoek. Het kan opnieuw worden gedownload.',
+  'od.noSpace':
+    'Niet genoeg ruimte: de browser laat deze site {free}, en het model heeft {size} nodig. Maak ruimte vrij, of kies een aanbieder.',
+  'od.deleteAskSearch':
+    '{model} ({size}) van dit apparaat verwijderen? Zoeken op betekenis gaat uit en de vectoren worden verwijderd. Je kunt het opnieuw downloaden en het weer aanzetten.',
+  'od.deleteAskVoice':
+    '{model} ({size}) van dit apparaat verwijderen? Spraakherkenning op dit apparaat stopt tot je het opnieuw downloadt - geen aanbieder neemt het over.',
+  'od.errMissing':
+    'Het spraakbericht kon niet worden getranscribeerd: het model staat niet op dit apparaat (download het in Instellingen → Spraak).',
+  'od.errTimeout':
+    'Het spraakbericht kon niet worden getranscribeerd: het model op dit apparaat deed er te lang over en is gestopt.',
+  'od.errFailed':
+    'Het spraakbericht kon niet worden getranscribeerd: het model op dit apparaat kon niet draaien (de browser heeft misschien te weinig geheugen).',
   'ks.semSends':
     'Aan wordt de tekst van uw geïndexeerde bestanden en chats met uw sleutel naar {provider} ({model}) gestuurd, een paar delen tegelijk, en omgezet in vectoren - reeksen getallen die voor de betekenis staan. Elke zoekopdracht stuurt ook haar vraag. De vectoren blijven op dit apparaat; een back-up bevat ze niet (ze worden opnieuw uit de tekst gemaakt). Uitzetten verwijdert ze.',
   'ks.semSwitchAsk':
@@ -457,6 +573,9 @@ const nl: Catalog = {
   'ks.semFail.unusable':
     'het model stuurde vectoren die niet bewaard kunnen worden (een andere grootte dan gevraagd of dan die van de bewaarde): kies een ander embeddingmodel.',
   'ks.semFail.failed': 'het antwoord van de aanbieder was niet bruikbaar.',
+  'ks.semFail.deviceMissing': 'het model staat niet meer op dit apparaat.',
+  'ks.semFail.deviceFailed':
+    'het model op dit apparaat kon niet draaien (de browser heeft misschien te weinig geheugen).',
   'ks.semQueryFailed':
     'De laatste zoekopdracht kon de betekenis niet gebruiken en zocht alleen op woorden.',
   'ks.semSent': 'Tot nu toe vanaf deze pagina verstuurd: {tokens} tokens.',
@@ -574,7 +693,7 @@ const nl: Catalog = {
   'mcp.apps': 'Apps van deze server',
   'mcp.appsFor': 'Apps van de server {name}',
   'mcp.appsNote':
-    'De eigen interface van een tool, in de chat getoond in een afgeschermd frame op een andere site (agent-demo-apps.dudko.workers.dev): die kan deze chat, je sleutels en je bestanden niet lezen. Een tool die hij wil uitvoeren volgt dezelfde toestemmingen als die van de assistent, behalve dat in ‘Auto’ een tool die niet alleen leest het je toch eerst vraagt. Standaard uit.',
+    'De eigen interface van een tool, in de chat getoond in een afgeschermd frame op een andere site (agent-demo-apps.dudko.workers.dev): die kan deze chat, je sleutels en je bestanden niet lezen. De tools volgen de toestemming die je voor tools hebt gekozen: onder Auto draaien ze zonder te vragen, onder Vragen wacht een wijziging op je antwoord en onder Alleen lezen wordt die geweigerd. Een toestemming die je een tool in de lijst hieronder geeft, gaat voor de modus. Standaard uit.',
   'mcp.questionsNote':
     'Tijdens een toolaanroep kan een server je vragen een formulier in te vullen. Je antwoord gaat alleen naar die server: nooit naar de assistent, en het wordt niet bewaard.',
   'mcp.err.url':
@@ -699,6 +818,8 @@ const nl: Catalog = {
   'awr.appSandboxBroken':
     'De app laadde haar frame opnieuw en is daarom gestopt. Laad haar opnieuw om opnieuw te beginnen.',
   'awr.appWaiting': 'wacht op jou',
+  'awr.appWaitingFocus': 'Ga naar waar de app op wacht',
+  'awr.appPromptsLabel': 'Waar de app van de server ‘{server}’ op wacht',
   'awr.appTag': 'app',
   'awr.appsCount': 'Apps: {count}',
   'awr.appLoading': 'App laden…',
@@ -710,6 +831,7 @@ const nl: Catalog = {
   'awr.appMenu': 'App-menu',
   'awr.appReload': 'App opnieuw laden',
   'awr.appOpenPanel': 'In het paneel openen',
+  'awr.appTaller': 'Hoger dan de chat - deze app scrolt binnen zijn frame.',
   'awr.appHide': 'App verbergen',
   'awr.appServedBy':
     'Geleverd door {server} als {uri}. Ze kan deze chat, je sleutels en je bestanden niet lezen.',
@@ -738,7 +860,8 @@ const nl: Catalog = {
   'awr.model': 'Model',
   'awr.toolConsent': 'Toestemming voor tools',
   'awr.mode.autopilot': 'Auto',
-  'awr.mode.autopilotHint': 'Elke tool uitvoeren zonder te vragen',
+  'awr.mode.autopilotHint':
+    'Nooit vragen: elke tool draait, van de assistent en van een app; een regel voor een tool blijft gelden',
   'awr.mode.askWrites': 'Vragen',
   'awr.mode.askWritesHint':
     'Tools die alleen lezen meteen; vragen vóór alles wat code uitvoert of gegevens wijzigt',
@@ -839,6 +962,43 @@ const nl: Catalog = {
   'awr.tooManyImages':
     '{names}: niet toegevoegd - in één bericht passen hooguit {max} afbeeldingen.',
   'awr.messageTooLarge': '{names}: niet toegevoegd - het bericht zou groter worden dan {mb} MB.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Geplakte tekst · {count} teken',
+    other: 'Geplakte tekst · {count} tekens',
+  },
+  'awr.dictatedText': {
+    one: 'Gedicteerde tekst · {count} teken',
+    other: 'Gedicteerde tekst · {count} tekens',
+  },
+  'awr.inputLimit': {
+    one: 'Een bericht bevat maximaal {count} teken',
+    other: 'Een bericht bevat maximaal {count} tekens',
+  },
+  'awr.inputLimitReached': {
+    one: 'Het bericht is vol: {count} teken. Een langere geplakte tekst wordt als bestand bijgevoegd.',
+    other:
+      'Het bericht is vol: {count} tekens. Een langere geplakte tekst wordt als bestand bijgevoegd.',
+  },
+  'awr.longTextRefused': {
+    one: 'De tekst is langer dan een bericht kan bevatten ({count} teken) - hij is niet ingevoegd.',
+    other:
+      'De tekst is langer dan een bericht kan bevatten ({count} tekens) - hij is niet ingevoegd.',
+  },
+  'awr.inputLimitFull': {
+    one: 'Het bericht is vol: {count} teken.',
+    other: 'Het bericht is vol: {count} tekens.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Geplakte tekst als bestand bijgevoegd: {count} teken',
+    other: 'Geplakte tekst als bestand bijgevoegd: {count} tekens',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Gedicteerde tekst als bestand bijgevoegd: {count} teken',
+    other: 'Gedicteerde tekst als bestand bijgevoegd: {count} tekens',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: kon niet op dit apparaat worden opgeslagen, dus het bericht is niet verstuurd. Maak ruimte vrij of verwijder het bestand en verstuur opnieuw.',
   'awr.filesEmpty':
     'Nog geen bestanden. Wat je bijvoegt en wat de assistent schrijft, verschijnt hier.',
   'awr.download': 'Downloaden',
@@ -872,6 +1032,7 @@ const nl: Catalog = {
   'awr.kind.text': 'Tekst',
   'awr.kind.file': 'Bestand',
   'awr.fileOpen': '{name} openen',
+  'awr.fileLinkOpen': '{text} - bestand {name} openen',
   'awr.fileDownload': '{name} downloaden',
   'awr.fileGone': 'staat niet meer bij de bestanden',
   'awr.fileNoPreview': 'Dit soort bestand heeft geen voorbeeld. Download het om het te openen.',

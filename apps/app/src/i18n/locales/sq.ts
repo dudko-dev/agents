@@ -14,6 +14,9 @@ const sq: Catalog = {
   'prov.deepseek': 'Modelet DeepSeek.',
   'prov.qwen': 'Modelet Qwen nga Alibaba Cloud.',
   'prov.kimi': 'Modelet Kimi nga Moonshot AI.',
+  'prov.local':
+    'Serveri juaj: Ollama, LM Studio, llama.cpp, vLLM. Zakonisht pa çelës; nëse punon në këtë kompjuter, asgjë nuk largohet nga kompjuteri.',
+  'prov.localName': 'Server lokal',
   'key.title': 'Lidhja: {provider}',
   'key.apiKey': 'Çelësi API',
   'key.getKey': 'Ku ta merrni një çelës',
@@ -27,10 +30,51 @@ const sq: Catalog = {
   'key.required': 'Plotësoni këtë fushë.',
   'key.region': 'Rajoni',
   'key.regionHint': 'Një çelës punon vetëm në rajonin ku është krijuar.',
+  'key.baseUrl': 'Adresa e serverit',
+  'key.baseUrlHint':
+    'Adresa e tij e përputhshme me OpenAI. http i thjeshtë vetëm në localhost ose 127.0.0.1.',
+  'key.apiKeyOptional': 'Çelësi API (opsional)',
+  'key.apiKeyOptionalHint': 'Vetëm nëse serveri e kërkon. Dërgohet vetëm në këtë adresë.',
+  'key.window': 'Dritarja e kontekstit (tokenë)',
+  'key.windowHint':
+    'Vendosni dritaren me të cilën u nis serveri (ndihma më poshtë tregon si). Bosh: ajo që tregon serveri, përndryshe 4.096.',
+  'key.tools': 'Thirrjet e mjeteve',
+  'key.toolsHint': 'Nëse nuk jeni i sigurt, mbani të parën: punon me çdo model.',
+  'key.images': 'Figura',
   'region.international': 'Ndërkombëtar',
   'region.singapore': 'Ndërkombëtar (Singapor)',
   'region.china': 'Kinë',
   'region.beijing': 'Kinë (Pekin)',
+  'opt.toolsPrompted': 'Përmes udhëzimeve (çdo model)',
+  'opt.toolsNative': 'Thirrje vendase e funksioneve',
+  'opt.imagesNo': 'Modelet lexojnë vetëm tekst',
+  'opt.imagesYes': 'Modelet lexojnë edhe figura',
+  'local.note':
+    'Për të kontrolluar adresën, aplikacioni i kërkon serverit listën e modeleve. Pastaj adresa dhe çelësi ruhen të enkriptuara në këtë shfletues.',
+  'local.test': 'Testo lidhjen',
+  'local.testing': 'Po testohet…',
+  'local.testOk': 'Serveri në {url} përgjigjet. Modelet: {count} - {models}',
+  'local.help.title': 'Si ta nisni serverin për këtë faqe',
+  'local.help.intro':
+    'Aplikacioni e thërret serverin drejtpërdrejt nga kjo faqe: asgjë nuk kalon përmes të tjerëve. Nisni serverin, lejojeni të pranojë këtë faqe ({origin}), pastaj shkruani adresën e tij më lart.',
+  'local.help.address': 'Adresa:',
+  'local.help.allow': 'Lejojeni të pranojë këtë faqe:',
+  'local.help.ollamaMac': 'Aplikacioni për macOS: ekzekutoni këtë, pastaj rinisni Ollama:',
+  'local.help.ollamaLinux':
+    'Shërbimi në Linux: ekzekutoni systemctl edit ollama.service, shtoni këtë rresht nën [Service], pastaj systemctl daemon-reload dhe rinisni Ollama:',
+  'local.help.lmstudioApp':
+    'Në aplikacion: Developer → Server Settings → Enable CORS. Ose nisni serverin me:',
+  'local.help.llamaNote':
+    'Pranon çdo faqe, përveç kur punon me --tools, --agent ose MCP; versionet e reja dëgjojnë në portën 9931.',
+  'local.help.window':
+    'Vendosni dritaren e kontekstit që serveri përdor vërtet (Ollama: OLLAMA_CONTEXT_LENGTH, llama-server: -c, vLLM: --max-model-len).',
+  'local.help.permission':
+    'Chrome, Edge dhe Firefox mund të pyesin nëse kjo faqe mund të arrijë pajisjet e rrjetit tuaj: lejojeni.',
+  'local.help.safari':
+    'Safari (Mac, iPhone, iPad) nuk lejon një faqe interneti të arrijë një server në kompjuterin tuaj: përdorni Chrome, Edge ose Firefox.',
+  'local.help.lan':
+    'Një server në një kompjuter tjetër të rrjetit tuaj (http://192.168…) refuzohet nga shfletuesit dhe nga politika e sigurisë së aplikacionit: jepini një adresë https.',
+  'local.help.more': 'Më shumë në udhëzuesin e aplikacionit',
   'err.unauthorized': 'Ofruesi nuk e pranoi çelësin (401). Kontrolloni nëse u kopjua i plotë.',
   'err.forbidden': 'Çelësi nuk ka qasje këtu (403). Kontrolloni lejet e tij.',
   'err.rateLimited': 'Ofruesi refuzon për momentin (429): shumë kërkesa ose kuota është shteruar.',
@@ -47,6 +91,26 @@ const sq: Catalog = {
   'err.badResponse': 'Ofruesi u përgjigj ndryshe nga sa priste aplikacioni.',
   'err.invalidCredential':
     'Disa të dhëna nuk janë në formën që përdor ofruesi. Kontrollojini dhe provoni sërish.',
+  'err.localUnreachable':
+    'Asgjë nuk u përgjigj në {url}. Kontrolloni që serveri punon në këtë adresë dhe portë. Në Safari një faqe interneti nuk arrin kompjuterin tuaj: përdorni Chrome, Edge ose Firefox.',
+  'err.localCors':
+    'Serveri në {url} u përgjigj, por e refuzoi këtë faqe (CORS). Lejojeni të pranojë {origin} - {fix} - dhe riniseni.',
+  'err.localBlocked':
+    'Shfletuesi nuk e lejon këtë faqe të arrijë {url}. Lejoni qasjen në rrjet ose në këtë pajisje te cilësimet e faqes (pranë shiritit të adresës), pastaj provoni sërish.',
+  'err.localUrlInvalid': 'Kjo nuk është adresë serveri. Shkruani p.sh. http://localhost:11434/v1.',
+  'err.localUrlScheme': 'Mund të përdoren vetëm adresat http:// dhe https://.',
+  'err.localUrlInsecure':
+    'http i thjeshtë punon vetëm në localhost ose 127.0.0.1 (ky kompjuter): gjetkë shfletuesit e refuzojnë nga një faqe https, po ashtu edhe politika e sigurisë së aplikacionit. Për një server në një kompjuter tjetër përdorni https.',
+  'err.localUrlUserinfo':
+    'Mos vendosni emër përdoruesi apo fjalëkalim në adresë: shkruajeni çelësin në fushën e tij.',
+  'err.localUrlQuery': 'Shkruani adresën pa ? ose #.',
+  'err.localUrlOutside':
+    'Aplikacioni nuk dërgoi asnjë kërkesë jashtë adresës së serverit ({base}): vetëm ajo adresë merr çelësin.',
+  'err.localWindow': 'Dritarja e kontekstit është një numër tokenësh, nga 2.048 e lart.',
+  'err.localNoModels':
+    'Serveri përgjigjet, por nuk ka asnjë model bisede. Shkarkoni ose ngarkoni një më parë (p.sh. ollama pull llama3.2).',
+  'err.localRun':
+    'Serveri juaj lokal nuk u përgjigj. Kontrolloni që ende punon dhe e pranon këtë faqe (Cilësimet → Ofruesit → Server lokal).',
   'err.run':
     'Përgjigjja nuk mund të përfundohej. Provoni sërish; nëse përsëritet, kontrolloni ofruesin dhe modelet e tij te cilësimet.',
   'tiers.title': 'Modelet',
@@ -130,6 +194,8 @@ const sq: Catalog = {
   'pdf.scanStop': 'Ndalo',
   'pdf.scanUnreadable':
     'Ky PDF është skanim dhe asnjë nga faqet e tij nuk mund të lexohej si figurë.',
+  'pdf.scanProtected':
+    'Ky PDF është i mbrojtur me fjalëkalim ose i kufizuar, prandaj faqet e tij të skanuara nuk mund të lexohen këtu. Një kopje e ruajtur pa mbrojtje (për shembull, e printuar në PDF) mund të lexohet.',
   'pdf.scanStopped': 'U ndal: asgjë nga {name} nuk u bashkëngjit.',
   'pdf.failed':
     'Ky PDF nuk mund të lexohej. Mund të jetë i dëmtuar, i mbrojtur me fjalëkalim ose tepër i madh.',
@@ -409,7 +475,7 @@ const sq: Catalog = {
     'Joaktive: asistenti nuk mund të kërkojë në skedarët dhe bisedat tuaja, dhe indeksi fshihet nga kjo pajisje. Aktivizojeni që të ndërtohet përsëri.',
   'ks.semTitle': 'Kërkim sipas kuptimit',
   'ks.semLead':
-    'Gjen edhe atë që keni parasysh, jo vetëm fjalët që shkruani: “fatura nga hidrauliku” mund të gjejë një shënim për “pagesën për riparimin e tubit”. Duhet një ofrues i lidhur që bën embeddings, dhe është i fikur derisa ta ndizni.',
+    'Gjen edhe atë që keni parasysh, jo vetëm fjalët që shkruani: “fatura nga hidrauliku” mund të gjejë një shënim për “pagesën për riparimin e tubit”. Duhet një ofrues i lidhur që bën embeddings, ose një model i shkarkuar në këtë pajisje, dhe është i fikur derisa ta ndizni.',
   'ks.semOn': 'Kërkim sipas kuptimit',
   'ks.semNoProvider':
     'Asnjë nga ofruesit e lidhur nuk bën embeddings këtu (Google, OpenAI, OpenRouter dhe Qwen po). Lidhni njërin prej tyre për ta ndezur; kërkimi me fjalë punon si më parë.',
@@ -425,6 +491,55 @@ const sq: Catalog = {
     'Kërkimi sipas kuptimit u fik vetë: {model} nuk është më në listën e modeleve të {provider}. Asgjë nuk u dërgua te një model tjetër dhe vektorët u fshinë. Ndizeni përsëri për të zgjedhur një model.',
   'ks.semOffUnsaved':
     'Kërkimi sipas kuptimit u fik vetë: nuk ishte ruajtur asnjë ofrues për të bërë vektorët. Asgjë nuk u dërgua te një ofrues tjetër dhe vektorët u fshinë. Ndizeni përsëri për të zgjedhur kush i bën.',
+  'ks.semOffDevice':
+    'Kërkimi sipas kuptimit u fik vetë: modeli i tij nuk është në këtë pajisje - u fshi, e pastroi shfletuesi ose kjo është një pajisje tjetër (kopja rezervë nuk e mbart). Asgjë nuk iu dërgua ndonjë ofruesi dhe vektorët u fshinë. Shkarkojeni përsëri modelin për ta ndezur.',
+  'od.title': 'Në këtë pajisje',
+  'od.unsupported': 'Ky shfletues nuk mund të ekzekutojë modele në pajisje.',
+  'od.tooBig':
+    'Ky model është shumë i madh për këtë pajisje: shfletuesi do ta mbyllte skedën ndërsa punon. Zgjidhni një më të vogël ose një ofrues.',
+  'od.downloading': 'Po shkarkohet: {loaded} nga {total}',
+  'od.stop': 'Ndalo',
+  'od.ready': 'U shkarkua: {size} në këtë pajisje.',
+  'od.delete': 'Fshi modelin e shkarkuar',
+  'od.stopped': 'U ndal. Skedarët që mbërritën të plotë ruhen: shkarkimi i ri vazhdon prej andej.',
+  'od.failed': 'Shkarkimi nuk përfundoi. Nuk ruhet asgjë e dëmtuar - provoni përsëri.',
+  'od.consentAsk': 'Të shkarkohet {model} në këtë pajisje?',
+  'od.consentWhat':
+    '{size} nga Hugging Face (huggingface.co), ruhen në këtë shfletues në këtë pajisje. Punon këtu: regjistrimet tuaja dhe teksti i skedarëve dhe bisedave tuaja nuk dërgohen askund për të. Ajo që prodhon vazhdon si gjithçka që shkruani: një transkriptim në mesazhin tuaj, pjesët që gjen një kërkim te modeli i bisedës. Mjedisi i tij i ekzekutimit ({runtime}) vjen nga ky sajt.',
+  'od.license': 'Licenca: {license}.',
+  'od.heavy':
+    'Një model i madh për këtë pajisje: në një iPhone, ose në një pajisje me pak memorie, shfletuesi mund ta mbyllë skedën ndërsa punon. Provojeni fillimisht me diçka të shkurtër.',
+  'od.download': 'Shkarko ({size})',
+  'od.start': 'Shkarko modelin ({size})…',
+  'od.semNote':
+    'Tekstin e skedarëve dhe bisedave të indeksuara e kthen në vektorë {model} në këtë pajisje: për këtë nuk dërgohet asgjë dhe është falas. Ajo që gjen një kërkim shkon prapë te modeli i bisedës, si me çdo ofrues. Herën e parë zgjat pak.',
+  'od.first': 'Shkarkoni fillimisht modelin për ta ndezur.',
+  'od.sttModel': 'Modeli në këtë pajisje',
+  'od.sttNote':
+    'Zërin tuaj e kthen në tekst Whisper në këtë pajisje: regjistrimi nuk dërgohet dhe është falas; teksti shkon pastaj te modeli i bisedës si gjithçka që shkruani. Whisper merr gjuhën e aplikacionit ({language}) dhe nuk dallon tjetër: për të diktuar në një gjuhë tjetër, ndërroni gjuhën e aplikacionit ({where}) ose zgjidhni një ofrues. Whisper base është më i shpejtë; Whisper small gabon më pak (në rusisht rreth gjysma), por është tri herë më i madh në shkarkim dhe në punë.',
+  'od.messagesNote':
+    'Një mesazh zanor ruhet si skedar i hapësirës suaj të punës dhe transkriptohet në këtë pajisje para se asistenti të planifikojë përgjigjen: regjistrimi mbetet këtu, teksti i tij shkon te modeli i bisedës.',
+  'od.sttMissing': 'modeli nuk është në këtë pajisje (shkarkojeni te Cilësimet → Zëri)',
+  'od.sttFailed':
+    'modeli në këtë pajisje nuk mundi të punojë (ndoshta shfletuesit i mungon memoria)',
+  'od.sttTimeout': 'modeli në këtë pajisje zgjati shumë dhe u ndal',
+  'od.sttAbsent':
+    'Njohja e të folurit është vendosur në këtë pajisje, por {model} nuk është këtu - u fshi, e pastroi shfletuesi ose kjo është një pajisje tjetër. Shkarkojeni më poshtë ose zgjidhni një ofrues: deri atëherë nuk ka njohje të të folurit.',
+  'od.offline': 'Punon pa rrjet: modeli dhe mjedisi i tij i ekzekutimit ruhen këtu.',
+  'od.mayEvict':
+    'Shfletuesi mund ta heqë kur pajisjes i mbaron hapësira - dhe Safari, për një sajt që nuk është shtuar në Ekranin bazë, pas 7 ditësh pa vizitë. Mund të shkarkohet përsëri.',
+  'od.noSpace':
+    'Nuk ka hapësirë të mjaftueshme: shfletuesi i lë këtij sajti {free} dhe modeli kërkon {size}. Lironi hapësirë ose zgjidhni një ofrues.',
+  'od.deleteAskSearch':
+    'Të fshihet {model} ({size}) nga kjo pajisje? Kërkimi sipas kuptimit fiket dhe vektorët e tij fshihen. Mund ta shkarkoni përsëri dhe ta ndizni.',
+  'od.deleteAskVoice':
+    'Të fshihet {model} ({size}) nga kjo pajisje? Njohja e të folurit në këtë pajisje ndalon derisa ta shkarkoni përsëri - asnjë ofrues nuk e merr përsipër.',
+  'od.errMissing':
+    'Mesazhi zanor nuk u transkriptua dot: modeli nuk është në këtë pajisje (shkarkojeni te Cilësimet → Zëri).',
+  'od.errTimeout':
+    'Mesazhi zanor nuk u transkriptua dot: modeli në këtë pajisje zgjati shumë dhe u ndal.',
+  'od.errFailed':
+    'Mesazhi zanor nuk u transkriptua dot: modeli në këtë pajisje nuk mundi të punonte (ndoshta shfletuesit i mungon memoria).',
   'ks.semSends':
     'Kur është ndezur, teksti i skedarëve dhe bisedave të indeksuara dërgohet te {provider} ({model}) me çelësin tuaj, disa pjesë njëherësh, dhe kthehet në vektorë - lista numrash që përfaqësojnë kuptimin. Çdo kërkim dërgon edhe pyetjen e vet. Vektorët mbeten në këtë pajisje; një kopje rezervë nuk i përmban (bëhen përsëri nga teksti). Fikja i fshin.',
   'ks.semSwitchAsk':
@@ -451,6 +566,9 @@ const sq: Catalog = {
   'ks.semFail.unusable':
     'modeli dërgoi vektorë që nuk mund të ruhen (me madhësi tjetër nga ajo e kërkuar ose nga ato të ruajtura): zgjidhni një model tjetër embeddings.',
   'ks.semFail.failed': 'përgjigja e ofruesit nuk mund të përdorej.',
+  'ks.semFail.deviceMissing': 'modeli nuk është më në këtë pajisje.',
+  'ks.semFail.deviceFailed':
+    'modeli në këtë pajisje nuk mundi të punonte (ndoshta shfletuesit i mungon memoria).',
   'ks.semQueryFailed': 'Kërkimi i fundit nuk mundi të përdorte kuptimin dhe kërkoi vetëm me fjalë.',
   'ks.semSent': 'Dërguar nga kjo faqe deri tani: {tokens} tokenë.',
   'ks.semSentAbout': 'Dërguar nga kjo faqe deri tani: rreth {tokens} tokenë.',
@@ -567,7 +685,7 @@ const sq: Catalog = {
   'mcp.apps': 'Aplikacionet e këtij serveri',
   'mcp.appsFor': 'Aplikacionet e serverit {name}',
   'mcp.appsNote':
-    'Ndërfaqja e vetë një mjeti, e shfaqur në bisedë në një kornizë të izoluar në një sajt tjetër (agent-demo-apps.dudko.workers.dev): nuk mund ta lexojë këtë bisedë, çelësat apo skedarët tuaj. Një mjet që ai do të ekzekutojë ndjek të njëjtat leje si ato të asistentit, përveç se në «Auto» një që nuk vetëm lexon ju pyet përsëri më parë. Joaktiv si parazgjedhje.',
+    'Ndërfaqja e vetë një mjeti, e shfaqur në bisedë në një kornizë të izoluar në një sajt tjetër (agent-demo-apps.dudko.workers.dev): nuk mund ta lexojë këtë bisedë, çelësat apo skedarët tuaj. Mjetet e tij ndjekin lejen që keni zgjedhur për mjetet: nën Auto ekzekutohen pa pyetur, nën Pyet një ndryshim pret përgjigjen tuaj, nën Vetëm lexim refuzohet. Një leje që i jepni një mjeti në listën më poshtë ka përparësi ndaj mënyrës. Joaktiv si parazgjedhje.',
   'mcp.questionsNote':
     'Gjatë thirrjes së një mjeti, një server mund t’ju kërkojë të plotësoni një formular. Përgjigjja juaj shkon vetëm te ai server: kurrë te asistenti, dhe nuk ruhet.',
   'mcp.err.url':
@@ -689,6 +807,8 @@ const sq: Catalog = {
   'awr.appSandboxBroken':
     'Aplikacioni ringarkoi kornizën e vet, ndaj u ndal. Ringarkojeni që të fillojë nga e para.',
   'awr.appWaiting': 'ju pret',
+  'awr.appWaitingFocus': 'Shko te ajo që pret aplikacioni',
+  'awr.appPromptsLabel': 'Çfarë pret aplikacioni nga serveri “{server}”',
   'awr.appTag': 'aplikacion',
   'awr.appsCount': 'Aplikacione: {count}',
   'awr.appLoading': 'Po ngarkohet aplikacioni…',
@@ -700,6 +820,7 @@ const sq: Catalog = {
   'awr.appMenu': 'Menyja e aplikacionit',
   'awr.appReload': 'Ringarko aplikacionin',
   'awr.appOpenPanel': 'Hape në panel',
+  'awr.appTaller': 'Më e lartë se biseda - ky aplikacion lëviz brenda kornizës së vet.',
   'awr.appHide': 'Fshihe aplikacionin',
   'awr.appServedBy':
     'Shërbehet nga {server} si {uri}. Nuk mund ta lexojë këtë bisedë, çelësat apo skedarët tuaj.',
@@ -729,7 +850,8 @@ const sq: Catalog = {
   'awr.model': 'Modeli',
   'awr.toolConsent': 'Leje për mjetet',
   'awr.mode.autopilot': 'Auto',
-  'awr.mode.autopilotHint': 'Ekzekuto çdo mjet pa pyetur',
+  'awr.mode.autopilotHint':
+    'Mos pyet kurrë: ekzekutohet çdo mjet, i asistentit dhe i një aplikacioni; një rregull i vendosur për një mjet vlen ende',
   'awr.mode.askWrites': 'Pyet',
   'awr.mode.askWritesHint':
     'Mjetet që vetëm lexojnë menjëherë; pyet përpara gjithçkaje që ekzekuton kod ose ndryshon të dhëna',
@@ -828,6 +950,42 @@ const sq: Catalog = {
   'awr.convertedFrom': 'shndërruar nga {name}',
   'awr.tooManyImages': '{names}: nuk u shtua - në një mesazh hyjnë të shumtën {max} figura.',
   'awr.messageTooLarge': '{names}: nuk u shtua - mesazhi do të kalonte {mb} MB.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Tekst i ngjitur · {count} karakter',
+    other: 'Tekst i ngjitur · {count} karaktere',
+  },
+  'awr.dictatedText': {
+    one: 'Tekst i diktuar · {count} karakter',
+    other: 'Tekst i diktuar · {count} karaktere',
+  },
+  'awr.inputLimit': {
+    one: 'Një mesazh mban deri në {count} karakter',
+    other: 'Një mesazh mban deri në {count} karaktere',
+  },
+  'awr.inputLimitReached': {
+    one: 'Mesazhi është plot: {count} karakter. Një tekst i ngjitur më i gjatë bashkëngjitet si skedar.',
+    other:
+      'Mesazhi është plot: {count} karaktere. Një tekst i ngjitur më i gjatë bashkëngjitet si skedar.',
+  },
+  'awr.longTextRefused': {
+    one: 'Teksti është më i gjatë se sa mban një mesazh ({count} karakter) - nuk u fut.',
+    other: 'Teksti është më i gjatë se sa mban një mesazh ({count} karaktere) - nuk u fut.',
+  },
+  'awr.inputLimitFull': {
+    one: 'Mesazhi është plot: {count} karakter.',
+    other: 'Mesazhi është plot: {count} karaktere.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Teksti i ngjitur u bashkëngjit si skedar: {count} karakter',
+    other: 'Teksti i ngjitur u bashkëngjit si skedar: {count} karaktere',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Teksti i diktuar u bashkëngjit si skedar: {count} karakter',
+    other: 'Teksti i diktuar u bashkëngjit si skedar: {count} karaktere',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: nuk u ruajt dot në këtë pajisje, ndaj mesazhi nuk u dërgua. Lironi hapësirë ose hiqeni skedarin dhe dërgojeni përsëri.',
   'awr.filesEmpty':
     'Ende nuk ka skedarë. Këtu shfaqet ajo që bashkëngjitni dhe ajo që shkruan asistenti.',
   'awr.download': 'Shkarko',
@@ -861,6 +1019,7 @@ const sq: Catalog = {
   'awr.kind.text': 'Tekst',
   'awr.kind.file': 'Skedar',
   'awr.fileOpen': 'Hap {name}',
+  'awr.fileLinkOpen': '{text} - hap skedarin {name}',
   'awr.fileDownload': 'Shkarko {name}',
   'awr.fileGone': 'nuk është më te skedarët',
   'awr.fileNoPreview': 'Ky lloj skedari nuk ka parapamje. Shkarkojeni për ta hapur.',

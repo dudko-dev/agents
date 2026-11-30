@@ -12,8 +12,8 @@ its own.
 
 - **Everything in the browser.** Each model call goes from the page straight to the provider
   with the user's own key (Google, Anthropic, OpenAI, OpenRouter, DeepSeek, Qwen on Alibaba
-  Cloud Model Studio, Kimi on Moonshot AI). No relay, no proxy, no Worker route of any kind - do
-  not add one. A provider that refuses browser calls is not offered, and never routed around
+  Cloud Model Studio, Kimi on Moonshot AI) - or to the person's own server ("Local server",
+  below). No relay, no proxy, no Worker route of any kind - do not add one. A provider that refuses browser calls is not offered, and never routed around
   (Cloudflare Workers AI / AI Gateway was removed on 2026-11-28: neither endpoint answers a
   browser's preflight; `REMOVED_PROVIDERS`, below).
 - **Keys at rest are the core's vault only**: `IndexedDBVault` (AES-GCM, non-extractable
@@ -326,6 +326,118 @@ its own.
   concepts, at the size the request asks for -; the chat moved to another provider sends nothing to it, the key removed turns it
   off, an explicit switch asks and re-embeds, off deletes from a tab whose index never started;
   `SEMANTIC_RENDERS=<dir>` writes the Settings renders).
+- **Models on this device** (`src/ondevice/`, the owner's phase B of local models; checked
+  2026-11-30). Search by meaning and speech to text can run on the device: "On this device" in
+  Settings → Memory's provider select and Settings → Voice's "Recognised by". transformers.js
+  (`@huggingface/transformers` pinned EXACTLY at 4.3.2 - the settings below were checked on it;
+  Apache-2.0; it carries `@huggingface/tokenizers`, Apache-2.0, and `@huggingface/jinja`, MIT) on
+  onnxruntime-web (MIT; the app's own dependency, the same dev build transformers.js names) in a
+  worker of the app's own (`ondevice.worker.ts`, lazy - `LAZY_WORKER_ENTRY`, not in the shell).
+  Sizes - here, in the README and in Settings, as `formatBytes` says every size of the app: a kB
+  is 1,024 bytes and a MB 1,048,576, as Chrome's and Firefox's storage pages count (`MB` in
+  `models.ts`; Safari's settings count by thousands, about 5 % more) - of the build (2026-11-30):
+  the worker 13.3 kB (6 kB gzip), transformers.js with the runtime's JS a chunk of 525 kB (146 kB
+  gzip), the WebAssembly 13.6 MB (3.5 MB gzip): 14.1 MB in all (`RUNTIME_BYTES`, what the consent
+  says; the build fails when its files are more than 1 % away from it) - fetched at the first use
+  only; nothing for a person who never chooses it. The models: e5 129.1 MB, Whisper base 76 MB,
+  small 240.2 MB (`modelBytes`); the 200 MB / 100 MB bounds of `deviceFit` / `fitTogether` are in
+  the same MB.
+  `models` (pure): the catalogue - multilingual-e5-small (Xenova's ONNX, 8-bit, 384 dimensions,
+  `query: ` / `passage: ` - `e5Input`, applied by the worker), Whisper base (default) and small
+  (onnx-community, 8-bit; never a `.en` model) - each with a PINNED commit and every file's size
+  AND SHA-256 (the HF API's `tree` at that commit: `size`, `lfs.oid` for the weights; for a small
+  git file the SHA-256 of the file as served, whose git blob id matched the tree's `oid`), the
+  licence; `E5_WINDOW` (what one e5 input may carry so the tokenizer cuts NOTHING: 1,000
+  characters AND 480 tokens by the core's estimate - measured with the pinned tokenizer over the
+  app's own catalogs, 1,000 characters are 261-464 tokens in its 30 languages, Chinese 691: the
+  estimate bounds that); `deviceFit` (said before the download: an iPhone warns for every model and
+  is not offered over 200 MB, nor a device of 2 GB or less; no WebAssembly with SIMD - iOS before
+  16.4, `SIMD_PROBE` -, Worker or Cache API: not offered) and `fitTogether` (two models resident at
+  once on such a device only within 200 MB together - e5 and Whisper base are not); `whisperLanguage`
+  (the app's language, else English - transformers.js has no detection; Settings says so, with the
+  language and where to change it); `transcribeBoundMs` (a bound, not a measurement).
+  `download` (in the worker; THE guards - `tests/ondevice.test.ts`, each with a mutation check, 28
+  run 2026-11-30): `downloadModel` needs a `DownloadConsent` naming the model and the size shown
+  (`consentHolds`) or throws before any request; every address checked before the first request
+  (`isModelFileUrl`: https, huggingface.co, `/<owner>/<name>/resolve/<40-digit commit>/<path>`,
+  plain segments - a catalogue entry of another shape stops it all); `credentials: 'omit'`, no
+  referrer, redirects followed and the answer must have LANDED on huggingface.co or `*.hf.co` over
+  https (`landedOnHub`; HF sends LFS files to `us.aws.cdn.hf.co`, its git files to its own
+  `/api/resolve-cache/`); the bytes counted as they arrive and refused past the listed size, then
+  EXACTLY the listed size and the pinned SHA-256 (`sha256.ts`: hashed as they arrive, no second
+  copy - checked against `node:crypto`); `content-length` never read (HF sends its JSON gzip / br,
+  checked 2026-11-30); a status other than 200 refused; a file put in the cache only once whole and
+  checked, so Stop keeps whole files only; the repository's other revisions cleared. The cache:
+  `STORAGE.deviceModels` (Cache Storage, not under the shell's prefix), keyed by `modelFileUrl` -
+  the PINNED commit's address, which the runtime is given too (`revision`), so a catalogue bump
+  finds nothing kept and downloads again; the vectors' key carries the commit too
+  (`device|multilingual-e5-small@<commit>|384`), so it embeds everything again. "Delete the
+  downloaded model" (asked first, `od.deleteAsk*`: it turns its feature off) deletes every revision
+  of the repository; "Delete everything" deletes the cache (`state/wipe.ts`); a backup never carries
+  it (`backup/` reads only `BackupSource`'s list and opens no cache - `tests/storage.test.ts`).
+  The worker's NETWORK: it takes its real `fetch` once, first (`network`), for `downloadModel`
+  alone; then replaces the global one with `gate.ts`' `assetsOnlyFetch` (GET of its own `/assets/`
+  only, else 404 with no request) BEFORE importing the runtime - transformers.js binds the global at
+  import, onnxruntime-web fetches its WebAssembly with it; and `env.fetch` is `runtimeFetch`, which
+  has no network at all: it answers from the cache the one probe transformers.js makes
+  (`Range: bytes=0-0` of `tokenizer_config.json` at `main` - 4.3.2 asks it whatever revision it is
+  given) and 404 to anything else. `allowRemoteModels` stays true only because it refuses to load
+  with remote and local both off; `allowLocalModels` false, `useWasmCache` false (else the factory
+  would be a `blob:` import - the CSP), `experimental_useCrossOriginStorage` false (its hash lookup
+  is the one global `fetch` call of transformers.js - pinned by the test), `remoteHost`
+  huggingface.co, `cacheKey` the app's, `wasmPaths` the app's own hashed
+  `ort-wasm-simd-threaded-*.wasm` (`?url` import) - and FAIL CLOSED: no `env.backends.onnx.wasm`, or
+  not ours after setting it, and nothing loads (never transformers.js's jsDelivr default); one
+  thread, device `wasm`; the pipelines built from their parts at the pinned revision. WebAssembly
+  only, not WebGPU: `vite.config.ts` aliases `onnxruntime-web/webgpu` to its `/wasm` bundle - the
+  WebGPU build's WebAssembly is 25.6 MiB, over Cloudflare's 25 MiB a static asset (its JSPI build,
+  16.8 MB, would need JSPI: Chrome only - a follow-up). No CSP change: the worker is same-origin,
+  `'wasm-unsafe-eval'` was there, HF is `https:`.
+  OFFLINE: the build names the worker's files (entry, chunks, WebAssembly) in the shell plan's
+  `ondevice` (`vite.config.ts`, `ONDEVICE_WORKER_ENTRY`); after a download the page asks the service
+  worker to keep them now (`keep-ondevice`; `ondevice-kept` reads it), and every later install keeps
+  them with the shell while a model is on the device (`installList`; the worker only LOOKS at the
+  models' cache - `DEVICE_MODELS_CACHE`, held equal to `STORAGE.deviceModels`). "It works offline"
+  (`od.offline`) is said only once the service worker confirmed it.
+  `client` (the page): a model's state from the cache alone (`caches.has` first - reading makes no
+  cache; a storage that THROWS leaves it `unknown`, never `missing` - which would turn Search by
+  meaning off and delete its vectors); the download (only `DeviceModel.tsx`'s confirm button calls
+  it, with the size it showed - pinned across `src/`; after the person's yes,
+  `navigator.storage.persist()`; before it the room the browser states, `od.noSpace`); a worker PER
+  JOB (download, embeddings, speech to text), stopped after `IDLE_MS` (2 minutes) without a call
+  (the download's at once) - its model's memory with it; Stop on a transcription and its bound
+  TERMINATE its worker; on an iPhone / 2 GB the two jobs take turns and each turn stops the other's
+  worker (`fitTogether`); another tab's change read again on `visibilitychange`. `adapters`: the
+  seams - `deviceEmbedder` (an `Embedder` with `local: true`: no per-minute bound, nothing counted
+  or charged - `service.ts`; batches of 8; every text in pieces within `E5_WINDOW`, its vector their
+  mean; failures `device-missing` / `device-failed`, `ks.semFail.device*` - never a provider's
+  sentence), `transcribeOnDeviceWith` (dictation) and `deviceTranscriptionModel` (the core's
+  `media.transcriptionModel` for voice messages, watched like a provider's: a failure throws
+  `[device too-long|unreadable|missing|timeout|failed]`, which `toUserError` says as `voice.*` /
+  `od.err*`): the recording decoded on the page to 16 kHz mono, 20 MB / 5 minutes, then to the
+  worker. The recording and the indexed text never leave the device; what the model makes goes on
+  like anything typed - the transcript into the message, the passages a search finds to the chat's
+  model (`od.consentWhat`, `od.sttNote`, `od.semNote` say so). The choice: `settings.semanticEngine`
+  (saved at turn-on like the provider; `resolveDeviceSemantic`: on while the model is here, unknown
+  while read or downloading, gone - `semanticOff` `device`, vectors deleted - once it is not; NEVER
+  a provider instead; `ks.semOffDevice` names deleted, cleared by the browser or another device - a
+  restored backup), `settings.sttEngine` + `deviceSttModel` (`use-voice.ts`: with the device and no
+  model, no speech to text at all - `od.sttAbsent` says so). Floor 0.8 (`limits.ts`: one figure
+  for e5 with the prefixes and without). Settings: `ui/settings/DeviceModel.tsx` (consent →
+  progress / Stop → ready / Delete with its question; `od.*` in every catalog; fr-CA and es-419
+  word their own "Settings"). e2e: `e2e/ondevice.spec.ts` with TINY models made in the setup
+  (`e2e/tiny-models.ts`: ONNX written as protobuf by hand - a BERT whose words are concept vectors,
+  a Whisper whose decoder is a bigram table; the tiny HF test models carry no licence, so none is
+  committed or downloaded) served under the catalogue's addresses by `context.route`, run by the
+  REAL runtime. The FIXTURE SEAM is the test's, not the app's: it rewrites, in the JavaScript the
+  test browser is served, each catalogue entry's size and SHA-256 to the tiny file's - the build has
+  no switch and no other catalogue. Seen there: nothing fetched before the yes, other bytes refused
+  and not kept, the files and the cache, a search found by meaning with nothing sent, dictation,
+  no request of the runtime after the download, Stop, delete (asked), "Delete everything", offline
+  after a reload with the service worker (a file embedded, a dictation), the wasm from
+  `/app/assets/` and no other host - and under `test:e2e:site`, zero CSP violations
+  (`ONDEVICE_RENDERS=<dir>` writes the renders, with the real catalogue's sizes). What no test here
+  sees: a real model's quality and speed, and iOS.
 - **What the app is, and its terms.** `ui/Onboarding.tsx`'s `LegalLinks`: one line (`legal.note`:
   free, open source, as is, no warranty) and two links - the site's `/terms/` (`TERMS_URL`) and
   the site's `/support/` (`SUPPORT_URL`: every way to give), each in a tab of its own, 40 px targets - at the
@@ -360,10 +472,15 @@ its own.
 - `src/files/` — `workspace` (`Workspace`: the core's `VirtualFileSystem` on `STORAGE.files`, plus
   `onWriteFailure` - a write that failed is said in the chat -, `place`: a NEW file of the
   person's never replaces another - a free name beside it, or the very file when the bytes are
-  the same -, and `forComposer`: the view the composer writes attachments through, which places
-  them and notes where one landed under another name), `moves` (`applyMoves`: the message that
-  goes names its attachments where they are - the composer tells the model the path it ASKED
-  for; `tests/collisions.test.ts`), `names`
+  the same -, and `forComposer`: the view the composer writes attachments through. THE APP names
+  a message's attachments, not the library: the view's `saveAttachment` (the React package's
+  `AttachmentFiles` seam) places each one (`placed`: `created: false` when the very file was
+  there) and answers its path, which the composer names to the model and, when a write fails and
+  nothing is sent, deletes only if it was created - the library's own `-2` naming
+  (`freeAttachmentPath`) is for a workspace without the seam and never runs here, so a file is
+  written once, under one name), `moves` (`applyMoves`: the message that goes names where the
+  files the APP writes after a send landed - `keepSentAttachments`' PDF and a long document's
+  whole text, placed through `placeAttachment`, which notes a move; `tests/collisions.test.ts`), `names`
   (`safeFileName`, `workspacePath`, `outputPath`: a name is one segment, a model's path cannot
   leave the workspace, an output has the extension of what was made; `freeName`: `report-2.pdf`),
   `limits`, `errors` (the size
@@ -373,6 +490,21 @@ its own.
   save of the attachment under `/attachments/` is the signal, through `Workspace.onWritten`. A
   PDF removed from the composer, or left in a draft, leaves nothing on the device; an image or
   file the chat model cannot read is refused in words; a scanned PDF: "Scanned PDFs" below),
+  The message box holds `FILE_LIMITS.maxMessageChars` (4,000: the composer's `longText`, set in
+  `ui/ChatScreen.tsx` with `excerptChars` 4,000): one character typed into a full box stops; any
+  longer text that would go over it - a paste, a drop, a keyboard's chip, an IME commit, a
+  dictation - is the whole text as a `pasted-<date-time>.txt` (`dictation-…`) attachment, never
+  cut (no `maxLength`), written by the composer under `/attachments/` when the message is SENT -
+  named by `forComposer`'s `saveAttachment` (placed, never over another file; indexed as any
+  `.txt`) - and the model gets its first 4,000 characters, a note and the path -
+  `fs_read` / `search_files` reach the rest. A write that fails (no room, over `maxFileBytes`)
+  sends nothing: said in words (`awr.attachmentSaveFailed`), the text and the chips stay. The same
+  bound applies to a text or Markdown file attached with "+"; a PDF's Markdown is the converter's
+  (`converted`: its own 40,000-character excerpt, `maxInlineChars`; `e2e/long-text.spec.ts` sends
+  one of about 6,800). Labels `awr.pastedText` / `awr.dictatedText` / `awr.inputLimit*` /
+  `awr.pastedAsFile` / `awr.dictatedAsFile` / `awr.longTextRefused` (plural by `count`),
+  `awr.inputCount` and `awr.attachmentSaveFailed`. `e2e/long-text.spec.ts`
+  (`LONGTEXT_RENDERS=<dir>` writes renders).
   `scan-reading` (`ScanReadings`: the reading in progress for `ChatScreen`'s line and its Stop), `zip` (a ZIP writer of our own: CRC-32,
   deflate by the browser's `CompressionStream` or stored, UTF-8 names; `zipEntryName` refuses
   `..`, absolute paths, backslashes, a name twice; caps in `ZIP_LIMITS`) and `export`
@@ -380,7 +512,7 @@ its own.
   over the cap, one file at a time, the page gets a turn between two; names that differ only by
   case are made different in the archive).
 - `src/providers/` — one module per provider (`google.ts`, `anthropic.ts`, `openai.ts`,
-  `openrouter.ts`, `deepseek.ts`, `qwen.ts`, `kimi.ts`), each a `ProviderDef`
+  `openrouter.ts`, `deepseek.ts`, `qwen.ts`, `kimi.ts`, `local.ts` - "Local server", below), each a `ProviderDef`
   (`def.ts`: fields, `list`, `chat`, `classify`, `isChat`, `isUnavailable`, `explain`, `image`, `search`, `transcription`, `speech`, `embeddings`; later phases add their factories there); `registry.ts` is a record
   of them - nothing else branches on a provider's name. A region (Qwen, Kimi) is a non-secret
   field of the credential, a `<select>` in the key form (`regionField`), and becomes a host only
@@ -693,8 +825,14 @@ its own.
   apps are on and nothing else; `ChatScreen` passes it to `AgentChat` `mcpApps` with `appSandbox` =
   `APP_SANDBOX` (`mcp/app-sandbox.ts`: `https://agent-demo-apps.dudko.workers.dev/sandbox/v1`,
   `apps/app-sandbox` - another SITE, workers.dev; named in that file only). A tool an app asks to
-  run goes through the core's `approveAppToolCall` (the agent's mode, autopilot raised to
-  ask-writes; `CONSENT_RULES` never match a server's tool); a link or a message it offers waits
+  run goes through the core's `approveAppToolCall` (the agent's mode as it is: Auto asks nothing
+  for an app either - the owner's decision, 2026-11-30 -, Ask asks before a write;
+  `CONSENT_RULES` never match a server's tool; "Always allow" lives as long as the tab - the React
+  package's `useAgent`, not the agent, which the app rebuilds on every change - and a reload
+  forgets it; it is that app's on that connection of its server, so a server removed and
+  another added under the same name - names come from the host's first label - inherits nothing,
+  and Read only still refuses a write it was given; `mcp.appsNote` and `awr.mode.autopilotHint`
+  say it); a link or a message it offers waits
   for the person; full screen, downloads and `appSampling` are NOT offered (`tests/mcp.test.ts`).
   If the sandbox page does not answer, the package falls back to its opaque frame, whose `srcdoc`
   inherits this app's `script-src 'self'`: the app does not run, and the frame says why - nothing
@@ -727,16 +865,18 @@ its own.
   `HtmlFilePreview` in place of the package's text preview; `SvgPicture`: an SVG file as an
   `<img>`, never as markup; `HtmlFilePreview`: `HTML_PREVIEW` (`{ scripts: false }`, what
   `ChatScreen` passes as `htmlPreview`) and the panel's frame - see "HTML preview"; `markdown/`: the answers' Markdown - a linear scanner,
-  elements only, links only http(s) / mailto, parses cached by content; `stream.ts` is the answer
+  elements only, links only http(s) / mailto - or a workspace file (below) -, parses cached by content; `stream.ts` is the answer
   WHILE IT IS WRITTEN - see "A streamed answer does not jump"); `src/app.css`.
 - `src/zod-config.ts` — zod `jitless` (its `new Function` probe is a CSP violation), imported first
   wherever zod comes in.
 - `src/knowledge/` — the search over the person's files and chats (see Principles).
+- `src/ondevice/` — the models on this device (see Principles, "Models on this device").
 - `vite.config.ts` — the app shell plan (entry, the chat route, the run_js, run_sql and search index workers'
   files from their own builds), and the worker output nothing loads left out (QuickJS's debug /
-  asyncify variants, SQLite's Worker1 and OPFS proxy). The two document workers
-  (`LAZY_WORKER_ENTRY`) are NOT in the shell: megabytes of WebAssembly are fetched at first use
-  and kept by the service worker's run-time cache of `/assets/`.
+  asyncify variants, SQLite's Worker1 and OPFS proxy). The two document workers and the on-device
+  models' (`LAZY_WORKER_ENTRY`) are NOT in the shell: megabytes of WebAssembly are fetched at first
+  use and kept by the service worker's run-time cache of `/assets/` - the on-device one's files
+  are also named in the plan's `ondevice`, kept with the shell while a model is on the device.
 - `tests/` — `node --test` over the pure modules (and real SQLite on Node).
 - `e2e/` — Playwright over the BUILT app (`vite preview` under `/app/`): every provider answered
   by `page.route` (`e2e/providers.ts`), never a real API; every spec uses `e2e/test.ts`.
@@ -933,9 +1073,106 @@ pnpm nx typecheck app && pnpm nx format:check app
   the viewer, the download, a deletion afterwards; 320 / 390 / 1280 px without sideways scroll).
   The listening mic's fill is `--awr-danger`, its icon `--awr-danger-fg` (`var(--c-bg)`: 8:1);
   its name `awr.micListening`.
+- **A link to a workspace file opens it.** In the answers' Markdown a link whose destination is a
+  workspace path is `{ t: 'file' }`, and a code span that is such a path, whole and closed, carries
+  `path` (`parse.ts`: the destination bare - no space, `(`, `<` or `>` in it - or in `<…>` - spaces
+  and parentheses allowed, no `<` -, with an optional `"title"` / `'title'`, one line;
+  percent-decoded BEFORE the React package's `workspacePathOf` - `%2e%2e`, `%2F%2Fhost`, `%5C`
+  refused; `workspaceLinkPath` reads one destination the same way). The scanner stays LINEAR on
+  any text: a destination is read (sliced, decoded, checked) only when it can be one - a bare one
+  holds no `(` and a `<…>` one no `<`, so no character is read for more than two links -, at most
+  `DEST_MAX` (a 512-character path, each character written as `%E2%80%AE`) and with a title of at
+  most `TITLE_MAX`, all found from the lookups, and the `[`s before one `](` share one reading:
+  reading from every `[` took 2 s for 100 KB, 7.6 s for 200 KB. A link's words hold no link of
+  their own (`parseInline`'s `words`: no bare URL, no path - an address as words was an `<a href>`
+  inside the file's control). `Markdown.tsx` draws both with the React package's
+  `WorkspaceFileLink`: the words, link-styled, as a `<span role="button">` (never a `<button>` -
+  one box, a long link jumped to the next line whole - and never an `<a href>`; nothing inside a
+  link's words is a link or a control) only when the transcript's ONE listing has the file (no
+  listing per message), else the words as plain text - no brackets, no address. A click (Enter,
+  Space) opens it in the page: a picture in the viewer, anything else in the chips' preview in a
+  dialog - HTML only in the sandboxed frame with `HTML_PREVIEW`, a Markdown file as the answers'
+  Markdown (its links open further files, the dialog on top taking the keys), an SVG as the chips
+  draw it: `renderFileContent`'s `SvgPicture`, an `<img>` of the SVG, nothing in it runs (its source
+  one tab away). The dialog keeps what it opened (a file deleted meanwhile is said there). Named
+  `awr.fileLinkOpen` (the words and the file's name; `awr.fileOpen` for a code span). Any other
+  destination is what it was (http(s) / mailto a link, the rest the raw text). While streaming a
+  link to a file is its words until its `)` - never its `](`, address or title -, while the address
+  starts with `/` or `<` (`'open'`). Guards: `tests/markdown.test.ts` ("links to workspace files";
+  the `time` block's links with a closing `)` - parsed and while written, in a list item - and the
+  three tests against the same text with its addresses broken), `tests/markdown-stream.test.ts`
+  (titles, `<…>` with parentheses, an address as words), `e2e/workspace-links.spec.ts` (no `<a>`
+  in the answer, the long link's line boxes against its plain words at 320 / 390 / 1280 px, Space
+  and Enter, a Markdown file's link opening a second dialog - Tab and Esc are its own) - each with
+  a mutation check; `LINKS_RENDERS=<dir>` writes the renders.
 - **A picture opens in the app.** The React package's image viewer (`imageViewer`, on by
   default): never a new window - in the installed app that is the browser. Its labels are
   `awr.image*` in every catalog; `e2e/viewer.spec.ts` (also under the site's CSP).
+- **Local server** (`providers/local.ts`, `local-url.ts`, `list/local.ts`; the owner's "local
+  models, phase A", 2026-11-30): the person's own OpenAI-compatible server (Ollama, LM Studio,
+  llama.cpp's `llama-server`, vLLM, any other), called from the page on `@ai-sdk/openai-compatible`
+  like every provider - no relay. Its credential is the form's fields, all in the vault:
+  `baseUrl`, an optional `apiKey`, `window`, `tools` (`prompted` | `native`), `images` (`no` |
+  `yes`). On this computer nothing leaves it; at an https address elsewhere that server gets what
+  any provider gets - never say "nothing leaves" without "on this computer". The guards, each a
+  test in `tests/local.test.ts` (the run's own `toolMode`: `e2e/local-server.spec.ts`) with a
+  mutation check:
+  - The address (`checkLocalUrl`, applied where every URL is made - `localBaseUrlOf` - not only in
+    the form): `http:` / `https:` only; plain http ONLY to `localhost` / `127.0.0.1` - the two
+    loopback names `connect-src` lists, never widened (a LAN `http://192.168.…`, `[::1]`,
+    `0.0.0.0`, `localhost.evil.example` are refused with the reason: mixed content and the CSP);
+    https to any host; no user info, query or fragment; no path → `/v1`; a pasted endpoint is cut
+    to its base - the root when it was the whole path, never `/v1` in its place. Each refusal says
+    its cause: `javascript:1` (`name:digits`, a known scheme) is another scheme, `https:host` (no
+    `//`) a mistyped address.
+  - The key only to that base: the chat model's `fetch` is `guardedFetch` (a URL not under the
+    base - `isUnderBase`: same origin, the base's path - is refused before it leaves, as
+    `local-url-outside`; a `Request` goes on whole, its headers and body kept), on top of
+    `providerFetch`; no key = no `Authorization` header. The listing sends it in a header only.
+  - Why nothing answered (`unreachableError`): the browser's permission refused (`local-blocked`)
+    - asked by the HOST (`addressSpaceOf`: `loopback-network` for this device, `https://localhost`
+    included; `local-network` for a private address or `*.local`; nothing for a public host, which
+    is never said to be blocked). NEVER query the legacy `local-network-access`: it crashes older
+    Chrome's renderer, try / catch cannot stop it (Chrome's LNA guide, read 2026-11-30). Else a
+    plain `no-cors` probe (`probeNoCors`: no key - a no-cors request drops `Authorization` -, no
+    credentials, no referrer) - answered: CORS refused (`local-cors`, with the server's setting
+    guessed by the port, `corsFixFor`); not answered: `local-unreachable` (it also says Safari
+    cannot). A browser refuses a `no-cors` request whose redirect mode is not `follow`, so
+    `providerFetch` follows redirects for a no-cors request with `credentials: 'omit'` and no
+    Authorization - and for nothing else (`tests/mcp.test.ts` pins it).
+  - Safe defaults: `tools: false` (no native tool calls) → the run's `toolMode: 'prompted'`
+    (`runFacts().prompted`; the core's mode is one per run - a run with one such role is prompted
+    throughout; a per-model mode would be a core seam), helpers likewise (`helperConfig`);
+    `vision: false`; the window - the person's, else the listing's (vLLM `max_model_len`;
+    `context_length` & co.; NOT llama-server's `n_ctx_train`, nothing else of its `meta`), else
+    `LOCAL_DEFAULT_WINDOW` (4,096: Ollama's documented default under 24 GiB of VRAM, read
+    2026-11-30 - never more than the server may really use; what Ollama does past it is not
+    checked).
+  - Roles: `localClass` - no family, the version is the size the id names (Smart = the biggest);
+    `RANK_DATA.own`: free (cost 0), quality 2. In Auto across providers `cloud` leads Smart's keys
+    (Smart is never a local model while a cloud one is connected) and `native` (native tool calls)
+    comes next in every tier, before `fits` / `cheap` - and a model without them never takes a
+    role from a native one by being unused (`acrossPicks`): a prompted-only model takes an Auto
+    role only when nothing native is connected, so connecting one never makes a cloud run
+    prompted. With "Auto across providers" off - the person's choice - Auto is the chat
+    provider's own three (`autoPicks`), the local server's included, Smart too.
+  - Its name is a word ("Local server"): `PROVIDERS.local.label` is a getter set by the i18n
+    provider (`setLocalServerName`), so every place that shows a provider's name shows it
+    translated. The key form shows its help (`LocalServerHelp`: each server's setting with the
+    page's origin; the sentences around the commands are `local.help.*`, the commands and
+    LM Studio's own menu words are not translated) and "Test connection" (`ProviderDef.form`:
+    lists, stores nothing; says the address as used, how many models and the first few).
+  - `e2e/local-server.spec.ts` runs a scripted OpenAI-compatible HTTP server on loopback
+    (`e2e/local-llm.ts`, another port than the app: CORS applies): connect, list, a turn in the
+    prompted mode (no `tools` in any body; `find_tools` then `fs_list` as text), the key only to
+    it, CORS refused / nothing listening / refused addresses in words, the form at 320 / 390 /
+    1280 px (`LOCAL_RENDERS=<dir>` writes the form, a test that answered and CORS refused, dark,
+    at 320 / 390 / 1280). Under `test:e2e:site`: no CSP violation. It runs on an http loopback page, so the
+    real path - an https page calling `http://localhost` (mixed content, Chrome's Local Network
+    Access prompt, `targetAddressSpace`, which the app does not set) - is NOT checked here: check
+    it once in a real browser.
+  How to run each server for the app, what was checked (with the source and date) and what was
+  not: the README's "A local server".
 - A new image provider: `ProviderDef.image` (`is`, `rank`, `references` - from its docs, dated -, `build`) with
   `capabilities: CHAT_AND_IMAGES`, its listing keeping the image models (bump `LISTING_SCHEMA` in
   `models/tiers.ts` when what is kept of a listing changes: stored listings are then read again),
@@ -1117,20 +1354,94 @@ pnpm nx typecheck app && pnpm nx format:check app
   from the origin.
 - **Scanned PDFs: their pages as pictures** (there is no OCR). `tools/docs/scan.ts` (pure:
   `SCAN_LIMITS` - 20 pages a PDF, the composer's own `maxImages`, ~30k input tokens; a page at
-  1568 px / 1.15 MP, the composer's picture bounds, so it sends the page as made; a page's picture
-  decoded only up to 40 MP; 800 KB a page, one retry at a lower quality; 30 s a page -, `scanPlan`
+  1568 px / 1.15 MP, the composer's picture bounds, so it sends the page as made; a page's pictures
+  decoded only up to 40 MP in all, their lossless filters at most 8 bytes a pixel of it; 512 draws
+  a page; 800 KB a page, one retry at a lower quality; 30 s a page (the worker terminated: what a
+  decoder held goes with it) -, `scanPlan`
   (a scan: every page; a text PDF that is not `TextBased`: the parser's `pagesNeedingOcr`; the
   first 20, the rest `unsent`), `fitSize`, `pagePicture` (the LARGEST picture the page draws - a
   scanner writes one a page; no vectors), `scanNote` / `scanNoImagesNote` (the model's note:
   which pages are which pictures, which did not go and why, and to tell the person),
   `readScanPages` (the worker job: page by page, `onPage`, a signal and a per-page timeout that
   keep the pages done, every answer checked against the pages asked, the worker terminated in
-  every case)), `scan.page.ts` (`scanPage`: `@dudko.dev/pdf-to-md-core/images`' `extractImages`
-  for ONE page - the converter already in the app, licensed and bundled as before; no new
-  dependency: pdf.js would be ~1 MB more for a renderer a scan does not need, since a scan's page
-  IS its picture - then an encoder), `scan.worker.ts` (same-origin module worker,
-  `createImageBitmap` + `OffscreenCanvas` → JPEG, one page's pixels at a time; it shares the PDF
-  worker's WebAssembly file; lazy like it, `LAZY_WORKER_ENTRY`). `files/attach.ts` decides: the
+  every case)), `scan.page.ts` (`scanPage`: one page - its pictures MEASURED, then as stored,
+  THE DECODERS' BOUND, the layout, each picture decoded ONCE, then an encoder; the converter
+  already in the app, licensed and bundled as before; no new dependency: pdf.js would be ~1 MB more
+  for a renderer a scan does not need, since a scan's page IS its pictures). The rule of every
+  bound: refused from numbers read BEFORE any allocation or decode, counting what the decoder will
+  allocate, never what the dictionary claims alone. `scan.check.ts` (`checkPageStreams`: the
+  converter's `extractImages` undoes FlateDecode / LZW / RunLength with NO ceiling of its own - a
+  1 MB stream inflating to 1 GB took it 4 s and 4.3 GB -, so BEFORE it is handed the file the
+  page's content is walked - forms, Type 3 glyphs, tiling patterns, soft-mask groups, annotation
+  appearances, `CHECK_LIMITS.maxDepth` 16 deep - and every image XObject drawn (EVERY definition
+  of its object number: the converter's xref may pick another than this reader), its `/SMask` /
+  `/Mask`, its `/JBIG2Globals` and every inline image is inflated here with a CEILING from its own
+  dictionary - rows x (columns x components x bits) / 8, a PNG predictor's byte a row, 4 KB + a
+  64th of slack; before a codec twice the raw samples + 64 KB; a picture whose `/Width` x
+  `/Height` (CCITT: `/Columns` x `/Rows`) is past `maxSourcePixels` is not inflated at all -,
+  counted and dropped as it comes, and the page in all at most `maxSourcePixels` x 8 bytes; over
+  any → `too-large`. What cannot be measured is not decoded: an encrypted file - a password or an
+  owner's restrictions; no stream of it is read - is `protected` (the model's note says why and
+  that a copy saved without protection, printed to PDF say, can be read; a scan of nothing else is
+  refused in `pdf.scanProtected`'s words, a text PDF's chip says it the same way); a content
+  stream with a filter or predictor this does not undo, a budget spent, forms past the depth are
+  `failed`. `scan.filters.ts`: the five lossless filters with a ceiling -
+  Flate by `DecompressionStream` (a broken zlib header tried as raw deflate, as readers do), LZW,
+  RunLength, ASCIIHex, ASCII85 - each stage held under it, the last only counted). Left for the
+  converter (it alone can close it): a file whose objects THIS reader and the converter's xref
+  resolve differently in a way not covered by "every definition" (an object header hidden inside
+  another stream's data). `scan.decode.ts` (the converter's raw `extractImages` - its exported
+  `./wasm/pdf_to_md.js`: lossless filters undone (measured first, above), CCITT / JBIG2 / JPEG /
+  JPEG 2000 still encoded -; `decodedPixels`: what each picture of the page would decode to,
+  masks included, from the streams' own numbers - CCITT's `/Columns` x `/Rows`, which its decoder
+  fills whatever `/Width` / `/Height` say; JBIG2's SEGMENT HEADERS (`jbig2Pixels`, the image's
+  stream and its globals: its decoder fills the page its stream describes - a 64 x 64 picture
+  whose page said 46000 x 46000 took it 37 s -, so the page information, every region, a halftone
+  grid and a pattern dictionary must fit `/Width` x `/Height` (an unknown height or length is
+  larger than anything), the regions together at most `JBIG2_LIMITS.regionsPerPage` 16 times it,
+  symbols 65,536 a dictionary, instances 2^20 a text region, segments 65,536 - else Infinity; a
+  symbol's own size is coded inside the arithmetic data, not a header: past the counts it is not
+  known before decoding, left for the converter); a JPEG's SOF (a height of 0 - given later by DNL
+  - is unreadable: Infinity); a JPEG 2000's BOXES (a bare codestream: SOC + SIZ at its start; a
+  JP2: ONE `jp2c` box starting with SOC + SIZ, and `jp2h`'s `ihdr` saying the same size and
+  components - a SIZ found anywhere else, inside an XML box say, is not the decoder's: a 3 KB file
+  with a fake 10 x 10 SIZ before a 12000 x 12000 codestream cost +2.6 GB); colour counted in
+  PIXELS, one per four components (`perPixel`: a 600 dpi A4 colour scan, 35 MP, reads, as before;
+  the converter's JPEG 2000 decoder took ~1 GB of WebAssembly for one - its business); the larger
+  of header and dictionary; an unreadable header is Infinity), summed over the page and refused
+  past `maxSourcePixels` BEFORE any decoder runs; `readsHere`: black and white or gray with no
+  mask of its own - CCITT (`/K`, `/BlackIs1`, `/EncodedByteAlign` as the filter takes them), JBIG2
+  (the converter's codecs module, `initCodecs`), raw 1/2/4/8/16-bit gray, a stencil mask (painting
+  where 0, or 1 with `/Decode [1 0]`) - read here and scaled down by AREA AVERAGING straight from
+  the packed samples (`downscaleGray`: never the full page in RGBA; looks the same as the browser's
+  high-quality downscale, measured: ~65 KB a text page at 0.85); anything else (colour, a picture
+  with a mask, JPEG 2000, CMYK) is the converter's PNG / JPEG, decoded by the browser), `scan.pdf.ts`
+  (the BOUNDED reader of somebody else's PDF the next two share: objects found by scanning (no
+  xref trusted) - an `obj` keyword and the two numbers looked back for, never a regular
+  expression that backtracks over a run of digits -, read once per file (a `WeakMap` on the
+  bytes: the worker reads its pages one by one), object streams undone, the page tree walked;
+  `LAYOUT_LIMITS`: object reads ATTEMPTED (one that fails counts), bytes LEXED (the file: 16 MB +
+  2 x its size; a page: 64 MB - a form drawn again is lexed and paid again), bytes inflated,
+  operators, nesting, tree depth, a node seen twice, forms; one look for "endstream" past the
+  last one), `scan.layout.ts` (`readPageLayout`: the page's `/Rotate` and crop box read FIRST,
+  then its content played back for `q` / `Q` / `cm` / `Do` and the fill colour (`g` / `rg` / `k`
+  / `cs` / `sc` / `scn`: what a stencil paints), forms followed `maxFormDepth` deep; content it
+  cannot follow - a filter or predictor it does not undo (it undoes the five), an encrypted file,
+  a budget spent, an inline image, an XObject it cannot read, forms too deep - is `incomplete`,
+  WITH the page's `/Rotate` and box; no page found → undefined), `scan.place.ts` (`placePage`:
+  the page as one picture, upright - each picture by its CTM and the page's `/Rotate`, the union
+  of what they cover, at the densest picture's resolution, then `fitSize`; quarter turns and
+  flips only; else the LARGEST picture filling the page, turned by `/Rotate`; past
+  `SCAN_LIMITS.maxDraws` (512) draws, or drawn sizes and the page together past
+  `maxSourcePixels`, the same fallback with `largestOnly` - the note says so (`ScanOutcome.partial`):
+  a page drawing one picture 1,200 times held 1.4 GB before), `scan.worker.ts` (same-origin
+  module worker: a white `OffscreenCanvas`, each picture drawn by its matrix - gray pixels as
+  `ImageData`, a file by `createImageBitmap`, at the size the PDF gives it; a source drawn
+  several times is ONE bitmap (per fill colour, for a mask), closed after its last draw; a stencil
+  mask in its fill colour with alpha - opaque where it paints, transparent where it does not, so a
+  background picture or another ink's mask shows through - → JPEG; the parser's and the codecs'
+  WebAssembly files are the PDF worker's; lazy like it,
+  `LAZY_WORKER_ENTRY`). `files/attach.ts` decides: the
   GATE `readsImages` (`ChatScreen`: `runFacts(picks).images !== false`, read at each file - unknown
   tries, as the composer does for a picture) - false: no worker, the note to the model
   (`name.scan.md`) and `pdf.scanNoImages` on the chip; true: the pages as `ConvertedFile.images`
@@ -1142,9 +1453,22 @@ pnpm nx typecheck app && pnpm nx format:check app
   counted - the parser lists thin text pages too). No page readable: `pdf.scanUnreadable`. The
   index leaves `name.scan.md` out beside `name.pdf` (`knowledge/sources.ts`); `ks.scans` and
   `search_files`' description say a scan is not searched. The chip's note wraps (`app.css`).
-  Guards: `tests/scan.test.ts` (each with a mutation check), `e2e/scan.spec.ts` (a page of text
-  drawn on a canvas made into a PDF; the request's pictures and their size, the 20-page cap, a
-  DeepSeek model that reads none - no scan worker, the note; `SCAN_RENDERS=<dir>` writes renders).
+  Guards: `tests/scan.test.ts`, `tests/scan-codecs.test.ts` (each guard with a mutation check -
+  the list is in the pull request that made them, #175: the fixtures of `tests/fixtures/scans/` -
+  CCITT G4 (and `/BlackIs1 true`), JBIG2, 1-bit Flate `/Decode [1 0]`, a stencil mask, a stencil
+  over a picture, two full-page stencils of two inks, a restricted (RC4-encrypted) scan, 8-bit gray, JPEG 2000, `/Rotate` inherited
+  and own in object streams, a page in four strips, and hostile ones; `make-scans.py` makes them,
+  its README says how - each read upright at its size by `renderEncoder`, which draws the
+  worker's draw list on Node, masks with alpha; and built in the tests: JBIG2 pages and regions
+  past the picture, a JPEG 2000 with a fake SIZ, a page drawing its picture 1,200 times, Flate /
+  LZW / RunLength bombs in pictures, masks, inline images, forms, glyphs, patterns, groups and
+  annotations, inputs that were quadratic for the reader - each refused or read in well under a
+  second, the peak memory asserted where it was the harm), `e2e/scan.spec.ts` (a page of text
+  drawn on a canvas made into a PDF; the fixtures attached - every page in the request upright,
+  read in the browser, the photo under the stencil and the second ink's block there too; the
+  request's pictures and their size, the 20-page cap, a DeepSeek model that reads none - no scan
+  worker, the note; `SCAN_RENDERS=<dir>` writes renders and the pages as the model gets them; run
+  under the site's headers by `test:e2e:site`).
 - A new tool that takes a path from the model: `workspacePath` (and `outputPath` for what it
   writes) from `src/files/names.ts`, never the string as given.
 - The site serves `/app/assets/*` immutable and `/app/sw.js` + the manifest `no-cache`

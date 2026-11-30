@@ -9,6 +9,13 @@ const tight = (text: string): string => text.replace(/ ?\s([;?!])/g, '$1')
 
 const frCA: Catalog = {
   ...fr,
+  'od.sttNote': tight(fr['od.sttNote']),
+  'od.deleteAskSearch': tight(fr['od.deleteAskSearch']),
+  'od.deleteAskVoice': tight(fr['od.deleteAskVoice']),
+  'od.errMissing':
+    'Le message vocal n’a pas pu être transcrit : le modèle n’est pas sur cet appareil (téléchargez-le dans Paramètres → Voix).',
+  'od.consentAsk': tight(fr['od.consentAsk']),
+  'od.sttMissing': fr['od.sttMissing'].replace('Réglages', 'Paramètres'),
   'onb.more': 'Vous pourrez connecter d’autres fournisseurs plus tard dans les paramètres.',
   'chat.settings': 'Paramètres',
   'set.title': 'Paramètres',

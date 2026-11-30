@@ -1,0 +1,1175 @@
+import assert from 'node:assert/strict'
+import { createHash, randomBytes } from 'node:crypto'
+import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { join } from 'node:path'
+import { afterEach, describe, mock, test } from 'node:test'
+import {
+  DownloadRefused,
+  clearOtherRevisions,
+  consentHolds,
+  downloadModel,
+  isModelFileUrl,
+  landedOnHub,
+  modelKept,
+  type ModelCache,
+} from '../src/ondevice/download.ts'
+import { assetsOnlyFetch, catalogueFileOf, runtimeFetch } from '../src/ondevice/gate.ts'
+import {
+  DEFAULT_DEVICE_STT,
+  DEVICE_EMBEDDING_KEY,
+  DEVICE_EMBEDDING_MODEL,
+  DEVICE_MODELS,
+  DEVICE_MODEL_IDS,
+  DEVICE_STT_MODELS,
+  E5_WINDOW,
+  MB,
+  RUNTIME_BYTES,
+  SIMD_PROBE,
+  deviceEmbeddingKey,
+  deviceFit,
+  e5Input,
+  fitTogether,
+  modelBytes,
+  modelFileUrl,
+  modelPrefix,
+  modelUrls,
+  transcribeBoundMs,
+  whisperLanguage,
+  type DeviceAbility,
+  type DeviceModel,
+} from '../src/ondevice/models.ts'
+import { Sha256, sha256Hex } from '../src/ondevice/sha256.ts'
+import { readRequest, readResponse } from '../src/ondevice/protocol.ts'
+import {
+  DeviceModelError,
+  IDLE_MS,
+  checkDeviceModel,
+  deviceModelStatus,
+  downloadDeviceModel,
+  embedOnDevice,
+  resetDeviceModelsForTests,
+  runningJobsForTests,
+  transcribeOnDevice,
+} from '../src/ondevice/client.ts'
+import {
+  deviceEmbedder,
+  deviceTranscriptionModel,
+  meanVector,
+  splitForWindow,
+  transcribeOnDeviceWith,
+} from '../src/ondevice/adapters.ts'
+import { resolveDeviceSemantic, semanticOffOf } from '../src/models/embeddings.ts'
+import { semanticFloor } from '../src/knowledge/limits.ts'
+import { EmbedError } from '../src/knowledge/progress.ts'
+import { embeddingTokens } from '../src/knowledge/tokens.ts'
+import { DEFAULT_SETTINGS, parseSettings } from '../src/state/settings.ts'
+import { toUserError } from '../src/providers/user-error.ts'
+import { VoiceInputError } from '../src/providers/voice-error.ts'
+import { createTranslator, formatBytes } from '../src/i18n/format.ts'
+import { en } from '../src/i18n/en.ts'
+import { installList } from '../src/pwa/sw-core.ts'
+
+/**
+ * The on-device models (`src/ondevice/`): the catalogue Settings shows before a download, the
+ * download's guards (the person's yes, only the model's own Hugging Face files, where the answer
+ * landed, exactly the listed bytes with the pinned hash, Stop), the runtime's fetch gates, the
+ * page's workers (Stop, the bound, idle, one model at a time), the adapters, and the settings
+ * that choose them. No model is downloaded here, ever: every request goes to a fake `fetch`, and
+ * the download's guards run on a FIXTURE catalogue entry (`fixture()`) - the real one's hashes
+ * belong to files of 76-240 MB.
+ */
+
+const SRC = new URL('../src/', import.meta.url).pathname
+const src = (p: string) => readFileSync(join(SRC, p), 'utf8')
+const allSources = (dir = SRC): { path: string; text: string }[] =>
+  readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name)
+    return statSync(path).isDirectory()
+      ? allSources(path)
+      : /\.tsx?$/.test(name)
+        ? [{ path: path.slice(SRC.length), text: readFileSync(path, 'utf8') }]
+        : []
+  })
+
+const memoryCache = (entries: [string, Response][] = []) => {
+  const kept = new Map<string, Response>(entries)
+  const cache: ModelCache = {
+    match: async (url) => kept.get(url)?.clone(),
+    put: async (url, response) => {
+      // As the Cache API does: the whole body is read before the entry exists.
+      const body = await response.arrayBuffer()
+      kept.set(url, new Response(body, { headers: response.headers }))
+    },
+    keys: async () => [...kept.keys()],
+    delete: async (url) => kept.delete(url),
+  }
+  return { cache, kept }
+}
+
+/** A catalogue entry of small files the test makes (their real hashes), for the guards. */
+const fixture = (over: Partial<DeviceModel> = {}) => {
+  const bodies = new Map<string, Uint8Array>([
+    ['config.json', new TextEncoder().encode('{"model_type":"bert"}')],
+    ['tokenizer.json', new Uint8Array(randomBytes(3_000))],
+    ['onnx/model_quantized.onnx', new Uint8Array(randomBytes(70_000))],
+  ])
+  const model: DeviceModel = {
+    id: 'multilingual-e5-small',
+    kind: 'embeddings',
+    label: 'tiny',
+    repo: 'test-owner/tiny-model',
+    revision: 'a'.repeat(40),
+    license: 'MIT',
+    licenseUrl: 'https://huggingface.co/test-owner/tiny-model',
+    files: [...bodies].map(([path, b]) => ({
+      path,
+      bytes: b.byteLength,
+      sha256: createHash('sha256').update(b).digest('hex'),
+    })),
+    dtype: 'q8',
+    ...over,
+  }
+  const byUrl = new Map<string, Uint8Array>()
+  for (const [path, b] of bodies) byUrl.set(modelFileUrl(model, path), b)
+  return { model, bodies, byUrl }
+}
+
+/** A fake Hugging Face over a fixture: every file answered with its bytes unless told otherwise. */
+const hub = (
+  byUrl: Map<string, Uint8Array>,
+  opts: {
+    landed?: (url: string) => string
+    body?: (url: string, real: Uint8Array) => Uint8Array
+    header?: (url: string, real: Uint8Array) => string | undefined
+    status?: number
+    chunk?: number
+  } = {},
+) => {
+  const calls: { url: string; init: RequestInit }[] = []
+  let streamed = 0
+  const fetch = async (url: string, init: RequestInit): Promise<Response> => {
+    calls.push({ url, init })
+    const real = byUrl.get(url) ?? new Uint8Array(0)
+    const body = opts.body ? opts.body(url, real) : real
+    const size = opts.chunk ?? 4_096
+    let at = 0
+    const stream = new ReadableStream<Uint8Array>({
+      pull(c) {
+        if (at >= body.byteLength) return c.close()
+        const part = body.subarray(at, at + size)
+        at += part.byteLength
+        streamed += part.byteLength
+        c.enqueue(part)
+      },
+    })
+    const header = opts.header ? opts.header(url, real) : String(body.byteLength)
+    const res = new Response(stream, {
+      status: opts.status ?? 200,
+      headers: header === undefined ? {} : { 'content-length': header },
+    })
+    Object.defineProperty(res, 'url', { value: opts.landed ? opts.landed(url) : url })
+    return res
+  }
+  return { fetch, calls, streamed: () => streamed }
+}
+
+const yesTo = (m: DeviceModel) => ({ model: m.id, bytes: modelBytes(m) })
+const never = new AbortController().signal
+
+describe('the catalogue', () => {
+  test('every model: a pinned commit on Hugging Face, its listed files with size and SHA-256, a licence', () => {
+    for (const id of DEVICE_MODEL_IDS) {
+      const m = DEVICE_MODELS[id]
+      assert.equal(m.id, id)
+      assert.match(m.revision, /^[0-9a-f]{40}$/, `${id}: a commit, never a branch`)
+      assert.match(m.repo, /^[\w-]+\/[\w.-]+$/)
+      assert.ok(m.files.length >= 3)
+      for (const f of m.files) {
+        assert.ok(Number.isInteger(f.bytes) && f.bytes > 0, f.path)
+        assert.match(f.sha256, /^[0-9a-f]{64}$/, f.path)
+        // Every address of the catalogue is one the download takes.
+        assert.equal(isModelFileUrl(m, modelFileUrl(m, f.path)), true, f.path)
+      }
+      assert.ok(m.license === 'MIT' || m.license === 'Apache-2.0', m.license)
+      assert.match(m.licenseUrl, /^https:\/\/huggingface\.co\//)
+      assert.equal(m.dtype, 'q8')
+    }
+    // The sizes Settings shows: the files' sum, said as the app says every size (a MB of 1,048,576
+    // bytes, as Chrome's and Firefox's storage pages count).
+    assert.equal(modelBytes('multilingual-e5-small'), 135_392_016)
+    assert.equal(modelBytes('whisper-base'), 79_664_191)
+    assert.equal(modelBytes('whisper-small'), 251_846_613)
+    assert.equal(formatBytes('en', modelBytes('multilingual-e5-small')), '129.1 MB')
+    assert.equal(formatBytes('en', modelBytes('whisper-base')), '76 MB')
+    assert.equal(formatBytes('en', modelBytes('whisper-small')), '240.2 MB')
+    assert.equal(MB, 1024 * 1024)
+    // The weights' hashes are the listing's LFS ids (2026-11-30).
+    const e5 = DEVICE_MODELS['multilingual-e5-small'].files.find((f) => f.path.endsWith('.onnx'))
+    assert.equal(e5?.sha256, 'f80102d3f2a1229f387d3c81909990d8945513e347b0eab049f7de3c6f98c193')
+  })
+
+  test('multilingual only: no English-only Whisper, the e5 model is the multilingual one', () => {
+    for (const id of DEVICE_STT_MODELS) assert.doesNotMatch(DEVICE_MODELS[id].repo, /\.en$/)
+    assert.match(DEVICE_MODELS[DEVICE_EMBEDDING_MODEL].repo, /multilingual/)
+    assert.equal(DEFAULT_DEVICE_STT, 'whisper-base')
+  })
+
+  test('the address is the pinned commit, and it is also the cache key: another revision is another file', () => {
+    const base = DEVICE_MODELS['whisper-base']
+    assert.equal(
+      modelFileUrl('whisper-base', 'onnx/encoder_model_quantized.onnx'),
+      'https://huggingface.co/onnx-community/whisper-base/resolve/27a07b4b52b3a4c5886134bb4320e93e1a4bbc7c/onnx/encoder_model_quantized.onnx',
+    )
+    assert.equal(modelUrls('multilingual-e5-small').length, 4)
+    const bumped = { ...base, revision: 'b'.repeat(40) }
+    assert.notDeepEqual(modelUrls(bumped), modelUrls(base))
+    assert.equal(modelPrefix(bumped), modelPrefix(base))
+    assert.ok(modelUrls(base).every((u) => !u.includes('/resolve/main/')))
+  })
+
+  test('the vectors are kept under the model AND its commit: a catalogue bump embeds everything again', () => {
+    const e5 = DEVICE_MODELS[DEVICE_EMBEDDING_MODEL]
+    assert.equal(DEVICE_EMBEDDING_KEY, `device|multilingual-e5-small@${e5.revision}|384`)
+    assert.notEqual(deviceEmbeddingKey({ ...e5, revision: 'c'.repeat(40) }), DEVICE_EMBEDDING_KEY)
+    // One floor for e5, with the prefixes (here) and without (through OpenRouter).
+    assert.equal(semanticFloor(DEVICE_EMBEDDING_KEY), 0.8)
+    assert.equal(semanticFloor('openrouter|intfloat/multilingual-e5-large|native'), 0.8)
+  })
+
+  test('e5 is given its prefixes: "query: " for a search, "passage: " for what is indexed', () => {
+    assert.equal(e5Input('query', 'счёт за трубы'), 'query: счёт за трубы')
+    assert.equal(e5Input('document', 'Оплата ремонта'), 'passage: Оплата ремонта')
+    assert.match(
+      src('ondevice/ondevice.worker.ts'),
+      /req\.texts\.map\(\(t\) => e5Input\(req\.purpose, t\)\)/,
+    )
+  })
+
+  test("Whisper's language is the app's when Whisper knows it, else none (English) - there is no detection", () => {
+    assert.equal(whisperLanguage('ru'), 'ru')
+    assert.equal(whisperLanguage('pt-BR'), 'pt')
+    assert.equal(whisperLanguage('sr-Latn'), 'sr')
+    assert.equal(whisperLanguage('nb'), 'no')
+    assert.equal(whisperLanguage('gn'), undefined)
+    assert.equal(whisperLanguage('qu'), undefined)
+    // Settings says it, with the language and where to change it.
+    assert.match(en['od.sttNote'], /\{language\}/)
+    assert.match(en['od.sttNote'], /\{where\}/)
+  })
+
+  test('a transcription is bounded: a minute plus a multiple of the recording, small longer than base', () => {
+    assert.equal(transcribeBoundMs('whisper-base', 0), 60_000)
+    assert.equal(transcribeBoundMs('whisper-base', 300), 60_000 + 900_000)
+    assert.ok(transcribeBoundMs('whisper-small', 60) > transcribeBoundMs('whisper-base', 60))
+  })
+})
+
+describe('SHA-256, piece by piece', () => {
+  test('equals node:crypto at every length around the blocks, and over random pieces', () => {
+    for (let n = 0; n <= 200; n++) {
+      const b = randomBytes(n)
+      assert.equal(sha256Hex(b), createHash('sha256').update(b).digest('hex'), `length ${n}`)
+    }
+    const big = randomBytes(1_000_003)
+    const h = new Sha256()
+    for (let at = 0; at < big.length;) {
+      const step = 1 + Math.floor(Math.random() * 9_000)
+      h.update(big.subarray(at, at + step))
+      at += step
+    }
+    assert.equal(h.hex(), createHash('sha256').update(big).digest('hex'))
+    assert.equal(
+      sha256Hex(new Uint8Array(0)),
+      'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+    )
+  })
+})
+
+describe('whether a model fits - said before the download', () => {
+  const desktop: DeviceAbility = {
+    webAssembly: true,
+    simd: true,
+    worker: true,
+    caches: true,
+    ios: false,
+  }
+  test('a desktop: every model, and any two together', () => {
+    for (const id of DEVICE_MODEL_IDS) assert.equal(deviceFit(id, desktop), 'ok')
+    assert.equal(fitTogether(['multilingual-e5-small', 'whisper-small'], desktop), true)
+  })
+  test('an iPhone: the warning for the small ones, Whisper small not offered, two never together', () => {
+    const ios = { ...desktop, ios: true }
+    assert.equal(deviceFit('multilingual-e5-small', ios), 'heavy')
+    assert.equal(deviceFit('whisper-base', ios), 'heavy')
+    assert.equal(deviceFit('whisper-small', ios), 'too-big')
+    // e5 (129.1 MB) beside Whisper base (76 MB) is over 200 MB: one at a time.
+    assert.equal(fitTogether(['multilingual-e5-small', 'whisper-base'], ios), false)
+    assert.equal(fitTogether(['whisper-base'], ios), true)
+  })
+  test('2 GB of memory: the warning over 100 MB, nothing over 200 MB', () => {
+    const small = { ...desktop, memoryGb: 2 }
+    assert.equal(deviceFit('whisper-base', small), 'ok')
+    assert.equal(deviceFit('multilingual-e5-small', small), 'heavy')
+    assert.equal(deviceFit('whisper-small', small), 'too-big')
+    assert.equal(fitTogether(['multilingual-e5-small', 'whisper-base'], small), false)
+  })
+  test('no WebAssembly, no SIMD (iOS before 16.4), no worker or no Cache API: unsupported - before any download', () => {
+    for (const k of ['webAssembly', 'simd', 'worker', 'caches'] as const)
+      assert.equal(deviceFit('whisper-base', { ...desktop, [k]: false }), 'unsupported')
+    // The probe is a module that uses SIMD: valid here (Node has it), and of a v128 type.
+    assert.equal(WebAssembly.validate(SIMD_PROBE), true)
+    assert.ok(SIMD_PROBE.includes(0x7b), 'a v128 value')
+    const ui = src('ui/settings/DeviceModel.tsx')
+    assert.match(ui, /fit !== 'unsupported' &&\s*fit !== 'too-big' &&/)
+  })
+  test('the ONE caller of the download in all of src/ is the consent’s confirm button, with the size it showed', () => {
+    const callers = allSources()
+      .filter((s) => s.path !== 'ondevice/client.ts')
+      .flatMap((s) => [...s.text.matchAll(/downloadDeviceModel\(/g)].map(() => s.path))
+    assert.deepEqual(callers, ['ui/settings/DeviceModel.tsx'])
+    assert.match(
+      src('ui/settings/DeviceModel.tsx'),
+      /downloadDeviceModel\(\{ model: id, bytes \}\)/,
+    )
+    // And nothing else posts a download to the worker.
+    const posts = allSources()
+      .filter((s) => /\{ op: 'download'/.test(s.text))
+      .map((s) => s.path)
+    assert.deepEqual(posts, ['ondevice/client.ts'])
+  })
+})
+
+describe('the download: the gate', () => {
+  test('without the person’s yes: refused before any request', async () => {
+    const { model, byUrl } = fixture()
+    const { fetch, calls } = hub(byUrl)
+    const { cache, kept } = memoryCache()
+    await assert.rejects(
+      downloadModel(model, { consent: undefined, fetch, cache, signal: never }),
+      (e: unknown) => e instanceof DownloadRefused && e.reason === 'consent',
+    )
+    assert.equal(calls.length, 0)
+    assert.equal(kept.size, 0)
+  })
+
+  test('a yes to another size or another model is not a yes', async () => {
+    const { model, byUrl } = fixture()
+    const { fetch, calls } = hub(byUrl)
+    const { cache } = memoryCache()
+    for (const consent of [
+      { model: model.id, bytes: modelBytes(model) - 1 },
+      { model: 'whisper-base', bytes: modelBytes(model) },
+      { model: 'nope', bytes: 1 },
+    ])
+      await assert.rejects(
+        downloadModel(model, { consent, fetch, cache, signal: never }),
+        (e: unknown) => e instanceof DownloadRefused && e.reason === 'consent',
+      )
+    assert.equal(calls.length, 0)
+    const small = DEVICE_MODELS['whisper-small']
+    assert.equal(consentHolds(small, yesTo(small)), true)
+    assert.equal(consentHolds(small, yesTo(DEVICE_MODELS['whisper-base'])), false)
+  })
+
+  test('with it: exactly the catalogue’s files, no cookie, no referrer, each kept whole under its address', async () => {
+    const { model, byUrl } = fixture()
+    const { fetch, calls } = hub(byUrl)
+    const { cache, kept } = memoryCache()
+    const seen: number[] = []
+    await downloadModel(model, {
+      consent: yesTo(model),
+      fetch,
+      cache,
+      signal: never,
+      onProgress: (loaded) => seen.push(loaded),
+    })
+    assert.deepEqual(
+      calls.map((c) => c.url),
+      modelUrls(model),
+    )
+    for (const { init } of calls) {
+      assert.equal(init.credentials, 'omit')
+      assert.equal(init.referrerPolicy, 'no-referrer')
+      assert.equal(init.method, 'GET')
+    }
+    assert.deepEqual([...kept.keys()], modelUrls(model))
+    for (const [url, body] of byUrl)
+      assert.deepEqual(new Uint8Array(await (await cache.match(url))!.arrayBuffer()), body)
+    assert.equal(await modelKept(model, cache), true)
+    assert.equal(seen.at(-1), modelBytes(model))
+    // Again: everything is here - nothing requested.
+    await downloadModel(model, { consent: yesTo(model), fetch, cache, signal: never })
+    assert.equal(calls.length, modelUrls(model).length)
+  })
+})
+
+describe('the download: which files, from where, exactly what', () => {
+  test('a catalogue entry that is not a pinned Hugging Face file is refused before any request', async () => {
+    for (const over of [
+      { revision: 'main' },
+      { revision: 'A'.repeat(40) },
+      { repo: 'test-owner/../../evil' },
+      { repo: 'evil.example' },
+    ] as Partial<DeviceModel>[]) {
+      const { model, byUrl } = fixture(over)
+      const { fetch, calls } = hub(byUrl)
+      await assert.rejects(
+        downloadModel(model, {
+          consent: yesTo(model),
+          fetch,
+          cache: memoryCache().cache,
+          signal: never,
+        }),
+        (e: unknown) => e instanceof DownloadRefused && e.reason === 'address',
+        JSON.stringify(over),
+      )
+      assert.equal(calls.length, 0, JSON.stringify(over))
+    }
+    for (const path of ['../config.json', 'onnx/./model.onnx', 'x?download=1', 'a%2fb', 'a#b']) {
+      const { model, byUrl } = fixture()
+      const bad = { ...model, files: [...model.files, { path, bytes: 1, sha256: '0'.repeat(64) }] }
+      const { fetch, calls } = hub(byUrl)
+      await assert.rejects(
+        downloadModel(bad, {
+          consent: yesTo(bad),
+          fetch,
+          cache: memoryCache().cache,
+          signal: never,
+        }),
+        (e: unknown) => e instanceof DownloadRefused && e.reason === 'address',
+        path,
+      )
+      assert.equal(calls.length, 0, path)
+      assert.equal(isModelFileUrl(bad, modelFileUrl(bad, path)), false, path)
+    }
+    const { model } = fixture()
+    assert.equal(isModelFileUrl(model, modelUrls(model)[0].replace(model.revision, 'main')), false)
+    assert.equal(isModelFileUrl(model, `${modelUrls(model)[0]}?x=1`), false)
+  })
+
+  test('only Hugging Face or its CDN, over https, after the redirects', () => {
+    for (const ok of [
+      'https://huggingface.co/x',
+      'https://us.aws.cdn.hf.co/xet-bridge-us/abc',
+      'https://cas-bridge.xethub.hf.co/x',
+      'https://hf.co/x',
+    ])
+      assert.equal(landedOnHub(ok), true, ok)
+    for (const no of [
+      'http://huggingface.co/x',
+      'https://evilhf.co/x',
+      'https://hf.co.evil.example/x',
+      'https://huggingface.co.evil.example/x',
+      'https://user:pw@huggingface.co/x',
+      'https://huggingface.co:8443/x',
+      'https://cdn.jsdelivr.net/npm/x',
+      'not a url',
+    ])
+      assert.equal(landedOnHub(no), false, no)
+  })
+
+  test('an answer that landed elsewhere is refused, and nothing is kept', async () => {
+    const { model, byUrl } = fixture()
+    const { fetch } = hub(byUrl, { landed: () => 'https://attacker.example/model.onnx' })
+    const { cache, kept } = memoryCache()
+    await assert.rejects(
+      downloadModel(model, { consent: yesTo(model), fetch, cache, signal: never }),
+      (e: unknown) => e instanceof DownloadRefused && e.reason === 'landed',
+    )
+    assert.equal(kept.size, 0)
+  })
+
+  test('a file over its listed size is refused WHILE it arrives - whatever its header says', async () => {
+    for (const header of [undefined, '10'] as const) {
+      const { model, byUrl } = fixture()
+      const big = modelUrls(model).at(-1)!
+      const { fetch, streamed } = hub(byUrl, {
+        // Ten times the listed size: the download stops after one piece past the bound.
+        body: (url, real) => (url === big ? new Uint8Array(real.byteLength * 10) : real),
+        header: () => header,
+      })
+      const { cache, kept } = memoryCache()
+      await assert.rejects(
+        downloadModel(model, { consent: yesTo(model), fetch, cache, signal: never }),
+        (e: unknown) => e instanceof DownloadRefused && e.reason === 'size',
+      )
+      assert.equal(kept.has(big), false)
+      const listed = model.files.reduce((n, f) => n + f.bytes, 0)
+      assert.ok(streamed() < listed + 2 * 4_096, `read ${streamed()} of a ${listed * 10} file`)
+    }
+  })
+
+  test('a file shorter than listed, an empty one, or a status other than 200: refused, nothing of it kept', async () => {
+    for (const [opts, reason] of [
+      // Short, with a header that agrees: the listing decides, not the header.
+      [{ body: (_u: string, real: Uint8Array) => real.subarray(0, real.byteLength - 1) }, 'size'],
+      [
+        {
+          body: (_u: string, real: Uint8Array) => real.subarray(0, real.byteLength - 1),
+          header: () => undefined,
+        },
+        'size',
+      ],
+      [{ body: () => new Uint8Array(0) }, 'size'],
+      [{ status: 206 }, 'status'],
+    ] as const) {
+      const { model, byUrl } = fixture()
+      const { fetch } = hub(byUrl, opts)
+      const { cache, kept } = memoryCache()
+      await assert.rejects(
+        downloadModel(model, { consent: yesTo(model), fetch, cache, signal: never }),
+        (e: unknown) => e instanceof DownloadRefused && e.reason === reason,
+      )
+      assert.equal(kept.size, 0)
+    }
+  })
+
+  test('the right size with other bytes: refused by the hash, nothing of it kept', async () => {
+    const { model, byUrl } = fixture()
+    const target = modelUrls(model)[1]
+    const { fetch } = hub(byUrl, {
+      body: (url, real) => {
+        if (url !== target) return real
+        const other = new Uint8Array(real)
+        other[100] ^= 1
+        return other
+      },
+    })
+    const { cache, kept } = memoryCache()
+    await assert.rejects(
+      downloadModel(model, { consent: yesTo(model), fetch, cache, signal: never }),
+      (e: unknown) => e instanceof DownloadRefused && e.reason === 'hash',
+    )
+    assert.equal(kept.has(target), false)
+    assert.deepEqual([...kept.keys()], [modelUrls(model)[0]])
+  })
+
+  test('content-length is not read: a compressed answer (its length the gzip’s) of the right bytes is kept', async () => {
+    const { model, byUrl } = fixture()
+    for (const header of [() => '296', () => String(10 ** 9)]) {
+      const { fetch } = hub(byUrl, { header })
+      const { cache } = memoryCache()
+      await downloadModel(model, { consent: yesTo(model), fetch, cache, signal: never })
+      assert.equal(await modelKept(model, cache), true)
+    }
+  })
+
+  test('Stop: the file arriving is dropped, the ones that arrived whole stay', async () => {
+    const { model, byUrl } = fixture()
+    const ctl = new AbortController()
+    let n = 0
+    const { fetch } = hub(byUrl)
+    const stopping = async (url: string, init: RequestInit) => {
+      if (++n === 3) ctl.abort()
+      return fetch(url, init)
+    }
+    const { cache, kept } = memoryCache()
+    await assert.rejects(
+      downloadModel(model, { consent: yesTo(model), fetch: stopping, cache, signal: ctl.signal }),
+    )
+    assert.deepEqual([...kept.keys()], modelUrls(model).slice(0, 2))
+    assert.equal(await modelKept(model, cache), false)
+  })
+
+  test('another revision of the repository is cleared by the download; other repositories are left alone', async () => {
+    const { model, byUrl } = fixture()
+    const old = modelFileUrl({ ...model, revision: 'b'.repeat(40) }, 'config.json')
+    const other = 'https://huggingface.co/someone/else/resolve/' + 'c'.repeat(40) + '/config.json'
+    const { cache, kept } = memoryCache([
+      [old, new Response('old')],
+      [other, new Response('other')],
+    ])
+    await downloadModel(model, {
+      consent: yesTo(model),
+      fetch: hub(byUrl).fetch,
+      cache,
+      signal: never,
+    })
+    assert.equal(kept.has(old), false)
+    assert.equal(kept.has(other), true)
+    // The same clearing alone.
+    kept.set(old, new Response('old'))
+    await clearOtherRevisions(model, cache)
+    assert.equal(kept.has(old), false)
+  })
+})
+
+describe('the runtime’s fetch: nothing but the app’s own files', () => {
+  const e5 = DEVICE_MODELS[DEVICE_EMBEDDING_MODEL]
+  const cfg = 'tokenizer_config.json'
+  const keptCache = () =>
+    memoryCache([[modelFileUrl(e5, cfg), new Response(new Uint8Array([123, 34, 97, 34]))]])
+
+  test('env.fetch answers the runtime’s probe of a kept file from the cache, and 404 to anything else - it has no network', async () => {
+    const { cache } = keptCache()
+    const gate = runtimeFetch(cache)
+    const range = { headers: { Range: 'bytes=0-0' } }
+    for (const url of [
+      `https://huggingface.co/${e5.repo}/resolve/main/${cfg}`,
+      modelFileUrl(e5, cfg),
+    ]) {
+      const res = await gate(url, range)
+      assert.equal(res.status, 206, url)
+      const size = e5.files.find((f) => f.path === cfg)!.bytes
+      assert.equal(res.headers.get('content-range'), `bytes 0-0/${size}`)
+      assert.equal((await res.arrayBuffer()).byteLength, 1)
+    }
+    // Anything else: 404, never a request (the gate is given no fetch to make one with).
+    for (const [url, init] of [
+      [`https://huggingface.co/${e5.repo}/resolve/main/${cfg}`, {}],
+      [modelFileUrl(e5, 'tokenizer.json'), range],
+      [`https://huggingface.co/${e5.repo}/resolve/main/special_tokens_map.json`, range],
+      ['https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm', range],
+      [modelFileUrl(e5, cfg), { ...range, method: 'POST' }],
+    ] as [string, RequestInit][])
+      assert.equal((await gate(url, init)).status, 404, `${url} ${JSON.stringify(init)}`)
+    assert.equal(catalogueFileOf('https://huggingface.co/x/y/resolve/main/config.json'), undefined)
+  })
+
+  test("the worker's global fetch reaches its own /assets/ only (onnxruntime-web's WebAssembly), nothing else", async () => {
+    const asked: string[] = []
+    const inner = (async (input: RequestInfo | URL) => {
+      asked.push(String(input))
+      return new Response('ok')
+    }) as typeof fetch
+    const gated = assetsOnlyFetch(inner, 'https://agent.dudko.dev/app/assets/')
+    for (const ok of [
+      'https://agent.dudko.dev/app/assets/ort-wasm-simd-threaded-abc.wasm',
+      'ort-wasm-simd-threaded-abc.wasm',
+    ])
+      assert.equal((await gated(ok)).status, 200, ok)
+    for (const no of [
+      'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.0/dist/ort-wasm-simd-threaded.wasm',
+      'https://huggingface.co/Xenova/multilingual-e5-small/raw/main/tokenizer.json',
+      'https://agent.dudko.dev/app/index.html',
+      'https://agent.dudko.dev/mcp/demo',
+      'https://agent.dudko.dev/app/assets/x.wasm?y=1',
+      'https://evil.example/app/assets/x.wasm',
+      'http://agent.dudko.dev/app/assets/x.wasm',
+    ])
+      assert.equal((await gated(no)).status, 404, no)
+    assert.equal(
+      (await gated('https://agent.dudko.dev/app/assets/x.wasm', { method: 'POST' })).status,
+      404,
+    )
+    assert.deepEqual(asked, [
+      'https://agent.dudko.dev/app/assets/ort-wasm-simd-threaded-abc.wasm',
+      'https://agent.dudko.dev/app/assets/ort-wasm-simd-threaded-abc.wasm',
+    ])
+  })
+
+  test('the worker: the gate in place before the runtime is imported, the runtime set up as the app needs or not at all', () => {
+    const worker = src('ondevice/ondevice.worker.ts')
+    // The real fetch is taken first, for the download alone; the global one is gated.
+    const network = worker.indexOf('const network = scope.fetch.bind(scope)')
+    const gate = worker.indexOf('scope.fetch = assetsOnlyFetch(network, assets)')
+    const runtime = worker.indexOf("import('@huggingface/transformers')")
+    assert.ok(network > 0 && gate > network && runtime > gate)
+    assert.equal(worker.match(/\bnetwork\(/g)?.length, 1)
+    assert.match(worker, /fetch: \(url, init\) => network\(url, init\)/)
+    assert.match(worker, /env\.fetch = runtimeFetch\(await openCache\(\)\)/)
+    assert.match(worker, /env\.allowLocalModels = false/)
+    assert.match(worker, /env\.useWasmCache = false/)
+    assert.match(worker, /env\.experimental_useCrossOriginStorage = false/)
+    assert.match(worker, /env\.remoteHost = `\$\{MODEL_HOST\}\/`/)
+    assert.match(worker, /env\.cacheKey = STORAGE\.deviceModels/)
+    // Fail closed: no WebAssembly settings, or not ours after setting them - nothing is loaded.
+    assert.match(
+      worker,
+      /if \(!onnx\?\.wasm \|\| typeof onnx\.wasm !== 'object'\) throw new RuntimeRefused\(\)/,
+    )
+    assert.match(worker, /onnx\.wasm\.wasmPaths = \{ wasm: own \}/)
+    assert.match(worker, /\.wasm !== own\) throw new RuntimeRefused\(\)/)
+    assert.match(worker, /import wasmUrl from 'onnxruntime-web\/ort-wasm-simd-threaded\.wasm\?url'/)
+    assert.match(worker, /numThreads = 1/)
+    assert.match(worker, /device: 'wasm'/)
+    // The pinned commit, as the cache keeps the files.
+    assert.match(worker, /const options = \{ revision: m\.revision \}/)
+    assert.match(
+      worker,
+      /const model = \{ revision: m\.revision, dtype: m\.dtype, device: 'wasm' as const \}/,
+    )
+    assert.doesNotMatch(worker, /jsdelivr|unpkg|cdn\./)
+  })
+
+  test('transformers.js is the version these settings were checked on, exactly; its own network calls are the ones gated', () => {
+    const app = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+    assert.equal(app.dependencies['@huggingface/transformers'], '4.3.2')
+    const tfDir = new URL('../node_modules/@huggingface/transformers/', import.meta.url)
+    const tf = JSON.parse(readFileSync(new URL('package.json', tfDir), 'utf8'))
+    assert.equal(tf.version, '4.3.2')
+    // Its WebAssembly is the app's own copy of the SAME onnxruntime-web it was built against.
+    assert.equal(app.dependencies['onnxruntime-web'], tf.dependencies['onnxruntime-web'])
+    const web = readFileSync(new URL('dist/transformers.web.js', tfDir), 'utf8')
+    // Every request it makes for a file goes through `env.fetch`, but ONE: the Hugging Face hash
+    // lookup of its cross-origin storage, which the worker turns off - and which, as any call of
+    // the global fetch there, the worker's gate answers 404.
+    const bare = [...web.matchAll(/(?<![.\w])fetch\(/g)].length
+    assert.equal(bare, 1)
+    assert.match(web, /const text = await fetch\(rawUrl\)/)
+    assert.match(
+      web,
+      /env\.experimental_useCrossOriginStorage && CrossOriginStorage\.isAvailable\(\)/,
+    )
+    // The CDN default it sets when the app gives none: replaced by the worker before any session.
+    assert.match(web, /cdn\.jsdelivr\.net\/npm\/onnxruntime-web@/)
+  })
+
+  test('the runtime’s size the consent says is its files’, and the build holds it so', () => {
+    // The WebAssembly alone is most of it - and only part of it.
+    const wasm = statSync(
+      new URL('../node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm', import.meta.url),
+    ).size
+    assert.ok(RUNTIME_BYTES > wasm && RUNTIME_BYTES < wasm * 1.1, `${RUNTIME_BYTES} vs ${wasm}`)
+    assert.equal(formatBytes('en', RUNTIME_BYTES), '14.1 MB')
+    const vite = readFileSync(new URL('../vite.config.ts', import.meta.url), 'utf8')
+    assert.match(vite, /if \(Math\.abs\(runtime - RUNTIME_BYTES\) > RUNTIME_BYTES \/ 100\)/)
+  })
+
+  test('the build swaps the WebGPU runtime for the WebAssembly one (the WebGPU file is over 25 MiB)', () => {
+    const vite = readFileSync(new URL('../vite.config.ts', import.meta.url), 'utf8')
+    assert.match(
+      vite,
+      /find: \/\^onnxruntime-web\\\/webgpu\$\/,\s*replacement: fileURLToPath\(import\.meta\.resolve\('onnxruntime-web\/wasm'\)\)/,
+    )
+    assert.match(vite, /LAZY_WORKER_ENTRY = \/\\\/src\\\/\(tools\\\/docs\|ondevice\)\\\//)
+  })
+})
+
+describe('offline: the runtime kept by the service worker while a model is on the device', () => {
+  const plan = {
+    version: 'v1',
+    scope: '/app/',
+    precache: ['/app/', '/app/assets/index-1.js'],
+    ondevice: ['/app/assets/ondevice.worker-1.js', '/app/assets/ort-wasm-simd-threaded-1.wasm'],
+  }
+  test('a new version installs the runtime with the shell while a model is kept - and never for everyone', () => {
+    assert.deepEqual(installList(plan, false), plan.precache)
+    assert.deepEqual(installList(plan, true), [...plan.precache, ...plan.ondevice])
+    const sw = src('pwa/sw.ts')
+    assert.match(sw, /installList\(plan, await deviceModelsKept\(\)\)/)
+    // The models' cache is only looked at: never answered from, written or deleted by the worker.
+    assert.equal(sw.match(/DEVICE_MODELS_CACHE/g)?.length, 3)
+    assert.match(
+      sw,
+      /\(await \(await caches\.open\(DEVICE_MODELS_CACHE\)\)\.keys\(\)\)\.length > 0/,
+    )
+    // After a download the page asks it to keep the runtime now - the plan's files only.
+    assert.match(sw, /type !== 'keep-ondevice' && type !== 'ondevice-kept'/)
+    assert.match(sw, /for \(const url of plan\.ondevice\)/)
+    assert.match(src('ondevice/client.ts'), /void keepRuntimeOffline\(\)/)
+  })
+})
+
+describe('the page’s workers: Stop, the bound, idle, one model at a time', () => {
+  class FakeWorker {
+    static made: FakeWorker[] = []
+    posted: Record<string, unknown>[] = []
+    terminated = false
+    onmessage: ((e: { data: unknown }) => void) | null = null
+    onerror: (() => void) | null = null
+    constructor() {
+      FakeWorker.made.push(this)
+    }
+    postMessage(m: Record<string, unknown>) {
+      this.posted.push(m)
+    }
+    terminate() {
+      this.terminated = true
+    }
+    reply(data: Record<string, unknown>) {
+      this.onmessage?.({ data })
+    }
+  }
+  const desktop: DeviceAbility = {
+    webAssembly: true,
+    simd: true,
+    worker: true,
+    caches: true,
+    ios: false,
+  }
+  const use = (ability: DeviceAbility = desktop) => {
+    FakeWorker.made = []
+    resetDeviceModelsForTests({
+      makeWorker: () => new FakeWorker() as unknown as Worker,
+      ability: () => ability,
+    })
+  }
+  const tick = () => new Promise((r) => setImmediate(r))
+  afterEach(() => resetDeviceModelsForTests())
+
+  test('Stop on a transcription TERMINATES its worker; the next one starts a fresh worker', async () => {
+    use()
+    const ctl = new AbortController()
+    const running = transcribeOnDevice(
+      'whisper-base',
+      new Float32Array(16),
+      'ru',
+      ctl.signal,
+      60_000,
+    )
+    await tick()
+    const first = FakeWorker.made[0]
+    assert.equal(first.posted[0].op, 'transcribe')
+    ctl.abort()
+    await assert.rejects(running, (e: unknown) => (e as Error).name === 'AbortError')
+    assert.equal(first.terminated, true)
+    assert.deepEqual(runningJobsForTests(), [])
+    const again = transcribeOnDevice('whisper-base', new Float32Array(16), 'ru', undefined, 60_000)
+    await tick()
+    assert.equal(FakeWorker.made.length, 2)
+    const second = FakeWorker.made[1]
+    second.reply({ rid: second.posted[0].rid, op: 'ok', text: 'привет' })
+    assert.equal(await again, 'привет')
+  })
+
+  test('a transcription over its bound is stopped: its worker terminated, the error is `timeout`', async () => {
+    use()
+    const running = transcribeOnDevice(
+      'whisper-base',
+      new Float32Array(16),
+      undefined,
+      undefined,
+      20,
+    )
+    // (A timer of the test's own keeps Node's loop alive: the bound's does not hold a process.)
+    await Promise.all([
+      assert.rejects(
+        running,
+        (e: unknown) => e instanceof DeviceModelError && e.kind === 'timeout',
+      ),
+      new Promise((r) => setTimeout(r, 60)),
+    ])
+    assert.equal(FakeWorker.made[0].terminated, true)
+  })
+
+  test('a model’s worker is stopped after IDLE_MS without a call (its memory freed); the download’s at once', async () => {
+    use()
+    mock.timers.enable({ apis: ['setTimeout'] })
+    try {
+      const running = embedOnDevice(DEVICE_EMBEDDING_MODEL, ['a'], 'query')
+      await tick()
+      const w = FakeWorker.made[0]
+      w.reply({ rid: w.posted[0].rid, op: 'ok', vectors: [[1, 0]] })
+      assert.deepEqual(await running, [[1, 0]])
+      mock.timers.tick(IDLE_MS - 1)
+      assert.equal(w.terminated, false)
+      mock.timers.tick(1)
+      assert.equal(w.terminated, true)
+    } finally {
+      mock.timers.reset()
+    }
+    // A download's worker ends with the download.
+    globalThis.caches = undefined as never
+    const id = 'whisper-base'
+    const done = downloadDeviceModel({ model: id, bytes: modelBytes(id) })
+    await tick()
+    const d = FakeWorker.made.at(-1)!
+    assert.equal(d.posted[0].op, 'download')
+    d.reply({ rid: d.posted[0].rid, op: 'ok' })
+    await done
+    assert.equal(d.terminated, true)
+    assert.equal(deviceModelStatus(id).state, 'ready')
+  })
+
+  test('on an iPhone the two models take turns: the other job’s worker is stopped before this one runs', async () => {
+    use({ ...desktop, ios: true })
+    const embedding = embedOnDevice(DEVICE_EMBEDDING_MODEL, ['a'], 'document')
+    await tick()
+    const e = FakeWorker.made[0]
+    const dictation = transcribeOnDevice(
+      'whisper-base',
+      new Float32Array(16),
+      'ru',
+      undefined,
+      60_000,
+    )
+    await tick()
+    // Not posted while the embedding runs; then the embeddings' worker goes first.
+    assert.equal(FakeWorker.made.length, 1)
+    e.reply({ rid: e.posted[0].rid, op: 'ok', vectors: [[1]] })
+    await embedding
+    await tick()
+    await tick()
+    assert.equal(e.terminated, true)
+    const t = FakeWorker.made[1]
+    assert.equal(t.posted[0].op, 'transcribe')
+    t.reply({ rid: t.posted[0].rid, op: 'ok', text: 'да' })
+    assert.equal(await dictation, 'да')
+  })
+
+  test('on a desktop they run side by side', async () => {
+    use()
+    void embedOnDevice(DEVICE_EMBEDDING_MODEL, ['a'], 'document').catch(() => undefined)
+    void transcribeOnDevice('whisper-base', new Float32Array(16), 'ru', undefined, 60_000).catch(
+      () => undefined,
+    )
+    await tick()
+    assert.equal(FakeWorker.made.length, 2)
+    assert.ok(FakeWorker.made.every((w) => !w.terminated && w.posted.length === 1))
+  })
+})
+
+describe('whether a model is here: a storage error says nothing', () => {
+  afterEach(() => resetDeviceModelsForTests())
+  const fakeCaches = (opts: { has?: () => Promise<boolean>; match?: () => Promise<unknown> }) =>
+    ({
+      has: opts.has ?? (async () => true),
+      open: async () => ({ match: opts.match ?? (async () => new Response('x')) }),
+    }) as unknown as CacheStorage
+
+  test('a storage that throws leaves the model `unknown` - never `missing`, which would turn Search by meaning off', async () => {
+    for (const caches of [
+      fakeCaches({ has: async () => Promise.reject(new DOMException('no', 'SecurityError')) }),
+      fakeCaches({ match: async () => Promise.reject(new Error('read failed')) }),
+    ]) {
+      resetDeviceModelsForTests()
+      globalThis.caches = caches
+      assert.equal(await checkDeviceModel(DEVICE_EMBEDDING_MODEL), 'unknown')
+      assert.equal(deviceModelStatus(DEVICE_EMBEDDING_MODEL).state, 'unknown')
+      // And so Search by meaning stays as it was: not known, nothing turned off.
+      assert.deepEqual(resolveDeviceSemantic({ on: true, state: 'unknown' }), { kind: 'unknown' })
+    }
+  })
+
+  test('read: every file here is `ready`, one missing (or no cache at all) is `missing`', async () => {
+    globalThis.caches = fakeCaches({})
+    assert.equal(await checkDeviceModel(DEVICE_EMBEDDING_MODEL), 'ready')
+    resetDeviceModelsForTests()
+    let n = 0
+    globalThis.caches = fakeCaches({
+      match: async () => (n++ === 0 ? undefined : new Response('x')),
+    })
+    assert.equal(await checkDeviceModel(DEVICE_EMBEDDING_MODEL), 'missing')
+    resetDeviceModelsForTests()
+    globalThis.caches = fakeCaches({ has: async () => false })
+    assert.equal(await checkDeviceModel(DEVICE_EMBEDDING_MODEL), 'missing')
+  })
+})
+
+describe('the adapters', () => {
+  const t = createTranslator('en', en, en)
+
+  test('a long text is embedded in pieces that fit e5’s window whole - none cut by the tokenizer - and its vector is their mean', async () => {
+    const cyrillic = 'Оплата ремонта труб в пятницу, счёт сантехника. '.repeat(45).slice(0, 2_000)
+    const chinese = '上周五我们收到了水管维修的发票，金额是三千二百元。'.repeat(80).slice(0, 2_000)
+    for (const text of [cyrillic, chinese]) {
+      const pieces = splitForWindow(text)
+      assert.ok(pieces.length >= 2, `${pieces.length} pieces`)
+      assert.equal(pieces.join(''), text)
+      for (const p of pieces) {
+        assert.ok(p.length <= E5_WINDOW.maxChars)
+        assert.ok(embeddingTokens(p) <= E5_WINDOW.maxEstimatedTokens)
+      }
+    }
+    assert.deepEqual(splitForWindow('short'), ['short'])
+    const calls: { texts: string[]; purpose: string }[] = []
+    const fake = (async (_id: unknown, texts: string[], purpose: 'document' | 'query') => {
+      calls.push({ texts, purpose })
+      return texts.map((_x, i) => (i % 2 === 0 ? [1, 0] : [0, 1]))
+    }) as typeof embedOnDevice
+    const embedder = deviceEmbedder(fake)
+    const made = await embedder.embed([cyrillic, 'short'], 'document', never)
+    const pieces = splitForWindow(cyrillic)
+    assert.deepEqual(
+      calls.flatMap((c) => c.texts),
+      [...pieces, 'short'],
+    )
+    assert.ok(calls.every((c) => c.purpose === 'document' && c.texts.length <= 8))
+    assert.equal(made.vectors.length, 2)
+    assert.equal(made.tokens, 0)
+    // The first text's vector: the mean of its pieces' vectors, of unit length again.
+    const given = calls.flatMap((c) => c.texts.map((_x, i) => (i % 2 === 0 ? [1, 0] : [0, 1])))
+    assert.deepEqual(made.vectors[0], meanVector(given.slice(0, pieces.length)))
+    assert.ok(Math.abs(Math.hypot(...made.vectors[0]) - 1) < 1e-9)
+    assert.ok(
+      meanVector([
+        [1, 0],
+        [0, 1],
+      ]).every((x) => Math.abs(x - Math.SQRT1_2) < 1e-12),
+    )
+    assert.deepEqual(meanVector([[3, 4]]), [3, 4])
+    assert.equal(embedder.local, true)
+  })
+
+  test('its failures are the device’s, in its own words - never the provider sentences', async () => {
+    for (const [err, kind] of [
+      [new DeviceModelError('missing'), 'device-missing'],
+      [new DeviceModelError('failed'), 'device-failed'],
+      [new Error('anything'), 'device-failed'],
+    ] as const) {
+      const embedder = deviceEmbedder((async () => {
+        throw err
+      }) as typeof embedOnDevice)
+      await assert.rejects(
+        embedder.embed(['a'], 'query', never),
+        (e: unknown) => e instanceof EmbedError && e.kind === kind,
+      )
+    }
+    assert.match(en['ks.semFail.deviceMissing'], /not on this device/)
+    assert.doesNotMatch(en['ks.semFail.deviceFailed'], /provider|key/)
+  })
+
+  test('voice messages on the device are watched like a provider’s: each failure a marker, said in the catalog’s words', async () => {
+    const decode = async () => ({ samples: new Float32Array(16_000), sampleRate: 16_000 })
+    const cases = [
+      [new DeviceModelError('missing'), 'od.errMissing'],
+      [new DeviceModelError('timeout'), 'od.errTimeout'],
+      [new DeviceModelError('failed'), 'od.errFailed'],
+      [new VoiceInputError('too-long'), 'voice.tooLong'],
+    ] as const
+    for (const [err, key] of cases) {
+      const model = deviceTranscriptionModel('whisper-base', 'ru', decode, async () => {
+        throw err
+      }) as unknown as { doGenerate: (o: unknown) => Promise<unknown> }
+      const thrown = await model
+        .doGenerate({ audio: new Uint8Array(4), mediaType: 'audio/webm' })
+        .catch((e: Error) => e)
+      assert.ok(thrown instanceof Error)
+      assert.doesNotMatch(thrown.message, /on-device model:/)
+      assert.deepEqual(toUserError(thrown), { key }, thrown.message)
+    }
+    // A stop is passed on as it is.
+    const ctl = new AbortController()
+    ctl.abort()
+    const model = deviceTranscriptionModel(
+      'whisper-base',
+      'ru',
+      decode,
+      async () => 'x',
+    ) as unknown as {
+      doGenerate: (o: unknown) => Promise<unknown>
+    }
+    const stopped = await model
+      .doGenerate({ audio: new Uint8Array(4), mediaType: 'audio/webm', abortSignal: ctl.signal })
+      .catch((e: Error) => e)
+    assert.equal((stopped as Error).name, 'AbortError')
+  })
+
+  test('dictation on the device: the bound by the recording’s length, the failure in words', async () => {
+    const decode = async () => ({ samples: new Float32Array(16_000 * 10), sampleRate: 16_000 })
+    let bound = 0
+    const dictate = transcribeOnDeviceWith('whisper-small', 'ru', t, decode, async (...args) => {
+      bound = args[4]
+      throw new DeviceModelError('timeout')
+    })
+    const blob = new Blob([new Uint8Array(4)])
+    const err = await dictate({ blob } as never, { lang: 'ru', signal: never }).catch(
+      (e: Error) => e,
+    )
+    assert.equal(bound, transcribeBoundMs('whisper-small', 10))
+    assert.equal((err as Error).message, t('voice.failed', { reason: t('od.sttTimeout') }))
+  })
+})
+
+describe("the worker's messages", () => {
+  test('a request is read field by field; anything else is dropped', () => {
+    assert.equal(
+      readRequest({ rid: 1, op: 'embed', model: 'nope', texts: [], purpose: 'query' }),
+      undefined,
+    )
+    assert.equal(
+      readRequest({
+        rid: 1,
+        op: 'embed',
+        model: DEVICE_EMBEDDING_MODEL,
+        texts: [1],
+        purpose: 'query',
+      }),
+      undefined,
+    )
+    assert.equal(readRequest({ rid: 1, op: 'download', model: DEVICE_EMBEDDING_MODEL }), undefined)
+    assert.equal(readRequest({ rid: 1, op: 'unload', model: DEVICE_EMBEDDING_MODEL }), undefined)
+    const yes = { model: 'whisper-base', bytes: modelBytes('whisper-base') }
+    assert.deepEqual(
+      readRequest({ rid: 2, op: 'download', model: 'whisper-base', consent: yes, extra: 1 }),
+      { rid: 2, op: 'download', model: 'whisper-base', consent: yes },
+    )
+    const samples = new Float32Array(4)
+    assert.deepEqual(
+      readRequest({ rid: 3, op: 'transcribe', model: 'whisper-base', samples, language: '<|en|>' }),
+      { rid: 3, op: 'transcribe', model: 'whisper-base', samples },
+    )
+  })
+  test('an answer too: an unknown failure is "failed", vectors only of numbers', () => {
+    assert.deepEqual(readResponse({ rid: 1, op: 'error', kind: 'boom' }), {
+      rid: 1,
+      op: 'error',
+      kind: 'failed',
+    })
+    assert.deepEqual(readResponse({ rid: 1, op: 'ok', vectors: [[1, 2], ['x']] }), {
+      rid: 1,
+      op: 'ok',
+      vectors: [[1, 2]],
+    })
+    assert.equal(readResponse({ op: 'ok' }), undefined)
+  })
+})
+
+describe('the choice: saved at turn-on, never changed by itself', () => {
+  test('the settings: provider unless the device was chosen; Whisper base unless another was', () => {
+    assert.equal(DEFAULT_SETTINGS.semanticEngine, 'provider')
+    assert.equal(DEFAULT_SETTINGS.sttEngine, 'provider')
+    assert.equal(DEFAULT_SETTINGS.deviceSttModel, 'whisper-base')
+    const read = (v: unknown) => parseSettings(JSON.stringify({ v: 4, ...(v as object) }))
+    assert.equal(read({}).semanticEngine, 'provider')
+    assert.equal(read({ semanticEngine: 'device' }).semanticEngine, 'device')
+    assert.equal(read({ semanticEngine: 'cloud' }).semanticEngine, 'provider')
+    assert.equal(read({ sttEngine: 'device' }).sttEngine, 'device')
+    assert.equal(read({ deviceSttModel: 'whisper-small' }).deviceSttModel, 'whisper-small')
+    assert.equal(read({ deviceSttModel: 'whisper-large' }).deviceSttModel, 'whisper-base')
+    assert.deepEqual(read({ semanticOff: { reason: 'device' } }).semanticOff, { reason: 'device' })
+  })
+
+  test('on the device: on while the model is here, not known while read, OFF once it is gone - never a provider', () => {
+    assert.deepEqual(resolveDeviceSemantic({ on: false, state: 'ready' }), { kind: 'off' })
+    assert.deepEqual(resolveDeviceSemantic({ on: true, state: 'ready' }), { kind: 'device' })
+    assert.deepEqual(resolveDeviceSemantic({ on: true, state: 'unknown' }), { kind: 'unknown' })
+    assert.deepEqual(resolveDeviceSemantic({ on: true, state: 'downloading' }), { kind: 'unknown' })
+    for (const state of ['missing', 'failed', 'stopped'] as const) {
+      const r = resolveDeviceSemantic({ on: true, state })
+      assert.deepEqual(r, { kind: 'gone', reason: 'device' })
+      if (r.kind === 'gone') assert.deepEqual(semanticOffOf(r), { reason: 'device' })
+    }
+    // Said plainly - also for a backup restored on a device without the model.
+    assert.match(en['ks.semOffDevice'], /another device/)
+    assert.match(en['od.sttAbsent'], /another device/)
+  })
+
+  test('the app saves the device only from the person’s choice, and resolves it apart from the providers', () => {
+    const app = src('App.tsx')
+    assert.match(app, /resolveDeviceSemantic\(\{ on: semanticOn, state: deviceEmbed\.state \}\)/)
+    assert.match(app, /on: semanticOn && !semanticDevice,/)
+    assert.equal(app.match(/semanticEngine: 'device'/g)?.length, 3)
+  })
+
+  test('speech to text on the device only while its model is here - never a provider instead', () => {
+    const voice = src('state/use-voice.ts')
+    assert.match(
+      voice,
+      /onDevice \? \(deviceReady \? \{ device: deviceModel \} : undefined\) : sttChoice/,
+    )
+  })
+
+  test('deleting a model is asked first, saying what it turns off', () => {
+    const ui = src('ui/settings/DeviceModel.tsx')
+    assert.match(ui, /onClick=\{\(\) => setDeleting\(true\)\}/)
+    assert.equal(ui.match(/deleteDeviceModel\(/g)?.length, 1)
+    assert.match(ui, /data-testid="device-delete-confirm"/)
+    assert.match(en['od.deleteAskSearch'], /Search by meaning turns off/)
+  })
+
+  test('the consent says what stays and what goes: the recording and the text stay, the transcript and the found passages go to the chat’s model', () => {
+    assert.match(en['od.consentWhat'], /not sent anywhere/)
+    assert.match(en['od.consentWhat'], /chat’s model/)
+    assert.doesNotMatch(en['od.consentWhat'], /nothing you index or say leaves/)
+  })
+
+  test('Search by meaning’s lead says what it needs: a provider that makes embeddings OR a model on this device - and that it is off until turned on', () => {
+    assert.match(
+      en['ks.semLead'],
+      /a connected provider that makes embeddings, or a model downloaded to this device/,
+    )
+    assert.match(en['ks.semLead'], /off until you turn it on/)
+  })
+})
