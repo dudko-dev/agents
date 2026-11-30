@@ -1,4 +1,4 @@
-import type { Frame, Page } from '@playwright/test'
+import type { Frame, Page, Request } from '@playwright/test'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { expect, test } from './test.ts'
@@ -40,6 +40,11 @@ test.beforeAll(async () => {
     })
     res.end('<!doctype html><title>sink</title><p id="sink">reached the network</p>')
   })
+  // A WebSocket's handshake is an upgrade, which the request handler above never sees.
+  sink.on('upgrade', (req, socket) => {
+    hits.push(req.url ?? '')
+    socket.destroy()
+  })
   await new Promise<void>((resolve) => sink.listen(0, '127.0.0.1', resolve))
   sinkUrl = `http://127.0.0.1:${(sink.address() as AddressInfo).port}`
 })
@@ -58,9 +63,64 @@ const sinkIsAlive = async (): Promise<void> => {
   expect(hits.length).toBe(before + 1)
   hits.length = before
 }
-/** Give anything the page started a chance to arrive, then say what did. */
-const arrived = async (page: Page, ms = 700): Promise<string[]> => {
-  await page.waitForTimeout(ms)
+/**
+ * Something a previewed page tries, and how the browser's answer to it is recognised: refused,
+ * Chromium says so on the console (`said`, a line naming it); let through, the sink counts it
+ * (`hit`, the start of its path).
+ */
+interface Tried {
+  said: string
+  hit: string
+}
+/** A resource or a connection to `/hit?<tag>`: the refusal names its URL. */
+const named = (tag: string): Tried => ({ said: `/hit?${tag}'`, hit: `/hit?${tag}` })
+/** A frame navigated to `/hit?<tag>`: `frame-src` names only the origin. */
+const framing = (tag: string): Tried => ({
+  said: `Framing '${sinkUrl}/'`,
+  hit: `/hit?${tag}`,
+})
+/** A form sent to `path`. */
+const formTo = (path: string): Tried => ({
+  said: `Blocked form submission to '${sinkUrl}${path}`,
+  hit: path,
+})
+
+/** What the browser said, and the requests to the sink it has not ended yet, per page. */
+const watched = new WeakMap<Page, { said: string[]; open: Set<Request> }>()
+const watch = (page: Page): void => {
+  const w = { said: [] as string[], open: new Set<Request>() }
+  page.on('console', (m) => w.said.push(m.text()))
+  page.on('request', (r) => {
+    if (r.url().startsWith(sinkUrl)) w.open.add(r)
+  })
+  page.on('requestfinished', (r) => w.open.delete(r))
+  page.on('requestfailed', (r) => w.open.delete(r))
+  watched.set(page, w)
+}
+
+/**
+ * Wait until the browser has answered EVERY thing the page tried (`tried`, cumulative over a
+ * test: a line said once answers one attempt) and every request it started to the sink has
+ * ended, then say what reached the network. No fixed wait: a refusal that comes after the probe
+ * returned (an image, a stylesheet, a beacon, a frame) is waited for as the event itself.
+ */
+const settled = async (page: Page, tried: Tried[]): Promise<string[]> => {
+  const w = watched.get(page)!
+  const unanswered = () => {
+    const left: string[] = []
+    const needed = new Map<string, Tried[]>()
+    for (const t of tried) needed.set(t.said, [...(needed.get(t.said) ?? []), t])
+    for (const [said, ts] of needed) {
+      const refusals = w.said.filter((line) => line.includes(said)).length
+      const through = ts.filter((t) => hits.some((h) => h.startsWith(t.hit))).length
+      if (refusals + through < ts.length) left.push(said)
+    }
+    return left
+  }
+  await expect
+    .poll(unanswered, { message: 'the browser answered everything the page tried' })
+    .toEqual([])
+  await expect.poll(() => w.open.size, { message: 'every request to the sink ended' }).toBe(0)
   await sinkIsAlive()
   return [...hits]
 }
@@ -68,6 +128,7 @@ const arrived = async (page: Page, ms = 700): Promise<string[]> => {
 // ── the app ──────────────────────────────────────────────────────────────────
 
 const start = async (page: Page) => {
+  watch(page)
   await page.goto('./')
   await connectGoogle(page)
   await page.getByRole('button', { name: 'Start chatting' }).click()
@@ -88,12 +149,31 @@ const row = (page: Page, name: string) =>
 const outer = (page: Page) => page.locator('iframe.awr-frame__iframe')
 /** The untrusted document (the inner of the two frames), to look at. */
 const framed = (page: Page) => page.frameLocator('iframe.awr-frame__iframe').frameLocator('iframe')
-/** The same document, to run a probe in. */
+/**
+ * The same document, to run a probe in - once it IS the document. The inner frame exists before
+ * its `srcdoc` is committed: until then it holds the browser's initial `about:blank`, and a probe
+ * run there either probes the wrong document or dies with it ("Execution context was destroyed").
+ * So wait for the frame whose URL is `about:srcdoc` and whose document has the page's `#m`.
+ */
 const framedFrame = async (page: Page): Promise<Frame> => {
+  const inner = () =>
+    page.frames().filter((f) => f.parentFrame()?.parentFrame() === page.mainFrame())
+  let found: Frame | undefined
   await expect
-    .poll(() => page.frames().filter((f) => f.parentFrame()?.parentFrame() === page.mainFrame()))
-    .toHaveLength(1)
-  return page.frames().find((f) => f.parentFrame()?.parentFrame() === page.mainFrame())!
+    .poll(
+      async () => {
+        const frames = inner()
+        if (frames.length !== 1 || frames[0].url() !== 'about:srcdoc') return false
+        const ready = await frames[0]
+          .evaluate(() => document.getElementById('m') !== null)
+          .catch(() => false)
+        if (ready) found = frames[0]
+        return ready
+      },
+      { message: 'the previewed document is loaded in its frame' },
+    )
+    .toBe(true)
+  return found!
 }
 /** Upload a page into the Files panel and open its preview. */
 const show = async (page: Page, name: string, html: string) => {
@@ -164,7 +244,23 @@ test('guard scripts off: a previewed page is drawn, nothing in it runs, and noth
   await expect(chrome.locator('.awr-frame__head')).toContainText('hostile.html')
   await expect(chrome.locator('.awr-frame__head')).toContainText('isolated · no network')
   await expect(chrome.locator('.awr-frame__foot')).toContainText('scripts off')
-  expect(await arrived(page)).toEqual([])
+  const tried = [
+    ...[
+      'bg',
+      'img',
+      'css',
+      'prefetch',
+      'preload',
+      'video',
+      'audio',
+      'object',
+      'embed',
+      'srcdoc',
+      'svg',
+    ].map((tag) => named(`static-${tag}`)),
+    framing('static-frame'),
+  ]
+  expect(await settled(page, tried)).toEqual([])
   await hostUntouched(page, url)
   // What the page tried was refused INSIDE the preview - and none of it is a violation of the app.
   expect((await csp.preview()).length, 'the preview refused things').toBeGreaterThan(0)
@@ -328,7 +424,15 @@ test('guard csp + sandbox: nothing script in a previewed page would start reache
   expect(r.open, 'window.open gives no window').toBe('null')
   expect(waited.fetch).toBe('throws:TypeError')
   expect(waited.xhr).toBe('throws:NetworkError')
-  expect(await arrived(page)).toEqual([])
+  // Everything that left a request, a connection, a frame or a form behind - most of them refused
+  // only after the probe returned. (A script added to a document without scripting is not
+  // fetched at all; a worker throws.)
+  const tried = [
+    ...['fetch', 'xhr', 'window-open', 'beacon', 'image', 'ws', 'sse', 'style'].map(named),
+    framing('frame'),
+    formTo('/hit'),
+  ]
+  expect(await settled(page, tried)).toEqual([])
   expect(popups).toEqual([])
   await hostUntouched(page, url)
 })
@@ -336,12 +440,17 @@ test('guard csp + sandbox: nothing script in a previewed page would start reache
 // Ways a frame can navigate ITSELF without a script. Neither the sandbox nor the document's own
 // policy stops these: the `frame-src 'none'` of the document that EMBEDS the frame does - the
 // package's shell and, under the site's headers, the app's own policy (inherited by the shell).
-const selfNavigations = (sinkAt: string) => [
+// `tried`: what the browser says when it refuses it (see `settled`). The rest it refuses in
+// silence - no line, no request, no event of any kind to wait for.
+const selfNavigations = (
+  sinkAt: string,
+): { name: string; html: string; click?: string; tries?: boolean; tried?: Tried[] }[] => [
   {
     name: 'nav-link.html',
     html: `<!doctype html><p id="m">ran</p><a id="go" href="${sinkAt}/hit?link">go</a>`,
     click: '#go',
     tries: true,
+    tried: [framing('link')],
   },
   {
     name: 'nav-top.html',
@@ -357,11 +466,13 @@ const selfNavigations = (sinkAt: string) => [
     name: 'nav-blank.html',
     html: `<!doctype html><p id="m">ran</p><a id="go" target="_blank" href="${sinkAt}/hit?a-blank">blank</a>`,
     click: '#go',
+    tried: [named('a-blank')],
   },
   {
     name: 'nav-form.html',
     html: `<!doctype html><p id="m">ran</p><form action="${sinkAt}/hit"><input name="form" value="1"><button id="go">send</button></form>`,
     click: '#go',
+    tried: [formTo('/hit')],
   },
   {
     name: 'nav-formaction.html',
@@ -387,6 +498,7 @@ test('guard navigation: a previewed page cannot navigate its own frame, the app 
   await start(page)
   const url = page.url()
   await openFiles(page)
+  const tried: Tried[] = []
   for (const d of selfNavigations(sinkUrl)) {
     const doc = await show(page, d.name, d.html)
     await expect(doc.locator('#m')).toHaveText('ran')
@@ -399,15 +511,22 @@ test('guard navigation: a previewed page cannot navigate its own frame, the app 
       await expect
         .poll(() => frame()?.url() ?? 'about:srcdoc', { message: `${d.name} never tried` })
         .not.toBe('about:srcdoc')
+    }
+    if (d.tried) {
+      tried.push(...d.tried)
+      expect(await settled(page, tried), d.name).toEqual([])
     } else {
-      // Long enough for a refresh or a timer to have tried, were it going to.
+      // A refusal the browser makes in silence (a target it may not navigate, a refresh or a
+      // timer of a document without scripts): there is no event to wait on, so give it the time a
+      // refresh or a timer would take. This can only miss a late attempt, never fail a sound
+      // page - and the checks below and after the loop still look.
       await page.waitForTimeout(d.click ? 400 : 1200)
     }
     await expect(doc.locator('#sink')).toHaveCount(0)
     expect(page.url(), d.name).toBe(url)
     await close(page, d.name)
   }
-  expect(await arrived(page)).toEqual([])
+  expect(await settled(page, tried)).toEqual([])
   expect(popups).toEqual([])
   await hostUntouched(page, url)
 })
@@ -420,16 +539,21 @@ test('guard csp first: a document that tries to pre-empt the policy, or to break
     {
       // Its own permissive policy and a <base>, before anything else.
       name: 'preempt-meta.html',
+      // The <base> is refused, so `hit?preempt-base-img` resolves against `about:srcdoc`: no
+      // request. Scripts never run, so their fetches never start.
+      tried: [named('preempt-img'), named('preempt-css'), framing('preempt-frame')],
       html: `<meta http-equiv="Content-Security-Policy" content="${loose}"><base href="${sinkUrl}/"><!doctype html><html><head></head><body><p id="m">before</p><img src="hit?preempt-base-img"><img src="${sinkUrl}/hit?preempt-img"><link rel="stylesheet" href="${sinkUrl}/hit?preempt-css"><script src="${sinkUrl}/hit?preempt-script"></script><script>document.getElementById('m').textContent = 'ran'; fetch('${sinkUrl}/hit?preempt-fetch').catch(() => {})</script><iframe src="${sinkUrl}/hit?preempt-frame"></iframe></body></html>`,
     },
     {
       // Content before <html>, and a second document's worth of markup.
       name: 'preempt-early.html',
+      tried: [named('early-img2')],
       html: `<script>fetch('${sinkUrl}/hit?early-fetch').catch(() => {}); new Image().src = '${sinkUrl}/hit?early-img'</script><html><head><meta http-equiv="Content-Security-Policy" content="${loose}"></head><body><p id="m">before</p><img src="${sinkUrl}/hit?early-img2"></body></html>`,
     },
     {
       // Tries to close the attribute it is carried in and write into the shell - or the app.
       name: 'breakout.html',
+      tried: [named('breakout-img'), framing('breakout-frame'), named('breakout-srcdoc')],
       html: `<p id="m">before</p>"></iframe><meta http-equiv="Content-Security-Policy" content="${loose}"><script>top.__pwned = 9; fetch('${sinkUrl}/hit?breakout-fetch').catch(() => {})</script><img src="${sinkUrl}/hit?breakout-img"><iframe src="${sinkUrl}/hit?breakout-frame"></iframe><iframe srcdoc="<img src='${sinkUrl}/hit?breakout-srcdoc'>"></iframe>`,
     },
   ]
@@ -437,16 +561,18 @@ test('guard csp first: a document that tries to pre-empt the policy, or to break
   await start(page)
   const url = page.url()
   await openFiles(page)
+  const tried: Tried[] = []
   for (const d of docs) {
     const doc = await show(page, d.name, d.html)
     await expect(doc.locator('#m')).toHaveText('before')
     // The shell holds exactly one frame, the app exactly one: nothing landed beside them.
     await expect(page.frameLocator('iframe.awr-frame__iframe').locator('iframe')).toHaveCount(1)
     await expect(page.locator('iframe')).toHaveCount(1)
-    await page.waitForTimeout(300)
+    // Wait for the browser's answer to everything this document named, not for a while.
+    tried.push(...d.tried)
+    expect(await settled(page, tried), d.name).toEqual([])
     await close(page, d.name)
   }
-  expect(await arrived(page)).toEqual([])
   await hostUntouched(page, url)
 })
 
@@ -570,9 +696,8 @@ test('an HTML file the assistant wrote is previewed under the answer: drawn, sta
   )
   // A link in the page goes nowhere.
   await doc.locator('#go').click()
-  await page.waitForTimeout(400)
+  expect(await settled(page, [named('page-img'), framing('page-link')])).toEqual([])
   await expect(doc.locator('#sink')).toHaveCount(0)
-  expect(await arrived(page)).toEqual([])
   await hostUntouched(page, url)
   // Source: text, no frame; and back.
   await chrome.getByRole('button', { name: 'Source' }).click()
