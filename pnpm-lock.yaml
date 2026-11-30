@@ -41,6 +41,9 @@ importers:
       '@dudko.dev/vectorize-core':
         specifier: ^0.7.1
         version: 0.7.1
+      '@huggingface/transformers':
+        specifier: ^4.3.2
+        version: 4.3.2(@types/node@22.20.7)
       '@modelcontextprotocol/client':
         specifier: ^2.4.0
         version: 2.4.0
@@ -53,6 +56,9 @@ importers:
       ai:
         specifier: ^7.0.184
         version: 7.0.184(zod@4.6.7)
+      onnxruntime-web:
+        specifier: 1.31.0-dev.20260914-8d85527a0
+        version: 1.31.0-dev.20260914-8d85527a0
       quickjs-emscripten:
         specifier: ^0.32.0
         version: 0.32.0
@@ -6736,6 +6742,16 @@ snapshots:
   '@huggingface/jinja@0.5.13': {}
 
   '@huggingface/tokenizers@0.2.0': {}
+
+  '@huggingface/transformers@4.3.2(@types/node@22.20.7)':
+    dependencies:
+      '@huggingface/jinja': 0.5.13
+      '@huggingface/tokenizers': 0.2.0
+      onnxruntime-node: 1.30.0
+      onnxruntime-web: 1.31.0-dev.20260914-8d85527a0
+      sharp: 0.35.5(@types/node@22.20.7)
+    transitivePeerDependencies:
+      - '@types/node'
 
   '@huggingface/transformers@4.3.2(@types/node@26.6.11)':
     dependencies:

@@ -431,6 +431,38 @@ const pt: Catalog = {
     'A pesquisa por significado desligou-se sozinha: {model} já não está na lista de modelos de {provider}. Nada foi enviado a outro modelo, e os vetores foram apagados. Ative-a de novo para escolher um modelo.',
   'ks.semOffUnsaved':
     'A pesquisa por significado desligou-se sozinha: nenhum fornecedor estava guardado para fazer os vetores. Nada foi enviado a outro fornecedor, e os vetores foram apagados. Ative-a de novo para escolher quem os faz.',
+  'ks.semOffDevice':
+    'A pesquisa por significado desligou-se sozinha: o modelo deste dispositivo foi eliminado.',
+  'od.title': 'Neste dispositivo',
+  'od.unsupported': 'Este navegador não consegue executar modelos no dispositivo.',
+  'od.tooBig':
+    'Este modelo é grande demais para este dispositivo: o navegador fecharia o separador enquanto corre. Escolha um mais pequeno ou um fornecedor.',
+  'od.downloading': 'A transferir: {loaded} de {total}',
+  'od.stop': 'Parar',
+  'od.ready': 'Transferido: {size} neste dispositivo. Funciona offline.',
+  'od.delete': 'Eliminar o modelo transferido',
+  'od.stopped':
+    'Parado. Os ficheiros que chegaram inteiros ficam guardados: transferir de novo continua daí.',
+  'od.failed': 'A transferência não terminou. Nada danificado fica guardado - tente de novo.',
+  'od.consentAsk': 'Transferir {model} para este dispositivo?',
+  'od.consentWhat':
+    '{size} do Hugging Face (huggingface.co), guardados neste navegador neste dispositivo. Depois funciona offline: nada do que indexa ou diz sai do dispositivo. O ambiente de execução ({runtime}) vem deste site.',
+  'od.license': 'Licença: {license}.',
+  'od.heavy':
+    'Um modelo grande para este dispositivo: num iPhone, ou num aparelho com pouca memória, o navegador pode fechar o separador enquanto corre. Experimente primeiro com algo curto.',
+  'od.download': 'Transferir ({size})',
+  'od.start': 'Transferir o modelo ({size})…',
+  'od.semNote':
+    'O texto dos ficheiros e conversas indexados é transformado em vetores pelo {model} neste dispositivo: nada é enviado, é grátis. Da primeira vez demora um pouco.',
+  'od.first': 'Transfira primeiro o modelo para ligar isto.',
+  'od.sttModel': 'Modelo neste dispositivo',
+  'od.sttNote':
+    'A sua voz é transformada em texto pelo Whisper neste dispositivo: nada é enviado, é grátis. O Whisper base é mais rápido; o Whisper small erra menos (em russo, cerca de metade), mas tem três vezes a transferência e o trabalho.',
+  'od.messagesNote':
+    'Uma mensagem de voz fica guardada como ficheiro do seu espaço de trabalho e é transcrita neste dispositivo antes de o assistente planear a resposta.',
+  'od.sttMissing': 'o modelo não está neste dispositivo (transfira-o em Definições → Voz)',
+  'od.sttFailed':
+    'o modelo deste dispositivo não conseguiu correr (talvez falte memória ao navegador)',
   'ks.semSends':
     'Ligada, o texto dos ficheiros e conversas indexados é enviado para {provider} ({model}) com a sua chave, algumas partes de cada vez, e transformado em vetores - listas de números que representam o significado. Cada pesquisa envia também a sua consulta. Os vetores ficam neste dispositivo; uma cópia de segurança não os inclui (são refeitos a partir do texto). Desligar apaga-os.',
   'ks.semSwitchAsk':

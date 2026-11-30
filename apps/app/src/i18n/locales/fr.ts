@@ -436,6 +436,38 @@ const fr: Catalog = {
     'La recherche par le sens s’est désactivée d’elle-même : {model} n’est plus dans la liste des modèles de {provider}. Rien n’a été envoyé à un autre modèle, et les vecteurs ont été supprimés. Réactivez-la pour choisir un modèle.',
   'ks.semOffUnsaved':
     'La recherche par le sens s’est désactivée d’elle-même : aucun fournisseur n’était enregistré pour faire les vecteurs. Rien n’a été envoyé à un autre fournisseur, et les vecteurs ont été supprimés. Réactivez-la pour choisir qui les fait.',
+  'ks.semOffDevice':
+    'La recherche par le sens s’est désactivée d’elle-même : le modèle de cet appareil a été supprimé.',
+  'od.title': 'Sur cet appareil',
+  'od.unsupported': 'Ce navigateur ne peut pas exécuter de modèles sur l’appareil.',
+  'od.tooBig':
+    'Ce modèle est trop gros pour cet appareil : le navigateur fermerait l’onglet pendant qu’il tourne. Choisissez-en un plus petit, ou un fournisseur.',
+  'od.downloading': 'Téléchargement : {loaded} sur {total}',
+  'od.stop': 'Arrêter',
+  'od.ready': 'Téléchargé : {size} sur cet appareil. Il fonctionne hors ligne.',
+  'od.delete': 'Supprimer le modèle téléchargé',
+  'od.stopped':
+    'Arrêté. Les fichiers arrivés entiers sont gardés : un nouveau téléchargement reprend à partir de là.',
+  'od.failed': 'Le téléchargement n’a pas abouti. Rien d’abîmé n’est gardé - réessayez.',
+  'od.consentAsk': 'Télécharger {model} sur cet appareil ?',
+  'od.consentWhat':
+    '{size} depuis Hugging Face (huggingface.co), gardés dans ce navigateur sur cet appareil. Ensuite il fonctionne hors ligne : rien de ce que vous indexez ou dites ne quitte l’appareil. Son moteur d’exécution ({runtime}) vient de ce site.',
+  'od.license': 'Licence : {license}.',
+  'od.heavy':
+    'Un gros modèle pour cet appareil : sur un iPhone, ou un appareil avec peu de mémoire, le navigateur peut fermer l’onglet pendant qu’il tourne. Essayez-le d’abord sur quelque chose de court.',
+  'od.download': 'Télécharger ({size})',
+  'od.start': 'Télécharger le modèle ({size})…',
+  'od.semNote':
+    'Le texte des fichiers et des discussions indexés est transformé en vecteurs par {model} sur cet appareil : rien n’est envoyé, c’est gratuit. La première fois, cela prend un moment.',
+  'od.first': 'Téléchargez d’abord le modèle pour l’activer.',
+  'od.sttModel': 'Modèle sur cet appareil',
+  'od.sttNote':
+    'Votre voix est transformée en texte par Whisper sur cet appareil : rien n’est envoyé, c’est gratuit. Whisper base est plus rapide ; Whisper small fait moins d’erreurs (en russe, environ moitié moins) mais pèse et travaille trois fois plus.',
+  'od.messagesNote':
+    'Un message vocal est gardé comme fichier de votre espace de travail et transcrit sur cet appareil avant que l’assistant prépare sa réponse.',
+  'od.sttMissing': 'le modèle n’est pas sur cet appareil (téléchargez-le dans Réglages → Voix)',
+  'od.sttFailed':
+    'le modèle de cet appareil n’a pas pu tourner (le navigateur manque peut-être de mémoire)',
   'ks.semSends':
     'Activée, le texte de vos fichiers et discussions indexés est envoyé à {provider} ({model}) avec votre clé, quelques parties à la fois, et transformé en vecteurs - des listes de nombres qui représentent le sens. Chaque recherche envoie aussi sa requête. Les vecteurs restent sur cet appareil ; une sauvegarde ne les contient pas (ils sont refaits à partir du texte). La désactiver les supprime.',
   'ks.semSwitchAsk':

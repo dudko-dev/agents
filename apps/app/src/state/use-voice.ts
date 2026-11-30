@@ -7,15 +7,37 @@ import {
   resolveVoiceProvider,
   voiceModels,
 } from '../models/voice.ts'
+import { useDeviceModel } from '../ondevice/client.ts'
+import type { DeviceModelId } from '../ondevice/models.ts'
 import type { ModelInfo, ProviderId } from '../providers/types.ts'
-import type { AppSettings, DictationEngine, ReadAloudEngine, SettingsPatch } from './settings.ts'
+import type {
+  AppSettings,
+  DictationEngine,
+  ModelEngine,
+  ReadAloudEngine,
+  SettingsPatch,
+} from './settings.ts'
+
+/** Speech to text by the on-device Whisper (`ondevice/`): which model. */
+export interface DeviceSttChoice {
+  device: DeviceModelId
+}
+
+/** Who transcribes a voice message: a provider's model, or the on-device one. */
+export type SttChoice = TranscriptionChoice | DeviceSttChoice
+
+export const isDeviceStt = (c: SttChoice | undefined): c is DeviceSttChoice => !!c && 'device' in c
 
 /** What the chat does with voice (Settings: Voice), resolved from the settings and the providers. */
 export interface ChatVoice {
   /** The composer's mic: through the person's provider, the browser's own service, or none. */
-  dictation: { engine: 'provider'; choice: TranscriptionChoice } | { engine: 'browser' } | undefined
+  dictation:
+    | { engine: 'provider'; choice: TranscriptionChoice }
+    | { engine: 'device'; model: DeviceModelId }
+    | { engine: 'browser' }
+    | undefined
   /** Voice messages: the model the core transcribes them with; undefined: no record button. */
-  voiceMessages: TranscriptionChoice | undefined
+  voiceMessages: SttChoice | undefined
   /** The Listen button: the device's voices, a provider's, or none. */
   readAloud:
     | { engine: 'device'; voice: string | undefined }
@@ -31,6 +53,11 @@ export interface VoiceSettings {
   onDictationEngine: (engine: DictationEngine) => void
   voiceMessages: boolean
   onVoiceMessages: (on: boolean) => void
+  /** Speech to text by a provider or by the model on this device (and which one). */
+  sttEngine: ModelEngine
+  onSttEngine: (engine: ModelEngine) => void
+  deviceSttModel: DeviceModelId
+  onDeviceSttModel: (id: DeviceModelId) => void
   /** The speech-to-text provider (or the one it would be), its models, the pick and the app's. */
   stt: VoiceSide
   onSttProvider: (id: ProviderId) => void
@@ -131,6 +158,14 @@ export const useVoice = (input: {
     [ttsProvider, ttsId, ttsLabel, ttsVersion, ttsVoice],
   )
 
+  // On this device: only while the chosen model is here - never a provider instead.
+  const deviceModel = settings.deviceSttModel
+  const deviceReady = useDeviceModel(deviceModel).state === 'ready'
+  const onDevice = settings.sttEngine === 'device'
+  const sttOf = useMemo<SttChoice | undefined>(
+    () => (onDevice ? (deviceReady ? { device: deviceModel } : undefined) : sttChoice),
+    [onDevice, deviceReady, deviceModel, sttChoice],
+  )
   const dictationOn = settings.dictation
   const engine = settings.dictationEngine
   const dictation = useMemo<ChatVoice['dictation']>(
@@ -139,10 +174,12 @@ export const useVoice = (input: {
         ? undefined
         : engine === 'browser'
           ? { engine: 'browser' }
-          : sttChoice
-            ? { engine: 'provider', choice: sttChoice }
-            : undefined,
-    [dictationOn, engine, sttChoice],
+          : isDeviceStt(sttOf)
+            ? { engine: 'device', model: sttOf.device }
+            : sttOf
+              ? { engine: 'provider', choice: sttOf }
+              : undefined,
+    [dictationOn, engine, sttOf],
   )
   const readOn = settings.readAloud
   const readEngine = settings.readAloudEngine
@@ -159,10 +196,10 @@ export const useVoice = (input: {
   const chat = useMemo<ChatVoice>(
     () => ({
       dictation,
-      voiceMessages: settings.voiceMessages ? sttChoice : undefined,
+      voiceMessages: settings.voiceMessages ? sttOf : undefined,
       readAloud,
     }),
-    [dictation, settings.voiceMessages, sttChoice, readAloud],
+    [dictation, settings.voiceMessages, sttOf, readAloud],
   )
 
   const set = useCallback((patch: SettingsPatch) => update(patch), [update])
@@ -175,6 +212,10 @@ export const useVoice = (input: {
       onDictationEngine: (dictationEngine) => set({ dictationEngine }),
       voiceMessages: settings.voiceMessages,
       onVoiceMessages: (voiceMessages) => set({ voiceMessages }),
+      sttEngine: settings.sttEngine,
+      onSttEngine: (sttEngine) => set({ sttEngine }),
+      deviceSttModel: settings.deviceSttModel,
+      onDeviceSttModel: (deviceSttModel) => set({ deviceSttModel }),
       stt,
       onSttProvider: (id) => set((stored) => ({ roles: { ...stored.roles, transcription: id } })),
       onSttModel: (id) =>

@@ -109,9 +109,27 @@ test('the files, knowledge, memory and lessons databases are named apart from th
   // Every database of STORAGE is one "Delete everything" deletes (the caches and the Web Storage
   // prefix are not databases).
   const databases = Object.entries(STORAGE)
-    .filter(([k]) => k !== 'shellCache' && k !== 'prefix')
+    .filter(([k]) => k !== 'shellCache' && k !== 'prefix' && k !== 'deviceModels')
     .map(([, v]) => v)
   assert.deepEqual([...DATABASES].sort(), databases.sort())
+})
+
+test('the on-device models are one cache of STORAGE: the runtime reads it, the wipe deletes it, the service worker never touches it', () => {
+  const read = (p: string) => sources.find((s) => s.path === p)!.text
+  // Not under the shell's prefix: the service worker's clean-up of old versions never takes it.
+  assert.ok(!STORAGE.deviceModels.startsWith(STORAGE.shellCache))
+  assert.ok(STORAGE.deviceModels.startsWith('agent-app-'))
+  const worker = read('ondevice/ondevice.worker.ts')
+  // transformers.js opens its cache by `env.cacheKey`: the app's name, never its default.
+  assert.match(worker, /env\.cacheKey = STORAGE\.deviceModels/)
+  assert.match(worker, /caches\.open\(STORAGE\.deviceModels\)/)
+  assert.match(read('ondevice/client.ts'), /caches\.open\(STORAGE\.deviceModels\)/)
+  // "Delete everything" deletes it.
+  assert.match(
+    read('state/wipe.ts'),
+    /name === STORAGE\.deviceModels\)\s*await caches\.delete\(name\)/,
+  )
+  for (const { path, text } of sources) assert.doesNotMatch(text, /transformers-cache/, path)
 })
 
 test("the lessons' store is the core's on a file system of STORAGE.lessons - and nothing else opens that name", () => {

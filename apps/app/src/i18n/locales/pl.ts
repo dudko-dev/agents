@@ -427,6 +427,37 @@ const pl: Catalog = {
     'Wyszukiwanie według znaczenia wyłączyło się samo: {model} nie ma już na liście modeli {provider}. Nic nie zostało wysłane do innego modelu, a wektory zostały usunięte. Włącz je ponownie, aby wybrać model.',
   'ks.semOffUnsaved':
     'Wyszukiwanie według znaczenia wyłączyło się samo: nie zapisano dostawcy, który miałby tworzyć wektory. Nic nie zostało wysłane do innego dostawcy, a wektory zostały usunięte. Włącz je ponownie, aby wybrać, kto je tworzy.',
+  'ks.semOffDevice':
+    'Wyszukiwanie według znaczenia samo się wyłączyło: model na tym urządzeniu został usunięty.',
+  'od.title': 'Na tym urządzeniu',
+  'od.unsupported': 'Ta przeglądarka nie może uruchamiać modeli na urządzeniu.',
+  'od.tooBig':
+    'Ten model jest za duży dla tego urządzenia: przeglądarka zamknęłaby kartę podczas jego działania. Wybierz mniejszy albo dostawcę.',
+  'od.downloading': 'Pobieranie: {loaded} z {total}',
+  'od.stop': 'Zatrzymaj',
+  'od.ready': 'Pobrano: {size} na tym urządzeniu. Działa offline.',
+  'od.delete': 'Usuń pobrany model',
+  'od.stopped':
+    'Zatrzymano. Pliki, które dotarły w całości, zostają: ponowne pobieranie zacznie od tego miejsca.',
+  'od.failed': 'Pobieranie się nie zakończyło. Nic uszkodzonego nie zostaje - spróbuj ponownie.',
+  'od.consentAsk': 'Pobrać {model} na to urządzenie?',
+  'od.consentWhat':
+    '{size} z Hugging Face (huggingface.co), zapisane w tej przeglądarce na tym urządzeniu. Potem działa offline: nic z tego, co indeksujesz lub mówisz, nie opuszcza urządzenia. Środowisko uruchomieniowe ({runtime}) pochodzi z tej witryny.',
+  'od.license': 'Licencja: {license}.',
+  'od.heavy':
+    'Duży model dla tego urządzenia: na iPhonie lub urządzeniu z małą pamięcią przeglądarka może zamknąć kartę podczas jego działania. Najpierw wypróbuj go na czymś krótkim.',
+  'od.download': 'Pobierz ({size})',
+  'od.start': 'Pobierz model ({size})…',
+  'od.semNote':
+    'Tekst zindeksowanych plików i czatów zamienia na wektory {model} na tym urządzeniu: nic nie jest wysyłane, to nic nie kosztuje. Za pierwszym razem trochę to trwa.',
+  'od.first': 'Najpierw pobierz model, aby to włączyć.',
+  'od.sttModel': 'Model na tym urządzeniu',
+  'od.sttNote':
+    'Twój głos zamienia na tekst Whisper na tym urządzeniu: nic nie jest wysyłane, to nic nie kosztuje. Whisper base jest szybszy; Whisper small myli się rzadziej (po rosyjsku mniej więcej o połowę), ale to trzy razy więcej pobierania i pracy.',
+  'od.messagesNote':
+    'Wiadomość głosowa jest zapisywana jako plik Twojego obszaru roboczego i transkrybowana na tym urządzeniu, zanim asystent zaplanuje odpowiedź.',
+  'od.sttMissing': 'modelu nie ma na tym urządzeniu (pobierz go w Ustawienia → Głos)',
+  'od.sttFailed': 'model na tym urządzeniu nie mógł zadziałać (przeglądarce może brakować pamięci)',
   'ks.semSends':
     'Po włączeniu tekst zaindeksowanych plików i czatów jest wysyłany do {provider} ({model}) z Twoim kluczem, po kilka części, i zamieniany na wektory - ciągi liczb oddające znaczenie. Każde wyszukiwanie wysyła też swoje zapytanie. Wektory zostają na tym urządzeniu; kopia zapasowa ich nie zawiera (tworzy się je ponownie z tekstu). Wyłączenie je usuwa.',
   'ks.semSwitchAsk':

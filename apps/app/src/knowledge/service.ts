@@ -781,9 +781,12 @@ export class KnowledgeService {
       }
       if (this.semantic !== 'building') this.setState('building')
       const tokens = items.reduce((n, i) => n + embeddingTokens(i.text), 0)
-      await this.throttle(tokens, ctl.signal)
-      if (!fresh()) return
-      this.sent.push({ at: this.now, tokens })
+      // On this device: nothing is sent, so no per-minute bound and nothing counted.
+      if (!embedder.local) {
+        await this.throttle(tokens, ctl.signal)
+        if (!fresh()) return
+        this.sent.push({ at: this.now, tokens })
+      }
       let made: { vectors: number[][]; tokens?: number }
       try {
         made = await embedder.embed(
@@ -806,7 +809,9 @@ export class KnowledgeService {
         return this.setState('failed')
       }
       this.quotaWaits = 0
-      if (made.tokens !== undefined) this.sentTokens += made.tokens
+      if (embedder.local) {
+        /* free, on the device: nothing sent */
+      } else if (made.tokens !== undefined) this.sentTokens += made.tokens
       else {
         this.sentTokens += tokens
         this.estimated = true
@@ -856,8 +861,10 @@ export class KnowledgeService {
       return undefined
     const tokens = embeddingTokens(query)
     // The queries count against the same minute; over it, words alone - a search never waits.
-    if (!this.withinMinute(tokens)) return undefined
-    this.sent.push({ at: this.now, tokens })
+    if (!embedder.local) {
+      if (!this.withinMinute(tokens)) return undefined
+      this.sent.push({ at: this.now, tokens })
+    }
     const ctl = new AbortController()
     this.queries.add(ctl)
     const sleep = this.options.sleep ?? sleepFor
@@ -876,7 +883,7 @@ export class KnowledgeService {
       }
       return {
         semantic: { model: embedder.key, vector },
-        tokens: made.tokens ?? tokens,
+        tokens: embedder.local ? 0 : (made.tokens ?? tokens),
       }
     } catch {
       if (ctl.signal.aborted || this.embedder !== embedder) return undefined

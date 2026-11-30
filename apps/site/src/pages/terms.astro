@@ -99,6 +99,31 @@ const updated = new Date(`${TERMS_UPDATED}T00:00:00Z`).toLocaleDateString('en-GB
         their pages say how. We do not sell, resell or sublicense them: the app uses them at no
         charge, and using the app gives you no licence to them.
       </p>
+      <p id="on-device">
+        Models that run on your device, when you choose "On this device" in the app's settings:
+        the app runs them with{' '}
+        <a href="https://github.com/huggingface/transformers.js" rel="noopener"
+          ><code>@huggingface/transformers</code></a
+        >{' '}
+        (transformers.js), under the{' '}
+        <a href="https://www.apache.org/licenses/LICENSE-2.0" rel="noopener">Apache License 2.0</a
+        >, on{' '}
+        <a href="https://github.com/microsoft/onnxruntime" rel="noopener"
+          ><code>onnxruntime-web</code></a
+        >, under the MIT License; both are served by this site as parts of the app. The models
+        themselves are downloaded only when you ask for one, from Hugging Face (huggingface.co),
+        and kept in your browser: multilingual-e5-small (Search by meaning) by intfloat, under the{' '}
+        <a href="https://huggingface.co/intfloat/multilingual-e5-small" rel="noopener"
+          >MIT License</a
+        >, and Whisper base and Whisper small (speech to text) by OpenAI, under the{' '}
+        <a href="https://huggingface.co/openai/whisper-base" rel="noopener">Apache License 2.0</a>,
+        in the ONNX conversions of{' '}
+        <a href="https://huggingface.co/Xenova/multilingual-e5-small" rel="noopener">Xenova</a> and{' '}
+        <a href="https://huggingface.co/onnx-community/whisper-base" rel="noopener"
+          >onnx-community</a
+        >. Hugging Face's own terms apply to the download. What these models make is an estimate,
+        like any model's output.
+      </p>
 
       <h2>Your keys, your providers</h2>
       <p>
@@ -126,7 +151,8 @@ const updated = new Date(`${TERMS_UPDATED}T00:00:00Z`).toLocaleDateString('en-GB
         The app keeps your keys (encrypted), chats, files, memory and settings in your browser, on
         your device. We run no server that receives them, and nothing of them is sent to us. What
         you send to a model goes to that model's provider. Clearing the browser's data, or "Delete
-        everything on this device", removes them for good; backups are yours to make and keep. The
+        everything on this device", removes them for good - the models you downloaded to run on
+        the device too; backups are yours to make and keep. The
         site is served by Cloudflare, which processes technical data of each request (such as the IP
         address) to deliver and protect it. The site sets no cookies of its own and runs no
         analytics.

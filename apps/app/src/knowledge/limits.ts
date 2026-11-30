@@ -134,6 +134,8 @@ export const EMBEDDING_LIMITS = {
  *   relevant passage 0.8 and above - so 0.8.
  * - Qwen `text-embedding-v3` / `-v4`: unrelated text around 0.2-0.4, a relevant passage from
  *   about 0.5 - so 0.5.
+ * - On this device, `multilingual-e5-small`: its card says its similarities "distribute around 0.7
+ *   to 1.0" (a low training temperature) - unrelated text sits in the 0.7s, so 0.82.
  * - A model not named here: 0.65, the highest of the modern ones.
  */
 export const SEMANTIC_FLOORS: readonly { match: RegExp; floor: number }[] = [
@@ -141,6 +143,7 @@ export const SEMANTIC_FLOORS: readonly { match: RegExp; floor: number }[] = [
   { match: /^openai\|text-embedding-ada-002\|/, floor: 0.8 },
   { match: /^openai\|text-embedding-3-/, floor: 0.35 },
   { match: /^qwen\|text-embedding-v/, floor: 0.5 },
+  { match: /^device\|multilingual-e5-small\|/, floor: 0.82 },
 ]
 export const DEFAULT_SEMANTIC_FLOOR = 0.65
 

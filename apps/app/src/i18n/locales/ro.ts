@@ -427,6 +427,37 @@ const ro: Catalog = {
     'Căutarea după sens s-a oprit singură: {model} nu mai este în lista de modele a {provider}. Nu s-a trimis nimic altui model, iar vectorii au fost șterși. Porniți-o din nou ca să alegeți un model.',
   'ks.semOffUnsaved':
     'Căutarea după sens s-a oprit singură: nu era salvat niciun furnizor care să facă vectorii. Nu s-a trimis nimic altui furnizor, iar vectorii au fost șterși. Porniți-o din nou ca să alegeți cine îi face.',
+  'ks.semOffDevice':
+    'Căutarea după sens s-a oprit singură: modelul de pe acest dispozitiv a fost șters.',
+  'od.title': 'Pe acest dispozitiv',
+  'od.unsupported': 'Acest browser nu poate rula modele pe dispozitiv.',
+  'od.tooBig':
+    'Acest model este prea mare pentru acest dispozitiv: browserul ar închide fila în timp ce rulează. Alegeți unul mai mic sau un furnizor.',
+  'od.downloading': 'Se descarcă: {loaded} din {total}',
+  'od.stop': 'Oprește',
+  'od.ready': 'Descărcat: {size} pe acest dispozitiv. Funcționează offline.',
+  'od.delete': 'Șterge modelul descărcat',
+  'od.stopped': 'Oprit. Fișierele sosite întregi rămân: o nouă descărcare continuă de acolo.',
+  'od.failed': 'Descărcarea nu s-a terminat. Nu se păstrează nimic deteriorat - încercați din nou.',
+  'od.consentAsk': 'Descărcați {model} pe acest dispozitiv?',
+  'od.consentWhat':
+    '{size} de la Hugging Face (huggingface.co), păstrați în acest browser pe acest dispozitiv. Apoi funcționează offline: nimic din ce indexați sau spuneți nu părăsește dispozitivul. Mediul de rulare ({runtime}) vine de pe acest site.',
+  'od.license': 'Licență: {license}.',
+  'od.heavy':
+    'Un model mare pentru acest dispozitiv: pe un iPhone sau pe un dispozitiv cu puțină memorie, browserul poate închide fila în timp ce rulează. Încercați-l mai întâi pe ceva scurt.',
+  'od.download': 'Descarcă ({size})',
+  'od.start': 'Descarcă modelul ({size})…',
+  'od.semNote':
+    'Textul fișierelor și conversațiilor indexate este transformat în vectori de {model} pe acest dispozitiv: nu se trimite nimic, e gratuit. Prima dată durează puțin.',
+  'od.first': 'Descărcați mai întâi modelul ca să porniți asta.',
+  'od.sttModel': 'Model pe acest dispozitiv',
+  'od.sttNote':
+    'Vocea dumneavoastră este transformată în text de Whisper pe acest dispozitiv: nu se trimite nimic, e gratuit. Whisper base e mai rapid; Whisper small greșește mai rar (în rusă cam de două ori mai rar), dar e de trei ori mai mare la descărcare și la lucru.',
+  'od.messagesNote':
+    'Un mesaj vocal este păstrat ca fișier al spațiului de lucru și transcris pe acest dispozitiv înainte ca asistentul să-și planifice răspunsul.',
+  'od.sttMissing': 'modelul nu este pe acest dispozitiv (descărcați-l din Setări → Voce)',
+  'od.sttFailed':
+    'modelul de pe acest dispozitiv nu a putut rula (poate browserului îi lipsește memoria)',
   'ks.semSends':
     'Pornită, textul fișierelor și conversațiilor indexate este trimis la {provider} ({model}) cu cheia dvs., câteva părți o dată, și transformat în vectori - liste de numere care redau sensul. Fiecare căutare își trimite și întrebarea. Vectorii rămân pe acest dispozitiv; o copie de rezervă nu îi conține (se refac din text). Oprirea îi șterge.',
   'ks.semSwitchAsk':

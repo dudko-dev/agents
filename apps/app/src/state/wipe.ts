@@ -22,7 +22,8 @@ const clearPrefixed = (store: Storage) => {
 
 /**
  * "Delete everything on this device": every key (the vault), every chat and the agent's memory,
- * the model lists, the files and knowledge databases, the settings, the app's caches and its
+ * the model lists, the files and knowledge databases, the settings, the app's caches (the models
+ * downloaded to the device too: `STORAGE.deviceModels`) and its
  * service worker - the app's own names only (`storage.ts`), nothing of the demo on this origin.
  * The page then reloads, empty.
  *
@@ -43,7 +44,8 @@ export const deleteEverything = async (): Promise<void> => {
   await Promise.all(DATABASES.map(deleteDatabase))
   try {
     for (const name of await caches.keys())
-      if (name.startsWith(STORAGE.shellCache)) await caches.delete(name)
+      if (name.startsWith(STORAGE.shellCache) || name === STORAGE.deviceModels)
+        await caches.delete(name)
     const reg = await navigator.serviceWorker?.getRegistration(import.meta.env.BASE_URL)
     await reg?.unregister()
   } catch {

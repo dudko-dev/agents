@@ -420,6 +420,35 @@ const fi: Catalog = {
     'Haku merkityksen mukaan kytkeytyi itse pois: {model} ei ole enää palveluntarjoajan {provider} mallien luettelossa. Mitään ei lähetetty toiselle mallille, ja vektorit poistettiin. Kytke haku uudelleen päälle valitaksesi mallin.',
   'ks.semOffUnsaved':
     'Haku merkityksen mukaan kytkeytyi itse pois: vektoreita tekevää palveluntarjoajaa ei ollut tallennettu. Mitään ei lähetetty toiselle palveluntarjoajalle, ja vektorit poistettiin. Kytke haku uudelleen päälle valitaksesi, kuka ne tekee.',
+  'ks.semOffDevice': 'Merkityshaku kytkeytyi itse pois: tämän laitteen malli poistettiin.',
+  'od.title': 'Tällä laitteella',
+  'od.unsupported': 'Tämä selain ei pysty ajamaan malleja laitteella.',
+  'od.tooBig':
+    'Tämä malli on liian suuri tälle laitteelle: selain sulkisi välilehden mallin ollessa käynnissä. Valitse pienempi tai palveluntarjoaja.',
+  'od.downloading': 'Ladataan: {loaded} / {total}',
+  'od.stop': 'Pysäytä',
+  'od.ready': 'Ladattu: {size} tällä laitteella. Toimii ilman verkkoa.',
+  'od.delete': 'Poista ladattu malli',
+  'od.stopped': 'Pysäytetty. Kokonaan saapuneet tiedostot säilyvät: uusi lataus jatkaa siitä.',
+  'od.failed': 'Lataus ei valmistunut. Mitään rikkinäistä ei säilytetä - yritä uudelleen.',
+  'od.consentAsk': 'Ladataanko {model} tälle laitteelle?',
+  'od.consentWhat':
+    '{size} Hugging Facesta (huggingface.co), tallennetaan tähän selaimeen tällä laitteella. Sen jälkeen toimii ilman verkkoa: mikään, mitä indeksoit tai sanot, ei lähde laitteelta. Ajoympäristö ({runtime}) tulee tältä sivustolta.',
+  'od.license': 'Lisenssi: {license}.',
+  'od.heavy':
+    'Suuri malli tälle laitteelle: iPhonessa tai vähämuistisessa laitteessa selain voi sulkea välilehden mallin ollessa käynnissä. Kokeile ensin jollain lyhyellä.',
+  'od.download': 'Lataa ({size})',
+  'od.start': 'Lataa malli ({size})…',
+  'od.semNote':
+    'Indeksoitujen tiedostojen ja keskustelujen teksti muutetaan vektoreiksi mallilla {model} tällä laitteella: mitään ei lähetetä, se on ilmaista. Ensimmäisellä kerralla se vie hetken.',
+  'od.first': 'Lataa ensin malli, jotta voit ottaa tämän käyttöön.',
+  'od.sttModel': 'Malli tällä laitteella',
+  'od.sttNote':
+    'Whisper muuttaa äänesi tekstiksi tällä laitteella: mitään ei lähetetä, se on ilmaista. Whisper base on nopeampi; Whisper small tekee vähemmän virheitä (venäjäksi noin puolet), mutta on kolminkertainen ladata ja ajaa.',
+  'od.messagesNote':
+    'Ääniviesti tallennetaan työtilasi tiedostoksi ja litteroidaan tällä laitteella ennen kuin avustaja suunnittelee vastauksensa.',
+  'od.sttMissing': 'malli ei ole tällä laitteella (lataa se kohdassa Asetukset → Ääni)',
+  'od.sttFailed': 'tämän laitteen mallia ei voitu ajaa (selaimelta voi puuttua muistia)',
   'ks.semSends':
     'Kun se on päällä, indeksoitujen tiedostojesi ja keskustelujesi teksti lähetetään avaimellasi palveluun {provider} ({model}) muutama osa kerrallaan ja muutetaan vektoreiksi - merkitystä kuvaaviksi lukujonoiksi. Jokainen haku lähettää myös hakunsa. Vektorit pysyvät tällä laitteella; varmuuskopio ei sisällä niitä (ne tehdään uudelleen tekstistä). Pois kytkeminen poistaa ne.',
   'ks.semSwitchAsk':

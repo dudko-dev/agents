@@ -426,6 +426,39 @@ const nl: Catalog = {
     'Zoeken op betekenis is vanzelf uitgegaan: {model} staat niet meer in de lijst met modellen van {provider}. Er is niets naar een ander model gestuurd en de vectoren zijn verwijderd. Zet het weer aan om een model te kiezen.',
   'ks.semOffUnsaved':
     'Zoeken op betekenis is vanzelf uitgegaan: er was geen aanbieder opgeslagen om de vectoren te maken. Er is niets naar een andere aanbieder gestuurd en de vectoren zijn verwijderd. Zet het weer aan om te kiezen wie ze maakt.',
+  'ks.semOffDevice':
+    'Zoeken op betekenis heeft zichzelf uitgezet: het model op dit apparaat is verwijderd.',
+  'od.title': 'Op dit apparaat',
+  'od.unsupported': 'Deze browser kan geen modellen op het apparaat draaien.',
+  'od.tooBig':
+    'Dit model is te groot voor dit apparaat: de browser zou het tabblad sluiten terwijl het draait. Kies een kleiner model of een provider.',
+  'od.downloading': 'Downloaden: {loaded} van {total}',
+  'od.stop': 'Stoppen',
+  'od.ready': 'Gedownload: {size} op dit apparaat. Het werkt offline.',
+  'od.delete': 'Gedownload model verwijderen',
+  'od.stopped':
+    'Gestopt. De bestanden die heel zijn aangekomen blijven bewaard: opnieuw downloaden gaat daar verder.',
+  'od.failed':
+    'Het downloaden is niet afgerond. Er blijft niets beschadigds achter - probeer het opnieuw.',
+  'od.consentAsk': '{model} naar dit apparaat downloaden?',
+  'od.consentWhat':
+    '{size} van Hugging Face (huggingface.co), bewaard in deze browser op dit apparaat. Daarna werkt het offline: niets van wat u indexeert of zegt verlaat het apparaat. De runtime ({runtime}) komt van deze site.',
+  'od.license': 'Licentie: {license}.',
+  'od.heavy':
+    'Een groot model voor dit apparaat: op een iPhone, of een apparaat met weinig geheugen, kan de browser het tabblad sluiten terwijl het draait. Probeer het eerst op iets korts.',
+  'od.download': 'Downloaden ({size})',
+  'od.start': 'Het model downloaden ({size})…',
+  'od.semNote':
+    'De tekst van de geïndexeerde bestanden en chats wordt door {model} op dit apparaat omgezet in vectoren: er wordt niets verzonden, het is gratis. De eerste keer duurt het even.',
+  'od.first': 'Download eerst het model om dit aan te zetten.',
+  'od.sttModel': 'Model op dit apparaat',
+  'od.sttNote':
+    'Uw stem wordt door Whisper op dit apparaat omgezet in tekst: er wordt niets verzonden, het is gratis. Whisper base is sneller; Whisper small maakt minder fouten (in het Russisch ongeveer de helft), maar is drie keer zo groot om te downloaden en te draaien.',
+  'od.messagesNote':
+    'Een spraakbericht wordt bewaard als bestand in uw werkruimte en op dit apparaat uitgeschreven voordat de assistent zijn antwoord plant.',
+  'od.sttMissing': 'het model staat niet op dit apparaat (download het in Instellingen → Spraak)',
+  'od.sttFailed':
+    'het model op dit apparaat kon niet draaien (de browser heeft misschien te weinig geheugen)',
   'ks.semSends':
     'Aan wordt de tekst van uw geïndexeerde bestanden en chats met uw sleutel naar {provider} ({model}) gestuurd, een paar delen tegelijk, en omgezet in vectoren - reeksen getallen die voor de betekenis staan. Elke zoekopdracht stuurt ook haar vraag. De vectoren blijven op dit apparaat; een back-up bevat ze niet (ze worden opnieuw uit de tekst gemaakt). Uitzetten verwijdert ze.',
   'ks.semSwitchAsk':

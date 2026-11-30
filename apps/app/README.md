@@ -339,6 +339,42 @@ not be checked from here (its listing keeps no embedding model) - a follow-up.
   too - waiting in the new tab (the assistant says to reload or close the other tabs) until it
   does; then it goes on by itself.
 
+## Models on this device
+
+Search by meaning and speech to text (dictation, voice messages) can run **on this device**
+instead of at a provider: Settings → Memory, "Provider" → **On this device**, and Settings →
+Voice, "Recognised by" → **On this device**. Nothing you index or say is sent anywhere, and it
+costs nothing. Nothing is downloaded until you ask: Settings first shows the size, that it comes
+from Hugging Face (huggingface.co), that it is kept in this browser, and the licence - only
+**Download** starts it. A progress bar with **Stop** (the files that arrived whole stay, the next
+download goes on from there), then "Downloaded" with **Delete the downloaded model**. After that
+it works offline.
+
+| Model | For | Download | Licence |
+| --- | --- | --- | --- |
+| [multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small) (8-bit) | Search by meaning | 129 MB | MIT |
+| [Whisper base](https://huggingface.co/openai/whisper-base) (8-bit, the default) | Speech to text | 76 MB | Apache-2.0 |
+| [Whisper small](https://huggingface.co/openai/whisper-small) (8-bit) | Speech to text | 240 MB | Apache-2.0 |
+
+Plus the runtime (onnxruntime-web's WebAssembly, 13.6 MB, 3.7 MB compressed) from this site, at
+the first use. Both models are multilingual. Whisper small makes about half the mistakes of base
+in Russian (OpenAI's paper: 11.4 % against 20.5 % of words wrong on FLEURS) for three times the
+download and the work. The app tells Whisper the app's language; for a language Whisper does not
+know it assumes English.
+
+They run in a worker of the app (never on the page's thread) on the CPU, through WebAssembly - not
+WebGPU: onnxruntime-web's WebGPU build is a 25.6 MiB file, over what the site's host serves as one
+file, and the app loads code from its own address only. A model that is on the device is chosen
+by you and never swapped: deleted while in use, Search by meaning turns itself off and says why,
+and dictation loses its mic - no provider takes over. The files are kept in the browser's Cache
+Storage (`agent-app-device-models`); **Delete everything on this device** removes them; a backup
+does not carry them (they can be downloaded again).
+
+On an iPhone the browser closes a tab that takes too much memory, without a warning and at a
+limit it does not publish: Settings warns before the download of any model there, and does not
+offer Whisper small (over 200 MB) at all - nor on a device that says it has 2 GB of memory or
+less. Not tried on an iPhone yet.
+
 ## MCP servers
 
 Settings → MCP servers: an address (Streamable HTTP), a name (the prefix of its tools:

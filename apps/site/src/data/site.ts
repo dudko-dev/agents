@@ -40,7 +40,7 @@ export const SPONSORS = [
 ] as const
 
 /** When /terms/ last changed: shown at its top. */
-export const TERMS_UPDATED = '2026-11-29'
+export const TERMS_UPDATED = '2026-11-30'
 export const TITLE = 'Planning AI agents for Node and the browser'
 export const DESCRIPTION =
   'Open-source TypeScript agents that plan, call MCP tools, replan and answer. One loop for Node servers and for the browser, with React bindings and a live demo.'

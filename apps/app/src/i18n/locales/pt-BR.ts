@@ -429,6 +429,38 @@ const ptBR: Catalog = {
     'A busca por significado se desligou sozinha: {model} não está mais na lista de modelos de {provider}. Nada foi enviado para outro modelo, e os vetores foram apagados. Ative-a de novo para escolher um modelo.',
   'ks.semOffUnsaved':
     'A busca por significado se desligou sozinha: nenhum provedor estava salvo para fazer os vetores. Nada foi enviado para outro provedor, e os vetores foram apagados. Ative-a de novo para escolher quem os faz.',
+  'ks.semOffDevice':
+    'A busca por significado se desligou sozinha: o modelo deste dispositivo foi excluído.',
+  'od.title': 'Neste dispositivo',
+  'od.unsupported': 'Este navegador não consegue executar modelos no dispositivo.',
+  'od.tooBig':
+    'Este modelo é grande demais para este dispositivo: o navegador fecharia a aba enquanto ele roda. Escolha um menor ou um provedor.',
+  'od.downloading': 'Baixando: {loaded} de {total}',
+  'od.stop': 'Parar',
+  'od.ready': 'Baixado: {size} neste dispositivo. Funciona offline.',
+  'od.delete': 'Excluir o modelo baixado',
+  'od.stopped':
+    'Parado. Os arquivos que chegaram inteiros ficam guardados: baixar de novo continua dali.',
+  'od.failed': 'O download não terminou. Nada danificado fica guardado - tente de novo.',
+  'od.consentAsk': 'Baixar {model} neste dispositivo?',
+  'od.consentWhat':
+    '{size} do Hugging Face (huggingface.co), guardados neste navegador neste dispositivo. Depois funciona offline: nada do que você indexa ou fala sai do dispositivo. O ambiente de execução ({runtime}) vem deste site.',
+  'od.license': 'Licença: {license}.',
+  'od.heavy':
+    'Um modelo grande para este dispositivo: em um iPhone, ou um aparelho com pouca memória, o navegador pode fechar a aba enquanto ele roda. Teste primeiro com algo curto.',
+  'od.download': 'Baixar ({size})',
+  'od.start': 'Baixar o modelo ({size})…',
+  'od.semNote':
+    'O texto dos arquivos e conversas indexados é transformado em vetores pelo {model} neste dispositivo: nada é enviado, é grátis. Na primeira vez demora um pouco.',
+  'od.first': 'Baixe o modelo primeiro para ligar isto.',
+  'od.sttModel': 'Modelo neste dispositivo',
+  'od.sttNote':
+    'Sua voz vira texto pelo Whisper neste dispositivo: nada é enviado, é grátis. O Whisper base é mais rápido; o Whisper small erra menos (em russo, cerca de metade), mas tem três vezes o download e o trabalho.',
+  'od.messagesNote':
+    'Uma mensagem de voz fica guardada como arquivo do seu espaço de trabalho e é transcrita neste dispositivo antes de o assistente planejar a resposta.',
+  'od.sttMissing': 'o modelo não está neste dispositivo (baixe-o em Configurações → Voz)',
+  'od.sttFailed':
+    'o modelo deste dispositivo não conseguiu rodar (talvez falte memória ao navegador)',
   'ks.semSends':
     'Ativada, o texto dos seus arquivos e conversas indexados é enviado ao {provider} ({model}) com a sua chave, algumas partes por vez, e transformado em vetores - listas de números que representam o significado. Cada busca envia também a sua consulta. Os vetores ficam neste dispositivo; um backup não os leva (são refeitos a partir do texto). Desativar apaga-os.',
   'ks.semSwitchAsk':

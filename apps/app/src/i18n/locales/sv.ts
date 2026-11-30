@@ -422,6 +422,36 @@ const sv: Catalog = {
     'Sökning efter betydelse stängde av sig själv: {model} finns inte längre i listan över modeller hos {provider}. Inget skickades till någon annan modell, och vektorerna raderades. Slå på den igen för att välja en modell.',
   'ks.semOffUnsaved':
     'Sökning efter betydelse stängde av sig själv: ingen leverantör var sparad för att göra vektorerna. Inget skickades till någon annan leverantör, och vektorerna raderades. Slå på den igen för att välja vem som gör dem.',
+  'ks.semOffDevice':
+    'Sökning efter betydelse stängde av sig själv: modellen på den här enheten raderades.',
+  'od.title': 'På den här enheten',
+  'od.unsupported': 'Den här webbläsaren kan inte köra modeller på enheten.',
+  'od.tooBig':
+    'Den här modellen är för stor för den här enheten: webbläsaren skulle stänga fliken medan den körs. Välj en mindre, eller en leverantör.',
+  'od.downloading': 'Hämtar: {loaded} av {total}',
+  'od.stop': 'Stoppa',
+  'od.ready': 'Hämtad: {size} på den här enheten. Den fungerar offline.',
+  'od.delete': 'Radera den hämtade modellen',
+  'od.stopped': 'Stoppad. Filerna som kom hela sparas: en ny hämtning fortsätter därifrån.',
+  'od.failed': 'Hämtningen blev inte klar. Inget trasigt sparas - försök igen.',
+  'od.consentAsk': 'Hämta {model} till den här enheten?',
+  'od.consentWhat':
+    '{size} från Hugging Face (huggingface.co), sparas i den här webbläsaren på den här enheten. Sedan fungerar den offline: inget av det du indexerar eller säger lämnar enheten. Körmiljön ({runtime}) kommer från den här webbplatsen.',
+  'od.license': 'Licens: {license}.',
+  'od.heavy':
+    'En stor modell för den här enheten: på en iPhone, eller en enhet med lite minne, kan webbläsaren stänga fliken medan den körs. Prova den först på något kort.',
+  'od.download': 'Hämta ({size})',
+  'od.start': 'Hämta modellen ({size})…',
+  'od.semNote':
+    'Texten i de indexerade filerna och chattarna görs om till vektorer av {model} på den här enheten: inget skickas, det är gratis. Första gången tar det en stund.',
+  'od.first': 'Hämta modellen först för att slå på det här.',
+  'od.sttModel': 'Modell på den här enheten',
+  'od.sttNote':
+    'Din röst görs om till text av Whisper på den här enheten: inget skickas, det är gratis. Whisper base är snabbare; Whisper small gör färre fel (på ryska ungefär hälften), men är tre gånger så stor att hämta och köra.',
+  'od.messagesNote':
+    'Ett röstmeddelande sparas som en fil i din arbetsyta och skrivs ut på den här enheten innan assistenten planerar sitt svar.',
+  'od.sttMissing': 'modellen finns inte på den här enheten (hämta den under Inställningar → Röst)',
+  'od.sttFailed': 'modellen på den här enheten kunde inte köras (webbläsaren saknar kanske minne)',
   'ks.semSends':
     'När det är på skickas texten från dina indexerade filer och chattar till {provider} ({model}) med din nyckel, några delar i taget, och görs om till vektorer - listor med tal som står för betydelsen. Varje sökning skickar också sin fråga. Vektorerna stannar på den här enheten; en säkerhetskopia innehåller dem inte (de görs om från texten). Av raderar dem.',
   'ks.semSwitchAsk':

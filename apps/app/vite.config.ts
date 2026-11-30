@@ -38,12 +38,13 @@ const base = (process.env.APP_BASE ?? '/app/').replace(/\/*$/, '/')
  */
 const WORKER_FILES = new Set<string>()
 /**
- * The document workers (PDF → Markdown: 4.9 MB of WebAssembly; raster → SVG: 1.1 MB) are NOT part
+ * The document workers (PDF → Markdown: 4.9 MB of WebAssembly; raster → SVG: 1.1 MB) and the
+ * on-device models' worker (transformers.js + onnxruntime-web's 14.3 MB of WebAssembly) are NOT part
  * of the app shell: installing the app must not download megabytes for a tool most visits never
  * use. Each is fetched with the first PDF or the first trace, and kept then by the service
  * worker's run-time cache of `/assets/` (cache-first: sw-core.ts), so it works offline afterwards.
  */
-const LAZY_WORKER_ENTRY = /\/src\/tools\/docs\/[\w-]+\.worker\.ts$/
+const LAZY_WORKER_ENTRY = /\/src\/(tools\/docs|ondevice)\/[\w-]+\.worker\.ts$/
 /** Worker builds of their own that nothing starts (SQLite's Worker1): left out of the page's bundle. */
 const DEAD_WORKER_ENTRIES = new Set<string>()
 
@@ -217,6 +218,14 @@ export default defineConfig({
         find: '@dudko.dev/agent-web-react/styles.css',
         replacement: at('../../packages/agent-web-react/dist/styles.css'),
       },
+      // The on-device models (`src/ondevice/`): transformers.js imports onnxruntime-web's WebGPU
+      // build, whose WebAssembly is 25.6 MiB - over the 25 MiB a static asset may be on
+      // Cloudflare. Its WebAssembly-only build instead (CPU; 14.3 MB, its factory bundled): the
+      // file is the app's own, hashed under `/app/assets/`, never a CDN.
+      {
+        find: /^onnxruntime-web\/webgpu$/,
+        replacement: fileURLToPath(import.meta.resolve('onnxruntime-web/wasm')),
+      },
       // The `./mcp` entry (the elicitation queue the MCP manager hands the core): its own file.
       {
         find: '@dudko.dev/agent-web-react/mcp',
@@ -239,6 +248,8 @@ export default defineConfig({
       '@sqlite.org/sqlite-wasm',
       '@dudko.dev/pdf-to-md-core',
       '@dudko.dev/vectorize-core',
+      '@huggingface/transformers',
+      'onnxruntime-web',
     ],
   },
 })

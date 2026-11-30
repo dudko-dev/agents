@@ -415,6 +415,36 @@ const da: Catalog = {
     'Søgning efter betydning slog sig selv fra: {model} er ikke længere på listen over modeller hos {provider}. Intet blev sendt til en anden model, og vektorerne blev slettet. Slå den til igen for at vælge en model.',
   'ks.semOffUnsaved':
     'Søgning efter betydning slog sig selv fra: der var ikke gemt nogen udbyder til at lave vektorerne. Intet blev sendt til en anden udbyder, og vektorerne blev slettet. Slå den til igen for at vælge, hvem der laver dem.',
+  'ks.semOffDevice':
+    'Søgning efter betydning slog sig selv fra: modellen på denne enhed blev slettet.',
+  'od.title': 'På denne enhed',
+  'od.unsupported': 'Denne browser kan ikke køre modeller på enheden.',
+  'od.tooBig':
+    'Denne model er for stor til denne enhed: browseren ville lukke fanen, mens den kører. Vælg en mindre eller en udbyder.',
+  'od.downloading': 'Henter: {loaded} af {total}',
+  'od.stop': 'Stop',
+  'od.ready': 'Hentet: {size} på denne enhed. Den virker offline.',
+  'od.delete': 'Slet den hentede model',
+  'od.stopped': 'Stoppet. Filerne, der kom hele, er gemt: en ny hentning fortsætter derfra.',
+  'od.failed': 'Hentningen blev ikke færdig. Intet ødelagt er gemt - prøv igen.',
+  'od.consentAsk': 'Hent {model} til denne enhed?',
+  'od.consentWhat':
+    '{size} fra Hugging Face (huggingface.co), gemt i denne browser på denne enhed. Derefter virker den offline: intet af det, du indekserer eller siger, forlader enheden. Afviklingsmiljøet ({runtime}) kommer fra dette websted.',
+  'od.license': 'Licens: {license}.',
+  'od.heavy':
+    'En stor model til denne enhed: på en iPhone eller en enhed med lidt hukommelse kan browseren lukke fanen, mens den kører. Prøv den først på noget kort.',
+  'od.download': 'Hent ({size})',
+  'od.start': 'Hent modellen ({size})…',
+  'od.semNote':
+    'Teksten i de indekserede filer og chats bliver til vektorer med {model} på denne enhed: intet sendes, det er gratis. Første gang tager det et stykke tid.',
+  'od.first': 'Hent først modellen for at slå det til.',
+  'od.sttModel': 'Model på denne enhed',
+  'od.sttNote':
+    'Din stemme bliver til tekst med Whisper på denne enhed: intet sendes, det er gratis. Whisper base er hurtigere; Whisper small laver færre fejl (på russisk cirka halvt så mange), men er tre gange så stor at hente og køre.',
+  'od.messagesNote':
+    'En talebesked gemmes som en fil i dit arbejdsområde og skrives ud på denne enhed, før assistenten planlægger sit svar.',
+  'od.sttMissing': 'modellen er ikke på denne enhed (hent den under Indstillinger → Stemme)',
+  'od.sttFailed': 'modellen på denne enhed kunne ikke køre (browseren mangler måske hukommelse)',
   'ks.semSends':
     'Når det er slået til, sendes teksten fra dine indekserede filer og chats til {provider} ({model}) med din nøgle, nogle dele ad gangen, og laves om til vektorer - lister af tal, der står for betydningen. Hver søgning sender også sin forespørgsel. Vektorerne bliver på denne enhed; en backup indeholder dem ikke (de laves igen ud fra teksten). Slår du det fra, slettes de.',
   'ks.semSwitchAsk':

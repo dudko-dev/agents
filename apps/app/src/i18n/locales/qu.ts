@@ -435,6 +435,39 @@ const qu: Catalog = {
     'Ima niyasqanman hina maskayqa kikillanmanta wañukurqan: {model} manañam {provider} nisqapa modelonkunapa listanpichu. Manam imapas huk modeloman kachakurqanchu, vectorkunataq chinkachisqa karqan. Wakmanta prendey huk modelota akllanaykipaq.',
   'ks.semOffUnsaved':
     'Ima niyasqanman hina maskayqa kikillanmanta wañukurqan: manam mayqan proveedorpas vectorkunata ruranampaq waqaychasqachu karqan. Manam imapas huk proveedorman kachakurqanchu, vectorkunataq chinkachisqa karqan. Wakmanta prendey, pichus ruranqa chayta akllanaykipaq.',
+  'ks.semOffDevice':
+    'Yuyaynin maskayqa kikinmanta wañuchikurqan: kay antawapi modeloqa qullusqam karqan.',
+  'od.title': 'Kay antawapi',
+  'od.unsupported': 'Kay maskanaqa manam atinchu modelokunata antawapi llamk’achiyta.',
+  'od.tooBig':
+    'Kay modeloqa ancha hatunmi kay antawapaq: maskanaqa llamk’ashaqtin wichq’anmanmi. Aswan huch’uyta akllay, utaq huk qukuqta.',
+  'od.downloading': 'Uraykachichkan: {loaded} {total}manta',
+  'od.stop': 'Sayachiy',
+  'od.ready': 'Uraykachisqañam: {size} kay antawapi. Mana llikawan llamk’an.',
+  'od.delete': 'Uraykachisqa modelota qulluy',
+  'od.stopped':
+    'Sayachisqa. Hunt’asqa chayamuq willañiqikunaqa waqaychasqam: wakmanta uraykachiyqa chaymanta purin.',
+  'od.failed':
+    'Uraykachiyqa manam tukurqanchu. Manam ima p’akisqapas waqaychakunchu - wakmanta ruray.',
+  'od.consentAsk': '¿{model} kay antawaman uraykachinkichu?',
+  'od.consentWhat':
+    '{size} Hugging Face (huggingface.co) nisqamanta, kay maskanapi kay antawapi waqaychasqa. Chaymantaqa mana llikawan llamk’an: manam imapas ñiqichasqayki nitaq rimasqayki antawamanta lluqsinchu. Llamk’achiqnin ({runtime}) kay k’itimanta hamun.',
+  'od.license': 'Saqillay: {license}.',
+  'od.heavy':
+    'Kay antawapaq hatun modelo: iPhone-pi, utaq pisi yuyayniyuq antawapi, maskanaqa llamk’ashaqtin wichq’anmanmi. Ñawpaqta huk pisi kaqwan pruebay.',
+  'od.download': 'Uraykachiy ({size})',
+  'od.start': 'Modelota uraykachiy ({size})…',
+  'od.semNote':
+    'Ñiqichasqa willañiqikunapa rimanakuykunapa qillqanqa vector-man tukun {model} nisqawan kay antawapi: manam imapas kachasqachu, mana qullqiyuqmi. Ñawpaq kutipiqa unayllan.',
+  'od.first': 'Kayta hap’ichinapaq ñawpaqta modelota uraykachiy.',
+  'od.sttModel': 'Kay antawapi modelo',
+  'od.sttNote':
+    'Kunkaykiqa qillqaman tukun Whisper nisqawan kay antawapi: manam imapas kachasqachu, mana qullqiyuqmi. Whisper base aswan utqaymi; Whisper small aswan pisita pantan (runasimi rusopi kuskan hina), ichaqa kinsa kuti aswan hatunmi uraykachiypi llamk’aypipas.',
+  'od.messagesNote':
+    'Kunka willakuyqa llamk’anaykipa willañiqinhinam waqaychakun, kay antawapitaq qillqakun yanapaqpa kutichiyninta yuyaymanachkaptin.',
+  'od.sttMissing': 'modeloqa manam kay antawapichu (Churanakuna → Kunka nisqapi uraykachiy)',
+  'od.sttFailed':
+    'kay antawapi modeloqa manam llamk’ayta atirqanchu (maskanaqa yuyayninta pisichkanmanmi)',
   'ks.semSends':
     'Prendesqa kaptinqa, indexasqa archivoykikunapa chatniykikunapa qillqan {provider} ({model}) nisqaman llaveykiwan kachakun, as asllamanta, hinaspa vectorman tukun - ima niyasqanta rikuchiq yupay listakuna. Sapa maskaypas tapukuyninta kachan. Vectorkunaqa kay dispositivopi qhepakun; copia de seguridadqa manam apanchu (qillqamanta wakmanta rurakun). Wañuchiyqa chinkachin.',
   'ks.semSwitchAsk':

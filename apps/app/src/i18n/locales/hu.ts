@@ -429,6 +429,38 @@ const hu: Catalog = {
     'A jelentés szerinti keresés magától kikapcsolt: a(z) {model} már nincs a(z) {provider} modelljeinek listáján. Semmi sem ment más modellhez, a vektorok pedig törlődtek. Kapcsolja be újra, hogy modellt válasszon.',
   'ks.semOffUnsaved':
     'A jelentés szerinti keresés magától kikapcsolt: nem volt elmentve szolgáltató, amely a vektorokat készíti. Semmi sem ment más szolgáltatóhoz, a vektorok pedig törlődtek. Kapcsolja be újra, hogy kiválassza, ki készítse őket.',
+  'ks.semOffDevice':
+    'A jelentés szerinti keresés magától kikapcsolt: az eszközön lévő modellt törölték.',
+  'od.title': 'Ezen az eszközön',
+  'od.unsupported': 'Ez a böngésző nem tud modelleket futtatni az eszközön.',
+  'od.tooBig':
+    'Ez a modell túl nagy ehhez az eszközhöz: a böngésző futás közben bezárná a lapot. Válasszon kisebbet vagy egy szolgáltatót.',
+  'od.downloading': 'Letöltés: {loaded} / {total}',
+  'od.stop': 'Leállítás',
+  'od.ready': 'Letöltve: {size} ezen az eszközön. Offline is működik.',
+  'od.delete': 'A letöltött modell törlése',
+  'od.stopped':
+    'Leállítva. A teljesen megérkezett fájlok megmaradnak: az újabb letöltés onnan folytatja.',
+  'od.failed': 'A letöltés nem fejeződött be. Semmi sérült nem marad meg - próbálja újra.',
+  'od.consentAsk': 'Letölti a(z) {model} modellt erre az eszközre?',
+  'od.consentWhat':
+    '{size} a Hugging Face-ről (huggingface.co), ebben a böngészőben tárolva ezen az eszközön. Utána offline is működik: semmi, amit indexel vagy mond, nem hagyja el az eszközt. A futtatókörnyezet ({runtime}) erről az oldalról jön.',
+  'od.license': 'Licenc: {license}.',
+  'od.heavy':
+    'Nagy modell ehhez az eszközhöz: iPhone-on vagy kevés memóriájú eszközön a böngésző futás közben bezárhatja a lapot. Először valami röviddel próbálja ki.',
+  'od.download': 'Letöltés ({size})',
+  'od.start': 'A modell letöltése ({size})…',
+  'od.semNote':
+    'Az indexelt fájlok és csevegések szövegét a(z) {model} alakítja vektorokká ezen az eszközön: semmit sem küld el, ingyenes. Első alkalommal eltart egy ideig.',
+  'od.first': 'A bekapcsoláshoz előbb töltse le a modellt.',
+  'od.sttModel': 'Modell ezen az eszközön',
+  'od.sttNote':
+    'A hangját a Whisper alakítja szöveggé ezen az eszközön: semmit sem küld el, ingyenes. A Whisper base gyorsabb; a Whisper small kevesebbet hibázik (oroszul nagyjából felannyit), de háromszor akkora letöltés és munka.',
+  'od.messagesNote':
+    'A hangüzenet a munkaterület fájljaként marad meg, és ezen az eszközön íródik át, mielőtt az asszisztens megtervezi a válaszát.',
+  'od.sttMissing': 'a modell nincs ezen az eszközön (töltse le a Beállítások → Hang részben)',
+  'od.sttFailed':
+    'az eszközön lévő modell nem tudott futni (lehet, hogy a böngészőnek kevés a memóriája)',
   'ks.semSends':
     'Bekapcsolva az indexelt fájlok és csevegések szövege az Ön kulcsával a(z) {provider} szolgáltatóhoz ({model}) kerül, egyszerre néhány rész, és vektorokká alakul - a jelentést kifejező számsorokká. Minden keresés a kérdését is elküldi. A vektorok ezen az eszközön maradnak; a biztonsági mentés nem tartalmazza őket (a szövegből újra elkészülnek). A kikapcsolás törli őket.',
   'ks.semSwitchAsk':

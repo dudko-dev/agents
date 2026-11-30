@@ -27,7 +27,10 @@ import type { SemanticOff } from '../../state/settings.ts'
 import { getLessonsStore, useLessons } from '../../memory/lesson-store.ts'
 import { LESSON_LIMITS, lessonSources } from '../../memory/lessons.ts'
 import { getFactsStore, useFacts, type FactResult } from '../../memory/store.ts'
+import { useDeviceModel } from '../../ondevice/client.ts'
+import { DEVICE_EMBEDDING_MODEL, browserAbility, deviceFit } from '../../ondevice/models.ts'
 import { Dialog } from '../Dialog.tsx'
+import { DeviceModel } from './DeviceModel.tsx'
 import { memoryProblem } from './memory-text.ts'
 import { Switch } from './Switch.tsx'
 
@@ -277,19 +280,22 @@ const AddNote = ({ full }: { full: boolean }) => {
   )
 }
 
+/** Who embeds: a connected provider, or the model on this device (`ondevice/`). */
+export type Embeds = ProviderId | 'device'
+
 /** Search by meaning, as Settings shows and sets it (`App`). */
 export interface SemanticSettings {
   enabled: boolean
-  /** On - with the provider and the model shown, which are saved and alone embed - or off. */
-  onEnabled: (on: boolean, chosen?: { provider: ProviderId; model: string }) => void
+  /** On - with the provider (or the device) and the model shown, which are saved and alone embed - or off. */
+  onEnabled: (on: boolean, chosen?: { provider: Embeds; model: string }) => void
   /** Off: the provider Settings suggests (undefined: none can); on: the one saved. */
-  provider: ProviderId | undefined
-  onProvider: (id: ProviderId) => void
+  provider: Embeds | undefined
+  onProvider: (id: Embeds) => void
   /** Off: the person's model of that provider (undefined: the app's pick); on: the one saved. */
   model: string | undefined
   onModel: (id: string | undefined) => void
   /** On: the person switches to another provider or model - everything is embedded again. */
-  onSwitch: (provider: ProviderId, model: string) => void
+  onSwitch: (provider: Embeds, model: string) => void
   /** Why it turned itself off (until it is turned on again). */
   stopped?: SemanticOff
 }
@@ -336,12 +342,17 @@ const SemanticSearch = ({
   const progress = useSyncExternalStore(onProgress, currentProgress, currentProgress)
   const on = semantic.enabled
   // While on: a switch the person is choosing - nothing changes until it is confirmed.
-  const [draft, setDraft] = useState<{ provider: ProviderId; model?: string } | undefined>()
+  const [draft, setDraft] = useState<{ provider: Embeds; model?: string } | undefined>()
   useEffect(() => {
     if (!on) setDraft(undefined)
   }, [on])
   const able = connected.filter(canEmbed)
-  const provider = draft?.provider ?? semantic.provider
+  // The model on this device is offered beside the providers where the browser can run it.
+  const deviceOffered = deviceFit(DEVICE_EMBEDDING_MODEL, browserAbility()) !== 'unsupported'
+  const deviceStatus = useDeviceModel(DEVICE_EMBEDDING_MODEL)
+  const embeds = draft?.provider ?? semantic.provider
+  const onDevice = embeds === 'device'
+  const provider: ProviderId | undefined = embeds === 'device' ? undefined : embeds
   const models = useModels(provider)
   const listed =
     models.record && models.record.provider === provider ? models.record.listing.models : []
@@ -363,9 +374,10 @@ const SemanticSearch = ({
       : estimate.usd < 0.01
         ? `< ${usd(0.01)}`
         : usd(estimate.usd)
-  const unable = able.length === 0
+  const unable = able.length === 0 && !deviceOffered
+  const deviceReady = deviceStatus.state === 'ready'
   const stateText = on ? STATE_TEXT[progress.state] : undefined
-  const choose = (next: { provider: ProviderId; model?: string }) => {
+  const choose = (next: { provider: Embeds; model?: string }) => {
     if (!on) return
     const same =
       next.provider === semantic.provider && (next.model ?? semantic.model) === semantic.model
@@ -385,10 +397,13 @@ const SemanticSearch = ({
         <Switch
           checked={on && !unable}
           label={t('ks.semOn')}
-          disabled={unable || (!on && !(provider && pick))}
+          disabled={unable || (!on && !(onDevice ? deviceReady : provider && pick))}
           onChange={(next) =>
             next
-              ? provider && pick && semantic.onEnabled(true, { provider, model: pick.model.id })
+              ? onDevice
+                ? deviceReady &&
+                  semantic.onEnabled(true, { provider: 'device', model: DEVICE_EMBEDDING_MODEL })
+                : provider && pick && semantic.onEnabled(true, { provider, model: pick.model.id })
               : semantic.onEnabled(false)
           }
         />
@@ -397,12 +412,14 @@ const SemanticSearch = ({
         <p className="note" data-testid="semantic-stopped" data-reason={stopped.reason}>
           {stopped.reason === 'unsaved'
             ? t('ks.semOffUnsaved')
-            : stopped.reason === 'model'
-              ? t('ks.semOffModel', {
-                  provider: PROVIDERS[stopped.provider].label,
-                  model: stopped.model ?? '',
-                })
-              : t('ks.semOffProvider', { provider: PROVIDERS[stopped.provider].label })}
+            : stopped.reason === 'device'
+              ? t('ks.semOffDevice')
+              : stopped.reason === 'model'
+                ? t('ks.semOffModel', {
+                    provider: PROVIDERS[stopped.provider].label,
+                    model: stopped.model ?? '',
+                  })
+                : t('ks.semOffProvider', { provider: PROVIDERS[stopped.provider].label })}
         </p>
       )}
       {unable && (
@@ -410,15 +427,15 @@ const SemanticSearch = ({
           {t('ks.semNoProvider')}
         </p>
       )}
-      {!unable && able.length > 1 && (
+      {!unable && able.length + (deviceOffered ? 1 : 0) > 1 && (
         <label className="field">
           <span className="field__label">{t('chat.provider')}</span>
           <select
             className="select"
             data-testid="semantic-provider"
-            value={provider ?? ''}
+            value={embeds ?? ''}
             onChange={(e) => {
-              const id = e.target.value as ProviderId
+              const id = e.target.value as Embeds
               if (on) choose({ provider: id })
               else semantic.onProvider(id)
             }}
@@ -429,6 +446,7 @@ const SemanticSearch = ({
                 {PROVIDERS[id].label}
               </option>
             ))}
+            {deviceOffered && <option value="device">{t('od.title')}</option>}
           </select>
         </label>
       )}
@@ -459,6 +477,19 @@ const SemanticSearch = ({
           {t('ks.semNoModel', { provider: name })}
         </p>
       )}
+      {!unable && onDevice && (
+        <>
+          <p className="note" data-testid="semantic-sends" data-engine="device">
+            {t('od.semNote', { model: DEVICE_EMBEDDING_MODEL })}
+          </p>
+          <DeviceModel id={DEVICE_EMBEDDING_MODEL} />
+          {!on && !deviceReady && (
+            <p className="muted small" data-testid="semantic-device-first">
+              {t('od.first')}
+            </p>
+          )}
+        </>
+      )}
       {!unable && provider && pick && !draft && (
         <p className="note" data-testid="semantic-sends">
           {t('ks.semSends', { provider: name, model: pick.model.label })}
@@ -467,6 +498,11 @@ const SemanticSearch = ({
       {!unable && draft && provider && pick && (
         <p className="note" data-testid="semantic-switch">
           {t('ks.semSwitchAsk', { provider: name, model: pick.model.label })}
+        </p>
+      )}
+      {!unable && draft && onDevice && (
+        <p className="note" data-testid="semantic-switch">
+          {t('ks.semSwitchAsk', { provider: t('od.title'), model: DEVICE_EMBEDDING_MODEL })}
         </p>
       )}
       {!unable && estimate && tokens > 0 && (
@@ -482,10 +518,15 @@ const SemanticSearch = ({
             type="button"
             className="btn btn--primary"
             data-testid="semantic-switch-confirm"
-            disabled={!(provider && pick)}
+            disabled={onDevice ? !deviceReady : !(provider && pick)}
             onClick={() => {
-              if (!provider || !pick) return
-              semantic.onSwitch(provider, pick.model.id)
+              if (onDevice) {
+                if (!deviceReady) return
+                semantic.onSwitch('device', DEVICE_EMBEDDING_MODEL)
+              } else {
+                if (!provider || !pick) return
+                semantic.onSwitch(provider, pick.model.id)
+              }
               setDraft(undefined)
             }}
           >

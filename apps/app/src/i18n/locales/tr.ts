@@ -418,6 +418,35 @@ const tr: Catalog = {
     'Anlama göre arama kendiliğinden kapandı: {model} artık {provider} modelleri listesinde yok. Başka bir modele hiçbir şey gönderilmedi ve vektörler silindi. Bir model seçmek için yeniden açın.',
   'ks.semOffUnsaved':
     'Anlama göre arama kendiliğinden kapandı: vektörleri yapacak bir sağlayıcı kaydedilmemişti. Başka bir sağlayıcıya hiçbir şey gönderilmedi ve vektörler silindi. Onları kimin yapacağını seçmek için yeniden açın.',
+  'ks.semOffDevice': 'Anlama göre arama kendiliğinden kapandı: bu cihazdaki model silindi.',
+  'od.title': 'Bu cihazda',
+  'od.unsupported': 'Bu tarayıcı modelleri cihazda çalıştıramaz.',
+  'od.tooBig':
+    'Bu model bu cihaz için fazla büyük: çalışırken tarayıcı sekmeyi kapatır. Daha küçük bir model ya da bir sağlayıcı seçin.',
+  'od.downloading': 'İndiriliyor: {loaded} / {total}',
+  'od.stop': 'Durdur',
+  'od.ready': 'İndirildi: bu cihazda {size}. Çevrimdışı çalışır.',
+  'od.delete': 'İndirilen modeli sil',
+  'od.stopped': 'Durduruldu. Tam gelen dosyalar saklanır: yeniden indirme oradan devam eder.',
+  'od.failed': 'İndirme tamamlanmadı. Bozuk hiçbir şey saklanmadı - yeniden deneyin.',
+  'od.consentAsk': '{model} bu cihaza indirilsin mi?',
+  'od.consentWhat':
+    'Hugging Face’ten (huggingface.co) {size}, bu cihazda bu tarayıcıda saklanır. Sonrasında çevrimdışı çalışır: dizinlediğiniz ya da söylediğiniz hiçbir şey cihazdan çıkmaz. Çalışma ortamı ({runtime}) bu siteden gelir.',
+  'od.license': 'Lisans: {license}.',
+  'od.heavy':
+    'Bu cihaz için büyük bir model: iPhone’da ya da belleği az bir cihazda tarayıcı, model çalışırken sekmeyi kapatabilir. Önce kısa bir şeyle deneyin.',
+  'od.download': 'İndir ({size})',
+  'od.start': 'Modeli indir ({size})…',
+  'od.semNote':
+    'Dizinlenen dosya ve sohbetlerin metni bu cihazda {model} ile vektörlere dönüştürülür: hiçbir şey gönderilmez, ücretsizdir. İlk seferde biraz zaman alır.',
+  'od.first': 'Bunu açmak için önce modeli indirin.',
+  'od.sttModel': 'Bu cihazdaki model',
+  'od.sttNote':
+    'Sesiniz bu cihazda Whisper ile metne dönüştürülür: hiçbir şey gönderilmez, ücretsizdir. Whisper base daha hızlıdır; Whisper small daha az hata yapar (Rusçada yaklaşık yarısı kadar) ama indirmesi ve işi üç kat fazladır.',
+  'od.messagesNote':
+    'Sesli mesaj çalışma alanınızda bir dosya olarak saklanır ve asistan yanıtını planlamadan önce bu cihazda yazıya dökülür.',
+  'od.sttMissing': 'model bu cihazda değil (Ayarlar → Ses bölümünden indirin)',
+  'od.sttFailed': 'bu cihazdaki model çalışamadı (tarayıcının belleği yetmiyor olabilir)',
   'ks.semSends':
     'Açıkken dizine alınmış dosyalarınızın ve sohbetlerinizin metni anahtarınızla {provider} ({model}) sağlayıcısına birkaç parça halinde gönderilir ve vektörlere - anlamı temsil eden sayı listelerine - dönüştürülür. Her arama sorgusunu da gönderir. Vektörler bu cihazda kalır; bir yedek bunları taşımaz (metinden yeniden yapılır). Kapatmak onları siler.',
   'ks.semSwitchAsk':

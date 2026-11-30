@@ -434,6 +434,40 @@ const de: Catalog = {
     'Die Suche nach Bedeutung hat sich selbst ausgeschaltet: {model} steht nicht mehr in der Modellliste von {provider}. An kein anderes Modell wurde etwas gesendet, und die Vektoren wurden gelöscht. Schalten Sie sie wieder ein, um ein Modell zu wählen.',
   'ks.semOffUnsaved':
     'Die Suche nach Bedeutung hat sich selbst ausgeschaltet: Es war kein Anbieter gespeichert, der die Vektoren erstellt. An keinen anderen Anbieter wurde etwas gesendet, und die Vektoren wurden gelöscht. Schalten Sie sie wieder ein, um zu wählen, wer sie erstellt.',
+  'ks.semOffDevice':
+    'Die Suche nach Bedeutung hat sich selbst ausgeschaltet: Das Modell auf diesem Gerät wurde gelöscht.',
+  'od.title': 'Auf diesem Gerät',
+  'od.unsupported': 'Dieser Browser kann keine Modelle auf dem Gerät ausführen.',
+  'od.tooBig':
+    'Dieses Modell ist für dieses Gerät zu groß: Der Browser würde den Tab schließen, während es läuft. Wählen Sie ein kleineres oder einen Anbieter.',
+  'od.downloading': 'Wird geladen: {loaded} von {total}',
+  'od.stop': 'Stoppen',
+  'od.ready': 'Geladen: {size} auf diesem Gerät. Es funktioniert offline.',
+  'od.delete': 'Geladenes Modell löschen',
+  'od.stopped':
+    'Gestoppt. Die vollständig angekommenen Dateien bleiben: Erneutes Laden macht dort weiter.',
+  'od.failed':
+    'Der Download wurde nicht fertig. Nichts Beschädigtes wird behalten - versuchen Sie es erneut.',
+  'od.consentAsk': '{model} auf dieses Gerät laden?',
+  'od.consentWhat':
+    '{size} von Hugging Face (huggingface.co), gespeichert in diesem Browser auf diesem Gerät. Danach funktioniert es offline: Nichts von dem, was Sie indexieren oder sagen, verlässt das Gerät. Die Laufzeit ({runtime}) kommt von dieser Website.',
+  'od.license': 'Lizenz: {license}.',
+  'od.heavy':
+    'Ein großes Modell für dieses Gerät: Auf einem iPhone oder einem Gerät mit wenig Speicher kann der Browser den Tab schließen, während es läuft. Probieren Sie es zuerst mit etwas Kurzem.',
+  'od.download': 'Laden ({size})',
+  'od.start': 'Modell laden ({size})…',
+  'od.semNote':
+    'Der Text der indexierten Dateien und Chats wird von {model} auf diesem Gerät in Vektoren umgewandelt: Nichts wird gesendet, es ist kostenlos. Beim ersten Mal dauert es eine Weile.',
+  'od.first': 'Laden Sie zuerst das Modell, um dies einzuschalten.',
+  'od.sttModel': 'Modell auf diesem Gerät',
+  'od.sttNote':
+    'Ihre Stimme wird von Whisper auf diesem Gerät in Text umgewandelt: Nichts wird gesendet, es ist kostenlos. Whisper base ist schneller; Whisper small macht weniger Fehler (auf Russisch etwa halb so viele), ist aber dreimal so groß beim Laden und bei der Arbeit.',
+  'od.messagesNote':
+    'Eine Sprachnachricht wird als Datei Ihres Arbeitsbereichs gespeichert und auf diesem Gerät transkribiert, bevor der Assistent seine Antwort plant.',
+  'od.sttMissing':
+    'das Modell ist nicht auf diesem Gerät (laden Sie es unter Einstellungen → Sprache)',
+  'od.sttFailed':
+    'das Modell auf diesem Gerät konnte nicht laufen (dem Browser fehlt vielleicht Speicher)',
   'ks.semSends':
     'Eingeschaltet wird der Text Ihrer indexierten Dateien und Chats mit Ihrem Schlüssel an {provider} ({model}) gesendet, einige Teile auf einmal, und in Vektoren verwandelt - Zahlenreihen, die für die Bedeutung stehen. Jede Suche sendet auch ihre Anfrage. Die Vektoren bleiben auf diesem Gerät; eine Sicherung enthält sie nicht (sie werden aus dem Text neu erstellt). Ausschalten löscht sie.',
   'ks.semSwitchAsk':

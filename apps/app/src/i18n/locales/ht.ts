@@ -408,6 +408,35 @@ const ht: Catalog = {
     'Rechèch pa sans fèmen poukont li: {model} pa nan lis modèl {provider} yo ankò. Yo pa voye anyen bay yon lòt modèl, epi yo efase vektè yo. Limen l ankò pou w chwazi yon modèl.',
   'ks.semOffUnsaved':
     'Rechèch pa sans fèmen poukont li: pa t gen okenn founisè ki te anrejistre pou fè vektè yo. Yo pa voye anyen bay yon lòt founisè, epi yo efase vektè yo. Limen l ankò pou w chwazi kiyès ki fè yo.',
+  'ks.semOffDevice': 'Rechèch pa sans lan etenn poukont li: yo efase modèl ki te sou aparèy sa a.',
+  'od.title': 'Sou aparèy sa a',
+  'od.unsupported': 'Navigatè sa a pa ka fè modèl yo mache sou aparèy la.',
+  'od.tooBig':
+    'Modèl sa a twò gwo pou aparèy sa a: navigatè a ta fèmen onglè a pandan l ap mache. Chwazi yon pi piti, oswa yon founisè.',
+  'od.downloading': 'Ap telechaje: {loaded} sou {total}',
+  'od.stop': 'Kanpe',
+  'od.ready': 'Telechaje: {size} sou aparèy sa a. Li mache san entènèt.',
+  'od.delete': 'Efase modèl ki telechaje a',
+  'od.stopped': 'Kanpe. Fichye ki te rive antye yo rete: si ou telechaje ankò, l ap kontinye la.',
+  'od.failed': 'Telechajman an pa fini. Yo pa kenbe anyen ki kase - eseye ankò.',
+  'od.consentAsk': 'Telechaje {model} sou aparèy sa a?',
+  'od.consentWhat':
+    '{size} soti nan Hugging Face (huggingface.co), kenbe nan navigatè sa a sou aparèy sa a. Apre sa li mache san entènèt: anyen ou endekse oswa ou di pa kite aparèy la. Motè li ({runtime}) soti nan sit sa a.',
+  'od.license': 'Lisans: {license}.',
+  'od.heavy':
+    'Yon gwo modèl pou aparèy sa a: sou yon iPhone, oswa yon aparèy ki gen ti memwa, navigatè a ka fèmen onglè a pandan l ap mache. Eseye l sou yon bagay kout anvan.',
+  'od.download': 'Telechaje ({size})',
+  'od.start': 'Telechaje modèl la ({size})…',
+  'od.semNote':
+    '{model} sou aparèy sa a fè tèks fichye ak chat ki endekse yo tounen vektè: anyen pa voye, li gratis. Premye fwa a li pran yon ti tan.',
+  'od.first': 'Telechaje modèl la anvan pou w ka limen sa a.',
+  'od.sttModel': 'Modèl sou aparèy sa a',
+  'od.sttNote':
+    'Whisper sou aparèy sa a fè vwa w tounen tèks: anyen pa voye, li gratis. Whisper base pi rapid; Whisper small fè mwens erè (an ris anviwon mwatye), men li twa fwa pi gwo pou telechaje ak pou travay.',
+  'od.messagesNote':
+    'Yon mesaj vokal rete kòm yon fichye nan espas travay ou epi yo transkri l sou aparèy sa a anvan asistan an planifye repons li.',
+  'od.sttMissing': 'modèl la pa sou aparèy sa a (telechaje l nan Paramèt → Vwa)',
+  'od.sttFailed': 'modèl ki sou aparèy sa a pa t ka mache (petèt navigatè a manke memwa)',
   'ks.semSends':
     'Lè l limen, tèks fichye ak chat ou ki endekse yo voye bay {provider} ({model}) ak kle ou, kèk pati alafwa, epi yo tounen vektè - lis chif ki reprezante sans lan. Chak rechèch voye demann li tou. Vektè yo rete sou aparèy sa a; yon backup pa pote yo (yo refè yo ak tèks la). Fèmen l efase yo.',
   'ks.semSwitchAsk':

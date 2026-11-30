@@ -17,6 +17,7 @@ import {
 import type { McpElicitationResult, PendingElicitation } from '@dudko.dev/agent-web-react/mcp'
 import { APP_SANDBOX } from '../mcp/app-sandbox.ts'
 import { synthesizeWith, transcribeWith } from '../agent/voice.ts'
+import { transcribeOnDeviceWith } from '../ondevice/adapters.ts'
 import {
   lessonEventOf,
   lessonTextOf,
@@ -550,15 +551,21 @@ export const ChatScreen = ({
   // Dictation through the person's provider: the React package's recorder, then ONE call to that
   // provider's speech-to-text model with its key (decrypted at the call). The browser's own
   // service only when the person chose it (Settings: Voice).
+  // On this device: the same recorder, the recording to the on-device Whisper (nothing sent).
   const dictating = voice.dictation?.engine === 'provider' ? voice.dictation.choice : undefined
+  const dictatingHere = voice.dictation?.engine === 'device' ? voice.dictation.model : undefined
   const createRecognizer = useMemo(
     () =>
       dictating
         ? createRecordingRecognizer({
             transcribe: transcribeWith(dictating, { credential: getCredential, t }),
           })
-        : undefined,
-    [dictating, t],
+        : dictatingHere
+          ? createRecordingRecognizer({
+              transcribe: transcribeOnDeviceWith(dictatingHere, locale, t),
+            })
+          : undefined,
+    [dictating, dictatingHere, locale, t],
   )
   // Read aloud: the device's voices (the default), or the provider's (its key, at each Listen).
   const reading = voice.readAloud

@@ -163,6 +163,11 @@ export interface Embedder {
   key: string
   /** Texts one request may carry, as the provider takes them (the app sends at most its own bound). */
   maxPerCall?: number
+  /**
+   * A model on THIS device (`ondevice/`): nothing is sent, nothing costs, no quota - the
+   * per-minute bounds do not apply (the device's CPU is the bound: small batches in a worker).
+   */
+  local?: boolean
   embed(
     texts: string[],
     purpose: 'document' | 'query',

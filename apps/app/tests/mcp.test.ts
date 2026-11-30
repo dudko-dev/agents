@@ -542,7 +542,19 @@ describe('the Content-Security-Policy of /app/*, and what it relies on', () => {
     // With connect-src open to https, what stands between the page and an arbitrary host is the
     // code: no `fetch` but these, no XMLHttpRequest, WebSocket, EventSource or beacon at all.
     const callers = sources.filter((s) => /(^|[^.\w])fetch\(/.test(s.code)).map((s) => s.path)
-    assert.deepEqual(callers.sort(), ['providers/http.ts', 'pwa/sw.ts'])
+    // The on-device models' worker downloads a model's files - only through `downloadModel`'s
+    // guards (the person's yes, the catalogue's Hugging Face addresses, where the answer landed,
+    // the sizes: tests/ondevice.test.ts); its runtime makes none (`env.fetch` refuses).
+    assert.deepEqual(callers.sort(), [
+      'ondevice/ondevice.worker.ts',
+      'providers/http.ts',
+      'pwa/sw.ts',
+    ])
+    assert.match(
+      read('ondevice/ondevice.worker.ts'),
+      /await downloadModel\(req\.model, \{\s*consent: req\.consent,\s*fetch: \(url, init\) => fetch\(url, init\),/,
+    )
+    assert.equal(read('ondevice/ondevice.worker.ts').match(/fetch\(/g)?.length, 1)
     assert.match(read('mcp/fetch.ts'), /fetchImpl: typeof fetch = fetch/)
     assert.match(read('mcp/fetch.ts'), /fetchImpl\(input, \{ \.\.\.init, redirect: 'error' \}\)/)
     assert.match(read('providers/http.ts'), /fetch\(input, \{ \.\.\.init, redirect: 'error' \}\)/)

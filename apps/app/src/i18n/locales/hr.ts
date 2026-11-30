@@ -426,6 +426,38 @@ const hr: Catalog = {
     'Pretraživanje po značenju samo se isključilo: {model} više nije na popisu modela pružatelja {provider}. Ništa nije poslano drugom modelu, a vektori su izbrisani. Ponovno ga uključite da biste odabrali model.',
   'ks.semOffUnsaved':
     'Pretraživanje po značenju samo se isključilo: nije bio spremljen nijedan pružatelj koji izrađuje vektore. Ništa nije poslano drugom pružatelju, a vektori su izbrisani. Ponovno ga uključite da biste odabrali tko ih izrađuje.',
+  'ks.semOffDevice':
+    'Pretraživanje po značenju samo se isključilo: model na ovom uređaju je izbrisan.',
+  'od.title': 'Na ovom uređaju',
+  'od.unsupported': 'Ovaj preglednik ne može pokretati modele na uređaju.',
+  'od.tooBig':
+    'Ovaj je model prevelik za ovaj uređaj: preglednik bi zatvorio karticu dok radi. Odaberite manji ili pružatelja usluge.',
+  'od.downloading': 'Preuzimanje: {loaded} od {total}',
+  'od.stop': 'Zaustavi',
+  'od.ready': 'Preuzeto: {size} na ovom uređaju. Radi bez mreže.',
+  'od.delete': 'Izbriši preuzeti model',
+  'od.stopped':
+    'Zaustavljeno. Datoteke koje su stigle cijele su zadržane: novo preuzimanje nastavlja odande.',
+  'od.failed': 'Preuzimanje nije završilo. Ništa oštećeno nije zadržano - pokušajte ponovno.',
+  'od.consentAsk': 'Preuzeti {model} na ovaj uređaj?',
+  'od.consentWhat':
+    '{size} s Hugging Facea (huggingface.co), sprema se u ovaj preglednik na ovom uređaju. Nakon toga radi bez mreže: ništa što indeksirate ili kažete ne napušta uređaj. Izvršno okruženje ({runtime}) dolazi s ove stranice.',
+  'od.license': 'Licenca: {license}.',
+  'od.heavy':
+    'Velik model za ovaj uređaj: na iPhoneu ili uređaju s malo memorije preglednik može zatvoriti karticu dok radi. Isprobajte ga najprije na nečem kratkom.',
+  'od.download': 'Preuzmi ({size})',
+  'od.start': 'Preuzmi model ({size})…',
+  'od.semNote':
+    'Tekst indeksiranih datoteka i razgovora pretvara u vektore {model} na ovom uređaju: ništa se ne šalje, besplatno je. Prvi put potraje.',
+  'od.first': 'Najprije preuzmite model da biste ovo uključili.',
+  'od.sttModel': 'Model na ovom uređaju',
+  'od.sttNote':
+    'Whisper na ovom uređaju pretvara vaš glas u tekst: ništa se ne šalje, besplatno je. Whisper base je brži; Whisper small griješi rjeđe (na ruskom otprilike upola manje), ali je tri puta veći za preuzimanje i rad.',
+  'od.messagesNote':
+    'Glasovna poruka sprema se kao datoteka vašeg radnog prostora i prepisuje na ovom uređaju prije nego što asistent isplanira odgovor.',
+  'od.sttMissing': 'model nije na ovom uređaju (preuzmite ga u Postavke → Glas)',
+  'od.sttFailed':
+    'model na ovom uređaju nije se mogao pokrenuti (pregledniku možda nedostaje memorije)',
   'ks.semSends':
     'Kad je uključeno, tekst vaših indeksiranih datoteka i razgovora šalje se pružatelju {provider} ({model}) s vašim ključem, nekoliko dijelova odjednom, i pretvara u vektore - nizove brojeva koji predstavljaju značenje. Svako pretraživanje šalje i svoj upit. Vektori ostaju na ovom uređaju; sigurnosna kopija ih ne sadrži (ponovno se izrađuju iz teksta). Isključivanje ih briše.',
   'ks.semSwitchAsk':

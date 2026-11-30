@@ -320,6 +320,62 @@ its own.
   concepts -; the chat moved to another provider sends nothing to it, the key removed turns it
   off, an explicit switch asks and re-embeds, off deletes from a tab whose index never started;
   `SEMANTIC_RENDERS=<dir>` writes the Settings renders).
+- **Models on this device** (`src/ondevice/`, the owner's phase B of local models; checked
+  2026-11-30). Search by meaning and speech to text can run on the device: "On this device" in
+  Settings → Memory's provider select and Settings → Voice's "Recognised by". transformers.js
+  (`@huggingface/transformers` 4.x, Apache-2.0) on onnxruntime-web (MIT) in a worker of the app's
+  own (`ondevice.worker.ts`, lazy like the document workers - `LAZY_WORKER_ENTRY`, not in the
+  shell). `models` (pure): the catalogue - multilingual-e5-small (Xenova's ONNX, 8-bit, 384
+  dimensions, `query: ` / `passage: ` - `e5Input`, applied by the worker), Whisper base (default)
+  and small (onnx-community, 8-bit; never a `.en` model) - each with a PINNED commit, its exact
+  files and their sizes from the HF API's listing (what Settings shows before anything), licence;
+  `deviceFit` (said before the download: an iPhone warns for every model and is not offered
+  over 200 MB, nor a device of 2 GB or less; no WebAssembly / Worker / Cache API: not offered);
+  `whisperLanguage` (the app's language, else English - transformers.js has no detection).
+  `download` (in the worker; THE guards - `tests/ondevice.test.ts`, each with a mutation check):
+  `downloadModel` needs a `DownloadConsent` naming the model and the size shown (`consentHolds`)
+  or throws before any request; only the catalogue's addresses (`isModelFileUrl`:
+  `https://huggingface.co/<repo>/resolve/<commit>/<path>`), `credentials: 'omit'`, no referrer,
+  redirects followed and the answer must have LANDED on huggingface.co or `*.hf.co` over https
+  (`landedOnHub`; HF sends LFS files to `us.aws.cdn.hf.co`); a file over its listed size or its own
+  header refused while it arrives, a short / empty one or a status other than 200 too; a file is
+  put in the cache only once whole, so Stop keeps whole files only. The ONE `fetch` of the worker,
+  pinned by `tests/mcp.test.ts`. The cache: `STORAGE.deviceModels` (Cache Storage, not under the
+  shell's prefix), keyed by `modelCacheKey` - the `main` address, because transformers.js 4.3.2
+  reads the config and the tokenizer at `main` whatever `revision` it is given (the content is the
+  pinned commit's); "Delete everything" deletes it (`state/wipe.ts`), a backup never carries it
+  (`tests/storage.test.ts`). The worker's runtime makes NO request: `env.fetch` answers 404 to
+  anything (it reads the cache first; `allowRemoteModels` stays true only because it refuses to
+  load with remote and local both off), `allowLocalModels` false, `useWasmCache` false (else the
+  factory would be a `blob:` import - the CSP), `cacheKey` the app's, `wasmPaths` the app's own
+  hashed `ort-wasm-simd-threaded-*.wasm` (`?url` import), one thread, device `wasm`; the pipelines
+  are built from their parts (`pipeline()` looks files up on the network first). WebAssembly
+  only, not WebGPU: `vite.config.ts` aliases `onnxruntime-web/webgpu` to its `/wasm` bundle -
+  the WebGPU build's WebAssembly is 25.6 MiB, over Cloudflare's 25 MiB a static asset (its JSPI
+  build, 16.8 MB, would need JSPI: Chrome only - a follow-up). No CSP change: the worker is
+  same-origin, `'wasm-unsafe-eval'` was there, HF is `https:`. `client` (the page): a model's
+  state from the cache alone (`caches.has` first - reading makes no cache), the download (only
+  `DeviceModel.tsx`'s confirm button calls it, with the size it showed), Stop (abort in the
+  worker), delete, `embedOnDevice` / `transcribeOnDevice`; another tab's change is read again on
+  `visibilitychange`. `adapters`: the seams - `deviceEmbedder` (an `Embedder` with `local: true`:
+  no per-minute bound, nothing counted or charged - `service.ts`; batches of 8),
+  `transcribeOnDeviceWith` (dictation) and `deviceTranscriptionModel` (the core's
+  `media.transcriptionModel` for voice messages): the recording decoded on the page to 16 kHz
+  mono, 20 MB / 5 minutes, then to the worker. The choice: `settings.semanticEngine` (saved at
+  turn-on like the provider; `resolveDeviceSemantic`: on while the model is here, unknown while
+  read or downloading, gone - `semanticOff` `device`, vectors deleted - once it is not; NEVER a
+  provider instead), `settings.sttEngine` + `deviceSttModel` (`use-voice.ts`: with the device and
+  no model, no speech to text at all). The vectors' key `device|multilingual-e5-small|384`, floor
+  0.82 (`limits.ts`). Settings: `ui/settings/DeviceModel.tsx` (consent → progress / Stop →
+  ready / Delete; `od.*` in every catalog). e2e: `e2e/ondevice.spec.ts` with TINY models made in
+  the setup (`e2e/tiny-models.ts`: ONNX written as protobuf by hand - a BERT whose words are
+  concept vectors, a Whisper whose decoder is a bigram table; the tiny HF test models carry no
+  licence, so none is committed or downloaded) served under the catalogue's addresses by
+  `context.route`, run by the REAL runtime: nothing fetched before the yes, the files and the
+  cache, a search found by meaning with nothing sent, dictation, Stop, delete, "Delete
+  everything", the wasm from `/app/assets/` and no other host - and under `test:e2e:site`, zero
+  CSP violations (`ONDEVICE_RENDERS=<dir>` writes the renders). What no test here sees: a real
+  model's quality and speed, and iOS.
 - **What the app is, and its terms.** `ui/Onboarding.tsx`'s `LegalLinks`: one line (`legal.note`:
   free, open source, as is, no warranty) and two links - the site's `/terms/` (`TERMS_URL`) and
   the site's `/support/` (`SUPPORT_URL`: every way to give), each in a tab of its own, 40 px targets - at the
@@ -687,6 +743,7 @@ its own.
 - `src/zod-config.ts` — zod `jitless` (its `new Function` probe is a CSP violation), imported first
   wherever zod comes in.
 - `src/knowledge/` — the search over the person's files and chats (see Principles).
+- `src/ondevice/` — the models on this device (see Principles, "Models on this device").
 - `vite.config.ts` — the app shell plan (entry, the chat route, the run_js, run_sql and search index workers'
   files from their own builds), and the worker output nothing loads left out (QuickJS's debug /
   asyncify variants, SQLite's Worker1 and OPFS proxy). The two document workers

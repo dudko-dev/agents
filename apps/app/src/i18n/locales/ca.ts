@@ -431,6 +431,38 @@ const ca: Catalog = {
     'La cerca per significat s’ha desactivat sola: {model} ja no és a la llista de models de {provider}. No s’ha enviat res a cap altre model, i els vectors s’han esborrat. Torna-la a activar per triar un model.',
   'ks.semOffUnsaved':
     'La cerca per significat s’ha desactivat sola: no hi havia cap proveïdor desat per fer els vectors. No s’ha enviat res a cap altre proveïdor, i els vectors s’han esborrat. Torna-la a activar per triar qui els fa.',
+  'ks.semOffDevice':
+    'La cerca per significat s’ha desactivat sola: s’ha suprimit el model d’aquest dispositiu.',
+  'od.title': 'En aquest dispositiu',
+  'od.unsupported': 'Aquest navegador no pot executar models al dispositiu.',
+  'od.tooBig':
+    'Aquest model és massa gran per a aquest dispositiu: el navegador tancaria la pestanya mentre funciona. Trieu-ne un de més petit o un proveïdor.',
+  'od.downloading': 'S’està baixant: {loaded} de {total}',
+  'od.stop': 'Atura',
+  'od.ready': 'Baixat: {size} en aquest dispositiu. Funciona sense connexió.',
+  'od.delete': 'Suprimeix el model baixat',
+  'od.stopped':
+    'Aturat. Es conserven els fitxers que han arribat sencers: si torneu a baixar, continua des d’allà.',
+  'od.failed': 'La baixada no s’ha acabat. No es conserva res malmès: torneu-ho a provar.',
+  'od.consentAsk': 'Voleu baixar {model} a aquest dispositiu?',
+  'od.consentWhat':
+    '{size} de Hugging Face (huggingface.co), desat en aquest navegador d’aquest dispositiu. Després funciona sense connexió: res del que indexeu o digueu surt del dispositiu. L’entorn d’execució ({runtime}) ve d’aquest lloc.',
+  'od.license': 'Llicència: {license}.',
+  'od.heavy':
+    'Un model gran per a aquest dispositiu: en un iPhone, o un dispositiu amb poca memòria, el navegador pot tancar la pestanya mentre funciona. Proveu-lo primer amb alguna cosa curta.',
+  'od.download': 'Baixa ({size})',
+  'od.start': 'Baixa el model ({size})…',
+  'od.semNote':
+    'El text dels fitxers i xats indexats es converteix en vectors amb {model} en aquest dispositiu: no s’envia res, és gratuït. La primera vegada triga una estona.',
+  'od.first': 'Per activar-ho, primer baixeu el model.',
+  'od.sttModel': 'Model en aquest dispositiu',
+  'od.sttNote':
+    'Whisper converteix la vostra veu en text en aquest dispositiu: no s’envia res, és gratuït. Whisper base és més ràpid; Whisper small s’equivoca menys (en rus, la meitat), però és tres vegades més gran de baixar i de fer funcionar.',
+  'od.messagesNote':
+    'Un missatge de veu es desa com a fitxer del vostre espai de treball i es transcriu en aquest dispositiu abans que l’assistent planifiqui la resposta.',
+  'od.sttMissing': 'el model no és en aquest dispositiu (baixeu-lo a Configuració → Veu)',
+  'od.sttFailed':
+    'el model d’aquest dispositiu no s’ha pogut executar (potser al navegador li falta memòria)',
   'ks.semSends':
     'Activada, el text dels fitxers i xats indexats s’envia a {provider} ({model}) amb la teva clau, unes quantes parts cada vegada, i es converteix en vectors: llistes de nombres que representen el significat. Cada cerca també envia la consulta. Els vectors es queden en aquest dispositiu; una còpia de seguretat no els inclou (es tornen a fer a partir del text). Desactivar-la els esborra.',
   'ks.semSwitchAsk':

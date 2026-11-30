@@ -419,6 +419,36 @@ const sq: Catalog = {
     'Kërkimi sipas kuptimit u fik vetë: {model} nuk është më në listën e modeleve të {provider}. Asgjë nuk u dërgua te një model tjetër dhe vektorët u fshinë. Ndizeni përsëri për të zgjedhur një model.',
   'ks.semOffUnsaved':
     'Kërkimi sipas kuptimit u fik vetë: nuk ishte ruajtur asnjë ofrues për të bërë vektorët. Asgjë nuk u dërgua te një ofrues tjetër dhe vektorët u fshinë. Ndizeni përsëri për të zgjedhur kush i bën.',
+  'ks.semOffDevice': 'Kërkimi sipas kuptimit u fik vetë: modeli në këtë pajisje u fshi.',
+  'od.title': 'Në këtë pajisje',
+  'od.unsupported': 'Ky shfletues nuk mund të ekzekutojë modele në pajisje.',
+  'od.tooBig':
+    'Ky model është shumë i madh për këtë pajisje: shfletuesi do ta mbyllte skedën ndërsa punon. Zgjidhni një më të vogël ose një ofrues.',
+  'od.downloading': 'Po shkarkohet: {loaded} nga {total}',
+  'od.stop': 'Ndalo',
+  'od.ready': 'U shkarkua: {size} në këtë pajisje. Punon pa internet.',
+  'od.delete': 'Fshi modelin e shkarkuar',
+  'od.stopped': 'U ndal. Skedarët që mbërritën të plotë ruhen: shkarkimi i ri vazhdon prej andej.',
+  'od.failed': 'Shkarkimi nuk përfundoi. Nuk ruhet asgjë e dëmtuar - provoni përsëri.',
+  'od.consentAsk': 'Të shkarkohet {model} në këtë pajisje?',
+  'od.consentWhat':
+    '{size} nga Hugging Face (huggingface.co), ruhen në këtë shfletues në këtë pajisje. Pas kësaj punon pa internet: asgjë nga ç’indeksoni ose thoni nuk e lë pajisjen. Mjedisi i ekzekutimit ({runtime}) vjen nga ky sajt.',
+  'od.license': 'Licenca: {license}.',
+  'od.heavy':
+    'Një model i madh për këtë pajisje: në një iPhone, ose në një pajisje me pak memorie, shfletuesi mund ta mbyllë skedën ndërsa punon. Provojeni fillimisht me diçka të shkurtër.',
+  'od.download': 'Shkarko ({size})',
+  'od.start': 'Shkarko modelin ({size})…',
+  'od.semNote':
+    'Teksti i skedarëve dhe bisedave të indeksuara kthehet në vektorë nga {model} në këtë pajisje: nuk dërgohet asgjë, është falas. Herën e parë zgjat pak.',
+  'od.first': 'Shkarkoni fillimisht modelin për ta ndezur.',
+  'od.sttModel': 'Modeli në këtë pajisje',
+  'od.sttNote':
+    'Zëri juaj kthehet në tekst nga Whisper në këtë pajisje: nuk dërgohet asgjë, është falas. Whisper base është më i shpejtë; Whisper small gabon më pak (në rusisht rreth gjysma), por është tri herë më shumë shkarkim dhe punë.',
+  'od.messagesNote':
+    'Një mesazh zanor ruhet si skedar i hapësirës suaj të punës dhe transkriptohet në këtë pajisje para se asistenti të planifikojë përgjigjen.',
+  'od.sttMissing': 'modeli nuk është në këtë pajisje (shkarkojeni te Cilësimet → Zëri)',
+  'od.sttFailed':
+    'modeli në këtë pajisje nuk mundi të punojë (ndoshta shfletuesit i mungon memoria)',
   'ks.semSends':
     'Kur është ndezur, teksti i skedarëve dhe bisedave të indeksuara dërgohet te {provider} ({model}) me çelësin tuaj, disa pjesë njëherësh, dhe kthehet në vektorë - lista numrash që përfaqësojnë kuptimin. Çdo kërkim dërgon edhe pyetjen e vet. Vektorët mbeten në këtë pajisje; një kopje rezervë nuk i përmban (bëhen përsëri nga teksti). Fikja i fshin.',
   'ks.semSwitchAsk':

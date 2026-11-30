@@ -423,6 +423,35 @@ const cs: Catalog = {
     'Hledání podle významu se samo vypnulo: {model} už není v seznamu modelů {provider}. Nic nebylo odesláno jinému modelu a vektory byly smazány. Zapněte je znovu a vyberte model.',
   'ks.semOffUnsaved':
     'Hledání podle významu se samo vypnulo: nebyl uložen žádný poskytovatel, který by vytvářel vektory. Nic nebylo odesláno jinému poskytovateli a vektory byly smazány. Zapněte je znovu a vyberte, kdo je bude vytvářet.',
+  'ks.semOffDevice': 'Hledání podle významu se samo vypnulo: model v tomto zařízení byl smazán.',
+  'od.title': 'V tomto zařízení',
+  'od.unsupported': 'Tento prohlížeč neumí spouštět modely v zařízení.',
+  'od.tooBig':
+    'Tento model je pro toto zařízení příliš velký: prohlížeč by kartu během běhu zavřel. Zvolte menší nebo poskytovatele.',
+  'od.downloading': 'Stahování: {loaded} z {total}',
+  'od.stop': 'Zastavit',
+  'od.ready': 'Staženo: {size} v tomto zařízení. Funguje offline.',
+  'od.delete': 'Smazat stažený model',
+  'od.stopped': 'Zastaveno. Soubory, které dorazily celé, zůstávají: další stahování naváže.',
+  'od.failed': 'Stahování nedoběhlo. Nic poškozeného se neuchovává - zkuste to znovu.',
+  'od.consentAsk': 'Stáhnout {model} do tohoto zařízení?',
+  'od.consentWhat':
+    '{size} z Hugging Face (huggingface.co), uložené v tomto prohlížeči v tomto zařízení. Pak funguje offline: nic z toho, co indexujete nebo řeknete, zařízení neopustí. Běhové prostředí ({runtime}) pochází z tohoto webu.',
+  'od.license': 'Licence: {license}.',
+  'od.heavy':
+    'Velký model pro toto zařízení: na iPhonu nebo zařízení s malou pamětí může prohlížeč kartu během běhu zavřít. Zkuste ho nejdřív na něčem krátkém.',
+  'od.download': 'Stáhnout ({size})',
+  'od.start': 'Stáhnout model ({size})…',
+  'od.semNote':
+    'Text indexovaných souborů a chatů převádí na vektory {model} v tomto zařízení: nic se neodesílá, je to zdarma. Poprvé to chvíli trvá.',
+  'od.first': 'Chcete-li to zapnout, nejprve stáhněte model.',
+  'od.sttModel': 'Model v tomto zařízení',
+  'od.sttNote':
+    'Váš hlas převádí na text Whisper v tomto zařízení: nic se neodesílá, je to zdarma. Whisper base je rychlejší; Whisper small dělá méně chyb (v ruštině zhruba o polovinu), ale stahuje se a pracuje třikrát déle.',
+  'od.messagesNote':
+    'Hlasová zpráva se uloží jako soubor vašeho pracovního prostoru a přepíše se v tomto zařízení, než asistent naplánuje odpověď.',
+  'od.sttMissing': 'model není v tomto zařízení (stáhněte ho v Nastavení → Hlas)',
+  'od.sttFailed': 'model v tomto zařízení se nepodařilo spustit (prohlížeči možná chybí paměť)',
   'ks.semSends':
     'Když je zapnuté, text vašich indexovaných souborů a chatů se posílá do {provider} ({model}) s vaším klíčem, po několika částech, a mění se na vektory - řady čísel, které vyjadřují význam. Každé hledání pošle i svůj dotaz. Vektory zůstávají v tomto zařízení; záloha je neobsahuje (vytvoří se znovu z textu). Vypnutí je smaže.',
   'ks.semSwitchAsk':

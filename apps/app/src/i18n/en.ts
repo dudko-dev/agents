@@ -441,6 +441,36 @@ export const en = {
     'Search by meaning turned itself off: {model} is no longer in the list of models of {provider}. Nothing was sent to another model, and the vectors were deleted. Turn it on again to choose a model.',
   'ks.semOffUnsaved':
     'Search by meaning turned itself off: no provider was saved to make the vectors. Nothing was sent to another provider, and the vectors were deleted. Turn it on again to choose who makes them.',
+  'ks.semOffDevice': 'Search by meaning turned itself off: the model on this device was deleted.',
+  'od.title': 'On this device',
+  'od.unsupported': 'This browser cannot run models on the device.',
+  'od.tooBig':
+    'This model is too big for this device: the browser would close the tab while it runs. Choose a smaller one, or a provider.',
+  'od.downloading': 'Downloading: {loaded} of {total}',
+  'od.stop': 'Stop',
+  'od.ready': 'Downloaded: {size} on this device. It works offline.',
+  'od.delete': 'Delete the downloaded model',
+  'od.stopped':
+    'Stopped. The files that arrived whole are kept: downloading again goes on from there.',
+  'od.failed': 'The download did not finish. Nothing broken is kept - try again.',
+  'od.consentAsk': 'Download {model} to this device?',
+  'od.consentWhat':
+    '{size} from Hugging Face (huggingface.co), kept in this browser on this device. After that it works offline: nothing you index or say leaves the device. Its runtime ({runtime}) comes from this site.',
+  'od.license': 'Licence: {license}.',
+  'od.heavy':
+    'A big model for this device: on an iPhone, or a device with little memory, the browser may close the tab while it runs. Try it on something short first.',
+  'od.download': 'Download ({size})',
+  'od.start': 'Download the model ({size})…',
+  'od.semNote':
+    'The text of the indexed files and chats is turned into vectors by {model} on this device: nothing is sent, it is free. The first time it takes a while.',
+  'od.first': 'Download the model first to turn this on.',
+  'od.sttModel': 'Model on this device',
+  'od.sttNote':
+    'Your voice is turned into text by Whisper on this device: nothing is sent, it is free. Whisper base is quicker; Whisper small makes fewer mistakes (in Russian about half as many) but is three times the download and the work.',
+  'od.messagesNote':
+    'A voice message is kept as a file of your workspace and transcribed on this device before the assistant plans its answer.',
+  'od.sttMissing': 'the model is not on this device (download it in Settings → Voice)',
+  'od.sttFailed': 'the model on this device could not run (the browser may be short of memory)',
   'ks.semSends':
     'On, the text of your indexed files and chats is sent to {provider} ({model}) with your key, a few parts at a time, and turned into vectors - lists of numbers that stand for the meaning. Each search sends its query too. The vectors stay on this device; a backup does not carry them (they are made again from the text). Off deletes them.',
   'ks.semSwitchAsk':

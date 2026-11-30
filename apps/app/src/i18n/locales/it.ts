@@ -427,6 +427,38 @@ const it: Catalog = {
     'La ricerca per significato si è disattivata da sola: {model} non è più nell’elenco dei modelli di {provider}. Non è stato inviato nulla a un altro modello e i vettori sono stati eliminati. Riattivala per scegliere un modello.',
   'ks.semOffUnsaved':
     'La ricerca per significato si è disattivata da sola: non era salvato nessun fornitore per creare i vettori. Non è stato inviato nulla a un altro fornitore e i vettori sono stati eliminati. Riattivala per scegliere chi li crea.',
+  'ks.semOffDevice':
+    'La ricerca per significato si è disattivata da sola: il modello su questo dispositivo è stato eliminato.',
+  'od.title': 'Su questo dispositivo',
+  'od.unsupported': 'Questo browser non può eseguire modelli sul dispositivo.',
+  'od.tooBig':
+    'Questo modello è troppo grande per questo dispositivo: il browser chiuderebbe la scheda mentre funziona. Scegline uno più piccolo o un fornitore.',
+  'od.downloading': 'Download: {loaded} di {total}',
+  'od.stop': 'Interrompi',
+  'od.ready': 'Scaricato: {size} su questo dispositivo. Funziona offline.',
+  'od.delete': 'Elimina il modello scaricato',
+  'od.stopped':
+    'Interrotto. I file arrivati interi restano: scaricando di nuovo si riprende da lì.',
+  'od.failed': 'Il download non è terminato. Non resta nulla di danneggiato: riprova.',
+  'od.consentAsk': 'Scaricare {model} su questo dispositivo?',
+  'od.consentWhat':
+    '{size} da Hugging Face (huggingface.co), conservati in questo browser su questo dispositivo. Poi funziona offline: nulla di ciò che indicizzi o dici lascia il dispositivo. Il suo runtime ({runtime}) arriva da questo sito.',
+  'od.license': 'Licenza: {license}.',
+  'od.heavy':
+    'Un modello grande per questo dispositivo: su un iPhone, o un dispositivo con poca memoria, il browser può chiudere la scheda mentre funziona. Provalo prima su qualcosa di breve.',
+  'od.download': 'Scarica ({size})',
+  'od.start': 'Scarica il modello ({size})…',
+  'od.semNote':
+    'Il testo dei file e delle chat indicizzati viene trasformato in vettori da {model} su questo dispositivo: non si invia nulla, è gratuito. La prima volta richiede un po’ di tempo.',
+  'od.first': 'Scarica prima il modello per attivarlo.',
+  'od.sttModel': 'Modello su questo dispositivo',
+  'od.sttNote':
+    'La tua voce viene trasformata in testo da Whisper su questo dispositivo: non si invia nulla, è gratuito. Whisper base è più veloce; Whisper small sbaglia meno (in russo circa la metà) ma è tre volte più pesante da scaricare e da eseguire.',
+  'od.messagesNote':
+    'Un messaggio vocale viene conservato come file del tuo spazio di lavoro e trascritto su questo dispositivo prima che l’assistente pianifichi la risposta.',
+  'od.sttMissing': 'il modello non è su questo dispositivo (scaricalo in Impostazioni → Voce)',
+  'od.sttFailed':
+    'il modello su questo dispositivo non è riuscito a funzionare (forse il browser ha poca memoria)',
   'ks.semSends':
     'Attivata, il testo dei file e delle chat indicizzati viene inviato a {provider} ({model}) con la tua chiave, poche parti alla volta, e trasformato in vettori: elenchi di numeri che rappresentano il significato. Ogni ricerca invia anche la sua domanda. I vettori restano su questo dispositivo; un backup non li contiene (si rifanno dal testo). Disattivarla li elimina.',
   'ks.semSwitchAsk':
