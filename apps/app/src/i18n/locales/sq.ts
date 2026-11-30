@@ -14,6 +14,9 @@ const sq: Catalog = {
   'prov.deepseek': 'Modelet DeepSeek.',
   'prov.qwen': 'Modelet Qwen nga Alibaba Cloud.',
   'prov.kimi': 'Modelet Kimi nga Moonshot AI.',
+  'prov.local':
+    'Serveri juaj: Ollama, LM Studio, llama.cpp, vLLM. Pa çelës; asgjë nuk largohet nga kompjuteri juaj.',
+  'prov.localName': 'Server lokal',
   'key.title': 'Lidhja: {provider}',
   'key.apiKey': 'Çelësi API',
   'key.getKey': 'Ku ta merrni një çelës',
@@ -27,10 +30,46 @@ const sq: Catalog = {
   'key.required': 'Plotësoni këtë fushë.',
   'key.region': 'Rajoni',
   'key.regionHint': 'Një çelës punon vetëm në rajonin ku është krijuar.',
+  'key.baseUrl': 'Adresa e serverit',
+  'key.baseUrlHint':
+    'Adresa e tij e përputhshme me OpenAI. http i thjeshtë vetëm në localhost ose 127.0.0.1.',
+  'key.apiKeyOptional': 'Çelësi API (opsional)',
+  'key.apiKeyOptionalHint': 'Vetëm nëse serveri e kërkon. Dërgohet vetëm në këtë adresë.',
+  'key.window': 'Dritarja e kontekstit (tokenë)',
+  'key.windowHint':
+    'Si e ekzekuton serveri modelin. Bosh: ajo që tregon serveri, përndryshe 8.192.',
+  'key.tools': 'Thirrjet e mjeteve',
+  'key.toolsHint': 'Nëse nuk jeni i sigurt, mbani të parën: punon me çdo model.',
+  'key.images': 'Figura',
   'region.international': 'Ndërkombëtar',
   'region.singapore': 'Ndërkombëtar (Singapor)',
   'region.china': 'Kinë',
   'region.beijing': 'Kinë (Pekin)',
+  'opt.toolsPrompted': 'Përmes udhëzimeve (çdo model)',
+  'opt.toolsNative': 'Thirrje vendase e funksioneve',
+  'opt.imagesNo': 'Modelet lexojnë vetëm tekst',
+  'opt.imagesYes': 'Modelet lexojnë edhe figura',
+  'local.note':
+    'Për të kontrolluar adresën, aplikacioni i kërkon serverit listën e modeleve. Pastaj adresa dhe çelësi ruhen të enkriptuara në këtë shfletues.',
+  'local.test': 'Testo lidhjen',
+  'local.testing': 'Po testohet…',
+  'local.testOk': 'Serveri përgjigjet. Modelet: {models}',
+  'local.help.title': 'Si ta nisni serverin për këtë faqe',
+  'local.help.intro':
+    'Aplikacioni e thërret serverin drejtpërdrejt nga kjo faqe: asgjë nuk kalon përmes të tjerëve. Nisni serverin, lejojeni të pranojë këtë faqe ({origin}), pastaj shkruani adresën e tij më lart.',
+  'local.help.address': 'Adresa:',
+  'local.help.allow': 'Lejojeni të pranojë këtë faqe:',
+  'local.help.llamaNote':
+    'Pranon çdo faqe, përveç kur punon me --tools, --agent ose MCP; versionet e reja dëgjojnë në portën 9931.',
+  'local.help.window':
+    'Vendosni dritaren e kontekstit që serveri përdor vërtet (Ollama: OLLAMA_CONTEXT_LENGTH, llama-server: -c, vLLM: --max-model-len).',
+  'local.help.permission':
+    'Chrome, Edge dhe Firefox mund të pyesin nëse kjo faqe mund të arrijë pajisjet e rrjetit tuaj: lejojeni.',
+  'local.help.safari':
+    'Safari (Mac, iPhone, iPad) nuk lejon një faqe interneti të arrijë një server në kompjuterin tuaj: përdorni Chrome, Edge ose Firefox.',
+  'local.help.lan':
+    'Një server në një kompjuter tjetër të rrjetit tuaj (http://192.168…) refuzohet nga shfletuesit dhe nga politika e sigurisë së aplikacionit: jepini një adresë https.',
+  'local.help.more': 'Më shumë në udhëzuesin e aplikacionit',
   'err.unauthorized': 'Ofruesi nuk e pranoi çelësin (401). Kontrolloni nëse u kopjua i plotë.',
   'err.forbidden': 'Çelësi nuk ka qasje këtu (403). Kontrolloni lejet e tij.',
   'err.rateLimited': 'Ofruesi refuzon për momentin (429): shumë kërkesa ose kuota është shteruar.',
@@ -47,6 +86,24 @@ const sq: Catalog = {
   'err.badResponse': 'Ofruesi u përgjigj ndryshe nga sa priste aplikacioni.',
   'err.invalidCredential':
     'Disa të dhëna nuk janë në formën që përdor ofruesi. Kontrollojini dhe provoni sërish.',
+  'err.localUnreachable':
+    'Asgjë nuk u përgjigj në {url}. Kontrolloni që serveri punon në këtë adresë dhe portë. Në Safari një faqe interneti nuk arrin kompjuterin tuaj: përdorni Chrome, Edge ose Firefox.',
+  'err.localCors':
+    'Serveri në {url} u përgjigj, por e refuzoi këtë faqe (CORS). Lejojeni të pranojë {origin} - {fix} - dhe riniseni.',
+  'err.localBlocked':
+    'Shfletuesi nuk e lejon këtë faqe të arrijë {url}. Lejoni qasjen në rrjet ose në këtë pajisje te cilësimet e faqes (pranë shiritit të adresës), pastaj provoni sërish.',
+  'err.localUrlInvalid': 'Kjo nuk është adresë serveri. Shkruani p.sh. http://localhost:11434/v1.',
+  'err.localUrlScheme': 'Mund të përdoren vetëm adresat http:// dhe https://.',
+  'err.localUrlInsecure':
+    'http i thjeshtë punon vetëm në localhost ose 127.0.0.1 (ky kompjuter): gjetkë shfletuesit e refuzojnë nga një faqe https, po ashtu edhe politika e sigurisë së aplikacionit. Për një server në një kompjuter tjetër përdorni https.',
+  'err.localUrlUserinfo':
+    'Mos vendosni emër përdoruesi apo fjalëkalim në adresë: shkruajeni çelësin në fushën e tij.',
+  'err.localUrlQuery': 'Shkruani adresën pa ? ose #.',
+  'err.localWindow': 'Dritarja e kontekstit është një numër tokenësh, nga 2.048 e lart.',
+  'err.localNoModels':
+    'Serveri përgjigjet, por nuk ka asnjë model bisede. Shkarkoni ose ngarkoni një më parë (p.sh. ollama pull llama3.2).',
+  'err.localRun':
+    'Serveri juaj lokal nuk u përgjigj. Kontrolloni që ende punon dhe e pranon këtë faqe (Cilësimet → Ofruesit → Server lokal).',
   'err.run':
     'Përgjigjja nuk mund të përfundohej. Provoni sërish; nëse përsëritet, kontrolloni ofruesin dhe modelet e tij te cilësimet.',
   'tiers.title': 'Modelet',

@@ -139,9 +139,14 @@ export const providersOf = (picks: RolePicks): ProviderId[] => [
  * smallest of the three) and whether an attached picture can be read (false when any of the
  * three is known not to, true when all are known to: the AND; undefined - the core decides).
  */
-export const runFacts = (picks: RolePicks): { window: number; images: boolean | undefined } => ({
+export const runFacts = (
+  picks: RolePicks,
+): { window: number; images: boolean | undefined; prompted: boolean } => ({
   window: runWindow(picks),
   images: readsImages(TIERS.map((t) => picks[t].model)),
+  // A model without native tool calls (the person's own server, unless they said it has them):
+  // the run calls tools through the core's prompted JSON - the core's tool mode is one per run.
+  prompted: TIERS.some((t) => !picks[t].model.tools),
 })
 
 /**

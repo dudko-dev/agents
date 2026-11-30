@@ -545,7 +545,18 @@ describe('the Content-Security-Policy of /app/*, and what it relies on', () => {
     assert.deepEqual(callers.sort(), ['providers/http.ts', 'pwa/sw.ts'])
     assert.match(read('mcp/fetch.ts'), /fetchImpl: typeof fetch = fetch/)
     assert.match(read('mcp/fetch.ts'), /fetchImpl\(input, \{ \.\.\.init, redirect: 'error' \}\)/)
-    assert.match(read('providers/http.ts'), /fetch\(input, \{ \.\.\.init, redirect: 'error' \}\)/)
+    // Redirects are errors - but for the local server's probe: a browser refuses a no-cors request
+    // that does not follow them, and a no-cors request with no Authorization carries no key
+    // (`providers/http.ts`, `noCors`; tests/local.test.ts "providerFetch").
+    const http = read('providers/http.ts')
+    assert.match(
+      http,
+      /fetch\(input, \{ \.\.\.init, redirect: noCors\(init\) \? 'follow' : 'error' \}\)/,
+    )
+    assert.match(
+      http,
+      /init\?\.mode === 'no-cors' && !new Headers\(init\.headers\)\.has\('authorization'\)/,
+    )
     for (const s of sources)
       assert.doesNotMatch(
         s.code,

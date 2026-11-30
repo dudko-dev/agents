@@ -14,6 +14,9 @@ const fr: Catalog = {
   'prov.deepseek': 'Modèles DeepSeek.',
   'prov.qwen': "Modèles Qwen d'Alibaba Cloud.",
   'prov.kimi': 'Modèles Kimi de Moonshot AI.',
+  'prov.local':
+    'Votre propre serveur : Ollama, LM Studio, llama.cpp, vLLM. Sans clé ; rien ne quitte votre ordinateur.',
+  'prov.localName': 'Serveur local',
   'key.title': 'Connecter {provider}',
   'key.apiKey': 'Clé API',
   'key.getKey': 'Où obtenir une clé',
@@ -27,10 +30,47 @@ const fr: Catalog = {
   'key.required': 'Remplissez ce champ.',
   'key.region': 'Région',
   'key.regionHint': 'Une clé ne fonctionne que dans la région où elle a été créée.',
+  'key.baseUrl': 'Adresse du serveur',
+  'key.baseUrlHint':
+    'Son adresse compatible OpenAI. http simple uniquement sur localhost ou 127.0.0.1.',
+  'key.apiKeyOptional': 'Clé d’API (facultative)',
+  'key.apiKeyOptionalHint':
+    'Seulement si le serveur en demande une. Elle n’est envoyée qu’à cette adresse.',
+  'key.window': 'Fenêtre de contexte (jetons)',
+  'key.windowHint':
+    'Tel que le serveur exécute le modèle. Vide : ce qu’indique le serveur, sinon 8 192.',
+  'key.tools': 'Appels d’outils',
+  'key.toolsHint': 'En cas de doute, gardez le premier : il fonctionne avec tout modèle.',
+  'key.images': 'Images',
   'region.international': 'International',
   'region.singapore': 'International (Singapour)',
   'region.china': 'Chine',
   'region.beijing': 'Chine (Pékin)',
+  'opt.toolsPrompted': 'Par des instructions (tout modèle)',
+  'opt.toolsNative': 'Appel de fonctions natif',
+  'opt.imagesNo': 'Les modèles ne lisent que du texte',
+  'opt.imagesYes': 'Les modèles lisent aussi les images',
+  'local.note':
+    'Pour vérifier l’adresse, l’application demande au serveur sa liste de modèles. L’adresse et la clé sont ensuite enregistrées chiffrées dans ce navigateur.',
+  'local.test': 'Tester la connexion',
+  'local.testing': 'Test en cours…',
+  'local.testOk': 'Le serveur répond. Modèles : {models}',
+  'local.help.title': 'Comment démarrer votre serveur pour cette page',
+  'local.help.intro':
+    'L’application appelle le serveur directement depuis cette page : rien ne passe par un tiers. Démarrez le serveur, autorisez cette page ({origin}), puis saisissez son adresse ci-dessus.',
+  'local.help.address': 'Adresse :',
+  'local.help.allow': 'Autoriser cette page :',
+  'local.help.llamaNote':
+    'Il accepte toute page sauf s’il tourne avec --tools, --agent ou MCP ; les versions récentes écoutent sur le port 9931.',
+  'local.help.window':
+    'Indiquez la fenêtre de contexte que le serveur utilise réellement (Ollama : OLLAMA_CONTEXT_LENGTH, llama-server : -c, vLLM : --max-model-len).',
+  'local.help.permission':
+    'Chrome, Edge et Firefox peuvent demander si ce site peut accéder aux appareils de votre réseau : autorisez-le.',
+  'local.help.safari':
+    'Safari (Mac, iPhone, iPad) ne laisse pas un site web joindre un serveur de votre ordinateur : utilisez Chrome, Edge ou Firefox.',
+  'local.help.lan':
+    'Un serveur sur un autre ordinateur de votre réseau (http://192.168…) est refusé par les navigateurs et par la politique de sécurité de l’application : donnez-lui une adresse https.',
+  'local.help.more': 'Plus dans le guide de l’application',
   'err.unauthorized':
     'Le fournisseur a refusé la clé (401). Vérifiez qu’elle a été copiée en entier.',
   'err.forbidden': 'La clé n’a pas accès à cette ressource (403). Vérifiez ses autorisations.',
@@ -50,6 +90,25 @@ const fr: Catalog = {
   'err.badResponse': 'Le fournisseur a répondu d’une manière que l’application n’attendait pas.',
   'err.invalidCredential':
     'Certaines informations n’ont pas la forme attendue par le fournisseur. Vérifiez-les et réessayez.',
+  'err.localUnreachable':
+    'Rien n’a répondu à {url}. Vérifiez que le serveur tourne à cette adresse et sur ce port. Dans Safari, un site web ne peut pas joindre votre ordinateur : utilisez Chrome, Edge ou Firefox.',
+  'err.localCors':
+    'Le serveur à {url} a répondu mais a refusé cette page (CORS). Autorisez {origin} - {fix} - puis redémarrez-le.',
+  'err.localBlocked':
+    'Le navigateur ne laisse pas ce site joindre {url}. Autorisez l’accès à votre réseau ou à cet appareil dans les paramètres du site (à côté de la barre d’adresse), puis réessayez.',
+  'err.localUrlInvalid':
+    'Ce n’est pas une adresse de serveur. Saisissez par exemple http://localhost:11434/v1.',
+  'err.localUrlScheme': 'Seules les adresses http:// et https:// sont acceptées.',
+  'err.localUrlInsecure':
+    'Le http simple ne fonctionne qu’avec localhost ou 127.0.0.1 (cet ordinateur) : ailleurs, les navigateurs le refusent depuis une page https, tout comme la politique de sécurité de l’application. Pour un serveur sur un autre ordinateur, utilisez https.',
+  'err.localUrlUserinfo':
+    'Ne mettez ni nom d’utilisateur ni mot de passe dans l’adresse : saisissez la clé dans son propre champ.',
+  'err.localUrlQuery': 'Saisissez l’adresse sans ? ni #.',
+  'err.localWindow': 'La fenêtre de contexte est un nombre de jetons, à partir de 2 048.',
+  'err.localNoModels':
+    'Le serveur répond, mais ne liste aucun modèle de discussion. Téléchargez ou chargez-en un d’abord (par exemple ollama pull llama3.2).',
+  'err.localRun':
+    'Votre serveur local n’a pas répondu. Vérifiez qu’il tourne toujours et accepte cette page (Réglages → Fournisseurs → Serveur local).',
   'err.run':
     'La réponse n’a pas pu être terminée. Réessayez ; si cela se répète, vérifiez le fournisseur et ses modèles dans les paramètres.',
   'tiers.title': 'Modèles',

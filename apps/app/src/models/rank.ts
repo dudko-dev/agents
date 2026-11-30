@@ -59,6 +59,14 @@ export const RANK_DATA = {
    * key the person connected for it, no reseller's margin) goes first.
    */
   resellers: ['openrouter'] as readonly ProviderId[],
+  /**
+   * The person's own server ("Local server"): free (cost 0, below every cloud class) and of a
+   * quality nobody can know from a name - ranked 2, a vendor's light class. Smart never goes to one
+   * while a cloud provider is connected (`cloud` leads Smart's keys); Balanced and Fast may, by the
+   * same rules as any model - a window that fits first, so a server whose listing gives no window
+   * (the 8,192 default) loses to every cloud model.
+   */
+  own: { providers: ['local'] as readonly ProviderId[], quality: 2, cost: 0 },
 } as const
 
 /** One provider's pick for a role: a candidate of Auto across providers. */
@@ -72,6 +80,8 @@ export const classesOf = (
   provider: ProviderId,
   model: ModelInfo,
 ): { quality: number; cost: number } => {
+  if (RANK_DATA.own.providers.includes(provider))
+    return { quality: RANK_DATA.own.quality, cost: RANK_DATA.own.cost }
   const c = classify(provider, model)
   const known = RANK_DATA.families[c.key]
   if (known) return { quality: known[0], cost: known[1] }
@@ -87,6 +97,7 @@ const factsOf = (c: Candidate) => {
   const { quality, cost } = classesOf(c.provider, c.pick.model)
   const window = c.pick.model.contextWindow ?? DEFAULT_WINDOW
   return {
+    cloud: RANK_DATA.own.providers.includes(c.provider) ? 0 : 1,
     fits: window >= RANK_DATA.minWindow ? 1 : 0,
     quality,
     cheap: -cost,
@@ -100,14 +111,15 @@ const factsOf = (c: Candidate) => {
 
 /**
  * What each role is ranked by: Smart - the strongest (quality, then images, then the lower cost);
- * Balanced - the best value (quality, then the lower cost); Fast - the cheapest capable (cost,
+ * Balanced - the best value (quality, then the lower cost); Smart never on the person's own server
+ * while a cloud model is there (`cloud`); Fast - the cheapest capable (cost,
  * then quality). Every role: a window that fits first; a vendor's own API before a reseller of an
  * equal model (before images: a reseller's listing says whether a model reads them, the vendor's
  * often does not - the same model would lose to itself); then the order of the providers on the
  * start screen - so the same listings always give the same picks.
  */
 const KEYS: Record<Tier, (keyof ReturnType<typeof factsOf>)[]> = {
-  smart: ['fits', 'quality', 'direct', 'vision', 'cheap', 'window', 'order'],
+  smart: ['cloud', 'fits', 'quality', 'direct', 'vision', 'cheap', 'window', 'order'],
   medium: ['fits', 'quality', 'cheap', 'direct', 'vision', 'window', 'order'],
   cheap: ['fits', 'cheap', 'quality', 'direct', 'vision', 'window', 'order'],
 }

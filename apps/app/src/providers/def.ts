@@ -38,9 +38,16 @@ export interface ProviderDef {
     | 'prov.deepseek'
     | 'prov.qwen'
     | 'prov.kimi'
+    | 'prov.local'
   /** Where a person gets a key. */
   keyUrl: string
   fields: CredentialField[]
+  /**
+   * The key form's extras: `test` - a "Test connection" button that lists the models and stores
+   * nothing; `help` - which help it shows in place of "Where to get a key" (the local server's:
+   * how to start each server and allow this page). Absent: the plain key form.
+   */
+  form?: { test: true; help: 'local' }
   capabilities: ProviderCapabilities
   /**
    * Read the models with the credential - which is how the key is checked. Its code (and zod) is

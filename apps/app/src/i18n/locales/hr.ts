@@ -14,6 +14,9 @@ const hr: Catalog = {
   'prov.deepseek': 'Modeli DeepSeek.',
   'prov.qwen': 'Modeli Qwen tvrtke Alibaba Cloud.',
   'prov.kimi': 'Modeli Kimi tvrtke Moonshot AI.',
+  'prov.local':
+    'Vaš vlastiti poslužitelj: Ollama, LM Studio, llama.cpp, vLLM. Bez ključa; ništa ne napušta vaše računalo.',
+  'prov.localName': 'Lokalni poslužitelj',
   'key.title': 'Povezivanje: {provider}',
   'key.apiKey': 'API ključ',
   'key.getKey': 'Gdje nabaviti ključ',
@@ -27,10 +30,45 @@ const hr: Catalog = {
   'key.required': 'Ispunite ovo polje.',
   'key.region': 'Regija',
   'key.regionHint': 'Ključ radi samo u regiji u kojoj je izrađen.',
+  'key.baseUrl': 'Adresa poslužitelja',
+  'key.baseUrlHint':
+    'Njegova adresa kompatibilna s OpenAI. Obični http samo na localhost ili 127.0.0.1.',
+  'key.apiKeyOptional': 'API ključ (neobavezno)',
+  'key.apiKeyOptionalHint': 'Samo ako ga poslužitelj traži. Šalje se samo na ovu adresu.',
+  'key.window': 'Kontekstni prozor (tokeni)',
+  'key.windowHint': 'Kako poslužitelj pokreće model. Prazno: što poslužitelj navodi, inače 8.192.',
+  'key.tools': 'Pozivi alata',
+  'key.toolsHint': 'Ako niste sigurni, ostavite prvo: radi s bilo kojim modelom.',
+  'key.images': 'Slike',
   'region.international': 'Međunarodna',
   'region.singapore': 'Međunarodna (Singapur)',
   'region.china': 'Kina',
   'region.beijing': 'Kina (Peking)',
+  'opt.toolsPrompted': 'Putem uputa (bilo koji model)',
+  'opt.toolsNative': 'Izvorno pozivanje funkcija',
+  'opt.imagesNo': 'Modeli čitaju samo tekst',
+  'opt.imagesYes': 'Modeli čitaju i slike',
+  'local.note':
+    'Da provjeri adresu, aplikacija od poslužitelja traži popis modela. Zatim se adresa i ključ šifrirani spremaju u ovaj preglednik.',
+  'local.test': 'Testiraj vezu',
+  'local.testing': 'Testiranje…',
+  'local.testOk': 'Poslužitelj odgovara. Modeli: {models}',
+  'local.help.title': 'Kako pokrenuti poslužitelj za ovu stranicu',
+  'local.help.intro':
+    'Aplikacija poziva poslužitelj izravno s ove stranice: ništa ne ide preko drugih. Pokrenite poslužitelj, dopustite mu ovu stranicu ({origin}), zatim gore upišite njegovu adresu.',
+  'local.help.address': 'Adresa:',
+  'local.help.allow': 'Dopustite mu ovu stranicu:',
+  'local.help.llamaNote':
+    'Prihvaća svaku stranicu osim ako radi s --tools, --agent ili MCP; novije verzije slušaju na portu 9931.',
+  'local.help.window':
+    'Postavite kontekstni prozor koji poslužitelj stvarno koristi (Ollama: OLLAMA_CONTEXT_LENGTH, llama-server: -c, vLLM: --max-model-len).',
+  'local.help.permission':
+    'Chrome, Edge i Firefox mogu pitati smije li ova stranica pristupiti uređajima u vašoj mreži: dopustite.',
+  'local.help.safari':
+    'Safari (Mac, iPhone, iPad) ne dopušta web-stranici pristup poslužitelju na vašem računalu: koristite Chrome, Edge ili Firefox.',
+  'local.help.lan':
+    'Poslužitelj na drugom računalu u vašoj mreži (http://192.168…) odbijaju preglednici i sigurnosna pravila aplikacije: dajte mu https adresu.',
+  'local.help.more': 'Više u vodiču aplikacije',
   'err.unauthorized': 'Pružatelj nije prihvatio ključ (401). Provjerite je li kopiran u cijelosti.',
   'err.forbidden': 'Ključ nema pristup ovome (403). Provjerite njegova dopuštenja.',
   'err.rateLimited': 'Pružatelj zasad odbija (429): previše zahtjeva ili je kvota potrošena.',
@@ -47,6 +85,24 @@ const hr: Catalog = {
   'err.badResponse': 'Pružatelj je odgovorio drugačije nego što je aplikacija očekivala.',
   'err.invalidCredential':
     'Neki podaci nisu u obliku koji pružatelj koristi. Provjerite ih i pokušajte ponovno.',
+  'err.localUnreachable':
+    'Na {url} ništa nije odgovorilo. Provjerite radi li poslužitelj na toj adresi i portu. U Safariju web-stranica ne može doći do vašeg računala: koristite Chrome, Edge ili Firefox.',
+  'err.localCors':
+    'Poslužitelj na {url} odgovorio je, ali je odbio ovu stranicu (CORS). Dopustite mu {origin} - {fix} - i ponovno ga pokrenite.',
+  'err.localBlocked':
+    'Preglednik ne dopušta ovoj stranici pristup {url}. Dopustite pristup mreži ili ovom uređaju u postavkama stranice (uz adresnu traku), pa pokušajte ponovno.',
+  'err.localUrlInvalid': 'Ovo nije adresa poslužitelja. Upišite npr. http://localhost:11434/v1.',
+  'err.localUrlScheme': 'Mogu se koristiti samo adrese http:// i https://.',
+  'err.localUrlInsecure':
+    'Obični http radi samo na localhost ili 127.0.0.1 (ovo računalo): drugdje ga preglednici odbijaju sa stranice https, kao i sigurnosna pravila aplikacije. Za poslužitelj na drugom računalu koristite https.',
+  'err.localUrlUserinfo':
+    'Ne stavljajte korisničko ime ni lozinku u adresu: ključ upišite u njegovo polje.',
+  'err.localUrlQuery': 'Upišite adresu bez ? ili #.',
+  'err.localWindow': 'Kontekstni prozor je broj tokena, od 2.048 naviše.',
+  'err.localNoModels':
+    'Poslužitelj odgovara, ali nema nijedan model za razgovor. Najprije preuzmite ili učitajte jedan (npr. ollama pull llama3.2).',
+  'err.localRun':
+    'Vaš lokalni poslužitelj nije odgovorio. Provjerite radi li još i prihvaća li ovu stranicu (Postavke → Pružatelji → Lokalni poslužitelj).',
   'err.run':
     'Odgovor nije bilo moguće dovršiti. Pokušajte ponovno; ako se ponavlja, provjerite pružatelja i njegove modele u postavkama.',
   'tiers.title': 'Modeli',

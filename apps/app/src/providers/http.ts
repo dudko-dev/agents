@@ -8,7 +8,17 @@ export type Fetch = (input: string, init?: RequestInit) => Promise<Response>
  * error, never followed (a key in a header must not travel on to wherever a 3xx points).
  */
 export const providerFetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> =>
-  fetch(input, { ...init, redirect: 'error' })
+  fetch(input, { ...init, redirect: noCors(init) ? 'follow' : 'error' })
+
+/**
+ * A `no-cors` request (the local server's probe, `probeNoCors`): browsers refuse one whose
+ * redirect mode is not `follow` (Chromium: "Failed to fetch" before anything is sent). It can
+ * carry no key - a `no-cors` request keeps only the CORS-safelisted headers, `Authorization` is
+ * dropped by the browser - and the app sends it with no credentials and no referrer, so following
+ * its redirect sends nothing of the person's; the page's CSP still bounds where it may go.
+ */
+const noCors = (init?: RequestInit): boolean =>
+  init?.mode === 'no-cors' && !new Headers(init.headers).has('authorization')
 
 /** A listing is never read past this size (OpenRouter's, the largest, is a few MB). */
 export const MAX_LISTING_BYTES = 16 * 1024 * 1024
@@ -67,4 +77,29 @@ export const requestJson = async (
   }
   if (!res.ok) throw errorOfStatus(res.status)
   return readJsonCapped(res)
+}
+
+/**
+ * Whether anything answers at a URL, asked the plainest way a page can: `no-cors` (no CORS check:
+ * the answer is opaque, nothing of it is read), no credentials, no key, no referrer.
+ * Only to tell "nothing listens there" from "it answered but refused this page" when a real
+ * request got no answer (`local.ts`, `unreachableError`).
+ */
+export const probeNoCors = async (
+  url: string,
+  fetchImpl: Fetch = providerFetch,
+): Promise<boolean> => {
+  try {
+    await fetchImpl(url, {
+      mode: 'no-cors',
+      credentials: 'omit',
+      cache: 'no-store',
+      referrerPolicy: 'no-referrer',
+      // The only mode a browser takes for a no-cors request (see `providerFetch`).
+      redirect: 'follow',
+    })
+    return true
+  } catch {
+    return false
+  }
 }

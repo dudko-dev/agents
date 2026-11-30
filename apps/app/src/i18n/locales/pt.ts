@@ -14,6 +14,9 @@ const pt: Catalog = {
   'prov.deepseek': 'Modelos DeepSeek.',
   'prov.qwen': 'Modelos Qwen da Alibaba Cloud.',
   'prov.kimi': 'Modelos Kimi da Moonshot AI.',
+  'prov.local':
+    'O seu próprio servidor: Ollama, LM Studio, llama.cpp, vLLM. Sem chave; nada sai do seu computador.',
+  'prov.localName': 'Servidor local',
   'key.title': 'Ligar {provider}',
   'key.apiKey': 'Chave de API',
   'key.getKey': 'Onde obter uma chave',
@@ -27,10 +30,46 @@ const pt: Catalog = {
   'key.required': 'Preencha este campo.',
   'key.region': 'Região',
   'key.regionHint': 'Uma chave só funciona na região onde foi criada.',
+  'key.baseUrl': 'Endereço do servidor',
+  'key.baseUrlHint':
+    'O seu endereço compatível com OpenAI. http simples só em localhost ou 127.0.0.1.',
+  'key.apiKeyOptional': 'Chave de API (opcional)',
+  'key.apiKeyOptionalHint': 'Só se o servidor pedir uma. É enviada apenas para este endereço.',
+  'key.window': 'Janela de contexto (tokens)',
+  'key.windowHint':
+    'Tal como o servidor executa o modelo. Vazio: o que o servidor indicar, senão 8192.',
+  'key.tools': 'Chamadas de ferramentas',
+  'key.toolsHint': 'Em caso de dúvida, mantenha a primeira: funciona com qualquer modelo.',
+  'key.images': 'Imagens',
   'region.international': 'Internacional',
   'region.singapore': 'Internacional (Singapura)',
   'region.china': 'China',
   'region.beijing': 'China (Pequim)',
+  'opt.toolsPrompted': 'Através de instruções (qualquer modelo)',
+  'opt.toolsNative': 'Chamada de funções nativa',
+  'opt.imagesNo': 'Os modelos só leem texto',
+  'opt.imagesYes': 'Os modelos também leem imagens',
+  'local.note':
+    'Para verificar o endereço, a aplicação pede ao servidor a sua lista de modelos. Depois, o endereço e a chave são guardados cifrados neste navegador.',
+  'local.test': 'Testar a ligação',
+  'local.testing': 'A testar…',
+  'local.testOk': 'O servidor responde. Modelos: {models}',
+  'local.help.title': 'Como iniciar o seu servidor para esta página',
+  'local.help.intro':
+    'A aplicação chama o servidor diretamente desta página: nada passa por terceiros. Inicie o servidor, deixe-o aceitar esta página ({origin}) e escreva o seu endereço acima.',
+  'local.help.address': 'Endereço:',
+  'local.help.allow': 'Deixe-o aceitar esta página:',
+  'local.help.llamaNote':
+    'Aceita qualquer página, a menos que corra com --tools, --agent ou MCP; as versões recentes escutam na porta 9931.',
+  'local.help.window':
+    'Indique a janela de contexto que o servidor usa realmente (Ollama: OLLAMA_CONTEXT_LENGTH, llama-server: -c, vLLM: --max-model-len).',
+  'local.help.permission':
+    'O Chrome, o Edge e o Firefox podem perguntar se este site pode aceder a dispositivos da sua rede: permita.',
+  'local.help.safari':
+    'O Safari (Mac, iPhone, iPad) não deixa um site aceder a um servidor do seu computador: use o Chrome, o Edge ou o Firefox.',
+  'local.help.lan':
+    'Um servidor noutro computador da sua rede (http://192.168…) é recusado pelos navegadores e pela política de segurança da aplicação: dê-lhe um endereço https.',
+  'local.help.more': 'Mais no guia da aplicação',
   'err.unauthorized': 'O fornecedor não aceitou a chave (401). Confirme que a copiou por inteiro.',
   'err.forbidden': 'A chave não tem acesso a isto (403). Verifique as permissões dela.',
   'err.rateLimited':
@@ -49,6 +88,25 @@ const pt: Catalog = {
   'err.badResponse': 'O fornecedor respondeu de uma forma que a aplicação não esperava.',
   'err.invalidCredential':
     'Alguns dados não estão no formato usado pelo fornecedor. Verifique-os e tente novamente.',
+  'err.localUnreachable':
+    'Nada respondeu em {url}. Verifique se o servidor está a correr neste endereço e porta. No Safari um site não consegue aceder ao seu computador: use o Chrome, o Edge ou o Firefox.',
+  'err.localCors':
+    'O servidor em {url} respondeu mas recusou esta página (CORS). Deixe-o aceitar {origin} - {fix} - e reinicie-o.',
+  'err.localBlocked':
+    'O navegador não deixa este site aceder a {url}. Permita o acesso à sua rede ou a este dispositivo nas definições do site (junto à barra de endereço) e tente de novo.',
+  'err.localUrlInvalid':
+    'Isto não é um endereço de servidor. Escreva um como http://localhost:11434/v1.',
+  'err.localUrlScheme': 'Só podem ser usados endereços http:// e https://.',
+  'err.localUrlInsecure':
+    'O http simples só funciona em localhost ou 127.0.0.1 (este computador): noutros sítios os navegadores recusam-no a partir de uma página https, e a política de segurança da aplicação também. Para um servidor noutro computador use https.',
+  'err.localUrlUserinfo':
+    'Não ponha nome de utilizador nem palavra-passe no endereço: escreva a chave no seu próprio campo.',
+  'err.localUrlQuery': 'Escreva o endereço sem ? nem #.',
+  'err.localWindow': 'A janela de contexto é um número de tokens, a partir de 2048.',
+  'err.localNoModels':
+    'O servidor responde, mas não tem nenhum modelo de conversa. Transfira ou carregue um primeiro (por exemplo, ollama pull llama3.2).',
+  'err.localRun':
+    'O seu servidor local não respondeu. Verifique se ainda está a correr e aceita esta página (Definições → Fornecedores → Servidor local).',
   'err.run':
     'Não foi possível concluir a resposta. Tente novamente; se voltar a acontecer, verifique o fornecedor e os seus modelos nas definições.',
   'tiers.title': 'Modelos',

@@ -1,0 +1,112 @@
+import './common.ts'
+import { z } from 'zod'
+import { FAMILY_DATA } from '../../models/families.ts'
+import { ProviderError } from '../errors.ts'
+import { requestJson, type Fetch } from '../http.ts'
+import { localAuthHeaders, localBaseUrlOf, localFactsOf, unreachableError } from '../local.ts'
+import type { Credential, Listing, ModelInfo } from '../types.ts'
+import { id, name, tokens } from './common.ts'
+
+/**
+ * `GET {base}/models` of the person's own OpenAI-compatible server. The four servers the help
+ * names answer it in OpenAI's shape (`{ object: 'list', data: [{ id, … }] }`) with variants this
+ * tolerates (read from their docs and sources, 2026-11-30):
+ * - vLLM: `data[].max_model_len` - the window the server runs the model with.
+ * - llama.cpp's `llama-server`: `data[].meta` (`n_ctx_train`: the window the model was TRAINED
+ *   with, not the one the server was started with - not used), and a second list `models[]`
+ *   (`name` / `model`) beside `data`.
+ * - LM Studio, Ollama: ids only (Ollama's `GET /v1/models`; its native `/api/tags` is not read).
+ * - Others: a bare array of models, `models[]` alone, a window as `context_length`,
+ *   `context_window` or `max_context_length`.
+ * A model that does not fit is left out; a page with no list at all is `bad-response`.
+ */
+const Window = tokens.optional()
+const Model = z.object({
+  id: id.optional(),
+  name: name.optional(),
+  model: id.optional(),
+  created: z.number().int().nonnegative().optional(),
+  max_model_len: Window,
+  context_length: Window,
+  context_window: Window,
+  max_context_length: Window,
+  // `null` while llama-server loads the model.
+  meta: z.object({ n_ctx: Window }).partial().nullable().optional(),
+})
+type RawModel = z.infer<typeof Model>
+
+/** At most this many models are kept (a server that lists more is not a person's own). */
+export const MAX_LOCAL_MODELS = 500
+
+const itemsOf = (body: unknown): unknown[] => {
+  if (Array.isArray(body)) return body
+  if (body && typeof body === 'object') {
+    const o = body as Record<string, unknown>
+    if (Array.isArray(o.data)) return o.data
+    if (Array.isArray(o.models)) return o.models
+  }
+  throw new ProviderError('bad-response')
+}
+
+const windowOf = (m: RawModel): number | undefined =>
+  m.max_model_len ??
+  m.context_length ??
+  m.context_window ??
+  m.max_context_length ??
+  m.meta?.n_ctx ??
+  undefined
+
+/**
+ * The models of a listing, with what the person said of them (`localFactsOf`): whether tool calls
+ * are native (`tools`), whether they read pictures (`vision`), and the window - the person's, else
+ * the listing's, else the conservative default.
+ */
+export const parseLocalModels = (body: unknown, credential: Credential = {}): ModelInfo[] => {
+  const facts = localFactsOf(credential)
+  const seen = new Set<string>()
+  const out: ModelInfo[] = []
+  for (const raw of itemsOf(body)) {
+    const one = Model.safeParse(raw)
+    if (!one.success) continue
+    const m = one.data
+    const modelId = m.id ?? m.model ?? m.name
+    if (!modelId || seen.has(modelId)) continue
+    seen.add(modelId)
+    const listed = windowOf(m)
+    out.push({
+      id: modelId,
+      label: m.name && m.name !== modelId && !m.id ? m.name : modelId,
+      contextWindow: facts.window ?? listed ?? facts.defaultWindow,
+      ...(m.created ? { created: m.created * 1000 } : {}),
+      tools: facts.tools,
+      vision: facts.vision,
+    })
+    if (out.length >= MAX_LOCAL_MODELS) break
+  }
+  return out
+}
+
+export const listLocal = async (
+  credential: Credential,
+  fetchImpl: Fetch,
+  now = Date.now(),
+): Promise<Listing> => {
+  const base = localBaseUrlOf(credential)
+  // What the person typed is checked before any request (a window that is not a number).
+  localFactsOf(credential)
+  let body: unknown
+  try {
+    body = await requestJson(fetchImpl, `${base}/models`, { headers: localAuthHeaders(credential) })
+  } catch (err) {
+    // No answer at all: the browser does not say whether nothing listens there or the server
+    // refused this page (CORS, the browser's local-network permission) - a second look tells.
+    if (err instanceof ProviderError && (err.code === 'network' || err.code === 'offline'))
+      throw await unreachableError(base, fetchImpl)
+    throw err
+  }
+  const models = parseLocalModels(body, credential)
+  // A server that answers but has no model loaded / pulled: said as that, not as a key problem.
+  if (!models.some((m) => !FAMILY_DATA.local.nonChat.test(m.id)))
+    throw new ProviderError('local-no-models')
+  return { provider: 'local', models, fetchedAt: now }
+}

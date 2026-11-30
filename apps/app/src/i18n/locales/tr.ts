@@ -14,6 +14,9 @@ const tr: Catalog = {
   'prov.deepseek': 'DeepSeek modelleri.',
   'prov.qwen': 'Alibaba Cloud’un Qwen modelleri.',
   'prov.kimi': 'Moonshot AI’ın Kimi modelleri.',
+  'prov.local':
+    'Kendi sunucunuz: Ollama, LM Studio, llama.cpp, vLLM. Anahtar yok; hiçbir şey bilgisayarınızdan çıkmaz.',
+  'prov.localName': 'Yerel sunucu',
   'key.title': '{provider} bağlantısı',
   'key.apiKey': 'API anahtarı',
   'key.getKey': 'Anahtar nereden alınır',
@@ -27,10 +30,44 @@ const tr: Catalog = {
   'key.required': 'Bu alanı doldurun.',
   'key.region': 'Bölge',
   'key.regionHint': 'Bir anahtar yalnızca oluşturulduğu bölgede çalışır.',
+  'key.baseUrl': 'Sunucu adresi',
+  'key.baseUrlHint': 'OpenAI uyumlu adresi. Düz http yalnızca localhost veya 127.0.0.1 üzerinde.',
+  'key.apiKeyOptional': 'API anahtarı (isteğe bağlı)',
+  'key.apiKeyOptionalHint': 'Yalnızca sunucu isterse. Yalnızca bu adrese gönderilir.',
+  'key.window': 'Bağlam penceresi (token)',
+  'key.windowHint': 'Sunucunun modeli çalıştırdığı gibi. Boş: sunucunun bildirdiği, yoksa 8.192.',
+  'key.tools': 'Araç çağrıları',
+  'key.toolsHint': 'Emin değilseniz ilkini bırakın: her modelle çalışır.',
+  'key.images': 'Resimler',
   'region.international': 'Uluslararası',
   'region.singapore': 'Uluslararası (Singapur)',
   'region.china': 'Çin',
   'region.beijing': 'Çin (Pekin)',
+  'opt.toolsPrompted': 'Talimatlar yoluyla (her model)',
+  'opt.toolsNative': 'Yerel işlev çağırma',
+  'opt.imagesNo': 'Modeller yalnızca metin okur',
+  'opt.imagesYes': 'Modeller resimleri de okur',
+  'local.note':
+    'Adresi denetlemek için uygulama sunucudan model listesini ister. Ardından adres ve anahtar bu tarayıcıda şifreli olarak saklanır.',
+  'local.test': 'Bağlantıyı sına',
+  'local.testing': 'Sınanıyor…',
+  'local.testOk': 'Sunucu yanıt veriyor. Modeller: {models}',
+  'local.help.title': 'Sunucunuzu bu sayfa için nasıl başlatırsınız',
+  'local.help.intro':
+    'Uygulama sunucuyu doğrudan bu sayfadan çağırır: hiçbir şey başkasından geçmez. Sunucuyu başlatın, bu sayfayı ({origin}) kabul etmesine izin verin, ardından adresini yukarıya girin.',
+  'local.help.address': 'Adres:',
+  'local.help.allow': 'Bu sayfayı kabul etmesine izin verin:',
+  'local.help.llamaNote':
+    '--tools, --agent veya MCP ile çalışmıyorsa her sayfayı kabul eder; yeni sürümler 9931 numaralı bağlantı noktasını dinler.',
+  'local.help.window':
+    'Bağlam penceresini sunucunun gerçekten kullandığına ayarlayın (Ollama: OLLAMA_CONTEXT_LENGTH, llama-server: -c, vLLM: --max-model-len).',
+  'local.help.permission':
+    'Chrome, Edge ve Firefox bu sitenin ağınızdaki cihazlara erişip erişemeyeceğini sorabilir: izin verin.',
+  'local.help.safari':
+    'Safari (Mac, iPhone, iPad) bir web sitesinin bilgisayarınızdaki sunucuya erişmesine izin vermez: Chrome, Edge veya Firefox kullanın.',
+  'local.help.lan':
+    'Ağınızdaki başka bir bilgisayardaki sunucuyu (http://192.168…) tarayıcılar ve uygulamanın güvenlik ilkesi reddeder: ona bir https adresi verin.',
+  'local.help.more': 'Uygulama kılavuzunda daha fazlası',
   'err.unauthorized':
     'Sağlayıcı anahtarı kabul etmedi (401). Anahtarın tamamını kopyaladığınızdan emin olun.',
   'err.forbidden': 'Anahtarın buna erişimi yok (403). İzinlerini denetleyin.',
@@ -48,6 +85,25 @@ const tr: Catalog = {
   'err.badResponse': 'Sağlayıcı, uygulamanın beklemediği bir şekilde yanıt verdi.',
   'err.invalidCredential':
     'Bazı bilgiler sağlayıcının kullandığı biçimde değil. Kontrol edip tekrar deneyin.',
+  'err.localUnreachable':
+    '{url} adresinde hiçbir şey yanıt vermedi. Sunucunun bu adres ve bağlantı noktasında çalıştığını denetleyin. Safari’de bir web sitesi bilgisayarınıza erişemez: Chrome, Edge veya Firefox kullanın.',
+  'err.localCors':
+    '{url} adresindeki sunucu yanıt verdi ama bu sayfayı reddetti (CORS). {origin} adresini kabul etmesine izin verin - {fix} - ve yeniden başlatın.',
+  'err.localBlocked':
+    'Tarayıcı bu sitenin {url} adresine erişmesine izin vermiyor. Site ayarlarında (adres çubuğunun yanında) ağınıza veya bu cihaza erişime izin verin, sonra yeniden deneyin.',
+  'err.localUrlInvalid':
+    'Bu bir sunucu adresi değil. http://localhost:11434/v1 gibi bir adres girin.',
+  'err.localUrlScheme': 'Yalnızca http:// ve https:// adresleri kullanılabilir.',
+  'err.localUrlInsecure':
+    'Düz http yalnızca localhost veya 127.0.0.1 (bu bilgisayar) üzerinde çalışır: başka yerlerde tarayıcılar bunu bir https sayfasından reddeder, uygulamanın güvenlik ilkesi de öyle. Başka bir bilgisayardaki sunucu için https kullanın.',
+  'err.localUrlUserinfo':
+    'Adrese kullanıcı adı veya parola koymayın: anahtarı kendi alanına girin.',
+  'err.localUrlQuery': 'Adresi ? veya # olmadan girin.',
+  'err.localWindow': 'Bağlam penceresi bir token sayısıdır, 2.048 ve üzeri.',
+  'err.localNoModels':
+    'Sunucu yanıt veriyor ama sohbet modeli yok. Önce bir tane indirin veya yükleyin (örneğin ollama pull llama3.2).',
+  'err.localRun':
+    'Yerel sunucunuz yanıt vermedi. Hâlâ çalıştığını ve bu sayfayı kabul ettiğini denetleyin (Ayarlar → Sağlayıcılar → Yerel sunucu).',
   'err.run':
     'Yanıt tamamlanamadı. Tekrar deneyin; yinelenirse ayarlardan sağlayıcıyı ve modellerini kontrol edin.',
   'tiers.title': 'Modeller',

@@ -14,6 +14,9 @@ const ca: Catalog = {
   'prov.deepseek': 'Models DeepSeek.',
   'prov.qwen': "Models Qwen d'Alibaba Cloud.",
   'prov.kimi': 'Models Kimi de Moonshot AI.',
+  'prov.local':
+    'El vostre propi servidor: Ollama, LM Studio, llama.cpp, vLLM. Sense clau; res no surt de l’ordinador.',
+  'prov.localName': 'Servidor local',
   'key.title': 'Connecta {provider}',
   'key.apiKey': 'Clau d’API',
   'key.getKey': 'On aconseguir una clau',
@@ -27,10 +30,46 @@ const ca: Catalog = {
   'key.required': 'Omple aquest camp.',
   'key.region': 'Regió',
   'key.regionHint': "Una clau només funciona a la regió on s'ha creat.",
+  'key.baseUrl': 'Adreça del servidor',
+  'key.baseUrlHint':
+    'La seva adreça compatible amb OpenAI. http sense xifrar només a localhost o 127.0.0.1.',
+  'key.apiKeyOptional': 'Clau d’API (opcional)',
+  'key.apiKeyOptionalHint': 'Només si el servidor en demana una. S’envia només a aquesta adreça.',
+  'key.window': 'Finestra de context (tokens)',
+  'key.windowHint':
+    'Com el servidor executa el model. Buit: el que indica el servidor; si no, 8.192.',
+  'key.tools': 'Crides a eines',
+  'key.toolsHint': 'Si no n’esteu segur, deixeu el primer: funciona amb qualsevol model.',
+  'key.images': 'Imatges',
   'region.international': 'Internacional',
   'region.singapore': 'Internacional (Singapur)',
   'region.china': 'Xina',
   'region.beijing': 'Xina (Pequín)',
+  'opt.toolsPrompted': 'Mitjançant instruccions (qualsevol model)',
+  'opt.toolsNative': 'Crida de funcions nativa',
+  'opt.imagesNo': 'Els models només llegeixen text',
+  'opt.imagesYes': 'Els models també llegeixen imatges',
+  'local.note':
+    'Per comprovar l’adreça, l’aplicació demana al servidor la llista de models. Després l’adreça i la clau es desen xifrades en aquest navegador.',
+  'local.test': 'Prova la connexió',
+  'local.testing': 'S’està provant…',
+  'local.testOk': 'El servidor respon. Models: {models}',
+  'local.help.title': 'Com iniciar el servidor per a aquesta pàgina',
+  'local.help.intro':
+    'L’aplicació crida el servidor directament des d’aquesta pàgina: res no passa per ningú més. Inicieu el servidor, feu que accepti aquesta pàgina ({origin}) i escriviu-ne l’adreça a dalt.',
+  'local.help.address': 'Adreça:',
+  'local.help.allow': 'Feu que accepti aquesta pàgina:',
+  'local.help.llamaNote':
+    'Accepta qualsevol pàgina tret que s’executi amb --tools, --agent o MCP; les versions noves escolten al port 9931.',
+  'local.help.window':
+    'Poseu la finestra de context que el servidor fa servir de debò (Ollama: OLLAMA_CONTEXT_LENGTH, llama-server: -c, vLLM: --max-model-len).',
+  'local.help.permission':
+    'Chrome, Edge i Firefox poden preguntar si aquest lloc pot accedir a dispositius de la vostra xarxa: permeteu-ho.',
+  'local.help.safari':
+    'Safari (Mac, iPhone, iPad) no deixa que un lloc web accedeixi a un servidor del vostre ordinador: feu servir Chrome, Edge o Firefox.',
+  'local.help.lan':
+    'Un servidor en un altre ordinador de la xarxa (http://192.168…) el rebutgen els navegadors i la política de seguretat de l’aplicació: doneu-li una adreça https.',
+  'local.help.more': 'Més a la guia de l’aplicació',
   'err.unauthorized':
     'El proveïdor no ha acceptat la clau (401). Comprova que l’has copiada sencera.',
   'err.forbidden': 'La clau no hi té accés (403). Revisa’n els permisos.',
@@ -51,6 +90,25 @@ const ca: Catalog = {
   'err.badResponse': 'El proveïdor ha respost d’una manera que l’aplicació no esperava.',
   'err.invalidCredential':
     'Algunes dades no tenen la forma que fa servir el proveïdor. Revisa-les i torna-ho a provar.',
+  'err.localUnreachable':
+    'No ha respost res a {url}. Comproveu que el servidor s’executa en aquesta adreça i port. A Safari un lloc web no pot accedir a l’ordinador: feu servir Chrome, Edge o Firefox.',
+  'err.localCors':
+    'El servidor de {url} ha respost però ha rebutjat aquesta pàgina (CORS). Feu que accepti {origin} - {fix} - i reinicieu-lo.',
+  'err.localBlocked':
+    'El navegador no deixa que aquest lloc accedeixi a {url}. Permeteu l’accés a la xarxa o a aquest dispositiu a la configuració del lloc (al costat de la barra d’adreces) i torneu-ho a provar.',
+  'err.localUrlInvalid':
+    'Això no és una adreça de servidor. Escriviu-ne una com http://localhost:11434/v1.',
+  'err.localUrlScheme': 'Només es poden fer servir adreces http:// i https://.',
+  'err.localUrlInsecure':
+    'L’http sense xifrar només funciona a localhost o 127.0.0.1 (aquest ordinador): en altres llocs els navegadors el rebutgen des d’una pàgina https, i també la política de seguretat de l’aplicació. Per a un servidor en un altre ordinador, feu servir https.',
+  'err.localUrlUserinfo':
+    'No poseu cap nom d’usuari ni contrasenya a l’adreça: escriviu la clau al seu camp.',
+  'err.localUrlQuery': 'Escriviu l’adreça sense ? ni #.',
+  'err.localWindow': 'La finestra de context és un nombre de tokens, a partir de 2.048.',
+  'err.localNoModels':
+    'El servidor respon, però no té cap model de xat. Primer baixeu-ne o carregueu-ne un (per exemple, ollama pull llama3.2).',
+  'err.localRun':
+    'El servidor local no ha respost. Comproveu que encara s’executa i accepta aquesta pàgina (Configuració → Proveïdors → Servidor local).',
   'err.run':
     'No s’ha pogut acabar la resposta. Torna-ho a provar; si continua passant, revisa el proveïdor i els seus models a la configuració.',
   'tiers.title': 'Models',

@@ -14,15 +14,35 @@ export type ProviderErrorCode =
   | 'no-models'
   | 'bad-response'
   | 'invalid-credential'
+  // The person's own server ("Local server", `local.ts`):
+  /** Nothing answered at the address: the server is not running, or another address / port. */
+  | 'local-unreachable'
+  /** The server answered, but refused this page (CORS): the setting to change is named. */
+  | 'local-cors'
+  /** The browser's permission to reach this device / the local network is refused. */
+  | 'local-blocked'
+  /** The address, refused before any request (`local-url.ts`). */
+  | 'local-url-invalid'
+  | 'local-url-scheme'
+  | 'local-url-insecure'
+  | 'local-url-userinfo'
+  | 'local-url-query'
+  /** The server answers, but lists no chat model (none pulled / loaded). */
+  | 'local-no-models'
+  /** The window typed is not a number of tokens in range. */
+  | 'local-window'
 
 export class ProviderError extends Error {
   readonly code: ProviderErrorCode
   readonly status?: number
-  constructor(code: ProviderErrorCode, status?: number) {
+  /** Plain values the sentence names (the address, the setting to change) - never a key. */
+  readonly detail?: Record<string, string>
+  constructor(code: ProviderErrorCode, status?: number, detail?: Record<string, string>) {
     super(status ? `${code} (${status})` : code)
     this.name = 'ProviderError'
     this.code = code
     this.status = status
+    this.detail = detail
   }
 }
 
@@ -65,6 +85,16 @@ export const errorMessageKey = (code: ProviderErrorCode): MessageKey =>
       'no-models': 'err.noModels',
       'bad-response': 'err.badResponse',
       'invalid-credential': 'err.invalidCredential',
+      'local-unreachable': 'err.localUnreachable',
+      'local-cors': 'err.localCors',
+      'local-blocked': 'err.localBlocked',
+      'local-url-invalid': 'err.localUrlInvalid',
+      'local-url-scheme': 'err.localUrlScheme',
+      'local-url-insecure': 'err.localUrlInsecure',
+      'local-url-userinfo': 'err.localUrlUserinfo',
+      'local-url-query': 'err.localUrlQuery',
+      'local-window': 'err.localWindow',
+      'local-no-models': 'err.localNoModels',
     }) as const
   )[code]
 

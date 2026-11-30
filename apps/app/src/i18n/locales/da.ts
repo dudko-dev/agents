@@ -14,6 +14,9 @@ const da: Catalog = {
   'prov.deepseek': 'DeepSeek-modeller.',
   'prov.qwen': 'Qwen-modeller fra Alibaba Cloud.',
   'prov.kimi': 'Kimi-modeller fra Moonshot AI.',
+  'prov.local':
+    'Din egen server: Ollama, LM Studio, llama.cpp, vLLM. Ingen nøgle; intet forlader din computer.',
+  'prov.localName': 'Lokal server',
   'key.title': 'Forbind {provider}',
   'key.apiKey': 'API-nøgle',
   'key.getKey': 'Hvor du får en nøgle',
@@ -27,10 +30,45 @@ const da: Catalog = {
   'key.required': 'Udfyld dette felt.',
   'key.region': 'Region',
   'key.regionHint': 'En nøgle virker kun i den region, hvor den er oprettet.',
+  'key.baseUrl': 'Serveradresse',
+  'key.baseUrlHint':
+    'Dens OpenAI-kompatible adresse. Almindelig http kun på localhost eller 127.0.0.1.',
+  'key.apiKeyOptional': 'API-nøgle (valgfri)',
+  'key.apiKeyOptionalHint': 'Kun hvis serveren beder om en. Den sendes kun til denne adresse.',
+  'key.window': 'Kontekstvindue (tokens)',
+  'key.windowHint': 'Som serveren kører modellen. Tom: hvad serveren oplyser, ellers 8.192.',
+  'key.tools': 'Værktøjskald',
+  'key.toolsHint': 'Er du i tvivl, så behold den første: den virker med alle modeller.',
+  'key.images': 'Billeder',
   'region.international': 'International',
   'region.singapore': 'International (Singapore)',
   'region.china': 'Kina',
   'region.beijing': 'Kina (Beijing)',
+  'opt.toolsPrompted': 'Via instruktioner (alle modeller)',
+  'opt.toolsNative': 'Indbygget funktionskald',
+  'opt.imagesNo': 'Modellerne læser kun tekst',
+  'opt.imagesYes': 'Modellerne læser også billeder',
+  'local.note':
+    'For at tjekke adressen beder appen serveren om dens liste over modeller. Derefter gemmes adressen og nøglen krypteret i denne browser.',
+  'local.test': 'Test forbindelsen',
+  'local.testing': 'Tester…',
+  'local.testOk': 'Serveren svarer. Modeller: {models}',
+  'local.help.title': 'Sådan starter du din server til denne side',
+  'local.help.intro':
+    'Appen kalder serveren direkte fra denne side: intet går gennem andre. Start serveren, lad den acceptere denne side ({origin}), og indtast derefter dens adresse ovenfor.',
+  'local.help.address': 'Adresse:',
+  'local.help.allow': 'Lad den acceptere denne side:',
+  'local.help.llamaNote':
+    'Den accepterer alle sider, medmindre den kører med --tools, --agent eller MCP; nyere versioner lytter på port 9931.',
+  'local.help.window':
+    'Angiv det kontekstvindue, serveren faktisk bruger (Ollama: OLLAMA_CONTEXT_LENGTH, llama-server: -c, vLLM: --max-model-len).',
+  'local.help.permission':
+    'Chrome, Edge og Firefox kan spørge, om dette websted må nå enheder på dit netværk: tillad det.',
+  'local.help.safari':
+    'Safari (Mac, iPhone, iPad) lader ikke et websted nå en server på din computer: brug Chrome, Edge eller Firefox.',
+  'local.help.lan':
+    'En server på en anden computer på dit netværk (http://192.168…) afvises af browsere og af appens sikkerhedspolitik: giv den en https-adresse.',
+  'local.help.more': 'Mere i appens vejledning',
   'err.unauthorized': 'Udbyderen godtog ikke nøglen (401). Tjek, at den er kopieret helt.',
   'err.forbidden': 'Nøglen har ikke adgang til dette (403). Tjek dens tilladelser.',
   'err.rateLimited':
@@ -48,6 +86,24 @@ const da: Catalog = {
   'err.badResponse': 'Udbyderen svarede anderledes, end appen forventede.',
   'err.invalidCredential':
     'Nogle af oplysningerne har ikke den form, udbyderen bruger. Tjek dem, og prøv igen.',
+  'err.localUnreachable':
+    'Intet svarede på {url}. Tjek, at serveren kører på denne adresse og port. I Safari kan et websted ikke nå din computer: brug Chrome, Edge eller Firefox.',
+  'err.localCors':
+    'Serveren på {url} svarede, men afviste denne side (CORS). Lad den acceptere {origin} - {fix} - og genstart den.',
+  'err.localBlocked':
+    'Browseren lader ikke dette websted nå {url}. Tillad adgang til dit netværk eller denne enhed i webstedets indstillinger (ved adresselinjen), og prøv igen.',
+  'err.localUrlInvalid': 'Det er ikke en serveradresse. Indtast fx http://localhost:11434/v1.',
+  'err.localUrlScheme': 'Kun http://- og https://-adresser kan bruges.',
+  'err.localUrlInsecure':
+    'Almindelig http virker kun på localhost eller 127.0.0.1 (denne computer): andre steder afviser browsere det fra en https-side, og det gør appens sikkerhedspolitik også. Brug https til en server på en anden computer.',
+  'err.localUrlUserinfo':
+    'Sæt ikke brugernavn eller adgangskode i adressen: indtast nøglen i dens eget felt.',
+  'err.localUrlQuery': 'Indtast adressen uden ? eller #.',
+  'err.localWindow': 'Kontekstvinduet er et antal tokens, fra 2.048 og op.',
+  'err.localNoModels':
+    'Serveren svarer, men har ingen chatmodel. Hent eller indlæs en først (for eksempel ollama pull llama3.2).',
+  'err.localRun':
+    'Din lokale server svarede ikke. Tjek, at den stadig kører og accepterer denne side (Indstillinger → Udbydere → Lokal server).',
   'err.run':
     'Svaret kunne ikke gøres færdigt. Prøv igen; sker det igen, så tjek udbyderen og dens modeller under Indstillinger.',
   'tiers.title': 'Modeller',
