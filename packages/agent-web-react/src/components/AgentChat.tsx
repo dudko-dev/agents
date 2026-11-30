@@ -540,35 +540,6 @@ const AgentChatInner = ({
     return () => document.removeEventListener('keydown', onKey)
   }, [overlayOpen])
 
-  // The open overlay takes the focus and the chat behind the shade is `inert` (a keyboard or a
-  // screen reader is in the panel, not behind it); when it closes, the focus goes back to the
-  // button that opened it - never to a text field: on iOS a field focused that way raises the
-  // keyboard. A layout effect: `before` is read before `inert` takes the focus from the chat,
-  // and `inert` is gone before the button is focused again.
-  const sidebarRef = useRef<HTMLElement>(null)
-  const filesRef = useRef<HTMLElement>(null)
-  const mainRef = useRef<HTMLDivElement>(null)
-  const overlay = !overlayOpen ? undefined : chats && historyOpen ? 'chats' : 'files'
-  useIsoLayoutEffect(() => {
-    if (!overlay) return
-    const panel = (overlay === 'chats' ? sidebarRef : filesRef).current
-    const main = mainRef.current
-    if (!panel) return
-    const before = document.activeElement
-    const opener = openerRef.current ?? (isButton(before) ? before : undefined)
-    openerRef.current = null
-    main?.setAttribute('inert', '')
-    if (!panel.contains(before)) panel.focus({ preventScroll: true })
-    return () => {
-      main?.removeAttribute('inert')
-      const now = document.activeElement
-      // Only a focus the panel had (or lost with it) is given back.
-      const lost = !now || now === document.body || panel.contains(now)
-      if (lost && opener?.isConnected && !panel.contains(opener))
-        opener.focus({ preventScroll: true })
-    }
-  }, [overlay])
-
   const bodyRef = useRef<HTMLDivElement>(null)
 
   // MCP Apps: the host (reads, consent), the theme they are told, the one in the panel.
@@ -614,6 +585,40 @@ const AgentChatInner = ({
     awayAppIds.add(a.id)
     for (const approval of appHost.pendingFor(a).approvals) awayApprovalIds.add(approval.id)
   }
+
+  // The open overlay takes the focus and the chat behind the shade is `inert` (a keyboard or a
+  // screen reader is in the panel, not behind it); when it closes, the focus goes back to the
+  // button that opened it - never to a text field: on iOS a field focused that way raises the
+  // keyboard. A layout effect: `before` is read before `inert` takes the focus from the chat,
+  // and `inert` is gone before the button is focused again.
+  const sidebarRef = useRef<HTMLElement>(null)
+  const filesRef = useRef<HTMLElement>(null)
+  const mainRef = useRef<HTMLDivElement>(null)
+  // An app shown full screen lies over everything, the side panels too (a dialog layer of its
+  // own, in the chat when it is an inline one): while one is, an open side panel neither takes
+  // the focus nor makes the chat inert - the app stays usable -, and does both once it is back.
+  const anyFullscreen = appsOn && Object.keys(fullApps).length > 0
+  const overlay =
+    !overlayOpen || anyFullscreen ? undefined : chats && historyOpen ? 'chats' : 'files'
+  useIsoLayoutEffect(() => {
+    if (!overlay) return
+    const panel = (overlay === 'chats' ? sidebarRef : filesRef).current
+    const main = mainRef.current
+    if (!panel) return
+    const before = document.activeElement
+    const opener = openerRef.current ?? (isButton(before) ? before : undefined)
+    openerRef.current = null
+    main?.setAttribute('inert', '')
+    if (!panel.contains(before)) panel.focus({ preventScroll: true })
+    return () => {
+      main?.removeAttribute('inert')
+      const now = document.activeElement
+      // Only a focus the panel had (or lost with it) is given back.
+      const lost = !now || now === document.body || panel.contains(now)
+      if (lost && opener?.isConnected && !panel.contains(opener))
+        opener.focus({ preventScroll: true })
+    }
+  }, [overlay])
 
   // Follow the transcript while the user is at the end; leave them be when they moved up to
   // read (hooks/use-follow-scroll.ts). A message of their own takes the view to the end. While no

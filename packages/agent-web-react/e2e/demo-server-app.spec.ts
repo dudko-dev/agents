@@ -397,6 +397,43 @@ test('Full screen: granted after a click in the board, over the chat in the host
   await expect(frame).toHaveAttribute('data-display', 'inline')
 })
 
+// A side panel cannot be opened over a full-screen app (it covers the chat's header), but one
+// open on a wide chat becomes an overlay when the chat turns narrow - under the app. The overlay
+// makes the chat behind it `inert`; the app shown full screen is IN the chat: it would be frozen.
+test('guard a side panel under a full-screen app: the app stays usable, and the panel takes over once the app is back', async ({
+  page,
+}) => {
+  // The demo's chat is wide as the page's one column (880 px), narrow beside the setup (1280 px).
+  await page.setViewportSize({ width: 880, height: 900 })
+  const { frame, outer, app } = await openWithApp(page)
+  const chat = page.locator('.awr-chat').first()
+  const main = chat.locator('> .awr-chat__main')
+  const files = chat.locator('> .awr-chat__files')
+  const inert = () => main.evaluate((el) => el.hasAttribute('inert'))
+  await expect(chat).not.toHaveClass(/awr-chat--narrow/)
+  await page.getByRole('button', { name: 'Show files' }).click()
+  await expect(files).toBeVisible()
+  await settled(outer)
+  await app.getByRole('button', { name: 'Full screen' }).click()
+  await expect(frame).toHaveAttribute('data-display', 'fullscreen')
+  const exit = frame.getByRole('button', { name: /Exit full screen/ })
+  await expect(exit).toBeFocused()
+  // Narrower: the open Files panel is now an overlay, under the app.
+  await page.setViewportSize({ width: 1280, height: 860 })
+  await expect(chat).toHaveClass(/awr-chat--narrow/)
+  await expect(chat.locator('> .awr-chat__scrim')).toBeVisible()
+  expect(await inert(), 'the full-screen app was made inert').toBe(false)
+  await expect(exit).toBeFocused()
+  await exit.click()
+  await expect(frame).toHaveAttribute('data-display', 'inline')
+  // The app back in its place: the panel over the chat takes the focus, the chat behind is inert.
+  await expect.poll(inert).toBe(true)
+  await expect(page.getByRole('complementary', { name: 'Files' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(files).toHaveCount(0)
+  expect(await inert()).toBe(false)
+})
+
 for (const size of [
   { width: 1280, height: 860 },
   { width: 390, height: 844 },

@@ -1526,7 +1526,10 @@ makes the chat behind the shade `inert` - Tab and a screen reader stay in the pa
 gives the focus back to the button that opened it. Never to a text field: in Safari a tapped button
 does not take the focus, so what had it may be the message box, and focusing that again would raise
 the iPhone's keyboard over the chat just opened - the panel remembers the button it was opened with
-instead, and gives the focus to nothing when it was opened some other way from a text field.
+instead, and gives the focus to nothing when it was opened some other way from a text field. An
+MCP App shown full screen lies over everything, the side panels too: a panel cannot be opened over
+it, and one that becomes an overlay under it (a wide chat turned narrow) neither takes the focus nor
+makes the chat - where the app is - inert until the app is back in its place.
 
 The × is handed to the panel as `headerEnd`: a panel of your own (`components.HistoryList` /
 `FilesPanel`) that draws it gets it in its head row; one that does not gets it in its corner - one ×

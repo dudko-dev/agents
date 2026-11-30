@@ -550,7 +550,10 @@ appFullscreen appDownloads appSampling>`, `useMcpAppHost({ downloads, sampling, 
   the aside (`tabIndex={-1}`, `aria-label` L.history / L.files); on close removes `inert` and
   focuses the OPENER - the header button it was opened with (`openerRef`: Safari does not focus a
   clicked button), else what had the focus only if it is a button - never a text field (iOS would
-  raise the keyboard).
+  raise the keyboard). Not while an MCP App is full screen (`fullApps`, a dialog layer over
+  everything, inside `.awr-chat__main` when inline): an overlay under it (a wide chat with a panel
+  open turned narrow) takes neither the focus nor `inert` until the app is back -
+  `demo-server-app.spec.ts` ("a side panel under a full-screen app").
   `enterprise.spec.ts` is the one spec that does NOT use the demo: enterprise-managed MCP
   authorization (ID-JAG) has no screen there and the hooks take no `authProvider`, so it drives the
   core on a test-only page (`fixtures/enterprise-page.ts`, bundled with esbuild and served on
