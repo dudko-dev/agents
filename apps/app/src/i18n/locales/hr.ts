@@ -480,7 +480,7 @@ const hr: Catalog = {
     'Isključeno: asistent ne može pretraživati vaše datoteke i razgovore, a indeks je izbrisan s ovog uređaja. Uključite da se ponovno izgradi.',
   'ks.semTitle': 'Pretraživanje po značenju',
   'ks.semLead':
-    'Pronalazi i ono što mislite, ne samo upisane riječi: „račun od vodoinstalatera“ može pronaći bilješku o „plaćanju popravka cijevi“. Treba povezani pružatelj koji izrađuje embeddinge, a isključeno je dok ga ne uključite.',
+    'Pronalazi i ono što mislite, ne samo upisane riječi: „račun od vodoinstalatera“ može pronaći bilješku o „plaćanju popravka cijevi“. Treba povezani pružatelj koji izrađuje embeddinge ili model preuzet na ovaj uređaj, a isključeno je dok ga ne uključite.',
   'ks.semOn': 'Pretraživanje po značenju',
   'ks.semNoProvider':
     'Nijedan od povezanih pružatelja ovdje ne izrađuje embeddinge (Google, OpenAI, OpenRouter i Qwen izrađuju). Povežite jednog od njih da biste ovo uključili; pretraživanje po riječima radi kao i dosad.',
@@ -496,6 +496,56 @@ const hr: Catalog = {
     'Pretraživanje po značenju samo se isključilo: {model} više nije na popisu modela pružatelja {provider}. Ništa nije poslano drugom modelu, a vektori su izbrisani. Ponovno ga uključite da biste odabrali model.',
   'ks.semOffUnsaved':
     'Pretraživanje po značenju samo se isključilo: nije bio spremljen nijedan pružatelj koji izrađuje vektore. Ništa nije poslano drugom pružatelju, a vektori su izbrisani. Ponovno ga uključite da biste odabrali tko ih izrađuje.',
+  'ks.semOffDevice':
+    'Pretraga po značenju sama se isključila: njezin model nije na ovom uređaju - obrisan je, preglednik ga je očistio ili je ovo drugi uređaj (sigurnosna kopija ga ne prenosi). Ništa nije poslano pružatelju, a vektori su obrisani. Ponovno preuzmite model da biste je uključili.',
+  'od.title': 'Na ovom uređaju',
+  'od.unsupported': 'Ovaj preglednik ne može pokretati modele na uređaju.',
+  'od.tooBig':
+    'Ovaj je model prevelik za ovaj uređaj: preglednik bi zatvorio karticu dok radi. Odaberite manji ili pružatelja usluge.',
+  'od.downloading': 'Preuzimanje: {loaded} od {total}',
+  'od.stop': 'Zaustavi',
+  'od.ready': 'Preuzeto: {size} na ovom uređaju.',
+  'od.delete': 'Izbriši preuzeti model',
+  'od.stopped':
+    'Zaustavljeno. Datoteke koje su stigle cijele su zadržane: novo preuzimanje nastavlja odande.',
+  'od.failed': 'Preuzimanje nije završilo. Ništa oštećeno nije zadržano - pokušajte ponovno.',
+  'od.consentAsk': 'Preuzeti {model} na ovaj uređaj?',
+  'od.consentWhat':
+    '{size} s Hugging Facea (huggingface.co), sprema se u ovom pregledniku na ovom uređaju. Radi ovdje: vaše snimke i tekst vaših datoteka i razgovora ne šalju se nikamo zbog njega. Ono što napravi ide dalje kao sve što pišete: transkript u vašu poruku, odlomci koje pretraga nađe modelu razgovora. Njegovo okruženje za izvođenje ({runtime}) dolazi s ove stranice.',
+  'od.license': 'Licenca: {license}.',
+  'od.heavy':
+    'Velik model za ovaj uređaj: na iPhoneu ili uređaju s malo memorije preglednik može zatvoriti karticu dok radi. Isprobajte ga najprije na nečem kratkom.',
+  'od.download': 'Preuzmi ({size})',
+  'od.start': 'Preuzmi model ({size})…',
+  'od.semNote':
+    'Tekst indeksiranih datoteka i razgovora u vektore pretvara {model} na ovom uređaju: za to se ništa ne šalje i besplatno je. Ono što pretraga nađe i dalje ide modelu razgovora, kao i kod svakog pružatelja. Prvi put potraje.',
+  'od.first': 'Najprije preuzmite model da biste ovo uključili.',
+  'od.sttModel': 'Model na ovom uređaju',
+  'od.sttNote':
+    'Vaš glas u tekst pretvara Whisper na ovom uređaju: snimka se ne šalje i besplatno je; tekst zatim ide modelu razgovora kao sve što utipkate. Whisper dobiva jezik aplikacije ({language}) i ne prepoznaje drugi: za diktiranje na drugom jeziku promijenite jezik aplikacije ({where}) ili odaberite pružatelja. Whisper base je brži; Whisper small griješi rjeđe (na ruskom otprilike upola), ali je tri puta veći za preuzimanje i za rad.',
+  'od.messagesNote':
+    'Glasovna poruka sprema se kao datoteka vašeg radnog prostora i transkribira na ovom uređaju prije nego što asistent isplanira odgovor: snimka ostaje ovdje, njezin tekst ide modelu razgovora.',
+  'od.sttMissing': 'model nije na ovom uređaju (preuzmite ga u Postavke → Glas)',
+  'od.sttFailed':
+    'model na ovom uređaju nije se mogao pokrenuti (pregledniku možda nedostaje memorije)',
+  'od.sttTimeout': 'model na ovom uređaju radio je predugo i zaustavljen je',
+  'od.sttAbsent':
+    'Prepoznavanje govora postavljeno je na ovaj uređaj, ali {model} nije ovdje - obrisan je, preglednik ga je očistio ili je ovo drugi uređaj. Preuzmite ga ispod ili odaberite pružatelja: do tada nema prepoznavanja govora.',
+  'od.offline': 'Radi izvanmrežno: model i njegovo okruženje za izvođenje spremljeni su ovdje.',
+  'od.mayEvict':
+    'Preglednik ga može ukloniti kad uređaju ponestane prostora - a Safari, za stranicu koja nije dodana na početni zaslon, nakon 7 dana bez posjeta. Može se ponovno preuzeti.',
+  'od.noSpace':
+    'Nema dovoljno prostora: preglednik ovoj stranici ostavlja {free}, a modelu treba {size}. Oslobodite prostor ili odaberite pružatelja.',
+  'od.deleteAskSearch':
+    'Obrisati {model} ({size}) s ovog uređaja? Pretraga po značenju se isključuje i njezini se vektori brišu. Možete ga ponovno preuzeti i uključiti je.',
+  'od.deleteAskVoice':
+    'Obrisati {model} ({size}) s ovog uređaja? Prepoznavanje govora na ovom uređaju prestaje dok ga ponovno ne preuzmete - nijedan pružatelj ne preuzima.',
+  'od.errMissing':
+    'Glasovna poruka nije se mogla transkribirati: model nije na ovom uređaju (preuzmite ga u Postavke → Glas).',
+  'od.errTimeout':
+    'Glasovna poruka nije se mogla transkribirati: model na ovom uređaju radio je predugo i zaustavljen je.',
+  'od.errFailed':
+    'Glasovna poruka nije se mogla transkribirati: model na ovom uređaju nije mogao raditi (pregledniku možda nedostaje memorije).',
   'ks.semSends':
     'Kad je uključeno, tekst vaših indeksiranih datoteka i razgovora šalje se pružatelju {provider} ({model}) s vašim ključem, nekoliko dijelova odjednom, i pretvara u vektore - nizove brojeva koji predstavljaju značenje. Svako pretraživanje šalje i svoj upit. Vektori ostaju na ovom uređaju; sigurnosna kopija ih ne sadrži (ponovno se izrađuju iz teksta). Isključivanje ih briše.',
   'ks.semSwitchAsk':
@@ -522,6 +572,9 @@ const hr: Catalog = {
   'ks.semFail.unusable':
     'model je poslao vektore koji se ne mogu spremiti (druge veličine od tražene ili od spremljenih): odaberite drugi model za embeddinge.',
   'ks.semFail.failed': 'odgovor pružatelja nije se mogao upotrijebiti.',
+  'ks.semFail.deviceMissing': 'model više nije na ovom uređaju.',
+  'ks.semFail.deviceFailed':
+    'model na ovom uređaju nije mogao raditi (pregledniku možda nedostaje memorije).',
   'ks.semQueryFailed':
     'Posljednje pretraživanje nije moglo upotrijebiti značenje pa je tražilo samo po riječima.',
   'ks.semSent': 'Dosad poslano s ove stranice: {tokens} tokena.',

@@ -543,6 +543,25 @@ describe('the Content-Security-Policy of /app/*, and what it relies on', () => {
     // code: no `fetch` but these, no XMLHttpRequest, WebSocket, EventSource or beacon at all.
     const callers = sources.filter((s) => /(^|[^.\w])fetch\(/.test(s.code)).map((s) => s.path)
     assert.deepEqual(callers.sort(), ['providers/http.ts', 'pwa/sw.ts'])
+    // And the on-device models' worker, which downloads a model's files: it takes its real fetch
+    // ONCE (`network`), before anything else, and hands it to `downloadModel` alone - the guards
+    // of tests/ondevice.test.ts (the person's yes, the catalogue's pinned Hugging Face addresses,
+    // where the answer landed, exactly the listed bytes and hash). The global fetch its runtime
+    // sees is gated to the app's own /assets/, and transformers.js's `env.fetch` answers from the
+    // cache or 404.
+    const holders = sources.filter((s) => /\.fetch\.bind\(|globalThis\.fetch\b/.test(s.code))
+    assert.deepEqual(
+      holders.map((s) => s.path),
+      ['ondevice/ondevice.worker.ts'],
+    )
+    const worker = read('ondevice/ondevice.worker.ts')
+    assert.equal(worker.match(/const network = scope\.fetch\.bind\(scope\)/g)?.length, 1)
+    assert.equal(worker.match(/\bnetwork\(/g)?.length, 1)
+    assert.match(
+      worker,
+      /await downloadModel\(DEVICE_MODELS\[req\.model\], \{\s*consent: req\.consent,\s*fetch: \(url, init\) => network\(url, init\),/,
+    )
+    assert.match(worker, /scope\.fetch = assetsOnlyFetch\(network, assets\)/)
     assert.match(read('mcp/fetch.ts'), /fetchImpl: typeof fetch = fetch/)
     assert.match(read('mcp/fetch.ts'), /fetchImpl\(input, \{ \.\.\.init, redirect: 'error' \}\)/)
     // Redirects are errors - but for the local server's probe: a browser refuses a no-cors request

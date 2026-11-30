@@ -3,6 +3,7 @@ import { isLocale, type Locale } from '../i18n/detect.ts'
 import { TIERS } from '../models/families.ts'
 import type { RoleModel, RoleModels } from '../models/roles.ts'
 import { REMOVED_PROVIDERS, isProviderId, type ProviderId } from '../providers/types.ts'
+import { DEFAULT_DEVICE_STT, DEVICE_STT_MODELS, type DeviceModelId } from '../ondevice/models.ts'
 import { SHARED_KEYS, onOtherTabChange, storageKey } from '../storage.ts'
 import { isFrozen } from './other-tabs.ts'
 
@@ -43,6 +44,14 @@ export type DictationEngine = (typeof DICTATION_ENGINES)[number]
 /** Who reads answers aloud: `device` - the browser's own voices (the default); `provider` - its TTS. */
 export const READ_ALOUD_ENGINES = ['device', 'provider'] as const
 export type ReadAloudEngine = (typeof READ_ALOUD_ENGINES)[number]
+
+/**
+ * Who makes the vectors of Search by meaning, and who turns speech into text: `provider` - a
+ * connected provider (its key, its cost; the default) - or `device` - a model downloaded to THIS
+ * device (`ondevice/`): nothing is sent, nothing costs.
+ */
+export const MODEL_ENGINES = ['provider', 'device'] as const
+export type ModelEngine = (typeof MODEL_ENGINES)[number]
 
 /** The version of the stored settings; `migrateSettings` brings any earlier one up to it. */
 export const SETTINGS_VERSION = 4
@@ -108,6 +117,14 @@ export interface AppSettings {
   voiceMessages: boolean
   /** The person's speech-to-text model, `{ provider, id }` (as `searchModel`). */
   transcriptionModel?: RoleModel
+  /**
+   * Who turns speech into text for dictation (`dictationEngine` `provider`) and voice messages:
+   * the provider (`roles.transcription`; the default) or `device` - the on-device Whisper
+   * `deviceSttModel`, chosen by the person once it is downloaded, never switched by itself.
+   */
+  sttEngine: ModelEngine
+  /** The on-device speech-to-text model (`DEVICE_STT_MODELS`); default Whisper base. */
+  deviceSttModel: DeviceModelId
   /** A Listen button on each answer. On. */
   readAloud: boolean
   /** Who reads (`READ_ALOUD_ENGINES`); default `device`. */
@@ -142,6 +159,13 @@ export interface AppSettings {
    */
   semanticSearch: boolean
   /**
+   * Who makes its vectors - SAVED when it is turned on, like the provider: `provider` (the
+   * default: `roles.embeddings` with `embeddingModel`) or `device` (the downloaded
+   * multilingual-e5-small, `ondevice/`). Its model deleted while on: it turns itself off
+   * (`semanticOff` `device`).
+   */
+  semanticEngine: ModelEngine
+  /**
    * The embedding model, `{ provider, id }` (as `searchModel`): while it is off, the person's pick
    * (absent: the app's); while on, the one saved when it was turned on - it never changes by itself.
    */
@@ -157,7 +181,10 @@ export interface AppSettings {
 }
 
 export type SemanticOff =
-  { reason: 'provider' | 'model'; provider: ProviderId; model?: string } | { reason: 'unsaved' }
+  | { reason: 'provider' | 'model'; provider: ProviderId; model?: string }
+  | { reason: 'unsaved' }
+  /** The on-device model it ran on is no longer on this device. */
+  | { reason: 'device' }
 
 export const DEFAULT_SETTINGS: AppSettings = {
   v: SETTINGS_VERSION,
@@ -170,12 +197,15 @@ export const DEFAULT_SETTINGS: AppSettings = {
   webSearch: false,
   dictation: true,
   dictationEngine: 'provider',
+  sttEngine: 'provider',
+  deviceSttModel: DEFAULT_DEVICE_STT,
   voiceMessages: true,
   readAloud: true,
   readAloudEngine: 'device',
   memory: true,
   localSearch: true,
   semanticSearch: false,
+  semanticEngine: 'provider',
 }
 
 const KEY = storageKey(SHARED_KEYS.settings)
@@ -235,7 +265,7 @@ export const parseRoleModel = (value: unknown): RoleModel | undefined => {
 const parseSemanticOff = (value: unknown): SemanticOff | undefined => {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined
   const { reason, provider, model } = value as Record<string, unknown>
-  if (reason === 'unsaved') return { reason }
+  if (reason === 'unsaved' || reason === 'device') return { reason }
   if ((reason !== 'provider' && reason !== 'model') || !isProviderId(provider)) return undefined
   return {
     reason,
@@ -317,6 +347,8 @@ export const parseSettings = (raw: string | null): AppSettings => {
     localSearch: value.localSearch !== false,
     // On only when it was turned on (it sends the person's text and costs money).
     semanticSearch: value.semanticSearch === true,
+    // The device only when it was chosen; anything else is the provider, as before.
+    semanticEngine: value.semanticEngine === 'device' ? 'device' : 'provider',
     ...(embeddingModel ? { embeddingModel } : {}),
     ...(semanticOff ? { semanticOff } : {}),
     ...(searchModel ? { searchModel } : {}),
@@ -324,6 +356,10 @@ export const parseSettings = (raw: string | null): AppSettings => {
     dictation: value.dictation !== false,
     dictationEngine: value.dictationEngine === 'browser' ? 'browser' : 'provider',
     voiceMessages: value.voiceMessages !== false,
+    sttEngine: value.sttEngine === 'device' ? 'device' : 'provider',
+    deviceSttModel: DEVICE_STT_MODELS.includes(value.deviceSttModel as DeviceModelId)
+      ? (value.deviceSttModel as DeviceModelId)
+      : DEFAULT_DEVICE_STT,
     ...(transcriptionModel ? { transcriptionModel } : {}),
     readAloud: value.readAloud !== false,
     readAloudEngine: value.readAloudEngine === 'provider' ? 'provider' : 'device',

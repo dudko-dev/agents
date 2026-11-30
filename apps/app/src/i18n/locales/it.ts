@@ -482,7 +482,7 @@ const it: Catalog = {
     'Disattivato: l’assistente non può cercare nei tuoi file e nelle tue chat, e l’indice è eliminato da questo dispositivo. Attivalo per ricostruirlo.',
   'ks.semTitle': 'Ricerca per significato',
   'ks.semLead':
-    'Trova anche ciò che intendi, non solo le parole che scrivi: «la fattura dell’idraulico» può trovare una nota sul «pagamento per la riparazione del tubo». Serve un fornitore collegato che crei embedding, ed è disattivata finché non la attivi.',
+    'Trova anche ciò che intendi, non solo le parole che scrivi: «la fattura dell’idraulico» può trovare una nota sul «pagamento per la riparazione del tubo». Serve un fornitore collegato che crei embedding, o un modello scaricato su questo dispositivo, ed è disattivata finché non la attivi.',
   'ks.semOn': 'Ricerca per significato',
   'ks.semNoProvider':
     'Nessuno dei fornitori collegati crea embedding qui (Google, OpenAI, OpenRouter e Qwen sì). Collegane uno per attivarla; la ricerca per parole funziona come prima.',
@@ -498,6 +498,56 @@ const it: Catalog = {
     'La ricerca per significato si è disattivata da sola: {model} non è più nell’elenco dei modelli di {provider}. Non è stato inviato nulla a un altro modello e i vettori sono stati eliminati. Riattivala per scegliere un modello.',
   'ks.semOffUnsaved':
     'La ricerca per significato si è disattivata da sola: non era salvato nessun fornitore per creare i vettori. Non è stato inviato nulla a un altro fornitore e i vettori sono stati eliminati. Riattivala per scegliere chi li crea.',
+  'ks.semOffDevice':
+    'La ricerca per significato si è disattivata da sola: il suo modello non è su questo dispositivo - eliminato, cancellato dal browser, oppure questo è un altro dispositivo (un backup non lo contiene). Nulla è stato inviato a un fornitore e i vettori sono stati eliminati. Scarica di nuovo il modello per riattivarla.',
+  'od.title': 'Su questo dispositivo',
+  'od.unsupported': 'Questo browser non può eseguire modelli sul dispositivo.',
+  'od.tooBig':
+    'Questo modello è troppo grande per questo dispositivo: il browser chiuderebbe la scheda mentre funziona. Scegline uno più piccolo o un fornitore.',
+  'od.downloading': 'Download: {loaded} di {total}',
+  'od.stop': 'Interrompi',
+  'od.ready': 'Scaricato: {size} su questo dispositivo.',
+  'od.delete': 'Elimina il modello scaricato',
+  'od.stopped':
+    'Interrotto. I file arrivati interi restano: scaricando di nuovo si riprende da lì.',
+  'od.failed': 'Il download non è terminato. Non resta nulla di danneggiato: riprova.',
+  'od.consentAsk': 'Scaricare {model} su questo dispositivo?',
+  'od.consentWhat':
+    '{size} da Hugging Face (huggingface.co), conservati in questo browser su questo dispositivo. Funziona qui: le tue registrazioni e il testo dei tuoi file e delle tue chat non vengono inviati da nessuna parte per questo. Ciò che produce prosegue come tutto ciò che scrivi: una trascrizione nel tuo messaggio, i passi che una ricerca trova al modello della chat. Il suo ambiente di esecuzione ({runtime}) arriva da questo sito.',
+  'od.license': 'Licenza: {license}.',
+  'od.heavy':
+    'Un modello grande per questo dispositivo: su un iPhone, o un dispositivo con poca memoria, il browser può chiudere la scheda mentre funziona. Provalo prima su qualcosa di breve.',
+  'od.download': 'Scarica ({size})',
+  'od.start': 'Scarica il modello ({size})…',
+  'od.semNote':
+    'Il testo dei file e delle chat indicizzati viene trasformato in vettori da {model} su questo dispositivo: per farlo non si invia nulla ed è gratis. Ciò che una ricerca trova va comunque al modello della chat, come con qualsiasi fornitore. La prima volta ci vuole un po’.',
+  'od.first': 'Scarica prima il modello per attivarlo.',
+  'od.sttModel': 'Modello su questo dispositivo',
+  'od.sttNote':
+    'La tua voce viene trasformata in testo da Whisper su questo dispositivo: la registrazione non viene inviata ed è gratis; il testo poi va al modello della chat come tutto ciò che digiti. Whisper riceve la lingua dell’app ({language}) e non ne rileva un’altra: per dettare in un’altra lingua, cambia la lingua dell’app ({where}) o scegli un fornitore. Whisper base è più veloce; Whisper small sbaglia meno (in russo circa la metà), ma è tre volte più grande da scaricare e da far lavorare.',
+  'od.messagesNote':
+    'Un messaggio vocale viene conservato come file del tuo spazio di lavoro e trascritto su questo dispositivo prima che l’assistente pianifichi la risposta: la registrazione resta qui, il suo testo va al modello della chat.',
+  'od.sttMissing': 'il modello non è su questo dispositivo (scaricalo in Impostazioni → Voce)',
+  'od.sttFailed':
+    'il modello su questo dispositivo non è riuscito a funzionare (forse il browser ha poca memoria)',
+  'od.sttTimeout': 'il modello di questo dispositivo ha impiegato troppo ed è stato fermato',
+  'od.sttAbsent':
+    'Il riconoscimento vocale è impostato su questo dispositivo, ma {model} non c’è - eliminato, cancellato dal browser, oppure questo è un altro dispositivo. Scaricalo qui sotto o scegli un fornitore: fino ad allora non c’è riconoscimento vocale.',
+  'od.offline': 'Funziona offline: il modello e il suo ambiente di esecuzione sono conservati qui.',
+  'od.mayEvict':
+    'Il browser può rimuoverlo quando il dispositivo resta senza spazio - e Safari, per un sito non aggiunto alla schermata Home, dopo 7 giorni senza visite. Si può scaricare di nuovo.',
+  'od.noSpace':
+    'Spazio insufficiente: il browser lascia a questo sito {free} e il modello richiede {size}. Libera spazio o scegli un fornitore.',
+  'od.deleteAskSearch':
+    'Eliminare {model} ({size}) da questo dispositivo? La ricerca per significato si disattiva e i suoi vettori vengono eliminati. Puoi scaricarlo di nuovo e riattivarla.',
+  'od.deleteAskVoice':
+    'Eliminare {model} ({size}) da questo dispositivo? Il riconoscimento vocale su questo dispositivo si ferma finché non lo scarichi di nuovo - nessun fornitore subentra.',
+  'od.errMissing':
+    'Non è stato possibile trascrivere il messaggio vocale: il modello non è su questo dispositivo (scaricalo in Impostazioni → Voce).',
+  'od.errTimeout':
+    'Non è stato possibile trascrivere il messaggio vocale: il modello di questo dispositivo ha impiegato troppo ed è stato fermato.',
+  'od.errFailed':
+    'Non è stato possibile trascrivere il messaggio vocale: il modello di questo dispositivo non è riuscito a funzionare (forse al browser manca memoria).',
   'ks.semSends':
     'Attivata, il testo dei file e delle chat indicizzati viene inviato a {provider} ({model}) con la tua chiave, poche parti alla volta, e trasformato in vettori: elenchi di numeri che rappresentano il significato. Ogni ricerca invia anche la sua domanda. I vettori restano su questo dispositivo; un backup non li contiene (si rifanno dal testo). Disattivarla li elimina.',
   'ks.semSwitchAsk':
@@ -523,6 +573,9 @@ const it: Catalog = {
   'ks.semFail.unusable':
     'il modello ha inviato vettori che non si possono conservare (di dimensione diversa da quella chiesta o da quella dei vettori conservati): scegli un altro modello di embedding.',
   'ks.semFail.failed': 'non è stato possibile usare la risposta del fornitore.',
+  'ks.semFail.deviceMissing': 'il modello non è più su questo dispositivo.',
+  'ks.semFail.deviceFailed':
+    'il modello di questo dispositivo non è riuscito a funzionare (forse al browser manca memoria).',
   'ks.semQueryFailed':
     'L’ultima ricerca non ha potuto usare il significato e ha cercato solo per parole.',
   'ks.semSent': 'Inviati da questa pagina finora: {tokens} token.',

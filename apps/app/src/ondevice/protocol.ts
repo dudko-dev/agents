@@ -1,0 +1,105 @@
+import type { DownloadConsent } from './download.ts'
+import { isDeviceModelId, type DeviceModelId } from './models.ts'
+
+/**
+ * The page ↔ on-device worker messages. One request at a time per id (`rid`); the worker answers
+ * each with `ok` / `error` (and `progress` while a download runs). Nothing here carries a key or
+ * anything of the person's but the texts to embed and the audio to transcribe, which go to this
+ * worker only.
+ */
+export type DeviceRequest =
+  | { rid: number; op: 'download'; model: DeviceModelId; consent: DownloadConsent }
+  | { rid: number; op: 'abort'; target: number }
+  | {
+      rid: number
+      op: 'embed'
+      model: DeviceModelId
+      texts: string[]
+      purpose: 'document' | 'query'
+    }
+  | {
+      rid: number
+      op: 'transcribe'
+      model: DeviceModelId
+      samples: Float32Array
+      language?: string
+    }
+
+/** Why a request failed, by kind only. */
+export type DeviceFailure =
+  /** A download refused by a guard (`DownloadRefused`) or the network. */
+  | 'download'
+  /** Stopped. */
+  | 'aborted'
+  /** The model's files are not (all) on the device. */
+  | 'missing'
+  /** The runtime could not load or run it (memory, an unsupported browser). */
+  | 'failed'
+  /** It ran longer than its bound and its worker was stopped (`client.ts`; never the worker's). */
+  | 'timeout'
+
+export type DeviceResponse =
+  | { rid: number; op: 'progress'; loaded: number; total: number }
+  | { rid: number; op: 'ok'; vectors?: number[][]; text?: string }
+  | { rid: number; op: 'error'; kind: DeviceFailure }
+
+const FAILURES: readonly DeviceFailure[] = ['download', 'aborted', 'missing', 'failed']
+
+/** A message from the worker, checked field by field (anything else is dropped). */
+export const readResponse = (data: unknown): DeviceResponse | undefined => {
+  if (!data || typeof data !== 'object') return undefined
+  const m = data as Record<string, unknown>
+  if (typeof m.rid !== 'number') return undefined
+  if (m.op === 'progress')
+    return typeof m.loaded === 'number' && typeof m.total === 'number'
+      ? { rid: m.rid, op: 'progress', loaded: m.loaded, total: m.total }
+      : undefined
+  if (m.op === 'error')
+    return FAILURES.includes(m.kind as DeviceFailure)
+      ? { rid: m.rid, op: 'error', kind: m.kind as DeviceFailure }
+      : { rid: m.rid, op: 'error', kind: 'failed' }
+  if (m.op !== 'ok') return undefined
+  const out: DeviceResponse = { rid: m.rid, op: 'ok' }
+  if (Array.isArray(m.vectors))
+    out.vectors = m.vectors.filter(
+      (v): v is number[] => Array.isArray(v) && v.every((x) => typeof x === 'number'),
+    )
+  if (typeof m.text === 'string') out.text = m.text
+  return out
+}
+
+/** A request to the worker, checked the same way (the worker trusts nothing it is posted). */
+export const readRequest = (data: unknown): DeviceRequest | undefined => {
+  if (!data || typeof data !== 'object') return undefined
+  const m = data as Record<string, unknown>
+  if (typeof m.rid !== 'number') return undefined
+  if (m.op === 'abort')
+    return typeof m.target === 'number' ? { rid: m.rid, op: 'abort', target: m.target } : undefined
+  if (!isDeviceModelId(m.model)) return undefined
+  const model = m.model
+  if (m.op === 'download') {
+    const c = m.consent as Record<string, unknown> | undefined
+    return c && isDeviceModelId(c.model) && typeof c.bytes === 'number'
+      ? { rid: m.rid, op: 'download', model, consent: { model: c.model, bytes: c.bytes } }
+      : undefined
+  }
+  if (m.op === 'embed')
+    return Array.isArray(m.texts) &&
+      m.texts.every((t) => typeof t === 'string') &&
+      (m.purpose === 'document' || m.purpose === 'query')
+      ? { rid: m.rid, op: 'embed', model, texts: m.texts as string[], purpose: m.purpose }
+      : undefined
+  if (m.op === 'transcribe')
+    return m.samples instanceof Float32Array
+      ? {
+          rid: m.rid,
+          op: 'transcribe',
+          model,
+          samples: m.samples,
+          ...(typeof m.language === 'string' && /^[a-z]{2,3}$/.test(m.language)
+            ? { language: m.language }
+            : {}),
+        }
+      : undefined
+  return undefined
+}

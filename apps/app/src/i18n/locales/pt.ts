@@ -486,7 +486,7 @@ const pt: Catalog = {
     'Desligado: o assistente não pode pesquisar nos seus ficheiros e conversas, e o índice é apagado deste dispositivo. Ligue-o para o criar de novo.',
   'ks.semTitle': 'Pesquisa por significado',
   'ks.semLead':
-    'Também encontra o que quer dizer, não só as palavras que escreve: «a fatura do canalizador» pode encontrar uma nota sobre «pagamento da reparação do cano». Precisa de um fornecedor ligado que faça embeddings, e está desligada até a ligar.',
+    'Também encontra o que quer dizer, não só as palavras que escreve: «a fatura do canalizador» pode encontrar uma nota sobre «pagamento da reparação do cano». Precisa de um fornecedor ligado que faça embeddings, ou de um modelo transferido para este dispositivo, e está desligada até a ligar.',
   'ks.semOn': 'Pesquisa por significado',
   'ks.semNoProvider':
     'Nenhum dos fornecedores ligados faz embeddings aqui (Google, OpenAI, OpenRouter e Qwen fazem). Ligue um deles para ativar; a pesquisa por palavras funciona como está.',
@@ -502,6 +502,56 @@ const pt: Catalog = {
     'A pesquisa por significado desligou-se sozinha: {model} já não está na lista de modelos de {provider}. Nada foi enviado a outro modelo, e os vetores foram apagados. Ative-a de novo para escolher um modelo.',
   'ks.semOffUnsaved':
     'A pesquisa por significado desligou-se sozinha: nenhum fornecedor estava guardado para fazer os vetores. Nada foi enviado a outro fornecedor, e os vetores foram apagados. Ative-a de novo para escolher quem os faz.',
+  'ks.semOffDevice':
+    'A pesquisa por significado desligou-se sozinha: o modelo dela não está neste dispositivo - foi apagado, o navegador limpou-o ou este é outro dispositivo (uma cópia de segurança não o leva). Nada foi enviado a um fornecedor e os vetores foram apagados. Transfira o modelo de novo para a voltar a ligar.',
+  'od.title': 'Neste dispositivo',
+  'od.unsupported': 'Este navegador não consegue executar modelos no dispositivo.',
+  'od.tooBig':
+    'Este modelo é grande demais para este dispositivo: o navegador fecharia o separador enquanto corre. Escolha um mais pequeno ou um fornecedor.',
+  'od.downloading': 'A transferir: {loaded} de {total}',
+  'od.stop': 'Parar',
+  'od.ready': 'Transferido: {size} neste dispositivo.',
+  'od.delete': 'Eliminar o modelo transferido',
+  'od.stopped':
+    'Parado. Os ficheiros que chegaram inteiros ficam guardados: transferir de novo continua daí.',
+  'od.failed': 'A transferência não terminou. Nada danificado fica guardado - tente de novo.',
+  'od.consentAsk': 'Transferir {model} para este dispositivo?',
+  'od.consentWhat':
+    '{size} da Hugging Face (huggingface.co), guardados neste navegador neste dispositivo. Funciona aqui: as suas gravações e o texto dos seus ficheiros e conversas não são enviados para lado nenhum por causa dele. O que produz segue como tudo o que escreve: uma transcrição para a sua mensagem, os excertos que uma pesquisa encontra para o modelo da conversa. O ambiente de execução ({runtime}) vem deste site.',
+  'od.license': 'Licença: {license}.',
+  'od.heavy':
+    'Um modelo grande para este dispositivo: num iPhone, ou num aparelho com pouca memória, o navegador pode fechar o separador enquanto corre. Experimente primeiro com algo curto.',
+  'od.download': 'Transferir ({size})',
+  'od.start': 'Transferir o modelo ({size})…',
+  'od.semNote':
+    'O texto dos ficheiros e conversas indexados é transformado em vetores pelo {model} neste dispositivo: nada é enviado para isso e é gratuito. O que uma pesquisa encontra continua a ir para o modelo da conversa, como com qualquer fornecedor. Da primeira vez demora um pouco.',
+  'od.first': 'Transfira primeiro o modelo para ligar isto.',
+  'od.sttModel': 'Modelo neste dispositivo',
+  'od.sttNote':
+    'A sua voz é transformada em texto pelo Whisper neste dispositivo: a gravação não é enviada e é gratuito; o texto segue depois para o modelo da conversa como tudo o que escreve. O Whisper recebe o idioma da aplicação ({language}) e não deteta outro: para ditar noutro idioma, mude o idioma da aplicação ({where}) ou escolha um fornecedor. O Whisper base é mais rápido; o Whisper small erra menos (em russo, cerca de metade), mas é três vezes maior na transferência e no trabalho.',
+  'od.messagesNote':
+    'Uma mensagem de voz é guardada como ficheiro do seu espaço de trabalho e transcrita neste dispositivo antes de o assistente planear a resposta: a gravação fica aqui, o texto vai para o modelo da conversa.',
+  'od.sttMissing': 'o modelo não está neste dispositivo (transfira-o em Definições → Voz)',
+  'od.sttFailed':
+    'o modelo deste dispositivo não conseguiu correr (talvez falte memória ao navegador)',
+  'od.sttTimeout': 'o modelo deste dispositivo demorou demasiado e foi parado',
+  'od.sttAbsent':
+    'O reconhecimento de voz está definido para este dispositivo, mas o {model} não está aqui - foi apagado, o navegador limpou-o ou este é outro dispositivo. Transfira-o abaixo ou escolha um fornecedor: até lá não há reconhecimento de voz.',
+  'od.offline': 'Funciona sem rede: o modelo e o seu ambiente de execução ficam aqui.',
+  'od.mayEvict':
+    'O navegador pode removê-lo quando o dispositivo ficar sem espaço - e o Safari, para um site que não está no ecrã principal, após 7 dias sem visita. Pode ser transferido de novo.',
+  'od.noSpace':
+    'Não há espaço suficiente: o navegador deixa {free} a este site e o modelo precisa de {size}. Liberte espaço ou escolha um fornecedor.',
+  'od.deleteAskSearch':
+    'Apagar {model} ({size}) deste dispositivo? A pesquisa por significado desliga-se e os vetores dela são apagados. Pode transferi-lo de novo e voltar a ligá-la.',
+  'od.deleteAskVoice':
+    'Apagar {model} ({size}) deste dispositivo? O reconhecimento de voz neste dispositivo para até o transferir de novo - nenhum fornecedor o substitui.',
+  'od.errMissing':
+    'Não foi possível transcrever a mensagem de voz: o modelo não está neste dispositivo (transfira-o em Definições → Voz).',
+  'od.errTimeout':
+    'Não foi possível transcrever a mensagem de voz: o modelo deste dispositivo demorou demasiado e foi parado.',
+  'od.errFailed':
+    'Não foi possível transcrever a mensagem de voz: o modelo deste dispositivo não conseguiu funcionar (talvez falte memória ao navegador).',
   'ks.semSends':
     'Ligada, o texto dos ficheiros e conversas indexados é enviado para {provider} ({model}) com a sua chave, algumas partes de cada vez, e transformado em vetores - listas de números que representam o significado. Cada pesquisa envia também a sua consulta. Os vetores ficam neste dispositivo; uma cópia de segurança não os inclui (são refeitos a partir do texto). Desligar apaga-os.',
   'ks.semSwitchAsk':
@@ -528,6 +578,9 @@ const pt: Catalog = {
   'ks.semFail.unusable':
     'o modelo enviou vetores que não podem ser guardados (de outro tamanho que o pedido ou que o dos já guardados): escolha outro modelo de embeddings.',
   'ks.semFail.failed': 'não foi possível usar a resposta do fornecedor.',
+  'ks.semFail.deviceMissing': 'o modelo já não está neste dispositivo.',
+  'ks.semFail.deviceFailed':
+    'o modelo deste dispositivo não conseguiu funcionar (talvez falte memória ao navegador).',
   'ks.semQueryFailed': 'A última pesquisa não pôde usar o significado e pesquisou só por palavras.',
   'ks.semSent': 'Enviado desta página até agora: {tokens} tokens.',
   'ks.semSentAbout': 'Enviado desta página até agora: cerca de {tokens} tokens.',

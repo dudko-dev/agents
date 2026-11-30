@@ -482,7 +482,7 @@ const hu: Catalog = {
     'Ki: az asszisztens nem kereshet a fájljaidban és a csevegéseidben, az index pedig törlődik erről az eszközről. Kapcsold be, és újra elkészül.',
   'ks.semTitle': 'Keresés jelentés szerint',
   'ks.semLead':
-    'Azt is megtalálja, amire gondol, nem csak a beírt szavakat: „a vízszerelő számlája” megtalálhat egy jegyzetet a „csőjavítás kifizetéséről”. Olyan csatlakoztatott szolgáltató kell hozzá, amely embeddingeket készít, és ki van kapcsolva, amíg be nem kapcsolja.',
+    'Azt is megtalálja, amire gondol, nem csak a beírt szavakat: „a vízszerelő számlája” megtalálhat egy jegyzetet a „csőjavítás kifizetéséről”. Olyan csatlakoztatott szolgáltató kell hozzá, amely embeddingeket készít, vagy egy erre az eszközre letöltött modell, és ki van kapcsolva, amíg be nem kapcsolja.',
   'ks.semOn': 'Keresés jelentés szerint',
   'ks.semNoProvider':
     'Egyik csatlakoztatott szolgáltató sem készít itt embeddingeket (a Google, az OpenAI, az OpenRouter és a Qwen igen). Csatlakoztasson egyet közülük a bekapcsoláshoz; a szavas keresés ugyanúgy működik.',
@@ -498,6 +498,56 @@ const hu: Catalog = {
     'A jelentés szerinti keresés magától kikapcsolt: a(z) {model} már nincs a(z) {provider} modelljeinek listáján. Semmi sem ment más modellhez, a vektorok pedig törlődtek. Kapcsolja be újra, hogy modellt válasszon.',
   'ks.semOffUnsaved':
     'A jelentés szerinti keresés magától kikapcsolt: nem volt elmentve szolgáltató, amely a vektorokat készíti. Semmi sem ment más szolgáltatóhoz, a vektorok pedig törlődtek. Kapcsolja be újra, hogy kiválassza, ki készítse őket.',
+  'ks.semOffDevice':
+    'A jelentés szerinti keresés magától kikapcsolt: a modellje nincs ezen az eszközön - törölték, a böngésző eltávolította, vagy ez egy másik eszköz (a biztonsági mentés nem viszi magával). Semmi nem ment el szolgáltatóhoz, és a vektorok törlődtek. Töltsd le újra a modellt a bekapcsoláshoz.',
+  'od.title': 'Ezen az eszközön',
+  'od.unsupported': 'Ez a böngésző nem tud modelleket futtatni az eszközön.',
+  'od.tooBig':
+    'Ez a modell túl nagy ehhez az eszközhöz: a böngésző futás közben bezárná a lapot. Válasszon kisebbet vagy egy szolgáltatót.',
+  'od.downloading': 'Letöltés: {loaded} / {total}',
+  'od.stop': 'Leállítás',
+  'od.ready': 'Letöltve: {size} ezen az eszközön.',
+  'od.delete': 'A letöltött modell törlése',
+  'od.stopped':
+    'Leállítva. A teljesen megérkezett fájlok megmaradnak: az újabb letöltés onnan folytatja.',
+  'od.failed': 'A letöltés nem fejeződött be. Semmi sérült nem marad meg - próbálja újra.',
+  'od.consentAsk': 'Letölti a(z) {model} modellt erre az eszközre?',
+  'od.consentWhat':
+    '{size} a Hugging Face-ről (huggingface.co), ebben a böngészőben tárolva ezen az eszközön. Itt fut: a felvételeid és a fájljaid és csevegéseid szövege nem megy el sehová miatta. Amit készít, úgy halad tovább, mint bármi, amit írsz: az átirat az üzenetedbe, a keresés által talált részletek a csevegés modelljéhez. A futtatókörnyezete ({runtime}) erről a webhelyről jön.',
+  'od.license': 'Licenc: {license}.',
+  'od.heavy':
+    'Nagy modell ehhez az eszközhöz: iPhone-on vagy kevés memóriájú eszközön a böngésző futás közben bezárhatja a lapot. Először valami röviddel próbálja ki.',
+  'od.download': 'Letöltés ({size})',
+  'od.start': 'A modell letöltése ({size})…',
+  'od.semNote':
+    'Az indexelt fájlok és csevegések szövegét a {model} alakítja vektorokká ezen az eszközön: ehhez semmi nem megy el, és ingyenes. Amit a keresés talál, továbbra is a csevegés modelljéhez kerül, mint bármely szolgáltatónál. Először eltart egy ideig.',
+  'od.first': 'A bekapcsoláshoz előbb töltse le a modellt.',
+  'od.sttModel': 'Modell ezen az eszközön',
+  'od.sttNote':
+    'A hangodat a Whisper alakítja szöveggé ezen az eszközön: a felvétel nem megy el, és ingyenes; a szöveg ezután a csevegés modelljéhez kerül, mint bármi, amit begépelsz. A Whisper az alkalmazás nyelvét kapja meg ({language}), és mást nem ismer fel: ha más nyelven diktálnál, válts nyelvet az alkalmazásban ({where}), vagy válassz szolgáltatót. A Whisper base gyorsabb; a Whisper small kevesebbet hibázik (oroszul nagyjából feleannyit), de háromszor nagyobb letöltésben és munkában.',
+  'od.messagesNote':
+    'A hangüzenet a munkaterületed fájljaként tárolódik, és ezen az eszközön íródik át, mielőtt az asszisztens megtervezi a válaszát: a felvétel itt marad, a szövege a csevegés modelljéhez kerül.',
+  'od.sttMissing': 'a modell nincs ezen az eszközön (töltse le a Beállítások → Hang részben)',
+  'od.sttFailed':
+    'az eszközön lévő modell nem tudott futni (lehet, hogy a böngészőnek kevés a memóriája)',
+  'od.sttTimeout': 'az eszközön futó modell túl sokáig dolgozott, és le lett állítva',
+  'od.sttAbsent':
+    'A beszédfelismerés erre az eszközre van állítva, de a(z) {model} nincs itt - törölték, a böngésző eltávolította, vagy ez egy másik eszköz. Töltsd le lent, vagy válassz szolgáltatót: addig nincs beszédfelismerés.',
+  'od.offline': 'Hálózat nélkül is működik: a modell és a futtatókörnyezete itt van tárolva.',
+  'od.mayEvict':
+    'A böngésző eltávolíthatja, ha az eszközön kevés a hely - a Safari pedig a Főképernyőhöz nem adott webhelynél 7 nap látogatás nélkül. Újra letölthető.',
+  'od.noSpace':
+    'Nincs elég hely: a böngésző {free} helyet hagy ennek a webhelynek, a modellnek pedig {size} kell. Szabadíts fel helyet, vagy válassz szolgáltatót.',
+  'od.deleteAskSearch':
+    'Törlöd a(z) {model} modellt ({size}) erről az eszközről? A jelentés szerinti keresés kikapcsol, és a vektorai törlődnek. Újra letöltheted és bekapcsolhatod.',
+  'od.deleteAskVoice':
+    'Törlöd a(z) {model} modellt ({size}) erről az eszközről? A beszédfelismerés ezen az eszközön leáll, amíg újra le nem töltöd - egy szolgáltató sem veszi át.',
+  'od.errMissing':
+    'A hangüzenetet nem sikerült átírni: a modell nincs ezen az eszközön (töltsd le a Beállítások → Hang részben).',
+  'od.errTimeout':
+    'A hangüzenetet nem sikerült átírni: az eszközön futó modell túl sokáig dolgozott, és le lett állítva.',
+  'od.errFailed':
+    'A hangüzenetet nem sikerült átírni: az eszközön lévő modell nem tudott futni (lehet, hogy a böngészőnek kevés a memóriája).',
   'ks.semSends':
     'Bekapcsolva az indexelt fájlok és csevegések szövege az Ön kulcsával a(z) {provider} szolgáltatóhoz ({model}) kerül, egyszerre néhány rész, és vektorokká alakul - a jelentést kifejező számsorokká. Minden keresés a kérdését is elküldi. A vektorok ezen az eszközön maradnak; a biztonsági mentés nem tartalmazza őket (a szövegből újra elkészülnek). A kikapcsolás törli őket.',
   'ks.semSwitchAsk':
@@ -523,6 +573,9 @@ const hu: Catalog = {
   'ks.semFail.unusable':
     'a modell olyan vektorokat küldött, amelyeket nem lehet megtartani (más méretűek, mint a kért vagy a már tárolt méret): válasszon másik embedding-modellt.',
   'ks.semFail.failed': 'a szolgáltató válaszát nem lehetett használni.',
+  'ks.semFail.deviceMissing': 'a modell már nincs ezen az eszközön.',
+  'ks.semFail.deviceFailed':
+    'az eszközön lévő modell nem tudott futni (lehet, hogy a böngészőnek kevés a memóriája).',
   'ks.semQueryFailed':
     'Az utolsó keresés nem tudta használni a jelentést, ezért csak szavakra keresett.',
   'ks.semSent': 'Erről az oldalról eddig elküldve: {tokens} token.',

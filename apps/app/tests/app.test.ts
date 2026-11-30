@@ -183,12 +183,15 @@ describe('stored state', () => {
         webSearch: false,
         dictation: true,
         dictationEngine: 'provider',
+        sttEngine: 'provider',
+        deviceSttModel: 'whisper-base',
         voiceMessages: true,
         readAloud: true,
         readAloudEngine: 'device',
         memory: true,
         localSearch: true,
         semanticSearch: false,
+        semanticEngine: 'provider',
       },
     )
     assert.equal(parseSettings('{"imageGeneration":false}').imageGeneration, false)
@@ -257,12 +260,15 @@ describe('stored state', () => {
         webSearch: false,
         dictation: true,
         dictationEngine: 'provider',
+        sttEngine: 'provider',
+        deviceSttModel: 'whisper-base',
         voiceMessages: true,
         readAloud: true,
         readAloudEngine: 'device',
         memory: true,
         localSearch: true,
         semanticSearch: false,
+        semanticEngine: 'provider',
       },
     )
     assert.deepEqual(migrateSettings({ language: 'fr' }), { language: 'fr', v: 4, roles: {} })
