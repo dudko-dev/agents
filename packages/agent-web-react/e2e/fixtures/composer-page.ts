@@ -1,0 +1,171 @@
+import { createElement } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { VirtualFileSystem } from '@dudko.dev/agent-web'
+import {
+  AgentComposer,
+  createInitialAgentState,
+  type AgentComposerProps,
+  type SpeechRecognizerLike,
+  type UseAgentReturn,
+} from '../../dist/index.js'
+import styles from '../../dist/styles.css'
+
+/**
+ * A TEST-ONLY page: `<AgentComposer>` alone, over a controller of the page's own that records
+ * what `run` was given - the goal the model would get - so a test can set the props the demo
+ * never has: no `longText` at all (a host that never opted in), attachments off, a small
+ * `maxBytes`, a workspace whose writes fail, a `convertFile`, a `draft`, a recognizer that hands
+ * over several final phrases in ONE result event.
+ *
+ * Not part of the demo, not part of any published package and never deployed: `page-server.ts`
+ * bundles this file when the browser test starts and serves it on loopback for that test alone.
+ */
+
+export interface ComposerPageOptions {
+  longText?: AgentComposerProps['longText']
+  attachments?: AgentComposerProps['attachments']
+  /** A workspace in memory; `'failing'`: every write throws (no room). */
+  files?: 'memory' | 'failing'
+  /** Files already in the workspace (path → text). */
+  existing?: Record<string, string>
+  /** A `convertFile` for PDFs (`convert: 'always'`): a long Markdown ending in `END-OF-CONVERTED`. */
+  convert?: boolean
+  /** The mic, with a recognizer of the page's own (`finals`). */
+  speech?: boolean
+  draft?: { id: string; text: string }
+}
+
+export interface ComposerRun {
+  goal: string
+  label?: string
+  attachments?: { name: string; path?: string }[]
+}
+
+export interface ComposerPageApi {
+  show: (options: ComposerPageOptions) => Promise<void>
+  /** What `run` was given, in order. */
+  runs: () => ComposerRun[]
+  /** The workspace's paths. */
+  paths: () => Promise<string[]>
+  read: (path: string) => Promise<string | undefined>
+  /** One result event of the recognizer with these final phrases (the mic must be listening). */
+  finals: (texts: string[]) => void
+}
+
+const style = document.createElement('style')
+style.textContent = styles
+document.head.appendChild(style)
+
+let root: Root | undefined
+let vfs: VirtualFileSystem | undefined
+let runs: ComposerRun[] = []
+let recognizer: SpeechRecognizerLike | undefined
+
+const controller = (): UseAgentReturn =>
+  ({
+    ...createInitialAgentState(),
+    isReady: true,
+    isRunning: false,
+    agent: undefined,
+    approvalMode: 'autopilot',
+    queued: [],
+    undelivered: [],
+    subagents: [],
+    sessionBusy: false,
+    run: async (goal: string, options?: Omit<ComposerRun, 'goal'>) => {
+      runs.push({
+        goal,
+        ...(options?.label !== undefined ? { label: options.label } : {}),
+        ...(options?.attachments
+          ? { attachments: options.attachments.map((a) => ({ name: a.name, path: a.path })) }
+          : {}),
+      })
+    },
+    send: () => false,
+    sendRemote: () => false,
+    stop: () => undefined,
+    stopRemote: () => undefined,
+    reset: () => undefined,
+    compact: async () => undefined,
+    setApprovalMode: () => undefined,
+    discardUndelivered: () => undefined,
+    sendUndelivered: () => undefined,
+  }) as unknown as UseAgentReturn
+
+const createRecognizer = (): SpeechRecognizerLike => {
+  const rec: SpeechRecognizerLike = {
+    lang: '',
+    continuous: true,
+    interimResults: true,
+    onresult: null,
+    onerror: null,
+    onend: null,
+    start: () => {
+      recognizer = rec
+    },
+    stop: () => {
+      rec.onend?.()
+    },
+    abort: () => {
+      rec.onend?.()
+    },
+  }
+  return rec
+}
+
+const api: ComposerPageApi = {
+  show: async (options) => {
+    root?.unmount()
+    runs = []
+    recognizer = undefined
+    vfs = undefined
+    if (options.files) {
+      vfs = new VirtualFileSystem({ memory: true })
+      for (const [path, text] of Object.entries(options.existing ?? {})) await vfs.write(path, text)
+      if (options.files === 'failing') {
+        const refuse = async (): Promise<never> => {
+          throw new DOMException('The quota has been exceeded.', 'QuotaExceededError')
+        }
+        vfs.write = refuse
+        vfs.writeDataUrl = refuse
+      }
+    }
+    document.getElementById('composer')?.remove()
+    const host = document.createElement('div')
+    host.id = 'composer'
+    host.className = 'awr-theme'
+    host.style.maxWidth = '640px'
+    document.body.appendChild(host)
+    root = createRoot(host)
+    const props: AgentComposerProps = {
+      controller: controller(),
+      ...(options.longText !== undefined ? { longText: options.longText } : {}),
+      ...(options.attachments !== undefined ? { attachments: options.attachments } : {}),
+      ...(vfs ? { files: vfs } : {}),
+      ...(options.convert
+        ? {
+            convert: 'always' as const,
+            convertFile: async (file: File) => ({
+              text: `# ${file.name}\n\n${'converted text. '.repeat(400)}\nEND-OF-CONVERTED`,
+              note: `converted from ${file.name}`,
+            }),
+          }
+        : {}),
+      speech: options.speech ? { createRecognizer } : false,
+      ...(options.draft ? { draft: options.draft } : {}),
+    }
+    root.render(createElement(AgentComposer, props))
+  },
+  runs: () => runs,
+  paths: async () => ((await vfs?.list('/')) ?? []).map((f) => f.path),
+  read: async (path) => (await vfs?.read(path))?.content,
+  finals: (texts) => {
+    recognizer?.onresult?.({
+      resultIndex: 0,
+      results: texts.map((t) => ({ isFinal: true, 0: { transcript: t } })),
+    })
+  },
+}
+
+;(window as unknown as { composerPage: ComposerPageApi }).composerPage = api
+document.getElementById('status')!.textContent = 'ready'

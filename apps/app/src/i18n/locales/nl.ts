@@ -14,6 +14,9 @@ const nl: Catalog = {
   'prov.deepseek': 'DeepSeek-modellen.',
   'prov.qwen': 'Qwen-modellen van Alibaba Cloud.',
   'prov.kimi': 'Kimi-modellen van Moonshot AI.',
+  'prov.local':
+    'Je eigen server: Ollama, LM Studio, llama.cpp, vLLM. Meestal geen sleutel; draait hij op deze computer, dan verlaat niets de computer.',
+  'prov.localName': 'Lokale server',
   'key.title': '{provider} koppelen',
   'key.apiKey': 'API-sleutel',
   'key.getKey': 'Waar je een sleutel krijgt',
@@ -27,10 +30,50 @@ const nl: Catalog = {
   'key.required': 'Vul dit veld in.',
   'key.region': 'Regio',
   'key.regionHint': 'Een sleutel werkt alleen in de regio waar hij is aangemaakt.',
+  'key.baseUrl': 'Serveradres',
+  'key.baseUrlHint': 'Het OpenAI-compatibele adres. Gewone http alleen op localhost of 127.0.0.1.',
+  'key.apiKeyOptional': 'API-sleutel (optioneel)',
+  'key.apiKeyOptionalHint': 'Alleen als de server erom vraagt. Hij gaat alleen naar dit adres.',
+  'key.window': 'Contextvenster (tokens)',
+  'key.windowHint':
+    'Vul het venster in waarmee de server is gestart (de hulp hieronder zegt hoe). Leeg: wat de server opgeeft, anders 4.096.',
+  'key.tools': 'Toolaanroepen',
+  'key.toolsHint': 'Twijfel je, laat dan de eerste staan: die werkt met elk model.',
+  'key.images': 'Afbeeldingen',
   'region.international': 'Internationaal',
   'region.singapore': 'Internationaal (Singapore)',
   'region.china': 'China',
   'region.beijing': 'China (Peking)',
+  'opt.toolsPrompted': 'Via instructies (elk model)',
+  'opt.toolsNative': 'Native function calling',
+  'opt.imagesNo': 'De modellen lezen alleen tekst',
+  'opt.imagesYes': 'De modellen lezen ook afbeeldingen',
+  'local.note':
+    'Om het adres te controleren vraagt de app de server om zijn lijst met modellen. Daarna worden adres en sleutel versleuteld in deze browser bewaard.',
+  'local.test': 'Verbinding testen',
+  'local.testing': 'Testen…',
+  'local.testOk': 'De server op {url} antwoordt. Modellen: {count} - {models}',
+  'local.help.title': 'Zo start je je server voor deze pagina',
+  'local.help.intro':
+    'De app roept de server rechtstreeks vanaf deze pagina aan: niets loopt via anderen. Start de server, laat hem deze pagina ({origin}) toestaan en vul hierboven zijn adres in.',
+  'local.help.address': 'Adres:',
+  'local.help.allow': 'Laat hem deze pagina toestaan:',
+  'local.help.ollamaMac': 'macOS-app: voer dit uit en start Ollama daarna opnieuw:',
+  'local.help.ollamaLinux':
+    'Linux-service: voer systemctl edit ollama.service uit, voeg deze regel toe onder [Service], daarna systemctl daemon-reload en start Ollama opnieuw:',
+  'local.help.lmstudioApp':
+    'In de app: Developer → Server Settings → Enable CORS. Of start de server met:',
+  'local.help.llamaNote':
+    'Hij staat elke pagina toe, tenzij hij draait met --tools, --agent of MCP; nieuwere builds luisteren op poort 9931.',
+  'local.help.window':
+    'Vul het contextvenster in dat de server echt gebruikt (Ollama: OLLAMA_CONTEXT_LENGTH, llama-server: -c, vLLM: --max-model-len).',
+  'local.help.permission':
+    'Chrome, Edge en Firefox kunnen vragen of deze site apparaten in je netwerk mag bereiken: sta het toe.',
+  'local.help.safari':
+    'Safari (Mac, iPhone, iPad) laat een website geen server op je computer bereiken: gebruik Chrome, Edge of Firefox.',
+  'local.help.lan':
+    'Een server op een andere computer in je netwerk (http://192.168…) wordt geweigerd door browsers en door het beveiligingsbeleid van de app: geef hem een https-adres.',
+  'local.help.more': 'Meer in de handleiding van de app',
   'err.unauthorized':
     'De aanbieder accepteerde de sleutel niet (401). Controleer of je hem helemaal hebt gekopieerd.',
   'err.forbidden': 'De sleutel heeft hier geen toegang toe (403). Controleer de rechten ervan.',
@@ -49,6 +92,26 @@ const nl: Catalog = {
   'err.badResponse': 'De aanbieder antwoordde anders dan de app verwachtte.',
   'err.invalidCredential':
     'Sommige gegevens hebben niet de vorm die de aanbieder gebruikt. Controleer ze en probeer het opnieuw.',
+  'err.localUnreachable':
+    'Niets antwoordde op {url}. Controleer of de server op dit adres en deze poort draait. In Safari kan een website je computer niet bereiken: gebruik Chrome, Edge of Firefox.',
+  'err.localCors':
+    'De server op {url} antwoordde maar weigerde deze pagina (CORS). Sta {origin} toe - {fix} - en start hem opnieuw.',
+  'err.localBlocked':
+    'De browser laat deze site {url} niet bereiken. Sta toegang tot je netwerk of dit apparaat toe in de site-instellingen (naast de adresbalk) en probeer het opnieuw.',
+  'err.localUrlInvalid': 'Dit is geen serveradres. Vul er een in zoals http://localhost:11434/v1.',
+  'err.localUrlScheme': 'Alleen http://- en https://-adressen kunnen worden gebruikt.',
+  'err.localUrlInsecure':
+    'Gewone http werkt alleen op localhost of 127.0.0.1 (deze computer): elders weigeren browsers het vanaf een https-pagina, en het beveiligingsbeleid van de app ook. Gebruik https voor een server op een andere computer.',
+  'err.localUrlUserinfo':
+    'Zet geen gebruikersnaam of wachtwoord in het adres: vul de sleutel in zijn eigen veld in.',
+  'err.localUrlQuery': 'Vul het adres in zonder ? of #.',
+  'err.localUrlOutside':
+    'De app heeft geen verzoek buiten het adres van de server ({base}) verstuurd: alleen dat adres krijgt de sleutel.',
+  'err.localWindow': 'Het contextvenster is een aantal tokens, vanaf 2.048.',
+  'err.localNoModels':
+    'De server antwoordt, maar heeft geen chatmodel. Download of laad er eerst een (bijvoorbeeld ollama pull llama3.2).',
+  'err.localRun':
+    'Je lokale server antwoordde niet. Controleer of hij nog draait en deze pagina toestaat (Instellingen → Aanbieders → Lokale server).',
   'err.run':
     'Het antwoord kon niet worden afgemaakt. Probeer het opnieuw; gebeurt het vaker, controleer dan de aanbieder en zijn modellen bij Instellingen.',
   'tiers.title': 'Modellen',
@@ -806,6 +869,43 @@ const nl: Catalog = {
   'awr.tooManyImages':
     '{names}: niet toegevoegd - in één bericht passen hooguit {max} afbeeldingen.',
   'awr.messageTooLarge': '{names}: niet toegevoegd - het bericht zou groter worden dan {mb} MB.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Geplakte tekst · {count} teken',
+    other: 'Geplakte tekst · {count} tekens',
+  },
+  'awr.dictatedText': {
+    one: 'Gedicteerde tekst · {count} teken',
+    other: 'Gedicteerde tekst · {count} tekens',
+  },
+  'awr.inputLimit': {
+    one: 'Een bericht bevat maximaal {count} teken',
+    other: 'Een bericht bevat maximaal {count} tekens',
+  },
+  'awr.inputLimitReached': {
+    one: 'Het bericht is vol: {count} teken. Een langere geplakte tekst wordt als bestand bijgevoegd.',
+    other:
+      'Het bericht is vol: {count} tekens. Een langere geplakte tekst wordt als bestand bijgevoegd.',
+  },
+  'awr.longTextRefused': {
+    one: 'De tekst is langer dan een bericht kan bevatten ({count} teken) - hij is niet ingevoegd.',
+    other:
+      'De tekst is langer dan een bericht kan bevatten ({count} tekens) - hij is niet ingevoegd.',
+  },
+  'awr.inputLimitFull': {
+    one: 'Het bericht is vol: {count} teken.',
+    other: 'Het bericht is vol: {count} tekens.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Geplakte tekst als bestand bijgevoegd: {count} teken',
+    other: 'Geplakte tekst als bestand bijgevoegd: {count} tekens',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Gedicteerde tekst als bestand bijgevoegd: {count} teken',
+    other: 'Gedicteerde tekst als bestand bijgevoegd: {count} tekens',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: kon niet op dit apparaat worden opgeslagen, dus het bericht is niet verstuurd. Maak ruimte vrij of verwijder het bestand en verstuur opnieuw.',
   'awr.filesEmpty':
     'Nog geen bestanden. Wat je bijvoegt en wat de assistent schrijft, verschijnt hier.',
   'awr.download': 'Downloaden',
@@ -839,6 +939,7 @@ const nl: Catalog = {
   'awr.kind.text': 'Tekst',
   'awr.kind.file': 'Bestand',
   'awr.fileOpen': '{name} openen',
+  'awr.fileLinkOpen': '{text} - bestand {name} openen',
   'awr.fileDownload': '{name} downloaden',
   'awr.fileGone': 'staat niet meer bij de bestanden',
   'awr.fileNoPreview': 'Dit soort bestand heeft geen voorbeeld. Download het om het te openen.',
