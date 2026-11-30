@@ -1,0 +1,182 @@
+// `useAgent` for Vue 3: `@dudko.dev/agent-web-ui/controller`'s `createAgentController` and Vue's
+// reactivity - nothing else. The controller is the agent (its build, its events folded into a
+// snapshot, run / stop / steer, consent, questions, other tabs); this file only creates it at the
+// right moment, mirrors its snapshot into a `shallowRef`, hands it the latest config and options,
+// and disposes it with the scope. A change to what the agent does is made in the controller.
+import {
+  computed,
+  getCurrentInstance,
+  getCurrentScope,
+  onBeforeMount,
+  onScopeDispose,
+  shallowReadonly,
+  shallowRef,
+  toRaw,
+  toValue,
+  watch,
+  type ComputedRef,
+  type MaybeRefOrGetter,
+  type ShallowRef,
+} from 'vue'
+import type { Agent, BrowserAgentConfig, ToolApprovalMode } from '@dudko.dev/agent-web'
+import type { ApprovalView, ChatMessage } from '@dudko.dev/agent-web-ui'
+import {
+  createAgentController,
+  createInitialAgentSnapshot,
+  type AgentController,
+  type AgentControllerActions,
+  type AgentControllerOptions,
+  type AgentControllerSnapshot,
+} from '@dudko.dev/agent-web-ui/controller'
+
+/** `useAgent`'s options: the controller's (`onEvent`, `autoStart`, `approvals`, …). */
+export type UseAgentOptions = AgentControllerOptions
+
+/** What `useAgent` returns: the agent's state as refs, and the controller's methods. */
+export interface UseAgentReturn extends AgentControllerActions {
+  /**
+   * Everything a view renders (the controller's snapshot: `AgentUiState` plus `isRunning`,
+   * `isReady`, `pendingApprovals`, `pendingQuestions`, `approvalMode`, `sessionId`). Read-only; a
+   * new frozen object on every change, the same object (and no update) while nothing changes.
+   */
+  state: Readonly<ShallowRef<AgentControllerSnapshot>>
+  /** `state.status`: `'idle' | 'initializing' | 'ready' | 'running' | 'error'`. */
+  status: ComputedRef<AgentControllerSnapshot['status']>
+  /** The agent is built and nothing runs. */
+  isReady: ComputedRef<boolean>
+  /** A run of this tab, or of this conversation in another tab, is going on. */
+  isRunning: ComputedRef<boolean>
+  /** The transcript. */
+  messages: ComputedRef<ChatMessage[]>
+  /** Tool calls waiting for the person's consent: answer with `approve` / `deny`. */
+  pendingApprovals: ComputedRef<ApprovalView[]>
+  /** The model's questions waiting for the person: answer with `answerQuestion`. */
+  pendingQuestions: ComputedRef<AgentControllerSnapshot['pendingQuestions']>
+  /** The consent policy in effect (`setApprovalMode` changes it). */
+  approvalMode: ComputedRef<ToolApprovalMode>
+  /** The built agent, once ready (`undefined` before, while rebuilding, after a failure). */
+  agent: Readonly<ShallowRef<Agent | undefined>>
+}
+
+/** Whether this runs where there is no page: a server render, a test without a DOM. */
+const noPage = (): boolean => typeof window === 'undefined'
+
+/**
+ * The in-browser agent as Vue 3 state. Call it in a component's `setup` (or `<script setup>`) or
+ * inside an `effectScope`:
+ *
+ * - `config` - a value, a `Ref` or a getter (`MaybeRefOrGetter`). A NEW object builds a new
+ *   agent (the transcript stays); the same object never does. Keep it stable: a `shallowRef` you
+ *   replace, a `computed`, or a constant.
+ * - `options` - a value, a `Ref` or a getter: a new value is handed over live, without a rebuild
+ *   (a changed `autoStart` rebuilds).
+ *
+ * The controller is created in `onBeforeMount` in a component (Vue never runs it on the server)
+ * and at once in an `effectScope` (only where there is a `window`); until then the state is
+ * `createInitialAgentSnapshot(config)`. It is disposed in `onScopeDispose`: the component
+ * unmounting, or `scope.stop()`.
+ */
+export const useAgent = (
+  config: MaybeRefOrGetter<BrowserAgentConfig>,
+  options: MaybeRefOrGetter<UseAgentOptions | undefined> = undefined,
+): UseAgentReturn => {
+  if (!getCurrentScope())
+    throw new Error(
+      'useAgent() needs a component setup() or an effectScope(): it is disposed with it',
+    )
+  const configOf = (): BrowserAgentConfig => toRaw(toValue(config))
+  const optionsOf = (): UseAgentOptions => toRaw(toValue(options)) ?? {}
+
+  const state = shallowRef<AgentControllerSnapshot>(createInitialAgentSnapshot(configOf()))
+  const agent = shallowRef<Agent | undefined>(undefined)
+  let controller: AgentController | undefined
+  let disposed = false
+  let unsubscribe = (): void => {}
+  // Calls that change the view or the agent to come, made before the controller exists (in
+  // `setup`, before the mount): replayed on it in order, as React's `useAgent` does.
+  const early: ((made: AgentController) => void)[] = []
+
+  const start = (): void => {
+    if (disposed || controller) return
+    const made = createAgentController(configOf(), optionsOf())
+    controller = made
+    const read = (): void => {
+      // A shallowRef set to the same object triggers nothing: no update without a change.
+      state.value = made.getSnapshot()
+      agent.value = made.agent
+    }
+    unsubscribe = made.subscribe(read)
+    read()
+    for (const call of early.splice(0)) call(made)
+  }
+
+  // A new config object: a new agent. The same object (a getter that returns it again) never.
+  watch(
+    configOf,
+    (next) => {
+      if (controller) controller.update(next)
+      else state.value = createInitialAgentSnapshot(next)
+    },
+    { flush: 'sync' },
+  )
+  // New options: handed over live, the agent kept.
+  watch(optionsOf, (next) => controller?.update(configOf(), { options: next, rebuild: false }), {
+    flush: 'sync',
+  })
+
+  if (getCurrentInstance()) onBeforeMount(start)
+  else if (!noPage()) start()
+
+  onScopeDispose(() => {
+    disposed = true
+    early.length = 0
+    unsubscribe()
+    controller?.dispose()
+  })
+
+  const c = (): AgentController | undefined => controller
+  const later = (call: (made: AgentController) => void): void => {
+    if (disposed) return
+    if (controller) call(controller)
+    else early.push(call)
+  }
+  const notReady = (): never => {
+    throw new Error('The agent is not ready')
+  }
+  const actions: AgentControllerActions = {
+    run: async (goal, runOptions) => c()?.run(goal, runOptions),
+    stop: () => c()?.stop(),
+    stopRemote: () => c()?.stopRemote(),
+    send: (text) => c()?.send(text) ?? false,
+    sendRemote: (text) => c()?.sendRemote(text) ?? false,
+    stopSubagent: (id) => c()?.stopSubagent(id) ?? false,
+    forgetSkill: async (name) => (await c()?.forgetSkill(name)) ?? false,
+    sendUndelivered: () => c()?.sendUndelivered(),
+    discardUndelivered: () => later((made) => made.discardUndelivered()),
+    reset: () => later((made) => made.reset()),
+    reload: () => later((made) => made.reload()),
+    approve: (id, opts) => c()?.approve(id, opts),
+    deny: (id, reason) => c()?.deny(id, reason),
+    answerQuestion: (id, answer) => c()?.answerQuestion(id, answer) ?? false,
+    setApprovalMode: (mode) => later((made) => made.setApprovalMode(mode)),
+    approveAppToolCall: async (call, signal) =>
+      (c() ?? notReady()).approveAppToolCall(call, signal),
+    sampleForApp: async (request, approve, signal) =>
+      (c() ?? notReady()).sampleForApp(request, approve, signal),
+    compact: async () => c()?.compact(),
+    loadChat: (chat) => later((made) => made.loadChat(chat)),
+  }
+
+  return {
+    state: shallowReadonly(state) as Readonly<ShallowRef<AgentControllerSnapshot>>,
+    status: computed(() => state.value.status),
+    isReady: computed(() => state.value.isReady),
+    isRunning: computed(() => state.value.isRunning),
+    messages: computed(() => state.value.messages),
+    pendingApprovals: computed(() => state.value.pendingApprovals),
+    pendingQuestions: computed(() => state.value.pendingQuestions),
+    approvalMode: computed(() => state.value.approvalMode),
+    agent: shallowReadonly(agent) as Readonly<ShallowRef<Agent | undefined>>,
+    ...actions,
+  }
+}

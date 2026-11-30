@@ -1,0 +1,8 @@
+# 0.0.1 / 2026-11-30
+
+### :tada: Enhancements
+- `useAgent(config, options?)`: the in-browser agent as Vue 3 state - `@dudko.dev/agent-web-ui`'s controller (`createAgentController`) and Vue's reactivity, nothing else. The snapshot as a read-only `shallowRef` (`state`, a new frozen object on every change and no update without one), computed refs (`status`, `isReady`, `isRunning`, `messages`, `pendingApprovals`, `pendingQuestions`, `approvalMode`), the built `agent`, and the controller's methods as stable functions (`run`, `stop`, `send`, `approve`, `deny`, `answerQuestion`, `setApprovalMode`, `reset`, `reload`, `loadChat`, …)
+- `config` and `options` as a value, a `Ref` or a getter: a NEW config object builds a new agent (the transcript stays), the same object never does; new options are handed over live. The config reaches the core raw (`toRaw`)
+- Lifecycle: created in `onBeforeMount` in a component (never on the server: the initial snapshot is rendered there) and at once in an `effectScope` where there is a `window`; disposed in `onScopeDispose` (unmount, `scope.stop()`) - the run aborted, its requests answered, the other-tab channels closed. Calls made before it exists (`loadChat`, `reset`, `reload`, `setApprovalMode`, `discardUndelivered`) wait for it, in order. Outside a setup or a scope it throws
+- `provideAgent` / `injectAgent` (and `AGENT_KEY`): one agent for a component subtree
+- Headless: no components, no CSS; the whole chat for Vue is `<dd-agent-chat>` (`@dudko.dev/agent-web-element`). `vue` (>= 3.4) and `@dudko.dev/agent-web` are peers, `@dudko.dev/agent-web-ui` a dependency - none of them bundled
