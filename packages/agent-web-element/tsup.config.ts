@@ -100,7 +100,9 @@ export default defineConfig([
     entry: { index: 'src/index.ts', element: 'src/element.ts' },
     format: ['esm'],
     dts: true,
-    sourcemap: true,
+    // No source maps, here or in the browser build: they were about half of the package's
+    // unpacked size, and nothing reads them at run time (tests/no-source-maps.test.ts).
+    sourcemap: false,
     clean: true,
     splitting: true,
     noExternal: ['react', 'react-dom', 'scheduler', /^@dudko\.dev\/agent-web-react/],
@@ -117,7 +119,7 @@ export default defineConfig([
     outDir: 'dist/browser',
     format: ['esm'],
     dts: false,
-    sourcemap: true,
+    sourcemap: false,
     clean: false,
     minify: true,
     splitting: true,

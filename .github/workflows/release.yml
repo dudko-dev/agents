@@ -136,7 +136,6 @@ jobs:
           set -euo pipefail
           V="${{ matrix.package.version }}"
           cp packages/agent-web/dist/agent-web.js "release-assets/agent-web-$V.min.js"
-          cp packages/agent-web/dist/agent-web.js.map "release-assets/agent-web-$V.min.js.map"
 
       - name: Create git tag and GitHub release
         env:
