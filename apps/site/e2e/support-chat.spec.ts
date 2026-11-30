@@ -427,6 +427,11 @@ for (const width of [320, 390]) {
     await fab(page).click()
     await expect(panel(page)).toBeVisible()
     await expect(page.locator('.ts-stub')).toBeVisible()
+    // Measure the sheet at rest: while its rise (a translateY) runs, its parts sit on fractional
+    // pixels and a 44 px button measures 43.999.
+    await panel(page).evaluate((el) =>
+      Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)),
+    )
     const p = (await panel(page).boundingBox())!
     expect(p.x).toBeCloseTo(0, 0)
     expect(p.y).toBeCloseTo(0, 0)
