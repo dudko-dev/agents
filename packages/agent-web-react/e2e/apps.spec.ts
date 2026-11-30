@@ -275,6 +275,26 @@ test('one scroller on a phone: the frame is as tall as the app, a touch over it 
   const [scrollHeight, innerHeight] = await measure(app)
   expect(scrollHeight).toBeLessThanOrEqual(innerHeight)
   expect(Math.abs(innerHeight - height)).toBeLessThanOrEqual(12)
+  // While the tall app scrolls by, the host's label stays in view: its head sticks to the top of
+  // the transcript (an app cannot pass for the chat over a screen of its own).
+  const chat = page.locator('.awr-chat__body')
+  const top = (await outer.boundingBox())!.y
+  const view0 = (await chat.boundingBox())!
+  await chat.evaluate((el, dy) => (el.scrollTop += dy), Math.round(top - view0.y + 300))
+  await settled(page)
+  const shown = (await chat.boundingBox())!
+  // The frame's top is well above the view (its head, unstuck, would be too).
+  expect((await outer.boundingBox())!.y).toBeLessThan(shown.y - 100)
+  // (It sticks at the top of the transcript's content box: below its padding.)
+  const head = (await frame.locator('.awr-frame__head').boundingBox())!
+  expect(head.y).toBeGreaterThanOrEqual(shown.y)
+  expect(head.y).toBeLessThanOrEqual(shown.y + 20)
+  expect(
+    await page.evaluate(
+      ([x, y]) => Boolean(document.elementFromPoint(x, y)?.closest('.awr-frame__head')),
+      [head.x + 60, head.y + head.height / 2] as const,
+    ),
+  ).toBe(true)
   // A finger on the app: the chat moves, the app does not. A touch drag through CDP with touch
   // emulated (`Input.synthesizeScrollGesture` with a touch source scrolls nothing in this headless
   // Chromium - not even off the frame - so the drag is touchStart / touchMove / touchEnd).
@@ -315,25 +335,6 @@ test('one scroller on a phone: the frame is as tall as the app, a touch over it 
   await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBeLessThan(after - 80)
   expect(await appScroll()).toBe(0)
   expect(await sideways(page)).toBe(0)
-  // While the tall app scrolls by, the host's label stays in view: its head sticks to the top of
-  // the transcript (an app cannot pass for the chat over a screen of its own).
-  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false })
-  const top = (await outer.boundingBox())!.y
-  await body.evaluate((el, dy) => (el.scrollTop += dy), Math.round(top - view.y + 300))
-  await settled(page)
-  const shown = (await body.boundingBox())!
-  // The frame's top is well above the view (its head, unstuck, would be too).
-  expect((await outer.boundingBox())!.y).toBeLessThan(shown.y - 100)
-  // (It sticks at the top of the transcript's content box: below its padding.)
-  const head = (await frame.locator('.awr-frame__head').boundingBox())!
-  expect(head.y).toBeGreaterThanOrEqual(shown.y)
-  expect(head.y).toBeLessThanOrEqual(shown.y + 20)
-  expect(
-    await page.evaluate(
-      ([x, y]) => Boolean(document.elementFromPoint(x, y)?.closest('.awr-frame__head')),
-      [head.x + 60, head.y + head.height / 2] as const,
-    ),
-  ).toBe(true)
 })
 
 test('Auto (autopilot) asks nothing for an app: its write and its destructive tool run; under Ask both are asked', async ({
@@ -573,6 +574,8 @@ test('guard armed: keys pressed for the app do not answer its prompt - the focus
   await settled(page)
   await app.getByRole('button', { name: 'Hold a seat' }).click()
   await promptAppears(page)
+  // A person's next keys come a moment later - well inside the arming's 500 ms.
+  await page.waitForTimeout(150)
   await page.keyboard.press('Tab')
   await page.keyboard.press('Enter')
   await page.keyboard.press('Space')
@@ -625,6 +628,8 @@ test('guard armed: a double-click aimed at the app as its prompt appears under t
   await expect(status(app)).toHaveText('trap set')
   await page.mouse.click(at.x, at.y)
   await promptAppears(page)
+  // A double-click's second press comes 100 - 200 ms after the first, inside the arming's 500 ms.
+  await page.waitForTimeout(150)
   // The second click lands where the prompt now is: on "Allow once".
   expect(
     await page.evaluate(
