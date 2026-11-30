@@ -778,6 +778,9 @@ pnpm nx typecheck app && pnpm nx format:check app
   from the package's `e2e/files.spec.ts`; run under the real headers by `test:e2e:site`) and
   `tests/html-preview.test.ts` (the header, and that the app has no `scripts: true`, no frame or
   `srcdoc` of its own, no markup from a string). A change to either side needs a mutation check.
+  Writing such a guard: probe a frame only once it holds its `srcdoc` document (a new frame is
+  `about:blank` first - `framedFrame`), and prove "nothing reached the network" by waiting for
+  the browser's answer to each thing tried (`settled`: its refusal, or the sink's hit), not a pause.
 - **A streamed answer does not jump.** While an answer is written its text is drawn a few
   characters at a time, and nothing already on the screen may change its kind, lose text, show
   its markers or get shorter - each is a jump of everything under it. `ui/markdown/stream.ts`
