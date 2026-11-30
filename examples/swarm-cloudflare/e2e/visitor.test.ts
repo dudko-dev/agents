@@ -42,6 +42,17 @@ const visitorToken = (userId: string, sessionId = '', ttlSeconds = 600): string 
   return `${body}.${createHmac('sha256', SECRET).update(body).digest('base64url')}`
 }
 
+const B64URL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
+// The same mac bytes encoded non-canonically: the last character's unused bits set.
+const nonCanonical = (credential: string): string =>
+  credential.slice(0, -1) + B64URL[B64URL.indexOf(credential.at(-1)!) + 1]
+// A credential with one character in the middle of its mac changed: all 6 of that character's bits
+// are mac bits, so the bytes differ (the last character would not do: 2 of its bits are unused).
+const tamperMac = (credential: string): string => {
+  const i = credential.lastIndexOf('.') + 20
+  return credential.slice(0, i) + (credential[i] === 'A' ? 'B' : 'A') + credential.slice(i + 1)
+}
+
 const call = (path: string, init: RequestInit = {}) => fetch(`${stack.base}${path}`, init)
 const as = (token: string) => ({
   authorization: `Bearer ${token}`,
@@ -81,8 +92,10 @@ test('a visitor starts a session, streams its turn by ?access_token=; nobody els
   // A token bound to another session, a forged one, an operator's.
   const bound = visitorToken('alice', 'another-session')
   assert.equal((await call(`/sessions/${sessionId}`, { headers: as(bound) })).status, 404)
-  const forged = alice.slice(0, -1) + (alice.endsWith('A') ? 'B' : 'A')
+  const forged = tamperMac(alice)
   assert.equal((await call(`/sessions/${sessionId}`, { headers: as(forged) })).status, 401)
+  const reencoded = nonCanonical(alice)
+  assert.equal((await call(`/sessions/${sessionId}`, { headers: as(reencoded) })).status, 401)
   assert.equal((await call(`/sessions/${sessionId}`, { headers: as(TOKEN) })).status, 200)
 })
 
@@ -99,7 +112,7 @@ test('the anonymous cookie: named on POST /sessions, its owner only; a foreign o
     headers: { cookie, origin: 'http://evil.localhost' },
   })
   assert.equal(evil.status, 403)
-  const tampered = cookie.slice(0, -1) + (cookie.endsWith('A') ? 'B' : 'A')
+  const tampered = tamperMac(cookie)
   assert.equal(
     (await call(`/sessions/${sessionId}`, { headers: { cookie: tampered } })).status,
     401,

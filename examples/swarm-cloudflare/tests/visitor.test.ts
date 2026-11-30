@@ -104,6 +104,12 @@ const token = (userId: string, sessionId?: string, ttl = 600) =>
     expiresAt: Math.floor(Date.now() / 1000) + ttl,
     ...(sessionId ? { sessionId } : {}),
   })
+// A credential with one character in the middle of its mac changed: all 6 of that character's bits
+// are mac bits, so the bytes differ (the last character would not do: 2 of its bits are unused).
+const tamperMac = (credential: string): string => {
+  const i = credential.lastIndexOf('.') + 20
+  return credential.slice(0, i) + (credential[i] === 'A' ? 'B' : 'A') + credential.slice(i + 1)
+}
 const bearer = (t: string) => ({ authorization: `Bearer ${t}` })
 const json = (h: Record<string, string>) => ({ ...h, 'content-type': 'application/json' })
 
@@ -264,7 +270,7 @@ test('stream credentials at the Worker: none, forged, expired, a foreign origin 
   assert.equal(ok.headers.get('access-control-allow-credentials'), 'true')
   await ok.body!.cancel()
   // A tampered cookie: no visitor.
-  const tampered = cookie.slice(0, -1) + (cookie.endsWith('A') ? 'B' : 'A')
+  const tampered = tamperMac(cookie)
   assert.equal(
     (await p.call(`/sessions/${anonId}/events`, { headers: { cookie: tampered } })).status,
     401,

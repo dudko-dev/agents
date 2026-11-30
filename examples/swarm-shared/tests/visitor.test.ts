@@ -30,6 +30,16 @@ const NOW = NOW_MS / 1000
 
 // --- the token ---------------------------------------------------------------------------------
 
+const B64URL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
+// One character in the middle of a mac changed: all 6 of its bits are mac bits, so the bytes differ
+// (the last character would not do: 2 of its bits are unused, and a decoder ignores them).
+const flipMac = (mac: string) => mac.slice(0, 20) + (mac[20] === 'A' ? 'B' : 'A') + mac.slice(21)
+// The other three encodings of the same mac bytes: the last character's unused bits set.
+const nonCanonical = (mac: string) => {
+  const last = B64URL.indexOf(mac.at(-1)!)
+  return [1, 2, 3].map((k) => mac.slice(0, -1) + B64URL[last + k])
+}
+
 const opts = (o: Partial<Parameters<typeof verifyVisitorCredential>[2]> = {}) => ({
   secrets: [SECRET],
   nowSeconds: NOW,
@@ -91,9 +101,13 @@ test('a forged token is refused: another secret, any field changed, a malformed 
   assert.equal(await refusal(`v1.mallory..${exp}.${mac}`), 'signature')
   assert.equal(await refusal(`v1.alice.sess-B.${exp}.${mac}`), 'signature')
   assert.equal(await refusal(`v1.alice..${Number(exp) + 1}.${mac}`), 'signature')
-  // A mac one character off.
-  const flipped = mac!.slice(0, -1) + (mac!.endsWith('A') ? 'B' : 'A')
-  assert.equal(await refusal(`v1.alice..${exp}.${flipped}`), 'signature')
+  // A mac one character off: a character that carries only mac bits, so the bytes differ.
+  assert.equal(await refusal(`v1.alice..${exp}.${flipMac(mac!)}`), 'signature')
+  // The same mac bytes in a non-canonical encoding (the last character's 2 unused bits set): a
+  // decoder ignores them, so without the check four strings would verify for one mac.
+  for (const other of nonCanonical(mac!)) {
+    assert.equal(await refusal(`v1.alice..${exp}.${other}`), 'malformed', other)
+  }
   for (const bad of [
     '',
     'v1',
@@ -499,10 +513,10 @@ test('anonymous cookie tampering: a changed id, mac or expiry counts as no cooki
   const { sessionId } = (await res.json()) as { sessionId: string }
   const [name, value] = cookie.split('=') as [string, string]
   const [tag, user, , exp, mac] = value.split('.') as string[]
-  const flipped = mac!.slice(0, -1) + (mac!.endsWith('A') ? 'B' : 'A')
   for (const bad of [
     `${tag}.anon-someone-else..${exp}.${mac}`,
-    `${tag}.${user}..${exp}.${flipped}`,
+    `${tag}.${user}..${exp}.${flipMac(mac!)}`,
+    ...nonCanonical(mac!).map((m) => `${tag}.${user}..${exp}.${m}`),
     `${tag}.${user}..${Number(exp) + 3600}.${mac}`,
     `${tag}.${user}.${sessionId}.${exp}.${mac}`,
     `v1.${user}..${exp}.${mac}`,

@@ -167,7 +167,7 @@ v1.<userId>.<sessionId>.<expiresAt>.<mac>
 | `userId` | the site's id of the person, `[A-Za-z0-9_-]{1,64}` - map an e-mail or a database id to that alphabet (an opaque id, a hash); a random one for an anonymous visitor |
 | `sessionId` | empty, or `[A-Za-z0-9_-]{1,64}`: the token then reaches **that session only**, and `POST /sessions` with it starts the session under that id (once: then `409 session_exists`) |
 | `expiresAt` | seconds since the epoch, decimal |
-| `mac` | base64url without padding (43 characters) of HMAC-SHA256(`VISITOR_SECRET`, `v1.<userId>.<sessionId>.<expiresAt>`) - the token up to its last dot, as ASCII |
+| `mac` | base64url without padding (43 characters) of HMAC-SHA256(`VISITOR_SECRET`, `v1.<userId>.<sessionId>.<expiresAt>`) - the token up to its last dot, as ASCII; the canonical encoding only (any standard base64url encoder's output: the last character's two unused bits are zero) |
 
 The gateway refuses it (`401`) when a field is malformed, the mac is not `VISITOR_SECRET`'s (or a
 `VISITOR_PREVIOUS_SECRETS` entry's, during a rotation; compared in constant time), it expired more

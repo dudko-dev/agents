@@ -14,7 +14,9 @@
 //   expiresAt  seconds since the epoch, decimal, no leading zero
 //   mac        base64url (no padding, 43 characters) of
 //              HMAC-SHA256(secret, "v1.<userId>.<sessionId>.<expiresAt>") - the token without its
-//              last dot and mac, as ASCII bytes
+//              last dot and mac, as ASCII bytes. Canonical only: the last character carries 4
+//              bits of the mac and 2 unused bits, which must be zero (one of AEIMQUYcgkosw048) -
+//              a decoder ignores them, so otherwise four strings would carry the same mac
 //
 // The gateway takes it as `Authorization: Bearer <token>` (or, on an event stream only, as
 // `?access_token=<token>`: a browser's EventSource sends no header). It is refused when any field
@@ -36,7 +38,8 @@ export const VISITOR_TAG = 'v1'
 export const ANONYMOUS_TAG = 'v1a'
 export const VISITOR_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/
 const EXPIRES_PATTERN = /^[1-9][0-9]{0,11}$/
-const MAC_PATTERN = /^[A-Za-z0-9_-]{43}$/
+// 32 bytes as base64url: 42 characters of 6 bits, then one whose 2 low bits are zero (canonical).
+const MAC_PATTERN = /^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/
 
 export const DEFAULT_MAX_LIFETIME_SECONDS = 3600
 export const DEFAULT_CLOCK_SKEW_SECONDS = 60
