@@ -1919,9 +1919,15 @@ import { markdownContent, markdownFileContent } from '@dudko.dev/agent-web-react
   `message.pending`); the person's own text, and a run's error, as the plain text they are.
 - `markdownFileContent(file, text)` - a `.md` / `.markdown` file through `<Markdown>`, any other
   `undefined` (its source, as before). `isMarkdownPath(path)` is the test.
-- `<Markdown text streaming? className?>` - the renderer itself, for your own `renderContent`
-  (an error drawn your way, a model's answer elsewhere) or anywhere outside the chat. A
-  `<div class="awr-md">` of elements; `className` is added to it.
+- `<Markdown text streaming? className? linkAllowed?>` - the renderer itself, for your own
+  `renderContent` (an error drawn your way, a model's answer elsewhere) or anywhere outside the
+  chat. A `<div class="awr-md">` of elements; `className` is added to it.
+- `markdownContentWith({ linkAllowed })` - `markdownContent` with a link policy: a public chat
+  that should send people only to its own sites. `linkAllowed(href)` decides per link; a link it
+  refuses is drawn as its words and its address, both text (nothing to click). Build one from a
+  list of hosts with `linkPolicyOf(['example.com', 'github.com/your-org'])` (the ui package's
+  `linkHostAllowed`: `http(s)` only, the host exactly - no subdomain -, no user or port, a path
+  entry a prefix by whole segments). `<dd-agent-chat link-hosts="…">` is the same.
 
 What it draws: paragraphs with their line breaks, headings (`#` as `<h3>`, `##` as `<h4>`… - an
 answer's headings sit under the chat's own), lists (nested), code blocks (`data-lang`), quotes,

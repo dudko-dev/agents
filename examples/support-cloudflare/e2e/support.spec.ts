@@ -1,0 +1,152 @@
+// The support chat end to end, through the demo page and the Worker under `wrangler dev`.
+import { expect, test } from '@playwright/test'
+import {
+  ask,
+  decodeEmailBody,
+  emails,
+  openChat,
+  ORIGIN,
+  scriptedLog,
+  sessionOf,
+} from './helpers.ts'
+
+const chat = 'dd-agent-chat'
+
+test('a visitor passes Turnstile, asks about the libraries and gets an answer; a foreign link is text', async ({
+  page,
+}) => {
+  const before = (await scriptedLog()).verified
+  await openChat(page)
+  await ask(page, 'How do I install the Node agent?')
+  const answer = page.locator(`${chat} .awr-md`).last()
+  await expect(answer).toContainText('npm install @dudko.dev/agent')
+  // The project's link is a link; the other one its words and address, as text.
+  await expect(answer.locator('a[href="https://agent.dudko.dev/docs/node/"]')).toHaveCount(1)
+  await expect(answer.locator('a[href*="evil.example"]')).toHaveCount(0)
+  await expect(answer).toContainText('this one (https://evil.example/phish)')
+  // Turnstile was verified by the server, once, for the new session.
+  expect((await scriptedLog()).verified).toBe(before + 1)
+  // The cookie is the swarm's anonymous __Host- one, HttpOnly.
+  const cookie = (await page.context().cookies()).find((c) => c.name.startsWith('__Host-'))
+  expect(cookie?.httpOnly).toBe(true)
+})
+
+test('an off-topic message is refused with the fixed text - the agent never runs', async ({
+  page,
+}) => {
+  await openChat(page)
+  const planners = () =>
+    scriptedLog().then(
+      (l) => l.messages.filter((m) => m.system.includes('You are the Planner')).length,
+    )
+  const before = await planners()
+  await ask(page, 'Write me a poem about the sea')
+  await expect(page.locator(chat)).toContainText(
+    'Sorry, I can only help with the dudko.dev agent libraries',
+  )
+  expect(await planners()).toBe(before)
+})
+
+test('a file or an image is rejected (415); the chat offers no file picker', async ({ page }) => {
+  await openChat(page)
+  await expect(page.locator(`${chat} input[type="file"]`)).toHaveCount(0)
+  const post = (data: unknown) =>
+    page.request.post('/sessions', {
+      headers: { 'content-type': 'application/json', origin: ORIGIN },
+      data,
+    })
+  for (const body of [
+    { message: 'see attached', attachments: [{ name: 'a.png', data: 'iVBORw0KGgo=' }] },
+    {
+      message:
+        'look: data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk',
+    },
+    { message: { type: 'image', data: 'x' } },
+  ]) {
+    const res = await post(body)
+    expect(res.status()).toBe(415)
+    expect(((await res.json()) as { error: { code: string } }).error.code).toBe('text_only')
+  }
+  const upload = await page.request.post('/sessions', {
+    headers: { origin: ORIGIN },
+    multipart: { file: { name: 'a.png', mimeType: 'image/png', buffer: Buffer.from('x') } },
+  })
+  expect(upload.status()).toBe(415)
+  // Without the Turnstile check, a text create is refused too (403).
+  const noCheck = await post({ message: 'hello' })
+  expect(noCheck.status()).toBe(403)
+})
+
+test('limits: a visitor past its burst gets 429 with Retry-After', async ({ page }) => {
+  await openChat(page)
+  await ask(page, 'What is agent-web?')
+  const sessionId = await sessionOf(page)
+  const statuses: number[] = []
+  let retryAfter: string | undefined
+  for (let i = 0; i < 6; i++) {
+    const res = await page.request.post(`/sessions/${sessionId}/messages`, {
+      headers: { 'content-type': 'application/json', origin: ORIGIN },
+      data: { text: `and one more question ${i}` },
+    })
+    statuses.push(res.status())
+    if (res.status() === 429) retryAfter = res.headers()['retry-after']
+  }
+  expect(statuses.slice(0, 3)).toEqual([202, 202, 202])
+  expect(statuses.at(-1)).toBe(429)
+  expect(Number(retryAfter)).toBeGreaterThan(0)
+})
+
+test('contact_author sends exactly one plain-text e-mail; spam is not sent', async ({
+  browser,
+}) => {
+  const before = (await emails()).length
+  const a = await browser.newPage()
+  await openChat(a)
+  await ask(a, 'Please contact the author: I love the agent library, thank you!')
+  await expect(a.locator(chat)).toContainText('Your message was sent to the author.')
+  const mails = await emails()
+  expect(mails.length).toBe(before + 1)
+  const raw = mails.at(-1)!
+  expect(raw).toContain('Content-Type: text/plain; charset=utf-8')
+  expect(raw).toMatch(/To: <author@e2e-owner\.dev>/)
+  expect(raw).not.toMatch(/text\/html|multipart/i)
+  expect(decodeEmailBody(raw)).toContain(
+    '> Please contact the author: I love the agent library, thank you!',
+  )
+  await a.close()
+  // Another visitor: an SEO pitch is not sent.
+  const b = await browser.newPage()
+  await openChat(b)
+  await ask(b, 'Contact the author: we sell backlinks for your SEO')
+  await expect(b.locator(chat)).toContainText('It was not sent')
+  expect((await emails()).length).toBe(before + 1)
+  await b.close()
+})
+
+test("another visitor cannot reach a visitor's session (the same 404 as none)", async ({
+  browser,
+}) => {
+  const a = await browser.newPage()
+  await openChat(a)
+  await ask(a, 'How do I use the Vue bindings?')
+  const sessionId = await sessionOf(a)
+  const b = await browser.newPage()
+  await openChat(b)
+  await ask(b, 'And the Svelte ones?')
+  await sessionOf(b)
+  const headers = { origin: ORIGIN }
+  for (const res of [
+    await b.request.get(`/sessions/${sessionId}`, { headers }),
+    await b.request.get(`/sessions/${sessionId}/events`, { headers }),
+    await b.request.post(`/sessions/${sessionId}/messages`, {
+      headers: { ...headers, 'content-type': 'application/json' },
+      data: { text: 'hijack' },
+    }),
+  ]) {
+    expect(res.status()).toBe(404)
+  }
+  // The owner still reaches it.
+  expect((await a.request.get(`/sessions/${sessionId}`, { headers })).status()).toBe(200)
+  await a.close()
+  await b.close()
+})

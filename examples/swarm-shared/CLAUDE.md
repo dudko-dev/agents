@@ -55,6 +55,11 @@ with the same session semantics. **Private, never published** (not in
   user, address (IPv4-mapped unwrapped), network (/48) and all-visitors buckets, and a limiter
   error refuses. A 503 or `/readyz` never carries a backend's error text (the log does). Every
   guard has a test in `tests/visitor.test.ts` and a mutation check.
+- **The admission hook** (`IGatewayDeps.admit`): a platform's own check of a write (create,
+  message, answer) runs AFTER the credential, the session's owner and the visitors' buckets -
+  never before (a request they refuse must spend nothing of it) - and before the backend; the body
+  is not read yet. A thrown `HttpError` is its answer; any other error a 503 that names nothing
+  (`unavailableOn`). `tests/visitor.test.ts` ("admit: ...") pins the order and both refusals.
 - The handler never rejects: every failure is an answer (a 500 says only `internal error`, the log
   has the rest). An event stream ends on the body's `cancel` (the client is gone), the request's
   `signal`, or `closeStreams()`; a frame waits until the reader took the one before it

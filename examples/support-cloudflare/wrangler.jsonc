@@ -1,0 +1,71 @@
+// The support chat of agent.dudko.dev: one Worker, `agent-support`. The swarm runtime of
+// examples/swarm-cloudflare (a Durable Object per session and one per rate bucket, a Workflow per
+// turn), its counters, the AI binding (Workers AI / AI Gateway) and Email Workers' send_email.
+// Deploying is the owner's step (README, "Deploying"); nothing here deploys or logs in.
+// Local runs (`pnpm dev`, the e2e) use .wrangler.local.jsonc - this file without "ai", which is
+// remote-only (scripts/local-config.mjs writes it).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "agent-support",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  // The Node core (@dudko.dev/agent) needs Node's APIs.
+  "compatibility_flags": ["nodejs_compat"],
+  "durable_objects": {
+    "bindings": [
+      // One per chat session (the swarm's SessionDO): its state, events, runs, journal.
+      { "name": "SESSION", "class_name": "SessionDO" },
+      // One per rate bucket (the swarm's visitor buckets and the ASN bucket).
+      { "name": "LIMITER", "class_name": "LimiterDO" },
+      // One per exact counter: the day's turns, e-mails, a Turnstile token's single use.
+      { "name": "COUNTER", "class_name": "CounterDO" },
+    ],
+  },
+  // SQLite-backed objects. Never edit an applied migration: add the next tag.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SessionDO", "LimiterDO", "CounterDO"] }],
+  // One instance per turn. No subagents or pipelines here: their Workflows are not bound.
+  "workflows": [{ "name": "agent-support-turn", "binding": "TURN", "class_name": "TurnWorkflow" }],
+  // Workers AI (SUPPORT_AGENT_PROVIDER=cloudflare) and AI Gateway's URLs (SUPPORT_AGENT_AI_GATEWAY_ID).
+  "ai": { "binding": "AI" },
+  // Email Workers: the author's address must be a verified destination of Email Routing
+  // (README, "Deploying"). Not restricted here: the address is a deploy-time variable, never in
+  // the repo; the Worker sends only to SUPPORT_AGENT_AUTHOR_EMAIL.
+  "send_email": [{ "name": "EMAIL" }],
+  "vars": {
+    "LOG_LEVEL": "info",
+    // The swarm gateway: visitors named by an anonymous __Host- cookie, the site's origin only,
+    // no parked item a visitor may answer. The Worker refuses to answer otherwise (config.ts).
+    "GATEWAY_AUTH": "visitor",
+    "VISITOR_ANONYMOUS": "true",
+    "VISITOR_COOKIE_SAMESITE": "Strict",
+    "CORS_ORIGINS": "https://agent.dudko.dev",
+    "VISITOR_MESSAGE_MAX_CHARS": "2000",
+    "VISITOR_USER_MESSAGES_PER_MINUTE": "6",
+    "VISITOR_USER_MESSAGES_BURST": "3",
+    "VISITOR_IP_MESSAGES_PER_MINUTE": "12",
+    "VISITOR_IP_MESSAGES_BURST": "6",
+    "VISITOR_NET_MESSAGES_PER_MINUTE": "30",
+    "VISITOR_NET_MESSAGES_BURST": "10",
+    "VISITOR_ALL_MESSAGES_PER_MINUTE": "120",
+    "VISITOR_ALL_MESSAGES_PER_DAY": "3000",
+    "GATEWAY_MAX_BODY_BYTES": "8192",
+    "SESSION_IDLE_TIMEOUT_MS": "86400000",
+    "SESSION_RETENTION_DAYS": "7",
+    "TURN_TIMEOUT_MS": "120000",
+    "TURN_MAX_ATTEMPTS": "2",
+    "EVENT_FLUSH_MS": "300",
+    // The support agent (README, "Configuration"). Secrets are Worker secrets, never here.
+    "SUPPORT_AGENT_PROVIDER": "anthropic",
+    "SUPPORT_AGENT_MODEL": "claude-haiku-5-5",
+    "SUPPORT_AGENT_TURNSTILE_SITE_KEY": "0x4AAAAAAGaApN5OvxgjFhEi",
+    "SUPPORT_AGENT_TURNSTILE_HOSTNAMES": "agent.dudko.dev",
+    // Not here: SUPPORT_AGENT_AUTHOR_EMAIL, SUPPORT_AGENT_EMAIL_FROM and the gateway's
+    // SUPPORT_AGENT_AI_GATEWAY_URL / _KEY_ALIAS are set in the dashboard (or `--var`) and kept
+    // across deploys by "keep_vars". The Worker refuses to start without the two addresses.
+  },
+  // A deploy leaves the variables set in the dashboard alone (those named above win over them).
+  "keep_vars": true,
+  "observability": { "enabled": true },
+  "workers_dev": false,
+  "preview_urls": false,
+}

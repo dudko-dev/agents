@@ -77,7 +77,7 @@ not install this package itself: `@dudko.dev/agent-web-react` depends on it.
 | `@dudko.dev/agent-web-ui/pipeline` | the pipeline editor's logic: the reducer of a pipeline run, the editing helpers, the code generator, the editor's strings | the core |
 | `@dudko.dev/agent-web-ui/canvas` | the generic canvas's maths (viewport, curves, hit tests, layout order) and its strings | nothing |
 | `@dudko.dev/agent-web-ui/controller` | the agent as a store any front end wraps: `createAgentController`, and `createRemoteAgentController` for an agent on a server (see [Controller](#controller)) | the core (its `createAgent`) |
-| `@dudko.dev/agent-web-ui/markdown` | the answers' Markdown as a tree any front end draws: the parser, the parser of an answer still being written, `safeHref`, the renderer's helpers (see [Markdown](#markdown)) | nothing |
+| `@dudko.dev/agent-web-ui/markdown` | the answers' Markdown as a tree any front end draws: the parser, the parser of an answer still being written, `safeHref`, the link allowlist, the renderer's helpers (see [Markdown](#markdown)) | nothing |
 | `@dudko.dev/agent-web-ui/locales` | the chat's labels in your language, loaded on demand: `loadAgentLabels(tag)`, the list of tags, `labelsFromCatalog` | nothing |
 | `@dudko.dev/agent-web-ui/locales/<tag>` | one language's labels (`labels`) and its catalog (`catalog`) | nothing |
 | `@dudko.dev/agent-web-ui/styles.css` | the chat's stylesheet | - |
@@ -287,6 +287,12 @@ It is a security boundary for a host - the text is the model's:
   are refused; a whole code span that is one carries `path`. A renderer draws it as a control that
   opens the file in the page, never as `<a href>`. A link's words hold no link of their own.
 - **No picture** is loaded from an answer: `![a](…)` is its `!` and a link (or a file link).
+- **A link allowlist**, for a chat that should link only to its own sites (opt-in, a renderer's
+  `linkAllowed`): `linkHostAllowed(href, hosts)` / `linkPolicyOf(hosts)` - each entry `host` or
+  `host/path`; `http(s)` only, the host exactly (no subdomain, no look-alike), no user, password or
+  port, a path entry a prefix by whole segments after the URL parser's normalisation.
+  `parseLinkHosts(attribute)` reads a list separated by blanks or commas; a malformed entry empties
+  it (no link kept - never every link).
 - **Linear on any text**: one pass for code spans, lookups for brackets and destinations, one
   opener stack per kind of emphasis, list nesting bounded - long runs of `*`, `_`, `[`, backticks,
   `>`, `|` or ever-deeper lists cost what plain text does (`tests/markdown.test.ts` times them).

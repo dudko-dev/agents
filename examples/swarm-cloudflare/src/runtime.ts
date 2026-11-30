@@ -51,7 +51,16 @@ const cached = <T>(read: (env: Env) => T) => {
 export const apiOf = cached((env): IApiConfig => apiConfig(stringsOf(env)))
 export const sessionOf = cached((env): ISessionOptions => sessionOptions(stringsOf(env)))
 export const runtimeOf = cached((env): IRuntimeConfig => runtimeConfig(stringsOf(env)))
-export const setupOf = cached((env): IAgentSetup => agentSetupFromEnv(stringsOf(env)))
+// The agent's setup: from the swarm's variables (agent-config.ts), unless a Worker built on this one
+// (examples/support-cloudflare) brings its own - `useAgentSetup` at the top of its module, before
+// any request. One per isolate, like the rest.
+let setupFactory: (env: Env) => IAgentSetup = (env) => agentSetupFromEnv(stringsOf(env))
+
+export const useAgentSetup = (factory: (env: Env) => IAgentSetup): void => {
+  setupFactory = factory
+}
+
+export const setupOf = cached((env): IAgentSetup => setupFactory(env))
 
 export const sessionPort = (env: Env, sessionId: string): ISessionPort =>
   env.SESSION.get(env.SESSION.idFromName(sessionId)) as unknown as ISessionPort
@@ -63,6 +72,7 @@ export const stepDepsOf = (env: Env): IStepDeps => {
     take: (bucket, cost, cfg) =>
       env.LIMITER.get(env.LIMITER.idFromName(bucket)).take(bucket, cost, cfg),
     setup: setupOf(env),
+    ...(setupOf(env).createAgent ? { createAgent: setupOf(env).createAgent } : {}),
     runtime: runtimeOf(env),
     log: (level, message, fields) => log[level](message, fields),
   }

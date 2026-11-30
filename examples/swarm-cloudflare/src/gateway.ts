@@ -19,6 +19,7 @@ import {
   notYourSession,
   type IApiConfig,
   type IEventFeed,
+  type IGatewayDeps,
   type IGatewayHandler,
   type ILogger,
   type IRateLimiter,
@@ -70,6 +71,8 @@ export const createWorkerGateway = (o: {
   log: ILogger
   rateLimiter?: IRateLimiter
   clientIp?: (request: Request) => string | undefined
+  // swarm-shared's admission hook (IGatewayDeps.admit): a Worker built on this one's own checks.
+  admit?: IGatewayDeps['admit']
 }): IWorkerGateway => {
   const handler: IGatewayHandler = createGatewayHandler({
     config: o.config,
@@ -79,6 +82,7 @@ export const createWorkerGateway = (o: {
     storeName: 'durable object',
     ...(o.rateLimiter ? { rateLimiter: o.rateLimiter } : {}),
     ...(o.clientIp ? { clientIp: o.clientIp } : {}),
+    ...(o.admit ? { admit: o.admit } : {}),
   })
   const authenticate = createAuthenticator(o.config)
   const credentials = o.config.auth.mode === 'visitor'

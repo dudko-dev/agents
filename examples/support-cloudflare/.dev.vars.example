@@ -1,0 +1,24 @@
+# Copy to .dev.vars for `pnpm dev` (never commit .dev.vars). In production these are Worker
+# secrets: `npx wrangler secret put <NAME>` (README, "Deploying").
+# The swarm gateway's visitor secret: at least 32 random characters (`openssl rand -hex 32`); this
+# placeholder is refused as it is.
+VISITOR_SECRET=change-me-to-a-long-random-secret-of-64-hex-chars
+# The model's key (SUPPORT_AGENT_PROVIDER=anthropic, the default).
+SUPPORT_AGENT_ANTHROPIC_API_KEY=sk-ant-...
+# Or the model through AI Gateway on a custom domain behind Cloudflare Access (README,
+# "Configuration"): the key stored in the gateway under an alias, an Access service token.
+# These reach the real gateway - leave them commented out for a local run with a key.
+# SUPPORT_AGENT_AI_GATEWAY_URL=https://ai.your-domain.dev
+# SUPPORT_AGENT_AI_GATEWAY_KEY_ALIAS=your-key-alias
+# SUPPORT_AGENT_CF_ACCESS_CLIENT_ID=....access
+# SUPPORT_AGENT_CF_ACCESS_CLIENT_SECRET=...
+# SUPPORT_AGENT_AI_GATEWAY_TOKEN=...
+# Turnstile's test secret that always passes (Cloudflare's documented testing keys); the page
+# then needs the matching test site key (README, "Running it locally").
+SUPPORT_AGENT_TURNSTILE_SECRET=1x0000000000000000000000000000000AA
+SUPPORT_AGENT_TURNSTILE_HOSTNAMES=localhost,example.com
+# Locally the page and the API are one origin.
+CORS_ORIGINS=http://localhost:8787
+# Your own address, to see contact_author's mail (locally it is written to a file, never sent).
+SUPPORT_AGENT_AUTHOR_EMAIL=you@your-domain.dev
+SUPPORT_AGENT_EMAIL_FROM=support@your-domain.dev
