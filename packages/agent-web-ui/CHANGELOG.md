@@ -1,3 +1,9 @@
+# 0.0.4 / 2026-11-30
+
+### :tada: Enhancements
+- `./controller`: `createRemoteAgentController` - the chat with an agent on a server (the swarm's gateway): the same snapshot and methods as `createAgentController`, fed by the gateway's event stream (resumed with `Last-Event-ID`; a later attempt's copy of a step replaces the earlier one) and driving its routes (sessions, messages, answers to a parked approval, stop). Auth through headers (a function per request) and/or fetch credentials. Closing it cancels the stream's body too, not only the fetch's signal (#205)
+- `./markdown`: an opt-in link allowlist - `linkHostAllowed`, `linkPolicyOf`, `parseLinkHosts`, `markdownContentWith`: a link to a host outside the list is shown as text (#206)
+
 # 0.0.3 / 2026-11-30
 
 ### :tada: Enhancements

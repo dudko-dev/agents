@@ -1,3 +1,12 @@
+# 0.0.48 / 2026-11-30
+
+### :tada: Enhancements
+- `useRemoteAgent` and `<RemoteAgentProvider>`: the chat with an agent on a server (the ui package's `createRemoteAgentController`); `useAgent`'s fields and meanings (#205)
+- Text-only mode: `<AgentChat textOnly>` / `<AgentComposer textOnly>` - no attachments, no paste or drop of files, no dictation or voice message; label `placeholderTextOnly`. `<AgentChat allowRemember>` (#205)
+- `<Markdown linkAllowed>`: links only to allowed hosts, others as text (#206)
+- `<AgentComposer showCommands>` (default true): the "/" commands button can be hidden, and it is left out when there is no command to list (built-in and skill commands off, no custom ones) (#207)
+- Depends on `@dudko.dev/agent-web-ui` 0.0.4
+
 # 0.0.47 / 2026-11-30
 
 ### :tada: Enhancements
