@@ -27,6 +27,11 @@ package, five private apps and private examples (with their shared package):
   `<script type="module">` with an import map. The chat in an open shadow root by default, the light
   DOM with scoped CSS on request (`light-dom`, `{ shadow: false }`; its `CLAUDE.md` says how); its
   `e2e/` serves test-only plain HTML pages of its own and runs every spec in both.
+- `packages/agent-web-vue` — `@dudko.dev/agent-web-vue`, Vue 3 bindings: `useAgent` (and
+  `provideAgent` / `injectAgent`), headless and thin - `agent-web-ui`'s controller as a
+  `shallowRef` and computed refs, created at mount (never on the server), disposed with the scope.
+  No components (the whole chat for Vue is `<dd-agent-chat>`); `vue` and the core peers,
+  `agent-web-ui` a dependency. Its `e2e/` serves a test-only Vue page of its own.
 - `packages/test-servers` — `@dudko.dev/test-servers` (private, never published): the test
   enterprise IdP, MCP authorization server and MCP server the packages' tests run against, as
   functions and as a CLI. TypeScript run directly by Node (type stripping), no build. Loopback
@@ -183,8 +188,8 @@ pnpm nx test:e2e @dudko.dev/agent-web-angular   # Playwright, injectAgent in a J
 pnpm nx <target> <project>   # e.g. pnpm nx test @dudko.dev/agent-web
 ```
 
-Projects: `@dudko.dev/agent`, `@dudko.dev/agent-web`, `@dudko.dev/agent-web-ui`, `@dudko.dev/agent-web-angular`, `@dudko.dev/agent-web-react`,
-`@dudko.dev/agent-web-element`,
+Projects: `@dudko.dev/agent`, `@dudko.dev/agent-web`, `@dudko.dev/agent-web-ui`, `@dudko.dev/agent-web-react`,
+`@dudko.dev/agent-web-element`, `@dudko.dev/agent-web-vue`, `@dudko.dev/agent-web-angular`,
 `@dudko.dev/test-servers`, `demo`, `app`, `site`, `worker`, `app-sandbox`, `swarm`, `swarm-shared`,
 `swarm-cloudflare`, `swarm-gcp`, `swarm-aws`.
 Targets come from each package's `scripts`: `typecheck`, `format:check`, `format`, `build`, `test`
@@ -257,7 +262,11 @@ tool. Do not infer success from "the change looks right".
   npm Trusted Publishing, tags `<dir>-v<version>` and creates a GitHub release; a package whose
   run-time `workspace:` dependency is not on npm at the version its tarball will pin is held back
   with a warning until that dependency is - `release-deps.mjs`, tested in `ci.yml`: the React
-  package and the element wait for `agent-web-ui`); `live-model.yml`
+  package and the element wait for `agent-web-ui` -, and so is one whose dependency IS on npm at
+  that version but whose source (`src`, `tsup.config.ts`) changed since that version's release tag
+  (`release-source.mjs`: the dependant would pin a version without the code it was built against;
+  element 0.0.1 did). So a package that others depend on gets its version bumped whenever its
+  source changes, in the release that publishes its dependants); `live-model.yml`
   (the Node agent against a real local model: gates its publish, and runs on PRs that touch its
   dependencies); `swarm.yml` (the swarm example's integration tests against a Postgres service
   and a Temporal dev server, its Docker image built without a push, and its Helm chart's lint /

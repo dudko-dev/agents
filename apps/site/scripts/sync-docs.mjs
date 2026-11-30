@@ -86,6 +86,12 @@ export const PAGES = [
     'The chat as a standard web component: one <dd-agent-chat> tag for a page on Vue, Angular, Svelte, Solid, Astro or plain HTML - properties, attributes, slots, events, styles and what is inside.',
   ],
   [
+    'packages/agent-web-vue/README.md',
+    'vue/index',
+    'Vue 3 bindings',
+    'useAgent for Vue 3: the in-browser agent as reactive state - the transcript, status, consent requests and questions - with run, stop, approve and deny, its lifecycle tied to the component; provideAgent / injectAgent, Markdown and the 33 languages.',
+  ],
+  [
     'examples/README.md',
     'deploy/index',
     'Deploy the Node agent',

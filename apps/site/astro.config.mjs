@@ -75,8 +75,9 @@ export default defineConfig({
           label: 'Any framework',
           items: [
             { label: '<dd-agent-chat> web component', slug: 'docs/element' },
+            { label: '@dudko.dev/agent-web-vue', slug: 'docs/vue' },
+            { label: '@dudko.dev/agent-web-angular', slug: 'docs/angular' },
             { label: '@dudko.dev/agent-web-ui', slug: 'docs/ui' },
-            { label: 'Angular', slug: 'docs/angular' },
           ],
         },
         { label: 'App', link: '/app/', attrs: { 'data-astro-reload': '' } },
