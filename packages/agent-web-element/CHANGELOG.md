@@ -1,3 +1,12 @@
+# 0.0.4 / 2026-11-30
+
+### :tada: Enhancements
+- The chat with an agent on a server: `backend`, `backendHeaders`, `backendCredentials`, `session`, `session-storage`; the `dd-agent-session` event (#205)
+- `text-only`: no attachments, paste or drop of files, dictation or voice message (#205)
+- `link-hosts` / `linkHosts`: links in answers only to these hosts, others shown as text (#206)
+- `composer.showCommands`: hide the "/" commands button (#207)
+- The bundled chat is `@dudko.dev/agent-web-react` 0.0.48's; depends on `@dudko.dev/agent-web-ui` 0.0.4
+
 # 0.0.3 / 2026-11-30
 
 ### :tada: Enhancements
