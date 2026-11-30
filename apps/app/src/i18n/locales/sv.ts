@@ -202,6 +202,8 @@ const sv: Catalog = {
   'pdf.scanStop': 'Stoppa',
   'pdf.scanUnreadable':
     'Den här PDF-filen är en skanning, och ingen av dess sidor kunde läsas som en bild.',
+  'pdf.scanProtected':
+    'Den här PDF-filen är lösenordsskyddad eller begränsad, så dess skannade sidor kan inte läsas här. En kopia som sparats utan skydd (till exempel utskriven till PDF) kan läsas.',
   'pdf.scanStopped': 'Stoppat: inget av {name} bifogades.',
   'pdf.failed':
     'Den här PDF-filen kunde inte läsas. Den kan vara skadad, lösenordsskyddad eller för stor.',

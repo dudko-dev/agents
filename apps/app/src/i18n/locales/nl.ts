@@ -200,6 +200,8 @@ const nl: Catalog = {
   'pdf.scanStop': 'Stoppen',
   'pdf.scanUnreadable':
     'Deze pdf is een scan, en geen van de pagina’s kon als afbeelding worden gelezen.',
+  'pdf.scanProtected':
+    'Deze PDF is met een wachtwoord beveiligd of beperkt, dus de gescande pagina’s kunnen hier niet worden gelezen. Een kopie die zonder beveiliging is opgeslagen (bijvoorbeeld afgedrukt als PDF) wel.',
   'pdf.scanStopped': 'Gestopt: er is niets van {name} bijgevoegd.',
   'pdf.failed':
     'Deze pdf kon niet worden gelezen. Hij is mogelijk beschadigd, beveiligd met een wachtwoord of te groot.',

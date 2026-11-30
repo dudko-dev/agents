@@ -1303,20 +1303,94 @@ pnpm nx typecheck app && pnpm nx format:check app
   from the origin.
 - **Scanned PDFs: their pages as pictures** (there is no OCR). `tools/docs/scan.ts` (pure:
   `SCAN_LIMITS` - 20 pages a PDF, the composer's own `maxImages`, ~30k input tokens; a page at
-  1568 px / 1.15 MP, the composer's picture bounds, so it sends the page as made; a page's picture
-  decoded only up to 40 MP; 800 KB a page, one retry at a lower quality; 30 s a page -, `scanPlan`
+  1568 px / 1.15 MP, the composer's picture bounds, so it sends the page as made; a page's pictures
+  decoded only up to 40 MP in all, their lossless filters at most 8 bytes a pixel of it; 512 draws
+  a page; 800 KB a page, one retry at a lower quality; 30 s a page (the worker terminated: what a
+  decoder held goes with it) -, `scanPlan`
   (a scan: every page; a text PDF that is not `TextBased`: the parser's `pagesNeedingOcr`; the
   first 20, the rest `unsent`), `fitSize`, `pagePicture` (the LARGEST picture the page draws - a
   scanner writes one a page; no vectors), `scanNote` / `scanNoImagesNote` (the model's note:
   which pages are which pictures, which did not go and why, and to tell the person),
   `readScanPages` (the worker job: page by page, `onPage`, a signal and a per-page timeout that
   keep the pages done, every answer checked against the pages asked, the worker terminated in
-  every case)), `scan.page.ts` (`scanPage`: `@dudko.dev/pdf-to-md-core/images`' `extractImages`
-  for ONE page - the converter already in the app, licensed and bundled as before; no new
-  dependency: pdf.js would be ~1 MB more for a renderer a scan does not need, since a scan's page
-  IS its picture - then an encoder), `scan.worker.ts` (same-origin module worker,
-  `createImageBitmap` + `OffscreenCanvas` → JPEG, one page's pixels at a time; it shares the PDF
-  worker's WebAssembly file; lazy like it, `LAZY_WORKER_ENTRY`). `files/attach.ts` decides: the
+  every case)), `scan.page.ts` (`scanPage`: one page - its pictures MEASURED, then as stored,
+  THE DECODERS' BOUND, the layout, each picture decoded ONCE, then an encoder; the converter
+  already in the app, licensed and bundled as before; no new dependency: pdf.js would be ~1 MB more
+  for a renderer a scan does not need, since a scan's page IS its pictures). The rule of every
+  bound: refused from numbers read BEFORE any allocation or decode, counting what the decoder will
+  allocate, never what the dictionary claims alone. `scan.check.ts` (`checkPageStreams`: the
+  converter's `extractImages` undoes FlateDecode / LZW / RunLength with NO ceiling of its own - a
+  1 MB stream inflating to 1 GB took it 4 s and 4.3 GB -, so BEFORE it is handed the file the
+  page's content is walked - forms, Type 3 glyphs, tiling patterns, soft-mask groups, annotation
+  appearances, `CHECK_LIMITS.maxDepth` 16 deep - and every image XObject drawn (EVERY definition
+  of its object number: the converter's xref may pick another than this reader), its `/SMask` /
+  `/Mask`, its `/JBIG2Globals` and every inline image is inflated here with a CEILING from its own
+  dictionary - rows x (columns x components x bits) / 8, a PNG predictor's byte a row, 4 KB + a
+  64th of slack; before a codec twice the raw samples + 64 KB; a picture whose `/Width` x
+  `/Height` (CCITT: `/Columns` x `/Rows`) is past `maxSourcePixels` is not inflated at all -,
+  counted and dropped as it comes, and the page in all at most `maxSourcePixels` x 8 bytes; over
+  any → `too-large`. What cannot be measured is not decoded: an encrypted file - a password or an
+  owner's restrictions; no stream of it is read - is `protected` (the model's note says why and
+  that a copy saved without protection, printed to PDF say, can be read; a scan of nothing else is
+  refused in `pdf.scanProtected`'s words, a text PDF's chip says it the same way); a content
+  stream with a filter or predictor this does not undo, a budget spent, forms past the depth are
+  `failed`. `scan.filters.ts`: the five lossless filters with a ceiling -
+  Flate by `DecompressionStream` (a broken zlib header tried as raw deflate, as readers do), LZW,
+  RunLength, ASCIIHex, ASCII85 - each stage held under it, the last only counted). Left for the
+  converter (it alone can close it): a file whose objects THIS reader and the converter's xref
+  resolve differently in a way not covered by "every definition" (an object header hidden inside
+  another stream's data). `scan.decode.ts` (the converter's raw `extractImages` - its exported
+  `./wasm/pdf_to_md.js`: lossless filters undone (measured first, above), CCITT / JBIG2 / JPEG /
+  JPEG 2000 still encoded -; `decodedPixels`: what each picture of the page would decode to,
+  masks included, from the streams' own numbers - CCITT's `/Columns` x `/Rows`, which its decoder
+  fills whatever `/Width` / `/Height` say; JBIG2's SEGMENT HEADERS (`jbig2Pixels`, the image's
+  stream and its globals: its decoder fills the page its stream describes - a 64 x 64 picture
+  whose page said 46000 x 46000 took it 37 s -, so the page information, every region, a halftone
+  grid and a pattern dictionary must fit `/Width` x `/Height` (an unknown height or length is
+  larger than anything), the regions together at most `JBIG2_LIMITS.regionsPerPage` 16 times it,
+  symbols 65,536 a dictionary, instances 2^20 a text region, segments 65,536 - else Infinity; a
+  symbol's own size is coded inside the arithmetic data, not a header: past the counts it is not
+  known before decoding, left for the converter); a JPEG's SOF (a height of 0 - given later by DNL
+  - is unreadable: Infinity); a JPEG 2000's BOXES (a bare codestream: SOC + SIZ at its start; a
+  JP2: ONE `jp2c` box starting with SOC + SIZ, and `jp2h`'s `ihdr` saying the same size and
+  components - a SIZ found anywhere else, inside an XML box say, is not the decoder's: a 3 KB file
+  with a fake 10 x 10 SIZ before a 12000 x 12000 codestream cost +2.6 GB); colour counted in
+  PIXELS, one per four components (`perPixel`: a 600 dpi A4 colour scan, 35 MP, reads, as before;
+  the converter's JPEG 2000 decoder took ~1 GB of WebAssembly for one - its business); the larger
+  of header and dictionary; an unreadable header is Infinity), summed over the page and refused
+  past `maxSourcePixels` BEFORE any decoder runs; `readsHere`: black and white or gray with no
+  mask of its own - CCITT (`/K`, `/BlackIs1`, `/EncodedByteAlign` as the filter takes them), JBIG2
+  (the converter's codecs module, `initCodecs`), raw 1/2/4/8/16-bit gray, a stencil mask (painting
+  where 0, or 1 with `/Decode [1 0]`) - read here and scaled down by AREA AVERAGING straight from
+  the packed samples (`downscaleGray`: never the full page in RGBA; looks the same as the browser's
+  high-quality downscale, measured: ~65 KB a text page at 0.85); anything else (colour, a picture
+  with a mask, JPEG 2000, CMYK) is the converter's PNG / JPEG, decoded by the browser), `scan.pdf.ts`
+  (the BOUNDED reader of somebody else's PDF the next two share: objects found by scanning (no
+  xref trusted) - an `obj` keyword and the two numbers looked back for, never a regular
+  expression that backtracks over a run of digits -, read once per file (a `WeakMap` on the
+  bytes: the worker reads its pages one by one), object streams undone, the page tree walked;
+  `LAYOUT_LIMITS`: object reads ATTEMPTED (one that fails counts), bytes LEXED (the file: 16 MB +
+  2 x its size; a page: 64 MB - a form drawn again is lexed and paid again), bytes inflated,
+  operators, nesting, tree depth, a node seen twice, forms; one look for "endstream" past the
+  last one), `scan.layout.ts` (`readPageLayout`: the page's `/Rotate` and crop box read FIRST,
+  then its content played back for `q` / `Q` / `cm` / `Do` and the fill colour (`g` / `rg` / `k`
+  / `cs` / `sc` / `scn`: what a stencil paints), forms followed `maxFormDepth` deep; content it
+  cannot follow - a filter or predictor it does not undo (it undoes the five), an encrypted file,
+  a budget spent, an inline image, an XObject it cannot read, forms too deep - is `incomplete`,
+  WITH the page's `/Rotate` and box; no page found → undefined), `scan.place.ts` (`placePage`:
+  the page as one picture, upright - each picture by its CTM and the page's `/Rotate`, the union
+  of what they cover, at the densest picture's resolution, then `fitSize`; quarter turns and
+  flips only; else the LARGEST picture filling the page, turned by `/Rotate`; past
+  `SCAN_LIMITS.maxDraws` (512) draws, or drawn sizes and the page together past
+  `maxSourcePixels`, the same fallback with `largestOnly` - the note says so (`ScanOutcome.partial`):
+  a page drawing one picture 1,200 times held 1.4 GB before), `scan.worker.ts` (same-origin
+  module worker: a white `OffscreenCanvas`, each picture drawn by its matrix - gray pixels as
+  `ImageData`, a file by `createImageBitmap`, at the size the PDF gives it; a source drawn
+  several times is ONE bitmap (per fill colour, for a mask), closed after its last draw; a stencil
+  mask in its fill colour with alpha - opaque where it paints, transparent where it does not, so a
+  background picture or another ink's mask shows through - → JPEG; the parser's and the codecs'
+  WebAssembly files are the PDF worker's; lazy like it,
+  `LAZY_WORKER_ENTRY`). `files/attach.ts` decides: the
   GATE `readsImages` (`ChatScreen`: `runFacts(picks).images !== false`, read at each file - unknown
   tries, as the composer does for a picture) - false: no worker, the note to the model
   (`name.scan.md`) and `pdf.scanNoImages` on the chip; true: the pages as `ConvertedFile.images`
@@ -1328,9 +1402,22 @@ pnpm nx typecheck app && pnpm nx format:check app
   counted - the parser lists thin text pages too). No page readable: `pdf.scanUnreadable`. The
   index leaves `name.scan.md` out beside `name.pdf` (`knowledge/sources.ts`); `ks.scans` and
   `search_files`' description say a scan is not searched. The chip's note wraps (`app.css`).
-  Guards: `tests/scan.test.ts` (each with a mutation check), `e2e/scan.spec.ts` (a page of text
-  drawn on a canvas made into a PDF; the request's pictures and their size, the 20-page cap, a
-  DeepSeek model that reads none - no scan worker, the note; `SCAN_RENDERS=<dir>` writes renders).
+  Guards: `tests/scan.test.ts`, `tests/scan-codecs.test.ts` (each guard with a mutation check -
+  the list is in the pull request that made them, #175: the fixtures of `tests/fixtures/scans/` -
+  CCITT G4 (and `/BlackIs1 true`), JBIG2, 1-bit Flate `/Decode [1 0]`, a stencil mask, a stencil
+  over a picture, two full-page stencils of two inks, a restricted (RC4-encrypted) scan, 8-bit gray, JPEG 2000, `/Rotate` inherited
+  and own in object streams, a page in four strips, and hostile ones; `make-scans.py` makes them,
+  its README says how - each read upright at its size by `renderEncoder`, which draws the
+  worker's draw list on Node, masks with alpha; and built in the tests: JBIG2 pages and regions
+  past the picture, a JPEG 2000 with a fake SIZ, a page drawing its picture 1,200 times, Flate /
+  LZW / RunLength bombs in pictures, masks, inline images, forms, glyphs, patterns, groups and
+  annotations, inputs that were quadratic for the reader - each refused or read in well under a
+  second, the peak memory asserted where it was the harm), `e2e/scan.spec.ts` (a page of text
+  drawn on a canvas made into a PDF; the fixtures attached - every page in the request upright,
+  read in the browser, the photo under the stencil and the second ink's block there too; the
+  request's pictures and their size, the 20-page cap, a DeepSeek model that reads none - no scan
+  worker, the note; `SCAN_RENDERS=<dir>` writes renders and the pages as the model gets them; run
+  under the site's headers by `test:e2e:site`).
 - A new tool that takes a path from the model: `workspacePath` (and `outputPath` for what it
   writes) from `src/files/names.ts`, never the string as given.
 - The site serves `/app/assets/*` immutable and `/app/sw.js` + the manifest `no-cache`

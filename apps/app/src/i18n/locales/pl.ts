@@ -203,6 +203,8 @@ const pl: Catalog = {
   'pdf.scanStop': 'Zatrzymaj',
   'pdf.scanUnreadable':
     'Ten PDF jest skanem i żadnej jego strony nie udało się odczytać jako obrazu.',
+  'pdf.scanProtected':
+    'Ten PDF jest chroniony hasłem lub ograniczeniami, więc jego zeskanowanych stron nie da się tu odczytać. Kopię zapisaną bez zabezpieczeń (na przykład wydrukowaną do PDF) da się odczytać.',
   'pdf.scanStopped': 'Zatrzymano: nic z {name} nie zostało dołączone.',
   'pdf.failed':
     'Nie udało się odczytać tego PDF-a. Może być uszkodzony, chroniony hasłem albo za duży.',

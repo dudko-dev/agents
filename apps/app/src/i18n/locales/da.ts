@@ -198,6 +198,8 @@ const da: Catalog = {
   'pdf.scanStop': 'Stop',
   'pdf.scanUnreadable':
     'Denne PDF er en scanning, og ingen af dens sider kunne læses som et billede.',
+  'pdf.scanProtected':
+    'Denne PDF er beskyttet med adgangskode eller begrænset, så dens scannede sider kan ikke læses her. En kopi gemt uden beskyttelse (for eksempel udskrevet til PDF) kan læses.',
   'pdf.scanStopped': 'Stoppet: intet af {name} blev vedhæftet.',
   'pdf.failed':
     'Denne PDF kunne ikke læses. Den kan være beskadiget, beskyttet med adgangskode eller for stor.',

@@ -208,6 +208,8 @@ const ca: Catalog = {
   'pdf.scanStop': 'Atura',
   'pdf.scanUnreadable':
     "Aquest PDF és un escaneig i no s'ha pogut llegir cap de les seves pàgines com a imatge.",
+  'pdf.scanProtected':
+    'Aquest PDF està protegit amb contrasenya o té restriccions, així que les seves pàgines escanejades no es poden llegir aquí. Una còpia desada sense protecció (per exemple, impresa en PDF) sí que es pot llegir.',
   'pdf.scanStopped': "Aturat: no s'ha adjuntat res de {name}.",
   'pdf.failed':
     'No s’ha pogut llegir aquest PDF. Pot estar malmès, protegit amb contrasenya o ser massa gran.',

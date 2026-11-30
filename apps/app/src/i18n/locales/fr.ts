@@ -209,6 +209,8 @@ const fr: Catalog = {
   'pdf.scanStop': 'Arrêter',
   'pdf.scanUnreadable':
     "Ce PDF est un scan, et aucune de ses pages n'a pu être lue comme une image.",
+  'pdf.scanProtected':
+    "Ce PDF est protégé par un mot de passe ou soumis à des restrictions, ses pages numérisées ne peuvent donc pas être lues ici. Une copie enregistrée sans protection (par exemple imprimée en PDF) peut l'être.",
   'pdf.scanStopped': "Arrêté : rien de {name} n'a été joint.",
   'pdf.failed':
     'Impossible de lire ce PDF. Il est peut-être endommagé, protégé par un mot de passe ou trop volumineux.',

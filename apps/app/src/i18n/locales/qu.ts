@@ -207,6 +207,8 @@ const qu: Catalog = {
   'pdf.scanStop': 'Sayachiy',
   'pdf.scanUnreadable':
     'Kay PDFqa escaneom, manataq ni huk p’anqallanpas siq’i hina ñawinchakurqanchu.',
+  'pdf.scanProtected':
+    'Kay PDFqa contraseñawan amachasqam otaq hark’asqam, chayrayku escaneasqa p’anqankunaqa manam kaypi ñawinchakuyta atikunchu. Amachaynaq waqaychasqa huk copiataqa (ahinataq, PDF hina imprimisqata) ñawinchakuyta atikunmi.',
   'pdf.scanStopped': 'Sayachisqa: {name}-manta manam imapas yapasqachu.',
   'pdf.failed':
     'Kay PDF-ta manam ñawinchayta atikurqanchu. Icha waqllisqa, contraseñawan harkasqa utaq llumpay hatun.',

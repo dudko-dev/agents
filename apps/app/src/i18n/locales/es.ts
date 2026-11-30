@@ -208,6 +208,8 @@ const es: Catalog = {
   'pdf.scanStop': 'Detener',
   'pdf.scanUnreadable':
     'Este PDF es un escaneo y no se pudo leer ninguna de sus páginas como imagen.',
+  'pdf.scanProtected':
+    'Este PDF está protegido con contraseña o tiene restricciones, así que sus páginas escaneadas no se pueden leer aquí. Una copia guardada sin protección (por ejemplo, impresa como PDF) sí se puede leer.',
   'pdf.scanStopped': 'Detenido: no se adjuntó nada de {name}.',
   'pdf.failed':
     'No se ha podido leer este PDF. Puede estar dañado, protegido con contraseña o ser demasiado grande.',

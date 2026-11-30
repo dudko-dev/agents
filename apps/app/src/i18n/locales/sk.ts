@@ -203,6 +203,8 @@ const sk: Catalog = {
   'pdf.scanReading': 'Číta sa sken {name}: strana {page} z {total}',
   'pdf.scanStop': 'Zastaviť',
   'pdf.scanUnreadable': 'Toto PDF je sken a žiadnu jeho stranu sa nepodarilo prečítať ako obrázok.',
+  'pdf.scanProtected':
+    'Toto PDF je chránené heslom alebo obmedzeniami, preto sa jeho naskenované strany tu nedajú prečítať. Kópiu uloženú bez ochrany (napríklad vytlačenú do PDF) prečítať možno.',
   'pdf.scanStopped': 'Zastavené: z {name} sa nič nepriložilo.',
   'pdf.failed':
     'Toto PDF sa nepodarilo prečítať. Môže byť poškodené, chránené heslom alebo príliš veľké.',

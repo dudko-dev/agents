@@ -197,6 +197,8 @@ const tr: Catalog = {
   'pdf.scanReading': '{name} taraması okunuyor: sayfa {page}/{total}',
   'pdf.scanStop': 'Durdur',
   'pdf.scanUnreadable': 'Bu PDF bir tarama ve sayfalarının hiçbiri resim olarak okunamadı.',
+  'pdf.scanProtected':
+    'Bu PDF parolayla korunuyor veya kısıtlanmış, bu yüzden taranmış sayfaları burada okunamaz. Korumasız kaydedilmiş bir kopyası (örneğin PDF olarak yazdırılmış) okunabilir.',
   'pdf.scanStopped': 'Durduruldu: {name} dosyasından hiçbir şey eklenmedi.',
   'pdf.failed': 'Bu PDF okunamadı. Bozuk, parola korumalı veya çok büyük olabilir.',
   'att.noImages':

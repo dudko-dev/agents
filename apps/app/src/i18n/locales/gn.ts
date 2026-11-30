@@ -199,6 +199,8 @@ const gn: Catalog = {
   'pdf.scanStop': 'Pyta',
   'pdf.scanUnreadable':
     'Ko PDF ha’e ta’ãnga, ha ni peteĩ kuatiarogue ndaikatúi oñemoñe’ẽ ta’ãngaramo.',
+  'pdf.scanProtected':
+    'Ko PDF oguereko ñe’ẽñemi térã jejoko, upévare ndaikatúi oñemoñe’ẽ ko’ápe ikuatiarogue ta’ãngaguáva. Peteĩ kópia oñeñongatúva jejoko’ỹre (techapyrãramo, oñembokuatiáva PDF-ramo) ikatu oñemoñe’ẽ.',
   'pdf.scanStopped': 'Ojepyta: {name}-gui ndojeikeréi mba’eve.',
   'pdf.failed': 'Ndaikatúi oñemoñe’ẽ ko PDF. Ikatu oñembyai, oñemo’ã ñe’ẽñemíme térã tuichaiterei.',
   'att.noImages':
