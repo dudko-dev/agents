@@ -1,3 +1,8 @@
+# 0.0.61 / 2026-11-30
+
+### :tada: Enhancements
+- **Behaviour change:** one decision order for every tool call, a helper's included: the most specific rule (`'deny'` refuses, `'ask'` asks every time, `'allow'` runs), then the mode refusing the call (`read-only`, a tool that may write), then a tool approved earlier with `remember: true`, then the mode's default. Before, a remembered "always allow" came first: it beat a `'deny'` rule, an `'ask'` rule and `read-only`. A request an `'ask'` rule asked carries `rule` (the rule's name or pattern) on `IToolApprovalRequest` and on the `tool.approval-requested` event, so a UI need not offer "always allow" there. `decideToolPermission` decides in this order; the browser package decides in the same one (#174)
+
 # 0.0.60 / 2026-11-29
 
 ### :tada: Enhancements
