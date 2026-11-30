@@ -7,15 +7,26 @@ import { expect, test, type Page, type Request } from '@playwright/test'
 const BACKEND = 'https://support.agent.dudko.dev'
 const TURNSTILE = 'https://challenges.cloudflare.com'
 
-// Turnstile's API as the page uses it: render() calls back with a token.
+// Turnstile's API as the page uses it (appearance 'interaction-only'): render() passes invisibly
+// and calls back with a token; with window.__tsInteractive set, Cloudflare "asks the visitor" -
+// the widget shows (before-interactive) until the visitor answers (window.__tsAnswer()).
 const TURNSTILE_STUB = `window.turnstile = {
   render(el, o) {
+    window.__turnstile = { sitekey: o.sitekey, size: o.size, theme: o.theme, appearance: o.appearance }
+    if (!window.__tsInteractive) {
+      setTimeout(() => o.callback('test-token'), 30)
+      return 'w1'
+    }
     const box = document.createElement('div')
     box.className = 'ts-stub'
     box.style.cssText = 'height:65px;background:#222;width:' + (o.size === 'compact' ? 150 : 300) + 'px'
     el.append(box)
-    window.__turnstile = { sitekey: o.sitekey, size: o.size, theme: o.theme }
-    setTimeout(() => o.callback('test-token'), 30)
+    o['before-interactive-callback']?.()
+    window.__tsAnswer = () => {
+      box.remove()
+      o['after-interactive-callback']?.()
+      o.callback('test-token')
+    }
     return 'w1'
   },
   reset() {},
@@ -123,13 +134,12 @@ test('opens and closes: the button, the ×, Esc; the focus comes back; loaded on
   await expect(chat).toHaveAttribute('backend', BACKEND)
   await expect(chat).toHaveAttribute('backend-credentials', 'include')
   await expect(chat).toHaveAttribute('text-only', '')
-  // Turnstile shown before the first message.
-  await expect(page.locator('.support__check')).toBeVisible()
-  await expect(page.locator('.ts-stub')).toBeVisible()
-  expect(await page.evaluate(() => (window as any).__turnstile.sitekey)).toBe(
-    '0x4AAAAAAGaApN5OvxgjFhEi',
-  )
-  await expect(page.locator('.support__check-note')).toHaveText(/ask away/)
+  // Turnstile runs invisibly (interaction-only): nothing of it on screen once it passed.
+  await expect
+    .poll(() => page.evaluate(() => (window as any).__turnstile?.sitekey))
+    .toBe('0x4AAAAAAGaApN5OvxgjFhEi')
+  expect(await page.evaluate(() => (window as any).__turnstile.appearance)).toBe('interaction-only')
+  await expect(page.locator('.support__check')).toBeHidden()
   // The composer: a message box, no "/" commands, no "+".
   const box = chat.locator('textarea')
   await expect(box).toBeVisible()
@@ -171,7 +181,6 @@ test('the first message goes to the support Worker with the Turnstile token; no 
     expect(csp).toMatch(/frame-src[^;]*https:\/\/challenges\.cloudflare\.com/)
   }
   await fab(page).click()
-  await expect(page.locator('.support__check-note')).toHaveText(/ask away/)
   const box = page.locator('#support-panel dd-agent-chat textarea')
   await box.fill('How do I install the Node agent?')
   await box.press('Enter')
@@ -184,6 +193,28 @@ test('the first message goes to the support Worker with the Turnstile token; no 
   const reports = await (await page.request.get('/__csp-reports')).json()
   expect(reports).toEqual([])
   expect(net.elsewhere).toEqual([])
+})
+
+test('a challenge Cloudflare asks: shown instead of the chat until the visitor answers', async ({
+  page,
+}) => {
+  const net = await fake(page)
+  await page.addInitScript(() => ((window as any).__tsInteractive = true))
+  await page.goto('/')
+  await fab(page).click()
+  await expect(page.locator('.support__check')).toBeVisible()
+  await expect(page.locator('.support__check-note')).toHaveText(/quick check/)
+  await expect(page.locator('.ts-stub')).toBeVisible()
+  // No message box until the check has passed.
+  const box = page.locator('#support-panel dd-agent-chat textarea')
+  await expect(box).toBeHidden()
+  await page.evaluate(() => (window as any).__tsAnswer())
+  await expect(page.locator('.support__check')).toBeHidden()
+  await expect(box).toBeVisible()
+  await box.fill('How do I install the Node agent?')
+  await box.press('Enter')
+  await expect.poll(() => net.backend.length).toBeGreaterThan(0)
+  expect(await net.backend[0]!.headerValue('cf-turnstile-response')).toBe('test-token')
 })
 
 test('a docs page has it too; the app does not', async ({ page }) => {
@@ -206,6 +237,8 @@ for (const width of [320, 390]) {
   }) => {
     await page.setViewportSize({ width, height: 700 })
     const net = await fake(page)
+    // The widget on screen (a challenge asked), to check it fits the sheet.
+    await page.addInitScript(() => ((window as any).__tsInteractive = true))
     await page.goto('/')
     let s = await noSidewaysScroll(page)
     expect(s.scroll).toBeLessThanOrEqual(s.width)

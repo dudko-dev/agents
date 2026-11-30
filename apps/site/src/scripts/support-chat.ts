@@ -18,9 +18,12 @@ interface Turnstile {
       sitekey: string
       theme?: 'dark' | 'light' | 'auto'
       size?: 'normal' | 'compact' | 'flexible'
+      appearance?: 'always' | 'execute' | 'interaction-only'
       callback: (token: string) => void
       'expired-callback': () => void
       'error-callback': () => void
+      'before-interactive-callback'?: () => void
+      'after-interactive-callback'?: () => void
     },
   ) => string
   reset: (widget: string) => void
@@ -84,7 +87,7 @@ export const mountSupportChat = (root: HTMLElement): void => {
     showActivity: false,
     showStatus: false,
   }
-  chat.composer = {
+  const composer = {
     showTimer: false,
     showAgents: false,
     showApprovalMode: false,
@@ -103,20 +106,28 @@ export const mountSupportChat = (root: HTMLElement): void => {
     token = new Promise<string>((r) => (resolveToken = r))
     if (widget !== undefined) turnstile?.reset(widget)
   }
+  // Until the check has passed there is no message box: the check is in its place (invisible unless
+  // Cloudflare asks the visitor something - interaction-only - so usually a moment's "A quick check
+  // first…"). A session already open needs no check.
+  // The check stands where the message box will be (below the transcript); the box comes in its
+  // place once the check has passed.
+  const gate = (open: boolean) => {
+    chat.composer = open ? composer : false
+    check.hidden = open
+  }
   chat.backendHeaders = async (): Promise<Record<string, string>> => {
     if (session) return {}
-    check.hidden = false
     const t = await token
     fresh()
     return { 'cf-turnstile-response': t }
   }
   chat.addEventListener('dd-agent-session', (e) => {
     session = (e as CustomEvent<{ sessionId?: string }>).detail?.sessionId
-    check.hidden = Boolean(session)
+    if (session) gate(true)
   })
 
-  check.hidden = Boolean(session)
   body.replaceChildren(chat)
+  gate(Boolean(session))
   if (session) return
   loadTurnstile()
     .then((t) => {
@@ -126,17 +137,26 @@ export const mountSupportChat = (root: HTMLElement): void => {
         theme: 'dark',
         // 300 px wide normally; the compact one (150 px) where that would not fit (a 320 px phone).
         size: contentWidth(check) < 300 ? 'compact' : 'normal',
+        appearance: 'interaction-only',
         callback: (value) => {
-          note.textContent = 'Checked - ask away.'
           resolveToken(value)
+          gate(true)
         },
-        'expired-callback': fresh,
+        // A token that expired before the first message: the check runs again, the chat waits.
+        'expired-callback': () => {
+          if (session) return
+          note.textContent = 'A quick check first…'
+          gate(false)
+          fresh()
+        },
         'error-callback': () => {
           note.textContent = 'The check failed - reload the page to try again.'
+          gate(false)
         },
       })
     })
     .catch(() => {
       note.textContent = 'The check could not load - reload the page to try again.'
+      gate(false)
     })
 }

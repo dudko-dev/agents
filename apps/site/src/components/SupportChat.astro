@@ -40,11 +40,11 @@ import { SUPPORT_BACKEND, SUPPORT_LINK_HOSTS, TURNSTILE_SITE_KEY } from '../data
     <p class="support__note">
       What you write goes to the project's server and an AI model. Answers can be wrong.
     </p>
-    <div class="support__check" aria-live="polite" hidden>
-      <span class="support__check-note">A quick check first…</span>
-    </div>
     <div class="support__body">
       <p class="support__status" role="status">Loading the chat…</p>
+    </div>
+    <div class="support__check" aria-live="polite" hidden>
+      <span class="support__check-note">A quick check first…</span>
     </div>
   </section>
   <button
@@ -260,7 +260,8 @@ import { SUPPORT_BACKEND, SUPPORT_LINK_HOSTS, TURNSTILE_SITE_KEY } from '../data
     flex: none;
     max-width: 100%;
     overflow: hidden;
-    padding: 0 var(--space-4) var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    border-top: 1px solid var(--c-border);
     color: var(--c-text-muted);
     font-size: var(--text-sm);
   }
