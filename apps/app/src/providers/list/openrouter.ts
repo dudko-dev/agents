@@ -26,11 +26,15 @@ const Model = z.object({
 })
 const Page = z.object({ data: z.array(z.unknown()).optional() })
 
+/**
+ * A price per token (the listing's string) as US dollars per million; undefined when it is not a
+ * price - absent, not a number, negative (a router's `-1`) or EMPTY: `Number('')` is 0, which
+ * would call a model of unknown price free.
+ */
 const perMillion = (perToken: string | undefined): number | undefined => {
+  if (perToken === undefined || perToken.trim() === '') return undefined
   const n = Number(perToken)
-  return perToken !== undefined && Number.isFinite(n) && n >= 0
-    ? Math.round(n * 1e6 * 1e4) / 1e4
-    : undefined
+  return Number.isFinite(n) && n >= 0 ? Math.round(n * 1e6 * 1e4) / 1e4 : undefined
 }
 
 type Listed = z.infer<typeof Model>
@@ -83,18 +87,133 @@ export const parseOpenRouterModels = (body: unknown): ModelInfo[] =>
       }
     })
 
+/** Read a field, or nothing: a value of another shape is unknown, never a reason to drop the model. */
+const lenient = <T extends z.ZodType>(schema: T) => schema.optional().catch(undefined)
+
+/**
+ * One embedding model of `GET /api/v1/models?output_modalities=embeddings` (read live 2026-11-30:
+ * 42 models, the chat listing's own shape - `id`, `name`, `created`, `context_length`,
+ * `architecture.output_modalities: ["embeddings"]`, `pricing.prompt` per token as a string - `"0"`
+ * and a `:free` suffix for the free ones -, `top_provider.context_length`, `supported_parameters`
+ * EMPTY on every one). Only the id must be right: any other field that does not fit is unknown,
+ * not a reason to leave the model out - a model left out of a listing turns "Search by meaning"
+ * on with it OFF ("the model is gone"). The description is not read (free text, never shown).
+ */
+const EmbeddingModel = z.object({
+  id,
+  name: lenient(name),
+  created: lenient(z.number().int().nonnegative()),
+  context_length: lenient(tokens),
+  top_provider: lenient(z.object({ context_length: lenient(tokens) })),
+  pricing: lenient(z.object({ prompt: lenient(z.string().max(32)) })),
+  architecture: lenient(z.object({ output_modalities: lenient(z.array(z.string())) })),
+})
+
+/**
+ * The embedding models of that answer: only a model whose listing says it outputs embeddings (an
+ * answer that ignored the query - the whole chat listing - gives none, never 300 "embedding"
+ * models), never a `:batch` variant (OpenRouter's batch API only, not `/api/v1/embeddings`).
+ * Each `embedding: true`, `tools: false` (never a chat model), its window the smaller of the
+ * model's and its top provider's, its input price per million (`price.input`; an embedding has no
+ * output - 0); a price that is not a number is unknown, never 0.
+ */
+export const parseOpenRouterEmbeddingModels = (body: unknown): ModelInfo[] =>
+  pageOf(Page, EmbeddingModel, body, (p) => p.data)
+    .items.filter(
+      (m) =>
+        (m.architecture?.output_modalities ?? []).includes('embeddings') &&
+        !m.id.endsWith(':batch'),
+    )
+    .map((m) => {
+      const input = perMillion(m.pricing?.prompt)
+      const windows = [m.context_length, m.top_provider?.context_length].filter(
+        (n): n is number => n !== undefined,
+      )
+      return {
+        id: m.id,
+        label: m.name || m.id,
+        ...(windows.length ? { contextWindow: Math.min(...windows) } : {}),
+        ...(input !== undefined ? { price: { input, output: 0 } } : {}),
+        ...(m.created ? { created: m.created * 1000 } : {}),
+        tools: false,
+        embedding: true as const,
+      }
+    })
+
+/**
+ * The embedding models' own request. NOT `/api/v1/embeddings/models`: a browser cannot read it
+ * (checked live 2026-11-30 from Origin https://agent.dudko.dev: no `Access-Control-Allow-Origin`
+ * on its GET, 404 to the preflight). The chat listing's endpoint with `output_modalities` lists
+ * the same models with `Access-Control-Allow-Origin: *` (its preflight 204, `authorization`
+ * allowed).
+ */
+export const OPENROUTER_EMBEDDINGS_LISTING =
+  'https://openrouter.ai/api/v1/models?output_modalities=embeddings'
+
+/** How long the embedding models may take before they count as not read (the chat listing waits for nothing else). */
+export const EMBEDDINGS_LISTING_TIMEOUT_MS = 10_000
+
+/**
+ * The embedding models, or undefined when they could not be read: any failure (the network, a
+ * status, a body that is not a listing), a listing with none in it, or no answer within `timeoutMs`
+ * (the request is aborted). Never throws: the chat listing and a key check never wait on it.
+ */
+const readEmbeddingModels = async (
+  fetchImpl: Fetch,
+  init: RequestInit,
+  timeoutMs: number,
+): Promise<ModelInfo[] | undefined> => {
+  const ctl = new AbortController()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => {
+      ctl.abort()
+      resolve(undefined)
+    }, timeoutMs)
+  })
+  const read = requestJson(fetchImpl, OPENROUTER_EMBEDDINGS_LISTING, {
+    ...init,
+    signal: ctl.signal,
+  })
+    .then(parseOpenRouterEmbeddingModels)
+    .then(
+      (models) => (models.length ? models : undefined),
+      () => undefined,
+    )
+  try {
+    return await Promise.race([read, late])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 export const listOpenRouter = async (
   credential: Credential,
   fetchImpl: Fetch,
   now = Date.now(),
+  options: { embeddingsTimeoutMs?: number } = {},
 ): Promise<Listing> => {
   const init = { headers: { authorization: `Bearer ${credential.apiKey}` } }
   // The model list is public: the key is checked on its own endpoint first.
   await requestJson(fetchImpl, 'https://openrouter.ai/api/v1/key', init)
-  const body = await requestJson(fetchImpl, 'https://openrouter.ai/api/v1/models', init)
+  // The chat models and the embedding models side by side. The embedding models never fail or
+  // hold up the listing (or a key's connection): not read, the listing says so
+  // (`embeddingsUnread`) and the store keeps the ones it had (`keepEmbeddings`) - "Search by
+  // meaning" reads that as not known, never as its model gone.
+  const [body, embeddings] = await Promise.all([
+    requestJson(fetchImpl, 'https://openrouter.ai/api/v1/models', init),
+    readEmbeddingModels(
+      fetchImpl,
+      init,
+      options.embeddingsTimeoutMs ?? EMBEDDINGS_LISTING_TIMEOUT_MS,
+    ),
+  ])
+  const models = parseOpenRouterModels(body)
+  const ids = new Set(models.map((m) => m.id))
   return {
     provider: 'openrouter',
-    models: parseOpenRouterModels(body),
+    models: [...models, ...(embeddings ?? []).filter((m) => !ids.has(m.id))],
     fetchedAt: now,
+    ...(embeddings ? {} : { embeddingsUnread: true as const }),
   }
 }

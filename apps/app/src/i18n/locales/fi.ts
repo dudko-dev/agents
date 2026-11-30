@@ -411,9 +411,13 @@ const fi: Catalog = {
     'Löytää myös sen, mitä tarkoitat, ei vain kirjoittamiasi sanoja: ”putkimiehen lasku” voi löytää muistiinpanon ”maksu putken korjauksesta”. Se tarvitsee yhdistetyn palveluntarjoajan, joka tekee upotuksia (embeddings), ja se on pois päältä, kunnes kytket sen päälle.',
   'ks.semOn': 'Haku merkityksen mukaan',
   'ks.semNoProvider':
-    'Mikään yhdistetyistä palveluntarjoajista ei tee täällä upotuksia (Google, OpenAI ja Qwen tekevät). Yhdistä jokin niistä, niin voit kytkeä tämän päälle; sanahaku toimii ennallaan.',
+    'Mikään yhdistetyistä palveluntarjoajista ei tee täällä upotuksia (Google, OpenAI, OpenRouter ja Qwen tekevät). Yhdistä jokin niistä, niin voit kytkeä tämän päälle; sanahaku toimii ennallaan.',
   'ks.semModel': 'Upotusmalli',
   'ks.semNoModel': '{provider} ei listaa tälle avaimelle upotusmallia.',
+  'ks.semNoAuto':
+    'Mitään palveluntarjoajan {provider} mallia ei valita tässä automaattisesti (valituksi tulisi vain maksullinen, monelle kielelle tehty malli, johon pitkä osa mahtuu): valitse yksi, niin voit kytkeä tämän päälle.',
+  'ks.semUnread':
+    'Palveluntarjoajan {provider} upotusmalleja ei juuri nyt voitu lukea: mitään ei lähetetä ennen kuin ne on luettu. Sanahaku toimii ennallaan.',
   'ks.semOffProvider':
     'Haku merkityksen mukaan kytkeytyi itse pois: {provider}, joka teki vektorit, ei ole enää yhdistettynä tai ei voi enää tehdä niitä. Mitään ei lähetetty toiselle palveluntarjoajalle, ja vektorit poistettiin. Kytke haku uudelleen päälle valitaksesi, kuka ne tekee.',
   'ks.semOffModel':
@@ -472,6 +476,8 @@ const fi: Catalog = {
   'ks.semFail.noBalance': 'tilillä ei ole saldoa jäljellä.',
   'ks.semFail.notOffered': 'tämä malli ei ole tämän avaimen käytettävissä.',
   'ks.semFail.network': 'palveluntarjoaja ei vastannut.',
+  'ks.semFail.unusable':
+    'malli lähetti vektoreita, joita ei voi tallentaa (eri kokoisia kuin pyydettiin tai kuin tallennetut): valitse toinen upotusmalli.',
   'ks.semFail.failed': 'palveluntarjoajan vastausta ei voitu käyttää.',
   'ks.semQueryFailed': 'Viimeisin haku ei voinut käyttää merkitystä, joten se haki vain sanoilla.',
   'ks.semSent': 'Tältä sivulta lähetetty tähän mennessä: {tokens} tokenia.',
@@ -819,6 +825,41 @@ const fi: Catalog = {
   'awr.convertedFrom': 'muunnettu tiedostosta {name}',
   'awr.tooManyImages': '{names}: ei lisätty - yhteen viestiin mahtuu enintään {max} kuvaa.',
   'awr.messageTooLarge': '{names}: ei lisätty - viesti olisi yli {mb} Mt.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Liitetty teksti · {count} merkki',
+    other: 'Liitetty teksti · {count} merkkiä',
+  },
+  'awr.dictatedText': {
+    one: 'Saneltu teksti · {count} merkki',
+    other: 'Saneltu teksti · {count} merkkiä',
+  },
+  'awr.inputLimit': {
+    one: 'Viestiin mahtuu enintään {count} merkki',
+    other: 'Viestiin mahtuu enintään {count} merkkiä',
+  },
+  'awr.inputLimitReached': {
+    one: 'Viesti on täynnä: {count} merkki. Pidempi liitetty teksti lisätään tiedostona.',
+    other: 'Viesti on täynnä: {count} merkkiä. Pidempi liitetty teksti lisätään tiedostona.',
+  },
+  'awr.longTextRefused': {
+    one: 'Teksti on pidempi kuin viestiin mahtuu ({count} merkki) - sitä ei lisätty.',
+    other: 'Teksti on pidempi kuin viestiin mahtuu ({count} merkkiä) - sitä ei lisätty.',
+  },
+  'awr.inputLimitFull': {
+    one: 'Viesti on täynnä: {count} merkki.',
+    other: 'Viesti on täynnä: {count} merkkiä.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Liitetty teksti lisättiin tiedostona: {count} merkki',
+    other: 'Liitetty teksti lisättiin tiedostona: {count} merkkiä',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Saneltu teksti lisättiin tiedostona: {count} merkki',
+    other: 'Saneltu teksti lisättiin tiedostona: {count} merkkiä',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: tallentaminen tälle laitteelle epäonnistui, joten viestiä ei lähetetty. Vapauta tilaa tai poista tiedosto ja lähetä uudelleen.',
   'awr.filesEmpty': 'Ei vielä tiedostoja. Tässä näkyy se, mitä liität ja mitä avustaja kirjoittaa.',
   'awr.download': 'Lataa',
   'awr.delete': 'Poista',

@@ -38,8 +38,9 @@ private apps and private examples (with their shared package):
   their work - in every new chat's instruction as data, lessons in the core's notebook
   (`learning`, read when picked), each with Undo in the chat, and the local index of the files
   and chats (with "Search by meaning", off until turned on: a connected provider's embeddings -
-  Google, OpenAI, Qwen - with its own key, or a model downloaded to the device on request -
-  transformers.js in a worker, as for speech to text (Whisper) -, the vectors on the device); a model menu in the
+  Google, OpenAI, OpenRouter, Qwen - with its own key, or a model downloaded to the device on
+  request - transformers.js in a worker, as for speech to text (Whisper) -, the vectors on the
+  device); a model menu in the
   composer (Auto, Auto across providers, or one model of any provider for everything); 33 UI
   languages. Its own `CLAUDE.md` has the rules (storage namespace, tiers, guards).
 - `apps/site` — https://agent.dudko.dev: the landing page and the docs (Astro + Starlight), with the

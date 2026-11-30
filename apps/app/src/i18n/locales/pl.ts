@@ -418,9 +418,13 @@ const pl: Catalog = {
     'Znajduje też to, co masz na myśli, nie tylko wpisane słowa: „faktura od hydraulika” może znaleźć notatkę o „zapłacie za naprawę rury”. Potrzebny jest podłączony dostawca, który tworzy embeddingi; jest wyłączone, dopóki go nie włączysz.',
   'ks.semOn': 'Wyszukiwanie według znaczenia',
   'ks.semNoProvider':
-    'Żaden z podłączonych dostawców nie tworzy tu embeddingów (Google, OpenAI i Qwen tak). Podłącz jednego z nich, aby to włączyć; wyszukiwanie po słowach działa jak dotąd.',
+    'Żaden z podłączonych dostawców nie tworzy tu embeddingów (Google, OpenAI, OpenRouter i Qwen tak). Podłącz jednego z nich, aby to włączyć; wyszukiwanie po słowach działa jak dotąd.',
   'ks.semModel': 'Model embeddingów',
   'ks.semNoModel': '{provider} nie podaje dla tego klucza żadnego modelu embeddingów.',
+  'ks.semNoAuto':
+    'Żaden model od {provider} nie jest tu wybierany automatycznie (wybrany byłby tylko płatny model stworzony dla wielu języków, z miejscem na długą część): wybierz jeden, aby to włączyć.',
+  'ks.semUnread':
+    'Nie udało się teraz odczytać modeli embeddingów od {provider}: nic nie jest wysyłane, dopóki nie zostaną odczytane. Wyszukiwanie po słowach działa jak dotąd.',
   'ks.semOffProvider':
     'Wyszukiwanie według znaczenia wyłączyło się samo: {provider}, który tworzył wektory, nie jest już podłączony albo nie może już ich tworzyć. Nic nie zostało wysłane do innego dostawcy, a wektory zostały usunięte. Włącz je ponownie, aby wybrać, kto je tworzy.',
   'ks.semOffModel':
@@ -481,6 +485,8 @@ const pl: Catalog = {
   'ks.semFail.noBalance': 'na koncie nie ma już środków.',
   'ks.semFail.notOffered': 'ten model nie jest dostępny dla tego klucza.',
   'ks.semFail.network': 'dostawca nie odpowiedział.',
+  'ks.semFail.unusable':
+    'model przysłał wektory, których nie da się zachować (innego rozmiaru niż żądany lub niż zachowane): wybierz inny model embeddingów.',
   'ks.semFail.failed': 'nie dało się użyć odpowiedzi dostawcy.',
   'ks.semQueryFailed':
     'Ostatnie wyszukiwanie nie mogło użyć znaczenia, więc szukało tylko po słowach.',
@@ -850,6 +856,58 @@ const pl: Catalog = {
   'awr.tooManyImages':
     '{names}: nie dodano - w jednej wiadomości mieści się najwyżej {max} obrazów.',
   'awr.messageTooLarge': '{names}: nie dodano - wiadomość przekroczyłaby {mb} MB.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Wklejony tekst · {count} znak',
+    few: 'Wklejony tekst · {count} znaki',
+    many: 'Wklejony tekst · {count} znaków',
+    other: 'Wklejony tekst · {count} znaku',
+  },
+  'awr.dictatedText': {
+    one: 'Podyktowany tekst · {count} znak',
+    few: 'Podyktowany tekst · {count} znaki',
+    many: 'Podyktowany tekst · {count} znaków',
+    other: 'Podyktowany tekst · {count} znaku',
+  },
+  'awr.inputLimit': {
+    one: 'Wiadomość mieści do {count} znaku',
+    few: 'Wiadomość mieści do {count} znaków',
+    many: 'Wiadomość mieści do {count} znaków',
+    other: 'Wiadomość mieści do {count} znaku',
+  },
+  'awr.inputLimitReached': {
+    one: 'Wiadomość jest pełna: {count} znak. Dłuższy wklejony tekst zostanie dołączony jako plik.',
+    few: 'Wiadomość jest pełna: {count} znaki. Dłuższy wklejony tekst zostanie dołączony jako plik.',
+    many: 'Wiadomość jest pełna: {count} znaków. Dłuższy wklejony tekst zostanie dołączony jako plik.',
+    other:
+      'Wiadomość jest pełna: {count} znaku. Dłuższy wklejony tekst zostanie dołączony jako plik.',
+  },
+  'awr.longTextRefused': {
+    one: 'Tekst jest dłuższy, niż mieści wiadomość ({count} znak) - nie został wstawiony.',
+    few: 'Tekst jest dłuższy, niż mieści wiadomość ({count} znaki) - nie został wstawiony.',
+    many: 'Tekst jest dłuższy, niż mieści wiadomość ({count} znaków) - nie został wstawiony.',
+    other: 'Tekst jest dłuższy, niż mieści wiadomość ({count} znaku) - nie został wstawiony.',
+  },
+  'awr.inputLimitFull': {
+    one: 'Wiadomość jest pełna: {count} znak.',
+    few: 'Wiadomość jest pełna: {count} znaki.',
+    many: 'Wiadomość jest pełna: {count} znaków.',
+    other: 'Wiadomość jest pełna: {count} znaku.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Wklejony tekst dołączono jako plik: {count} znak',
+    few: 'Wklejony tekst dołączono jako plik: {count} znaki',
+    many: 'Wklejony tekst dołączono jako plik: {count} znaków',
+    other: 'Wklejony tekst dołączono jako plik: {count} znaku',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Podyktowany tekst dołączono jako plik: {count} znak',
+    few: 'Podyktowany tekst dołączono jako plik: {count} znaki',
+    many: 'Podyktowany tekst dołączono jako plik: {count} znaków',
+    other: 'Podyktowany tekst dołączono jako plik: {count} znaku',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: nie udało się zapisać na tym urządzeniu, więc wiadomość nie została wysłana. Zwolnij miejsce lub usuń plik i wyślij ponownie.',
   'awr.filesEmpty':
     'Nie ma jeszcze plików. Pojawi się tu to, co załączysz, i to, co zapisze asystent.',
   'awr.download': 'Pobierz',

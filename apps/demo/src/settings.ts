@@ -81,6 +81,11 @@ export interface DemoSettings {
   history: boolean
   /** The workspace (virtual file system) panel. */
   filesPanel: boolean
+  /**
+   * The message box holds 4,000 characters (`longText`): a longer paste or dictation becomes a
+   * text file, and the model gets its beginning and its path.
+   */
+  messageLimit: boolean
   /** The chat's labels: English is the library's own, the others come from `i18n.ts`. */
   lang: ChatLang
 }
@@ -126,6 +131,7 @@ export const DEFAULT_SETTINGS: DemoSettings = {
   showUsage: true,
   history: true,
   filesPanel: true,
+  messageLimit: true,
   lang: 'en',
 }
 

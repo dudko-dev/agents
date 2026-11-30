@@ -417,9 +417,13 @@ const nl: Catalog = {
     'Vindt ook wat u bedoelt, niet alleen de getypte woorden: ‘de factuur van de loodgieter’ kan een notitie over ‘betaling voor de reparatie van de leiding’ vinden. Er is een verbonden aanbieder nodig die embeddings maakt, en het staat uit tot u het aanzet.',
   'ks.semOn': 'Zoeken op betekenis',
   'ks.semNoProvider':
-    'Geen van uw verbonden aanbieders maakt hier embeddings (Google, OpenAI en Qwen wel). Verbind er een om dit aan te zetten; zoeken op woorden werkt zoals het is.',
+    'Geen van uw verbonden aanbieders maakt hier embeddings (Google, OpenAI, OpenRouter en Qwen wel). Verbind er een om dit aan te zetten; zoeken op woorden werkt zoals het is.',
   'ks.semModel': 'Embeddingmodel',
   'ks.semNoModel': '{provider} geeft geen embeddingmodel voor deze sleutel.',
+  'ks.semNoAuto':
+    'Hier wordt geen model van {provider} automatisch gekozen (alleen een betaald model voor veel talen, met ruimte voor een lang deel, zou dat zijn): kies er een om dit aan te zetten.',
+  'ks.semUnread':
+    'De embeddingmodellen van {provider} konden nu niet gelezen worden: er wordt niets verstuurd tot ze gelezen zijn. Zoeken op woorden werkt zoals het is.',
   'ks.semOffProvider':
     'Zoeken op betekenis is vanzelf uitgegaan: {provider}, die de vectoren maakte, is niet meer verbonden of kan ze niet meer maken. Er is niets naar een andere aanbieder gestuurd en de vectoren zijn verwijderd. Zet het weer aan om te kiezen wie ze maakt.',
   'ks.semOffModel':
@@ -481,6 +485,8 @@ const nl: Catalog = {
   'ks.semFail.noBalance': 'het account heeft geen tegoed meer.',
   'ks.semFail.notOffered': 'dit model is niet beschikbaar voor deze sleutel.',
   'ks.semFail.network': 'de aanbieder antwoordde niet.',
+  'ks.semFail.unusable':
+    'het model stuurde vectoren die niet bewaard kunnen worden (een andere grootte dan gevraagd of dan die van de bewaarde): kies een ander embeddingmodel.',
   'ks.semFail.failed': 'het antwoord van de aanbieder was niet bruikbaar.',
   'ks.semQueryFailed':
     'De laatste zoekopdracht kon de betekenis niet gebruiken en zocht alleen op woorden.',
@@ -833,6 +839,43 @@ const nl: Catalog = {
   'awr.tooManyImages':
     '{names}: niet toegevoegd - in één bericht passen hooguit {max} afbeeldingen.',
   'awr.messageTooLarge': '{names}: niet toegevoegd - het bericht zou groter worden dan {mb} MB.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Geplakte tekst · {count} teken',
+    other: 'Geplakte tekst · {count} tekens',
+  },
+  'awr.dictatedText': {
+    one: 'Gedicteerde tekst · {count} teken',
+    other: 'Gedicteerde tekst · {count} tekens',
+  },
+  'awr.inputLimit': {
+    one: 'Een bericht bevat maximaal {count} teken',
+    other: 'Een bericht bevat maximaal {count} tekens',
+  },
+  'awr.inputLimitReached': {
+    one: 'Het bericht is vol: {count} teken. Een langere geplakte tekst wordt als bestand bijgevoegd.',
+    other:
+      'Het bericht is vol: {count} tekens. Een langere geplakte tekst wordt als bestand bijgevoegd.',
+  },
+  'awr.longTextRefused': {
+    one: 'De tekst is langer dan een bericht kan bevatten ({count} teken) - hij is niet ingevoegd.',
+    other:
+      'De tekst is langer dan een bericht kan bevatten ({count} tekens) - hij is niet ingevoegd.',
+  },
+  'awr.inputLimitFull': {
+    one: 'Het bericht is vol: {count} teken.',
+    other: 'Het bericht is vol: {count} tekens.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Geplakte tekst als bestand bijgevoegd: {count} teken',
+    other: 'Geplakte tekst als bestand bijgevoegd: {count} tekens',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Gedicteerde tekst als bestand bijgevoegd: {count} teken',
+    other: 'Gedicteerde tekst als bestand bijgevoegd: {count} tekens',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: kon niet op dit apparaat worden opgeslagen, dus het bericht is niet verstuurd. Maak ruimte vrij of verwijder het bestand en verstuur opnieuw.',
   'awr.filesEmpty':
     'Nog geen bestanden. Wat je bijvoegt en wat de assistent schrijft, verschijnt hier.',
   'awr.download': 'Downloaden',

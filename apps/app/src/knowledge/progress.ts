@@ -22,9 +22,14 @@ export interface SemanticChoice {
   credentialVersion: number
 }
 
-/** Why the work stopped (in Settings' words, `ks.semFail.*`). */
+/**
+ * Why the work stopped (in Settings' words, `ks.semFail.*`). `unusable`: the model's answer came
+ * back but its vectors could not be kept - another length than the one asked for or than the
+ * vectors kept, or not numbers; sending the same parts again would give the same, so the work
+ * stops instead (`embedLoop`).
+ */
 export type EmbedFailureKind =
-  'refused' | 'quota' | 'no-balance' | 'not-offered' | 'network' | 'failed'
+  'refused' | 'quota' | 'no-balance' | 'not-offered' | 'network' | 'unusable' | 'failed'
 
 export type SemanticState =
   /** Off: nothing is sent, no vector is kept. */
