@@ -37,6 +37,8 @@ import { parseQwenModels } from '../src/providers/list/qwen.ts'
 import { PROVIDERS, PROVIDER_ORDER } from '../src/providers/registry.ts'
 import { citedSentence, searchPrompt } from '../src/providers/search/common.ts'
 import type { SearchApi } from '../src/providers/search/types.ts'
+import { localModels } from '../src/local/catalogue.ts'
+import { LOCAL_DOWNLOADED } from './helpers/local.ts'
 import type { Credential, ModelInfo, ProviderId } from '../src/providers/types.ts'
 import { DEFAULT_SETTINGS, parseSettings } from '../src/state/settings.ts'
 import { visibleTabs } from '../src/ui/settings/tabs.ts'
@@ -63,6 +65,7 @@ const LISTINGS: Record<ProviderId, ModelInfo[]> = {
   deepseek: parseDeepSeekModels(fixture('deepseek-models.json')),
   qwen: parseQwenModels(fixture('qwen-models.json')),
   kimi: parseKimiModels(fixture('kimi-models.json')),
+  webllm: localModels(LOCAL_DOWNLOADED),
 }
 
 /** Made-up keys, one per provider: a leak shows as the wrong one in the wrong place. */
@@ -74,6 +77,7 @@ const KEYS: Record<ProviderId, string> = {
   deepseek: 'sk-deepseek-search-test',
   qwen: 'sk-qwen-search-test',
   kimi: 'sk-kimi-search-test',
+  webllm: 'no-key-on-this-device',
 }
 const credentialOf = (provider: ProviderId): Credential => ({
   apiKey: KEYS[provider],

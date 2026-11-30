@@ -42,8 +42,12 @@ export const deleteEverything = async (): Promise<void> => {
   }
   await Promise.all(DATABASES.map(deleteDatabase))
   try {
+    const { stopWorker } = await import('../local/client.ts')
+    stopWorker()
+    // The app's shell, and the models downloaded "On this device" (`local/cache.ts`).
     for (const name of await caches.keys())
-      if (name.startsWith(STORAGE.shellCache)) await caches.delete(name)
+      if (name.startsWith(STORAGE.shellCache) || name.startsWith(STORAGE.localModels))
+        await caches.delete(name)
     const reg = await navigator.serviceWorker?.getRegistration(import.meta.env.BASE_URL)
     await reg?.unregister()
   } catch {

@@ -14,6 +14,9 @@ const da: Catalog = {
   'prov.deepseek': 'DeepSeek-modeller.',
   'prov.qwen': 'Qwen-modeller fra Alibaba Cloud.',
   'prov.kimi': 'Kimi-modeller fra Moonshot AI.',
+  'prov.webllmName': 'På denne enhed',
+  'prov.webllm':
+    'En model, der kører på din enhed: ingen nøgle, og ingen besked forlader den. Kun chat - ingen billeder, websøgning eller stemme gennem den.',
   'key.title': 'Forbind {provider}',
   'key.apiKey': 'API-nøgle',
   'key.getKey': 'Hvor du får en nøgle',
@@ -347,6 +350,42 @@ const da: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'App og data',
   'common.cancel': 'Annuller',
+  'local.title': 'Modeller på denne enhed',
+  'local.lead':
+    'Hent en model én gang og chat med den, også offline: den kører på enhedens grafikchip (WebGPU). Disse modeller er små - langsommere og mindre dygtige end dem i skyen, med en kort hukommelse af chatten.',
+  'local.checking': 'Undersøger, hvad denne enhed kan køre…',
+  'local.noWebgpu':
+    'Denne browser kan ikke køre en model på denne enhed: den har ikke WebGPU. Nyere Chrome og Edge samt Safari 26 har det. Intet blev hentet.',
+  'local.noAdapter':
+    'Denne browser har WebGPU, men ingen grafikchip, den må bruge til en model (den kan være slået fra, eller chippen understøttes ikke). Intet blev hentet.',
+  'local.size': 'Hent {size} · kræver {memory} grafikhukommelse',
+  'local.noF16': 'Ikke på denne enhed: dens grafikchip mangler de 16-bit-tal, denne udgave kræver.',
+  'local.tooBig': 'For stor til denne enheds hukommelse.',
+  'local.showAll': 'Vis alle modeller',
+  'local.download': 'Hent',
+  'local.resume': 'Fortsæt hentningen',
+  'local.downloaded': 'På enheden',
+  'local.partial': 'Delvist hentet',
+  'local.progress': 'Henter og starter: {percent} %',
+  'local.stop': 'Stop hentningen',
+  'local.stopped': 'Stoppet. Det hentede bliver på enheden: at fortsætte henter kun resten.',
+  'local.failed': 'Modellen kunne ikke startes på denne enhed.',
+  'local.failedNetwork':
+    'Hentningen blev afbrudt (forbindelsen eller serveren). Det hentede er gemt: at fortsætte henter kun resten.',
+  'local.failedGpu':
+    'Enhedens grafikchip kunne ikke køre modellen (for lidt hukommelse, eller ikke understøttet). Prøv en mindre.',
+  'local.ready': '{model} er klar: den svarer på denne enhed.',
+  'local.continue': 'Fortsæt',
+  'local.delete': 'Slet modellen',
+  'local.deleteConfirm': 'Slet {model} fra denne enhed? At hente den igen henter det hele igen.',
+  'local.consentTitle': 'Hent {model}?',
+  'local.consentText':
+    'Cirka {size} hentes fra {hosts} (modellens filer og dens bibliotek) og gemmes på denne enhed, i denne browser - på en forbindelse med datagrænse koster det data. Derefter kører chatten på enheden: intet, du skriver, forlader den. Slet modellen her når som helst.',
+  'local.consentLicence': 'Ved at hente den accepterer du modellens licens:',
+  'local.consentOk': 'Hent {size}',
+  'local.remove': 'Fjern med modellerne',
+  'local.removeConfirm':
+    'Fjern “På denne enhed” og slet alle modeller, der er hentet til denne enhed?',
   'mem.title': 'Hukommelse',
   'mem.lead':
     'Assistentens egen hukommelse, gemt på denne enhed. Assistenten skriver den selv: noter om det, der vil hjælpe i en senere chat – dine projekter, trufne beslutninger, hvad du foretrækker – og lektioner om, hvordan man gør tingene her. Noterne sendes med hver forespørgsel til den model, der svarer; en lektion kun, når assistenten vælger den (indtil da dens navn og hvornår den gælder). Hver ændring vises i chatten med "Fortryd", og her kan du rette eller slette alt.',

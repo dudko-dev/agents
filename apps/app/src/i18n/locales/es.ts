@@ -14,6 +14,9 @@ const es: Catalog = {
   'prov.deepseek': 'Modelos DeepSeek.',
   'prov.qwen': 'Modelos Qwen de Alibaba Cloud.',
   'prov.kimi': 'Modelos Kimi de Moonshot AI.',
+  'prov.webllmName': 'En este dispositivo',
+  'prov.webllm':
+    'Un modelo que funciona en tu dispositivo: sin clave, y ningún mensaje sale de él. Solo chat: sin imágenes, búsqueda web ni voz a través de él.',
   'key.title': 'Conectar {provider}',
   'key.apiKey': 'Clave de API',
   'key.getKey': 'Dónde conseguir una clave',
@@ -366,6 +369,45 @@ const es: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplicación y datos',
   'common.cancel': 'Cancelar',
+  'local.title': 'Modelos en este dispositivo',
+  'local.lead':
+    'Descarga un modelo una vez y chatea con él, también sin conexión: funciona en el chip gráfico de este dispositivo (WebGPU). Estos modelos son pequeños: más lentos y menos capaces que los de la nube, con poca memoria del chat.',
+  'local.checking': 'Comprobando qué puede ejecutar este dispositivo…',
+  'local.noWebgpu':
+    'Este navegador no puede ejecutar un modelo en este dispositivo: no tiene WebGPU. Lo tienen las versiones recientes de Chrome y Edge, y Safari 26. No se descargó nada.',
+  'local.noAdapter':
+    'Este navegador tiene WebGPU, pero ningún chip gráfico que pueda usar para un modelo (puede estar desactivado o el chip no es compatible). No se descargó nada.',
+  'local.size': 'Descarga de {size} · necesita {memory} de memoria gráfica',
+  'local.noF16':
+    'No en este dispositivo: su chip gráfico no tiene los números de 16 bits que necesita esta versión.',
+  'local.tooBig': 'Demasiado grande para la memoria de este dispositivo.',
+  'local.showAll': 'Mostrar todos los modelos',
+  'local.download': 'Descargar',
+  'local.resume': 'Continuar la descarga',
+  'local.downloaded': 'En el dispositivo',
+  'local.partial': 'Descargado en parte',
+  'local.progress': 'Descargando e iniciando: {percent} %',
+  'local.stop': 'Detener la descarga',
+  'local.stopped':
+    'Detenido. Lo descargado se queda en el dispositivo: continuar solo descarga el resto.',
+  'local.failed': 'No se pudo iniciar el modelo en este dispositivo.',
+  'local.failedNetwork':
+    'La descarga se cortó (la conexión o el servidor). Lo descargado se conserva: continuar solo descarga el resto.',
+  'local.failedGpu':
+    'El chip gráfico de este dispositivo no pudo ejecutar el modelo (poca memoria o no compatible). Prueba uno más pequeño.',
+  'local.ready': '{model} está listo: responde en este dispositivo.',
+  'local.continue': 'Continuar',
+  'local.delete': 'Eliminar el modelo',
+  'local.deleteConfirm':
+    '¿Eliminar {model} de este dispositivo? Volver a descargarlo lo descarga todo de nuevo.',
+  'local.consentTitle': '¿Descargar {model}?',
+  'local.consentText':
+    'Se descargarán unos {size} de {hosts} (los archivos del modelo y su biblioteca) y se guardarán en este dispositivo, en este navegador; con datos limitados, consume datos. Después, el chat funciona en el dispositivo: nada de lo que escribes sale de él. Puedes eliminar el modelo aquí cuando quieras.',
+  'local.consentLicence': 'Al descargarlo aceptas la licencia del modelo:',
+  'local.consentOk': 'Descargar {size}',
+  'local.remove': 'Quitar, con sus modelos',
+  'local.removeConfirm':
+    '¿Quitar «En este dispositivo» y eliminar todos los modelos descargados en este dispositivo?',
   'mem.title': 'Memoria',
   'mem.lead':
     'La memoria propia del asistente, guardada en este dispositivo. El asistente la escribe él mismo: notas sobre lo que servirá en un chat posterior –tus proyectos, las decisiones tomadas, lo que prefieres– y lecciones sobre cómo se hacen las cosas aquí. Las notas van con cada solicitud al modelo que responde; una lección, solo cuando el asistente la elige (hasta entonces, su nombre y cuándo se aplica). Cada cambio se ve en el chat con «Deshacer», y aquí puedes corregir o eliminar cualquier cosa.',

@@ -14,6 +14,9 @@ const cs: Catalog = {
   'prov.deepseek': 'Modely DeepSeek.',
   'prov.qwen': 'Modely Qwen od Alibaba Cloud.',
   'prov.kimi': 'Modely Kimi od Moonshot AI.',
+  'prov.webllmName': 'V tomto zařízení',
+  'prov.webllm':
+    'Model, který běží ve vašem zařízení: bez klíče a žádná zpráva ho neopustí. Jen chat - bez obrázků, hledání na webu a hlasu.',
   'key.title': 'Připojit: {provider}',
   'key.apiKey': 'Klíč API',
   'key.getKey': 'Kde získat klíč',
@@ -356,6 +359,43 @@ const cs: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplikace a data',
   'common.cancel': 'Zrušit',
+  'local.title': 'Modely v tomto zařízení',
+  'local.lead':
+    'Stáhněte model jednou a povídejte si s ním, i offline: běží na grafickém čipu tohoto zařízení (WebGPU). Tyto modely jsou malé - pomalejší a slabší než cloudové, s krátkou pamětí chatu.',
+  'local.checking': 'Zjišťujeme, co toto zařízení zvládne…',
+  'local.noWebgpu':
+    'Tento prohlížeč nemůže spustit model v tomto zařízení: nemá WebGPU. Mají ho nové verze Chrome a Edge a Safari 26. Nic se nestáhlo.',
+  'local.noAdapter':
+    'Tento prohlížeč má WebGPU, ale žádný grafický čip, který by mohl pro model použít (možná je vypnutý nebo čip není podporován). Nic se nestáhlo.',
+  'local.size': 'Stažení {size} · potřebuje {memory} grafické paměti',
+  'local.noF16':
+    'Ne v tomto zařízení: jeho grafický čip nemá 16bitová čísla, která tato verze potřebuje.',
+  'local.tooBig': 'Příliš velký pro paměť tohoto zařízení.',
+  'local.showAll': 'Zobrazit všechny modely',
+  'local.download': 'Stáhnout',
+  'local.resume': 'Pokračovat ve stahování',
+  'local.downloaded': 'V zařízení',
+  'local.partial': 'Částečně staženo',
+  'local.progress': 'Stahování a spouštění: {percent} %',
+  'local.stop': 'Zastavit stahování',
+  'local.stopped': 'Zastaveno. Co se stáhlo, zůstává v zařízení: pokračování stáhne jen zbytek.',
+  'local.failed': 'Model se v tomto zařízení nepodařilo spustit.',
+  'local.failedNetwork':
+    'Stahování se přerušilo (připojení nebo server). Co se stáhlo, zůstává: pokračování stáhne jen zbytek.',
+  'local.failedGpu':
+    'Grafický čip tohoto zařízení model nezvládl (málo paměti nebo není podporován). Zkuste menší.',
+  'local.ready': '{model} je připraven: odpovídá v tomto zařízení.',
+  'local.continue': 'Pokračovat',
+  'local.delete': 'Smazat model',
+  'local.deleteConfirm': 'Smazat {model} z tohoto zařízení? Nové stažení stáhne vše znovu.',
+  'local.consentTitle': 'Stáhnout {model}?',
+  'local.consentText':
+    'Stáhne se asi {size} z {hosts} (soubory modelu a jeho knihovna) a uloží se v tomto zařízení, v tomto prohlížeči - na měřeném připojení to stojí data. Pak chat běží v zařízení: nic, co napíšete, ho neopustí. Model tu můžete kdykoli smazat.',
+  'local.consentLicence': 'Stažením přijímáte licenci modelu:',
+  'local.consentOk': 'Stáhnout {size}',
+  'local.remove': 'Odebrat i s modely',
+  'local.removeConfirm':
+    'Odebrat „V tomto zařízení“ a smazat všechny modely stažené do tohoto zařízení?',
   'mem.title': 'Paměť',
   'mem.lead':
     'Vlastní paměť asistenta, uložená v tomto zařízení. Asistent si ji píše sám: poznámky o tom, co pomůže v některém dalším chatu – vaše projekty, přijatá rozhodnutí, čemu dáváte přednost – a lekce o tom, jak se tu co dělá. Poznámky jdou s každým požadavkem modelu, který odpovídá; lekce jen tehdy, když ji asistent vybere (do té doby jen její název a kdy platí). Každá změna se ukáže v chatu s tlačítkem „Zpět“ a tady můžete cokoli opravit nebo smazat.',

@@ -14,6 +14,9 @@ const de: Catalog = {
   'prov.deepseek': 'DeepSeek-Modelle.',
   'prov.qwen': 'Qwen-Modelle von Alibaba Cloud.',
   'prov.kimi': 'Kimi-Modelle von Moonshot AI.',
+  'prov.webllmName': 'Auf diesem Gerät',
+  'prov.webllm':
+    'Ein Modell, das auf Ihrem Gerät läuft: kein Schlüssel, und keine Nachricht verlässt es. Nur Chat - keine Bilder, Websuche oder Sprache darüber.',
   'key.title': '{provider} verbinden',
   'key.apiKey': 'API-Schlüssel',
   'key.getKey': 'Woher bekomme ich einen Schlüssel?',
@@ -364,6 +367,45 @@ const de: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'App und Daten',
   'common.cancel': 'Abbrechen',
+  'local.title': 'Modelle auf diesem Gerät',
+  'local.lead':
+    'Laden Sie ein Modell einmal herunter und chatten Sie damit, auch offline: Es läuft auf dem Grafikchip dieses Geräts (WebGPU). Diese Modelle sind klein - langsamer und weniger fähig als die in der Cloud, mit kurzem Gedächtnis für den Chat.',
+  'local.checking': 'Prüfe, was dieses Gerät ausführen kann…',
+  'local.noWebgpu':
+    'Dieser Browser kann kein Modell auf diesem Gerät ausführen: Er hat kein WebGPU. Aktuelle Versionen von Chrome und Edge sowie Safari 26 haben es. Es wurde nichts heruntergeladen.',
+  'local.noAdapter':
+    'Dieser Browser hat WebGPU, aber keinen Grafikchip, den er für ein Modell nutzen darf (vielleicht ausgeschaltet, oder der Chip wird nicht unterstützt). Es wurde nichts heruntergeladen.',
+  'local.size': 'Download {size} · braucht {memory} Grafikspeicher',
+  'local.noF16':
+    'Nicht auf diesem Gerät: Sein Grafikchip kann die 16-Bit-Zahlen nicht, die diese Version braucht.',
+  'local.tooBig': 'Zu groß für den Speicher dieses Geräts.',
+  'local.showAll': 'Alle Modelle zeigen',
+  'local.download': 'Herunterladen',
+  'local.resume': 'Download fortsetzen',
+  'local.downloaded': 'Auf dem Gerät',
+  'local.partial': 'Teilweise heruntergeladen',
+  'local.progress': 'Wird geladen und gestartet: {percent} %',
+  'local.stop': 'Download anhalten',
+  'local.stopped':
+    'Angehalten. Was geladen wurde, bleibt auf dem Gerät: Fortsetzen lädt nur den Rest.',
+  'local.failed': 'Das Modell konnte auf diesem Gerät nicht gestartet werden.',
+  'local.failedNetwork':
+    'Der Download brach ab (die Verbindung oder der Server). Was geladen wurde, bleibt: Fortsetzen lädt nur den Rest.',
+  'local.failedGpu':
+    'Der Grafikchip dieses Geräts konnte das Modell nicht ausführen (zu wenig Speicher oder nicht unterstützt). Versuchen Sie ein kleineres.',
+  'local.ready': '{model} ist bereit: Es antwortet auf diesem Gerät.',
+  'local.continue': 'Weiter',
+  'local.delete': 'Modell löschen',
+  'local.deleteConfirm':
+    '{model} von diesem Gerät löschen? Ein neuer Download lädt alles noch einmal.',
+  'local.consentTitle': '{model} herunterladen?',
+  'local.consentText':
+    'Etwa {size} werden von {hosts} geladen (die Dateien des Modells und seine Bibliothek) und auf diesem Gerät, in diesem Browser, gespeichert - bei begrenztem Datenvolumen kostet das Daten. Danach läuft der Chat auf dem Gerät: Nichts, was Sie schreiben, verlässt es. Sie können das Modell hier jederzeit löschen.',
+  'local.consentLicence': 'Mit dem Download akzeptieren Sie die Lizenz des Modells:',
+  'local.consentOk': '{size} herunterladen',
+  'local.remove': 'Entfernen, mit den Modellen',
+  'local.removeConfirm':
+    '„Auf diesem Gerät“ entfernen und alle auf dieses Gerät geladenen Modelle löschen?',
   'mem.title': 'Gedächtnis',
   'mem.lead':
     'Das eigene Gedächtnis des Assistenten, auf diesem Gerät gespeichert. Der Assistent schreibt es selbst: Notizen zu dem, was in einem späteren Chat hilft – deine Projekte, getroffene Entscheidungen, was du bevorzugst – und Lektionen, wie man hier Dinge erledigt. Die Notizen gehen mit jeder Anfrage an das Modell, das antwortet; eine Lektion nur, wenn der Assistent sie auswählt (bis dahin ihr Name und wann sie gilt). Jede Änderung erscheint im Chat mit „Rückgängig“, und hier kannst du alles korrigieren oder löschen.',

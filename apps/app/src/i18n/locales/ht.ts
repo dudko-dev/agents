@@ -14,6 +14,9 @@ const ht: Catalog = {
   'prov.deepseek': 'Modèl DeepSeek yo.',
   'prov.qwen': 'Modèl Qwen ki soti nan Alibaba Cloud.',
   'prov.kimi': 'Modèl Kimi ki soti nan Moonshot AI.',
+  'prov.webllmName': 'Sou aparèy sa a',
+  'prov.webllm':
+    'Yon modèl ki mache sou aparèy ou: pa gen kle, e okenn mesaj pa soti ladan l. Chat sèlman - pa gen imaj, rechèch sou entènèt oswa vwa atravè l.',
   'key.title': 'Konekte {provider}',
   'key.apiKey': 'Kle API',
   'key.getKey': 'Ki kote pou w jwenn yon kle',
@@ -343,6 +346,42 @@ const ht: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplikasyon ak done',
   'common.cancel': 'Anile',
+  'local.title': 'Modèl sou aparèy sa a',
+  'local.lead':
+    'Telechaje yon modèl yon sèl fwa epi pale avè l, menm san entènèt: li mache sou chip grafik aparèy sa a (WebGPU). Modèl sa yo piti - pi dousman e mwens kapab pase sa ki nan nwaj la, ak yon ti memwa chat la.',
+  'local.checking': 'N ap tcheke sa aparèy sa a ka fè mache…',
+  'local.noWebgpu':
+    'Navigatè sa a pa ka fè yon modèl mache sou aparèy sa a: li pa gen WebGPU. Chrome ak Edge resan, ak Safari 26, genyen l. Anyen pa t telechaje.',
+  'local.noAdapter':
+    'Navigatè sa a gen WebGPU, men li pa gen okenn chip grafik li ka sèvi pou yon modèl (petèt li fèmen, oswa chip la pa sipòte). Anyen pa t telechaje.',
+  'local.size': 'Telechajman {size} · bezwen {memory} memwa grafik',
+  'local.noF16': 'Pa sou aparèy sa a: chip grafik li a pa gen nonm 16 bit vèsyon sa a bezwen.',
+  'local.tooBig': 'Twò gwo pou memwa aparèy sa a.',
+  'local.showAll': 'Montre tout modèl yo',
+  'local.download': 'Telechaje',
+  'local.resume': 'Kontinye telechajman an',
+  'local.downloaded': 'Sou aparèy la',
+  'local.partial': 'Telechaje an pati',
+  'local.progress': 'Telechajman ak demaraj: {percent}%',
+  'local.stop': 'Kanpe telechajman an',
+  'local.stopped': 'Kanpe. Sa ki te telechaje rete sou aparèy la: kontinye a pran sèlman rès la.',
+  'local.failed': 'Modèl la pa t ka demare sou aparèy sa a.',
+  'local.failedNetwork':
+    'Telechajman an koupe (koneksyon an, oswa sèvè a). Sa ki te telechaje kenbe: kontinye a pran sèlman rès la.',
+  'local.failedGpu':
+    'Chip grafik aparèy sa a pa t ka fè modèl la mache (twò piti memwa, oswa pa sipòte). Eseye yon pi piti.',
+  'local.ready': '{model} pare: li reponn sou aparèy sa a.',
+  'local.continue': 'Kontinye',
+  'local.delete': 'Efase modèl la',
+  'local.deleteConfirm': 'Efase {model} sou aparèy sa a? Telechaje l ankò ap pran tout bagay ankò.',
+  'local.consentTitle': 'Telechaje {model}?',
+  'local.consentText':
+    'Anviwon {size} ap telechaje soti nan {hosts} (fichye modèl la ak bibliyotèk li) epi rete sou aparèy sa a, nan navigatè sa a - sou yon koneksyon limite, sa koute done. Apre sa, chat la mache sou aparèy la: anyen ou ekri pa soti ladan l. Ou ka efase modèl la la a nenpòt ki lè.',
+  'local.consentLicence': 'Lè ou telechaje l, ou aksepte lisans modèl la:',
+  'local.consentOk': 'Telechaje {size}',
+  'local.remove': 'Retire, ak modèl li yo',
+  'local.removeConfirm':
+    'Retire “Sou aparèy sa a” epi efase tout modèl ki telechaje sou aparèy sa a?',
   'mem.title': 'Memwa',
   'mem.lead':
     'Memwa pwòp asistan an, ki rete sou aparèy sa a. Se asistan an menm ki ekri l: nòt sou sa k ap ede nan yon chat pita – pwojè ou yo, desizyon ki pran, sa ou pito – ak leson sou fason pou fè bagay isit la. Nòt yo ale ak chak demann bay modèl ki reponn lan; yon leson sèlman lè asistan an chwazi l (anvan sa, se non li ak kilè li aplike sèlman). Chak chanjman parèt nan chat la ak "Anile", epi isit la ou ka korije oswa efase nenpòt bagay.',

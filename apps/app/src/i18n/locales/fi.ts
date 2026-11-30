@@ -14,6 +14,9 @@ const fi: Catalog = {
   'prov.deepseek': 'DeepSeek-mallit.',
   'prov.qwen': 'Alibaba Cloudin Qwen-mallit.',
   'prov.kimi': 'Moonshot AI:n Kimi-mallit.',
+  'prov.webllmName': 'Tällä laitteella',
+  'prov.webllm':
+    'Malli, joka toimii laitteellasi: ei avainta, eikä mikään viesti lähde laitteelta. Vain keskustelu - ei kuvia, verkkohakua eikä puhetta sen kautta.',
   'key.title': 'Yhdistä {provider}',
   'key.apiKey': 'API-avain',
   'key.getKey': 'Mistä saat avaimen',
@@ -352,6 +355,44 @@ const fi: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'Sovellus ja tiedot',
   'common.cancel': 'Peruuta',
+  'local.title': 'Mallit tällä laitteella',
+  'local.lead':
+    'Lataa malli kerran ja keskustele sen kanssa, myös ilman verkkoa: se toimii tämän laitteen grafiikkapiirillä (WebGPU). Nämä mallit ovat pieniä - hitaampia ja heikompia kuin pilvessä, ja ne muistavat keskustelusta vähän.',
+  'local.checking': 'Tarkistetaan, mitä tämä laite pystyy ajamaan…',
+  'local.noWebgpu':
+    'Tämä selain ei voi ajaa mallia tällä laitteella: siinä ei ole WebGPU:ta. Uusissa Chromessa ja Edgessä sekä Safari 26:ssa se on. Mitään ei ladattu.',
+  'local.noAdapter':
+    'Tässä selaimessa on WebGPU, mutta ei grafiikkapiiriä, jota se voisi käyttää mallille (se voi olla pois päältä, tai piiriä ei tueta). Mitään ei ladattu.',
+  'local.size': 'Lataus {size} · tarvitsee {memory} grafiikkamuistia',
+  'local.noF16':
+    'Ei tällä laitteella: sen grafiikkapiiristä puuttuvat 16-bittiset luvut, joita tämä versio tarvitsee.',
+  'local.tooBig': 'Liian suuri tämän laitteen muistille.',
+  'local.showAll': 'Näytä kaikki mallit',
+  'local.download': 'Lataa',
+  'local.resume': 'Jatka latausta',
+  'local.downloaded': 'Laitteella',
+  'local.partial': 'Osittain ladattu',
+  'local.progress': 'Ladataan ja käynnistetään: {percent} %',
+  'local.stop': 'Pysäytä lataus',
+  'local.stopped': 'Pysäytetty. Ladattu osa jää laitteelle: jatkaminen hakee vain loput.',
+  'local.failed': 'Mallia ei voitu käynnistää tällä laitteella.',
+  'local.failedNetwork':
+    'Lataus katkesi (yhteys tai palvelin). Ladattu osa säilyy: jatkaminen hakee vain loput.',
+  'local.failedGpu':
+    'Tämän laitteen grafiikkapiiri ei pystynyt ajamaan mallia (liian vähän muistia tai ei tuettu). Kokeile pienempää.',
+  'local.ready': '{model} on valmis: se vastaa tällä laitteella.',
+  'local.continue': 'Jatka',
+  'local.delete': 'Poista malli',
+  'local.deleteConfirm':
+    'Poistetaanko {model} tältä laitteelta? Uusi lataus hakee kaiken uudelleen.',
+  'local.consentTitle': 'Ladataanko {model}?',
+  'local.consentText':
+    'Noin {size} ladataan palvelimilta {hosts} (mallin tiedostot ja sen kirjasto) ja säilytetään tällä laitteella, tässä selaimessa - mitatulla yhteydellä se kuluttaa dataa. Sen jälkeen keskustelu toimii laitteella: mikään kirjoittamasi ei lähde siltä. Voit poistaa mallin täällä milloin tahansa.',
+  'local.consentLicence': 'Lataamalla hyväksyt mallin lisenssin:',
+  'local.consentOk': 'Lataa {size}',
+  'local.remove': 'Poista malleineen',
+  'local.removeConfirm':
+    'Poistetaanko ”Tällä laitteella” ja kaikki tälle laitteelle ladatut mallit?',
   'mem.title': 'Muisti',
   'mem.lead':
     'Avustajan oma muisti, tallennettuna tälle laitteelle. Avustaja kirjoittaa sen itse: muistiinpanoja siitä, mikä auttaa myöhemmässä keskustelussa – projektisi, tehdyt päätökset, mitä suosit – ja oppeja siitä, miten asiat tehdään täällä. Muistiinpanot lähtevät jokaisen pyynnön mukana vastaavalle mallille; oppi vain, kun avustaja valitsee sen (siihen asti sen nimi ja milloin se pätee). Jokainen muutos näkyy keskustelussa ”Kumoa”-painikkeen kanssa, ja täällä voit korjata tai poistaa mitä tahansa.',

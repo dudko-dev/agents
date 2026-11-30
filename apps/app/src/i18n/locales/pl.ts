@@ -14,6 +14,9 @@ const pl: Catalog = {
   'prov.deepseek': 'Modele DeepSeek.',
   'prov.qwen': 'Modele Qwen od Alibaba Cloud.',
   'prov.kimi': 'Modele Kimi od Moonshot AI.',
+  'prov.webllmName': 'Na tym urządzeniu',
+  'prov.webllm':
+    'Model działający na twoim urządzeniu: bez klucza, i żadna wiadomość go nie opuszcza. Tylko czat - bez obrazów, wyszukiwania w sieci i głosu.',
   'key.title': 'Połącz: {provider}',
   'key.apiKey': 'Klucz API',
   'key.getKey': 'Skąd wziąć klucz',
@@ -359,6 +362,44 @@ const pl: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplikacja i dane',
   'common.cancel': 'Anuluj',
+  'local.title': 'Modele na tym urządzeniu',
+  'local.lead':
+    'Pobierz model raz i rozmawiaj z nim, także offline: działa na układzie graficznym tego urządzenia (WebGPU). Te modele są małe - wolniejsze i słabsze niż te w chmurze, z krótką pamięcią rozmowy.',
+  'local.checking': 'Sprawdzamy, co to urządzenie może uruchomić…',
+  'local.noWebgpu':
+    'Ta przeglądarka nie może uruchomić modelu na tym urządzeniu: nie ma WebGPU. Mają je nowe wersje Chrome i Edge oraz Safari 26. Nic nie zostało pobrane.',
+  'local.noAdapter':
+    'Ta przeglądarka ma WebGPU, ale żadnego układu graficznego, którego może użyć dla modelu (może być wyłączony albo układ nie jest obsługiwany). Nic nie zostało pobrane.',
+  'local.size': 'Pobieranie {size} · wymaga {memory} pamięci graficznej',
+  'local.noF16':
+    'Nie na tym urządzeniu: jego układ graficzny nie ma 16-bitowych liczb, których wymaga ta wersja.',
+  'local.tooBig': 'Za duży dla pamięci tego urządzenia.',
+  'local.showAll': 'Pokaż wszystkie modele',
+  'local.download': 'Pobierz',
+  'local.resume': 'Wznów pobieranie',
+  'local.downloaded': 'Na urządzeniu',
+  'local.partial': 'Pobrany częściowo',
+  'local.progress': 'Pobieranie i uruchamianie: {percent}%',
+  'local.stop': 'Zatrzymaj pobieranie',
+  'local.stopped':
+    'Zatrzymano. Pobrane dane zostają na urządzeniu: wznowienie pobierze tylko resztę.',
+  'local.failed': 'Nie udało się uruchomić modelu na tym urządzeniu.',
+  'local.failedNetwork':
+    'Pobieranie zostało przerwane (połączenie albo serwer). Pobrane dane zostają: wznowienie pobierze tylko resztę.',
+  'local.failedGpu':
+    'Układ graficzny tego urządzenia nie uruchomił modelu (za mało pamięci lub brak obsługi). Spróbuj mniejszego.',
+  'local.ready': '{model} jest gotowy: odpowiada na tym urządzeniu.',
+  'local.continue': 'Dalej',
+  'local.delete': 'Usuń model',
+  'local.deleteConfirm':
+    'Usunąć {model} z tego urządzenia? Ponowne pobranie pobierze wszystko od nowa.',
+  'local.consentTitle': 'Pobrać {model}?',
+  'local.consentText':
+    'Około {size} zostanie pobrane z {hosts} (pliki modelu i jego biblioteka) i zachowane na tym urządzeniu, w tej przeglądarce - przy limitowanym łączu zużywa to dane. Potem czat działa na urządzeniu: nic, co piszesz, go nie opuszcza. Model możesz tu usunąć w każdej chwili.',
+  'local.consentLicence': 'Pobierając go, akceptujesz licencję modelu:',
+  'local.consentOk': 'Pobierz {size}',
+  'local.remove': 'Usuń razem z modelami',
+  'local.removeConfirm': 'Usunąć „Na tym urządzeniu” i wszystkie modele pobrane na to urządzenie?',
   'mem.title': 'Pamięć',
   'mem.lead':
     'Własna pamięć asystenta, przechowywana na tym urządzeniu. Asystent prowadzi ją sam: notatki o tym, co pomoże w którymś następnym czacie – Twoje projekty, podjęte decyzje, co wolisz – i lekcje o tym, jak się tu coś robi. Notatki trafiają z każdym zapytaniem do modelu, który odpowiada; lekcja tylko wtedy, gdy asystent ją wybierze (do tego czasu jej nazwa i kiedy się przydaje). Każdą zmianę widać w czacie z przyciskiem „Cofnij”, a tutaj możesz wszystko poprawić lub usunąć.',

@@ -42,8 +42,10 @@ const WORKER_FILES = new Set<string>()
  * of the app shell: installing the app must not download megabytes for a tool most visits never
  * use. Each is fetched with the first PDF or the first trace, and kept then by the service
  * worker's run-time cache of `/assets/` (cache-first: sw-core.ts), so it works offline afterwards.
+ * The local model's worker (WebLLM: 6 MB of JavaScript) likewise: fetched at a person's first
+ * download "On this device", never with the shell.
  */
-const LAZY_WORKER_ENTRY = /\/src\/tools\/docs\/[\w-]+\.worker\.ts$/
+const LAZY_WORKER_ENTRY = /\/src\/(tools\/docs\/[\w-]+|local\/local)\.worker\.ts$/
 /** Worker builds of their own that nothing starts (SQLite's Worker1): left out of the page's bundle. */
 const DEAD_WORKER_ENTRIES = new Set<string>()
 

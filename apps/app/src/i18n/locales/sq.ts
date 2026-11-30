@@ -14,6 +14,9 @@ const sq: Catalog = {
   'prov.deepseek': 'Modelet DeepSeek.',
   'prov.qwen': 'Modelet Qwen nga Alibaba Cloud.',
   'prov.kimi': 'Modelet Kimi nga Moonshot AI.',
+  'prov.webllmName': 'Në këtë pajisje',
+  'prov.webllm':
+    'Një model që punon në pajisjen tuaj: pa çelës, dhe asnjë mesazh nuk largohet prej saj. Vetëm bisedë - pa figura, kërkim në ueb apo zë përmes tij.',
   'key.title': 'Lidhja: {provider}',
   'key.apiKey': 'Çelësi API',
   'key.getKey': 'Ku ta merrni një çelës',
@@ -352,6 +355,44 @@ const sq: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplikacioni dhe të dhënat',
   'common.cancel': 'Anulo',
+  'local.title': 'Modele në këtë pajisje',
+  'local.lead':
+    'Shkarkoni një model një herë dhe bisedoni me të, edhe pa internet: punon në çipin grafik të kësaj pajisjeje (WebGPU). Këto modele janë të vogla - më të ngadalta dhe më pak të afta se ato në re, me kujtesë të shkurtër të bisedës.',
+  'local.checking': 'Po kontrollojmë çfarë mund të ekzekutojë kjo pajisje…',
+  'local.noWebgpu':
+    'Ky shfletues nuk mund të ekzekutojë një model në këtë pajisje: nuk ka WebGPU. E kanë versionet e reja të Chrome dhe Edge, si dhe Safari 26. Nuk u shkarkua asgjë.',
+  'local.noAdapter':
+    'Ky shfletues ka WebGPU, por asnjë çip grafik që mund ta përdorë për një model (mund të jetë i fikur ose çipi nuk mbështetet). Nuk u shkarkua asgjë.',
+  'local.size': 'Shkarkim {size} · kërkon {memory} memorie grafike',
+  'local.noF16':
+    'Jo në këtë pajisje: çipi i saj grafik nuk ka numrat 16-bit që i duhen këtij versioni.',
+  'local.tooBig': 'Shumë i madh për memorien e kësaj pajisjeje.',
+  'local.showAll': 'Shfaq të gjitha modelet',
+  'local.download': 'Shkarko',
+  'local.resume': 'Vazhdo shkarkimin',
+  'local.downloaded': 'Në pajisje',
+  'local.partial': 'Shkarkuar pjesërisht',
+  'local.progress': 'Po shkarkohet dhe nis: {percent}%',
+  'local.stop': 'Ndalo shkarkimin',
+  'local.stopped': 'U ndal. Çfarë u shkarkua mbetet në pajisje: vazhdimi merr vetëm pjesën tjetër.',
+  'local.failed': 'Modeli nuk mund të nisej në këtë pajisje.',
+  'local.failedNetwork':
+    'Shkarkimi u ndërpre (lidhja ose serveri). Çfarë u shkarkua ruhet: vazhdimi merr vetëm pjesën tjetër.',
+  'local.failedGpu':
+    'Çipi grafik i kësaj pajisjeje nuk e ekzekutoi dot modelin (pak memorie, ose nuk mbështetet). Provoni një më të vogël.',
+  'local.ready': '{model} është gati: përgjigjet në këtë pajisje.',
+  'local.continue': 'Vazhdo',
+  'local.delete': 'Fshi modelin',
+  'local.deleteConfirm':
+    'Të fshihet {model} nga kjo pajisje? Shkarkimi sërish i merr të gjitha nga e para.',
+  'local.consentTitle': 'Të shkarkohet {model}?',
+  'local.consentText':
+    'Rreth {size} do të shkarkohen nga {hosts} (skedarët e modelit dhe biblioteka e tij) dhe do të ruhen në këtë pajisje, në këtë shfletues - në një lidhje me kufi të dhënash kushton të dhëna. Pastaj biseda punon në pajisje: asgjë që shkruani nuk largohet prej saj. Fshijeni modelin këtu kurdo.',
+  'local.consentLicence': 'Duke e shkarkuar, pranoni licencën e modelit:',
+  'local.consentOk': 'Shkarko {size}',
+  'local.remove': 'Hiqe, bashkë me modelet',
+  'local.removeConfirm':
+    'Të hiqet “Në këtë pajisje” dhe të fshihen të gjitha modelet e shkarkuara në këtë pajisje?',
   'mem.title': 'Kujtesa',
   'mem.lead':
     'Kujtesa e vetë asistentit, e mbajtur në këtë pajisje. Asistenti e shkruan vetë: shënime për atë që do të ndihmojë në një bisedë të mëvonshme – projektet tuaja, vendimet e marra, çfarë preferoni – dhe mësime se si bëhen gjërat këtu. Shënimet shkojnë me çdo kërkesë te modeli që përgjigjet; një mësim vetëm kur asistenti e zgjedh (deri atëherë, emri i tij dhe kur vlen). Çdo ndryshim shfaqet në bisedë me «Zhbëje», dhe këtu mund të korrigjoni ose fshini çdo gjë.',

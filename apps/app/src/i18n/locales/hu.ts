@@ -14,6 +14,9 @@ const hu: Catalog = {
   'prov.deepseek': 'DeepSeek-modellek.',
   'prov.qwen': 'Az Alibaba Cloud Qwen-modelljei.',
   'prov.kimi': 'A Moonshot AI Kimi-modelljei.',
+  'prov.webllmName': 'Ezen az eszközön',
+  'prov.webllm':
+    'Az eszközén futó modell: nincs kulcs, és egyetlen üzenet sem hagyja el. Csak csevegés - képek, webes keresés és hang nélkül.',
   'key.title': 'Csatlakozás: {provider}',
   'key.apiKey': 'API-kulcs',
   'key.getKey': 'Hol kaphat kulcsot',
@@ -361,6 +364,45 @@ const hu: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'Alkalmazás és adatok',
   'common.cancel': 'Mégse',
+  'local.title': 'Modellek ezen az eszközön',
+  'local.lead':
+    'Töltsön le egyszer egy modellt, és csevegjen vele, akár offline is: az eszköz grafikus chipjén fut (WebGPU). Ezek a modellek kicsik - lassabbak és gyengébbek a felhős modelleknél, rövid emlékezettel a csevegésre.',
+  'local.checking': 'Ellenőrizzük, mit tud futtatni ez az eszköz…',
+  'local.noWebgpu':
+    'Ez a böngésző nem tud modellt futtatni ezen az eszközön: nincs benne WebGPU. Az újabb Chrome és Edge, valamint a Safari 26 tartalmazza. Semmi sem töltődött le.',
+  'local.noAdapter':
+    'Ebben a böngészőben van WebGPU, de nincs olyan grafikus chip, amelyet modellhez használhatna (talán ki van kapcsolva, vagy a chip nem támogatott). Semmi sem töltődött le.',
+  'local.size': 'Letöltés: {size} · {memory} grafikus memória kell hozzá',
+  'local.noF16':
+    'Ezen az eszközön nem: a grafikus chipje nem ismeri a 16 bites számokat, amelyek ehhez a változathoz kellenek.',
+  'local.tooBig': 'Túl nagy ennek az eszköznek a memóriájához.',
+  'local.showAll': 'Az összes modell',
+  'local.download': 'Letöltés',
+  'local.resume': 'Letöltés folytatása',
+  'local.downloaded': 'Az eszközön',
+  'local.partial': 'Részben letöltve',
+  'local.progress': 'Letöltés és indítás: {percent}%',
+  'local.stop': 'Letöltés leállítása',
+  'local.stopped':
+    'Leállítva. A letöltött rész az eszközön marad: a folytatás csak a maradékot tölti le.',
+  'local.failed': 'A modellt nem sikerült elindítani ezen az eszközön.',
+  'local.failedNetwork':
+    'A letöltés megszakadt (a kapcsolat vagy a szerver). A letöltött rész megmarad: a folytatás csak a maradékot tölti le.',
+  'local.failedGpu':
+    'Az eszköz grafikus chipje nem tudta futtatni a modellt (kevés a memória, vagy nem támogatott). Próbáljon kisebbet.',
+  'local.ready': 'A(z) {model} kész: ezen az eszközön válaszol.',
+  'local.continue': 'Tovább',
+  'local.delete': 'Modell törlése',
+  'local.deleteConfirm':
+    'Törli a(z) {model} modellt erről az eszközről? Az újbóli letöltés mindent újra letölt.',
+  'local.consentTitle': 'Letölti: {model}?',
+  'local.consentText':
+    'Körülbelül {size} töltődik le innen: {hosts} (a modell fájljai és könyvtára), és ezen az eszközön, ebben a böngészőben marad - forgalomkorlátos kapcsolaton ez adatot fogyaszt. Ezután a csevegés az eszközön fut: semmi, amit ír, nem hagyja el. A modellt itt bármikor törölheti.',
+  'local.consentLicence': 'A letöltéssel elfogadja a modell licencét:',
+  'local.consentOk': '{size} letöltése',
+  'local.remove': 'Eltávolítás a modellekkel együtt',
+  'local.removeConfirm':
+    'Eltávolítja az „Ezen az eszközön” lehetőséget, és törli az összes ide letöltött modellt?',
   'mem.title': 'Memória',
   'mem.lead':
     'Az asszisztens saját memóriája, ezen az eszközön tárolva. Az asszisztens maga írja: jegyzeteket arról, ami egy későbbi csevegésben segít – a projektjeid, a meghozott döntések, amit szívesebben választasz –, és leckéket arról, hogyan mennek itt a dolgok. A jegyzetek minden kéréssel a válaszoló modellhez kerülnek; egy lecke csak akkor, ha az asszisztens kiválasztja (addig csak a neve és hogy mikor érvényes). Minden változás megjelenik a csevegésben „Visszavonás” gombbal, és itt bármit kijavíthatsz vagy törölhetsz.',

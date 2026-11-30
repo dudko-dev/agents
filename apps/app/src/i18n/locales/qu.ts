@@ -17,6 +17,9 @@ const qu: Catalog = {
   'prov.deepseek': 'DeepSeek modelokuna.',
   'prov.qwen': 'Alibaba Cloudpa Qwen modelonkuna.',
   'prov.kimi': 'Moonshot AIpa Kimi modelonkuna.',
+  'prov.webllmName': 'Kay aparatopi',
+  'prov.webllm':
+    'Aparatoykipi llamk’aq modelo: mana llaveyuq, manataq ima willakuypas lluqsinchu. Rimanakuylla - mana siq’ikuna, web maskay, kunkapas.',
   'key.title': '{provider} tinkiy',
   'key.apiKey': 'API llave',
   'key.getKey': 'Maypi llaveta tarinki',
@@ -366,6 +369,44 @@ const qu: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplicación hinallataq datokuna',
   'common.cancel': 'Saqiy',
+  'local.title': 'Kay aparatopi modelokuna',
+  'local.lead':
+    'Huk kutilla modelota uraykachiy, paywan rimanakuy, mana internetniyuqpas: kay aparatoq chip gráfico nisqanpi llamk’an (WebGPU). Kay modelokunaqa huch’uykunam - nube nisqamanta aswan pisi utqaylla, pisi atiyniyuq, rimanakuymanta pisilla yuyarinku.',
+  'local.checking': 'Kay aparato ima ruranata atisqanta qhawachkanchik…',
+  'local.noWebgpu':
+    'Kay navegadorqa manam kay aparatopi modelota llamk’achiyta atinchu: mana WebGPU-yuqchu. Chrome, Edge musuqkunapi, Safari 26-pipas kan. Manam imapas uraykachisqachu.',
+  'local.noAdapter':
+    'Kay navegadorqa WebGPU-yuqmi, ichaqa manam chip gráfico nisqayuqchu modelopaq (wañuchisqa kanman, icha chip mana yanapasqachu). Manam imapas uraykachisqachu.',
+  'local.size': 'Uraykachiy {size} · {memory} gráfico yuyayta munan',
+  'local.noF16':
+    'Manam kay aparatopichu: chip gráficonqa mana 16 bit yupaykunayuqchu, chaykunatam kay versión munan.',
+  'local.tooBig': 'Kay aparatoq yuyayninpaq ancha hatunmi.',
+  'local.showAll': 'Llapan modelokunata qawachiy',
+  'local.download': 'Uraykachiy',
+  'local.resume': 'Uraykachiyta qatipay',
+  'local.downloaded': 'Aparatopi',
+  'local.partial': 'Huk partenlla uraykachisqa',
+  'local.progress': 'Uraykachichkan, qallarichkan: {percent}%',
+  'local.stop': 'Uraykachiyta sayachiy',
+  'local.stopped': 'Sayachisqa. Uraykachisqaqa aparatopi qhepan: qatipayqa puchuqllatam apamun.',
+  'local.failed': 'Manam atikurqanchu modelota kay aparatopi qallarichiyta.',
+  'local.failedNetwork':
+    'Uraykachiy p’itikurqan (tinkuy icha servidor). Uraykachisqaqa waqaychasqam: qatipayqa puchuqllatam apamun.',
+  'local.failedGpu':
+    'Kay aparatoq chip gráficonqa manam modelota llamk’achiyta atirqanchu (pisi yuyay, icha mana yanapasqa). Aswan huch’uyta churay.',
+  'local.ready': '{model} listo kachkan: kay aparatopim kutichin.',
+  'local.continue': 'Qatipay',
+  'local.delete': 'Modelota qulluy',
+  'local.deleteConfirm':
+    '¿{model} kay aparatomanta qulluytachu munanki? Wakmanta uraykachiyqa llapantam kutichimun.',
+  'local.consentTitle': '¿{model} uraykachiytachu munanki?',
+  'local.consentText':
+    'Yaqa {size} {hosts}-manta uraykachisqa kanqa (modeloq archivonkuna, bibliotecanpas), kay aparatopi, kay navegadorpi waqaychasqa - tupusqa tinkuypiqa datokunatam mikhun. Chaymanta rimanakuyqa aparatopim llamk’an: qillqasqaykiqa manam lluqsinchu. Modelotaqa kaypi qulluyta atinki maykamapas.',
+  'local.consentLicence': 'Uraykachispaqa modeloq licencianta chaskinki:',
+  'local.consentOk': '{size} uraykachiy',
+  'local.remove': 'Modelonkunawan qulluy',
+  'local.removeConfirm':
+    '¿“Kay aparatopi” qulluytachu, kay aparatoman uraykachisqa llapan modelokunatapas qulluytachu munanki?',
   'mem.title': 'Yuyay',
   'mem.lead':
     'Yanapaqpa kikin yuyaynin, kay aparatopi waqaychasqa. Yanapaqmi kikin qillqan: qhepa chatpi yanapanqa chaykunamanta willakuykunata – llamk’ayniykikunata, akllasqa decisionkunata, imatachus aswan munanki chayta – hinallataq kaypi imayna ruranamanta yachachikuykunata. Willakuykunaqa sapa mañakuywan kutichiq modelo-man rinku; huk yachachikuyqa yanapaq akllaptinllam (chaykama sutinllan, hayk’aq yanapasqanpas). Sapa tikrayqa chatpi "Kutichiy" nisqawan rikhurin, kaypitaq imatapas allichayta utaq pichayta atinki.',

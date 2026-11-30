@@ -21,7 +21,7 @@ import {
   pickEmbeddingModel,
 } from '../../models/embeddings.ts'
 import { useModels } from '../../models/store.ts'
-import { PROVIDERS } from '../../providers/registry.ts'
+import { providerName } from '../../providers/registry.ts'
 import type { ProviderId } from '../../providers/types.ts'
 import type { SemanticOff } from '../../state/settings.ts'
 import { getLessonsStore, useLessons } from '../../memory/lesson-store.ts'
@@ -350,7 +350,7 @@ const SemanticSearch = ({
     : undefined
   const auto = provider ? pickEmbeddingModel(provider, listed) : undefined
   const candidates = provider ? embeddingModels(provider, listed) : []
-  const name = provider ? PROVIDERS[provider].label : ''
+  const name = provider ? providerName(t, provider) : ''
   // On: what is left to send; a switch, or off: all of the index.
   const tokens = on && !draft && progress.state !== 'off' ? progress.pendingTokens : progress.tokens
   const estimate = provider && pick ? embeddingEstimate(provider, pick.model.id, tokens) : undefined
@@ -399,10 +399,10 @@ const SemanticSearch = ({
             ? t('ks.semOffUnsaved')
             : stopped.reason === 'model'
               ? t('ks.semOffModel', {
-                  provider: PROVIDERS[stopped.provider].label,
+                  provider: providerName(t, stopped.provider),
                   model: stopped.model ?? '',
                 })
-              : t('ks.semOffProvider', { provider: PROVIDERS[stopped.provider].label })}
+              : t('ks.semOffProvider', { provider: providerName(t, stopped.provider) })}
         </p>
       )}
       {unable && (
@@ -426,7 +426,7 @@ const SemanticSearch = ({
             {/* The saved provider, while on, even when it can no longer embed (it turns off). */}
             {(provider && !able.includes(provider) ? [provider, ...able] : able).map((id) => (
               <option key={id} value={id}>
-                {PROVIDERS[id].label}
+                {providerName(t, id)}
               </option>
             ))}
           </select>

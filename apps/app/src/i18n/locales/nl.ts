@@ -14,6 +14,9 @@ const nl: Catalog = {
   'prov.deepseek': 'DeepSeek-modellen.',
   'prov.qwen': 'Qwen-modellen van Alibaba Cloud.',
   'prov.kimi': 'Kimi-modellen van Moonshot AI.',
+  'prov.webllmName': 'Op dit apparaat',
+  'prov.webllm':
+    'Een model dat op je apparaat draait: geen sleutel, en geen bericht verlaat het. Alleen chat - geen afbeeldingen, zoeken op het web of spraak via dit model.',
   'key.title': '{provider} koppelen',
   'key.apiKey': 'API-sleutel',
   'key.getKey': 'Waar je een sleutel krijgt',
@@ -359,6 +362,45 @@ const nl: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'App en gegevens',
   'common.cancel': 'Annuleren',
+  'local.title': 'Modellen op dit apparaat',
+  'local.lead':
+    'Download een model één keer en chat ermee, ook offline: het draait op de grafische chip van dit apparaat (WebGPU). Deze modellen zijn klein - trager en minder bekwaam dan die in de cloud, met een kort geheugen van het gesprek.',
+  'local.checking': 'Nagaan wat dit apparaat kan draaien…',
+  'local.noWebgpu':
+    'Deze browser kan geen model op dit apparaat draaien: hij heeft geen WebGPU. Recente versies van Chrome en Edge, en Safari 26, hebben het wel. Er is niets gedownload.',
+  'local.noAdapter':
+    'Deze browser heeft WebGPU, maar geen grafische chip die hij voor een model mag gebruiken (misschien uitgeschakeld, of de chip wordt niet ondersteund). Er is niets gedownload.',
+  'local.size': 'Download {size} · heeft {memory} grafisch geheugen nodig',
+  'local.noF16':
+    'Niet op dit apparaat: de grafische chip mist de 16-bits getallen die deze versie nodig heeft.',
+  'local.tooBig': 'Te groot voor het geheugen van dit apparaat.',
+  'local.showAll': 'Alle modellen tonen',
+  'local.download': 'Downloaden',
+  'local.resume': 'Download hervatten',
+  'local.downloaded': 'Op het apparaat',
+  'local.partial': 'Gedeeltelijk gedownload',
+  'local.progress': 'Downloaden en starten: {percent}%',
+  'local.stop': 'Download stoppen',
+  'local.stopped':
+    'Gestopt. Wat gedownload is, blijft op het apparaat: hervatten haalt alleen de rest op.',
+  'local.failed': 'Het model kon op dit apparaat niet worden gestart.',
+  'local.failedNetwork':
+    'De download brak af (de verbinding of de server). Wat gedownload is, blijft bewaard: hervatten haalt alleen de rest op.',
+  'local.failedGpu':
+    'De grafische chip van dit apparaat kon het model niet draaien (te weinig geheugen, of niet ondersteund). Probeer een kleiner model.',
+  'local.ready': '{model} is klaar: het antwoordt op dit apparaat.',
+  'local.continue': 'Verder',
+  'local.delete': 'Model verwijderen',
+  'local.deleteConfirm':
+    '{model} van dit apparaat verwijderen? Opnieuw downloaden haalt alles opnieuw op.',
+  'local.consentTitle': '{model} downloaden?',
+  'local.consentText':
+    'Ongeveer {size} wordt gedownload van {hosts} (de bestanden van het model en de bibliotheek) en bewaard op dit apparaat, in deze browser - op een verbinding met een databundel kost dat data. Daarna draait de chat op het apparaat: niets wat je schrijft verlaat het. Verwijder het model hier wanneer je wilt.',
+  'local.consentLicence': 'Door het te downloaden ga je akkoord met de licentie van het model:',
+  'local.consentOk': '{size} downloaden',
+  'local.remove': 'Verwijderen, met de modellen',
+  'local.removeConfirm':
+    '“Op dit apparaat” verwijderen en alle modellen wissen die naar dit apparaat zijn gedownload?',
   'mem.title': 'Geheugen',
   'mem.lead':
     'Het eigen geheugen van de assistent, bewaard op dit apparaat. De assistent schrijft het zelf: notities over wat in een latere chat helpt – je projecten, genomen beslissingen, wat je voorkeur heeft – en lessen over hoe je hier dingen doet. De notities gaan bij elke aanvraag naar het model dat antwoordt; een les alleen als de assistent die kiest (tot dan de naam en wanneer die geldt). Elke wijziging verschijnt in de chat met "Ongedaan maken", en hier kun je alles verbeteren of verwijderen.',

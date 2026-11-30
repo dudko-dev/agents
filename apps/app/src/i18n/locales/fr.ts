@@ -14,6 +14,9 @@ const fr: Catalog = {
   'prov.deepseek': 'Modèles DeepSeek.',
   'prov.qwen': "Modèles Qwen d'Alibaba Cloud.",
   'prov.kimi': 'Modèles Kimi de Moonshot AI.',
+  'prov.webllmName': 'Sur cet appareil',
+  'prov.webllm':
+    'Un modèle qui tourne sur votre appareil : pas de clé, et aucun message ne le quitte. Discussion seulement - ni images, ni recherche web, ni voix par lui.',
   'key.title': 'Connecter {provider}',
   'key.apiKey': 'Clé API',
   'key.getKey': 'Où obtenir une clé',
@@ -367,6 +370,45 @@ const fr: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'Application et données',
   'common.cancel': 'Annuler',
+  'local.title': 'Modèles sur cet appareil',
+  'local.lead':
+    'Téléchargez un modèle une fois et discutez avec lui, même hors ligne : il tourne sur la puce graphique de cet appareil (WebGPU). Ces modèles sont petits - plus lents et moins capables que ceux du cloud, avec une mémoire courte de la discussion.',
+  'local.checking': 'Vérification de ce que cet appareil peut faire tourner…',
+  'local.noWebgpu':
+    'Ce navigateur ne peut pas faire tourner de modèle sur cet appareil : il n’a pas WebGPU. Les versions récentes de Chrome et Edge, et Safari 26, l’ont. Rien n’a été téléchargé.',
+  'local.noAdapter':
+    'Ce navigateur a WebGPU, mais aucune puce graphique qu’il puisse utiliser pour un modèle (désactivé, ou puce non prise en charge). Rien n’a été téléchargé.',
+  'local.size': 'Téléchargement de {size} · demande {memory} de mémoire graphique',
+  'local.noF16':
+    'Pas sur cet appareil : sa puce graphique n’a pas les nombres 16 bits dont cette version a besoin.',
+  'local.tooBig': 'Trop grand pour la mémoire de cet appareil.',
+  'local.showAll': 'Afficher tous les modèles',
+  'local.download': 'Télécharger',
+  'local.resume': 'Reprendre le téléchargement',
+  'local.downloaded': 'Sur l’appareil',
+  'local.partial': 'Téléchargé en partie',
+  'local.progress': 'Téléchargement et démarrage : {percent} %',
+  'local.stop': 'Arrêter le téléchargement',
+  'local.stopped':
+    'Arrêté. Ce qui a été téléchargé reste sur l’appareil : reprendre ne récupère que le reste.',
+  'local.failed': 'Le modèle n’a pas pu démarrer sur cet appareil.',
+  'local.failedNetwork':
+    'Le téléchargement s’est interrompu (la connexion ou le serveur). Ce qui a été téléchargé est gardé : reprendre ne récupère que le reste.',
+  'local.failedGpu':
+    'La puce graphique de cet appareil n’a pas pu faire tourner le modèle (trop peu de mémoire, ou non pris en charge). Essayez-en un plus petit.',
+  'local.ready': '{model} est prêt : il répond sur cet appareil.',
+  'local.continue': 'Continuer',
+  'local.delete': 'Supprimer le modèle',
+  'local.deleteConfirm':
+    'Supprimer {model} de cet appareil ? Le retélécharger récupère tout à nouveau.',
+  'local.consentTitle': 'Télécharger {model} ?',
+  'local.consentText':
+    'Environ {size} seront téléchargés depuis {hosts} (les fichiers du modèle et sa bibliothèque) et gardés sur cet appareil, dans ce navigateur - sur une connexion limitée, cela consomme des données. Ensuite, la discussion tourne sur l’appareil : rien de ce que vous écrivez ne le quitte. Supprimez le modèle ici quand vous voulez.',
+  'local.consentLicence': 'En le téléchargeant, vous acceptez la licence du modèle :',
+  'local.consentOk': 'Télécharger {size}',
+  'local.remove': 'Retirer, avec ses modèles',
+  'local.removeConfirm':
+    'Retirer « Sur cet appareil » et supprimer tous les modèles téléchargés sur cet appareil ?',
   'mem.title': 'Mémoire',
   'mem.lead':
     'La mémoire propre de l’assistant, gardée sur cet appareil. L’assistant l’écrit lui-même : des notes sur ce qui servira dans une prochaine conversation – vos projets, les décisions prises, ce que vous préférez – et des leçons sur la façon de faire les choses ici. Les notes partent avec chaque demande vers le modèle qui répond ; une leçon seulement quand l’assistant la choisit (d’ici là, son nom et quand elle s’applique). Chaque changement apparaît dans la conversation avec « Annuler », et vous pouvez tout corriger ou supprimer ici.',

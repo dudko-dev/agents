@@ -17,6 +17,9 @@ const gn: Catalog = {
   'prov.deepseek': 'DeepSeek modelokuéra.',
   'prov.qwen': 'Qwen modelokuéra, Alibaba Cloud mba’éva.',
   'prov.kimi': 'Kimi modelokuéra, Moonshot AI mba’éva.',
+  'prov.webllmName': 'Ko mba’e’okápe',
+  'prov.webllm':
+    'Peteĩ modelo omba’apóva ne mba’e’okápe: ndaipóri clave, ha mba’eveichagua ñe’ẽ nosẽi chugui. Ñemongeta añoite - ndaipóri ta’anga, jeheka web-pe ni ñe’ẽ hese.',
   'key.title': 'Embojoaju {provider}',
   'key.apiKey': 'API clave',
   'key.getKey': 'Moõpa ikatu rejuhu peteĩ clave',
@@ -349,6 +352,44 @@ const gn: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplicación ha dato',
   'common.cancel': 'Eheja',
+  'local.title': 'Modelokuéra ko mba’e’okápe',
+  'local.lead':
+    'Emboguejy peteĩ modelo peteĩ jey ha eñemongeta hendive, red’ỹre jepe: omba’apo ko mba’e’oka chip gráfico-pe (WebGPU). Ko’ã modelo michĩ - ipererĩve ha ikangyve umi nube-pegua ári, ha imandu’a michĩ ñemongetáre.',
+  'local.checking': 'Jahecha mba’épa ikatu omongu’e ko mba’e’oka…',
+  'local.noWebgpu':
+    'Ko kundahára ndaikatúi omongu’e modelo ko mba’e’okápe: ndorekói WebGPU. Oreko Chrome ha Edge pyahu, ha Safari 26. Mba’eve noñemboguejýi.',
+  'local.noAdapter':
+    'Ko kundahára oreko WebGPU, ha katu ndorekói chip gráfico ikatúva oipuru peteĩ modelo-pe (ikatu ojeipe’a térã chip noñepytyvõi). Mba’eve noñemboguejýi.',
+  'local.size': 'Ñemboguejy {size} · oikotevẽ {memory} mandu’arenda gráfica',
+  'local.noF16':
+    'Ndaha’éi ko mba’e’okápe: ichip gráfico ndorekói umi papapy 16 bit oikotevẽva ko versión.',
+  'local.tooBig': 'Tuichaiterei ko mba’e’oka mandu’arendápe ĝuarã.',
+  'local.showAll': 'Ehechauka opaite modelo',
+  'local.download': 'Emboguejy',
+  'local.resume': 'Emotenonde ñemboguejy',
+  'local.downloaded': 'Mba’e’okápe',
+  'local.partial': 'Oñemboguejy peteĩ pehẽngue',
+  'local.progress': 'Oñemboguejy ha oñepyrũ: {percent}%',
+  'local.stop': 'Ejoko ñemboguejy',
+  'local.stopped':
+    'Ojejoko. Oñemboguejýva opyta mba’e’okápe: emotenondévo oguejy pe hembýva añoite.',
+  'local.failed': 'Ndaikatúi oñepyrũ modelo ko mba’e’okápe.',
+  'local.failedNetwork':
+    'Ñemboguejy oñekytĩ (joaju térã servidor). Oñemboguejýva oñeñongatu: emotenondévo oguejy pe hembýva añoite.',
+  'local.failedGpu':
+    'Ko mba’e’oka chip gráfico ndaikatúi omongu’e modelo (mandu’arenda michĩeterei, térã noñepytyvõi). Eiporu peteĩ michĩvéva.',
+  'local.ready': '{model} oĩma: ombohovái ko mba’e’okápe.',
+  'local.continue': 'Ehopeve',
+  'local.delete': 'Embogue modelo',
+  'local.deleteConfirm': 'Embogue {model} ko mba’e’okágui? Emboguejy jeývo oguejy opavave jey.',
+  'local.consentTitle': '¿Emboguejy {model}?',
+  'local.consentText':
+    'Oñemboguejýta {size} rupi {hosts}-gui (modelo ñongatuha ha ibiblioteca) ha opytáta ko mba’e’okápe, ko kundahárape - joaju ojepagávape ohepyme’ẽ dato. Upéi ñemongeta omba’apo mba’e’okápe: ne ñe’ẽ ndosẽi chugui. Ikatu embogue modelo ko’ápe araka’e ehaguépe.',
+  'local.consentLicence': 'Emboguejývo, emoneĩ modelo licencia:',
+  'local.consentOk': 'Emboguejy {size}',
+  'local.remove': 'Enohẽ, imodelokuéra ndive',
+  'local.removeConfirm':
+    '¿Enohẽ “Ko mba’e’okápe” ha embogue opaite modelo oñemboguejýva ko mba’e’okápe?',
   'mem.title': 'Mandu’a',
   'mem.lead':
     'Pytyvõhára mandu’a ae, oñeñongatúva ko aparatope. Pytyvõhára ohai ijehegui: jehaipyre umi mba’e oipytyvõtavare ambue chat-pe – nde rembiapo, umi ñembohysýi ojejapóva, mba’épa reiporavove – ha mbo’epy mba’éichapa ojejapo umi mba’e ko’ápe. Jehaipyre oho opa jerure ndive modelo ombohováivape; peteĩ mbo’epy katu pytyvõhára oiporavo jave añoite (upe peve, héra ha araka’épa oipytyvõ). Opa ñemoambue ojehechauka chat-pe “Mbojevy” reheve, ha ko’ápe ikatu remyatyrõ térã rembogue oimeraẽ mba’e.',

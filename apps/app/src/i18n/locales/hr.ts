@@ -14,6 +14,9 @@ const hr: Catalog = {
   'prov.deepseek': 'Modeli DeepSeek.',
   'prov.qwen': 'Modeli Qwen tvrtke Alibaba Cloud.',
   'prov.kimi': 'Modeli Kimi tvrtke Moonshot AI.',
+  'prov.webllmName': 'Na ovom uređaju',
+  'prov.webllm':
+    'Model koji radi na vašem uređaju: bez ključa, i nijedna poruka ga ne napušta. Samo razgovor - bez slika, pretraživanja weba i glasa preko njega.',
   'key.title': 'Povezivanje: {provider}',
   'key.apiKey': 'API ključ',
   'key.getKey': 'Gdje nabaviti ključ',
@@ -359,6 +362,44 @@ const hr: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplikacija i podaci',
   'common.cancel': 'Odustani',
+  'local.title': 'Modeli na ovom uređaju',
+  'local.lead':
+    'Preuzmite model jednom i razgovarajte s njim, i bez mreže: radi na grafičkom čipu ovog uređaja (WebGPU). Ti su modeli mali - sporiji i slabiji od onih u oblaku, s kratkim pamćenjem razgovora.',
+  'local.checking': 'Provjeravamo što ovaj uređaj može pokrenuti…',
+  'local.noWebgpu':
+    'Ovaj preglednik ne može pokrenuti model na ovom uređaju: nema WebGPU. Imaju ga novije verzije Chromea i Edgea te Safari 26. Ništa nije preuzeto.',
+  'local.noAdapter':
+    'Ovaj preglednik ima WebGPU, ali nema grafički čip koji smije koristiti za model (možda je isključen ili čip nije podržan). Ništa nije preuzeto.',
+  'local.size': 'Preuzimanje {size} · treba {memory} grafičke memorije',
+  'local.noF16':
+    'Ne na ovom uređaju: njegovom grafičkom čipu nedostaju 16-bitni brojevi koje ova verzija treba.',
+  'local.tooBig': 'Prevelik za memoriju ovog uređaja.',
+  'local.showAll': 'Prikaži sve modele',
+  'local.download': 'Preuzmi',
+  'local.resume': 'Nastavi preuzimanje',
+  'local.downloaded': 'Na uređaju',
+  'local.partial': 'Djelomično preuzeto',
+  'local.progress': 'Preuzimanje i pokretanje: {percent} %',
+  'local.stop': 'Zaustavi preuzimanje',
+  'local.stopped': 'Zaustavljeno. Preuzeto ostaje na uređaju: nastavak preuzima samo ostatak.',
+  'local.failed': 'Model se nije mogao pokrenuti na ovom uređaju.',
+  'local.failedNetwork':
+    'Preuzimanje je prekinuto (veza ili poslužitelj). Preuzeto je sačuvano: nastavak preuzima samo ostatak.',
+  'local.failedGpu':
+    'Grafički čip ovog uređaja nije mogao pokrenuti model (premalo memorije ili nije podržan). Pokušajte manji.',
+  'local.ready': '{model} je spreman: odgovara na ovom uređaju.',
+  'local.continue': 'Nastavi',
+  'local.delete': 'Izbriši model',
+  'local.deleteConfirm':
+    'Izbrisati {model} s ovog uređaja? Ponovno preuzimanje preuzima sve iznova.',
+  'local.consentTitle': 'Preuzeti {model}?',
+  'local.consentText':
+    'Oko {size} preuzet će se s {hosts} (datoteke modela i njegova biblioteka) i čuvati na ovom uređaju, u ovom pregledniku - na ograničenoj vezi to troši podatke. Nakon toga razgovor radi na uređaju: ništa što napišete ne napušta ga. Model ovdje možete izbrisati bilo kada.',
+  'local.consentLicence': 'Preuzimanjem prihvaćate licencu modela:',
+  'local.consentOk': 'Preuzmi {size}',
+  'local.remove': 'Ukloni, s modelima',
+  'local.removeConfirm':
+    'Ukloniti „Na ovom uređaju” i izbrisati sve modele preuzete na ovaj uređaj?',
   'mem.title': 'Memorija',
   'mem.lead':
     'Vlastita memorija asistenta, čuva se na ovom uređaju. Asistent je vodi sam: bilješke o onome što će pomoći u nekom kasnijem razgovoru – vaši projekti, donesene odluke, što više volite – i lekcije o tome kako se ovdje nešto radi. Bilješke idu modelu koji odgovara uz svaki zahtjev; lekcija samo kada je asistent odabere (dotad samo njezin naziv i kada vrijedi). Svaka promjena vidi se u razgovoru uz „Poništi”, a ovdje možete sve ispraviti ili izbrisati.',

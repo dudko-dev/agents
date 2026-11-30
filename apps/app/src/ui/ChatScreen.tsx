@@ -49,7 +49,7 @@ import { eligibleModels } from '../models/tiers.ts'
 import type { UnavailableModel } from '../agent/use-unavailable.ts'
 import type { SearchFailure } from '../agent/search.ts'
 import type { MessageKey } from '../i18n/en.ts'
-import { PROVIDERS } from '../providers/registry.ts'
+import { providerName } from '../providers/registry.ts'
 import { toUserError } from '../providers/user-error.ts'
 import type { ProviderId } from '../providers/types.ts'
 import type { Translate } from '../i18n/format.ts'
@@ -132,8 +132,8 @@ const Unavailable = ({
           <InfoIcon />
           <span>
             {t(UNAVAILABLE_TEXT[m.kind], {
-              model: named ? `${m.label} · ${PROVIDERS[m.provider].label}` : m.label,
-              provider: PROVIDERS[m.provider].label,
+              model: named ? `${m.label} · ${providerName(t, m.provider)}` : m.label,
+              provider: providerName(t, m.provider),
               tier:
                 m.tiers.map((tier) => t(`tiers.${tier}`)).join(', ') ||
                 m.helpers.map((h) => `${HELPER_NAME} ${h}`).join(', ') ||
@@ -214,7 +214,7 @@ const SearchFailed = ({
             <InfoIcon />
             <span>
               {t('search.failed', {
-                model: `${f.model} · ${PROVIDERS[f.provider].label}`,
+                model: `${f.model} · ${providerName(t, f.provider)}`,
                 reason: t(reason.key, reason.params),
               })}
             </span>
@@ -385,7 +385,7 @@ const HELPER_NAME = 'ask_model'
  * one provider (as before), "Anthropic: Claude Opus 5.5 · Google AI: Gemini 3.8 Flash, Gemini 3.5
  * Flash Lite" when they are on several or several are connected.
  */
-export const rolesLine = (picks: RolePicks, named: boolean): string => {
+export const rolesLine = (picks: RolePicks, named: boolean, t: Translate): string => {
   if (!named) return [...new Set(TIERS.map((tier) => picks[tier].model.label))].join(' · ')
   return providersOf(picks)
     .map((provider) => {
@@ -396,7 +396,7 @@ export const rolesLine = (picks: RolePicks, named: boolean): string => {
           ),
         ),
       ]
-      return `${PROVIDERS[provider].label}: ${models.join(', ')}`
+      return `${providerName(t, provider)}: ${models.join(', ')}`
     })
     .join(' · ')
 }
@@ -428,7 +428,7 @@ const modelOptions = (input: {
             {
               id: row.id,
               label: t('chat.auto'),
-              ...(input.autoPicks ? { group: rolesLine(input.autoPicks, several) } : {}),
+              ...(input.autoPicks ? { group: rolesLine(input.autoPicks, several, t) } : {}),
             },
           ]
         case 'across':
@@ -437,7 +437,7 @@ const modelOptions = (input: {
                 {
                   id: row.id,
                   label: t('chat.autoAcross'),
-                  group: rolesLine(input.acrossPicks, true),
+                  group: rolesLine(input.acrossPicks, true, t),
                 },
               ]
             : []
@@ -447,7 +447,7 @@ const modelOptions = (input: {
               id: row.id,
               label: row.model!.label,
               ...(row.tiers?.length ? { group: tierNames(row.tiers) } : {}),
-              ...(several ? { section: PROVIDERS[row.provider!].label } : {}),
+              ...(several ? { section: providerName(t, row.provider!) } : {}),
             },
           ]
         case 'all':
@@ -636,7 +636,7 @@ export const ChatScreen = ({
   // A helper's row names the model it ran on and its provider (its profile alone says "claude").
   const helperModel = useMemo(
     () =>
-      new Map(helpers.map((h) => [h.name, `${h.model.label} · ${PROVIDERS[h.provider].label}`])),
+      new Map(helpers.map((h) => [h.name, `${h.model.label} · ${providerName(t, h.provider)}`])),
     [helpers],
   )
   // A helper starts no helper of its own (`agent/helpers.ts`): its row has no children to keep.
@@ -752,12 +752,12 @@ export const ChatScreen = ({
         model: {
           // What will answer: the one chosen model, Auto across providers, or Auto (the three roles).
           label: !picks
-            ? PROVIDERS[operator].label
+            ? providerName(t, operator)
             : answering && chatModel
-              ? `${PROVIDERS[chatModel.provider].label} · ${answering.label}`
+              ? `${providerName(t, chatModel.provider)} · ${answering.label}`
               : acrossInUse
                 ? t('chat.autoAcross')
-                : `${PROVIDERS[operator].label} · ${t('chat.auto')}`,
+                : `${providerName(t, operator)} · ${t('chat.auto')}`,
           // On a phone, when that does not fit: the model without its provider, "Auto", or "Auto ·
           // all" for Auto across providers (the full label stays the tooltip).
           ...(picks

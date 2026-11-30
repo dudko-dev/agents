@@ -14,6 +14,9 @@ const ca: Catalog = {
   'prov.deepseek': 'Models DeepSeek.',
   'prov.qwen': "Models Qwen d'Alibaba Cloud.",
   'prov.kimi': 'Models Kimi de Moonshot AI.',
+  'prov.webllmName': 'En aquest dispositiu',
+  'prov.webllm':
+    'Un model que funciona al vostre dispositiu: sense clau, i cap missatge no en surt. Només xat - sense imatges, cerca web ni veu a través seu.',
   'key.title': 'Connecta {provider}',
   'key.apiKey': 'Clau d’API',
   'key.getKey': 'On aconseguir una clau',
@@ -363,6 +366,45 @@ const ca: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplicació i dades',
   'common.cancel': 'Cancel·la',
+  'local.title': 'Models en aquest dispositiu',
+  'local.lead':
+    'Baixeu un model un cop i xategeu-hi, també sense connexió: funciona amb el xip gràfic d’aquest dispositiu (WebGPU). Aquests models són petits: més lents i menys capaços que els del núvol, amb poca memòria del xat.',
+  'local.checking': 'Comprovant què pot executar aquest dispositiu…',
+  'local.noWebgpu':
+    'Aquest navegador no pot executar un model en aquest dispositiu: no té WebGPU. Les versions recents de Chrome i Edge, i Safari 26, en tenen. No s’ha baixat res.',
+  'local.noAdapter':
+    'Aquest navegador té WebGPU, però cap xip gràfic que pugui fer servir per a un model (potser està desactivat o el xip no és compatible). No s’ha baixat res.',
+  'local.size': 'Baixada de {size} · necessita {memory} de memòria gràfica',
+  'local.noF16':
+    'No en aquest dispositiu: el seu xip gràfic no té els nombres de 16 bits que necessita aquesta versió.',
+  'local.tooBig': 'Massa gran per a la memòria d’aquest dispositiu.',
+  'local.showAll': 'Mostra tots els models',
+  'local.download': 'Baixa',
+  'local.resume': 'Continua la baixada',
+  'local.downloaded': 'Al dispositiu',
+  'local.partial': 'Baixat en part',
+  'local.progress': 'Baixant i iniciant: {percent}%',
+  'local.stop': 'Atura la baixada',
+  'local.stopped':
+    'Aturat. El que s’ha baixat queda al dispositiu: continuar només baixa la resta.',
+  'local.failed': 'No s’ha pogut iniciar el model en aquest dispositiu.',
+  'local.failedNetwork':
+    'La baixada s’ha interromput (la connexió o el servidor). El que s’ha baixat es conserva: continuar només baixa la resta.',
+  'local.failedGpu':
+    'El xip gràfic d’aquest dispositiu no ha pogut executar el model (poca memòria o no compatible). Proveu-ne un de més petit.',
+  'local.ready': '{model} és a punt: respon en aquest dispositiu.',
+  'local.continue': 'Continua',
+  'local.delete': 'Esborra el model',
+  'local.deleteConfirm':
+    'Voleu esborrar {model} d’aquest dispositiu? Baixar-lo de nou el torna a baixar sencer.',
+  'local.consentTitle': 'Voleu baixar {model}?',
+  'local.consentText':
+    'Es baixaran uns {size} de {hosts} (els fitxers del model i la seva biblioteca) i es desaran en aquest dispositiu, en aquest navegador; amb una connexió limitada, consumeix dades. Un cop aquí, el xat funciona al dispositiu: res del que escriviu en surt. Podeu esborrar el model aquí quan vulgueu.',
+  'local.consentLicence': 'En baixar-lo, accepteu la llicència del model:',
+  'local.consentOk': 'Baixa {size}',
+  'local.remove': 'Elimina, amb els models',
+  'local.removeConfirm':
+    'Voleu eliminar «En aquest dispositiu» i esborrar tots els models baixats en aquest dispositiu?',
   'mem.title': 'Memòria',
   'mem.lead':
     'La memòria pròpia de l’assistent, desada en aquest dispositiu. L’assistent l’escriu ell mateix: notes sobre el que servirà en un xat posterior –els teus projectes, les decisions preses, el que prefereixes– i lliçons sobre com es fan les coses aquí. Les notes van amb cada sol·licitud al model que respon; una lliçó, només quan l’assistent la tria (fins aleshores, el seu nom i quan s’aplica). Cada canvi es veu al xat amb «Desfés», i aquí pots corregir o suprimir qualsevol cosa.',

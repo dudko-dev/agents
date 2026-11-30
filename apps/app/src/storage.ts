@@ -43,6 +43,13 @@ export const STORAGE = {
    * own, so neither the files nor the keys are touched when a skill is.
    */
   skills: 'agent-app-skills',
+  /**
+   * The models downloaded "On this device" (`local/`): WebLLM's Cache Storage, whose fixed names
+   * (`webllm/model`, `webllm/config`, `webllm/wasm`) its worker sees under this prefix
+   * (`local/gate.ts`' `namespacedCaches`) - weights of gigabytes, never in a backup; "Delete
+   * everything" deletes every cache of this prefix.
+   */
+  localModels: 'agent-app-local-',
   /** The service worker's Cache Storage (one cache per build: this, then the build's hash). */
   shellCache: 'agent-app-shell-',
   /** localStorage / sessionStorage keys. */

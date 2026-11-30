@@ -14,6 +14,9 @@ const sv: Catalog = {
   'prov.deepseek': 'DeepSeek-modeller.',
   'prov.qwen': 'Qwen-modeller från Alibaba Cloud.',
   'prov.kimi': 'Kimi-modeller från Moonshot AI.',
+  'prov.webllmName': 'På den här enheten',
+  'prov.webllm':
+    'En modell som körs på din enhet: ingen nyckel, och inget meddelande lämnar den. Bara chatt - inga bilder, webbsökning eller röst genom den.',
   'key.title': 'Anslut {provider}',
   'key.apiKey': 'API-nyckel',
   'key.getKey': 'Var du får en nyckel',
@@ -355,6 +358,45 @@ const sv: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'App och data',
   'common.cancel': 'Avbryt',
+  'local.title': 'Modeller på den här enheten',
+  'local.lead':
+    'Ladda ner en modell en gång och chatta med den, även offline: den körs på enhetens grafikkrets (WebGPU). Modellerna är små - långsammare och mindre kapabla än de i molnet, med kort minne av chatten.',
+  'local.checking': 'Kontrollerar vad den här enheten kan köra…',
+  'local.noWebgpu':
+    'Den här webbläsaren kan inte köra en modell på enheten: den har inte WebGPU. Nya Chrome och Edge samt Safari 26 har det. Inget har laddats ner.',
+  'local.noAdapter':
+    'Den här webbläsaren har WebGPU, men ingen grafikkrets den får använda för en modell (den kan vara avstängd, eller kretsen stöds inte). Inget har laddats ner.',
+  'local.size': 'Nedladdning {size} · behöver {memory} grafikminne',
+  'local.noF16':
+    'Inte på den här enheten: grafikkretsen saknar de 16-bitarstal som den här versionen behöver.',
+  'local.tooBig': 'För stor för enhetens minne.',
+  'local.showAll': 'Visa alla modeller',
+  'local.download': 'Ladda ner',
+  'local.resume': 'Fortsätt nedladdningen',
+  'local.downloaded': 'På enheten',
+  'local.partial': 'Delvis nedladdad',
+  'local.progress': 'Laddar ner och startar: {percent} %',
+  'local.stop': 'Stoppa nedladdningen',
+  'local.stopped':
+    'Stoppad. Det som laddats ner ligger kvar på enheten: att fortsätta hämtar bara resten.',
+  'local.failed': 'Modellen kunde inte startas på den här enheten.',
+  'local.failedNetwork':
+    'Nedladdningen avbröts (anslutningen eller servern). Det som laddats ner sparas: att fortsätta hämtar bara resten.',
+  'local.failedGpu':
+    'Enhetens grafikkrets kunde inte köra modellen (för lite minne, eller stöds inte). Prova en mindre.',
+  'local.ready': '{model} är klar: den svarar på den här enheten.',
+  'local.continue': 'Fortsätt',
+  'local.delete': 'Ta bort modellen',
+  'local.deleteConfirm':
+    'Ta bort {model} från enheten? Att ladda ner den igen hämtar allt på nytt.',
+  'local.consentTitle': 'Ladda ner {model}?',
+  'local.consentText':
+    'Ungefär {size} laddas ner från {hosts} (modellens filer och dess bibliotek) och sparas på den här enheten, i den här webbläsaren - på en uppkoppling med datapott kostar det data. Sedan körs chatten på enheten: inget du skriver lämnar den. Ta bort modellen här när du vill.',
+  'local.consentLicence': 'Genom att ladda ner den godkänner du modellens licens:',
+  'local.consentOk': 'Ladda ner {size}',
+  'local.remove': 'Ta bort, med modellerna',
+  'local.removeConfirm':
+    'Ta bort ”På den här enheten” och radera alla modeller som laddats ner till enheten?',
   'mem.title': 'Minne',
   'mem.lead':
     'Assistentens eget minne, sparat på den här enheten. Assistenten skriver det själv: anteckningar om sådant som hjälper i en senare chatt – dina projekt, beslut som fattats, vad du föredrar – och lektioner om hur saker görs här. Anteckningarna skickas med varje förfrågan till modellen som svarar; en lektion bara när assistenten väljer den (fram till dess dess namn och när den gäller). Varje ändring syns i chatten med ”Ångra”, och här kan du rätta eller ta bort vad som helst.',

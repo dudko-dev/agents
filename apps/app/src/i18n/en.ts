@@ -26,6 +26,9 @@ export const en = {
   'prov.deepseek': 'DeepSeek models.',
   'prov.qwen': 'Qwen models from Alibaba Cloud.',
   'prov.kimi': 'Kimi models from Moonshot AI.',
+  'prov.webllmName': 'On this device',
+  'prov.webllm':
+    'A model that runs on your device: no key, and no message leaves it. Chat only - no pictures, web search or voice through it.',
 
   // ── the key form ──
   'key.title': 'Connect {provider}',
@@ -374,6 +377,44 @@ export const en = {
   // ── skills and MCP servers ──
   'set.tabApp': 'App and data',
   'common.cancel': 'Cancel',
+  'local.title': 'Models on this device',
+  'local.lead':
+    'Download a model once and chat with it, offline too: it runs on this device’s graphics chip (WebGPU). These models are small - slower and less capable than the cloud ones, with a short memory of the chat.',
+  'local.checking': 'Checking what this device can run…',
+  'local.noWebgpu':
+    'This browser cannot run a model on this device: it has no WebGPU. Recent Chrome and Edge, and Safari 26, have it. Nothing was downloaded.',
+  'local.noAdapter':
+    'This browser has WebGPU, but no graphics chip it may use for a model (it may be switched off, or the chip is not supported). Nothing was downloaded.',
+  'local.size': 'Download {size} · needs {memory} of graphics memory',
+  'local.noF16': 'Not on this device: its graphics chip lacks the 16-bit numbers this build needs.',
+  'local.tooBig': 'Too large for this device’s memory.',
+  'local.showAll': 'Show all models',
+  'local.download': 'Download',
+  'local.resume': 'Continue the download',
+  'local.downloaded': 'On the device',
+  'local.partial': 'Partly downloaded',
+  'local.progress': 'Downloading and starting: {percent}%',
+  'local.stop': 'Stop the download',
+  'local.stopped':
+    'Stopped. What was downloaded stays on the device: continuing fetches only the rest.',
+  'local.failed': 'The model could not be started on this device.',
+  'local.failedNetwork':
+    'The download broke off (the connection, or the server). What was downloaded is kept: continuing fetches only the rest.',
+  'local.failedGpu':
+    'This device’s graphics chip could not run the model (too little memory, or not supported). Try a smaller one.',
+  'local.ready': '{model} is ready: it answers on this device.',
+  'local.continue': 'Continue',
+  'local.delete': 'Delete the model',
+  'local.deleteConfirm':
+    'Delete {model} from this device? Downloading it again fetches it all again.',
+  'local.consentTitle': 'Download {model}?',
+  'local.consentText':
+    'About {size} will be downloaded from {hosts} (the model’s files and its library) and kept on this device, in this browser - on a metered connection it costs data. Once it is here, the chat runs on the device: nothing you write leaves it. Delete the model here at any time.',
+  'local.consentLicence': 'By downloading it you accept the model’s licence:',
+  'local.consentOk': 'Download {size}',
+  'local.remove': 'Remove, with its models',
+  'local.removeConfirm':
+    'Remove “On this device” and delete every model downloaded to this device?',
   'mem.title': 'Memory',
   'mem.lead':
     "The assistant's own memory, kept on this device. The assistant writes it itself: notes on what will help in a later chat - your projects, decisions taken, what you prefer - and lessons on how to do things here. The notes go to the model that answers with each request; a lesson only when the assistant picks it (until then, its name and when it applies). Each change shows in the chat with Undo, and you can correct or delete anything here.",

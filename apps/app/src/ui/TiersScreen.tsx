@@ -13,7 +13,7 @@ import {
 } from '../models/roles.ts'
 import { useModels } from '../models/store.ts'
 import { eligibleModels, type PickReason } from '../models/tiers.ts'
-import { PROVIDERS } from '../providers/registry.ts'
+import { PROVIDERS, providerName } from '../providers/registry.ts'
 import type { ModelInfo, ProviderId } from '../providers/types.ts'
 import { ErrorText } from './KeyForm.tsx'
 import { Switch } from './settings/Switch.tsx'
@@ -62,7 +62,7 @@ export const fallbackText = (
 ): string => {
   const { provider, id } = fallback.choice
   const known = listings.find((l) => l.provider === provider)?.models.find((m) => m.id === id)
-  return t('tiers.fallback', { model: known?.label ?? id, provider: PROVIDERS[provider].label })
+  return t('tiers.fallback', { model: known?.label ?? id, provider: providerName(t, provider) })
 }
 
 const optionLabel = (m: ModelInfo) => (m.label === m.id ? m.id : `${m.label} · ${m.id}`)
@@ -100,7 +100,7 @@ const ListingLine = ({ provider, named }: { provider: ProviderId; named: boolean
   return (
     <>
       <p className="muted small listing" data-listing={provider}>
-        {named ? `${PROVIDERS[provider].label}: ` : ''}
+        {named ? `${providerName(t, provider)}: ` : ''}
         {t('tiers.count', { count: m.eligible.length })} ·{' '}
         {t('tiers.updated', { date: formatDateTime(locale, m.record.listing.fetchedAt) })}{' '}
         <button
@@ -165,7 +165,7 @@ export const TiersScreen = ({
   return (
     <section className="tiers" aria-label={t('tiers.title')}>
       <p className="lead">
-        {several ? t('tiers.leadAll') : t('tiers.lead', { provider: PROVIDERS[provider].label })}
+        {several ? t('tiers.leadAll') : t('tiers.lead', { provider: providerName(t, provider) })}
       </p>
       {several && (
         <div className="card across" data-testid="across">
@@ -193,7 +193,7 @@ export const TiersScreen = ({
                 </label>
                 <span className="tier__hint">{t(TIER_TEXT[tier][1])}</span>
                 {several && (
-                  <span className="badge tier__provider">{PROVIDERS[pick.provider].label}</span>
+                  <span className="badge tier__provider">{providerName(t, pick.provider)}</span>
                 )}
               </div>
               <p className="tier__model">{pick.model.label}</p>
@@ -217,7 +217,7 @@ export const TiersScreen = ({
                 <option value="">{t('tiers.auto')}</option>
                 {several
                   ? groups.map((g) => (
-                      <optgroup key={g.provider} label={PROVIDERS[g.provider].label}>
+                      <optgroup key={g.provider} label={providerName(t, g.provider)}>
                         {options(g.models, g.provider)}
                       </optgroup>
                     ))
@@ -269,7 +269,7 @@ export const ProviderModelsScreen = ({
 }) => {
   const { t, locale } = useI18n()
   const base = useId()
-  const label = PROVIDERS[provider].label
+  const label = providerName(t, provider)
   // Its own three (what Auto picks from it, as its card in Settings shows them).
   const own = useModels(provider).picks
   const offered = offeredModels(provider, listings)
@@ -318,7 +318,7 @@ export const ProviderModelsScreen = ({
                   <span className="tier__elsewhere-model">
                     {t('tiers.inUseElsewhere', {
                       model: elsewhere.model.label,
-                      provider: PROVIDERS[elsewhere.provider].label,
+                      provider: providerName(t, elsewhere.provider),
                     })}
                   </span>{' '}
                   <span className="tier__elsewhere-why">{reasonText(t, elsewhere.reason)}</span>

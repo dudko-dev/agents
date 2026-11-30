@@ -14,6 +14,9 @@ const pt: Catalog = {
   'prov.deepseek': 'Modelos DeepSeek.',
   'prov.qwen': 'Modelos Qwen da Alibaba Cloud.',
   'prov.kimi': 'Modelos Kimi da Moonshot AI.',
+  'prov.webllmName': 'Neste dispositivo',
+  'prov.webllm':
+    'Um modelo que corre no seu dispositivo: sem chave, e nenhuma mensagem sai dele. Só conversa - sem imagens, pesquisa na web ou voz através dele.',
   'key.title': 'Ligar {provider}',
   'key.apiKey': 'Chave de API',
   'key.getKey': 'Onde obter uma chave',
@@ -363,6 +366,45 @@ const pt: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplicação e dados',
   'common.cancel': 'Cancelar',
+  'local.title': 'Modelos neste dispositivo',
+  'local.lead':
+    'Transfira um modelo uma vez e converse com ele, mesmo offline: corre no chip gráfico deste dispositivo (WebGPU). Estes modelos são pequenos - mais lentos e menos capazes do que os da nuvem, com pouca memória da conversa.',
+  'local.checking': 'A verificar o que este dispositivo consegue executar…',
+  'local.noWebgpu':
+    'Este navegador não consegue executar um modelo neste dispositivo: não tem WebGPU. As versões recentes do Chrome e do Edge, e o Safari 26, têm. Nada foi transferido.',
+  'local.noAdapter':
+    'Este navegador tem WebGPU, mas nenhum chip gráfico que possa usar para um modelo (pode estar desativado ou o chip não é suportado). Nada foi transferido.',
+  'local.size': 'Transferência de {size} · precisa de {memory} de memória gráfica',
+  'local.noF16':
+    'Não neste dispositivo: o chip gráfico não tem os números de 16 bits de que esta versão precisa.',
+  'local.tooBig': 'Demasiado grande para a memória deste dispositivo.',
+  'local.showAll': 'Mostrar todos os modelos',
+  'local.download': 'Transferir',
+  'local.resume': 'Continuar a transferência',
+  'local.downloaded': 'No dispositivo',
+  'local.partial': 'Transferido em parte',
+  'local.progress': 'A transferir e a iniciar: {percent}%',
+  'local.stop': 'Parar a transferência',
+  'local.stopped':
+    'Parado. O que foi transferido fica no dispositivo: continuar transfere só o resto.',
+  'local.failed': 'Não foi possível iniciar o modelo neste dispositivo.',
+  'local.failedNetwork':
+    'A transferência foi interrompida (a ligação ou o servidor). O que foi transferido fica guardado: continuar transfere só o resto.',
+  'local.failedGpu':
+    'O chip gráfico deste dispositivo não conseguiu executar o modelo (pouca memória, ou não suportado). Experimente um mais pequeno.',
+  'local.ready': '{model} está pronto: responde neste dispositivo.',
+  'local.continue': 'Continuar',
+  'local.delete': 'Eliminar o modelo',
+  'local.deleteConfirm':
+    'Eliminar {model} deste dispositivo? Transferir de novo transfere tudo outra vez.',
+  'local.consentTitle': 'Transferir {model}?',
+  'local.consentText':
+    'Cerca de {size} serão transferidos de {hosts} (os ficheiros do modelo e a sua biblioteca) e guardados neste dispositivo, neste navegador - numa ligação limitada, isso gasta dados. Depois, a conversa corre no dispositivo: nada do que escreve sai dele. Elimine o modelo aqui quando quiser.',
+  'local.consentLicence': 'Ao transferi-lo, aceita a licença do modelo:',
+  'local.consentOk': 'Transferir {size}',
+  'local.remove': 'Remover, com os modelos',
+  'local.removeConfirm':
+    'Remover “Neste dispositivo” e eliminar todos os modelos transferidos para este dispositivo?',
   'mem.title': 'Memória',
   'mem.lead':
     'A memória do próprio assistente, guardada neste dispositivo. O assistente escreve-a ele próprio: notas sobre o que vai ajudar numa conversa seguinte – os seus projetos, as decisões tomadas, o que prefere – e lições sobre como se fazem as coisas aqui. As notas vão com cada pedido para o modelo que responde; uma lição só quando o assistente a escolhe (até lá, o nome e quando se aplica). Cada alteração aparece na conversa com «Anular», e aqui pode corrigir ou eliminar o que quiser.',

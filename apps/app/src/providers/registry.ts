@@ -8,6 +8,7 @@ import { kimi } from './kimi.ts'
 import { openai } from './openai.ts'
 import { openrouter } from './openrouter.ts'
 import { qwen } from './qwen.ts'
+import { webllm } from './webllm.ts'
 import type { Credential, Listing, ProviderId } from './types.ts'
 
 export type { ProviderDef } from './def.ts'
@@ -21,6 +22,19 @@ export const PROVIDERS: Record<ProviderId, ProviderDef> = {
   deepseek,
   qwen,
   kimi,
+  webllm,
+}
+
+/**
+ * A provider's name as a person reads it: its brand, or - for one that is not a brand ("On this
+ * device") - its catalog text.
+ */
+export const providerName = (
+  t: (key: NonNullable<ProviderDef['labelKey']>) => string,
+  id: ProviderId,
+): string => {
+  const key = PROVIDERS[id].labelKey
+  return key ? t(key) : PROVIDERS[id].label
 }
 
 /** The order of the picker. */
@@ -32,6 +46,7 @@ export const PROVIDER_ORDER: ProviderId[] = [
   'deepseek',
   'qwen',
   'kimi',
+  'webllm',
 ]
 
 /** Read a provider's models with a credential (= check the key). Throws a ProviderError. */

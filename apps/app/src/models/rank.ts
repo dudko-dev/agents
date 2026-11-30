@@ -1,4 +1,9 @@
-import { PROVIDER_IDS, type ModelInfo, type ProviderId } from '../providers/types.ts'
+import {
+  PROVIDER_IDS,
+  isLocalProvider,
+  type ModelInfo,
+  type ProviderId,
+} from '../providers/types.ts'
 import { classify } from './classify.ts'
 import { DEFAULT_WINDOW, TIERS, type Tier } from './families.ts'
 import { pickTiers, type PickReason, type TierPick } from './tiers.ts'
@@ -53,6 +58,12 @@ export const RANK_DATA = {
     'qwen:flash': [2, 1],
     'kimi:pro': [4, 3],
     'kimi:': [3, 2],
+    // On this device (`providers/webllm.ts`, by the GPU memory a model takes): free, and far below
+    // every cloud model - Auto never picks one while a cloud provider is connected anyway
+    // (`acrossPicks`).
+    'webllm:large': [2, 1],
+    'webllm:medium': [1, 1],
+    'webllm:small': [1, 1],
   } as Record<string, [quality: number, cost: number]>,
   /**
    * Providers that resell other vendors' models: the same family from the vendor's own API (the
@@ -160,12 +171,18 @@ export const providerPicks = (provider: ProviderId, models: ModelInfo[]): RolePi
  * Auto across providers: each provider's own pick for a role (`pickTiers` - the newest of each
  * family, a model that calls tools) competes with the others' for it (`rankAcross`). Smart is
  * picked first, then Balanced, then Fast, each a model not playing another role when there is one
- * left. Undefined when no listing can drive the agent. Pure.
+ * left. A local provider's models compete only when no cloud provider can drive the agent.
+ * Undefined when no listing can drive the agent. Pure.
  */
 export const acrossPicks = (listings: readonly ProviderListing[]): RolePicks | undefined => {
-  const own = listings
+  const able = listings
     .map((l) => ({ provider: l.provider, picks: pickTiers(l.provider, l.models) }))
     .filter((p) => p.picks)
+  // A model on this device is never a role's pick by itself while a cloud provider can play it:
+  // the person chooses one for a role (Settings → Models, the composer's menu), or it is the only
+  // provider connected.
+  const cloud = able.filter((p) => !isLocalProvider(p.provider))
+  const own = cloud.length > 0 ? cloud : able
   if (own.length === 0) return undefined
   const used = new Set<string>()
   const out: Partial<Record<Tier, RolePick>> = {}

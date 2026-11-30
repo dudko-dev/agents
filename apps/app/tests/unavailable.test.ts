@@ -8,7 +8,12 @@ import { providerMarker, toUserError } from '../src/providers/user-error.ts'
 import { ModelUnavailableError, watchModel } from '../src/models/watch.ts'
 import { providerPicks } from '../src/models/rank.ts'
 import { describeFailure, failedCallOf, isModelUnavailable } from '../src/providers/unavailable.ts'
-import { PROVIDER_IDS, type ModelInfo, type ProviderId } from '../src/providers/types.ts'
+import {
+  PROVIDER_IDS,
+  isLocalProvider,
+  type ModelInfo,
+  type ProviderId,
+} from '../src/providers/types.ts'
 
 /**
  * "This model is not available to this key": the provider's error shapes (the documented ones,
@@ -50,8 +55,14 @@ describe('the classifier', () => {
     })
   }
 
+  test('a model on this device is never "not available to this key"', () => {
+    for (const s of SHAPES.unavailable)
+      assert.equal(isModelUnavailable('webllm', apiError({ ...s, provider: 'webllm' })), false)
+  })
   test('every provider has shapes on both sides', () => {
-    for (const p of PROVIDER_IDS) {
+    // A local provider makes no call a key could be refused on: nothing is "not available to this
+    // key" there (`providers/webllm.ts`: `isUnavailable` is always false - pinned below).
+    for (const p of PROVIDER_IDS.filter((id) => !isLocalProvider(id))) {
       assert.ok(
         SHAPES.unavailable.some((s) => s.provider === p),
         `${p} positive`,

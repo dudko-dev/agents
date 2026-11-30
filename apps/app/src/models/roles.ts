@@ -1,4 +1,4 @@
-import type { ModelInfo, ProviderId } from '../providers/types.ts'
+import { isLocalProvider, type ModelInfo, type ProviderId } from '../providers/types.ts'
 import { TIERS, type Tier } from './families.ts'
 import { readsImages } from './image.ts'
 import {
@@ -51,6 +51,19 @@ export const legacyRoleModels = (
   }
   return out
 }
+
+/**
+ * The chat provider (what plain Auto picks from): the person's choice while it is connected, else
+ * the first CLOUD provider connected, else the first - a model on this device is the chat's only by
+ * the person's choice ("Use for chat") or when nothing else is connected.
+ */
+export const chatProviderOf = (
+  chosen: ProviderId | undefined,
+  connected: readonly ProviderId[],
+): ProviderId | undefined =>
+  chosen && connected.includes(chosen)
+    ? chosen
+    : (connected.find((id) => !isLocalProvider(id)) ?? connected[0])
 
 /** Whether Auto picks across providers: the switch, or by default when more than one is connected. */
 export const acrossOn = (setting: boolean | undefined, connected: number): boolean =>

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ProviderError } from '../providers/errors.ts'
-import { listModels } from '../providers/registry.ts'
+import { PROVIDERS, listModels } from '../providers/registry.ts'
 import type { Credential, ProviderId } from '../providers/types.ts'
 import { modelsStore } from '../models/store.ts'
 import { pickTiers } from '../models/tiers.ts'
@@ -82,6 +82,8 @@ export const useConnections = () => {
   const remove = useCallback(async (provider: ProviderId) => {
     await removeCredential(provider)
     await modelsStore.forget(provider)
+    // A local provider's models go with it (gigabytes on the device).
+    await PROVIDERS[provider].forget?.()
     setConnected(await connectedProviders())
     bump(provider)
   }, [])

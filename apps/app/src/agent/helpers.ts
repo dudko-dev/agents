@@ -52,6 +52,7 @@ export const PROVIDER_HANDLE: Record<ProviderId, string> = {
   deepseek: 'deepseek',
   qwen: 'qwen',
   kimi: 'kimi',
+  webllm: 'local',
 }
 
 /** The vendor's own name for its models, in a profile's description. */
@@ -63,6 +64,7 @@ const VENDOR: Record<ProviderId, string> = {
   deepseek: 'DeepSeek',
   qwen: 'Qwen',
   kimi: 'Kimi',
+  webllm: 'a model on this device',
 }
 
 /** One model the agent may hand a task to. */

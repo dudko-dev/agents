@@ -14,6 +14,9 @@ const tr: Catalog = {
   'prov.deepseek': 'DeepSeek modelleri.',
   'prov.qwen': 'Alibaba Cloud’un Qwen modelleri.',
   'prov.kimi': 'Moonshot AI’ın Kimi modelleri.',
+  'prov.webllmName': 'Bu cihazda',
+  'prov.webllm':
+    'Cihazınızda çalışan bir model: anahtar yok ve hiçbir mesaj cihazdan çıkmaz. Yalnızca sohbet - onunla resim, web araması veya ses yok.',
   'key.title': '{provider} bağlantısı',
   'key.apiKey': 'API anahtarı',
   'key.getKey': 'Anahtar nereden alınır',
@@ -351,6 +354,45 @@ const tr: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'Uygulama ve veriler',
   'common.cancel': 'İptal',
+  'local.title': 'Bu cihazdaki modeller',
+  'local.lead':
+    'Bir modeli bir kez indirin ve onunla, çevrimdışı da sohbet edin: bu cihazın grafik çipinde (WebGPU) çalışır. Bu modeller küçüktür - buluttakilerden daha yavaş ve daha az yeteneklidir, sohbeti kısa süre hatırlar.',
+  'local.checking': 'Bu cihazın neleri çalıştırabileceği kontrol ediliyor…',
+  'local.noWebgpu':
+    'Bu tarayıcı bu cihazda model çalıştıramaz: WebGPU’su yok. Yeni Chrome ve Edge ile Safari 26’da var. Hiçbir şey indirilmedi.',
+  'local.noAdapter':
+    'Bu tarayıcıda WebGPU var, ancak bir model için kullanabileceği grafik çipi yok (kapatılmış olabilir veya çip desteklenmiyor). Hiçbir şey indirilmedi.',
+  'local.size': 'İndirme {size} · {memory} grafik belleği gerekir',
+  'local.noF16':
+    'Bu cihazda değil: grafik çipi bu sürümün gerektirdiği 16 bit sayıları desteklemiyor.',
+  'local.tooBig': 'Bu cihazın belleği için fazla büyük.',
+  'local.showAll': 'Tüm modelleri göster',
+  'local.download': 'İndir',
+  'local.resume': 'İndirmeye devam et',
+  'local.downloaded': 'Cihazda',
+  'local.partial': 'Kısmen indirildi',
+  'local.progress': 'İndiriliyor ve başlatılıyor: %{percent}',
+  'local.stop': 'İndirmeyi durdur',
+  'local.stopped':
+    'Durduruldu. İndirilenler cihazda kalır: devam etmek yalnızca geri kalanı indirir.',
+  'local.failed': 'Model bu cihazda başlatılamadı.',
+  'local.failedNetwork':
+    'İndirme kesildi (bağlantı veya sunucu). İndirilenler saklanır: devam etmek yalnızca geri kalanı indirir.',
+  'local.failedGpu':
+    'Bu cihazın grafik çipi modeli çalıştıramadı (bellek az veya desteklenmiyor). Daha küçük bir model deneyin.',
+  'local.ready': '{model} hazır: bu cihazda yanıt veriyor.',
+  'local.continue': 'Devam',
+  'local.delete': 'Modeli sil',
+  'local.deleteConfirm':
+    '{model} bu cihazdan silinsin mi? Yeniden indirmek her şeyi baştan indirir.',
+  'local.consentTitle': '{model} indirilsin mi?',
+  'local.consentText':
+    'Yaklaşık {size}, {hosts} adreslerinden indirilip (modelin dosyaları ve kitaplığı) bu cihazda, bu tarayıcıda saklanacak - kotalı bağlantıda veri harcar. Sonrasında sohbet cihazda çalışır: yazdığınız hiçbir şey cihazdan çıkmaz. Modeli burada istediğiniz zaman silebilirsiniz.',
+  'local.consentLicence': 'İndirerek modelin lisansını kabul edersiniz:',
+  'local.consentOk': '{size} indir',
+  'local.remove': 'Modelleriyle birlikte kaldır',
+  'local.removeConfirm':
+    '“Bu cihazda” kaldırılsın ve bu cihaza indirilen tüm modeller silinsin mi?',
   'mem.title': 'Bellek',
   'mem.lead':
     'Asistanın kendi belleği, bu cihazda saklanır. Asistan onu kendisi yazar: sonraki bir sohbette işe yarayacak şeyler hakkında notlar – projelerin, alınan kararlar, neyi tercih ettiğin – ve burada işlerin nasıl yapıldığına dair dersler. Notlar her istekle yanıt veren modele gider; bir ders ise yalnızca asistan onu seçtiğinde (o zamana kadar adı ve ne zaman geçerli olduğu). Her değişiklik sohbette "Geri al" ile görünür ve burada her şeyi düzeltebilir ya da silebilirsin.',

@@ -109,7 +109,7 @@ test('the files, knowledge, memory and lessons databases are named apart from th
   // Every database of STORAGE is one "Delete everything" deletes (the caches and the Web Storage
   // prefix are not databases).
   const databases = Object.entries(STORAGE)
-    .filter(([k]) => k !== 'shellCache' && k !== 'prefix')
+    .filter(([k]) => k !== 'shellCache' && k !== 'localModels' && k !== 'prefix')
     .map(([, v]) => v)
   assert.deepEqual([...DATABASES].sort(), databases.sort())
 })
