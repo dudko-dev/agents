@@ -543,7 +543,7 @@ const es: Catalog = {
   'mcp.apps': 'Apps de este servidor',
   'mcp.appsFor': 'Apps del servidor {name}',
   'mcp.appsNote':
-    'La interfaz propia de una herramienta, mostrada en el chat en un marco aislado en otro sitio (agent-demo-apps.dudko.workers.dev): no puede leer este chat, tus claves ni tus archivos. Cada herramienta que quiera ejecutar se te pregunta primero. Desactivado por defecto.',
+    'La interfaz propia de una herramienta, mostrada en el chat en un marco aislado en otro sitio (agent-demo-apps.dudko.workers.dev): no puede leer este chat, tus claves ni tus archivos. Sus herramientas siguen el permiso que elegiste para las herramientas: en Auto se ejecutan sin preguntar; si no, un cambio se te pregunta primero. Desactivado por defecto.',
   'mcp.questionsNote':
     'Durante una llamada a una herramienta, un servidor puede pedirte que rellenes un formulario. Tu respuesta va solo a ese servidor: nunca al asistente, y no se guarda.',
   'mcp.err.url':
@@ -709,7 +709,8 @@ const es: Catalog = {
   'awr.model': 'Modelo',
   'awr.toolConsent': 'Permiso para herramientas',
   'awr.mode.autopilot': 'Auto',
-  'awr.mode.autopilotHint': 'Ejecutar cualquier herramienta sin preguntar',
+  'awr.mode.autopilotHint':
+    'No preguntar nunca: se ejecuta cualquier herramienta, del asistente y de una app; una regla puesta a una herramienta sigue valiendo',
   'awr.mode.askWrites': 'Preguntar',
   'awr.mode.askWritesHint':
     'Las herramientas de solo lectura, al momento; preguntar antes de todo lo que ejecute código o cambie datos',

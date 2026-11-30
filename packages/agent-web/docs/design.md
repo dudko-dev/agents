@@ -1425,10 +1425,14 @@ model ask anyway, for the case a guess is wrong half the time - "generate an ima
   answers only for URIs in the server's current listing. The cache is per connection and
   dropped when the server's tools are listed again.
 - **Consent is the agent's gate, not a second one.** An app's call goes through the same
-  `toolApproval` - rules, handler, timeout - so a host has one policy and one prompt. Two
-  differences, both towards asking more: `'autopilot'` is the model's licence, not the app's
-  (writes ask), and an app's "always allow" is kept apart (the user trusted the agent, or the
-  app, not both). `callAppTool` does not ask by itself: it is the host's capability, like a
+  `toolApproval` - mode, rules, handler, timeout - so a host has one policy and one prompt.
+  `'autopilot'` means for an app what it means for the model: nothing is asked (the owner's
+  decision, 2026-11-30: "a mode that never asks at all" - an app held to `'ask-writes'` under
+  autopilot asked before every picture it traced, and a mode that still asks is not the mode the
+  person chose); a rule is how a host keeps one tool gated under every mode. One difference: an
+  app's "always allow" is kept apart (the user trusted the agent, or the app, not both), in a set
+  the HOST may own (`options.remembered`) - an agent is rebuilt whenever a host changes its
+  config, and a grant that died with it was asked again and again. `callAppTool` does not ask by itself: it is the host's capability, like a
   tool's `execute`.
 - **An app's call is not the step's.** Its consent and any question its server asks during it
   wait outside the run's clock (see [Time a person takes](#time-a-person-takes-is-not-a-steps-time)):

@@ -528,7 +528,7 @@ const sv: Catalog = {
   'mcp.apps': 'Appar från den här servern',
   'mcp.appsFor': 'Appar från servern {name}',
   'mcp.appsNote':
-    'Ett verktygs eget gränssnitt, visat i chatten i en avskärmad ram på en annan webbplats (agent-demo-apps.dudko.workers.dev): det kan inte läsa den här chatten, dina nycklar eller dina filer. Varje verktyg det vill köra frågas du om först. Av som standard.',
+    'Ett verktygs eget gränssnitt, visat i chatten i en avskärmad ram på en annan webbplats (agent-demo-apps.dudko.workers.dev): det kan inte läsa den här chatten, dina nycklar eller dina filer. Dess verktyg följer den behörighet du valt för verktyg: under Auto körs de utan att fråga, annars frågas du först om en ändring. Av som standard.',
   'mcp.questionsNote':
     'Under ett verktygsanrop kan en server be dig fylla i ett formulär. Ditt svar går bara till den servern: aldrig till assistenten, och det sparas inte.',
   'mcp.err.url':
@@ -688,7 +688,8 @@ const sv: Catalog = {
   'awr.model': 'Modell',
   'awr.toolConsent': 'Tillstånd för verktyg',
   'awr.mode.autopilot': 'Auto',
-  'awr.mode.autopilotHint': 'Kör alla verktyg utan att fråga',
+  'awr.mode.autopilotHint':
+    'Fråga aldrig: alla verktyg körs, assistentens och en apps; en regel satt för ett verktyg gäller fortfarande',
   'awr.mode.askWrites': 'Fråga',
   'awr.mode.askWritesHint':
     'Verktyg som bara läser direkt; fråga före allt som kör kod eller ändrar data',

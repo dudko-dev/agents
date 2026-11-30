@@ -542,7 +542,7 @@ const qu: Catalog = {
   'mcp.apps': 'Kay servidorpa aplicacionninkuna',
   'mcp.appsFor': 'Servidor {name} aplicacionninkuna',
   'mcp.appsNote':
-    'Huk herramientapa kikin interfaznin, chatpi sapaqchasqa marcupi huk sitiopi rikuchisqa (agent-demo-apps.dudko.workers.dev): manam kay chatta, llaveykikunata nitaq willañiqiykikunata ñawinchayta atinchu. Sapa herramienta purichiyta munasqanmanta ñawpaqta qamta tapusunki. Mana hap’ichisqa kanmanta.',
+    'Huk herramientapa kikin interfaznin, chatpi sapaqchasqa marcupi huk sitiopi rikuchisqa (agent-demo-apps.dudko.workers.dev): manam kay chatta, llaveykikunata nitaq willañiqiykikunata ñawinchayta atinchu. Herramientankunaqa herramientakunapaq akllasqayki permisota qatin: Auto nisqapi mana tapuspa purinku; mana chayqa, huk tikraymanta ñawpaqta qamta tapusunki. Mana hap’ichisqa kanmanta.',
   'mcp.questionsNote':
     'Herramienta waqyakuy chaykama huk servidor formulariota hunt’achinaykita mañasunkiman. Kutichiyniykiqa chay servidorllaman rin: manam hayk’aqpas yanapaqman, manataqmi waqaychakunchu.',
   'mcp.err.url':
@@ -706,7 +706,8 @@ const qu: Catalog = {
   'awr.model': 'Modelo',
   'awr.toolConsent': 'Herramientakunapaq permiso',
   'awr.mode.autopilot': 'Auto',
-  'awr.mode.autopilotHint': 'Llapan herramientakunata mana tapuspa purichiy',
+  'awr.mode.autopilotHint':
+    'Ama hayk’appas tapuy: llapan herramientakuna purin, asistentepa hinallataq huk apppa; huk herramientapaq churasqa kamachiyqa kallanpuni',
   'awr.mode.askWrites': 'Tapuy',
   'awr.mode.askWritesHint':
     'Ñawinchaq herramientakuna chaylla; tapuy codigota purichiqkunamanta utaq willakuykunata tikraqkunamanta ñawpaqta',

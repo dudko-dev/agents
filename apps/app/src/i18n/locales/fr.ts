@@ -547,7 +547,7 @@ const fr: Catalog = {
   'mcp.apps': 'Apps de ce serveur',
   'mcp.appsFor': 'Apps du serveur {name}',
   'mcp.appsNote':
-    'L’interface propre d’un outil, affichée dans le chat dans un cadre isolé sur un autre site (agent-demo-apps.dudko.workers.dev) : elle ne peut lire ni ce chat, ni vos clés, ni vos fichiers. Chaque outil qu’elle veut exécuter vous est d’abord demandé. Désactivé par défaut.',
+    'L’interface propre d’un outil, affichée dans le chat dans un cadre isolé sur un autre site (agent-demo-apps.dudko.workers.dev) : elle ne peut lire ni ce chat, ni vos clés, ni vos fichiers. Ses outils suivent la permission que vous avez choisie pour les outils : en Auto, ils s’exécutent sans demander ; sinon, un changement vous est d’abord demandé. Désactivé par défaut.',
   'mcp.questionsNote':
     'Pendant un appel d’outil, un serveur peut vous demander de remplir un formulaire. Votre réponse ne va qu’à ce serveur : jamais à l’assistant, et elle n’est pas conservée.',
   'mcp.err.url':
@@ -716,7 +716,8 @@ const fr: Catalog = {
   'awr.model': 'Modèle',
   'awr.toolConsent': 'Autorisation des outils',
   'awr.mode.autopilot': 'Auto',
-  'awr.mode.autopilotHint': 'Exécuter tous les outils sans demander',
+  'awr.mode.autopilotHint':
+    'Ne jamais demander : tout outil s’exécute, celui de l’assistant comme celui d’une appli ; une règle fixée pour un outil s’applique toujours',
   'awr.mode.askWrites': 'Demander',
   'awr.mode.askWritesHint':
     'Les outils en lecture seule tout de suite ; demander avant tout ce qui exécute du code ou modifie des données',

@@ -525,7 +525,7 @@ const tr: Catalog = {
   'mcp.apps': 'Bu sunucunun uygulamaları',
   'mcp.appsFor': '{name} sunucusunun uygulamaları',
   'mcp.appsNote':
-    'Bir aracın kendi arayüzü, sohbette başka bir sitede (agent-demo-apps.dudko.workers.dev) yalıtılmış bir çerçevede gösterilir: bu sohbeti, anahtarlarınızı veya dosyalarınızı okuyamaz. Çalıştırmak istediği her araç önce size sorulur. Varsayılan olarak kapalı.',
+    'Bir aracın kendi arayüzü, sohbette başka bir sitede (agent-demo-apps.dudko.workers.dev) yalıtılmış bir çerçevede gösterilir: bu sohbeti, anahtarlarınızı veya dosyalarınızı okuyamaz. Araçları, araçlar için seçtiğiniz izne uyar: Otomatik’te sormadan çalışır, aksi halde bir değişiklik önce size sorulur. Varsayılan olarak kapalı.',
   'mcp.questionsNote':
     'Bir araç çağrısı sırasında sunucu sizden bir form doldurmanızı isteyebilir. Yanıtınız yalnızca o sunucuya gider: asla asistana gitmez ve saklanmaz.',
   'mcp.err.url':
@@ -684,7 +684,8 @@ const tr: Catalog = {
   'awr.model': 'Model',
   'awr.toolConsent': 'Araç izni',
   'awr.mode.autopilot': 'Otomatik',
-  'awr.mode.autopilotHint': 'Her aracı sormadan çalıştır',
+  'awr.mode.autopilotHint':
+    'Asla sorma: asistanın da bir uygulamanın da her aracı çalışır; bir araç için konan kural yine geçerlidir',
   'awr.mode.askWrites': 'Sor',
   'awr.mode.askWritesHint':
     'Yalnızca okuyan araçlar hemen; kod çalıştıran ya da veri değiştiren her şeyden önce sor',

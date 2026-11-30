@@ -1186,10 +1186,22 @@ tool, open a link, put a message in the chat. Everything below is a guard with a
 - **An app calls only its own server's tools that let it.** A tool whose `visibility` leaves
   out `'app'`, or that the server does not list, is refused before a request is sent; a tool for
   its app only is not given to the model.
-- **An app never writes without the user.** `agent.approveAppToolCall` is the agent's gate with
-  `'autopilot'` raised to `'ask-writes'` for apps; "always allow" given to an app is the app's
-  alone. Read-only tools of its server run without a prompt (as for the model under
-  `'ask-writes'`) - a host that wants every call asked sets a rule (`'travel__*': 'ask'`).
+- **An app's calls follow the person's choice of consent.** `agent.approveAppToolCall` is the
+  agent's gate, mode included: under `'ask-writes'` an app's write waits for the person (read-only
+  tools of its server run without a prompt, as for the model), under `'ask-all'` everything
+  does, `'read-only'` refuses its writes. Under `'autopilot'` NOTHING is asked - an app's write
+  and a destructive tool run as the model's do. That is the person's explicit choice of a mode
+  that never asks (the default is `'autopilot'` only for a host that sets no mode; a host that
+  offers apps to people should default to an asking mode and say what Auto means where it is
+  chosen, as the React package's labels do). Until 2026-11 apps were held to `'ask-writes'`
+  under autopilot; an app that asked before every action made "never ask" untrue and taught
+  people to click through. To keep one tool gated whatever the mode, a rule: `rules: {
+  'travel__book_*': 'ask' }` asks under autopilot too, `'deny'` refuses. The guards that are not
+  consent do not depend on the mode: an app calls only its own server's tools that let it, at
+  most `MCP_APP_MAX_IN_FLIGHT` at once, with checked arguments; its links, messages, downloads
+  and sampling keep their own prompts under every mode. "Always allow" given to an app is the
+  app's alone (never the model's), kept for the page's life by a host that passes
+  `options.remembered` - a reload forgets it.
 
 **What the host must do** (the React package does all of it; do the same if you draw apps
 yourself):

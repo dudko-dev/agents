@@ -525,7 +525,7 @@ const gn: Catalog = {
   'mcp.apps': 'Ko servidor aplicación',
   'mcp.appsFor': 'Servidor {name} aplicación',
   'mcp.appsNote':
-    'Peteĩ herramienta interfaz tee, ojehechaukáva chat-pe peteĩ jyvyra ñemi’ãme ambue tendápe (agent-demo-apps.dudko.workers.dev): ndaikatúi omoñe’ẽ ko chat, ne llave ni ne marandurenda. Opa herramienta omomba’apose ojeporandu raẽ ndéve. Ojedesactiva ijypýpe.',
+    'Peteĩ herramienta interfaz tee, ojehechaukáva chat-pe peteĩ jyvyra ñemi’ãme ambue tendápe (agent-demo-apps.dudko.workers.dev): ndaikatúi omoñe’ẽ ko chat, ne llave ni ne marandurenda. Iherramientakuna ohapykueho permiso eiporavova herramientakunarã: Auto-pe omba’apo ojeporandu’ỹre; ndaupéichairõ, peteĩ ñemoambue ojeporandu raẽ ndéve. Ojedesactiva ijypýpe.',
   'mcp.questionsNote':
     'Peteĩ herramienta jeheñói aja servidor ikatu ojerure ndéve emyenyhẽ peteĩ formulario. Nembohovái oho upe servidor-pe añoite: ni araka’eve pytyvõhárape, ha noñeñongatúi.',
   'mcp.err.url':
@@ -687,7 +687,8 @@ const gn: Catalog = {
   'awr.model': 'Modelo',
   'awr.toolConsent': 'Herramienta permiso',
   'awr.mode.autopilot': 'Auto',
-  'awr.mode.autopilotHint': 'Emomba’apo opaite herramienta eporandu’ỹre',
+  'awr.mode.autopilotHint':
+    'Ani eporandu: opaite herramienta omba’apo, asistente mba’e ha app mba’e; peteĩ regla herramienta-pe guarã oñemboguatávo jepe',
   'awr.mode.askWrites': 'Eporandu',
   'awr.mode.askWritesHint':
     'Herramienta olee añoitéva pya’e; eporandu umi omomba’apóva código térã omoambuéva dato mboyve',

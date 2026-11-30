@@ -528,7 +528,7 @@ const fi: Catalog = {
   'mcp.apps': 'Tämän palvelimen sovellukset',
   'mcp.appsFor': 'Palvelimen {name} sovellukset',
   'mcp.appsNote':
-    'Työkalun oma käyttöliittymä, näytetään keskustelussa eristetyssä kehyksessä toisella sivustolla (agent-demo-apps.dudko.workers.dev): se ei voi lukea tätä keskustelua, avaimiasi eikä tiedostojasi. Jokaisesta työkalusta, jonka se haluaa ajaa, kysytään ensin sinulta. Oletuksena pois.',
+    'Työkalun oma käyttöliittymä, näytetään keskustelussa eristetyssä kehyksessä toisella sivustolla (agent-demo-apps.dudko.workers.dev): se ei voi lukea tätä keskustelua, avaimiasi eikä tiedostojasi. Sen työkalut noudattavat työkaluille valitsemaasi lupaa: Auto-tilassa ne ajetaan kysymättä, muuten muutoksesta kysytään ensin sinulta. Oletuksena pois.',
   'mcp.questionsNote':
     'Työkalukutsun aikana palvelin voi pyytää sinua täyttämään lomakkeen. Vastauksesi menee vain sille palvelimelle: ei koskaan avustajalle, eikä sitä säilytetä.',
   'mcp.err.url':
@@ -690,7 +690,8 @@ const fi: Catalog = {
   'awr.model': 'Malli',
   'awr.toolConsent': 'Työkalujen lupa',
   'awr.mode.autopilot': 'Auto',
-  'awr.mode.autopilotHint': 'Aja kaikki työkalut kysymättä',
+  'awr.mode.autopilotHint':
+    'Älä koskaan kysy: kaikki työkalut ajetaan, avustajan ja sovelluksen; työkalulle asetettu sääntö on yhä voimassa',
   'awr.mode.askWrites': 'Kysy',
   'awr.mode.askWritesHint':
     'Vain lukevat työkalut heti; kysy ennen kaikkea, mikä ajaa koodia tai muuttaa tietoja',

@@ -4,6 +4,7 @@ export type {
   Agent,
   AppSamplingOptions,
   AppSamplingRequest,
+  AppToolCallOptions,
   AppToolCallRequest,
   CompactOptions,
   CompactResult,

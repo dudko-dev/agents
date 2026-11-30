@@ -512,7 +512,7 @@ const ht: Catalog = {
   'mcp.apps': 'Aplikasyon sèvè sa a',
   'mcp.appsFor': 'Aplikasyon sèvè {name}',
   'mcp.appsNote':
-    'Pwòp entèfas yon zouti, ki parèt nan chat la nan yon ankadreman izole sou yon lòt sit (agent-demo-apps.dudko.workers.dev): li pa ka li chat sa a, kle ou yo ni fichye ou yo. Chak zouti li vle lanse, y ap mande w anvan. Fèmen pa defo.',
+    'Pwòp entèfas yon zouti, ki parèt nan chat la nan yon ankadreman izole sou yon lòt sit (agent-demo-apps.dudko.workers.dev): li pa ka li chat sa a, kle ou yo ni fichye ou yo. Zouti li yo swiv pèmisyon ou chwazi pou zouti yo: anba Oto yo lanse san mande, sinon y ap mande w anvan pou yon chanjman. Fèmen pa defo.',
   'mcp.questionsNote':
     'Pandan yon apèl zouti, yon sèvè ka mande w ranpli yon fòm. Repons ou ale sèlman bay sèvè sa a: janm bay asistan an, e yo pa kenbe l.',
   'mcp.err.url':
@@ -670,7 +670,8 @@ const ht: Catalog = {
   'awr.model': 'Modèl',
   'awr.toolConsent': 'Pèmisyon pou zouti yo',
   'awr.mode.autopilot': 'Oto',
-  'awr.mode.autopilotHint': 'Lanse tout zouti san mande',
+  'awr.mode.autopilotHint':
+    'Pa janm mande: tout zouti lanse, pa asistan an ak pa yon aplikasyon; yon règ ou mete pou yon zouti toujou aplike',
   'awr.mode.askWrites': 'Mande',
   'awr.mode.askWritesHint':
     'Zouti ki li sèlman ale touswit; mande anvan tout sa ki lanse kòd oswa ki chanje done',

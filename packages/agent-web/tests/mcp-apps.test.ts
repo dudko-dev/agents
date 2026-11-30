@@ -817,18 +817,35 @@ const gateRig = async (config: Partial<BrowserAgentConfig>) => {
   }
 }
 
-test('agent: guard - an app never writes silently, even when the agent runs on autopilot', async () => {
+test("agent: autopilot asks nothing for an app either - a write and a destructive call go through", async () => {
   const rig = await gateRig({ toolApproval: { mode: 'autopilot' } })
   const events: AgentEvent[] = []
-  // A read-only tool of its server: through, as in 'ask-writes'.
+  // A read-only tool, a write and a destructive one (the request carries no more than
+  // `readOnly`: destructive is a kind of write) - none is asked, none is an event.
   await rig.agent.approveAppToolCall(
     bookCall({ readOnly: true, tool: 'wx__flights_refresh' }),
     (e) => events.push(e),
   )
-  assert.equal(rig.asked.length, 0)
-  // A write asks - and the request says it is the app's.
   await rig.agent.approveAppToolCall(bookCall(), (e) => events.push(e))
-  assert.equal(rig.asked.length, 1)
+  await rig.agent.approveAppToolCall(
+    bookCall({ tool: 'wx__flights_cancel', toolName: 'flights.cancel' }),
+    (e) => events.push(e),
+  )
+  assert.equal(rig.asked.length, 0)
+  assert.equal(events.filter((e) => e.type === 'tool.approval-requested').length, 0)
+  assert.equal(rig.agent.toolApprovalMode, 'autopilot')
+})
+
+test("agent: guard - under autopilot an app's call still meets the rules: 'ask' asks, 'deny' refuses", async () => {
+  const rig = await gateRig({
+    toolApproval: {
+      mode: 'autopilot',
+      rules: { wx__flights_book: 'ask', wx__flights_cancel: 'deny' },
+    },
+  })
+  const events: AgentEvent[] = []
+  await rig.agent.approveAppToolCall(bookCall(), (e) => events.push(e))
+  assert.equal(rig.asked.length, 1, "a rule's 'ask' asks under autopilot")
   assert.deepEqual(rig.asked[0].app, {
     server: 'wx',
     tool: 'flights.book',
@@ -837,12 +854,40 @@ test('agent: guard - an app never writes silently, even when the agent runs on a
   assert.equal(rig.asked[0].toolName, 'wx__flights_book')
   const requested = events.find((e) => e.type === 'tool.approval-requested')
   assert.deepEqual((requested as { app?: unknown }).app, rig.asked[0].app)
-  assert.ok(events.some((e) => e.type === 'tool.approval-resolved' && e.approved && !e.automatic))
-  // Denied: the call may not go.
   rig.answer(() => false)
   await assert.rejects(rig.agent.approveAppToolCall(bookCall()), ToolDeniedError)
-  // The agent's own mode is untouched.
-  assert.equal(rig.agent.toolApprovalMode, 'autopilot')
+  await assert.rejects(
+    rig.agent.approveAppToolCall(bookCall({ tool: 'wx__flights_cancel' })),
+    ToolDeniedError,
+  )
+  assert.equal(rig.asked.length, 2, "a rule's 'deny' refuses without asking")
+})
+
+test('agent: guard - ask-writes still asks before an app writes', async () => {
+  const rig = await gateRig({ toolApproval: { mode: 'ask-writes' } })
+  await rig.agent.approveAppToolCall(bookCall({ readOnly: true, tool: 'wx__flights_refresh' }))
+  assert.equal(rig.asked.length, 0)
+  await rig.agent.approveAppToolCall(bookCall())
+  await rig.agent.approveAppToolCall(bookCall({ tool: 'wx__flights_cancel' }))
+  assert.equal(rig.asked.length, 2)
+  rig.answer(() => false)
+  await assert.rejects(rig.agent.approveAppToolCall(bookCall()), ToolDeniedError)
+})
+
+test("agent: an app's \"always allow\" in the host's set outlives the agent", async () => {
+  const remembered = new Set<string>()
+  const first = await gateRig({ toolApproval: { mode: 'ask-writes' } })
+  first.answer(() => ({ approved: true, remember: true }))
+  await first.agent.approveAppToolCall(bookCall(), undefined, undefined, { remembered })
+  assert.equal(first.asked.length, 1)
+  assert.deepEqual([...remembered], ['wx__flights_book'])
+  // A new agent (a host rebuilt it) with the same set: not asked again.
+  const second = await gateRig({ toolApproval: { mode: 'ask-writes' } })
+  await second.agent.approveAppToolCall(bookCall(), undefined, undefined, { remembered })
+  assert.equal(second.asked.length, 0)
+  // Without the set, the new agent has its own: asked.
+  await second.agent.approveAppToolCall(bookCall())
+  assert.equal(second.asked.length, 1)
 })
 
 test("agent: guard - the host's rules and modes apply to an app's calls", async () => {

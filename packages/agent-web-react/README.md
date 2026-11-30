@@ -210,7 +210,7 @@ function Custom() {
 | `pendingApprovals`, `approve(id, { remember })`, `deny(id)` | tool consent (a request made by a helper the model started carries `subagent: { id, depth, name?, role? }`). A request the core stops waiting for - no decision within `toolApproval.timeoutMs` (default five minutes), the run stopped - is settled by the core and leaves the list; a late `approve` does nothing |
 | `pendingQuestions`, `answerQuestion(id, answer)` | the model's questions to the person (the core's `ask_user`, with `askUser` on in the config - see [Questions from the agent](#questions-from-the-agent--ask_user)): the ones waiting in THIS tab, oldest first (`PendingQuestion`: the core's request - `id`, `question`, `options`, `multiple`, `allowOther`, `step?`, `subagent?` - plus `expiresAt`). `answerQuestion` takes `{ choice: [label] }`, `{ other: text }` or `{ declined: true }` and returns false when the question is no longer waiting. How each ended is `questions` (`QuestionView[]`; never what was typed) |
 | `approvalMode` / `setApprovalMode(mode)` | the autopilot switch, live |
-| `approveAppToolCall(call, signal)` / `sampleForApp(request, approve, signal)` | for MCP Apps: an app's tool call through the agent's consent gate; an app's `sampling/createMessage` answered by the agent's model (the core's `Agent.sampleForApp`: checked, rate-limited, put to `approve`, no tools, none of the chat; its tokens count in `totalUsage` only, the answer goes to the caller only) - `<AgentChat>` wires both |
+| `approveAppToolCall(call, signal)` / `sampleForApp(request, approve, signal)` | for MCP Apps: an app's tool call through the agent's consent gate (its mode and rules, as for the model - autopilot asks nothing; "Always allow" kept for the page's life, `appToolGrants`); an app's `sampling/createMessage` answered by the agent's model (the core's `Agent.sampleForApp`: checked, rate-limited, put to `approve`, no tools, none of the chat; its tokens count in `totalUsage` only, the answer goes to the caller only) - `<AgentChat>` wires both |
 | `compact()` | summarise the stored transcript now |
 | `sessionId` / `loadChat(chat)` | the memory session; switch conversations |
 | `subagents`, `skills`, `discoveredTools`, `compactions`, `budget` | the rest of the run, folded. `subagents` is a **tree**: static subagents and the helpers the model started (`subagents.dynamic`), each node with `parentId` / `depth`, status, model, tokens, tool calls and time; `subagentTree(subagents)` nests it - see [docs/chat.md](docs/chat.md#subagents-and-helpers-the-tree) |
@@ -225,7 +225,9 @@ function Custom() {
 switch), `onEvent` (tap the raw event stream), `autoStart`, `maxEvents`,
 `approvals` (route consent requests into the hook; default true), `questions` (answer the
 model's `ask_user` questions in the hook when `askUser` is on without an `onQuestion` of the
-host's; default true), `watch` (follow the
+host's; default true), `appToolGrants` (where "Always allow" given to an MCP App's tool is kept:
+default one set for the page's life, so a rebuilt agent or a remounted chat keeps it and a
+reload forgets it), `watch` (follow the
 conversation's run in another tab of the site - default true; needs a `memory` the tabs share,
 `IndexedDBStore`). The queue behind `approve` /
 `deny` is exported for a host that builds the core's agent itself: `createApprovalQueue()` gives

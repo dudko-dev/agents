@@ -58,6 +58,14 @@ export interface UseAgentOptions {
   /** Cap the retained raw event log length (default 200; 0 = unbounded). */
   maxEvents?: number
   /**
+   * Where "Always allow" given to an MCP App's tool is kept (the tools by the rules' name,
+   * `server__tool`): handed to the core's `approveAppToolCall`, so a new agent - a `deps` change,
+   * a remount of the chat - keeps the grant. Default: one set for the page's life (this module's,
+   * shared by every `useAgent` of the page); a reload forgets it, as sampling's "Always for this
+   * app" is forgotten. Pass your own set to scope it differently.
+   */
+  appToolGrants?: Set<string>
+  /**
    * Route tool-consent requests into the hook (`pendingApprovals`, `approve`,
    * `deny`) when the config has no `toolApproval.onRequest` of its own
    * (default true). Render them with `<ToolApprovalPrompt>`, or your own UI.
@@ -190,8 +198,9 @@ export interface UseAgentReturn extends AgentUiState {
   setApprovalMode: (mode: ToolApprovalMode) => void
   /**
    * Ask the agent's consent gate about a tool call an MCP App wants to make (the core's
-   * `Agent.approveAppToolCall`: the same rules and modes, never silent for a write, "always
-   * allow" kept apart from the model's). The request joins `pendingApprovals` with `app` set,
+   * `Agent.approveAppToolCall`: the same rules and modes as the model's calls - 'autopilot' asks
+   * nothing -, "always allow" kept apart from the model's and for the page's life, not the
+   * agent's: `appToolGrants`). The request joins `pendingApprovals` with `app` set,
    * and waits across runs - a run ending or `stop()` does not answer it; `signal` does (the
    * app's frame going away). Resolves when the call may go; throws when it may not.
    */
@@ -238,6 +247,9 @@ export interface UseAgentReturn extends AgentUiState {
  * // <button disabled={!agent.isReady} onClick={() => agent.run(text)}>Run</button>
  * ```
  */
+/** "Always allow" given to MCP Apps' tools, for the page's life (`UseAgentOptions.appToolGrants`). */
+const pageAppToolGrants = new Set<string>()
+
 export const useAgent = (
   config: BrowserAgentConfig,
   options: UseAgentOptions = {},
@@ -665,6 +677,7 @@ export const useAgent = (
           })
         },
         signal,
+        { remembered: optionsRef.current.appToolGrants ?? pageAppToolGrants },
       )
     },
     [],

@@ -542,7 +542,7 @@ const de: Catalog = {
   'mcp.apps': 'Apps dieses Servers',
   'mcp.appsFor': 'Apps des Servers {name}',
   'mcp.appsNote':
-    'Die eigene Oberfläche eines Werkzeugs, im Chat in einem abgeschotteten Rahmen auf einer anderen Website angezeigt (agent-demo-apps.dudko.workers.dev): Sie kann diesen Chat, Ihre Schlüssel und Ihre Dateien nicht lesen. Jedes Werkzeug, das sie ausführen will, wird zuerst Ihnen vorgelegt. Standardmäßig aus.',
+    'Die eigene Oberfläche eines Werkzeugs, im Chat in einem abgeschotteten Rahmen auf einer anderen Website angezeigt (agent-demo-apps.dudko.workers.dev): Sie kann diesen Chat, Ihre Schlüssel und Ihre Dateien nicht lesen. Seine Werkzeuge folgen der Berechtigung, die Sie für Werkzeuge gewählt haben: Unter „Auto“ laufen sie ohne Nachfrage, sonst wird Ihnen eine Änderung zuerst vorgelegt. Standardmäßig aus.',
   'mcp.questionsNote':
     'Während eines Werkzeugaufrufs kann ein Server Sie bitten, ein Formular auszufüllen. Ihre Antwort geht nur an diesen Server: nie an den Assistenten, und sie wird nicht gespeichert.',
   'mcp.err.url':
@@ -707,7 +707,8 @@ const de: Catalog = {
   'awr.model': 'Modell',
   'awr.toolConsent': 'Erlaubnis für Werkzeuge',
   'awr.mode.autopilot': 'Auto',
-  'awr.mode.autopilotHint': 'Jedes Werkzeug ohne Nachfrage ausführen',
+  'awr.mode.autopilotHint':
+    'Nie fragen: Jedes Werkzeug läuft, das des Assistenten wie das einer App; eine Regel für ein Werkzeug gilt weiterhin',
   'awr.mode.askWrites': 'Fragen',
   'awr.mode.askWritesHint':
     'Nur lesende Werkzeuge sofort; vor allem fragen, was Code ausführt oder Daten ändert',

@@ -528,7 +528,7 @@ const cs: Catalog = {
   'mcp.apps': 'Aplikace z tohoto serveru',
   'mcp.appsFor': 'Aplikace serveru {name}',
   'mcp.appsNote':
-    'Vlastní rozhraní nástroje, zobrazené v chatu v izolovaném rámci na jiném webu (agent-demo-apps.dudko.workers.dev): nemůže číst tento chat, vaše klíče ani soubory. Každý nástroj, který chce spustit, se nejdřív zeptá vás. Ve výchozím stavu vypnuto.',
+    'Vlastní rozhraní nástroje, zobrazené v chatu v izolovaném rámci na jiném webu (agent-demo-apps.dudko.workers.dev): nemůže číst tento chat, vaše klíče ani soubory. Jeho nástroje se řídí oprávněním, které jste pro nástroje zvolili: v režimu Auto se spouštějí bez ptaní, jinak se na změnu nejdřív zeptá vás. Ve výchozím stavu vypnuto.',
   'mcp.questionsNote':
     'Během volání nástroje vás server může požádat o vyplnění formuláře. Odpověď jde jen tomu serveru: nikdy asistentovi a neuchovává se.',
   'mcp.err.url':
@@ -697,7 +697,8 @@ const cs: Catalog = {
   'awr.model': 'Model',
   'awr.toolConsent': 'Svolení k nástrojům',
   'awr.mode.autopilot': 'Auto',
-  'awr.mode.autopilotHint': 'Spouštět všechny nástroje bez ptaní',
+  'awr.mode.autopilotHint':
+    'Nikdy se neptát: spustí se každý nástroj, asistenta i aplikace; pravidlo nastavené pro nástroj platí dál',
   'awr.mode.askWrites': 'Ptát se',
   'awr.mode.askWritesHint':
     'Nástroje, které jen čtou, hned; ptát se před vším, co spouští kód nebo mění data',

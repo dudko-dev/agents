@@ -530,7 +530,7 @@ const sk: Catalog = {
   'mcp.apps': 'Aplikácie z tohto servera',
   'mcp.appsFor': 'Aplikácie servera {name}',
   'mcp.appsNote':
-    'Vlastné rozhranie nástroja, zobrazené v chate v izolovanom rámci na inej stránke (agent-demo-apps.dudko.workers.dev): nemôže čítať tento chat, vaše kľúče ani súbory. Každý nástroj, ktorý chce spustiť, sa najprv opýta vás. Predvolene vypnuté.',
+    'Vlastné rozhranie nástroja, zobrazené v chate v izolovanom rámci na inej stránke (agent-demo-apps.dudko.workers.dev): nemôže čítať tento chat, vaše kľúče ani súbory. Jeho nástroje sa riadia oprávnením, ktoré ste zvolili pre nástroje: v režime Auto sa spúšťajú bez pýtania, inak sa na zmenu najprv opýta vás. Predvolene vypnuté.',
   'mcp.questionsNote':
     'Počas volania nástroja vás server môže požiadať o vyplnenie formulára. Odpoveď ide len tomu serveru: nikdy asistentovi a neuchováva sa.',
   'mcp.err.url':
@@ -700,7 +700,8 @@ const sk: Catalog = {
   'awr.model': 'Model',
   'awr.toolConsent': 'Súhlas s nástrojmi',
   'awr.mode.autopilot': 'Auto',
-  'awr.mode.autopilotHint': 'Spúšťať všetky nástroje bez pýtania',
+  'awr.mode.autopilotHint':
+    'Nikdy sa nepýtať: spustí sa každý nástroj, asistenta aj aplikácie; pravidlo nastavené pre nástroj platí ďalej',
   'awr.mode.askWrites': 'Pýtať sa',
   'awr.mode.askWritesHint':
     'Nástroje, ktoré len čítajú, hneď; pýtať sa pred všetkým, čo spúšťa kód alebo mení údaje',

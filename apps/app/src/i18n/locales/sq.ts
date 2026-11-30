@@ -528,7 +528,7 @@ const sq: Catalog = {
   'mcp.apps': 'Aplikacionet e këtij serveri',
   'mcp.appsFor': 'Aplikacionet e serverit {name}',
   'mcp.appsNote':
-    'Ndërfaqja e vetë një mjeti, e shfaqur në bisedë në një kornizë të izoluar në një sajt tjetër (agent-demo-apps.dudko.workers.dev): nuk mund ta lexojë këtë bisedë, çelësat apo skedarët tuaj. Çdo mjet që dëshiron të ekzekutojë ju kërkohet më parë juve. Joaktiv si parazgjedhje.',
+    'Ndërfaqja e vetë një mjeti, e shfaqur në bisedë në një kornizë të izoluar në një sajt tjetër (agent-demo-apps.dudko.workers.dev): nuk mund ta lexojë këtë bisedë, çelësat apo skedarët tuaj. Mjetet e tij ndjekin lejen që keni zgjedhur për mjetet: nën Auto ekzekutohen pa pyetur, përndryshe një ndryshim ju kërkohet më parë juve. Joaktiv si parazgjedhje.',
   'mcp.questionsNote':
     'Gjatë thirrjes së një mjeti, një server mund t’ju kërkojë të plotësoni një formular. Përgjigjja juaj shkon vetëm te ai server: kurrë te asistenti, dhe nuk ruhet.',
   'mcp.err.url':
@@ -690,7 +690,8 @@ const sq: Catalog = {
   'awr.model': 'Modeli',
   'awr.toolConsent': 'Leje për mjetet',
   'awr.mode.autopilot': 'Auto',
-  'awr.mode.autopilotHint': 'Ekzekuto çdo mjet pa pyetur',
+  'awr.mode.autopilotHint':
+    'Mos pyet kurrë: ekzekutohet çdo mjet, i asistentit dhe i një aplikacioni; një rregull i vendosur për një mjet vlen ende',
   'awr.mode.askWrites': 'Pyet',
   'awr.mode.askWritesHint':
     'Mjetet që vetëm lexojnë menjëherë; pyet përpara gjithçkaje që ekzekuton kod ose ndryshon të dhëna',

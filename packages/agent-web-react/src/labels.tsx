@@ -663,7 +663,10 @@ export const defaultLabels: AgentLabels = {
   thinking: 'Thinking',
   toolConsent: 'Tool consent',
   modes: {
-    autopilot: { label: 'Auto', hint: 'Autopilot — run every tool without asking' },
+    autopilot: {
+      label: 'Auto',
+      hint: 'Never ask: every tool runs - the assistant’s and an app’s. Per-tool rules still apply',
+    },
     'ask-writes': {
       label: 'Ask',
       hint: 'Run read-only tools freely; ask before anything that may change state',

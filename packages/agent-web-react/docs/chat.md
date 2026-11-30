@@ -826,9 +826,11 @@ What the user sees:
   - a **tool call** - "The app “travel” wants to run `flights.book`", its arguments, "Asked by
     the app, not by the agent. This tool changes data on the server “travel”." - **Allow once**,
     **Always allow**, **Deny**. It is the agent's own consent gate (`useAgent().approveAppToolCall`,
-    the core's `approveAppToolCall`): the same rules and modes, except that an app never writes
-    silently - under autopilot its writes still ask - and "Always allow" given to an app is the
-    app's alone. Read-only tools of its server run without a prompt. Denied, the app gets an
+    the core's `approveAppToolCall`): the same rules and modes as the agent's own calls - under
+    Auto (autopilot) nothing is asked, under Ask a write is, a per-tool rule (`'ask'` / `'deny'`)
+    wins over every mode - and "Always allow" given to an app is the app's alone, kept for the
+    page's life (`useAgent`'s `appToolGrants`: a rebuilt agent or a remounted chat keeps it, a
+    reload forgets it). Read-only tools of its server run without a prompt. Denied, the app gets an
     error. While a request waits the frame says "waiting for you";
   - a **link** - "The app “travel” wants to open a link. Open it?" with the address, its **host
     highlighted**, and "Opens in a new tab, outside this chat." It opens only on **Open** (in a new

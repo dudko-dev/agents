@@ -67,12 +67,12 @@ const ca: Catalog = {
   'tiers.mediumHint': 'Fa la major part de la feina.',
   'tiers.cheap': 'Ràpid',
   'tiers.single':
-    'El xat fa servir {model} per a tot. Aquests tres tornen a aplicar-se quan trieu «Automàtic» al xat.',
+    'El xat fa servir {model} per a tot. Aquests tres tornen a aplicar-se quan trieu «Auto» al xat.',
   'tiers.cheapHint': 'Passos senzills, al cost més baix.',
   'tiers.acrossHint':
     'Cada paper es tria entre tots els teus proveïdors: el més potent per a «Intel·ligent», el de millor relació qualitat-preu per a «Equilibrat», el més barat per a «Ràpid». Cada crida va al seu propi proveïdor, amb la seva pròpia clau.',
   'tiers.fallback':
-    'La teva tria, {model} ({provider}), ara no està disponible, així que aquest paper fa servir «Automàtic».',
+    'La teva tria, {model} ({provider}), ara no està disponible, així que aquest paper fa servir «Auto».',
   'tiers.inUse': 'En ús',
   'tiers.inUseHere': 'En ús',
   'tiers.inUseElsewhere': 'En ús: {model} · {provider}',
@@ -541,7 +541,7 @@ const ca: Catalog = {
   'mcp.apps': 'Apps d’aquest servidor',
   'mcp.appsFor': 'Apps del servidor {name}',
   'mcp.appsNote':
-    'La interfície pròpia d’una eina, mostrada al xat en un marc aïllat en un altre lloc (agent-demo-apps.dudko.workers.dev): no pot llegir aquest xat, les vostres claus ni els vostres fitxers. Cada eina que vulgui executar se us pregunta primer. Desactivat per defecte.',
+    'La interfície pròpia d’una eina, mostrada al xat en un marc aïllat en un altre lloc (agent-demo-apps.dudko.workers.dev): no pot llegir aquest xat, les vostres claus ni els vostres fitxers. Les seves eines segueixen el permís que heu triat per a les eines: amb «Auto» s’executen sense preguntar; si no, un canvi se us pregunta primer. Desactivat per defecte.',
   'mcp.questionsNote':
     'Durant una crida a una eina, un servidor us pot demanar que ompliu un formulari. La vostra resposta va només a aquest servidor: mai a l’assistent, i no es desa.',
   'mcp.err.url':
@@ -707,7 +707,8 @@ const ca: Catalog = {
   'awr.model': 'Model',
   'awr.toolConsent': 'Permís per a les eines',
   'awr.mode.autopilot': 'Auto',
-  'awr.mode.autopilotHint': 'Executa qualsevol eina sense preguntar',
+  'awr.mode.autopilotHint':
+    'No preguntar mai: s’executa qualsevol eina, de l’assistent i d’una aplicació; una regla posada a una eina continua valent',
   'awr.mode.askWrites': 'Pregunta',
   'awr.mode.askWritesHint':
     'Les eines de només lectura, de seguida; pregunta abans de tot el que executi codi o canviï dades',

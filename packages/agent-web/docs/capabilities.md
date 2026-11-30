@@ -1221,14 +1221,19 @@ connection's elicitation session when there is one (a 2025 server's question mus
 the wrong call: on those revisions an app's call waits for the server's other calls, a question
 included; on 2026-07-28 it does not). It does not ask the user: consent is the agent's.
 
-**Consent: `agent.approveAppToolCall`.** The agent's own gate - `toolApproval.rules`, `onRequest`,
-`timeoutMs` - with two differences:
+**Consent: `agent.approveAppToolCall(call, onEvent?, signal?, options?)`.** The agent's own gate -
+`toolApproval.mode`, `rules`, `onRequest`, `timeoutMs` - exactly as for the model's calls:
 
-- under `'autopilot'` an app's write still asks; read-only tools (`readOnlyHint`) run, as under
-  `'ask-writes'`. `'read-only'` refuses its writes, `'ask-all'` asks for everything, a rule wins.
-  An app never writes silently, whatever the model is allowed;
+- `'autopilot'` asks nothing: an app's read, write and destructive tool alike run (the person
+  chose a mode that never asks); `'ask-writes'` runs read-only tools (`readOnlyHint`) and asks
+  before the rest; `'ask-all'` asks for everything; `'read-only'` refuses its writes. A rule wins
+  over every mode - `'ask'` asks under autopilot too, `'deny'` refuses: the way to keep one tool
+  gated;
 - "always allow" given to an app is remembered for apps only: the model's calls of the same tool
-  still ask, and the model's "always allow" does not let an app through.
+  still ask, and the model's "always allow" does not let an app through. It is kept in
+  `options.remembered` when the host passes a `Set` (the gate reads and adds to it, so a new
+  agent given the same set keeps the grant - the React package's `useAgent` keeps one for the
+  page's life), else in a set of this agent's.
 
 The request (`ToolApprovalRequest`, and the `tool.approval-requested` event) carries
 `app: { server, tool, resourceUri }`: a UI says the APP asks. `name` is the key the rules match

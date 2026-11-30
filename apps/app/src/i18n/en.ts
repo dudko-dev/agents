@@ -548,7 +548,7 @@ export const en = {
   'mcp.apps': 'Apps from this server',
   'mcp.appsFor': 'Apps of the server {name}',
   'mcp.appsNote':
-    'A tool’s own interface, shown in the chat in a sandboxed frame on another site (agent-demo-apps.dudko.workers.dev): it cannot read this chat, your keys or your files. Every tool it wants to run is asked of you first. Off by default.',
+    'A tool’s own interface, shown in the chat in a sandboxed frame on another site (agent-demo-apps.dudko.workers.dev): it cannot read this chat, your keys or your files. Its tools follow the permission you chose for tools: under Auto they run without asking, otherwise a change is asked of you first. Off by default.',
   'mcp.questionsNote':
     'During a tool call a server may ask you to fill in a form. Your answer goes to that server only: never to the assistant, and it is not kept.',
   'mcp.err.url':
@@ -711,7 +711,8 @@ export const en = {
   'awr.model': 'Model',
   'awr.toolConsent': 'Permission to run tools',
   'awr.mode.autopilot': 'Auto',
-  'awr.mode.autopilotHint': 'Run every tool without asking',
+  'awr.mode.autopilotHint':
+    'Never ask: every tool runs, the assistant’s and an app’s; a rule set for a tool still applies',
   'awr.mode.askWrites': 'Ask',
   'awr.mode.askWritesHint':
     'Run tools that only read; ask before anything that runs code or changes data',

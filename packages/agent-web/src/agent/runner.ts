@@ -320,10 +320,13 @@ export interface Agent {
   reloadLearnedSkills(): Promise<Skill[]>
   /**
    * Ask this agent's consent gate about a tool call an MCP App wants to make (`./mcp` with
-   * `apps: true`: the app's `tools/call`), not the model. The same `toolApproval` - its rules,
-   * its handler (`onRequest`), its timeout - with two differences: under 'autopilot' a write
-   * still asks (an app never writes silently; read-only tools run, as in 'ask-writes'), and
-   * "always allow" given to an app is remembered for apps only, apart from the model's.
+   * `apps: true`: the app's `tools/call`), not the model. The same `toolApproval` - its mode,
+   * its rules, its handler (`onRequest`), its timeout - as the model's calls: 'autopilot' asks
+   * nothing (writes and destructive tools included: the mode the person chose), an explicit
+   * rule still wins ('ask' asks, 'deny' refuses), 'ask-writes' / 'ask-all' / 'read-only' as for
+   * the model. One difference: "always allow" given to an app is remembered for apps only, apart
+   * from the model's - in `options.remembered` when the host passes a set (so it outlives this
+   * agent: a host that builds a new agent keeps it), else in a set of this agent's.
    * `onEvent` receives `tool.approval-requested` (with `app`) and `tool.approval-resolved`; a UI
    * shows the request as the app's. Resolves when the call may go; throws `ToolDeniedError`.
    * Make the call afterwards with `ConnectedMcp.apps.callAppTool`.
@@ -332,6 +335,7 @@ export interface Agent {
     call: AppToolCallRequest,
     onEvent?: (event: AgentEvent) => void,
     signal?: AbortSignal,
+    options?: AppToolCallOptions,
   ): Promise<void>
   /**
    * Answer a completion an MCP App asks for (its `sampling/createMessage`) with this agent's
@@ -389,6 +393,16 @@ export interface AppSamplingOptions {
   onEvent?: (event: AgentEvent) => void
   /** The memory session whose `sessionUsage` is charged (default `config.sessionId`). */
   sessionId?: string
+}
+
+/** How `Agent.approveAppToolCall` keeps an app's "always allow". */
+export interface AppToolCallOptions {
+  /**
+   * The tools (by the rules' name, `server__tool`) apps were given "always allow" for. The gate
+   * reads it and adds to it; a host that keeps one set for the page's life (the React package's
+   * `useAgent` does) keeps the grant across new agents. Absent: a set of this agent's.
+   */
+  remembered?: Set<string>
 }
 
 /** A tool call an MCP App asks for (see `Agent.approveAppToolCall`). */
@@ -2079,14 +2093,15 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
       }))
     },
     listLearnedSkills: () => (learning ? learning.learned().map((s) => ({ ...s })) : []),
-    approveAppToolCall: (call, onEvent, signal) =>
+    approveAppToolCall: (call, onEvent, signal, options) =>
       gateToolCall(
-        // The agent's policy, but never 'autopilot' for an app, and "always allow" kept apart.
+        // The agent's policy as it is ('autopilot' asks nothing, for an app too: the person's
+        // choice; the rules still win), with "always allow" kept apart from the model's.
         {
-          mode: approval.mode === 'autopilot' ? 'ask-writes' : approval.mode,
+          mode: approval.mode,
           config: approval.config,
           timeoutMs: approval.timeoutMs,
-          remembered: appRemembered,
+          remembered: options?.remembered instanceof Set ? options.remembered : appRemembered,
           mcpSkillGrants: approval.mcpSkillGrants,
         },
         {
