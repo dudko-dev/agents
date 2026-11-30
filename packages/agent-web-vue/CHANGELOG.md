@@ -1,3 +1,9 @@
+# 0.0.2 / 2026-11-30
+
+### :tada: Enhancements
+- No source maps in the package (#199). Depends on `@dudko.dev/agent-web-ui` 0.0.3
+- Docs: the README introduces the whole family - a table of the eight packages with their pages on agent.dudko.dev - and its header links this package's docs page (#200). The core's vault is `VaultCredentialStore` (the README named a class that does not exist)
+
 # 0.0.1 / 2026-11-30
 
 ### :tada: Enhancements

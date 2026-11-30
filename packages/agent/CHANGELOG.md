@@ -1,3 +1,8 @@
+# 0.0.62 / 2026-11-30
+
+### :tada: Enhancements
+- Docs only: the README introduces the whole family - a table of the eight packages with their pages on agent.dudko.dev - and its header links this package's docs page (#200); learning's tools are refused by a `toolApproval.rules` entry (the README said `toolRules`, which does not exist)
+
 # 0.0.61 / 2026-11-30
 
 ### :tada: Enhancements

@@ -1,3 +1,9 @@
+# 0.0.47 / 2026-11-30
+
+### :tada: Enhancements
+- No source maps in the package: 3.5 MB -> 1.5 MB unpacked (#199). Depends on `@dudko.dev/agent-web-ui` 0.0.3
+- Docs: the README introduces the whole family - a table of the eight packages with their pages on agent.dudko.dev - and its header links this package's docs page (#200). `useAgent`'s options list `followUp`; `useMcp`'s return lists `oauthRegistration` and `apps`, its options `apps`; `AgentUiState` links to the ui package's types (the old link was a 404); an MCP App's calls ask nothing under Auto with core 0.0.53 or later
+
 # 0.0.46 / 2026-11-30
 
 ### :tada: Enhancements

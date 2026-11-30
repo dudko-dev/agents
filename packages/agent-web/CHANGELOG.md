@@ -1,3 +1,9 @@
+# 0.0.54 / 2026-11-30
+
+### :tada: Enhancements
+- No source maps in the package or in the standalone `dist/agent-web.js`, and no `agent-web-<version>.min.js.map` release asset: they were most of the unpacked size (13.9 MB -> 3.8 MB) and nothing reads them at run time (#199)
+- Docs: the README introduces the whole family - a table of the eight packages with their pages on agent.dudko.dev - and its header links this package's docs page (#200). The install line is `npm install @dudko.dev/agent-web`: `ai`, `zod` and `idb` are its dependencies (add `zod` to your own package only when your code imports it). Two bullets of the docs list no longer repeat their own text; `docs/security.md` points at `@dudko.dev/agent-web-ui` for the frame's security core
+
 # 0.0.53 / 2026-11-30
 
 ### :tada: Enhancements

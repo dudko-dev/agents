@@ -1,3 +1,9 @@
+# 0.0.3 / 2026-11-30
+
+### :tada: Enhancements
+- No source maps in the package: 7.7 MB -> 3.3 MB unpacked (#199)
+- Docs: the README introduces the whole family - a table of the eight packages with their pages on agent.dudko.dev - and its header links this package's docs page (#200). The web component is the React chat with React bundled inside; Vue, Angular and Svelte are thin bindings of `./controller` (the README said all were built on this package)
+
 # 0.0.2 / 2026-11-30
 
 ### :tada: Enhancements
