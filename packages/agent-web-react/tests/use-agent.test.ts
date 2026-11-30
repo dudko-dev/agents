@@ -53,3 +53,69 @@ for (const strict of [false, true]) {
     await hook.unmount()
   })
 }
+
+const answering = (text: string) =>
+  scriptedModel((info): Reply => {
+    switch (stageOf(info)) {
+      case 'planner':
+        return { text: JSON.stringify({ thought: 'Say.', steps: [{ description: 'Say' }] }) }
+      case 'replanner':
+        return { text: JSON.stringify({ decision: 'finish', reason: 'done' }) }
+      default:
+        return { text }
+    }
+  })
+
+test('useAgent: the methods keep their identity across renders and a rebuild; deps rebuild the agent and keep the transcript', async () => {
+  const first = answering('first').model
+  const second = answering('second').model
+  const hook = renderHook(
+    (p: { model: unknown; deps: unknown[] }) =>
+      useAgent({ model: p.model as never, toolMode: 'native' }, { deps: p.deps }),
+    { model: first, deps: [1] },
+  )
+  await hook.settle(() => hook.result.current.status === 'ready', 'the agent')
+  const { run, approve, loadChat } = hook.result.current
+  const agentBefore = hook.result.current.agent
+  await run('one')
+  await hook.settle()
+  // A new config without a deps change: no rebuild.
+  await hook.commit({ model: second, deps: [1] })
+  await hook.settle()
+  assert.equal(hook.result.current.agent, agentBefore, 'no rebuild without a deps change')
+  // deps changed: a new agent from the latest config, the transcript kept.
+  await hook.commit({ model: second, deps: [2] })
+  await hook.settle(
+    () => hook.result.current.status === 'ready' && hook.result.current.agent !== agentBefore,
+    'the new agent',
+  )
+  await hook.result.current.run('two')
+  await hook.settle()
+  const answers = hook.result.current.messages.filter((m) => m.role === 'assistant')
+  assert.deepEqual(
+    answers.map((m) => m.content),
+    ['first', 'second'],
+  )
+  assert.equal(hook.result.current.run, run)
+  assert.equal(hook.result.current.approve, approve)
+  assert.equal(hook.result.current.loadChat, loadChat)
+  await hook.unmount()
+})
+
+test('useAgent: a call made before the hook’s effects ran (a child’s mount effect) still reaches it', async () => {
+  const { model } = answering('ok')
+  const hook = renderHook(() => useAgent({ model, toolMode: 'native' }), undefined)
+  // Rendered and committed, the effects not run yet: what a child's mount effect would see.
+  await hook.commit()
+  assert.equal(hook.result.current.sessionId, 'default')
+  hook.result.current.loadChat({
+    sessionId: 'saved',
+    messages: [{ id: 'm1', role: 'user', content: 'from before' }],
+  })
+  hook.result.current.setApprovalMode('read-only')
+  await hook.settle(() => hook.result.current.status === 'ready', 'the agent')
+  assert.equal(hook.result.current.sessionId, 'saved')
+  assert.equal(hook.result.current.messages[0]?.content, 'from before')
+  assert.equal(hook.result.current.approvalMode, 'read-only')
+  await hook.unmount()
+})

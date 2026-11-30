@@ -32,16 +32,36 @@ every name it exported before (its `tests/exports.test.ts` pins the list).
 - **One copy on a page.** The React package imports this one (`external` in its tsup config) and
   never bundles it - its `tests/entries.test.ts` fails on a copy. Don't re-implement anything of
   this package in a binding.
+- **Bindings wrap the controller, never re-implement it.** Building the agent, folding its events,
+  run / stop / steer, the consent and question queues, other tabs, usage: all of it is
+  `createAgentController` (`./controller`). React's `useAgent` is the controller +
+  `useSyncExternalStore`; the web component and the Vue / Angular / Svelte bindings create one,
+  subscribe, render its snapshot and call its methods. A change to what the agent does in a view
+  is made HERE, with its test in `tests/controller.test.ts` - never in one binding.
 
 ## Layout
 
 - Entries (tsup): `src/index.ts` (`.`), `src/mcp-app-entry.ts` (`./mcp-app`),
   `src/mcp-app-sandbox.ts` (`./mcp-app-sandbox`), `src/pipeline.ts` (`./pipeline`),
-  `src/canvas/index.ts` (`./canvas`), `src/markdown/index.ts` (`./markdown`); `styles.css` and
+  `src/canvas/index.ts` (`./canvas`), `src/markdown/index.ts` (`./markdown`),
+  `src/controller.ts` (`./controller`); `styles.css` and
   `pipeline.css` copied verbatim into `dist`.
   The entries are `export *` of their modules: everything a module exports is public. The chat's
   labels per language: `src/locales/index.ts` (`./locales`) and one entry per language,
   `src/locales/<tag>.ts` (`./locales/<tag>`, `dist/locales/`) - see "The chat in 33 languages".
+- `src/controller.ts` — the `./controller` entry: `createAgentController(config, options)` (the
+  agent as a store: `getSnapshot` - frozen, the same object until a change, a new one after -,
+  `subscribe` - called after a change, never at once -, the methods of `useAgent`, `update(config,
+  { options, rebuild })`, `dispose()`), `createInitialAgentSnapshot`, the types
+  (`AgentControllerOptions`, `AgentControllerSnapshot`, `AgentControllerActions`, `RunGoalOptions`,
+  `ApproveOptions`, `AppToolCall`). Moved out of the React package's `use-agent.ts`, line for line.
+  Its own entry because it imports the core's `createAgent` / `createRunControl` at run time: the
+  main entry must not (`tests/entries.test.ts`). `dispose` is a guard: the run aborted, every queue
+  answered, the build dropped, the watch and the notebook's follower closed, the listeners let go,
+  the state frozen - `tests/controller.test.ts` counts channels, timers and listeners (a counted
+  `BroadcastChannel`, wrapped timers, a `WeakRef` + `gc`), each with a mutation check. The page's
+  "always allow" for MCP Apps' tools (`pageAppToolGrants`) is this module's: one set for every
+  controller of the page.
 - `src/state.ts` — `agentStateReducer`, `createInitialAgentState`, `AgentAction`, the small
   selectors (`agentStatusOf`, `pendingApprovalsOf`, `subagentTree`, `lessonsOf`, …).
 - `src/types.ts` — `AgentUiState` and every view type (`StepView`, `ToolCallView`, `ChatMessage`,

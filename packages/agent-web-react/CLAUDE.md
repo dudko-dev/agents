@@ -35,8 +35,21 @@ against its production build.
   …: a `tests/…` named below for a moved file is there); what renders React stays in `tests/`
   here, the browser tests in `e2e/` here. Keep the ui package's peer range on the core the same
   as this package's.
-- **`useAgent` is the seam.** It builds the agent, streams events into
-  `AgentUiState`, and exposes `run/stop/reset/reload`. Everything else composes it.
+- **`useAgent` is the seam - and it is the controller + React.** Building the agent, streaming
+  its events into `AgentUiState`, `run/stop/reset/reload`, consent, questions, other tabs: all of
+  it is `@dudko.dev/agent-web-ui/controller`'s `createAgentController` (that package's
+  `src/controller.ts`, its tests in `tests/controller.test.ts`). The hook keeps ONLY the React
+  wiring: the controller made in a mount effect (never in render: making one builds the agent and
+  opens channels) and disposed in its cleanup - StrictMode's second mount gets a new one; the
+  first render shows `createInitialAgentSnapshot(config)`; the latest config and options handed
+  over after every render (`update(config, { options, rebuild: false })`), a rebuild when `deps`
+  change (not for the deps it was made with); `useSyncExternalStore` over `subscribe` /
+  `getSnapshot`; methods of a stable identity for the component's life that reach the current
+  controller - and the calls that change the view or the agent to come (`loadChat`, `reset`,
+  `reload`, `setApprovalMode`, `discardUndelivered`) made before it exists (a child's mount effects
+  run before the parent's) are kept and replayed on it in order; `agent` read from the controller
+  at render. A change to what the agent does goes into the controller, never here. Everything else
+  composes the hook.
 - **Optional peers.** `react`, `react-dom`, and `@dudko.dev/agent-web` are peers.
   Model providers / WebLLM are the **core's** optional peers — this package never
   imports them directly.
@@ -51,8 +64,8 @@ against its production build.
 
 - `agent-web-ui/src/state.ts` — the pure `agentStateReducer` + `createInitialAgentState`.
 - `agent-web-ui/src/types.ts` — `AgentUiState`, `ChatMessage`, `StepView`, `ToolCallView`, …
-- `src/hooks/` — `use-agent` (the hook; `send` / `stopSubagent` steer a running agent
-  through the core's `RunControl`), `use-credentials` (vault),
+- `src/hooks/` — `use-agent` (the hook: the ui package's controller + React, see above; `send` /
+  `stopSubagent` steer a running agent through the core's `RunControl`), `use-credentials` (vault),
   `use-local-model` (any on-device runtime as an engine) + `use-webllm-model`
   (its WebLLM engine), `use-mcp` (remote MCP + OAuth round-trip; every OAuth provider is built
   by `newMcpOAuthProvider` - it refuses `oauth.registration` `'cimd'` / `'dcr'` on a core that does
@@ -100,7 +113,7 @@ against its production build.
   read, the engines) and `e2e/voice.spec.ts` (the demo: Chromium's fake microphone, a voice
   message transcribed, read aloud with a stubbed `speechSynthesis`, a refused microphone) - each
   with a mutation check. The demo turns on `voiceMessage` and `readAloud` (the device's voices).
-- `agent-web-ui/src/approval-queue.ts` — `createApprovalQueue`, the consent queue behind `useAgent`'s
+- `agent-web-ui/src/approval-queue.ts` — `createApprovalQueue`, the consent queue behind the controller's (`useAgent`'s)
   `approve` / `deny` (the core's `onRequest`): a request whose `signal` aborts (the core's
   `timeoutMs`, a stop) leaves it, so no stale resolver is kept. `tests/approval-queue.test.ts`.
 - `agent-web-ui/src/chat-history.ts` — `ChatHistoryStore` (raw IndexedDB, memory fallback). Its connection is

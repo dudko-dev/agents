@@ -37,7 +37,7 @@ const requiresOf = (file: string): string[] => [
   ...new Set([...read(file).matchAll(/require\(["']([^"']+)["']\)/g)].map((m) => m[1])),
 ]
 
-const ENTRIES = ['index', 'mcp-app', 'mcp-app-sandbox', 'pipeline', 'canvas']
+const ENTRIES = ['index', 'mcp-app', 'mcp-app-sandbox', 'pipeline', 'canvas', 'controller']
 
 test('every entry imports the core and its own chunks only: no React, no framework', () => {
   const allowed = /^(@dudko\.dev\/agent-web|\.\/chunk-[\w-]+\.js)$/
@@ -229,6 +229,36 @@ test('the pipeline entry adds no runtime dependency: the core and its own chunks
   assert.equal(typeof pipeline.defaultPipelineLabels, 'object')
 })
 
+test('main entry (and every chunk it loads) builds no agent: the controller is ./controller', () => {
+  for (const file of [...graphOf('index.js'), 'index.cjs']) {
+    assert.doesNotMatch(
+      read(file),
+      /\bcreateAgent\b|\bcreateRunControl\b|createAgentController/,
+      `${file} must not import the core's createAgent - that is ./controller`,
+    )
+  }
+  for (const name of ['createAgentController', 'createInitialAgentSnapshot']) {
+    assert.equal(name in main, false, `${name} lives in ./controller`)
+  }
+})
+
+test('the controller entry: the core and its own chunks; createAgentController and its initial snapshot', async () => {
+  for (const file of graphOf('controller.js')) {
+    for (const [, target] of read(file).matchAll(statements)) {
+      assert.match(
+        target,
+        /^(@dudko\.dev\/agent-web|\.\/chunk-[\w-]+\.js)$/,
+        `${file} imports ${target}`,
+      )
+    }
+  }
+  assert.deepEqual(requiresOf('controller.cjs'), ['@dudko.dev/agent-web'])
+  const controller = (await import('../dist/controller.js')) as Record<string, unknown>
+  for (const name of ['createAgentController', 'createInitialAgentSnapshot']) {
+    assert.equal(typeof controller[name], 'function', `${name} is exported`)
+  }
+})
+
 test('every entry loads as CommonJS too', () => {
   const require = createRequire(import.meta.url)
   for (const entry of ENTRIES) {
@@ -245,7 +275,14 @@ test('package.json: every entry for both module systems, the stylesheets, peers 
     private?: boolean
     repository?: { url: string; directory: string }
   }
-  for (const key of ['.', './mcp-app', './mcp-app-sandbox', './pipeline', './canvas']) {
+  for (const key of [
+    '.',
+    './mcp-app',
+    './mcp-app-sandbox',
+    './pipeline',
+    './canvas',
+    './controller',
+  ]) {
     const entry = pkg.exports[key] as {
       import: { types: string; default: string }
       require: { types: string; default: string }
