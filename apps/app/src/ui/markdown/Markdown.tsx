@@ -15,8 +15,10 @@ const plainText = (runs: Inline[]): string =>
     .join('')
 
 /**
- * `inLink`: inside a link's or a file button's words, where a code span that is a path is only
- * code (a button is never put inside another, or inside a link).
+ * `inLink`: inside a link's or a file link's words, where nothing is a link or a file again - a
+ * link there is its words, a code span that is a path only code (`parse.ts` makes none there
+ * either; this holds for any runs): no `<a>` inside an `<a>` or inside the file's control, no
+ * control inside a link.
  */
 const inlines = (runs: Inline[], key: string, inLink = false): ReactNode[] =>
   runs.map((r, i) => {
@@ -27,7 +29,7 @@ const inlines = (runs: Inline[], key: string, inLink = false): ReactNode[] =>
       case 'br':
         return <br key={k} />
       case 'code':
-        // A code span that is a workspace path: the file's button, when the workspace has it.
+        // A code span that is a workspace path: the file's link, when the workspace has it.
         return r.path && !inLink ? (
           // Its words ARE the path: named by the file's name alone ("Open notes.txt").
           <WorkspaceFileLink key={k} path={r.path}>
@@ -43,13 +45,15 @@ const inlines = (runs: Inline[], key: string, inLink = false): ReactNode[] =>
       case 'del':
         return <del key={k}>{inlines(r.c, k, inLink)}</del>
       case 'link':
-        return (
+        return inLink ? (
+          <Fragment key={k}>{inlines(r.c, k, true)}</Fragment>
+        ) : (
           <a key={k} href={r.href} target="_blank" rel="noreferrer noopener">
             {inlines(r.c, k, true)}
           </a>
         )
       case 'file':
-        // A link to a workspace file: a button that opens it in the page (the React package's
+        // A link to a workspace file: a control that opens it in the page (the React package's
         // viewer / preview), never an `<a href>`; a file the workspace does not have is its words.
         return inLink ? (
           <Fragment key={k}>{inlines(r.c, k, true)}</Fragment>

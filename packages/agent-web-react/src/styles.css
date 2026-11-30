@@ -3694,26 +3694,23 @@
   right: max(8px, env(safe-area-inset-right, 0px));
 }
 
-/* ── A link in an answer to a workspace file: a button that reads as a link ─── */
+/* ── A link in an answer to a workspace file: inline text that reads as a link ───
+   A span (role="button"), never a <button>: a button is one box, and its words could not
+   break across lines with the text around them. */
 .awr-filelink {
-  display: inline;
-  padding: 0;
-  margin: 0;
-  border: 0;
-  background: none;
   color: var(--awr-accent);
-  font: inherit;
-  line-height: inherit;
-  text-align: inherit;
   text-decoration: underline;
   text-underline-offset: 2px;
-  overflow-wrap: anywhere;
   cursor: pointer;
+  border-radius: 2px;
+  -webkit-tap-highlight-color: transparent;
+}
+.awr-filelink:hover {
+  text-decoration-thickness: 2px;
 }
 .awr-filelink:focus-visible {
   outline: 2px solid var(--awr-accent);
   outline-offset: 2px;
-  border-radius: 2px;
 }
 .awr-filelink code {
   color: inherit;

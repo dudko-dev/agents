@@ -4,10 +4,11 @@
  * lists (one level of nesting), task boxes as text, code blocks, quotes, rules, GFM tables, and
  * inline **bold**, *italic*, ~~struck~~, `code`, links and bare URLs. Raw HTML stays text. A link
  * is a link only for http(s) and mailto - anything else (`javascript:`, `data:`) is its text -,
- * or a FILE when its destination is a workspace path (`workspaceLinkPath`: the React package's
- * `workspacePathOf`, after percent-decoding): `{ t: 'file' }`, which `Markdown.tsx` draws as a
- * button that opens the file - only if the workspace has it, else as the link's words. A code
- * span whose whole content is such a path carries it too (`path`), for the same button.
+ * or a FILE when its destination is a workspace path (bare or in `<…>`, with an optional title;
+ * the React package's `workspacePathOf`, after percent-decoding): `{ t: 'file' }`, which
+ * `Markdown.tsx` draws as a link-styled control that opens the file - only if the workspace has
+ * it, else as the link's words. A code span whose whole content is such a path carries it too
+ * (`path`), for the same control. A link's words hold no link of their own: no bare URL, no path.
  *
  * An answer is drawn while it is written: `stream.ts` has the rules for a text that is not
  * finished (what is held back, what is drawn as if closed), so that nothing already on the
@@ -55,18 +56,28 @@ const decoded = (s: string): string => {
   }
 }
 
+/** The longest workspace path (the React package's `workspacePathOf` refuses a longer one). */
+const PATH_MAX = 512
+/**
+ * The longest destination that can still name such a path: each of its characters written at
+ * most as `%E2%80%AE` (nine characters for one). A longer one is refused before it is read.
+ */
+const DEST_MAX = 9 * PATH_MAX
+/** The longest title a link to a file may carry - as long as a path. */
+const TITLE_MAX = PATH_MAX
+
 /**
  * The workspace path a link's destination (what is between its parentheses) names, or
- * `undefined`: bare or in `<…>`, with an optional `"title"` / `'title'` after it, percent-decoded
- * BEFORE the check - `%2e%2e` is `..`, `%2F%2Fhost` is `//host`, `%5C` a backslash, all refused -
- * and then the React package's `workspacePathOf`, the rules its file chips use (absolute, no
- * `..` / `.` / empty segment, no `//host`, no backslash or control character, never normalised).
+ * `undefined` - read exactly as an answer's link is (`parseInline`'s file links): bare or in
+ * `<…>` (which may hold spaces and parentheses), with an optional `"title"` / `'title'` after
+ * it, percent-decoded BEFORE the check - `%2e%2e` is `..`, `%2F%2Fhost` is `//host`, `%5C` a
+ * backslash, all refused - and then the React package's `workspacePathOf`, the rules its file
+ * chips use (absolute, no `..` / `.` / empty segment, no `//host`, no backslash or control
+ * character, never normalised).
  */
 export const workspaceLinkPath = (raw: string): string | undefined => {
-  const inner = raw.trim()
-  const m = /^(?:<([^<>\n]+)>|([^\s<>]+))(?:\s+(?:"[^"\n]*"|'[^'\n]*'))?$/.exec(inner)
-  const dest = m?.[1] ?? m?.[2]
-  return dest === undefined ? undefined : workspacePathOf(decoded(dest))
+  const runs = parseInline(`[x](${raw})`)
+  return runs.length === 1 && runs[0].t === 'file' ? runs[0].path : undefined
 }
 
 /** A URL a link may point to. */
@@ -126,9 +137,10 @@ const pushText = (out: Inline[], v: string) => {
  * Inline runs of one paragraph, heading, list item or table cell. A single scan, linear in the
  * text (no backtracking regex: a long line of unmatched `**`, `_`, backticks or brackets costs
  * the same as plain text): code spans first, then links and bare URLs, then emphasis matched
- * with one opener stack per kind of delimiter.
+ * with one opener stack per kind of delimiter. `words`: the words of a link, where nothing is a
+ * link again - a bare URL is text, a code span is no path.
  */
-export const parseInline = (source: string, depth = 0, tail = false): Inline[] => {
+export const parseInline = (source: string, depth = 0, tail = false, words = false): Inline[] => {
   // The end of a text still being written: a run of markers there may be half of a longer one,
   // an opener or a closer. It waits for what follows (see `Parse.streaming`).
   const text = tail ? source.replace(/[*_~`]+$/, '') : source
@@ -153,6 +165,75 @@ export const parseInline = (source: string, depth = 0, tail = false): Inline[] =
     i = j
   }
   const cursor = new Map<number, number>()
+
+  // A link to a workspace file - `[words](/path)`, `(</my file (1).md>)`, `(/a.md "title")` -
+  // read from the lookups below, never by a scan from each `[`. Only a destination that can be
+  // one is read (sliced, decoded, checked): a bare one holds no `(` and a `<…>` one no `<` - so it
+  // holds no other link's address of its kind, and no character is read for more than two links
+  // -, it is no longer than a path can be written, and the `[`s before one `](` share one
+  // reading. `'open'`: the text ends inside such a link, as it may still be.
+  let lookups: Record<'lt' | 'gt' | 'openParen' | 'dq' | 'sq' | 'solid', Int32Array> | undefined
+  const look = () =>
+    (lookups ??= {
+      lt: nextOf(text, (c) => c === 60),
+      gt: nextOf(text, (c) => c === 62),
+      openParen: nextOf(text, (c) => c === 40),
+      dq: nextOf(text, (c) => c === 34),
+      sq: nextOf(text, (c) => c === 39),
+      solid: nextOf(text, (c) => !spaceCode(c)),
+    })
+  type FileLink = { path: string; end: number } | 'open' | undefined
+  let readAt = -1
+  let read: FileLink
+  const fileLinkAt = (close: number): FileLink => {
+    if (close !== readAt) {
+      readAt = close
+      read = readFileLink(close + 2)
+    }
+    return read
+  }
+  const readFileLink = (start: number): FileLink => {
+    const x = look()
+    const line = newline[start]
+    const p = x.solid[start]
+    if (p >= n || p > line) return undefined
+    let from: number
+    let to: number
+    let after: number
+    if (text[p] === '<') {
+      from = p + 1
+      if (from < n && text[from] !== '/') return undefined
+      to = x.gt[from]
+      const bad = Math.min(x.lt[from], line)
+      if (to >= n) return bad >= n && n - from <= DEST_MAX ? 'open' : undefined
+      if (bad < to || to - from > DEST_MAX) return undefined
+      after = to + 1
+    } else if (text[p] === '/') {
+      from = p
+      if (text[p + 1] === '/') return undefined
+      to = Math.min(space[p], closeParen[p])
+      const bad = Math.min(x.lt[p], x.gt[p], x.openParen[p])
+      if (to >= n) return bad >= n && n - from <= DEST_MAX ? 'open' : undefined
+      if (bad < to || to - from > DEST_MAX) return undefined
+      after = to
+    } else return undefined
+    // The destination is whole: a path, or not a link to a file at all.
+    const path = workspacePathOf(decoded(text.slice(from, to)))
+    if (!path) return undefined
+    // Then blanks, an optional title, blanks, and `)` - each found by a lookup.
+    let q = x.solid[after]
+    if (q > line) return undefined
+    if (q >= n) return 'open'
+    if ((text[q] === '"' || text[q] === "'") && q > after) {
+      const shut = (text[q] === '"' ? x.dq : x.sq)[q + 1]
+      if (shut >= n) return line >= n && n - q <= TITLE_MAX ? 'open' : undefined
+      if (shut > line || shut - q > TITLE_MAX) return undefined
+      q = x.solid[shut + 1]
+      if (q > line) return undefined
+      if (q >= n) return 'open'
+    }
+    return text[q] === ')' ? { path, end: q } : undefined
+  }
 
   const tokens: Token[] = []
   const flush = (from: number, to: number) => {
@@ -184,8 +265,8 @@ export const parseInline = (source: string, depth = 0, tail = false): Inline[] =
         const body = text.slice(j, end).replace(/\n/g, ' ')
         const v = /^ .* $/s.test(body) && body.trim() ? body.slice(1, -1) : body
         // A span that is a workspace path, whole: a file the answer hands over. Only a closed one
-        // - one still being written is no path yet.
-        const path = v.includes('/') ? workspacePathOf(v) : undefined
+        // - one still being written is no path yet -, and not in a link's words.
+        const path = !words && v.includes('/') ? workspacePathOf(v) : undefined
         tokens.push(path ? { t: 'code', v, path } : { t: 'code', v })
         i = plain = end + len
       } else if (tail) {
@@ -205,36 +286,33 @@ export const parseInline = (source: string, depth = 0, tail = false): Inline[] =
           end < n && space[close + 2] >= end ? safeHref(text.slice(close + 2, end)) : undefined
         if (href) {
           flush(plain, i)
-          tokens.push({ t: 'link', href, c: parseInline(text.slice(i + 1, close), depth + 1) })
-          i = plain = end + 1
-          continue
-        }
-        const path =
-          end < n && end < newline[close + 2]
-            ? workspaceLinkPath(text.slice(close + 2, end))
-            : undefined
-        if (path) {
-          // A link with no words (`[](/media/a.png)`) reads as the file's name. (The `!` of an
-          // image stays text, as for any link: dropped when the link completes, it would be text
-          // taken off the screen while the answer streams.)
-          flush(plain, i)
-          const words = parseInline(text.slice(i + 1, close), depth + 1)
           tokens.push({
-            t: 'file',
-            path,
-            c: words.length ? words : [{ t: 'text', v: path.slice(path.lastIndexOf('/') + 1) }],
+            t: 'link',
+            href,
+            c: parseInline(text.slice(i + 1, close), depth + 1, false, true),
           })
           i = plain = end + 1
           continue
         }
-        if (
-          tail &&
-          end >= n &&
-          (space[close + 2] >= n || (text[close + 2] === '<' && newline[close + 2] >= n))
-        ) {
-          // A link whose address is still being written: its text, as it will read.
+        // A link with no words (`[](/a.png)`) is text, as for any link. The `!` of an image stays
+        // text too: dropped when the link completes, it would be text taken off the screen while
+        // the answer streams.
+        const file = fileLinkAt(close)
+        if (file !== undefined && file !== 'open') {
           flush(plain, i)
-          tokens.push(...parseInline(text.slice(i + 1, close), depth + 1))
+          tokens.push({
+            t: 'file',
+            path: file.path,
+            c: parseInline(text.slice(i + 1, close), depth + 1, false, true),
+          })
+          i = plain = file.end + 1
+          continue
+        }
+        if (tail && (file === 'open' || (end >= n && space[close + 2] >= n))) {
+          // A link whose address (or title) is still being written: its words, as they will
+          // read - never its `](`, address or title.
+          flush(plain, i)
+          tokens.push(...parseInline(text.slice(i + 1, close), depth + 1, false, true))
           i = plain = n
           continue
         }
@@ -254,7 +332,12 @@ export const parseInline = (source: string, depth = 0, tail = false): Inline[] =
       i++
       continue
     }
-    if ((c === 'h' || c === 'H') && URL_START.test(text.slice(i, i + 8)) && !isWord(text[i - 1])) {
+    if (
+      !words &&
+      (c === 'h' || c === 'H') &&
+      URL_START.test(text.slice(i, i + 8)) &&
+      !isWord(text[i - 1])
+    ) {
       let end = space[i]
       for (let k = i; k < end; k++) {
         if ('<>()'.includes(text[k])) {

@@ -123,3 +123,88 @@ test('showNamedFiles follows showFileChips; a written file whose chip is hidden 
     'n.md',
   ])
 })
+
+// ── links in the answers (`WorkspaceFileLink`) ────────────────────────────────
+
+/** One of the page's calls, in the page. */
+const call = <K extends keyof NamedFilesPageApi>(
+  page: Page,
+  name: K,
+  ...args: Parameters<NamedFilesPageApi[K]>
+) =>
+  page.evaluate(
+    ({ name, args }) => {
+      const api = (window as unknown as { namedFilesPage: NamedFilesPageApi }).namedFilesPage
+      return (api[name] as (...a: unknown[]) => unknown)(...args)
+    },
+    { name, args: args as unknown[] },
+  )
+
+test('links in every answer read the transcript`s one listing, and a host`s new function each render does not draw them again', async ({
+  page,
+}) => {
+  const answers = 15
+  await show(page, { answers, links: true })
+  // The notes and the photo are files: a link each; the missing path is its words (every
+  // answer of the page draws the links, the one that names nothing too).
+  const links = page.locator('.awr-filelink[role="button"]')
+  await expect(links).toHaveCount((answers + 1) * 2)
+  await expect(page.locator('.awr-msg--assistant').first()).toContainText(
+    'Open the notes, the photo or the missing one.',
+  )
+  await expect(page.locator('[data-awr-file="/missing.md"]')).toHaveCount(0)
+  expect(await lists(page)).toBe(1)
+  await page.waitForTimeout(300)
+  const before = await call(page, 'renders')
+  // The transcript drawn again with a new `renderFileContent` (the app does it with every piece
+  // of a streamed answer): the listing is the same, so not one link draws again.
+  for (let i = 0; i < 3; i++) await call(page, 'rerender')
+  await page.waitForTimeout(300)
+  expect(await call(page, 'renders')).toBe(before)
+  expect(await lists(page)).toBe(1)
+})
+
+test('a file deleted while its link`s dialog is open: said there, focus back, no reopening by itself', async ({
+  page,
+}) => {
+  await show(page, { answers: 1, links: true })
+  const notes = answer(page, 0).getByRole('button', { name: 'the notes - open n.md' })
+  await notes.click()
+  const dialog = page.getByRole('dialog', { name: 'n.md' })
+  await expect(dialog).toContainText('# Notes')
+  await call(page, 'remove', '/notes/n.md')
+  // The dialog keeps what it opened, and says the file is gone.
+  await expect(dialog).toContainText('no longer in the workspace')
+  await expect(dialog).not.toContainText('# Notes')
+  await expect(notes).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'Close preview' }).click()
+  await expect(dialog).toHaveCount(0)
+  // Focus is back where the person was: the words, now plain words.
+  expect(await page.evaluate(() => document.activeElement?.textContent)).toBe('the notes')
+  // Written again: a link again - and the dialog stays closed until a click.
+  await call(page, 'write', '/notes/n.md', 'again')
+  await expect(notes).toHaveCount(1)
+  await page.waitForTimeout(300)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await notes.click()
+  await expect(dialog).toContainText('again')
+})
+
+test('a picture that reads as nothing: said in words; a second click works', async ({ page }) => {
+  await show(page, { answers: 1, links: true })
+  await call(page, 'unreadable', '/attachments/a.png', true)
+  const photo = answer(page, 0).getByRole('button', { name: 'the photo - open a.png' })
+  await photo.click()
+  const dialog = page.getByRole('dialog', { name: 'a.png' })
+  await expect(dialog).toContainText('no longer in the workspace')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(photo).toBeFocused()
+  // Readable again: the same link opens the viewer.
+  await call(page, 'unreadable', '/attachments/a.png', false)
+  await photo.click()
+  await expect(page.locator('img.awr-viewer__img')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(photo).toBeFocused()
+})

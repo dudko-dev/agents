@@ -7,6 +7,8 @@ import type { FileChipsProps, HtmlPreviewOptions } from './FileChips.js'
 /** What the chips of a transcript need of the workspace: its files, and whether they are known. */
 export interface WorkspaceListing {
   files: VirtualFileInfo[]
+  /** The same files by path: one map per listing, for every chip and link that looks one up. */
+  byPath: ReadonlyMap<string, VirtualFileInfo>
   loading: boolean
 }
 
@@ -17,9 +19,19 @@ export interface WorkspacePreviewSettings {
 }
 
 const WorkspaceListingContext = createContext<
-  | { vfs: VirtualFileSystem; listing: WorkspaceListing; preview: WorkspacePreviewSettings }
-  | undefined
+  { vfs: VirtualFileSystem; listing: WorkspaceListing } | undefined
 >(undefined)
+
+/**
+ * The preview settings, apart from the listing: a host passes `renderFileContent` as a new
+ * function each render (the app re-renders with every piece of a streamed answer), and with it in
+ * the listing's value every chip and every link of the transcript would render again with each
+ * piece. Only an OPEN preview reads this.
+ */
+const WorkspacePreviewContext = createContext<WorkspacePreviewSettings | undefined>(undefined)
+
+const byPathOf = (files: VirtualFileInfo[]): ReadonlyMap<string, VirtualFileInfo> =>
+  new Map(files.map((f) => [f.path, f]))
 
 /**
  * ONE live listing of `files` for every chip under it (`<MessageList>`): a workspace change is one
@@ -36,19 +48,24 @@ export const WorkspaceListingProvider = ({
   children: ReactNode
 } & WorkspacePreviewSettings) => {
   const live = useVirtualFiles(files)
+  const byPath = useMemo(() => byPathOf(live.files), [live.files])
   const value = useMemo(
     () =>
       files
-        ? {
-            vfs: files,
-            listing: { files: live.files, loading: live.loading },
-            preview: { htmlPreview, renderFileContent },
-          }
+        ? { vfs: files, listing: { files: live.files, byPath, loading: live.loading } }
         : undefined,
-    [files, live.files, live.loading, htmlPreview, renderFileContent],
+    [files, live.files, byPath, live.loading],
+  )
+  const preview = useMemo(
+    () => (files ? { htmlPreview, renderFileContent } : undefined),
+    [files, htmlPreview, renderFileContent],
   )
   return (
-    <WorkspaceListingContext.Provider value={value}>{children}</WorkspaceListingContext.Provider>
+    <WorkspaceListingContext.Provider value={value}>
+      <WorkspacePreviewContext.Provider value={preview}>
+        {children}
+      </WorkspacePreviewContext.Provider>
+    </WorkspaceListingContext.Provider>
   )
 }
 
@@ -60,15 +77,21 @@ export const useWorkspaceListing = (vfs: VirtualFileSystem | undefined): Workspa
   const shared = useContext(WorkspaceListingContext)
   const fromShared = shared !== undefined && vfs !== undefined && shared.vfs === vfs
   const own = useVirtualFiles(fromShared ? undefined : vfs)
-  return fromShared ? shared.listing : own
+  const ownByPath = useMemo(() => byPathOf(own.files), [own.files])
+  const ownListing = useMemo(
+    () => ({ files: own.files, byPath: ownByPath, loading: own.loading }),
+    [own.files, ownByPath, own.loading],
+  )
+  return fromShared ? shared.listing : ownListing
 }
 
 /**
  * The workspace of the transcript this is drawn in (`<MessageList files>`, while it lists it for
- * its chips) and how its files are previewed - `undefined` outside one.
+ * its chips) - `undefined` outside one.
  */
-export const useTranscriptWorkspace = ():
-  { vfs: VirtualFileSystem; preview: WorkspacePreviewSettings } | undefined => {
-  const shared = useContext(WorkspaceListingContext)
-  return shared ? { vfs: shared.vfs, preview: shared.preview } : undefined
-}
+export const useTranscriptWorkspace = (): VirtualFileSystem | undefined =>
+  useContext(WorkspaceListingContext)?.vfs
+
+/** How the transcript previews its files (`htmlPreview`, `renderFileContent`), if inside one. */
+export const useTranscriptPreview = (): WorkspacePreviewSettings | undefined =>
+  useContext(WorkspacePreviewContext)

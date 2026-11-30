@@ -465,7 +465,7 @@ export const FileChips = ({
 
   const open = written.find((f) => f.path === openPath)
   // The open file's content, re-read when it is written again.
-  const stamp = live.files.find((f) => f.path === openPath)?.updatedAt
+  const stamp = openPath ? live.byPath.get(openPath)?.updatedAt : undefined
   useEffect(() => {
     if (!vfs || !openPath) return setFile(undefined)
     let gone = false
@@ -517,7 +517,7 @@ export const FileChips = ({
       )}
       <ul className="awr-filechips">
         {written.map((w) => {
-          const info = live.files.find((f) => f.path === w.path)
+          const info = live.byPath.get(w.path)
           const gone = Boolean(vfs) && !live.loading && !info
           const usable = Boolean(vfs) && !gone
           const isOpen = openPath === w.path && usable
@@ -720,7 +720,7 @@ const NamedFileChipsOf = ({
   const excluded = useMemo(() => (excludedKey ? excludedKey.split('\n') : []), [excludedKey])
   const list = useMemo((): WrittenFileView[] => {
     if (live.loading) return []
-    const byPath = new Map(live.files.map((f) => [f.path, f]))
+    const byPath = live.byPath
     const paths = namedFilesOf(named, (p) => byPath.has(p) || shown.current.has(p), {
       exclude: excluded,
       max,
@@ -733,7 +733,7 @@ const NamedFileChipsOf = ({
       shown.current.set(path, view)
       return view
     })
-  }, [live.loading, live.files, named, excluded, max])
+  }, [live.loading, live.byPath, named, excluded, max])
   if (list.length === 0) return null
   return (
     <FileChips

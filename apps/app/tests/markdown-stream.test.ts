@@ -294,16 +294,34 @@ describe('links to workspace files while the answer is written', () => {
   const ANSWER = [
     'Here is [the picture I made](/media/image-7c12.png) and the notes in',
     '[your file](</attachments/my notes.txt>), also `/attachments/data.csv`.',
+    'With titles: [the list](/notes/list.md "Shopping, kept (weekly)") and',
+    "[the plan](</notes/the plan (1).md> 'As agreed') - and [a page](https://e.com).",
     '',
     '- a missing one: [old](/media/gone.png)',
     '- code that is no path: `/b/../c`',
+    '- an address in words: [https://evil.example](/notes/list.md)',
     '',
     'The end.',
   ].join('\n')
+  /** What of a title or an address may never be on the screen. */
+  const HIDDEN = /Shopping, kept|As agreed|the plan \(1\)|\/notes\/list\.md|image-7c12/
 
   test('a link to a file is its words until its address is whole, then a file', () => {
     const flat = (runs: Inline[]) => prose(runs)
-    for (const address of ['', '/', '/media/ima', '</attachments/my no'])
+    for (const address of [
+      '',
+      '/',
+      '/media/ima',
+      '</attachments/my no',
+      '</attachments/a (1',
+      '/media/a.png ',
+      '/media/a.png "',
+      '/media/a.png "A title (with',
+      "/media/a.png 'A title",
+      '/media/a.png "A title"',
+      '/media/a.png "A title" ',
+      '</media/a b.png> "A title',
+    ])
       assert.equal(flat(tail(`the [picture](${address}`)), 'the picture', address)
     assert.deepEqual(tail('the [picture](/media/a.png) is'), [
       { t: 'text', v: 'the ' },
@@ -326,7 +344,10 @@ describe('links to workspace files while the answer is written', () => {
         assert.deepEqual(kinds(now).slice(0, before.length), kinds(before), `a kind ${where}`)
         const k = before.length - 1
         if (k >= 0) assert.ok(shown(now[k]) >= shown(before[k]), `block ${k} lost text ${where}`)
-        for (const b of now) assert.doesNotMatch(proseOf(b), /\]\(|\]\(</, where)
+        for (const b of now) {
+          assert.doesNotMatch(proseOf(b), /\]\(|\]\(</, where)
+          assert.doesNotMatch(proseOf(b), HIDDEN, where)
+        }
         before = now
       }
       assert.deepEqual(before, parseMarkdown(ANSWER))

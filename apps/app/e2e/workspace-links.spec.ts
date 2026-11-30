@@ -11,15 +11,22 @@ import {
 } from './providers.ts'
 
 /**
- * A Markdown link (and an inline code span) in an answer to a file of the workspace is a BUTTON
- * that opens the file in the page (`ui/markdown/`, the React package's `WorkspaceFileLink`): a
- * picture in the image viewer, a text file in the chips' preview, in a dialog; a path the
- * workspace does not have is the link's words, nothing else. Never an `<a href>`, never a
- * navigation, never a window. `LINKS_RENDERS=<dir>` writes the renders (dark, 2x).
+ * A Markdown link (and an inline code span) in an answer to a file of the workspace is a control
+ * that opens the file in the page (`ui/markdown/`, the React package's `WorkspaceFileLink`: a
+ * `<span role="button">`, words that wrap like the text around them): a picture in the image
+ * viewer, a text file in the chips' preview, in a dialog; a path the workspace does not have is
+ * the link's words, nothing else. Never an `<a href>` - not even for words that are a URL -,
+ * never a navigation, never a window. A Markdown file previewed there links on: the dialog
+ * opened from it takes the keys until it closes. `LINKS_RENDERS=<dir>` writes the renders
+ * (dark, 2x).
  */
 
 const png64 = Buffer.from(discPng(256)).toString('base64')
 const NOTES = 'Shopping list\n- apples\n- bread\n'
+const PLAN = '# The plan\n\nBuy what is on [the list](/attachments/list.md) first.\n'
+const LIST = '# The list\n\n- apples\n- bread\n'
+const LONG =
+  'the shopping list you attached to your very first message, with the apples and the bread'
 
 const setUp = async (page: Page) => {
   const answer = { text: '' }
@@ -38,9 +45,11 @@ const setUp = async (page: Page) => {
   await page.goto('./')
   await connectGoogle(page)
   await page.getByRole('button', { name: 'Start chatting' }).click()
-  await page
-    .locator('.awr-composer2 input[type="file"]')
-    .setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from(NOTES) })
+  await page.locator('.awr-composer2 input[type="file"]').setInputFiles([
+    { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from(NOTES) },
+    { name: 'plan.md', mimeType: 'text/markdown', buffer: Buffer.from(PLAN) },
+    { name: 'list.md', mimeType: 'text/markdown', buffer: Buffer.from(LIST) },
+  ])
   await page.getByRole('textbox', { name: 'Message' }).fill('Draw a red disc')
   await page.getByRole('button', { name: 'Send' }).click()
   await expect(page.locator('.awr-msg--assistant .awr-msg__bubble').last()).toHaveText(
@@ -55,6 +64,8 @@ const setUp = async (page: Page) => {
     `Here is [the picture I made](${made}) and [your notes](/attachments/notes.txt).`,
     'The notes again: `/attachments/notes.txt`. And [an old one](/media/none.png) is gone,',
     '[a trick](/media/%2e%2e/notes.txt) is not a file, `/attachments/missing.txt` neither.',
+    '[https://evil.example/login](/attachments/notes.txt "Your notes") are your notes too,',
+    `and [the plan](</attachments/plan.md>) links on. In the end, see [${LONG}](/attachments/notes.txt).`,
   ].join('\n')
   await page.getByRole('textbox', { name: 'Message' }).fill('Show me my files')
   await page.getByRole('button', { name: 'Send' }).click()
@@ -76,15 +87,26 @@ test('a link to a workspace file opens it in the page: the picture in the viewer
   })
   const url = page.url()
 
-  // Buttons for the two files that are there (the link and the code span to the notes).
-  const links = bubble.locator('button.awr-filelink')
-  await expect(links).toHaveCount(3)
+  // A control for each link to a file that is there (and the code span to the notes).
+  const links = bubble.getByRole('button')
+  await expect(bubble.locator('.awr-filelink')).toHaveCount(6)
+  await expect(links).toHaveCount(6)
   await expect(links.nth(0)).toHaveAttribute('data-awr-file', made)
   await expect(links.nth(0)).toHaveAccessibleName(/^the picture I made - open the file image-/)
   await expect(links.nth(1)).toHaveAccessibleName('your notes - open the file notes.txt')
   await expect(links.nth(2)).toHaveAccessibleName('Open notes.txt')
-  // No link to the workspace: nothing a click could navigate to.
+  await expect(links.nth(3)).toHaveAccessibleName(
+    'https://evil.example/login - open the file notes.txt',
+  )
+  await expect(links.nth(4)).toHaveAccessibleName('the plan - open the file plan.md')
+  await expect(links.nth(5)).toHaveAccessibleName(`${LONG} - open the file notes.txt`)
+  // Words, not a box: a span, never a <button> (one box: its words could not wrap).
+  await expect(bubble.locator('button.awr-filelink')).toHaveCount(0)
+  // No link at all: nothing a click could navigate to - words that are an address included
+  // (a URL in a link's words was an <a href> inside the file's control), and its title unseen.
   await expect(bubble.locator('a')).toHaveCount(0)
+  await expect(bubble).toContainText('https://evil.example/login are your notes too')
+  await expect(bubble).not.toContainText('Your notes')
   // Missing, or no path at all: the words only - no brackets, no address, no button.
   await expect(bubble).toContainText('And an old one is gone,')
   await expect(bubble).toContainText('/attachments/missing.txt neither')
@@ -94,7 +116,7 @@ test('a link to a workspace file opens it in the page: the picture in the viewer
   await expect(bubble).toContainText('[a trick](/media/%2e%2e/notes.txt) is not a file')
   await expect(bubble.locator('[data-awr-file="/media/none.png"]')).toHaveCount(0)
   await expect(bubble.locator('[data-awr-file="/attachments/missing.txt"]')).toHaveCount(0)
-  await expect(bubble.locator('[data-awr-file*="notes.txt"]')).toHaveCount(2)
+  await expect(bubble.locator('[data-awr-file*="notes.txt"]')).toHaveCount(4)
 
   // The picture: the image viewer, the file's own bytes.
   await links.nth(0).click()
@@ -120,7 +142,13 @@ test('a link to a workspace file opens it in the page: the picture in the viewer
   await expect(dialog).toHaveCount(0)
   await expect(links.nth(1)).toBeFocused()
 
-  // The code span opens the same file.
+  // The code span opens the same file - from the keyboard with Space too.
+  await links.nth(2).focus()
+  await page.keyboard.press(' ')
+  await expect(dialog.locator('.awr-source')).toContainText('Shopping list')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(links.nth(2)).toBeFocused()
   await links.nth(2).click()
   await expect(dialog.locator('.awr-source')).toContainText('Shopping list')
   // The backdrop closes it.
@@ -132,6 +160,67 @@ test('a link to a workspace file opens it in the page: the picture in the viewer
   expect(opened, 'a window was opened').toHaveLength(0)
 })
 
+test('a Markdown file previewed from a link links on: the dialog opened from it takes the keys', async ({
+  page,
+}) => {
+  const { bubble } = await setUp(page)
+  const plan = bubble.getByRole('button', { name: 'the plan - open the file plan.md' })
+  await plan.click()
+  const outer = page.getByRole('dialog', { name: 'plan.md' })
+  await expect(outer).toContainText('Buy what is on the list first.')
+  // The Markdown in the preview: its link is a control too, and nothing in it is an <a>.
+  const inner = outer.getByRole('button', { name: 'the list - open the file list.md' })
+  await expect(outer.locator('a')).toHaveCount(0)
+  await inner.click()
+  const second = page.getByRole('dialog', { name: 'list.md' })
+  await expect(second).toContainText('apples')
+  const close = second.getByRole('button', { name: 'Close the preview' })
+  await expect(close).toBeFocused()
+  // Tab moves on inside the dialog on top - the one below does not pull focus back to itself.
+  const inTop = () =>
+    page.evaluate(() =>
+      document.activeElement?.closest('[role="dialog"]')?.getAttribute('aria-label'),
+    )
+  await page.keyboard.press('Tab')
+  expect(await inTop()).toBe('list.md')
+  await expect(close).not.toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  await expect(close).toBeFocused()
+  // Esc closes the dialog on top only, and focus is back on the link in the one below.
+  await page.keyboard.press('Escape')
+  await expect(second).toHaveCount(0)
+  await expect(outer).toBeVisible()
+  await expect(inner).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(outer).toHaveCount(0)
+  await expect(plan).toBeFocused()
+})
+
+/**
+ * Where a link's words are, as plain words and as the control: a link is drawn as its words while
+ * its `)` has not arrived, so the control must sit exactly where the words were - the same line
+ * boxes, the same height. A `<button>` was one box: a long link jumped to the next line whole.
+ */
+const wordsVersusLink = (link: ReturnType<Page['locator']>) =>
+  link.evaluate((el) => {
+    const p = el.closest('p')!
+    const at = [...p.querySelectorAll('.awr-filelink')].indexOf(el)
+    const twin = p.cloneNode(true) as HTMLElement
+    const words = document.createTextNode(el.textContent ?? '')
+    twin.querySelectorAll('.awr-filelink')[at].replaceWith(words)
+    twin.style.cssText = `position:absolute;visibility:hidden;left:0;top:0;width:${p.clientWidth}px;margin:0`
+    p.parentElement!.appendChild(twin)
+    const range = document.createRange()
+    range.selectNodeContents(words)
+    const box = (r: DOMRect, of: DOMRect) => [r.left - of.left, r.top - of.top, r.width]
+    const pBox = p.getBoundingClientRect()
+    const tBox = twin.getBoundingClientRect()
+    const linkRects = [...el.getClientRects()].map((r) => box(r, pBox))
+    const wordRects = [...range.getClientRects()].map((r) => box(r, tBox))
+    twin.remove()
+    return { linkRects, wordRects, height: pBox.height, twinHeight: tBox.height }
+  })
+
 for (const size of [
   { width: 320, height: 568 },
   { width: 390, height: 844 },
@@ -141,11 +230,24 @@ for (const size of [
     test.use({ viewport: size, colorScheme: 'dark', deviceScaleFactor: 2 })
     test('links to files and their preview do not scroll the page sideways', async ({ page }) => {
       const { bubble } = await setUp(page)
-      await expect(bubble.locator('button.awr-filelink')).toHaveCount(3)
+      await expect(bubble.locator('.awr-filelink')).toHaveCount(6)
       expect(await sidewaysScroll(page)).toBe(0)
+      // The long link wraps with the text, exactly where its words would be.
+      const long = bubble.getByRole('button', { name: `${LONG} - open the file notes.txt` })
+      const where = await wordsVersusLink(long)
+      if (size.width < 500) expect(where.linkRects.length, 'lines of the link').toBeGreaterThan(1)
+      expect(Math.abs(where.height - where.twinHeight), 'the height of its paragraph').toBeLessThan(
+        1,
+      )
+      expect(where.linkRects.length).toBe(where.wordRects.length)
+      where.linkRects.forEach((r, i) =>
+        r.forEach((v, k) =>
+          expect(Math.abs(v - where.wordRects[i][k]), `line ${i}`).toBeLessThan(1),
+        ),
+      )
       const dir = process.env.LINKS_RENDERS
       if (dir) await bubble.screenshot({ path: `${dir}/answer-${size.width}.png` })
-      await bubble.locator('button.awr-filelink').nth(1).click()
+      await bubble.locator('.awr-filelink').nth(1).click()
       const panel = page.locator('.awr-filedialog__panel')
       await expect(panel.locator('.awr-source')).toContainText('Shopping list')
       const box = (await panel.boundingBox())!
