@@ -182,6 +182,21 @@ test('the next run of a turn counts its attempts above every earlier one, events
   assert.equal(nextAttemptBase(sql, 's', 1), 5)
 })
 
+// A holder whose lease ran out (by the object's clock) is not given it back by a late renew or
+// event batch: it answers not held and writes nothing, so a newer attempt is not kept waiting.
+test('the lease: a renew after it ran out is refused and writes nothing', () => {
+  const sql = db()
+  const untilOf = (): number =>
+    (sql.exec<{ until: number }>('SELECT until FROM lease').toArray()[0] as { until: number }).until
+  assert.equal(leaseAcquire(sql, 'r1', 'a', 1000, 0), true)
+  assert.equal(leaseRenew(sql, 'r1', 'a', 1000, 999), true, 'still inside its TTL')
+  assert.equal(untilOf(), 1999)
+  assert.equal(leaseRenew(sql, 'r1', 'a', 1000, 1999), false, 'ran out: lost')
+  assert.equal(leaseRenew(sql, 'r1', 'a', 1000, 2500), false)
+  assert.equal(untilOf(), 1999, 'nothing written')
+  assert.equal(leaseAcquire(sql, 'r1', 'b', 1000, 2500), true, 'a newer attempt takes it at once')
+})
+
 test('the lease: held, renewed, released; a newer attempt revokes the holder and takes it once it runs out', () => {
   const sql = db()
   assert.equal(leaseAcquire(sql, 'r1', 'a', 1000, 0), true)
