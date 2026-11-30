@@ -28,7 +28,7 @@ const importsOf = (code: string): string[] => {
   return [...out]
 }
 
-test('npm build: imports only the core and the ui package (React bundled)', () => {
+test('npm build: imports only the ui package (React bundled; the core through the ui package)', () => {
   const files = js('')
   assert.ok(files.includes('index.js') && files.includes('element.js'))
   const all = new Set(files.flatMap((f) => importsOf(read(f))))
@@ -38,7 +38,9 @@ test('npm build: imports only the core and the ui package (React bundled)', () =
       /^@dudko\.dev\/agent-web(-ui(\/(locales|markdown|mcp-app|controller))?)?$/,
       spec,
     )
-  assert.ok(all.has('@dudko.dev/agent-web'))
+  // The core is not named here at all: what the chat needs of it at run time is the ui package's
+  // (its copies, and `loadAgentCore` for an agent built in the page).
+  assert.ok(!all.has('@dudko.dev/agent-web'))
   assert.ok(all.has('@dudko.dev/agent-web-ui'))
 })
 

@@ -21,7 +21,11 @@ this file is the why.
   PEER (one core per page, the page's version and providers). `@dudko.dev/agent-web-ui` is a
   DEPENDENCY, imported (one copy on a page; its languages stay chunks). The browser build
   (`dist/browser/`) bundles everything but the core (an import map points at the core's own
-  `dist/agent-web.js`). `process.env.NODE_ENV` is defined as production in both: a page without a
+  `dist/agent-web.js`). The core is external through the `coreWithoutSideEffects` plugin (and in
+  `noExternal`, so tsup's own peer handling leaves it to that plugin): esbuild keeps every import
+  of an external module unless told it has no side effects, so the React package's re-exports and
+  hooks the chat never calls left static imports of the core in both builds - a page with `backend`
+  and no bundler then fetched the whole core. Now only the ui package's dynamic import remains. `process.env.NODE_ENV` is defined as production in both: a page without a
   bundler has no `process`. `tests/entries.test.ts` pins all of it. `@dudko.dev/agent-web-react`
   is a DEV dependency on purpose: as a runtime dependency npm would install React for the page (the
   React package peers on it) - a second React beside the bundled one, and a peer conflict for a
