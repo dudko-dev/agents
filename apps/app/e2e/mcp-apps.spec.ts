@@ -216,7 +216,7 @@ const toolsOf = async (page: Page) => {
   await page.getByRole('tab', { name: 'MCP servers' }).click()
   const travel = row(page, 'travel')
   if (!(await travel.locator('details.tools').evaluate((d) => (d as HTMLDetailsElement).open)))
-    await travel.locator('summary').click()
+    await travel.locator('details.tools > summary').click()
   return (name: string) => travel.locator(`[data-tool-name="${name}"]`)
 }
 

@@ -89,7 +89,7 @@ test('the planner on Google, the steps on DeepSeek: each provider gets its calls
   await expect(page.getByRole('heading', { name: 'Models' })).toBeVisible()
   const across = page.getByTestId('across').getByRole('switch', { name: 'Auto across providers' })
   await expect(across).toBeChecked()
-  await expect(role(page, 'smart').locator('.tier__model')).toHaveText('Gemini 3.1 Pro Preview')
+  await expect(role(page, 'smart').locator('.tier__model')).toHaveText('Gemini 4 Carbon')
   await expect(role(page, 'smart').locator('.tier__provider')).toHaveText('Google AI')
   await expect(role(page, 'cheap').locator('.tier__model')).toHaveText('DeepSeek-V4.1-Flash')
   await expect(role(page, 'cheap').locator('.tier__provider')).toHaveText('DeepSeek')
@@ -112,9 +112,7 @@ test('the planner on Google, the steps on DeepSeek: each provider gets its calls
   await expect(answer(page)).toHaveText('Paris.')
   const g = gemini.calls.slice(g0)
   // The plan and the answer on Google, the step on DeepSeek.
-  expect(g.filter((c) => c.stage === 'planner').map((c) => c.model)).toEqual([
-    'gemini-3.1-pro-preview',
-  ])
+  expect(g.filter((c) => c.stage === 'planner').map((c) => c.model)).toEqual(['gemini-4-carbon'])
   expect(g.filter((c) => c.stage === 'synthesizer').length).toBeGreaterThan(0)
   expect(g.filter((c) => c.stage === 'executor')).toEqual([])
   const steps = deepseek.calls.filter((c) => c.stage === 'executor')
@@ -153,7 +151,7 @@ test('the composer menu: Auto, Auto across providers, each provider in its secti
   await expect(rows.nth(1)).toBeFocused()
   const google = menu.getByRole('group', { name: 'Google AI' })
   const deepseek = menu.getByRole('group', { name: 'DeepSeek' })
-  await expect(google.getByRole('menuitemradio').first()).toHaveText(/^Gemini 3\.1 Pro Preview/)
+  await expect(google.getByRole('menuitemradio').first()).toHaveText(/^Gemini 4 Carbon/)
   await expect(deepseek.getByRole('menuitemradio', { name: /^DeepSeek-V4-Pro/ })).toBeVisible()
   // Down, through the sections, to DeepSeek's first model; Enter picks it.
   const names = await rows.allTextContents()
@@ -208,7 +206,7 @@ test('a provider disconnected: its role falls back to Auto, Settings says so, an
     'Balanced: Your choice, deepseek-flash (DeepSeek), is not available now, so Auto is used for this role.',
   )
   await expect(page.locator('[data-roles] [data-tier="medium"] .picks__model')).toHaveText(
-    'Gemini 3.8 Flash',
+    'Gemini 4 Neon',
   )
   await page.getByRole('button', { name: 'Back to the chat' }).click()
   await expect(chip(page)).toHaveText('Google AI · Auto')

@@ -832,6 +832,30 @@ describe('restoring: nothing of the person is lost', () => {
     assert.equal(chatsFail.memory.size, 0)
   })
 
+  test('guard: a server list the browser refuses to store fails its part - nothing "added", the list and the vault as before', async () => {
+    const from = fullWorld()
+    const opened = await open((await made(from, { passphrase: PASS })).archive)
+    const keys = checkKeys(
+      await decryptKeys(
+        opened.keys!.ok ? opened.keys!.value : (undefined as never),
+        PASS,
+        opened.manifest.id,
+      ),
+      opened.mcp!.ok ? opened.mcp!.value : [],
+    )
+    const to = new World()
+    const mine = { ...from.mcp[1], id: 'srv-mine-0009', url: 'https://mine.example.com/mcp' }
+    to.mcp = [mine]
+    to.failOn = { kind: 'mcp', at: 1 }
+    const result = await restoreInto(to, opened, { keys })
+    assert.deepEqual(result.mcp, { ok: false })
+    assert.deepEqual(to.mcp, [mine])
+    // The header values it had put in the vault for the servers are taken back out.
+    assert.equal(to.headers.size, 0)
+    // The other parts went on.
+    assert.equal(to.chats.size, 2)
+  })
+
   test('parts the person did not choose are untouched', async () => {
     const { archive } = await made(fullWorld())
     const to = new World()

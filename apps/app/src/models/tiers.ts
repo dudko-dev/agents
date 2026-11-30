@@ -67,6 +67,10 @@ const acrossFamilies = (provider: ProviderId, tier: Tier) => {
       : (a: Classified, b: Classified) =>
           (b.model.created ?? 0) - (a.model.created ?? 0) || newerFirst(a, b)
   }
+  // Google: the newer generation first - Gemini 4's code names before any 3.x Pro / Flash /
+  // Flash-Lite of their tier -, then the table's order within one (Carbon before Argon).
+  if (provider === 'google')
+    return (a: Classified, b: Classified) => newerFirst(a, b) || a.priority - b.priority
   return (a: Classified, b: Classified) => a.priority - b.priority || newerFirst(a, b)
 }
 

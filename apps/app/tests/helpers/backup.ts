@@ -166,9 +166,15 @@ export class World {
       },
       mcp: {
         read: () => structuredClone(this.mcp),
+        // As `writeRecords` does: a refused write answers false and leaves the list as it was.
         write: (records) => {
-          this.write('mcp', String(records.length))
+          try {
+            this.write('mcp', String(records.length))
+          } catch {
+            return false
+          }
           this.mcp = structuredClone(records)
+          return true
         },
         setHeaders: async (id, headers) => {
           this.write('headers', id)

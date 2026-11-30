@@ -94,7 +94,7 @@ test('a server without authorization: connected, its tools listed; in a run a re
 
   await addServer(page, { url: mcp.url, name: 'docs' })
   await expect(row(page, 'docs').getByRole('status')).toHaveText('Connected')
-  await row(page, 'docs').locator('summary').click()
+  await row(page, 'docs').locator('details.tools > summary').click()
   // Namespaced as the core does, and which of them only read.
   // `echo` says nothing of itself: not read-only, and so destructive (MCP's default).
   await expect(row(page, 'docs').locator('[data-tool="docs__echo"] .badge')).toHaveText(
@@ -224,7 +224,7 @@ test('OAuth: sign in at the server, come back connected; tokens only in the vaul
   expect(new URL(page.url()).search).toBe('')
   expect(new URL(page.url()).pathname).toBe('/app/')
   expect(mcp.grants()).toEqual(['authorization_code'])
-  await row(page, 'guarded').locator('summary').click()
+  await row(page, 'guarded').locator('details.tools > summary').click()
   await expect(row(page, 'guarded').locator('[data-tool="guarded__echo"]')).toBeVisible()
 
   // The tokens at rest: the vault's encrypted rows only.
@@ -378,7 +378,7 @@ test('the MCP settings on a phone: 390 and 320 px, no sideways scroll, controls 
   await openMcp(page)
   await addServer(page, { url: mcp.url, name: 'a-rather-long-server-name' })
   await expect(page.locator('[data-mcp]').getByRole('status')).toHaveText('Connected')
-  await page.locator('[data-mcp] summary').click()
+  await page.locator('[data-mcp] details.tools > summary').click()
   await page.getByRole('button', { name: 'Add a server' }).click()
   await page.getByRole('radio', { name: 'Headers' }).check()
   await page.getByRole('button', { name: 'Add a header' }).click()

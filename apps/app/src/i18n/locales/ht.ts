@@ -711,6 +711,32 @@ const ht: Catalog = {
   'mcp.perm.kept':
     'Zouti sèvè a pa mete nan lis li kounye a ki kenbe yon pèmisyon: {count}. “Toujou mande” ak “Bloke” yo aplike ankò si li mete yo nan lis la; yon “Toujou pèmèt” ale ak zouti li.',
   'mcp.perm.forget': 'Bliye yo',
+  'mcp.perm.custom': 'Pèsonalize',
+  'mcp.perm.forGroup': 'Pèmisyon pou chak zouti nan “{group}”',
+  'mcp.perm.forAll': 'Pèmisyon pou chak zouti sèvè {name}',
+  'mcp.perm.warnMany':
+    'Zouti isit ki ka efase oswa chanje done sou sèvè a: {count}. Avèk “Toujou pèmèt” yo mache san mande, nan tout mòd.',
+  'mcp.perm.batchFull':
+    'Yon sèvè kenbe {max} pèmisyon pa li pou pi plis, e sa a ta fè {count}. Anyen pa chanje: chwazi pou yon gwoup ki pi piti, oswa remete kèk zouti sou “Selon mòd la” anvan.',
+  'mcp.perm.batchNotListed':
+    'Sèvè a pa bay kèk nan zouti sa yo kounye a. Anyen pa chanje: rafrechi zouti li yo epi eseye ankò.',
+  'mcp.perm.batchBadName':
+    'Yo pa ka kenbe yon pèmisyon pou non kèk nan zouti sa yo. Anyen pa chanje.',
+  'mcp.groupsNote':
+    'Chak zouti nan yon sèl gwoup, premye ki koresponn: “Pou aplikasyon an sèlman”, “Chanje oswa efase done” (avèk yon entèfas oswa san), “Entèaktif”, “Lekti sèlman”. Konsa “Toujou pèmèt” sou “Entèaktif” oswa “Lekti sèlman” pa janm kouvri yon zouti ki ekri. Pèmisyon yon gwoup mete sou chak zouti ladan l; yon zouti ou chanje apa fè gwoup la vin “Pèsonalize”, epi youn sèvè a ajoute pita kòmanse “Selon mòd la”.',
+  'mcp.group.all': 'Tout zouti yo',
+  'mcp.group.app': 'Pou aplikasyon an sèlman',
+  'mcp.group.write': 'Chanje oswa efase done',
+  'mcp.group.interactive': 'Entèaktif',
+  'mcp.group.read': 'Lekti sèlman',
+  'mcp.group.head': '{group} · {count}',
+  'mcp.group.list': 'Zouti nan gwoup sa a',
+  'mcp.group.shown': 'Ki koresponn: {shown} sou {count}',
+  'mcp.group.choiceCount': '{choice}: {count}',
+  'mcp.group.effectCount': '{what} ({count})',
+  'mcp.filter': 'Chèche yon zouti pa non',
+  'mcp.filterNote':
+    'Filt la sèlman fè lis la pi kout: pèmisyon yon gwoup, ak “Tout zouti yo”, toujou mete sou chak zouti nan gwoup la oswa sèvè a, kit li parèt kit li pa parèt.',
   'mcp.now.assistant': 'Kounye a, pou asistan an: {what}',
   'mcp.now.app': 'Kounye a, pou aplikasyon li: {what}',
   'mcp.effect.runs': 'mache san mande',
@@ -744,6 +770,8 @@ const ht: Catalog = {
   'mcp.err.status': 'Sèvè a reponn ak yon erè ({status}).',
   'mcp.err.timeout': 'Sèvè a pa reponn alè.',
   'mcp.err.failed': 'Nou pa t ka konekte: sa a pa reponn tankou yon sèvè MCP.',
+  'mcp.err.notSaved':
+    'Navigatè a pa anrejistre sa: depo li pou sit sa a plen oswa li pa disponib. Anyen pa chanje.',
   'mcp.err.oauth': 'Koneksyon an pa fini. Eseye ankò.',
   'pwa.install': 'Enstale aplikasyon an',
   'pwa.installShort': 'Enstale',

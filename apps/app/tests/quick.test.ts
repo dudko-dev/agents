@@ -11,11 +11,14 @@ import {
   quickModelId,
   quickModels,
 } from '../src/models/quick.ts'
-import { providerPicks, type RolePicks } from '../src/models/rank.ts'
+import { classify } from '../src/models/classify.ts'
+import { acrossPicks, providerPicks, type RolePicks } from '../src/models/rank.ts'
 import { singleRolePicks } from '../src/models/roles.ts'
 import { eligibleModels, runWindow } from '../src/models/tiers.ts'
 import { parseGoogleModels } from '../src/providers/list/google.ts'
 import { parseAnthropicModels } from '../src/providers/list/anthropic.ts'
+import { parseOpenAIModels } from '../src/providers/list/openai.ts'
+import type { ModelInfo, ProviderId } from '../src/providers/types.ts'
 
 const fixture = (name: string) =>
   JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8'))
@@ -190,5 +193,115 @@ describe("the menu's models", () => {
     })
     for (const bad of ['model:evil|x', 'model:google|', 'model:|x', 'provider:google', 'x'])
       assert.equal(parseQuickId(bad), undefined, bad)
+  })
+})
+
+describe("Google's section: the newest models, not the listing's order", () => {
+  // Gemini's listing has no dates and names its oldest models first (2.5 Flash, 2.5 Pro, …, the
+  // `-latest` aliases): the owner's menu under Auto across providers showed "3.5 Flash Lite (Fast),
+  // 2.5 Flash, 2.5 Pro, Flash Latest" (2026-11-30).
+  const openai = parseOpenAIModels(fixture('openai-models.json'))
+  const section = (rows: ReturnType<typeof menuRows>, provider: ProviderId) =>
+    rows
+      .filter((r) => r.kind === 'model' && r.provider === provider)
+      .map((r) => [r.model!.id, r.tiers!.join(',')])
+  const providersOf = (...l: { provider: ProviderId; models: ModelInfo[] }[]) =>
+    l.map((x) => ({ provider: x.provider, eligible: eligibleModels(x.provider, x.models) }))
+
+  test("one provider: Gemini 4's three picks with their roles, then Argon, then the newest 3.x", () => {
+    const rows = menuRows({
+      providers: providersOf(listings[0]),
+      picks: auto,
+      chosen: undefined,
+    })
+    assert.deepEqual(section(rows, 'google'), [
+      ['gemini-4-carbon', 'smart'],
+      ['gemini-4-neon', 'medium'],
+      ['gemini-4-hydrogen', 'cheap'],
+      ['gemini-4-argon', ''],
+      ['gemini-3.8-flash', ''],
+      ['gemini-3.7-flash', ''],
+      ['gemini-3.6-flash', ''],
+      ['gemini-3.5-flash', ''],
+    ])
+  })
+  test('Auto across providers: Google keeps one role, and its section is still Gemini 4 - no 2.5, no -latest alias', () => {
+    const three = [...listings, { provider: 'openai' as const, models: openai }]
+    const picks = acrossPicks(three)!
+    assert.equal(picks.smart.model.id, 'gemini-4-carbon')
+    assert.notEqual(picks.medium.provider, 'google')
+    assert.notEqual(picks.cheap.provider, 'google')
+    const rows = menuRows({ providers: providersOf(...three), picks, chosen: undefined })
+    assert.deepEqual(section(rows, 'google'), [
+      ['gemini-4-carbon', 'smart'],
+      ['gemini-4-argon', ''],
+      ['gemini-4-neon', ''],
+      ['gemini-4-hydrogen', ''],
+    ])
+  })
+  test("the owner's case - Google plays only Fast: that row, then Gemini 4's others", () => {
+    const opus = eligibleModels('anthropic', claude)[0]
+    const sol = eligibleModels('openai', openai).find((m) => m.id === 'gpt-6.1-sol')!
+    const fast = { ...auto.cheap, provider: 'google' as const }
+    const picks: RolePicks = {
+      smart: { model: opus, reason: { code: 'override' }, provider: 'anthropic' },
+      medium: { model: sol, reason: { code: 'override' }, provider: 'openai' },
+      cheap: fast,
+      distinct: 3,
+    }
+    const rows = menuRows({
+      providers: providersOf(...listings, { provider: 'openai', models: openai }),
+      picks,
+      chosen: undefined,
+    })
+    assert.deepEqual(section(rows, 'google'), [
+      ['gemini-4-hydrogen', 'cheap'],
+      ['gemini-4-carbon', ''],
+      ['gemini-4-argon', ''],
+      ['gemini-4-neon', ''],
+    ])
+  })
+  test('an alias or a variant never comes before a model of a family, whatever the order of the listing', () => {
+    const reversed = [...eligible].reverse()
+    const { models } = quickModels('google', undefined, reversed, undefined, eligible.length)
+    const order = models.map((q) => q.model.id)
+    const inFamily = models.map((q) => classify('google', q.model).kind !== undefined)
+    // Every model of a family, then every one of none: never the other way round.
+    assert.deepEqual(
+      inFamily,
+      [...inFamily].sort((a, b) => Number(b) - Number(a)),
+    )
+    for (const alias of ['gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-pro-latest'])
+      assert.ok(order.indexOf(alias) >= inFamily.indexOf(false), alias)
+    // Newer versions first, a stable release before a preview of its version - in either order
+    // of the listing (Google's names the 3.1 Flash-Lite preview before the release).
+    for (const listing of [eligible, reversed]) {
+      const ids = quickModels('google', undefined, listing, undefined, eligible.length).models.map(
+        (q) => q.model.id,
+      )
+      assert.ok(ids.indexOf('gemini-3.8-flash') < ids.indexOf('gemini-3-flash-preview'))
+      assert.ok(ids.indexOf('gemini-3.1-flash-lite') < ids.indexOf('gemini-3.1-flash-lite-preview'))
+      assert.ok(ids.indexOf('gemini-3.5-flash') < ids.indexOf('gemini-2.5-pro'))
+    }
+  })
+  test("the person's own models keep the order their listing gives (a size is not a release)", () => {
+    const listed = (...ids: string[]) => ids.map((id) => ({ id, label: id, tools: true }))
+    for (const [provider, own] of [
+      ['local', listed('qwen2.5:7b', 'llama3.1:70b', 'phi4:14b')],
+      // On this device every model is in a size class (`onDeviceClass`): still not a release.
+      [
+        'webllm',
+        listed(
+          'Qwen2.5-0.5B-Instruct-q4f16_1-MLC',
+          'Llama-3.1-8B-Instruct-q4f16_1-MLC',
+          'Llama-3.2-1B-Instruct-q4f16_1-MLC',
+        ),
+      ],
+    ] as const)
+      assert.deepEqual(
+        quickModels(provider, undefined, own, undefined).models.map((q) => q.model.id),
+        own.map((m) => m.id),
+        provider,
+      )
   })
 })

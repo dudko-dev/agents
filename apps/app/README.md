@@ -608,10 +608,41 @@ choices back, and the result says how many "Always allow" came with it) and leav
 server. When the server stops listing a tool, its "Always allow" is dropped (a new tool of that
 name never inherits it), while its "Always ask" and "Block" are kept - they apply again if the
 tool comes back; the card counts them and can forget them. A choice the app could not keep (a tool
-name over 128 characters, more than 256 choices on one server) is refused and the row says why.
+name over 128 characters, more than 1,024 choices on one server) is refused and the row says why.
 They become the core's rules as exact names - never a pattern, never one of the app's own tools -
 and helpers (`ask_model`) pass the same gate. A choice made while the assistant is answering
 applies from the next message.
+
+**Groups, and one permission for a group or for all tools.** The tools are shown in four groups,
+each tool in exactly one - the first that fits, the risk first:
+
+1. **For the app only**: the assistant is never offered it (a tool whose `_meta.ui.visibility`
+   has no `model`, while the server's apps are on - with its apps off the model is offered such a
+   tool as before, and it is in the group of what it does);
+2. **Changes or deletes data**: any tool that is not read-only, with an interface or not;
+3. **Interactive**: read-only, with an interface (`_meta.ui.resourceUri`);
+4. **Read-only**: read-only, without one.
+
+So "Always allow" on "Interactive" or "Read-only" never covers a tool that writes; a tool's badges
+stay on its row, and an empty group is not shown. Each group's header has its name and count
+("Changes or deletes data · 12"), a picker with a tool's choices, and what happens now under the
+chat's mode (with how many of each when its tools differ); "All tools", above the groups, does the
+same for every tool of the server. A choice there is written on each tool under it, in ONE write
+that passes the checks of a single choice: a tool the server does not list now, a name the list
+could not keep or more than 1,024 choices on the server refuse the WHOLE batch, said in words, and
+nothing changes. A server keeps up to 1,024 choices, so "All tools" covers one of hundreds: the
+list of 12 such servers, with names as MCP writes them (128 letters, digits, `_`, `-` or `.`),
+takes about a third of what Chromium keeps for a site (measured: 1.74 million of its 5.24 million
+UTF-16 units). A change the browser does not store - its storage for the site full, or none - is
+refused the same way and said: the list stays as it was, here and in every tab, and nothing of
+it is lost at the next reload. "Always allow" over tools that may delete data says first how many
+it covers, and is saved only on the second click. A picker shows **Custom** - shown, never a choice
+- when the tools under it differ: after one was changed on its own, or when the server lists a new
+tool, which starts "By mode". Nothing of a group is stored: only each tool's choice, kept, synced,
+pruned and backed up as above. A group of more than 15 tools starts closed (its picker works while
+it is closed) and its rows are drawn a few at a time; a server with more than 20 tools gets a name
+filter that narrows the rows inside each group - and only them: a group's picker and "All tools"
+still set every tool of the group or of the server, as the card says under the filter.
 
 **A server you add is your choice.** The assistant can call its tools, and what it passes to a
 tool goes to that server.
@@ -738,7 +769,10 @@ providers", or "Anthropic · <model>" - and its menu changes it without a trip t
 - **a model**: each connected provider's models under its own heading (the chat provider's
   first) - the models in the roles (with their role), then the others that can run the agent,
   newest first (eight rows with one provider, four per provider with several), then "All
-  models…" (Settings → Models). The chosen model does EVERYTHING - plans, does every step, writes
+  models…" (Settings → Models). Newest by the date the provider's list gives; Google's list has
+  none and names its oldest models first, so there it is the version the id names - a model of a
+  family (Gemini 4, 3.8 Flash, …) before an alias (`gemini-flash-latest`) or a variant, a release
+  before a preview. The chosen model does EVERYTHING - plans, does every step, writes
   the answer, no escalation - until an Auto is chosen again. The per-role choices are kept and
   bypassed, and Settings → Models says so.
 
@@ -770,7 +804,19 @@ can be any model of any connected provider:
   (OpenRouter) of the same model. Smart: the strongest; Balanced: the best value; Fast: the
   cheapest capable.
 - Models and Settings → Models show which provider each role runs on; so does the menu's Auto row
-  ("Google AI: Gemini 3.1 Pro · DeepSeek: DeepSeek-V4.1-Flash").
+  ("Google AI: Gemini 4 Carbon, Gemini 4 Neon · DeepSeek: DeepSeek-V4.1-Flash").
+- **Google's roles** (from Google's own model and pricing pages, read 2026-11-30): Smart is
+  Gemini 4 Carbon ("our most capable reasoning model"), Balanced Gemini 4 Neon ("balances depth
+  and efficiency"), Fast Gemini 4 Hydrogen ("fast everyday execution"); Gemini 4 Argon - the
+  frontier model a step lighter than Carbon, at Carbon's price - plays Smart when a key's list has
+  no Carbon. Each code name is placed by its exact id: a new one, or another version of one, is
+  ranked only once it has been read about. Gemini 4 comes before any 3.x model of its role.
+  Prices per million tokens, input / output: Carbon and Argon $2 / $10 until 2026-11-30, then
+  $4 / $20; Neon $3 / $15; Hydrogen $1.50 / $7.50 - against Gemini 3.8 Flash's $0.75 / $3.75
+  ($1.50 / $7.50 from 2027-01-01) and 3.5 Flash-Lite's $0.30 / $2.50, which played Balanced and
+  Fast before. Carbon, Argon and Neon have no free tier: with a free-tier key Smart and Balanced
+  answer "not available with this key", said under the answer, and you pick another model for
+  them (Hydrogen, 3.8 Flash and 3.5 Flash-Lite have a free tier).
 - **One provider's models** (its card's Models, in Settings → Models or → Providers, with two or
   more providers): what THAT provider gives each role - the model in use when the role runs on it,
   else its own pick - and a list of its models only. Choosing one makes it the role's model (the

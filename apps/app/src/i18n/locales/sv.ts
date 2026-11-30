@@ -732,6 +732,32 @@ const sv: Catalog = {
   'mcp.perm.kept':
     'Verktyg som servern inte listar nu men som har en behörighet kvar: {count}. Deras ”Fråga alltid” och ”Blockera” gäller igen om den listar dem; ett ”Tillåt alltid” försvinner med sitt verktyg.',
   'mcp.perm.forget': 'Glöm dem',
+  'mcp.perm.custom': 'Anpassat',
+  'mcp.perm.forGroup': 'Behörighet för varje verktyg i ”{group}”',
+  'mcp.perm.forAll': 'Behörighet för varje verktyg på servern {name}',
+  'mcp.perm.warnMany':
+    'Verktyg här som kan radera eller ändra data på servern: {count}. Med ”Tillåt alltid” körs de utan att fråga, i alla lägen.',
+  'mcp.perm.batchFull':
+    'En server sparar högst {max} egna behörigheter, och det här skulle ge {count}. Inget ändrades: välj för en mindre grupp, eller sätt först tillbaka några verktyg till ”Enligt läge”.',
+  'mcp.perm.batchNotListed':
+    'Servern listar inte några av de här verktygen nu. Inget ändrades: uppdatera dess verktyg och försök igen.',
+  'mcp.perm.batchBadName':
+    'En behörighet kan inte sparas för namnen på några av de här verktygen. Inget ändrades.',
+  'mcp.groupsNote':
+    'Varje verktyg är bara i en grupp, den första som passar: ”Bara för appen”, ”Ändrar eller raderar data” (med gränssnitt eller utan), ”Interaktiva”, ”Skrivskyddade”. Så ”Tillåt alltid” på ”Interaktiva” eller ”Skrivskyddade” täcker aldrig ett verktyg som skriver. En grupps behörighet sätts på vart och ett av dess verktyg; ett verktyg som ändras för sig gör gruppen ”Anpassat”, och ett som servern lägger till senare börjar på ”Enligt läge”.',
+  'mcp.group.all': 'Alla verktyg',
+  'mcp.group.app': 'Bara för appen',
+  'mcp.group.write': 'Ändrar eller raderar data',
+  'mcp.group.interactive': 'Interaktiva',
+  'mcp.group.read': 'Skrivskyddade',
+  'mcp.group.head': '{group} · {count}',
+  'mcp.group.list': 'Verktyg i den här gruppen',
+  'mcp.group.shown': 'Träffar: {shown} av {count}',
+  'mcp.group.choiceCount': '{choice}: {count}',
+  'mcp.group.effectCount': '{what} ({count})',
+  'mcp.filter': 'Hitta ett verktyg efter namn',
+  'mcp.filterNote':
+    'Filtret gör bara listan kortare: en grupps behörighet och ”Alla verktyg” sätts fortfarande på varje verktyg i gruppen eller på servern, visat eller inte.',
   'mcp.now.assistant': 'Nu, för assistenten: {what}',
   'mcp.now.app': 'Nu, för dess app: {what}',
   'mcp.effect.runs': 'körs utan att fråga',
@@ -764,6 +790,8 @@ const sv: Catalog = {
   'mcp.err.status': 'Servern svarade med ett fel ({status}).',
   'mcp.err.timeout': 'Servern svarade inte i tid.',
   'mcp.err.failed': 'Det gick inte att ansluta: detta svarar inte som en MCP-server.',
+  'mcp.err.notSaved':
+    'Webbläsaren sparade inte detta: dess lagring för den här webbplatsen är full eller inte tillgänglig. Inget ändrades.',
   'mcp.err.oauth': 'Inloggningen slutfördes inte. Försök igen.',
   'pwa.install': 'Installera appen',
   'pwa.installShort': 'Installera',

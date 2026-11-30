@@ -25,6 +25,20 @@ export interface LocalMcpServer {
   /** With `skills`: every `resources/read` / `skills/get` URI a client asked for. */
   skillReads: string[]
   skillGets: string[]
+  /**
+   * Add a tool (it answers `<name>:ok`) to the list from now on - with the `annotations` and
+   * `_meta` a server would send (`{ ui: { resourceUri, visibility } }` for an MCP App) - and tell
+   * the listening clients the list changed.
+   */
+  addTool: (
+    name: string,
+    options?: {
+      annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean; title?: string }
+      meta?: Record<string, unknown>
+    },
+  ) => void
+  /** Take a tool `addTool` added out of the list again. */
+  removeTool: (name: string) => void
   close: () => Promise<void>
 }
 

@@ -8,7 +8,13 @@ import {
   parseOpenRouterModels,
 } from '../src/providers/listing.ts'
 import type { ModelInfo } from '../src/providers/types.ts'
-import { anthropicClass, googleClass, openaiClass } from '../src/models/families.ts'
+import {
+  FAMILY_DATA,
+  anthropicClass,
+  googleClass,
+  openaiClass,
+  openrouterClass,
+} from '../src/models/families.ts'
 import {
   eligibleModels,
   isStale,
@@ -25,6 +31,8 @@ const ids = (picks: ReturnType<typeof pickTiers>) =>
   picks && [picks.smart.model.id, picks.medium.model.id, picks.cheap.model.id]
 
 const google = parseGoogleModels(fixture('google-models.json'))
+/** The same listing as it was before Gemini 4. */
+const gemini3 = google.filter((m) => !m.id.startsWith('gemini-4-'))
 const anthropic = fixture('anthropic-models.json').pages.flatMap(
   parseAnthropicModels,
 ) as ModelInfo[]
@@ -48,7 +56,7 @@ describe('family tables', () => {
     assert.equal(anthropicClass('claude-fable-5-1')?.kind, 'premium')
     assert.equal(anthropicClass('claude-instant-1'), undefined)
   })
-  test('Google: pro / flash / flash-lite only; image, tts, live, omni, customtools and -latest are not families', () => {
+  test('Google: pro / flash / flash-lite and the Gemini 4 code names by id; image, tts, live, omni, customtools, -latest and unknown code names are not families', () => {
     assert.equal(googleClass('gemini-3.8-flash')?.kind, 'medium')
     assert.equal(googleClass('gemini-3.5-flash-lite')?.kind, 'cheap')
     assert.equal(googleClass('gemini-3.1-pro-preview')?.preview, true)
@@ -59,11 +67,59 @@ describe('family tables', () => {
       'gemini-3.8-flash-tts',
       'gemini-omni-1.2-flash',
       'gemini-flash-latest',
+      'gemini-pro-latest',
       'gemini-3.8-live',
-      'gemini-4-argon',
+      // A code name is placed by its exact id only: a new one, or another version of one, waits
+      // until it is read about (FAMILY_DATA.google.named).
+      'gemini-4-xenon',
+      'gemini-4.1-carbon',
+      'gemini-4-carbon-preview',
+      'gemini-4-neon-tts',
+      'toString',
     ]) {
       assert.equal(googleClass(id), undefined, id)
     }
+  })
+  test("Gemini 4's code names: the tiers Google's pages give them, version 4, Argon after Carbon", () => {
+    const placed = (id: string) => {
+      const c = googleClass(id)
+      return c && [c.kind, c.family, c.key, c.version, c.preview, c.priority]
+    }
+    assert.deepEqual(placed('gemini-4-carbon'), [
+      'smart',
+      'Gemini Carbon',
+      'google:carbon',
+      [4],
+      false,
+      0,
+    ])
+    assert.deepEqual(placed('gemini-4-argon'), [
+      'smart',
+      'Gemini Argon',
+      'google:argon',
+      [4],
+      false,
+      1,
+    ])
+    assert.deepEqual(placed('gemini-4-neon'), [
+      'medium',
+      'Gemini Neon',
+      'google:neon',
+      [4],
+      false,
+      0,
+    ])
+    assert.deepEqual(placed('gemini-4-hydrogen'), [
+      'cheap',
+      'Gemini Hydrogen',
+      'google:hydrogen',
+      [4],
+      false,
+      0,
+    ])
+    // The same table through OpenRouter's `google/` ids.
+    assert.equal(openrouterClass('google/gemini-4-neon')?.kind, 'medium')
+    assert.deepEqual(FAMILY_DATA.google.reviewedOutside, [], 'nothing left out on purpose')
   })
   test('OpenAI: GPT-5 and GPT-6 names, o-series after GPT, pro is premium', () => {
     assert.equal(openaiClass('gpt-6-astra')?.kind, 'smart')
@@ -78,20 +134,53 @@ describe('family tables', () => {
 })
 
 describe('picks per provider (recorded-shape listings)', () => {
-  test('Google (a real listing): newest Pro (a preview: no stable Pro of 3.x), newest Flash, newest Flash-Lite', () => {
+  test("Google (today's listing, 2026-11-30): Gemini 4 Carbon / Neon / Hydrogen, as Google's pages place them", () => {
     const picks = pickTiers('google', google)!
+    assert.deepEqual(ids(picks), ['gemini-4-carbon', 'gemini-4-neon', 'gemini-4-hydrogen'])
+    assert.deepEqual(picks.smart.reason, {
+      code: 'newest',
+      family: 'Gemini Carbon',
+      preview: false,
+    })
+    assert.deepEqual(picks.medium.reason, { code: 'newest', family: 'Gemini Neon', preview: false })
+    assert.deepEqual(picks.cheap.reason, {
+      code: 'newest',
+      family: 'Gemini Hydrogen',
+      preview: false,
+    })
+    assert.equal(picks.distinct, 3)
+    // The windows are the listing's (1,048,576 for all four).
+    assert.equal(runWindow(picks), 1_048_576)
+  })
+  test('Google: version 4 ranks above 3.x in its tier - without Carbon, Argon is Smart (not 3.1 Pro); without the rest, 3.x', () => {
+    const without = (...gone: string[]) => google.filter((m) => !gone.includes(m.id))
+    assert.deepEqual(ids(pickTiers('google', without('gemini-4-carbon'))), [
+      'gemini-4-argon',
+      'gemini-4-neon',
+      'gemini-4-hydrogen',
+    ])
+    assert.deepEqual(
+      ids(pickTiers('google', without('gemini-4-carbon', 'gemini-4-argon', 'gemini-4-neon'))),
+      ['gemini-3.1-pro-preview', 'gemini-3.8-flash', 'gemini-4-hydrogen'],
+    )
+    assert.deepEqual(ids(pickTiers('google', without('gemini-4-hydrogen'))), [
+      'gemini-4-carbon',
+      'gemini-4-neon',
+      'gemini-3.5-flash-lite',
+    ])
+  })
+  test('Google without Gemini 4: newest Pro (a preview: no stable Pro of 3.x), newest Flash, newest Flash-Lite', () => {
+    const picks = pickTiers('google', gemini3)!
     assert.deepEqual(ids(picks), [
       'gemini-3.1-pro-preview',
       'gemini-3.8-flash',
       'gemini-3.5-flash-lite',
     ])
     assert.deepEqual(picks.smart.reason, { code: 'newest', family: 'Gemini Pro', preview: true })
-    assert.equal(picks.distinct, 3)
-    assert.equal(runWindow(picks), 1_048_576)
   })
   test('Google: a preview is passed over when a stable release of its version or newer exists', () => {
     const picks = pickTiers('google', [
-      ...google,
+      ...gemini3,
       model('gemini-3.1-pro', { contextWindow: 1_048_576 }),
     ])!
     assert.equal(picks.smart.model.id, 'gemini-3.1-pro')

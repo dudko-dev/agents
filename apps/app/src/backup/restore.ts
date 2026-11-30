@@ -64,7 +64,8 @@ export interface RestoreTarget {
   }
   mcp: {
     read: () => McpServerRecord[]
-    write: (records: McpServerRecord[]) => void
+    /** False when the list was not stored (the browser refused it): the part fails, undone. */
+    write: (records: McpServerRecord[]) => boolean
     setHeaders: (id: string, headers: Record<string, string>) => Promise<void>
     deleteHeaders: (id: string) => Promise<void>
     newId: () => string
@@ -283,8 +284,12 @@ const restoreMcp = (
     }
     if (next.length > MCP_LIMITS.maxServers) throw new Error('too many servers')
     if (counts.added > 0) {
-      undo(async () => target.mcp.write(list))
-      target.mcp.write(next)
+      undo(async () => {
+        target.mcp.write(list)
+      })
+      // Not stored (the site's storage full): the part fails - never "added" for a list that is
+      // not there; its header values are taken back out of the vault by the undo.
+      if (!target.mcp.write(next)) throw new Error('the server list could not be stored')
     }
     return counts
   })
