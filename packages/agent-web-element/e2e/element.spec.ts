@@ -154,7 +154,14 @@ test('consent: the approval event, the prompt, and the HTML preview still sandbo
   await chat.getByRole('button', { name: 'Allow once' }).click()
 
   const answer = chat.locator('.awr-msg--assistant').last()
-  await answer.getByRole('button', { name: 'Open report.html' }).first().click()
+  // Two buttons open the file: the answer's link to it (a dialog over the chat) and its chip under
+  // the answer (the preview in the message, checked here). The link is a button only once the file
+  // is found, so wait for it: `.first()` would then be the link, and the preview would not be in
+  // the message.
+  await expect(
+    answer.locator('.awr-md').getByRole('button', { name: 'Open report.html' }),
+  ).toBeVisible()
+  await answer.locator('.awr-filechips').getByRole('button', { name: 'Open report.html' }).click()
   // The package's sandboxed frame, as in the React chat: no allow-same-origin, no src.
   const outer = answer.locator('iframe.awr-frame__iframe')
   await expect(outer).toHaveAttribute('sandbox', '')
