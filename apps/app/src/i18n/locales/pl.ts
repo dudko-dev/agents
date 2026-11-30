@@ -797,6 +797,8 @@ const pl: Catalog = {
   'mcp.err.status': 'Serwer odpowiedział błędem ({status}).',
   'mcp.err.timeout': 'Serwer nie odpowiedział na czas.',
   'mcp.err.failed': 'Nie udało się połączyć: to nie odpowiada jak serwer MCP.',
+  'mcp.err.notSaved':
+    'Przeglądarka tego nie zapisała: jej pamięć dla tej witryny jest pełna lub niedostępna. Nic nie zmieniono.',
   'mcp.err.oauth': 'Logowanie nie zostało ukończone. Spróbuj ponownie.',
   'pwa.install': 'Zainstaluj aplikację',
   'pwa.installShort': 'Zainstaluj',

@@ -770,6 +770,8 @@ const ht: Catalog = {
   'mcp.err.status': 'Sèvè a reponn ak yon erè ({status}).',
   'mcp.err.timeout': 'Sèvè a pa reponn alè.',
   'mcp.err.failed': 'Nou pa t ka konekte: sa a pa reponn tankou yon sèvè MCP.',
+  'mcp.err.notSaved':
+    'Navigatè a pa anrejistre sa: depo li pou sit sa a plen oswa li pa disponib. Anyen pa chanje.',
   'mcp.err.oauth': 'Koneksyon an pa fini. Eseye ankò.',
   'pwa.install': 'Enstale aplikasyon an',
   'pwa.installShort': 'Enstale',

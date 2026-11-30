@@ -796,6 +796,8 @@ const ro: Catalog = {
   'mcp.err.status': 'Serverul a răspuns cu o eroare ({status}).',
   'mcp.err.timeout': 'Serverul nu a răspuns la timp.',
   'mcp.err.failed': 'Conectarea nu a reușit: acesta nu răspunde ca un server MCP.',
+  'mcp.err.notSaved':
+    'Browserul nu a salvat asta: spațiul lui de stocare pentru acest site este plin sau indisponibil. Nu s-a schimbat nimic.',
   'mcp.err.oauth': 'Autentificarea nu a fost finalizată. Încercați din nou.',
   'pwa.install': 'Instalați aplicația',
   'pwa.installShort': 'Instalați',

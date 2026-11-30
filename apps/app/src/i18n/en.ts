@@ -809,6 +809,8 @@ export const en = {
   'mcp.err.status': 'The server answered with an error ({status}).',
   'mcp.err.timeout': 'The server did not answer in time.',
   'mcp.err.failed': 'Could not connect: this does not answer as an MCP server.',
+  'mcp.err.notSaved':
+    'The browser did not save this: its storage for this site is full or not available. Nothing was changed.',
   'mcp.err.oauth': 'Sign-in was not completed. Try again.',
 
   // ── install and offline ──

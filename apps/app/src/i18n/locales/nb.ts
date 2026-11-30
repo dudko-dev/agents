@@ -783,6 +783,8 @@ const nb: Catalog = {
   'mcp.err.status': 'Serveren svarte med en feil ({status}).',
   'mcp.err.timeout': 'Serveren svarte ikke i tide.',
   'mcp.err.failed': 'Kunne ikke koble til: dette svarer ikke som en MCP-server.',
+  'mcp.err.notSaved':
+    'Nettleseren lagret ikke dette: lagringsplassen for dette nettstedet er full eller utilgjengelig. Ingenting ble endret.',
   'mcp.err.oauth': 'Påloggingen ble ikke fullført. Prøv igjen.',
   'pwa.install': 'Installer appen',
   'pwa.installShort': 'Installer',

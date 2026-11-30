@@ -789,6 +789,8 @@ const sk: Catalog = {
   'mcp.err.status': 'Server odpovedal chybou ({status}).',
   'mcp.err.timeout': 'Server neodpovedal včas.',
   'mcp.err.failed': 'Pripojenie sa nepodarilo: toto neodpovedá ako server MCP.',
+  'mcp.err.notSaved':
+    'Prehliadač to neuložil: jeho úložisko pre tento web je plné alebo nedostupné. Nič sa nezmenilo.',
   'mcp.err.oauth': 'Prihlásenie nebolo dokončené. Skúste to znova.',
   'pwa.install': 'Nainštalovať aplikáciu',
   'pwa.installShort': 'Nainštalovať',

@@ -608,7 +608,7 @@ choices back, and the result says how many "Always allow" came with it) and leav
 server. When the server stops listing a tool, its "Always allow" is dropped (a new tool of that
 name never inherits it), while its "Always ask" and "Block" are kept - they apply again if the
 tool comes back; the card counts them and can forget them. A choice the app could not keep (a tool
-name over 128 characters, more than 256 choices on one server) is refused and the row says why.
+name over 128 characters, more than 1,024 choices on one server) is refused and the row says why.
 They become the core's rules as exact names - never a pattern, never one of the app's own tools -
 and helpers (`ask_model`) pass the same gate. A choice made while the assistant is answering
 applies from the next message.
@@ -629,9 +629,13 @@ stay on its row, and an empty group is not shown. Each group's header has its na
 chat's mode (with how many of each when its tools differ); "All tools", above the groups, does the
 same for every tool of the server. A choice there is written on each tool under it, in ONE write
 that passes the checks of a single choice: a tool the server does not list now, a name the list
-could not keep or more than 256 choices on the server refuse the WHOLE batch, said in words, and
-nothing changes - so "Always allow" on all of a server with 300 tools is refused, while a group, or
-"By mode" on all of them, works. "Always allow" over tools that may delete data says first how many
+could not keep or more than 1,024 choices on the server refuse the WHOLE batch, said in words, and
+nothing changes. A server keeps up to 1,024 choices, so "All tools" covers one of hundreds: the
+list of 12 such servers, with names as MCP writes them (128 letters, digits, `_`, `-` or `.`),
+takes about a third of what Chromium keeps for a site (measured: 1.74 million of its 5.24 million
+UTF-16 units). A change the browser does not store - its storage for the site full, or none - is
+refused the same way and said: the list stays as it was, here and in every tab, and nothing of
+it is lost at the next reload. "Always allow" over tools that may delete data says first how many
 it covers, and is saved only on the second click. A picker shows **Custom** - shown, never a choice
 - when the tools under it differ: after one was changed on its own, or when the server lists a new
 tool, which starts "By mode". Nothing of a group is stored: only each tool's choice, kept, synced,

@@ -813,6 +813,8 @@ const fr: Catalog = {
   'mcp.err.status': 'Le serveur a répondu par une erreur ({status}).',
   'mcp.err.timeout': 'Le serveur n’a pas répondu à temps.',
   'mcp.err.failed': 'Connexion impossible : cela ne répond pas comme un serveur MCP.',
+  'mcp.err.notSaved':
+    'Le navigateur ne l’a pas enregistré : son stockage pour ce site est plein ou indisponible. Rien n’a été modifié.',
   'mcp.err.oauth': 'La connexion n’a pas abouti. Réessayez.',
   'pwa.install': 'Installer l’application',
   'pwa.installShort': 'Installer',

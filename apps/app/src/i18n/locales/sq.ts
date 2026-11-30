@@ -789,6 +789,8 @@ const sq: Catalog = {
   'mcp.err.status': 'Serveri u përgjigj me një gabim ({status}).',
   'mcp.err.timeout': 'Serveri nuk u përgjigj në kohë.',
   'mcp.err.failed': 'Lidhja nuk u arrit: kjo nuk përgjigjet si server MCP.',
+  'mcp.err.notSaved':
+    'Shfletuesi nuk e ruajti këtë: hapësira e tij për këtë sajt është plot ose nuk është e disponueshme. Asgjë nuk ndryshoi.',
   'mcp.err.oauth': 'Hyrja nuk u përfundua. Provoni sërish.',
   'pwa.install': 'Instaloni aplikacionin',
   'pwa.installShort': 'Instalo',

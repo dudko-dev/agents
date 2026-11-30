@@ -62,10 +62,14 @@ const { SHARED_KEYS, storageKey } = await import('../src/storage.ts')
 const LIST = storageKey(SHARED_KEYS.mcp)
 let listWrites = 0
 const setItem = local.setItem.bind(local)
+/** The browser refusing the list's write (its storage for the site full), while it is set. */
+let refuse: (() => Error) | undefined
 local.setItem = (key: string, value: string) => {
+  if (key === LIST && refuse) throw refuse()
   if (key === LIST) listWrites += 1
   setItem(key, value)
 }
+const quotaExceeded = () => new DOMException('The quota has been exceeded.', 'QuotaExceededError')
 /** Another tab wrote the list: what the browser tells this one (`storage`, on the window). */
 const otherTabWrote = () =>
   (g.window as EventTarget).dispatchEvent(
@@ -349,6 +353,88 @@ describe('MCP manager: the person’s per-tool permissions, wired', () => {
     } finally {
       await (other as unknown as { close: (id: string) => Promise<void> }).close(id)
     }
+  })
+
+  test('guard: a write the browser refuses (storage full) changes nothing - said in words, the list as stored, here too', async () => {
+    const server = await serve()
+    server.addTool('temp_gone')
+    const manager = managerOf()
+    const id = await add(manager, server.url)
+    assert.equal(manager.setToolPermission(id, 'echo', 'ask'), undefined)
+    assert.equal(manager.setToolPermission(id, 'temp_gone', 'deny'), undefined)
+    server.removeTool('temp_gone')
+    await manager.refresh(id)
+    const stored = JSON.stringify(readRecords())
+    const snapshot = () => {
+      const s = manager.getSnapshot()
+      return JSON.stringify({
+        rules: s.rules,
+        version: s.version,
+        record: viewOf(manager, id).record,
+      })
+    }
+    const before = snapshot()
+    const notSaved = { key: 'mcp.err.notSaved' }
+    for (const error of [quotaExceeded, () => new Error('SecurityError')]) {
+      refuse = error
+      try {
+        // A group's choice, a single tool's, and "Forget them": each refused in words.
+        assert.deepEqual(
+          manager.setToolPermissions(
+            id,
+            new Map([
+              ['echo', 'allow'],
+              ['boom', 'deny'],
+            ] as const),
+          ),
+          notSaved,
+        )
+        assert.deepEqual(manager.setToolPermission(id, 'secret', 'deny'), notSaved)
+        assert.deepEqual(manager.forgetUnlisted(id), notSaved)
+        // `writeRecords` answers false; the value stored is the one before.
+        assert.equal(writeRecords(readRecords()), false)
+        // Nothing half-done: the stored list is the one before, and so is this tab's - its
+        // rules, its agent's version, the record the card shows.
+        assert.equal(JSON.stringify(readRecords()), stored)
+        assert.equal(snapshot(), before)
+      } finally {
+        refuse = undefined
+      }
+    }
+    // Nothing waits to be lost: the next read of the list (a choice the tool holds already reads
+    // it and writes nothing) changes nothing either.
+    assert.equal(manager.setToolPermissions(id, new Map([['echo', 'ask']])), undefined)
+    assert.equal(snapshot(), before)
+    // Once the browser stores again, the same batch is taken.
+    assert.equal(
+      manager.setToolPermissions(
+        id,
+        new Map([
+          ['echo', 'allow'],
+          ['boom', 'deny'],
+        ] as const),
+      ),
+      undefined,
+    )
+    assert.deepEqual(readRecords()[0].toolPermissions, {
+      echo: 'allow',
+      temp_gone: 'deny',
+      boom: 'deny',
+    })
+  })
+
+  test('guard: a server the browser refuses to store is not added - said in words', async () => {
+    const server = await serve()
+    const manager = managerOf()
+    refuse = quotaExceeded
+    try {
+      const made = await manager.add({ name: 'docs', url: server.url, auth: 'none', headers: [] })
+      assert.deepEqual(made, { problem: { key: 'mcp.err.notSaved' } })
+    } finally {
+      refuse = undefined
+    }
+    assert.deepEqual(readRecords(), [])
+    assert.deepEqual(manager.getSnapshot().servers, [])
   })
 
   test('another tab changing a permission only: the agent is rebuilt, the server not reconnected', async () => {

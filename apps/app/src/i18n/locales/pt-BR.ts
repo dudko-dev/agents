@@ -800,6 +800,8 @@ const ptBR: Catalog = {
   'mcp.err.status': 'O servidor respondeu com um erro ({status}).',
   'mcp.err.timeout': 'O servidor não respondeu a tempo.',
   'mcp.err.failed': 'Não foi possível conectar: isto não responde como um servidor MCP.',
+  'mcp.err.notSaved':
+    'O navegador não salvou isto: o armazenamento dele para este site está cheio ou indisponível. Nada foi alterado.',
   'mcp.err.oauth': 'O login não foi concluído. Tente de novo.',
   'pwa.install': 'Instalar o app',
   'pwa.installShort': 'Instalar',

@@ -796,6 +796,8 @@ const hr: Catalog = {
   'mcp.err.status': 'Poslužitelj je odgovorio pogreškom ({status}).',
   'mcp.err.timeout': 'Poslužitelj nije odgovorio na vrijeme.',
   'mcp.err.failed': 'Povezivanje nije uspjelo: ovo ne odgovara kao MCP poslužitelj.',
+  'mcp.err.notSaved':
+    'Preglednik ovo nije spremio: njegova pohrana za ovu stranicu puna je ili nedostupna. Ništa nije promijenjeno.',
   'mcp.err.oauth': 'Prijava nije dovršena. Pokušajte ponovno.',
   'pwa.install': 'Instaliraj aplikaciju',
   'pwa.installShort': 'Instaliraj',

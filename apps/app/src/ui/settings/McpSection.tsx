@@ -752,6 +752,7 @@ const ServerRow = ({
   const { t } = useI18n()
   const { record, status } = server
   const [busy, setBusy] = useState(false)
+  const [forgetRefused, setForgetRefused] = useState<McpProblem | undefined>()
   const act = (run: () => Promise<void>) => {
     setBusy(true)
     void run()
@@ -814,10 +815,11 @@ const ServerRow = ({
               <button
                 type="button"
                 className="btn btn--small"
-                onClick={() => manager.forgetUnlisted(record.id)}
+                onClick={() => setForgetRefused(manager.forgetUnlisted(record.id))}
               >
                 {t('mcp.perm.forget')}
               </button>
+              {forgetRefused && <Problem problem={forgetRefused} />}
             </div>
           )}
         </details>

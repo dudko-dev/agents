@@ -779,6 +779,8 @@ const da: Catalog = {
   'mcp.err.status': 'Serveren svarede med en fejl ({status}).',
   'mcp.err.timeout': 'Serveren svarede ikke i tide.',
   'mcp.err.failed': 'Kunne ikke forbinde: dette svarer ikke som en MCP-server.',
+  'mcp.err.notSaved':
+    'Browseren gemte ikke dette: dens lager til dette websted er fuldt eller ikke tilgængeligt. Intet blev ændret.',
   'mcp.err.oauth': 'Loginnet blev ikke gennemført. Prøv igen.',
   'pwa.install': 'Installer appen',
   'pwa.installShort': 'Installer',

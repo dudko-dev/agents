@@ -790,6 +790,8 @@ const sv: Catalog = {
   'mcp.err.status': 'Servern svarade med ett fel ({status}).',
   'mcp.err.timeout': 'Servern svarade inte i tid.',
   'mcp.err.failed': 'Det gick inte att ansluta: detta svarar inte som en MCP-server.',
+  'mcp.err.notSaved':
+    'Webbläsaren sparade inte detta: dess lagring för den här webbplatsen är full eller inte tillgänglig. Inget ändrades.',
   'mcp.err.oauth': 'Inloggningen slutfördes inte. Försök igen.',
   'pwa.install': 'Installera appen',
   'pwa.installShort': 'Installera',

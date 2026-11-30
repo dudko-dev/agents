@@ -811,6 +811,8 @@ const de: Catalog = {
   'mcp.err.status': 'Der Server hat mit einem Fehler geantwortet ({status}).',
   'mcp.err.timeout': 'Der Server hat nicht rechtzeitig geantwortet.',
   'mcp.err.failed': 'Verbindung nicht möglich: Das antwortet nicht wie ein MCP-Server.',
+  'mcp.err.notSaved':
+    'Der Browser hat das nicht gespeichert: Sein Speicher für diese Website ist voll oder nicht verfügbar. Nichts wurde geändert.',
   'mcp.err.oauth': 'Die Anmeldung wurde nicht abgeschlossen. Versuchen Sie es erneut.',
   'pwa.install': 'App installieren',
   'pwa.installShort': 'Installieren',

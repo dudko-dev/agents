@@ -496,6 +496,25 @@ describe('MCP tool permissions: stored, backed up, followed across tabs', () => 
     assert.deepEqual(two.toolPermissions, {})
   })
 
+  test('guard: a backup keeps a server’s choices up to the SAME cap as the list - 1,024 - and no more', () => {
+    assert.equal(MCP_LIMITS.maxToolPermissions, 1024)
+    const choices = (n: number) =>
+      Object.fromEntries(Array.from({ length: n }, (_, i) => [`t${i}`, 'deny' as const]))
+    const at = McpSchema.safeParse([
+      record({ toolPermissions: choices(MCP_LIMITS.maxToolPermissions) }),
+    ])
+    assert.equal(at.success, true)
+    const over = McpSchema.safeParse([
+      record({ toolPermissions: choices(MCP_LIMITS.maxToolPermissions + 1) }),
+    ])
+    assert.equal(over.success, false)
+    // What the backup takes, the list keeps whole when it is read.
+    assert.equal(
+      Object.keys(parseToolPermissions(choices(MCP_LIMITS.maxToolPermissions))).length,
+      MCP_LIMITS.maxToolPermissions,
+    )
+  })
+
   test('the backup carries them; a backup from before has none', () => {
     const [withChoices] = McpSchema.parse([record({ toolPermissions: { a: 'ask' } })])
     assert.deepEqual(withChoices.toolPermissions, { a: 'ask' })

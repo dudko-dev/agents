@@ -807,6 +807,8 @@ const qu: Catalog = {
   'mcp.err.status': 'Servidorqa pantaywan kutichin ({status}).',
   'mcp.err.timeout': 'Servidorqa manam tiempollanpi kutichirqanchu.',
   'mcp.err.failed': 'Mana tinkiyta atikurqanchu: kayqa manam MCP servidor hinachu kutichin.',
+  'mcp.err.notSaved':
+    'Navegadorqa manam kayta waqaychanchu: kay sitiopaq waqaychananqa hunt’asqam utaq manam kanchu. Manam imapas t’ikrakurqanchu.',
   'mcp.err.oauth': 'Yaykuyqa manam tukukurqanchu. Wakmanta ruray.',
   'pwa.install': 'Aplicacionta churay',
   'pwa.installShort': 'Churay',

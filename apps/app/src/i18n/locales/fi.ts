@@ -790,6 +790,8 @@ const fi: Catalog = {
   'mcp.err.status': 'Palvelin vastasi virheellä ({status}).',
   'mcp.err.timeout': 'Palvelin ei vastannut ajoissa.',
   'mcp.err.failed': 'Yhdistäminen ei onnistunut: tämä ei vastaa kuten MCP-palvelin.',
+  'mcp.err.notSaved':
+    'Selain ei tallentanut tätä: sen tallennustila tälle sivustolle on täynnä tai ei käytettävissä. Mitään ei muutettu.',
   'mcp.err.oauth': 'Kirjautumista ei saatu valmiiksi. Yritä uudelleen.',
   'pwa.install': 'Asenna sovellus',
   'pwa.installShort': 'Asenna',

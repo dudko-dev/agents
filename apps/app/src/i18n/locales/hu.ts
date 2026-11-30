@@ -800,6 +800,8 @@ const hu: Catalog = {
   'mcp.err.status': 'A kiszolgáló hibával válaszolt ({status}).',
   'mcp.err.timeout': 'A kiszolgáló nem válaszolt időben.',
   'mcp.err.failed': 'Nem sikerült csatlakozni: ez nem MCP-kiszolgálóként válaszol.',
+  'mcp.err.notSaved':
+    'A böngésző ezt nem mentette: a webhelyhez tartozó tárhelye megtelt vagy nem érhető el. Semmi sem változott.',
   'mcp.err.oauth': 'A bejelentkezés nem fejeződött be. Próbálja újra.',
   'pwa.install': 'Az alkalmazás telepítése',
   'pwa.installShort': 'Telepítés',

@@ -786,6 +786,8 @@ const tr: Catalog = {
   'mcp.err.status': 'Sunucu bir hatayla yanıt verdi ({status}).',
   'mcp.err.timeout': 'Sunucu zamanında yanıt vermedi.',
   'mcp.err.failed': 'Bağlanılamadı: bu, bir MCP sunucusu gibi yanıt vermiyor.',
+  'mcp.err.notSaved':
+    'Tarayıcı bunu kaydetmedi: bu site için depolama alanı dolu ya da kullanılamıyor. Hiçbir şey değişmedi.',
   'mcp.err.oauth': 'Oturum açma tamamlanmadı. Yeniden deneyin.',
   'pwa.install': 'Uygulamayı yükleyin',
   'pwa.installShort': 'Yükle',

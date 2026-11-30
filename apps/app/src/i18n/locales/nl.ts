@@ -799,6 +799,8 @@ const nl: Catalog = {
   'mcp.err.status': 'De server antwoordde met een fout ({status}).',
   'mcp.err.timeout': 'De server antwoordde niet op tijd.',
   'mcp.err.failed': 'Verbinden lukte niet: dit antwoordt niet als een MCP-server.',
+  'mcp.err.notSaved':
+    'De browser heeft dit niet opgeslagen: zijn opslag voor deze site is vol of niet beschikbaar. Er is niets gewijzigd.',
   'mcp.err.oauth': 'Het inloggen is niet voltooid. Probeer het opnieuw.',
   'pwa.install': 'App installeren',
   'pwa.installShort': 'Installeren',

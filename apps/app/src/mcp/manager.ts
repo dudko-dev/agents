@@ -510,8 +510,8 @@ export class McpManager {
     const now = this.records.find((r) => r.id === id)
     const pruned = now && pruneToolPermissions(now.toolPermissions, listed)
     if (!now || !pruned) return
-    this.records = this.records.map((r) => (r.id === id ? { ...r, toolPermissions: pruned } : r))
-    writeRecords(this.records)
+    // Not stored (the browser refused): left as stored - the next listing prunes again.
+    this.commit(this.records.map((r) => (r.id === id ? { ...r, toolPermissions: pruned } : r)))
   }
 
   /**
@@ -559,11 +559,10 @@ export class McpManager {
     const problem = toolPermissionProblem(record.toolPermissions, tool, permission)
     if (problem) return problem
     // Defined as data: a tool named `__proto__` is a key of its own, never the prototype.
-    this.writeChoices(
+    return this.writeChoices(
       id,
       withToolPermissions(record.toolPermissions, new Map([[tool, permission]])),
     )
-    return undefined
   }
 
   /**
@@ -595,34 +594,52 @@ export class McpManager {
       before.every(([n, c]) => Object.hasOwn(next, n) && next[n] === c)
     )
       return undefined
-    this.writeChoices(id, next)
-    return undefined
+    return this.writeChoices(id, next)
   }
 
-  /** The record's tool permissions replaced, written once, and the agent built again. */
-  private writeChoices(id: string, next: Record<string, McpToolPermission>): void {
-    this.records = this.records.map((r) => (r.id === id ? { ...r, toolPermissions: next } : r))
-    writeRecords(this.records)
+  /**
+   * The list made the one this tab holds - only once it is STORED. A write the browser refuses
+   * (its storage for the site full, none in a private window) or a tab that may not write any more
+   * changes nothing: the stored list stays the one before, and so does this tab's - never a
+   * change that holds here until the next read of the list drops it without a word. False then.
+   */
+  private commit(next: McpServerRecord[]): boolean {
+    if (!writeRecords(next)) return false
+    this.records = next
+    return true
+  }
+
+  /**
+   * The record's tool permissions replaced in one write, and the agent built again; when the
+   * write is refused, nothing changes and the card says so (`mcp.err.notSaved`).
+   */
+  private writeChoices(
+    id: string,
+    next: Record<string, McpToolPermission>,
+  ): McpProblem | undefined {
+    const stored = this.commit(
+      this.records.map((r) => (r.id === id ? { ...r, toolPermissions: next } : r)),
+    )
+    if (!stored) return { key: 'mcp.err.notSaved' }
     this.publish(true)
+    return undefined
   }
 
   /**
    * Forget the choices kept for tools the server does not list now (`McpServerView.unlisted`):
    * the person's own act - a listing never drops a "Block" or an "Always ask" by itself.
    */
-  forgetUnlisted(id: string): void {
+  forgetUnlisted(id: string): McpProblem | undefined {
     this.sync()
     const record = this.records.find((r) => r.id === id)
     const listed = this.live.get(id)?.listed
-    if (!record || !listed) return
+    if (!record || !listed) return undefined
     const names = new Set(listed.map((t) => t.name))
     const next = Object.fromEntries(
       Object.entries(record.toolPermissions).filter(([name]) => names.has(name)),
     )
-    if (Object.keys(next).length === Object.keys(record.toolPermissions).length) return
-    this.records = this.records.map((r) => (r.id === id ? { ...r, toolPermissions: next } : r))
-    writeRecords(this.records)
-    this.publish(true)
+    if (Object.keys(next).length === Object.keys(record.toolPermissions).length) return undefined
+    return this.writeChoices(id, next)
   }
 
   private problemOf(
@@ -711,8 +728,11 @@ export class McpManager {
     if ('problem' in made) return made
     if (made.headers)
       await this.vault.setSecret(mcpHeadersRef(made.record.id), JSON.stringify(made.headers))
-    this.records = [...this.records, made.record]
-    writeRecords(this.records)
+    // Not stored: no server added, and its header values not left in the vault.
+    if (!this.commit([...this.records, made.record])) {
+      await this.vault.deleteSecret(mcpHeadersRef(made.record.id)).catch(() => {})
+      return { problem: { key: 'mcp.err.notSaved' } }
+    }
     this.publish()
     await this.connect(made.record.id)
     return { id: made.record.id }

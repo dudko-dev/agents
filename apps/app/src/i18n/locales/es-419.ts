@@ -57,6 +57,8 @@ const es419: Catalog = {
   ),
   'mcp.perm.batchBadName': es['mcp.perm.batchBadName'].replace('No se ha cambiado', 'No se cambió'),
   'mcp.groupsNote': es['mcp.groupsNote'].replace('añada', 'agregue'),
+  'mcp.err.notSaved':
+    'El navegador no lo guardó: su almacenamiento para este sitio está lleno o no está disponible. No se cambió nada.',
 }
 
 export default es419

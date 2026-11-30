@@ -876,8 +876,11 @@ its own.
   key and the header at rest and in React; a wrong passphrase writes nothing).
 - `src/mcp/` — the person's MCP servers. `servers` (pure: `checkServerUrl` - https, or http on
   loopback only; no userinfo -, names that can start a tool name and never hold `__`, header
-  names / values, `parseRecords`: the stored list is checked AGAIN when read), `records` (the
-  list in `localStorage`: no secret in it), `oauth-return` (the only MCP code in the first
+  names / values, `parseRecords`: the stored list is checked AGAIN when read; `MCP_LIMITS.
+  maxToolPermissions` 1,024 a server - also the backup's `McpSchema` refine -, with the stored
+  list's measured worst case beside it), `records` (the list in `localStorage`: no secret in it;
+  `writeRecords` writes it whole or not at all and answers whether it was stored - false when
+  frozen or when `setItem` throws, `QuotaExceededError` included), `oauth-return` (the only MCP code in the first
   script: an OAuth answer is taken out of the address before anything else runs, and only for a
   sign-in the app started minutes ago), `fetch` (`createServerFetch`: every request of a
   connection - to that server's origin, with OAuth also its authorization server over https;
@@ -919,7 +922,13 @@ its own.
   app's own: no grant set, no card wrapper). `setToolPermission` refuses, with the reason the row
   shows, a tool the server does not list now and a choice the list could not keep
   (`toolPermissionProblem`: the very checks `parseToolPermissions` applies on every read - the
-  name, the cap). GROUPS on the card (the owner's request of 2026-11-30): `toolGroup` puts each
+  name, the cap). A write the browser refuses changes NOTHING: the manager takes a list only once
+  it is stored (`commit`), so a tool's, a group's or "Forget them"'s change is refused in words
+  (`mcp.err.notSaved`) with the stored list and this tab's as before - never a change that holds in
+  this tab until the next `sync` drops it without a word; a new server likewise (`add`: its header
+  values taken back out of the vault), a restore's MCP part fails whole (`restore.ts`). The
+  switches (on, skills, apps) and Remove keep their old way (the tab's list as changed; the next
+  read of the list puts the stored one back). GROUPS on the card (the owner's request of 2026-11-30): `toolGroup` puts each
   listed tool in exactly ONE of `TOOL_GROUPS`, the first that fits, the risk first - `app` (not
   `mounted`: the assistant is never offered it; with a server's apps off the core mounts an
   app-only tool, and it is in the group of what it does), `write` (not read-only, with an

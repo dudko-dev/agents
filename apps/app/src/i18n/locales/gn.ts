@@ -783,6 +783,8 @@ const gn: Catalog = {
   'mcp.err.status': 'Servidor ombohovái peteĩ jejavýpe ({status}).',
   'mcp.err.timeout': 'Servidor nombohováii hi’araitépe.',
   'mcp.err.failed': 'Ndaikatúi ojoaju: kóva nombohovái servidor MCP-icha.',
+  'mcp.err.notSaved':
+    'Navegador nondoñongatúi kóva: iñongatuha ko sitio-pe guarã henyhẽ térã ndaipóri. Mba’eve noñemoambuéi.',
   'mcp.err.oauth': 'Jeike noñemohu’ãi. Eñeha’ã jey.',
   'pwa.install': 'Emoĩ aplicación',
   'pwa.installShort': 'Emoĩ',

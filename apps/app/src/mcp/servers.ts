@@ -55,8 +55,19 @@ export const MCP_LIMITS = {
   maxHeaderValueChars: 4096,
   maxUrlChars: 2048,
   maxNameChars: 24,
-  /** Tool permissions kept per server, and the length of a tool's name (MCP's 128). */
-  maxToolPermissions: 256,
+  /**
+   * Tool permissions kept per server - so that "All tools" covers a server of hundreds (the
+   * owner's decision of 2026-11-30; 256 before) - and the length of a tool's name (MCP's 128).
+   * The stored list at its worst (`records.ts` writes it as JSON to `localStorage`; measured
+   * 2026-11-30): 12 servers x 1,024 choices of 128-character names, every other field at its cap,
+   * is 1,741,237 UTF-16 code units with names MCP allows (letters, digits, `_-.`), 3,263,933 with
+   * names of quotes (2 in JSON), 9,293,277 with names of lone surrogates (6 in JSON: a hostile
+   * server). Chromium 153 takes 5,242,880 units per origin (one more throws QuotaExceededError):
+   * the first two fit (33 % and 62 %), the third does not - a write that fails is refused in
+   * words and the list stays as stored (`writeRecords` answers false; `McpManager.commit`).
+   * The backup's `McpSchema` refines on this same constant.
+   */
+  maxToolPermissions: 1024,
   maxToolNameChars: 128,
   /** Connecting and listing the tools, per server. */
   connectTimeoutMs: 20_000,

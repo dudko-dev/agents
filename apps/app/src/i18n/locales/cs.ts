@@ -784,6 +784,8 @@ const cs: Catalog = {
   'mcp.err.status': 'Server odpověděl chybou ({status}).',
   'mcp.err.timeout': 'Server neodpověděl včas.',
   'mcp.err.failed': 'Připojení se nezdařilo: toto neodpovídá jako server MCP.',
+  'mcp.err.notSaved':
+    'Prohlížeč to neuložil: jeho úložiště pro tento web je plné nebo nedostupné. Nic se nezměnilo.',
   'mcp.err.oauth': 'Přihlášení nebylo dokončeno. Zkuste to znovu.',
   'pwa.install': 'Nainstalovat aplikaci',
   'pwa.installShort': 'Nainstalovat',

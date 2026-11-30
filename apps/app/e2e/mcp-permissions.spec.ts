@@ -443,7 +443,7 @@ test('a group’s “Always allow” names first how many of its tools may delet
   await expect(pickerOf(page, 'read')).toHaveAttribute('data-permission', 'deny')
 })
 
-test('300 tools: a group over 15 starts closed and its picker works closed; the filter narrows the rows, never what a picker sets; over the cap, “All tools” is refused whole', async ({
+test('300 tools: a group over 15 starts closed and its picker works closed; the filter narrows the rows, never what a picker sets; “All tools” sets all 300 - “Always allow” after its warning, “Block”', async ({
   page,
 }) => {
   server = await startLocalMcpServer({ cors: '*' })
@@ -510,24 +510,38 @@ test('300 tools: a group over 15 starts closed and its picker works closed; the 
   await expect(groupOf(page, 'write').locator('.mcp-tool')).toHaveCount(76)
   expect(new Set(await permissions(groupOf(page, 'write')))).toEqual(new Set(['deny']))
 
-  // "Always allow" on all 300 would keep 300 choices (at most 256): warned of, then refused
-  // whole and said - nothing changed.
+  // "All tools" on all 300 (a server keeps up to 1,024 choices): "Always allow" names first how
+  // many of them may delete data - nothing saved yet -, then sets every one, in one write.
+  await expect(docs.locator('.mcp-tool')).toHaveCount(300)
   const all = pickerOf(page, 'all')
-  await all.getByLabel('Permission for every tool of docs').selectOption('allow')
+  const allPicker = all.getByLabel('Permission for every tool of docs')
+  await allPicker.selectOption('allow')
   await expect(all.getByRole('alert')).toContainText(
-    'Tools here that may delete or change data on the server: 113.',
+    'Tools here that may delete or change data on the server: 113. With “Always allow” they run without asking, in every mode.',
   )
+  expect(new Set(await permissions(docs))).toEqual(new Set(['mode', 'deny', 'ask']))
+  await render(page, 'mcp-300-all-warning', all)
   await all.getByRole('button', { name: 'Allow anyway' }).click()
-  await expect(all.getByRole('alert')).toHaveText(
-    'A server keeps at most 256 permissions of its own, and this would make 300. Nothing was changed: choose for a smaller group, or set some tools back to “By mode” first.',
-  )
-  await expect(all).toHaveAttribute('data-permission', 'custom')
-  await expect(pickerOf(page, 'write')).toHaveAttribute('data-permission', 'deny')
-  await expect(pickerOf(page, 'read')).toHaveAttribute('data-permission', 'ask')
-  // "By mode" for all of them is always possible.
-  await all.getByLabel('Permission for every tool of docs').selectOption('mode')
-  await expect(all).toHaveAttribute('data-permission', 'mode')
+  await expect(all).toHaveAttribute('data-permission', 'allow')
+  for (const group of Object.keys(GROUP_LABELS))
+    await expect(pickerOf(page, group)).toHaveAttribute('data-permission', 'allow')
+  const allowed = await permissions(docs)
+  expect([allowed.length, new Set(allowed)]).toEqual([300, new Set(['allow'])])
   await expect(all.getByRole('alert')).toHaveCount(0)
+  await expect(all.locator('[data-effects]')).toHaveText(
+    'Now, for the assistant: runs without asking · Now, for its app: runs without asking',
+  )
+  await expect(toolOf(page, 'docs__tool_001')).toHaveAttribute('data-model', 'runs')
+  await render(page, 'mcp-300-all-allow', all)
+  // "Block" on all 300.
+  await allPicker.selectOption('deny')
+  await expect(all).toHaveAttribute('data-permission', 'deny')
+  const blocked = await permissions(docs)
+  expect([blocked.length, new Set(blocked)]).toEqual([300, new Set(['deny'])])
+  await expect(toolOf(page, 'docs__tool_001')).toHaveAttribute('data-model', 'blocked')
+  // "By mode" for all of them.
+  await allPicker.selectOption('mode')
+  await expect(all).toHaveAttribute('data-permission', 'mode')
   for (const group of Object.keys(GROUP_LABELS))
     await expect(pickerOf(page, group)).toHaveAttribute('data-permission', 'mode')
 })

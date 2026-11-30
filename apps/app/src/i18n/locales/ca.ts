@@ -807,6 +807,8 @@ const ca: Catalog = {
   'mcp.err.status': 'El servidor ha respost amb un error ({status}).',
   'mcp.err.timeout': 'El servidor no ha respost a temps.',
   'mcp.err.failed': 'No s’ha pogut connectar: això no respon com un servidor MCP.',
+  'mcp.err.notSaved':
+    'El navegador no ho ha desat: el seu emmagatzematge per a aquest lloc és ple o no està disponible. No s’ha canviat res.',
   'mcp.err.oauth': 'L’inici de sessió no s’ha completat. Torneu-ho a provar.',
   'pwa.install': 'Instal·la l’aplicació',
   'pwa.installShort': 'Instal·la',
