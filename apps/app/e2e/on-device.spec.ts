@@ -149,13 +149,13 @@ const scriptedWorker = (page: Page) =>
     route.fulfill({ status: 200, contentType: 'text/javascript', body: SCRIPTED_WORKER }),
   )
 
-const renders = async (page: Page, name: string) => {
+const renders = async (page: Page, name: string, fullPage = true) => {
   const dir = process.env.DEVICE_RENDERS
   if (!dir) return
   mkdirSync(dir, { recursive: true })
   for (const width of [320, 390, 1280]) {
     await page.setViewportSize({ width, height: 900 })
-    await page.screenshot({ path: join(dir, `${name}-${width}.png`), fullPage: true })
+    await page.screenshot({ path: join(dir, `${name}-${width}.png`), fullPage })
   }
 }
 
@@ -256,31 +256,6 @@ test('the catalogue, the consent (nothing before the yes), progress, Stop, a cha
   await consent.getByRole('button', { name: 'Cancel' }).click()
   expect(worker).toEqual([])
 
-  // A model whose licence forbids commercial use says so in its row, and its consent links it.
-  await page.getByRole('button', { name: 'Show all models' }).click()
-  const research = page
-    .getByTestId('device-all')
-    .locator('[data-device-model="Qwen2.5-3B-Instruct-q4f16_1-MLC"]')
-  await expect(research.getByTestId('device-commercial')).toHaveAttribute('data-commercial', 'no')
-  await expect(research.getByTestId('device-commercial')).toHaveText(
-    'Not for commercial use: its licence allows research and evaluation only.',
-  )
-  await expect(
-    page
-      .getByTestId('device-all')
-      .locator('[data-device-model="LFM2.5-1.2B-Instruct-q4f16_1-MLC"]')
-      .getByTestId('device-commercial'),
-  ).toHaveAttribute('data-commercial', 'limited')
-  await research.getByRole('button', { name: 'Download', exact: true }).click()
-  await expect(consent.getByRole('link', { name: 'Qwen Research License' })).toHaveAttribute(
-    'href',
-    'https://huggingface.co/Qwen/Qwen2.5-3B-Instruct/blob/main/LICENSE',
-  )
-  await renders(page, 'consent-licence')
-  await noSideways(page, 'consent with a custom licence')
-  await consent.getByRole('button', { name: 'Cancel' }).click()
-  expect(worker).toEqual([])
-
   // A model that "takes long": its progress, then Stop.
   const big = list.locator('[data-device-model="Qwen3-4B-q4f16_1-MLC"]')
   await big.getByRole('button', { name: 'Download', exact: true }).click()
@@ -311,7 +286,7 @@ test('the catalogue, the consent (nothing before the yes), progress, Stop, a cha
   await page.getByRole('button', { name: 'Start chatting' }).click()
   const composer = page.locator('.awr-composer2__input')
   await composer.fill('What is six times seven?')
-  await composer.press('Enter')
+  await page.getByRole('button', { name: 'Send' }).click()
   await expect(page.getByText('The answer is 42, worked out on this device.')).toBeVisible({
     timeout: 30_000,
   })
@@ -350,6 +325,44 @@ test('the catalogue, the consent (nothing before the yes), progress, Stop, a cha
 
   // The scripted worker fetched nothing: no request ever went to the weights' hosts.
   expect(downloads).toEqual([])
+})
+
+test('a licence that forbids or limits commercial use: said in the row, its licence linked in the consent', async ({
+  page,
+}) => {
+  const worker = watchWorker(page)
+  await fakeGpu(page)
+  await openLocal(page)
+  await expect(page.getByTestId('device-shortlist').getByTestId('device-commercial')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Show all models' }).click()
+  const all = page.getByTestId('device-all')
+  const research = all.locator('[data-device-model="Qwen2.5-3B-Instruct-q4f16_1-MLC"]')
+  await expect(research.getByTestId('device-commercial')).toHaveAttribute('data-commercial', 'no')
+  await expect(research.getByTestId('device-commercial')).toHaveText(
+    'Not for commercial use: its licence allows research and evaluation only.',
+  )
+  await expect(research.getByTestId('device-licence-row')).toHaveText(
+    'Its licence: Qwen Research License',
+  )
+  const lfm = all.locator('[data-device-model="LFM2.5-1.2B-Instruct-q4f16_1-MLC"]')
+  await expect(lfm.getByTestId('device-commercial')).toHaveAttribute('data-commercial', 'limited')
+  await expect(lfm.getByRole('link', { name: 'LFM Open License v1.0' })).toHaveAttribute(
+    'href',
+    'https://huggingface.co/mlc-ai/LFM2.5-1.2B-Instruct-q4f16_1-MLC/blob/main/LICENSE',
+  )
+  // Eight rows of the catalogue in all: Qwen2.5 3B and Coder 3B, LFM2.5 - both builds each.
+  await expect(all.getByTestId('device-commercial')).toHaveCount(8)
+  await research.getByRole('button', { name: 'Download', exact: true }).click()
+  const consent = page.getByTestId('device-consent')
+  await expect(consent.getByRole('link', { name: 'Qwen Research License' })).toHaveAttribute(
+    'href',
+    'https://huggingface.co/Qwen/Qwen2.5-3B-Instruct/blob/main/LICENSE',
+  )
+  await research.scrollIntoViewIfNeeded()
+  await renders(page, 'consent-licence', false)
+  await noSideways(page, 'consent with a custom licence')
+  await consent.getByRole('button', { name: 'Cancel' }).click()
+  expect(worker).toEqual([])
 })
 
 test('a browser that does not say the device’s memory: only the models up to 2 GB, and why', async ({
@@ -427,6 +440,43 @@ test('beside a Local server: both in Settings, each its own provider', async ({
   ).toBeVisible()
   await renders(page, 'settings-both')
   await noSideways(page, 'settings with both')
+})
+
+test('Settings → Memory beside it: search’s own "On this device", not the chat provider', async ({
+  page,
+}) => {
+  await fakeGpu(page)
+  await scriptedWorker(page)
+  await openLocal(page)
+  const qwen = page.locator('[data-device-model="Qwen3-1.7B-q4f16_1-MLC"]')
+  await qwen.getByRole('button', { name: 'Download', exact: true }).click()
+  await page.getByTestId('device-consent-ok').click()
+  await expect(qwen).toContainText('is ready')
+  await qwen.getByRole('button', { name: 'Continue' }).click()
+  await page.getByRole('button', { name: 'Start chatting' }).click()
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await expect(page.locator('[data-provider="webllm"] .prow__name')).toHaveText(
+    'Chat on this device',
+  )
+  const dir = process.env.DEVICE_RENDERS
+  if (dir) {
+    mkdirSync(dir, { recursive: true })
+    await page.setViewportSize({ width: 390, height: 900 })
+    await page.locator('[data-provider="webllm"]').scrollIntoViewIfNeeded()
+    await page.screenshot({ path: join(dir, 'settings-providers-390.png') })
+  }
+  await page.getByRole('tab', { name: 'Memory' }).click()
+  // Search by meaning offers ITS model on the device; the chat provider embeds nothing - not offered.
+  const menu = page.getByTestId('semantic-provider')
+  await expect(menu.locator('option')).toHaveText(['—', 'On this device'])
+  await menu.selectOption('device')
+  await expect(menu).toHaveValue('device')
+  await noSideways(page, 'Settings → Memory')
+  if (dir) {
+    await page.setViewportSize({ width: 390, height: 900 })
+    await menu.scrollIntoViewIfNeeded()
+    await page.screenshot({ path: join(dir, 'settings-memory-390.png') })
+  }
 })
 
 test('a GPU without 16-bit floats: the 32-bit builds', async ({ page }) => {
