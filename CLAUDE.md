@@ -20,8 +20,9 @@ package, five private apps and private examples (with their shared package):
   package's chat as a standard web component for a page without React (Vue, Angular, Svelte,
   Solid, Astro, plain HTML). React, react-dom and the React package are bundled inside; the core is
   a peer, `agent-web-ui` a dependency; a browser build (`dist/browser/agent-web-element.js`) for a
-  `<script type="module">` with an import map. Light DOM with scoped CSS (its `CLAUDE.md` says
-  why); its `e2e/` serves test-only plain HTML pages of its own.
+  `<script type="module">` with an import map. The chat in an open shadow root by default, the light
+  DOM with scoped CSS on request (`light-dom`, `{ shadow: false }`; its `CLAUDE.md` says how); its
+  `e2e/` serves test-only plain HTML pages of its own and runs every spec in both.
 - `packages/agent-web-vue` — `@dudko.dev/agent-web-vue`, Vue 3 bindings: `useAgent` (and
   `provideAgent` / `injectAgent`), headless and thin - `agent-web-ui`'s controller as a
   `shallowRef` and computed refs, created at mount (never on the server), disposed with the scope.

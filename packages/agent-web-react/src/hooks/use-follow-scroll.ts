@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 import {
+  composedContains,
+  deepElementFromPoint,
   endGap,
   followsAfterResize,
   followsAfterScroll,
@@ -34,8 +36,10 @@ const anchorOf = (el: HTMLElement): Anchor | undefined => {
   // a run's activity, which folds when the run ends) leaves the next.
   for (const dy of [8, 24, 48, 80, 120, 180]) {
     if (dy >= box.height) break
-    const node = doc.elementFromPoint(box.left + box.width / 2, box.top + dy)
-    if (!node || node === el || !el.contains(node) || marks.some((m) => m.node === node)) continue
+    // On the whole page, into open shadow roots (in one the document's answer is the host).
+    const node = deepElementFromPoint(doc, box.left + box.width / 2, box.top + dy)
+    if (!node || node === el || !composedContains(el, node) || marks.some((m) => m.node === node))
+      continue
     const r = node.getBoundingClientRect()
     marks.push({ node, offset: r.top - box.top, height: r.height })
   }

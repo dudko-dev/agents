@@ -71,8 +71,8 @@ the page):
 
 A language's labels (`lang`) are a file beside `agent-web-element.js`, fetched when asked for.
 
-Sizes (2026-11-30, element 0.0.1): `dist/browser/agent-web-element.js` is **587 KiB minified,
-173 KiB gzip** (React and react-dom are about 67 KiB gzip of it, the chat's stylesheet 17 KiB); one
+Sizes (2026-11-30, element 0.0.1): `dist/browser/agent-web-element.js` is **592 KiB minified,
+175 KiB gzip** (React and react-dom are about 67 KiB gzip of it, the chat's stylesheet 17 KiB); one
 chunk beside it (4 KiB gzip: what turns a language into labels) loads with it; a language is 5-7
 KiB gzip (a variant, `es-419` say, also its base), fetched only when asked for. The npm build (`dist/index.js` and its chunk: React, react-dom and the React package,
 not minified - your bundler minifies) is 1.1 MiB, 204 KiB gzip; the core and
@@ -183,6 +183,7 @@ For plain HTML, strings only. A property of the same meaning wins over its attri
 | `theme` / `data-awr-theme` | `auto` \| `light` \| `dark` (anything else is `auto`) |
 | `placeholder` | The message box's placeholder |
 | `markdown` | `markdown="off"` (or `false`, `no`, `0`) draws answers as plain text |
+| `light-dom` | Draw this element's chat in the page's DOM instead of a shadow root (read once, when the element is first put on the page) - see "Shadow DOM, or the light DOM" |
 
 ## Slots
 
@@ -204,10 +205,14 @@ Put elements of yours in the chat with `slot`:
 | `footer-start` | Above the message box |
 | `sidebar` | Under the chat list in the Chats panel |
 
-The element MOVES your nodes into the chat (they are the same objects; your listeners stay) and
-back when it is removed. Keep a slot's element itself in place - change what is inside it - since a
-framework that removes or replaces the slotted element directly will not find it where it put it.
-These are not `<slot>`s of a shadow root: the element has none (below).
+In a shadow root (the default) these are real `<slot>`s: your nodes stay children of the element,
+where you put them, and the browser shows them in the chat. Your page's CSS styles them (they are
+yours), and a framework may add, remove or replace them as it likes.
+
+In the light DOM (`light-dom`) the element MOVES your nodes into the chat (they are the same
+objects; your listeners stay) and back when it is removed. Keep a slot's element itself in place
+there - change what is inside it - since a framework that removes or replaces the slotted element
+directly will not find it where it put it.
 
 **What is customisable:** the words (`labels`, `lang`), the theme and the `--awr-*` tokens (below),
 which parts show (`options`' `show*`), the composer's options, the places above, the empty state,
@@ -231,24 +236,55 @@ ancestor, or across your own shadow roots hears it). Names are also `AGENT_EVENT
 | `dd-agent-approval-requested` | `{ id, name, input, readOnly, app?, skill?, subagent? }` - a tool call (or a server's skill, or an app's call) waits for the person's consent. The person answers in the chat; the element has no way to answer for them |
 | `dd-agent-event` | `{ event }` - every event of the core, as it comes |
 
-## Styles: light DOM, and why
+## Shadow DOM, or the light DOM
 
-The chat is drawn in the page's DOM, not in a shadow root. Shadow DOM was tried first and refused,
-on these findings (Chromium, the chat of `@dudko.dev/agent-web-react` 0.0.44 mounted in an open
-shadow root with its stylesheet adopted there):
+By default the chat is drawn in an **open shadow root** of the element. Your page's CSS does not
+reach into it - tag rules, class and id rules, `!important` alike - and the chat's CSS does not
+reach out. The chat's stylesheet is adopted by the shadow root (no `<style>` element, so a page with
+a strict `style-src` needs no `'unsafe-inline'` for it). A browser test draws the chat on a page
+with `* { all: revert }`, `button { … }`, `svg { … }`, a body font and letter spacing, AND rules
+with classes, ids and attributes that name the chat's own parts, all `!important`, and compares
+every part's box and look with the same chat on a page with no CSS: equal.
 
-- the composer's menus lose the pick: the chat closes a menu on a `mousedown` outside it, and from
-  the document a click inside a shadow root comes from the host element - a click on "Ask" in the
-  consent menu closed the menu and left "Auto";
-- `document.elementFromPoint` over a chat button answers the host element. Every "yes" to an MCP App
-  is an armed button that counts a press only once it is uncovered - checked that way - so an app's
-  Allow could never be pressed;
-- `document.activeElement` is the host element too (seen in the same test). The image viewer's and
-  the file dialog's focus traps, the menus' arrow keys and the full-screen gesture check of MCP Apps
-  read it (read off their code, not each driven there); the Chats panel's focus return did work.
+What still crosses, as with any element: inherited properties (the chat's root sets the text ones
+it does not set itself, so your `body { letter-spacing: 2px }` stays outside), the `--awr-*` theme
+tokens you set ON THE ELEMENT (below), and the element's own box - it is your page's element, so
+your rules on it apply. A page-wide `* { all: revert }` matches the element too and makes it inline;
+say `dd-agent-chat { display: block }` on such a page.
 
-Each would need a change to the React package's components (and two of them are consent guards).
-So the element stays in the light DOM and its CSS is scoped instead:
+The element is a block, 560 px tall unless you size it (any rule of yours on the element wins):
+
+```css
+dd-agent-chat { height: 100%; }
+dd-agent-chat { --awr-accent: #0a7; --awr-radius: 4px; } /* the theme tokens, on the element */
+```
+
+`theme` / `data-awr-theme` and the `theme` property pick the scheme; a token you set wins over the
+scheme's. Events leave the shadow root (`composed`), and from the page a click in the chat comes
+from the element, as with any element that has a shadow root.
+
+The chat of `@dudko.dev/agent-web-react` reads the focus, the element under a point and an event's
+target from the root it lives in, so everything works the same inside a shadow root: its menus, the
+consent prompts, the armed "Allow" buttons of MCP Apps (they count a press only when nothing covers
+them - asked of the whole page, through shadow roots), the full-screen gesture of an app, the image
+viewer's and the file dialog's focus traps, the side panels on a phone. The React package's own
+browser tests run those parts in a shadow root too.
+
+### The light DOM: `light-dom`, or `{ shadow: false }`
+
+```html
+<dd-agent-chat light-dom></dd-agent-chat>
+```
+
+```ts
+import { defineAgentChat } from '@dudko.dev/agent-web-element/element'
+defineAgentChat('support-chat', { shadow: false }) // every <support-chat> in the light DOM
+```
+
+For a page that must style the chat's parts with its own selectors (`.awr-msg__bubble { … }`), or
+a tool that cannot see into shadow roots. The attribute is read once, when the element is first put
+on the page (a shadow root cannot be taken off again). There the chat is in your page's DOM and its
+CSS is scoped instead:
 
 - every rule of the chat's stylesheet names an `awr-` class, and every rule the element adds starts
   with its tag: nothing styles your page (a test reads every selector, and a browser test compares
@@ -257,23 +293,26 @@ So the element stays in the light DOM and its CSS is scoped instead:
   to the browser's defaults at the weight of two tags (`dd-agent-chat button` beats your `button`,
   never a class) and the chat's own rules apply on top; the inherited text properties are reset on
   its root; the icons' sizes, paint and shapes are said again in CSS (a page's `* { all: revert }`
-  removes SVG presentation attributes). The browser test draws the chat on a page with `* { all:
-  revert }`, `button { … }`, `svg { … }`, a body font and letter spacing, and compares every
-  part's box and look with the same chat on a page with no CSS: equal;
+  removes SVG presentation attributes). The same browser test (tag rules only) holds;
 - your nodes in slots and tool cards keep your page's rules;
-- a rule of yours with a class or an id in it (`.page button`) is stronger and still reaches in:
-  scope page-wide rules to your page's own parts.
+- a rule of yours with a class or an id in it (`.page button`), or `!important`, is stronger and
+  DOES reach in: scope page-wide rules to your page's own parts;
+- the theme tokens go on the chat's root: `dd-agent-chat .awr-chat { --awr-accent: #0a7; }`.
 
-The stylesheet goes into the document as an adopted stylesheet (no `<style>` element, so a page
-with a strict `style-src` needs no `'unsafe-inline'` for it). `defineAgentChat(tag, { styles:
-false })` leaves it to you (load `@dudko.dev/agent-web-ui/styles.css` and size the element).
+The stylesheet goes into the document as an adopted stylesheet, once.
 
-The element is a block, 560 px tall unless you size it (any rule wins: the default has no weight):
+`defineAgentChat(tag, { styles: false })` leaves the styles to you: in a shadow root, adopt a sheet
+into `el.shadowRoot` yourself (your page's CSS does not reach in); in the light DOM, load
+`@dudko.dev/agent-web-ui/styles.css` and size the element.
 
-```css
-dd-agent-chat { height: 100%; }
-dd-agent-chat .awr-chat { --awr-accent: #0a7; --awr-radius: 4px; } /* the theme tokens */
-```
+### Why the React package had to change first
+
+A first probe of the element in a shadow root failed: there the React package's chat assumed it lived in the document - its menus closed on a `mousedown`
+"outside" judged from the document (where a click inside a shadow root comes from the host), the
+armed buttons of MCP Apps checked `document.elementFromPoint` (which answers the host, so they
+never armed), and the focus traps, menu keys and the full-screen gesture read
+`document.activeElement` (the host). The React package now asks the chat's own root in each of those
+places, with a browser test in a shadow root for each - and the element moved into one.
 
 ## Lifecycle
 
@@ -281,7 +320,9 @@ dd-agent-chat .awr-chat { --awr-accent: #0a7; --awr-radius: 4px; } /* the theme 
   each with its own agent, language and events.
 - Removed: the chat is unmounted once the current task is over - the run under way stopped
   (`dd-agent-run-end` with `stopped: true` on the element), consent requests settled, listeners
-  gone, your slotted nodes back in the element. Put back: mounted again, with a new agent.
+  gone, your slotted nodes back in the element (in a shadow root they never left it). The shadow
+  root stays, empty, and is used again when the element is put back. Put back: mounted again, with
+  a new agent.
 - Moved (removed and put back at once, as a framework reordering a list does): the same chat goes
   on.
 
@@ -313,7 +354,9 @@ on loopback by the test itself (`e2e/page-server.ts`: an import map, the element
 the core's) against a scripted Gemini (the React package's `e2e/gemini.ts`): a run with a Markdown
 answer and its events, an error, consent and the sandboxed preview, Russian, attributes, slots,
 removal and return, a move, two elements, property changes, another tag name, a hostile page's CSS,
-nothing leaking out, no sideways scroll at 390 and 320 px. `ELEMENT_RENDERS=<dir>` writes renders.
+nothing leaking out, no sideways scroll at 390 and 320 px - every test twice: as the element ships
+(in a shadow root, where the hostile page adds class, id and `!important` rules) and with
+`light-dom`. `ELEMENT_RENDERS=<dir>` writes renders of both.
 
 ## License
 

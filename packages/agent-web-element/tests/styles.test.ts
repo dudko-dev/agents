@@ -5,6 +5,8 @@ import {
   ICON_SHAPES,
   RESET_TAGS,
   elementCss,
+  shadowChatCss,
+  shadowCss,
   splitSelectors,
   topLevelRules,
 } from '../dist/element.js'
@@ -132,4 +134,55 @@ test('the icons: their shapes read off the React package’s build, each said ag
   assert.match(css, /svg circle\[cx="12"\][^{]*\{ cx: 12px; \}/)
   assert.match(css, /svg\[width="16"\][^{]*\{ width: 16px; \}/)
   assert.match(css, /svg\[fill="none"\][^{]*\{ fill: none; \}/)
+})
+
+// ── In a shadow root (the default) ──────────────────────────────────────────────────────────────
+
+/** The `--awr-*` names a block of declarations sets. */
+const tokensIn = (body: string): string[] =>
+  [...body.matchAll(/(--awr-[a-z0-9-]+)\s*:/g)].map((m) => m[1]).sort()
+
+test('shadow: the theme tokens are the host’s - none is declared on a part of the chat', () => {
+  const css = shadowChatCss(CHAT_CSS)
+  // The theme's tokens: what the light sheet's token rule declares.
+  const lightTokens = tokensIn(
+    topLevelRules(CHAT_CSS).find((r) => r.prelude === ':where(.awr-chat, .awr-theme)')!.body,
+  )
+  assert.ok(lightTokens.length > 10)
+  // Every rule that sets one is a :host rule (a page's rule on the element wins over it).
+  for (const rule of topLevelRules(css.replace(/@media[^{]*\{/g, ''))) {
+    if (!tokensIn(rule.body).some((t) => lightTokens.includes(t))) continue
+    assert.match(rule.prelude, /^:host(\(|$)/, `${rule.prelude} sets a theme token`)
+  }
+  const hostRules = topLevelRules(css).filter((r) => r.prelude.startsWith(':host'))
+  assert.deepEqual(tokensIn(hostRules.find((r) => r.prelude === ':host')!.body), lightTokens)
+  for (const prelude of [
+    ':host(:state(dark))',
+    ":host([theme='dark']), :host([data-awr-theme='dark'])",
+  ])
+    assert.ok(
+      tokensIn(hostRules.find((r) => r.prelude === prelude)!.body).includes('--awr-bg'),
+      prelude,
+    )
+  // The device's dark scheme on the host, and what is not a token kept on the chat.
+  assert.match(css, /@media \(prefers-color-scheme: dark\) \{\s*:host \{[^}]*--awr-bg/)
+  assert.match(
+    css,
+    /:where\(\.awr-chat, \.awr-theme\) \{\s*color: var\(--awr-fg\);\s*font-family: var\(--awr-font\);\s*\}/,
+  )
+  // The element's property wins over the attributes: the states come last.
+  assert.ok(css.lastIndexOf(':host(:state(dark))') > css.lastIndexOf(":host([theme='dark'])"))
+})
+
+test('shadow: a sheet without the three token rules is refused, not shipped without colours', () => {
+  assert.throws(() => shadowChatCss('.awr-chat { color: red }'), /token rules/)
+  const two = CHAT_CSS.replace(":where(.awr-chat, .awr-theme)[data-awr-theme='dark']", '.x')
+  assert.throws(() => shadowChatCss(two), /2 token rules/)
+})
+
+test('shadow: the element’s own rules name the host or the chat’s parts, never the page', () => {
+  for (const sel of selectorsOf(shadowCss()))
+    assert.match(sel, /^(:host|:where\(\*|\.awr-element__)/, sel)
+  // The page's nodes moved into the chat keep their own box.
+  assert.match(shadowCss(), /:not\(:where\(\.awr-element__node \*\)\)/)
 })

@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode, TouchEvent } from 'react'
 import { createPortal } from 'react-dom'
+import { activeElementOf, portalHostOf } from '@dudko.dev/agent-web-ui'
 import { useLabels, type AgentLabelsOverride } from '../labels.js'
 import { DownloadIcon, ExpandIcon, ShrinkIcon, XIcon } from './icons.js'
 import { useDialogLayer } from './dialog-layers.js'
@@ -82,7 +83,8 @@ export const ImageViewer = ({ images, index, onIndex, onClose, labels }: ImageVi
       if (!stops.length) return
       const first = stops[0]
       const last = stops[stops.length - 1]
-      const active = document.activeElement
+      // As the dialog's root sees it (in a shadow root the document's is the host).
+      const active = rootRef.current ? activeElementOf(rootRef.current) : null
       if (!rootRef.current?.contains(active)) {
         e.preventDefault()
         ;(e.shiftKey ? last : first).focus()
@@ -295,7 +297,7 @@ export const ImageThumb = ({
   const { enabled, render } = useContext(ImageViewerContext)
   const ref = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState<
-    { images: ViewerImage[]; index: number; host: Element } | undefined
+    { images: ViewerImage[]; index: number; host: Element | ShadowRoot } | undefined
   >(undefined)
   const img = <img className={imgClassName} src={src} alt={alt} />
   if (!enabled) {
@@ -332,7 +334,8 @@ export const ImageThumb = ({
           setOpen({
             ...groupOf(button),
             // Inside the chat's element, so its theme applies; it covers the window from there.
-            host: button.closest('.awr-chat, .awr-theme') ?? document.body,
+            // (In a shadow root with no chat around it, the root itself: its styles apply there.)
+            host: portalHostOf(button, '.awr-chat, .awr-theme'),
           })
         }}
       >

@@ -154,6 +154,14 @@ export const HOST_SCRIPT = `<script type="module">
         bubbles: e.bubbles, composed: e.composed })
     })
   window.VirtualFileSystem = VirtualFileSystem
+  // Where an element's chat is: its shadow root, or (light-dom) the element itself.
+  window.chatRoot = (el) => el.shadowRoot ?? el
+  // What really has the focus, through open shadow roots.
+  window.deepActive = () => {
+    let a = document.activeElement
+    while (a && a.shadowRoot && a.shadowRoot.activeElement) a = a.shadowRoot.activeElement
+    return a
+  }
   window.configure = (el, extra = {}) => {
     el.config = {
       model: { providerType: 'google', model: 'gemini-test', credentialRef: 'google' },

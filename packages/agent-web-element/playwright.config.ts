@@ -24,5 +24,10 @@ export default defineConfig({
     trace: 'retain-on-failure',
     launchOptions: executablePath ? { executablePath } : {},
   },
-  projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],
+  // Every spec in both: the element as it ships (its chat in an open shadow root) and with the
+  // `light-dom` attribute (the opt-out) - `e2e/helpers.ts`' `forProject`.
+  projects: [
+    { name: 'shadow', use: { browserName: 'chromium' } },
+    { name: 'light', use: { browserName: 'chromium' } },
+  ],
 })

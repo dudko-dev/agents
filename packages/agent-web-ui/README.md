@@ -61,6 +61,13 @@ not install this package itself: `@dudko.dev/agent-web-react` depends on it.
 | `@dudko.dev/agent-web-ui/styles.css` | the chat's stylesheet | - |
 | `@dudko.dev/agent-web-ui/pipeline.css` | the pipeline editor's stylesheet (stands on its own) | - |
 
+The main entry also carries the DOM-root helpers a front end needs when its chat may live in a
+shadow root (a web component): `rootOf`, `activeElementOf`, `deepActiveElement`, `nothingFocused`,
+`isEventInside`, `eventTargetOf`, `deepElementFromPoint`, `composedContains`, `shadowRootsAround`,
+`listenScrollAround`, `portalHostOf`. From the document, everything inside a shadow root is its
+host (the focus, a click's target, the element under a point); these ask the component's own root,
+and in the light DOM answer exactly what the `document` call does.
+
 Every entry is ESM and CommonJS with types. The main entry never mentions the core's
 `./mcp` subpath, the MCP SDK, the pipeline code, the Markdown parser, the controller (the core's
 `createAgent`) or the MCP Apps frame - not in itself and not in a

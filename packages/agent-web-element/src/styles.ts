@@ -1,12 +1,18 @@
 /**
  * The element's CSS: the chat's own stylesheet (`@dudko.dev/agent-web-ui/styles.css`, read as
- * text at build time) and the few rules of the element itself, put into the document once - so a
- * page needs the tag and nothing else.
+ * text at build time) and the few rules of the element itself - so a page needs the tag and
+ * nothing else.
  *
- * The chat lives in the page's DOM (no shadow root: see the README, "Light DOM, and why"), so its
- * CSS is the page's CSS. Every selector of it is under an `awr-` class or the element's own tag:
- * nothing here styles the page (`tests/styles.test.ts` reads every selector).
+ * In a shadow root (the default): both are adopted by the element's shadow root
+ * (`adoptShadowStyles`; one constructed sheet per document, shared by every element). The page's
+ * CSS does not reach in (tag rules, class rules, `!important`), the chat's does not reach out;
+ * only inherited properties cross, and the chat's root sets those it does not set itself. The
+ * theme tokens are the HOST's (`shadowChatCss`): a page's `dd-agent-chat { --awr-accent: … }`
+ * wins over them and every part of the chat inherits it.
  *
+ * In the light DOM (`light-dom`, `defineAgentChat(tag, { shadow: false })`) the chat lives in the
+ * page's DOM, so its CSS is the page's CSS. Every selector of it is under an `awr-` class or the
+ * element's own tag: nothing here styles the page (`tests/styles.test.ts` reads every selector).
  * Where: a constructed stylesheet adopted by the document (`document.adoptedStyleSheets`) - it
  * comes AFTER the page's own sheets, so where a page's rule and the chat's are equally specific,
  * the chat's wins inside the chat; a page with `style-src` limits needs no `'unsafe-inline'` for it.
@@ -319,6 +325,154 @@ export const adoptStyles = (doc: Document, tag: string): void => {
   if (tags.has(tag)) return
   tags.add(tag)
   add(doc, elementCss(tag), tag)
+}
+
+/**
+ * The selectors of the chat sheet's three token rules (the tokens, the dark scheme of the device,
+ * a dark theme forced). In a shadow root their `--awr-*` declarations move to the host.
+ */
+const TOKEN_RULE =
+  /:where\(\.awr-chat, \.awr-theme\)(:not\(\[data-awr-theme='light'\]\)|\[data-awr-theme='dark'\])?\s*\{([^}]*)\}/g
+
+/**
+ * The chat's sheet for a shadow root: the same, but the theme tokens declared on the HOST, not on
+ * `.awr-chat`. A declaration on `.awr-chat` would hide what the page sets on the element (nothing
+ * inherited survives a declaration); on `:host` a page's own rule on the element wins and the
+ * chat inherits it. The theme: the device's scheme (`@media`), the `theme` / `data-awr-theme`
+ * attributes, and - last, so the element's `theme` property wins - the element's custom states
+ * (`:state(light)` / `:state(dark)`, set from the theme it draws). Throws when the chat's sheet
+ * has not the three token rules it is written for (the build would ship a chat without colours).
+ */
+export const shadowChatCss = (css: string): string => {
+  const tokens = { base: '', dark: '' }
+  let found = 0
+  const out = css.replace(TOKEN_RULE, (rule, variant: string | undefined, body: string) => {
+    found += 1
+    const decls = body
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .split(';')
+      .map((d) => d.trim())
+      .filter(Boolean)
+    const own = decls.filter((d) => d.startsWith('--awr-'))
+    const rest = decls.filter((d) => !d.startsWith('--awr-'))
+    const list = own.map((d) => `  ${d};`).join('\n')
+    if (!variant) tokens.base = list
+    else if (variant.startsWith('[')) tokens.dark = list
+    else if (!tokens.dark) tokens.dark = list
+    const selector = rule.slice(0, rule.indexOf('{')).trim()
+    // In the media query: the host follows the device's scheme. Elsewhere what is not a token stays.
+    if (variant?.startsWith(':not')) return `:host {\n${list}\n}`
+    return rest.length ? `${selector} {\n${rest.map((d) => `  ${d};`).join('\n')}\n}` : ''
+  })
+  if (found !== 3 || !tokens.base || !tokens.dark)
+    throw new Error(`the chat's sheet has ${found} token rules, not the 3 the element expects`)
+  const at = out.indexOf('@media (prefers-color-scheme: dark)')
+  // The base tokens first, before the device's dark scheme.
+  const base = `:host {\n${tokens.base}\n}\n`
+  return `${at < 0 ? base + out : out.slice(0, at) + base + out.slice(at)}
+:host([theme='light']), :host([data-awr-theme='light']) {
+${tokens.base}
+}
+:host([theme='dark']), :host([data-awr-theme='dark']) {
+${tokens.dark}
+}
+:host(:state(light)) {
+${tokens.base}
+}
+:host(:state(dark)) {
+${tokens.dark}
+}
+`
+}
+
+/**
+ * The element's own rules in its shadow root: the host a block with a height of its own (a page's
+ * rule on the element wins over `:host`), the chat filling it, the inherited text properties the
+ * chat does not set put back on its root (they cross the shadow boundary), the box the chat is made
+ * for (`border-box`) on its own parts - never the page's nodes moved in (`emptyState`, a tool card),
+ * and the slots shown where they are.
+ */
+export const shadowCss = (): string => `
+:host {
+  display: block;
+  position: relative;
+  height: 560px;
+  min-height: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+:host([hidden]) {
+  display: none;
+}
+:where(*, *::before, *::after):not(:where(.awr-element__node *)) {
+  box-sizing: border-box;
+}
+.awr-element__root {
+  display: block;
+  height: 100%;
+  width: 100%;
+  min-width: 0;
+  font-style: normal;
+  font-variant: normal;
+  font-weight: normal;
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-transform: none;
+  text-indent: 0;
+  text-align: start;
+  text-shadow: none;
+  white-space: normal;
+  cursor: auto;
+  visibility: visible;
+}
+.awr-element__root > .awr-chat {
+  height: 100%;
+  max-width: 100%;
+}
+.awr-element__slot,
+.awr-element__node {
+  display: contents;
+}
+`
+
+const shadowSheets = new WeakMap<Document, CSSStyleSheet[] | string>()
+
+/**
+ * Put the chat's stylesheet and the element's rules into a shadow root: constructed sheets made
+ * once per document and shared by every element (a `<style>` in the root without them).
+ * Idempotent.
+ */
+export const adoptShadowStyles = (root: ShadowRoot): void => {
+  const doc = root.ownerDocument
+  let made = shadowSheets.get(doc)
+  if (!made) {
+    const css = [shadowChatCss(CHAT_CSS), shadowCss()]
+    const view = doc.defaultView as (Window & typeof globalThis) | null
+    made = css.join('\n')
+    if (view && 'adoptedStyleSheets' in root && typeof view.CSSStyleSheet === 'function') {
+      try {
+        made = css.map((text) => {
+          const sheet = new view.CSSStyleSheet()
+          sheet.replaceSync(text)
+          return sheet
+        })
+      } catch {
+        // A <style> element below.
+      }
+    }
+    shadowSheets.set(doc, made)
+  }
+  if (typeof made === 'string') {
+    if (root.querySelector('style[data-awr-element]')) return
+    const style = doc.createElement('style')
+    style.setAttribute('data-awr-element', 'shadow')
+    style.textContent = made
+    root.prepend(style)
+    return
+  }
+  const sheets = made
+  if (sheets.every((s) => root.adoptedStyleSheets.includes(s))) return
+  root.adoptedStyleSheets = [...root.adoptedStyleSheets, ...sheets]
 }
 
 const add = (doc: Document, css: string, name: string): void => {

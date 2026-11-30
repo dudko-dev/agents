@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import type { ComponentType, CSSProperties, MouseEvent, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { VirtualFileSystem } from '@dudko.dev/agent-web'
-import { ChatHistoryStore } from '@dudko.dev/agent-web-ui'
+import { activeElementOf, ChatHistoryStore, nothingFocused, rootOf } from '@dudko.dev/agent-web-ui'
 import { useOptionalAgentContext } from '../context.js'
 import type { UseAgentReturn } from '../hooks/use-agent.js'
 import { useFollowScroll } from '../hooks/use-follow-scroll.js'
@@ -502,7 +502,7 @@ const AgentChatInner = ({
   const historyOpen = historyChoice ?? narrow === false
   const [filesOpen, setFilesOpen] = useState(defaultFilesOpen)
   // The button that opened an overlay, given the focus back when it closes (Safari does not
-  // focus a clicked button, so `document.activeElement` would not name it).
+  // focus a clicked button, so the active element would not name it).
   const openerRef = useRef<HTMLElement | null>(null)
   // On a narrow panel one overlay at a time.
   const toggleHistory = (e: MouseEvent<HTMLElement>) => {
@@ -605,16 +605,19 @@ const AgentChatInner = ({
     const panel = (overlay === 'chats' ? sidebarRef : filesRef).current
     const main = mainRef.current
     if (!panel) return
-    const before = document.activeElement
+    // The focus as the chat's root sees it: in a shadow root the document's is the HOST.
+    const root = rootOf(panel)
+    const doc = panel.ownerDocument
+    const before = activeElementOf(root)
     const opener = openerRef.current ?? (isButton(before) ? before : undefined)
     openerRef.current = null
     main?.setAttribute('inert', '')
     if (!panel.contains(before)) panel.focus({ preventScroll: true })
     return () => {
       main?.removeAttribute('inert')
-      const now = document.activeElement
+      const now = activeElementOf(root)
       // Only a focus the panel had (or lost with it) is given back.
-      const lost = !now || now === document.body || panel.contains(now)
+      const lost = nothingFocused(doc) || (now !== null && panel.contains(now))
       if (lost && opener?.isConnected && !panel.contains(opener))
         opener.focus({ preventScroll: true })
     }
