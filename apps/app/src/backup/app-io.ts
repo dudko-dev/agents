@@ -5,7 +5,7 @@ import { getLessonsStore } from '../memory/lesson-store.ts'
 import { getFactsStore } from '../memory/store.ts'
 import { readRecords, writeRecords } from '../mcp/records.ts'
 import { modelsStore } from '../models/store.ts'
-import { PROVIDER_IDS } from '../providers/types.ts'
+import { PROVIDER_IDS, isOnDeviceProvider } from '../providers/types.ts'
 import { BUILTIN_SKILLS } from '../skills/index.ts'
 import { getSkillsStore } from '../skills/store.ts'
 import { getModels, type ModelsRecord } from '../state/models-db.ts'
@@ -70,6 +70,8 @@ export const appBackupSource = (): BackupSource => ({
   models: async () => {
     const out: ModelChoices[] = []
     for (const provider of PROVIDER_IDS) {
+      // "On this device": its models are this device's downloads, never in a backup.
+      if (isOnDeviceProvider(provider)) continue
       const record = await getModels(provider)
       if (!record) continue
       const overrides = Object.fromEntries(
@@ -129,6 +131,8 @@ export const appBackupSource = (): BackupSource => ({
   keys: async (): Promise<KeysPlain> => {
     const providers: KeysPlain['providers'] = {}
     for (const id of await connectedProviders()) {
+      // "On this device" has no key, and its connection is this device's downloads.
+      if (isOnDeviceProvider(id)) continue
       const credential = await getCredential(id)
       if (credential) providers[id] = credential
     }

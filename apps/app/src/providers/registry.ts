@@ -27,18 +27,6 @@ export const PROVIDERS: Record<ProviderId, ProviderDef> = {
   webllm,
 }
 
-/**
- * A provider's name as a person reads it: its brand, or - for one that is not a brand ("On this
- * device") - its catalog text.
- */
-export const providerName = (
-  t: (key: NonNullable<ProviderDef['labelKey']>) => string,
-  id: ProviderId,
-): string => {
-  const key = PROVIDERS[id].labelKey
-  return key ? t(key) : PROVIDERS[id].label
-}
-
 /** The order of the picker. */
 export const PROVIDER_ORDER: ProviderId[] = [
   'google',

@@ -19,7 +19,7 @@ const ro: Catalog = {
   'prov.localName': 'Server local',
   'prov.webllmName': 'Pe acest dispozitiv',
   'prov.webllm':
-    'Un model care rulează pe dispozitivul tău: fără cheie, și niciun mesaj nu iese de pe el. Doar chat - fără imagini, căutare web sau voce prin el.',
+    'Un model care rulează pe dispozitivul tău, descărcat o dată de pe Hugging Face: fără cheie, iar ce îi scrii rămâne aici. Doar chat - fără imagini, căutare pe web sau voce prin el.',
   'key.title': 'Conectare: {provider}',
   'key.apiKey': 'Cheie API',
   'key.getKey': 'De unde obțineți o cheie',
@@ -428,43 +428,51 @@ const ro: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplicație și date',
   'common.cancel': 'Anulează',
-  'local.title': 'Modele pe acest dispozitiv',
-  'local.lead':
+  'device.title': 'Modele pe acest dispozitiv',
+  'device.lead':
     'Descarcă un model o dată și vorbește cu el, chiar și offline: rulează pe cipul grafic al acestui dispozitiv (WebGPU). Aceste modele sunt mici - mai lente și mai puțin capabile decât cele din cloud, cu o memorie scurtă a conversației.',
-  'local.checking': 'Verificăm ce poate rula acest dispozitiv…',
-  'local.noWebgpu':
+  'device.checking': 'Verificăm ce poate rula acest dispozitiv…',
+  'device.noWebgpu':
     'Acest browser nu poate rula un model pe acest dispozitiv: nu are WebGPU. Îl au versiunile recente de Chrome și Edge, precum și Safari 26. Nu s-a descărcat nimic.',
-  'local.noAdapter':
+  'device.noAdapter':
     'Acest browser are WebGPU, dar niciun cip grafic pe care să-l poată folosi pentru un model (poate fi dezactivat sau cipul nu e suportat). Nu s-a descărcat nimic.',
-  'local.size': 'Descărcare {size} · are nevoie de {memory} memorie grafică',
-  'local.noF16':
+  'device.memoryUnknown':
+    'Acest browser nu spune câtă memorie are dispozitivul, așa că sunt oferite doar modelele care au nevoie de cel mult {limit} de memorie grafică.',
+  'device.size': 'Descărcare {size} · are nevoie de {memory} memorie grafică',
+  'device.noF16':
     'Nu pe acest dispozitiv: cipul său grafic nu are numerele pe 16 biți de care are nevoie această versiune.',
-  'local.tooBig': 'Prea mare pentru memoria acestui dispozitiv.',
-  'local.showAll': 'Arată toate modelele',
-  'local.download': 'Descarcă',
-  'local.resume': 'Continuă descărcarea',
-  'local.downloaded': 'Pe dispozitiv',
-  'local.partial': 'Descărcat parțial',
-  'local.progress': 'Se descarcă și pornește: {percent}%',
-  'local.stop': 'Oprește descărcarea',
-  'local.stopped': 'Oprit. Ce s-a descărcat rămâne pe dispozitiv: continuarea aduce doar restul.',
-  'local.failed': 'Modelul nu a putut porni pe acest dispozitiv.',
-  'local.failedNetwork':
+  'device.tooBig': 'Prea mare pentru memoria acestui dispozitiv.',
+  'device.unknownRow':
+    'Nu este oferit aici: browserul nu spune dacă dispozitivul are memorie suficientă pentru el.',
+  'device.showAll': 'Arată toate modelele',
+  'device.download': 'Descarcă',
+  'device.resume': 'Continuă descărcarea',
+  'device.downloaded': 'Pe dispozitiv',
+  'device.partial': 'Descărcat parțial',
+  'device.progress': 'Se descarcă și pornește: {percent}%',
+  'device.stop': 'Oprește descărcarea',
+  'device.stopped': 'Oprit. Ce s-a descărcat rămâne pe dispozitiv: continuarea aduce doar restul.',
+  'device.failed': 'Modelul nu a putut porni pe acest dispozitiv.',
+  'device.failedNetwork':
     'Descărcarea s-a întrerupt (conexiunea sau serverul). Ce s-a descărcat se păstrează: continuarea aduce doar restul.',
-  'local.failedGpu':
+  'device.failedGpu':
     'Cipul grafic al acestui dispozitiv nu a putut rula modelul (prea puțină memorie sau nesuportat). Încearcă unul mai mic.',
-  'local.ready': '{model} e gata: răspunde pe acest dispozitiv.',
-  'local.continue': 'Continuă',
-  'local.delete': 'Șterge modelul',
-  'local.deleteConfirm':
+  'device.ready': '{model} e gata: răspunde pe acest dispozitiv.',
+  'device.kept': 'Acest browser păstrează modelul până îl ștergi.',
+  'device.mayEvict':
+    'Browserul nu a promis că îl păstrează: când dispozitivul rămâne fără spațiu, poate șterge modelul - atunci descarcă-l din nou aici.',
+  'device.continue': 'Continuă',
+  'device.delete': 'Șterge modelul',
+  'device.deleteConfirm':
     'Ștergi {model} de pe acest dispozitiv? O nouă descărcare aduce totul din nou.',
-  'local.consentTitle': 'Descarci {model}?',
-  'local.consentText':
-    'Aproximativ {size} vor fi descărcați de la {hosts} (fișierele modelului și biblioteca lui) și păstrați pe acest dispozitiv, în acest browser - pe o conexiune cu trafic limitat consumă date. Apoi chatul rulează pe dispozitiv: nimic din ce scrii nu iese de pe el. Poți șterge modelul aici oricând.',
-  'local.consentLicence': 'Descărcându-l, accepți licența modelului:',
-  'local.consentOk': 'Descarcă {size}',
-  'local.remove': 'Elimină, cu modelele',
-  'local.removeConfirm':
+  'device.consentTitle': 'Descarci {model}?',
+  'device.consentText':
+    'Aproximativ {size} vor fi descărcați de la {hosts} (fișierele modelului și biblioteca lui) și păstrați pe acest dispozitiv, în acest browser - pe o conexiune cu trafic limitat consumă date. Apoi acest model răspunde pe dispozitiv: ce îi scrii nu se trimite nicăieri. Aplicația trimite în continuare ce ai activat - modele ale altor furnizori, serverele tale MCP, căutarea pe web. Poți șterge modelul aici oricând.',
+  'device.consentLicence': 'Descărcându-l, accepți licența modelului:',
+  'device.licenceOnCard': 'citește-o pe fișa modelului',
+  'device.consentOk': 'Descarcă {size}',
+  'device.remove': 'Elimină, cu modelele',
+  'device.removeConfirm':
     'Elimini „Pe acest dispozitiv” și ștergi toate modelele descărcate pe acest dispozitiv?',
   'mem.title': 'Memorie',
   'mem.lead':

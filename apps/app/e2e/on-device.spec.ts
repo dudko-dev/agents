@@ -1,6 +1,9 @@
 import type { Page, Route } from '@playwright/test'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { WEBLLM_MODELS } from '../src/on-device/catalogue-data.ts'
+import { WEBLLM_MIN_LIMITS } from '../src/on-device/gpu.ts'
+import { startLocalLlm, type LocalLlm } from './local-llm.ts'
 import { connectGoogle, mockGemini, plan, sidewaysScroll } from './providers.ts'
 import { expect, test } from './test.ts'
 
@@ -9,16 +12,19 @@ import { expect, test } from './test.ts'
  * - WebGPU absent (or no adapter): the note BEFORE anything is offered, nothing fetched, the
  *   worker never started;
  * - a fake adapter and a SCRIPTED worker - the test serves its own script in place of the built
- *   worker's file (`/app/assets/local.worker-*.js`), so the build carries no test seam: the
+ *   worker's file (`/app/assets/on-device.worker-*.js`), so the build carries no test seam: the
  *   consent (nothing fetched before the yes), the progress, Stop, a model on the device, a chat turn
  *   whose step calls a tool through the PROMPTED protocol (no native tools reach the model), Delete;
  * - under the site's headers (`test:e2e:site`) the REAL worker chunk loads with no CSP violation;
- * - someone who never opens it never loads the chunk.
- * `LOCAL_RENDERS=<dir>` writes the renders at 320 / 390 / 1280 px.
+ * - someone who never opens it never loads the chunk (and the chunk's name is proved real by the
+ *   flow that does open it);
+ * - a browser that does not say the device's memory: only the models up to 2 GB, and why;
+ * - beside a "Local server": both in Settings.
+ * `DEVICE_RENDERS=<dir>` writes the renders at 320 / 390 / 1280 px.
  */
 
 // Renders for a person to look at: dark, at twice the pixels.
-if (process.env.LOCAL_RENDERS) test.use({ colorScheme: 'dark', deviceScaleFactor: 2 })
+if (process.env.DEVICE_RENDERS) test.use({ colorScheme: 'dark', deviceScaleFactor: 2 })
 
 const WEIGHTS = /^https:\/\/(huggingface\.co|[\w.-]+\.hf\.co|raw\.githubusercontent\.com)\//
 
@@ -36,7 +42,7 @@ const watchDownloads = async (page: Page) => {
 const watchWorker = (page: Page) => {
   const loaded: string[] = []
   page.on('request', (r) => {
-    if (/\/assets\/local\.worker-[\w-]+\.js$/.test(r.url())) loaded.push(r.url())
+    if (/\/assets\/on-device\.worker-[\w-]+\.js$/.test(r.url())) loaded.push(r.url())
   })
   return loaded
 }
@@ -46,26 +52,41 @@ const noWebGpu = (page: Page) =>
     Object.defineProperty(Navigator.prototype, 'gpu', { get: () => undefined, configurable: true })
   })
 
-const fakeGpu = (page: Page, f16 = true) =>
-  page.addInitScript((f16: boolean) => {
-    const adapter = {
-      features: new Set(f16 ? ['shader-f16'] : []),
-      limits: { maxBufferSize: 4 * 1024 ** 3 },
-    }
-    Object.defineProperty(Navigator.prototype, 'gpu', {
-      get: () => ({ requestAdapter: async () => adapter }),
-      configurable: true,
-    })
-  }, f16)
+/**
+ * A fake adapter with WebLLM's minimum limits, and the device's memory as the browser says it
+ * (`memory: undefined`: a browser that does not say - Safari, Firefox).
+ */
+const fakeGpu = (page: Page, { f16 = true, memory = 8 as number | undefined } = {}) =>
+  page.addInitScript(
+    ({ f16, memory, limits }) => {
+      const adapter = {
+        features: new Set(f16 ? ['shader-f16'] : []),
+        limits: { ...limits, maxBufferSize: 4 * 1024 ** 3 },
+      }
+      Object.defineProperty(Navigator.prototype, 'gpu', {
+        get: () => ({ requestAdapter: async () => adapter }),
+        configurable: true,
+      })
+      Object.defineProperty(Navigator.prototype, 'deviceMemory', {
+        get: () => memory,
+        configurable: true,
+      })
+    },
+    { f16, memory, limits: { ...WEBLLM_MIN_LIMITS } },
+  )
+
+/** Each model's library, as the real worker stores it beside the weights. */
+const LIBS = JSON.stringify(Object.fromEntries(WEBLLM_MODELS.map((r) => [r.id, r.lib])))
 
 /**
- * The scripted worker: the protocol of `src/local/protocol.ts`. A download reports progress and
+ * The scripted worker: the protocol of `src/on-device/protocol.ts`. A download reports progress and
  * stores a model's files under the prefix the page gave (so the page finds it downloaded); a call
  * answers as the core's prompted protocol expects - a plan, then a step that calls `run_sql`
  * through `{ reply, actions }`, then that step's end after the TOOL RESULTS, then the answer. A
  * request that carries native tools is answered "NATIVE TOOLS" (the test fails on it).
  */
 const SCRIPTED_WORKER = `
+const LIBS = ${LIBS}
 let prefix = ''
 const slow = new Set()
 const post = (m) => self.postMessage(m)
@@ -99,6 +120,7 @@ self.onmessage = async (e) => {
       const cache = await caches.open(prefix + 'webllm/model')
       await cache.put(repo + 'tensor-cache.json', new Response(JSON.stringify({ records: [{ dataPath: 'params_shard_0.bin' }] })))
       await cache.put(repo + 'params_shard_0.bin', new Response('x'))
+      await (await caches.open(prefix + 'webllm/wasm')).put(LIBS[m.modelId], new Response('wasm'))
       post({ t: 'progress', id: m.id, progress: 1, text: 'Ready' })
     }
     post({ t: 'loaded', id: m.id })
@@ -123,12 +145,12 @@ self.onmessage = async (e) => {
 `
 
 const scriptedWorker = (page: Page) =>
-  page.route(/\/assets\/local\.worker-[\w-]+\.js$/, (route) =>
+  page.route(/\/assets\/on-device\.worker-[\w-]+\.js$/, (route) =>
     route.fulfill({ status: 200, contentType: 'text/javascript', body: SCRIPTED_WORKER }),
   )
 
 const renders = async (page: Page, name: string) => {
-  const dir = process.env.LOCAL_RENDERS
+  const dir = process.env.DEVICE_RENDERS
   if (!dir) return
   mkdirSync(dir, { recursive: true })
   for (const width of [320, 390, 1280]) {
@@ -147,7 +169,7 @@ const noSideways = async (page: Page, what: string) => {
 const openLocal = async (page: Page) => {
   await page.goto('./')
   await page.getByRole('button', { name: /^On this device/ }).click()
-  await expect(page.getByTestId('local-setup')).toBeVisible()
+  await expect(page.getByTestId('device-setup')).toBeVisible()
 }
 
 test('no WebGPU: the note before anything is offered, nothing fetched, no worker', async ({
@@ -157,7 +179,7 @@ test('no WebGPU: the note before anything is offered, nothing fetched, no worker
   const worker = watchWorker(page)
   await noWebGpu(page)
   await openLocal(page)
-  const note = page.getByTestId('local-unsupported')
+  const note = page.getByTestId('device-unsupported')
   await expect(note).toHaveAttribute('data-reason', 'no-webgpu')
   await expect(note).toContainText('no WebGPU')
   await expect(page.getByRole('button', { name: 'Download', exact: true })).toHaveCount(0)
@@ -175,7 +197,7 @@ test('WebGPU without an adapter: the other note', async ({ page }) => {
     })
   })
   await openLocal(page)
-  await expect(page.getByTestId('local-unsupported')).toHaveAttribute('data-reason', 'no-adapter')
+  await expect(page.getByTestId('device-unsupported')).toHaveAttribute('data-reason', 'no-adapter')
 })
 
 test('the catalogue, the consent (nothing before the yes), progress, Stop, a chat turn with a prompted tool call, Delete', async ({
@@ -189,11 +211,19 @@ test('the catalogue, the consent (nothing before the yes), progress, Stop, a cha
   page.on('console', (m) => {
     if (m.text().startsWith('local-call ')) calls.push(m.text())
   })
+  // The setup's chunk by its name: what the never-opened test below looks for is real.
+  const chunks: string[] = []
+  page.on('request', (r) => {
+    if (/\/assets\/OnDeviceSetup-[\w-]+\.js$/.test(r.url())) chunks.push(r.url())
+  })
   await openLocal(page)
+  expect(chunks.length, 'the setup is its own chunk, by that name').toBe(1)
+  // This browser says the device's memory: no note about it.
+  await expect(page.getByTestId('device-memory-unknown')).toHaveCount(0)
 
   // The short list for a GPU with 16-bit floats, sizes and memory; "Show all" for the rest.
-  const list = page.getByTestId('local-shortlist')
-  const qwen = list.locator('[data-local-model="Qwen3-1.7B-q4f16_1-MLC"]')
+  const list = page.getByTestId('device-shortlist')
+  const qwen = list.locator('[data-device-model="Qwen3-1.7B-q4f16_1-MLC"]')
   await expect(qwen).toContainText('Qwen3 1.7B')
   await expect(qwen).toContainText('Download 968 MB')
   await expect(qwen).toContainText('2.0 GB of graphics memory')
@@ -203,7 +233,7 @@ test('the catalogue, the consent (nothing before the yes), progress, Stop, a cha
 
   // The consent: the size, where from, the licence - and NOTHING has been fetched or started.
   await qwen.getByRole('button', { name: 'Download', exact: true }).click()
-  const consent = page.getByTestId('local-consent')
+  const consent = page.getByTestId('device-consent')
   await expect(consent).toContainText(
     'About 968 MB will be downloaded from huggingface.co, raw.githubusercontent.com',
   )
@@ -219,9 +249,9 @@ test('the catalogue, the consent (nothing before the yes), progress, Stop, a cha
   expect(worker).toEqual([])
 
   // A model that "takes long": its progress, then Stop.
-  const big = list.locator('[data-local-model="Qwen3-4B-q4f16_1-MLC"]')
+  const big = list.locator('[data-device-model="Qwen3-4B-q4f16_1-MLC"]')
   await big.getByRole('button', { name: 'Download', exact: true }).click()
-  await page.getByTestId('local-consent-ok').click()
+  await page.getByTestId('device-consent-ok').click()
   await expect(big.getByRole('status')).toContainText('Downloading and starting: 40%')
   await renders(page, 'download')
   await noSideways(page, 'download')
@@ -231,9 +261,14 @@ test('the catalogue, the consent (nothing before the yes), progress, Stop, a cha
 
   // The small one: downloaded, the provider connected, ready.
   await qwen.getByRole('button', { name: 'Download', exact: true }).click()
-  await page.getByTestId('local-consent-ok').click()
+  await page.getByTestId('device-consent-ok').click()
   await expect(qwen).toContainText('Qwen3 1.7B is ready')
   await expect(qwen).toContainText('On the device')
+  // Asked to keep it (`storage.persist()`), and the browser's answer said.
+  await expect(qwen.getByTestId('device-persistence')).toHaveAttribute(
+    'data-state',
+    /^(kept|may-evict)$/,
+  )
   await renders(page, 'ready')
   await noSideways(page, 'ready')
   await qwen.getByRole('button', { name: 'Continue' }).click()
@@ -261,11 +296,11 @@ test('the catalogue, the consent (nothing before the yes), progress, Stop, a cha
   await row.getByRole('button', { name: 'Models on this device' }).click()
   page.once('dialog', (d) => void d.accept())
   await page
-    .locator('[data-local-model="Qwen3-1.7B-q4f16_1-MLC"]')
+    .locator('[data-device-model="Qwen3-1.7B-q4f16_1-MLC"]')
     .getByRole('button', { name: 'Delete the model' })
     .click()
   await expect(
-    page.locator('[data-local-model="Qwen3-1.7B-q4f16_1-MLC"]').getByText('On the device'),
+    page.locator('[data-device-model="Qwen3-1.7B-q4f16_1-MLC"]').getByText('On the device'),
   ).toHaveCount(0)
   const left = await page.evaluate(async () => {
     const out: string[] = []
@@ -277,21 +312,95 @@ test('the catalogue, the consent (nothing before the yes), progress, Stop, a cha
   // Every cache the models used is the app's own name.
   const names = await page.evaluate(() => caches.keys())
   expect(
-    names.filter((n) => n.includes('webllm')).every((n) => n.startsWith('agent-app-local-')),
+    names.filter((n) => n.includes('webllm')).every((n) => n.startsWith('agent-app-device-')),
   ).toBe(true)
 
   // The scripted worker fetched nothing: no request ever went to the weights' hosts.
   expect(downloads).toEqual([])
 })
 
+test('a browser that does not say the device’s memory: only the models up to 2 GB, and why', async ({
+  page,
+}) => {
+  const worker = watchWorker(page)
+  await fakeGpu(page, { memory: undefined })
+  await openLocal(page)
+  await expect(page.getByTestId('device-memory-unknown')).toContainText(
+    'only the models that need at most 2.0 GB of graphics memory are offered',
+  )
+  const list = page.getByTestId('device-shortlist')
+  const big = list.locator('[data-device-model="Qwen3-4B-q4f16_1-MLC"]')
+  await expect(big).toContainText('Not offered here: this browser does not say whether')
+  await expect(big.getByRole('button', { name: 'Download', exact: true })).toHaveCount(0)
+  const small = list.locator('[data-device-model="Qwen3-1.7B-q4f16_1-MLC"]')
+  await expect(small.getByRole('button', { name: 'Download', exact: true })).toBeVisible()
+  await renders(page, 'memory-unknown')
+  await noSideways(page, 'memory unknown')
+  expect(worker).toEqual([])
+})
+
+test('an adapter under WebLLM’s own limits: the note, nothing offered', async ({ page }) => {
+  await page.addInitScript(() => {
+    const adapter = { features: new Set(), limits: { maxBufferSize: 4 * 1024 ** 3 } }
+    Object.defineProperty(Navigator.prototype, 'gpu', {
+      get: () => ({ requestAdapter: async () => adapter }),
+      configurable: true,
+    })
+  })
+  await openLocal(page)
+  await expect(page.getByTestId('device-unsupported')).toHaveAttribute('data-reason', 'limits')
+  await expect(page.getByRole('button', { name: 'Download', exact: true })).toHaveCount(0)
+})
+
+let server: LocalLlm | undefined
+test.afterEach(async () => {
+  await server?.close()
+  server = undefined
+})
+
+test('beside a Local server: both in Settings, each its own provider', async ({
+  page,
+  baseURL,
+}) => {
+  const appOrigin = new URL(baseURL!).origin
+  server = await startLocalLlm({ cors: appOrigin })
+  await fakeGpu(page)
+  await scriptedWorker(page)
+  await page.goto('./')
+  await page.getByRole('button', { name: /^Local server/ }).click()
+  await page.getByLabel('Server address').fill(server.url)
+  await page.getByRole('button', { name: 'Connect', exact: true }).click()
+  await page.getByRole('button', { name: 'Start chatting' }).click()
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.locator('[data-provider="webllm"]').getByRole('button', { name: 'Connect' }).click()
+  const qwen = page.locator('[data-device-model="Qwen3-1.7B-q4f16_1-MLC"]')
+  await qwen.getByRole('button', { name: 'Download', exact: true }).click()
+  await page.getByTestId('device-consent-ok').click()
+  await expect(qwen).toContainText('is ready')
+  await qwen.getByRole('button', { name: 'Continue' }).click()
+  // Both prompted, neither cloud: Smart is the person's own server's (a larger model of any size).
+  await expect(page.locator('[data-tier="smart"]').first()).toHaveAttribute(
+    'data-provider',
+    'local',
+  )
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await expect(page.locator('[data-provider="local"] .prow__name')).toHaveText('Local server')
+  await expect(page.locator('[data-provider="webllm"] .prow__name')).toHaveText('On this device')
+  await expect(
+    page.locator('[data-provider="webllm"]').getByRole('button', { name: 'Models on this device' }),
+  ).toBeVisible()
+  await renders(page, 'settings-both')
+  await noSideways(page, 'settings with both')
+})
+
 test('a GPU without 16-bit floats: the 32-bit builds', async ({ page }) => {
-  await fakeGpu(page, false)
+  await fakeGpu(page, { f16: false })
   await openLocal(page)
   await expect(
-    page.getByTestId('local-shortlist').locator('[data-local-model="Qwen3-1.7B-q4f32_1-MLC"]'),
+    page.getByTestId('device-shortlist').locator('[data-device-model="Qwen3-1.7B-q4f32_1-MLC"]'),
   ).toBeVisible()
   await page.getByRole('button', { name: 'Show all models' }).click()
-  await expect(page.getByTestId('local-all').locator('li').first()).toBeVisible()
+  await expect(page.getByTestId('device-all').locator('li').first()).toBeVisible()
   await noSideways(page, 'show all')
 })
 
@@ -302,9 +411,9 @@ test('a cloud provider connected: Auto never puts the local model in a role by i
   await scriptedWorker(page)
   await mockGemini(page, (c) => (c.stage === 'planner' ? plan('Answer') : { text: 'From Gemini.' }))
   await openLocal(page)
-  const qwen = page.locator('[data-local-model="Qwen3-1.7B-q4f16_1-MLC"]')
+  const qwen = page.locator('[data-device-model="Qwen3-1.7B-q4f16_1-MLC"]')
   await qwen.getByRole('button', { name: 'Download', exact: true }).click()
-  await page.getByTestId('local-consent-ok').click()
+  await page.getByTestId('device-consent-ok').click()
   await expect(qwen).toContainText('is ready')
   await qwen.getByRole('button', { name: 'Continue' }).click()
   await page.getByRole('button', { name: 'Start chatting' }).click()
@@ -326,7 +435,7 @@ test('someone who never opens it never loads the WebLLM chunk', async ({ page })
   const worker = watchWorker(page)
   const chunks: string[] = []
   page.on('request', (r) => {
-    if (/\/assets\/(LocalSetup|catalogue|catalogue-data)-[\w-]+\.js$/.test(r.url()))
+    if (/\/assets\/(OnDeviceSetup|catalogue|catalogue-data)-[\w-]+\.js$/.test(r.url()))
       chunks.push(r.url())
   })
   await mockGemini(page, (c) => (c.stage === 'planner' ? plan('Answer') : { text: 'Answered' }))
@@ -352,7 +461,7 @@ test('the real worker chunk starts with no CSP violation: WebLLM fetches through
   // WebAssembly module, which WebLLM compiles and instantiates (`'wasm-unsafe-eval'`) before it
   // finds nothing in it; every other file 404.
   const config = readFileSync(
-    new URL('../tests/fixtures/local/qwen2.5-1.5b-mlc-chat-config.json', import.meta.url),
+    new URL('../tests/fixtures/on-device/qwen2.5-1.5b-mlc-chat-config.json', import.meta.url),
   )
   const record = 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC'
   const seen: string[] = []
@@ -372,9 +481,9 @@ test('the real worker chunk starts with no CSP violation: WebLLM fetches through
   const worker = watchWorker(page)
   await fakeGpu(page)
   await openLocal(page)
-  const qwen = page.locator(`[data-local-model="${record}"]`)
+  const qwen = page.locator(`[data-device-model="${record}"]`)
   await qwen.getByRole('button', { name: 'Download', exact: true }).click()
-  await page.getByTestId('local-consent-ok').click()
+  await page.getByTestId('device-consent-ok').click()
   await expect(qwen.getByRole('alert')).toBeVisible({ timeout: 45_000 })
   expect(worker.length).toBe(1)
   // The config, then the library: WebLLM got as far as the WebAssembly.
@@ -389,6 +498,6 @@ test('the real worker chunk starts with no CSP violation: WebLLM fetches through
   const names = await page.evaluate(() => caches.keys())
   expect(names.filter((n) => n.includes('webllm'))).not.toEqual([])
   expect(
-    names.filter((n) => n.includes('webllm')).every((n) => n.startsWith('agent-app-local-')),
+    names.filter((n) => n.includes('webllm')).every((n) => n.startsWith('agent-app-device-')),
   ).toBe(true)
 })

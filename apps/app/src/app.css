@@ -1638,16 +1638,16 @@ h1 {
   }
 }
 
-/* "On this device" (ui/LocalSetup.tsx): the list, the download's progress. */
-.local .local__list {
+/* "On this device" (ui/OnDeviceSetup.tsx): the list, the download's progress. */
+.device .device__list {
   margin: 12px 0;
 }
-.local__progress {
+.device__progress {
   display: grid;
   gap: 6px;
   margin: 4px 0 8px;
 }
-.local__progress progress {
+.device__progress progress {
   width: 100%;
   height: 8px;
   accent-color: var(--c-accent);

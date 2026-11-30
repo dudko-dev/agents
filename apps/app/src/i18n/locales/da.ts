@@ -19,7 +19,7 @@ const da: Catalog = {
   'prov.localName': 'Lokal server',
   'prov.webllmName': 'På denne enhed',
   'prov.webllm':
-    'En model, der kører på din enhed: ingen nøgle, og ingen besked forlader den. Kun chat - ingen billeder, websøgning eller stemme gennem den.',
+    'En model, der kører på din enhed, hentet én gang fra Hugging Face: ingen nøgle, og det, du skriver til den, bliver her. Kun chat - ingen billeder, websøgning eller stemme gennem den.',
   'key.title': 'Forbind {provider}',
   'key.apiKey': 'API-nøgle',
   'key.getKey': 'Hvor du får en nøgle',
@@ -414,41 +414,50 @@ const da: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'App og data',
   'common.cancel': 'Annuller',
-  'local.title': 'Modeller på denne enhed',
-  'local.lead':
+  'device.title': 'Modeller på denne enhed',
+  'device.lead':
     'Hent en model én gang og chat med den, også offline: den kører på enhedens grafikchip (WebGPU). Disse modeller er små - langsommere og mindre dygtige end dem i skyen, med en kort hukommelse af chatten.',
-  'local.checking': 'Undersøger, hvad denne enhed kan køre…',
-  'local.noWebgpu':
+  'device.checking': 'Undersøger, hvad denne enhed kan køre…',
+  'device.noWebgpu':
     'Denne browser kan ikke køre en model på denne enhed: den har ikke WebGPU. Nyere Chrome og Edge samt Safari 26 har det. Intet blev hentet.',
-  'local.noAdapter':
+  'device.noAdapter':
     'Denne browser har WebGPU, men ingen grafikchip, den må bruge til en model (den kan være slået fra, eller chippen understøttes ikke). Intet blev hentet.',
-  'local.size': 'Hent {size} · kræver {memory} grafikhukommelse',
-  'local.noF16': 'Ikke på denne enhed: dens grafikchip mangler de 16-bit-tal, denne udgave kræver.',
-  'local.tooBig': 'For stor til denne enheds hukommelse.',
-  'local.showAll': 'Vis alle modeller',
-  'local.download': 'Hent',
-  'local.resume': 'Fortsæt hentningen',
-  'local.downloaded': 'På enheden',
-  'local.partial': 'Delvist hentet',
-  'local.progress': 'Henter og starter: {percent} %',
-  'local.stop': 'Stop hentningen',
-  'local.stopped': 'Stoppet. Det hentede bliver på enheden: at fortsætte henter kun resten.',
-  'local.failed': 'Modellen kunne ikke startes på denne enhed.',
-  'local.failedNetwork':
+  'device.memoryUnknown':
+    'Denne browser oplyser ikke, hvor meget hukommelse enheden har, så kun modeller, der højst kræver {limit} grafikhukommelse, tilbydes.',
+  'device.size': 'Hent {size} · kræver {memory} grafikhukommelse',
+  'device.noF16':
+    'Ikke på denne enhed: dens grafikchip mangler de 16-bit-tal, denne udgave kræver.',
+  'device.tooBig': 'For stor til denne enheds hukommelse.',
+  'device.unknownRow':
+    'Tilbydes ikke her: browseren oplyser ikke, om enheden har hukommelse nok til den.',
+  'device.showAll': 'Vis alle modeller',
+  'device.download': 'Hent',
+  'device.resume': 'Fortsæt hentningen',
+  'device.downloaded': 'På enheden',
+  'device.partial': 'Delvist hentet',
+  'device.progress': 'Henter og starter: {percent} %',
+  'device.stop': 'Stop hentningen',
+  'device.stopped': 'Stoppet. Det hentede bliver på enheden: at fortsætte henter kun resten.',
+  'device.failed': 'Modellen kunne ikke startes på denne enhed.',
+  'device.failedNetwork':
     'Hentningen blev afbrudt (forbindelsen eller serveren). Det hentede er gemt: at fortsætte henter kun resten.',
-  'local.failedGpu':
+  'device.failedGpu':
     'Enhedens grafikchip kunne ikke køre modellen (for lidt hukommelse, eller ikke understøttet). Prøv en mindre.',
-  'local.ready': '{model} er klar: den svarer på denne enhed.',
-  'local.continue': 'Fortsæt',
-  'local.delete': 'Slet modellen',
-  'local.deleteConfirm': 'Slet {model} fra denne enhed? At hente den igen henter det hele igen.',
-  'local.consentTitle': 'Hent {model}?',
-  'local.consentText':
-    'Cirka {size} hentes fra {hosts} (modellens filer og dens bibliotek) og gemmes på denne enhed, i denne browser - på en forbindelse med datagrænse koster det data. Derefter kører chatten på enheden: intet, du skriver, forlader den. Slet modellen her når som helst.',
-  'local.consentLicence': 'Ved at hente den accepterer du modellens licens:',
-  'local.consentOk': 'Hent {size}',
-  'local.remove': 'Fjern med modellerne',
-  'local.removeConfirm':
+  'device.ready': '{model} er klar: den svarer på denne enhed.',
+  'device.kept': 'Denne browser beholder modellen, til du sletter den.',
+  'device.mayEvict':
+    'Browseren lovede ikke at beholde den: når enheden mangler plads, kan den slette modellen - hent den så her igen.',
+  'device.continue': 'Fortsæt',
+  'device.delete': 'Slet modellen',
+  'device.deleteConfirm': 'Slet {model} fra denne enhed? At hente den igen henter det hele igen.',
+  'device.consentTitle': 'Hent {model}?',
+  'device.consentText':
+    'Cirka {size} hentes fra {hosts} (modellens filer og dens bibliotek) og gemmes på denne enhed, i denne browser - på en forbindelse med datagrænse koster det data. Derefter svarer denne model på enheden: det, du skriver til den, sendes ingen steder hen. Appen sender stadig det, du har slået til - andre udbyderes modeller, dine MCP-servere, websøgning. Slet modellen her når som helst.',
+  'device.consentLicence': 'Ved at hente den accepterer du modellens licens:',
+  'device.licenceOnCard': 'læs den på modellens kort',
+  'device.consentOk': 'Hent {size}',
+  'device.remove': 'Fjern med modellerne',
+  'device.removeConfirm':
     'Fjern “På denne enhed” og slet alle modeller, der er hentet til denne enhed?',
   'mem.title': 'Hukommelse',
   'mem.lead':

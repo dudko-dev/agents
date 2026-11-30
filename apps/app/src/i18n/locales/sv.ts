@@ -19,7 +19,7 @@ const sv: Catalog = {
   'prov.localName': 'Lokal server',
   'prov.webllmName': 'På den här enheten',
   'prov.webllm':
-    'En modell som körs på din enhet: ingen nyckel, och inget meddelande lämnar den. Bara chatt - inga bilder, webbsökning eller röst genom den.',
+    'En modell som körs på din enhet, nedladdad en gång från Hugging Face: ingen nyckel, och det du skriver till den stannar här. Bara chatt - inga bilder, webbsökning eller röst genom den.',
   'key.title': 'Anslut {provider}',
   'key.apiKey': 'API-nyckel',
   'key.getKey': 'Var du får en nyckel',
@@ -423,44 +423,52 @@ const sv: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'App och data',
   'common.cancel': 'Avbryt',
-  'local.title': 'Modeller på den här enheten',
-  'local.lead':
+  'device.title': 'Modeller på den här enheten',
+  'device.lead':
     'Ladda ner en modell en gång och chatta med den, även offline: den körs på enhetens grafikkrets (WebGPU). Modellerna är små - långsammare och mindre kapabla än de i molnet, med kort minne av chatten.',
-  'local.checking': 'Kontrollerar vad den här enheten kan köra…',
-  'local.noWebgpu':
+  'device.checking': 'Kontrollerar vad den här enheten kan köra…',
+  'device.noWebgpu':
     'Den här webbläsaren kan inte köra en modell på enheten: den har inte WebGPU. Nya Chrome och Edge samt Safari 26 har det. Inget har laddats ner.',
-  'local.noAdapter':
+  'device.noAdapter':
     'Den här webbläsaren har WebGPU, men ingen grafikkrets den får använda för en modell (den kan vara avstängd, eller kretsen stöds inte). Inget har laddats ner.',
-  'local.size': 'Nedladdning {size} · behöver {memory} grafikminne',
-  'local.noF16':
+  'device.memoryUnknown':
+    'Den här webbläsaren säger inte hur mycket minne enheten har, så bara modeller som behöver högst {limit} grafikminne erbjuds.',
+  'device.size': 'Nedladdning {size} · behöver {memory} grafikminne',
+  'device.noF16':
     'Inte på den här enheten: grafikkretsen saknar de 16-bitarstal som den här versionen behöver.',
-  'local.tooBig': 'För stor för enhetens minne.',
-  'local.showAll': 'Visa alla modeller',
-  'local.download': 'Ladda ner',
-  'local.resume': 'Fortsätt nedladdningen',
-  'local.downloaded': 'På enheten',
-  'local.partial': 'Delvis nedladdad',
-  'local.progress': 'Laddar ner och startar: {percent} %',
-  'local.stop': 'Stoppa nedladdningen',
-  'local.stopped':
+  'device.tooBig': 'För stor för enhetens minne.',
+  'device.unknownRow':
+    'Erbjuds inte här: webbläsaren säger inte om enheten har tillräckligt med minne för den.',
+  'device.showAll': 'Visa alla modeller',
+  'device.download': 'Ladda ner',
+  'device.resume': 'Fortsätt nedladdningen',
+  'device.downloaded': 'På enheten',
+  'device.partial': 'Delvis nedladdad',
+  'device.progress': 'Laddar ner och startar: {percent} %',
+  'device.stop': 'Stoppa nedladdningen',
+  'device.stopped':
     'Stoppad. Det som laddats ner ligger kvar på enheten: att fortsätta hämtar bara resten.',
-  'local.failed': 'Modellen kunde inte startas på den här enheten.',
-  'local.failedNetwork':
+  'device.failed': 'Modellen kunde inte startas på den här enheten.',
+  'device.failedNetwork':
     'Nedladdningen avbröts (anslutningen eller servern). Det som laddats ner sparas: att fortsätta hämtar bara resten.',
-  'local.failedGpu':
+  'device.failedGpu':
     'Enhetens grafikkrets kunde inte köra modellen (för lite minne, eller stöds inte). Prova en mindre.',
-  'local.ready': '{model} är klar: den svarar på den här enheten.',
-  'local.continue': 'Fortsätt',
-  'local.delete': 'Ta bort modellen',
-  'local.deleteConfirm':
+  'device.ready': '{model} är klar: den svarar på den här enheten.',
+  'device.kept': 'Den här webbläsaren behåller modellen tills du tar bort den.',
+  'device.mayEvict':
+    'Webbläsaren lovade inte att behålla den: när enheten får ont om utrymme kan den ta bort modellen - ladda då ner den här igen.',
+  'device.continue': 'Fortsätt',
+  'device.delete': 'Ta bort modellen',
+  'device.deleteConfirm':
     'Ta bort {model} från enheten? Att ladda ner den igen hämtar allt på nytt.',
-  'local.consentTitle': 'Ladda ner {model}?',
-  'local.consentText':
-    'Ungefär {size} laddas ner från {hosts} (modellens filer och dess bibliotek) och sparas på den här enheten, i den här webbläsaren - på en uppkoppling med datapott kostar det data. Sedan körs chatten på enheten: inget du skriver lämnar den. Ta bort modellen här när du vill.',
-  'local.consentLicence': 'Genom att ladda ner den godkänner du modellens licens:',
-  'local.consentOk': 'Ladda ner {size}',
-  'local.remove': 'Ta bort, med modellerna',
-  'local.removeConfirm':
+  'device.consentTitle': 'Ladda ner {model}?',
+  'device.consentText':
+    'Ungefär {size} laddas ner från {hosts} (modellens filer och dess bibliotek) och sparas på den här enheten, i den här webbläsaren - på en uppkoppling med datapott kostar det data. Sedan svarar den här modellen på enheten: det du skriver till den skickas ingenstans. Appen skickar fortfarande det du har slagit på - andra leverantörers modeller, dina MCP-servrar, webbsökning. Ta bort modellen här när du vill.',
+  'device.consentLicence': 'Genom att ladda ner den godkänner du modellens licens:',
+  'device.licenceOnCard': 'läs den på modellens kort',
+  'device.consentOk': 'Ladda ner {size}',
+  'device.remove': 'Ta bort, med modellerna',
+  'device.removeConfirm':
     'Ta bort ”På den här enheten” och radera alla modeller som laddats ner till enheten?',
   'mem.title': 'Minne',
   'mem.lead':

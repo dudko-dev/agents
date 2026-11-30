@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Writes src/local/catalogue-data.ts from the installed @mlc-ai/web-llm's `prebuiltAppConfig`:
+// Writes src/on-device/catalogue-data.ts from the installed @mlc-ai/web-llm's `prebuiltAppConfig`:
 // every chat model of WebLLM's catalogue (no embedding or vision models) with its memory, window,
 // whether it needs the GPU's 16-bit floats, where it comes from - and its DOWNLOAD size, the sum of
 // the weights its `tensor-cache.json` lists (the one network request this script makes per model;
@@ -13,7 +13,7 @@ import { createRequire } from 'node:module'
 const require = createRequire(import.meta.url)
 const pkg = require('@mlc-ai/web-llm/package.json')
 const { prebuiltAppConfig } = await import('@mlc-ai/web-llm')
-const out = new URL('../src/local/catalogue-data.ts', import.meta.url)
+const out = new URL('../src/on-device/catalogue-data.ts', import.meta.url)
 const offline = process.argv.includes('--offline')
 
 const before = (() => {

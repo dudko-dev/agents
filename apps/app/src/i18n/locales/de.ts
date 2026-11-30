@@ -19,7 +19,7 @@ const de: Catalog = {
   'prov.localName': 'Lokaler Server',
   'prov.webllmName': 'Auf diesem Gerät',
   'prov.webllm':
-    'Ein Modell, das auf Ihrem Gerät läuft: kein Schlüssel, und keine Nachricht verlässt es. Nur Chat - keine Bilder, Websuche oder Sprache darüber.',
+    'Ein Modell, das auf Ihrem Gerät läuft, einmal von Hugging Face geladen: kein Schlüssel, und was Sie ihm schreiben, bleibt hier. Nur Chat - keine Bilder, Websuche oder Sprache darüber.',
   'key.title': '{provider} verbinden',
   'key.apiKey': 'API-Schlüssel',
   'key.getKey': 'Woher bekomme ich einen Schlüssel?',
@@ -433,44 +433,52 @@ const de: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'App und Daten',
   'common.cancel': 'Abbrechen',
-  'local.title': 'Modelle auf diesem Gerät',
-  'local.lead':
+  'device.title': 'Modelle auf diesem Gerät',
+  'device.lead':
     'Laden Sie ein Modell einmal herunter und chatten Sie damit, auch offline: Es läuft auf dem Grafikchip dieses Geräts (WebGPU). Diese Modelle sind klein - langsamer und weniger fähig als die in der Cloud, mit kurzem Gedächtnis für den Chat.',
-  'local.checking': 'Prüfe, was dieses Gerät ausführen kann…',
-  'local.noWebgpu':
+  'device.checking': 'Prüfe, was dieses Gerät ausführen kann…',
+  'device.noWebgpu':
     'Dieser Browser kann kein Modell auf diesem Gerät ausführen: Er hat kein WebGPU. Aktuelle Versionen von Chrome und Edge sowie Safari 26 haben es. Es wurde nichts heruntergeladen.',
-  'local.noAdapter':
+  'device.noAdapter':
     'Dieser Browser hat WebGPU, aber keinen Grafikchip, den er für ein Modell nutzen darf (vielleicht ausgeschaltet, oder der Chip wird nicht unterstützt). Es wurde nichts heruntergeladen.',
-  'local.size': 'Download {size} · braucht {memory} Grafikspeicher',
-  'local.noF16':
+  'device.memoryUnknown':
+    'Dieser Browser sagt nicht, wie viel Speicher das Gerät hat - daher werden nur Modelle angeboten, die höchstens {limit} Grafikspeicher brauchen.',
+  'device.size': 'Download {size} · braucht {memory} Grafikspeicher',
+  'device.noF16':
     'Nicht auf diesem Gerät: Sein Grafikchip kann die 16-Bit-Zahlen nicht, die diese Version braucht.',
-  'local.tooBig': 'Zu groß für den Speicher dieses Geräts.',
-  'local.showAll': 'Alle Modelle zeigen',
-  'local.download': 'Herunterladen',
-  'local.resume': 'Download fortsetzen',
-  'local.downloaded': 'Auf dem Gerät',
-  'local.partial': 'Teilweise heruntergeladen',
-  'local.progress': 'Wird geladen und gestartet: {percent} %',
-  'local.stop': 'Download anhalten',
-  'local.stopped':
+  'device.tooBig': 'Zu groß für den Speicher dieses Geräts.',
+  'device.unknownRow':
+    'Hier nicht angeboten: Der Browser sagt nicht, ob das Gerät genug Speicher dafür hat.',
+  'device.showAll': 'Alle Modelle zeigen',
+  'device.download': 'Herunterladen',
+  'device.resume': 'Download fortsetzen',
+  'device.downloaded': 'Auf dem Gerät',
+  'device.partial': 'Teilweise heruntergeladen',
+  'device.progress': 'Wird geladen und gestartet: {percent} %',
+  'device.stop': 'Download anhalten',
+  'device.stopped':
     'Angehalten. Was geladen wurde, bleibt auf dem Gerät: Fortsetzen lädt nur den Rest.',
-  'local.failed': 'Das Modell konnte auf diesem Gerät nicht gestartet werden.',
-  'local.failedNetwork':
+  'device.failed': 'Das Modell konnte auf diesem Gerät nicht gestartet werden.',
+  'device.failedNetwork':
     'Der Download brach ab (die Verbindung oder der Server). Was geladen wurde, bleibt: Fortsetzen lädt nur den Rest.',
-  'local.failedGpu':
+  'device.failedGpu':
     'Der Grafikchip dieses Geräts konnte das Modell nicht ausführen (zu wenig Speicher oder nicht unterstützt). Versuchen Sie ein kleineres.',
-  'local.ready': '{model} ist bereit: Es antwortet auf diesem Gerät.',
-  'local.continue': 'Weiter',
-  'local.delete': 'Modell löschen',
-  'local.deleteConfirm':
+  'device.ready': '{model} ist bereit: Es antwortet auf diesem Gerät.',
+  'device.kept': 'Dieser Browser behält das Modell, bis Sie es löschen.',
+  'device.mayEvict':
+    'Der Browser hat nicht zugesagt, es zu behalten: Wird der Platz auf dem Gerät knapp, kann er das Modell löschen - laden Sie es dann hier erneut.',
+  'device.continue': 'Weiter',
+  'device.delete': 'Modell löschen',
+  'device.deleteConfirm':
     '{model} von diesem Gerät löschen? Ein neuer Download lädt alles noch einmal.',
-  'local.consentTitle': '{model} herunterladen?',
-  'local.consentText':
-    'Etwa {size} werden von {hosts} geladen (die Dateien des Modells und seine Bibliothek) und auf diesem Gerät, in diesem Browser, gespeichert - bei begrenztem Datenvolumen kostet das Daten. Danach läuft der Chat auf dem Gerät: Nichts, was Sie schreiben, verlässt es. Sie können das Modell hier jederzeit löschen.',
-  'local.consentLicence': 'Mit dem Download akzeptieren Sie die Lizenz des Modells:',
-  'local.consentOk': '{size} herunterladen',
-  'local.remove': 'Entfernen, mit den Modellen',
-  'local.removeConfirm':
+  'device.consentTitle': '{model} herunterladen?',
+  'device.consentText':
+    'Etwa {size} werden von {hosts} geladen (die Dateien des Modells und seine Bibliothek) und auf diesem Gerät, in diesem Browser, gespeichert - bei begrenztem Datenvolumen kostet das Daten. Danach antwortet dieses Modell auf dem Gerät: Was Sie ihm schreiben, wird nirgendwohin gesendet. Die App sendet weiterhin, was Sie eingeschaltet haben - Modelle anderer Anbieter, Ihre MCP-Server, die Websuche. Sie können das Modell hier jederzeit löschen.',
+  'device.consentLicence': 'Mit dem Download akzeptieren Sie die Lizenz des Modells:',
+  'device.licenceOnCard': 'lesen Sie sie auf der Karte des Modells',
+  'device.consentOk': '{size} herunterladen',
+  'device.remove': 'Entfernen, mit den Modellen',
+  'device.removeConfirm':
     '„Auf diesem Gerät“ entfernen und alle auf dieses Gerät geladenen Modelle löschen?',
   'mem.title': 'Gedächtnis',
   'mem.lead':

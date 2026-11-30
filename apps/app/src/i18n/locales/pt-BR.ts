@@ -19,7 +19,7 @@ const ptBR: Catalog = {
   'prov.localName': 'Servidor local',
   'prov.webllmName': 'Neste dispositivo',
   'prov.webllm':
-    'Um modelo que roda no seu dispositivo: sem chave, e nenhuma mensagem sai dele. Só chat - sem imagens, busca na web ou voz por ele.',
+    'Um modelo que roda no seu dispositivo, baixado uma vez do Hugging Face: sem chave, e o que você escreve para ele fica aqui. Só chat - sem imagens, busca na web ou voz por ele.',
   'key.title': 'Conectar {provider}',
   'key.apiKey': 'Chave de API',
   'key.getKey': 'Onde conseguir uma chave',
@@ -428,42 +428,50 @@ const ptBR: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplicativo e dados',
   'common.cancel': 'Cancelar',
-  'local.title': 'Modelos neste dispositivo',
-  'local.lead':
+  'device.title': 'Modelos neste dispositivo',
+  'device.lead':
     'Baixe um modelo uma vez e converse com ele, até offline: ele roda no chip gráfico deste dispositivo (WebGPU). Esses modelos são pequenos - mais lentos e menos capazes que os da nuvem, com pouca memória da conversa.',
-  'local.checking': 'Verificando o que este dispositivo consegue rodar…',
-  'local.noWebgpu':
+  'device.checking': 'Verificando o que este dispositivo consegue rodar…',
+  'device.noWebgpu':
     'Este navegador não consegue rodar um modelo neste dispositivo: ele não tem WebGPU. As versões recentes do Chrome e do Edge, e o Safari 26, têm. Nada foi baixado.',
-  'local.noAdapter':
+  'device.noAdapter':
     'Este navegador tem WebGPU, mas nenhum chip gráfico que possa usar para um modelo (pode estar desativado ou o chip não é compatível). Nada foi baixado.',
-  'local.size': 'Download de {size} · precisa de {memory} de memória gráfica',
-  'local.noF16':
+  'device.memoryUnknown':
+    'Este navegador não informa quanta memória o dispositivo tem, então só são oferecidos modelos que precisam de no máximo {limit} de memória gráfica.',
+  'device.size': 'Download de {size} · precisa de {memory} de memória gráfica',
+  'device.noF16':
     'Não neste dispositivo: o chip gráfico não tem os números de 16 bits de que esta versão precisa.',
-  'local.tooBig': 'Grande demais para a memória deste dispositivo.',
-  'local.showAll': 'Mostrar todos os modelos',
-  'local.download': 'Baixar',
-  'local.resume': 'Continuar o download',
-  'local.downloaded': 'No dispositivo',
-  'local.partial': 'Baixado em parte',
-  'local.progress': 'Baixando e iniciando: {percent}%',
-  'local.stop': 'Parar o download',
-  'local.stopped': 'Parado. O que foi baixado fica no dispositivo: continuar baixa só o resto.',
-  'local.failed': 'Não foi possível iniciar o modelo neste dispositivo.',
-  'local.failedNetwork':
+  'device.tooBig': 'Grande demais para a memória deste dispositivo.',
+  'device.unknownRow':
+    'Não oferecido aqui: o navegador não informa se o dispositivo tem memória para ele.',
+  'device.showAll': 'Mostrar todos os modelos',
+  'device.download': 'Baixar',
+  'device.resume': 'Continuar o download',
+  'device.downloaded': 'No dispositivo',
+  'device.partial': 'Baixado em parte',
+  'device.progress': 'Baixando e iniciando: {percent}%',
+  'device.stop': 'Parar o download',
+  'device.stopped': 'Parado. O que foi baixado fica no dispositivo: continuar baixa só o resto.',
+  'device.failed': 'Não foi possível iniciar o modelo neste dispositivo.',
+  'device.failedNetwork':
     'O download foi interrompido (a conexão ou o servidor). O que foi baixado fica guardado: continuar baixa só o resto.',
-  'local.failedGpu':
+  'device.failedGpu':
     'O chip gráfico deste dispositivo não conseguiu rodar o modelo (pouca memória, ou não compatível). Tente um menor.',
-  'local.ready': '{model} está pronto: responde neste dispositivo.',
-  'local.continue': 'Continuar',
-  'local.delete': 'Excluir o modelo',
-  'local.deleteConfirm': 'Excluir {model} deste dispositivo? Baixar de novo baixa tudo outra vez.',
-  'local.consentTitle': 'Baixar {model}?',
-  'local.consentText':
-    'Cerca de {size} serão baixados de {hosts} (os arquivos do modelo e a biblioteca dele) e guardados neste dispositivo, neste navegador - numa conexão limitada, isso gasta dados. Depois, o chat roda no dispositivo: nada do que você escreve sai dele. Exclua o modelo aqui quando quiser.',
-  'local.consentLicence': 'Ao baixá-lo, você aceita a licença do modelo:',
-  'local.consentOk': 'Baixar {size}',
-  'local.remove': 'Remover, com os modelos',
-  'local.removeConfirm':
+  'device.ready': '{model} está pronto: responde neste dispositivo.',
+  'device.kept': 'Este navegador guarda o modelo até você excluí-lo.',
+  'device.mayEvict':
+    'O navegador não prometeu guardá-lo: quando faltar espaço no dispositivo, ele pode excluir o modelo - então baixe-o aqui de novo.',
+  'device.continue': 'Continuar',
+  'device.delete': 'Excluir o modelo',
+  'device.deleteConfirm': 'Excluir {model} deste dispositivo? Baixar de novo baixa tudo outra vez.',
+  'device.consentTitle': 'Baixar {model}?',
+  'device.consentText':
+    'Cerca de {size} serão baixados de {hosts} (os arquivos do modelo e a biblioteca dele) e guardados neste dispositivo, neste navegador - numa conexão limitada, isso gasta dados. Depois, este modelo responde no dispositivo: o que você escreve para ele não é enviado a lugar nenhum. O app continua enviando o que você ativou - modelos de outros provedores, seus servidores MCP, a busca na web. Exclua o modelo aqui quando quiser.',
+  'device.consentLicence': 'Ao baixá-lo, você aceita a licença do modelo:',
+  'device.licenceOnCard': 'leia-a no cartão do modelo',
+  'device.consentOk': 'Baixar {size}',
+  'device.remove': 'Remover, com os modelos',
+  'device.removeConfirm':
     'Remover “Neste dispositivo” e excluir todos os modelos baixados neste dispositivo?',
   'mem.title': 'Memória',
   'mem.lead':

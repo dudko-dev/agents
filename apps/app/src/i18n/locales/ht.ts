@@ -19,7 +19,7 @@ const ht: Catalog = {
   'prov.localName': 'Sèvè lokal',
   'prov.webllmName': 'Sou aparèy sa a',
   'prov.webllm':
-    'Yon modèl ki mache sou aparèy ou: pa gen kle, e okenn mesaj pa soti ladan l. Chat sèlman - pa gen imaj, rechèch sou entènèt oswa vwa atravè l.',
+    'Yon modèl ki mache sou aparèy ou, ou telechaje yon sèl fwa nan Hugging Face: pa gen kle, e sa ou ekri l rete isit la. Chat sèlman - pa gen imaj, rechèch sou entènèt oswa vwa atravè l.',
   'key.title': 'Konekte {provider}',
   'key.apiKey': 'Kle API',
   'key.getKey': 'Ki kote pou w jwenn yon kle',
@@ -410,41 +410,49 @@ const ht: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplikasyon ak done',
   'common.cancel': 'Anile',
-  'local.title': 'Modèl sou aparèy sa a',
-  'local.lead':
+  'device.title': 'Modèl sou aparèy sa a',
+  'device.lead':
     'Telechaje yon modèl yon sèl fwa epi pale avè l, menm san entènèt: li mache sou chip grafik aparèy sa a (WebGPU). Modèl sa yo piti - pi dousman e mwens kapab pase sa ki nan nwaj la, ak yon ti memwa chat la.',
-  'local.checking': 'N ap tcheke sa aparèy sa a ka fè mache…',
-  'local.noWebgpu':
+  'device.checking': 'N ap tcheke sa aparèy sa a ka fè mache…',
+  'device.noWebgpu':
     'Navigatè sa a pa ka fè yon modèl mache sou aparèy sa a: li pa gen WebGPU. Chrome ak Edge resan, ak Safari 26, genyen l. Anyen pa t telechaje.',
-  'local.noAdapter':
+  'device.noAdapter':
     'Navigatè sa a gen WebGPU, men li pa gen okenn chip grafik li ka sèvi pou yon modèl (petèt li fèmen, oswa chip la pa sipòte). Anyen pa t telechaje.',
-  'local.size': 'Telechajman {size} · bezwen {memory} memwa grafik',
-  'local.noF16': 'Pa sou aparèy sa a: chip grafik li a pa gen nonm 16 bit vèsyon sa a bezwen.',
-  'local.tooBig': 'Twò gwo pou memwa aparèy sa a.',
-  'local.showAll': 'Montre tout modèl yo',
-  'local.download': 'Telechaje',
-  'local.resume': 'Kontinye telechajman an',
-  'local.downloaded': 'Sou aparèy la',
-  'local.partial': 'Telechaje an pati',
-  'local.progress': 'Telechajman ak demaraj: {percent}%',
-  'local.stop': 'Kanpe telechajman an',
-  'local.stopped': 'Kanpe. Sa ki te telechaje rete sou aparèy la: kontinye a pran sèlman rès la.',
-  'local.failed': 'Modèl la pa t ka demare sou aparèy sa a.',
-  'local.failedNetwork':
+  'device.memoryUnknown':
+    'Navigatè sa a pa di konbyen memwa aparèy la genyen, kidonk se sèlman modèl ki bezwen pi plis {limit} memwa grafik yo ofri.',
+  'device.size': 'Telechajman {size} · bezwen {memory} memwa grafik',
+  'device.noF16': 'Pa sou aparèy sa a: chip grafik li a pa gen nonm 16 bit vèsyon sa a bezwen.',
+  'device.tooBig': 'Twò gwo pou memwa aparèy sa a.',
+  'device.unknownRow': 'Pa ofri isit la: navigatè a pa di si aparèy la gen ase memwa pou li.',
+  'device.showAll': 'Montre tout modèl yo',
+  'device.download': 'Telechaje',
+  'device.resume': 'Kontinye telechajman an',
+  'device.downloaded': 'Sou aparèy la',
+  'device.partial': 'Telechaje an pati',
+  'device.progress': 'Telechajman ak demaraj: {percent}%',
+  'device.stop': 'Kanpe telechajman an',
+  'device.stopped': 'Kanpe. Sa ki te telechaje rete sou aparèy la: kontinye a pran sèlman rès la.',
+  'device.failed': 'Modèl la pa t ka demare sou aparèy sa a.',
+  'device.failedNetwork':
     'Telechajman an koupe (koneksyon an, oswa sèvè a). Sa ki te telechaje kenbe: kontinye a pran sèlman rès la.',
-  'local.failedGpu':
+  'device.failedGpu':
     'Chip grafik aparèy sa a pa t ka fè modèl la mache (twò piti memwa, oswa pa sipòte). Eseye yon pi piti.',
-  'local.ready': '{model} pare: li reponn sou aparèy sa a.',
-  'local.continue': 'Kontinye',
-  'local.delete': 'Efase modèl la',
-  'local.deleteConfirm': 'Efase {model} sou aparèy sa a? Telechaje l ankò ap pran tout bagay ankò.',
-  'local.consentTitle': 'Telechaje {model}?',
-  'local.consentText':
-    'Anviwon {size} ap telechaje soti nan {hosts} (fichye modèl la ak bibliyotèk li) epi rete sou aparèy sa a, nan navigatè sa a - sou yon koneksyon limite, sa koute done. Apre sa, chat la mache sou aparèy la: anyen ou ekri pa soti ladan l. Ou ka efase modèl la la a nenpòt ki lè.',
-  'local.consentLicence': 'Lè ou telechaje l, ou aksepte lisans modèl la:',
-  'local.consentOk': 'Telechaje {size}',
-  'local.remove': 'Retire, ak modèl li yo',
-  'local.removeConfirm':
+  'device.ready': '{model} pare: li reponn sou aparèy sa a.',
+  'device.kept': 'Navigatè sa a kenbe modèl la jiskaske ou efase l.',
+  'device.mayEvict':
+    'Navigatè a pa pwomèt pou l kenbe l: lè aparèy la manke espas, li ka efase modèl la - lè sa a, telechaje l ankò la a.',
+  'device.continue': 'Kontinye',
+  'device.delete': 'Efase modèl la',
+  'device.deleteConfirm':
+    'Efase {model} sou aparèy sa a? Telechaje l ankò ap pran tout bagay ankò.',
+  'device.consentTitle': 'Telechaje {model}?',
+  'device.consentText':
+    'Anviwon {size} ap telechaje soti nan {hosts} (fichye modèl la ak bibliyotèk li) epi rete sou aparèy sa a, nan navigatè sa a - sou yon koneksyon limite, sa koute done. Apre sa, modèl sa a reponn sou aparèy la: sa ou ekri l pa voye okenn kote. Aplikasyon an toujou voye sa ou aktive - modèl lòt founisè, sèvè MCP ou yo, rechèch sou entènèt. Ou ka efase modèl la la a nenpòt ki lè.',
+  'device.consentLicence': 'Lè ou telechaje l, ou aksepte lisans modèl la:',
+  'device.licenceOnCard': 'li l sou fich modèl la',
+  'device.consentOk': 'Telechaje {size}',
+  'device.remove': 'Retire, ak modèl li yo',
+  'device.removeConfirm':
     'Retire “Sou aparèy sa a” epi efase tout modèl ki telechaje sou aparèy sa a?',
   'mem.title': 'Memwa',
   'mem.lead':

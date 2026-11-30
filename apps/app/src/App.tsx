@@ -8,7 +8,6 @@ import { useVoice } from './state/use-voice.ts'
 import { effectivePicks } from './models/quick.ts'
 import {
   acrossOn,
-  chatProviderOf,
   legacyRoleModels,
   resolveRoles,
   singleRolePicks,
@@ -16,7 +15,7 @@ import {
 } from './models/roles.ts'
 import { useListings, useModels } from './models/store.ts'
 import { HOME, entryOf, hasUnsavedInput, type Entry, type Screen } from './nav.ts'
-import { PROVIDERS, providerName } from './providers/registry.ts'
+import { PROVIDERS } from './providers/registry.ts'
 import type { Credential, ProviderId } from './providers/types.ts'
 import { useInstall } from './pwa/use-install.ts'
 import { useUpdate } from './pwa/use-update.ts'
@@ -52,7 +51,7 @@ import { useOnline } from './ui/use-online.ts'
 /** The chat and all it needs (core, AI SDK, zod, the React package's chat): a chunk of its own. */
 const ChatRoute = lazy(() => import('./ui/ChatRoute.tsx'))
 /** "On this device": the catalogue, the consent, the download - a chunk of its own. */
-const LocalSetup = lazy(() => import('./ui/LocalSetup.tsx'))
+const OnDeviceSetup = lazy(() => import('./ui/OnDeviceSetup.tsx'))
 /** A new copy of the app starts here: "Restore from a backup" (the backup chunk, on demand). */
 const RestoreStart = lazy(() =>
   import('./ui/settings/BackupSection.tsx').then((m) => ({ default: m.RestoreStart })),
@@ -161,7 +160,7 @@ export const App = ({
   const { connected } = connections
   // The provider that answers in the chat: the user's choice while it is connected, else the first.
   const chosen = settings.roles.chat
-  const operator = chatProviderOf(chosen, connected)
+  const operator = chosen && connected.includes(chosen) ? chosen : connected[0]
 
   // Where to start, once the vault is read: the chat if a provider is connected.
   const [started, setStarted] = useState(false)
@@ -442,9 +441,9 @@ export const App = ({
 
   const connect = async (provider: ProviderId, credential: Credential) => {
     await connections.connect(provider, credential)
-    // A model on this device becomes the chat's only by the person's "Use for chat" (it answers
-    // anyway while nothing else is connected): a cloud provider connected later takes over.
-    if (!operator && !PROVIDERS[provider].local) setChatProvider(provider)
+    // Connecting "On this device" is a download, not a choice: it becomes the chat's provider only
+    // by the person's "Use for chat" (it answers anyway while nothing else is connected).
+    if (!operator && !PROVIDERS[provider].onDevice) setChatProvider(provider)
     // In the key form's place: Back from the models does not show a form that is done.
     open({ name: 'tiers', provider }, true)
   }
@@ -523,12 +522,12 @@ export const App = ({
 
   if (!connections.loaded || !started) return <Splash />
 
-  if (screen.name === 'connect' && PROVIDERS[screen.provider].local) {
+  if (screen.name === 'connect' && PROVIDERS[screen.provider].onDevice) {
     return (
-      <Page install={install} head={head(t('local.title'))}>
+      <Page install={install} head={head(t('device.title'))}>
         {banner}
         <Suspense fallback={<Splash />}>
-          <LocalSetup
+          <OnDeviceSetup
             connected={connected.includes(screen.provider)}
             onReady={() => connections.connect(screen.provider, {})}
             onRecheck={() => connections.recheck(screen.provider)}
@@ -544,7 +543,7 @@ export const App = ({
     return (
       <Page
         install={install}
-        head={head(t('key.title', { provider: providerName(t, screen.provider) }))}
+        head={head(t('key.title', { provider: PROVIDERS[screen.provider].label }))}
       >
         {banner}
         <KeyForm
@@ -562,7 +561,7 @@ export const App = ({
       <Page
         install={install}
         wide
-        head={head(t('tiers.providerTitle', { provider: providerName(t, provider) }))}
+        head={head(t('tiers.providerTitle', { provider: PROVIDERS[provider].label }))}
       >
         {banner}
         {m.record && roles.inUse.picks ? (

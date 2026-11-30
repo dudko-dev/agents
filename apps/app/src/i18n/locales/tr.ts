@@ -19,7 +19,7 @@ const tr: Catalog = {
   'prov.localName': 'Yerel sunucu',
   'prov.webllmName': 'Bu cihazda',
   'prov.webllm':
-    'Cihazınızda çalışan bir model: anahtar yok ve hiçbir mesaj cihazdan çıkmaz. Yalnızca sohbet - onunla resim, web araması veya ses yok.',
+    'Cihazınızda çalışan, Hugging Face’ten bir kez indirilen bir model: anahtar yok ve ona yazdıklarınız burada kalır. Yalnızca sohbet - onunla resim, web araması veya ses yok.',
   'key.title': '{provider} bağlantısı',
   'key.apiKey': 'API anahtarı',
   'key.getKey': 'Anahtar nereden alınır',
@@ -418,44 +418,52 @@ const tr: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'Uygulama ve veriler',
   'common.cancel': 'İptal',
-  'local.title': 'Bu cihazdaki modeller',
-  'local.lead':
+  'device.title': 'Bu cihazdaki modeller',
+  'device.lead':
     'Bir modeli bir kez indirin ve onunla, çevrimdışı da sohbet edin: bu cihazın grafik çipinde (WebGPU) çalışır. Bu modeller küçüktür - buluttakilerden daha yavaş ve daha az yeteneklidir, sohbeti kısa süre hatırlar.',
-  'local.checking': 'Bu cihazın neleri çalıştırabileceği kontrol ediliyor…',
-  'local.noWebgpu':
+  'device.checking': 'Bu cihazın neleri çalıştırabileceği kontrol ediliyor…',
+  'device.noWebgpu':
     'Bu tarayıcı bu cihazda model çalıştıramaz: WebGPU’su yok. Yeni Chrome ve Edge ile Safari 26’da var. Hiçbir şey indirilmedi.',
-  'local.noAdapter':
+  'device.noAdapter':
     'Bu tarayıcıda WebGPU var, ancak bir model için kullanabileceği grafik çipi yok (kapatılmış olabilir veya çip desteklenmiyor). Hiçbir şey indirilmedi.',
-  'local.size': 'İndirme {size} · {memory} grafik belleği gerekir',
-  'local.noF16':
+  'device.memoryUnknown':
+    'Bu tarayıcı cihazın ne kadar belleği olduğunu söylemiyor; bu yüzden yalnızca en fazla {limit} grafik belleği gereken modeller sunulur.',
+  'device.size': 'İndirme {size} · {memory} grafik belleği gerekir',
+  'device.noF16':
     'Bu cihazda değil: grafik çipi bu sürümün gerektirdiği 16 bit sayıları desteklemiyor.',
-  'local.tooBig': 'Bu cihazın belleği için fazla büyük.',
-  'local.showAll': 'Tüm modelleri göster',
-  'local.download': 'İndir',
-  'local.resume': 'İndirmeye devam et',
-  'local.downloaded': 'Cihazda',
-  'local.partial': 'Kısmen indirildi',
-  'local.progress': 'İndiriliyor ve başlatılıyor: %{percent}',
-  'local.stop': 'İndirmeyi durdur',
-  'local.stopped':
+  'device.tooBig': 'Bu cihazın belleği için fazla büyük.',
+  'device.unknownRow':
+    'Burada sunulmuyor: tarayıcı, cihazın bunun için yeterli belleği olup olmadığını söylemiyor.',
+  'device.showAll': 'Tüm modelleri göster',
+  'device.download': 'İndir',
+  'device.resume': 'İndirmeye devam et',
+  'device.downloaded': 'Cihazda',
+  'device.partial': 'Kısmen indirildi',
+  'device.progress': 'İndiriliyor ve başlatılıyor: %{percent}',
+  'device.stop': 'İndirmeyi durdur',
+  'device.stopped':
     'Durduruldu. İndirilenler cihazda kalır: devam etmek yalnızca geri kalanı indirir.',
-  'local.failed': 'Model bu cihazda başlatılamadı.',
-  'local.failedNetwork':
+  'device.failed': 'Model bu cihazda başlatılamadı.',
+  'device.failedNetwork':
     'İndirme kesildi (bağlantı veya sunucu). İndirilenler saklanır: devam etmek yalnızca geri kalanı indirir.',
-  'local.failedGpu':
+  'device.failedGpu':
     'Bu cihazın grafik çipi modeli çalıştıramadı (bellek az veya desteklenmiyor). Daha küçük bir model deneyin.',
-  'local.ready': '{model} hazır: bu cihazda yanıt veriyor.',
-  'local.continue': 'Devam',
-  'local.delete': 'Modeli sil',
-  'local.deleteConfirm':
+  'device.ready': '{model} hazır: bu cihazda yanıt veriyor.',
+  'device.kept': 'Bu tarayıcı modeli siz silene kadar saklar.',
+  'device.mayEvict':
+    'Tarayıcı onu saklayacağına söz vermedi: cihazda yer azalınca modeli silebilir - o zaman buradan yeniden indirin.',
+  'device.continue': 'Devam',
+  'device.delete': 'Modeli sil',
+  'device.deleteConfirm':
     '{model} bu cihazdan silinsin mi? Yeniden indirmek her şeyi baştan indirir.',
-  'local.consentTitle': '{model} indirilsin mi?',
-  'local.consentText':
-    'Yaklaşık {size}, {hosts} adreslerinden indirilip (modelin dosyaları ve kitaplığı) bu cihazda, bu tarayıcıda saklanacak - kotalı bağlantıda veri harcar. Sonrasında sohbet cihazda çalışır: yazdığınız hiçbir şey cihazdan çıkmaz. Modeli burada istediğiniz zaman silebilirsiniz.',
-  'local.consentLicence': 'İndirerek modelin lisansını kabul edersiniz:',
-  'local.consentOk': '{size} indir',
-  'local.remove': 'Modelleriyle birlikte kaldır',
-  'local.removeConfirm':
+  'device.consentTitle': '{model} indirilsin mi?',
+  'device.consentText':
+    'Yaklaşık {size}, {hosts} adreslerinden indirilip (modelin dosyaları ve kitaplığı) bu cihazda, bu tarayıcıda saklanacak - kotalı bağlantıda veri harcar. Sonrasında bu model cihazda yanıt verir: ona yazdıklarınız hiçbir yere gönderilmez. Uygulama açtığınız şeyleri yine gönderir - diğer sağlayıcıların modelleri, MCP sunucularınız, web araması. Modeli burada istediğiniz zaman silebilirsiniz.',
+  'device.consentLicence': 'İndirerek modelin lisansını kabul edersiniz:',
+  'device.licenceOnCard': 'modelin kartında okuyun',
+  'device.consentOk': '{size} indir',
+  'device.remove': 'Modelleriyle birlikte kaldır',
+  'device.removeConfirm':
     '“Bu cihazda” kaldırılsın ve bu cihaza indirilen tüm modeller silinsin mi?',
   'mem.title': 'Bellek',
   'mem.lead':

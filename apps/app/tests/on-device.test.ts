@@ -3,53 +3,82 @@ import { readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
 import { contextWindowOf, selectToolMode } from '@dudko.dev/agent-web'
 import { prebuiltAppConfig } from '@mlc-ai/web-llm'
-import { WEBLLM_MODELS, WEBLLM_VERSION } from '../src/local/catalogue-data.ts'
+import { WEBLLM_MODELS, WEBLLM_VERSION } from '../src/on-device/catalogue-data.ts'
 import {
+  FAMILY_LICENCES,
   SHORTLIST,
   SMALL_GPU_BUFFER,
+  UNKNOWN_MEMORY_MB,
+  appConfigFor,
+  deviceModels,
   fitOf,
   labelOf,
   licenceOf,
-  localModels,
   otherRows,
   recordOf,
   shortlistRows,
   sizeText,
   type GpuInfo,
-} from '../src/local/catalogue.ts'
+} from '../src/on-device/catalogue.ts'
 import {
-  LOCAL_CACHES,
-  deleteAllLocalModels,
-  deleteLocalModel,
+  DEVICE_CACHES,
+  askPersistence,
+  deleteAllDeviceModels,
+  deleteDeviceModel,
+  deviceStates,
+  downloadMarkOf,
   downloadedModels,
   filesBase,
-  localStates,
-} from '../src/local/cache.ts'
-import { LocalGateError, guardFetch, guardedCache, namespacedCaches } from '../src/local/gate.ts'
-import { probeGpu } from '../src/local/gpu.ts'
-import { createLocalModel } from '../src/local/model.ts'
+  markDownloaded,
+} from '../src/on-device/cache.ts'
+import { createEngineSlot } from '../src/on-device/engine.ts'
+import {
+  DownloadGateError,
+  guardFetch,
+  guardedCache,
+  namespacedCaches,
+} from '../src/on-device/gate.ts'
+import { WEBLLM_MIN_LIMITS, probeGpu } from '../src/on-device/gpu.ts'
+import { downloadModel, stopWorker, workerStarted } from '../src/on-device/client.ts'
+import { createDeviceModel } from '../src/on-device/model.ts'
+import { PROVIDER_HANDLE } from '../src/agent/helpers.ts'
+import { checkKeys } from '../src/backup/read.ts'
+import { restoreBackup, type RestoreChoice } from '../src/backup/restore.ts'
 import { acrossPicks, providerPicks } from '../src/models/rank.ts'
-import { chatProviderOf, resolveRoles } from '../src/models/roles.ts'
-import { localClass, webllm } from '../src/providers/webllm.ts'
-import { LOCAL_PROVIDERS, isLocalProvider } from '../src/providers/types.ts'
-import { STORAGE } from '../src/storage.ts'
+import { resolveRoles, runFacts } from '../src/models/roles.ts'
+import { pickTiers } from '../src/models/tiers.ts'
+import { onDeviceClass, setOnDeviceName, webllm } from '../src/providers/webllm.ts'
+import { PROVIDERS } from '../src/providers/registry.ts'
 import { parseAnthropicModels } from '../src/providers/list/anthropic.ts'
-import { LOCAL_DOWNLOADED } from './helpers/local.ts'
+import { parseLocalModels } from '../src/providers/list/local.ts'
+import {
+  ON_DEVICE_PROVIDERS,
+  PROVIDER_IDS,
+  isOnDeviceProvider,
+  type ProviderId,
+} from '../src/providers/types.ts'
+import { deleteAppCaches } from '../src/state/wipe.ts'
+import { STORAGE } from '../src/storage.ts'
+import { DEVICE_DOWNLOADED } from './helpers/on-device.ts'
 
 /**
  * "On this device" (WebLLM): the catalogue and what is shown, the WebGPU gate, the worker's
- * download gate (nothing fetched before the person's yes, then only the model's own files), the
- * app's own cache names, and that Auto never puts a local model in a role over a cloud one.
- * Nothing here downloads a model - nothing here makes a request at all.
+ * download gate (nothing fetched before the person's yes, then only the model's own files), its
+ * one engine, the app's own cache names and the exact models downloaded, every wait that ends,
+ * backups and "Delete everything", and that Auto never puts an on-device model in a role while a
+ * cloud or native one is connected. Nothing here downloads a model - nothing here makes a request.
  */
 
 const read = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8')
 const fixture = (name: string) =>
   JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8'))
 
-const GPU_F16: GpuInfo = { f16: true, maxBufferSize: 4 * 1024 ** 3 }
-const GPU_F32: GpuInfo = { f16: false, maxBufferSize: 4 * 1024 ** 3 }
+const GPU_F16: GpuInfo = { f16: true, maxBufferSize: 4 * 1024 ** 3, memoryMB: 8192 }
+const GPU_F32: GpuInfo = { f16: false, maxBufferSize: 4 * 1024 ** 3, memoryMB: 8192 }
+/** A phone's GPU in a browser that says nothing of the memory (Safari on an iPhone). */
 const PHONE: GpuInfo = { f16: true, maxBufferSize: 256 * 1024 ** 2 }
+/** A desktop browser that says nothing of the memory (Safari on a Mac, Firefox). */
+const NO_MEMORY: GpuInfo = { f16: true, maxBufferSize: 4 * 1024 ** 3 }
 
 describe('the catalogue', () => {
   test('the data is the installed WebLLM’s: every chat model, its memory, window, library and source', async () => {
@@ -85,9 +114,11 @@ describe('the catalogue', () => {
     }
     // No embedding or vision model: chat only.
     assert.ok(!WEBLLM_MODELS.some((r) => /embed|vision/i.test(r.id)))
+    // WebLLM's catalogue pins no hash of any file (what the README's "Trust" says).
+    assert.equal(chat.filter((r) => r.integrity).length, 0)
   })
 
-  test('the short list: six models of the catalogue, both builds, each with its licence', () => {
+  test('the short list: six models of the catalogue, both builds, each with its licence named', () => {
     assert.equal(SHORTLIST.length, 6)
     for (const p of SHORTLIST) {
       const f16 = recordOf(p.f16)
@@ -98,10 +129,10 @@ describe('the catalogue', () => {
       // Common hardware: at most ~3.7 GB of GPU memory, a 4k window.
       assert.ok(f16.vram < 4000 && f32.vram < 6000, p.key)
       assert.match(p.licence.url, /^https:\/\//)
-      assert.ok(p.licence.name.length > 2)
+      assert.ok((p.licence.name ?? '').length > 2, p.key)
     }
-    // Two of them run on a phone (WebLLM's low-resource models).
-    assert.ok(shortlistRows(PHONE).filter((r) => r.fit === 'ok').length >= 2)
+    // Two of them on a phone whose browser says nothing of its memory.
+    assert.equal(shortlistRows(PHONE).filter((r) => r.fit === 'ok').length, 2)
     // Qwen2.5 3B is under Qwen's research licence, not Apache: not on the short list.
     assert.ok(!SHORTLIST.some((p) => /Qwen2\.5-3B/.test(p.f16)))
     const names = SHORTLIST.map((p) => p.licence.name)
@@ -109,12 +140,43 @@ describe('the catalogue', () => {
       assert.ok(names.includes(n), n)
   })
 
-  test('the build for the GPU: 16-bit with shader-f16, else 32-bit', () => {
-    assert.ok(shortlistRows(GPU_F16).every((r) => r.record.f16))
-    assert.ok(shortlistRows(GPU_F32).every((r) => !r.record.f16 && r.fit === 'ok'))
+  test('every model’s licence: named by its family, else its model card - never a made-up name', () => {
+    const name = (id: string) => licenceOf(recordOf(id)!).name
+    assert.equal(name('Qwen2.5-3B-Instruct-q4f16_1-MLC'), 'Qwen Research License (non-commercial)')
+    assert.equal(
+      name('Qwen2.5-Coder-3B-Instruct-q4f16_1-MLC'),
+      'Qwen Research License (non-commercial)',
+    )
+    assert.equal(name('Qwen2.5-7B-Instruct-q4f16_1-MLC'), 'Apache-2.0')
+    assert.equal(name('Llama-3.1-8B-Instruct-q4f16_1-MLC'), 'Llama 3.1 Community License')
+    assert.equal(name('Llama-3-8B-Instruct-q4f16_1-MLC'), 'Meta Llama 3 Community License')
+    assert.equal(name('Llama-2-7b-chat-hf-q4f16_1-MLC'), 'Llama 2 Community License')
+    assert.equal(name('gemma-2-9b-it-q4f16_1-MLC'), 'Gemma Terms of Use')
+    assert.equal(name('Phi-4-mini-instruct-q4f16_1-MLC'), 'MIT')
+    assert.equal(name('SmolLM2-360M-Instruct-q4f16_1-MLC'), 'Apache-2.0')
+    // Not named where it was not certain: the card is linked instead.
+    for (const id of [
+      'stablelm-2-zephyr-1_6b-q4f16_1-MLC',
+      'DeepSeek-R1-Distill-Qwen-7B-q4f16_1-MLC',
+    ]) {
+      const l = licenceOf(recordOf(id)!)
+      assert.equal(l.name, undefined, id)
+      assert.equal(l.url, recordOf(id)!.repo, id)
+    }
+    // Every family rule names some model of the catalogue (no dead rule).
+    for (const [re] of FAMILY_LICENCES)
+      assert.ok(
+        WEBLLM_MODELS.some((r) => re.test(r.id)),
+        String(re),
+      )
   })
 
-  test('what runs here: 16-bit floats, a small GPU, the browser’s memory', () => {
+  test('the build for the GPU: 16-bit with shader-f16, else 32-bit', () => {
+    assert.ok(shortlistRows(GPU_F16).every((r) => r.record.f16))
+    assert.ok(shortlistRows(GPU_F32).every((r) => !r.record.f16))
+  })
+
+  test('what runs here: 16-bit floats, a small GPU, the browser’s memory - unknown is not enough (mutation: unknown counts as enough → fails)', () => {
     const f16 = recordOf('Qwen3-4B-q4f16_1-MLC')!
     const small = recordOf('Qwen3-1.7B-q4f16_1-MLC')!
     const notLow = recordOf('Phi-3.5-mini-instruct-q4f16_1-MLC')!
@@ -122,10 +184,18 @@ describe('the catalogue', () => {
     assert.equal(fitOf(f16, GPU_F16), 'ok')
     assert.equal(fitOf(notLow, { ...GPU_F16, maxBufferSize: SMALL_GPU_BUFFER - 1 }), 'memory')
     assert.equal(fitOf(notLow, { ...GPU_F16, maxBufferSize: SMALL_GPU_BUFFER }), 'ok')
-    assert.equal(fitOf(small, PHONE), 'ok', 'a low-resource model on a small GPU')
+    assert.equal(fitOf(small, PHONE), 'ok', 'a low-resource model of 2 GB on a small GPU')
     // At most half the memory the browser reports.
     assert.equal(fitOf(notLow, { ...GPU_F16, memoryMB: 4096 }), 'memory')
     assert.equal(fitOf(notLow, { ...GPU_F16, memoryMB: 8192 }), 'ok')
+    // The browser says nothing: only up to UNKNOWN_MEMORY_MB.
+    assert.equal(fitOf(f16, PHONE), 'unknown-memory', 'Qwen3 4B (3.4 GB) on an iPhone')
+    assert.equal(fitOf(notLow, NO_MEMORY), 'unknown-memory')
+    const huge = recordOf('Llama-3.1-70B-Instruct-q3f16_1-MLC')!
+    assert.equal(fitOf(huge, NO_MEMORY), 'unknown-memory', 'a 31 GB model is never offered blind')
+    assert.ok(
+      otherRows(NO_MEMORY).every((r) => r.fit !== 'ok' || r.record.vram <= UNKNOWN_MEMORY_MB),
+    )
   })
 
   test('"Show all": the rest, what runs here first, then by memory', () => {
@@ -142,30 +212,46 @@ describe('the catalogue', () => {
     )
   })
 
-  test('the listing is the models downloaded: tools through prompts, no images, the real window', () => {
-    const models = localModels([...LOCAL_DOWNLOADED, 'not-a-model'])
+  test('the listing: the models downloaded, prompted-only (no native tool calls), no images, the real window', () => {
+    const models = deviceModels([...DEVICE_DOWNLOADED, 'not-a-model'])
     assert.deepEqual(
       models.map((m) => m.id),
-      LOCAL_DOWNLOADED,
+      DEVICE_DOWNLOADED,
     )
     for (const m of models) {
-      assert.equal(m.tools, true)
+      assert.equal(m.tools, false)
       assert.equal(m.vision, false)
       assert.equal(m.contextWindow, 4096)
     }
     assert.equal(labelOf('Qwen3-4B-q4f16_1-MLC'), 'Qwen3 4B')
-    assert.equal(
-      licenceOf(recordOf('SmolLM2-360M-Instruct-q4f16_1-MLC')!).url.startsWith(
-        'https://huggingface.co/',
-      ),
-      true,
-    )
     assert.equal(sizeText(1_807_000_000), '1.8 GB')
     assert.equal(sizeText(869_000_000), '869 MB')
+  })
+
+  test('the app config: the ONE record of the shipped catalogue, the Cache API as its store (mutations: the whole catalogue / no cacheBackend → fail)', () => {
+    const id = 'Qwen3-1.7B-q4f16_1-MLC'
+    const config = appConfigFor(id, prebuiltAppConfig)
+    assert.deepEqual(
+      config.model_list.map((r) => r.model_id),
+      [id],
+    )
+    assert.equal(
+      config.model_list[0],
+      prebuiltAppConfig.model_list.find((r) => r.model_id === id),
+    )
+    assert.equal(config.cacheBackend, 'cache')
+    // An id the catalogue does not have - an embedding model of WebLLM's, a made-up one - is refused.
+    assert.throws(() => appConfigFor('snowflake-arctic-embed-m-q0f32-MLC-b32', prebuiltAppConfig))
+    assert.throws(() => appConfigFor('https://evil.example/x', prebuiltAppConfig))
+    assert.match(
+      read('on-device/on-device.worker.ts'),
+      /appConfig: appConfigFor\(modelId, prebuiltAppConfig\)/,
+    )
   })
 })
 
 describe('the WebGPU gate (never the user agent)', () => {
+  const LIMITS = { ...WEBLLM_MIN_LIMITS, maxBufferSize: 2 ** 31 }
   test('no navigator.gpu, no adapter, an adapter that throws', async () => {
     assert.deepEqual(await probeGpu(undefined), { kind: 'no-webgpu' })
     assert.deepEqual(await probeGpu({}), { kind: 'no-webgpu' })
@@ -183,10 +269,20 @@ describe('the WebGPU gate (never the user agent)', () => {
       { kind: 'no-adapter' },
     )
   })
+  test('an adapter under WebLLM’s own minimums: nothing offered (mutation: limits not read → fails)', async () => {
+    for (const name of Object.keys(WEBLLM_MIN_LIMITS) as (keyof typeof WEBLLM_MIN_LIMITS)[]) {
+      const limits = { ...LIMITS, [name]: WEBLLM_MIN_LIMITS[name] - 1 }
+      assert.deepEqual(
+        await probeGpu({ gpu: { requestAdapter: async () => ({ limits }) } }),
+        { kind: 'limits' },
+        name,
+      )
+    }
+  })
   test('a fake adapter: shader-f16, maxBufferSize, the browser’s memory', async () => {
     const adapter = (f16: boolean) => ({
       features: new Set(f16 ? ['shader-f16'] : []),
-      limits: { maxBufferSize: 2 ** 31 },
+      limits: LIMITS,
     })
     assert.deepEqual(
       await probeGpu({ gpu: { requestAdapter: async () => adapter(true) }, deviceMemory: 8 }),
@@ -197,10 +293,12 @@ describe('the WebGPU gate (never the user agent)', () => {
       gpu: { f16: false, maxBufferSize: 2 ** 31 },
     })
   })
-  test('the probe reads WebGPU only - no user agent anywhere in local/', () => {
-    for (const f of ['gpu.ts', 'catalogue.ts', 'cache.ts', 'client.ts', 'model.ts', 'gate.ts'])
-      assert.doesNotMatch(read(`local/${f}`), /userAgent|platform\b/, f)
-    assert.doesNotMatch(read('ui/LocalSetup.tsx'), /userAgent/)
+  test('the probe reads WebGPU only - no user agent anywhere of the on-device code', () => {
+    const files = ['gpu.ts', 'catalogue.ts', 'cache.ts', 'client.ts', 'model.ts', 'gate.ts']
+    for (const f of [...files, 'engine.ts', 'on-device.worker.ts'])
+      assert.doesNotMatch(read(`on-device/${f}`), /userAgent|platform\b/, f)
+    for (const f of ['ui/OnDeviceSetup.tsx', 'providers/webllm.ts'])
+      assert.doesNotMatch(read(f), /userAgent/, f)
   })
 })
 
@@ -208,9 +306,10 @@ describe('the download gate (the worker’s fetch)', () => {
   const record = recordOf('Qwen3-1.7B-q4f16_1-MLC')!
   const base = filesBase(record)
   const spy = () => {
-    const calls: string[] = []
-    const real = async (input: RequestInfo | URL) => {
-      calls.push(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url)
+    const calls: { url: string; init?: RequestInit }[] = []
+    const real = async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+      calls.push({ url, init })
       return new Response('{}', { status: 200 })
     }
     return { calls, ...guardFetch(real) }
@@ -219,12 +318,12 @@ describe('the download gate (the worker’s fetch)', () => {
   test('CLOSED from the start: nothing at all leaves before the yes (mutation: open by default → fails)', async () => {
     const { calls, fetch, gate } = spy()
     assert.equal(gate.open, false)
-    await assert.rejects(fetch(`${base}tensor-cache.json`), LocalGateError)
-    await assert.rejects(fetch(record.lib), (e: LocalGateError) => e.reason === 'closed')
+    await assert.rejects(fetch(`${base}tensor-cache.json`), DownloadGateError)
+    await assert.rejects(fetch(record.lib), (e: DownloadGateError) => e.reason === 'closed')
     assert.deepEqual(calls, [])
   })
 
-  test('after the yes: that model’s files and its library only, GET / HEAD, https, no credentials', async () => {
+  test('after the yes: that model’s files and its library only, GET / HEAD, https (mutations: the host, the repository’s prefix, the method → fail)', async () => {
     const { calls, fetch, gate } = spy()
     gate.allow(record)
     await fetch(`${base}tensor-cache.json`)
@@ -240,19 +339,35 @@ describe('the download gate (the worker’s fetch)', () => {
       'https://openrouter.ai/api/v1/models',
       base.replace('https:', 'http:') + 'x',
       `https://user:pw@huggingface.co/${record.repo.slice('https://huggingface.co/'.length)}/x`,
+      `https://huggingface.co.evil.example/${record.repo.slice('https://huggingface.co/'.length)}/x`,
       'not a url',
     ]
     for (const url of refused)
-      await assert.rejects(fetch(url), (e: LocalGateError) => e.reason === 'refused', url)
-    await assert.rejects(fetch(`${base}x`, { method: 'POST' }), LocalGateError)
+      await assert.rejects(fetch(url), (e: DownloadGateError) => e.reason === 'refused', url)
+    await assert.rejects(fetch(`${base}x`, { method: 'POST' }), DownloadGateError)
+    await assert.rejects(fetch(new Request(`${base}x`, { method: 'PUT' })), DownloadGateError)
     assert.equal(calls.length, 3, 'nothing refused reached the network')
+  })
+
+  test('no credentials and no referrer go with a model file (mutation: either dropped → fails)', async () => {
+    const { calls, fetch, gate } = spy()
+    gate.allow(record)
+    await fetch(`${base}tensor-cache.json`, {
+      credentials: 'include',
+      referrerPolicy: 'unsafe-url',
+    })
+    await fetch(new Request(`${base}params_shard_0.bin`))
+    for (const c of calls) {
+      assert.equal(c.init?.credentials, 'omit', c.url)
+      assert.equal(c.init?.referrerPolicy, 'no-referrer', c.url)
+    }
   })
 
   test('closed again when the download is over (mutation: close does nothing → fails)', async () => {
     const { calls, fetch, gate } = spy()
     gate.allow(record)
     gate.close()
-    await assert.rejects(fetch(`${base}tensor-cache.json`), LocalGateError)
+    await assert.rejects(fetch(`${base}tensor-cache.json`), DownloadGateError)
     assert.deepEqual(calls, [])
   })
 
@@ -266,7 +381,7 @@ describe('the download gate (the worker’s fetch)', () => {
       },
     } as unknown as Cache
     const guarded = guardedCache(cache, fetch)
-    await assert.rejects(guarded.add(`${base}params_shard_1.bin`), LocalGateError)
+    await assert.rejects(guarded.add(`${base}params_shard_1.bin`), DownloadGateError)
     assert.deepEqual(stored, [])
     gate.allow(record)
     await guarded.add(`${base}params_shard_1.bin`)
@@ -274,203 +389,628 @@ describe('the download gate (the worker’s fetch)', () => {
     assert.equal(calls.length, 1)
   })
 
-  test('the worker: the guarded fetch is installed first, the gate opens only for a download', () => {
-    const src = read('local/local.worker.ts')
+  test('the worker: the guarded fetch is installed first; loads and calls go through ONE engine', () => {
+    const src = read('on-device/on-device.worker.ts')
     assert.match(src, /self\.fetch = guarded/)
-    assert.match(src, /if \(download\) gate\.allow\(record\)/)
-    assert.match(src, /finally \{\s*gate\.close\(\)/)
-    // A chat's load never opens it.
-    assert.match(src, /await load\(m\.id, m\.modelId, false\)/)
-    assert.match(src, /download === true/)
-    // Nothing is loaded as a script, nothing is evaluated.
+    assert.match(src, /slot\.load\(m\.modelId, m\.download === true,/)
+    assert.match(src, /slot\.use\(m\.modelId, controller\.signal,/)
+    // The only engine is the slot's; nothing is loaded as a script, nothing is evaluated.
+    assert.equal(src.match(/webLLM\(/g)?.length, 1)
     assert.doesNotMatch(src, /importScripts|new Function|eval\(/)
   })
 
   test('the page asks for a download in ONE place: the consent dialog’s button', () => {
-    const ui = read('ui/LocalSetup.tsx')
+    const ui = read('ui/OnDeviceSetup.tsx')
     assert.equal(ui.match(/downloadModel\(/g)?.length, 1)
     // `download` (the only caller) runs from the consent's OK only.
     assert.equal(ui.match(/void download\(/g)?.length, 1)
-    assert.match(ui, /data-testid="local-consent-ok"\s+onClick=\{\(\) => void download\(asked\)\}/)
-    assert.match(read('local/client.ts'), /t: 'load', id, modelId, download: true/)
+    assert.match(ui, /data-testid="device-consent-ok"\s+onClick=\{\(\) => void download\(asked\)\}/)
+    assert.match(read('on-device/client.ts'), /t: 'load', id, modelId, download: true/)
     // Nothing else of the app sends `download: true`.
-    for (const f of ['local/model.ts', 'providers/webllm.ts'])
+    for (const f of ['on-device/model.ts', 'providers/webllm.ts', 'on-device/engine.ts'])
       assert.doesNotMatch(read(f), /download: true/, f)
   })
 })
 
-describe('the cache names (the storage namespace)', () => {
-  /** A Cache Storage in memory: what `open` made is listed. */
-  const fakeCaches = () => {
-    const store = new Map<string, Map<string, Response>>()
-    const cacheOf = (m: Map<string, Response>) =>
-      ({
-        keys: async () => [...m.keys()].map((u) => new Request(u)),
-        match: async (r: RequestInfo) => m.get(typeof r === 'string' ? r : r.url)?.clone(),
-        put: async (r: RequestInfo, res: Response) =>
-          void m.set(typeof r === 'string' ? r : r.url, res),
-        delete: async (r: RequestInfo) => m.delete(typeof r === 'string' ? r : r.url),
-      }) as unknown as Cache
-    const cs = {
-      store,
-      open: async (name: string) => {
-        if (!store.has(name)) store.set(name, new Map())
-        return cacheOf(store.get(name)!)
+describe('the one engine (engine.ts)', () => {
+  const record = recordOf('Qwen3-1.7B-q4f16_1-MLC')!
+  const other = recordOf('Qwen3-4B-q4f16_1-MLC')!
+  /** A fake engine: each load waits for `release`, the log says what happened in which order. */
+  const world = () => {
+    const log: string[] = []
+    let open = false
+    const gate = {
+      allow: () => {
+        open = true
+        log.push('gate open')
       },
-      has: async (name: string) => store.has(name),
-      delete: async (name: string) => store.delete(name),
-      keys: async () => [...store.keys()],
-      match: async () => undefined,
+      close: () => {
+        open = false
+        log.push('gate closed')
+      },
+      get open() {
+        return open
+      },
     }
-    return cs
+    const pending: (() => void)[] = []
+    let fail = false
+    let fire: (() => void) | undefined
+    const slot = createEngineSlot<{ id: string; unload: () => Promise<void> }>({
+      recordOf,
+      gate,
+      idleMs: 1000,
+      timers: {
+        set: (fn) => {
+          fire = fn
+          return 1
+        },
+        clear: () => {
+          fire = undefined
+        },
+      },
+      create: async (id) => {
+        log.push(`create ${id}${open ? ' (gate open)' : ''}`)
+        await new Promise<void>((resolve) => pending.push(resolve))
+        if (fail) throw new Error('network')
+        log.push(`loaded ${id}`)
+        return { id, unload: async () => void log.push(`unload ${id}`) }
+      },
+    })
+    const step = async () => {
+      for (let i = 0; i < 20 && pending.length === 0; i++) await new Promise((r) => setImmediate(r))
+      pending.shift()?.()
+      for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r))
+    }
+    return {
+      log,
+      slot,
+      gate,
+      step,
+      fail: () => (fail = true),
+      fireIdle: () => fire?.(),
+      idleArmed: () => fire !== undefined,
+    }
   }
+  const signal = () => new AbortController().signal
 
+  test('one after another: never two engines built at once (mutation: no serialization → fails)', async () => {
+    const w = world()
+    const a = w.slot.use(record.id, signal(), async (m) => m.id)
+    const b = w.slot.use(other.id, signal(), async (m) => m.id)
+    for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r))
+    // The second waits while the first engine is being built.
+    assert.deepEqual(w.log, [`create ${record.id}`])
+    await w.step()
+    await w.step()
+    assert.deepEqual(await Promise.all([a, b]), [record.id, other.id])
+    assert.deepEqual(w.log, [
+      `create ${record.id}`,
+      `loaded ${record.id}`,
+      'gate closed',
+      `unload ${record.id}`,
+      `create ${other.id}`,
+      `loaded ${other.id}`,
+      'gate closed',
+    ])
+  })
+
+  test('the same model for several stages is loaded once (mutation: no reuse → fails)', async () => {
+    const w = world()
+    const calls = [1, 2, 3].map(() => w.slot.use(record.id, signal(), async (m) => m.id))
+    await w.step()
+    await Promise.all(calls)
+    assert.equal(w.log.filter((l) => l.startsWith('create')).length, 1)
+    assert.equal(w.slot.loaded, record.id)
+  })
+
+  test('the gate opens only while a download builds its engine, and closes on failure too (mutations: allow on a call / no close on failure → fail)', async () => {
+    const w = world()
+    const call = w.slot.use(record.id, signal(), async () => 'x')
+    await w.step()
+    await call
+    assert.ok(!w.log.some((l) => l.includes('gate open')), 'a call never opens the gate')
+    await w.slot.unload()
+    w.fail()
+    const load = w.slot.load(other.id, true, () => undefined)
+    await w.step()
+    await assert.rejects(load, /network/)
+    assert.equal(w.gate.open, false)
+    assert.ok(w.log.includes(`create ${other.id} (gate open)`))
+    assert.equal(w.log.at(-1), 'gate closed')
+    // An id outside the catalogue never builds anything.
+    await assert.rejects(
+      w.slot.load('made-up', true, () => undefined),
+      /not a model/,
+    )
+    assert.equal(w.gate.open, false)
+  })
+
+  test('a downloaded model nobody chats with leaves the GPU; a call before that keeps it (mutation: no idle unload → fails)', async () => {
+    const w = world()
+    const load = w.slot.load(record.id, true, () => undefined)
+    await w.step()
+    await load
+    assert.equal(w.slot.loaded, record.id)
+    assert.ok(w.idleArmed())
+    w.fireIdle()
+    await w.slot.unload() // queued after the idle unload: both done
+    assert.equal(w.slot.loaded, undefined)
+    assert.ok(w.log.includes(`unload ${record.id}`))
+    // A call within the minute: the model stays.
+    const again = w.slot.load(record.id, true, () => undefined)
+    await w.step()
+    await again
+    await w.slot.use(record.id, signal(), async () => 'x')
+    assert.equal(w.idleArmed(), false)
+    assert.equal(w.slot.loaded, record.id)
+  })
+
+  test('a call cancelled while it waits never starts (AbortError)', async () => {
+    const w = world()
+    const first = w.slot.use(record.id, signal(), async () => 'first')
+    const controller = new AbortController()
+    const second = w.slot.use(other.id, controller.signal, async () => 'second')
+    controller.abort()
+    await w.step()
+    assert.equal(await first, 'first')
+    await assert.rejects(second, (e: Error) => e.name === 'AbortError')
+    assert.ok(!w.log.includes(`create ${other.id}`))
+  })
+})
+
+/** A Cache Storage in memory: what `open` made is listed. */
+const fakeCaches = () => {
+  const store = new Map<string, Map<string, Response>>()
+  const cacheOf = (m: Map<string, Response>) =>
+    ({
+      keys: async () => [...m.keys()].map((u) => new Request(u)),
+      match: async (r: RequestInfo) => m.get(typeof r === 'string' ? r : r.url)?.clone(),
+      put: async (r: RequestInfo, res: Response) =>
+        void m.set(typeof r === 'string' ? r : r.url, res),
+      delete: async (r: RequestInfo) => m.delete(typeof r === 'string' ? r : r.url),
+    }) as unknown as Cache
+  return {
+    store,
+    open: async (name: string) => {
+      if (!store.has(name)) store.set(name, new Map())
+      return cacheOf(store.get(name)!)
+    },
+    has: async (name: string) => store.has(name),
+    delete: async (name: string) => store.delete(name),
+    keys: async () => [...store.keys()],
+    match: async () => undefined,
+  }
+}
+
+/** A model's files as WebLLM leaves them: its weights' list, `listed` shards of which `shards` are there, and its library. */
+const putFiles = async (
+  cs: ReturnType<typeof fakeCaches>,
+  id: string,
+  shards: number,
+  listed = shards,
+) => {
+  const r = recordOf(id)!
+  const model = await cs.open(DEVICE_CACHES.model)
+  const json = `${filesBase(r)}tensor-cache.json`
+  const records = Array.from({ length: listed }, (_, i) => ({ dataPath: `params_shard_${i}.bin` }))
+  await model.put(json, new Response(JSON.stringify({ records })))
+  for (let i = 0; i < shards; i++)
+    await model.put(`${filesBase(r)}params_shard_${i}.bin`, new Response('x'))
+  await (
+    await cs.open(DEVICE_CACHES.config)
+  ).put(`${filesBase(r)}mlc-chat-config.json`, new Response('{}'))
+  if (shards === listed) await (await cs.open(DEVICE_CACHES.wasm)).put(r.lib, new Response('wasm'))
+}
+
+describe('the cache names and the models on the device', () => {
   test('WebLLM’s fixed names under the app’s prefix; the demo’s caches untouched', async () => {
     const real = fakeCaches()
     await real.open('webllm/model') // the demo's, on the same origin
     const { fetch } = guardFetch(async () => new Response(''))
-    const view = namespacedCaches(real, STORAGE.localModels, fetch)
+    const view = namespacedCaches(real, STORAGE.onDeviceModels, fetch)
     await view.open('webllm/model')
-    assert.ok(real.store.has(`${STORAGE.localModels}webllm/model`))
+    assert.ok(real.store.has(`${STORAGE.onDeviceModels}webllm/model`))
     assert.deepEqual(await view.keys(), ['webllm/model'])
     await view.delete('webllm/model')
     assert.ok(real.store.has('webllm/model'), 'the demo’s cache is still there')
-    assert.equal(STORAGE.localModels, 'agent-app-local-')
-    assert.ok(Object.values(LOCAL_CACHES).every((n) => n.startsWith(STORAGE.localModels)))
+    assert.equal(STORAGE.onDeviceModels, 'agent-app-device-')
+    assert.ok(Object.values(DEVICE_CACHES).every((n) => n.startsWith(STORAGE.onDeviceModels)))
   })
 
-  test('downloaded, partial, delete one, delete all - and reading never makes a cache', async () => {
+  test('downloaded by its EXACT id: a -1k build that shares the files is not (mutation: files alone count → fails)', async () => {
     const cs = fakeCaches()
     assert.deepEqual(await downloadedModels(cs), [])
     assert.equal(cs.store.size, 0, 'has() first: open would make the cache')
-    const a = recordOf('Qwen3-1.7B-q4f16_1-MLC')!
-    const b = recordOf('gemma-2-2b-it-q4f16_1-MLC')!
-    const model = await cs.open(LOCAL_CACHES.model)
-    const put = async (r: typeof a, shards: number, listed = shards) => {
-      const json = `${filesBase(r)}tensor-cache.json`
-      const records = Array.from({ length: listed }, (_, i) => ({
-        dataPath: `params_shard_${i}.bin`,
-      }))
-      await model.put(json, new Response(JSON.stringify({ records })))
-      for (let i = 0; i < shards; i++)
-        await model.put(`${filesBase(r)}params_shard_${i}.bin`, new Response('x'))
+    for (const id of ['gemma-2-2b-it-q4f16_1-MLC', 'Phi-3.5-mini-instruct-q4f16_1-MLC']) {
+      await putFiles(cs, id, 2)
+      await markDownloaded(cs, id)
     }
-    await put(a, 3)
-    await put(b, 1, 2)
-    await (await cs.open(LOCAL_CACHES.wasm)).put(a.lib, new Response('wasm'))
-    const states = await localStates(cs)
-    assert.equal(states.get(a.id), 'downloaded')
-    assert.equal(states.get(b.id), 'partial')
-    assert.deepEqual(await downloadedModels(cs), [a.id])
-    await deleteLocalModel(cs, a)
+    // The 1k siblings share the repository AND the library: they are not downloaded, not partial.
+    assert.equal(
+      recordOf('gemma-2-2b-it-q4f16_1-MLC-1k')!.lib,
+      recordOf('gemma-2-2b-it-q4f16_1-MLC')!.lib,
+    )
+    assert.deepEqual((await downloadedModels(cs)).sort(), [
+      'Phi-3.5-mini-instruct-q4f16_1-MLC',
+      'gemma-2-2b-it-q4f16_1-MLC',
+    ])
+    const states = await deviceStates(cs)
+    assert.equal(states.get('gemma-2-2b-it-q4f16_1-MLC-1k'), undefined)
+    // So Auto never gets a 1,024-token build from a download of the 4k one.
+    const picks = acrossPicks([
+      { provider: 'webllm', models: deviceModels(await downloadedModels(cs)) },
+    ])!
+    assert.equal(runFacts(picks).window, 4096)
+  })
+
+  test('a record without its files, or files without a record: partial, never downloaded', async () => {
+    const cs = fakeCaches()
+    await putFiles(cs, 'Qwen3-1.7B-q4f16_1-MLC', 1, 3) // stopped part way
+    assert.equal((await deviceStates(cs)).get('Qwen3-1.7B-q4f16_1-MLC'), 'partial')
+    await putFiles(cs, 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC', 2) // every file, no record
+    assert.equal((await deviceStates(cs)).get('Qwen2.5-1.5B-Instruct-q4f16_1-MLC'), 'partial')
+    await markDownloaded(cs, 'Qwen3-4B-q4f16_1-MLC') // a record, no file (evicted)
+    assert.equal((await deviceStates(cs)).get('Qwen3-4B-q4f16_1-MLC'), 'partial')
     assert.deepEqual(await downloadedModels(cs), [])
-    assert.equal(cs.store.get(LOCAL_CACHES.wasm)!.size, 0, 'its library went too')
-    assert.equal((await localStates(cs)).get(b.id), 'partial', 'the other model stays')
+    // A record and the weights, but its library gone: not downloaded either (a chat would fail).
+    await markDownloaded(cs, 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC')
+    assert.deepEqual(await downloadedModels(cs), ['Qwen2.5-1.5B-Instruct-q4f16_1-MLC'])
+    await (
+      await cs.open(DEVICE_CACHES.wasm)
+    ).delete(recordOf('Qwen2.5-1.5B-Instruct-q4f16_1-MLC')!.lib)
+    assert.deepEqual(await downloadedModels(cs), [])
+    assert.match(downloadMarkOf('a b'), /^https:\/\/downloads\.invalid\/a%20b$/)
+  })
+
+  test('delete one: its record, its files - unless another model downloaded here shares them (mutation: shared files deleted → fails)', async () => {
+    const cs = fakeCaches()
+    const four = 'gemma-2-2b-it-q4f16_1-MLC'
+    const one = 'gemma-2-2b-it-q4f16_1-MLC-1k'
+    await putFiles(cs, four, 2)
+    await markDownloaded(cs, four)
+    await markDownloaded(cs, one) // the person downloaded the 1k build too
+    assert.deepEqual((await downloadedModels(cs)).sort(), [four, one])
+    await deleteDeviceModel(cs, recordOf(one)!)
+    assert.deepEqual(await downloadedModels(cs), [four], 'the 4k build keeps its files and library')
+    await deleteDeviceModel(cs, recordOf(four)!)
+    assert.deepEqual(await downloadedModels(cs), [])
+    assert.equal(cs.store.get(DEVICE_CACHES.model)!.size, 0)
+    assert.equal(cs.store.get(DEVICE_CACHES.config)!.size, 0)
+    assert.equal(cs.store.get(DEVICE_CACHES.wasm)!.size, 0, 'its library went too')
     await cs.open('agent-app-shell-x')
-    await deleteAllLocalModels(cs)
+    await deleteAllDeviceModels(cs)
     assert.deepEqual([...cs.store.keys()], ['agent-app-shell-x'])
   })
 
-  test('"Delete everything" deletes the local models’ caches; removing the provider does too', () => {
-    const wipe = read('state/wipe.ts')
-    assert.match(wipe, /name\.startsWith\(STORAGE\.localModels\)/)
-    assert.match(wipe, /stopWorker\(\)/)
-    assert.match(read('state/use-connections.ts'), /PROVIDERS\[provider\]\.forget\?\.\(\)/)
-    assert.match(read('providers/webllm.ts'), /deleteAllLocalModels\(pageCaches\(\)\)/)
-  })
-
-  test('a backup never carries model weights', () => {
-    for (const f of ['backup/format.ts', 'backup/write.ts', 'backup/app-io.ts'])
-      assert.doesNotMatch(read(f), /localModels|webllm|local\/cache/, f)
+  test('persistent storage is asked after a download, and its answer read', async () => {
+    assert.equal(await askPersistence(undefined), 'unknown')
+    assert.equal(await askPersistence({}), 'unknown')
+    assert.equal(await askPersistence({ persist: async () => true }), 'kept')
+    assert.equal(await askPersistence({ persist: async () => false }), 'may-evict')
+    let asked = false
+    assert.equal(
+      await askPersistence({
+        persisted: async () => true,
+        persist: async () => (asked = true),
+      }),
+      'kept',
+    )
+    assert.equal(asked, false, 'already kept: not asked again')
+    assert.equal(
+      await askPersistence({
+        persist: async () => {
+          throw new Error('refused')
+        },
+      }),
+      'may-evict',
+    )
+    assert.match(read('ui/OnDeviceSetup.tsx'), /askPersistence\(/)
   })
 })
 
-describe('the model the core gets', () => {
+describe('"Delete everything", removing the provider, backups', () => {
+  test('"Delete everything" deletes the models’ caches and the shell - even when the worker’s chunk cannot load (mutation: one step → fails)', async () => {
+    const cs = fakeCaches()
+    for (const n of [
+      'agent-app-shell-v1',
+      `${STORAGE.onDeviceModels}webllm/model`,
+      DEVICE_CACHES.downloads,
+      'webllm/model',
+    ])
+      await cs.open(n)
+    await deleteAppCaches(cs, async () => {
+      throw new TypeError('Failed to fetch dynamically imported module')
+    })
+    assert.deepEqual([...cs.store.keys()], ['webllm/model'], 'only the demo’s is left')
+    // The worker is stopped first, when it can be.
+    const order: string[] = []
+    const cs2 = fakeCaches()
+    await cs2.open(DEVICE_CACHES.model)
+    const del = cs2.delete
+    cs2.delete = async (n: string) => (order.push(`delete ${n}`), del(n))
+    await deleteAppCaches(cs2, async () => void order.push('stop'))
+    assert.deepEqual(order, ['stop', `delete ${DEVICE_CACHES.model}`])
+  })
+
+  test('removing the provider deletes its models and stops the worker', () => {
+    assert.match(read('state/use-connections.ts'), /PROVIDERS\[provider\]\.forget\?\.\(\)/)
+    assert.match(
+      read('providers/webllm.ts'),
+      /stopWorker\(\)\s+await deleteAllDeviceModels\(pageCaches\(\)\)/,
+    )
+  })
+
+  test('a backup never brings "On this device" back: no connection, no model choices (mutations: either kept → fails)', async () => {
+    const keys = checkKeys(
+      { providers: { webllm: {}, google: { apiKey: 'k' } }, mcpHeaders: {} },
+      [],
+    )
+    assert.deepEqual(keys.providers, { google: { apiKey: 'k' } })
+    const put: string[] = []
+    const choice = {
+      chats: false,
+      settings: false,
+      models: true,
+      skills: false,
+      mcp: false,
+      facts: false,
+      lessons: false,
+      files: false,
+      replaceSkills: false,
+    } as RestoreChoice
+    const opened = {
+      manifest: {},
+      archive: new Uint8Array(),
+      models: {
+        ok: true,
+        value: [
+          { provider: 'webllm', overrides: { smart: 'Qwen3-4B-q4f16_1-MLC' } },
+          { provider: 'google', overrides: { smart: 'gemini-x' } },
+        ],
+      },
+    } as unknown as Parameters<typeof restoreBackup>[0]
+    const target = {
+      models: {
+        get: async () => undefined,
+        put: async (c: { provider: ProviderId }) => void put.push(c.provider),
+        reset: async () => undefined,
+      },
+    } as unknown as Parameters<typeof restoreBackup>[2]
+    const result = await restoreBackup(opened, choice, target)
+    assert.deepEqual(put, ['google'])
+    assert.deepEqual(result.models, { ok: true, counts: { restored: 1 } })
+    // What a backup is made of leaves it out too, and never names a model cache.
+    const io = read('backup/app-io.ts')
+    assert.equal(io.match(/if \(isOnDeviceProvider\((provider|id)\)\) continue/g)?.length, 2)
+    for (const f of ['backup/format.ts', 'backup/write.ts', 'backup/app-io.ts'])
+      assert.doesNotMatch(read(f), /onDeviceModels|webllm\/|on-device\/cache/, f)
+  })
+})
+
+/** A stand-in for the browser's Worker: what the page posts is recorded, answers are scripted. */
+class FakeWorker {
+  static last: FakeWorker | undefined
+  posted: { t: string; id?: number }[] = []
+  terminated = false
+  onmessage: ((e: { data: unknown }) => void) | null = null
+  onerror: (() => void) | null = null
+  constructor() {
+    FakeWorker.last = this
+  }
+  postMessage(m: { t: string; id?: number }) {
+    this.posted.push(m)
+  }
+  answer(data: unknown) {
+    this.onmessage?.({ data })
+  }
+  terminate() {
+    this.terminated = true
+  }
+}
+;(globalThis as unknown as { Worker: unknown }).Worker = FakeWorker
+
+/** Whether a promise settles within a moment. */
+const settles = async (p: Promise<unknown>) =>
+  Promise.race([
+    p.then(
+      () => 'resolved',
+      (e: Error) => `rejected ${e.name}`,
+    ),
+    new Promise((r) => setTimeout(() => r('pending'), 200)),
+  ])
+
+describe('every wait ends: abort, Stop, a worker that fails', () => {
+  const callId = (w: FakeWorker) => w.posted.filter((m) => m.t === 'call').at(-1)!.id!
+
+  test('a generate call aborted rejects at once and tells the worker (mutation: the old cancel → pending, fails)', async () => {
+    stopWorker()
+    const model = createDeviceModel('Qwen3-1.7B-q4f16_1-MLC') as unknown as {
+      doGenerate: (o: unknown) => Promise<unknown>
+    }
+    const controller = new AbortController()
+    const call = model.doGenerate({ prompt: [], abortSignal: controller.signal })
+    const w = FakeWorker.last!
+    const id = callId(w)
+    controller.abort()
+    assert.equal(await settles(call), 'rejected AbortError')
+    assert.ok(w.posted.some((m) => m.t === 'abort' && m.id === id))
+    // Already aborted: nothing is sent.
+    const before = w.posted.length
+    assert.equal(
+      await settles(model.doGenerate({ prompt: [], abortSignal: AbortSignal.abort() })),
+      'rejected AbortError',
+    )
+    assert.equal(w.posted.length, before)
+  })
+
+  test('a stream aborted errors at once (not a stream that ends as if the answer were whole)', async () => {
+    stopWorker()
+    const model = createDeviceModel('Qwen3-1.7B-q4f16_1-MLC') as unknown as {
+      doStream: (o: unknown) => Promise<{ stream: ReadableStream }>
+    }
+    const controller = new AbortController()
+    const { stream } = await model.doStream({ prompt: [], abortSignal: controller.signal })
+    const reader = stream.getReader()
+    const read1 = reader.read()
+    controller.abort()
+    assert.equal(await settles(read1), 'rejected AbortError')
+  })
+
+  test('an answer, an error: each settles its call', async () => {
+    stopWorker()
+    const model = createDeviceModel('Qwen3-1.7B-q4f16_1-MLC') as unknown as {
+      doGenerate: (o: unknown) => Promise<unknown>
+    }
+    const ok = model.doGenerate({ prompt: [] })
+    const w = FakeWorker.last!
+    w.answer({ t: 'result', id: callId(w), result: { content: [] } })
+    assert.equal(await settles(ok), 'resolved')
+    const bad = model.doGenerate({ prompt: [] })
+    w.answer({ t: 'error', id: callId(w), message: 'x', failure: 'missing' })
+    assert.equal(await settles(bad), 'rejected DeviceModelError')
+  })
+
+  test('Stop of a download rejects it (`stopped`) and ends the worker', async () => {
+    stopWorker()
+    const download = downloadModel('Qwen3-1.7B-q4f16_1-MLC', () => undefined)
+    const w = FakeWorker.last!
+    assert.ok(workerStarted())
+    assert.deepEqual(w.posted[0], { t: 'init', prefix: STORAGE.onDeviceModels })
+    stopWorker()
+    assert.equal(await settles(download), 'rejected AbortError')
+    assert.equal(w.terminated, true)
+    assert.equal(workerStarted(), false)
+  })
+
+  test('a worker whose script fails ends every wait and is started afresh next time', async () => {
+    stopWorker()
+    const download = downloadModel('Qwen3-1.7B-q4f16_1-MLC', () => undefined)
+    const w = FakeWorker.last!
+    w.onerror?.()
+    assert.equal(await settles(download), 'rejected DeviceModelError')
+    assert.equal(workerStarted(), false)
+    stopWorker()
+  })
+})
+
+describe('the model the core gets, and the provider', () => {
   test('a WebLLM model to the core: prompted tools, the window it is loaded with, no images', () => {
-    const m = createLocalModel('Qwen3-1.7B-q4f16_1-MLC')
+    const m = createDeviceModel('Qwen3-1.7B-q4f16_1-MLC')
     assert.equal(selectToolMode(m), 'prompted')
     assert.equal(contextWindowOf(m), 4096)
-    assert.equal(contextWindowOf(createLocalModel('gemma-2-2b-it-q4f16_1-MLC-1k')), 1024)
+    assert.equal(contextWindowOf(createDeviceModel('gemma-2-2b-it-q4f16_1-MLC-1k')), 1024)
     assert.deepEqual((m as unknown as { supportedUrls: object }).supportedUrls, {})
   })
-  test('the provider: no key, chat only, nothing "unavailable to a key"', () => {
-    assert.deepEqual(LOCAL_PROVIDERS, ['webllm'])
-    assert.ok(isLocalProvider('webllm') && !isLocalProvider('google'))
+  test('the provider: on the device, no key, chat only, its name translated like the local server’s', () => {
+    assert.deepEqual(ON_DEVICE_PROVIDERS, ['webllm'])
+    assert.ok(
+      isOnDeviceProvider('webllm') && !isOnDeviceProvider('local') && !isOnDeviceProvider('google'),
+    )
     assert.deepEqual(webllm.fields, [])
-    assert.equal(webllm.local, true)
-    assert.equal(webllm.capabilities.imageGeneration, undefined)
-    assert.equal(webllm.capabilities.searchGrounding, undefined)
-    assert.equal(webllm.capabilities.transcription, undefined)
-    assert.equal(webllm.capabilities.speech, undefined)
-    assert.equal(webllm.capabilities.embeddings, undefined)
+    assert.equal(webllm.onDevice, true)
+    assert.equal(PROVIDERS.local.onDevice, undefined, 'the local server is not on the device')
+    for (const c of [
+      'imageGeneration',
+      'searchGrounding',
+      'transcription',
+      'speech',
+      'embeddings',
+    ] as const)
+      assert.equal(webllm.capabilities[c], undefined, c)
     assert.equal(webllm.isUnavailable({ statusCode: 404, body: {} } as never), false)
+    assert.equal(webllm.isChat({ id: 'x', label: 'x', tools: false }), true)
+    setOnDeviceName('Auf diesem Gerät')
+    assert.equal(PROVIDERS.webllm.label, 'Auf diesem Gerät')
+    setOnDeviceName('On this device')
+    assert.match(read('i18n/react.tsx'), /setOnDeviceName\(translate\('prov\.webllmName'\)\)/)
   })
   test('size classes from the id: Smart from 3B, Balanced from 1.6B', () => {
-    assert.equal(localClass('Qwen3-4B-q4f16_1-MLC').kind, 'smart')
-    assert.equal(localClass('Phi-3.5-mini-instruct-q4f16_1-MLC').kind, 'smart')
-    assert.equal(localClass('Qwen3-1.7B-q4f16_1-MLC').kind, 'medium')
-    assert.equal(localClass('Qwen2.5-1.5B-Instruct-q4f16_1-MLC').kind, 'cheap')
-    assert.equal(localClass('SmolLM2-360M-Instruct-q4f16_1-MLC').kind, 'cheap')
+    assert.equal(onDeviceClass('Qwen3-4B-q4f16_1-MLC').kind, 'smart')
+    assert.equal(onDeviceClass('Phi-3.5-mini-instruct-q4f16_1-MLC').kind, 'smart')
+    assert.equal(onDeviceClass('Qwen3-1.7B-q4f16_1-MLC').kind, 'medium')
+    assert.equal(onDeviceClass('Qwen2.5-1.5B-Instruct-q4f16_1-MLC').kind, 'cheap')
+    assert.equal(onDeviceClass('SmolLM2-360M-Instruct-q4f16_1-MLC').kind, 'cheap')
+  })
+  test('its helper handle is its own: no two providers share one', () => {
+    assert.equal(PROVIDER_HANDLE.webllm, 'device')
+    assert.equal(new Set(PROVIDER_IDS.map((id) => PROVIDER_HANDLE[id])).size, PROVIDER_IDS.length)
   })
 })
 
-describe('roles: a local model never takes a role over a cloud one by itself', () => {
-  const local = { provider: 'webllm' as const, models: localModels(LOCAL_DOWNLOADED) }
+describe('roles: #177’s keys decide - no Auto role while a cloud or native model is connected', () => {
+  const device = { provider: 'webllm' as const, models: deviceModels(DEVICE_DOWNLOADED) }
   const cloud = {
     provider: 'anthropic' as const,
     models: fixture('anthropic-models.json').pages.flatMap((p: unknown) => parseAnthropicModels(p)),
   }
+  const server = {
+    provider: 'local' as const,
+    models: parseLocalModels(fixture('local-models.json').ollama),
+  }
 
-  test('across providers: every role from the cloud one (mutation: no filter → a local pick)', () => {
-    const picks = acrossPicks([local, cloud])!
-    for (const tier of ['smart', 'medium', 'cheap'] as const)
-      assert.equal(picks[tier].provider, 'anthropic', tier)
-    // In either order.
-    const again = acrossPicks([cloud, local])!
-    assert.equal(again.cheap.provider, 'anthropic')
-    // Even where the window does not decide (a cloud listing of small windows): by cost alone a
-    // free local model would win Fast - the filter is what keeps it out.
+  test('WebLLM and one cloud provider: every role the cloud’s, in either order (mutation: WebLLM with native tools / as cloud → fails)', () => {
+    for (const listings of [
+      [device, cloud],
+      [cloud, device],
+    ]) {
+      const picks = acrossPicks(listings)!
+      for (const tier of ['smart', 'medium', 'cheap'] as const)
+        assert.equal(picks[tier].provider, 'anthropic', tier)
+      assert.equal(
+        runFacts(picks).prompted,
+        false,
+        'connecting it never makes a cloud run prompted',
+      )
+    }
+    // Even where the window does not decide (a cloud listing of small windows): free, it would
+    // win Fast by cost - `native` is what keeps it out.
     const small = {
       ...cloud,
       models: cloud.models.map((m: object) => ({ ...m, contextWindow: 4096 })),
     }
     for (const tier of ['smart', 'medium', 'cheap'] as const)
-      assert.equal(acrossPicks([local, small])![tier].provider, 'anthropic', tier)
+      assert.equal(acrossPicks([device, small])![tier].provider, 'anthropic', tier)
   })
 
-  test('only "On this device" connected: it plays every role', () => {
-    const picks = acrossPicks([local])!
-    const own = providerPicks('webllm', local.models)!
+  test('WebLLM alone: Smart, Balanced and Fast from it - ONE model, the strongest, so one engine (mutation: three models → fails)', () => {
+    const picks = acrossPicks([device])!
+    const own = providerPicks('webllm', device.models)!
     for (const tier of ['smart', 'medium', 'cheap'] as const) {
-      assert.equal(picks[tier].provider, 'webllm')
-      assert.equal(picks[tier].model.id, own[tier].model.id)
+      assert.equal(picks[tier].provider, 'webllm', tier)
+      assert.equal(picks[tier].model.id, 'Qwen3-4B-q4f16_1-MLC', tier)
+      assert.equal(own[tier].model.id, 'Qwen3-4B-q4f16_1-MLC', tier)
     }
-    assert.equal(picks.distinct, 3)
+    assert.equal(picks.distinct, 1)
+    assert.deepEqual(pickTiers('webllm', device.models)!.medium.reason, {
+      code: 'reused',
+      of: 'smart',
+    })
+    // A run of it is prompted throughout (`tools: false`).
+    assert.equal(runFacts(picks).prompted, true)
   })
 
-  test('the chat provider: the person’s choice, else the first cloud one, else the local one', () => {
-    assert.equal(chatProviderOf(undefined, ['webllm', 'anthropic']), 'anthropic')
-    assert.equal(chatProviderOf(undefined, ['webllm']), 'webllm')
-    assert.equal(chatProviderOf('webllm', ['webllm', 'anthropic']), 'webllm', 'chosen')
-    assert.equal(chatProviderOf('google', ['webllm', 'anthropic']), 'anthropic', 'not connected')
+  test('WebLLM beside the person’s own server (both prompted, neither cloud): the server’s first', () => {
+    const picks = acrossPicks([device, server])!
+    assert.equal(picks.smart.provider, 'local')
   })
 
-  test('the person’s choice of a local model for a role is kept', () => {
+  test('the person’s choice of an on-device model for a role is kept', () => {
     const { picks } = resolveRoles({
       operator: 'anthropic',
       connected: ['anthropic', 'webllm'],
-      listings: [cloud, local],
-      choices: { cheap: { provider: 'webllm', id: LOCAL_DOWNLOADED[0] } },
+      listings: [cloud, device],
+      choices: { cheap: { provider: 'webllm', id: DEVICE_DOWNLOADED[0] } },
       across: true,
     })
     assert.equal(picks!.cheap.provider, 'webllm')
     assert.equal(picks!.smart.provider, 'anthropic')
+    assert.equal(runFacts(picks!).prompted, true, 'the person chose it: the run is prompted')
   })
 
-  test('a new cloud key does not make itself the chat’s - unless nothing was chosen; local never by connecting', () => {
+  test('connecting it (a download) never makes it the chat’s provider', () => {
     assert.match(
       read('App.tsx'),
-      /if \(!operator && !PROVIDERS\[provider\]\.local\) setChatProvider\(provider\)/,
+      /if \(!operator && !PROVIDERS\[provider\]\.onDevice\) setChatProvider\(provider\)/,
     )
   })
 })

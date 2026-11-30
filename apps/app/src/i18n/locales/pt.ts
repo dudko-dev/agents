@@ -19,7 +19,7 @@ const pt: Catalog = {
   'prov.localName': 'Servidor local',
   'prov.webllmName': 'Neste dispositivo',
   'prov.webllm':
-    'Um modelo que corre no seu dispositivo: sem chave, e nenhuma mensagem sai dele. Só conversa - sem imagens, pesquisa na web ou voz através dele.',
+    'Um modelo que corre no seu dispositivo, transferido uma vez do Hugging Face: sem chave, e o que lhe escreve fica aqui. Só conversa - sem imagens, pesquisa na web ou voz através dele.',
   'key.title': 'Ligar {provider}',
   'key.apiKey': 'Chave de API',
   'key.getKey': 'Onde obter uma chave',
@@ -431,44 +431,52 @@ const pt: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplicação e dados',
   'common.cancel': 'Cancelar',
-  'local.title': 'Modelos neste dispositivo',
-  'local.lead':
+  'device.title': 'Modelos neste dispositivo',
+  'device.lead':
     'Transfira um modelo uma vez e converse com ele, mesmo offline: corre no chip gráfico deste dispositivo (WebGPU). Estes modelos são pequenos - mais lentos e menos capazes do que os da nuvem, com pouca memória da conversa.',
-  'local.checking': 'A verificar o que este dispositivo consegue executar…',
-  'local.noWebgpu':
+  'device.checking': 'A verificar o que este dispositivo consegue executar…',
+  'device.noWebgpu':
     'Este navegador não consegue executar um modelo neste dispositivo: não tem WebGPU. As versões recentes do Chrome e do Edge, e o Safari 26, têm. Nada foi transferido.',
-  'local.noAdapter':
+  'device.noAdapter':
     'Este navegador tem WebGPU, mas nenhum chip gráfico que possa usar para um modelo (pode estar desativado ou o chip não é suportado). Nada foi transferido.',
-  'local.size': 'Transferência de {size} · precisa de {memory} de memória gráfica',
-  'local.noF16':
+  'device.memoryUnknown':
+    'Este navegador não indica quanta memória o dispositivo tem, por isso só são oferecidos modelos que precisam de, no máximo, {limit} de memória gráfica.',
+  'device.size': 'Transferência de {size} · precisa de {memory} de memória gráfica',
+  'device.noF16':
     'Não neste dispositivo: o chip gráfico não tem os números de 16 bits de que esta versão precisa.',
-  'local.tooBig': 'Demasiado grande para a memória deste dispositivo.',
-  'local.showAll': 'Mostrar todos os modelos',
-  'local.download': 'Transferir',
-  'local.resume': 'Continuar a transferência',
-  'local.downloaded': 'No dispositivo',
-  'local.partial': 'Transferido em parte',
-  'local.progress': 'A transferir e a iniciar: {percent}%',
-  'local.stop': 'Parar a transferência',
-  'local.stopped':
+  'device.tooBig': 'Demasiado grande para a memória deste dispositivo.',
+  'device.unknownRow':
+    'Não oferecido aqui: o navegador não indica se o dispositivo tem memória para ele.',
+  'device.showAll': 'Mostrar todos os modelos',
+  'device.download': 'Transferir',
+  'device.resume': 'Continuar a transferência',
+  'device.downloaded': 'No dispositivo',
+  'device.partial': 'Transferido em parte',
+  'device.progress': 'A transferir e a iniciar: {percent}%',
+  'device.stop': 'Parar a transferência',
+  'device.stopped':
     'Parado. O que foi transferido fica no dispositivo: continuar transfere só o resto.',
-  'local.failed': 'Não foi possível iniciar o modelo neste dispositivo.',
-  'local.failedNetwork':
+  'device.failed': 'Não foi possível iniciar o modelo neste dispositivo.',
+  'device.failedNetwork':
     'A transferência foi interrompida (a ligação ou o servidor). O que foi transferido fica guardado: continuar transfere só o resto.',
-  'local.failedGpu':
+  'device.failedGpu':
     'O chip gráfico deste dispositivo não conseguiu executar o modelo (pouca memória, ou não suportado). Experimente um mais pequeno.',
-  'local.ready': '{model} está pronto: responde neste dispositivo.',
-  'local.continue': 'Continuar',
-  'local.delete': 'Eliminar o modelo',
-  'local.deleteConfirm':
+  'device.ready': '{model} está pronto: responde neste dispositivo.',
+  'device.kept': 'Este navegador guarda o modelo até o eliminar.',
+  'device.mayEvict':
+    'O navegador não prometeu guardá-lo: quando faltar espaço no dispositivo, pode eliminar o modelo - nesse caso, transfira-o aqui de novo.',
+  'device.continue': 'Continuar',
+  'device.delete': 'Eliminar o modelo',
+  'device.deleteConfirm':
     'Eliminar {model} deste dispositivo? Transferir de novo transfere tudo outra vez.',
-  'local.consentTitle': 'Transferir {model}?',
-  'local.consentText':
-    'Cerca de {size} serão transferidos de {hosts} (os ficheiros do modelo e a sua biblioteca) e guardados neste dispositivo, neste navegador - numa ligação limitada, isso gasta dados. Depois, a conversa corre no dispositivo: nada do que escreve sai dele. Elimine o modelo aqui quando quiser.',
-  'local.consentLicence': 'Ao transferi-lo, aceita a licença do modelo:',
-  'local.consentOk': 'Transferir {size}',
-  'local.remove': 'Remover, com os modelos',
-  'local.removeConfirm':
+  'device.consentTitle': 'Transferir {model}?',
+  'device.consentText':
+    'Cerca de {size} serão transferidos de {hosts} (os ficheiros do modelo e a sua biblioteca) e guardados neste dispositivo, neste navegador - numa ligação limitada, isso gasta dados. Depois, este modelo responde no dispositivo: o que lhe escreve não é enviado para lado nenhum. A aplicação continua a enviar o que ativou - modelos de outros fornecedores, os seus servidores MCP, a pesquisa na web. Elimine o modelo aqui quando quiser.',
+  'device.consentLicence': 'Ao transferi-lo, aceita a licença do modelo:',
+  'device.licenceOnCard': 'leia-a na ficha do modelo',
+  'device.consentOk': 'Transferir {size}',
+  'device.remove': 'Remover, com os modelos',
+  'device.removeConfirm':
     'Remover “Neste dispositivo” e eliminar todos os modelos transferidos para este dispositivo?',
   'mem.title': 'Memória',
   'mem.lead':

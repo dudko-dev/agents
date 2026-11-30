@@ -5,13 +5,16 @@ import { CHAT_ONLY } from './types.ts'
 
 /**
  * "On this device": a chat model of WebLLM's catalogue (`@mlc-ai/web-llm`, Apache-2.0) running on
- * the device's GPU through WebGPU, in a Web Worker of the app's (`local/`). No key, no request
- * during a chat - the model was downloaded once, with the person's yes (`ui/LocalSetup.tsx`), from
- * Hugging Face and GitHub. Chat only: no images, no web search, no voice through it (its card says
- * so); tools through the core's prompted mode.
+ * the device's GPU through WebGPU, in a Web Worker of the app's (`on-device/`). NOT the "Local
+ * server" (`local.ts`: the person's own server, which the page calls over HTTP): this one runs in
+ * the browser itself. No key, and the model makes no request during a chat - it was downloaded
+ * once, with the person's yes (`ui/OnDeviceSetup.tsx`), from Hugging Face and GitHub. What else
+ * a run sends (other providers' models in other roles or as helpers, MCP servers, web search) is
+ * the app's, as with any provider. Chat only: no images, no web search, no voice through it (its
+ * card says so); tools through the core's prompted mode (`tools: false` in the listing).
  *
- * Its listing is the models DOWNLOADED on this device (`local/cache.ts`), read from Cache Storage:
- * a run never downloads anything.
+ * Its listing is the models DOWNLOADED on this device, each by its exact id (`on-device/cache.ts`,
+ * read from Cache Storage): a run never downloads anything.
  */
 
 /** Parameters (billions) of a model the id does not say them of. */
@@ -22,11 +25,11 @@ const PARAMS: [RegExp, number][] = [
 ]
 
 /**
- * A local model's size class, from the parameters its id names (`Qwen3-1.7B`, `gemma-2-2b`,
+ * An on-device model's size class, from the parameters its id names (`Qwen3-1.7B`, `gemma-2-2b`,
  * `SmolLM2-360M`): 3B and more large (Smart), from 1.6B middle (Balanced), the rest small (Fast).
  * By the id, so the main bundle carries no catalogue (it is the setup's chunk).
  */
-export const localClass = (id: string): Found => {
+export const onDeviceClass = (id: string): Found => {
   const named = /(?:^|[-_])(\d+(?:[._]\d+)?)([bm])(?=[-_]|$)/i.exec(id)
   const billions = named
     ? Number(named[1].replace('_', '.')) / (named[2].toLowerCase() === 'm' ? 1000 : 1)
@@ -43,35 +46,44 @@ export const localClass = (id: string): Found => {
   }
 }
 
+/** The name in the UI ("On this device"), in the UI's language: set by the i18n provider. */
+let onDeviceName = 'On this device'
+export const setOnDeviceName = (name: string): void => {
+  onDeviceName = name
+}
+
 export const webllm: ProviderDef = {
   id: 'webllm',
-  label: 'On this device',
-  labelKey: 'prov.webllmName',
+  get label() {
+    return onDeviceName
+  },
   blurb: 'prov.webllm',
   keyUrl: 'https://webllm.mlc.ai/',
   fields: [],
-  local: true,
+  onDevice: true,
   capabilities: CHAT_ONLY,
   list: async (_credential, _fetch, now = Date.now()) => {
-    const [{ downloadedModels, pageCaches }, { localModels }] = await Promise.all([
-      import('../local/cache.ts'),
-      import('../local/catalogue.ts'),
+    const [{ downloadedModels, pageCaches }, { deviceModels }] = await Promise.all([
+      import('../on-device/cache.ts'),
+      import('../on-device/catalogue.ts'),
     ])
-    const models = localModels(await downloadedModels(pageCaches()))
+    const models = deviceModels(await downloadedModels(pageCaches()))
     if (models.length === 0) throw new ProviderError('no-models')
     return { provider: 'webllm', models, fetchedAt: now }
   },
-  chat: async (modelId) => (await import('../local/model.ts')).createLocalModel(modelId),
-  classify: (m) => localClass(m.id),
-  isChat: (m) => m.tools,
+  chat: async (modelId) => (await import('../on-device/model.ts')).createDeviceModel(modelId),
+  classify: (m) => onDeviceClass(m.id),
+  // Every model of its listing chats (the catalogue is WebLLM's chat models); none has native
+  // tool calls - `tools: false` is what makes a run with one prompted.
+  isChat: () => true,
   // Nothing is "not available to a key" here: a missing file is the worker's `missing`.
   isUnavailable: () => false,
   forget: async () => {
-    const [{ deleteAllLocalModels, pageCaches }, { stopWorker }] = await Promise.all([
-      import('../local/cache.ts'),
-      import('../local/client.ts'),
+    const [{ deleteAllDeviceModels, pageCaches }, { stopWorker }] = await Promise.all([
+      import('../on-device/cache.ts'),
+      import('../on-device/client.ts'),
     ])
     stopWorker()
-    await deleteAllLocalModels(pageCaches())
+    await deleteAllDeviceModels(pageCaches())
   },
 }

@@ -19,7 +19,7 @@ const hr: Catalog = {
   'prov.localName': 'Lokalni poslužitelj',
   'prov.webllmName': 'Na ovom uređaju',
   'prov.webllm':
-    'Model koji radi na vašem uređaju: bez ključa, i nijedna poruka ga ne napušta. Samo razgovor - bez slika, pretraživanja weba i glasa preko njega.',
+    'Model koji radi na vašem uređaju, jednom preuzet s Hugging Facea: bez ključa, a ono što mu napišete ostaje ovdje. Samo razgovor - bez slika, pretraživanja weba ili glasa preko njega.',
   'key.title': 'Povezivanje: {provider}',
   'key.apiKey': 'API ključ',
   'key.getKey': 'Gdje nabaviti ključ',
@@ -426,43 +426,51 @@ const hr: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplikacija i podaci',
   'common.cancel': 'Odustani',
-  'local.title': 'Modeli na ovom uređaju',
-  'local.lead':
+  'device.title': 'Modeli na ovom uređaju',
+  'device.lead':
     'Preuzmite model jednom i razgovarajte s njim, i bez mreže: radi na grafičkom čipu ovog uređaja (WebGPU). Ti su modeli mali - sporiji i slabiji od onih u oblaku, s kratkim pamćenjem razgovora.',
-  'local.checking': 'Provjeravamo što ovaj uređaj može pokrenuti…',
-  'local.noWebgpu':
+  'device.checking': 'Provjeravamo što ovaj uređaj može pokrenuti…',
+  'device.noWebgpu':
     'Ovaj preglednik ne može pokrenuti model na ovom uređaju: nema WebGPU. Imaju ga novije verzije Chromea i Edgea te Safari 26. Ništa nije preuzeto.',
-  'local.noAdapter':
+  'device.noAdapter':
     'Ovaj preglednik ima WebGPU, ali nema grafički čip koji smije koristiti za model (možda je isključen ili čip nije podržan). Ništa nije preuzeto.',
-  'local.size': 'Preuzimanje {size} · treba {memory} grafičke memorije',
-  'local.noF16':
+  'device.memoryUnknown':
+    'Ovaj preglednik ne kaže koliko memorije uređaj ima, pa se nude samo modeli kojima treba najviše {limit} grafičke memorije.',
+  'device.size': 'Preuzimanje {size} · treba {memory} grafičke memorije',
+  'device.noF16':
     'Ne na ovom uređaju: njegovom grafičkom čipu nedostaju 16-bitni brojevi koje ova verzija treba.',
-  'local.tooBig': 'Prevelik za memoriju ovog uređaja.',
-  'local.showAll': 'Prikaži sve modele',
-  'local.download': 'Preuzmi',
-  'local.resume': 'Nastavi preuzimanje',
-  'local.downloaded': 'Na uređaju',
-  'local.partial': 'Djelomično preuzeto',
-  'local.progress': 'Preuzimanje i pokretanje: {percent} %',
-  'local.stop': 'Zaustavi preuzimanje',
-  'local.stopped': 'Zaustavljeno. Preuzeto ostaje na uređaju: nastavak preuzima samo ostatak.',
-  'local.failed': 'Model se nije mogao pokrenuti na ovom uređaju.',
-  'local.failedNetwork':
+  'device.tooBig': 'Prevelik za memoriju ovog uređaja.',
+  'device.unknownRow':
+    'Ovdje se ne nudi: preglednik ne kaže ima li uređaj dovoljno memorije za njega.',
+  'device.showAll': 'Prikaži sve modele',
+  'device.download': 'Preuzmi',
+  'device.resume': 'Nastavi preuzimanje',
+  'device.downloaded': 'Na uređaju',
+  'device.partial': 'Djelomično preuzeto',
+  'device.progress': 'Preuzimanje i pokretanje: {percent} %',
+  'device.stop': 'Zaustavi preuzimanje',
+  'device.stopped': 'Zaustavljeno. Preuzeto ostaje na uređaju: nastavak preuzima samo ostatak.',
+  'device.failed': 'Model se nije mogao pokrenuti na ovom uređaju.',
+  'device.failedNetwork':
     'Preuzimanje je prekinuto (veza ili poslužitelj). Preuzeto je sačuvano: nastavak preuzima samo ostatak.',
-  'local.failedGpu':
+  'device.failedGpu':
     'Grafički čip ovog uređaja nije mogao pokrenuti model (premalo memorije ili nije podržan). Pokušajte manji.',
-  'local.ready': '{model} je spreman: odgovara na ovom uređaju.',
-  'local.continue': 'Nastavi',
-  'local.delete': 'Izbriši model',
-  'local.deleteConfirm':
+  'device.ready': '{model} je spreman: odgovara na ovom uređaju.',
+  'device.kept': 'Ovaj preglednik čuva model dok ga ne izbrišete.',
+  'device.mayEvict':
+    'Preglednik nije obećao da će ga čuvati: kad uređaju ponestane mjesta, može izbrisati model - tada ga ovdje ponovno preuzmite.',
+  'device.continue': 'Nastavi',
+  'device.delete': 'Izbriši model',
+  'device.deleteConfirm':
     'Izbrisati {model} s ovog uređaja? Ponovno preuzimanje preuzima sve iznova.',
-  'local.consentTitle': 'Preuzeti {model}?',
-  'local.consentText':
-    'Oko {size} preuzet će se s {hosts} (datoteke modela i njegova biblioteka) i čuvati na ovom uređaju, u ovom pregledniku - na ograničenoj vezi to troši podatke. Nakon toga razgovor radi na uređaju: ništa što napišete ne napušta ga. Model ovdje možete izbrisati bilo kada.',
-  'local.consentLicence': 'Preuzimanjem prihvaćate licencu modela:',
-  'local.consentOk': 'Preuzmi {size}',
-  'local.remove': 'Ukloni, s modelima',
-  'local.removeConfirm':
+  'device.consentTitle': 'Preuzeti {model}?',
+  'device.consentText':
+    'Oko {size} preuzet će se s {hosts} (datoteke modela i njegova biblioteka) i čuvati na ovom uređaju, u ovom pregledniku - na ograničenoj vezi to troši podatke. Nakon toga ovaj model odgovara na uređaju: ono što mu napišete ne šalje se nikamo. Aplikacija i dalje šalje ono što ste uključili - modele drugih pružatelja, vaše MCP poslužitelje, pretraživanje weba. Model ovdje možete izbrisati bilo kada.',
+  'device.consentLicence': 'Preuzimanjem prihvaćate licencu modela:',
+  'device.licenceOnCard': 'pročitajte je na kartici modela',
+  'device.consentOk': 'Preuzmi {size}',
+  'device.remove': 'Ukloni, s modelima',
+  'device.removeConfirm':
     'Ukloniti „Na ovom uređaju” i izbrisati sve modele preuzete na ovaj uređaj?',
   'mem.title': 'Memorija',
   'mem.lead':

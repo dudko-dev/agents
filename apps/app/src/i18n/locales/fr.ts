@@ -19,7 +19,7 @@ const fr: Catalog = {
   'prov.localName': 'Serveur local',
   'prov.webllmName': 'Sur cet appareil',
   'prov.webllm':
-    'Un modèle qui tourne sur votre appareil : pas de clé, et aucun message ne le quitte. Discussion seulement - ni images, ni recherche web, ni voix par lui.',
+    'Un modèle qui tourne sur votre appareil, téléchargé une fois depuis Hugging Face : pas de clé, et ce que vous lui écrivez reste ici. Discussion seulement - ni images, ni recherche web, ni voix par lui.',
   'key.title': 'Connecter {provider}',
   'key.apiKey': 'Clé API',
   'key.getKey': 'Où obtenir une clé',
@@ -436,44 +436,52 @@ const fr: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'Application et données',
   'common.cancel': 'Annuler',
-  'local.title': 'Modèles sur cet appareil',
-  'local.lead':
+  'device.title': 'Modèles sur cet appareil',
+  'device.lead':
     'Téléchargez un modèle une fois et discutez avec lui, même hors ligne : il tourne sur la puce graphique de cet appareil (WebGPU). Ces modèles sont petits - plus lents et moins capables que ceux du cloud, avec une mémoire courte de la discussion.',
-  'local.checking': 'Vérification de ce que cet appareil peut faire tourner…',
-  'local.noWebgpu':
+  'device.checking': 'Vérification de ce que cet appareil peut faire tourner…',
+  'device.noWebgpu':
     'Ce navigateur ne peut pas faire tourner de modèle sur cet appareil : il n’a pas WebGPU. Les versions récentes de Chrome et Edge, et Safari 26, l’ont. Rien n’a été téléchargé.',
-  'local.noAdapter':
+  'device.noAdapter':
     'Ce navigateur a WebGPU, mais aucune puce graphique qu’il puisse utiliser pour un modèle (désactivé, ou puce non prise en charge). Rien n’a été téléchargé.',
-  'local.size': 'Téléchargement de {size} · demande {memory} de mémoire graphique',
-  'local.noF16':
+  'device.memoryUnknown':
+    'Ce navigateur n’indique pas la mémoire de l’appareil : seuls les modèles qui demandent au plus {limit} de mémoire graphique sont proposés.',
+  'device.size': 'Téléchargement de {size} · demande {memory} de mémoire graphique',
+  'device.noF16':
     'Pas sur cet appareil : sa puce graphique n’a pas les nombres 16 bits dont cette version a besoin.',
-  'local.tooBig': 'Trop grand pour la mémoire de cet appareil.',
-  'local.showAll': 'Afficher tous les modèles',
-  'local.download': 'Télécharger',
-  'local.resume': 'Reprendre le téléchargement',
-  'local.downloaded': 'Sur l’appareil',
-  'local.partial': 'Téléchargé en partie',
-  'local.progress': 'Téléchargement et démarrage : {percent} %',
-  'local.stop': 'Arrêter le téléchargement',
-  'local.stopped':
+  'device.tooBig': 'Trop grand pour la mémoire de cet appareil.',
+  'device.unknownRow':
+    'Non proposé ici : le navigateur n’indique pas si l’appareil a assez de mémoire pour lui.',
+  'device.showAll': 'Afficher tous les modèles',
+  'device.download': 'Télécharger',
+  'device.resume': 'Reprendre le téléchargement',
+  'device.downloaded': 'Sur l’appareil',
+  'device.partial': 'Téléchargé en partie',
+  'device.progress': 'Téléchargement et démarrage : {percent} %',
+  'device.stop': 'Arrêter le téléchargement',
+  'device.stopped':
     'Arrêté. Ce qui a été téléchargé reste sur l’appareil : reprendre ne récupère que le reste.',
-  'local.failed': 'Le modèle n’a pas pu démarrer sur cet appareil.',
-  'local.failedNetwork':
+  'device.failed': 'Le modèle n’a pas pu démarrer sur cet appareil.',
+  'device.failedNetwork':
     'Le téléchargement s’est interrompu (la connexion ou le serveur). Ce qui a été téléchargé est gardé : reprendre ne récupère que le reste.',
-  'local.failedGpu':
+  'device.failedGpu':
     'La puce graphique de cet appareil n’a pas pu faire tourner le modèle (trop peu de mémoire, ou non pris en charge). Essayez-en un plus petit.',
-  'local.ready': '{model} est prêt : il répond sur cet appareil.',
-  'local.continue': 'Continuer',
-  'local.delete': 'Supprimer le modèle',
-  'local.deleteConfirm':
+  'device.ready': '{model} est prêt : il répond sur cet appareil.',
+  'device.kept': 'Ce navigateur garde le modèle jusqu’à ce que vous le supprimiez.',
+  'device.mayEvict':
+    'Le navigateur n’a pas promis de le garder : si l’appareil manque de place, il peut supprimer le modèle - téléchargez-le alors de nouveau ici.',
+  'device.continue': 'Continuer',
+  'device.delete': 'Supprimer le modèle',
+  'device.deleteConfirm':
     'Supprimer {model} de cet appareil ? Le retélécharger récupère tout à nouveau.',
-  'local.consentTitle': 'Télécharger {model} ?',
-  'local.consentText':
-    'Environ {size} seront téléchargés depuis {hosts} (les fichiers du modèle et sa bibliothèque) et gardés sur cet appareil, dans ce navigateur - sur une connexion limitée, cela consomme des données. Ensuite, la discussion tourne sur l’appareil : rien de ce que vous écrivez ne le quitte. Supprimez le modèle ici quand vous voulez.',
-  'local.consentLicence': 'En le téléchargeant, vous acceptez la licence du modèle :',
-  'local.consentOk': 'Télécharger {size}',
-  'local.remove': 'Retirer, avec ses modèles',
-  'local.removeConfirm':
+  'device.consentTitle': 'Télécharger {model} ?',
+  'device.consentText':
+    'Environ {size} seront téléchargés depuis {hosts} (les fichiers du modèle et sa bibliothèque) et gardés sur cet appareil, dans ce navigateur - sur une connexion limitée, cela consomme des données. Ensuite, ce modèle répond sur l’appareil : ce que vous lui écrivez n’est envoyé nulle part. L’application envoie toujours ce que vous avez activé : les modèles d’autres fournisseurs, vos serveurs MCP, la recherche web. Supprimez le modèle ici quand vous voulez.',
+  'device.consentLicence': 'En le téléchargeant, vous acceptez la licence du modèle :',
+  'device.licenceOnCard': 'lisez-la sur la fiche du modèle',
+  'device.consentOk': 'Télécharger {size}',
+  'device.remove': 'Retirer, avec ses modèles',
+  'device.removeConfirm':
     'Retirer « Sur cet appareil » et supprimer tous les modèles téléchargés sur cet appareil ?',
   'mem.title': 'Mémoire',
   'mem.lead':

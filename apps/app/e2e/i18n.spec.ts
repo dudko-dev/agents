@@ -52,7 +52,7 @@ for (const locale of ['de-DE', 'pl-PL', 'es-MX', 'fi-FI', 'el-GR', 'hu-HU']) {
       // "On this device" (the last one, no key form): its setup in the longer languages too.
       await page.goBack()
       await page.locator('.provider').last().click()
-      await page.getByTestId('local-setup').waitFor()
+      await page.getByTestId('device-setup').waitFor()
       expect(await sidewaysScroll(page)).toBe(0)
     })
   })

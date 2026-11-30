@@ -19,7 +19,7 @@ const sk: Catalog = {
   'prov.localName': 'Lokálny server',
   'prov.webllmName': 'V tomto zariadení',
   'prov.webllm':
-    'Model, ktorý beží vo vašom zariadení: bez kľúča a žiadna správa ho neopustí. Len chat - bez obrázkov, vyhľadávania na webe a hlasu.',
+    'Model, ktorý beží vo vašom zariadení, stiahnutý raz z Hugging Face: bez kľúča a to, čo mu napíšete, zostane tu. Len chat - bez obrázkov, hľadania na webe a hlasu cez neho.',
   'key.title': 'Pripojiť: {provider}',
   'key.apiKey': 'Kľúč API',
   'key.getKey': 'Kde získať kľúč',
@@ -423,44 +423,51 @@ const sk: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplikácia a údaje',
   'common.cancel': 'Zrušiť',
-  'local.title': 'Modely v tomto zariadení',
-  'local.lead':
+  'device.title': 'Modely v tomto zariadení',
+  'device.lead':
     'Stiahnite si model raz a rozprávajte sa s ním, aj offline: beží na grafickom čipe tohto zariadenia (WebGPU). Tieto modely sú malé - pomalšie a slabšie ako tie v cloude, s krátkou pamäťou rozhovoru.',
-  'local.checking': 'Zisťujeme, čo toto zariadenie zvládne…',
-  'local.noWebgpu':
+  'device.checking': 'Zisťujeme, čo toto zariadenie zvládne…',
+  'device.noWebgpu':
     'Tento prehliadač nemôže spustiť model v tomto zariadení: nemá WebGPU. Majú ho nové verzie Chrome a Edge a Safari 26. Nič sa nestiahlo.',
-  'local.noAdapter':
+  'device.noAdapter':
     'Tento prehliadač má WebGPU, ale žiadny grafický čip, ktorý by mohol pre model použiť (možno je vypnutý alebo čip nie je podporovaný). Nič sa nestiahlo.',
-  'local.size': 'Stiahnutie {size} · potrebuje {memory} grafickej pamäte',
-  'local.noF16':
+  'device.memoryUnknown':
+    'Tento prehliadač neuvádza, koľko pamäte zariadenie má, preto sa ponúkajú len modely, ktoré potrebujú najviac {limit} grafickej pamäte.',
+  'device.size': 'Stiahnutie {size} · potrebuje {memory} grafickej pamäte',
+  'device.noF16':
     'Nie v tomto zariadení: jeho grafický čip nemá 16-bitové čísla, ktoré táto verzia potrebuje.',
-  'local.tooBig': 'Príliš veľký pre pamäť tohto zariadenia.',
-  'local.showAll': 'Zobraziť všetky modely',
-  'local.download': 'Stiahnuť',
-  'local.resume': 'Pokračovať v sťahovaní',
-  'local.downloaded': 'V zariadení',
-  'local.partial': 'Čiastočne stiahnuté',
-  'local.progress': 'Sťahovanie a spúšťanie: {percent} %',
-  'local.stop': 'Zastaviť sťahovanie',
-  'local.stopped':
+  'device.tooBig': 'Príliš veľký pre pamäť tohto zariadenia.',
+  'device.unknownRow': 'Tu sa neponúka: prehliadač neuvádza, či má zariadenie naň dosť pamäte.',
+  'device.showAll': 'Zobraziť všetky modely',
+  'device.download': 'Stiahnuť',
+  'device.resume': 'Pokračovať v sťahovaní',
+  'device.downloaded': 'V zariadení',
+  'device.partial': 'Čiastočne stiahnuté',
+  'device.progress': 'Sťahovanie a spúšťanie: {percent} %',
+  'device.stop': 'Zastaviť sťahovanie',
+  'device.stopped':
     'Zastavené. Čo sa stiahlo, zostáva v zariadení: pokračovanie stiahne len zvyšok.',
-  'local.failed': 'Model sa v tomto zariadení nepodarilo spustiť.',
-  'local.failedNetwork':
+  'device.failed': 'Model sa v tomto zariadení nepodarilo spustiť.',
+  'device.failedNetwork':
     'Sťahovanie sa prerušilo (pripojenie alebo server). Čo sa stiahlo, zostáva: pokračovanie stiahne len zvyšok.',
-  'local.failedGpu':
+  'device.failedGpu':
     'Grafický čip tohto zariadenia model nezvládol (málo pamäte alebo nie je podporovaný). Skúste menší.',
-  'local.ready': '{model} je pripravený: odpovedá v tomto zariadení.',
-  'local.continue': 'Pokračovať',
-  'local.delete': 'Odstrániť model',
-  'local.deleteConfirm':
+  'device.ready': '{model} je pripravený: odpovedá v tomto zariadení.',
+  'device.kept': 'Tento prehliadač si model ponechá, kým ho neodstránite.',
+  'device.mayEvict':
+    'Prehliadač nesľúbil, že si ho ponechá: keď zariadeniu dôjde miesto, môže model odstrániť - potom si ho tu stiahnite znova.',
+  'device.continue': 'Pokračovať',
+  'device.delete': 'Odstrániť model',
+  'device.deleteConfirm':
     'Odstrániť {model} z tohto zariadenia? Nové stiahnutie stiahne všetko znova.',
-  'local.consentTitle': 'Stiahnuť {model}?',
-  'local.consentText':
-    'Stiahne sa asi {size} z {hosts} (súbory modelu a jeho knižnica) a uloží sa v tomto zariadení, v tomto prehliadači - na meranom pripojení to stojí dáta. Potom chat beží v zariadení: nič, čo napíšete, ho neopustí. Model tu môžete kedykoľvek odstrániť.',
-  'local.consentLicence': 'Stiahnutím prijímate licenciu modelu:',
-  'local.consentOk': 'Stiahnuť {size}',
-  'local.remove': 'Odstrániť aj s modelmi',
-  'local.removeConfirm':
+  'device.consentTitle': 'Stiahnuť {model}?',
+  'device.consentText':
+    'Stiahne sa asi {size} z {hosts} (súbory modelu a jeho knižnica) a uloží sa v tomto zariadení, v tomto prehliadači - na meranom pripojení to stojí dáta. Potom tento model odpovedá v zariadení: čo mu napíšete, sa nikam neposiela. Aplikácia ďalej posiela to, čo ste zapli - modely iných poskytovateľov, vaše servery MCP, hľadanie na webe. Model tu môžete kedykoľvek odstrániť.',
+  'device.consentLicence': 'Stiahnutím prijímate licenciu modelu:',
+  'device.licenceOnCard': 'prečítajte si ju na karte modelu',
+  'device.consentOk': 'Stiahnuť {size}',
+  'device.remove': 'Odstrániť aj s modelmi',
+  'device.removeConfirm':
     'Odstrániť „V tomto zariadení“ a všetky modely stiahnuté do tohto zariadenia?',
   'mem.title': 'Pamäť',
   'mem.lead':

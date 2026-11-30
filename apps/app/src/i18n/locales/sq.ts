@@ -19,7 +19,7 @@ const sq: Catalog = {
   'prov.localName': 'Server lokal',
   'prov.webllmName': 'Në këtë pajisje',
   'prov.webllm':
-    'Një model që punon në pajisjen tuaj: pa çelës, dhe asnjë mesazh nuk largohet prej saj. Vetëm bisedë - pa figura, kërkim në ueb apo zë përmes tij.',
+    'Një model që punon në pajisjen tuaj, i shkarkuar një herë nga Hugging Face: pa çelës, dhe ajo që i shkruani mbetet këtu. Vetëm bisedë - pa figura, kërkim në ueb apo zë përmes tij.',
   'key.title': 'Lidhja: {provider}',
   'key.apiKey': 'Çelësi API',
   'key.getKey': 'Ku ta merrni një çelës',
@@ -419,43 +419,52 @@ const sq: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplikacioni dhe të dhënat',
   'common.cancel': 'Anulo',
-  'local.title': 'Modele në këtë pajisje',
-  'local.lead':
+  'device.title': 'Modele në këtë pajisje',
+  'device.lead':
     'Shkarkoni një model një herë dhe bisedoni me të, edhe pa internet: punon në çipin grafik të kësaj pajisjeje (WebGPU). Këto modele janë të vogla - më të ngadalta dhe më pak të afta se ato në re, me kujtesë të shkurtër të bisedës.',
-  'local.checking': 'Po kontrollojmë çfarë mund të ekzekutojë kjo pajisje…',
-  'local.noWebgpu':
+  'device.checking': 'Po kontrollojmë çfarë mund të ekzekutojë kjo pajisje…',
+  'device.noWebgpu':
     'Ky shfletues nuk mund të ekzekutojë një model në këtë pajisje: nuk ka WebGPU. E kanë versionet e reja të Chrome dhe Edge, si dhe Safari 26. Nuk u shkarkua asgjë.',
-  'local.noAdapter':
+  'device.noAdapter':
     'Ky shfletues ka WebGPU, por asnjë çip grafik që mund ta përdorë për një model (mund të jetë i fikur ose çipi nuk mbështetet). Nuk u shkarkua asgjë.',
-  'local.size': 'Shkarkim {size} · kërkon {memory} memorie grafike',
-  'local.noF16':
+  'device.memoryUnknown':
+    'Ky shfletues nuk tregon sa memorie ka pajisja, prandaj ofrohen vetëm modelet që kanë nevojë për jo më shumë se {limit} memorie grafike.',
+  'device.size': 'Shkarkim {size} · kërkon {memory} memorie grafike',
+  'device.noF16':
     'Jo në këtë pajisje: çipi i saj grafik nuk ka numrat 16-bit që i duhen këtij versioni.',
-  'local.tooBig': 'Shumë i madh për memorien e kësaj pajisjeje.',
-  'local.showAll': 'Shfaq të gjitha modelet',
-  'local.download': 'Shkarko',
-  'local.resume': 'Vazhdo shkarkimin',
-  'local.downloaded': 'Në pajisje',
-  'local.partial': 'Shkarkuar pjesërisht',
-  'local.progress': 'Po shkarkohet dhe nis: {percent}%',
-  'local.stop': 'Ndalo shkarkimin',
-  'local.stopped': 'U ndal. Çfarë u shkarkua mbetet në pajisje: vazhdimi merr vetëm pjesën tjetër.',
-  'local.failed': 'Modeli nuk mund të nisej në këtë pajisje.',
-  'local.failedNetwork':
+  'device.tooBig': 'Shumë i madh për memorien e kësaj pajisjeje.',
+  'device.unknownRow':
+    'Nuk ofrohet këtu: shfletuesi nuk tregon nëse pajisja ka memorie të mjaftueshme për të.',
+  'device.showAll': 'Shfaq të gjitha modelet',
+  'device.download': 'Shkarko',
+  'device.resume': 'Vazhdo shkarkimin',
+  'device.downloaded': 'Në pajisje',
+  'device.partial': 'Shkarkuar pjesërisht',
+  'device.progress': 'Po shkarkohet dhe nis: {percent}%',
+  'device.stop': 'Ndalo shkarkimin',
+  'device.stopped':
+    'U ndal. Çfarë u shkarkua mbetet në pajisje: vazhdimi merr vetëm pjesën tjetër.',
+  'device.failed': 'Modeli nuk mund të nisej në këtë pajisje.',
+  'device.failedNetwork':
     'Shkarkimi u ndërpre (lidhja ose serveri). Çfarë u shkarkua ruhet: vazhdimi merr vetëm pjesën tjetër.',
-  'local.failedGpu':
+  'device.failedGpu':
     'Çipi grafik i kësaj pajisjeje nuk e ekzekutoi dot modelin (pak memorie, ose nuk mbështetet). Provoni një më të vogël.',
-  'local.ready': '{model} është gati: përgjigjet në këtë pajisje.',
-  'local.continue': 'Vazhdo',
-  'local.delete': 'Fshi modelin',
-  'local.deleteConfirm':
+  'device.ready': '{model} është gati: përgjigjet në këtë pajisje.',
+  'device.kept': 'Ky shfletues e mban modelin derisa ta fshini.',
+  'device.mayEvict':
+    'Shfletuesi nuk premtoi ta mbajë: kur pajisjes i mbaron hapësira, mund ta fshijë modelin - atëherë shkarkojeni sërish këtu.',
+  'device.continue': 'Vazhdo',
+  'device.delete': 'Fshi modelin',
+  'device.deleteConfirm':
     'Të fshihet {model} nga kjo pajisje? Shkarkimi sërish i merr të gjitha nga e para.',
-  'local.consentTitle': 'Të shkarkohet {model}?',
-  'local.consentText':
-    'Rreth {size} do të shkarkohen nga {hosts} (skedarët e modelit dhe biblioteka e tij) dhe do të ruhen në këtë pajisje, në këtë shfletues - në një lidhje me kufi të dhënash kushton të dhëna. Pastaj biseda punon në pajisje: asgjë që shkruani nuk largohet prej saj. Fshijeni modelin këtu kurdo.',
-  'local.consentLicence': 'Duke e shkarkuar, pranoni licencën e modelit:',
-  'local.consentOk': 'Shkarko {size}',
-  'local.remove': 'Hiqe, bashkë me modelet',
-  'local.removeConfirm':
+  'device.consentTitle': 'Të shkarkohet {model}?',
+  'device.consentText':
+    'Rreth {size} do të shkarkohen nga {hosts} (skedarët e modelit dhe biblioteka e tij) dhe do të ruhen në këtë pajisje, në këtë shfletues - në një lidhje me kufi të dhënash kushton të dhëna. Pastaj ky model përgjigjet në pajisje: ajo që i shkruani nuk dërgohet askund. Aplikacioni vazhdon të dërgojë atë që keni aktivizuar - modelet e ofruesve të tjerë, serverët tuaj MCP, kërkimin në ueb. Fshijeni modelin këtu kurdo.',
+  'device.consentLicence': 'Duke e shkarkuar, pranoni licencën e modelit:',
+  'device.licenceOnCard': 'lexojeni në kartën e modelit',
+  'device.consentOk': 'Shkarko {size}',
+  'device.remove': 'Hiqe, bashkë me modelet',
+  'device.removeConfirm':
     'Të hiqet “Në këtë pajisje” dhe të fshihen të gjitha modelet e shkarkuara në këtë pajisje?',
   'mem.title': 'Kujtesa',
   'mem.lead':

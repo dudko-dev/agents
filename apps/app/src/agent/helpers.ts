@@ -53,7 +53,7 @@ export const PROVIDER_HANDLE: Record<ProviderId, string> = {
   qwen: 'qwen',
   kimi: 'kimi',
   local: 'local',
-  webllm: 'local',
+  webllm: 'device',
 }
 
 /** The vendor's own name for its models, in a profile's description. */

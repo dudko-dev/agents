@@ -16,61 +16,108 @@ its own.
   below). No relay, no proxy, no Worker route of any kind - do not add one. A provider that refuses browser calls is not offered, and never routed around
   (Cloudflare Workers AI / AI Gateway was removed on 2026-11-28: neither endpoint answers a
   browser's preflight; `REMOVED_PROVIDERS`, below).
-- **Or a model on the device: "On this device" (`webllm`, `local/`).** A chat model of WebLLM's
-  catalogue (`@mlc-ai/web-llm` 0.2.89, Apache-2.0, through `@browser-ai/web-llm`'s AI SDK model),
-  on WebGPU, in a same-origin module worker of the app's (`local/local.worker.ts`, LAZY - 6.2 MB,
-  never in the shell: `LAZY_WORKER_ENTRY`). No key (`fields: []`, the vault holds `{}` as its
-  credential), no request during a chat. Its listing is the models DOWNLOADED here
-  (`local/cache.ts`, read from Cache Storage by the page without WebLLM): a run never downloads.
-  - The WebGPU gate BEFORE anything is offered (`local/gpu.ts`: `navigator.gpu`,
-    `requestAdapter()`, `shader-f16`, `maxBufferSize`, `navigator.deviceMemory` - never the user
-    agent; `tests/local.test.ts` scans for it); per model `fitOf` (`catalogue.ts`): a 16-bit build
-    needs `shader-f16` (else the 32-bit build of a short-listed model is shown), a model that is
-    not WebLLM's `low_resource_required` needs `maxBufferSize` ≥ 1 GiB (`SMALL_GPU_BUFFER`: a
-    phone's GPU gets the small ones), at most half of `deviceMemory` where the browser says.
+- **Models of the person's own: two providers, each with its own rules.** "Local server"
+  (`local`: the person's own OpenAI-compatible server, called over HTTP from the page - its rules
+  are "Local server" under Conventions) and "On this device" (`webllm`, `on-device/`: a model IN
+  this browser, below). Both are free, not cloud and prompted by default, and they share #177's
+  ranking keys (`rank.ts`: `cloud` leads Smart, `native` leads every role) - nothing else is
+  shared: never call one the other's name (`ON_DEVICE_PROVIDERS` is `['webllm']`, never `local`).
+  "On this device": a chat model of WebLLM's catalogue (`@mlc-ai/web-llm` 0.2.89, Apache-2.0,
+  through `@browser-ai/web-llm`'s AI SDK model), on WebGPU, in a same-origin module worker of the
+  app's (`on-device/on-device.worker.ts`, LAZY - 6.2 MB, never in the shell: `LAZY_WORKER_ENTRY`).
+  No key (`fields: []`, the vault holds `{}` as its credential); the model makes no request
+  during a chat. Its listing is the models DOWNLOADED here, each by its exact id
+  (`on-device/cache.ts`, read from Cache Storage by the page without WebLLM): a run never
+  downloads. Every guard below has a test in `tests/on-device.test.ts` and a mutation check (the
+  PR lists them); `e2e/on-device.spec.ts` drives the screens (`DEVICE_RENDERS=<dir>` writes them).
+  - The WebGPU gate BEFORE anything is offered (`on-device/gpu.ts`: `navigator.gpu`,
+    `requestAdapter()`, WebLLM's own minimum limits (`WEBLLM_MIN_LIMITS`, which WebLLM checks only
+    after fetching a config and a library), `shader-f16`, `maxBufferSize`, `navigator.deviceMemory` -
+    never the user agent; the test scans for it); per model `fitOf` (`catalogue.ts`): a 16-bit
+    build needs `shader-f16` (else the 32-bit build of a short-listed model is shown), a model that
+    is not WebLLM's `low_resource_required` needs `maxBufferSize` ≥ 1 GiB (`SMALL_GPU_BUFFER`), at
+    most half of `deviceMemory` where the browser says it - and where it does NOT (Safari, every
+    iPhone and iPad, Firefox) unknown is not enough: only models up to `UNKNOWN_MEMORY_MB` (2 GiB),
+    and the screen says why (`device.memoryUnknown`, `device.unknownRow`).
   - The catalogue: `catalogue-data.ts` is GENERATED (`node scripts/webllm-catalogue.mjs`, which
     reads the installed WebLLM's `prebuiltAppConfig` - chat models only - and each model's
-    `tensor-cache.json` for the download size: small JSON, never a weight); `tests/local.test.ts`
-    fails when it and the installed WebLLM disagree - run the script when WebLLM is updated.
-    `SHORTLIST` (dated, each with its licence and why) is what Settings shows first; "Show all"
-    the rest. A new short-listed model: its licence on the site's terms page.
+    `tensor-cache.json` for the download size: small JSON, never a weight); the test fails when it
+    and the installed WebLLM disagree - run the script when WebLLM is updated. `SHORTLIST` (dated,
+    each with its licence and why) is what Settings shows first; "Show all" the rest. Licences:
+    the short list's, else `FAMILY_LICENCES` (recalled from the model cards, dated - only where
+    certain), else none named: the consent links the model's card (`device.licenceOnCard`). A new
+    short-listed model: its licence on the site's terms page.
   - The CONSENT gate - a security boundary: the worker's `fetch` is `gate.ts`' `guardFetch`, CLOSED
     until the page sends `load` with `download: true` (only `client.ts`' `downloadModel`, called
-    only from the consent dialog's button in `ui/LocalSetup.tsx`), then GET / HEAD of THAT model's
-    repository (`<repo>/…` on huggingface.co; redirects to its CDN follow) and its library's exact
-    URL, no credentials, no referrer; closed again when the load ends. The browser's `Cache.add`
-    makes its own request, so the worker's caches add through the guarded fetch too
-    (`guardedCache`). A chat's load is `download: false`: a file missing is refused (`missing`),
-    never fetched. Every guard has a test in `tests/local.test.ts` and a mutation check;
-    `e2e/local-model.spec.ts` proves nothing reaches the hosts or starts the worker before the yes.
-  - Cache names: WebLLM's fixed `webllm/model|config|wasm` caches are `STORAGE.localModels` +
-    name (`agent-app-local-…`): the worker's `caches` is `namespacedCaches` (set by the page's
-    `init` message before anything runs; the demo's caches on the origin are never touched).
-    Delete one model (`deleteLocalModel`: its repository's entries, its library unless another
-    model uses it), the provider removed (`ProviderDef.forget`: all of them, the worker stopped),
-    "Delete everything" (`wipe.ts`: every cache of the prefix). Never in a backup.
-  - The model the core gets (`local/model.ts`): a spec-v4 proxy whose `provider` is `web-llm` -
-    the core's `selectToolMode` gives the PROMPTED tool protocol, and `contextWindowOf` reads the
-    window WebLLM loads it with (4,096; 1,024 for `-1k` builds) from its `config`, so compaction
-    and output caps follow it. With such a window the core lists only its tool search
-    (`find_tools`) and the model finds a tool first. Qwen3's thinking is off (the worker's
-    `enable_thinking: false`). No images (`vision: false`); `CHAT_ONLY` - no web search, voice,
-    embeddings or pictures through it (its blurb says so).
-  - Roles: a local model never becomes a role's pick by itself while a cloud provider can play it
-    (`rank.ts`' `acrossPicks` filters local candidates when a cloud one exists; `roles.ts`'
-    `chatProviderOf`: the chat provider is the person's choice, else the first CLOUD provider;
-    connecting the local provider never sets `roles.chat`). The person's choice of one (a role in
-    Settings → Models, the menu, "Use for chat") is kept. Only "On this device" connected: it plays
-    every role (`localClass`: Smart from 3B, Balanced from 1.6B, by the id). Helpers: its handle is
-    `local`. `tests/local.test.ts` (+ mutation check), `e2e/local-model.spec.ts`.
-  - Its name is a catalog text (`labelKey: 'prov.webllmName'`, shown through `providerName(t, id)`,
-    which every screen uses for a provider's name); `label` stays "On this device" for logs.
+    only from the consent dialog's button in `ui/OnDeviceSetup.tsx`), then GET / HEAD of THAT
+    model's repository (`<repo>/…` on huggingface.co; redirects to its CDN follow) and its
+    library's exact URL, no credentials, no referrer; closed again when the load ends, however it
+    ends. The browser's `Cache.add` makes its own request, so the worker's caches add through the
+    guarded fetch too (`guardedCache`). A chat's load is `download: false`: a file missing is
+    refused (`missing`), never fetched. The app config is the ONE record of the shipped catalogue
+    the page named, with the Cache API as its store (`appConfigFor`). `e2e/on-device.spec.ts`
+    proves nothing reaches the hosts or starts the worker before the yes.
+  - ONE engine (`on-device/engine.ts`, the worker's `slot`): every load and call one after
+    another (two engines are never built at once, a call never runs on a model being replaced, the
+    gate is never opened by one load while another runs), a call for the model on the GPU uses it
+    as it is (no reload when the same model plays several roles), and a downloaded model nobody
+    chats with leaves the GPU after `DOWNLOAD_IDLE_MS` (a minute). Every wait ends: an aborted
+    call (Stop, the core's per-call limit) rejects with `AbortError` at once (`model.ts`), Stop of
+    a download rejects it (`stopped`) and ends the worker, a worker whose script fails ends every
+    wait (`client.ts`).
+  - The models on the device: downloaded = the app's own record of THAT id's download
+    (`DEVICE_CACHES.downloads`, `markDownloaded` after the worker loaded it) AND its weights and
+    library there now. Files alone never count: WebLLM's `-1k` builds share their repository and
+    library with the 4k build, and counted by its files a 1,024-token build would play a role
+    (the run's window is the smallest of its roles). Delete one (`deleteDeviceModel`: its record,
+    its repository's files and its library unless another model downloaded here shares them),
+    the provider removed (`ProviderDef.forget`: all of them, the worker stopped), "Delete
+    everything" (`wipe.ts`' `deleteAppCaches`: every cache of the prefix - the worker stopped
+    first, in a step of its own, so a chunk that cannot load never keeps the models). After a
+    download the page asks `navigator.storage.persist()` and says the answer (`device.kept` /
+    `device.mayEvict`).
+  - Cache names: WebLLM's fixed `webllm/model|config|wasm` caches are `STORAGE.onDeviceModels` +
+    name (`agent-app-device-…`, and the app's `…downloads`): the worker's `caches` is
+    `namespacedCaches` (set by the page's `init` message before anything runs; the demo's caches
+    on the origin are never touched). Never in a backup: no cache is, and neither its connection
+    (`checkKeys` and the backup's `keys()` leave it out) nor its model choices (`restoreModels`,
+    the backup's `models()`) - restored, they would claim models another device downloaded.
+  - The model the core gets (`on-device/model.ts`): a spec-v4 proxy whose `provider` is `web-llm`,
+    so `contextWindowOf` reads the window WebLLM loads it with (4,096; 1,024 for `-1k` builds) from
+    its `config`. Its listing says `tools: false`: a run with one of its models is prompted
+    throughout (`runFacts().prompted`, the helpers' `toolMode` - #177's path, no other). With such
+    a window the core lists only its tool search (`find_tools`). Qwen3's thinking is off (the
+    worker's `enable_thinking: false`). No images (`vision: false`); `CHAT_ONLY` - no web search,
+    voice, embeddings or pictures through it.
+  - Roles, by #177's keys (`RANK_DATA.onDevice`: free, quality 1, not cloud): prompted-only, it
+    takes no Auto-across role while a cloud model or any model with native tool calls is
+    connected (`native` leads every role); beside a prompted local server, the server's models
+    rank first (quality 2). Alone it plays every role with ONE model - the strongest downloaded
+    (`pickTiers`: medium and cheap `reused` of smart): another model per stage would be a reload
+    of gigabytes. The person's choice of one (a role in Settings → Models, the menu, "Use for
+    chat") is kept. Connecting it (a download) never sets `roles.chat` (`App.tsx`). Its size
+    class is by the id (`onDeviceClass`); its helper handle is `device` (the local server's is
+    `local`: no two providers share one).
+  - What leaves the device, said exactly (`prov.webllm`, `device.consentText`): the download, from
+    huggingface.co and raw.githubusercontent.com, named in the consent; then nothing from the
+    model - but what the person turned on still goes out (another provider's models in a role or
+    as a helper, MCP servers, web search). Never "nothing leaves" without that.
+  - Trust (no hash): WebLLM's catalogue pins no file (0 of 167 chat records carry `integrity`; the
+    test pins that), and the files are the two accounts' as they are on the day: the weights and
+    the config from `huggingface.co/mlc-ai/<model>/resolve/main/`, the model library from
+    `raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/main/…` - both branches can change. WebLLM
+    0.2.89 can check SRI hashes of the config, the library and the tokenizer
+    (`ModelRecord.integrity`), not of the weights; pinning them means fetching every file once to
+    hash it, which this change did not do (no request to the model hosts from its session). The
+    library is WebAssembly, run in the worker with the imports WebLLM gives it, under the app's CSP.
+  - Its name is a word ("On this device"): `PROVIDERS.webllm.label` is a getter set by the i18n
+    provider (`setOnDeviceName`), as the local server's is (`setLocalServerName`).
 - **Keys at rest are the core's vault only**: `IndexedDBVault` (AES-GCM, non-extractable
   key, IndexedDB). Never in `localStorage`, `sessionStorage`, a cache, a URL or a log.
   `e2e/app.spec.ts` ("the key at rest") scans every store; `tests/listing.test.ts` and
   `tests/registry.test.ts` pin that keys travel in headers only.
 - **One storage namespace.** Every database, store, cache and `localStorage` key is named in
-  `src/storage.ts` (`STORAGE`, `storageKey`; the local models' caches under `STORAGE.localModels`);
+  `src/storage.ts` (`STORAGE`, `storageKey`; the on-device models' caches under `STORAGE.onDeviceModels`);
   `tests/storage.test.ts` scans `src/` and fails on a
   store opened with another name. Every channel too: the core's notices are heard and posted,
   and the browser's `storage` events heard, in `src/storage.ts` only (`tests/tabs.test.ts`).
@@ -470,11 +517,12 @@ its own.
   the app no longer offers - its vault entry, model list, roles and model choice - is removed
   when the app opens: `forgetRemovedProviders` in `state/vault.ts`, `migrateSettings`;
   `e2e/removed-provider.spec.ts`).
-- `src/local/` — "On this device" (see Principles): `catalogue` + `catalogue-data` (generated),
-  `gpu`, `gate` (the worker's guards), `cache` (the page's reading and deleting of the models'
-  caches), `protocol`, `client` (the page's one worker, `downloadModel`, `stopWorker`), `model`
-  (the AI SDK proxy), `local.worker`. UI: `ui/LocalSetup.tsx` (lazy; the connect screen of a
-  `local` provider in `App.tsx`, and Settings → Providers → its row's "Models on this device").
+- `src/on-device/` — "On this device" (see Principles): `catalogue` + `catalogue-data` (generated),
+  `gpu`, `gate` (the worker's guards), `engine` (the worker's one engine), `cache` (the page's
+  reading, recording and deleting of the models' caches), `protocol`, `client` (the page's one
+  worker, `downloadModel`, `stopWorker`), `model` (the AI SDK proxy), `on-device.worker`. UI:
+  `ui/OnDeviceSetup.tsx` (lazy; the connect screen of an `onDevice` provider in `App.tsx`, and
+  Settings → Providers → its row's "Models on this device").
 - `src/models/search.ts` — web search: `canSearch` (a provider with `ProviderDef.search` and the
   capability), `searchModels` / `pickSearchModel` (pure, from the listing: `ProviderDef.search.
   rank`, the cheapest that searches, the person's `settings.searchModel` on top while that
@@ -796,9 +844,10 @@ pnpm nx typecheck app && pnpm nx format:check app
   fetched on demand). In Settings every control is at least 40 px tall.
 - Prettier is run on `.ts` / `.tsx` / `.css` only (the package's `format` script): `prettier
   --write src` would also rewrite the built-in `SKILL.md` files and the JSON fixtures.
-- A new LOCAL provider (no key, models on the device): `LOCAL_PROVIDERS` too, `ProviderDef.local`
-  (its own setup screen instead of the key form) and `forget`, its RANK_DATA classes, and the
-  roles rule above holds for it (`acrossPicks`, `chatProviderOf`).
+- A new ON-DEVICE provider (no key, models in the browser): `ON_DEVICE_PROVIDERS` too,
+  `ProviderDef.onDevice` (its own setup screen instead of the key form) and `forget`, its classes
+  in `RANK_DATA.onDevice`, `tools: false` unless its models call tools natively, and the rules of
+  "Models of the person's own" above.
 - A new provider: `PROVIDER_IDS` (`types.ts`), its module `providers/<id>.ts` (a `ProviderDef`) and
   `list/<id>.ts` (zod schema + listing) with a fixture and tests, an entry in `PROVIDERS`, its family
   data in `FAMILY_DATA`, an `https:` host (the CSP's `connect-src` allows any), its
@@ -821,10 +870,10 @@ pnpm nx typecheck app && pnpm nx format:check app
   The files phase changed nothing in it: the converters are same-origin module workers and
   WebAssembly (`'wasm-unsafe-eval'`), pictures are `data:` / `blob:` images, image generation
   calls the providers' hosts already listed, the archive is a `blob:` download, and the HTML
-  preview is `srcdoc` frames (below). The local model (`local/`) changed nothing either: its
+  preview is `srcdoc` frames (below). The on-device model (`on-device/`) changed nothing either: its
   worker is same-origin, WebLLM fetches its files over `connect-src https:` and instantiates its
   model library as WebAssembly from bytes (`'wasm-unsafe-eval'`, no script loaded) - proved by
-  `e2e/local-model.spec.ts` under `test:e2e:site` (the real worker chunk, a recorded config and a
+  `e2e/on-device.spec.ts` under `test:e2e:site` (the real worker chunk, a recorded config and a
   minimal WebAssembly module in place of the library; mutation: without `'wasm-unsafe-eval'` it
   fails). The search index is one more same-origin module worker
   (precached with the shell, like run_sql's): nothing changed in the header.

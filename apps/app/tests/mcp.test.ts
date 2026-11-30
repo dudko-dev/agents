@@ -542,11 +542,14 @@ describe('the Content-Security-Policy of /app/*, and what it relies on', () => {
     // With connect-src open to https, what stands between the page and an arbitrary host is the
     // code: no `fetch` but these, no XMLHttpRequest, WebSocket, EventSource or beacon at all.
     const callers = sources.filter((s) => /(^|[^.\w])fetch\(/.test(s.code)).map((s) => s.path)
-    // `local/gate.ts`: the local model's worker's fetch - CLOSED until the person agreed to one
-    // download, then GET / HEAD of that model's own files only (`tests/local.test.ts`, with
+    // `on-device/gate.ts`: the on-device model's worker's fetch - CLOSED until the person agreed to
+    // one download, then GET / HEAD of that model's own files only (`tests/on-device.test.ts`, with
     // mutation checks); the worker and the page's side of it call no `fetch` themselves.
-    assert.deepEqual(callers.sort(), ['local/gate.ts', 'providers/http.ts', 'pwa/sw.ts'])
-    assert.match(read('local/gate.ts'), /if \(!allowed\) throw new LocalGateError\('closed'\)/)
+    assert.deepEqual(callers.sort(), ['on-device/gate.ts', 'providers/http.ts', 'pwa/sw.ts'])
+    assert.match(
+      read('on-device/gate.ts'),
+      /if \(!allowed\) throw new DownloadGateError\('closed'\)/,
+    )
     assert.match(read('mcp/fetch.ts'), /fetchImpl: typeof fetch = fetch/)
     assert.match(read('mcp/fetch.ts'), /fetchImpl\(input, \{ \.\.\.init, redirect: 'error' \}\)/)
     // Redirects are errors - but for the local server's probe: a browser refuses a no-cors request

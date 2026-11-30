@@ -31,7 +31,7 @@ export const en = {
   'prov.localName': 'Local server',
   'prov.webllmName': 'On this device',
   'prov.webllm':
-    'A model that runs on your device: no key, and no message leaves it. Chat only - no pictures, web search or voice through it.',
+    'A model that runs on your device, downloaded once from Hugging Face: no key, and what you write to it stays here. Chat only - no pictures, web search or voice through it.',
 
   // ── the key form ──
   'key.title': 'Connect {provider}',
@@ -440,43 +440,52 @@ export const en = {
   // ── skills and MCP servers ──
   'set.tabApp': 'App and data',
   'common.cancel': 'Cancel',
-  'local.title': 'Models on this device',
-  'local.lead':
+  'device.title': 'Models on this device',
+  'device.lead':
     'Download a model once and chat with it, offline too: it runs on this device’s graphics chip (WebGPU). These models are small - slower and less capable than the cloud ones, with a short memory of the chat.',
-  'local.checking': 'Checking what this device can run…',
-  'local.noWebgpu':
+  'device.checking': 'Checking what this device can run…',
+  'device.noWebgpu':
     'This browser cannot run a model on this device: it has no WebGPU. Recent Chrome and Edge, and Safari 26, have it. Nothing was downloaded.',
-  'local.noAdapter':
+  'device.noAdapter':
     'This browser has WebGPU, but no graphics chip it may use for a model (it may be switched off, or the chip is not supported). Nothing was downloaded.',
-  'local.size': 'Download {size} · needs {memory} of graphics memory',
-  'local.noF16': 'Not on this device: its graphics chip lacks the 16-bit numbers this build needs.',
-  'local.tooBig': 'Too large for this device’s memory.',
-  'local.showAll': 'Show all models',
-  'local.download': 'Download',
-  'local.resume': 'Continue the download',
-  'local.downloaded': 'On the device',
-  'local.partial': 'Partly downloaded',
-  'local.progress': 'Downloading and starting: {percent}%',
-  'local.stop': 'Stop the download',
-  'local.stopped':
+  'device.memoryUnknown':
+    'This browser does not say how much memory this device has, so only the models that need at most {limit} of graphics memory are offered.',
+  'device.size': 'Download {size} · needs {memory} of graphics memory',
+  'device.noF16':
+    'Not on this device: its graphics chip lacks the 16-bit numbers this build needs.',
+  'device.tooBig': 'Too large for this device’s memory.',
+  'device.unknownRow':
+    'Not offered here: this browser does not say whether the device has the memory for it.',
+  'device.showAll': 'Show all models',
+  'device.download': 'Download',
+  'device.resume': 'Continue the download',
+  'device.downloaded': 'On the device',
+  'device.partial': 'Partly downloaded',
+  'device.progress': 'Downloading and starting: {percent}%',
+  'device.stop': 'Stop the download',
+  'device.stopped':
     'Stopped. What was downloaded stays on the device: continuing fetches only the rest.',
-  'local.failed': 'The model could not be started on this device.',
-  'local.failedNetwork':
+  'device.failed': 'The model could not be started on this device.',
+  'device.failedNetwork':
     'The download broke off (the connection, or the server). What was downloaded is kept: continuing fetches only the rest.',
-  'local.failedGpu':
+  'device.failedGpu':
     'This device’s graphics chip could not run the model (too little memory, or not supported). Try a smaller one.',
-  'local.ready': '{model} is ready: it answers on this device.',
-  'local.continue': 'Continue',
-  'local.delete': 'Delete the model',
-  'local.deleteConfirm':
+  'device.ready': '{model} is ready: it answers on this device.',
+  'device.kept': 'This browser keeps the model until you delete it.',
+  'device.mayEvict':
+    'This browser did not promise to keep it: when the device runs short of space it may delete the model - then download it here again.',
+  'device.continue': 'Continue',
+  'device.delete': 'Delete the model',
+  'device.deleteConfirm':
     'Delete {model} from this device? Downloading it again fetches it all again.',
-  'local.consentTitle': 'Download {model}?',
-  'local.consentText':
-    'About {size} will be downloaded from {hosts} (the model’s files and its library) and kept on this device, in this browser - on a metered connection it costs data. Once it is here, the chat runs on the device: nothing you write leaves it. Delete the model here at any time.',
-  'local.consentLicence': 'By downloading it you accept the model’s licence:',
-  'local.consentOk': 'Download {size}',
-  'local.remove': 'Remove, with its models',
-  'local.removeConfirm':
+  'device.consentTitle': 'Download {model}?',
+  'device.consentText':
+    'About {size} will be downloaded from {hosts} (the model’s files and its library) and kept on this device, in this browser - on a metered connection it costs data. Once it is here, this model answers on the device: what you write to it is sent nowhere. The app still sends what you turned on - other providers’ models, your MCP servers, web search. Delete the model here at any time.',
+  'device.consentLicence': 'By downloading it you accept the model’s licence:',
+  'device.licenceOnCard': 'read it on the model’s card',
+  'device.consentOk': 'Download {size}',
+  'device.remove': 'Remove, with its models',
+  'device.removeConfirm':
     'Remove “On this device” and delete every model downloaded to this device?',
   'mem.title': 'Memory',
   'mem.lead':

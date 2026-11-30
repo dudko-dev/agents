@@ -9,7 +9,7 @@ import type { RolePicks } from '../models/rank.ts'
 import type { RoleFallback, RoleModel } from '../models/roles.ts'
 import { useListings, useModels } from '../models/store.ts'
 import { asProviderError, type ProviderError } from '../providers/errors.ts'
-import { PROVIDERS, providerName, PROVIDER_ORDER } from '../providers/registry.ts'
+import { PROVIDERS, PROVIDER_ORDER } from '../providers/registry.ts'
 import type { ProviderId } from '../providers/types.ts'
 import type { useInstall } from '../pwa/use-install.ts'
 import { PICTURE_CHOICES, type PictureChoice } from '../state/settings.ts'
@@ -112,7 +112,7 @@ const ModelsRow = ({ id, onModels }: { id: ProviderId; onModels: () => void }) =
   return (
     <li className="card prow" data-models={id}>
       <div className="prow__head">
-        <span className="prow__name">{providerName(t, id)}</span>
+        <span className="prow__name">{PROVIDERS[id].label}</span>
       </div>
       {picks && (
         <dl className="picks">
@@ -157,7 +157,7 @@ const ProviderRow = ({
   const { t } = useI18n()
   const [state, setState] = useState<'idle' | 'checking' | 'ok'>('idle')
   const [error, setError] = useState<ProviderError | undefined>()
-  const local = PROVIDERS[id].local === true
+  const onDevice = PROVIDERS[id].onDevice === true
   const recheck = async () => {
     setState('checking')
     setError(undefined)
@@ -172,7 +172,7 @@ const ProviderRow = ({
   return (
     <li className="card prow" data-provider={id}>
       <div className="prow__head">
-        <span className="prow__name">{providerName(t, id)}</span>
+        <span className="prow__name">{PROVIDERS[id].label}</span>
         {connected ? (
           <span className={operator ? 'badge badge--accent' : 'badge'}>
             {operator ? t('set.operator') : t('set.connected')}
@@ -190,10 +190,10 @@ const ProviderRow = ({
           <button type="button" className="btn btn--small" onClick={onModels}>
             {t('set.models')}
           </button>
-          {local ? (
+          {onDevice ? (
             // The models on the device: download another, delete one.
             <button type="button" className="btn btn--small" onClick={onConnect}>
-              {t('local.title')}
+              {t('device.title')}
             </button>
           ) : (
             <button
@@ -209,13 +209,13 @@ const ProviderRow = ({
             type="button"
             className="btn btn--small btn--danger"
             onClick={() => {
-              const question = local
-                ? t('local.removeConfirm')
-                : t('set.removeConfirm', { provider: providerName(t, id) })
+              const question = onDevice
+                ? t('device.removeConfirm')
+                : t('set.removeConfirm', { provider: PROVIDERS[id].label })
               if (window.confirm(question)) void onRemove()
             }}
           >
-            {t(local ? 'local.remove' : 'set.remove')}
+            {t(onDevice ? 'device.remove' : 'set.remove')}
           </button>
         </div>
       ) : (
@@ -289,7 +289,7 @@ const ImagesSection = ({
               <option value="">{t('img.off')}</option>
               {able.map((id) => (
                 <option key={id} value={id}>
-                  {providerName(t, id)}
+                  {PROVIDERS[id].label}
                 </option>
               ))}
             </select>
@@ -313,13 +313,13 @@ const ImagesSection = ({
             </label>
           )}
           {provider && models.loaded && !models.refreshing && !pick && (
-            <p className="note">{t('img.noModel', { provider: providerName(t, provider) })}</p>
+            <p className="note">{t('img.noModel', { provider: PROVIDERS[provider].label })}</p>
           )}
           {/* What leaves with a picture of the person: their own picture, to this provider. */}
           {provider && pick && (
             <p className="muted small" data-testid="image-references">
               {imagesTakeReferences(provider, pick.model)
-                ? t('img.references', { provider: providerName(t, provider) })
+                ? t('img.references', { provider: PROVIDERS[provider].label })
                 : t('img.noReferences')}
             </p>
           )}
@@ -392,7 +392,7 @@ const SearchSection = ({
   const pick = provider ? pickSearchModel(provider, listed, model) : undefined
   const auto = provider ? pickSearchModel(provider, listed) : undefined
   const candidates = provider ? searchModels(provider, listed) : []
-  const name = provider ? providerName(t, provider) : ''
+  const name = provider ? PROVIDERS[provider].label : ''
   const cost = provider ? SEARCH_COST[provider] : undefined
   return (
     <section className="settings__section" aria-labelledby="set-search" data-testid="search">
@@ -416,7 +416,7 @@ const SearchSection = ({
             >
               {able.map((id) => (
                 <option key={id} value={id}>
-                  {providerName(t, id)}
+                  {PROVIDERS[id].label}
                 </option>
               ))}
             </select>

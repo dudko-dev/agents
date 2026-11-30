@@ -6,7 +6,7 @@ import {
 } from '@dudko.dev/agent-web-react'
 import { useI18n } from '../../i18n/react.tsx'
 import { canSpeak, canTranscribe } from '../../models/voice.ts'
-import { PROVIDERS, providerName } from '../../providers/registry.ts'
+import { PROVIDERS } from '../../providers/registry.ts'
 import type { ProviderId } from '../../providers/types.ts'
 import type { VoiceSettings, VoiceSide } from '../../state/use-voice.ts'
 import { Switch } from './Switch.tsx'
@@ -75,7 +75,7 @@ const ProviderSelect = ({
       >
         {able.map((id) => (
           <option key={id} value={id}>
-            {providerName(t, id)}
+            {PROVIDERS[id].label}
           </option>
         ))}
       </select>
@@ -103,8 +103,8 @@ export default function VoiceSection({
   const ttsAble = connected.filter(canSpeak)
   const stt = voice.stt
   const tts = voice.tts
-  const sttName = stt.provider ? providerName(t, stt.provider) : ''
-  const ttsName = tts.provider ? providerName(t, tts.provider) : ''
+  const sttName = stt.provider ? PROVIDERS[stt.provider].label : ''
+  const ttsName = tts.provider ? PROVIDERS[tts.provider].label : ''
   const sttCost = stt.provider ? PROVIDERS[stt.provider].transcription?.cost : undefined
   const ttsCost = tts.provider ? PROVIDERS[tts.provider].speech?.cost : undefined
   const ttsVoices = tts.provider ? (PROVIDERS[tts.provider].speech?.voices ?? []) : []

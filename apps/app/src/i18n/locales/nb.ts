@@ -19,7 +19,7 @@ const nb: Catalog = {
   'prov.localName': 'Lokal server',
   'prov.webllmName': 'På denne enheten',
   'prov.webllm':
-    'En modell som kjører på enheten din: ingen nøkkel, og ingen melding forlater den. Bare chat - ingen bilder, nettsøk eller tale gjennom den.',
+    'En modell som kjører på enheten din, lastet ned én gang fra Hugging Face: ingen nøkkel, og det du skriver til den, blir her. Bare chat - ingen bilder, nettsøk eller tale gjennom den.',
   'key.title': 'Koble til {provider}',
   'key.apiKey': 'API-nøkkel',
   'key.getKey': 'Hvor du får en nøkkel',
@@ -418,44 +418,51 @@ const nb: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'App og data',
   'common.cancel': 'Avbryt',
-  'local.title': 'Modeller på denne enheten',
-  'local.lead':
+  'device.title': 'Modeller på denne enheten',
+  'device.lead':
     'Last ned en modell én gang og chat med den, også uten nett: den kjører på enhetens grafikkbrikke (WebGPU). Disse modellene er små - tregere og mindre dyktige enn de i skyen, med kort hukommelse av samtalen.',
-  'local.checking': 'Sjekker hva denne enheten kan kjøre…',
-  'local.noWebgpu':
+  'device.checking': 'Sjekker hva denne enheten kan kjøre…',
+  'device.noWebgpu':
     'Denne nettleseren kan ikke kjøre en modell på denne enheten: den har ikke WebGPU. Nyere Chrome og Edge, og Safari 26, har det. Ingenting ble lastet ned.',
-  'local.noAdapter':
+  'device.noAdapter':
     'Denne nettleseren har WebGPU, men ingen grafikkbrikke den kan bruke til en modell (den kan være slått av, eller brikken støttes ikke). Ingenting ble lastet ned.',
-  'local.size': 'Nedlasting {size} · trenger {memory} grafikkminne',
-  'local.noF16':
+  'device.memoryUnknown':
+    'Denne nettleseren oppgir ikke hvor mye minne enheten har, så bare modeller som trenger høyst {limit} grafikkminne, tilbys.',
+  'device.size': 'Nedlasting {size} · trenger {memory} grafikkminne',
+  'device.noF16':
     'Ikke på denne enheten: grafikkbrikken mangler 16-biters tall som denne utgaven trenger.',
-  'local.tooBig': 'For stor for minnet på denne enheten.',
-  'local.showAll': 'Vis alle modeller',
-  'local.download': 'Last ned',
-  'local.resume': 'Fortsett nedlastingen',
-  'local.downloaded': 'På enheten',
-  'local.partial': 'Delvis lastet ned',
-  'local.progress': 'Laster ned og starter: {percent} %',
-  'local.stop': 'Stopp nedlastingen',
-  'local.stopped':
+  'device.tooBig': 'For stor for minnet på denne enheten.',
+  'device.unknownRow': 'Tilbys ikke her: nettleseren oppgir ikke om enheten har nok minne til den.',
+  'device.showAll': 'Vis alle modeller',
+  'device.download': 'Last ned',
+  'device.resume': 'Fortsett nedlastingen',
+  'device.downloaded': 'På enheten',
+  'device.partial': 'Delvis lastet ned',
+  'device.progress': 'Laster ned og starter: {percent} %',
+  'device.stop': 'Stopp nedlastingen',
+  'device.stopped':
     'Stoppet. Det som ble lastet ned, blir på enheten: å fortsette henter bare resten.',
-  'local.failed': 'Modellen kunne ikke startes på denne enheten.',
-  'local.failedNetwork':
+  'device.failed': 'Modellen kunne ikke startes på denne enheten.',
+  'device.failedNetwork':
     'Nedlastingen ble avbrutt (tilkoblingen eller serveren). Det som ble lastet ned, er tatt vare på: å fortsette henter bare resten.',
-  'local.failedGpu':
+  'device.failedGpu':
     'Grafikkbrikken på denne enheten kunne ikke kjøre modellen (for lite minne, eller ikke støttet). Prøv en mindre.',
-  'local.ready': '{model} er klar: den svarer på denne enheten.',
-  'local.continue': 'Fortsett',
-  'local.delete': 'Slett modellen',
-  'local.deleteConfirm':
+  'device.ready': '{model} er klar: den svarer på denne enheten.',
+  'device.kept': 'Denne nettleseren beholder modellen til du sletter den.',
+  'device.mayEvict':
+    'Nettleseren lovet ikke å beholde den: når enheten får lite plass, kan den slette modellen - last den da ned her igjen.',
+  'device.continue': 'Fortsett',
+  'device.delete': 'Slett modellen',
+  'device.deleteConfirm':
     'Slette {model} fra denne enheten? Å laste den ned igjen henter alt på nytt.',
-  'local.consentTitle': 'Laste ned {model}?',
-  'local.consentText':
-    'Omtrent {size} lastes ned fra {hosts} (modellens filer og biblioteket) og lagres på denne enheten, i denne nettleseren - på en målt tilkobling koster det data. Deretter kjører chatten på enheten: ingenting du skriver forlater den. Slett modellen her når som helst.',
-  'local.consentLicence': 'Ved å laste den ned godtar du modellens lisens:',
-  'local.consentOk': 'Last ned {size}',
-  'local.remove': 'Fjern, med modellene',
-  'local.removeConfirm':
+  'device.consentTitle': 'Laste ned {model}?',
+  'device.consentText':
+    'Omtrent {size} lastes ned fra {hosts} (modellens filer og biblioteket) og lagres på denne enheten, i denne nettleseren - på en målt tilkobling koster det data. Deretter svarer denne modellen på enheten: det du skriver til den, sendes ingen steder. Appen sender fortsatt det du har slått på - andre leverandørers modeller, MCP-serverne dine, nettsøk. Slett modellen her når som helst.',
+  'device.consentLicence': 'Ved å laste den ned godtar du modellens lisens:',
+  'device.licenceOnCard': 'les den på modellens kort',
+  'device.consentOk': 'Last ned {size}',
+  'device.remove': 'Fjern, med modellene',
+  'device.removeConfirm':
     'Fjerne «På denne enheten» og slette alle modeller lastet ned til denne enheten?',
   'mem.title': 'Minne',
   'mem.lead':

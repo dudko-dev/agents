@@ -40,19 +40,14 @@ export interface ProviderDef {
     | 'prov.kimi'
     | 'prov.local'
     | 'prov.webllm'
-  /**
-   * The provider's name where it is not a brand (`On this device`): a catalog key, shown in place
-   * of `label` by `providerName`. `label` stays its English name (logs, the model's own texts).
-   */
-  labelKey?: 'prov.webllmName'
   /** Where a person gets a key. */
   keyUrl: string
   /**
-   * A provider that runs on the device with no key (`LOCAL_PROVIDERS`): connected by downloading a
-   * model in its own setup screen (`ui/LocalSetup.tsx`), never a key form.
+   * A provider whose models run IN this browser, with no key (`ON_DEVICE_PROVIDERS`): connected by
+   * downloading a model in its own setup screen (`ui/OnDeviceSetup.tsx`), never a key form.
    */
-  local?: true
-  /** What else goes when the provider is removed (a local provider's downloaded models). */
+  onDevice?: true
+  /** What else goes when the provider is removed (an on-device provider's downloaded models). */
   forget?: () => Promise<void>
   fields: CredentialField[]
   /**

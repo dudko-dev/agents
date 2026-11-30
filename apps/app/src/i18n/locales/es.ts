@@ -19,7 +19,7 @@ const es: Catalog = {
   'prov.localName': 'Servidor local',
   'prov.webllmName': 'En este dispositivo',
   'prov.webllm':
-    'Un modelo que funciona en tu dispositivo: sin clave, y ningún mensaje sale de él. Solo chat: sin imágenes, búsqueda web ni voz a través de él.',
+    'Un modelo que funciona en tu dispositivo, descargado una vez de Hugging Face: sin clave, y lo que le escribes se queda aquí. Solo chat: sin imágenes, búsqueda web ni voz a través de él.',
   'key.title': 'Conectar {provider}',
   'key.apiKey': 'Clave de API',
   'key.getKey': 'Dónde conseguir una clave',
@@ -434,44 +434,52 @@ const es: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplicación y datos',
   'common.cancel': 'Cancelar',
-  'local.title': 'Modelos en este dispositivo',
-  'local.lead':
+  'device.title': 'Modelos en este dispositivo',
+  'device.lead':
     'Descarga un modelo una vez y chatea con él, también sin conexión: funciona en el chip gráfico de este dispositivo (WebGPU). Estos modelos son pequeños: más lentos y menos capaces que los de la nube, con poca memoria del chat.',
-  'local.checking': 'Comprobando qué puede ejecutar este dispositivo…',
-  'local.noWebgpu':
+  'device.checking': 'Comprobando qué puede ejecutar este dispositivo…',
+  'device.noWebgpu':
     'Este navegador no puede ejecutar un modelo en este dispositivo: no tiene WebGPU. Lo tienen las versiones recientes de Chrome y Edge, y Safari 26. No se descargó nada.',
-  'local.noAdapter':
+  'device.noAdapter':
     'Este navegador tiene WebGPU, pero ningún chip gráfico que pueda usar para un modelo (puede estar desactivado o el chip no es compatible). No se descargó nada.',
-  'local.size': 'Descarga de {size} · necesita {memory} de memoria gráfica',
-  'local.noF16':
+  'device.memoryUnknown':
+    'Este navegador no dice cuánta memoria tiene el dispositivo, así que solo se ofrecen los modelos que necesitan como mucho {limit} de memoria gráfica.',
+  'device.size': 'Descarga de {size} · necesita {memory} de memoria gráfica',
+  'device.noF16':
     'No en este dispositivo: su chip gráfico no tiene los números de 16 bits que necesita esta versión.',
-  'local.tooBig': 'Demasiado grande para la memoria de este dispositivo.',
-  'local.showAll': 'Mostrar todos los modelos',
-  'local.download': 'Descargar',
-  'local.resume': 'Continuar la descarga',
-  'local.downloaded': 'En el dispositivo',
-  'local.partial': 'Descargado en parte',
-  'local.progress': 'Descargando e iniciando: {percent} %',
-  'local.stop': 'Detener la descarga',
-  'local.stopped':
+  'device.tooBig': 'Demasiado grande para la memoria de este dispositivo.',
+  'device.unknownRow':
+    'No se ofrece aquí: el navegador no dice si el dispositivo tiene memoria suficiente para él.',
+  'device.showAll': 'Mostrar todos los modelos',
+  'device.download': 'Descargar',
+  'device.resume': 'Continuar la descarga',
+  'device.downloaded': 'En el dispositivo',
+  'device.partial': 'Descargado en parte',
+  'device.progress': 'Descargando e iniciando: {percent} %',
+  'device.stop': 'Detener la descarga',
+  'device.stopped':
     'Detenido. Lo descargado se queda en el dispositivo: continuar solo descarga el resto.',
-  'local.failed': 'No se pudo iniciar el modelo en este dispositivo.',
-  'local.failedNetwork':
+  'device.failed': 'No se pudo iniciar el modelo en este dispositivo.',
+  'device.failedNetwork':
     'La descarga se cortó (la conexión o el servidor). Lo descargado se conserva: continuar solo descarga el resto.',
-  'local.failedGpu':
+  'device.failedGpu':
     'El chip gráfico de este dispositivo no pudo ejecutar el modelo (poca memoria o no compatible). Prueba uno más pequeño.',
-  'local.ready': '{model} está listo: responde en este dispositivo.',
-  'local.continue': 'Continuar',
-  'local.delete': 'Eliminar el modelo',
-  'local.deleteConfirm':
+  'device.ready': '{model} está listo: responde en este dispositivo.',
+  'device.kept': 'Este navegador guarda el modelo hasta que lo elimines.',
+  'device.mayEvict':
+    'El navegador no prometió guardarlo: si al dispositivo le falta espacio, puede eliminar el modelo; entonces vuelve a descargarlo aquí.',
+  'device.continue': 'Continuar',
+  'device.delete': 'Eliminar el modelo',
+  'device.deleteConfirm':
     '¿Eliminar {model} de este dispositivo? Volver a descargarlo lo descarga todo de nuevo.',
-  'local.consentTitle': '¿Descargar {model}?',
-  'local.consentText':
-    'Se descargarán unos {size} de {hosts} (los archivos del modelo y su biblioteca) y se guardarán en este dispositivo, en este navegador; con datos limitados, consume datos. Después, el chat funciona en el dispositivo: nada de lo que escribes sale de él. Puedes eliminar el modelo aquí cuando quieras.',
-  'local.consentLicence': 'Al descargarlo aceptas la licencia del modelo:',
-  'local.consentOk': 'Descargar {size}',
-  'local.remove': 'Quitar, con sus modelos',
-  'local.removeConfirm':
+  'device.consentTitle': '¿Descargar {model}?',
+  'device.consentText':
+    'Se descargarán unos {size} de {hosts} (los archivos del modelo y su biblioteca) y se guardarán en este dispositivo, en este navegador; con datos limitados, consume datos. Después, este modelo responde en el dispositivo: lo que le escribes no se envía a ningún sitio. La app sigue enviando lo que hayas activado: modelos de otros proveedores, tus servidores MCP, la búsqueda web. Puedes eliminar el modelo aquí cuando quieras.',
+  'device.consentLicence': 'Al descargarlo aceptas la licencia del modelo:',
+  'device.licenceOnCard': 'léela en la ficha del modelo',
+  'device.consentOk': 'Descargar {size}',
+  'device.remove': 'Quitar, con sus modelos',
+  'device.removeConfirm':
     '¿Quitar «En este dispositivo» y eliminar todos los modelos descargados en este dispositivo?',
   'mem.title': 'Memoria',
   'mem.lead':

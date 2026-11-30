@@ -19,7 +19,7 @@ const fi: Catalog = {
   'prov.localName': 'Paikallinen palvelin',
   'prov.webllmName': 'Tällä laitteella',
   'prov.webllm':
-    'Malli, joka toimii laitteellasi: ei avainta, eikä mikään viesti lähde laitteelta. Vain keskustelu - ei kuvia, verkkohakua eikä puhetta sen kautta.',
+    'Laitteellasi toimiva malli, ladattu kerran Hugging Facesta: ei avainta, ja mitä sille kirjoitat, pysyy täällä. Vain keskustelu - ei kuvia, verkkohakua tai puhetta sen kautta.',
   'key.title': 'Yhdistä {provider}',
   'key.apiKey': 'API-avain',
   'key.getKey': 'Mistä saat avaimen',
@@ -420,43 +420,51 @@ const fi: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'Sovellus ja tiedot',
   'common.cancel': 'Peruuta',
-  'local.title': 'Mallit tällä laitteella',
-  'local.lead':
+  'device.title': 'Mallit tällä laitteella',
+  'device.lead':
     'Lataa malli kerran ja keskustele sen kanssa, myös ilman verkkoa: se toimii tämän laitteen grafiikkapiirillä (WebGPU). Nämä mallit ovat pieniä - hitaampia ja heikompia kuin pilvessä, ja ne muistavat keskustelusta vähän.',
-  'local.checking': 'Tarkistetaan, mitä tämä laite pystyy ajamaan…',
-  'local.noWebgpu':
+  'device.checking': 'Tarkistetaan, mitä tämä laite pystyy ajamaan…',
+  'device.noWebgpu':
     'Tämä selain ei voi ajaa mallia tällä laitteella: siinä ei ole WebGPU:ta. Uusissa Chromessa ja Edgessä sekä Safari 26:ssa se on. Mitään ei ladattu.',
-  'local.noAdapter':
+  'device.noAdapter':
     'Tässä selaimessa on WebGPU, mutta ei grafiikkapiiriä, jota se voisi käyttää mallille (se voi olla pois päältä, tai piiriä ei tueta). Mitään ei ladattu.',
-  'local.size': 'Lataus {size} · tarvitsee {memory} grafiikkamuistia',
-  'local.noF16':
+  'device.memoryUnknown':
+    'Tämä selain ei kerro, paljonko laitteessa on muistia, joten tarjolla on vain malleja, jotka tarvitsevat enintään {limit} grafiikkamuistia.',
+  'device.size': 'Lataus {size} · tarvitsee {memory} grafiikkamuistia',
+  'device.noF16':
     'Ei tällä laitteella: sen grafiikkapiiristä puuttuvat 16-bittiset luvut, joita tämä versio tarvitsee.',
-  'local.tooBig': 'Liian suuri tämän laitteen muistille.',
-  'local.showAll': 'Näytä kaikki mallit',
-  'local.download': 'Lataa',
-  'local.resume': 'Jatka latausta',
-  'local.downloaded': 'Laitteella',
-  'local.partial': 'Osittain ladattu',
-  'local.progress': 'Ladataan ja käynnistetään: {percent} %',
-  'local.stop': 'Pysäytä lataus',
-  'local.stopped': 'Pysäytetty. Ladattu osa jää laitteelle: jatkaminen hakee vain loput.',
-  'local.failed': 'Mallia ei voitu käynnistää tällä laitteella.',
-  'local.failedNetwork':
+  'device.tooBig': 'Liian suuri tämän laitteen muistille.',
+  'device.unknownRow':
+    'Ei tarjolla täällä: selain ei kerro, onko laitteessa sille riittävästi muistia.',
+  'device.showAll': 'Näytä kaikki mallit',
+  'device.download': 'Lataa',
+  'device.resume': 'Jatka latausta',
+  'device.downloaded': 'Laitteella',
+  'device.partial': 'Osittain ladattu',
+  'device.progress': 'Ladataan ja käynnistetään: {percent} %',
+  'device.stop': 'Pysäytä lataus',
+  'device.stopped': 'Pysäytetty. Ladattu osa jää laitteelle: jatkaminen hakee vain loput.',
+  'device.failed': 'Mallia ei voitu käynnistää tällä laitteella.',
+  'device.failedNetwork':
     'Lataus katkesi (yhteys tai palvelin). Ladattu osa säilyy: jatkaminen hakee vain loput.',
-  'local.failedGpu':
+  'device.failedGpu':
     'Tämän laitteen grafiikkapiiri ei pystynyt ajamaan mallia (liian vähän muistia tai ei tuettu). Kokeile pienempää.',
-  'local.ready': '{model} on valmis: se vastaa tällä laitteella.',
-  'local.continue': 'Jatka',
-  'local.delete': 'Poista malli',
-  'local.deleteConfirm':
+  'device.ready': '{model} on valmis: se vastaa tällä laitteella.',
+  'device.kept': 'Tämä selain säilyttää mallin, kunnes poistat sen.',
+  'device.mayEvict':
+    'Selain ei luvannut säilyttää sitä: kun laitteen tila käy vähiin, se voi poistaa mallin - lataa se silloin täältä uudelleen.',
+  'device.continue': 'Jatka',
+  'device.delete': 'Poista malli',
+  'device.deleteConfirm':
     'Poistetaanko {model} tältä laitteelta? Uusi lataus hakee kaiken uudelleen.',
-  'local.consentTitle': 'Ladataanko {model}?',
-  'local.consentText':
-    'Noin {size} ladataan palvelimilta {hosts} (mallin tiedostot ja sen kirjasto) ja säilytetään tällä laitteella, tässä selaimessa - mitatulla yhteydellä se kuluttaa dataa. Sen jälkeen keskustelu toimii laitteella: mikään kirjoittamasi ei lähde siltä. Voit poistaa mallin täällä milloin tahansa.',
-  'local.consentLicence': 'Lataamalla hyväksyt mallin lisenssin:',
-  'local.consentOk': 'Lataa {size}',
-  'local.remove': 'Poista malleineen',
-  'local.removeConfirm':
+  'device.consentTitle': 'Ladataanko {model}?',
+  'device.consentText':
+    'Noin {size} ladataan palvelimilta {hosts} (mallin tiedostot ja sen kirjasto) ja säilytetään tällä laitteella, tässä selaimessa - mitatulla yhteydellä se kuluttaa dataa. Sen jälkeen tämä malli vastaa laitteella: mitä sille kirjoitat, ei lähetetä minnekään. Sovellus lähettää yhä sen, minkä olet ottanut käyttöön - muiden palveluntarjoajien mallit, MCP-palvelimesi, verkkohaun. Voit poistaa mallin täällä milloin tahansa.',
+  'device.consentLicence': 'Lataamalla hyväksyt mallin lisenssin:',
+  'device.licenceOnCard': 'lue se mallin kortista',
+  'device.consentOk': 'Lataa {size}',
+  'device.remove': 'Poista malleineen',
+  'device.removeConfirm':
     'Poistetaanko ”Tällä laitteella” ja kaikki tälle laitteelle ladatut mallit?',
   'mem.title': 'Muisti',
   'mem.lead':

@@ -16,14 +16,15 @@ export const isProviderId = (value: unknown): value is ProviderId =>
   typeof value === 'string' && (PROVIDER_IDS as readonly string[]).includes(value)
 
 /**
- * Providers whose models run ON THIS DEVICE (no key, nothing sent): WebLLM on WebGPU
- * (`providers/webllm.ts`, `local/`). Auto never picks one of their models for a role while a cloud
- * provider is connected, unless the person chose it (`models/rank.ts`' `acrossPicks`, the chat
- * provider in `App.tsx`).
+ * Providers whose models run IN THIS BROWSER, on the device's GPU (no key; the model makes no
+ * request): WebLLM on WebGPU (`providers/webllm.ts`, `on-device/`). Not the "Local server"
+ * (`'local'`, the person's own server over HTTP). Ranked by `RANK_DATA.onDevice` (`models/rank.ts`:
+ * free, not cloud, prompted-only - no Auto role while a cloud or native model is connected), one
+ * model for every role (`pickTiers`), never a role's provider by being connected (`App.tsx`).
  */
-export const LOCAL_PROVIDERS: readonly ProviderId[] = ['webllm']
+export const ON_DEVICE_PROVIDERS: readonly ProviderId[] = ['webllm']
 
-export const isLocalProvider = (id: ProviderId): boolean => LOCAL_PROVIDERS.includes(id)
+export const isOnDeviceProvider = (id: ProviderId): boolean => ON_DEVICE_PROVIDERS.includes(id)
 
 /**
  * Providers the app once offered and no longer does. What an install still holds of one - its

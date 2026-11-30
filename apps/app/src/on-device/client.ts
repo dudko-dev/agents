@@ -1,19 +1,21 @@
 import { STORAGE } from '../storage.ts'
+import { markDownloaded, pageCaches } from './cache.ts'
 import type { FromWorker, LoadFailure, ToWorker } from './protocol.ts'
 
 /**
- * The page's side of the local model's worker: ONE worker for the page, started at the first
+ * The page's side of the on-device model's worker: ONE worker for the page, started at the first
  * download or the first call - never at load (its chunk is WebLLM's 6 MB). A Stop of a download
  * ends the worker (`terminate`): WebLLM keeps the files it had stored, so downloading again
- * fetches only the rest.
+ * fetches only the rest. Everything the page waits for settles: an answer, an error, a Stop, the
+ * worker failing - never a promise left pending.
  */
 
-export class LocalModelError extends Error {
+export class DeviceModelError extends Error {
   readonly failure: LoadFailure
   constructor(failure: LoadFailure, message: string) {
     super(message)
     this.failure = failure
-    this.name = 'LocalModelError'
+    this.name = failure === 'stopped' ? 'AbortError' : 'DeviceModelError'
   }
 }
 
@@ -23,21 +25,29 @@ let worker: Worker | undefined
 const listeners = new Map<number, Listener>()
 let next = 1
 
+/** Every request still waiting gets its end (`stopped`, or the worker's failure). */
+const failAll = (message: string, failure: LoadFailure) => {
+  for (const [id, l] of [...listeners]) l({ t: 'error', id, message, failure })
+  listeners.clear()
+}
+
 const start = (): Worker => {
   if (worker) return worker
-  const w = new Worker(new URL('./local.worker.ts', import.meta.url), {
+  const w = new Worker(new URL('./on-device.worker.ts', import.meta.url), {
     type: 'module',
-    name: 'local-model',
+    name: 'on-device-model',
   })
   w.onmessage = (e: MessageEvent<FromWorker>) => {
     const m = e.data
     if (m && typeof m === 'object' && 'id' in m) listeners.get(m.id)?.(m)
   }
+  // The worker's script failed (its chunk did not load, or it threw): it answers nothing more.
   w.onerror = () => {
-    for (const [id, l] of listeners)
-      l({ t: 'error', id, message: 'the worker stopped', failure: 'other' })
+    if (worker === w) worker = undefined
+    w.terminate()
+    failAll('the worker stopped', 'other')
   }
-  const init: ToWorker = { t: 'init', prefix: STORAGE.localModels }
+  const init: ToWorker = { t: 'init', prefix: STORAGE.onDeviceModels }
   w.postMessage(init)
   worker = w
   return w
@@ -46,13 +56,12 @@ const start = (): Worker => {
 /** Whether the worker runs on this page (the tests read it: nobody who never used it starts it). */
 export const workerStarted = (): boolean => worker !== undefined
 
-/** End the worker: a download in flight stops, the GPU's memory is freed. */
+/** End the worker: a download in flight stops, the GPU's memory is freed, every wait ends. */
 export const stopWorker = (): void => {
   const w = worker
   worker = undefined
   w?.terminate()
-  for (const [id, l] of [...listeners]) l({ t: 'error', id, message: 'stopped', failure: 'other' })
-  listeners.clear()
+  failAll('stopped', 'stopped')
 }
 
 /** Send a request and hear its answers until `done` returns true. */
@@ -74,8 +83,9 @@ export const request = (
 }
 
 /**
- * Download a model the person agreed to (Settings' consent) and load it: progress 0..1 as WebLLM
- * reports it. Rejects with a `LocalModelError`.
+ * Download a model the person agreed to (the consent dialog) and load it: progress 0..1 as WebLLM
+ * reports it; once it is loaded, the app's record that THIS model is on the device
+ * (`markDownloaded`). Rejects with a `DeviceModelError` - `stopped` when Stop ended it.
  */
 export const downloadModel = (
   modelId: string,
@@ -88,10 +98,10 @@ export const downloadModel = (
         if (m.t === 'progress') onProgress(Math.max(0, Math.min(1, m.progress)))
         else if (m.t === 'loaded') {
           done()
-          resolve()
+          markDownloaded(pageCaches(), modelId).then(resolve, reject)
         } else if (m.t === 'error') {
           done()
-          reject(new LocalModelError(m.failure, m.message))
+          reject(new DeviceModelError(m.failure, m.message))
         }
       },
     )

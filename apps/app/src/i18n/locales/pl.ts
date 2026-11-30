@@ -19,7 +19,7 @@ const pl: Catalog = {
   'prov.localName': 'Serwer lokalny',
   'prov.webllmName': 'Na tym urządzeniu',
   'prov.webllm':
-    'Model działający na twoim urządzeniu: bez klucza, i żadna wiadomość go nie opuszcza. Tylko czat - bez obrazów, wyszukiwania w sieci i głosu.',
+    'Model działający na twoim urządzeniu, pobrany raz z Hugging Face: bez klucza, a to, co do niego piszesz, zostaje tutaj. Tylko czat - bez obrazów, wyszukiwania w sieci i głosu przez niego.',
   'key.title': 'Połącz: {provider}',
   'key.apiKey': 'Klucz API',
   'key.getKey': 'Skąd wziąć klucz',
@@ -425,44 +425,52 @@ const pl: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplikacja i dane',
   'common.cancel': 'Anuluj',
-  'local.title': 'Modele na tym urządzeniu',
-  'local.lead':
+  'device.title': 'Modele na tym urządzeniu',
+  'device.lead':
     'Pobierz model raz i rozmawiaj z nim, także offline: działa na układzie graficznym tego urządzenia (WebGPU). Te modele są małe - wolniejsze i słabsze niż te w chmurze, z krótką pamięcią rozmowy.',
-  'local.checking': 'Sprawdzamy, co to urządzenie może uruchomić…',
-  'local.noWebgpu':
+  'device.checking': 'Sprawdzamy, co to urządzenie może uruchomić…',
+  'device.noWebgpu':
     'Ta przeglądarka nie może uruchomić modelu na tym urządzeniu: nie ma WebGPU. Mają je nowe wersje Chrome i Edge oraz Safari 26. Nic nie zostało pobrane.',
-  'local.noAdapter':
+  'device.noAdapter':
     'Ta przeglądarka ma WebGPU, ale żadnego układu graficznego, którego może użyć dla modelu (może być wyłączony albo układ nie jest obsługiwany). Nic nie zostało pobrane.',
-  'local.size': 'Pobieranie {size} · wymaga {memory} pamięci graficznej',
-  'local.noF16':
+  'device.memoryUnknown':
+    'Ta przeglądarka nie podaje, ile pamięci ma urządzenie, więc proponowane są tylko modele, które potrzebują najwyżej {limit} pamięci graficznej.',
+  'device.size': 'Pobieranie {size} · wymaga {memory} pamięci graficznej',
+  'device.noF16':
     'Nie na tym urządzeniu: jego układ graficzny nie ma 16-bitowych liczb, których wymaga ta wersja.',
-  'local.tooBig': 'Za duży dla pamięci tego urządzenia.',
-  'local.showAll': 'Pokaż wszystkie modele',
-  'local.download': 'Pobierz',
-  'local.resume': 'Wznów pobieranie',
-  'local.downloaded': 'Na urządzeniu',
-  'local.partial': 'Pobrany częściowo',
-  'local.progress': 'Pobieranie i uruchamianie: {percent}%',
-  'local.stop': 'Zatrzymaj pobieranie',
-  'local.stopped':
+  'device.tooBig': 'Za duży dla pamięci tego urządzenia.',
+  'device.unknownRow':
+    'Niedostępny tutaj: przeglądarka nie podaje, czy urządzenie ma na niego dość pamięci.',
+  'device.showAll': 'Pokaż wszystkie modele',
+  'device.download': 'Pobierz',
+  'device.resume': 'Wznów pobieranie',
+  'device.downloaded': 'Na urządzeniu',
+  'device.partial': 'Pobrany częściowo',
+  'device.progress': 'Pobieranie i uruchamianie: {percent}%',
+  'device.stop': 'Zatrzymaj pobieranie',
+  'device.stopped':
     'Zatrzymano. Pobrane dane zostają na urządzeniu: wznowienie pobierze tylko resztę.',
-  'local.failed': 'Nie udało się uruchomić modelu na tym urządzeniu.',
-  'local.failedNetwork':
+  'device.failed': 'Nie udało się uruchomić modelu na tym urządzeniu.',
+  'device.failedNetwork':
     'Pobieranie zostało przerwane (połączenie albo serwer). Pobrane dane zostają: wznowienie pobierze tylko resztę.',
-  'local.failedGpu':
+  'device.failedGpu':
     'Układ graficzny tego urządzenia nie uruchomił modelu (za mało pamięci lub brak obsługi). Spróbuj mniejszego.',
-  'local.ready': '{model} jest gotowy: odpowiada na tym urządzeniu.',
-  'local.continue': 'Dalej',
-  'local.delete': 'Usuń model',
-  'local.deleteConfirm':
+  'device.ready': '{model} jest gotowy: odpowiada na tym urządzeniu.',
+  'device.kept': 'Ta przeglądarka zachowa model, dopóki go nie usuniesz.',
+  'device.mayEvict':
+    'Przeglądarka nie obiecała go zachować: gdy na urządzeniu zabraknie miejsca, może usunąć model - wtedy pobierz go tu ponownie.',
+  'device.continue': 'Dalej',
+  'device.delete': 'Usuń model',
+  'device.deleteConfirm':
     'Usunąć {model} z tego urządzenia? Ponowne pobranie pobierze wszystko od nowa.',
-  'local.consentTitle': 'Pobrać {model}?',
-  'local.consentText':
-    'Około {size} zostanie pobrane z {hosts} (pliki modelu i jego biblioteka) i zachowane na tym urządzeniu, w tej przeglądarce - przy limitowanym łączu zużywa to dane. Potem czat działa na urządzeniu: nic, co piszesz, go nie opuszcza. Model możesz tu usunąć w każdej chwili.',
-  'local.consentLicence': 'Pobierając go, akceptujesz licencję modelu:',
-  'local.consentOk': 'Pobierz {size}',
-  'local.remove': 'Usuń razem z modelami',
-  'local.removeConfirm': 'Usunąć „Na tym urządzeniu” i wszystkie modele pobrane na to urządzenie?',
+  'device.consentTitle': 'Pobrać {model}?',
+  'device.consentText':
+    'Około {size} zostanie pobrane z {hosts} (pliki modelu i jego biblioteka) i zachowane na tym urządzeniu, w tej przeglądarce - przy limitowanym łączu zużywa to dane. Potem ten model odpowiada na urządzeniu: to, co do niego piszesz, nie jest nigdzie wysyłane. Aplikacja nadal wysyła to, co włączysz - modele innych dostawców, twoje serwery MCP, wyszukiwanie w sieci. Model możesz tu usunąć w każdej chwili.',
+  'device.consentLicence': 'Pobierając go, akceptujesz licencję modelu:',
+  'device.licenceOnCard': 'przeczytaj ją na karcie modelu',
+  'device.consentOk': 'Pobierz {size}',
+  'device.remove': 'Usuń razem z modelami',
+  'device.removeConfirm': 'Usunąć „Na tym urządzeniu” i wszystkie modele pobrane na to urządzenie?',
   'mem.title': 'Pamięć',
   'mem.lead':
     'Własna pamięć asystenta, przechowywana na tym urządzeniu. Asystent prowadzi ją sam: notatki o tym, co pomoże w którymś następnym czacie – Twoje projekty, podjęte decyzje, co wolisz – i lekcje o tym, jak się tu coś robi. Notatki trafiają z każdym zapytaniem do modelu, który odpowiada; lekcja tylko wtedy, gdy asystent ją wybierze (do tego czasu jej nazwa i kiedy się przydaje). Każdą zmianę widać w czacie z przyciskiem „Cofnij”, a tutaj możesz wszystko poprawić lub usunąć.',

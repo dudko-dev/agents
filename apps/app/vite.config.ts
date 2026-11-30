@@ -42,10 +42,10 @@ const WORKER_FILES = new Set<string>()
  * of the app shell: installing the app must not download megabytes for a tool most visits never
  * use. Each is fetched with the first PDF or the first trace, and kept then by the service
  * worker's run-time cache of `/assets/` (cache-first: sw-core.ts), so it works offline afterwards.
- * The local model's worker (WebLLM: 6 MB of JavaScript) likewise: fetched at a person's first
+ * The on-device model's worker (WebLLM: 6 MB of JavaScript) likewise: fetched at a person's first
  * download "On this device", never with the shell.
  */
-const LAZY_WORKER_ENTRY = /\/src\/(tools\/docs\/[\w-]+|local\/local)\.worker\.ts$/
+const LAZY_WORKER_ENTRY = /\/src\/(tools\/docs\/[\w-]+|on-device\/on-device)\.worker\.ts$/
 /** Worker builds of their own that nothing starts (SQLite's Worker1): left out of the page's bundle. */
 const DEAD_WORKER_ENTRIES = new Set<string>()
 
@@ -205,8 +205,10 @@ export default defineConfig({
     emptyOutDir: true,
     rollupOptions: {
       input: { main: at('index.html') },
-      // The core imports the on-device runtime by name for local models, which the app does not
-      // offer: left out, or the build would carry WebLLM's 6 MB for nothing.
+      // The core imports WebLLM by name for its own local-model provider, which the app does not
+      // use: "On this device" runs WebLLM in its worker (`on-device/on-device.worker.ts`, a build
+      // of its own that bundles it, LAZY_WORKER_ENTRY). Left out of the PAGE's build, or the shell
+      // would carry its 6 MB for nothing.
       external: ['@mlc-ai/web-llm', '@browser-ai/web-llm'],
     },
   },

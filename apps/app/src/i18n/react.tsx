@@ -15,6 +15,7 @@ import { detectLocale, type Locale } from './detect.ts'
 import { en, type Catalog } from './en.ts'
 import { createTranslator, type Translate } from './format.ts'
 import { setLocalServerName } from '../providers/local.ts'
+import { setOnDeviceName } from '../providers/webllm.ts'
 
 export interface I18n {
   /** The UI language in effect. */
@@ -62,9 +63,10 @@ export const I18nProvider = ({
   const detected = useMemo(browserLocale, [])
   const t = useMemo(() => {
     const translate = createTranslator(state.locale, state.catalog, en)
-    // The one provider whose name is a word, not a brand ("Local server"): read in this language
-    // wherever a provider's name is shown (`PROVIDERS.local.label`).
+    // The providers whose names are words, not brands ("Local server", "On this device"): read in
+    // this language wherever a provider's name is shown (`PROVIDERS.local.label`, `.webllm.label`).
     setLocalServerName(translate('prov.localName'))
+    setOnDeviceName(translate('prov.webllmName'))
     return translate
   }, [state])
   const labels = useMemo(() => agentLabelsOf(t, state.locale), [t, state.locale])

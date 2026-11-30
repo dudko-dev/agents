@@ -19,7 +19,7 @@ const hu: Catalog = {
   'prov.localName': 'Helyi szerver',
   'prov.webllmName': 'Ezen az eszközön',
   'prov.webllm':
-    'Az eszközén futó modell: nincs kulcs, és egyetlen üzenet sem hagyja el. Csak csevegés - képek, webes keresés és hang nélkül.',
+    'Az eszközén futó modell, egyszer letöltve a Hugging Face-ről: nincs kulcs, és amit neki ír, itt marad. Csak csevegés - képek, webes keresés és hang nélkül.',
   'key.title': 'Csatlakozás: {provider}',
   'key.apiKey': 'API-kulcs',
   'key.getKey': 'Hol kaphat kulcsot',
@@ -427,44 +427,52 @@ const hu: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'Alkalmazás és adatok',
   'common.cancel': 'Mégse',
-  'local.title': 'Modellek ezen az eszközön',
-  'local.lead':
+  'device.title': 'Modellek ezen az eszközön',
+  'device.lead':
     'Töltsön le egyszer egy modellt, és csevegjen vele, akár offline is: az eszköz grafikus chipjén fut (WebGPU). Ezek a modellek kicsik - lassabbak és gyengébbek a felhős modelleknél, rövid emlékezettel a csevegésre.',
-  'local.checking': 'Ellenőrizzük, mit tud futtatni ez az eszköz…',
-  'local.noWebgpu':
+  'device.checking': 'Ellenőrizzük, mit tud futtatni ez az eszköz…',
+  'device.noWebgpu':
     'Ez a böngésző nem tud modellt futtatni ezen az eszközön: nincs benne WebGPU. Az újabb Chrome és Edge, valamint a Safari 26 tartalmazza. Semmi sem töltődött le.',
-  'local.noAdapter':
+  'device.noAdapter':
     'Ebben a böngészőben van WebGPU, de nincs olyan grafikus chip, amelyet modellhez használhatna (talán ki van kapcsolva, vagy a chip nem támogatott). Semmi sem töltődött le.',
-  'local.size': 'Letöltés: {size} · {memory} grafikus memória kell hozzá',
-  'local.noF16':
+  'device.memoryUnknown':
+    'Ez a böngésző nem árulja el, mennyi memóriája van az eszköznek, ezért csak a legfeljebb {limit} grafikus memóriát igénylő modellek érhetők el.',
+  'device.size': 'Letöltés: {size} · {memory} grafikus memória kell hozzá',
+  'device.noF16':
     'Ezen az eszközön nem: a grafikus chipje nem ismeri a 16 bites számokat, amelyek ehhez a változathoz kellenek.',
-  'local.tooBig': 'Túl nagy ennek az eszköznek a memóriájához.',
-  'local.showAll': 'Az összes modell',
-  'local.download': 'Letöltés',
-  'local.resume': 'Letöltés folytatása',
-  'local.downloaded': 'Az eszközön',
-  'local.partial': 'Részben letöltve',
-  'local.progress': 'Letöltés és indítás: {percent}%',
-  'local.stop': 'Letöltés leállítása',
-  'local.stopped':
+  'device.tooBig': 'Túl nagy ennek az eszköznek a memóriájához.',
+  'device.unknownRow':
+    'Itt nem érhető el: a böngésző nem árulja el, van-e hozzá elég memóriája az eszköznek.',
+  'device.showAll': 'Az összes modell',
+  'device.download': 'Letöltés',
+  'device.resume': 'Letöltés folytatása',
+  'device.downloaded': 'Az eszközön',
+  'device.partial': 'Részben letöltve',
+  'device.progress': 'Letöltés és indítás: {percent}%',
+  'device.stop': 'Letöltés leállítása',
+  'device.stopped':
     'Leállítva. A letöltött rész az eszközön marad: a folytatás csak a maradékot tölti le.',
-  'local.failed': 'A modellt nem sikerült elindítani ezen az eszközön.',
-  'local.failedNetwork':
+  'device.failed': 'A modellt nem sikerült elindítani ezen az eszközön.',
+  'device.failedNetwork':
     'A letöltés megszakadt (a kapcsolat vagy a szerver). A letöltött rész megmarad: a folytatás csak a maradékot tölti le.',
-  'local.failedGpu':
+  'device.failedGpu':
     'Az eszköz grafikus chipje nem tudta futtatni a modellt (kevés a memória, vagy nem támogatott). Próbáljon kisebbet.',
-  'local.ready': 'A(z) {model} kész: ezen az eszközön válaszol.',
-  'local.continue': 'Tovább',
-  'local.delete': 'Modell törlése',
-  'local.deleteConfirm':
+  'device.ready': 'A(z) {model} kész: ezen az eszközön válaszol.',
+  'device.kept': 'Ez a böngésző megtartja a modellt, amíg nem törli.',
+  'device.mayEvict':
+    'A böngésző nem ígérte meg, hogy megtartja: ha az eszközön elfogy a hely, törölheti a modellt - akkor töltse le itt újra.',
+  'device.continue': 'Tovább',
+  'device.delete': 'Modell törlése',
+  'device.deleteConfirm':
     'Törli a(z) {model} modellt erről az eszközről? Az újbóli letöltés mindent újra letölt.',
-  'local.consentTitle': 'Letölti: {model}?',
-  'local.consentText':
-    'Körülbelül {size} töltődik le innen: {hosts} (a modell fájljai és könyvtára), és ezen az eszközön, ebben a böngészőben marad - forgalomkorlátos kapcsolaton ez adatot fogyaszt. Ezután a csevegés az eszközön fut: semmi, amit ír, nem hagyja el. A modellt itt bármikor törölheti.',
-  'local.consentLicence': 'A letöltéssel elfogadja a modell licencét:',
-  'local.consentOk': '{size} letöltése',
-  'local.remove': 'Eltávolítás a modellekkel együtt',
-  'local.removeConfirm':
+  'device.consentTitle': 'Letölti: {model}?',
+  'device.consentText':
+    'Körülbelül {size} töltődik le innen: {hosts} (a modell fájljai és könyvtára), és ezen az eszközön, ebben a böngészőben marad - forgalomkorlátos kapcsolaton ez adatot fogyaszt. Ezután ez a modell az eszközön válaszol: amit neki ír, sehová sem jut el. Az alkalmazás továbbra is elküldi, amit bekapcsolt - más szolgáltatók modelljeit, az MCP-szervereit, a webes keresést. A modellt itt bármikor törölheti.',
+  'device.consentLicence': 'A letöltéssel elfogadja a modell licencét:',
+  'device.licenceOnCard': 'olvassa el a modell adatlapján',
+  'device.consentOk': '{size} letöltése',
+  'device.remove': 'Eltávolítás a modellekkel együtt',
+  'device.removeConfirm':
     'Eltávolítja az „Ezen az eszközön” lehetőséget, és törli az összes ide letöltött modellt?',
   'mem.title': 'Memória',
   'mem.lead':

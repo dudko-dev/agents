@@ -273,6 +273,9 @@ export const checkKeys = (plain: KeysPlain, servers: readonly McpServerRecord[])
   for (const [id, fields] of Object.entries(plain.providers)) {
     if (!isProviderId(id)) throw damaged()
     const def = PROVIDERS[id]
+    // "On this device" holds no key: its connection IS the models downloaded to THAT device,
+    // which no backup carries - restored, it would claim models this device does not have.
+    if (def.onDevice) continue
     const credential: Credential = {}
     for (const [name, value] of Object.entries(fields)) {
       const field = def.fields.find((f) => f.name === name)

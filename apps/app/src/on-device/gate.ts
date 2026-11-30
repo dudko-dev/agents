@@ -1,7 +1,7 @@
 import type { CatalogueRecord } from './catalogue.ts'
 
 /**
- * The two guards of the local model's Web Worker (`local.worker.ts`), pure so that each is tested:
+ * The guards of the on-device model's Web Worker (`on-device.worker.ts`), pure so that each is tested:
  *
  * - `guardFetch`: WebLLM fetches its files with the worker's global `fetch`. The worker replaces
  *   it with this one, CLOSED from the start: nothing at all leaves the worker until the page says
@@ -13,20 +13,20 @@ import type { CatalogueRecord } from './catalogue.ts'
  * - `namespacedCaches`: WebLLM keeps the files in Cache Storage under fixed names
  *   (`webllm/model`, `webllm/config`, `webllm/wasm`). The origin is shared with the demo at
  *   /demo/, so the worker's `caches` is replaced by this view, which prefixes every name with the
- *   app's own (`STORAGE.localModels`): the app's models are its own, "Delete everything" finds
+ *   app's own (`STORAGE.onDeviceModels`): the app's models are its own, "Delete everything" finds
  *   them, and the demo's are never touched. Its caches' `add` goes through the guarded `fetch` too
  *   (`guardedCache`).
  */
 
-export class LocalGateError extends Error {
+export class DownloadGateError extends Error {
   readonly reason: 'closed' | 'refused'
   constructor(reason: 'closed' | 'refused') {
     super(
       reason === 'closed'
-        ? 'local model: nothing may be downloaded without the person’s yes'
-        : 'local model: a request outside the model’s files was refused',
+        ? 'on-device model: nothing may be downloaded without the person’s yes'
+        : 'on-device model: a request outside the model’s files was refused',
     )
-    this.name = 'LocalGateError'
+    this.name = 'DownloadGateError'
     this.reason = reason
   }
 }
@@ -63,12 +63,12 @@ export const guardFetch = (real: FetchLike): { fetch: FetchLike; gate: DownloadG
     },
   }
   const fetch: FetchLike = async (input, init) => {
-    if (!allowed) throw new LocalGateError('closed')
+    if (!allowed) throw new DownloadGateError('closed')
     let url: URL
     try {
       url = new URL(urlOf(input))
     } catch {
-      throw new LocalGateError('refused')
+      throw new DownloadGateError('refused')
     }
     const method = methodOf(input, init)
     const href = url.href
@@ -77,8 +77,9 @@ export const guardFetch = (real: FetchLike): { fetch: FetchLike; gate: DownloadG
       url.hostname === 'huggingface.co' &&
       href.startsWith(`${allowed.repo}/`)
     const isLib = url.protocol === 'https:' && href === allowed.lib
-    if ((method !== 'GET' && method !== 'HEAD') || !(inRepo || isLib) || url.username) {
-      throw new LocalGateError('refused')
+    // A URL with a user or password never matches: its href carries them before the host.
+    if ((method !== 'GET' && method !== 'HEAD') || !(inRepo || isLib)) {
+      throw new DownloadGateError('refused')
     }
     // No credentials or referrer: these are public files.
     return real(input, { ...init, credentials: 'omit', referrerPolicy: 'no-referrer' })
@@ -97,7 +98,7 @@ export const guardedCache = (cache: Cache, fetch: FetchLike): Cache => {
   const add = async (request: RequestInfo | URL) => {
     const req = request instanceof Request ? request : new Request(urlOf(request))
     const res = await fetch(req)
-    if (!res.ok) throw new TypeError(`local model: ${res.status} for a model file`)
+    if (!res.ok) throw new TypeError(`on-device model: ${res.status} for a model file`)
     await cache.put(req, res)
   }
   return {

@@ -19,7 +19,7 @@ const cs: Catalog = {
   'prov.localName': 'Místní server',
   'prov.webllmName': 'V tomto zařízení',
   'prov.webllm':
-    'Model, který běží ve vašem zařízení: bez klíče a žádná zpráva ho neopustí. Jen chat - bez obrázků, hledání na webu a hlasu.',
+    'Model, který běží ve vašem zařízení, stažený jednou z Hugging Face: bez klíče a to, co mu napíšete, zůstane tady. Jen chat - bez obrázků, hledání na webu a hlasu přes něj.',
   'key.title': 'Připojit: {provider}',
   'key.apiKey': 'Klíč API',
   'key.getKey': 'Kde získat klíč',
@@ -423,42 +423,49 @@ const cs: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplikace a data',
   'common.cancel': 'Zrušit',
-  'local.title': 'Modely v tomto zařízení',
-  'local.lead':
+  'device.title': 'Modely v tomto zařízení',
+  'device.lead':
     'Stáhněte model jednou a povídejte si s ním, i offline: běží na grafickém čipu tohoto zařízení (WebGPU). Tyto modely jsou malé - pomalejší a slabší než cloudové, s krátkou pamětí chatu.',
-  'local.checking': 'Zjišťujeme, co toto zařízení zvládne…',
-  'local.noWebgpu':
+  'device.checking': 'Zjišťujeme, co toto zařízení zvládne…',
+  'device.noWebgpu':
     'Tento prohlížeč nemůže spustit model v tomto zařízení: nemá WebGPU. Mají ho nové verze Chrome a Edge a Safari 26. Nic se nestáhlo.',
-  'local.noAdapter':
+  'device.noAdapter':
     'Tento prohlížeč má WebGPU, ale žádný grafický čip, který by mohl pro model použít (možná je vypnutý nebo čip není podporován). Nic se nestáhlo.',
-  'local.size': 'Stažení {size} · potřebuje {memory} grafické paměti',
-  'local.noF16':
+  'device.memoryUnknown':
+    'Tento prohlížeč neuvádí, kolik paměti zařízení má, proto se nabízejí jen modely, které potřebují nejvýš {limit} grafické paměti.',
+  'device.size': 'Stažení {size} · potřebuje {memory} grafické paměti',
+  'device.noF16':
     'Ne v tomto zařízení: jeho grafický čip nemá 16bitová čísla, která tato verze potřebuje.',
-  'local.tooBig': 'Příliš velký pro paměť tohoto zařízení.',
-  'local.showAll': 'Zobrazit všechny modely',
-  'local.download': 'Stáhnout',
-  'local.resume': 'Pokračovat ve stahování',
-  'local.downloaded': 'V zařízení',
-  'local.partial': 'Částečně staženo',
-  'local.progress': 'Stahování a spouštění: {percent} %',
-  'local.stop': 'Zastavit stahování',
-  'local.stopped': 'Zastaveno. Co se stáhlo, zůstává v zařízení: pokračování stáhne jen zbytek.',
-  'local.failed': 'Model se v tomto zařízení nepodařilo spustit.',
-  'local.failedNetwork':
+  'device.tooBig': 'Příliš velký pro paměť tohoto zařízení.',
+  'device.unknownRow': 'Zde se nenabízí: prohlížeč neuvádí, zda na něj má zařízení dost paměti.',
+  'device.showAll': 'Zobrazit všechny modely',
+  'device.download': 'Stáhnout',
+  'device.resume': 'Pokračovat ve stahování',
+  'device.downloaded': 'V zařízení',
+  'device.partial': 'Částečně staženo',
+  'device.progress': 'Stahování a spouštění: {percent} %',
+  'device.stop': 'Zastavit stahování',
+  'device.stopped': 'Zastaveno. Co se stáhlo, zůstává v zařízení: pokračování stáhne jen zbytek.',
+  'device.failed': 'Model se v tomto zařízení nepodařilo spustit.',
+  'device.failedNetwork':
     'Stahování se přerušilo (připojení nebo server). Co se stáhlo, zůstává: pokračování stáhne jen zbytek.',
-  'local.failedGpu':
+  'device.failedGpu':
     'Grafický čip tohoto zařízení model nezvládl (málo paměti nebo není podporován). Zkuste menší.',
-  'local.ready': '{model} je připraven: odpovídá v tomto zařízení.',
-  'local.continue': 'Pokračovat',
-  'local.delete': 'Smazat model',
-  'local.deleteConfirm': 'Smazat {model} z tohoto zařízení? Nové stažení stáhne vše znovu.',
-  'local.consentTitle': 'Stáhnout {model}?',
-  'local.consentText':
-    'Stáhne se asi {size} z {hosts} (soubory modelu a jeho knihovna) a uloží se v tomto zařízení, v tomto prohlížeči - na měřeném připojení to stojí data. Pak chat běží v zařízení: nic, co napíšete, ho neopustí. Model tu můžete kdykoli smazat.',
-  'local.consentLicence': 'Stažením přijímáte licenci modelu:',
-  'local.consentOk': 'Stáhnout {size}',
-  'local.remove': 'Odebrat i s modely',
-  'local.removeConfirm':
+  'device.ready': '{model} je připraven: odpovídá v tomto zařízení.',
+  'device.kept': 'Tento prohlížeč si model ponechá, dokud ho nesmažete.',
+  'device.mayEvict':
+    'Prohlížeč neslíbil, že ho ponechá: když zařízení dojde místo, může model smazat - pak ho tu stáhněte znovu.',
+  'device.continue': 'Pokračovat',
+  'device.delete': 'Smazat model',
+  'device.deleteConfirm': 'Smazat {model} z tohoto zařízení? Nové stažení stáhne vše znovu.',
+  'device.consentTitle': 'Stáhnout {model}?',
+  'device.consentText':
+    'Stáhne se asi {size} z {hosts} (soubory modelu a jeho knihovna) a uloží se v tomto zařízení, v tomto prohlížeči - na měřeném připojení to stojí data. Pak tento model odpovídá v zařízení: co mu napíšete, se nikam neposílá. Aplikace dál posílá to, co jste zapnuli - modely jiných poskytovatelů, vaše servery MCP, hledání na webu. Model tu můžete kdykoli smazat.',
+  'device.consentLicence': 'Stažením přijímáte licenci modelu:',
+  'device.licenceOnCard': 'přečtěte si ji na kartě modelu',
+  'device.consentOk': 'Stáhnout {size}',
+  'device.remove': 'Odebrat i s modely',
+  'device.removeConfirm':
     'Odebrat „V tomto zařízení“ a smazat všechny modely stažené do tohoto zařízení?',
   'mem.title': 'Paměť',
   'mem.lead':

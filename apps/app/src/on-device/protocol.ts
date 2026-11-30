@@ -1,12 +1,12 @@
 /**
- * What the page and the local model's worker (`local.worker.ts`) say to each other. The worker
+ * What the page and the on-device model's worker (`on-device.worker.ts`) say to each other. The worker
  * holds WebLLM and the GPU; the page holds a thin AI SDK model (`model.ts`) that forwards each
- * call - so WebLLM's 6 MB load in the worker only, and only once a person uses a local model.
+ * call - so WebLLM's 6 MB load in the worker only, and only once a person uses an on-device model.
  */
 
 /** The page to the worker. */
 export type ToWorker =
-  /** First: the Cache Storage prefix the worker names WebLLM's caches under (`STORAGE.localModels`). */
+  /** First: the Cache Storage prefix the worker names WebLLM's caches under (`STORAGE.onDeviceModels`). */
   | { t: 'init'; prefix: string }
   /**
    * Load a model. `download`: the person agreed to download it (the consent in Settings) - the
@@ -21,7 +21,7 @@ export type ToWorker =
   | { t: 'unload' }
 
 /** Why a load failed, as the UI says it. */
-export type LoadFailure = 'missing' | 'gpu' | 'network' | 'other'
+export type LoadFailure = 'missing' | 'gpu' | 'network' | 'stopped' | 'other'
 
 /** The worker to the page. */
 export type FromWorker =

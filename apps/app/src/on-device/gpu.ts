@@ -3,9 +3,9 @@ import type { GpuInfo } from './catalogue.ts'
 /**
  * Whether this browser can run a model on its GPU - from WebGPU itself, never the user agent:
  * `navigator.gpu`, an adapter (`requestAdapter()` answers null where WebGPU is off or the GPU is
- * blocked), its `shader-f16` feature and `maxBufferSize`. Chrome and Edge on the desktop have it,
- * Android Chrome on most phones from 2024, Safari from 26 (macOS, iOS / iPadOS); Firefox on
- * Windows. Nothing is downloaded to find out.
+ * blocked), WebLLM's own minimum limits, its `shader-f16` feature and `maxBufferSize`; the
+ * device's memory from `navigator.deviceMemory` where the browser says it (Chrome, Edge - at most
+ * 8 GB -; not Safari or Firefox). Nothing is downloaded to find out.
  */
 export type GpuProbe =
   | { kind: 'ok'; gpu: GpuInfo }
@@ -13,10 +13,26 @@ export type GpuProbe =
   | { kind: 'no-webgpu' }
   /** WebGPU, but no adapter: switched off, or the GPU is not supported. */
   | { kind: 'no-adapter' }
+  /** An adapter under WebLLM's own minimums (`WEBLLM_MIN_LIMITS`): it would refuse to start. */
+  | { kind: 'limits' }
+
+/**
+ * The limits below which WebLLM 0.2.89 refuses to start (its `detectGPUDevice`, read in the
+ * installed package 2026-11-30): it checks them only AFTER it has fetched the model's config and
+ * library, so the app checks them first and offers nothing.
+ */
+export const WEBLLM_MIN_LIMITS = {
+  maxBufferSize: 256 * 1024 * 1024,
+  maxStorageBufferBindingSize: 128 * 1024 * 1024,
+  maxComputeWorkgroupStorageSize: 32 * 1024,
+  maxStorageBuffersPerShaderStage: 10,
+} as const
+
+type Limit = keyof typeof WEBLLM_MIN_LIMITS
 
 interface AdapterLike {
   features?: { has?: (name: string) => boolean }
-  limits?: { maxBufferSize?: number }
+  limits?: Partial<Record<Limit, number>>
 }
 
 interface NavigatorLike {
@@ -34,13 +50,18 @@ export const probeGpu = async (nav: NavigatorLike | undefined): Promise<GpuProbe
     adapter = null
   }
   if (!adapter) return { kind: 'no-adapter' }
-  const maxBufferSize = Number(adapter.limits?.maxBufferSize ?? 0)
+  const limit = (name: Limit) => {
+    const n = Number(adapter.limits?.[name] ?? 0)
+    return Number.isFinite(n) ? n : 0
+  }
+  if ((Object.keys(WEBLLM_MIN_LIMITS) as Limit[]).some((n) => limit(n) < WEBLLM_MIN_LIMITS[n]))
+    return { kind: 'limits' }
   const memory = nav.deviceMemory
   return {
     kind: 'ok',
     gpu: {
       f16: adapter.features?.has?.('shader-f16') === true,
-      maxBufferSize: Number.isFinite(maxBufferSize) ? maxBufferSize : 0,
+      maxBufferSize: limit('maxBufferSize'),
       ...(typeof memory === 'number' && memory > 0 ? { memoryMB: memory * 1024 } : {}),
     },
   }

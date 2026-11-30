@@ -22,7 +22,7 @@ const qu: Catalog = {
   'prov.localName': 'Kaypi servidor',
   'prov.webllmName': 'Kay aparatopi',
   'prov.webllm':
-    'Aparatoykipi llamk’aq modelo: mana llaveyuq, manataq ima willakuypas lluqsinchu. Rimanakuylla - mana siq’ikuna, web maskay, kunkapas.',
+    'Aparatoykipi llamk’aq modelo, huk kutilla Hugging Face-manta uraykachisqa: mana llaveyuq, qillqasqaykitaq kaypi qhepakun. Rimanakuylla - mana siq’ikuna, web maskay, kunkapas paywanqa.',
   'key.title': '{provider} tinkiy',
   'key.apiKey': 'API llave',
   'key.getKey': 'Maypi llaveta tarinki',
@@ -434,43 +434,51 @@ const qu: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplicación hinallataq datokuna',
   'common.cancel': 'Saqiy',
-  'local.title': 'Kay aparatopi modelokuna',
-  'local.lead':
+  'device.title': 'Kay aparatopi modelokuna',
+  'device.lead':
     'Huk kutilla modelota uraykachiy, paywan rimanakuy, mana internetniyuqpas: kay aparatoq chip gráfico nisqanpi llamk’an (WebGPU). Kay modelokunaqa huch’uykunam - nube nisqamanta aswan pisi utqaylla, pisi atiyniyuq, rimanakuymanta pisilla yuyarinku.',
-  'local.checking': 'Kay aparato ima ruranata atisqanta qhawachkanchik…',
-  'local.noWebgpu':
+  'device.checking': 'Kay aparato ima ruranata atisqanta qhawachkanchik…',
+  'device.noWebgpu':
     'Kay navegadorqa manam kay aparatopi modelota llamk’achiyta atinchu: mana WebGPU-yuqchu. Chrome, Edge musuqkunapi, Safari 26-pipas kan. Manam imapas uraykachisqachu.',
-  'local.noAdapter':
+  'device.noAdapter':
     'Kay navegadorqa WebGPU-yuqmi, ichaqa manam chip gráfico nisqayuqchu modelopaq (wañuchisqa kanman, icha chip mana yanapasqachu). Manam imapas uraykachisqachu.',
-  'local.size': 'Uraykachiy {size} · {memory} gráfico yuyayta munan',
-  'local.noF16':
+  'device.memoryUnknown':
+    'Kay navegadorqa manam willanchu aparatoq hayk’a yuyaynin kasqanta, chayrayku {limit} siq’i yuyaykamalla munaq modelokunalla haywasqa.',
+  'device.size': 'Uraykachiy {size} · {memory} gráfico yuyayta munan',
+  'device.noF16':
     'Manam kay aparatopichu: chip gráficonqa mana 16 bit yupaykunayuqchu, chaykunatam kay versión munan.',
-  'local.tooBig': 'Kay aparatoq yuyayninpaq ancha hatunmi.',
-  'local.showAll': 'Llapan modelokunata qawachiy',
-  'local.download': 'Uraykachiy',
-  'local.resume': 'Uraykachiyta qatipay',
-  'local.downloaded': 'Aparatopi',
-  'local.partial': 'Huk partenlla uraykachisqa',
-  'local.progress': 'Uraykachichkan, qallarichkan: {percent}%',
-  'local.stop': 'Uraykachiyta sayachiy',
-  'local.stopped': 'Sayachisqa. Uraykachisqaqa aparatopi qhepan: qatipayqa puchuqllatam apamun.',
-  'local.failed': 'Manam atikurqanchu modelota kay aparatopi qallarichiyta.',
-  'local.failedNetwork':
+  'device.tooBig': 'Kay aparatoq yuyayninpaq ancha hatunmi.',
+  'device.unknownRow':
+    'Mana kaypi haywasqachu: navegadorqa manam willanchu aparatoq paypaq yuyaynin kasqanta.',
+  'device.showAll': 'Llapan modelokunata qawachiy',
+  'device.download': 'Uraykachiy',
+  'device.resume': 'Uraykachiyta qatipay',
+  'device.downloaded': 'Aparatopi',
+  'device.partial': 'Huk partenlla uraykachisqa',
+  'device.progress': 'Uraykachichkan, qallarichkan: {percent}%',
+  'device.stop': 'Uraykachiyta sayachiy',
+  'device.stopped': 'Sayachisqa. Uraykachisqaqa aparatopi qhepan: qatipayqa puchuqllatam apamun.',
+  'device.failed': 'Manam atikurqanchu modelota kay aparatopi qallarichiyta.',
+  'device.failedNetwork':
     'Uraykachiy p’itikurqan (tinkuy icha servidor). Uraykachisqaqa waqaychasqam: qatipayqa puchuqllatam apamun.',
-  'local.failedGpu':
+  'device.failedGpu':
     'Kay aparatoq chip gráficonqa manam modelota llamk’achiyta atirqanchu (pisi yuyay, icha mana yanapasqa). Aswan huch’uyta churay.',
-  'local.ready': '{model} listo kachkan: kay aparatopim kutichin.',
-  'local.continue': 'Qatipay',
-  'local.delete': 'Modelota qulluy',
-  'local.deleteConfirm':
+  'device.ready': '{model} listo kachkan: kay aparatopim kutichin.',
+  'device.kept': 'Kay navegadorqa modelota waqaychan qullunaykikama.',
+  'device.mayEvict':
+    'Navegadorqa manam waqaychanantachu prometirqan: aparatopi mana kitiy kaptinqa modelota qulluyta atin - chaypacha kaypi kaqmanta uraykachiy.',
+  'device.continue': 'Qatipay',
+  'device.delete': 'Modelota qulluy',
+  'device.deleteConfirm':
     '¿{model} kay aparatomanta qulluytachu munanki? Wakmanta uraykachiyqa llapantam kutichimun.',
-  'local.consentTitle': '¿{model} uraykachiytachu munanki?',
-  'local.consentText':
-    'Yaqa {size} {hosts}-manta uraykachisqa kanqa (modeloq archivonkuna, bibliotecanpas), kay aparatopi, kay navegadorpi waqaychasqa - tupusqa tinkuypiqa datokunatam mikhun. Chaymanta rimanakuyqa aparatopim llamk’an: qillqasqaykiqa manam lluqsinchu. Modelotaqa kaypi qulluyta atinki maykamapas.',
-  'local.consentLicence': 'Uraykachispaqa modeloq licencianta chaskinki:',
-  'local.consentOk': '{size} uraykachiy',
-  'local.remove': 'Modelonkunawan qulluy',
-  'local.removeConfirm':
+  'device.consentTitle': '¿{model} uraykachiytachu munanki?',
+  'device.consentText':
+    'Yaqa {size} {hosts}-manta uraykachisqa kanqa (modeloq archivonkuna, bibliotecanpas), kay aparatopi, kay navegadorpi waqaychasqa - tupusqa tinkuypiqa datokunatam mikhun. Chaymanta kay modeloqa aparatopim kutichin: paypaq qillqasqaykiqa manam maymanpas kachasqachu. Aplicacionqa kachallanmi hap’ichisqaykita - huk quqkunaq modelonkunata, MCP servidoresniykita, web maskayta. Modelotaqa kaypi qulluyta atinki maykamapas.',
+  'device.consentLicence': 'Uraykachispaqa modeloq licencianta chaskinki:',
+  'device.licenceOnCard': 'modeloq kartanpi ñawinchay',
+  'device.consentOk': '{size} uraykachiy',
+  'device.remove': 'Modelonkunawan qulluy',
+  'device.removeConfirm':
     '¿“Kay aparatopi” qulluytachu, kay aparatoman uraykachisqa llapan modelokunatapas qulluytachu munanki?',
   'mem.title': 'Yuyay',
   'mem.lead':

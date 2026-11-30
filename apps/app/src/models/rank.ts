@@ -1,4 +1,9 @@
-import { PROVIDER_IDS, type ModelInfo, type ProviderId } from '../providers/types.ts'
+import {
+  ON_DEVICE_PROVIDERS,
+  PROVIDER_IDS,
+  type ModelInfo,
+  type ProviderId,
+} from '../providers/types.ts'
 import { classify } from './classify.ts'
 import { DEFAULT_WINDOW, TIERS, type Tier } from './families.ts'
 import { pickTiers, type PickReason, type TierPick } from './tiers.ts'
@@ -68,7 +73,19 @@ export const RANK_DATA = {
    * no window (the 4,096 default) or whose tools are prompted loses to every cloud model.
    */
   own: { providers: ['local'] as readonly ProviderId[], quality: 2, cost: 0 },
+  /**
+   * A model ON this device ("On this device", WebLLM): free (cost 0) and small - quality 1, below
+   * the person's own server, whose models may be of any size. Not cloud (`cloud`), and never with
+   * native tool calls (its listing's `tools: false`): by the same keys as the local server's, it
+   * takes no Auto role while a cloud model or any model with native tool calls is connected -
+   * `native` leads every role -, and only "On this device" connected gives it every role.
+   */
+  onDevice: { providers: ON_DEVICE_PROVIDERS, quality: 1, cost: 0 },
 } as const
+
+/** A provider whose models are the person's own (a local server, or this device): never cloud. */
+const ownModels = (provider: ProviderId): boolean =>
+  RANK_DATA.own.providers.includes(provider) || RANK_DATA.onDevice.providers.includes(provider)
 
 /** One provider's pick for a role: a candidate of Auto across providers. */
 export interface Candidate {
@@ -83,6 +100,8 @@ export const classesOf = (
 ): { quality: number; cost: number } => {
   if (RANK_DATA.own.providers.includes(provider))
     return { quality: RANK_DATA.own.quality, cost: RANK_DATA.own.cost }
+  if (RANK_DATA.onDevice.providers.includes(provider))
+    return { quality: RANK_DATA.onDevice.quality, cost: RANK_DATA.onDevice.cost }
   const c = classify(provider, model)
   const known = RANK_DATA.families[c.key]
   if (known) return { quality: known[0], cost: known[1] }
@@ -98,7 +117,7 @@ const factsOf = (c: Candidate) => {
   const { quality, cost } = classesOf(c.provider, c.pick.model)
   const window = c.pick.model.contextWindow ?? DEFAULT_WINDOW
   return {
-    cloud: RANK_DATA.own.providers.includes(c.provider) ? 0 : 1,
+    cloud: ownModels(c.provider) ? 0 : 1,
     // Native tool calls (`ModelInfo.tools`): one role without them makes the run prompted
     // (`runFacts().prompted` - the core's tool mode is one per run), every other role too. Today
     // only the local server's can be without (every cloud provider's `isChat` asks for `tools`),
