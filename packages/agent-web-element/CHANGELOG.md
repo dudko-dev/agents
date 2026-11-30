@@ -1,3 +1,9 @@
+# 0.0.3 / 2026-11-30
+
+### :tada: Enhancements
+- No source maps in the npm build or in `dist/browser`: 7.6 MB -> 2.4 MB unpacked (#199). The bundled chat is `@dudko.dev/agent-web-react` 0.0.47's (no change of code); depends on `@dudko.dev/agent-web-ui` 0.0.3
+- Docs: the README introduces the whole family - a table of the eight packages with their pages on agent.dudko.dev - and its header links this package's docs page (#200). `agentOptions` lists `followUp`, `options` lists `stoppableSubagents` and `activityOpen`; `dist/browser/agent-web-element.js` measured for this version: 594 KiB minified, 176 KiB gzip
+
 # 0.0.2 / 2026-11-30
 
 ### :bug: Bug Fixes
