@@ -28,7 +28,7 @@ const importsOf = (code: string): string[] => {
   return [...out]
 }
 
-test('npm build: imports only the core and the ui package (React bundled)', () => {
+test('npm build: imports only the ui package (React bundled; the core through the ui package)', () => {
   const files = js('')
   assert.ok(files.includes('index.js') && files.includes('element.js'))
   const all = new Set(files.flatMap((f) => importsOf(read(f))))
@@ -38,7 +38,9 @@ test('npm build: imports only the core and the ui package (React bundled)', () =
       /^@dudko\.dev\/agent-web(-ui(\/(locales|markdown|mcp-app|controller))?)?$/,
       spec,
     )
-  assert.ok(all.has('@dudko.dev/agent-web'))
+  // The core is not named here at all: what the chat needs of it at run time is the ui package's
+  // (its copies, and `loadAgentCore` for an agent built in the page).
+  assert.ok(!all.has('@dudko.dev/agent-web'))
   assert.ok(all.has('@dudko.dev/agent-web-ui'))
 })
 
@@ -51,6 +53,22 @@ test('browser build: one entry, only the core imported; languages are chunks bes
   const entry = read('browser/agent-web-element.js')
   assert.ok(!entry.includes('Отправить'))
   assert.ok(files.some((f) => /\/ru-[A-Z0-9]+\.js$/.test(f) && read(f).includes('Отправить')))
+})
+
+/** A STATIC import of the core (`from "…"`, or a bare `import "…"`); `import("…")` is not one. */
+const staticCoreImport = /(?:\bfrom\s*|(?:^|[;\n}])\s*import\s*)["']@dudko\.dev\/agent-web["']/
+
+test('the core is only a dynamic import: a page with `backend` never loads the in-browser agent', () => {
+  // The chat on a server (`backend`) needs nothing of the core at run time; the agent built in
+  // the page (`config`) imports it when it is built (the ui package's `loadAgentCore`). A static
+  // import would put the core - the AI SDK, zod, the providers - into every page's first chunk.
+  for (const f of [...js(''), ...js('browser/')]) {
+    assert.doesNotMatch(read(f), staticCoreImport, `${f} imports the core statically`)
+  }
+  // ... and it is still imported, dynamically, for the agent built in the page.
+  assert.ok(
+    js('browser/').some((f) => /import\(\s*["']@dudko\.dev\/agent-web["']\s*\)/.test(read(f))),
+  )
 })
 
 test('no file names the MCP SDK or the core’s ./mcp, or a model provider', () => {

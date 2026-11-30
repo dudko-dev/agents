@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import * as core from '@dudko.dev/agent-web'
+import { loadAgentCore } from '@dudko.dev/agent-web-ui'
 import {
   ChatHistoryStore,
   chatTitle,
@@ -246,7 +246,7 @@ export const useChatHistory = (
     // A burst of notices (a tab saving on every settled turn) is one read, ~100 ms after the last.
     let openSaved: string | undefined
     return followOtherTabs(
-      core,
+      loadAgentCore,
       store.dbName,
       (change) => {
         if (change.kind !== 'chats') return false

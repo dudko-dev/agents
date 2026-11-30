@@ -1,4 +1,4 @@
-import { mcpAppOrigin, type McpAppCsp } from '@dudko.dev/agent-web'
+import type { McpAppCsp } from '@dudko.dev/agent-web'
 import { cspMetaTag, escapeAttribute, withPolicyFirst } from './html-preview.js'
 import {
   isMcpAppSandboxMessage,
@@ -7,6 +7,7 @@ import {
   MCP_APP_SCHEME_PARAM,
   mcpAppColorScheme,
   mcpAppPolicy,
+  mcpAppPolicyOrigin,
   mcpAppPolicyToken,
   type McpAppColorScheme,
 } from './mcp-app-policy.js'
@@ -111,7 +112,7 @@ export const clampAppHeight = (height: number, max: number = APP_MAX_HEIGHT): nu
 const origins = (list: readonly string[] | undefined): string[] => {
   const out: string[] = []
   for (const entry of list ?? []) {
-    const origin = mcpAppOrigin(entry)
+    const origin = mcpAppPolicyOrigin(entry)
     if (origin && !out.includes(origin)) out.push(origin)
   }
   return out

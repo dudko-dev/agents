@@ -3,8 +3,8 @@ import {
   createScriptedGateway,
   type ScriptedGateway,
 } from '../../agent-web-ui/tests/helpers/scripted-gateway.ts'
-import { eventNames, events, openPage, send } from './helpers.ts'
-import { startPageServer, type IPageServer } from './page-server.ts'
+import { eventNames, events, forProject, openPage, send } from './helpers.ts'
+import { pageHtml, startPageServer, type IPageServer } from './page-server.ts'
 
 /**
  * `<dd-agent-chat backend>`: the chat with an agent on a SERVER - a scripted stand-in for the
@@ -142,6 +142,32 @@ test('a dropped stream is opened again with Last-Event-ID; Stop ends the turn', 
   await expect(chat.getByRole('button', { name: 'Send', exact: true })).toBeVisible()
   const end = (await events(page)).filter((e) => e.name === 'dd-agent-run-end').at(-1)!
   expect(end.detail).toMatchObject({ stopped: true })
+})
+
+test('with `backend` the page never fetches the core: nothing of the in-browser agent is loaded', async ({
+  page,
+}) => {
+  // A bare page - the import map and the element only (the fixtures' host script imports the core
+  // for its local agents): a message goes and its answer comes, and no request asks for the core.
+  const fetched: string[] = []
+  page.on('request', (r) => fetched.push(new URL(r.url()).pathname))
+  site.page(
+    'remote-bare.html',
+    pageHtml({
+      body: `${forProject('<dd-agent-chat id="chat"></dd-agent-chat>')}
+<script type="module">
+  const el = document.getElementById('chat')
+  el.backendHeaders = async () => ({ authorization: 'Bearer visitor-token' })
+  el.backend = '/agent'
+</script>`,
+    }),
+  )
+  await page.goto(site.url('remote-bare.html'))
+  const chat = page.locator('#chat')
+  await send(chat, 'hello')
+  await expect(chat.getByText('You said: hello')).toBeVisible()
+  expect(fetched.some((p) => p.startsWith('/element/'))).toBe(true)
+  expect(fetched.filter((p) => p.startsWith('/core/'))).toEqual([])
 })
 
 const sessionOf = (page: Page) =>

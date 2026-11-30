@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { test } from 'node:test'
 // Internal (not exported): what every hook that follows other tabs uses. No imports of its own.
-import { remoteAnswerOf } from '../src/util.ts'
+import { listenToOtherTabs, remoteAnswerOf } from '../src/util.ts'
 import {
   agentStateReducer,
   ChatHistoryStore,
@@ -1036,4 +1036,61 @@ test('tabs: what sendRemote makes of the answer - false after the watch closed o
   assert.equal(remoteAnswerOf(true, false), 'taken')
   assert.equal(remoteAnswerOf(false, true), 'refused')
   assert.equal(remoteAnswerOf(false, false), 'unknown')
+})
+
+test('tabs: a loader of the core is called only for a database to follow; the follow starts once it resolves, and a stop before that starts none', async () => {
+  const db = `loader-${Math.random().toString(36).slice(2)}`
+  let loads = 0
+  let release: (core: { onStorageChange?: unknown }) => void = () => {}
+  const loader = () => {
+    loads += 1
+    return new Promise<{ onStorageChange?: unknown }>((r) => (release = r))
+  }
+  // No database: nothing to follow, the core is not loaded.
+  listenToOtherTabs(loader, undefined, () => {})()
+  assert.equal(loads, 0)
+
+  // A database: loaded, and the subscription is the core's once it resolves.
+  let subscribed = 0
+  let unsubscribed = 0
+  const fakeCore = {
+    onStorageChange: (name: string, _l: unknown) => {
+      assert.equal(name, db)
+      subscribed += 1
+      return () => (unsubscribed += 1)
+    },
+  }
+  const stop = listenToOtherTabs(loader, db, () => {})
+  assert.equal(loads, 1)
+  assert.equal(subscribed, 0, 'not before the core is there')
+  release(fakeCore)
+  await until(() => subscribed === 1, 'the subscription')
+  stop()
+  assert.equal(unsubscribed, 1)
+
+  // Stopped while the core was still loading: no subscription at all.
+  const early = listenToOtherTabs(loader, db, () => {})
+  early()
+  release(fakeCore)
+  await new Promise((r) => setImmediate(r))
+  assert.equal(subscribed, 1, 'a stop before the load starts nothing')
+
+  // The real core, through the loader: another tab's chat save is heard.
+  const heard: string[] = []
+  const off = inTab('B', () =>
+    listenToOtherTabs(
+      () => import('@dudko.dev/agent-web'),
+      db,
+      (c) => heard.push(`${c.kind}:${c.op}`),
+    ),
+  )
+  try {
+    // Wait for the subscription (the import resolves on a later turn).
+    await new Promise((r) => setTimeout(r, 50))
+    await inTab('A', () => new ChatHistoryStore({ dbName: db }).put(record('c1', 'x')))
+    await until(() => heard.length > 0, 'the notice')
+    assert.deepEqual(heard, ['chats:put'])
+  } finally {
+    off()
+  }
 })

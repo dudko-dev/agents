@@ -62,7 +62,7 @@ That import also puts the chat's stylesheet into the document. Nothing else to l
 `dist/browser/agent-web-element.js` is the element for a `<script type="module">` (a CDN or a
 download): React, the React package and the UI package are in it; the core is not - map it with an
 import map, to the core's own browser build, the same URL your page imports it from (one core on
-the page):
+the page; with `backend` only, the core is never loaded and the map needs no entry for it):
 
 ```html
 <script type="importmap">
@@ -94,12 +94,15 @@ the page):
 
 A language's labels (`lang`) are a file beside `agent-web-element.js`, fetched when asked for.
 
-Sizes (2026-11-30, element 0.0.2): `dist/browser/agent-web-element.js` is **594 KiB minified,
-176 KiB gzip** (React and react-dom are about 67 KiB gzip of it, the chat's stylesheet 17 KiB); one
-chunk beside it (4 KiB gzip: what turns a language into labels) loads with it; a language is 5-7
-KiB gzip (a variant, `es-419` say, also its base), fetched only when asked for. The npm build (`dist/index.js` and its chunk: React, react-dom and the React package,
-not minified - your bundler minifies) is 1.1 MiB, 204 KiB gzip; the core and
-`@dudko.dev/agent-web-ui` are imported, not in it. The core's own browser build is 352 KiB gzip.
+Sizes (2026-11-30, element 0.0.4 + the core loaded only when needed): `dist/browser/agent-web-element.js`
+is **608 KiB minified, 181 KiB gzip** (React and react-dom are about 67 KiB gzip of it, the chat's
+stylesheet 17 KiB); one chunk beside it (4 KiB gzip: what turns a language into labels) loads with
+it; a language is 5-7 KiB gzip (a variant, `es-419` say, also its base), fetched only when asked
+for. The npm build (`dist/index.js` and its chunk: React, react-dom and the React package, not
+minified - your bundler minifies) is 1.1 MiB, 208 KiB gzip; `@dudko.dev/agent-web-ui` is imported,
+not in it, and the core is not imported by the element at all - the ui package imports it
+dynamically, when an agent is built in the page (never with `backend`). The core's own browser
+build is 352 KiB gzip.
 
 ## How a page uses it
 
@@ -323,7 +326,11 @@ With `backend` the chat is, unless you say otherwise: **text only** (`text-only=
 chats** (`history`; the conversation is the server's session), **no consent-mode chip** and **no
 context meter** (the server's settings), **no "Always allow"** (on a server every call is decided
 on its own). `agent` is `undefined`; `run(text)`, `stop()` and `reset()` (a new session with the
-next message) work as on a local agent. The gateway's CORS must allow your page's origin
+next message) work as on a local agent. Nothing of the in-browser agent is loaded either: the element
+imports the core only to build an agent in the page (a dynamic import, never taken with `backend`),
+so your bundler leaves the core, the AI SDK and zod in a chunk the page never fetches - and without
+a bundler, the import map needs no entry for `@dudko.dev/agent-web`. The support chat of
+agent.dudko.dev is this: 182 KiB gzip on its first open, React and the chat. The gateway's CORS must allow your page's origin
 (`CORS_ORIGINS`). Details: the React package's
 [docs/chat.md](https://agent.dudko.dev/docs/react/chat/#an-agent-on-a-server-the-swarms-gateway).
 
