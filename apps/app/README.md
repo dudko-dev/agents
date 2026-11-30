@@ -16,6 +16,9 @@ An everyday assistant that runs entirely in the browser, built on
   proxy. These three make no images here. Cloudflare Workers AI / AI Gateway is not offered
   either: neither endpoint answers a browser's preflight (checked 2026-11-28), so it cannot be
   called without a server in between (see "A provider that was removed").
+- **Or a model on your device, no key at all**: "On this device" downloads one model of
+  WebLLM's catalogue once (see "Models on this device") and runs it on the device's graphics chip
+  (WebGPU) - offline too, nothing you write leaves the device. Chat only, small and slower.
 - **Three models, picked for you** from the provider's own list: a smart one plans and writes the
   answer, a balanced one does the work, a fast one takes the light steps. Each can be changed -
   to a model of ANY connected provider. With two or more providers, **Auto across providers**
@@ -99,6 +102,38 @@ pnpm nx test:e2e app      # browser tests, every provider scripted
 ```
 
 See [CLAUDE.md](CLAUDE.md) for the layout and the rules.
+
+## Models on this device
+
+Settings → Providers → **On this device** (also on the start screen): a chat model of
+[WebLLM](https://github.com/mlc-ai/web-llm)'s catalogue (`@mlc-ai/web-llm` 0.2.89, Apache-2.0),
+run on this device's GPU through WebGPU in a Web Worker of the app's - no key, no request during
+a chat.
+
+- **Before anything is offered** the app asks WebGPU what this device has (`navigator.gpu`, an
+  adapter, its `shader-f16` and `maxBufferSize`; never the user agent): without WebGPU or an
+  adapter it says so and offers nothing; a model the GPU cannot run (no 16-bit floats for that
+  build, too little memory) says why instead of a Download button. Chrome and Edge on the desktop,
+  Android Chrome on most recent phones and Safari 26 (macOS, iPhone, iPad) have WebGPU; a phone's
+  GPU gets the small models only (WebLLM's low-resource ones).
+- **Six models first** - Qwen3 1.7B, Qwen2.5 1.5B Instruct, Gemma 2 2B, Llama 3.2 3B Instruct,
+  Qwen3 4B, Phi-3.5 mini: small enough for a laptop's integrated GPU (the first two for a
+  phone), good at following instructions, multilingual - each with its download (0.9-2.3 GB)
+  and the GPU memory it takes (1.6-3.7 GB); **Show all models** lists the rest of the catalogue.
+- **Nothing is downloaded before you confirm**: the dialog says the size, that it comes from
+  `huggingface.co` (the weights, through its CDN) and `raw.githubusercontent.com` (the model
+  library, WebAssembly), that it stays in this browser, and the model's licence, which you accept
+  by downloading it. Then a progress bar with **Stop** (what was downloaded is kept: continuing
+  fetches only the rest), and the model is ready. **Delete the model** frees the space; removing
+  the provider deletes every model it downloaded, and so does "Delete everything".
+- **In the chat**: these models are small (a 4,096-token window, as WebLLM loads them) - slower and
+  less capable than the cloud ones, with a short memory of the conversation; tools work through
+  the agent's prompted protocol. No pictures, web search or voice through this provider.
+- **Roles**: with only "On this device" connected its models play every role; with a cloud
+  provider connected, Auto never puts a local model in a role by itself - only when you choose it
+  (Settings → Models, the model menu, or "Use for chat").
+- **Kept**: the files sit in the browser's Cache Storage under the app's own names
+  (`agent-app-local-webllm/…`); a backup never carries them.
 
 ## Web search
 

@@ -1,0 +1,390 @@
+import type { Page, Route } from '@playwright/test'
+import { mkdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { connectGoogle, mockGemini, plan, sidewaysScroll } from './providers.ts'
+import { expect, test } from './test.ts'
+
+/**
+ * "On this device" (WebLLM). No model is ever downloaded here and no WebGPU is used:
+ * - WebGPU absent (or no adapter): the note BEFORE anything is offered, nothing fetched, the
+ *   worker never started;
+ * - a fake adapter and a SCRIPTED worker - the test serves its own script in place of the built
+ *   worker's file (`/app/assets/local.worker-*.js`), so the build carries no test seam: the
+ *   consent (nothing fetched before the yes), the progress, Stop, a model on the device, a chat turn
+ *   whose step calls a tool through the PROMPTED protocol (no native tools reach the model), Delete;
+ * - under the site's headers (`test:e2e:site`) the REAL worker chunk loads with no CSP violation;
+ * - someone who never opens it never loads the chunk.
+ * `LOCAL_RENDERS=<dir>` writes the renders at 320 / 390 / 1280 px.
+ */
+
+const WEIGHTS = /^https:\/\/(huggingface\.co|[\w.-]+\.hf\.co|raw\.githubusercontent\.com)\//
+
+/** Every request to where the weights and the library come from - each one ANSWERED 404. */
+const watchDownloads = async (page: Page) => {
+  const seen: string[] = []
+  await page.route(WEIGHTS, (route: Route) => {
+    seen.push(route.request().url())
+    return route.fulfill({ status: 404, body: '' })
+  })
+  return seen
+}
+
+/** The built worker's file requested (the WebLLM chunk). */
+const watchWorker = (page: Page) => {
+  const loaded: string[] = []
+  page.on('request', (r) => {
+    if (/\/assets\/local\.worker-[\w-]+\.js$/.test(r.url())) loaded.push(r.url())
+  })
+  return loaded
+}
+
+const noWebGpu = (page: Page) =>
+  page.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, 'gpu', { get: () => undefined, configurable: true })
+  })
+
+const fakeGpu = (page: Page, f16 = true) =>
+  page.addInitScript((f16: boolean) => {
+    const adapter = {
+      features: new Set(f16 ? ['shader-f16'] : []),
+      limits: { maxBufferSize: 4 * 1024 ** 3 },
+    }
+    Object.defineProperty(Navigator.prototype, 'gpu', {
+      get: () => ({ requestAdapter: async () => adapter }),
+      configurable: true,
+    })
+  }, f16)
+
+/**
+ * The scripted worker: the protocol of `src/local/protocol.ts`. A download reports progress and
+ * stores a model's files under the prefix the page gave (so the page finds it downloaded); a call
+ * answers as the core's prompted protocol expects - a plan, then a step that calls `run_sql`
+ * through `{ reply, actions }`, then that step's end after the TOOL RESULTS, then the answer. A
+ * request that carries native tools is answered "NATIVE TOOLS" (the test fails on it).
+ */
+const SCRIPTED_WORKER = `
+let prefix = ''
+const slow = new Set()
+const post = (m) => self.postMessage(m)
+const text = (options) => JSON.stringify(options.prompt ?? '')
+const system = (options) => JSON.stringify((options.prompt ?? [])[0] ?? '')
+const fedBack = (options) => (options.prompt ?? []).length > 2
+const last = (options) => JSON.stringify((options.prompt ?? []).slice(-1))
+const answer = (options) => {
+  if (Array.isArray(options.tools) && options.tools.length) return 'NATIVE TOOLS'
+  const t = system(options)
+  if (t.includes('REPLANNER')) return JSON.stringify({ done: true, thought: 'Done.' })
+  if (t.includes('PLANNER')) return JSON.stringify({ reply: 'On it.', plan: ['Find the SQL tool', 'Compute six times seven with run_sql'] })
+  if (t.includes('EXECUTOR')) {
+    if (fedBack(options)) return JSON.stringify({ reply: 'Done.', actions: [] })
+    // A 4k window: the core lists the tool search only - find run_sql first, then call it.
+    if (!JSON.stringify((options.prompt ?? [])[1] ?? '').includes('- run_sql(')) return JSON.stringify({ reply: 'Finding the SQL tool.', actions: [{ tool: 'find_tools', args: { query: 'run_sql sql' } }] })
+    return JSON.stringify({ reply: 'Computing.', actions: [{ tool: 'run_sql', args: { sql: 'select 6*7 as answer' } }] })
+  }
+  return 'The answer is 42, worked out on this device.'
+}
+const stageOf = (o) => { const t = system(o); return t.includes('REPLANNER') ? 'replanner' : t.includes('PLANNER') ? 'planner' : t.includes('EXECUTOR') ? (fedBack(o) ? 'executor-after-tool' : 'executor') : 'other' }
+self.onmessage = async (e) => {
+  const m = e.data
+  if (m.t === 'init') { prefix = m.prefix; return }
+  if (m.t === 'abort' || m.t === 'unload') return
+  if (m.t === 'load') {
+    if (m.download) {
+      post({ t: 'progress', id: m.id, progress: 0.4, text: 'Fetching' })
+      if (m.modelId.startsWith('Qwen3-4B')) { slow.add(m.id); return }
+      const repo = 'https://huggingface.co/mlc-ai/' + m.modelId + '/resolve/main/'
+      const cache = await caches.open(prefix + 'webllm/model')
+      await cache.put(repo + 'tensor-cache.json', new Response(JSON.stringify({ records: [{ dataPath: 'params_shard_0.bin' }] })))
+      await cache.put(repo + 'params_shard_0.bin', new Response('x'))
+      post({ t: 'progress', id: m.id, progress: 1, text: 'Ready' })
+    }
+    post({ t: 'loaded', id: m.id })
+    return
+  }
+  if (m.t === 'call') {
+    const out = answer(m.options)
+    console.log('local-call ' + stageOf(m.options) + ' tools=' + (Array.isArray(m.options.tools) ? m.options.tools.length : 0) + ' run_sql-result=' + /run_sql[^]{0,200}rows[^0-9]{0,12}42/.test(last(m.options)))
+    const usage = { inputTokens: { total: 120 }, outputTokens: { total: 20 } }
+    if (m.kind === 'generate') {
+      post({ t: 'result', id: m.id, result: { content: [{ type: 'text', text: out }], finishReason: { unified: 'stop', raw: 'stop' }, usage, warnings: [] } })
+      return
+    }
+    post({ t: 'part', id: m.id, part: { type: 'stream-start', warnings: [] } })
+    post({ t: 'part', id: m.id, part: { type: 'text-start', id: 't' } })
+    post({ t: 'part', id: m.id, part: { type: 'text-delta', id: 't', delta: out } })
+    post({ t: 'part', id: m.id, part: { type: 'text-end', id: 't' } })
+    post({ t: 'part', id: m.id, part: { type: 'finish', finishReason: { unified: 'stop', raw: 'stop' }, usage } })
+    post({ t: 'end', id: m.id })
+  }
+}
+`
+
+const scriptedWorker = (page: Page) =>
+  page.route(/\/assets\/local\.worker-[\w-]+\.js$/, (route) =>
+    route.fulfill({ status: 200, contentType: 'text/javascript', body: SCRIPTED_WORKER }),
+  )
+
+const renders = async (page: Page, name: string) => {
+  const dir = process.env.LOCAL_RENDERS
+  if (!dir) return
+  mkdirSync(dir, { recursive: true })
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.screenshot({ path: join(dir, `${name}-${width}.png`), fullPage: true })
+  }
+}
+
+const noSideways = async (page: Page, what: string) => {
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 900 })
+    expect(await sidewaysScroll(page), `${what} at ${width}`).toBe(0)
+  }
+}
+
+const openLocal = async (page: Page) => {
+  await page.goto('./')
+  await page.getByRole('button', { name: /^On this device/ }).click()
+  await expect(page.getByTestId('local-setup')).toBeVisible()
+}
+
+test('no WebGPU: the note before anything is offered, nothing fetched, no worker', async ({
+  page,
+}) => {
+  const downloads = await watchDownloads(page)
+  const worker = watchWorker(page)
+  await noWebGpu(page)
+  await openLocal(page)
+  const note = page.getByTestId('local-unsupported')
+  await expect(note).toHaveAttribute('data-reason', 'no-webgpu')
+  await expect(note).toContainText('no WebGPU')
+  await expect(page.getByRole('button', { name: 'Download', exact: true })).toHaveCount(0)
+  await noSideways(page, 'no WebGPU')
+  await renders(page, 'no-webgpu')
+  expect(downloads).toEqual([])
+  expect(worker).toEqual([])
+})
+
+test('WebGPU without an adapter: the other note', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, 'gpu', {
+      get: () => ({ requestAdapter: async () => null }),
+      configurable: true,
+    })
+  })
+  await openLocal(page)
+  await expect(page.getByTestId('local-unsupported')).toHaveAttribute('data-reason', 'no-adapter')
+})
+
+test('the catalogue, the consent (nothing before the yes), progress, Stop, a chat turn with a prompted tool call, Delete', async ({
+  page,
+}) => {
+  const downloads = await watchDownloads(page)
+  const worker = watchWorker(page)
+  await fakeGpu(page)
+  await scriptedWorker(page)
+  const calls: string[] = []
+  page.on('console', (m) => {
+    if (m.text().startsWith('local-call ')) calls.push(m.text())
+  })
+  await openLocal(page)
+
+  // The short list for a GPU with 16-bit floats, sizes and memory; "Show all" for the rest.
+  const list = page.getByTestId('local-shortlist')
+  const qwen = list.locator('[data-local-model="Qwen3-1.7B-q4f16_1-MLC"]')
+  await expect(qwen).toContainText('Qwen3 1.7B')
+  await expect(qwen).toContainText('Download 968 MB')
+  await expect(qwen).toContainText('2.0 GB of graphics memory')
+  await expect(list.locator('li')).toHaveCount(6)
+  await renders(page, 'catalogue')
+  await noSideways(page, 'catalogue')
+
+  // The consent: the size, where from, the licence - and NOTHING has been fetched or started.
+  await qwen.getByRole('button', { name: 'Download', exact: true }).click()
+  const consent = page.getByTestId('local-consent')
+  await expect(consent).toContainText(
+    'About 968 MB will be downloaded from huggingface.co, raw.githubusercontent.com',
+  )
+  await expect(consent.getByRole('link', { name: 'Apache-2.0' })).toHaveAttribute(
+    'href',
+    'https://huggingface.co/Qwen/Qwen3-1.7B/blob/main/LICENSE',
+  )
+  await renders(page, 'consent')
+  await noSideways(page, 'consent')
+  expect(worker, 'no worker before the yes').toEqual([])
+  // Cancel: still nothing.
+  await consent.getByRole('button', { name: 'Cancel' }).click()
+  expect(worker).toEqual([])
+
+  // A model that "takes long": its progress, then Stop.
+  const big = list.locator('[data-local-model="Qwen3-4B-q4f16_1-MLC"]')
+  await big.getByRole('button', { name: 'Download', exact: true }).click()
+  await page.getByTestId('local-consent-ok').click()
+  await expect(big.getByRole('status')).toContainText('Downloading and starting: 40%')
+  await renders(page, 'download')
+  await noSideways(page, 'download')
+  expect(worker.length, 'the worker starts at the yes').toBe(1)
+  await big.getByRole('button', { name: 'Stop the download' }).click()
+  await expect(big).toContainText('Stopped.')
+
+  // The small one: downloaded, the provider connected, ready.
+  await qwen.getByRole('button', { name: 'Download', exact: true }).click()
+  await page.getByTestId('local-consent-ok').click()
+  await expect(qwen).toContainText('Qwen3 1.7B is ready')
+  await expect(qwen).toContainText('On the device')
+  await renders(page, 'ready')
+  await noSideways(page, 'ready')
+  await qwen.getByRole('button', { name: 'Continue' }).click()
+
+  // The roles: the one model on the device plays all three.
+  await expect(page.getByText('Qwen3 1.7B').first()).toBeVisible()
+  await page.getByRole('button', { name: 'Start chatting' }).click()
+  const composer = page.locator('.awr-composer2__input')
+  await composer.fill('What is six times seven?')
+  await composer.press('Enter')
+  await expect(page.getByText('The answer is 42, worked out on this device.')).toBeVisible({
+    timeout: 30_000,
+  })
+  await expect(page.getByText('NATIVE TOOLS')).toHaveCount(0)
+  // The step called run_sql through the prompted protocol, and its result went back to the model.
+  expect(calls.some((c) => c.startsWith('local-call planner'))).toBe(true)
+  expect(calls.filter((c) => c.startsWith('local-call executor ')).length).toBeGreaterThanOrEqual(2)
+  expect(calls.some((c) => /executor-after-tool .*run_sql-result=true/.test(c))).toBe(true)
+  expect(calls.every((c) => c.includes('tools=0'))).toBe(true)
+
+  // Delete from Settings → Providers → On this device: the last model goes, and the provider.
+  await page.getByRole('button', { name: 'Settings' }).click()
+  const row = page.locator('[data-provider="webllm"]')
+  await expect(row.getByRole('button', { name: 'Remove, with its models' })).toBeVisible()
+  await row.getByRole('button', { name: 'Models on this device' }).click()
+  page.once('dialog', (d) => void d.accept())
+  await page
+    .locator('[data-local-model="Qwen3-1.7B-q4f16_1-MLC"]')
+    .getByRole('button', { name: 'Delete the model' })
+    .click()
+  await expect(
+    page.locator('[data-local-model="Qwen3-1.7B-q4f16_1-MLC"]').getByText('On the device'),
+  ).toHaveCount(0)
+  const left = await page.evaluate(async () => {
+    const out: string[] = []
+    for (const name of await caches.keys())
+      for (const r of await (await caches.open(name)).keys()) out.push(`${name} ${r.url}`)
+    return out
+  })
+  expect(left.filter((l) => l.includes('Qwen3-1.7B'))).toEqual([])
+  // Every cache the models used is the app's own name.
+  const names = await page.evaluate(() => caches.keys())
+  expect(
+    names.filter((n) => n.includes('webllm')).every((n) => n.startsWith('agent-app-local-')),
+  ).toBe(true)
+
+  // The scripted worker fetched nothing: no request ever went to the weights' hosts.
+  expect(downloads).toEqual([])
+})
+
+test('a GPU without 16-bit floats: the 32-bit builds', async ({ page }) => {
+  await fakeGpu(page, false)
+  await openLocal(page)
+  await expect(
+    page.getByTestId('local-shortlist').locator('[data-local-model="Qwen3-1.7B-q4f32_1-MLC"]'),
+  ).toBeVisible()
+  await page.getByRole('button', { name: 'Show all models' }).click()
+  await expect(page.getByTestId('local-all').locator('li').first()).toBeVisible()
+  await noSideways(page, 'show all')
+})
+
+test('a cloud provider connected: Auto never puts the local model in a role by itself', async ({
+  page,
+}) => {
+  await fakeGpu(page)
+  await scriptedWorker(page)
+  await mockGemini(page, (c) => (c.stage === 'planner' ? plan('Answer') : { text: 'From Gemini.' }))
+  await openLocal(page)
+  const qwen = page.locator('[data-local-model="Qwen3-1.7B-q4f16_1-MLC"]')
+  await qwen.getByRole('button', { name: 'Download', exact: true }).click()
+  await page.getByTestId('local-consent-ok').click()
+  await expect(qwen).toContainText('is ready')
+  await qwen.getByRole('button', { name: 'Continue' }).click()
+  await page.getByRole('button', { name: 'Start chatting' }).click()
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.locator('[data-provider="google"]').getByRole('button', { name: 'Connect' }).click()
+  await page.getByLabel('API key').fill('AIza-test-key')
+  await page.getByRole('button', { name: 'Connect' }).click()
+  // The roles: all three on Google.
+  const roles = page.locator('[data-tier]')
+  await expect(roles.first()).toBeVisible()
+  for (const tier of ['smart', 'medium', 'cheap'])
+    await expect(page.locator(`[data-tier="${tier}"]`).first()).toHaveAttribute(
+      'data-provider',
+      'google',
+    )
+})
+
+test('someone who never opens it never loads the WebLLM chunk', async ({ page }) => {
+  const worker = watchWorker(page)
+  const chunks: string[] = []
+  page.on('request', (r) => {
+    if (/\/assets\/(LocalSetup|catalogue|catalogue-data)-[\w-]+\.js$/.test(r.url()))
+      chunks.push(r.url())
+  })
+  await mockGemini(page, (c) => (c.stage === 'planner' ? plan('Answer') : { text: 'Answered' }))
+  await page.goto('./')
+  await connectGoogle(page)
+  await page.getByRole('button', { name: 'Start chatting' }).click()
+  const composer = page.locator('.awr-composer2__input')
+  await composer.fill('Hi')
+  await composer.press('Enter')
+  await expect(page.locator('.awr-step__text', { hasText: 'Answered' }).first()).toBeAttached()
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await expect(page.locator('[data-provider="webllm"]')).toBeVisible()
+  expect(worker).toEqual([])
+  expect(chunks).toEqual([])
+})
+
+test('the real worker chunk starts with no CSP violation: WebLLM fetches through the gate and instantiates WebAssembly', async ({
+  page,
+}) => {
+  // The REAL built worker (WebLLM). Its hosts are answered here - never a real download: the
+  // model's small config (a recorded copy), and in place of the model library a minimal valid
+  // WebAssembly module, which WebLLM compiles and instantiates (`'wasm-unsafe-eval'`) before it
+  // finds nothing in it; every other file 404.
+  const config = readFileSync(
+    new URL('../tests/fixtures/local/qwen2.5-1.5b-mlc-chat-config.json', import.meta.url),
+  )
+  const record = 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC'
+  const seen: string[] = []
+  await page.route(WEIGHTS, (route: Route) => {
+    const url = route.request().url()
+    seen.push(url)
+    if (url.endsWith('/mlc-chat-config.json'))
+      return route.fulfill({ status: 200, contentType: 'application/json', body: config })
+    if (url.endsWith('.wasm'))
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/wasm',
+        body: Buffer.from([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]),
+      })
+    return route.fulfill({ status: 404, body: '' })
+  })
+  const worker = watchWorker(page)
+  await fakeGpu(page)
+  await openLocal(page)
+  const qwen = page.locator(`[data-local-model="${record}"]`)
+  await qwen.getByRole('button', { name: 'Download', exact: true }).click()
+  await page.getByTestId('local-consent-ok').click()
+  await expect(qwen.getByRole('alert')).toBeVisible({ timeout: 45_000 })
+  expect(worker.length).toBe(1)
+  // The config, then the library: WebLLM got as far as the WebAssembly.
+  expect(seen.some((u) => u.endsWith('/mlc-chat-config.json'))).toBe(true)
+  expect(seen.some((u) => u.endsWith('.wasm'))).toBe(true)
+  // Whatever it asked for was this model's own files and its library.
+  for (const url of seen)
+    expect(url).toMatch(
+      /^https:\/\/(huggingface\.co\/mlc-ai\/Qwen2\.5-1\.5B-Instruct-q4f16_1-MLC\/|raw\.githubusercontent\.com\/mlc-ai\/binary-mlc-llm-libs\/)/,
+    )
+  // The app's own cache names only (the gate's view): the config is stored under them.
+  const names = await page.evaluate(() => caches.keys())
+  expect(names.filter((n) => n.includes('webllm'))).not.toEqual([])
+  expect(
+    names.filter((n) => n.includes('webllm')).every((n) => n.startsWith('agent-app-local-')),
+  ).toBe(true)
+})

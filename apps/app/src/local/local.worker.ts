@@ -33,7 +33,7 @@ const failureOf = (err: unknown): LoadFailure => {
   const text = err instanceof Error ? `${err.name} ${err.message}` : String(err)
   if (err instanceof LocalGateError || /nothing may be downloaded/.test(text)) return 'missing'
   if (/webgpu|gpu|adapter|shader-f16|device/i.test(text)) return 'gpu'
-  if (/fetch|network|status|load failed/i.test(text)) return 'network'
+  if (/fetch|network|status|load failed|\b[45]\d\d\b|model file/i.test(text)) return 'network'
   return 'other'
 }
 

@@ -16,12 +16,62 @@ its own.
   not add one. A provider that refuses browser calls is not offered, and never routed around
   (Cloudflare Workers AI / AI Gateway was removed on 2026-11-28: neither endpoint answers a
   browser's preflight; `REMOVED_PROVIDERS`, below).
+- **Or a model on the device: "On this device" (`webllm`, `local/`).** A chat model of WebLLM's
+  catalogue (`@mlc-ai/web-llm` 0.2.89, Apache-2.0, through `@browser-ai/web-llm`'s AI SDK model),
+  on WebGPU, in a same-origin module worker of the app's (`local/local.worker.ts`, LAZY - 6.2 MB,
+  never in the shell: `LAZY_WORKER_ENTRY`). No key (`fields: []`, the vault holds `{}` as its
+  credential), no request during a chat. Its listing is the models DOWNLOADED here
+  (`local/cache.ts`, read from Cache Storage by the page without WebLLM): a run never downloads.
+  - The WebGPU gate BEFORE anything is offered (`local/gpu.ts`: `navigator.gpu`,
+    `requestAdapter()`, `shader-f16`, `maxBufferSize`, `navigator.deviceMemory` - never the user
+    agent; `tests/local.test.ts` scans for it); per model `fitOf` (`catalogue.ts`): a 16-bit build
+    needs `shader-f16` (else the 32-bit build of a short-listed model is shown), a model that is
+    not WebLLM's `low_resource_required` needs `maxBufferSize` ≥ 1 GiB (`SMALL_GPU_BUFFER`: a
+    phone's GPU gets the small ones), at most half of `deviceMemory` where the browser says.
+  - The catalogue: `catalogue-data.ts` is GENERATED (`node scripts/webllm-catalogue.mjs`, which
+    reads the installed WebLLM's `prebuiltAppConfig` - chat models only - and each model's
+    `tensor-cache.json` for the download size: small JSON, never a weight); `tests/local.test.ts`
+    fails when it and the installed WebLLM disagree - run the script when WebLLM is updated.
+    `SHORTLIST` (dated, each with its licence and why) is what Settings shows first; "Show all"
+    the rest. A new short-listed model: its licence on the site's terms page.
+  - The CONSENT gate - a security boundary: the worker's `fetch` is `gate.ts`' `guardFetch`, CLOSED
+    until the page sends `load` with `download: true` (only `client.ts`' `downloadModel`, called
+    only from the consent dialog's button in `ui/LocalSetup.tsx`), then GET / HEAD of THAT model's
+    repository (`<repo>/…` on huggingface.co; redirects to its CDN follow) and its library's exact
+    URL, no credentials, no referrer; closed again when the load ends. The browser's `Cache.add`
+    makes its own request, so the worker's caches add through the guarded fetch too
+    (`guardedCache`). A chat's load is `download: false`: a file missing is refused (`missing`),
+    never fetched. Every guard has a test in `tests/local.test.ts` and a mutation check;
+    `e2e/local-model.spec.ts` proves nothing reaches the hosts or starts the worker before the yes.
+  - Cache names: WebLLM's fixed `webllm/model|config|wasm` caches are `STORAGE.localModels` +
+    name (`agent-app-local-…`): the worker's `caches` is `namespacedCaches` (set by the page's
+    `init` message before anything runs; the demo's caches on the origin are never touched).
+    Delete one model (`deleteLocalModel`: its repository's entries, its library unless another
+    model uses it), the provider removed (`ProviderDef.forget`: all of them, the worker stopped),
+    "Delete everything" (`wipe.ts`: every cache of the prefix). Never in a backup.
+  - The model the core gets (`local/model.ts`): a spec-v4 proxy whose `provider` is `web-llm` -
+    the core's `selectToolMode` gives the PROMPTED tool protocol, and `contextWindowOf` reads the
+    window WebLLM loads it with (4,096; 1,024 for `-1k` builds) from its `config`, so compaction
+    and output caps follow it. With such a window the core lists only its tool search
+    (`find_tools`) and the model finds a tool first. Qwen3's thinking is off (the worker's
+    `enable_thinking: false`). No images (`vision: false`); `CHAT_ONLY` - no web search, voice,
+    embeddings or pictures through it (its blurb says so).
+  - Roles: a local model never becomes a role's pick by itself while a cloud provider can play it
+    (`rank.ts`' `acrossPicks` filters local candidates when a cloud one exists; `roles.ts`'
+    `chatProviderOf`: the chat provider is the person's choice, else the first CLOUD provider;
+    connecting the local provider never sets `roles.chat`). The person's choice of one (a role in
+    Settings → Models, the menu, "Use for chat") is kept. Only "On this device" connected: it plays
+    every role (`localClass`: Smart from 3B, Balanced from 1.6B, by the id). Helpers: its handle is
+    `local`. `tests/local.test.ts` (+ mutation check), `e2e/local-model.spec.ts`.
+  - Its name is a catalog text (`labelKey: 'prov.webllmName'`, shown through `providerName(t, id)`,
+    which every screen uses for a provider's name); `label` stays "On this device" for logs.
 - **Keys at rest are the core's vault only**: `IndexedDBVault` (AES-GCM, non-extractable
   key, IndexedDB). Never in `localStorage`, `sessionStorage`, a cache, a URL or a log.
   `e2e/app.spec.ts` ("the key at rest") scans every store; `tests/listing.test.ts` and
   `tests/registry.test.ts` pin that keys travel in headers only.
 - **One storage namespace.** Every database, store, cache and `localStorage` key is named in
-  `src/storage.ts` (`STORAGE`, `storageKey`); `tests/storage.test.ts` scans `src/` and fails on a
+  `src/storage.ts` (`STORAGE`, `storageKey`; the local models' caches under `STORAGE.localModels`);
+  `tests/storage.test.ts` scans `src/` and fails on a
   store opened with another name. Every channel too: the core's notices are heard and posted,
   and the browser's `storage` events heard, in `src/storage.ts` only (`tests/tabs.test.ts`).
 - **Several tabs: the libraries do it, the app composes it.** An installed window and a browser
@@ -398,6 +448,11 @@ its own.
   the app no longer offers - its vault entry, model list, roles and model choice - is removed
   when the app opens: `forgetRemovedProviders` in `state/vault.ts`, `migrateSettings`;
   `e2e/removed-provider.spec.ts`).
+- `src/local/` — "On this device" (see Principles): `catalogue` + `catalogue-data` (generated),
+  `gpu`, `gate` (the worker's guards), `cache` (the page's reading and deleting of the models'
+  caches), `protocol`, `client` (the page's one worker, `downloadModel`, `stopWorker`), `model`
+  (the AI SDK proxy), `local.worker`. UI: `ui/LocalSetup.tsx` (lazy; the connect screen of a
+  `local` provider in `App.tsx`, and Settings → Providers → its row's "Models on this device").
 - `src/models/search.ts` — web search: `canSearch` (a provider with `ProviderDef.search` and the
   capability), `searchModels` / `pickSearchModel` (pure, from the listing: `ProviderDef.search.
   rank`, the cheapest that searches, the person's `settings.searchModel` on top while that
@@ -719,6 +774,9 @@ pnpm nx typecheck app && pnpm nx format:check app
   fetched on demand). In Settings every control is at least 40 px tall.
 - Prettier is run on `.ts` / `.tsx` / `.css` only (the package's `format` script): `prettier
   --write src` would also rewrite the built-in `SKILL.md` files and the JSON fixtures.
+- A new LOCAL provider (no key, models on the device): `LOCAL_PROVIDERS` too, `ProviderDef.local`
+  (its own setup screen instead of the key form) and `forget`, its RANK_DATA classes, and the
+  roles rule above holds for it (`acrossPicks`, `chatProviderOf`).
 - A new provider: `PROVIDER_IDS` (`types.ts`), its module `providers/<id>.ts` (a `ProviderDef`) and
   `list/<id>.ts` (zod schema + listing) with a fixture and tests, an entry in `PROVIDERS`, its family
   data in `FAMILY_DATA`, an `https:` host (the CSP's `connect-src` allows any), its
@@ -741,7 +799,12 @@ pnpm nx typecheck app && pnpm nx format:check app
   The files phase changed nothing in it: the converters are same-origin module workers and
   WebAssembly (`'wasm-unsafe-eval'`), pictures are `data:` / `blob:` images, image generation
   calls the providers' hosts already listed, the archive is a `blob:` download, and the HTML
-  preview is `srcdoc` frames (below). The search index is one more same-origin module worker
+  preview is `srcdoc` frames (below). The local model (`local/`) changed nothing either: its
+  worker is same-origin, WebLLM fetches its files over `connect-src https:` and instantiates its
+  model library as WebAssembly from bytes (`'wasm-unsafe-eval'`, no script loaded) - proved by
+  `e2e/local-model.spec.ts` under `test:e2e:site` (the real worker chunk, a recorded config and a
+  minimal WebAssembly module in place of the library; mutation: without `'wasm-unsafe-eval'` it
+  fails). The search index is one more same-origin module worker
   (precached with the shell, like run_sql's): nothing changed in the header.
   The voice phase added ONE source: `media-src blob:` (with `default-src 'none'` an `<audio>` of
   any source was refused). Every sound the app plays is an object URL of bytes it holds - the
