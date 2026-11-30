@@ -219,6 +219,12 @@ export const ES_LABELS: AgentLabels = {
   steer: 'Enviar al agente',
   noAttachmentsWhileBusy:
     'No se pueden añadir archivos mientras el agente trabaja: envíelos con el siguiente mensaje.',
+  sendWhenReady: 'Se enviará cuando el agente esté listo',
+  sendWhenReadyButton: 'Enviar cuando el agente esté listo',
+  cancelSendWhenReady: 'No enviar',
+  notSentFailed: 'No se envió: el agente no pudo iniciarse. Su mensaje sigue en el cuadro.',
+  notSentUnavailable: 'No se envió: el agente no está listo. Su mensaje sigue en el cuadro.',
+  notSentDisabled: 'No se envió: el envío está desactivado. Su mensaje sigue en el cuadro.',
   queuedWaiting: 'esperando el siguiente paso del agente',
   queuedForSession: (heldBy) =>
     heldBy === 'this-tab'
@@ -742,6 +748,15 @@ export const DE_LABELS: AgentLabels = {
   steer: 'An den Agenten senden',
   noAttachmentsWhileBusy:
     'Während der Agent arbeitet, können keine Dateien hinzugefügt werden – senden Sie sie mit Ihrer nächsten Nachricht.',
+  sendWhenReady: 'Wird gesendet, sobald der Agent bereit ist',
+  sendWhenReadyButton: 'Senden, sobald der Agent bereit ist',
+  cancelSendWhenReady: 'Nicht senden',
+  notSentFailed:
+    'Nicht gesendet: Der Agent konnte nicht starten. Ihre Nachricht ist noch im Eingabefeld.',
+  notSentUnavailable:
+    'Nicht gesendet: Der Agent ist nicht bereit. Ihre Nachricht ist noch im Eingabefeld.',
+  notSentDisabled:
+    'Nicht gesendet: Das Senden ist ausgeschaltet. Ihre Nachricht ist noch im Eingabefeld.',
   queuedWaiting: 'wartet auf den nächsten Schritt des Agenten',
   queuedForSession: (heldBy) =>
     heldBy === 'this-tab'

@@ -270,6 +270,12 @@ export const catalog: AgentLabelCatalog = {
   tooManyPixels: '{name} har mer enn {mp} megapiksler, så det ble ikke lagt til.',
   noAttachmentsWhileBusy:
     'Filer kan ikke legges til mens assistenten arbeider. Send dem med neste melding.',
+  sendWhenReady: 'Sendes når assistenten er klar',
+  sendWhenReadyButton: 'Send når assistenten er klar',
+  cancelSendWhenReady: 'Ikke send',
+  notSentFailed: 'Ikke sendt: assistenten kunne ikke starte. Meldingen din er fortsatt i feltet.',
+  notSentUnavailable: 'Ikke sendt: assistenten er ikke klar. Meldingen din er fortsatt i feltet.',
+  notSentDisabled: 'Ikke sendt: sending er slått av. Meldingen din er fortsatt i feltet.',
   mediaImage: 'Bilde laget av assistenten: {path}',
   mediaReferences: 'Referanse: {names}',
   mediaReferencesUnused: 'Ikke brukt – denne bildemodellen tar ikke referansebilder: {names}',

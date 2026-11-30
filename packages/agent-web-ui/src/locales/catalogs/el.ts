@@ -284,6 +284,15 @@ export const catalog: AgentLabelCatalog = {
   tooManyPixels: 'Η εικόνα {name} έχει πάνω από {mp} megapixel, γι’ αυτό δεν προστέθηκε.',
   noAttachmentsWhileBusy:
     'Δεν μπορούν να προστεθούν αρχεία όσο εργάζεται ο βοηθός. Στείλτε τα με το επόμενο μήνυμά σας.',
+  sendWhenReady: 'Θα σταλεί όταν ο βοηθός είναι έτοιμος',
+  sendWhenReadyButton: 'Αποστολή όταν ο βοηθός είναι έτοιμος',
+  cancelSendWhenReady: 'Να μη σταλεί',
+  notSentFailed:
+    'Δεν στάλθηκε: ο βοηθός δεν μπόρεσε να ξεκινήσει. Το μήνυμά σας είναι ακόμη στο πλαίσιο.',
+  notSentUnavailable:
+    'Δεν στάλθηκε: ο βοηθός δεν είναι έτοιμος. Το μήνυμά σας είναι ακόμη στο πλαίσιο.',
+  notSentDisabled:
+    'Δεν στάλθηκε: η αποστολή είναι απενεργοποιημένη. Το μήνυμά σας είναι ακόμη στο πλαίσιο.',
   mediaImage: 'Εικόνα που δημιούργησε ο βοηθός: {path}',
   mediaReferences: 'Αναφορά: {names}',
   mediaReferencesUnused:

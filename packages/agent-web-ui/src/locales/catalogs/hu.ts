@@ -277,6 +277,14 @@ export const catalog: AgentLabelCatalog = {
   tooManyPixels: 'A(z) {name} több mint {mp} megapixeles, ezért nem lett hozzáadva.',
   noAttachmentsWhileBusy:
     'Nem lehet fájlokat hozzáadni, amíg az asszisztens dolgozik. Küldje el őket a következő üzenettel.',
+  sendWhenReady: 'Elküldjük, amint az asszisztens készen áll',
+  sendWhenReadyButton: 'Küldés, amint az asszisztens készen áll',
+  cancelSendWhenReady: 'Ne küldje el',
+  notSentFailed:
+    'Nincs elküldve: az asszisztens nem tudott elindulni. Az üzenete még a mezőben van.',
+  notSentUnavailable:
+    'Nincs elküldve: az asszisztens nem áll készen. Az üzenete még a mezőben van.',
+  notSentDisabled: 'Nincs elküldve: a küldés ki van kapcsolva. Az üzenete még a mezőben van.',
   mediaImage: 'Az asszisztens által készített kép: {path}',
   mediaReferences: 'Minta: {names}',
   mediaReferencesUnused: 'Nem használta – ez a képmodell nem fogad mintaképet: {names}',

@@ -299,6 +299,14 @@ export const catalog: AgentLabelCatalog = {
   tooManyPixels: '{name} té més de {mp} megapíxels, així que no s’ha afegit.',
   noAttachmentsWhileBusy:
     'No es poden afegir fitxers mentre l’assistent treballa. Envia’ls amb el teu proper missatge.',
+  sendWhenReady: 'S’enviarà quan l’assistent estigui a punt',
+  sendWhenReadyButton: 'Envia quan l’assistent estigui a punt',
+  cancelSendWhenReady: 'No l’enviïs',
+  notSentFailed:
+    'No s’ha enviat: l’assistent no s’ha pogut iniciar. El missatge encara és al quadre.',
+  notSentUnavailable:
+    'No s’ha enviat: l’assistent no està a punt. El missatge encara és al quadre.',
+  notSentDisabled: 'No s’ha enviat: l’enviament està desactivat. El missatge encara és al quadre.',
   mediaImage: 'Imatge creada per l’assistent: {path}',
   mediaReferences: 'Referència: {names}',
   mediaReferencesUnused:
