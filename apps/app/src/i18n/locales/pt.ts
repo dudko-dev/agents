@@ -202,6 +202,8 @@ const pt: Catalog = {
   'pdf.scanStop': 'Parar',
   'pdf.scanUnreadable':
     'Este PDF é uma digitalização, e nenhuma das suas páginas pôde ser lida como imagem.',
+  'pdf.scanProtected':
+    'Este PDF está protegido por palavra-passe ou tem restrições, por isso as suas páginas digitalizadas não podem ser lidas aqui. Uma cópia guardada sem proteção (por exemplo, impressa para PDF) pode.',
   'pdf.scanStopped': 'Parado: nada de {name} foi anexado.',
   'pdf.failed':
     'Não foi possível ler este PDF. Pode estar danificado, protegido por palavra-passe ou ser demasiado grande.',

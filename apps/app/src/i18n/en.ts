@@ -214,6 +214,8 @@ export const en = {
   'pdf.scanReading': 'Reading the scan {name}: page {page} of {total}',
   'pdf.scanStop': 'Stop',
   'pdf.scanUnreadable': 'This PDF is a scan, and none of its pages could be read as a picture.',
+  'pdf.scanProtected':
+    'This PDF is password-protected or restricted, so its scanned pages cannot be read here. A copy saved without protection (for example, printed to PDF) can be.',
   'pdf.scanStopped': 'Stopped: nothing of {name} was attached.',
   'pdf.failed':
     'This PDF could not be read. It may be damaged, protected with a password, or too large.',

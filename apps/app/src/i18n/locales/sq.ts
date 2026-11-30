@@ -194,6 +194,8 @@ const sq: Catalog = {
   'pdf.scanStop': 'Ndalo',
   'pdf.scanUnreadable':
     'Ky PDF është skanim dhe asnjë nga faqet e tij nuk mund të lexohej si figurë.',
+  'pdf.scanProtected':
+    'Ky PDF është i mbrojtur me fjalëkalim ose i kufizuar, prandaj faqet e tij të skanuara nuk mund të lexohen këtu. Një kopje e ruajtur pa mbrojtje (për shembull, e printuar në PDF) mund të lexohet.',
   'pdf.scanStopped': 'U ndal: asgjë nga {name} nuk u bashkëngjit.',
   'pdf.failed':
     'Ky PDF nuk mund të lexohej. Mund të jetë i dëmtuar, i mbrojtur me fjalëkalim ose tepër i madh.',

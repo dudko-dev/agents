@@ -196,6 +196,8 @@ const nb: Catalog = {
   'pdf.scanReading': 'Leser skanningen {name}: side {page} av {total}',
   'pdf.scanStop': 'Stopp',
   'pdf.scanUnreadable': 'Denne PDF-en er en skanning, og ingen av sidene kunne leses som bilde.',
+  'pdf.scanProtected':
+    'Denne PDF-en er passordbeskyttet eller begrenset, så de skannede sidene kan ikke leses her. En kopi lagret uten beskyttelse (for eksempel skrevet ut til PDF) kan leses.',
   'pdf.scanStopped': 'Stoppet: ingenting av {name} ble lagt ved.',
   'pdf.failed':
     'Denne PDF-en kunne ikke leses. Den kan være skadet, passordbeskyttet eller for stor.',

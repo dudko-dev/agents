@@ -197,6 +197,8 @@ const fi: Catalog = {
   'pdf.scanReading': 'Luetaan skannausta {name}: sivu {page}/{total}',
   'pdf.scanStop': 'Pysäytä',
   'pdf.scanUnreadable': 'Tämä PDF on skannaus, eikä yhtäkään sen sivua voitu lukea kuvana.',
+  'pdf.scanProtected':
+    'Tämä PDF on suojattu salasanalla tai rajoitettu, joten sen skannattuja sivuja ei voi lukea täällä. Ilman suojausta tallennetun kopion (esimerkiksi PDF-tiedostoksi tulostetun) voi lukea.',
   'pdf.scanStopped': 'Pysäytetty: tiedostosta {name} ei liitetty mitään.',
   'pdf.failed':
     'Tätä PDF-tiedostoa ei voitu lukea. Se voi olla vioittunut, salasanalla suojattu tai liian suuri.',
