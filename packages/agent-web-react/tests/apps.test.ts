@@ -15,6 +15,7 @@ import {
   AppRequestPrompt,
   buildMcpAppDocument,
   appHeightCap,
+  nextAppHeightCap,
   clampAppHeight,
   createInitialAgentState,
   defaultLabels,
@@ -263,6 +264,21 @@ test('guard height cap: three screens of the chat, at least 800, at most 6000, b
   assert.equal(appHeightCap(undefined), APP_MAX_HEIGHT)
   assert.equal(appHeightCap(0), APP_MAX_HEIGHT)
   assert.equal(appHeightCap(Number.POSITIVE_INFINITY), APP_MAX_HEIGHT)
+})
+
+test('guard height cap of a drawn frame: it only grows - a shorter chat never gives the app a scroller of its own', () => {
+  // Drawn at 1800 (a 600 px chat): a keyboard, a rotation, a touch relayout make the chat 400 px.
+  assert.equal(nextAppHeightCap(1800, 400), 1800)
+  assert.equal(nextAppHeightCap(1800, 250), 1800)
+  // Taller: up, as a new frame would be.
+  assert.equal(nextAppHeightCap(1800, 800), 2400)
+  // Never past the ceiling, whatever it was given.
+  assert.equal(nextAppHeightCap(9000, 400), APP_HEIGHT_CEILING)
+  assert.equal(nextAppHeightCap(1800, 5000), APP_HEIGHT_CEILING)
+  // Nothing measured, or no cap yet: the cap of the moment.
+  assert.equal(nextAppHeightCap(1800, undefined), 1800)
+  assert.equal(nextAppHeightCap(Number.NaN, 612), appHeightCap(612))
+  assert.equal(nextAppHeightCap(APP_MAX_HEIGHT, 612), 1800)
 })
 
 test('guard link: http(s), a host, no credentials, not too long - the host taken apart for the prompt', () => {

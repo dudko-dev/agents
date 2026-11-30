@@ -75,6 +75,18 @@ export const appHeightCap = (viewHeight: number | undefined): number => {
   return Math.min(APP_HEIGHT_CEILING, Math.max(APP_MAX_HEIGHT, screens))
 }
 
+/**
+ * The cap of a frame that is already drawn, when the chat's height changes: `appHeightCap` of the
+ * new height, but never less than the cap the frame had (`current`) - a rotation, a keyboard
+ * resizing the page or a relayout for a touch screen must not give an app that was drawn whole a
+ * scroller of its own. The cap only grows while the frame is shown (at most
+ * `APP_HEIGHT_CEILING`); a new frame starts from the cap of its moment.
+ */
+export const nextAppHeightCap = (current: number, viewHeight: number | undefined): number => {
+  const now = appHeightCap(viewHeight)
+  return Number.isFinite(current) && current > now ? Math.min(APP_HEIGHT_CEILING, current) : now
+}
+
 /** At most this many requests of one app wait at once (tool calls, links, messages). */
 export const MCP_APP_MAX_IN_FLIGHT = 3
 /** A message an app puts in the chat: at most this many characters. */

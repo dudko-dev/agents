@@ -8,7 +8,7 @@ import {
   APP_DEFAULT_HEIGHT,
   APP_MAX_HEIGHT,
   appGestureOf,
-  appHeightCap,
+  nextAppHeightCap,
   buildMcpAppDocument,
   buildMcpAppSandboxShell,
   clampAppHeight,
@@ -580,8 +580,8 @@ export const McpAppFrame = ({
   }, [fullscreen])
 
   // The cap follows the chat's visible height (the transcript's box, else the window): a few
-  // screens of it. Told to the app only when it changes (`appHeightCap` rounds to 100 px), and a
-  // wish kept from before is drawn again under the new cap.
+  // screens of it - upwards only while the frame is shown. Told to the app only when it grows
+  // (`appHeightCap` rounds to 100 px), and a wish kept from before is drawn again under it.
   useIsoLayoutEffect(() => {
     if (!live || variant !== 'inline' || typeof window === 'undefined') return
     const body = rootRef.current?.closest('.awr-chat__body')
@@ -592,7 +592,9 @@ export const McpAppFrame = ({
         body instanceof HTMLElement
           ? Math.min(body.clientHeight, window.innerHeight)
           : window.innerHeight
-      const next = appHeightCap(view)
+      // Only ever up while this frame is shown: a shorter chat never gives the app it drew whole
+      // a scroller of its own (`nextAppHeightCap`).
+      const next = nextAppHeightCap(capRef.current, view)
       if (next === capRef.current) return
       capRef.current = next
       setCap(next)

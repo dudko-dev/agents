@@ -186,7 +186,9 @@
   /* A fling that reaches the end of the transcript stops there: it is not handed on to the
      page, which on a phone would scroll or bounce the whole window. */
   overscroll-behavior: contain;
-  padding: 16px;
+  /* Its top padding, as a property: a tall app's sticky head sits flush with the top (below). */
+  --awr-chat-pad-top: 16px;
+  padding: var(--awr-chat-pad-top) 16px 16px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -1749,7 +1751,8 @@
     max-width: 100%;
   }
   .awr-chat__body {
-    padding: 12px 10px;
+    --awr-chat-pad-top: 12px;
+    padding: var(--awr-chat-pad-top) 10px 12px;
   }
   .awr-chat__footer {
     padding: 6px 8px 8px;
@@ -3771,13 +3774,16 @@ button.awr-frame__state:focus-visible {
 }
 /* An inline app taller than the view keeps the host's label in sight while it scrolls by: the
    head sticks to the top of the transcript (`overflow: clip` - not `hidden` - lets it), so a
-   tall app cannot pass for the chat over several screens. */
+   tall app cannot pass for the chat over several screens. A sticky box stops at the scroller's
+   padding: `top` takes the transcript's top padding back (`--awr-chat-pad-top`, set where that
+   padding is), so the head is flush with the visible top and no strip of the app shows above
+   it. A host that changes the transcript's top padding sets the property with it. */
 .awr-frame--app:not(.awr-frame--panel):not(.awr-frame--fullscreen) {
   overflow: clip;
 }
 .awr-frame--app:not(.awr-frame--panel):not(.awr-frame--fullscreen) > .awr-frame__head {
   position: sticky;
-  top: 0;
+  top: calc(-1 * var(--awr-chat-pad-top, 0px));
   z-index: 2;
   background: var(--awr-bg);
   border-radius: 10px 10px 0 0;

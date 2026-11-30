@@ -1040,7 +1040,10 @@ a hostile app, `e2e/apps.spec.ts`):
   heights of the chat's visible transcript (rounded down to 100 px), never less than 800 px and
   never more than 6000 - so a phone allows about 1800 px, a desktop window about 2400, and an app
   that grows forever stops there. The app is told the cap as `containerDimensions.maxHeight`
-  (again in `host-context-changed` when the chat's size changes it, not on every pixel). The
+  (again in `host-context-changed` when the chat's size changes it, not on every pixel). While a
+  frame is shown its cap only grows (`nextAppHeightCap`): a keyboard, a rotation or a relayout for
+  a touch screen never gives an app that was drawn whole a scroller of its own; a new frame starts
+  from the cap of its moment, and the app is told the cap again only when it grows. The
   chat's height is the smaller of the transcript's box and the window - a chat that is not given
   a height grows with its frames, and would otherwise raise the cap with each. An app's size
   reports are applied once per frame drawn (the last of them), so one that swings its height
@@ -1829,7 +1832,7 @@ tokens inside an element with class `awr-theme`.
 | `elicitationFields`, `elicitationInitialDraft`, `elicitationFormAnswer`, `elicitationLink`, `formatCountdown` | the elicitation prompt's pure logic ([above](#questions-from-mcp-servers-elicitation)) |
 | `mcpOAuthProviderOptions` | the options the MCP hooks hand the core's OAuth provider for one server (pure; same subpath) |
 | `useMcpAppHost` | MCP Apps: reads an app from its server, puts its tool calls through the agent's gate, holds its link / message / file / sampling requests ([above](#mcp-apps-a-servers-interface-in-the-chat)); `sandbox: { url, timeoutMs? }` runs apps on an origin of their own ([above](#an-app-on-an-origin-of-its-own)); `downloads`, `sampling` + `sample` turn on what an app may ask for besides ([above](#what-an-app-may-ask-for-besides-a-tool-call)). `mcpAppsRouter` (`./mcp`) is the stable `apps` the MCP hooks return |
-| `McpAppBridge`, `buildMcpAppDocument`, `mcpAppCsp`, `appLinkOf`, `appMessageTextOf`, `clampAppHeight`, `appHeightCap` (`APP_MAX_HEIGHT`, `APP_HEIGHT_SCREENS`, `APP_HEIGHT_CEILING`) | the frame's security core, pure: the bridge without a DOM, the shell, the policy, the link and message checks |
+| `McpAppBridge`, `buildMcpAppDocument`, `mcpAppCsp`, `appLinkOf`, `appMessageTextOf`, `clampAppHeight`, `appHeightCap`, `nextAppHeightCap` (`APP_MAX_HEIGHT`, `APP_HEIGHT_SCREENS`, `APP_HEIGHT_CEILING`) | the frame's security core, pure: the bridge without a DOM, the shell, the policy, the link and message checks |
 | `createPromptArming`, `PROMPT_ARM_MS` | an app's "yes" button's input protection, pure: armed after 500 ms shown and still, disarmed by a move; a press from before the arming or a key repeat never counts (`<ArmedButton>` reads the screen for it) |
 | `agentStateReducer` | the pure event → UI reducer |
 | `agentStatusOf(state)` | the status `useAgent` returns: `running` while another tab runs the conversation and this one is `ready` / `idle`, else its own |

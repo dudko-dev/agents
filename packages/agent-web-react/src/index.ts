@@ -499,6 +499,7 @@ export {
   APP_MAX_HEIGHT,
   APP_MIN_HEIGHT,
   appHeightCap,
+  nextAppHeightCap,
   appDisplayModeAllowed,
   appDownloadOf,
   appDownloadRefusal,

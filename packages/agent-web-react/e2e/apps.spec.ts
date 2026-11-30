@@ -209,6 +209,9 @@ test('a link opens only on the user’s click, with its host highlighted; Cancel
   await expect(status(app)).toHaveText('link: opened')
   await popup.close()
 
+  // The card went away and the transcript moved: click once the frame keeps still.
+  await expect(card).toHaveCount(0)
+  await settled(page)
   await app.getByRole('button', { name: 'Airline site' }).click()
   await page.locator('.awr-approval--app').getByRole('button', { name: 'Cancel' }).click()
   await expect(status(app)).toHaveText('link refused: Link opening denied by user')
@@ -259,8 +262,16 @@ test('a height the app asks for is bounded by the host’s cap: a few screens of
 test('one scroller on a phone: the frame is as tall as the app, a touch over it scrolls the chat, not the app', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 390, height: 844 })
+  // A phone (412 x 915, a common Android size: under touch the demo's header takes a little more
+  // of a 390 x 844 screen, and the cap there falls just under the grown app).
+  await page.setViewportSize({ width: 412, height: 915 })
+  // A phone from the start: touch on before the page draws anything. Turned on later, the page
+  // switches to its coarse-pointer layout under the app (the demo's header grows), the chat gets
+  // shorter, the cap drops under the app's height - and the app gets a scroller of its own.
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })
   const { frame, app } = await openWithApp(page)
+  expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true)
   const outer = outerOf(page)
   const cap = await capOf(page)
   expect(cap).toBeGreaterThan(800)
@@ -285,38 +296,79 @@ test('one scroller on a phone: the frame is as tall as the app, a touch over it 
   const shown = (await chat.boundingBox())!
   // The frame's top is well above the view (its head, unstuck, would be too).
   expect((await outer.boundingBox())!.y).toBeLessThan(shown.y - 100)
-  // (It sticks at the top of the transcript's content box: below its padding.)
+  // Flush with the transcript's visible top - not below its padding: no strip of the app shows
+  // above the label (a sticky box stops at the padding; `--awr-chat-pad-top` takes it back).
   const head = (await frame.locator('.awr-frame__head').boundingBox())!
-  expect(head.y).toBeGreaterThanOrEqual(shown.y)
-  expect(head.y).toBeLessThanOrEqual(shown.y + 20)
   expect(
-    await page.evaluate(
-      ([x, y]) => Boolean(document.elementFromPoint(x, y)?.closest('.awr-frame__head')),
-      [head.x + 60, head.y + head.height / 2] as const,
-    ),
-  ).toBe(true)
-  // A finger on the app: the chat moves, the app does not. A touch drag through CDP with touch
-  // emulated (`Input.synthesizeScrollGesture` with a touch source scrolls nothing in this headless
-  // Chromium - not even off the frame - so the drag is touchStart / touchMove / touchEnd).
+    Math.abs(head.y - shown.y),
+    `head at ${head.y}, the view's top at ${shown.y}`,
+  ).toBeLessThanOrEqual(1)
+  for (const [x, y] of [
+    [head.x + 60, shown.y + 1],
+    [head.x + head.width / 2, shown.y + 1],
+    [head.x + head.width - 30, shown.y + 1],
+    [head.x + 60, head.y + head.height / 2],
+  ]) {
+    expect(
+      await page.evaluate(
+        ([x, y]) => {
+          const el = document.elementFromPoint(x, y)
+          return el?.closest('.awr-frame__head') ? 'head' : (el?.tagName ?? '')
+        },
+        [x, y] as const,
+      ),
+      `at ${x},${y}`,
+    ).toBe('head')
+  }
+  // A finger on the app: the chat moves, the app does not. The drag is CDP's touchStart /
+  // touchMove / touchEnd: input the browser routes to the frame's own process, a gesture that
+  // bubbles out of it (on a plain page a drag over a cross-site frame scrolls its scroller). A
+  // touch-source `Input.synthesizeScrollGesture` scrolls nothing in this headless Chromium - not
+  // the chat itself either - so it cannot say anything about the frame.
   const body = page.locator('.awr-chat__body')
   await body.evaluate((el) => (el.scrollTop = Math.round((el.scrollHeight - el.clientHeight) / 2)))
   await settled(page)
-  const view = (await body.boundingBox())!
-  const box = (await outer.boundingBox())!
-  const x = Math.round(box.x + box.width / 2)
-  const y = Math.round(Math.max(box.y, view.y) + 60)
-  expect(y).toBeLessThan(box.y + box.height)
-  expect(
-    await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.tagName, [x, y] as const),
-  ).toBe('IFRAME')
+  // Where the finger goes: the middle of what is seen of the app, below the host's head - the
+  // frame's element, under the point, before each drag.
+  const onTheApp = async () => {
+    const view = (await body.boundingBox())!
+    const box = (await outer.boundingBox())!
+    const head = (await frame.locator('.awr-frame__head').boundingBox())!
+    const top = Math.max(box.y, view.y, head.y + head.height)
+    const bottom = Math.min(box.y + box.height, view.y + view.height)
+    expect(bottom - top, 'the app is seen enough to put a finger on it').toBeGreaterThan(160)
+    const at = { x: Math.round(box.x + box.width / 2), y: Math.round((top + bottom) / 2) }
+    expect(
+      await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.tagName, [
+        at.x,
+        at.y,
+      ] as const),
+    ).toBe('IFRAME')
+    return at
+  }
   const appScroll = () =>
     app
       .locator('html')
       .evaluate(() => (document.scrollingElement ?? document.documentElement).scrollTop)
   expect(await appScroll()).toBe(0)
-  const cdp = await page.context().newCDPSession(page)
-  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })
+  // Right before the drag: the app has nothing of its own to scroll (were it taller than its
+  // frame, the gesture would be the app's, and rightly so), and it counts the touches it gets.
+  expect(
+    await app.locator('html').evaluate(() => {
+      const d = document.scrollingElement ?? document.documentElement
+      const w = window as unknown as { touches: number }
+      w.touches = 0
+      window.addEventListener('touchstart', () => (w.touches += 1), {
+        capture: true,
+        passive: true,
+      })
+      return d.scrollHeight - d.clientHeight
+    }),
+  ).toBeLessThanOrEqual(0)
+  const touches = () =>
+    app.locator('html').evaluate(() => (window as unknown as { touches: number }).touches)
   const drag = async (dy: number) => {
+    const { x, y } = await onTheApp()
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
     for (let i = 1; i <= 10; i++) {
       await cdp.send('Input.dispatchTouchEvent', {
@@ -330,11 +382,42 @@ test('one scroller on a phone: the frame is as tall as the app, a touch over it 
   await drag(-150)
   await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBeGreaterThan(before + 80)
   expect(await appScroll()).toBe(0)
+  // The finger was on the app: the app got the touch, the chat took the scroll.
+  expect(await touches()).toBe(1)
+  await settled(page)
   const after = await body.evaluate((el) => el.scrollTop)
   await drag(150)
   await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBeLessThan(after - 80)
   expect(await appScroll()).toBe(0)
+  expect(await touches()).toBe(2)
   expect(await sideways(page)).toBe(0)
+})
+
+test('guard the cap only grows: a page that gets shorter after the app is drawn leaves it whole - the same height, no scroller of its own', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 412, height: 915 })
+  const { frame, app } = await openWithApp(page)
+  const outer = outerOf(page)
+  await app.getByRole('button', { name: 'Grow' }).click()
+  await expect.poll(async () => (await outer.boundingBox())?.height ?? 0).toBeGreaterThan(900)
+  await settled(page)
+  const height = (await outer.boundingBox())!.height
+  const range = () =>
+    app.locator('html').evaluate(() => {
+      const d = document.scrollingElement ?? document.documentElement
+      return d.scrollHeight - d.clientHeight
+    })
+  expect(await range()).toBeLessThanOrEqual(0)
+  // The page gets shorter - a keyboard, a rotation, a relayout: the cap of this moment would be
+  // under the app.
+  await page.setViewportSize({ width: 412, height: 600 })
+  await expect.poll(() => capOf(page)).toBeLessThan(height)
+  await page.waitForTimeout(500)
+  await settled(page)
+  expect(Math.abs((await outer.boundingBox())!.height - height)).toBeLessThanOrEqual(1)
+  expect(await range()).toBeLessThanOrEqual(0)
+  await expect(frame.getByTestId('app-taller')).toHaveCount(0)
 })
 
 test('Auto (autopilot) asks nothing for an app: its write and its destructive tool run; under Ask both are asked', async ({

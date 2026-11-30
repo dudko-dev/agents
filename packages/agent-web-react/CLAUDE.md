@@ -336,7 +336,9 @@ appFullscreen appDownloads appSampling>`, `useMcpAppHost({ downloads, sampling, 
   fail with its guard taken out).
   The inline height (`appHeightCap`, `mcp-app.ts`): the app's whole wish up to three heights of the
   chat body (rounded down to 100 px, at least `APP_MAX_HEIGHT` 800, at most 6000), told as
-  `containerDimensions.maxHeight` when it changes; over it, the app scrolls inside and the chrome
+  `containerDimensions.maxHeight` when it grows - while a frame is shown its cap never shrinks
+  (`nextAppHeightCap`: a keyboard or a rotation never gives a drawn app a scroller of its own);
+  over it, the app scrolls inside and the chrome
   says so (`appTaller`, Open in panel, Full screen when allowed and declared). The chat's height
   is the smaller of the transcript's box and the window (no ratchet in an unsized chat); size
   reports are applied once per animation frame; an inline app's head is sticky (`overflow: clip`
