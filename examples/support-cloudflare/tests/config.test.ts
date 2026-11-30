@@ -71,7 +71,7 @@ test('guard: provider, model, endpoints, gateway id and limits are checked', () 
   )
   refuses(
     { ...BASE, SUPPORT_AGENT_BASE_URL: 'https://p.example', SUPPORT_AGENT_AI_GATEWAY_ID: 'g' },
-    /cannot both/,
+    /BASE_URL cannot be set/,
   )
   refuses({ ...BASE, SUPPORT_AGENT_AI_GATEWAY_ID: 'a/b' }, /AI_GATEWAY_ID/)
   refuses(
@@ -144,4 +144,108 @@ test("guard: the swarm gateway must be a public chat's - visitor, anonymous, no 
     swarmConfigProblem(api({}, { messageMaxChars: undefined }), c)!,
     /VISITOR_MESSAGE_MAX_CHARS/,
   )
+})
+
+test('guard: the gateway custom domain, the Access service token and the key alias are checked (never echoing a value)', () => {
+  const { SUPPORT_AGENT_ANTHROPIC_API_KEY: _, ...noKey } = BASE
+  const ok = supportConfig({
+    ...noKey,
+    SUPPORT_AGENT_AI_GATEWAY_URL: 'https://ai.owner.dev//',
+    SUPPORT_AGENT_CF_ACCESS_CLIENT_ID: 'id.access',
+    SUPPORT_AGENT_CF_ACCESS_CLIENT_SECRET: 'not-a-real-secret',
+    SUPPORT_AGENT_AI_GATEWAY_KEY_ALIAS: 'ai-owner-ant',
+  })
+  // BYOK through the custom domain: no key needed; the URL parsed once, normalized.
+  assert.equal(ok.anthropicKey, undefined)
+  assert.equal(ok.gatewayUrl, 'https://ai.owner.dev')
+  assert.deepEqual(ok.gatewayAccess, { clientId: 'id.access', clientSecret: 'not-a-real-secret' })
+  assert.equal(ok.gatewayKeyAlias, 'ai-owner-ant')
+  assert.equal(supportConfig(BASE).gatewayAccess, undefined)
+
+  // A bad URL is refused at startup.
+  for (const url of [
+    'http://ai.owner.dev',
+    'http://localhost:8787',
+    'ftp://ai.owner.dev',
+    'not a url',
+    'https://user:pw@ai.owner.dev',
+    'https://ai.owner.dev/?x=1',
+    'https://ai.owner.dev/#f',
+  ]) {
+    refuses(
+      { ...BASE, SUPPORT_AGENT_AI_GATEWAY_URL: url },
+      /SUPPORT_AGENT_AI_GATEWAY_URL must be an https URL/,
+    )
+  }
+  refuses(
+    {
+      ...BASE,
+      SUPPORT_AGENT_AI_GATEWAY_URL: 'https://ai.owner.dev',
+      SUPPORT_AGENT_BASE_URL: 'https://p.dev',
+    },
+    /BASE_URL cannot be set/,
+  )
+  refuses(
+    {
+      ...BASE,
+      SUPPORT_AGENT_PROVIDER: 'cloudflare',
+      SUPPORT_AGENT_MODEL: '@cf/x/y',
+      SUPPORT_AGENT_AI_GATEWAY_URL: 'https://ai.owner.dev',
+    },
+    /AI_GATEWAY_URL has no meaning/,
+  )
+  // Both or neither.
+  const gw = { ...BASE, SUPPORT_AGENT_AI_GATEWAY_URL: 'https://ai.owner.dev' }
+  refuses({ ...gw, SUPPORT_AGENT_CF_ACCESS_CLIENT_ID: 'id.access' }, /go together/)
+  refuses({ ...gw, SUPPORT_AGENT_CF_ACCESS_CLIENT_SECRET: 'only-the-secret' }, /go together/)
+  // Only to the custom domain: not with the binding's gateway, not without a gateway.
+  for (const where of [{ SUPPORT_AGENT_AI_GATEWAY_ID: 'support' }, {}] as Record<
+    string,
+    string
+  >[]) {
+    refuses(
+      {
+        ...BASE,
+        ...where,
+        SUPPORT_AGENT_CF_ACCESS_CLIENT_ID: 'id.access',
+        SUPPORT_AGENT_CF_ACCESS_CLIENT_SECRET: 's',
+      },
+      /need SUPPORT_AGENT_AI_GATEWAY_URL/,
+    )
+  }
+  refuses(
+    {
+      ...gw,
+      SUPPORT_AGENT_CF_ACCESS_CLIENT_ID: 'id with spaces',
+      SUPPORT_AGENT_CF_ACCESS_CLIENT_SECRET: 's',
+    },
+    /not an Access service token/,
+  )
+  // The alias: a sane token, and only with a gateway.
+  for (const alias of ['a b', 'a\r\nx-evil: 1', 'ä', 'x'.repeat(65)]) {
+    refuses({ ...gw, SUPPORT_AGENT_AI_GATEWAY_KEY_ALIAS: alias }, /must be a key alias/)
+  }
+  refuses({ ...BASE, SUPPORT_AGENT_AI_GATEWAY_KEY_ALIAS: 'ant' }, /KEY_ALIAS needs/)
+
+  // No refusal repeats a secret's value.
+  const secret = 'not-a-real-secret-VALUE-1234'
+  for (const env of [
+    { ...gw, SUPPORT_AGENT_CF_ACCESS_CLIENT_SECRET: secret },
+    {
+      ...BASE,
+      SUPPORT_AGENT_CF_ACCESS_CLIENT_ID: 'id',
+      SUPPORT_AGENT_CF_ACCESS_CLIENT_SECRET: secret,
+    },
+    {
+      ...gw,
+      SUPPORT_AGENT_CF_ACCESS_CLIENT_ID: 'bad id',
+      SUPPORT_AGENT_CF_ACCESS_CLIENT_SECRET: secret,
+    },
+    { ...BASE, SUPPORT_AGENT_AI_GATEWAY_URL: `https://u:${secret}@ai.owner.dev` },
+  ]) {
+    assert.throws(
+      () => supportConfig(env),
+      (e: Error) => !e.message.includes(secret),
+    )
+  }
 })

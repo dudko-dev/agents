@@ -73,6 +73,7 @@ A security boundary: each has its own test and a mutation check.
 | **Links**: answers render as Markdown with no raw HTML, a link only to `dudko.dev`, `agent.dudko.dev`, `github.com/dudko-dev`, `npmjs.com/package/@dudko.dev` and the sponsorship hosts; any other is drawn as text - in the element (`link-hosts`, the ui package's `linkHostAllowed`) | `src/links.ts`, `public/index.html` | `tests/links.test.ts`; the ui and React packages' tests; e2e |
 | **Errors**: a visitor never gets an internal error's text - a 5xx body replaced, every `error` of a state or an event replaced, the core's `log` events dropped | `src/egress.ts`, `src/worker.ts` | `tests/egress.test.ts`, `tests/worker.test.ts` |
 | **Logs**: through the swarm's `safeLogger`; no message body at any level (the classifier, the screener and the e-mail log a verdict, never the text) | `src/*.ts` | - |
+| **AI Gateway credentials**: `CF-Access-Client-Id` / `-Secret` (an Access service token), `cf-aig-byok-alias` and `cf-aig-authorization` go only on the model's requests to the gateway - a request elsewhere, or one whose path climbs out of the provider's, is refused before it leaves; never to Turnstile, the e-mail or a provider called directly; never in an error a visitor (or a log) sees; the Access pair both or neither and only with `SUPPORT_AGENT_AI_GATEWAY_URL`, which must be https (refused at startup otherwise) | `src/model.ts`, `src/config.ts` | `tests/model.test.ts`, `tests/config.test.ts` |
 | **Configuration**: a missing credential of the chosen provider names the variable (never another provider); the repo's placeholder e-mail addresses are refused; the swarm gateway must be `visitor` + anonymous + exact origins | `src/config.ts` | `tests/config.test.ts` |
 
 ## Configuration
@@ -88,7 +89,10 @@ Every variable of this Worker is `SUPPORT_AGENT_*`; the swarm runtime underneath
 | `SUPPORT_AGENT_MODEL` | var | `claude-haiku-5-5` | The agent's model (required for `google` / `cloudflare`; `@cf/...` for `cloudflare`) |
 | `SUPPORT_AGENT_CLASSIFIER_MODEL` | var | = `MODEL` | The classifier's and the e-mail screener's model |
 | `SUPPORT_AGENT_AI_GATEWAY_ID` | var | - | Every provider through this Cloudflare AI Gateway: Anthropic at `env.AI.gateway(id).getUrl('anthropic')` + `/v1`, Google at `getUrl('google-ai-studio')` + `/v1beta`, Workers AI with `{ gateway: { id } }`. With the provider's key stored in the gateway (BYOK) no key secret is needed and none is sent |
-| `SUPPORT_AGENT_AI_GATEWAY_TOKEN` | secret | - | An Authenticated Gateway's token, sent as `cf-aig-authorization` |
+| `SUPPORT_AGENT_AI_GATEWAY_URL` | var | - | The gateway on a [custom domain](https://developers.cloudflare.com/ai-gateway/configuration/custom-domains/), e.g. `https://ai.dudko.dev`: used instead of the binding's URL (wins over `_ID` for Anthropic and Google). The host names the account and the gateway, so the provider's path follows the domain directly: Anthropic at `<url>/anthropic/v1/messages`, Google at `<url>/google-ai-studio/v1beta/...`. https only, no credentials, query or fragment; checked at startup. Not for `cloudflare` |
+| `SUPPORT_AGENT_CF_ACCESS_CLIENT_ID` / `_SECRET` | secret | - | A Cloudflare Access **service token**, for a custom domain behind Access: sent as `CF-Access-Client-Id` / `CF-Access-Client-Secret` on the gateway's requests only. Both or neither; only with `SUPPORT_AGENT_AI_GATEWAY_URL` |
+| `SUPPORT_AGENT_AI_GATEWAY_KEY_ALIAS` | var | the gateway's `default` | Which stored provider key (BYOK) the gateway uses: sent as `cf-aig-byok-alias` ([BYOK](https://developers.cloudflare.com/ai-gateway/configuration/bring-your-own-keys/)). `[A-Za-z0-9_-]`, with a gateway only |
+| `SUPPORT_AGENT_AI_GATEWAY_TOKEN` | secret | - | An Authenticated Gateway's token, sent as `cf-aig-authorization` (optional: with Access, the service token can be the credential) |
 | `SUPPORT_AGENT_ANTHROPIC_API_KEY` | secret | - | Required for `anthropic` unless the gateway holds the key |
 | `SUPPORT_AGENT_GOOGLE_API_KEY` | secret | - | Required for `google` unless the gateway holds the key |
 | `SUPPORT_AGENT_BASE_URL` | var | - | The provider's API base (a proxy; the e2e's scripted model). https, or http on loopback. Not with a gateway |
@@ -123,10 +127,30 @@ Nothing in this repository deploys or logs in. In order:
 
 1. **Anthropic**: a [Console](https://console.anthropic.com) workspace for this Worker only, with a
    monthly **spend limit**, and an API key in that workspace.
-2. **AI Gateway** (recommended): a gateway (e.g. `agent-support`) with the Anthropic key stored in
-   it (**BYOK**, Provider Keys) and **Authenticated Gateway** on; its token goes to
-   `SUPPORT_AGENT_AI_GATEWAY_TOKEN`. Then no `SUPPORT_AGENT_ANTHROPIC_API_KEY` is needed. Leave its response caching off; its logs hold
-   visitors' messages - keep their retention short.
+2. **AI Gateway** (recommended): a gateway (e.g. `ai-dudko-dev`) with the Anthropic key stored in
+   it (**BYOK**, Provider Keys) under an alias (e.g. `ai-dudko-dev-ant`; it goes to
+   `SUPPORT_AGENT_AI_GATEWAY_KEY_ALIAS` - without it the gateway uses the key named `default`).
+   Then no `SUPPORT_AGENT_ANTHROPIC_API_KEY` is needed.
+   - **Authenticated Gateway** on, if the default URL
+     (`https://gateway.ai.cloudflare.com/v1/<account>/<gateway>/anthropic/v1/messages`) answers a
+     request without credentials with anything but `401`: the custom domain's Access policy does
+     not cover the default URL. With it on, its token may go to `SUPPORT_AGENT_AI_GATEWAY_TOKEN`.
+   - **A custom domain** (e.g. `https://ai.dudko.dev`) in `SUPPORT_AGENT_AI_GATEWAY_URL`, behind
+     **Cloudflare Access**: create a **service token** (Zero Trust → Access → Service
+     credentials), and give the Access application a policy whose **action is Service Auth**
+     with that token as its rule (not **Allow**: an Allow policy asks for a person's login, and
+     a machine sending the token is sent to a login page). The token's two halves go to `SUPPORT_AGENT_CF_ACCESS_CLIENT_ID` /
+     `SUPPORT_AGENT_CF_ACCESS_CLIENT_SECRET`.
+   - **Caching off** for the chat (every answer is for one visitor). **Logs** hold visitors'
+     messages - keep their retention short.
+   - **The gateway's rate limit above what the bot can send**: one turn is a classifier call plus
+     the agent's steps (`maxStepsPerTask` 6; a skill read is a step) plus, with contact_author, the
+     screener - about 8 model calls at most, and `TURN_MAX_ATTEMPTS` (2) can run a failed turn
+     again. So the all-visitors limit `VISITOR_ALL_MESSAGES_PER_MINUTE` (120) x 8 calls = 960 model
+     calls a minute at most (1,920 with every turn retried): set the gateway's limit above that,
+     or lower `VISITOR_ALL_MESSAGES_PER_MINUTE` to (the gateway's limit per minute) / 8 (/ 16 to
+     cover retries). Otherwise a busy minute fails turns at the gateway instead of being answered
+     `429` by the bot.
 3. **Turnstile**: a widget for `agent.dudko.dev` and `localhost` (managed mode); its site key in
    `SUPPORT_AGENT_TURNSTILE_SITE_KEY` (and the page), its secret in
    `SUPPORT_AGENT_TURNSTILE_SECRET`.
@@ -142,9 +166,12 @@ Nothing in this repository deploys or logs in. In order:
    cd examples/support-cloudflare
    npx wrangler secret put VISITOR_SECRET                 # openssl rand -hex 32
    npx wrangler secret put SUPPORT_AGENT_TURNSTILE_SECRET
-   npx wrangler secret put SUPPORT_AGENT_AI_GATEWAY_TOKEN # or SUPPORT_AGENT_ANTHROPIC_API_KEY
+   npx wrangler secret put SUPPORT_AGENT_CF_ACCESS_CLIENT_ID
+   npx wrangler secret put SUPPORT_AGENT_CF_ACCESS_CLIENT_SECRET
+   npx wrangler secret put SUPPORT_AGENT_AI_GATEWAY_TOKEN # optional; or SUPPORT_AGENT_ANTHROPIC_API_KEY
    npx wrangler deploy \
-     --var SUPPORT_AGENT_AI_GATEWAY_ID:agent-support \
+     --var SUPPORT_AGENT_AI_GATEWAY_URL:https://ai.dudko.dev \
+     --var SUPPORT_AGENT_AI_GATEWAY_KEY_ALIAS:ai-dudko-dev-ant \
      --var SUPPORT_AGENT_AUTHOR_EMAIL:<the author's address> \
      --var SUPPORT_AGENT_EMAIL_FROM:support@dudko.dev
    ```
@@ -181,7 +208,8 @@ pnpm --filter support-cloudflare dev     # http://localhost:8787/?sitekey=1x0000
 
 `dev` writes `.wrangler.local.jsonc` - `wrangler.jsonc` without the `ai` binding, which is
 remote-only (a local run would ask for a login) - so `SUPPORT_AGENT_PROVIDER=cloudflare` and
-`SUPPORT_AGENT_AI_GATEWAY_ID` do not run locally; `anthropic` (with a key) and `google` do. The
+`SUPPORT_AGENT_AI_GATEWAY_ID` do not run locally (`SUPPORT_AGENT_AI_GATEWAY_URL` would, against the
+real gateway - keep it out of `.dev.vars` unless you mean to); `anthropic` (with a key) and `google` do. The
 page takes Turnstile's always-passing test site key with `?sitekey=`; `.dev.vars.example` has its
 test secret. Use `localhost`, not `127.0.0.1` (the `__Host-` cookie needs a secure context). A
 contact e-mail is not sent locally: Miniflare writes it to a `.eml` file and logs the path.

@@ -1,16 +1,32 @@
 // The models, built here as AI SDK objects (the core takes them as they are). One provider for
-// everything - SUPPORT_AGENT_PROVIDER - and, with SUPPORT_AGENT_AI_GATEWAY_ID, every call goes
-// through Cloudflare AI Gateway:
+// everything - SUPPORT_AGENT_PROVIDER - and, with SUPPORT_AGENT_AI_GATEWAY_ID or
+// SUPPORT_AGENT_AI_GATEWAY_URL, every call goes through Cloudflare AI Gateway:
 //
-//   anthropic   @ai-sdk/anthropic, base URL = env.AI.gateway(id).getUrl('anthropic') + '/v1'
-//   google      @ai-sdk/google,    base URL = env.AI.gateway(id).getUrl('google-ai-studio') + '/v1beta'
+//   anthropic   @ai-sdk/anthropic, base URL = <gateway>/anthropic + '/v1'
+//   google      @ai-sdk/google,    base URL = <gateway>/google-ai-studio + '/v1beta'
 //   cloudflare  workers-ai-provider over the AI binding, `{ gateway: { id } }`
 //
-// The gateway's URL is asked of the binding (it knows the account) once per isolate, when the first
-// call is made: the provider is given a placeholder base and a `fetch` that puts the gateway's in
-// its place. The provider's key may live in the gateway (BYOK): then no key is sent at all (the
-// SDK's header is dropped, the gateway adds the stored one). SUPPORT_AGENT_AI_GATEWAY_TOKEN, for
-// an Authenticated Gateway, goes as `cf-aig-authorization`.
+// <gateway>/<provider> is either env.AI.gateway(id).getUrl(provider) (the binding knows the
+// account: https://gateway.ai.cloudflare.com/v1/<account>/<gateway>/<provider>), asked once per
+// isolate when the first call is made, or - with SUPPORT_AGENT_AI_GATEWAY_URL, which wins - the
+// gateway's custom domain + '/' + provider. On a custom domain the host names the account and the
+// gateway, so the path drops both: https://ai.example.com/<provider>/... (Cloudflare's docs,
+// https://developers.cloudflare.com/ai-gateway/configuration/custom-domains/ - their example is
+// https://ai.example.com/openai/v1/chat/completions). The provider is given a placeholder base
+// and a `fetch` that puts the gateway's in its place.
+//
+// Security boundary: the gateway's credentials go ONLY on requests this fetch sends, and it sends
+// only to the gateway, under the provider's path (a request elsewhere, or one whose path climbs
+// out of it, is refused before anything leaves). Nothing else in the Worker (Turnstile, e-mail)
+// is given them. They are:
+//   - SUPPORT_AGENT_AI_GATEWAY_TOKEN, an Authenticated Gateway's token: `cf-aig-authorization`;
+//   - SUPPORT_AGENT_CF_ACCESS_CLIENT_ID / _SECRET, a Cloudflare Access service token for a custom
+//     domain behind Access: `CF-Access-Client-Id` / `CF-Access-Client-Secret`;
+//   - SUPPORT_AGENT_AI_GATEWAY_KEY_ALIAS, which stored key (BYOK) to use: `cf-aig-byok-alias`
+//     (https://developers.cloudflare.com/ai-gateway/configuration/bring-your-own-keys/).
+// The provider's key may live in the gateway (BYOK): then no key is sent at all (the SDK's header
+// is dropped; the gateway adds the stored key only when that header is absent). No error this
+// file raises carries a header's value.
 import { createAnthropic } from '@ai-sdk/anthropic'
 import { createGoogleGenerativeAI } from '@ai-sdk/google'
 import type { LanguageModel } from 'ai'
@@ -32,37 +48,59 @@ const NO_KEY = 'stored-in-the-gateway'
 const KEY_HEADER = { anthropic: 'x-api-key', 'google-ai-studio': 'x-goog-api-key' } as const
 
 export const gatewayFetch = (o: {
-  ai: IAiBinding | undefined
-  gatewayId: string
+  // The gateway by its id (the binding gives its URL) ...
+  ai?: IAiBinding | undefined
+  gatewayId?: string
+  // ... or at its custom domain (config.ts parsed it: https, no trailing slash). Wins.
+  gatewayUrl?: string
   provider: keyof typeof KEY_HEADER
   // The provider's key, or none (the gateway holds it).
   key?: string
   token?: string
+  access?: { clientId: string; clientSecret: string }
+  keyAlias?: string
   fetch?: typeof fetch
 }): typeof fetch => {
   let base: Promise<string> | undefined
   const doFetch = o.fetch ?? ((...a: Parameters<typeof fetch>) => globalThis.fetch(...a))
-  return (async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
-    if (!o.ai)
+  const resolve = (): Promise<string> => {
+    if (o.gatewayUrl) return Promise.resolve(`${o.gatewayUrl}/${o.provider}`)
+    if (!o.ai || !o.gatewayId) {
       throw new ConfigError(
         'SUPPORT_AGENT_AI_GATEWAY_ID needs the AI binding (wrangler.jsonc "ai")',
       )
-    base ??= o.ai
+    }
+    return o.ai
       .gateway(o.gatewayId)
       .getUrl(o.provider)
       .then((u) => u.replace(/\/+$/, ''))
-    base.catch(() => (base = undefined))
+  }
+  return (async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
     if (!url.startsWith(`${GATEWAY_PLACEHOLDER}/`)) {
       throw new Error('gateway fetch: a request outside the provider API')
     }
-    const target = (await base) + url.slice(GATEWAY_PLACEHOLDER.length)
+    base ??= resolve()
+    base.catch(() => (base = undefined))
+    const root = await base
+    const target = new URL(root + url.slice(GATEWAY_PLACEHOLDER.length))
+    // Only under the provider's path ('..' would climb out of it). The host cannot change: what
+    // is appended to the gateway's URL starts with '/' (checked above).
+    const rootUrl = new URL(root)
+    if (!target.pathname.startsWith(`${rootUrl.pathname.replace(/\/+$/, '')}/`)) {
+      throw new Error('gateway fetch: a request outside the provider API')
+    }
     const headers = new Headers(
       init?.headers ?? (input instanceof Request ? input.headers : undefined),
     )
     if (!o.key) headers.delete(KEY_HEADER[o.provider])
     if (o.token) headers.set('cf-aig-authorization', `Bearer ${o.token}`)
-    return doFetch(target, { ...init, headers })
+    if (o.keyAlias) headers.set('cf-aig-byok-alias', o.keyAlias)
+    if (o.access) {
+      headers.set('CF-Access-Client-Id', o.access.clientId)
+      headers.set('CF-Access-Client-Secret', o.access.clientSecret)
+    }
+    return doFetch(target.href, { ...init, headers })
   }) as typeof fetch
 }
 
@@ -76,7 +114,19 @@ export const buildModels = (
   ai: IAiBinding | undefined,
   o: { fetch?: typeof fetch } = {},
 ): IModels => {
-  const gw = cfg.gatewayId
+  const gw = cfg.gatewayId !== undefined || cfg.gatewayUrl !== undefined
+  const via = (provider: keyof typeof KEY_HEADER, key: string | undefined) =>
+    gatewayFetch({
+      ai,
+      provider,
+      ...(cfg.gatewayUrl ? { gatewayUrl: cfg.gatewayUrl } : {}),
+      ...(cfg.gatewayId ? { gatewayId: cfg.gatewayId } : {}),
+      ...(key ? { key } : {}),
+      ...(cfg.gatewayToken ? { token: cfg.gatewayToken } : {}),
+      ...(cfg.gatewayAccess ? { access: cfg.gatewayAccess } : {}),
+      ...(cfg.gatewayKeyAlias ? { keyAlias: cfg.gatewayKeyAlias } : {}),
+      ...(o.fetch ? { fetch: o.fetch } : {}),
+    })
   switch (cfg.provider) {
     case 'anthropic': {
       const p = createAnthropic({
@@ -84,14 +134,7 @@ export const buildModels = (
         ...(gw
           ? {
               baseURL: `${GATEWAY_PLACEHOLDER}/v1`,
-              fetch: gatewayFetch({
-                ai,
-                gatewayId: gw,
-                provider: 'anthropic',
-                ...(cfg.anthropicKey ? { key: cfg.anthropicKey } : {}),
-                ...(cfg.gatewayToken ? { token: cfg.gatewayToken } : {}),
-                ...(o.fetch ? { fetch: o.fetch } : {}),
-              }),
+              fetch: via('anthropic', cfg.anthropicKey),
             }
           : {
               ...(cfg.baseURL ? { baseURL: cfg.baseURL } : {}),
@@ -106,14 +149,7 @@ export const buildModels = (
         ...(gw
           ? {
               baseURL: `${GATEWAY_PLACEHOLDER}/v1beta`,
-              fetch: gatewayFetch({
-                ai,
-                gatewayId: gw,
-                provider: 'google-ai-studio',
-                ...(cfg.googleKey ? { key: cfg.googleKey } : {}),
-                ...(cfg.gatewayToken ? { token: cfg.gatewayToken } : {}),
-                ...(o.fetch ? { fetch: o.fetch } : {}),
-              }),
+              fetch: via('google-ai-studio', cfg.googleKey),
             }
           : {
               ...(cfg.baseURL ? { baseURL: cfg.baseURL } : {}),
@@ -130,7 +166,7 @@ export const buildModels = (
       }
       const p = createWorkersAI({
         binding: ai as unknown as Ai,
-        ...(gw ? { gateway: { id: gw } } : {}),
+        ...(cfg.gatewayId ? { gateway: { id: cfg.gatewayId } } : {}),
       })
       return {
         model: p(cfg.model as Parameters<typeof p>[0]),

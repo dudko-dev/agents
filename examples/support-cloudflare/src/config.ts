@@ -28,9 +28,16 @@ export interface ISupportConfig {
   provider: Provider
   model: string
   classifierModel: string
-  // Cloudflare AI Gateway: every provider's calls go through it.
+  // Cloudflare AI Gateway: every provider's calls go through it - by its id (the AI binding
+  // asks for its URL) or at its custom domain (`gatewayUrl`: the origin plus any path, no
+  // trailing slash, parsed once here).
   gatewayId?: string
+  gatewayUrl?: string
   gatewayToken?: string
+  // A Cloudflare Access service token for a custom domain behind Access (both or neither).
+  gatewayAccess?: { clientId: string; clientSecret: string }
+  // The BYOK key's alias in the gateway (`cf-aig-byok-alias`); the gateway's own default when unset.
+  gatewayKeyAlias?: string
   anthropicKey?: string
   googleKey?: string
   // The provider's API base (a proxy; the e2e's scripted model). Not with a gateway.
@@ -89,6 +96,26 @@ const endpoint = (env: Env, name: string): string | undefined => {
   return v
 }
 
+// The gateway's base URL on a custom domain: https only, no credentials, query or fragment.
+// Returned normalized (no trailing slash) - the one parse; model.ts only appends to it.
+const gatewayBase = (env: Env): string | undefined => {
+  const v = str(env, 'AI_GATEWAY_URL')
+  if (v === undefined) return undefined
+  let u: URL | undefined
+  try {
+    u = new URL(v)
+  } catch {
+    u = undefined
+  }
+  if (!u || u.protocol !== 'https:' || u.username || u.password || u.search || u.hash) {
+    // The variable's name only: never its value.
+    throw new ConfigError(
+      `${P}AI_GATEWAY_URL must be an https URL (the gateway's custom domain), without credentials, query or fragment`,
+    )
+  }
+  return `${u.origin}${u.pathname}`.replace(/\/+$/, '')
+}
+
 const email = (env: Env, name: string): string => {
   const v = str(env, name)
   if (!v) throw new ConfigError(`${P}${name} is required (an e-mail address, set at deploy time)`)
@@ -120,9 +147,45 @@ export const supportConfig = (env: Env): ISupportConfig => {
   if (gatewayId !== undefined && !/^[A-Za-z0-9_-]{1,64}$/.test(gatewayId)) {
     throw new ConfigError(`${P}AI_GATEWAY_ID must be a gateway's id ([A-Za-z0-9_-])`)
   }
+  const gatewayUrl = gatewayBase(env)
+  const gateway = gatewayId !== undefined || gatewayUrl !== undefined
   const baseURL = endpoint(env, 'BASE_URL')
-  if (baseURL && gatewayId) {
-    throw new ConfigError(`${P}BASE_URL and ${P}AI_GATEWAY_ID cannot both be set`)
+  if (baseURL && gateway) {
+    throw new ConfigError(`${P}BASE_URL cannot be set with ${P}AI_GATEWAY_ID or ${P}AI_GATEWAY_URL`)
+  }
+  if (gatewayUrl && provider === 'cloudflare') {
+    throw new ConfigError(
+      `${P}AI_GATEWAY_URL has no meaning for ${P}PROVIDER=cloudflare (the AI binding: use ${P}AI_GATEWAY_ID)`,
+    )
+  }
+  const accessId = str(env, 'CF_ACCESS_CLIENT_ID')
+  const accessSecret = str(env, 'CF_ACCESS_CLIENT_SECRET')
+  if ((accessId === undefined) !== (accessSecret === undefined)) {
+    throw new ConfigError(
+      `${P}CF_ACCESS_CLIENT_ID and ${P}CF_ACCESS_CLIENT_SECRET go together (both or neither)`,
+    )
+  }
+  if (accessId !== undefined && !gatewayUrl) {
+    throw new ConfigError(
+      `${P}CF_ACCESS_CLIENT_ID / _SECRET need ${P}AI_GATEWAY_URL (they are sent only to it)`,
+    )
+  }
+  if (
+    (accessId !== undefined && !/^[A-Za-z0-9._-]{1,128}$/.test(accessId)) ||
+    (accessSecret !== undefined && !/^[\x21-\x7e]{1,512}$/.test(accessSecret))
+  ) {
+    throw new ConfigError(`${P}CF_ACCESS_CLIENT_ID / _SECRET: not an Access service token`)
+  }
+  const gatewayKeyAlias = str(env, 'AI_GATEWAY_KEY_ALIAS')
+  if (gatewayKeyAlias !== undefined) {
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(gatewayKeyAlias)) {
+      throw new ConfigError(`${P}AI_GATEWAY_KEY_ALIAS must be a key alias ([A-Za-z0-9_-])`)
+    }
+    if (!gateway || provider === 'cloudflare') {
+      throw new ConfigError(
+        `${P}AI_GATEWAY_KEY_ALIAS needs ${P}AI_GATEWAY_ID or ${P}AI_GATEWAY_URL (provider anthropic or google)`,
+      )
+    }
   }
   if (baseURL && provider === 'cloudflare') {
     throw new ConfigError(
@@ -132,14 +195,14 @@ export const supportConfig = (env: Env): ISupportConfig => {
   const anthropicKey = str(env, 'ANTHROPIC_API_KEY')
   const googleKey = str(env, 'GOOGLE_API_KEY')
   // The key of the provider in use, unless the gateway holds it (BYOK). Never another provider.
-  if (provider === 'anthropic' && !anthropicKey && !gatewayId) {
+  if (provider === 'anthropic' && !anthropicKey && !gateway) {
     throw new ConfigError(
-      `${P}ANTHROPIC_API_KEY is required for ${P}PROVIDER=anthropic (or ${P}AI_GATEWAY_ID with the key stored in the gateway)`,
+      `${P}ANTHROPIC_API_KEY is required for ${P}PROVIDER=anthropic (or ${P}AI_GATEWAY_ID / ${P}AI_GATEWAY_URL with the key stored in the gateway)`,
     )
   }
-  if (provider === 'google' && !googleKey && !gatewayId) {
+  if (provider === 'google' && !googleKey && !gateway) {
     throw new ConfigError(
-      `${P}GOOGLE_API_KEY is required for ${P}PROVIDER=google (or ${P}AI_GATEWAY_ID with the key stored in the gateway)`,
+      `${P}GOOGLE_API_KEY is required for ${P}PROVIDER=google (or ${P}AI_GATEWAY_ID / ${P}AI_GATEWAY_URL with the key stored in the gateway)`,
     )
   }
   const turnstileSecret = str(env, 'TURNSTILE_SECRET')
@@ -161,7 +224,12 @@ export const supportConfig = (env: Env): ISupportConfig => {
     model,
     classifierModel,
     ...(gatewayId ? { gatewayId } : {}),
+    ...(gatewayUrl ? { gatewayUrl } : {}),
     ...(gatewayToken ? { gatewayToken } : {}),
+    ...(accessId && accessSecret
+      ? { gatewayAccess: { clientId: accessId, clientSecret: accessSecret } }
+      : {}),
+    ...(gatewayKeyAlias ? { gatewayKeyAlias } : {}),
     ...(anthropicKey ? { anthropicKey } : {}),
     ...(googleKey ? { googleKey } : {}),
     ...(baseURL ? { baseURL } : {}),

@@ -33,7 +33,8 @@ The runtime is `swarm-cloudflare`'s, re-exported as it is (`SessionDO`, `Limiter
 - `src/index.ts` - the Worker: bindings wired to the modules below. `src/worker.ts` - the fetch
   without bindings (config check, `guards.ts`, the swarm, `egress.ts`).
 - `src/config.ts` - every `SUPPORT_AGENT_*`; `swarmConfigProblem` (the gateway must be visitor +
-  anonymous + exact origins + no answer kinds). `src/model.ts` - the providers, AI Gateway.
+  anonymous + exact origins + no answer kinds). `src/model.ts` - the providers, AI Gateway (by id, or a custom domain behind Access: its
+  credentials go only to the gateway - a security boundary).
 - `src/agent.ts` - the agent's config and setup (ONE tool). `src/prompt.ts` - the system prompt
   (run-stable) and the fixed refusals. `src/skills.ts` - the three skills.
   `src/knowledge.generated.json` - GENERATED (`scripts/knowledge.mjs`, `--check` in `build`).
