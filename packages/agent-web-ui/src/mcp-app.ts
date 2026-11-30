@@ -10,6 +10,7 @@ import {
   mcpAppPolicyToken,
   type McpAppColorScheme,
 } from './mcp-app-policy.js'
+import type { AppView, ApprovalView } from './types.js'
 
 /**
  * MCP Apps, the host's side: the security core of `<McpAppFrame>`, as pure code - no React, no
@@ -1303,3 +1304,14 @@ export class McpAppSandboxLink {
     if (this.state !== 'broken') this.state = 'closed'
   }
 }
+
+/**
+ * A pending consent request of THIS frame (`ApprovalView.app.frame`, set by `useAgent`); for a
+ * request that names no frame (a host's own gate), one of this app's server and resource.
+ */
+export const isApprovalOfApp = (approval: ApprovalView, app: AppView): boolean =>
+  approval.status === 'pending' &&
+  approval.app !== undefined &&
+  (approval.app.frame !== undefined
+    ? approval.app.frame === app.id
+    : approval.app.server === app.server && approval.app.resourceUri === app.resourceUri)

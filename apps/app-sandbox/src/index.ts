@@ -1,9 +1,9 @@
-import { mcpAppSandboxResponse } from '@dudko.dev/agent-web-react/mcp-app-sandbox'
+import { mcpAppSandboxResponse } from '@dudko.dev/agent-web-ui/mcp-app-sandbox'
 
 /**
  * The Worker of https://agent-demo-apps.dudko.workers.dev: the MCP Apps sandbox page of the demo, on an
  * origin that is not the site's, so that an app the demo shows runs on an origin of its own and
- * never on agent.dudko.dev. Everything is the React package's `./mcp-app-sandbox` entry (the same
+ * never on agent.dudko.dev. Everything is the `./mcp-app-sandbox` entry of `@dudko.dev/agent-web-ui` (the same
  * handler the demo's `vite dev` / `vite preview` mount for the browser tests); this file adds the
  * path, the allowed hosts from the configuration, and HSTS.
  *

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { ReadAloudState, SpeakText, SpeechPlayback } from '../voice/speak.js'
-import { languageOfText } from '../voice/speak.js'
+import type { ReadAloudState, SpeakText, SpeechPlayback } from '@dudko.dev/agent-web-ui'
+import { languageOfText } from '@dudko.dev/agent-web-ui'
 
 export interface UseReadAloudReturn {
   /** The id of what is being read (a message's), or undefined. */

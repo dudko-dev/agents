@@ -3,7 +3,8 @@
 // Run with --human for a readable list. The order is the publish order: the browser core before
 // the React bindings that peer on it.
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
+import { withPublishedDeps } from './release-deps.mjs'
 
 const DIRS = ['agent', 'agent-web', 'agent-web-react']
 
@@ -24,14 +25,41 @@ const isPublished = (name, version) => {
 }
 
 const packages = DIRS.map((dir) => {
-  const pkg = JSON.parse(readFileSync(new URL(`../../packages/${dir}/package.json`, import.meta.url)))
+  const pkg = JSON.parse(
+    readFileSync(new URL(`../../packages/${dir}/package.json`, import.meta.url)),
+  )
   if (pkg.private) throw new Error(`packages/${dir} is private`)
   return { dir, name: pkg.name, version: pkg.version, tag: `${dir}-v${pkg.version}` }
 })
-const todo = packages.filter((p) => !isPublished(p.name, p.version))
+const unpublished = packages.filter((p) => !isPublished(p.name, p.version))
+
+// Every package of the workspace, published or not: a dependant is held back until the workspace
+// packages it pins at run time are on npm (`release-deps.mjs` says why).
+const workspace = new Map()
+for (const entry of readdirSync(new URL('../../packages/', import.meta.url), {
+  withFileTypes: true,
+})) {
+  if (!entry.isDirectory()) continue
+  try {
+    const pkg = JSON.parse(
+      readFileSync(new URL(`../../packages/${entry.name}/package.json`, import.meta.url)),
+    )
+    workspace.set(pkg.name, pkg)
+  } catch {
+    // A directory without a manifest is not a package.
+  }
+}
+const { publish: todo, held } = withPublishedDeps(unpublished, workspace, isPublished)
+for (const { pkg, missing } of held) {
+  // A warning, not a failure: what can go, goes; this one goes in the next release run. On
+  // stderr: stdout is the step's `$GITHUB_OUTPUT`.
+  const text = `not publishing ${pkg.name}@${pkg.version} yet: it depends on ${missing.join(', ')}, which is not on npm. Publish that first, then run the release again.`
+  console.error(process.argv.includes('--human') ? `HELD     ${text}` : `::warning::${text}`)
+}
 
 if (process.argv.includes('--human')) {
   for (const p of packages) {
+    if (held.some((h) => h.pkg === p)) continue
     console.log(`${todo.includes(p) ? 'PUBLISH' : 'on npm '}  ${p.name}@${p.version}  (${p.tag})`)
   }
 } else {

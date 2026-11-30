@@ -8,7 +8,7 @@ import {
   mcpAppPolicy,
   mcpAppPolicyToken,
   parseMcpAppSandboxHosts,
-} from '@dudko.dev/agent-web-react/mcp-app-sandbox'
+} from '@dudko.dev/agent-web-ui/mcp-app-sandbox'
 import { handleRequest, SANDBOX_PATH, type Env } from '../src/index.ts'
 
 // The sandbox Worker as Cloudflare runs it: its own wrangler.jsonc (one Custom Domain, no

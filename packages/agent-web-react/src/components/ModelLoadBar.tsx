@@ -1,4 +1,4 @@
-import type { ModelLoadState } from '../types.js'
+import type { ModelLoadState } from '@dudko.dev/agent-web-ui'
 
 export interface ModelLoadBarProps {
   load: ModelLoadState

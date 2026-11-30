@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { VirtualFile, VirtualFileSystem } from '@dudko.dev/agent-web'
-import { fileKindOf, fileNameOf } from '../file-kinds.js'
+import { fileKindOf, fileNameOf } from '@dudko.dev/agent-web-ui'
 import { useLabels, type AgentLabels, type AgentLabelsOverride } from '../labels.js'
-import type { WrittenFileView } from '../types.js'
+import type { WrittenFileView } from '@dudko.dev/agent-web-ui'
 import { useDialogLayer } from './dialog-layers.js'
 import {
   FILE_PREVIEW_CHARS,

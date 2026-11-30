@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createApprovalQueue, type ToolApprovalRequest } from '../dist/index.js'
+import { createApprovalQueue } from '../dist/index.js'
+import { type ToolApprovalRequest } from '@dudko.dev/agent-web'
 
 // The consent queue behind useAgent's approve / deny: the core's `toolApproval.onRequest`. A
 // request the core stops waiting for (its signal: the 5-minute bound, a stopped run) leaves the

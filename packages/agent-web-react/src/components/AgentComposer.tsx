@@ -29,14 +29,14 @@ import {
   longTextRoute,
   overflowOf,
   saveAttachments,
-} from '../composer.js'
+} from '@dudko.dev/agent-web-ui'
 import type { UseAgentReturn } from '../hooks/use-agent.js'
 import { useSpeechToText, type SpeechRecognizerLike } from '../hooks/use-speech-to-text.js'
 import { useAudioRecorder } from '../hooks/use-audio-recorder.js'
-import { audioExtensionOf, type RecordedAudio } from '../voice/record.js'
-import { downscaleImage, imageSizeOf } from '../image-resize.js'
+import { audioExtensionOf, type RecordedAudio } from '@dudko.dev/agent-web-ui'
+import { downscaleImage, imageSizeOf } from '@dudko.dev/agent-web-ui'
 import { useLabels, type AgentLabels, type AgentLabelsOverride } from '../labels.js'
-import type { ChatAttachment } from '../types.js'
+import type { ChatAttachment } from '@dudko.dev/agent-web-ui'
 import {
   AlertIcon,
   BoltIcon,

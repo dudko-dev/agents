@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { MEDIA_AUDIO_TYPES, MEDIA_IMAGE_TYPES, type VirtualFileSystem } from '@dudko.dev/agent-web'
 import { useLabels, type AgentLabelsOverride } from '../labels.js'
 import { ImageThumb } from './ImageViewer.js'
-import type { MediaView, TranscriptView } from '../types.js'
+import type { MediaView, TranscriptView } from '@dudko.dev/agent-web-ui'
 import { FileIcon } from './icons.js'
 
 /**

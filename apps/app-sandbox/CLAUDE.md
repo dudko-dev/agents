@@ -12,9 +12,10 @@ from the site's (`apps/worker`): its own `wrangler.jsonc`, its own Workers Build
 ## Principles
 
 - **The library is the page; this is a deployment of it.** Everything that matters - the page,
-  its script, the policy from the path, the headers, the 400 / 404 / 405 / 503 - is the React
-  package's `./mcp-app-sandbox` entry (`packages/agent-web-react/src/mcp-app-sandbox.ts`, a
-  security boundary with its own tests). `src/index.ts` adds the path (`/sandbox/v1`), the hosts
+  its script, the policy from the path, the headers, the 400 / 404 / 405 / 503 - is the
+  `./mcp-app-sandbox` entry of `@dudko.dev/agent-web-ui` (`packages/agent-web-ui/src/mcp-app-sandbox.ts`,
+  a security boundary with its own tests; the React package re-exports the same entry as
+  `@dudko.dev/agent-web-react/mcp-app-sandbox`). `src/index.ts` adds the path (`/sandbox/v1`), the hosts
   from `env.ALLOWED_HOST_ORIGINS` and HSTS. A change to what the page does goes into the library,
   with its tests, never here.
 - **One origin, one thing, never under dudko.dev.** `workers_dev: true` (its only address),
@@ -46,7 +47,8 @@ from the site's (`apps/worker`): its own `wrangler.jsonc`, its own Workers Build
 pnpm nx run-many -t typecheck format:check build test -p app-sandbox
 ```
 
-`pnpm nx build app-sandbox` builds the core and the React package first (`^build`).
+`pnpm nx build app-sandbox` builds the core and `@dudko.dev/agent-web-ui` first (`^build`) - not the
+React package, which the Worker no longer imports.
 
 ## Conventions
 

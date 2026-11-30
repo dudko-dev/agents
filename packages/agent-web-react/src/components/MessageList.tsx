@@ -8,8 +8,8 @@ import type {
   MediaView,
   ToolCallView,
   WrittenFileView,
-} from '../types.js'
-import { formatDuration, formatTokens } from './format.js'
+} from '@dudko.dev/agent-web-ui'
+import { formatDuration, formatTokens } from '@dudko.dev/agent-web-ui'
 import {
   BookIcon,
   BrainIcon,
@@ -23,9 +23,9 @@ import {
   WaveIcon,
 } from './icons.js'
 import { useReadAloud, type UseReadAloudReturn } from '../hooks/use-read-aloud.js'
-import { speakableText, type SpeakText } from '../voice/speak.js'
-import { attachmentsText } from '../chat-history.js'
-import { formatClock } from '../composer.js'
+import { speakableText, type SpeakText } from '@dudko.dev/agent-web-ui'
+import { attachmentsText } from '@dudko.dev/agent-web-ui'
+import { formatClock } from '@dudko.dev/agent-web-ui'
 import { FileChips, NamedFileChips, type FileChipsProps } from './FileChips.js'
 import { ImageThumb, ImageViewerProvider, type RenderImageViewer } from './ImageViewer.js'
 import { WorkspaceListingProvider, type WorkspacePreviewSettings } from './WorkspaceListing.js'

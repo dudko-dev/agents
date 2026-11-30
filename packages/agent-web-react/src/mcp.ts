@@ -53,12 +53,12 @@ export {
   elicitationConnectOptions,
   elicitationSettings,
   elicitationTimeoutOf,
-} from './elicitation.js'
+} from '@dudko.dev/agent-web-ui'
 export type {
   ElicitationQueue,
   ElicitationQueueOptions,
   PendingElicitation,
-} from './elicitation.js'
+} from '@dudko.dev/agent-web-ui'
 export type {
   BrowserOAuthProvider,
   BrowserOAuthProviderOptions,
@@ -78,4 +78,4 @@ export type {
   McpServerProtocol,
   McpServerResult,
   McpModule,
-} from './mcp-types.js'
+} from '@dudko.dev/agent-web-ui'

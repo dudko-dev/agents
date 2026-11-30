@@ -12,11 +12,11 @@ import {
   type ElicitationIssue,
   type ElicitationOutcomeReason,
   type PendingElicitation,
-} from '../elicitation.js'
+} from '@dudko.dev/agent-web-ui'
 import { useLabels, type AgentLabels, type AgentLabelsOverride } from '../labels.js'
-import type { McpElicitationResult } from '../mcp-types.js'
-import type { ElicitationView } from '../types.js'
-import { previewValue } from './format.js'
+import type { McpElicitationResult } from '@dudko.dev/agent-web-ui'
+import type { ElicitationView } from '@dudko.dev/agent-web-ui'
+import { previewValue } from '@dudko.dev/agent-web-ui'
 import { AlertIcon, ExternalIcon, QuestionIcon, XIcon } from './icons.js'
 
 export interface ElicitationPromptProps {

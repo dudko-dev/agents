@@ -1,6 +1,6 @@
 import { Fragment } from 'react'
 import type { ReactNode } from 'react'
-import type { ChatSummary } from '../chat-history.js'
+import type { ChatSummary } from '@dudko.dev/agent-web-ui'
 import type { UseChatHistoryReturn } from '../hooks/use-chat-history.js'
 import { useLabels, type AgentLabelsOverride } from '../labels.js'
 import { PlusIcon, XIcon } from './icons.js'

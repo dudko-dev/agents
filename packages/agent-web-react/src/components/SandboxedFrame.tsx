@@ -1,15 +1,13 @@
 import type { ReactNode } from 'react'
-import { buildSandboxedDocument, sandboxTokens } from '../html-preview.js'
+import {
+  buildSandboxedDocument,
+  clampFrameHeight,
+  FRAME_MAX_HEIGHT,
+  FRAME_MIN_HEIGHT,
+  sandboxTokens,
+} from '@dudko.dev/agent-web-ui'
 
-/** The frame's height is the host's: a number of pixels between these, never the content's wish. */
-export const FRAME_MIN_HEIGHT = 120
-export const FRAME_MAX_HEIGHT = 800
-
-export const clampFrameHeight = (height: number): number =>
-  Math.min(
-    FRAME_MAX_HEIGHT,
-    Math.max(FRAME_MIN_HEIGHT, Math.round(Number.isFinite(height) ? height : 300)),
-  )
+export { clampFrameHeight, FRAME_MAX_HEIGHT, FRAME_MIN_HEIGHT }
 
 export interface SandboxedFrameProps {
   /**

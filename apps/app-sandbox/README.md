@@ -2,7 +2,9 @@
 
 A Cloudflare Worker, private, never published. It serves ONE thing on its own host,
 **https://agent-demo-apps.dudko.workers.dev**: the MCP Apps sandbox page of
-[`@dudko.dev/agent-web-react/mcp-app-sandbox`](../../packages/agent-web-react/docs/chat.md#an-app-on-an-origin-of-its-own),
+[`@dudko.dev/agent-web-ui/mcp-app-sandbox`](../../packages/agent-web-ui/README.md) (the same entry the React package
+re-exports as `@dudko.dev/agent-web-react/mcp-app-sandbox`; how it works:
+[docs/chat.md](../../packages/agent-web-react/docs/chat.md#an-app-on-an-origin-of-its-own)),
 at `/sandbox/v1/<policy>`. The demo (https://agent.dudko.dev/demo/) and the app
 (https://agent.dudko.dev/app/, for a server whose apps the person turned on) frame it, so that an MCP App
 runs on an origin of its own - `agent-demo-apps.dudko.workers.dev`, never `agent.dudko.dev` - with storage
@@ -76,11 +78,11 @@ Every answer: `X-Robots-Tag: noindex, nofollow`, `X-Content-Type-Options: nosnif
    | Build command | `pnpm nx build app-sandbox` |
    | Deploy command | `npx wrangler deploy --config apps/app-sandbox/wrangler.jsonc` |
    | Builds for non-production branches | **off** (the demo's previews use the production sandbox; a preview of this Worker is never framed). If you keep it on, the command is `npx wrangler versions upload --config apps/app-sandbox/wrangler.jsonc` |
-   | Build watch paths (optional) | include `apps/app-sandbox/*`, `packages/agent-web-react/*`, `pnpm-lock.yaml` |
+   | Build watch paths (optional) | include `apps/app-sandbox/*`, `packages/agent-web-ui/*`, `pnpm-lock.yaml` |
    | Environment variables | none (the hosts are `vars` in `wrangler.jsonc`); the same Node as the site's project (≥ 22.6) |
 
-   The build builds the core, the React package (whose `./mcp-app-sandbox` entry the Worker
-   bundles) and this Worker - nothing of the demo or the site.
+   The build builds the core, `@dudko.dev/agent-web-ui` (whose `./mcp-app-sandbox` entry the
+   Worker bundles) and this Worker - nothing of the React package, the demo or the site.
 4. **The address.** The deploy turns on `agent-demo-apps.dudko.workers.dev` itself
    (`workers_dev: true`). No Custom Domain, no route, no DNS record: do not add one under
    `dudko.dev` (above).

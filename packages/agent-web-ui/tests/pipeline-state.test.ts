@@ -3,14 +3,12 @@ import { test } from 'node:test'
 import type { AgentEvent, PipelineDefinition, PipelineNodeRunner } from '@dudko.dev/agent-web'
 import {
   createInitialPipelineState,
-  createPipeline,
-  PipelineNodeError,
   pipelineNodeView,
   pipelineStateReducer,
   type PipelineAction,
-  type PipelineResult,
   type PipelineUiState,
 } from '../dist/pipeline.js'
+import { createPipeline, PipelineNodeError, type PipelineResult } from '@dudko.dev/agent-web'
 
 // The reducer against event sequences RECORDED FROM THE CORE'S OWN RUNNER: each test runs a real
 // `createPipeline` with a scripted `runNode` (no model), keeps every event it emitted, and folds

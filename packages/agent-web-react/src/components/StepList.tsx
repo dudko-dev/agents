@@ -9,7 +9,7 @@ import type {
   SubagentView,
   ToolCallView,
   UserNoteView,
-} from '../types.js'
+} from '@dudko.dev/agent-web-ui'
 import {
   formatDuration,
   formatProbability,
@@ -17,7 +17,7 @@ import {
   imagesInOutput,
   previewValue,
   webSearchOf,
-} from './format.js'
+} from '@dudko.dev/agent-web-ui'
 import {
   AlertIcon,
   AppIcon,

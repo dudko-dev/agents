@@ -959,7 +959,8 @@ in `e2e/apps.spec.ts` / `e2e/apps-sandbox.spec.ts`. Details:
 
 ### Build your own UI
 
-The components are a thin layer over the exported, **pure** reducer. Use it
+The components are a thin layer over the exported, **pure** reducer (it lives in
+[`@dudko.dev/agent-web-ui`](https://github.com/dudko-dev/agents/blob/main/packages/agent-web-ui/README.md), with no React, and is re-exported here). Use it
 directly if you'd rather render everything yourself:
 
 ```ts
@@ -1030,9 +1031,18 @@ the hooks keep them in step, with nothing to configure beyond a shared `memory`
 
 ```
 @dudko.dev/agent-web (peer)     →  the headless agent + providers + vault
+@dudko.dev/agent-web-ui         →  the UI logic without React: reducer, labels, helpers, CSS
 @dudko.dev/agent-web-react      →  useAgent / <AgentProvider> / components
 your app                        →  tools, credentials, and where the panel goes
 ```
+
+Everything of this package that does not need React - the reducer and its view types, the labels,
+the composer's and transcript's pure helpers, voice, saved chats, the security cores of the
+sandboxed frame and of MCP Apps, the MCP Apps sandbox page, the pipeline editor's logic and the
+stylesheets - lives in [`@dudko.dev/agent-web-ui`](https://github.com/dudko-dev/agents/blob/main/packages/agent-web-ui/README.md), a dependency of this package
+(installed with it; one copy on a page). Every name is still exported from here, from the same
+entries, and `styles.css` / `pipeline.css` are still at their paths: nothing changes for a React
+app. A front end for another framework builds on that package directly.
 
 The React package re-exports the core primitives you usually need
 (`createAgent`, `defineTool`, `VaultCredentialStore`, `createWebLLMModel`,

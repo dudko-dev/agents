@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { useLabels, type AgentLabels, type AgentLabelsOverride } from '../labels.js'
-import type { ApprovalView, SkillConsentView } from '../types.js'
-import { previewValue } from './format.js'
+import type { ApprovalView, SkillConsentView } from '@dudko.dev/agent-web-ui'
+import { previewValue } from '@dudko.dev/agent-web-ui'
 import { ArmedButton } from './ArmedButton.js'
 import { ShieldIcon } from './icons.js'
 

@@ -11,20 +11,20 @@ import {
   mcpAppSandboxProxyUrl,
   mcpAppSandboxShellCsp,
   mcpAppSandboxTarget,
-} from '../dist/index.js'
-import {
-  isMcpAppSandboxHost,
   MCP_APP_POLICY_MAX_ORIGINS,
   MCP_APP_POLICY_TOKEN_MAX_CHARS,
-  MCP_APP_SANDBOX_PERMISSIONS_POLICY,
   MCP_APP_SANDBOX_PROXY_READY,
   MCP_APP_SANDBOX_RESOURCE_READY,
-  MCP_APP_SANDBOX_SCRIPT,
   MCP_APP_SCHEME_PARAM,
   mcpAppPolicy,
   mcpAppPolicyOfToken,
   mcpAppPolicyOrigin,
   mcpAppPolicyToken,
+} from '../dist/mcp-app.js'
+import {
+  isMcpAppSandboxHost,
+  MCP_APP_SANDBOX_PERMISSIONS_POLICY,
+  MCP_APP_SANDBOX_SCRIPT,
   mcpAppSandboxHeaders,
   mcpAppSandboxPage,
   mcpAppSandboxResponse,

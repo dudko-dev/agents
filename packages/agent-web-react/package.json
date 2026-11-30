@@ -134,6 +134,9 @@
   "engines": {
     "node": ">=18"
   },
+  "dependencies": {
+    "@dudko.dev/agent-web-ui": "workspace:*"
+  },
   "peerDependencies": {
     "@dudko.dev/agent-web": ">=0.0.46",
     "react": ">=18",

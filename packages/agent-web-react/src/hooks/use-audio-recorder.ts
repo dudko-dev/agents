@@ -7,7 +7,7 @@ import {
   type RecordedAudio,
   type Recording,
   type RecordingDeps,
-} from '../voice/record.js'
+} from '@dudko.dev/agent-web-ui'
 
 export interface UseAudioRecorderOptions extends RecordingDeps {
   /** The longest recording (default five minutes): it is then stopped and kept. */

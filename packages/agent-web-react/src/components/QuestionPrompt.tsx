@@ -1,16 +1,16 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent, KeyboardEvent, ReactNode } from 'react'
 import type { AskUserAnswer } from '@dudko.dev/agent-web'
-import { formatCountdown } from '../elicitation.js'
+import { formatCountdown } from '@dudko.dev/agent-web-ui'
 import { useLabels, type AgentLabels, type AgentLabelsOverride } from '../labels.js'
 import {
   questionChoiceOf,
   questionOtherOf,
   type PendingQuestion,
   type QuestionOutcomeReason,
-} from '../questions.js'
-import type { QuestionView } from '../types.js'
-import { previewValue } from './format.js'
+} from '@dudko.dev/agent-web-ui'
+import type { QuestionView } from '@dudko.dev/agent-web-ui'
+import { previewValue } from '@dudko.dev/agent-web-ui'
 import { AlertIcon, CheckIcon, QuestionIcon, XIcon } from './icons.js'
 
 export interface QuestionPromptProps {

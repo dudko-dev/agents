@@ -4,7 +4,7 @@ import {
   followsAfterResize,
   followsAfterScroll,
   type ScrollMeasure,
-} from '../follow-scroll.js'
+} from '@dudko.dev/agent-web-ui'
 
 // useLayoutEffect warns during server rendering; a transcript only scrolls in the browser.
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect

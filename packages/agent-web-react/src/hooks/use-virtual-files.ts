@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import * as core from '@dudko.dev/agent-web'
 import type { VirtualFileInfo, VirtualFileSystem } from '@dudko.dev/agent-web'
-import { followOtherTabs } from '../util.js'
+import { followOtherTabs } from '@dudko.dev/agent-web-ui'
 
 export interface UseVirtualFilesReturn {
   files: VirtualFileInfo[]

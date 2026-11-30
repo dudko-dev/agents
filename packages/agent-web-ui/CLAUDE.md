@@ -1,0 +1,173 @@
+# @dudko.dev/agent-web-ui — instructions for Claude
+
+> Lives in the `dudko-dev/agents` monorepo at `packages/agent-web-ui`. The root `CLAUDE.md` has the
+> workspace commands (pnpm + nx) and the rules shared by all packages; this file is about this
+> package only.
+
+The framework-free UI logic of **`@dudko.dev/agent-web`**: everything of the chat (and the
+pipeline editor) that needs no React - the event → UI state reducer, the view types, the labels,
+the pure helpers, voice, saved chats, the security cores of the sandboxed frame and of MCP Apps,
+the MCP Apps sandbox page for a server, and the stylesheets. It was moved out of
+`@dudko.dev/agent-web-react` so that other front ends can be built on it: a web component
+(`<dd-agent-chat>`, `@dudko.dev/agent-web-element`) and thin Vue / Angular / Svelte bindings are
+the next consumers. `@dudko.dev/agent-web-react` takes it as a regular `dependency` and re-exports
+every name it exported before (its `tests/exports.test.ts` pins the list).
+
+## Principles
+
+- **No framework, no DOM UI.** Nothing here imports React, Vue, Angular, Svelte or any UI library,
+  and nothing creates a DOM node to show something. Web APIs are fine (IndexedDB, `MediaRecorder`,
+  `speechSynthesis`, `OffscreenCanvas`, `Request` / `Response`). `tests/entries.test.ts` checks
+  every built entry and chunk.
+- **The core is a peer.** `@dudko.dev/agent-web` (one core per page; type imports and a few runtime
+  helpers - `mcpAppOrigin`, `MEDIA_IMAGE_TYPES`, `normalizePipeline`, …). No other runtime
+  dependency at all, and no model provider, `ai` or `zod` at runtime.
+- **Headless-first.** The reducer (`agentStateReducer`) has no clock, no randomness and no I/O: the
+  host passes `at`. A new event field from the core maps to a new `AgentUiState` field + a reducer
+  case + a test, here.
+- **Strings are data.** Every user-visible string a component shows is in `AgentLabels` /
+  `defaultLabels` (or `PipelineLabels`); the state holds no UI text. A new label goes here AND in
+  the React package's `docs/chat.md` label reference (its `tests/chat.test.ts` fails otherwise) /
+  `docs/pipeline.md`.
+- **One copy on a page.** The React package imports this one (`external` in its tsup config) and
+  never bundles it - its `tests/entries.test.ts` fails on a copy. Don't re-implement anything of
+  this package in a binding.
+
+## Layout
+
+- Entries (tsup): `src/index.ts` (`.`), `src/mcp-app-entry.ts` (`./mcp-app`),
+  `src/mcp-app-sandbox.ts` (`./mcp-app-sandbox`), `src/pipeline.ts` (`./pipeline`),
+  `src/canvas/index.ts` (`./canvas`); `styles.css` and `pipeline.css` copied verbatim into `dist`.
+  The entries are `export *` of their modules: everything a module exports is public.
+- `src/state.ts` — `agentStateReducer`, `createInitialAgentState`, `AgentAction`, the small
+  selectors (`agentStatusOf`, `pendingApprovalsOf`, `subagentTree`, `lessonsOf`, …).
+- `src/types.ts` — `AgentUiState` and every view type (`StepView`, `ToolCallView`, `ChatMessage`,
+  `ApprovalView`, `ElicitationView`, `QuestionView`, `AppView`, …).
+- `src/labels.ts` — `AgentLabels`, `defaultLabels`, `AgentLabelsOverride`, `mergeLabels` (nested
+  groups merged key by key). The React provider / `useLabels` are the React package's.
+- `src/composer.ts` — the message box's pure helpers: slash commands, attachment kinds / refusals
+  / bounds, notices, the chip menus (`menuSections`, `menuKeyTarget`), the long-text rule
+  (`boxLength`, `longTextRoute`, `insertionFits`, `isOneCharacter`, `overflowOf`, `textExcerpt`,
+  `excerptNote`, `lineCountOf`, `saveAttachments`, `freeAttachmentPath`, `withAttachments`).
+  The rules behind them are in the React package's `CLAUDE.md` ("The message box's limit"): ONE
+  character typed into a full box is not inserted, longer text is attached whole, never cut - and
+  never a `maxLength`.
+- `src/named-files.ts` — the workspace files a finished answer names (`pathsNamedIn`,
+  `namedFilesOf`). The scan is LINEAR whatever the model writes (one pass over backtick runs, no
+  back-reference regex) and reads at most `NAMED_FILES_TEXT_MAX` characters; only what the
+  workspace's listing has, never a read or a fetch. `tests/named-files.test.ts` times it on texts
+  built to make a regex crawl.
+- `src/follow-scroll.ts` — `followsAfterScroll` / `followsAfterResize`: when the transcript keeps
+  following an answer (a move up by the person, however small, stops it).
+- `src/prompt-arming.ts` — `createPromptArming`: a "yes" to an MCP App counts only after 500 ms
+  shown, uncovered and still, and from a press that began after that.
+- `src/approval-queue.ts`, `src/questions.ts`, `src/elicitation.ts` — the consent queue, the
+  model's questions (`createQuestionQueue`, `askUserWith`, `withoutOwnWords` - the reducer's
+  first step: a person's own words never stay in the steps, a saved chat or the event log; a new
+  core wording that is label-only is added to `askUserOutputKept` deliberately) and a server's
+  questions (`createElicitationQueue`, `elicitationConnectOptions` - OFF adds no key at all -, the
+  form's pure half held to the core's own validator). No SDK, no core `./mcp`.
+- `src/mcp-types.ts` — structural types of the core's OPTIONAL `./mcp` subpath (types only:
+  `ConnectedMcp`, `McpHttpServerConfig`, `McpAppsConnectionLike`, …). Never a value import of it.
+- `src/chat-history.ts` — `ChatHistoryStore` (raw IndexedDB, memory fallback; the connection
+  closed on `versionchange`, let go on `close`: another tab's deletion or upgrade is never held
+  up), `chatTitle`, and the merge of two tabs' saves (`mergeChatRecord`, `saveChat` - one
+  readwrite transaction, `putMerged` -, `unchangedSince`, `ownUnsaved`): this tab's new messages by
+  identity, each placed by when its turn began (`ChatMessage.startedAt`), only inserts.
+- `src/util.ts` — `errMessage`, `followOtherTabs` (coalesced change notices from other tabs),
+  `remoteAnswerOf`.
+- `src/file-kinds.ts`, `src/image-resize.ts` (`downscaleImage`), `src/format.ts` (tokens,
+  durations, `webSearchOf`, `imagesInOutput`).
+- `src/voice/` — `record.ts` (`startRecording`: the permission asked only there, EVERY track
+  stopped when a recording ends - stopped, cancelled, cut at `maxMs`, failed; `pickRecordingType`,
+  `micProblemOf`), `recognizer.ts` (`SpeechRecognizerLike`, `createRecordingRecognizer`: one final
+  result, `abort` sends nothing), `speak.ts` (`speakableText` - code never spelled out -,
+  `splitForSpeech`, `languageOfText`, `createBrowserSpeaker`, `createAudioSpeaker` over revoked
+  `blob:` URLs). `tests/voice.test.ts`.
+- `src/html-preview.ts` — the sandboxed frame's security core (below), and the frame's height
+  bounds (`clampFrameHeight`).
+- `src/mcp-app.ts`, `src/mcp-app-policy.ts`, `src/mcp-app-sandbox.ts` — MCP Apps (below).
+- `src/pipeline/` — `state.ts` (`pipelineStateReducer`, `pipelineNodeView`), `edit.ts` (pure
+  editing helpers: edges and the entry kept consistent, the same object back when nothing
+  changes), `codegen.ts` (`pipelineToCode`), `labels.ts` (`PipelineLabels`, its own object, not
+  `AgentLabels`).
+- `src/canvas/` — the generic canvas's maths (`geometry.ts`) and strings (`labels.ts`). It knows
+  nothing about agents and imports NOTHING (`tests/canvas.test.ts`): liftable as it is.
+- `src/styles.css` / `src/pipeline.css` — `awr-` classes, `--awr-*` custom properties, light +
+  dark defaults, `[data-awr-theme]`. `pipeline.css` stands on its own (no `@import`; the React
+  package's `tests/entries.test.ts` checks its names). The React package copies both from this
+  package's `dist` at build time (`dist/styles.css`, `dist/pipeline.css` there) - edit them HERE.
+- `tests/` — `node --test` over `dist` (the build runs first). The React-rendered parts of the same
+  features stay in the React package's tests and e2e.
+
+## Security boundaries
+
+Each guard below has a `guard …` test here AND a browser test in the React package's `e2e/`
+(hostile pages, a hostile MCP App, counted endpoints), and a change needs a mutation check: the
+test must fail with its guard taken out. Never weaken one to make a test pass.
+
+- **The sandboxed frame** (`html-preview.ts`): `sandboxTokens` (empty or `allow-scripts`, never
+  `allow-same-origin`, never a navigation, popup, form, modal or download token), `sandboxedCsp`
+  (no network source, `frame-src 'none'`), `withCspFirst`, `buildSandboxedDocument` (the SHELL: the
+  untrusted document is framed by a document of ours whose `frame-src 'none'` is the only thing that
+  stops a frame navigating itself), `tokenizeHtml`. Tests: `tests/files.test.ts`; the frame element
+  itself in the React package's `tests/files.test.ts` and `e2e/files.spec.ts`. Never render a
+  workspace file by `blob:` / `data:` URL or as markup. `fileKindOf`: only the core's image types
+  are pictures; SVG is source.
+- **The MCP Apps frame** (`mcp-app.ts`, page side): `mcpAppCsp` (the app's policy from its
+  resource's declared origins ONLY, each re-checked with the core's `mcpAppOrigin`; frames /
+  workers / `<base>` never granted; `'wasm-unsafe-eval'` always and `'unsafe-eval'` never),
+  `buildMcpAppDocument` (the policy first, one inner `sandbox="allow-scripts"` frame with the same
+  policy first in it, `MCP_APP_RELAY` by window, never the reserved `ui/notifications/sandbox-*`),
+  `McpAppBridge` (an allow-list of methods, parameters checked, `MCP_APP_MAX_IN_FLIGHT`, nothing
+  but `ping` before `ui/initialize`, the tool's input / result once after `initialized`;
+  `ui/download-file` / `sampling/createMessage` only with a handler), the link and message
+  checks, `appDisplayModeAllowed` / `appGestureOf` (full screen only for an app that declared it,
+  right after the person acted in its frame), downloads (`appDownloadRefusal`: programs,
+  scripts, HTML / SVG / XML), `appHeightCap` / `nextAppHeightCap`, `isApprovalOfApp` (a request
+  is its frame's), and the link to a sandbox page (`mcpAppSandboxTarget` - another origin,
+  `https` or loopback `http`, `{server}` only as a DNS label -, `buildMcpAppSandboxShell` - no
+  script, `frame-src` = the proxy's exact URL -, `McpAppSandboxLink` - source AND origin, one
+  handshake). Never add `allow-same-origin`, an `allow` attribute, or a method to the allow-list
+  without its consent and a test. Tests: `tests/apps.test.ts`, `tests/apps-features.test.ts`,
+  `tests/app-prompts.test.ts`, `tests/apps-sandbox.test.ts`.
+- **`mcp-app-policy.ts`** — shared by the page and the sandbox page, pure, NO imports (a Worker
+  bundles it): `mcpAppPolicy` (`mcpAppCsp` is built on it: the two cannot differ), the policy as
+  a PATH segment (`mcpAppPolicyToken` / `mcpAppPolicyOfToken`, canonical, strict), the sandbox
+  message names, the colour scheme, and `mcpAppPolicyOrigin` - a COPY of the core's
+  `mcpAppOrigin`: `tests/apps-sandbox.test.ts` holds them to the same lines and answers. Change
+  both.
+- **The sandbox page** (`mcp-app-sandbox.ts`, the `./mcp-app-sandbox` entry, for a SERVER): the
+  page and `MCP_APP_SANDBOX_SCRIPT` (binds to the first ancestor on an allowed host that sends
+  `sandbox-resource-ready`, once; writes the app into an `allow-scripts allow-same-origin` frame;
+  relays to exact origins; ignores `sandbox` / `csp` / `permissions`), its headers (the app's
+  policy + `frame-ancestors`), `parseMcpAppSandboxHosts` (exact origins, one-label `*`
+  patterns), `mcpAppSandboxResponse` (Request → Response; 400 / 404 / 405 / 503; `?scheme=`).
+  No core, no import but the policy module: `tests/entries.test.ts` checks the entry and its
+  chunks. `apps/app-sandbox` deploys it; the demo's Vite servers mount it (through the React
+  package's re-export).
+- **The model's questions and a server's questions** are consent boundaries too:
+  `withoutOwnWords` and the elicitation queue each have tests and a mutation check
+  (`tests/questions.test.ts`, `tests/elicitation.test.ts`).
+
+## Commands
+
+```bash
+pnpm nx typecheck @dudko.dev/agent-web-ui     # tsc --noEmit (nx builds the core first)
+pnpm nx format:check @dudko.dev/agent-web-ui  # prettier
+pnpm nx build @dudko.dev/agent-web-ui         # tsup → dist (ESM + CJS + d.ts) + styles.css, pipeline.css
+pnpm nx test @dudko.dev/agent-web-ui          # node --test tests/*.test.ts (nx builds first)
+```
+
+A change here is a change to the React package too: run its checks and its browser tests
+(`pnpm affected`, or `pnpm check`), since its components draw this package's state.
+
+## Conventions
+
+- Prettier: no semicolons, single quotes, trailing commas, width 100.
+- Intra-package imports use `.js` specifiers.
+- Docs: the README (entries, what each part is for). The fields of the state, the labels and the
+  security boundaries are documented for hosts in the React package's `docs/chat.md` and
+  `docs/pipeline.md` - a new state field, label or guard goes there too, in the same pull request.
+- Not in `.github/scripts/release-plan.mjs` yet: the owner sets the package up on npm first, and a
+  release pull request adds it. Do not bump its version in a feature change.

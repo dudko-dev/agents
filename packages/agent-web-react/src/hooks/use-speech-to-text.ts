@@ -1,26 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-/** The slice of the Web Speech API recognizer this hook drives. */
-export interface SpeechRecognizerLike {
-  lang: string
-  continuous: boolean
-  interimResults: boolean
-  start(): void
-  stop(): void
-  abort?(): void
-  onresult: ((ev: SpeechResultEventLike) => void) | null
-  /**
-   * `error` is the Web Speech API's code (`not-allowed`, `audio-capture`, `network`, ...) or a
-   * recognizer's own; `message`, when given, is what to say - in the host's words.
-   */
-  onerror: ((ev: { error?: string; message?: string }) => void) | null
-  onend: (() => void) | null
-}
+import type { SpeechRecognizerLike } from '@dudko.dev/agent-web-ui'
 
-interface SpeechResultEventLike {
-  resultIndex: number
-  results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }>
-}
+export type { SpeechRecognizerLike }
 
 export interface UseSpeechToTextOptions {
   /** BCP-47 language (default: the page's `navigator.language`). */

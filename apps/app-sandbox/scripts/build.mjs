@@ -1,4 +1,4 @@
-// The Worker's bundle: src/index.ts and the React package's `./mcp-app-sandbox` entry it imports,
+// The Worker's bundle: src/index.ts and `@dudko.dev/agent-web-ui`'s `./mcp-app-sandbox` entry it imports,
 // in one ES module, dist/index.js, which wrangler.jsonc names as `main`. Built the way wrangler
 // builds a Worker (esbuild, platform `browser`, the conditions `workerd`, `worker`, `browser`).
 // Fails on a `node:*` import (there is no `nodejs_compat`), on React or the agent core ending up

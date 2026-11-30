@@ -1,16 +1,16 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { VirtualFile, VirtualFileSystem } from '@dudko.dev/agent-web'
-import { fileKindOf, fileNameOf, type FileKind } from '../file-kinds.js'
+import { fileKindOf, fileNameOf, type FileKind } from '@dudko.dev/agent-web-ui'
 import {
   HTML_PREVIEW_MAX_CHARS,
   linkedFilesOf,
   tokenizeHtml,
   type SourceToken,
-} from '../html-preview.js'
+} from '@dudko.dev/agent-web-ui'
 import { useLabels, type AgentLabels, type AgentLabelsOverride } from '../labels.js'
-import { namedFilesOf, pathsNamedIn, NAMED_FILES_MAX } from '../named-files.js'
-import type { WrittenFileView } from '../types.js'
+import { namedFilesOf, pathsNamedIn, NAMED_FILES_MAX } from '@dudko.dev/agent-web-ui'
+import type { WrittenFileView } from '@dudko.dev/agent-web-ui'
 import {
   ChevronUpIcon,
   CodeIcon,

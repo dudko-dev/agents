@@ -68,6 +68,12 @@ export const PAGES = [
     'A canvas editor for graphs of agents: the PipelineEditor component, the usePipeline hook and its pure reducer, the canvas, the editing helpers and every label.',
   ],
   [
+    'packages/agent-web-ui/README.md',
+    'ui/index',
+    'Framework-free UI logic',
+    'The part of the React bindings that needs no React: the headless reducer from agent events to UI state, every UI string, the pure helpers, voice, saved chats, the sandboxed frame and MCP Apps security cores, the sandbox page for a server and the stylesheets - for any front end.',
+  ],
+  [
     'examples/README.md',
     'deploy/index',
     'Deploy the Node agent',
