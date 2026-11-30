@@ -15,7 +15,7 @@ const hu: Catalog = {
   'prov.qwen': 'Az Alibaba Cloud Qwen-modelljei.',
   'prov.kimi': 'A Moonshot AI Kimi-modelljei.',
   'prov.local':
-    'A saját szervere: Ollama, LM Studio, llama.cpp, vLLM. Kulcs nélkül; semmi sem hagyja el a számítógépét.',
+    'A saját szervere: Ollama, LM Studio, llama.cpp, vLLM. Általában kulcs nélkül; ha ezen a számítógépen fut, semmi sem hagyja el a számítógépet.',
   'prov.localName': 'Helyi szerver',
   'key.title': 'Csatlakozás: {provider}',
   'key.apiKey': 'API-kulcs',
@@ -36,7 +36,7 @@ const hu: Catalog = {
   'key.apiKeyOptionalHint': 'Csak ha a szerver kér egyet. Csak erre a címre kerül elküldésre.',
   'key.window': 'Kontextusablak (token)',
   'key.windowHint':
-    'Ahogy a szerver a modellt futtatja. Üresen: amit a szerver megad, különben 8192.',
+    'Adja meg azt az ablakot, amellyel a szervert elindította (az alábbi súgó megmondja, hogyan). Üresen: amit a szerver megad, különben 4096.',
   'key.tools': 'Eszközhívások',
   'key.toolsHint': 'Ha bizonytalan, hagyja az elsőt: bármely modellel működik.',
   'key.images': 'Képek',
@@ -52,12 +52,17 @@ const hu: Catalog = {
     'A cím ellenőrzéséhez az alkalmazás lekéri a szervertől a modellek listáját. Ezután a cím és a kulcs titkosítva kerül tárolásra ebben a böngészőben.',
   'local.test': 'Kapcsolat tesztelése',
   'local.testing': 'Tesztelés…',
-  'local.testOk': 'A szerver válaszol. Modellek: {models}',
+  'local.testOk': 'A(z) {url} címen lévő szerver válaszol. Modellek: {count} - {models}',
   'local.help.title': 'Így indítsa el a szerverét ehhez az oldalhoz',
   'local.help.intro':
     'Az alkalmazás közvetlenül ebből az oldalból hívja a szervert: semmi sem megy át másokon. Indítsa el a szervert, engedélyezze neki ezt az oldalt ({origin}), majd adja meg fent a címét.',
   'local.help.address': 'Cím:',
   'local.help.allow': 'Engedélyezze neki ezt az oldalt:',
+  'local.help.ollamaMac': 'macOS-alkalmazás: futtassa ezt, majd indítsa újra az Ollamát:',
+  'local.help.ollamaLinux':
+    'Linux-szolgáltatás: futtassa a systemctl edit ollama.service parancsot, adja hozzá ezt a sort a [Service] alá, majd systemctl daemon-reload, és indítsa újra az Ollamát:',
+  'local.help.lmstudioApp':
+    'Az alkalmazásban: Developer → Server Settings → Enable CORS. Vagy indítsa a szervert így:',
   'local.help.llamaNote':
     'Minden oldalt elfogad, kivéve ha --tools, --agent vagy MCP mellett fut; az újabb változatok a 9931-es porton figyelnek.',
   'local.help.window':
@@ -101,6 +106,8 @@ const hu: Catalog = {
   'err.localUrlUserinfo':
     'Ne írjon felhasználónevet vagy jelszót a címbe: a kulcsot a saját mezőjébe adja meg.',
   'err.localUrlQuery': 'A címet ? és # nélkül adja meg.',
+  'err.localUrlOutside':
+    'Az alkalmazás nem küldött kérést a szerver címén ({base}) kívülre: csak ez a cím kapja meg a kulcsot.',
   'err.localWindow': 'A kontextusablak tokenek száma, legalább 2048.',
   'err.localNoModels':
     'A szerver válaszol, de nincs csevegőmodellje. Előbb töltsön le vagy be egyet (például ollama pull llama3.2).',

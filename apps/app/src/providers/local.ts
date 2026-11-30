@@ -3,7 +3,13 @@ import type { ProviderDef } from './def.ts'
 import { errorObjectOf } from './def.ts'
 import { ProviderError, type ProviderErrorCode } from './errors.ts'
 import { probeNoCors, providerFetch, type Fetch } from './http.ts'
-import { checkLocalUrl, isLoopbackUrl, isUnderBase, type LocalUrlProblem } from './local-url.ts'
+import {
+  addressSpaceOf,
+  checkLocalUrl,
+  isUnderBase,
+  type AddressSpace,
+  type LocalUrlProblem,
+} from './local-url.ts'
 import { CHAT_ONLY, type Credential, type CredentialField } from './types.ts'
 
 /**
@@ -19,8 +25,14 @@ import { CHAT_ONLY, type Credential, type CredentialField } from './types.ts'
  * `LOCAL_DEFAULT_WINDOW`.
  */
 
-/** The window when neither the person nor the listing says one (Ollama's default is 4,096). */
-export const LOCAL_DEFAULT_WINDOW = 8192
+/**
+ * The window when neither the person nor the listing says one: Ollama's own default on a machine
+ * with less than 24 GiB of VRAM (docs.ollama.com/context-length, read 2026-11-30: 4k under 24 GiB,
+ * 32k up to 48 GiB, 256k above). Never more than the server may really use - what Ollama does with
+ * a prompt past its window (drop or cut, silently or not) is NOT checked here; the form asks for
+ * the window the server was started with.
+ */
+export const LOCAL_DEFAULT_WINDOW = 4096
 /** The bounds of a window a person may type. */
 export const LOCAL_WINDOW_RANGE = { min: 2048, max: 10_000_000 } as const
 
@@ -114,25 +126,32 @@ export const localFactsOf = (
   }
 }
 
+/** A `fetch` that takes what the page's `fetch` takes (a `Request` too). */
+export type AnyFetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
+
 /**
  * The page's `fetch` for this server only: a request to anything but the checked base URL is
- * refused before it leaves (the key would go with it), and redirects are errors (`providerFetch`).
+ * refused before it leaves (the key would go with it) - in words, `local-url-outside` -, and
+ * redirects are errors (`providerFetch`). A `Request` goes on as it is, with its own headers and
+ * body (only its URL is read here).
  */
 export const guardedFetch =
-  (base: string, fetchImpl: Fetch = providerFetch) =>
+  (base: string, fetchImpl: AnyFetch = providerFetch) =>
   (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const url =
       typeof input === 'string' ? input : input instanceof URL ? input.href : (input as Request).url
-    if (!isUnderBase(url, base)) return Promise.reject(new ProviderError('local-url-invalid'))
-    return fetchImpl(url, init)
+    if (!isUnderBase(url, base))
+      return Promise.reject(new ProviderError('local-url-outside', undefined, { base }))
+    return fetchImpl(input instanceof URL ? input.href : input, init)
   }
 
 /** The settings that let a page of another origin call each server, by its usual port. */
 export const LOCAL_SERVERS = [
   { name: 'Ollama', port: 11434, fix: (origin: string) => `OLLAMA_ORIGINS=${origin}` },
-  { name: 'LM Studio', port: 1234, fix: () => 'Enable CORS (lms server start --cors)' },
+  { name: 'LM Studio', port: 1234, fix: () => 'lms server start --cors' },
   // CORS is on by default (`--cors-origins *`); it falls back to localhost only with `--tools`,
-  // `--agent` or MCP - then ONE origin must be named (a list is sent as one header value).
+  // `--agent` or MCP (its README, read 2026-11-30) - then name ONE origin (that a list would be
+  // sent as one header value is NOT checked).
   {
     name: 'llama.cpp',
     port: 9931,
@@ -170,18 +189,29 @@ export const corsFixFor = (base: string, origin: string): string => {
 const pageOrigin = (): string =>
   typeof location === 'undefined' ? 'https://agent.dudko.dev' : location.origin
 
+/** The browser's permission for each place a host can be (`addressSpaceOf`); none for public. */
+export const PERMISSION_OF: Record<AddressSpace, 'loopback-network' | 'local-network' | undefined> =
+  {
+    loopback: 'loopback-network',
+    local: 'local-network',
+    public: undefined,
+  }
+
 /**
- * Whether the browser's permission for this site to reach this device (`loopback-network`) or the
- * local network (`local-network`) is refused - Chrome's Local Network Access, split in two since
- * Chrome 145. The legacy name `local-network-access` is NEVER queried: in older Chrome that query
- * crashes the renderer, and a try / catch cannot stop it (Chrome's LNA guide, read 2026-11-30).
- * Unknown (another browser, no such permission): false.
+ * Whether the browser's permission for this site to reach the server's host is refused - Chrome's
+ * Local Network Access: `loopback-network` for this device, `local-network` for the local network
+ * (chosen by the host, `addressSpaceOf`, never by the scheme), nothing at all for a public host
+ * (no such permission applies to it). The legacy name `local-network-access` is NEVER queried: in
+ * older Chrome that query crashes the renderer, and a try / catch cannot stop it (Chrome's LNA
+ * guide, developer.chrome.com/docs/modern-web-guidance/guides/security/local-network-access, read
+ * 2026-11-30). Unknown (another browser, no such permission): false.
  */
-export const localNetworkDenied = async (loopback: boolean): Promise<boolean> => {
+export const localNetworkDenied = async (base: string): Promise<boolean> => {
+  const name = PERMISSION_OF[addressSpaceOf(base)]
+  if (!name) return false
   const permissions = typeof navigator === 'undefined' ? undefined : navigator.permissions
   if (!permissions?.query) return false
   try {
-    const name = loopback ? 'loopback-network' : 'local-network'
     const status = await permissions.query({ name } as unknown as PermissionDescriptor)
     return status.state === 'denied'
   } catch {
@@ -197,7 +227,7 @@ export const localNetworkDenied = async (loopback: boolean): Promise<boolean> =>
 export const unreachableError = async (base: string, fetchImpl: Fetch): Promise<ProviderError> => {
   if (typeof navigator !== 'undefined' && navigator.onLine === false)
     return new ProviderError('offline')
-  if (await localNetworkDenied(isLoopbackUrl(base)))
+  if (await localNetworkDenied(base))
     return new ProviderError('local-blocked', undefined, { url: base })
   const reached = await probeNoCors(`${base}/models`, fetchImpl)
   return reached

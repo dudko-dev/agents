@@ -898,42 +898,66 @@ pnpm nx typecheck app && pnpm nx format:check app
   llama.cpp's `llama-server`, vLLM, any other), called from the page on `@ai-sdk/openai-compatible`
   like every provider - no relay. Its credential is the form's fields, all in the vault:
   `baseUrl`, an optional `apiKey`, `window`, `tools` (`prompted` | `native`), `images` (`no` |
-  `yes`). The guards, each a test in `tests/local.test.ts` with a mutation check:
+  `yes`). On this computer nothing leaves it; at an https address elsewhere that server gets what
+  any provider gets - never say "nothing leaves" without "on this computer". The guards, each a
+  test in `tests/local.test.ts` (the run's own `toolMode`: `e2e/local-server.spec.ts`) with a
+  mutation check:
   - The address (`checkLocalUrl`, applied where every URL is made - `localBaseUrlOf` - not only in
     the form): `http:` / `https:` only; plain http ONLY to `localhost` / `127.0.0.1` - the two
     loopback names `connect-src` lists, never widened (a LAN `http://192.168.…`, `[::1]`,
     `0.0.0.0`, `localhost.evil.example` are refused with the reason: mixed content and the CSP);
     https to any host; no user info, query or fragment; no path → `/v1`; a pasted endpoint is cut
-    to its base.
+    to its base - the root when it was the whole path, never `/v1` in its place. Each refusal says
+    its cause: `javascript:1` (`name:digits`, a known scheme) is another scheme, `https:host` (no
+    `//`) a mistyped address.
   - The key only to that base: the chat model's `fetch` is `guardedFetch` (a URL not under the
-    base - `isUnderBase`: same origin, the base's path - is refused before it leaves), on top of
+    base - `isUnderBase`: same origin, the base's path - is refused before it leaves, as
+    `local-url-outside`; a `Request` goes on whole, its headers and body kept), on top of
     `providerFetch`; no key = no `Authorization` header. The listing sends it in a header only.
-  - Why nothing answered (`unreachableError`): Chrome's `loopback-network` / `local-network`
-    permission refused (`local-blocked`; NEVER query the legacy `local-network-access` - it
-    crashes older Chrome's renderer, try / catch cannot stop it); else a plain `no-cors` probe
-    (`probeNoCors`: no key - a no-cors request drops `Authorization` -, no credentials, no
-    referrer) - answered: CORS refused (`local-cors`, with the server's setting guessed by the
-    port, `corsFixFor`); not answered: `local-unreachable` (it also says Safari cannot). A browser
-    refuses a `no-cors` request whose redirect mode is not `follow`, so `providerFetch` follows
-    redirects for a no-cors request without a key - and for nothing else.
+  - Why nothing answered (`unreachableError`): the browser's permission refused (`local-blocked`)
+    - asked by the HOST (`addressSpaceOf`: `loopback-network` for this device, `https://localhost`
+    included; `local-network` for a private address or `*.local`; nothing for a public host, which
+    is never said to be blocked). NEVER query the legacy `local-network-access`: it crashes older
+    Chrome's renderer, try / catch cannot stop it (Chrome's LNA guide, read 2026-11-30). Else a
+    plain `no-cors` probe (`probeNoCors`: no key - a no-cors request drops `Authorization` -, no
+    credentials, no referrer) - answered: CORS refused (`local-cors`, with the server's setting
+    guessed by the port, `corsFixFor`); not answered: `local-unreachable` (it also says Safari
+    cannot). A browser refuses a `no-cors` request whose redirect mode is not `follow`, so
+    `providerFetch` follows redirects for a no-cors request with `credentials: 'omit'` and no
+    Authorization - and for nothing else (`tests/mcp.test.ts` pins it).
   - Safe defaults: `tools: false` (no native tool calls) → the run's `toolMode: 'prompted'`
     (`runFacts().prompted`; the core's mode is one per run - a run with one such role is prompted
     throughout; a per-model mode would be a core seam), helpers likewise (`helperConfig`);
     `vision: false`; the window - the person's, else the listing's (vLLM `max_model_len`;
-    `context_length` & co.; NOT llama-server's `n_ctx_train`), else `LOCAL_DEFAULT_WINDOW` (8,192).
+    `context_length` & co.; NOT llama-server's `n_ctx_train`, nothing else of its `meta`), else
+    `LOCAL_DEFAULT_WINDOW` (4,096: Ollama's documented default under 24 GiB of VRAM, read
+    2026-11-30 - never more than the server may really use; what Ollama does past it is not
+    checked).
   - Roles: `localClass` - no family, the version is the size the id names (Smart = the biggest);
-    `RANK_DATA.own`: free (cost 0), quality 2; `cloud` leads Smart's keys, so Smart is never a
-    local model while a cloud one is connected; below `minWindow` a local model loses every role.
+    `RANK_DATA.own`: free (cost 0), quality 2. In Auto across providers `cloud` leads Smart's keys
+    (Smart is never a local model while a cloud one is connected) and `native` (native tool calls)
+    comes next in every tier, before `fits` / `cheap` - and a model without them never takes a
+    role from a native one by being unused (`acrossPicks`): a prompted-only model takes an Auto
+    role only when nothing native is connected, so connecting one never makes a cloud run
+    prompted. With "Auto across providers" off - the person's choice - Auto is the chat
+    provider's own three (`autoPicks`), the local server's included, Smart too.
   - Its name is a word ("Local server"): `PROVIDERS.local.label` is a getter set by the i18n
     provider (`setLocalServerName`), so every place that shows a provider's name shows it
     translated. The key form shows its help (`LocalServerHelp`: each server's setting with the
-    page's origin) and "Test connection" (`ProviderDef.form`: lists, stores nothing).
-  - `e2e/local-server.spec.ts` runs a REAL OpenAI-compatible server on loopback
+    page's origin; the sentences around the commands are `local.help.*`, the commands and
+    LM Studio's own menu words are not translated) and "Test connection" (`ProviderDef.form`:
+    lists, stores nothing; says the address as used, how many models and the first few).
+  - `e2e/local-server.spec.ts` runs a scripted OpenAI-compatible HTTP server on loopback
     (`e2e/local-llm.ts`, another port than the app: CORS applies): connect, list, a turn in the
     prompted mode (no `tools` in any body; `find_tools` then `fs_list` as text), the key only to
     it, CORS refused / nothing listening / refused addresses in words, the form at 320 / 390 /
-    1280 px. Under `test:e2e:site`: no CSP violation.
-  How to run each server for the app: the README's "A local server" (dated).
+    1280 px (`LOCAL_RENDERS=<dir>` writes the form, a test that answered and CORS refused, dark,
+    at 320 / 390 / 1280). Under `test:e2e:site`: no CSP violation. It runs on an http loopback page, so the
+    real path - an https page calling `http://localhost` (mixed content, Chrome's Local Network
+    Access prompt, `targetAddressSpace`, which the app does not set) - is NOT checked here: check
+    it once in a real browser.
+  How to run each server for the app, what was checked (with the source and date) and what was
+  not: the README's "A local server".
 - A new image provider: `ProviderDef.image` (`is`, `rank`, `references` - from its docs, dated -, `build`) with
   `capabilities: CHAT_AND_IMAGES`, its listing keeping the image models (bump `LISTING_SCHEMA` in
   `models/tiers.ts` when what is kept of a listing changes: stored listings are then read again),

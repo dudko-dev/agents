@@ -27,6 +27,8 @@ export type ProviderErrorCode =
   | 'local-url-insecure'
   | 'local-url-userinfo'
   | 'local-url-query'
+  /** A request of the chat model to a URL not under the server's address: refused, never sent. */
+  | 'local-url-outside'
   /** The server answers, but lists no chat model (none pulled / loaded). */
   | 'local-no-models'
   /** The window typed is not a number of tokens in range. */
@@ -93,6 +95,7 @@ export const errorMessageKey = (code: ProviderErrorCode): MessageKey =>
       'local-url-insecure': 'err.localUrlInsecure',
       'local-url-userinfo': 'err.localUrlUserinfo',
       'local-url-query': 'err.localUrlQuery',
+      'local-url-outside': 'err.localUrlOutside',
       'local-window': 'err.localWindow',
       'local-no-models': 'err.localNoModels',
     }) as const

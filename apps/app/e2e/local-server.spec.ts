@@ -1,3 +1,5 @@
+import { mkdirSync } from 'node:fs'
+import { join } from 'node:path'
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
 import { freePort, startLocalLlm, type LocalLlm, type LocalLlmCall } from './local-llm.ts'
@@ -73,6 +75,12 @@ test('connect, list the models, chat a turn with tools in the prompted mode - on
   await page.getByText('How to start your server for this page').click()
   await expect(page.locator('.localhelp')).toContainText(`OLLAMA_ORIGINS=${appOrigin}`)
   await expect(page.locator('.localhelp')).toContainText('lms server start --cors')
+  // The sentences around the commands come from the catalog; the commands stay the servers' own.
+  await expect(page.locator('.localhelp')).toContainText('macOS app: run this, then restart Ollama')
+  await expect(page.locator('.localhelp')).toContainText('add this line under [Service]')
+  await expect(page.locator('.localhelp')).toContainText(
+    'In the app: Developer → Server Settings → Enable CORS',
+  )
   await expect(page.locator('.localhelp')).toContainText(`--cors-origins ${appOrigin}`)
   await expect(page.locator('.localhelp')).toContainText(`--allowed-origins '["${appOrigin}"]'`)
   await expect(page.locator('.localhelp')).toContainText('Safari')
@@ -80,11 +88,13 @@ test('connect, list the models, chat a turn with tools in the prompted mode - on
   await expect(page.getByLabel('Tool calls')).toHaveValue('prompted')
   await expect(page.getByLabel('Pictures')).toHaveValue('no')
 
-  await page.getByLabel('Server address').fill(server.url)
+  // A pasted endpoint: cut to its base, and the base said.
+  await page.getByLabel('Server address').fill(`${server.url}/models`)
   await page.getByRole('button', { name: 'Test connection' }).click()
-  await expect(page.getByRole('status').filter({ hasText: 'The server answers' })).toContainText(
-    'llama3.1:70b, qwen2.5:7b, llama3.2:3b',
-  )
+  await expect(
+    page.getByRole('status').filter({ hasText: `The server at ${server.url} answers` }),
+  ).toContainText('Models: 3 - llama3.1:70b, qwen2.5:7b, llama3.2:3b')
+  await page.getByLabel('Server address').fill(server.url)
   await page.getByRole('button', { name: 'Connect', exact: true }).click()
   await expect(tier(page, 'smart')).toHaveText('llama3.1:70b')
   await expect(tier(page, 'medium')).toHaveText('qwen2.5:7b')
@@ -214,4 +224,47 @@ test('the form and its help at 320, 390 and 1280 px: no sideways scroll', async 
       .evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height)))
       expect(box, `${width}px`).toBeGreaterThanOrEqual(40)
   }
+})
+
+/** Where the renders go when asked for (`LOCAL_RENDERS=<dir>`): dark, at twice the pixels. */
+const RENDERS = process.env.LOCAL_RENDERS
+
+test.describe('renders', () => {
+  test.use({ colorScheme: 'dark', deviceScaleFactor: 2 })
+  test('the form with its help, a test that answered, CORS refused - at 320, 390 and 1280 px', async ({
+    page,
+    baseURL,
+  }) => {
+    test.skip(!RENDERS, 'LOCAL_RENDERS=<dir> writes them')
+    mkdirSync(RENDERS!, { recursive: true })
+    const appOrigin = new URL(baseURL!).origin
+    server = await startLocalLlm({ cors: appOrigin })
+    const refusing = await startLocalLlm({})
+    try {
+      for (const width of [320, 390, 1280]) {
+        await page.setViewportSize({ width, height: 900 })
+        await openForm(page)
+        await page.getByText('How to start your server for this page').click()
+        await page.getByLabel('Server address').fill(server.url)
+        // The whole page from its top (a sticky header scrolled with the page would cut it).
+        const shot = async (name: string) => {
+          await page.evaluate(() => window.scrollTo(0, 0))
+          await page.screenshot({
+            path: join(RENDERS!, `local-${name}-${width}.png`),
+            fullPage: true,
+          })
+        }
+        await shot('form-help')
+        await page.getByRole('button', { name: 'Test connection' }).click()
+        await expect(page.getByRole('status').filter({ hasText: 'answers' })).toBeVisible()
+        await shot('test-ok')
+        await page.getByLabel('Server address').fill(refusing.url)
+        await page.getByRole('button', { name: 'Test connection' }).click()
+        await expect(page.getByRole('alert')).toContainText('(CORS)')
+        await shot('cors-refused')
+      }
+    } finally {
+      await refusing.close()
+    }
+  })
 })

@@ -12,12 +12,14 @@ import { id, name, tokens } from './common.ts'
  * names answer it in OpenAI's shape (`{ object: 'list', data: [{ id, … }] }`) with variants this
  * tolerates (read from their docs and sources, 2026-11-30):
  * - vLLM: `data[].max_model_len` - the window the server runs the model with.
- * - llama.cpp's `llama-server`: `data[].meta` (`n_ctx_train`: the window the model was TRAINED
- *   with, not the one the server was started with - not used), and a second list `models[]`
- *   (`name` / `model`) beside `data`.
+ * - llama.cpp's `llama-server`: `data[].meta`, `null` while the model loads (`n_ctx_train`: the
+ *   window the model was TRAINED with, not the one the server was started with - not used; its
+ *   README documents no other window there), and a second list `models[]` (`name` / `model`)
+ *   beside `data` (seen in its sources, not in its README).
  * - LM Studio, Ollama: ids only (Ollama's `GET /v1/models`; its native `/api/tags` is not read).
  * - Others: a bare array of models, `models[]` alone, a window as `context_length`,
- *   `context_window` or `max_context_length`.
+ *   `context_window` or `max_context_length` (OpenRouter-style and LM Studio's native API names;
+ *   not checked against a server of the four).
  * A model that does not fit is left out; a page with no list at all is `bad-response`.
  */
 const Window = tokens.optional()
@@ -30,8 +32,6 @@ const Model = z.object({
   context_length: Window,
   context_window: Window,
   max_context_length: Window,
-  // `null` while llama-server loads the model.
-  meta: z.object({ n_ctx: Window }).partial().nullable().optional(),
 })
 type RawModel = z.infer<typeof Model>
 
@@ -49,12 +49,7 @@ const itemsOf = (body: unknown): unknown[] => {
 }
 
 const windowOf = (m: RawModel): number | undefined =>
-  m.max_model_len ??
-  m.context_length ??
-  m.context_window ??
-  m.max_context_length ??
-  m.meta?.n_ctx ??
-  undefined
+  m.max_model_len ?? m.context_length ?? m.context_window ?? m.max_context_length ?? undefined
 
 /**
  * The models of a listing, with what the person said of them (`localFactsOf`): whether tool calls

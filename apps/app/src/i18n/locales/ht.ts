@@ -15,7 +15,7 @@ const ht: Catalog = {
   'prov.qwen': 'Modèl Qwen ki soti nan Alibaba Cloud.',
   'prov.kimi': 'Modèl Kimi ki soti nan Moonshot AI.',
   'prov.local':
-    'Pwòp sèvè pa w: Ollama, LM Studio, llama.cpp, vLLM. Pa gen kle; anyen pa kite òdinatè w.',
+    'Pwòp sèvè pa w: Ollama, LM Studio, llama.cpp, vLLM. Souvan pa gen kle; si l sou òdinatè sa a, anyen pa kite òdinatè a.',
   'prov.localName': 'Sèvè lokal',
   'key.title': 'Konekte {provider}',
   'key.apiKey': 'Kle API',
@@ -35,7 +35,8 @@ const ht: Catalog = {
   'key.apiKeyOptional': 'Kle API (si w vle)',
   'key.apiKeyOptionalHint': 'Sèlman si sèvè a mande youn. Li voye sèlman nan adrès sa a.',
   'key.window': 'Fenèt kontèks (token)',
-  'key.windowHint': 'Jan sèvè a fè modèl la mache. Vid: sa sèvè a bay, sinon 8 192.',
+  'key.windowHint':
+    'Mete fenèt sèvè a te demare avè l la (èd ki anba a di kijan). Vid: sa sèvè a bay, sinon 4 096.',
   'key.tools': 'Apèl zouti',
   'key.toolsHint': 'Si w pa sèten, kite premye a: li mache ak nenpòt modèl.',
   'key.images': 'Imaj',
@@ -51,12 +52,17 @@ const ht: Catalog = {
     'Pou tcheke adrès la, aplikasyon an mande sèvè a lis modèl li yo. Apre sa, adrès la ak kle a anrejistre ankripte nan navigatè sa a.',
   'local.test': 'Teste koneksyon an',
   'local.testing': 'N ap teste…',
-  'local.testOk': 'Sèvè a reponn. Modèl: {models}',
+  'local.testOk': 'Sèvè ki nan {url} reponn. Modèl: {count} - {models}',
   'local.help.title': 'Kijan pou lanse sèvè w pou paj sa a',
   'local.help.intro':
     'Aplikasyon an rele sèvè a dirèkteman sot nan paj sa a: anyen pa pase nan men lòt moun. Lanse sèvè a, kite l aksepte paj sa a ({origin}), epi antre adrès li anwo a.',
   'local.help.address': 'Adrès:',
   'local.help.allow': 'Kite l aksepte paj sa a:',
+  'local.help.ollamaMac': 'Aplikasyon macOS: kouri sa a, epi relanse Ollama:',
+  'local.help.ollamaLinux':
+    'Sèvis Linux: kouri systemctl edit ollama.service, ajoute liy sa a anba [Service], apre sa systemctl daemon-reload epi relanse Ollama:',
+  'local.help.lmstudioApp':
+    'Nan aplikasyon an: Developer → Server Settings → Enable CORS. Oswa lanse sèvè a konsa:',
   'local.help.llamaNote':
     'Li aksepte tout paj sof si l ap mache ak --tools, --agent oswa MCP; nouvo vèsyon yo koute sou pò 9931.',
   'local.help.window':
@@ -98,6 +104,8 @@ const ht: Catalog = {
   'err.localUrlUserinfo':
     'Pa mete non itilizatè oswa modpas nan adrès la: antre kle a nan pwòp chan pa l.',
   'err.localUrlQuery': 'Antre adrès la san ? ni #.',
+  'err.localUrlOutside':
+    'Aplikasyon an pa voye okenn demann deyò adrès sèvè a ({base}): se sèlman adrès sa a ki resevwa kle a.',
   'err.localWindow': 'Fenèt kontèks la se yon kantite token, apati 2 048.',
   'err.localNoModels':
     'Sèvè a reponn, men li pa gen okenn modèl chat. Telechaje oswa chaje youn anvan (pa egzanp ollama pull llama3.2).',

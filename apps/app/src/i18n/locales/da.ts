@@ -15,7 +15,7 @@ const da: Catalog = {
   'prov.qwen': 'Qwen-modeller fra Alibaba Cloud.',
   'prov.kimi': 'Kimi-modeller fra Moonshot AI.',
   'prov.local':
-    'Din egen server: Ollama, LM Studio, llama.cpp, vLLM. Ingen nøgle; intet forlader din computer.',
+    'Din egen server: Ollama, LM Studio, llama.cpp, vLLM. Som regel ingen nøgle; kører den på denne computer, forlader intet computeren.',
   'prov.localName': 'Lokal server',
   'key.title': 'Forbind {provider}',
   'key.apiKey': 'API-nøgle',
@@ -36,7 +36,8 @@ const da: Catalog = {
   'key.apiKeyOptional': 'API-nøgle (valgfri)',
   'key.apiKeyOptionalHint': 'Kun hvis serveren beder om en. Den sendes kun til denne adresse.',
   'key.window': 'Kontekstvindue (tokens)',
-  'key.windowHint': 'Som serveren kører modellen. Tom: hvad serveren oplyser, ellers 8.192.',
+  'key.windowHint':
+    'Angiv det vindue, serveren blev startet med (hjælpen nedenfor viser hvordan). Tom: hvad serveren oplyser, ellers 4.096.',
   'key.tools': 'Værktøjskald',
   'key.toolsHint': 'Er du i tvivl, så behold den første: den virker med alle modeller.',
   'key.images': 'Billeder',
@@ -52,12 +53,17 @@ const da: Catalog = {
     'For at tjekke adressen beder appen serveren om dens liste over modeller. Derefter gemmes adressen og nøglen krypteret i denne browser.',
   'local.test': 'Test forbindelsen',
   'local.testing': 'Tester…',
-  'local.testOk': 'Serveren svarer. Modeller: {models}',
+  'local.testOk': 'Serveren på {url} svarer. Modeller: {count} - {models}',
   'local.help.title': 'Sådan starter du din server til denne side',
   'local.help.intro':
     'Appen kalder serveren direkte fra denne side: intet går gennem andre. Start serveren, lad den acceptere denne side ({origin}), og indtast derefter dens adresse ovenfor.',
   'local.help.address': 'Adresse:',
   'local.help.allow': 'Lad den acceptere denne side:',
+  'local.help.ollamaMac': 'macOS-appen: kør dette, og genstart så Ollama:',
+  'local.help.ollamaLinux':
+    'Linux-tjeneste: kør systemctl edit ollama.service, tilføj denne linje under [Service], kør så systemctl daemon-reload og genstart Ollama:',
+  'local.help.lmstudioApp':
+    'I appen: Developer → Server Settings → Enable CORS. Eller start serveren med:',
   'local.help.llamaNote':
     'Den accepterer alle sider, medmindre den kører med --tools, --agent eller MCP; nyere versioner lytter på port 9931.',
   'local.help.window':
@@ -99,6 +105,8 @@ const da: Catalog = {
   'err.localUrlUserinfo':
     'Sæt ikke brugernavn eller adgangskode i adressen: indtast nøglen i dens eget felt.',
   'err.localUrlQuery': 'Indtast adressen uden ? eller #.',
+  'err.localUrlOutside':
+    'Appen sendte ingen forespørgsel uden for serverens adresse ({base}): kun den adresse får nøglen.',
   'err.localWindow': 'Kontekstvinduet er et antal tokens, fra 2.048 og op.',
   'err.localNoModels':
     'Serveren svarer, men har ingen chatmodel. Hent eller indlæs en først (for eksempel ollama pull llama3.2).',

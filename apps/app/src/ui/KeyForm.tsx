@@ -1,7 +1,8 @@
-import { useId, useState, type FormEvent } from 'react'
+import { Fragment, useId, useState, type FormEvent } from 'react'
 import { useI18n } from '../i18n/react.tsx'
 import { asProviderError, type ProviderError } from '../providers/errors.ts'
 import { toUserError } from '../providers/user-error.ts'
+import { checkLocalUrl } from '../providers/local-url.ts'
 import { PROVIDERS, listModels } from '../providers/registry.ts'
 import type { Credential, ProviderId } from '../providers/types.ts'
 
@@ -66,7 +67,7 @@ export const KeyForm = ({
   const [missing, setMissing] = useState<string[]>([])
   const [checking, setChecking] = useState(false)
   const [testing, setTesting] = useState(false)
-  const [tested, setTested] = useState<string[] | undefined>()
+  const [tested, setTested] = useState<{ url: string; names: string[] } | undefined>()
   const [error, setError] = useState<ProviderError | undefined>()
 
   /** The filled fields, or undefined (and the empty required ones marked) when one is missing. */
@@ -106,7 +107,12 @@ export const KeyForm = ({
     setTested(undefined)
     try {
       const listing = await listModels(provider, credential)
-      setTested(listing.models.map((m) => m.label))
+      // The address as the app will use it (a pasted endpoint is cut to its base, no path → /v1).
+      const checked = checkLocalUrl(credential.baseUrl ?? '')
+      setTested({
+        url: checked.ok ? checked.url : (credential.baseUrl ?? ''),
+        names: listing.models.map((m) => m.label),
+      })
     } catch (err) {
       setError(asProviderError(err))
     } finally {
@@ -186,7 +192,13 @@ export const KeyForm = ({
       {error && <ErrorText error={error} />}
       {tested && (
         <p className="note keyform__tested" role="status">
-          {t('local.testOk', { models: tested.join(', ') })}
+          {t('local.testOk', {
+            url: tested.url,
+            count: tested.names.length,
+            models:
+              tested.names.slice(0, TESTED_NAMES).join(', ') +
+              (tested.names.length > TESTED_NAMES ? ', …' : ''),
+          })}
         </p>
       )}
       <div className="keyform__actions">
@@ -208,6 +220,12 @@ export const KeyForm = ({
   )
 }
 
+/** How many of the listed models "Test connection" names (then "…"; the count says how many). */
+const TESTED_NAMES = 5
+
+/** The help's sentences that go with a command. */
+type HelpKey = 'local.help.ollamaMac' | 'local.help.ollamaLinux' | 'local.help.lmstudioApp'
+
 /**
  * How to start each server so that this page may call it: its usual address, and the setting that
  * allows this page's origin (from each server's docs, read 2026-11-30). The commands are the
@@ -216,31 +234,38 @@ export const KeyForm = ({
 const LocalServerHelp = ({ more }: { more: string }) => {
   const { t } = useI18n()
   const origin = typeof location === 'undefined' ? 'https://agent.dudko.dev' : location.origin
-  const rows: { name: string; url: string; allow: string[]; note?: 'local.help.llamaNote' }[] = [
+  // Each way to let the server accept this page: a sentence of the catalog (where one is needed)
+  // and the server's own command, never translated.
+  const rows: {
+    name: string
+    url: string
+    allow: { say?: HelpKey; code?: string }[]
+    note?: 'local.help.llamaNote'
+  }[] = [
     {
       name: 'Ollama',
       url: 'http://localhost:11434/v1',
       allow: [
-        `OLLAMA_ORIGINS=${origin} ollama serve`,
-        `macOS: launchctl setenv OLLAMA_ORIGINS "${origin}"`,
-        `Linux: systemctl edit ollama.service → Environment="OLLAMA_ORIGINS=${origin}"`,
+        { code: `OLLAMA_ORIGINS=${origin} ollama serve` },
+        { say: 'local.help.ollamaMac', code: `launchctl setenv OLLAMA_ORIGINS "${origin}"` },
+        { say: 'local.help.ollamaLinux', code: `Environment="OLLAMA_ORIGINS=${origin}"` },
       ],
     },
     {
       name: 'LM Studio',
       url: 'http://localhost:1234/v1',
-      allow: ['Developer → Server Settings → Enable CORS', 'lms server start --cors'],
+      allow: [{ say: 'local.help.lmstudioApp' }, { code: 'lms server start --cors' }],
     },
     {
       name: 'llama.cpp (llama-server)',
       url: 'http://localhost:8080/v1',
-      allow: [`llama-server -m model.gguf --port 8080 --cors-origins ${origin}`],
+      allow: [{ code: `llama-server -m model.gguf --port 8080 --cors-origins ${origin}` }],
       note: 'local.help.llamaNote',
     },
     {
       name: 'vLLM',
       url: 'http://localhost:8000/v1',
-      allow: [`vllm serve <model> --allowed-origins '["${origin}"]'`],
+      allow: [{ code: `vllm serve <model> --allowed-origins '["${origin}"]'` }],
     },
   ]
   return (
@@ -256,9 +281,10 @@ const LocalServerHelp = ({ more }: { more: string }) => {
             </p>
             <p className="hint">{t('local.help.allow')}</p>
             {r.allow.map((a) => (
-              <code key={a} className="localhelp__cmd">
-                {a}
-              </code>
+              <Fragment key={a.say ?? a.code}>
+                {a.say && <p className="hint">{t(a.say)}</p>}
+                {a.code && <code className="localhelp__cmd">{a.code}</code>}
+              </Fragment>
             ))}
             {r.note && <p className="hint">{t(r.note)}</p>}
           </li>

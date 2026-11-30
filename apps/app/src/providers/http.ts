@@ -14,11 +14,14 @@ export const providerFetch = (input: RequestInfo | URL, init?: RequestInit): Pro
  * A `no-cors` request (the local server's probe, `probeNoCors`): browsers refuse one whose
  * redirect mode is not `follow` (Chromium: "Failed to fetch" before anything is sent). It can
  * carry no key - a `no-cors` request keeps only the CORS-safelisted headers, `Authorization` is
- * dropped by the browser - and the app sends it with no credentials and no referrer, so following
- * its redirect sends nothing of the person's; the page's CSP still bounds where it may go.
+ * dropped by the browser - and only one sent with no credentials (`credentials: 'omit'`: no
+ * cookie) and no Authorization is followed, so following its redirect sends nothing of the
+ * person's; the page's CSP still bounds where it may go. Anything else: redirects are errors.
  */
 const noCors = (init?: RequestInit): boolean =>
-  init?.mode === 'no-cors' && !new Headers(init.headers).has('authorization')
+  init?.mode === 'no-cors' &&
+  init.credentials === 'omit' &&
+  !new Headers(init.headers).has('authorization')
 
 /** A listing is never read past this size (OpenRouter's, the largest, is a few MB). */
 export const MAX_LISTING_BYTES = 16 * 1024 * 1024

@@ -15,7 +15,7 @@ const tr: Catalog = {
   'prov.qwen': 'Alibaba Cloud’un Qwen modelleri.',
   'prov.kimi': 'Moonshot AI’ın Kimi modelleri.',
   'prov.local':
-    'Kendi sunucunuz: Ollama, LM Studio, llama.cpp, vLLM. Anahtar yok; hiçbir şey bilgisayarınızdan çıkmaz.',
+    'Kendi sunucunuz: Ollama, LM Studio, llama.cpp, vLLM. Genellikle anahtar gerekmez; bu bilgisayarda çalışıyorsa hiçbir şey bilgisayardan çıkmaz.',
   'prov.localName': 'Yerel sunucu',
   'key.title': '{provider} bağlantısı',
   'key.apiKey': 'API anahtarı',
@@ -35,7 +35,8 @@ const tr: Catalog = {
   'key.apiKeyOptional': 'API anahtarı (isteğe bağlı)',
   'key.apiKeyOptionalHint': 'Yalnızca sunucu isterse. Yalnızca bu adrese gönderilir.',
   'key.window': 'Bağlam penceresi (token)',
-  'key.windowHint': 'Sunucunun modeli çalıştırdığı gibi. Boş: sunucunun bildirdiği, yoksa 8.192.',
+  'key.windowHint':
+    'Sunucunun başlatıldığı pencereyi girin (aşağıdaki yardım nasıl yapılacağını söyler). Boş: sunucunun bildirdiği, yoksa 4.096.',
   'key.tools': 'Araç çağrıları',
   'key.toolsHint': 'Emin değilseniz ilkini bırakın: her modelle çalışır.',
   'key.images': 'Resimler',
@@ -51,12 +52,17 @@ const tr: Catalog = {
     'Adresi denetlemek için uygulama sunucudan model listesini ister. Ardından adres ve anahtar bu tarayıcıda şifreli olarak saklanır.',
   'local.test': 'Bağlantıyı sına',
   'local.testing': 'Sınanıyor…',
-  'local.testOk': 'Sunucu yanıt veriyor. Modeller: {models}',
+  'local.testOk': '{url} adresindeki sunucu yanıt veriyor. Modeller: {count} - {models}',
   'local.help.title': 'Sunucunuzu bu sayfa için nasıl başlatırsınız',
   'local.help.intro':
     'Uygulama sunucuyu doğrudan bu sayfadan çağırır: hiçbir şey başkasından geçmez. Sunucuyu başlatın, bu sayfayı ({origin}) kabul etmesine izin verin, ardından adresini yukarıya girin.',
   'local.help.address': 'Adres:',
   'local.help.allow': 'Bu sayfayı kabul etmesine izin verin:',
+  'local.help.ollamaMac': 'macOS uygulaması: bunu çalıştırın, sonra Ollama’yı yeniden başlatın:',
+  'local.help.ollamaLinux':
+    'Linux hizmeti: systemctl edit ollama.service çalıştırın, bu satırı [Service] altına ekleyin, sonra systemctl daemon-reload ve Ollama’yı yeniden başlatın:',
+  'local.help.lmstudioApp':
+    'Uygulamada: Developer → Server Settings → Enable CORS. Ya da sunucuyu şöyle başlatın:',
   'local.help.llamaNote':
     '--tools, --agent veya MCP ile çalışmıyorsa her sayfayı kabul eder; yeni sürümler 9931 numaralı bağlantı noktasını dinler.',
   'local.help.window':
@@ -99,6 +105,8 @@ const tr: Catalog = {
   'err.localUrlUserinfo':
     'Adrese kullanıcı adı veya parola koymayın: anahtarı kendi alanına girin.',
   'err.localUrlQuery': 'Adresi ? veya # olmadan girin.',
+  'err.localUrlOutside':
+    'Uygulama, sunucunun adresi ({base}) dışına istek göndermedi: anahtarı yalnızca bu adres alır.',
   'err.localWindow': 'Bağlam penceresi bir token sayısıdır, 2.048 ve üzeri.',
   'err.localNoModels':
     'Sunucu yanıt veriyor ama sohbet modeli yok. Önce bir tane indirin veya yükleyin (örneğin ollama pull llama3.2).',

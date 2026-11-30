@@ -27,7 +27,7 @@ export const en = {
   'prov.qwen': 'Qwen models from Alibaba Cloud.',
   'prov.kimi': 'Kimi models from Moonshot AI.',
   'prov.local':
-    'Your own server: Ollama, LM Studio, llama.cpp, vLLM. No key; nothing leaves your computer.',
+    'Your own server: Ollama, LM Studio, llama.cpp, vLLM. Usually no key; on this computer, nothing leaves it.',
   'prov.localName': 'Local server',
 
   // ── the key form ──
@@ -49,7 +49,8 @@ export const en = {
   'key.apiKeyOptional': 'API key (optional)',
   'key.apiKeyOptionalHint': 'Only if the server asks for one. It is sent to this address only.',
   'key.window': 'Context window (tokens)',
-  'key.windowHint': 'As the server runs the model. Empty: what the server lists, else 8,192.',
+  'key.windowHint':
+    'Set it to the window the server was started with (the help below says how). Empty: what the server lists, else 4,096.',
   'key.tools': 'Tool calls',
   'key.toolsHint': 'If unsure, keep the first: it works with any model.',
   'key.images': 'Pictures',
@@ -65,12 +66,17 @@ export const en = {
     'To check the address, the app asks the server for its list of models. Then the address and the key are stored encrypted in this browser.',
   'local.test': 'Test connection',
   'local.testing': 'Testing…',
-  'local.testOk': 'The server answers. Models: {models}',
+  'local.testOk': 'The server at {url} answers. Models: {count} - {models}',
   'local.help.title': 'How to start your server for this page',
   'local.help.intro':
     'The app calls the server straight from this page: nothing goes through anyone else. Start the server, let it accept this page ({origin}), then enter its address above.',
   'local.help.address': 'Address:',
   'local.help.allow': 'Let it accept this page:',
+  'local.help.ollamaMac': 'macOS app: run this, then restart Ollama:',
+  'local.help.ollamaLinux':
+    'Linux service: run systemctl edit ollama.service, add this line under [Service], then systemctl daemon-reload and restart Ollama:',
+  'local.help.lmstudioApp':
+    'In the app: Developer → Server Settings → Enable CORS. Or start the server with:',
   'local.help.llamaNote':
     'It accepts every page unless it runs with --tools, --agent or MCP; newer builds listen on port 9931.',
   'local.help.window':
@@ -114,6 +120,8 @@ export const en = {
   'err.localUrlUserinfo':
     'Put no user name or password in the address: enter the key in its own field.',
   'err.localUrlQuery': 'Enter the address without ? or #.',
+  'err.localUrlOutside':
+    'The app did not send a request outside the server’s address ({base}): only that address gets the key.',
   'err.localWindow': 'The context window is a number of tokens, from 2,048 up.',
   'err.localNoModels':
     'The server answers, but lists no chat model. Pull or load one on it first (for example ollama pull llama3.2).',

@@ -15,7 +15,7 @@ const es: Catalog = {
   'prov.qwen': 'Modelos Qwen de Alibaba Cloud.',
   'prov.kimi': 'Modelos Kimi de Moonshot AI.',
   'prov.local':
-    'Tu propio servidor: Ollama, LM Studio, llama.cpp, vLLM. Sin clave; nada sale de tu ordenador.',
+    'Tu propio servidor: Ollama, LM Studio, llama.cpp, vLLM. Normalmente sin clave; si está en este ordenador, nada sale del ordenador.',
   'prov.localName': 'Servidor local',
   'key.title': 'Conectar {provider}',
   'key.apiKey': 'Clave de API',
@@ -37,7 +37,7 @@ const es: Catalog = {
   'key.apiKeyOptionalHint': 'Solo si el servidor la pide. Se envía solo a esta dirección.',
   'key.window': 'Ventana de contexto (tokens)',
   'key.windowHint':
-    'Como el servidor ejecuta el modelo. Vacío: lo que indique el servidor; si no, 8192.',
+    'Indica la ventana con la que se inició el servidor (la ayuda de abajo explica cómo). Vacío: lo que indique el servidor; si no, 4096.',
   'key.tools': 'Llamadas a herramientas',
   'key.toolsHint': 'Si dudas, deja la primera: funciona con cualquier modelo.',
   'key.images': 'Imágenes',
@@ -53,12 +53,17 @@ const es: Catalog = {
     'Para comprobar la dirección, la aplicación pide al servidor su lista de modelos. Después, la dirección y la clave se guardan cifradas en este navegador.',
   'local.test': 'Probar la conexión',
   'local.testing': 'Probando…',
-  'local.testOk': 'El servidor responde. Modelos: {models}',
+  'local.testOk': 'El servidor en {url} responde. Modelos: {count} - {models}',
   'local.help.title': 'Cómo iniciar tu servidor para esta página',
   'local.help.intro':
     'La aplicación llama al servidor directamente desde esta página: nada pasa por terceros. Inicia el servidor, haz que acepte esta página ({origin}) y escribe su dirección arriba.',
   'local.help.address': 'Dirección:',
   'local.help.allow': 'Haz que acepte esta página:',
+  'local.help.ollamaMac': 'App de macOS: ejecuta esto y luego reinicia Ollama:',
+  'local.help.ollamaLinux':
+    'Servicio de Linux: ejecuta systemctl edit ollama.service, añade esta línea bajo [Service], luego systemctl daemon-reload y reinicia Ollama:',
+  'local.help.lmstudioApp':
+    'En la aplicación: Developer → Server Settings → Enable CORS. O inicia el servidor con:',
   'local.help.llamaNote':
     'Acepta cualquier página salvo que se ejecute con --tools, --agent o MCP; las versiones nuevas escuchan en el puerto 9931.',
   'local.help.window':
@@ -104,6 +109,8 @@ const es: Catalog = {
   'err.localUrlUserinfo':
     'No pongas usuario ni contraseña en la dirección: escribe la clave en su propio campo.',
   'err.localUrlQuery': 'Escribe la dirección sin ? ni #.',
+  'err.localUrlOutside':
+    'La aplicación no envió ninguna solicitud fuera de la dirección del servidor ({base}): solo esa dirección recibe la clave.',
   'err.localWindow': 'La ventana de contexto es un número de tokens, desde 2048.',
   'err.localNoModels':
     'El servidor responde, pero no tiene ningún modelo de chat. Descarga o carga uno primero (por ejemplo, ollama pull llama3.2).',

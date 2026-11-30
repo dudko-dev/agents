@@ -15,7 +15,7 @@ const sq: Catalog = {
   'prov.qwen': 'Modelet Qwen nga Alibaba Cloud.',
   'prov.kimi': 'Modelet Kimi nga Moonshot AI.',
   'prov.local':
-    'Serveri juaj: Ollama, LM Studio, llama.cpp, vLLM. Pa çelës; asgjë nuk largohet nga kompjuteri juaj.',
+    'Serveri juaj: Ollama, LM Studio, llama.cpp, vLLM. Zakonisht pa çelës; nëse punon në këtë kompjuter, asgjë nuk largohet nga kompjuteri.',
   'prov.localName': 'Server lokal',
   'key.title': 'Lidhja: {provider}',
   'key.apiKey': 'Çelësi API',
@@ -37,7 +37,7 @@ const sq: Catalog = {
   'key.apiKeyOptionalHint': 'Vetëm nëse serveri e kërkon. Dërgohet vetëm në këtë adresë.',
   'key.window': 'Dritarja e kontekstit (tokenë)',
   'key.windowHint':
-    'Si e ekzekuton serveri modelin. Bosh: ajo që tregon serveri, përndryshe 8.192.',
+    'Vendosni dritaren me të cilën u nis serveri (ndihma më poshtë tregon si). Bosh: ajo që tregon serveri, përndryshe 4.096.',
   'key.tools': 'Thirrjet e mjeteve',
   'key.toolsHint': 'Nëse nuk jeni i sigurt, mbani të parën: punon me çdo model.',
   'key.images': 'Figura',
@@ -53,12 +53,17 @@ const sq: Catalog = {
     'Për të kontrolluar adresën, aplikacioni i kërkon serverit listën e modeleve. Pastaj adresa dhe çelësi ruhen të enkriptuara në këtë shfletues.',
   'local.test': 'Testo lidhjen',
   'local.testing': 'Po testohet…',
-  'local.testOk': 'Serveri përgjigjet. Modelet: {models}',
+  'local.testOk': 'Serveri në {url} përgjigjet. Modelet: {count} - {models}',
   'local.help.title': 'Si ta nisni serverin për këtë faqe',
   'local.help.intro':
     'Aplikacioni e thërret serverin drejtpërdrejt nga kjo faqe: asgjë nuk kalon përmes të tjerëve. Nisni serverin, lejojeni të pranojë këtë faqe ({origin}), pastaj shkruani adresën e tij më lart.',
   'local.help.address': 'Adresa:',
   'local.help.allow': 'Lejojeni të pranojë këtë faqe:',
+  'local.help.ollamaMac': 'Aplikacioni për macOS: ekzekutoni këtë, pastaj rinisni Ollama:',
+  'local.help.ollamaLinux':
+    'Shërbimi në Linux: ekzekutoni systemctl edit ollama.service, shtoni këtë rresht nën [Service], pastaj systemctl daemon-reload dhe rinisni Ollama:',
+  'local.help.lmstudioApp':
+    'Në aplikacion: Developer → Server Settings → Enable CORS. Ose nisni serverin me:',
   'local.help.llamaNote':
     'Pranon çdo faqe, përveç kur punon me --tools, --agent ose MCP; versionet e reja dëgjojnë në portën 9931.',
   'local.help.window':
@@ -99,6 +104,8 @@ const sq: Catalog = {
   'err.localUrlUserinfo':
     'Mos vendosni emër përdoruesi apo fjalëkalim në adresë: shkruajeni çelësin në fushën e tij.',
   'err.localUrlQuery': 'Shkruani adresën pa ? ose #.',
+  'err.localUrlOutside':
+    'Aplikacioni nuk dërgoi asnjë kërkesë jashtë adresës së serverit ({base}): vetëm ajo adresë merr çelësin.',
   'err.localWindow': 'Dritarja e kontekstit është një numër tokenësh, nga 2.048 e lart.',
   'err.localNoModels':
     'Serveri përgjigjet, por nuk ka asnjë model bisede. Shkarkoni ose ngarkoni një më parë (p.sh. ollama pull llama3.2).',

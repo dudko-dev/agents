@@ -15,7 +15,7 @@ const hr: Catalog = {
   'prov.qwen': 'Modeli Qwen tvrtke Alibaba Cloud.',
   'prov.kimi': 'Modeli Kimi tvrtke Moonshot AI.',
   'prov.local':
-    'Vaš vlastiti poslužitelj: Ollama, LM Studio, llama.cpp, vLLM. Bez ključa; ništa ne napušta vaše računalo.',
+    'Vaš vlastiti poslužitelj: Ollama, LM Studio, llama.cpp, vLLM. Obično bez ključa; ako radi na ovom računalu, ništa ne napušta računalo.',
   'prov.localName': 'Lokalni poslužitelj',
   'key.title': 'Povezivanje: {provider}',
   'key.apiKey': 'API ključ',
@@ -36,7 +36,8 @@ const hr: Catalog = {
   'key.apiKeyOptional': 'API ključ (neobavezno)',
   'key.apiKeyOptionalHint': 'Samo ako ga poslužitelj traži. Šalje se samo na ovu adresu.',
   'key.window': 'Kontekstni prozor (tokeni)',
-  'key.windowHint': 'Kako poslužitelj pokreće model. Prazno: što poslužitelj navodi, inače 8.192.',
+  'key.windowHint':
+    'Upišite prozor s kojim je poslužitelj pokrenut (pomoć ispod kaže kako). Prazno: što poslužitelj navodi, inače 4.096.',
   'key.tools': 'Pozivi alata',
   'key.toolsHint': 'Ako niste sigurni, ostavite prvo: radi s bilo kojim modelom.',
   'key.images': 'Slike',
@@ -52,12 +53,17 @@ const hr: Catalog = {
     'Da provjeri adresu, aplikacija od poslužitelja traži popis modela. Zatim se adresa i ključ šifrirani spremaju u ovaj preglednik.',
   'local.test': 'Testiraj vezu',
   'local.testing': 'Testiranje…',
-  'local.testOk': 'Poslužitelj odgovara. Modeli: {models}',
+  'local.testOk': 'Poslužitelj na {url} odgovara. Modeli: {count} - {models}',
   'local.help.title': 'Kako pokrenuti poslužitelj za ovu stranicu',
   'local.help.intro':
     'Aplikacija poziva poslužitelj izravno s ove stranice: ništa ne ide preko drugih. Pokrenite poslužitelj, dopustite mu ovu stranicu ({origin}), zatim gore upišite njegovu adresu.',
   'local.help.address': 'Adresa:',
   'local.help.allow': 'Dopustite mu ovu stranicu:',
+  'local.help.ollamaMac': 'Aplikacija za macOS: pokrenite ovo, zatim ponovno pokrenite Ollama:',
+  'local.help.ollamaLinux':
+    'Usluga na Linuxu: pokrenite systemctl edit ollama.service, dodajte ovaj redak pod [Service], zatim systemctl daemon-reload i ponovno pokrenite Ollama:',
+  'local.help.lmstudioApp':
+    'U aplikaciji: Developer → Server Settings → Enable CORS. Ili pokrenite poslužitelj ovako:',
   'local.help.llamaNote':
     'Prihvaća svaku stranicu osim ako radi s --tools, --agent ili MCP; novije verzije slušaju na portu 9931.',
   'local.help.window':
@@ -98,6 +104,8 @@ const hr: Catalog = {
   'err.localUrlUserinfo':
     'Ne stavljajte korisničko ime ni lozinku u adresu: ključ upišite u njegovo polje.',
   'err.localUrlQuery': 'Upišite adresu bez ? ili #.',
+  'err.localUrlOutside':
+    'Aplikacija nije poslala zahtjev izvan adrese poslužitelja ({base}): ključ dobiva samo ta adresa.',
   'err.localWindow': 'Kontekstni prozor je broj tokena, od 2.048 naviše.',
   'err.localNoModels':
     'Poslužitelj odgovara, ali nema nijedan model za razgovor. Najprije preuzmite ili učitajte jedan (npr. ollama pull llama3.2).',

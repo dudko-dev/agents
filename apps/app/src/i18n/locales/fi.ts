@@ -15,7 +15,7 @@ const fi: Catalog = {
   'prov.qwen': 'Alibaba Cloudin Qwen-mallit.',
   'prov.kimi': 'Moonshot AI:n Kimi-mallit.',
   'prov.local':
-    'Oma palvelimesi: Ollama, LM Studio, llama.cpp, vLLM. Ei avainta; mikään ei lähde tietokoneeltasi.',
+    'Oma palvelimesi: Ollama, LM Studio, llama.cpp, vLLM. Yleensä ei avainta; jos se on tällä tietokoneella, mikään ei lähde tietokoneelta.',
   'prov.localName': 'Paikallinen palvelin',
   'key.title': 'Yhdistä {provider}',
   'key.apiKey': 'API-avain',
@@ -36,7 +36,8 @@ const fi: Catalog = {
   'key.apiKeyOptional': 'API-avain (valinnainen)',
   'key.apiKeyOptionalHint': 'Vain jos palvelin vaatii sen. Se lähetetään vain tähän osoitteeseen.',
   'key.window': 'Konteksti-ikkuna (tokeneina)',
-  'key.windowHint': 'Kuten palvelin ajaa mallia. Tyhjä: palvelimen ilmoittama, muuten 8 192.',
+  'key.windowHint':
+    'Anna ikkuna, jolla palvelin käynnistettiin (alla oleva ohje kertoo miten). Tyhjä: palvelimen ilmoittama, muuten 4 096.',
   'key.tools': 'Työkalukutsut',
   'key.toolsHint': 'Jos et ole varma, pidä ensimmäinen: se toimii minkä tahansa mallin kanssa.',
   'key.images': 'Kuvat',
@@ -52,12 +53,17 @@ const fi: Catalog = {
     'Osoitteen tarkistamiseksi sovellus pyytää palvelimelta sen malliluettelon. Sitten osoite ja avain tallennetaan salattuina tähän selaimeen.',
   'local.test': 'Testaa yhteys',
   'local.testing': 'Testataan…',
-  'local.testOk': 'Palvelin vastaa. Mallit: {models}',
+  'local.testOk': 'Palvelin osoitteessa {url} vastaa. Malleja: {count} - {models}',
   'local.help.title': 'Näin käynnistät palvelimesi tätä sivua varten',
   'local.help.intro':
     'Sovellus kutsuu palvelinta suoraan tältä sivulta: mikään ei kulje kenenkään muun kautta. Käynnistä palvelin, salli sille tämä sivu ({origin}) ja kirjoita sen osoite yllä.',
   'local.help.address': 'Osoite:',
   'local.help.allow': 'Salli sille tämä sivu:',
+  'local.help.ollamaMac': 'macOS-sovellus: suorita tämä ja käynnistä sitten Ollama uudelleen:',
+  'local.help.ollamaLinux':
+    'Linux-palvelu: suorita systemctl edit ollama.service, lisää tämä rivi kohtaan [Service], sitten systemctl daemon-reload ja käynnistä Ollama uudelleen:',
+  'local.help.lmstudioApp':
+    'Sovelluksessa: Developer → Server Settings → Enable CORS. Tai käynnistä palvelin näin:',
   'local.help.llamaNote':
     'Se hyväksyy kaikki sivut, ellei sitä ajeta valinnoilla --tools, --agent tai MCP; uudemmat versiot kuuntelevat porttia 9931.',
   'local.help.window':
@@ -101,6 +107,8 @@ const fi: Catalog = {
   'err.localUrlUserinfo':
     'Älä laita käyttäjänimeä tai salasanaa osoitteeseen: kirjoita avain sen omaan kenttään.',
   'err.localUrlQuery': 'Kirjoita osoite ilman merkkejä ? tai #.',
+  'err.localUrlOutside':
+    'Sovellus ei lähettänyt pyyntöä palvelimen osoitteen ({base}) ulkopuolelle: vain se osoite saa avaimen.',
   'err.localWindow': 'Konteksti-ikkuna on tokenien määrä, vähintään 2 048.',
   'err.localNoModels':
     'Palvelin vastaa, mutta siinä ei ole keskustelumallia. Lataa ensin jokin (esimerkiksi ollama pull llama3.2).',

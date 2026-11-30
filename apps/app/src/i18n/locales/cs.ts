@@ -15,7 +15,7 @@ const cs: Catalog = {
   'prov.qwen': 'Modely Qwen od Alibaba Cloud.',
   'prov.kimi': 'Modely Kimi od Moonshot AI.',
   'prov.local':
-    'Váš vlastní server: Ollama, LM Studio, llama.cpp, vLLM. Bez klíče; nic neopustí váš počítač.',
+    'Váš vlastní server: Ollama, LM Studio, llama.cpp, vLLM. Obvykle bez klíče; běží-li na tomto počítači, nic počítač neopustí.',
   'prov.localName': 'Místní server',
   'key.title': 'Připojit: {provider}',
   'key.apiKey': 'Klíč API',
@@ -36,7 +36,8 @@ const cs: Catalog = {
   'key.apiKeyOptional': 'Klíč API (volitelný)',
   'key.apiKeyOptionalHint': 'Jen pokud jej server vyžaduje. Posílá se pouze na tuto adresu.',
   'key.window': 'Kontextové okno (tokeny)',
-  'key.windowHint': 'Jak server model spouští. Prázdné: co uvádí server, jinak 8 192.',
+  'key.windowHint':
+    'Zadejte okno, se kterým byl server spuštěn (jak, říká nápověda níže). Prázdné: co uvádí server, jinak 4 096.',
   'key.tools': 'Volání nástrojů',
   'key.toolsHint': 'Pokud si nejste jisti, nechte první: funguje s jakýmkoli modelem.',
   'key.images': 'Obrázky',
@@ -52,12 +53,17 @@ const cs: Catalog = {
     'K ověření adresy si aplikace vyžádá od serveru seznam modelů. Adresa a klíč se pak uloží zašifrované v tomto prohlížeči.',
   'local.test': 'Vyzkoušet připojení',
   'local.testing': 'Zkouším…',
-  'local.testOk': 'Server odpovídá. Modely: {models}',
+  'local.testOk': 'Server na {url} odpovídá. Modely: {count} - {models}',
   'local.help.title': 'Jak spustit server pro tuto stránku',
   'local.help.intro':
     'Aplikace volá server přímo z této stránky: nic nejde přes nikoho jiného. Spusťte server, povolte mu tuto stránku ({origin}) a pak zadejte jeho adresu výše.',
   'local.help.address': 'Adresa:',
   'local.help.allow': 'Povolte mu tuto stránku:',
+  'local.help.ollamaMac': 'Aplikace pro macOS: spusťte toto a pak restartujte Ollama:',
+  'local.help.ollamaLinux':
+    'Služba v Linuxu: spusťte systemctl edit ollama.service, přidejte tento řádek pod [Service], pak systemctl daemon-reload a restartujte Ollama:',
+  'local.help.lmstudioApp':
+    'V aplikaci: Developer → Server Settings → Enable CORS. Nebo server spusťte takto:',
   'local.help.llamaNote':
     'Přijímá každou stránku, pokud neběží s --tools, --agent nebo MCP; novější sestavení naslouchají na portu 9931.',
   'local.help.window':
@@ -99,6 +105,8 @@ const cs: Catalog = {
   'err.localUrlUserinfo':
     'Nevkládejte do adresy uživatelské jméno ani heslo: klíč zadejte do jeho vlastního pole.',
   'err.localUrlQuery': 'Zadejte adresu bez ? nebo #.',
+  'err.localUrlOutside':
+    'Aplikace neodeslala požadavek mimo adresu serveru ({base}): klíč dostává jen tato adresa.',
   'err.localWindow': 'Kontextové okno je počet tokenů, od 2 048 výše.',
   'err.localNoModels':
     'Server odpovídá, ale nemá žádný model pro chat. Nejdřív nějaký stáhněte nebo načtěte (například ollama pull llama3.2).',

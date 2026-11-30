@@ -68,7 +68,12 @@ const find = (
   return { listing, model }
 }
 
-/** Auto: the chat provider's own three, or each role across all the listings. */
+/**
+ * Auto: the chat provider's own three, or each role across all the listings. With "Auto across
+ * providers" off - which is the person's choice: it is on by default once two are connected - Auto
+ * is the chat provider's own three whatever it is, the local server's included (Smart too): the
+ * cloud-first rule for Smart (`RANK_DATA.own`) is a rule of Auto across providers only.
+ */
 export const autoPicks = (input: {
   operator: ProviderId | undefined
   listings: readonly ProviderListing[]

@@ -18,7 +18,7 @@ const qu: Catalog = {
   'prov.qwen': 'Alibaba Cloudpa Qwen modelonkuna.',
   'prov.kimi': 'Moonshot AIpa Kimi modelonkuna.',
   'prov.local':
-    'Kikiykipa servidorniyki: Ollama, LM Studio, llama.cpp, vLLM. Mana llaveyuq; computadoraykimanta imapas mana lluqsinchu.',
+    'Kikiykipa servidorniyki: Ollama, LM Studio, llama.cpp, vLLM. Sapanmanta mana llaveyuq; kay computadorapi kaptinqa, imapas mana computadoramanta lluqsinchu.',
   'prov.localName': 'Kaypi servidor',
   'key.title': '{provider} tinkiy',
   'key.apiKey': 'API llave',
@@ -39,7 +39,7 @@ const qu: Catalog = {
   'key.apiKeyOptionalHint': 'Servidor mañakuptinlla. Kay tiyananmanlla kachakun.',
   'key.window': 'Contexto ventana (token)',
   'key.windowHint':
-    'Servidor modelota purichisqanman hina. Ch’usaq: servidor willasqan, mana chayqa 8192.',
+    'Servidor qallarichisqa ventanata churay (urapi yanapay imaynatam willan). Ch’usaq: servidor willasqan, mana chayqa 4096.',
   'key.tools': 'Llamk’anakunata waqyay',
   'key.toolsHint': 'Mana yachaspaqa, ñawpaqta saqiy: mayqin modelowanpas llamk’an.',
   'key.images': 'Siq’ikuna',
@@ -55,12 +55,18 @@ const qu: Catalog = {
     'Tiyananta qhawanapaq, aplicaciónqa servidormanta modelokunap listanta mañan. Chaymanta tiyananpas llavepas pakasqa kay navegadorpi waqaychakun.',
   'local.test': 'Tinkiyta pruebay',
   'local.testing': 'Pruebachkan…',
-  'local.testOk': 'Servidorqa kutichin. Modelokuna: {models}',
+  'local.testOk': 'Servidorqa {url}-pi kutichin. Modelokuna: {count} - {models}',
   'local.help.title': 'Imaynatam servidorniykita kay p’anqapaq qallarichinki',
   'local.help.intro':
     'Aplicaciónqa kay p’anqamanta servidorta waqyan: imapas mana hukninnintachu purin. Servidorta qallarichiy, kay p’anqata ({origin}) chaskichun, chaymanta tiyananta hanaqpi qillqay.',
   'local.help.address': 'Tiyanan:',
   'local.help.allow': 'Kay p’anqata chaskichun:',
+  'local.help.ollamaMac':
+    'macOS aplicación: kayta purichiy, chaymanta Ollamata wakmanta qallarichiy:',
+  'local.help.ollamaLinux':
+    'Linux servicio: systemctl edit ollama.service purichiy, kay siq’ita [Service] uranpi yapay, chaymanta systemctl daemon-reload, Ollamatataq wakmanta qallarichiy:',
+  'local.help.lmstudioApp':
+    'Aplicaciónpi: Developer → Server Settings → Enable CORS. Utaq servidorta kayhina qallarichiy:',
   'local.help.llamaNote':
     'Llapan p’anqakunata chaskin, --tools, --agent utaq MCP-wan mana purispaqa; musuq versiónkunaqa 9931 puertopi uyarin.',
   'local.help.window':
@@ -103,6 +109,8 @@ const qu: Catalog = {
   'err.localUrlUserinfo':
     'Tiyananpi ama usuario sutita nitaq contraseñata churaychu: llaveta kikin camponpi qillqay.',
   'err.localUrlQuery': 'Tiyananta ? # mana kaqta qillqay.',
+  'err.localUrlOutside':
+    'Aplicaciónqa mana servidorpa tiyananmanta ({base}) hawaman mañakuyta kacharqanchu: chay tiyanallam llaveta chaskin.',
   'err.localWindow': 'Contexto ventanaqa tokenkunap yupaynin, 2048-manta hanaqman.',
   'err.localNoModels':
     'Servidorqa kutichin, ichaqa mana chat modelonnchu kan. Ñawpaqta hukta uraykachiy utaq churay (ollama pull llama3.2 hina).',

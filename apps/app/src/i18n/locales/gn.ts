@@ -18,7 +18,7 @@ const gn: Catalog = {
   'prov.qwen': 'Qwen modelokuéra, Alibaba Cloud mba’éva.',
   'prov.kimi': 'Kimi modelokuéra, Moonshot AI mba’éva.',
   'prov.local':
-    'Nde servidor tee: Ollama, LM Studio, llama.cpp, vLLM. Ndaipóri clave; mba’eve nosẽi nde computadora-gui.',
+    'Nde servidor tee: Ollama, LM Studio, llama.cpp, vLLM. Jepi ndaipóri clave; oĩramo ko computadora-pe, mba’eve nosẽi computadora-gui.',
   'prov.localName': 'Servidor ko’ápeguáva',
   'key.title': 'Embojoaju {provider}',
   'key.apiKey': 'API clave',
@@ -38,7 +38,8 @@ const gn: Catalog = {
   'key.apiKeyOptional': 'API clave (ndaha’éi tekotevẽ)',
   'key.apiKeyOptionalHint': 'Servidor ojerurúramente añoite. Oñemondo ko hápe añoite.',
   'key.window': 'Contexto ovetã (token)',
-  'key.windowHint': 'Servidor omoguatahápe modelo. Nandi: servidor he’íva, ndaipóriramo 8192.',
+  'key.windowHint':
+    'Emoĩ ventana servidor oñepyrũ haguéicha (pytyvõ iguýpe he’i mba’éichapa). Nandi: servidor he’íva, ndaipóriramo 4096.',
   'key.tools': 'Tembiporu henói',
   'key.toolsHint': 'Ndereikuaáiramo, ejeja peteĩha: oiko opaite modelo ndive.',
   'key.images': 'Ta’ãnga',
@@ -54,12 +55,17 @@ const gn: Catalog = {
     'Ohecha hag̃ua hape, aplicación ojerure servidor-pe imodelo lista. Upéi hape ha clave oñeñongatu ñemiháme ko navegador-pe.',
   'local.test': 'Ehecha joaju',
   'local.testing': 'Ojehecha…',
-  'local.testOk': 'Servidor ombohovái. Modelokuéra: {models}',
+  'local.testOk': 'Servidor {url}-pe ombohovái. Modelokuéra: {count} - {models}',
   'local.help.title': 'Mba’éichapa emoñepyrũ nde servidor ko kuatiarogue rehe',
   'local.help.intro':
     'Aplicación ohenói servidor-pe ko kuatiarogue guive voi: mba’eve ndohasái ambue rupi. Emoñepyrũ servidor, eheja omoneĩ ko kuatiarogue ({origin}), upéi ehai ihape yvate gotyo.',
   'local.help.address': 'Hape:',
   'local.help.allow': 'Eheja omoneĩ ko kuatiarogue:',
+  'local.help.ollamaMac': 'Aplicación macOS-pe: emboguata kóva, upéi emoñepyrũ jey Ollama:',
+  'local.help.ollamaLinux':
+    'Servicio Linux-pe: emboguata systemctl edit ollama.service, emoĩ ko línea [Service] guýpe, upéi systemctl daemon-reload ha emoñepyrũ jey Ollama:',
+  'local.help.lmstudioApp':
+    'Aplicación-pe: Developer → Server Settings → Enable CORS. Térã emoñepyrũ servidor kóicha:',
   'local.help.llamaNote':
     'Omoneĩ opaite kuatiarogue ndojepurúiramo --tools, --agent térã MCP ndive; umi pyahúva ohendu puerto 9931-pe.',
   'local.help.window':
@@ -100,6 +106,8 @@ const gn: Catalog = {
     'http año oiko localhost térã 127.0.0.1-pe añoite (ko computadora): ambue hápe navegadorkuéra omboyke kuatiarogue https guive, ha avei aplicación seguridad política. Servidor ambue computadora-pe g̃uarã eipuru https.',
   'err.localUrlUserinfo': 'Ani emoĩ usuario réra térã contraseña hápe: ehai clave ijehegui oĩvape.',
   'err.localUrlQuery': 'Ehai hape ? ha # ỹre.',
+  'err.localUrlOutside':
+    'Aplicación nomondói mba’ejerure servidor kundaharape ({base}) okápe: upe kundaharape añoite ohupyty clave.',
   'err.localWindow': 'Contexto ovetã ha’e token papapy, 2048 guive.',
   'err.localNoModels':
     'Servidor ombohovái, ha katu ndorekói modelo chat-pe g̃uarã. Emboguejy térã emyenyhẽ peteĩ raẽ (techapyrãrõ ollama pull llama3.2).',

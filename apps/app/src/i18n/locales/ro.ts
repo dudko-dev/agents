@@ -15,7 +15,7 @@ const ro: Catalog = {
   'prov.qwen': 'Modele Qwen de la Alibaba Cloud.',
   'prov.kimi': 'Modele Kimi de la Moonshot AI.',
   'prov.local':
-    'Propriul tău server: Ollama, LM Studio, llama.cpp, vLLM. Fără cheie; nimic nu iese din computerul tău.',
+    'Propriul tău server: Ollama, LM Studio, llama.cpp, vLLM. De obicei fără cheie; dacă rulează pe acest computer, nimic nu iese din computer.',
   'prov.localName': 'Server local',
   'key.title': 'Conectare: {provider}',
   'key.apiKey': 'Cheie API',
@@ -36,7 +36,8 @@ const ro: Catalog = {
   'key.apiKeyOptional': 'Cheie API (opțională)',
   'key.apiKeyOptionalHint': 'Doar dacă serverul cere una. Este trimisă numai la această adresă.',
   'key.window': 'Fereastră de context (tokeni)',
-  'key.windowHint': 'Cum rulează serverul modelul. Gol: ce indică serverul, altfel 8.192.',
+  'key.windowHint':
+    'Setează fereastra cu care a fost pornit serverul (ajutorul de mai jos spune cum). Gol: ce indică serverul, altfel 4.096.',
   'key.tools': 'Apeluri de instrumente',
   'key.toolsHint': 'Dacă nu ești sigur, păstrează prima: merge cu orice model.',
   'key.images': 'Imagini',
@@ -52,12 +53,17 @@ const ro: Catalog = {
     'Pentru a verifica adresa, aplicația cere serverului lista de modele. Apoi adresa și cheia sunt păstrate criptat în acest browser.',
   'local.test': 'Testează conexiunea',
   'local.testing': 'Se testează…',
-  'local.testOk': 'Serverul răspunde. Modele: {models}',
+  'local.testOk': 'Serverul de la {url} răspunde. Modele: {count} - {models}',
   'local.help.title': 'Cum pornești serverul pentru această pagină',
   'local.help.intro':
     'Aplicația apelează serverul direct din această pagină: nimic nu trece prin altcineva. Pornește serverul, lasă-l să accepte această pagină ({origin}), apoi introdu adresa lui mai sus.',
   'local.help.address': 'Adresă:',
   'local.help.allow': 'Lasă-l să accepte această pagină:',
+  'local.help.ollamaMac': 'Aplicația macOS: rulează asta, apoi repornește Ollama:',
+  'local.help.ollamaLinux':
+    'Serviciu Linux: rulează systemctl edit ollama.service, adaugă această linie sub [Service], apoi systemctl daemon-reload și repornește Ollama:',
+  'local.help.lmstudioApp':
+    'În aplicație: Developer → Server Settings → Enable CORS. Sau pornește serverul cu:',
   'local.help.llamaNote':
     'Acceptă orice pagină, cu excepția cazului în care rulează cu --tools, --agent sau MCP; versiunile noi ascultă pe portul 9931.',
   'local.help.window':
@@ -101,6 +107,8 @@ const ro: Catalog = {
   'err.localUrlUserinfo':
     'Nu pune nume de utilizator sau parolă în adresă: introdu cheia în câmpul ei.',
   'err.localUrlQuery': 'Introdu adresa fără ? sau #.',
+  'err.localUrlOutside':
+    'Aplicația nu a trimis nicio cerere în afara adresei serverului ({base}): doar acea adresă primește cheia.',
   'err.localWindow': 'Fereastra de context este un număr de tokeni, de la 2.048 în sus.',
   'err.localNoModels':
     'Serverul răspunde, dar nu are niciun model de chat. Descarcă sau încarcă unul mai întâi (de exemplu ollama pull llama3.2).',

@@ -546,8 +546,9 @@ describe('the Content-Security-Policy of /app/*, and what it relies on', () => {
     assert.match(read('mcp/fetch.ts'), /fetchImpl: typeof fetch = fetch/)
     assert.match(read('mcp/fetch.ts'), /fetchImpl\(input, \{ \.\.\.init, redirect: 'error' \}\)/)
     // Redirects are errors - but for the local server's probe: a browser refuses a no-cors request
-    // that does not follow them, and a no-cors request with no Authorization carries no key
-    // (`providers/http.ts`, `noCors`; tests/local.test.ts "providerFetch").
+    // that does not follow them, and a no-cors request with no credentials and no Authorization
+    // carries no cookie and no key (`providers/http.ts`, `noCors`; tests/local.test.ts
+    // "providerFetch").
     const http = read('providers/http.ts')
     assert.match(
       http,
@@ -555,7 +556,7 @@ describe('the Content-Security-Policy of /app/*, and what it relies on', () => {
     )
     assert.match(
       http,
-      /init\?\.mode === 'no-cors' && !new Headers\(init\.headers\)\.has\('authorization'\)/,
+      /init\?\.mode === 'no-cors' &&\s+init\.credentials === 'omit' &&\s+!new Headers\(init\.headers\)\.has\('authorization'\)/,
     )
     for (const s of sources)
       assert.doesNotMatch(
