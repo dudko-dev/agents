@@ -72,7 +72,6 @@ export const pageHtml = ({
 
 const TYPES: Record<string, string> = {
   '.js': 'text/javascript; charset=utf-8',
-  '.map': 'application/json',
   '.html': 'text/html; charset=utf-8',
 }
 

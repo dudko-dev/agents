@@ -13,7 +13,9 @@ export default defineConfig({
   entry: { index: 'src/index.ts' },
   format: ['esm', 'cjs'],
   dts: true,
-  sourcemap: true,
+  // No source maps: they were about half of the package's unpacked size, and nothing reads them
+  // at run time (tests/no-source-maps.test.ts).
+  sourcemap: false,
   clean: true,
   target: 'es2022',
   external: EXTERNAL,

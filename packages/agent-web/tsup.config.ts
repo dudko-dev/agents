@@ -51,7 +51,9 @@ export default defineConfig([
     // THIS build - the d.ts build of a block with `clean` deletes every d.ts in dist when it
     // starts, the ones another block has already written included.
     dts: { entry: { ...ENTRIES, ...PIPELINE_ENGINE } },
-    sourcemap: true,
+    // No source maps, here or in the browser build: they were about half of the package's
+    // unpacked size, and nothing reads them at run time (tests/no-source-maps.test.ts).
+    sourcemap: false,
     clean: true,
     target: 'es2022',
     external: ['ai', 'zod', 'idb', ...OPTIONAL_PEERS],
@@ -62,7 +64,7 @@ export default defineConfig([
   {
     entry: PIPELINE_ENGINE,
     format: ['esm', 'cjs'],
-    sourcemap: true,
+    sourcemap: false,
     clean: false, // runs after the main config; must not wipe its output
     splitting: false,
     target: 'es2022',
@@ -77,7 +79,7 @@ export default defineConfig([
     platform: 'browser',
     target: 'es2022',
     minify: true,
-    sourcemap: true,
+    sourcemap: false,
     dts: false,
     clean: false, // runs after the main config; must not wipe its output
     splitting: false, // ONE self-contained file, no chunk siblings
