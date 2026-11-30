@@ -270,7 +270,9 @@ test.describe('phones', () => {
     await openMemory(page)
     const part = page.getByTestId('semantic-search')
     await expect(part.getByRole('switch')).toBeDisabled()
-    await expect(page.getByTestId('semantic-unable')).toContainText('Google, OpenAI, OpenRouter and Qwen do')
+    await expect(page.getByTestId('semantic-unable')).toContainText(
+      'Google, OpenAI, OpenRouter and Qwen do',
+    )
     await page.setViewportSize({ width: 320, height: 800 })
     expect(await sidewaysScroll(page)).toBe(0)
     await render(page, 'semantic-unable-320')
