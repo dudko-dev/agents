@@ -433,6 +433,9 @@ const fi: Catalog = {
   'device.memoryUnknown':
     'Tämä selain ei kerro, paljonko laitteessa on muistia, joten tarjolla on vain malleja, jotka tarvitsevat enintään {limit} grafiikkamuistia.',
   'device.size': 'Lataus {size} · tarvitsee {memory} grafiikkamuistia',
+  'device.bits': '{bits}-bittinen versio',
+  'device.window1k': 'lyhyt muisti: 1 024 tokenia',
+  'device.math32': 'versio grafiikkapiireille ilman 16-bittisiä lukuja',
   'device.noF16':
     'Ei tällä laitteella: sen grafiikkapiiristä puuttuvat 16-bittiset luvut, joita tämä versio tarvitsee.',
   'device.tooBig': 'Liian suuri tämän laitteen muistille.',

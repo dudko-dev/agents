@@ -439,6 +439,9 @@ const hr: Catalog = {
   'device.memoryUnknown':
     'Ovaj preglednik ne kaže koliko memorije uređaj ima, pa se nude samo modeli kojima treba najviše {limit} grafičke memorije.',
   'device.size': 'Preuzimanje {size} · treba {memory} grafičke memorije',
+  'device.bits': '{bits}-bitna verzija',
+  'device.window1k': 'kratko pamćenje: 1024 tokena',
+  'device.math32': 'verzija za grafičke čipove bez 16-bitnih brojeva',
   'device.noF16':
     'Ne na ovom uređaju: njegovom grafičkom čipu nedostaju 16-bitni brojevi koje ova verzija treba.',
   'device.tooBig': 'Prevelik za memoriju ovog uređaja.',

@@ -447,6 +447,9 @@ const es: Catalog = {
   'device.memoryUnknown':
     'Este navegador no dice cuánta memoria tiene el dispositivo, así que solo se ofrecen los modelos que necesitan como mucho {limit} de memoria gráfica.',
   'device.size': 'Descarga de {size} · necesita {memory} de memoria gráfica',
+  'device.bits': 'versión de {bits} bits',
+  'device.window1k': 'memoria corta: 1024 tokens',
+  'device.math32': 'la versión para chips gráficos sin números de 16 bits',
   'device.noF16':
     'No en este dispositivo: su chip gráfico no tiene los números de 16 bits que necesita esta versión.',
   'device.tooBig': 'Demasiado grande para la memoria de este dispositivo.',

@@ -45,6 +45,12 @@ const FAILURE_TEXT: Record<DeviceModelError['failure'], MessageKey> = {
   other: 'device.failed',
 }
 
+/** A licence that forbids or limits commercial use, said in its row AND in its consent. */
+const COMMERCIAL_TEXT: Record<'no' | 'limited', MessageKey> = {
+  no: 'device.nonCommercial',
+  limited: 'device.commercialLimited',
+}
+
 const PERSISTENCE_TEXT: Partial<Record<Persistence, MessageKey>> = {
   kept: 'device.kept',
   'may-evict': 'device.mayEvict',
@@ -81,6 +87,8 @@ const OnDeviceSetup = ({
   const [asking, setAsking] = useState<CatalogueRow | undefined>()
   const [busy, setBusy] = useState<Busy | undefined>()
   const stopped = useRef(false)
+  // The builds on the device: "Show all" keeps one of them even when it is not this GPU's build.
+  const kept = new Set(states.keys())
 
   const reread = useCallback(async () => {
     const next = await deviceStates(pageCaches()).catch(() => new Map<string, DeviceState>())
@@ -148,6 +156,13 @@ const OnDeviceSetup = ({
           {state === 'downloaded' && <span className="badge">{t('device.downloaded')}</span>}
           {state === 'partial' && <span className="badge">{t('device.partial')}</span>}
         </div>
+        <p className="muted small" data-testid="device-build">
+          {[
+            t('device.bits', { bits: row.build.bits }),
+            ...(row.build.window1k ? [t('device.window1k')] : []),
+            ...(row.build.math32 ? [t('device.math32')] : []),
+          ].join(' · ')}
+        </p>
         <p className="muted small">
           {t('device.size', {
             size: sizeText(row.record.download),
@@ -166,9 +181,7 @@ const OnDeviceSetup = ({
             data-testid="device-commercial"
             data-commercial={row.licence.commercial}
           >
-            {t(
-              row.licence.commercial === 'no' ? 'device.nonCommercial' : 'device.commercialLimited',
-            )}
+            {t(COMMERCIAL_TEXT[row.licence.commercial])}
           </p>
         )}
         {row.fit !== 'ok' && <p className="note">{t(FIT_TEXT[row.fit])}</p>}
@@ -266,7 +279,7 @@ const OnDeviceSetup = ({
           </ul>
           {all ? (
             <ul className="providers device__list" role="list" data-testid="device-all">
-              {otherRows(probe.gpu).map(rowItem)}
+              {otherRows(probe.gpu, kept).map(rowItem)}
             </ul>
           ) : (
             <button type="button" className="btn btn--small" onClick={() => setAll(true)}>
@@ -293,6 +306,15 @@ const OnDeviceSetup = ({
               {asked.licence.name ?? t('device.licenceOnCard')}
             </a>
           </p>
+          {asked.licence.commercial && (
+            <p
+              className="note"
+              data-testid="device-consent-commercial"
+              data-commercial={asked.licence.commercial}
+            >
+              {t(COMMERCIAL_TEXT[asked.licence.commercial])}
+            </p>
+          )}
           <div className="prow__actions">
             <button type="button" className="btn btn--small" onClick={() => setAsking(undefined)}>
               {t('common.cancel')}

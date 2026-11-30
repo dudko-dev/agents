@@ -9,6 +9,7 @@ import {
   SMALL_GPU_BUFFER,
   UNKNOWN_MEMORY_MB,
   appConfigFor,
+  buildOf,
   deviceModels,
   fitOf,
   labelOf,
@@ -256,6 +257,76 @@ describe('the catalogue', () => {
     const ui = read('ui/OnDeviceSetup.tsx')
     assert.match(ui, /data-testid="device-licence-row"/)
     assert.match(ui, /data-testid="device-commercial"/)
+    // ...and in the consent, above its Download button (the e2e reads both).
+    const consent = ui.slice(ui.indexOf('testId="device-consent"'))
+    assert.ok(
+      consent.indexOf('data-testid="device-consent-commercial"') > 0 &&
+        consent.indexOf('data-testid="device-consent-commercial"') <
+          consent.indexOf('data-testid="device-consent-ok"'),
+    )
+    assert.match(consent, /\{t\(COMMERCIAL_TEXT\[asked\.licence\.commercial\]\)\}/)
+  })
+
+  test('every model’s name, from its id: no build left in it, unique on every GPU (mutations: the id shown / the bits tag dropped → fail)', () => {
+    for (const r of WEBLLM_MODELS) {
+      const name = labelOf(r.id)
+      assert.doesNotMatch(name, /-MLC$|MLC|q\d+f\d+|_\d/, r.id)
+      assert.ok(name.length >= 4 && name === name.trim(), r.id)
+    }
+    // The two maths of one model share its name (one of them is offered: the GPU's); everything
+    // else has a name of its own - among each maths' builds, over the whole catalogue.
+    for (const f16 of [true, false]) {
+      const names = WEBLLM_MODELS.filter((r) => r.f16 === f16).map((r) => labelOf(r.id))
+      assert.equal(new Set(names).size, names.length, `unique among the ${f16 ? 16 : 32}-bit maths`)
+    }
+    // And what a person sees on either GPU: every row's name once.
+    for (const gpu of [GPU_F16, GPU_F32, PHONE, NO_MEMORY]) {
+      const names = [...shortlistRows(gpu), ...otherRows(gpu)].map((r) => r.label)
+      assert.equal(new Set(names).size, names.length)
+    }
+    const NAMES: [string, string][] = [
+      ['Qwen3-1.7B-q4f16_1-MLC', 'Qwen3 1.7B'],
+      ['Qwen3-1.7B-q4f32_1-MLC', 'Qwen3 1.7B'],
+      ['Qwen2.5-3B-Instruct-q4f16_1-MLC', 'Qwen2.5 3B Instruct'],
+      ['Qwen2.5-Coder-3B-Instruct-q4f32_1-MLC', 'Qwen2.5 Coder 3B Instruct'],
+      ['Phi-3.5-mini-instruct-q4f16_1-MLC', 'Phi 3.5 mini Instruct'],
+      ['Phi-3.5-mini-instruct-q4f16_1-MLC-1k', 'Phi 3.5 mini Instruct (1k)'],
+      ['gemma-2-2b-it-q4f16_1-MLC', 'Gemma 2 2B Instruct'],
+      ['gemma-2-2b-jpn-it-q4f16_1-MLC', 'Gemma 2 2B Japanese Instruct'],
+      ['gemma3-1b-it-q4f16_1-MLC', 'Gemma 3 1B Instruct'],
+      ['gemma-4-E2B-it-q4f16_1-MLC', 'Gemma 4 E2B Instruct'],
+      ['Llama-2-7b-chat-hf-q4f16_1-MLC', 'Llama 2 7B Chat'],
+      ['Llama-3.1-70B-Instruct-q3f16_1-MLC', 'Llama 3.1 70B Instruct (3-bit)'],
+      ['Qwen2.5-0.5B-Instruct-q0f16-MLC', 'Qwen2.5 0.5B Instruct (16-bit)'],
+      ['stablelm-2-zephyr-1_6b-q4f32_1-MLC-1k', 'StableLM 2 Zephyr 1.6B (1k)'],
+      ['phi-1_5-q4f16_1-MLC', 'Phi 1.5'],
+      ['LFM2.5-350M-q4f16_1-MLC', 'LFM2.5 350M'],
+      ['Mistral-7B-Instruct-v0.3-q4f16_1-MLC', 'Mistral 7B Instruct v0.3'],
+    ]
+    for (const [id, name] of NAMES) {
+      assert.ok(recordOf(id), id)
+      assert.equal(labelOf(id), name, id)
+    }
+    // The build, as the row's note says it.
+    assert.deepEqual(buildOf('Qwen3-1.7B-q4f16_1-MLC'), { bits: 4, window1k: false, math32: false })
+    assert.deepEqual(buildOf('Llama-3-8B-Instruct-q4f32_1-MLC-1k'), {
+      bits: 4,
+      window1k: true,
+      math32: true,
+    })
+    assert.equal(buildOf('Qwen2.5-0.5B-Instruct-q0f32-MLC').bits, 32)
+    assert.equal(buildOf('Llama-3-70B-Instruct-q3f16_1-MLC').bits, 3)
+    // "32-bit maths" said only where the GPU had the choice.
+    const kept = new Set(['Qwen2.5-3B-Instruct-q4f32_1-MLC'])
+    const row = otherRows(GPU_F16, kept).find(
+      (r) => r.record.id === 'Qwen2.5-3B-Instruct-q4f32_1-MLC',
+    )!
+    assert.equal(row.build.math32, true)
+    assert.ok(otherRows(GPU_F32).every((r) => !r.build.math32))
+    const ui = read('ui/OnDeviceSetup.tsx')
+    assert.match(ui, /<span className="prow__name">\{row\.label\}<\/span>/)
+    assert.match(ui, /title=\{t\('device\.consentTitle', \{ model: asked\.label \}\)\}/)
+    assert.match(ui, /data-testid="device-build"/)
   })
 
   test('the build for the GPU: 16-bit with shader-f16, else 32-bit', () => {
@@ -285,11 +356,30 @@ describe('the catalogue', () => {
     )
   })
 
-  test('"Show all": the rest, what runs here first, then by memory', () => {
+  test('"Show all": the rest, one build of each model for this GPU, what runs here first, then by memory (mutation: both maths listed → fails)', () => {
     const rows = otherRows(GPU_F32)
     const short = new Set(SHORTLIST.flatMap((p) => [p.f16, p.f32]))
     assert.ok(rows.every((r) => !short.has(r.record.id)))
-    assert.equal(rows.length, WEBLLM_MODELS.length - short.size)
+    // Every other model is there - in the build for this GPU where it has both maths.
+    const twin = (id: string) =>
+      id.replace(/-q(\d)f(16|32)/, (_, q, m) => `-q${q}f${m === '16' ? '32' : '16'}`)
+    const ids = new Set(rows.map((r) => r.record.id))
+    for (const r of WEBLLM_MODELS.filter((m) => !short.has(m.id)))
+      assert.ok(ids.has(r.id) || ids.has(twin(r.id)), r.id)
+    for (const r of rows) {
+      if (!recordOf(twin(r.record.id))) continue
+      assert.ok(!ids.has(twin(r.record.id)), `${r.record.id}: one build of it`)
+      assert.equal(
+        r.record.f16,
+        false,
+        `${r.record.id}: the 32-bit one, on a GPU without 16-bit floats`,
+      )
+    }
+    assert.ok(otherRows(GPU_F16).every((r) => r.record.f16 || !recordOf(twin(r.record.id))))
+    // The other build stays listed while it is on the device: it can be deleted.
+    const kept = 'Qwen2.5-3B-Instruct-q4f16_1-MLC'
+    assert.ok(!ids.has(kept))
+    assert.ok(otherRows(GPU_F32, new Set([kept])).some((r) => r.record.id === kept))
     const firstBad = rows.findIndex((r) => r.fit !== 'ok')
     assert.ok(firstBad > 0 && rows.slice(firstBad).every((r) => r.fit !== 'ok'))
     const ok = rows.slice(0, firstBad).map((r) => r.record.vram)
@@ -311,6 +401,11 @@ describe('the catalogue', () => {
       assert.equal(m.contextWindow, 4096)
     }
     assert.equal(labelOf('Qwen3-4B-q4f16_1-MLC'), 'Qwen3 4B')
+    // Both maths of one model on the device (a GPU changed): the menu tells them apart.
+    assert.deepEqual(
+      deviceModels(['Qwen3-4B-q4f16_1-MLC', 'Qwen3-4B-q4f32_1-MLC']).map((m) => m.label),
+      ['Qwen3 4B', 'Qwen3 4B (f32)'],
+    )
     assert.equal(sizeText(1_807_000_000), '1.8 GB')
     assert.equal(sizeText(869_000_000), '869 MB')
   })

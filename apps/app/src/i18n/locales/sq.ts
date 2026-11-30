@@ -432,6 +432,9 @@ const sq: Catalog = {
   'device.memoryUnknown':
     'Ky shfletues nuk tregon sa memorie ka pajisja, prandaj ofrohen vetëm modelet që kanë nevojë për jo më shumë se {limit} memorie grafike.',
   'device.size': 'Shkarkim {size} · kërkon {memory} memorie grafike',
+  'device.bits': 'version {bits}-bit',
+  'device.window1k': 'kujtesë e shkurtër: 1024 tokenë',
+  'device.math32': 'versioni për çipa grafikë pa numra 16-bit',
   'device.noF16':
     'Jo në këtë pajisje: çipi i saj grafik nuk ka numrat 16-bit që i duhen këtij versioni.',
   'device.tooBig': 'Shumë i madh për memorien e kësaj pajisjeje.',

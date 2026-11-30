@@ -436,6 +436,9 @@ const sv: Catalog = {
   'device.memoryUnknown':
     'Den här webbläsaren säger inte hur mycket minne enheten har, så bara modeller som behöver högst {limit} grafikminne erbjuds.',
   'device.size': 'Nedladdning {size} · behöver {memory} grafikminne',
+  'device.bits': '{bits}-bitarsversion',
+  'device.window1k': 'kort minne: 1 024 token',
+  'device.math32': 'versionen för grafikkretsar utan 16-bitarstal',
   'device.noF16':
     'Inte på den här enheten: grafikkretsen saknar de 16-bitarstal som den här versionen behöver.',
   'device.tooBig': 'För stor för enhetens minne.',

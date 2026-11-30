@@ -431,6 +431,9 @@ const tr: Catalog = {
   'device.memoryUnknown':
     'Bu tarayıcı cihazın ne kadar belleği olduğunu söylemiyor; bu yüzden yalnızca en fazla {limit} grafik belleği gereken modeller sunulur.',
   'device.size': 'İndirme {size} · {memory} grafik belleği gerekir',
+  'device.bits': '{bits} bit sürüm',
+  'device.window1k': 'kısa bellek: 1.024 token',
+  'device.math32': '16 bit sayıları olmayan grafik çipleri için sürüm',
   'device.noF16':
     'Bu cihazda değil: grafik çipi bu sürümün gerektirdiği 16 bit sayıları desteklemiyor.',
   'device.tooBig': 'Bu cihazın belleği için fazla büyük.',

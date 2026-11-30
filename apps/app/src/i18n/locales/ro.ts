@@ -441,6 +441,9 @@ const ro: Catalog = {
   'device.memoryUnknown':
     'Acest browser nu spune câtă memorie are dispozitivul, așa că sunt oferite doar modelele care au nevoie de cel mult {limit} de memorie grafică.',
   'device.size': 'Descărcare {size} · are nevoie de {memory} memorie grafică',
+  'device.bits': 'versiune pe {bits} biți',
+  'device.window1k': 'memorie scurtă: 1.024 de tokenuri',
+  'device.math32': 'versiunea pentru cipuri grafice fără numere pe 16 biți',
   'device.noF16':
     'Nu pe acest dispozitiv: cipul său grafic nu are numerele pe 16 biți de care are nevoie această versiune.',
   'device.tooBig': 'Prea mare pentru memoria acestui dispozitiv.',

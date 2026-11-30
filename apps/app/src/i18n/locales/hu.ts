@@ -440,6 +440,9 @@ const hu: Catalog = {
   'device.memoryUnknown':
     'Ez a böngésző nem árulja el, mennyi memóriája van az eszköznek, ezért csak a legfeljebb {limit} grafikus memóriát igénylő modellek érhetők el.',
   'device.size': 'Letöltés: {size} · {memory} grafikus memória kell hozzá',
+  'device.bits': '{bits} bites változat',
+  'device.window1k': 'rövid memória: 1024 token',
+  'device.math32': 'a 16 bites számokat nem ismerő grafikus chipek változata',
   'device.noF16':
     'Ezen az eszközön nem: a grafikus chipje nem ismeri a 16 bites számokat, amelyek ehhez a változathoz kellenek.',
   'device.tooBig': 'Túl nagy ennek az eszköznek a memóriájához.',

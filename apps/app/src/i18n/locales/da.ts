@@ -427,6 +427,9 @@ const da: Catalog = {
   'device.memoryUnknown':
     'Denne browser oplyser ikke, hvor meget hukommelse enheden har, så kun modeller, der højst kræver {limit} grafikhukommelse, tilbydes.',
   'device.size': 'Hent {size} · kræver {memory} grafikhukommelse',
+  'device.bits': '{bits}-bit-udgave',
+  'device.window1k': 'kort hukommelse: 1.024 tokens',
+  'device.math32': 'udgaven til grafikchips uden 16-bit-tal',
   'device.noF16':
     'Ikke på denne enhed: dens grafikchip mangler de 16-bit-tal, denne udgave kræver.',
   'device.tooBig': 'For stor til denne enheds hukommelse.',

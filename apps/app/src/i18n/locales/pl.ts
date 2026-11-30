@@ -438,6 +438,9 @@ const pl: Catalog = {
   'device.memoryUnknown':
     'Ta przeglądarka nie podaje, ile pamięci ma urządzenie, więc proponowane są tylko modele, które potrzebują najwyżej {limit} pamięci graficznej.',
   'device.size': 'Pobieranie {size} · wymaga {memory} pamięci graficznej',
+  'device.bits': 'wersja {bits}-bitowa',
+  'device.window1k': 'krótka pamięć: 1024 tokeny',
+  'device.math32': 'wersja dla układów graficznych bez 16-bitowych liczb',
   'device.noF16':
     'Nie na tym urządzeniu: jego układ graficzny nie ma 16-bitowych liczb, których wymaga ta wersja.',
   'device.tooBig': 'Za duży dla pamięci tego urządzenia.',

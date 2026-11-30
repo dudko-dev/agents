@@ -453,6 +453,9 @@ export const en = {
   'device.memoryUnknown':
     'This browser does not say how much memory this device has, so only the models that need at most {limit} of graphics memory are offered.',
   'device.size': 'Download {size} · needs {memory} of graphics memory',
+  'device.bits': '{bits}-bit',
+  'device.window1k': 'a short memory: 1,024 tokens',
+  'device.math32': 'the build for graphics chips without 16-bit numbers',
   'device.noF16':
     'Not on this device: its graphics chip lacks the 16-bit numbers this build needs.',
   'device.tooBig': 'Too large for this device’s memory.',

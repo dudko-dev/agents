@@ -447,6 +447,9 @@ const qu: Catalog = {
   'device.memoryUnknown':
     'Kay navegadorqa manam willanchu aparatoq hayk’a yuyaynin kasqanta, chayrayku {limit} siq’i yuyaykamalla munaq modelokunalla haywasqa.',
   'device.size': 'Uraykachiy {size} · {memory} gráfico yuyayta munan',
+  'device.bits': '{bits} bit versión',
+  'device.window1k': 'pisi yuyay: 1024 token',
+  'device.math32': '16 bit yupaykunayoq mana kaq chip gráficokunapaq versión',
   'device.noF16':
     'Manam kay aparatopichu: chip gráficonqa mana 16 bit yupaykunayuqchu, chaykunatam kay versión munan.',
   'device.tooBig': 'Kay aparatoq yuyayninpaq ancha hatunmi.',

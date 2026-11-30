@@ -438,6 +438,9 @@ const nl: Catalog = {
   'device.memoryUnknown':
     'Deze browser zegt niet hoeveel geheugen het apparaat heeft, dus alleen modellen die hoogstens {limit} grafisch geheugen nodig hebben, worden aangeboden.',
   'device.size': 'Download {size} · heeft {memory} grafisch geheugen nodig',
+  'device.bits': '{bits}-bitsversie',
+  'device.window1k': 'kort geheugen: 1024 tokens',
+  'device.math32': 'de versie voor grafische chips zonder 16-bits getallen',
   'device.noF16':
     'Niet op dit apparaat: de grafische chip mist de 16-bits getallen die deze versie nodig heeft.',
   'device.tooBig': 'Te groot voor het geheugen van dit apparaat.',

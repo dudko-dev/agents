@@ -50,7 +50,11 @@ its own.
     reads the installed WebLLM's `prebuiltAppConfig` - chat models only - and each model's
     `tensor-cache.json` for the download size: small JSON, never a weight); the test fails when it
     and the installed WebLLM disagree - run the script when WebLLM is updated. `SHORTLIST` (dated,
-    each with why) is what Settings shows first; "Show all" the rest.
+    each with why) is what Settings shows first; "Show all" the rest - of a model in both maths
+    (`q4f16_1` / `q4f32_1`, its "twin"), only this GPU's build, plus one on the device. Names:
+    `labelOf` (= `nameOf` + bracketed tags for a non-4-bit or `-1k` build), derived from the id,
+    never the id itself; `buildOf` for the row's note (`device.bits`, `device.window1k`,
+    `device.math32`). The test holds every name free of the build and unique on every GPU.
   - Licences are what each model's Hugging Face card says, READ, never recalled: `licence-data.ts`
     is GENERATED (`node scripts/webllm-licences.mjs`: `https://huggingface.co/api/models/<repo>
     ?expand[]=cardData` of the MLC repository, else of the `base_model` its card names, else of

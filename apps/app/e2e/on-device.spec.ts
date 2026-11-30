@@ -166,6 +166,19 @@ const noSideways = async (page: Page, what: string) => {
   }
 }
 
+/**
+ * Enter, as a person sends - once the chat's agent is built, which the header says ("Ready"). It
+ * takes about 0.1 s after "Start chatting"; an Enter before that is ignored by the composer, as the
+ * Send button is disabled until then (the text stays). The same on main with any provider.
+ */
+const sendWithEnter = async (page: Page, text: string) => {
+  const composer = page.locator('.awr-composer2__input')
+  await composer.fill(text)
+  await expect(page.locator('.awr-status--ready')).toBeVisible()
+  await composer.press('Enter')
+  await expect(composer).toHaveValue('')
+}
+
 const openLocal = async (page: Page) => {
   await page.goto('./')
   await page.getByRole('button', { name: /^Chat on this device/ }).click()
@@ -249,6 +262,7 @@ test('the catalogue, the consent (nothing before the yes), progress, Stop, a cha
     'href',
     'https://huggingface.co/Qwen/Qwen3-1.7B/blob/main/LICENSE',
   )
+  await expect(consent.getByTestId('device-consent-commercial')).toHaveCount(0)
   await renders(page, 'consent')
   await noSideways(page, 'consent')
   expect(worker, 'no worker before the yes').toEqual([])
@@ -284,9 +298,7 @@ test('the catalogue, the consent (nothing before the yes), progress, Stop, a cha
   // The roles: the one model on the device plays all three.
   await expect(page.getByText('Qwen3 1.7B').first()).toBeVisible()
   await page.getByRole('button', { name: 'Start chatting' }).click()
-  const composer = page.locator('.awr-composer2__input')
-  await composer.fill('What is six times seven?')
-  await page.getByRole('button', { name: 'Send' }).click()
+  await sendWithEnter(page, 'What is six times seven?')
   await expect(page.getByText('The answer is 42, worked out on this device.')).toBeVisible({
     timeout: 30_000,
   })
@@ -327,7 +339,7 @@ test('the catalogue, the consent (nothing before the yes), progress, Stop, a cha
   expect(downloads).toEqual([])
 })
 
-test('a licence that forbids or limits commercial use: said in the row, its licence linked in the consent', async ({
+test('"Show all": names, not ids; a licence that forbids or limits commercial use said in the row and in the consent', async ({
   page,
 }) => {
   const worker = watchWorker(page)
@@ -336,7 +348,20 @@ test('a licence that forbids or limits commercial use: said in the row, its lice
   await expect(page.getByTestId('device-shortlist').getByTestId('device-commercial')).toHaveCount(0)
   await page.getByRole('button', { name: 'Show all models' }).click()
   const all = page.getByTestId('device-all')
+  // Every row by its name, never WebLLM's id; one build of each model for this GPU (16-bit here).
+  const names = await all.locator('.prow__name').allTextContents()
+  expect(names.length).toBeGreaterThan(50)
+  expect(names.filter((n) => /MLC|q\d+f\d+/.test(n))).toEqual([])
+  expect(new Set(names).size).toBe(names.length)
+  await expect(all.locator('[data-device-model$="q4f32_1-MLC"]')).toHaveCount(0)
   const research = all.locator('[data-device-model="Qwen2.5-3B-Instruct-q4f16_1-MLC"]')
+  await expect(research.locator('.prow__name')).toHaveText('Qwen2.5 3B Instruct')
+  await expect(research.getByTestId('device-build')).toHaveText('4-bit')
+  await expect(
+    all
+      .locator('[data-device-model="Llama-3.1-8B-Instruct-q4f16_1-MLC-1k"]')
+      .getByTestId('device-build'),
+  ).toHaveText('4-bit · a short memory: 1,024 tokens')
   await expect(research.getByTestId('device-commercial')).toHaveAttribute('data-commercial', 'no')
   await expect(research.getByTestId('device-commercial')).toHaveText(
     'Not for commercial use: its licence allows research and evaluation only.',
@@ -350,10 +375,28 @@ test('a licence that forbids or limits commercial use: said in the row, its lice
     'href',
     'https://huggingface.co/mlc-ai/LFM2.5-1.2B-Instruct-q4f16_1-MLC/blob/main/LICENSE',
   )
-  // Eight rows of the catalogue in all: Qwen2.5 3B and Coder 3B, LFM2.5 - both builds each.
-  await expect(all.getByTestId('device-commercial')).toHaveCount(8)
+  // Four rows here: Qwen2.5 3B and Coder 3B, LFM2.5 350M and 1.2B (this GPU's build of each).
+  await expect(all.getByTestId('device-commercial')).toHaveCount(4)
+  if (process.env.DEVICE_RENDERS) {
+    // The whole page with "Show all" open (390 px), and the rows around Qwen2.5 3B at each width.
+    await page.setViewportSize({ width: 390, height: 900 })
+    await page.screenshot({
+      path: join(process.env.DEVICE_RENDERS, 'catalogue-all-full-390.png'),
+      fullPage: true,
+    })
+    await research.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    await renders(page, 'catalogue-all', false)
+  }
   await research.getByRole('button', { name: 'Download', exact: true }).click()
   const consent = page.getByTestId('device-consent')
+  await expect(consent.getByRole('heading')).toHaveText('Download Qwen2.5 3B Instruct?')
+  // The row's limit again in the consent, above its Download button.
+  await expect(consent.getByTestId('device-consent-commercial')).toHaveText(
+    'Not for commercial use: its licence allows research and evaluation only.',
+  )
+  const limitBox = await consent.getByTestId('device-consent-commercial').boundingBox()
+  const okBox = await consent.getByTestId('device-consent-ok').boundingBox()
+  expect(limitBox!.y).toBeLessThan(okBox!.y)
   await expect(consent.getByRole('link', { name: 'Qwen Research License' })).toHaveAttribute(
     'href',
     'https://huggingface.co/Qwen/Qwen2.5-3B-Instruct/blob/main/LICENSE',
@@ -361,6 +404,16 @@ test('a licence that forbids or limits commercial use: said in the row, its lice
   await research.scrollIntoViewIfNeeded()
   await renders(page, 'consent-licence', false)
   await noSideways(page, 'consent with a custom licence')
+  await consent.getByRole('button', { name: 'Cancel' }).click()
+  // LFM2.5's limit, in its consent too.
+  await lfm.getByRole('button', { name: 'Download', exact: true }).click()
+  await expect(consent.getByTestId('device-consent-commercial')).toHaveAttribute(
+    'data-commercial',
+    'limited',
+  )
+  await expect(consent.getByTestId('device-consent-commercial')).toHaveText(
+    'Commercial use only for organisations under $10 million in annual revenue (its licence).',
+  )
   await consent.getByRole('button', { name: 'Cancel' }).click()
   expect(worker).toEqual([])
 })
@@ -528,9 +581,7 @@ test('someone who never opens it never loads the WebLLM chunk', async ({ page })
   await page.goto('./')
   await connectGoogle(page)
   await page.getByRole('button', { name: 'Start chatting' }).click()
-  const composer = page.locator('.awr-composer2__input')
-  await composer.fill('Hi')
-  await page.getByRole('button', { name: 'Send' }).click()
+  await sendWithEnter(page, 'Hi')
   // The run over (the composer can send again), whatever is shown of its steps.
   await expect(page.getByText('Answered').first()).toBeAttached({ timeout: 30_000 })
   await page.getByRole('button', { name: 'Settings' }).click()

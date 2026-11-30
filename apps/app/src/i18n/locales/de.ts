@@ -446,6 +446,9 @@ const de: Catalog = {
   'device.memoryUnknown':
     'Dieser Browser sagt nicht, wie viel Speicher das Gerät hat - daher werden nur Modelle angeboten, die höchstens {limit} Grafikspeicher brauchen.',
   'device.size': 'Download {size} · braucht {memory} Grafikspeicher',
+  'device.bits': '{bits}-Bit-Version',
+  'device.window1k': 'kurzes Gedächtnis: 1.024 Tokens',
+  'device.math32': 'die Version für Grafikchips ohne 16-Bit-Zahlen',
   'device.noF16':
     'Nicht auf diesem Gerät: Sein Grafikchip kann die 16-Bit-Zahlen nicht, die diese Version braucht.',
   'device.tooBig': 'Zu groß für den Speicher dieses Geräts.',

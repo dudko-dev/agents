@@ -423,6 +423,9 @@ const ht: Catalog = {
   'device.memoryUnknown':
     'Navigatè sa a pa di konbyen memwa aparèy la genyen, kidonk se sèlman modèl ki bezwen pi plis {limit} memwa grafik yo ofri.',
   'device.size': 'Telechajman {size} · bezwen {memory} memwa grafik',
+  'device.bits': 'vèsyon {bits} bit',
+  'device.window1k': 'memwa kout: 1 024 token',
+  'device.math32': 'vèsyon pou chip grafik ki pa gen nonm 16 bit',
   'device.noF16': 'Pa sou aparèy sa a: chip grafik li a pa gen nonm 16 bit vèsyon sa a bezwen.',
   'device.tooBig': 'Twò gwo pou memwa aparèy sa a.',
   'device.unknownRow': 'Pa ofri isit la: navigatè a pa di si aparèy la gen ase memwa pou li.',

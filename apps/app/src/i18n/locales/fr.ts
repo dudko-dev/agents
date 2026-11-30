@@ -449,6 +449,9 @@ const fr: Catalog = {
   'device.memoryUnknown':
     'Ce navigateur n’indique pas la mémoire de l’appareil : seuls les modèles qui demandent au plus {limit} de mémoire graphique sont proposés.',
   'device.size': 'Téléchargement de {size} · demande {memory} de mémoire graphique',
+  'device.bits': 'version {bits} bits',
+  'device.window1k': 'mémoire courte : 1 024 jetons',
+  'device.math32': 'la version pour les puces graphiques sans nombres 16 bits',
   'device.noF16':
     'Pas sur cet appareil : sa puce graphique n’a pas les nombres 16 bits dont cette version a besoin.',
   'device.tooBig': 'Trop grand pour la mémoire de cet appareil.',

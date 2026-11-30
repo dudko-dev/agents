@@ -200,12 +200,17 @@ removing the one never deletes the other's.
   screen says why. Chrome and Edge on the desktop, Android Chrome on most recent phones and
   Safari 26 (macOS, iPhone, iPad) have WebGPU (from the browsers' release notes, as recalled; not
   checked on a device here).
-- **Six models first** - Qwen3 1.7B, Qwen2.5 1.5B Instruct, Gemma 2 2B, Llama 3.2 3B Instruct,
-  Qwen3 4B, Phi-3.5 mini: small enough for a laptop's integrated GPU, good at following
+- **Six models first** - Qwen3 1.7B, Qwen2.5 1.5B Instruct, Gemma 2 2B Instruct, Llama 3.2 3B
+  Instruct, Qwen3 4B, Phi 3.5 mini Instruct: small enough for a laptop's integrated GPU, good at following
   instructions, multilingual - each with its download (0.9-2.3 GB) and the GPU memory it takes
   (1.6-3.7 GB). A small GPU (a phone's) is offered WebLLM's low-resource builds only, and a
   browser that does not say the memory (an iPhone) those of 2 GB or less. **Show all models**
-  lists the rest of the catalogue.
+  lists the rest of the catalogue: of a model built for both kinds of GPU maths, only the build
+  for this GPU (the other one too while it is on the device, so it can be deleted).
+- **Names**: every model by its name, derived from WebLLM's id - the build taken off, the words
+  apart ("Qwen2.5 Coder 3B Instruct"), in brackets only what sets a build apart from the usual
+  4-bit one ("16-bit", "3-bit", "1k" for a 1,024-token window). The row's note says the build in
+  words: "4-bit", "a short memory: 1,024 tokens".
 - **Nothing is downloaded before you confirm**: the dialog says the size, that it comes from
   `huggingface.co` (the weights, through its CDN) and `raw.githubusercontent.com` (the model
   library, WebAssembly), that it stays in this browser, and the model's licence, which you accept

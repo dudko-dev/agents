@@ -436,6 +436,9 @@ const sk: Catalog = {
   'device.memoryUnknown':
     'Tento prehliadač neuvádza, koľko pamäte zariadenie má, preto sa ponúkajú len modely, ktoré potrebujú najviac {limit} grafickej pamäte.',
   'device.size': 'Stiahnutie {size} · potrebuje {memory} grafickej pamäte',
+  'device.bits': '{bits}-bitová verzia',
+  'device.window1k': 'krátka pamäť: 1 024 tokenov',
+  'device.math32': 'verzia pre grafické čipy bez 16-bitových čísel',
   'device.noF16':
     'Nie v tomto zariadení: jeho grafický čip nemá 16-bitové čísla, ktoré táto verzia potrebuje.',
   'device.tooBig': 'Príliš veľký pre pamäť tohto zariadenia.',

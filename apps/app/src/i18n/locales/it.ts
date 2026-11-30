@@ -440,6 +440,9 @@ const it: Catalog = {
   'device.memoryUnknown':
     'Questo browser non dice quanta memoria ha il dispositivo, quindi sono offerti solo i modelli che richiedono al massimo {limit} di memoria grafica.',
   'device.size': 'Download di {size} · richiede {memory} di memoria grafica',
+  'device.bits': 'versione a {bits} bit',
+  'device.window1k': 'memoria breve: 1.024 token',
+  'device.math32': 'la versione per chip grafici senza numeri a 16 bit',
   'device.noF16':
     'Non su questo dispositivo: il suo chip grafico non ha i numeri a 16 bit di cui questa versione ha bisogno.',
   'device.tooBig': 'Troppo grande per la memoria di questo dispositivo.',

@@ -444,6 +444,9 @@ const ca: Catalog = {
   'device.memoryUnknown':
     'Aquest navegador no diu quanta memòria té el dispositiu, així que només s’ofereixen els models que necessiten com a màxim {limit} de memòria gràfica.',
   'device.size': 'Baixada de {size} · necessita {memory} de memòria gràfica',
+  'device.bits': 'versió de {bits} bits',
+  'device.window1k': 'memòria curta: 1.024 tokens',
+  'device.math32': 'la versió per a xips gràfics sense nombres de 16 bits',
   'device.noF16':
     'No en aquest dispositiu: el seu xip gràfic no té els nombres de 16 bits que necessita aquesta versió.',
   'device.tooBig': 'Massa gran per a la memòria d’aquest dispositiu.',

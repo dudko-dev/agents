@@ -428,6 +428,9 @@ const gn: Catalog = {
   'device.memoryUnknown':
     'Ko kundahára nomombe’úi mboy mandu’arenda oguereko ko mba’e’oka, upévare oñeikuave’ẽ umi modelo oikotevẽva {limit} mandu’arenda gráfica peve añoite.',
   'device.size': 'Ñemboguejy {size} · oikotevẽ {memory} mandu’arenda gráfica',
+  'device.bits': 'versión {bits} bit',
+  'device.window1k': 'mandu’a mbykymi: 1024 token',
+  'device.math32': 'versión umi chip gráfico ndorekóiva papapy 16 bit peguarã',
   'device.noF16':
     'Ndaha’éi ko mba’e’okápe: ichip gráfico ndorekói umi papapy 16 bit oikotevẽva ko versión.',
   'device.tooBig': 'Tuichaiterei ko mba’e’oka mandu’arendápe ĝuarã.',

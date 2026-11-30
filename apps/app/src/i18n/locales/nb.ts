@@ -431,6 +431,9 @@ const nb: Catalog = {
   'device.memoryUnknown':
     'Denne nettleseren oppgir ikke hvor mye minne enheten har, så bare modeller som trenger høyst {limit} grafikkminne, tilbys.',
   'device.size': 'Nedlasting {size} · trenger {memory} grafikkminne',
+  'device.bits': '{bits}-biters utgave',
+  'device.window1k': 'kort hukommelse: 1024 tokener',
+  'device.math32': 'utgaven for grafikkbrikker uten 16-biters tall',
   'device.noF16':
     'Ikke på denne enheten: grafikkbrikken mangler 16-biters tall som denne utgaven trenger.',
   'device.tooBig': 'For stor for minnet på denne enheten.',

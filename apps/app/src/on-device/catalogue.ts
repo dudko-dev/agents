@@ -64,7 +64,6 @@ export interface Licence {
  */
 export interface Shortlisted {
   key: string
-  label: string
   f16: string
   f32: string
 }
@@ -87,37 +86,31 @@ export interface Shortlisted {
 export const SHORTLIST: readonly Shortlisted[] = [
   {
     key: 'qwen3-1.7b',
-    label: 'Qwen3 1.7B',
     f16: 'Qwen3-1.7B-q4f16_1-MLC',
     f32: 'Qwen3-1.7B-q4f32_1-MLC',
   },
   {
     key: 'qwen2.5-1.5b',
-    label: 'Qwen2.5 1.5B Instruct',
     f16: 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC',
     f32: 'Qwen2.5-1.5B-Instruct-q4f32_1-MLC',
   },
   {
     key: 'gemma-2-2b',
-    label: 'Gemma 2 2B',
     f16: 'gemma-2-2b-it-q4f16_1-MLC',
     f32: 'gemma-2-2b-it-q4f32_1-MLC',
   },
   {
     key: 'llama-3.2-3b',
-    label: 'Llama 3.2 3B Instruct',
     f16: 'Llama-3.2-3B-Instruct-q4f16_1-MLC',
     f32: 'Llama-3.2-3B-Instruct-q4f32_1-MLC',
   },
   {
     key: 'qwen3-4b',
-    label: 'Qwen3 4B',
     f16: 'Qwen3-4B-q4f16_1-MLC',
     f32: 'Qwen3-4B-q4f32_1-MLC',
   },
   {
     key: 'phi-3.5-mini',
-    label: 'Phi-3.5 mini',
     f16: 'Phi-3.5-mini-instruct-q4f16_1-MLC',
     f32: 'Phi-3.5-mini-instruct-q4f32_1-MLC',
   },
@@ -207,33 +200,54 @@ export const variantOf = (pick: Shortlisted, gpu: GpuInfo): CatalogueRecord =>
 export interface CatalogueRow {
   record: CatalogueRecord
   label: string
+  /** The build, for the row's note; `math32` only where the GPU has 16-bit floats (a choice). */
+  build: Build
   licence: Licence
   fit: Fit
+}
+
+const rowOf = (record: CatalogueRecord, gpu: GpuInfo): CatalogueRow => {
+  const build = buildOf(record.id)
+  return {
+    record,
+    label: labelOf(record.id),
+    build: { ...build, math32: build.math32 && gpu.f16 },
+    licence: licenceOf(record),
+    fit: fitOf(record, gpu),
+  }
+}
+
+/** The other-maths build of the same model (`q4f16_1` ↔ `q4f32_1`), where the catalogue has it. */
+const twinOf = (id: string): string | undefined => {
+  const twin = id.replace(
+    /(-q\df)(16|32)/,
+    (_, q: string, m: string) => q + (m === '16' ? '32' : '16'),
+  )
+  return twin !== id && recordOf(twin) ? twin : undefined
 }
 
 /** The short list for this GPU, in its order. */
 export const shortlistRows = (gpu: GpuInfo): CatalogueRow[] =>
   SHORTLIST.map((pick) => {
-    const record = variantOf(pick, gpu)
-    return { record, label: pick.label, licence: licenceOf(record), fit: fitOf(record, gpu) }
+    return rowOf(variantOf(pick, gpu), gpu)
   })
 
 /** Every build of a short-listed model (both builds are "the short list", never under Show all). */
 const SHORT_IDS = new Set(SHORTLIST.flatMap((p) => [p.f16, p.f32]))
 
 /**
- * "Show all": the rest of the catalogue, those that run here first, then by memory. A model
- * without 16-bit floats where a 32-bit build of it exists is left out on a GPU that has none (the
- * other build is in the list).
+ * "Show all": the rest of the catalogue, those that run here first, then by memory. Of a model in
+ * both maths (`q4f16_1` and `q4f32_1`) only the build for this GPU, as in the short list - 16-bit
+ * with `shader-f16`, else 32-bit - so no two rows read the same; the other one only where it is
+ * on the device (`kept`: downloaded or partly), so it can be deleted.
  */
-export const otherRows = (gpu: GpuInfo): CatalogueRow[] =>
-  WEBLLM_MODELS.filter((r) => !SHORT_IDS.has(r.id))
-    .map((record) => ({
-      record,
-      label: record.id,
-      licence: licenceOf(record),
-      fit: fitOf(record, gpu),
-    }))
+export const otherRows = (gpu: GpuInfo, kept: ReadonlySet<string> = new Set()): CatalogueRow[] =>
+  WEBLLM_MODELS.filter((r) => {
+    if (SHORT_IDS.has(r.id)) return false
+    const twin = twinOf(r.id)
+    return !twin || r.f16 === gpu.f16 || kept.has(r.id)
+  })
+    .map((record) => rowOf(record, gpu))
     .sort(
       (a, b) =>
         Number(a.fit !== 'ok') - Number(b.fit !== 'ok') ||
@@ -241,10 +255,71 @@ export const otherRows = (gpu: GpuInfo): CatalogueRow[] =>
         a.record.id.localeCompare(b.record.id),
     )
 
-/** What a person reads for a model: the short list's name, else WebLLM's id. */
+/** WebLLM's build of a model in its id: `-q<bits>f<16|32>[_n]-MLC`, and `-1k` for a short window. */
+const BUILD = /-q(\d)f(16|32)(?:_\d)?-MLC(-1k)?$/
+
+/** A build as a person reads it: the weights' bits, a 1,024-token window, 32-bit maths. */
+export interface Build {
+  /** 4 or 3 (quantised); 16 or 32 (`q0`: not quantised - the weights at that width). */
+  bits: number
+  /** The `-1k` builds: a 1,024-token window. */
+  window1k: boolean
+  /** The GPU's maths in 32 bits (`f32`): the build for a GPU without `shader-f16`. */
+  math32: boolean
+}
+
+export const buildOf = (id: string): Build => {
+  const m = BUILD.exec(id)
+  if (!m) return { bits: 16, window1k: false, math32: false }
+  return {
+    bits: m[1] === '0' ? Number(m[2]) : Number(m[1]),
+    window1k: !!m[3],
+    math32: m[2] === '32',
+  }
+}
+
+/** Words of WebLLM's ids written as their makers write them; `''` drops one (`-hf`). */
+const WORDS: Readonly<Record<string, string>> = {
+  instruct: 'Instruct',
+  it: 'Instruct',
+  chat: 'Chat',
+  hf: '',
+  jpn: 'Japanese',
+  zephyr: 'Zephyr',
+  gemma: 'Gemma',
+  gemma3: 'Gemma 3',
+  phi: 'Phi',
+  stablelm: 'StableLM',
+}
+
+/**
+ * A model's name from its id, the same for every build: the build (`-q4f16_1-MLC`, `-1k`) taken
+ * off, the words apart (`Qwen2.5-Coder-3B-Instruct` → "Qwen2.5 Coder 3B Instruct"), a size in
+ * capitals ("1.6B" from `1_6b`), Gemma's `-it` as "Instruct", Llama 2's `-hf` dropped.
+ */
+export const nameOf = (id: string): string =>
+  id
+    .replace(BUILD, '')
+    .split('-')
+    .map((part) => {
+      const word = part.replace(/(\d)_(\d)/g, '$1.$2')
+      const known = WORDS[word.toLowerCase()]
+      if (known !== undefined) return known
+      return /^\d+(\.\d+)?[bm]$/i.test(word) ? word.toUpperCase() : word
+    })
+    .filter(Boolean)
+    .join(' ')
+
+/**
+ * What a person reads for a model - in its row, the consent and Settings: its name, and in
+ * brackets what sets this build apart where it is not the usual 4-bit one: other bits ("3-bit",
+ * "16-bit" - not quantised) or the short window ("1k"). The 16-bit- and 32-bit-maths builds of
+ * one model share it: a GPU is offered one of them (`otherRows`), and the row's note says which.
+ */
 export const labelOf = (id: string): string => {
-  const pick = SHORTLIST.find((p) => p.f16 === id || p.f32 === id)
-  return pick ? pick.label : id
+  const { bits, window1k } = buildOf(id)
+  const tags = [...(bits === 4 ? [] : [`${bits}-bit`]), ...(window1k ? ['1k'] : [])]
+  return tags.length > 0 ? `${nameOf(id)} (${tags.join(', ')})` : nameOf(id)
 }
 
 /**
@@ -279,9 +354,11 @@ export const licenceOf = (record: CatalogueRecord): Licence => {
 export const deviceModels = (downloaded: readonly string[]): ModelInfo[] =>
   downloaded.flatMap((id) => {
     const r = recordOf(id)
-    return r
-      ? [{ id, label: labelOf(id), contextWindow: r.window, tools: false, vision: false }]
-      : []
+    if (!r) return []
+    // Both maths of one model on the device (a GPU changed): the 32-bit one says so in the menu.
+    const twin = twinOf(id)
+    const label = twin && !r.f16 && downloaded.includes(twin) ? `${labelOf(id)} (f32)` : labelOf(id)
+    return [{ id, label, contextWindow: r.window, tools: false, vision: false }]
   })
 
 /**

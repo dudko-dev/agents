@@ -436,6 +436,9 @@ const cs: Catalog = {
   'device.memoryUnknown':
     'Tento prohlížeč neuvádí, kolik paměti zařízení má, proto se nabízejí jen modely, které potřebují nejvýš {limit} grafické paměti.',
   'device.size': 'Stažení {size} · potřebuje {memory} grafické paměti',
+  'device.bits': '{bits}bitová verze',
+  'device.window1k': 'krátká paměť: 1 024 tokenů',
+  'device.math32': 'verze pro grafické čipy bez 16bitových čísel',
   'device.noF16':
     'Ne v tomto zařízení: jeho grafický čip nemá 16bitová čísla, která tato verze potřebuje.',
   'device.tooBig': 'Příliš velký pro paměť tohoto zařízení.',
