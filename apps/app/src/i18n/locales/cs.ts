@@ -17,6 +17,9 @@ const cs: Catalog = {
   'prov.local':
     'Váš vlastní server: Ollama, LM Studio, llama.cpp, vLLM. Obvykle bez klíče; běží-li na tomto počítači, nic počítač neopustí.',
   'prov.localName': 'Místní server',
+  'prov.webllmName': 'Chat v tomto zařízení',
+  'prov.webllm':
+    'Model pro chat ve vašem prohlížeči, stažený jednou z Hugging Face a GitHubu: bez klíče a to, co mu napíšete, zůstane v zařízení. Jen chat - bez obrázků, hledání na webu a hlasu přes něj.',
   'key.title': 'Připojit: {provider}',
   'key.apiKey': 'Klíč API',
   'key.getKey': 'Kde získat klíč',
@@ -424,6 +427,57 @@ const cs: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplikace a data',
   'common.cancel': 'Zrušit',
+  'device.title': 'Modely v tomto zařízení',
+  'device.lead':
+    'Chatujte s modelem, který běží v tomto prohlížeči na grafickém čipu zařízení (WebGPU): stáhněte ho jednou z Hugging Face a GitHubu a funguje i offline. Menší a pomalejší než cloudové modely, s krátkou pamětí chatu. Jen chat - bez obrázků, hledání na webu a hlasu přes něj.',
+  'device.checking': 'Zjišťujeme, co toto zařízení zvládne…',
+  'device.noWebgpu':
+    'Tento prohlížeč nemůže spustit model v tomto zařízení: nemá WebGPU. Mají ho nové verze Chrome a Edge a Safari 26. Nic se nestáhlo.',
+  'device.noAdapter':
+    'Tento prohlížeč má WebGPU, ale žádný grafický čip, který by mohl pro model použít (možná je vypnutý nebo čip není podporován). Nic se nestáhlo.',
+  'device.memoryUnknown':
+    'Tento prohlížeč neuvádí, kolik paměti zařízení má, proto se nabízejí jen modely, které potřebují nejvýš {limit} grafické paměti.',
+  'device.size': 'Stažení {size} · potřebuje {memory} grafické paměti',
+  'device.bits': '{bits}bitová verze',
+  'device.window1k': 'krátká paměť: 1 024 tokenů',
+  'device.math32': 'verze pro grafické čipy bez 16bitových čísel',
+  'device.noF16':
+    'Ne v tomto zařízení: jeho grafický čip nemá 16bitová čísla, která tato verze potřebuje.',
+  'device.tooBig': 'Příliš velký pro paměť tohoto zařízení.',
+  'device.unknownRow': 'Zde se nenabízí: prohlížeč neuvádí, zda na něj má zařízení dost paměti.',
+  'device.showAll': 'Zobrazit všechny modely',
+  'device.download': 'Stáhnout',
+  'device.resume': 'Pokračovat ve stahování',
+  'device.downloaded': 'V zařízení',
+  'device.partial': 'Částečně staženo',
+  'device.progress': 'Stahování a spouštění: {percent} %',
+  'device.stop': 'Zastavit stahování',
+  'device.stopped': 'Zastaveno. Co se stáhlo, zůstává v zařízení: pokračování stáhne jen zbytek.',
+  'device.failed': 'Model se v tomto zařízení nepodařilo spustit.',
+  'device.failedNetwork':
+    'Stahování se přerušilo (připojení nebo server). Co se stáhlo, zůstává: pokračování stáhne jen zbytek.',
+  'device.failedGpu':
+    'Grafický čip tohoto zařízení model nezvládl (málo paměti nebo není podporován). Zkuste menší.',
+  'device.ready': '{model} je připraven: odpovídá v tomto zařízení.',
+  'device.kept': 'Tento prohlížeč si model ponechá, dokud ho nesmažete.',
+  'device.mayEvict':
+    'Prohlížeč neslíbil, že ho ponechá: když zařízení dojde místo, může model smazat - pak ho tu stáhněte znovu.',
+  'device.continue': 'Pokračovat',
+  'device.delete': 'Smazat model',
+  'device.deleteConfirm': 'Smazat {model} z tohoto zařízení? Nové stažení stáhne vše znovu.',
+  'device.consentTitle': 'Stáhnout {model}?',
+  'device.consentText':
+    'Stáhne se asi {size} z {hosts} (soubory modelu a jeho knihovna) a uloží se v tomto zařízení, v tomto prohlížeči - na měřeném připojení to stojí data. Pak tento model odpovídá v zařízení: co mu napíšete, se nikam neposílá. Aplikace dál posílá to, co jste zapnuli - modely jiných poskytovatelů, vaše servery MCP, hledání na webu. Model tu můžete kdykoli smazat.',
+  'device.consentLicence': 'Stažením přijímáte licenci modelu:',
+  'device.licenceLabel': 'Jeho licence:',
+  'device.nonCommercial': 'Ne pro komerční použití: jeho licence dovoluje jen výzkum a hodnocení.',
+  'device.commercialLimited':
+    'Komerční použití jen pro organizace s ročním obratem pod 10 milionů dolarů (podle jeho licence).',
+  'device.licenceOnCard': 'přečtěte si ji na kartě modelu',
+  'device.consentOk': 'Stáhnout {size}',
+  'device.remove': 'Odebrat i s modely',
+  'device.removeConfirm':
+    'Odebrat „Chat v tomto zařízení“ a smazat všechny modely stažené do tohoto zařízení?',
   'mem.title': 'Paměť',
   'mem.lead':
     'Vlastní paměť asistenta, uložená v tomto zařízení. Asistent si ji píše sám: poznámky o tom, co pomůže v některém dalším chatu – vaše projekty, přijatá rozhodnutí, čemu dáváte přednost – a lekce o tom, jak se tu co dělá. Poznámky jdou s každým požadavkem modelu, který odpovídá; lekce jen tehdy, když ji asistent vybere (do té doby jen její název a kdy platí). Každá změna se ukáže v chatu s tlačítkem „Zpět“ a tady můžete cokoli opravit nebo smazat.',

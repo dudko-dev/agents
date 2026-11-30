@@ -732,7 +732,8 @@ describe('the runtime’s fetch: nothing but the app’s own files', () => {
       vite,
       /find: \/\^onnxruntime-web\\\/webgpu\$\/,\s*replacement: fileURLToPath\(import\.meta\.resolve\('onnxruntime-web\/wasm'\)\)/,
     )
-    assert.match(vite, /LAZY_WORKER_ENTRY = \/\\\/src\\\/\(tools\\\/docs\|ondevice\)\\\//)
+    // (With "Chat on this device"'s worker beside them: tests/on-device.test.ts.)
+    assert.match(vite, /LAZY_WORKER_ENTRY =\s+\/\\\/src\\\/\(\(tools\\\/docs\|ondevice\)\\\//)
   })
 })
 

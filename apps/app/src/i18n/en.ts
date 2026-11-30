@@ -29,6 +29,9 @@ export const en = {
   'prov.local':
     'Your own server: Ollama, LM Studio, llama.cpp, vLLM. Usually no key; on this computer, nothing leaves it.',
   'prov.localName': 'Local server',
+  'prov.webllmName': 'Chat on this device',
+  'prov.webllm':
+    'A chat model in your browser, downloaded once from Hugging Face and GitHub: no key, and what you write to it stays on the device. Chat only - no pictures, web search or voice through it.',
 
   // ── the key form ──
   'key.title': 'Connect {provider}',
@@ -441,6 +444,61 @@ export const en = {
   // ── skills and MCP servers ──
   'set.tabApp': 'App and data',
   'common.cancel': 'Cancel',
+  'device.title': 'Models on this device',
+  'device.lead':
+    'Chat with a model that runs in this browser, on this device’s graphics chip (WebGPU): download it once from Hugging Face and GitHub, and it works offline too. Smaller and slower than the cloud models, with a short memory of the chat. Chat only - no pictures, web search or voice through it.',
+  'device.checking': 'Checking what this device can run…',
+  'device.noWebgpu':
+    'This browser cannot run a model on this device: it has no WebGPU. Recent Chrome and Edge, and Safari 26, have it. Nothing was downloaded.',
+  'device.noAdapter':
+    'This browser has WebGPU, but no graphics chip it may use for a model (it may be switched off, or the chip is not supported). Nothing was downloaded.',
+  'device.memoryUnknown':
+    'This browser does not say how much memory this device has, so only the models that need at most {limit} of graphics memory are offered.',
+  'device.size': 'Download {size} · needs {memory} of graphics memory',
+  'device.bits': '{bits}-bit',
+  'device.window1k': 'a short memory: 1,024 tokens',
+  'device.math32': 'the build for graphics chips without 16-bit numbers',
+  'device.noF16':
+    'Not on this device: its graphics chip lacks the 16-bit numbers this build needs.',
+  'device.tooBig': 'Too large for this device’s memory.',
+  'device.unknownRow':
+    'Not offered here: this browser does not say whether the device has the memory for it.',
+  'device.showAll': 'Show all models',
+  'device.download': 'Download',
+  'device.resume': 'Continue the download',
+  'device.downloaded': 'On the device',
+  'device.partial': 'Partly downloaded',
+  'device.progress': 'Downloading and starting: {percent}%',
+  'device.stop': 'Stop the download',
+  'device.stopped':
+    'Stopped. What was downloaded stays on the device: continuing fetches only the rest.',
+  'device.failed': 'The model could not be started on this device.',
+  'device.failedNetwork':
+    'The download broke off (the connection, or the server). What was downloaded is kept: continuing fetches only the rest.',
+  'device.failedGpu':
+    'This device’s graphics chip could not run the model (too little memory, or not supported). Try a smaller one.',
+  'device.ready': '{model} is ready: it answers on this device.',
+  'device.kept': 'This browser keeps the model until you delete it.',
+  'device.mayEvict':
+    'This browser did not promise to keep it: when the device runs short of space it may delete the model - then download it here again.',
+  'device.continue': 'Continue',
+  'device.delete': 'Delete the model',
+  'device.deleteConfirm':
+    'Delete {model} from this device? Downloading it again fetches it all again.',
+  'device.consentTitle': 'Download {model}?',
+  'device.consentText':
+    'About {size} will be downloaded from {hosts} (the model’s files and its library) and kept on this device, in this browser - on a metered connection it costs data. Once it is here, this model answers on the device: what you write to it is sent nowhere. The app still sends what you turned on - other providers’ models, your MCP servers, web search. Delete the model here at any time.',
+  'device.consentLicence': 'By downloading it you accept the model’s licence:',
+  'device.licenceLabel': 'Its licence:',
+  'device.nonCommercial':
+    'Not for commercial use: its licence allows research and evaluation only.',
+  'device.commercialLimited':
+    'Commercial use only for organisations under $10 million in annual revenue (its licence).',
+  'device.licenceOnCard': 'read it on the model’s card',
+  'device.consentOk': 'Download {size}',
+  'device.remove': 'Remove, with its models',
+  'device.removeConfirm':
+    'Remove “Chat on this device” and delete every model downloaded to this device?',
   'mem.title': 'Memory',
   'mem.lead':
     "The assistant's own memory, kept on this device. The assistant writes it itself: notes on what will help in a later chat - your projects, decisions taken, what you prefer - and lessons on how to do things here. The notes go to the model that answers with each request; a lesson only when the assistant picks it (until then, its name and when it applies). Each change shows in the chat with Undo, and you can correct or delete anything here.",

@@ -17,6 +17,9 @@ const ro: Catalog = {
   'prov.local':
     'Propriul tău server: Ollama, LM Studio, llama.cpp, vLLM. De obicei fără cheie; dacă rulează pe acest computer, nimic nu iese din computer.',
   'prov.localName': 'Server local',
+  'prov.webllmName': 'Chat pe acest dispozitiv',
+  'prov.webllm':
+    'Un model de chat în browserul tău, descărcat o dată de pe Hugging Face și GitHub: fără cheie, iar ce îi scrii rămâne pe dispozitiv. Doar chat - fără imagini, căutare pe web sau voce prin el.',
   'key.title': 'Conectare: {provider}',
   'key.apiKey': 'Cheie API',
   'key.getKey': 'De unde obțineți o cheie',
@@ -429,6 +432,59 @@ const ro: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplicație și date',
   'common.cancel': 'Anulează',
+  'device.title': 'Modele pe acest dispozitiv',
+  'device.lead':
+    'Vorbește cu un model care rulează în acest browser, pe cipul grafic al dispozitivului (WebGPU): descarcă-l o dată de pe Hugging Face și GitHub și funcționează și offline. Mai mic și mai lent decât modelele din cloud, cu o memorie scurtă a conversației. Doar chat - fără imagini, căutare pe web sau voce prin el.',
+  'device.checking': 'Verificăm ce poate rula acest dispozitiv…',
+  'device.noWebgpu':
+    'Acest browser nu poate rula un model pe acest dispozitiv: nu are WebGPU. Îl au versiunile recente de Chrome și Edge, precum și Safari 26. Nu s-a descărcat nimic.',
+  'device.noAdapter':
+    'Acest browser are WebGPU, dar niciun cip grafic pe care să-l poată folosi pentru un model (poate fi dezactivat sau cipul nu e suportat). Nu s-a descărcat nimic.',
+  'device.memoryUnknown':
+    'Acest browser nu spune câtă memorie are dispozitivul, așa că sunt oferite doar modelele care au nevoie de cel mult {limit} de memorie grafică.',
+  'device.size': 'Descărcare {size} · are nevoie de {memory} memorie grafică',
+  'device.bits': 'versiune pe {bits} biți',
+  'device.window1k': 'memorie scurtă: 1.024 de tokenuri',
+  'device.math32': 'versiunea pentru cipuri grafice fără numere pe 16 biți',
+  'device.noF16':
+    'Nu pe acest dispozitiv: cipul său grafic nu are numerele pe 16 biți de care are nevoie această versiune.',
+  'device.tooBig': 'Prea mare pentru memoria acestui dispozitiv.',
+  'device.unknownRow':
+    'Nu este oferit aici: browserul nu spune dacă dispozitivul are memorie suficientă pentru el.',
+  'device.showAll': 'Arată toate modelele',
+  'device.download': 'Descarcă',
+  'device.resume': 'Continuă descărcarea',
+  'device.downloaded': 'Pe dispozitiv',
+  'device.partial': 'Descărcat parțial',
+  'device.progress': 'Se descarcă și pornește: {percent}%',
+  'device.stop': 'Oprește descărcarea',
+  'device.stopped': 'Oprit. Ce s-a descărcat rămâne pe dispozitiv: continuarea aduce doar restul.',
+  'device.failed': 'Modelul nu a putut porni pe acest dispozitiv.',
+  'device.failedNetwork':
+    'Descărcarea s-a întrerupt (conexiunea sau serverul). Ce s-a descărcat se păstrează: continuarea aduce doar restul.',
+  'device.failedGpu':
+    'Cipul grafic al acestui dispozitiv nu a putut rula modelul (prea puțină memorie sau nesuportat). Încearcă unul mai mic.',
+  'device.ready': '{model} e gata: răspunde pe acest dispozitiv.',
+  'device.kept': 'Acest browser păstrează modelul până îl ștergi.',
+  'device.mayEvict':
+    'Browserul nu a promis că îl păstrează: când dispozitivul rămâne fără spațiu, poate șterge modelul - atunci descarcă-l din nou aici.',
+  'device.continue': 'Continuă',
+  'device.delete': 'Șterge modelul',
+  'device.deleteConfirm':
+    'Ștergi {model} de pe acest dispozitiv? O nouă descărcare aduce totul din nou.',
+  'device.consentTitle': 'Descarci {model}?',
+  'device.consentText':
+    'Aproximativ {size} vor fi descărcați de la {hosts} (fișierele modelului și biblioteca lui) și păstrați pe acest dispozitiv, în acest browser - pe o conexiune cu trafic limitat consumă date. Apoi acest model răspunde pe dispozitiv: ce îi scrii nu se trimite nicăieri. Aplicația trimite în continuare ce ai activat - modele ale altor furnizori, serverele tale MCP, căutarea pe web. Poți șterge modelul aici oricând.',
+  'device.consentLicence': 'Descărcându-l, accepți licența modelului:',
+  'device.licenceLabel': 'Licența lui:',
+  'device.nonCommercial': 'Nu pentru uz comercial: licența lui permite doar cercetare și evaluare.',
+  'device.commercialLimited':
+    'Uz comercial doar pentru organizații cu venituri anuale sub 10 milioane de dolari (conform licenței lui).',
+  'device.licenceOnCard': 'citește-o pe fișa modelului',
+  'device.consentOk': 'Descarcă {size}',
+  'device.remove': 'Elimină, cu modelele',
+  'device.removeConfirm':
+    'Elimini „Chat pe acest dispozitiv” și ștergi toate modelele descărcate pe acest dispozitiv?',
   'mem.title': 'Memorie',
   'mem.lead':
     'Memoria proprie a asistentului, păstrată pe acest dispozitiv. Asistentul o scrie singur: note despre ce va ajuta într-o conversație ulterioară – proiectele tale, deciziile luate, ce preferi – și lecții despre cum se fac lucrurile aici. Notele merg cu fiecare cerere la modelul care răspunde; o lecție doar când asistentul o alege (până atunci, numele ei și când se aplică). Fiecare schimbare apare în conversație cu „Anulează”, iar aici poți corecta sau șterge orice.',

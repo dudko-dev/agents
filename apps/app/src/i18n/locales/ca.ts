@@ -17,6 +17,9 @@ const ca: Catalog = {
   'prov.local':
     'El vostre propi servidor: Ollama, LM Studio, llama.cpp, vLLM. Normalment sense clau; si és en aquest ordinador, res no surt de l’ordinador.',
   'prov.localName': 'Servidor local',
+  'prov.webllmName': 'Xat en aquest dispositiu',
+  'prov.webllm':
+    'Un model de xat al vostre navegador, baixat una vegada de Hugging Face i GitHub: sense clau, i el que li escriviu es queda al dispositiu. Només xat: sense imatges, cerca web ni veu a través seu.',
   'key.title': 'Connecta {provider}',
   'key.apiKey': 'Clau d’API',
   'key.getKey': 'On aconseguir una clau',
@@ -432,6 +435,61 @@ const ca: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplicació i dades',
   'common.cancel': 'Cancel·la',
+  'device.title': 'Models en aquest dispositiu',
+  'device.lead':
+    'Xategeu amb un model que funciona en aquest navegador, al xip gràfic del dispositiu (WebGPU): baixeu-lo una vegada de Hugging Face i GitHub i funciona fins i tot sense connexió. Més petit i lent que els models del núvol, amb poca memòria de la conversa. Només xat: sense imatges, cerca web ni veu a través seu.',
+  'device.checking': 'Comprovant què pot executar aquest dispositiu…',
+  'device.noWebgpu':
+    'Aquest navegador no pot executar un model en aquest dispositiu: no té WebGPU. Les versions recents de Chrome i Edge, i Safari 26, en tenen. No s’ha baixat res.',
+  'device.noAdapter':
+    'Aquest navegador té WebGPU, però cap xip gràfic que pugui fer servir per a un model (potser està desactivat o el xip no és compatible). No s’ha baixat res.',
+  'device.memoryUnknown':
+    'Aquest navegador no diu quanta memòria té el dispositiu, així que només s’ofereixen els models que necessiten com a màxim {limit} de memòria gràfica.',
+  'device.size': 'Baixada de {size} · necessita {memory} de memòria gràfica',
+  'device.bits': 'versió de {bits} bits',
+  'device.window1k': 'memòria curta: 1.024 tokens',
+  'device.math32': 'la versió per a xips gràfics sense nombres de 16 bits',
+  'device.noF16':
+    'No en aquest dispositiu: el seu xip gràfic no té els nombres de 16 bits que necessita aquesta versió.',
+  'device.tooBig': 'Massa gran per a la memòria d’aquest dispositiu.',
+  'device.unknownRow':
+    'No s’ofereix aquí: el navegador no diu si el dispositiu té prou memòria per a aquest model.',
+  'device.showAll': 'Mostra tots els models',
+  'device.download': 'Baixa',
+  'device.resume': 'Continua la baixada',
+  'device.downloaded': 'Al dispositiu',
+  'device.partial': 'Baixat en part',
+  'device.progress': 'Baixant i iniciant: {percent}%',
+  'device.stop': 'Atura la baixada',
+  'device.stopped':
+    'Aturat. El que s’ha baixat queda al dispositiu: continuar només baixa la resta.',
+  'device.failed': 'No s’ha pogut iniciar el model en aquest dispositiu.',
+  'device.failedNetwork':
+    'La baixada s’ha interromput (la connexió o el servidor). El que s’ha baixat es conserva: continuar només baixa la resta.',
+  'device.failedGpu':
+    'El xip gràfic d’aquest dispositiu no ha pogut executar el model (poca memòria o no compatible). Proveu-ne un de més petit.',
+  'device.ready': '{model} és a punt: respon en aquest dispositiu.',
+  'device.kept': 'Aquest navegador guarda el model fins que l’esborreu.',
+  'device.mayEvict':
+    'El navegador no ha promès guardar-lo: si al dispositiu li falta espai, pot esborrar el model; llavors torneu-lo a baixar aquí.',
+  'device.continue': 'Continua',
+  'device.delete': 'Esborra el model',
+  'device.deleteConfirm':
+    'Voleu esborrar {model} d’aquest dispositiu? Baixar-lo de nou el torna a baixar sencer.',
+  'device.consentTitle': 'Voleu baixar {model}?',
+  'device.consentText':
+    'Es baixaran uns {size} de {hosts} (els fitxers del model i la seva biblioteca) i es desaran en aquest dispositiu, en aquest navegador; amb una connexió limitada, consumeix dades. Un cop aquí, aquest model respon al dispositiu: el que li escriviu no s’envia enlloc. L’aplicació encara envia el que heu activat: models d’altres proveïdors, els vostres servidors MCP, la cerca web. Podeu esborrar el model aquí quan vulgueu.',
+  'device.consentLicence': 'En baixar-lo, accepteu la llicència del model:',
+  'device.licenceLabel': 'La seva llicència:',
+  'device.nonCommercial':
+    'No per a ús comercial: la seva llicència només permet recerca i avaluació.',
+  'device.commercialLimited':
+    'Ús comercial només per a organitzacions amb menys de 10 milions de dòlars d’ingressos anuals (segons la seva llicència).',
+  'device.licenceOnCard': 'llegiu-la a la fitxa del model',
+  'device.consentOk': 'Baixa {size}',
+  'device.remove': 'Elimina, amb els models',
+  'device.removeConfirm':
+    'Voleu eliminar «Xat en aquest dispositiu» i esborrar tots els models baixats en aquest dispositiu?',
   'mem.title': 'Memòria',
   'mem.lead':
     'La memòria pròpia de l’assistent, desada en aquest dispositiu. L’assistent l’escriu ell mateix: notes sobre el que servirà en un xat posterior –els teus projectes, les decisions preses, el que prefereixes– i lliçons sobre com es fan les coses aquí. Les notes van amb cada sol·licitud al model que respon; una lliçó, només quan l’assistent la tria (fins aleshores, el seu nom i quan s’aplica). Cada canvi es veu al xat amb «Desfés», i aquí pots corregir o suprimir qualsevol cosa.',

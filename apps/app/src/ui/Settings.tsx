@@ -158,6 +158,7 @@ const ProviderRow = ({
   const { t } = useI18n()
   const [state, setState] = useState<'idle' | 'checking' | 'ok'>('idle')
   const [error, setError] = useState<ProviderError | undefined>()
+  const onDevice = PROVIDERS[id].onDevice === true
   const recheck = async () => {
     setState('checking')
     setError(undefined)
@@ -190,23 +191,32 @@ const ProviderRow = ({
           <button type="button" className="btn btn--small" onClick={onModels}>
             {t('set.models')}
           </button>
-          <button
-            type="button"
-            className="btn btn--small"
-            onClick={() => void recheck()}
-            disabled={state === 'checking'}
-          >
-            {state === 'checking' ? t('key.checking') : t('set.recheck')}
-          </button>
+          {onDevice ? (
+            // The models on the device: download another, delete one.
+            <button type="button" className="btn btn--small" onClick={onConnect}>
+              {t('device.title')}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn btn--small"
+              onClick={() => void recheck()}
+              disabled={state === 'checking'}
+            >
+              {state === 'checking' ? t('key.checking') : t('set.recheck')}
+            </button>
+          )}
           <button
             type="button"
             className="btn btn--small btn--danger"
             onClick={() => {
-              if (window.confirm(t('set.removeConfirm', { provider: PROVIDERS[id].label })))
-                void onRemove()
+              const question = onDevice
+                ? t('device.removeConfirm')
+                : t('set.removeConfirm', { provider: PROVIDERS[id].label })
+              if (window.confirm(question)) void onRemove()
             }}
           >
-            {t('set.remove')}
+            {t(onDevice ? 'device.remove' : 'set.remove')}
           </button>
         </div>
       ) : (

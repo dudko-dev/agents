@@ -17,6 +17,9 @@ const nb: Catalog = {
   'prov.local':
     'Din egen server: Ollama, LM Studio, llama.cpp, vLLM. Som regel ingen nøkkel; kjører den på denne datamaskinen, forlater ingenting datamaskinen.',
   'prov.localName': 'Lokal server',
+  'prov.webllmName': 'Chat på denne enheten',
+  'prov.webllm':
+    'En chatmodell i nettleseren din, lastet ned én gang fra Hugging Face og GitHub: ingen nøkkel, og det du skriver til den, blir på enheten. Bare chat - ingen bilder, nettsøk eller tale gjennom den.',
   'key.title': 'Koble til {provider}',
   'key.apiKey': 'API-nøkkel',
   'key.getKey': 'Hvor du får en nøkkel',
@@ -419,6 +422,60 @@ const nb: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'App og data',
   'common.cancel': 'Avbryt',
+  'device.title': 'Modeller på denne enheten',
+  'device.lead':
+    'Chat med en modell som kjører i denne nettleseren på enhetens grafikkbrikke (WebGPU): last den ned én gang fra Hugging Face og GitHub, så virker den også uten nett. Mindre og tregere enn skymodellene, med kort minne av samtalen. Bare chat - ingen bilder, nettsøk eller tale gjennom den.',
+  'device.checking': 'Sjekker hva denne enheten kan kjøre…',
+  'device.noWebgpu':
+    'Denne nettleseren kan ikke kjøre en modell på denne enheten: den har ikke WebGPU. Nyere Chrome og Edge, og Safari 26, har det. Ingenting ble lastet ned.',
+  'device.noAdapter':
+    'Denne nettleseren har WebGPU, men ingen grafikkbrikke den kan bruke til en modell (den kan være slått av, eller brikken støttes ikke). Ingenting ble lastet ned.',
+  'device.memoryUnknown':
+    'Denne nettleseren oppgir ikke hvor mye minne enheten har, så bare modeller som trenger høyst {limit} grafikkminne, tilbys.',
+  'device.size': 'Nedlasting {size} · trenger {memory} grafikkminne',
+  'device.bits': '{bits}-biters utgave',
+  'device.window1k': 'kort hukommelse: 1024 tokener',
+  'device.math32': 'utgaven for grafikkbrikker uten 16-biters tall',
+  'device.noF16':
+    'Ikke på denne enheten: grafikkbrikken mangler 16-biters tall som denne utgaven trenger.',
+  'device.tooBig': 'For stor for minnet på denne enheten.',
+  'device.unknownRow': 'Tilbys ikke her: nettleseren oppgir ikke om enheten har nok minne til den.',
+  'device.showAll': 'Vis alle modeller',
+  'device.download': 'Last ned',
+  'device.resume': 'Fortsett nedlastingen',
+  'device.downloaded': 'På enheten',
+  'device.partial': 'Delvis lastet ned',
+  'device.progress': 'Laster ned og starter: {percent} %',
+  'device.stop': 'Stopp nedlastingen',
+  'device.stopped':
+    'Stoppet. Det som ble lastet ned, blir på enheten: å fortsette henter bare resten.',
+  'device.failed': 'Modellen kunne ikke startes på denne enheten.',
+  'device.failedNetwork':
+    'Nedlastingen ble avbrutt (tilkoblingen eller serveren). Det som ble lastet ned, er tatt vare på: å fortsette henter bare resten.',
+  'device.failedGpu':
+    'Grafikkbrikken på denne enheten kunne ikke kjøre modellen (for lite minne, eller ikke støttet). Prøv en mindre.',
+  'device.ready': '{model} er klar: den svarer på denne enheten.',
+  'device.kept': 'Denne nettleseren beholder modellen til du sletter den.',
+  'device.mayEvict':
+    'Nettleseren lovet ikke å beholde den: når enheten får lite plass, kan den slette modellen - last den da ned her igjen.',
+  'device.continue': 'Fortsett',
+  'device.delete': 'Slett modellen',
+  'device.deleteConfirm':
+    'Slette {model} fra denne enheten? Å laste den ned igjen henter alt på nytt.',
+  'device.consentTitle': 'Laste ned {model}?',
+  'device.consentText':
+    'Omtrent {size} lastes ned fra {hosts} (modellens filer og biblioteket) og lagres på denne enheten, i denne nettleseren - på en målt tilkobling koster det data. Deretter svarer denne modellen på enheten: det du skriver til den, sendes ingen steder. Appen sender fortsatt det du har slått på - andre leverandørers modeller, MCP-serverne dine, nettsøk. Slett modellen her når som helst.',
+  'device.consentLicence': 'Ved å laste den ned godtar du modellens lisens:',
+  'device.licenceLabel': 'Lisensen:',
+  'device.nonCommercial':
+    'Ikke for kommersiell bruk: lisensen tillater bare forskning og evaluering.',
+  'device.commercialLimited':
+    'Kommersiell bruk bare for organisasjoner med under 10 millioner dollar i årlig omsetning (ifølge lisensen).',
+  'device.licenceOnCard': 'les den på modellens kort',
+  'device.consentOk': 'Last ned {size}',
+  'device.remove': 'Fjern, med modellene',
+  'device.removeConfirm':
+    'Fjerne «Chat på denne enheten» og slette alle modeller lastet ned til denne enheten?',
   'mem.title': 'Minne',
   'mem.lead':
     'Assistentens eget minne, lagret på denne enheten. Assistenten skriver det selv: notater om det som vil hjelpe i en senere chat – prosjektene dine, beslutninger som er tatt, hva du foretrekker – og leksjoner om hvordan ting gjøres her. Notatene sendes med hver forespørsel til modellen som svarer; en leksjon bare når assistenten velger den (til da navnet og når den gjelder). Hver endring vises i chatten med «Angre», og her kan du rette eller slette alt.',

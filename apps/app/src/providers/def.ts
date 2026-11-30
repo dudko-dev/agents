@@ -39,8 +39,16 @@ export interface ProviderDef {
     | 'prov.qwen'
     | 'prov.kimi'
     | 'prov.local'
+    | 'prov.webllm'
   /** Where a person gets a key. */
   keyUrl: string
+  /**
+   * A provider whose models run IN this browser, with no key (`ON_DEVICE_PROVIDERS`): connected by
+   * downloading a model in its own setup screen (`ui/OnDeviceSetup.tsx`), never a key form.
+   */
+  onDevice?: true
+  /** What else goes when the provider is removed (an on-device provider's downloaded models). */
+  forget?: () => Promise<void>
   fields: CredentialField[]
   /**
    * The key form's extras: `test` - a "Test connection" button that lists the models and stores

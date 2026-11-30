@@ -17,6 +17,9 @@ const fi: Catalog = {
   'prov.local':
     'Oma palvelimesi: Ollama, LM Studio, llama.cpp, vLLM. Yleensä ei avainta; jos se on tällä tietokoneella, mikään ei lähde tietokoneelta.',
   'prov.localName': 'Paikallinen palvelin',
+  'prov.webllmName': 'Keskustelu tällä laitteella',
+  'prov.webllm':
+    'Keskustelumalli selaimessasi, ladattu kerran Hugging Facesta ja GitHubista: ei avainta, ja mitä sille kirjoitat, pysyy laitteella. Vain keskustelu - ei kuvia, verkkohakua tai puhetta sen kautta.',
   'key.title': 'Yhdistä {provider}',
   'key.apiKey': 'API-avain',
   'key.getKey': 'Mistä saat avaimen',
@@ -421,6 +424,60 @@ const fi: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'Sovellus ja tiedot',
   'common.cancel': 'Peruuta',
+  'device.title': 'Mallit tällä laitteella',
+  'device.lead':
+    'Keskustele mallin kanssa, joka toimii tässä selaimessa laitteen grafiikkapiirillä (WebGPU): lataa se kerran Hugging Facesta ja GitHubista, niin se toimii myös ilman verkkoa. Pienempi ja hitaampi kuin pilvimallit, ja sen muisti keskustelusta on lyhyt. Vain keskustelu - ei kuvia, verkkohakua tai puhetta sen kautta.',
+  'device.checking': 'Tarkistetaan, mitä tämä laite pystyy ajamaan…',
+  'device.noWebgpu':
+    'Tämä selain ei voi ajaa mallia tällä laitteella: siinä ei ole WebGPU:ta. Uusissa Chromessa ja Edgessä sekä Safari 26:ssa se on. Mitään ei ladattu.',
+  'device.noAdapter':
+    'Tässä selaimessa on WebGPU, mutta ei grafiikkapiiriä, jota se voisi käyttää mallille (se voi olla pois päältä, tai piiriä ei tueta). Mitään ei ladattu.',
+  'device.memoryUnknown':
+    'Tämä selain ei kerro, paljonko laitteessa on muistia, joten tarjolla on vain malleja, jotka tarvitsevat enintään {limit} grafiikkamuistia.',
+  'device.size': 'Lataus {size} · tarvitsee {memory} grafiikkamuistia',
+  'device.bits': '{bits}-bittinen versio',
+  'device.window1k': 'lyhyt muisti: 1 024 tokenia',
+  'device.math32': 'versio grafiikkapiireille ilman 16-bittisiä lukuja',
+  'device.noF16':
+    'Ei tällä laitteella: sen grafiikkapiiristä puuttuvat 16-bittiset luvut, joita tämä versio tarvitsee.',
+  'device.tooBig': 'Liian suuri tämän laitteen muistille.',
+  'device.unknownRow':
+    'Ei tarjolla täällä: selain ei kerro, onko laitteessa sille riittävästi muistia.',
+  'device.showAll': 'Näytä kaikki mallit',
+  'device.download': 'Lataa',
+  'device.resume': 'Jatka latausta',
+  'device.downloaded': 'Laitteella',
+  'device.partial': 'Osittain ladattu',
+  'device.progress': 'Ladataan ja käynnistetään: {percent} %',
+  'device.stop': 'Pysäytä lataus',
+  'device.stopped': 'Pysäytetty. Ladattu osa jää laitteelle: jatkaminen hakee vain loput.',
+  'device.failed': 'Mallia ei voitu käynnistää tällä laitteella.',
+  'device.failedNetwork':
+    'Lataus katkesi (yhteys tai palvelin). Ladattu osa säilyy: jatkaminen hakee vain loput.',
+  'device.failedGpu':
+    'Tämän laitteen grafiikkapiiri ei pystynyt ajamaan mallia (liian vähän muistia tai ei tuettu). Kokeile pienempää.',
+  'device.ready': '{model} on valmis: se vastaa tällä laitteella.',
+  'device.kept': 'Tämä selain säilyttää mallin, kunnes poistat sen.',
+  'device.mayEvict':
+    'Selain ei luvannut säilyttää sitä: kun laitteen tila käy vähiin, se voi poistaa mallin - lataa se silloin täältä uudelleen.',
+  'device.continue': 'Jatka',
+  'device.delete': 'Poista malli',
+  'device.deleteConfirm':
+    'Poistetaanko {model} tältä laitteelta? Uusi lataus hakee kaiken uudelleen.',
+  'device.consentTitle': 'Ladataanko {model}?',
+  'device.consentText':
+    'Noin {size} ladataan palvelimilta {hosts} (mallin tiedostot ja sen kirjasto) ja säilytetään tällä laitteella, tässä selaimessa - mitatulla yhteydellä se kuluttaa dataa. Sen jälkeen tämä malli vastaa laitteella: mitä sille kirjoitat, ei lähetetä minnekään. Sovellus lähettää yhä sen, minkä olet ottanut käyttöön - muiden palveluntarjoajien mallit, MCP-palvelimesi, verkkohaun. Voit poistaa mallin täällä milloin tahansa.',
+  'device.consentLicence': 'Lataamalla hyväksyt mallin lisenssin:',
+  'device.licenceLabel': 'Sen lisenssi:',
+  'device.nonCommercial':
+    'Ei kaupalliseen käyttöön: sen lisenssi sallii vain tutkimuksen ja arvioinnin.',
+  'device.commercialLimited':
+    'Kaupallinen käyttö vain organisaatioille, joiden vuotuinen liikevaihto on alle 10 miljoonaa dollaria (lisenssin mukaan).',
+  'device.licenceOnCard': 'lue se mallin kortista',
+  'device.consentOk': 'Lataa {size}',
+  'device.remove': 'Poista malleineen',
+  'device.removeConfirm':
+    'Poistetaanko ”Keskustelu tällä laitteella” ja kaikki tälle laitteelle ladatut mallit?',
   'mem.title': 'Muisti',
   'mem.lead':
     'Avustajan oma muisti, tallennettuna tälle laitteelle. Avustaja kirjoittaa sen itse: muistiinpanoja siitä, mikä auttaa myöhemmässä keskustelussa – projektisi, tehdyt päätökset, mitä suosit – ja oppeja siitä, miten asiat tehdään täällä. Muistiinpanot lähtevät jokaisen pyynnön mukana vastaavalle mallille; oppi vain, kun avustaja valitsee sen (siihen asti sen nimi ja milloin se pätee). Jokainen muutos näkyy keskustelussa ”Kumoa”-painikkeen kanssa, ja täällä voit korjata tai poistaa mitä tahansa.',

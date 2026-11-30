@@ -103,7 +103,7 @@ test('an old install with only Cloudflare connected opens on the start screen, a
   const seen = complaints(page)
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Your assistant, in this browser' })).toBeVisible()
-  await expect(page.locator('.provider__name')).toHaveCount(8)
+  await expect(page.locator('.provider__name')).toHaveCount(9)
   await expect(page.locator('.providers .badge')).toHaveCount(0)
   await expect(page.getByText('Cloudflare')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Reload' })).toHaveCount(0)
@@ -129,7 +129,7 @@ test('an old install with Cloudflare and Google opens the chat on Google', async
   await expect(page.locator('[data-provider="google"] .badge').first()).toHaveText(
     'Answers in the chat',
   )
-  await expect(page.locator('[data-provider]')).toHaveCount(8)
+  await expect(page.locator('[data-provider]')).toHaveCount(9)
   await expect(page.getByText('Cloudflare')).toHaveCount(0)
   expect(seen).toEqual([])
 })

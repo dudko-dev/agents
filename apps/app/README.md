@@ -16,9 +16,12 @@ An everyday assistant that runs entirely in the browser, built on
   proxy. These three make no images here. Cloudflare Workers AI / AI Gateway is not offered
   either: neither endpoint answers a browser's preflight (checked 2026-11-28), so it cannot be
   called without a server in between (see "A provider that was removed").
-- **Or your own model server** ("Local server"): Ollama, LM Studio, llama.cpp's `llama-server`,
-  vLLM or any OpenAI-compatible server - on your computer (then nothing leaves it, and usually no
-  key is needed) or at an https address of yours (see "A local server").
+- **Or models of your own** (see "Models of your own"): **Local server** - Ollama, LM Studio,
+  llama.cpp's `llama-server`, vLLM or any OpenAI-compatible server, on your computer (then nothing
+  leaves it, and usually no key is needed) or at an https address of yours; or **On this
+  device** - one model of WebLLM's catalogue, downloaded once from Hugging Face and run in the
+  browser on the device's graphics chip (WebGPU), offline too: no key, and what you write to it
+  stays on the device. Chat only, small and slower.
 - **Three models, picked for you** from the provider's own list: a smart one plans and writes the
   answer, a balanced one does the work, a fast one takes the light steps. Each can be changed -
   to a model of ANY connected provider. With two or more providers, **Auto across providers**
@@ -103,7 +106,15 @@ pnpm nx test:e2e app      # browser tests, every provider scripted
 
 See [CLAUDE.md](CLAUDE.md) for the layout and the rules.
 
-## A local server
+## Models of your own
+
+Two providers run models that are yours, each with its own rules: **Local server** - your own
+server, which the page calls over HTTP - and **Chat on this device** - a model in the browser itself.
+Both are free, neither is a cloud provider, and both call tools through the agent's prompted
+protocol by default; Auto across providers ranks them by the same rules (a cloud model is always
+Smart while one is connected; a model with native tool calls comes first in every role).
+
+### A local server
 
 "Local server" on the start screen (or Settings → Providers) connects the app to an
 OpenAI-compatible server of your own. The page calls it straight from the browser, like any
@@ -169,6 +180,80 @@ not).
 - When the server cannot be reached, the error says which case it is: nothing listens there; it
   answered a plain request but refused this page (CORS - with the setting to change, guessed by
   the port); or the browser's permission is off.
+### Chat on this device
+
+Settings → Providers → **Chat on this device** (also on the start screen): a chat model of
+[WebLLM](https://github.com/mlc-ai/web-llm)'s catalogue (`@mlc-ai/web-llm` 0.2.89, Apache-2.0),
+run in this browser on the device's GPU through WebGPU, in a Web Worker of the app's - no key,
+no server of yours, and the model makes no request during a chat. It is not the **On this
+device** choice of search by meaning and speech to text ([Models on this
+device](#models-on-this-device)): those are other models, downloaded, kept and deleted apart -
+removing the one never deletes the other's.
+
+- **Before anything is offered** the app asks WebGPU what this device has (`navigator.gpu`, an
+  adapter, WebLLM's own minimum limits, `shader-f16`, `maxBufferSize`) and the browser how much
+  memory the device has (`navigator.deviceMemory`) - never the user agent. Without WebGPU, an
+  adapter or those limits it says so and offers nothing; a model the GPU cannot run (no 16-bit
+  floats for that build, too little memory) says why instead of a Download button. Where the
+  browser does not say the device's memory - Safari, so every iPhone and iPad, and Firefox - the
+  app does not guess: only the models that need at most 2 GB of GPU memory are offered, and the
+  screen says why. Chrome and Edge on the desktop, Android Chrome on most recent phones and
+  Safari 26 (macOS, iPhone, iPad) have WebGPU (from the browsers' release notes, as recalled; not
+  checked on a device here).
+- **Six models first** - Qwen3 1.7B, Qwen2.5 1.5B Instruct, Gemma 2 2B Instruct, Llama 3.2 3B
+  Instruct, Qwen3 4B, Phi 3.5 mini Instruct: small enough for a laptop's integrated GPU, good at following
+  instructions, multilingual - each with its download (0.9-2.3 GB) and the GPU memory it takes
+  (1.6-3.7 GB). A small GPU (a phone's) is offered WebLLM's low-resource builds only, and a
+  browser that does not say the memory (an iPhone) those of 2 GB or less. **Show all models**
+  lists the rest of the catalogue: of a model built for both kinds of GPU maths, only the build
+  for this GPU (the other one too while it is on the device, so it can be deleted).
+- **Names**: every model by its name, derived from WebLLM's id - the build taken off, the words
+  apart ("Qwen2.5 Coder 3B Instruct"), in brackets only what sets a build apart from the usual
+  4-bit one ("16-bit", "3-bit", "1k" for a 1,024-token window). The row's note says the build in
+  words: "4-bit", "a short memory: 1,024 tokens".
+- **Nothing is downloaded before you confirm**: the dialog says the size, that it comes from
+  `huggingface.co` (the weights, through its CDN) and `raw.githubusercontent.com` (the model
+  library, WebAssembly), that it stays in this browser, and the model's licence, which you accept
+  by downloading it. Then a progress bar with **Stop** (what was downloaded is
+  kept: continuing fetches only the rest), and the model is ready. The app then asks the browser
+  to keep it (`navigator.storage.persist()`) and says the answer: kept until you delete it, or the
+  browser may delete it when the device runs short of space. **Delete the model** frees the
+  space; removing the provider deletes every model it downloaded, and so does "Delete
+  everything".
+- **Licences**: every row names its model's licence as the model's Hugging Face card says it -
+  read for every model of the catalogue from Hugging Face's model API (`cardData.license`,
+  `license_name`, `license_link`; the base model's card where the MLC build's names none), with
+  the date, in `tests/fixtures/on-device/licences.json` (`node scripts/webllm-licences.mjs`) -
+  linked to the licence the card links, else to the card. A custom licence goes by its own name
+  (Gemma Terms of Use, the Llama Community Licenses, Qwen Research License, LFM Open License
+  v1.0), and a licence that forbids or limits commercial use says so in the row: Qwen2.5 3B and
+  Qwen2.5 Coder 3B (research and evaluation only), LFM2.5 (commercial use only under $10 million
+  of annual revenue). Where a card names none (StableLM 2 Zephyr, WizardMath), the row links it.
+- **What leaves the device**: the download, from those two hosts. After that this model answers
+  on the device and sends nothing anywhere. What the app still sends is what you turned on:
+  another provider's models (in a role, or as a helper), your MCP servers, web search.
+- **In the chat**: these models are small (a 4,096-token window, as WebLLM loads them) - slower and
+  less capable than the cloud ones, with a short memory of the conversation; tools work through
+  the agent's prompted protocol (the whole run is prompted when one of its roles is such a
+  model). No pictures, web search or voice through this provider. ONE model plays every role -
+  the strongest you downloaded: the GPU holds one at a time, and another model in the next step
+  would be loaded again from the cache, gigabytes at a time. A model you downloaded and did not
+  chat with leaves the GPU after a minute.
+- **Roles**: alone, its model plays every role. With a cloud provider, or any model that calls
+  tools natively, connected, Auto across providers gives it no role - only when you choose it
+  (Settings → Models, the model menu, or "Use for chat"). Beside a local server whose tools are
+  prompted too, the server's models rank first.
+- **Kept**: the files sit in the browser's Cache Storage under the app's own names
+  (`agent-app-device-chat-webllm/…`, and the app's record of what was downloaded). A backup never
+  carries them - nor "Chat on this device" itself: restored on another device, it would claim models
+  that are not there; download them there again.
+- **Trust**: WebLLM's catalogue pins no hash of any file, so what is downloaded is mlc-ai's files
+  as they are that day - the weights from its Hugging Face repositories' `main` branch, the model
+  library from its GitHub repository's `main` branch; both can change. WebLLM can check hashes of
+  a model's config, library and tokenizer (not of its weights) when a catalogue carries them;
+  this one carries none, and pinning them would mean fetching every file once to hash it - not
+  done. The library is WebAssembly, run in the worker under the app's Content-Security-Policy
+  (`'wasm-unsafe-eval'`, no script loaded).
 
 ## Web search
 
@@ -428,7 +513,8 @@ Not offered: Anthropic, DeepSeek and Kimi have no embedding API.
 ## Models on this device
 
 Search by meaning and speech to text (dictation, voice messages) can run **on this device**
-instead of at a provider: Settings → Memory, "Provider" → **On this device**, and Settings →
+instead of at a provider (a chat model on the device is another provider: [Chat on this
+device](#chat-on-this-device)): Settings → Memory, "Provider" → **On this device**, and Settings →
 Voice, "Recognised by" → **On this device**. Your recordings and the text of your files and chats
 are not sent anywhere to make it work, and it costs nothing; what the model makes goes on like
 anything you write - a transcript into your message, the passages a search finds to the chat's

@@ -17,6 +17,9 @@ const hr: Catalog = {
   'prov.local':
     'Vaš vlastiti poslužitelj: Ollama, LM Studio, llama.cpp, vLLM. Obično bez ključa; ako radi na ovom računalu, ništa ne napušta računalo.',
   'prov.localName': 'Lokalni poslužitelj',
+  'prov.webllmName': 'Razgovor na ovom uređaju',
+  'prov.webllm':
+    'Model za razgovor u vašem pregledniku, jednom preuzet s Hugging Facea i GitHuba: bez ključa, a ono što mu napišete ostaje na uređaju. Samo razgovor - bez slika, pretraživanja weba ili glasa preko njega.',
   'key.title': 'Povezivanje: {provider}',
   'key.apiKey': 'API ključ',
   'key.getKey': 'Gdje nabaviti ključ',
@@ -427,6 +430,60 @@ const hr: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplikacija i podaci',
   'common.cancel': 'Odustani',
+  'device.title': 'Modeli na ovom uređaju',
+  'device.lead':
+    'Razgovarajte s modelom koji radi u ovom pregledniku, na grafičkom čipu uređaja (WebGPU): preuzmite ga jednom s Hugging Facea i GitHuba i radi i bez veze. Manji i sporiji od modela u oblaku, s kratkim pamćenjem razgovora. Samo razgovor - bez slika, pretraživanja weba ili glasa preko njega.',
+  'device.checking': 'Provjeravamo što ovaj uređaj može pokrenuti…',
+  'device.noWebgpu':
+    'Ovaj preglednik ne može pokrenuti model na ovom uređaju: nema WebGPU. Imaju ga novije verzije Chromea i Edgea te Safari 26. Ništa nije preuzeto.',
+  'device.noAdapter':
+    'Ovaj preglednik ima WebGPU, ali nema grafički čip koji smije koristiti za model (možda je isključen ili čip nije podržan). Ništa nije preuzeto.',
+  'device.memoryUnknown':
+    'Ovaj preglednik ne kaže koliko memorije uređaj ima, pa se nude samo modeli kojima treba najviše {limit} grafičke memorije.',
+  'device.size': 'Preuzimanje {size} · treba {memory} grafičke memorije',
+  'device.bits': '{bits}-bitna verzija',
+  'device.window1k': 'kratko pamćenje: 1024 tokena',
+  'device.math32': 'verzija za grafičke čipove bez 16-bitnih brojeva',
+  'device.noF16':
+    'Ne na ovom uređaju: njegovom grafičkom čipu nedostaju 16-bitni brojevi koje ova verzija treba.',
+  'device.tooBig': 'Prevelik za memoriju ovog uređaja.',
+  'device.unknownRow':
+    'Ovdje se ne nudi: preglednik ne kaže ima li uređaj dovoljno memorije za njega.',
+  'device.showAll': 'Prikaži sve modele',
+  'device.download': 'Preuzmi',
+  'device.resume': 'Nastavi preuzimanje',
+  'device.downloaded': 'Na uređaju',
+  'device.partial': 'Djelomično preuzeto',
+  'device.progress': 'Preuzimanje i pokretanje: {percent} %',
+  'device.stop': 'Zaustavi preuzimanje',
+  'device.stopped': 'Zaustavljeno. Preuzeto ostaje na uređaju: nastavak preuzima samo ostatak.',
+  'device.failed': 'Model se nije mogao pokrenuti na ovom uređaju.',
+  'device.failedNetwork':
+    'Preuzimanje je prekinuto (veza ili poslužitelj). Preuzeto je sačuvano: nastavak preuzima samo ostatak.',
+  'device.failedGpu':
+    'Grafički čip ovog uređaja nije mogao pokrenuti model (premalo memorije ili nije podržan). Pokušajte manji.',
+  'device.ready': '{model} je spreman: odgovara na ovom uređaju.',
+  'device.kept': 'Ovaj preglednik čuva model dok ga ne izbrišete.',
+  'device.mayEvict':
+    'Preglednik nije obećao da će ga čuvati: kad uređaju ponestane mjesta, može izbrisati model - tada ga ovdje ponovno preuzmite.',
+  'device.continue': 'Nastavi',
+  'device.delete': 'Izbriši model',
+  'device.deleteConfirm':
+    'Izbrisati {model} s ovog uređaja? Ponovno preuzimanje preuzima sve iznova.',
+  'device.consentTitle': 'Preuzeti {model}?',
+  'device.consentText':
+    'Oko {size} preuzet će se s {hosts} (datoteke modela i njegova biblioteka) i čuvati na ovom uređaju, u ovom pregledniku - na ograničenoj vezi to troši podatke. Nakon toga ovaj model odgovara na uređaju: ono što mu napišete ne šalje se nikamo. Aplikacija i dalje šalje ono što ste uključili - modele drugih pružatelja, vaše MCP poslužitelje, pretraživanje weba. Model ovdje možete izbrisati bilo kada.',
+  'device.consentLicence': 'Preuzimanjem prihvaćate licencu modela:',
+  'device.licenceLabel': 'Njegova licenca:',
+  'device.nonCommercial':
+    'Nije za komercijalnu upotrebu: njegova licenca dopušta samo istraživanje i procjenu.',
+  'device.commercialLimited':
+    'Komercijalna upotreba samo za organizacije s godišnjim prihodom ispod 10 milijuna dolara (prema njegovoj licenci).',
+  'device.licenceOnCard': 'pročitajte je na kartici modela',
+  'device.consentOk': 'Preuzmi {size}',
+  'device.remove': 'Ukloni, s modelima',
+  'device.removeConfirm':
+    'Ukloniti „Razgovor na ovom uređaju” i izbrisati sve modele preuzete na ovaj uređaj?',
   'mem.title': 'Memorija',
   'mem.lead':
     'Vlastita memorija asistenta, čuva se na ovom uređaju. Asistent je vodi sam: bilješke o onome što će pomoći u nekom kasnijem razgovoru – vaši projekti, donesene odluke, što više volite – i lekcije o tome kako se ovdje nešto radi. Bilješke idu modelu koji odgovara uz svaki zahtjev; lekcija samo kada je asistent odabere (dotad samo njezin naziv i kada vrijedi). Svaka promjena vidi se u razgovoru uz „Poništi”, a ovdje možete sve ispraviti ili izbrisati.',

@@ -112,7 +112,7 @@ test('the files, knowledge, memory and lessons databases are named apart from th
   // Every database of STORAGE is one "Delete everything" deletes (the caches and the Web Storage
   // prefix are not databases).
   const databases = Object.entries(STORAGE)
-    .filter(([k]) => k !== 'shellCache' && k !== 'prefix' && k !== 'deviceModels')
+    .filter(([k]) => !['shellCache', 'prefix', 'deviceModels', 'deviceChatModels'].includes(k))
     .map(([, v]) => v)
   assert.deepEqual([...DATABASES].sort(), databases.sort())
 })
@@ -127,10 +127,11 @@ test('the on-device models are one cache of STORAGE: the runtime reads it, the w
   assert.match(worker, /env\.cacheKey = STORAGE\.deviceModels/)
   assert.match(worker, /caches\.open\(STORAGE\.deviceModels\)/)
   assert.match(read('ondevice/client.ts'), /caches\.open\(STORAGE\.deviceModels\)/)
-  // "Delete everything" deletes it.
+  // "Delete everything" deletes it (`deleteAppCaches`, with the shell's and the chat models').
+  assert.match(read('state/wipe.ts'), /await deleteAppCaches\(typeof caches/)
   assert.match(
     read('state/wipe.ts'),
-    /name === STORAGE\.deviceModels\)\s*await caches\.delete\(name\)/,
+    /name === STORAGE\.deviceModels\s*\)\s*await cs\.delete\(name\)/,
   )
   for (const { path, text } of sources) assert.doesNotMatch(text, /transformers-cache/, path)
   // The service worker's copy of the name is the same name.

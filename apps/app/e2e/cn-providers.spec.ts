@@ -88,7 +88,7 @@ const everythingAtRest = (page: Page) =>
     return out
   })
 
-test('the start screen: eight providers in order, tidy at 1280, 390 and 320 px', async ({
+test('the start screen: nine providers in order, tidy at 1280, 390 and 320 px', async ({
   page,
 }) => {
   await page.goto('./')
@@ -101,6 +101,7 @@ test('the start screen: eight providers in order, tidy at 1280, 390 and 320 px',
     'Qwen',
     'Kimi',
     'Local server',
+    'Chat on this device',
   ])
   for (const [width, columns] of [
     [1280, 2],
@@ -118,8 +119,8 @@ test('the start screen: eight providers in order, tidy at 1280, 390 and 320 px',
     const lefts = new Set(boxes.map((b) => b.left))
     const rights = new Set(boxes.map((b) => b.right))
     expect(lefts.size, `${width}px`).toBe(columns)
-    // Eight cards in two columns: four full rows (an odd count's last card would take its whole
-    // row, edge to edge - never a card beside an empty cell).
+    // Nine cards in two columns: four full rows, and the ninth takes its whole row, edge to edge
+    // (`app.css`) - never a card beside an empty cell.
     const last = boxes[boxes.length - 1]
     expect(last.right, `${width}px`).toBe(Math.max(...rights))
     if (boxes.length % 2 === 1 || columns === 1)

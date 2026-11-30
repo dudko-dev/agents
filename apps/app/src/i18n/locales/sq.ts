@@ -17,6 +17,9 @@ const sq: Catalog = {
   'prov.local':
     'Serveri juaj: Ollama, LM Studio, llama.cpp, vLLM. Zakonisht pa çelës; nëse punon në këtë kompjuter, asgjë nuk largohet nga kompjuteri.',
   'prov.localName': 'Server lokal',
+  'prov.webllmName': 'Bisedë në këtë pajisje',
+  'prov.webllm':
+    'Një model bisede në shfletuesin tuaj, i shkarkuar një herë nga Hugging Face dhe GitHub: pa çelës, dhe ajo që i shkruani mbetet në pajisje. Vetëm bisedë - pa figura, kërkim në ueb apo zë përmes tij.',
   'key.title': 'Lidhja: {provider}',
   'key.apiKey': 'Çelësi API',
   'key.getKey': 'Ku ta merrni një çelës',
@@ -420,6 +423,60 @@ const sq: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplikacioni dhe të dhënat',
   'common.cancel': 'Anulo',
+  'device.title': 'Modele në këtë pajisje',
+  'device.lead':
+    'Bisedoni me një model që punon në këtë shfletues, në çipin grafik të pajisjes (WebGPU): shkarkojeni një herë nga Hugging Face dhe GitHub dhe punon edhe pa lidhje. Më i vogël dhe më i ngadaltë se modelet në re, me kujtesë të shkurtër të bisedës. Vetëm bisedë - pa figura, kërkim në ueb apo zë përmes tij.',
+  'device.checking': 'Po kontrollojmë çfarë mund të ekzekutojë kjo pajisje…',
+  'device.noWebgpu':
+    'Ky shfletues nuk mund të ekzekutojë një model në këtë pajisje: nuk ka WebGPU. E kanë versionet e reja të Chrome dhe Edge, si dhe Safari 26. Nuk u shkarkua asgjë.',
+  'device.noAdapter':
+    'Ky shfletues ka WebGPU, por asnjë çip grafik që mund ta përdorë për një model (mund të jetë i fikur ose çipi nuk mbështetet). Nuk u shkarkua asgjë.',
+  'device.memoryUnknown':
+    'Ky shfletues nuk tregon sa memorie ka pajisja, prandaj ofrohen vetëm modelet që kanë nevojë për jo më shumë se {limit} memorie grafike.',
+  'device.size': 'Shkarkim {size} · kërkon {memory} memorie grafike',
+  'device.bits': 'version {bits}-bit',
+  'device.window1k': 'kujtesë e shkurtër: 1024 tokenë',
+  'device.math32': 'versioni për çipa grafikë pa numra 16-bit',
+  'device.noF16':
+    'Jo në këtë pajisje: çipi i saj grafik nuk ka numrat 16-bit që i duhen këtij versioni.',
+  'device.tooBig': 'Shumë i madh për memorien e kësaj pajisjeje.',
+  'device.unknownRow':
+    'Nuk ofrohet këtu: shfletuesi nuk tregon nëse pajisja ka memorie të mjaftueshme për të.',
+  'device.showAll': 'Shfaq të gjitha modelet',
+  'device.download': 'Shkarko',
+  'device.resume': 'Vazhdo shkarkimin',
+  'device.downloaded': 'Në pajisje',
+  'device.partial': 'Shkarkuar pjesërisht',
+  'device.progress': 'Po shkarkohet dhe nis: {percent}%',
+  'device.stop': 'Ndalo shkarkimin',
+  'device.stopped':
+    'U ndal. Çfarë u shkarkua mbetet në pajisje: vazhdimi merr vetëm pjesën tjetër.',
+  'device.failed': 'Modeli nuk mund të nisej në këtë pajisje.',
+  'device.failedNetwork':
+    'Shkarkimi u ndërpre (lidhja ose serveri). Çfarë u shkarkua ruhet: vazhdimi merr vetëm pjesën tjetër.',
+  'device.failedGpu':
+    'Çipi grafik i kësaj pajisjeje nuk e ekzekutoi dot modelin (pak memorie, ose nuk mbështetet). Provoni një më të vogël.',
+  'device.ready': '{model} është gati: përgjigjet në këtë pajisje.',
+  'device.kept': 'Ky shfletues e mban modelin derisa ta fshini.',
+  'device.mayEvict':
+    'Shfletuesi nuk premtoi ta mbajë: kur pajisjes i mbaron hapësira, mund ta fshijë modelin - atëherë shkarkojeni sërish këtu.',
+  'device.continue': 'Vazhdo',
+  'device.delete': 'Fshi modelin',
+  'device.deleteConfirm':
+    'Të fshihet {model} nga kjo pajisje? Shkarkimi sërish i merr të gjitha nga e para.',
+  'device.consentTitle': 'Të shkarkohet {model}?',
+  'device.consentText':
+    'Rreth {size} do të shkarkohen nga {hosts} (skedarët e modelit dhe biblioteka e tij) dhe do të ruhen në këtë pajisje, në këtë shfletues - në një lidhje me kufi të dhënash kushton të dhëna. Pastaj ky model përgjigjet në pajisje: ajo që i shkruani nuk dërgohet askund. Aplikacioni vazhdon të dërgojë atë që keni aktivizuar - modelet e ofruesve të tjerë, serverët tuaj MCP, kërkimin në ueb. Fshijeni modelin këtu kurdo.',
+  'device.consentLicence': 'Duke e shkarkuar, pranoni licencën e modelit:',
+  'device.licenceLabel': 'Licenca e tij:',
+  'device.nonCommercial': 'Jo për përdorim tregtar: licenca e tij lejon vetëm kërkim dhe vlerësim.',
+  'device.commercialLimited':
+    'Përdorim tregtar vetëm për organizata me të ardhura vjetore nën 10 milionë dollarë (sipas licencës së tij).',
+  'device.licenceOnCard': 'lexojeni në kartën e modelit',
+  'device.consentOk': 'Shkarko {size}',
+  'device.remove': 'Hiqe, bashkë me modelet',
+  'device.removeConfirm':
+    'Të hiqet “Bisedë në këtë pajisje” dhe të fshihen të gjitha modelet e shkarkuara në këtë pajisje?',
   'mem.title': 'Kujtesa',
   'mem.lead':
     'Kujtesa e vetë asistentit, e mbajtur në këtë pajisje. Asistenti e shkruan vetë: shënime për atë që do të ndihmojë në një bisedë të mëvonshme – projektet tuaja, vendimet e marra, çfarë preferoni – dhe mësime se si bëhen gjërat këtu. Shënimet shkojnë me çdo kërkesë te modeli që përgjigjet; një mësim vetëm kur asistenti e zgjedh (deri atëherë, emri i tij dhe kur vlen). Çdo ndryshim shfaqet në bisedë me «Zhbëje», dhe këtu mund të korrigjoni ose fshini çdo gjë.',

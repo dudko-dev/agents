@@ -17,6 +17,9 @@ const hu: Catalog = {
   'prov.local':
     'A saját szervere: Ollama, LM Studio, llama.cpp, vLLM. Általában kulcs nélkül; ha ezen a számítógépen fut, semmi sem hagyja el a számítógépet.',
   'prov.localName': 'Helyi szerver',
+  'prov.webllmName': 'Csevegés ezen az eszközön',
+  'prov.webllm':
+    'Csevegőmodell a böngészőjében, egyszer letöltve a Hugging Face-ről és a GitHubról: nincs kulcs, és amit neki ír, az eszközön marad. Csak csevegés - képek, webes keresés és hang nélkül.',
   'key.title': 'Csatlakozás: {provider}',
   'key.apiKey': 'API-kulcs',
   'key.getKey': 'Hol kaphat kulcsot',
@@ -428,6 +431,61 @@ const hu: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'Alkalmazás és adatok',
   'common.cancel': 'Mégse',
+  'device.title': 'Modellek ezen az eszközön',
+  'device.lead':
+    'Csevegjen egy modellel, amely ebben a böngészőben fut az eszköz grafikus chipjén (WebGPU): töltse le egyszer a Hugging Face-ről és a GitHubról, és kapcsolat nélkül is működik. Kisebb és lassabb a felhős modelleknél, rövid emlékezettel a csevegésről. Csak csevegés - képek, webes keresés és hang nélkül.',
+  'device.checking': 'Ellenőrizzük, mit tud futtatni ez az eszköz…',
+  'device.noWebgpu':
+    'Ez a böngésző nem tud modellt futtatni ezen az eszközön: nincs benne WebGPU. Az újabb Chrome és Edge, valamint a Safari 26 tartalmazza. Semmi sem töltődött le.',
+  'device.noAdapter':
+    'Ebben a böngészőben van WebGPU, de nincs olyan grafikus chip, amelyet modellhez használhatna (talán ki van kapcsolva, vagy a chip nem támogatott). Semmi sem töltődött le.',
+  'device.memoryUnknown':
+    'Ez a böngésző nem árulja el, mennyi memóriája van az eszköznek, ezért csak a legfeljebb {limit} grafikus memóriát igénylő modellek érhetők el.',
+  'device.size': 'Letöltés: {size} · {memory} grafikus memória kell hozzá',
+  'device.bits': '{bits} bites változat',
+  'device.window1k': 'rövid memória: 1024 token',
+  'device.math32': 'a 16 bites számokat nem ismerő grafikus chipek változata',
+  'device.noF16':
+    'Ezen az eszközön nem: a grafikus chipje nem ismeri a 16 bites számokat, amelyek ehhez a változathoz kellenek.',
+  'device.tooBig': 'Túl nagy ennek az eszköznek a memóriájához.',
+  'device.unknownRow':
+    'Itt nem érhető el: a böngésző nem árulja el, van-e hozzá elég memóriája az eszköznek.',
+  'device.showAll': 'Az összes modell',
+  'device.download': 'Letöltés',
+  'device.resume': 'Letöltés folytatása',
+  'device.downloaded': 'Az eszközön',
+  'device.partial': 'Részben letöltve',
+  'device.progress': 'Letöltés és indítás: {percent}%',
+  'device.stop': 'Letöltés leállítása',
+  'device.stopped':
+    'Leállítva. A letöltött rész az eszközön marad: a folytatás csak a maradékot tölti le.',
+  'device.failed': 'A modellt nem sikerült elindítani ezen az eszközön.',
+  'device.failedNetwork':
+    'A letöltés megszakadt (a kapcsolat vagy a szerver). A letöltött rész megmarad: a folytatás csak a maradékot tölti le.',
+  'device.failedGpu':
+    'Az eszköz grafikus chipje nem tudta futtatni a modellt (kevés a memória, vagy nem támogatott). Próbáljon kisebbet.',
+  'device.ready': 'A(z) {model} kész: ezen az eszközön válaszol.',
+  'device.kept': 'Ez a böngésző megtartja a modellt, amíg nem törli.',
+  'device.mayEvict':
+    'A böngésző nem ígérte meg, hogy megtartja: ha az eszközön elfogy a hely, törölheti a modellt - akkor töltse le itt újra.',
+  'device.continue': 'Tovább',
+  'device.delete': 'Modell törlése',
+  'device.deleteConfirm':
+    'Törli a(z) {model} modellt erről az eszközről? Az újbóli letöltés mindent újra letölt.',
+  'device.consentTitle': 'Letölti: {model}?',
+  'device.consentText':
+    'Körülbelül {size} töltődik le innen: {hosts} (a modell fájljai és könyvtára), és ezen az eszközön, ebben a böngészőben marad - forgalomkorlátos kapcsolaton ez adatot fogyaszt. Ezután ez a modell az eszközön válaszol: amit neki ír, sehová sem jut el. Az alkalmazás továbbra is elküldi, amit bekapcsolt - más szolgáltatók modelljeit, az MCP-szervereit, a webes keresést. A modellt itt bármikor törölheti.',
+  'device.consentLicence': 'A letöltéssel elfogadja a modell licencét:',
+  'device.licenceLabel': 'A licence:',
+  'device.nonCommercial':
+    'Kereskedelmi célra nem használható: a licence csak kutatást és értékelést enged.',
+  'device.commercialLimited':
+    'Kereskedelmi célra csak 10 millió dollár éves árbevétel alatti szervezetek használhatják (a licence szerint).',
+  'device.licenceOnCard': 'olvassa el a modell adatlapján',
+  'device.consentOk': '{size} letöltése',
+  'device.remove': 'Eltávolítás a modellekkel együtt',
+  'device.removeConfirm':
+    'Eltávolítja a „Csevegés ezen az eszközön” lehetőséget, és törli az összes ide letöltött modellt?',
   'mem.title': 'Memória',
   'mem.lead':
     'Az asszisztens saját memóriája, ezen az eszközön tárolva. Az asszisztens maga írja: jegyzeteket arról, ami egy későbbi csevegésben segít – a projektjeid, a meghozott döntések, amit szívesebben választasz –, és leckéket arról, hogyan mennek itt a dolgok. A jegyzetek minden kéréssel a válaszoló modellhez kerülnek; egy lecke csak akkor, ha az asszisztens kiválasztja (addig csak a neve és hogy mikor érvényes). Minden változás megjelenik a csevegésben „Visszavonás” gombbal, és itt bármit kijavíthatsz vagy törölhetsz.',

@@ -9,6 +9,7 @@ import { local } from './local.ts'
 import { openai } from './openai.ts'
 import { openrouter } from './openrouter.ts'
 import { qwen } from './qwen.ts'
+import { webllm } from './webllm.ts'
 import type { Credential, Listing, ProviderId } from './types.ts'
 
 export type { ProviderDef } from './def.ts'
@@ -23,6 +24,7 @@ export const PROVIDERS: Record<ProviderId, ProviderDef> = {
   qwen,
   kimi,
   local,
+  webllm,
 }
 
 /** The order of the picker. */
@@ -35,6 +37,7 @@ export const PROVIDER_ORDER: ProviderId[] = [
   'qwen',
   'kimi',
   'local',
+  'webllm',
 ]
 
 /** Read a provider's models with a credential (= check the key). Throws a ProviderError. */

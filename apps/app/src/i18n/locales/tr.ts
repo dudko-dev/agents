@@ -17,6 +17,9 @@ const tr: Catalog = {
   'prov.local':
     'Kendi sunucunuz: Ollama, LM Studio, llama.cpp, vLLM. Genellikle anahtar gerekmez; bu bilgisayarda çalışıyorsa hiçbir şey bilgisayardan çıkmaz.',
   'prov.localName': 'Yerel sunucu',
+  'prov.webllmName': 'Bu cihazda sohbet',
+  'prov.webllm':
+    'Tarayıcınızda bir sohbet modeli, Hugging Face ve GitHub’dan bir kez indirilir: anahtar yok ve ona yazdıklarınız cihazda kalır. Yalnızca sohbet - onunla resim, web araması veya ses yok.',
   'key.title': '{provider} bağlantısı',
   'key.apiKey': 'API anahtarı',
   'key.getKey': 'Anahtar nereden alınır',
@@ -419,6 +422,61 @@ const tr: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'Uygulama ve veriler',
   'common.cancel': 'İptal',
+  'device.title': 'Bu cihazdaki modeller',
+  'device.lead':
+    'Bu tarayıcıda, cihazın grafik çipinde (WebGPU) çalışan bir modelle sohbet edin: Hugging Face ve GitHub’dan bir kez indirin, çevrimdışı da çalışır. Bulut modellerinden daha küçük ve yavaş, sohbeti kısa süre hatırlar. Yalnızca sohbet - onunla resim, web araması veya ses yok.',
+  'device.checking': 'Bu cihazın neleri çalıştırabileceği kontrol ediliyor…',
+  'device.noWebgpu':
+    'Bu tarayıcı bu cihazda model çalıştıramaz: WebGPU’su yok. Yeni Chrome ve Edge ile Safari 26’da var. Hiçbir şey indirilmedi.',
+  'device.noAdapter':
+    'Bu tarayıcıda WebGPU var, ancak bir model için kullanabileceği grafik çipi yok (kapatılmış olabilir veya çip desteklenmiyor). Hiçbir şey indirilmedi.',
+  'device.memoryUnknown':
+    'Bu tarayıcı cihazın ne kadar belleği olduğunu söylemiyor; bu yüzden yalnızca en fazla {limit} grafik belleği gereken modeller sunulur.',
+  'device.size': 'İndirme {size} · {memory} grafik belleği gerekir',
+  'device.bits': '{bits} bit sürüm',
+  'device.window1k': 'kısa bellek: 1.024 token',
+  'device.math32': '16 bit sayıları olmayan grafik çipleri için sürüm',
+  'device.noF16':
+    'Bu cihazda değil: grafik çipi bu sürümün gerektirdiği 16 bit sayıları desteklemiyor.',
+  'device.tooBig': 'Bu cihazın belleği için fazla büyük.',
+  'device.unknownRow':
+    'Burada sunulmuyor: tarayıcı, cihazın bunun için yeterli belleği olup olmadığını söylemiyor.',
+  'device.showAll': 'Tüm modelleri göster',
+  'device.download': 'İndir',
+  'device.resume': 'İndirmeye devam et',
+  'device.downloaded': 'Cihazda',
+  'device.partial': 'Kısmen indirildi',
+  'device.progress': 'İndiriliyor ve başlatılıyor: %{percent}',
+  'device.stop': 'İndirmeyi durdur',
+  'device.stopped':
+    'Durduruldu. İndirilenler cihazda kalır: devam etmek yalnızca geri kalanı indirir.',
+  'device.failed': 'Model bu cihazda başlatılamadı.',
+  'device.failedNetwork':
+    'İndirme kesildi (bağlantı veya sunucu). İndirilenler saklanır: devam etmek yalnızca geri kalanı indirir.',
+  'device.failedGpu':
+    'Bu cihazın grafik çipi modeli çalıştıramadı (bellek az veya desteklenmiyor). Daha küçük bir model deneyin.',
+  'device.ready': '{model} hazır: bu cihazda yanıt veriyor.',
+  'device.kept': 'Bu tarayıcı modeli siz silene kadar saklar.',
+  'device.mayEvict':
+    'Tarayıcı onu saklayacağına söz vermedi: cihazda yer azalınca modeli silebilir - o zaman buradan yeniden indirin.',
+  'device.continue': 'Devam',
+  'device.delete': 'Modeli sil',
+  'device.deleteConfirm':
+    '{model} bu cihazdan silinsin mi? Yeniden indirmek her şeyi baştan indirir.',
+  'device.consentTitle': '{model} indirilsin mi?',
+  'device.consentText':
+    'Yaklaşık {size}, {hosts} adreslerinden indirilip (modelin dosyaları ve kitaplığı) bu cihazda, bu tarayıcıda saklanacak - kotalı bağlantıda veri harcar. Sonrasında bu model cihazda yanıt verir: ona yazdıklarınız hiçbir yere gönderilmez. Uygulama açtığınız şeyleri yine gönderir - diğer sağlayıcıların modelleri, MCP sunucularınız, web araması. Modeli burada istediğiniz zaman silebilirsiniz.',
+  'device.consentLicence': 'İndirerek modelin lisansını kabul edersiniz:',
+  'device.licenceLabel': 'Lisansı:',
+  'device.nonCommercial':
+    'Ticari kullanım için değil: lisansı yalnızca araştırma ve değerlendirmeye izin verir.',
+  'device.commercialLimited':
+    'Ticari kullanım yalnızca yıllık geliri 10 milyon doların altındaki kuruluşlar için (lisansına göre).',
+  'device.licenceOnCard': 'modelin kartında okuyun',
+  'device.consentOk': '{size} indir',
+  'device.remove': 'Modelleriyle birlikte kaldır',
+  'device.removeConfirm':
+    '“Bu cihazda sohbet” kaldırılsın ve bu cihaza indirilen tüm modeller silinsin mi?',
   'mem.title': 'Bellek',
   'mem.lead':
     'Asistanın kendi belleği, bu cihazda saklanır. Asistan onu kendisi yazar: sonraki bir sohbette işe yarayacak şeyler hakkında notlar – projelerin, alınan kararlar, neyi tercih ettiğin – ve burada işlerin nasıl yapıldığına dair dersler. Notlar her istekle yanıt veren modele gider; bir ders ise yalnızca asistan onu seçtiğinde (o zamana kadar adı ve ne zaman geçerli olduğu). Her değişiklik sohbette "Geri al" ile görünür ve burada her şeyi düzeltebilir ya da silebilirsin.',

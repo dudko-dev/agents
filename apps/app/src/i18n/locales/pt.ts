@@ -17,6 +17,9 @@ const pt: Catalog = {
   'prov.local':
     'O seu próprio servidor: Ollama, LM Studio, llama.cpp, vLLM. Em geral sem chave; se correr neste computador, nada sai do computador.',
   'prov.localName': 'Servidor local',
+  'prov.webllmName': 'Conversa neste dispositivo',
+  'prov.webllm':
+    'Um modelo de conversa no seu navegador, transferido uma vez do Hugging Face e do GitHub: sem chave, e o que lhe escreve fica no dispositivo. Só conversa - sem imagens, pesquisa na web ou voz através dele.',
   'key.title': 'Ligar {provider}',
   'key.apiKey': 'Chave de API',
   'key.getKey': 'Onde obter uma chave',
@@ -432,6 +435,61 @@ const pt: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplicação e dados',
   'common.cancel': 'Cancelar',
+  'device.title': 'Modelos neste dispositivo',
+  'device.lead':
+    'Converse com um modelo que corre neste navegador, no chip gráfico do dispositivo (WebGPU): transfira-o uma vez do Hugging Face e do GitHub e funciona mesmo sem ligação. Mais pequeno e lento do que os modelos na nuvem, com memória curta da conversa. Só conversa - sem imagens, pesquisa na web ou voz através dele.',
+  'device.checking': 'A verificar o que este dispositivo consegue executar…',
+  'device.noWebgpu':
+    'Este navegador não consegue executar um modelo neste dispositivo: não tem WebGPU. As versões recentes do Chrome e do Edge, e o Safari 26, têm. Nada foi transferido.',
+  'device.noAdapter':
+    'Este navegador tem WebGPU, mas nenhum chip gráfico que possa usar para um modelo (pode estar desativado ou o chip não é suportado). Nada foi transferido.',
+  'device.memoryUnknown':
+    'Este navegador não indica quanta memória o dispositivo tem, por isso só são oferecidos modelos que precisam de, no máximo, {limit} de memória gráfica.',
+  'device.size': 'Transferência de {size} · precisa de {memory} de memória gráfica',
+  'device.bits': 'versão de {bits} bits',
+  'device.window1k': 'memória curta: 1024 tokens',
+  'device.math32': 'a versão para chips gráficos sem números de 16 bits',
+  'device.noF16':
+    'Não neste dispositivo: o chip gráfico não tem os números de 16 bits de que esta versão precisa.',
+  'device.tooBig': 'Demasiado grande para a memória deste dispositivo.',
+  'device.unknownRow':
+    'Não oferecido aqui: o navegador não indica se o dispositivo tem memória para ele.',
+  'device.showAll': 'Mostrar todos os modelos',
+  'device.download': 'Transferir',
+  'device.resume': 'Continuar a transferência',
+  'device.downloaded': 'No dispositivo',
+  'device.partial': 'Transferido em parte',
+  'device.progress': 'A transferir e a iniciar: {percent}%',
+  'device.stop': 'Parar a transferência',
+  'device.stopped':
+    'Parado. O que foi transferido fica no dispositivo: continuar transfere só o resto.',
+  'device.failed': 'Não foi possível iniciar o modelo neste dispositivo.',
+  'device.failedNetwork':
+    'A transferência foi interrompida (a ligação ou o servidor). O que foi transferido fica guardado: continuar transfere só o resto.',
+  'device.failedGpu':
+    'O chip gráfico deste dispositivo não conseguiu executar o modelo (pouca memória, ou não suportado). Experimente um mais pequeno.',
+  'device.ready': '{model} está pronto: responde neste dispositivo.',
+  'device.kept': 'Este navegador guarda o modelo até o eliminar.',
+  'device.mayEvict':
+    'O navegador não prometeu guardá-lo: quando faltar espaço no dispositivo, pode eliminar o modelo - nesse caso, transfira-o aqui de novo.',
+  'device.continue': 'Continuar',
+  'device.delete': 'Eliminar o modelo',
+  'device.deleteConfirm':
+    'Eliminar {model} deste dispositivo? Transferir de novo transfere tudo outra vez.',
+  'device.consentTitle': 'Transferir {model}?',
+  'device.consentText':
+    'Cerca de {size} serão transferidos de {hosts} (os ficheiros do modelo e a sua biblioteca) e guardados neste dispositivo, neste navegador - numa ligação limitada, isso gasta dados. Depois, este modelo responde no dispositivo: o que lhe escreve não é enviado para lado nenhum. A aplicação continua a enviar o que ativou - modelos de outros fornecedores, os seus servidores MCP, a pesquisa na web. Elimine o modelo aqui quando quiser.',
+  'device.consentLicence': 'Ao transferi-lo, aceita a licença do modelo:',
+  'device.licenceLabel': 'A sua licença:',
+  'device.nonCommercial':
+    'Não é para uso comercial: a sua licença só permite investigação e avaliação.',
+  'device.commercialLimited':
+    'Uso comercial só para organizações com receita anual abaixo de 10 milhões de dólares (segundo a sua licença).',
+  'device.licenceOnCard': 'leia-a na ficha do modelo',
+  'device.consentOk': 'Transferir {size}',
+  'device.remove': 'Remover, com os modelos',
+  'device.removeConfirm':
+    'Remover “Conversa neste dispositivo” e eliminar todos os modelos transferidos para este dispositivo?',
   'mem.title': 'Memória',
   'mem.lead':
     'A memória do próprio assistente, guardada neste dispositivo. O assistente escreve-a ele próprio: notas sobre o que vai ajudar numa conversa seguinte – os seus projetos, as decisões tomadas, o que prefere – e lições sobre como se fazem as coisas aqui. As notas vão com cada pedido para o modelo que responde; uma lição só quando o assistente a escolhe (até lá, o nome e quando se aplica). Cada alteração aparece na conversa com «Anular», e aqui pode corrigir ou eliminar o que quiser.',

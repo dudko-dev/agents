@@ -17,6 +17,9 @@ const nl: Catalog = {
   'prov.local':
     'Je eigen server: Ollama, LM Studio, llama.cpp, vLLM. Meestal geen sleutel; draait hij op deze computer, dan verlaat niets de computer.',
   'prov.localName': 'Lokale server',
+  'prov.webllmName': 'Chat op dit apparaat',
+  'prov.webllm':
+    'Een chatmodel in je browser, één keer gedownload van Hugging Face en GitHub: geen sleutel, en wat je ernaar schrijft blijft op het apparaat. Alleen chat - geen afbeeldingen, zoeken op het web of spraak via dit model.',
   'key.title': '{provider} koppelen',
   'key.apiKey': 'API-sleutel',
   'key.getKey': 'Waar je een sleutel krijgt',
@@ -426,6 +429,61 @@ const nl: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'App en gegevens',
   'common.cancel': 'Annuleren',
+  'device.title': 'Modellen op dit apparaat',
+  'device.lead':
+    'Chat met een model dat in deze browser draait, op de grafische chip van het apparaat (WebGPU): download het één keer van Hugging Face en GitHub, en het werkt ook offline. Kleiner en trager dan de cloudmodellen, met een kort geheugen van het gesprek. Alleen chat - geen afbeeldingen, zoeken op het web of spraak via dit model.',
+  'device.checking': 'Nagaan wat dit apparaat kan draaien…',
+  'device.noWebgpu':
+    'Deze browser kan geen model op dit apparaat draaien: hij heeft geen WebGPU. Recente versies van Chrome en Edge, en Safari 26, hebben het wel. Er is niets gedownload.',
+  'device.noAdapter':
+    'Deze browser heeft WebGPU, maar geen grafische chip die hij voor een model mag gebruiken (misschien uitgeschakeld, of de chip wordt niet ondersteund). Er is niets gedownload.',
+  'device.memoryUnknown':
+    'Deze browser zegt niet hoeveel geheugen het apparaat heeft, dus alleen modellen die hoogstens {limit} grafisch geheugen nodig hebben, worden aangeboden.',
+  'device.size': 'Download {size} · heeft {memory} grafisch geheugen nodig',
+  'device.bits': '{bits}-bitsversie',
+  'device.window1k': 'kort geheugen: 1024 tokens',
+  'device.math32': 'de versie voor grafische chips zonder 16-bits getallen',
+  'device.noF16':
+    'Niet op dit apparaat: de grafische chip mist de 16-bits getallen die deze versie nodig heeft.',
+  'device.tooBig': 'Te groot voor het geheugen van dit apparaat.',
+  'device.unknownRow':
+    'Hier niet aangeboden: de browser zegt niet of het apparaat er genoeg geheugen voor heeft.',
+  'device.showAll': 'Alle modellen tonen',
+  'device.download': 'Downloaden',
+  'device.resume': 'Download hervatten',
+  'device.downloaded': 'Op het apparaat',
+  'device.partial': 'Gedeeltelijk gedownload',
+  'device.progress': 'Downloaden en starten: {percent}%',
+  'device.stop': 'Download stoppen',
+  'device.stopped':
+    'Gestopt. Wat gedownload is, blijft op het apparaat: hervatten haalt alleen de rest op.',
+  'device.failed': 'Het model kon op dit apparaat niet worden gestart.',
+  'device.failedNetwork':
+    'De download brak af (de verbinding of de server). Wat gedownload is, blijft bewaard: hervatten haalt alleen de rest op.',
+  'device.failedGpu':
+    'De grafische chip van dit apparaat kon het model niet draaien (te weinig geheugen, of niet ondersteund). Probeer een kleiner model.',
+  'device.ready': '{model} is klaar: het antwoordt op dit apparaat.',
+  'device.kept': 'Deze browser bewaart het model tot je het verwijdert.',
+  'device.mayEvict':
+    'De browser heeft niet beloofd het te bewaren: als het apparaat te weinig ruimte heeft, kan hij het model verwijderen - download het dan hier opnieuw.',
+  'device.continue': 'Verder',
+  'device.delete': 'Model verwijderen',
+  'device.deleteConfirm':
+    '{model} van dit apparaat verwijderen? Opnieuw downloaden haalt alles opnieuw op.',
+  'device.consentTitle': '{model} downloaden?',
+  'device.consentText':
+    'Ongeveer {size} wordt gedownload van {hosts} (de bestanden van het model en de bibliotheek) en bewaard op dit apparaat, in deze browser - op een verbinding met een databundel kost dat data. Daarna antwoordt dit model op het apparaat: wat je ernaar schrijft, wordt nergens heen gestuurd. De app stuurt nog steeds wat je hebt aangezet - modellen van andere aanbieders, je MCP-servers, zoeken op het web. Verwijder het model hier wanneer je wilt.',
+  'device.consentLicence': 'Door het te downloaden ga je akkoord met de licentie van het model:',
+  'device.licenceLabel': 'De licentie:',
+  'device.nonCommercial':
+    'Niet voor commercieel gebruik: de licentie staat alleen onderzoek en evaluatie toe.',
+  'device.commercialLimited':
+    'Commercieel gebruik alleen voor organisaties met minder dan 10 miljoen dollar jaaromzet (volgens de licentie).',
+  'device.licenceOnCard': 'lees die op de modelkaart',
+  'device.consentOk': '{size} downloaden',
+  'device.remove': 'Verwijderen, met de modellen',
+  'device.removeConfirm':
+    '“Chat op dit apparaat” verwijderen en alle modellen wissen die naar dit apparaat zijn gedownload?',
   'mem.title': 'Geheugen',
   'mem.lead':
     'Het eigen geheugen van de assistent, bewaard op dit apparaat. De assistent schrijft het zelf: notities over wat in een latere chat helpt – je projecten, genomen beslissingen, wat je voorkeur heeft – en lessen over hoe je hier dingen doet. De notities gaan bij elke aanvraag naar het model dat antwoordt; een les alleen als de assistent die kiest (tot dan de naam en wanneer die geldt). Elke wijziging verschijnt in de chat met "Ongedaan maken", en hier kun je alles verbeteren of verwijderen.',

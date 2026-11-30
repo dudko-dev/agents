@@ -20,6 +20,9 @@ const gn: Catalog = {
   'prov.local':
     'Nde servidor tee: Ollama, LM Studio, llama.cpp, vLLM. Jepi ndaipóri clave; oĩramo ko computadora-pe, mba’eve nosẽi computadora-gui.',
   'prov.localName': 'Servidor ko’ápeguáva',
+  'prov.webllmName': 'Ñemongeta ko mba’e’okápe',
+  'prov.webllm':
+    'Peteĩ modelo ñemongetarã nde kundahárape, oñemboguejýva peteĩ jey Hugging Face ha GitHub-gui: ndaipóri clave, ha ne remoñe’ẽva chupe opyta mba’e’okápe. Ñemongeta añoite - ndaipóri ta’ãnga, jeheka web-pe térã ñe’ẽ hese.',
   'key.title': 'Embojoaju {provider}',
   'key.apiKey': 'API clave',
   'key.getKey': 'Moõpa ikatu rejuhu peteĩ clave',
@@ -416,6 +419,59 @@ const gn: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplicación ha dato',
   'common.cancel': 'Eheja',
+  'device.title': 'Modelokuéra ko mba’e’okápe',
+  'device.lead':
+    'Eñemongeta peteĩ modelo omba’apóva ko kundahárape, mba’e’oka chip gráfico-pe (WebGPU): emboguejy peteĩ jey Hugging Face ha GitHub-gui, ha omba’apo joaju’ỹre avei. Michĩve ha mbegueve umi modelo nube-pegua ndive, imandu’a mbykymi ñemongetáre. Ñemongeta añoite - ndaipóri ta’ãnga, jeheka web-pe térã ñe’ẽ hese.',
+  'device.checking': 'Jahecha mba’épa ikatu omongu’e ko mba’e’oka…',
+  'device.noWebgpu':
+    'Ko kundahára ndaikatúi omongu’e modelo ko mba’e’okápe: ndorekói WebGPU. Oreko Chrome ha Edge pyahu, ha Safari 26. Mba’eve noñemboguejýi.',
+  'device.noAdapter':
+    'Ko kundahára oreko WebGPU, ha katu ndorekói chip gráfico ikatúva oipuru peteĩ modelo-pe (ikatu ojeipe’a térã chip noñepytyvõi). Mba’eve noñemboguejýi.',
+  'device.memoryUnknown':
+    'Ko kundahára nomombe’úi mboy mandu’arenda oguereko ko mba’e’oka, upévare oñeikuave’ẽ umi modelo oikotevẽva {limit} mandu’arenda gráfica peve añoite.',
+  'device.size': 'Ñemboguejy {size} · oikotevẽ {memory} mandu’arenda gráfica',
+  'device.bits': 'versión {bits} bit',
+  'device.window1k': 'mandu’a mbykymi: 1024 token',
+  'device.math32': 'versión umi chip gráfico ndorekóiva papapy 16 bit peguarã',
+  'device.noF16':
+    'Ndaha’éi ko mba’e’okápe: ichip gráfico ndorekói umi papapy 16 bit oikotevẽva ko versión.',
+  'device.tooBig': 'Tuichaiterei ko mba’e’oka mandu’arendápe ĝuarã.',
+  'device.unknownRow':
+    'Noñeikuave’ẽi ko’ápe: kundahára nomombe’úi oguerekópa mba’e’oka mandu’arenda chupe guarã.',
+  'device.showAll': 'Ehechauka opaite modelo',
+  'device.download': 'Emboguejy',
+  'device.resume': 'Emotenonde ñemboguejy',
+  'device.downloaded': 'Mba’e’okápe',
+  'device.partial': 'Oñemboguejy peteĩ pehẽngue',
+  'device.progress': 'Oñemboguejy ha oñepyrũ: {percent}%',
+  'device.stop': 'Ejoko ñemboguejy',
+  'device.stopped':
+    'Ojejoko. Oñemboguejýva opyta mba’e’okápe: emotenondévo oguejy pe hembýva añoite.',
+  'device.failed': 'Ndaikatúi oñepyrũ modelo ko mba’e’okápe.',
+  'device.failedNetwork':
+    'Ñemboguejy oñekytĩ (joaju térã servidor). Oñemboguejýva oñeñongatu: emotenondévo oguejy pe hembýva añoite.',
+  'device.failedGpu':
+    'Ko mba’e’oka chip gráfico ndaikatúi omongu’e modelo (mandu’arenda michĩeterei, térã noñepytyvõi). Eiporu peteĩ michĩvéva.',
+  'device.ready': '{model} oĩma: ombohovái ko mba’e’okápe.',
+  'device.kept': 'Ko kundahára oñongatu modelo embogue peve.',
+  'device.mayEvict':
+    'Kundahára nome’ẽi ñe’ẽ oñongatutaha: mba’e’oka ndoguerekovéirõ tenda, ikatu ombogue modelo - upéicharõ emboguejy jey ko’ápe.',
+  'device.continue': 'Ehopeve',
+  'device.delete': 'Embogue modelo',
+  'device.deleteConfirm': 'Embogue {model} ko mba’e’okágui? Emboguejy jeývo oguejy opavave jey.',
+  'device.consentTitle': '¿Emboguejy {model}?',
+  'device.consentText':
+    'Oñemboguejýta {size} rupi {hosts}-gui (modelo ñongatuha ha ibiblioteca) ha opytáta ko mba’e’okápe, ko kundahárape - joaju ojepagávape ohepyme’ẽ dato. Upéi ko modelo ombohovái mba’e’okápe: ne remoñe’ẽva chupe noñemondói mamove. Aplicación omondo gueteri umi emyandýva - ambue me’ẽhára modelo, ne MCP servidor-kuéra, jeheka web-pe. Ikatu embogue modelo ko’ápe araka’e ehaguépe.',
+  'device.consentLicence': 'Emboguejývo, emoneĩ modelo licencia:',
+  'device.licenceLabel': 'Ilicencia:',
+  'device.nonCommercial': 'Ndaha’éi ñemu rehegua: ilicencia omoneĩ jeheka ha ñehesa’ỹijo añoite.',
+  'device.commercialLimited':
+    'Ñemu rehegua umi atyguasu ohupytýva sa’ive 10 millón dólar ary pukukue (ilicencia he’iháicha) añoite.',
+  'device.licenceOnCard': 'emoñe’ẽ modelo kuatiápe',
+  'device.consentOk': 'Emboguejy {size}',
+  'device.remove': 'Enohẽ, imodelokuéra ndive',
+  'device.removeConfirm':
+    '¿Enohẽ “Ñemongeta ko mba’e’okápe” ha embogue opaite modelo oñemboguejýva ko mba’e’okápe?',
   'mem.title': 'Mandu’a',
   'mem.lead':
     'Pytyvõhára mandu’a ae, oñeñongatúva ko aparatope. Pytyvõhára ohai ijehegui: jehaipyre umi mba’e oipytyvõtavare ambue chat-pe – nde rembiapo, umi ñembohysýi ojejapóva, mba’épa reiporavove – ha mbo’epy mba’éichapa ojejapo umi mba’e ko’ápe. Jehaipyre oho opa jerure ndive modelo ombohováivape; peteĩ mbo’epy katu pytyvõhára oiporavo jave añoite (upe peve, héra ha araka’épa oipytyvõ). Opa ñemoambue ojehechauka chat-pe “Mbojevy” reheve, ha ko’ápe ikatu remyatyrõ térã rembogue oimeraẽ mba’e.',

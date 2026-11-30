@@ -30,6 +30,8 @@ import { parseLocalModels } from '../src/providers/list/local.ts'
 import { parseOpenAIModels } from '../src/providers/list/openai.ts'
 import { parseOpenRouterModels } from '../src/providers/list/openrouter.ts'
 import { parseQwenModels } from '../src/providers/list/qwen.ts'
+import { deviceModels } from '../src/on-device/catalogue.ts'
+import { DEVICE_DOWNLOADED } from './helpers/on-device.ts'
 import { PROVIDER_IDS, type ModelInfo, type ProviderId } from '../src/providers/types.ts'
 
 /**
@@ -52,6 +54,7 @@ const LISTINGS: Record<ProviderId, ModelInfo[]> = {
   qwen: parseQwenModels(fixture('qwen-models.json')),
   kimi: parseKimiModels(fixture('kimi-models.json')),
   local: parseLocalModels(fixture('local-models.json').ollama),
+  webllm: deviceModels(DEVICE_DOWNLOADED),
 }
 const listingsOf = (...ids: ProviderId[]): ProviderListing[] =>
   ids.map((provider) => ({ provider, models: LISTINGS[provider] }))
@@ -66,8 +69,10 @@ describe('the rank data', () => {
       const picks = pickTiers(provider, LISTINGS[provider])!
       for (const tier of TIERS) {
         const c = classify(provider, picks[tier].model)
-        // A model of no family is ranked by its kind and price: only those may be missing.
-        if (c.kind) assert.ok(RANK_DATA.families[c.key], `${provider} ${c.key}`)
+        // A model of no family is ranked by its kind and price: only those may be missing. An
+        // on-device model's classes are `RANK_DATA.onDevice`, whatever its size class.
+        if (c.kind && !RANK_DATA.onDevice.providers.includes(provider))
+          assert.ok(RANK_DATA.families[c.key], `${provider} ${c.key}`)
       }
     }
     for (const [key, [quality, cost]] of Object.entries(RANK_DATA.families)) {

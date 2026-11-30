@@ -21,10 +21,41 @@ const clearPrefixed = (store: Storage) => {
 }
 
 /**
+ * The app's caches deleted, every one of them: its shell, the models downloaded "Chat on this
+ * device" (`STORAGE.deviceChatModels`, `on-device/cache.ts`) and those of search by meaning and
+ * speech to text on the device (`STORAGE.deviceModels`, `ondevice/`). The chat's worker is stopped
+ * FIRST (a download in flight would write its files again), in a step of its own: its module is a
+ * lazy chunk, and when it cannot be loaded (offline, or a build deployed since) no worker of it
+ * runs in this page - the deletion goes on all the same.
+ */
+export const deleteAppCaches = async (
+  cs: Pick<CacheStorage, 'keys' | 'delete'> | undefined,
+  stopOnDevice: () => Promise<void>,
+): Promise<void> => {
+  try {
+    await stopOnDevice()
+  } catch {
+    /* its chunk did not load: nothing of it runs here */
+  }
+  if (!cs) return
+  try {
+    for (const name of await cs.keys())
+      if (
+        name.startsWith(STORAGE.shellCache) ||
+        name.startsWith(STORAGE.deviceChatModels) ||
+        name === STORAGE.deviceModels
+      )
+        await cs.delete(name)
+  } catch {
+    /* no Cache Storage here */
+  }
+}
+
+/**
  * "Delete everything on this device": every key (the vault), every chat and the agent's memory,
- * the model lists, the files and knowledge databases, the settings, the app's caches (the models
- * downloaded to the device too: `STORAGE.deviceModels`) and its
- * service worker - the app's own names only (`storage.ts`), nothing of the demo on this origin.
+ * the model lists, the files and knowledge databases, the settings, the app's caches (both
+ * features' models downloaded to the device too: `deleteAppCaches`) and its service worker - the
+ * app's own names only (`storage.ts`), nothing of the demo on this origin.
  * The page then reloads, empty.
  *
  * Other tabs of the app share all of it, and each holds some of it in memory: they are told once
@@ -42,14 +73,14 @@ export const deleteEverything = async (): Promise<void> => {
     /* no Web Storage here */
   }
   await Promise.all(DATABASES.map(deleteDatabase))
+  await deleteAppCaches(typeof caches === 'undefined' ? undefined : caches, async () => {
+    ;(await import('../on-device/client.ts')).stopWorker()
+  })
   try {
-    for (const name of await caches.keys())
-      if (name.startsWith(STORAGE.shellCache) || name === STORAGE.deviceModels)
-        await caches.delete(name)
     const reg = await navigator.serviceWorker?.getRegistration(import.meta.env.BASE_URL)
     await reg?.unregister()
   } catch {
-    /* no caches or worker here */
+    /* no service worker here */
   }
   tellOtherTabs('wiped')
   window.location.replace(import.meta.env.BASE_URL)

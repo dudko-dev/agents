@@ -17,6 +17,9 @@ const da: Catalog = {
   'prov.local':
     'Din egen server: Ollama, LM Studio, llama.cpp, vLLM. Som regel ingen nøgle; kører den på denne computer, forlader intet computeren.',
   'prov.localName': 'Lokal server',
+  'prov.webllmName': 'Chat på denne enhed',
+  'prov.webllm':
+    'En chatmodel i din browser, hentet én gang fra Hugging Face og GitHub: ingen nøgle, og det, du skriver til den, bliver på enheden. Kun chat - ingen billeder, websøgning eller stemme gennem den.',
   'key.title': 'Forbind {provider}',
   'key.apiKey': 'API-nøgle',
   'key.getKey': 'Hvor du får en nøgle',
@@ -415,6 +418,59 @@ const da: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'App og data',
   'common.cancel': 'Annuller',
+  'device.title': 'Modeller på denne enhed',
+  'device.lead':
+    'Chat med en model, der kører i denne browser på enhedens grafikchip (WebGPU): hent den én gang fra Hugging Face og GitHub, og den virker også offline. Mindre og langsommere end skymodellerne, med kort hukommelse af samtalen. Kun chat - ingen billeder, websøgning eller stemme gennem den.',
+  'device.checking': 'Undersøger, hvad denne enhed kan køre…',
+  'device.noWebgpu':
+    'Denne browser kan ikke køre en model på denne enhed: den har ikke WebGPU. Nyere Chrome og Edge samt Safari 26 har det. Intet blev hentet.',
+  'device.noAdapter':
+    'Denne browser har WebGPU, men ingen grafikchip, den må bruge til en model (den kan være slået fra, eller chippen understøttes ikke). Intet blev hentet.',
+  'device.memoryUnknown':
+    'Denne browser oplyser ikke, hvor meget hukommelse enheden har, så kun modeller, der højst kræver {limit} grafikhukommelse, tilbydes.',
+  'device.size': 'Hent {size} · kræver {memory} grafikhukommelse',
+  'device.bits': '{bits}-bit-udgave',
+  'device.window1k': 'kort hukommelse: 1.024 tokens',
+  'device.math32': 'udgaven til grafikchips uden 16-bit-tal',
+  'device.noF16':
+    'Ikke på denne enhed: dens grafikchip mangler de 16-bit-tal, denne udgave kræver.',
+  'device.tooBig': 'For stor til denne enheds hukommelse.',
+  'device.unknownRow':
+    'Tilbydes ikke her: browseren oplyser ikke, om enheden har hukommelse nok til den.',
+  'device.showAll': 'Vis alle modeller',
+  'device.download': 'Hent',
+  'device.resume': 'Fortsæt hentningen',
+  'device.downloaded': 'På enheden',
+  'device.partial': 'Delvist hentet',
+  'device.progress': 'Henter og starter: {percent} %',
+  'device.stop': 'Stop hentningen',
+  'device.stopped': 'Stoppet. Det hentede bliver på enheden: at fortsætte henter kun resten.',
+  'device.failed': 'Modellen kunne ikke startes på denne enhed.',
+  'device.failedNetwork':
+    'Hentningen blev afbrudt (forbindelsen eller serveren). Det hentede er gemt: at fortsætte henter kun resten.',
+  'device.failedGpu':
+    'Enhedens grafikchip kunne ikke køre modellen (for lidt hukommelse, eller ikke understøttet). Prøv en mindre.',
+  'device.ready': '{model} er klar: den svarer på denne enhed.',
+  'device.kept': 'Denne browser beholder modellen, til du sletter den.',
+  'device.mayEvict':
+    'Browseren lovede ikke at beholde den: når enheden mangler plads, kan den slette modellen - hent den så her igen.',
+  'device.continue': 'Fortsæt',
+  'device.delete': 'Slet modellen',
+  'device.deleteConfirm': 'Slet {model} fra denne enhed? At hente den igen henter det hele igen.',
+  'device.consentTitle': 'Hent {model}?',
+  'device.consentText':
+    'Cirka {size} hentes fra {hosts} (modellens filer og dens bibliotek) og gemmes på denne enhed, i denne browser - på en forbindelse med datagrænse koster det data. Derefter svarer denne model på enheden: det, du skriver til den, sendes ingen steder hen. Appen sender stadig det, du har slået til - andre udbyderes modeller, dine MCP-servere, websøgning. Slet modellen her når som helst.',
+  'device.consentLicence': 'Ved at hente den accepterer du modellens licens:',
+  'device.licenceLabel': 'Dens licens:',
+  'device.nonCommercial':
+    'Ikke til kommerciel brug: dens licens tillader kun forskning og evaluering.',
+  'device.commercialLimited':
+    'Kommerciel brug kun for organisationer med under 10 millioner dollars i årlig omsætning (ifølge licensen).',
+  'device.licenceOnCard': 'læs den på modellens kort',
+  'device.consentOk': 'Hent {size}',
+  'device.remove': 'Fjern med modellerne',
+  'device.removeConfirm':
+    'Fjern “Chat på denne enhed” og slet alle modeller, der er hentet til denne enhed?',
   'mem.title': 'Hukommelse',
   'mem.lead':
     'Assistentens egen hukommelse, gemt på denne enhed. Assistenten skriver den selv: noter om det, der vil hjælpe i en senere chat – dine projekter, trufne beslutninger, hvad du foretrækker – og lektioner om, hvordan man gør tingene her. Noterne sendes med hver forespørgsel til den model, der svarer; en lektion kun, når assistenten vælger den (indtil da dens navn og hvornår den gælder). Hver ændring vises i chatten med "Fortryd", og her kan du rette eller slette alt.',

@@ -1,4 +1,4 @@
-import type { ModelInfo, ProviderId } from '../providers/types.ts'
+import { isOnDeviceProvider, type ModelInfo, type ProviderId } from '../providers/types.ts'
 import { classify, isChatModel } from './classify.ts'
 import { DEFAULT_WINDOW, TIERS, compareVersions, type Classified, type Tier } from './families.ts'
 
@@ -166,6 +166,13 @@ export const pickTiers = (provider: ProviderId, models: ModelInfo[]): TierPicks 
     picks[tier] = { model: picks[of]!.model, reason: { code: 'reused', of } }
   }
   if (pool.length === 1) picks.smart = { model: picks.smart!.model, reason: { code: 'only' } }
+  // On this device ONE model plays every role: the GPU holds one engine, and another model in the
+  // next stage is a reload of gigabytes from the cache (the worker's `engine.ts`). The strongest
+  // downloaded one - Smart's pick - plans, works and answers; the person may still choose another
+  // per role (Settings → Models), at that price.
+  if (isOnDeviceProvider(provider) && picks.smart)
+    for (const tier of ['medium', 'cheap'] as const)
+      picks[tier] = { model: picks.smart.model, reason: { code: 'reused', of: 'smart' } }
 
   const done = picks as Record<Tier, TierPick>
   return { ...done, distinct: new Set(TIERS.map((t) => done[t].model.id)).size }

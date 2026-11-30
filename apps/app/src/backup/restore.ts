@@ -2,7 +2,7 @@ import type { Fact, FactProblem } from '../memory/facts.ts'
 import type { LessonProblem } from '../memory/lessons.ts'
 import type { McpServerRecord } from '../mcp/servers.ts'
 import { MCP_LIMITS, serverNameOf } from '../mcp/servers.ts'
-import type { Credential, ProviderId } from '../providers/types.ts'
+import { isOnDeviceProvider, type Credential, type ProviderId } from '../providers/types.ts'
 import type { AppSettings } from '../state/settings.ts'
 import type { BackupLesson, BackupSkill, ModelChoices } from './format.ts'
 import { backupFiles, type BackupChat, type CheckedKeys, type OpenedBackup } from './read.ts'
@@ -329,6 +329,9 @@ const restoreLessons = (lessons: BackupLesson[], target: RestoreTarget) =>
 
 const restoreModels = (models: ModelChoices[], target: RestoreTarget) =>
   allOrNothing(async (undo) => {
+    // Never the choices of "Chat on this device": its models are the ones downloaded to the device the
+    // backup was made on (`checkKeys` leaves its connection out the same way).
+    models = models.filter((choices) => !isOnDeviceProvider(choices.provider))
     for (const choices of models) {
       const before = await target.models.get(choices.provider)
       undo(() => target.models.reset(choices.provider, before))

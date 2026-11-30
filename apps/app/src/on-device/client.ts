@@ -1,0 +1,108 @@
+import { STORAGE } from '../storage.ts'
+import { markDownloaded, pageCaches } from './cache.ts'
+import type { FromWorker, LoadFailure, ToWorker } from './protocol.ts'
+
+/**
+ * The page's side of the on-device model's worker: ONE worker for the page, started at the first
+ * download or the first call - never at load (its chunk is WebLLM's 6 MB). A Stop of a download
+ * ends the worker (`terminate`): WebLLM keeps the files it had stored, so downloading again
+ * fetches only the rest. Everything the page waits for settles: an answer, an error, a Stop, the
+ * worker failing - never a promise left pending.
+ */
+
+export class DeviceModelError extends Error {
+  readonly failure: LoadFailure
+  constructor(failure: LoadFailure, message: string) {
+    super(message)
+    this.failure = failure
+    this.name = failure === 'stopped' ? 'AbortError' : 'DeviceModelError'
+  }
+}
+
+type Listener = (m: FromWorker) => void
+
+let worker: Worker | undefined
+const listeners = new Map<number, Listener>()
+let next = 1
+
+/** Every request still waiting gets its end (`stopped`, or the worker's failure). */
+const failAll = (message: string, failure: LoadFailure) => {
+  for (const [id, l] of [...listeners]) l({ t: 'error', id, message, failure })
+  listeners.clear()
+}
+
+const start = (): Worker => {
+  if (worker) return worker
+  const w = new Worker(new URL('./on-device.worker.ts', import.meta.url), {
+    type: 'module',
+    name: 'on-device-model',
+  })
+  w.onmessage = (e: MessageEvent<FromWorker>) => {
+    const m = e.data
+    if (m && typeof m === 'object' && 'id' in m) listeners.get(m.id)?.(m)
+  }
+  // The worker's script failed (its chunk did not load, or it threw): it answers nothing more.
+  w.onerror = () => {
+    if (worker === w) worker = undefined
+    w.terminate()
+    failAll('the worker stopped', 'other')
+  }
+  const init: ToWorker = { t: 'init', prefix: STORAGE.deviceChatModels }
+  w.postMessage(init)
+  worker = w
+  return w
+}
+
+/** Whether the worker runs on this page (the tests read it: nobody who never used it starts it). */
+export const workerStarted = (): boolean => worker !== undefined
+
+/** End the worker: a download in flight stops, the GPU's memory is freed, every wait ends. */
+export const stopWorker = (): void => {
+  const w = worker
+  worker = undefined
+  w?.terminate()
+  failAll('stopped', 'stopped')
+}
+
+/** Send a request and hear its answers until `done` returns true. */
+export const request = (
+  message: (id: number) => ToWorker,
+  onMessage: (m: FromWorker, done: () => void) => void,
+): { id: number; cancel: () => void } => {
+  const id = next++
+  const done = () => listeners.delete(id)
+  listeners.set(id, (m) => onMessage(m, done))
+  start().postMessage(message(id))
+  return {
+    id,
+    cancel: () => {
+      done()
+      worker?.postMessage({ t: 'abort', id } satisfies ToWorker)
+    },
+  }
+}
+
+/**
+ * Download a model the person agreed to (the consent dialog) and load it: progress 0..1 as WebLLM
+ * reports it; once it is loaded, the app's record that THIS model is on the device
+ * (`markDownloaded`). Rejects with a `DeviceModelError` - `stopped` when Stop ended it.
+ */
+export const downloadModel = (
+  modelId: string,
+  onProgress: (progress: number) => void,
+): Promise<void> =>
+  new Promise((resolve, reject) => {
+    request(
+      (id) => ({ t: 'load', id, modelId, download: true }),
+      (m, done) => {
+        if (m.t === 'progress') onProgress(Math.max(0, Math.min(1, m.progress)))
+        else if (m.t === 'loaded') {
+          done()
+          markDownloaded(pageCaches(), modelId).then(resolve, reject)
+        } else if (m.t === 'error') {
+          done()
+          reject(new DeviceModelError(m.failure, m.message))
+        }
+      },
+    )
+  })

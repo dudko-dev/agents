@@ -17,6 +17,9 @@ const de: Catalog = {
   'prov.local':
     'Ihr eigener Server: Ollama, LM Studio, llama.cpp, vLLM. Meist ohne Schlüssel; läuft er auf diesem Computer, verlässt nichts den Computer.',
   'prov.localName': 'Lokaler Server',
+  'prov.webllmName': 'Chat auf diesem Gerät',
+  'prov.webllm':
+    'Ein Chatmodell in Ihrem Browser, einmal von Hugging Face und GitHub geladen: kein Schlüssel, und was Sie ihm schreiben, bleibt auf dem Gerät. Nur Chat - keine Bilder, Websuche oder Sprache darüber.',
   'key.title': '{provider} verbinden',
   'key.apiKey': 'API-Schlüssel',
   'key.getKey': 'Woher bekomme ich einen Schlüssel?',
@@ -434,6 +437,61 @@ const de: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'App und Daten',
   'common.cancel': 'Abbrechen',
+  'device.title': 'Modelle auf diesem Gerät',
+  'device.lead':
+    'Chatten Sie mit einem Modell, das in diesem Browser auf dem Grafikchip des Geräts läuft (WebGPU): einmal von Hugging Face und GitHub laden, dann funktioniert es auch offline. Kleiner und langsamer als die Cloud-Modelle, mit kurzem Gedächtnis für den Chat. Nur Chat - keine Bilder, Websuche oder Sprache darüber.',
+  'device.checking': 'Prüfe, was dieses Gerät ausführen kann…',
+  'device.noWebgpu':
+    'Dieser Browser kann kein Modell auf diesem Gerät ausführen: Er hat kein WebGPU. Aktuelle Versionen von Chrome und Edge sowie Safari 26 haben es. Es wurde nichts heruntergeladen.',
+  'device.noAdapter':
+    'Dieser Browser hat WebGPU, aber keinen Grafikchip, den er für ein Modell nutzen darf (vielleicht ausgeschaltet, oder der Chip wird nicht unterstützt). Es wurde nichts heruntergeladen.',
+  'device.memoryUnknown':
+    'Dieser Browser sagt nicht, wie viel Speicher das Gerät hat - daher werden nur Modelle angeboten, die höchstens {limit} Grafikspeicher brauchen.',
+  'device.size': 'Download {size} · braucht {memory} Grafikspeicher',
+  'device.bits': '{bits}-Bit-Version',
+  'device.window1k': 'kurzes Gedächtnis: 1.024 Tokens',
+  'device.math32': 'die Version für Grafikchips ohne 16-Bit-Zahlen',
+  'device.noF16':
+    'Nicht auf diesem Gerät: Sein Grafikchip kann die 16-Bit-Zahlen nicht, die diese Version braucht.',
+  'device.tooBig': 'Zu groß für den Speicher dieses Geräts.',
+  'device.unknownRow':
+    'Hier nicht angeboten: Der Browser sagt nicht, ob das Gerät genug Speicher dafür hat.',
+  'device.showAll': 'Alle Modelle zeigen',
+  'device.download': 'Herunterladen',
+  'device.resume': 'Download fortsetzen',
+  'device.downloaded': 'Auf dem Gerät',
+  'device.partial': 'Teilweise heruntergeladen',
+  'device.progress': 'Wird geladen und gestartet: {percent} %',
+  'device.stop': 'Download anhalten',
+  'device.stopped':
+    'Angehalten. Was geladen wurde, bleibt auf dem Gerät: Fortsetzen lädt nur den Rest.',
+  'device.failed': 'Das Modell konnte auf diesem Gerät nicht gestartet werden.',
+  'device.failedNetwork':
+    'Der Download brach ab (die Verbindung oder der Server). Was geladen wurde, bleibt: Fortsetzen lädt nur den Rest.',
+  'device.failedGpu':
+    'Der Grafikchip dieses Geräts konnte das Modell nicht ausführen (zu wenig Speicher oder nicht unterstützt). Versuchen Sie ein kleineres.',
+  'device.ready': '{model} ist bereit: Es antwortet auf diesem Gerät.',
+  'device.kept': 'Dieser Browser behält das Modell, bis Sie es löschen.',
+  'device.mayEvict':
+    'Der Browser hat nicht zugesagt, es zu behalten: Wird der Platz auf dem Gerät knapp, kann er das Modell löschen - laden Sie es dann hier erneut.',
+  'device.continue': 'Weiter',
+  'device.delete': 'Modell löschen',
+  'device.deleteConfirm':
+    '{model} von diesem Gerät löschen? Ein neuer Download lädt alles noch einmal.',
+  'device.consentTitle': '{model} herunterladen?',
+  'device.consentText':
+    'Etwa {size} werden von {hosts} geladen (die Dateien des Modells und seine Bibliothek) und auf diesem Gerät, in diesem Browser, gespeichert - bei begrenztem Datenvolumen kostet das Daten. Danach antwortet dieses Modell auf dem Gerät: Was Sie ihm schreiben, wird nirgendwohin gesendet. Die App sendet weiterhin, was Sie eingeschaltet haben - Modelle anderer Anbieter, Ihre MCP-Server, die Websuche. Sie können das Modell hier jederzeit löschen.',
+  'device.consentLicence': 'Mit dem Download akzeptieren Sie die Lizenz des Modells:',
+  'device.licenceLabel': 'Seine Lizenz:',
+  'device.nonCommercial':
+    'Nicht für kommerzielle Nutzung: Seine Lizenz erlaubt nur Forschung und Evaluierung.',
+  'device.commercialLimited':
+    'Kommerzielle Nutzung nur für Organisationen mit weniger als 10 Millionen US-Dollar Jahresumsatz (laut seiner Lizenz).',
+  'device.licenceOnCard': 'lesen Sie sie auf der Karte des Modells',
+  'device.consentOk': '{size} herunterladen',
+  'device.remove': 'Entfernen, mit den Modellen',
+  'device.removeConfirm':
+    '„Chat auf diesem Gerät“ entfernen und alle auf dieses Gerät geladenen Modelle löschen?',
   'mem.title': 'Gedächtnis',
   'mem.lead':
     'Das eigene Gedächtnis des Assistenten, auf diesem Gerät gespeichert. Der Assistent schreibt es selbst: Notizen zu dem, was in einem späteren Chat hilft – deine Projekte, getroffene Entscheidungen, was du bevorzugst – und Lektionen, wie man hier Dinge erledigt. Die Notizen gehen mit jeder Anfrage an das Modell, das antwortet; eine Lektion nur, wenn der Assistent sie auswählt (bis dahin ihr Name und wann sie gilt). Jede Änderung erscheint im Chat mit „Rückgängig“, und hier kannst du alles korrigieren oder löschen.',

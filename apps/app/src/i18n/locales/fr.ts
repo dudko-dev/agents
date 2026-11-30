@@ -17,6 +17,9 @@ const fr: Catalog = {
   'prov.local':
     'Votre propre serveur : Ollama, LM Studio, llama.cpp, vLLM. En général sans clé ; s’il tourne sur cet ordinateur, rien ne quitte l’ordinateur.',
   'prov.localName': 'Serveur local',
+  'prov.webllmName': 'Discussion sur cet appareil',
+  'prov.webllm':
+    'Un modèle de discussion dans votre navigateur, téléchargé une fois depuis Hugging Face et GitHub : pas de clé, et ce que vous lui écrivez reste sur l’appareil. Discussion seulement - ni images, ni recherche web, ni voix par lui.',
   'key.title': 'Connecter {provider}',
   'key.apiKey': 'Clé API',
   'key.getKey': 'Où obtenir une clé',
@@ -437,6 +440,61 @@ const fr: Catalog = {
   // ── skills and MCP servers ──
   'set.tabApp': 'Application et données',
   'common.cancel': 'Annuler',
+  'device.title': 'Modèles sur cet appareil',
+  'device.lead':
+    'Discutez avec un modèle qui tourne dans ce navigateur, sur la puce graphique de l’appareil (WebGPU) : téléchargez-le une fois depuis Hugging Face et GitHub, et il fonctionne même hors ligne. Plus petit et plus lent que les modèles du cloud, avec une mémoire courte de la discussion. Discussion seulement - ni images, ni recherche web, ni voix par lui.',
+  'device.checking': 'Vérification de ce que cet appareil peut faire tourner…',
+  'device.noWebgpu':
+    'Ce navigateur ne peut pas faire tourner de modèle sur cet appareil : il n’a pas WebGPU. Les versions récentes de Chrome et Edge, et Safari 26, l’ont. Rien n’a été téléchargé.',
+  'device.noAdapter':
+    'Ce navigateur a WebGPU, mais aucune puce graphique qu’il puisse utiliser pour un modèle (désactivé, ou puce non prise en charge). Rien n’a été téléchargé.',
+  'device.memoryUnknown':
+    'Ce navigateur n’indique pas la mémoire de l’appareil : seuls les modèles qui demandent au plus {limit} de mémoire graphique sont proposés.',
+  'device.size': 'Téléchargement de {size} · demande {memory} de mémoire graphique',
+  'device.bits': 'version {bits} bits',
+  'device.window1k': 'mémoire courte : 1 024 jetons',
+  'device.math32': 'la version pour les puces graphiques sans nombres 16 bits',
+  'device.noF16':
+    'Pas sur cet appareil : sa puce graphique n’a pas les nombres 16 bits dont cette version a besoin.',
+  'device.tooBig': 'Trop grand pour la mémoire de cet appareil.',
+  'device.unknownRow':
+    'Non proposé ici : le navigateur n’indique pas si l’appareil a assez de mémoire pour lui.',
+  'device.showAll': 'Afficher tous les modèles',
+  'device.download': 'Télécharger',
+  'device.resume': 'Reprendre le téléchargement',
+  'device.downloaded': 'Sur l’appareil',
+  'device.partial': 'Téléchargé en partie',
+  'device.progress': 'Téléchargement et démarrage : {percent} %',
+  'device.stop': 'Arrêter le téléchargement',
+  'device.stopped':
+    'Arrêté. Ce qui a été téléchargé reste sur l’appareil : reprendre ne récupère que le reste.',
+  'device.failed': 'Le modèle n’a pas pu démarrer sur cet appareil.',
+  'device.failedNetwork':
+    'Le téléchargement s’est interrompu (la connexion ou le serveur). Ce qui a été téléchargé est gardé : reprendre ne récupère que le reste.',
+  'device.failedGpu':
+    'La puce graphique de cet appareil n’a pas pu faire tourner le modèle (trop peu de mémoire, ou non pris en charge). Essayez-en un plus petit.',
+  'device.ready': '{model} est prêt : il répond sur cet appareil.',
+  'device.kept': 'Ce navigateur garde le modèle jusqu’à ce que vous le supprimiez.',
+  'device.mayEvict':
+    'Le navigateur n’a pas promis de le garder : si l’appareil manque de place, il peut supprimer le modèle - téléchargez-le alors de nouveau ici.',
+  'device.continue': 'Continuer',
+  'device.delete': 'Supprimer le modèle',
+  'device.deleteConfirm':
+    'Supprimer {model} de cet appareil ? Le retélécharger récupère tout à nouveau.',
+  'device.consentTitle': 'Télécharger {model} ?',
+  'device.consentText':
+    'Environ {size} seront téléchargés depuis {hosts} (les fichiers du modèle et sa bibliothèque) et gardés sur cet appareil, dans ce navigateur - sur une connexion limitée, cela consomme des données. Ensuite, ce modèle répond sur l’appareil : ce que vous lui écrivez n’est envoyé nulle part. L’application envoie toujours ce que vous avez activé : les modèles d’autres fournisseurs, vos serveurs MCP, la recherche web. Supprimez le modèle ici quand vous voulez.',
+  'device.consentLicence': 'En le téléchargeant, vous acceptez la licence du modèle :',
+  'device.licenceLabel': 'Sa licence :',
+  'device.nonCommercial':
+    'Pas d’usage commercial : sa licence n’autorise que la recherche et l’évaluation.',
+  'device.commercialLimited':
+    'Usage commercial réservé aux organisations de moins de 10 millions de dollars de chiffre d’affaires annuel (selon sa licence).',
+  'device.licenceOnCard': 'lisez-la sur la fiche du modèle',
+  'device.consentOk': 'Télécharger {size}',
+  'device.remove': 'Retirer, avec ses modèles',
+  'device.removeConfirm':
+    'Retirer « Discussion sur cet appareil » et supprimer tous les modèles téléchargés sur cet appareil ?',
   'mem.title': 'Mémoire',
   'mem.lead':
     'La mémoire propre de l’assistant, gardée sur cet appareil. L’assistant l’écrit lui-même : des notes sur ce qui servira dans une prochaine conversation – vos projets, les décisions prises, ce que vous préférez – et des leçons sur la façon de faire les choses ici. Les notes partent avec chaque demande vers le modèle qui répond ; une leçon seulement quand l’assistant la choisit (d’ici là, son nom et quand elle s’applique). Chaque changement apparaît dans la conversation avec « Annuler », et vous pouvez tout corriger ou supprimer ici.',

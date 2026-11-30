@@ -53,6 +53,8 @@ import { useOnline } from './ui/use-online.ts'
 
 /** The chat and all it needs (core, AI SDK, zod, the React package's chat): a chunk of its own. */
 const ChatRoute = lazy(() => import('./ui/ChatRoute.tsx'))
+/** "Chat on this device": the catalogue, the consent, the download - a chunk of its own. */
+const OnDeviceSetup = lazy(() => import('./ui/OnDeviceSetup.tsx'))
 /** A new copy of the app starts here: "Restore from a backup" (the backup chunk, on demand). */
 const RestoreStart = lazy(() =>
   import('./ui/settings/BackupSection.tsx').then((m) => ({ default: m.RestoreStart })),
@@ -470,7 +472,9 @@ export const App = ({
 
   const connect = async (provider: ProviderId, credential: Credential) => {
     await connections.connect(provider, credential)
-    if (!operator) setChatProvider(provider)
+    // Connecting "Chat on this device" is a download, not a choice: it becomes the chat's provider only
+    // by the person's "Use for chat" (it answers anyway while nothing else is connected).
+    if (!operator && !PROVIDERS[provider].onDevice) setChatProvider(provider)
     // In the key form's place: Back from the models does not show a form that is done.
     open({ name: 'tiers', provider }, true)
   }
@@ -548,6 +552,23 @@ export const App = ({
   )
 
   if (!connections.loaded || !started) return <Splash />
+
+  if (screen.name === 'connect' && PROVIDERS[screen.provider].onDevice) {
+    return (
+      <Page install={install} head={head(t('device.title'))}>
+        {banner}
+        <Suspense fallback={<Splash />}>
+          <OnDeviceSetup
+            connected={connected.includes(screen.provider)}
+            onReady={() => connections.connect(screen.provider, {})}
+            onRecheck={() => connections.recheck(screen.provider)}
+            onRemove={() => connections.remove(screen.provider)}
+            onDone={() => open({ name: 'tiers', provider: screen.provider }, true)}
+          />
+        </Suspense>
+      </Page>
+    )
+  }
 
   if (screen.name === 'connect') {
     return (
