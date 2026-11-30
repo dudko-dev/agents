@@ -910,7 +910,7 @@ const granted = async (call: AppToolCallRequest = bookCall()) => {
   return remembered
 }
 
-test("agent: guard - a rule's 'deny' added after an app's \"always allow\" refuses it: the rule is decided first", async () => {
+test("agent: guard - a rule added after an app's \"always allow\" is decided first: 'deny' refuses, 'ask' asks", async () => {
   const remembered = await granted()
   // The host adds a rule and builds a new agent; the page's set still holds the grant.
   for (const rules of [{ wx__flights_book: 'deny' as const }, { 'wx__*': 'deny' as const }]) {
@@ -933,12 +933,24 @@ test("agent: guard - a rule's 'deny' added after an app's \"always allow\" refus
     auto.agent.approveAppToolCall(bookCall(), undefined, undefined, { remembered }),
     ToolDeniedError,
   )
-  // An 'ask' rule is answered by the grant: "Always allow" was the answer to that question.
-  const asking = await gateRig({
-    toolApproval: { mode: 'ask-writes', rules: { wx__flights_book: 'ask' } },
-  })
-  await asking.agent.approveAppToolCall(bookCall(), undefined, undefined, { remembered })
-  assert.equal(asking.asked.length, 0)
+  // Guard: an 'ask' rule added after the grant asks - every time, under autopilot too: the grant
+  // answered the mode's question, not "ask every time". The request says a rule asked.
+  for (const mode of ['ask-writes', 'autopilot'] as const) {
+    const asking = await gateRig({ toolApproval: { mode, rules: { wx__flights_book: 'ask' } } })
+    const events: AgentEvent[] = []
+    await asking.agent.approveAppToolCall(bookCall(), (e) => events.push(e), undefined, {
+      remembered,
+    })
+    await asking.agent.approveAppToolCall(bookCall(), undefined, undefined, { remembered })
+    assert.equal(asking.asked.length, 2, mode)
+    assert.equal(asking.asked[0].rule, 'wx__flights_book')
+    const requested = events.find((e) => e.type === 'tool.approval-requested')
+    assert.equal((requested as { rule?: string }).rule, 'wx__flights_book')
+  }
+  // A request the mode asks (no rule) carries none.
+  const plain = await gateRig({ toolApproval: { mode: 'ask-writes' } })
+  await plain.agent.approveAppToolCall(bookCall())
+  assert.equal(plain.asked[0].rule, undefined)
 })
 
 test('agent: guard - read-only refuses an app\'s write it was given "always allow" for', async () => {

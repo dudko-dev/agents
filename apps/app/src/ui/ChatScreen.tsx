@@ -3,7 +3,6 @@ import type {
   ComposerModelOption,
   McpAppsConnectionLike,
   SubagentNode,
-  ToolApprovalPromptProps,
   UseAgentReturn,
   UseChatHistoryReturn,
 } from '@dudko.dev/agent-web-react'
@@ -11,15 +10,12 @@ import {
   AgentChat,
   MemoryCard,
   SubagentRow,
-  ToolApprovalPrompt,
   createAudioSpeaker,
   createBrowserSpeaker,
   createRecordingRecognizer,
 } from '@dudko.dev/agent-web-react'
 import type { McpElicitationResult, PendingElicitation } from '@dudko.dev/agent-web-react/mcp'
 import { APP_SANDBOX } from '../mcp/app-sandbox.ts'
-import { mayRemember } from '../mcp/permissions.ts'
-import type { McpToolPermission } from '../mcp/servers.ts'
 import { synthesizeWith, transcribeWith } from '../agent/voice.ts'
 import { transcribeOnDeviceWith } from '../ondevice/adapters.ts'
 import {
@@ -500,7 +496,6 @@ export const ChatScreen = ({
   elicitations,
   onElicitationAnswer,
   mcpApps,
-  mcpRules,
 }: {
   /** Dictation, voice messages and read aloud (Settings: Voice). */
   voice: ChatVoice
@@ -550,31 +545,9 @@ export const ChatScreen = ({
   onElicitationAnswer: ((id: string, result: McpElicitationResult) => boolean) | undefined
   /** The apps of the servers whose apps are on (none: no app is drawn). */
   mcpApps: McpAppsConnectionLike | undefined
-  /**
-   * The person's per-tool permissions for their MCP servers (`McpSnapshot.rules`): a tool they
-   * set to "Always ask" gets no "Always allow" on its card - a remembered grant would win over
-   * their rule for the agent's life.
-   */
-  mcpRules: Readonly<Record<string, McpToolPermission>>
 }) => {
   const { t, labels, locale } = useI18n()
   const controller = useMemo(() => ({ ...agent, run }), [agent, run])
-  // The consent cards: no "Always allow" for a tool the person set to "Always ask" in Settings →
-  // MCP servers (a remembered grant would win over their rule). Keyed on those names only, so a
-  // publish of the MCP list that changes none of them keeps the same component.
-  const askOnly = Object.keys(mcpRules)
-    .filter((name) => !mayRemember(mcpRules, name))
-    .sort()
-    .join('\n')
-  const approvalPrompt = useMemo(() => {
-    const rules: Record<string, McpToolPermission> = Object.fromEntries(
-      askOnly ? askOnly.split('\n').map((name) => [name, 'ask' as const]) : [],
-    )
-    const Prompt = (props: ToolApprovalPromptProps) => (
-      <ToolApprovalPrompt {...props} allowRemember={(a) => mayRemember(rules, a.name)} />
-    )
-    return Prompt
-  }, [askOnly])
   // Dictation through the person's provider: the React package's recorder, then ONE call to that
   // provider's speech-to-text model with its key (decrypted at the call). The browser's own
   // service only when the person chose it (Settings: Voice).
@@ -687,7 +660,7 @@ export const ChatScreen = ({
     <AgentChat
       controller={controller}
       files={composerFiles}
-      components={{ FilesPanel: WorkspacePanel, ApprovalPrompt: approvalPrompt }}
+      components={{ FilesPanel: WorkspacePanel }}
       // An HTML file is drawn in the React package's sandboxed frame, scripts off (`HTML_PREVIEW`).
       htmlPreview={HTML_PREVIEW}
       // The workspace files an answer names (an attachment, a picture of an earlier turn, what

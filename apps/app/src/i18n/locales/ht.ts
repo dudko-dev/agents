@@ -633,7 +633,7 @@ const ht: Catalog = {
   'mcp.tools': 'Zouti: {count}',
   'mcp.readOnly': 'lekti sèlman',
   'mcp.toolsNote':
-    'Chak zouti swiv mòd pèmisyon chat la (kounye a: {mode}) sof si ou ba li pwòp pèmisyon pa li. Apèl aplikasyon li an swiv menm mòd la. “Toujou mande” mande chak fwa, menm nan Oto, epi yon “Toujou pèmèt” yon aplikasyon te genyen anvan bliye. Bloke: yo pa ofri asistan an li, epi yo refize apèl aplikasyon li. Yon chanjman aplike apati pwochen mesaj la.',
+    'Chak zouti swiv mòd pèmisyon chat la (kounye a: {mode}) sof si ou ba li pwòp pèmisyon pa li. Apèl aplikasyon li an swiv menm mòd la. “Toujou mande” mande chak fwa, menm nan Oto, aplikasyon yo tou. Bloke: yo pa ofri asistan an li, epi yo refize apèl aplikasyon li. Yon chanjman aplike apati pwochen mesaj la.',
   'mcp.tool.appOnly': 'pou aplikasyon an sèlman',
   'mcp.tool.destructive': 'ka efase done',
   'mcp.tool.hasApp': 'gen yon entèfas',

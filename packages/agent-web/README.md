@@ -467,8 +467,9 @@ const result = await mcp.apps!.callAppTool('travel', 'flights.book', args)
   for every connection, so a server removed and another added under the same name inherits
   nothing), the tool and the app's resource - in `options.remembered` when the host passes a set
   (it then outlives the agent: the React package keeps one for the page's life), else in the
-  agent's own. It never outranks a refusal: a `'deny'` rule and `'read-only'` are decided before
-  it. The request carries `app: { server, tool, resourceUri }`. `callAppTool` itself does not
+  agent's own. It never answers a rule nor outranks a refusal: a `'deny'` rule, `'read-only'` and
+  an `'ask'` rule are decided before it (the gate's one order, as for the model's calls - an
+  `'ask'` rule asks every time, and its request carries `rule`). The request carries `app: { server, tool, resourceUri }`. `callAppTool` itself does not
   ask: call it after the consent.
 
 - **One server's apps off**: `McpHttpServerConfig.apps: false` (over the connection's `apps`) -

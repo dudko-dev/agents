@@ -656,7 +656,7 @@ const ro: Catalog = {
   'mcp.tools': 'Instrumente: {count}',
   'mcp.readOnly': 'doar citire',
   'mcp.toolsNote':
-    'Fiecare instrument urmează modul de permisiuni al chatului (acum: {mode}), dacă nu îi dați o permisiune proprie. Apelurile aplicației sale urmează același mod. „Întreabă întotdeauna” întreabă de fiecare dată, chiar și în Auto, iar un „Permite întotdeauna” dat mai devreme unei aplicații este uitat. Blocat: nu este oferit asistentului, iar apelurile aplicației sale sunt refuzate. O modificare se aplică de la următorul mesaj.',
+    'Fiecare instrument urmează modul de permisiuni al chatului (acum: {mode}), dacă nu îi dați o permisiune proprie. Apelurile aplicației sale urmează același mod. „Întreabă întotdeauna” întreabă de fiecare dată, chiar și în Auto, inclusiv pentru aplicații. Blocat: nu este oferit asistentului, iar apelurile aplicației sale sunt refuzate. O modificare se aplică de la următorul mesaj.',
   'mcp.tool.appOnly': 'doar pentru aplicație',
   'mcp.tool.destructive': 'poate șterge date',
   'mcp.tool.hasApp': 'are o interfață',

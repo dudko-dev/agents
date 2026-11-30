@@ -14,9 +14,7 @@ import {
   allowNeedsWarning,
   guardAppCalls,
   isDestructive,
-  mayRemember,
   mcpToolRules,
-  newlyAsked,
   pruneToolPermissions,
   sameConnection,
   strictestOf,
@@ -353,19 +351,24 @@ describe('MCP tool permissions: what the row says happens now', () => {
     }
   })
 
-  test('guard: "Always ask" set after an app\'s "Always allow" asks again once the grants are forgotten', async () => {
-    // The core lets an app's grant answer an 'ask' rule ("Always allow" was the answer to it)...
+  test('guard: "Always ask" set after an app\'s "Always allow" asks - the core decides the rule before any grant', async () => {
+    // The page's grant for this app's call, given when the mode asked...
     const grants = new Set([appGrantKey(appCall(false))])
-    assert.equal(await appGate('ask-writes', 'ask', false, grants), 'runs')
-    // ...so a tool newly set to "Always ask" makes the app forget its grants (`newlyAsked`).
-    assert.equal(newlyAsked({ t: 'allow' }, { t: 'ask' }), true)
-    assert.equal(newlyAsked(undefined, { t: 'ask' }), true)
-    assert.equal(newlyAsked({}, { t: 'ask' }), true)
-    assert.equal(newlyAsked({ t: 'ask' }, { t: 'ask' }), false)
-    assert.equal(newlyAsked({ t: 'ask' }, { t: 'deny' }), false)
-    assert.equal(newlyAsked({}, { t: 'deny', u: 'allow' }), false)
-    grants.clear()
-    assert.equal(await appGate('ask-writes', 'ask', false, grants), 'asks')
+    assert.equal(await appGate('ask-writes', undefined, false, grants), 'runs')
+    // ...answers no rule: "Always ask" asks every time, under Auto too; "Block" refuses.
+    for (const mode of TOOL_APPROVAL_MODES) {
+      assert.equal(await appGate(mode, 'ask', false, grants), 'asks', mode)
+      assert.equal(await appGate(mode, 'deny', false, grants), 'blocked', mode)
+    }
+    // And the row says so, whatever was granted: it reads the rule, never a grant.
+    assert.equal(
+      toolEffects(
+        { mounted: false, readOnly: false, appCallable: true },
+        { rule: 'ask', appBlocked: false },
+        'autopilot',
+      ).app,
+      'asks',
+    )
   })
 
   test("the row reads what the tool GETS: a shared key's stricter rule, not the stored choice", () => {
@@ -393,14 +396,6 @@ describe('MCP tool permissions: what the row says happens now', () => {
     assert.equal(isDestructive({ destructive: false, readOnly: false }), false)
     assert.equal(allowNeedsWarning({ destructive: true, readOnly: true }), false)
     assert.equal(allowNeedsWarning({ destructive: true, readOnly: false }), true)
-  })
-
-  test('guard: a card offers no "Always allow" for a tool set to "Always ask"', () => {
-    const rules = { docs__a: 'ask', docs__b: 'allow', docs__c: 'deny' } as const
-    assert.equal(mayRemember(rules, 'docs__a'), false)
-    assert.equal(mayRemember(rules, 'docs__b'), true)
-    assert.equal(mayRemember(rules, 'docs__x'), true)
-    assert.equal(mayRemember(rules, 'load_skill'), true)
   })
 })
 

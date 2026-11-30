@@ -25,11 +25,9 @@ import { connectProblem, createServerFetch, newTrace, type FetchTrace } from './
 import { clearPending, takeOAuthReturn, writePending, type OAuthReturn } from './oauth-return.ts'
 import { onRecordsChange, readRecords, writeRecords } from './records.ts'
 import { CONSENT_RULES } from '../agent/consent.ts'
-import { forgetAppGrants } from './app-grants.ts'
 import {
   guardAppCalls,
   mcpToolRules,
-  newlyAsked,
   pruneToolPermissions,
   sameConnection,
   unlistedChoices,
@@ -344,9 +342,6 @@ export class McpManager {
     for (const record of stored) {
       const was = before.get(record.id)
       if (was && JSON.stringify(was) === JSON.stringify(record)) continue
-      // A tool set to "Always ask" (here or in another tab): every app's "Always allow" of this
-      // page is forgotten - one given before answered the mode's question, not this one.
-      if (was && newlyAsked(was.toolPermissions, record.toolPermissions)) forgetAppGrants()
       // Only its tools' permissions changed (here or in another tab): the agent is built again
       // with them, the connection stays as it is.
       if (was && sameConnection(was, record)) {
@@ -571,8 +566,6 @@ export class McpManager {
         writable: true,
         configurable: true,
       })
-    // "Always ask" now: an app's earlier "Always allow" answered the mode, not this - forgotten.
-    if (newlyAsked(record.toolPermissions, next)) forgetAppGrants()
     this.records = this.records.map((r) => (r.id === id ? { ...r, toolPermissions: next } : r))
     writeRecords(this.records)
     this.publish(true)

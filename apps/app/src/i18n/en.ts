@@ -669,7 +669,7 @@ export const en = {
   'mcp.tools': 'Tools: {count}',
   'mcp.readOnly': 'read-only',
   'mcp.toolsNote':
-    'Each tool follows the chat’s permission mode (now: {mode}) unless you give it a permission of its own. Its app’s calls follow the same mode. “Always ask” asks every time, even under Auto, and an app’s earlier “Always allow” is forgotten. Blocked: the assistant is not offered it, and its app’s calls are refused. A change applies from the next message.',
+    'Each tool follows the chat’s permission mode (now: {mode}) unless you give it a permission of its own. Its app’s calls follow the same mode. “Always ask” asks every time, even under Auto, apps included. Blocked: the assistant is not offered it, and its app’s calls are refused. A change applies from the next message.',
   'mcp.tool.appOnly': 'for the app only',
   'mcp.tool.destructive': 'may delete data',
   'mcp.tool.hasApp': 'has an interface',

@@ -666,7 +666,7 @@ const es: Catalog = {
   'mcp.tools': 'Herramientas: {count}',
   'mcp.readOnly': 'solo lectura',
   'mcp.toolsNote':
-    'Cada herramienta sigue el modo de permisos del chat (ahora: {mode}) salvo que le des un permiso propio. Las llamadas de su app siguen el mismo modo. «Preguntar siempre» pregunta cada vez, incluso en Auto, y un «Permitir siempre» anterior de una app se olvida. Bloqueada: no se le ofrece al asistente y se rechazan las llamadas de su app. Un cambio se aplica desde el siguiente mensaje.',
+    'Cada herramienta sigue el modo de permisos del chat (ahora: {mode}) salvo que le des un permiso propio. Las llamadas de su app siguen el mismo modo. «Preguntar siempre» pregunta cada vez, incluso en Auto, también para las apps. Bloqueada: no se le ofrece al asistente y se rechazan las llamadas de su app. Un cambio se aplica desde el siguiente mensaje.',
   'mcp.tool.appOnly': 'solo para la app',
   'mcp.tool.destructive': 'puede borrar datos',
   'mcp.tool.hasApp': 'tiene una interfaz',

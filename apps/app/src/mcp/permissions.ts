@@ -205,8 +205,8 @@ const effectOf = (
  * owner's decision of 2026-11-30; an 'ask' or 'deny' rule still wins). `tests/mcp-permissions.
  * test.ts` checks it against the core's gate - a real agent's `approveAppToolCall` for the app -
  * mode by mode. `model` is absent when the model is never offered the tool, `app` when no app can
- * call it. (An app's "Always allow" is not here: the app's own `APP_TOOL_GRANTS`, forgotten when
- * a tool is set to "Always ask" - `newlyAsked`.)
+ * call it. A remembered "Always allow" changes none of it where a rule is set: the core decides a
+ * rule ('deny', 'ask') before any grant - "Always ask" asks every time.
  */
 export const toolEffects = (
   tool: Pick<ListedTool, 'mounted' | 'readOnly' | 'appCallable'>,
@@ -274,26 +274,3 @@ export const guardAppCalls = <T extends AppsConnectionLike>(
 export const sameConnection = (a: McpServerRecord, b: McpServerRecord): boolean =>
   JSON.stringify({ ...a, toolPermissions: undefined }) ===
   JSON.stringify({ ...b, toolPermissions: undefined })
-
-/**
- * Whether a change of a record's choices sets a tool to "Always ask" that was not: then every
- * "Always allow" given to an app on this page is forgotten (`forgetAppGrants`). The core answers
- * an 'ask' rule with an app's grant ("Always allow" was the answer to that question), but a grant
- * given BEFORE the rule answered the mode's question, not the person's "ask every time".
- */
-export const newlyAsked = (
-  before: Readonly<Record<string, McpToolPermission>> | undefined,
-  after: Readonly<Record<string, McpToolPermission>>,
-): boolean =>
-  Object.entries(after).some(
-    ([name, choice]) =>
-      choice === 'ask' && !(before && Object.hasOwn(before, name) && before[name] === 'ask'),
-  )
-
-/**
- * Whether a consent card may offer "Always allow" for this tool: not when the person chose
- * "Always ask" for it - a remembered grant wins over a rule in the core's gate, so the card would
- * undo their choice for the agent's life. `rules` are the agent's (`McpSnapshot.rules`).
- */
-export const mayRemember = (rules: Readonly<Record<string, McpToolPermission>>, tool: string) =>
-  !(Object.hasOwn(rules, tool) && rules[tool] === 'ask')

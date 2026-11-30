@@ -655,7 +655,7 @@ const pl: Catalog = {
   'mcp.tools': 'Narzędzia: {count}',
   'mcp.readOnly': 'tylko odczyt',
   'mcp.toolsNote':
-    'Każde narzędzie działa według trybu uprawnień czatu (teraz: {mode}), chyba że dasz mu własne uprawnienie. Wywołania jego aplikacji działają według tego samego trybu. „Zawsze pytaj” pyta za każdym razem, nawet w trybie Auto, a wcześniejsze „Zawsze zezwalaj” aplikacji zostaje zapomniane. Zablokowane: asystent go nie dostaje, a wywołania jego aplikacji są odrzucane. Zmiana obowiązuje od następnej wiadomości.',
+    'Każde narzędzie działa według trybu uprawnień czatu (teraz: {mode}), chyba że dasz mu własne uprawnienie. Wywołania jego aplikacji działają według tego samego trybu. „Zawsze pytaj” pyta za każdym razem, nawet w trybie Auto, także w aplikacjach. Zablokowane: asystent go nie dostaje, a wywołania jego aplikacji są odrzucane. Zmiana obowiązuje od następnej wiadomości.',
   'mcp.tool.appOnly': 'tylko dla aplikacji',
   'mcp.tool.destructive': 'może usuwać dane',
   'mcp.tool.hasApp': 'ma interfejs',

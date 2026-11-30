@@ -55,7 +55,6 @@ const { startLocalMcpServer } = (await import(SERVERS)) as {
 const { McpManager } = await import('../src/mcp/manager.ts')
 const { readRecords, writeRecords } = await import('../src/mcp/records.ts')
 const { MCP_LIMITS } = await import('../src/mcp/servers.ts')
-const { APP_TOOL_GRANTS } = await import('../src/mcp/app-grants.ts')
 
 const opened: { close: () => Promise<void> }[] = []
 after(async () => {
@@ -206,28 +205,6 @@ describe('MCP manager: the person’s per-tool permissions, wired', () => {
     assert.equal(manager.setToolPermission(id, 'flights.refresh', undefined), undefined)
     await apps.callAppTool('docs', 'flights.refresh', {})
     assert.equal(server.calls.length, calls + 1)
-  })
-
-  test('guard: a tool set to "Always ask" - here or in another tab - makes every app forget its "Always allow"', async () => {
-    const server = await serve()
-    const manager = managerOf()
-    const id = await add(manager, server.url)
-    const grant = JSON.stringify(['conn-1', 'docs__echo', 'ui://docs/app.html'])
-    APP_TOOL_GRANTS.add(grant)
-    // A choice that asks nothing new keeps the grants: Block refuses before any grant anyway.
-    assert.equal(manager.setToolPermission(id, 'echo', 'deny'), undefined)
-    assert.equal(manager.setToolPermission(id, 'boom', 'allow'), undefined)
-    assert.ok(APP_TOOL_GRANTS.has(grant))
-    // "Always ask": the grant given before it answered the mode's question, not this one.
-    assert.equal(manager.setToolPermission(id, 'echo', 'ask'), undefined)
-    assert.equal(APP_TOOL_GRANTS.size, 0)
-    // Another tab sets one: this tab forgets its own at its next read of the list.
-    APP_TOOL_GRANTS.add(grant)
-    writeRecords(
-      readRecords().map((r) => ({ ...r, toolPermissions: { ...r.toolPermissions, boom: 'ask' } })),
-    )
-    assert.equal(manager.setToolPermission(id, 'secret', 'deny'), undefined)
-    assert.equal(APP_TOOL_GRANTS.size, 0)
   })
 
   test('another tab changing a permission only: the agent is rebuilt, the server not reconnected', async () => {

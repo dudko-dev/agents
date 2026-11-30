@@ -277,6 +277,7 @@ test('per tool, for an app, under Auto: "Block" refuses its call before the serv
   await expect(card).toContainText('The app “travel” wants to run')
   await expect(card.getByRole('button', { name: 'Always allow' })).toHaveCount(0)
   expect(server.calls.filter((c) => c.name === 'flights.refresh')).toHaveLength(0)
+  await render(page, 'mcp-app-ask-rule', card, 'end')
   await yes(card.getByRole('button', { name: 'Allow once' }))
   await expect(app.locator('#status')).toContainText('ok:')
   expect(server.calls.filter((c) => c.name === 'flights.refresh')).toHaveLength(1)

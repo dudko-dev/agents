@@ -657,7 +657,7 @@ const nl: Catalog = {
   'mcp.tools': 'Tools: {count}',
   'mcp.readOnly': 'alleen-lezen',
   'mcp.toolsNote':
-    'Elke tool volgt de toestemmingsmodus van de chat (nu: {mode}), tenzij je hem een eigen toestemming geeft. De aanroepen van zijn app volgen dezelfde modus. ‘Altijd vragen’ vraagt elke keer, ook bij Auto, en een eerder ‘Altijd toestaan’ van een app wordt vergeten. Geblokkeerd: de assistent krijgt hem niet aangeboden en aanroepen van zijn app worden geweigerd. Een wijziging geldt vanaf het volgende bericht.',
+    'Elke tool volgt de toestemmingsmodus van de chat (nu: {mode}), tenzij je hem een eigen toestemming geeft. De aanroepen van zijn app volgen dezelfde modus. ‘Altijd vragen’ vraagt elke keer, ook bij Auto, ook voor apps. Geblokkeerd: de assistent krijgt hem niet aangeboden en aanroepen van zijn app worden geweigerd. Een wijziging geldt vanaf het volgende bericht.',
   'mcp.tool.appOnly': 'alleen voor de app',
   'mcp.tool.destructive': 'kan gegevens wissen',
   'mcp.tool.hasApp': 'heeft een interface',

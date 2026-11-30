@@ -1208,9 +1208,11 @@ tool, open a link, put a message in the chat. Everything below is a guard with a
   app's alone (never the model's): kept under `appGrantKey` - the server's identity on its
   connection (`McpAppTool.serverId`, new for every connection: a server removed and another added
   under the same name inherits nothing), the tool, the app's resource - for the page's life by a
-  host that passes `options.remembered` (a reload forgets it), and it never outranks a refusal:
-  a `'deny'` rule and `'read-only'` are decided before it, so a rule or a mode set later still
-  refuses (`tests/mcp-apps.test.ts`, each with a mutation check).
+  host that passes `options.remembered` (a reload forgets it), and it never answers a rule nor
+  outranks a refusal: a `'deny'` rule, `'read-only'` and an `'ask'` rule are decided before it,
+  so a rule or a mode set later still refuses, and "ask every time" asks every time
+  (`tests/mcp-apps.test.ts`, each with a mutation check). The model's own "always allow" is held
+  to the same order (`decideToolPermission`, `tests/features.test.ts`).
 
 **What the host must do** (the React package does all of it; do the same if you draw apps
 yourself):

@@ -646,7 +646,7 @@ const tr: Catalog = {
   'mcp.tools': 'Araçlar: {count}',
   'mcp.readOnly': 'salt okunur',
   'mcp.toolsNote':
-    'Her araç, kendi izni verilmedikçe sohbetin izin kipini izler (şu an: {mode}). Uygulamasının çağrıları da aynı kipe göre işler. “Her zaman sor” her seferinde sorar, Otomatik kipte bile, ve bir uygulamaya daha önce verilen “Her zaman izin ver” unutulur. Engelli: asistana sunulmaz ve uygulamasının çağrıları reddedilir. Bir değişiklik sonraki iletiden itibaren geçerlidir.',
+    'Her araç, kendi izni verilmedikçe sohbetin izin kipini izler (şu an: {mode}). Uygulamasının çağrıları da aynı kipe göre işler. “Her zaman sor” her seferinde sorar, Otomatik kipte bile, uygulamalar dahil. Engelli: asistana sunulmaz ve uygulamasının çağrıları reddedilir. Bir değişiklik sonraki iletiden itibaren geçerlidir.',
   'mcp.tool.appOnly': 'yalnızca uygulama için',
   'mcp.tool.destructive': 'veri silebilir',
   'mcp.tool.hasApp': 'arayüzü var',

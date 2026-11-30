@@ -663,16 +663,21 @@ agent.setToolApprovalMode('autopilot') // the "autopilot" switch, live — even 
 | `ask-all` | ask | ask |
 | `read-only` | run | refused (no prompt) |
 
-Decision order per call: a tool the user chose to **always allow**
-(`remember: true`) → the most specific `rules` entry (an exact name, else the
-longest glob — rules apply even under autopilot) → the mode. A tool is
+Decision order per call: the most specific `rules` entry (an exact name, else the
+longest glob — rules apply even under autopilot: `'deny'` refuses, `'ask'` asks
+EVERY time, `'allow'` runs) → the mode refusing it (`read-only`, a tool that may
+write) → a tool the user chose to **always allow** (`remember: true`) → the mode.
+No "always allow" answers a rule or outranks a refusal: "ask every time" means
+every time, and a host that sets a rule later still has it. A request a rule asked
+carries `rule` (its name or pattern), on `onRequest`'s request and on the event, so a
+UI need not offer "Always allow" there (the React package's card does not). A tool is
 read-only when its MCP server says so (`annotations.readOnlyHint`) or you marked
 it: `defineTool({ readOnly: true, … })` / `markReadOnly(tool)`. Unknown counts as
 "may write".
 
 A denied call fails with `ToolDeniedError` ("…do not retry it…"), so the model
 sees the refusal and the replanner can route around it. Events:
-`tool.approval-requested { id, name, input, readOnly }` (only when someone is
+`tool.approval-requested { id, name, input, readOnly, rule? }` (only when someone is
 asked) and `tool.approval-resolved { id, name, approved, reason, automatic }`.
 The gate runs inside each tool's `execute`, so it covers native and prompted
 tool-calling, MCP tools and host tools called by subagents alike.
@@ -1252,10 +1257,12 @@ included; on 2026-07-28 it does not). It does not ask the user: consent is the a
   `options.remembered` when the host passes a `Set` (the gate reads and adds to it, so a new
   agent given the same set keeps the grant - the React package's `useAgent` keeps one for the
   page's life), else in a set of this agent's;
-- a grant never outranks a refusal: a `'deny'` rule and `'read-only'` (for a write) are decided
-  BEFORE it, so a rule or a mode the host sets later - on a rebuilt agent given the same set, or
-  with `setToolApprovalMode` - still refuses. An `'ask'` rule is answered by it ("Always allow"
-  was the answer to that question).
+- a grant never answers a rule nor outranks a refusal: a `'deny'` rule, `'read-only'` (for a
+  write) and an `'ask'` rule are decided BEFORE it - the gate's one order, the same as for the
+  model's calls -, so a rule or a mode the host sets later - on a rebuilt agent given the same
+  set, or with `setToolApprovalMode` - still refuses, and an `'ask'` rule asks every time (its
+  request carries `rule`). A grant given before answered the mode's question, not "ask every
+  time".
 
 The request (`ToolApprovalRequest`, and the `tool.approval-requested` event) carries
 `app: { server, tool, resourceUri }`: a UI says the APP asks. `name` is the key the rules match

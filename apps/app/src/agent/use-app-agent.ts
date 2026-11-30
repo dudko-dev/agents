@@ -40,7 +40,6 @@ import type { ModelFailure } from './use-unavailable.ts'
 import { createDocTools } from '../tools/docs/tools.ts'
 import { createSqlTools } from '../tools/sql/tools.ts'
 import { agentRules } from './consent.ts'
-import { APP_TOOL_GRANTS } from '../mcp/app-grants.ts'
 import type { PictureChoice } from '../state/settings.ts'
 import { describeContext, systemInstruction } from './instructions.ts'
 import { searchConfig, type SearchChoice, type SearchFailure } from './search.ts'
@@ -517,9 +516,6 @@ export const useAppAgent = (options: {
 
   const agent = useAgent(config, {
     deps: [ready?.key ?? '', extrasKey(extras), instruction, searchKey],
-    // An app's "Always allow", for the page's life - the app's own set, which the MCP manager
-    // empties when a tool is set to "Always ask" (`mcp/app-grants.ts`).
-    appToolGrants: APP_TOOL_GRANTS,
   })
   session.current = agent.sessionId
   // Another tab deleted everything or restored a backup: this tab starts again, and its run (a

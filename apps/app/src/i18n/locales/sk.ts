@@ -650,7 +650,7 @@ const sk: Catalog = {
   'mcp.tools': 'Nástroje: {count}',
   'mcp.readOnly': 'len na čítanie',
   'mcp.toolsNote':
-    'Každý nástroj sa riadi režimom povolení četu (teraz: {mode}), ak mu nedáte vlastné povolenie. Volania jeho aplikácie sa riadia rovnakým režimom. „Vždy sa pýtať“ sa pýta zakaždým, aj v režime Auto, a skoršie „Vždy povoliť“ aplikácie sa zabudne. Zablokovaný: asistentovi sa neponúka a volania jeho aplikácie sa odmietajú. Zmena platí od ďalšej správy.',
+    'Každý nástroj sa riadi režimom povolení četu (teraz: {mode}), ak mu nedáte vlastné povolenie. Volania jeho aplikácie sa riadia rovnakým režimom. „Vždy sa pýtať“ sa pýta zakaždým, aj v režime Auto, aj pri aplikáciách. Zablokovaný: asistentovi sa neponúka a volania jeho aplikácie sa odmietajú. Zmena platí od ďalšej správy.',
   'mcp.tool.appOnly': 'len pre aplikáciu',
   'mcp.tool.destructive': 'môže mazať údaje',
   'mcp.tool.hasApp': 'má rozhranie',

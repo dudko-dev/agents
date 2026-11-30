@@ -667,7 +667,7 @@ const qu: Catalog = {
   'mcp.tools': 'Herramientakuna: {count}',
   'mcp.readOnly': 'ñawinchanallapaq',
   'mcp.toolsNote':
-    'Sapa llamk’anaqa chatpa saqillay kamachiynintam qatin (kunan: {mode}), mana kikin saqillayta qoptiykiqa. Appninpa waqyakuyninkunaqa kikin kamachiytam qatinku. “Sapa kuti tapuy”-qa sapa kutim tapun, Auto-pipas, hinaspa ñawpaq app “Sapa kuti saqillay”-qa qunqasqam. Hark’asqa: yanapaqman mana haywakunchu, aplicacionninpa waqyasqankunapas mana chaskisqachu. Huk t’ikrayqa qatiq willakuymanta llamk’an.',
+    'Sapa llamk’anaqa chatpa saqillay kamachiynintam qatin (kunan: {mode}), mana kikin saqillayta qoptiykiqa. Appninpa waqyakuyninkunaqa kikin kamachiytam qatinku. “Sapa kuti tapuy”-qa sapa kutim tapun, Auto-pipas, appkunapaqpas. Hark’asqa: yanapaqman mana haywakunchu, aplicacionninpa waqyasqankunapas mana chaskisqachu. Huk t’ikrayqa qatiq willakuymanta llamk’an.',
   'mcp.tool.appOnly': 'aplicacionpaqlla',
   'mcp.tool.destructive': 'willakuykunata pichanman',
   'mcp.tool.hasApp': 'rikuchikuyniyuq',

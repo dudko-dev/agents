@@ -514,9 +514,8 @@ the row says what happens now under the chat's mode, for the assistant and for t
 "Block": the assistant is not offered the tool at all, and an app's call to it is refused before
 anything is sent. The row says what the tool really gets (two tools that share a name for the
 assistant - a list written by hand - take the stricter of their choices, and the row says that
-too). A tool set to "Always ask" gets no "Always allow" on its consent card, and setting it
-makes every app on the page forget the "Always allow" it was given earlier (that answered the
-mode's question, not this one) - the next call asks. The choices are kept
+too). "Always ask" asks every time - under Auto too, for the assistant and for an app, even one
+given "Always allow" before - and its consent card has no "Always allow". The choices are kept
 with the server (by its record, not its name: a server removed and another added under the same
 name starts with none), follow in other tabs, go into a backup (a restored server brings its
 choices back, and the result says how many "Always allow" came with it) and leave with the

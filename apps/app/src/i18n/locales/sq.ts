@@ -649,7 +649,7 @@ const sq: Catalog = {
   'mcp.tools': 'Mjete: {count}',
   'mcp.readOnly': 'vetëm lexim',
   'mcp.toolsNote':
-    'Çdo mjet ndjek mënyrën e lejeve të bisedës (tani: {mode}), përveç nëse i jepni një leje të vetën. Thirrjet e aplikacionit të tij ndjekin të njëjtën mënyrë. «Pyet gjithmonë» pyet çdo herë, edhe në Auto, dhe një «Lejo gjithmonë» i dhënë më parë një aplikacioni harrohet. I bllokuar: nuk i ofrohet asistentit dhe thirrjet e aplikacionit të tij refuzohen. Një ndryshim vlen nga mesazhi i ardhshëm.',
+    'Çdo mjet ndjek mënyrën e lejeve të bisedës (tani: {mode}), përveç nëse i jepni një leje të vetën. Thirrjet e aplikacionit të tij ndjekin të njëjtën mënyrë. «Pyet gjithmonë» pyet çdo herë, edhe në Auto, edhe për aplikacionet. I bllokuar: nuk i ofrohet asistentit dhe thirrjet e aplikacionit të tij refuzohen. Një ndryshim vlen nga mesazhi i ardhshëm.',
   'mcp.tool.appOnly': 'vetëm për aplikacionin',
   'mcp.tool.destructive': 'mund të fshijë të dhëna',
   'mcp.tool.hasApp': 'ka një ndërfaqe',

@@ -655,7 +655,7 @@ const hr: Catalog = {
   'mcp.tools': 'Alati: {count}',
   'mcp.readOnly': 'samo čitanje',
   'mcp.toolsNote':
-    'Svaki alat slijedi način dopuštenja razgovora (sada: {mode}) osim ako mu ne date vlastito dopuštenje. Pozivi njegove aplikacije slijede isti način. „Uvijek pitaj” pita svaki put, čak i u načinu Auto, a raniji „Uvijek dopusti” aplikacije se zaboravlja. Blokiran: asistentu se ne nudi, a pozivi njegove aplikacije se odbijaju. Promjena vrijedi od sljedeće poruke.',
+    'Svaki alat slijedi način dopuštenja razgovora (sada: {mode}) osim ako mu ne date vlastito dopuštenje. Pozivi njegove aplikacije slijede isti način. „Uvijek pitaj” pita svaki put, čak i u načinu Auto, i za aplikacije. Blokiran: asistentu se ne nudi, a pozivi njegove aplikacije se odbijaju. Promjena vrijedi od sljedeće poruke.',
   'mcp.tool.appOnly': 'samo za aplikaciju',
   'mcp.tool.destructive': 'može brisati podatke',
   'mcp.tool.hasApp': 'ima sučelje',

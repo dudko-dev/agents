@@ -14,9 +14,10 @@ export interface ToolApprovalPromptProps {
    * Offer "Always allow" (remembers the tool for the agent's life - for an MCP App's request, that
    * app's tool for the page's life, `useAgent`'s `appToolGrants`) - and, on a request about an
    * MCP server's skill, "Always for this server" (that server's skills for the agent's life,
-   * nested ones excepted). Default true. A function decides per request: e.g. `false` for a
-   * tool the host's own rule says to ask about every time (a remembered "always allow" would
-   * win over that rule in the core's gate).
+   * nested ones excepted). Default true - except on a request an explicit `'ask'` rule asked
+   * (`approval.rule`): the core asks it every time, and no "always allow" answers a rule, so it
+   * is not offered there. `false` offers it nowhere; a function decides per request (it may offer
+   * it on a rule's request too - the grant is kept, and the rule still asks).
    */
   allowRemember?: boolean | ((approval: ApprovalView) => boolean)
   /**
@@ -139,7 +140,7 @@ export const ToolApprovalPrompt = ({
   const L = useLabels(labels)
   if (approvals.length === 0) return null
   const mayRemember = (a: ApprovalView): boolean =>
-    typeof allowRemember === 'function' ? allowRemember(a) : allowRemember
+    typeof allowRemember === 'function' ? allowRemember(a) : allowRemember && !a.rule
   return (
     <div className={['awr-approvals', className].filter(Boolean).join(' ')} role="alert">
       {approvals.map((a) => {

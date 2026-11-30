@@ -1436,8 +1436,8 @@ model ask anyway, for the case a guess is wrong half the time - "generate an ima
   a grant must not outlive what it was given for: it is keyed by the server's identity on its
   CONNECTION (`McpAppTool.serverId`, opaque and new per connection - not the server's name, which
   a host may derive from a host name and give again to another server), the tool and the app;
-  and a refusal (`'deny'`, `'read-only'`) is decided before it, so the rules and modes a host
-  sets later keep their meaning. `callAppTool` does not ask by itself: it is the host's capability, like a
+  and a refusal (`'deny'`, `'read-only'`) and an `'ask'` rule are decided before it, so the rules
+  and modes a host sets later keep their meaning. `callAppTool` does not ask by itself: it is the host's capability, like a
   tool's `execute`.
 - **An app's call is not the step's.** Its consent and any question its server asks during it
   wait outside the run's clock (see [Time a person takes](#time-a-person-takes-is-not-a-steps-time)):
@@ -1500,6 +1500,16 @@ model ask anyway, for the case a guess is wrong half the time - "generate an ima
   a server-side host would need the bridge in the page and a round trip for every app call. The
   names (`apps`, `mcp.app`, `readUiResource`, `appTool`, `callAppTool`, `approveAppToolCall`) are
   kept for when it does.
+
+**Why a rule comes before "always allow".** The gate decides in one order for every call - the
+model's, a helper's, an app's: a rule (`'deny'` refuses, `'ask'` asks), the mode refusing a write
+(`'read-only'`), and only then a remembered "always allow", then the mode. "Ask every time" means
+every time: a grant answered the question the mode asked when it was given, not the one a host
+or a person later wrote down as a rule - letting it answer the rule turned "Always ask" into
+"ask until someone says always" (an app's grant lives for the page, so the hole outlived every
+rebuild of the agent). The same for a refusal: a mode switched to `'read-only'` refuses writes,
+granted or not. The request a rule asked says so (`rule`), so a UI does not offer a grant that
+would never answer it.
 
 ## MCP OAuth: `registration` - auto by default, and `'cimd'` refuses before it registers
 

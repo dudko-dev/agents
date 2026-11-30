@@ -650,7 +650,7 @@ const sv: Catalog = {
   'mcp.tools': 'Verktyg: {count}',
   'mcp.readOnly': 'skrivskyddat',
   'mcp.toolsNote':
-    'Varje verktyg följer chattens behörighetsläge (nu: {mode}) om du inte ger det en egen behörighet. Dess apps anrop följer samma läge. ”Fråga alltid” frågar varje gång, även i Auto, och en apps tidigare ”Tillåt alltid” glöms bort. Blockerat: assistenten erbjuds det inte, och anrop från dess app nekas. En ändring gäller från nästa meddelande.',
+    'Varje verktyg följer chattens behörighetsläge (nu: {mode}) om du inte ger det en egen behörighet. Dess apps anrop följer samma läge. ”Fråga alltid” frågar varje gång, även i Auto, även för appar. Blockerat: assistenten erbjuds det inte, och anrop från dess app nekas. En ändring gäller från nästa meddelande.',
   'mcp.tool.appOnly': 'bara för appen',
   'mcp.tool.destructive': 'kan radera data',
   'mcp.tool.hasApp': 'har ett gränssnitt',

@@ -1332,6 +1332,52 @@ test('ToolApprovalPrompt: allowRemember per request - "Always allow" left out wh
   assert.doesNotMatch(none, /Always allow/)
 })
 
+test('ToolApprovalPrompt: guard - no "Always allow" by default on a request an \'ask\' rule asked; a host may still offer it', () => {
+  const approval = (id: string, rule?: string): ApprovalView => ({
+    id,
+    name: 'docs__write',
+    input: {},
+    readOnly: false,
+    status: 'pending',
+    ...(rule ? { rule } : {}),
+  })
+  const props = { onApprove: () => {}, onDeny: () => {} }
+  const out = html(
+    createElement(ToolApprovalPrompt, {
+      ...props,
+      approvals: [approval('a1', 'docs__*'), approval('a2')],
+    }),
+  )
+  const cards = out.split('class="awr-approval"').slice(1)
+  assert.equal(cards.length, 2)
+  // Asked by a rule: the core asks it every time, so no grant is offered.
+  assert.doesNotMatch(cards[0], /Always allow/)
+  assert.match(cards[0], /Allow once/)
+  // Asked by the mode: offered as before.
+  assert.match(cards[1], /Always allow/)
+  // `true` keeps the default; a function decides, a rule's request included.
+  assert.doesNotMatch(
+    html(
+      createElement(ToolApprovalPrompt, {
+        ...props,
+        approvals: [approval('a1', 'x')],
+        allowRemember: true,
+      }),
+    ),
+    /Always allow/,
+  )
+  assert.match(
+    html(
+      createElement(ToolApprovalPrompt, {
+        ...props,
+        approvals: [approval('a1', 'x')],
+        allowRemember: () => true,
+      }),
+    ),
+    /Always allow/,
+  )
+})
+
 test("ToolApprovalPrompt: a helper's request says which helper is asking", () => {
   const approval = (over: Partial<ApprovalView> = {}): ApprovalView => ({
     id: 'ap1',

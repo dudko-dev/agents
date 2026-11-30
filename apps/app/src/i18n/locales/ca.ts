@@ -664,7 +664,7 @@ const ca: Catalog = {
   'mcp.tools': 'Eines: {count}',
   'mcp.readOnly': 'només lectura',
   'mcp.toolsNote':
-    'Cada eina segueix el mode de permisos del xat (ara: {mode}) tret que li donis un permís propi. Les crides de la seva app segueixen el mateix mode. «Pregunta sempre» pregunta cada vegada, fins i tot en Auto, i un «Permet sempre» anterior d’una app s’oblida. Bloquejada: no s’ofereix a l’assistent i es rebutgen les crides de la seva aplicació. El canvi s’aplica des del missatge següent.',
+    'Cada eina segueix el mode de permisos del xat (ara: {mode}) tret que li donis un permís propi. Les crides de la seva app segueixen el mateix mode. «Pregunta sempre» pregunta cada vegada, fins i tot en Auto, també per a les apps. Bloquejada: no s’ofereix a l’assistent i es rebutgen les crides de la seva aplicació. El canvi s’aplica des del missatge següent.',
   'mcp.tool.appOnly': 'només per a l’aplicació',
   'mcp.tool.destructive': 'pot esborrar dades',
   'mcp.tool.hasApp': 'té una interfície',

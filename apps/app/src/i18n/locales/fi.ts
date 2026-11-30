@@ -649,7 +649,7 @@ const fi: Catalog = {
   'mcp.tools': 'Työkaluja: {count}',
   'mcp.readOnly': 'vain luku',
   'mcp.toolsNote':
-    'Jokainen työkalu noudattaa keskustelun lupatilaa (nyt: {mode}), ellei sille anneta omaa lupaa. Sen sovelluksen kutsut noudattavat samaa tilaa. ”Kysy aina” kysyy joka kerta, myös Auto-tilassa, ja sovelluksen aiempi ”Salli aina” unohdetaan. Estetty: avustajalle ei tarjota sitä, ja sen sovelluksen kutsut hylätään. Muutos on voimassa seuraavasta viestistä alkaen.',
+    'Jokainen työkalu noudattaa keskustelun lupatilaa (nyt: {mode}), ellei sille anneta omaa lupaa. Sen sovelluksen kutsut noudattavat samaa tilaa. ”Kysy aina” kysyy joka kerta, myös Auto-tilassa, myös sovelluksilta. Estetty: avustajalle ei tarjota sitä, ja sen sovelluksen kutsut hylätään. Muutos on voimassa seuraavasta viestistä alkaen.',
   'mcp.tool.appOnly': 'vain sovellukselle',
   'mcp.tool.destructive': 'voi poistaa tietoja',
   'mcp.tool.hasApp': 'on käyttöliittymä',

@@ -788,12 +788,11 @@ its own.
   they hold when it comes back - a server cannot shed a Block by leaving the tool out once; the
   fail-safe call of 2026-11-30), shown on the card as kept (`McpServerView.unlisted`) with "Forget
   them" (`forgetUnlisted`); `sameConnection` - a change of permissions only, here or in another tab,
-  rebuilds the agent (`version`) and never reconnects; `mayRemember` - a consent card offers no
-  "Always allow" for a tool set to "Always ask" (`ChatScreen`'s `ApprovalPrompt`: a remembered
-  grant wins over a rule in the core's gate) - and `newlyAsked`: a tool newly set to "Always ask"
-  (here, or another tab's change at `sync`) empties `APP_TOOL_GRANTS` (`mcp/app-grants.ts`, the
-  set `use-app-agent` hands `useAgent` as `appToolGrants`): the core lets an app's grant answer an
-  'ask' rule, and one given before the rule answered the mode's question, not the person's. `setToolPermission` refuses, with the reason the row
+  rebuilds the agent (`version`) and never reconnects. "Always ask" asks every time, apps
+  included, BY THE CORE: its gate decides a rule ('deny', then 'ask') and 'read-only' before any
+  remembered "Always allow" - the model's and an app's page-long one alike - and the request a rule
+  asked carries `rule`, on which the React package's card offers no "Always allow" (nothing of the
+  app's own: no grant set, no card wrapper). `setToolPermission` refuses, with the reason the row
   shows, a tool the server does not list now and a choice the list could not keep
   (`toolPermissionProblem`: the very checks `parseToolPermissions` applies on every read - the
   name, the cap). Stored, synced and backed up with the record (`parseToolPermissions` on every
