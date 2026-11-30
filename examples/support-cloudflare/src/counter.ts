@@ -68,6 +68,19 @@ export const seeOnce = async (
   now: number,
 ): Promise<boolean> => (await takeCount(st, key, 1, ends, now)).ok
 
+// Gives back one taken under `key` (a take whose purpose then failed: an e-mail refused or not
+// sent spends nothing). Never below zero; a key past its end is already gone.
+export const releaseCount = async (
+  st: ICounterStorage,
+  key: string,
+  now: number,
+): Promise<void> => {
+  ensure(st.sql)
+  const c = current(st.sql, key, now)
+  if (c.n <= 0) return
+  st.sql.exec('UPDATE counters SET n = ? WHERE key = ?', c.n - 1, key)
+}
+
 // The alarm: a key past its end is gone (one key per object: the object is emptied).
 export const expire = async (st: ICounterStorage, now: number): Promise<void> => {
   ensure(st.sql)

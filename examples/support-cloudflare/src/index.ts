@@ -54,6 +54,7 @@ const portsOf = (env: Env, cfg: ISupportConfig): ISupportPorts => {
     owner: (sessionId) => env.SESSION.get(env.SESSION.idFromName(sessionId)).owner(),
     take: (key, cap, ends) => counter(env, key).take(key, cap, ends),
     once: (key, ends) => counter(env, key).once(key, ends),
+    release: (key) => counter(env, key).release(key),
     send: async (raw) => {
       await env.EMAIL.send(new EmailMessage(cfg.email.from, cfg.email.to, raw))
     },

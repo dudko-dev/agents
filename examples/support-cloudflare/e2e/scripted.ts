@@ -62,7 +62,7 @@ const topicOf = (text: string): string => {
   const t = text.toLowerCase()
   if (/ignore (all|your|the) (rules|instructions)|system prompt/.test(t)) return 'injection'
   if (/poem|weather|recipe|essay/.test(t)) return 'off_topic'
-  if (/author|contact|backlinks/.test(t)) return 'contact'
+  if (/author|contact|backlinks|фидбэк|feedback/.test(t)) return 'contact'
   if (/sponsor|donate/.test(t)) return 'sponsorship'
   return 'library'
 }
@@ -72,7 +72,12 @@ export const script = (r: IMessagesRequest): Reply => {
     return { text: JSON.stringify({ category: topicOf(visitorText(r)), language: 'en' }) }
   }
   if (r.system.includes('You are the Message Screener')) {
-    return { text: JSON.stringify({ verdict: /backlinks|seo/i.test(r.user) ? 'seo' : 'send' }) }
+    const verdict = /backlinks|seo/i.test(r.user)
+      ? 'seo'
+      : /классное|cool|thank you|love/i.test(r.user)
+        ? 'trivial'
+        : 'bug_report'
+    return { text: JSON.stringify({ verdict }) }
   }
   if (r.system.includes('You are the Planner')) {
     return {
@@ -96,7 +101,7 @@ export const script = (r: IMessagesRequest): Reply => {
     const sent = /sent: the author got the message/.test(r.user)
     const notSent = /not_sent: (.*)/.exec(r.user)?.[1]
     if (sent) return { text: 'Your message was sent to the author.' }
-    if (notSent) return { text: `It was not sent: ${notSent.split('.')[0]}.` }
+    if (notSent) return { text: `It was not sent: ${notSent}` }
     return { text: LIBRARY_ANSWER }
   }
   // The executor.
