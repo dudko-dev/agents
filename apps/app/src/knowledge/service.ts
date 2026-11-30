@@ -827,6 +827,16 @@ export class KnowledgeService {
       })
       if (put.op !== 'vectors') return
       this.noteVectors(put.status)
+      // A vector that could not be kept leaves its chunk pending: drawn again it would be sent -
+      // and paid for - again and again with the same answer. And a batch of which nothing was
+      // kept although no part changed meanwhile (and the vectors are still of this model, not
+      // full) has the same end. Either way the work stops, said (`unusable`), until Try again.
+      const nothingKept = put.kept === 0 && !put.stale && put.status.model === embedder.key
+      if ((put.unusable ?? 0) > 0 || (nothingKept && !put.status.full)) {
+        if (!going()) return
+        this.failure = 'unusable'
+        return this.setState('failed')
+      }
       if (this.semantic === 'done') return
       if (this.semantic !== 'building') this.setState('building')
     }

@@ -467,9 +467,13 @@ const sq: Catalog = {
     'Gjen edhe atë që keni parasysh, jo vetëm fjalët që shkruani: “fatura nga hidrauliku” mund të gjejë një shënim për “pagesën për riparimin e tubit”. Duhet një ofrues i lidhur që bën embeddings, dhe është i fikur derisa ta ndizni.',
   'ks.semOn': 'Kërkim sipas kuptimit',
   'ks.semNoProvider':
-    'Asnjë nga ofruesit e lidhur nuk bën embeddings këtu (Google, OpenAI dhe Qwen po). Lidhni njërin prej tyre për ta ndezur; kërkimi me fjalë punon si më parë.',
+    'Asnjë nga ofruesit e lidhur nuk bën embeddings këtu (Google, OpenAI, OpenRouter dhe Qwen po). Lidhni njërin prej tyre për ta ndezur; kërkimi me fjalë punon si më parë.',
   'ks.semModel': 'Modeli i embeddings',
   'ks.semNoModel': '{provider} nuk liston asnjë model embeddings për këtë çelës.',
+  'ks.semNoAuto':
+    'Këtu asnjë model i {provider} nuk zgjidhet automatikisht (do të zgjidhej vetëm një me pagesë, i bërë për shumë gjuhë, me vend për një pjesë të gjatë): zgjidhni një për ta ndezur.',
+  'ks.semUnread':
+    'Modelet embeddings të {provider} nuk mund të lexoheshin tani: nuk dërgohet asgjë derisa të lexohen. Kërkimi me fjalë punon si më parë.',
   'ks.semOffProvider':
     'Kërkimi sipas kuptimit u fik vetë: {provider}, që bënte vektorët, nuk është më i lidhur ose nuk mund t’i bëjë më. Asgjë nuk u dërgua te një ofrues tjetër dhe vektorët u fshinë. Ndizeni përsëri për të zgjedhur kush i bën.',
   'ks.semOffModel':
@@ -499,6 +503,8 @@ const sq: Catalog = {
   'ks.semFail.noBalance': 'llogaria nuk ka më gjendje.',
   'ks.semFail.notOffered': 'ky model nuk është i disponueshëm për këtë çelës.',
   'ks.semFail.network': 'ofruesi nuk u përgjigj.',
+  'ks.semFail.unusable':
+    'modeli dërgoi vektorë që nuk mund të ruhen (me madhësi tjetër nga ajo e kërkuar ose nga ato të ruajtura): zgjidhni një model tjetër embeddings.',
   'ks.semFail.failed': 'përgjigja e ofruesit nuk mund të përdorej.',
   'ks.semQueryFailed': 'Kërkimi i fundit nuk mundi të përdorte kuptimin dhe kërkoi vetëm me fjalë.',
   'ks.semSent': 'Dërguar nga kjo faqe deri tani: {tokens} tokenë.',

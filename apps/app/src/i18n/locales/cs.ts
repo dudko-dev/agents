@@ -470,9 +470,13 @@ const cs: Catalog = {
     'Najde i to, co myslíte, nejen napsaná slova: „faktura od instalatéra“ může najít poznámku o „platbě za opravu potrubí“. Potřebuje připojeného poskytovatele, který vytváří embeddingy, a je vypnuté, dokud ho nezapnete.',
   'ks.semOn': 'Hledání podle významu',
   'ks.semNoProvider':
-    'Žádný z připojených poskytovatelů zde embeddingy nevytváří (Google, OpenAI a Qwen ano). Připojte jednoho z nich, abyste to mohli zapnout; hledání podle slov funguje dál.',
+    'Žádný z připojených poskytovatelů zde embeddingy nevytváří (Google, OpenAI, OpenRouter a Qwen ano). Připojte jednoho z nich, abyste to mohli zapnout; hledání podle slov funguje dál.',
   'ks.semModel': 'Model pro embeddingy',
   'ks.semNoModel': '{provider} pro tento klíč nenabízí žádný model pro embeddingy.',
+  'ks.semNoAuto':
+    'Žádný model od {provider} se tu nevybírá automaticky (vybral by se jen placený model pro mnoho jazyků s místem pro dlouhou část): vyberte jeden, abyste to mohli zapnout.',
+  'ks.semUnread':
+    'Modely pro embeddingy od {provider} teď nešlo načíst: nic se neposílá, dokud se nenačtou. Hledání podle slov funguje dál.',
   'ks.semOffProvider':
     'Hledání podle významu se samo vypnulo: {provider}, který vytvářel vektory, už není připojen nebo je už vytvářet nemůže. Nic nebylo odesláno jinému poskytovateli a vektory byly smazány. Zapněte je znovu a vyberte, kdo je bude vytvářet.',
   'ks.semOffModel':
@@ -501,6 +505,8 @@ const cs: Catalog = {
   'ks.semFail.noBalance': 'na účtu nezbývá žádný zůstatek.',
   'ks.semFail.notOffered': 'tento model není pro tento klíč dostupný.',
   'ks.semFail.network': 'poskytovatel neodpověděl.',
+  'ks.semFail.unusable':
+    'model poslal vektory, které nelze uložit (jiné velikosti, než bylo požadováno, nebo než mají uložené): zvolte jiný model pro embeddingy.',
   'ks.semFail.failed': 'odpověď poskytovatele nešlo použít.',
   'ks.semQueryFailed': 'Poslední hledání nemohlo použít význam, a tak hledalo jen podle slov.',
   'ks.semSent': 'Z této stránky zatím odesláno: {tokens} tokenů.',

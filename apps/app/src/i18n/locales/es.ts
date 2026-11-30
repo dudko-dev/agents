@@ -483,9 +483,13 @@ const es: Catalog = {
     'También encuentra lo que quieres decir, no solo las palabras que escribes: «la factura del fontanero» puede encontrar una nota sobre «el pago de la reparación de la tubería». Necesita un proveedor conectado que haga embeddings, y está desactivada hasta que la actives.',
   'ks.semOn': 'Búsqueda por significado',
   'ks.semNoProvider':
-    'Ninguno de tus proveedores conectados hace embeddings aquí (Google, OpenAI y Qwen sí). Conecta uno de ellos para activarla; la búsqueda por palabras funciona igual.',
+    'Ninguno de tus proveedores conectados hace embeddings aquí (Google, OpenAI, OpenRouter y Qwen sí). Conecta uno de ellos para activarla; la búsqueda por palabras funciona igual.',
   'ks.semModel': 'Modelo de embeddings',
   'ks.semNoModel': '{provider} no muestra ningún modelo de embeddings para esta clave.',
+  'ks.semNoAuto':
+    'Aquí no se elige automáticamente ningún modelo de {provider} (solo se elegiría uno de pago, hecho para muchos idiomas, con espacio para una parte larga): elige uno para activarla.',
+  'ks.semUnread':
+    'Ahora mismo no se pudieron leer los modelos de embeddings de {provider}: no se envía nada hasta que se lean. La búsqueda por palabras funciona igual.',
   'ks.semOffProvider':
     'La búsqueda por significado se desactivó sola: {provider}, que hacía los vectores, ya no está conectado o ya no puede hacerlos. No se envió nada a otro proveedor y los vectores se borraron. Vuelve a activarla para elegir quién los hace.',
   'ks.semOffModel':
@@ -515,6 +519,8 @@ const es: Catalog = {
   'ks.semFail.noBalance': 'la cuenta no tiene saldo.',
   'ks.semFail.notOffered': 'este modelo no está disponible para esta clave.',
   'ks.semFail.network': 'el proveedor no respondió.',
+  'ks.semFail.unusable':
+    'el modelo envió vectores que no se pueden guardar (de otro tamaño que el pedido o que el de los ya guardados): elige otro modelo de embeddings.',
   'ks.semFail.failed': 'no se pudo usar la respuesta del proveedor.',
   'ks.semQueryFailed': 'La última búsqueda no pudo usar el significado y buscó solo por palabras.',
   'ks.semSent': 'Enviado desde esta página hasta ahora: {tokens} tokens.',

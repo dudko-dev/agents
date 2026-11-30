@@ -465,9 +465,13 @@ const nb: Catalog = {
     'Finner også det du mener, ikke bare ordene du skriver: «regningen fra rørleggeren» kan finne et notat om «betaling for reparasjon av røret». Det trenger en tilkoblet leverandør som lager embeddings, og det er av til du slår det på.',
   'ks.semOn': 'Søk etter betydning',
   'ks.semNoProvider':
-    'Ingen av de tilkoblede leverandørene lager embeddings her (Google, OpenAI og Qwen gjør det). Koble til en av dem for å slå dette på; søk etter ord virker som før.',
+    'Ingen av de tilkoblede leverandørene lager embeddings her (Google, OpenAI, OpenRouter og Qwen gjør det). Koble til en av dem for å slå dette på; søk etter ord virker som før.',
   'ks.semModel': 'Embedding-modell',
   'ks.semNoModel': '{provider} viser ingen embedding-modell for denne nøkkelen.',
+  'ks.semNoAuto':
+    'Ingen modell fra {provider} velges automatisk her (bare en betalt modell laget for mange språk, med plass til en lang del, ville blitt valgt): velg en for å slå dette på.',
+  'ks.semUnread':
+    'Embedding-modellene fra {provider} kunne ikke leses akkurat nå: ingenting sendes før de er lest. Søk etter ord virker som før.',
   'ks.semOffProvider':
     'Søk etter betydning slo seg av selv: {provider}, som laget vektorene, er ikke lenger tilkoblet eller kan ikke lenger lage dem. Ingenting ble sendt til en annen leverandør, og vektorene ble slettet. Slå det på igjen for å velge hvem som lager dem.',
   'ks.semOffModel':
@@ -495,6 +499,8 @@ const nb: Catalog = {
   'ks.semFail.noBalance': 'kontoen har ingen saldo igjen.',
   'ks.semFail.notOffered': 'denne modellen er ikke tilgjengelig for denne nøkkelen.',
   'ks.semFail.network': 'leverandøren svarte ikke.',
+  'ks.semFail.unusable':
+    'modellen sendte vektorer som ikke kan lagres (en annen størrelse enn den som ble bedt om, eller enn de lagrede): velg en annen embedding-modell.',
   'ks.semFail.failed': 'leverandørens svar kunne ikke brukes.',
   'ks.semQueryFailed': 'Det siste søket kunne ikke bruke betydning og søkte bare etter ord.',
   'ks.semSent': 'Sendt fra denne siden så langt: {tokens} tokens.',

@@ -465,9 +465,13 @@ const tr: Catalog = {
     'Yalnızca yazdığınız kelimeleri değil, ne demek istediğinizi de bulur: “tesisatçının faturası”, “boru tamiri için ödeme” hakkındaki bir notu bulabilir. Embedding yapan bağlı bir sağlayıcı gerekir ve siz açana kadar kapalıdır.',
   'ks.semOn': 'Anlama göre arama',
   'ks.semNoProvider':
-    'Bağlı sağlayıcılarınızın hiçbiri burada embedding yapmıyor (Google, OpenAI ve Qwen yapıyor). Açmak için bunlardan birini bağlayın; kelimeyle arama olduğu gibi çalışır.',
+    'Bağlı sağlayıcılarınızın hiçbiri burada embedding yapmıyor (Google, OpenAI, OpenRouter ve Qwen yapıyor). Açmak için bunlardan birini bağlayın; kelimeyle arama olduğu gibi çalışır.',
   'ks.semModel': 'Embedding modeli',
   'ks.semNoModel': '{provider} bu anahtar için hiçbir embedding modeli listelemiyor.',
+  'ks.semNoAuto':
+    'Burada {provider} modellerinden hiçbiri otomatik seçilmez (yalnızca çok dil için yapılmış, uzun bir parçaya yer veren ücretli bir model seçilirdi): açmak için birini seçin.',
+  'ks.semUnread':
+    '{provider} embedding modelleri şu anda okunamadı: okunana kadar hiçbir şey gönderilmez. Kelimeyle arama olduğu gibi çalışır.',
   'ks.semOffProvider':
     'Anlama göre arama kendiliğinden kapandı: vektörleri yapan {provider} artık bağlı değil ya da artık onları yapamıyor. Başka bir sağlayıcıya hiçbir şey gönderilmedi ve vektörler silindi. Onları kimin yapacağını seçmek için yeniden açın.',
   'ks.semOffModel':
@@ -497,6 +501,8 @@ const tr: Catalog = {
   'ks.semFail.noBalance': 'hesapta bakiye kalmadı.',
   'ks.semFail.notOffered': 'bu model bu anahtar için kullanılamıyor.',
   'ks.semFail.network': 'sağlayıcı yanıt vermedi.',
+  'ks.semFail.unusable':
+    'model saklanamayan vektörler gönderdi (istenenden ya da saklananlardan farklı boyutta): başka bir embedding modeli seçin.',
   'ks.semFail.failed': 'sağlayıcının yanıtı kullanılamadı.',
   'ks.semQueryFailed': 'Son arama anlamı kullanamadı, bu yüzden yalnızca kelimeyle aradı.',
   'ks.semSent': 'Bu sayfadan şimdiye kadar gönderilen: {tokens} token.',

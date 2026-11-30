@@ -476,9 +476,13 @@ const hu: Catalog = {
     'Azt is megtalálja, amire gondol, nem csak a beírt szavakat: „a vízszerelő számlája” megtalálhat egy jegyzetet a „csőjavítás kifizetéséről”. Olyan csatlakoztatott szolgáltató kell hozzá, amely embeddingeket készít, és ki van kapcsolva, amíg be nem kapcsolja.',
   'ks.semOn': 'Keresés jelentés szerint',
   'ks.semNoProvider':
-    'Egyik csatlakoztatott szolgáltató sem készít itt embeddingeket (a Google, az OpenAI és a Qwen igen). Csatlakoztasson egyet közülük a bekapcsoláshoz; a szavas keresés ugyanúgy működik.',
+    'Egyik csatlakoztatott szolgáltató sem készít itt embeddingeket (a Google, az OpenAI, az OpenRouter és a Qwen igen). Csatlakoztasson egyet közülük a bekapcsoláshoz; a szavas keresés ugyanúgy működik.',
   'ks.semModel': 'Embedding-modell',
   'ks.semNoModel': 'A(z) {provider} ehhez a kulcshoz nem kínál embedding-modellt.',
+  'ks.semNoAuto':
+    'Itt a(z) {provider} egyik modellje sem választódik ki automatikusan (csak egy fizetős, sok nyelvre készült, egy hosszú részt is befogadó modell lenne az): válasszon egyet a bekapcsoláshoz.',
+  'ks.semUnread':
+    'A(z) {provider} embedding-modelljeit most nem sikerült beolvasni: semmi sem megy el, amíg be nem olvasódnak. A szavas keresés ugyanúgy működik.',
   'ks.semOffProvider':
     'A jelentés szerinti keresés magától kikapcsolt: a(z) {provider}, amely a vektorokat készítette, már nincs csatlakoztatva, vagy már nem tudja elkészíteni őket. Semmi sem ment más szolgáltatóhoz, a vektorok pedig törlődtek. Kapcsolja be újra, hogy kiválassza, ki készítse őket.',
   'ks.semOffModel':
@@ -507,6 +511,8 @@ const hu: Catalog = {
   'ks.semFail.noBalance': 'a fiókon nincs több egyenleg.',
   'ks.semFail.notOffered': 'ez a modell nem érhető el ehhez a kulcshoz.',
   'ks.semFail.network': 'a szolgáltató nem válaszolt.',
+  'ks.semFail.unusable':
+    'a modell olyan vektorokat küldött, amelyeket nem lehet megtartani (más méretűek, mint a kért vagy a már tárolt méret): válasszon másik embedding-modellt.',
   'ks.semFail.failed': 'a szolgáltató válaszát nem lehetett használni.',
   'ks.semQueryFailed':
     'Az utolsó keresés nem tudta használni a jelentést, ezért csak szavakra keresett.',

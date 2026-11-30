@@ -476,9 +476,13 @@ const it: Catalog = {
     'Trova anche ciò che intendi, non solo le parole che scrivi: «la fattura dell’idraulico» può trovare una nota sul «pagamento per la riparazione del tubo». Serve un fornitore collegato che crei embedding, ed è disattivata finché non la attivi.',
   'ks.semOn': 'Ricerca per significato',
   'ks.semNoProvider':
-    'Nessuno dei fornitori collegati crea embedding qui (Google, OpenAI e Qwen sì). Collegane uno per attivarla; la ricerca per parole funziona come prima.',
+    'Nessuno dei fornitori collegati crea embedding qui (Google, OpenAI, OpenRouter e Qwen sì). Collegane uno per attivarla; la ricerca per parole funziona come prima.',
   'ks.semModel': 'Modello di embedding',
   'ks.semNoModel': '{provider} non elenca alcun modello di embedding per questa chiave.',
+  'ks.semNoAuto':
+    'Qui nessun modello di {provider} viene scelto automaticamente (lo sarebbe solo uno a pagamento, fatto per molte lingue, con spazio per una parte lunga): scegline uno per attivarla.',
+  'ks.semUnread':
+    'Al momento non è stato possibile leggere i modelli di embedding di {provider}: non si invia nulla finché non sono letti. La ricerca per parole funziona come prima.',
   'ks.semOffProvider':
     'La ricerca per significato si è disattivata da sola: {provider}, che creava i vettori, non è più collegato o non può più crearli. Non è stato inviato nulla a un altro fornitore e i vettori sono stati eliminati. Riattivala per scegliere chi li crea.',
   'ks.semOffModel':
@@ -507,6 +511,8 @@ const it: Catalog = {
   'ks.semFail.noBalance': 'l’account non ha più credito.',
   'ks.semFail.notOffered': 'questo modello non è disponibile per questa chiave.',
   'ks.semFail.network': 'il fornitore non ha risposto.',
+  'ks.semFail.unusable':
+    'il modello ha inviato vettori che non si possono conservare (di dimensione diversa da quella chiesta o da quella dei vettori conservati): scegli un altro modello di embedding.',
   'ks.semFail.failed': 'non è stato possibile usare la risposta del fornitore.',
   'ks.semQueryFailed':
     'L’ultima ricerca non ha potuto usare il significato e ha cercato solo per parole.',

@@ -473,9 +473,13 @@ const hr: Catalog = {
     'Pronalazi i ono što mislite, ne samo upisane riječi: „račun od vodoinstalatera“ može pronaći bilješku o „plaćanju popravka cijevi“. Treba povezani pružatelj koji izrađuje embeddinge, a isključeno je dok ga ne uključite.',
   'ks.semOn': 'Pretraživanje po značenju',
   'ks.semNoProvider':
-    'Nijedan od povezanih pružatelja ovdje ne izrađuje embeddinge (Google, OpenAI i Qwen izrađuju). Povežite jednog od njih da biste ovo uključili; pretraživanje po riječima radi kao i dosad.',
+    'Nijedan od povezanih pružatelja ovdje ne izrađuje embeddinge (Google, OpenAI, OpenRouter i Qwen izrađuju). Povežite jednog od njih da biste ovo uključili; pretraživanje po riječima radi kao i dosad.',
   'ks.semModel': 'Model za embeddinge',
   'ks.semNoModel': '{provider} za ovaj ključ ne navodi nijedan model za embeddinge.',
+  'ks.semNoAuto':
+    'Ovdje se nijedan model pružatelja {provider} ne bira automatski (odabrao bi se samo plaćeni model napravljen za mnogo jezika, s mjestom za dugi dio): odaberite jedan da biste ovo uključili.',
+  'ks.semUnread':
+    'Modeli za embeddinge pružatelja {provider} trenutačno se nisu mogli pročitati: ništa se ne šalje dok se ne pročitaju. Pretraživanje po riječima radi kao i dosad.',
   'ks.semOffProvider':
     'Pretraživanje po značenju samo se isključilo: {provider}, koji je izrađivao vektore, više nije povezan ili ih više ne može izrađivati. Ništa nije poslano drugom pružatelju, a vektori su izbrisani. Ponovno ga uključite da biste odabrali tko ih izrađuje.',
   'ks.semOffModel':
@@ -505,6 +509,8 @@ const hr: Catalog = {
   'ks.semFail.noBalance': 'na računu nema više sredstava.',
   'ks.semFail.notOffered': 'ovaj model nije dostupan za ovaj ključ.',
   'ks.semFail.network': 'pružatelj nije odgovorio.',
+  'ks.semFail.unusable':
+    'model je poslao vektore koji se ne mogu spremiti (druge veličine od tražene ili od spremljenih): odaberite drugi model za embeddinge.',
   'ks.semFail.failed': 'odgovor pružatelja nije se mogao upotrijebiti.',
   'ks.semQueryFailed':
     'Posljednje pretraživanje nije moglo upotrijebiti značenje pa je tražilo samo po riječima.',
