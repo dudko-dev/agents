@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { useOptionalAgentContext } from '../context.js'
 import type { UseAgentReturn } from '../hooks/use-agent.js'
 import { useLabels, type AgentLabelsOverride } from '../labels.js'
-import type { LessonView } from '../types.js'
+import type { LessonView } from '@dudko.dev/agent-web-ui'
 import { BookIcon, XIcon } from './icons.js'
 
 export interface LearnedSkillsProps {

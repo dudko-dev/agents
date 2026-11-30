@@ -161,8 +161,9 @@ test('the pipeline entry carries the editor, the hook, the reducer, the helpers 
   assert.equal(typeof pipeline.defaultPipelineLabels, 'object')
 })
 
-test('the pipeline entry adds no runtime dependency: React, the core, and its own chunks', () => {
-  const allowed = /^(react|react\/jsx-runtime|@dudko\.dev\/agent-web|\.\/chunk-[\w-]+\.js)$/
+test('the pipeline entry adds no runtime dependency: React, the core, the ui package and its own chunks', () => {
+  const allowed =
+    /^(react|react\/jsx-runtime|@dudko\.dev\/agent-web|@dudko\.dev\/agent-web-ui(?:\/pipeline|\/canvas)?|\.\/chunk-[\w-]+\.js)$/
   // Import and re-export statements only: the code generator's own text mentions packages too.
   const statements = /^(?:import|export)\b[^;'"]*?from\s*["']([^"']+)["']/gm
   for (const [, target] of read('pipeline.js').matchAll(statements)) {
@@ -173,13 +174,48 @@ test('the pipeline entry adds no runtime dependency: React, the core, and its ow
   )
   assert.deepEqual([...new Set(required)].sort(), [
     '@dudko.dev/agent-web',
+    '@dudko.dev/agent-web-ui',
+    '@dudko.dev/agent-web-ui/canvas',
+    '@dudko.dev/agent-web-ui/pipeline',
     'react',
     'react/jsx-runtime',
   ])
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
     dependencies?: Record<string, string>
   }
-  assert.equal(pkg.dependencies, undefined, 'the package has peers, and no dependencies')
+  // Peers (React, the core), and ONE dependency: the framework-free UI logic, which hosts get
+  // with this package and which it imports, never bundles (one copy on a page).
+  assert.deepEqual(pkg.dependencies, { '@dudko.dev/agent-web-ui': 'workspace:*' })
+})
+
+test('no entry bundles the ui package: it is imported, one copy on a page', () => {
+  const files = readdirSync(new URL('../dist/', import.meta.url)).filter((f) =>
+    /\.(js|cjs)$/.test(f),
+  )
+  for (const file of files) {
+    // Definitions that live in @dudko.dev/agent-web-ui only (the reducer, the sandbox page's
+    // script, the frame's sandbox tokens): here they may only be imported.
+    assert.doesNotMatch(
+      read(file),
+      /createInitialAgentState\s*=|MCP_APP_SANDBOX_SCRIPT\s*=|function sandboxTokens|sandboxTokens\s*=/,
+      `${file} carries a copy of the ui package's code`,
+    )
+  }
+})
+
+test('the main entry reaches the ui package through its main entry and ./mcp-app only', () => {
+  const targets = new Set<string>()
+  for (const file of mainGraph()) {
+    for (const [, target] of read(file).matchAll(
+      /(?:from\s*|require\(\s*)["'](@dudko\.dev\/agent-web-ui[^"']*)["']/g,
+    )) {
+      targets.add(target)
+    }
+  }
+  assert.deepEqual([...targets].sort(), [
+    '@dudko.dev/agent-web-ui',
+    '@dudko.dev/agent-web-ui/mcp-app',
+  ])
 })
 
 test('the CommonJS build of the pipeline entry loads too', () => {
@@ -237,35 +273,20 @@ test('pipeline.css stands on its own and stays inside the package’s names', ()
 // ── The MCP Apps sandbox page: for a SERVER ──────────────────────────────────
 // `./mcp-app-sandbox` is what a Worker (or Node, Deno, Bun) serves on another origin: it must load
 // without React, without the core (whose main entry does not tree-shake into a small Worker) and
-// without anything else - its chunks included.
+// without anything else. The page lives in `@dudko.dev/agent-web-ui/mcp-app-sandbox` (whose own
+// tests/entries.test.ts holds it to importing nothing); this entry is a re-export of it and of
+// nothing else.
 
-const graphOf = (entry: string): string[] => {
-  const seen = new Set<string>([entry])
-  const queue = [entry]
-  while (queue.length) {
-    for (const [, chunk] of read(queue.pop() as string).matchAll(/from\s*["']\.\/([^"']+)["']/g)) {
-      if (!seen.has(chunk)) {
-        seen.add(chunk)
-        queue.push(chunk)
-      }
-    }
-  }
-  return [...seen]
-}
-
-test('the mcp-app-sandbox entry imports nothing but its own chunks (ESM and CJS)', async () => {
+test('the mcp-app-sandbox entry re-exports the ui package’s page and imports nothing else (ESM and CJS)', async () => {
   const statements = /^(?:import|export)\b[^;'"]*?from\s*["']([^"']+)["']/gm
-  for (const file of graphOf('mcp-app-sandbox.js')) {
-    for (const [, target] of read(file).matchAll(statements)) {
-      assert.match(target, /^\.\/chunk-[\w-]+\.js$/, `${file} imports ${target}`)
-    }
-    assert.doesNotMatch(read(file), /import\(/, `${file} has no dynamic import`)
-  }
+  const targets = [...read('mcp-app-sandbox.js').matchAll(statements)].map((m) => m[1])
+  assert.deepEqual([...new Set(targets)], ['@dudko.dev/agent-web-ui/mcp-app-sandbox'])
+  assert.doesNotMatch(read('mcp-app-sandbox.js'), /import\(/, 'no dynamic import')
   const required = [...read('mcp-app-sandbox.cjs').matchAll(/require\(["']([^"']+)["']\)/g)]
   assert.deepEqual(
-    required.map((m) => m[1]).filter((t) => !t.startsWith('./')),
-    [],
-    'the CJS build requires nothing',
+    [...new Set(required.map((m) => m[1]))],
+    ['@dudko.dev/agent-web-ui/mcp-app-sandbox'],
+    'the CJS build requires the ui package’s page only',
   )
   const esm = (await import('../dist/mcp-app-sandbox.js')) as Record<string, unknown>
   const require = createRequire(import.meta.url)
@@ -281,6 +302,10 @@ test('the mcp-app-sandbox entry imports nothing but its own chunks (ESM and CJS)
     assert.equal(typeof cjs[name], 'function', `${name} (CJS)`)
   }
   assert.equal(typeof esm.MCP_APP_SANDBOX_SCRIPT, 'string')
+  // The very same functions as the ui package's: a re-export, not a copy.
+  const ui = (await import('@dudko.dev/agent-web-ui/mcp-app-sandbox')) as Record<string, unknown>
+  assert.equal(esm.mcpAppSandboxResponse, ui.mcpAppSandboxResponse)
+  assert.equal(esm.MCP_APP_SANDBOX_SCRIPT, ui.MCP_APP_SANDBOX_SCRIPT)
 })
 
 test('package.json exposes ./mcp-app-sandbox with types for both module systems', () => {

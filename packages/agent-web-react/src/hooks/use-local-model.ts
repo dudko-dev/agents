@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
 import type { createWebLLMModel } from '@dudko.dev/agent-web'
-import { errMessage } from '../util.js'
+import { errMessage } from '@dudko.dev/agent-web-ui'
 
 /** An AI SDK `LanguageModel` (the type, via the core — no `ai` import here). */
 type LanguageModel = Awaited<ReturnType<typeof createWebLLMModel>>

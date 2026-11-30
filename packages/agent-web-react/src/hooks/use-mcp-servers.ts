@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { AgentToolSet } from '@dudko.dev/agent-web'
-import { elicitationConnectOptions } from '../elicitation.js'
+import { elicitationConnectOptions } from '@dudko.dev/agent-web-ui'
 import type {
   BrowserOAuthProvider,
   ConnectedMcp,
@@ -9,7 +9,7 @@ import type {
   McpOAuthRegistrationKind,
   McpProtocolMode,
   McpServerProtocol,
-} from '../mcp-types.js'
+} from '@dudko.dev/agent-web-ui'
 import type { McpAppsConnectionLike } from './use-mcp-app-host.js'
 import {
   claimOAuthCallback,

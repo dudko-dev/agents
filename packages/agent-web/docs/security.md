@@ -632,8 +632,9 @@ hostile page, and it would run in the origin that holds the key vault.
   navigate itself (a link, `location = …`, `<meta http-equiv=refresh>`) - which is a request with
   whatever the page put in the URL. Only the embedding document's `frame-src` stops that.
 - `@dudko.dev/agent-web-react` ships this as `<SandboxedFrame>` and uses it for the HTML preview
-  of its file chips; the guards and their tests are in its README ("The HTML preview is a security
-  boundary").
+  of its file chips; the frame's security core (the policy, the sandbox tokens, the shell) is pure
+  code in `@dudko.dev/agent-web-ui`, for any front end. The guards and their tests are in the React
+  package's README ("The HTML preview is a security boundary") and the ui package's tests.
 
 ## The record of a turn (`[done: …]`): the runner's words, the model's paths
 
@@ -1162,8 +1163,8 @@ one, and every model call is what it was.
 With `apps: true` on a connection a tool's server can ship an interface - third-party HTML and
 JavaScript - that a UI shows next to the tool's result and that can ask the host to act: call a
 tool, open a link, put a message in the chat. Everything below is a guard with a test
-(`tests/mcp-apps.test.ts` here; the frame and the bridge in the React package's
-`tests/apps.test.ts` and, in a real browser against a hostile app, `e2e/apps.spec.ts`).
+(`tests/mcp-apps.test.ts` here; the frame's policy, shell and bridge in `@dudko.dev/agent-web-ui`'s
+`tests/apps.test.ts`, the React chrome in the React package's `tests/apps.test.ts` and, in a real browser against a hostile app, `e2e/apps.spec.ts`).
 
 **What this package guarantees.**
 
@@ -1243,7 +1244,7 @@ origin. So by default the frame has an opaque origin - stricter: an app gets no 
 answer `Access-Control-Allow-Origin: *` or `null` to it), and `_meta.ui.domain` is not honoured.
 
 With the React package's `appSandbox` (`{ url }` of the sandbox page of its `./mcp-app-sandbox`
-entry, served on another origin) an app runs on THAT origin, as the specification describes. What
+entry - `@dudko.dev/agent-web-ui/mcp-app-sandbox`, re-exported - served on another origin) an app runs on THAT origin, as the specification describes. What
 the two modes trade:
 
 | | Opaque (default) | Its own origin (`appSandbox`) |

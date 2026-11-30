@@ -3,7 +3,7 @@ import { CanvasPort } from '../canvas/Canvas.js'
 import { AlertIcon, BookIcon, CheckIcon, SpinnerIcon, ToolIcon } from '../components/icons.js'
 import { PlugIcon, SkipIcon } from './icons.js'
 import { usePipelineLabels, type PipelineLabels, type PipelineLabelsOverride } from './labels.js'
-import type { PipelineNodeActivity, PipelineNodeView } from './state.js'
+import type { PipelineNodeActivity, PipelineNodeView } from '@dudko.dev/agent-web-ui/pipeline'
 
 /** The id of the canvas port a route leaves by. */
 export const routePortId = (label: string): string => `route:${label}`

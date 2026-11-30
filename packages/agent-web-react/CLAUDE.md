@@ -16,22 +16,41 @@ against its production build.
 
 - **The core is the engine; this is the dashboard.** All model/tool/vault logic
   lives in `@dudko.dev/agent-web` (a peer dependency). Never reimplement it here.
-- **Headless-first.** The event→UI mapping is a **pure reducer** (`src/state.ts`,
-  exported as `agentStateReducer`) with no React, clock or randomness — so it is
-  unit-testable and lets hosts build a fully custom UI. Components are sugar.
+- **Headless-first.** The event→UI mapping is a **pure reducer** (`agentStateReducer`, in
+  `@dudko.dev/agent-web-ui`'s `src/state.ts`, re-exported here) with no React, clock or randomness
+  — so it is unit-testable and lets hosts build a fully custom UI. Components are sugar.
+- **React here, the rest in `@dudko.dev/agent-web-ui`.** Everything that does not need React -
+  the reducer and its types, the label DATA, the pure helpers, voice, saved chats and their merge,
+  the security cores of the sandboxed frame and of MCP Apps, the sandbox page, the pipeline
+  reducer / editing / code generator, the canvas's maths, the stylesheets - lives in
+  `packages/agent-web-ui` (its own `CLAUDE.md` has the layout and the guards). Paths written
+  `agent-web-ui/src/…` below are that package's. This package takes it as a regular `dependency`
+  (`workspace:*`), imports it (never bundles it: `external` in `tsup.config.ts`,
+  `tests/entries.test.ts`) and re-exports every name it exported before: `tests/exports.test.ts`
+  holds each entry to `tests/fixtures/exports.json`, recorded from the package BEFORE the move -
+  never regenerate it to make the test pass (a new export may be added to it deliberately; none
+  may go). A new pure helper goes into the ui package, with its unit test there; a component, a
+  hook or a context stays here. Unit tests of the moved code are in `packages/agent-web-ui/tests/`
+  under the same file names (`files.test.ts`, `apps*.test.ts`, `state.test.ts`, `voice.test.ts`,
+  …: a `tests/…` named below for a moved file is there); what renders React stays in `tests/`
+  here, the browser tests in `e2e/` here. Keep the ui package's peer range on the core the same
+  as this package's.
 - **`useAgent` is the seam.** It builds the agent, streams events into
   `AgentUiState`, and exposes `run/stop/reset/reload`. Everything else composes it.
 - **Optional peers.** `react`, `react-dom`, and `@dudko.dev/agent-web` are peers.
   Model providers / WebLLM are the **core's** optional peers — this package never
   imports them directly.
 - **Styling is opt-in.** Components carry `awr-`-prefixed classes and read
-  `--awr-*` custom properties; `styles.css` is a separate import, copied verbatim
-  into `dist`. No CSS-in-JS runtime, no CSS imported from TS.
+  `--awr-*` custom properties; `styles.css` is a separate import. The stylesheets live in
+  `@dudko.dev/agent-web-ui` (`agent-web-ui/src/styles.css`, `agent-web-ui/src/pipeline.css` - edit
+  them THERE) and the build copies them verbatim from its `dist` into this package's `dist`, so
+  `@dudko.dev/agent-web-react/styles.css` / `pipeline.css` are the same files at the same paths.
+  No CSS-in-JS runtime, no CSS imported from TS.
 
 ## Layout
 
-- `src/state.ts` — the pure `agentStateReducer` + `createInitialAgentState`.
-- `src/types.ts` — `AgentUiState`, `ChatMessage`, `StepView`, `ToolCallView`, …
+- `agent-web-ui/src/state.ts` — the pure `agentStateReducer` + `createInitialAgentState`.
+- `agent-web-ui/src/types.ts` — `AgentUiState`, `ChatMessage`, `StepView`, `ToolCallView`, …
 - `src/hooks/` — `use-agent` (the hook; `send` / `stopSubagent` steer a running agent
   through the core's `RunControl`), `use-credentials` (vault),
   `use-local-model` (any on-device runtime as an engine) + `use-webllm-model`
@@ -42,12 +61,12 @@ against its production build.
   `mcpOAuthRegistrationOf`),
   `use-mcp-servers` (several servers), `use-chat-history`, `use-virtual-files`,
   `use-speech-to-text`, `use-audio-recorder`, `use-read-aloud`, `use-speech-voices` (voice, below).
-- Voice — `src/voice/record.ts` (no React: `startRecording` over `getUserMedia` + `MediaRecorder`
+- Voice — `agent-web-ui/src/voice/record.ts` (no React: `startRecording` over `getUserMedia` + `MediaRecorder`
   - the permission asked only there, EVERY track stopped when a recording ends: stopped,
   cancelled, cut at `maxMs`, failed -; `pickRecordingType` (Opus in WebM, AAC in MP4 for Safari /
-  iOS), `audioTypeOf` / `audioExtensionOf`, `micProblemOf` → `MicProblem`), `src/voice/recognizer.ts`
+  iOS), `audioTypeOf` / `audioExtensionOf`, `micProblemOf` → `MicProblem`), `agent-web-ui/src/voice/recognizer.ts`
   (`createRecordingRecognizer`: a `SpeechRecognizerLike` that records and hands the audio to the
-  host's `transcribe`, one final result; `abort` sends nothing), `src/voice/speak.ts`
+  host's `transcribe`, one final result; `abort` sends nothing), `agent-web-ui/src/voice/speak.ts`
   (`speakableText` - Markdown as words, code blocks never spelled out -, `splitForSpeech`,
   `voiceFor` / `voicesOf`, `createBrowserSpeaker` over `speechSynthesis`, `createAudioSpeaker`
   over a host's `synthesize` played from revoked `blob:` URLs; `SpeechOutputError` = the engine's
@@ -81,10 +100,10 @@ against its production build.
   read, the engines) and `e2e/voice.spec.ts` (the demo: Chromium's fake microphone, a voice
   message transcribed, read aloud with a stubbed `speechSynthesis`, a refused microphone) - each
   with a mutation check. The demo turns on `voiceMessage` and `readAloud` (the device's voices).
-- `src/approval-queue.ts` — `createApprovalQueue`, the consent queue behind `useAgent`'s
+- `agent-web-ui/src/approval-queue.ts` — `createApprovalQueue`, the consent queue behind `useAgent`'s
   `approve` / `deny` (the core's `onRequest`): a request whose `signal` aborts (the core's
   `timeoutMs`, a stop) leaves it, so no stale resolver is kept. `tests/approval-queue.test.ts`.
-- `src/chat-history.ts` — `ChatHistoryStore` (raw IndexedDB, memory fallback). Its connection is
+- `agent-web-ui/src/chat-history.ts` — `ChatHistoryStore` (raw IndexedDB, memory fallback). Its connection is
   closed on `versionchange` and let go on the browser's `close` (listeners, not the `on*`
   properties), like the core's: another tab's deletion or upgrade is never held up, the next use
   opens a new, empty database. `tests/tabs.test.ts` (+ a deletion in a real browser in
@@ -128,20 +147,21 @@ against its production build.
   mutation check; `apps/app/e2e/long-text.spec.ts`. The demo's "Message limit" setting (on) is
   turned off in `e2e/tabs.spec.ts`'s second tab: the relay's 32,000-character cap is the guard
   there, and only a box without the limit can hold a text over it.
-- `src/composer.ts` — the composer's pure helpers (slash commands, attachment
+- `agent-web-ui/src/composer.ts` — the composer's pure helpers (slash commands, attachment
   kinds/refusals, notices, the chip menus' `menuSections` / `menuKeyTarget`: options with a
   `section` under its heading, in the order given; arrows / Home / End in `AgentComposer`'s
   `useMenuKeys` - `e2e/model-menu.spec.ts` on the demo, whose models are sectioned by provider);
-  `src/image-resize.ts` — `downscaleImage`.
-- `src/labels.tsx` — every UI string (`defaultLabels`, `AgentLabelsProvider`,
-  `useLabels`); components take `labels` overrides.
+  `agent-web-ui/src/image-resize.ts` — `downscaleImage`.
+- `src/labels.tsx` — `AgentLabelsProvider` and `useLabels` (the React side); the strings
+  themselves (`AgentLabels`, `defaultLabels`, `mergeLabels`) are `agent-web-ui/src/labels.ts`,
+  re-exported here. Components take `labels` overrides.
 - MCP elicitation (a server asks the USER something during a tool call), in four parts:
   - state: the reducer folds the core's `mcp.elicitation-requested` / `mcp.elicitation-answered`
     into `AgentUiState.elicitations` (`ElicitationView`; optional - absent until a server asks, so
     a state without the feature is what it was; a subagent's question surfaces on the run;
     `stopped` cancels the pending ones). It is deliberately NOT mirrored onto the run's
     `ChatMessage` (a saved conversation must not hold a server's form) and never holds an answer.
-  - `src/elicitation.ts` - pure, no SDK, no `./mcp`: the queue the hooks hand the core as
+  - `agent-web-ui/src/elicitation.ts` - pure, no SDK, no `./mcp`: the queue the hooks hand the core as
     `onElicitation` (`createElicitationQueue`: `request.id → resolver`, each question leaves once -
     answered, `cancel` on `ctx.signal` abort, on a disconnect, on unmount), `elicitationConnectOptions`
     (OFF adds no key at all: no capability, the wire unchanged), and the prompt's pure half (fields →
@@ -164,7 +184,7 @@ against its production build.
     `AgentUiState.questions` (`QuestionView`; optional - absent until the first; a helper's
     question, nested in `subagent.event`, surfaces on the run marked with the helper; `remote` for
     another tab's; `stopped` ends the pending ones). Not mirrored onto the run's `ChatMessage`.
-  - `src/questions.ts` - pure, types-only imports of the core: `createQuestionQueue` (the handler
+  - `agent-web-ui/src/questions.ts` - pure, types-only imports of the core: `createQuestionQueue` (the handler
     `useAgent` hands the core as `askUser.onQuestion`: `request.id → resolver`, each question leaves
     once - answered, declined on `ctx.signal` abort, on `cancel` / `dispose`), `askUserWith` (on
     without a handler gets the hook's; a host's own wins; off adds nothing), `questionTimeoutOf`,
@@ -184,7 +204,7 @@ against its production build.
     state only), Skip, keys 1-6, the countdown, the outcomes the agent went on without (not a
     stop), another tab's question without buttons (+ `remoteWaitingConsent` above the composer).
     Model text is text nodes only. Labels `question*`. `e2e/questions.spec.ts`.
-- `src/mcp-types.ts` — structural types for the core's optional `./mcp` subpath,
+- `agent-web-ui/src/mcp-types.ts` — structural types for the core's optional `./mcp` subpath,
   which `use-mcp` loads with a dynamic import (never a static one).
 - `src/mcp.ts` — the **`./mcp` entry**: `useMcp`, `useMcpServers` and their helpers
   and types. They are deliberately NOT in `src/index.ts`. A bundler resolves even a
@@ -202,18 +222,21 @@ against its production build.
   `src/index.ts` (a chat host should not carry a canvas and a code generator, nor need a core that
   has `createPipeline`); `tests/entries.test.ts` checks the main entry and every chunk it loads.
   Two layers, kept apart:
-  - `src/canvas/` — a GENERIC canvas (`Canvas`, `CanvasPort`; `geometry.ts` is its maths as pure
-    functions). It knows nothing about agents and imports only `react` and its own files
-    (`tests/canvas.test.ts` fails otherwise): it must stay liftable into a package of its own.
-    Our own code, no canvas / graph / drag library - and no new dependency in this package at all.
+  - `src/canvas/` — a GENERIC canvas (`Canvas`, `CanvasPort`). Its maths as pure functions and
+    its strings are `@dudko.dev/agent-web-ui/canvas` (`agent-web-ui/src/canvas/`). It knows
+    nothing about agents and imports only `react`, `@dudko.dev/agent-web-ui/canvas` and its own
+    files (`tests/canvas.test.ts` fails otherwise): it must stay liftable into a package of its
+    own. Our own code, no canvas / graph / drag library - and no new dependency in this package
+    (its one dependency is `@dudko.dev/agent-web-ui`).
   - `src/pipeline/` — the editor: `PipelineEditor` (+ toolbar, issues, run bar, `PipelineResults`,
     `PipelineCodeDialog`), `PipelineNodeCard`, `PipelineInspector`, `use-pipeline` (the hook),
-    `state` (the pure `pipelineStateReducer`, the pipeline's `agentStateReducer`), `edit` (pure
-    editing helpers: they keep edges and the entry consistent and return the same object when
-    nothing changes), `codegen` (`pipelineToCode`), `labels` (`PipelineLabels` - its own object,
-    not `AgentLabels`; `tests/pipeline.test.ts` fails when a key is missing from
-    `docs/pipeline.md`), `icons`.
-  - `src/pipeline.css` — its stylesheet, separate from `styles.css` and standing on its own (same
+    `labels.tsx` (`PipelineLabelsProvider`, `usePipelineLabels`), `icons`. The pure parts are
+    `@dudko.dev/agent-web-ui/pipeline` (`agent-web-ui/src/pipeline/`): `state` (the pure
+    `pipelineStateReducer`, the pipeline's `agentStateReducer`), `edit` (pure editing helpers:
+    they keep edges and the entry consistent and return the same object when nothing changes),
+    `codegen` (`pipelineToCode`), `labels` (`PipelineLabels` - its own object, not `AgentLabels`;
+    `tests/pipeline.test.ts` here fails when a key is missing from `docs/pipeline.md`).
+  - `agent-web-ui/src/pipeline.css` — its stylesheet, separate from `styles.css` and standing on its own (same
     `awr-` prefix, same `--awr-*` tokens with the same light + dark defaults), copied to `dist`.
 - `src/context.tsx` — `AgentProvider` + `useAgentContext`.
 - `src/components/` — `AgentChat` (panel: history sidebar, transcript,
@@ -232,7 +255,7 @@ against its production build.
   `TranscriptBlock`),
   `FileChips` (+ `FileChip`, `SourceView`: the files an answer wrote - `writtenFiles` in the
   state, folded from the core's `file.written` / `file.deleted`; a file's text is always text
-  nodes; + `NamedFileChips`: the workspace files a finished answer NAMES - `src/named-files.ts`,
+  nodes; + `NamedFileChips`: the workspace files a finished answer NAMES - `agent-web-ui/src/named-files.ts`,
   pure: `pathsNamedIn` (whole inline code spans and link / image destinations, never in a fenced
   block, never normalised), `namedFilesOf` (only what the workspace's LISTING has - no read, no
   fetch -, minus the written / made ones while their chips show, at most `NAMED_FILES_MAX` 12); the
@@ -272,15 +295,15 @@ against its production build.
 - `apps/demo/src/components/McpPanel.tsx` (monorepo root) — the demo's "bring your own MCP" panel,
   and its "Try the demo server" (adds `${location.origin}/mcp/demo`, protocol `auto`: the site's
   own MCP server, `apps/worker`) and "Try it with its skills" (the same, with `skills: true`).
-- `src/html-preview.ts` — the sandboxed frame's security core as pure strings: `sandboxTokens`
+- `agent-web-ui/src/html-preview.ts` — the sandboxed frame's security core as pure strings: `sandboxTokens`
   (never `allow-same-origin`), `sandboxedCsp` (no network source), `withCspFirst`,
   `buildSandboxedDocument` (the SHELL: the untrusted document is framed by a document of ours
   whose `frame-src 'none'` is the only thing that stops a frame navigating itself), `tokenizeHtml`.
   **Security boundary**: every guard has a `guard …` test in `tests/files.test.ts` AND in
   `e2e/files.spec.ts` (a real browser, hostile pages, a counted endpoint), and a change needs a
   mutation check. Never render a workspace file by `blob:` / `data:` URL or as markup.
-  `src/file-kinds.ts` — `fileKindOf` (only the core's image types are pictures; SVG is source).
-- MCP Apps (the `io.modelcontextprotocol/ui` extension) — `src/mcp-app.ts`: the frame's security
+  `agent-web-ui/src/file-kinds.ts` — `fileKindOf` (only the core's image types are pictures; SVG is source).
+- MCP Apps (the `io.modelcontextprotocol/ui` extension) — `agent-web-ui/src/mcp-app.ts`: the frame's security
   core as pure code (no React, no DOM): `mcpAppCsp` (the app's policy from its resource's declared
   origins ONLY, each re-checked with the core's `mcpAppOrigin`; frames / workers / `<base>` never
   granted; `'wasm-unsafe-eval'` always - WebAssembly compiles, a server cannot declare a keyword -
@@ -326,7 +349,7 @@ appFullscreen appDownloads appSampling>`, `useMcpAppHost({ downloads, sampling, 
   moved to their REGION (never a button, and only from the app or from nowhere - never from the
   message box), the "waiting for you" badge a button to them (or to this app's card, `data-app`).
   Every "yes" to an app is an `ArmedButton` (`src/components/ArmedButton.tsx` over the pure
-  `src/prompt-arming.ts`: 500 ms shown, uncovered and still before a press counts, disarmed by a
+  `agent-web-ui/src/prompt-arming.ts`: 500 ms shown, uncovered and still before a press counts, disarmed by a
   move, a press from before the arming / a key repeat never counts) - in the transcript and the
   chrome alike; the agent's own cards keep plain buttons. With `renderPrompts` a full-screen
   app stays full screen while it waits; without it (a host's own frame) it goes back inline, as
@@ -359,12 +382,13 @@ appFullscreen appDownloads appSampling>`, `useMcpAppHost({ downloads, sampling, 
   `e2e/apps.spec.ts`. Labels `appFullscreen*`, `appDownload*`, `appSampling*`.
 - MCP Apps on an origin of their own (opt-in: `appSandbox` / `useMcpAppHost({ sandbox })`, the
   specification's sandbox proxy) - three files, two sides:
-  - `src/mcp-app-policy.ts` - shared, pure, NO imports (a Worker bundles it): `mcpAppPolicy` (the
+  - `agent-web-ui/src/mcp-app-policy.ts` - shared, pure, NO imports (a Worker bundles it): `mcpAppPolicy` (the
     app's CSP - `mcpAppCsp` is built on it, so the page's frame and the sandbox page cannot
     differ), the policy as a PATH segment (`mcpAppPolicyToken` / `mcpAppPolicyOfToken`: canonical,
     strict), the sandbox message names, and `mcpAppPolicyOrigin` - a COPY of the core's
     `mcpAppOrigin` (`tests/apps-sandbox.test.ts` holds them to the same lines and answers).
-  - `src/mcp-app-sandbox.ts` - the **`./mcp-app-sandbox` entry**, for a SERVER: the page
+  - `agent-web-ui/src/mcp-app-sandbox.ts` - the **`./mcp-app-sandbox` entry**, for a SERVER (here
+    `src/mcp-app-sandbox.ts` re-exports it, name by name, and imports nothing else): the page
     (`mcpAppSandboxPage`, `MCP_APP_SANDBOX_SCRIPT`: binds to the first ancestor on an allowed host
     that sends `sandbox-resource-ready`, once; writes the app into an `allow-scripts
     allow-same-origin` frame; relays to exact origins; ignores `sandbox` / `csp` / `permissions`),
@@ -372,7 +396,7 @@ appFullscreen appDownloads appSampling>`, `useMcpAppHost({ downloads, sampling, 
     one-label `*` patterns), `mcpAppSandboxResponse` (Request → Response; 400 / 404 / 405 / 503).
     No React, no core, no import but the policy module - `tests/entries.test.ts` checks the entry
     and its chunks. `apps/app-sandbox` deploys it; the demo's Vite servers mount it.
-  - `src/mcp-app.ts` (page side): `mcpAppSandboxTarget` (the URL: another origin than the page's,
+  - `agent-web-ui/src/mcp-app.ts` (page side): `mcpAppSandboxTarget` (the URL: another origin than the page's,
     `https` or loopback `http`, `{server}` only in the host name and only a DNS label),
     `mcpAppSandboxProxyUrl`, `buildMcpAppSandboxShell` (ours, the page's origin, NO script,
     `frame-src` = the proxy's exact URL - the only thing that stops the app, same-origin with its
@@ -402,7 +426,7 @@ appFullscreen appDownloads appSampling>`, `useMcpAppHost({ downloads, sampling, 
     the hostile app's probes through its sandbox page, navigating and reloading it, forged
     messages, `frame-ancestors`, the fallback). `e2e/apps-shared.ts` is what both app specs share.
     Security boundary: each guard a test and a mutation check.
-- `src/follow-scroll.ts` + `src/hooks/use-follow-scroll.ts` — the transcript's scroll position
+- `agent-web-ui/src/follow-scroll.ts` + `src/hooks/use-follow-scroll.ts` — the transcript's scroll position
   while an answer arrives (`<AgentChat>`'s body): at the end it stays at the end, set in a layout
   effect and from a ResizeObserver on the body's parts (before paint - an effect after paint
   draws one frame at the old position), never animated; a move up by the person, however small,
@@ -431,7 +455,7 @@ appFullscreen appDownloads appSampling>`, `useMcpAppHost({ downloads, sampling, 
   Download as `<a download>`), `ImageViewerProvider` (`imageViewer={false}` = the old link;
   `renderImageViewer`). A picture is only ever an `<img>`. Labels `image*`.
   `e2e/viewer.spec.ts` (the demo) and `apps/app/e2e/viewer.spec.ts` (under the app's CSP).
-- `src/util.ts` — tiny shared helpers (`errMessage`).
+- `agent-web-ui/src/util.ts` — tiny shared helpers (`errMessage`).
   Also `followOtherTabs` (coalesced change notices from other tabs). Several tabs: `useAgent`'s
   `send` / `stop` are LOCAL, `sendRemote` / `stopRemote` reach a run in another tab (`remote`,
   `sessionBusy` in the state). A `sendRemote` text waits in `queued` (`sentTo: 'another-tab'`,
@@ -458,7 +482,7 @@ appFullscreen appDownloads appSampling>`, `useMcpAppHost({ downloads, sampling, 
   `setTimeout`, a store that counts and can hold a read. `tests/tabs.test.ts`, `e2e/tabs.spec.ts`,
   `e2e/session-lock.spec.ts`; the late save of a frozen tab in `apps/app/e2e/tabs.spec.ts` (both
   orders it may wake in: its save first, or what the other tab posted first).
-- `src/styles.css` — optional theme (light + dark).
+- `agent-web-ui/src/styles.css` — optional theme (light + dark).
 - `src/index.ts` — public surface (+ curated re-exports from the core).
 - `tests/files.test.ts` — files of a turn: the reducer, the chips, and every guard of the sandboxed
   frame as a string check.
@@ -571,7 +595,7 @@ appFullscreen appDownloads appSampling>`, `useMcpAppHost({ downloads, sampling, 
 ```bash
 pnpm nx typecheck @dudko.dev/agent-web-react     # tsc --noEmit (nx builds the core first)
 pnpm nx format:check @dudko.dev/agent-web-react  # prettier
-pnpm nx build @dudko.dev/agent-web-react         # tsup → dist (ESM + CJS + d.ts) + copy styles.css, pipeline.css
+pnpm nx build @dudko.dev/agent-web-react         # tsup → dist (ESM + CJS + d.ts) + styles.css, pipeline.css from the ui package (nx builds it first)
 pnpm nx test @dudko.dev/agent-web-react          # node --test tests/*.test.ts (nx builds first)
 pnpm nx test:e2e @dudko.dev/agent-web-react      # playwright over the built demo (browser flows)
 

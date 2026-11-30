@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { SpeechVoiceLike } from '../voice/speak.js'
+import type { SpeechVoiceLike } from '@dudko.dev/agent-web-ui'
 
 /**
  * The browser's voices (`speechSynthesis.getVoices()`), kept current: most browsers fill the list

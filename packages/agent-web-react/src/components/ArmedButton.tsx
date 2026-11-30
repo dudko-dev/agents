@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { createPromptArming, PROMPT_ARM_MS } from '../prompt-arming.js'
+import { createPromptArming, PROMPT_ARM_MS } from '@dudko.dev/agent-web-ui'
 
 export interface ArmedButtonProps {
   /** What the button does once a click counts (`createPromptArming`). */

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import * as core from '@dudko.dev/agent-web'
 import { VaultCredentialStore, type CredentialStore } from '@dudko.dev/agent-web'
-import { followOtherTabs } from '../util.js'
+import { followOtherTabs } from '@dudko.dev/agent-web-ui'
 
 export interface UseCredentialsReturn {
   /** The underlying store — pass this straight to `createAgent({ credentials })`. */

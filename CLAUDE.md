@@ -1,11 +1,19 @@
 # agents — instructions for Claude
 
-Monorepo (pnpm workspaces + Nx) of three published packages, one private test package, five
-private apps and private examples (with their shared package):
+Monorepo (pnpm workspaces + Nx) of four published packages (the fourth, `agent-web-ui`, is new and
+not yet in `.github/scripts/release-plan.mjs`: the owner sets it up on npm first), one private test
+package, five private apps and private examples (with their shared package):
 
 - `packages/agent` — `@dudko.dev/agent`, the Node / server agent.
 - `packages/agent-web` — `@dudko.dev/agent-web`, the in-browser agent (the core of the next two).
-- `packages/agent-web-react` — `@dudko.dev/agent-web-react`, React bindings; its `e2e/` drives the demo.
+- `packages/agent-web-ui` — `@dudko.dev/agent-web-ui`, the framework-free UI logic of the in-browser
+  agent: the event → UI state reducer and its view types, the labels, the pure helpers of the
+  composer and the transcript, voice, saved chats, the security cores of the sandboxed frame and of
+  MCP Apps, the MCP Apps sandbox page for a server (`./mcp-app-sandbox`), the pipeline editor's
+  logic and the canvas's maths, and `styles.css` / `pipeline.css`. No React, no UI framework: the
+  base for the React package and for other front ends (a web component, Vue / Angular / Svelte).
+- `packages/agent-web-react` — `@dudko.dev/agent-web-react`, React bindings (on `agent-web-ui`); its
+  `e2e/` drives the demo.
 - `packages/test-servers` — `@dudko.dev/test-servers` (private, never published): the test
   enterprise IdP, MCP authorization server and MCP server the packages' tests run against, as
   functions and as a CLI. TypeScript run directly by Node (type stripping), no build. Loopback
@@ -82,8 +90,8 @@ private apps and private examples (with their shared package):
   the MCP Apps sandbox page (`/sandbox/v1/<policy>`, 404 elsewhere) the demo AND the app (`/app/`,
   a server whose apps the person turned on) frame so that an app runs on an origin of its own -
   the one source of `/app/*`'s `frame-src`; its allowed hosts already include
-  `https://agent.dudko.dev`. A thin deployment of the React package's `./mcp-app-sandbox`
-  entry (the page, its headers and guards live and are tested there); its own `wrangler.jsonc`
+  `https://agent.dudko.dev`. A thin deployment of `@dudko.dev/agent-web-ui`'s
+  `./mcp-app-sandbox` entry, which the React package re-exports (the page, its headers and guards live and are tested there); its own `wrangler.jsonc`
   (workers.dev only - never a host under dudko.dev, where an app could set cookies for all of
   dudko.dev; the allowed hosts in `vars`), its own Workers Builds project.
   `pnpm nx build site` never builds it (`site` / `demo` do not depend on it; its test pins that).
@@ -160,7 +168,7 @@ pnpm nx test:e2e app         # Playwright over the built app
 pnpm nx <target> <project>   # e.g. pnpm nx test @dudko.dev/agent-web
 ```
 
-Projects: `@dudko.dev/agent`, `@dudko.dev/agent-web`, `@dudko.dev/agent-web-react`,
+Projects: `@dudko.dev/agent`, `@dudko.dev/agent-web`, `@dudko.dev/agent-web-ui`, `@dudko.dev/agent-web-react`,
 `@dudko.dev/test-servers`, `demo`, `app`, `site`, `worker`, `app-sandbox`, `swarm`, `swarm-shared`,
 `swarm-cloudflare`, `swarm-gcp`, `swarm-aws`.
 Targets come from each package's `scripts`: `typecheck`, `format:check`, `format`, `build`, `test`
@@ -177,8 +185,15 @@ tool. Do not infer success from "the change looks right".
   test against the core in this tree. `agent-web` stays a **peer** dependency of the React package
   for users (one core instance per app) — keep the peer range honest when the React package starts
   needing a newer core API.
-- Tests of the two browser packages import from `dist`, the typecheck of the React package reads
-  the core's `dist` types, and the demo aliases the React package's `dist`. That is why `build`
+- `agent-web-ui` is the React package's framework-free half: the React package takes it as a
+  regular `dependency` (`workspace:*`, so hosts get it with the React package), imports it and never
+  bundles it (one copy on a page), and re-exports every name it exported before
+  (`packages/agent-web-react/tests/exports.test.ts` pins the list recorded before the split). Both
+  peer on `agent-web` with the same range. Code that needs no React goes into `agent-web-ui`, with
+  its unit tests; components, hooks and contexts stay in the React package. `apps/app-sandbox`
+  imports `agent-web-ui` directly; the app and the demo keep importing the React package.
+- Tests of the browser packages import from `dist`, the typecheck of the React package reads
+  the core's and the ui package's `dist` types, and the demo aliases the React package's `dist`. That is why `build`
   comes first in `nx.json` (`dependsOn`). Do not add `pretest` / `prebuild` scripts that rebuild —
   two builds of the same `dist` in parallel race.
 - `agent` and `agent-web` take `test-servers` as a `workspace:*` **dev** dependency and import its

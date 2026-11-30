@@ -14,8 +14,12 @@ import {
   type PipelineResult,
   type PipelineValidation,
 } from '@dudko.dev/agent-web'
-import { errMessage } from '../util.js'
-import { createInitialPipelineState, pipelineStateReducer, type PipelineUiState } from './state.js'
+import { errMessage } from '@dudko.dev/agent-web-ui'
+import {
+  createInitialPipelineState,
+  pipelineStateReducer,
+  type PipelineUiState,
+} from '@dudko.dev/agent-web-ui/pipeline'
 
 export interface UsePipelineOptions {
   /**

@@ -71,6 +71,10 @@ export default defineConfig({
             { label: 'Pipeline editor', slug: 'docs/react/pipeline' },
           ],
         },
+        {
+          label: 'Any framework',
+          items: [{ label: '@dudko.dev/agent-web-ui', slug: 'docs/ui' }],
+        },
         { label: 'App', link: '/app/', attrs: { 'data-astro-reload': '' } },
         { label: 'Live demo', link: '/demo/', attrs: { 'data-astro-reload': '' } },
         { label: 'Pipeline editor (live)', link: '/pipeline/', attrs: { 'data-astro-reload': '' } },

@@ -1,6 +1,6 @@
 import type { IUsage } from '@dudko.dev/agent-web'
 import { useLabels, type AgentLabelsOverride } from '../labels.js'
-import { formatTokens } from './format.js'
+import { formatTokens } from '@dudko.dev/agent-web-ui'
 
 export interface UsageBadgeProps {
   usage: IUsage

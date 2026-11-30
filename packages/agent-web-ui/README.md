@@ -1,0 +1,155 @@
+# @dudko.dev/agent-web-ui
+
+[![npm](https://img.shields.io/npm/v/@dudko.dev/agent-web-ui.svg)](https://www.npmjs.com/package/@dudko.dev/agent-web-ui)
+[![license](https://img.shields.io/npm/l/@dudko.dev/agent-web-ui.svg)](https://github.com/dudko-dev/agents/blob/main/LICENSE)
+[![last commit](https://img.shields.io/github/last-commit/dudko-dev/agents.svg?path=packages%2Fagent-web-ui)](https://github.com/dudko-dev/agents/commits/main/packages/agent-web-ui)
+
+**[agent.dudko.dev](https://agent.dudko.dev)** · [live demo](https://agent.dudko.dev/demo/) · [source](https://github.com/dudko-dev/agents/tree/main/packages/agent-web-ui)
+
+The UI logic of [`@dudko.dev/agent-web`](https://www.npmjs.com/package/@dudko.dev/agent-web), the
+in-browser LLM agent, **with no framework**. It is the part of
+[`@dudko.dev/agent-web-react`](https://www.npmjs.com/package/@dudko.dev/agent-web-react) that never
+needed React: what the chat shows, worked out as plain functions and data. Build a front end for
+any framework on it - a web component, Vue, Angular, Svelte, plain DOM - or use it on a server.
+
+- **The headless reducer** - `agentStateReducer` folds the core's `AgentEvent`s into an
+  `AgentUiState`: the plan, the steps and their tool calls, the streamed answer, the transcript,
+  usage, consent requests, a server's questions, the model's questions, subagents, files written,
+  MCP Apps. Pure: no clock, no randomness, no DOM.
+- **Every UI string** - `AgentLabels` / `defaultLabels` / `mergeLabels` (and the pipeline editor's
+  `PipelineLabels`): one object to translate or reword.
+- **The pure helpers** behind the chat: the message box (slash commands, attachments and their
+  refusals, the long-text rule), the files an answer names, the scroll that follows an answer, the
+  consent queue, the question queues, image downscaling, file kinds, formatting.
+- **Voice** - recording over `getUserMedia` + `MediaRecorder` (every track stopped when it ends),
+  a recording as a speech recognizer, reading aloud with the device's voices or a provider's.
+- **Saved chats** - `ChatHistoryStore` (IndexedDB, memory fallback) and the merge of two tabs'
+  saves of one chat.
+- **The security cores**, as strings and plain objects: the sandboxed frame for untrusted HTML,
+  the MCP Apps frame (its policy, its shell, the extension's JSON-RPC bridge) and the MCP Apps
+  sandbox page a server serves on an origin of its own.
+- **The stylesheets** - `styles.css` (the chat) and `pipeline.css` (the pipeline editor): plain
+  CSS, `awr-` classes and `--awr-*` custom properties, light and dark.
+
+It ships no agent logic (the core does that) and draws nothing: a front end draws, this package
+says what to draw. `@dudko.dev/agent-web-react` is built on it and re-exports everything it used to
+export, so a React app keeps importing from the React package.
+
+## Install
+
+```bash
+npm i @dudko.dev/agent-web-ui @dudko.dev/agent-web
+```
+
+`@dudko.dev/agent-web` is a peer dependency (one core per page; the type imports and the few
+runtime helpers this package uses come from it). There is no other dependency. A React app does
+not install this package itself: `@dudko.dev/agent-web-react` depends on it.
+
+## Entries
+
+| Import | What | Imports |
+| --- | --- | --- |
+| `@dudko.dev/agent-web-ui` | the reducer and its types, the labels, the pure helpers, voice, saved chats, the sandboxed frame | the core |
+| `@dudko.dev/agent-web-ui/mcp-app` | MCP Apps on the page's side: the frame's policy and shell, the bridge, the link to a sandbox page, an app's requests | the core |
+| `@dudko.dev/agent-web-ui/mcp-app-sandbox` | the MCP Apps sandbox page for a SERVER (a Worker, Node, Deno, Bun): the page, its headers, a `Request` → `Response` handler | nothing |
+| `@dudko.dev/agent-web-ui/pipeline` | the pipeline editor's logic: the reducer of a pipeline run, the editing helpers, the code generator, the editor's strings | the core |
+| `@dudko.dev/agent-web-ui/canvas` | the generic canvas's maths (viewport, curves, hit tests, layout order) and its strings | nothing |
+| `@dudko.dev/agent-web-ui/styles.css` | the chat's stylesheet | - |
+| `@dudko.dev/agent-web-ui/pipeline.css` | the pipeline editor's stylesheet (stands on its own) | - |
+
+Every entry is ESM and CommonJS with types. The main entry never mentions the core's
+`./mcp` subpath, the MCP SDK, the pipeline code or the MCP Apps frame - not in itself and not in a
+chunk it loads - so a host that uses none of them carries none of them (`tests/entries.test.ts`
+reads the built files).
+
+## The reducer is the seam
+
+Everything a chat shows is a function of the events the agent emitted. Keep a state, fold every
+event into it, draw the state:
+
+```ts
+import { createAgent } from '@dudko.dev/agent-web'
+import { agentStateReducer, createInitialAgentState, defaultLabels } from '@dudko.dev/agent-web-ui'
+
+let state = createInitialAgentState()
+const render = () => {
+  // your framework here: state.status, state.steps, state.messages, state.approvals, …
+  document.querySelector('#status')!.textContent = defaultLabels.status[state.status]
+}
+
+const agent = await createAgent(config)
+await agent.run(goal, {
+  onEvent: (event) => {
+    state = agentStateReducer(state, { type: 'event', event, at: Date.now() })
+    render()
+  },
+})
+```
+
+The reducer never mutates the state it is given: each action gives a new state object, which
+suits any framework's change detection. The actions besides
+`event` are what the host did (`AgentAction`): a status, a reset, a saved chat loaded, the
+notebook, messages that never reached the model, a text sent to a run in another tab. The run's
+own start, steps and end are events (`run.start`, …). `at` is the only clock: the reducer reads
+none of its own. The state is made of plain, exported view types (`StepView`,
+`ToolCallView`, `ApprovalView`, `ElicitationView`, `QuestionView`, `SubagentView`, `ChatMessage`,
+`AppView`, …): see the React package's [docs/chat.md](https://github.com/dudko-dev/agents/blob/main/packages/agent-web-react/docs/chat.md) for what each
+field means - the React components draw exactly these.
+
+What the reducer guarantees, for a UI of your own too: a person's own words given to the model's
+`ask_user` never stay in the steps or a saved chat (`withoutOwnWords`), a server's form and an MCP
+skill's text are never mirrored onto a saved message, and a consent request of an MCP App outlives
+the run that showed it.
+
+## Labels
+
+`defaultLabels` is every string the chat shows; counted phrases are functions so that languages
+with several plural forms can say them. `mergeLabels(defaultLabels, overrides)` merges the nested
+groups key by key. The React package's `<AgentLabelsProvider>` / `useLabels` are this object in a
+React context; a web component or a Vue plugin can do the same with its own mechanism.
+
+## Security boundaries
+
+Three parts of this package are security boundaries. Each guard has a `guard …` test here
+(`tests/files.test.ts`, `tests/apps*.test.ts`, `tests/app-prompts.test.ts`), the React package's
+browser tests run hostile pages and a hostile MCP App against them, and a change needs a mutation
+check.
+
+- **The sandboxed frame** (`buildSandboxedDocument`, `sandboxedCsp`, `sandboxTokens`): untrusted
+  HTML goes into `<iframe sandbox>` WITHOUT `allow-same-origin`, under a policy with no network
+  source, framed by a document of ours whose `frame-src 'none'` is what stops it navigating itself.
+  Never render a workspace file by `blob:` / `data:` URL or as markup.
+- **The MCP Apps frame** (`./mcp-app`): the app's policy from its resource's declared origins ONLY
+  (frames, workers and `<base>` never granted; `'wasm-unsafe-eval'` always, `'unsafe-eval'` never),
+  one inner `sandbox="allow-scripts"` frame, and `McpAppBridge` - an allow-list of methods, their
+  parameters checked, nothing but `ping` before `ui/initialize`.
+- **The sandbox page** (`./mcp-app-sandbox`, for a server): an app on an origin of its own. It
+  binds to the first ancestor on an allowed host that sends `sandbox-resource-ready`, once, relays
+  to exact origins only, and ignores a `sandbox`, `csp` or `permissions` the host sends: the
+  header is the policy, and `frame-ancestors` names the hosts.
+
+```ts
+// A Cloudflare Worker serving the sandbox page
+import { mcpAppSandboxResponse } from '@dudko.dev/agent-web-ui/mcp-app-sandbox'
+
+export default {
+  fetch: (request: Request, env: { HOSTS?: string }) =>
+    mcpAppSandboxResponse(request, { path: '/sandbox/v1', hosts: env.HOSTS }),
+}
+```
+
+How an app runs and what the two modes trade: the React package's
+[docs/chat.md](https://github.com/dudko-dev/agents/blob/main/packages/agent-web-react/docs/chat.md#an-app-on-an-origin-of-its-own).
+
+## Who uses it
+
+- [`@dudko.dev/agent-web-react`](https://github.com/dudko-dev/agents/blob/main/packages/agent-web-react/README.md) - the hook, the context and the components; it
+  imports this package (one copy on a page) and re-exports its names, and ships its stylesheets at
+  `@dudko.dev/agent-web-react/styles.css` and `/pipeline.css`, copied from here.
+- [`apps/app-sandbox`](https://github.com/dudko-dev/agents/tree/main/apps/app-sandbox) - the demo's
+  and the app's MCP Apps sandbox page on Cloudflare, `./mcp-app-sandbox` and nothing else.
+- A web component, Vue / Angular / Svelte bindings: built on this package, not on React.
+
+## License
+
+MIT © Siarhei Dudko

@@ -1,4 +1,3 @@
-import type { SpeechRecognizerLike } from '../hooks/use-speech-to-text.js'
 import {
   micProblemOf,
   startRecording,
@@ -6,6 +5,28 @@ import {
   type Recording,
   type RecordingDeps,
 } from './record.js'
+
+/** The slice of the Web Speech API recognizer `useSpeechToText` (and any other front end) drives. */
+export interface SpeechRecognizerLike {
+  lang: string
+  continuous: boolean
+  interimResults: boolean
+  start(): void
+  stop(): void
+  abort?(): void
+  onresult: ((ev: SpeechResultEventLike) => void) | null
+  /**
+   * `error` is the Web Speech API's code (`not-allowed`, `audio-capture`, `network`, ...) or a
+   * recognizer's own; `message`, when given, is what to say - in the host's words.
+   */
+  onerror: ((ev: { error?: string; message?: string }) => void) | null
+  onend: (() => void) | null
+}
+
+interface SpeechResultEventLike {
+  resultIndex: number
+  results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }>
+}
 
 /** Turn a recording into text: the host's call to a speech-to-text model. */
 export type TranscribeAudio = (

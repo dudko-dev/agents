@@ -15,7 +15,7 @@ import {
   type CanvasHandle,
   type CanvasNode,
 } from '../canvas/Canvas.js'
-import { screenToWorld, snapPoint } from '../canvas/geometry.js'
+import { screenToWorld, snapPoint } from '@dudko.dev/agent-web-ui/canvas'
 import {
   AlertIcon,
   CheckIcon,
@@ -25,9 +25,9 @@ import {
   StopIcon,
   XIcon,
 } from '../components/icons.js'
-import { formatTokens } from '../components/format.js'
-import { errMessage } from '../util.js'
-import { pipelineToCode, type PipelineCodeTarget } from './codegen.js'
+import { formatTokens } from '@dudko.dev/agent-web-ui'
+import { errMessage } from '@dudko.dev/agent-web-ui'
+import { pipelineToCode, type PipelineCodeTarget } from '@dudko.dev/agent-web-ui/pipeline'
 import {
   addEdge,
   addNode,
@@ -41,7 +41,7 @@ import {
   slugifyId,
   uniqueNodeId,
   type PipelineSelection,
-} from './edit.js'
+} from '@dudko.dev/agent-web-ui/pipeline'
 import { CodeIcon, FitIcon, MinusIcon, PlayIcon, TrashIcon, UploadIcon } from './icons.js'
 import { usePipelineLabels, type PipelineLabels, type PipelineLabelsOverride } from './labels.js'
 import { inspectorTitle, PipelineInspector, type PipelineOption } from './PipelineInspector.js'
@@ -51,7 +51,7 @@ import {
   pipelineNodeView,
   type PipelineNodeView,
   type PipelineUiState,
-} from './state.js'
+} from '@dudko.dev/agent-web-ui/pipeline'
 
 /** What the editor needs to run a pipeline and show the run: what `usePipeline` returns. */
 export interface PipelineController extends PipelineUiState {

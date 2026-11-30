@@ -1,6 +1,7 @@
 // The generic canvas: nodes, edges, pan, zoom, connect. It imports nothing from the rest of the
-// package (and nothing from the agent core) - `tests/canvas.test.ts` keeps it that way - so it
-// can be lifted into a package of its own.
+// package (and nothing from the agent core) - only React and its maths and strings in
+// `@dudko.dev/agent-web-ui/canvas`; `tests/canvas.test.ts` keeps it that way - so it can be lifted
+// into a package of its own.
 export { Canvas, CanvasPort, defaultCanvasLabels } from './Canvas.js'
 export type {
   CanvasConnection,
@@ -41,7 +42,7 @@ export {
   snapTo,
   worldToScreen,
   zoomAt,
-} from './geometry.js'
+} from '@dudko.dev/agent-web-ui/canvas'
 export type {
   Curve,
   EdgeCurveOptions,
@@ -50,4 +51,4 @@ export type {
   Rect,
   Size,
   Viewport,
-} from './geometry.js'
+} from '@dudko.dev/agent-web-ui/canvas'

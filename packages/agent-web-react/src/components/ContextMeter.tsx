@@ -1,6 +1,6 @@
 import type { IUsage } from '@dudko.dev/agent-web'
-import type { BudgetView, CompactionView } from '../types.js'
-import { formatTokens } from './format.js'
+import type { BudgetView, CompactionView } from '@dudko.dev/agent-web-ui'
+import { formatTokens } from '@dudko.dev/agent-web-ui'
 
 export interface ContextMeterProps {
   usage: IUsage

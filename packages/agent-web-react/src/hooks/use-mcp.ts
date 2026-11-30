@@ -8,7 +8,7 @@ import {
   elicitationTimeoutOf,
   type ElicitationQueue,
   type PendingElicitation,
-} from '../elicitation.js'
+} from '@dudko.dev/agent-web-ui'
 import type {
   BrowserOAuthProvider,
   BrowserOAuthProviderOptions,
@@ -24,7 +24,7 @@ import type {
   McpProtocolMode,
   McpServerProtocol,
   McpServerResult,
-} from '../mcp-types.js'
+} from '@dudko.dev/agent-web-ui'
 
 export type McpStatus = 'idle' | 'connecting' | 'connected' | 'needs-authorization' | 'error'
 

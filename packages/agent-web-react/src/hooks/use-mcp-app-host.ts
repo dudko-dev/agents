@@ -16,51 +16,13 @@ import {
   type AppDownload,
   type AppLink,
   type McpAppSandboxOptions,
-} from '../mcp-app.js'
-import type { AppView, ApprovalView } from '../types.js'
+  isApprovalOfApp,
+} from '@dudko.dev/agent-web-ui/mcp-app'
+import type { AppView, ApprovalView, McpAppsConnectionLike } from '@dudko.dev/agent-web-ui'
 
-/**
- * The connection's side of MCP Apps, structurally: the core's `ConnectedMcp.apps` (`./mcp`,
- * `apps: true`), or the one `useMcp` / `useMcpServers` return. Every method names the server,
- * and the host always passes the app's OWN server: an app reads and calls only what its server
- * declared.
- */
-export interface McpAppsConnectionLike {
-  readUiResource: (
-    server: string,
-    uri: string,
-    options?: { signal?: AbortSignal },
-  ) => Promise<McpAppResource>
-  appTool: (
-    server: string,
-    name: string,
-  ) =>
-    | {
-        key: string
-        readOnly: boolean
-        description?: string
-        inputSchema?: unknown
-        /** The server's identity on its connection (newer cores): what a grant is kept under. */
-        serverId?: string
-      }
-    | undefined
-  callAppTool: (
-    server: string,
-    name: string,
-    args: Record<string, unknown>,
-    options?: { signal?: AbortSignal },
-  ) => Promise<McpAppToolResult>
-  /**
-   * A resource of that server for a file its app asks to save (a `resource_link`): the core's
-   * `ConnectedMcp.apps.readResource` - `resources/read` on that server, never a fetch. Older
-   * cores have none: a linked file is then refused.
-   */
-  readResource?: (
-    server: string,
-    uri: string,
-    options?: { signal?: AbortSignal; maxBytes?: number },
-  ) => Promise<{ uri: string; mimeType?: string; bytes: Uint8Array }>
-}
+// The connection's side of MCP Apps is a structural type of `@dudko.dev/agent-web-ui`.
+export type { McpAppsConnectionLike }
+export { isApprovalOfApp }
 
 /** A file an app asks to save, as the prompt shows it (the bytes stay with the host). */
 export interface AppDownloadView {
@@ -186,17 +148,6 @@ export interface UseMcpAppHostOptions {
 }
 
 let seq = 0
-
-/**
- * A pending consent request of THIS frame (`ApprovalView.app.frame`, set by `useAgent`); for a
- * request that names no frame (a host's own gate), one of this app's server and resource.
- */
-export const isApprovalOfApp = (approval: ApprovalView, app: AppView): boolean =>
-  approval.status === 'pending' &&
-  approval.app !== undefined &&
-  (approval.app.frame !== undefined
-    ? approval.app.frame === app.id
-    : approval.app.server === app.server && approval.app.resourceUri === app.resourceUri)
 
 const refused = (message: string): McpAppRpcError => new McpAppRpcError(MCP_APP_REFUSED, message)
 

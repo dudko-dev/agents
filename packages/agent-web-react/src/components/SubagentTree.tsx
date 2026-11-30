@@ -1,9 +1,9 @@
 import { Fragment, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useLabels, type AgentLabelsOverride } from '../labels.js'
-import { subagentTree } from '../state.js'
-import type { SubagentNode, SubagentView } from '../types.js'
-import { formatDuration, formatTokens, previewValue } from './format.js'
+import { subagentTree } from '@dudko.dev/agent-web-ui'
+import type { SubagentNode, SubagentView } from '@dudko.dev/agent-web-ui'
+import { formatDuration, formatTokens, previewValue } from '@dudko.dev/agent-web-ui'
 import { AlertIcon, BotIcon, SpinnerIcon, StopIcon } from './icons.js'
 
 /** Render a node yourself; `fallback` is the built-in `<li>` (with its children) — return it, or your own `<li>`. */

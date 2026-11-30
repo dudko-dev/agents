@@ -24,22 +24,27 @@ import {
   type ToolApprovalMode,
   type ToolApprovalRequest,
 } from '@dudko.dev/agent-web'
-import { createApprovalQueue } from '../approval-queue.js'
+import { createApprovalQueue } from '@dudko.dev/agent-web-ui'
 import {
   askUserWith,
   createQuestionQueue,
   questionTimeoutOf,
   type PendingQuestion,
-} from '../questions.js'
+} from '@dudko.dev/agent-web-ui'
 import {
   agentStateReducer,
   agentStatusOf,
   createInitialAgentState,
   lessonsOf,
   pendingApprovalsOf,
-} from '../state.js'
-import type { AgentUiState, ApprovalView, ChatAttachment, ChatMessage } from '../types.js'
-import { errMessage, followOtherTabs, remoteAnswerOf } from '../util.js'
+} from '@dudko.dev/agent-web-ui'
+import type {
+  AgentUiState,
+  ApprovalView,
+  ChatAttachment,
+  ChatMessage,
+} from '@dudko.dev/agent-web-ui'
+import { errMessage, followOtherTabs, remoteAnswerOf } from '@dudko.dev/agent-web-ui'
 
 export interface UseAgentOptions {
   /**

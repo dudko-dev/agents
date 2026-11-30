@@ -42,7 +42,7 @@ export {
   recordingSupported,
   startRecording,
   stopTracks,
-} from './voice/record.js'
+} from '@dudko.dev/agent-web-ui'
 export type {
   MediaRecorderConstructorLike,
   MediaRecorderLike,
@@ -51,9 +51,9 @@ export type {
   Recording,
   RecordingDeps,
   StartRecordingOptions,
-} from './voice/record.js'
-export { createRecordingRecognizer } from './voice/recognizer.js'
-export type { RecordingRecognizerOptions, TranscribeAudio } from './voice/recognizer.js'
+} from '@dudko.dev/agent-web-ui'
+export { createRecordingRecognizer } from '@dudko.dev/agent-web-ui'
+export type { RecordingRecognizerOptions, TranscribeAudio } from '@dudko.dev/agent-web-ui'
 export {
   SpeechOutputError,
   createAudioSpeaker,
@@ -66,7 +66,7 @@ export {
   splitForSpeech,
   voiceFor,
   voicesOf,
-} from './voice/speak.js'
+} from '@dudko.dev/agent-web-ui'
 export type {
   AudioLike,
   AudioSpeakerOptions,
@@ -80,7 +80,7 @@ export type {
   SpeechUtteranceLike,
   SpeechVoiceLike,
   SynthesizeSpeech,
-} from './voice/speak.js'
+} from '@dudko.dev/agent-web-ui'
 export { useCredentials } from './hooks/use-credentials.js'
 export type { UseCredentialsReturn } from './hooks/use-credentials.js'
 export { createWebLLMEngine, useWebLLMModel } from './hooks/use-webllm-model.js'
@@ -99,13 +99,13 @@ export type {
 } from './hooks/use-webllm-model.js'
 
 // ── Chat history, labels (i18n), composer helpers, images ────────────────────
-export { ChatHistoryStore, attachmentsText, chatTitle, newChatId } from './chat-history.js'
+export { ChatHistoryStore, attachmentsText, chatTitle, newChatId } from '@dudko.dev/agent-web-ui'
 export type {
   AttachmentTexts,
   ChatRecord,
   ChatSummary,
   ChatHistoryStoreOptions,
-} from './chat-history.js'
+} from '@dudko.dev/agent-web-ui'
 export { AgentLabelsProvider, defaultLabels, mergeLabels, useLabels } from './labels.js'
 export type { AgentLabels, AgentLabelsOverride, AgentLabelsProviderProps } from './labels.js'
 export {
@@ -141,7 +141,7 @@ export {
   freeAttachmentPath,
   saveAttachments,
   dataUrlParts,
-} from './composer.js'
+} from '@dudko.dev/agent-web-ui'
 export type {
   SlashCommand,
   ComposerAttachment,
@@ -156,9 +156,9 @@ export type {
   TextExcerpt,
   AttachmentFiles,
   SavedAttachments,
-} from './composer.js'
-export { downscaleImage, imageSizeOf } from './image-resize.js'
-export type { DownscaleOptions, ImageSize } from './image-resize.js'
+} from '@dudko.dev/agent-web-ui'
+export { downscaleImage, imageSizeOf } from '@dudko.dev/agent-web-ui'
+export type { DownscaleOptions, ImageSize } from '@dudko.dev/agent-web-ui'
 
 // ── Context ──────────────────────────────────────────────────────────────────
 export { AgentProvider, useAgentContext, useOptionalAgentContext } from './context.js'
@@ -172,15 +172,15 @@ export {
   subagentTree,
   pendingApprovalsOf,
   agentStatusOf,
-} from './state.js'
-export type { AgentAction } from './state.js'
+} from '@dudko.dev/agent-web-ui'
+export type { AgentAction } from '@dudko.dev/agent-web-ui'
 // The form inside an `ElicitationView` (types only: the MCP hooks are the `./mcp` entry).
 export type {
   McpElicitationFieldSchema,
   McpElicitationRequest,
   McpElicitationResult,
   McpElicitationSchema,
-} from './mcp-types.js'
+} from '@dudko.dev/agent-web-ui'
 // The prompt's pure half: a form's fields, the answer and its checks, a link, the countdown.
 export {
   elicitationFields,
@@ -188,7 +188,7 @@ export {
   elicitationInitialDraft,
   elicitationLink,
   formatCountdown,
-} from './elicitation.js'
+} from '@dudko.dev/agent-web-ui'
 export type {
   ElicitationControl,
   ElicitationDraft,
@@ -201,7 +201,7 @@ export type {
   ElicitationOption,
   ElicitationOutcomeReason,
   PendingElicitation,
-} from './elicitation.js'
+} from '@dudko.dev/agent-web-ui'
 export type {
   AgentUiState,
   AgentStatus,
@@ -228,7 +228,7 @@ export type {
   ModelLoadState,
   RemoteRunView,
   ReplanState,
-} from './types.js'
+} from '@dudko.dev/agent-web-ui'
 
 // ── Components (optional, pre-styled — import '@dudko.dev/agent-web-react/styles.css') ─
 export { AgentChat } from './components/AgentChat.js'
@@ -309,9 +309,9 @@ export {
   withCspFirst,
   withPolicyFirst,
   HTML_PREVIEW_MAX_CHARS,
-} from './html-preview.js'
-export type { SandboxedDocumentOptions, SourceToken } from './html-preview.js'
-export { fileKindOf, fileNameOf } from './file-kinds.js'
+} from '@dudko.dev/agent-web-ui'
+export type { SandboxedDocumentOptions, SourceToken } from '@dudko.dev/agent-web-ui'
+export { fileKindOf, fileNameOf } from '@dudko.dev/agent-web-ui'
 export {
   namedFilesOf,
   pathsNamedIn,
@@ -319,11 +319,11 @@ export {
   NAMED_FILES_MAX,
   NAMED_FILES_SCAN_MAX,
   NAMED_FILES_TEXT_MAX,
-} from './named-files.js'
-export type { NamedFilesOptions } from './named-files.js'
-export type { FileKind } from './file-kinds.js'
-export { webSearchOf } from './components/format.js'
-export type { WebSearchResultView, WebSearchView } from './components/format.js'
+} from '@dudko.dev/agent-web-ui'
+export type { NamedFilesOptions } from '@dudko.dev/agent-web-ui'
+export type { FileKind } from '@dudko.dev/agent-web-ui'
+export { webSearchOf } from '@dudko.dev/agent-web-ui'
+export type { WebSearchResultView, WebSearchView } from '@dudko.dev/agent-web-ui'
 export { ToolApprovalPrompt } from './components/ToolApprovalPrompt.js'
 export type { ToolApprovalPromptProps } from './components/ToolApprovalPrompt.js'
 // Pictures open in the page (what <MessageList> does with a thumbnail).
@@ -346,10 +346,10 @@ export {
   followsAfterScroll,
   FOLLOW_LEAVE_PX,
   FOLLOW_REJOIN_PX,
-} from './follow-scroll.js'
-export type { ScrollMeasure } from './follow-scroll.js'
-export { createApprovalQueue } from './approval-queue.js'
-export type { ApprovalQueue } from './approval-queue.js'
+} from '@dudko.dev/agent-web-ui'
+export type { ScrollMeasure } from '@dudko.dev/agent-web-ui'
+export { createApprovalQueue } from '@dudko.dev/agent-web-ui'
+export type { ApprovalQueue } from '@dudko.dev/agent-web-ui'
 export { ElicitationPrompt } from './components/ElicitationPrompt.js'
 export type { ElicitationPromptProps } from './components/ElicitationPrompt.js'
 // The model's questions to the person (ask_user): the queue behind useAgent's answerQuestion,
@@ -364,13 +364,13 @@ export {
   questionOtherOf,
   questionTimeoutOf,
   withoutOwnWords,
-} from './questions.js'
+} from '@dudko.dev/agent-web-ui'
 export type {
   PendingQuestion,
   QuestionOutcomeReason,
   QuestionQueue,
   QuestionQueueOptions,
-} from './questions.js'
+} from '@dudko.dev/agent-web-ui'
 export { QuestionPrompt } from './components/QuestionPrompt.js'
 export type { QuestionPromptProps } from './components/QuestionPrompt.js'
 export { ApprovalModeSwitch } from './components/ApprovalModeSwitch.js'
@@ -481,8 +481,8 @@ export { AppRequestPrompt } from './components/AppRequestPrompt.js'
 export type { AppRequestPromptProps } from './components/AppRequestPrompt.js'
 export { ArmedButton } from './components/ArmedButton.js'
 export type { ArmedButtonProps } from './components/ArmedButton.js'
-export { createPromptArming, PROMPT_ARM_MS } from './prompt-arming.js'
-export type { PromptArming } from './prompt-arming.js'
+export { createPromptArming, PROMPT_ARM_MS } from '@dudko.dev/agent-web-ui'
+export type { PromptArming } from '@dudko.dev/agent-web-ui'
 export { isApprovalOfApp, useMcpAppHost } from './hooks/use-mcp-app-host.js'
 export type {
   AppDownloadView,
@@ -544,7 +544,7 @@ export {
   mcpAppSandboxProxyUrl,
   mcpAppSandboxShellCsp,
   mcpAppSandboxTarget,
-} from './mcp-app.js'
+} from '@dudko.dev/agent-web-ui/mcp-app'
 export type {
   AppDownload,
   AppFileSaverEnv,
@@ -560,7 +560,7 @@ export type {
   McpAppSandboxOptions,
   McpAppSandboxReason,
   McpAppSandboxTarget,
-} from './mcp-app.js'
+} from '@dudko.dev/agent-web-ui/mcp-app'
 export {
   isMcpAppSandboxMessage,
   MCP_APP_POLICY_TOKEN_MAX_CHARS,
@@ -569,9 +569,9 @@ export {
   MCP_APP_SCHEME_PARAM,
   mcpAppColorScheme,
   mcpAppPolicyToken,
-} from './mcp-app-policy.js'
-export type { McpAppColorScheme } from './mcp-app-policy.js'
-export type { AppView } from './types.js'
+} from '@dudko.dev/agent-web-ui/mcp-app'
+export type { McpAppColorScheme } from '@dudko.dev/agent-web-ui/mcp-app'
+export type { AppView } from '@dudko.dev/agent-web-ui'
 export type {
   AppToolCallRequest,
   McpAppCsp,

@@ -1,5 +1,4 @@
-import type { AgentToolSet } from '@dudko.dev/agent-web'
-import type { McpAppsConnectionLike } from './hooks/use-mcp-app-host.js'
+import type { AgentToolSet, McpAppResource, McpAppToolResult } from '@dudko.dev/agent-web'
 
 /**
  * Structural types for the core's OPTIONAL `@dudko.dev/agent-web/mcp` subpath.
@@ -250,4 +249,47 @@ export interface McpModule {
    * than 0.0.12.
    */
   UnauthorizedError?: new (message?: string) => Error
+}
+
+/**
+ * The connection's side of MCP Apps, structurally: the core's `ConnectedMcp.apps` (`./mcp`,
+ * `apps: true`), or the one `useMcp` / `useMcpServers` return. Every method names the server,
+ * and the host always passes the app's OWN server: an app reads and calls only what its server
+ * declared.
+ */
+export interface McpAppsConnectionLike {
+  readUiResource: (
+    server: string,
+    uri: string,
+    options?: { signal?: AbortSignal },
+  ) => Promise<McpAppResource>
+  appTool: (
+    server: string,
+    name: string,
+  ) =>
+    | {
+        key: string
+        readOnly: boolean
+        description?: string
+        inputSchema?: unknown
+        /** The server's identity on its connection (newer cores): what a grant is kept under. */
+        serverId?: string
+      }
+    | undefined
+  callAppTool: (
+    server: string,
+    name: string,
+    args: Record<string, unknown>,
+    options?: { signal?: AbortSignal },
+  ) => Promise<McpAppToolResult>
+  /**
+   * A resource of that server for a file its app asks to save (a `resource_link`): the core's
+   * `ConnectedMcp.apps.readResource` - `resources/read` on that server, never a fetch. Older
+   * cores have none: a linked file is then refused.
+   */
+  readResource?: (
+    server: string,
+    uri: string,
+    options?: { signal?: AbortSignal; maxBytes?: number },
+  ) => Promise<{ uri: string; mimeType?: string; bytes: Uint8Array }>
 }

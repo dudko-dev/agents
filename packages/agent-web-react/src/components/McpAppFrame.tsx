@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { McpAppResource } from '@dudko.dev/agent-web'
 import type { McpAppHost } from '../hooks/use-mcp-app-host.js'
-import type { McpAppColorScheme } from '../mcp-app-policy.js'
+import type { McpAppColorScheme } from '@dudko.dev/agent-web-ui/mcp-app'
 import { useLabels, type AgentLabelsOverride } from '../labels.js'
 import {
   APP_DEFAULT_HEIGHT,
@@ -22,9 +22,9 @@ import {
   mcpAppSandboxTarget,
   type McpAppDisplayMode,
   type McpAppSandboxReason,
-} from '../mcp-app.js'
-import type { AppView } from '../types.js'
-import { errMessage } from '../util.js'
+} from '@dudko.dev/agent-web-ui/mcp-app'
+import type { AppView } from '@dudko.dev/agent-web-ui'
+import { errMessage } from '@dudko.dev/agent-web-ui'
 import { useDialogLayer } from './dialog-layers.js'
 import {
   AlertIcon,

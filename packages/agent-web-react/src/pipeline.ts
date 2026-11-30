@@ -46,7 +46,7 @@ export {
   pipelineStateReducer,
   createInitialPipelineState,
   pipelineNodeView,
-} from './pipeline/state.js'
+} from '@dudko.dev/agent-web-ui/pipeline'
 export type {
   PipelineAction,
   PipelineEdgeView,
@@ -57,7 +57,7 @@ export type {
   PipelineRunStatus,
   PipelineUiState,
   PipelineVisitView,
-} from './pipeline/state.js'
+} from '@dudko.dev/agent-web-ui/pipeline'
 
 // ── Editing a definition, and turning one into code (pure functions) ─────────
 export {
@@ -82,10 +82,10 @@ export {
   uniqueNodeId,
   updateEdge,
   updateNode,
-} from './pipeline/edit.js'
-export type { AutoLayoutOptions, PipelineSelection } from './pipeline/edit.js'
-export { pipelineToCode } from './pipeline/codegen.js'
-export type { PipelineCodeOptions, PipelineCodeTarget } from './pipeline/codegen.js'
+} from '@dudko.dev/agent-web-ui/pipeline'
+export type { AutoLayoutOptions, PipelineSelection } from '@dudko.dev/agent-web-ui/pipeline'
+export { pipelineToCode } from '@dudko.dev/agent-web-ui/pipeline'
+export type { PipelineCodeOptions, PipelineCodeTarget } from '@dudko.dev/agent-web-ui/pipeline'
 
 // ── Labels (i18n) ────────────────────────────────────────────────────────────
 export {

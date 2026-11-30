@@ -19,7 +19,7 @@ import {
   updateEdge,
   updateNode,
   type PipelineSelection,
-} from './edit.js'
+} from '@dudko.dev/agent-web-ui/pipeline'
 import { TrashIcon } from './icons.js'
 import { usePipelineLabels, type PipelineLabels, type PipelineLabelsOverride } from './labels.js'
 

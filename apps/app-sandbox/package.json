@@ -15,7 +15,7 @@
     "format:check": "prettier --check \"src/**/*.ts\" \"tests/**/*.ts\" \"scripts/*.mjs\""
   },
   "devDependencies": {
-    "@dudko.dev/agent-web-react": "workspace:*",
+    "@dudko.dev/agent-web-ui": "workspace:*",
     "@types/node": "^22.9.0",
     "esbuild": "^0.28.2",
     "prettier": "^3.10.1",

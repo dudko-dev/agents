@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import type { ComponentType, CSSProperties, MouseEvent, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { VirtualFileSystem } from '@dudko.dev/agent-web'
-import { ChatHistoryStore } from '../chat-history.js'
+import { ChatHistoryStore } from '@dudko.dev/agent-web-ui'
 import { useOptionalAgentContext } from '../context.js'
 import type { UseAgentReturn } from '../hooks/use-agent.js'
 import { useFollowScroll } from '../hooks/use-follow-scroll.js'
@@ -12,8 +12,8 @@ import {
   type AppRequestView,
   type McpAppsConnectionLike,
 } from '../hooks/use-mcp-app-host.js'
-import type { McpAppSandboxOptions } from '../mcp-app.js'
-import type { AppView, ChatMessage } from '../types.js'
+import type { McpAppSandboxOptions } from '@dudko.dev/agent-web-ui/mcp-app'
+import type { AppView, ChatMessage } from '@dudko.dev/agent-web-ui'
 import { AppRequestPrompt } from './AppRequestPrompt.js'
 import { McpAppFrame, McpAppLine } from './McpAppFrame.js'
 import { AgentLabelsProvider, useLabels, type AgentLabelsOverride } from '../labels.js'
