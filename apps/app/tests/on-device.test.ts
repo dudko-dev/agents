@@ -948,7 +948,7 @@ describe('roles: #177’s keys decide - no Auto role while a cloud or native mod
     models: parseLocalModels(fixture('local-models.json').ollama),
   }
 
-  test('WebLLM and one cloud provider: every role the cloud’s, in either order (mutation: WebLLM with native tools / as cloud → fails)', () => {
+  test('WebLLM and one cloud provider: every role the cloud’s, in either order (mutation: WebLLM with native tool calls → fails)', () => {
     for (const listings of [
       [device, cloud],
       [cloud, device],
