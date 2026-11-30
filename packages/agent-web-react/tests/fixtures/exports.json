@@ -1507,5 +1507,68 @@
       "mcpAppSandboxResponse",
       "parseMcpAppSandboxHosts"
     ]
+  },
+  "markdown": {
+    "esm": {
+      "MARKDOWN_CACHE_MAX": "number",
+      "MARKDOWN_LONG_CELL": "number",
+      "Markdown": "object",
+      "emptyMarkdownStream": "function",
+      "isMarkdownPath": "function",
+      "markdownCellIsLong": "function",
+      "markdownContent": "function",
+      "markdownFileContent": "function",
+      "markdownPlainText": "function",
+      "markdownSettled": "function",
+      "parseMarkdown": "function",
+      "parseMarkdownCached": "function",
+      "parseMarkdownInline": "function",
+      "parseMarkdownStreaming": "function",
+      "safeHref": "function",
+      "workspaceLinkPath": "function"
+    },
+    "cjs": {
+      "MARKDOWN_CACHE_MAX": "number",
+      "MARKDOWN_LONG_CELL": "number",
+      "Markdown": "object",
+      "emptyMarkdownStream": "function",
+      "isMarkdownPath": "function",
+      "markdownCellIsLong": "function",
+      "markdownContent": "function",
+      "markdownFileContent": "function",
+      "markdownPlainText": "function",
+      "markdownSettled": "function",
+      "parseMarkdown": "function",
+      "parseMarkdownCached": "function",
+      "parseMarkdownInline": "function",
+      "parseMarkdownStreaming": "function",
+      "safeHref": "function",
+      "workspaceLinkPath": "function"
+    },
+    "types": [
+      "MARKDOWN_CACHE_MAX",
+      "MARKDOWN_LONG_CELL",
+      "Markdown",
+      "MarkdownAlign",
+      "MarkdownBlock",
+      "MarkdownInline",
+      "MarkdownListBlock",
+      "MarkdownListItem",
+      "MarkdownProps",
+      "MarkdownStream",
+      "emptyMarkdownStream",
+      "isMarkdownPath",
+      "markdownCellIsLong",
+      "markdownContent",
+      "markdownFileContent",
+      "markdownPlainText",
+      "markdownSettled",
+      "parseMarkdown",
+      "parseMarkdownCached",
+      "parseMarkdownInline",
+      "parseMarkdownStreaming",
+      "safeHref",
+      "workspaceLinkPath"
+    ]
   }
 }

@@ -326,3 +326,57 @@ test('package.json exposes ./mcp-app-sandbox with types for both module systems'
     assert.ok(readFileSync(new URL(`../${target}`, import.meta.url)), `${target} exists`)
   }
 })
+
+// ── ./markdown ───────────────────────────────────────────────────────────────
+// `<AgentChat>` draws answers as plain text unless the host passes `renderContent`, so the
+// Markdown renderer is an entry of its own: nothing of it in the main entry (whose size stays as
+// it was), and the entry imports the main entry - never a copy of it: its file links read the
+// transcript's listing context, which a second copy (CJS splits nothing) would not see.
+
+test('main entry (and every chunk it loads) carries no Markdown code', () => {
+  for (const file of mainGraph()) {
+    assert.doesNotMatch(
+      read(file),
+      /parseMarkdown|markdownContent|markdownFileContent|awr-md|@dudko\.dev\/agent-web-ui\/markdown|agent-web-react\/markdown/,
+      `${file} must not carry the Markdown renderer or parser`,
+    )
+  }
+  for (const name of ['Markdown', 'markdownContent', 'markdownFileContent', 'parseMarkdown']) {
+    assert.equal(name in main, false, `${name} lives in @dudko.dev/agent-web-react/markdown`)
+  }
+})
+
+test('the markdown entry imports React, the ui package, and THIS package - never a copy of it', async () => {
+  const statements = /^(?:import|export)\b[^;'"]*?from\s*["']([^"']+)["']/gm
+  const allowed =
+    /^(react|react\/jsx-runtime|@dudko\.dev\/agent-web-ui|@dudko\.dev\/agent-web-ui\/markdown|@dudko\.dev\/agent-web-react)$/
+  const targets = [...read('markdown.js').matchAll(statements)].map((m) => m[1])
+  for (const target of targets) assert.match(target, allowed, `markdown.js imports ${target}`)
+  assert.ok(targets.includes('@dudko.dev/agent-web-react'), 'the main entry, imported')
+  const required = [...read('markdown.cjs').matchAll(/require\(["']([^"']+)["']\)/g)].map(
+    (m) => m[1],
+  )
+  assert.deepEqual([...new Set(required)].sort(), [
+    '@dudko.dev/agent-web-react',
+    '@dudko.dev/agent-web-ui/markdown',
+    'react',
+    'react/jsx-runtime',
+  ])
+  for (const file of ['markdown.js', 'markdown.cjs']) {
+    // The file link and its listing context are the main entry's: defined there only.
+    assert.doesNotMatch(
+      read(file),
+      /WorkspaceListingProvider|createContext|function WorkspaceFileLink|WorkspaceFileLink\s*=/,
+      `${file} must not bundle the main entry`,
+    )
+  }
+  const md = (await import('../dist/markdown.js')) as Record<string, unknown>
+  const require = createRequire(import.meta.url)
+  const cjs = require('../dist/markdown.cjs') as Record<string, unknown>
+  for (const mod of [md, cjs]) {
+    assert.equal(typeof mod.Markdown, 'object', 'Markdown (a memo component)')
+    for (const name of ['markdownContent', 'markdownFileContent', 'parseMarkdown', 'safeHref']) {
+      assert.equal(typeof mod[name], 'function', name)
+    }
+  }
+})

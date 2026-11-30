@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { BrowserAgentConfig, ModelInput } from '@dudko.dev/agent-web'
 import { createFileTools, type AgentToolSet } from '@dudko.dev/agent-web-react'
 import { useMcpServers } from '@dudko.dev/agent-web-react/mcp'
+import { Markdown } from '@dudko.dev/agent-web-react/markdown'
 import {
   nodeResolver,
   PipelineEditor,
@@ -14,7 +15,6 @@ import { buildCloudModel } from '../cloud'
 import { McpPanel } from '../components/McpPanel'
 import { Settings } from '../components/Settings'
 import { DEMO_URL } from '../links'
-import { Markdown } from '../markdown'
 import markUrl from '../mark.svg'
 import { isLocal, MODELS } from '../models'
 import { allSkills, SEARCH_CREDENTIAL, useDemoSettings, useSettingsConfig } from '../settings'

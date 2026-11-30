@@ -37,7 +37,8 @@ every name it exported before (its `tests/exports.test.ts` pins the list).
 
 - Entries (tsup): `src/index.ts` (`.`), `src/mcp-app-entry.ts` (`./mcp-app`),
   `src/mcp-app-sandbox.ts` (`./mcp-app-sandbox`), `src/pipeline.ts` (`./pipeline`),
-  `src/canvas/index.ts` (`./canvas`); `styles.css` and `pipeline.css` copied verbatim into `dist`.
+  `src/canvas/index.ts` (`./canvas`), `src/markdown/index.ts` (`./markdown`); `styles.css` and
+  `pipeline.css` copied verbatim into `dist`.
   The entries are `export *` of their modules: everything a module exports is public.
 - `src/state.ts` — `agentStateReducer`, `createInitialAgentState`, `AgentAction`, the small
   selectors (`agentStatusOf`, `pendingApprovalsOf`, `subagentTree`, `lessonsOf`, …).
@@ -93,6 +94,17 @@ every name it exported before (its `tests/exports.test.ts` pins the list).
   `AgentLabels`).
 - `src/canvas/` — the generic canvas's maths (`geometry.ts`) and strings (`labels.ts`). It knows
   nothing about agents and imports NOTHING (`tests/canvas.test.ts`): liftable as it is.
+- `src/markdown/` — the answers' Markdown as a tree (`./markdown`; imports nothing but
+  `workspacePathOf` from `named-files.ts`): `parse.ts` (`parseMarkdown`, `parseMarkdownInline`,
+  `safeHref`, `workspaceLinkPath`, the `Markdown*` node types), `stream.ts` (a text still being
+  written: `markdownSettled`, `parseMarkdownStreaming`, `emptyMarkdownStream` - nothing drawn
+  changes its kind or gets shorter; a new construct in `parse.ts` needs its rule here), `render.ts`
+  (what every renderer needs: `parseMarkdownCached`, `markdownPlainText`, `markdownCellIsLong`).
+  Moved from the app (`apps/app/src/ui/markdown/`), its tests with it (`tests/markdown.test.ts`,
+  `tests/markdown-stream.test.ts`; `tests/helpers/long-answer.ts` is a copy of the app's, whose
+  `e2e/jitter.spec.ts` streams it - keep the two the same). The React renderer is the React
+  package's `src/markdown/Markdown.tsx` (`@dudko.dev/agent-web-react/markdown`); its look is the
+  `awr-md` block of `styles.css`, every rule under `:where()` (no weight: a host's own rules win).
 - `src/styles.css` / `src/pipeline.css` — `awr-` classes, `--awr-*` custom properties, light +
   dark defaults, `[data-awr-theme]`. `pipeline.css` stands on its own (no `@import`; the React
   package's `tests/entries.test.ts` checks its names). The React package copies both from this
@@ -146,6 +158,17 @@ test must fail with its guard taken out. Never weaken one to make a test pass.
   No core, no import but the policy module: `tests/entries.test.ts` checks the entry and its
   chunks. `apps/app-sandbox` deploys it; the demo's Vite servers mount it (through the React
   package's re-export).
+- **The Markdown parser** (`src/markdown/`, `./markdown`): model output is untrusted. Raw HTML is
+  text (no node is markup or carries an attribute); a link only through `safeHref` (`http(s)://`
+  or `mailto:` then no blank, never decoded - every other scheme, relative and protocol-relative
+  addresses and their obfuscated forms are text); a file link only to a workspace path,
+  percent-decoded BEFORE `workspacePathOf`; a link's words hold no link (`words`); no picture
+  (`![a](…)` is `!` and a link - what the app did); LINEAR on any text (code spans in one pass,
+  brackets and destinations from lookups, a destination read once for all the `[` before it,
+  `DEST_MAX` / `TITLE_MAX`, list nesting at most `LIST_NESTING_MAX` levels - deeper items are items
+  of the last level, never dropped). Tests: `tests/markdown.test.ts` (`guard: …` and the "time"
+  blocks - growth, never absolute milliseconds, except a bound of seconds), with a mutation check
+  each; what the React renderer puts on the page: the React package's `tests/markdown.test.ts`.
 - **The model's questions and a server's questions** are consent boundaries too:
   `withoutOwnWords` and the elicitation queue each have tests and a mutation check
   (`tests/questions.test.ts`, `tests/elicitation.test.ts`).

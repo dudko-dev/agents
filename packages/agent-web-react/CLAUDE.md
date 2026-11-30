@@ -238,6 +238,28 @@ against its production build.
     `tests/pipeline.test.ts` here fails when a key is missing from `docs/pipeline.md`).
   - `agent-web-ui/src/pipeline.css` — its stylesheet, separate from `styles.css` and standing on its own (same
     `awr-` prefix, same `--awr-*` tokens with the same light + dark defaults), copied to `dist`.
+- `src/markdown.ts` — the **`./markdown` entry**: the answers' Markdown. `src/markdown/Markdown.tsx`
+  (moved from the app's `ui/markdown/`): `<Markdown text streaming? className?>` (React elements of
+  the ui package's tree - `@dudko.dev/agent-web-ui/markdown`, re-exported by the entry -, never
+  HTML; `streaming` through `parseMarkdownStreaming`, finished texts through `parseMarkdownCached`;
+  a `<div class="awr-md">`, tables in `.awr-md__table`, long cells `.awr-md__cell--long`; the look is
+  the ui package's `:where(.awr-md)` block of `styles.css`), `markdownContent` (`renderContent`: the
+  assistant's answers through it, the person's text and an error as text), `markdownFileContent` /
+  `isMarkdownPath` (`renderFileContent`: a `.md` / `.markdown` file). NOT in `src/index.ts`:
+  `<AgentChat>`'s default stays plain text and the main entry's size as it was
+  (`tests/entries.test.ts`: no Markdown code in it or its chunks). Its file links are the MAIN
+  entry's `WorkspaceFileLink` and listing context: `Markdown.tsx` imports `../index.js`, and
+  `tsup.config.ts`' `markdownImportsMain` plugin makes that the package itself
+  (`@dudko.dev/agent-web-react`, external) - bundled, the CJS build (no splitting) would carry a
+  second context the transcript never provides; `tests/entries.test.ts` fails on a copy. The app
+  and the demo alias `@dudko.dev/agent-web-react/markdown` to `dist/markdown.js` (the demo's
+  `tsconfig.json` too). Guards (a test each, with a mutation check): no markup from a string (the
+  source and the build scanned), every `<a>` `http(s)` / `mailto` with `target="_blank"
+  rel="noreferrer noopener"`, every attribute the renderer's own, no `<img>`, no link or control
+  inside a link's words, a file link outside a transcript its words - `tests/markdown.test.ts`; the
+  parser's in the ui package's `tests/markdown*.test.ts`; in a browser, the app's
+  `e2e/workspace-links.spec.ts` / `e2e/jitter.spec.ts` and this package's `e2e/files.spec.ts` (a
+  `.md` file's preview in the demo).
 - `src/context.tsx` — `AgentProvider` + `useAgentContext`.
 - `src/components/` — `AgentChat` (panel: history sidebar, transcript,
   composer, files panel; slots / render props / components / theme),

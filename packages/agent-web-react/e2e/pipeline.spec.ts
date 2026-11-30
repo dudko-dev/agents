@@ -321,7 +321,7 @@ test('a run lights the nodes up in order, takes the route, loops once and shows 
   }
   const final = page.locator('.awr-presults__final')
   await expect(final).toContainText('Draft two, published.')
-  await expect(final.locator('strong:not(.md-h)')).toHaveText('published')
+  await expect(final.locator('.awr-md strong')).toHaveText('published')
   await expect(page.locator('.awr-pvisit__name')).toHaveText([
     'Writer',
     'Reviewer',

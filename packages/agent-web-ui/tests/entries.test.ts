@@ -276,3 +276,71 @@ test('package.json: every entry for both module systems, the stylesheets, peers 
     directory: 'packages/agent-web-ui',
   })
 })
+
+// ── ./markdown ───────────────────────────────────────────────────────────────
+// The answers' Markdown as a tree: its own entry, importing nothing but its own chunks (no core,
+// no framework), and nothing of it in the main entry - a host without Markdown does not carry it.
+
+test('the markdown entry imports nothing but its own chunks (ESM and CJS)', async () => {
+  for (const file of graphOf('markdown.js')) {
+    for (const [, target] of read(file).matchAll(statements)) {
+      assert.match(target, /^\.\/chunk-[\w-]+\.js$/, `${file} imports ${target}`)
+    }
+    assert.doesNotMatch(read(file), /import\(/, `${file} has no dynamic import`)
+  }
+  assert.deepEqual(
+    requiresOf('markdown.cjs').filter((t) => !t.startsWith('./')),
+    [],
+    'the CJS build requires nothing',
+  )
+  const md = (await import('../dist/markdown.js')) as Record<string, unknown>
+  const require = createRequire(import.meta.url)
+  const cjs = require('../dist/markdown.cjs') as Record<string, unknown>
+  for (const name of [
+    'parseMarkdown',
+    'parseMarkdownInline',
+    'parseMarkdownStreaming',
+    'emptyMarkdownStream',
+    'markdownSettled',
+    'parseMarkdownCached',
+    'markdownPlainText',
+    'markdownCellIsLong',
+    'safeHref',
+    'workspaceLinkPath',
+  ]) {
+    assert.equal(typeof md[name], 'function', name)
+    assert.equal(typeof cjs[name], 'function', `${name} (CJS)`)
+  }
+})
+
+test('main entry (and every chunk it loads) carries nothing of the Markdown parser', () => {
+  for (const file of [...graphOf('index.js'), 'index.cjs']) {
+    assert.doesNotMatch(
+      read(file),
+      /parseMarkdown|markdownSettled|LIST_NESTING_MAX|safeHref/,
+      `${file} must not carry the Markdown parser`,
+    )
+  }
+  for (const name of ['parseMarkdown', 'parseMarkdownStreaming', 'safeHref']) {
+    assert.equal(name in main, false, `${name} lives in ./markdown`)
+  }
+})
+
+test('package.json declares ./markdown for both module systems', () => {
+  const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
+    exports: Record<
+      string,
+      { import: { types: string; default: string }; require: { types: string; default: string } }
+    >
+  }
+  const entry = pkg.exports['./markdown']
+  assert.ok(entry, './markdown is declared')
+  for (const target of [
+    entry.import.types,
+    entry.import.default,
+    entry.require.types,
+    entry.require.default,
+  ]) {
+    assert.ok(readFileSync(new URL(`../${target}`, import.meta.url)), `${target} exists`)
+  }
+})

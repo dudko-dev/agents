@@ -10,7 +10,8 @@ package, five private apps and private examples (with their shared package):
   agent: the event → UI state reducer and its view types, the labels, the pure helpers of the
   composer and the transcript, voice, saved chats, the security cores of the sandboxed frame and of
   MCP Apps, the MCP Apps sandbox page for a server (`./mcp-app-sandbox`), the pipeline editor's
-  logic and the canvas's maths, and `styles.css` / `pipeline.css`. No React, no UI framework: the
+  logic and the canvas's maths, the answers' Markdown as a tree (`./markdown`: the parser the React
+  package's `./markdown` renderer draws, and the app and the demo use), and `styles.css` / `pipeline.css`. No React, no UI framework: the
   base for the React package and for other front ends (a web component, Vue / Angular / Svelte).
 - `packages/agent-web-react` — `@dudko.dev/agent-web-react`, React bindings (on `agent-web-ui`); its
   `e2e/` drives the demo.

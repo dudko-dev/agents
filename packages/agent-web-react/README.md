@@ -414,6 +414,23 @@ subpath the decision is yours:
 > `describeMcpResult`, `isUnauthorizedError`) and types (`McpStatus`,
 > `McpAuthMode`, `McpServerView`, …) moved: change the import path, nothing else.
 
+## Markdown answers live in their own subpath
+
+```tsx
+import { markdownContent, markdownFileContent } from '@dudko.dev/agent-web-react/markdown'
+
+<AgentChat renderContent={markdownContent} renderFileContent={markdownFileContent} />
+```
+
+`<AgentChat>` draws answers as plain text unless you pass `renderContent`. `…/markdown` has the
+package's renderer: `<Markdown text streaming? className?>` (React elements, never HTML; streamed
+answers drawn without jumps; tables, lists, code, quotes, links), `markdownContent` (the
+assistant's answers through it, the person's text and errors as text) and `markdownFileContent`
+(a `.md` file's preview). Links only to `http(s)` / `mailto`, raw HTML as text, no picture loaded,
+a link to a workspace file opened in the page, linear on any text. The main entry carries none of
+it. The parser itself is `@dudko.dev/agent-web-ui/markdown` (re-exported here), for a renderer of
+another front end. See [docs/chat.md](docs/chat.md#markdown-answers).
+
 ## Pipelines: an editor on a canvas
 
 ```tsx
@@ -872,6 +889,7 @@ use them standalone. The full guide: [docs/chat.md](docs/chat.md).
 | `<ImageViewer>` / `<ImageThumb>` | A picture opened over the chat, in the page (never in a new window): fitted to the screen, previous / next within its message (arrows, swipe), zoom, Download as a file; a modal dialog with a focus trap, Esc / backdrop / close. Every picture `<MessageList>` draws is an `<ImageThumb>`; `<AgentChat imageViewer={false}>` keeps the old link in a new tab, `renderImageViewer` draws your own. See [docs/chat.md](docs/chat.md#pictures-open-in-the-page-the-image-viewer). |
 | `<FileChips>` / `<FileChip>` | The files an answer wrote to the workspace (the core's `file.written` / `file.deleted`), as chips: name, kind, size, open, download; an inline preview (text with line numbers, a picture, your own rendering through `renderFileContent`), and an `.html` file in a sandboxed frame with Preview / Source. `<MessageList files showFileChips htmlPreview renderFile renderFileContent>` places them under the answer. |
 | `<NamedFileChips>` | The workspace files a finished answer NAMES without having written them - an absolute path as a whole inline code span or as a Markdown link / image destination, not in a fenced code block (`pathsNamedIn`) - as chips under it ("2 files in this answer"): only a path that is a file of the workspace's listing (nothing read or fetched to find out; `namedFilesOf`), in the order named, at most 12 (`NAMED_FILES_MAX`); a picture opens in the image viewer, the rest as `<FileChips>` previews them; one deleted later shows as gone. `<MessageList files showNamedFiles>` / `<AgentChat showNamedFiles>` (default: the value of `showFileChips`; label `filesNamed`); the transcript lists the workspace once for all its chips; the scan is linear and reads an answer's first 100,000 characters (`NAMED_FILES_TEXT_MAX`). See [docs/chat.md](docs/chat.md#files-an-answer-names). |
+| `<Markdown>` | An answer's Markdown as React elements, from `@dudko.dev/agent-web-react/markdown` (`text`, `streaming`, `className`), with `markdownContent` / `markdownFileContent` for `<AgentChat renderContent renderFileContent>`. See [Markdown answers](#markdown-answers-live-in-their-own-subpath). |
 | `<WorkspaceFileLink>` | A link in an answer to a workspace file, for a host's Markdown renderer: `<WorkspaceFileLink path text>{words}</WorkspaceFileLink>` - the words, link-styled, as a `<span role="button">` that wraps like the text around it (click, Enter, Space; never an `<a href>`, nothing navigated or fetched) and opens the file in the page: a picture in the image viewer, any other kind in the chips' preview (SVG as source or as your `renderFileContent` draws it, HTML only in the sandboxed frame) in a dialog over the chat that keeps the file it opened (deleted meanwhile: said there). Only a file of the transcript's one listing (`<MessageList files>`, kept while `showFileChips` or `showNamedFiles` is on); a path the workspace does not have is the words as plain text. Label `fileLinkOpen`. See [docs/chat.md](docs/chat.md#files-an-answer-names). |
 | `<SandboxedFrame>` / `<SourceView>` | Untrusted HTML inside chrome the host draws: `<iframe sandbox>` without `allow-same-origin`, by `srcdoc`, no network, fixed height (`html`, `scripts`, `title`, `label`, `actions`, `footer`, `height`) / a file's text with line numbers, never markup. See [the boundary](#the-html-preview-is-a-security-boundary). |
 | `<ToolApprovalPrompt>` | Consent cards (Allow once / Always / Deny; no "Always" on a request an `'ask'` rule asked - `approval.rule`: the core asks it every time; `allowRemember` - a boolean, or a function per request - leaves "Always" out, or offers it there too); a helper's request says which helper asks (`showHelper`); an MCP App's says the APP asks, with the server's own tool name; an MCP server's skill gets its own card (the server, the skill, a collapsed preview of its text - `showSkillPreview` - and Allow once / Always for this server / Deny). |

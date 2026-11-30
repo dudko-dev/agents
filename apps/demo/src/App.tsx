@@ -18,6 +18,7 @@ import {
 // The MCP hooks live behind their own subpath: a host that never imports it never needs
 // `@modelcontextprotocol/client` in its build.
 import { useMcpServers } from '@dudko.dev/agent-web-react/mcp'
+import { markdownContent, markdownFileContent } from '@dudko.dev/agent-web-react/markdown'
 import { APP_SANDBOX } from './app-sandbox'
 import { ANALYST_PROMPT, engineTools } from './chess/analyst-tools'
 import { ChessPanel } from './chess/ChessPanel'
@@ -31,7 +32,6 @@ import { MODELS } from './models'
 import { useNotesBoard } from './notes'
 import { LABELS } from './i18n'
 import { PIPELINE_URL } from './links'
-import { Markdown } from './markdown'
 import markUrl from './mark.svg'
 import {
   enabledSkillsFor,
@@ -454,11 +454,11 @@ export const App = () => {
       ) : (
         fallback
       ),
-    // Answers are Markdown — render them (any renderer plugs in here).
-    renderContent: (m) => (m.role === 'assistant' ? <Markdown text={m.content} /> : m.content),
+    // Answers are Markdown: the package's renderer (`./markdown`), streamed while written; what
+    // the person typed stays as typed. Any other renderer plugs in here.
+    renderContent: markdownContent,
     // A Markdown file the agent wrote is rendered the same way in its chip's preview.
-    renderFileContent: (f, text) =>
-      /\.(md|markdown)$/i.test(f.path) ? <Markdown text={text} /> : undefined,
+    renderFileContent: markdownFileContent,
   }
   const composer = (placeholder: string): AgentChatProps['composer'] => ({
     // The tabs' own placeholders are English: another language shows its label instead.
