@@ -60,6 +60,32 @@ test('every entry imports the core and its own chunks only: no React, no framewo
   }
 })
 
+test('no entry but ./pipeline imports the core statically: a remote chat never loads it', () => {
+  // A bundler that keeps ONE export of the core keeps all its top-level code - the AI SDK, zod,
+  // the providers. The reducer, the file kinds, MCP Apps and the remote controller use copies
+  // (src/core-copies.ts, mcpAppPolicyOrigin) or nothing; the local controller, the chat history
+  // and the other-tab notices import the core when they need it (`loadAgentCore`, dynamic).
+  const staticCore = /(?:\bfrom\s*|(?:^|[;\n}])\s*import\s*)["']@dudko\.dev\/agent-web["']/
+  const files = new Set(
+    [
+      'index',
+      'mcp-app',
+      'mcp-app-sandbox',
+      'canvas',
+      'controller',
+      'markdown',
+      'locales/index',
+    ].flatMap((entry) => graphOf(`${entry}.js`)),
+  )
+  for (const file of files) {
+    assert.doesNotMatch(read(file), staticCore, `${file} imports the core statically`)
+  }
+  // The core is still there for the agent built in the page: one dynamic import of it.
+  assert.ok([...files].some((f) => /import\(\s*["']@dudko\.dev\/agent-web["']\s*\)/.test(read(f))))
+  // The pipeline editor's logic needs the core's pipeline API: its own entry, never the chat's.
+  assert.match(read('pipeline.js'), staticCore)
+})
+
 test('main entry (ESM and CJS, and every chunk it loads) never references the core MCP subpath', () => {
   for (const file of [...graphOf('index.js'), 'index.cjs']) {
     assert.doesNotMatch(
@@ -246,7 +272,7 @@ test('main entry (and every chunk it loads) builds no agent: the controller is .
   }
 })
 
-test('the controller entry: the core and its own chunks; createAgentController and its initial snapshot', async () => {
+test('the controller entry: its own chunks (the core imported dynamically); createAgentController and its initial snapshot', async () => {
   for (const file of graphOf('controller.js')) {
     for (const [, target] of read(file).matchAll(statements)) {
       assert.match(
@@ -256,7 +282,9 @@ test('the controller entry: the core and its own chunks; createAgentController a
       )
     }
   }
-  assert.deepEqual(requiresOf('controller.cjs'), ['@dudko.dev/agent-web'])
+  // CommonJS too: no require of the core, only its dynamic import (when an agent is built).
+  assert.deepEqual(requiresOf('controller.cjs'), [])
+  assert.match(read('controller.cjs'), /import\(\s*["']@dudko\.dev\/agent-web["']\s*\)/)
   const controller = (await import('../dist/controller.js')) as Record<string, unknown>
   for (const name of ['createAgentController', 'createInitialAgentSnapshot']) {
     assert.equal(typeof controller[name], 'function', `${name} is exported`)

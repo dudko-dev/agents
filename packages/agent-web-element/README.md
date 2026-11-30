@@ -304,7 +304,11 @@ With `backend` the chat is, unless you say otherwise: **text only** (`text-only=
 chats** (`history`; the conversation is the server's session), **no consent-mode chip** and **no
 context meter** (the server's settings), **no "Always allow"** (on a server every call is decided
 on its own). `agent` is `undefined`; `run(text)`, `stop()` and `reset()` (a new session with the
-next message) work as on a local agent. The gateway's CORS must allow your page's origin
+next message) work as on a local agent. Nothing of the in-browser agent is loaded either: the element
+imports the core only to build an agent in the page (a dynamic import, never taken with `backend`),
+so your bundler leaves the core, the AI SDK and zod in a chunk the page never fetches - and without
+a bundler, the import map needs no entry for `@dudko.dev/agent-web`. The support chat of
+agent.dudko.dev is this: 182 KiB gzip on its first open, React and the chat. The gateway's CORS must allow your page's origin
 (`CORS_ORIGINS`). Details: the React package's
 [docs/chat.md](https://agent.dudko.dev/docs/react/chat/#an-agent-on-a-server-the-swarms-gateway).
 

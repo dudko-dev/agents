@@ -53,6 +53,22 @@ test('browser build: one entry, only the core imported; languages are chunks bes
   assert.ok(files.some((f) => /\/ru-[A-Z0-9]+\.js$/.test(f) && read(f).includes('Отправить')))
 })
 
+/** A STATIC import of the core (`from "…"`, or a bare `import "…"`); `import("…")` is not one. */
+const staticCoreImport = /(?:\bfrom\s*|(?:^|[;\n}])\s*import\s*)["']@dudko\.dev\/agent-web["']/
+
+test('the core is only a dynamic import: a page with `backend` never loads the in-browser agent', () => {
+  // The chat on a server (`backend`) needs nothing of the core at run time; the agent built in
+  // the page (`config`) imports it when it is built (the ui package's `loadAgentCore`). A static
+  // import would put the core - the AI SDK, zod, the providers - into every page's first chunk.
+  for (const f of [...js(''), ...js('browser/')]) {
+    assert.doesNotMatch(read(f), staticCoreImport, `${f} imports the core statically`)
+  }
+  // ... and it is still imported, dynamically, for the agent built in the page.
+  assert.ok(
+    js('browser/').some((f) => /import\(\s*["']@dudko\.dev\/agent-web["']\s*\)/.test(read(f))),
+  )
+})
+
 test('no file names the MCP SDK or the core’s ./mcp, or a model provider', () => {
   for (const f of [...js(''), ...js('browser/')]) {
     const code = read(f)

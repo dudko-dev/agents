@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import * as core from '@dudko.dev/agent-web'
+import { loadAgentCore } from '@dudko.dev/agent-web-ui'
 import type { VirtualFileInfo, VirtualFileSystem } from '@dudko.dev/agent-web'
 import { followOtherTabs } from '@dudko.dev/agent-web-ui'
 
@@ -59,7 +59,7 @@ export const useVirtualFiles = (
     // Another tab of the origin wrote or deleted a file of this file system (its namespace).
     const namespace = (vfs as { namespace?: string }).namespace
     const remote = followOtherTabs(
-      core,
+      loadAgentCore,
       (vfs as { dbName?: string }).dbName,
       (change) => change.kind === 'files' && (!namespace || change.namespace === namespace),
       () => void refresh(),

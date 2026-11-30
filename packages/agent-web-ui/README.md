@@ -63,20 +63,21 @@ on them.
 npm i @dudko.dev/agent-web-ui @dudko.dev/agent-web
 ```
 
-`@dudko.dev/agent-web` is a peer dependency (one core per page; the type imports and the few
-runtime helpers this package uses come from it). There is no other dependency. A React app does
+`@dudko.dev/agent-web` is a peer dependency (one core per page; the type imports come from it, and
+the core itself is imported only when something needs it - see [The core, loaded when needed](#the-core-loaded-when-needed)).
+There is no other dependency. A React app does
 not install this package itself: `@dudko.dev/agent-web-react` depends on it.
 
 ## Entries
 
 | Import | What | Imports |
 | --- | --- | --- |
-| `@dudko.dev/agent-web-ui` | the reducer and its types, the labels, the pure helpers, voice, saved chats, the sandboxed frame | the core |
-| `@dudko.dev/agent-web-ui/mcp-app` | MCP Apps on the page's side: the frame's policy and shell, the bridge, the link to a sandbox page, an app's requests | the core |
+| `@dudko.dev/agent-web-ui` | the reducer and its types, the labels, the pure helpers, voice, saved chats, the sandboxed frame | the core, dynamically (saved chats, other tabs) |
+| `@dudko.dev/agent-web-ui/mcp-app` | MCP Apps on the page's side: the frame's policy and shell, the bridge, the link to a sandbox page, an app's requests | nothing |
 | `@dudko.dev/agent-web-ui/mcp-app-sandbox` | the MCP Apps sandbox page for a SERVER (a Worker, Node, Deno, Bun): the page, its headers, a `Request` → `Response` handler | nothing |
 | `@dudko.dev/agent-web-ui/pipeline` | the pipeline editor's logic: the reducer of a pipeline run, the editing helpers, the code generator, the editor's strings | the core |
 | `@dudko.dev/agent-web-ui/canvas` | the generic canvas's maths (viewport, curves, hit tests, layout order) and its strings | nothing |
-| `@dudko.dev/agent-web-ui/controller` | the agent as a store any front end wraps: `createAgentController`, and `createRemoteAgentController` for an agent on a server (see [Controller](#controller)) | the core (its `createAgent`) |
+| `@dudko.dev/agent-web-ui/controller` | the agent as a store any front end wraps: `createAgentController`, and `createRemoteAgentController` for an agent on a server (see [Controller](#controller)) | the core, dynamically, when an agent is built in the page |
 | `@dudko.dev/agent-web-ui/markdown` | the answers' Markdown as a tree any front end draws: the parser, the parser of an answer still being written, `safeHref`, the link allowlist, the renderer's helpers (see [Markdown](#markdown)) | nothing |
 | `@dudko.dev/agent-web-ui/locales` | the chat's labels in your language, loaded on demand: `loadAgentLabels(tag)`, the list of tags, `labelsFromCatalog` | nothing |
 | `@dudko.dev/agent-web-ui/locales/<tag>` | one language's labels (`labels`) and its catalog (`catalog`) | nothing |
@@ -95,6 +96,24 @@ Every entry is ESM and CommonJS with types. The main entry never mentions the co
 `createAgent`) or the MCP Apps frame - not in itself and not in a
 chunk it loads - so a host that uses none of them carries none of them (`tests/entries.test.ts`
 reads the built files).
+
+### The core, loaded when needed
+
+No entry but `./pipeline` imports the core statically. A bundler that keeps one export of the core
+keeps all of its top-level code - the AI SDK, zod, the providers -, so the few values the chat
+needs of it (which media types are pictures, which text, the mark of a replayed write, the check of
+an MCP App's origins; `fileKindOf` and `mediaFamilyOf` answer with them) are copies here, held to
+the core's own by the tests. The rest goes through
+`loadAgentCore()` - a dynamic `import('@dudko.dev/agent-web')`, the same module every time: the
+controller when it builds an agent (`createAgent`, the run's control, another tab's run), the
+chat history when it announces a write, `followOtherTabs` / `listenToOtherTabs` when there is a
+database to follow (pass `loadAgentCore` instead of the core's module: the follow starts once it
+resolves). `agentCoreIfLoaded()` answers without importing.
+
+So a chat whose agent is on a server (`createRemoteAgentController`, the element's `backend`)
+never loads the core: the support chat of agent.dudko.dev went from 1.35 MB (399 KB gzip) to
+0.62 MB (182 KB gzip) on its first open - React and the chat. A page that builds an agent imports
+the core itself anyway (its model, its stores); your bundler puts the core in a chunk of its own.
 
 ## The reducer is the seam
 

@@ -85,7 +85,12 @@ this file is the why.
   property only (a token never in the markup); `session` / `session-storage` / `dd-agent-session`
   keep the gateway session; `chatPropsOf({ remote })` turns off what makes no sense there (text
   only, no saved chats, no consent chip, no context meter, no "Always allow") unless the page turns
-  it on. `e2e/remote.spec.ts` drives it against the ui package's scripted gateway served under
+  it on. Nothing of the core is loaded then: no file of the element imports the core
+  STATICALLY (only the ui package's `loadAgentCore`, when an agent is built in the page), so a
+  page's bundler leaves the core - the AI SDK, zod - out of the element's chunks
+  (`tests/entries.test.ts`; the site's `e2e/support-chat.spec.ts` checks the built support chunk
+  and what the page fetched). A value the chat needs of the core is the ui package's copy, never an
+  import here or in the React package's chat (the ui package's `CLAUDE.md`, "The core is a peer"). `e2e/remote.spec.ts` drives it against the ui package's scripted gateway served under
   `/agent` by `page-server.ts`' `api`.
 - **Never redefine a tag** (`defineAgentChat`): an existing definition is returned as it is; each
   name gets its own subclass (a constructor can be defined once). The main entry calls it for

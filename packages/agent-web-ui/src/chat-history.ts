@@ -1,4 +1,4 @@
-import * as core from '@dudko.dev/agent-web'
+import { loadAgentCore } from './core-later.js'
 import type { IUsage } from '@dudko.dev/agent-web'
 import type { ChatAttachment, ChatMessage } from './types.js'
 
@@ -128,9 +128,15 @@ export class ChatHistoryStore {
   }
 
   private announce(notice: { op: 'put' | 'delete' | 'clear'; key?: string }): void {
-    if (typeof core.postStorageChange === 'function') {
-      core.postStorageChange(this.dbName, { kind: 'chats', ...notice })
-    }
+    // The core loaded on the first write (never by a chat that saves nothing).
+    loadAgentCore().then(
+      (core) => {
+        if (typeof core.postStorageChange === 'function') {
+          core.postStorageChange(this.dbName, { kind: 'chats', ...notice })
+        }
+      },
+      () => {},
+    )
   }
 
   /**

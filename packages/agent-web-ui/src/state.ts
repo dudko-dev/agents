@@ -1,9 +1,5 @@
-import {
-  isReplayedToolOutput,
-  type AgentEvent,
-  type IUsage,
-  type Skill,
-} from '@dudko.dev/agent-web'
+import type { AgentEvent, IUsage, Skill } from '@dudko.dev/agent-web'
+import { isReplayedOutput } from './core-copies.js'
 import type {
   AppView,
   WrittenFileView,
@@ -1094,7 +1090,7 @@ const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): 
                   ok: event.ok,
                   status: 'done' as const,
                   outputTokens: approxTokens(event.output),
-                  ...(isReplayedToolOutput(event.output) ? { replayed: true } : {}),
+                  ...(isReplayedOutput(event.output) ? { replayed: true } : {}),
                   ...(ctx.at !== undefined && c.startedAt !== undefined
                     ? { durationMs: Math.max(0, ctx.at - c.startedAt) }
                     : {}),
@@ -1149,7 +1145,7 @@ const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): 
                 ...(streamed?.durationMs !== undefined ? { durationMs: streamed.durationMs } : {}),
                 // With tiers the list holds every attempt's calls, in the order they were made.
                 ...(streamed?.attempt !== undefined ? { attempt: streamed.attempt } : {}),
-                ...(isReplayedToolOutput(c.output) ? { replayed: true } : {}),
+                ...(isReplayedOutput(c.output) ? { replayed: true } : {}),
                 // The MCP App the call came with (only the stream told it).
                 ...(streamed?.app !== undefined ? { app: streamed.app } : {}),
               }

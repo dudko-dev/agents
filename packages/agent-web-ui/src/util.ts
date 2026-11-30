@@ -24,18 +24,40 @@ export const coalesce = (fn: () => void, ms = 100): { call: () => void; cancel: 
   }
 }
 
+/** What `listenToOtherTabs` / `followOtherTabs` take for the core: its module, or a loader of it. */
+export type StorageChangeSource =
+  { onStorageChange?: unknown } | (() => Promise<{ onStorageChange?: unknown }>)
+
 /**
  * The core's `onStorageChange`, or a no-op where the core predates it (the hooks then work as
- * before: this tab's own changes only). One place for the guard every hook needs.
+ * before: this tab's own changes only). One place for the guard every hook needs. `core` may be a
+ * LOADER (`loadAgentCore`): it is called only when there is a database to follow, and the
+ * subscription starts once it resolves - so a view that follows nothing never loads the core.
  */
 export const listenToOtherTabs = (
-  core: { onStorageChange?: unknown },
+  core: StorageChangeSource,
   dbName: string | undefined,
   listener: (change: { kind: string; op: string; key?: string; namespace?: string }) => void,
-): (() => void) =>
-  typeof core.onStorageChange === 'function' && dbName
+): (() => void) => {
+  if (!dbName) return () => undefined
+  if (typeof core === 'function') {
+    let closed = false
+    let off: (() => void) | undefined
+    core().then(
+      (module) => {
+        if (!closed) off = listenToOtherTabs(module, dbName, listener)
+      },
+      () => {},
+    )
+    return () => {
+      closed = true
+      off?.()
+    }
+  }
+  return typeof core.onStorageChange === 'function'
     ? (core.onStorageChange as (db: string, l: typeof listener) => () => void)(dbName, listener)
     : () => undefined
+}
 
 /**
  * Follow another tab's writes to one database: `accept` sees every notice (and says whether it
@@ -43,7 +65,7 @@ export const listenToOtherTabs = (
  * that follows other tabs uses. The returned function unsubscribes and drops a pending settle.
  */
 export const followOtherTabs = (
-  core: { onStorageChange?: unknown },
+  core: StorageChangeSource,
   dbName: string | undefined,
   accept: (change: { kind: string; op: string; key?: string; namespace?: string }) => boolean,
   settle: () => void,
