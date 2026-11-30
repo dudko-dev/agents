@@ -234,6 +234,12 @@ test('guard dialog layers: a preview opened from a preview takes the keys; Esc a
       () =>
         window.e2eDom.active()?.closest('[role="dialog"]')?.getAttribute('aria-label') ?? 'none',
     )
+  // Tab goes ON to the next control of the top dialog (not back to its first), Shift+Tab back.
+  await page.keyboard.press('Tab')
+  expect(await inTop()).toBe('w.md')
+  await expect(close).not.toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  await expect(close).toBeFocused()
   for (const key of ['Tab', 'Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab']) {
     await page.keyboard.press(key)
     expect(await inTop(), `after ${key}`).toBe('w.md')

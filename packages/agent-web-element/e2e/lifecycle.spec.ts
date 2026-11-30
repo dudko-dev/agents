@@ -46,11 +46,18 @@ test('removed: the chat unmounted and its run stopped; added again: a new chat t
     ;(window as unknown as { kept: Element }).kept = el
     el.remove()
     await new Promise((r) => setTimeout(r, 50))
-    return { end: await end, children: el.children.length, html: el.innerHTML }
+    return {
+      end: await end,
+      children: el.children.length,
+      html: el.innerHTML,
+      shadow: el.shadowRoot?.innerHTML ?? '',
+    }
   })
   expect(ended.end).toMatchObject({ stopped: true })
   expect(ended.children).toBe(0)
   expect(ended.html).toBe('')
+  // Nothing of the chat left in its shadow root either.
+  expect(ended.shadow).toBe('')
   release()
 
   // Back on the page: mounted again, a new agent (ready again), and it runs.

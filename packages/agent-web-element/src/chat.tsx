@@ -47,6 +47,11 @@ type SlotName =
 export interface ElementChatProps {
   /** The element: where the slotted nodes go back to when the chat lets them go. */
   host: HTMLElement
+  /**
+   * The chat is in the element's shadow root: a slot is a real `<slot>` (the page's nodes stay
+   * where the page put them, the browser shows them in the chat). In the light DOM they are moved.
+   */
+  shadow?: boolean
   config: BrowserAgentConfig
   /** Bumped by the element for a NEW `config` object: the agent is rebuilt then, and only then. */
   configVersion: number
@@ -85,6 +90,7 @@ export const ElementChat = (props: ElementChatProps) => {
 
 const ElementChatInner = ({
   host,
+  shadow = false,
   labels,
   chatProps,
   emptyState,
@@ -183,7 +189,11 @@ const ElementChatInner = ({
   useEffect(() => () => onController(undefined), [onController])
 
   const slot = (name: SlotName): ReactNode =>
-    slots.get(name)?.length ? <SlotHost nodes={slots.get(name)!} home={host} /> : undefined
+    !slots.get(name)?.length ? undefined : shadow ? (
+      <slot name={name} className="awr-element__slot" />
+    ) : (
+      <SlotHost nodes={slots.get(name)!} home={host} />
+    )
   const chatSlots: NonNullable<AgentChatProps['slots']> = {}
   if (slots.get('header')?.length) chatSlots.header = slot('header')
   if (slots.get('header-start')?.length) chatSlots.headerStart = slot('header-start')

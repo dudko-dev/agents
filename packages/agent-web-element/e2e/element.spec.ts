@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { mockGemini, plan, type GeminiCall } from '../../agent-web-react/e2e/gemini.ts'
-import { answers, eventNames, events, openPage, send } from './helpers.ts'
+import { answers, eventNames, events, lightDom, openPage, send } from './helpers.ts'
 import { startPageServer, type IPageServer } from './page-server.ts'
 
 /**
@@ -232,6 +232,7 @@ test('slots, emptyState and a tool card from the page: nodes as they are, string
     return { text: 'Nothing there.' }
   })
   await openPage(page, site, 'slots.html', {
+    head: '<style>#help { cursor: pointer; }</style>',
     body: `<dd-agent-chat id="chat">
       <div slot="empty" id="empty"><p class="hello">Ask me about your <b>orders</b>.</p></div>
       <button slot="header-end" id="help" type="button">Help</button>
@@ -245,12 +246,30 @@ test('slots, emptyState and a tool card from the page: nodes as they are, string
       window.extraConfig = { chat: { tools: createFileTools(files) } }`,
   })
   const chat = page.locator('#chat')
-  // The slotted nodes, moved into the chat (the page's own nodes, the same objects).
-  await expect(chat.locator('.awr-chat #empty .hello')).toHaveText('Ask me about your orders.')
-  await expect(chat.locator('.awr-chat__header #help')).toBeVisible()
-  expect(
-    await page.evaluate(() => document.getElementById('help')!.closest('.awr-chat') !== null),
-  ).toBe(true)
+  // The slotted nodes in the chat (the page's own nodes, the same objects): in a shadow root shown
+  // by a real <slot> and still the element's children, in the light DOM moved into the chat.
+  await expect(chat.locator('#empty .hello')).toHaveText('Ask me about your orders.')
+  await expect(chat.locator('#help')).toBeVisible()
+  const placed = await page.evaluate(() =>
+    ['empty', 'help'].map((id) => {
+      const el = document.getElementById(id)!
+      const at = el.assignedSlot ?? el
+      return {
+        inChat: at.closest('.awr-chat') !== null,
+        inHeader: at.closest('.awr-chat__header') !== null,
+        child: el.parentElement?.id === 'chat',
+        slot: el.assignedSlot?.getAttribute('name') ?? null,
+      }
+    }),
+  )
+  expect(placed[0].inChat).toBe(true)
+  expect(placed[1].inHeader).toBe(true)
+  for (const p of placed) expect(p.child).toBe(!lightDom())
+  expect(placed.map((p) => p.slot)).toEqual(lightDom() ? [null, null] : ['empty', 'header-end'])
+  // The page's CSS styles its own slotted nodes, in both.
+  expect(await page.evaluate(() => getComputedStyle(document.getElementById('help')!).cursor)).toBe(
+    'pointer',
+  )
   await send(chat, 'list my files')
   await expect(chat.locator('.awr-msg--assistant .awr-md')).toHaveText('Nothing there.')
   // The tool card: a string is text, never markup.
@@ -259,4 +278,51 @@ test('slots, emptyState and a tool card from the page: nodes as they are, string
   )
   await expect(chat.locator('.awr-msg--assistant img')).toHaveCount(0)
   expect(await page.evaluate(() => (window as unknown as { pwned?: number }).pwned)).toBeUndefined()
+})
+
+test('where the chat is: an open shadow root by default; light-dom keeps one element out', async ({
+  page,
+}) => {
+  await mockGemini(page, answers('ok'))
+  // `#plain` as the project has it; `#light` always with the attribute.
+  await openPage(page, site, 'where.html', {
+    body: `<dd-agent-chat id="plain"></dd-agent-chat>
+      <dd-agent-chat id="light" light-dom></dd-agent-chat>`,
+    configure: ['plain', 'light'],
+  })
+  await expect(
+    page.locator('#plain').getByRole('button', { name: 'Send', exact: true }),
+  ).toBeVisible()
+  await expect(
+    page.locator('#light').getByRole('button', { name: 'Send', exact: true }),
+  ).toBeVisible()
+  const where = await page.evaluate(() =>
+    ['plain', 'light'].map((id) => {
+      const el = document.getElementById(id)!
+      return {
+        shadow: el.shadowRoot !== null,
+        // From the document, the chat's parts are in the element only in the light DOM.
+        inDocument: document.querySelector(`#${id} .awr-chat`) !== null,
+        inShadow: el.shadowRoot?.querySelector('.awr-chat') != null,
+        mode: (el as unknown as { shadowMode: boolean }).shadowMode,
+      }
+    }),
+  )
+  expect(where[0]).toEqual({
+    shadow: !lightDom(),
+    inDocument: lightDom(),
+    inShadow: !lightDom(),
+    mode: !lightDom(),
+  })
+  expect(where[1]).toEqual({ shadow: false, inDocument: true, inShadow: false, mode: false })
+  // The attribute is read once: taken off later, the element stays where it is.
+  await page.evaluate(() => document.getElementById('light')!.removeAttribute('light-dom'))
+  expect(await page.evaluate(() => document.getElementById('light')!.shadowRoot)).toBeNull()
+  // A page's token on the element reaches a chat in a shadow root (the element's own rule).
+  await page.addStyleTag({ content: '#plain { --awr-accent: rgb(1, 2, 3); }' })
+  await page.locator('#plain').getByRole('textbox').first().fill('hi')
+  if (!lightDom())
+    await expect(
+      page.locator('#plain').getByRole('button', { name: 'Send', exact: true }),
+    ).toHaveCSS('background-color', 'rgb(1, 2, 3)')
 })

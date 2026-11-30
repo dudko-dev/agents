@@ -35,6 +35,26 @@ against its production build.
   …: a `tests/…` named below for a moved file is there); what renders React stays in `tests/`
   here, the browser tests in `e2e/` here. Keep the ui package's peer range on the core the same
   as this package's.
+- **Inside a shadow root, as in the document.** The components never read the DOCUMENT for
+  "where is the focus", "what is under this point" or "did this event start inside": inside a
+  shadow root (`@dudko.dev/agent-web-element`'s default) each of those answers the HOST. They ask
+  the root they live in through `agent-web-ui/src/dom-root.ts` (`rootOf`, `activeElementOf`,
+  `deepActiveElement`, `nothingFocused`, `isEventInside`, `eventTargetOf`, `deepElementFromPoint`,
+  `composedContains`, `listenScrollAround`, `portalHostOf`), each answering in the light DOM
+  exactly what the `document` call did. Never add a `document.activeElement`,
+  `document.elementFromPoint`, `document.getElementById`, `event.target`-of-a-document-listener
+  test or a window-only `scroll` listener: use those. The places and what each reads:
+  `docs/chat.md` "Inside a shadow root". Guards that read them (`ArmedButton`'s cover check, the
+  full-screen gesture's focus check, the dialogs' focus traps) are security boundaries: each has
+  its light-DOM test and a shadow-root one. Browser tests: the `shadow` Playwright project
+  (`playwright.config.ts`, `SHADOW_SPECS`) runs the specs of those parts with the chat in an open
+  shadow root - the demo's own build mounted in one by `e2e/shadow.ts`' init script (`#root`
+  answered inside a shadow root, the page's stylesheets adopted there with `:root` read as
+  `:host`), the fixture pages mounting in one (`e2e/fixtures/mount.ts`). Specs that run in both
+  import `test` from `e2e/test.ts`; page-side reads go through `window.e2eDom` (`active`, `at`,
+  `all`, `html`, `text`), the light-DOM answer of each being the `document` call it stands for.
+  `e2e/shadow-root.spec.ts` checks each project really is what it says. A new spec of a part that
+  reads the focus, a point or an event's target joins `SHADOW_SPECS`.
 - **`useAgent` is the seam.** It builds the agent, streams events into
   `AgentUiState`, and exposes `run/stop/reset/reload`. Everything else composes it.
 - **Optional peers.** `react`, `react-dom`, and `@dudko.dev/agent-web` are peers.

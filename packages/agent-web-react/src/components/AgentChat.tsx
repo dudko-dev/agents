@@ -2,12 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import type { ComponentType, CSSProperties, MouseEvent, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { VirtualFileSystem } from '@dudko.dev/agent-web'
-import {
-  activeElementOf,
-  ChatHistoryStore,
-  nothingFocused,
-  rootOf,
-} from '@dudko.dev/agent-web-ui'
+import { activeElementOf, ChatHistoryStore, nothingFocused, rootOf } from '@dudko.dev/agent-web-ui'
 import { useOptionalAgentContext } from '../context.js'
 import type { UseAgentReturn } from '../hooks/use-agent.js'
 import { useFollowScroll } from '../hooks/use-follow-scroll.js'

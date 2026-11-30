@@ -69,6 +69,7 @@ function Assistant() {
 - [Questions from MCP servers (elicitation)](#questions-from-mcp-servers-elicitation)
 - [Markdown answers](#markdown-answers)
 - [Customising: show/hide, labels, render props, slots, components, theme](#customising)
+- [Inside a shadow root](#inside-a-shadow-root)
 - [Hooks and helpers for your own UI](#hooks-and-helpers-for-your-own-ui)
 - [Label reference](#label-reference)
 
@@ -1974,6 +1975,42 @@ shade beside an open side panel on a narrow chat; `transparent` hides it, a tap 
 `classNames={{ root, main, header, body, footer, sidebar, files, scrim }}` and
 `className` / `style`. Components used outside `<AgentChat>` get the theme
 tokens inside an element with class `awr-theme`.
+
+## Inside a shadow root
+
+The chat works the same when it is mounted inside a shadow root - a web component's, as
+`@dudko.dev/agent-web-element`'s `<dd-agent-chat>` does by default. Adopt `styles.css` into that
+root (`shadowRoot.adoptedStyleSheets`, or a `<style>` in it): a stylesheet of the document does not
+reach inside.
+
+Seen from the document, everything inside a shadow root is its host: `document.activeElement` is
+the host, a click inside comes from the host, and `document.elementFromPoint` over a button answers
+the host. So the components never ask the document - they ask the root they live in
+(`@dudko.dev/agent-web-ui`'s `rootOf`, `activeElementOf`, `isEventInside`, `eventTargetOf`,
+`deepElementFromPoint`, `composedContains`, `listenScrollAround`, `portalHostOf`):
+
+| Where | It read | It reads now |
+| --- | --- | --- |
+| the composer's menus (model, consent mode): close on a click outside | `event.target` of a `mousedown` on the document | `isEventInside`: the event's composed path |
+| the menus' arrow keys | `document.activeElement` | `activeElementOf(menu)`: the menu's root |
+| the menus' place, an app's full screen: follow a scroll | `scroll` on the window | the window and every shadow root around (`listenScrollAround`) - a scroll never leaves a shadow root |
+| files pasted outside the message box | the paste's and the last click's `event.target` | the innermost target (`eventTargetOf`, `isEventInside`) |
+| the armed "yes" buttons of MCP Apps: uncovered? | `document.elementFromPoint` | `deepElementFromPoint`: the page's top element, then down through open shadow roots |
+| an app's full screen: the person acted in its frame? | `document.activeElement === frame` | the focus followed through open shadow roots |
+| an app's prompts take the focus; the focus back after full screen | `document.activeElement` | the frame's root (nothing focused: the document's body) |
+| an app's menu: close on a click outside | `event.target` of a `pointerdown` on the document | `isEventInside` |
+| the image viewer's and the file dialog's focus traps | `document.activeElement` | `activeElementOf(dialog)` |
+| where the viewer and the file dialog are drawn | `.awr-chat` / `.awr-theme`, else `document.body` | the same, else the shadow root (its styles apply there) |
+| a side panel on a phone: the focus in and back | `document.activeElement` | the panel's root; nothing focused: the document's body |
+| a server's question: the first field with a problem | `document.getElementById` | the form's root `getElementById` |
+| the transcript keeps its place while content arrives | `document.elementFromPoint` | `deepElementFromPoint`, `composedContains` |
+
+In the light DOM each of these answers exactly what it did before. The dialogs over each other
+(a file previewed from a preview, the viewer over a dialog, an app's full screen) are one stack for
+the page, wherever each lives: the topmost takes the keys. The consent guards among these - the
+armed buttons, the full-screen gesture, the dialogs' "topmost takes the keys" - are tested in a
+shadow root as well as in the light DOM (the package's `e2e/` runs its specs of these parts in a
+`shadow` project: the demo itself mounted in an open shadow root).
 
 ## Hooks and helpers for your own UI
 

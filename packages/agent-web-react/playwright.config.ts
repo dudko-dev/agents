@@ -37,6 +37,7 @@ const SHADOW_SPECS = [
   'helpers.spec.ts',
   'scroll.spec.ts',
   'shadow-root.spec.ts',
+  'armed.spec.ts',
 ]
 
 export default defineConfig<{ shadow: boolean }>({
