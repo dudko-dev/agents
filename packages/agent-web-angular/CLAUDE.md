@@ -84,3 +84,9 @@ pnpm nx test:e2e @dudko.dev/agent-web-angular   # Playwright, the JIT page
 - Published by `release.yml` (`.github/scripts/release-plan.mjs`, after the ui package, which it
   depends on at run time - held back until that version is on npm). No version bump in a feature
   change.
+  The plan only checks that the pinned ui version is on npm, not that it has `./controller`: the
+  ui version that ships the controller (0.0.2) must be in the tree before this package's first
+  version is merged, or it would publish against ui 0.0.1.
+- `tests/` and `e2e/` import this package's own `dist` and `typecheck` checks them: so `typecheck`
+  depends on this package's `build` (`nx.targets` in `package.json`; `test:e2e` too, without the
+  demo's build the workspace default adds) - without it a clean runner races the build.
