@@ -345,7 +345,7 @@ test('the catalogue, the consent (nothing before the yes), progress, Stop, a cha
   // Every cache the models used is the app's own name.
   const names = await page.evaluate(() => caches.keys())
   expect(
-    names.filter((n) => n.includes('webllm')).every((n) => n.startsWith('agent-app-device-')),
+    names.filter((n) => n.includes('webllm')).every((n) => n.startsWith('agent-app-device-chat-')),
   ).toBe(true)
 
   // The scripted worker fetched nothing: no request ever went to the weights' hosts.
@@ -534,6 +534,6 @@ test('the real worker chunk starts with no CSP violation: WebLLM fetches through
   const names = await page.evaluate(() => caches.keys())
   expect(names.filter((n) => n.includes('webllm'))).not.toEqual([])
   expect(
-    names.filter((n) => n.includes('webllm')).every((n) => n.startsWith('agent-app-device-')),
+    names.filter((n) => n.includes('webllm')).every((n) => n.startsWith('agent-app-device-chat-')),
   ).toBe(true)
 })

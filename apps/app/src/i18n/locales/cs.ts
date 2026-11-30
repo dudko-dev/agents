@@ -528,7 +528,7 @@ const cs: Catalog = {
     'Vypnuto: asistent nemůže hledat ve vašich souborech a chatech a index je z tohoto zařízení smazán. Zapněte, aby se znovu sestavil.',
   'ks.semTitle': 'Hledání podle významu',
   'ks.semLead':
-    'Najde i to, co myslíte, nejen napsaná slova: „faktura od instalatéra“ může najít poznámku o „platbě za opravu potrubí“. Potřebuje připojeného poskytovatele, který vytváří embeddingy, a je vypnuté, dokud ho nezapnete.',
+    'Najde i to, co myslíte, nejen napsaná slova: „faktura od instalatéra“ může najít poznámku o „platbě za opravu potrubí“. Potřebuje připojeného poskytovatele, který vytváří embeddingy, nebo model stažený do tohoto zařízení, a je vypnuté, dokud ho nezapnete.',
   'ks.semOn': 'Hledání podle významu',
   'ks.semNoProvider':
     'Žádný z připojených poskytovatelů zde embeddingy nevytváří (Google, OpenAI, OpenRouter a Qwen ano). Připojte jednoho z nich, abyste to mohli zapnout; hledání podle slov funguje dál.',
@@ -544,6 +544,54 @@ const cs: Catalog = {
     'Hledání podle významu se samo vypnulo: {model} už není v seznamu modelů {provider}. Nic nebylo odesláno jinému modelu a vektory byly smazány. Zapněte je znovu a vyberte model.',
   'ks.semOffUnsaved':
     'Hledání podle významu se samo vypnulo: nebyl uložen žádný poskytovatel, který by vytvářel vektory. Nic nebylo odesláno jinému poskytovateli a vektory byly smazány. Zapněte je znovu a vyberte, kdo je bude vytvářet.',
+  'ks.semOffDevice':
+    'Hledání podle významu se samo vypnulo: jeho model není v tomto zařízení - byl smazán, prohlížeč ho vymazal, nebo je to jiné zařízení (záloha ho nepřenáší). Poskytovateli se nic neposlalo a vektory byly smazány. Stáhněte model znovu, abyste ho zapnuli.',
+  'od.title': 'V tomto zařízení',
+  'od.unsupported': 'Tento prohlížeč neumí spouštět modely v zařízení.',
+  'od.tooBig':
+    'Tento model je pro toto zařízení příliš velký: prohlížeč by kartu během běhu zavřel. Zvolte menší nebo poskytovatele.',
+  'od.downloading': 'Stahování: {loaded} z {total}',
+  'od.stop': 'Zastavit',
+  'od.ready': 'Staženo: {size} v tomto zařízení.',
+  'od.delete': 'Smazat stažený model',
+  'od.stopped': 'Zastaveno. Soubory, které dorazily celé, zůstávají: další stahování naváže.',
+  'od.failed': 'Stahování nedoběhlo. Nic poškozeného se neuchovává - zkuste to znovu.',
+  'od.consentAsk': 'Stáhnout {model} do tohoto zařízení?',
+  'od.consentWhat':
+    '{size} z Hugging Face (huggingface.co), uložené v tomto prohlížeči v tomto zařízení. Běží tady: vaše nahrávky a text vašich souborů a chatů se kvůli němu nikam neposílají. Co vytvoří, jde dál jako všechno, co napíšete: přepis do vaší zprávy, pasáže, které najde hledání, modelu chatu. Jeho běhové prostředí ({runtime}) pochází z tohoto webu.',
+  'od.license': 'Licence: {license}.',
+  'od.heavy':
+    'Velký model pro toto zařízení: na iPhonu nebo zařízení s malou pamětí může prohlížeč kartu během běhu zavřít. Zkuste ho nejdřív na něčem krátkém.',
+  'od.download': 'Stáhnout ({size})',
+  'od.start': 'Stáhnout model ({size})…',
+  'od.semNote':
+    'Text indexovaných souborů a chatů převádí na vektory {model} v tomto zařízení: nic se kvůli tomu neposílá a je to zdarma. Co najde hledání, jde dál modelu chatu, jako u každého poskytovatele. Poprvé to chvíli trvá.',
+  'od.first': 'Chcete-li to zapnout, nejprve stáhněte model.',
+  'od.sttModel': 'Model v tomto zařízení',
+  'od.sttNote':
+    'Váš hlas převádí na text Whisper v tomto zařízení: nahrávka se neposílá a je to zdarma; text pak jde modelu chatu jako všechno, co napíšete. Whisper dostává jazyk aplikace ({language}) a jiný nerozpozná: chcete-li diktovat v jiném jazyce, změňte jazyk aplikace ({where}) nebo zvolte poskytovatele. Whisper base je rychlejší; Whisper small dělá méně chyb (v ruštině zhruba polovinu), ale je třikrát větší ke stažení i k práci.',
+  'od.messagesNote':
+    'Hlasová zpráva se uloží jako soubor vašeho pracovního prostoru a přepíše se v tomto zařízení dřív, než asistent naplánuje odpověď: nahrávka zůstává tady, její text jde modelu chatu.',
+  'od.sttMissing': 'model není v tomto zařízení (stáhněte ho v Nastavení → Hlas)',
+  'od.sttFailed': 'model v tomto zařízení se nepodařilo spustit (prohlížeči možná chybí paměť)',
+  'od.sttTimeout': 'model v tomto zařízení běžel příliš dlouho a byl zastaven',
+  'od.sttAbsent':
+    'Rozpoznávání řeči je nastavené na toto zařízení, ale {model} tu není - byl smazán, prohlížeč ho vymazal, nebo je to jiné zařízení. Stáhněte ho níže, nebo zvolte poskytovatele: do té doby rozpoznávání řeči není.',
+  'od.offline': 'Funguje offline: model a jeho běhové prostředí jsou uložené tady.',
+  'od.mayEvict':
+    'Prohlížeč ho může odstranit, když v zařízení dojde místo - a Safari u webu, který není přidaný na plochu, po 7 dnech bez návštěvy. Lze ho stáhnout znovu.',
+  'od.noSpace':
+    'Málo místa: prohlížeč tomuto webu nechává {free} a model potřebuje {size}. Uvolněte místo, nebo zvolte poskytovatele.',
+  'od.deleteAskSearch':
+    'Smazat {model} ({size}) z tohoto zařízení? Hledání podle významu se vypne a jeho vektory se smažou. Můžete ho stáhnout znovu a zapnout.',
+  'od.deleteAskVoice':
+    'Smazat {model} ({size}) z tohoto zařízení? Rozpoznávání řeči v tomto zařízení skončí, dokud ho znovu nestáhnete - žádný poskytovatel ho nenahradí.',
+  'od.errMissing':
+    'Hlasovou zprávu se nepodařilo přepsat: model není v tomto zařízení (stáhněte ho v Nastavení → Hlas).',
+  'od.errTimeout':
+    'Hlasovou zprávu se nepodařilo přepsat: model v tomto zařízení běžel příliš dlouho a byl zastaven.',
+  'od.errFailed':
+    'Hlasovou zprávu se nepodařilo přepsat: model v tomto zařízení nemohl běžet (prohlížeči možná chybí paměť).',
   'ks.semSends':
     'Když je zapnuté, text vašich indexovaných souborů a chatů se posílá do {provider} ({model}) s vaším klíčem, po několika částech, a mění se na vektory - řady čísel, které vyjadřují význam. Každé hledání pošle i svůj dotaz. Vektory zůstávají v tomto zařízení; záloha je neobsahuje (vytvoří se znovu z textu). Vypnutí je smaže.',
   'ks.semSwitchAsk':
@@ -569,6 +617,8 @@ const cs: Catalog = {
   'ks.semFail.unusable':
     'model poslal vektory, které nelze uložit (jiné velikosti, než bylo požadováno, nebo než mají uložené): zvolte jiný model pro embeddingy.',
   'ks.semFail.failed': 'odpověď poskytovatele nešlo použít.',
+  'ks.semFail.deviceMissing': 'model už v tomto zařízení není.',
+  'ks.semFail.deviceFailed': 'model v tomto zařízení nemohl běžet (prohlížeči možná chybí paměť).',
   'ks.semQueryFailed': 'Poslední hledání nemohlo použít význam, a tak hledalo jen podle slov.',
   'ks.semSent': 'Z této stránky zatím odesláno: {tokens} tokenů.',
   'ks.semSentAbout': 'Z této stránky zatím odesláno: asi {tokens} tokenů.',
@@ -651,7 +701,7 @@ const cs: Catalog = {
   'mcp.apps': 'Aplikace z tohoto serveru',
   'mcp.appsFor': 'Aplikace serveru {name}',
   'mcp.appsNote':
-    'Vlastní rozhraní nástroje, zobrazené v chatu v izolovaném rámci na jiném webu (agent-demo-apps.dudko.workers.dev): nemůže číst tento chat, vaše klíče ani soubory. Každý nástroj, který chce spustit, se nejdřív zeptá vás. Ve výchozím stavu vypnuto.',
+    'Vlastní rozhraní nástroje, zobrazené v chatu v izolovaném rámci na jiném webu (agent-demo-apps.dudko.workers.dev): nemůže číst tento chat, vaše klíče ani soubory. Jeho nástroje se řídí oprávněním, které jste pro nástroje zvolili: v režimu Auto se spouštějí bez ptaní, v režimu Ptát se změna čeká na vaši odpověď a v režimu Jen čtení se odmítne. Ve výchozím stavu vypnuto.',
   'mcp.questionsNote':
     'Během volání nástroje vás server může požádat o vyplnění formuláře. Odpověď jde jen tomu serveru: nikdy asistentovi a neuchovává se.',
   'mcp.err.url':
@@ -782,6 +832,8 @@ const cs: Catalog = {
   'awr.appSandboxBroken':
     'Aplikace znovu načetla svůj rámec, proto byla zastavena. Načtěte ji znovu, aby začala od začátku.',
   'awr.appWaiting': 'čeká na vás',
+  'awr.appWaitingFocus': 'Přejít k tomu, na co aplikace čeká',
+  'awr.appPromptsLabel': 'Na co čeká aplikace ze serveru „{server}“',
   'awr.appTag': 'aplikace',
   'awr.appsCount': 'Aplikace: {count}',
   'awr.appLoading': 'Načítání aplikace…',
@@ -792,6 +844,7 @@ const cs: Catalog = {
   'awr.appMenu': 'Nabídka aplikace',
   'awr.appReload': 'Znovu načíst aplikaci',
   'awr.appOpenPanel': 'Otevřít v panelu',
+  'awr.appTaller': 'Vyšší než chat - tato aplikace se posouvá uvnitř svého rámu.',
   'awr.appHide': 'Skrýt aplikaci',
   'awr.appServedBy':
     'Poskytuje {server} jako {uri}. Nemůže číst tento chat, vaše klíče ani soubory.',
@@ -820,7 +873,8 @@ const cs: Catalog = {
   'awr.model': 'Model',
   'awr.toolConsent': 'Svolení k nástrojům',
   'awr.mode.autopilot': 'Auto',
-  'awr.mode.autopilotHint': 'Spouštět všechny nástroje bez ptaní',
+  'awr.mode.autopilotHint':
+    'Nikdy se neptát: spustí se každý nástroj, asistenta i aplikace; pravidlo nastavené pro nástroj platí dál',
   'awr.mode.askWrites': 'Ptát se',
   'awr.mode.askWritesHint':
     'Nástroje, které jen čtou, hned; ptát se před vším, co spouští kód nebo mění data',

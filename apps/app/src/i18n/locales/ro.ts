@@ -535,7 +535,7 @@ const ro: Catalog = {
     'Dezactivat: asistentul nu poate căuta în fișierele și conversațiile tale, iar indexul este șters de pe acest dispozitiv. Activează-l ca să fie construit din nou.',
   'ks.semTitle': 'Căutare după sens',
   'ks.semLead':
-    'Găsește și ce vreți să spuneți, nu doar cuvintele tastate: „factura de la instalator” poate găsi o notă despre „plata pentru repararea țevii”. Are nevoie de un furnizor conectat care face embeddinguri și este oprită până o porniți.',
+    'Găsește și ce vreți să spuneți, nu doar cuvintele tastate: „factura de la instalator” poate găsi o notă despre „plata pentru repararea țevii”. Are nevoie de un furnizor conectat care face embeddinguri sau de un model descărcat pe acest dispozitiv și este oprită până o porniți.',
   'ks.semOn': 'Căutare după sens',
   'ks.semNoProvider':
     'Niciunul dintre furnizorii conectați nu face embeddinguri aici (Google, OpenAI, OpenRouter și Qwen fac). Conectați unul dintre ei ca să o porniți; căutarea după cuvinte merge ca înainte.',
@@ -551,6 +551,55 @@ const ro: Catalog = {
     'Căutarea după sens s-a oprit singură: {model} nu mai este în lista de modele a {provider}. Nu s-a trimis nimic altui model, iar vectorii au fost șterși. Porniți-o din nou ca să alegeți un model.',
   'ks.semOffUnsaved':
     'Căutarea după sens s-a oprit singură: nu era salvat niciun furnizor care să facă vectorii. Nu s-a trimis nimic altui furnizor, iar vectorii au fost șterși. Porniți-o din nou ca să alegeți cine îi face.',
+  'ks.semOffDevice':
+    'Căutarea după sens s-a oprit singură: modelul ei nu e pe acest dispozitiv - a fost șters, browserul l-a eliminat sau acesta e alt dispozitiv (o copie de siguranță nu îl conține). Nu s-a trimis nimic niciunui furnizor, iar vectorii au fost șterși. Descarcă modelul din nou ca s-o pornești.',
+  'od.title': 'Pe acest dispozitiv',
+  'od.unsupported': 'Acest browser nu poate rula modele pe dispozitiv.',
+  'od.tooBig':
+    'Acest model este prea mare pentru acest dispozitiv: browserul ar închide fila în timp ce rulează. Alegeți unul mai mic sau un furnizor.',
+  'od.downloading': 'Se descarcă: {loaded} din {total}',
+  'od.stop': 'Oprește',
+  'od.ready': 'Descărcat: {size} pe acest dispozitiv.',
+  'od.delete': 'Șterge modelul descărcat',
+  'od.stopped': 'Oprit. Fișierele sosite întregi rămân: o nouă descărcare continuă de acolo.',
+  'od.failed': 'Descărcarea nu s-a terminat. Nu se păstrează nimic deteriorat - încercați din nou.',
+  'od.consentAsk': 'Descărcați {model} pe acest dispozitiv?',
+  'od.consentWhat':
+    '{size} de la Hugging Face (huggingface.co), păstrați în acest browser pe acest dispozitiv. Rulează aici: înregistrările tale și textul fișierelor și conversațiilor tale nu sunt trimise nicăieri pentru el. Ce produce merge mai departe ca orice scrii: o transcriere în mesajul tău, pasajele găsite de o căutare către modelul conversației. Mediul său de execuție ({runtime}) vine de pe acest site.',
+  'od.license': 'Licență: {license}.',
+  'od.heavy':
+    'Un model mare pentru acest dispozitiv: pe un iPhone sau pe un dispozitiv cu puțină memorie, browserul poate închide fila în timp ce rulează. Încercați-l mai întâi pe ceva scurt.',
+  'od.download': 'Descarcă ({size})',
+  'od.start': 'Descarcă modelul ({size})…',
+  'od.semNote':
+    'Textul fișierelor și conversațiilor indexate e transformat în vectori de {model} pe acest dispozitiv: nu se trimite nimic pentru asta și e gratuit. Ce găsește o căutare merge în continuare la modelul conversației, ca la orice furnizor. Prima dată durează puțin.',
+  'od.first': 'Descărcați mai întâi modelul ca să porniți asta.',
+  'od.sttModel': 'Model pe acest dispozitiv',
+  'od.sttNote':
+    'Vocea ta e transformată în text de Whisper pe acest dispozitiv: înregistrarea nu e trimisă și e gratuit; textul merge apoi la modelul conversației ca orice tastezi. Whisper primește limba aplicației ({language}) și nu recunoaște alta: ca să dictezi în altă limbă, schimbă limba aplicației ({where}) sau alege un furnizor. Whisper base e mai rapid; Whisper small greșește mai rar (în rusă cam la jumătate), dar e de trei ori mai mare la descărcare și la lucru.',
+  'od.messagesNote':
+    'Un mesaj vocal e păstrat ca fișier al spațiului tău de lucru și transcris pe acest dispozitiv înainte ca asistentul să-și planifice răspunsul: înregistrarea rămâne aici, textul ei merge la modelul conversației.',
+  'od.sttMissing': 'modelul nu este pe acest dispozitiv (descărcați-l din Setări → Voce)',
+  'od.sttFailed':
+    'modelul de pe acest dispozitiv nu a putut rula (poate browserului îi lipsește memoria)',
+  'od.sttTimeout': 'modelul de pe acest dispozitiv a durat prea mult și a fost oprit',
+  'od.sttAbsent':
+    'Recunoașterea vorbirii e setată pe acest dispozitiv, dar {model} nu e aici - a fost șters, browserul l-a eliminat sau acesta e alt dispozitiv. Descarcă-l mai jos sau alege un furnizor: până atunci nu există recunoaștere a vorbirii.',
+  'od.offline': 'Funcționează fără rețea: modelul și mediul său de execuție sunt păstrate aici.',
+  'od.mayEvict':
+    'Browserul îl poate elimina când dispozitivul rămâne fără spațiu - iar Safari, pentru un site neadăugat pe ecranul principal, după 7 zile fără vizită. Poate fi descărcat din nou.',
+  'od.noSpace':
+    'Nu e destul spațiu: browserul lasă acestui site {free}, iar modelul are nevoie de {size}. Eliberează spațiu sau alege un furnizor.',
+  'od.deleteAskSearch':
+    'Ștergi {model} ({size}) de pe acest dispozitiv? Căutarea după sens se oprește și vectorii ei se șterg. Îl poți descărca din nou și o poți porni.',
+  'od.deleteAskVoice':
+    'Ștergi {model} ({size}) de pe acest dispozitiv? Recunoașterea vorbirii pe acest dispozitiv se oprește până îl descarci din nou - niciun furnizor nu preia.',
+  'od.errMissing':
+    'Mesajul vocal nu a putut fi transcris: modelul nu e pe acest dispozitiv (descarcă-l din Setări → Voce).',
+  'od.errTimeout':
+    'Mesajul vocal nu a putut fi transcris: modelul de pe acest dispozitiv a durat prea mult și a fost oprit.',
+  'od.errFailed':
+    'Mesajul vocal nu a putut fi transcris: modelul de pe acest dispozitiv nu a putut rula (poate browserului îi lipsește memorie).',
   'ks.semSends':
     'Pornită, textul fișierelor și conversațiilor indexate este trimis la {provider} ({model}) cu cheia dvs., câteva părți o dată, și transformat în vectori - liste de numere care redau sensul. Fiecare căutare își trimite și întrebarea. Vectorii rămân pe acest dispozitiv; o copie de rezervă nu îi conține (se refac din text). Oprirea îi șterge.',
   'ks.semSwitchAsk':
@@ -575,6 +624,9 @@ const ro: Catalog = {
   'ks.semFail.unusable':
     'modelul a trimis vectori care nu pot fi păstrați (de altă mărime decât cea cerută sau decât a celor păstrați): alegeți alt model de embeddinguri.',
   'ks.semFail.failed': 'răspunsul furnizorului nu a putut fi folosit.',
+  'ks.semFail.deviceMissing': 'modelul nu mai e pe acest dispozitiv.',
+  'ks.semFail.deviceFailed':
+    'modelul de pe acest dispozitiv nu a putut rula (poate browserului îi lipsește memorie).',
   'ks.semQueryFailed': 'Ultima căutare nu a putut folosi sensul și a căutat doar după cuvinte.',
   'ks.semSent': 'Trimiși de pe această pagină până acum: {tokens} tokeni.',
   'ks.semSentAbout': 'Trimiși de pe această pagină până acum: circa {tokens} tokeni.',
@@ -660,7 +712,7 @@ const ro: Catalog = {
   'mcp.apps': 'Aplicațiile acestui server',
   'mcp.appsFor': 'Aplicațiile serverului {name}',
   'mcp.appsNote':
-    'Interfața proprie a unui instrument, afișată în chat într-un cadru izolat pe alt site (agent-demo-apps.dudko.workers.dev): nu poate citi acest chat, cheile sau fișierele dvs. Fiecare instrument pe care vrea să-l ruleze vă este cerut întâi. Dezactivat implicit.',
+    'Interfața proprie a unui instrument, afișată în chat într-un cadru izolat pe alt site (agent-demo-apps.dudko.workers.dev): nu poate citi acest chat, cheile sau fișierele dvs. Instrumentele sale urmează permisiunea aleasă de dvs. pentru instrumente: în Auto rulează fără să întrebe, în Întreabă o schimbare așteaptă răspunsul dvs., iar în Doar citire este refuzată. Dezactivat implicit.',
   'mcp.questionsNote':
     'În timpul unui apel de instrument, un server vă poate cere să completați un formular. Răspunsul merge doar la acel server: niciodată la asistent, și nu este păstrat.',
   'mcp.err.url':
@@ -788,6 +840,8 @@ const ro: Catalog = {
   'awr.appSandboxBroken':
     'Aplicația și-a reîncărcat cadrul, așa că a fost oprită. Reîncărcați-o ca să înceapă din nou.',
   'awr.appWaiting': 'vă așteaptă',
+  'awr.appWaitingFocus': 'Mergi la ce așteaptă aplicația',
+  'awr.appPromptsLabel': 'Ce așteaptă aplicația de la serverul „{server}”',
   'awr.appTag': 'aplicație',
   'awr.appsCount': 'Aplicații: {count}',
   'awr.appLoading': 'Se încarcă aplicația…',
@@ -799,6 +853,7 @@ const ro: Catalog = {
   'awr.appMenu': 'Meniul aplicației',
   'awr.appReload': 'Reîncarcă aplicația',
   'awr.appOpenPanel': 'Deschide în panou',
+  'awr.appTaller': 'Mai înaltă decât chatul - această aplicație derulează în cadrul ei.',
   'awr.appHide': 'Ascunde aplicația',
   'awr.appServedBy':
     'Servită de {server} ca {uri}. Nu poate citi acest chat, cheile sau fișierele dvs.',
@@ -827,7 +882,8 @@ const ro: Catalog = {
   'awr.model': 'Model',
   'awr.toolConsent': 'Permisiune pentru instrumente',
   'awr.mode.autopilot': 'Auto',
-  'awr.mode.autopilotHint': 'Rulează orice instrument fără să întrebe',
+  'awr.mode.autopilotHint':
+    'Nu întreba niciodată: rulează orice instrument, al asistentului și al unei aplicații; o regulă setată pentru un instrument se aplică în continuare',
   'awr.mode.askWrites': 'Întreabă',
   'awr.mode.askWritesHint':
     'Instrumentele care doar citesc rulează direct; întreabă înainte de tot ce rulează cod sau schimbă date',

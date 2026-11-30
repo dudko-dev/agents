@@ -47,7 +47,7 @@ const start = (): Worker => {
     w.terminate()
     failAll('the worker stopped', 'other')
   }
-  const init: ToWorker = { t: 'init', prefix: STORAGE.onDeviceModels }
+  const init: ToWorker = { t: 'init', prefix: STORAGE.deviceChatModels }
   w.postMessage(init)
   worker = w
   return w

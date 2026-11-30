@@ -18,7 +18,8 @@ import { TIERS } from '../models/families.ts'
 import type { ProviderListing, RolePicks } from '../models/rank.ts'
 import { runFacts } from '../models/roles.ts'
 import { watchImageModel, watchModel, watchTranscriptionModel } from '../models/watch.ts'
-import type { TranscriptionChoice } from './voice.ts'
+import { deviceTranscriptionModel } from '../ondevice/adapters.ts'
+import { isDeviceStt, type SttChoice } from '../state/use-voice.ts'
 import { PROVIDERS, buildModel } from '../providers/registry.ts'
 import type { ProviderId } from '../providers/types.ts'
 import { onFreeze } from '../state/other-tabs.ts'
@@ -139,7 +140,7 @@ export const useAppAgent = (options: {
    * The speech-to-text model voice messages (and attached audio) are transcribed with before
    * planning (Settings: Voice, voice messages on); undefined: audio goes as a file, as before.
    */
-  transcription: TranscriptionChoice | undefined
+  transcription: SttChoice | undefined
   /** Who searches the web, with which model (Settings: Web search); undefined: no `web_search`. */
   search: SearchChoice | undefined
   /** The skills in use (built-in and the person's own, minus the ones off) and what changes with them. */
@@ -180,9 +181,11 @@ export const useAppAgent = (options: {
         image
           ? `image:${image.provider}:${image.modelId}:${image.references ? 'refs' : 'text'}:v${image.credentialVersion}`
           : '',
-        transcription
-          ? `stt:${transcription.provider}:${transcription.modelId}:v${transcription.credentialVersion}`
-          : '',
+        isDeviceStt(transcription)
+          ? `stt:device:${transcription.device}:${options.locale}`
+          : transcription
+            ? `stt:${transcription.provider}:${transcription.modelId}:v${transcription.credentialVersion}`
+            : '',
       ].join('|')
     : ''
   const [built, setBuilt] = useState<Built | undefined>()
@@ -244,17 +247,19 @@ export const useAppAgent = (options: {
           })().catch(() => undefined)
         : undefined
       // The speech-to-text model, likewise with its own provider's credential (voice messages).
-      const transcriptionModel = transcription
-        ? await (async () => {
-            const own = await getCredential(transcription.provider)
-            const factory = PROVIDERS[transcription.provider].transcription
-            if (!own || !factory) return undefined
-            return watchTranscriptionModel(
-              await factory.build(transcription.modelId, own),
-              transcription.provider,
-            )
-          })().catch(() => undefined)
-        : undefined
+      const transcriptionModel = isDeviceStt(transcription)
+        ? deviceTranscriptionModel(transcription.device, options.locale)
+        : transcription
+          ? await (async () => {
+              const own = await getCredential(transcription.provider)
+              const factory = PROVIDERS[transcription.provider].transcription
+              if (!own || !factory) return undefined
+              return watchTranscriptionModel(
+                await factory.build(transcription.modelId, own),
+                transcription.provider,
+              )
+            })().catch(() => undefined)
+          : undefined
       return { models, imageModel, transcriptionModel }
     })().then(
       ({ models, imageModel, transcriptionModel }) => {

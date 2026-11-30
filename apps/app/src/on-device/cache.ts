@@ -20,10 +20,10 @@ import type { CatalogueRecord } from './catalogue.ts'
 
 /** WebLLM's cache scopes, as the worker names them on disk, and the app's record of downloads. */
 export const DEVICE_CACHES = {
-  model: `${STORAGE.onDeviceModels}webllm/model`,
-  config: `${STORAGE.onDeviceModels}webllm/config`,
-  wasm: `${STORAGE.onDeviceModels}webllm/wasm`,
-  downloads: `${STORAGE.onDeviceModels}downloads`,
+  model: `${STORAGE.deviceChatModels}webllm/model`,
+  config: `${STORAGE.deviceChatModels}webllm/config`,
+  wasm: `${STORAGE.deviceChatModels}webllm/wasm`,
+  downloads: `${STORAGE.deviceChatModels}downloads`,
 } as const
 
 type Caches = Pick<CacheStorage, 'open' | 'has' | 'delete' | 'keys'>
@@ -129,7 +129,7 @@ export const deleteDeviceModel = async (
 export const deleteAllDeviceModels = async (cs: Caches | undefined): Promise<void> => {
   if (!cs) return
   for (const name of await cs.keys())
-    if (name.startsWith(STORAGE.onDeviceModels)) await cs.delete(name)
+    if (name.startsWith(STORAGE.deviceChatModels)) await cs.delete(name)
 }
 
 /** The page's Cache Storage, where there is one. */

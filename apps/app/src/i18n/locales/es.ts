@@ -544,7 +544,7 @@ const es: Catalog = {
     'Desactivado: el asistente no puede buscar en tus archivos y chats, y el índice se borra de este dispositivo. Actívalo para crearlo de nuevo.',
   'ks.semTitle': 'Búsqueda por significado',
   'ks.semLead':
-    'También encuentra lo que quieres decir, no solo las palabras que escribes: «la factura del fontanero» puede encontrar una nota sobre «el pago de la reparación de la tubería». Necesita un proveedor conectado que haga embeddings, y está desactivada hasta que la actives.',
+    'También encuentra lo que quieres decir, no solo las palabras que escribes: «la factura del fontanero» puede encontrar una nota sobre «el pago de la reparación de la tubería». Necesita un proveedor conectado que haga embeddings, o un modelo descargado en este dispositivo, y está desactivada hasta que la actives.',
   'ks.semOn': 'Búsqueda por significado',
   'ks.semNoProvider':
     'Ninguno de tus proveedores conectados hace embeddings aquí (Google, OpenAI, OpenRouter y Qwen sí). Conecta uno de ellos para activarla; la búsqueda por palabras funciona igual.',
@@ -560,6 +560,56 @@ const es: Catalog = {
     'La búsqueda por significado se desactivó sola: {model} ya no está en la lista de modelos de {provider}. No se envió nada a otro modelo y los vectores se borraron. Vuelve a activarla para elegir un modelo.',
   'ks.semOffUnsaved':
     'La búsqueda por significado se desactivó sola: no había ningún proveedor guardado para hacer los vectores. No se envió nada a otro proveedor y los vectores se borraron. Vuelve a activarla para elegir quién los hace.',
+  'ks.semOffDevice':
+    'La búsqueda por significado se desactivó sola: su modelo no está en este dispositivo - se borró, lo eliminó el navegador o este es otro dispositivo (una copia de seguridad no lo lleva). No se envió nada a ningún proveedor y los vectores se borraron. Vuelve a descargar el modelo para activarla.',
+  'od.title': 'En este dispositivo',
+  'od.unsupported': 'Este navegador no puede ejecutar modelos en el dispositivo.',
+  'od.tooBig':
+    'Este modelo es demasiado grande para este dispositivo: el navegador cerraría la pestaña mientras funciona. Elige uno más pequeño o un proveedor.',
+  'od.downloading': 'Descargando: {loaded} de {total}',
+  'od.stop': 'Detener',
+  'od.ready': 'Descargado: {size} en este dispositivo.',
+  'od.delete': 'Eliminar el modelo descargado',
+  'od.stopped':
+    'Detenido. Se conservan los archivos que llegaron completos: al descargar de nuevo sigue desde ahí.',
+  'od.failed': 'La descarga no terminó. No se guarda nada dañado: inténtalo de nuevo.',
+  'od.consentAsk': '¿Descargar {model} en este dispositivo?',
+  'od.consentWhat':
+    '{size} de Hugging Face (huggingface.co), guardados en este navegador de este dispositivo. Funciona aquí: tus grabaciones y el texto de tus archivos y chats no se envían a ninguna parte para ello. Lo que produce sigue su camino como todo lo que escribes: una transcripción a tu mensaje, los fragmentos que encuentra una búsqueda al modelo del chat. El entorno de ejecución ({runtime}) viene de este sitio.',
+  'od.license': 'Licencia: {license}.',
+  'od.heavy':
+    'Un modelo grande para este dispositivo: en un iPhone, o un dispositivo con poca memoria, el navegador puede cerrar la pestaña mientras funciona. Pruébalo primero con algo corto.',
+  'od.download': 'Descargar ({size})',
+  'od.start': 'Descargar el modelo ({size})…',
+  'od.semNote':
+    '{model} convierte en vectores el texto de los archivos y chats indexados en este dispositivo: para ello no se envía nada y es gratis. Lo que encuentra una búsqueda sigue yendo al modelo del chat, como con cualquier proveedor. La primera vez tarda un rato.',
+  'od.first': 'Descarga primero el modelo para activarlo.',
+  'od.sttModel': 'Modelo en este dispositivo',
+  'od.sttNote':
+    'Whisper convierte tu voz en texto en este dispositivo: la grabación no se envía y es gratis; después el texto va al modelo del chat como todo lo que escribes. Whisper recibe el idioma de la aplicación ({language}) y no detecta otro: para dictar en otro idioma, cambia el idioma de la aplicación ({where}) o elige un proveedor. Whisper base es más rápido; Whisper small se equivoca menos (en ruso, más o menos la mitad), pero es tres veces más grande en descarga y en trabajo.',
+  'od.messagesNote':
+    'Un mensaje de voz se guarda como archivo de tu espacio de trabajo y se transcribe en este dispositivo antes de que el asistente planifique su respuesta: la grabación se queda aquí, su texto va al modelo del chat.',
+  'od.sttMissing': 'el modelo no está en este dispositivo (descárgalo en Ajustes → Voz)',
+  'od.sttFailed':
+    'el modelo de este dispositivo no pudo ejecutarse (quizá al navegador le falta memoria)',
+  'od.sttTimeout': 'el modelo de este dispositivo tardó demasiado y se detuvo',
+  'od.sttAbsent':
+    'El reconocimiento de voz está puesto en este dispositivo, pero {model} no está aquí - se borró, lo eliminó el navegador o este es otro dispositivo. Descárgalo abajo o elige un proveedor: hasta entonces no hay reconocimiento de voz.',
+  'od.offline': 'Funciona sin conexión: el modelo y su entorno de ejecución se guardan aquí.',
+  'od.mayEvict':
+    'El navegador puede quitarlo cuando el dispositivo se quede sin espacio - y Safari, para un sitio que no está en la pantalla de inicio, tras 7 días sin visitas. Se puede volver a descargar.',
+  'od.noSpace':
+    'No hay espacio suficiente: el navegador deja a este sitio {free} y el modelo necesita {size}. Libera espacio o elige un proveedor.',
+  'od.deleteAskSearch':
+    '¿Borrar {model} ({size}) de este dispositivo? La búsqueda por significado se desactiva y sus vectores se borran. Puedes volver a descargarlo y activarla.',
+  'od.deleteAskVoice':
+    '¿Borrar {model} ({size}) de este dispositivo? El reconocimiento de voz en este dispositivo se detiene hasta que lo vuelvas a descargar - ningún proveedor lo sustituye.',
+  'od.errMissing':
+    'No se pudo transcribir el mensaje de voz: el modelo no está en este dispositivo (descárgalo en Ajustes → Voz).',
+  'od.errTimeout':
+    'No se pudo transcribir el mensaje de voz: el modelo de este dispositivo tardó demasiado y se detuvo.',
+  'od.errFailed':
+    'No se pudo transcribir el mensaje de voz: el modelo de este dispositivo no pudo ejecutarse (quizá al navegador le falta memoria).',
   'ks.semSends':
     'Activada, el texto de tus archivos y chats indexados se envía a {provider} ({model}) con tu clave, unas pocas partes cada vez, y se convierte en vectores: listas de números que representan el significado. Cada búsqueda envía también su consulta. Los vectores se quedan en este dispositivo; una copia de seguridad no los incluye (se vuelven a hacer a partir del texto). Desactivarla los borra.',
   'ks.semSwitchAsk':
@@ -586,6 +636,9 @@ const es: Catalog = {
   'ks.semFail.unusable':
     'el modelo envió vectores que no se pueden guardar (de otro tamaño que el pedido o que el de los ya guardados): elige otro modelo de embeddings.',
   'ks.semFail.failed': 'no se pudo usar la respuesta del proveedor.',
+  'ks.semFail.deviceMissing': 'el modelo ya no está en este dispositivo.',
+  'ks.semFail.deviceFailed':
+    'el modelo de este dispositivo no pudo ejecutarse (quizá al navegador le falta memoria).',
   'ks.semQueryFailed': 'La última búsqueda no pudo usar el significado y buscó solo por palabras.',
   'ks.semSent': 'Enviado desde esta página hasta ahora: {tokens} tokens.',
   'ks.semSentAbout': 'Enviado desde esta página hasta ahora: unos {tokens} tokens.',
@@ -671,7 +724,7 @@ const es: Catalog = {
   'mcp.apps': 'Apps de este servidor',
   'mcp.appsFor': 'Apps del servidor {name}',
   'mcp.appsNote':
-    'La interfaz propia de una herramienta, mostrada en el chat en un marco aislado en otro sitio (agent-demo-apps.dudko.workers.dev): no puede leer este chat, tus claves ni tus archivos. Cada herramienta que quiera ejecutar se te pregunta primero. Desactivado por defecto.',
+    'La interfaz propia de una herramienta, mostrada en el chat en un marco aislado en otro sitio (agent-demo-apps.dudko.workers.dev): no puede leer este chat, tus claves ni tus archivos. Sus herramientas siguen el permiso que elegiste para las herramientas: en Auto se ejecutan sin preguntar, en Preguntar un cambio espera tu respuesta y en Solo lectura se rechaza. Desactivado por defecto.',
   'mcp.questionsNote':
     'Durante una llamada a una herramienta, un servidor puede pedirte que rellenes un formulario. Tu respuesta va solo a ese servidor: nunca al asistente, y no se guarda.',
   'mcp.err.url':
@@ -798,6 +851,8 @@ const es: Catalog = {
   'awr.appSandboxBroken':
     'La app recargó su marco, así que se detuvo. Recárgala para empezar de nuevo.',
   'awr.appWaiting': 'te espera',
+  'awr.appWaitingFocus': 'Ir a lo que espera la app',
+  'awr.appPromptsLabel': 'Lo que espera la app del servidor «{server}»',
   'awr.appTag': 'app',
   'awr.appsCount': 'Apps: {count}',
   'awr.appLoading': 'Cargando la app…',
@@ -809,6 +864,7 @@ const es: Catalog = {
   'awr.appMenu': 'Menú de la app',
   'awr.appReload': 'Recargar la app',
   'awr.appOpenPanel': 'Abrir en el panel',
+  'awr.appTaller': 'Más alta que el chat: esta app se desplaza dentro de su marco.',
   'awr.appHide': 'Ocultar la app',
   'awr.appServedBy':
     'La sirve {server} como {uri}. No puede leer este chat, tus claves ni tus archivos.',
@@ -837,7 +893,8 @@ const es: Catalog = {
   'awr.model': 'Modelo',
   'awr.toolConsent': 'Permiso para herramientas',
   'awr.mode.autopilot': 'Auto',
-  'awr.mode.autopilotHint': 'Ejecutar cualquier herramienta sin preguntar',
+  'awr.mode.autopilotHint':
+    'No preguntar nunca: se ejecuta cualquier herramienta, del asistente y de una app; una regla puesta a una herramienta sigue valiendo',
   'awr.mode.askWrites': 'Preguntar',
   'awr.mode.askWritesHint':
     'Las herramientas de solo lectura, al momento; preguntar antes de todo lo que ejecute código o cambie datos',

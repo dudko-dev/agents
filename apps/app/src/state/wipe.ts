@@ -21,11 +21,12 @@ const clearPrefixed = (store: Storage) => {
 }
 
 /**
- * The app's caches - its shell and the models downloaded "Chat on this device" (`on-device/cache.ts`) -
- * deleted, every one of them. The on-device worker is stopped FIRST (a download in flight would
- * write its files again), in a step of its own: its module is a lazy chunk, and when it cannot be
- * loaded (offline, or a build deployed since) no worker of it runs in this page - the deletion goes
- * on all the same.
+ * The app's caches deleted, every one of them: its shell, the models downloaded "Chat on this
+ * device" (`STORAGE.deviceChatModels`, `on-device/cache.ts`) and those of search by meaning and
+ * speech to text on the device (`STORAGE.deviceModels`, `ondevice/`). The chat's worker is stopped
+ * FIRST (a download in flight would write its files again), in a step of its own: its module is a
+ * lazy chunk, and when it cannot be loaded (offline, or a build deployed since) no worker of it
+ * runs in this page - the deletion goes on all the same.
  */
 export const deleteAppCaches = async (
   cs: Pick<CacheStorage, 'keys' | 'delete'> | undefined,
@@ -39,7 +40,11 @@ export const deleteAppCaches = async (
   if (!cs) return
   try {
     for (const name of await cs.keys())
-      if (name.startsWith(STORAGE.shellCache) || name.startsWith(STORAGE.onDeviceModels))
+      if (
+        name.startsWith(STORAGE.shellCache) ||
+        name.startsWith(STORAGE.deviceChatModels) ||
+        name === STORAGE.deviceModels
+      )
         await cs.delete(name)
   } catch {
     /* no Cache Storage here */
@@ -48,8 +53,9 @@ export const deleteAppCaches = async (
 
 /**
  * "Delete everything on this device": every key (the vault), every chat and the agent's memory,
- * the model lists, the files and knowledge databases, the settings, the app's caches and its
- * service worker - the app's own names only (`storage.ts`), nothing of the demo on this origin.
+ * the model lists, the files and knowledge databases, the settings, the app's caches (both
+ * features' models downloaded to the device too: `deleteAppCaches`) and its service worker - the
+ * app's own names only (`storage.ts`), nothing of the demo on this origin.
  * The page then reloads, empty.
  *
  * Other tabs of the app share all of it, and each holds some of it in memory: they are told once

@@ -44,12 +44,22 @@ export const STORAGE = {
    */
   skills: 'agent-app-skills',
   /**
-   * The models downloaded "Chat on this device" (`on-device/`): WebLLM's Cache Storage, whose fixed names
-   * (`webllm/model`, `webllm/config`, `webllm/wasm`) its worker sees under this prefix
-   * (`on-device/gate.ts`' `namespacedCaches`) - weights of gigabytes, never in a backup; "Delete
-   * everything" deletes every cache of this prefix.
+   * The models downloaded "Chat on this device" (`on-device/`): WebLLM's Cache Storage, whose fixed
+   * names (`webllm/model`, `webllm/config`, `webllm/wasm`) its worker sees under this prefix
+   * (`on-device/gate.ts`' `namespacedCaches`) - weights of gigabytes, never in a backup; removing
+   * that provider deletes every cache of this prefix, and so does "Delete everything". Not a prefix
+   * of `deviceModels` (search by meaning, speech to text), nor it of this: removing the one never
+   * deletes the other's models.
    */
-  onDeviceModels: 'agent-app-device-',
+  deviceChatModels: 'agent-app-device-chat-',
+  /**
+   * The models downloaded to run on this device (`ondevice/`: Search by meaning, speech to text):
+   * one Cache Storage cache, its entries keyed by the files' Hugging Face addresses - the
+   * download writes it (`ondevice/download.ts`), transformers.js reads it (`env.cacheKey`), "Delete
+   * the downloaded model" and "Delete everything" delete from it. Never in a backup (downloaded
+   * again). Not under `shellCache`'s prefix: the service worker never touches it.
+   */
+  deviceModels: 'agent-app-device-models',
   /** The service worker's Cache Storage (one cache per build: this, then the build's hash). */
   shellCache: 'agent-app-shell-',
   /** localStorage / sessionStorage keys. */

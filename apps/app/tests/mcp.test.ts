@@ -542,7 +542,7 @@ describe('the Content-Security-Policy of /app/*, and what it relies on', () => {
     // With connect-src open to https, what stands between the page and an arbitrary host is the
     // code: no `fetch` but these, no XMLHttpRequest, WebSocket, EventSource or beacon at all.
     const callers = sources.filter((s) => /(^|[^.\w])fetch\(/.test(s.code)).map((s) => s.path)
-    // `on-device/gate.ts`: the on-device model's worker's fetch - CLOSED until the person agreed to
+    // `on-device/gate.ts`: the fetch of "Chat on this device"'s worker - CLOSED until the person agreed to
     // one download, then GET / HEAD of that model's own files only (`tests/on-device.test.ts`, with
     // mutation checks); the worker and the page's side of it call no `fetch` themselves.
     assert.deepEqual(callers.sort(), ['on-device/gate.ts', 'providers/http.ts', 'pwa/sw.ts'])
@@ -550,6 +550,34 @@ describe('the Content-Security-Policy of /app/*, and what it relies on', () => {
       read('on-device/gate.ts'),
       /if \(!allowed\) throw new DownloadGateError\('closed'\)/,
     )
+    // And the worker of search by meaning and speech to text on the device (`ondevice/`), which
+    // downloads a model's files: it takes its real fetch
+    // ONCE (`network`), before anything else, and hands it to `downloadModel` alone - the guards
+    // of tests/ondevice.test.ts (the person's yes, the catalogue's pinned Hugging Face addresses,
+    // where the answer landed, exactly the listed bytes and hash). The global fetch its runtime
+    // sees is gated to the app's own /assets/, and transformers.js's `env.fetch` answers from the
+    // cache or 404.
+    const holders = sources.filter((s) => /\.fetch\.bind\(|globalThis\.fetch\b/.test(s.code))
+    assert.deepEqual(holders.map((s) => s.path).sort(), [
+      'on-device/on-device.worker.ts',
+      'ondevice/ondevice.worker.ts',
+    ])
+    // "Chat on this device"'s worker: its real fetch goes straight into the consent gate, which is
+    // its fetch from then on (above).
+    const chat = read('on-device/on-device.worker.ts')
+    assert.equal(chat.match(/\.fetch\.bind\(/g)?.length, 1)
+    assert.match(
+      chat,
+      /const \{ fetch: guarded, gate \} = guardFetch\(self\.fetch\.bind\(self\)\)\nself\.fetch = guarded\n/,
+    )
+    const worker = read('ondevice/ondevice.worker.ts')
+    assert.equal(worker.match(/const network = scope\.fetch\.bind\(scope\)/g)?.length, 1)
+    assert.equal(worker.match(/\bnetwork\(/g)?.length, 1)
+    assert.match(
+      worker,
+      /await downloadModel\(DEVICE_MODELS\[req\.model\], \{\s*consent: req\.consent,\s*fetch: \(url, init\) => network\(url, init\),/,
+    )
+    assert.match(worker, /scope\.fetch = assetsOnlyFetch\(network, assets\)/)
     assert.match(read('mcp/fetch.ts'), /fetchImpl: typeof fetch = fetch/)
     assert.match(read('mcp/fetch.ts'), /fetchImpl\(input, \{ \.\.\.init, redirect: 'error' \}\)/)
     // Redirects are errors - but for the local server's probe: a browser refuses a no-cors request

@@ -535,7 +535,7 @@ const pl: Catalog = {
     'Wyłączone: asystent nie może przeszukiwać twoich plików i czatów, a indeks jest usunięty z tego urządzenia. Włącz, aby zbudować go od nowa.',
   'ks.semTitle': 'Wyszukiwanie według znaczenia',
   'ks.semLead':
-    'Znajduje też to, co masz na myśli, nie tylko wpisane słowa: „faktura od hydraulika” może znaleźć notatkę o „zapłacie za naprawę rury”. Potrzebny jest podłączony dostawca, który tworzy embeddingi; jest wyłączone, dopóki go nie włączysz.',
+    'Znajduje też to, co masz na myśli, nie tylko wpisane słowa: „faktura od hydraulika” może znaleźć notatkę o „zapłacie za naprawę rury”. Potrzebny jest podłączony dostawca, który tworzy embeddingi, albo model pobrany na to urządzenie; jest wyłączone, dopóki go nie włączysz.',
   'ks.semOn': 'Wyszukiwanie według znaczenia',
   'ks.semNoProvider':
     'Żaden z podłączonych dostawców nie tworzy tu embeddingów (Google, OpenAI, OpenRouter i Qwen tak). Podłącz jednego z nich, aby to włączyć; wyszukiwanie po słowach działa jak dotąd.',
@@ -551,6 +551,55 @@ const pl: Catalog = {
     'Wyszukiwanie według znaczenia wyłączyło się samo: {model} nie ma już na liście modeli {provider}. Nic nie zostało wysłane do innego modelu, a wektory zostały usunięte. Włącz je ponownie, aby wybrać model.',
   'ks.semOffUnsaved':
     'Wyszukiwanie według znaczenia wyłączyło się samo: nie zapisano dostawcy, który miałby tworzyć wektory. Nic nie zostało wysłane do innego dostawcy, a wektory zostały usunięte. Włącz je ponownie, aby wybrać, kto je tworzy.',
+  'ks.semOffDevice':
+    'Wyszukiwanie według znaczenia wyłączyło się samo: jego modelu nie ma na tym urządzeniu - usunięto go, przeglądarka go wyczyściła albo to inne urządzenie (kopia zapasowa go nie przenosi). Nic nie zostało wysłane do dostawcy, a wektory usunięto. Pobierz model ponownie, aby je włączyć.',
+  'od.title': 'Na tym urządzeniu',
+  'od.unsupported': 'Ta przeglądarka nie może uruchamiać modeli na urządzeniu.',
+  'od.tooBig':
+    'Ten model jest za duży dla tego urządzenia: przeglądarka zamknęłaby kartę podczas jego działania. Wybierz mniejszy albo dostawcę.',
+  'od.downloading': 'Pobieranie: {loaded} z {total}',
+  'od.stop': 'Zatrzymaj',
+  'od.ready': 'Pobrano: {size} na tym urządzeniu.',
+  'od.delete': 'Usuń pobrany model',
+  'od.stopped':
+    'Zatrzymano. Pliki, które dotarły w całości, zostają: ponowne pobieranie zacznie od tego miejsca.',
+  'od.failed': 'Pobieranie się nie zakończyło. Nic uszkodzonego nie zostaje - spróbuj ponownie.',
+  'od.consentAsk': 'Pobrać {model} na to urządzenie?',
+  'od.consentWhat':
+    '{size} z Hugging Face (huggingface.co), przechowywane w tej przeglądarce na tym urządzeniu. Działa tutaj: twoje nagrania i tekst twoich plików i czatów nie są nigdzie dla niego wysyłane. To, co tworzy, idzie dalej jak wszystko, co piszesz: transkrypcja do twojej wiadomości, fragmenty znalezione przez wyszukiwanie do modelu czatu. Jego środowisko uruchomieniowe ({runtime}) pochodzi z tej witryny.',
+  'od.license': 'Licencja: {license}.',
+  'od.heavy':
+    'Duży model dla tego urządzenia: na iPhonie lub urządzeniu z małą pamięcią przeglądarka może zamknąć kartę podczas jego działania. Najpierw wypróbuj go na czymś krótkim.',
+  'od.download': 'Pobierz ({size})',
+  'od.start': 'Pobierz model ({size})…',
+  'od.semNote':
+    'Tekst zindeksowanych plików i czatów zamienia na wektory {model} na tym urządzeniu: nic nie jest do tego wysyłane i jest to bezpłatne. To, co znajdzie wyszukiwanie, nadal trafia do modelu czatu, jak przy każdym dostawcy. Za pierwszym razem to chwilę trwa.',
+  'od.first': 'Najpierw pobierz model, aby to włączyć.',
+  'od.sttModel': 'Model na tym urządzeniu',
+  'od.sttNote':
+    'Twój głos zamienia na tekst Whisper na tym urządzeniu: nagranie nie jest wysyłane i jest to bezpłatne; tekst trafia potem do modelu czatu jak wszystko, co wpisujesz. Whisper dostaje język aplikacji ({language}) i nie rozpoznaje innego: aby dyktować w innym języku, zmień język aplikacji ({where}) albo wybierz dostawcę. Whisper base jest szybszy; Whisper small myli się rzadziej (po rosyjsku mniej więcej o połowę), ale jest trzy razy większy przy pobieraniu i w pracy.',
+  'od.messagesNote':
+    'Wiadomość głosowa jest przechowywana jako plik twojego obszaru roboczego i transkrybowana na tym urządzeniu, zanim asystent zaplanuje odpowiedź: nagranie zostaje tutaj, jego tekst trafia do modelu czatu.',
+  'od.sttMissing': 'modelu nie ma na tym urządzeniu (pobierz go w Ustawienia → Głos)',
+  'od.sttFailed': 'model na tym urządzeniu nie mógł zadziałać (przeglądarce może brakować pamięci)',
+  'od.sttTimeout': 'model na tym urządzeniu działał zbyt długo i został zatrzymany',
+  'od.sttAbsent':
+    'Rozpoznawanie mowy jest ustawione na tym urządzeniu, ale {model} tu nie ma - usunięto go, przeglądarka go wyczyściła albo to inne urządzenie. Pobierz go poniżej albo wybierz dostawcę: do tego czasu nie ma rozpoznawania mowy.',
+  'od.offline': 'Działa bez sieci: model i jego środowisko uruchomieniowe są przechowywane tutaj.',
+  'od.mayEvict':
+    'Przeglądarka może go usunąć, gdy na urządzeniu zabraknie miejsca - a Safari, dla witryny niedodanej do ekranu początkowego, po 7 dniach bez odwiedzin. Można go pobrać ponownie.',
+  'od.noSpace':
+    'Za mało miejsca: przeglądarka zostawia tej witrynie {free}, a model potrzebuje {size}. Zwolnij miejsce albo wybierz dostawcę.',
+  'od.deleteAskSearch':
+    'Usunąć {model} ({size}) z tego urządzenia? Wyszukiwanie według znaczenia się wyłączy, a jego wektory zostaną usunięte. Możesz pobrać go ponownie i włączyć je.',
+  'od.deleteAskVoice':
+    'Usunąć {model} ({size}) z tego urządzenia? Rozpoznawanie mowy na tym urządzeniu ustanie, dopóki nie pobierzesz go ponownie - żaden dostawca go nie zastąpi.',
+  'od.errMissing':
+    'Nie udało się przetranskrybować wiadomości głosowej: modelu nie ma na tym urządzeniu (pobierz go w Ustawienia → Głos).',
+  'od.errTimeout':
+    'Nie udało się przetranskrybować wiadomości głosowej: model na tym urządzeniu działał zbyt długo i został zatrzymany.',
+  'od.errFailed':
+    'Nie udało się przetranskrybować wiadomości głosowej: model na tym urządzeniu nie mógł działać (być może przeglądarce brakuje pamięci).',
   'ks.semSends':
     'Po włączeniu tekst zaindeksowanych plików i czatów jest wysyłany do {provider} ({model}) z Twoim kluczem, po kilka części, i zamieniany na wektory - ciągi liczb oddające znaczenie. Każde wyszukiwanie wysyła też swoje zapytanie. Wektory zostają na tym urządzeniu; kopia zapasowa ich nie zawiera (tworzy się je ponownie z tekstu). Wyłączenie je usuwa.',
   'ks.semSwitchAsk':
@@ -577,6 +626,9 @@ const pl: Catalog = {
   'ks.semFail.unusable':
     'model przysłał wektory, których nie da się zachować (innego rozmiaru niż żądany lub niż zachowane): wybierz inny model embeddingów.',
   'ks.semFail.failed': 'nie dało się użyć odpowiedzi dostawcy.',
+  'ks.semFail.deviceMissing': 'modelu nie ma już na tym urządzeniu.',
+  'ks.semFail.deviceFailed':
+    'model na tym urządzeniu nie mógł działać (być może przeglądarce brakuje pamięci).',
   'ks.semQueryFailed':
     'Ostatnie wyszukiwanie nie mogło użyć znaczenia, więc szukało tylko po słowach.',
   'ks.semSent': 'Wysłano z tej strony do tej pory: {tokens} tokenów.',
@@ -661,7 +713,7 @@ const pl: Catalog = {
   'mcp.apps': 'Aplikacje z tego serwera',
   'mcp.appsFor': 'Aplikacje serwera {name}',
   'mcp.appsNote':
-    'Własny interfejs narzędzia, pokazany w czacie w odizolowanej ramce na innej witrynie (agent-demo-apps.dudko.workers.dev): nie może czytać tego czatu, Twoich kluczy ani plików. O każde narzędzie, które chce uruchomić, najpierw pyta Ciebie. Domyślnie wyłączone.',
+    'Własny interfejs narzędzia, pokazany w czacie w odizolowanej ramce na innej witrynie (agent-demo-apps.dudko.workers.dev): nie może czytać tego czatu, Twoich kluczy ani plików. Jego narzędzia stosują się do uprawnienia wybranego dla narzędzi: w trybie Auto uruchamiają się bez pytania, w trybie Pytaj zmiana czeka na Twoją odpowiedź, a w trybie Tylko odczyt zostaje odrzucona. Domyślnie wyłączone.',
   'mcp.questionsNote':
     'Podczas wywołania narzędzia serwer może poprosić Cię o wypełnienie formularza. Odpowiedź trafia tylko do tego serwera: nigdy do asystenta, i nie jest przechowywana.',
   'mcp.err.url':
@@ -794,6 +846,8 @@ const pl: Catalog = {
   'awr.appSandboxBroken':
     'Aplikacja przeładowała swoją ramkę, więc została zatrzymana. Przeładuj ją, aby zacząć od nowa.',
   'awr.appWaiting': 'czeka na Ciebie',
+  'awr.appWaitingFocus': 'Przejdź do tego, na co czeka aplikacja',
+  'awr.appPromptsLabel': 'Na co czeka aplikacja z serwera „{server}”',
   'awr.appTag': 'aplikacja',
   'awr.appsCount': 'Aplikacje: {count}',
   'awr.appLoading': 'Ładowanie aplikacji…',
@@ -805,6 +859,7 @@ const pl: Catalog = {
   'awr.appMenu': 'Menu aplikacji',
   'awr.appReload': 'Przeładuj aplikację',
   'awr.appOpenPanel': 'Otwórz w panelu',
+  'awr.appTaller': 'Wyższa niż czat - ta aplikacja przewija się wewnątrz swojej ramki.',
   'awr.appHide': 'Ukryj aplikację',
   'awr.appServedBy':
     'Udostępnia ją {server} jako {uri}. Nie może czytać tego czatu, Twoich kluczy ani plików.',
@@ -833,7 +888,8 @@ const pl: Catalog = {
   'awr.model': 'Model',
   'awr.toolConsent': 'Zgoda na narzędzia',
   'awr.mode.autopilot': 'Auto',
-  'awr.mode.autopilotHint': 'Uruchamiaj każde narzędzie bez pytania',
+  'awr.mode.autopilotHint':
+    'Nigdy nie pytaj: uruchamia się każde narzędzie, asystenta i aplikacji; reguła ustawiona dla narzędzia nadal obowiązuje',
   'awr.mode.askWrites': 'Pytaj',
   'awr.mode.askWritesHint':
     'Narzędzia tylko do odczytu od razu; pytaj przed wszystkim, co uruchamia kod lub zmienia dane',

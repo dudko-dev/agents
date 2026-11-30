@@ -36,9 +36,12 @@ import { setSemanticChoice } from './knowledge/progress.ts'
 import {
   embeddingKey,
   resolveEmbeddingProvider,
+  resolveDeviceSemantic,
   resolveSemantic,
   semanticOffOf,
 } from './models/embeddings.ts'
+import { useDeviceModel } from './ondevice/client.ts'
+import { DEVICE_EMBEDDING_KEY, DEVICE_EMBEDDING_MODEL } from './ondevice/models.ts'
 import { KeyForm } from './ui/KeyForm.tsx'
 import { Mark } from './ui/Mark.tsx'
 import { LegalLinks, OnboardingIntro, Page, ProviderPicker } from './ui/Onboarding.tsx'
@@ -310,8 +313,11 @@ export const App = ({
   })
   const embedProvider = semanticOn ? settings.roles.embeddings : embedSuggest
   const embedModels = useModels(embedProvider)
-  const semantic = resolveSemantic({
-    on: semanticOn,
+  // On this device (saved at turn-on): on while the model is here - else it turns itself off.
+  const semanticDevice = settings.semanticEngine === 'device'
+  const deviceEmbed = useDeviceModel(DEVICE_EMBEDDING_MODEL)
+  const providerSemantic = resolveSemantic({
+    on: semanticOn && !semanticDevice,
     provider: settings.roles.embeddings,
     model: settings.embeddingModel,
     connectionsKnown: connections.loaded && !connections.failed,
@@ -322,22 +328,32 @@ export const App = ({
         : undefined,
     refreshing: embedModels.refreshing === true,
   })
+  const semantic = semanticDevice
+    ? resolveDeviceSemantic({ on: semanticOn, state: deviceEmbed.state })
+    : providerSemantic
   const embedVersion = embedProvider ? (connections.versions[embedProvider] ?? 0) : 0
   const semanticOnProvider = semantic.kind === 'on' ? semantic.provider : undefined
   const semanticOnModel = semantic.kind === 'on' ? semantic.modelId : undefined
   useEffect(
     () =>
       setSemanticChoice(
-        semanticOnProvider && semanticOnModel
+        semantic.kind === 'device'
           ? {
-              provider: semanticOnProvider,
-              modelId: semanticOnModel,
-              key: embeddingKey(semanticOnProvider, semanticOnModel),
-              credentialVersion: embedVersion,
+              provider: 'device',
+              modelId: DEVICE_EMBEDDING_MODEL,
+              key: DEVICE_EMBEDDING_KEY,
+              credentialVersion: 0,
             }
-          : semantic.kind === 'off' || semantic.kind === 'gone'
-            ? 'off'
-            : 'unknown',
+          : semanticOnProvider && semanticOnModel
+            ? {
+                provider: semanticOnProvider,
+                modelId: semanticOnModel,
+                key: embeddingKey(semanticOnProvider, semanticOnModel),
+                credentialVersion: embedVersion,
+              }
+            : semantic.kind === 'off' || semantic.kind === 'gone'
+              ? 'off'
+              : 'unknown',
       ),
     [semantic.kind, semanticOnProvider, semanticOnModel, embedVersion],
   )
@@ -375,21 +391,33 @@ export const App = ({
         return
       }
       if (!chosen) return
+      // On this device: that is saved - nothing goes to a provider, whatever is connected.
+      if (chosen.provider === 'device') {
+        update({ semanticSearch: true, semanticEngine: 'device', semanticOff: undefined })
+        return
+      }
+      const embeds = chosen.provider
       // On: the provider and the model Settings showed are saved - and only they embed.
       update((stored) => ({
+        semanticEngine: 'provider',
         semanticSearch: true,
-        roles: { ...stored.roles, embeddings: chosen.provider },
-        embeddingModel: { provider: chosen.provider, id: chosen.model },
+        roles: { ...stored.roles, embeddings: embeds },
+        embeddingModel: { provider: embeds, id: chosen.model },
         semanticOff: undefined,
       }))
     },
-    provider: embedProvider,
+    provider: semanticDevice ? 'device' : embedProvider,
     model:
       settings.embeddingModel && settings.embeddingModel.provider === embedProvider
         ? settings.embeddingModel.id
         : undefined,
-    onProvider: (id: ProviderId) =>
-      update((stored) => ({ roles: { ...stored.roles, embeddings: id } })),
+    onProvider: (id) =>
+      id === 'device'
+        ? update({ semanticEngine: 'device' })
+        : update((stored) => ({
+            semanticEngine: 'provider',
+            roles: { ...stored.roles, embeddings: id },
+          })),
     onModel: (id: string | undefined) =>
       update({
         embeddingModel: id && embedProvider ? { provider: embedProvider, id } : undefined,
@@ -398,12 +426,15 @@ export const App = ({
       // While on: the person switched - everything is embedded again with these (the worker
       // clears the vectors of the model before).
       update((stored) =>
-        stored.semanticSearch
-          ? {
-              roles: { ...stored.roles, embeddings: provider },
-              embeddingModel: { provider, id: model },
-            }
-          : {},
+        !stored.semanticSearch
+          ? {}
+          : provider === 'device'
+            ? { semanticEngine: 'device' }
+            : {
+                semanticEngine: 'provider',
+                roles: { ...stored.roles, embeddings: provider },
+                embeddingModel: { provider, id: model },
+              },
       )
     },
     stopped: semanticOn ? undefined : settings.semanticOff,

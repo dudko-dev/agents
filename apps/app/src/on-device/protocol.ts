@@ -6,7 +6,7 @@
 
 /** The page to the worker. */
 export type ToWorker =
-  /** First: the Cache Storage prefix the worker names WebLLM's caches under (`STORAGE.onDeviceModels`). */
+  /** First: the Cache Storage prefix the worker names WebLLM's caches under (`STORAGE.deviceChatModels`). */
   | { t: 'init'; prefix: string }
   /**
    * Load a model. `download`: the person agreed to download it (the consent in Settings) - the

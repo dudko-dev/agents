@@ -44,6 +44,7 @@ import {
 import {
   askMcpSkillConsent,
   createApprovalState,
+  decideToolPermission,
   gateToolCall,
   type ToolApprovalMode,
   TOOL_APPROVAL_MODES,
@@ -320,10 +321,15 @@ export interface Agent {
   reloadLearnedSkills(): Promise<Skill[]>
   /**
    * Ask this agent's consent gate about a tool call an MCP App wants to make (`./mcp` with
-   * `apps: true`: the app's `tools/call`), not the model. The same `toolApproval` - its rules,
-   * its handler (`onRequest`), its timeout - with two differences: under 'autopilot' a write
-   * still asks (an app never writes silently; read-only tools run, as in 'ask-writes'), and
-   * "always allow" given to an app is remembered for apps only, apart from the model's.
+   * `apps: true`: the app's `tools/call`), not the model. The same `toolApproval` - its mode,
+   * its rules, its handler (`onRequest`), its timeout - as the model's calls: 'autopilot' asks
+   * nothing (writes and destructive tools included: the mode the person chose), an explicit
+   * rule still wins ('ask' asks, 'deny' refuses), 'ask-writes' / 'ask-all' / 'read-only' as for
+   * the model. "Always allow" given to an app is remembered for apps only, apart from the
+   * model's, and for that app only (`appGrantKey`: the server's identity on its connection, the
+   * tool and the app's resource) - in `options.remembered` when the host passes a set (so it
+   * outlives this agent: a host that builds a new agent keeps it), else in a set of this
+   * agent's. It never outranks a refusal: a rule's 'deny' and 'read-only' are decided first.
    * `onEvent` receives `tool.approval-requested` (with `app`) and `tool.approval-resolved`; a UI
    * shows the request as the app's. Resolves when the call may go; throws `ToolDeniedError`.
    * Make the call afterwards with `ConnectedMcp.apps.callAppTool`.
@@ -332,6 +338,7 @@ export interface Agent {
     call: AppToolCallRequest,
     onEvent?: (event: AgentEvent) => void,
     signal?: AbortSignal,
+    options?: AppToolCallOptions,
   ): Promise<void>
   /**
    * Answer a completion an MCP App asks for (its `sampling/createMessage`) with this agent's
@@ -391,6 +398,30 @@ export interface AppSamplingOptions {
   sessionId?: string
 }
 
+/** How `Agent.approveAppToolCall` keeps an app's "always allow". */
+export interface AppToolCallOptions {
+  /**
+   * What apps were given "always allow" for, by `appGrantKey` (the server's identity on its
+   * connection, the tool, the app's resource - opaque to the host). The gate reads it and adds to
+   * it; a host that keeps one set for the page's life (the React package's `useAgent` does) keeps
+   * the grant across new agents. Absent: a set of this agent's.
+   */
+  remembered?: Set<string>
+}
+
+/**
+ * What an app's "always allow" is kept under: the server's identity on its connection
+ * (`serverId`, else its name), the tool (`server__tool`) and the app's resource. So it is that
+ * app's alone - another app of the server, or another server given the same name later (another
+ * connection), is asked again.
+ */
+export const appGrantKey = (call: AppToolCallRequest): string =>
+  JSON.stringify([
+    typeof call.serverId === 'string' && call.serverId ? call.serverId : `name:${call.server}`,
+    call.tool,
+    call.resourceUri,
+  ])
+
 /** A tool call an MCP App asks for (see `Agent.approveAppToolCall`). */
 export interface AppToolCallRequest {
   /** The name the consent rules match: the tool's key, `server__tool` (`McpAppTool.key`). */
@@ -404,6 +435,12 @@ export interface AppToolCallRequest {
   input: unknown
   /** The server marked the tool read-only (`McpAppTool.readOnly`). */
   readOnly: boolean
+  /**
+   * The server's identity on its connection (`McpAppTool.serverId`): "always allow" is kept
+   * under it, so a server removed and another added under the same name inherits nothing.
+   * Absent (an older host): the server's name.
+   */
+  serverId?: string
 }
 
 const errMessage = (err: unknown): string => (err instanceof Error ? err.message : String(err))
@@ -2079,20 +2116,34 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
       }))
     },
     listLearnedSkills: () => (learning ? learning.learned().map((s) => ({ ...s })) : []),
-    approveAppToolCall: (call, onEvent, signal) =>
-      gateToolCall(
-        // The agent's policy, but never 'autopilot' for an app, and "always allow" kept apart.
+    approveAppToolCall: async (call, onEvent, signal, options) => {
+      const grants = options?.remembered instanceof Set ? options.remembered : appRemembered
+      const readOnly = call.readOnly === true
+      const key = appGrantKey(call)
+      // The agent's policy as it is ('autopilot' asks nothing, for an app too: the person's
+      // choice; the rules still win). A refusal - a rule's 'deny', 'read-only' for a write - is
+      // decided BEFORE an "always allow": a grant kept for the page never outranks a rule or a
+      // mode added since. The grant is the app's (`appGrantKey`), apart from the model's.
+      const refused =
+        decideToolPermission({
+          toolName: call.tool,
+          readOnly,
+          mode: approval.mode,
+          rules: approval.config.rules,
+        }) === 'deny'
+      const remembered = new Set<string>(!refused && grants.has(key) ? [call.tool] : [])
+      await gateToolCall(
         {
-          mode: approval.mode === 'autopilot' ? 'ask-writes' : approval.mode,
+          mode: approval.mode,
           config: approval.config,
           timeoutMs: approval.timeoutMs,
-          remembered: appRemembered,
+          remembered,
           mcpSkillGrants: approval.mcpSkillGrants,
         },
         {
           toolName: call.tool,
           input: call.input,
-          readOnly: call.readOnly === true,
+          readOnly,
           app: { server: call.server, tool: call.toolName, resourceUri: call.resourceUri },
         },
         {
@@ -2108,7 +2159,10 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
           resolved: (r) => onEvent?.({ type: 'tool.approval-resolved', ...r }),
         },
         signal,
-      ),
+      )
+      // "Always allow" chosen now: kept under the app's key.
+      if (remembered.has(call.tool)) grants.add(key)
+    },
     sampleForApp: async (request, options) => {
       if (!appSampling.enabled) {
         throw new AppSamplingError('disabled', 'This host does not answer sampling requests')

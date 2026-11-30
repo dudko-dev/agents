@@ -13,7 +13,7 @@ import type { CatalogueRecord } from './catalogue.ts'
  * - `namespacedCaches`: WebLLM keeps the files in Cache Storage under fixed names
  *   (`webllm/model`, `webllm/config`, `webllm/wasm`). The origin is shared with the demo at
  *   /demo/, so the worker's `caches` is replaced by this view, which prefixes every name with the
- *   app's own (`STORAGE.onDeviceModels`): the app's models are its own, "Delete everything" finds
+ *   app's own (`STORAGE.deviceChatModels`): the app's models are its own, "Delete everything" finds
  *   them, and the demo's are never touched. Its caches' `add` goes through the guarded `fetch` too
  *   (`guardedCache`).
  */

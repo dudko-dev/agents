@@ -527,7 +527,7 @@ const tr: Catalog = {
     'Kapalı: asistan dosyalarında ve sohbetlerinde arama yapamaz ve dizin bu cihazdan silinir. Yeniden oluşturmak için aç.',
   'ks.semTitle': 'Anlama göre arama',
   'ks.semLead':
-    'Yalnızca yazdığınız kelimeleri değil, ne demek istediğinizi de bulur: “tesisatçının faturası”, “boru tamiri için ödeme” hakkındaki bir notu bulabilir. Embedding yapan bağlı bir sağlayıcı gerekir ve siz açana kadar kapalıdır.',
+    'Yalnızca yazdığınız kelimeleri değil, ne demek istediğinizi de bulur: “tesisatçının faturası”, “boru tamiri için ödeme” hakkındaki bir notu bulabilir. Embedding yapan bağlı bir sağlayıcı ya da bu cihaza indirilmiş bir model gerekir ve siz açana kadar kapalıdır.',
   'ks.semOn': 'Anlama göre arama',
   'ks.semNoProvider':
     'Bağlı sağlayıcılarınızın hiçbiri burada embedding yapmıyor (Google, OpenAI, OpenRouter ve Qwen yapıyor). Açmak için bunlardan birini bağlayın; kelimeyle arama olduğu gibi çalışır.',
@@ -543,6 +543,54 @@ const tr: Catalog = {
     'Anlama göre arama kendiliğinden kapandı: {model} artık {provider} modelleri listesinde yok. Başka bir modele hiçbir şey gönderilmedi ve vektörler silindi. Bir model seçmek için yeniden açın.',
   'ks.semOffUnsaved':
     'Anlama göre arama kendiliğinden kapandı: vektörleri yapacak bir sağlayıcı kaydedilmemişti. Başka bir sağlayıcıya hiçbir şey gönderilmedi ve vektörler silindi. Onları kimin yapacağını seçmek için yeniden açın.',
+  'ks.semOffDevice':
+    'Anlama göre arama kendiliğinden kapandı: modeli bu cihazda değil - silinmiş, tarayıcı temizlemiş ya da bu başka bir cihaz (yedek onu taşımaz). Hiçbir sağlayıcıya bir şey gönderilmedi ve vektörler silindi. Yeniden açmak için modeli tekrar indirin.',
+  'od.title': 'Bu cihazda',
+  'od.unsupported': 'Bu tarayıcı modelleri cihazda çalıştıramaz.',
+  'od.tooBig':
+    'Bu model bu cihaz için fazla büyük: çalışırken tarayıcı sekmeyi kapatır. Daha küçük bir model ya da bir sağlayıcı seçin.',
+  'od.downloading': 'İndiriliyor: {loaded} / {total}',
+  'od.stop': 'Durdur',
+  'od.ready': 'İndirildi: bu cihazda {size}.',
+  'od.delete': 'İndirilen modeli sil',
+  'od.stopped': 'Durduruldu. Tam gelen dosyalar saklanır: yeniden indirme oradan devam eder.',
+  'od.failed': 'İndirme tamamlanmadı. Bozuk hiçbir şey saklanmadı - yeniden deneyin.',
+  'od.consentAsk': '{model} bu cihaza indirilsin mi?',
+  'od.consentWhat':
+    'Hugging Face’ten (huggingface.co) {size}, bu cihazdaki bu tarayıcıda saklanır. Burada çalışır: kayıtlarınız ve dosyalarınızla sohbetlerinizin metni bunun için hiçbir yere gönderilmez. Ürettiği şey, yazdığınız her şey gibi yoluna devam eder: döküm mesajınıza, bir aramanın bulduğu parçalar sohbetin modeline. Çalışma ortamı ({runtime}) bu siteden gelir.',
+  'od.license': 'Lisans: {license}.',
+  'od.heavy':
+    'Bu cihaz için büyük bir model: iPhone’da ya da belleği az bir cihazda tarayıcı, model çalışırken sekmeyi kapatabilir. Önce kısa bir şeyle deneyin.',
+  'od.download': 'İndir ({size})',
+  'od.start': 'Modeli indir ({size})…',
+  'od.semNote':
+    'Dizinlenen dosyaların ve sohbetlerin metnini bu cihazda {model} vektörlere çevirir: bunun için hiçbir şey gönderilmez ve ücretsizdir. Bir aramanın bulduğu şey, her sağlayıcıda olduğu gibi yine sohbetin modeline gider. İlk seferde biraz sürer.',
+  'od.first': 'Bunu açmak için önce modeli indirin.',
+  'od.sttModel': 'Bu cihazdaki model',
+  'od.sttNote':
+    'Sesinizi bu cihazda Whisper metne çevirir: kayıt gönderilmez ve ücretsizdir; metin ardından yazdığınız her şey gibi sohbetin modeline gider. Whisper uygulamanın dilini ({language}) alır ve başka bir dili algılamaz: başka bir dilde dikte etmek için uygulamanın dilini değiştirin ({where}) ya da bir sağlayıcı seçin. Whisper base daha hızlıdır; Whisper small daha az hata yapar (Rusçada yaklaşık yarısı kadar), ama indirmesi de çalışması da üç kat büyüktür.',
+  'od.messagesNote':
+    'Sesli mesaj çalışma alanınızın bir dosyası olarak saklanır ve asistan yanıtını planlamadan önce bu cihazda dökümü çıkarılır: kayıt burada kalır, metni sohbetin modeline gider.',
+  'od.sttMissing': 'model bu cihazda değil (Ayarlar → Ses bölümünden indirin)',
+  'od.sttFailed': 'bu cihazdaki model çalışamadı (tarayıcının belleği yetmiyor olabilir)',
+  'od.sttTimeout': 'bu cihazdaki model çok uzun sürdü ve durduruldu',
+  'od.sttAbsent':
+    'Konuşma tanıma bu cihaza ayarlı, ama {model} burada değil - silinmiş, tarayıcı temizlemiş ya da bu başka bir cihaz. Aşağıdan indirin ya da bir sağlayıcı seçin: o zamana kadar konuşma tanıma yok.',
+  'od.offline': 'Çevrimdışı çalışır: model ve çalışma ortamı burada saklanır.',
+  'od.mayEvict':
+    'Cihazda yer azaldığında tarayıcı onu kaldırabilir - Safari ise Ana Ekran’a eklenmemiş bir site için 7 gün ziyaret edilmezse. Yeniden indirilebilir.',
+  'od.noSpace':
+    'Yeterli yer yok: tarayıcı bu siteye {free} bırakıyor, model ise {size} istiyor. Yer açın ya da bir sağlayıcı seçin.',
+  'od.deleteAskSearch':
+    '{model} ({size}) bu cihazdan silinsin mi? Anlama göre arama kapanır ve vektörleri silinir. Yeniden indirip açabilirsiniz.',
+  'od.deleteAskVoice':
+    '{model} ({size}) bu cihazdan silinsin mi? Bu cihazdaki konuşma tanıma, siz onu yeniden indirene kadar durur - hiçbir sağlayıcı devralmaz.',
+  'od.errMissing':
+    'Sesli mesajın dökümü çıkarılamadı: model bu cihazda değil (Ayarlar → Ses bölümünden indirin).',
+  'od.errTimeout':
+    'Sesli mesajın dökümü çıkarılamadı: bu cihazdaki model çok uzun sürdü ve durduruldu.',
+  'od.errFailed':
+    'Sesli mesajın dökümü çıkarılamadı: bu cihazdaki model çalışamadı (tarayıcının belleği yetmiyor olabilir).',
   'ks.semSends':
     'Açıkken dizine alınmış dosyalarınızın ve sohbetlerinizin metni anahtarınızla {provider} ({model}) sağlayıcısına birkaç parça halinde gönderilir ve vektörlere - anlamı temsil eden sayı listelerine - dönüştürülür. Her arama sorgusunu da gönderir. Vektörler bu cihazda kalır; bir yedek bunları taşımaz (metinden yeniden yapılır). Kapatmak onları siler.',
   'ks.semSwitchAsk':
@@ -569,6 +617,9 @@ const tr: Catalog = {
   'ks.semFail.unusable':
     'model saklanamayan vektörler gönderdi (istenenden ya da saklananlardan farklı boyutta): başka bir embedding modeli seçin.',
   'ks.semFail.failed': 'sağlayıcının yanıtı kullanılamadı.',
+  'ks.semFail.deviceMissing': 'model artık bu cihazda değil.',
+  'ks.semFail.deviceFailed':
+    'bu cihazdaki model çalışamadı (tarayıcının belleği yetmiyor olabilir).',
   'ks.semQueryFailed': 'Son arama anlamı kullanamadı, bu yüzden yalnızca kelimeyle aradı.',
   'ks.semSent': 'Bu sayfadan şimdiye kadar gönderilen: {tokens} token.',
   'ks.semSentAbout': 'Bu sayfadan şimdiye kadar gönderilen: yaklaşık {tokens} token.',
@@ -652,7 +703,7 @@ const tr: Catalog = {
   'mcp.apps': 'Bu sunucunun uygulamaları',
   'mcp.appsFor': '{name} sunucusunun uygulamaları',
   'mcp.appsNote':
-    'Bir aracın kendi arayüzü, sohbette başka bir sitede (agent-demo-apps.dudko.workers.dev) yalıtılmış bir çerçevede gösterilir: bu sohbeti, anahtarlarınızı veya dosyalarınızı okuyamaz. Çalıştırmak istediği her araç önce size sorulur. Varsayılan olarak kapalı.',
+    'Bir aracın kendi arayüzü, sohbette başka bir sitede (agent-demo-apps.dudko.workers.dev) yalıtılmış bir çerçevede gösterilir: bu sohbeti, anahtarlarınızı veya dosyalarınızı okuyamaz. Araçları, araçlar için seçtiğiniz izne uyar: Otomatik’te sormadan çalışır, Sor’da bir değişiklik yanıtınızı bekler, Yalnızca okuma’da reddedilir. Varsayılan olarak kapalı.',
   'mcp.questionsNote':
     'Bir araç çağrısı sırasında sunucu sizden bir form doldurmanızı isteyebilir. Yanıtınız yalnızca o sunucuya gider: asla asistana gitmez ve saklanmaz.',
   'mcp.err.url':
@@ -773,6 +824,8 @@ const tr: Catalog = {
   'awr.appSandboxBroken':
     'Uygulama çerçevesini yeniden yükledi, bu yüzden durduruldu. Baştan başlaması için yeniden yükleyin.',
   'awr.appWaiting': 'sizi bekliyor',
+  'awr.appWaitingFocus': 'Uygulamanın beklediği şeye git',
+  'awr.appPromptsLabel': '“{server}” sunucusundaki uygulamanın bekledikleri',
   'awr.appTag': 'uygulama',
   'awr.appsCount': 'Uygulamalar: {count}',
   'awr.appLoading': 'Uygulama yükleniyor…',
@@ -783,6 +836,7 @@ const tr: Catalog = {
   'awr.appMenu': 'Uygulama menüsü',
   'awr.appReload': 'Uygulamayı yeniden yükle',
   'awr.appOpenPanel': 'Panelde aç',
+  'awr.appTaller': 'Sohbetten uzun - bu uygulama kendi çerçevesinin içinde kayar.',
   'awr.appHide': 'Uygulamayı gizle',
   'awr.appServedBy':
     '{server} tarafından {uri} olarak sunuluyor. Bu sohbeti, anahtarlarınızı veya dosyalarınızı okuyamaz.',
@@ -811,7 +865,8 @@ const tr: Catalog = {
   'awr.model': 'Model',
   'awr.toolConsent': 'Araç izni',
   'awr.mode.autopilot': 'Otomatik',
-  'awr.mode.autopilotHint': 'Her aracı sormadan çalıştır',
+  'awr.mode.autopilotHint':
+    'Asla sorma: asistanın da bir uygulamanın da her aracı çalışır; bir araç için konan kural yine geçerlidir',
   'awr.mode.askWrites': 'Sor',
   'awr.mode.askWritesHint':
     'Yalnızca okuyan araçlar hemen; kod çalıştıran ya da veri değiştiren her şeyden önce sor',

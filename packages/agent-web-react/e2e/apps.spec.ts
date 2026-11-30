@@ -12,12 +12,17 @@ import {
   counted,
   expectHostDark,
   expectLightCanvas,
+  expectOutsideFrame,
   openWithApp as open,
+  outerOf,
   runProbes,
+  setConsent,
   script,
   settled,
   status,
   type AppMode,
+  yes,
+  type Consent,
   type ICounted,
 } from './apps-shared.ts'
 
@@ -63,7 +68,25 @@ const openWithApp = (
   page: Parameters<typeof open>[0],
   reply?: (c: GeminiCall) => GeminiReply,
   mode: AppMode = 'origin',
-) => open(page, mcp, { mode, ...(reply ? { reply } : {}) })
+  consent: Consent = 'ask-writes',
+) => open(page, mcp, { mode, consent, ...(reply ? { reply } : {}) })
+
+/** The cap of an inline app (`appHeightCap`) for the chat body as it is now. */
+const capOf = (page: Parameters<typeof open>[0]) =>
+  page
+    .locator('.awr-chat__body')
+    .evaluate((el) => Math.min(6000, Math.max(800, Math.floor((el.clientHeight * 3) / 100) * 100)))
+
+/** What the app's own document scrolls (its "Measure" button): [scrollHeight, innerHeight]. */
+const measure = async (app: ReturnType<typeof appOf>): Promise<[number, number]> => {
+  await app.getByRole('button', { name: 'Measure' }).click()
+  await expect(status(app)).toHaveText(/^scroll: \d+\/\d+$/)
+  const [a, b] = ((await status(app).textContent()) ?? '').replace('scroll: ', '').split('/')
+  return [Number(a), Number(b)]
+}
+
+const sideways = (page: Parameters<typeof open>[0]) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
 
 test('an app renders inside the host’s frame, under the answer, with the host’s chrome outside it (the opaque frame)', async ({
   page,
@@ -109,7 +132,7 @@ test('a tool call the app asks for waits for consent labelled as the app’s: Al
   page,
 }) => {
   const { app } = await openWithApp(page)
-  // The demo's agent runs on autopilot: the app still may not write without asking.
+  // Under Ask (the helper picks it; the demo starts on Auto) the app's write waits for the user.
   await app.locator('.f').first().getByRole('button', { name: 'Select' }).click()
   // The fare appears and the frame grows: book once it keeps still.
   await expect(app.getByRole('button', { name: 'Book this flight' })).toBeVisible()
@@ -121,7 +144,18 @@ test('a tool call the app asks for waits for consent labelled as the app’s: Al
   await expect(card).toContainText('Asked by the app, not by the agent')
   await expect(page.locator('.awr-frame--app .awr-frame__state')).toHaveText('waiting for you')
   expect(mcp.calls.filter((c) => c.name === 'flights.book')).toHaveLength(0)
-  await card.getByRole('button', { name: 'Allow once' }).click()
+  // The badge takes the focus to THIS app's card (by its frame) - the card, not a button.
+  await page.locator('.awr-frame--app .awr-frame__state').click()
+  const frameId = await page.locator('.awr-frame--app').first().getAttribute('data-app')
+  expect(
+    await page.evaluate(() => {
+      const el = document.activeElement as HTMLElement | null
+      return el?.matches('.awr-approval--app')
+        ? (el.dataset.app ?? '')
+        : `not a card: ${el?.tagName}`
+    }),
+  ).toBe(frameId)
+  await yes(card.getByRole('button', { name: 'Allow once' }))
   await expect(status(app)).toHaveText('ok: booked:SL 418')
   expect(mcp.calls.filter((c) => c.name === 'flights.book')).toEqual([
     {
@@ -166,7 +200,7 @@ test('a link opens only on the user’s click, with its host highlighted; Cancel
   await page.waitForTimeout(300)
   expect(popups).toEqual([])
   const opened = context.waitForEvent('page')
-  await card.getByRole('button', { name: 'Open' }).click()
+  await yes(card.getByRole('button', { name: 'Open' }))
   const popup = await opened
   await popup.waitForLoadState()
   expect(popup.url()).toBe(TRAVEL_CHECKOUT_URL)
@@ -175,6 +209,9 @@ test('a link opens only on the user’s click, with its host highlighted; Cancel
   await expect(status(app)).toHaveText('link: opened')
   await popup.close()
 
+  // The card went away and the transcript moved: click once the frame keeps still.
+  await expect(card).toHaveCount(0)
+  await settled(page)
   await app.getByRole('button', { name: 'Airline site' }).click()
   await page.locator('.awr-approval--app').getByRole('button', { name: 'Cancel' }).click()
   await expect(status(app)).toHaveText('link refused: Link opening denied by user')
@@ -190,18 +227,507 @@ test('a message the app sends becomes a draft the user sends - or not; nothing r
   const card = page.locator('.awr-approval--app')
   await expect(card).toContainText('The app “travel” wants to put a message in your message box')
   await expect(card.locator('.awr-approval__quote')).toHaveText(TRAVEL_MESSAGE)
-  await card.getByRole('button', { name: 'Put in the message box' }).click()
+  await yes(card.getByRole('button', { name: 'Put in the message box' }))
   await expect(page.getByRole('textbox', { name: 'Message' })).toHaveValue(TRAVEL_MESSAGE)
   await expect(status(app)).toHaveText('message: accepted')
   await page.waitForTimeout(300)
   expect(calls.length).toBe(before)
 })
 
-test('a height the app asks for is clamped to the host’s bound', async ({ page }) => {
+test('a height the app asks for is bounded by the host’s cap: a few screens of the chat, never less than 800', async ({
+  page,
+}) => {
   const { frame, app } = await openWithApp(page)
-  await app.getByRole('button', { name: 'Taller' }).click()
   const outer = frame.locator(`iframe[title="${APP_TITLE}"]`)
-  await expect.poll(async () => (await outer.boundingBox())?.height).toBe(800)
+  const cap = await capOf(page)
+  expect(cap).toBeGreaterThanOrEqual(800)
+  // Content past the cap (the demo's chat column is short: three of its heights).
+  while (((await outer.boundingBox())?.height ?? 0) < cap) {
+    await app.getByRole('button', { name: 'Grow' }).click()
+    await settled(page)
+  }
+  await expect.poll(async () => (await outer.boundingBox())?.height).toBe(cap)
+  // An app that asks for more than it has is drawn at the cap too.
+  await app.getByRole('button', { name: 'Taller' }).click()
+  await page.waitForTimeout(300)
+  expect((await outer.boundingBox())?.height).toBe(cap)
+  // Over the cap: the app scrolls inside, and the host's chrome says so, with the panel.
+  const note = frame.getByTestId('app-taller')
+  await expect(note).toContainText('this app scrolls inside its frame')
+  await expect(note.getByRole('button', { name: 'Open in panel' })).toBeVisible()
+  // Full screen only for an app that declared it (this one says `inline` only).
+  await expect(note.getByRole('button', { name: 'Full screen' })).toHaveCount(0)
+})
+
+test('one scroller on a phone: the frame is as tall as the app, a touch over it scrolls the chat, not the app', async ({
+  page,
+}) => {
+  // A phone (412 x 915, a common Android size: under touch the demo's header takes a little more
+  // of a 390 x 844 screen, and the cap there falls just under the grown app).
+  await page.setViewportSize({ width: 412, height: 915 })
+  // A phone from the start: touch on before the page draws anything. Turned on later, the page
+  // switches to its coarse-pointer layout under the app (the demo's header grows), the chat gets
+  // shorter, the cap drops under the app's height - and the app gets a scroller of its own.
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })
+  const { frame, app } = await openWithApp(page)
+  expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true)
+  const outer = outerOf(page)
+  const cap = await capOf(page)
+  expect(cap).toBeGreaterThan(800)
+  // Content that really grows past the old 800 px bound - and still under the cap.
+  await app.getByRole('button', { name: 'Grow' }).click()
+  await expect.poll(async () => (await outer.boundingBox())?.height ?? 0).toBeGreaterThan(900)
+  await settled(page)
+  const height = (await outer.boundingBox())!.height
+  expect(height).toBeLessThanOrEqual(cap)
+  await expect(frame.getByTestId('app-taller')).toHaveCount(0)
+  // The app's document has nothing to scroll: the frame is its whole height.
+  const [scrollHeight, innerHeight] = await measure(app)
+  expect(scrollHeight).toBeLessThanOrEqual(innerHeight)
+  expect(Math.abs(innerHeight - height)).toBeLessThanOrEqual(12)
+  // While the tall app scrolls by, the host's label stays in view: its head sticks to the top of
+  // the transcript (an app cannot pass for the chat over a screen of its own).
+  const chat = page.locator('.awr-chat__body')
+  const top = (await outer.boundingBox())!.y
+  const view0 = (await chat.boundingBox())!
+  await chat.evaluate((el, dy) => (el.scrollTop += dy), Math.round(top - view0.y + 300))
+  await settled(page)
+  const shown = (await chat.boundingBox())!
+  // The frame's top is well above the view (its head, unstuck, would be too).
+  expect((await outer.boundingBox())!.y).toBeLessThan(shown.y - 100)
+  // Flush with the transcript's visible top - not below its padding: no strip of the app shows
+  // above the label (a sticky box stops at the padding; `--awr-chat-pad-top` takes it back).
+  const head = (await frame.locator('.awr-frame__head').boundingBox())!
+  expect(
+    Math.abs(head.y - shown.y),
+    `head at ${head.y}, the view's top at ${shown.y}`,
+  ).toBeLessThanOrEqual(1)
+  for (const [x, y] of [
+    [head.x + 60, shown.y + 1],
+    [head.x + head.width / 2, shown.y + 1],
+    [head.x + head.width - 30, shown.y + 1],
+    [head.x + 60, head.y + head.height / 2],
+  ]) {
+    expect(
+      await page.evaluate(
+        ([x, y]) => {
+          const el = document.elementFromPoint(x, y)
+          return el?.closest('.awr-frame__head') ? 'head' : (el?.tagName ?? '')
+        },
+        [x, y] as const,
+      ),
+      `at ${x},${y}`,
+    ).toBe('head')
+  }
+  // A finger on the app: the chat moves, the app does not. The drag is CDP's touchStart /
+  // touchMove / touchEnd: input the browser routes to the frame's own process, a gesture that
+  // bubbles out of it (on a plain page a drag over a cross-site frame scrolls its scroller). A
+  // touch-source `Input.synthesizeScrollGesture` scrolls nothing in this headless Chromium - not
+  // the chat itself either - so it cannot say anything about the frame.
+  const body = page.locator('.awr-chat__body')
+  await body.evaluate((el) => (el.scrollTop = Math.round((el.scrollHeight - el.clientHeight) / 2)))
+  await settled(page)
+  // Where the finger goes: the middle of what is seen of the app, below the host's head - the
+  // frame's element, under the point, before each drag.
+  const onTheApp = async () => {
+    const view = (await body.boundingBox())!
+    const box = (await outer.boundingBox())!
+    const head = (await frame.locator('.awr-frame__head').boundingBox())!
+    const top = Math.max(box.y, view.y, head.y + head.height)
+    const bottom = Math.min(box.y + box.height, view.y + view.height)
+    expect(bottom - top, 'the app is seen enough to put a finger on it').toBeGreaterThan(160)
+    const at = { x: Math.round(box.x + box.width / 2), y: Math.round((top + bottom) / 2) }
+    expect(
+      await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.tagName, [
+        at.x,
+        at.y,
+      ] as const),
+    ).toBe('IFRAME')
+    return at
+  }
+  const appScroll = () =>
+    app
+      .locator('html')
+      .evaluate(() => (document.scrollingElement ?? document.documentElement).scrollTop)
+  expect(await appScroll()).toBe(0)
+  // Right before the drag: the app has nothing of its own to scroll (were it taller than its
+  // frame, the gesture would be the app's, and rightly so), and it counts the touches it gets.
+  expect(
+    await app.locator('html').evaluate(() => {
+      const d = document.scrollingElement ?? document.documentElement
+      const w = window as unknown as { touches: number }
+      w.touches = 0
+      window.addEventListener('touchstart', () => (w.touches += 1), {
+        capture: true,
+        passive: true,
+      })
+      return d.scrollHeight - d.clientHeight
+    }),
+  ).toBeLessThanOrEqual(0)
+  const touches = () =>
+    app.locator('html').evaluate(() => (window as unknown as { touches: number }).touches)
+  const drag = async (dy: number) => {
+    const { x, y } = await onTheApp()
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+    for (let i = 1; i <= 10; i++) {
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [{ x, y: y + (i * dy) / 10 }],
+      })
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  }
+  const before = await body.evaluate((el) => el.scrollTop)
+  await drag(-150)
+  await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBeGreaterThan(before + 80)
+  expect(await appScroll()).toBe(0)
+  // The finger was on the app: the app got the touch, the chat took the scroll.
+  expect(await touches()).toBe(1)
+  await settled(page)
+  const after = await body.evaluate((el) => el.scrollTop)
+  await drag(150)
+  await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBeLessThan(after - 80)
+  expect(await appScroll()).toBe(0)
+  expect(await touches()).toBe(2)
+  expect(await sideways(page)).toBe(0)
+})
+
+test('guard the cap only grows: a page that gets shorter after the app is drawn leaves it whole - the same height, no scroller of its own', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 412, height: 915 })
+  const { frame, app } = await openWithApp(page)
+  const outer = outerOf(page)
+  await app.getByRole('button', { name: 'Grow' }).click()
+  await expect.poll(async () => (await outer.boundingBox())?.height ?? 0).toBeGreaterThan(900)
+  await settled(page)
+  const height = (await outer.boundingBox())!.height
+  const range = () =>
+    app.locator('html').evaluate(() => {
+      const d = document.scrollingElement ?? document.documentElement
+      return d.scrollHeight - d.clientHeight
+    })
+  expect(await range()).toBeLessThanOrEqual(0)
+  // The page gets shorter - a keyboard, a rotation, a relayout: the cap of this moment would be
+  // under the app.
+  await page.setViewportSize({ width: 412, height: 600 })
+  await expect.poll(() => capOf(page)).toBeLessThan(height)
+  await page.waitForTimeout(500)
+  await settled(page)
+  expect(Math.abs((await outer.boundingBox())!.height - height)).toBeLessThanOrEqual(1)
+  expect(await range()).toBeLessThanOrEqual(0)
+  await expect(frame.getByTestId('app-taller')).toHaveCount(0)
+})
+
+test('Auto (autopilot) asks nothing for an app: its write and its destructive tool run; under Ask both are asked', async ({
+  page,
+}) => {
+  const { app } = await openWithApp(page, undefined, 'origin', 'autopilot')
+  const held = () =>
+    mcp.calls.filter((c) => c.name === 'flights.hold' || c.name === 'flights.cancel')
+  await app.getByRole('button', { name: 'Hold a seat' }).click()
+  await expect(status(app)).toHaveText('ok: held:SL 418')
+  await app.getByRole('button', { name: 'Cancel booking' }).click()
+  await expect(status(app)).toHaveText('ok: cancelled:TB-1')
+  await expect(page.locator('.awr-approval--app')).toHaveCount(0)
+  expect(held().map((c) => c.name)).toEqual(['flights.hold', 'flights.cancel'])
+  // What is not consent stays under Auto: a tool only the model may call is refused before it
+  // reaches the server, and a link still waits for the person.
+  await app.getByRole('button', { name: 'Admin tool' }).click()
+  await expect(status(app)).toHaveText('refused: This app may not call “flights.admin”')
+  expect(mcp.calls.some((c) => c.name === 'flights.admin')).toBe(false)
+  await app.getByRole('button', { name: 'Airline site' }).click()
+  const link = page.locator('.awr-approval--app')
+  await expect(link.locator('.awr-approval__url b')).toHaveText('example-air.test')
+  await link.getByRole('button', { name: 'Cancel' }).click()
+  await expect(status(app)).toHaveText('link refused: Link opening denied by user')
+  await settled(page)
+  // The menu says what Auto means.
+  await page.locator('.awr-mode').first().click()
+  await expect(page.locator('.awr-menu__item').first()).toContainText(
+    'Never ask: every tool runs - the assistant’s and an app’s. Per-tool rules still apply',
+  )
+  await page.keyboard.press('Escape')
+  // Under Ask, both wait for the user.
+  await setConsent(page, 'ask-writes')
+  await settled(page)
+  const card = page.locator('.awr-approval--app')
+  await app.getByRole('button', { name: 'Hold a seat' }).click()
+  await expect(card.locator('code')).toHaveText('flights.hold')
+  await card.getByRole('button', { name: 'Deny' }).click()
+  await expect(status(app)).toHaveText('refused: Tool call denied by the user')
+  await settled(page)
+  await app.getByRole('button', { name: 'Cancel booking' }).click()
+  await expect(card.locator('code')).toHaveText('flights.cancel')
+  await yes(card.getByRole('button', { name: 'Allow once' }))
+  await expect(status(app)).toHaveText('ok: cancelled:TB-1')
+  expect(held().map((c) => c.name)).toEqual(['flights.hold', 'flights.cancel', 'flights.cancel'])
+})
+
+const PLACES = {
+  sheet: { name: 'the sheet on a phone', size: { width: 390, height: 844 } },
+  'sheet-320': { name: 'the sheet at 320 px', size: { width: 320, height: 640 } },
+  panel: { name: 'the panel on a wide screen', size: { width: 1280, height: 860 } },
+} as const
+
+for (const where of ['sheet', 'sheet-320', 'panel'] as const) {
+  test(`guard prompts where the app is (${PLACES[where].name}): the consent is drawn in its chrome, above the frame, and answered there`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(PLACES[where].size)
+    const { frame } = await openWithApp(page)
+    // The head's control (on a small screen the app is taller than the cap, and the note under
+    // it offers the panel too).
+    await frame.locator('.awr-frame__head').getByRole('button', { name: 'Open in panel' }).click()
+    const holder = page.locator(where === 'panel' ? '.awr-frame--panel' : '.awr-chat__appsheet')
+    await expect(holder).toBeVisible()
+    const app = appOf(page)
+    await expect(app.locator('.f')).toHaveCount(3)
+    await settled(page)
+    await app.getByRole('button', { name: 'Hold a seat' }).click()
+    const prompts = holder.getByTestId('app-prompts')
+    await expect(prompts.locator('.awr-approval--app code')).toHaveText('flights.hold')
+    await expect(holder.locator('.awr-frame__state')).toHaveText('waiting for you')
+    // Not twice: the transcript does not show it while the app is away from it.
+    await expect(page.locator('.awr-chat__body .awr-approval--app')).toHaveCount(0)
+    // The focus moved to it; its box is outside the frame's, and a pointer there is the host's.
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          Boolean(document.activeElement?.closest('[data-testid="app-prompts"]')),
+        ),
+      )
+      .toBe(true)
+    await expectOutsideFrame(page, prompts, outerOf(page))
+    // The badge is a button that takes the focus back to the prompt.
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+    await holder.locator('.awr-frame__state').click()
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          Boolean(document.activeElement?.closest('[data-testid="app-prompts"]')),
+        ),
+      )
+      .toBe(true)
+    // Answered there = answered.
+    await yes(prompts.getByRole('button', { name: 'Allow once' }))
+    await expect(status(app)).toHaveText('ok: held:SL 418')
+    await expect(prompts).toHaveCount(0)
+    expect(mcp.calls.filter((c) => c.name === 'flights.hold')).toHaveLength(1)
+    // A link it asks for waits there too.
+    await app.getByRole('button', { name: 'Airline site' }).click()
+    await expect(holder.getByTestId('app-prompts').locator('.awr-approval__url b')).toHaveText(
+      'example-air.test',
+    )
+    await expect(page.locator('.awr-chat__body .awr-approval--app')).toHaveCount(0)
+    await holder.getByTestId('app-prompts').getByRole('button', { name: 'Cancel' }).click()
+    await expect(status(app)).toHaveText('link refused: Link opening denied by user')
+    if (where === 'sheet-320') {
+      // The demo's own top tabs are wider than 320 px (not the app's): the sheet fits the width.
+      const sheet = (await holder.boundingBox())!
+      expect(sheet.x).toBeGreaterThanOrEqual(0)
+      expect(sheet.x + sheet.width).toBeLessThanOrEqual(320)
+    } else {
+      expect(await sideways(page)).toBe(0)
+    }
+  })
+}
+
+/** The first "yes" of the app's prompt, found within a frame of its appearing (rAF polling). */
+const promptAppears = (page: Parameters<typeof open>[0]) =>
+  page.waitForFunction(
+    () =>
+      Boolean(
+        document.querySelector('.awr-approval--app .awr-btn--primary')?.getBoundingClientRect()
+          .height,
+      ),
+    undefined,
+    { polling: 'raf' },
+  )
+
+/** What the page saw of every Enter / Space keydown: where it went and whether that was armed. */
+const watchKeys = (page: Parameters<typeof open>[0]) =>
+  page.evaluate(() => {
+    const seen: { on: string; disabled: string | null; repeat: boolean }[] = []
+    ;(window as unknown as { __keys: typeof seen }).__keys = seen
+    document.addEventListener(
+      'keydown',
+      (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return
+        const el = document.activeElement as HTMLElement | null
+        seen.push({
+          on: el?.textContent?.trim() || el?.tagName || '',
+          disabled: el?.getAttribute('aria-disabled') ?? null,
+          repeat: e.repeat,
+        })
+      },
+      true,
+    )
+  })
+
+const keysSeen = (page: Parameters<typeof open>[0]) =>
+  page.evaluate(
+    () =>
+      (window as unknown as { __keys: { on: string; disabled: string | null; repeat: boolean }[] })
+        .__keys,
+  )
+
+for (const where of ['inline', 'panel'] as const) {
+  test(`guard armed (${where}): an app asking on a timer while the person types in the message box - Space and Enter approve nothing, the focus stays theirs`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 860 })
+    const { frame } = await openWithApp(page)
+    if (where === 'panel') await frame.getByRole('button', { name: 'Open in panel' }).click()
+    const app = appOf(page)
+    await expect(app.locator('.f')).toHaveCount(3)
+    await settled(page)
+    const held = () => mcp.calls.filter((c) => c.name === 'flights.hold').length
+    // The app will ask in 700 ms; the person is typing in the message box meanwhile.
+    await app.getByRole('button', { name: 'Hold in a moment' }).click()
+    const message = page.getByRole('textbox', { name: 'Message' })
+    await message.click()
+    const card = page.locator('.awr-approval--app')
+    let presses = 0
+    while ((await card.count()) === 0 || presses < 30) {
+      await page.keyboard.press(presses % 2 ? 'Enter' : 'Space')
+      presses += 1
+      if (presses > 200) break
+    }
+    await expect(card.locator('code')).toHaveText('flights.hold')
+    await page.waitForTimeout(700)
+    // Nothing approved, nothing sent, and the keys stayed in the message box.
+    expect(held()).toBe(0)
+    await expect(status(app)).toHaveText('…')
+    expect(await message.evaluate((el) => el === document.activeElement)).toBe(true)
+    expect((await message.inputValue()).trim()).toBe('')
+    await expect(card).toHaveCount(1)
+    // A real click on the armed button approves.
+    await yes(card.getByRole('button', { name: 'Allow once' }))
+    await expect(status(app)).toHaveText('ok: held:SL 418')
+    expect(held()).toBe(1)
+  })
+}
+
+test('guard armed: keys pressed for the app do not answer its prompt - the focus goes to the region, an early key and a held one count for nothing', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 860 })
+  const { frame } = await openWithApp(page)
+  await frame.getByRole('button', { name: 'Open in panel' }).click()
+  const panel = page.locator('.awr-frame--panel')
+  const app = appOf(page)
+  await expect(app.locator('.f')).toHaveCount(3)
+  await settled(page)
+  await watchKeys(page)
+  const held = () => mcp.calls.filter((c) => c.name === 'flights.hold').length
+  const prompts = panel.getByTestId('app-prompts')
+  const allow = prompts.getByRole('button', { name: 'Allow once' })
+  // The person types in the app's own field; the app asks in the middle of it.
+  await app.getByRole('button', { name: 'Hold in a moment' }).click()
+  let presses = 0
+  while ((await prompts.count()) === 0 || presses < 30) {
+    await page.keyboard.press(presses % 2 ? 'Enter' : 'Space')
+    presses += 1
+    if (presses > 200) break
+  }
+  await expect(allow).toBeVisible()
+  // The focus went to the prompt's region - never to a button - and the keys did nothing there.
+  expect(await page.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? '')).toBe(
+    'app-prompts',
+  )
+  expect(held()).toBe(0)
+  await expect(status(app)).toHaveText('…')
+  // An Enter held down before the button had the focus: its repeats on it count for nothing.
+  await page.keyboard.down('Enter')
+  await page.keyboard.press('Tab')
+  expect(await allow.evaluate((el) => el === document.activeElement)).toBe(true)
+  await page.keyboard.down('Enter')
+  await page.keyboard.down('Enter')
+  await page.keyboard.up('Enter')
+  await page.waitForTimeout(200)
+  expect(held()).toBe(0)
+  expect((await keysSeen(page)).filter((k) => k.on === 'Allow once').every((k) => k.repeat)).toBe(
+    true,
+  )
+  // Deny it; the next request: Tab and Enter the moment it appears, before it is armed.
+  await prompts.getByRole('button', { name: 'Deny' }).click()
+  await expect(status(app)).toHaveText('refused: Tool call denied by the user')
+  await settled(page)
+  await app.getByRole('button', { name: 'Hold a seat' }).click()
+  await promptAppears(page)
+  // A person's next keys come a moment later - well inside the arming's 500 ms.
+  await page.waitForTimeout(150)
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Space')
+  const early = (await keysSeen(page)).filter((k) => k.on === 'Allow once' && !k.repeat)
+  expect(early.length).toBeGreaterThan(0)
+  expect(
+    early.every((k) => k.disabled === 'true'),
+    JSON.stringify(early),
+  ).toBe(true)
+  await page.waitForTimeout(200)
+  expect(held()).toBe(0)
+  await expect(allow).toBeVisible()
+  // Armed, a fresh key on it is a person's answer.
+  await expect(allow).toBeEnabled()
+  await allow.focus()
+  await page.keyboard.press('Enter')
+  await expect(status(app)).toHaveText('ok: held:SL 418')
+  expect(held()).toBe(1)
+})
+
+test('guard armed: a double-click aimed at the app as its prompt appears under the pointer approves nothing', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 860 })
+  const { frame } = await openWithApp(page)
+  await frame.getByRole('button', { name: 'Open in panel' }).click()
+  const panel = page.locator('.awr-frame--panel')
+  const app = appOf(page)
+  await expect(app.locator('.f')).toHaveCount(3)
+  await settled(page)
+  const held = () => mcp.calls.filter((c) => c.name === 'flights.hold').length
+  const prompts = panel.getByTestId('app-prompts')
+  const allow = prompts.getByRole('button', { name: 'Allow once' })
+  // Where "Allow once" appears: the app learns it the same way (its frame shrinks by the prompt).
+  await app.getByRole('button', { name: 'Hold a seat' }).click()
+  const box = (await allow.boundingBox())!
+  const at = { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) }
+  await prompts.getByRole('button', { name: 'Deny' }).click()
+  await expect(prompts).toHaveCount(0)
+  await settled(page)
+  // Without the prompt, that point is the app's.
+  expect(
+    await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.tagName, [
+      at.x,
+      at.y,
+    ] as const),
+  ).toBe('IFRAME')
+  // The trap: the app asks on the next press in it - the first click of a double-click there.
+  await app.getByRole('button', { name: 'Hold on the next press' }).click()
+  await expect(status(app)).toHaveText('trap set')
+  await page.mouse.click(at.x, at.y)
+  await promptAppears(page)
+  // A double-click's second press comes 100 - 200 ms after the first, inside the arming's 500 ms.
+  await page.waitForTimeout(150)
+  // The second click lands where the prompt now is: on "Allow once".
+  expect(
+    await page.evaluate(
+      ([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.textContent?.trim() ?? '',
+      [at.x, at.y] as const,
+    ),
+  ).toBe('Allow once')
+  await page.mouse.click(at.x, at.y)
+  await page.waitForTimeout(300)
+  expect(held()).toBe(0)
+  await expect(allow).toBeVisible()
+  // Once armed, a real click approves.
+  await yes(allow)
+  await expect(status(app)).toHaveText('ok: held:SL 418')
+  expect(held()).toBe(1)
 })
 
 test('guard: what a hostile app tries fails - the page, storage, other origins, navigation, the top window (the opaque frame)', async ({
@@ -346,6 +872,11 @@ for (const protocol of ['legacy', 'dual'] as const) {
     // Then the agent's run: the server asks during its tool call, while the app's requests wait.
     await page.getByRole('textbox', { name: 'Message' }).fill('Book it under my name')
     await page.getByRole('button', { name: 'Send' }).click()
+    // Under Ask the run's own call (a write) is asked first: allowed, its server asks.
+    await page
+      .locator('.awr-approval:not(.awr-approval--app)')
+      .getByRole('button', { name: 'Allow once' })
+      .click({ timeout: 30_000 })
     const question = page.locator('.awr-elicit')
     await expect(question).toBeVisible({ timeout: 30_000 })
     await expect(question.locator('.awr-elicit__message')).toHaveText('Who is it?')
@@ -371,11 +902,12 @@ for (const protocol of ['legacy', 'dual'] as const) {
     await expect(page.locator('.mcp__protocol')).toContainText(
       modern ? 'MCP 2026-07-28' : 'MCP 2025-11-25',
     )
-    await page
-      .locator('.awr-approval--app')
-      .filter({ hasText: 'wants to run' })
-      .getByRole('button', { name: 'Allow once' })
-      .click()
+    await yes(
+      page
+        .locator('.awr-approval--app')
+        .filter({ hasText: 'wants to run' })
+        .getByRole('button', { name: 'Allow once' }),
+    )
     await expect(page.locator('.awr-approval--app')).toHaveCount(1)
     if (modern) await expect(status(app)).toHaveText('ok: booked:SL 418')
     await page.locator('.awr-approval--app').getByRole('button', { name: 'Cancel' }).click()

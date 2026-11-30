@@ -864,7 +864,7 @@ test('"Delete everything" in one tab is not undone by another, even one in the m
   await openB(b)
   // B holds the chat, its settings and a run that is going.
   await b.locator('.awr-mode').click()
-  await b.getByRole('menuitemradio', { name: /^Auto Run every/ }).click()
+  await b.getByRole('menuitemradio', { name: /^Auto Never ask/ }).click()
   await send(b, 'slow in B')
   await expect(stopButton(b)).toBeVisible()
 
@@ -934,7 +934,7 @@ test('a restore in one tab is not undone by another: it starts again with what w
   await mockGemini(b, plainly(goals))
   await openB(b)
   await b.locator('.awr-mode').click()
-  await b.getByRole('menuitemradio', { name: /^Auto Run every/ }).click()
+  await b.getByRole('menuitemradio', { name: /^Auto Never ask/ }).click()
   await expect(b.locator('.awr-mode')).toHaveClass(/awr-mode--autopilot/)
 
   // Restored in A.

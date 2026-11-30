@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type FrameLocator, type Locator, type Page } from '@playwright/test'
 import { isAppSampling, mockGemini, plan, type GeminiCall, type GeminiReply } from './gemini.ts'
+import { expectOutsideFrame, setConsent, yes } from './apps-shared.ts'
 
 /**
  * The demo server's MCP App, from the demo's "Try the demo server" button: the site's own server
@@ -122,6 +123,8 @@ const finishOpen = async (
   for (const name of ['demo__reshuffle_day', 'demo__book_trip']) {
     await expect(page.locator('.mcp__tool code', { hasText: name })).toHaveCount(0)
   }
+  // Ask (the demo starts on Auto, which asks nothing for an app's calls either).
+  await setConsent(page, 'ask-writes')
   await page.getByRole('textbox', { name: 'Message' }).fill('Plan me three nights in Lisbon')
   await page.getByRole('button', { name: 'Send' }).click()
   const answer = page.locator('.awr-msg--assistant').last()
@@ -184,10 +187,12 @@ test('the model calls trip_board and never sees the app’s own tools; the board
 test('Other ideas: a read-only tool for the app only runs without a prompt, and is listed under the frame', async ({
   page,
 }) => {
-  const { sent, frame, app } = await openWithApp(page)
+  const { sent, frame, outer, app } = await openWithApp(page)
   const day2 = app.locator('.day[data-day="2"]')
   const theme = (await day2.locator('.theme').textContent()) ?? ''
   await app.getByRole('button', { name: /^Day 2, / }).click()
+  // The day opens and the frame grows with it (the whole board, past 800 px): click once still.
+  await settled(outer)
   await app.getByRole('button', { name: 'Other ideas for day 2' }).click()
   await expect(status(app)).toContainText('New ideas for day 2')
   await expect(day2.locator('.theme')).not.toHaveText(theme)
@@ -227,7 +232,7 @@ test('Book: the host asks first; Deny books nothing, Allow once makes the one ca
   await book.click()
   await expect(card).toContainText('The app “demo” wants to run')
   expect(callsOf(sent, 'book_trip')).toHaveLength(0)
-  await card.getByRole('button', { name: 'Allow once' }).click()
+  await yes(card.getByRole('button', { name: 'Allow once' }))
   await expect(app.locator('#ticket')).toBeVisible()
   const code = (await app.locator('#code').textContent()) ?? ''
   expect(code).toMatch(/^DEMO-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/)
@@ -288,7 +293,7 @@ test('How MCP Apps work: the host’s link prompt names this origin; the docs op
   await page.waitForTimeout(300)
   expect(popups).toEqual([])
   const opened = context.waitForEvent('page')
-  await card.getByRole('button', { name: 'Open' }).click()
+  await yes(card.getByRole('button', { name: 'Open' }))
   const popup = await opened
   await popup.waitForLoadState()
   expect(popup.url()).toBe(`${origin}${DOCS_PATH}`)
@@ -308,7 +313,7 @@ test('Send to chat: the message becomes a draft in the message box once the user
     'My trip board for Lisbon: 3 nights from Tue 1 Dec, 2 travellers. ' +
     'Day 1 (Tue 1 Dec) arrive and settle in; '
   await expect(card.locator('.awr-approval__quote')).toContainText(text)
-  await card.getByRole('button', { name: 'Put in the message box' }).click()
+  await yes(card.getByRole('button', { name: 'Put in the message box' }))
   const box = page.getByRole('textbox', { name: 'Message' })
   await expect(box).toHaveValue(new RegExp(`^${text.replace(/[()]/g, '\\$&')}`))
   await expect(box).toHaveValue(/What would you change\?$/)
@@ -392,6 +397,84 @@ test('Full screen: granted after a click in the board, over the chat in the host
   await expect(frame).toHaveAttribute('data-display', 'inline')
 })
 
+for (const size of [
+  { width: 1280, height: 860 },
+  { width: 390, height: 844 },
+  { width: 320, height: 640 },
+]) {
+  test(`guard Full screen (${size.width} px): the app's consent is asked in its chrome - it stays full screen, the prompt outside the frame`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(size)
+    const { frame, outer, app, sent } = await openWithApp(page)
+    const full = app.getByRole('button', { name: 'Full screen' })
+    await settled(outer)
+    await full.click()
+    await expect(frame).toHaveAttribute('data-display', 'fullscreen')
+    await app.getByRole('button', { name: 'Book this trip' }).click()
+    const prompts = frame.getByTestId('app-prompts')
+    await expect(prompts.locator('.awr-approval--app code')).toHaveText('book_trip')
+    // Still full screen; the prompt is not in the transcript as well.
+    await expect(frame).toHaveAttribute('data-display', 'fullscreen')
+    expect(
+      await page
+        .locator('.awr-chat__body .awr-approval--app')
+        .evaluateAll(
+          (els) => els.filter((el) => !el.closest('[data-testid="app-prompts"]')).length,
+        ),
+    ).toBe(0)
+    // The focus is on the prompt, which is the host's, outside the frame's box.
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          Boolean(document.activeElement?.closest('[data-testid="app-prompts"]')),
+        ),
+      )
+      .toBe(true)
+    await expectOutsideFrame(page, prompts, outer)
+    // Tab stays in the dialog (the prompt is part of it).
+    await page.keyboard.press('Tab')
+    await expect
+      .poll(() =>
+        page.evaluate(() => Boolean(document.activeElement?.closest('.awr-frame--fullscreen'))),
+      )
+      .toBe(true)
+    expect(callsOf(sent, 'book_trip')).toHaveLength(0)
+    await yes(prompts.getByRole('button', { name: 'Allow once' }))
+    await expect(app.locator('#ticket')).toBeVisible()
+    expect(callsOf(sent, 'book_trip')).toHaveLength(1)
+    await expect(prompts).toHaveCount(0)
+    await expect(frame).toHaveAttribute('data-display', 'fullscreen')
+    // Esc still takes it back; a request then waits in the transcript, as for an inline app.
+    await frame.getByRole('button', { name: /Exit full screen/ }).focus()
+    await page.keyboard.press('Escape')
+    await expect(frame).toHaveAttribute('data-display', 'inline')
+    // The frame fits the width (the demo's own top tabs are wider than 320 px: not the app's).
+    const box = (await outer.boundingBox())!
+    expect(box.x).toBeGreaterThanOrEqual(0)
+    expect(box.x + box.width).toBeLessThanOrEqual(size.width)
+  })
+}
+
+test("taller than the chat: the note under the board offers full screen - the app declared it, the click is the person's", async ({
+  page,
+}) => {
+  const { frame, outer, app } = await openWithApp(page)
+  // A short window: the cap is its floor (800 px), and the board with every day open is taller.
+  await page.setViewportSize({ width: 1280, height: 400 })
+  await settled(outer)
+  await app.getByRole('button', { name: 'Open all days' }).click()
+  const note = frame.getByTestId('app-taller')
+  await expect(note).toBeVisible()
+  await expect(note.getByRole('button', { name: 'Open in panel' })).toBeVisible()
+  await settled(outer)
+  await note.getByRole('button', { name: 'Full screen' }).click()
+  await expect(frame).toHaveAttribute('data-display', 'fullscreen')
+  await expect(note).toHaveCount(0)
+  await frame.getByRole('button', { name: /Exit full screen/ }).click()
+  await expect(frame).toHaveAttribute('data-display', 'inline')
+})
+
 /** Post a request from inside the app's frame as the app would, and read the host's answer. */
 const fromApp = (app: FrameLocator, method: string, params: unknown) =>
   app.locator('body').evaluate(
@@ -444,7 +527,7 @@ test('Download itinerary: the host asks with the file’s name, type and size; S
   // Saved: one file, under the name shown, with the plan in it.
   await button.click()
   const saved = page.waitForEvent('download')
-  await card.getByRole('button', { name: 'Save file' }).click()
+  await yes(card.getByRole('button', { name: 'Save file' }))
   const download = await saved
   expect(download.suggestedFilename()).toBe('lisbon-itinerary.txt')
   const text = await readFile((await download.path())!, 'utf8')
@@ -518,7 +601,7 @@ test('Suggest a dinner place: the host shows what the model would get; Allow onc
   // Allowed once: one call - the app's text and instructions, no tools, its cap - and the
   // answer in the app, nowhere in the chat.
   await button.click()
-  await card.getByRole('button', { name: 'Allow once' }).click()
+  await yes(card.getByRole('button', { name: 'Allow once' }))
   await expect(app.locator('#idea-text')).toHaveText(DINNER)
   await expect(card).toHaveCount(0)
   const sampled = calls.slice(before)
@@ -534,7 +617,7 @@ test('Suggest a dinner place: the host shows what the model would get; Allow onc
   // Allow once is once: the next request is asked about again.
   await button.click()
   await expect(card).toBeVisible()
-  await card.getByRole('button', { name: 'Always for this app' }).click()
+  await yes(card.getByRole('button', { name: 'Always for this app' }))
   await expect(status(app)).toHaveText('An idea from the host’s model is below the board.')
   // Always: the next one is not put to the user.
   await button.click()

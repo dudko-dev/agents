@@ -160,6 +160,11 @@ export const EMBEDDING_LIMITS = {
  *     without) - so 0.5, as Qwen's own API models.
  *   - Any other model there (Voyage, Cohere, Mistral, Perplexity, NVIDIA, Amazon, the English
  *     sentence-transformers / gte): the default below - no figure of theirs was read.
+ * - On this device, `multilingual-e5-small` (`device|multilingual-e5-small@<commit>|384`, WITH the
+ *   "query: " / "passage: " prefixes): the same family and the same card as the e5 above, so the
+ *   same 0.8 - one figure for e5 with the prefixes and without. The card's range comes from the
+ *   training temperature, not from the prefixes, and nothing read says the prefixes move where
+ *   unrelated text sits: two numbers would claim a measurement nobody made.
  * - A model not named here: 0.65, the highest of the modern ones.
  */
 export const SEMANTIC_FLOORS: readonly { match: RegExp; floor: number }[] = [
@@ -173,6 +178,7 @@ export const SEMANTIC_FLOORS: readonly { match: RegExp; floor: number }[] = [
   { match: /^openrouter\|baai\/bge-m3\|/, floor: 0.55 },
   { match: /^openrouter\|intfloat\/(?:multilingual-)?e5-/, floor: 0.8 },
   { match: /^openrouter\|qwen\/qwen3-embedding-/, floor: 0.5 },
+  { match: /^device\|multilingual-e5-small[@|]/, floor: 0.8 },
 ]
 export const DEFAULT_SEMANTIC_FLOOR = 0.65
 

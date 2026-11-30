@@ -1652,3 +1652,12 @@ h1 {
   height: 8px;
   accent-color: var(--c-accent);
 }
+
+/* An on-device model's download (Settings → Memory / Voice): the bar takes the column's width. */
+.device-model__progress progress {
+  display: block;
+  width: 100%;
+  height: 8px;
+  margin-top: 4px;
+  accent-color: var(--c-accent, currentColor);
+}

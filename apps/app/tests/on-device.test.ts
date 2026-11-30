@@ -380,6 +380,19 @@ describe('the WebGPU gate (never the user agent)', () => {
       gpu: { f16: false, maxBufferSize: 2 ** 31 },
     })
   })
+  test('its worker is out of the shell, beside the other lazy workers (mutation: left out of the pattern → fails)', () => {
+    const vite = readFileSync(new URL('../vite.config.ts', import.meta.url), 'utf8')
+    const literal = /const LAZY_WORKER_ENTRY =\s+\/(.+)\/\n/.exec(vite)![1]
+    const lazy = new RegExp(literal)
+    for (const f of [
+      '/src/on-device/on-device.worker.ts',
+      '/src/ondevice/ondevice.worker.ts',
+      '/src/tools/docs/pdf.worker.ts',
+    ])
+      assert.ok(lazy.test(`/app${f}`), f)
+    assert.ok(!lazy.test('/app/src/knowledge/knowledge.worker.ts'), 'not every worker')
+  })
+
   test('the probe reads WebGPU only - no user agent anywhere of the on-device code', () => {
     const files = ['gpu.ts', 'catalogue.ts', 'cache.ts', 'client.ts', 'model.ts', 'gate.ts']
     for (const f of [...files, 'engine.ts', 'on-device.worker.ts'])
@@ -694,14 +707,14 @@ describe('the cache names and the models on the device', () => {
     const real = fakeCaches()
     await real.open('webllm/model') // the demo's, on the same origin
     const { fetch } = guardFetch(async () => new Response(''))
-    const view = namespacedCaches(real, STORAGE.onDeviceModels, fetch)
+    const view = namespacedCaches(real, STORAGE.deviceChatModels, fetch)
     await view.open('webllm/model')
-    assert.ok(real.store.has(`${STORAGE.onDeviceModels}webllm/model`))
+    assert.ok(real.store.has(`${STORAGE.deviceChatModels}webllm/model`))
     assert.deepEqual(await view.keys(), ['webllm/model'])
     await view.delete('webllm/model')
     assert.ok(real.store.has('webllm/model'), 'the demo’s cache is still there')
-    assert.equal(STORAGE.onDeviceModels, 'agent-app-device-')
-    assert.ok(Object.values(DEVICE_CACHES).every((n) => n.startsWith(STORAGE.onDeviceModels)))
+    assert.equal(STORAGE.deviceChatModels, 'agent-app-device-chat-')
+    assert.ok(Object.values(DEVICE_CACHES).every((n) => n.startsWith(STORAGE.deviceChatModels)))
   })
 
   test('downloaded by its EXACT id: a -1k build that shares the files is not (mutation: files alone count → fails)', async () => {
@@ -765,8 +778,13 @@ describe('the cache names and the models on the device', () => {
     assert.equal(cs.store.get(DEVICE_CACHES.config)!.size, 0)
     assert.equal(cs.store.get(DEVICE_CACHES.wasm)!.size, 0, 'its library went too')
     await cs.open('agent-app-shell-x')
+    // Search by meaning and speech to text keep their models in a cache of their own: removing
+    // "Chat on this device" never deletes them (mutation: a prefix that covers both → fails).
+    await cs.open(STORAGE.deviceModels)
     await deleteAllDeviceModels(cs)
-    assert.deepEqual([...cs.store.keys()], ['agent-app-shell-x'])
+    assert.deepEqual([...cs.store.keys()].sort(), [STORAGE.deviceModels, 'agent-app-shell-x'])
+    assert.ok(!STORAGE.deviceModels.startsWith(STORAGE.deviceChatModels))
+    assert.ok(!STORAGE.deviceChatModels.startsWith(STORAGE.deviceModels))
   })
 
   test('persistent storage is asked after a download, and its answer read', async () => {
@@ -796,12 +814,13 @@ describe('the cache names and the models on the device', () => {
 })
 
 describe('"Delete everything", removing the provider, backups', () => {
-  test('"Delete everything" deletes the models’ caches and the shell - even when the worker’s chunk cannot load (mutation: one step → fails)', async () => {
+  test('"Delete everything" deletes both features’ models and the shell - even when the worker’s chunk cannot load (mutations: one step / the other feature’s cache kept → fail)', async () => {
     const cs = fakeCaches()
     for (const n of [
       'agent-app-shell-v1',
-      `${STORAGE.onDeviceModels}webllm/model`,
+      `${STORAGE.deviceChatModels}webllm/model`,
       DEVICE_CACHES.downloads,
+      STORAGE.deviceModels,
       'webllm/model',
     ])
       await cs.open(n)
@@ -870,7 +889,7 @@ describe('"Delete everything", removing the provider, backups', () => {
     const io = read('backup/app-io.ts')
     assert.equal(io.match(/if \(isOnDeviceProvider\((provider|id)\)\) continue/g)?.length, 2)
     for (const f of ['backup/format.ts', 'backup/write.ts', 'backup/app-io.ts'])
-      assert.doesNotMatch(read(f), /onDeviceModels|webllm\/|on-device\/cache/, f)
+      assert.doesNotMatch(read(f), /deviceChatModels|webllm\/|on-device\/cache/, f)
   })
 })
 
@@ -962,7 +981,7 @@ describe('every wait ends: abort, Stop, a worker that fails', () => {
     const download = downloadModel('Qwen3-1.7B-q4f16_1-MLC', () => undefined)
     const w = FakeWorker.last!
     assert.ok(workerStarted())
-    assert.deepEqual(w.posted[0], { t: 'init', prefix: STORAGE.onDeviceModels })
+    assert.deepEqual(w.posted[0], { t: 'init', prefix: STORAGE.deviceChatModels })
     stopWorker()
     assert.equal(await settles(download), 'rejected AbortError')
     assert.equal(w.terminated, true)

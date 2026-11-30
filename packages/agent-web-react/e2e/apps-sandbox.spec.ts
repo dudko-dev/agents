@@ -9,6 +9,7 @@ import {
   sandboxOrigin,
   settled,
   status,
+  yes,
   type ICounted,
 } from './apps-shared.ts'
 
@@ -333,6 +334,6 @@ test('fallback: the sandbox page unreachable, the app runs in the opaque frame -
   await app.getByRole('button', { name: 'Book this flight' }).click()
   const card = page.locator('.awr-approval--app')
   await expect(card).toContainText('The app “travel” wants to run')
-  await card.getByRole('button', { name: 'Allow once' }).click()
+  await yes(card.getByRole('button', { name: 'Allow once' }))
   await expect(status(app)).toHaveText('ok: booked:SL 418')
 })

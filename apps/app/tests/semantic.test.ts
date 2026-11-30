@@ -2070,3 +2070,57 @@ describe('where the vectors live', () => {
     }
   })
 })
+
+describe('search by meaning on this device (a local embedder)', () => {
+  const local = () => {
+    const calls: string[][] = []
+    const embedder: Embedder = {
+      key: MODEL,
+      local: true,
+      maxPerCall: 1,
+      embed: async (texts) => {
+        calls.push(texts)
+        return { vectors: texts.map(toy), tokens: 0 }
+      },
+    }
+    return { embedder, calls }
+  }
+
+  test('no per-minute bound: more requests than a minute allows go without a wait, and nothing is counted or charged', async () => {
+    const files: Record<string, string> = {}
+    for (let i = 0; i < EMBEDDING_LIMITS.requestsPerMinute + 5; i++)
+      files[`/note-${i}.md`] = `${PIPES} Note ${i}.`
+    const s = await setup(files, undefined, { noQueryTimeout: true })
+    const rec = local()
+    s.service.setEnabled(true)
+    s.service.setSemantic(rec.embedder)
+    await s.settled()
+    assert.equal(s.service.semanticState, 'done')
+    assert.ok(rec.calls.length > EMBEDDING_LIMITS.requestsPerMinute, `${rec.calls.length} calls`)
+    // A provider's embedder would have waited out the minute here (`throttle`).
+    assert.ok(!s.waits.some((ms) => ms >= 1_000), `waited ${s.waits.join(', ')}`)
+    assert.equal(s.progress.at(-1)?.sentTokens, 0)
+    assert.equal(s.progress.at(-1)?.estimated, false)
+    // Queries too: over the minute's count, each search still embeds its query, and none is charged.
+    const before = rec.calls.length
+    for (let i = 0; i < EMBEDDING_LIMITS.requestsPerMinute + 5; i++)
+      await s.searchFiles(`plumber ${i}`)
+    assert.equal(rec.calls.length - before, EMBEDDING_LIMITS.requestsPerMinute + 5)
+    assert.deepEqual(s.spent, [])
+  })
+
+  test('a provider embedder (not local) still keeps the minute', async () => {
+    const files: Record<string, string> = {}
+    for (let i = 0; i < EMBEDDING_LIMITS.requestsPerMinute + 5; i++)
+      files[`/note-${i}.md`] = `${PIPES} Note ${i}.`
+    const s = await setup(files, undefined, { noQueryTimeout: true })
+    const rec = recording(undefined, 1)
+    s.service.setEnabled(true)
+    s.service.setSemantic(rec.embedder)
+    await s.settled()
+    assert.ok(
+      s.waits.some((ms) => ms >= 1_000),
+      'the minute was waited out',
+    )
+  })
+})
