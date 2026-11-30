@@ -49,10 +49,9 @@ test('createSwarmFetch: the backend the gateway calls is the wrapped one', async
 })
 
 test('createSwarmFetch: a misconfigured gateway answers 503 and says nothing of why', async () => {
-  const res = await createSwarmFetch()(
-    new Request('http://w/healthz'),
-    { GATEWAY_AUTH: 'nope' } as never,
-  )
+  const res = await createSwarmFetch()(new Request('http://w/healthz'), {
+    GATEWAY_AUTH: 'nope',
+  } as never)
   assert.equal(res.status, 503)
   assert.doesNotMatch(await res.text(), /nope/)
 })
@@ -70,7 +69,7 @@ test('useAgentSetup: the setup the steps get is the factory one, read once per e
   assert.equal(made, 1)
 })
 
-test('createSwarmFetch: the admission hook is the gateway\'s - its refusal answers, nothing is created', async () => {
+test("createSwarmFetch: the admission hook is the gateway's - its refusal answers, nothing is created", async () => {
   const calls: string[] = []
   const admitted: string[] = []
   const swarmFetch = createSwarmFetch({

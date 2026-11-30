@@ -4,7 +4,12 @@ import { linkHostAllowed, linkPolicyOf, parseLinkHosts } from '../dist/markdown.
 
 /** The link allowlist of a public chat (`links.ts`): every rule is a guard. */
 
-const HOSTS = ['dudko.dev', 'agent.dudko.dev', 'github.com/dudko-dev', 'npmjs.com/package/@dudko.dev']
+const HOSTS = [
+  'dudko.dev',
+  'agent.dudko.dev',
+  'github.com/dudko-dev',
+  'npmjs.com/package/@dudko.dev',
+]
 
 test('guard: a listed host is kept, any case; a path entry takes its prefix by whole segments', () => {
   for (const ok of [
@@ -75,13 +80,19 @@ test('linkPolicyOf binds a list; an empty list keeps nothing', () => {
 test('guard: parseLinkHosts - commas or blanks; a malformed entry empties the list, never opens it', () => {
   assert.equal(parseLinkHosts(null), undefined)
   assert.equal(parseLinkHosts(undefined), undefined)
-  assert.deepEqual(parseLinkHosts(' dudko.dev, github.com/dudko-dev\n npmjs.com/package/@dudko.dev '), [
-    'dudko.dev',
-    'github.com/dudko-dev',
-    'npmjs.com/package/@dudko.dev',
-  ])
+  assert.deepEqual(
+    parseLinkHosts(' dudko.dev, github.com/dudko-dev\n npmjs.com/package/@dudko.dev '),
+    ['dudko.dev', 'github.com/dudko-dev', 'npmjs.com/package/@dudko.dev'],
+  )
   assert.deepEqual(parseLinkHosts(''), [])
-  for (const bad of ['https://dudko.dev', 'dudko.dev?x=1', 'dudko.dev#x', 'me@dudko.dev', 'dudko.dev:80', '*']) {
+  for (const bad of [
+    'https://dudko.dev',
+    'dudko.dev?x=1',
+    'dudko.dev#x',
+    'me@dudko.dev',
+    'dudko.dev:80',
+    '*',
+  ]) {
     assert.deepEqual(parseLinkHosts(`agent.dudko.dev ${bad}`), [], bad)
   }
 })

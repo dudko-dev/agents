@@ -1258,9 +1258,11 @@ test('internal error text never reaches a client: /readyz unauthenticated, a sto
   assert.match(logged.join('\n'), /password authentication failed/)
 })
 
-test('admit: a platform\'s own check runs after the credential, the owner and the buckets - for writes only', async () => {
+test("admit: a platform's own check runs after the credential, the owner and the buckets - for writes only", async () => {
   const seen: IAdmission[] = []
   const unread: boolean[] = []
+  // `seen` read through a function: an assertion of it being empty narrows the array itself.
+  const at = (i: number): IAdmission => seen.at(i)!
   let refuse: Error | undefined
   const g = setup(
     { rate: { perUser: { capacity: 3, refillPerSecond: 0.001 } } },
@@ -1285,9 +1287,9 @@ test('admit: a platform\'s own check runs after the credential, the owner and th
   // A message: the hook sees who, which session, which route - and the body is still unread.
   assert.equal((await send(g, ROUTES('alice-s')[1]!, alice)).status, 202)
   assert.equal(seen.length, 1)
-  assert.equal(seen[0]!.route, 'message')
-  assert.equal(seen[0]!.sessionId, 'alice-s')
-  assert.deepEqual(seen[0]!.principal, { kind: 'visitor', userId: 'alice', via: 'token' })
+  assert.equal(at(0).route, 'message')
+  assert.equal(at(0).sessionId, 'alice-s')
+  assert.deepEqual(at(0).principal, { kind: 'visitor', userId: 'alice', via: 'token' })
   assert.deepEqual(unread, [true])
   // Its refusal (an HttpError) reaches the client as it is, with CORS; the backend never sees it.
   refuse = new HttpError(429, 'budget', 'the day is over', { 'retry-after': '60' })
@@ -1301,8 +1303,8 @@ test('admit: a platform\'s own check runs after the credential, the owner and th
   assert.equal(refused.headers.get('retry-after'), '60')
   assert.equal(refused.headers.get('access-control-allow-origin'), SITE)
   assert.match(await refused.text(), /the day is over/)
-  assert.equal(seen.at(-1)!.route, 'create')
-  assert.equal(seen.at(-1)!.sessionId, undefined)
+  assert.equal(at(-1).route, 'create')
+  assert.equal(at(-1).sessionId, undefined)
   assert.equal(g.calls.filter((c) => c.name === 'create').length, before)
   // Any other error refuses too, as a 503 that names nothing.
   refuse = new Error('limiter store at 10.0.0.7 is down')
