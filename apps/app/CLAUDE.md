@@ -12,8 +12,8 @@ its own.
 
 - **Everything in the browser.** Each model call goes from the page straight to the provider
   with the user's own key (Google, Anthropic, OpenAI, OpenRouter, DeepSeek, Qwen on Alibaba
-  Cloud Model Studio, Kimi on Moonshot AI). No relay, no proxy, no Worker route of any kind - do
-  not add one. A provider that refuses browser calls is not offered, and never routed around
+  Cloud Model Studio, Kimi on Moonshot AI) - or to the person's own server ("Local server",
+  below). No relay, no proxy, no Worker route of any kind - do not add one. A provider that refuses browser calls is not offered, and never routed around
   (Cloudflare Workers AI / AI Gateway was removed on 2026-11-28: neither endpoint answers a
   browser's preflight; `REMOVED_PROVIDERS`, below).
 - **Keys at rest are the core's vault only**: `IndexedDBVault` (AES-GCM, non-extractable
@@ -396,7 +396,7 @@ its own.
   over the cap, one file at a time, the page gets a turn between two; names that differ only by
   case are made different in the archive).
 - `src/providers/` — one module per provider (`google.ts`, `anthropic.ts`, `openai.ts`,
-  `openrouter.ts`, `deepseek.ts`, `qwen.ts`, `kimi.ts`), each a `ProviderDef`
+  `openrouter.ts`, `deepseek.ts`, `qwen.ts`, `kimi.ts`, `local.ts` - "Local server", below), each a `ProviderDef`
   (`def.ts`: fields, `list`, `chat`, `classify`, `isChat`, `isUnavailable`, `explain`, `image`, `search`, `transcription`, `speech`, `embeddings`; later phases add their factories there); `registry.ts` is a record
   of them - nothing else branches on a provider's name. A region (Qwen, Kimi) is a non-secret
   field of the credential, a `<select>` in the key form (`regionField`), and becomes a host only
@@ -966,6 +966,71 @@ pnpm nx typecheck app && pnpm nx format:check app
 - **A picture opens in the app.** The React package's image viewer (`imageViewer`, on by
   default): never a new window - in the installed app that is the browser. Its labels are
   `awr.image*` in every catalog; `e2e/viewer.spec.ts` (also under the site's CSP).
+- **Local server** (`providers/local.ts`, `local-url.ts`, `list/local.ts`; the owner's "local
+  models, phase A", 2026-11-30): the person's own OpenAI-compatible server (Ollama, LM Studio,
+  llama.cpp's `llama-server`, vLLM, any other), called from the page on `@ai-sdk/openai-compatible`
+  like every provider - no relay. Its credential is the form's fields, all in the vault:
+  `baseUrl`, an optional `apiKey`, `window`, `tools` (`prompted` | `native`), `images` (`no` |
+  `yes`). On this computer nothing leaves it; at an https address elsewhere that server gets what
+  any provider gets - never say "nothing leaves" without "on this computer". The guards, each a
+  test in `tests/local.test.ts` (the run's own `toolMode`: `e2e/local-server.spec.ts`) with a
+  mutation check:
+  - The address (`checkLocalUrl`, applied where every URL is made - `localBaseUrlOf` - not only in
+    the form): `http:` / `https:` only; plain http ONLY to `localhost` / `127.0.0.1` - the two
+    loopback names `connect-src` lists, never widened (a LAN `http://192.168.…`, `[::1]`,
+    `0.0.0.0`, `localhost.evil.example` are refused with the reason: mixed content and the CSP);
+    https to any host; no user info, query or fragment; no path → `/v1`; a pasted endpoint is cut
+    to its base - the root when it was the whole path, never `/v1` in its place. Each refusal says
+    its cause: `javascript:1` (`name:digits`, a known scheme) is another scheme, `https:host` (no
+    `//`) a mistyped address.
+  - The key only to that base: the chat model's `fetch` is `guardedFetch` (a URL not under the
+    base - `isUnderBase`: same origin, the base's path - is refused before it leaves, as
+    `local-url-outside`; a `Request` goes on whole, its headers and body kept), on top of
+    `providerFetch`; no key = no `Authorization` header. The listing sends it in a header only.
+  - Why nothing answered (`unreachableError`): the browser's permission refused (`local-blocked`)
+    - asked by the HOST (`addressSpaceOf`: `loopback-network` for this device, `https://localhost`
+    included; `local-network` for a private address or `*.local`; nothing for a public host, which
+    is never said to be blocked). NEVER query the legacy `local-network-access`: it crashes older
+    Chrome's renderer, try / catch cannot stop it (Chrome's LNA guide, read 2026-11-30). Else a
+    plain `no-cors` probe (`probeNoCors`: no key - a no-cors request drops `Authorization` -, no
+    credentials, no referrer) - answered: CORS refused (`local-cors`, with the server's setting
+    guessed by the port, `corsFixFor`); not answered: `local-unreachable` (it also says Safari
+    cannot). A browser refuses a `no-cors` request whose redirect mode is not `follow`, so
+    `providerFetch` follows redirects for a no-cors request with `credentials: 'omit'` and no
+    Authorization - and for nothing else (`tests/mcp.test.ts` pins it).
+  - Safe defaults: `tools: false` (no native tool calls) → the run's `toolMode: 'prompted'`
+    (`runFacts().prompted`; the core's mode is one per run - a run with one such role is prompted
+    throughout; a per-model mode would be a core seam), helpers likewise (`helperConfig`);
+    `vision: false`; the window - the person's, else the listing's (vLLM `max_model_len`;
+    `context_length` & co.; NOT llama-server's `n_ctx_train`, nothing else of its `meta`), else
+    `LOCAL_DEFAULT_WINDOW` (4,096: Ollama's documented default under 24 GiB of VRAM, read
+    2026-11-30 - never more than the server may really use; what Ollama does past it is not
+    checked).
+  - Roles: `localClass` - no family, the version is the size the id names (Smart = the biggest);
+    `RANK_DATA.own`: free (cost 0), quality 2. In Auto across providers `cloud` leads Smart's keys
+    (Smart is never a local model while a cloud one is connected) and `native` (native tool calls)
+    comes next in every tier, before `fits` / `cheap` - and a model without them never takes a
+    role from a native one by being unused (`acrossPicks`): a prompted-only model takes an Auto
+    role only when nothing native is connected, so connecting one never makes a cloud run
+    prompted. With "Auto across providers" off - the person's choice - Auto is the chat
+    provider's own three (`autoPicks`), the local server's included, Smart too.
+  - Its name is a word ("Local server"): `PROVIDERS.local.label` is a getter set by the i18n
+    provider (`setLocalServerName`), so every place that shows a provider's name shows it
+    translated. The key form shows its help (`LocalServerHelp`: each server's setting with the
+    page's origin; the sentences around the commands are `local.help.*`, the commands and
+    LM Studio's own menu words are not translated) and "Test connection" (`ProviderDef.form`:
+    lists, stores nothing; says the address as used, how many models and the first few).
+  - `e2e/local-server.spec.ts` runs a scripted OpenAI-compatible HTTP server on loopback
+    (`e2e/local-llm.ts`, another port than the app: CORS applies): connect, list, a turn in the
+    prompted mode (no `tools` in any body; `find_tools` then `fs_list` as text), the key only to
+    it, CORS refused / nothing listening / refused addresses in words, the form at 320 / 390 /
+    1280 px (`LOCAL_RENDERS=<dir>` writes the form, a test that answered and CORS refused, dark,
+    at 320 / 390 / 1280). Under `test:e2e:site`: no CSP violation. It runs on an http loopback page, so the
+    real path - an https page calling `http://localhost` (mixed content, Chrome's Local Network
+    Access prompt, `targetAddressSpace`, which the app does not set) - is NOT checked here: check
+    it once in a real browser.
+  How to run each server for the app, what was checked (with the source and date) and what was
+  not: the README's "A local server".
 - A new image provider: `ProviderDef.image` (`is`, `rank`, `references` - from its docs, dated -, `build`) with
   `capabilities: CHAT_AND_IMAGES`, its listing keeping the image models (bump `LISTING_SCHEMA` in
   `models/tiers.ts` when what is kept of a listing changes: stored listings are then read again),
@@ -1147,20 +1212,94 @@ pnpm nx typecheck app && pnpm nx format:check app
   from the origin.
 - **Scanned PDFs: their pages as pictures** (there is no OCR). `tools/docs/scan.ts` (pure:
   `SCAN_LIMITS` - 20 pages a PDF, the composer's own `maxImages`, ~30k input tokens; a page at
-  1568 px / 1.15 MP, the composer's picture bounds, so it sends the page as made; a page's picture
-  decoded only up to 40 MP; 800 KB a page, one retry at a lower quality; 30 s a page -, `scanPlan`
+  1568 px / 1.15 MP, the composer's picture bounds, so it sends the page as made; a page's pictures
+  decoded only up to 40 MP in all, their lossless filters at most 8 bytes a pixel of it; 512 draws
+  a page; 800 KB a page, one retry at a lower quality; 30 s a page (the worker terminated: what a
+  decoder held goes with it) -, `scanPlan`
   (a scan: every page; a text PDF that is not `TextBased`: the parser's `pagesNeedingOcr`; the
   first 20, the rest `unsent`), `fitSize`, `pagePicture` (the LARGEST picture the page draws - a
   scanner writes one a page; no vectors), `scanNote` / `scanNoImagesNote` (the model's note:
   which pages are which pictures, which did not go and why, and to tell the person),
   `readScanPages` (the worker job: page by page, `onPage`, a signal and a per-page timeout that
   keep the pages done, every answer checked against the pages asked, the worker terminated in
-  every case)), `scan.page.ts` (`scanPage`: `@dudko.dev/pdf-to-md-core/images`' `extractImages`
-  for ONE page - the converter already in the app, licensed and bundled as before; no new
-  dependency: pdf.js would be ~1 MB more for a renderer a scan does not need, since a scan's page
-  IS its picture - then an encoder), `scan.worker.ts` (same-origin module worker,
-  `createImageBitmap` + `OffscreenCanvas` → JPEG, one page's pixels at a time; it shares the PDF
-  worker's WebAssembly file; lazy like it, `LAZY_WORKER_ENTRY`). `files/attach.ts` decides: the
+  every case)), `scan.page.ts` (`scanPage`: one page - its pictures MEASURED, then as stored,
+  THE DECODERS' BOUND, the layout, each picture decoded ONCE, then an encoder; the converter
+  already in the app, licensed and bundled as before; no new dependency: pdf.js would be ~1 MB more
+  for a renderer a scan does not need, since a scan's page IS its pictures). The rule of every
+  bound: refused from numbers read BEFORE any allocation or decode, counting what the decoder will
+  allocate, never what the dictionary claims alone. `scan.check.ts` (`checkPageStreams`: the
+  converter's `extractImages` undoes FlateDecode / LZW / RunLength with NO ceiling of its own - a
+  1 MB stream inflating to 1 GB took it 4 s and 4.3 GB -, so BEFORE it is handed the file the
+  page's content is walked - forms, Type 3 glyphs, tiling patterns, soft-mask groups, annotation
+  appearances, `CHECK_LIMITS.maxDepth` 16 deep - and every image XObject drawn (EVERY definition
+  of its object number: the converter's xref may pick another than this reader), its `/SMask` /
+  `/Mask`, its `/JBIG2Globals` and every inline image is inflated here with a CEILING from its own
+  dictionary - rows x (columns x components x bits) / 8, a PNG predictor's byte a row, 4 KB + a
+  64th of slack; before a codec twice the raw samples + 64 KB; a picture whose `/Width` x
+  `/Height` (CCITT: `/Columns` x `/Rows`) is past `maxSourcePixels` is not inflated at all -,
+  counted and dropped as it comes, and the page in all at most `maxSourcePixels` x 8 bytes; over
+  any → `too-large`. What cannot be measured is not decoded: an encrypted file - a password or an
+  owner's restrictions; no stream of it is read - is `protected` (the model's note says why and
+  that a copy saved without protection, printed to PDF say, can be read; a scan of nothing else is
+  refused in `pdf.scanProtected`'s words, a text PDF's chip says it the same way); a content
+  stream with a filter or predictor this does not undo, a budget spent, forms past the depth are
+  `failed`. `scan.filters.ts`: the five lossless filters with a ceiling -
+  Flate by `DecompressionStream` (a broken zlib header tried as raw deflate, as readers do), LZW,
+  RunLength, ASCIIHex, ASCII85 - each stage held under it, the last only counted). Left for the
+  converter (it alone can close it): a file whose objects THIS reader and the converter's xref
+  resolve differently in a way not covered by "every definition" (an object header hidden inside
+  another stream's data). `scan.decode.ts` (the converter's raw `extractImages` - its exported
+  `./wasm/pdf_to_md.js`: lossless filters undone (measured first, above), CCITT / JBIG2 / JPEG /
+  JPEG 2000 still encoded -; `decodedPixels`: what each picture of the page would decode to,
+  masks included, from the streams' own numbers - CCITT's `/Columns` x `/Rows`, which its decoder
+  fills whatever `/Width` / `/Height` say; JBIG2's SEGMENT HEADERS (`jbig2Pixels`, the image's
+  stream and its globals: its decoder fills the page its stream describes - a 64 x 64 picture
+  whose page said 46000 x 46000 took it 37 s -, so the page information, every region, a halftone
+  grid and a pattern dictionary must fit `/Width` x `/Height` (an unknown height or length is
+  larger than anything), the regions together at most `JBIG2_LIMITS.regionsPerPage` 16 times it,
+  symbols 65,536 a dictionary, instances 2^20 a text region, segments 65,536 - else Infinity; a
+  symbol's own size is coded inside the arithmetic data, not a header: past the counts it is not
+  known before decoding, left for the converter); a JPEG's SOF (a height of 0 - given later by DNL
+  - is unreadable: Infinity); a JPEG 2000's BOXES (a bare codestream: SOC + SIZ at its start; a
+  JP2: ONE `jp2c` box starting with SOC + SIZ, and `jp2h`'s `ihdr` saying the same size and
+  components - a SIZ found anywhere else, inside an XML box say, is not the decoder's: a 3 KB file
+  with a fake 10 x 10 SIZ before a 12000 x 12000 codestream cost +2.6 GB); colour counted in
+  PIXELS, one per four components (`perPixel`: a 600 dpi A4 colour scan, 35 MP, reads, as before;
+  the converter's JPEG 2000 decoder took ~1 GB of WebAssembly for one - its business); the larger
+  of header and dictionary; an unreadable header is Infinity), summed over the page and refused
+  past `maxSourcePixels` BEFORE any decoder runs; `readsHere`: black and white or gray with no
+  mask of its own - CCITT (`/K`, `/BlackIs1`, `/EncodedByteAlign` as the filter takes them), JBIG2
+  (the converter's codecs module, `initCodecs`), raw 1/2/4/8/16-bit gray, a stencil mask (painting
+  where 0, or 1 with `/Decode [1 0]`) - read here and scaled down by AREA AVERAGING straight from
+  the packed samples (`downscaleGray`: never the full page in RGBA; looks the same as the browser's
+  high-quality downscale, measured: ~65 KB a text page at 0.85); anything else (colour, a picture
+  with a mask, JPEG 2000, CMYK) is the converter's PNG / JPEG, decoded by the browser), `scan.pdf.ts`
+  (the BOUNDED reader of somebody else's PDF the next two share: objects found by scanning (no
+  xref trusted) - an `obj` keyword and the two numbers looked back for, never a regular
+  expression that backtracks over a run of digits -, read once per file (a `WeakMap` on the
+  bytes: the worker reads its pages one by one), object streams undone, the page tree walked;
+  `LAYOUT_LIMITS`: object reads ATTEMPTED (one that fails counts), bytes LEXED (the file: 16 MB +
+  2 x its size; a page: 64 MB - a form drawn again is lexed and paid again), bytes inflated,
+  operators, nesting, tree depth, a node seen twice, forms; one look for "endstream" past the
+  last one), `scan.layout.ts` (`readPageLayout`: the page's `/Rotate` and crop box read FIRST,
+  then its content played back for `q` / `Q` / `cm` / `Do` and the fill colour (`g` / `rg` / `k`
+  / `cs` / `sc` / `scn`: what a stencil paints), forms followed `maxFormDepth` deep; content it
+  cannot follow - a filter or predictor it does not undo (it undoes the five), an encrypted file,
+  a budget spent, an inline image, an XObject it cannot read, forms too deep - is `incomplete`,
+  WITH the page's `/Rotate` and box; no page found → undefined), `scan.place.ts` (`placePage`:
+  the page as one picture, upright - each picture by its CTM and the page's `/Rotate`, the union
+  of what they cover, at the densest picture's resolution, then `fitSize`; quarter turns and
+  flips only; else the LARGEST picture filling the page, turned by `/Rotate`; past
+  `SCAN_LIMITS.maxDraws` (512) draws, or drawn sizes and the page together past
+  `maxSourcePixels`, the same fallback with `largestOnly` - the note says so (`ScanOutcome.partial`):
+  a page drawing one picture 1,200 times held 1.4 GB before), `scan.worker.ts` (same-origin
+  module worker: a white `OffscreenCanvas`, each picture drawn by its matrix - gray pixels as
+  `ImageData`, a file by `createImageBitmap`, at the size the PDF gives it; a source drawn
+  several times is ONE bitmap (per fill colour, for a mask), closed after its last draw; a stencil
+  mask in its fill colour with alpha - opaque where it paints, transparent where it does not, so a
+  background picture or another ink's mask shows through - → JPEG; the parser's and the codecs'
+  WebAssembly files are the PDF worker's; lazy like it,
+  `LAZY_WORKER_ENTRY`). `files/attach.ts` decides: the
   GATE `readsImages` (`ChatScreen`: `runFacts(picks).images !== false`, read at each file - unknown
   tries, as the composer does for a picture) - false: no worker, the note to the model
   (`name.scan.md`) and `pdf.scanNoImages` on the chip; true: the pages as `ConvertedFile.images`
@@ -1172,9 +1311,22 @@ pnpm nx typecheck app && pnpm nx format:check app
   counted - the parser lists thin text pages too). No page readable: `pdf.scanUnreadable`. The
   index leaves `name.scan.md` out beside `name.pdf` (`knowledge/sources.ts`); `ks.scans` and
   `search_files`' description say a scan is not searched. The chip's note wraps (`app.css`).
-  Guards: `tests/scan.test.ts` (each with a mutation check), `e2e/scan.spec.ts` (a page of text
-  drawn on a canvas made into a PDF; the request's pictures and their size, the 20-page cap, a
-  DeepSeek model that reads none - no scan worker, the note; `SCAN_RENDERS=<dir>` writes renders).
+  Guards: `tests/scan.test.ts`, `tests/scan-codecs.test.ts` (each guard with a mutation check -
+  the list is in the pull request that made them, #175: the fixtures of `tests/fixtures/scans/` -
+  CCITT G4 (and `/BlackIs1 true`), JBIG2, 1-bit Flate `/Decode [1 0]`, a stencil mask, a stencil
+  over a picture, two full-page stencils of two inks, a restricted (RC4-encrypted) scan, 8-bit gray, JPEG 2000, `/Rotate` inherited
+  and own in object streams, a page in four strips, and hostile ones; `make-scans.py` makes them,
+  its README says how - each read upright at its size by `renderEncoder`, which draws the
+  worker's draw list on Node, masks with alpha; and built in the tests: JBIG2 pages and regions
+  past the picture, a JPEG 2000 with a fake SIZ, a page drawing its picture 1,200 times, Flate /
+  LZW / RunLength bombs in pictures, masks, inline images, forms, glyphs, patterns, groups and
+  annotations, inputs that were quadratic for the reader - each refused or read in well under a
+  second, the peak memory asserted where it was the harm), `e2e/scan.spec.ts` (a page of text
+  drawn on a canvas made into a PDF; the fixtures attached - every page in the request upright,
+  read in the browser, the photo under the stencil and the second ink's block there too; the
+  request's pictures and their size, the 20-page cap, a DeepSeek model that reads none - no scan
+  worker, the note; `SCAN_RENDERS=<dir>` writes renders and the pages as the model gets them; run
+  under the site's headers by `test:e2e:site`).
 - A new tool that takes a path from the model: `workspacePath` (and `outputPath` for what it
   writes) from `src/files/names.ts`, never the string as given.
 - The site serves `/app/assets/*` immutable and `/app/sw.js` + the manifest `no-cache`

@@ -14,6 +14,9 @@ const ro: Catalog = {
   'prov.deepseek': 'Modele DeepSeek.',
   'prov.qwen': 'Modele Qwen de la Alibaba Cloud.',
   'prov.kimi': 'Modele Kimi de la Moonshot AI.',
+  'prov.local':
+    'Propriul tău server: Ollama, LM Studio, llama.cpp, vLLM. De obicei fără cheie; dacă rulează pe acest computer, nimic nu iese din computer.',
+  'prov.localName': 'Server local',
   'key.title': 'Conectare: {provider}',
   'key.apiKey': 'Cheie API',
   'key.getKey': 'De unde obțineți o cheie',
@@ -27,10 +30,51 @@ const ro: Catalog = {
   'key.required': 'Completați acest câmp.',
   'key.region': 'Regiune',
   'key.regionHint': 'O cheie funcționează doar în regiunea în care a fost creată.',
+  'key.baseUrl': 'Adresa serverului',
+  'key.baseUrlHint':
+    'Adresa sa compatibilă cu OpenAI. http simplu doar pe localhost sau 127.0.0.1.',
+  'key.apiKeyOptional': 'Cheie API (opțională)',
+  'key.apiKeyOptionalHint': 'Doar dacă serverul cere una. Este trimisă numai la această adresă.',
+  'key.window': 'Fereastră de context (tokeni)',
+  'key.windowHint':
+    'Setează fereastra cu care a fost pornit serverul (ajutorul de mai jos spune cum). Gol: ce indică serverul, altfel 4.096.',
+  'key.tools': 'Apeluri de instrumente',
+  'key.toolsHint': 'Dacă nu ești sigur, păstrează prima: merge cu orice model.',
+  'key.images': 'Imagini',
   'region.international': 'Internațional',
   'region.singapore': 'Internațional (Singapore)',
   'region.china': 'China',
   'region.beijing': 'China (Beijing)',
+  'opt.toolsPrompted': 'Prin instrucțiuni (orice model)',
+  'opt.toolsNative': 'Apelare nativă de funcții',
+  'opt.imagesNo': 'Modelele citesc doar text',
+  'opt.imagesYes': 'Modelele citesc și imagini',
+  'local.note':
+    'Pentru a verifica adresa, aplicația cere serverului lista de modele. Apoi adresa și cheia sunt păstrate criptat în acest browser.',
+  'local.test': 'Testează conexiunea',
+  'local.testing': 'Se testează…',
+  'local.testOk': 'Serverul de la {url} răspunde. Modele: {count} - {models}',
+  'local.help.title': 'Cum pornești serverul pentru această pagină',
+  'local.help.intro':
+    'Aplicația apelează serverul direct din această pagină: nimic nu trece prin altcineva. Pornește serverul, lasă-l să accepte această pagină ({origin}), apoi introdu adresa lui mai sus.',
+  'local.help.address': 'Adresă:',
+  'local.help.allow': 'Lasă-l să accepte această pagină:',
+  'local.help.ollamaMac': 'Aplicația macOS: rulează asta, apoi repornește Ollama:',
+  'local.help.ollamaLinux':
+    'Serviciu Linux: rulează systemctl edit ollama.service, adaugă această linie sub [Service], apoi systemctl daemon-reload și repornește Ollama:',
+  'local.help.lmstudioApp':
+    'În aplicație: Developer → Server Settings → Enable CORS. Sau pornește serverul cu:',
+  'local.help.llamaNote':
+    'Acceptă orice pagină, cu excepția cazului în care rulează cu --tools, --agent sau MCP; versiunile noi ascultă pe portul 9931.',
+  'local.help.window':
+    'Setează fereastra de context pe care serverul o folosește cu adevărat (Ollama: OLLAMA_CONTEXT_LENGTH, llama-server: -c, vLLM: --max-model-len).',
+  'local.help.permission':
+    'Chrome, Edge și Firefox pot întreba dacă acest site poate accesa dispozitive din rețeaua ta: permite.',
+  'local.help.safari':
+    'Safari (Mac, iPhone, iPad) nu lasă un site să acceseze un server de pe computerul tău: folosește Chrome, Edge sau Firefox.',
+  'local.help.lan':
+    'Un server de pe alt computer din rețeaua ta (http://192.168…) este refuzat de browsere și de politica de securitate a aplicației: dă-i o adresă https.',
+  'local.help.more': 'Mai multe în ghidul aplicației',
   'err.unauthorized':
     'Furnizorul nu a acceptat cheia (401). Verificați dacă a fost copiată întreagă.',
   'err.forbidden': 'Cheia nu are acces la aceasta (403). Verificați-i permisiunile.',
@@ -49,6 +93,27 @@ const ro: Catalog = {
   'err.badResponse': 'Furnizorul a răspuns altfel decât se aștepta aplicația.',
   'err.invalidCredential':
     'Unele date nu sunt în forma folosită de furnizor. Verificați-le și încercați din nou.',
+  'err.localUnreachable':
+    'Nimic nu a răspuns la {url}. Verifică dacă serverul rulează la această adresă și port. În Safari un site nu poate ajunge la computerul tău: folosește Chrome, Edge sau Firefox.',
+  'err.localCors':
+    'Serverul de la {url} a răspuns, dar a refuzat această pagină (CORS). Lasă-l să accepte {origin} - {fix} - și repornește-l.',
+  'err.localBlocked':
+    'Browserul nu lasă acest site să acceseze {url}. Permite accesul la rețea sau la acest dispozitiv în setările site-ului (lângă bara de adrese), apoi încearcă din nou.',
+  'err.localUrlInvalid':
+    'Aceasta nu este o adresă de server. Introdu una ca http://localhost:11434/v1.',
+  'err.localUrlScheme': 'Se pot folosi doar adrese http:// și https://.',
+  'err.localUrlInsecure':
+    'http simplu funcționează doar pe localhost sau 127.0.0.1 (acest computer): în rest browserele îl refuză dintr-o pagină https, la fel și politica de securitate a aplicației. Pentru un server pe alt computer folosește https.',
+  'err.localUrlUserinfo':
+    'Nu pune nume de utilizator sau parolă în adresă: introdu cheia în câmpul ei.',
+  'err.localUrlQuery': 'Introdu adresa fără ? sau #.',
+  'err.localUrlOutside':
+    'Aplicația nu a trimis nicio cerere în afara adresei serverului ({base}): doar acea adresă primește cheia.',
+  'err.localWindow': 'Fereastra de context este un număr de tokeni, de la 2.048 în sus.',
+  'err.localNoModels':
+    'Serverul răspunde, dar nu are niciun model de chat. Descarcă sau încarcă unul mai întâi (de exemplu ollama pull llama3.2).',
+  'err.localRun':
+    'Serverul tău local nu a răspuns. Verifică dacă încă rulează și acceptă această pagină (Setări → Furnizori → Server local).',
   'err.run':
     'Răspunsul nu a putut fi terminat. Încercați din nou; dacă se repetă, verificați furnizorul și modelele lui în setări.',
   'tiers.title': 'Modele',
@@ -138,6 +203,8 @@ const ro: Catalog = {
   'pdf.scanStop': 'Oprește',
   'pdf.scanUnreadable':
     'Acest PDF este o scanare și niciuna dintre paginile sale nu a putut fi citită ca imagine.',
+  'pdf.scanProtected':
+    'Acest PDF este protejat cu parolă sau are restricții, așa că paginile sale scanate nu pot fi citite aici. O copie salvată fără protecție (de exemplu, tipărită ca PDF) poate fi citită.',
   'pdf.scanStopped': 'Oprit: nimic din {name} nu a fost atașat.',
   'pdf.failed':
     'Acest PDF nu a putut fi citit. Poate fi deteriorat, protejat cu parolă sau prea mare.',

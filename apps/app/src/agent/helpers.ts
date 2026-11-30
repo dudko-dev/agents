@@ -52,6 +52,7 @@ export const PROVIDER_HANDLE: Record<ProviderId, string> = {
   deepseek: 'deepseek',
   qwen: 'qwen',
   kimi: 'kimi',
+  local: 'local',
 }
 
 /** The vendor's own name for its models, in a profile's description. */
@@ -63,6 +64,7 @@ const VENDOR: Record<ProviderId, string> = {
   deepseek: 'DeepSeek',
   qwen: 'Qwen',
   kimi: 'Kimi',
+  local: "the person's own local server",
 }
 
 /** One model the agent may hand a task to. */
@@ -134,8 +136,11 @@ export const HELPER_INSTRUCTION = [
 export const helperConfig = (
   model: BrowserAgentConfig['model'],
   window: number | undefined,
+  /** The model has no native tool calls (a local server's): its loop uses the prompted JSON. */
+  prompted = false,
 ): BrowserAgentConfig => ({
   model,
+  ...(prompted ? { toolMode: 'prompted' as const } : {}),
   systemPrompt: HELPER_INSTRUCTION,
   tools: {},
   toolApproval: { mode: 'autopilot' },

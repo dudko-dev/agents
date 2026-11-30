@@ -26,16 +26,25 @@
                 {
                   "quotaMetric": "generativelanguage.googleapis.com/generate_content_free_tier_input_token_count",
                   "quotaId": "GenerateContentInputTokensPerModelPerMinute-FreeTier",
-                  "quotaDimensions": { "location": "global", "model": "gemini-3.1-pro" }
+                  "quotaDimensions": {
+                    "location": "global",
+                    "model": "gemini-3.1-pro"
+                  }
                 },
                 {
                   "quotaMetric": "generativelanguage.googleapis.com/generate_content_free_tier_requests",
                   "quotaId": "GenerateRequestsPerMinutePerProjectPerModel-FreeTier",
-                  "quotaDimensions": { "location": "global", "model": "gemini-3.1-pro" }
+                  "quotaDimensions": {
+                    "location": "global",
+                    "model": "gemini-3.1-pro"
+                  }
                 }
               ]
             },
-            { "@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": "38s" }
+            {
+              "@type": "type.googleapis.com/google.rpc.RetryInfo",
+              "retryDelay": "38s"
+            }
           ]
         }
       }
@@ -56,7 +65,10 @@
                 {
                   "quotaMetric": "generativelanguage.googleapis.com/generate_content_free_tier_requests",
                   "quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier",
-                  "quotaDimensions": { "location": "global", "model": "gemini-3.1-pro" },
+                  "quotaDimensions": {
+                    "location": "global",
+                    "model": "gemini-3.1-pro"
+                  },
                   "quotaValue": "0"
                 }
               ]
@@ -121,7 +133,10 @@
       "statusCode": 404,
       "body": {
         "type": "error",
-        "error": { "type": "not_found_error", "message": "model: claude-opus-5-5" },
+        "error": {
+          "type": "not_found_error",
+          "message": "model: claude-opus-5-5"
+        },
         "request_id": "req_placeholder"
       }
     },
@@ -163,7 +178,12 @@
       "provider": "openrouter",
       "case": "403 for the model (no moderation metadata)",
       "statusCode": 403,
-      "body": { "error": { "message": "This model is not available in your region.", "code": 403 } }
+      "body": {
+        "error": {
+          "message": "This model is not available in your region.",
+          "code": 403
+        }
+      }
     },
     {
       "provider": "deepseek",
@@ -229,6 +249,43 @@
           "message": "Model not found, or this account does not have permission to access the model"
         }
       }
+    },
+    {
+      "provider": "local",
+      "case": "Ollama 404: a model not pulled",
+      "statusCode": 404,
+      "body": {
+        "error": {
+          "message": "model \"llama9:70b\" not found, try pulling it first",
+          "type": "api_error",
+          "param": null,
+          "code": null
+        }
+      }
+    },
+    {
+      "provider": "local",
+      "case": "vLLM 404: a model the server does not serve (top-level error object)",
+      "statusCode": 404,
+      "body": {
+        "object": "error",
+        "message": "The model `llama9` does not exist.",
+        "type": "NotFoundError",
+        "param": null,
+        "code": 404
+      }
+    },
+    {
+      "provider": "local",
+      "case": "OpenAI-shaped 404 model_not_found (LM Studio and others)",
+      "statusCode": 404,
+      "body": {
+        "error": {
+          "message": "Model not found",
+          "type": "invalid_request_error",
+          "code": "model_not_found"
+        }
+      }
     }
   ],
   "other": [
@@ -248,12 +305,18 @@
                 {
                   "quotaMetric": "generativelanguage.googleapis.com/generate_content_free_tier_requests",
                   "quotaId": "GenerateRequestsPerMinutePerProjectPerModel-FreeTier",
-                  "quotaDimensions": { "location": "global", "model": "gemini-3.8-flash" },
+                  "quotaDimensions": {
+                    "location": "global",
+                    "model": "gemini-3.8-flash"
+                  },
                   "quotaValue": "10"
                 }
               ]
             },
-            { "@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": "20s" }
+            {
+              "@type": "type.googleapis.com/google.rpc.RetryInfo",
+              "retryDelay": "20s"
+            }
           ]
         }
       }
@@ -313,7 +376,11 @@
       "case": "503 UNAVAILABLE: overloaded",
       "statusCode": 503,
       "body": {
-        "error": { "code": 503, "message": "The model is overloaded.", "status": "UNAVAILABLE" }
+        "error": {
+          "code": 503,
+          "message": "The model is overloaded.",
+          "status": "UNAVAILABLE"
+        }
       }
     },
     {
@@ -374,7 +441,10 @@
       "statusCode": 401,
       "body": {
         "type": "error",
-        "error": { "type": "authentication_error", "message": "invalid x-api-key" }
+        "error": {
+          "type": "authentication_error",
+          "message": "invalid x-api-key"
+        }
       }
     },
     {
@@ -393,13 +463,24 @@
       "provider": "anthropic",
       "case": "529 overloaded_error",
       "statusCode": 529,
-      "body": { "type": "error", "error": { "type": "overloaded_error", "message": "Overloaded" } }
+      "body": {
+        "type": "error",
+        "error": {
+          "type": "overloaded_error",
+          "message": "Overloaded"
+        }
+      }
     },
     {
       "provider": "openrouter",
       "case": "401 no auth credentials",
       "statusCode": 401,
-      "body": { "error": { "message": "No auth credentials found", "code": 401 } }
+      "body": {
+        "error": {
+          "message": "No auth credentials found",
+          "code": 401
+        }
+      }
     },
     {
       "provider": "openrouter",
@@ -422,7 +503,12 @@
       "provider": "openrouter",
       "case": "429 rate limited",
       "statusCode": 429,
-      "body": { "error": { "message": "Rate limit exceeded: free-models-per-day.", "code": 429 } }
+      "body": {
+        "error": {
+          "message": "Rate limit exceeded: free-models-per-day.",
+          "code": 429
+        }
+      }
     },
     {
       "provider": "deepseek",
@@ -590,7 +676,41 @@
       "provider": "kimi",
       "case": "404 without the type (a wrong path)",
       "statusCode": 404,
-      "body": { "error": { "type": "invalid_request_error", "message": "not found" } }
+      "body": {
+        "error": {
+          "type": "invalid_request_error",
+          "message": "not found"
+        }
+      }
+    },
+    {
+      "provider": "local",
+      "case": "404 of a wrong path (no /v1): not a model",
+      "statusCode": 404,
+      "body": "404 page not found"
+    },
+    {
+      "provider": "local",
+      "case": "400 the prompt over the window",
+      "statusCode": 400,
+      "body": {
+        "error": {
+          "message": "the request exceeds the available context size, try increasing it",
+          "type": "exceed_context_size_error",
+          "code": 400
+        }
+      }
+    },
+    {
+      "provider": "local",
+      "case": "500 the server ran out of memory",
+      "statusCode": 500,
+      "body": {
+        "error": {
+          "message": "model runner has unexpectedly stopped",
+          "type": "api_error"
+        }
+      }
     }
   ]
 }

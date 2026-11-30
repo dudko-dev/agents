@@ -17,6 +17,9 @@ const gn: Catalog = {
   'prov.deepseek': 'DeepSeek modelokuéra.',
   'prov.qwen': 'Qwen modelokuéra, Alibaba Cloud mba’éva.',
   'prov.kimi': 'Kimi modelokuéra, Moonshot AI mba’éva.',
+  'prov.local':
+    'Nde servidor tee: Ollama, LM Studio, llama.cpp, vLLM. Jepi ndaipóri clave; oĩramo ko computadora-pe, mba’eve nosẽi computadora-gui.',
+  'prov.localName': 'Servidor ko’ápeguáva',
   'key.title': 'Embojoaju {provider}',
   'key.apiKey': 'API clave',
   'key.getKey': 'Moõpa ikatu rejuhu peteĩ clave',
@@ -30,10 +33,50 @@ const gn: Catalog = {
   'key.required': 'Emyenyhẽ ko campo.',
   'key.region': 'Tenda',
   'key.regionHint': 'Peteĩ clave omba’apo pe tenda ojejapo haguépe añoite.',
+  'key.baseUrl': 'Servidor rape',
+  'key.baseUrlHint': 'Hape OpenAI ndive oñe’ẽva. http año localhost térã 127.0.0.1-pe añoite.',
+  'key.apiKeyOptional': 'API clave (ndaha’éi tekotevẽ)',
+  'key.apiKeyOptionalHint': 'Servidor ojerurúramente añoite. Oñemondo ko hápe añoite.',
+  'key.window': 'Contexto ovetã (token)',
+  'key.windowHint':
+    'Emoĩ ventana servidor oñepyrũ haguéicha (pytyvõ iguýpe he’i mba’éichapa). Nandi: servidor he’íva, ndaipóriramo 4096.',
+  'key.tools': 'Tembiporu henói',
+  'key.toolsHint': 'Ndereikuaáiramo, ejeja peteĩha: oiko opaite modelo ndive.',
+  'key.images': 'Ta’ãnga',
   'region.international': 'Tetãnguéra pa’ũ',
   'region.singapore': 'Tetãnguéra pa’ũ (Singapur)',
   'region.china': 'China',
   'region.beijing': 'China (Pekín)',
+  'opt.toolsPrompted': 'Mbo’epy rupive (opaite modelo)',
+  'opt.toolsNative': 'Función henói ijupegua',
+  'opt.imagesNo': 'Umi modelo omoñe’ẽ moñe’ẽrã añoite',
+  'opt.imagesYes': 'Umi modelo omoñe’ẽ avei ta’ãnga',
+  'local.note':
+    'Ohecha hag̃ua hape, aplicación ojerure servidor-pe imodelo lista. Upéi hape ha clave oñeñongatu ñemiháme ko navegador-pe.',
+  'local.test': 'Ehecha joaju',
+  'local.testing': 'Ojehecha…',
+  'local.testOk': 'Servidor {url}-pe ombohovái. Modelokuéra: {count} - {models}',
+  'local.help.title': 'Mba’éichapa emoñepyrũ nde servidor ko kuatiarogue rehe',
+  'local.help.intro':
+    'Aplicación ohenói servidor-pe ko kuatiarogue guive voi: mba’eve ndohasái ambue rupi. Emoñepyrũ servidor, eheja omoneĩ ko kuatiarogue ({origin}), upéi ehai ihape yvate gotyo.',
+  'local.help.address': 'Hape:',
+  'local.help.allow': 'Eheja omoneĩ ko kuatiarogue:',
+  'local.help.ollamaMac': 'Aplicación macOS-pe: emboguata kóva, upéi emoñepyrũ jey Ollama:',
+  'local.help.ollamaLinux':
+    'Servicio Linux-pe: emboguata systemctl edit ollama.service, emoĩ ko línea [Service] guýpe, upéi systemctl daemon-reload ha emoñepyrũ jey Ollama:',
+  'local.help.lmstudioApp':
+    'Aplicación-pe: Developer → Server Settings → Enable CORS. Térã emoñepyrũ servidor kóicha:',
+  'local.help.llamaNote':
+    'Omoneĩ opaite kuatiarogue ndojepurúiramo --tools, --agent térã MCP ndive; umi pyahúva ohendu puerto 9931-pe.',
+  'local.help.window':
+    'Emoĩ contexto ovetã servidor oipurúva añetete (Ollama: OLLAMA_CONTEXT_LENGTH, llama-server: -c, vLLM: --max-model-len).',
+  'local.help.permission':
+    'Chrome, Edge ha Firefox ikatu oporandu ko tenda ikatúpa og̃uahẽ nde red mba’e’okuérape: emoneĩ.',
+  'local.help.safari':
+    'Safari (Mac, iPhone, iPad) ndohejái peteĩ tenda og̃uahẽ servidor nde computadora-pe: eipuru Chrome, Edge térã Firefox.',
+  'local.help.lan':
+    'Servidor ambue computadora nde red-pegua (http://192.168…) navegadorkuéra ha aplicación seguridad política omboyke: eme’ẽ chupe hape https.',
+  'local.help.more': 'Hetave aplicación kuatiápe',
   'err.unauthorized': 'Me’ẽhára nomoneĩri clave (401). Ehecha rekopiapa entéro.',
   'err.forbidden': 'Clave ndaikatúi oike ko’ápe (403). Ehecha ipermiso.',
   'err.rateLimited': 'Me’ẽhára ndohejái ko’ag̃aite (429): hetaiterei jerure, térã cuota opa.',
@@ -50,6 +93,26 @@ const gn: Catalog = {
     'Clave omba’apo, ha katu me’ẽhára ndoguerekói chat modelo ikatúva ohenói herramienta.',
   'err.badResponse': 'Me’ẽhára ombohovái ambue háicha aplicación oha’arõ’ỹháicha.',
   'err.invalidCredential': 'Oĩ marandu ndaha’éiva proveedor oiporúva. Ehesa’ỹijo ha eñeha’ã jey.',
+  'err.localUnreachable':
+    'Mba’eve ndombohováiri {url}-pe. Ehecha servidor oikópa ko hape ha puerto-pe. Safari-pe peteĩ tenda ndog̃uahẽi nde computadora-pe: eipuru Chrome, Edge térã Firefox.',
+  'err.localCors':
+    'Servidor {url}-pe ombohovái ha katu omboyke ko kuatiarogue (CORS). Eheja omoneĩ {origin} - {fix} - ha emoñepyrũjey.',
+  'err.localBlocked':
+    'Navegador ndohejái ko tenda og̃uahẽ {url}-pe. Emoneĩ og̃uahẽ hag̃ua nde red térã ko mba’e’ópe tenda ñemboheko-pe (barra de direcciones ykére), ha eha’ãjey.',
+  'err.localUrlInvalid':
+    'Kóva ndaha’éi servidor rape. Ehai, techapyrãrõ, http://localhost:11434/v1.',
+  'err.localUrlScheme': 'Ikatu ojepuru hape http:// ha https:// añoite.',
+  'err.localUrlInsecure':
+    'http año oiko localhost térã 127.0.0.1-pe añoite (ko computadora): ambue hápe navegadorkuéra omboyke kuatiarogue https guive, ha avei aplicación seguridad política. Servidor ambue computadora-pe g̃uarã eipuru https.',
+  'err.localUrlUserinfo': 'Ani emoĩ usuario réra térã contraseña hápe: ehai clave ijehegui oĩvape.',
+  'err.localUrlQuery': 'Ehai hape ? ha # ỹre.',
+  'err.localUrlOutside':
+    'Aplicación nomondói mba’ejerure servidor kundaharape ({base}) okápe: upe kundaharape añoite ohupyty clave.',
+  'err.localWindow': 'Contexto ovetã ha’e token papapy, 2048 guive.',
+  'err.localNoModels':
+    'Servidor ombohovái, ha katu ndorekói modelo chat-pe g̃uarã. Emboguejy térã emyenyhẽ peteĩ raẽ (techapyrãrõ ollama pull llama3.2).',
+  'err.localRun':
+    'Nde servidor ko’ápeguáva ndombohováiri. Ehecha oikoveha ha omoneĩha ko kuatiarogue (Ñemboheko → Me’ẽhárakuéra → Servidor ko’ápeguáva).',
   'err.run':
     'Mbohovái ndaikatúi oñembopaha. Eñeha’ã jey; ojejapo jeýramo, ehesa’ỹijo proveedor ha imodelokuéra ñemboheko-pe.',
   'tiers.title': 'Modelokuéra',
@@ -133,6 +196,8 @@ const gn: Catalog = {
   'pdf.scanStop': 'Pyta',
   'pdf.scanUnreadable':
     'Ko PDF ha’e ta’ãnga, ha ni peteĩ kuatiarogue ndaikatúi oñemoñe’ẽ ta’ãngaramo.',
+  'pdf.scanProtected':
+    'Ko PDF oguereko ñe’ẽñemi térã jejoko, upévare ndaikatúi oñemoñe’ẽ ko’ápe ikuatiarogue ta’ãngaguáva. Peteĩ kópia oñeñongatúva jejoko’ỹre (techapyrãramo, oñembokuatiáva PDF-ramo) ikatu oñemoñe’ẽ.',
   'pdf.scanStopped': 'Ojepyta: {name}-gui ndojeikeréi mba’eve.',
   'pdf.failed': 'Ndaikatúi oñemoñe’ẽ ko PDF. Ikatu oñembyai, oñemo’ã ñe’ẽñemíme térã tuichaiterei.',
   'att.noImages':

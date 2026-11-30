@@ -14,6 +14,9 @@ const nb: Catalog = {
   'prov.deepseek': 'DeepSeek-modeller.',
   'prov.qwen': 'Qwen-modeller fra Alibaba Cloud.',
   'prov.kimi': 'Kimi-modeller fra Moonshot AI.',
+  'prov.local':
+    'Din egen server: Ollama, LM Studio, llama.cpp, vLLM. Som regel ingen nøkkel; kjører den på denne datamaskinen, forlater ingenting datamaskinen.',
+  'prov.localName': 'Lokal server',
   'key.title': 'Koble til {provider}',
   'key.apiKey': 'API-nøkkel',
   'key.getKey': 'Hvor du får en nøkkel',
@@ -27,10 +30,51 @@ const nb: Catalog = {
   'key.required': 'Fyll ut dette feltet.',
   'key.region': 'Region',
   'key.regionHint': 'En nøkkel virker bare i regionen der den ble opprettet.',
+  'key.baseUrl': 'Serveradresse',
+  'key.baseUrlHint':
+    'Den OpenAI-kompatible adressen. Vanlig http bare på localhost eller 127.0.0.1.',
+  'key.apiKeyOptional': 'API-nøkkel (valgfri)',
+  'key.apiKeyOptionalHint': 'Bare hvis serveren ber om en. Den sendes bare til denne adressen.',
+  'key.window': 'Kontekstvindu (tokens)',
+  'key.windowHint':
+    'Oppgi vinduet serveren ble startet med (hjelpen under viser hvordan). Tom: det serveren oppgir, ellers 4 096.',
+  'key.tools': 'Verktøykall',
+  'key.toolsHint': 'Er du usikker, behold den første: den fungerer med alle modeller.',
+  'key.images': 'Bilder',
   'region.international': 'Internasjonal',
   'region.singapore': 'Internasjonal (Singapore)',
   'region.china': 'Kina',
   'region.beijing': 'Kina (Beijing)',
+  'opt.toolsPrompted': 'Via instruksjoner (alle modeller)',
+  'opt.toolsNative': 'Innebygd funksjonskall',
+  'opt.imagesNo': 'Modellene leser bare tekst',
+  'opt.imagesYes': 'Modellene leser også bilder',
+  'local.note':
+    'For å sjekke adressen ber appen serveren om listen over modeller. Deretter lagres adressen og nøkkelen kryptert i denne nettleseren.',
+  'local.test': 'Test tilkoblingen',
+  'local.testing': 'Tester…',
+  'local.testOk': 'Serveren på {url} svarer. Modeller: {count} - {models}',
+  'local.help.title': 'Slik starter du serveren for denne siden',
+  'local.help.intro':
+    'Appen kaller serveren direkte fra denne siden: ingenting går via andre. Start serveren, la den godta denne siden ({origin}), og skriv inn adressen over.',
+  'local.help.address': 'Adresse:',
+  'local.help.allow': 'La den godta denne siden:',
+  'local.help.ollamaMac': 'macOS-appen: kjør dette, og start deretter Ollama på nytt:',
+  'local.help.ollamaLinux':
+    'Linux-tjeneste: kjør systemctl edit ollama.service, legg til denne linjen under [Service], så systemctl daemon-reload og start Ollama på nytt:',
+  'local.help.lmstudioApp':
+    'I appen: Developer → Server Settings → Enable CORS. Eller start serveren med:',
+  'local.help.llamaNote':
+    'Den godtar alle sider med mindre den kjører med --tools, --agent eller MCP; nyere versjoner lytter på port 9931.',
+  'local.help.window':
+    'Angi kontekstvinduet serveren faktisk bruker (Ollama: OLLAMA_CONTEXT_LENGTH, llama-server: -c, vLLM: --max-model-len).',
+  'local.help.permission':
+    'Chrome, Edge og Firefox kan spørre om dette nettstedet får nå enheter på nettverket ditt: tillat det.',
+  'local.help.safari':
+    'Safari (Mac, iPhone, iPad) lar ikke et nettsted nå en server på datamaskinen din: bruk Chrome, Edge eller Firefox.',
+  'local.help.lan':
+    'En server på en annen datamaskin i nettverket (http://192.168…) avvises av nettlesere og av appens sikkerhetspolicy: gi den en https-adresse.',
+  'local.help.more': 'Mer i appens veiledning',
   'err.unauthorized':
     'Leverandøren godtok ikke nøkkelen (401). Sjekk at hele nøkkelen ble kopiert.',
   'err.forbidden': 'Nøkkelen har ikke tilgang til dette (403). Sjekk tillatelsene dens.',
@@ -49,6 +93,27 @@ const nb: Catalog = {
   'err.badResponse': 'Leverandøren svarte annerledes enn appen ventet.',
   'err.invalidCredential':
     'Noen av opplysningene har ikke formen leverandøren bruker. Sjekk dem og prøv igjen.',
+  'err.localUnreachable':
+    'Ingenting svarte på {url}. Sjekk at serveren kjører på denne adressen og porten. I Safari kan et nettsted ikke nå datamaskinen din: bruk Chrome, Edge eller Firefox.',
+  'err.localCors':
+    'Serveren på {url} svarte, men avviste denne siden (CORS). La den godta {origin} - {fix} - og start den på nytt.',
+  'err.localBlocked':
+    'Nettleseren lar ikke dette nettstedet nå {url}. Tillat tilgang til nettverket eller denne enheten i nettstedsinnstillingene (ved adressefeltet), og prøv igjen.',
+  'err.localUrlInvalid':
+    'Dette er ikke en serveradresse. Skriv for eksempel http://localhost:11434/v1.',
+  'err.localUrlScheme': 'Bare http://- og https://-adresser kan brukes.',
+  'err.localUrlInsecure':
+    'Vanlig http fungerer bare på localhost eller 127.0.0.1 (denne datamaskinen): andre steder avviser nettlesere det fra en https-side, og det gjør appens sikkerhetspolicy også. Bruk https for en server på en annen datamaskin.',
+  'err.localUrlUserinfo':
+    'Ikke legg brukernavn eller passord i adressen: skriv nøkkelen i sitt eget felt.',
+  'err.localUrlQuery': 'Skriv adressen uten ? eller #.',
+  'err.localUrlOutside':
+    'Appen sendte ingen forespørsel utenfor serverens adresse ({base}): bare den adressen får nøkkelen.',
+  'err.localWindow': 'Kontekstvinduet er et antall tokens, fra 2 048 og oppover.',
+  'err.localNoModels':
+    'Serveren svarer, men har ingen chatmodell. Hent eller last inn en først (for eksempel ollama pull llama3.2).',
+  'err.localRun':
+    'Den lokale serveren svarte ikke. Sjekk at den fortsatt kjører og godtar denne siden (Innstillinger → Leverandører → Lokal server).',
   'err.run':
     'Svaret kunne ikke fullføres. Prøv igjen; skjer det igjen, sjekk leverandøren og modellene under Innstillinger.',
   'tiers.title': 'Modeller',
@@ -131,6 +196,8 @@ const nb: Catalog = {
   'pdf.scanReading': 'Leser skanningen {name}: side {page} av {total}',
   'pdf.scanStop': 'Stopp',
   'pdf.scanUnreadable': 'Denne PDF-en er en skanning, og ingen av sidene kunne leses som bilde.',
+  'pdf.scanProtected':
+    'Denne PDF-en er passordbeskyttet eller begrenset, så de skannede sidene kan ikke leses her. En kopi lagret uten beskyttelse (for eksempel skrevet ut til PDF) kan leses.',
   'pdf.scanStopped': 'Stoppet: ingenting av {name} ble lagt ved.',
   'pdf.failed':
     'Denne PDF-en kunne ikke leses. Den kan være skadet, passordbeskyttet eller for stor.',
