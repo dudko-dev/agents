@@ -53,9 +53,9 @@ export const pickEmbeddingModel = (
   const candidates = embeddingModels(provider, models)
   const chosen = override ? candidates.find((m) => m.id === override) : undefined
   if (chosen) return { model: chosen, chosen: true }
-  const best = [...candidates].sort(
-    (a, b) => compare(def.rank(a), def.rank(b)) || a.id.localeCompare(b.id),
-  )[0]
+  const best = candidates
+    .filter((m) => def.defaultable?.(m) ?? true)
+    .sort((a, b) => compare(def.rank(a), def.rank(b)) || a.id.localeCompare(b.id))[0]
   return best ? { model: best, chosen: false } : undefined
 }
 
@@ -87,9 +87,11 @@ export const embeddingEstimate = (
   provider: ProviderId,
   modelId: string,
   tokens: number,
+  /** The model as listed (its price, where the listing has one). */
+  model?: ModelInfo,
 ): { tokens: number; usd: number | undefined } => {
   const n = Math.max(0, Math.ceil(tokens))
-  const price = PROVIDERS[provider].embeddings?.price(modelId)
+  const price = PROVIDERS[provider].embeddings?.price(modelId, model)
   return { tokens: n, usd: price === undefined ? undefined : (n / 1_000_000) * price }
 }
 

@@ -418,7 +418,7 @@ const it: Catalog = {
     'Trova anche ciò che intendi, non solo le parole che scrivi: «la fattura dell’idraulico» può trovare una nota sul «pagamento per la riparazione del tubo». Serve un fornitore collegato che crei embedding, ed è disattivata finché non la attivi.',
   'ks.semOn': 'Ricerca per significato',
   'ks.semNoProvider':
-    'Nessuno dei fornitori collegati crea embedding qui (Google, OpenAI e Qwen sì). Collegane uno per attivarla; la ricerca per parole funziona come prima.',
+    'Nessuno dei fornitori collegati crea embedding qui (Google, OpenAI, OpenRouter e Qwen sì). Collegane uno per attivarla; la ricerca per parole funziona come prima.',
   'ks.semModel': 'Modello di embedding',
   'ks.semNoModel': '{provider} non elenca alcun modello di embedding per questa chiave.',
   'ks.semOffProvider':

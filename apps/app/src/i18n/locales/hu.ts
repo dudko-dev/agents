@@ -420,7 +420,7 @@ const hu: Catalog = {
     'Azt is megtalálja, amire gondol, nem csak a beírt szavakat: „a vízszerelő számlája” megtalálhat egy jegyzetet a „csőjavítás kifizetéséről”. Olyan csatlakoztatott szolgáltató kell hozzá, amely embeddingeket készít, és ki van kapcsolva, amíg be nem kapcsolja.',
   'ks.semOn': 'Keresés jelentés szerint',
   'ks.semNoProvider':
-    'Egyik csatlakoztatott szolgáltató sem készít itt embeddingeket (a Google, az OpenAI és a Qwen igen). Csatlakoztasson egyet közülük a bekapcsoláshoz; a szavas keresés ugyanúgy működik.',
+    'Egyik csatlakoztatott szolgáltató sem készít itt embeddingeket (a Google, az OpenAI, az OpenRouter és a Qwen igen). Csatlakoztasson egyet közülük a bekapcsoláshoz; a szavas keresés ugyanúgy működik.',
   'ks.semModel': 'Embedding-modell',
   'ks.semNoModel': 'A(z) {provider} ehhez a kulcshoz nem kínál embedding-modellt.',
   'ks.semOffProvider':

@@ -406,7 +406,7 @@ const da: Catalog = {
     'Finder også det, du mener, ikke kun de ord, du skriver: “regningen fra VVS-manden” kan finde en note om “betaling for reparation af røret”. Det kræver en tilsluttet udbyder, der laver embeddings, og det er slået fra, til du slår det til.',
   'ks.semOn': 'Søgning efter betydning',
   'ks.semNoProvider':
-    'Ingen af dine tilsluttede udbydere laver embeddings her (Google, OpenAI og Qwen gør). Tilslut en af dem for at slå det til; søgning efter ord virker som før.',
+    'Ingen af dine tilsluttede udbydere laver embeddings her (Google, OpenAI, OpenRouter og Qwen gør). Tilslut en af dem for at slå det til; søgning efter ord virker som før.',
   'ks.semModel': 'Embedding-model',
   'ks.semNoModel': '{provider} viser ingen embedding-model for denne nøgle.',
   'ks.semOffProvider':

@@ -92,13 +92,32 @@ describe('parsers', () => {
     const { fetch, calls } = fakeFetch((url) =>
       url.pathname === '/api/v1/key'
         ? json({ data: { label: 'x' } })
-        : json(fixture('openrouter-models.json')),
+        : url.pathname === '/api/v1/embeddings/models'
+          ? json(fixture('openrouter-embeddings.json'))
+          : json(fixture('openrouter-models.json')),
     )
-    await listModels('openrouter', { apiKey: 'sk-or-test' }, fetch)
+    const listing = await listModels('openrouter', { apiKey: 'sk-or-test' }, fetch)
     assert.deepEqual(
       calls.map((c) => c.url.pathname),
-      ['/api/v1/key', '/api/v1/models'],
+      ['/api/v1/key', '/api/v1/models', '/api/v1/embeddings/models'],
     )
+    for (const c of calls) assert.equal(header(c.init, 'authorization'), 'Bearer sk-or-test')
+    // The embedding models are kept beside the chat ones: 40, none a chat model.
+    const embeds = listing.models.filter((m) => m.embedding)
+    assert.equal(embeds.length, 40)
+    assert.ok(embeds.every((m) => !m.tools))
+    // The embeddings listing failing fails the listing (the stored one is kept): never a listing
+    // without them, which "Search by meaning" on with one of them would read as the model gone.
+    const down = fakeFetch((url) =>
+      url.pathname === '/api/v1/key'
+        ? json({ data: { label: 'x' } })
+        : url.pathname === '/api/v1/embeddings/models'
+          ? json({ error: 'x' }, 503)
+          : json(fixture('openrouter-models.json')),
+    )
+    await assert.rejects(listModels('openrouter', { apiKey: 'sk-or-test' }, down.fetch), {
+      code: 'server',
+    })
     const bad = fakeFetch((url) =>
       url.pathname === '/api/v1/key' ? json({}, 401) : json({ data: [] }),
     )

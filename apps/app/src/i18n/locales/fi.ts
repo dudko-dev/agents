@@ -411,7 +411,7 @@ const fi: Catalog = {
     'Löytää myös sen, mitä tarkoitat, ei vain kirjoittamiasi sanoja: ”putkimiehen lasku” voi löytää muistiinpanon ”maksu putken korjauksesta”. Se tarvitsee yhdistetyn palveluntarjoajan, joka tekee upotuksia (embeddings), ja se on pois päältä, kunnes kytket sen päälle.',
   'ks.semOn': 'Haku merkityksen mukaan',
   'ks.semNoProvider':
-    'Mikään yhdistetyistä palveluntarjoajista ei tee täällä upotuksia (Google, OpenAI ja Qwen tekevät). Yhdistä jokin niistä, niin voit kytkeä tämän päälle; sanahaku toimii ennallaan.',
+    'Mikään yhdistetyistä palveluntarjoajista ei tee täällä upotuksia (Google, OpenAI, OpenRouter ja Qwen tekevät). Yhdistä jokin niistä, niin voit kytkeä tämän päälle; sanahaku toimii ennallaan.',
   'ks.semModel': 'Upotusmalli',
   'ks.semNoModel': '{provider} ei listaa tälle avaimelle upotusmallia.',
   'ks.semOffProvider':

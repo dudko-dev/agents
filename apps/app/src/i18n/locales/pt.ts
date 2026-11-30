@@ -422,7 +422,7 @@ const pt: Catalog = {
     'Também encontra o que quer dizer, não só as palavras que escreve: «a fatura do canalizador» pode encontrar uma nota sobre «pagamento da reparação do cano». Precisa de um fornecedor ligado que faça embeddings, e está desligada até a ligar.',
   'ks.semOn': 'Pesquisa por significado',
   'ks.semNoProvider':
-    'Nenhum dos fornecedores ligados faz embeddings aqui (Google, OpenAI e Qwen fazem). Ligue um deles para ativar; a pesquisa por palavras funciona como está.',
+    'Nenhum dos fornecedores ligados faz embeddings aqui (Google, OpenAI, OpenRouter e Qwen fazem). Ligue um deles para ativar; a pesquisa por palavras funciona como está.',
   'ks.semModel': 'Modelo de embeddings',
   'ks.semNoModel': '{provider} não lista nenhum modelo de embeddings para esta chave.',
   'ks.semOffProvider':

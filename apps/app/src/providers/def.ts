@@ -97,6 +97,11 @@ export interface ProviderEmbeddings {
   is: (model: ModelInfo) => boolean
   /** How good a default a model is, as numbers compared left to right (higher first). */
   rank: (model: ModelInfo) => number[]
+  /**
+   * Whether a model may be the DEFAULT (the person may still pick any listed one); absent: any.
+   * OpenRouter: only a documented multilingual model - never an English-only one.
+   */
+  defaultable?: (model: ModelInfo) => boolean
   /** Texts one request may carry, as the provider documents it (the app sends at most its own bound). */
   maxPerCall: number
   /**
@@ -109,8 +114,11 @@ export interface ProviderEmbeddings {
     modelId: string,
     purpose: 'document' | 'query',
   ) => Record<string, Record<string, string | number>> | undefined
-  /** US dollars per million input tokens, from the provider's price page (dated in the module). */
-  price: (modelId: string) => number | undefined
+  /**
+   * US dollars per million input tokens, from the provider's price page (dated in the module) or
+   * its listing (`model`, where the listing has the price: OpenRouter's).
+   */
+  price: (modelId: string, model?: ModelInfo) => number | undefined
   /** The AI SDK embedding model of an id (a lazy chunk), its calls through `providerFetch`. */
   build: (modelId: string, credential: Credential) => Promise<EmbeddingModel>
 }

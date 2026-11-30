@@ -432,7 +432,7 @@ export const en = {
     'Also finds what you mean, not only the words you type: “the invoice from the plumber” can find a note about “payment for the pipe repair”. It needs a connected provider that makes embeddings, and it is off until you turn it on.',
   'ks.semOn': 'Search by meaning',
   'ks.semNoProvider':
-    'None of your connected providers makes embeddings here (Google, OpenAI and Qwen do). Connect one of them to turn this on; search by words works as it is.',
+    'None of your connected providers makes embeddings here (Google, OpenAI, OpenRouter and Qwen do). Connect one of them to turn this on; search by words works as it is.',
   'ks.semModel': 'Embedding model',
   'ks.semNoModel': '{provider} lists no embedding model for this key.',
   'ks.semOffProvider':

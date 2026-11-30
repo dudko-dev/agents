@@ -408,7 +408,7 @@ const gn: Catalog = {
     'Ojuhu avei pe reipotáva, ndaha’éi umi ñe’ẽ rehaipýva añónte: “factura plomero-gui” ikatu ojuhu peteĩ jehaipy “pago tubo mbopyahu rehegua”. Oikotevẽ peteĩ proveedor ojeikeva’ekue ojapóva embeddings, ha oñembogue reñemoñepyrũ peve.',
   'ks.semOn': 'Jeheka he’iséicha',
   'ks.semNoProvider':
-    'Ni peteĩ proveedor ojeikeva’ekue ndojapói embeddings ko’ápe (Google, OpenAI ha Qwen ojapo). Embojoaju peteĩ ijapytepekuéra emoñepyrũ hag̃ua; jeheka ñe’ẽ rupive omba’apo ojapo haguéicha.',
+    'Ni peteĩ proveedor ojeikeva’ekue ndojapói embeddings ko’ápe (Google, OpenAI, OpenRouter ha Qwen ojapo). Embojoaju peteĩ ijapytepekuéra emoñepyrũ hag̃ua; jeheka ñe’ẽ rupive omba’apo ojapo haguéicha.',
   'ks.semModel': 'Modelo embeddings',
   'ks.semNoModel': '{provider} ndohechaukái modelo embeddings ko clave-pe g̃uarã.',
   'ks.semOffProvider':

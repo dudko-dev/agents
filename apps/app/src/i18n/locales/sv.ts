@@ -413,7 +413,7 @@ const sv: Catalog = {
     'Hittar också det du menar, inte bara orden du skriver: ”fakturan från rörmokaren” kan hitta en anteckning om ”betalning för rörreparationen”. Det behöver en ansluten leverantör som gör embeddings, och det är av tills du slår på det.',
   'ks.semOn': 'Sökning efter betydelse',
   'ks.semNoProvider':
-    'Ingen av dina anslutna leverantörer gör embeddings här (Google, OpenAI och Qwen gör det). Anslut en av dem för att slå på detta; sökning efter ord fungerar som förut.',
+    'Ingen av dina anslutna leverantörer gör embeddings här (Google, OpenAI, OpenRouter och Qwen gör det). Anslut en av dem för att slå på detta; sökning efter ord fungerar som förut.',
   'ks.semModel': 'Embeddingmodell',
   'ks.semNoModel': '{provider} listar ingen embeddingmodell för den här nyckeln.',
   'ks.semOffProvider':

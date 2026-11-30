@@ -408,7 +408,7 @@ const nb: Catalog = {
     'Finner også det du mener, ikke bare ordene du skriver: «regningen fra rørleggeren» kan finne et notat om «betaling for reparasjon av røret». Det trenger en tilkoblet leverandør som lager embeddings, og det er av til du slår det på.',
   'ks.semOn': 'Søk etter betydning',
   'ks.semNoProvider':
-    'Ingen av de tilkoblede leverandørene lager embeddings her (Google, OpenAI og Qwen gjør det). Koble til en av dem for å slå dette på; søk etter ord virker som før.',
+    'Ingen av de tilkoblede leverandørene lager embeddings her (Google, OpenAI, OpenRouter og Qwen gjør det). Koble til en av dem for å slå dette på; søk etter ord virker som før.',
   'ks.semModel': 'Embedding-modell',
   'ks.semNoModel': '{provider} viser ingen embedding-modell for denne nøkkelen.',
   'ks.semOffProvider':

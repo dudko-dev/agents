@@ -410,7 +410,7 @@ const sq: Catalog = {
     'Gjen edhe atë që keni parasysh, jo vetëm fjalët që shkruani: “fatura nga hidrauliku” mund të gjejë një shënim për “pagesën për riparimin e tubit”. Duhet një ofrues i lidhur që bën embeddings, dhe është i fikur derisa ta ndizni.',
   'ks.semOn': 'Kërkim sipas kuptimit',
   'ks.semNoProvider':
-    'Asnjë nga ofruesit e lidhur nuk bën embeddings këtu (Google, OpenAI dhe Qwen po). Lidhni njërin prej tyre për ta ndezur; kërkimi me fjalë punon si më parë.',
+    'Asnjë nga ofruesit e lidhur nuk bën embeddings këtu (Google, OpenAI, OpenRouter dhe Qwen po). Lidhni njërin prej tyre për ta ndezur; kërkimi me fjalë punon si më parë.',
   'ks.semModel': 'Modeli i embeddings',
   'ks.semNoModel': '{provider} nuk liston asnjë model embeddings për këtë çelës.',
   'ks.semOffProvider':

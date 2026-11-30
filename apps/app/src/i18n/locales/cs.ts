@@ -414,7 +414,7 @@ const cs: Catalog = {
     'Najde i to, co myslíte, nejen napsaná slova: „faktura od instalatéra“ může najít poznámku o „platbě za opravu potrubí“. Potřebuje připojeného poskytovatele, který vytváří embeddingy, a je vypnuté, dokud ho nezapnete.',
   'ks.semOn': 'Hledání podle významu',
   'ks.semNoProvider':
-    'Žádný z připojených poskytovatelů zde embeddingy nevytváří (Google, OpenAI a Qwen ano). Připojte jednoho z nich, abyste to mohli zapnout; hledání podle slov funguje dál.',
+    'Žádný z připojených poskytovatelů zde embeddingy nevytváří (Google, OpenAI, OpenRouter a Qwen ano). Připojte jednoho z nich, abyste to mohli zapnout; hledání podle slov funguje dál.',
   'ks.semModel': 'Model pro embeddingy',
   'ks.semNoModel': '{provider} pro tento klíč nenabízí žádný model pro embeddingy.',
   'ks.semOffProvider':

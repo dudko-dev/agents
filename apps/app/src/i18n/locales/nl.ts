@@ -417,7 +417,7 @@ const nl: Catalog = {
     'Vindt ook wat u bedoelt, niet alleen de getypte woorden: ‘de factuur van de loodgieter’ kan een notitie over ‘betaling voor de reparatie van de leiding’ vinden. Er is een verbonden aanbieder nodig die embeddings maakt, en het staat uit tot u het aanzet.',
   'ks.semOn': 'Zoeken op betekenis',
   'ks.semNoProvider':
-    'Geen van uw verbonden aanbieders maakt hier embeddings (Google, OpenAI en Qwen wel). Verbind er een om dit aan te zetten; zoeken op woorden werkt zoals het is.',
+    'Geen van uw verbonden aanbieders maakt hier embeddings (Google, OpenAI, OpenRouter en Qwen wel). Verbind er een om dit aan te zetten; zoeken op woorden werkt zoals het is.',
   'ks.semModel': 'Embeddingmodel',
   'ks.semNoModel': '{provider} geeft geen embeddingmodel voor deze sleutel.',
   'ks.semOffProvider':

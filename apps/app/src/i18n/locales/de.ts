@@ -425,7 +425,7 @@ const de: Catalog = {
     'Findet auch, was Sie meinen, nicht nur die getippten Wörter: „die Rechnung vom Klempner“ kann eine Notiz über „Zahlung für die Rohrreparatur“ finden. Es braucht einen verbundenen Anbieter, der Embeddings erstellt, und ist aus, bis Sie es einschalten.',
   'ks.semOn': 'Suche nach Bedeutung',
   'ks.semNoProvider':
-    'Keiner Ihrer verbundenen Anbieter erstellt hier Embeddings (Google, OpenAI und Qwen tun es). Verbinden Sie einen davon, um es einzuschalten; die Suche nach Wörtern funktioniert wie bisher.',
+    'Keiner Ihrer verbundenen Anbieter erstellt hier Embeddings (Google, OpenAI, OpenRouter und Qwen tun es). Verbinden Sie einen davon, um es einzuschalten; die Suche nach Wörtern funktioniert wie bisher.',
   'ks.semModel': 'Embedding-Modell',
   'ks.semNoModel': '{provider} listet für diesen Schlüssel kein Embedding-Modell.',
   'ks.semOffProvider':

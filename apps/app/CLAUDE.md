@@ -232,7 +232,7 @@ its own.
   **Search by meaning** (`settings.semanticSearch`, OFF unless turned on - absent or anything but
   `true` is off; only with `localSearch`, and turning the index off turns it off too): the index's
   chunks embedded by a connected provider's embedding model (`ProviderDef.embeddings`: Google,
-  OpenAI, Qwen - below), the person's key decrypted at each call, from the PAGE (`agent/embed.ts`,
+  OpenAI, OpenRouter, Qwen - below), the person's key decrypted at each call, from the PAGE (`agent/embed.ts`,
   `embedMany` through `providerFetch`, one request, no retry; a failure is an `EmbedError` kind,
   never the provider's text) - the worker never calls out and never sees a key. WHO embeds never
   changes by itself (`models/embeddings.ts`' `resolveSemantic`, pure, tested): turning it on SAVES
@@ -316,7 +316,7 @@ its own.
   estimated tokens, the provider's dated price), the progress, the switch to confirm, why it turned
   itself off; without a provider that embeds, the switch is disabled and says why. Not in a backup (derived: the README says so), "Delete
   everything" deletes them with the index. Guards: `tests/semantic.test.ts` (+ mutation checks),
-  `e2e/semantic-search.spec.ts` (scripted Gemini and OpenAI embedding models - a toy embedding of
+  `e2e/semantic-search.spec.ts` and `e2e/openrouter-embeddings.spec.ts` (scripted Gemini, OpenAI and OpenRouter embedding models - a toy embedding of
   concepts -; the chat moved to another provider sends nothing to it, the key removed turns it
   off, an explicit switch asks and re-embeds, off deletes from a tab whose index never started;
   `SEMANTIC_RENDERS=<dir>` writes the Settings renders).
@@ -960,7 +960,7 @@ pnpm nx typecheck app && pnpm nx format:check app
     `VoiceInputError` (`providers/voice-error.ts`), marked `[provider <id> voice <reason>]` and said
     as `voice.notTranscript` / `voice.unreadable` / `voice.tooLong`. Which models: the listing's
     `architecture.input_modalities` has `audio` and the output has text (`ModelInfo.audio`, kept
-    with or without tools - never a tier: `isChat` is `tools`; `LISTING_SCHEMA` 3 (4 with the embedding models); never a router -
+    with or without tools - never a tier: `isChat` is `tools`; `LISTING_SCHEMA` 3 (4 with Gemini's embedding models, 5 with OpenRouter's); never a router -
     no fixed price, the listing's `-1`). The default: a model whose listing BILLS audio
     (`pricing.audio` → `ModelInfo.audioPrice`) first - it hears it -, then priced before free, the
     cheapest AUDIO (not the text price), the newest. Checked live 2026-11-29 (one call each, through
@@ -1000,12 +1000,43 @@ pnpm nx typecheck app && pnpm nx format:check app
     $0.02 / $0.13 / $0.10 per million.
   - Qwen: `text-embedding-v4` / `-v3` (`dimensions` 768, 10 a request) at the key's region's
     `compatible-mode/v1/embeddings`. Preflight 200, `*`, on both hosts. ~$0.07 per million.
+  - OpenRouter (checked live 2026-11-30 by the owner's session - nothing is sent to openrouter.ai
+    from a session here; `tests/fixtures/openrouter-embeddings.json` records the ids and the
+    prices that were recorded, and says which): its embedding models are a listing of their own,
+    `GET /api/v1/embeddings/models` (200, `{ data }`, 40 models: `id`, `canonical_slug`,
+    `hugging_face_id`, `name`, `created`, `description`, `context_length`, `architecture`,
+    `pricing.prompt` per token as a string - `"0"` and `:free` for the free ones); the main
+    `/api/v1/models` has none. `list/openrouter.ts` reads it with the chat listing (its own zod
+    schema, `embedding: true`, `tools: false`, `price.input` per million; `LISTING_SCHEMA` 5) -
+    its failure fails the whole listing (the stored one kept), never a listing without them,
+    which would turn an OpenRouter choice off as "model gone". `POST /api/v1/embeddings` is
+    OpenAI-compatible (`{ model, input, dimensions? }` → `{ data: [{ embedding }], usage: {
+    prompt_tokens, cost } }`; live: `openai/text-embedding-3-small`, a Russian and an English text,
+    `dimensions: 768` → two 768-long vectors, 15 tokens, $3e-7). Preflight from the origin for
+    `authorization, content-type, http-referer, x-title`: 204, `*`. `@openrouter/ai-sdk-provider`
+    3.1.0's `textEmbeddingModel` posts that shape but DROPS the AI SDK's `dimensions`: it goes in
+    the model's `extraBody` - only for `openai/text-embedding-3-*` (the one seen to honour it);
+    every other model at its own size (`|native` in the key: Qwen3, Voyage, Cohere, Gemini
+    document shorter outputs, but whether OpenRouter passes `dimensions` on was not checked).
+    32 a request (no documented bound). The DEFAULT (`ProviderDef.embeddings.defaultable`,
+    `pickEmbeddingModel` takes it from those only): a model its maker's docs call multilingual
+    (read 2026-11-30: bge-m3, multilingual-e5-large, Qwen3-Embedding, Voyage 4 / 4-large, Cohere
+    Embed 5, Gemini Embedding 2 - `MULTILINGUAL` in `openrouter.ts`, with the quotes), NEVER an
+    English-only one (`ENGLISH_ONLY`: sentence-transformers, gte, e5-*-v2, bge-*-en) - the owner
+    writes Russian; pplx-embed (not stated), Titan Text V2 ("optimized for English"), Mistral's,
+    OpenAI's, Nemotron's are not defaults either (the person may pick any). Then a priced model
+    before one of unknown price before a free one (rate-limited), the cheapest by the listing,
+    then one that takes `dimensions`. On the recorded fixture (no price recorded for the
+    multilingual ones) that is `baai/bge-m3`; on the live listing, the cheapest priced of those.
+    The cheapest priced overall (0.004-0.005 per million: pplx-embed-v1-0.6b, gte-base,
+    e5-base-v2, minilm, bge-base-en) are never it. Cost: the listing's `pricing.prompt`
+    (`ProviderDef.embeddings.price(id, model)`). Guards: the OpenRouter block of
+    `tests/semantic.test.ts`, `tests/listing.test.ts`, `e2e/openrouter-embeddings.spec.ts`
+    (+ mutation checks).
   Not offered: Anthropic, DeepSeek, Kimi - no embedding API (DeepSeek's package throws for one);
-  OpenRouter - its package has an embedding model and its API `/api/v1/embeddings`, but nothing
-  may be sent to openrouter.ai from here, so neither its listing of embedding models nor CORS could
-  be checked (its recorded listing keeps none) - a follow-up with a recorded listing; Cloudflare
-  Workers AI is a removed provider. A new one: `ProviderDef.embeddings` (`is`, `rank`,
-  `maxPerCall`, `dimensions`, `options`, `price` - dated -, `build` with `providerFetch`),
+  Cloudflare Workers AI is a removed provider. A new one: `ProviderDef.embeddings` (`is`, `rank`,
+  `defaultable`, `maxPerCall`, `dimensions`, `options`, `price` - dated -, `build` with
+  `providerFetch`),
   `withEmbeddings(...)`, a test in `tests/semantic.test.ts`.
 - **Scanned PDFs: their pages as pictures** (there is no OCR). `tools/docs/scan.ts` (pure:
   `SCAN_LIMITS` - 20 pages a PDF, the composer's own `maxImages`, ~30k input tokens; a page at

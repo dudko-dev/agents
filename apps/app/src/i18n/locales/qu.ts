@@ -426,7 +426,7 @@ const qu: Catalog = {
     'Ima niyasqaykitapas tarin, qillqasqayki simikunallatachu: “gasfiterumanta factura” tarinman “tubo allichaymanta pago” nisqa willakuyta. Embeddings ruraq tinkisqa proveedor necesitakun, hinallataq wañusqa kachkan prendenaykikama.',
   'ks.semOn': 'Ima niyasqanman hina maskay',
   'ks.semNoProvider':
-    'Manam mayqin tinkisqa proveedorpas kaypi embeddingsta ruranchu (Google, OpenAI, Qwen ruranku). Hukninta tinkiy kayta prendenaykipaq; simikunawan maskayqa kasqanpi hina llamk’an.',
+    'Manam mayqin tinkisqa proveedorpas kaypi embeddingsta ruranchu (Google, OpenAI, OpenRouter, Qwen ruranku). Hukninta tinkiy kayta prendenaykipaq; simikunawan maskayqa kasqanpi hina llamk’an.',
   'ks.semModel': 'Embeddings modelo',
   'ks.semNoModel': '{provider} manam kay llaverpaq embeddings modelota rikuchinchu.',
   'ks.semOffProvider':

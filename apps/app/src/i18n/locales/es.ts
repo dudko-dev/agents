@@ -425,7 +425,7 @@ const es: Catalog = {
     'También encuentra lo que quieres decir, no solo las palabras que escribes: «la factura del fontanero» puede encontrar una nota sobre «el pago de la reparación de la tubería». Necesita un proveedor conectado que haga embeddings, y está desactivada hasta que la actives.',
   'ks.semOn': 'Búsqueda por significado',
   'ks.semNoProvider':
-    'Ninguno de tus proveedores conectados hace embeddings aquí (Google, OpenAI y Qwen sí). Conecta uno de ellos para activarla; la búsqueda por palabras funciona igual.',
+    'Ninguno de tus proveedores conectados hace embeddings aquí (Google, OpenAI, OpenRouter y Qwen sí). Conecta uno de ellos para activarla; la búsqueda por palabras funciona igual.',
   'ks.semModel': 'Modelo de embeddings',
   'ks.semNoModel': '{provider} no muestra ningún modelo de embeddings para esta clave.',
   'ks.semOffProvider':

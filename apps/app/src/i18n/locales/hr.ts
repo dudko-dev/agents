@@ -417,7 +417,7 @@ const hr: Catalog = {
     'Pronalazi i ono što mislite, ne samo upisane riječi: „račun od vodoinstalatera“ može pronaći bilješku o „plaćanju popravka cijevi“. Treba povezani pružatelj koji izrađuje embeddinge, a isključeno je dok ga ne uključite.',
   'ks.semOn': 'Pretraživanje po značenju',
   'ks.semNoProvider':
-    'Nijedan od povezanih pružatelja ovdje ne izrađuje embeddinge (Google, OpenAI i Qwen izrađuju). Povežite jednog od njih da biste ovo uključili; pretraživanje po riječima radi kao i dosad.',
+    'Nijedan od povezanih pružatelja ovdje ne izrađuje embeddinge (Google, OpenAI, OpenRouter i Qwen izrađuju). Povežite jednog od njih da biste ovo uključili; pretraživanje po riječima radi kao i dosad.',
   'ks.semModel': 'Model za embeddinge',
   'ks.semNoModel': '{provider} za ovaj ključ ne navodi nijedan model za embeddinge.',
   'ks.semOffProvider':

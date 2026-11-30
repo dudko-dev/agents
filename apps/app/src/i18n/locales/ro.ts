@@ -418,7 +418,7 @@ const ro: Catalog = {
     'Găsește și ce vreți să spuneți, nu doar cuvintele tastate: „factura de la instalator” poate găsi o notă despre „plata pentru repararea țevii”. Are nevoie de un furnizor conectat care face embeddinguri și este oprită până o porniți.',
   'ks.semOn': 'Căutare după sens',
   'ks.semNoProvider':
-    'Niciunul dintre furnizorii conectați nu face embeddinguri aici (Google, OpenAI și Qwen fac). Conectați unul dintre ei ca să o porniți; căutarea după cuvinte merge ca înainte.',
+    'Niciunul dintre furnizorii conectați nu face embeddinguri aici (Google, OpenAI, OpenRouter și Qwen fac). Conectați unul dintre ei ca să o porniți; căutarea după cuvinte merge ca înainte.',
   'ks.semModel': 'Model de embeddinguri',
   'ks.semNoModel': '{provider} nu listează niciun model de embeddinguri pentru această cheie.',
   'ks.semOffProvider':

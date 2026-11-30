@@ -409,7 +409,7 @@ const tr: Catalog = {
     'Yalnızca yazdığınız kelimeleri değil, ne demek istediğinizi de bulur: “tesisatçının faturası”, “boru tamiri için ödeme” hakkındaki bir notu bulabilir. Embedding yapan bağlı bir sağlayıcı gerekir ve siz açana kadar kapalıdır.',
   'ks.semOn': 'Anlama göre arama',
   'ks.semNoProvider':
-    'Bağlı sağlayıcılarınızın hiçbiri burada embedding yapmıyor (Google, OpenAI ve Qwen yapıyor). Açmak için bunlardan birini bağlayın; kelimeyle arama olduğu gibi çalışır.',
+    'Bağlı sağlayıcılarınızın hiçbiri burada embedding yapmıyor (Google, OpenAI, OpenRouter ve Qwen yapıyor). Açmak için bunlardan birini bağlayın; kelimeyle arama olduğu gibi çalışır.',
   'ks.semModel': 'Embedding modeli',
   'ks.semNoModel': '{provider} bu anahtar için hiçbir embedding modeli listelemiyor.',
   'ks.semOffProvider':

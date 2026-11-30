@@ -76,7 +76,7 @@ An everyday assistant that runs entirely in the browser, built on
   PDFs you attached and your past chats, with an index kept on this device only. Free, nothing
   sent to build it. **Search by meaning** (off until you turn it on) adds what you MEAN - "the
   invoice from the plumber" finds "payment for the pipe repair" - with embeddings from a provider
-  you connected (Google, OpenAI, Qwen). See "Search over your files and chats".
+  you connected (Google, OpenAI, OpenRouter, Qwen). See "Search over your files and chats".
 - **Your own skills**: Settings → Skills takes a Markdown file, a `.zip` or Anthropic's `.skill`
   archive (see "Skills"). The built-in ones can be switched off.
 - **Your own MCP servers**: Settings → MCP servers connects tool servers over Streamable HTTP -
@@ -300,9 +300,16 @@ Stop stays a Stop, a failure waits for Try again, and a batch already sent is ke
 | Google AI | `gemini-embedding-001` (768 numbers each), or `gemini-embedding-2` | $0.15 / $0.20 per million tokens |
 | OpenAI | `text-embedding-3-small` (768), `-3-large`, `ada-002` | $0.02 / $0.13 / $0.10 per million tokens |
 | Qwen | `text-embedding-v4` / `-v3` (768), at your key's region | about $0.07 per million tokens |
+| OpenRouter | a multilingual model from its embeddings listing (on 2026-11-30: `baai/bge-m3`, its own size), never an English-only one; `openai/text-embedding-3-*` asked for 768 | the model's price in OpenRouter's listing, shown in Settings |
 
-Not offered: Anthropic, DeepSeek and Kimi have no embedding API; OpenRouter's embeddings could
-not be checked from here (its listing keeps no embedding model) - a follow-up.
+OpenRouter's embedding models are a listing of their own (`/api/v1/embeddings/models`, 40 models on
+2026-11-30), read with its chat models. The app picks only a model whose maker documents it as
+multilingual (bge-m3, multilingual-e5-large, Qwen3 Embedding, Voyage 4 / 4-large, Cohere Embed 5,
+Gemini Embedding 2) - a priced one before a free one (free models are rate-limited), the cheapest,
+then one that gives 768 numbers - so text in Russian or any other language is understood. You may
+pick any listed model, English-only ones included.
+
+Not offered: Anthropic, DeepSeek and Kimi have no embedding API.
 
 - **What is sent**: only the parts of files and chats the index already holds, each cut at 2,000
   characters; at most 32 a request (Qwen 10), 20 requests and 30,000 tokens a minute, the queries

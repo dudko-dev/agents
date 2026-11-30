@@ -530,6 +530,57 @@ export const mockOpenAIEmbeddings = async (page: Page) => {
   return { embeddings }
 }
 
+/**
+ * OpenRouter's embeddings endpoint, scripted (`POST /api/v1/embeddings`, OpenAI-compatible): the
+ * toy vectors, or the error `status` answers for a call (401, 402, 429…). Every request is kept
+ * with its key and its raw text (what a leak would be in).
+ */
+export const mockOpenRouterEmbeddings = async (
+  page: Page,
+  status: (call: EmbeddingCall) => number | undefined = () => undefined,
+) => {
+  const embeddings: (EmbeddingCall & { raw: string })[] = []
+  await page.route(`${OPENROUTER_API}/embeddings`, async (route: Route) => {
+    const req = route.request()
+    if (req.method() === 'OPTIONS')
+      return route.fulfill({
+        status: 204,
+        headers: { ...CORS, 'access-control-allow-headers': '*' },
+      })
+    const body = (req.postDataJSON() ?? {}) as {
+      model?: string
+      input?: string | string[]
+      dimensions?: number
+    }
+    const texts = Array.isArray(body.input) ? body.input : [body.input ?? '']
+    const call = {
+      host: new URL(req.url()).host,
+      model: body.model ?? '',
+      texts,
+      dimensions: body.dimensions,
+      taskType: undefined,
+      key: (req.headers().authorization ?? '').replace(/^Bearer /, ''),
+      raw: rawOf(req),
+    }
+    embeddings.push(call)
+    const failed = status(call)
+    if (failed)
+      return route.fulfill(json({ error: { code: failed, message: 'scripted failure' } }, failed))
+    const tokens = texts.join(' ').length
+    return route.fulfill(
+      json({
+        id: 'gen-emb-test',
+        object: 'list',
+        model: body.model,
+        provider: 'Test',
+        data: texts.map((t, index) => ({ object: 'embedding', index, embedding: toyEmbedding(t) })),
+        usage: { prompt_tokens: tokens, total_tokens: tokens, cost: tokens * 2e-8 },
+      }),
+    )
+  })
+  return { embeddings }
+}
+
 /** A request as text: its method and URL, every header, the body. */
 export const rawOf = (req: ReturnType<Route['request']>): string =>
   [
@@ -777,6 +828,12 @@ export const mockOpenRouter = async (
 ) => {
   const chat = await mockChatApi(page, OPENROUTER_API, listing, script)
   const audio: OpenRouterAudioCall[] = []
+  // Its embedding models: a listing of their own, read with the chat one (the recorded ids).
+  await page.route(`${OPENROUTER_API}/embeddings/models`, (route) =>
+    route.request().method() === 'OPTIONS'
+      ? route.fulfill({ status: 204, headers: { ...CORS, 'access-control-allow-headers': '*' } })
+      : route.fulfill(json(fixture('openrouter-embeddings.json'))),
+  )
   await page.route(`${OPENROUTER_API}/key`, (route) =>
     route.request().method() === 'OPTIONS'
       ? route.fulfill({ status: 204, headers: { ...CORS, 'access-control-allow-headers': '*' } })

@@ -83,6 +83,40 @@ export const parseOpenRouterModels = (body: unknown): ModelInfo[] =>
       }
     })
 
+/**
+ * One model of `GET /api/v1/embeddings/models` (OpenRouter's listing of embedding models - the
+ * main `/api/v1/models` has none; checked live 2026-11-30: 40 models, each `id`, `canonical_slug`,
+ * `hugging_face_id`, `name`, `created`, `description`, `context_length`, `architecture`, `pricing`
+ * with `prompt` per token as a string - `"0"` and a `:free` suffix for the free ones). Only what
+ * the app uses is read; the description is not (free text, never shown or trusted).
+ */
+const EmbeddingModel = z.object({
+  id,
+  name: name.optional(),
+  created: z.number().int().nonnegative().optional(),
+  context_length: tokens.optional().nullable(),
+  pricing: z.object({ prompt: z.string().max(32).optional() }).optional(),
+})
+
+/**
+ * `GET /api/v1/embeddings/models` of OpenRouter: every model it lists embeds (`embedding: true`,
+ * never a chat model: no `tools`), with its input price per million tokens (`price.input`; an
+ * embedding has no output - 0). A model without a readable price keeps none (its cost unknown).
+ */
+export const parseOpenRouterEmbeddingModels = (body: unknown): ModelInfo[] =>
+  pageOf(Page, EmbeddingModel, body, (p) => p.data).items.map((m) => {
+    const input = perMillion(m.pricing?.prompt)
+    return {
+      id: m.id,
+      label: m.name || m.id,
+      ...(m.context_length ? { contextWindow: m.context_length } : {}),
+      ...(input !== undefined ? { price: { input, output: 0 } } : {}),
+      ...(m.created ? { created: m.created * 1000 } : {}),
+      tools: false,
+      embedding: true as const,
+    }
+  })
+
 export const listOpenRouter = async (
   credential: Credential,
   fetchImpl: Fetch,
@@ -92,9 +126,23 @@ export const listOpenRouter = async (
   // The model list is public: the key is checked on its own endpoint first.
   await requestJson(fetchImpl, 'https://openrouter.ai/api/v1/key', init)
   const body = await requestJson(fetchImpl, 'https://openrouter.ai/api/v1/models', init)
+  // The embedding models are a listing of their own, read with the chat one and stored with it
+  // (`LISTING_SCHEMA` 5). Its failure fails the whole listing - the stored one is kept - rather
+  // than storing a listing without them: "Search by meaning" on with an OpenRouter model would
+  // read that as the model gone and turn itself off.
+  const embeddings = await requestJson(
+    fetchImpl,
+    'https://openrouter.ai/api/v1/embeddings/models',
+    init,
+  )
+  const models = parseOpenRouterModels(body)
+  const ids = new Set(models.map((m) => m.id))
   return {
     provider: 'openrouter',
-    models: parseOpenRouterModels(body),
+    models: [
+      ...models,
+      ...parseOpenRouterEmbeddingModels(embeddings).filter((m) => !ids.has(m.id)),
+    ],
     fetchedAt: now,
   }
 }

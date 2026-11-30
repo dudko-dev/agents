@@ -41,6 +41,9 @@ import { LISTING_SCHEMA } from '../src/models/tiers.ts'
 import { parseGoogleModels } from '../src/providers/list/google.ts'
 import { parseOpenAIModels } from '../src/providers/list/openai.ts'
 import { parseQwenModels } from '../src/providers/list/qwen.ts'
+import { parseOpenRouterEmbeddingModels } from '../src/providers/list/openrouter.ts'
+import { ENGLISH_ONLY, openrouterEmbedsMultilingual } from '../src/providers/openrouter.ts'
+import type { ModelInfo } from '../src/providers/types.ts'
 import { PROVIDER_IDS } from '../src/providers/types.ts'
 import { DATABASES, STORAGE } from '../src/storage.ts'
 import { DEFAULT_SETTINGS, parseSettings } from '../src/state/settings.ts'
@@ -1281,8 +1284,8 @@ describe('the vectors and the other tabs', () => {
 })
 
 describe('the providers that embed, and the call', () => {
-  test('Google, OpenAI and Qwen embed; Anthropic, DeepSeek, Kimi and OpenRouter do not', () => {
-    assert.deepEqual(PROVIDER_IDS.filter(canEmbed), ['google', 'openai', 'qwen'])
+  test('Google, OpenAI, OpenRouter and Qwen embed; Anthropic, DeepSeek and Kimi do not', () => {
+    assert.deepEqual(PROVIDER_IDS.filter(canEmbed), ['google', 'openai', 'openrouter', 'qwen'])
   })
   test('the picks from the recorded listings, the person’s choice on top', () => {
     const google = parseGoogleModels(fixture('google-models.json'))
@@ -1496,6 +1499,235 @@ describe('the providers that embed, and the call', () => {
       ),
       undefined,
     )
+  })
+})
+
+describe('OpenRouter embeds (its listing of embedding models, recorded 2026-11-30)', () => {
+  const listed = parseOpenRouterEmbeddingModels(fixture('openrouter-embeddings.json'))
+  const model = (id: string, price?: number): ModelInfo => ({
+    id,
+    label: id,
+    tools: false,
+    embedding: true,
+    ...(price === undefined ? {} : { price: { input: price, output: 0 } }),
+  })
+
+  test('the listing: its own schema - every model an embedding model, its price per million', () => {
+    assert.equal(listed.length, 40)
+    assert.ok(listed.every((m) => m.embedding === true && m.tools === false))
+    const by = (id: string) => listed.find((m) => m.id === id)
+    assert.deepEqual(by('openai/text-embedding-3-small')?.price, { input: 0.02, output: 0 })
+    assert.deepEqual(by('nvidia/nemotron-3.5-embed-8b:free')?.price, { input: 0, output: 0 })
+    // A price not recorded is unknown, never 0.
+    assert.equal(by('baai/bge-m3')?.price, undefined)
+    // The live answer's whole shape is read; what it does not use is left aside.
+    const full = parseOpenRouterEmbeddingModels({
+      data: [
+        {
+          id: 'qwen/qwen3-embedding-8b',
+          canonical_slug: 'qwen/qwen3-embedding-8b',
+          hugging_face_id: 'Qwen/Qwen3-Embedding-8B',
+          name: 'Qwen: Qwen3 Embedding 8B',
+          created: 1_750_000_000,
+          description: 'An embedding model.',
+          context_length: 32_000,
+          architecture: { input_modalities: ['text'], output_modalities: ['embeddings'] },
+          pricing: { prompt: '0.00000001' },
+        },
+        { id: 42, name: 'not a model' },
+      ],
+    })
+    assert.deepEqual(full, [
+      {
+        id: 'qwen/qwen3-embedding-8b',
+        label: 'Qwen: Qwen3 Embedding 8B',
+        contextWindow: 32_000,
+        price: { input: 0.01, output: 0 },
+        created: 1_750_000_000_000,
+        tools: false,
+        embedding: true,
+      },
+    ])
+    assert.throws(() => parseOpenRouterEmbeddingModels({ data: 'x' }), { code: 'bad-response' })
+    assert.equal(LISTING_SCHEMA, 5)
+  })
+
+  test('the default is never an English-only model: on the recorded listing, bge-m3', () => {
+    const english = listed.filter((m) => ENGLISH_ONLY.test(m.id)).map((m) => m.id)
+    // minilm, mpnet, bge-*-en, e5-*-v2, gte-*: every one the listing has.
+    assert.equal(english.length, 11)
+    for (const id of english) assert.equal(openrouterEmbedsMultilingual(id), false, id)
+    // The recorded listing has no price for the documented multilingual ones: they tie, none
+    // takes `dimensions` here - the first by id.
+    assert.equal(pickEmbeddingModel('openrouter', listed)?.model.id, 'baai/bge-m3')
+    // The cheapest of all (English-only, a fraction of a cent) is never the default...
+    const cheap = [
+      model('thenlper/gte-base', 0.004),
+      model('sentence-transformers/all-minilm-l6-v2', 0.005),
+    ]
+    assert.equal(pickEmbeddingModel('openrouter', cheap), undefined)
+    // ...though the person may pick one.
+    assert.equal(
+      pickEmbeddingModel('openrouter', cheap, 'thenlper/gte-base')?.model.id,
+      'thenlper/gte-base',
+    )
+    // Not documented as multilingual (pplx-embed-v1, the cheapest priced but for the English
+    // ones): not a default either.
+    assert.equal(
+      pickEmbeddingModel('openrouter', [model('perplexity/pplx-embed-v1-0.6b', 0.004)]),
+      undefined,
+    )
+  })
+
+  test('the rule: multilingual, priced before unknown before free, the cheapest, then `dimensions`', () => {
+    const pick = (models: ModelInfo[]) => pickEmbeddingModel('openrouter', models)?.model.id
+    assert.equal(
+      pick([
+        model('thenlper/gte-base', 0.004),
+        model('qwen/qwen3-embedding-8b', 0.01),
+        model('baai/bge-m3', 0.01),
+      ]),
+      'baai/bge-m3',
+    )
+    assert.equal(
+      pick([model('baai/bge-m3', 0.02), model('qwen/qwen3-embedding-8b', 0.01)]),
+      'qwen/qwen3-embedding-8b',
+    )
+    // A free model is rate-limited: a priced one first, then one of unknown price.
+    assert.equal(
+      pick([model('cohere/embed-5-fast', 0), model('mongodb/voyage-4', 0.06)]),
+      'mongodb/voyage-4',
+    )
+    assert.equal(pick([model('cohere/embed-5-fast', 0), model('baai/bge-m3')]), 'baai/bge-m3')
+    assert.equal(pick([model('cohere/embed-5-fast', 0)]), 'cohere/embed-5-fast')
+  })
+
+  test('`dimensions` only where OpenRouter gave 768 when asked (OpenAI’s text-embedding-3); else native', () => {
+    assert.equal(
+      embeddingKey('openrouter', 'openai/text-embedding-3-small'),
+      'openrouter|openai/text-embedding-3-small|768',
+    )
+    assert.equal(
+      embeddingKey('openrouter', 'openai/text-embedding-3-large'),
+      'openrouter|openai/text-embedding-3-large|768',
+    )
+    for (const id of [
+      'openai/text-embedding-ada-002',
+      'baai/bge-m3',
+      'qwen/qwen3-embedding-8b',
+      'google/gemini-embedding-2',
+    ])
+      assert.equal(embeddingKey('openrouter', id), `openrouter|${id}|native`)
+  })
+
+  test('the cost is the listing’s own price', () => {
+    const m = model('baai/bge-m3', 0.01)
+    assert.ok(
+      Math.abs((embeddingEstimate('openrouter', m.id, 2_000_000, m).usd ?? 0) - 0.02) < 1e-9,
+    )
+    assert.equal(
+      embeddingEstimate('openrouter', 'baai/bge-m3', 10, model('baai/bge-m3')).usd,
+      undefined,
+    )
+    assert.equal(embeddingEstimate('openrouter', 'baai/bge-m3', 10).usd, undefined)
+  })
+
+  /** The embedder against a scripted endpoint (the page's fetch replaced): what it sends. */
+  const call = async (modelId: string, answer: (body: unknown) => Response) => {
+    const sent: { url: string; init: RequestInit; body: Record<string, unknown> }[] = []
+    const realFetch = globalThis.fetch
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body ?? '{}'))
+      sent.push({ url: String(input), init: init ?? {}, body })
+      return answer(body)
+    }) as typeof fetch
+    try {
+      const e = embedderFor(
+        { provider: 'openrouter', modelId, key: embeddingKey('openrouter', modelId) },
+        { credential: async () => ({ apiKey: 'sk-or-embed-test' }) },
+      )!
+      const out = await e.embed(
+        ['Счёт за ремонт труб', 'the plumber'],
+        'document',
+        new AbortController().signal,
+      )
+      return { sent, out, maxPerCall: e.maxPerCall }
+    } finally {
+      globalThis.fetch = realFetch
+    }
+  }
+  const ok = (dims: number) => (body: unknown) =>
+    new Response(
+      JSON.stringify({
+        id: 'gen-1',
+        object: 'list',
+        model: (body as { model: string }).model,
+        provider: 'OpenAI',
+        data: (body as { input: string[] }).input.map((_, index) => ({
+          object: 'embedding',
+          index,
+          embedding: Array.from({ length: dims }, (_, i) => (i === index ? 1 : 0)),
+        })),
+        usage: { prompt_tokens: 15, total_tokens: 15, cost: 3e-7 },
+      }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    )
+
+  test('the request: POST openrouter.ai/api/v1/embeddings, the key in a header, the texts, 768 for text-embedding-3', async () => {
+    const { sent, out, maxPerCall } = await call('openai/text-embedding-3-small', ok(768))
+    assert.equal(sent.length, 1)
+    assert.equal(sent[0].url, 'https://openrouter.ai/api/v1/embeddings')
+    assert.equal(sent[0].init.method, 'POST')
+    assert.equal(sent[0].init.redirect, 'error')
+    const headers = new Headers(sent[0].init.headers)
+    assert.equal(headers.get('authorization'), 'Bearer sk-or-embed-test')
+    assert.deepEqual(sent[0].body, {
+      model: 'openai/text-embedding-3-small',
+      input: ['Счёт за ремонт труб', 'the plumber'],
+      dimensions: 768,
+    })
+    assert.ok(!sent[0].url.includes('sk-or-embed-test'))
+    assert.equal(out.vectors.length, 2)
+    assert.equal(out.vectors[0].length, 768)
+    assert.equal(out.tokens, 15)
+    assert.equal(maxPerCall, EMBEDDING_LIMITS.perRequest)
+  })
+
+  test('another model: no `dimensions` - its own size', async () => {
+    const { sent, out } = await call('baai/bge-m3', ok(1024))
+    assert.deepEqual(sent[0].body, {
+      model: 'baai/bge-m3',
+      input: ['Счёт за ремонт труб', 'the plumber'],
+    })
+    assert.equal(out.vectors[0].length, 1024)
+  })
+
+  test('failures are kinds, one request each, never the provider’s text: 401, 402 no balance, 429', async () => {
+    for (const [status, kind] of [
+      [401, 'refused'],
+      [402, 'no-balance'],
+      [429, 'quota'],
+      [404, 'not-offered'],
+      [500, 'failed'],
+    ] as const) {
+      let n = 0
+      await assert.rejects(
+        call('baai/bge-m3', () => {
+          n++
+          return new Response(
+            JSON.stringify({ error: { code: status, message: 'sk-or-embed-test is wrong' } }),
+            { status, headers: { 'content-type': 'application/json' } },
+          )
+        }),
+        (err) => {
+          assert.ok(err instanceof EmbedError, String(status))
+          assert.equal(err.kind, kind, String(status))
+          assert.doesNotMatch(err.message, /sk-or-embed-test/)
+          return true
+        },
+      )
+      assert.equal(n, 1, `${status}: not retried`)
+    }
   })
 })
 

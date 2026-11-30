@@ -353,7 +353,8 @@ const SemanticSearch = ({
   const name = provider ? PROVIDERS[provider].label : ''
   // On: what is left to send; a switch, or off: all of the index.
   const tokens = on && !draft && progress.state !== 'off' ? progress.pendingTokens : progress.tokens
-  const estimate = provider && pick ? embeddingEstimate(provider, pick.model.id, tokens) : undefined
+  const estimate =
+    provider && pick ? embeddingEstimate(provider, pick.model.id, tokens, pick.model) : undefined
   const usd = (n: number) =>
     new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD' }).format(n)
   // A few cents or less: "< $0.01", never "$0.00".

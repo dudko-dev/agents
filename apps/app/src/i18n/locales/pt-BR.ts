@@ -420,7 +420,7 @@ const ptBR: Catalog = {
     'Também encontra o que você quer dizer, não só as palavras digitadas: “a nota do encanador” pode encontrar uma anotação sobre “pagamento do conserto do cano”. Precisa de um provedor conectado que faça embeddings, e fica desativada até você ativar.',
   'ks.semOn': 'Busca por significado',
   'ks.semNoProvider':
-    'Nenhum dos seus provedores conectados faz embeddings aqui (Google, OpenAI e Qwen fazem). Conecte um deles para ativar; a busca por palavras funciona como está.',
+    'Nenhum dos seus provedores conectados faz embeddings aqui (Google, OpenAI, OpenRouter e Qwen fazem). Conecte um deles para ativar; a busca por palavras funciona como está.',
   'ks.semModel': 'Modelo de embeddings',
   'ks.semNoModel': '{provider} não lista nenhum modelo de embeddings para esta chave.',
   'ks.semOffProvider':
