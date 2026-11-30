@@ -45,17 +45,17 @@ test('onboarding: a key is checked by listing the models, the three picks are sh
   await expect(page.getByRole('heading', { name: 'Models' })).toBeVisible()
   expect(listing.keys).toEqual(['AIza-test-key'])
   const tier = (name: string) => page.locator(`.tier[data-tier="${name}"]`)
-  await expect(tier('smart').locator('.tier__model')).toHaveText('Gemini 3.1 Pro Preview')
-  await expect(tier('smart').locator('.tier__reason')).toContainText('newest Gemini Pro, a preview')
-  await expect(tier('medium').locator('.tier__model')).toHaveText('Gemini 3.8 Flash')
-  await expect(tier('cheap').locator('.tier__model')).toHaveText('Gemini 3.5 Flash Lite')
-  await expect(tier('cheap').locator('.tier__reason')).toContainText('newest Gemini Flash-Lite')
-  // Override one tier from the full list, and back.
-  await tier('cheap').getByRole('combobox').selectOption('google|gemini-3.8-flash')
+  await expect(tier('smart').locator('.tier__model')).toHaveText('Gemini 4 Carbon')
+  await expect(tier('smart').locator('.tier__reason')).toContainText('newest Gemini Carbon')
+  await expect(tier('medium').locator('.tier__model')).toHaveText('Gemini 4 Neon')
+  await expect(tier('cheap').locator('.tier__model')).toHaveText('Gemini 4 Hydrogen')
+  await expect(tier('cheap').locator('.tier__reason')).toContainText('newest Gemini Hydrogen')
+  // Override one tier from the full list (Balanced's model: one model, two roles), and back.
+  await tier('cheap').getByRole('combobox').selectOption('google|gemini-4-neon')
   await expect(tier('cheap').locator('.tier__reason')).toContainText('your choice')
   await expect(page.getByText('fewer than three suitable models')).toBeVisible()
   await tier('cheap').getByRole('combobox').selectOption('')
-  await expect(tier('cheap').locator('.tier__model')).toHaveText('Gemini 3.5 Flash Lite')
+  await expect(tier('cheap').locator('.tier__model')).toHaveText('Gemini 4 Hydrogen')
   expect(await sidewaysScroll(page)).toBe(0)
 })
 
@@ -102,9 +102,9 @@ test('a chat run end to end; a reload keeps the key (vault) and the chat (histor
   await send(page, 'What is the capital of France?')
   await expect(answer(page)).toHaveText('Paris is the capital of France.')
   // The smart model plans and answers; the step ran on a tier the planner did not rate: balanced.
-  expect(calls.find((c) => c.stage === 'planner')?.model).toBe('gemini-3.1-pro-preview')
-  expect(calls.find((c) => c.stage === 'synthesizer')?.model).toBe('gemini-3.1-pro-preview')
-  expect(calls.find((c) => c.stage === 'executor')?.model).toBe('gemini-3.8-flash')
+  expect(calls.find((c) => c.stage === 'planner')?.model).toBe('gemini-4-carbon')
+  expect(calls.find((c) => c.stage === 'synthesizer')?.model).toBe('gemini-4-carbon')
+  expect(calls.find((c) => c.stage === 'executor')?.model).toBe('gemini-4-neon')
   // The system instruction and the tools are there.
   const executor = calls.find((c) => c.stage === 'executor')!
   expect(executor.system).toContain('Answer in the language of the user')
@@ -191,14 +191,14 @@ test('a model the key cannot use (Smart answers 429 with a zero limit) is said i
   page,
 }) => {
   const { calls } = await mockGemini(page, (c) =>
-    c.model === 'gemini-3.1-pro-preview'
+    c.model === 'gemini-4-carbon'
       ? {
-          // Gemini's free tier and a Pro model: a quota whose limit is zero.
+          // Gemini's free tier and Carbon (paid tier only): a quota whose limit is zero.
           error: {
             status: 429,
             status_word: 'RESOURCE_EXHAUSTED',
             message:
-              'You exceeded your current quota, please check your plan and billing details.\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 0, model: gemini-3.1-pro\nPlease retry in 38.2s.',
+              'You exceeded your current quota, please check your plan and billing details.\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 0, model: gemini-4-carbon\nPlease retry in 38.2s.',
             details: [
               {
                 '@type': 'type.googleapis.com/google.rpc.QuotaFailure',
@@ -220,18 +220,14 @@ test('a model the key cannot use (Smart answers 429 with a zero limit) is said i
   await page.getByRole('button', { name: 'Start chatting' }).click()
   await send(page, 'Plan my week')
   const alert = page.locator('.awr-msg--assistant').last().getByRole('alert')
-  await expect(alert).toContainText(
-    'Gemini 3.1 Pro Preview (Smart) is not available with this key.',
-  )
+  await expect(alert).toContainText('Gemini 4 Carbon (Smart) is not available with this key.')
   // One call per planner attempt (the core tries structured output, then its prompted
   // fallback): the SDK does not retry a refusal that would only come again (3 calls each).
-  expect(calls.filter((c) => c.model === 'gemini-3.1-pro-preview')).toHaveLength(2)
+  expect(calls.filter((c) => c.model === 'gemini-4-carbon')).toHaveLength(2)
   await alert.getByRole('button', { name: 'Choose another model' }).click()
   await expect(page.getByRole('heading', { name: 'Models' })).toBeVisible()
   // Nothing was replaced or stored: Smart is still the automatic pick.
-  await expect(page.locator('.tier[data-tier="smart"] .tier__model')).toHaveText(
-    'Gemini 3.1 Pro Preview',
-  )
+  await expect(page.locator('.tier[data-tier="smart"] .tier__model')).toHaveText('Gemini 4 Carbon')
 })
 
 /** Every value of the app's IndexedDB databases and Web Storage, as text (for a scan). */
@@ -386,17 +382,13 @@ test('Settings: checking a key again updates the picks everywhere; storage persi
   })
   const full = fixture('google-models.json') as { models: { name: string }[] }
   await mockGemini(page, undefined, {
-    // From the second listing on, the Pro preview is gone from the key's models.
+    // From the second listing on, Carbon is gone from the key's models.
     models: (n) =>
-      n < 2
-        ? full
-        : { models: full.models.filter((m) => m.name !== 'models/gemini-3.1-pro-preview') },
+      n < 2 ? full : { models: full.models.filter((m) => m.name !== 'models/gemini-4-carbon') },
   })
   await page.goto('./')
   await connectGoogle(page)
-  await expect(page.locator('.tier[data-tier="smart"] .tier__model')).toHaveText(
-    'Gemini 3.1 Pro Preview',
-  )
+  await expect(page.locator('.tier[data-tier="smart"] .tier__model')).toHaveText('Gemini 4 Carbon')
   expect(
     await page.evaluate(() => (window as unknown as { persistCalls: number }).persistCalls),
   ).toBe(1)
@@ -406,7 +398,8 @@ test('Settings: checking a key again updates the picks everywhere; storage persi
   await row.getByRole('button', { name: 'Check the key' }).click()
   await expect(row.getByRole('status')).toBeVisible()
   await row.getByRole('button', { name: 'Models' }).click()
-  await expect(page.locator('.tier[data-tier="smart"] .tier__model')).toHaveText('Gemini 2.5 Pro')
+  // Version 4 before 3.x: the next of Smart's families is Argon, not 3.1 Pro.
+  await expect(page.locator('.tier[data-tier="smart"] .tier__model')).toHaveText('Gemini 4 Argon')
   expect(
     await page.evaluate(() => (window as unknown as { persistCalls: number }).persistCalls),
   ).toBe(1)
@@ -472,9 +465,7 @@ test('a second provider: the roles across both, each with its provider; the chat
   await expect(page.locator('.tier[data-tier="smart"] .tier__provider')).toHaveText('Google AI')
   await page.getByRole('switch', { name: 'Auto across providers' }).click()
   // Off: the chat provider's own three (Google stays it: it was first).
-  await expect(page.locator('.tier[data-tier="smart"] .tier__model')).toHaveText(
-    'Gemini 3.1 Pro Preview',
-  )
+  await expect(page.locator('.tier[data-tier="smart"] .tier__model')).toHaveText('Gemini 4 Carbon')
   // A role of the other provider, from its group of the list.
   await page
     .locator('.tier[data-tier="smart"]')

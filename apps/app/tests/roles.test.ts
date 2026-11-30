@@ -79,6 +79,17 @@ describe('the rank data', () => {
       assert.ok(quality >= 1 && quality <= 5 && cost >= 1 && cost <= 5, key)
     }
   })
+  test("Gemini 4's classes are its prices from 2026-12-01, when Carbon's and Argon's introductory price ends", () => {
+    const of = (key: string) => RANK_DATA.families[key]
+    // $4 / $20 (not the $2 / $10 "through November 30, 2026"): GPT-6 Astra's price and class.
+    assert.deepEqual(of('google:carbon'), of('openai:gpt-astra'))
+    assert.deepEqual(of('google:argon'), of('google:carbon'))
+    // $3 / $15: Claude Sonnet's.
+    assert.deepEqual(of('google:neon'), of('anthropic:sonnet'))
+    // $1.50 / $7.50: Haiku's cost class ($1 / $5), and above Flash-Lite and Haiku in quality.
+    assert.equal(of('google:hydrogen')[1], of('anthropic:haiku')[1])
+    assert.ok(of('google:hydrogen')[0] > of('google:flash-lite')[0])
+  })
   test('a model of no family: its kind and its listed price', () => {
     const unknown: ModelInfo = {
       id: 'acme/model-x',
@@ -101,14 +112,23 @@ describe('Auto across providers', () => {
   })
   test('Google + Anthropic: each role from the provider that ranks first for it', () => {
     const picks = acrossPicks(listingsOf('google', 'anthropic'))!
-    // Smart: both flagships are of the top class; Gemini Pro costs less.
+    // Smart: Gemini 4 Carbon and Opus are of one class and one cost (from 2026-12-01); Carbon's
+    // listed window is the larger.
     assert.equal(picks.smart.provider, 'google')
-    assert.equal(picks.smart.model.id, 'gemini-3.1-pro-preview')
-    // Balanced: Gemini Flash and Sonnet are of one class; Flash is the better value.
-    assert.equal(picks.medium.model.id, 'gemini-3.8-flash')
-    // Fast: the cheapest capable - Flash-Lite below Haiku.
-    assert.equal(picks.cheap.model.id, 'gemini-3.5-flash-lite')
+    assert.equal(picks.smart.model.id, 'gemini-4-carbon')
+    // Balanced: Neon and Sonnet - one class, one price ($3 / $15); the window again.
+    assert.equal(picks.medium.model.id, 'gemini-4-neon')
+    // Fast: Hydrogen and Haiku cost alike; Hydrogen is of the better class.
+    assert.equal(picks.cheap.model.id, 'gemini-4-hydrogen')
     assert.equal(picks.smart.reason.code, 'across')
+  })
+  test("Gemini 4 against every other cloud provider's picks: Carbon is Smart, the cheaper roles go to the cheaper models", () => {
+    const picks = acrossPicks(listingsOf('google', 'anthropic', 'openai', 'deepseek', 'kimi'))!
+    assert.deepEqual(ids(picks), [
+      'google|gemini-4-carbon',
+      'openai|gpt-6.1-sol',
+      'deepseek|deepseek-flash',
+    ])
   })
   test('the order of the listings does not change the picks', () => {
     const a = acrossPicks(listingsOf('google', 'anthropic', 'openai', 'deepseek', 'kimi'))!
@@ -211,7 +231,7 @@ describe('the roles: Auto with the choices on top', () => {
       choices: { smart: { provider: 'anthropic', id: 'claude-retired-1' }, cheap: flash },
       across: false,
     })
-    assert.equal(picks!.smart.model.id, 'gemini-3.1-pro-preview')
+    assert.equal(picks!.smart.model.id, 'gemini-4-carbon')
     assert.equal(picks!.cheap.model.id, 'gemini-3.8-flash')
     assert.deepEqual(
       fallbacks.map((f) => [f.tier, f.why]),
@@ -416,7 +436,7 @@ describe("a provider's own models screen: what THIS provider gives each role", (
     assert.deepEqual(chosen[1].select, { kind: 'model', id: 'gemini-2.5-flash' })
     const cleared = rolesOf('google', {})
     assert.deepEqual(cleared[1].select, { kind: 'auto' })
-    assert.equal(cleared[1].model?.model.id, 'gemini-3.8-flash')
+    assert.equal(cleared[1].model?.model.id, 'gemini-4-neon')
   })
 })
 

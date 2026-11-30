@@ -25,7 +25,11 @@ const fixture = (name: string) =>
 const version = (id: string) => (/(\d+(?:\.\d+)?)/.exec(id)?.[1] ?? '0').split('.').map(Number)
 const newer = (a: number[], b: number[]) => (a[0] ?? 0) - (b[0] ?? 0) || (a[1] ?? 0) - (b[1] ?? 0)
 
-/** The newest chat model of a listing: by its publication date, else by the version in its id. */
+/**
+ * The newest chat models of a listing: by publication date, else by the version in the id - ALL
+ * of them when several are equally new (Gemini 4's four code names share version 4: each one
+ * dropped from the tables fails here, not only the first in the listing's order).
+ */
 const newest = (provider: ProviderId, models: ModelInfo[], only?: (m: ModelInfo) => boolean) => {
   const outside: readonly string[] =
     (FAMILY_DATA as unknown as Record<string, { reviewedOutside?: string[] }>)[provider]
@@ -33,9 +37,10 @@ const newest = (provider: ProviderId, models: ModelInfo[], only?: (m: ModelInfo)
   const chat = models.filter(
     (m) => isChatModel(provider, m) && (!only || only(m)) && !outside.includes(m.id),
   )
-  return [...chat].sort((a, b) =>
-    a.created && b.created ? b.created - a.created : newer(version(b.id), version(a.id)),
-  )[0]
+  const order = (a: ModelInfo, b: ModelInfo) =>
+    a.created && b.created ? b.created - a.created : newer(version(b.id), version(a.id))
+  const sorted = [...chat].sort(order)
+  return sorted.filter((m) => sorted[0] && order(sorted[0], m) === 0)
 }
 
 test('the tables carry the day they were checked', () => {
@@ -73,10 +78,24 @@ for (const [provider, models, only] of [
   ],
   ['kimi', parseKimiModels(fixture('kimi-models.json')), undefined],
 ] as const) {
-  test(`${provider}: the newest model of the fixture is in a family`, () => {
-    const model = newest(provider, models as ModelInfo[], only)
-    assert.ok(model, 'a chat model')
-    const c = classify(provider, model)
-    assert.ok(c.kind, `${model.id} is in no family of FAMILY_DATA (as of ${FAMILY_DATA.asOf})`)
+  test(`${provider}: the newest models of the fixture are in a family`, () => {
+    const latest = newest(provider, models as ModelInfo[], only)
+    assert.ok(latest.length, 'a chat model')
+    for (const model of latest) {
+      const c = classify(provider, model)
+      assert.ok(c.kind, `${model.id} is in no family of FAMILY_DATA (as of ${FAMILY_DATA.asOf})`)
+    }
   })
 }
+
+test("google: today's newest are Gemini 4's four code names, each in its own family", () => {
+  const latest = newest('google', parseGoogleModels(fixture('google-models.json')), (m) =>
+    m.id.startsWith('gemini-'),
+  )
+  assert.deepEqual(latest.map((m) => m.id).sort(), [
+    'gemini-4-argon',
+    'gemini-4-carbon',
+    'gemini-4-hydrogen',
+    'gemini-4-neon',
+  ])
+})
