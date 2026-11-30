@@ -295,9 +295,10 @@ test('health needs no token; readiness reports what is down', async () => {
   readyError = new Error('temporal: unreachable')
   const notReady = await fetch(`${base}/readyz`)
   assert.equal(notReady.status, 503)
+  // Unauthenticated: one word, never the backend's error text (the log has it).
   assert.deepEqual(((await notReady.json()) as { checks: unknown }).checks, {
     events: 'ok',
-    backend: 'temporal: unreachable',
+    backend: 'down',
   })
   readyError = undefined
 })

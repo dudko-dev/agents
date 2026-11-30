@@ -18,8 +18,9 @@ with the same session semantics. **Private, never published** (not in
   (`session-ids.ts`), the shapes (`session-types.ts`).
 - `.` - all of that, plus the event cursor (`cursor.ts`), the HTTP API as a fetch-style handler
   (`gateway.ts`: `createGatewayHandler(deps) -> { fetch(request): Promise<Response>, closeStreams }`),
-  its plumbing (`http.ts`: bodies, the bearer check, CORS), what it needs from a platform
-  (`platform.ts`: `ISessionBackend`, `IEventFeed`, the row types, the errors a backend throws) and
+  its plumbing (`http.ts`: bodies, the bearer check, CORS), the visitors' credentials and rate
+  limits (`visitor.ts`: the token format, the anonymous cookie, `IRateLimiter`), what it needs
+  from a platform (`platform.ts`: `ISessionBackend`, `IEventFeed`, the row types, the errors a backend throws) and
   the JSON logger (`log.ts`). `index.ts` and `workflow.ts` are exports only.
 
 ## Rules
@@ -43,6 +44,17 @@ with the same session semantics. **Private, never published** (not in
   session, the parent call's session, the recomputed child id - `childOwnerOf` -, the closed item,
   the per-kind check) has a test in `tests/gateway.test.ts` and a mutation check. So do the event
   stream's limits and the client going away.
+- **Visitor auth is a security boundary** (`GatewayAuth` `visitor`): the token format (`v1`,
+  HMAC-SHA256, constant time, skew and maximum lifetime) and the cookie's (`v1a`) are persisted by
+  websites - never change them, add a version. A visitor reaches only sessions whose
+  `ISessionBackend.ownerOf` is that visitor, checked first on every route that names a session; a
+  refusal is the same 404 as a missing session (no oracle). CORS with credentials matches exact
+  origins only. A visitor answers only the parked kinds `answerKinds` lists (none by default); a
+  token in `?access_token=` only when session-bound and expiring within `QUERY_TOKEN_MAX_SECONDS`;
+  the cookie's name keeps `__Host-` unless explicitly waived; the visitors' writes go through the
+  user, address (IPv4-mapped unwrapped), network (/48) and all-visitors buckets, and a limiter
+  error refuses. A 503 or `/readyz` never carries a backend's error text (the log does). Every
+  guard has a test in `tests/visitor.test.ts` and a mutation check.
 - The handler never rejects: every failure is an answer (a 500 says only `internal error`, the log
   has the rest). An event stream ends on the body's `cancel` (the client is gone), the request's
   `signal`, or `closeStreams()`; a frame waits until the reader took the one before it

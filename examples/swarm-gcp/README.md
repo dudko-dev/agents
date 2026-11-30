@@ -155,7 +155,8 @@ bodies, answers, status codes, the event stream's frames and cursor (`<turn>:<at
 `?after=` and `Last-Event-ID`), parking and its answer checks, the children's streams and listings.
 The platform's differences:
 
-- A `503` names `firestore: ...` where the Temporal swarm names Postgres or Temporal. `/readyz`
+- A `503` says `firestore: the store cannot be reached` (one fixed sentence; the Temporal swarm's
+  names no store at all). `/readyz`
   (unauthenticated, as there) reads **nothing** - a Firestore read is billed, and anyone can call
   `/readyz`: it says the process is up, its configuration was read, and whether a listener is
   failing right now.

@@ -128,19 +128,25 @@ export const createBearerCheck = (
   }
 }
 
-// CORS for the listed origins (exact match; `*` allows any). No cookies are involved - the
-// gateway reads a bearer token - so credentials are never allowed.
+// CORS for the listed origins (exact match; `*` allows any). With `credentials` (the visitors'
+// cookie, GatewayAuth `visitor`) the origin must be listed exactly - `*` never matches then - and
+// the answer allows credentials: a browser sends the cookie on a cross-origin fetch or EventSource
+// (`withCredentials`) only to an origin named this way. Bearer mode reads a token only, so
+// credentials are never allowed there.
 export const corsHeaders = (
   origin: string | undefined,
   allowed: string[],
   preflight: boolean,
+  credentials = false,
 ): Record<string, string> => {
-  if (!origin || !(allowed.includes('*') || allowed.includes(origin))) {
+  const wildcard = !credentials && allowed.includes('*')
+  if (!origin || !(wildcard || allowed.includes(origin))) {
     return {}
   }
   return {
-    'access-control-allow-origin': allowed.includes('*') ? '*' : origin,
+    'access-control-allow-origin': wildcard ? '*' : origin,
     vary: 'Origin',
+    ...(credentials ? { 'access-control-allow-credentials': 'true' } : {}),
     ...(preflight
       ? {
           'access-control-allow-methods': 'GET, POST, OPTIONS',

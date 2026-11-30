@@ -19,6 +19,12 @@
 //   GET  /sessions/:id/pipelines/:itemId/nodes/:nodeId/:visit/events?after=<cursor>
 //                                           SSE: one node visit's own stream
 //   GET  /healthz  /readyz                  no auth
+//
+// Who may call (IApiConfig.auth): `bearer` - shared operator tokens, every session; `none` - no
+// check (a local try); `visitor` - the end users of one website (visitor.ts has the token format):
+// a session belongs to the visitor who started it, and every route that names a session checks
+// that FIRST - before anything else of the session is read - answering a session of someone else
+// exactly as one that does not exist (404, the same body).
 import { answerProblem } from './answers.ts'
 import { formatCursor, parseCursor, type ICursor } from './cursor.ts'
 import {
@@ -34,6 +40,7 @@ import {
   BackendUnavailableError,
   ChildEndedError,
   SessionEndedError,
+  SessionExistsError,
   SessionNotFoundError,
   type IEventFeed,
   type IParkedRow,
@@ -48,8 +55,26 @@ import {
   subagentStreamOf,
 } from './session-ids.ts'
 import type { IAnswer, IUserMessage } from './session-types.ts'
+import {
+  ANONYMOUS_TAG,
+  cookieValue,
+  createMemoryRateLimiter,
+  ipKeyOf,
+  networkKeyOf,
+  QUERY_TOKEN_MAX_SECONDS,
+  setCookieHeader,
+  signAnonymousCookie,
+  tooManyRequests,
+  verifyVisitorCredential,
+  VISITOR_TAG,
+  visitorSettings,
+  type IRateLimiter,
+  type IRateRule,
+  type IVisitorAuth,
+  type Principal,
+} from './visitor.ts'
 
-export type GatewayAuth = { mode: 'bearer'; tokens: string[] } | { mode: 'none' }
+export type GatewayAuth = { mode: 'bearer'; tokens: string[] } | { mode: 'none' } | IVisitorAuth
 
 // The API's own settings (examples/swarm reads them from GATEWAY_AUTH / GATEWAY_TOKENS,
 // CORS_ORIGINS, GATEWAY_MAX_BODY_BYTES, MESSAGE_MAX_CHARS and SSE_*).
@@ -210,14 +235,19 @@ const mapBackendError = (err: unknown): HttpError => {
   if (err instanceof HttpError) return err
   if (err instanceof SessionNotFoundError) return new HttpError(404, 'not_found', err.message)
   if (err instanceof SessionEndedError) return new HttpError(409, 'session_ended', err.message)
+  if (err instanceof SessionExistsError) return new HttpError(409, 'session_exists', err.message)
   if (err instanceof ChildEndedError) {
     return new HttpError(404, 'not_found', 'nothing waits for that item any more')
   }
   if (err instanceof BackendUnavailableError) {
-    return new HttpError(503, 'unavailable', err.message, { 'retry-after': '2' })
+    // What the store said stays in the log (the handler logs every 5xx it maps): it may name
+    // hosts, accounts, tables. The client learns only that it should try again.
+    return new HttpError(503, 'unavailable', UNAVAILABLE_MESSAGE, { 'retry-after': '2' })
   }
   return new HttpError(500, 'internal', 'internal error')
 }
+
+export const UNAVAILABLE_MESSAGE = 'the service is unavailable: try again shortly'
 
 const SSE_HEADERS = {
   'content-type': 'text/event-stream; charset=utf-8',
@@ -236,9 +266,174 @@ export interface IGatewayDeps {
   feed: IEventFeed
   log: ILogger
   now?: () => number
-  // The name a 503 gives the platform's store when a read the gateway makes itself fails (a parked
-  // item, a session's calls): `<storeName>: <the error>`. examples/swarm: 'postgres'.
+  // The name the log gives the platform's store when a read the gateway makes itself fails (a
+  // parked item, a session's calls): `<storeName>: <the error>` - the client gets a 503 that names
+  // nothing. examples/swarm: 'postgres'.
   storeName?: string
+  // GatewayAuth `visitor`: where the rate buckets live (default: this instance's memory), and the
+  // client's address for the per-address rule (none: that rule is not applied). Take the address
+  // only from what the platform vouches for (Cloudflare's `cf-connecting-ip`, the socket), never
+  // from a header a client can set.
+  rateLimiter?: IRateLimiter
+  clientIp?: (request: Request) => string | undefined
+}
+
+// What authentication made of a request: who calls, and a cookie to set on the answer (an
+// anonymous visitor named now, or one whose cookie is renewed).
+export interface IAuthenticated {
+  principal: Principal
+  setCookie?: string
+}
+
+const unauthorized = (message = 'a valid bearer token is required'): HttpError =>
+  new HttpError(401, 'unauthorized', message, {
+    'www-authenticate': 'Bearer',
+  })
+
+const QUERY_TOKEN_RULE = `a token in ?access_token= must be a visitor token bound to one session that expires within ${QUERY_TOKEN_MAX_SECONDS} seconds (a URL ends up in logs); send any other credential in the Authorization header`
+
+// The answer to a session a visitor may not reach - the same whether it is someone else's or there
+// is none: nothing tells the two apart.
+export const notYourSession = (sessionId: string): HttpError =>
+  new HttpError(404, 'not_found', `no session ${sessionId}`)
+
+const answerNotAllowed = (kind?: string): HttpError =>
+  new HttpError(
+    403,
+    'answer_not_allowed',
+    kind
+      ? `a visitor may not answer an item of kind "${kind}": the operator answers it`
+      : 'a visitor may not answer parked items: the operator answers them',
+  )
+
+const isStreamRoute = (name: string): boolean =>
+  name === 'events' ||
+  name === 'subagentEvents' ||
+  name === 'pipelineEvents' ||
+  name === 'pipelineNodeEvents'
+
+// Who calls (throws the HttpError to answer): the one check of every mode, used by the handler and
+// by a platform that routes a request on before the handler sees it (the Cloudflare Worker's
+// streams). `route`: the matched route's name.
+export const createAuthenticator = (
+  config: Pick<IApiConfig, 'auth' | 'corsOrigins'>,
+  now: () => number = Date.now,
+): ((request: Request, route: string) => Promise<IAuthenticated>) => {
+  const auth = config.auth
+  if (auth.mode === 'none') {
+    return async () => ({ principal: { kind: 'operator' } })
+  }
+  if (auth.mode === 'bearer') {
+    const check = createBearerCheck(auth.tokens)
+    return async (request) => {
+      if (!(await check(request.headers.get('authorization') ?? undefined))) throw unauthorized()
+      return { principal: { kind: 'operator' } }
+    }
+  }
+  const v = visitorSettings(auth)
+  if (config.corsOrigins.includes('*')) {
+    throw new Error('visitor auth: CORS origins must be listed exactly (no "*")')
+  }
+  const operator = createBearerCheck(v.operatorTokens)
+  const verifyOptions = () => ({
+    secrets: v.secrets,
+    nowSeconds: Math.floor(now() / 1000),
+    maxLifetimeSeconds: v.maxLifetimeSeconds,
+    clockSkewSeconds: v.clockSkewSeconds,
+  })
+  const visitorToken = async (token: string): Promise<IAuthenticated> => {
+    const r = await verifyVisitorCredential(token, VISITOR_TAG, verifyOptions())
+    if (!r.ok) throw unauthorized()
+    return {
+      principal: {
+        kind: 'visitor',
+        userId: r.claims.userId,
+        via: 'token',
+        ...(r.claims.sessionId ? { sessionId: r.claims.sessionId } : {}),
+      },
+    }
+  }
+  const newCookie = async (userId: string): Promise<string> => {
+    const a = v.anonymous!
+    const value = await signAnonymousCookie(
+      v.signingSecret,
+      userId,
+      Math.floor(now() / 1000) + a.ttlSeconds,
+    )
+    return setCookieHeader(a.cookieName, value, a.ttlSeconds, a.sameSite)
+  }
+  return async (request, route) => {
+    const header = request.headers.get('authorization')
+    if (header !== null) {
+      // An explicit credential is the one that counts: a bad one is never replaced by the cookie.
+      const m = /^Bearer[ ]+([^ ]+)[ ]*$/i.exec(header)
+      if (!m) throw unauthorized()
+      if (m[1]!.startsWith(`${VISITOR_TAG}.`)) return visitorToken(m[1]!)
+      if (!(await operator(header))) throw unauthorized()
+      return { principal: { kind: 'operator' } }
+    }
+    // An EventSource sends no header: a stream takes the token from its URL too - only a visitor
+    // token bound to one session and short-lived, since a URL lands in access logs (Workers Logs,
+    // a proxy's): never an operator token, never one that reaches every session of a visitor.
+    const query = isStreamRoute(route)
+      ? new URL(request.url).searchParams.get('access_token')
+      : null
+    if (query !== null) {
+      if (!query.startsWith(`${VISITOR_TAG}.`)) throw unauthorized(QUERY_TOKEN_RULE)
+      const r = await verifyVisitorCredential(query, VISITOR_TAG, verifyOptions())
+      if (!r.ok) throw unauthorized()
+      if (
+        r.claims.sessionId === undefined ||
+        r.claims.expiresAt - Math.floor(now() / 1000) > QUERY_TOKEN_MAX_SECONDS
+      ) {
+        throw unauthorized(QUERY_TOKEN_RULE)
+      }
+      return {
+        principal: {
+          kind: 'visitor',
+          userId: r.claims.userId,
+          sessionId: r.claims.sessionId,
+          via: 'token',
+        },
+      }
+    }
+    if (!v.anonymous) throw unauthorized()
+    // The cookie goes with ANY request to this host, a cross-site one included: from an origin
+    // that is neither listed nor the gateway's own, it is not taken.
+    const origin = request.headers.get('origin')
+    if (
+      origin !== null &&
+      !config.corsOrigins.includes(origin) &&
+      origin !== new URL(request.url).origin
+    ) {
+      throw new HttpError(403, 'origin_not_allowed', 'this origin may not use the visitor cookie')
+    }
+    const value = cookieValue(request.headers.get('cookie'), v.anonymous.cookieName)
+    const r = value
+      ? await verifyVisitorCredential(value, ANONYMOUS_TAG, {
+          ...verifyOptions(),
+          maxLifetimeSeconds: v.anonymous.ttlSeconds,
+        })
+      : undefined
+    if (r?.ok) {
+      const userId = r.claims.userId
+      // Past half its life, the cookie is renewed (not on a stream: its headers are gone early).
+      const renew =
+        !isStreamRoute(route) &&
+        r.claims.expiresAt - Math.floor(now() / 1000) < v.anonymous.ttlSeconds / 2
+      return {
+        principal: { kind: 'visitor', userId, via: 'cookie' },
+        ...(renew ? { setCookie: await newCookie(userId) } : {}),
+      }
+    }
+    // No valid cookie (none, expired, tampered): only a new session names a new visitor.
+    if (route !== 'create') throw unauthorized()
+    const userId = `anon-${crypto.randomUUID()}`
+    return {
+      principal: { kind: 'visitor', userId, via: 'cookie' },
+      setCookie: await newCookie(userId),
+    }
+  }
 }
 
 export interface IGatewayHandler {
@@ -253,10 +448,13 @@ export const createGatewayHandler = (deps: IGatewayDeps): IGatewayHandler => {
   const { config, backend, feed, log } = deps
   const now = deps.now ?? Date.now
   const storeName = deps.storeName ?? 'store'
-  const authorized =
-    config.auth.mode === 'bearer'
-      ? createBearerCheck(config.auth.tokens)
-      : async (): Promise<boolean> => true
+  const authenticate = createAuthenticator(config, now)
+  const visitor = config.auth.mode === 'visitor' ? visitorSettings(config.auth) : undefined
+  const credentials = Boolean(visitor)
+  if (visitor && !backend.ownerOf) {
+    throw new Error('visitor auth needs a backend that records owners (ISessionBackend.ownerOf)')
+  }
+  const limiter = deps.rateLimiter ?? createMemoryRateLimiter(now)
   const streams = new Set<AbortController>()
   // The store reads of the gateway: a failure is an outage for the client (503).
   const unavailableOn = async <T>(fn: () => Promise<T>): Promise<T> => {
@@ -270,6 +468,45 @@ export const createGatewayHandler = (deps: IGatewayDeps): IGatewayHandler => {
   const parkedItem = (sessionId: string, itemId: string) =>
     unavailableOn(() => backend.parkedItem(sessionId, itemId))
   const sessionExists = (sessionId: string) => unavailableOn(() => backend.exists(sessionId))
+
+  // A visitor reaches only a session it started (and, with a session-bound token, only that one).
+  // Checked before anything else of the session is read; a session of someone else, one with no
+  // owner (started by an operator) and one that does not exist answer the same 404.
+  const ownSession = async (p: Principal, sessionId: string): Promise<void> => {
+    if (p.kind === 'operator') return
+    if (p.sessionId !== undefined && p.sessionId !== sessionId) throw notYourSession(sessionId)
+    const owner = await unavailableOn(() => backend.ownerOf!(sessionId))
+    if (owner === undefined || owner !== p.userId) throw notYourSession(sessionId)
+  }
+
+  // A visitor's write that can make the model work: one token of each bucket, or 429. A limiter
+  // that cannot be reached refuses (503): never an open door.
+  const rateLimited = async (p: Principal, request: Request): Promise<void> => {
+    if (p.kind !== 'visitor' || !visitor) return
+    const ip = deps.clientIp?.(request)
+    const rate = visitor.rate
+    const checks: [string, IRateRule][] = []
+    // The narrowest bucket first: a request refused for the user spends nothing of the address,
+    // one refused for the address nothing of the network, and so on up to every visitor's.
+    if (rate.perUser) checks.push([`user:${p.userId}`, rate.perUser])
+    if (ip) {
+      const ipKey = ipKeyOf(ip)
+      if (rate.perIp) checks.push([`ip:${ipKey}`, rate.perIp])
+      // An IPv4 address is its own network: that bucket would only repeat the address'.
+      const netKey = networkKeyOf(ip)
+      if (rate.perNetwork && netKey !== ipKey) checks.push([`net:${netKey}`, rate.perNetwork])
+    }
+    if (rate.global) checks.push(['all:minute', rate.global])
+    if (rate.globalDay) checks.push(['all:day', rate.globalDay])
+    for (const [key, rule] of checks) {
+      const d = await unavailableOn(() => limiter.take(key, rule))
+      if (!d.ok) throw tooManyRequests(d.retryAfterMs)
+    }
+  }
+  const maxChars = (p: Principal): number =>
+    p.kind === 'visitor' && visitor?.messageMaxChars !== undefined
+      ? Math.min(visitor.messageMaxChars, config.messageMaxChars)
+      : config.messageMaxChars
 
   // The body of one open stream: replay from the cursor, then live through the subscription
   // (taken BEFORE the first read, so nothing stored meanwhile is missed), a keep-alive comment on
@@ -389,8 +626,9 @@ export const createGatewayHandler = (deps: IGatewayDeps): IGatewayHandler => {
   const route = async (
     request: Request,
     url: URL,
-    cors: Record<string, string>,
+    corsIn: Record<string, string>,
   ): Promise<Response> => {
+    let cors = corsIn
     const match = matchRoute(request.method, url.pathname)
     if (!match.ok) {
       throw new HttpError(
@@ -410,25 +648,49 @@ export const createGatewayHandler = (deps: IGatewayDeps): IGatewayHandler => {
         await backend.ready()
         checks.backend = 'ok'
       } catch (err) {
-        checks.backend = errorMessage(err)
+        // Unauthenticated: one word for the client, the detail in the log.
+        checks.backend = 'down'
+        log.warn('not ready: the backend', { error: errorMessage(err) })
       }
       const ok = Object.values(checks).every((v) => v === 'ok')
       return jsonResponse(ok ? 200 : 503, { status: ok ? 'ready' : 'not ready', checks }, cors)
     }
-    if (!(await authorized(request.headers.get('authorization') ?? undefined))) {
-      throw new HttpError(401, 'unauthorized', 'a valid bearer token is required', {
-        'www-authenticate': 'Bearer',
-      })
+    const { principal: p, setCookie } = await authenticate(request, r.name)
+    if (setCookie) cors = { ...cors, 'set-cookie': setCookie }
+    if ('sessionId' in r) {
+      await ownSession(p, r.sessionId)
+    }
+    // A visitor answers only the kinds the operator lets visitors answer (none by default): an
+    // approval gates a tool call the visitor's own message asked for, a `tool` answer IS a tool's
+    // output. Refused before anything is spent or read when the visitor may answer nothing.
+    if (r.name === 'answer' && p.kind === 'visitor' && visitor?.answerKinds.length === 0) {
+      throw answerNotAllowed()
+    }
+    if (r.name === 'create' || r.name === 'message' || r.name === 'answer') {
+      await rateLimited(p, request)
     }
     switch (r.name) {
       case 'create': {
         const body = objectBody(await readJson(request, config.maxBodyBytes), false)
         const first =
-          body.message !== undefined
-            ? messageOf(body, 'message', config.messageMaxChars, now())
-            : undefined
-        const sessionId = crypto.randomUUID()
-        await backend.create(sessionId, first)
+          body.message !== undefined ? messageOf(body, 'message', maxChars(p), now()) : undefined
+        let sessionId: string = crypto.randomUUID()
+        if (p.kind === 'visitor' && p.sessionId !== undefined) {
+          // A session-bound token starts the session it names - once, and never one that is
+          // there already: someone else's, or an operator's (which has no owner).
+          sessionId = p.sessionId
+          if (
+            (await unavailableOn(() => backend.ownerOf!(sessionId))) !== undefined ||
+            (await sessionExists(sessionId))
+          ) {
+            throw new SessionExistsError(sessionId)
+          }
+        }
+        if (p.kind === 'visitor') {
+          await backend.create(sessionId, first, p.userId)
+        } else {
+          await backend.create(sessionId, first)
+        }
         return jsonResponse(
           201,
           { sessionId, ...(first ? { messageId: first.id } : {}) },
@@ -437,7 +699,7 @@ export const createGatewayHandler = (deps: IGatewayDeps): IGatewayHandler => {
       }
       case 'message': {
         const body = objectBody(await readJson(request, config.maxBodyBytes), true)
-        const message = messageOf(body, 'text', config.messageMaxChars, now())
+        const message = messageOf(body, 'text', maxChars(p), now())
         await backend.message(r.sessionId, message)
         return jsonResponse(202, { messageId: message.id }, cors)
       }
@@ -468,6 +730,9 @@ export const createGatewayHandler = (deps: IGatewayDeps): IGatewayHandler => {
           if (!owner) {
             throw missing()
           }
+        }
+        if (p.kind === 'visitor' && !visitor?.answerKinds.includes(item.kind)) {
+          throw answerNotAllowed(item.kind)
         }
         if (item.state === 'answered') {
           throw new HttpError(409, 'already_answered', `${r.requestId} is answered already`)
@@ -565,10 +830,10 @@ export const createGatewayHandler = (deps: IGatewayDeps): IGatewayHandler => {
       if (request.method === 'OPTIONS') {
         return new Response(null, {
           status: 204,
-          headers: corsHeaders(origin, config.corsOrigins, true),
+          headers: corsHeaders(origin, config.corsOrigins, true, credentials),
         })
       }
-      const cors = corsHeaders(origin, config.corsOrigins, false)
+      const cors = corsHeaders(origin, config.corsOrigins, false, credentials)
       try {
         return await route(request, url, cors)
       } catch (err) {

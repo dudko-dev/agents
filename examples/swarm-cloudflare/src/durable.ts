@@ -6,7 +6,13 @@ import { DurableObject } from 'cloudflare:workers'
 import type { Env } from './env-types.ts'
 import { RPC_METHODS, SessionHost, type InstanceStatus, type RpcMethod } from './host.ts'
 import { instanceIdOf } from './ids.ts'
-import { takeBucket, type BucketDecision, type IBucketConfig } from './limiter.ts'
+import {
+  forgetIdleBucket,
+  takeExpiring,
+  type BucketDecision,
+  type IBucketConfig,
+  type ILimiterStorage,
+} from './limiter.ts'
 import { apiOf, logOf, runtimeOf } from './runtime.ts'
 import type { Effect, WorkflowKind } from './session.ts'
 import type { ISql } from './sql.ts'
@@ -110,7 +116,21 @@ for (const name of RPC_METHODS) {
 
 // One token bucket (sharedLimits): its tokens, by this object's clock.
 export class LimiterDO extends DurableObject<Env> {
-  take(bucket: string, cost: number, cfg: IBucketConfig): BucketDecision {
-    return takeBucket(this.ctx.storage.sql as unknown as ISql, bucket, cost, cfg, Date.now())
+  take(bucket: string, cost: number, cfg: IBucketConfig): Promise<BucketDecision> {
+    return takeExpiring(this.storage(), bucket, cost, cfg, Date.now())
+  }
+
+  // A visitor bucket idle until it is full again: forgotten (limiter.ts).
+  async alarm(): Promise<void> {
+    await forgetIdleBucket(this.storage())
+  }
+
+  private storage(): ILimiterStorage {
+    const st = this.ctx.storage
+    return {
+      sql: st.sql as unknown as ISql,
+      setAlarm: (ms) => st.setAlarm(ms),
+      deleteAll: () => st.deleteAll(),
+    }
   }
 }

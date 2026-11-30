@@ -8,6 +8,7 @@ import {
   ChildEndedError,
   errorMessage,
   SessionEndedError,
+  SessionExistsError,
   SessionNotFoundError,
   type ISessionBackend,
   type ISessionOptions,
@@ -19,7 +20,13 @@ export interface IBackendPorts {
   // The session's object (its RPC methods, durable.ts).
   session: (sessionId: string) => {
     exists: () => Promise<boolean>
-    create: (sessionId: string, options: ISessionOptions, first?: unknown) => Promise<Result>
+    owner: () => Promise<string | undefined>
+    create: (
+      sessionId: string,
+      options: ISessionOptions,
+      first?: unknown,
+      owner?: string,
+    ) => Promise<Result>
     message: (message: never) => Promise<Result>
     answer: (answer: never) => Promise<Result>
     answerChild: (workflowId: string, answer: never) => Promise<Result>
@@ -73,15 +80,17 @@ export const createDurableBackend = (
     if (r.ok) return r.value
     if (r.error === 'ended') throw new SessionEndedError(sessionId)
     if (r.error === 'child_ended') throw new ChildEndedError(child ?? '')
+    if (r.error === 'exists') throw new SessionExistsError(sessionId)
     throw new SessionNotFoundError(sessionId)
   }
   const call = async <T>(sessionId: string, fn: () => Promise<Result<T>>, child?: string) =>
     valueOf(sessionId, await reach(fn), child)
   const s = ports.session
   return {
-    create: async (sessionId, first) => {
-      await call(sessionId, () => s(sessionId).create(sessionId, session, first))
+    create: async (sessionId, first, owner) => {
+      await call(sessionId, () => s(sessionId).create(sessionId, session, first, owner))
     },
+    ownerOf: (sessionId) => reach(() => s(sessionId).owner()),
     message: async (sessionId, message) => {
       await call(sessionId, () => s(sessionId).message(message as never))
     },

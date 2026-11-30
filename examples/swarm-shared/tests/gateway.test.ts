@@ -14,6 +14,7 @@ import {
   pipelineView,
   sseFrame,
   subagentView,
+  UNAVAILABLE_MESSAGE,
   type IApiConfig,
   type IGatewayHandler,
 } from '../src/gateway.ts'
@@ -419,16 +420,19 @@ test('health needs no token; readiness reports what is down', async () => {
   assert.equal(health.status, 200)
   assert.deepEqual(await health.json(), { status: 'ok' })
   assert.equal((await call('/readyz')).status, 200)
-  readyError = new Error('temporal: unreachable')
+  // Unauthenticated: one word per check, never the backend's error (the log has it).
+  readyError = new Error('temporal: unreachable at temporal.internal:7233')
   feedUp = false
   const notReady = await call('/readyz')
-  assert.equal(notReady.status, 503)
-  assert.deepEqual(await notReady.json(), {
-    status: 'not ready',
-    checks: { events: 'down', backend: 'temporal: unreachable' },
-  })
   readyError = undefined
   feedUp = true
+  assert.equal(notReady.status, 503)
+  const text = await notReady.text()
+  assert.doesNotMatch(text, /temporal|7233|unreachable/)
+  assert.deepEqual(JSON.parse(text), {
+    status: 'not ready',
+    checks: { events: 'down', backend: 'down' },
+  })
 })
 
 test('the bearer token: missing, wrong, right, rotated; auth off', async () => {
@@ -632,14 +636,19 @@ test('backend errors map to 404 / 409 / 503, anything else to a bare 500 (and th
   assert.deepEqual(await code(await send()), [404, 'not_found'])
   failWith = new SessionEndedError('s1')
   assert.deepEqual(await code(await send()), [409, 'session_ended'])
-  failWith = new BackendUnavailableError('temporal: down')
+  // An outage: 503 with one fixed sentence - what the store said (hosts, accounts, tables) goes to
+  // the log, never to the client.
+  logged.length = 0
+  failWith = new BackendUnavailableError('temporal: down at temporal.internal:7233')
   const down = await send()
   assert.equal(down.status, 503)
   assert.equal(down.headers.get('retry-after'), '2')
-  assert.equal(
-    ((await down.json()) as { error: { message: string } }).error.message,
-    'temporal: down',
-  )
+  const downText = await down.text()
+  assert.doesNotMatch(downText, /temporal|7233|internal:/)
+  assert.deepEqual(JSON.parse(downText), {
+    error: { code: 'unavailable', message: UNAVAILABLE_MESSAGE },
+  })
+  assert.match(JSON.stringify(logged), /temporal: down at temporal\.internal:7233/)
   logged.length = 0
   failWith = new Error('secret internals')
   const boom = await send()
@@ -695,14 +704,14 @@ test('answers: checked against the pending item and its kind before the session 
     calls.map((c) => (c.args[1] as { value: unknown }).value),
     [{ output: { url: 'https://x' } }, { error: 'render failed' }],
   )
-  // The store down: 503, named after the store, not a 500.
+  // The store down: 503, not a 500 - and nothing of what the store said (the log has it).
   parkedFails = true
   const down = await answer('q1', { approved: true })
+  parkedFails = false
   assert.equal(down.status, 503)
   assert.deepEqual((await down.json()) as unknown, {
-    error: { code: 'unavailable', message: 'postgres: connection refused' },
+    error: { code: 'unavailable', message: UNAVAILABLE_MESSAGE },
   })
-  parkedFails = false
 })
 
 test("a child's item: the answer goes to the child that waits for it, once it is shown to be the session's", async () => {

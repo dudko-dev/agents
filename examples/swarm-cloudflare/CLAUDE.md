@@ -34,7 +34,9 @@ keep it out). No version bumps, no CHANGELOG.
   files above (they run in Node tests).
 - `src/workflows.ts` - the Workflow classes; `src/steps.ts` - what a step does (an agent per step,
   the hooks on the object, `runOne`, the fences' client side). `src/backend.ts` + `src/gateway.ts` -
-  the Worker's `ISessionBackend` and its routing (streams forwarded after the bearer check).
+  the Worker's `ISessionBackend` and its routing (streams forwarded after the credential check -
+  a visitor's token bound to another session never wakes an object), the visitors' rate buckets in
+  `LimiterDO` (`durableRateLimiter`).
 - `src/redact.ts` - the log filter. `tests/helpers/cloudflare.ts` - `cloudflare:*` stubbed for Node.
   `tests/helpers/time.ts` - virtual time for the tests that run the real core (the core's lease
   timers, the object's clock, a step's clock and wait), a gate in front of the scripted model, and
@@ -82,6 +84,14 @@ keep it out). No version bumps, no CHANGELOG.
   (`tests/helpers/time.ts`); "it waited for the lease" is the object's answers on the test's clock,
   "before the slow answer" is the model never having answered. No sleep as a wait, no wall-clock
   bound; a poll for a condition is `until` (a hang guard).
+- **Visitors** (`GATEWAY_AUTH=visitor`, swarm-shared's `visitor.ts`; security boundary): the
+  session's owner is stored in its meta by `create`, in the same transaction, and a create for
+  another owner is refused (`exists`) - a session is never handed over; `owner` is an RPC method
+  that makes no storage for a made-up id. The Worker checks the credential (and a session-bound
+  token's session) before forwarding a stream; the object's own handler checks the credential and
+  the owner again. `LimiterDO` forgets a visitor bucket once it is full again (an alarm every
+  take moves on, limiter.ts `takeExpiring`). `tests/visitor.test.ts` drives them with real
+  objects; a change needs a test there and a mutation check.
 - **Answers are checked three times**: by the gateway (swarm-shared), by the reducer or the child's
   wait in the object, by the core. A child's answer is routed only to a child that exists and still
   waits; a parked item is looked up in its own session only.

@@ -5,21 +5,42 @@
 // feed.ts). Why there: a reader's wait is then a waiter in the memory of the one object that writes
 // the stream, taken before the replay reads and woken by the write itself - LISTEN / NOTIFY without
 // a network hop, nothing polled, nothing missed between the replay and the live part. An
-// unauthenticated request never reaches an object (an id names an object; any id would wake one).
+// unauthenticated request never reaches an object (an id names an object; any id would wake one),
+// nor does a visitor's token bound to another session; the object's handler then checks the
+// credential again and the session's owner (GATEWAY_AUTH=visitor) before it reads anything else.
 import {
   corsHeaders,
-  createBearerCheck,
+  createAuthenticator,
   createGatewayHandler,
   errorMessage,
   errorResponse,
   HttpError,
   matchRoute,
+  notYourSession,
   type IApiConfig,
   type IEventFeed,
   type IGatewayHandler,
   type ILogger,
+  type IRateLimiter,
   type ISessionBackend,
 } from 'swarm-shared'
+import type { BucketDecision, IBucketConfig } from './limiter.ts'
+
+// The visitors' rate buckets in LimiterDO objects (one per bucket, as sharedLimits' are): every
+// isolate of the Worker sees the same counts. A bucket the object refuses answers how long until
+// the next token.
+export const durableRateLimiter = (
+  take: (bucket: string, cfg: IBucketConfig) => Promise<BucketDecision>,
+): IRateLimiter => ({
+  take: async (key, rule) => {
+    const d = await take(`visitor:${key}`.slice(0, 200), rule)
+    return d.take ? { ok: true } : { ok: false, retryAfterMs: d.waitMs }
+  },
+})
+
+// The client's address as Cloudflare's edge saw it - set by the edge, not by the client.
+export const cloudflareClientIp = (request: Request): string | undefined =>
+  request.headers.get('cf-connecting-ip') ?? undefined
 
 // The routes the session's object serves.
 export const STREAM_ROUTES = new Set([
@@ -47,6 +68,8 @@ export const createWorkerGateway = (o: {
   // The session's object, for a stream (its `fetch`).
   forward: (sessionId: string, request: Request) => Promise<Response>
   log: ILogger
+  rateLimiter?: IRateLimiter
+  clientIp?: (request: Request) => string | undefined
 }): IWorkerGateway => {
   const handler: IGatewayHandler = createGatewayHandler({
     config: o.config,
@@ -54,11 +77,11 @@ export const createWorkerGateway = (o: {
     feed: noFeed,
     log: o.log,
     storeName: 'durable object',
+    ...(o.rateLimiter ? { rateLimiter: o.rateLimiter } : {}),
+    ...(o.clientIp ? { clientIp: o.clientIp } : {}),
   })
-  const authorized =
-    o.config.auth.mode === 'bearer'
-      ? createBearerCheck(o.config.auth.tokens)
-      : async (): Promise<boolean> => true
+  const authenticate = createAuthenticator(o.config)
+  const credentials = o.config.auth.mode === 'visitor'
   return {
     fetch: async (request) => {
       const url = new URL(request.url)
@@ -70,13 +93,21 @@ export const createWorkerGateway = (o: {
         request.headers.get('origin') ?? undefined,
         o.config.corsOrigins,
         false,
+        credentials,
       )
-      if (!(await authorized(request.headers.get('authorization') ?? undefined))) {
+      try {
+        const { principal } = await authenticate(request, match.route.name)
+        if (
+          principal.kind === 'visitor' &&
+          principal.sessionId !== undefined &&
+          principal.sessionId !== match.route.sessionId
+        ) {
+          throw notYourSession(match.route.sessionId)
+        }
+      } catch (err) {
+        if (!(err instanceof HttpError)) throw err
         return errorResponse(
-          new HttpError(401, 'unauthorized', 'a valid bearer token is required', {
-            ...cors,
-            'www-authenticate': 'Bearer',
-          }),
+          new HttpError(err.status, err.code, err.message, { ...cors, ...err.headers }),
         )
       }
       try {
