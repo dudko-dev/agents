@@ -141,6 +141,12 @@ export interface AgentComposerProps {
   /** Offer the agent's skills as "/skill-name …" commands (default true). */
   skillCommands?: boolean
   /**
+   * The "/" button that opens the commands (default true). It is also left out, whatever this
+   * says, when there are no commands at all (`builtinCommands` and `skillCommands` off, or no
+   * skills, and no `commands`). Typing "/" still opens the matching commands while there are any.
+   */
+  showCommands?: boolean
+  /**
    * "+" button, paste (Ctrl+V) and drag & drop of files and images (default
    * true). Paste works in the message field and anywhere in the drop zone. Text files are inlined into the message; images, PDFs and other
    * files go to the model as attachments — when the model can take them.
@@ -454,6 +460,7 @@ export const AgentComposer = ({
   commands = [],
   builtinCommands = true,
   skillCommands = true,
+  showCommands = true,
   attachments: attachmentsProp = true,
   convertFile,
   convert = 'when-needed',
@@ -1780,15 +1787,17 @@ export const AgentComposer = ({
             />
           </>
         )}
-        <button
-          type="button"
-          className={`awr-iconbtn${menu === 'commands' ? ' is-on' : ''}`}
-          aria-label={L.commands}
-          title={L.commandsTitle}
-          onClick={() => setMenu(menu === 'commands' ? undefined : 'commands')}
-        >
-          <SlashIcon size={18} />
-        </button>
+        {showCommands && allCommands.length > 0 && (
+          <button
+            type="button"
+            className={`awr-iconbtn${menu === 'commands' ? ' is-on' : ''}`}
+            aria-label={L.commands}
+            title={L.commandsTitle}
+            onClick={() => setMenu(menu === 'commands' ? undefined : 'commands')}
+          >
+            <SlashIcon size={18} />
+          </button>
+        )}
         {toolbarExtra}
         {/* On a narrow bar (a phone) the last run's time gives way when idle - each answer
             shows its own - so the model chip keeps its words; the running clock stays. */}

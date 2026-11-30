@@ -137,6 +137,34 @@ jobs:
             packages/agent-web-vue/test-results/
           retention-days: 7
 
+  e2e-site-widget:
+    name: Browser (site)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install Chromium
+        run: pnpm --filter site exec playwright install --with-deps chromium
+      # The site's support chat on the built site under its own headers (nx builds the site
+      # first): the button, the lazy load, the phone sheet; the support Worker and Turnstile are
+      # routes in the test - nothing leaves the runner.
+      - run: pnpm nx run site:test:e2e
+      - name: Upload traces on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-traces-site-widget
+          path: apps/site/test-results/
+          retention-days: 7
+
   e2e-angular:
     name: Browser (angular)
     needs: changes

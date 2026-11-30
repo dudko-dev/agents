@@ -192,3 +192,9 @@ test('parseCredentials and parseSessionId: the known words / the gateway id shap
   assert.equal(parseSessionId('x'.repeat(65)), undefined)
   assert.equal(parseSessionId(''), undefined)
 })
+
+test('composer: showCommands passes through', () => {
+  assert.deepEqual(pickOptions({ showCommands: false }, COMPOSER_OPTION_KEYS).picked, {
+    showCommands: false,
+  })
+})

@@ -160,3 +160,23 @@ test('AgentChat textOnly reaches the composer; composer.textOnly wins; allowReme
   assert.match(once, /delete_order/)
   assert.doesNotMatch(once, /Always allow/)
 })
+
+test('AgentComposer showCommands: the "/" button by default, none with showCommands={false}, none when there are no commands', () => {
+  const slashButton = /<button[^>]*aria-label="Commands"/
+  const draw = (props: Record<string, unknown>) =>
+    renderToStaticMarkup(createElement(AgentComposer, { controller: controller(), ...props }))
+  assert.match(draw({}), slashButton)
+  assert.doesNotMatch(draw({ showCommands: false }), slashButton)
+  // No built-ins, no skills, no custom commands: a button that opens an empty list is not drawn.
+  assert.doesNotMatch(draw({ builtinCommands: false, skillCommands: false }), slashButton)
+  // A custom command alone brings it back.
+  const custom = [{ name: 'help', description: 'Help', run: () => {} }]
+  assert.match(
+    draw({ builtinCommands: false, skillCommands: false, commands: custom }),
+    slashButton,
+  )
+  assert.doesNotMatch(
+    draw({ builtinCommands: false, skillCommands: false, commands: custom, showCommands: false }),
+    slashButton,
+  )
+})

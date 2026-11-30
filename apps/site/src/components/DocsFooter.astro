@@ -1,0 +1,9 @@
+---
+// Starlight's own footer, then the site's support chat: the docs get the same button as the other
+// pages (SupportChat.astro). Nothing else of the footer changes.
+import Default from '@astrojs/starlight/components/Footer.astro'
+import SupportChat from './SupportChat.astro'
+---
+
+<Default><slot /></Default>
+<SupportChat />
