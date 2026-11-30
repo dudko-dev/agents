@@ -283,6 +283,10 @@ export interface IGatewayDeps {
   // error refuses too, as a 503 that names nothing (the log has it): never an open door. The body
   // is not read yet: it must not be read here.
   admit?: (o: IAdmission) => Promise<void>
+  // Request headers the platform's own checks read (e.g. `admit`'s captcha token), allowed by
+  // CORS's preflight besides the API's own: a browser on a listed origin sends them only then.
+  // Lowercase header names; anything else refuses to start.
+  corsAllowHeaders?: readonly string[]
 }
 
 export interface IAdmission {
@@ -466,6 +470,11 @@ export const createGatewayHandler = (deps: IGatewayDeps): IGatewayHandler => {
   const authenticate = createAuthenticator(config, now)
   const visitor = config.auth.mode === 'visitor' ? visitorSettings(config.auth) : undefined
   const credentials = Boolean(visitor)
+  const extraHeaders = deps.corsAllowHeaders ?? []
+  for (const h of extraHeaders) {
+    if (!/^[a-z0-9][a-z0-9-]*$/.test(h))
+      throw new Error(`corsAllowHeaders: not a header name: ${h}`)
+  }
   if (visitor && !backend.ownerOf) {
     throw new Error('visitor auth needs a backend that records owners (ISessionBackend.ownerOf)')
   }
@@ -858,7 +867,7 @@ export const createGatewayHandler = (deps: IGatewayDeps): IGatewayHandler => {
       if (request.method === 'OPTIONS') {
         return new Response(null, {
           status: 204,
-          headers: corsHeaders(origin, config.corsOrigins, true, credentials),
+          headers: corsHeaders(origin, config.corsOrigins, true, credentials, extraHeaders),
         })
       }
       const cors = corsHeaders(origin, config.corsOrigins, false, credentials)

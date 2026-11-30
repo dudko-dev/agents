@@ -18,7 +18,7 @@ import { supportConfig, type ISupportConfig } from './config.ts'
 import { sha256 } from './contact.ts'
 import type { CounterDO } from './durable.ts'
 import { buildModels, type IAiBinding } from './model.ts'
-import { verifyTurnstile } from './turnstile.ts'
+import { TURNSTILE_HEADER, verifyTurnstile } from './turnstile.ts'
 import { supportFetch } from './worker.ts'
 
 export { LimiterDO, SessionDO, TurnWorkflow } from 'swarm-cloudflare'
@@ -68,6 +68,9 @@ useAgentSetup((swarmEnv) => {
 })
 
 const swarmFetch = createSwarmFetch({
+  // The page on agent.dudko.dev sends Turnstile's token cross-origin: without this the browser's
+  // preflight refuses the first message before the Worker sees it.
+  corsAllowHeaders: [TURNSTILE_HEADER],
   admit: (swarmEnv) => {
     const env = swarmEnv as Env
     const cfg = configOf(env)

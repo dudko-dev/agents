@@ -22,6 +22,8 @@ export interface ISwarmFetchOptions {
   // swarm-shared's admission hook (IGatewayDeps.admit) for this env: run after the credential,
   // the session's owner and the visitors' buckets, before the backend is called.
   admit?: (env: Env) => IGatewayDeps['admit']
+  // Request headers the admission reads (e.g. a captcha token): allowed by CORS's preflight.
+  corsAllowHeaders?: IGatewayDeps['corsAllowHeaders']
 }
 
 export type SwarmFetch = (request: Request, env: Env) => Promise<Response>
@@ -54,6 +56,7 @@ export const createSwarmFetch = (options: ISwarmFetchOptions = {}): SwarmFetch =
         ),
         clientIp: cloudflareClientIp,
         ...(admit ? { admit } : {}),
+        ...(options.corsAllowHeaders ? { corsAllowHeaders: options.corsAllowHeaders } : {}),
       })
       gateways.set(env, g)
     }

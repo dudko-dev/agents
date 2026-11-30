@@ -150,3 +150,29 @@ test("another visitor cannot reach a visitor's session (the same 404 as none)", 
   await a.close()
   await b.close()
 })
+
+// The demo page is same-origin, so its first message needs no preflight; the site's page is on
+// another origin (agent.dudko.dev -> support.agent.dudko.dev) and sends Turnstile's token in a
+// header the preflight must allow, or the browser refuses the message before the Worker sees it.
+test("a cross-origin page's preflight allows Turnstile's header (and only on a listed origin)", async ({
+  request,
+}) => {
+  const preflight = (origin: string) =>
+    request.fetch('/sessions', {
+      method: 'OPTIONS',
+      headers: {
+        origin,
+        'access-control-request-method': 'POST',
+        'access-control-request-headers': 'content-type,cf-turnstile-response',
+      },
+    })
+  const ok = await preflight(ORIGIN)
+  expect(ok.status()).toBe(204)
+  expect(ok.headers()['access-control-allow-origin']).toBe(ORIGIN)
+  const allowed = (ok.headers()['access-control-allow-headers'] ?? '').split(/,\s*/)
+  expect(allowed).toContain('cf-turnstile-response')
+  expect(allowed).toContain('content-type')
+  const foreign = await preflight('https://evil.example')
+  expect(foreign.headers()['access-control-allow-origin']).toBeUndefined()
+  expect(foreign.headers()['access-control-allow-headers']).toBeUndefined()
+})
