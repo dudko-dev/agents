@@ -1,7 +1,14 @@
 // The support Worker's own Durable Object: one exact counter per key (counter.ts). Thin: the logic
 // is counter.ts', which the tests run over node:sqlite.
 import { DurableObject } from 'cloudflare:workers'
-import { expire, seeOnce, takeCount, type ICounterStorage, type ITake } from './counter.ts'
+import {
+  expire,
+  releaseCount,
+  seeOnce,
+  takeCount,
+  type ICounterStorage,
+  type ITake,
+} from './counter.ts'
 
 export class CounterDO extends DurableObject {
   take(key: string, cap: number, ends: number): Promise<ITake> {
@@ -10,6 +17,10 @@ export class CounterDO extends DurableObject {
 
   once(key: string, ends: number): Promise<boolean> {
     return seeOnce(this.storage(), key, ends, Date.now())
+  }
+
+  release(key: string): Promise<void> {
+    return releaseCount(this.storage(), key, Date.now())
   }
 
   async alarm(): Promise<void> {

@@ -8,8 +8,10 @@ import {
   CLASSIFIER_ROLE,
   classifierInput,
   classifyMessage,
+  EMAIL_VERDICTS,
   SCREENER_ROLE,
   screenEmail,
+  SENDABLE_VERDICTS,
   TOPICS,
 } from '../src/classifier.ts'
 import { scriptedModel } from './helpers/models.ts'
@@ -67,13 +69,42 @@ test("guard: the visitor's text is data - its frame tags removed, bounded; the c
   assert.equal((o.responseFormat as { type?: string } | undefined)?.type, 'json')
 })
 
-test('screenEmail: only "send" sends; the verdict from the enum', async () => {
-  const send = scriptedModel(() => JSON.stringify({ verdict: 'send' }))
-  assert.equal(await screenEmail(send.model, 'summary', 'message'), 'send')
-  assert.match(send.calls[0]!.system, new RegExp(SCREENER_ROLE))
-  assert.match(send.calls[0]!.prompt, /<summary>\\n?summary/)
+test('screenEmail: the verdict from the enum; trivial is a category; "send" is not one', async () => {
+  const bug = scriptedModel(() => JSON.stringify({ verdict: 'bug_report' }))
+  assert.equal(await screenEmail(bug.model, 'summary', 'message'), 'bug_report')
+  assert.match(bug.calls[0]!.system, new RegExp(SCREENER_ROLE))
+  assert.match(bug.calls[0]!.system, /trivial: thanks, praise/)
+  assert.match(bug.calls[0]!.prompt, /<summary>\\n?summary/)
+  const trivial = scriptedModel(() => JSON.stringify({ verdict: 'trivial' }))
+  assert.equal(await screenEmail(trivial.model, 's', 'm'), 'trivial')
   const spam = scriptedModel(() => JSON.stringify({ verdict: 'seo' }))
   assert.equal(await screenEmail(spam.model, 's', 'm'), 'seo')
-  const junk = scriptedModel(() => JSON.stringify({ verdict: 'definitely send' }))
-  await assert.rejects(screenEmail(junk.model, 's', 'm'))
+  for (const v of ['send', 'definitely send']) {
+    const junk = scriptedModel(() => JSON.stringify({ verdict: v }))
+    await assert.rejects(screenEmail(junk.model, 's', 'm'), v)
+  }
+})
+
+test('guard: the sendable verdicts are the five with substance - trivial and the rest are not', () => {
+  assert.deepEqual([...SENDABLE_VERDICTS].sort(), [
+    'bug_report',
+    'collaboration',
+    'feature_proposal',
+    'feedback',
+    'question',
+  ])
+  for (const v of [
+    'trivial',
+    'spam',
+    'advertising',
+    'seo',
+    'services',
+    'gibberish',
+    'abuse',
+    'injection',
+    'off_topic',
+  ] as const) {
+    assert.ok(EMAIL_VERDICTS.includes(v), v)
+    assert.equal(SENDABLE_VERDICTS.has(v), false, v)
+  }
 })

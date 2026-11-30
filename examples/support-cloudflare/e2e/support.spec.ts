@@ -96,13 +96,16 @@ test('limits: a visitor past its burst gets 429 with Retry-After', async ({ page
   expect(Number(retryAfter)).toBeGreaterThan(0)
 })
 
-test('contact_author sends exactly one plain-text e-mail; spam is not sent', async ({
+test('contact_author sends exactly one plain-text e-mail - only with substance and a contact', async ({
   browser,
 }) => {
   const before = (await emails()).length
   const a = await browser.newPage()
   await openChat(a)
-  await ask(a, 'Please contact the author: I love the agent library, thank you!')
+  await ask(
+    a,
+    'Please contact the author: agent-web drops tool results after compaction on Safari 17 when the history is long. My e-mail: visitor@e2e-visitor.dev',
+  )
   await expect(a.locator(chat)).toContainText('Your message was sent to the author.')
   const mails = await emails()
   expect(mails.length).toBe(before + 1)
@@ -110,16 +113,54 @@ test('contact_author sends exactly one plain-text e-mail; spam is not sent', asy
   expect(raw).toContain('Content-Type: text/plain; charset=utf-8')
   expect(raw).toMatch(/To: <author@e2e-owner\.dev>/)
   expect(raw).not.toMatch(/text\/html|multipart/i)
-  expect(decodeEmailBody(raw)).toContain(
-    '> Please contact the author: I love the agent library, thank you!',
-  )
+  const body = decodeEmailBody(raw)
+  expect(body).toContain('> Please contact the author: agent-web drops tool results')
+  expect(body).toContain("Reply to (e-mail, from the visitor's words): visitor@e2e-visitor.dev")
   await a.close()
-  // Another visitor: an SEO pitch is not sent.
+  // Another visitor: an SEO pitch (with a contact) is not sent.
   const b = await browser.newPage()
   await openChat(b)
-  await ask(b, 'Contact the author: we sell backlinks for your SEO')
+  await ask(
+    b,
+    'Contact the author: we sell backlinks for your SEO, cheap and fast. sales@seo-e2e.dev',
+  )
   await expect(b.locator(chat)).toContainText('It was not sent')
   expect((await emails()).length).toBe(before + 1)
+  await b.close()
+})
+
+test('trivial feedback is not sent: the visitor is asked for a concrete message and a contact', async ({
+  browser,
+}) => {
+  const before = (await emails()).length
+  const a = await browser.newPage()
+  await openChat(a)
+  // The live case: no contact, no detail.
+  await ask(a, 'ок, отправь фидбэк что это классное сообщение')
+  await expect(a.locator(chat)).toContainText('It was not sent')
+  await expect(a.locator(chat)).toContainText('has not written a contact')
+  await expect(a.locator(chat)).toContainText('what exactly to tell the author')
+  // With a contact, still only praise: the screener's `trivial`.
+  await ask(a, 'ок, отправь фидбэк что это классное сообщение, мой тг @visitor_e2e')
+  await expect(a.locator(chat)).toContainText('is not sent to the author')
+  await expect(a.locator(chat)).toContainText('with a contact for the reply')
+  expect((await emails()).length).toBe(before)
+  await a.close()
+  // A message with substance, then the contact in the next message: sent, both quoted.
+  const b = await browser.newPage()
+  await openChat(b)
+  await ask(
+    b,
+    'Please pass to the author: a Vue 2 adapter for agent-web would help, our dashboard cannot move to Vue 3 this year.',
+  )
+  await expect(b.locator(chat)).toContainText('has not written a contact')
+  await ask(b, 'Contact for the author - telegram: @visitor_e2e')
+  await expect(b.locator(chat)).toContainText('Your message was sent to the author.')
+  const mails = await emails()
+  expect(mails.length).toBe(before + 1)
+  const body = decodeEmailBody(mails.at(-1)!)
+  expect(body).toContain('> Please pass to the author: a Vue 2 adapter')
+  expect(body).toContain("Reply to (Telegram, from the visitor's words): https://t.me/visitor_e2e")
   await b.close()
 })
 

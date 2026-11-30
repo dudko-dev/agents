@@ -20,6 +20,7 @@ export interface ISupportPorts {
   owner: (sessionId: string) => Promise<string | undefined>
   take: IContactDeps['take']
   once: IContactDeps['once']
+  release: IContactDeps['release']
   send: IContactDeps['send']
   log?: IContactDeps['log']
 }
@@ -62,6 +63,7 @@ export const supportSetup = (
         screen: (summary, message) => screenEmail(models.classifier, summary, message),
         take: ports.take,
         once: ports.once,
+        release: ports.release,
         send: ports.send,
         ...(ports.log ? { log: ports.log } : {}),
       }),
