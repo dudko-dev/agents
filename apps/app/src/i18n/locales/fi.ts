@@ -811,6 +811,20 @@ const fi: Catalog = {
     one: 'Teksti on pidempi kuin viestiin mahtuu ({count} merkki) - sitä ei lisätty.',
     other: 'Teksti on pidempi kuin viestiin mahtuu ({count} merkkiä) - sitä ei lisätty.',
   },
+  'awr.inputLimitFull': {
+    one: 'Viesti on täynnä: {count} merkki.',
+    other: 'Viesti on täynnä: {count} merkkiä.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Liitetty teksti lisättiin tiedostona: {count} merkki',
+    other: 'Liitetty teksti lisättiin tiedostona: {count} merkkiä',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Saneltu teksti lisättiin tiedostona: {count} merkki',
+    other: 'Saneltu teksti lisättiin tiedostona: {count} merkkiä',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: tallentaminen tälle laitteelle epäonnistui, joten viestiä ei lähetetty. Vapauta tilaa tai poista tiedosto ja lähetä uudelleen.',
   'awr.filesEmpty': 'Ei vielä tiedostoja. Tässä näkyy se, mitä liität ja mitä avustaja kirjoittaa.',
   'awr.download': 'Lataa',
   'awr.delete': 'Poista',

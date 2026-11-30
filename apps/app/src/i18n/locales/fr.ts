@@ -850,6 +850,23 @@ const fr: Catalog = {
     other:
       'Le texte est plus long qu’un message ne peut en contenir ({count} caractères) : il n’a pas été inséré.',
   },
+  'awr.inputLimitFull': {
+    one: 'Le message est plein : {count} caractère.',
+    many: 'Le message est plein : {count} caractères.',
+    other: 'Le message est plein : {count} caractères.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Texte collé joint comme fichier : {count} caractère',
+    many: 'Texte collé joint comme fichier : {count} caractères',
+    other: 'Texte collé joint comme fichier : {count} caractères',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Texte dicté joint comme fichier : {count} caractère',
+    many: 'Texte dicté joint comme fichier : {count} caractères',
+    other: 'Texte dicté joint comme fichier : {count} caractères',
+  },
+  'awr.attachmentSaveFailed':
+    '{names} : impossible de l’enregistrer sur cet appareil, le message n’a donc pas été envoyé. Libérez de l’espace ou retirez le fichier, puis renvoyez le message.',
   'awr.filesEmpty':
     'Aucun fichier pour l’instant. Ce que vous joignez et ce que l’assistant écrit apparaît ici.',
   'awr.download': 'Télécharger',

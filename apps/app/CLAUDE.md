@@ -368,14 +368,20 @@ its own.
   PDF removed from the composer, or left in a draft, leaves nothing on the device; an image or
   file the chat model cannot read is refused in words; a scanned PDF: "Scanned PDFs" below),
   The message box holds `FILE_LIMITS.maxMessageChars` (4,000: the composer's `longText`, set in
-  `ui/ChatScreen.tsx`): a longer paste or dictation is the whole text as a `pasted-<date-time>.txt`
-  (`dictation-…`) attachment, written by the composer under `/attachments/` when the message is
-  SENT (through `forComposer`: placed, never over another file; indexed as any `.txt`), and the
-  model gets its first 4,000 characters, a note and the path - `fs_read` / `search_files` reach the
-  rest. The same bound applies to a text or Markdown file attached with "+"; a PDF's Markdown is
-  the converter's (`converted`: its own 40,000-character excerpt, `maxInlineChars`). Labels
-  `awr.pastedText` / `awr.dictatedText` / `awr.inputLimit*` / `awr.longTextRefused` (plural by
-  `count`) and `awr.inputCount`. `e2e/long-text.spec.ts` (`LONGTEXT_RENDERS=<dir>` writes renders).
+  `ui/ChatScreen.tsx` with `excerptChars` 4,000): one character typed into a full box stops; any
+  longer text that would go over it - a paste, a drop, a keyboard's chip, an IME commit, a
+  dictation - is the whole text as a `pasted-<date-time>.txt` (`dictation-…`) attachment, never
+  cut (no `maxLength`), written by the composer under `/attachments/` when the message is SENT -
+  under a name no file has (`-2`…) and through `forComposer` (placed, never over another file;
+  indexed as any `.txt`) - and the model gets its first 4,000 characters, a note and the path -
+  `fs_read` / `search_files` reach the rest. A write that fails (no room, over `maxFileBytes`)
+  sends nothing: said in words (`awr.attachmentSaveFailed`), the text and the chips stay. The same
+  bound applies to a text or Markdown file attached with "+"; a PDF's Markdown is the converter's
+  (`converted`: its own 40,000-character excerpt, `maxInlineChars`; `e2e/long-text.spec.ts` sends
+  one of about 6,800). Labels `awr.pastedText` / `awr.dictatedText` / `awr.inputLimit*` /
+  `awr.pastedAsFile` / `awr.dictatedAsFile` / `awr.longTextRefused` (plural by `count`),
+  `awr.inputCount` and `awr.attachmentSaveFailed`. `e2e/long-text.spec.ts`
+  (`LONGTEXT_RENDERS=<dir>` writes renders).
   `scan-reading` (`ScanReadings`: the reading in progress for `ChatScreen`'s line and its Stop), `zip` (a ZIP writer of our own: CRC-32,
   deflate by the browser's `CompressionStream` or stored, UTF-8 names; `zipEntryName` refuses
   `..`, absolute paths, backslashes, a name twice; caps in `ZIP_LIMITS`) and `export`

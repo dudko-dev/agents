@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Page } from '@playwright/test'
+import { makePdf } from '../tests/helpers/files.ts'
 import {
   connectGoogle,
   mockGemini,
@@ -188,6 +189,32 @@ test('an unsent chip leaves nothing in the workspace: removed, or left in the dr
   await expect(box(page)).toBeVisible()
   expect((await workspace(page)).filter((p) => p.includes('pasted-'))).toEqual([])
   expect((await indexed(page)).filter((p) => p.includes('pasted-'))).toEqual([])
+})
+
+test('a PDF is the converter’s: its Markdown reaches the model whole (under 40,000 characters), never cut to the box’s 4,000', async ({
+  page,
+}) => {
+  const { calls } = await start(page)
+  // 12 pages of 10 lines: about 6,800 characters of Markdown, its end marked.
+  const pages = Array.from({ length: 12 }, (_, p) =>
+    Array.from(
+      { length: 10 },
+      (_, i) => `Section ${p + 1} sentence ${i + 1}: revenue and costs in the quarter.`,
+    ),
+  )
+  pages[11][9] = 'PDF-END-MARKER: the last words of the report.'
+  await page.locator('.awr-composer2 input[type="file"]').setInputFiles({
+    name: 'long report.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from(makePdf(pages)),
+  })
+  await expect(chips(page).locator('.awr-file__name')).toHaveText(['long_report.md'])
+  await send(page, SUMMARISE)
+  await expect(answer(page)).toHaveText('Numbered lines.')
+  const planner = calls.find((c) => c.stage === 'planner' && c.user.includes(SUMMARISE))!
+  expect(planner.user).toContain('Section 1 sentence 1:')
+  expect(planner.user).toContain('PDF-END-MARKER')
+  expect(planner.user).not.toContain('its beginning; the whole text')
 })
 
 for (const width of [320, 390, 1280]) {

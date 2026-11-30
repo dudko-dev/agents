@@ -839,6 +839,26 @@ const cs: Catalog = {
     many: 'Text je delší, než zpráva pojme ({count} znaku) - nebyl vložen.',
     other: 'Text je delší, než zpráva pojme ({count} znaků) - nebyl vložen.',
   },
+  'awr.inputLimitFull': {
+    one: 'Zpráva je plná: {count} znak.',
+    few: 'Zpráva je plná: {count} znaky.',
+    many: 'Zpráva je plná: {count} znaku.',
+    other: 'Zpráva je plná: {count} znaků.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Vložený text přiložen jako soubor: {count} znak',
+    few: 'Vložený text přiložen jako soubor: {count} znaky',
+    many: 'Vložený text přiložen jako soubor: {count} znaku',
+    other: 'Vložený text přiložen jako soubor: {count} znaků',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Nadiktovaný text přiložen jako soubor: {count} znak',
+    few: 'Nadiktovaný text přiložen jako soubor: {count} znaky',
+    many: 'Nadiktovaný text přiložen jako soubor: {count} znaku',
+    other: 'Nadiktovaný text přiložen jako soubor: {count} znaků',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: nepodařilo se uložit do tohoto zařízení, proto zpráva nebyla odeslána. Uvolněte místo nebo soubor odeberte a odešlete zprávu znovu.',
   'awr.filesEmpty': 'Zatím žádné soubory. Objeví se tu to, co přiložíte, a to, co zapíše asistent.',
   'awr.download': 'Stáhnout',
   'awr.delete': 'Smazat',

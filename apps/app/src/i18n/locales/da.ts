@@ -801,6 +801,20 @@ const da: Catalog = {
     one: 'Teksten er længere, end en besked kan rumme ({count} tegn) - den blev ikke indsat.',
     other: 'Teksten er længere, end en besked kan rumme ({count} tegn) - den blev ikke indsat.',
   },
+  'awr.inputLimitFull': {
+    one: 'Beskeden er fuld: {count} tegn.',
+    other: 'Beskeden er fuld: {count} tegn.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Indsat tekst vedhæftet som fil: {count} tegn',
+    other: 'Indsat tekst vedhæftet som fil: {count} tegn',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Dikteret tekst vedhæftet som fil: {count} tegn',
+    other: 'Dikteret tekst vedhæftet som fil: {count} tegn',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: kunne ikke gemmes på denne enhed, så beskeden blev ikke sendt. Frigør plads eller fjern filen, og send igen.',
   'awr.filesEmpty': 'Ingen filer endnu. Det, du vedhæfter, og det, assistenten skriver, vises her.',
   'awr.download': 'Download',
   'awr.delete': 'Slet',

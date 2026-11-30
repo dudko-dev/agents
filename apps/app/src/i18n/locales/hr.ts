@@ -824,6 +824,23 @@ const hr: Catalog = {
     few: 'Tekst je duži nego što poruka prima ({count} znaka) - nije umetnut.',
     other: 'Tekst je duži nego što poruka prima ({count} znakova) - nije umetnut.',
   },
+  'awr.inputLimitFull': {
+    one: 'Poruka je puna: {count} znak.',
+    few: 'Poruka je puna: {count} znaka.',
+    other: 'Poruka je puna: {count} znakova.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Zalijepljeni tekst priložen je kao datoteka: {count} znak',
+    few: 'Zalijepljeni tekst priložen je kao datoteka: {count} znaka',
+    other: 'Zalijepljeni tekst priložen je kao datoteka: {count} znakova',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Izdiktirani tekst priložen je kao datoteka: {count} znak',
+    few: 'Izdiktirani tekst priložen je kao datoteka: {count} znaka',
+    other: 'Izdiktirani tekst priložen je kao datoteka: {count} znakova',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: nije se moglo spremiti na ovaj uređaj, pa poruka nije poslana. Oslobodite prostor ili uklonite datoteku pa pošaljite ponovno.',
   'awr.filesEmpty':
     'Još nema datoteka. Ovdje će se pojaviti ono što priložite i ono što zapiše asistent.',
   'awr.download': 'Preuzmi',

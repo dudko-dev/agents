@@ -823,6 +823,20 @@ const nl: Catalog = {
     other:
       'De tekst is langer dan een bericht kan bevatten ({count} tekens) - hij is niet ingevoegd.',
   },
+  'awr.inputLimitFull': {
+    one: 'Het bericht is vol: {count} teken.',
+    other: 'Het bericht is vol: {count} tekens.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Geplakte tekst als bestand bijgevoegd: {count} teken',
+    other: 'Geplakte tekst als bestand bijgevoegd: {count} tekens',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Gedicteerde tekst als bestand bijgevoegd: {count} teken',
+    other: 'Gedicteerde tekst als bestand bijgevoegd: {count} tekens',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: kon niet op dit apparaat worden opgeslagen, dus het bericht is niet verstuurd. Maak ruimte vrij of verwijder het bestand en verstuur opnieuw.',
   'awr.filesEmpty':
     'Nog geen bestanden. Wat je bijvoegt en wat de assistent schrijft, verschijnt hier.',
   'awr.download': 'Downloaden',

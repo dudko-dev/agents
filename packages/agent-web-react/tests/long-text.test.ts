@@ -1,14 +1,22 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { VirtualFileSystem, createFileTools } from '@dudko.dev/agent-web'
 import {
+  boxLength,
   defaultLabels,
   excerptNote,
+  freeAttachmentPath,
   inputCounterShown,
   insertionFits,
+  isOneCharacter,
+  lineCountOf,
   longTextName,
   longTextRoute,
+  overflowOf,
+  saveAttachments,
   textExcerpt,
   withAttachments,
+  type AttachmentFiles,
   type ComposerAttachment,
 } from '../dist/index.js'
 
@@ -144,4 +152,194 @@ test('the excerpt needs the saved copy; a converted text is the host’s; off = 
     withAttachments('x', [attachment({ text: 'hello' })], { excerptChars: MAX }),
     'x\n\nAttached file(s):\n### pasted-2026-11-30-140509.txt (also saved as /attachments/pasted-2026-11-30-140509.txt)\n```\nhello\n```',
   )
+})
+
+// ── the limit without `maxLength`: what the composer decides itself ──────────
+
+test('the box counts a line break as one, as a textarea holds it (CRLF and CR become LF)', () => {
+  assert.equal(boxLength('a\r\nb\rc\nd'), 7)
+  // An emoji is two code units - what `value.length` and the counter count, in every browser.
+  assert.equal(boxLength('😀'), 2)
+  const there = 'x'.repeat(MAX - 4)
+  // Four lines of a CRLF paste fit in four places; counted with the CRs they would not.
+  assert.equal(insertionFits(there, there.length, there.length, 'a\r\nb\r\n', MAX), true)
+  assert.equal(insertionFits(there, there.length, there.length, 'a\r\nb\r\nc', MAX), false)
+})
+
+test('one character as typed: a letter, an emoji with its modifiers, a line break - not two', () => {
+  for (const one of ['a', '\n', '😀', '👍🏽', '👩‍👩‍👧', 'e\u0301', '🇺🇦'])
+    assert.equal(isOneCharacter(one), true, JSON.stringify(one))
+  for (const more of ['', 'ab', '😀a', 'a\n', 'ok '])
+    assert.equal(isOneCharacter(more), false, JSON.stringify(more))
+})
+
+test('a full box: one typed character stops; anything longer - however it came - is attached', () => {
+  const full = 'f'.repeat(MAX)
+  const at = (inserted: string, fromBox: boolean, attachments = true) =>
+    longTextRoute({
+      current: full,
+      start: MAX,
+      end: MAX,
+      inserted,
+      max: MAX,
+      attachments,
+      fromBox,
+    })
+  assert.equal(at('x', true), 'stop')
+  assert.equal(at('😀', true), 'stop')
+  // A keyboard's clipboard chip, a suggested word, the phone's dictation: `insertText` of more.
+  assert.equal(at('hello', true), 'attach')
+  assert.equal(at('hello', true, false), 'refuse')
+  // The mic's dictation and a draft are never dropped, not even one character.
+  assert.equal(at('x', false), 'attach')
+  // A selection it replaces makes room: one character over a selection of one fits.
+  assert.equal(
+    longTextRoute({
+      current: full,
+      start: 0,
+      end: 1,
+      inserted: 'x',
+      max: MAX,
+      attachments: true,
+      fromBox: true,
+    }),
+    'insert',
+  )
+})
+
+test('what an edit nobody could stop put in: the part between the common start and end', () => {
+  const prev = 'a'.repeat(MAX - 2) + 'END'
+  // An IME's commit in the middle of the box.
+  const next = 'a'.repeat(10) + '日本語のテキスト' + 'a'.repeat(MAX - 12) + 'END'
+  assert.deepEqual(overflowOf(prev, next, MAX), { inserted: '日本語のテキスト' })
+  // At the end; over a selection it replaced (what it replaced is not "inserted").
+  assert.deepEqual(overflowOf('abc', 'abcdef', 5), { inserted: 'def' })
+  assert.deepEqual(overflowOf('abXc', 'abYYYYc', 6), { inserted: 'YYYY' })
+  // Repeated letters: the inserted part is still as long as what grew.
+  assert.equal(overflowOf('aaaa', 'aaaaaaa', 5)?.inserted, 'aaa')
+  // Never half an emoji: the pair stays whole on both sides.
+  assert.deepEqual(overflowOf('x😀y', 'x😀😁😀y', 5), { inserted: '😁😀' })
+  assert.deepEqual(overflowOf('😀', '😀😀😀', 5), { inserted: '😀😀' })
+  for (const [p, n] of [['\ud83d\ude00b', '\ud83d\ude01\ud83d\ude00b']] as const) {
+    const inserted = overflowOf(p, n, 3)?.inserted ?? ''
+    assert.ok(n.includes(inserted) && !/^[\udc00-\udfff]|[\ud800-\udbff]$/.test(inserted), inserted)
+  }
+  // Within the limit, or a deletion: the edit stands.
+  assert.equal(overflowOf('abc', 'abcd', 5), undefined)
+  assert.equal(overflowOf('a'.repeat(MAX + 9), 'a'.repeat(MAX + 2), MAX), undefined)
+})
+
+test('lines are counted as the core’s fs_read counts them (a last line break starts none)', async () => {
+  assert.equal(lineCountOf('a\nb'), 2)
+  assert.equal(lineCountOf('a\nb\n'), 2)
+  assert.equal(lineCountOf(''), 1)
+  assert.equal(lineCountOf('\n'), 1)
+  const text = lines(400) + '\n'
+  const e = textExcerpt(text, MAX)
+  assert.equal(e.totalLines, 400)
+  // The core itself, over the same text.
+  const vfs = new VirtualFileSystem({ memory: true })
+  await vfs.write('/t.txt', text)
+  const read = (await createFileTools(vfs).fs_read.execute?.(
+    { path: '/t.txt', startLine: 399 },
+    { toolCallId: 't', messages: [] },
+  )) as string
+  assert.match(read, /lines 399-400 of 400\]/)
+  assert.match(excerptNote(e, text.length), /\(lines 1-80 of 400\)/)
+})
+
+test('the note names the read tool the host gives (another prefix of createFileTools)', () => {
+  const a = attachment()
+  const goal = withAttachments('x', [a], { excerptChars: MAX, readTool: 'ws_read' })
+  assert.match(goal, /read on with ws_read from line 81/)
+  assert.doesNotMatch(goal, /fs_read/)
+  assert.match(
+    withAttachments('x', [a], { excerptChars: MAX }),
+    /read on with fs_read from line 81/,
+  )
+})
+
+// ── the files a message writes (`<AgentComposer files>`) ──────────────────────
+
+/** A workspace that holds `existing`, records every write and delete, and fails where told. */
+const store = (existing: string[] = [], failOn?: (path: string) => boolean) => {
+  const files = new Map<string, string>(existing.map((p) => [p, 'old']))
+  const log: string[] = []
+  const vfs: AttachmentFiles = {
+    read: async (path) => files.get(path),
+    write: async (path, content) => {
+      if (failOn?.(path)) throw new Error('QuotaExceededError')
+      log.push(`write ${path}`)
+      files.set(path, content)
+    },
+    writeDataUrl: async (path, dataUrl) => {
+      if (failOn?.(path)) throw new Error('QuotaExceededError')
+      log.push(`write ${path}`)
+      files.set(path, dataUrl)
+    },
+    delete: async (path) => {
+      log.push(`delete ${path}`)
+      return files.delete(path)
+    },
+  }
+  return { vfs, files, log }
+}
+
+const textFile = (name: string, text = 'hello'): ComposerAttachment => ({
+  id: name,
+  name,
+  kind: 'text',
+  mediaType: 'text/plain',
+  text,
+  bytes: text.length,
+})
+
+test('never over another file: a name taken in the workspace or by this message gets -2, -3…', async () => {
+  const taken = new Set(['/attachments/notes.md', '/attachments/notes-2.md'])
+  assert.equal(
+    await freeAttachmentPath('notes.md', async (p) => taken.has(p)),
+    '/attachments/notes-3.md',
+  )
+  assert.equal(await freeAttachmentPath('a b.txt', async () => false), '/attachments/a_b.txt')
+  assert.equal(
+    await freeAttachmentPath('README', async (p) => p === '/attachments/README'),
+    '/attachments/README-2',
+  )
+  assert.equal(
+    await freeAttachmentPath('.env', async (p) => p === '/attachments/.env'),
+    '/attachments/.env-2',
+  )
+
+  const { vfs, files } = store(['/attachments/notes.md'])
+  const one = textFile('notes.md', 'first')
+  const two = textFile('notes.md', 'second')
+  const picture: ComposerAttachment = {
+    id: 'p',
+    name: 'notes.md',
+    kind: 'image',
+    mediaType: 'image/png',
+    dataUrl: 'data:image/png;base64,AA==',
+    bytes: 1,
+  }
+  assert.deepEqual(await saveAttachments(vfs, [one, two, picture]), { saved: true })
+  assert.equal(files.get('/attachments/notes.md'), 'old', 'the earlier file is untouched')
+  assert.equal(one.path, '/attachments/notes-2.md')
+  assert.equal(two.path, '/attachments/notes-3.md')
+  assert.equal(picture.path, '/attachments/notes-4.md')
+  assert.equal(files.get('/attachments/notes-2.md'), 'first')
+  assert.equal(files.get('/attachments/notes-3.md'), 'second')
+})
+
+test('a write that fails: nothing of the message is kept, no path is set, its name comes back', async () => {
+  const { vfs, files, log } = store([], (p) => p.endsWith('big.txt'))
+  const a = textFile('a.txt')
+  const big = textFile('big.txt', 'x'.repeat(100))
+  const c = textFile('c.txt')
+  assert.deepEqual(await saveAttachments(vfs, [a, big, c]), { saved: false, failed: ['big.txt'] })
+  assert.deepEqual(log, ['write /attachments/a.txt', 'delete /attachments/a.txt'])
+  assert.equal(files.size, 0)
+  for (const x of [a, big, c]) assert.equal(x.path, undefined, x.name)
+  // So the goal could only ever be built from the excerpt rule with a path: without one the text
+  // would go whole - which is why the composer does not send at all.
+  assert.ok(withAttachments('x', [big], { excerptChars: 10 }).includes('x'.repeat(100)))
 })

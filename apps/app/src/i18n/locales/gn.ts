@@ -804,6 +804,20 @@ const gn: Catalog = {
     one: 'Pe moñe’ẽrã ipukuve peteĩ marandu oguerekokuaágui ({count} tai) - noñemoingéi.',
     other: 'Pe moñe’ẽrã ipukuve peteĩ marandu oguerekokuaágui ({count} tai) - noñemoingéi.',
   },
+  'awr.inputLimitFull': {
+    one: 'Pe marandu henyhẽma: {count} tai.',
+    other: 'Pe marandu henyhẽma: {count} tai.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Moñe’ẽrã oñembojáva oñembojoapy archivoramo: {count} tai',
+    other: 'Moñe’ẽrã oñembojáva oñembojoapy archivoramo: {count} tai',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Moñe’ẽrã oje’éva oñembojoapy archivoramo: {count} tai',
+    other: 'Moñe’ẽrã oje’éva oñembojoapy archivoramo: {count} tai',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: ndaikatúi oñeñongatu ko dispositivo-pe, upévare pe marandu nooñemondói. Emosãso tenda térã enohẽ pe archivo, upéi emondo jey.',
   'awr.filesEmpty':
     'Ndaipóri gueteri archivo. Ko’ápe ojehecháta rembojoapýva ha pytyvõhára ohaíva.',
   'awr.download': 'Emboguejy',

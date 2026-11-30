@@ -811,6 +811,20 @@ const sq: Catalog = {
     one: 'Teksti është më i gjatë se sa mban një mesazh ({count} karakter) - nuk u fut.',
     other: 'Teksti është më i gjatë se sa mban një mesazh ({count} karaktere) - nuk u fut.',
   },
+  'awr.inputLimitFull': {
+    one: 'Mesazhi është plot: {count} karakter.',
+    other: 'Mesazhi është plot: {count} karaktere.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Teksti i ngjitur u bashkëngjit si skedar: {count} karakter',
+    other: 'Teksti i ngjitur u bashkëngjit si skedar: {count} karaktere',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Teksti i diktuar u bashkëngjit si skedar: {count} karakter',
+    other: 'Teksti i diktuar u bashkëngjit si skedar: {count} karaktere',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: nuk u ruajt dot në këtë pajisje, ndaj mesazhi nuk u dërgua. Lironi hapësirë ose hiqeni skedarin dhe dërgojeni përsëri.',
   'awr.filesEmpty':
     'Ende nuk ka skedarë. Këtu shfaqet ajo që bashkëngjitni dhe ajo që shkruan asistenti.',
   'awr.download': 'Shkarko',

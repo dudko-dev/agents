@@ -842,6 +842,26 @@ const sk: Catalog = {
     many: 'Text je dlhší, než správa pojme ({count} znaku) - nebol vložený.',
     other: 'Text je dlhší, než správa pojme ({count} znakov) - nebol vložený.',
   },
+  'awr.inputLimitFull': {
+    one: 'Správa je plná: {count} znak.',
+    few: 'Správa je plná: {count} znaky.',
+    many: 'Správa je plná: {count} znaku.',
+    other: 'Správa je plná: {count} znakov.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Vložený text priložený ako súbor: {count} znak',
+    few: 'Vložený text priložený ako súbor: {count} znaky',
+    many: 'Vložený text priložený ako súbor: {count} znaku',
+    other: 'Vložený text priložený ako súbor: {count} znakov',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Nadiktovaný text priložený ako súbor: {count} znak',
+    few: 'Nadiktovaný text priložený ako súbor: {count} znaky',
+    many: 'Nadiktovaný text priložený ako súbor: {count} znaku',
+    other: 'Nadiktovaný text priložený ako súbor: {count} znakov',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: nepodarilo sa uložiť do tohto zariadenia, preto správa nebola odoslaná. Uvoľnite miesto alebo súbor odstráňte a odošlite znova.',
   'awr.filesEmpty':
     'Zatiaľ žiadne súbory. Objaví sa tu to, čo priložíte, a to, čo zapíše asistent.',
   'awr.download': 'Stiahnuť',

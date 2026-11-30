@@ -844,6 +844,23 @@ const ca: Catalog = {
     many: 'El text és més llarg del que admet un missatge ({count} caràcters): no s’ha inserit.',
     other: 'El text és més llarg del que admet un missatge ({count} caràcters): no s’ha inserit.',
   },
+  'awr.inputLimitFull': {
+    one: 'El missatge és ple: {count} caràcter.',
+    many: 'El missatge és ple: {count} caràcters.',
+    other: 'El missatge és ple: {count} caràcters.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Text enganxat adjuntat com a fitxer: {count} caràcter',
+    many: 'Text enganxat adjuntat com a fitxer: {count} caràcters',
+    other: 'Text enganxat adjuntat com a fitxer: {count} caràcters',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Text dictat adjuntat com a fitxer: {count} caràcter',
+    many: 'Text dictat adjuntat com a fitxer: {count} caràcters',
+    other: 'Text dictat adjuntat com a fitxer: {count} caràcters',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: no s’ha pogut desar en aquest dispositiu, així que el missatge no s’ha enviat. Allibereu espai o traieu el fitxer i torneu-lo a enviar.',
   'awr.filesEmpty':
     'Encara no hi ha fitxers. Aquí apareix el que adjuntes i el que escriu l’assistent.',
   'awr.download': 'Baixa',

@@ -167,6 +167,13 @@ export const ES_LABELS: AgentLabels = {
     `El mensaje está lleno: ${max.toLocaleString('es')} caracteres. Un texto pegado más largo se adjunta como archivo.`,
   longTextRefused: (max) =>
     `El texto es más largo de lo que admite un mensaje (${max.toLocaleString('es')} caracteres); no se insertó.`,
+  inputLimitFull: (max) => `El mensaje está lleno: ${max.toLocaleString('es')} caracteres.`,
+  pastedAsFile: (chars) =>
+    `Texto pegado adjuntado como archivo: ${chars.toLocaleString('es')} ${form(chars, 'carácter', 'caracteres')}`,
+  dictatedAsFile: (chars) =>
+    `Texto dictado adjuntado como archivo: ${chars.toLocaleString('es')} ${form(chars, 'carácter', 'caracteres')}`,
+  attachmentSaveFailed: (names) =>
+    `${names}: no se pudo guardar en los archivos, así que el mensaje no se envió. Libera espacio o quítalo y vuelve a enviarlo.`,
   commandGroups: { commands: 'Comandos', consent: 'Consentimiento', skills: 'Habilidades' },
   commandDescriptions: {
     compact: 'Resumir la conversación para liberar contexto',
@@ -675,6 +682,13 @@ export const DE_LABELS: AgentLabels = {
     `Die Nachricht ist voll: ${max.toLocaleString('de')} Zeichen. Ein längerer eingefügter Text wird als Datei angehängt.`,
   longTextRefused: (max) =>
     `Der Text ist länger, als eine Nachricht fasst (${max.toLocaleString('de')} Zeichen) – er wurde nicht eingefügt.`,
+  inputLimitFull: (max) => `Die Nachricht ist voll: ${max.toLocaleString('de')} Zeichen.`,
+  pastedAsFile: (chars) =>
+    `Eingefügter Text als Datei angehängt: ${chars.toLocaleString('de')} Zeichen`,
+  dictatedAsFile: (chars) =>
+    `Diktierter Text als Datei angehängt: ${chars.toLocaleString('de')} Zeichen`,
+  attachmentSaveFailed: (names) =>
+    `${names}: konnte nicht in den Dateien gespeichert werden, die Nachricht wurde nicht gesendet. Gib Speicher frei oder entferne die Datei und sende erneut.`,
   commandGroups: { commands: 'Befehle', consent: 'Freigabe', skills: 'Skills' },
   commandDescriptions: {
     compact: 'Unterhaltung zusammenfassen, um Kontext freizugeben',

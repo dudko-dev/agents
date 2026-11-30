@@ -824,6 +824,20 @@ const hu: Catalog = {
     one: 'A szöveg hosszabb, mint ami egy üzenetbe fér ({count} karakter) - nem került be.',
     other: 'A szöveg hosszabb, mint ami egy üzenetbe fér ({count} karakter) - nem került be.',
   },
+  'awr.inputLimitFull': {
+    one: 'Az üzenet megtelt: {count} karakter.',
+    other: 'Az üzenet megtelt: {count} karakter.',
+  },
+  'awr.pastedAsFile': {
+    one: 'A beillesztett szöveg fájlként csatolva: {count} karakter',
+    other: 'A beillesztett szöveg fájlként csatolva: {count} karakter',
+  },
+  'awr.dictatedAsFile': {
+    one: 'A diktált szöveg fájlként csatolva: {count} karakter',
+    other: 'A diktált szöveg fájlként csatolva: {count} karakter',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: nem sikerült menteni ezen az eszközön, ezért az üzenet nem lett elküldve. Szabadítson fel helyet, vagy távolítsa el a fájlt, majd küldje el újra.',
   'awr.filesEmpty':
     'Még nincsenek fájlok. Itt jelenik meg, amit csatol, és amit az asszisztens ír.',
   'awr.download': 'Letöltés',

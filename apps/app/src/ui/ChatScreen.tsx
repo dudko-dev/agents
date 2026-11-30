@@ -792,8 +792,12 @@ export const ChatScreen = ({
         convertFile,
         convert: 'always',
         // The box holds 4,000 characters; a longer paste is a .txt attachment of the WHOLE text,
-        // saved in /attachments/ on send, and the model gets its beginning and the path.
-        longText: { maxInputChars: FILE_LIMITS.maxMessageChars },
+        // saved in /attachments/ on send, and the model gets its beginning and the path (the
+        // agent reads on with the core's fs_read over this workspace).
+        longText: {
+          maxInputChars: FILE_LIMITS.maxMessageChars,
+          excerptChars: FILE_LIMITS.maxMessageChars,
+        },
         // The mic only with an engine (Settings: Voice); the permission is asked at the tap.
         speech: voice.dictation
           ? { lang: locale, ...(createRecognizer ? { createRecognizer } : {}) }

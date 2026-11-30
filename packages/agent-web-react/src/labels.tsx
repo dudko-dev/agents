@@ -158,8 +158,19 @@ export interface AgentLabels {
   inputLimit: (max: number) => string
   /** Said (politely, to a screen reader too) when the box is full. */
   inputLimitReached: (max: number) => string
+  /** The same with attachments off: no file is promised. */
+  inputLimitFull: (max: number) => string
+  /** Said to a screen reader when a paste (or any insertion) became a file: its length. */
+  pastedAsFile: (chars: number) => string
+  /** The same for a dictation that became a file. */
+  dictatedAsFile: (chars: number) => string
   /** A long paste with attachments off: it is not inserted, and not cut either. */
   longTextRefused: (max: number) => string
+  /**
+   * An attachment could not be written into the workspace (no room, too large, an error): the
+   * message was NOT sent and everything stays in the composer.
+   */
+  attachmentSaveFailed: (names: string) => string
   commandGroups: { commands: string; consent: string; skills: string }
   commandDescriptions: {
     compact: string
@@ -711,8 +722,13 @@ export const defaultLabels: AgentLabels = {
   inputLimit: (max) => `The message holds up to ${max.toLocaleString('en-US')} characters`,
   inputLimitReached: (max) =>
     `The message is full: ${max.toLocaleString('en-US')} characters. A longer paste is attached as a file.`,
+  inputLimitFull: (max) => `The message is full: ${max.toLocaleString('en-US')} characters.`,
+  pastedAsFile: (chars) => `Pasted text attached as a file: ${characters(chars)}`,
+  dictatedAsFile: (chars) => `Dictated text attached as a file: ${characters(chars)}`,
   longTextRefused: (max) =>
     `The text is longer than a message holds (${max.toLocaleString('en-US')} characters) — it was not inserted.`,
+  attachmentSaveFailed: (names) =>
+    `${names}: could not be saved in the files, so the message was not sent. Free some space or remove it, then send again.`,
   commandGroups: { commands: 'Commands', consent: 'Consent', skills: 'Skills' },
   commandDescriptions: {
     compact: 'Summarise the conversation to free context',

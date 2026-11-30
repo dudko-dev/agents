@@ -127,11 +127,18 @@ export {
   voiceMessageName,
   textExcerpt,
   excerptNote,
+  lineCountOf,
   INPUT_COUNTER_FROM,
   inputCounterShown,
+  boxLength,
   insertionFits,
+  isOneCharacter,
   longTextRoute,
+  overflowOf,
   longTextName,
+  attachmentFileName,
+  freeAttachmentPath,
+  saveAttachments,
 } from './composer.js'
 export type {
   SlashCommand,
@@ -145,6 +152,8 @@ export type {
   AttachmentTransform,
   AttachmentTextOptions,
   TextExcerpt,
+  AttachmentFiles,
+  SavedAttachments,
 } from './composer.js'
 export { downscaleImage, imageSizeOf } from './image-resize.js'
 export type { DownscaleOptions, ImageSize } from './image-resize.js'

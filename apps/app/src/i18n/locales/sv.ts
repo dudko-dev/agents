@@ -809,6 +809,20 @@ const sv: Catalog = {
     one: 'Texten är längre än ett meddelande rymmer ({count} tecken) - den infogades inte.',
     other: 'Texten är längre än ett meddelande rymmer ({count} tecken) - den infogades inte.',
   },
+  'awr.inputLimitFull': {
+    one: 'Meddelandet är fullt: {count} tecken.',
+    other: 'Meddelandet är fullt: {count} tecken.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Inklistrad text bifogad som fil: {count} tecken',
+    other: 'Inklistrad text bifogad som fil: {count} tecken',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Dikterad text bifogad som fil: {count} tecken',
+    other: 'Dikterad text bifogad som fil: {count} tecken',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: kunde inte sparas på den här enheten, så meddelandet skickades inte. Frigör utrymme eller ta bort filen och skicka igen.',
   'awr.filesEmpty': 'Inga filer än. Det du bifogar och det assistenten skriver visas här.',
   'awr.download': 'Ladda ner',
   'awr.delete': 'Radera',

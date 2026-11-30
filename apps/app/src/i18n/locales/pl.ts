@@ -851,6 +851,26 @@ const pl: Catalog = {
     many: 'Tekst jest dłuższy, niż mieści wiadomość ({count} znaków) - nie został wstawiony.',
     other: 'Tekst jest dłuższy, niż mieści wiadomość ({count} znaku) - nie został wstawiony.',
   },
+  'awr.inputLimitFull': {
+    one: 'Wiadomość jest pełna: {count} znak.',
+    few: 'Wiadomość jest pełna: {count} znaki.',
+    many: 'Wiadomość jest pełna: {count} znaków.',
+    other: 'Wiadomość jest pełna: {count} znaku.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Wklejony tekst dołączono jako plik: {count} znak',
+    few: 'Wklejony tekst dołączono jako plik: {count} znaki',
+    many: 'Wklejony tekst dołączono jako plik: {count} znaków',
+    other: 'Wklejony tekst dołączono jako plik: {count} znaku',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Podyktowany tekst dołączono jako plik: {count} znak',
+    few: 'Podyktowany tekst dołączono jako plik: {count} znaki',
+    many: 'Podyktowany tekst dołączono jako plik: {count} znaków',
+    other: 'Podyktowany tekst dołączono jako plik: {count} znaku',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: nie udało się zapisać na tym urządzeniu, więc wiadomość nie została wysłana. Zwolnij miejsce lub usuń plik i wyślij ponownie.',
   'awr.filesEmpty':
     'Nie ma jeszcze plików. Pojawi się tu to, co załączysz, i to, co zapisze asystent.',
   'awr.download': 'Pobierz',

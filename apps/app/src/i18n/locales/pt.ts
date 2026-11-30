@@ -842,6 +842,23 @@ const pt: Catalog = {
     other:
       'O texto é mais longo do que cabe numa mensagem ({count} caracteres) - não foi inserido.',
   },
+  'awr.inputLimitFull': {
+    one: 'A mensagem está cheia: {count} carácter.',
+    many: 'A mensagem está cheia: {count} caracteres.',
+    other: 'A mensagem está cheia: {count} caracteres.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Texto colado anexado como ficheiro: {count} carácter',
+    many: 'Texto colado anexado como ficheiro: {count} caracteres',
+    other: 'Texto colado anexado como ficheiro: {count} caracteres',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Texto ditado anexado como ficheiro: {count} carácter',
+    many: 'Texto ditado anexado como ficheiro: {count} caracteres',
+    other: 'Texto ditado anexado como ficheiro: {count} caracteres',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: não foi possível guardar neste dispositivo, por isso a mensagem não foi enviada. Liberte espaço ou remova o ficheiro e envie de novo.',
   'awr.filesEmpty':
     'Ainda não há ficheiros. Aqui aparece o que anexar e o que o assistente escrever.',
   'awr.download': 'Transferir',

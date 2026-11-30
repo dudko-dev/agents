@@ -833,6 +833,23 @@ const ro: Catalog = {
     other:
       'Textul este mai lung decât încape într-un mesaj ({count} de caractere) - nu a fost inserat.',
   },
+  'awr.inputLimitFull': {
+    one: 'Mesajul este plin: {count} caracter.',
+    few: 'Mesajul este plin: {count} caractere.',
+    other: 'Mesajul este plin: {count} de caractere.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Textul lipit a fost atașat ca fișier: {count} caracter',
+    few: 'Textul lipit a fost atașat ca fișier: {count} caractere',
+    other: 'Textul lipit a fost atașat ca fișier: {count} de caractere',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Textul dictat a fost atașat ca fișier: {count} caracter',
+    few: 'Textul dictat a fost atașat ca fișier: {count} caractere',
+    other: 'Textul dictat a fost atașat ca fișier: {count} de caractere',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: nu a putut fi salvat pe acest dispozitiv, așa că mesajul nu a fost trimis. Eliberați spațiu sau eliminați fișierul, apoi trimiteți din nou.',
   'awr.filesEmpty':
     'Încă nu există fișiere. Aici apar cele pe care le atașați și cele scrise de asistent.',
   'awr.download': 'Descărcați',

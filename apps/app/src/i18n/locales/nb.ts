@@ -802,6 +802,20 @@ const nb: Catalog = {
     one: 'Teksten er lengre enn en melding rommer ({count} tegn) - den ble ikke satt inn.',
     other: 'Teksten er lengre enn en melding rommer ({count} tegn) - den ble ikke satt inn.',
   },
+  'awr.inputLimitFull': {
+    one: 'Meldingen er full: {count} tegn.',
+    other: 'Meldingen er full: {count} tegn.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Innlimt tekst lagt ved som fil: {count} tegn',
+    other: 'Innlimt tekst lagt ved som fil: {count} tegn',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Diktert tekst lagt ved som fil: {count} tegn',
+    other: 'Diktert tekst lagt ved som fil: {count} tegn',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: kunne ikke lagres på denne enheten, så meldingen ble ikke sendt. Frigjør plass eller fjern filen, og send på nytt.',
   'awr.filesEmpty': 'Ingen filer ennå. Det du legger ved og det assistenten skriver, vises her.',
   'awr.download': 'Last ned',
   'awr.delete': 'Slett',

@@ -787,6 +787,20 @@ const ht: Catalog = {
     one: 'Tèks la pi long pase sa yon mesaj ka genyen ({count} karaktè) - li pa mete.',
     other: 'Tèks la pi long pase sa yon mesaj ka genyen ({count} karaktè) - li pa mete.',
   },
+  'awr.inputLimitFull': {
+    one: 'Mesaj la plen: {count} karaktè.',
+    other: 'Mesaj la plen: {count} karaktè.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Tèks ou kole a atache kòm fichye: {count} karaktè',
+    other: 'Tèks ou kole a atache kòm fichye: {count} karaktè',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Tèks ou dikte a atache kòm fichye: {count} karaktè',
+    other: 'Tèks ou dikte a atache kòm fichye: {count} karaktè',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: pa t kapab anrejistre sou aparèy sa a, kidonk mesaj la pa t voye. Libere espas oswa retire fichye a, epi voye ankò.',
   'awr.filesEmpty': 'Poko gen fichye. Sa ou atache ak sa asistan an ekri ap parèt isit la.',
   'awr.download': 'Telechaje',
   'awr.delete': 'Efase',

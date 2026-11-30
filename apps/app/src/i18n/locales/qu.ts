@@ -832,6 +832,20 @@ const qu: Catalog = {
     other:
       'Qillqaqa huk willakuypa chaskisqanmanta aswan sunim ({count} sananpa) - mana churasqachu.',
   },
+  'awr.inputLimitFull': {
+    one: 'Willakuyqa hunt’asqañam: {count} sananpa.',
+    other: 'Willakuyqa hunt’asqañam: {count} sananpa.',
+  },
+  'awr.pastedAsFile': {
+    one: 'K’askachisqa qillqaqa archivo hina tinkisqa: {count} sananpa',
+    other: 'K’askachisqa qillqaqa archivo hina tinkisqa: {count} sananpa',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Rimasqa qillqaqa archivo hina tinkisqa: {count} sananpa',
+    other: 'Rimasqa qillqaqa archivo hina tinkisqa: {count} sananpa',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: mana kay dispositivopi waqaychakuyta atikurqanchu, chayrayku willakuyqa mana apachisqachu. Tiyayta kacharichiy utaq archivota hurquy, chaymanta yapamanta apachiy.',
   'awr.filesEmpty':
     'Manaraqmi archivokuna kanchu. Tinkisqayki, yanapaqpa qillqasqanpas kaypi rikhurinqa.',
   'awr.download': 'Uraykachiy',

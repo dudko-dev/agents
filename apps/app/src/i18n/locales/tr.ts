@@ -801,6 +801,20 @@ const tr: Catalog = {
     one: 'Metin bir mesajın alabileceğinden uzun ({count} karakter) - eklenmedi.',
     other: 'Metin bir mesajın alabileceğinden uzun ({count} karakter) - eklenmedi.',
   },
+  'awr.inputLimitFull': {
+    one: 'Mesaj dolu: {count} karakter.',
+    other: 'Mesaj dolu: {count} karakter.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Yapıştırılan metin dosya olarak eklendi: {count} karakter',
+    other: 'Yapıştırılan metin dosya olarak eklendi: {count} karakter',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Dikte edilen metin dosya olarak eklendi: {count} karakter',
+    other: 'Dikte edilen metin dosya olarak eklendi: {count} karakter',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: bu cihaza kaydedilemedi, bu yüzden mesaj gönderilmedi. Yer açın ya da dosyayı kaldırın, sonra yeniden gönderin.',
   'awr.filesEmpty': 'Henüz dosya yok. Eklediğiniz ve asistanın yazdığı dosyalar burada görünür.',
   'awr.download': 'İndir',
   'awr.delete': 'Sil',
