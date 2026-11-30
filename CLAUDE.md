@@ -23,6 +23,11 @@ package, five private apps and private examples (with their shared package):
   `<script type="module">` with an import map. The chat in an open shadow root by default, the light
   DOM with scoped CSS on request (`light-dom`, `{ shadow: false }`; its `CLAUDE.md` says how); its
   `e2e/` serves test-only plain HTML pages of its own and runs every spec in both.
+- `packages/agent-web-vue` — `@dudko.dev/agent-web-vue`, Vue 3 bindings: `useAgent` (and
+  `provideAgent` / `injectAgent`), headless and thin - `agent-web-ui`'s controller as a
+  `shallowRef` and computed refs, created at mount (never on the server), disposed with the scope.
+  No components (the whole chat for Vue is `<dd-agent-chat>`); `vue` and the core peers,
+  `agent-web-ui` a dependency. Its `e2e/` serves a test-only Vue page of its own.
 - `packages/test-servers` — `@dudko.dev/test-servers` (private, never published): the test
   enterprise IdP, MCP authorization server and MCP server the packages' tests run against, as
   functions and as a CLI. TypeScript run directly by Node (type stripping), no build. Loopback
@@ -179,7 +184,7 @@ pnpm nx <target> <project>   # e.g. pnpm nx test @dudko.dev/agent-web
 ```
 
 Projects: `@dudko.dev/agent`, `@dudko.dev/agent-web`, `@dudko.dev/agent-web-ui`, `@dudko.dev/agent-web-react`,
-`@dudko.dev/agent-web-element`,
+`@dudko.dev/agent-web-element`, `@dudko.dev/agent-web-vue`,
 `@dudko.dev/test-servers`, `demo`, `app`, `site`, `worker`, `app-sandbox`, `swarm`, `swarm-shared`,
 `swarm-cloudflare`, `swarm-gcp`, `swarm-aws`.
 Targets come from each package's `scripts`: `typecheck`, `format:check`, `format`, `build`, `test`

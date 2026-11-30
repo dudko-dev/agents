@@ -84,12 +84,16 @@ jobs:
       # <dd-agent-chat> on plain HTML pages served by the test itself (an import map, the
       # element's browser build, the core's): no demo, no bundler, no React on the page.
       - run: pnpm nx run @dudko.dev/agent-web-element:test:e2e
+      # The Vue binding's useAgent on a test-only page (the same Playwright and Chromium).
+      - run: pnpm nx run @dudko.dev/agent-web-vue:test:e2e
       - name: Upload traces on failure
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: playwright-traces-element
-          path: packages/agent-web-element/test-results/
+          path: |
+            packages/agent-web-element/test-results/
+            packages/agent-web-vue/test-results/
           retention-days: 7
 
   e2e-app:

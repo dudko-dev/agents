@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { withPublishedDeps } from './release-deps.mjs'
 import { sourceCurrent } from './release-source.mjs'
 
-const DIRS = ['agent', 'agent-web', 'agent-web-ui', 'agent-web-react', 'agent-web-element']
+const DIRS = ['agent', 'agent-web', 'agent-web-ui', 'agent-web-vue', 'agent-web-react', 'agent-web-element']
 
 const isPublished = (name, version) => {
   try {
