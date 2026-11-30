@@ -18,7 +18,8 @@ The support chat of agent.dudko.dev: the Worker `agent-support`. **Private, neve
 - **No real model, Turnstile or e-mail call** in tests: a scripted model (`tests/helpers/models.ts`,
   `e2e/scripted.ts`), a fake siteverify, Miniflare's local `send_email` (a `.eml` file).
 - **Never the author's address in the repo**: `SUPPORT_AGENT_AUTHOR_EMAIL` is a deploy-time
-  variable; `wrangler.jsonc` holds a placeholder the Worker refuses (`config.ts`).
+  variable, set in the dashboard (`keep_vars`), never in `wrangler.jsonc`; the Worker refuses
+  to start without it or with a placeholder (`config.ts`).
 - Secrets are Worker secrets (`.dev.vars` locally, gitignored); the tests use obvious fakes.
 
 ## Reuse, don't fork

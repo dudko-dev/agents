@@ -179,6 +179,20 @@ Nothing in this repository deploys or logs in. In order:
    Variables set in the dashboard (Settings → Variables and Secrets) instead of `--var` survive
    every deploy: `wrangler.jsonc` sets `keep_vars`, and it does not name these four.
 
+   **Or let Cloudflare build it from the repository** (Workers Builds, Settings → Build of the
+   Worker `agent-support`, connected to `dudko-dev/agents`, branch `main`):
+
+   | Setting | Value |
+   | --- | --- |
+   | Root directory | `examples/support-cloudflare` (NOT `/`: the root's `wrangler.jsonc` is the site's) |
+   | Build command | `cd ../.. && pnpm nx build support-cloudflare` |
+   | Deploy command | `npx wrangler deploy` |
+   | Non-production branch builds | off |
+
+   The variables then live in the dashboard (`keep_vars` keeps them), the secrets as above. If
+   Cloudflare offers a pull request that renames the root `wrangler.jsonc`'s Worker, close it: that
+   file deploys the site.
+
 7. **A WAF rate-limiting rule** in front of it (Security → WAF → Rate limiting rules), so floods
    never reach the Worker:
 
