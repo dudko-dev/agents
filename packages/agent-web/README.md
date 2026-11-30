@@ -297,8 +297,15 @@ SDK added — read `error.code` for the number. A paginated `tools/list` is
 followed for up to 100 pages (a repeated cursor ends the walk; past the cap a
 `warn` line says the rest is not mounted).
 
-`connectMcpHttp` returns `{ tools, catalog, results, instructions, protocols, refreshServer, close }`.
-`tools` and `catalog` are mutated **in place** by `refreshServer(name)`, so an
+`connectMcpHttp` returns `{ tools, catalog, listed, results, instructions, protocols, refreshServer, close }`.
+`listed` is EVERY tool each server listed, for a host's settings: the ones offered to the model
+and the ones that are not (for its app only, or skipped), each with the key the consent rules
+match (`server__tool`; one not mounted gets a key of its own after the mounted ones - `…_2` when
+its name sanitizes to a mounted tool's -, so no two tools of a connection share one), `mounted`,
+`title`, `readOnly`, `destructive` (MCP's reading of `destructiveHint`, which means something only
+for a tool that is not read-only: there, true unless the server says false; never for a read-only
+tool), the app it declares in `_meta.ui` whatever the apps mode (described only), and
+`appCallable`. It changes nothing of what is mounted or sent. `tools`, `catalog` and `listed` are mutated **in place** by `refreshServer(name)`, so an
 agent built from them picks up a server's new tool list (react to it via the
 `onToolsChanged` option) without being rebuilt. Filtering is plain object work:
 delete the keys you don't want before merging.
@@ -460,8 +467,9 @@ const result = await mcp.apps!.callAppTool('travel', 'flights.book', args)
   for every connection, so a server removed and another added under the same name inherits
   nothing), the tool and the app's resource - in `options.remembered` when the host passes a set
   (it then outlives the agent: the React package keeps one for the page's life), else in the
-  agent's own. It never outranks a refusal: a `'deny'` rule and `'read-only'` are decided before
-  it. The request carries `app: { server, tool, resourceUri }`. `callAppTool` itself does not
+  agent's own. It never answers a rule nor outranks a refusal: a `'deny'` rule, `'read-only'` and
+  an `'ask'` rule are decided before it (the gate's one order, as for the model's calls - an
+  `'ask'` rule asks every time, and its request carries `rule`). The request carries `app: { server, tool, resourceUri }`. `callAppTool` itself does not
   ask: call it after the consent.
 
 - **One server's apps off**: `McpHttpServerConfig.apps: false` (over the connection's `apps`) -

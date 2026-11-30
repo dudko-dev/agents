@@ -317,6 +317,12 @@ export interface ApprovalView {
    * request is decided, so a saved conversation does not keep a server's instructions.
    */
   skill?: SkillConsentView
+  /**
+   * Set when an explicit `'ask'` rule asked (the core's `ToolApprovalRequest.rule`): its name or
+   * pattern. The core asks such a call EVERY time - no "always allow" answers a rule -, so
+   * `<ToolApprovalPrompt>` offers no "Always allow" on it by default.
+   */
+  rule?: string
 }
 
 /** What a person is shown of an MCP server's skill (the core's `McpSkillConsentView`). */

@@ -1,6 +1,7 @@
 import '../zod-config.ts'
 import { z } from 'zod'
 import { FILE_LIMITS } from '../files/limits.ts'
+import { MCP_LIMITS } from '../mcp/servers.ts'
 import { UNZIP_LIMITS, type UnzipLimits } from '../files/unzip.ts'
 import { ZIP_LIMITS } from '../files/zip.ts'
 import { PROVIDER_IDS } from '../providers/types.ts'
@@ -428,6 +429,12 @@ export const McpSchema = z.array(
     // Added after the first backups: one made before it has none (= off, as the list reads it).
     skills: z.boolean().default(false),
     apps: z.boolean().default(false),
+    // Added later still (the per-tool permissions): none = every tool "By mode". Each name and
+    // value is checked again when the list is read (`parseToolPermissions`).
+    toolPermissions: z
+      .record(z.string().min(1).max(MCP_LIMITS.maxToolNameChars), z.enum(['allow', 'ask', 'deny']))
+      .refine((o) => Object.keys(o).length <= MCP_LIMITS.maxToolPermissions)
+      .default({}),
   }),
 )
 

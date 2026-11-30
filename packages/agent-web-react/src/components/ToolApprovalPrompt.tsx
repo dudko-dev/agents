@@ -14,9 +14,12 @@ export interface ToolApprovalPromptProps {
    * Offer "Always allow" (remembers the tool for the agent's life - for an MCP App's request, that
    * app's tool for the page's life, `useAgent`'s `appToolGrants`) - and, on a request about an
    * MCP server's skill, "Always for this server" (that server's skills for the agent's life,
-   * nested ones excepted). Default true.
+   * nested ones excepted). Default true - except on a request an explicit `'ask'` rule asked
+   * (`approval.rule`): the core asks it every time, and no "always allow" answers a rule, so it
+   * is not offered there. `false` offers it nowhere; a function decides per request (it may offer
+   * it on a rule's request too - the grant is kept, and the rule still asks).
    */
-  allowRemember?: boolean
+  allowRemember?: boolean | ((approval: ApprovalView) => boolean)
   /**
    * On a request about an MCP server's skill: the collapsible preview of the instructions the
    * model would read (plain text). Default true.
@@ -136,6 +139,8 @@ export const ToolApprovalPrompt = ({
 }: ToolApprovalPromptProps) => {
   const L = useLabels(labels)
   if (approvals.length === 0) return null
+  const mayRemember = (a: ApprovalView): boolean =>
+    typeof allowRemember === 'function' ? allowRemember(a) : allowRemember && !a.rule
   return (
     <div className={['awr-approvals', className].filter(Boolean).join(' ')} role="alert">
       {approvals.map((a) => {
@@ -147,7 +152,7 @@ export const ToolApprovalPrompt = ({
               skill={a.skill}
               helper={showHelper ? a.subagent : undefined}
               L={L}
-              allowRemember={allowRemember}
+              allowRemember={mayRemember(a)}
               showPreview={showSkillPreview}
               onApprove={onApprove}
               onDeny={onDeny}
@@ -202,7 +207,7 @@ export const ToolApprovalPrompt = ({
                   >
                     {L.approve}
                   </ArmedButton>
-                  {allowRemember && (
+                  {mayRemember(a) && (
                     <ArmedButton
                       className="awr-btn"
                       onActivate={() => onApprove(a.id, { remember: true })}
@@ -220,7 +225,7 @@ export const ToolApprovalPrompt = ({
                   >
                     {L.approve}
                   </button>
-                  {allowRemember && (
+                  {mayRemember(a) && (
                     <button
                       type="button"
                       className="awr-btn"

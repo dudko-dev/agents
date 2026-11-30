@@ -910,7 +910,7 @@ const granted = async (call: AppToolCallRequest = bookCall()) => {
   return remembered
 }
 
-test("agent: guard - a rule's 'deny' added after an app's \"always allow\" refuses it: the rule is decided first", async () => {
+test("agent: guard - a rule added after an app's \"always allow\" is decided first: 'deny' refuses, 'ask' asks", async () => {
   const remembered = await granted()
   // The host adds a rule and builds a new agent; the page's set still holds the grant.
   for (const rules of [{ wx__flights_book: 'deny' as const }, { 'wx__*': 'deny' as const }]) {
@@ -933,12 +933,24 @@ test("agent: guard - a rule's 'deny' added after an app's \"always allow\" refus
     auto.agent.approveAppToolCall(bookCall(), undefined, undefined, { remembered }),
     ToolDeniedError,
   )
-  // An 'ask' rule is answered by the grant: "Always allow" was the answer to that question.
-  const asking = await gateRig({
-    toolApproval: { mode: 'ask-writes', rules: { wx__flights_book: 'ask' } },
-  })
-  await asking.agent.approveAppToolCall(bookCall(), undefined, undefined, { remembered })
-  assert.equal(asking.asked.length, 0)
+  // Guard: an 'ask' rule added after the grant asks - every time, under autopilot too: the grant
+  // answered the mode's question, not "ask every time". The request says a rule asked.
+  for (const mode of ['ask-writes', 'autopilot'] as const) {
+    const asking = await gateRig({ toolApproval: { mode, rules: { wx__flights_book: 'ask' } } })
+    const events: AgentEvent[] = []
+    await asking.agent.approveAppToolCall(bookCall(), (e) => events.push(e), undefined, {
+      remembered,
+    })
+    await asking.agent.approveAppToolCall(bookCall(), undefined, undefined, { remembered })
+    assert.equal(asking.asked.length, 2, mode)
+    assert.equal(asking.asked[0].rule, 'wx__flights_book')
+    const requested = events.find((e) => e.type === 'tool.approval-requested')
+    assert.equal((requested as { rule?: string }).rule, 'wx__flights_book')
+  }
+  // A request the mode asks (no rule) carries none.
+  const plain = await gateRig({ toolApproval: { mode: 'ask-writes' } })
+  await plain.agent.approveAppToolCall(bookCall())
+  assert.equal(plain.asked[0].rule, undefined)
 })
 
 test('agent: guard - read-only refuses an app\'s write it was given "always allow" for', async () => {
@@ -1311,4 +1323,179 @@ test("agent: the run's own wait still stops its clock while an app's request is 
   assert.ok(appCall, 'the app never asked')
   held.release(false)
   await assert.rejects(appCall, ToolDeniedError)
+})
+
+// ── `listed`: every tool a server listed, for a host's settings ─────────────
+
+const listedOf = (mcp: ConnectedMcp, server: string) =>
+  Object.fromEntries(
+    mcp.listed
+      .filter((t) => t.server === server)
+      .map((t) => [
+        t.name,
+        {
+          key: t.key,
+          mounted: t.mounted,
+          readOnly: t.readOnly,
+          destructive: t.destructive,
+          app: t.app,
+          appCallable: t.appCallable,
+        },
+      ]),
+  )
+
+test('listed: every listed tool, mounted or not - the app-only ones too - in each apps mode; nothing else changes', async () => {
+  const server = await startLocalMcpServer({ appTools: true })
+  const on = await connectMcpHttp({ wx: { url: server.url } }, { apps: true })
+  const off = await connectMcpHttp({ wx: { url: server.url } })
+  const declined = await connectMcpHttp({ wx: { url: server.url, apps: false } }, { apps: true })
+  try {
+    for (const mcp of [on, off, declined]) {
+      // Every tool of the listing, whatever is mounted.
+      assert.deepEqual(
+        mcp.listed.map((t) => t.name),
+        [
+          'echo',
+          'secret',
+          'boom',
+          'flights.search',
+          'flights.book',
+          'flights.refresh',
+          'flights.hold',
+          'flights.cancel',
+          'flights.admin',
+          'flights.bad',
+        ],
+      )
+      // `mounted` is exactly what the model is offered.
+      assert.deepEqual(
+        mcp.listed
+          .filter((t) => t.mounted)
+          .map((t) => t.key)
+          .sort(),
+        Object.keys(mcp.tools).sort(),
+      )
+      // MCP's defaults: read-only is said, destructive is the default of a tool that is not.
+      const l = listedOf(mcp, 'wx')
+      assert.equal(l['secret'].readOnly, true)
+      assert.equal(l['secret'].destructive, false)
+      assert.equal(l['echo'].readOnly, false)
+      assert.equal(l['echo'].destructive, true)
+      // A write that says it is not destructive, and one that says it is.
+      assert.equal(l['flights.hold'].destructive, false)
+      assert.equal(l['flights.cancel'].destructive, true)
+      // The interface it declares is told whatever the mode (described only).
+      assert.equal(l['flights.search'].app, TRAVEL_APP_URI)
+      assert.equal(l['flights.admin'].app, undefined)
+      assert.equal(l['flights.bad'].app, TRAVEL_BAD_APP_URI)
+    }
+    const l = listedOf(on, 'wx')
+    assert.deepEqual(l['flights.refresh'], {
+      key: 'wx__flights_refresh',
+      mounted: false,
+      readOnly: true,
+      destructive: false,
+      app: TRAVEL_APP_URI,
+      appCallable: true,
+    })
+    assert.equal(l['flights.book'].mounted, true)
+    assert.equal(l['flights.book'].appCallable, true)
+    assert.equal(l['flights.book'].destructive, true)
+    assert.equal(on.apps?.appTool('wx', 'flights.refresh')?.key, l['flights.refresh'].key)
+    // Off: the app-only tool is mounted as before (nothing of `_meta` changes what is offered).
+    assert.equal(listedOf(off, 'wx')['flights.refresh'].mounted, true)
+    assert.equal(listedOf(off, 'wx')['flights.refresh'].appCallable, false)
+    // Declined: hidden from the model, and no app may call it.
+    assert.equal(listedOf(declined, 'wx')['flights.refresh'].mounted, false)
+    assert.equal(listedOf(declined, 'wx')['flights.refresh'].appCallable, false)
+    // A refresh rewrites the server's entries in place (no duplicate).
+    const before = on.listed
+    await on.refreshServer('wx')
+    assert.equal(on.listed, before)
+    assert.equal(on.listed.length, 10)
+  } finally {
+    await Promise.all([on.close(), off.close(), declined.close()])
+    await server.close()
+  }
+})
+
+test("listed: a key is one tool's - one for its app only never shares a mounted tool's name", async () => {
+  const server = await startLocalMcpServer({ appTools: true })
+  // A model tool whose name sanitizes to the app-only `flights.refresh`'s, and a read-only tool
+  // that says it is destructive (a hint that means nothing on a read-only tool).
+  server.addTool('flights_refresh')
+  // A second app-only tool of that name, sanitized: a key of its own again.
+  server.addTool('flights/refresh', {
+    meta: { ui: { resourceUri: TRAVEL_APP_URI, visibility: ['app'] } },
+  })
+  server.addTool('peek', { annotations: { readOnlyHint: true, destructiveHint: true } })
+  const on = await connectMcpHttp({ wx: { url: server.url } }, { apps: true })
+  const declined = await connectMcpHttp({ wx: { url: server.url, apps: false } }, { apps: true })
+  try {
+    const l = listedOf(on, 'wx')
+    // The model's names are what they were: the mounted tool keeps its key...
+    assert.equal(l['flights_refresh'].key, 'wx__flights_refresh')
+    assert.equal(l['flights_refresh'].mounted, true)
+    assert.ok(Object.hasOwn(on.tools, 'wx__flights_refresh'))
+    // ...and the app-only one gets a key of its own, the one its app's calls are gated under.
+    assert.equal(l['flights.refresh'].key, 'wx__flights_refresh_2')
+    assert.equal(l['flights.refresh'].appCallable, true)
+    assert.equal(on.apps?.appTool('wx', 'flights.refresh')?.key, 'wx__flights_refresh_2')
+    assert.ok(!Object.hasOwn(on.tools, 'wx__flights_refresh_2'))
+    assert.equal(l['flights/refresh'].key, 'wx__flights_refresh_3')
+    assert.equal(on.apps?.appTool('wx', 'flights/refresh')?.key, 'wx__flights_refresh_3')
+    for (const mcp of [on, declined]) {
+      const keys = mcp.listed.map((t) => t.key)
+      assert.equal(new Set(keys).size, keys.length, 'two tools share a key')
+    }
+    // A rule for the model's tool is not the app-only tool's.
+    const rig = await gateRig({
+      toolApproval: { mode: 'ask-writes', rules: { wx__flights_refresh: 'deny' } },
+    })
+    const app = on.apps!.appTool('wx', 'flights.refresh')!
+    await rig.agent.approveAppToolCall(
+      bookCall({ tool: app.key, toolName: app.name, readOnly: app.readOnly }),
+    )
+    // Destructive only where the hint means something.
+    assert.equal(l['peek'].readOnly, true)
+    assert.equal(l['peek'].destructive, false)
+    // A refresh gives the same keys again (its own unmounted keys are released first).
+    await on.refreshServer('wx')
+    assert.equal(listedOf(on, 'wx')['flights.refresh'].key, 'wx__flights_refresh_2')
+    assert.equal(on.apps?.appTool('wx', 'flights.refresh')?.key, 'wx__flights_refresh_2')
+  } finally {
+    await Promise.all([on.close(), declined.close()])
+    await server.close()
+  }
+})
+
+test("listed: a key is one tool's across the servers of a connection too (a prefix that nests)", async () => {
+  // Server `a` with an app-only `b__c` (key `a__b__c`) and server `a__b` with a model tool `c`
+  // (`a__b__c` too): the mounted one takes another key, never the app-only tool's.
+  const first = await startLocalMcpServer({ appTools: true })
+  first.addTool('b__c', { meta: { ui: { resourceUri: TRAVEL_APP_URI, visibility: ['app'] } } })
+  // And two app-only tools that meet the same way: `a`'s `b__d` and `a__b`'s `d`.
+  first.addTool('b__d', { meta: { ui: { resourceUri: TRAVEL_APP_URI, visibility: ['app'] } } })
+  const second = await startLocalMcpServer()
+  second.addTool('c')
+  second.addTool('d', { meta: { ui: { resourceUri: TRAVEL_APP_URI, visibility: ['app'] } } })
+  const mcp = await connectMcpHttp(
+    { a: { url: first.url }, a__b: { url: second.url } },
+    { apps: true },
+  )
+  try {
+    const keys = mcp.listed.map((t) => t.key)
+    assert.equal(new Set(keys).size, keys.length, 'two tools share a key')
+    assert.equal(listedOf(mcp, 'a')['b__c'].key, 'a__b__c')
+    assert.equal(mcp.apps?.appTool('a', 'b__c')?.key, 'a__b__c')
+    assert.equal(listedOf(mcp, 'a__b')['c'].mounted, true)
+    assert.notEqual(listedOf(mcp, 'a__b')['c'].key, 'a__b__c')
+    assert.ok(Object.hasOwn(mcp.tools, listedOf(mcp, 'a__b')['c'].key))
+    assert.equal(listedOf(mcp, 'a')['b__d'].key, 'a__b__d')
+    assert.notEqual(listedOf(mcp, 'a__b')['d'].key, 'a__b__d')
+    assert.equal(mcp.apps?.appTool('a__b', 'd')?.key, listedOf(mcp, 'a__b')['d'].key)
+  } finally {
+    await mcp.close()
+    await Promise.all([first.close(), second.close()])
+  }
 })

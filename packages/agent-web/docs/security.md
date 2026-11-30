@@ -1186,6 +1186,11 @@ tool, open a link, put a message in the chat. Everything below is a guard with a
 - **An app calls only its own server's tools that let it.** A tool whose `visibility` leaves
   out `'app'`, or that the server does not list, is refused before a request is sent; a tool for
   its app only is not given to the model.
+- **A rule names one tool.** The key an app's call is gated under (`McpAppTool.key`, the
+  `toolName` of its request) is that tool's alone: a tool for its app only gets its key after the
+  mounted ones (`…_2` when its name sanitizes to a mounted tool's), so a host's rule or grant for
+  the model's tool never decides an app-only one, nor the reverse (`ConnectedMcp.listed` carries
+  the same keys).
 - **An app's calls follow the person's choice of consent.** `agent.approveAppToolCall` is the
   agent's gate, mode included: under `'ask-writes'` an app's write waits for the person (read-only
   tools of its server run without a prompt, as for the model), under `'ask-all'` everything
@@ -1203,9 +1208,11 @@ tool, open a link, put a message in the chat. Everything below is a guard with a
   app's alone (never the model's): kept under `appGrantKey` - the server's identity on its
   connection (`McpAppTool.serverId`, new for every connection: a server removed and another added
   under the same name inherits nothing), the tool, the app's resource - for the page's life by a
-  host that passes `options.remembered` (a reload forgets it), and it never outranks a refusal:
-  a `'deny'` rule and `'read-only'` are decided before it, so a rule or a mode set later still
-  refuses (`tests/mcp-apps.test.ts`, each with a mutation check).
+  host that passes `options.remembered` (a reload forgets it), and it never answers a rule nor
+  outranks a refusal: a `'deny'` rule, `'read-only'` and an `'ask'` rule are decided before it,
+  so a rule or a mode set later still refuses, and "ask every time" asks every time
+  (`tests/mcp-apps.test.ts`, each with a mutation check). The model's own "always allow" is held
+  to the same order (`decideToolPermission`, `tests/features.test.ts`).
 
 **What the host must do** (the React package does all of it; do the same if you draw apps
 yourself):

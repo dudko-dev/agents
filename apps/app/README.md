@@ -494,11 +494,38 @@ Settings → MCP servers: an address (Streamable HTTP), a name (the prefix of it
   never stores a page, so the answer's `?code=` is never cached); the answer is taken out of the
   address before anything else runs.
 
-Each server has a switch (off: not connected, its tools not the assistant's), "Connect again",
-"Remove" (which also removes its headers and sign-in from the vault), its status and its tools,
-with the ones the server marks read-only. Consent is unchanged: under "ask before changes" a
-tool that is not marked read-only shows a card first. A server's handshake `instructions` reach
-the model as third-party text, as the core does it.
+Each server has a switch (off: not connected, its tools not the assistant's), "Refresh tools"
+while it is connected (its tools, skills and apps listed again over the same connection: no new
+handshake or sign-in; a chat that is answering keeps the tools it has until it finishes - and a
+server that cannot be listed again is connected from scratch, its tools gone for a moment; the
+card says so under the button) or "Connect again" when it is not, "Remove" (which also removes its headers and sign-in from the
+vault), its status and its tools. A server's handshake `instructions` reach the model as
+third-party text, as the core does it.
+
+**Every tool, and a permission for each.** The list shows every tool the server lists (all
+pages of `tools/list`): its name as the assistant sees it (`<server>__<tool>`), or "for the app
+only" when the model is never offered it; badges from what the server says - read-only, "may
+delete data" (MCP's `destructiveHint`, which a tool that is not read-only has unless it says
+otherwise), "has an interface" (an MCP App; with the server's apps off, it says the interface is
+not shown) -; its title and description as text. Each tool has a choice: **By mode** (the
+default: the chat's permission mode decides), **Always allow**, **Always ask**, **Block** - and
+the row says what happens now under the chat's mode, for the assistant and for the server's app.
+"Always allow" on a tool that may delete data says so first, and is saved only on a second click.
+"Block": the assistant is not offered the tool at all, and an app's call to it is refused before
+anything is sent. The row says what the tool really gets (two tools that share a name for the
+assistant - a list written by hand - take the stricter of their choices, and the row says that
+too). "Always ask" asks every time - under Auto too, for the assistant and for an app, even one
+given "Always allow" before - and its consent card has no "Always allow". The choices are kept
+with the server (by its record, not its name: a server removed and another added under the same
+name starts with none), follow in other tabs, go into a backup (a restored server brings its
+choices back, and the result says how many "Always allow" came with it) and leave with the
+server. When the server stops listing a tool, its "Always allow" is dropped (a new tool of that
+name never inherits it), while its "Always ask" and "Block" are kept - they apply again if the
+tool comes back; the card counts them and can forget them. A choice the app could not keep (a tool
+name over 128 characters, more than 256 choices on one server) is refused and the row says why.
+They become the core's rules as exact names - never a pattern, never one of the app's own tools -
+and helpers (`ask_model`) pass the same gate. A choice made while the assistant is answering
+applies from the next message.
 
 **A server you add is your choice.** The assistant can call its tools, and what it passes to a
 tool goes to that server.
@@ -534,8 +561,10 @@ then the app connects again, declaring the extension, and such a tool's interfac
 chat under its answer. It runs in a sandboxed frame on ANOTHER site,
 `https://agent-demo-apps.dudko.workers.dev` (a page of this project, `apps/app-sandbox`): it
 cannot read the chat, your keys, your files or anything the app keeps; what it stores is its own.
-Every tool it asks to run goes through the same consent as the assistant's (a write asks first,
-labelled as the app's); a link it wants opened or a message it offers for your box waits for your
+Every tool it asks to run goes through the same consent as the assistant's (labelled as the
+app's): the chat's mode - Auto asks nothing, an app's calls included - and, before it, the tool's
+own permission ("Always ask" asks even under Auto, "Block" refuses before anything is sent); a
+link it wants opened or a message it offers for your box waits for your
 click. It cannot go full screen, save files or ask the model anything. If that page cannot be
 reached, the app is not run (the frame says so) - nothing is loosened to run it here.
 

@@ -96,7 +96,10 @@ test('a server without authorization: connected, its tools listed; in a run a re
   await expect(row(page, 'docs').getByRole('status')).toHaveText('Connected')
   await row(page, 'docs').locator('summary').click()
   // Namespaced as the core does, and which of them only read.
-  await expect(row(page, 'docs').locator('[data-tool="docs__echo"] .badge')).toHaveCount(0)
+  // `echo` says nothing of itself: not read-only, and so destructive (MCP's default).
+  await expect(row(page, 'docs').locator('[data-tool="docs__echo"] .badge')).toHaveText(
+    'may delete data',
+  )
   await expect(row(page, 'docs').locator('[data-tool="docs__secret"] .badge')).toHaveText(
     'read-only',
   )

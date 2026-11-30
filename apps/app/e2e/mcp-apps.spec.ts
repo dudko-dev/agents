@@ -210,6 +210,118 @@ test("a tool's app: drawn in the chat on the sandbox page's origin, under the si
   expect(server.calls.filter((c) => c.name === 'flights.book')).toHaveLength(1)
 })
 
+/** Settings → MCP servers → the server's tools, open. */
+const toolsOf = async (page: Page) => {
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('tab', { name: 'MCP servers' }).click()
+  const travel = row(page, 'travel')
+  if (!(await travel.locator('details.tools').evaluate((d) => (d as HTMLDetailsElement).open)))
+    await travel.locator('summary').click()
+  return (name: string) => travel.locator(`[data-tool-name="${name}"]`)
+}
+
+test('per tool, for an app, under Auto: "Block" refuses its call before the server sees it; "Always ask" asks even for a read, with no "Always allow" on the card', async ({
+  page,
+  baseURL,
+}) => {
+  await serveSandbox(page, baseURL!)
+  server = await startLocalMcpServer({ cors: '*', appTools: true })
+  await mockGemini(page, script)
+  await open(page, server.url, true)
+  // Auto: nothing is asked - an app's calls included - but for the person's own rules.
+  await page.locator('.awr-mode').first().click()
+  await page.getByRole('menuitemradio', { name: /^Auto Never ask/ }).click()
+  await expect(page.locator('.awr-mode--autopilot').first()).toBeVisible()
+  // Settings → MCP servers: the app-only read asks, the booking (model and app) is blocked.
+  const tool = await toolsOf(page)
+  await expect(row(page, 'travel')).toContainText('now: Auto')
+  await expect(tool('flights.refresh')).toHaveAttribute('data-app', 'runs')
+  await expect(tool('flights.book')).toHaveAttribute('data-app', 'runs')
+  await tool('flights.refresh').getByLabel('Permission for flights.refresh').selectOption('ask')
+  await expect(tool('flights.refresh')).toHaveAttribute('data-app', 'asks')
+  await tool('flights.book').getByLabel('Permission for flights.book').selectOption('deny')
+  await expect(tool('flights.book')).toHaveAttribute('data-app', 'blocked')
+  await expect(tool('flights.book')).toHaveAttribute('data-model', 'blocked')
+  // The whole card: every tool (app-only, with an interface), each one's permission, Refresh.
+  for (const width of [390, 320, 1280]) {
+    await page.setViewportSize({ width, height: width === 1280 ? 900 : 844 })
+    expect(await sidewaysScroll(page), `the card at ${width}`).toBe(0)
+    if (!RENDERS) continue
+    mkdirSync(RENDERS, { recursive: true })
+    // The whole card, taller than the screen: the sticky header is put in the flow for it.
+    await row(page, 'travel').screenshot({
+      path: join(RENDERS, `mcp-card-auto-deny-${width}.png`),
+      style: '.screenhead { position: static !important; }',
+    })
+  }
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.getByRole('button', { name: 'Back to the chat' }).click()
+  await ask(page)
+  const app = appOf(page)
+  await expect(app.locator('body')).toHaveAttribute('data-result', 'yes', { timeout: 15_000 })
+  await settled(page)
+
+  // Blocked: the app's call is refused here - no card, nothing reaches the server.
+  await app.locator('.f').first().getByRole('button', { name: 'Select' }).click()
+  await settled(page)
+  await app.getByRole('button', { name: 'Book this flight' }).click()
+  await expect(app.locator('#status')).toContainText('refused')
+  await expect(page.locator('.awr-approval--app')).toHaveCount(0)
+  expect(server.calls.filter((c) => c.name === 'flights.book')).toHaveLength(0)
+
+  // "Always ask" on a read-only tool: asked under Auto, and the card offers no "Always allow" -
+  // a remembered grant would undo the person's rule.
+  await settled(page)
+  await app.getByRole('button', { name: 'Refresh' }).click()
+  const card = page.locator('.awr-approval--app')
+  await expect(card).toContainText('The app “travel” wants to run')
+  await expect(card.getByRole('button', { name: 'Always allow' })).toHaveCount(0)
+  expect(server.calls.filter((c) => c.name === 'flights.refresh')).toHaveLength(0)
+  await render(page, 'mcp-app-ask-rule', card, 'end')
+  await yes(card.getByRole('button', { name: 'Allow once' }))
+  await expect(app.locator('#status')).toContainText('ok:')
+  expect(server.calls.filter((c) => c.name === 'flights.refresh')).toHaveLength(1)
+})
+
+test('an app\'s "Always allow", then "Always ask" for that tool in Settings: the app is asked again', async ({
+  page,
+  baseURL,
+}) => {
+  await serveSandbox(page, baseURL!)
+  server = await startLocalMcpServer({ cors: '*', appTools: true })
+  await mockGemini(page, script)
+  await open(page, server.url, true)
+  await ask(page)
+  const app = appOf(page)
+  await expect(app.locator('.f')).toHaveCount(3, { timeout: 15_000 })
+  await settled(page)
+  const ran = () => server!.calls.filter((c) => c.name === 'flights.hold').length
+  const card = page.locator('.awr-approval--app')
+  // Ask (the default): a write asks, and the person allows it for good.
+  await app.getByRole('button', { name: 'Hold a seat' }).click()
+  await expect(card.locator('code')).toHaveText('flights.hold')
+  await yes(card.getByRole('button', { name: 'Always allow' }))
+  await expect(app.locator('#status')).toHaveText('ok: held:SL 418')
+  await settled(page)
+  await app.getByRole('button', { name: 'Hold a seat' }).click()
+  await expect.poll(ran).toBe(2)
+  await expect(card).toHaveCount(0)
+  // Then "Always ask" for it: the grant answered the mode's question, not this one - forgotten.
+  const tool = await toolsOf(page)
+  await tool('flights.hold').getByLabel('Permission for flights.hold').selectOption('ask')
+  await expect(tool('flights.hold')).toHaveAttribute('data-app', 'asks')
+  await page.getByRole('button', { name: 'Back to the chat' }).click()
+  await expect(app.locator('.f')).toHaveCount(3, { timeout: 15_000 })
+  await settled(page)
+  await app.getByRole('button', { name: 'Hold a seat' }).click()
+  await expect(card.locator('code')).toHaveText('flights.hold')
+  await expect(card.getByRole('button', { name: 'Always allow' })).toHaveCount(0)
+  expect(ran()).toBe(2)
+  await yes(card.getByRole('button', { name: 'Allow once' }))
+  await expect(app.locator('#status')).toHaveText('ok: held:SL 418')
+  expect(ran()).toBe(3)
+})
+
 test("a dark app with a transparent body, through the production sandbox address: on the app's dark surface, not on white", async ({
   page,
   baseURL,

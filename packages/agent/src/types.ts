@@ -278,6 +278,10 @@ export interface IToolApprovalRequest {
   // agent's life, nested ones excepted), deny to keep it out. Asked whatever the approval mode
   // and the rules say.
   skill?: McpSkillConsentView
+  // Set when an explicit rule asked (toolApproval.rules, 'ask'): its name or pattern. Such a
+  // request is asked EVERY time - no remembered "always allow" answers a rule - so a UI should not
+  // offer "always allow" on it.
+  rule?: string
 }
 
 // What the gate hands `onRequest` beside the request.
@@ -918,6 +922,8 @@ type AgentEventBody =
       mcpSkills?: string[]
       // See IToolApprovalRequest.skill: the request is about an MCP server's skill.
       skill?: McpSkillConsentView
+      // See IToolApprovalRequest.rule: an explicit 'ask' rule asked (its name or pattern).
+      rule?: string
     }
   // automatic: true for rule / mode / timeout denials nobody decided on.
   // Automatic ALLOWs emit nothing, to keep the stream quiet.

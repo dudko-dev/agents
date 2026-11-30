@@ -240,6 +240,7 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
             step: req.step,
             ...(req.subagent ? { subagent: req.subagent } : {}),
             ...(req.mcpSkills ? { mcpSkills: req.mcpSkills } : {}),
+            ...(req.rule ? { rule: req.rule } : {}),
           }),
         resolved: (r) => o.emit({ type: 'tool.approval-resolved', ...r }),
         ...(o.clock ? { wait: o.clock.pause } : {}),

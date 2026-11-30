@@ -403,6 +403,8 @@ const fi: Catalog = {
     'Tiedostot: lisätty {added} (niistä {renamed} samannimisen tiedoston rinnalle), jo olemassa {same}.',
   'bk.res.skills': 'Taidot: lisätty {added}, korvattu {replaced}, omiasi säilytetty {kept}.',
   'bk.res.mcp': 'MCP-palvelimet: lisätty {added}, jo olemassa {kept}.',
+  'bk.res.mcpAllow':
+    'Palautetut MCP-palvelimet tuovat takaisin ”Salli aina” -luvan osalle työkaluistaan ({count}). Tarkista ne kohdassa Asetukset, MCP-palvelimet.',
   'bk.res.memory': 'Muistiinpanoja: {added} lisätty, {kept} oli jo täällä.',
   'bk.res.memoryFull': 'Muistiinpanoja on enimmäismäärä: {count} jätettiin pois.',
   'bk.res.lessons': 'Oppeja: {added} lisätty, {kept} oli jo täällä.',
@@ -637,6 +639,9 @@ const fi: Catalog = {
   'mcp.notConnected': 'Ei yhdistetty',
   'mcp.use': 'Käytä palvelinta {name}',
   'mcp.reconnect': 'Yhdistä uudelleen',
+  'mcp.refresh': 'Päivitä työkalut',
+  'mcp.refreshHint':
+    'Lukee palvelimen työkalut, taidot ja sovellukset uudelleen saman yhteyden kautta: ei uutta kirjautumista, ja vastaamassa oleva keskustelu pitää työkalunsa, kunnes se valmistuu. Jos palvelin ei voi luetella niitä uudelleen, se yhdistetään alusta: sen työkalut ovat hetken poissa, ja silloin tehty kutsu voi epäonnistua.',
   'mcp.remove': 'Poista',
   'mcp.removeConfirm': 'Poistetaanko {name} tältä laitteelta otsakkeineen ja kirjautumisineen?',
   'mcp.signIn': 'Kirjaudu sisään',
@@ -644,7 +649,36 @@ const fi: Catalog = {
   'mcp.tools': 'Työkaluja: {count}',
   'mcp.readOnly': 'vain luku',
   'mcp.toolsNote':
-    'Työkalu, jota ei ole merkitty vain luku -työkaluksi, kysyy sinulta ennen suoritusta.',
+    'Jokainen työkalu noudattaa keskustelun lupatilaa (nyt: {mode}), ellei sille anneta omaa lupaa. Sen sovelluksen kutsut noudattavat samaa tilaa. ”Kysy aina” kysyy joka kerta, myös Auto-tilassa, myös sovelluksilta. Estetty: avustajalle ei tarjota sitä, ja sen sovelluksen kutsut hylätään. Muutos on voimassa seuraavasta viestistä alkaen.',
+  'mcp.tool.appOnly': 'vain sovellukselle',
+  'mcp.tool.destructive': 'voi poistaa tietoja',
+  'mcp.tool.hasApp': 'on käyttöliittymä',
+  'mcp.tool.appOff':
+    'Sen käyttöliittymää ei näytetä: sovellukset ovat pois päältä tällä palvelimella.',
+  'mcp.perm.for': 'Lupa: {name}',
+  'mcp.perm.mode': 'Tilan mukaan',
+  'mcp.perm.allow': 'Salli aina',
+  'mcp.perm.ask': 'Kysy aina',
+  'mcp.perm.deny': 'Estä',
+  'mcp.perm.warn':
+    'Tämä työkalu voi poistaa tai muuttaa tietoja palvelimella. Asetuksella ”Salli aina” se suoritetaan kysymättä kaikissa tiloissa.',
+  'mcp.perm.warnConfirm': 'Salli silti',
+  'mcp.perm.badName':
+    'Tämän työkalun nimelle ei voi tallentaa lupaa (liian pitkä tai siinä on merkkejä, joita ei voi tallentaa), joten se noudattaa tilaa.',
+  'mcp.perm.full':
+    'Tällä palvelimella on jo {max} omaa lupaa. Palauta ensin yksi asetukseen ”Tilan mukaan”.',
+  'mcp.perm.notListed':
+    'Palvelin ei nyt luettele tätä työkalua. Päivitä sen työkalut ja yritä uudelleen.',
+  'mcp.perm.shared':
+    'Toisella tämän palvelimen työkalulla on avustajalle sama nimi: molempiin pätee niiden kahdesta luvasta tiukempi.',
+  'mcp.perm.kept':
+    'Työkalut, joita palvelin ei nyt luettele mutta joilla on lupa tallessa: {count}. Niiden ”Kysy aina” ja ”Estä” pätevät taas, jos se luettelee ne; ”Salli aina” poistuu työkalunsa mukana.',
+  'mcp.perm.forget': 'Unohda ne',
+  'mcp.now.assistant': 'Nyt avustajalle: {what}',
+  'mcp.now.app': 'Nyt sen sovellukselle: {what}',
+  'mcp.effect.runs': 'suoritetaan kysymättä',
+  'mcp.effect.asks': 'kysyy ensin sinulta',
+  'mcp.effect.blocked': 'estetty',
   'mcp.skills': 'Tämän palvelimen taidot',
   'mcp.skillsFor': 'Palvelimen {name} taidot',
   'mcp.skillsNote':
@@ -652,7 +686,7 @@ const fi: Catalog = {
   'mcp.apps': 'Tämän palvelimen sovellukset',
   'mcp.appsFor': 'Palvelimen {name} sovellukset',
   'mcp.appsNote':
-    'Työkalun oma käyttöliittymä, näytetään keskustelussa eristetyssä kehyksessä toisella sivustolla (agent-demo-apps.dudko.workers.dev): se ei voi lukea tätä keskustelua, avaimiasi eikä tiedostojasi. Sen työkalut noudattavat työkaluille valitsemaasi lupaa: Auto-tilassa ne ajetaan kysymättä, Kysy-tilassa muutos odottaa vastaustasi ja Vain luku -tilassa se torjutaan. Oletuksena pois.',
+    'Työkalun oma käyttöliittymä, näytetään keskustelussa eristetyssä kehyksessä toisella sivustolla (agent-demo-apps.dudko.workers.dev): se ei voi lukea tätä keskustelua, avaimiasi eikä tiedostojasi. Sen työkalut noudattavat työkaluille valitsemaasi lupaa: Auto-tilassa ne ajetaan kysymättä, Kysy-tilassa muutos odottaa vastaustasi ja Vain luku -tilassa se torjutaan. Lupa, jonka annat yksittäiselle työkalulle alla olevassa luettelossa, menee tilan edelle. Oletuksena pois.',
   'mcp.questionsNote':
     'Työkalukutsun aikana palvelin voi pyytää sinua täyttämään lomakkeen. Vastauksesi menee vain sille palvelimelle: ei koskaan avustajalle, eikä sitä säilytetä.',
   'mcp.err.url':

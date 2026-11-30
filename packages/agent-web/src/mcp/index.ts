@@ -34,6 +34,7 @@ export type {
 export type {
   McpHttpServerConfig,
   McpCatalogEntry,
+  McpListedTool,
   McpServerResult,
   ConnectedMcp,
   ConnectMcpOptions,

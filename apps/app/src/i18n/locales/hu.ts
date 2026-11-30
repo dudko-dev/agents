@@ -408,6 +408,8 @@ const hu: Catalog = {
     'Fájlok: hozzáadva {added} (ebből {renamed} egy azonos nevű fájl mellé), már megvolt {same}.',
   'bk.res.skills': 'Készségek: hozzáadva {added}, lecserélve {replaced}, az önéi megtartva {kept}.',
   'bk.res.mcp': 'MCP-kiszolgálók: hozzáadva {added}, már megvolt {kept}.',
+  'bk.res.mcpAllow':
+    'A visszaállított MCP-kiszolgálók egyes eszközeiknél visszahozzák a „Mindig engedélyez” beállítást ({count}). Ellenőrizze őket itt: Beállítások, MCP-kiszolgálók.',
   'bk.res.memory': 'Jegyzetek: {added} hozzáadva, {kept} már itt volt.',
   'bk.res.memoryFull': 'A jegyzetek megteltek: {count} kimaradt.',
   'bk.res.lessons': 'Leckék: {added} hozzáadva, {kept} már itt volt.',
@@ -646,6 +648,9 @@ const hu: Catalog = {
   'mcp.notConnected': 'Nincs csatlakoztatva',
   'mcp.use': 'A(z) {name} kiszolgáló használata',
   'mcp.reconnect': 'Csatlakozás újra',
+  'mcp.refresh': 'Eszközök frissítése',
+  'mcp.refreshHint':
+    'Ugyanazon a kapcsolaton újra beolvassa a kiszolgáló eszközeit, készségeit és alkalmazásait: nincs új bejelentkezés, és a válaszoló csevegés megtartja eszközeit, amíg be nem fejezi. Ha a kiszolgáló nem tudja újra felsorolni őket, elölről csatlakozik: eszközei egy pillanatra eltűnnek, és az akkor indított hívás sikertelen lehet.',
   'mcp.remove': 'Eltávolítás',
   'mcp.removeConfirm':
     'Eltávolítja a(z) {name} kiszolgálót erről az eszközről a fejléceivel és a bejelentkezésével együtt?',
@@ -654,7 +659,36 @@ const hu: Catalog = {
   'mcp.tools': 'Eszközök: {count}',
   'mcp.readOnly': 'csak olvasás',
   'mcp.toolsNote':
-    'Az az eszköz, amely nincs csak olvasásúként megjelölve, futás előtt megkérdezi Önt.',
+    'Minden eszköz a csevegés engedélyezési módját követi (most: {mode}), hacsak nem ad neki saját engedélyt. Az alkalmazása hívásai ugyanazt a módot követik. A „Mindig kérdez” minden alkalommal kérdez, Auto módban is, az alkalmazásoknál is. Letiltva: az asszisztens nem kapja meg, és az alkalmazása hívásait elutasítja. A módosítás a következő üzenettől érvényes.',
+  'mcp.tool.appOnly': 'csak az alkalmazásnak',
+  'mcp.tool.destructive': 'törölhet adatokat',
+  'mcp.tool.hasApp': 'van felülete',
+  'mcp.tool.appOff':
+    'A felülete nem jelenik meg: az alkalmazások ki vannak kapcsolva ennél a szervernél.',
+  'mcp.perm.for': 'Engedély: {name}',
+  'mcp.perm.mode': 'A mód szerint',
+  'mcp.perm.allow': 'Mindig engedélyez',
+  'mcp.perm.ask': 'Mindig kérdez',
+  'mcp.perm.deny': 'Letiltás',
+  'mcp.perm.warn':
+    'Ez az eszköz adatokat törölhet vagy módosíthat a szerveren. A „Mindig engedélyez” beállítással kérdés nélkül fut, minden módban.',
+  'mcp.perm.warnConfirm': 'Engedélyezés mégis',
+  'mcp.perm.badName':
+    'Ennek az eszköznek a nevéhez nem menthető engedély (túl hosszú, vagy olyan karaktereket tartalmaz, amelyek nem menthetők), ezért a mód szerint működik.',
+  'mcp.perm.full':
+    'Ennek a kiszolgálónak már {max} saját engedélye van. Előbb állítson vissza egyet „A mód szerint” értékre.',
+  'mcp.perm.notListed':
+    'A kiszolgáló most nem sorolja fel ezt az eszközt. Frissítse az eszközeit, és próbálja újra.',
+  'mcp.perm.shared':
+    'A kiszolgáló egy másik eszközének ugyanaz a neve az asszisztens számára: mindkettőre a két engedélyük közül a szigorúbb érvényes.',
+  'mcp.perm.kept':
+    'Eszközök, amelyeket a kiszolgáló most nem sorol fel, de engedélyük megmaradt: {count}. A „Mindig kérdez” és a „Letiltás” újra érvényes, ha felsorolja őket; a „Mindig engedélyez” az eszközzel együtt megszűnik.',
+  'mcp.perm.forget': 'Elfelejtés',
+  'mcp.now.assistant': 'Most, az asszisztensnek: {what}',
+  'mcp.now.app': 'Most, az alkalmazásának: {what}',
+  'mcp.effect.runs': 'kérdés nélkül fut',
+  'mcp.effect.asks': 'először megkérdezi',
+  'mcp.effect.blocked': 'letiltva',
   'mcp.skills': 'A kiszolgáló készségei',
   'mcp.skillsFor': 'A(z) {name} kiszolgáló készségei',
   'mcp.skillsNote':
@@ -662,7 +696,7 @@ const hu: Catalog = {
   'mcp.apps': 'A kiszolgáló alkalmazásai',
   'mcp.appsFor': 'A(z) {name} kiszolgáló alkalmazásai',
   'mcp.appsNote':
-    'Egy eszköz saját felülete, a csevegésben jelenik meg egy elkülönített keretben, másik webhelyen (agent-demo-apps.dudko.workers.dev): nem olvashatja ezt a csevegést, a kulcsait és a fájljait. Az eszközei az eszközökre választott engedélyt követik: Auto módban kérdés nélkül futnak, Kérdez módban egy változtatás az Ön válaszára vár, Csak olvasás módban elutasításra kerül. Alapértelmezés szerint ki.',
+    'Egy eszköz saját felülete, a csevegésben jelenik meg egy elkülönített keretben, másik webhelyen (agent-demo-apps.dudko.workers.dev): nem olvashatja ezt a csevegést, a kulcsait és a fájljait. Az eszközei az eszközökre választott engedélyt követik: Auto módban kérdés nélkül futnak, Kérdez módban egy változtatás az Ön válaszára vár, Csak olvasás módban elutasításra kerül. Az alábbi listában egy eszköznek adott engedély elsőbbséget élvez a móddal szemben. Alapértelmezés szerint ki.',
   'mcp.questionsNote':
     'Egy eszközhívás közben a kiszolgáló megkérheti, hogy töltsön ki egy űrlapot. A válasza csak ahhoz a kiszolgálóhoz megy: soha nem az asszisztenshez, és nem tároljuk.',
   'mcp.err.url':

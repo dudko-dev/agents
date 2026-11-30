@@ -129,7 +129,17 @@ export interface RestoreResult {
   chats?: Outcome<{ added: number; updated: number; kept: number }>
   files?: Outcome<{ added: number; renamed: number; same: number }>
   skills?: Outcome<{ added: number; replaced: number; kept: number }>
-  mcp?: Outcome<{ added: number; kept: number; signIn: number; noHeaders: number }>
+  /**
+   * `allowed`: the "Always allow" choices the servers added bring back with them (their tools'
+   * permissions come with the record) - said in the result, never taken silently.
+   */
+  mcp?: Outcome<{
+    added: number
+    kept: number
+    signIn: number
+    noHeaders: number
+    allowed: number
+  }>
   facts?: Outcome<{ added: number; kept: number; full: number }>
   lessons?: Outcome<{ added: number; kept: number; full: number }>
   models?: Outcome<{ restored: number }>
@@ -241,7 +251,7 @@ const restoreMcp = (
   target: RestoreTarget,
 ) =>
   allOrNothing(async (undo) => {
-    const counts = { added: 0, kept: 0, signIn: 0, noHeaders: 0 }
+    const counts = { added: 0, kept: 0, signIn: 0, noHeaders: 0, allowed: 0 }
     const list = target.mcp.read()
     const next = [...list]
     for (const server of servers) {
@@ -261,6 +271,7 @@ const restoreMcp = (
       }
       next.push(record)
       counts.added += 1
+      counts.allowed += Object.values(record.toolPermissions).filter((p) => p === 'allow').length
       if (record.auth === 'oauth') counts.signIn += 1
       if (record.auth === 'headers') {
         const headers = keys?.mcpHeaders[server.id]
