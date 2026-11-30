@@ -201,10 +201,12 @@ const effectOf = (
  * person's choices (`ToolOutcome`: the rule its key has, as the agent is built with it - not the
  * stored choice) - the core's own order (`decideToolPermission`: a rule wins over the mode): for
  * the assistant's calls, and for its app's (refused by name when blocked - `guardAppCalls` -,
- * else `approveAppToolCall`: the same rules, with 'autopilot' raised to 'ask-writes' - an app
- * never writes silently). `tests/mcp-permissions.test.ts` checks it against the core's gate - a
- * real agent's `approveAppToolCall` for the app - mode by mode. `model` is absent when the model
- * is never offered the tool, `app` when no app can call it.
+ * else `approveAppToolCall`: the same mode and rules - Auto asks nothing, apps included, the
+ * owner's decision of 2026-11-30; an 'ask' or 'deny' rule still wins). `tests/mcp-permissions.
+ * test.ts` checks it against the core's gate - a real agent's `approveAppToolCall` for the app -
+ * mode by mode. `model` is absent when the model is never offered the tool, `app` when no app can
+ * call it. (An app's "Always allow" is not here: the app's own `APP_TOOL_GRANTS`, forgotten when
+ * a tool is set to "Always ask" - `newlyAsked`.)
  */
 export const toolEffects = (
   tool: Pick<ListedTool, 'mounted' | 'readOnly' | 'appCallable'>,
@@ -214,9 +216,7 @@ export const toolEffects = (
   ...(tool.mounted ? { model: effectOf(outcome.rule, tool.readOnly, mode) } : {}),
   ...(tool.appCallable
     ? {
-        app: outcome.appBlocked
-          ? 'blocked'
-          : effectOf(outcome.rule, tool.readOnly, mode === 'autopilot' ? 'ask-writes' : mode),
+        app: outcome.appBlocked ? 'blocked' : effectOf(outcome.rule, tool.readOnly, mode),
       }
     : {}),
 })
@@ -274,6 +274,21 @@ export const guardAppCalls = <T extends AppsConnectionLike>(
 export const sameConnection = (a: McpServerRecord, b: McpServerRecord): boolean =>
   JSON.stringify({ ...a, toolPermissions: undefined }) ===
   JSON.stringify({ ...b, toolPermissions: undefined })
+
+/**
+ * Whether a change of a record's choices sets a tool to "Always ask" that was not: then every
+ * "Always allow" given to an app on this page is forgotten (`forgetAppGrants`). The core answers
+ * an 'ask' rule with an app's grant ("Always allow" was the answer to that question), but a grant
+ * given BEFORE the rule answered the mode's question, not the person's "ask every time".
+ */
+export const newlyAsked = (
+  before: Readonly<Record<string, McpToolPermission>> | undefined,
+  after: Readonly<Record<string, McpToolPermission>>,
+): boolean =>
+  Object.entries(after).some(
+    ([name, choice]) =>
+      choice === 'ask' && !(before && Object.hasOwn(before, name) && before[name] === 'ask'),
+  )
 
 /**
  * Whether a consent card may offer "Always allow" for this tool: not when the person chose

@@ -82,7 +82,7 @@ test('every tool the server lists, with its badges - the app-only one too; Refre
 
   // Apps off: every tool is the model's (as before), and the one with an interface says it is
   // not shown.
-  await expect(docs.locator('.mcp-tool')).toHaveCount(8)
+  await expect(docs.locator('.mcp-tool')).toHaveCount(10)
   await expect(toolOf(page, 'docs__flights_search').locator('[data-badge="app"]')).toHaveText(
     'has an interface',
   )
@@ -105,7 +105,7 @@ test('every tool the server lists, with its badges - the app-only one too; Refre
   await expect(docs.getByRole('status')).toHaveText('Connected')
   // Connected again: the list is drawn anew, closed.
   await docs.locator('summary').click()
-  await expect(docs.locator('.mcp-tool')).toHaveCount(8)
+  await expect(docs.locator('.mcp-tool')).toHaveCount(10)
   const refresh = toolOf(page, 'docs__flights_refresh')
   await expect(refresh).toContainText('for the app only')
   await expect(refresh.locator('.mono')).toHaveText('flights.refresh')
@@ -136,7 +136,7 @@ test('every tool the server lists, with its badges - the app-only one too; Refre
     .toBeGreaterThan(lists)
   expect(methods(server).filter((m) => m === 'initialize').length).toBe(initializes)
   await expect(docs.getByRole('status')).toHaveText('Connected')
-  await expect(docs.locator('.mcp-tool')).toHaveCount(8)
+  await expect(docs.locator('.mcp-tool')).toHaveCount(10)
 })
 
 test('a server that does not answer: "Connect again", no tools; the card at every width', async ({
@@ -198,7 +198,7 @@ test('per tool: "Always allow" on a write runs without a card in Ask; "Always as
 
   // Auto: the read-only tool still asks.
   await page.locator('.awr-mode').click()
-  await page.getByRole('menuitemradio', { name: /^Auto Run every/ }).click()
+  await page.getByRole('menuitemradio', { name: /^Auto Never ask/ }).click()
   await expect(page.locator('.awr-mode')).toHaveClass(/awr-mode--autopilot/)
   await send(page, 'read it')
   const card = page.locator('.awr-approval').first()

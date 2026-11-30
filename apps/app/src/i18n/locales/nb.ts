@@ -644,7 +644,7 @@ const nb: Catalog = {
   'mcp.tools': 'Verktøy: {count}',
   'mcp.readOnly': 'skrivebeskyttet',
   'mcp.toolsNote':
-    'Hvert verktøy følger chattens tillatelsesmodus (nå: {mode}) med mindre du gir det en egen tillatelse. Blokkert: assistenten får det ikke tilbudt, og kall fra appen dens avvises. En endring gjelder fra neste melding.',
+    'Hvert verktøy følger chattens tillatelsesmodus (nå: {mode}) med mindre du gir det en egen tillatelse. Appens kall følger samme modus. «Spør alltid» spør hver gang, også i Auto, og en apps tidligere «Tillat alltid» glemmes. Blokkert: assistenten får det ikke tilbudt, og kall fra appen dens avvises. En endring gjelder fra neste melding.',
   'mcp.tool.appOnly': 'bare for appen',
   'mcp.tool.destructive': 'kan slette data',
   'mcp.tool.hasApp': 'har et grensesnitt',

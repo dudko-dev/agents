@@ -514,7 +514,9 @@ the row says what happens now under the chat's mode, for the assistant and for t
 "Block": the assistant is not offered the tool at all, and an app's call to it is refused before
 anything is sent. The row says what the tool really gets (two tools that share a name for the
 assistant - a list written by hand - take the stricter of their choices, and the row says that
-too). A tool set to "Always ask" gets no "Always allow" on its consent card. The choices are kept
+too). A tool set to "Always ask" gets no "Always allow" on its consent card, and setting it
+makes every app on the page forget the "Always allow" it was given earlier (that answered the
+mode's question, not this one) - the next call asks. The choices are kept
 with the server (by its record, not its name: a server removed and another added under the same
 name starts with none), follow in other tabs, go into a backup (a restored server brings its
 choices back, and the result says how many "Always allow" came with it) and leave with the
@@ -560,9 +562,10 @@ then the app connects again, declaring the extension, and such a tool's interfac
 chat under its answer. It runs in a sandboxed frame on ANOTHER site,
 `https://agent-demo-apps.dudko.workers.dev` (a page of this project, `apps/app-sandbox`): it
 cannot read the chat, your keys, your files or anything the app keeps; what it stores is its own.
-Every tool it asks to run goes through the same consent as the assistant's - the tool's own
-permission included -, except that in Auto a tool that is not read-only still asks first
-(labelled as the app's); a link it wants opened or a message it offers for your box waits for your
+Every tool it asks to run goes through the same consent as the assistant's (labelled as the
+app's): the chat's mode - Auto asks nothing, an app's calls included - and, before it, the tool's
+own permission ("Always ask" asks even under Auto, "Block" refuses before anything is sent); a
+link it wants opened or a message it offers for your box waits for your
 click. It cannot go full screen, save files or ask the model anything. If that page cannot be
 reached, the app is not run (the frame says so) - nothing is loosened to run it here.
 

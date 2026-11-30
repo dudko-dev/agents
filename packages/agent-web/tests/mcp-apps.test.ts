@@ -1349,6 +1349,8 @@ test('listed: every listed tool, mounted or not - the app-only ones too - in eac
           'flights.search',
           'flights.book',
           'flights.refresh',
+          'flights.hold',
+          'flights.cancel',
           'flights.admin',
           'flights.bad',
         ],
@@ -1367,6 +1369,9 @@ test('listed: every listed tool, mounted or not - the app-only ones too - in eac
       assert.equal(l['secret'].destructive, false)
       assert.equal(l['echo'].readOnly, false)
       assert.equal(l['echo'].destructive, true)
+      // A write that says it is not destructive, and one that says it is.
+      assert.equal(l['flights.hold'].destructive, false)
+      assert.equal(l['flights.cancel'].destructive, true)
       // The interface it declares is told whatever the mode (described only).
       assert.equal(l['flights.search'].app, TRAVEL_APP_URI)
       assert.equal(l['flights.admin'].app, undefined)
@@ -1395,7 +1400,7 @@ test('listed: every listed tool, mounted or not - the app-only ones too - in eac
     const before = on.listed
     await on.refreshServer('wx')
     assert.equal(on.listed, before)
-    assert.equal(on.listed.length, 8)
+    assert.equal(on.listed.length, 10)
   } finally {
     await Promise.all([on.close(), off.close(), declined.close()])
     await server.close()

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import {
+  appGrantKey,
   createAgent,
   decideToolPermission,
   ToolDeniedError,
@@ -15,6 +16,7 @@ import {
   isDestructive,
   mayRemember,
   mcpToolRules,
+  newlyAsked,
   pruneToolPermissions,
   sameConnection,
   strictestOf,
@@ -235,11 +237,23 @@ describe('MCP tool permissions: a tool that disappears', () => {
   })
 })
 
+/** An app's call of `docs__t`, as the React package's frame asks the gate. */
+const appCall = (readOnly: boolean) => ({
+  tool: 'docs__t',
+  toolName: 't',
+  server: 'docs',
+  serverId: 'conn-1',
+  resourceUri: 'ui://docs/app.html',
+  input: {},
+  readOnly,
+})
+
 /** What a real agent's gate does with an app's call: runs, asks first, or refuses. */
 const appGate = async (
   mode: (typeof TOOL_APPROVAL_MODES)[number],
   rule: 'allow' | 'ask' | 'deny' | undefined,
   readOnly: boolean,
+  grants?: Set<string>,
 ): Promise<'runs' | 'asks' | 'blocked'> => {
   let asked = false
   const agent = await createAgent({
@@ -255,14 +269,12 @@ const appGate = async (
     },
   })
   try {
-    await agent.approveAppToolCall({
-      tool: 'docs__t',
-      toolName: 't',
-      server: 'docs',
-      resourceUri: 'ui://docs/app.html',
-      input: {},
-      readOnly,
-    })
+    await agent.approveAppToolCall(
+      appCall(readOnly),
+      undefined,
+      undefined,
+      grants ? { remembered: grants } : undefined,
+    )
   } catch (err) {
     assert.ok(err instanceof ToolDeniedError, String(err))
     assert.equal(asked, false, 'a refusal that asked first')
@@ -321,6 +333,39 @@ describe('MCP tool permissions: what the row says happens now', () => {
         ).app,
         'blocked',
       )
+  })
+
+  test("guard: a per-tool rule reaches an app's calls - 'deny' refuses, 'ask' asks even under Auto", async () => {
+    // Auto asks an app nothing (the merged gate)...
+    assert.equal(await appGate('autopilot', undefined, false), 'runs')
+    // ...but the person's rule for the tool still decides.
+    assert.equal(await appGate('autopilot', 'deny', true), 'blocked')
+    assert.equal(await appGate('autopilot', 'ask', true), 'asks')
+    assert.equal(await appGate('autopilot', 'ask', false), 'asks')
+    for (const readOnly of [true, false]) {
+      const app = { mounted: false, readOnly, appCallable: true }
+      assert.equal(
+        toolEffects(app, { rule: 'deny', appBlocked: false }, 'autopilot').app,
+        'blocked',
+      )
+      assert.equal(toolEffects(app, { rule: 'ask', appBlocked: false }, 'autopilot').app, 'asks')
+      assert.equal(toolEffects(app, { appBlocked: false }, 'autopilot').app, 'runs')
+    }
+  })
+
+  test('guard: "Always ask" set after an app\'s "Always allow" asks again once the grants are forgotten', async () => {
+    // The core lets an app's grant answer an 'ask' rule ("Always allow" was the answer to it)...
+    const grants = new Set([appGrantKey(appCall(false))])
+    assert.equal(await appGate('ask-writes', 'ask', false, grants), 'runs')
+    // ...so a tool newly set to "Always ask" makes the app forget its grants (`newlyAsked`).
+    assert.equal(newlyAsked({ t: 'allow' }, { t: 'ask' }), true)
+    assert.equal(newlyAsked(undefined, { t: 'ask' }), true)
+    assert.equal(newlyAsked({}, { t: 'ask' }), true)
+    assert.equal(newlyAsked({ t: 'ask' }, { t: 'ask' }), false)
+    assert.equal(newlyAsked({ t: 'ask' }, { t: 'deny' }), false)
+    assert.equal(newlyAsked({}, { t: 'deny', u: 'allow' }), false)
+    grants.clear()
+    assert.equal(await appGate('ask-writes', 'ask', false, grants), 'asks')
   })
 
   test("the row reads what the tool GETS: a shared key's stricter rule, not the stored choice", () => {

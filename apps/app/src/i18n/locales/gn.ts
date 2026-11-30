@@ -645,7 +645,7 @@ const gn: Catalog = {
   'mcp.tools': 'Herramienta-kuéra: {count}',
   'mcp.readOnly': 'oñemoñe’ẽ añoite',
   'mcp.toolsNote':
-    'Opa tembipuru omoirũ chat ñemoneĩ reko (ko’ágã: {mode}), ndereme’ẽiramo chupe iñemoneĩ tee. Jejokopyre: ndojeikuave’ẽi pytyvõhárape, ha oñemboyke iaplicación ñehenói. Pe ñemoambue oiko ñe’ẽmondo upéi guive.',
+    'Opa tembipuru omoirũ chat ñemoneĩ reko (ko’ágã: {mode}), ndereme’ẽiramo chupe iñemoneĩ tee. Iapp ñehenói osegi upe reko voi. “Eporandu tapiaite” oporandu jave, Auto-pe jepe, ha app “Emoneĩ tapiaite” yma guare oñembyesarái. Jejokopyre: ndojeikuave’ẽi pytyvõhárape, ha oñemboyke iaplicación ñehenói. Pe ñemoambue oiko ñe’ẽmondo upéi guive.',
   'mcp.tool.appOnly': 'aplicación peguarã añoite',
   'mcp.tool.destructive': 'ikatu omboguete marandu',
   'mcp.tool.hasApp': 'oguereko ojehechakuaáva',

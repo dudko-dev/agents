@@ -780,8 +780,9 @@ its own.
   neither sees nor calls it, whatever agent the chat holds); `outcomes` - what each listed tool
   GETS (the rule its key has, `appBlocked`, `shared`), which the manager hands the row
   (`McpToolView`) - and `toolEffects` turns into what the row says happens now, never from the
-  stored choice alone - the core's order, an app's with 'autopilot' raised to 'ask-writes', checked
-  against the core's `decideToolPermission` and a REAL agent's `approveAppToolCall`, mode by mode;
+  stored choice alone - the core's order, an app's the same (Auto asks nothing, apps included -
+  the owner's decision of 2026-11-30, #179; a rule's 'ask' / 'deny' still wins), checked against
+  the core's `decideToolPermission` and a REAL agent's `approveAppToolCall`, mode by mode;
   `pruneToolPermissions` - a tool a listing no longer has loses its "Always allow" (a new tool of
   that name never inherits one) and KEEPS its "Always ask" / "Block" (no rule while it is absent;
   they hold when it comes back - a server cannot shed a Block by leaving the tool out once; the
@@ -789,7 +790,10 @@ its own.
   them" (`forgetUnlisted`); `sameConnection` - a change of permissions only, here or in another tab,
   rebuilds the agent (`version`) and never reconnects; `mayRemember` - a consent card offers no
   "Always allow" for a tool set to "Always ask" (`ChatScreen`'s `ApprovalPrompt`: a remembered
-  grant wins over a rule in the core's gate). `setToolPermission` refuses, with the reason the row
+  grant wins over a rule in the core's gate) - and `newlyAsked`: a tool newly set to "Always ask"
+  (here, or another tab's change at `sync`) empties `APP_TOOL_GRANTS` (`mcp/app-grants.ts`, the
+  set `use-app-agent` hands `useAgent` as `appToolGrants`): the core lets an app's grant answer an
+  'ask' rule, and one given before the rule answered the mode's question, not the person's. `setToolPermission` refuses, with the reason the row
   shows, a tool the server does not list now and a choice the list could not keep
   (`toolPermissionProblem`: the very checks `parseToolPermissions` applies on every read - the
   name, the cap). Stored, synced and backed up with the record (`parseToolPermissions` on every
@@ -801,7 +805,8 @@ its own.
   `tests/mcp-permissions.test.ts`, `tests/mcp-manager.test.ts` (the manager over a real server:
   by record id, the prune, the refusals, the app router) - each with a mutation check -,
   `e2e/mcp-permissions.spec.ts`, `e2e/mcp-apps.spec.ts` (an app's Blocked call never reaches the
-  server; "Always ask" asks for a read, no "Always allow" on the card)),
+  server and "Always ask" asks for a read under Auto, no "Always allow" on the card; an app's
+  "Always allow", then "Always ask": asked again)),
   `use-mcp` (loads the manager's chunk only when there is a server - one added in
   another tab counts, `useHasServers` - or the MCP settings are open). Elicitation (a server's
   question to the person during a tool call) is ON for every server, FORMS ONLY

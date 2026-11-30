@@ -659,7 +659,7 @@ const it: Catalog = {
   'mcp.tools': 'Strumenti: {count}',
   'mcp.readOnly': 'sola lettura',
   'mcp.toolsNote':
-    'Ogni strumento segue la modalità di autorizzazione della chat (ora: {mode}), a meno che tu non gli dia un’autorizzazione propria. Bloccato: non viene offerto all’assistente e le chiamate della sua app vengono rifiutate. Una modifica vale dal messaggio successivo.',
+    'Ogni strumento segue la modalità di autorizzazione della chat (ora: {mode}), a meno che tu non gli dia un’autorizzazione propria. Le chiamate della sua app seguono la stessa modalità. «Chiedi sempre» chiede ogni volta, anche in Auto, e un «Consenti sempre» dato prima a un’app viene dimenticato. Bloccato: non viene offerto all’assistente e le chiamate della sua app vengono rifiutate. Una modifica vale dal messaggio successivo.',
   'mcp.tool.appOnly': 'solo per l’app',
   'mcp.tool.destructive': 'può cancellare dati',
   'mcp.tool.hasApp': 'ha un’interfaccia',

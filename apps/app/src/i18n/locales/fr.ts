@@ -671,7 +671,7 @@ const fr: Catalog = {
   'mcp.tools': 'Outils : {count}',
   'mcp.readOnly': 'lecture seule',
   'mcp.toolsNote':
-    'Chaque outil suit le mode d’autorisation de la discussion (actuellement : {mode}), sauf si vous lui donnez sa propre autorisation. Bloqué : il n’est pas proposé à l’assistant, et les appels de son app sont refusés. Un changement s’applique à partir du message suivant.',
+    'Chaque outil suit le mode d’autorisation de la discussion (actuellement : {mode}), sauf si vous lui donnez sa propre autorisation. Les appels de son app suivent le même mode. « Toujours demander » demande à chaque fois, même en Auto, et un « Toujours autoriser » donné plus tôt à une app est oublié. Bloqué : il n’est pas proposé à l’assistant, et les appels de son app sont refusés. Un changement s’applique à partir du message suivant.',
   'mcp.tool.appOnly': 'pour l’app uniquement',
   'mcp.tool.destructive': 'peut supprimer des données',
   'mcp.tool.hasApp': 'a une interface',

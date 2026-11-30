@@ -659,7 +659,7 @@ const hu: Catalog = {
   'mcp.tools': 'Eszközök: {count}',
   'mcp.readOnly': 'csak olvasás',
   'mcp.toolsNote':
-    'Minden eszköz a csevegés engedélyezési módját követi (most: {mode}), hacsak nem ad neki saját engedélyt. Letiltva: az asszisztens nem kapja meg, és az alkalmazása hívásait elutasítja. A módosítás a következő üzenettől érvényes.',
+    'Minden eszköz a csevegés engedélyezési módját követi (most: {mode}), hacsak nem ad neki saját engedélyt. Az alkalmazása hívásai ugyanazt a módot követik. A „Mindig kérdez” minden alkalommal kérdez, Auto módban is, és egy alkalmazás korábbi „Mindig engedélyez” beállítása elfelejtődik. Letiltva: az asszisztens nem kapja meg, és az alkalmazása hívásait elutasítja. A módosítás a következő üzenettől érvényes.',
   'mcp.tool.appOnly': 'csak az alkalmazásnak',
   'mcp.tool.destructive': 'törölhet adatokat',
   'mcp.tool.hasApp': 'van felülete',

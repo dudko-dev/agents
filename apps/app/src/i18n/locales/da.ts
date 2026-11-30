@@ -641,7 +641,7 @@ const da: Catalog = {
   'mcp.tools': 'Værktøjer: {count}',
   'mcp.readOnly': 'skrivebeskyttet',
   'mcp.toolsNote':
-    'Hvert værktøj følger chattens tilladelsestilstand (nu: {mode}), medmindre du giver det sin egen tilladelse. Blokeret: assistenten får det ikke tilbudt, og dets apps kald afvises. En ændring gælder fra næste besked.',
+    'Hvert værktøj følger chattens tilladelsestilstand (nu: {mode}), medmindre du giver det sin egen tilladelse. Dens apps kald følger samme tilstand. “Spørg altid” spørger hver gang, også i Auto, og en apps tidligere “Tillad altid” glemmes. Blokeret: assistenten får det ikke tilbudt, og dets apps kald afvises. En ændring gælder fra næste besked.',
   'mcp.tool.appOnly': 'kun til appen',
   'mcp.tool.destructive': 'kan slette data',
   'mcp.tool.hasApp': 'har en brugerflade',

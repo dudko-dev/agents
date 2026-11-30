@@ -648,7 +648,7 @@ const cs: Catalog = {
   'mcp.tools': 'Nástroje: {count}',
   'mcp.readOnly': 'jen pro čtení',
   'mcp.toolsNote':
-    'Každý nástroj se řídí režimem oprávnění chatu (nyní: {mode}), pokud mu nedáte vlastní oprávnění. Zablokovaný: asistentovi se nenabízí a volání jeho aplikace se odmítají. Změna platí od další zprávy.',
+    'Každý nástroj se řídí režimem oprávnění chatu (nyní: {mode}), pokud mu nedáte vlastní oprávnění. Volání jeho aplikace se řídí stejným režimem. „Vždy se ptát“ se ptá pokaždé, i v režimu Auto, a dřívější „Vždy povolit“ aplikace se zapomene. Zablokovaný: asistentovi se nenabízí a volání jeho aplikace se odmítají. Změna platí od další zprávy.',
   'mcp.tool.appOnly': 'jen pro aplikaci',
   'mcp.tool.destructive': 'může mazat data',
   'mcp.tool.hasApp': 'má rozhraní',

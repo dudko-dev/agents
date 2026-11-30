@@ -669,7 +669,7 @@ const de: Catalog = {
   'mcp.tools': 'Tools: {count}',
   'mcp.readOnly': 'nur lesend',
   'mcp.toolsNote':
-    'Jedes Tool folgt dem Berechtigungsmodus des Chats (jetzt: {mode}), außer Sie geben ihm eine eigene Berechtigung. Gesperrt: Dem Assistenten wird es nicht angeboten, und Aufrufe seiner App werden abgelehnt. Eine Änderung gilt ab der nächsten Nachricht.',
+    'Jedes Tool folgt dem Berechtigungsmodus des Chats (jetzt: {mode}), außer Sie geben ihm eine eigene Berechtigung. Die Aufrufe seiner App folgen demselben Modus. „Immer fragen“ fragt jedes Mal, auch unter „Auto“, und ein früheres „Immer erlauben“ einer App wird vergessen. Gesperrt: Dem Assistenten wird es nicht angeboten, und Aufrufe seiner App werden abgelehnt. Eine Änderung gilt ab der nächsten Nachricht.',
   'mcp.tool.appOnly': 'nur für die App',
   'mcp.tool.destructive': 'kann Daten löschen',
   'mcp.tool.hasApp': 'hat eine Oberfläche',

@@ -659,7 +659,7 @@ const ptBR: Catalog = {
   'mcp.tools': 'Ferramentas: {count}',
   'mcp.readOnly': 'somente leitura',
   'mcp.toolsNote':
-    'Cada ferramenta segue o modo de permissão do chat (agora: {mode}), a menos que você dê a ela uma permissão própria. Bloqueada: não é oferecida ao assistente, e as chamadas do app dela são recusadas. A mudança vale a partir da próxima mensagem.',
+    'Cada ferramenta segue o modo de permissão do chat (agora: {mode}), a menos que você dê a ela uma permissão própria. As chamadas do app dela seguem o mesmo modo. “Sempre perguntar” pergunta toda vez, mesmo no Auto, e um “Sempre permitir” dado antes a um app é esquecido. Bloqueada: não é oferecida ao assistente, e as chamadas do app dela são recusadas. A mudança vale a partir da próxima mensagem.',
   'mcp.tool.appOnly': 'só para o app',
   'mcp.tool.destructive': 'pode apagar dados',
   'mcp.tool.hasApp': 'tem uma interface',
