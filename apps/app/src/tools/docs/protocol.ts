@@ -53,13 +53,19 @@ export type ScanPage =
       mediaType: string
       width: number
       height: number
+      /** The page drew more pictures than are composed (`SCAN_LIMITS.maxDraws`): its largest. */
+      largestOnly?: true
     }
   | {
       kind: 'page'
       page: number
       ok: false
-      /** `no-picture`: the page draws none; `too-large`: over `maxSourcePixels`; `failed`. */
-      reason: 'no-picture' | 'too-large' | 'failed'
+      /**
+       * `no-picture`: the page draws none; `too-large`: over `maxSourcePixels`; `protected`: the
+       * PDF is encrypted (a password or restrictions) - its streams cannot be measured, so they
+       * are not decoded; `failed`.
+       */
+      reason: 'no-picture' | 'too-large' | 'protected' | 'failed'
     }
 
 /** The scan worker → the page: a page as it is done, then `done` (or `failed`: none after it). */

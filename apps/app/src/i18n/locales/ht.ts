@@ -192,6 +192,8 @@ const ht: Catalog = {
   'pdf.scanReading': 'Ap li eskanè {name}: paj {page} sou {total}',
   'pdf.scanStop': 'Kanpe',
   'pdf.scanUnreadable': 'PDF sa a se yon eskanè, e pa gen okenn paj ladan l ki te ka li kòm foto.',
+  'pdf.scanProtected':
+    'PDF sa a pwoteje ak modpas oswa li gen restriksyon, kidonk paj eskane li yo pa ka li isit la. Yon kopi ki anrejistre san pwoteksyon (pa egzanp, enprime an PDF) ka li.',
   'pdf.scanStopped': 'Kanpe: anyen nan {name} pa te tache.',
   'pdf.failed': 'Nou pa t ka li PDF sa a. Li ka domaje, pwoteje ak yon modpas oswa twò gwo.',
   'att.noImages':
