@@ -223,7 +223,7 @@ every render, tells it to rebuild when `deps` change, reads its snapshot through
 `useSyncExternalStore` and disposes it on unmount (StrictMode's second mount gets a new one). A
 front end of another framework wraps the same controller (see that package's README).
 
-`useAgent(config, options)` returns the full [`AgentUiState`](src/types.ts) plus:
+`useAgent(config, options)` returns the full [`AgentUiState`](https://github.com/dudko-dev/agents/blob/main/packages/agent-web-ui/src/types.ts) plus:
 
 | Field | Description |
 | --- | --- |
@@ -246,7 +246,7 @@ front end of another framework wraps the same controller (see that package's REA
 | `pendingApprovals`, `approve(id, { remember })`, `deny(id)` | tool consent (a request made by a helper the model started carries `subagent: { id, depth, name?, role? }`). A request the core stops waiting for - no decision within `toolApproval.timeoutMs` (default five minutes), the run stopped - is settled by the core and leaves the list; a late `approve` does nothing |
 | `pendingQuestions`, `answerQuestion(id, answer)` | the model's questions to the person (the core's `ask_user`, with `askUser` on in the config - see [Questions from the agent](#questions-from-the-agent--ask_user)): the ones waiting in THIS tab, oldest first (`PendingQuestion`: the core's request - `id`, `question`, `options`, `multiple`, `allowOther`, `step?`, `subagent?` - plus `expiresAt`). `answerQuestion` takes `{ choice: [label] }`, `{ other: text }` or `{ declined: true }` and returns false when the question is no longer waiting. How each ended is `questions` (`QuestionView[]`; never what was typed) |
 | `approvalMode` / `setApprovalMode(mode)` | the autopilot switch, live |
-| `approveAppToolCall(call, signal)` / `sampleForApp(request, approve, signal)` | for MCP Apps: an app's tool call (`AppToolCall`: the core's request plus `frame`, the asking frame's id, put on the request's `app`) through the agent's consent gate (its mode and rules, as for the model - autopilot asks nothing; a `'deny'` rule and Read-only decided before "Always allow", which is kept per app and connection for the page's life, `appToolGrants`); an app's `sampling/createMessage` answered by the agent's model (the core's `Agent.sampleForApp`: checked, rate-limited, put to `approve`, no tools, none of the chat; its tokens count in `totalUsage` only, the answer goes to the caller only) - `<AgentChat>` wires both |
+| `approveAppToolCall(call, signal)` / `sampleForApp(request, approve, signal)` | for MCP Apps: an app's tool call (`AppToolCall`: the core's request plus `frame`, the asking frame's id, put on the request's `app`) through the agent's consent gate (its mode and rules, as for the model - autopilot asks nothing with core 0.0.53 or later, an older core still asks before an app's write; a `'deny'` rule and Read-only decided before "Always allow", which is kept per app and connection for the page's life, `appToolGrants`); an app's `sampling/createMessage` answered by the agent's model (the core's `Agent.sampleForApp`: checked, rate-limited, put to `approve`, no tools, none of the chat; its tokens count in `totalUsage` only, the answer goes to the caller only) - `<AgentChat>` wires both |
 | `compact()` | summarise the stored transcript now |
 | `sessionId` / `loadChat(chat)` | the memory session; switch conversations |
 | `subagents`, `skills`, `discoveredTools`, `compactions`, `budget` | the rest of the run, folded. `subagents` is a **tree**: static subagents and the helpers the model started (`subagents.dynamic`), each node with `parentId` / `depth`, status, model, tokens, tool calls and time; `subagentTree(subagents)` nests it - see [docs/chat.md](docs/chat.md#subagents-and-helpers-the-tree) |
@@ -261,7 +261,8 @@ front end of another framework wraps the same controller (see that package's REA
 switch), `onEvent` (tap the raw event stream), `autoStart`, `maxEvents`,
 `approvals` (route consent requests into the hook; default true), `questions` (answer the
 model's `ask_user` questions in the hook when `askUser` is on without an `onQuestion` of the
-host's; default true), `appToolGrants` (where "Always allow" given to an MCP App's tool is kept:
+host's; default true), `followUp` (a message that came too late for the run, while the answer
+was being written, is sent as the next message when it ends; default true), `appToolGrants` (where "Always allow" given to an MCP App's tool is kept:
 default one set for the page's life, so a rebuilt agent or a remounted chat keeps it and a
 reload forgets it; kept per app and per connection of its server, so a server added again or
 another one under the same name starts with none, and a `'deny'` rule or Read-only still
@@ -513,8 +514,11 @@ const config = { model, tools: { ...myTools, ...mcp.tools } }
 ```
 
 `useMcp` returns `{ status, tools, catalog, instructions, protocol, error, authorizationUrl,
-oauthSupported, completingAuthorization, pendingElicitations, answerElicitation, connect,
-disconnect, authorize, forgetAuthorization, checkOAuthSupport }`. `status` is
+oauthRegistration, oauthSupported, completingAuthorization, pendingElicitations,
+answerElicitation, connect, disconnect, authorize, forgetAuthorization, checkOAuthSupport, apps }`.
+`oauthRegistration` says how the server's OAuth client was registered (`'cimd'` or `'dcr'`) once
+it is connected with OAuth; `apps` is the server's MCP Apps (with `useMcp({ apps: true })`) - pass
+it to `<AgentChat mcpApps>`. `status` is
 `idle | connecting | connected | needs-authorization | error`. `protocol` is the revision
 negotiated with the connected server (`{ server, version, era }`, e.g. `2025-11-25` / `legacy` or
 `2026-07-28` / `modern`; absent until connected, and on a core that does not report it).
@@ -540,6 +544,7 @@ Options:
 | `useMcp({ clientName })` | the MCP client name, and the `client_name` of a dynamic registration |
 | `useMcp({ clientMetadataUrl })` | the URL of a **client ID metadata document** (CIMD) your app hosts, for every OAuth server - see below |
 | `useMcp({ onLog })` | connector log lines |
+| `useMcp({ apps })` | MCP Apps: declare the extension and read the tools' apps (default false); the hook then returns `apps`, and a tool meant for its app only is not in `tools` |
 | `useMcp({ elicitation })` | let a server ask the user something in the middle of a tool call: `true`, or the core's settings `{ url, timeoutMs, maxPerToolCall, maxPerRun, subagents }`. Off by default - see [MCP elicitation](#mcp-elicitation--a-server-asks-the-user) |
 | `connect({ url, name, headers })` | the endpoint, the tool prefix (`"<name>__<tool>"`, default `mcp`), static headers |
 | `connect({ oauth })` | `true`, or `{ redirectUrl, scope, clientName, clientMetadataUrl, registration }` (`McpOAuthOptions`) - each overrides the hook-level value for this server; `registration` is below |
@@ -1005,7 +1010,7 @@ HTML preview's boundary and adds a bridge:
 | full screen only for an app that declared it, right after a click or a key inside its frame; the host's chrome (who asked, Exit, Esc) on top, the focus kept inside; what it waits for drawn in that chrome, above the frame, outside its box (in the panel and the sheet too) | an app taking over the chat unasked, or hiding a prompt |
 | a file: one per request, its name sanitized, programs / scripts / HTML / SVG / XML refused by name and type, 20 MB, a linked file read through its own server only, saved by your page as `application/octet-stream` on the click | path tricks, a page or a program saved in the user's name, a fetch to an address the app chose |
 | sampling: the core's rules (text, no tools, caps, a rate per app), the user shown exactly what the model gets, the answer to the app only | an app spending the user's model unasked, or reading the conversation through it |
-| tool calls through the agent's consent gate - its mode as the person chose it (Auto asks nothing, Ask asks before a write, Read-only refuses it), a per-tool rule over every mode; "always allow" is that app's alone (the tool, the app, that connection of its server), for the page's life, and never outranks a `'deny'` rule or Read-only - only tools of its own server that let apps call them; links only on the user's click; messages only as a draft | an app acting with the user's authority without the person's choice |
+| tool calls through the agent's consent gate - its mode as the person chose it (Auto asks nothing, with core 0.0.53 or later; Ask asks before a write; Read-only refuses it), a per-tool rule over every mode; "always allow" is that app's alone (the tool, the app, that connection of its server), for the page's life, and never outranks a `'deny'` rule or Read-only - only tools of its own server that let apps call them; links only on the user's click; messages only as a draft | an app acting with the user's authority without the person's choice |
 | every "yes" to an app (Allow once / Always allow, Open, Save file, sampling's Allow) armed: it takes a press only after 500 ms on screen, uncovered and still (`PROMPT_ARM_MS`), disarmed when it moves; a press that began before the arming, a key repeat, a key typed elsewhere never count; the focus goes to the prompt's region, never to a button, and never from the message box | a request timed to a keystroke, a held key or a double-click on the app approving itself |
 | the label, the controls, the menu and every prompt drawn by the host outside the frame; inline, the height the app's whole wish (one scroller: the transcript) up to a cap of three heights of the chat, at least 800 px, at most 6000 | an app imitating or covering a control of the chat |
 

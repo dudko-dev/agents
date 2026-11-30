@@ -68,8 +68,11 @@ on them.
 ## Install
 
 ```bash
-npm install @dudko.dev/agent-web ai zod
+npm install @dudko.dev/agent-web
 ```
+
+`ai`, `zod` and `idb` are its dependencies and come with it. Add `zod` to your own package only
+when your code imports it, as the tool examples below do.
 
 Then add **only the providers you use** (all optional peers, dynamically
 imported):
@@ -1213,9 +1216,9 @@ If you do import it:
 - [docs/design.md](docs/design.md) — architecture & rationale.
 - [docs/capabilities.md](docs/capabilities.md) — thinking, limits, compaction,
   caching, skills, tool consent / autopilot, large MCP catalogues, subagents,
-  steering a running agent, several tabs, learning, egress, pipelines, usage, resuming, autonomy, event reference.steering a running agent, learning, egress, usage, resuming, autonomy, event reference.
+  steering a running agent, several tabs, learning, egress, pipelines, usage, resuming, autonomy, event reference.
 - [docs/providers.md](docs/providers.md) — every provider, CORS & direct-vs-proxy.
-- [docs/security.md](docs/security.md) — the token vault, egress, learning and pipelines: threat models.— the token vault, egress and learning: threat models.
+- [docs/security.md](docs/security.md) — the token vault, egress, learning and pipelines: threat models.
 - [docs/tasks.md](docs/tasks.md) — status & roadmap.
 - [`@dudko.dev/agent-web-react`](https://www.npmjs.com/package/@dudko.dev/agent-web-react) —
   React bindings (`useAgent`, `<AgentProvider>`, pre-styled components) ·

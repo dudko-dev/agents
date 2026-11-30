@@ -204,7 +204,7 @@ builds the agent after hydration. Outside a component (an `effectScope`, a Pinia
 `useAgent` creates nothing where there is no `window`. If your store runs on both sides and you
 would rather not call it on the server at all, guard it yourself:
 `if (!import.meta.env.SSR) useAgent(config)` (Nuxt: `import.meta.client`). Keys belong in the
-browser anyway: the core's vault (`IndexedDBCredentialStore`) lives there.
+browser anyway: the core's vault (`VaultCredentialStore`) lives there.
 
 ## One agent for a subtree: `provideAgent` / `injectAgent`
 

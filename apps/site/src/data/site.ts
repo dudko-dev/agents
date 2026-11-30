@@ -72,7 +72,7 @@ export const PACKAGES = [
     where: 'Browser',
     summary:
       'The same loop with no server: bring-your-own-key cloud models or local WebGPU models, an encrypted key vault, HTTP MCP and a virtual file system.',
-    install: `npm install ${agentWeb.name} ai zod`,
+    install: `npm install ${agentWeb.name}`,
     docs: '/docs/browser/',
   },
   {

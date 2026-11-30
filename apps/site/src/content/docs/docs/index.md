@@ -31,7 +31,7 @@ Angular and Svelte packages and the web component are built on it.
 
 ```bash
 npm install @dudko.dev/agent                                      # Node
-npm install @dudko.dev/agent-web ai zod                           # browser
+npm install @dudko.dev/agent-web                                  # browser
 npm install @dudko.dev/agent-web-react @dudko.dev/agent-web       # React
 npm install @dudko.dev/agent-web-vue @dudko.dev/agent-web vue     # Vue
 npm install @dudko.dev/agent-web-angular @dudko.dev/agent-web     # Angular

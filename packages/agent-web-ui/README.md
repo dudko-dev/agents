@@ -335,7 +335,11 @@ How an app runs and what the two modes trade: the React package's
   Markdown with `./markdown`, through the React package's `<Markdown>`.
 - [`apps/app-sandbox`](https://github.com/dudko-dev/agents/tree/main/apps/app-sandbox) - the demo's
   and the app's MCP Apps sandbox page on Cloudflare, `./mcp-app-sandbox` and nothing else.
-- A web component, Vue / Angular / Svelte bindings: built on this package, not on React.
+- [`@dudko.dev/agent-web-element`](https://agent.dudko.dev/docs/element/): the React chat as a web
+  component, with React bundled inside, for a page that has none.
+- [`@dudko.dev/agent-web-vue`](https://agent.dudko.dev/docs/vue/),
+  [`-angular`](https://agent.dudko.dev/docs/angular/) and
+  [`-svelte`](https://agent.dudko.dev/docs/svelte/): thin bindings of `./controller`, no React.
 
 ## License
 
