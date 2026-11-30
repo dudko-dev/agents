@@ -1,3 +1,14 @@
+# 0.0.43 / 2026-11-30
+
+### :tada: Enhancements
+- The files an answer names are shown as files: a workspace path in an inline code span or a Markdown link of a finished answer becomes a chip under it ("Files in this answer"), only when the workspace listing has it, at most 12 - pictures open in the viewer, other kinds preview as `FileChips` does, Download as before. `MessageList` / `AgentChat` `showNamedFiles` (defaults to `showFileChips`), one workspace listing per `MessageList`. Exported: `NamedFileChips`, `pathsNamedIn`, `namedFilesOf`, `workspacePathOf`, `NAMED_FILES_MAX`, `NAMED_FILES_SCAN_MAX`, `NAMED_FILES_TEXT_MAX`, type `NamedFilesOptions`; label `filesNamed` (#167)
+- Dictation says it is listening: a solid `--awr-danger` disc with a stop square, a pulsing ring (still under `prefers-reduced-motion`), the elapsed time over the end of the input (the layout does not move), and a calm finishing state with a spinner. New token `--awr-danger-fg`, label `micListening`; the button's name changes with its state and carries no `aria-pressed` (#167)
+- An MCP app's frame follows the colour scheme the app is told: the iframe element, the shell of both modes and the sandbox page (`?scheme=light|dark`, `MCP_APP_SCHEME_PARAM`, `mcpAppColorScheme`, type `McpAppColorScheme`; `mcpAppSandboxPage(hosts, scheme?)`) declare it, so a dark app with a transparent body sits on the host's dark surface instead of white. Fixed when the frame mounts; a later theme change still reaches the app and never reloads it. Serve the new sandbox page for it to take effect in sandbox mode (#166)
+- An MCP app may compile WebAssembly: its policy carries `'wasm-unsafe-eval'` (never `'unsafe-eval'` - `eval`, `new Function` and string timers stay refused). A tracer, a codec or a parser built to WebAssembly runs in the app's frame (#165)
+
+### :bug: Bug Fixes
+- iOS: the mic hardly changed while listening - a tapped button stays in `:hover`, and the shared hover rule outranked the listening state (#167)
+
 # 0.0.42 / 2026-11-29
 
 ### :bug: Bug Fixes
