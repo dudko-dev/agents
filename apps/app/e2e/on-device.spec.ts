@@ -54,9 +54,9 @@ const noWebGpu = (page: Page) =>
 
 /**
  * A fake adapter with WebLLM's minimum limits, and the device's memory as the browser says it
- * (`memory: undefined`: a browser that does not say - Safari, Firefox).
+ * (`memory: null`: a browser that does not say - Safari, Firefox).
  */
-const fakeGpu = (page: Page, { f16 = true, memory = 8 as number | undefined } = {}) =>
+const fakeGpu = (page: Page, { f16 = true, memory = 8 as number | null } = {}) =>
   page.addInitScript(
     ({ f16, memory, limits }) => {
       const adapter = {
@@ -68,7 +68,7 @@ const fakeGpu = (page: Page, { f16 = true, memory = 8 as number | undefined } = 
         configurable: true,
       })
       Object.defineProperty(Navigator.prototype, 'deviceMemory', {
-        get: () => memory,
+        get: () => memory ?? undefined,
         configurable: true,
       })
     },
@@ -323,7 +323,7 @@ test('a browser that does not say the device’s memory: only the models up to 2
   page,
 }) => {
   const worker = watchWorker(page)
-  await fakeGpu(page, { memory: undefined })
+  await fakeGpu(page, { memory: null })
   await openLocal(page)
   await expect(page.getByTestId('device-memory-unknown')).toContainText(
     'only the models that need at most 2.0 GB of graphics memory are offered',
@@ -383,6 +383,7 @@ test('beside a Local server: both in Settings, each its own provider', async ({
     'data-provider',
     'local',
   )
+  await page.getByRole('button', { name: 'Start chatting' }).click()
   await page.getByRole('button', { name: 'Settings' }).click()
   await expect(page.locator('[data-provider="local"] .prow__name')).toHaveText('Local server')
   await expect(page.locator('[data-provider="webllm"] .prow__name')).toHaveText('On this device')
@@ -444,7 +445,7 @@ test('someone who never opens it never loads the WebLLM chunk', async ({ page })
   await page.getByRole('button', { name: 'Start chatting' }).click()
   const composer = page.locator('.awr-composer2__input')
   await composer.fill('Hi')
-  await composer.press('Enter')
+  await page.getByRole('button', { name: 'Send' }).click()
   // The run over (the composer can send again), whatever is shown of its steps.
   await expect(page.getByText('Answered').first()).toBeAttached({ timeout: 30_000 })
   await page.getByRole('button', { name: 'Settings' }).click()
