@@ -1,3 +1,9 @@
+# 0.0.6 / 2026-11-30
+
+### :tada: Enhancements
+- With `backend` the page fetches nothing of the core: the core is external without side effects in both builds, so no static import of it is left (a bundler leaves the AI SDK and zod out; the browser build never asks the import map for it). The site's support chat went from 1.35 MB (399 KB gzip) to 620 KB (182 KB gzip) on its first open (#214)
+- The bundled chat is `@dudko.dev/agent-web-react` 0.0.49's; depends on `@dudko.dev/agent-web-ui` 0.0.5
+
 # 0.0.5 / 2026-11-30
 
 ### :tada: Enhancements
