@@ -474,6 +474,8 @@ const ptBR: Catalog = {
   'device.consentTitle': 'Baixar {model}?',
   'device.consentText':
     'Cerca de {size} serão baixados de {hosts} (os arquivos do modelo e a biblioteca dele) e guardados neste dispositivo, neste navegador - numa conexão limitada, isso gasta dados. Depois, este modelo responde no dispositivo: o que você escreve para ele não é enviado a lugar nenhum. O app continua enviando o que você ativou - modelos de outros provedores, seus servidores MCP, a busca na web. Exclua o modelo aqui quando quiser.',
+  'device.consentRuntime':
+    'O app também guarda o mecanismo de chat neste dispositivo ({size}), para que o modelo continue funcionando offline depois que o app for atualizado. Ele é apagado junto com o último modelo.',
   'device.consentLicence': 'Ao baixá-lo, você aceita a licença do modelo:',
   'device.licenceLabel': 'Licença dele:',
   'device.nonCommercial':

@@ -3,7 +3,7 @@ import { DEVICE_MODELS, MODEL_HOST, modelFileUrl, type DeviceModel } from './mod
 /**
  * What the on-device worker's RUNTIME (transformers.js and onnxruntime-web) may fetch - nothing
  * from the network but the app's own files. Two gates, both pure, both tested
- * (`tests/ondevice.test.ts`, each with a mutation check):
+ * (`tests/device-models.test.ts`, each with a mutation check):
  *
  * - `runtimeFetch` is `env.fetch`, every request transformers.js makes for a model file (it reads
  *   the cache by itself first). It never reaches the network - it has no network to reach: it
@@ -14,7 +14,7 @@ import { DEVICE_MODELS, MODEL_HOST, modelFileUrl, type DeviceModel } from './mod
  *   imported, so whatever it calls by itself - onnxruntime-web's WebAssembly, transformers.js's
  *   `fetch` bound at import (its Hugging Face hash lookup, its default `env.fetch`) - can reach
  *   the app's own `/assets/` and nothing else. The download keeps the real one, apart
- *   (`ondevice.worker.ts`).
+ *   (`device-models.worker.ts`).
  */
 
 const notHere = () => new Response(null, { status: 404, statusText: 'Not Found' })

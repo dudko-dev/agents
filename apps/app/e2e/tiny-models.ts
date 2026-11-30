@@ -1,4 +1,4 @@
-import { DEVICE_MODELS, modelFileUrl, type DeviceModelId } from '../src/ondevice/models.ts'
+import { DEVICE_MODELS, modelFileUrl, type DeviceModelId } from '../src/device-models/models.ts'
 
 /**
  * TINY models made here, in the test setup - nothing downloaded, nothing committed (the tiny

@@ -1,5 +1,5 @@
 import { embedderFor } from '../agent/embed.ts'
-import { deviceEmbedder } from '../ondevice/adapters.ts'
+import { deviceEmbedder } from '../device-models/adapters.ts'
 import { getWorkspace } from '../files/workspace.ts'
 import { getCredential } from '../state/vault.ts'
 import { isFrozen, onFreeze } from '../state/other-tabs.ts'

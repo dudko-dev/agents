@@ -473,6 +473,8 @@ const pl: Catalog = {
   'device.consentTitle': 'Pobrać {model}?',
   'device.consentText':
     'Około {size} zostanie pobrane z {hosts} (pliki modelu i jego biblioteka) i zachowane na tym urządzeniu, w tej przeglądarce - przy limitowanym łączu zużywa to dane. Potem ten model odpowiada na urządzeniu: to, co do niego piszesz, nie jest nigdzie wysyłane. Aplikacja nadal wysyła to, co włączysz - modele innych dostawców, twoje serwery MCP, wyszukiwanie w sieci. Model możesz tu usunąć w każdej chwili.',
+  'device.consentRuntime':
+    'Aplikacja przechowuje na tym urządzeniu także swój silnik czatu ({size}), aby model działał offline również po aktualizacji aplikacji. Jest usuwany razem z ostatnim modelem.',
   'device.consentLicence': 'Pobierając go, akceptujesz licencję modelu:',
   'device.licenceLabel': 'Jego licencja:',
   'device.nonCommercial':

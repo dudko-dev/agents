@@ -2,7 +2,7 @@ import type { CatalogueRecord } from './catalogue.ts'
 import type { DownloadGate } from './gate.ts'
 
 /**
- * The worker's ONE engine (`on-device.worker.ts`), pure so that it is tested with a fake: which
+ * The worker's ONE engine (`device-chat.worker.ts`), pure so that it is tested with a fake: which
  * model is on the GPU, and every load and every call one after another.
  *
  * - Serialized: a load, a download and a call each wait for the one before to end - two engines

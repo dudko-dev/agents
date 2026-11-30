@@ -144,7 +144,7 @@ export type SemanticResolution =
   | { kind: 'save'; provider: ProviderId; modelId: string }
   | { kind: 'gone'; reason: 'provider' | 'model'; provider: ProviderId; model?: string }
   | { kind: 'gone'; reason: 'unsaved' }
-  /** On, with the model downloaded to this device (`ondevice/`) - saved when it was turned on. */
+  /** On, with the model downloaded to this device (`device-models/`) - saved when it was turned on. */
   | { kind: 'device' }
   /** On with the device, but its model is no longer on this device: it is to be turned OFF. */
   | { kind: 'gone'; reason: 'device' }

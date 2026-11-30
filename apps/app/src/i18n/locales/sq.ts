@@ -467,6 +467,8 @@ const sq: Catalog = {
   'device.consentTitle': 'Të shkarkohet {model}?',
   'device.consentText':
     'Rreth {size} do të shkarkohen nga {hosts} (skedarët e modelit dhe biblioteka e tij) dhe do të ruhen në këtë pajisje, në këtë shfletues - në një lidhje me kufi të dhënash kushton të dhëna. Pastaj ky model përgjigjet në pajisje: ajo që i shkruani nuk dërgohet askund. Aplikacioni vazhdon të dërgojë atë që keni aktivizuar - modelet e ofruesve të tjerë, serverët tuaj MCP, kërkimin në ueb. Fshijeni modelin këtu kurdo.',
+  'device.consentRuntime':
+    'Aplikacioni mban gjithashtu në këtë pajisje motorin e tij të bisedës ({size}), që modeli të vazhdojë të punojë pa lidhje edhe pasi aplikacioni përditësohet. Fshihet bashkë me modelin e fundit.',
   'device.consentLicence': 'Duke e shkarkuar, pranoni licencën e modelit:',
   'device.licenceLabel': 'Licenca e tij:',
   'device.nonCommercial': 'Jo për përdorim tregtar: licenca e tij lejon vetëm kërkim dhe vlerësim.',

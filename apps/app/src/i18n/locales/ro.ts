@@ -475,6 +475,8 @@ const ro: Catalog = {
   'device.consentTitle': 'Descarci {model}?',
   'device.consentText':
     'Aproximativ {size} vor fi descărcați de la {hosts} (fișierele modelului și biblioteca lui) și păstrați pe acest dispozitiv, în acest browser - pe o conexiune cu trafic limitat consumă date. Apoi acest model răspunde pe dispozitiv: ce îi scrii nu se trimite nicăieri. Aplicația trimite în continuare ce ai activat - modele ale altor furnizori, serverele tale MCP, căutarea pe web. Poți șterge modelul aici oricând.',
+  'device.consentRuntime':
+    'Aplicația păstrează pe acest dispozitiv și motorul său de chat ({size}), ca modelul să meargă în continuare offline după actualizarea aplicației. Se șterge odată cu ultimul model.',
   'device.consentLicence': 'Descărcându-l, accepți licența modelului:',
   'device.licenceLabel': 'Licența lui:',
   'device.nonCommercial': 'Nu pentru uz comercial: licența lui permite doar cercetare și evaluare.',

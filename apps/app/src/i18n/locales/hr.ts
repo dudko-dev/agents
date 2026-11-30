@@ -473,6 +473,8 @@ const hr: Catalog = {
   'device.consentTitle': 'Preuzeti {model}?',
   'device.consentText':
     'Oko {size} preuzet će se s {hosts} (datoteke modela i njegova biblioteka) i čuvati na ovom uređaju, u ovom pregledniku - na ograničenoj vezi to troši podatke. Nakon toga ovaj model odgovara na uređaju: ono što mu napišete ne šalje se nikamo. Aplikacija i dalje šalje ono što ste uključili - modele drugih pružatelja, vaše MCP poslužitelje, pretraživanje weba. Model ovdje možete izbrisati bilo kada.',
+  'device.consentRuntime':
+    'Aplikacija na ovom uređaju čuva i svoj pogon za razgovor ({size}), kako bi model radio izvan mreže i nakon ažuriranja aplikacije. Briše se zajedno s posljednjim modelom.',
   'device.consentLicence': 'Preuzimanjem prihvaćate licencu modela:',
   'device.licenceLabel': 'Njegova licenca:',
   'device.nonCommercial':

@@ -455,6 +455,8 @@ const ht: Catalog = {
   'device.consentTitle': 'Telechaje {model}?',
   'device.consentText':
     'Anviwon {size} ap telechaje soti nan {hosts} (fichye modèl la ak bibliyotèk li) epi rete sou aparèy sa a, nan navigatè sa a - sou yon koneksyon limite, sa koute done. Apre sa, modèl sa a reponn sou aparèy la: sa ou ekri l pa voye okenn kote. Aplikasyon an toujou voye sa ou aktive - modèl lòt founisè, sèvè MCP ou yo, rechèch sou entènèt. Ou ka efase modèl la la a nenpòt ki lè.',
+  'device.consentRuntime':
+    'Aplikasyon an kenbe motè chat li tou sou aparèy sa a ({size}), pou modèl la kontinye mache san entènèt apre aplikasyon an fin mete ajou. Li efase ansanm ak dènye modèl la.',
   'device.consentLicence': 'Lè ou telechaje l, ou aksepte lisans modèl la:',
   'device.licenceLabel': 'Lisans li:',
   'device.nonCommercial':

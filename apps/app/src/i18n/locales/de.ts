@@ -481,6 +481,8 @@ const de: Catalog = {
   'device.consentTitle': '{model} herunterladen?',
   'device.consentText':
     'Etwa {size} werden von {hosts} geladen (die Dateien des Modells und seine Bibliothek) und auf diesem Gerät, in diesem Browser, gespeichert - bei begrenztem Datenvolumen kostet das Daten. Danach antwortet dieses Modell auf dem Gerät: Was Sie ihm schreiben, wird nirgendwohin gesendet. Die App sendet weiterhin, was Sie eingeschaltet haben - Modelle anderer Anbieter, Ihre MCP-Server, die Websuche. Sie können das Modell hier jederzeit löschen.',
+  'device.consentRuntime':
+    'Die App behält auch ihre Chat-Engine auf diesem Gerät ({size}), damit das Modell nach einem Update der App offline weiter funktioniert. Sie wird mit dem letzten Modell gelöscht.',
   'device.consentLicence': 'Mit dem Download akzeptieren Sie die Lizenz des Modells:',
   'device.licenceLabel': 'Seine Lizenz:',
   'device.nonCommercial':

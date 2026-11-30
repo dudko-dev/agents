@@ -7,8 +7,8 @@ import {
   resolveVoiceProvider,
   voiceModels,
 } from '../models/voice.ts'
-import { useDeviceModel } from '../ondevice/client.ts'
-import type { DeviceModelId } from '../ondevice/models.ts'
+import { useDeviceModel } from '../device-models/client.ts'
+import type { DeviceModelId } from '../device-models/models.ts'
 import type { ModelInfo, ProviderId } from '../providers/types.ts'
 import type {
   AppSettings,
@@ -18,7 +18,7 @@ import type {
   SettingsPatch,
 } from './settings.ts'
 
-/** Speech to text by the on-device Whisper (`ondevice/`): which model. */
+/** Speech to text by the on-device Whisper (`device-models/`): which model. */
 export interface DeviceSttChoice {
   device: DeviceModelId
 }

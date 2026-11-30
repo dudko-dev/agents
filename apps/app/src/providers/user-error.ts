@@ -36,7 +36,7 @@ const MARKER =
   /\[provider ([a-z]+) (?:(\d{3})(?: ([\w.-]+))?|no-answer|(no-image)(?: ([\w.-]+))?|voice (no-transcript|unreadable|too-long))\]/
 
 /**
- * A transcription on THIS device that failed (`ondevice/adapters.ts`' `deviceMarker`): the
+ * A transcription on THIS device that failed (`device-models/adapters.ts`' `deviceMarker`): the
  * recording refused, the model not here, too slow, or not able to run.
  */
 const DEVICE_MARKER = /\[device (too-long|unreadable|missing|timeout|failed)\]/

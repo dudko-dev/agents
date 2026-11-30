@@ -54,7 +54,10 @@ test('every store the app opens is named by src/storage.ts', () => {
           (arg === 'own' && text.includes('for (const own of ownCaches(')) ||
           // The models' cache, which the service worker only looks at (written out there: it
           // imports nothing the page shares - held equal to STORAGE.deviceModels below).
-          (arg === 'DEVICE_MODELS_CACHE' && path === 'pwa/sw.ts')
+          (arg === 'DEVICE_MODELS_CACHE' && path === 'pwa/sw.ts') ||
+          // The record of the chat models downloaded, looked at the same way (held equal to
+          // STORAGE.deviceChatModels + `downloads` in tests/device-chat.test.ts).
+          (arg === 'DEVICE_CHAT_DOWNLOADS_CACHE' && path === 'pwa/sw.ts')
         assert.ok(named, `${path}: ${m[0]} is not named by STORAGE`)
       }
     }
@@ -122,11 +125,11 @@ test('the on-device models are one cache of STORAGE: the runtime reads it, the w
   // Not under the shell's prefix: the service worker's clean-up of old versions never takes it.
   assert.ok(!STORAGE.deviceModels.startsWith(STORAGE.shellCache))
   assert.ok(STORAGE.deviceModels.startsWith('agent-app-'))
-  const worker = read('ondevice/ondevice.worker.ts')
+  const worker = read('device-models/device-models.worker.ts')
   // transformers.js opens its cache by `env.cacheKey`: the app's name, never its default.
   assert.match(worker, /env\.cacheKey = STORAGE\.deviceModels/)
   assert.match(worker, /caches\.open\(STORAGE\.deviceModels\)/)
-  assert.match(read('ondevice/client.ts'), /caches\.open\(STORAGE\.deviceModels\)/)
+  assert.match(read('device-models/client.ts'), /caches\.open\(STORAGE\.deviceModels\)/)
   // "Delete everything" deletes it (`deleteAppCaches`, with the shell's and the chat models').
   assert.match(read('state/wipe.ts'), /await deleteAppCaches\(typeof caches/)
   assert.match(

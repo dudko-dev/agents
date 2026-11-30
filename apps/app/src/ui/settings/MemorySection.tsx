@@ -27,8 +27,8 @@ import type { SemanticOff } from '../../state/settings.ts'
 import { getLessonsStore, useLessons } from '../../memory/lesson-store.ts'
 import { LESSON_LIMITS, lessonSources } from '../../memory/lessons.ts'
 import { getFactsStore, useFacts, type FactResult } from '../../memory/store.ts'
-import { useDeviceModel } from '../../ondevice/client.ts'
-import { DEVICE_EMBEDDING_MODEL, browserAbility, deviceFit } from '../../ondevice/models.ts'
+import { useDeviceModel } from '../../device-models/client.ts'
+import { DEVICE_EMBEDDING_MODEL, browserAbility, deviceFit } from '../../device-models/models.ts'
 import { Dialog } from '../Dialog.tsx'
 import { DeviceModel } from './DeviceModel.tsx'
 import { memoryProblem } from './memory-text.ts'
@@ -280,7 +280,7 @@ const AddNote = ({ full }: { full: boolean }) => {
   )
 }
 
-/** Who embeds: a connected provider, or the model on this device (`ondevice/`). */
+/** Who embeds: a connected provider, or the model on this device (`device-models/`). */
 export type Embeds = ProviderId | 'device'
 
 /** Search by meaning, as Settings shows and sets it (`App`). */

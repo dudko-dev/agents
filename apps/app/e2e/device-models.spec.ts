@@ -3,7 +3,7 @@ import { existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { BrowserContext, Page, Request } from '@playwright/test'
 import { formatBytes } from '../src/i18n/format.ts'
-import { DEVICE_MODELS, modelUrls, type DeviceModelId } from '../src/ondevice/models.ts'
+import { DEVICE_MODELS, modelUrls, type DeviceModelId } from '../src/device-models/models.ts'
 import {
   connectGoogle,
   mockGemini,
@@ -513,7 +513,7 @@ test.describe('offline', () => {
     page.on('requestfailed', (r) => failed.push(r.url()))
     const runtime: { url: string; sw: boolean }[] = []
     context.on('response', (r) => {
-      if (/\/app\/assets\/(ondevice\.worker|transformers\.web|ort-wasm)/.test(r.url()))
+      if (/\/app\/assets\/(device-models\.worker|transformers\.web|ort-wasm)/.test(r.url()))
         runtime.push({ url: r.url(), sw: r.fromServiceWorker() })
     })
     await context.setOffline(true)

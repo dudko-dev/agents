@@ -460,6 +460,8 @@ const da: Catalog = {
   'device.consentTitle': 'Hent {model}?',
   'device.consentText':
     'Cirka {size} hentes fra {hosts} (modellens filer og dens bibliotek) og gemmes på denne enhed, i denne browser - på en forbindelse med datagrænse koster det data. Derefter svarer denne model på enheden: det, du skriver til den, sendes ingen steder hen. Appen sender stadig det, du har slået til - andre udbyderes modeller, dine MCP-servere, websøgning. Slet modellen her når som helst.',
+  'device.consentRuntime':
+    'Appen gemmer også sin chatmotor på denne enhed ({size}), så modellen fortsat virker offline, når appen opdateres. Den slettes sammen med den sidste model.',
   'device.consentLicence': 'Ved at hente den accepterer du modellens licens:',
   'device.licenceLabel': 'Dens licens:',
   'device.nonCommercial':
