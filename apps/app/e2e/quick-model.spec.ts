@@ -53,46 +53,59 @@ test('Auto is the three tiers; a model chosen in the menu does every stage; back
   await send(page, 'first')
   await expect(answer(page)).toHaveText('Answered: first')
   const auto = modelsOf(calls, 0)
-  expect(auto.planner).toEqual(['gemini-3.1-pro-preview'])
-  expect(auto.synthesizer).toEqual(['gemini-3.1-pro-preview'])
-  expect(auto.executor.every((m) => m !== 'gemini-3.1-pro-preview')).toBe(true)
+  expect(auto.planner).toEqual(['gemini-4-carbon'])
+  expect(auto.synthesizer).toEqual(['gemini-4-carbon'])
+  expect(auto.executor.every((m) => m !== 'gemini-4-carbon')).toBe(true)
 
   await chip(page).click()
   // Auto first, checked, naming the three picks; then the picks with their roles; then the rest.
   await expect(item(page, /^Auto/)).toHaveAttribute('aria-checked', 'true')
   await expect(item(page, /^Auto/)).toContainText(
-    'Gemini 3.1 Pro Preview · Gemini 3.8 Flash · Gemini 3.5 Flash Lite',
+    'Gemini 4 Carbon · Gemini 4 Neon · Gemini 4 Hydrogen',
   )
-  await expect(item(page, /^Gemini 3\.1 Pro Preview/)).toContainText('Smart')
-  await expect(item(page, /^Gemini 3\.8 Flash/)).toContainText('Balanced')
-  await expect(item(page, /^Gemini 3\.5 Flash Lite/)).toContainText('Fast')
-  await expect(page.getByRole('menuitemradio')).not.toHaveCount(0)
+  await expect(item(page, /^Gemini 4 Carbon/)).toContainText('Smart')
+  await expect(item(page, /^Gemini 4 Neon/)).toContainText('Balanced')
+  await expect(item(page, /^Gemini 4 Hydrogen/)).toContainText('Fast')
+  // Then the newest of the rest - Gemini's listing has no dates and names its oldest first: never
+  // 2.5 Flash, 2.5 Pro or a "-latest" alias before them.
+  await expect(page.getByRole('menuitemradio')).toHaveText([
+    /^Auto/,
+    /^Gemini 4 Carbon/,
+    /^Gemini 4 Neon/,
+    /^Gemini 4 Hydrogen/,
+    /^Gemini 4 Argon/,
+    /^Gemini 3\.8 Flash/,
+    /^Gemini 3\.7 Flash/,
+    /^Gemini 3\.6 Flash/,
+    /^Gemini 3\.5 Flash/,
+    'All models…',
+  ])
   // One provider connected: no provider rows in the menu.
   await expect(item(page, 'Google AI')).toHaveCount(0)
-  await item(page, /^Gemini 3\.5 Flash Lite/).click()
-  await expect(chip(page)).toHaveText('Google AI · Gemini 3.5 Flash Lite')
+  await item(page, /^Gemini 4 Hydrogen/).click()
+  await expect(chip(page)).toHaveText('Google AI · Gemini 4 Hydrogen')
 
   let from = calls.length
   await send(page, 'second')
   await expect(answer(page)).toHaveText('Answered: second')
   // ONE model for the planner, every step and the answer.
   expect(modelsOf(calls, from)).toEqual({
-    planner: ['gemini-3.5-flash-lite'],
-    executor: ['gemini-3.5-flash-lite'],
-    synthesizer: ['gemini-3.5-flash-lite'],
+    planner: ['gemini-4-hydrogen'],
+    executor: ['gemini-4-hydrogen'],
+    synthesizer: ['gemini-4-hydrogen'],
   })
 
   // A reload keeps the choice; Settings says the tiers are bypassed.
   await page.reload()
-  await expect(chip(page)).toHaveText('Google AI · Gemini 3.5 Flash Lite')
+  await expect(chip(page)).toHaveText('Google AI · Gemini 4 Hydrogen')
   await chip(page).click()
-  await expect(item(page, /^Gemini 3\.5 Flash Lite/)).toHaveAttribute('aria-checked', 'true')
+  await expect(item(page, /^Gemini 4 Hydrogen/)).toHaveAttribute('aria-checked', 'true')
   await expect(item(page, /^Auto/)).toHaveAttribute('aria-checked', 'false')
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Settings' }).click()
   await page.getByRole('tab', { name: 'Models' }).click()
   await expect(page.locator('[data-roles] .note')).toHaveText(
-    'The chat is set to Gemini 3.5 Flash Lite for everything. These three apply again when you choose Auto in the chat.',
+    'The chat is set to Gemini 4 Hydrogen for everything. These three apply again when you choose Auto in the chat.',
   )
   await page.getByRole('button', { name: 'Back to the chat' }).click()
 
@@ -103,8 +116,8 @@ test('Auto is the three tiers; a model chosen in the menu does every stage; back
   from = calls.length
   await send(page, 'third')
   await expect(answer(page)).toHaveText('Answered: third')
-  expect(modelsOf(calls, from).planner).toEqual(['gemini-3.1-pro-preview'])
-  expect(modelsOf(calls, from).executor).not.toContain('gemini-3.1-pro-preview')
+  expect(modelsOf(calls, from).planner).toEqual(['gemini-4-carbon'])
+  expect(modelsOf(calls, from).executor).not.toContain('gemini-4-carbon')
   expect(
     await page.evaluate(() => JSON.parse(localStorage.getItem('agent-app:settings')!).chatModel),
   ).toBeUndefined()
@@ -142,6 +155,17 @@ test('two providers: a model of either from its section; the choice is one, for 
   await expect(item(page, /^Claude Opus 5\.5/)).toHaveAttribute('aria-checked', 'true')
   await item(page, /^Auto across providers/).click()
   await expect(chip(page)).toHaveText('Auto across providers')
+  // Google's section across providers: Gemini 4 in its roles, then the newest - the owner's menu
+  // showed 2.5 Flash, 2.5 Pro and "Flash Latest" there (2026-11-30).
+  await chip(page).click()
+  const google = page.getByRole('menu').getByRole('group', { name: 'Google AI' })
+  await expect(google.getByRole('menuitemradio')).toHaveText([
+    /^Gemini 4 Carbon.*Smart/,
+    /^Gemini 4 Neon.*Balanced/,
+    /^Gemini 4 Hydrogen.*Fast/,
+    /^Gemini 4 Argon/,
+  ])
+  await page.keyboard.press('Escape')
 
   // On a phone the chip says "Auto · all" when the full name would be cut - never a few letters
   // of it, and never plain "Auto" (that is the chat provider's Auto); the full name stays the tooltip.
@@ -168,7 +192,7 @@ test('the menu by keyboard, and on a phone: reachable, inside the screen, rows t
   await expect(item(page, /^Auto/)).toBeFocused()
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
-  await expect(chip(page)).toHaveText('Google AI · Gemini 3.1 Pro Preview')
+  await expect(chip(page)).toHaveText('Google AI · Gemini 4 Carbon')
   await expect(page.getByRole('menu')).toHaveCount(0)
 
   for (const width of [390, 320]) {

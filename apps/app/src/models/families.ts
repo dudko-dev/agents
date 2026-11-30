@@ -42,7 +42,7 @@ export const DEFAULT_WINDOW = 128_000
  * family is for.
  */
 export const FAMILY_DATA = {
-  asOf: '2026-11-28',
+  asOf: '2026-11-30',
   anthropic: {
     families: {
       opus: ['smart', 'Opus'],
@@ -56,14 +56,47 @@ export const FAMILY_DATA = {
   google: {
     /**
      * Listed models looked at and left out of the families on purpose (a person can still pick
-     * them): code names with no published tier or price.
+     * them). None on 2026-11-30: the four Gemini 4 code names are in `named` now.
      */
-    reviewedOutside: ['gemini-4-argon', 'gemini-4-carbon', 'gemini-4-hydrogen', 'gemini-4-neon'],
+    reviewedOutside: [] as string[],
     families: {
       pro: ['smart', 'Gemini Pro'],
       flash: ['medium', 'Gemini Flash'],
       'flash-lite': ['cheap', 'Gemini Flash-Lite'],
     } as Record<string, [Tier, string]>,
+    /**
+     * Gemini 4: code names, not tiers - each id placed BY NAME, never by a pattern (a new code
+     * name, or a `gemini-4.1-carbon`, is in no family until it is read about and added here).
+     * Each entry: [tier, family, family key, version, priority]. Version 4 for all four (the
+     * id's), so each ranks above every 3.x model of its tier (`tiers.ts`: Google's tiers order
+     * their families by version, then by `priority`).
+     * From Google's own pages, read 2026-11-30:
+     * - aistudio.google.com/docs/models (ai.google.dev/gemini-api/docs/models redirects there) and
+     *   each model's page (…/docs/models/gemini-4-<name>, "Latest update" October 2026 for Argon,
+     *   November 2026 for the rest): Carbon "our strongest reasoning model" / "our most capable
+     *   reasoning model"; Argon "our efficient Gemini 4 frontier reasoning model, delivering
+     *   faster responses and lower token spend per turn compared to Gemini 4 Carbon"; Neon
+     *   "frontier-level intelligence with fast end-to-end task completion"; Hydrogen "speed and
+     *   efficiency for everyday coding and agentic workflows". Every one: text, image, video,
+     *   audio and PDF in, text out; function calling, structured outputs, thinking; a 1,048,576
+     *   token window shared with the output, 65,536 out by default (the listing says 32,768 for
+     *   Argon and Carbon, 65,536 for Neon and Hydrogen).
+     * - blog.google, "Introducing Gemini 4 Neon" (2026-11-18): "While Carbon tackles your
+     *   hardest, long-horizon projects and Hydrogen handles fast everyday execution, Neon
+     *   balances depth and efficiency."; "Gemini 4 Carbon is now available" (2026-11-10): "Argon
+     *   remains the ideal choice for the majority of software engineering and knowledge work,
+     *   while Carbon is built for tasks that test the limits of a model's intelligence".
+     * So: Carbon smart; Argon smart after Carbon (`priority` 1: the frontier model one step
+     * lighter - it plays Smart when a listing has no Carbon); Neon balanced; Hydrogen fast.
+     * Prices are `RANK_DATA` (`rank.ts`). Windows come from the listing; the app keeps no output
+     * cap of its own (the core's per-call caps stay under 8,192, none for a stage that thinks).
+     */
+    named: {
+      'gemini-4-carbon': ['smart', 'Gemini Carbon', 'carbon', [4], 0],
+      'gemini-4-argon': ['smart', 'Gemini Argon', 'argon', [4], 1],
+      'gemini-4-neon': ['medium', 'Gemini Neon', 'neon', [4], 0],
+      'gemini-4-hydrogen': ['cheap', 'Gemini Hydrogen', 'hydrogen', [4], 0],
+    } as Record<string, [Tier, family: string, key: string, version: number[], priority: number]>,
     nonChat:
       /(tts|image|embedding|^aqa|live|lyria|genie|robotics|computer-use|transcribe|native-audio|banana|antigravity|deep-research|decision)/,
   },
@@ -194,11 +227,27 @@ export const anthropicClass = (id: string, vendor = 'anthropic'): Found | undefi
 // ── Google ──────────────────────────────────────────────────────────────────
 
 /**
- * gemini-<version>-<pro|flash|flash-lite>, optionally -preview / -exp (with a date) or -001. Every
- * other Gemini model - image, speech, live, embedding, "omni", "customtools", code names, the
+ * gemini-<version>-<pro|flash|flash-lite>, optionally -preview / -exp (with a date) or -001; and
+ * the Gemini 4 code names, by their exact ids (`FAMILY_DATA.google.named`). Every other Gemini
+ * model - image, speech, live, embedding, "omni", "customtools", a code name not in the table, the
  * `-latest` aliases - is not a family the tiers pick from.
  */
 export const googleClass = (id: string, vendor = 'google'): Found | undefined => {
+  const named = Object.hasOwn(FAMILY_DATA.google.named, id)
+    ? FAMILY_DATA.google.named[id]
+    : undefined
+  if (named) {
+    const [kind, family, key, version, priority] = named
+    return {
+      kind,
+      family,
+      key: `${vendor}:${key}`,
+      version: [...version],
+      preview: false,
+      date: 0,
+      priority,
+    }
+  }
   const m =
     /^gemini-(\d+(?:\.\d+)?)-(pro|flash-lite|flash)(?:-(preview|exp)(?:-[\d-]+)?|-\d{3})?$/.exec(id)
   if (!m) return undefined

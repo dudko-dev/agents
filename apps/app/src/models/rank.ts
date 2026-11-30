@@ -20,7 +20,7 @@ import { pickTiers, type PickReason, type TierPick } from './tiers.ts'
  * Refresh them with the family tables (`tests/rank.test.ts` fails when a family has none).
  */
 export const RANK_DATA = {
-  asOf: '2026-11-29',
+  asOf: '2026-11-30',
   /**
    * A model with a smaller known window is a candidate only when no other is: the run's window is
    * the smallest of the three (`runWindow`), so one small window shrinks every step.
@@ -34,6 +34,21 @@ export const RANK_DATA = {
     'google:pro': [5, 4],
     'google:flash': [4, 2],
     'google:flash-lite': [2, 1],
+    // Gemini 4 (`FAMILY_DATA.google.named`). Standard paid prices per million tokens, input /
+    // output, from aistudio.google.com/docs/pricing and each model's page, read 2026-11-30:
+    // Carbon and Argon $2 / $10 "through November 30, 2026", $4 / $20 "starting December 1,
+    // 2026" (the introductory price ends; blog.google, "Gemini 4 Carbon is now available"); Neon
+    // $3 / $15; Hydrogen $1.50 / $7.50. Free tier: Hydrogen only ("Free of charge"; Carbon, Argon
+    // and Neon "Not available"). These classes hold no date, so the cost is the price in force
+    // from 2026-12-01: Carbon and Argon as GPT-6 Astra ($4 / $20), Neon as Sonnet ($3 / $15),
+    // Hydrogen between Haiku ($1 / $5) and GPT-6.1 Sol ($1.25 / $10) - the others at their
+    // prices in the recorded OpenRouter listing (`tests/fixtures/openrouter-models.json`).
+    // Quality: Carbon Google's strongest, Argon its frontier model a step lighter, Neon the
+    // middle, Hydrogen the fast everyday one - a generation above Flash-Lite and Haiku.
+    'google:carbon': [5, 5],
+    'google:argon': [5, 5],
+    'google:neon': [4, 4],
+    'google:hydrogen': [3, 3],
     'openai:gpt-': [5, 4],
     'openai:gpt-astra': [5, 5],
     'openai:gpt-sol': [4, 3],
@@ -84,7 +99,7 @@ export const RANK_DATA = {
 } as const
 
 /** A provider whose models are the person's own (a local server, or this device): never cloud. */
-const ownModels = (provider: ProviderId): boolean =>
+export const ownModels = (provider: ProviderId): boolean =>
   RANK_DATA.own.providers.includes(provider) || RANK_DATA.onDevice.providers.includes(provider)
 
 /** One provider's pick for a role: a candidate of Auto across providers. */

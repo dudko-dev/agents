@@ -735,8 +735,13 @@ its own.
   shows - this provider's chosen model, Automatic, or `elsewhere` when the role runs on another
   provider's). `tests/roles.test.ts` on the fixtures.
 - `src/models/` — `families` (the family tables as one dated `FAMILY_DATA`; `tests/families.test.ts`
-  fails when a fixture's newest model is in no family - update the data, or list it under
-  `reviewedOutside`; Qwen's listing has ids only, so whether a model calls tools, its window and
+  fails when one of a fixture's newest models - every one of the newest version - is in no family:
+  update the data, or list it under `reviewedOutside`; Google's Gemini 4 code names are
+  `FAMILY_DATA.google.named`, by EXACT id - never a pattern - with the tier Google's own pages give
+  each (read 2026-11-30, sources in the comment: Carbon Smart, Argon Smart after it, Neon Balanced,
+  Hydrogen Fast), version 4; Google's tiers order their families by version, then `priority`
+  (`tiers.ts`), so Gemini 4 is before every 3.x of its tier; their prices are `RANK_DATA`'s, at the
+  price in force from 2026-12-01 - the classes hold no date; Qwen's listing has ids only, so whether a model calls tools, its window and
   whether it reads images are `qwenFacts`, from the docs; models a vendor is retiring - Kimi K2,
   DeepSeek's legacy names - are `retired`: never offered), `classify` (through the registry), `tiers` (`pickTiers`,
   `runWindow`, staleness: 7 days), `store` (the ONE owner of listings, the pre-v4 per-provider
@@ -748,7 +753,11 @@ its own.
   more than one provider), or ONE model of any provider in all three roles (`effectivePicks`:
   `distinct` 1, so no executor tiers and no escalation; a model that left the listing falls back
   to Auto), `quickModels` (one provider's rows: its models in the roles, then the rest newest
-  first; `QUICK_LIMIT` with one provider, `QUICK_LIMIT_EACH` per provider with several),
+  first - by the listing's `created`, else `byRelease`: the family table's version, a family
+  before an alias or variant (`gemini-flash-latest`), a release before a preview, then the tier -
+  Gemini's listing has no dates and names its oldest first, which put 2.5 Flash, 2.5 Pro and Flash
+  Latest in Google's section; never for the person's own models, whose "version" is a size;
+  `QUICK_LIMIT` with one provider, `QUICK_LIMIT_EACH` per provider with several),
   `menuRows` (the order: Auto, across, each provider in its section, "All models…"), `QUICK` /
   `parseQuickId` (`model:<provider>|<id>`). The choice is `settings.chatModel` (`{ provider, id }`
   since version 4) and `settings.autoAcross`, global to chats. The sections and the arrow keys

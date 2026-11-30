@@ -1,6 +1,7 @@
 import { isProviderId, type ModelInfo, type ProviderId } from '../providers/types.ts'
-import { TIERS, type Tier } from './families.ts'
-import type { RolePicks } from './rank.ts'
+import { classify } from './classify.ts'
+import { TIERS, compareVersions, type Classified, type Tier } from './families.ts'
+import { ownModels, type RolePicks } from './rank.ts'
 import type { RoleModel } from './roles.ts'
 
 /**
@@ -42,10 +43,42 @@ export interface QuickModel {
   tiers: Tier[]
 }
 
+/** Where a family's tier puts a model among others of its version: Smart's first, premium last. */
+const TIER_ORDER = [...TIERS, 'premium']
+
+/**
+ * Newest first by what the id says, for models the listing gives no date (Gemini's listing has
+ * none, and names its oldest models first - Gemini 2.5 Flash, 2.5 Pro, then the `-latest`
+ * aliases): a model of a family before one of none (an alias, a variant - `customtools`, `omni`),
+ * the newer version first, a stable release before a preview, then the family's tier (Gemini 4's
+ * code names share one version: Carbon, Argon, Neon, Hydrogen). 0 for the person's own models (a
+ * local server's, this device's): their "version" is a size, not a release.
+ */
+const byRelease = (provider: ProviderId): ((a: ModelInfo, b: ModelInfo) => number) => {
+  if (ownModels(provider)) return () => 0
+  const seen = new Map<string, Classified>()
+  const of = (m: ModelInfo) => {
+    const c = seen.get(m.id) ?? classify(provider, m)
+    seen.set(m.id, c)
+    return c
+  }
+  return (a, b) => {
+    const [x, y] = [of(a), of(b)]
+    if (!x.kind || !y.kind) return Number(Boolean(y.kind)) - Number(Boolean(x.kind))
+    return (
+      compareVersions(y.version, x.version) ||
+      Number(x.preview) - Number(y.preview) ||
+      TIER_ORDER.indexOf(x.kind) - TIER_ORDER.indexOf(y.kind) ||
+      x.priority - y.priority
+    )
+  }
+}
+
 /**
  * One provider's rows of the menu: its models in the picks (smart, balanced, fast - one row each,
  * a model with two roles once), then the chosen one if it is none of them, then the others that
- * can run the agent, newest first, `limit` rows in all. `more` counts what is left for Models.
+ * can run the agent, newest first (by the listing's date, else `byRelease`), `limit` rows in all.
+ * `more` counts what is left for Models.
  */
 export const quickModels = (
   provider: ProviderId,
@@ -65,11 +98,16 @@ export const quickModels = (
   const listed = () => new Set(out.map((q) => q.model.id))
   const own = chosen?.provider === provider ? eligible.find((m) => m.id === chosen.id) : undefined
   if (own && !listed().has(own.id)) out.push({ model: own, tiers: [] })
+  const release = byRelease(provider)
   const rest = eligible
     .filter((m) => !listed().has(m.id))
-    // Newest first where the listing says when; otherwise as the provider lists them.
+    // Newest first where the listing says when; else by the release the id names; otherwise as
+    // the provider lists them.
     .map((model, at) => ({ model, at }))
-    .sort((a, b) => (b.model.created ?? 0) - (a.model.created ?? 0) || a.at - b.at)
+    .sort(
+      (a, b) =>
+        (b.model.created ?? 0) - (a.model.created ?? 0) || release(a.model, b.model) || a.at - b.at,
+    )
     .map(({ model }) => ({ model, tiers: [] as Tier[] }))
   const room = Math.max(0, limit - out.length)
   return { models: [...out, ...rest.slice(0, room)], more: Math.max(0, rest.length - room) }

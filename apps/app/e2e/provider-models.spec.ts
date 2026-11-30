@@ -52,7 +52,7 @@ const openSettings = async (page: Page, tab: string) => {
 /**
  * Google from the start screen, then Anthropic in Settings; on the roles screen a key's
  * connection lands on, Smart and Balanced are chosen on Anthropic's models (Fast stays Auto
- * across providers: Google's Flash-Lite). Ends on Settings → Models.
+ * across providers: Google's Gemini 4 Hydrogen). Ends on Settings → Models.
  */
 const setUp = async (page: Page) => {
   const gemini = await mockGemini(page, geminiScript)
@@ -85,15 +85,15 @@ test("a provider's Models: its own picks and only its models; a role on the othe
   await expect(picksOf('smart')).toContainText('Claude Opus 5.5')
   await expect(picksOf('smart').locator('.tier__provider')).toHaveText('Anthropic')
   await expect(picksOf('medium')).toContainText('Claude Sonnet 5.5')
-  await expect(picksOf('cheap')).toContainText('Gemini 3.5 Flash Lite')
+  await expect(picksOf('cheap')).toContainText('Gemini 4 Hydrogen')
   await expect(picksOf('cheap').locator('.tier__provider')).toHaveText('Google AI')
 
   await page.locator('[data-models="google"]').getByRole('button', { name: 'Models' }).click()
   await expect(title(page)).toHaveText('Google AI models')
   // Google's own three - what it gives each role - not the roles across providers.
-  await expect(role(page, 'smart').locator('.tier__model')).toHaveText('Gemini 3.1 Pro Preview')
-  await expect(role(page, 'medium').locator('.tier__model')).toHaveText('Gemini 3.8 Flash')
-  await expect(role(page, 'cheap').locator('.tier__model')).toHaveText('Gemini 3.5 Flash Lite')
+  await expect(role(page, 'smart').locator('.tier__model')).toHaveText('Gemini 4 Carbon')
+  await expect(role(page, 'medium').locator('.tier__model')).toHaveText('Gemini 4 Neon')
+  await expect(role(page, 'cheap').locator('.tier__model')).toHaveText('Gemini 4 Hydrogen')
   await expect(page.locator('.tier__provider')).toHaveCount(0)
   // Smart and Balanced run on Anthropic: said, and nothing of Google's list is shown in use.
   await expect(role(page, 'smart').locator('.tier__elsewhere')).toContainText(
@@ -136,10 +136,10 @@ test("a provider's Models: its own picks and only its models; a role on the othe
   await expect(role(page, 'smart').locator('.tier__here')).toHaveText('In use')
   await expect(role(page, 'smart').locator('.tier__elsewhere')).toHaveCount(0)
   await expect(shown(page, 'smart')).toHaveText('Gemini 2.5 Pro · gemini-2.5-pro')
-  // Automatic for Balanced clears its choice: Auto across providers gives it Google's Flash.
+  // Automatic for Balanced clears its choice: Auto across providers gives it Google's Neon.
   await list(page, 'medium').selectOption('')
   await expect(role(page, 'medium').locator('.tier__here')).toHaveText('In use')
-  await expect(role(page, 'medium').locator('.tier__model')).toHaveText('Gemini 3.8 Flash')
+  await expect(role(page, 'medium').locator('.tier__model')).toHaveText('Gemini 4 Neon')
   await expect(role(page, 'medium').locator('.tier__reason')).toContainText(
     'the best of your providers for this role',
   )
@@ -157,7 +157,7 @@ test("a provider's Models: its own picks and only its models; a role on the othe
   await expect(page.getByRole('tab', { name: 'Models' })).toHaveAttribute('aria-selected', 'true')
   await expect(picksOf('smart')).toContainText('Gemini 2.5 Pro')
   await expect(picksOf('smart').locator('.tier__provider')).toHaveText('Google AI')
-  await expect(picksOf('medium')).toContainText('Gemini 3.8 Flash')
+  await expect(picksOf('medium')).toContainText('Gemini 4 Neon')
   // The In use card's Models: still the roles across providers, every provider's group.
   await inUse(page).getByRole('button', { name: 'Models' }).click()
   await expect(title(page)).toHaveText('Models')
@@ -205,7 +205,7 @@ test("Anthropic's Models from its row in Providers: its own models; Fast, on Goo
   // Fast: what Anthropic would give it, and the Google model it runs on.
   await expect(role(page, 'cheap').locator('.tier__model')).toHaveText('Claude Haiku 4.5')
   await expect(role(page, 'cheap').locator('.tier__elsewhere')).toContainText(
-    'In use: Gemini 3.5 Flash Lite · Google AI',
+    'In use: Gemini 4 Hydrogen · Google AI',
   )
   await expect(role(page, 'cheap').locator('.tier__elsewhere')).toContainText(
     'the best of your providers for this role',
@@ -306,7 +306,7 @@ test("one provider: its card's Models is the roles screen - no extra step", asyn
   await page.locator('[data-models="google"]').getByRole('button', { name: 'Models' }).click()
   await expect(title(page)).toHaveText('Models')
   await expect(toRoles(page)).toHaveCount(0)
-  await expect(role(page, 'smart').locator('.tier__model')).toHaveText('Gemini 3.1 Pro Preview')
+  await expect(role(page, 'smart').locator('.tier__model')).toHaveText('Gemini 4 Carbon')
   await expect(list(page, 'smart')).toHaveValue('')
   await back(page).click()
   await page.getByRole('tab', { name: 'Providers' }).click()
