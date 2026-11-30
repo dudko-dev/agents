@@ -45,6 +45,9 @@ package (with its test there) - never here. No components, no CSS: the whole cha
   Vue app with `h()`, no SFC compiler) with esbuild and serves it on loopback while the test runs -
   never a route of the demo or the site. Gemini is scripted by the React package's `e2e/gemini.ts`
   (imported in place). CI: the "Browser (element)" job of `ci.yml` runs it too.
+  `typecheck` checks `e2e/` too, whose fixture imports this package's own `dist`: so `typecheck`
+  depends on this package's `build` (`nx.targets.typecheck` in `package.json`) - without it a clean
+  runner races the build.
 
 ## Guards (each with a test and a mutation check - list them in the PR when you touch one)
 
@@ -70,4 +73,6 @@ A change to the ui package's controller changes this package: run its tests too 
 - Docs: the README (every argument, field and method; it is also the site's `/docs/vue/`,
   `apps/site/scripts/sync-docs.mjs`) and the CHANGELOG.
 - In `.github/scripts/release-plan.mjs` after `agent-web-ui`; held back until the ui package is on
-  npm at the version it pins (the controller is new in its next version).
+  npm at the version it pins. The plan only checks that that version is on npm, not that it has
+  `./controller`: the ui package's version that ships the controller (0.0.2) must be in the tree
+  before this package's first version is merged, or it would publish against ui 0.0.1.
