@@ -35,6 +35,15 @@ against its production build.
   …: a `tests/…` named below for a moved file is there); what renders React stays in `tests/`
   here, the browser tests in `e2e/` here. Keep the ui package's peer range on the core the same
   as this package's.
+- **The chat imports no value of the core.** `<AgentChat>` and what it renders (and
+  `<RemoteAgentProvider>`) reach the core only through the ui package: its copies (`mediaFamilyOf`
+  in `Media.tsx` is the ui package's, re-exported) and `loadAgentCore` (`use-chat-history`,
+  `use-virtual-files`, `use-credentials` pass it to `followOtherTabs`; `useAgent`'s controller
+  imports the core when it builds the agent). A value import of the core in a module the chat
+  reaches puts the whole core - the AI SDK, zod - into every remote chat (the element's `backend`,
+  the site's support chat); the element's `tests/entries.test.ts` and the site's
+  `e2e/support-chat.spec.ts` fail on it. The main entry still RE-EXPORTS core names
+  (`createAgent`, …) for hosts: a bundler drops them unless the host uses them.
 - **Inside a shadow root, as in the document.** The components never read the DOCUMENT for
   "where is the focus", "what is under this point" or "did this event start inside": inside a
   shadow root (`@dudko.dev/agent-web-element`'s default) each of those answers the HOST. They ask

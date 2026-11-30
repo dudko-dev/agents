@@ -4,31 +4,29 @@
 // Vue / Angular / Svelte) creates one, subscribes to it, renders its snapshot and calls its
 // methods: it never re-implements any of this.
 //
-// Its own entry (`./controller`): it imports the core's `createAgent` and `createRunControl` at
-// run time, which the main entry does not (`tests/entries.test.ts`).
-import * as core from '@dudko.dev/agent-web'
-import {
-  createAgent,
-  createRunControl,
-  type IUsage,
-  type Agent,
-  type AgentEvent,
-  type AgentEventHandler,
-  type AppSamplingRequest,
-  type AppSamplingResult,
-  type AppSamplingView,
-  type AppToolCallRequest,
-  type AskUserAnswer,
-  type BrowserAgentConfig,
-  type CompactResult,
-  type RunControl,
-  type RunFile,
-  type RunResult,
-  type SessionWatch,
-  type ToolApprovalContext,
-  type ToolApprovalDecision,
-  type ToolApprovalMode,
-  type ToolApprovalRequest,
+// Its own entry (`./controller`). It uses the core at run time (`createAgent`, `createRunControl`,
+// `watchSession`) only through `loadAgentCore` - a dynamic import, taken when an agent is built
+// here: the remote controller beside it, in the same entry, then carries nothing of the core.
+import type {
+  IUsage,
+  Agent,
+  AgentEvent,
+  AgentEventHandler,
+  AppSamplingRequest,
+  AppSamplingResult,
+  AppSamplingView,
+  AppToolCallRequest,
+  AskUserAnswer,
+  BrowserAgentConfig,
+  CompactResult,
+  RunControl,
+  RunFile,
+  RunResult,
+  SessionWatch,
+  ToolApprovalContext,
+  ToolApprovalDecision,
+  ToolApprovalMode,
+  ToolApprovalRequest,
 } from '@dudko.dev/agent-web'
 import { createApprovalQueue } from './approval-queue.js'
 import {
@@ -46,6 +44,7 @@ import {
   type AgentAction,
 } from './state.js'
 import type { AgentUiState, ApprovalView, ChatAttachment, ChatMessage } from './types.js'
+import { agentCoreIfLoaded, loadAgentCore, type AgentCoreModule } from './core-later.js'
 import { errMessage, followOtherTabs, remoteAnswerOf } from './util.js'
 
 // ── options ──────────────────────────────────────────────────────────────
@@ -472,7 +471,8 @@ export const createAgentController = (
       cancelled = true
     }
     setBuildStatus({ status: 'initializing' })
-    createAgent(built)
+    loadAgentCore()
+      .then((core) => core.createAgent(built))
       .then((next) => {
         if (cancelled) return
         next.setToolApprovalMode(mode)
@@ -505,9 +505,21 @@ export const createAgentController = (
     const db =
       options.watch !== false && config.sessionLock !== 'off' ? dbNameOf(config.memory) : undefined
     if (watched && watched.db === db && watched.sessionId === sessionId) return
+    const core = agentCoreIfLoaded()
+    if (db && !core) {
+      // The core is not loaded yet: watch once it is (whatever the config is by then).
+      loadAgentCore().then(
+        () => {
+          if (!disposed) syncWatch()
+        },
+        () => {},
+      )
+      return
+    }
     closeWatch()
     watched = { db, sessionId }
-    const watchSession = (core as { watchSession?: typeof core.watchSession }).watchSession
+    const watchSession = (core as { watchSession?: unknown } | undefined)?.watchSession as
+      AgentCoreModule['watchSession'] | undefined
     if (!db || typeof watchSession !== 'function') return
     watch = watchSession({
       dbName: db,
@@ -546,7 +558,7 @@ export const createAgentController = (
     unfollowSkills?.()
     skillsDb = { db }
     unfollowSkills = followOtherTabs(
-      core,
+      loadAgentCore,
       db,
       (change) => change.kind === 'skills',
       () => {
@@ -563,10 +575,12 @@ export const createAgentController = (
   // ── the methods ──
   const run = async (goal: string, runOptions?: RunGoalOptions): Promise<RunResult | undefined> => {
     const current = agent
-    if (disposed || !current || abort) return undefined // not ready, or already running
+    // An agent was built: the core is loaded.
+    const core = agentCoreIfLoaded()
+    if (disposed || !current || abort || !core) return undefined // not ready, or already running
     const controller = new AbortController()
     abort = controller
-    const runControl = createRunControl()
+    const runControl = core.createRunControl()
     control = runControl
     // What the run never showed the agent; read once it is over.
     let left: string[] = []

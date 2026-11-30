@@ -29,6 +29,7 @@ export * from './prompt-arming.js'
 // ── Saved conversations, several tabs ────────────────────────────────────────
 export * from './chat-history.js'
 export * from './util.js'
+export * from './core-later.js'
 
 // ── The sandboxed frame for untrusted HTML (a security boundary) ─────────────
 export * from './html-preview.js'

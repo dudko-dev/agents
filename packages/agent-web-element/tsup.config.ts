@@ -17,7 +17,11 @@ import { defineConfig, type Options } from 'tsup'
 //   stylesheet is the exception: read as TEXT at build time (`virtual:awr-chat-css`), the element
 //   puts it into the document itself (`src/styles.ts`), so one tag is enough.
 const UI = /^@dudko\.dev\/agent-web-ui(\/.*)?$/
-const CORE = ['@dudko.dev/agent-web', '@dudko.dev/agent-web/mcp', 'ai', 'zod']
+// The core's main entry is external through `coreWithoutSideEffects` below: tsup would otherwise
+// make it external itself (a peer), with side effects - so it is in `noExternal` (`CORE_MAIN`),
+// which only tells tsup's own plugin to leave it to ours. Its other names here.
+const CORE_MAIN = /^@dudko\.dev\/agent-web$/
+const CORE = ['@dudko.dev/agent-web/mcp', 'ai', 'zod']
 
 const require = createRequire(import.meta.url)
 
@@ -79,10 +83,26 @@ const iconGeometry: NonNullable<Options['esbuildPlugins']>[number] = {
   },
 }
 
+// The core is external in both builds, AND free of side effects (its own package.json says so for
+// its main entry): esbuild then drops an import of it nothing uses - by default it keeps every
+// import of an external module. What is left is the ui package's DYNAMIC import (`loadAgentCore`,
+// when an agent is built in the page): a page with `backend` loads nothing of the core, and the
+// browser build needs no import map entry for it then (tests/entries.test.ts).
+const coreWithoutSideEffects: NonNullable<Options['esbuildPlugins']>[number] = {
+  name: 'core-without-side-effects',
+  setup(build) {
+    build.onResolve({ filter: CORE_MAIN }, (args) => ({
+      path: args.path,
+      external: true,
+      sideEffects: false,
+    }))
+  },
+}
+
 const common: Options = {
   platform: 'browser',
   target: 'es2022',
-  esbuildPlugins: [cssAsText, iconGeometry],
+  esbuildPlugins: [coreWithoutSideEffects, cssAsText, iconGeometry],
   // React's own switch between its builds: the production one, decided here - a page without a
   // bundler has no `process`, and a host's bundler never sees inside this file to replace it.
   define: { 'process.env.NODE_ENV': '"production"' },
@@ -105,7 +125,7 @@ export default defineConfig([
     sourcemap: false,
     clean: true,
     splitting: true,
-    noExternal: ['react', 'react-dom', 'scheduler', /^@dudko\.dev\/agent-web-react/],
+    noExternal: ['react', 'react-dom', 'scheduler', /^@dudko\.dev\/agent-web-react/, CORE_MAIN],
     external: [...CORE, UI],
   },
   // The browser build for a `<script type="module">` without a bundler (a CDN, a download):
@@ -129,6 +149,7 @@ export default defineConfig([
       'scheduler',
       /^@dudko\.dev\/agent-web-react/,
       /^@dudko\.dev\/agent-web-ui/,
+      CORE_MAIN,
     ],
     external: CORE,
   },

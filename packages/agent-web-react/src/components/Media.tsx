@@ -1,20 +1,13 @@
 import { useEffect, useState } from 'react'
-import { MEDIA_AUDIO_TYPES, MEDIA_IMAGE_TYPES, type VirtualFileSystem } from '@dudko.dev/agent-web'
+import type { VirtualFileSystem } from '@dudko.dev/agent-web'
+import { mediaFamilyOf } from '@dudko.dev/agent-web-ui'
 import { useLabels, type AgentLabelsOverride } from '../labels.js'
 import { ImageThumb } from './ImageViewer.js'
 import type { MediaView, TranscriptView } from '@dudko.dev/agent-web-ui'
 import { FileIcon } from './icons.js'
 
-/**
- * How a generated file may be shown: only the types the core's media tools accept
- * (PNG / JPEG / GIF / WebP, and its audio list). Anything else - SVG included - is a file chip.
- */
-export const mediaFamilyOf = (mediaType: string): 'image' | 'audio' | undefined => {
-  const type = mediaType.toLowerCase().split(';')[0].trim()
-  if (Object.hasOwn(MEDIA_IMAGE_TYPES, type)) return 'image'
-  if (Object.hasOwn(MEDIA_AUDIO_TYPES, type)) return 'audio'
-  return undefined
-}
+// How a generated file may be shown: the ui package's (no value of the core in the chat).
+export { mediaFamilyOf }
 
 /** The bytes of a workspace file (its content is text, or base64). */
 export const bytesOf = (content: string, encoding: string): Uint8Array<ArrayBuffer> => {

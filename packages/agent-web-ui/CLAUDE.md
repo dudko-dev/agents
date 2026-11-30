@@ -19,9 +19,21 @@ every name it exported before (its `tests/exports.test.ts` pins the list).
   and nothing creates a DOM node to show something. Web APIs are fine (IndexedDB, `MediaRecorder`,
   `speechSynthesis`, `OffscreenCanvas`, `Request` / `Response`). `tests/entries.test.ts` checks
   every built entry and chunk.
-- **The core is a peer.** `@dudko.dev/agent-web` (one core per page; type imports and a few runtime
-  helpers - `mcpAppOrigin`, `MEDIA_IMAGE_TYPES`, `normalizePipeline`, …). No other runtime
-  dependency at all, and no model provider, `ai` or `zod` at runtime.
+- **The core is a peer, never a static import of the chat.** `@dudko.dev/agent-web` (one core per
+  page). No other runtime dependency at all, and no model provider, `ai` or `zod` at runtime. Only
+  `./pipeline` imports the core statically (`normalizePipeline`); every other entry takes TYPES
+  from it, COPIES of its few small values (`src/core-copies.ts` - `REPLAY_NOTE` /
+  `isReplayedToolOutput`, `MEDIA_IMAGE_TYPES` / `MEDIA_AUDIO_TYPES`, `isTextMime` - held to the
+  core's by `tests/core-copies.test.ts`; `mcpAppPolicyOrigin` for `mcpAppOrigin`), and the rest
+  through `loadAgentCore()` (`src/core-later.ts`: a dynamic import, cached; `agentCoreIfLoaded()`
+  answers without one) - the controller's `createAgent` / `createRunControl` / `watchSession`, the
+  chat history's notices, `followOtherTabs(loadAgentCore, …)`. Why: a bundler that keeps ONE export
+  of the core keeps all of its top-level code (the AI SDK, zod: ~1 MB), so a chat on a server
+  (`createRemoteAgentController`, the element's `backend`, the site's support chat) carried the
+  whole in-browser agent. `tests/entries.test.ts` fails on a static import of the core in any
+  entry but `./pipeline`, the element's and the site's tests on it in their builds. Never add a
+  value import of the core to a module the chat reaches: copy the value (with its test), or load
+  it with `loadAgentCore`.
 - **Headless-first.** The reducer (`agentStateReducer`) has no clock, no randomness and no I/O: the
   host passes `at`. A new event field from the core maps to a new `AgentUiState` field + a reducer
   case + a test, here.
@@ -55,8 +67,10 @@ every name it exported before (its `tests/exports.test.ts` pins the list).
   { options, rebuild })`, `dispose()`), `createInitialAgentSnapshot`, the types
   (`AgentControllerOptions`, `AgentControllerSnapshot`, `AgentControllerActions`, `RunGoalOptions`,
   `ApproveOptions`, `AppToolCall`). Moved out of the React package's `use-agent.ts`, line for line.
-  Its own entry because it imports the core's `createAgent` / `createRunControl` at run time: the
-  main entry must not (`tests/entries.test.ts`). `dispose` is a guard: the run aborted, every queue
+  Its own entry. It uses the core's `createAgent` / `createRunControl` / `watchSession` only
+  through `loadAgentCore` (the build awaits it; `run` needs it loaded - an agent exists; the watch
+  of another tab's run starts once it is loaded), so the remote controller in the same entry
+  carries nothing of the core (`tests/entries.test.ts`). `dispose` is a guard: the run aborted, every queue
   answered, the build dropped, the watch and the notebook's follower closed, the listeners let go,
   the state frozen - `tests/controller.test.ts` counts channels, timers and listeners (a counted
   `BroadcastChannel`, wrapped timers, a `WeakRef` + `gc`), each with a mutation check. The page's
@@ -125,9 +139,14 @@ every name it exported before (its `tests/exports.test.ts` pins the list).
   up), `chatTitle`, and the merge of two tabs' saves (`mergeChatRecord`, `saveChat` - one
   readwrite transaction, `putMerged` -, `unchangedSince`, `ownUnsaved`): this tab's new messages by
   identity, each placed by when its turn began (`ChatMessage.startedAt`), only inserts.
-- `src/util.ts` — `errMessage`, `followOtherTabs` (coalesced change notices from other tabs),
+- `src/util.ts` — `errMessage`, `followOtherTabs` / `listenToOtherTabs` (coalesced change notices
+  from other tabs; the core's module or a LOADER of it - called only for a database to follow, the
+  follow starts once it resolves, a stop before that starts none: `tests/tabs.test.ts`),
   `remoteAnswerOf`.
-- `src/file-kinds.ts`, `src/image-resize.ts` (`downscaleImage`), `src/format.ts` (tokens,
+- `src/core-copies.ts` — the copies above (internal, no imports); `src/core-later.ts` —
+  `loadAgentCore`, `agentCoreIfLoaded`, `AgentCoreModule` (public).
+- `src/file-kinds.ts` (`fileKindOf`, `mediaFamilyOf` - moved from the React package's `Media.tsx`,
+  which re-exports it), `src/image-resize.ts` (`downscaleImage`), `src/format.ts` (tokens,
   durations, `webSearchOf`, `imagesInOutput`).
 - `src/voice/` — `record.ts` (`startRecording`: the permission asked only there, EVERY track
   stopped when a recording ends - stopped, cancelled, cut at `maxMs`, failed; `pickRecordingType`,
@@ -224,7 +243,8 @@ test must fail with its guard taken out. Never weaken one to make a test pass.
   workspace file by `blob:` / `data:` URL or as markup. `fileKindOf`: only the core's image types
   are pictures; SVG is source.
 - **The MCP Apps frame** (`mcp-app.ts`, page side): `mcpAppCsp` (the app's policy from its
-  resource's declared origins ONLY, each re-checked with the core's `mcpAppOrigin`; frames /
+  resource's declared origins ONLY, each re-checked with `mcpAppPolicyOrigin` - the copy of the
+  core's `mcpAppOrigin`; frames /
   workers / `<base>` never granted; `'wasm-unsafe-eval'` always and `'unsafe-eval'` never),
   `buildMcpAppDocument` (the policy first, one inner `sandbox="allow-scripts"` frame with the same
   policy first in it, `MCP_APP_RELAY` by window, never the reserved `ui/notifications/sandbox-*`),

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import * as core from '@dudko.dev/agent-web'
+import { loadAgentCore } from '@dudko.dev/agent-web-ui'
 import { VaultCredentialStore, type CredentialStore } from '@dudko.dev/agent-web'
 import { followOtherTabs } from '@dudko.dev/agent-web-ui'
 
@@ -46,7 +46,7 @@ export const useCredentials = (store?: CredentialStore): UseCredentialsReturn =>
   useEffect(() => {
     // A burst of changes there is one re-query here.
     return followOtherTabs(
-      core,
+      loadAgentCore,
       dbName,
       (change) => change.kind === 'credentials',
       () => setVersion((v) => v + 1),

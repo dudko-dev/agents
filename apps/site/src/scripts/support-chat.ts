@@ -1,5 +1,7 @@
 // The support chat itself, loaded by SupportChat.astro on the first open only (a chunk of its own:
-// the element, React inside it, the core). Cloudflare Turnstile's script is added here too, then.
+// the element, React inside it - never the core: with `backend` the element loads nothing of the
+// in-browser agent, and e2e/support-chat.spec.ts fails if the chunk carries it). Cloudflare
+// Turnstile's script is added here too, then.
 //
 // The page talks to the support Worker (examples/support-cloudflare) the way its own demo page
 // does (public/index.html there): `backend` + `backend-credentials="include"` (an anonymous

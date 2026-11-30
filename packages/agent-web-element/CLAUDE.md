@@ -21,7 +21,11 @@ this file is the why.
   PEER (one core per page, the page's version and providers). `@dudko.dev/agent-web-ui` is a
   DEPENDENCY, imported (one copy on a page; its languages stay chunks). The browser build
   (`dist/browser/`) bundles everything but the core (an import map points at the core's own
-  `dist/agent-web.js`). `process.env.NODE_ENV` is defined as production in both: a page without a
+  `dist/agent-web.js`). The core is external through the `coreWithoutSideEffects` plugin (and in
+  `noExternal`, so tsup's own peer handling leaves it to that plugin): esbuild keeps every import
+  of an external module unless told it has no side effects, so the React package's re-exports and
+  hooks the chat never calls left static imports of the core in both builds - a page with `backend`
+  and no bundler then fetched the whole core. Now only the ui package's dynamic import remains. `process.env.NODE_ENV` is defined as production in both: a page without a
   bundler has no `process`. `tests/entries.test.ts` pins all of it. `@dudko.dev/agent-web-react`
   is a DEV dependency on purpose: as a runtime dependency npm would install React for the page (the
   React package peers on it) - a second React beside the bundled one, and a peer conflict for a
@@ -88,7 +92,12 @@ this file is the why.
   tab's session or to none, compared with the session the chat was last DRAWN on - the getter
   already reads the new value -, `sessionOfStorageChange` pure in `props.ts`); `chatPropsOf({ remote })` turns off what makes no sense there (text
   only, no saved chats, no consent chip, no context meter, no "Always allow") unless the page turns
-  it on. `e2e/remote.spec.ts` drives it against the ui package's scripted gateway served under
+  it on. Nothing of the core is loaded then: no file of the element imports the core
+  STATICALLY (only the ui package's `loadAgentCore`, when an agent is built in the page), so a
+  page's bundler leaves the core - the AI SDK, zod - out of the element's chunks
+  (`tests/entries.test.ts`; the site's `e2e/support-chat.spec.ts` checks the built support chunk
+  and what the page fetched). A value the chat needs of the core is the ui package's copy, never an
+  import here or in the React package's chat (the ui package's `CLAUDE.md`, "The core is a peer"). `e2e/remote.spec.ts` drives it against the ui package's scripted gateway served under
   `/agent` by `page-server.ts`' `api`.
 - **`dd-agent-tool-result`** (`elementEventsOf` in `events.ts`, its source from `chat.tsx`): a run's
   own tool calls only (not a helper's). `live` is the remote controller's (`onEvent`'s second

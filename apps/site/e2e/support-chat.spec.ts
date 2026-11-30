@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { expect, test, type BrowserContext, type Page, type Request } from '@playwright/test'
 
 // The support chat (src/components/SupportChat.astro + src/scripts/support-chat.ts) on the BUILT
@@ -241,8 +241,52 @@ const noSidewaysScroll = (page: Page) =>
     width: document.documentElement.clientWidth,
   }))
 
+// The in-browser agent's run time - the core, the AI SDK, zod: a REMOTE chat needs none of it
+// (the ui package loads the core only to build an agent in the page). Markers that only that code
+// has: the core's storage channel, the AI SDK's error names, zod's.
+const AGENT_RUNTIME = /@dudko\.dev\/agent-web\/storage:|AI_APICallError|ZodError/
+
+const ASTRO = new URL('../dist/_astro/', import.meta.url)
+
+/** The support chat's chunk and every file it imports STATICALLY (what its first open loads). */
+const supportChunkGraph = (): string[] => {
+  const files = readdirSync(ASTRO)
+  const entry = files.find((f) => /^support-chat\.[\w-]+\.js$/.test(f))
+  expect(entry, 'the support chat chunk is built').toBeTruthy()
+  const seen = new Set<string>([entry!])
+  const queue = [entry!]
+  while (queue.length) {
+    const code = readFileSync(new URL(queue.pop()!, ASTRO), 'utf8')
+    for (const [, dep] of code.matchAll(/(?:\bfrom|\bimport)\s*["']\.\/([^"']+\.js)["']/g)) {
+      if (!seen.has(dep)) {
+        seen.add(dep)
+        queue.push(dep)
+      }
+    }
+  }
+  return [...seen]
+}
+
 const fab = (page: Page) => page.locator('.support__fab')
 const panel = (page: Page) => page.locator('#support-panel')
+
+test('the support chunk carries none of the in-browser agent (static imports of the built files)', () => {
+  const graph = supportChunkGraph()
+  let bytes = 0
+  for (const file of graph) {
+    const code = readFileSync(new URL(file, ASTRO), 'utf8')
+    bytes += code.length
+    expect(code, `${file} carries the agent's run time`).not.toMatch(AGENT_RUNTIME)
+  }
+  // The element (React and the chat inside) is ~0.6 MB; with the core it was 1.35 MB. A bound so
+  // growth is noticed.
+  expect(bytes).toBeLessThan(900_000)
+  // The core is still a lazy chunk beside it (the element's agent built in a page), never loaded
+  // by this page: some built file has it.
+  expect(
+    readdirSync(ASTRO).some((f) => AGENT_RUNTIME.test(readFileSync(new URL(f, ASTRO), 'utf8'))),
+  ).toBe(true)
+})
 
 test('closed: only the button - no element, no Turnstile, no backend', async ({ page }) => {
   const net = await fake(page)
@@ -327,6 +371,12 @@ test('the first message goes to the support Worker with the Turnstile token; no 
   page,
 }) => {
   const net = await fake(page)
+  // Every script the page loads while the chat opens and sends: none of the agent's run time.
+  const scripts: Promise<string>[] = []
+  page.on('response', (r) => {
+    if (r.request().resourceType() === 'script' && r.url().includes('/_astro/'))
+      scripts.push(r.text().then((code) => (AGENT_RUNTIME.test(code) ? r.url() : '')))
+  })
   const res = await page.goto('/')
   // If the site's pages ever get a policy, it must let the two hosts in.
   const csp = res!.headers()['content-security-policy']
@@ -344,6 +394,8 @@ test('the first message goes to the support Worker with the Turnstile token; no 
   expect(first.method()).toBe('POST')
   expect(new URL(first.url()).pathname).toBe('/sessions')
   expect(await first.headerValue('cf-turnstile-response')).toBe('test-token')
+  expect(scripts.length).toBeGreaterThan(0)
+  expect((await Promise.all(scripts)).filter(Boolean)).toEqual([])
   expect(await cspViolations(page)).toEqual([])
   const reports = await (await page.request.get('/__csp-reports')).json()
   expect(reports).toEqual([])
@@ -401,6 +453,11 @@ for (const width of [320, 390]) {
     await fab(page).click()
     await expect(panel(page)).toBeVisible()
     await expect(page.locator('.ts-stub')).toBeVisible()
+    // Measure the sheet at rest: while its rise (a translateY) runs, its parts sit on fractional
+    // pixels and a 44 px button measures 43.999.
+    await panel(page).evaluate((el) =>
+      Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)),
+    )
     const p = (await panel(page).boundingBox())!
     expect(p.x).toBeCloseTo(0, 0)
     expect(p.y).toBeCloseTo(0, 0)
