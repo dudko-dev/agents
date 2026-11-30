@@ -347,11 +347,12 @@ test.describe('the composer alone (a test-only page)', () => {
     await expect(live(page)).toHaveText(
       `Dictated text attached as a file: ${said.length} characters`,
     )
-    // Even one letter does not drop when it does not fit: a dictation is never "typing".
-    await box(page).fill('d'.repeat(MAX))
+    // Even one letter does not drop when it does not fit: a dictation is never "typing" (a box
+    // full of blanks, so no space goes before it: the letter alone is what would be inserted).
+    await box(page).fill(' '.repeat(MAX))
     await finals(page, ['a'])
     await expect(chips(page)).toHaveCount(2)
-    await expect(box(page)).toHaveValue('d'.repeat(MAX))
+    await expect(box(page)).toHaveValue(' '.repeat(MAX))
   })
 
   test('a draft over the limit is attached whole; one that fits is appended', async ({ page }) => {

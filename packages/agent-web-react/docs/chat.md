@@ -1458,7 +1458,9 @@ use the real file system). The composer saves attachments into it under
 before the message goes, all or nothing (`saveAttachments`): when one write fails - no room, over
 the workspace's `maxFileBytes`, any error - the files already written for it are deleted again, the
 message is NOT sent, the composer says so (`attachmentSaveFailed`) and keeps the text and the chips
-to send again; nothing reaches the model. The goal names the path each one got. The Files panel shows it live (preview text and images,
+to send again; nothing reaches the model. The goal names the path each one got. Keep
+`attachments.maxBytes` at or below the workspace's `maxFileBytes` (the core's default is 10 MB, the
+composer's 20 MB): a file between the two is accepted as a chip and refused at send. The Files panel shows it live (preview text and images,
 download, delete, upload), and `createFileTools(files)` gives the agent
 `fs_list`, `fs_read` (read-only), `fs_write` and `fs_delete` over the same
 files — so "summarise the PDF I attached and save the summary next to it"
