@@ -85,5 +85,7 @@ export const webllm: ProviderDef = {
     ])
     stopWorker()
     await deleteAllDeviceModels(pageCaches())
+    // No model left: the service worker takes the chat's worker out of its caches.
+    void (await import('../device-chat/offline.ts')).syncChatRuntimeOffline()
   },
 }

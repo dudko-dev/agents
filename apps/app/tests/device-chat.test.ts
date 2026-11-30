@@ -61,6 +61,8 @@ import {
 import { deleteAppCaches } from '../src/state/wipe.ts'
 import { STORAGE } from '../src/storage.ts'
 import { DEVICE_DOWNLOADED } from './helpers/device-chat.ts'
+import { CHAT_RUNTIME_BYTES, syncChatRuntimeOffline } from '../src/device-chat/offline.ts'
+import { DEVICE_CHAT_DOWNLOADS_CACHE, installList, type ShellPlan } from '../src/pwa/sw-core.ts'
 
 /**
  * "Chat on this device" (WebLLM): the catalogue and what is shown, the WebGPU gate, the worker's
@@ -1214,5 +1216,93 @@ describe('roles: #177’s keys decide - no Auto role while a cloud or native mod
       read('App.tsx'),
       /if \(!operator && !PROVIDERS\[provider\]\.onDevice\) setChatProvider\(provider\)/,
     )
+  })
+})
+
+describe('offline across updates: the chat’s worker kept while a chat model is on the device', () => {
+  const plan: ShellPlan = {
+    version: 'v1',
+    scope: '/app/',
+    precache: ['/app/', '/app/assets/index-1.js'],
+    ondevice: ['/app/assets/device-models.worker-1.js'],
+    deviceChat: ['/app/assets/device-chat.worker-1.js'],
+  }
+  const sw = read('pwa/sw.ts')
+
+  test('a new version installs the chat’s worker with the shell only while a chat model is recorded', () => {
+    assert.deepEqual(installList(plan, false, false), plan.precache)
+    assert.deepEqual(installList(plan, true, false), [...plan.precache, ...plan.ondevice])
+    assert.deepEqual(installList(plan, false, true), [...plan.precache, ...plan.deviceChat])
+    assert.deepEqual(installList(plan, true, true), [
+      ...plan.precache,
+      ...plan.ondevice,
+      ...plan.deviceChat,
+    ])
+    // A file named twice is fetched once.
+    assert.deepEqual(installList({ ...plan, deviceChat: [plan.precache[1]!] }, false, true), [
+      ...plan.precache,
+    ])
+    assert.match(sw, /installList\(plan, await deviceModelsKept\(\), await deviceChatKept\(\)\)/)
+  })
+
+  test('what decides is the app’s record of the chat models downloaded - only looked at by the worker', () => {
+    // The service worker's copy of the name is the record's name (`DEVICE_CACHES.downloads`).
+    assert.equal(DEVICE_CHAT_DOWNLOADS_CACHE, DEVICE_CACHES.downloads)
+    assert.ok(DEVICE_CHAT_DOWNLOADS_CACHE.startsWith(STORAGE.deviceChatModels))
+    assert.match(
+      sw,
+      /\(await \(await caches\.open\(DEVICE_CHAT_DOWNLOADS_CACHE\)\)\.keys\(\)\)\.length > 0/,
+    )
+    // Never answered from, written or deleted: named only in the import and the look.
+    assert.equal(sw.match(/DEVICE_CHAT_DOWNLOADS_CACHE/g)?.length, 3)
+  })
+
+  test('a change of the models brings the caches in line: kept with a model, taken out of every cache with none', () => {
+    const sync = sw.slice(
+      sw.indexOf('const syncDeviceChat'),
+      sw.indexOf("self.addEventListener('activate'"),
+    )
+    assert.match(sync, /if \(await deviceChatKept\(\)\)/)
+    // Kept: the plan's own files only, never a URL the page names.
+    assert.match(sync, /for \(const url of plan\.deviceChat\)\s+if \(!\(await cache\.match/)
+    assert.doesNotMatch(sync, /event\.data/)
+    // None: out of this version's cache and the older ones.
+    assert.match(
+      sync,
+      /for \(const own of ownCaches\(await caches\.keys\(\), plan\.version\)\)[^]*for \(const url of plan\.deviceChat\) await cache\.delete\(url/,
+    )
+    assert.match(sw, /type === 'sync-device-chat'/)
+    // Asked after a download ended (recorded first), after a model was deleted, and when the
+    // provider is removed.
+    assert.match(
+      read('device-chat/client.ts'),
+      /markDownloaded\(pageCaches\(\), modelId\)\.then\(\(\) => \{\s+void syncChatRuntimeOffline\(\)/,
+    )
+    assert.match(
+      read('ui/OnDeviceSetup.tsx'),
+      /await deleteDeviceModel\(pageCaches\(\), row\.record\)\s+(\/\/[^\n]*\n\s+)*void syncChatRuntimeOffline\(\)/,
+    )
+    assert.match(
+      read('providers/webllm.ts'),
+      /await deleteAllDeviceModels\(pageCaches\(\)\)\s+(\/\/[^\n]*\n\s+)*void \(await import\('\.\.\/device-chat\/offline\.ts'\)\)\.syncChatRuntimeOffline\(\)/,
+    )
+  })
+
+  test('no service worker: nothing is kept, and nothing waits', async () => {
+    assert.equal(await syncChatRuntimeOffline(), false)
+  })
+
+  test('the size kept beside the model is said in the consent, and the build holds it to the files', () => {
+    assert.ok(CHAT_RUNTIME_BYTES > 5e6 && CHAT_RUNTIME_BYTES < 8e6)
+    assert.match(
+      read('ui/OnDeviceSetup.tsx'),
+      /t\('device\.consentRuntime', \{ size: sizeText\(CHAT_RUNTIME_BYTES\) \}\)/,
+    )
+    const vite = readFileSync(new URL('../vite.config.ts', import.meta.url), 'utf8')
+    assert.match(
+      vite,
+      /if \(Math\.abs\(chatRuntime - CHAT_RUNTIME_BYTES\) > CHAT_RUNTIME_BYTES \/ 100\)/,
+    )
+    assert.match(vite, /deviceChat: \[\.\.\.DEVICE_CHAT_FILES\]/)
   })
 })

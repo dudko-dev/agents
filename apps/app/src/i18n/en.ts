@@ -488,6 +488,8 @@ export const en = {
   'device.consentTitle': 'Download {model}?',
   'device.consentText':
     'About {size} will be downloaded from {hosts} (the model’s files and its library) and kept on this device, in this browser - on a metered connection it costs data. Once it is here, this model answers on the device: what you write to it is sent nowhere. The app still sends what you turned on - other providers’ models, your MCP servers, web search. Delete the model here at any time.',
+  'device.consentRuntime':
+    'The app also keeps its chat engine on this device ({size}), so the model keeps working offline after the app updates. It is deleted with the last model.',
   'device.consentLicence': 'By downloading it you accept the model’s licence:',
   'device.licenceLabel': 'Its licence:',
   'device.nonCommercial':

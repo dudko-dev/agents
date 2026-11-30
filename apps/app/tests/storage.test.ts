@@ -54,7 +54,10 @@ test('every store the app opens is named by src/storage.ts', () => {
           (arg === 'own' && text.includes('for (const own of ownCaches(')) ||
           // The models' cache, which the service worker only looks at (written out there: it
           // imports nothing the page shares - held equal to STORAGE.deviceModels below).
-          (arg === 'DEVICE_MODELS_CACHE' && path === 'pwa/sw.ts')
+          (arg === 'DEVICE_MODELS_CACHE' && path === 'pwa/sw.ts') ||
+          // The record of the chat models downloaded, looked at the same way (held equal to
+          // STORAGE.deviceChatModels + `downloads` in tests/device-chat.test.ts).
+          (arg === 'DEVICE_CHAT_DOWNLOADS_CACHE' && path === 'pwa/sw.ts')
         assert.ok(named, `${path}: ${m[0]} is not named by STORAGE`)
       }
     }

@@ -746,12 +746,13 @@ describe('offline: the runtime kept by the service worker while a model is on th
       '/app/assets/device-models.worker-1.js',
       '/app/assets/ort-wasm-simd-threaded-1.wasm',
     ],
+    deviceChat: ['/app/assets/device-chat.worker-1.js'],
   }
   test('a new version installs the runtime with the shell while a model is kept - and never for everyone', () => {
-    assert.deepEqual(installList(plan, false), plan.precache)
-    assert.deepEqual(installList(plan, true), [...plan.precache, ...plan.ondevice])
+    assert.deepEqual(installList(plan, false, false), plan.precache)
+    assert.deepEqual(installList(plan, true, false), [...plan.precache, ...plan.ondevice])
     const sw = src('pwa/sw.ts')
-    assert.match(sw, /installList\(plan, await deviceModelsKept\(\)\)/)
+    assert.match(sw, /installList\(plan, await deviceModelsKept\(\), await deviceChatKept\(\)\)/)
     // The models' cache is only looked at: never answered from, written or deleted by the worker.
     assert.equal(sw.match(/DEVICE_MODELS_CACHE/g)?.length, 3)
     assert.match(

@@ -1,5 +1,5 @@
 import type { Page, Route } from '@playwright/test'
-import { mkdirSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { WEBLLM_MODELS } from '../src/device-chat/catalogue-data.ts'
 import { WEBLLM_MIN_LIMITS } from '../src/device-chat/gpu.ts'
@@ -637,4 +637,132 @@ test('the real worker chunk starts with no CSP violation: WebLLM fetches through
   expect(
     names.filter((n) => n.includes('webllm')).every((n) => n.startsWith('agent-app-device-chat-')),
   ).toBe(true)
+})
+
+test.describe('offline, after the app is updated', () => {
+  test.use({ serviceWorkers: 'allow' })
+
+  test('a model downloaded, the app updated (a new service worker, the old caches gone), the network off: the chat on this device still answers - and the model deleted, nothing of its worker is kept', async ({
+    page,
+    context,
+  }) => {
+    const downloads = await watchDownloads(page)
+    await fakeGpu(page)
+    // The service worker fetches the app's files itself: the scripted worker in place of the
+    // built one, for its requests too - under the built file's own name.
+    const WORKER_FILE = /\/app\/assets\/device-chat\.worker-[\w-]+\.js$/
+    await context.route(WORKER_FILE, (route) =>
+      route.fulfill({ status: 200, contentType: 'text/javascript', body: SCRIPTED_WORKER }),
+    )
+    // The update, as a deployment makes it: the served `sw.js` replaced by the same build's with
+    // another version in its plan - a new service worker, whose install and activation are a new
+    // version's (its own cache, the old one deleted). Written where the server reads it (`vite
+    // preview`: the app's `dist`; the site's server: the site's `dist/app`), put back after.
+    // (`context.route` does not see a service worker's update check, only its first fetch.)
+    const served = await (await page.request.get('./sw.js')).text()
+    // (The site's copy of the app is the same build: every copy that is the served file.)
+    const swFiles = [
+      new URL('../dist/sw.js', import.meta.url),
+      new URL('../../site/dist/app/sw.js', import.meta.url),
+    ].filter((f) => existsSync(f) && readFileSync(f, 'utf8') === served)
+    expect(swFiles.length, 'the served sw.js on disk').toBeGreaterThan(0)
+    const NEXT = '0123456789abcdef'
+    const next = served.replace(/"version":"[0-9a-f]{16}"/, `"version":"${NEXT}"`)
+    expect(next).not.toBe(served)
+    // Read again while the update reloads the page: a look the reload cut short is no answer.
+    const ownCaches = () =>
+      page
+        .evaluate(async () => (await caches.keys()).filter((n) => n.startsWith('agent-app-shell-')))
+        .catch(() => ['(reloading)'])
+    /** Each cache of the app's shell that holds the chat's worker (read again over a reload). */
+    const workerKeptIn = () =>
+      page
+        .evaluate(async () => {
+          const out: string[] = []
+          for (const name of await caches.keys()) {
+            if (!name.startsWith('agent-app-shell-')) continue
+            const keys = await (await caches.open(name)).keys()
+            if (keys.some((r) => /\/assets\/device-chat\.worker-[\w-]+\.js$/.test(r.url)))
+              out.push(name)
+          }
+          return out
+        })
+        .catch(() => ['(reloading)'])
+
+    await openLocal(page)
+    await page.evaluate(() => navigator.serviceWorker.ready)
+    await expect
+      .poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller)))
+      .toBe(true)
+    const [before] = await ownCaches()
+    expect(before).toBeTruthy()
+    // Nothing of the chat's worker in the shell before a download.
+    expect(await workerKeptIn()).toEqual([])
+
+    // The consent says what is kept beside the model, and its size.
+    const qwen = page.locator('[data-device-model="Qwen3-1.7B-q4f16_1-MLC"]')
+    await qwen.getByRole('button', { name: 'Download', exact: true }).click()
+    await expect(page.getByTestId('device-consent-runtime')).toHaveText(
+      'The app also keeps its chat engine on this device (6 MB), so the model keeps working offline after the app updates. It is deleted with the last model.',
+    )
+    await page.getByTestId('device-consent-ok').click()
+    await expect(qwen).toContainText('Qwen3 1.7B is ready')
+    await expect.poll(workerKeptIn).toEqual([before])
+    await qwen.getByRole('button', { name: 'Continue' }).click()
+    await page.getByRole('button', { name: 'Start chatting' }).click()
+    await expect(page.locator('.awr-status--ready')).toBeVisible()
+
+    // The update: installed, it takes over at once (nothing going on) and the page reloads; the
+    // old version's cache - where the worker was fetched into - is deleted.
+    const afterTheUpdate = async () => {
+      await page.evaluate(async () => {
+        await (await navigator.serviceWorker.getRegistration())?.update()
+      })
+      await expect.poll(ownCaches, { timeout: 30_000 }).toEqual([`agent-app-shell-${NEXT}`])
+      await expect(page.locator('.awr-status--ready')).toBeVisible()
+      // The new version kept the chat's worker at its install, because a model is on the device.
+      expect(await workerKeptIn()).toEqual([`agent-app-shell-${NEXT}`])
+
+      // Offline: the app starts again from its cache, the chat's worker too, and the model answers.
+      const worker: { url: string; sw: boolean }[] = []
+      context.on('response', (r) => {
+        if (WORKER_FILE.test(r.url())) worker.push({ url: r.url(), sw: r.fromServiceWorker() })
+      })
+      // Nothing but the caches can answer now: not the network, and not this test's route either.
+      await context.unroute(WORKER_FILE)
+      await context.setOffline(true)
+      try {
+        await page.reload()
+        await sendWithEnter(page, 'What is six times seven?')
+        await expect(page.getByText('The answer is 42, worked out on this device.')).toBeVisible({
+          timeout: 30_000,
+        })
+        expect(worker.length, 'the worker was loaded').toBeGreaterThan(0)
+        expect(worker.filter((w) => !w.sw)).toEqual([])
+      } finally {
+        await context.setOffline(false)
+      }
+
+      // The model deleted (the last one): what the service worker kept of the chat's worker goes.
+      await page.getByRole('button', { name: 'Settings' }).click()
+      const row = page.locator('[data-provider="webllm"]')
+      await row.getByRole('button', { name: 'Models on this device' }).click()
+      page.once('dialog', (d) => void d.accept())
+      await page
+        .locator('[data-device-model="Qwen3-1.7B-q4f16_1-MLC"]')
+        .getByRole('button', { name: 'Delete the model' })
+        .click()
+      await expect.poll(workerKeptIn).toEqual([])
+      // By the deletion itself: still the same version, no other update in between.
+      expect(await ownCaches()).toEqual([`agent-app-shell-${NEXT}`])
+      expect(downloads).toEqual([])
+    }
+    // Served until the test ends: the old file back meanwhile would be one more update.
+    for (const f of swFiles) writeFileSync(f, next)
+    try {
+      await afterTheUpdate()
+    } finally {
+      for (const f of swFiles) writeFileSync(f, served)
+    }
+  })
 })

@@ -479,6 +479,8 @@ const pt: Catalog = {
   'device.consentTitle': 'Transferir {model}?',
   'device.consentText':
     'Cerca de {size} serão transferidos de {hosts} (os ficheiros do modelo e a sua biblioteca) e guardados neste dispositivo, neste navegador - numa ligação limitada, isso gasta dados. Depois, este modelo responde no dispositivo: o que lhe escreve não é enviado para lado nenhum. A aplicação continua a enviar o que ativou - modelos de outros fornecedores, os seus servidores MCP, a pesquisa na web. Elimine o modelo aqui quando quiser.',
+  'device.consentRuntime':
+    'A aplicação também guarda o seu motor de conversa neste dispositivo ({size}), para que o modelo continue a funcionar offline depois de a aplicação ser atualizada. É apagado com o último modelo.',
   'device.consentLicence': 'Ao transferi-lo, aceita a licença do modelo:',
   'device.licenceLabel': 'A sua licença:',
   'device.nonCommercial':

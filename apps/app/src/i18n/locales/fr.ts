@@ -484,6 +484,8 @@ const fr: Catalog = {
   'device.consentTitle': 'Télécharger {model} ?',
   'device.consentText':
     'Environ {size} seront téléchargés depuis {hosts} (les fichiers du modèle et sa bibliothèque) et gardés sur cet appareil, dans ce navigateur - sur une connexion limitée, cela consomme des données. Ensuite, ce modèle répond sur l’appareil : ce que vous lui écrivez n’est envoyé nulle part. L’application envoie toujours ce que vous avez activé : les modèles d’autres fournisseurs, vos serveurs MCP, la recherche web. Supprimez le modèle ici quand vous voulez.',
+  'device.consentRuntime':
+    'L’application garde aussi son moteur de discussion sur cet appareil ({size}), pour que le modèle continue de fonctionner hors ligne après une mise à jour de l’application. Il est supprimé avec le dernier modèle.',
   'device.consentLicence': 'En le téléchargeant, vous acceptez la licence du modèle :',
   'device.licenceLabel': 'Sa licence :',
   'device.nonCommercial':

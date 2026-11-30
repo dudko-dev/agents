@@ -27,11 +27,13 @@ its own.
   (`device.*` / `od.*`) and caches (`STORAGE.deviceChatModels` / `STORAGE.deviceModels`, neither a
   prefix of the other: removing the chat provider never deletes search's or speech's models);
   "Delete everything" (`deleteAppCaches`) deletes both, a backup carries neither, and
-  `vite.config.ts` keeps both workers out of the shell (`LAZY_WORKER_ENTRY`; only #178's are in
-  `ShellPlan.ondevice`). Do not unify them in passing.
+  `vite.config.ts` keeps both workers out of the shell (`LAZY_WORKER_ENTRY`; #178's in
+  `ShellPlan.ondevice`, the chat's in `ShellPlan.deviceChat` - each kept only while its own
+  models are on the device). Do not unify them in passing.
   "Chat on this device": a chat model of WebLLM's catalogue (`@mlc-ai/web-llm` 0.2.89, Apache-2.0,
   through `@browser-ai/web-llm`'s AI SDK model), on WebGPU, in a same-origin module worker of the
-  app's (`device-chat/device-chat.worker.ts`, LAZY - 6.2 MB, never in the shell: `LAZY_WORKER_ENTRY`).
+  app's (`device-chat/device-chat.worker.ts`, LAZY - 6.2 MB, never in the shell for everyone:
+  `LAZY_WORKER_ENTRY`; kept for offline use once a model is here, below).
   No key (`fields: []`, the vault holds `{}` as its credential); the model makes no request
   during a chat. Its listing is the models DOWNLOADED here, each by its exact id
   (`device-chat/cache.ts`, read from Cache Storage by the page without WebLLM): a run never
@@ -97,6 +99,21 @@ its own.
     first, in a step of its own, so a chunk that cannot load never keeps the models). After a
     download the page asks `navigator.storage.persist()` and says the answer (`device.kept` /
     `device.mayEvict`).
+  - OFFLINE ACROSS UPDATES (`device-chat/offline.ts`): the build names the chat worker's files in
+    the shell plan's `deviceChat` (`vite.config.ts`, `DEVICE_CHAT_WORKER_ENTRY` - still LAZY, never
+    `precache`); every install keeps them with the shell while a chat model's download is recorded
+    (`installList`; the service worker only LOOKS at `DEVICE_CHAT_DOWNLOADS_CACHE`, held equal to
+    `DEVICE_CACHES.downloads`). After every change of the models - a download ended
+    (`downloadModel`, after `markDownloaded`), a model deleted (`OnDeviceSetup`), the provider
+    removed (`forget`) - the page sends `sync-device-chat`, and the RECORD decides: kept in this
+    version's cache with a model, taken out of every cache of the app with none (nothing kept for
+    a model the person removed). The consent says it and its size (`device.consentRuntime`,
+    `CHAT_RUNTIME_BYTES`; the build fails when the files are more than 1 % away). Apart from #178's
+    `ondevice` / `keep-ondevice` (`DEVICE_MODELS_CACHE`): two lists, two records, two messages.
+    `e2e/device-chat.spec.ts` ("offline, after the app is updated": a download, a new `sw.js`
+    written where the server reads it - a new version, the old cache deleted -, the network off,
+    the chat answers from the cache; the model deleted, the worker leaves the cache) with two
+    mutation checks (the chat out of `installList`: no answer offline; the drop off: still kept).
   - Cache names: WebLLM's fixed `webllm/model|config|wasm` caches are `STORAGE.deviceChatModels` +
     name (`agent-app-device-chat-…`, and the app's `…downloads`): the worker's `caches` is
     `namespacedCaches` (set by the page's `init` message before anything runs; the demo's caches
@@ -657,7 +674,7 @@ its own.
 - `src/device-chat/` — "Chat on this device" (see Principles): `catalogue` + `catalogue-data` and
   `licence-data` (generated), `gpu`, `gate` (the worker's guards), `engine` (the worker's one engine), `cache` (the page's
   reading, recording and deleting of the models' caches), `protocol`, `client` (the page's one
-  worker, `downloadModel`, `stopWorker`), `model` (the AI SDK proxy), `device-chat.worker`. UI:
+  worker, `downloadModel`, `stopWorker`), `model` (the AI SDK proxy), `offline` (its worker kept by the service worker across updates), `device-chat.worker`. UI:
   `ui/OnDeviceSetup.tsx` (lazy; the connect screen of an `onDevice` provider in `App.tsx`, and
   Settings → Providers → its row's "Models on this device").
 - `src/models/search.ts` — web search: `canSearch` (a provider with `ProviderDef.search` and the
@@ -1048,7 +1065,8 @@ its own.
   asyncify variants, SQLite's Worker1 and OPFS proxy). The two document workers and the on-device
   models' (`LAZY_WORKER_ENTRY`) are NOT in the shell: megabytes of WebAssembly are fetched at first
   use and kept by the service worker's run-time cache of `/assets/` - the on-device one's files
-  are also named in the plan's `ondevice`, kept with the shell while a model is on the device.
+  are also named in the plan's `ondevice`, kept with the shell while a model is on the device, and
+  the chat's (`device-chat.worker`) in the plan's `deviceChat`, kept while a chat model is.
 - `tests/` — `node --test` over the pure modules (and real SQLite on Node).
 - `e2e/` — Playwright over the BUILT app (`vite preview` under `/app/`): every provider answered
   by `page.route` (`e2e/providers.ts`), never a real API; every spec uses `e2e/test.ts`.

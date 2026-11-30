@@ -19,6 +19,13 @@ export interface ShellPlan {
    * device (`deviceModelsKept`), and when a download asks for it - never for everyone.
    */
   ondevice: string[]
+  /**
+   * "Chat on this device"'s worker (`device-chat/device-chat.worker.ts`: WebLLM, ~6 MB of
+   * JavaScript): cached on install ONLY while a chat model's download is recorded on the device
+   * (`deviceChatKept`), at a download (`sync-device-chat`), and taken out of the app's caches when
+   * the last one goes - never for everyone.
+   */
+  deviceChat: string[]
 }
 
 export type Strategy = 'navigate' | 'network-first' | 'cache-first' | 'pass'
@@ -59,11 +66,22 @@ export const cacheNameOf = (version: string): string => `${PREFIX}${version}`
 // it never answers from it, writes it or deletes it.
 export const DEVICE_MODELS_CACHE = 'agent-app-device-models'
 
-/** What a new version caches on install: the shell, and the on-device runtime while a model is kept. */
-export const installList = (plan: ShellPlan, modelKept: boolean): string[] =>
-  modelKept
-    ? [...plan.precache, ...plan.ondevice.filter((u) => !plan.precache.includes(u))]
-    : plan.precache
+// STORAGE.deviceChatModels + `downloads` (`device-chat/cache.ts`' `DEVICE_CACHES.downloads`),
+// written out like PREFIX (tests/device-chat.test.ts holds the two equal): the app's record of the
+// chat models downloaded here. The worker only LOOKS whether it has an entry; it never answers
+// from it, writes it or deletes it.
+export const DEVICE_CHAT_DOWNLOADS_CACHE = 'agent-app-device-chat-downloads'
+
+/**
+ * What a new version caches on install: the shell, the on-device models' runtime while one of
+ * those models is kept, and the chat's worker while a chat model is - each only then.
+ */
+export const installList = (plan: ShellPlan, modelKept: boolean, chatKept: boolean): string[] => {
+  const out = [...plan.precache]
+  for (const url of [...(modelKept ? plan.ondevice : []), ...(chatKept ? plan.deviceChat : [])])
+    if (!out.includes(url)) out.push(url)
+  return out
+}
 
 /** The app's own caches among the origin's: this version's first, then the earlier ones. */
 export const ownCaches = (names: string[], version: string): string[] => [

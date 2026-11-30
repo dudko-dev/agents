@@ -1,5 +1,6 @@
 import { STORAGE } from '../storage.ts'
 import { markDownloaded, pageCaches } from './cache.ts'
+import { syncChatRuntimeOffline } from './offline.ts'
 import type { FromWorker, LoadFailure, ToWorker } from './protocol.ts'
 
 /**
@@ -98,7 +99,12 @@ export const downloadModel = (
         if (m.t === 'progress') onProgress(Math.max(0, Math.min(1, m.progress)))
         else if (m.t === 'loaded') {
           done()
-          markDownloaded(pageCaches(), modelId).then(resolve, reject)
+          // Recorded, then the chat's worker kept for offline use, in this version and every
+          // later one while a model is here (`offline.ts`) - not waited for.
+          markDownloaded(pageCaches(), modelId).then(() => {
+            void syncChatRuntimeOffline()
+            resolve()
+          }, reject)
         } else if (m.t === 'error') {
           done()
           reject(new DeviceModelError(m.failure, m.message))

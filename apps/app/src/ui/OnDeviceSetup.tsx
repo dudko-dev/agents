@@ -20,6 +20,7 @@ import {
 } from '../device-chat/catalogue.ts'
 import type { DeviceModelError } from '../device-chat/client.ts'
 import { probeGpu, type GpuProbe } from '../device-chat/gpu.ts'
+import { CHAT_RUNTIME_BYTES, syncChatRuntimeOffline } from '../device-chat/offline.ts'
 import { Dialog } from './Dialog.tsx'
 
 /**
@@ -139,6 +140,8 @@ const OnDeviceSetup = ({
     const { stopWorker } = await import('../device-chat/client.ts')
     stopWorker()
     await deleteDeviceModel(pageCaches(), row.record)
+    // The last model gone: what the service worker kept of the chat's worker goes too.
+    void syncChatRuntimeOffline()
     const next = await reread()
     const left = [...next.values()].some((s) => s === 'downloaded')
     if (connected) await (left ? onRecheck() : onRemove()).catch(() => undefined)
@@ -299,6 +302,9 @@ const OnDeviceSetup = ({
               size: sizeText(asked.record.download),
               hosts: DOWNLOAD_HOSTS.join(', '),
             })}
+          </p>
+          <p className="muted small" data-testid="device-consent-runtime">
+            {t('device.consentRuntime', { size: sizeText(CHAT_RUNTIME_BYTES) })}
           </p>
           <p className="muted small" data-testid="device-licence">
             {t('device.consentLicence')}{' '}
