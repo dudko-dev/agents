@@ -1,9 +1,12 @@
 # @dudko.dev/agent-web-element
 
 [![npm](https://img.shields.io/npm/v/@dudko.dev/agent-web-element.svg)](https://www.npmjs.com/package/@dudko.dev/agent-web-element)
+[![downloads](https://img.shields.io/npm/dy/@dudko.dev/agent-web-element.svg)](https://www.npmjs.com/package/@dudko.dev/agent-web-element)
 [![license](https://img.shields.io/npm/l/@dudko.dev/agent-web-element.svg)](https://github.com/dudko-dev/agents/blob/main/LICENSE)
+[![last commit](https://img.shields.io/github/last-commit/dudko-dev/agents.svg?path=packages%2Fagent-web-element)](https://github.com/dudko-dev/agents/commits/main/packages/agent-web-element)
+[![release](https://img.shields.io/github/v/release/dudko-dev/agents.svg?filter=agent-web-element-v*&label=release)](https://github.com/dudko-dev/agents/releases)
 
-**[agent.dudko.dev](https://agent.dudko.dev)** · [source](https://github.com/dudko-dev/agents/tree/main/packages/agent-web-element)
+**[agent.dudko.dev](https://agent.dudko.dev)** · [docs](https://agent.dudko.dev/docs/element/) · [live demo](https://agent.dudko.dev/demo/) · [source](https://github.com/dudko-dev/agents/tree/main/packages/agent-web-element)
 
 The chat of [`@dudko.dev/agent-web-react`](https://www.npmjs.com/package/@dudko.dev/agent-web-react)
 as a standard **web component**. A site on Vue, Angular, Svelte, Solid, Astro or plain HTML gets
@@ -19,6 +22,26 @@ cost, consent prompts, the model's and a server's questions, saved chats, the wo
 voice, 33 languages. React is inside the element; your page needs none. The agent itself is
 [`@dudko.dev/agent-web`](https://www.npmjs.com/package/@dudko.dev/agent-web), the in-browser LLM
 agent: your page picks its version and its model providers.
+
+<!-- family -->
+## The family
+
+One planning loop: two agents, and the layers that put its chat on a page. Every package has its
+page at [agent.dudko.dev/docs](https://agent.dudko.dev/docs/). The
+[live demo](https://agent.dudko.dev/demo/) and the [app](https://agent.dudko.dev/app/) are built
+on them.
+
+| Package | What it is |
+| --- | --- |
+| [`@dudko.dev/agent`](https://agent.dudko.dev/docs/node/) | The agent in Node: stdio and HTTP MCP servers, OAuth 2.1, a REPL CLI, persistence and resume |
+| [`@dudko.dev/agent-web`](https://agent.dudko.dev/docs/browser/) | The same agent in a browser tab, with no backend: your own key or a local WebGPU model |
+| [`@dudko.dev/agent-web-ui`](https://agent.dudko.dev/docs/ui/) | Its chat with no framework: the state, a controller, labels in 33 languages, Markdown |
+| [`@dudko.dev/agent-web-react`](https://agent.dudko.dev/docs/react/) | React: the `useAgent` hook and a ready chat panel |
+| **[`@dudko.dev/agent-web-element`](https://agent.dudko.dev/docs/element/)** (this package) | `<dd-agent-chat>`: the whole chat as a web component, for a page on any stack |
+| [`@dudko.dev/agent-web-vue`](https://agent.dudko.dev/docs/vue/) | Vue 3: the `useAgent()` composable |
+| [`@dudko.dev/agent-web-angular`](https://agent.dudko.dev/docs/angular/) | Angular: `injectAgent()`, the chat state as signals |
+| [`@dudko.dev/agent-web-svelte`](https://agent.dudko.dev/docs/svelte/) | Svelte 4 and 5: `createAgent()`, the chat state as a store |
+<!-- /family -->
 
 ## Install
 
@@ -71,8 +94,8 @@ the page):
 
 A language's labels (`lang`) are a file beside `agent-web-element.js`, fetched when asked for.
 
-Sizes (2026-11-30, element 0.0.1): `dist/browser/agent-web-element.js` is **592 KiB minified,
-175 KiB gzip** (React and react-dom are about 67 KiB gzip of it, the chat's stylesheet 17 KiB); one
+Sizes (2026-11-30, element 0.0.2): `dist/browser/agent-web-element.js` is **594 KiB minified,
+176 KiB gzip** (React and react-dom are about 67 KiB gzip of it, the chat's stylesheet 17 KiB); one
 chunk beside it (4 KiB gzip: what turns a language into labels) loads with it; a language is 5-7
 KiB gzip (a variant, `es-419` say, also its base), fetched only when asked for. The npm build (`dist/index.js` and its chunk: React, react-dom and the React package,
 not minified - your bundler minifies) is 1.1 MiB, 204 KiB gzip; the core and
@@ -153,7 +176,7 @@ Objects and functions are given as **properties**. Setting one re-renders the ch
 | Property | What it is |
 | --- | --- |
 | `config` | What `createAgent` of `@dudko.dev/agent-web` takes: `model`, `credentials`, `tools`, `memory`, `toolApproval`, `askUser`, `learning`, … (`BrowserAgentConfig`). Required. A new object = a new agent; the conversation on screen starts over |
-| `agentOptions` | `useAgent`'s options: `maxEvents`, `approvals`, `questions`, `watch`, `appToolGrants`. Read when the agent is built |
+| `agentOptions` | `useAgent`'s options: `maxEvents`, `approvals`, `questions`, `followUp`, `watch`, `appToolGrants`. Read when the agent is built |
 | `labels` | Any of the chat's words (`AgentLabelsOverride`), over the language's |
 | `lang` | The language of the labels (also the attribute): one of 33 (`loadAgentLabels` of `@dudko.dev/agent-web-ui/locales`; the nearest one, English for an unknown tag). Until a language has loaded the element draws nothing, so no English flashes first |
 | `theme` | `'auto'` (the device's scheme), `'light'`, `'dark'` |
@@ -164,7 +187,7 @@ Objects and functions are given as **properties**. Setting one re-renders the ch
 | `history` | Saved chats: `true` (default: IndexedDB, the Chats panel), `false`, or a `ChatHistoryStore` (exported here: `new ChatHistoryStore({ dbName })`). Every element on a page with `true` shares one store - give each its own to keep their lists apart |
 | `files` | The workspace: the core's `VirtualFileSystem` (the Files panel, file chips, attachments). Give the agent `createFileTools(files)` to work in it |
 | `composer` | `false` hides the message box; an object gives its options: `commands`, `model`, `thinking`, `attachments`, `convertFile`, `speech`, `voiceMessage`, `longText`, `steering`, `showTimer`, `showAgents`, `showApprovalMode`, `draft`, `disabled`, `dropZone` (`'self'` / `'window'`), … (`COMPOSER_OPTION_KEYS`) |
-| `options` | The other `<AgentChat>` props that are data: `show*` switches, `htmlPreview`, `narrowWidth`, `defaultHistoryOpen`, `defaultFilesOpen`, `readAloud`, `imageViewer`, `classNames`, `className`, `mcpApps`, `appSandbox`, `appFullscreen`, `appDownloads`, `appSampling`, `appsCollapsed`, `appPanel`, `onAppPanel`, `elicitations`, `onElicitationAnswer` (`CHAT_OPTION_KEYS`). Any other key is ignored, with a warning in the console |
+| `options` | The other `<AgentChat>` props that are data: `show*` switches, `stoppableSubagents`, `activityOpen`, `htmlPreview`, `narrowWidth`, `defaultHistoryOpen`, `defaultFilesOpen`, `readAloud`, `imageViewer`, `classNames`, `className`, `mcpApps`, `appSandbox`, `appFullscreen`, `appDownloads`, `appSampling`, `appsCollapsed`, `appPanel`, `onAppPanel`, `elicitations`, `onElicitationAnswer` (`CHAT_OPTION_KEYS`). Any other key is ignored, with a warning in the console |
 | `renderToolCard` | `(call, message) => Node \| string \| null`: a tool call as a card in the answer (a NEW node each call; a string is drawn as text, never as HTML; `null` for the calls you do not draw) |
 
 Read-only: `agent` (the core's `Agent`, once built), `status` (`'idle'` \| `'initializing'` \|

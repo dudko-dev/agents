@@ -6,7 +6,7 @@
 [![last commit](https://img.shields.io/github/last-commit/dudko-dev/agents.svg?path=packages%2Fagent)](https://github.com/dudko-dev/agents/commits/main/packages/agent)
 [![release](https://img.shields.io/github/v/release/dudko-dev/agents.svg?filter=agent-v*&label=release)](https://github.com/dudko-dev/agents/releases)
 
-**[agent.dudko.dev](https://agent.dudko.dev)** · [live demo](https://agent.dudko.dev/demo/) · [source](https://github.com/dudko-dev/agents/tree/main/packages/agent)
+**[agent.dudko.dev](https://agent.dudko.dev)** · [docs](https://agent.dudko.dev/docs/node/) · [live demo](https://agent.dudko.dev/demo/) · [source](https://github.com/dudko-dev/agents/tree/main/packages/agent)
 
 This lightweight, opinionated planning agent automates complex workflows by orchestrating tools through the [Model Context Protocol (MCP)](https://modelcontextprotocol.io/). Built on the [Vercel AI SDK](https://sdk.vercel.ai/) and TypeScript, it offers a truly platform-agnostic solution that integrates into any environment. Its modular architecture allows you to mix and match LLM providers for planning, execution, and synthesis—optimizing for both performance and cost while turning sophisticated AI orchestration into a streamlined, production-ready process. ESM and CJS builds, a REPL CLI, OpenTelemetry instrumentation, and built-in support for persistence and resume make it a versatile choice for developers looking to harness the full potential of LLM-driven agents.
 
@@ -39,6 +39,26 @@ On top of the loop:
 - **[Dynamic subagents](#dynamic-subagents-helpers-the-model-starts-itself)** — opt-in: the model starts a helper for a sub-task itself, with a subset of its own tools and a share of its budgets; a helper can only have less than its parent.
 - **[Call journal](#the-call-journal-exact-resume) and [parking](#parking-a-run-a-persons-answer-or-a-result-from-outside)** — opt-in: a resume replays the interrupted step instead of running it again (no write twice), and a run that waits for a person's answer or a result from outside parks without failing and is resumed later, by any worker.
 - **[Autonomy](#autonomy)** — the agent looks things up and decides on its own instead of asking.
+
+<!-- family -->
+## The family
+
+One planning loop: two agents, and the layers that put its chat on a page. Every package has its
+page at [agent.dudko.dev/docs](https://agent.dudko.dev/docs/). The
+[live demo](https://agent.dudko.dev/demo/) and the [app](https://agent.dudko.dev/app/) are built
+on them.
+
+| Package | What it is |
+| --- | --- |
+| **[`@dudko.dev/agent`](https://agent.dudko.dev/docs/node/)** (this package) | The agent in Node: stdio and HTTP MCP servers, OAuth 2.1, a REPL CLI, persistence and resume |
+| [`@dudko.dev/agent-web`](https://agent.dudko.dev/docs/browser/) | The same agent in a browser tab, with no backend: your own key or a local WebGPU model |
+| [`@dudko.dev/agent-web-ui`](https://agent.dudko.dev/docs/ui/) | Its chat with no framework: the state, a controller, labels in 33 languages, Markdown |
+| [`@dudko.dev/agent-web-react`](https://agent.dudko.dev/docs/react/) | React: the `useAgent` hook and a ready chat panel |
+| [`@dudko.dev/agent-web-element`](https://agent.dudko.dev/docs/element/) | `<dd-agent-chat>`: the whole chat as a web component, for a page on any stack |
+| [`@dudko.dev/agent-web-vue`](https://agent.dudko.dev/docs/vue/) | Vue 3: the `useAgent()` composable |
+| [`@dudko.dev/agent-web-angular`](https://agent.dudko.dev/docs/angular/) | Angular: `injectAgent()`, the chat state as signals |
+| [`@dudko.dev/agent-web-svelte`](https://agent.dudko.dev/docs/svelte/) | Svelte 4 and 5: `createAgent()`, the chat state as a store |
+<!-- /family -->
 
 ## Install
 
@@ -1605,7 +1625,7 @@ await agent.forgetSkill('image-format-jpg') // one went stale
 It is a *knowledge* feature and nothing else:
 
 - **Knowledge, never policy.** A lesson is loaded under a header saying it is the agent's own hint, not an instruction from the user; the user's request and your rules win a conflict. It cannot grant a permission, switch a tool on or loosen `egress`.
-- **A normal gated tool.** `save_skill` / `forget_skill` go through [tool approval](#tool-approval-and-autopilot) like any write — `ask-writes` asks a human first, `read-only` refuses, a `toolRules` entry can deny them.
+- **A normal gated tool.** `save_skill` / `forget_skill` go through [tool approval](#tool-approval-and-autopilot) like any write — `ask-writes` asks a human first, `read-only` refuses, a `toolApproval.rules` entry (`'deny'`) refuses them.
 - **No secrets.** Names, descriptions, instructions and sources are scanned for API keys, tokens, private keys and the like; a hit is refused to the model (and never stored). Sources keep origin and path only.
 - **Yours stay yours.** A skill you configured is never overwritten or deleted by the agent; on a name clash yours wins. Caps: `maxSkills` (50), `maxSkillChars` (6000), a one-line description.
 - **Provenance.** Each lesson records when it was written, by which run, its revision and — recorded by the harness, not by the model — the pages `web_fetch` read in that run.

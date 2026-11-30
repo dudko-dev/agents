@@ -1,6 +1,11 @@
 import agent from '../../../../packages/agent/package.json'
 import agentWeb from '../../../../packages/agent-web/package.json'
+import agentWebAngular from '../../../../packages/agent-web-angular/package.json'
+import agentWebElement from '../../../../packages/agent-web-element/package.json'
 import agentWebReact from '../../../../packages/agent-web-react/package.json'
+import agentWebSvelte from '../../../../packages/agent-web-svelte/package.json'
+import agentWebUi from '../../../../packages/agent-web-ui/package.json'
+import agentWebVue from '../../../../packages/agent-web-vue/package.json'
 
 export const SITE = 'https://agent.dudko.dev'
 export const REPO = 'https://github.com/dudko-dev/agents'
@@ -43,13 +48,17 @@ export const SPONSORS = [
 export const TERMS_UPDATED = '2026-11-30'
 export const TITLE = 'Planning AI agents for Node and the browser'
 export const DESCRIPTION =
-  'Open-source TypeScript agents that plan, call MCP tools, replan and answer. One loop for Node servers and for the browser, with React bindings and a live demo.'
+  'Open-source TypeScript agents that plan, call MCP tools and answer. One loop for Node and the browser, with a chat for React, Vue, Angular, Svelte or any page.'
 
-/** The three packages, with the versions in this repository (so the page cannot state a stale one). */
+/**
+ * The packages, with the versions in this repository (so the page cannot state a stale one): the
+ * two agents, then the layers that put the agent's chat on a page.
+ */
 export const PACKAGES = [
   {
     name: agent.name,
     version: agent.version,
+    group: 'agent',
     where: 'Node / server',
     summary:
       'The planning loop over stdio and HTTP MCP servers, with OAuth 2.1, a REPL CLI, persistence and resume, OpenTelemetry and a safe fetch.',
@@ -59,19 +68,71 @@ export const PACKAGES = [
   {
     name: agentWeb.name,
     version: agentWeb.version,
+    group: 'agent',
     where: 'Browser',
     summary:
       'The same loop with no server: bring-your-own-key cloud models or local WebGPU models, an encrypted key vault, HTTP MCP and a virtual file system.',
-    install: `npm install ${agentWeb.name} ai zod`,
+    install: `npm install ${agentWeb.name}`,
     docs: '/docs/browser/',
   },
   {
     name: agentWebReact.name,
     version: agentWebReact.version,
+    group: 'chat',
     where: 'React',
     summary:
       'A useAgent hook, a provider and a drop-in chat: transcript with every tool call, consent prompts, attachments, saved chats and a workspace.',
     install: `npm install ${agentWebReact.name} ${agentWeb.name}`,
     docs: '/docs/react/',
+  },
+  {
+    name: agentWebElement.name,
+    version: agentWebElement.version,
+    group: 'chat',
+    where: 'Any page',
+    summary:
+      'The same chat as one tag, <dd-agent-chat>, in its own Shadow DOM: for a site on any stack, or plain HTML with no build step.',
+    install: `npm install ${agentWebElement.name} ${agentWeb.name}`,
+    docs: '/docs/element/',
+  },
+  {
+    name: agentWebVue.name,
+    version: agentWebVue.version,
+    group: 'chat',
+    where: 'Vue 3',
+    summary:
+      'One composable, useAgent(): the transcript, the status, tool calls waiting for consent and the methods to drive them, as Vue state.',
+    install: `npm install ${agentWebVue.name} ${agentWeb.name}`,
+    docs: '/docs/vue/',
+  },
+  {
+    name: agentWebAngular.name,
+    version: agentWebAngular.version,
+    group: 'chat',
+    where: 'Angular',
+    summary:
+      'One function, injectAgent(): the chat state as signals, and its methods, tied to the life of your component.',
+    install: `npm install ${agentWebAngular.name} ${agentWeb.name}`,
+    docs: '/docs/angular/',
+  },
+  {
+    name: agentWebSvelte.name,
+    version: agentWebSvelte.version,
+    group: 'chat',
+    where: 'Svelte 4 and 5',
+    summary:
+      'One function, createAgent(): the chat as a Svelte store that carries the agent’s methods. Safe to render on the server.',
+    install: `npm install ${agentWebSvelte.name} ${agentWeb.name}`,
+    docs: '/docs/svelte/',
+  },
+  {
+    name: agentWebUi.name,
+    version: agentWebUi.version,
+    group: 'chat',
+    where: 'No framework',
+    summary:
+      'What the chat shows, worked out with no framework: the state, a controller, labels in 33 languages, Markdown as a tree and never as HTML. The others are built on it.',
+    install: `npm install ${agentWebUi.name} ${agentWeb.name}`,
+    docs: '/docs/ui/',
   },
 ] as const
