@@ -29,10 +29,13 @@ test.afterAll(async () => {
   await site.close()
 })
 
-/** A page whose chat talks to `/agent` with the visitor's token, set before `backend`. */
-const openRemote = (page: Page, name: string) =>
+/**
+ * A page whose chat talks to `/agent` with the visitor's token, set before `backend`; `attrs` more
+ * attributes of the element (`session-persist="browser"`).
+ */
+const openRemote = (page: Page, name: string, attrs = '') =>
   openPage(page, site, name, {
-    body: '<dd-agent-chat id="chat" session-storage="support-chat"></dd-agent-chat>',
+    body: `<dd-agent-chat id="chat" session-storage="support-chat"${attrs ? ` ${attrs}` : ''}></dd-agent-chat>`,
     configure: [],
     setup: `const el = document.getElementById('chat')
   el.backendHeaders = async () => ({ authorization: 'Bearer visitor-token' })
@@ -139,4 +142,82 @@ test('a dropped stream is opened again with Last-Event-ID; Stop ends the turn', 
   await expect(chat.getByRole('button', { name: 'Send', exact: true })).toBeVisible()
   const end = (await events(page)).filter((e) => e.name === 'dd-agent-run-end').at(-1)!
   expect(end.detail).toMatchObject({ stopped: true })
+})
+
+const sessionOf = (page: Page) =>
+  page.evaluate(() => (document.getElementById('chat') as never as { session?: string }).session)
+const sessionEvents = async (page: Page) =>
+  (await events(page)).filter((e) => e.name === 'dd-agent-session').map((e) => e.detail)
+
+test('session-persist="browser": two tabs on one conversation; a new chat in one is followed by the other', async ({
+  page,
+}) => {
+  const other = await page.context().newPage()
+  await openRemote(page, 'remote-tabs.html', 'session-persist="browser"')
+  await openRemote(other, 'remote-tabs.html', 'session-persist="browser"')
+  const a = page.locator('#chat')
+  const b = other.locator('#chat')
+
+  // A's first message starts the session; B follows it at once, without a reload: its stream
+  // replayed, the same transcript.
+  await send(a, 'hello')
+  await expect(a.getByText('You said: hello')).toBeVisible()
+  expect(await page.evaluate(() => localStorage.getItem('support-chat'))).toBe('session-1')
+  expect(await page.evaluate(() => sessionStorage.getItem('support-chat'))).toBeNull()
+  await expect(b.getByText('You said: hello')).toBeVisible()
+  await expect(b.getByText('hello', { exact: true })).toBeVisible()
+  expect(await sessionOf(other)).toBe('session-1')
+  expect(await sessionEvents(other)).toEqual([{ sessionId: 'session-1' }])
+
+  // B's message goes to the same session; A sees its turn on its own stream.
+  await send(b, 'again')
+  await expect(b.getByText('You said: again')).toBeVisible()
+  await expect(a.getByText('You said: again')).toBeVisible()
+  expect(gw.requests.filter((r) => r.method === 'POST' && r.path === '/sessions')).toHaveLength(1)
+  expect(gw.requests.some((r) => r.path === '/sessions/session-1/messages')).toBe(true)
+
+  // A new chat in A: the key removed, B is on no session either - an empty chat.
+  await page.evaluate(() => (document.getElementById('chat') as never as { reset(): void }).reset())
+  await expect(a.getByText('You said: hello')).toHaveCount(0)
+  expect(await page.evaluate(() => localStorage.getItem('support-chat'))).toBeNull()
+  await expect(b.getByText('You said: hello')).toHaveCount(0)
+  await expect(b.getByText('You said: again')).toHaveCount(0)
+  expect(await sessionOf(other)).toBeUndefined()
+  expect((await sessionEvents(other)).at(-1)).toEqual({ sessionId: undefined })
+
+  // The next message (from B) starts a new session, and A follows that one.
+  await send(b, 'fresh')
+  await expect(b.getByText('You said: fresh')).toBeVisible()
+  expect(await other.evaluate(() => localStorage.getItem('support-chat'))).toBe('session-2')
+  await expect(a.getByText('You said: fresh')).toBeVisible()
+  await expect(a.getByText('You said: hello')).toHaveCount(0)
+  expect(await sessionOf(page)).toBe('session-2')
+
+  // A reload of either continues it (kept in localStorage).
+  await other.reload()
+  await other.waitForFunction(() => (window as unknown as { configured?: boolean }).configured)
+  await expect(b.getByText('You said: fresh')).toBeVisible()
+  await other.close()
+})
+
+test('the default (session-persist="tab"): each tab its own conversation', async ({ page }) => {
+  const other = await page.context().newPage()
+  await openRemote(page, 'remote-tab.html')
+  await openRemote(other, 'remote-tab.html')
+  const a = page.locator('#chat')
+  const b = other.locator('#chat')
+  await send(a, 'hello')
+  await expect(a.getByText('You said: hello')).toBeVisible()
+  expect(await page.evaluate(() => sessionStorage.getItem('support-chat'))).toBe('session-1')
+  // Nothing in localStorage; the other tab stays on no session, its chat empty.
+  expect(await page.evaluate(() => localStorage.getItem('support-chat'))).toBeNull()
+  expect(await sessionOf(other)).toBeUndefined()
+  await expect(b.getByText('You said: hello')).toHaveCount(0)
+  // Its own first message starts a session of its own.
+  await send(b, 'mine')
+  await expect(b.getByText('You said: mine')).toBeVisible()
+  expect(await sessionOf(other)).toBe('session-2')
+  expect(await sessionOf(page)).toBe('session-1')
+  await expect(a.getByText('You said: mine')).toHaveCount(0)
+  await other.close()
 })

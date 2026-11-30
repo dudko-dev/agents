@@ -7,11 +7,13 @@ import {
   parseBackend,
   parseCredentials,
   parseSessionId,
+  parseSessionPersist,
   parseLang,
   parseSwitch,
   parseText,
   parseTheme,
   pickOptions,
+  sessionOfStorageChange,
 } from '../dist/element.js'
 
 // What the element's inputs become for <AgentChat>: the pure half of the element, no DOM.
@@ -191,6 +193,36 @@ test('parseCredentials and parseSessionId: the known words / the gateway id shap
   assert.equal(parseSessionId('a/b'), undefined)
   assert.equal(parseSessionId('x'.repeat(65)), undefined)
   assert.equal(parseSessionId(''), undefined)
+})
+
+test('parseSessionPersist: tab | browser only', () => {
+  assert.equal(parseSessionPersist('tab'), 'tab')
+  assert.equal(parseSessionPersist(' BROWSER '), 'browser')
+  assert.equal(parseSessionPersist('local'), undefined)
+  assert.equal(parseSessionPersist(''), undefined)
+  assert.equal(parseSessionPersist(null), undefined)
+  assert.equal(parseSessionPersist(1), undefined)
+})
+
+test('sessionOfStorageChange: only the kept key; a removal, a clear or a non-id is no session', () => {
+  // Another key: not ours.
+  assert.equal(sessionOfStorageChange({ key: 'other', newValue: 's-1' }, 'chat'), undefined)
+  // Ours: the session another tab is on now.
+  assert.deepEqual(sessionOfStorageChange({ key: 'chat', newValue: 's-1' }, 'chat'), {
+    sessionId: 's-1',
+  })
+  // Removed (a new chat in another tab): none.
+  assert.deepEqual(sessionOfStorageChange({ key: 'chat', newValue: null }, 'chat'), {
+    sessionId: undefined,
+  })
+  // The whole storage cleared: none.
+  assert.deepEqual(sessionOfStorageChange({ key: null, newValue: null }, 'chat'), {
+    sessionId: undefined,
+  })
+  // A value that is no session id (another script's): none, never sent to the gateway.
+  assert.deepEqual(sessionOfStorageChange({ key: 'chat', newValue: '../x' }, 'chat'), {
+    sessionId: undefined,
+  })
 })
 
 test('composer: showCommands passes through', () => {

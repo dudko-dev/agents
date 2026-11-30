@@ -34,11 +34,14 @@ import {
   parseBackend,
   parseCredentials,
   parseSessionId,
+  parseSessionPersist,
   parseLang,
   parseSwitch,
   parseText,
   parseTheme,
+  sessionOfStorageChange,
   type ElementTheme,
+  type SessionPersist,
 } from './props.js'
 import { adoptShadowStyles, adoptStyles } from './styles.js'
 
@@ -53,13 +56,16 @@ export {
   parseBackend,
   parseCredentials,
   parseSessionId,
+  parseSessionPersist,
   parseLang,
   parseSwitch,
   parseText,
   parseTheme,
   pickOptions,
+  sessionOfStorageChange,
   type ElementInputs,
   type ElementTheme,
+  type SessionPersist,
 } from './props.js'
 export {
   CHAT_CSS,
@@ -110,6 +116,7 @@ export const OBSERVED_ATTRIBUTES = [
   'backend-credentials',
   'session',
   'session-storage',
+  'session-persist',
   'text-only',
 ] as const
 
@@ -164,6 +171,11 @@ export class AgentChatElement extends Base {
   // The gateway session: `undefined` - not set (the attribute, then `session-storage`, decide);
   // `null` - none (forgotten, or a new chat).
   #session: string | null | undefined
+  #sessionPersist: SessionPersist | undefined
+  // The session the chat was last drawn on (the getter may already read another tab's new one).
+  #drawnSession: string | undefined
+  // The `storage` listener while connected (another tab's change of the kept session).
+  #storageListener: ((event: StorageEvent) => void) | undefined
   #textOnly: boolean | undefined
 
   // The labels of `lang`: loaded on demand; `undefined` while none is needed or loading.
@@ -402,7 +414,7 @@ export class AgentChatElement extends Base {
   /**
    * The gateway session the chat is on: set it to continue one (its transcript is replayed);
    * reads the current one (the first message starts a session). Else the `session` attribute,
-   * else what `session-storage` kept.
+   * else what `session-storage` kept (in `sessionPersist`'s storage).
    */
   get session(): string | undefined {
     if (this.#session !== undefined) return this.#session ?? undefined
@@ -410,6 +422,22 @@ export class AgentChatElement extends Base {
   }
   set session(value: string | undefined) {
     this.#session = parseSessionId(value) ?? null
+    this.#update()
+  }
+
+  /**
+   * Where `session-storage` keeps the session's id: `'tab'` (the default: `sessionStorage` - each
+   * tab its own conversation) or `'browser'` (`localStorage` - every tab of the site on one
+   * conversation: another tab's new session, or its "new chat", is followed here at once, without a
+   * reload). Wins over the `session-persist` attribute.
+   */
+  get sessionPersist(): SessionPersist {
+    return (
+      this.#sessionPersist ?? parseSessionPersist(this.getAttribute('session-persist')) ?? 'tab'
+    )
+  }
+  set sessionPersist(value: SessionPersist | undefined) {
+    this.#sessionPersist = parseSessionPersist(value)
     this.#update()
   }
 
@@ -489,6 +517,7 @@ export class AgentChatElement extends Base {
       if (this.#collectSlots()) this.#update()
     })
     this.#observer.observe(this, { childList: true })
+    this.#listenStorage()
     const mount = this.ownerDocument.createElement('div')
     mount.className = 'awr-element__root'
     this.#mount = mount
@@ -518,6 +547,9 @@ export class AgentChatElement extends Base {
   #unmount(): void {
     this.#observer?.disconnect()
     this.#observer = undefined
+    if (this.#storageListener)
+      this.ownerDocument.defaultView?.removeEventListener('storage', this.#storageListener)
+    this.#storageListener = undefined
     // React's cleanup: the run aborted, consent requests settled, listeners gone; the slotted
     // nodes go back into the element (chat.tsx), where the page put them.
     this.#root?.unmount()
@@ -553,28 +585,75 @@ export class AgentChatElement extends Base {
     return typeof document === 'undefined' ? undefined : (this.ownerDocument?.baseURI ?? undefined)
   }
 
-  /** The `session-storage` attribute: the key the session's id is kept under in sessionStorage. */
+  /**
+   * The `session-storage` attribute: the key the session's id is kept under (in `sessionStorage`,
+   * or `localStorage` with `session-persist="browser"`).
+   */
   #storageKey(): string | undefined {
     return parseText(this.getAttribute('session-storage'))
+  }
+  /** The storage `session-storage` uses; `undefined` where there is none (a private window, a sandboxed frame). */
+  #store(): Storage | undefined {
+    try {
+      const view = this.ownerDocument.defaultView
+      return (
+        (this.sessionPersist === 'browser' ? view?.localStorage : view?.sessionStorage) ?? undefined
+      )
+    } catch {
+      return undefined
+    }
   }
   #storedSession(): string | undefined {
     const key = this.#storageKey()
     if (!key) return undefined
     try {
-      return sessionStorage.getItem(key) ?? undefined
+      return this.#store()?.getItem(key) ?? undefined
     } catch {
       return undefined
     }
   }
 
+  /**
+   * With `session-persist="browser"`: another tab of the site changed the kept session (started
+   * one, or a new chat removed it) - this element follows it, as if the page had set `session`.
+   * A `storage` event never fires in the tab that wrote, so nothing goes round in a loop.
+   */
+  #listenStorage(): void {
+    const view = this.ownerDocument.defaultView
+    if (!view || this.#storageListener) return
+    this.#storageListener = (event: StorageEvent) => {
+      if (this.sessionPersist !== 'browser') return
+      const key = this.#storageKey()
+      if (!key) return
+      try {
+        if (event.storageArea !== view.localStorage) return
+      } catch {
+        return
+      }
+      const change = sessionOfStorageChange(event, key)
+      if (!change || change.sessionId === this.#drawnSession) return
+      this.#session = change.sessionId ?? null
+      this.dispatchEvent(
+        new CustomEvent(AGENT_EVENTS.session, {
+          ...EVENT_INIT,
+          detail: { sessionId: change.sessionId },
+        }),
+      )
+      this.#update()
+    }
+    view.addEventListener('storage', this.#storageListener)
+  }
+
   /** The gateway's session changed: kept, stored (`session-storage`) and told. */
   #sessionChanged(id: string | undefined): void {
     this.#session = id ?? null
+    this.#drawnSession = id
     const key = this.#storageKey()
     if (key) {
       try {
-        if (id) sessionStorage.setItem(key, id)
-        else sessionStorage.removeItem(key)
+        const store = this.#store()
+        if (id) store?.setItem(key, id)
+        else store?.removeItem(key)
       } catch {
         // No storage here (a private window, a sandboxed frame): the page has the event.
       }
@@ -680,6 +759,8 @@ export class AgentChatElement extends Base {
       },
       { renderContent: this.#renderContent(), renderFileContent: markdownFileContent },
     )
+    const session = backend ? this.session : undefined
+    this.#drawnSession = session
     for (const key of dropped)
       this.#warnOnce(`option:${key}`, `<${this.localName}>: "${key}" is not taken (not data)`)
     this.#showTheme(this.theme)
@@ -695,7 +776,7 @@ export class AgentChatElement extends Base {
           ? {
               remote: {
                 baseUrl: backend,
-                ...(this.session ? { sessionId: this.session } : {}),
+                ...(session ? { sessionId: session } : {}),
                 ...(this.#backendHeaders !== undefined ? { headers: this.#backendHeaders } : {}),
                 ...(this.backendCredentials ? { credentials: this.backendCredentials } : {}),
                 onSessionId: (id: string | undefined) => this.#sessionChanged(id),

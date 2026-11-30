@@ -180,6 +180,7 @@ Objects and functions are given as **properties**. Setting one re-renders the ch
 | `backendHeaders` | Headers for every request to the gateway: an object, or a function called before each request (`async () => ({ authorization: 'Bearer ' + await visitorToken() })`). A property only - a token never goes in the markup |
 | `backendCredentials` | `fetch`'s `credentials` for the gateway: `'include'` (a cookie sent cross-site - an anonymous visitor cookie), `'same-origin'` (default), `'omit'` (also the attribute `backend-credentials`) |
 | `session` | The gateway session: set it to continue one (its transcript is replayed); read it for the current one (the first message starts a session; `dd-agent-session` tells every change) |
+| `sessionPersist` | Where `session-storage` keeps the session's id: `'tab'` (default: `sessionStorage`, each tab its own conversation) or `'browser'` (`localStorage`: every tab of the site on one conversation, followed across tabs without a reload - see [One conversation in every tab](#one-conversation-in-every-tab-session-persistbrowser)). Also the attribute `session-persist` |
 | `textOnly` | A text-only chat: no "+", no paste or drop of files and images, no dictation, no voice message. Default: `true` with `backend`, else `false` (also the attribute `text-only`) |
 | `agentOptions` | `useAgent`'s options: `maxEvents`, `approvals`, `questions`, `followUp`, `watch`, `appToolGrants`. Read when the agent is built |
 | `labels` | Any of the chat's words (`AgentLabelsOverride`), over the language's |
@@ -216,7 +217,8 @@ For plain HTML, strings only. A property of the same meaning wins over its attri
 | `backend` | The gateway's base URL of an agent on a server (`backend="/agent"`): no `config` needed - see [An agent on a server](#an-agent-on-a-server-backend) |
 | `backend-credentials` | `include` \| `same-origin` \| `omit`: `include` sends a cookie with every request to the gateway (an anonymous visitor cookie) |
 | `session` | A gateway session to continue (`[A-Za-z0-9_-]{1,64}`) |
-| `session-storage` | A key: the session's id is kept in `sessionStorage` under it, so a reload continues the conversation (its transcript replayed) |
+| `session-storage` | A key: the session's id is kept under it (in `sessionStorage`, or `localStorage` with `session-persist="browser"`), so a reload continues the conversation (its transcript replayed) |
+| `session-persist` | `tab` (default) \| `browser`: where `session-storage` keeps the id - this tab only, or every tab of the site (one conversation, followed across tabs) |
 | `text-only` | `text-only` (or `on`) / `text-only="off"`: a text-only chat, or not (default: on with `backend`) |
 | `light-dom` | Draw this element's chat in the page's DOM instead of a shadow root (read once, when the element is first put on the page) - see "Shadow DOM, or the light DOM" |
 
@@ -270,7 +272,7 @@ ancestor, or across your own shadow roots hears it). Names are also `AGENT_EVENT
 | `dd-agent-error` | `{ error, phase, code? }` - `phase: 'build'` when the agent could not be built from `config` |
 | `dd-agent-approval-requested` | `{ id, name, input, readOnly, app?, skill?, subagent? }` - a tool call (or a server's skill, or an app's call) waits for the person's consent. The person answers in the chat; the element has no way to answer for them |
 | `dd-agent-event` | `{ event }` - every event of the core, as it comes |
-| `dd-agent-session` | `{ sessionId }` - with `backend`: the gateway session changed (started by the first message; `undefined` when the gateway no longer knew it, or after `reset()`) |
+| `dd-agent-session` | `{ sessionId }` - with `backend`: the gateway session changed (started by the first message; `undefined` when the gateway no longer knew it, or after `reset()`; with `session-persist="browser"` also when another tab started or dropped one and this element followed) |
 
 ## An agent on a server: `backend`
 
@@ -298,6 +300,23 @@ nothing missed, nothing twice), Stop is `POST /sessions/:id/stop`. A call the se
 about shows its consent card; **Allow once** / **Deny** are posted to
 `POST /sessions/:id/answers/:requestId`. With `session-storage` (or your own `session` and
 `dd-agent-session`) a reload continues the conversation: its stream is replayed.
+
+### One conversation in every tab: `session-persist="browser"`
+
+By default `session-storage` keeps the id in `sessionStorage`: each tab has its own conversation.
+When the visitor's identity is the same in every tab (a cookie of the gateway's host, a token
+of your site), `session-persist="browser"` keeps it in `localStorage` instead, and the element
+follows it across tabs: a session another tab starts, or another tab's new chat (`reset()` - the
+key removed), switches this element to that session (its transcript replayed) or to none, at
+once, without a reload; `dd-agent-session` tells the page each switch, as it tells a change of
+its own. Two tabs then show the same conversation, and a message from either goes to it. Storage
+that cannot be used (a private window, a sandboxed frame) is skipped: the chat works, nothing is
+kept.
+
+```html
+<dd-agent-chat backend="https://support.example.com/agent" backend-credentials="include"
+  session-storage="support-chat" session-persist="browser"></dd-agent-chat>
+```
 
 With `backend` the chat is, unless you say otherwise: **text only** (`text-only="off"` or
 `options.textOnly: false` gives the "+" back - but a server agent takes text only), **no saved
