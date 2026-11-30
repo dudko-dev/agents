@@ -952,6 +952,7 @@ const de: Catalog = {
   'awr.kind.text': 'Text',
   'awr.kind.file': 'Datei',
   'awr.fileOpen': '{name} öffnen',
+  'awr.fileLinkOpen': '{text} - Datei {name} öffnen',
   'awr.fileDownload': '{name} herunterladen',
   'awr.fileGone': 'nicht mehr in den Dateien',
   'awr.fileNoPreview':

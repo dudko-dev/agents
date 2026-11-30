@@ -973,6 +973,7 @@ const pl: Catalog = {
   'awr.kind.text': 'Tekst',
   'awr.kind.file': 'Plik',
   'awr.fileOpen': 'Otwórz {name}',
+  'awr.fileLinkOpen': '{text} - otwórz plik {name}',
   'awr.fileDownload': 'Pobierz {name}',
   'awr.fileGone': 'nie ma go już w plikach',
   'awr.fileNoPreview': 'Tego rodzaju plik nie ma podglądu. Pobierz go, aby go otworzyć.',

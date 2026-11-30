@@ -1,4 +1,5 @@
 import { Fragment, memo, useRef, type ReactNode } from 'react'
+import { WorkspaceFileLink } from '@dudko.dev/agent-web-react'
 import { parseMarkdown, type Block, type Inline } from './parse.ts'
 import { emptyStream, parseStreaming } from './stream.ts'
 
@@ -7,7 +8,19 @@ import { emptyStream, parseStreaming } from './stream.ts'
  * markup. `AgentChat`'s `renderContent` for the assistant's messages.
  */
 
-const inlines = (runs: Inline[], key: string): ReactNode[] =>
+/** The words of inline runs, as a screen reader is to name them. */
+const plainText = (runs: Inline[]): string =>
+  runs
+    .map((r) => (r.t === 'text' || r.t === 'code' ? r.v : r.t === 'br' ? ' ' : plainText(r.c)))
+    .join('')
+
+/**
+ * `inLink`: inside a link's or a file link's words, where nothing is a link or a file again - a
+ * link there is its words, a code span that is a path only code (`parse.ts` makes none there
+ * either; this holds for any runs): no `<a>` inside an `<a>` or inside the file's control, no
+ * control inside a link.
+ */
+const inlines = (runs: Inline[], key: string, inLink = false): ReactNode[] =>
   runs.map((r, i) => {
     const k = `${key}.${i}`
     switch (r.t) {
@@ -16,18 +29,38 @@ const inlines = (runs: Inline[], key: string): ReactNode[] =>
       case 'br':
         return <br key={k} />
       case 'code':
-        return <code key={k}>{r.v}</code>
+        // A code span that is a workspace path: the file's link, when the workspace has it.
+        return r.path && !inLink ? (
+          // Its words ARE the path: named by the file's name alone ("Open notes.txt").
+          <WorkspaceFileLink key={k} path={r.path}>
+            <code>{r.v}</code>
+          </WorkspaceFileLink>
+        ) : (
+          <code key={k}>{r.v}</code>
+        )
       case 'strong':
-        return <strong key={k}>{inlines(r.c, k)}</strong>
+        return <strong key={k}>{inlines(r.c, k, inLink)}</strong>
       case 'em':
-        return <em key={k}>{inlines(r.c, k)}</em>
+        return <em key={k}>{inlines(r.c, k, inLink)}</em>
       case 'del':
-        return <del key={k}>{inlines(r.c, k)}</del>
+        return <del key={k}>{inlines(r.c, k, inLink)}</del>
       case 'link':
-        return (
+        return inLink ? (
+          <Fragment key={k}>{inlines(r.c, k, true)}</Fragment>
+        ) : (
           <a key={k} href={r.href} target="_blank" rel="noreferrer noopener">
-            {inlines(r.c, k)}
+            {inlines(r.c, k, true)}
           </a>
+        )
+      case 'file':
+        // A link to a workspace file: a control that opens it in the page (the React package's
+        // viewer / preview), never an `<a href>`; a file the workspace does not have is its words.
+        return inLink ? (
+          <Fragment key={k}>{inlines(r.c, k, true)}</Fragment>
+        ) : (
+          <WorkspaceFileLink key={k} path={r.path} text={plainText(r.c)}>
+            {inlines(r.c, k, true)}
+          </WorkspaceFileLink>
         )
     }
   })

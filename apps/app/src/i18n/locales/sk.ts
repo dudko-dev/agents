@@ -964,6 +964,7 @@ const sk: Catalog = {
   'awr.kind.text': 'Text',
   'awr.kind.file': 'Súbor',
   'awr.fileOpen': 'Otvoriť {name}',
+  'awr.fileLinkOpen': '{text} - otvoriť súbor {name}',
   'awr.fileDownload': 'Stiahnuť {name}',
   'awr.fileGone': 'v súboroch už nie je',
   'awr.fileNoPreview': 'Tento druh súboru nemá náhľad. Stiahnite ho a otvorte.',

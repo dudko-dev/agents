@@ -917,6 +917,7 @@ const da: Catalog = {
   'awr.kind.text': 'Tekst',
   'awr.kind.file': 'Fil',
   'awr.fileOpen': 'Åbn {name}',
+  'awr.fileLinkOpen': '{text} - åbn filen {name}',
   'awr.fileDownload': 'Download {name}',
   'awr.fileGone': 'findes ikke længere blandt filerne',
   'awr.fileNoPreview': 'Denne slags fil har ingen forhåndsvisning. Download den for at åbne den.',

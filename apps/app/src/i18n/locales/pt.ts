@@ -963,6 +963,7 @@ const pt: Catalog = {
   'awr.kind.text': 'Texto',
   'awr.kind.file': 'Ficheiro',
   'awr.fileOpen': 'Abrir {name}',
+  'awr.fileLinkOpen': '{text} - abrir o ficheiro {name}',
   'awr.fileDownload': 'Transferir {name}',
   'awr.fileGone': 'já não está nos ficheiros',
   'awr.fileNoPreview': 'Este tipo de ficheiro não tem pré-visualização. Transfira-o para o abrir.',

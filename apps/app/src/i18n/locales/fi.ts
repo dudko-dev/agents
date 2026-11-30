@@ -927,6 +927,7 @@ const fi: Catalog = {
   'awr.kind.text': 'Teksti',
   'awr.kind.file': 'Tiedosto',
   'awr.fileOpen': 'Avaa {name}',
+  'awr.fileLinkOpen': '{text} - avaa tiedosto {name}',
   'awr.fileDownload': 'Lataa {name}',
   'awr.fileGone': 'ei ole enää tiedostoissa',
   'awr.fileNoPreview': 'Tämäntyyppisellä tiedostolla ei ole esikatselua. Lataa se avataksesi sen.',

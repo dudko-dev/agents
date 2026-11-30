@@ -947,6 +947,7 @@ const el: Catalog = {
   'awr.kind.text': 'Κείμενο',
   'awr.kind.file': 'Αρχείο',
   'awr.fileOpen': 'Άνοιγμα του {name}',
+  'awr.fileLinkOpen': '{text} - άνοιγμα του αρχείου {name}',
   'awr.fileDownload': 'Λήψη του {name}',
   'awr.fileGone': 'δεν υπάρχει πια στα αρχεία',
   'awr.fileNoPreview':

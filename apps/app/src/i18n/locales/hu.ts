@@ -939,6 +939,7 @@ const hu: Catalog = {
   'awr.kind.text': 'Szöveg',
   'awr.kind.file': 'Fájl',
   'awr.fileOpen': '{name} megnyitása',
+  'awr.fileLinkOpen': '{text} - a(z) {name} fájl megnyitása',
   'awr.fileDownload': '{name} letöltése',
   'awr.fileGone': 'már nincs a fájlok között',
   'awr.fileNoPreview': 'Ennek a fájltípusnak nincs előnézete. Töltse le a megnyitásához.',

@@ -704,7 +704,7 @@ its own.
   `HtmlFilePreview` in place of the package's text preview; `SvgPicture`: an SVG file as an
   `<img>`, never as markup; `HtmlFilePreview`: `HTML_PREVIEW` (`{ scripts: false }`, what
   `ChatScreen` passes as `htmlPreview`) and the panel's frame - see "HTML preview"; `markdown/`: the answers' Markdown - a linear scanner,
-  elements only, links only http(s) / mailto, parses cached by content; `stream.ts` is the answer
+  elements only, links only http(s) / mailto - or a workspace file (below) -, parses cached by content; `stream.ts` is the answer
   WHILE IT IS WRITTEN - see "A streamed answer does not jump"); `src/app.css`.
 - `src/zod-config.ts` — zod `jitless` (its `new Function` probe is a CSP violation), imported first
   wherever zod comes in.
@@ -910,6 +910,38 @@ pnpm nx typecheck app && pnpm nx format:check app
   the viewer, the download, a deletion afterwards; 320 / 390 / 1280 px without sideways scroll).
   The listening mic's fill is `--awr-danger`, its icon `--awr-danger-fg` (`var(--c-bg)`: 8:1);
   its name `awr.micListening`.
+- **A link to a workspace file opens it.** In the answers' Markdown a link whose destination is a
+  workspace path is `{ t: 'file' }`, and a code span that is such a path, whole and closed, carries
+  `path` (`parse.ts`: the destination bare - no space, `(`, `<` or `>` in it - or in `<…>` - spaces
+  and parentheses allowed, no `<` -, with an optional `"title"` / `'title'`, one line;
+  percent-decoded BEFORE the React package's `workspacePathOf` - `%2e%2e`, `%2F%2Fhost`, `%5C`
+  refused; `workspaceLinkPath` reads one destination the same way). The scanner stays LINEAR on
+  any text: a destination is read (sliced, decoded, checked) only when it can be one - a bare one
+  holds no `(` and a `<…>` one no `<`, so no character is read for more than two links -, at most
+  `DEST_MAX` (a 512-character path, each character written as `%E2%80%AE`) and with a title of at
+  most `TITLE_MAX`, all found from the lookups, and the `[`s before one `](` share one reading:
+  reading from every `[` took 2 s for 100 KB, 7.6 s for 200 KB. A link's words hold no link of
+  their own (`parseInline`'s `words`: no bare URL, no path - an address as words was an `<a href>`
+  inside the file's control). `Markdown.tsx` draws both with the React package's
+  `WorkspaceFileLink`: the words, link-styled, as a `<span role="button">` (never a `<button>` -
+  one box, a long link jumped to the next line whole - and never an `<a href>`; nothing inside a
+  link's words is a link or a control) only when the transcript's ONE listing has the file (no
+  listing per message), else the words as plain text - no brackets, no address. A click (Enter,
+  Space) opens it in the page: a picture in the viewer, anything else in the chips' preview in a
+  dialog - HTML only in the sandboxed frame with `HTML_PREVIEW`, a Markdown file as the answers'
+  Markdown (its links open further files, the dialog on top taking the keys), an SVG as the chips
+  draw it: `renderFileContent`'s `SvgPicture`, an `<img>` of the SVG, nothing in it runs (its source
+  one tab away). The dialog keeps what it opened (a file deleted meanwhile is said there). Named
+  `awr.fileLinkOpen` (the words and the file's name; `awr.fileOpen` for a code span). Any other
+  destination is what it was (http(s) / mailto a link, the rest the raw text). While streaming a
+  link to a file is its words until its `)` - never its `](`, address or title -, while the address
+  starts with `/` or `<` (`'open'`). Guards: `tests/markdown.test.ts` ("links to workspace files";
+  the `time` block's links with a closing `)` - parsed and while written, in a list item - and the
+  three tests against the same text with its addresses broken), `tests/markdown-stream.test.ts`
+  (titles, `<…>` with parentheses, an address as words), `e2e/workspace-links.spec.ts` (no `<a>`
+  in the answer, the long link's line boxes against its plain words at 320 / 390 / 1280 px, Space
+  and Enter, a Markdown file's link opening a second dialog - Tab and Esc are its own) - each with
+  a mutation check; `LINKS_RENDERS=<dir>` writes the renders.
 - **A picture opens in the app.** The React package's image viewer (`imageViewer`, on by
   default): never a new window - in the installed app that is the browser. Its labels are
   `awr.image*` in every catalog; `e2e/viewer.spec.ts` (also under the site's CSP).

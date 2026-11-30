@@ -965,6 +965,7 @@ const ca: Catalog = {
   'awr.kind.text': 'Text',
   'awr.kind.file': 'Fitxer',
   'awr.fileOpen': 'Obre {name}',
+  'awr.fileLinkOpen': '{text} - obre el fitxer {name}',
   'awr.fileDownload': 'Baixa {name}',
   'awr.fileGone': 'ja no és als fitxers',
   'awr.fileNoPreview': 'Aquest tipus de fitxer no té previsualització. Baixa’l per obrir-lo.',

@@ -1,8 +1,9 @@
-import { createContext, useContext, useEffect, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode, TouchEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { useLabels, type AgentLabelsOverride } from '../labels.js'
 import { DownloadIcon, ExpandIcon, ShrinkIcon, XIcon } from './icons.js'
+import { useDialogLayer } from './dialog-layers.js'
 
 /** A picture the viewer shows: where it is read from (`data:` / `blob:` / a URL) and its name. */
 export interface ViewerImage {
@@ -61,9 +62,12 @@ export const ImageViewer = ({ images, index, onIndex, onClose, labels }: ImageVi
     }
   }, [])
 
-  // Keys are the dialog's wherever focus is (a click on the picture leaves it on the page).
+  // Keys are the dialog's wherever focus is (a click on the picture leaves it on the page) -
+  // while it is the topmost dialog (one opened over a file's preview leaves that one alone).
+  const isTop = useDialogLayer()
   const keys = useRef<(e: globalThis.KeyboardEvent) => void>(() => {})
   keys.current = (e) => {
+    if (!isTop()) return
     if (e.key === 'Escape') {
       e.preventDefault()
       e.stopPropagation()
@@ -227,12 +231,20 @@ export const ImageViewerProvider = ({
   enabled?: boolean
   render?: RenderImageViewer
   children: ReactNode
-}) => (
-  <ImageViewerContext.Provider value={{ enabled, render }}>{children}</ImageViewerContext.Provider>
-)
+}) => {
+  // One value while nothing changes: every picture and every link to a file of the transcript
+  // reads it, and a new object each render (the host's, with every piece of a streamed answer)
+  // drew them all again.
+  const value = useMemo(() => ({ enabled, render }), [enabled, render])
+  return <ImageViewerContext.Provider value={value}>{children}</ImageViewerContext.Provider>
+}
 
 /** Whether pictures here open in the viewer (`imageViewer`; else `ImageThumb` is a plain link). */
 export const useImageViewerOn = (): boolean => useContext(ImageViewerContext).enabled
+
+/** The host's way of drawing the viewer (`renderImageViewer`), if any. */
+export const useImageViewerRender = (): RenderImageViewer | undefined =>
+  useContext(ImageViewerContext).render
 
 /** `.png` for a `data:image/png…` URL (a picture that has no file name of its own). */
 export const imageExtensionOf = (src: string): string => {

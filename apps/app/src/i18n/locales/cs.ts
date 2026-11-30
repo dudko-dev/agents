@@ -960,6 +960,7 @@ const cs: Catalog = {
   'awr.kind.text': 'Text',
   'awr.kind.file': 'Soubor',
   'awr.fileOpen': 'Otevřít {name}',
+  'awr.fileLinkOpen': '{text} - otevřít soubor {name}',
   'awr.fileDownload': 'Stáhnout {name}',
   'awr.fileGone': 'v souborech už není',
   'awr.fileNoPreview': 'Tento druh souboru nemá náhled. Stáhněte ho a otevřete.',

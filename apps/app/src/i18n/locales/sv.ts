@@ -926,6 +926,7 @@ const sv: Catalog = {
   'awr.kind.text': 'Text',
   'awr.kind.file': 'Fil',
   'awr.fileOpen': 'Öppna {name}',
+  'awr.fileLinkOpen': '{text} - öppna filen {name}',
   'awr.fileDownload': 'Ladda ner {name}',
   'awr.fileGone': 'finns inte längre bland filerna',
   'awr.fileNoPreview':

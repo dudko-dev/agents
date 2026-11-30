@@ -967,6 +967,7 @@ const es: Catalog = {
   'awr.kind.text': 'Texto',
   'awr.kind.file': 'Archivo',
   'awr.fileOpen': 'Abrir {name}',
+  'awr.fileLinkOpen': '{text} - abrir el archivo {name}',
   'awr.fileDownload': 'Descargar {name}',
   'awr.fileGone': 'ya no está entre los archivos',
   'awr.fileNoPreview': 'Este tipo de archivo no tiene vista previa. Descárgalo para abrirlo.',

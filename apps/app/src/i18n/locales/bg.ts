@@ -939,6 +939,7 @@ const bg: Catalog = {
   'awr.kind.text': 'Текст',
   'awr.kind.file': 'Файл',
   'awr.fileOpen': 'Отвори {name}',
+  'awr.fileLinkOpen': '{text} - отвори файла {name}',
   'awr.fileDownload': 'Изтегли {name}',
   'awr.fileGone': 'вече не е сред файловете',
   'awr.fileNoPreview': 'Този вид файл няма преглед. Изтеглете го, за да го отворите.',
