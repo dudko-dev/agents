@@ -853,6 +853,7 @@ const tr: Catalog = {
   'awr.kind.text': 'Metin',
   'awr.kind.file': 'Dosya',
   'awr.fileOpen': '{name} dosyasını aç',
+  'awr.fileLinkOpen': '{text} - {name} dosyasını aç',
   'awr.fileDownload': '{name} dosyasını indir',
   'awr.fileGone': 'artık dosyalar arasında değil',
   'awr.fileNoPreview': 'Bu tür dosyanın önizlemesi yok. Açmak için indirin.',

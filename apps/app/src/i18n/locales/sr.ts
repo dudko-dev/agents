@@ -874,6 +874,7 @@ const sr: Catalog = {
   'awr.kind.text': 'Текст',
   'awr.kind.file': 'Датотека',
   'awr.fileOpen': 'Отвори {name}',
+  'awr.fileLinkOpen': '{text} - отвори датотеку {name}',
   'awr.fileDownload': 'Преузми {name}',
   'awr.fileGone': 'више није међу датотекама',
   'awr.fileNoPreview': 'Ова врста датотеке нема преглед. Преузмите је да бисте је отворили.',

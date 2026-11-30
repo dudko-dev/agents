@@ -853,6 +853,7 @@ const nb: Catalog = {
   'awr.kind.text': 'Tekst',
   'awr.kind.file': 'Fil',
   'awr.fileOpen': 'Åpne {name}',
+  'awr.fileLinkOpen': '{text} - åpne filen {name}',
   'awr.fileDownload': 'Last ned {name}',
   'awr.fileGone': 'finnes ikke lenger blant filene',
   'awr.fileNoPreview': 'Denne typen fil har ingen forhåndsvisning. Last den ned for å åpne den.',

@@ -906,6 +906,7 @@ const fr: Catalog = {
   'awr.kind.text': 'Texte',
   'awr.kind.file': 'Fichier',
   'awr.fileOpen': 'Ouvrir {name}',
+  'awr.fileLinkOpen': '{text} - ouvrir le fichier {name}',
   'awr.fileDownload': 'Télécharger {name}',
   'awr.fileGone': 'n’est plus dans les fichiers',
   'awr.fileNoPreview': 'Ce type de fichier n’a pas d’aperçu. Téléchargez-le pour l’ouvrir.',

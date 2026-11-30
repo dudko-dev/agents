@@ -885,6 +885,7 @@ const qu: Catalog = {
   'awr.kind.text': 'Qillqa',
   'awr.kind.file': 'Archivo',
   'awr.fileOpen': '{name} nisqata kichay',
+  'awr.fileLinkOpen': '{text} - {name} willañiqita kichay',
   'awr.fileDownload': '{name} nisqata uraykachiy',
   'awr.fileGone': 'manañam archivokunapichu',
   'awr.fileNoPreview': 'Kay laya archivoqa manam ñawpaq qhawayniyuqchu. Kichanaykipaq uraykachiy.',

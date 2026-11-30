@@ -896,6 +896,7 @@ const ptBR: Catalog = {
   'awr.kind.text': 'Texto',
   'awr.kind.file': 'Arquivo',
   'awr.fileOpen': 'Abrir {name}',
+  'awr.fileLinkOpen': '{text} - abrir o arquivo {name}',
   'awr.fileDownload': 'Baixar {name}',
   'awr.fileGone': 'não está mais nos arquivos',
   'awr.fileNoPreview': 'Este tipo de arquivo não tem pré-visualização. Baixe para abrir.',

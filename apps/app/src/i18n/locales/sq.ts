@@ -864,6 +864,7 @@ const sq: Catalog = {
   'awr.kind.text': 'Tekst',
   'awr.kind.file': 'Skedar',
   'awr.fileOpen': 'Hap {name}',
+  'awr.fileLinkOpen': '{text} - hap skedarin {name}',
   'awr.fileDownload': 'Shkarko {name}',
   'awr.fileGone': 'nuk është më te skedarët',
   'awr.fileNoPreview': 'Ky lloj skedari nuk ka parapamje. Shkarkojeni për ta hapur.',

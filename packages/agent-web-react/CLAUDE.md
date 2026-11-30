@@ -245,7 +245,23 @@ against its production build.
   chip group reads it; one used alone lists for itself); `tests/named-files.test.ts` - each guard
   with a mutation check, the scan's time on texts built to make a regex crawl - `e2e/named-files.spec.ts`
   (a test-only page, `fixtures/named-files-page.ts`: `list` counted, the viewer off, the defaults)
-  and `apps/app/e2e/named-files.spec.ts`), `SandboxedFrame` (untrusted HTML in host-drawn chrome), `McpAppFrame` / `McpAppLine` /
+  and `apps/app/e2e/named-files.spec.ts`; + `WorkspaceFileLink`: a link in an answer to a workspace
+  file, for a host's Markdown - the words as a `<span role="button">` (click, Enter, Space), NEVER a
+  `<button>` (one box: a long link jumped to the next line whole, `apps/app/e2e/workspace-links.spec.ts`
+  holds its line boxes to the plain words') and never `<a href>`, only for a file of the
+  transcript's listing (`useTranscriptWorkspace`, the same provider - no listing of its own; the
+  listing's `byPath` map), else the words as text; a picture in the viewer, the rest in
+  `FilePreview` (the chips' preview, `closable={false}`) in `.awr-filedialog`; the dialog keeps
+  the file it opened (deleted meanwhile: `fileGone` in it; focus back to the words' element,
+  which stays; no reopening by itself; a picture read as nothing: the dialog, saying so); the
+  transcript's `htmlPreview` / `renderFileContent` are a context of their own
+  (`useTranscriptPreview`, read by an open dialog only: a host's new function each render would
+  draw every link again - so is `ImageViewerProvider`'s value memoised); keys go to the TOPMOST
+  of the package's dialogs (`dialog-layers.ts`, `useDialogLayer`: the file dialog and the viewer;
+  a Markdown file in the preview links on, and the dialog below took Esc and Tab too);
+  `tests/named-files.test.ts`, `e2e/named-files.spec.ts` (the page's `links`: one listing, renders
+  counted by React's Profiler, a deletion while open, an unreadable picture - each with a mutation
+  check)), `SandboxedFrame` (untrusted HTML in host-drawn chrome), `McpAppFrame` / `McpAppLine` /
   `AppRequestPrompt` (MCP Apps, below),
   `ContextMeter`, `Composer` (minimal), `PlanView`, `ModelLoadBar`,
   `UsageBadge`, `ApiKeyForm`, `icons`, `format`. Docs: `docs/chat.md`.

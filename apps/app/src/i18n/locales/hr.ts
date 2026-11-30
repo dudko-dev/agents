@@ -880,6 +880,7 @@ const hr: Catalog = {
   'awr.kind.text': 'Tekst',
   'awr.kind.file': 'Datoteka',
   'awr.fileOpen': 'Otvori {name}',
+  'awr.fileLinkOpen': '{text} - otvori datoteku {name}',
   'awr.fileDownload': 'Preuzmi {name}',
   'awr.fileGone': 'više nije među datotekama',
   'awr.fileNoPreview': 'Ova vrsta datoteke nema pregled. Preuzmite je da biste je otvorili.',

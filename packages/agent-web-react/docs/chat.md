@@ -789,7 +789,31 @@ with `imageViewer={false}`, inline under the chips like any other preview; other
 the written files do (SVG as source, HTML in the sandboxed frame); Download as today. `<NamedFileChips text files exclude max>` is the part on its
 own; `<FileChips heading imagesInViewer>` what it draws with.
 
-Labels: `filesWritten`, `filesNamed`, `filesCount`, `showInFiles`, `fileKinds`, `fileOpen`, `fileClose`,
+**A link in the answer itself.** `<WorkspaceFileLink path text>{words}</WorkspaceFileLink>` is
+what a host's Markdown renderer (`renderContent`) draws for a link whose destination is a
+workspace path (`workspacePathOf` of the percent-decoded destination - the same rules): the
+link's words, link-styled (`.awr-filelink`), as a `<span role="button">` - focusable, opened with
+a click, Enter or Space, and words that break across lines like the text around them (a
+`<button>` is one box: a long link would move to the next line whole). Never an `<a href>`:
+nothing is navigated to, no window opened, nothing fetched; a renderer should draw the words as
+words - no link inside them (the app's Markdown makes none). Under `<MessageList files>` it reads
+the transcript's ONE listing (no listing of its own per message; looked up by path in one map) -
+which `<MessageList>` keeps only while `showFileChips` or `showNamedFiles` is on: with both off
+there is no listing, and every link is its words. Only a file the listing has is a link - a path
+it does not have, or no workspace, is the words as plain text. A click reads the file then: a
+picture opens in the image viewer (in the dialog below while `imageViewer={false}`), any other
+kind in the preview the chips use - HTML only in the sandboxed frame, text as text, SVG as its
+source (or as your `renderFileContent` draws it, as the chips do) - in a modal dialog over the
+chat (`.awr-filedialog`: Esc, the backdrop or Close; focus kept inside and returned to the link).
+The dialog keeps the file it opened: one deleted meanwhile is said there (`fileGone`), and it
+opens again only on a click; a picture that cannot be read opens the dialog saying so. A dialog
+opened from inside another (a Markdown file in the preview linking another file) takes the keys
+until it closes - Esc closes the top one only. Its accessible name is `fileLinkOpen(text, name)`
+- the words and the file's name. `files`, `htmlPreview`, `renderFileContent` override what it
+takes from the transcript; the transcript's preview settings are read by an open dialog only,
+so a host's new `renderFileContent` each render does not draw the links again.
+
+Labels: `filesWritten`, `filesNamed`, `filesCount`, `showInFiles`, `fileKinds`, `fileOpen`, `fileClose`, `fileLinkOpen`,
 `fileDownload`, `fileBy`, `fileGone`, `fileNoPreview`, `fileCut`, `fileShowRest`, `fileShowLess`,
 `fileRendered`, `fileSource`, `closePreview`, `fileLines`, `htmlFrameTitle`, `htmlSandboxed`,
 `htmlNoNetwork`, `htmlSourceNote`, `htmlScripts`, `htmlLinkedFiles`, `htmlTooLarge`, `htmlTaller`,
@@ -1820,7 +1844,8 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
   `searchFiltered` *(fn: n)*, `searchTruncated`.
 - **Files of a turn:** `filesWritten` *(fn: n)*, `filesNamed` *(fn: n)*, `filesCount` *(fn: n)*, `showInFiles`, `fileKinds`
   *(map by `html` / `markdown` / `csv` / `json` / `image` / `code` / `text` / `file`)*, `fileOpen`
-  *(fn: name)*, `fileClose` *(fn: name)*, `fileDownload` *(fn: name)*, `fileBy` *(fn: name)*,
+  *(fn: name)*, `fileClose` *(fn: name)*, `fileLinkOpen` *(fn: text, name - a link to a
+  workspace file in an answer, `WorkspaceFileLink`)*, `fileDownload` *(fn: name)*, `fileBy` *(fn: name)*,
   `fileGone`, `fileNoPreview`, `fileCut` *(fn: chars)*, `fileShowRest`, `fileShowLess`,
   `fileRendered`, `fileSource`, `closePreview`, `fileLines` *(fn: n)*.
 - **HTML preview:** `htmlFrameTitle`, `htmlSandboxed`, `htmlNoNetwork`, `htmlSourceNote`,
