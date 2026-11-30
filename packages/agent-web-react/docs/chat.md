@@ -852,8 +852,18 @@ What the user sees:
     is told `-1`, MCP's "user rejected"). The answer goes to the app only: it is never in the
     transcript, the memory or the model's context; its tokens count in the header's total.
 
-  While an app shown full screen waits for the user, it goes back inline: a prompt is never under
-  an app.
+  **A prompt is drawn where the app is.** While the app is inline, its prompts are in the
+  transcript, with the agent's. In the panel, the phone's sheet or full screen, they are drawn
+  in THAT chrome - host-drawn, above the frame and outside its box (a flex item of the chrome's
+  own, so the frame never covers it and it never scrolls away with the app's content; tall, it
+  scrolls itself and the app keeps the rest) - and the transcript leaves them out: one card,
+  answered where it is (the same buttons, the same queue, `renderApproval` / `renderAppRequest`
+  apply there too). The focus moves to the prompt when it appears; full screen stays full screen
+  (Esc, Exit and the focus guards as before - the prompt is part of the dialog). The "waiting for
+  you" badge is a button that takes the focus to the prompt, wherever it is (`appWaitingFocus`).
+  Guards: the prompt's box never meets the frame's, a pointer on it is the host's, never the
+  app's (`e2e/apps.spec.ts` - the sheet on a phone, the panel on a wide screen -,
+  `e2e/demo-server-app.spec.ts` - full screen at 1280, 390 and 320 px).
 
   One question per app at a time; an app cannot pile prompts up. The consent area keeps one
   order: tool calls (the agent's and the apps'), then what apps ask besides (links, messages),
@@ -886,12 +896,17 @@ approval.app // { server, tool, resourceUri } - an app asks, not the agent
 | `renderAppRequest(request, fallback)` | - | draw a link / message / file / sampling request yourself |
 
 The parts on their own: `<McpAppFrame app host variant? theme? defaultCollapsed? onOpenPanel?
-onClosePanel? showCalls? allowFullscreen?>`, `<McpAppLine app note action onAction>`,
+onClosePanel? showCalls? allowFullscreen? renderPrompts? onDisplayChange? onFocusPrompt?>`
+(`renderPrompts`: the app's pending prompts, drawn in its chrome while it is in the panel or full
+screen - and with it a full-screen app stays full screen while it waits; `onDisplayChange(mode)`:
+it went full screen or back inline; `onFocusPrompt`: the badge's click while the prompt is in the
+transcript), `<McpAppLine app note action onAction>`,
 `<AppRequestPrompt requests onAnswer(id, accept, { always? }) renderRequest?>`,
 `useMcpAppHost({ connection, approve, approvals, sandbox?, downloads?, sampling?, sample? })` (what
 `<AgentChat>` uses: `read`, `callTool`, `openLink`, `message`, `downloadFile` and `sample` (each
 present only when on - absent, the app is not offered it), `requests`, `answer`, `draft`,
-`isWaiting`, `sandbox`; `sample` is `useAgent().sampleForApp`), and `<AgentComposer draft={{ id,
+`isWaiting`, `pendingFor(app)` - its consent requests and other requests, what `renderPrompts`
+draws -, `sandbox`; `isApprovalOfApp(approval, app)` is the match; `sample` is `useAgent().sampleForApp`), and `<AgentComposer draft={{ id,
 text }}>` (an accepted message, appended once per `id`, never sent). `<MessageList renderApp
 showApps>` draws `message.apps`. A request is an `AppRequestView` - `kind: 'link' | 'message' |
 'download' | 'sampling'`, with `link`, `text`, `download` (`AppDownloadView`: `{ name, mimeType?,

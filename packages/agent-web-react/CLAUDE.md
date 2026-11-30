@@ -242,7 +242,10 @@ against its production build.
   `mcp.app` → `apps` → `message.apps`, the tool call tagged (`ToolCallView.app`, kept through
   `step.complete`); an app's consent request (`ApprovalView.app`) outlives `run.start` and
   `stopped`, and is NEVER mirrored onto a message; `useAgent` keeps its resolvers apart (a run
-  ending does not answer them). `<AgentChat mcpApps appPanel …>`, `<AgentComposer draft>` (an
+  ending does not answer them), and keeps an app's "Always allow" for the page's life
+  (`appToolGrants`, a module-level set by default, handed to the core's `approveAppToolCall`:
+  a rebuilt agent or a remounted chat keeps it - `tests/app-grants.test.ts`). Consent for an
+  app's call is the agent's mode as it is: Auto asks nothing (the owner's decision, 2026-11-30). `<AgentChat mcpApps appPanel …>`, `<AgentComposer draft>` (an
   accepted app message, never sent). The MCP hooks take `apps: true` and return `apps`
   (`mcpAppsRouter`, `./mcp` entry). **Security boundary**: every guard has a `guard …` test in
   `tests/apps.test.ts` AND in `e2e/apps.spec.ts` (the demo, a real MCP server with the test
@@ -255,8 +258,21 @@ appFullscreen appDownloads appSampling>`, `useMcpAppHost({ downloads, sampling, 
   only with a handler (`MCP_APP_OPTIONAL_REQUESTS`; `hostCapabilities` says only what is on, never
   `sampling.tools`), and `ui/request-display-mode` grants `fullscreen` only to an app that declared
   it (`appDisplayModeAllowed`), right after the user acted in its frame (`appGestureOf`: the
-  frame's element focused + `navigator.userActivation`), never while it waits for the user (it goes
-  back inline then); no `pip`. Full screen is CSS on the same element (`awr-frame--fullscreen`,
+  frame's element focused + `navigator.userActivation`); no `pip`. An app's prompts are drawn
+  WHERE THE APP IS: inline in the transcript; in the panel / sheet / full screen in that chrome
+  (`<McpAppFrame renderPrompts>`: `.awr-frame__prompts`, a flex item above the well - never over
+  the frame, never inside it; `host.pendingFor(app)` / `isApprovalOfApp`), left out of the
+  transcript by `<AgentChat>` (`awayApps`; `onDisplayChange` tells it of full screen), the focus
+  moved to them, the "waiting for you" badge a button to them. With `renderPrompts` a full-screen
+  app stays full screen while it waits; without it (a host's own frame) it goes back inline, as
+  before. Guards (box apart, pointer the host's, not twice, stays full screen): `tests/apps.test.ts`
+  and `e2e/apps.spec.ts` / `e2e/demo-server-app.spec.ts`, each with a mutation check.
+  The inline height (`appHeightCap`, `mcp-app.ts`): the app's whole wish up to three heights of the
+  chat body (rounded down to 100 px, at least `APP_MAX_HEIGHT` 800, at most 6000), told as
+  `containerDimensions.maxHeight` when it changes; over it, the app scrolls inside and the chrome
+  says so (`appTaller`, Open in panel). The transcript is the one scroller: `e2e/apps.spec.ts`
+  ("one scroller on a phone": a touch drag over the frame moves the chat, the app's document
+  does not scroll - the test app's Grow / Measure). WebKit on iOS is checked on a device. Full screen is CSS on the same element (`awr-frame--fullscreen`,
   fixed over `.awr-chat` or the viewport; the iframe is never re-parented - that would reload it),
   a holder keeps its place, focus guards, Esc, Exit. Downloads: `appDownloadOf` (one file),
   `appFileNameOf`, `appDownloadRefusal` (programs, scripts, HTML / SVG / XML by name and type),
