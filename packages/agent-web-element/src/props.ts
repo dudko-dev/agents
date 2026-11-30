@@ -1,0 +1,239 @@
+/**
+ * The element's inputs → `<AgentChat>`'s props, as pure functions: no React, no DOM, no clock.
+ * `element.ts` keeps the inputs (properties and attributes) and `chat.tsx` draws them; everything
+ * that decides WHAT is drawn is here, so it is tested without a browser (`tests/props.test.ts`).
+ */
+
+/** The colour schemes the chat knows (`<AgentChat theme>`). */
+export type ElementTheme = 'auto' | 'light' | 'dark'
+
+const THEMES: readonly ElementTheme[] = ['auto', 'light', 'dark']
+
+/**
+ * `theme="dark"` (or `data-awr-theme`, the stylesheet's own attribute) as the chat's theme. Only
+ * the three names, any case, surrounding blanks ignored; anything else is `undefined` (the next
+ * source decides, finally `'auto'`).
+ */
+export const parseTheme = (value: unknown): ElementTheme | undefined => {
+  if (typeof value !== 'string') return undefined
+  const theme = value.trim().toLowerCase()
+  return (THEMES as readonly string[]).includes(theme) ? (theme as ElementTheme) : undefined
+}
+
+/**
+ * A boolean attribute that may also say no: absent → `undefined`; `""`, `"true"`, `"on"`, `"yes"`
+ * → true; `"false"`, `"off"`, `"no"`, `"0"` → false; anything else → `undefined`.
+ */
+export const parseSwitch = (value: string | null | undefined): boolean | undefined => {
+  if (value === null || value === undefined) return undefined
+  const v = value.trim().toLowerCase()
+  if (v === '' || v === 'true' || v === 'on' || v === 'yes' || v === '1') return true
+  if (v === 'false' || v === 'off' || v === 'no' || v === '0') return false
+  return undefined
+}
+
+/**
+ * The language the chat's labels are loaded in: the element's `lang` (an attribute, or the
+ * built-in `lang` property, which reflects it); `undefined` when it has none (English, the
+ * package's own words). A tag is passed on as written - `loadAgentLabels` picks the nearest of its
+ * 33 languages, English for an unknown one - but only a plausible BCP-47 shape is: letters,
+ * digits and hyphens, at most 35 characters.
+ */
+export const parseLang = (value: unknown): string | undefined => {
+  if (typeof value !== 'string') return undefined
+  const lang = value.trim()
+  return /^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$/.test(lang) && lang.length <= 35 ? lang : undefined
+}
+
+/** A string attribute as text: trimmed, `undefined` when empty or absent. */
+export const parseText = (value: string | null | undefined): string | undefined => {
+  if (typeof value !== 'string') return undefined
+  const text = value.trim()
+  return text ? text : undefined
+}
+
+/**
+ * The `<AgentChat>` props a host may set through the element's `options` property: the ones that
+ * are DATA - booleans, numbers, strings, plain objects and functions that return data, the core's
+ * objects (a workspace, an MCP Apps connection), a DOM element (`appPanel`). React render props
+ * (`render*`), slots, swappable `components`, `controller`, `style` and every other key are not
+ * taken: a page without React cannot give them, and the element has its own ways for what they do
+ * (slots, `renderToolCard` returning a DOM node or text, `labels`, CSS).
+ */
+export const CHAT_OPTION_KEYS = [
+  'showActivity',
+  'showToolCalls',
+  'showUsage',
+  'showThoughts',
+  'showNotes',
+  'showLearned',
+  'showTiers',
+  'showReplanFailed',
+  'showDecisions',
+  'showSearchResults',
+  'showSubagents',
+  'showMedia',
+  'showFileChips',
+  'showNamedFiles',
+  'showToolCards',
+  'htmlPreview',
+  'stoppableSubagents',
+  'showTotalUsage',
+  'showStatus',
+  'showApprovalMode',
+  'showContext',
+  'activityOpen',
+  'showElicitation',
+  'showQuestions',
+  'showSkillPreview',
+  'showOtherTabs',
+  'defaultHistoryOpen',
+  'defaultFilesOpen',
+  'narrowWidth',
+  'readAloud',
+  'imageViewer',
+  'classNames',
+  'className',
+  'mcpApps',
+  'showApps',
+  'appSandbox',
+  'appFullscreen',
+  'appDownloads',
+  'appSampling',
+  'appsCollapsed',
+  'appPanel',
+  'onAppPanel',
+  'elicitations',
+  'onElicitationAnswer',
+] as const
+
+/** The composer's options a host may set through the element's `composer` property (data only). */
+export const COMPOSER_OPTION_KEYS = [
+  'placeholder',
+  'model',
+  'thinking',
+  'commands',
+  'builtinCommands',
+  'skillCommands',
+  'attachments',
+  'convertFile',
+  'convert',
+  'dropZone',
+  'speech',
+  'voiceMessage',
+  'showTimer',
+  'showAgents',
+  'showApprovalMode',
+  'showNotices',
+  'steering',
+  'showQueued',
+  'compactWidth',
+  'longText',
+  'showInputCounter',
+  'disabled',
+  'draft',
+] as const
+
+/**
+ * The keys of `value` that are in `allowed`, with their values; every other key is left out and
+ * named in `dropped` (the element warns about them once). A value that is not a plain object
+ * gives `{}`.
+ */
+export const pickOptions = <K extends string>(
+  value: unknown,
+  allowed: readonly K[],
+): { picked: Partial<Record<K, unknown>>; dropped: string[] } => {
+  if (!isPlainObject(value)) return { picked: {}, dropped: [] }
+  const picked: Partial<Record<K, unknown>> = {}
+  const dropped: string[] = []
+  for (const [key, v] of Object.entries(value)) {
+    if ((allowed as readonly string[]).includes(key)) {
+      // `dropZone` may only be one of the composer's own words here: a React ref is not data.
+      if (key === 'dropZone' && v !== 'self' && v !== 'window') {
+        dropped.push(key)
+        continue
+      }
+      picked[key as K] = v
+    } else dropped.push(key)
+  }
+  return { picked, dropped }
+}
+
+const isPlainObject = (value: unknown): value is Record<string, unknown> => {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
+  const proto = Object.getPrototypeOf(value)
+  return proto === Object.prototype || proto === null
+}
+
+/** What the element holds, read by {@link chatPropsOf}. */
+export interface ElementInputs {
+  /** The chat's title: the `chatTitle` property, else the `title` attribute. */
+  title?: string
+  /** The placeholder of the message box: the `placeholder` attribute / property. */
+  placeholder?: string
+  /** The `theme` property, else the `theme` attribute, else `data-awr-theme`. */
+  theme?: ElementTheme
+  /** Markdown answers (default true). */
+  markdown?: boolean
+  /** `options` (only {@link CHAT_OPTION_KEYS} are read). */
+  options?: unknown
+  /** `composer`: `false` hides it; an object gives its options ({@link COMPOSER_OPTION_KEYS}). */
+  composer?: unknown
+  /** `history`: `true` / `false` / a `ChatHistoryStore`. Default true: saved chats. */
+  history?: unknown
+  /** `files`: the core's `VirtualFileSystem` (the files panel, the chips, attachments). */
+  files?: unknown
+}
+
+/** The Markdown renderers, given by the caller (the React package's `./markdown`). */
+export interface MarkdownRenderers<C, F> {
+  renderContent: C
+  renderFileContent: F
+}
+
+/**
+ * The data props of `<AgentChat>` for the element's inputs. React nodes (the empty state, slots,
+ * a tool card) are added by `chat.tsx`; labels are given to the chat's provider there.
+ *
+ * - `title` and `placeholder` are text (the chat draws them as text nodes).
+ * - `theme` is one of the three names; default `'auto'`.
+ * - Markdown is ON unless `markdown` is false: then answers are plain text, as `<AgentChat>`'s own
+ *   default.
+ * - `history` defaults to `true` (saved chats in IndexedDB), as a chat on a page is expected to
+ *   keep its conversations; `false` turns it off.
+ * - The composer's `placeholder` attribute wins over `composer.placeholder`.
+ */
+export const chatPropsOf = <C, F>(
+  inputs: ElementInputs,
+  markdown: MarkdownRenderers<C, F>,
+): { props: Record<string, unknown>; dropped: string[] } => {
+  const options = pickOptions(inputs.options, CHAT_OPTION_KEYS)
+  const props: Record<string, unknown> = { ...options.picked }
+  const dropped = options.dropped.map((key) => `options.${key}`)
+
+  if (inputs.title !== undefined) props.title = inputs.title
+  props.theme = inputs.theme ?? 'auto'
+  if (inputs.markdown !== false) {
+    props.renderContent = markdown.renderContent
+    props.renderFileContent = markdown.renderFileContent
+  }
+  props.history = inputs.history === undefined ? true : inputs.history
+  if (inputs.files !== undefined) props.files = inputs.files
+
+  if (inputs.composer === false) props.composer = false
+  else {
+    const composer = pickOptions(inputs.composer, COMPOSER_OPTION_KEYS)
+    dropped.push(...composer.dropped.map((key) => `composer.${key}`))
+    const picked: Record<string, unknown> = { ...composer.picked }
+    if (inputs.placeholder !== undefined) picked.placeholder = inputs.placeholder
+    props.composer = picked
+  }
+  return { props, dropped }
+}
+
+/**
+ * Whether two `config` values are the same agent's: the same object. A NEW object - even with the
+ * same fields - builds a new agent (the element cannot tell that a function or a store inside it is
+ * "the same" by value); setting the very object it has again changes nothing.
+ */
+export const sameConfig = (a: unknown, b: unknown): boolean => a === b

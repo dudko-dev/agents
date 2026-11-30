@@ -1,12 +1,13 @@
 // Which packages have a version that is not on npm yet. Prints GitHub Actions outputs:
 //   matrix=[{dir,name,version,tag}]  any=true|false  agent=true|false
 // Run with --human for a readable list. The order is the publish order: the browser core before
-// the UI logic that peers on it, before the React bindings that depend on both.
+// the UI logic that peers on it, before the React bindings that depend on both, before the web
+// component that bundles them.
 import { execFileSync } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
 import { withPublishedDeps } from './release-deps.mjs'
 
-const DIRS = ['agent', 'agent-web', 'agent-web-ui', 'agent-web-react']
+const DIRS = ['agent', 'agent-web', 'agent-web-ui', 'agent-web-react', 'agent-web-element']
 
 const isPublished = (name, version) => {
   try {

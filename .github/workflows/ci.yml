@@ -40,7 +40,7 @@ jobs:
       # The release scripts' own tests (what may be published, and when).
       - run: node --test .github/scripts/*.test.mjs
 
-  # The browser suites run as three jobs side by side: in one job they took ~20 minutes and the
+  # The browser suites run as four jobs side by side: in one job they took ~20 minutes and the
   # job's limit cancelled a green run on main (the release after it was skipped). Each job builds
   # what its suite needs itself; the names below are the checks a PR shows.
   e2e:
@@ -65,6 +65,31 @@ jobs:
         with:
           name: playwright-traces-demo
           path: packages/agent-web-react/test-results/
+          retention-days: 7
+
+  e2e-element:
+    name: Browser (element)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install Chromium
+        run: pnpm --filter @dudko.dev/agent-web-element exec playwright install --with-deps chromium
+      # <dd-agent-chat> on plain HTML pages served by the test itself (an import map, the
+      # element's browser build, the core's): no demo, no bundler, no React on the page.
+      - run: pnpm nx run @dudko.dev/agent-web-element:test:e2e
+      - name: Upload traces on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-traces-element
+          path: packages/agent-web-element/test-results/
           retention-days: 7
 
   e2e-app:

@@ -1,0 +1,87 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {
+  AGENT_EVENTS,
+  EVENT_INIT,
+  attachmentNames,
+  elementEventsOf,
+  runEndOf,
+  runFailedOf,
+} from '../dist/element.js'
+
+// The element's events: names and detail shapes (the browser tests see them on a page).
+
+test('names: dd-agent-*, as documented', () => {
+  assert.deepEqual(AGENT_EVENTS, {
+    ready: 'dd-agent-ready',
+    message: 'dd-agent-message',
+    runStart: 'dd-agent-run-start',
+    runEnd: 'dd-agent-run-end',
+    error: 'dd-agent-error',
+    approvalRequested: 'dd-agent-approval-requested',
+    event: 'dd-agent-event',
+  })
+  assert.deepEqual(EVENT_INIT, { bubbles: true, composed: true, cancelable: false })
+})
+
+test('run.start → run-start (+ the raw event)', () => {
+  const event = { type: 'run.start', goal: 'hi', runId: 'r1', at: 1 } as never
+  assert.deepEqual(elementEventsOf(event), [
+    { name: 'dd-agent-event', detail: { event } },
+    { name: 'dd-agent-run-start', detail: { goal: 'hi', runId: 'r1' } },
+  ])
+})
+
+test('error → error with phase and code', () => {
+  const out = elementEventsOf({
+    type: 'error',
+    phase: 'plan',
+    error: 'bad',
+    code: 'no-plan',
+  } as never)
+  assert.deepEqual(out[1], {
+    name: 'dd-agent-error',
+    detail: { error: 'bad', phase: 'plan', code: 'no-plan' },
+  })
+})
+
+test('approval: the request’s fields; a helper’s request lifted out of subagent.event', () => {
+  const ask = {
+    type: 'tool.approval-requested',
+    id: 'a1',
+    name: 'fs_write',
+    input: { path: '/x' },
+    readOnly: false,
+  }
+  assert.deepEqual(elementEventsOf(ask as never)[1], {
+    name: 'dd-agent-approval-requested',
+    detail: { id: 'a1', name: 'fs_write', input: { path: '/x' }, readOnly: false },
+  })
+  const wrapped = { type: 'subagent.event', id: 's1', name: 'helper', event: ask }
+  assert.deepEqual(elementEventsOf(wrapped as never)[1].detail, {
+    id: 'a1',
+    name: 'fs_write',
+    input: { path: '/x' },
+    readOnly: false,
+    subagent: { id: 's1', name: 'helper' },
+  })
+})
+
+test('other events: the raw event only', () => {
+  assert.deepEqual(
+    elementEventsOf({ type: 'final', text: 'x' } as never).map((e) => e.name),
+    ['dd-agent-event'],
+  )
+})
+
+test('run-end details; attachment names, never contents', () => {
+  const result = { final: 'ok', stopped: false } as never
+  assert.deepEqual(runEndOf(result), { result, stopped: false })
+  assert.deepEqual(runEndOf({ final: '', stopped: true } as never).stopped, true)
+  assert.deepEqual(runFailedOf(new Error('boom')), { stopped: false, error: 'boom' })
+  assert.deepEqual(
+    attachmentNames([{ name: 'a.pdf', dataUrl: 'data:…' }, { path: '/b.txt' }, 'c', 3, null]),
+    ['a.pdf', '/b.txt', 'c'],
+  )
+  assert.deepEqual(attachmentNames(undefined), [])
+})

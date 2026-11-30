@@ -1,0 +1,520 @@
+/**
+ * `@dudko.dev/agent-web-element/element` - the element's class and `defineAgentChat`, with NO side
+ * effect: importing this file defines no tag. The package's main entry (`src/index.ts`) defines
+ * `<dd-agent-chat>`.
+ *
+ * The element keeps what the page gives it - properties (objects, functions) and a few string
+ * attributes - and draws the React package's `<AgentChat>` with them (`chat.tsx`). It holds no
+ * agent logic of its own.
+ */
+import type { BrowserAgentConfig, RunResult } from '@dudko.dev/agent-web'
+import {
+  defaultLabels,
+  mergeLabels,
+  type AgentLabelsOverride,
+  type ChatMessage,
+  type ToolCallView,
+} from '@dudko.dev/agent-web-ui'
+import { loadAgentLabels } from '@dudko.dev/agent-web-ui/locales'
+import { createElement } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import type { RunGoalOptions, UseAgentReturn } from '@dudko.dev/agent-web-react'
+import { markdownContent, markdownFileContent } from '@dudko.dev/agent-web-react/markdown'
+import { ElementChat, type ElementAgentOptions, type HostContent } from './chat.js'
+import { EVENT_INIT } from './events.js'
+import {
+  chatPropsOf,
+  parseLang,
+  parseSwitch,
+  parseText,
+  parseTheme,
+  type ElementTheme,
+} from './props.js'
+import { adoptStyles } from './styles.js'
+
+export * from './events.js'
+// The saved chats' store, for the `history` property (`new ChatHistoryStore({ dbName })`): from the
+// element, so a page on the browser build gets the very class the chat checks for.
+export { ChatHistoryStore, type ChatHistoryStoreOptions } from '@dudko.dev/agent-web-ui'
+export {
+  CHAT_OPTION_KEYS,
+  COMPOSER_OPTION_KEYS,
+  chatPropsOf,
+  parseLang,
+  parseSwitch,
+  parseText,
+  parseTheme,
+  pickOptions,
+  type ElementInputs,
+  type ElementTheme,
+} from './props.js'
+export {
+  CHAT_CSS,
+  elementCss,
+  ICON_SHAPES,
+  RESET_TAGS,
+  splitSelectors,
+  topLevelRules,
+} from './styles.js'
+export type { ElementAgentOptions, HostContent } from './chat.js'
+
+/** The tag `@dudko.dev/agent-web-element` defines. */
+export const AGENT_CHAT_TAG = 'dd-agent-chat'
+
+/** The places a page can put its own content: `<div slot="empty">…</div>` inside the element. */
+export const SLOT_NAMES = [
+  'empty',
+  'header',
+  'header-start',
+  'header-end',
+  'before-messages',
+  'after-messages',
+  'footer-start',
+  'sidebar',
+] as const
+export type SlotName = (typeof SLOT_NAMES)[number]
+
+/** The attributes the element reads. */
+export const OBSERVED_ATTRIBUTES = [
+  'title',
+  'chat-title',
+  'lang',
+  'theme',
+  'data-awr-theme',
+  'placeholder',
+  'markdown',
+] as const
+
+/** A tool call drawn by the page: a DOM node, a string (drawn as TEXT, never as HTML), or nothing. */
+export type RenderToolCard = (call: ToolCallView, message: ChatMessage) => HostContent
+
+// On a server (SSR) there is no HTMLElement: the class extends a stand-in, and nothing is defined.
+const Base: typeof HTMLElement =
+  typeof HTMLElement === 'undefined' ? (class {} as unknown as typeof HTMLElement) : HTMLElement
+
+/**
+ * `<dd-agent-chat>`: the chat of `@dudko.dev/agent-web-react` in a custom element. See the
+ * README for every property, attribute, slot and event.
+ */
+export class AgentChatElement extends Base {
+  static get observedAttributes(): string[] {
+    return [...OBSERVED_ATTRIBUTES]
+  }
+
+  /** Whether an element of this class puts the stylesheets into its document (`defineAgentChat`). */
+  static adoptsStyles = true
+
+  #config: BrowserAgentConfig | undefined
+  #configVersion = 0
+  #agentOptions: ElementAgentOptions | undefined
+  #labels: AgentLabelsOverride | undefined
+  #theme: ElementTheme | undefined
+  #chatTitle: string | undefined
+  #placeholder: string | undefined
+  #markdown: boolean | undefined
+  #emptyState: HostContent
+  #history: unknown
+  #files: unknown
+  #composer: unknown
+  #options: unknown
+  #renderToolCard: RenderToolCard | undefined
+
+  // The labels of `lang`: loaded on demand; `undefined` while none is needed or loading.
+  #langLabels: { lang: string; labels: AgentLabelsOverride } | undefined
+  #langWanted: string | undefined
+
+  #root: Root | undefined
+  #mount: HTMLDivElement | undefined
+  #slots = new Map<SlotName, Node[]>()
+  #observer: MutationObserver | undefined
+  #controller: UseAgentReturn | undefined
+  #scheduled = false
+  #warned = new Set<string>()
+
+  // ── Properties ──────────────────────────────────────────────────────────────────────────────
+
+  /**
+   * The agent's configuration: what `createAgent` of `@dudko.dev/agent-web` takes (`model`,
+   * `credentials`, `tools`, `memory`, `toolApproval`, …). Until it is set the element draws
+   * nothing. A NEW object builds a new agent; the same object set again changes nothing.
+   */
+  get config(): BrowserAgentConfig | undefined {
+    return this.#config
+  }
+  set config(value: BrowserAgentConfig | undefined) {
+    if (value === this.#config) return
+    this.#config = value ?? undefined
+    this.#configVersion += 1
+    this.#update()
+  }
+
+  /**
+   * `useAgent`'s options (`maxEvents`, `approvals`, `questions`, `watch`, `appToolGrants`, …):
+   * read when the agent is built. `deps`, `onEvent` and `autoStart` are the element's own.
+   */
+  get agentOptions(): ElementAgentOptions | undefined {
+    return this.#agentOptions
+  }
+  set agentOptions(value: ElementAgentOptions | undefined) {
+    this.#agentOptions = value ?? undefined
+    this.#update()
+  }
+
+  /** Any of the chat's words (`AgentLabelsOverride`), over the language's (`lang`). */
+  get labels(): AgentLabelsOverride | undefined {
+    return this.#labels
+  }
+  set labels(value: AgentLabelsOverride | undefined) {
+    this.#labels = value ?? undefined
+    this.#update()
+  }
+
+  /** `'auto'` (the device's scheme), `'light'` or `'dark'`. Wins over the attributes. */
+  get theme(): ElementTheme {
+    return this.#theme ?? this.#themeAttribute() ?? 'auto'
+  }
+  set theme(value: ElementTheme | undefined) {
+    this.#theme = parseTheme(value)
+    this.#update()
+  }
+
+  /** The chat's title (text). Wins over the `chat-title` and `title` attributes. */
+  get chatTitle(): string | undefined {
+    return this.#chatTitle ?? this.#titleAttribute()
+  }
+  set chatTitle(value: string | undefined) {
+    this.#chatTitle = typeof value === 'string' ? value : undefined
+    this.#update()
+  }
+
+  /** The message box's placeholder (text). Wins over the `placeholder` attribute. */
+  get placeholder(): string | undefined {
+    return this.#placeholder ?? parseText(this.getAttribute('placeholder'))
+  }
+  set placeholder(value: string | undefined) {
+    this.#placeholder = typeof value === 'string' ? value : undefined
+    this.#update()
+  }
+
+  /** Answers (and `.md` files) as Markdown: true by default; false draws them as plain text. */
+  get markdown(): boolean {
+    return this.#markdown ?? parseSwitch(this.getAttribute('markdown')) ?? true
+  }
+  set markdown(value: boolean | undefined) {
+    this.#markdown = typeof value === 'boolean' ? value : undefined
+    this.#update()
+  }
+
+  /**
+   * What the chat shows before the first message: text, or a DOM node of the page's (the `empty`
+   * slot wins over it).
+   */
+  get emptyState(): HostContent {
+    return this.#emptyState
+  }
+  set emptyState(value: HostContent) {
+    this.#emptyState = value
+    this.#update()
+  }
+
+  /**
+   * Saved chats: `true` (the default: IndexedDB, with the Chats panel), `false` (none), or a
+   * `ChatHistoryStore` of `@dudko.dev/agent-web-ui`.
+   */
+  get history(): unknown {
+    return this.#history
+  }
+  set history(value: unknown) {
+    this.#history = value
+    this.#update()
+  }
+
+  /** The workspace: the core's `VirtualFileSystem` (the Files panel, file chips, attachments). */
+  get files(): unknown {
+    return this.#files
+  }
+  set files(value: unknown) {
+    this.#files = value
+    this.#update()
+  }
+
+  /**
+   * The message box: `false` hides it; an object gives its options (`commands`, `model`,
+   * `thinking`, `attachments`, `convertFile`, `speech`, `voiceMessage`, `longText`, …: data and
+   * plain functions - see `COMPOSER_OPTION_KEYS`).
+   */
+  get composer(): unknown {
+    return this.#composer
+  }
+  set composer(value: unknown) {
+    this.#composer = value
+    this.#update()
+  }
+
+  /**
+   * The rest of `<AgentChat>`'s props that are data (`showUsage`, `htmlPreview`, `mcpApps`,
+   * `appSandbox`, `readAloud`, `narrowWidth`, …: see `CHAT_OPTION_KEYS`). Other keys are ignored,
+   * with a warning in the console.
+   */
+  get options(): unknown {
+    return this.#options
+  }
+  set options(value: unknown) {
+    this.#options = value
+    this.#update()
+  }
+
+  /**
+   * A tool call as a card in the answer: return a DOM node (a NEW one each call), a string (drawn
+   * as text) or `null` for the calls you do not draw.
+   */
+  get renderToolCard(): RenderToolCard | undefined {
+    return this.#renderToolCard
+  }
+  set renderToolCard(value: RenderToolCard | undefined) {
+    this.#renderToolCard = typeof value === 'function' ? value : undefined
+    this.#update()
+  }
+
+  // ── What the page can read and call ─────────────────────────────────────────────────────────
+
+  /** The core's `Agent`, once built (`undefined` before, and after the element is removed). */
+  get agent(): unknown {
+    return this.#controller?.agent
+  }
+
+  /** `'idle'` | `'initializing'` | `'ready'` | `'running'` | `'error'`. */
+  get status(): string {
+    return this.#controller?.status ?? 'idle'
+  }
+
+  /**
+   * Run a goal, as if the person had sent it (it shows in the transcript). Resolves with the
+   * core's `RunResult`, or `undefined` when the agent is not ready or already running.
+   */
+  run(goal: string, options?: RunGoalOptions): Promise<RunResult | undefined> {
+    return this.#controller?.run(goal, options) ?? Promise.resolve(undefined)
+  }
+
+  /** Stop the run under way. */
+  stop(): void {
+    this.#controller?.stop()
+  }
+
+  /** Start a new conversation (the agent's memory of this one cleared). */
+  reset(): void {
+    this.#controller?.reset()
+  }
+
+  // ── Lifecycle ───────────────────────────────────────────────────────────────────────────────
+
+  connectedCallback(): void {
+    if ((this.constructor as typeof AgentChatElement).adoptsStyles)
+      adoptStyles(this.ownerDocument, this.localName)
+    if (this.#mount) {
+      // Moved within the page in one go (removed and put back before the unmount ran): the same
+      // chat goes on.
+      return
+    }
+    this.#collectSlots()
+    this.#observer = new MutationObserver(() => {
+      if (this.#collectSlots()) this.#update()
+    })
+    this.#observer.observe(this, { childList: true })
+    const mount = this.ownerDocument.createElement('div')
+    mount.className = 'awr-element__root'
+    this.#mount = mount
+    this.appendChild(mount)
+    this.#root = createRoot(mount)
+    this.#loadLang()
+    this.#render()
+  }
+
+  disconnectedCallback(): void {
+    // Unmounted once the current task is over: an element only MOVED (removed and inserted
+    // again at once, as a framework reordering a list does) keeps its chat.
+    queueMicrotask(() => {
+      if (this.isConnected) return
+      this.#unmount()
+    })
+  }
+
+  attributeChangedCallback(name: string, before: string | null, after: string | null): void {
+    if (before === after) return
+    if (name === 'lang') this.#loadLang()
+    this.#update()
+  }
+
+  // ── Internals ───────────────────────────────────────────────────────────────────────────────
+
+  #unmount(): void {
+    this.#observer?.disconnect()
+    this.#observer = undefined
+    // React's cleanup: the run aborted, consent requests settled, listeners gone; the slotted
+    // nodes go back into the element (chat.tsx), where the page put them.
+    this.#root?.unmount()
+    this.#root = undefined
+    this.#mount?.remove()
+    this.#mount = undefined
+    this.#controller = undefined
+    for (const nodes of this.#slots.values()) for (const node of nodes) this.appendChild(node)
+  }
+
+  #themeAttribute(): ElementTheme | undefined {
+    return parseTheme(this.getAttribute('theme')) ?? parseTheme(this.getAttribute('data-awr-theme'))
+  }
+
+  #titleAttribute(): string | undefined {
+    return parseText(this.getAttribute('chat-title')) ?? parseText(this.getAttribute('title'))
+  }
+
+  /** The element's children with a known `slot`: taken into the chat. True when they changed. */
+  #collectSlots(): boolean {
+    let changed = false
+    for (const child of [...this.children]) {
+      const name = child.getAttribute('slot') as SlotName | null
+      if (!name || child === this.#mount) continue
+      if (!(SLOT_NAMES as readonly string[]).includes(name)) {
+        this.#warnOnce(`slot:${name}`, `<${this.localName}>: no slot named "${name}"`)
+        continue
+      }
+      const nodes = this.#slots.get(name) ?? []
+      if (!nodes.includes(child)) {
+        nodes.push(child)
+        this.#slots.set(name, nodes)
+        changed = true
+      }
+    }
+    // A slotted node the page took out of the element (and not into the chat) is forgotten.
+    for (const [name, nodes] of this.#slots) {
+      const kept = nodes.filter((n) => n.parentNode === this || this.contains(n))
+      if (kept.length !== nodes.length) {
+        changed = true
+        if (kept.length) this.#slots.set(name, kept)
+        else this.#slots.delete(name)
+      }
+    }
+    return changed
+  }
+
+  #loadLang(): void {
+    const lang = parseLang(this.getAttribute('lang'))
+    this.#langWanted = lang
+    if (!lang || /^en(-|$)/i.test(lang)) {
+      this.#langLabels = undefined
+      return
+    }
+    if (this.#langLabels?.lang === lang) return
+    void loadAgentLabels(lang).then(
+      (labels) => {
+        if (this.#langWanted !== lang) return
+        this.#langLabels = { lang, labels }
+        this.#update()
+      },
+      (err: unknown) => {
+        if (this.#langWanted !== lang) return
+        this.#warnOnce(`lang:${lang}`, `<${this.localName}>: the labels of "${lang}" failed`, err)
+        this.#langLabels = { lang, labels: {} }
+        this.#update()
+      },
+    )
+  }
+
+  /** Re-render once per task, whatever number of properties changed in it. */
+  #update(): void {
+    if (this.#scheduled || !this.#root) return
+    this.#scheduled = true
+    queueMicrotask(() => {
+      this.#scheduled = false
+      this.#render()
+    })
+  }
+
+  #render(): void {
+    const root = this.#root
+    if (!root) return
+    const config = this.#config
+    // A language still loading: nothing yet (no flash of English words).
+    const waiting = this.#langWanted && this.#langLabels?.lang !== this.#langWanted
+    if (!config || (waiting && !this.#langLabels)) {
+      root.render(null)
+      return
+    }
+    const { props, dropped } = chatPropsOf(
+      {
+        title: this.chatTitle,
+        placeholder: this.placeholder,
+        theme: this.theme,
+        markdown: this.markdown,
+        options: this.#options,
+        composer: this.#composer,
+        history: this.#history,
+        files: this.#files,
+      },
+      { renderContent: markdownContent, renderFileContent: markdownFileContent },
+    )
+    for (const key of dropped)
+      this.#warnOnce(`option:${key}`, `<${this.localName}>: "${key}" is not taken (not data)`)
+    const lang = this.#langLabels?.labels
+    const labels =
+      lang || this.#labels ? mergeLabels(mergeLabels(defaultLabels, lang), this.#labels) : undefined
+    root.render(
+      createElement(ElementChat, {
+        host: this,
+        config,
+        configVersion: this.#configVersion,
+        agentOptions: this.#agentOptions,
+        labels,
+        chatProps: props,
+        emptyState: this.#emptyState,
+        slots: new Map(this.#slots),
+        renderToolCard: this.#renderToolCard,
+        emit: (name, detail) =>
+          this.dispatchEvent(new CustomEvent(name, { ...EVENT_INIT, detail })),
+        onController: (controller) => {
+          this.#controller = controller
+        },
+      }),
+    )
+  }
+
+  #warnOnce(key: string, message: string, err?: unknown): void {
+    if (this.#warned.has(key)) return
+    this.#warned.add(key)
+    console.warn(message, ...(err === undefined ? [] : [err]))
+  }
+}
+
+/** Options of {@link defineAgentChat}. */
+export interface DefineAgentChatOptions {
+  /**
+   * Put the chat's stylesheet and the element's rules into the document when an element connects
+   * (default true). False: the page loads `@dudko.dev/agent-web-ui/styles.css` itself and sizes
+   * the element (the protection from the page's tag rules is then the page's to add).
+   */
+  styles?: boolean
+}
+
+/**
+ * Define the element under `tagName` (default `dd-agent-chat`) and return its class. A tag that is
+ * already defined is NEVER redefined: its class is returned as it is (and a warning given when it
+ * is not this element). Each name gets a class of its own (a class can be defined once per page).
+ * Does nothing on a server (no `customElements`).
+ */
+export const defineAgentChat = (
+  tagName: string = AGENT_CHAT_TAG,
+  options: DefineAgentChatOptions = {},
+): typeof AgentChatElement | undefined => {
+  if (typeof customElements === 'undefined') return undefined
+  const existing = customElements.get(tagName)
+  if (existing) {
+    if (!(existing.prototype instanceof AgentChatElement) && existing !== AgentChatElement)
+      console.warn(`<${tagName}> is already defined by another element; left as it is`)
+    return existing as typeof AgentChatElement
+  }
+  class DefinedAgentChat extends AgentChatElement {
+    static override adoptsStyles = options.styles !== false
+  }
+  customElements.define(tagName, DefinedAgentChat)
+  return DefinedAgentChat
+}

@@ -1,0 +1,166 @@
+import { build } from 'esbuild'
+import { readFileSync, existsSync } from 'node:fs'
+import { createServer, type Server } from 'node:http'
+import { createRequire } from 'node:module'
+import type { AddressInfo } from 'node:net'
+import { extname, join, normalize } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+/**
+ * A TEST-ONLY site on loopback: plain HTML pages that use `<dd-agent-chat>` the way a page
+ * without a bundler does - an import map, the element's browser build
+ * (`dist/browser/agent-web-element.js`), the core's own browser build
+ * (`@dudko.dev/agent-web/dist/agent-web.js`) and `@ai-sdk/google` (bundled here into one ESM file,
+ * as a CDN's `+esm` would serve it). No React on the page, nothing of the demo or the site: the
+ * pages exist while their test runs (the React package's `e2e/page-server.ts` does the same for
+ * its fixtures).
+ *
+ * What runs is the built artifact (nx builds the packages before `test:e2e`).
+ */
+
+export interface IPageServer {
+  origin: string
+  /** The URL of a page given to {@link IPageServer.page}. */
+  url: (name: string) => string
+  /** Serve `html` at `/<name>`. */
+  page: (name: string, html: string) => void
+  close: () => Promise<void>
+}
+
+const require = createRequire(import.meta.url)
+const ELEMENT_DIST = fileURLToPath(new URL('../dist/browser/', import.meta.url))
+const CORE_BUNDLE = join(
+  require.resolve('@dudko.dev/agent-web/package.json').replace(/package\.json$/, ''),
+  'dist/agent-web.js',
+)
+
+/** The import map every page carries: the core and Google's provider, the element's peers. */
+export const IMPORT_MAP = `<script type="importmap">
+  {
+    "imports": {
+      "@dudko.dev/agent-web": "/core/agent-web.js",
+      "@ai-sdk/google": "/vendor/ai-sdk-google.js"
+    }
+  }
+</script>`
+
+/** A page: the import map, the element's script, `head` and `body` as given. */
+export const pageHtml = ({
+  head = '',
+  body,
+  lang = 'en',
+}: {
+  head?: string
+  body: string
+  lang?: string
+}): string => `<!doctype html>
+<html lang="${lang}">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>element fixture</title>
+    ${IMPORT_MAP}
+    <script type="module" src="/element/agent-web-element.js"></script>
+    ${head}
+  </head>
+  <body>
+    ${body}
+  </body>
+</html>
+`
+
+const TYPES: Record<string, string> = {
+  '.js': 'text/javascript; charset=utf-8',
+  '.map': 'application/json',
+  '.html': 'text/html; charset=utf-8',
+}
+
+export const startPageServer = async (): Promise<IPageServer> => {
+  if (!existsSync(join(ELEMENT_DIST, 'agent-web-element.js')))
+    throw new Error('dist/browser is missing: build the package first (pnpm nx build ...)')
+  // `@ai-sdk/google` and what it imports, as one ES module - the core imports it by name, and the
+  // import map points the name here.
+  const google = await build({
+    stdin: { contents: "export * from '@ai-sdk/google'", resolveDir: process.cwd() },
+    bundle: true,
+    format: 'esm',
+    platform: 'browser',
+    target: 'es2022',
+    write: false,
+    logLevel: 'silent',
+  })
+  const googleJs = google.outputFiles[0].text
+  const core = readFileSync(CORE_BUNDLE, 'utf8')
+  const pages = new Map<string, string>()
+
+  const server: Server = createServer((req, res) => {
+    const path = decodeURIComponent((req.url ?? '/').split(/[?#]/)[0])
+    const send = (type: string, body: string | Buffer): void => {
+      res.writeHead(200, { 'content-type': type, 'cache-control': 'no-store' })
+      res.end(body)
+    }
+    if (pages.has(path)) return send(TYPES['.html'], pages.get(path)!)
+    if (path === '/core/agent-web.js') return send(TYPES['.js'], core)
+    if (path === '/vendor/ai-sdk-google.js') return send(TYPES['.js'], googleJs)
+    if (path.startsWith('/element/')) {
+      const file = normalize(join(ELEMENT_DIST, path.slice('/element/'.length)))
+      if (file.startsWith(ELEMENT_DIST) && existsSync(file))
+        return send(TYPES[extname(file)] ?? 'application/octet-stream', readFileSync(file))
+    }
+    res.writeHead(404)
+    res.end()
+  })
+  const port = Number(process.env.E2E_PORT) || 0
+  await new Promise<void>((resolve) => server.listen(port, '127.0.0.1', resolve))
+  const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+
+  return {
+    origin,
+    url: (name) => `${origin}/${name}`,
+    page: (name, html) => {
+      pages.set(`/${name}`, html)
+    },
+    close: () =>
+      new Promise<void>((resolve) => {
+        server.closeAllConnections()
+        server.close(() => resolve())
+      }),
+  }
+}
+
+/**
+ * The page script that every fixture page runs: records the element's events in `window.events`
+ * (name + a JSON-safe copy of `detail`) and gives `window.configure(el, options)`, which sets a
+ * Google model with a test key (a memory credential store: nothing saved).
+ */
+export const HOST_SCRIPT = `<script type="module">
+  import { MemoryCredentialStore, VirtualFileSystem } from '@dudko.dev/agent-web'
+  window.events = []
+  const NAMES = ['dd-agent-ready', 'dd-agent-message', 'dd-agent-run-start', 'dd-agent-run-end',
+    'dd-agent-error', 'dd-agent-approval-requested']
+  const safe = (detail) => {
+    const out = {}
+    for (const [k, v] of Object.entries(detail ?? {})) {
+      if (k === 'agent') out[k] = v ? 'Agent' : v
+      else if (k === 'result') out[k] = v && { final: v.final, stopped: v.stopped, goal: v.goal }
+      else out[k] = v
+    }
+    return JSON.parse(JSON.stringify(out))
+  }
+  for (const name of NAMES)
+    document.addEventListener(name, (e) => {
+      window.events.push({ name, target: e.target.id || e.target.localName, detail: safe(e.detail),
+        bubbles: e.bubbles, composed: e.composed })
+    })
+  window.VirtualFileSystem = VirtualFileSystem
+  window.configure = (el, extra = {}) => {
+    el.config = {
+      model: { providerType: 'google', model: 'gemini-test', credentialRef: 'google' },
+      credentials: new MemoryCredentialStore({ google: 'test-key' }),
+      ...extra,
+    }
+  }
+  await customElements.whenDefined('dd-agent-chat')
+  window.hostReady = true
+</script>`

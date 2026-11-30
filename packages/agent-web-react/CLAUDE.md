@@ -637,8 +637,11 @@ pnpm nx run-many -t typecheck build -p demo
 ```
 
 CI (the root `.github/workflows/ci.yml`) runs the checks (typecheck → format:check → build →
-test) on Node 22 / 24 / 26 and three browser jobs side by side: "Browser (demo)" (this package's
-Playwright over the built demo), "Browser (app)" and "Browser (app under the site's headers)".
+test) on Node 22 / 24 / 26 and four browser jobs side by side: "Browser (demo)" (this package's
+Playwright over the built demo), "Browser (element)" (`<dd-agent-chat>`, which bundles this
+package's chat: `packages/agent-web-element`), "Browser (app)" and "Browser (app under the site's
+headers)". A change to a component can change the element too - its tests import this package's
+`e2e/gemini.ts`, so keep that helper's exports.
 Release (`release.yml`) publishes to npm via Trusted Publishing after CI passes on `main`; the
 site and the demo are deployed by Cloudflare. Keep all green before pushing.
 
