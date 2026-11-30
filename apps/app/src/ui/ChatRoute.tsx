@@ -162,7 +162,7 @@ export default function ChatRoute(props: {
   // the stop already has it.
   // A chat begun by a voice message is titled by its transcript once the run has it, else
   // "Voice message" in the UI language (the React package's `chatTitle`).
-  const voiceMessage = t('awr.voiceMessage')
+  const voiceMessage = t('chat.voiceMessage')
   const titleLabels = useMemo(() => ({ voiceMessage }), [voiceMessage])
   const chats = useChatHistory(agent, {
     store: CHATS,

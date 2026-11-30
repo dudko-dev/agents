@@ -244,7 +244,7 @@ const WriteProblem = ({ files }: { files: Workspace }) => {
       <InfoIcon />
       <span>{t(said.key, said.params)}</span>
       <button type="button" className="btn btn--small" onClick={() => setFailure(undefined)}>
-        {t('awr.dismiss')}
+        {t('common.dismiss')}
       </button>
     </p>
   )
@@ -339,9 +339,9 @@ const LessonNote = ({
   const lessonLabels = useMemo(
     () => ({
       ...labels,
-      memorySaved: t('awr.lessonSaved'),
-      memoryUpdated: t('awr.lessonUpdated'),
-      memoryForgotten: t('awr.lessonForgotten'),
+      memorySaved: t('mem.lessonSaved'),
+      memoryUpdated: t('mem.lessonUpdated'),
+      memoryForgotten: t('mem.lessonForgotten'),
     }),
     [labels, t],
   )

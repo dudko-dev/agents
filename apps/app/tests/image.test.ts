@@ -26,6 +26,7 @@ import { parseOpenRouterModels } from '../src/providers/list/openrouter.ts'
 import { PROVIDERS } from '../src/providers/registry.ts'
 import { PROVIDER_IDS, type ModelInfo } from '../src/providers/types.ts'
 import { toUserError } from '../src/providers/user-error.ts'
+import { labels as english } from '@dudko.dev/agent-web-ui/locales/en'
 import { agentLabelsOf } from '../src/i18n/agent-labels.ts'
 
 const fixture = (name: string) =>
@@ -496,10 +497,7 @@ describe('the image factories', () => {
 describe('"Pictures made" in the usage line', () => {
   // Seen in production: the only generate_image call failed and the header read "Pictures made: 1"
   // - the label was given the number of CALLS to the image model (failed ones included).
-  const labels = agentLabelsOf(
-    ((key: string, params?: Record<string, unknown>) => `${key}:${params?.count}`) as never,
-    'en',
-  )
+  const labels = agentLabelsOf((key) => key, english)
   const made = (imagesGenerated: number) => ({
     imagesGenerated,
     speechCharacters: 0,
@@ -507,8 +505,8 @@ describe('"Pictures made" in the usage line', () => {
   })
   test('counts the pictures, not the calls: a failed generation makes none, and says nothing', () => {
     assert.equal(labels.usageMedia?.(1, made(0)), '')
-    assert.equal(labels.usageMedia?.(1, made(1)), 'awr.usageMedia:1')
-    assert.equal(labels.usageMedia?.(3, made(2)), 'awr.usageMedia:2')
+    assert.equal(labels.usageMedia?.(1, made(1)), 'Pictures made: 1')
+    assert.equal(labels.usageMedia?.(3, made(2)), 'Pictures made: 2')
   })
 })
 

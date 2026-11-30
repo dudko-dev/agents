@@ -259,7 +259,7 @@ its own.
   sent. A voice message is a message of attachments only: no text bubble (the React package
   sends it with `label: ''`), the recording and its length (`durationMs`, kept in the chat and
   checked again by a backup's schema); the chat is titled by its transcript once the run has it,
-  else `awr.voiceMessage` ("Voice message") - `useChatHistory({ labels })` in `ui/ChatRoute.tsx`.
+  else `chat.voiceMessage` ("Voice message") - `useChatHistory({ labels })` in `ui/ChatRoute.tsx`.
   The model still gets the recording, transcribed, and the core's "See the attachments.". Guards:
   `tests/voice.test.ts`, `e2e/voice.spec.ts` (+ mutation checks). Which providers, and why not the
   others: "Voice" under Conventions.
@@ -312,7 +312,7 @@ its own.
     stores, so a card holds after a reload and in another tab; `undoMemory` / `undoLesson`: a
     lesson's Undo only while the store has it as the card left it - else `gone`, nothing written;
     after one, the tab's agent reads its lessons again). Both are the React package's
-    `MemoryCard`, drawn by `renderToolCard`; a lesson's under the labels `awr.lesson*` ("Learned",
+    `MemoryCard`, drawn by `renderToolCard`; a lesson's under the labels `mem.lesson*` ("Learned",
     "Lesson updated", "Lesson forgotten"). `showLearned` is off: the package's English
     "learned: …" line says what the card says.
   Helpers (`ask_model`) get none of it: no notes, no `learning`, no tools (`helperConfig`; the
@@ -583,6 +583,19 @@ its own.
   locales are lazily loaded chunks. A new key goes into every catalog in the same change
   (`tests/i18n.test.ts` fails on a missing key, a placeholder mismatch or a missing plural form).
   `reviewed: false` (machine-made, no native review) for `ht`, `qu`, `gn` only.
+- **The chat's strings are the package's.** The chat components' labels (`AgentLabels`) come from
+  `@dudko.dev/agent-web-ui/locales/<tag>` (the same 33 tags; each a chunk, English in the main
+  bundle), loaded with the app's catalog (`loadChatLabels`, `main.tsx` / `I18nProvider`'s `show`,
+  one `Promise.all`). `agentLabelsOf(t, chat)` adds only what is the app's own: `emptyState`
+  (`chat.emptyTitle`). The catalogs here hold NO `awr.*` key (`tests/i18n.test.ts` fails on one);
+  a chat string is changed or added in that package (its `CLAUDE.md`, "The chat in 33
+  languages"). Strings of the chat that the app's own screens also show have app keys with the same
+  text: `common.close` / `common.delete` / `common.dismiss` / `common.working`, `chat.voiceMessage`,
+  `mem.lesson*` (a lesson's card), `mcp.mode.*` (the MCP settings' consent modes).
+  `tests/i18n.test.ts` holds the chat's labels, language by language, to the golden record taken
+  before the move (`packages/agent-web-ui/tests/golden/<tag>.json`, the samples of its
+  `tests/helpers/label-samples.ts`): nothing the person reads changed. Below, a label written
+  `awr.x` is the package's `x`.
 
 ## Layout
 
@@ -1047,7 +1060,8 @@ its own.
   install fails, and leaves no cache, when a shell file is not a 200; it never skips waiting by
   itself), `register` + `use-update` + `update-policy` (a new version takes over at once when idle,
   after "Update ready - Reload" during a run or a draft), `install` + `use-install`.
-- `src/i18n/` — `en` (source), `locales/*`, `detect`, `format`, `agent-labels`. Add a key to every
+- `src/i18n/` — `en` (source), `locales/*`, `detect`, `format`, `agent-labels` (the chat's labels:
+  `@dudko.dev/agent-web-ui/locales` + `emptyState`). Add a key to every
   catalog with `node scripts/add-i18n-key.mjs <key> <after-key> <texts.json>`.
 - `src/ui/` — the screens and their parts (`WorkspacePanel`: the React package's `FilesPanel`
   with the app's upload, "Download all (.zip)" and "Delete all files", and an HTML file drawn by
@@ -1243,7 +1257,7 @@ pnpm nx typecheck app && pnpm nx format:check app
     questions answered ONLY where it runs). `showOtherTabs` stays on; its labels (`awr.remote*`,
     `awr.sessionBusy*`, `awr.queuedForOtherTab` - what this tab wrote to that run, until that tab
     answers: no time limit, a tab iOS froze answers when it wakes -, `awr.fromAnotherTab`) are in
-    every catalog.
+    every language of the package.
   - A key (`credentials`): the connected providers listed again by their refs, nothing
     decrypted; a provider that came or went changes the picks, and the agent is built again
     from them. `state/vault.ts` stores and removes through the core's `VaultCredentialStore`, which
@@ -1336,7 +1350,7 @@ pnpm nx typecheck app && pnpm nx format:check app
   a mutation check; `LINKS_RENDERS=<dir>` writes the renders.
 - **A picture opens in the app.** The React package's image viewer (`imageViewer`, on by
   default): never a new window - in the installed app that is the browser. Its labels are
-  `awr.image*` in every catalog; `e2e/viewer.spec.ts` (also under the site's CSP).
+  `awr.image*` in every language of the package; `e2e/viewer.spec.ts` (also under the site's CSP).
 - **Local server** (`providers/local.ts`, `local-url.ts`, `list/local.ts`; the owner's "local
   models, phase A", 2026-11-30): the person's own OpenAI-compatible server (Ollama, LM Studio,
   llama.cpp's `llama-server`, vLLM, any other), called from the page on `@ai-sdk/openai-compatible`

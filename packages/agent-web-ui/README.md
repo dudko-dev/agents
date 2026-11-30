@@ -55,6 +55,8 @@ not install this package itself: `@dudko.dev/agent-web-react` depends on it.
 | `@dudko.dev/agent-web-ui/pipeline` | the pipeline editor's logic: the reducer of a pipeline run, the editing helpers, the code generator, the editor's strings | the core |
 | `@dudko.dev/agent-web-ui/canvas` | the generic canvas's maths (viewport, curves, hit tests, layout order) and its strings | nothing |
 | `@dudko.dev/agent-web-ui/markdown` | the answers' Markdown as a tree any front end draws: the parser, the parser of an answer still being written, `safeHref`, the renderer's helpers (see [Markdown](#markdown)) | nothing |
+| `@dudko.dev/agent-web-ui/locales` | the chat's labels in your language, loaded on demand: `loadAgentLabels(tag)`, the list of tags, `labelsFromCatalog` | nothing |
+| `@dudko.dev/agent-web-ui/locales/<tag>` | one language's labels (`labels`) and its catalog (`catalog`) | nothing |
 | `@dudko.dev/agent-web-ui/styles.css` | the chat's stylesheet | - |
 | `@dudko.dev/agent-web-ui/pipeline.css` | the pipeline editor's stylesheet (stands on its own) | - |
 
@@ -154,6 +156,51 @@ It is a security boundary for a host - the text is the model's:
 - **Linear on any text**: one pass for code spans, lookups for brackets and destinations, one
   opener stack per kind of emphasis, list nesting bounded - long runs of `*`, `_`, `[`, backticks,
   `>`, `|` or ever-deeper lists cost what plain text does (`tests/markdown.test.ts` times them).
+
+## In your language
+
+The chat's labels come translated into 33 languages - the same 33 as the app at
+https://agent.dudko.dev/app/, whose translations they are:
+
+`en`, `ru`, `uk`, `be`, `pl`, `cs`, `sk`, `hr`, `sr`, `sr-Latn`, `bg`, `ro`, `hu`, `de`, `fr`, `it`,
+`es`, `pt`, `nl`, `da`, `sv`, `nb`, `fi`, `el`, `sq`, `ca`, `tr`, `es-419`, `pt-BR`, `fr-CA`, `ht`,
+`qu`, `gn`.
+
+```ts
+import { loadAgentLabels } from '@dudko.dev/agent-web-ui/locales'
+import { defaultLabels, mergeLabels } from '@dudko.dev/agent-web-ui'
+
+const labels = mergeLabels(defaultLabels, await loadAgentLabels(navigator.language))
+```
+
+- **One language, one file.** Each language is an entry of its own
+  (`@dudko.dev/agent-web-ui/locales/<tag>`), and `loadAgentLabels` loads it with a literal
+  `import()`, so a bundler makes a chunk of each: a page in Russian downloads Russian only (about
+  27 KB, 7 KB gzipped), plus the builder every language shares (5 KB gzipped). The variants carry their
+  base too: `es-419` is Spanish with the words of the Americas, `fr-CA` French with Québec's
+  punctuation, `sr-Latn` the Cyrillic catalog transliterated letter for letter. To have one
+  language in your main bundle instead, import it: `import { labels } from
+  '@dudko.dev/agent-web-ui/locales/de'`.
+- **Which language.** `loadAgentLabels(tag)` takes any BCP 47 tag: the exact tag (`pt-BR`), then its
+  language and script (`sr-Latn-RS` → `sr-Latn`), then its language (`de-AT` → `de`, `es-MX` →
+  `es`, `no` → `nb`), then English - also for a tag that is not one. `agentLabelLocaleOf(tag)`
+  tells which it picks; `AGENT_LABEL_LOCALES` is the list. Choosing `es-419` for `es-MX` is the
+  host's call: pass the tag you mean.
+- **What is not translated stays English.** The labels are an `AgentLabelsOverride`: the chat's
+  strings the app shows. What they do not cover yet (a few parts of `AgentLabels` the app does
+  not mount, and `emptyState`, which is the host's own words) falls back to `defaultLabels` once
+  merged.
+- **Plurals and numbers** are the language's own: a counted phrase picks its form with
+  `Intl.PluralRules(tag)` (Russian: 1 шаг, 2 шага, 5 шагов, 21 шаг) and writes its number with
+  `Intl.NumberFormat(tag)` (1 234 in Russian, 1.234 in German); sizes and token counts are
+  `Intl.NumberFormat`'s units and compact form. No library.
+- **Your own wording or language.** `labelsFromCatalog(tag, catalog)` builds the labels from a
+  catalog of the same keys (`AgentLabelCatalog`; plural entries as `{ one, few, many, other }` -
+  the categories of the language - with `{count}`): take a language's `catalog`, change what you
+  like, or translate English's.
+- **Machine-made, not reviewed:** `ht` (Kreyòl ayisyen), `qu` (Runa Simi) and `gn` (Avañe'ẽ) were
+  written with care but have not been read by a native speaker yet - the app marks them the same
+  way. Corrections are welcome. The other 30 are reviewed.
 
 ## Security boundaries
 

@@ -4,6 +4,7 @@ import '@dudko.dev/agent-web-react/styles.css'
 import './app.css'
 import { App } from './App.tsx'
 import { ErrorBoundary } from './ui/ErrorBoundary.tsx'
+import { loadChatLabels } from './i18n/agent-labels.ts'
 import { loadCatalog } from './i18n/catalogs.ts'
 import { en } from './i18n/en.ts'
 import { applyDocumentLanguage, browserLocale, I18nProvider } from './i18n/react.tsx'
@@ -28,13 +29,17 @@ watchViewport()
 const boot = async () => {
   const settings = readSettings()
   const locale = settings.language === 'auto' ? browserLocale() : settings.language
-  // The one language chunk the page shows, before the first paint (English is in this bundle).
-  const catalog = await loadCatalog(locale).catch(() => en)
+  // The one language chunk the page shows - the app's catalog and the chat's labels - before the
+  // first paint (English is in this bundle).
+  const [catalog, chat] = await Promise.all([
+    loadCatalog(locale).catch(() => en),
+    loadChatLabels(locale).catch(() => ({})),
+  ])
   applyDocumentLanguage(locale)
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <I18nProvider
-        initial={{ language: settings.language, locale, catalog }}
+        initial={{ language: settings.language, locale, catalog, chat }}
         onLanguage={(language) => updateSettings({ language })}
         followLanguage={(apply) => followSettings((s) => apply(s.language))}
       >

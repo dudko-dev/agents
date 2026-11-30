@@ -1,12 +1,19 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
 import { LOADERS, loadCatalog } from '../src/i18n/catalogs.ts'
 import { detectLocale, LOCALES, matchLocale, type Locale } from '../src/i18n/detect.ts'
 import { en, type MessageKey } from '../src/i18n/en.ts'
+import { agentLabelsOf, loadChatLabels } from '../src/i18n/agent-labels.ts'
 import { createTranslator, formatBytes, placeholdersOf } from '../src/i18n/format.ts'
 import { LOCALE_META } from '../src/i18n/meta.ts'
 import { toSerbianLatin } from '../src/i18n/translit.ts'
 import type { Entry } from '../src/i18n/types.ts'
+// The record and its samples live with the package's labels (`tests/locales.test.ts` there).
+import {
+  flattenLabels,
+  withNumberMarkers,
+} from '../../../packages/agent-web-ui/tests/helpers/label-samples.ts'
 
 const KEYS = Object.keys(en).sort()
 const isPlural = (e: Entry): e is Exclude<Entry, string> => typeof e !== 'string'
@@ -126,11 +133,11 @@ describe('catalogs', () => {
 describe('formatting', () => {
   test('plural forms through Intl.PluralRules, numbers through Intl.NumberFormat', async () => {
     const ru = createTranslator('ru', await loadCatalog('ru'), en)
-    const forms = [1, 2, 5, 21].map((count) => ru('awr.steps', { count }))
+    const forms = [1, 2, 5, 21].map((count) => ru('tiers.count', { count }))
     assert.equal(new Set(forms.map((f) => f.replace(/\d+/, ''))).size, 3, forms.join(' | '))
     const t = createTranslator('en', en, en)
-    assert.equal(t('awr.steps', { count: 1 }), '1 step')
-    assert.equal(t('awr.steps', { count: 1234 }), '1,234 steps')
+    assert.equal(t('tiers.count', { count: 1 }), '1 suitable model')
+    assert.equal(t('tiers.count', { count: 1234 }), '1,234 suitable models')
     assert.equal(
       t('err.server', { status: 502 }),
       'The provider answered with an error (502). Try again in a while.',
@@ -156,4 +163,34 @@ test('sizes: bytes are written in full ("25 bytes", not "25 byte"), kB and MB sh
   assert.equal(formatBytes('ru', 25), '25 байт')
   assert.equal(formatBytes('en', 2048), '2 kB')
   assert.equal(formatBytes('en', 1.5 * 1024 * 1024), '1.5 MB')
+})
+
+describe('the chat labels', () => {
+  // The chat's strings are the package's (`@dudko.dev/agent-web-ui/locales/<tag>`); the catalogs
+  // here hold none of them. What the chat shows is held to the record taken on main before they
+  // moved (`packages/agent-web-ui/tests/golden/<tag>.json`): the same strings, the same counted
+  // phrases, the same numbers formatted for the same locale - and the app's own empty state.
+  test("no catalog has a key of the chat components (awr.*): those are the package's", async () => {
+    for (const locale of LOCALES) {
+      const catalog = (await loadCatalog(locale)) as Record<string, Entry>
+      assert.deepEqual(
+        Object.keys(catalog).filter((k) => k.startsWith('awr.')),
+        [],
+        locale,
+      )
+    }
+  })
+  for (const locale of LOCALES) {
+    test(`${locale}: the chat shows exactly what it showed before the move`, async () => {
+      const t = createTranslator(locale, await loadCatalog(locale), en)
+      const labels = agentLabelsOf(t, await loadChatLabels(locale))
+      const golden = JSON.parse(
+        readFileSync(
+          new URL(`../../../packages/agent-web-ui/tests/golden/${locale}.json`, import.meta.url),
+          'utf8',
+        ),
+      )
+      assert.deepEqual(await withNumberMarkers(() => flattenLabels(labels)), golden)
+    })
+  }
 })

@@ -1862,6 +1862,58 @@ plurals work in any language:
 See `defaultLabels` for the full list (the demo ships complete Spanish and German sets in
 `apps/demo/src/i18n.ts`).
 
+### In your language
+
+The labels the chat shows are translated into 33 languages in `@dudko.dev/agent-web-ui/locales` -
+the translations of the app at https://agent.dudko.dev/app/: `en`, `ru`, `uk`, `be`, `pl`, `cs`,
+`sk`, `hr`, `sr`, `sr-Latn`, `bg`, `ro`, `hu`, `de`, `fr`, `it`, `es`, `pt`, `nl`, `da`, `sv`,
+`nb`, `fi`, `el`, `sq`, `ca`, `tr`, `es-419`, `pt-BR`, `fr-CA`, `ht`, `qu`, `gn`. The package comes
+with this one (it is its dependency); with pnpm, add `@dudko.dev/agent-web-ui` to your own
+dependencies to import it.
+
+```tsx
+import { loadAgentLabels } from '@dudko.dev/agent-web-ui/locales'
+
+// Before the first render…
+const labels = await loadAgentLabels('ru')
+root.render(
+  <AgentLabelsProvider labels={labels}>
+    <AgentChat />
+  </AgentLabelsProvider>,
+)
+
+// …or when the person picks another language (keep the previous labels until it is there):
+const [labels, setLabels] = useState<AgentLabelsOverride>({})
+useEffect(() => {
+  let live = true
+  void loadAgentLabels(language).then((l) => live && setLabels(l))
+  return () => {
+    live = false
+  }
+}, [language])
+return <AgentChat labels={labels} />
+```
+
+- `loadAgentLabels(tag)` takes any BCP 47 tag: the exact tag, then language and script
+  (`sr-Latn-RS` → `sr-Latn`), then language (`de-AT` → `de`, `es-MX` → `es`), then English.
+  `agentLabelLocaleOf(tag)` says which it picks, `AGENT_LABEL_LOCALES` lists them.
+- Each language is a chunk of its own (`import()` per language): a page in Russian downloads
+  Russian only. To put one in your main bundle, import it:
+  `import { labels } from '@dudko.dev/agent-web-ui/locales/de'`.
+- What a language does not cover stays `defaultLabels`' English, merged key by key (nested groups
+  too) - as any `labels` you pass. `emptyState` is not translated: it is your app's words; add it
+  (`{ ...labels, emptyState: '…' }`), and any other wording of your own the same way.
+- Counted phrases use the language's plural rules (`Intl.PluralRules`) and its number format
+  (`Intl.NumberFormat`): "21 шаг", "5 шагов"; "1 234" in Russian, "1.234" in German.
+- `ht` (Kreyòl ayisyen), `qu` (Runa Simi) and `gn` (Avañe'ẽ) are machine-made and not reviewed by a
+  native speaker yet.
+- Your own wording or another language: `labelsFromCatalog(tag, { ...catalog, send: '…' })`, with
+  `catalog` from `@dudko.dev/agent-web-ui/locales/<tag>` (or English's to translate).
+
+There is no React hook for this on purpose: loading is one `await`, and when to show the new
+language (wait, or keep the old labels until it arrives) is the host's call - the app waits for
+its catalog and the labels together, in one `Promise.all`.
+
 **Render props** — take over a part and keep the rest; each gets the built-in
 rendering as `fallback`:
 

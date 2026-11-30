@@ -39,7 +39,9 @@ every name it exported before (its `tests/exports.test.ts` pins the list).
   `src/mcp-app-sandbox.ts` (`./mcp-app-sandbox`), `src/pipeline.ts` (`./pipeline`),
   `src/canvas/index.ts` (`./canvas`), `src/markdown/index.ts` (`./markdown`); `styles.css` and
   `pipeline.css` copied verbatim into `dist`.
-  The entries are `export *` of their modules: everything a module exports is public.
+  The entries are `export *` of their modules: everything a module exports is public. The chat's
+  labels per language: `src/locales/index.ts` (`./locales`) and one entry per language,
+  `src/locales/<tag>.ts` (`./locales/<tag>`, `dist/locales/`) - see "The chat in 33 languages".
 - `src/state.ts` — `agentStateReducer`, `createInitialAgentState`, `AgentAction`, the small
   selectors (`agentStatusOf`, `pendingApprovalsOf`, `subagentTree`, `lessonsOf`, …).
 - `src/types.ts` — `AgentUiState` and every view type (`StepView`, `ToolCallView`, `ChatMessage`,
@@ -111,6 +113,53 @@ every name it exported before (its `tests/exports.test.ts` pins the list).
   package's `dist` at build time (`dist/styles.css`, `dist/pipeline.css` there) - edit them HERE.
 - `tests/` — `node --test` over `dist` (the build runs first). The React-rendered parts of the same
   features stay in the React package's tests and e2e.
+
+## The chat in 33 languages (`src/locales/`)
+
+The chat's labels translated - the app's translations (`apps/app`), moved here so that every front
+end speaks the person's language out of the box. The app takes its chat labels from here; its own
+catalogs hold no `awr.*` key any more (its `tests/i18n.test.ts` fails on one).
+
+- `catalogs/<tag>.ts` — the DATA: one catalog per language, the keys of `catalogs/en.ts` exactly
+  (`AgentLabelKey`), strings with `{placeholders}` and plural entries (`{ one, few, many, other }`:
+  the categories of `Intl.PluralRules(tag)`). `en` is the source - the app's English wording, which
+  the translations were made from (not `defaultLabels`: that stays the package's own English).
+  `es-419` = `es` + its differences, `fr-CA` = `fr` + `tight` (no space before ; ? !), `sr-Latn` =
+  `sr` transliterated (`translit.ts`) - never copies, so they cannot drift.
+- `build.ts` — `labelsFromCatalog(tag, catalog)`: the catalog → an `AgentLabelsOverride` (the
+  strings, the counted / filled-in phrases as functions over `Intl.PluralRules` /
+  `Intl.NumberFormat` of `tag`; `formatTokens`, `formatBytes`). A number format is made at the call,
+  never cached at import (the golden test replaces `Intl.NumberFormat`). A key the catalog lacks
+  throws, naming it. `emptyState` is not here: the host's own words.
+- `<tag>.ts` — the entries: `catalog` and `labels`. `index.ts` — `AGENT_LABEL_LOCALES`,
+  `agentLabelLocaleOf` (exact tag, language-script, language, English; `no` → `nb`),
+  `loadAgentLabels` (one LITERAL `import('./<tag>.js')` each, so a bundler splits them; the tsup
+  plugin `localeFiles` keeps them imports of the language's own file, `./<tag>.cjs` in CommonJS -
+  never the 33 catalogs inlined into the loader), `labelsFromCatalog`, the types.
+- Machine-made, not reviewed by a native speaker: `ht`, `qu`, `gn` (as the app's `LOCALE_META`) -
+  said in their files and in the README; keep it so until one is reviewed.
+
+Tests (`tests/locales.test.ts`): every language against the GOLDEN record
+(`tests/golden/<tag>.json`: what the app's `agentLabelsOf` gave on main at 616d64c, before the
+move - every string, and every function called with the samples of
+`tests/helpers/label-samples.ts`: counts 0, 1, 2, 3, 5, 11, 21, 101, 1234, 1234567 and each value
+of its other parameters; numbers recorded as markers of their `Intl.NumberFormat` call, since CI's
+Node 22 / 24 / 26 carry different CLDR data, plural forms by the real `Intl.PluralRules`); the
+catalog rules (English's keys, its placeholders, the language's plural categories, `{count}` in
+every form but `one`, not English in disguise); the shape (only `AgentLabels` keys, functions where
+it has them, no more parameters than it declares); the files (the loader carries no catalog; a
+language's chunk carries that language, a variant also its base); and mutation checks that run the
+checks on a broken catalog (a plural form, a category, a key, a placeholder). The app's
+`tests/i18n.test.ts` holds what the app's chat gets to the same record. NEVER re-record the
+golden files to make a test pass: a deliberate change of wording changes the record in the same
+pull request, said in it.
+
+To add a language: `catalogs/<tag>.ts` (every key of `en`, the language's plural categories), the
+entry `<tag>.ts` (copy one), the tag in `index.ts` (`AGENT_LABEL_LOCALES` and `LOADERS`), the
+README's list; a golden file for it is the reviewed output (`withNumberMarkers(() =>
+flattenLabels(labels))`), committed with the language. A new LABEL key: into `catalogs/en.ts` and
+every catalog, its use in `build.ts`, its samples in `label-samples.ts` if it is a function, and
+its entries in every golden file (the reviewed output), in the same pull request.
 
 ## Security boundaries
 

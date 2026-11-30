@@ -11,7 +11,9 @@ package, five private apps and private examples (with their shared package):
   composer and the transcript, voice, saved chats, the security cores of the sandboxed frame and of
   MCP Apps, the MCP Apps sandbox page for a server (`./mcp-app-sandbox`), the pipeline editor's
   logic and the canvas's maths, the answers' Markdown as a tree (`./markdown`: the parser the React
-  package's `./markdown` renderer draws, and the app and the demo use), and `styles.css` / `pipeline.css`. No React, no UI framework: the
+  package's `./markdown` renderer draws, and the app and the demo use), the chat's labels in 33
+  languages (`./locales`, `./locales/<tag>`: the app's translations, a chunk per language), and
+  `styles.css` / `pipeline.css`. No React, no UI framework: the
   base for the React package and for other front ends (a web component, Vue / Angular / Svelte).
 - `packages/agent-web-react` — `@dudko.dev/agent-web-react`, React bindings (on `agent-web-ui`); its
   `e2e/` drives the demo.
@@ -192,7 +194,9 @@ tool. Do not infer success from "the change looks right".
   (`packages/agent-web-react/tests/exports.test.ts` pins the list recorded before the split). Both
   peer on `agent-web` with the same range. Code that needs no React goes into `agent-web-ui`, with
   its unit tests; components, hooks and contexts stay in the React package. `apps/app-sandbox`
-  imports `agent-web-ui` directly; the app and the demo keep importing the React package.
+  imports `agent-web-ui` directly; the app and the demo keep importing the React package - the
+  app takes only the chat's labels from `@dudko.dev/agent-web-ui/locales` (a dev dependency of its
+  own, the same `workspace:*` copy).
 - Tests of the browser packages import from `dist`, the typecheck of the React package reads
   the core's and the ui package's `dist` types, and the demo aliases the React package's `dist`. That is why `build`
   comes first in `nx.json` (`dependsOn`). Do not add `pretest` / `prebuild` scripts that rebuild —

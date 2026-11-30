@@ -40,6 +40,7 @@
   },
   "devDependencies": {
     "@dudko.dev/agent-web-react": "workspace:*",
+    "@dudko.dev/agent-web-ui": "workspace:*",
     "@dudko.dev/test-servers": "workspace:*",
     "@playwright/test": "^1.65.1",
     "@types/node": "^22.9.0",

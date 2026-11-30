@@ -1,5 +1,27 @@
-import { copyFileSync } from 'node:fs'
-import { defineConfig } from 'tsup'
+import { copyFileSync, readdirSync } from 'node:fs'
+import { defineConfig, type Options } from 'tsup'
+
+// The chat's labels in each language (`./locales/<tag>`): one entry per language, so a host that
+// loads Russian downloads Russian only; `./locales` is the small loader (`loadAgentLabels`).
+const LOCALE_ENTRIES = Object.fromEntries(
+  readdirSync('src/locales')
+    .filter((f) => /^[a-z]{2,3}(-[A-Za-z0-9]+)?\.ts$/.test(f) && f !== 'index.ts')
+    .map((f) => [`locales/${f.slice(0, -3)}`, `src/locales/${f}`]),
+)
+
+// The loader's `import('./<tag>.js')` stays an import of that language's own file, in both
+// formats (`./<tag>.cjs` in CommonJS) - never the 33 catalogs inlined into the loader.
+const localeFiles: NonNullable<Options['esbuildPlugins']>[number] = {
+  name: 'locale-files',
+  setup(build) {
+    const cjs = build.initialOptions.format === 'cjs'
+    build.onResolve({ filter: /^\.\/[a-z]{2,3}(-[A-Za-z0-9]+)?\.js$/ }, (args) =>
+      /[\\/]src[\\/]locales[\\/]index\.ts$/.test(args.importer)
+        ? { path: cjs ? args.path.replace(/\.js$/, '.cjs') : args.path, external: true }
+        : undefined,
+    )
+  },
+}
 
 // The core agent is a peer - never bundled (one core instance per page). This package has no
 // other runtime dependency at all.
@@ -22,6 +44,9 @@ export default defineConfig({
     pipeline: 'src/pipeline.ts',
     canvas: 'src/canvas/index.ts',
     markdown: 'src/markdown/index.ts',
+    // The chat's labels in each language (see LOCALE_ENTRIES).
+    'locales/index': 'src/locales/index.ts',
+    ...LOCALE_ENTRIES,
   },
   format: ['esm', 'cjs'],
   dts: true,
@@ -29,6 +54,11 @@ export default defineConfig({
   clean: true,
   target: 'es2022',
   external: EXTERNAL,
+  esbuildPlugins: [localeFiles],
+  esbuildOptions(options) {
+    // The catalogs' letters as they are, not `\uXXXX` (half the size of a language's file).
+    options.charset = 'utf8'
+  },
   // The stylesheets are optional and framework-agnostic; shipped verbatim next to the JS. The
   // React package copies them into its own dist from here, at the same paths as before.
   onSuccess: async () => {
