@@ -15,6 +15,7 @@ const DIRS = [
   'agent-web-ui',
   'agent-web-vue',
   'agent-web-angular',
+  'agent-web-svelte',
   'agent-web-react',
   'agent-web-element',
 ]

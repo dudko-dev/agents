@@ -1,0 +1,126 @@
+{
+  "name": "@dudko.dev/agent-web-svelte",
+  "version": "0.0.1",
+  "private": false,
+  "description": "Svelte bindings for @dudko.dev/agent-web, the in-browser LLM agent: the agent as a Svelte store ($agent) with its methods - run, stop, steer, consent, questions, saved chats - and derived stores, for Svelte 4 and Svelte 5. Headless and thin: the logic is @dudko.dev/agent-web-ui's controller; plain ESM, no Svelte compiler needed.",
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p e2e/tsconfig.json",
+    "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\" \"e2e/**/*.ts\"",
+    "format:check": "prettier --check \"src/**/*.ts\" \"tests/**/*.ts\" \"e2e/**/*.ts\"",
+    "test": "node --test --experimental-strip-types --disable-warning=ExperimentalWarning tests/*.test.ts",
+    "test:e2e": "playwright test"
+  },
+  "keywords": [
+    "agent",
+    "ai-agent",
+    "llm",
+    "llm-agent",
+    "svelte",
+    "svelte4",
+    "svelte5",
+    "sveltekit",
+    "svelte-store",
+    "store",
+    "headless-ui",
+    "chat",
+    "browser",
+    "in-browser",
+    "byok",
+    "mcp",
+    "webllm",
+    "typescript"
+  ],
+  "author": {
+    "name": "Siarhei Dudko",
+    "email": "siarhei@dudko.dev",
+    "url": "https://dudko.dev"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dudko-dev/agents.git",
+    "directory": "packages/agent-web-svelte"
+  },
+  "homepage": "https://agent.dudko.dev",
+  "bugs": {
+    "url": "https://github.com/dudko-dev/agents/issues"
+  },
+  "funding": [
+    {
+      "type": "individual",
+      "url": "https://dudko.dev/donate"
+    },
+    {
+      "type": "buymeacoffee",
+      "url": "https://www.buymeacoffee.com/dudko.dev"
+    },
+    {
+      "type": "paypal",
+      "url": "https://paypal.me/dudkodev"
+    },
+    {
+      "type": "patreon",
+      "url": "https://patreon.com/dudko_dev"
+    }
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@dudko.dev/agent-web-ui": "workspace:*"
+  },
+  "peerDependencies": {
+    "@dudko.dev/agent-web": ">=0.0.46",
+    "svelte": ">=4"
+  },
+  "devDependencies": {
+    "@ai-sdk/google": "^4.0.128",
+    "@dudko.dev/agent-web": "workspace:*",
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^22.9.0",
+    "esbuild": "^0.28.2",
+    "fake-indexeddb": "^6.2.8",
+    "prettier": "^3.10.1",
+    "svelte": "^5.59.2",
+    "svelte4": "npm:svelte@^4.2.20",
+    "tsup": "^9.0.0",
+    "typescript": "^6.0.3"
+  },
+  "nx": {
+    "targets": {
+      "test:e2e": {
+        "dependsOn": [
+          "build",
+          "^build"
+        ]
+      }
+    }
+  }
+}
