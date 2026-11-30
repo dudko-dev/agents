@@ -39,7 +39,7 @@ jobs:
       any: ${{ steps.plan.outputs.any }}
       agent: ${{ steps.plan.outputs.agent }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref != '' && inputs.ref || github.event.workflow_run.head_sha || github.ref }}
       - id: plan
@@ -82,13 +82,13 @@ jobs:
           echo "::error::not publishing ${{ matrix.package.name }}: the live-model smoke test is '${{ needs.live-model.result }}'"
           exit 1
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref != '' && inputs.ref || github.event.workflow_run.head_sha || github.ref }}
           # Full history so the tag can be pushed.
           fetch-depth: 0
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
           cache: pnpm
