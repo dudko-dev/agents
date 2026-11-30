@@ -30,7 +30,7 @@ import {
   parseTheme,
   type ElementTheme,
 } from './props.js'
-import { adoptStyles } from './styles.js'
+import { adoptShadowStyles, adoptStyles } from './styles.js'
 
 export * from './events.js'
 // The saved chats' store, for the `history` property (`new ChatHistoryStore({ dbName })`): from the
@@ -51,6 +51,8 @@ export {
 export {
   CHAT_CSS,
   elementCss,
+  shadowChatCss,
+  shadowCss,
   ICON_SHAPES,
   RESET_TAGS,
   splitSelectors,
@@ -73,6 +75,13 @@ export const SLOT_NAMES = [
   'sidebar',
 ] as const
 export type SlotName = (typeof SLOT_NAMES)[number]
+
+/**
+ * The attribute that keeps an element in the light DOM (no shadow root), read when it is first
+ * connected: `<dd-agent-chat light-dom>`. `defineAgentChat(tag, { shadow: false })` does it for
+ * every element of a tag.
+ */
+export const LIGHT_DOM_ATTRIBUTE = 'light-dom'
 
 /** The attributes the element reads. */
 export const OBSERVED_ATTRIBUTES = [
@@ -101,8 +110,17 @@ export class AgentChatElement extends Base {
     return [...OBSERVED_ATTRIBUTES]
   }
 
-  /** Whether an element of this class puts the stylesheets into its document (`defineAgentChat`). */
+  /**
+   * Whether an element of this class puts the stylesheets where its chat is: its shadow root, or
+   * (in the light DOM) its document (`defineAgentChat`).
+   */
   static adoptsStyles = true
+
+  /**
+   * Whether an element of this class draws its chat in an open shadow root (`defineAgentChat`;
+   * the `light-dom` attribute keeps one element out of it).
+   */
+  static shadow = true
 
   #config: BrowserAgentConfig | undefined
   #configVersion = 0
@@ -125,6 +143,10 @@ export class AgentChatElement extends Base {
 
   #root: Root | undefined
   #mount: HTMLDivElement | undefined
+  // Where the chat is drawn, decided when the element is first connected and kept for its life (a
+  // shadow root cannot be taken off again).
+  #inShadow: boolean | undefined
+  #internals: ElementInternals | undefined
   #slots = new Map<SlotName, Node[]>()
   #observer: MutationObserver | undefined
   #controller: UseAgentReturn | undefined
@@ -308,9 +330,28 @@ export class AgentChatElement extends Base {
 
   // ── Lifecycle ───────────────────────────────────────────────────────────────────────────────
 
+  /**
+   * The chat in a shadow root (the default), or in the element itself (`light-dom`,
+   * `defineAgentChat(tag, { shadow: false })`).
+   */
+  get shadowMode(): boolean {
+    return (
+      this.#inShadow ??
+      ((this.constructor as typeof AgentChatElement).shadow &&
+        !this.hasAttribute(LIGHT_DOM_ATTRIBUTE))
+    )
+  }
+
   connectedCallback(): void {
-    if ((this.constructor as typeof AgentChatElement).adoptsStyles)
-      adoptStyles(this.ownerDocument, this.localName)
+    const cls = this.constructor as typeof AgentChatElement
+    this.#inShadow ??= this.shadowMode
+    // A shadow root the element already has (one it attached before, or the page's declarative
+    // one) is used as it is.
+    const shadow = this.#inShadow ? (this.shadowRoot ?? this.attachShadow({ mode: 'open' })) : null
+    if (cls.adoptsStyles) {
+      if (shadow) adoptShadowStyles(shadow)
+      else adoptStyles(this.ownerDocument, this.localName)
+    }
     if (this.#mount) {
       // Moved within the page in one go (removed and put back before the unmount ran): the same
       // chat goes on.
@@ -324,7 +365,7 @@ export class AgentChatElement extends Base {
     const mount = this.ownerDocument.createElement('div')
     mount.className = 'awr-element__root'
     this.#mount = mount
-    this.appendChild(mount)
+    ;(shadow ?? this).appendChild(mount)
     this.#root = createRoot(mount)
     this.#loadLang()
     this.#render()
@@ -357,7 +398,28 @@ export class AgentChatElement extends Base {
     this.#mount?.remove()
     this.#mount = undefined
     this.#controller = undefined
-    for (const nodes of this.#slots.values()) for (const node of nodes) this.appendChild(node)
+    // In the light DOM the slotted nodes were moved into the chat: back into the element. In a
+    // shadow root they never left it (a `<slot>` shows them where they are).
+    if (!this.#inShadow)
+      for (const nodes of this.#slots.values()) for (const node of nodes) this.appendChild(node)
+  }
+
+  /**
+   * In a shadow root the theme tokens are the host's (`:host`, so a page's rule on the element
+   * wins): the element's theme is told to the sheet as a custom state (`:host(:state(dark))`).
+   */
+  #showTheme(theme: ElementTheme): void {
+    if (!this.#inShadow) return
+    try {
+      this.#internals ??= this.attachInternals()
+      const states = this.#internals.states
+      for (const name of ['light', 'dark'] as const) {
+        if (theme === name) states.add(name)
+        else states.delete(name)
+      }
+    } catch {
+      // No custom states in this browser: the `theme` / `data-awr-theme` attributes still apply.
+    }
   }
 
   #themeAttribute(): ElementTheme | undefined {
@@ -455,12 +517,14 @@ export class AgentChatElement extends Base {
     )
     for (const key of dropped)
       this.#warnOnce(`option:${key}`, `<${this.localName}>: "${key}" is not taken (not data)`)
+    this.#showTheme(this.theme)
     const lang = this.#langLabels?.labels
     const labels =
       lang || this.#labels ? mergeLabels(mergeLabels(defaultLabels, lang), this.#labels) : undefined
     root.render(
       createElement(ElementChat, {
         host: this,
+        shadow: Boolean(this.#inShadow),
         config,
         configVersion: this.#configVersion,
         agentOptions: this.#agentOptions,
@@ -488,11 +552,20 @@ export class AgentChatElement extends Base {
 /** Options of {@link defineAgentChat}. */
 export interface DefineAgentChatOptions {
   /**
-   * Put the chat's stylesheet and the element's rules into the document when an element connects
-   * (default true). False: the page loads `@dudko.dev/agent-web-ui/styles.css` itself and sizes
-   * the element (the protection from the page's tag rules is then the page's to add).
+   * Put the chat's stylesheet and the element's rules where the chat is when an element connects
+   * (default true): its shadow root, or in the light DOM its document. False: the page brings the
+   * styles itself - in a shadow root by adopting a sheet into `el.shadowRoot` (the page's own CSS
+   * does not reach in), in the light DOM by loading `@dudko.dev/agent-web-ui/styles.css` (the
+   * protection from the page's tag rules is then the page's to add).
    */
   styles?: boolean
+  /**
+   * Draw the chat in an open shadow root (default true): the page's CSS stays out of it, its own
+   * CSS out of the page. False: in the element itself (light DOM, scoped CSS) - for a page that
+   * must style the chat's parts with its own selectors. One element can opt out with the
+   * `light-dom` attribute.
+   */
+  shadow?: boolean
 }
 
 /**
@@ -514,6 +587,7 @@ export const defineAgentChat = (
   }
   class DefinedAgentChat extends AgentChatElement {
     static override adoptsStyles = options.styles !== false
+    static override shadow = options.shadow !== false
   }
   customElements.define(tagName, DefinedAgentChat)
   return DefinedAgentChat

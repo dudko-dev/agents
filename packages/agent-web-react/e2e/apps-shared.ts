@@ -252,7 +252,7 @@ export const expectOutsideFrame = async (page: Page, prompt: Locator, frame: Loc
   for (const [x, y] of points) {
     const hit = await page.evaluate(
       ([x, y]) => {
-        const el = document.elementFromPoint(x, y)
+        const el = window.e2eDom.at(x, y)
         return {
           prompt: Boolean(el?.closest('[data-testid="app-prompts"]')),
           frame: el instanceof HTMLIFrameElement,

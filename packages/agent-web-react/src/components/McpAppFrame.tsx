@@ -24,7 +24,14 @@ import {
   type McpAppSandboxReason,
 } from '@dudko.dev/agent-web-ui/mcp-app'
 import type { AppView } from '@dudko.dev/agent-web-ui'
-import { errMessage } from '@dudko.dev/agent-web-ui'
+import {
+  activeElementOf,
+  deepActiveElement,
+  errMessage,
+  isEventInside,
+  listenScrollAround,
+  nothingFocused,
+} from '@dudko.dev/agent-web-ui'
 import { useDialogLayer } from './dialog-layers.js'
 import {
   AlertIcon,
@@ -368,7 +375,10 @@ export const McpAppFrame = ({
             return 'inline'
           }
           const gesture = appGestureOf({
-            focused: typeof document !== 'undefined' && document.activeElement === frame,
+            // The frame itself has the focus - looked for through open shadow roots: in one, the
+            // document's active element is the HOST, never the frame.
+            focused:
+              typeof document !== 'undefined' && deepActiveElement(frame.ownerDocument) === frame,
             activation: userActivation(),
           })
           if (
@@ -505,9 +515,12 @@ export const McpAppFrame = ({
   const hasPrompts = prompts !== null && prompts !== undefined && prompts !== false
   useEffect(() => {
     if (!hasPrompts || typeof document === 'undefined') return
-    const active = document.activeElement
     const root = rootRef.current
-    if (!active || active === document.body || (root && root.contains(active))) {
+    // As the frame's root sees it (in a shadow root the document's is the host); "nowhere" is the
+    // document's (in a shadow root, `null` is also a focus outside it).
+    const active = root ? activeElementOf(root) : document.activeElement
+    const doc = root?.ownerDocument ?? document
+    if (nothingFocused(doc) || (active && root && root.contains(active))) {
       promptsRef.current?.focus()
     }
   }, [hasPrompts])
@@ -534,7 +547,11 @@ export const McpAppFrame = ({
     }
     place()
     window.addEventListener('resize', place)
-    window.addEventListener('scroll', place, true)
+    // Any scroller: in a shadow root a scroll never reaches the window, so its root hears it too.
+    const unscroll = rootRef.current
+      ? listenScrollAround(rootRef.current, place)
+      : (window.addEventListener('scroll', place, true),
+        () => window.removeEventListener('scroll', place, true))
     const chat = rootRef.current?.closest('.awr-chat')
     const ro =
       typeof ResizeObserver === 'undefined'
@@ -552,7 +569,7 @@ export const McpAppFrame = ({
     if (iframeRef.current) ro?.observe(iframeRef.current)
     return () => {
       window.removeEventListener('resize', place)
-      window.removeEventListener('scroll', place, true)
+      unscroll()
       ro?.disconnect()
     }
   }, [fullscreen])
@@ -562,7 +579,9 @@ export const McpAppFrame = ({
   const isTopLayer = useDialogLayer(fullscreen)
   useEffect(() => {
     if (!fullscreen) return
-    const before = document.activeElement
+    // As this frame's root sees it (in a shadow root the document's is the host).
+    const doc = rootRef.current?.ownerDocument ?? document
+    const before = rootRef.current ? activeElementOf(rootRef.current) : document.activeElement
     exitRef.current?.focus()
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && isTopLayer()) {
@@ -575,7 +594,7 @@ export const McpAppFrame = ({
       document.removeEventListener('keydown', onKey)
       // Back where the user was: the app's frame, if they were in it.
       const frame = iframeRef.current
-      if (frame && (before === frame || document.activeElement === document.body)) frame.focus()
+      if (frame && (before === frame || doc.activeElement === doc.body)) frame.focus()
     }
   }, [fullscreen])
 
@@ -631,7 +650,8 @@ export const McpAppFrame = ({
       if (
         e instanceof KeyboardEvent
           ? e.key === 'Escape'
-          : !menuRef.current?.contains(e.target as Node)
+          : // Inside the menu, also from inside a shadow root (the document sees its host).
+            !isEventInside(e, menuRef.current)
       ) {
         setMenu(false)
       }

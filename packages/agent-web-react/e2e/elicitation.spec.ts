@@ -1,4 +1,6 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
+// Runs in the light DOM and in a shadow root (the `shadow` project): `./test.ts`.
+import { test } from './test.ts'
 import { startLocalMcpServer, type ILocalMcpServer } from '@dudko.dev/test-servers'
 import { mockGemini, plan, type GeminiCall, type GeminiReply } from './gemini.ts'
 
@@ -150,7 +152,7 @@ test('form: a filled-in form reaches the server and the tool call completes; wha
   // The saved chat is written once the run has settled.
   await page.waitForTimeout(500)
   const surface = await page.evaluate(async () => {
-    const fields = [...document.querySelectorAll('input, textarea, select')].map(
+    const fields = [...window.e2eDom.all('input, textarea, select')].map(
       (el) => (el as HTMLInputElement).value,
     )
     // Every record of every IndexedDB database of the origin, as text.
@@ -180,8 +182,8 @@ test('form: a filled-in form reaches the server and the tool call completes; wha
     }
     return {
       page: [
-        document.documentElement.outerHTML,
-        document.body.innerText,
+        window.e2eDom.html(),
+        window.e2eDom.text(),
         fields.join('\n'),
         JSON.stringify({ ...localStorage }),
         JSON.stringify({ ...sessionStorage }),

@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { createPromptArming, PROMPT_ARM_MS } from '@dudko.dev/agent-web-ui'
+import {
+  composedContains,
+  createPromptArming,
+  deepElementFromPoint,
+  PROMPT_ARM_MS,
+} from '@dudko.dev/agent-web-ui'
 
 export interface ArmedButtonProps {
   /** What the button does once a click counts (`createPromptArming`). */
@@ -22,6 +27,9 @@ const timeOf = (event: { timeStamp: number }): number => {
 /**
  * Where the button is on screen, or undefined when it is not shown: off the viewport, of no size,
  * covered at its middle by something else (an app's full screen, a sheet), or the page hidden.
+ * What is on top is asked of the whole page and followed into open shadow roots: in a shadow root
+ * the document's own answer is the HOST, which the button does not contain (`deepElementFromPoint`;
+ * in the light DOM it is `document.elementFromPoint`).
  */
 const placeOf = (el: HTMLElement): string | undefined => {
   if (typeof document === 'undefined' || document.visibilityState === 'hidden') return undefined
@@ -33,8 +41,9 @@ const placeOf = (el: HTMLElement): string | undefined => {
   const x = r.left + r.width / 2
   const y = r.top + r.height / 2
   if (x < 0 || y < 0 || x > width || y > height) return undefined
-  const hit = typeof document.elementFromPoint === 'function' ? document.elementFromPoint(x, y) : el
-  if (!hit || !el.contains(hit)) return undefined
+  const hit =
+    typeof document.elementFromPoint === 'function' ? deepElementFromPoint(document, x, y) : el
+  if (!hit || !composedContains(el, hit)) return undefined
   return `${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)},${Math.round(r.height)}`
 }
 

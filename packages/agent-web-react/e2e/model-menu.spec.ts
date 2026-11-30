@@ -1,4 +1,6 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
+// Runs in the light DOM and in a shadow root (the `shadow` project): `./test.ts`.
+import { test } from './test.ts'
 
 /**
  * The model chip's menu with sections (`ComposerModelOption.section`): the demo puts each provider's
@@ -13,7 +15,7 @@ const open = async (page: Page) => {
 }
 const chip = (page: Page) => page.locator('.awr-popwrap--model .awr-tchip--btn').first()
 const focused = (page: Page) =>
-  page.evaluate(() => (document.activeElement as HTMLElement | null)?.textContent ?? '')
+  page.evaluate(() => (window.e2eDom.active() as HTMLElement | null)?.textContent ?? '')
 
 test('sections: a heading per group, rows in their order; the arrows go through them all', async ({
   page,

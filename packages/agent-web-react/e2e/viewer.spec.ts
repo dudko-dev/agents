@@ -1,5 +1,7 @@
 import { deflateSync } from 'node:zlib'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
+// Runs in the light DOM and in a shadow root (the `shadow` project): `./test.ts`.
+import { test } from './test.ts'
 import { mockGemini, plan } from './gemini.ts'
 
 /**
@@ -105,7 +107,7 @@ test('a picture opens over the chat: click, arrows, Esc, the backdrop, the close
   for (let i = 0; i < 8; i++) {
     await page.keyboard.press(i % 3 === 2 ? 'Shift+Tab' : 'Tab')
     expect(
-      await page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]')),
+      await page.evaluate(() => !!window.e2eDom.active()?.closest('[role="dialog"]')),
       'focus left the dialog',
     ).toBe(true)
   }

@@ -9,6 +9,7 @@ import {
   type UseAgentReturn,
 } from '../../dist/index.js'
 import styles from '../../dist/styles.css'
+import { addStyles, mountPoint } from './mount.ts'
 
 /**
  * A TEST-ONLY page: `<AgentComposer>` alone, over a controller of the page's own that records
@@ -52,9 +53,8 @@ export interface ComposerPageApi {
   finals: (texts: string[]) => void
 }
 
-const style = document.createElement('style')
-style.textContent = styles
-document.head.appendChild(style)
+// In the document, or adopted by the shadow root it is mounted in (the `shadow` project).
+addStyles(styles)
 
 let root: Root | undefined
 let vfs: VirtualFileSystem | undefined
@@ -130,12 +130,9 @@ const api: ComposerPageApi = {
         vfs.writeDataUrl = refuse
       }
     }
-    document.getElementById('composer')?.remove()
-    const host = document.createElement('div')
-    host.id = 'composer'
+    const host = mountPoint('composer')
     host.className = 'awr-theme'
     host.style.maxWidth = '640px'
-    document.body.appendChild(host)
     root = createRoot(host)
     const props: AgentComposerProps = {
       controller: controller(),
