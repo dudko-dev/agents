@@ -29,7 +29,18 @@ import { WorkspaceFileLink } from '../index.js'
  * either; this holds for any runs): no `<a>` inside an `<a>` or inside the file's control, no
  * control inside a link.
  */
-const inlines = (runs: MarkdownInline[], key: string, inLink = false): ReactNode[] =>
+/**
+ * `allow`: the host's link policy (`linkAllowed`): a link it does not keep is its words, then its
+ * address in brackets - both text, nothing to click.
+ */
+type LinkPolicy = ((href: string) => boolean) | undefined
+
+const inlines = (
+  runs: MarkdownInline[],
+  key: string,
+  inLink = false,
+  allow: LinkPolicy = undefined,
+): ReactNode[] =>
   runs.map((r, i) => {
     const k = `${key}.${i}`
     switch (r.t) {
@@ -48,12 +59,21 @@ const inlines = (runs: MarkdownInline[], key: string, inLink = false): ReactNode
           <code key={k}>{r.v}</code>
         )
       case 'strong':
-        return <strong key={k}>{inlines(r.c, k, inLink)}</strong>
+        return <strong key={k}>{inlines(r.c, k, inLink, allow)}</strong>
       case 'em':
-        return <em key={k}>{inlines(r.c, k, inLink)}</em>
+        return <em key={k}>{inlines(r.c, k, inLink, allow)}</em>
       case 'del':
-        return <del key={k}>{inlines(r.c, k, inLink)}</del>
-      case 'link':
+        return <del key={k}>{inlines(r.c, k, inLink, allow)}</del>
+      case 'link': {
+        if (!inLink && allow && !allow(r.href)) {
+          const words = markdownPlainText(r.c)
+          return (
+            <Fragment key={k}>
+              {inlines(r.c, k, true)}
+              {words.trim() === r.href ? null : ` (${r.href})`}
+            </Fragment>
+          )
+        }
         return inLink ? (
           <Fragment key={k}>{inlines(r.c, k, true)}</Fragment>
         ) : (
@@ -61,6 +81,7 @@ const inlines = (runs: MarkdownInline[], key: string, inLink = false): ReactNode
             {inlines(r.c, k, true)}
           </a>
         )
+      }
       case 'file':
         // A link to a workspace file: a control that opens it in the page (the React package's
         // viewer / preview), never an `<a href>`; a file the workspace does not have is its words.
@@ -74,13 +95,13 @@ const inlines = (runs: MarkdownInline[], key: string, inLink = false): ReactNode
     }
   })
 
-const block = (b: MarkdownBlock, key: string): ReactNode => {
+const block = (b: MarkdownBlock, key: string, allow: LinkPolicy = undefined): ReactNode => {
   switch (b.t) {
     case 'p':
-      return <p key={key}>{inlines(b.c, key)}</p>
+      return <p key={key}>{inlines(b.c, key, false, allow)}</p>
     case 'h': {
       const H = `h${Math.min(6, b.level + 2)}` as 'h3' | 'h4' | 'h5' | 'h6'
-      return <H key={key}>{inlines(b.c, key)}</H>
+      return <H key={key}>{inlines(b.c, key, false, allow)}</H>
     }
     case 'code':
       return (
@@ -89,14 +110,14 @@ const block = (b: MarkdownBlock, key: string): ReactNode => {
         </pre>
       )
     case 'quote':
-      return <blockquote key={key}>{b.c.map((c, i) => block(c, `${key}.${i}`))}</blockquote>
+      return <blockquote key={key}>{b.c.map((c, i) => block(c, `${key}.${i}`, allow))}</blockquote>
     case 'hr':
       return <hr key={key} />
     case 'list': {
       const items = b.items.map((it, i) => (
         <li key={i}>
-          {inlines(it.c, `${key}.${i}`)}
-          {it.sub ? block(it.sub, `${key}.${i}.s`) : null}
+          {inlines(it.c, `${key}.${i}`, false, allow)}
+          {it.sub ? block(it.sub, `${key}.${i}.s`, allow) : null}
         </li>
       ))
       return b.ordered ? (
@@ -115,7 +136,7 @@ const block = (b: MarkdownBlock, key: string): ReactNode => {
               <tr>
                 {b.head.map((c, i) => (
                   <th key={i} style={b.align[i] ? { textAlign: b.align[i] } : undefined}>
-                    {inlines(c, `${key}.h${i}`)}
+                    {inlines(c, `${key}.h${i}`, false, allow)}
                   </th>
                 ))}
               </tr>
@@ -129,7 +150,7 @@ const block = (b: MarkdownBlock, key: string): ReactNode => {
                       className={markdownCellIsLong(c) ? 'awr-md__cell--long' : undefined}
                       style={b.align[i] ? { textAlign: b.align[i] } : undefined}
                     >
-                      {inlines(c, `${key}.${r}.${i}`)}
+                      {inlines(c, `${key}.${r}.${i}`, false, allow)}
                     </td>
                   ))}
                 </tr>
@@ -142,7 +163,9 @@ const block = (b: MarkdownBlock, key: string): ReactNode => {
 }
 
 /** One block: a finished block of a growing answer is the same object, and is not drawn again. */
-const BlockView = memo(({ b, k }: { b: MarkdownBlock; k: string }) => block(b, k))
+const BlockView = memo(({ b, k, allow }: { b: MarkdownBlock; k: string; allow: LinkPolicy }) =>
+  block(b, k, allow),
+)
 
 export interface MarkdownProps {
   /** The Markdown text (a model's answer, a `.md` file). */
@@ -156,6 +179,12 @@ export interface MarkdownProps {
   streaming?: boolean
   /** Added to the root's `awr-md` class. */
   className?: string
+  /**
+   * Which links stay links: a link this answers `false` for is drawn as its words and its address,
+   * as text (the ui package's `linkPolicyOf(hosts)` makes one from a list of hosts). Without it
+   * every link the parser takes is a link.
+   */
+  linkAllowed?: (href: string) => boolean
 }
 
 /**
@@ -163,20 +192,22 @@ export interface MarkdownProps {
  * same elements. A `<div class="awr-md">` of block elements (`styles.css` draws them in the
  * chat's colours); a link to a workspace file opens it only inside a transcript with `files`.
  */
-export const Markdown = memo(({ text, streaming = false, className }: MarkdownProps) => {
-  // Kept across renders on purpose: the parse of the text so far is what the next one builds on.
-  const parse = useRef(emptyMarkdownStream())
-  if (streaming) parse.current = parseMarkdownStreaming(parse.current, text)
-  else if (parse.current.done) parse.current = emptyMarkdownStream()
-  const blocks = streaming ? parse.current.blocks : parseMarkdownCached(text)
-  return (
-    <div className={className ? `awr-md ${className}` : 'awr-md'}>
-      {blocks.map((b, i) => (
-        <BlockView key={`b${i}`} b={b} k={`b${i}`} />
-      ))}
-    </div>
-  )
-})
+export const Markdown = memo(
+  ({ text, streaming = false, className, linkAllowed }: MarkdownProps) => {
+    // Kept across renders on purpose: the parse of the text so far is what the next one builds on.
+    const parse = useRef(emptyMarkdownStream())
+    if (streaming) parse.current = parseMarkdownStreaming(parse.current, text)
+    else if (parse.current.done) parse.current = emptyMarkdownStream()
+    const blocks = streaming ? parse.current.blocks : parseMarkdownCached(text)
+    return (
+      <div className={className ? `awr-md ${className}` : 'awr-md'}>
+        {blocks.map((b, i) => (
+          <BlockView key={`b${i}`} b={b} k={`b${i}`} allow={linkAllowed} />
+        ))}
+      </div>
+    )
+  },
+)
 Markdown.displayName = 'Markdown'
 
 /**
@@ -191,6 +222,23 @@ export const markdownContent = (message: ChatMessage): ReactNode =>
   ) : (
     message.content
   )
+
+/**
+ * {@link markdownContent} with options: `linkAllowed` - the links an answer may keep (a public
+ * chat that sends people only to its own sites; every other link is text).
+ */
+export const markdownContentWith =
+  (options: { linkAllowed?: (href: string) => boolean }) =>
+  (message: ChatMessage): ReactNode =>
+    message.role === 'assistant' && !message.error ? (
+      <Markdown
+        text={message.content}
+        streaming={Boolean(message.pending)}
+        {...(options.linkAllowed ? { linkAllowed: options.linkAllowed } : {})}
+      />
+    ) : (
+      message.content
+    )
 
 /** The files {@link markdownFileContent} draws: `.md` and `.markdown`, any case. */
 export const isMarkdownPath = (path: string): boolean => /\.(md|markdown)$/i.test(path)

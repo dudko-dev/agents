@@ -1,0 +1,49 @@
+// The knowledge file: generated from the repo's docs, bounded, up to date (`--check`).
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { test } from 'node:test'
+// @ts-expect-error - a script (.mjs) without types
+import * as k from '../scripts/knowledge.mjs'
+
+test('src/knowledge.generated.json is what the sources give today', () => {
+  assert.equal(readFileSync(k.OUT, 'utf8'), k.serialize(k.build()))
+})
+
+test('bounded: every section, every document and the whole within their caps', () => {
+  const built = k.build()
+  assert.ok(built.total <= k.TOTAL_MAX)
+  for (const f of built.files as { path: string; content: string }[]) {
+    if (!f.path.endsWith('INDEX.md')) assert.ok(f.content.length <= k.SECTION_MAX + 1, f.path)
+    assert.match(f.path, /^[a-z0-9-]+\/[a-z0-9-]+\.md$|^[a-z0-9-]+\/INDEX\.md$/)
+  }
+  // Every source is in it.
+  assert.equal(built.docs.length, k.SOURCES.length)
+})
+
+test('a long section is cut at a paragraph, its code fence closed, the rest linked', () => {
+  const text = `para one\n\n\`\`\`ts\n${'code line\n'.repeat(50)}\`\`\`\n\nlast`
+  const out = k.clip(text, 200, '[more: url]')
+  assert.ok(out.length <= 200)
+  assert.equal((out.match(/```/g) ?? []).length % 2, 0)
+  assert.match(out, /\[more: url\]$/)
+  // Headings inside a code fence are not sections.
+  const s = k.sectionsOf('intro\n\n```md\n## not a heading\n```\n\n## Real\n\nbody')
+  assert.deepEqual(
+    s.map((x: { title: string }) => x.title),
+    ['Overview', 'Real'],
+  )
+})
+
+test("guard: the sponsorship links are the site's, and FUNDING.yml may not name one the site does not", () => {
+  const read = (p: string) => readFileSync(new URL(`../../../${p}`, import.meta.url), 'utf8')
+  const s = k.sponsorshipOf(read)
+  assert.deepEqual(s.links.map((l: { href: string }) => l.href).sort(), [
+    'https://dudko.dev/donate',
+    'https://patreon.com/dudko_dev',
+    'https://paypal.me/dudkodev',
+    'https://www.buymeacoffee.com/dudko.dev',
+  ])
+  const extra = (p: string) =>
+    p === '.github/FUNDING.yml' ? `${read(p)}\ncustom: ["https://scam.example/give"]\n` : read(p)
+  assert.throws(() => k.sponsorshipOf(extra), /scam\.example/)
+})

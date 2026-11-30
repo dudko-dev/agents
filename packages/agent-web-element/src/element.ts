@@ -19,7 +19,13 @@ import { loadAgentLabels } from '@dudko.dev/agent-web-ui/locales'
 import { createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import type { RunGoalOptions, UseAgentReturn } from '@dudko.dev/agent-web-react'
-import { markdownContent, markdownFileContent } from '@dudko.dev/agent-web-react/markdown'
+import {
+  linkPolicyOf,
+  markdownContent,
+  markdownContentWith,
+  markdownFileContent,
+  parseLinkHosts,
+} from '@dudko.dev/agent-web-react/markdown'
 import type { RemoteAgentHeaders } from '@dudko.dev/agent-web-react'
 import { ElementChat, type ElementAgentOptions, type HostContent } from './chat.js'
 import { AGENT_EVENTS, EVENT_INIT } from './events.js'
@@ -99,6 +105,7 @@ export const OBSERVED_ATTRIBUTES = [
   'data-awr-theme',
   'placeholder',
   'markdown',
+  'link-hosts',
   'backend',
   'backend-credentials',
   'session',
@@ -142,6 +149,9 @@ export class AgentChatElement extends Base {
   #chatTitle: string | undefined
   #placeholder: string | undefined
   #markdown: boolean | undefined
+  #linkHosts: string[] | undefined
+  // The answers' renderer for the link allowlist in force (made again only when it changes).
+  #content: { hosts: string; render: typeof markdownContent } | undefined
   #emptyState: HostContent
   #history: unknown
   #files: unknown
@@ -245,6 +255,36 @@ export class AgentChatElement extends Base {
   set markdown(value: boolean | undefined) {
     this.#markdown = typeof value === 'boolean' ? value : undefined
     this.#update()
+  }
+
+  /**
+   * The hosts an answer may link to (`host` or `host/path`, e.g. `github.com/dudko-dev`): any
+   * other link is drawn as its words and its address, as text. Unset (the default): every safe
+   * link is a link. A malformed entry keeps NO link (never every link). Wins over `link-hosts`
+   * (the same list, separated by blanks or commas).
+   */
+  get linkHosts(): string[] | undefined {
+    return this.#linkHosts ?? parseLinkHosts(this.getAttribute('link-hosts'))
+  }
+  set linkHosts(value: readonly string[] | undefined) {
+    this.#linkHosts = Array.isArray(value)
+      ? parseLinkHosts(value.filter((v) => typeof v === 'string').join(' '))
+      : undefined
+    this.#update()
+  }
+
+  // The answers' renderer: with a link allowlist, the React package's markdownContentWith.
+  #renderContent(): typeof markdownContent {
+    const hosts = this.linkHosts
+    if (!hosts) return markdownContent
+    const key = hosts.join(' ')
+    if (this.#content?.hosts !== key) {
+      this.#content = {
+        hosts: key,
+        render: markdownContentWith({ linkAllowed: linkPolicyOf(hosts) }),
+      }
+    }
+    return this.#content.render
   }
 
   /**
@@ -638,7 +678,7 @@ export class AgentChatElement extends Base {
         remote: Boolean(backend),
         textOnly: this.#textOnly ?? parseSwitch(this.getAttribute('text-only')),
       },
-      { renderContent: markdownContent, renderFileContent: markdownFileContent },
+      { renderContent: this.#renderContent(), renderFileContent: markdownFileContent },
     )
     for (const key of dropped)
       this.#warnOnce(`option:${key}`, `<${this.localName}>: "${key}" is not taken (not data)`)

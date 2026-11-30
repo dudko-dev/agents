@@ -177,6 +177,19 @@ package, five private apps and private examples (with their shared package):
   `node:*`). Unlike `test-servers` it ships built JS (`build`: tsc -> `dist`, which `exports`
   names): the swarm's image copies it into `node_modules`, where Node strips no types. Its own
   `CLAUDE.md` has the rules.
+- `examples/support-cloudflare` — `support-cloudflare` (private, NEVER published; not in
+  `release-plan.mjs`, and must stay out of it): the public support chat of agent.dudko.dev, the
+  Worker `agent-support` - `swarm-cloudflare`'s runtime re-exported as it is (its `./worker`
+  entry: `useAgentSetup`, `createSwarmFetch`, the gateway's `admit` hook), an agent of its own
+  (three skills, one tool, `contact_author`), and the guards of a public endpoint (text only,
+  Turnstile, a classifier, exact limits, links only to the project's, generic errors, a screened
+  and capped e-mail). Its knowledge is GENERATED from the packages' READMEs and docs and the
+  examples' READMEs (`src/knowledge.generated.json`, `scripts/knowledge.mjs`): its `build` fails
+  when they changed and the file did not - after editing one of those, run
+  `pnpm --filter support-cloudflare knowledge` and commit the file. `test:e2e` is Playwright
+  against `wrangler dev` (local only); CI runs it in `support-cloudflare.yml`. Nothing here deploys
+  or logs in to Cloudflare; the owner does (its README's "Deploying"). Its own `CLAUDE.md` has the
+  rules.
 
 **Each package has its own `CLAUDE.md`. Read it before changing that package** — layout, conventions
 and the reasons behind them live there. This file holds only what is shared.
@@ -199,9 +212,9 @@ pnpm nx <target> <project>   # e.g. pnpm nx test @dudko.dev/agent-web
 Projects: `@dudko.dev/agent`, `@dudko.dev/agent-web`, `@dudko.dev/agent-web-ui`, `@dudko.dev/agent-web-react`,
 `@dudko.dev/agent-web-element`, `@dudko.dev/agent-web-vue`, `@dudko.dev/agent-web-angular`, `@dudko.dev/agent-web-svelte`,
 `@dudko.dev/test-servers`, `demo`, `app`, `site`, `worker`, `app-sandbox`, `swarm`, `swarm-shared`,
-`swarm-cloudflare`, `swarm-gcp`, `swarm-aws`.
+`swarm-cloudflare`, `swarm-gcp`, `swarm-aws`, `support-cloudflare`.
 Targets come from each package's `scripts`: `typecheck`, `format:check`, `format`, `build`, `test`
-(and `test:e2e` in the React package, the element, the Angular package, the Svelte package and `app`, `test:integration` in `swarm`, `test:e2e` in `swarm-cloudflare`, `swarm-gcp` and `swarm-aws` - not part of `pnpm check`;
+(and `test:e2e` in the React package, the element, the Angular package, the Svelte package and `app`, `test:integration` in `swarm`, `test:e2e` in `swarm-cloudflare`, `swarm-gcp`, `swarm-aws` and `support-cloudflare` - not part of `pnpm check`;
 `@dudko.dev/test-servers` has no `build`).
 
 After **any** change to `.ts` / `.tsx`, run the four checks for the packages you touched **and
@@ -285,7 +298,10 @@ tool. Do not infer success from "the change looks right".
   end-to-end tests against the Firestore emulator, its image built without a push, Terraform's
   `fmt` / `validate` - local only, no Google credentials, it never deploys); `swarm-aws.yml` (the AWS
   port's unit and end-to-end tests against DynamoDB Local, its image built without a push,
-  Terraform's `fmt` / `validate` - local only, no AWS credentials, it never deploys); `swarm-image.yml`
+  Terraform's `fmt` / `validate` - local only, no AWS credentials, it never deploys);
+  `support-cloudflare.yml` (the support chat's Playwright tests against `wrangler dev`, with a
+  scripted model - local only, no Cloudflare secret, it never deploys; a pull request of `.md`
+  files only skips them); `swarm-image.yml`
   (publishes the swarm image for linux/amd64 + arm64 to `ghcr.io/dudko-dev/agent-swarm`, and to
   `docker.io/sergdudko/agent-swarm` when the `DOCKER_USER` / `DOCKER_PAT` secrets are set: on an
   `agent-v*` tag - after a Release run, since release.yml's tag push starts no workflow - and by

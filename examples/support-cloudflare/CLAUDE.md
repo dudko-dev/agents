@@ -1,0 +1,75 @@
+# CLAUDE.md
+
+> The workspace project `support-cloudflare` at `examples/support-cloudflare`. The root `CLAUDE.md`
+> has the workspace commands and the shared rules; `examples/swarm-cloudflare/CLAUDE.md` the rules
+> of the runtime underneath. `README.md` is the user's guide (the guards, every variable, the
+> owner's deploy steps). This file is about this project only.
+
+## What it is
+
+The support chat of agent.dudko.dev: the Worker `agent-support`. **Private, never published**
+(not in `.github/scripts/release-plan.mjs`; keep it out). No version bumps, no CHANGELOG.
+
+## Boundaries
+
+- **Never deploy and never log in**: no `wrangler deploy` (but `--dry-run`, which is `build`), no
+  `wrangler login`, no remote binding, no `--remote`. Local runs use `.wrangler.local.jsonc`
+  (`scripts/local-config.mjs`: `wrangler.jsonc` without `ai`, which is remote-only).
+- **No real model, Turnstile or e-mail call** in tests: a scripted model (`tests/helpers/models.ts`,
+  `e2e/scripted.ts`), a fake siteverify, Miniflare's local `send_email` (a `.eml` file).
+- **Never the author's address in the repo**: `SUPPORT_AGENT_AUTHOR_EMAIL` is a deploy-time
+  variable; `wrangler.jsonc` holds a placeholder the Worker refuses (`config.ts`).
+- Secrets are Worker secrets (`.dev.vars` locally, gitignored); the tests use obvious fakes.
+
+## Reuse, don't fork
+
+The runtime is `swarm-cloudflare`'s, re-exported as it is (`SessionDO`, `LimiterDO`,
+`TurnWorkflow`), through its `./worker` entry: `useAgentSetup` (the agent, `turnConfig`,
+`createAgent`), `createSwarmFetch({ admit })`. A change the runtime needs is made THERE (or in
+`swarm-shared`), with its tests - never a copy here.
+
+## Layout
+
+- `src/index.ts` - the Worker: bindings wired to the modules below. `src/worker.ts` - the fetch
+  without bindings (config check, `guards.ts`, the swarm, `egress.ts`).
+- `src/config.ts` - every `SUPPORT_AGENT_*`; `swarmConfigProblem` (the gateway must be visitor +
+  anonymous + exact origins + no answer kinds). `src/model.ts` - the providers, AI Gateway (by id, or a custom domain behind Access: its
+  credentials go only to the gateway - a security boundary).
+- `src/agent.ts` - the agent's config and setup (ONE tool). `src/prompt.ts` - the system prompt
+  (run-stable) and the fixed refusals. `src/skills.ts` - the three skills.
+  `src/knowledge.generated.json` - GENERATED (`scripts/knowledge.mjs`, `--check` in `build`).
+- `src/classifier.ts`, `src/gate.ts` - the classifier in front of the agent; `src/contact.ts` -
+  contact_author; `src/turnstile.ts`, `src/admission.ts`, `src/counter.ts` (+ `src/durable.ts`,
+  `CounterDO`) - the admission; `src/guards.ts` - text only; `src/egress.ts` - no internal error
+  text out; `src/links.ts` - the link allowlist (the page carries the same list).
+- `public/index.html` - the LOCAL demo page (`wrangler dev --assets public`; `public/vendor/` is
+  copied in by `scripts/vendor.mjs`, gitignored). Never deployed: the production Worker has no
+  assets.
+- `tests/` - `node --test` (in `pnpm check`). `e2e/` - Playwright against `wrangler dev`
+  (`test:e2e`; `support-cloudflare.yml`), `renders.spec.ts` (`RENDERS=1` writes `docs/*.png`).
+
+## Rules
+
+- **Every guard is a security boundary**: the table in the README names each one's test. A change
+  to one needs its test changed with it and a mutation check (take the guard out: a test fails).
+- **The classifier decides in code**: the model picks from an enum; `ALLOWED_TOPICS` decides. A
+  failing classifier fails the turn - never lets it through.
+- **The agent's tools are exactly contact_author** (+ the core's skill readers):
+  `tests/agent.test.ts`. Adding one is a product decision, not a refactor.
+- **contact_author quotes the visitor's own words** (the gate hands the turn's input to the tool),
+  never the model's copy; the recipient, sender, subject and format are fixed.
+- **Admission runs after the swarm's auth** (swarm-shared's `admit`): never move a stateful check
+  in front of the credential (`worker.ts` only checks the body's shape before it).
+- **No message text in logs**, at any level.
+- The knowledge file is regenerated, never edited: `pnpm --filter support-cloudflare knowledge`.
+- The prompt stays run-stable: nothing per call in `SYSTEM_PROMPT`.
+
+## Commands
+
+```bash
+pnpm nx run-many -t typecheck format:check build test -p support-cloudflare
+CI=1 pnpm nx run support-cloudflare:test:e2e
+RENDERS=1 CI=1 pnpm --filter support-cloudflare exec playwright test --trace off e2e/renders.spec.ts
+```
+
+The e2e kill `wrangler dev` with the web server; a leftover one holds port 8791 - check `ps`.

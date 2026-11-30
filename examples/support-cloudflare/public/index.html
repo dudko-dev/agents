@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Support chat - local demo</title>
+    <!-- A LOCAL demo page of the support Worker (served by `wrangler dev --assets public`; never
+         deployed). The element's browser build and the core come from public/vendor/
+         (scripts/vendor.mjs). The site embeds the chat the same way. -->
+    <script type="importmap">
+      { "imports": { "@dudko.dev/agent-web": "/vendor/agent-web.js" } }
+    </script>
+    <script type="module" src="/vendor/element/agent-web-element.js"></script>
+    <script
+      src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
+      async
+      defer
+    ></script>
+    <style>
+      :root {
+        --bg: #f6f7f9;
+        --fg: #16181d;
+        --muted: #5b6170;
+        --card: #ffffff;
+        --line: #dde1e8;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0f1115;
+          --fg: #e8eaef;
+          --muted: #9aa1b2;
+          --card: #171a21;
+          --line: #2a2f3a;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font: 16px/1.5 system-ui, sans-serif;
+      }
+      main {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      h1 {
+        font-size: 1.25rem;
+        margin: 0;
+      }
+      p {
+        margin: 0;
+        color: var(--muted);
+      }
+      #check {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+        min-height: 0;
+      }
+      #check[hidden] {
+        display: none;
+      }
+      dd-agent-chat {
+        display: block;
+        height: max(420px, calc(100dvh - 180px));
+        max-width: 100%;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        overflow: hidden;
+        background: var(--card);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Ask about the dudko.dev agent libraries</h1>
+      <p>
+        Questions about using the libraries, supporting the project, or a message for its author.
+      </p>
+      <div id="check" aria-live="polite"><span id="check-note">A quick check first…</span></div>
+      <dd-agent-chat
+        id="chat"
+        chat-title="Support"
+        backend="/"
+        backend-credentials="same-origin"
+        session-storage="agent-support"
+        text-only
+        placeholder="Ask about the libraries…"
+        link-hosts="dudko.dev agent.dudko.dev github.com/dudko-dev npmjs.com/package/@dudko.dev www.npmjs.com/package/@dudko.dev patreon.com/dudko_dev www.patreon.com/dudko_dev paypal.me/dudkodev www.paypal.me/dudkodev buymeacoffee.com/dudko.dev www.buymeacoffee.com/dudko.dev"
+      ></dd-agent-chat>
+    </main>
+    <script type="module">
+      // Turnstile before the first message: the token goes with POST /sessions only (a new
+      // session); the server checks it once. Until the check is done, a send waits for it.
+      const SITE_KEY =
+        new URLSearchParams(location.search).get('sitekey') || '0x4AAAAAAGaApN5OvxgjFhEi'
+      const chat = document.getElementById('chat')
+      const check = document.getElementById('check')
+      const note = document.getElementById('check-note')
+      // A public support chat: no developer chrome (usage, timer, agents, activity, "/" commands).
+      chat.options = {
+        showUsage: false,
+        showTotalUsage: false,
+        showActivity: false,
+        showStatus: false,
+      }
+      chat.composer = {
+        showTimer: false,
+        showAgents: false,
+        showApprovalMode: false,
+        builtinCommands: false,
+        skillCommands: false,
+      }
+      let session = chat.session
+      chat.addEventListener('dd-agent-session', (e) => {
+        session = e.detail?.sessionId
+        check.hidden = Boolean(session)
+      })
+      let resolveToken
+      let token = new Promise((r) => (resolveToken = r))
+      let widget
+      const fresh = () => {
+        token = new Promise((r) => (resolveToken = r))
+        if (widget !== undefined) window.turnstile?.reset(widget)
+      }
+      chat.backendHeaders = async () => {
+        if (session) return {}
+        check.hidden = false
+        const t = await token
+        fresh()
+        return { 'cf-turnstile-response': t }
+      }
+      const render = () => {
+        if (!window.turnstile) return setTimeout(render, 50)
+        widget = window.turnstile.render(check, {
+          sitekey: SITE_KEY,
+          callback: (t) => {
+            note.textContent = 'Checked - ask away.'
+            resolveToken(t)
+          },
+          'expired-callback': fresh,
+          'error-callback': () => {
+            note.textContent = 'The check failed - reload the page to try again.'
+          },
+        })
+      }
+      check.hidden = Boolean(session)
+      render()
+    </script>
+  </body>
+</html>

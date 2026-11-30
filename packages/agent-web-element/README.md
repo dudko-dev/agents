@@ -188,6 +188,7 @@ Objects and functions are given as **properties**. Setting one re-renders the ch
 | `chatTitle` | The title (text) |
 | `placeholder` | The message box's placeholder (text) |
 | `markdown` | Answers and `.md` files as Markdown - **true by default** (the React package's `markdownContent` / `markdownFileContent`); `false` draws them as plain text |
+| `linkHosts` | The hosts an answer may link to (`['example.com', 'github.com/your-org']`: a host, or a host and a path prefix): any other link is drawn as its words and its address, as text. Unset (default): every safe link is a link. A malformed entry keeps no link at all |
 | `emptyState` | What shows before the first message: text, or a DOM node of yours (the `empty` slot wins) |
 | `history` | Saved chats: `true` (default: IndexedDB, the Chats panel), `false`, or a `ChatHistoryStore` (exported here: `new ChatHistoryStore({ dbName })`). Every element on a page with `true` shares one store - give each its own to keep their lists apart |
 | `files` | The workspace: the core's `VirtualFileSystem` (the Files panel, file chips, attachments). Give the agent `createFileTools(files)` to work in it |
@@ -211,6 +212,7 @@ For plain HTML, strings only. A property of the same meaning wins over its attri
 | `theme` / `data-awr-theme` | `auto` \| `light` \| `dark` (anything else is `auto`) |
 | `placeholder` | The message box's placeholder |
 | `markdown` | `markdown="off"` (or `false`, `no`, `0`) draws answers as plain text |
+| `link-hosts` | The same list, separated by blanks or commas: `link-hosts="example.com github.com/your-org"` |
 | `backend` | The gateway's base URL of an agent on a server (`backend="/agent"`): no `config` needed - see [An agent on a server](#an-agent-on-a-server-backend) |
 | `backend-credentials` | `include` \| `same-origin` \| `omit`: `include` sends a cookie with every request to the gateway (an anonymous visitor cookie) |
 | `session` | A gateway session to continue (`[A-Za-z0-9_-]{1,64}`) |

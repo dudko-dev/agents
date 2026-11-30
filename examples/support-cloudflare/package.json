@@ -1,0 +1,63 @@
+{
+  "name": "support-cloudflare",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "A public support chat for agent.dudko.dev on Cloudflare: the swarm runtime (Durable Objects, Workflows) behind the swarm gateway's visitor auth, an agent that answers only about the project's libraries, sponsoring it and contacting its author, and the guards of a public endpoint. An example, never published.",
+  "license": "MIT",
+  "scripts": {
+    "knowledge": "node scripts/knowledge.mjs",
+    "build": "node scripts/knowledge.mjs --check && node scripts/build.mjs",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.strict.json",
+    "test": "node --test --test-timeout=60000 --experimental-strip-types --disable-warning=ExperimentalWarning tests/*.test.ts",
+    "test:e2e": "playwright test --trace off",
+    "dev": "node scripts/dev.mjs",
+    "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\" \"e2e/**/*.ts\" \"scripts/*.mjs\" playwright.config.ts",
+    "format:check": "prettier --check \"src/**/*.ts\" \"tests/**/*.ts\" \"e2e/**/*.ts\" \"scripts/*.mjs\" playwright.config.ts"
+  },
+  "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.111",
+    "@ai-sdk/google": "^4.0.128",
+    "@dudko.dev/agent": "workspace:*",
+    "ai": "^7.0.184",
+    "swarm-cloudflare": "workspace:*",
+    "swarm-shared": "workspace:*",
+    "workers-ai-provider": "^4.0.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261127.1",
+    "@dudko.dev/agent-web": "workspace:*",
+    "@dudko.dev/agent-web-element": "workspace:*",
+    "@dudko.dev/agent-web-ui": "workspace:*",
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^22.9.0",
+    "prettier": "^3.10.1",
+    "typescript": "^6.0.3",
+    "wrangler": "4.169.0"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "nx": {
+    "targets": {
+      "build": {
+        "inputs": [
+          "default",
+          "^production",
+          "{workspaceRoot}/packages/*/README.md",
+          "{workspaceRoot}/packages/*/docs/*.md",
+          "{workspaceRoot}/examples/*/README.md",
+          "{workspaceRoot}/apps/site/src/data/site.ts",
+          "{workspaceRoot}/.github/FUNDING.yml"
+        ]
+      },
+      "test:e2e": {
+        "dependsOn": [
+          "^build"
+        ],
+        "cache": false
+      }
+    }
+  }
+}

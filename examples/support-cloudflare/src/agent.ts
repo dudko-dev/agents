@@ -1,0 +1,73 @@
+// The support agent, as the swarm runtime's steps build it (swarm-cloudflare's `useAgentSetup`):
+// one model, the three skills, the run-stable system prompt, and ONE tool of its own -
+// contact_author, made per turn for its session. Nothing else: no MCP server, no web_fetch
+// (`egress`), no code (`sandbox`), no files, no subagents (static or dynamic), no question to the
+// visitor (`askUser`), no notebook (`learning`) - the core turns none of them on unasked, and
+// tests/agent.test.ts holds the agent's tool list to exactly contact_author + the two skill
+// readers. Before the agent runs, the classifier (gate.ts) decides whether it runs at all.
+import type { IAgentConfig } from '@dudko.dev/agent'
+import type { IAgentSetup } from 'swarm-cloudflare/worker'
+import { classifyMessage, screenEmail } from './classifier.ts'
+import type { ISupportConfig } from './config.ts'
+import { CONTACT_TOOL, contactAuthorTool, type IContactDeps } from './contact.ts'
+import { gatedCreateAgent } from './gate.ts'
+import type { IModels } from './model.ts'
+import { SYSTEM_PROMPT } from './prompt.ts'
+import { SKILLS } from './skills.ts'
+
+// What a turn's tool reaches outside the agent (index.ts wires them to the bindings).
+export interface ISupportPorts {
+  owner: (sessionId: string) => Promise<string | undefined>
+  take: IContactDeps['take']
+  once: IContactDeps['once']
+  send: IContactDeps['send']
+  log?: IContactDeps['log']
+}
+
+export const supportAgentConfig = (cfg: ISupportConfig, models: IModels): IAgentConfig => ({
+  clientName: 'agent-support',
+  model: models.model,
+  mcpServers: {},
+  tools: {},
+  skills: SKILLS,
+  systemPrompt: SYSTEM_PROMPT,
+  // Claude Haiku 5.5 thinks adaptively by default at effort `medium`: `low` for a chat.
+  thinking: 'low',
+  maxIterations: 3,
+  maxStepsPerTask: 6,
+  maxPlanSteps: 3,
+  maxToolCalls: 10,
+  limits: { maxTotalTokens: cfg.limits.runMaxTokens },
+  toolApproval: { mode: 'autopilot' },
+  compaction: { auto: true },
+  logLevel: 'warn',
+})
+
+export const supportSetup = (
+  cfg: ISupportConfig,
+  models: IModels,
+  ports: ISupportPorts,
+): IAgentSetup => ({
+  config: supportAgentConfig(cfg, models),
+  modelOf: () => models.model as Exclude<IAgentConfig['model'], string>,
+  subagents: {},
+  pipelines: {},
+  turnConfig: (sessionId, base) => ({
+    ...base,
+    tools: {
+      [CONTACT_TOOL]: contactAuthorTool({
+        sessionId,
+        email: cfg.email,
+        owner: () => ports.owner(sessionId),
+        screen: (summary, message) => screenEmail(models.classifier, summary, message),
+        take: ports.take,
+        once: ports.once,
+        send: ports.send,
+        ...(ports.log ? { log: ports.log } : {}),
+      }),
+    },
+  }),
+  createAgent: gatedCreateAgent({
+    classify: (input, history) => classifyMessage(models.classifier, input, history ?? []),
+  }),
+})

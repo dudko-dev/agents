@@ -37,6 +37,13 @@ keep it out). No version bumps, no CHANGELOG.
   the Worker's `ISessionBackend` and its routing (streams forwarded after the credential check -
   a visitor's token bound to another session never wakes an object), the visitors' rate buckets in
   `LimiterDO` (`durableRateLimiter`).
+- `src/worker.ts` - the `./worker` entry for a Worker built on this one (examples/
+  support-cloudflare): `createSwarmFetch({ backend?, admit? })` (index.ts is it with nothing
+  changed), `useAgentSetup` (runtime.ts: the agent's setup from a factory instead of the env), and
+  the helpers such a Worker needs. `IAgentSetup.turnConfig` / `createAgent` are applied in
+  `steps.ts` / `runtime.ts`. `tests/worker.test.ts` and the last test of `tests/steps.test.ts`
+  pin them. `package.json` `exports` names `.` and `./worker` (TypeScript source: the dependant
+  bundles it with wrangler and strips types in its tests).
 - `src/redact.ts` - the log filter. `tests/helpers/cloudflare.ts` - `cloudflare:*` stubbed for Node.
   `tests/helpers/time.ts` - virtual time for the tests that run the real core (the core's lease
   timers, the object's clock, a step's clock and wait), a gate in front of the scripted model, and

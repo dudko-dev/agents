@@ -115,7 +115,10 @@ this file is the why.
 whitelists and `dropZone` (`tests/props.test.ts`); page strings as text (`e2e/element.spec.ts`,
 slots); the CSS scope (`tests/styles.test.ts`, `e2e/host-css.spec.ts` "changes nothing"); the
 reset, `[hidden]`, the icons' paint and geometry, the Markdown block (`e2e/host-css.spec.ts`
-"tag rules"); attribute parsing (`parseTheme`, `parseLang`, `parseBackend`, `parseSessionId`, the tag name in
+"tag rules"); the link allowlist (`link-hosts` / `linkHosts`: the ui package's `parseLinkHosts` /
+`linkPolicyOf`, guarded in its `tests/markdown-links.test.ts`, the renderer's in the React
+package's `tests/markdown.test.ts`, in a browser in examples/support-cloudflare's e2e);
+attribute parsing (`parseTheme`, `parseLang`, `parseBackend`, `parseSessionId`, the tag name in
 `cssIdent`); the
 unmount, the move, a same `config` (`e2e/lifecycle.spec.ts`); the shadow root by default, the
 `light-dom` attribute and `{ shadow: false }` (`e2e/element.spec.ts` "where the chat is",
