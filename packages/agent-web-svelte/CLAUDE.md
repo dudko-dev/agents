@@ -77,3 +77,11 @@ store. The README is the user's manual; this file is the why.
 The README (published on the site as `docs/svelte`, `apps/site/scripts/sync-docs.mjs`) documents
 every export, option, method and the lifecycle. A new controller method or snapshot field is
 picked up through the controller's types; add it to the README's tables in the same pull request.
+
+## Release
+
+In `.github/scripts/release-plan.mjs` after `agent-web-ui`; held back until the ui package is on npm
+at the version it pins. The plan only checks that that version is on npm, not that it has
+`./controller`: the ui version that ships the controller (0.0.2) must be in the tree before this
+package's first version is merged, or it would publish against ui 0.0.1. No version bump in a
+feature change.
