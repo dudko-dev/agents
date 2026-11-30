@@ -22,7 +22,25 @@ const executablePath = existsSync(PREINSTALLED_CHROMIUM) ? PREINSTALLED_CHROMIUM
 const PORT = Number(process.env.E2E_PORT) || 4173
 const ORIGIN = `http://127.0.0.1:${PORT}`
 
-export default defineConfig({
+/** The specs that also run in the `shadow` project. Each imports `test` from `e2e/test.ts`. */
+const SHADOW_SPECS = [
+  'agent.spec.ts',
+  'model-menu.spec.ts',
+  'apps.spec.ts',
+  'demo-server-app.spec.ts',
+  'viewer.spec.ts',
+  'named-files.spec.ts',
+  'overlay.spec.ts',
+  'long-text.spec.ts',
+  'questions.spec.ts',
+  'elicitation.spec.ts',
+  'helpers.spec.ts',
+  'scroll.spec.ts',
+  'shadow-root.spec.ts',
+  'armed.spec.ts',
+]
+
+export default defineConfig<{ shadow: boolean }>({
   testDir: './e2e',
   fullyParallel: false,
   workers: 1,
@@ -36,7 +54,18 @@ export default defineConfig({
     trace: 'retain-on-failure',
     launchOptions: executablePath ? { executablePath } : {},
   },
-  projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],
+  projects: [
+    { name: 'chromium', use: { browserName: 'chromium' } },
+    // The same specs with the chat inside an open shadow root (`e2e/shadow.ts`): the demo's own
+    // build mounted in one, the fixture pages mounting in one. The specs of what reads the focus,
+    // the element under a point or an event's target - menus, consent prompts, MCP Apps, the
+    // dialogs, the side panels, the message box, the questions, the transcript's scroll.
+    {
+      name: 'shadow',
+      use: { browserName: 'chromium', shadow: true },
+      testMatch: SHADOW_SPECS,
+    },
+  ],
   webServer: {
     // `--host 127.0.0.1` is load-bearing, not decoration. Vite's default host
     // is `localhost`, which Node resolves through DNS — on a GitHub runner that

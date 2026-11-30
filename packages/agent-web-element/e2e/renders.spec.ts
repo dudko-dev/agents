@@ -1,12 +1,13 @@
 import { expect, test } from '@playwright/test'
 import { mockGemini } from '../../agent-web-react/e2e/gemini.ts'
-import { answers, openPage, send } from './helpers.ts'
+import { answers, hostileCss, openPage, send } from './helpers.ts'
 import { startPageServer, type IPageServer } from './page-server.ts'
 
 /**
  * Renders for a person to look at (`ELEMENT_RENDERS=<dir>`; skipped otherwise): the element on a
- * plain page - empty, after an answer, in Russian - at 390 and 1280 px, light and dark, at
- * deviceScaleFactor 2.
+ * plain page - empty, after an answer, in Russian - and on the hostile page (`hostileCss`) after an
+ * answer, at 390 and 1280 px, light and dark, at deviceScaleFactor 2; in each project (shadow root,
+ * light DOM), named by it.
  */
 
 const DIR = process.env.ELEMENT_RENDERS
@@ -32,6 +33,7 @@ for (const width of [390, 1280]) {
         ['empty', 'en'],
         ['answer', 'en'],
         ['russian', 'ru'],
+        ['hostile', 'en'],
       ] as const) {
         const page = await browser.newPage({
           viewport: { width, height: width === 390 ? 844 : 800 },
@@ -41,8 +43,8 @@ for (const width of [390, 1280]) {
         await mockGemini(page, answers(lang === 'ru' ? ANSWER_RU : ANSWER))
         const bg = theme === 'dark' ? '#0b0d12' : '#f4f5f7'
         await openPage(page, site, `render-${width}-${theme}-${state}.html`, {
-          head: `<style>body { margin: 0; padding: ${width < 600 ? 0 : 24}px; background: ${bg}; }
-            dd-agent-chat { height: ${width === 390 ? 844 : 720}px; max-width: 960px; margin: 0 auto; }</style>`,
+          head: `${state === 'hostile' ? hostileCss() : ''}<style>body { margin: 0; padding: ${width < 600 ? 0 : 24}px; background: ${bg}; }
+            dd-agent-chat { display: block; height: ${width === 390 ? 844 : 720}px; max-width: 960px; margin: 0 auto; }</style>`,
           body: `<dd-agent-chat id="chat" chat-title="${lang === 'ru' ? 'Поддержка' : 'Support'}" theme="${theme}" ${
             lang === 'ru' ? 'lang="ru"' : ''
           }></dd-agent-chat>`,
@@ -56,8 +58,16 @@ for (const width of [390, 1280]) {
           )
           await expect(chat.locator('.awr-msg--assistant .awr-md li').first()).toBeVisible()
         }
-        await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
-        await page.screenshot({ path: `${DIR}/element-${width}-${theme}-${state}.png` })
+        await page.evaluate(() =>
+          (
+            (
+              window as unknown as { deepActive: () => Element | null }
+            ).deepActive() as HTMLElement | null
+          )?.blur(),
+        )
+        await page.screenshot({
+          path: `${DIR}/element-${test.info().project.name}-${width}-${theme}-${state}.png`,
+        })
         await page.close()
       }
     })

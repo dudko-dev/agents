@@ -1,17 +1,20 @@
 import { expect, test, type Browser, type Page } from '@playwright/test'
 import { mockGemini } from '../../agent-web-react/e2e/gemini.ts'
-import { answers, expectNoSidewaysScroll, openPage, send } from './helpers.ts'
+import { answers, expectNoSidewaysScroll, hostileCss, lightDom, openPage, send } from './helpers.ts'
 import { startPageServer, type IPageServer } from './page-server.ts'
 
 /**
- * The chat lives in the page's DOM (light DOM: the README's "Light DOM, and why"), so the page's
- * CSS and the chat's meet. Both ways are checked here:
- * - a page with aggressive tag rules (`* { all: revert }`, `button { … }`, `svg { … }`, a body font
- *   and letter spacing) draws the chat exactly as a page with no CSS does - every part's box and
- *   look compared, after an answer;
+ * The page's CSS and the chat's, in both projects: `shadow` (the element as it ships, its chat in
+ * an open shadow root) and `light` (`light-dom`: the chat in the page's DOM, scoped CSS). Checked:
+ * - a hostile page draws the chat exactly as a page with no CSS does - every part's box and look
+ *   compared, after an answer. Its tag rules (`* { all: revert }`, `button { … }`, `svg { … }`, a
+ *   body font and letter spacing) in both; in a shadow root also class, id and attribute rules
+ *   naming the chat's own parts, all `!important` (`HOSTILE_CLASS_CSS`), which the light DOM
+ *   cannot keep out;
  * - the chat's CSS changes nothing of the page: the page's own elements look the same with the
  *   element on the page and without it;
- * - no sideways scroll at 390 and 320 px, with the aggressive page too.
+ * - a theme token the page sets reaches the chat;
+ * - no sideways scroll at 390 and 320 px, with the hostile page too.
  */
 
 let site: IPageServer
@@ -21,30 +24,6 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   await site.close()
 })
-
-/** Rules a page may well have - and worse - all by tag, none by class. */
-const HOSTILE_CSS = `<style>
-  * { all: revert; }
-  *, *::before, *::after { box-sizing: content-box; }
-  html, body { font: 22px/3 "Comic Sans MS", cursive; letter-spacing: 3px; word-spacing: 9px;
-    text-transform: uppercase; color: #c0f; background: #ffe; text-align: center; }
-  div, section, aside, header, footer, main, span, p, ul, ol, li, form, label, details, summary
-    { margin: 13px; padding: 11px; border: 3px dotted #f0f; background: #eef; line-height: 2.5; }
-  button { background: hotpink; color: lime; border: 6px dashed lime; padding: 20px 40px;
-    font: bold 26px serif; border-radius: 0; margin: 12px; box-shadow: 0 0 0 8px red;
-    min-width: 200px; height: 80px; display: block; float: left; }
-  input, textarea, select { border: 5px solid red; background: yellow; font-size: 30px;
-    padding: 25px; width: 500px; display: block; }
-  p { color: red; font-size: 28px; }
-  ul, ol { list-style: square inside; }
-  a { color: orange; text-decoration: wavy underline; }
-  strong, b { font-weight: 100; color: green; }
-  code, pre { font: 30px fantasy; background: black; color: white; }
-  table, td, th { border: 4px double blue; padding: 30px; }
-  svg { width: 120px; height: 120px; display: block; fill: currentColor; max-width: 100%; }
-  path { stroke: red; stroke-width: 5; }
-  [hidden] { display: block !important; }
-</style>`
 
 /** A page's own elements, beside the chat: they must look the same with the chat and without. */
 const PAGE_PARTS = `<header id="page-header"><h1 id="h1">Shop</h1><p id="p">Intro text</p>
@@ -110,7 +89,9 @@ const PROPS = [
 const look = (page: Page) =>
   page.evaluate(
     ({ parts, props }) => {
-      const chat = document.getElementById('chat')!
+      // The chat's parts: in its shadow root, or (light-dom) in the element.
+      const el = document.getElementById('chat')!
+      const chat = el.shadowRoot ?? el
       const out: Record<string, unknown> = {}
       for (const sel of parts) {
         const el = chat.querySelector(sel)
@@ -153,8 +134,11 @@ const chatAfterAnswer = async (browser: Browser, name: string, head: string): Pr
   await mockGemini(page, answers(ANSWER))
   await openPage(page, site, name, {
     head,
+    // `display: block` said by the page: the element is the PAGE's, and a page's `* { all: revert }`
+    // reaches it - in a shadow root it outweighs the host's own `:host { display: block }` (the
+    // chat inside is untouched either way: that is what is compared).
     body: `${PAGE_PARTS}<dd-agent-chat id="chat" chat-title="Support" theme="light"
-      style="width: 900px; height: 600px"></dd-agent-chat>`,
+      style="display: block; width: 900px; height: 600px"></dd-agent-chat>`,
   })
   await send(page.locator('#chat'), 'Tell me something')
   await expect(page.locator('#chat .awr-md strong')).toHaveText('bold')
@@ -163,8 +147,12 @@ const chatAfterAnswer = async (browser: Browser, name: string, head: string): Pr
   ).toBeVisible()
   // The same view whatever the timing of the follow-scroll: the transcript from its top.
   await page.evaluate(() => {
-    ;(document.activeElement as HTMLElement | null)?.blur()
-    document.querySelector('#chat .awr-chat__body')!.scrollTop = 0
+    const w = window as unknown as {
+      deepActive: () => Element | null
+      chatRoot: (el: Element) => ParentNode
+    }
+    ;(w.deepActive() as HTMLElement | null)?.blur()
+    w.chatRoot(document.getElementById('chat')!).querySelector('.awr-chat__body')!.scrollTop = 0
   })
   return page
 }
@@ -175,7 +163,7 @@ test("the page's tag rules do not reach into the chat", async ({ browser }) => {
   const hide = '<style>#page-header { display: none !important; }</style>'
   const plainPage = await chatAfterAnswer(browser, 'plain.html', hide)
   const plain = await look(plainPage)
-  const hostilePage = await chatAfterAnswer(browser, 'hostile.html', `${HOSTILE_CSS}${hide}`)
+  const hostilePage = await chatAfterAnswer(browser, 'hostile.html', `${hostileCss()}${hide}`)
   const hostile = await look(hostilePage)
   for (const sel of PARTS) expect(plain[sel], sel).not.toBe('missing')
   if (process.env.DUMP_LOOK) {
@@ -215,7 +203,7 @@ test("the page's tag rules do not reach into the chat", async ({ browser }) => {
 test('the chat changes nothing of the page around it', async ({ browser }) => {
   for (const [head, label] of [
     ['', 'no CSS'],
-    [HOSTILE_CSS, 'hostile CSS'],
+    [hostileCss(), 'hostile CSS'],
   ] as const) {
     // The page alone (the element's script loaded, no element on the page)…
     const alonePage = await browser.newPage({ viewport: { width: 1280, height: 900 } })
@@ -237,7 +225,11 @@ test('the chat changes nothing of the page around it', async ({ browser }) => {
 test('a theme token set by the page reaches the chat', async ({ page }) => {
   await mockGemini(page, answers('ok'))
   await openPage(page, site, 'tokens.html', {
-    head: '<style>#chat .awr-chat { --awr-accent: rgb(1, 2, 3); }</style>',
+    // In a shadow root the page cannot name `.awr-chat`: the token goes on the element itself,
+    // which beats the host's own default. In the light DOM, on the chat's root as on any chat.
+    head: lightDom()
+      ? '<style>#chat .awr-chat { --awr-accent: rgb(1, 2, 3); }</style>'
+      : '<style>#chat { --awr-accent: rgb(1, 2, 3); }</style>',
     body: '<dd-agent-chat id="chat" theme="light"></dd-agent-chat>',
   })
   await send(page.locator('#chat'), 'hi')
@@ -260,7 +252,7 @@ for (const width of [390, 320]) {
     )
     for (const [head, name] of [
       ['<style>body { margin: 0 }</style>', `narrow-${width}.html`],
-      [HOSTILE_CSS, `narrow-hostile-${width}.html`],
+      [hostileCss(), `narrow-hostile-${width}.html`],
     ] as const) {
       await openPage(page, site, name, {
         head,

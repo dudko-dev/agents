@@ -1,5 +1,7 @@
 import { readFile } from 'node:fs/promises'
-import { expect, test, type FrameLocator, type Locator, type Page } from '@playwright/test'
+import { expect, type FrameLocator, type Locator, type Page } from '@playwright/test'
+// Runs in the light DOM and in a shadow root (the `shadow` project): `./test.ts`.
+import { test } from './test.ts'
 import { isAppSampling, mockGemini, plan, type GeminiCall, type GeminiReply } from './gemini.ts'
 import { expectOutsideFrame, setConsent, yes } from './apps-shared.ts'
 
@@ -374,7 +376,7 @@ test('Full screen: granted after a click in the board, over the chat in the host
   await page.keyboard.press('Shift+Tab')
   await expect
     .poll(() =>
-      page.evaluate(() => Boolean(document.activeElement?.closest('.awr-frame--fullscreen'))),
+      page.evaluate(() => Boolean(window.e2eDom.active()?.closest('.awr-frame--fullscreen'))),
     )
     .toBe(true)
   // Esc (the host's focus is on its own button): back inline, and the app knows.
@@ -464,7 +466,7 @@ for (const size of [
     await expect
       .poll(() =>
         page.evaluate(() =>
-          Boolean(document.activeElement?.closest('[data-testid="app-prompts"]')),
+          Boolean(window.e2eDom.active()?.closest('[data-testid="app-prompts"]')),
         ),
       )
       .toBe(true)
@@ -473,7 +475,7 @@ for (const size of [
     await page.keyboard.press('Tab')
     await expect
       .poll(() =>
-        page.evaluate(() => Boolean(document.activeElement?.closest('.awr-frame--fullscreen'))),
+        page.evaluate(() => Boolean(window.e2eDom.active()?.closest('.awr-frame--fullscreen'))),
       )
       .toBe(true)
     expect(callsOf(sent, 'book_trip')).toHaveLength(0)
