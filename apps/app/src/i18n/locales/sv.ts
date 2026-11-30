@@ -788,6 +788,27 @@ const sv: Catalog = {
   'awr.convertedFrom': 'konverterad från {name}',
   'awr.tooManyImages': '{names}: inte tillagd - högst {max} bilder får plats i ett meddelande.',
   'awr.messageTooLarge': '{names}: inte tillagd - meddelandet skulle bli större än {mb} MB.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Inklistrad text · {count} tecken',
+    other: 'Inklistrad text · {count} tecken',
+  },
+  'awr.dictatedText': {
+    one: 'Dikterad text · {count} tecken',
+    other: 'Dikterad text · {count} tecken',
+  },
+  'awr.inputLimit': {
+    one: 'Ett meddelande rymmer högst {count} tecken',
+    other: 'Ett meddelande rymmer högst {count} tecken',
+  },
+  'awr.inputLimitReached': {
+    one: 'Meddelandet är fullt: {count} tecken. En längre inklistrad text bifogas som en fil.',
+    other: 'Meddelandet är fullt: {count} tecken. En längre inklistrad text bifogas som en fil.',
+  },
+  'awr.longTextRefused': {
+    one: 'Texten är längre än ett meddelande rymmer ({count} tecken) - den infogades inte.',
+    other: 'Texten är längre än ett meddelande rymmer ({count} tecken) - den infogades inte.',
+  },
   'awr.filesEmpty': 'Inga filer än. Det du bifogar och det assistenten skriver visas här.',
   'awr.download': 'Ladda ner',
   'awr.delete': 'Radera',

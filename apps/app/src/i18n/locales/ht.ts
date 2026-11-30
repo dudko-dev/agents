@@ -766,6 +766,27 @@ const ht: Catalog = {
   'awr.convertedFrom': 'konvèti soti nan {name}',
   'awr.tooManyImages': '{names}: pa ajoute - yon mesaj ka gen {max} foto pou pi plis.',
   'awr.messageTooLarge': '{names}: pa ajoute - mesaj la ta pase {mb} MB.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Tèks ou kole · {count} karaktè',
+    other: 'Tèks ou kole · {count} karaktè',
+  },
+  'awr.dictatedText': {
+    one: 'Tèks ou dikte · {count} karaktè',
+    other: 'Tèks ou dikte · {count} karaktè',
+  },
+  'awr.inputLimit': {
+    one: 'Yon mesaj ka gen {count} karaktè pou pi plis',
+    other: 'Yon mesaj ka gen {count} karaktè pou pi plis',
+  },
+  'awr.inputLimitReached': {
+    one: 'Mesaj la plen: {count} karaktè. Yon tèks ou kole ki pi long ap atache kòm fichye.',
+    other: 'Mesaj la plen: {count} karaktè. Yon tèks ou kole ki pi long ap atache kòm fichye.',
+  },
+  'awr.longTextRefused': {
+    one: 'Tèks la pi long pase sa yon mesaj ka genyen ({count} karaktè) - li pa mete.',
+    other: 'Tèks la pi long pase sa yon mesaj ka genyen ({count} karaktè) - li pa mete.',
+  },
   'awr.filesEmpty': 'Poko gen fichye. Sa ou atache ak sa asistan an ekri ap parèt isit la.',
   'awr.download': 'Telechaje',
   'awr.delete': 'Efase',

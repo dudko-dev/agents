@@ -156,6 +156,16 @@ export const ES_LABELS: AgentLabels = {
   tooManyImages: (names, max) =>
     `${names}: no se adjuntó; caben como máximo ${max} imágenes en un mensaje.`,
   messageTooLarge: (names, mb) => `${names}: no se adjuntó; el mensaje superaría los ${mb} MB.`,
+  pastedText: (chars) =>
+    `Texto pegado · ${chars.toLocaleString('es')} ${form(chars, 'carácter', 'caracteres')}`,
+  dictatedText: (chars) =>
+    `Texto dictado · ${chars.toLocaleString('es')} ${form(chars, 'carácter', 'caracteres')}`,
+  inputCount: (n, max) => `${n.toLocaleString('es')} / ${max.toLocaleString('es')}`,
+  inputLimit: (max) => `El mensaje admite hasta ${max.toLocaleString('es')} caracteres`,
+  inputLimitReached: (max) =>
+    `El mensaje está lleno: ${max.toLocaleString('es')} caracteres. Un texto pegado más largo se adjunta como archivo.`,
+  longTextRefused: (max) =>
+    `El texto es más largo de lo que admite un mensaje (${max.toLocaleString('es')} caracteres); no se insertó.`,
   commandGroups: { commands: 'Comandos', consent: 'Consentimiento', skills: 'Habilidades' },
   commandDescriptions: {
     compact: 'Resumir la conversación para liberar contexto',
@@ -600,7 +610,8 @@ export const DE_LABELS: AgentLabels = {
   recording: (elapsed) => `Aufnahme ${elapsed}`,
   recordingDone: 'Aufnahme anhängen',
   recordingCancel: 'Aufnahme verwerfen',
-  recordingLimit: 'Die Aufnahme hat ihre Höchstdauer erreicht und wurde beendet; sie ist angehängt.',
+  recordingLimit:
+    'Die Aufnahme hat ihre Höchstdauer erreicht und wurde beendet; sie ist angehängt.',
   model: 'Modell',
   thinking: 'Nachdenken',
   toolConsent: 'Tool-Freigabe',
@@ -653,6 +664,14 @@ export const DE_LABELS: AgentLabels = {
     `${names}: nicht angehängt – in eine Nachricht passen höchstens ${max} Bilder.`,
   messageTooLarge: (names, mb) =>
     `${names}: nicht angehängt – die Nachricht wäre größer als ${mb} MB.`,
+  pastedText: (chars) => `Eingefügter Text · ${chars.toLocaleString('de')} Zeichen`,
+  dictatedText: (chars) => `Diktierter Text · ${chars.toLocaleString('de')} Zeichen`,
+  inputCount: (n, max) => `${n.toLocaleString('de')} / ${max.toLocaleString('de')}`,
+  inputLimit: (max) => `Die Nachricht fasst bis zu ${max.toLocaleString('de')} Zeichen`,
+  inputLimitReached: (max) =>
+    `Die Nachricht ist voll: ${max.toLocaleString('de')} Zeichen. Ein längerer eingefügter Text wird als Datei angehängt.`,
+  longTextRefused: (max) =>
+    `Der Text ist länger, als eine Nachricht fasst (${max.toLocaleString('de')} Zeichen) – er wurde nicht eingefügt.`,
   commandGroups: { commands: 'Befehle', consent: 'Freigabe', skills: 'Skills' },
   commandDescriptions: {
     compact: 'Unterhaltung zusammenfassen, um Kontext freizugeben',

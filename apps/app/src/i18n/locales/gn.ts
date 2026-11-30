@@ -782,6 +782,28 @@ const gn: Catalog = {
   'awr.convertedFrom': 'oñembohasa {name}-gui',
   'awr.tooManyImages': '{names}: noñembojoapýi - peteĩ marandúpe ikatu oĩ {max} ta’ãnga añoite.',
   'awr.messageTooLarge': '{names}: noñembojoapýi - pe marandu ohasáta {mb} MB-gui.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Moñe’ẽrã oñembojáva · {count} tai',
+    other: 'Moñe’ẽrã oñembojáva · {count} tai',
+  },
+  'awr.dictatedText': {
+    one: 'Moñe’ẽrã oje’éva · {count} tai',
+    other: 'Moñe’ẽrã oje’éva · {count} tai',
+  },
+  'awr.inputLimit': {
+    one: 'Peteĩ marandúpe ikatu oĩ {count} tai añoite',
+    other: 'Peteĩ marandúpe ikatu oĩ {count} tai añoite',
+  },
+  'awr.inputLimitReached': {
+    one: 'Pe marandu henyhẽma: {count} tai. Moñe’ẽrã ipukuvéva oñembojáva oñembojoapy archivoramo.',
+    other:
+      'Pe marandu henyhẽma: {count} tai. Moñe’ẽrã ipukuvéva oñembojáva oñembojoapy archivoramo.',
+  },
+  'awr.longTextRefused': {
+    one: 'Pe moñe’ẽrã ipukuve peteĩ marandu oguerekokuaágui ({count} tai) - noñemoingéi.',
+    other: 'Pe moñe’ẽrã ipukuve peteĩ marandu oguerekokuaágui ({count} tai) - noñemoingéi.',
+  },
   'awr.filesEmpty':
     'Ndaipóri gueteri archivo. Ko’ápe ojehecháta rembojoapýva ha pytyvõhára ohaíva.',
   'awr.download': 'Emboguejy',

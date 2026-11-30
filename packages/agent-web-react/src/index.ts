@@ -125,6 +125,13 @@ export {
   formatClock,
   micProblemText,
   voiceMessageName,
+  textExcerpt,
+  excerptNote,
+  INPUT_COUNTER_FROM,
+  inputCounterShown,
+  insertionFits,
+  longTextRoute,
+  longTextName,
 } from './composer.js'
 export type {
   SlashCommand,
@@ -136,6 +143,8 @@ export type {
   AttachmentBounds,
   AttachmentOverLimit,
   AttachmentTransform,
+  AttachmentTextOptions,
+  TextExcerpt,
 } from './composer.js'
 export { downscaleImage, imageSizeOf } from './image-resize.js'
 export type { DownscaleOptions, ImageSize } from './image-resize.js'

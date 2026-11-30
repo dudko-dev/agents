@@ -802,6 +802,28 @@ const hu: Catalog = {
   'awr.convertedFrom': 'átalakítva ebből: {name}',
   'awr.tooManyImages': '{names}: nem lett hozzáadva - egy üzenetben legfeljebb {max} kép lehet.',
   'awr.messageTooLarge': '{names}: nem lett hozzáadva - az üzenet nagyobb lenne {mb} MB-nál.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Beillesztett szöveg · {count} karakter',
+    other: 'Beillesztett szöveg · {count} karakter',
+  },
+  'awr.dictatedText': {
+    one: 'Diktált szöveg · {count} karakter',
+    other: 'Diktált szöveg · {count} karakter',
+  },
+  'awr.inputLimit': {
+    one: 'Egy üzenetbe legfeljebb {count} karakter fér',
+    other: 'Egy üzenetbe legfeljebb {count} karakter fér',
+  },
+  'awr.inputLimitReached': {
+    one: 'Az üzenet megtelt: {count} karakter. A hosszabb beillesztett szöveg fájlként csatolódik.',
+    other:
+      'Az üzenet megtelt: {count} karakter. A hosszabb beillesztett szöveg fájlként csatolódik.',
+  },
+  'awr.longTextRefused': {
+    one: 'A szöveg hosszabb, mint ami egy üzenetbe fér ({count} karakter) - nem került be.',
+    other: 'A szöveg hosszabb, mint ami egy üzenetbe fér ({count} karakter) - nem került be.',
+  },
   'awr.filesEmpty':
     'Még nincsenek fájlok. Itt jelenik meg, amit csatol, és amit az asszisztens ír.',
   'awr.download': 'Letöltés',

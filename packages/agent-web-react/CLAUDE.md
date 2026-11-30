@@ -80,6 +80,19 @@ against its production build.
   properties), like the core's: another tab's deletion or upgrade is never held up, the next use
   opens a new, empty database. `tests/tabs.test.ts` (+ a deletion in a real browser in
   `e2e/tabs.spec.ts`).
+- The message box's limit (`AgentComposer` `longText: { maxInputChars, excerptChars? }`, off by
+  default; the app and the demo set 4,000): `maxLength` stops typing; a paste / dropped text /
+  dictation / `draft` that would go over is decided by `longTextRoute` (`insertionFits`: the
+  selection it replaces counts) - inserted, or the WHOLE text attached (`addLongText`:
+  `longTextName`, the attachment bounds, refused in words over them), or refused in words with
+  attachments off; never cut. The paste handler, then a `beforeinput` listener for inserts with
+  no paste event. What the model gets is `withAttachments`' `excerptChars`: a text attachment
+  with a `path` (saved on send), not `converted` (a host's `convertFile` text), longer than the
+  bound goes as `textExcerpt` + `excerptNote` with the path ONCE in the block's heading (the
+  app's `applyMoves` rewrites each mention it counts). Labels `pastedText`, `dictatedText`,
+  `inputCount`, `inputLimit`, `inputLimitReached`, `longTextRefused`. Guards:
+  `tests/long-text.test.ts` and `e2e/long-text.spec.ts` (the demo: a real Ctrl+V and a `paste`
+  event with `clipboardData`), each with a mutation check; `apps/app/e2e/long-text.spec.ts`.
 - `src/composer.ts` — the composer's pure helpers (slash commands, attachment
   kinds/refusals, notices, the chip menus' `menuSections` / `menuKeyTarget`: options with a
   `section` under its heading, in the order given; arrows / Home / End in `AgentComposer`'s

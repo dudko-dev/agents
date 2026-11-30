@@ -780,6 +780,27 @@ const tr: Catalog = {
   'awr.convertedFrom': '{name} dosyasından dönüştürüldü',
   'awr.tooManyImages': '{names}: eklenmedi - bir mesajda en fazla {max} görsel olabilir.',
   'awr.messageTooLarge': '{names}: eklenmedi - mesaj {mb} MB’ı aşardı.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Yapıştırılan metin · {count} karakter',
+    other: 'Yapıştırılan metin · {count} karakter',
+  },
+  'awr.dictatedText': {
+    one: 'Dikte edilen metin · {count} karakter',
+    other: 'Dikte edilen metin · {count} karakter',
+  },
+  'awr.inputLimit': {
+    one: 'Bir mesaj en fazla {count} karakter alır',
+    other: 'Bir mesaj en fazla {count} karakter alır',
+  },
+  'awr.inputLimitReached': {
+    one: 'Mesaj dolu: {count} karakter. Daha uzun yapıştırılan metin dosya olarak eklenir.',
+    other: 'Mesaj dolu: {count} karakter. Daha uzun yapıştırılan metin dosya olarak eklenir.',
+  },
+  'awr.longTextRefused': {
+    one: 'Metin bir mesajın alabileceğinden uzun ({count} karakter) - eklenmedi.',
+    other: 'Metin bir mesajın alabileceğinden uzun ({count} karakter) - eklenmedi.',
+  },
   'awr.filesEmpty': 'Henüz dosya yok. Eklediğiniz ve asistanın yazdığı dosyalar burada görünür.',
   'awr.download': 'İndir',
   'awr.delete': 'Sil',

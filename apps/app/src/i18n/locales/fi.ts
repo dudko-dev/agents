@@ -790,6 +790,27 @@ const fi: Catalog = {
   'awr.convertedFrom': 'muunnettu tiedostosta {name}',
   'awr.tooManyImages': '{names}: ei lisätty - yhteen viestiin mahtuu enintään {max} kuvaa.',
   'awr.messageTooLarge': '{names}: ei lisätty - viesti olisi yli {mb} Mt.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Liitetty teksti · {count} merkki',
+    other: 'Liitetty teksti · {count} merkkiä',
+  },
+  'awr.dictatedText': {
+    one: 'Saneltu teksti · {count} merkki',
+    other: 'Saneltu teksti · {count} merkkiä',
+  },
+  'awr.inputLimit': {
+    one: 'Viestiin mahtuu enintään {count} merkki',
+    other: 'Viestiin mahtuu enintään {count} merkkiä',
+  },
+  'awr.inputLimitReached': {
+    one: 'Viesti on täynnä: {count} merkki. Pidempi liitetty teksti lisätään tiedostona.',
+    other: 'Viesti on täynnä: {count} merkkiä. Pidempi liitetty teksti lisätään tiedostona.',
+  },
+  'awr.longTextRefused': {
+    one: 'Teksti on pidempi kuin viestiin mahtuu ({count} merkki) - sitä ei lisätty.',
+    other: 'Teksti on pidempi kuin viestiin mahtuu ({count} merkkiä) - sitä ei lisätty.',
+  },
   'awr.filesEmpty': 'Ei vielä tiedostoja. Tässä näkyy se, mitä liität ja mitä avustaja kirjoittaa.',
   'awr.download': 'Lataa',
   'awr.delete': 'Poista',

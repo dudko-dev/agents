@@ -822,6 +822,34 @@ const fr: Catalog = {
   'awr.convertedFrom': 'converti à partir de {name}',
   'awr.tooManyImages': '{names} : non ajouté - un message contient au plus {max} images.',
   'awr.messageTooLarge': '{names} : non ajouté - le message dépasserait {mb} Mo.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Texte collé · {count} caractère',
+    many: 'Texte collé · {count} caractères',
+    other: 'Texte collé · {count} caractères',
+  },
+  'awr.dictatedText': {
+    one: 'Texte dicté · {count} caractère',
+    many: 'Texte dicté · {count} caractères',
+    other: 'Texte dicté · {count} caractères',
+  },
+  'awr.inputLimit': {
+    one: 'Un message contient au plus {count} caractère',
+    many: 'Un message contient au plus {count} caractères',
+    other: 'Un message contient au plus {count} caractères',
+  },
+  'awr.inputLimitReached': {
+    one: 'Le message est plein : {count} caractère. Un texte collé plus long est joint comme fichier.',
+    many: 'Le message est plein : {count} caractères. Un texte collé plus long est joint comme fichier.',
+    other:
+      'Le message est plein : {count} caractères. Un texte collé plus long est joint comme fichier.',
+  },
+  'awr.longTextRefused': {
+    one: 'Le texte est plus long qu’un message ne peut en contenir ({count} caractère) : il n’a pas été inséré.',
+    many: 'Le texte est plus long qu’un message ne peut en contenir ({count} caractères) : il n’a pas été inséré.',
+    other:
+      'Le texte est plus long qu’un message ne peut en contenir ({count} caractères) : il n’a pas été inséré.',
+  },
   'awr.filesEmpty':
     'Aucun fichier pour l’instant. Ce que vous joignez et ce que l’assistant écrit apparaît ici.',
   'awr.download': 'Télécharger',

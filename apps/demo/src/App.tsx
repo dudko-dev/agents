@@ -481,6 +481,9 @@ export const App = () => {
     dropZone: 'window',
     // Record a voice message: with a media provider's key it is transcribed before planning.
     voiceMessage: true,
+    // The message box holds 4,000 characters: a longer paste (or dictation) becomes a text file
+    // attachment, and the model gets its beginning and the file's path in the workspace.
+    longText: { maxInputChars: 4000 },
   })
   const mcpToolCount = Object.keys(mcp.tools).length + (mockCatalog ? 1 : 0)
 

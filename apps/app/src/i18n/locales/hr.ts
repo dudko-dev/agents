@@ -798,6 +798,32 @@ const hr: Catalog = {
   'awr.convertedFrom': 'pretvoreno iz {name}',
   'awr.tooManyImages': '{names}: nije dodano - u jednu poruku stane najviše {max} slika.',
   'awr.messageTooLarge': '{names}: nije dodano - poruka bi bila veća od {mb} MB.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Zalijepljeni tekst · {count} znak',
+    few: 'Zalijepljeni tekst · {count} znaka',
+    other: 'Zalijepljeni tekst · {count} znakova',
+  },
+  'awr.dictatedText': {
+    one: 'Izdiktirani tekst · {count} znak',
+    few: 'Izdiktirani tekst · {count} znaka',
+    other: 'Izdiktirani tekst · {count} znakova',
+  },
+  'awr.inputLimit': {
+    one: 'Poruka prima do {count} znaka',
+    few: 'Poruka prima do {count} znaka',
+    other: 'Poruka prima do {count} znakova',
+  },
+  'awr.inputLimitReached': {
+    one: 'Poruka je puna: {count} znak. Duži zalijepljeni tekst prilaže se kao datoteka.',
+    few: 'Poruka je puna: {count} znaka. Duži zalijepljeni tekst prilaže se kao datoteka.',
+    other: 'Poruka je puna: {count} znakova. Duži zalijepljeni tekst prilaže se kao datoteka.',
+  },
+  'awr.longTextRefused': {
+    one: 'Tekst je duži nego što poruka prima ({count} znak) - nije umetnut.',
+    few: 'Tekst je duži nego što poruka prima ({count} znaka) - nije umetnut.',
+    other: 'Tekst je duži nego što poruka prima ({count} znakova) - nije umetnut.',
+  },
   'awr.filesEmpty':
     'Još nema datoteka. Ovdje će se pojaviti ono što priložite i ono što zapiše asistent.',
   'awr.download': 'Preuzmi',

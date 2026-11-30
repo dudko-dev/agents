@@ -61,6 +61,7 @@ function Assistant() {
 - [The agent's notebook, and what it fetched](#the-agents-notebook-and-what-it-fetched)
 - [Tool cards: a call drawn in the answer](#tool-cards-a-call-drawn-in-the-answer)
 - [Attachments: images, PDFs, files, URLs](#attachments-images-pdfs-files-urls)
+  - [A limit on the message box: long pastes as files](#a-limit-on-the-message-box-long-pastes-as-files)
 - [Saved chats (IndexedDB)](#saved-chats-indexeddb)
 - [Workspace (virtual file system)](#workspace-virtual-file-system)
 - [Tool consent](#tool-consent)
@@ -165,6 +166,7 @@ page that can move is moved, header and composer with it. For a transcript of yo
 | `dropZone` | `'self'` (default), `'window'`, or a ref (`<AgentChat>` passes its panel). Files dropped there are attached, and so are files pasted there with Ctrl+V - in the message field, on anything inside the zone, or with nothing focused when the zone is the window or the last click was inside it. A paste into another field, and pasted text, are left alone |
 | `speech` | `false`, or `{ lang, createRecognizer }` - the mic: the browser's Web Speech API, or your recognizer ([voice](#voice-dictation-voice-messages-read-aloud)) |
 | `voiceMessage` | `true` or `{ maxMs }`: a button beside "+" that records a voice message and attaches it (default `false`) |
+| `longText` / `showInputCounter` | the message box's limit, `{ maxInputChars, excerptChars? }` (default `false`: no limit, as before): typing stops at it, a quiet counter from 90%; a paste, dropped text, dictation or `draft` that would go over it becomes the WHOLE text as a `.txt` attachment, and a long text attachment reaches the model as its beginning and its path - [below](#a-limit-on-the-message-box-long-pastes-as-files) |
 | `steering` / `showQueued` | typing to the agent while it works; the queue strips ([below](#talking-to-the-agent-while-it-works)) |
 | `showTimer` / `showAgents` / `showApprovalMode` / `showNotices` | toolbar parts. On a compact bar (under `compactWidth`) the timer shows only while a run goes: the last run's time gives way to the model chip (each answer shows its own) |
 | `toolbarExtra` / `toolbarEnd` | your own toolbar content |
@@ -1291,6 +1293,48 @@ URL('https://…/report.pdf') }] })` — providers that accept links fetch them
 themselves; for the rest the AI SDK downloads them (from a browser: subject to
 CORS).
 
+
+### A limit on the message box: long pastes as files
+
+`longText: { maxInputChars: 4000 }` (composer, or `<AgentChat composer={{ longText }}>`; off by
+default - a host that does not set it gets the box it had) gives the box ONE limit:
+
+- **Typing** stops at it: the textarea's `maxLength`. Nothing typed is ever cut; an IME's
+  composition and a phone's keyboard are held by the browser's own `maxLength`.
+- **A paste** (Ctrl+V / Cmd+V, the context menu, a phone's paste) that fits is inserted as text.
+  One that would take the box over the limit - what is there, minus the selection it replaces,
+  plus the paste - is NOT inserted and NEVER cut: the whole text becomes a text attachment
+  `pasted-2026-11-30-140509.txt` (`longTextName`; `-2`, `-3`… when the message already holds that
+  name), shown as "Pasted text · 12,345 characters" (`pastedText`; its tooltip is the text's
+  beginning) with the usual remove. The box stays as it was. A paste with files keeps the file
+  path. A text dropped on the box, or inserted without a `paste` event (a keyboard's clipboard
+  strip), is held to the same rule by a `beforeinput` listener. `.txt`, not `.md`: it is plain
+  text as it was given - a paste of code or a log is no document - and every reader of the
+  workspace takes it as text.
+- **A dictation** whose words would take the box over the limit goes the same way, whole:
+  `dictation-….txt`, "Dictated text · N characters" (`dictatedText`). So does a `draft`.
+- **The bounds**: the attachment is held to `maxBytes` and the message's `maxTotalBytes` like any
+  file; over them it is refused in words (`tooLarge`, `messageTooLarge`), never truncated. With
+  `attachments={false}` a long paste is refused in words (`longTextRefused`).
+- **The counter**: from 90% of the limit (`INPUT_COUNTER_FROM`, `inputCounterShown`), "3,650 /
+  4,000" (`inputCount`, titled `inputLimit`) under the end of the box, in the warning colour when
+  full; a polite live region says `inputLimitReached` at the limit (not every keystroke).
+  `showInputCounter={false}` hides it.
+- **What the model gets** (`withAttachments(text, files, { excerptChars })`): a text attachment
+  longer than `excerptChars` (default `maxInputChars`; `false` = whole) that was saved in `files`
+  goes as its BEGINNING - cut at a line's end in the second half of the bound (`textExcerpt`) - a
+  note (`excerptNote`: how many characters and lines of how many, and "read on with fs_read from
+  line N") and the file's path, named once in the block's heading; never the whole text. The
+  whole text is the workspace's, written under `/attachments/` when the message is SENT (a removed
+  chip or an unsent draft writes nothing). One not saved (no `files`, or its copy failed) goes
+  whole, since it is nowhere else; one the host converted (`convertFile`, `ComposerAttachment.converted`)
+  goes as the host made it - the host decides how much of a document goes.
+
+Why the bound is the box's own limit: the goal goes to every stage of a run (planner, executor,
+answering) and is paid each time, and later turns see only a clip of it; a message carries at most
+what a person could type, plus a few thousand characters of each long text - enough to know what it
+is - and the agent reads on with its file tools when the answer needs it.
+
 ## Saved chats (IndexedDB)
 
 `history` on `<AgentChat>`: `true` (a default `ChatHistoryStore`), your own
@@ -1649,7 +1693,9 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
   attachments), `seeAttachments`, `tooLarge` *(fn: name, mb)*, `tooManyPixels`
   *(fn: name, megapixels)*, `binaryText` *(fn: name)*, `downscaledFrom` *(fn: size - the original's,
   as `bytes` writes it)*, `convertedFrom` *(fn: name)*, `tooManyImages` *(fn: names, max)*,
-  `messageTooLarge` *(fn: names, mb)*, `commandGroups` *(map)*, `commandDescriptions` *(map)*, `thinkingLevels` *(map)*.
+  `messageTooLarge` *(fn: names, mb)*, `pastedText` *(fn: chars)*, `dictatedText` *(fn: chars)*,
+  `inputCount` *(fn: count, max)*, `inputLimit` *(fn: max)*, `inputLimitReached` *(fn: max)*,
+  `longTextRefused` *(fn: max)* ([long pastes](#a-limit-on-the-message-box-long-pastes-as-files)), `commandGroups` *(map)*, `commandDescriptions` *(map)*, `thinkingLevels` *(map)*.
 - **Voice** ([below](#voice-dictation-voice-messages-read-aloud)): `transcribing`, `micDenied`,
   `micMissing`, `micBusy`, `micUnsupported`, `dictationFailed`, `recordVoiceMessage` (the button),
   `voiceMessage` (a recording in words: the title of a chat it starts until its transcript is

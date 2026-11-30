@@ -811,6 +811,37 @@ const sk: Catalog = {
   'awr.convertedFrom': 'prevedené z {name}',
   'awr.tooManyImages': '{names}: nepridané - do jednej správy sa zmestí najviac {max} obrázkov.',
   'awr.messageTooLarge': '{names}: nepridané - správa by mala viac ako {mb} MB.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Vložený text · {count} znak',
+    few: 'Vložený text · {count} znaky',
+    many: 'Vložený text · {count} znaku',
+    other: 'Vložený text · {count} znakov',
+  },
+  'awr.dictatedText': {
+    one: 'Nadiktovaný text · {count} znak',
+    few: 'Nadiktovaný text · {count} znaky',
+    many: 'Nadiktovaný text · {count} znaku',
+    other: 'Nadiktovaný text · {count} znakov',
+  },
+  'awr.inputLimit': {
+    one: 'Správa pojme najviac {count} znak',
+    few: 'Správa pojme najviac {count} znaky',
+    many: 'Správa pojme najviac {count} znaku',
+    other: 'Správa pojme najviac {count} znakov',
+  },
+  'awr.inputLimitReached': {
+    one: 'Správa je plná: {count} znak. Dlhší vložený text sa priloží ako súbor.',
+    few: 'Správa je plná: {count} znaky. Dlhší vložený text sa priloží ako súbor.',
+    many: 'Správa je plná: {count} znaku. Dlhší vložený text sa priloží ako súbor.',
+    other: 'Správa je plná: {count} znakov. Dlhší vložený text sa priloží ako súbor.',
+  },
+  'awr.longTextRefused': {
+    one: 'Text je dlhší, než správa pojme ({count} znak) - nebol vložený.',
+    few: 'Text je dlhší, než správa pojme ({count} znaky) - nebol vložený.',
+    many: 'Text je dlhší, než správa pojme ({count} znaku) - nebol vložený.',
+    other: 'Text je dlhší, než správa pojme ({count} znakov) - nebol vložený.',
+  },
   'awr.filesEmpty':
     'Zatiaľ žiadne súbory. Objaví sa tu to, čo priložíte, a to, čo zapíše asistent.',
   'awr.download': 'Stiahnuť',

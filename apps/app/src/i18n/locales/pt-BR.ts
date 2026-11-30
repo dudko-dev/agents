@@ -812,6 +812,34 @@ const ptBR: Catalog = {
   'awr.convertedFrom': 'convertido de {name}',
   'awr.tooManyImages': '{names}: não adicionado - cabem no máximo {max} imagens em uma mensagem.',
   'awr.messageTooLarge': '{names}: não adicionado - a mensagem passaria de {mb} MB.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Texto colado · {count} caractere',
+    many: 'Texto colado · {count} caracteres',
+    other: 'Texto colado · {count} caracteres',
+  },
+  'awr.dictatedText': {
+    one: 'Texto ditado · {count} caractere',
+    many: 'Texto ditado · {count} caracteres',
+    other: 'Texto ditado · {count} caracteres',
+  },
+  'awr.inputLimit': {
+    one: 'Uma mensagem comporta até {count} caractere',
+    many: 'Uma mensagem comporta até {count} caracteres',
+    other: 'Uma mensagem comporta até {count} caracteres',
+  },
+  'awr.inputLimitReached': {
+    one: 'A mensagem está cheia: {count} caractere. Um texto colado mais longo é anexado como arquivo.',
+    many: 'A mensagem está cheia: {count} caracteres. Um texto colado mais longo é anexado como arquivo.',
+    other:
+      'A mensagem está cheia: {count} caracteres. Um texto colado mais longo é anexado como arquivo.',
+  },
+  'awr.longTextRefused': {
+    one: 'O texto é mais longo do que cabe em uma mensagem ({count} caractere) - não foi inserido.',
+    many: 'O texto é mais longo do que cabe em uma mensagem ({count} caracteres) - não foi inserido.',
+    other:
+      'O texto é mais longo do que cabe em uma mensagem ({count} caracteres) - não foi inserido.',
+  },
   'awr.filesEmpty':
     'Ainda não há arquivos. Aqui aparece o que você anexa e o que o assistente escreve.',
   'awr.download': 'Baixar',

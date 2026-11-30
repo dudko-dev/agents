@@ -819,6 +819,38 @@ const pl: Catalog = {
   'awr.tooManyImages':
     '{names}: nie dodano - w jednej wiadomości mieści się najwyżej {max} obrazów.',
   'awr.messageTooLarge': '{names}: nie dodano - wiadomość przekroczyłaby {mb} MB.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Wklejony tekst · {count} znak',
+    few: 'Wklejony tekst · {count} znaki',
+    many: 'Wklejony tekst · {count} znaków',
+    other: 'Wklejony tekst · {count} znaku',
+  },
+  'awr.dictatedText': {
+    one: 'Podyktowany tekst · {count} znak',
+    few: 'Podyktowany tekst · {count} znaki',
+    many: 'Podyktowany tekst · {count} znaków',
+    other: 'Podyktowany tekst · {count} znaku',
+  },
+  'awr.inputLimit': {
+    one: 'Wiadomość mieści do {count} znaku',
+    few: 'Wiadomość mieści do {count} znaków',
+    many: 'Wiadomość mieści do {count} znaków',
+    other: 'Wiadomość mieści do {count} znaku',
+  },
+  'awr.inputLimitReached': {
+    one: 'Wiadomość jest pełna: {count} znak. Dłuższy wklejony tekst zostanie dołączony jako plik.',
+    few: 'Wiadomość jest pełna: {count} znaki. Dłuższy wklejony tekst zostanie dołączony jako plik.',
+    many: 'Wiadomość jest pełna: {count} znaków. Dłuższy wklejony tekst zostanie dołączony jako plik.',
+    other:
+      'Wiadomość jest pełna: {count} znaku. Dłuższy wklejony tekst zostanie dołączony jako plik.',
+  },
+  'awr.longTextRefused': {
+    one: 'Tekst jest dłuższy, niż mieści wiadomość ({count} znak) - nie został wstawiony.',
+    few: 'Tekst jest dłuższy, niż mieści wiadomość ({count} znaki) - nie został wstawiony.',
+    many: 'Tekst jest dłuższy, niż mieści wiadomość ({count} znaków) - nie został wstawiony.',
+    other: 'Tekst jest dłuższy, niż mieści wiadomość ({count} znaku) - nie został wstawiony.',
+  },
   'awr.filesEmpty':
     'Nie ma jeszcze plików. Pojawi się tu to, co załączysz, i to, co zapisze asystent.',
   'awr.download': 'Pobierz',

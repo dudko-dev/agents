@@ -806,6 +806,33 @@ const ro: Catalog = {
   'awr.convertedFrom': 'convertit din {name}',
   'awr.tooManyImages': '{names}: nu a fost adăugat - într-un mesaj încap cel mult {max} imagini.',
   'awr.messageTooLarge': '{names}: nu a fost adăugat - mesajul ar depăși {mb} MB.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Text lipit · {count} caracter',
+    few: 'Text lipit · {count} caractere',
+    other: 'Text lipit · {count} de caractere',
+  },
+  'awr.dictatedText': {
+    one: 'Text dictat · {count} caracter',
+    few: 'Text dictat · {count} caractere',
+    other: 'Text dictat · {count} de caractere',
+  },
+  'awr.inputLimit': {
+    one: 'Un mesaj are cel mult {count} caracter',
+    few: 'Un mesaj are cel mult {count} caractere',
+    other: 'Un mesaj are cel mult {count} de caractere',
+  },
+  'awr.inputLimitReached': {
+    one: 'Mesajul este plin: {count} caracter. Un text lipit mai lung se atașează ca fișier.',
+    few: 'Mesajul este plin: {count} caractere. Un text lipit mai lung se atașează ca fișier.',
+    other: 'Mesajul este plin: {count} de caractere. Un text lipit mai lung se atașează ca fișier.',
+  },
+  'awr.longTextRefused': {
+    one: 'Textul este mai lung decât încape într-un mesaj ({count} caracter) - nu a fost inserat.',
+    few: 'Textul este mai lung decât încape într-un mesaj ({count} caractere) - nu a fost inserat.',
+    other:
+      'Textul este mai lung decât încape într-un mesaj ({count} de caractere) - nu a fost inserat.',
+  },
   'awr.filesEmpty':
     'Încă nu există fișiere. Aici apar cele pe care le atașați și cele scrise de asistent.',
   'awr.download': 'Descărcați',

@@ -95,6 +95,11 @@ export interface ComposerAttachment {
   note?: string
   /** A recording's length in milliseconds (a voice message). */
   durationMs?: number
+  /**
+   * A text the host made (`convertFile`): it carries its own note and goes to the model as it is,
+   * never cut to an excerpt by `longText` (the host decides how much of a document goes).
+   */
+  converted?: boolean
 }
 
 /** The kind of an attachment from its media type and name. */
@@ -113,21 +118,82 @@ export const attachmentKindOf = (mediaType: string, name: string): ComposerAttac
   return 'file'
 }
 
+/** What `withAttachments` does with a long text attachment (`<AgentComposer longText>`). */
+export interface AttachmentTextOptions {
+  /**
+   * A text attachment longer than this many characters that was saved in the workspace (`path`)
+   * goes as its BEGINNING with a note naming the file that holds it whole - never whole. One the
+   * host converted (`converted`), or one not saved (no `files`, or its copy failed), goes whole.
+   */
+  excerptChars?: number
+}
+
+/** The beginning of a long text, cut at a line's end when one is in its second half. */
+export interface TextExcerpt {
+  text: string
+  /** The line the excerpt ends in (1-based). */
+  lastLine: number
+  /** Whether that line is whole in the excerpt (false: it is cut inside it). */
+  lineWhole: boolean
+  /** Lines of the whole text. */
+  totalLines: number
+}
+
+/**
+ * At most `maxChars` characters from the start of `text`: at the last line break when it is in
+ * the second half of them (a model reads on by line), never in the middle of a surrogate pair.
+ */
+export const textExcerpt = (text: string, maxChars: number): TextExcerpt => {
+  const totalLines = text.split('\n').length
+  if (text.length <= maxChars) return { text, lastLine: totalLines, lineWhole: true, totalLines }
+  let end = Math.max(0, Math.floor(maxChars))
+  const code = text.charCodeAt(end - 1)
+  if (code >= 0xd800 && code <= 0xdbff) end -= 1
+  const head = text.slice(0, end)
+  const lineEnd = head.lastIndexOf('\n')
+  const atLine = lineEnd >= end / 2
+  const cut = atLine ? head.slice(0, lineEnd) : head
+  const lastLine = cut.split('\n').length
+  return { text: cut, lastLine, lineWhole: atLine, totalLines }
+}
+
+/**
+ * The note in front of an excerpt (for the MODEL, in English like the rest of the goal): how much
+ * of the text this is, and how to read on. The file's path is NOT in it - the block's heading
+ * names it once (a host that renames a placed file rewrites each mention it counts).
+ */
+export const excerptNote = (excerpt: TextExcerpt, totalChars: number): string => {
+  const from = excerpt.lineWhole ? excerpt.lastLine + 1 : excerpt.lastLine
+  return `[This is only the beginning of a long text: the first ${excerpt.text.length} of ${totalChars} characters (lines 1-${excerpt.lastLine} of ${excerpt.totalLines}${excerpt.lineWhole ? '' : `, line ${excerpt.lastLine} cut`}). The whole text is in the file named above - read on with fs_read from line ${from} (startLine / endLine), or search it, only when the answer needs it.]`
+}
+
 /**
  * The goal the agent receives: the typed text followed by each attached TEXT
  * file in a fenced block. Binary attachments travel as file parts instead; the
  * ones saved in the workspace (`path`) are named with it, so a tool can take
- * the file itself (`generate_image`'s reference pictures).
+ * the file itself (`generate_image`'s reference pictures). With `excerptChars`,
+ * a long text saved in the workspace goes as its beginning and the file's path
+ * (`AttachmentTextOptions`).
  */
-export const withAttachments = (text: string, files: ComposerAttachment[]): string => {
+export const withAttachments = (
+  text: string,
+  files: ComposerAttachment[],
+  options: AttachmentTextOptions = {},
+): string => {
   const texts = files.filter((f) => f.kind === 'text' && f.text !== undefined)
   // A picture or a file the model gets as itself: where it is in the workspace, so that a tool
   // can take it by its path (generate_image's reference pictures, a PDF to convert).
   const saved = files.filter((f) => f.kind !== 'text' && f.path)
   if (texts.length === 0 && saved.length === 0) return text
+  const limit = options.excerptChars
   const blocks = texts.map((f) => {
-    const body = f.text as string
+    const whole = f.text as string
+    const cuts = limit !== undefined && f.path !== undefined && !f.converted && whole.length > limit
+    const excerpt = cuts ? textExcerpt(whole, limit) : undefined
+    const body = excerpt ? excerpt.text : whole
     const fence = body.includes('```') ? '~~~' : '```'
+    if (excerpt)
+      return `### ${f.name} (its beginning; the whole text: ${f.path})\n${excerptNote(excerpt, whole.length)}\n${fence}\n${body}\n${fence}`
     const where = f.path ? ` (also saved as ${f.path})` : ''
     return `### ${f.name}${where}\n${fence}\n${body}\n${fence}`
   })
@@ -432,4 +498,65 @@ export const voiceMessageName = (at: Date, extension: string): string => {
   return `voice-${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}-${two(
     at.getHours(),
   )}${two(at.getMinutes())}${two(at.getSeconds())}.${extension}`
+}
+
+// ── the message box's limit (`<AgentComposer longText>`) ─────────────────────
+
+/** The counter shows from this share of the limit on ("3,650 / 4,000"). */
+export const INPUT_COUNTER_FROM = 0.9
+
+/** Whether the counter is shown for `count` characters of `max`. */
+export const inputCounterShown = (count: number, max: number): boolean =>
+  count >= Math.ceil(max * INPUT_COUNTER_FROM)
+
+/**
+ * Whether inserting `inserted` into `current` over its selection `[start, end)` keeps the box
+ * within `max` characters (UTF-16 code units: what the textarea's `maxLength` counts).
+ */
+export const insertionFits = (
+  current: string,
+  start: number,
+  end: number,
+  inserted: string,
+  max: number,
+): boolean => current.length - Math.max(0, end - start) + inserted.length <= max
+
+/**
+ * Where text from outside the keyboard goes (a paste, a dictation, a draft): `'insert'` - into
+ * the box, it fits; `'attach'` - the WHOLE of it as a text attachment (never cut); `'refuse'` -
+ * nowhere, said in words (attachments are off). With no limit, always `'insert'`.
+ */
+export const longTextRoute = (input: {
+  current: string
+  start: number
+  end: number
+  inserted: string
+  max: number | undefined
+  attachments: boolean
+}): 'insert' | 'attach' | 'refuse' => {
+  if (input.max === undefined) return 'insert'
+  if (insertionFits(input.current, input.start, input.end, input.inserted, input.max))
+    return 'insert'
+  return input.attachments ? 'attach' : 'refuse'
+}
+
+/**
+ * The name of a text attachment the composer made from a paste or a dictation, by when it was
+ * made in local time: `pasted-2026-11-30-140509.txt` (`-2`, `-3`… when the message already holds
+ * that name: two pastes in one second must not land in one file). `.txt`: it is plain text as it
+ * was given - not Markdown (a paste of code or a log is no document) - and every reader of the
+ * workspace (`fs_read`, a search index, a preview) takes it as text.
+ */
+export const longTextName = (
+  at: Date,
+  kind: 'pasted' | 'dictation' = 'pasted',
+  taken: readonly string[] = [],
+): string => {
+  const two = (n: number) => String(n).padStart(2, '0')
+  const stem = `${kind}-${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}-${two(
+    at.getHours(),
+  )}${two(at.getMinutes())}${two(at.getSeconds())}`
+  let name = `${stem}.txt`
+  for (let n = 2; taken.includes(name); n += 1) name = `${stem}-${n}.txt`
+  return name
 }

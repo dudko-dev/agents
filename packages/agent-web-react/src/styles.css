@@ -1073,6 +1073,28 @@
   field-sizing: content;
   min-height: 2.6em;
 }
+/* The box's counter near its limit (`longText`): quiet, under the end of the input. */
+.awr-composer2__count {
+  align-self: flex-end;
+  margin-top: -4px;
+  padding: 0 6px;
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--awr-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.awr-composer2__count.is-full {
+  color: var(--awr-warn);
+}
+.awr-composer2__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .awr-composer2__interim {
   font-size: 12px;
   color: var(--awr-muted);
