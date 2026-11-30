@@ -55,7 +55,7 @@ jobs:
       actions: write
     steps:
       - name: Checkout repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.event.inputs.branch || github.ref }}
           fetch-depth: 1
@@ -63,18 +63,18 @@ jobs:
       # used to verify on the runner's one Node only and push "fixes" that CI
       # then rejected on another version (jsdom 30, firebase-admin's optional
       # deps). The last setup wins the PATH and is the default `node`.
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
       - name: Setup Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Setup Node.js 26
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 26
       # Last, so it is the default `node`: the release and the site build use 24.
       - name: Setup Node.js 24
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 24
       - name: Provide with-node for the other Node versions

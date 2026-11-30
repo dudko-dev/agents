@@ -6,7 +6,7 @@
 [![last commit](https://img.shields.io/github/last-commit/dudko-dev/agents.svg?path=packages%2Fagent-web)](https://github.com/dudko-dev/agents/commits/main/packages/agent-web)
 [![release](https://img.shields.io/github/v/release/dudko-dev/agents.svg?filter=agent-web-v*&label=release)](https://github.com/dudko-dev/agents/releases)
 
-**[agent.dudko.dev](https://agent.dudko.dev)** · [live demo](https://agent.dudko.dev/demo/) · [source](https://github.com/dudko-dev/agents/tree/main/packages/agent-web)
+**[agent.dudko.dev](https://agent.dudko.dev)** · [docs](https://agent.dudko.dev/docs/browser/) · [live demo](https://agent.dudko.dev/demo/) · [source](https://github.com/dudko-dev/agents/tree/main/packages/agent-web)
 
 Headless, **universal**, configurable **in-browser** LLM agent built on the
 [Vercel AI SDK](https://ai-sdk.dev). One package drives **any** model from the
@@ -45,11 +45,34 @@ across a session (`agent.usage`), **steering** a run while it goes (`RunControl`
 > UI components — try the **[live demo](https://agent.dudko.dev/demo/)**
 > ([source](https://github.com/dudko-dev/agents/tree/main/packages/agent-web-react)).
 
+<!-- family -->
+## The family
+
+One planning loop: two agents, and the layers that put its chat on a page. Every package has its
+page at [agent.dudko.dev/docs](https://agent.dudko.dev/docs/). The
+[live demo](https://agent.dudko.dev/demo/) and the [app](https://agent.dudko.dev/app/) are built
+on them.
+
+| Package | What it is |
+| --- | --- |
+| [`@dudko.dev/agent`](https://agent.dudko.dev/docs/node/) | The agent in Node: stdio and HTTP MCP servers, OAuth 2.1, a REPL CLI, persistence and resume |
+| **[`@dudko.dev/agent-web`](https://agent.dudko.dev/docs/browser/)** (this package) | The same agent in a browser tab, with no backend: your own key or a local WebGPU model |
+| [`@dudko.dev/agent-web-ui`](https://agent.dudko.dev/docs/ui/) | Its chat with no framework: the state, a controller, labels in 33 languages, Markdown |
+| [`@dudko.dev/agent-web-react`](https://agent.dudko.dev/docs/react/) | React: the `useAgent` hook and a ready chat panel |
+| [`@dudko.dev/agent-web-element`](https://agent.dudko.dev/docs/element/) | `<dd-agent-chat>`: the whole chat as a web component, for a page on any stack |
+| [`@dudko.dev/agent-web-vue`](https://agent.dudko.dev/docs/vue/) | Vue 3: the `useAgent()` composable |
+| [`@dudko.dev/agent-web-angular`](https://agent.dudko.dev/docs/angular/) | Angular: `injectAgent()`, the chat state as signals |
+| [`@dudko.dev/agent-web-svelte`](https://agent.dudko.dev/docs/svelte/) | Svelte 4 and 5: `createAgent()`, the chat state as a store |
+<!-- /family -->
+
 ## Install
 
 ```bash
-npm install @dudko.dev/agent-web ai zod
+npm install @dudko.dev/agent-web
 ```
+
+`ai`, `zod` and `idb` are its dependencies and come with it. Add `zod` to your own package only
+when your code imports it, as the tool examples below do.
 
 Then add **only the providers you use** (all optional peers, dynamically
 imported):
@@ -1193,9 +1216,9 @@ If you do import it:
 - [docs/design.md](docs/design.md) — architecture & rationale.
 - [docs/capabilities.md](docs/capabilities.md) — thinking, limits, compaction,
   caching, skills, tool consent / autopilot, large MCP catalogues, subagents,
-  steering a running agent, several tabs, learning, egress, pipelines, usage, resuming, autonomy, event reference.steering a running agent, learning, egress, usage, resuming, autonomy, event reference.
+  steering a running agent, several tabs, learning, egress, pipelines, usage, resuming, autonomy, event reference.
 - [docs/providers.md](docs/providers.md) — every provider, CORS & direct-vs-proxy.
-- [docs/security.md](docs/security.md) — the token vault, egress, learning and pipelines: threat models.— the token vault, egress and learning: threat models.
+- [docs/security.md](docs/security.md) — the token vault, egress, learning and pipelines: threat models.
 - [docs/tasks.md](docs/tasks.md) — status & roadmap.
 - [`@dudko.dev/agent-web-react`](https://www.npmjs.com/package/@dudko.dev/agent-web-react) —
   React bindings (`useAgent`, `<AgentProvider>`, pre-styled components) ·
