@@ -17,6 +17,9 @@ import { expect, test } from './test.ts'
  * `LOCAL_RENDERS=<dir>` writes the renders at 320 / 390 / 1280 px.
  */
 
+// Renders for a person to look at: dark, at twice the pixels.
+if (process.env.LOCAL_RENDERS) test.use({ colorScheme: 'dark', deviceScaleFactor: 2 })
+
 const WEIGHTS = /^https:\/\/(huggingface\.co|[\w.-]+\.hf\.co|raw\.githubusercontent\.com)\//
 
 /** Every request to where the weights and the library come from - each one ANSWERED 404. */
