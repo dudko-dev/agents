@@ -1,8 +1,9 @@
 # agents — instructions for Claude
 
-Monorepo (pnpm workspaces + Nx) of four published packages (the fourth, `agent-web-ui`, is new and
-not yet in `.github/scripts/release-plan.mjs`: the owner sets it up on npm first), one private test
-package, five private apps and private examples (with their shared package):
+Monorepo (pnpm workspaces + Nx) of five published packages (`agent-web-ui` is new and not yet in
+`.github/scripts/release-plan.mjs`: the owner sets it up on npm first; `agent-web-element` is in it,
+held back until `agent-web-ui` is on npm), one private test package, five private apps and private
+examples (with their shared package):
 
 - `packages/agent` — `@dudko.dev/agent`, the Node / server agent.
 - `packages/agent-web` — `@dudko.dev/agent-web`, the in-browser agent (the core of the next two).
@@ -17,6 +18,12 @@ package, five private apps and private examples (with their shared package):
   base for the React package and for other front ends (a web component, Vue / Angular / Svelte).
 - `packages/agent-web-react` — `@dudko.dev/agent-web-react`, React bindings (on `agent-web-ui`); its
   `e2e/` drives the demo.
+- `packages/agent-web-element` — `@dudko.dev/agent-web-element`, `<dd-agent-chat>`: the React
+  package's chat as a standard web component for a page without React (Vue, Angular, Svelte,
+  Solid, Astro, plain HTML). React, react-dom and the React package are bundled inside; the core is
+  a peer, `agent-web-ui` a dependency; a browser build (`dist/browser/agent-web-element.js`) for a
+  `<script type="module">` with an import map. Light DOM with scoped CSS (its `CLAUDE.md` says
+  why); its `e2e/` serves test-only plain HTML pages of its own.
 - `packages/test-servers` — `@dudko.dev/test-servers` (private, never published): the test
   enterprise IdP, MCP authorization server and MCP server the packages' tests run against, as
   functions and as a CLI. TypeScript run directly by Node (type stripping), no build. Loopback
@@ -168,14 +175,16 @@ pnpm check                   # typecheck + format:check + build + test, every pr
 pnpm affected                # the same for what changed against main
 pnpm test:e2e                # Playwright over the built demo
 pnpm nx test:e2e app         # Playwright over the built app
+pnpm nx test:e2e @dudko.dev/agent-web-element   # Playwright, the element on plain HTML pages
 pnpm nx <target> <project>   # e.g. pnpm nx test @dudko.dev/agent-web
 ```
 
 Projects: `@dudko.dev/agent`, `@dudko.dev/agent-web`, `@dudko.dev/agent-web-ui`, `@dudko.dev/agent-web-react`,
+`@dudko.dev/agent-web-element`,
 `@dudko.dev/test-servers`, `demo`, `app`, `site`, `worker`, `app-sandbox`, `swarm`, `swarm-shared`,
 `swarm-cloudflare`, `swarm-gcp`, `swarm-aws`.
 Targets come from each package's `scripts`: `typecheck`, `format:check`, `format`, `build`, `test`
-(and `test:e2e` in the React package and `app`, `test:integration` in `swarm`, `test:e2e` in `swarm-cloudflare`, `swarm-gcp` and `swarm-aws` - not part of `pnpm check`;
+(and `test:e2e` in the React package, the element and `app`, `test:integration` in `swarm`, `test:e2e` in `swarm-cloudflare`, `swarm-gcp` and `swarm-aws` - not part of `pnpm check`;
 `@dudko.dev/test-servers` has no `build`).
 
 After **any** change to `.ts` / `.tsx`, run the four checks for the packages you touched **and
@@ -197,6 +206,11 @@ tool. Do not infer success from "the change looks right".
   imports `agent-web-ui` directly; the app and the demo keep importing the React package - the
   app takes only the chat's labels from `@dudko.dev/agent-web-ui/locales` (a dev dependency of its
   own, the same `workspace:*` copy).
+- `agent-web-element` builds on the React package's `dist` (a dev dependency, bundled in) and takes
+  `agent-web-ui` as a regular `dependency` (`workspace:*`, imported, never bundled in its npm
+  build) and the core as a peer with the same range. It adds no chat of its own: a change to what
+  the chat does is made in the React package or the ui package, and the element's tests run on it
+  (`pnpm affected`).
 - Tests of the browser packages import from `dist`, the typecheck of the React package reads
   the core's and the ui package's `dist` types, and the demo aliases the React package's `dist`. That is why `build`
   comes first in `nx.json` (`dependsOn`). Do not add `pretest` / `prebuild` scripts that rebuild —
@@ -233,12 +247,13 @@ tool. Do not infer success from "the change looks right".
 - Do not push to `main` directly; work on a branch and open a pull request.
 - Versions are per package (`packages/*/package.json`). Do not bump them as part of a feature
   change — a release is its own pull request that bumps the version of the package(s) to publish.
-- Workflows: `ci.yml` (checks + browser tests); `release.yml` (after CI passes on `main`, publishes
+- Workflows: `ci.yml` (checks + browser tests: the demo, the element, the app, the app under the
+  site's headers); `release.yml` (after CI passes on `main`, publishes
   every package whose version is not on npm yet — `.github/scripts/release-plan.mjs` decides — via
   npm Trusted Publishing, tags `<dir>-v<version>` and creates a GitHub release; a package whose
   run-time `workspace:` dependency is not on npm at the version its tarball will pin is held back
   with a warning until that dependency is - `release-deps.mjs`, tested in `ci.yml`: the React
-  package waits for `agent-web-ui`); `live-model.yml`
+  package and the element wait for `agent-web-ui`); `live-model.yml`
   (the Node agent against a real local model: gates its publish, and runs on PRs that touch its
   dependencies); `swarm.yml` (the swarm example's integration tests against a Postgres service
   and a Temporal dev server, its Docker image built without a push, and its Helm chart's lint /

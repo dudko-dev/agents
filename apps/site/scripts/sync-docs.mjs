@@ -74,6 +74,12 @@ export const PAGES = [
     'The part of the React bindings that needs no React: the headless reducer from agent events to UI state, every UI string, the pure helpers, voice, saved chats, the sandboxed frame and MCP Apps security cores, the sandbox page for a server and the stylesheets - for any front end.',
   ],
   [
+    'packages/agent-web-element/README.md',
+    'element/index',
+    'Web component',
+    'The chat as a standard web component: one <dd-agent-chat> tag for a page on Vue, Angular, Svelte, Solid, Astro or plain HTML - properties, attributes, slots, events, styles and what is inside.',
+  ],
+  [
     'examples/README.md',
     'deploy/index',
     'Deploy the Node agent',
