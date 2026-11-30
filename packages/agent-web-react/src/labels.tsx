@@ -506,6 +506,10 @@ export interface AgentLabels {
   appSandboxBroken: string
   /** The badge while a request of the app waits for the user. */
   appWaiting: string
+  /** The "waiting for you" badge is a button: its title (it takes the focus to the prompt). */
+  appWaitingFocus: string
+  /** The region of an app's prompts drawn in its panel / sheet / full screen chrome. */
+  appPromptsLabel: (server: string) => string
   /** The tag on the tool call an app came with, and the activity summary's count. */
   appTag: string
   appsCount: (n: number) => string
@@ -521,6 +525,8 @@ export interface AgentLabels {
   appMenu: string
   appReload: string
   appOpenPanel: string
+  /** Under an inline app taller than the chat shows inline (`appHeightCap`): it scrolls inside. */
+  appTaller: string
   appHide: string
   /** The note at the bottom of the menu. */
   appServedBy: (server: string, uri: string) => string
@@ -551,6 +557,8 @@ export interface AgentLabels {
   /** The app shown full screen (`<McpAppFrame allowFullscreen>`): the badge, the way back. */
   appFullscreenBadge: string
   appFullscreenExit: string
+  /** The note under an inline app taller than the chat: show it full screen (when it may be). */
+  appFullscreenEnter: string
   /** The key that exits too, shown on the button. */
   appFullscreenKey: string
   /** A file the app asks to save (`<AppRequestPrompt>`). */
@@ -695,7 +703,10 @@ export const defaultLabels: AgentLabels = {
   thinking: 'Thinking',
   toolConsent: 'Tool consent',
   modes: {
-    autopilot: { label: 'Auto', hint: 'Autopilot — run every tool without asking' },
+    autopilot: {
+      label: 'Auto',
+      hint: 'Never ask: every tool runs - the assistant’s and an app’s. Per-tool rules still apply',
+    },
     'ask-writes': {
       label: 'Ask',
       hint: 'Run read-only tools freely; ask before anything that may change state',
@@ -1022,6 +1033,8 @@ export const defaultLabels: AgentLabels = {
   },
   appSandboxBroken: 'The app reloaded its frame, so it was stopped. Reload it to start again.',
   appWaiting: 'waiting for you',
+  appWaitingFocus: 'Go to what the app is waiting for',
+  appPromptsLabel: (server) => `What the app from “${server}” is waiting for`,
   appTag: 'app',
   appsCount: (n) => plural(n, 'app', 'apps'),
   appLoading: 'Loading the app…',
@@ -1033,6 +1046,7 @@ export const defaultLabels: AgentLabels = {
   appMenu: 'App menu',
   appReload: 'Reload app',
   appOpenPanel: 'Open in panel',
+  appTaller: 'Taller than the chat - this app scrolls inside its frame.',
   appHide: 'Hide app',
   appServedBy: (server, uri) =>
     `Served by ${server} as ${uri}. It cannot read this chat, your keys or your files.`,
@@ -1058,6 +1072,7 @@ export const defaultLabels: AgentLabels = {
   appMessageDiscard: 'Discard',
   appFullscreenBadge: 'full screen',
   appFullscreenExit: 'Exit full screen',
+  appFullscreenEnter: 'Full screen',
   appFullscreenKey: 'Esc',
   appDownloadLead: (server) => `The app “${server}” wants to save a file to your device`,
   appDownloadType: (mimeType) => mimeType ?? 'type not given',

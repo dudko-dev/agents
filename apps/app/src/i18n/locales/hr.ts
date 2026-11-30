@@ -657,7 +657,7 @@ const hr: Catalog = {
   'mcp.apps': 'Aplikacije ovog poslužitelja',
   'mcp.appsFor': 'Aplikacije poslužitelja {name}',
   'mcp.appsNote':
-    'Vlastito sučelje alata, prikazano u razgovoru u izoliranom okviru na drugoj stranici (agent-demo-apps.dudko.workers.dev): ne može čitati ovaj razgovor, vaše ključeve ni datoteke. Svaki alat koji želi pokrenuti najprije se traži od vas. Zadano isključeno.',
+    'Vlastito sučelje alata, prikazano u razgovoru u izoliranom okviru na drugoj stranici (agent-demo-apps.dudko.workers.dev): ne može čitati ovaj razgovor, vaše ključeve ni datoteke. Njegovi alati slijede dopuštenje koje ste odabrali za alate: u načinu Auto pokreću se bez pitanja, u načinu Pitaj promjena čeka vaš odgovor, a u načinu Samo čitanje se odbija. Zadano isključeno.',
   'mcp.questionsNote':
     'Tijekom poziva alata poslužitelj vas može zamoliti da ispunite obrazac. Vaš odgovor ide samo tom poslužitelju: nikad asistentu, i ne čuva se.',
   'mcp.err.url':
@@ -784,6 +784,8 @@ const hr: Catalog = {
   'awr.appSandboxBroken':
     'Aplikacija je ponovno učitala svoj okvir, pa je zaustavljena. Ponovno je učitajte da krene ispočetka.',
   'awr.appWaiting': 'čeka vas',
+  'awr.appWaitingFocus': 'Idi na ono što aplikacija čeka',
+  'awr.appPromptsLabel': 'Što čeka aplikacija poslužitelja „{server}”',
   'awr.appTag': 'aplikacija',
   'awr.appsCount': 'Aplikacije: {count}',
   'awr.appLoading': 'Učitavanje aplikacije…',
@@ -795,6 +797,7 @@ const hr: Catalog = {
   'awr.appMenu': 'Izbornik aplikacije',
   'awr.appReload': 'Ponovno učitaj aplikaciju',
   'awr.appOpenPanel': 'Otvori na ploči',
+  'awr.appTaller': 'Viša od razgovora - ova se aplikacija pomiče unutar svog okvira.',
   'awr.appHide': 'Sakrij aplikaciju',
   'awr.appServedBy':
     'Pruža je {server} kao {uri}. Ne može čitati ovaj razgovor, vaše ključeve ni datoteke.',
@@ -823,7 +826,8 @@ const hr: Catalog = {
   'awr.model': 'Model',
   'awr.toolConsent': 'Dopuštenje za alate',
   'awr.mode.autopilot': 'Auto',
-  'awr.mode.autopilotHint': 'Pokreni svaki alat bez pitanja',
+  'awr.mode.autopilotHint':
+    'Nikad ne pitaj: pokreće se svaki alat, asistentov i aplikacijin; pravilo postavljeno za alat i dalje vrijedi',
   'awr.mode.askWrites': 'Pitaj',
   'awr.mode.askWritesHint':
     'Alati koji samo čitaju odmah; pitaj prije svega što pokreće kôd ili mijenja podatke',

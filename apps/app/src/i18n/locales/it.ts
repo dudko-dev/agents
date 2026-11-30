@@ -662,7 +662,7 @@ const it: Catalog = {
   'mcp.apps': 'App di questo server',
   'mcp.appsFor': 'App del server {name}',
   'mcp.appsNote':
-    'L’interfaccia propria di uno strumento, mostrata nella chat in un riquadro isolato su un altro sito (agent-demo-apps.dudko.workers.dev): non può leggere questa chat, le tue chiavi né i tuoi file. Ogni strumento che vuole eseguire viene prima chiesto a te. Disattivato per impostazione predefinita.',
+    'L’interfaccia propria di uno strumento, mostrata nella chat in un riquadro isolato su un altro sito (agent-demo-apps.dudko.workers.dev): non può leggere questa chat, le tue chiavi né i tuoi file. I suoi strumenti seguono il permesso che hai scelto per gli strumenti: in Auto vengono eseguiti senza chiedere, in Chiedi una modifica aspetta la tua risposta, in Sola lettura viene rifiutata. Disattivato per impostazione predefinita.',
   'mcp.questionsNote':
     'Durante una chiamata a uno strumento un server può chiederti di compilare un modulo. La tua risposta va solo a quel server: mai all’assistente, e non viene conservata.',
   'mcp.err.url':
@@ -789,6 +789,8 @@ const it: Catalog = {
   'awr.appSandboxBroken':
     'L’app ha ricaricato il suo riquadro, quindi è stata fermata. Ricaricala per ricominciare.',
   'awr.appWaiting': 'ti aspetta',
+  'awr.appWaitingFocus': 'Vai a ciò che l’app aspetta',
+  'awr.appPromptsLabel': 'Ciò che aspetta l’app del server «{server}»',
   'awr.appTag': 'app',
   'awr.appsCount': 'App: {count}',
   'awr.appLoading': 'Caricamento dell’app…',
@@ -800,6 +802,7 @@ const it: Catalog = {
   'awr.appMenu': 'Menu dell’app',
   'awr.appReload': 'Ricarica l’app',
   'awr.appOpenPanel': 'Apri nel pannello',
+  'awr.appTaller': 'Più alta della chat: questa app scorre dentro il suo riquadro.',
   'awr.appHide': 'Nascondi l’app',
   'awr.appServedBy':
     'Fornita da {server} come {uri}. Non può leggere questa chat, le tue chiavi né i tuoi file.',
@@ -828,7 +831,8 @@ const it: Catalog = {
   'awr.model': 'Modello',
   'awr.toolConsent': 'Permesso per gli strumenti',
   'awr.mode.autopilot': 'Auto',
-  'awr.mode.autopilotHint': 'Esegui ogni strumento senza chiedere',
+  'awr.mode.autopilotHint':
+    'Non chiedere mai: ogni strumento viene eseguito, dell’assistente e di un’app; una regola impostata per uno strumento vale ancora',
   'awr.mode.askWrites': 'Chiedi',
   'awr.mode.askWritesHint':
     'Gli strumenti di sola lettura subito; chiedi prima di tutto ciò che esegue codice o modifica dati',

@@ -852,9 +852,14 @@ What the user sees:
   - a **tool call** - "The app “travel” wants to run `flights.book`", its arguments, "Asked by
     the app, not by the agent. This tool changes data on the server “travel”." - **Allow once**,
     **Always allow**, **Deny**. It is the agent's own consent gate (`useAgent().approveAppToolCall`,
-    the core's `approveAppToolCall`): the same rules and modes, except that an app never writes
-    silently - under autopilot its writes still ask - and "Always allow" given to an app is the
-    app's alone. Read-only tools of its server run without a prompt. Denied, the app gets an
+    the core's `approveAppToolCall`): the same rules and modes as the agent's own calls - under
+    Auto (autopilot) nothing is asked, under Ask a write is, a per-tool rule (`'ask'` / `'deny'`)
+    wins over every mode - and "Always allow" given to an app is the app's alone: that tool, that
+    app (its resource), that connection of its server (`McpAppTool.serverId` - a server removed and
+    another added under the same name inherits nothing), kept for the page's life (`useAgent`'s
+    `appToolGrants`: a rebuilt agent or a remounted chat keeps it, a reload forgets it). It never
+    outranks a refusal: a `'deny'` rule or Read-only added later still refuses. Read-only tools of
+    its server run without a prompt. Denied, the app gets an
     error. While a request waits the frame says "waiting for you";
   - a **link** - "The app “travel” wants to open a link. Open it?" with the address, its **host
     highlighted**, and "Opens in a new tab, outside this chat." It opens only on **Open** (in a new
@@ -876,8 +881,41 @@ What the user sees:
     is told `-1`, MCP's "user rejected"). The answer goes to the app only: it is never in the
     transcript, the memory or the model's context; its tokens count in the header's total.
 
-  While an app shown full screen waits for the user, it goes back inline: a prompt is never under
-  an app.
+  **A prompt is drawn where the app is.** While the app is inline, its prompts are in the
+  transcript, with the agent's. In the panel, the phone's sheet or full screen, they are drawn
+  in THAT chrome - host-drawn, above the frame and outside its box (a flex item of the chrome's
+  own, so the frame never covers it and it never scrolls away with the app's content; tall, it
+  scrolls itself and the app keeps the rest) - and the transcript leaves them out: one card,
+  answered where it is (the same buttons, the same queue, `renderApproval` / `renderAppRequest`
+  apply there too). A request belongs to the FRAME that made it (`ApprovalView.app.frame`): two
+  frames of one app each have their own. When a prompt appears in the chrome, the focus moves to
+  its region (`appPromptsLabel`) - never to a button - and only when the person was in the app
+  (its frame, its chrome) or nowhere: a prompt never takes the focus from the message box. Full
+  screen stays full screen (Esc, Exit and the focus guards as before - the prompt is part of the
+  dialog; full screen is one of the package's dialog layers, so Esc is its only while it is the
+  topmost - a picture or a file opened over it takes the keys, one below it gets none). The "waiting for you" badge is a button that takes the focus to the prompt, wherever
+  it is - the region, or this app's card in the transcript (`appWaitingFocus`).
+
+  **An app's "yes" is armed.** The app chooses WHEN its request appears - while the person types,
+  holds a key, or double-clicks something in the app - and its layout decides where. So every
+  button that says yes to an app (a tool call's **Allow once** / **Always allow**, a link's
+  **Open**, a file's **Save file**, sampling's **Allow once** / **Always for this app**, a
+  message's **Put in the message box**) takes a press only once it has been on screen, uncovered
+  and still for `PROMPT_ARM_MS` (500 ms), as a browser's own permission prompts do; until then it
+  is `aria-disabled` and dimmed. It is disarmed again the moment it moves, is covered or leaves
+  the screen, and the wait starts over. A click counts only when its press began after the
+  arming (a pointerdown, or an Enter / Space keydown, on the button), a key repeat never counts,
+  and a key that does not count is swallowed. The buttons that say no are plain - refusing is
+  never delayed - and the agent's own consent cards are as before. `<ArmedButton>` and the pure
+  `createPromptArming` are exported for a host that draws its own cards.
+
+  Guards: the prompt's box never meets the frame's, a pointer on it is the host's, never the
+  app's (`e2e/apps.spec.ts` - the sheet on a phone at 390 and 320 px, the panel on a wide screen
+  -, `e2e/demo-server-app.spec.ts` - full screen at 1280, 390 and 320 px); keys typed in the
+  message box while an app asks on a timer, Space and Enter held, and a double-click on the app's
+  top edge as the prompt appears approve nothing, and a real click after the arming does
+  (`e2e/apps.spec.ts`); the arming itself, the cards and the frame match in
+  `tests/app-prompts.test.ts`.
 
   One question per app at a time; an app cannot pile prompts up. The consent area keeps one
   order: tool calls (the agent's and the apps'), then what apps ask besides (links, messages),
@@ -910,12 +948,19 @@ approval.app // { server, tool, resourceUri } - an app asks, not the agent
 | `renderAppRequest(request, fallback)` | - | draw a link / message / file / sampling request yourself |
 
 The parts on their own: `<McpAppFrame app host variant? theme? defaultCollapsed? onOpenPanel?
-onClosePanel? showCalls? allowFullscreen?>`, `<McpAppLine app note action onAction>`,
+onClosePanel? showCalls? allowFullscreen? renderPrompts? onDisplayChange? onFocusPrompt?>`
+(`renderPrompts`: the app's pending prompts, drawn in its chrome while it is in the panel or full
+screen - and with it a full-screen app stays full screen while it waits; `onDisplayChange(mode)`:
+it went full screen or back inline; `onFocusPrompt`: the badge's click while the prompt is in the
+transcript), `<McpAppLine app note action onAction>`,
 `<AppRequestPrompt requests onAnswer(id, accept, { always? }) renderRequest?>`,
 `useMcpAppHost({ connection, approve, approvals, sandbox?, downloads?, sampling?, sample? })` (what
 `<AgentChat>` uses: `read`, `callTool`, `openLink`, `message`, `downloadFile` and `sample` (each
 present only when on - absent, the app is not offered it), `requests`, `answer`, `draft`,
-`isWaiting`, `sandbox`; `sample` is `useAgent().sampleForApp`), and `<AgentComposer draft={{ id,
+`isWaiting`, `pendingFor(app)` - its consent requests and other requests, what `renderPrompts`
+draws -, `sandbox`; `isApprovalOfApp(approval, app)` is the match - by the frame a request
+names, else by server and resource; `sample` is `useAgent().sampleForApp`), `<ArmedButton
+onActivate armMs?>` and `createPromptArming(armMs?)` (an app's "yes", above; `PROMPT_ARM_MS`), and `<AgentComposer draft={{ id,
 text }}>` (an accepted message, appended once per `id`, never sent). `<MessageList renderApp
 showApps>` draws `message.apps`. A request is an `AppRequestView` - `kind: 'link' | 'message' |
 'download' | 'sampling'`, with `link`, `text`, `download` (`AppDownloadView`: `{ name, mimeType?,
@@ -989,7 +1034,24 @@ a hostile app, `e2e/apps.spec.ts`):
   `visibility` leaves out `'app'`, is refused before anyone is asked.
 - **The host draws the chrome; the host decides the height.** The label, the controls, the menu and
   every prompt are outside the frame - an app can paint a fake "Allow" inside its box, never on
-  yours. Its size is its wish, clamped to 120 - 800 px.
+  yours. Inline, its height is its whole wish (`ui/notifications/size-changed`): the frame has no
+  scroller of its own, and the transcript is the ONE thing that scrolls - a finger over the app
+  on a phone scrolls the chat. The wish is bounded by 120 px and a cap, `appHeightCap`: three
+  heights of the chat's visible transcript (rounded down to 100 px), never less than 800 px and
+  never more than 6000 - so a phone allows about 1800 px, a desktop window about 2400, and an app
+  that grows forever stops there. The app is told the cap as `containerDimensions.maxHeight`
+  (again in `host-context-changed` when the chat's size changes it, not on every pixel). While a
+  frame is shown its cap only grows (`nextAppHeightCap`): a keyboard, a rotation or a relayout for
+  a touch screen never gives an app that was drawn whole a scroller of its own; a new frame starts
+  from the cap of its moment, and the app is told the cap again only when it grows. The
+  chat's height is the smaller of the transcript's box and the window - a chat that is not given
+  a height grows with its frames, and would otherwise raise the cap with each. An app's size
+  reports are applied once per frame drawn (the last of them), so one that swings its height
+  reflows the transcript at most once a frame. Only an app taller than the cap scrolls inside its
+  frame, and the chrome then says so (`appTaller`) with **Open in panel** - and **Full screen**
+  (`appFullscreenEnter`) where the host allows it (`appFullscreen`) and the app declared it.
+  While a tall frame scrolls by, its head - the host's label and menu - sticks to the top of the
+  transcript: an app cannot pass for the chat over several screens.
 
 What it does **not** do, in this version:
 
@@ -1036,8 +1098,8 @@ in the transcript is kept. Esc works while the focus is on the host's chrome - i
 frame the keys are the app's, which the browser gives your page no way to see - so the button is
 always there; the demo's board takes Esc back itself. `inline` is always granted (the way back
 needs no gesture). Each change reaches the app as `ui/notifications/host-context-changed` -
-`displayMode`, and `containerDimensions` (fixed `width` / `height` full screen, `maxHeight` 800
-inline); a reload starts it inline again. **Picture-in-picture is not offered**: a frame that floats
+`displayMode`, and `containerDimensions` (fixed `width` / `height` full screen, `maxHeight` the
+inline cap, `appHeightCap`); a reload starts it inline again. **Picture-in-picture is not offered**: a frame that floats
 over the chat while the user does something else is the easiest place for an app to pass for the
 host's own interface - a fake prompt, a fake composer - and it would have to stay clear of the
 prompts it may cause. An app asking for `pip` is answered with its current mode.
@@ -1205,12 +1267,12 @@ the whole site (`Domain=example.com`) are the app's to read and to set. Use a do
 when your site has such cookies.
 
 Labels: `appFrom`, `appSandboxed`, `appSandboxedOrigin`, `appSandboxOrigin`, `appSandboxFallback`,
-`appSandboxReasons`, `appSandboxBroken`, `appWaiting`, `appTag`, `appsCount`, `appLoading`, `appFailed`,
-`appUnavailable`, `appHidden`, `appShow`, `appMenu`, `appReload`, `appOpenPanel`, `appHide`,
+`appSandboxReasons`, `appSandboxBroken`, `appWaiting`, `appWaitingFocus`, `appPromptsLabel`, `appTag`, `appsCount`, `appLoading`, `appFailed`,
+`appUnavailable`, `appHidden`, `appShow`, `appMenu`, `appReload`, `appOpenPanel`, `appTaller`, `appHide`,
 `appServedBy`, `appInPanel`, `appBringBack`, `appClosePanel`, `appPanelNote`, `appFrameName`,
 `appRan`, `appRefused`, `approvalLeadApp`, `approvalFromApp`, `appLinkLead`, `appLinkNote`,
 `appLinkOpen`, `appCancel`, `appMessageLead`, `appMessageNote`, `appMessageAccept`,
-`appMessageDiscard`, `appFullscreenBadge`, `appFullscreenExit`, `appFullscreenKey`,
+`appMessageDiscard`, `appFullscreenBadge`, `appFullscreenExit`, `appFullscreenEnter`, `appFullscreenKey`,
 `appDownloadLead`, `appDownloadType`, `appDownloadSize`, `appDownloadSource`, `appDownloadNote`,
 `appDownloadSave`, `appSamplingLead`, `appSamplingSystem`, `appSamplingRole`, `appSamplingImages`,
 `appSamplingTokens`, `appSamplingNote`, `appSamplingAllow`, `appSamplingAlways`, `appSamplingDeny`.
@@ -1770,7 +1832,8 @@ tokens inside an element with class `awr-theme`.
 | `elicitationFields`, `elicitationInitialDraft`, `elicitationFormAnswer`, `elicitationLink`, `formatCountdown` | the elicitation prompt's pure logic ([above](#questions-from-mcp-servers-elicitation)) |
 | `mcpOAuthProviderOptions` | the options the MCP hooks hand the core's OAuth provider for one server (pure; same subpath) |
 | `useMcpAppHost` | MCP Apps: reads an app from its server, puts its tool calls through the agent's gate, holds its link / message / file / sampling requests ([above](#mcp-apps-a-servers-interface-in-the-chat)); `sandbox: { url, timeoutMs? }` runs apps on an origin of their own ([above](#an-app-on-an-origin-of-its-own)); `downloads`, `sampling` + `sample` turn on what an app may ask for besides ([above](#what-an-app-may-ask-for-besides-a-tool-call)). `mcpAppsRouter` (`./mcp`) is the stable `apps` the MCP hooks return |
-| `McpAppBridge`, `buildMcpAppDocument`, `mcpAppCsp`, `appLinkOf`, `appMessageTextOf`, `clampAppHeight` | the frame's security core, pure: the bridge without a DOM, the shell, the policy, the link and message checks |
+| `McpAppBridge`, `buildMcpAppDocument`, `mcpAppCsp`, `appLinkOf`, `appMessageTextOf`, `clampAppHeight`, `appHeightCap`, `nextAppHeightCap` (`APP_MAX_HEIGHT`, `APP_HEIGHT_SCREENS`, `APP_HEIGHT_CEILING`) | the frame's security core, pure: the bridge without a DOM, the shell, the policy, the link and message checks |
+| `createPromptArming`, `PROMPT_ARM_MS` | an app's "yes" button's input protection, pure: armed after 500 ms shown and still, disarmed by a move; a press from before the arming or a key repeat never counts (`<ArmedButton>` reads the screen for it) |
 | `agentStateReducer` | the pure event → UI reducer |
 | `agentStatusOf(state)` | the status `useAgent` returns: `running` while another tab runs the conversation and this one is `ready` / `idle`, else its own |
 | `pendingApprovalsOf(state)` | the consent requests this tab can answer: pending, and not another tab's (`ApprovalView.remote`) - `useAgent`'s `pendingApprovals` |
@@ -1880,14 +1943,14 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
   `stopped` / `cap-per-call` / `cap-per-run` / `unsupported-schema` / `unsupported-mode` /
   `insecure-url` / `invalid-request` / `subagent` / `handler-error` / `invalid-answer` /
   `after-failure` / `no-tool-call`)*, `elicitationDismiss`.
-- **MCP Apps:** `appFrom` *(fn: server)*, `appSandboxed`, `appWaiting`, `appTag`, `appsCount`
+- **MCP Apps:** `appFrom` *(fn: server)*, `appSandboxed`, `appWaiting`, `appWaitingFocus`, `appPromptsLabel` *(fn: server)*, `appTag`, `appsCount`
   *(fn: n)*, `appLoading`, `appFailed` *(fn: reason)*, `appUnavailable` *(fn: server)*, `appHidden`,
-  `appShow`, `appMenu`, `appReload`, `appOpenPanel`, `appHide`, `appServedBy` *(fn: server, uri)*,
+  `appShow`, `appMenu`, `appReload`, `appOpenPanel`, `appTaller`, `appHide`, `appServedBy` *(fn: server, uri)*,
   `appInPanel`, `appBringBack`, `appClosePanel`, `appPanelNote` *(fn: server)*, `appFrameName`
   *(fn: server)*, `appRan` *(fn: names)*, `appRefused`, `approvalLeadApp` *(fn: server)*,
   `approvalFromApp` *(fn: server, readOnly)*, `appLinkLead` *(fn: server)*, `appLinkNote`,
   `appLinkOpen`, `appCancel`, `appMessageLead` *(fn: server)*, `appMessageNote`,
-  `appMessageAccept`, `appMessageDiscard`, `appFullscreenBadge`, `appFullscreenExit`,
+  `appMessageAccept`, `appMessageDiscard`, `appFullscreenBadge`, `appFullscreenExit`, `appFullscreenEnter`,
   `appFullscreenKey`, `appDownloadLead` *(fn: server)*, `appDownloadType` *(fn: mimeType)*,
   `appDownloadSize` *(fn: bytes)*, `appDownloadSource` *(fn: source, server)*, `appDownloadNote`,
   `appDownloadSave`, `appSamplingLead` *(fn: server)*, `appSamplingSystem`, `appSamplingRole`

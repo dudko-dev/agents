@@ -659,7 +659,7 @@ const ro: Catalog = {
   'mcp.apps': 'Aplicațiile acestui server',
   'mcp.appsFor': 'Aplicațiile serverului {name}',
   'mcp.appsNote':
-    'Interfața proprie a unui instrument, afișată în chat într-un cadru izolat pe alt site (agent-demo-apps.dudko.workers.dev): nu poate citi acest chat, cheile sau fișierele dvs. Fiecare instrument pe care vrea să-l ruleze vă este cerut întâi. Dezactivat implicit.',
+    'Interfața proprie a unui instrument, afișată în chat într-un cadru izolat pe alt site (agent-demo-apps.dudko.workers.dev): nu poate citi acest chat, cheile sau fișierele dvs. Instrumentele sale urmează permisiunea aleasă de dvs. pentru instrumente: în Auto rulează fără să întrebe, în Întreabă o schimbare așteaptă răspunsul dvs., iar în Doar citire este refuzată. Dezactivat implicit.',
   'mcp.questionsNote':
     'În timpul unui apel de instrument, un server vă poate cere să completați un formular. Răspunsul merge doar la acel server: niciodată la asistent, și nu este păstrat.',
   'mcp.err.url':
@@ -787,6 +787,8 @@ const ro: Catalog = {
   'awr.appSandboxBroken':
     'Aplicația și-a reîncărcat cadrul, așa că a fost oprită. Reîncărcați-o ca să înceapă din nou.',
   'awr.appWaiting': 'vă așteaptă',
+  'awr.appWaitingFocus': 'Mergi la ce așteaptă aplicația',
+  'awr.appPromptsLabel': 'Ce așteaptă aplicația de la serverul „{server}”',
   'awr.appTag': 'aplicație',
   'awr.appsCount': 'Aplicații: {count}',
   'awr.appLoading': 'Se încarcă aplicația…',
@@ -798,6 +800,7 @@ const ro: Catalog = {
   'awr.appMenu': 'Meniul aplicației',
   'awr.appReload': 'Reîncarcă aplicația',
   'awr.appOpenPanel': 'Deschide în panou',
+  'awr.appTaller': 'Mai înaltă decât chatul - această aplicație derulează în cadrul ei.',
   'awr.appHide': 'Ascunde aplicația',
   'awr.appServedBy':
     'Servită de {server} ca {uri}. Nu poate citi acest chat, cheile sau fișierele dvs.',
@@ -826,7 +829,8 @@ const ro: Catalog = {
   'awr.model': 'Model',
   'awr.toolConsent': 'Permisiune pentru instrumente',
   'awr.mode.autopilot': 'Auto',
-  'awr.mode.autopilotHint': 'Rulează orice instrument fără să întrebe',
+  'awr.mode.autopilotHint':
+    'Nu întreba niciodată: rulează orice instrument, al asistentului și al unei aplicații; o regulă setată pentru un instrument se aplică în continuare',
   'awr.mode.askWrites': 'Întreabă',
   'awr.mode.askWritesHint':
     'Instrumentele care doar citesc rulează direct; întreabă înainte de tot ce rulează cod sau schimbă date',

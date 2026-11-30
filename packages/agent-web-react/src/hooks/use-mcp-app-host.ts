@@ -34,7 +34,16 @@ export interface McpAppsConnectionLike {
   appTool: (
     server: string,
     name: string,
-  ) => { key: string; readOnly: boolean; description?: string; inputSchema?: unknown } | undefined
+  ) =>
+    | {
+        key: string
+        readOnly: boolean
+        description?: string
+        inputSchema?: unknown
+        /** The server's identity on its connection (newer cores): what a grant is kept under. */
+        serverId?: string
+      }
+    | undefined
   callAppTool: (
     server: string,
     name: string,
@@ -131,6 +140,12 @@ export interface McpAppHost {
   /** Whether the app has something waiting for the user (a link, a message, a tool call). */
   isWaiting: (app: AppView) => boolean
   /**
+   * What this app waits for: its tool calls' consent requests (of `approvals`: its server and
+   * resource, while one of its calls is at the gate) and its other requests. A host draws them
+   * where the app is (`<McpAppFrame renderPrompts>`); answered there, they are answered.
+   */
+  pendingFor: (app: AppView) => { approvals: ApprovalView[]; requests: AppRequestView[] }
+  /**
    * Where apps run: on an origin of their own, through the sandbox page at this URL - or, when
    * absent (the default), in an opaque frame. See `McpAppSandboxOptions`.
    */
@@ -140,8 +155,11 @@ export interface McpAppHost {
 export interface UseMcpAppHostOptions {
   /** The connection(s) the apps came from; without one, frames say their server is not connected. */
   connection?: McpAppsConnectionLike
-  /** The agent's consent gate for an app's calls: `useAgent().approveAppToolCall`. */
-  approve?: (call: AppToolCallRequest, signal?: AbortSignal) => Promise<void>
+  /**
+   * The agent's consent gate for an app's calls: `useAgent().approveAppToolCall`. The call carries
+   * `frame` (the asking frame's `AppView.id`) and `serverId` (its connection's identity).
+   */
+  approve?: (call: AppToolCallRequest & { frame?: string }, signal?: AbortSignal) => Promise<void>
   /** The pending consent requests (`useAgent().pendingApprovals`): an app's are its "waiting". */
   approvals?: ApprovalView[]
   /**
@@ -168,6 +186,17 @@ export interface UseMcpAppHostOptions {
 }
 
 let seq = 0
+
+/**
+ * A pending consent request of THIS frame (`ApprovalView.app.frame`, set by `useAgent`); for a
+ * request that names no frame (a host's own gate), one of this app's server and resource.
+ */
+export const isApprovalOfApp = (approval: ApprovalView, app: AppView): boolean =>
+  approval.status === 'pending' &&
+  approval.app !== undefined &&
+  (approval.app.frame !== undefined
+    ? approval.app.frame === app.id
+    : approval.app.server === app.server && approval.app.resourceUri === app.resourceUri)
 
 const refused = (message: string): McpAppRpcError => new McpAppRpcError(MCP_APP_REFUSED, message)
 
@@ -316,6 +345,10 @@ export const useMcpAppHost = ({
             resourceUri: app.resourceUri,
             input: args,
             readOnly: t.readOnly,
+            // The grant is kept for this connection of the server, not its name; the request is
+            // drawn with THIS frame (two frames of one app each have their own).
+            ...(typeof t.serverId === 'string' && t.serverId ? { serverId: t.serverId } : {}),
+            frame: app.id,
           },
           signal,
         )
@@ -402,21 +435,27 @@ export const useMcpAppHost = ({
     [ask],
   )
 
-  const pendingAppServers = useMemo(
-    () =>
-      new Set(
-        approvals
-          .filter((a) => a.app && a.status === 'pending')
-          .map((a) => `${a.app!.server}\u0000${a.app!.resourceUri}`),
+  // This frame's consent requests: by the frame they name - else, for a request that names none,
+  // while one of this frame's calls is at the gate, by its server and resource.
+  const approvalsOf = useCallback(
+    (app: AppView) =>
+      approvals.filter(
+        (a) => isApprovalOfApp(a, app) && (a.app?.frame !== undefined || Boolean(gated[app.id])),
       ),
-    [approvals],
+    [approvals, gated],
   )
 
   const isWaiting = useCallback(
-    (app: AppView) =>
-      requests.some((r) => r.appId === app.id) ||
-      (Boolean(gated[app.id]) && pendingAppServers.has(`${app.server}\u0000${app.resourceUri}`)),
-    [requests, gated, pendingAppServers],
+    (app: AppView) => requests.some((r) => r.appId === app.id) || approvalsOf(app).length > 0,
+    [requests, approvalsOf],
+  )
+
+  const pendingFor = useCallback(
+    (app: AppView) => ({
+      approvals: approvalsOf(app),
+      requests: requests.filter((r) => r.appId === app.id),
+    }),
+    [approvalsOf, requests],
   )
 
   // A new object each render (an inline prop) is the same setting.
@@ -448,6 +487,7 @@ export const useMcpAppHost = ({
       answer,
       draft,
       isWaiting,
+      pendingFor,
       ...(sandboxSetting ? { sandbox: sandboxSetting } : {}),
     }),
     [
@@ -465,6 +505,7 @@ export const useMcpAppHost = ({
       answer,
       draft,
       isWaiting,
+      pendingFor,
       sandboxSetting,
     ],
   )

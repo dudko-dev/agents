@@ -650,7 +650,7 @@ const cs: Catalog = {
   'mcp.apps': 'Aplikace z tohoto serveru',
   'mcp.appsFor': 'Aplikace serveru {name}',
   'mcp.appsNote':
-    'Vlastní rozhraní nástroje, zobrazené v chatu v izolovaném rámci na jiném webu (agent-demo-apps.dudko.workers.dev): nemůže číst tento chat, vaše klíče ani soubory. Každý nástroj, který chce spustit, se nejdřív zeptá vás. Ve výchozím stavu vypnuto.',
+    'Vlastní rozhraní nástroje, zobrazené v chatu v izolovaném rámci na jiném webu (agent-demo-apps.dudko.workers.dev): nemůže číst tento chat, vaše klíče ani soubory. Jeho nástroje se řídí oprávněním, které jste pro nástroje zvolili: v režimu Auto se spouštějí bez ptaní, v režimu Ptát se změna čeká na vaši odpověď a v režimu Jen čtení se odmítne. Ve výchozím stavu vypnuto.',
   'mcp.questionsNote':
     'Během volání nástroje vás server může požádat o vyplnění formuláře. Odpověď jde jen tomu serveru: nikdy asistentovi a neuchovává se.',
   'mcp.err.url':
@@ -781,6 +781,8 @@ const cs: Catalog = {
   'awr.appSandboxBroken':
     'Aplikace znovu načetla svůj rámec, proto byla zastavena. Načtěte ji znovu, aby začala od začátku.',
   'awr.appWaiting': 'čeká na vás',
+  'awr.appWaitingFocus': 'Přejít k tomu, na co aplikace čeká',
+  'awr.appPromptsLabel': 'Na co čeká aplikace ze serveru „{server}“',
   'awr.appTag': 'aplikace',
   'awr.appsCount': 'Aplikace: {count}',
   'awr.appLoading': 'Načítání aplikace…',
@@ -791,6 +793,7 @@ const cs: Catalog = {
   'awr.appMenu': 'Nabídka aplikace',
   'awr.appReload': 'Znovu načíst aplikaci',
   'awr.appOpenPanel': 'Otevřít v panelu',
+  'awr.appTaller': 'Vyšší než chat - tato aplikace se posouvá uvnitř svého rámu.',
   'awr.appHide': 'Skrýt aplikaci',
   'awr.appServedBy':
     'Poskytuje {server} jako {uri}. Nemůže číst tento chat, vaše klíče ani soubory.',
@@ -819,7 +822,8 @@ const cs: Catalog = {
   'awr.model': 'Model',
   'awr.toolConsent': 'Svolení k nástrojům',
   'awr.mode.autopilot': 'Auto',
-  'awr.mode.autopilotHint': 'Spouštět všechny nástroje bez ptaní',
+  'awr.mode.autopilotHint':
+    'Nikdy se neptát: spustí se každý nástroj, asistenta i aplikace; pravidlo nastavené pro nástroj platí dál',
   'awr.mode.askWrites': 'Ptát se',
   'awr.mode.askWritesHint':
     'Nástroje, které jen čtou, hned; ptát se před vším, co spouští kód nebo mění data',

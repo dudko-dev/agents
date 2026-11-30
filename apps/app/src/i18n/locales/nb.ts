@@ -646,7 +646,7 @@ const nb: Catalog = {
   'mcp.apps': 'Apper fra denne serveren',
   'mcp.appsFor': 'Apper fra serveren {name}',
   'mcp.appsNote':
-    'Et verktøys eget grensesnitt, vist i chatten i en avskjermet ramme på et annet nettsted (agent-demo-apps.dudko.workers.dev): det kan ikke lese denne chatten, nøklene eller filene dine. Hvert verktøy det vil kjøre, blir du spurt om først. Av som standard.',
+    'Et verktøys eget grensesnitt, vist i chatten i en avskjermet ramme på et annet nettsted (agent-demo-apps.dudko.workers.dev): det kan ikke lese denne chatten, nøklene eller filene dine. Verktøyene følger tillatelsen du har valgt for verktøy: under Auto kjører de uten å spørre, under Spør venter en endring på svaret ditt, og under Bare lesing blir den avvist. Av som standard.',
   'mcp.questionsNote':
     'Under et verktøykall kan en server be deg fylle ut et skjema. Svaret ditt går bare til den serveren: aldri til assistenten, og det lagres ikke.',
   'mcp.err.url':
@@ -767,6 +767,8 @@ const nb: Catalog = {
   'awr.appSandboxBroken':
     'Appen lastet inn rammen sin på nytt og ble derfor stoppet. Last den inn på nytt for å begynne igjen.',
   'awr.appWaiting': 'venter på deg',
+  'awr.appWaitingFocus': 'Gå til det appen venter på',
+  'awr.appPromptsLabel': 'Det appen fra serveren «{server}» venter på',
   'awr.appTag': 'app',
   'awr.appsCount': 'Apper: {count}',
   'awr.appLoading': 'Laster inn appen…',
@@ -777,6 +779,7 @@ const nb: Catalog = {
   'awr.appMenu': 'Appmeny',
   'awr.appReload': 'Last inn appen på nytt',
   'awr.appOpenPanel': 'Åpne i panelet',
+  'awr.appTaller': 'Høyere enn chatten - denne appen ruller inne i rammen sin.',
   'awr.appHide': 'Skjul appen',
   'awr.appServedBy':
     'Levert av {server} som {uri}. Den kan ikke lese denne chatten, nøklene eller filene dine.',
@@ -805,7 +808,8 @@ const nb: Catalog = {
   'awr.model': 'Modell',
   'awr.toolConsent': 'Tillatelse til verktøy',
   'awr.mode.autopilot': 'Auto',
-  'awr.mode.autopilotHint': 'Kjør alle verktøy uten å spørre',
+  'awr.mode.autopilotHint':
+    'Spør aldri: alle verktøy kjører, assistentens og en apps; en regel satt for et verktøy gjelder fortsatt',
   'awr.mode.askWrites': 'Spør',
   'awr.mode.askWritesHint':
     'Verktøy som bare leser, med en gang; spør før alt som kjører kode eller endrer data',

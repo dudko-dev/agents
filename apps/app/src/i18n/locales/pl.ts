@@ -658,7 +658,7 @@ const pl: Catalog = {
   'mcp.apps': 'Aplikacje z tego serwera',
   'mcp.appsFor': 'Aplikacje serwera {name}',
   'mcp.appsNote':
-    'Własny interfejs narzędzia, pokazany w czacie w odizolowanej ramce na innej witrynie (agent-demo-apps.dudko.workers.dev): nie może czytać tego czatu, Twoich kluczy ani plików. O każde narzędzie, które chce uruchomić, najpierw pyta Ciebie. Domyślnie wyłączone.',
+    'Własny interfejs narzędzia, pokazany w czacie w odizolowanej ramce na innej witrynie (agent-demo-apps.dudko.workers.dev): nie może czytać tego czatu, Twoich kluczy ani plików. Jego narzędzia stosują się do uprawnienia wybranego dla narzędzi: w trybie Auto uruchamiają się bez pytania, w trybie Pytaj zmiana czeka na Twoją odpowiedź, a w trybie Tylko odczyt zostaje odrzucona. Domyślnie wyłączone.',
   'mcp.questionsNote':
     'Podczas wywołania narzędzia serwer może poprosić Cię o wypełnienie formularza. Odpowiedź trafia tylko do tego serwera: nigdy do asystenta, i nie jest przechowywana.',
   'mcp.err.url':
@@ -791,6 +791,8 @@ const pl: Catalog = {
   'awr.appSandboxBroken':
     'Aplikacja przeładowała swoją ramkę, więc została zatrzymana. Przeładuj ją, aby zacząć od nowa.',
   'awr.appWaiting': 'czeka na Ciebie',
+  'awr.appWaitingFocus': 'Przejdź do tego, na co czeka aplikacja',
+  'awr.appPromptsLabel': 'Na co czeka aplikacja z serwera „{server}”',
   'awr.appTag': 'aplikacja',
   'awr.appsCount': 'Aplikacje: {count}',
   'awr.appLoading': 'Ładowanie aplikacji…',
@@ -802,6 +804,7 @@ const pl: Catalog = {
   'awr.appMenu': 'Menu aplikacji',
   'awr.appReload': 'Przeładuj aplikację',
   'awr.appOpenPanel': 'Otwórz w panelu',
+  'awr.appTaller': 'Wyższa niż czat - ta aplikacja przewija się wewnątrz swojej ramki.',
   'awr.appHide': 'Ukryj aplikację',
   'awr.appServedBy':
     'Udostępnia ją {server} jako {uri}. Nie może czytać tego czatu, Twoich kluczy ani plików.',
@@ -830,7 +833,8 @@ const pl: Catalog = {
   'awr.model': 'Model',
   'awr.toolConsent': 'Zgoda na narzędzia',
   'awr.mode.autopilot': 'Auto',
-  'awr.mode.autopilotHint': 'Uruchamiaj każde narzędzie bez pytania',
+  'awr.mode.autopilotHint':
+    'Nigdy nie pytaj: uruchamia się każde narzędzie, asystenta i aplikacji; reguła ustawiona dla narzędzia nadal obowiązuje',
   'awr.mode.askWrites': 'Pytaj',
   'awr.mode.askWritesHint':
     'Narzędzia tylko do odczytu od razu; pytaj przed wszystkim, co uruchamia kod lub zmienia dane',

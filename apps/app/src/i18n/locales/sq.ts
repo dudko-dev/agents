@@ -652,7 +652,7 @@ const sq: Catalog = {
   'mcp.apps': 'Aplikacionet e këtij serveri',
   'mcp.appsFor': 'Aplikacionet e serverit {name}',
   'mcp.appsNote':
-    'Ndërfaqja e vetë një mjeti, e shfaqur në bisedë në një kornizë të izoluar në një sajt tjetër (agent-demo-apps.dudko.workers.dev): nuk mund ta lexojë këtë bisedë, çelësat apo skedarët tuaj. Çdo mjet që dëshiron të ekzekutojë ju kërkohet më parë juve. Joaktiv si parazgjedhje.',
+    'Ndërfaqja e vetë një mjeti, e shfaqur në bisedë në një kornizë të izoluar në një sajt tjetër (agent-demo-apps.dudko.workers.dev): nuk mund ta lexojë këtë bisedë, çelësat apo skedarët tuaj. Mjetet e tij ndjekin lejen që keni zgjedhur për mjetet: nën Auto ekzekutohen pa pyetur, nën Pyet një ndryshim pret përgjigjen tuaj, nën Vetëm lexim refuzohet. Joaktiv si parazgjedhje.',
   'mcp.questionsNote':
     'Gjatë thirrjes së një mjeti, një server mund t’ju kërkojë të plotësoni një formular. Përgjigjja juaj shkon vetëm te ai server: kurrë te asistenti, dhe nuk ruhet.',
   'mcp.err.url':
@@ -774,6 +774,8 @@ const sq: Catalog = {
   'awr.appSandboxBroken':
     'Aplikacioni ringarkoi kornizën e vet, ndaj u ndal. Ringarkojeni që të fillojë nga e para.',
   'awr.appWaiting': 'ju pret',
+  'awr.appWaitingFocus': 'Shko te ajo që pret aplikacioni',
+  'awr.appPromptsLabel': 'Çfarë pret aplikacioni nga serveri “{server}”',
   'awr.appTag': 'aplikacion',
   'awr.appsCount': 'Aplikacione: {count}',
   'awr.appLoading': 'Po ngarkohet aplikacioni…',
@@ -785,6 +787,7 @@ const sq: Catalog = {
   'awr.appMenu': 'Menyja e aplikacionit',
   'awr.appReload': 'Ringarko aplikacionin',
   'awr.appOpenPanel': 'Hape në panel',
+  'awr.appTaller': 'Më e lartë se biseda - ky aplikacion lëviz brenda kornizës së vet.',
   'awr.appHide': 'Fshihe aplikacionin',
   'awr.appServedBy':
     'Shërbehet nga {server} si {uri}. Nuk mund ta lexojë këtë bisedë, çelësat apo skedarët tuaj.',
@@ -814,7 +817,8 @@ const sq: Catalog = {
   'awr.model': 'Modeli',
   'awr.toolConsent': 'Leje për mjetet',
   'awr.mode.autopilot': 'Auto',
-  'awr.mode.autopilotHint': 'Ekzekuto çdo mjet pa pyetur',
+  'awr.mode.autopilotHint':
+    'Mos pyet kurrë: ekzekutohet çdo mjet, i asistentit dhe i një aplikacioni; një rregull i vendosur për një mjet vlen ende',
   'awr.mode.askWrites': 'Pyet',
   'awr.mode.askWritesHint':
     'Mjetet që vetëm lexojnë menjëherë; pyet përpara gjithçkaje që ekzekuton kod ose ndryshon të dhëna',

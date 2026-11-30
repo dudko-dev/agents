@@ -671,7 +671,7 @@ export const en = {
   'mcp.apps': 'Apps from this server',
   'mcp.appsFor': 'Apps of the server {name}',
   'mcp.appsNote':
-    'A tool’s own interface, shown in the chat in a sandboxed frame on another site (agent-demo-apps.dudko.workers.dev): it cannot read this chat, your keys or your files. Every tool it wants to run is asked of you first. Off by default.',
+    'A tool’s own interface, shown in the chat in a sandboxed frame on another site (agent-demo-apps.dudko.workers.dev): it cannot read this chat, your keys or your files. Its tools follow the permission you chose for tools: under Auto they run without asking, under Ask a change waits for your answer, under Read only it is refused. Off by default.',
   'mcp.questionsNote':
     'During a tool call a server may ask you to fill in a form. Your answer goes to that server only: never to the assistant, and it is not kept.',
   'mcp.err.url':
@@ -796,6 +796,8 @@ export const en = {
   'awr.appSandboxBroken':
     'The app reloaded its frame, so it was stopped. Reload it to start again.',
   'awr.appWaiting': 'waiting for you',
+  'awr.appWaitingFocus': 'Go to what the app is waiting for',
+  'awr.appPromptsLabel': 'What the app from the server “{server}” is waiting for',
   'awr.appTag': 'app',
   'awr.appsCount': 'Apps: {count}',
   'awr.appLoading': 'Loading the app…',
@@ -806,6 +808,7 @@ export const en = {
   'awr.appMenu': 'App menu',
   'awr.appReload': 'Reload the app',
   'awr.appOpenPanel': 'Open in the panel',
+  'awr.appTaller': 'Taller than the chat - this app scrolls inside its frame.',
   'awr.appHide': 'Hide the app',
   'awr.appServedBy':
     'Served by {server} as {uri}. It cannot read this chat, your keys or your files.',
@@ -834,7 +837,8 @@ export const en = {
   'awr.model': 'Model',
   'awr.toolConsent': 'Permission to run tools',
   'awr.mode.autopilot': 'Auto',
-  'awr.mode.autopilotHint': 'Run every tool without asking',
+  'awr.mode.autopilotHint':
+    'Never ask: every tool runs, the assistant’s and an app’s; a rule set for a tool still applies',
   'awr.mode.askWrites': 'Ask',
   'awr.mode.askWritesHint':
     'Run tools that only read; ask before anything that runs code or changes data',

@@ -662,7 +662,7 @@ const hu: Catalog = {
   'mcp.apps': 'A kiszolgáló alkalmazásai',
   'mcp.appsFor': 'A(z) {name} kiszolgáló alkalmazásai',
   'mcp.appsNote':
-    'Egy eszköz saját felülete, a csevegésben jelenik meg egy elkülönített keretben, másik webhelyen (agent-demo-apps.dudko.workers.dev): nem olvashatja ezt a csevegést, a kulcsait és a fájljait. Minden eszközt, amelyet futtatna, előbb Öntől kérdez meg. Alapértelmezés szerint ki.',
+    'Egy eszköz saját felülete, a csevegésben jelenik meg egy elkülönített keretben, másik webhelyen (agent-demo-apps.dudko.workers.dev): nem olvashatja ezt a csevegést, a kulcsait és a fájljait. Az eszközei az eszközökre választott engedélyt követik: Auto módban kérdés nélkül futnak, Kérdez módban egy változtatás az Ön válaszára vár, Csak olvasás módban elutasításra kerül. Alapértelmezés szerint ki.',
   'mcp.questionsNote':
     'Egy eszközhívás közben a kiszolgáló megkérheti, hogy töltsön ki egy űrlapot. A válasza csak ahhoz a kiszolgálóhoz megy: soha nem az asszisztenshez, és nem tároljuk.',
   'mcp.err.url':
@@ -786,6 +786,8 @@ const hu: Catalog = {
   'awr.appSandboxBroken':
     'Az alkalmazás újratöltötte a keretét, ezért leállt. Töltse be újra, hogy elölről kezdje.',
   'awr.appWaiting': 'Önre vár',
+  'awr.appWaitingFocus': 'Ugrás arra, amire az alkalmazás vár',
+  'awr.appPromptsLabel': 'Amire a(z) „{server}” kiszolgáló alkalmazása vár',
   'awr.appTag': 'alkalmazás',
   'awr.appsCount': 'Alkalmazások: {count}',
   'awr.appLoading': 'Az alkalmazás betöltése…',
@@ -797,6 +799,7 @@ const hu: Catalog = {
   'awr.appMenu': 'Alkalmazásmenü',
   'awr.appReload': 'Alkalmazás újratöltése',
   'awr.appOpenPanel': 'Megnyitás a panelen',
+  'awr.appTaller': 'Magasabb a csevegésnél - ez az alkalmazás a keretén belül görget.',
   'awr.appHide': 'Alkalmazás elrejtése',
   'awr.appServedBy':
     'Szolgáltatja: {server}, ezen a címen: {uri}. Nem olvashatja ezt a csevegést, a kulcsait és a fájljait.',
@@ -825,7 +828,8 @@ const hu: Catalog = {
   'awr.model': 'Modell',
   'awr.toolConsent': 'Engedély az eszközökhöz',
   'awr.mode.autopilot': 'Auto',
-  'awr.mode.autopilotHint': 'Minden eszközt kérdés nélkül futtat',
+  'awr.mode.autopilotHint':
+    'Soha nem kérdez: minden eszköz fut, az asszisztensé és egy alkalmazásé is; egy eszközre beállított szabály továbbra is érvényes',
   'awr.mode.askWrites': 'Kérdez',
   'awr.mode.askWritesHint':
     'A csak olvasó eszközök azonnal futnak; rákérdez mindenre, ami kódot futtat vagy adatot módosít',

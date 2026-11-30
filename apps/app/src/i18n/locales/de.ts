@@ -671,7 +671,7 @@ const de: Catalog = {
   'mcp.apps': 'Apps dieses Servers',
   'mcp.appsFor': 'Apps des Servers {name}',
   'mcp.appsNote':
-    'Die eigene Oberfläche eines Werkzeugs, im Chat in einem abgeschotteten Rahmen auf einer anderen Website angezeigt (agent-demo-apps.dudko.workers.dev): Sie kann diesen Chat, Ihre Schlüssel und Ihre Dateien nicht lesen. Jedes Werkzeug, das sie ausführen will, wird zuerst Ihnen vorgelegt. Standardmäßig aus.',
+    'Die eigene Oberfläche eines Werkzeugs, im Chat in einem abgeschotteten Rahmen auf einer anderen Website angezeigt (agent-demo-apps.dudko.workers.dev): Sie kann diesen Chat, Ihre Schlüssel und Ihre Dateien nicht lesen. Seine Werkzeuge folgen der Berechtigung, die Sie für Werkzeuge gewählt haben: Unter „Auto“ laufen sie ohne Nachfrage, unter „Fragen“ wartet eine Änderung auf Ihre Antwort, unter „Nur lesen“ wird sie abgelehnt. Standardmäßig aus.',
   'mcp.questionsNote':
     'Während eines Werkzeugaufrufs kann ein Server Sie bitten, ein Formular auszufüllen. Ihre Antwort geht nur an diesen Server: nie an den Assistenten, und sie wird nicht gespeichert.',
   'mcp.err.url':
@@ -797,6 +797,8 @@ const de: Catalog = {
   'awr.appSandboxBroken':
     'Die App hat ihren Rahmen neu geladen und wurde deshalb gestoppt. Laden Sie sie neu, um neu zu beginnen.',
   'awr.appWaiting': 'wartet auf Sie',
+  'awr.appWaitingFocus': 'Zu dem, worauf die App wartet',
+  'awr.appPromptsLabel': 'Worauf die App vom Server „{server}“ wartet',
   'awr.appTag': 'App',
   'awr.appsCount': 'Apps: {count}',
   'awr.appLoading': 'App wird geladen…',
@@ -808,6 +810,7 @@ const de: Catalog = {
   'awr.appMenu': 'App-Menü',
   'awr.appReload': 'App neu laden',
   'awr.appOpenPanel': 'Im Seitenbereich öffnen',
+  'awr.appTaller': 'Höher als der Chat - diese App scrollt in ihrem Rahmen.',
   'awr.appHide': 'App ausblenden',
   'awr.appServedBy':
     'Bereitgestellt von {server} als {uri}. Sie kann diesen Chat, Ihre Schlüssel und Ihre Dateien nicht lesen.',
@@ -836,7 +839,8 @@ const de: Catalog = {
   'awr.model': 'Modell',
   'awr.toolConsent': 'Erlaubnis für Werkzeuge',
   'awr.mode.autopilot': 'Auto',
-  'awr.mode.autopilotHint': 'Jedes Werkzeug ohne Nachfrage ausführen',
+  'awr.mode.autopilotHint':
+    'Nie fragen: Jedes Werkzeug läuft, das des Assistenten wie das einer App; eine Regel für ein Werkzeug gilt weiterhin',
   'awr.mode.askWrites': 'Fragen',
   'awr.mode.askWritesHint':
     'Nur lesende Werkzeuge sofort; vor allem fragen, was Code ausführt oder Daten ändert',

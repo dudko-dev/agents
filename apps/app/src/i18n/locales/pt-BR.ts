@@ -662,7 +662,7 @@ const ptBR: Catalog = {
   'mcp.apps': 'Apps deste servidor',
   'mcp.appsFor': 'Apps do servidor {name}',
   'mcp.appsNote':
-    'A interface própria de uma ferramenta, mostrada no chat em um quadro isolado em outro site (agent-demo-apps.dudko.workers.dev): ela não pode ler este chat, suas chaves nem seus arquivos. Cada ferramenta que ela quiser rodar é perguntada a você antes. Desativado por padrão.',
+    'A interface própria de uma ferramenta, mostrada no chat em um quadro isolado em outro site (agent-demo-apps.dudko.workers.dev): ela não pode ler este chat, suas chaves nem seus arquivos. As ferramentas dela seguem a permissão que você escolheu para ferramentas: no Auto rodam sem perguntar, no Perguntar uma mudança espera a sua resposta e no Só leitura é recusada. Desativado por padrão.',
   'mcp.questionsNote':
     'Durante uma chamada de ferramenta, um servidor pode pedir que você preencha um formulário. Sua resposta vai só para esse servidor: nunca para o assistente, e não é guardada.',
   'mcp.err.url':
@@ -789,6 +789,8 @@ const ptBR: Catalog = {
   'awr.appSandboxBroken':
     'O app recarregou o próprio quadro, por isso foi parado. Recarregue-o para começar de novo.',
   'awr.appWaiting': 'esperando por você',
+  'awr.appWaitingFocus': 'Ir ao que o app está esperando',
+  'awr.appPromptsLabel': 'O que o app do servidor “{server}” está esperando',
   'awr.appTag': 'app',
   'awr.appsCount': 'Apps: {count}',
   'awr.appLoading': 'Carregando o app…',
@@ -800,6 +802,7 @@ const ptBR: Catalog = {
   'awr.appMenu': 'Menu do app',
   'awr.appReload': 'Recarregar o app',
   'awr.appOpenPanel': 'Abrir no painel',
+  'awr.appTaller': 'Mais alta que o chat: este app rola dentro do próprio quadro.',
   'awr.appHide': 'Ocultar o app',
   'awr.appServedBy':
     'Servido por {server} como {uri}. Ele não pode ler este chat, suas chaves nem seus arquivos.',
@@ -828,7 +831,8 @@ const ptBR: Catalog = {
   'awr.model': 'Modelo',
   'awr.toolConsent': 'Permissão para ferramentas',
   'awr.mode.autopilot': 'Auto',
-  'awr.mode.autopilotHint': 'Rodar qualquer ferramenta sem perguntar',
+  'awr.mode.autopilotHint':
+    'Nunca perguntar: qualquer ferramenta roda, do assistente e de um app; uma regra definida para uma ferramenta continua valendo',
   'awr.mode.askWrites': 'Perguntar',
   'awr.mode.askWritesHint':
     'Ferramentas só de leitura na hora; perguntar antes de tudo que rode código ou altere dados',
