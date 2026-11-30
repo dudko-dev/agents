@@ -634,6 +634,8 @@ const ht: Catalog = {
   'awr.appSandboxBroken':
     'Aplikasyon an te rechaje ankadreman l, kidonk yo kanpe l. Rechaje l pou l rekòmanse.',
   'awr.appWaiting': 'ap tann ou',
+  'awr.appWaitingFocus': 'Ale nan sa aplikasyon an ap tann',
+  'awr.appPromptsLabel': 'Sa aplikasyon sèvè “{server}” ap tann',
   'awr.appTag': 'aplikasyon',
   'awr.appsCount': 'Aplikasyon: {count}',
   'awr.appLoading': 'Aplikasyon an ap chaje…',
@@ -644,6 +646,7 @@ const ht: Catalog = {
   'awr.appMenu': 'Meni aplikasyon',
   'awr.appReload': 'Rechaje aplikasyon an',
   'awr.appOpenPanel': 'Louvri nan panno a',
+  'awr.appTaller': 'Pi wo pase chat la - aplikasyon sa a defile andedan ankadreman li.',
   'awr.appHide': 'Kache aplikasyon an',
   'awr.appServedBy': '{server} bay li kòm {uri}. Li pa ka li chat sa a, kle ou yo ni fichye ou yo.',
   'awr.appInPanel': 'louvri nan panno a',

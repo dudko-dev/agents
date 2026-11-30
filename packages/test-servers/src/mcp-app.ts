@@ -157,6 +157,10 @@ ${opts.look === 'themed' ? '<div class="pills"><span class="pill sel">Direct</sp
 <button id="open-link">Airline site</button>
 <button id="message">Ask the agent</button>
 <button id="taller">Taller</button>
+<button id="grow">Grow</button>
+<button id="measure">Measure</button>
+<button id="hold">Hold a seat</button>
+<button id="cancel">Cancel booking</button>
 <button id="admin">Admin tool</button>
 <button id="probe">Run probes</button>
 <button id="spoof">Talk to the page</button>
@@ -166,6 +170,7 @@ ${opts.look === 'themed' ? '<div class="pills"><span class="pill sel">Direct</sp
 <button id="lift">Lift its sandbox</button>
 </div>
 <ul id="probes"></ul>
+<div id="growth"></div>
 <div class="foot">Prices from the travel server's demo data · local times</div>
 <script>
 (() => {
@@ -274,6 +279,22 @@ ${opts.look === 'themed' ? '<div class="pills"><span class="pill sel">Direct</sp
     if (result && !result.isError) show(result)
   })
   $('admin').addEventListener('click', () => void call('flights.admin', {}))
+  // Its two app-only writes: one that changes data (not destructive), one that is destructive.
+  $('hold').addEventListener('click', () => void call('flights.hold', { flight: 'SL 418' }))
+  $('cancel').addEventListener('click', () => void call('flights.cancel', { booking: 'TB-1' }))
+  // Content that really grows (each click 300 px), and what its own document scrolls: a frame as
+  // tall as the app leaves nothing to scroll inside it.
+  $('grow').addEventListener('click', () => {
+    const block = document.createElement('div')
+    block.className = 'grown'
+    block.style.height = '300px'
+    block.textContent = 'more'
+    $('growth').append(block)
+  })
+  $('measure').addEventListener('click', () => {
+    const el = document.scrollingElement || document.documentElement
+    say('scroll: ' + el.scrollHeight + '/' + window.innerHeight)
+  })
   $('open-link').addEventListener('click', async () => {
     say('…')
     try {

@@ -659,6 +659,8 @@ const be: Catalog = {
   'awr.appSandboxBroken':
     'Праграма перазагрузіла сваю рамку, таму яе спынена. Перазагрузіце яе, каб пачаць нанова.',
   'awr.appWaiting': 'чакае вас',
+  'awr.appWaitingFocus': 'Перайсці да таго, чаго чакае праграма',
+  'awr.appPromptsLabel': 'Чаго чакае праграма сервера «{server}»',
   'awr.appTag': 'праграма',
   'awr.appsCount': 'Праграм: {count}',
   'awr.appLoading': 'Загрузка праграмы…',
@@ -669,6 +671,7 @@ const be: Catalog = {
   'awr.appMenu': 'Меню праграмы',
   'awr.appReload': 'Перазагрузіць праграму',
   'awr.appOpenPanel': 'Адкрыць на панэлі',
+  'awr.appTaller': 'Вышэйшая за чат - гэтая праграма пракручваецца ўнутры сваёй рамкі.',
   'awr.appHide': 'Схаваць праграму',
   'awr.appServedBy':
     'Аддаецца серверам {server} як {uri}. Яна не можа чытаць гэты чат, вашы ключы ці файлы.',

@@ -650,6 +650,8 @@ const sv: Catalog = {
   'awr.appSandboxBroken':
     'Appen laddade om sin ram och stoppades därför. Ladda om den för att börja om.',
   'awr.appWaiting': 'väntar på dig',
+  'awr.appWaitingFocus': 'Gå till det appen väntar på',
+  'awr.appPromptsLabel': 'Det appen från servern ”{server}” väntar på',
   'awr.appTag': 'app',
   'awr.appsCount': 'Appar: {count}',
   'awr.appLoading': 'Läser in appen…',
@@ -660,6 +662,7 @@ const sv: Catalog = {
   'awr.appMenu': 'Appmeny',
   'awr.appReload': 'Ladda om appen',
   'awr.appOpenPanel': 'Öppna i panelen',
+  'awr.appTaller': 'Högre än chatten - den här appen rullar inuti sin ram.',
   'awr.appHide': 'Dölj appen',
   'awr.appServedBy':
     'Levereras av {server} som {uri}. Den kan inte läsa den här chatten, dina nycklar eller dina filer.',

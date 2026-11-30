@@ -659,6 +659,8 @@ const cs: Catalog = {
   'awr.appSandboxBroken':
     'Aplikace znovu načetla svůj rámec, proto byla zastavena. Načtěte ji znovu, aby začala od začátku.',
   'awr.appWaiting': 'čeká na vás',
+  'awr.appWaitingFocus': 'Přejít k tomu, na co aplikace čeká',
+  'awr.appPromptsLabel': 'Na co čeká aplikace ze serveru „{server}“',
   'awr.appTag': 'aplikace',
   'awr.appsCount': 'Aplikace: {count}',
   'awr.appLoading': 'Načítání aplikace…',
@@ -669,6 +671,7 @@ const cs: Catalog = {
   'awr.appMenu': 'Nabídka aplikace',
   'awr.appReload': 'Znovu načíst aplikaci',
   'awr.appOpenPanel': 'Otevřít v panelu',
+  'awr.appTaller': 'Vyšší než chat - tato aplikace se posouvá uvnitř svého rámu.',
   'awr.appHide': 'Skrýt aplikaci',
   'awr.appServedBy':
     'Poskytuje {server} jako {uri}. Nemůže číst tento chat, vaše klíče ani soubory.',

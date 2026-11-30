@@ -38,7 +38,8 @@ export type IToolResult = {
 
 /** What a step answers: the final result, or what it still needs. */
 export type ToolOutcome =
-  { result: IToolResult } | { ask?: Record<string, ElicitationRequest>; state?: string }
+  | { result: IToolResult }
+  | { ask?: Record<string, ElicitationRequest>; state?: string }
 
 /** What `requestState` holds once it is opened: which tool minted it, and where that tool is. */
 export interface IStatePayload {

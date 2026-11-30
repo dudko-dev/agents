@@ -47,9 +47,33 @@ export const MCP_APP_PROTOCOL_VERSION = '2026-01-26'
 
 /** An app's frame height, before it says how tall it is. */
 export const APP_DEFAULT_HEIGHT = 360
-/** The frame's height is the host's: the app's wish, clamped to these. */
+/**
+ * The frame's height is the host's: the app's wish, clamped to `APP_MIN_HEIGHT` .. the cap. The
+ * cap is `appHeightCap` of the chat's visible height - a few screens, never less than
+ * `APP_MAX_HEIGHT` - so an app as tall as its content has no scroller of its own inside the
+ * transcript (one scroller: the chat's), and an app that grows forever stops there.
+ */
 export const APP_MIN_HEIGHT = 120
+/** The least the cap is (and the cap where nothing says how tall the chat is). */
 export const APP_MAX_HEIGHT = 800
+/** The cap is this many of the chat's visible heights. */
+export const APP_HEIGHT_SCREENS = 3
+/** ... and never more than this, whatever the screen. */
+export const APP_HEIGHT_CEILING = 6000
+
+/**
+ * The tallest an inline app's frame is drawn, for a chat body (or viewport) `viewHeight` px tall:
+ * `APP_HEIGHT_SCREENS` of it, rounded down to 100 px (the app is told it in
+ * `containerDimensions.maxHeight`, and a resize of a few pixels must not tell it again), at least
+ * `APP_MAX_HEIGHT`, at most `APP_HEIGHT_CEILING`.
+ */
+export const appHeightCap = (viewHeight: number | undefined): number => {
+  if (typeof viewHeight !== 'number' || !Number.isFinite(viewHeight) || viewHeight <= 0) {
+    return APP_MAX_HEIGHT
+  }
+  const screens = Math.floor((viewHeight * APP_HEIGHT_SCREENS) / 100) * 100
+  return Math.min(APP_HEIGHT_CEILING, Math.max(APP_MAX_HEIGHT, screens))
+}
 
 /** At most this many requests of one app wait at once (tool calls, links, messages). */
 export const MCP_APP_MAX_IN_FLIGHT = 3
@@ -60,9 +84,13 @@ export const MCP_APP_MAX_URL_CHARS = 2048
 /** The arguments of a tool call an app makes: at most this many characters as JSON. */
 export const MCP_APP_MAX_ARGS_CHARS = 64_000
 
-export const clampAppHeight = (height: number): number =>
+/** An app's wish for a height, as the frame draws it: within `APP_MIN_HEIGHT` .. `max` (the cap). */
+export const clampAppHeight = (height: number, max: number = APP_MAX_HEIGHT): number =>
   Math.min(
-    APP_MAX_HEIGHT,
+    Math.max(
+      APP_MIN_HEIGHT,
+      Math.min(APP_HEIGHT_CEILING, Number.isFinite(max) ? max : APP_MAX_HEIGHT),
+    ),
     Math.max(APP_MIN_HEIGHT, Math.round(Number.isFinite(height) ? height : APP_DEFAULT_HEIGHT)),
   )
 

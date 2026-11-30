@@ -648,6 +648,8 @@ const gn: Catalog = {
   'awr.appSandboxBroken':
     'Aplicación omyanyhẽjey ijyvyrakuéra, upévare oñemboty. Emyanyhẽjey oñepyrũjey hag̃ua.',
   'awr.appWaiting': 'ohaarõ ndéve',
+  'awr.appWaitingFocus': 'Eho pe aplicación oha’arõvape',
+  'awr.appPromptsLabel': 'Mba’épa oha’arõ aplicación servidor “{server}” mba’e',
   'awr.appTag': 'aplicación',
   'awr.appsCount': 'Aplicación: {count}',
   'awr.appLoading': 'Oñemyanyhẽ aplicación…',
@@ -659,6 +661,7 @@ const gn: Catalog = {
   'awr.appMenu': 'Aplicación poravorã',
   'awr.appReload': 'Emyanyhẽjey aplicación',
   'awr.appOpenPanel': 'Eipe’a panel-pe',
+  'awr.appTaller': 'Ijyvatevéva chat-gui - ko aplicación ojeity ijyvyra ryepýpe.',
   'awr.appHide': 'Emokañy aplicación',
   'awr.appServedBy':
     '{server} ome’ẽ {uri} ramo. Ndaikatúi omoñe’ẽ ko chat, ne llave ni ne marandurenda.',

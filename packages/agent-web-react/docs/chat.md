@@ -965,7 +965,15 @@ a hostile app, `e2e/apps.spec.ts`):
   `visibility` leaves out `'app'`, is refused before anyone is asked.
 - **The host draws the chrome; the host decides the height.** The label, the controls, the menu and
   every prompt are outside the frame - an app can paint a fake "Allow" inside its box, never on
-  yours. Its size is its wish, clamped to 120 - 800 px.
+  yours. Inline, its height is its whole wish (`ui/notifications/size-changed`): the frame has no
+  scroller of its own, and the transcript is the ONE thing that scrolls - a finger over the app
+  on a phone scrolls the chat. The wish is bounded by 120 px and a cap, `appHeightCap`: three
+  heights of the chat's visible transcript (rounded down to 100 px), never less than 800 px and
+  never more than 6000 - so a phone allows about 1800 px, a desktop window about 2400, and an app
+  that grows forever stops there. The app is told the cap as `containerDimensions.maxHeight`
+  (again in `host-context-changed` when the chat's size changes it, not on every pixel). Only an
+  app taller than the cap scrolls inside its frame, and the chrome then says so (`appTaller`)
+  with **Open in panel**.
 
 What it does **not** do, in this version:
 
@@ -1012,8 +1020,8 @@ in the transcript is kept. Esc works while the focus is on the host's chrome - i
 frame the keys are the app's, which the browser gives your page no way to see - so the button is
 always there; the demo's board takes Esc back itself. `inline` is always granted (the way back
 needs no gesture). Each change reaches the app as `ui/notifications/host-context-changed` -
-`displayMode`, and `containerDimensions` (fixed `width` / `height` full screen, `maxHeight` 800
-inline); a reload starts it inline again. **Picture-in-picture is not offered**: a frame that floats
+`displayMode`, and `containerDimensions` (fixed `width` / `height` full screen, `maxHeight` the
+inline cap, `appHeightCap`); a reload starts it inline again. **Picture-in-picture is not offered**: a frame that floats
 over the chat while the user does something else is the easiest place for an app to pass for the
 host's own interface - a fake prompt, a fake composer - and it would have to stay clear of the
 prompts it may cause. An app asking for `pip` is answered with its current mode.
@@ -1181,8 +1189,8 @@ the whole site (`Domain=example.com`) are the app's to read and to set. Use a do
 when your site has such cookies.
 
 Labels: `appFrom`, `appSandboxed`, `appSandboxedOrigin`, `appSandboxOrigin`, `appSandboxFallback`,
-`appSandboxReasons`, `appSandboxBroken`, `appWaiting`, `appTag`, `appsCount`, `appLoading`, `appFailed`,
-`appUnavailable`, `appHidden`, `appShow`, `appMenu`, `appReload`, `appOpenPanel`, `appHide`,
+`appSandboxReasons`, `appSandboxBroken`, `appWaiting`, `appWaitingFocus`, `appPromptsLabel`, `appTag`, `appsCount`, `appLoading`, `appFailed`,
+`appUnavailable`, `appHidden`, `appShow`, `appMenu`, `appReload`, `appOpenPanel`, `appTaller`, `appHide`,
 `appServedBy`, `appInPanel`, `appBringBack`, `appClosePanel`, `appPanelNote`, `appFrameName`,
 `appRan`, `appRefused`, `approvalLeadApp`, `approvalFromApp`, `appLinkLead`, `appLinkNote`,
 `appLinkOpen`, `appCancel`, `appMessageLead`, `appMessageNote`, `appMessageAccept`,
@@ -1661,7 +1669,7 @@ tokens inside an element with class `awr-theme`.
 | `elicitationFields`, `elicitationInitialDraft`, `elicitationFormAnswer`, `elicitationLink`, `formatCountdown` | the elicitation prompt's pure logic ([above](#questions-from-mcp-servers-elicitation)) |
 | `mcpOAuthProviderOptions` | the options the MCP hooks hand the core's OAuth provider for one server (pure; same subpath) |
 | `useMcpAppHost` | MCP Apps: reads an app from its server, puts its tool calls through the agent's gate, holds its link / message / file / sampling requests ([above](#mcp-apps-a-servers-interface-in-the-chat)); `sandbox: { url, timeoutMs? }` runs apps on an origin of their own ([above](#an-app-on-an-origin-of-its-own)); `downloads`, `sampling` + `sample` turn on what an app may ask for besides ([above](#what-an-app-may-ask-for-besides-a-tool-call)). `mcpAppsRouter` (`./mcp`) is the stable `apps` the MCP hooks return |
-| `McpAppBridge`, `buildMcpAppDocument`, `mcpAppCsp`, `appLinkOf`, `appMessageTextOf`, `clampAppHeight` | the frame's security core, pure: the bridge without a DOM, the shell, the policy, the link and message checks |
+| `McpAppBridge`, `buildMcpAppDocument`, `mcpAppCsp`, `appLinkOf`, `appMessageTextOf`, `clampAppHeight`, `appHeightCap` (`APP_MAX_HEIGHT`, `APP_HEIGHT_SCREENS`, `APP_HEIGHT_CEILING`) | the frame's security core, pure: the bridge without a DOM, the shell, the policy, the link and message checks |
 | `agentStateReducer` | the pure event → UI reducer |
 | `agentStatusOf(state)` | the status `useAgent` returns: `running` while another tab runs the conversation and this one is `ready` / `idle`, else its own |
 | `pendingApprovalsOf(state)` | the consent requests this tab can answer: pending, and not another tab's (`ApprovalView.remote`) - `useAgent`'s `pendingApprovals` |
@@ -1766,9 +1774,9 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
   `stopped` / `cap-per-call` / `cap-per-run` / `unsupported-schema` / `unsupported-mode` /
   `insecure-url` / `invalid-request` / `subagent` / `handler-error` / `invalid-answer` /
   `after-failure` / `no-tool-call`)*, `elicitationDismiss`.
-- **MCP Apps:** `appFrom` *(fn: server)*, `appSandboxed`, `appWaiting`, `appTag`, `appsCount`
+- **MCP Apps:** `appFrom` *(fn: server)*, `appSandboxed`, `appWaiting`, `appWaitingFocus`, `appPromptsLabel` *(fn: server)*, `appTag`, `appsCount`
   *(fn: n)*, `appLoading`, `appFailed` *(fn: reason)*, `appUnavailable` *(fn: server)*, `appHidden`,
-  `appShow`, `appMenu`, `appReload`, `appOpenPanel`, `appHide`, `appServedBy` *(fn: server, uri)*,
+  `appShow`, `appMenu`, `appReload`, `appOpenPanel`, `appTaller`, `appHide`, `appServedBy` *(fn: server, uri)*,
   `appInPanel`, `appBringBack`, `appClosePanel`, `appPanelNote` *(fn: server)*, `appFrameName`
   *(fn: server)*, `appRan` *(fn: names)*, `appRefused`, `approvalLeadApp` *(fn: server)*,
   `approvalFromApp` *(fn: server, readOnly)*, `appLinkLead` *(fn: server)*, `appLinkNote`,

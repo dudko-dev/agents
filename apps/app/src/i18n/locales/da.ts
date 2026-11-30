@@ -642,6 +642,8 @@ const da: Catalog = {
   'awr.appSandboxBroken':
     'Appen genindlæste sin ramme og blev derfor stoppet. Genindlæs den for at starte forfra.',
   'awr.appWaiting': 'venter på dig',
+  'awr.appWaitingFocus': 'Gå til det, appen venter på',
+  'awr.appPromptsLabel': 'Det, appen fra serveren “{server}” venter på',
   'awr.appTag': 'app',
   'awr.appsCount': 'Apps: {count}',
   'awr.appLoading': 'Indlæser appen…',
@@ -652,6 +654,7 @@ const da: Catalog = {
   'awr.appMenu': 'Appmenu',
   'awr.appReload': 'Genindlæs appen',
   'awr.appOpenPanel': 'Åbn i panelet',
+  'awr.appTaller': 'Højere end chatten - denne app ruller inde i sin ramme.',
   'awr.appHide': 'Skjul appen',
   'awr.appServedBy':
     'Leveret af {server} som {uri}. Den kan ikke læse denne chat, dine nøgler eller dine filer.',

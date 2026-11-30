@@ -664,6 +664,8 @@ const ptBR: Catalog = {
   'awr.appSandboxBroken':
     'O app recarregou o próprio quadro, por isso foi parado. Recarregue-o para começar de novo.',
   'awr.appWaiting': 'esperando por você',
+  'awr.appWaitingFocus': 'Ir ao que o app está esperando',
+  'awr.appPromptsLabel': 'O que o app do servidor “{server}” está esperando',
   'awr.appTag': 'app',
   'awr.appsCount': 'Apps: {count}',
   'awr.appLoading': 'Carregando o app…',
@@ -675,6 +677,7 @@ const ptBR: Catalog = {
   'awr.appMenu': 'Menu do app',
   'awr.appReload': 'Recarregar o app',
   'awr.appOpenPanel': 'Abrir no painel',
+  'awr.appTaller': 'Mais alta que o chat: este app rola dentro do próprio quadro.',
   'awr.appHide': 'Ocultar o app',
   'awr.appServedBy':
     'Servido por {server} como {uri}. Ele não pode ler este chat, suas chaves nem seus arquivos.',

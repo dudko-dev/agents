@@ -646,6 +646,8 @@ const tr: Catalog = {
   'awr.appSandboxBroken':
     'Uygulama çerçevesini yeniden yükledi, bu yüzden durduruldu. Baştan başlaması için yeniden yükleyin.',
   'awr.appWaiting': 'sizi bekliyor',
+  'awr.appWaitingFocus': 'Uygulamanın beklediği şeye git',
+  'awr.appPromptsLabel': '“{server}” sunucusundaki uygulamanın bekledikleri',
   'awr.appTag': 'uygulama',
   'awr.appsCount': 'Uygulamalar: {count}',
   'awr.appLoading': 'Uygulama yükleniyor…',
@@ -656,6 +658,7 @@ const tr: Catalog = {
   'awr.appMenu': 'Uygulama menüsü',
   'awr.appReload': 'Uygulamayı yeniden yükle',
   'awr.appOpenPanel': 'Panelde aç',
+  'awr.appTaller': 'Sohbetten uzun - bu uygulama kendi çerçevesinin içinde kayar.',
   'awr.appHide': 'Uygulamayı gizle',
   'awr.appServedBy':
     '{server} tarafından {uri} olarak sunuluyor. Bu sohbeti, anahtarlarınızı veya dosyalarınızı okuyamaz.',

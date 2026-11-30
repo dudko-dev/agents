@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ComponentType, CSSProperties, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { VirtualFileSystem } from '@dudko.dev/agent-web'
@@ -519,6 +519,31 @@ const AgentChatInner = ({
     onAppPanel?.(app)
   }
   const appsOn = showApps && Boolean(mcpApps)
+  // Apps shown full screen (by id): their prompts are drawn in that chrome, not the transcript.
+  const [fullApps, setFullApps] = useState<Record<string, AppView>>({})
+  const onAppDisplay = useCallback((app: AppView, mode: string) => {
+    setFullApps((now) => {
+      if (mode === 'fullscreen') return now[app.id] ? now : { ...now, [app.id]: app }
+      if (!now[app.id]) return now
+      const next = { ...now }
+      delete next[app.id]
+      return next
+    })
+  }, [])
+  // The apps away from the transcript - in the panel / sheet, or full screen - and what they wait
+  // for: drawn where the app is, and left out of the transcript (answered there = answered).
+  const awayApps: AppView[] = appsOn
+    ? [
+        ...(panelApp ? [panelApp] : []),
+        ...Object.values(fullApps).filter((a) => a.id !== panelApp?.id),
+      ]
+    : []
+  const awayApprovalIds = new Set<string>()
+  const awayAppIds = new Set<string>()
+  for (const a of awayApps) {
+    awayAppIds.add(a.id)
+    for (const approval of appHost.pendingFor(a).approvals) awayApprovalIds.add(approval.id)
+  }
 
   // Follow the transcript while the user is at the end; leave them be when they moved up to
   // read (hooks/use-follow-scroll.ts). A message of their own takes the view to the end. While no
@@ -539,6 +564,41 @@ const AgentChatInner = ({
       onAppPanel?.(undefined)
     }
   }, [agent.messages, panelApp, onAppPanel])
+  const Approvals = components.ApprovalPrompt ?? ToolApprovalPrompt
+  // An app's prompts in its own chrome (panel, sheet, full screen): the same cards, renderers
+  // and answers as the transcript's.
+  const appPrompts = (app: AppView) => (): ReactNode => {
+    const { approvals, requests } = appHost.pendingFor(app)
+    if (approvals.length === 0 && requests.length === 0) return null
+    return (
+      <>
+        {approvals.length > 0 && (
+          <Approvals
+            approvals={approvals}
+            onApprove={agent.approve}
+            onDeny={agent.deny}
+            showSkillPreview={showSkillPreview}
+            renderApproval={renderApproval}
+          />
+        )}
+        {requests.length > 0 && (
+          <AppRequestPrompt
+            requests={requests}
+            onAnswer={appHost.answer}
+            renderRequest={renderAppRequest}
+          />
+        )}
+      </>
+    )
+  }
+  // Inline, the badge takes the focus to the app's card in the transcript.
+  const focusTranscriptPrompt = () => {
+    const card = bodyRef.current?.querySelector<HTMLElement>(
+      '.awr-approval--app button, .awr-chat__appprompts button',
+    )
+    card?.scrollIntoView?.({ block: 'nearest' })
+    card?.focus()
+  }
   const drawApp = (app: AppView, message: ChatMessage): ReactNode => {
     const built =
       panelApp?.id === app.id ? (
@@ -556,6 +616,9 @@ const AgentChatInner = ({
           defaultCollapsed={appsCollapsed}
           onOpenPanel={panelAllowed ? () => setPanelApp(app) : undefined}
           allowFullscreen={appFullscreen}
+          renderPrompts={appPrompts(app)}
+          onDisplayChange={(mode) => onAppDisplay(app, mode)}
+          onFocusPrompt={focusTranscriptPrompt}
         />
       )
     return renderApp ? renderApp(app, message, built) : built
@@ -570,6 +633,8 @@ const AgentChatInner = ({
         variant="panel"
         onClosePanel={() => setPanelApp(undefined)}
         allowFullscreen={appFullscreen}
+        renderPrompts={appPrompts(panelApp)}
+        onDisplayChange={(mode) => onAppDisplay(panelApp, mode)}
       />
     ) : null
 
@@ -583,7 +648,6 @@ const AgentChatInner = ({
   const Messages = components.MessageList ?? MessageList
   const HistoryList = components.HistoryList ?? ChatHistoryList
   const Files = components.FilesPanel ?? FilesPanel
-  const Approvals = components.ApprovalPrompt ?? ToolApprovalPrompt
   const Elicitations = components.ElicitationPrompt ?? ElicitationPrompt
   const Questions = components.QuestionPrompt ?? QuestionPrompt
 
@@ -771,7 +835,11 @@ const AgentChatInner = ({
             renderImageViewer={renderImageViewer}
           />
           <Approvals
-            approvals={agent.pendingApprovals}
+            approvals={
+              awayApprovalIds.size > 0
+                ? agent.pendingApprovals.filter((a) => !awayApprovalIds.has(a.id))
+                : agent.pendingApprovals
+            }
             onApprove={agent.approve}
             onDeny={agent.deny}
             showSkillPreview={showSkillPreview}
@@ -790,9 +858,14 @@ const AgentChatInner = ({
           )}
           {appsOn && (
             <AppRequestPrompt
-              requests={appHost.requests}
+              requests={
+                awayAppIds.size > 0
+                  ? appHost.requests.filter((r) => !awayAppIds.has(r.appId))
+                  : appHost.requests
+              }
               onAnswer={appHost.answer}
               renderRequest={renderAppRequest}
+              className="awr-chat__appprompts"
             />
           )}
           {showElicitation && elicitations && onElicitationAnswer && (

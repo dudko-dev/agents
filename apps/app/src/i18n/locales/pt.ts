@@ -666,6 +666,8 @@ const pt: Catalog = {
   'awr.appSandboxBroken':
     'A app recarregou a sua moldura, por isso foi parada. Recarregue-a para recomeçar.',
   'awr.appWaiting': 'à sua espera',
+  'awr.appWaitingFocus': 'Ir para o que a app aguarda',
+  'awr.appPromptsLabel': 'O que a app do servidor «{server}» aguarda',
   'awr.appTag': 'app',
   'awr.appsCount': 'Apps: {count}',
   'awr.appLoading': 'A carregar a app…',
@@ -677,6 +679,7 @@ const pt: Catalog = {
   'awr.appMenu': 'Menu da app',
   'awr.appReload': 'Recarregar a app',
   'awr.appOpenPanel': 'Abrir no painel',
+  'awr.appTaller': 'Mais alta do que o chat: esta app desliza dentro da sua moldura.',
   'awr.appHide': 'Ocultar a app',
   'awr.appServedBy':
     'Servida por {server} como {uri}. Não pode ler este chat, as suas chaves nem os seus ficheiros.',

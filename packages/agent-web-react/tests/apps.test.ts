@@ -6,12 +6,15 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import type { AgentEvent } from '@dudko.dev/agent-web'
 import {
   agentStateReducer,
+  APP_HEIGHT_CEILING,
+  APP_HEIGHT_SCREENS,
   APP_MAX_HEIGHT,
   APP_MIN_HEIGHT,
   appLinkOf,
   appMessageTextOf,
   AppRequestPrompt,
   buildMcpAppDocument,
+  appHeightCap,
   clampAppHeight,
   createInitialAgentState,
   defaultLabels,
@@ -27,6 +30,7 @@ import {
   McpAppFrame,
   mcpAppHostCapabilities,
   McpAppLine,
+  isApprovalOfApp,
   McpAppRpcError,
   MessageList,
   ToolApprovalPrompt,
@@ -238,6 +242,27 @@ test('guard height: the app’s wish, clamped to the host’s bounds', () => {
   assert.equal(clampAppHeight(Number.NaN), 360)
   assert.equal(clampAppHeight(432.4), 432)
   assert.equal(APP_MAX_HEIGHT, 800)
+  // Under a cap: the wish up to it, never past the ceiling whatever cap is asked for.
+  assert.equal(clampAppHeight(1500, 1800), 1500)
+  assert.equal(clampAppHeight(9000, 1800), 1800)
+  assert.equal(clampAppHeight(1e9, 1e9), APP_HEIGHT_CEILING)
+  assert.equal(clampAppHeight(1500, Number.NaN), APP_MAX_HEIGHT)
+})
+
+test('guard height cap: three screens of the chat, at least 800, at most 6000, by 100 px', () => {
+  assert.equal(APP_HEIGHT_SCREENS, 3)
+  assert.equal(APP_HEIGHT_CEILING, 6000)
+  // A phone's transcript (~600 px), a desktop's (~800), a tiny one, a huge one.
+  assert.equal(appHeightCap(612), 1800)
+  assert.equal(appHeightCap(800), 2400)
+  assert.equal(appHeightCap(150), APP_MAX_HEIGHT)
+  assert.equal(appHeightCap(5000), APP_HEIGHT_CEILING)
+  // A few pixels of resize do not change what the app is told.
+  assert.equal(appHeightCap(601), appHeightCap(633))
+  // Nothing measured: the floor.
+  assert.equal(appHeightCap(undefined), APP_MAX_HEIGHT)
+  assert.equal(appHeightCap(0), APP_MAX_HEIGHT)
+  assert.equal(appHeightCap(Number.POSITIVE_INFINITY), APP_MAX_HEIGHT)
 })
 
 test('guard link: http(s), a host, no credentials, not too long - the host taken apart for the prompt', () => {
@@ -783,6 +808,7 @@ const host = (patch: Partial<McpAppHost> = {}): McpAppHost => ({
   requests: [],
   answer: () => {},
   isWaiting: () => false,
+  pendingFor: () => ({ approvals: [], requests: [] }),
   ...patch,
 })
 
@@ -816,6 +842,81 @@ test('guard chrome: the app’s label and controls are the host’s, outside any
     }),
   )
   assert.ok(back.includes(L.appInPanel) && back.includes(L.appBringBack))
+})
+
+test('guard prompts where the app is: in the panel the host draws them in its chrome, above the frame, never inside it', () => {
+  const prompt = () =>
+    createElement(ToolApprovalPrompt, {
+      approvals: [
+        {
+          id: 'a1',
+          name: 'travel__flights_hold',
+          input: { flight: 'SL 418' },
+          readOnly: false,
+          status: 'pending',
+          app: { server: 'travel', tool: 'flights.hold', resourceUri: appView.resourceUri },
+        },
+      ],
+      onApprove: () => {},
+      onDeny: () => {},
+    })
+  const waiting = host({ isWaiting: () => true })
+  const panel = html(
+    createElement(McpAppFrame, {
+      app: appView,
+      host: waiting,
+      variant: 'panel',
+      renderPrompts: prompt,
+    }),
+  )
+  const region = panel.indexOf('awr-frame__prompts')
+  assert.ok(region > 0, 'drawn in the panel')
+  assert.ok(panel.includes(L.approvalLeadApp('travel')))
+  // After the host's head, before the app's box (the loading line stands where the well will).
+  assert.ok(region > panel.indexOf('awr-frame__head'))
+  assert.ok(region < panel.indexOf(L.appLoading))
+  assert.doesNotMatch(panel.slice(region), /awr-frame__well[^]*awr-frame__prompts/)
+  // The badge is a button: it takes the focus to the prompt.
+  assert.match(
+    panel,
+    new RegExp(`<button[^>]*class="awr-frame__state"[^>]*>${L.appWaiting}</button>`),
+  )
+  assert.ok(panel.includes(`aria-label="${L.appPromptsLabel('travel')}"`))
+  // Inline: the transcript has the prompt, the frame does not draw it.
+  const inline = html(
+    createElement(McpAppFrame, { app: appView, host: waiting, renderPrompts: prompt }),
+  )
+  assert.doesNotMatch(inline, /awr-frame__prompts/)
+  assert.ok(!inline.includes(L.approvalLeadApp('travel')))
+  // Nothing waiting: no region.
+  const idle = html(
+    createElement(McpAppFrame, {
+      app: appView,
+      host: host(),
+      variant: 'panel',
+      renderPrompts: () => null,
+    }),
+  )
+  assert.doesNotMatch(idle, /awr-frame__prompts/)
+})
+
+test('guard prompts of an app: a request is the app’s by its server and resource, while pending', () => {
+  const base = {
+    id: 'a1',
+    name: 'travel__flights_hold',
+    input: {},
+    readOnly: false,
+    status: 'pending' as const,
+  }
+  const mine = { server: appView.server, tool: 'flights.hold', resourceUri: appView.resourceUri }
+  assert.equal(isApprovalOfApp({ ...base, app: mine }, appView), true)
+  assert.equal(isApprovalOfApp({ ...base }, appView), false, "the model's own call")
+  assert.equal(isApprovalOfApp({ ...base, app: { ...mine, server: 'other' } }, appView), false)
+  assert.equal(
+    isApprovalOfApp({ ...base, app: { ...mine, resourceUri: 'ui://travel/other.html' } }, appView),
+    false,
+  )
+  assert.equal(isApprovalOfApp({ ...base, status: 'approved', app: mine }, appView), false)
 })
 
 test('guard consent labels: a tool call an app asks for says so, with the server’s own tool name', () => {

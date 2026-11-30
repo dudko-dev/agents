@@ -668,6 +668,8 @@ const de: Catalog = {
   'awr.appSandboxBroken':
     'Die App hat ihren Rahmen neu geladen und wurde deshalb gestoppt. Laden Sie sie neu, um neu zu beginnen.',
   'awr.appWaiting': 'wartet auf Sie',
+  'awr.appWaitingFocus': 'Zu dem, worauf die App wartet',
+  'awr.appPromptsLabel': 'Worauf die App vom Server „{server}“ wartet',
   'awr.appTag': 'App',
   'awr.appsCount': 'Apps: {count}',
   'awr.appLoading': 'App wird geladen…',
@@ -679,6 +681,7 @@ const de: Catalog = {
   'awr.appMenu': 'App-Menü',
   'awr.appReload': 'App neu laden',
   'awr.appOpenPanel': 'Im Seitenbereich öffnen',
+  'awr.appTaller': 'Höher als der Chat - diese App scrollt in ihrem Rahmen.',
   'awr.appHide': 'App ausblenden',
   'awr.appServedBy':
     'Bereitgestellt von {server} als {uri}. Sie kann diesen Chat, Ihre Schlüssel und Ihre Dateien nicht lesen.',

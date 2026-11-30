@@ -643,6 +643,8 @@ const nb: Catalog = {
   'awr.appSandboxBroken':
     'Appen lastet inn rammen sin på nytt og ble derfor stoppet. Last den inn på nytt for å begynne igjen.',
   'awr.appWaiting': 'venter på deg',
+  'awr.appWaitingFocus': 'Gå til det appen venter på',
+  'awr.appPromptsLabel': 'Det appen fra serveren «{server}» venter på',
   'awr.appTag': 'app',
   'awr.appsCount': 'Apper: {count}',
   'awr.appLoading': 'Laster inn appen…',
@@ -653,6 +655,7 @@ const nb: Catalog = {
   'awr.appMenu': 'Appmeny',
   'awr.appReload': 'Last inn appen på nytt',
   'awr.appOpenPanel': 'Åpne i panelet',
+  'awr.appTaller': 'Høyere enn chatten - denne appen ruller inne i rammen sin.',
   'awr.appHide': 'Skjul appen',
   'awr.appServedBy':
     'Levert av {server} som {uri}. Den kan ikke lese denne chatten, nøklene eller filene dine.',

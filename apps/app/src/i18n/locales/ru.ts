@@ -664,6 +664,8 @@ const ru: Catalog = {
   'awr.appSandboxBroken':
     'Приложение перезагрузило свою рамку, поэтому оно остановлено. Перезагрузите его, чтобы начать заново.',
   'awr.appWaiting': 'ждёт вас',
+  'awr.appWaitingFocus': 'Перейти к тому, чего ждёт приложение',
+  'awr.appPromptsLabel': 'Чего ждёт приложение сервера «{server}»',
   'awr.appTag': 'приложение',
   'awr.appsCount': 'Приложений: {count}',
   'awr.appLoading': 'Загрузка приложения…',
@@ -674,6 +676,7 @@ const ru: Catalog = {
   'awr.appMenu': 'Меню приложения',
   'awr.appReload': 'Перезагрузить приложение',
   'awr.appOpenPanel': 'Открыть на панели',
+  'awr.appTaller': 'Выше чата - это приложение прокручивается внутри своей рамки.',
   'awr.appHide': 'Скрыть приложение',
   'awr.appServedBy':
     'Отдаётся сервером {server} как {uri}. Оно не может читать этот чат, ваши ключи или файлы.',

@@ -1,4 +1,4 @@
-import { expect, type FrameLocator, type Page } from '@playwright/test'
+import { expect, type FrameLocator, type Locator, type Page } from '@playwright/test'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import type { ILocalMcpServer } from '@dudko.dev/test-servers'
@@ -87,6 +87,24 @@ export const status = (app: FrameLocator) => app.locator('#status')
 /** The origin the demo's sandbox page has in these tests: the page's port under `localhost`. */
 export const sandboxOrigin = (page: Page): string => `http://localhost:${new URL(page.url()).port}`
 
+/** The composer's consent menu, in its order (`AgentComposer`'s `MODES`). */
+const CONSENT_ORDER = ['autopilot', 'ask-writes', 'ask-all', 'read-only'] as const
+export type Consent = (typeof CONSENT_ORDER)[number]
+
+/**
+ * Choose the agent's consent mode in the composer's menu. The demo starts on Auto (autopilot),
+ * which now asks nothing for an app's calls either: a test of an app's consent card picks Ask.
+ */
+export const setConsent = async (page: Page, consent: Consent) => {
+  const chip = page.locator('.awr-mode').first()
+  await chip.click()
+  await page
+    .locator('.awr-menu__item[role="menuitemradio"]')
+    .nth(CONSENT_ORDER.indexOf(consent))
+    .click()
+  await expect(page.locator(`.awr-mode--${consent}`).first()).toBeVisible()
+}
+
 /** Key, the MCP server connected as "travel", a question, the answer with its app. */
 export const openWithApp = async (
   page: Page,
@@ -94,7 +112,8 @@ export const openWithApp = async (
   {
     mode = 'origin',
     reply = script,
-  }: { mode?: AppMode; reply?: (c: GeminiCall) => GeminiReply } = {},
+    consent = 'ask-writes',
+  }: { mode?: AppMode; reply?: (c: GeminiCall) => GeminiReply; consent?: Consent } = {},
 ) => {
   if (mode === 'opaque') await blockSandbox(page)
   const calls = await mockGemini(page, reply)
@@ -112,6 +131,7 @@ export const openWithApp = async (
     'ui://travel/bad.html',
   ])
   await expect(page.locator('.mcp__tool code')).not.toContainText(['travel__flights_refresh'])
+  await setConsent(page, consent)
   await page
     .getByRole('textbox', { name: 'Message' })
     .fill('Find me a flight from Lisbon to Vienna')
@@ -202,4 +222,38 @@ export const expectHostDark = async (page: Page) => {
 export const expectLightCanvas = async (page: Page) => {
   const { edges } = await canvasOf(page)
   for (const edge of edges) expect(lightness(edge)).toBeGreaterThan(230)
+}
+
+/**
+ * The guard of a prompt drawn where the app is: its box does not meet the frame's, it is on the
+ * screen, and a pointer anywhere on it lands on the host's prompt - never on the app's frame.
+ */
+export const expectOutsideFrame = async (page: Page, prompt: Locator, frame: Locator) => {
+  const p = (await prompt.boundingBox())!
+  const f = (await frame.boundingBox())!
+  expect(p.height).toBeGreaterThan(20)
+  const meets =
+    p.x < f.x + f.width && f.x < p.x + p.width && p.y < f.y + f.height && f.y < p.y + p.height
+  expect(meets, `the prompt ${JSON.stringify(p)} meets the frame ${JSON.stringify(f)}`).toBe(false)
+  const view = page.viewportSize()!
+  expect(p.y).toBeGreaterThanOrEqual(0)
+  expect(p.y + Math.min(p.height, 40)).toBeLessThanOrEqual(view.height)
+  const points = [
+    [p.x + p.width / 2, p.y + Math.min(p.height, view.height - p.y) / 2],
+    [p.x + 4, p.y + 4],
+    [p.x + p.width - 4, p.y + 4],
+  ]
+  for (const [x, y] of points) {
+    const hit = await page.evaluate(
+      ([x, y]) => {
+        const el = document.elementFromPoint(x, y)
+        return {
+          prompt: Boolean(el?.closest('[data-testid="app-prompts"]')),
+          frame: el instanceof HTMLIFrameElement,
+        }
+      },
+      [x, y] as const,
+    )
+    expect(hit, `at ${x},${y}`).toEqual({ prompt: true, frame: false })
+  }
 }

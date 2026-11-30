@@ -668,6 +668,8 @@ const pl: Catalog = {
   'awr.appSandboxBroken':
     'Aplikacja przeładowała swoją ramkę, więc została zatrzymana. Przeładuj ją, aby zacząć od nowa.',
   'awr.appWaiting': 'czeka na Ciebie',
+  'awr.appWaitingFocus': 'Przejdź do tego, na co czeka aplikacja',
+  'awr.appPromptsLabel': 'Na co czeka aplikacja z serwera „{server}”',
   'awr.appTag': 'aplikacja',
   'awr.appsCount': 'Aplikacje: {count}',
   'awr.appLoading': 'Ładowanie aplikacji…',
@@ -679,6 +681,7 @@ const pl: Catalog = {
   'awr.appMenu': 'Menu aplikacji',
   'awr.appReload': 'Przeładuj aplikację',
   'awr.appOpenPanel': 'Otwórz w panelu',
+  'awr.appTaller': 'Wyższa niż czat - ta aplikacja przewija się wewnątrz swojej ramki.',
   'awr.appHide': 'Ukryj aplikację',
   'awr.appServedBy':
     'Udostępnia ją {server} jako {uri}. Nie może czytać tego czatu, Twoich kluczy ani plików.',

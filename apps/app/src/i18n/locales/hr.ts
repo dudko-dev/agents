@@ -659,6 +659,8 @@ const hr: Catalog = {
   'awr.appSandboxBroken':
     'Aplikacija je ponovno učitala svoj okvir, pa je zaustavljena. Ponovno je učitajte da krene ispočetka.',
   'awr.appWaiting': 'čeka vas',
+  'awr.appWaitingFocus': 'Idi na ono što aplikacija čeka',
+  'awr.appPromptsLabel': 'Što čeka aplikacija poslužitelja „{server}”',
   'awr.appTag': 'aplikacija',
   'awr.appsCount': 'Aplikacije: {count}',
   'awr.appLoading': 'Učitavanje aplikacije…',
@@ -670,6 +672,7 @@ const hr: Catalog = {
   'awr.appMenu': 'Izbornik aplikacije',
   'awr.appReload': 'Ponovno učitaj aplikaciju',
   'awr.appOpenPanel': 'Otvori na ploči',
+  'awr.appTaller': 'Viša od razgovora - ova se aplikacija pomiče unutar svog okvira.',
   'awr.appHide': 'Sakrij aplikaciju',
   'awr.appServedBy':
     'Pruža je {server} kao {uri}. Ne može čitati ovaj razgovor, vaše ključeve ni datoteke.',

@@ -661,6 +661,8 @@ const bg: Catalog = {
   'awr.appSandboxBroken':
     'Приложението презареди рамката си, затова беше спряно. Презаредете го, за да започне отново.',
   'awr.appWaiting': 'чака вас',
+  'awr.appWaitingFocus': 'Към това, което приложението чака',
+  'awr.appPromptsLabel': 'Какво чака приложението от сървъра „{server}“',
   'awr.appTag': 'приложение',
   'awr.appsCount': 'Приложения: {count}',
   'awr.appLoading': 'Приложението се зарежда…',
@@ -672,6 +674,7 @@ const bg: Catalog = {
   'awr.appMenu': 'Меню на приложението',
   'awr.appReload': 'Презареди приложението',
   'awr.appOpenPanel': 'Отвори в панела',
+  'awr.appTaller': 'По-висока от чата - това приложение се превърта в рамката си.',
   'awr.appHide': 'Скрий приложението',
   'awr.appServedBy':
     'Предоставя се от {server} като {uri}. Не може да чете този чат, ключовете или файловете ви.',

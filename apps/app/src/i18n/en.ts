@@ -673,6 +673,8 @@ export const en = {
   'awr.appSandboxBroken':
     'The app reloaded its frame, so it was stopped. Reload it to start again.',
   'awr.appWaiting': 'waiting for you',
+  'awr.appWaitingFocus': 'Go to what the app is waiting for',
+  'awr.appPromptsLabel': 'What the app from the server “{server}” is waiting for',
   'awr.appTag': 'app',
   'awr.appsCount': 'Apps: {count}',
   'awr.appLoading': 'Loading the app…',
@@ -683,6 +685,7 @@ export const en = {
   'awr.appMenu': 'App menu',
   'awr.appReload': 'Reload the app',
   'awr.appOpenPanel': 'Open in the panel',
+  'awr.appTaller': 'Taller than the chat - this app scrolls inside its frame.',
   'awr.appHide': 'Hide the app',
   'awr.appServedBy':
     'Served by {server} as {uri}. It cannot read this chat, your keys or your files.',

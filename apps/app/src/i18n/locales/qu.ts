@@ -666,6 +666,8 @@ const qu: Catalog = {
   'awr.appSandboxBroken':
     'Aplicacionqa marcunta yapamanta cargarqan, chaymi sayachisqa. Yapamanta cargay qallarinanpaq.',
   'awr.appWaiting': 'suyasunki',
+  'awr.appWaitingFocus': 'Aplicación suyasqanman riy',
+  'awr.appPromptsLabel': '“{server}” servidorpa aplicacionnin ima suyasqan',
   'awr.appTag': 'aplicacion',
   'awr.appsCount': 'Aplicacionkuna: {count}',
   'awr.appLoading': 'Aplicacion cargakuchkan…',
@@ -677,6 +679,7 @@ const qu: Catalog = {
   'awr.appMenu': 'Aplicacionpa menun',
   'awr.appReload': 'Aplicacionta yapamanta cargay',
   'awr.appOpenPanel': 'Panelpi kichay',
+  'awr.appTaller': 'Chatmanta aswan hatun - kay aplicacionqa marcun ukhupi kuyun.',
   'awr.appHide': 'Aplicacionta pakay',
   'awr.appServedBy':
     '{server} {uri} hina qun. Manam kay chatta, llaveykikunata nitaq willañiqiykikunata ñawinchayta atinchu.',

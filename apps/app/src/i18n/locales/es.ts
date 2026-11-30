@@ -670,6 +670,8 @@ const es: Catalog = {
   'awr.appSandboxBroken':
     'La app recargó su marco, así que se detuvo. Recárgala para empezar de nuevo.',
   'awr.appWaiting': 'te espera',
+  'awr.appWaitingFocus': 'Ir a lo que espera la app',
+  'awr.appPromptsLabel': 'Lo que espera la app del servidor «{server}»',
   'awr.appTag': 'app',
   'awr.appsCount': 'Apps: {count}',
   'awr.appLoading': 'Cargando la app…',
@@ -681,6 +683,7 @@ const es: Catalog = {
   'awr.appMenu': 'Menú de la app',
   'awr.appReload': 'Recargar la app',
   'awr.appOpenPanel': 'Abrir en el panel',
+  'awr.appTaller': 'Más alta que el chat: esta app se desplaza dentro de su marco.',
   'awr.appHide': 'Ocultar la app',
   'awr.appServedBy':
     'La sirve {server} como {uri}. No puede leer este chat, tus claves ni tus archivos.',

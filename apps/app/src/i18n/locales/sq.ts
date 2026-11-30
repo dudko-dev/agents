@@ -650,6 +650,8 @@ const sq: Catalog = {
   'awr.appSandboxBroken':
     'Aplikacioni ringarkoi kornizën e vet, ndaj u ndal. Ringarkojeni që të fillojë nga e para.',
   'awr.appWaiting': 'ju pret',
+  'awr.appWaitingFocus': 'Shko te ajo që pret aplikacioni',
+  'awr.appPromptsLabel': 'Çfarë pret aplikacioni nga serveri “{server}”',
   'awr.appTag': 'aplikacion',
   'awr.appsCount': 'Aplikacione: {count}',
   'awr.appLoading': 'Po ngarkohet aplikacioni…',
@@ -661,6 +663,7 @@ const sq: Catalog = {
   'awr.appMenu': 'Menyja e aplikacionit',
   'awr.appReload': 'Ringarko aplikacionin',
   'awr.appOpenPanel': 'Hape në panel',
+  'awr.appTaller': 'Më e lartë se biseda - ky aplikacion lëviz brenda kornizës së vet.',
   'awr.appHide': 'Fshihe aplikacionin',
   'awr.appServedBy':
     'Shërbehet nga {server} si {uri}. Nuk mund ta lexojë këtë bisedë, çelësat apo skedarët tuaj.',

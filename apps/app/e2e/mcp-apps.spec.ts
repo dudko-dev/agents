@@ -259,3 +259,52 @@ test('apps off (the default): nothing declared to the server, no frame in the ch
   await expect(page.locator('.awr-frame--app')).toHaveCount(0)
   expect(asked).toEqual([])
 })
+
+test('an app\'s writes under each mode: Ask asks for both (and "Always allow" outlives the agent the app rebuilds), Auto asks for neither', async ({
+  page,
+  baseURL,
+}) => {
+  await serveSandbox(page, baseURL!)
+  server = await startLocalMcpServer({ cors: '*', appTools: true })
+  await mockGemini(page, script)
+  await open(page, server.url, true)
+  await ask(page)
+  const app = appOf(page)
+  await expect(app.locator('.f')).toHaveCount(3, { timeout: 15_000 })
+  await settled(page)
+  const ran = (name: string) => server!.calls.filter((c) => c.name === name).length
+  const card = page.locator('.awr-approval--app')
+  // Ask (the app's default): the write that is not destructive and the destructive one both ask.
+  await app.getByRole('button', { name: 'Hold a seat' }).click()
+  await expect(card.locator('code')).toHaveText('flights.hold')
+  await card.getByRole('button', { name: 'Always allow' }).click()
+  await expect(app.locator('#status')).toHaveText('ok: held:SL 418')
+  await settled(page)
+  await app.getByRole('button', { name: 'Cancel booking' }).click()
+  await expect(card.locator('code')).toHaveText('flights.cancel')
+  await card.getByRole('button', { name: 'Deny' }).click()
+  await expect(app.locator('#status')).toContainText('refused')
+  expect([ran('flights.hold'), ran('flights.cancel')]).toEqual([1, 0])
+  // To Settings and back: the chat (and its agent) is built again - "Always allow" is the page's.
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('button', { name: 'Back to the chat' }).click()
+  await expect(app.locator('.f')).toHaveCount(3, { timeout: 15_000 })
+  await settled(page)
+  await app.getByRole('button', { name: 'Hold a seat' }).click()
+  await expect(app.locator('#status')).toHaveText('ok: held:SL 418')
+  await expect(card).toHaveCount(0)
+  expect(ran('flights.hold')).toBe(2)
+
+  // Auto: the menu says nothing is asked - and nothing is, the destructive tool included.
+  await page.locator('.awr-mode').first().click()
+  const auto = page.locator('.awr-menu__item[role="menuitemradio"]').first()
+  await expect(auto).toContainText('Never ask: every tool runs, the assistant’s and an app’s')
+  await render(page, 'mcp-app-auto-menu', page.locator('.awr-menu--pop'))
+  await auto.click()
+  await expect(page.locator('.awr-mode--autopilot').first()).toBeVisible()
+  await settled(page)
+  await app.getByRole('button', { name: 'Cancel booking' }).click()
+  await expect(app.locator('#status')).toHaveText('ok: cancelled:TB-1')
+  await expect(card).toHaveCount(0)
+  expect(ran('flights.cancel')).toBe(1)
+})

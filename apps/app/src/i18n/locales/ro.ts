@@ -662,6 +662,8 @@ const ro: Catalog = {
   'awr.appSandboxBroken':
     'Aplicația și-a reîncărcat cadrul, așa că a fost oprită. Reîncărcați-o ca să înceapă din nou.',
   'awr.appWaiting': 'vă așteaptă',
+  'awr.appWaitingFocus': 'Mergi la ce așteaptă aplicația',
+  'awr.appPromptsLabel': 'Ce așteaptă aplicația de la serverul „{server}”',
   'awr.appTag': 'aplicație',
   'awr.appsCount': 'Aplicații: {count}',
   'awr.appLoading': 'Se încarcă aplicația…',
@@ -673,6 +675,7 @@ const ro: Catalog = {
   'awr.appMenu': 'Meniul aplicației',
   'awr.appReload': 'Reîncarcă aplicația',
   'awr.appOpenPanel': 'Deschide în panou',
+  'awr.appTaller': 'Mai înaltă decât chatul - această aplicație derulează în cadrul ei.',
   'awr.appHide': 'Ascunde aplicația',
   'awr.appServedBy':
     'Servită de {server} ca {uri}. Nu poate citi acest chat, cheile sau fișierele dvs.',

@@ -660,6 +660,8 @@ const nl: Catalog = {
   'awr.appSandboxBroken':
     'De app laadde haar frame opnieuw en is daarom gestopt. Laad haar opnieuw om opnieuw te beginnen.',
   'awr.appWaiting': 'wacht op jou',
+  'awr.appWaitingFocus': 'Ga naar waar de app op wacht',
+  'awr.appPromptsLabel': 'Waar de app van de server ‘{server}’ op wacht',
   'awr.appTag': 'app',
   'awr.appsCount': 'Apps: {count}',
   'awr.appLoading': 'App laden…',
@@ -671,6 +673,7 @@ const nl: Catalog = {
   'awr.appMenu': 'App-menu',
   'awr.appReload': 'App opnieuw laden',
   'awr.appOpenPanel': 'In het paneel openen',
+  'awr.appTaller': 'Hoger dan de chat - deze app scrolt binnen zijn frame.',
   'awr.appHide': 'App verbergen',
   'awr.appServedBy':
     'Geleverd door {server} als {uri}. Ze kan deze chat, je sleutels en je bestanden niet lezen.',

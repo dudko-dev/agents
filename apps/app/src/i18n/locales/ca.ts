@@ -668,6 +668,8 @@ const ca: Catalog = {
   'awr.appSandboxBroken':
     'L’app ha recarregat el seu marc, per això s’ha aturat. Recarregueu-la per començar de nou.',
   'awr.appWaiting': 'us espera',
+  'awr.appWaitingFocus': 'Ves al que l’app espera',
+  'awr.appPromptsLabel': 'El que espera l’app del servidor «{server}»',
   'awr.appTag': 'app',
   'awr.appsCount': 'Apps: {count}',
   'awr.appLoading': 'S’està carregant l’app…',
@@ -679,6 +681,7 @@ const ca: Catalog = {
   'awr.appMenu': 'Menú de l’app',
   'awr.appReload': 'Recarrega l’app',
   'awr.appOpenPanel': 'Obre al tauler',
+  'awr.appTaller': 'Més alta que el xat: aquesta app es desplaça dins del seu marc.',
   'awr.appHide': 'Amaga l’app',
   'awr.appServedBy':
     'La serveix {server} com a {uri}. No pot llegir aquest xat, les vostres claus ni els vostres fitxers.',

@@ -662,6 +662,8 @@ const hu: Catalog = {
   'awr.appSandboxBroken':
     'Az alkalmazás újratöltötte a keretét, ezért leállt. Töltse be újra, hogy elölről kezdje.',
   'awr.appWaiting': 'Önre vár',
+  'awr.appWaitingFocus': 'Ugrás arra, amire az alkalmazás vár',
+  'awr.appPromptsLabel': 'Amire a(z) „{server}” kiszolgáló alkalmazása vár',
   'awr.appTag': 'alkalmazás',
   'awr.appsCount': 'Alkalmazások: {count}',
   'awr.appLoading': 'Az alkalmazás betöltése…',
@@ -673,6 +675,7 @@ const hu: Catalog = {
   'awr.appMenu': 'Alkalmazásmenü',
   'awr.appReload': 'Alkalmazás újratöltése',
   'awr.appOpenPanel': 'Megnyitás a panelen',
+  'awr.appTaller': 'Magasabb a csevegésnél - ez az alkalmazás a keretén belül görget.',
   'awr.appHide': 'Alkalmazás elrejtése',
   'awr.appServedBy':
     'Szolgáltatja: {server}, ezen a címen: {uri}. Nem olvashatja ezt a csevegést, a kulcsait és a fájljait.',

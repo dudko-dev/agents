@@ -457,7 +457,7 @@ export { McpAppFrame, McpAppLine } from './components/McpAppFrame.js'
 export type { McpAppFrameProps, McpAppLineProps } from './components/McpAppFrame.js'
 export { AppRequestPrompt } from './components/AppRequestPrompt.js'
 export type { AppRequestPromptProps } from './components/AppRequestPrompt.js'
-export { useMcpAppHost } from './hooks/use-mcp-app-host.js'
+export { isApprovalOfApp, useMcpAppHost } from './hooks/use-mcp-app-host.js'
 export type {
   AppDownloadView,
   AppRequestAnswerOptions,
@@ -468,8 +468,11 @@ export type {
 } from './hooks/use-mcp-app-host.js'
 export {
   APP_DEFAULT_HEIGHT,
+  APP_HEIGHT_CEILING,
+  APP_HEIGHT_SCREENS,
   APP_MAX_HEIGHT,
   APP_MIN_HEIGHT,
+  appHeightCap,
   appDisplayModeAllowed,
   appDownloadOf,
   appDownloadRefusal,

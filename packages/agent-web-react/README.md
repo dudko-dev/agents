@@ -923,7 +923,7 @@ HTML preview's boundary and adds a bridge:
 | a file: one per request, its name sanitized, programs / scripts / HTML / SVG / XML refused by name and type, 20 MB, a linked file read through its own server only, saved by your page as `application/octet-stream` on the click | path tricks, a page or a program saved in the user's name, a fetch to an address the app chose |
 | sampling: the core's rules (text, no tools, caps, a rate per app), the user shown exactly what the model gets, the answer to the app only | an app spending the user's model unasked, or reading the conversation through it |
 | tool calls through the agent's consent gate (writes always ask, "always allow" is the app's alone), only tools of its own server that let apps call them; links only on the user's click; messages only as a draft | an app acting with the user's authority, silently |
-| the label, the controls, the menu and every prompt drawn by the host outside the frame; the height clamped to 120 - 800 px | an app imitating or covering a control of the chat |
+| the label, the controls, the menu and every prompt drawn by the host outside the frame; inline, the height the app's whole wish (one scroller: the transcript) up to a cap of three heights of the chat, at least 800 px, at most 6000 | an app imitating or covering a control of the chat |
 
 That is the default: an opaque origin (no storage or cookies of its own; its requests carry
 `Origin: null`) - stricter than the specification, which asks a web host for a sandbox proxy on a

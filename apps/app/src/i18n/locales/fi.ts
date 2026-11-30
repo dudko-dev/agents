@@ -651,6 +651,8 @@ const fi: Catalog = {
   'awr.appSandboxBroken':
     'Sovellus latasi kehyksensä uudelleen, joten se pysäytettiin. Lataa se uudelleen aloittaaksesi alusta.',
   'awr.appWaiting': 'odottaa sinua',
+  'awr.appWaitingFocus': 'Siirry siihen, mitä sovellus odottaa',
+  'awr.appPromptsLabel': 'Mitä palvelimen ”{server}” sovellus odottaa',
   'awr.appTag': 'sovellus',
   'awr.appsCount': 'Sovelluksia: {count}',
   'awr.appLoading': 'Ladataan sovellusta…',
@@ -662,6 +664,7 @@ const fi: Catalog = {
   'awr.appMenu': 'Sovellusvalikko',
   'awr.appReload': 'Lataa sovellus uudelleen',
   'awr.appOpenPanel': 'Avaa paneelissa',
+  'awr.appTaller': 'Keskustelua korkeampi - tätä sovellusta vieritetään sen kehyksen sisällä.',
   'awr.appHide': 'Piilota sovellus',
   'awr.appServedBy':
     'Tarjoaa {server} nimellä {uri}. Se ei voi lukea tätä keskustelua, avaimiasi eikä tiedostojasi.',

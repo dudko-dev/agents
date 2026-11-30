@@ -3693,3 +3693,52 @@
 .awr-viewer__nav--next {
   right: max(8px, env(safe-area-inset-right, 0px));
 }
+/* An app's prompts where the app is (panel, sheet, full screen): host-drawn chrome ABOVE the
+   frame - a flex item of its own, so the frame's box never meets it, never under the app and never
+   scrolled away with the app's content. It scrolls itself when it is tall; the app keeps the rest. */
+.awr-frame__prompts {
+  position: relative;
+  z-index: 1;
+  flex: 0 1 auto;
+  max-height: 60%;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 8px 10px;
+  border-top: 1px solid color-mix(in srgb, var(--awr-warn) 45%, var(--awr-border));
+  background: var(--awr-bg);
+}
+.awr-frame__prompts:focus {
+  outline: none;
+}
+.awr-frame__prompts .awr-approvals {
+  margin: 0;
+}
+.awr-frame--app.has-prompts .awr-frame__iframe {
+  min-height: 120px;
+}
+button.awr-frame__state {
+  cursor: pointer;
+  background: transparent;
+  font: inherit;
+  font-size: 11px;
+}
+button.awr-frame__state:hover,
+button.awr-frame__state:focus-visible {
+  background: color-mix(in srgb, var(--awr-warn) 14%, transparent);
+}
+.awr-frame__tall {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  padding: 5px 10px;
+  border-top: 1px solid color-mix(in srgb, var(--awr-fg) 14%, var(--awr-border));
+  font-size: 11.5px;
+  color: var(--awr-muted);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.awr-frame__tall .awr-frame__show {
+  margin-left: auto;
+}

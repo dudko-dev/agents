@@ -131,6 +131,12 @@ export interface McpAppHost {
   /** Whether the app has something waiting for the user (a link, a message, a tool call). */
   isWaiting: (app: AppView) => boolean
   /**
+   * What this app waits for: its tool calls' consent requests (of `approvals`: its server and
+   * resource, while one of its calls is at the gate) and its other requests. A host draws them
+   * where the app is (`<McpAppFrame renderPrompts>`); answered there, they are answered.
+   */
+  pendingFor: (app: AppView) => { approvals: ApprovalView[]; requests: AppRequestView[] }
+  /**
    * Where apps run: on an origin of their own, through the sandbox page at this URL - or, when
    * absent (the default), in an opaque frame. See `McpAppSandboxOptions`.
    */
@@ -168,6 +174,13 @@ export interface UseMcpAppHostOptions {
 }
 
 let seq = 0
+
+/** A pending consent request of this app's server and resource (`ApprovalView.app`). */
+export const isApprovalOfApp = (approval: ApprovalView, app: AppView): boolean =>
+  approval.status === 'pending' &&
+  approval.app !== undefined &&
+  approval.app.server === app.server &&
+  approval.app.resourceUri === app.resourceUri
 
 const refused = (message: string): McpAppRpcError => new McpAppRpcError(MCP_APP_REFUSED, message)
 
@@ -419,6 +432,14 @@ export const useMcpAppHost = ({
     [requests, gated, pendingAppServers],
   )
 
+  const pendingFor = useCallback(
+    (app: AppView) => ({
+      approvals: gated[app.id] ? approvals.filter((a) => isApprovalOfApp(a, app)) : [],
+      requests: requests.filter((r) => r.appId === app.id),
+    }),
+    [approvals, requests, gated],
+  )
+
   // A new object each render (an inline prop) is the same setting.
   const sandboxUrl = sandbox?.url
   const sandboxTimeout = sandbox?.timeoutMs
@@ -448,6 +469,7 @@ export const useMcpAppHost = ({
       answer,
       draft,
       isWaiting,
+      pendingFor,
       ...(sandboxSetting ? { sandbox: sandboxSetting } : {}),
     }),
     [
@@ -465,6 +487,7 @@ export const useMcpAppHost = ({
       answer,
       draft,
       isWaiting,
+      pendingFor,
       sandboxSetting,
     ],
   )
