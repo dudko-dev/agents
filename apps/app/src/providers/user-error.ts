@@ -99,7 +99,7 @@ export interface UserError {
  */
 export const toUserError = (err: unknown): UserError => {
   if (err instanceof ProviderError)
-    return { key: errorMessageKey(err.code), params: { status: err.status ?? 0 } }
+    return { key: errorMessageKey(err.code), params: { status: err.status ?? 0, ...err.detail } }
   const text = typeof err === 'string' ? err : err instanceof Error ? err.message : ''
   // First: such a run's error also quotes the marker of the call that was refused.
   const refused = CANNOT_TAKE.exec(text)
@@ -120,6 +120,8 @@ export const toUserError = (err: unknown): UserError => {
         : { key: errorMessageKey('bad-response') }
     }
     const offline = typeof navigator !== 'undefined' && navigator.onLine === false
+    // The person's own server did not answer a run's call: said as that (not "the provider").
+    if (!offline && m[1] === 'local') return { key: 'err.localRun' }
     return { key: errorMessageKey(offline ? 'offline' : 'network') }
   }
   return { key: 'err.run' }

@@ -14,6 +14,9 @@ const fi: Catalog = {
   'prov.deepseek': 'DeepSeek-mallit.',
   'prov.qwen': 'Alibaba Cloudin Qwen-mallit.',
   'prov.kimi': 'Moonshot AI:n Kimi-mallit.',
+  'prov.local':
+    'Oma palvelimesi: Ollama, LM Studio, llama.cpp, vLLM. Yleensä ei avainta; jos se on tällä tietokoneella, mikään ei lähde tietokoneelta.',
+  'prov.localName': 'Paikallinen palvelin',
   'key.title': 'Yhdistä {provider}',
   'key.apiKey': 'API-avain',
   'key.getKey': 'Mistä saat avaimen',
@@ -27,10 +30,51 @@ const fi: Catalog = {
   'key.required': 'Täytä tämä kenttä.',
   'key.region': 'Alue',
   'key.regionHint': 'Avain toimii vain sillä alueella, jolla se on luotu.',
+  'key.baseUrl': 'Palvelimen osoite',
+  'key.baseUrlHint':
+    'Sen OpenAI-yhteensopiva osoite. Pelkkä http vain osoitteissa localhost tai 127.0.0.1.',
+  'key.apiKeyOptional': 'API-avain (valinnainen)',
+  'key.apiKeyOptionalHint': 'Vain jos palvelin vaatii sen. Se lähetetään vain tähän osoitteeseen.',
+  'key.window': 'Konteksti-ikkuna (tokeneina)',
+  'key.windowHint':
+    'Anna ikkuna, jolla palvelin käynnistettiin (alla oleva ohje kertoo miten). Tyhjä: palvelimen ilmoittama, muuten 4 096.',
+  'key.tools': 'Työkalukutsut',
+  'key.toolsHint': 'Jos et ole varma, pidä ensimmäinen: se toimii minkä tahansa mallin kanssa.',
+  'key.images': 'Kuvat',
   'region.international': 'Kansainvälinen',
   'region.singapore': 'Kansainvälinen (Singapore)',
   'region.china': 'Kiina',
   'region.beijing': 'Kiina (Peking)',
+  'opt.toolsPrompted': 'Ohjeiden kautta (mikä tahansa malli)',
+  'opt.toolsNative': 'Natiivi funktiokutsu',
+  'opt.imagesNo': 'Mallit lukevat vain tekstiä',
+  'opt.imagesYes': 'Mallit lukevat myös kuvia',
+  'local.note':
+    'Osoitteen tarkistamiseksi sovellus pyytää palvelimelta sen malliluettelon. Sitten osoite ja avain tallennetaan salattuina tähän selaimeen.',
+  'local.test': 'Testaa yhteys',
+  'local.testing': 'Testataan…',
+  'local.testOk': 'Palvelin osoitteessa {url} vastaa. Malleja: {count} - {models}',
+  'local.help.title': 'Näin käynnistät palvelimesi tätä sivua varten',
+  'local.help.intro':
+    'Sovellus kutsuu palvelinta suoraan tältä sivulta: mikään ei kulje kenenkään muun kautta. Käynnistä palvelin, salli sille tämä sivu ({origin}) ja kirjoita sen osoite yllä.',
+  'local.help.address': 'Osoite:',
+  'local.help.allow': 'Salli sille tämä sivu:',
+  'local.help.ollamaMac': 'macOS-sovellus: suorita tämä ja käynnistä sitten Ollama uudelleen:',
+  'local.help.ollamaLinux':
+    'Linux-palvelu: suorita systemctl edit ollama.service, lisää tämä rivi kohtaan [Service], sitten systemctl daemon-reload ja käynnistä Ollama uudelleen:',
+  'local.help.lmstudioApp':
+    'Sovelluksessa: Developer → Server Settings → Enable CORS. Tai käynnistä palvelin näin:',
+  'local.help.llamaNote':
+    'Se hyväksyy kaikki sivut, ellei sitä ajeta valinnoilla --tools, --agent tai MCP; uudemmat versiot kuuntelevat porttia 9931.',
+  'local.help.window':
+    'Aseta konteksti-ikkuna, jota palvelin todella käyttää (Ollama: OLLAMA_CONTEXT_LENGTH, llama-server: -c, vLLM: --max-model-len).',
+  'local.help.permission':
+    'Chrome, Edge ja Firefox voivat kysyä, saako tämä sivusto käyttää verkkosi laitteita: salli se.',
+  'local.help.safari':
+    'Safari (Mac, iPhone, iPad) ei anna verkkosivuston käyttää tietokoneesi palvelinta: käytä Chromea, Edgeä tai Firefoxia.',
+  'local.help.lan':
+    'Selaimet ja sovelluksen tietoturvakäytäntö hylkäävät palvelimen verkon toisella koneella (http://192.168…): anna sille https-osoite.',
+  'local.help.more': 'Lisää sovelluksen oppaassa',
   'err.unauthorized': 'Tarjoaja ei hyväksynyt avainta (401). Tarkista, että kopioit sen kokonaan.',
   'err.forbidden': 'Avaimella ei ole pääsyä tähän (403). Tarkista sen oikeudet.',
   'err.rateLimited':
@@ -49,6 +93,27 @@ const fi: Catalog = {
   'err.badResponse': 'Tarjoaja vastasi eri tavalla kuin sovellus odotti.',
   'err.invalidCredential':
     'Osa tiedoista ei ole palveluntarjoajan käyttämässä muodossa. Tarkista ne ja yritä uudelleen.',
+  'err.localUnreachable':
+    'Osoitteessa {url} mikään ei vastannut. Tarkista, että palvelin on käynnissä tässä osoitteessa ja portissa. Safarissa verkkosivusto ei pääse tietokoneellesi: käytä Chromea, Edgeä tai Firefoxia.',
+  'err.localCors':
+    'Palvelin osoitteessa {url} vastasi mutta hylkäsi tämän sivun (CORS). Salli sille {origin} - {fix} - ja käynnistä se uudelleen.',
+  'err.localBlocked':
+    'Selain ei anna tämän sivuston käyttää osoitetta {url}. Salli verkon tai tämän laitteen käyttö sivuston asetuksissa (osoiterivin vieressä) ja yritä uudelleen.',
+  'err.localUrlInvalid':
+    'Tämä ei ole palvelimen osoite. Kirjoita esimerkiksi http://localhost:11434/v1.',
+  'err.localUrlScheme': 'Vain http://- ja https://-osoitteita voi käyttää.',
+  'err.localUrlInsecure':
+    'Pelkkä http toimii vain osoitteissa localhost tai 127.0.0.1 (tämä tietokone): muualla selaimet hylkäävät sen https-sivulta, kuten myös sovelluksen tietoturvakäytäntö. Käytä toisen koneen palvelimelle https:ää.',
+  'err.localUrlUserinfo':
+    'Älä laita käyttäjänimeä tai salasanaa osoitteeseen: kirjoita avain sen omaan kenttään.',
+  'err.localUrlQuery': 'Kirjoita osoite ilman merkkejä ? tai #.',
+  'err.localUrlOutside':
+    'Sovellus ei lähettänyt pyyntöä palvelimen osoitteen ({base}) ulkopuolelle: vain se osoite saa avaimen.',
+  'err.localWindow': 'Konteksti-ikkuna on tokenien määrä, vähintään 2 048.',
+  'err.localNoModels':
+    'Palvelin vastaa, mutta siinä ei ole keskustelumallia. Lataa ensin jokin (esimerkiksi ollama pull llama3.2).',
+  'err.localRun':
+    'Paikallinen palvelimesi ei vastannut. Tarkista, että se on yhä käynnissä ja sallii tämän sivun (Asetukset → Tarjoajat → Paikallinen palvelin).',
   'err.run':
     'Vastausta ei voitu viedä loppuun. Yritä uudelleen; jos sama toistuu, tarkista palveluntarjoaja ja sen mallit asetuksista.',
   'tiers.title': 'Mallit',
@@ -913,6 +978,7 @@ const fi: Catalog = {
   'awr.kind.text': 'Teksti',
   'awr.kind.file': 'Tiedosto',
   'awr.fileOpen': 'Avaa {name}',
+  'awr.fileLinkOpen': '{text} - avaa tiedosto {name}',
   'awr.fileDownload': 'Lataa {name}',
   'awr.fileGone': 'ei ole enää tiedostoissa',
   'awr.fileNoPreview': 'Tämäntyyppisellä tiedostolla ei ole esikatselua. Lataa se avataksesi sen.',

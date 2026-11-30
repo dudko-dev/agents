@@ -343,6 +343,11 @@ export interface AgentLabels {
   fileOpen: (name: string) => string
   /** The same button while the preview is open. */
   fileClose: (name: string) => string
+  /**
+   * A link in an answer to a workspace file (`WorkspaceFileLink`): the button's accessible name,
+   * from the link's words and the file's name.
+   */
+  fileLinkOpen: (text: string, name: string) => string
   /** The download button of a chip (accessible name). */
   fileDownload: (name: string) => string
   /** On a chip: the subagent that wrote the file. */
@@ -872,6 +877,7 @@ export const defaultLabels: AgentLabels = {
   },
   fileOpen: (name) => `Open ${name}`,
   fileClose: (name) => `Close preview of ${name}`,
+  fileLinkOpen: (text, name) => (text.trim() === name ? `Open ${name}` : `${text} - open ${name}`),
   fileDownload: (name) => `Download ${name}`,
   fileBy: (name) => `by ${name}`,
   fileGone: 'no longer in the workspace',

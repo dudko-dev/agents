@@ -12,8 +12,8 @@ its own.
 
 - **Everything in the browser.** Each model call goes from the page straight to the provider
   with the user's own key (Google, Anthropic, OpenAI, OpenRouter, DeepSeek, Qwen on Alibaba
-  Cloud Model Studio, Kimi on Moonshot AI). No relay, no proxy, no Worker route of any kind - do
-  not add one. A provider that refuses browser calls is not offered, and never routed around
+  Cloud Model Studio, Kimi on Moonshot AI) - or to the person's own server ("Local server",
+  below). No relay, no proxy, no Worker route of any kind - do not add one. A provider that refuses browser calls is not offered, and never routed around
   (Cloudflare Workers AI / AI Gateway was removed on 2026-11-28: neither endpoint answers a
   browser's preflight; `REMOVED_PROVIDERS`, below).
 - **Keys at rest are the core's vault only**: `IndexedDBVault` (AES-GCM, non-extractable
@@ -502,7 +502,7 @@ its own.
   over the cap, one file at a time, the page gets a turn between two; names that differ only by
   case are made different in the archive).
 - `src/providers/` — one module per provider (`google.ts`, `anthropic.ts`, `openai.ts`,
-  `openrouter.ts`, `deepseek.ts`, `qwen.ts`, `kimi.ts`), each a `ProviderDef`
+  `openrouter.ts`, `deepseek.ts`, `qwen.ts`, `kimi.ts`, `local.ts` - "Local server", below), each a `ProviderDef`
   (`def.ts`: fields, `list`, `chat`, `classify`, `isChat`, `isUnavailable`, `explain`, `image`, `search`, `transcription`, `speech`, `embeddings`; later phases add their factories there); `registry.ts` is a record
   of them - nothing else branches on a provider's name. A region (Qwen, Kimi) is a non-secret
   field of the credential, a `<select>` in the key form (`regionField`), and becomes a host only
@@ -810,7 +810,7 @@ its own.
   `HtmlFilePreview` in place of the package's text preview; `SvgPicture`: an SVG file as an
   `<img>`, never as markup; `HtmlFilePreview`: `HTML_PREVIEW` (`{ scripts: false }`, what
   `ChatScreen` passes as `htmlPreview`) and the panel's frame - see "HTML preview"; `markdown/`: the answers' Markdown - a linear scanner,
-  elements only, links only http(s) / mailto, parses cached by content; `stream.ts` is the answer
+  elements only, links only http(s) / mailto - or a workspace file (below) -, parses cached by content; `stream.ts` is the answer
   WHILE IT IS WRITTEN - see "A streamed answer does not jump"); `src/app.css`.
 - `src/zod-config.ts` — zod `jitless` (its `new Function` probe is a CSP violation), imported first
   wherever zod comes in.
@@ -1018,9 +1018,106 @@ pnpm nx typecheck app && pnpm nx format:check app
   the viewer, the download, a deletion afterwards; 320 / 390 / 1280 px without sideways scroll).
   The listening mic's fill is `--awr-danger`, its icon `--awr-danger-fg` (`var(--c-bg)`: 8:1);
   its name `awr.micListening`.
+- **A link to a workspace file opens it.** In the answers' Markdown a link whose destination is a
+  workspace path is `{ t: 'file' }`, and a code span that is such a path, whole and closed, carries
+  `path` (`parse.ts`: the destination bare - no space, `(`, `<` or `>` in it - or in `<…>` - spaces
+  and parentheses allowed, no `<` -, with an optional `"title"` / `'title'`, one line;
+  percent-decoded BEFORE the React package's `workspacePathOf` - `%2e%2e`, `%2F%2Fhost`, `%5C`
+  refused; `workspaceLinkPath` reads one destination the same way). The scanner stays LINEAR on
+  any text: a destination is read (sliced, decoded, checked) only when it can be one - a bare one
+  holds no `(` and a `<…>` one no `<`, so no character is read for more than two links -, at most
+  `DEST_MAX` (a 512-character path, each character written as `%E2%80%AE`) and with a title of at
+  most `TITLE_MAX`, all found from the lookups, and the `[`s before one `](` share one reading:
+  reading from every `[` took 2 s for 100 KB, 7.6 s for 200 KB. A link's words hold no link of
+  their own (`parseInline`'s `words`: no bare URL, no path - an address as words was an `<a href>`
+  inside the file's control). `Markdown.tsx` draws both with the React package's
+  `WorkspaceFileLink`: the words, link-styled, as a `<span role="button">` (never a `<button>` -
+  one box, a long link jumped to the next line whole - and never an `<a href>`; nothing inside a
+  link's words is a link or a control) only when the transcript's ONE listing has the file (no
+  listing per message), else the words as plain text - no brackets, no address. A click (Enter,
+  Space) opens it in the page: a picture in the viewer, anything else in the chips' preview in a
+  dialog - HTML only in the sandboxed frame with `HTML_PREVIEW`, a Markdown file as the answers'
+  Markdown (its links open further files, the dialog on top taking the keys), an SVG as the chips
+  draw it: `renderFileContent`'s `SvgPicture`, an `<img>` of the SVG, nothing in it runs (its source
+  one tab away). The dialog keeps what it opened (a file deleted meanwhile is said there). Named
+  `awr.fileLinkOpen` (the words and the file's name; `awr.fileOpen` for a code span). Any other
+  destination is what it was (http(s) / mailto a link, the rest the raw text). While streaming a
+  link to a file is its words until its `)` - never its `](`, address or title -, while the address
+  starts with `/` or `<` (`'open'`). Guards: `tests/markdown.test.ts` ("links to workspace files";
+  the `time` block's links with a closing `)` - parsed and while written, in a list item - and the
+  three tests against the same text with its addresses broken), `tests/markdown-stream.test.ts`
+  (titles, `<…>` with parentheses, an address as words), `e2e/workspace-links.spec.ts` (no `<a>`
+  in the answer, the long link's line boxes against its plain words at 320 / 390 / 1280 px, Space
+  and Enter, a Markdown file's link opening a second dialog - Tab and Esc are its own) - each with
+  a mutation check; `LINKS_RENDERS=<dir>` writes the renders.
 - **A picture opens in the app.** The React package's image viewer (`imageViewer`, on by
   default): never a new window - in the installed app that is the browser. Its labels are
   `awr.image*` in every catalog; `e2e/viewer.spec.ts` (also under the site's CSP).
+- **Local server** (`providers/local.ts`, `local-url.ts`, `list/local.ts`; the owner's "local
+  models, phase A", 2026-11-30): the person's own OpenAI-compatible server (Ollama, LM Studio,
+  llama.cpp's `llama-server`, vLLM, any other), called from the page on `@ai-sdk/openai-compatible`
+  like every provider - no relay. Its credential is the form's fields, all in the vault:
+  `baseUrl`, an optional `apiKey`, `window`, `tools` (`prompted` | `native`), `images` (`no` |
+  `yes`). On this computer nothing leaves it; at an https address elsewhere that server gets what
+  any provider gets - never say "nothing leaves" without "on this computer". The guards, each a
+  test in `tests/local.test.ts` (the run's own `toolMode`: `e2e/local-server.spec.ts`) with a
+  mutation check:
+  - The address (`checkLocalUrl`, applied where every URL is made - `localBaseUrlOf` - not only in
+    the form): `http:` / `https:` only; plain http ONLY to `localhost` / `127.0.0.1` - the two
+    loopback names `connect-src` lists, never widened (a LAN `http://192.168.…`, `[::1]`,
+    `0.0.0.0`, `localhost.evil.example` are refused with the reason: mixed content and the CSP);
+    https to any host; no user info, query or fragment; no path → `/v1`; a pasted endpoint is cut
+    to its base - the root when it was the whole path, never `/v1` in its place. Each refusal says
+    its cause: `javascript:1` (`name:digits`, a known scheme) is another scheme, `https:host` (no
+    `//`) a mistyped address.
+  - The key only to that base: the chat model's `fetch` is `guardedFetch` (a URL not under the
+    base - `isUnderBase`: same origin, the base's path - is refused before it leaves, as
+    `local-url-outside`; a `Request` goes on whole, its headers and body kept), on top of
+    `providerFetch`; no key = no `Authorization` header. The listing sends it in a header only.
+  - Why nothing answered (`unreachableError`): the browser's permission refused (`local-blocked`)
+    - asked by the HOST (`addressSpaceOf`: `loopback-network` for this device, `https://localhost`
+    included; `local-network` for a private address or `*.local`; nothing for a public host, which
+    is never said to be blocked). NEVER query the legacy `local-network-access`: it crashes older
+    Chrome's renderer, try / catch cannot stop it (Chrome's LNA guide, read 2026-11-30). Else a
+    plain `no-cors` probe (`probeNoCors`: no key - a no-cors request drops `Authorization` -, no
+    credentials, no referrer) - answered: CORS refused (`local-cors`, with the server's setting
+    guessed by the port, `corsFixFor`); not answered: `local-unreachable` (it also says Safari
+    cannot). A browser refuses a `no-cors` request whose redirect mode is not `follow`, so
+    `providerFetch` follows redirects for a no-cors request with `credentials: 'omit'` and no
+    Authorization - and for nothing else (`tests/mcp.test.ts` pins it).
+  - Safe defaults: `tools: false` (no native tool calls) → the run's `toolMode: 'prompted'`
+    (`runFacts().prompted`; the core's mode is one per run - a run with one such role is prompted
+    throughout; a per-model mode would be a core seam), helpers likewise (`helperConfig`);
+    `vision: false`; the window - the person's, else the listing's (vLLM `max_model_len`;
+    `context_length` & co.; NOT llama-server's `n_ctx_train`, nothing else of its `meta`), else
+    `LOCAL_DEFAULT_WINDOW` (4,096: Ollama's documented default under 24 GiB of VRAM, read
+    2026-11-30 - never more than the server may really use; what Ollama does past it is not
+    checked).
+  - Roles: `localClass` - no family, the version is the size the id names (Smart = the biggest);
+    `RANK_DATA.own`: free (cost 0), quality 2. In Auto across providers `cloud` leads Smart's keys
+    (Smart is never a local model while a cloud one is connected) and `native` (native tool calls)
+    comes next in every tier, before `fits` / `cheap` - and a model without them never takes a
+    role from a native one by being unused (`acrossPicks`): a prompted-only model takes an Auto
+    role only when nothing native is connected, so connecting one never makes a cloud run
+    prompted. With "Auto across providers" off - the person's choice - Auto is the chat
+    provider's own three (`autoPicks`), the local server's included, Smart too.
+  - Its name is a word ("Local server"): `PROVIDERS.local.label` is a getter set by the i18n
+    provider (`setLocalServerName`), so every place that shows a provider's name shows it
+    translated. The key form shows its help (`LocalServerHelp`: each server's setting with the
+    page's origin; the sentences around the commands are `local.help.*`, the commands and
+    LM Studio's own menu words are not translated) and "Test connection" (`ProviderDef.form`:
+    lists, stores nothing; says the address as used, how many models and the first few).
+  - `e2e/local-server.spec.ts` runs a scripted OpenAI-compatible HTTP server on loopback
+    (`e2e/local-llm.ts`, another port than the app: CORS applies): connect, list, a turn in the
+    prompted mode (no `tools` in any body; `find_tools` then `fs_list` as text), the key only to
+    it, CORS refused / nothing listening / refused addresses in words, the form at 320 / 390 /
+    1280 px (`LOCAL_RENDERS=<dir>` writes the form, a test that answered and CORS refused, dark,
+    at 320 / 390 / 1280). Under `test:e2e:site`: no CSP violation. It runs on an http loopback page, so the
+    real path - an https page calling `http://localhost` (mixed content, Chrome's Local Network
+    Access prompt, `targetAddressSpace`, which the app does not set) - is NOT checked here: check
+    it once in a real browser.
+  How to run each server for the app, what was checked (with the source and date) and what was
+  not: the README's "A local server".
 - A new image provider: `ProviderDef.image` (`is`, `rank`, `references` - from its docs, dated -, `build`) with
   `capabilities: CHAT_AND_IMAGES`, its listing keeping the image models (bump `LISTING_SCHEMA` in
   `models/tiers.ts` when what is kept of a listing changes: stored listings are then read again),

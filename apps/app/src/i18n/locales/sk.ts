@@ -14,6 +14,9 @@ const sk: Catalog = {
   'prov.deepseek': 'Modely DeepSeek.',
   'prov.qwen': 'Modely Qwen od Alibaba Cloud.',
   'prov.kimi': 'Modely Kimi od Moonshot AI.',
+  'prov.local':
+    'Váš vlastný server: Ollama, LM Studio, llama.cpp, vLLM. Zvyčajne bez kľúča; ak beží na tomto počítači, nič neopustí počítač.',
+  'prov.localName': 'Lokálny server',
   'key.title': 'Pripojiť: {provider}',
   'key.apiKey': 'Kľúč API',
   'key.getKey': 'Kde získať kľúč',
@@ -27,10 +30,51 @@ const sk: Catalog = {
   'key.required': 'Vyplňte toto pole.',
   'key.region': 'Región',
   'key.regionHint': 'Kľúč funguje len v regióne, v ktorom bol vytvorený.',
+  'key.baseUrl': 'Adresa servera',
+  'key.baseUrlHint':
+    'Jeho adresa kompatibilná s OpenAI. Obyčajné http len na localhost alebo 127.0.0.1.',
+  'key.apiKeyOptional': 'Kľúč API (voliteľný)',
+  'key.apiKeyOptionalHint': 'Len ak ho server vyžaduje. Posiela sa iba na túto adresu.',
+  'key.window': 'Kontextové okno (tokeny)',
+  'key.windowHint':
+    'Zadajte okno, s ktorým bol server spustený (ako, povie pomocník nižšie). Prázdne: čo uvádza server, inak 4 096.',
+  'key.tools': 'Volania nástrojov',
+  'key.toolsHint': 'Ak si nie ste istí, nechajte prvú: funguje s akýmkoľvek modelom.',
+  'key.images': 'Obrázky',
   'region.international': 'Medzinárodný',
   'region.singapore': 'Medzinárodný (Singapur)',
   'region.china': 'Čína',
   'region.beijing': 'Čína (Peking)',
+  'opt.toolsPrompted': 'Pomocou pokynov (akýkoľvek model)',
+  'opt.toolsNative': 'Natívne volanie funkcií',
+  'opt.imagesNo': 'Modely čítajú len text',
+  'opt.imagesYes': 'Modely čítajú aj obrázky',
+  'local.note':
+    'Na overenie adresy si aplikácia vyžiada od servera zoznam modelov. Adresa a kľúč sa potom uložia zašifrované v tomto prehliadači.',
+  'local.test': 'Otestovať pripojenie',
+  'local.testing': 'Testujem…',
+  'local.testOk': 'Server na {url} odpovedá. Modely: {count} - {models}',
+  'local.help.title': 'Ako spustiť server pre túto stránku',
+  'local.help.intro':
+    'Aplikácia volá server priamo z tejto stránky: nič nejde cez nikoho iného. Spustite server, povoľte mu túto stránku ({origin}) a potom zadajte jeho adresu vyššie.',
+  'local.help.address': 'Adresa:',
+  'local.help.allow': 'Povoľte mu túto stránku:',
+  'local.help.ollamaMac': 'Aplikácia pre macOS: spustite toto a potom reštartujte Ollama:',
+  'local.help.ollamaLinux':
+    'Služba v Linuxe: spustite systemctl edit ollama.service, pridajte tento riadok pod [Service], potom systemctl daemon-reload a reštartujte Ollama:',
+  'local.help.lmstudioApp':
+    'V aplikácii: Developer → Server Settings → Enable CORS. Alebo spustite server takto:',
+  'local.help.llamaNote':
+    'Prijíma každú stránku, pokiaľ nebeží s --tools, --agent alebo MCP; novšie zostavenia počúvajú na porte 9931.',
+  'local.help.window':
+    'Nastavte kontextové okno, ktoré server naozaj používa (Ollama: OLLAMA_CONTEXT_LENGTH, llama-server: -c, vLLM: --max-model-len).',
+  'local.help.permission':
+    'Chrome, Edge a Firefox sa môžu opýtať, či tento web smie pristupovať k zariadeniam vo vašej sieti: povoľte to.',
+  'local.help.safari':
+    'Safari (Mac, iPhone, iPad) nedovolí webu pristupovať k serveru na vašom počítači: použite Chrome, Edge alebo Firefox.',
+  'local.help.lan':
+    'Server na inom počítači vo vašej sieti (http://192.168…) odmietajú prehliadače aj bezpečnostné pravidlá aplikácie: dajte mu adresu https.',
+  'local.help.more': 'Viac v sprievodcovi aplikáciou',
   'err.unauthorized': 'Poskytovateľ kľúč neprijal (401). Skontrolujte, či je skopírovaný celý.',
   'err.forbidden': 'Kľúč k tomu nemá prístup (403). Skontrolujte jeho oprávnenia.',
   'err.rateLimited':
@@ -49,6 +93,26 @@ const sk: Catalog = {
   'err.badResponse': 'Poskytovateľ odpovedal inak, než aplikácia čakala.',
   'err.invalidCredential':
     'Niektoré údaje nemajú tvar, ktorý poskytovateľ používa. Skontrolujte ich a skúste to znova.',
+  'err.localUnreachable':
+    'Na {url} nič neodpovedalo. Skontrolujte, či server beží na tejto adrese a porte. V Safari sa web k vášmu počítaču nedostane: použite Chrome, Edge alebo Firefox.',
+  'err.localCors':
+    'Server na {url} odpovedal, ale túto stránku odmietol (CORS). Povoľte mu {origin} - {fix} - a reštartujte ho.',
+  'err.localBlocked':
+    'Prehliadač tomuto webu nedovolí prístup k {url}. Povoľte prístup k sieti alebo k tomuto zariadeniu v nastaveniach webu (vedľa panela s adresou) a skúste to znova.',
+  'err.localUrlInvalid': 'Toto nie je adresa servera. Zadajte napríklad http://localhost:11434/v1.',
+  'err.localUrlScheme': 'Možno použiť len adresy http:// a https://.',
+  'err.localUrlInsecure':
+    'Obyčajné http funguje len na localhost alebo 127.0.0.1 (tento počítač): inde ho prehliadače zo stránky https odmietajú, rovnako ako bezpečnostné pravidlá aplikácie. Pre server na inom počítači použite https.',
+  'err.localUrlUserinfo':
+    'Nevkladajte do adresy používateľské meno ani heslo: kľúč zadajte do jeho vlastného poľa.',
+  'err.localUrlQuery': 'Zadajte adresu bez ? alebo #.',
+  'err.localUrlOutside':
+    'Aplikácia neodoslala požiadavku mimo adresy servera ({base}): kľúč dostáva iba táto adresa.',
+  'err.localWindow': 'Kontextové okno je počet tokenov, od 2 048 vyššie.',
+  'err.localNoModels':
+    'Server odpovedá, ale nemá žiadny model na chat. Najprv nejaký stiahnite alebo načítajte (napríklad ollama pull llama3.2).',
+  'err.localRun':
+    'Váš lokálny server neodpovedal. Skontrolujte, či stále beží a prijíma túto stránku (Nastavenia → Poskytovatelia → Lokálny server).',
   'err.run':
     'Odpoveď sa nepodarilo dokončiť. Skúste to znova; ak sa to opakuje, skontrolujte poskytovateľa a jeho modely v nastaveniach.',
   'tiers.title': 'Modely',
@@ -951,6 +1015,7 @@ const sk: Catalog = {
   'awr.kind.text': 'Text',
   'awr.kind.file': 'Súbor',
   'awr.fileOpen': 'Otvoriť {name}',
+  'awr.fileLinkOpen': '{text} - otvoriť súbor {name}',
   'awr.fileDownload': 'Stiahnuť {name}',
   'awr.fileGone': 'v súboroch už nie je',
   'awr.fileNoPreview': 'Tento druh súboru nemá náhľad. Stiahnite ho a otvorte.',

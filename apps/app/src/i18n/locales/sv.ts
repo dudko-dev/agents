@@ -14,6 +14,9 @@ const sv: Catalog = {
   'prov.deepseek': 'DeepSeek-modeller.',
   'prov.qwen': 'Qwen-modeller från Alibaba Cloud.',
   'prov.kimi': 'Kimi-modeller från Moonshot AI.',
+  'prov.local':
+    'Din egen server: Ollama, LM Studio, llama.cpp, vLLM. Oftast ingen nyckel; körs den på den här datorn lämnar inget datorn.',
+  'prov.localName': 'Lokal server',
   'key.title': 'Anslut {provider}',
   'key.apiKey': 'API-nyckel',
   'key.getKey': 'Var du får en nyckel',
@@ -27,10 +30,51 @@ const sv: Catalog = {
   'key.required': 'Fyll i det här fältet.',
   'key.region': 'Region',
   'key.regionHint': 'En nyckel fungerar bara i den region där den skapades.',
+  'key.baseUrl': 'Serveradress',
+  'key.baseUrlHint':
+    'Dess OpenAI-kompatibla adress. Vanlig http bara på localhost eller 127.0.0.1.',
+  'key.apiKeyOptional': 'API-nyckel (valfri)',
+  'key.apiKeyOptionalHint': 'Bara om servern kräver en. Den skickas bara till den här adressen.',
+  'key.window': 'Kontextfönster (token)',
+  'key.windowHint':
+    'Ange fönstret som servern startades med (hjälpen nedan visar hur). Tomt: det servern anger, annars 4 096.',
+  'key.tools': 'Verktygsanrop',
+  'key.toolsHint': 'Om du är osäker, behåll det första: det fungerar med alla modeller.',
+  'key.images': 'Bilder',
   'region.international': 'Internationell',
   'region.singapore': 'Internationell (Singapore)',
   'region.china': 'Kina',
   'region.beijing': 'Kina (Peking)',
+  'opt.toolsPrompted': 'Via instruktioner (alla modeller)',
+  'opt.toolsNative': 'Inbyggda funktionsanrop',
+  'opt.imagesNo': 'Modellerna läser bara text',
+  'opt.imagesYes': 'Modellerna läser även bilder',
+  'local.note':
+    'För att kontrollera adressen ber appen servern om dess lista över modeller. Sedan sparas adressen och nyckeln krypterade i den här webbläsaren.',
+  'local.test': 'Testa anslutningen',
+  'local.testing': 'Testar…',
+  'local.testOk': 'Servern på {url} svarar. Modeller: {count} - {models}',
+  'local.help.title': 'Så startar du din server för den här sidan',
+  'local.help.intro':
+    'Appen anropar servern direkt från den här sidan: inget går via någon annan. Starta servern, låt den godta den här sidan ({origin}) och ange sedan dess adress ovan.',
+  'local.help.address': 'Adress:',
+  'local.help.allow': 'Låt den godta den här sidan:',
+  'local.help.ollamaMac': 'macOS-appen: kör detta och starta sedan om Ollama:',
+  'local.help.ollamaLinux':
+    'Linux-tjänst: kör systemctl edit ollama.service, lägg till den här raden under [Service], sedan systemctl daemon-reload och starta om Ollama:',
+  'local.help.lmstudioApp':
+    'I appen: Developer → Server Settings → Enable CORS. Eller starta servern med:',
+  'local.help.llamaNote':
+    'Den godtar alla sidor om den inte körs med --tools, --agent eller MCP; nyare versioner lyssnar på port 9931.',
+  'local.help.window':
+    'Ange det kontextfönster servern faktiskt använder (Ollama: OLLAMA_CONTEXT_LENGTH, llama-server: -c, vLLM: --max-model-len).',
+  'local.help.permission':
+    'Chrome, Edge och Firefox kan fråga om den här webbplatsen får nå enheter i ditt nätverk: tillåt det.',
+  'local.help.safari':
+    'Safari (Mac, iPhone, iPad) låter inte en webbplats nå en server på din dator: använd Chrome, Edge eller Firefox.',
+  'local.help.lan':
+    'En server på en annan dator i ditt nätverk (http://192.168…) nekas av webbläsare och av appens säkerhetspolicy: ge den en https-adress.',
+  'local.help.more': 'Mer i appens guide',
   'err.unauthorized':
     'Leverantören godtog inte nyckeln (401). Kontrollera att hela nyckeln kom med.',
   'err.forbidden': 'Nyckeln har inte åtkomst till detta (403). Kontrollera dess behörigheter.',
@@ -50,6 +94,27 @@ const sv: Catalog = {
   'err.badResponse': 'Leverantören svarade på ett sätt som appen inte väntade sig.',
   'err.invalidCredential':
     'Några av uppgifterna har inte den form som leverantören använder. Kontrollera dem och försök igen.',
+  'err.localUnreachable':
+    'Inget svarade på {url}. Kontrollera att servern körs på den här adressen och porten. I Safari kan en webbplats inte nå din dator: använd Chrome, Edge eller Firefox.',
+  'err.localCors':
+    'Servern på {url} svarade men nekade den här sidan (CORS). Låt den godta {origin} - {fix} - och starta om den.',
+  'err.localBlocked':
+    'Webbläsaren låter inte den här webbplatsen nå {url}. Tillåt åtkomst till nätverket eller den här enheten i webbplatsens inställningar (vid adressfältet) och försök igen.',
+  'err.localUrlInvalid':
+    'Det här är ingen serveradress. Ange till exempel http://localhost:11434/v1.',
+  'err.localUrlScheme': 'Bara http://- och https://-adresser kan användas.',
+  'err.localUrlInsecure':
+    'Vanlig http fungerar bara på localhost eller 127.0.0.1 (den här datorn): på andra ställen nekar webbläsare det från en https-sida, och det gör appens säkerhetspolicy också. Använd https för en server på en annan dator.',
+  'err.localUrlUserinfo':
+    'Lägg inget användarnamn eller lösenord i adressen: ange nyckeln i dess eget fält.',
+  'err.localUrlQuery': 'Ange adressen utan ? eller #.',
+  'err.localUrlOutside':
+    'Appen skickade ingen begäran utanför serverns adress ({base}): bara den adressen får nyckeln.',
+  'err.localWindow': 'Kontextfönstret är ett antal token, från 2 048 och uppåt.',
+  'err.localNoModels':
+    'Servern svarar men har ingen chattmodell. Hämta eller läs in en först (till exempel ollama pull llama3.2).',
+  'err.localRun':
+    'Din lokala server svarade inte. Kontrollera att den fortfarande körs och godtar den här sidan (Inställningar → Leverantörer → Lokal server).',
   'err.run':
     'Svaret kunde inte slutföras. Försök igen; händer det igen, kontrollera leverantören och dess modeller under Inställningar.',
   'tiers.title': 'Modeller',
@@ -912,6 +977,7 @@ const sv: Catalog = {
   'awr.kind.text': 'Text',
   'awr.kind.file': 'Fil',
   'awr.fileOpen': 'Öppna {name}',
+  'awr.fileLinkOpen': '{text} - öppna filen {name}',
   'awr.fileDownload': 'Ladda ner {name}',
   'awr.fileGone': 'finns inte längre bland filerna',
   'awr.fileNoPreview':

@@ -16,6 +16,9 @@ An everyday assistant that runs entirely in the browser, built on
   proxy. These three make no images here. Cloudflare Workers AI / AI Gateway is not offered
   either: neither endpoint answers a browser's preflight (checked 2026-11-28), so it cannot be
   called without a server in between (see "A provider that was removed").
+- **Or your own model server** ("Local server"): Ollama, LM Studio, llama.cpp's `llama-server`,
+  vLLM or any OpenAI-compatible server - on your computer (then nothing leaves it, and usually no
+  key is needed) or at an https address of yours (see "A local server").
 - **Three models, picked for you** from the provider's own list: a smart one plans and writes the
   answer, a balanced one does the work, a fast one takes the light steps. Each can be changed -
   to a model of ANY connected provider. With two or more providers, **Auto across providers**
@@ -99,6 +102,73 @@ pnpm nx test:e2e app      # browser tests, every provider scripted
 ```
 
 See [CLAUDE.md](CLAUDE.md) for the layout and the rules.
+
+## A local server
+
+"Local server" on the start screen (or Settings → Providers) connects the app to an
+OpenAI-compatible server of your own. The page calls it straight from the browser, like any
+provider - there is no relay of ours - so a server on your computer sees requests from the origin
+`https://agent.dudko.dev`, and must be told to accept them (CORS). The form has the address, an
+optional key (only if the server asks for one; kept in the vault, sent to that address only), the
+context window, how tools are called and whether the models read pictures; "Test connection"
+lists the models (how many, the first few, and the address as the app will use it) and stores
+nothing. A server on this computer keeps everything on it; a server elsewhere (any https
+address) gets what any provider gets - the chat, the files sent with it, the key if there is one.
+
+How to start each server for the app (from each server's docs, read 2026-11-30; what was not
+checked is said below the table):
+
+| Server | Address | Let it accept the page |
+| --- | --- | --- |
+| Ollama | `http://localhost:11434/v1` | `OLLAMA_ORIGINS=https://agent.dudko.dev ollama serve`; macOS app: `launchctl setenv OLLAMA_ORIGINS "https://agent.dudko.dev"`, then restart it; Linux service: `systemctl edit ollama.service` → `[Service]` `Environment="OLLAMA_ORIGINS=https://agent.dudko.dev"`, `systemctl daemon-reload`, restart; Windows: a user environment variable, then restart Ollama. |
+| LM Studio | `http://localhost:1234/v1` | Developer → Server Settings → **Enable CORS**, or `lms server start --cors`. |
+| llama.cpp (`llama-server`) | `http://localhost:8080/v1` (newer builds default to port 9931) | Nothing by default (`--cors-origins` defaults to `*`). With `--tools`, `--agent` or MCP on it falls back to localhost: add `--cors-origins https://agent.dudko.dev` - one origin. Tool calls need `--jinja` (on by default now). |
+| vLLM | `http://localhost:8000/v1` | `vllm serve <model> --allowed-origins '["https://agent.dudko.dev"]'` (JSON; cross-origin access is off by default since 0.32.0). `--api-key` if you want a key. |
+
+Checked, with the source (2026-11-30): llama-server's default port 9931, `--cors-origins`
+(default `*`, `localhost` with `--tools` / `--agent` / MCP) and `--jinja` (on) - its
+`tools/server/README.md` on `master`; vLLM's empty default `allowed_origins` since 0.32.0 - the
+CVE-2026-115917 advisories (some docs still show the old `['*']`); Ollama's default window -
+docs.ollama.com/context-length. **Not checked**: Ollama's default list of allowed origins
+(localhost-like only, as recalled); that llama-server sends a list of `--cors-origins` as one
+header value (why the table says one origin); LM Studio's menu path and that its CORS is off
+unless set; what Ollama does with a prompt longer than its window (cut or dropped, silently or
+not).
+
+- **The window.** Only vLLM's listing says the window it runs a model with (`max_model_len`);
+  the others' do not (llama-server's `n_ctx_train` is the TRAINED window, not used; nothing
+  else in its `meta` is read). Without one the app assumes 4,096 tokens - Ollama's own default
+  on a machine with less than 24 GiB of VRAM (32k up to 48 GiB, 256k above:
+  docs.ollama.com/context-length, read 2026-11-30). Set the window the server was started with
+  in the form (Ollama: `OLLAMA_CONTEXT_LENGTH`, llama-server: `-c`, vLLM: `--max-model-len`).
+- **Tools.** By default the app asks for tool calls in the core's prompted JSON ("Through
+  instructions"), which any model can write; "Native function calling" is for a model and a
+  server that support it. A run that uses a model without native tool calls runs ALL its stages
+  prompted (the core's tool mode is one per run) - so Auto across providers gives such a model
+  no role while a model with native tool calls is connected.
+- **Pictures** are off unless you say the models read them.
+- **Roles.** Its models are free and of unknown quality: alone they take the three roles by size
+  (the biggest plans and answers). With a cloud provider connected and Auto across providers on
+  (the default once two providers are connected), Smart is always a cloud model, and a local
+  model takes Balanced or Fast only when its tool calls are native and its window is at least
+  128k. With Auto across providers off, Auto is the three of the provider that answers in the
+  chat - all three local when that is the local server.
+- **Browsers.** Chrome / Edge (the prompt since 142) and Firefox (rolled out from 151, on by
+  default since 153) may ask whether the site may reach this device or your network: allow it (a
+  refusal is said in words, with where to turn it back on; the app asks the browser only for a
+  server on this device or at a local-network address, by its host). **Safari does not work**:
+  it treats `http://localhost` from an https page as mixed content (WebKit bug 171934, open on
+  2026-11-30). A server on ANOTHER computer of your network (`http://192.168.…`) is refused by
+  the browsers and by the app's Content-Security-Policy - give it an https address (a reverse
+  proxy with a certificate) and enter that.
+- **Not checked by the app's tests**: they run the page on `http://127.0.0.1` (the server on
+  another port, so CORS applies), not on an https page. The real path - `https://agent.dudko.dev`
+  calling `http://localhost`: mixed content, Chrome's Local Network Access prompt, and its
+  `targetAddressSpace: 'loopback'` option, which Chrome's guide asks for and the app does not
+  set - must be checked once in a real browser.
+- When the server cannot be reached, the error says which case it is: nothing listens there; it
+  answered a plain request but refused this page (CORS - with the setting to change, guessed by
+  the port); or the browser's permission is off.
 
 ## Web search
 

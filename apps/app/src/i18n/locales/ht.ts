@@ -14,6 +14,9 @@ const ht: Catalog = {
   'prov.deepseek': 'Modèl DeepSeek yo.',
   'prov.qwen': 'Modèl Qwen ki soti nan Alibaba Cloud.',
   'prov.kimi': 'Modèl Kimi ki soti nan Moonshot AI.',
+  'prov.local':
+    'Pwòp sèvè pa w: Ollama, LM Studio, llama.cpp, vLLM. Souvan pa gen kle; si l sou òdinatè sa a, anyen pa kite òdinatè a.',
+  'prov.localName': 'Sèvè lokal',
   'key.title': 'Konekte {provider}',
   'key.apiKey': 'Kle API',
   'key.getKey': 'Ki kote pou w jwenn yon kle',
@@ -27,10 +30,50 @@ const ht: Catalog = {
   'key.required': 'Ranpli chan sa a.',
   'key.region': 'Rejyon',
   'key.regionHint': 'Yon kle mache sèlman nan rejyon kote li te kreye a.',
+  'key.baseUrl': 'Adrès sèvè a',
+  'key.baseUrlHint': 'Adrès li konpatib ak OpenAI. http senp sèlman sou localhost oswa 127.0.0.1.',
+  'key.apiKeyOptional': 'Kle API (si w vle)',
+  'key.apiKeyOptionalHint': 'Sèlman si sèvè a mande youn. Li voye sèlman nan adrès sa a.',
+  'key.window': 'Fenèt kontèks (token)',
+  'key.windowHint':
+    'Mete fenèt sèvè a te demare avè l la (èd ki anba a di kijan). Vid: sa sèvè a bay, sinon 4 096.',
+  'key.tools': 'Apèl zouti',
+  'key.toolsHint': 'Si w pa sèten, kite premye a: li mache ak nenpòt modèl.',
+  'key.images': 'Imaj',
   'region.international': 'Entènasyonal',
   'region.singapore': 'Entènasyonal (Sengapou)',
   'region.china': 'Lachin',
   'region.beijing': 'Lachin (Beijing)',
+  'opt.toolsPrompted': 'Atravè enstriksyon (nenpòt modèl)',
+  'opt.toolsNative': 'Apèl fonksyon natif',
+  'opt.imagesNo': 'Modèl yo li tèks sèlman',
+  'opt.imagesYes': 'Modèl yo li imaj tou',
+  'local.note':
+    'Pou tcheke adrès la, aplikasyon an mande sèvè a lis modèl li yo. Apre sa, adrès la ak kle a anrejistre ankripte nan navigatè sa a.',
+  'local.test': 'Teste koneksyon an',
+  'local.testing': 'N ap teste…',
+  'local.testOk': 'Sèvè ki nan {url} reponn. Modèl: {count} - {models}',
+  'local.help.title': 'Kijan pou lanse sèvè w pou paj sa a',
+  'local.help.intro':
+    'Aplikasyon an rele sèvè a dirèkteman sot nan paj sa a: anyen pa pase nan men lòt moun. Lanse sèvè a, kite l aksepte paj sa a ({origin}), epi antre adrès li anwo a.',
+  'local.help.address': 'Adrès:',
+  'local.help.allow': 'Kite l aksepte paj sa a:',
+  'local.help.ollamaMac': 'Aplikasyon macOS: kouri sa a, epi relanse Ollama:',
+  'local.help.ollamaLinux':
+    'Sèvis Linux: kouri systemctl edit ollama.service, ajoute liy sa a anba [Service], apre sa systemctl daemon-reload epi relanse Ollama:',
+  'local.help.lmstudioApp':
+    'Nan aplikasyon an: Developer → Server Settings → Enable CORS. Oswa lanse sèvè a konsa:',
+  'local.help.llamaNote':
+    'Li aksepte tout paj sof si l ap mache ak --tools, --agent oswa MCP; nouvo vèsyon yo koute sou pò 9931.',
+  'local.help.window':
+    'Mete fenèt kontèks sèvè a itilize vrèman (Ollama: OLLAMA_CONTEXT_LENGTH, llama-server: -c, vLLM: --max-model-len).',
+  'local.help.permission':
+    'Chrome, Edge ak Firefox ka mande si sit sa a ka rive sou aparèy rezo w yo: pèmèt li.',
+  'local.help.safari':
+    'Safari (Mac, iPhone, iPad) pa kite yon sit rive sou yon sèvè nan òdinatè w: sèvi ak Chrome, Edge oswa Firefox.',
+  'local.help.lan':
+    'Navigatè yo ak politik sekirite aplikasyon an refize yon sèvè sou yon lòt òdinatè nan rezo w (http://192.168…): ba li yon adrès https.',
+  'local.help.more': 'Plis nan gid aplikasyon an',
   'err.unauthorized': 'Founisè a pa aksepte kle a (401). Verifye ou kopye l nèt.',
   'err.forbidden': 'Kle a pa gen aksè nan sa (403). Verifye pèmisyon li yo.',
   'err.rateLimited': 'Founisè a refize pou kounye a (429): twòp demann, oswa kota a fini.',
@@ -47,6 +90,27 @@ const ht: Catalog = {
   'err.badResponse': 'Founisè a reponn yon fason aplikasyon an pa t ap tann.',
   'err.invalidCredential':
     'Kèk enfòmasyon pa nan fòm founisè a itilize a. Verifye yo epi eseye ankò.',
+  'err.localUnreachable':
+    'Anyen pa reponn nan {url}. Tcheke si sèvè a ap mache sou adrès ak pò sa a. Nan Safari yon sit pa ka rive sou òdinatè w: sèvi ak Chrome, Edge oswa Firefox.',
+  'err.localCors':
+    'Sèvè nan {url} reponn men li refize paj sa a (CORS). Kite l aksepte {origin} - {fix} - epi relanse l.',
+  'err.localBlocked':
+    'Navigatè a pa kite sit sa a rive sou {url}. Pèmèt aksè nan rezo w oswa aparèy sa a nan paramèt sit la (bò ba adrès la), epi eseye ankò.',
+  'err.localUrlInvalid':
+    'Sa a pa yon adrès sèvè. Antre yon adrès tankou http://localhost:11434/v1.',
+  'err.localUrlScheme': 'Se sèlman adrès http:// ak https:// ou ka itilize.',
+  'err.localUrlInsecure':
+    'http senp mache sèlman sou localhost oswa 127.0.0.1 (òdinatè sa a): lòt kote navigatè yo refize l depi yon paj https, epi politik sekirite aplikasyon an tou. Pou yon sèvè sou yon lòt òdinatè, sèvi ak https.',
+  'err.localUrlUserinfo':
+    'Pa mete non itilizatè oswa modpas nan adrès la: antre kle a nan pwòp chan pa l.',
+  'err.localUrlQuery': 'Antre adrès la san ? ni #.',
+  'err.localUrlOutside':
+    'Aplikasyon an pa voye okenn demann deyò adrès sèvè a ({base}): se sèlman adrès sa a ki resevwa kle a.',
+  'err.localWindow': 'Fenèt kontèks la se yon kantite token, apati 2 048.',
+  'err.localNoModels':
+    'Sèvè a reponn, men li pa gen okenn modèl chat. Telechaje oswa chaje youn anvan (pa egzanp ollama pull llama3.2).',
+  'err.localRun':
+    'Sèvè lokal ou a pa reponn. Tcheke si l ap mache toujou epi si l aksepte paj sa a (Paramèt → Founisè yo → Sèvè lokal).',
   'err.run':
     'Repons lan pa t ka fini. Eseye ankò; si sa kontinye rive, verifye founisè a ak modèl li yo nan paramèt yo.',
   'tiers.title': 'Modèl yo',
@@ -889,6 +953,7 @@ const ht: Catalog = {
   'awr.kind.text': 'Tèks',
   'awr.kind.file': 'Fichye',
   'awr.fileOpen': 'Louvri {name}',
+  'awr.fileLinkOpen': '{text} - louvri fichye {name}',
   'awr.fileDownload': 'Telechaje {name}',
   'awr.fileGone': 'pa nan fichye yo ankò',
   'awr.fileNoPreview': 'Kalite fichye sa a pa gen apèsi. Telechaje li pou louvri li.',

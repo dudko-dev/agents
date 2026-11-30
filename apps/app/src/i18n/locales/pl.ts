@@ -14,6 +14,9 @@ const pl: Catalog = {
   'prov.deepseek': 'Modele DeepSeek.',
   'prov.qwen': 'Modele Qwen od Alibaba Cloud.',
   'prov.kimi': 'Modele Kimi od Moonshot AI.',
+  'prov.local':
+    'Twój własny serwer: Ollama, LM Studio, llama.cpp, vLLM. Zwykle bez klucza; jeśli działa na tym komputerze, nic nie opuszcza komputera.',
+  'prov.localName': 'Serwer lokalny',
   'key.title': 'Połącz: {provider}',
   'key.apiKey': 'Klucz API',
   'key.getKey': 'Skąd wziąć klucz',
@@ -27,10 +30,50 @@ const pl: Catalog = {
   'key.required': 'Wypełnij to pole.',
   'key.region': 'Region',
   'key.regionHint': 'Klucz działa tylko w regionie, w którym został utworzony.',
+  'key.baseUrl': 'Adres serwera',
+  'key.baseUrlHint': 'Jego adres zgodny z OpenAI. Zwykłe http tylko na localhost lub 127.0.0.1.',
+  'key.apiKeyOptional': 'Klucz API (opcjonalnie)',
+  'key.apiKeyOptionalHint': 'Tylko jeśli serwer go wymaga. Jest wysyłany wyłącznie na ten adres.',
+  'key.window': 'Okno kontekstu (tokeny)',
+  'key.windowHint':
+    'Podaj okno, z którym uruchomiono serwer (pomoc poniżej mówi jak). Puste: to, co podaje serwer, inaczej 4096.',
+  'key.tools': 'Wywołania narzędzi',
+  'key.toolsHint': 'W razie wątpliwości zostaw pierwszą: działa z każdym modelem.',
+  'key.images': 'Obrazy',
   'region.international': 'Międzynarodowy',
   'region.singapore': 'Międzynarodowy (Singapur)',
   'region.china': 'Chiny',
   'region.beijing': 'Chiny (Pekin)',
+  'opt.toolsPrompted': 'Przez instrukcje (dowolny model)',
+  'opt.toolsNative': 'Natywne wywoływanie funkcji',
+  'opt.imagesNo': 'Modele czytają tylko tekst',
+  'opt.imagesYes': 'Modele czytają też obrazy',
+  'local.note':
+    'Aby sprawdzić adres, aplikacja prosi serwer o listę modeli. Następnie adres i klucz są zapisywane w tej przeglądarce w postaci zaszyfrowanej.',
+  'local.test': 'Sprawdź połączenie',
+  'local.testing': 'Sprawdzanie…',
+  'local.testOk': 'Serwer pod {url} odpowiada. Modele: {count} - {models}',
+  'local.help.title': 'Jak uruchomić serwer dla tej strony',
+  'local.help.intro':
+    'Aplikacja łączy się z serwerem prosto z tej strony: nic nie przechodzi przez nikogo innego. Uruchom serwer, pozwól mu przyjmować tę stronę ({origin}), a potem wpisz jego adres powyżej.',
+  'local.help.address': 'Adres:',
+  'local.help.allow': 'Pozwól mu przyjmować tę stronę:',
+  'local.help.ollamaMac': 'Aplikacja na macOS: uruchom to, a potem uruchom ponownie Ollamę:',
+  'local.help.ollamaLinux':
+    'Usługa w Linuksie: uruchom systemctl edit ollama.service, dodaj ten wiersz pod [Service], potem systemctl daemon-reload i uruchom ponownie Ollamę:',
+  'local.help.lmstudioApp':
+    'W aplikacji: Developer → Server Settings → Enable CORS. Albo uruchom serwer tak:',
+  'local.help.llamaNote':
+    'Przyjmuje każdą stronę, chyba że działa z --tools, --agent lub MCP; nowsze wersje nasłuchują na porcie 9931.',
+  'local.help.window':
+    'Ustaw okno kontekstu, którego serwer naprawdę używa (Ollama: OLLAMA_CONTEXT_LENGTH, llama-server: -c, vLLM: --max-model-len).',
+  'local.help.permission':
+    'Chrome, Edge i Firefox mogą zapytać, czy ta witryna może łączyć się z urządzeniami w Twojej sieci: zezwól.',
+  'local.help.safari':
+    'Safari (Mac, iPhone, iPad) nie pozwala witrynie łączyć się z serwerem na Twoim komputerze: użyj Chrome, Edge lub Firefoksa.',
+  'local.help.lan':
+    'Serwer na innym komputerze w Twojej sieci (http://192.168…) odrzucają przeglądarki i polityka bezpieczeństwa aplikacji: nadaj mu adres https.',
+  'local.help.more': 'Więcej w przewodniku aplikacji',
   'err.unauthorized':
     'Dostawca nie przyjął klucza (401). Sprawdź, czy został skopiowany w całości.',
   'err.forbidden': 'Klucz nie ma do tego dostępu (403). Sprawdź jego uprawnienia.',
@@ -49,6 +92,26 @@ const pl: Catalog = {
   'err.badResponse': 'Dostawca odpowiedział inaczej, niż oczekiwała aplikacja.',
   'err.invalidCredential':
     'Niektóre dane nie mają formy, której oczekuje dostawca. Sprawdź je i spróbuj ponownie.',
+  'err.localUnreachable':
+    'Pod {url} nic nie odpowiedziało. Sprawdź, czy serwer działa pod tym adresem i portem. W Safari witryna nie może połączyć się z Twoim komputerem: użyj Chrome, Edge lub Firefoksa.',
+  'err.localCors':
+    'Serwer pod {url} odpowiedział, ale odrzucił tę stronę (CORS). Pozwól mu przyjmować {origin} - {fix} - i uruchom go ponownie.',
+  'err.localBlocked':
+    'Przeglądarka nie pozwala tej witrynie łączyć się z {url}. Zezwól na dostęp do sieci lub tego urządzenia w ustawieniach witryny (obok paska adresu) i spróbuj ponownie.',
+  'err.localUrlInvalid': 'To nie jest adres serwera. Wpisz na przykład http://localhost:11434/v1.',
+  'err.localUrlScheme': 'Można używać tylko adresów http:// i https://.',
+  'err.localUrlInsecure':
+    'Zwykłe http działa tylko na localhost lub 127.0.0.1 (ten komputer): gdzie indziej przeglądarki odrzucają je ze strony https, podobnie jak polityka bezpieczeństwa aplikacji. Dla serwera na innym komputerze użyj https.',
+  'err.localUrlUserinfo':
+    'Nie wpisuj w adresie nazwy użytkownika ani hasła: klucz wpisz w jego własne pole.',
+  'err.localUrlQuery': 'Wpisz adres bez ? i #.',
+  'err.localUrlOutside':
+    'Aplikacja nie wysłała żądania poza adres serwera ({base}): tylko ten adres dostaje klucz.',
+  'err.localWindow': 'Okno kontekstu to liczba tokenów, od 2048 w górę.',
+  'err.localNoModels':
+    'Serwer odpowiada, ale nie ma żadnego modelu czatu. Najpierw pobierz lub wczytaj jakiś (na przykład ollama pull llama3.2).',
+  'err.localRun':
+    'Twój serwer lokalny nie odpowiedział. Sprawdź, czy nadal działa i przyjmuje tę stronę (Ustawienia → Dostawcy → Serwer lokalny).',
   'err.run':
     'Nie udało się dokończyć odpowiedzi. Spróbuj ponownie; jeśli to się powtarza, sprawdź dostawcę i jego modele w ustawieniach.',
   'tiers.title': 'Modele',
@@ -962,6 +1025,7 @@ const pl: Catalog = {
   'awr.kind.text': 'Tekst',
   'awr.kind.file': 'Plik',
   'awr.fileOpen': 'Otwórz {name}',
+  'awr.fileLinkOpen': '{text} - otwórz plik {name}',
   'awr.fileDownload': 'Pobierz {name}',
   'awr.fileGone': 'nie ma go już w plikach',
   'awr.fileNoPreview': 'Tego rodzaju plik nie ma podglądu. Pobierz go, aby go otworzyć.',

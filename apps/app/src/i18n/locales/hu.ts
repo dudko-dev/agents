@@ -14,6 +14,9 @@ const hu: Catalog = {
   'prov.deepseek': 'DeepSeek-modellek.',
   'prov.qwen': 'Az Alibaba Cloud Qwen-modelljei.',
   'prov.kimi': 'A Moonshot AI Kimi-modelljei.',
+  'prov.local':
+    'A saját szervere: Ollama, LM Studio, llama.cpp, vLLM. Általában kulcs nélkül; ha ezen a számítógépen fut, semmi sem hagyja el a számítógépet.',
+  'prov.localName': 'Helyi szerver',
   'key.title': 'Csatlakozás: {provider}',
   'key.apiKey': 'API-kulcs',
   'key.getKey': 'Hol kaphat kulcsot',
@@ -27,10 +30,50 @@ const hu: Catalog = {
   'key.required': 'Töltse ki ezt a mezőt.',
   'key.region': 'Régió',
   'key.regionHint': 'A kulcs csak abban a régióban működik, ahol létrehozták.',
+  'key.baseUrl': 'Szerver címe',
+  'key.baseUrlHint': 'OpenAI-kompatibilis címe. Sima http csak localhost vagy 127.0.0.1 esetén.',
+  'key.apiKeyOptional': 'API-kulcs (nem kötelező)',
+  'key.apiKeyOptionalHint': 'Csak ha a szerver kér egyet. Csak erre a címre kerül elküldésre.',
+  'key.window': 'Kontextusablak (token)',
+  'key.windowHint':
+    'Adja meg azt az ablakot, amellyel a szervert elindította (az alábbi súgó megmondja, hogyan). Üresen: amit a szerver megad, különben 4096.',
+  'key.tools': 'Eszközhívások',
+  'key.toolsHint': 'Ha bizonytalan, hagyja az elsőt: bármely modellel működik.',
+  'key.images': 'Képek',
   'region.international': 'Nemzetközi',
   'region.singapore': 'Nemzetközi (Szingapúr)',
   'region.china': 'Kína',
   'region.beijing': 'Kína (Peking)',
+  'opt.toolsPrompted': 'Utasításokon át (bármely modell)',
+  'opt.toolsNative': 'Natív függvényhívás',
+  'opt.imagesNo': 'A modellek csak szöveget olvasnak',
+  'opt.imagesYes': 'A modellek képeket is olvasnak',
+  'local.note':
+    'A cím ellenőrzéséhez az alkalmazás lekéri a szervertől a modellek listáját. Ezután a cím és a kulcs titkosítva kerül tárolásra ebben a böngészőben.',
+  'local.test': 'Kapcsolat tesztelése',
+  'local.testing': 'Tesztelés…',
+  'local.testOk': 'A(z) {url} címen lévő szerver válaszol. Modellek: {count} - {models}',
+  'local.help.title': 'Így indítsa el a szerverét ehhez az oldalhoz',
+  'local.help.intro':
+    'Az alkalmazás közvetlenül ebből az oldalból hívja a szervert: semmi sem megy át másokon. Indítsa el a szervert, engedélyezze neki ezt az oldalt ({origin}), majd adja meg fent a címét.',
+  'local.help.address': 'Cím:',
+  'local.help.allow': 'Engedélyezze neki ezt az oldalt:',
+  'local.help.ollamaMac': 'macOS-alkalmazás: futtassa ezt, majd indítsa újra az Ollamát:',
+  'local.help.ollamaLinux':
+    'Linux-szolgáltatás: futtassa a systemctl edit ollama.service parancsot, adja hozzá ezt a sort a [Service] alá, majd systemctl daemon-reload, és indítsa újra az Ollamát:',
+  'local.help.lmstudioApp':
+    'Az alkalmazásban: Developer → Server Settings → Enable CORS. Vagy indítsa a szervert így:',
+  'local.help.llamaNote':
+    'Minden oldalt elfogad, kivéve ha --tools, --agent vagy MCP mellett fut; az újabb változatok a 9931-es porton figyelnek.',
+  'local.help.window':
+    'Adja meg azt a kontextusablakot, amelyet a szerver valóban használ (Ollama: OLLAMA_CONTEXT_LENGTH, llama-server: -c, vLLM: --max-model-len).',
+  'local.help.permission':
+    'A Chrome, az Edge és a Firefox megkérdezheti, elérheti-e ez a webhely a hálózata eszközeit: engedélyezze.',
+  'local.help.safari':
+    'A Safari (Mac, iPhone, iPad) nem engedi, hogy egy webhely elérje a számítógépén futó szervert: használja a Chrome-ot, az Edge-et vagy a Firefoxot.',
+  'local.help.lan':
+    'A hálózat egy másik gépén futó szervert (http://192.168…) a böngészők és az alkalmazás biztonsági szabályzata is elutasítja: adjon neki https-címet.',
+  'local.help.more': 'Bővebben az alkalmazás útmutatójában',
   'err.unauthorized':
     'A szolgáltató nem fogadta el a kulcsot (401). Ellenőrizze, hogy teljes egészében másolta-e.',
   'err.forbidden': 'A kulcsnak nincs ehhez hozzáférése (403). Ellenőrizze a jogosultságait.',
@@ -50,6 +93,26 @@ const hu: Catalog = {
   'err.badResponse': 'A szolgáltató nem úgy válaszolt, ahogy az alkalmazás várta.',
   'err.invalidCredential':
     'Néhány adat nem a szolgáltató által várt formában van. Ellenőrizze őket, és próbálja újra.',
+  'err.localUnreachable':
+    'A(z) {url} címen semmi sem válaszolt. Ellenőrizze, hogy a szerver ezen a címen és porton fut-e. Safariban egy webhely nem éri el a számítógépét: használja a Chrome-ot, az Edge-et vagy a Firefoxot.',
+  'err.localCors':
+    'A(z) {url} szerver válaszolt, de elutasította ezt az oldalt (CORS). Engedélyezze neki: {origin} - {fix} -, majd indítsa újra.',
+  'err.localBlocked':
+    'A böngésző nem engedi, hogy ez a webhely elérje ezt: {url}. Engedélyezze a hálózat vagy az eszköz elérését a webhely beállításaiban (a címsor mellett), majd próbálja újra.',
+  'err.localUrlInvalid': 'Ez nem szervercím. Adjon meg például ilyet: http://localhost:11434/v1.',
+  'err.localUrlScheme': 'Csak http:// és https:// címek használhatók.',
+  'err.localUrlInsecure':
+    'A sima http csak localhost vagy 127.0.0.1 esetén működik (ez a számítógép): máshol a böngészők elutasítják egy https-oldalról, és az alkalmazás biztonsági szabályzata is. Másik gépen futó szerverhez használjon https-t.',
+  'err.localUrlUserinfo':
+    'Ne írjon felhasználónevet vagy jelszót a címbe: a kulcsot a saját mezőjébe adja meg.',
+  'err.localUrlQuery': 'A címet ? és # nélkül adja meg.',
+  'err.localUrlOutside':
+    'Az alkalmazás nem küldött kérést a szerver címén ({base}) kívülre: csak ez a cím kapja meg a kulcsot.',
+  'err.localWindow': 'A kontextusablak tokenek száma, legalább 2048.',
+  'err.localNoModels':
+    'A szerver válaszol, de nincs csevegőmodellje. Előbb töltsön le vagy be egyet (például ollama pull llama3.2).',
+  'err.localRun':
+    'A helyi szervere nem válaszolt. Ellenőrizze, hogy még fut-e és elfogadja-e ezt az oldalt (Beállítások → Szolgáltatók → Helyi szerver).',
   'err.run':
     'A választ nem sikerült befejezni. Próbálja újra; ha ismétlődik, ellenőrizze a szolgáltatót és modelljeit a beállításokban.',
   'tiers.title': 'Modellek',
@@ -929,6 +992,7 @@ const hu: Catalog = {
   'awr.kind.text': 'Szöveg',
   'awr.kind.file': 'Fájl',
   'awr.fileOpen': '{name} megnyitása',
+  'awr.fileLinkOpen': '{text} - a(z) {name} fájl megnyitása',
   'awr.fileDownload': '{name} letöltése',
   'awr.fileGone': 'már nincs a fájlok között',
   'awr.fileNoPreview': 'Ennek a fájltípusnak nincs előnézete. Töltse le a megnyitásához.',
