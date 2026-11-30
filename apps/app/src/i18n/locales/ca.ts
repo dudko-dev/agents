@@ -422,9 +422,13 @@ const ca: Catalog = {
     'També troba el que vols dir, no només les paraules que escrius: «la factura del lampista» pot trobar una nota sobre «el pagament de la reparació de la canonada». Cal un proveïdor connectat que faci embeddings, i està desactivada fins que l’activis.',
   'ks.semOn': 'Cerca per significat',
   'ks.semNoProvider':
-    'Cap dels proveïdors connectats no fa embeddings aquí (Google, OpenAI i Qwen sí). Connecta’n un per activar-ho; la cerca per paraules funciona igual.',
+    'Cap dels proveïdors connectats no fa embeddings aquí (Google, OpenAI, OpenRouter i Qwen sí). Connecta’n un per activar-ho; la cerca per paraules funciona igual.',
   'ks.semModel': 'Model d’embeddings',
   'ks.semNoModel': '{provider} no mostra cap model d’embeddings per a aquesta clau.',
+  'ks.semNoAuto':
+    'Aquí cap model de {provider} no s’escull automàticament (només se n’escolliria un de pagament, fet per a moltes llengües, amb espai per a una part llarga): tria’n un per activar-ho.',
+  'ks.semUnread':
+    'Ara mateix no s’han pogut llegir els models d’embeddings de {provider}: no s’envia res fins que es llegeixin. La cerca per paraules funciona igual.',
   'ks.semOffProvider':
     'La cerca per significat s’ha desactivat sola: {provider}, que feia els vectors, ja no està connectat o ja no els pot fer. No s’ha enviat res a cap altre proveïdor, i els vectors s’han esborrat. Torna-la a activar per triar qui els fa.',
   'ks.semOffModel':
@@ -454,6 +458,8 @@ const ca: Catalog = {
   'ks.semFail.noBalance': 'al compte no hi queda saldo.',
   'ks.semFail.notOffered': 'aquest model no està disponible per a aquesta clau.',
   'ks.semFail.network': 'el proveïdor no ha respost.',
+  'ks.semFail.unusable':
+    'el model ha enviat vectors que no es poden desar (d’una mida diferent de la demanada o de la dels ja desats): tria un altre model d’embeddings.',
   'ks.semFail.failed': 'no s’ha pogut fer servir la resposta del proveïdor.',
   'ks.semQueryFailed':
     'L’última cerca no ha pogut fer servir el significat i ha cercat només per paraules.',
@@ -817,6 +823,50 @@ const ca: Catalog = {
   'awr.tooManyImages':
     '{names}: no s’ha afegit - en un missatge hi caben com a màxim {max} imatges.',
   'awr.messageTooLarge': '{names}: no s’ha afegit - el missatge passaria de {mb} MB.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Text enganxat · {count} caràcter',
+    many: 'Text enganxat · {count} caràcters',
+    other: 'Text enganxat · {count} caràcters',
+  },
+  'awr.dictatedText': {
+    one: 'Text dictat · {count} caràcter',
+    many: 'Text dictat · {count} caràcters',
+    other: 'Text dictat · {count} caràcters',
+  },
+  'awr.inputLimit': {
+    one: 'Un missatge admet fins a {count} caràcter',
+    many: 'Un missatge admet fins a {count} caràcters',
+    other: 'Un missatge admet fins a {count} caràcters',
+  },
+  'awr.inputLimitReached': {
+    one: 'El missatge és ple: {count} caràcter. Un text enganxat més llarg s’adjunta com a fitxer.',
+    many: 'El missatge és ple: {count} caràcters. Un text enganxat més llarg s’adjunta com a fitxer.',
+    other:
+      'El missatge és ple: {count} caràcters. Un text enganxat més llarg s’adjunta com a fitxer.',
+  },
+  'awr.longTextRefused': {
+    one: 'El text és més llarg del que admet un missatge ({count} caràcter): no s’ha inserit.',
+    many: 'El text és més llarg del que admet un missatge ({count} caràcters): no s’ha inserit.',
+    other: 'El text és més llarg del que admet un missatge ({count} caràcters): no s’ha inserit.',
+  },
+  'awr.inputLimitFull': {
+    one: 'El missatge és ple: {count} caràcter.',
+    many: 'El missatge és ple: {count} caràcters.',
+    other: 'El missatge és ple: {count} caràcters.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Text enganxat adjuntat com a fitxer: {count} caràcter',
+    many: 'Text enganxat adjuntat com a fitxer: {count} caràcters',
+    other: 'Text enganxat adjuntat com a fitxer: {count} caràcters',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Text dictat adjuntat com a fitxer: {count} caràcter',
+    many: 'Text dictat adjuntat com a fitxer: {count} caràcters',
+    other: 'Text dictat adjuntat com a fitxer: {count} caràcters',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: no s’ha pogut desar en aquest dispositiu, així que el missatge no s’ha enviat. Allibereu espai o traieu el fitxer i torneu-lo a enviar.',
   'awr.filesEmpty':
     'Encara no hi ha fitxers. Aquí apareix el que adjuntes i el que escriu l’assistent.',
   'awr.download': 'Baixa',

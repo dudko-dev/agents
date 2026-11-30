@@ -418,9 +418,13 @@ const ro: Catalog = {
     'Găsește și ce vreți să spuneți, nu doar cuvintele tastate: „factura de la instalator” poate găsi o notă despre „plata pentru repararea țevii”. Are nevoie de un furnizor conectat care face embeddinguri și este oprită până o porniți.',
   'ks.semOn': 'Căutare după sens',
   'ks.semNoProvider':
-    'Niciunul dintre furnizorii conectați nu face embeddinguri aici (Google, OpenAI și Qwen fac). Conectați unul dintre ei ca să o porniți; căutarea după cuvinte merge ca înainte.',
+    'Niciunul dintre furnizorii conectați nu face embeddinguri aici (Google, OpenAI, OpenRouter și Qwen fac). Conectați unul dintre ei ca să o porniți; căutarea după cuvinte merge ca înainte.',
   'ks.semModel': 'Model de embeddinguri',
   'ks.semNoModel': '{provider} nu listează niciun model de embeddinguri pentru această cheie.',
+  'ks.semNoAuto':
+    'Aici niciun model de la {provider} nu este ales automat (ar fi ales doar unul plătit, făcut pentru multe limbi, cu loc pentru o parte lungă): alegeți unul ca să o porniți.',
+  'ks.semUnread':
+    'Modelele de embeddinguri de la {provider} nu au putut fi citite acum: nu se trimite nimic până nu sunt citite. Căutarea după cuvinte merge ca înainte.',
   'ks.semOffProvider':
     'Căutarea după sens s-a oprit singură: {provider}, care făcea vectorii, nu mai este conectat sau nu-i mai poate face. Nu s-a trimis nimic altui furnizor, iar vectorii au fost șterși. Porniți-o din nou ca să alegeți cine îi face.',
   'ks.semOffModel':
@@ -448,6 +452,8 @@ const ro: Catalog = {
   'ks.semFail.noBalance': 'contul nu mai are sold.',
   'ks.semFail.notOffered': 'acest model nu este disponibil pentru această cheie.',
   'ks.semFail.network': 'furnizorul nu a răspuns.',
+  'ks.semFail.unusable':
+    'modelul a trimis vectori care nu pot fi păstrați (de altă mărime decât cea cerută sau decât a celor păstrați): alegeți alt model de embeddinguri.',
   'ks.semFail.failed': 'răspunsul furnizorului nu a putut fi folosit.',
   'ks.semQueryFailed': 'Ultima căutare nu a putut folosi sensul și a căutat doar după cuvinte.',
   'ks.semSent': 'Trimiși de pe această pagină până acum: {tokens} tokeni.',
@@ -806,6 +812,50 @@ const ro: Catalog = {
   'awr.convertedFrom': 'convertit din {name}',
   'awr.tooManyImages': '{names}: nu a fost adăugat - într-un mesaj încap cel mult {max} imagini.',
   'awr.messageTooLarge': '{names}: nu a fost adăugat - mesajul ar depăși {mb} MB.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Text lipit · {count} caracter',
+    few: 'Text lipit · {count} caractere',
+    other: 'Text lipit · {count} de caractere',
+  },
+  'awr.dictatedText': {
+    one: 'Text dictat · {count} caracter',
+    few: 'Text dictat · {count} caractere',
+    other: 'Text dictat · {count} de caractere',
+  },
+  'awr.inputLimit': {
+    one: 'Un mesaj are cel mult {count} caracter',
+    few: 'Un mesaj are cel mult {count} caractere',
+    other: 'Un mesaj are cel mult {count} de caractere',
+  },
+  'awr.inputLimitReached': {
+    one: 'Mesajul este plin: {count} caracter. Un text lipit mai lung se atașează ca fișier.',
+    few: 'Mesajul este plin: {count} caractere. Un text lipit mai lung se atașează ca fișier.',
+    other: 'Mesajul este plin: {count} de caractere. Un text lipit mai lung se atașează ca fișier.',
+  },
+  'awr.longTextRefused': {
+    one: 'Textul este mai lung decât încape într-un mesaj ({count} caracter) - nu a fost inserat.',
+    few: 'Textul este mai lung decât încape într-un mesaj ({count} caractere) - nu a fost inserat.',
+    other:
+      'Textul este mai lung decât încape într-un mesaj ({count} de caractere) - nu a fost inserat.',
+  },
+  'awr.inputLimitFull': {
+    one: 'Mesajul este plin: {count} caracter.',
+    few: 'Mesajul este plin: {count} caractere.',
+    other: 'Mesajul este plin: {count} de caractere.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Textul lipit a fost atașat ca fișier: {count} caracter',
+    few: 'Textul lipit a fost atașat ca fișier: {count} caractere',
+    other: 'Textul lipit a fost atașat ca fișier: {count} de caractere',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Textul dictat a fost atașat ca fișier: {count} caracter',
+    few: 'Textul dictat a fost atașat ca fișier: {count} caractere',
+    other: 'Textul dictat a fost atașat ca fișier: {count} de caractere',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: nu a putut fi salvat pe acest dispozitiv, așa că mesajul nu a fost trimis. Eliberați spațiu sau eliminați fișierul, apoi trimiteți din nou.',
   'awr.filesEmpty':
     'Încă nu există fișiere. Aici apar cele pe care le atașați și cele scrise de asistent.',
   'awr.download': 'Descărcați',

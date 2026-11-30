@@ -427,9 +427,13 @@ const fr: Catalog = {
     'Trouve aussi ce que vous voulez dire, pas seulement les mots tapés : « la facture du plombier » peut trouver une note sur « le paiement de la réparation du tuyau ». Il faut un fournisseur connecté qui fait des embeddings, et c’est désactivé tant que vous ne l’activez pas.',
   'ks.semOn': 'Recherche par le sens',
   'ks.semNoProvider':
-    'Aucun de vos fournisseurs connectés ne fait d’embeddings ici (Google, OpenAI et Qwen, oui). Connectez-en un pour l’activer ; la recherche par mots fonctionne comme avant.',
+    'Aucun de vos fournisseurs connectés ne fait d’embeddings ici (Google, OpenAI, OpenRouter et Qwen, oui). Connectez-en un pour l’activer ; la recherche par mots fonctionne comme avant.',
   'ks.semModel': 'Modèle d’embeddings',
   'ks.semNoModel': '{provider} ne liste aucun modèle d’embeddings pour cette clé.',
+  'ks.semNoAuto':
+    'Aucun modèle de {provider} n’est choisi automatiquement ici (seul un modèle payant, conçu pour de nombreuses langues, avec de la place pour une longue partie, le serait) : choisissez-en un pour l’activer.',
+  'ks.semUnread':
+    'Les modèles d’embeddings de {provider} n’ont pas pu être lus pour l’instant : rien n’est envoyé tant qu’ils ne le sont pas. La recherche par mots fonctionne comme avant.',
   'ks.semOffProvider':
     'La recherche par le sens s’est désactivée d’elle-même : {provider}, qui faisait les vecteurs, n’est plus connecté ou ne peut plus les faire. Rien n’a été envoyé à un autre fournisseur, et les vecteurs ont été supprimés. Réactivez-la pour choisir qui les fait.',
   'ks.semOffModel':
@@ -461,6 +465,8 @@ const fr: Catalog = {
   'ks.semFail.noBalance': 'le compte n’a plus de solde.',
   'ks.semFail.notOffered': 'ce modèle n’est pas disponible pour cette clé.',
   'ks.semFail.network': 'le fournisseur n’a pas répondu.',
+  'ks.semFail.unusable':
+    'le modèle a envoyé des vecteurs impossibles à garder (d’une autre taille que celle demandée ou que celle des vecteurs gardés) : choisissez un autre modèle d’embeddings.',
   'ks.semFail.failed': 'la réponse du fournisseur n’a pas pu être utilisée.',
   'ks.semQueryFailed':
     'La dernière recherche n’a pas pu utiliser le sens et a cherché par mots seulement.',
@@ -822,6 +828,51 @@ const fr: Catalog = {
   'awr.convertedFrom': 'converti à partir de {name}',
   'awr.tooManyImages': '{names} : non ajouté - un message contient au plus {max} images.',
   'awr.messageTooLarge': '{names} : non ajouté - le message dépasserait {mb} Mo.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Texte collé · {count} caractère',
+    many: 'Texte collé · {count} caractères',
+    other: 'Texte collé · {count} caractères',
+  },
+  'awr.dictatedText': {
+    one: 'Texte dicté · {count} caractère',
+    many: 'Texte dicté · {count} caractères',
+    other: 'Texte dicté · {count} caractères',
+  },
+  'awr.inputLimit': {
+    one: 'Un message contient au plus {count} caractère',
+    many: 'Un message contient au plus {count} caractères',
+    other: 'Un message contient au plus {count} caractères',
+  },
+  'awr.inputLimitReached': {
+    one: 'Le message est plein : {count} caractère. Un texte collé plus long est joint comme fichier.',
+    many: 'Le message est plein : {count} caractères. Un texte collé plus long est joint comme fichier.',
+    other:
+      'Le message est plein : {count} caractères. Un texte collé plus long est joint comme fichier.',
+  },
+  'awr.longTextRefused': {
+    one: 'Le texte est plus long qu’un message ne peut en contenir ({count} caractère) : il n’a pas été inséré.',
+    many: 'Le texte est plus long qu’un message ne peut en contenir ({count} caractères) : il n’a pas été inséré.',
+    other:
+      'Le texte est plus long qu’un message ne peut en contenir ({count} caractères) : il n’a pas été inséré.',
+  },
+  'awr.inputLimitFull': {
+    one: 'Le message est plein : {count} caractère.',
+    many: 'Le message est plein : {count} caractères.',
+    other: 'Le message est plein : {count} caractères.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Texte collé joint comme fichier : {count} caractère',
+    many: 'Texte collé joint comme fichier : {count} caractères',
+    other: 'Texte collé joint comme fichier : {count} caractères',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Texte dicté joint comme fichier : {count} caractère',
+    many: 'Texte dicté joint comme fichier : {count} caractères',
+    other: 'Texte dicté joint comme fichier : {count} caractères',
+  },
+  'awr.attachmentSaveFailed':
+    '{names} : impossible de l’enregistrer sur cet appareil, le message n’a donc pas été envoyé. Libérez de l’espace ou retirez le fichier, puis renvoyez le message.',
   'awr.filesEmpty':
     'Aucun fichier pour l’instant. Ce que vous joignez et ce que l’assistant écrit apparaît ici.',
   'awr.download': 'Télécharger',

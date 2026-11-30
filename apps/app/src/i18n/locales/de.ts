@@ -425,9 +425,13 @@ const de: Catalog = {
     'Findet auch, was Sie meinen, nicht nur die getippten Wörter: „die Rechnung vom Klempner“ kann eine Notiz über „Zahlung für die Rohrreparatur“ finden. Es braucht einen verbundenen Anbieter, der Embeddings erstellt, und ist aus, bis Sie es einschalten.',
   'ks.semOn': 'Suche nach Bedeutung',
   'ks.semNoProvider':
-    'Keiner Ihrer verbundenen Anbieter erstellt hier Embeddings (Google, OpenAI und Qwen tun es). Verbinden Sie einen davon, um es einzuschalten; die Suche nach Wörtern funktioniert wie bisher.',
+    'Keiner Ihrer verbundenen Anbieter erstellt hier Embeddings (Google, OpenAI, OpenRouter und Qwen tun es). Verbinden Sie einen davon, um es einzuschalten; die Suche nach Wörtern funktioniert wie bisher.',
   'ks.semModel': 'Embedding-Modell',
   'ks.semNoModel': '{provider} listet für diesen Schlüssel kein Embedding-Modell.',
+  'ks.semNoAuto':
+    'Hier wird kein Modell von {provider} automatisch gewählt (nur ein kostenpflichtiges für viele Sprachen, mit Platz für einen langen Teil, käme infrage): Wählen Sie eines, um die Suche einzuschalten.',
+  'ks.semUnread':
+    'Die Embedding-Modelle von {provider} konnten gerade nicht gelesen werden: Es wird nichts gesendet, bis sie gelesen sind. Die Suche nach Wörtern funktioniert wie bisher.',
   'ks.semOffProvider':
     'Die Suche nach Bedeutung hat sich selbst ausgeschaltet: {provider}, der die Vektoren erstellt hat, ist nicht mehr verbunden oder kann sie nicht mehr erstellen. An keinen anderen Anbieter wurde etwas gesendet, und die Vektoren wurden gelöscht. Schalten Sie sie wieder ein, um zu wählen, wer sie erstellt.',
   'ks.semOffModel':
@@ -456,6 +460,8 @@ const de: Catalog = {
   'ks.semFail.noBalance': 'das Konto hat kein Guthaben mehr.',
   'ks.semFail.notOffered': 'dieses Modell ist für diesen Schlüssel nicht verfügbar.',
   'ks.semFail.network': 'der Anbieter hat nicht geantwortet.',
+  'ks.semFail.unusable':
+    'das Modell hat Vektoren geschickt, die sich nicht speichern lassen (eine andere Größe als angefragt oder als die gespeicherten): Wählen Sie ein anderes Embedding-Modell.',
   'ks.semFail.failed': 'die Antwort des Anbieters war nicht verwendbar.',
   'ks.semQueryFailed':
     'Die letzte Suche konnte die Bedeutung nicht nutzen und hat nur nach Wörtern gesucht.',
@@ -810,6 +816,43 @@ const de: Catalog = {
   'awr.tooManyImages':
     '{names}: nicht hinzugefügt - in eine Nachricht passen höchstens {max} Bilder.',
   'awr.messageTooLarge': '{names}: nicht hinzugefügt - die Nachricht wäre größer als {mb} MB.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Eingefügter Text · {count} Zeichen',
+    other: 'Eingefügter Text · {count} Zeichen',
+  },
+  'awr.dictatedText': {
+    one: 'Diktierter Text · {count} Zeichen',
+    other: 'Diktierter Text · {count} Zeichen',
+  },
+  'awr.inputLimit': {
+    one: 'Eine Nachricht fasst bis zu {count} Zeichen',
+    other: 'Eine Nachricht fasst bis zu {count} Zeichen',
+  },
+  'awr.inputLimitReached': {
+    one: 'Die Nachricht ist voll: {count} Zeichen. Ein längerer eingefügter Text wird als Datei angehängt.',
+    other:
+      'Die Nachricht ist voll: {count} Zeichen. Ein längerer eingefügter Text wird als Datei angehängt.',
+  },
+  'awr.longTextRefused': {
+    one: 'Der Text ist länger, als eine Nachricht fasst ({count} Zeichen) - er wurde nicht eingefügt.',
+    other:
+      'Der Text ist länger, als eine Nachricht fasst ({count} Zeichen) - er wurde nicht eingefügt.',
+  },
+  'awr.inputLimitFull': {
+    one: 'Die Nachricht ist voll: {count} Zeichen.',
+    other: 'Die Nachricht ist voll: {count} Zeichen.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Eingefügter Text als Datei angehängt: {count} Zeichen',
+    other: 'Eingefügter Text als Datei angehängt: {count} Zeichen',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Diktierter Text als Datei angehängt: {count} Zeichen',
+    other: 'Diktierter Text als Datei angehängt: {count} Zeichen',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: konnte auf diesem Gerät nicht gespeichert werden, daher wurde die Nachricht nicht gesendet. Geben Sie Speicher frei oder entfernen Sie die Datei, und senden Sie erneut.',
   'awr.filesEmpty':
     'Noch keine Dateien. Hier erscheint, was Sie anhängen und was der Assistent schreibt.',
   'awr.download': 'Herunterladen',

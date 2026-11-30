@@ -95,6 +95,11 @@ export interface ComposerAttachment {
   note?: string
   /** A recording's length in milliseconds (a voice message). */
   durationMs?: number
+  /**
+   * A text the host made (`convertFile`): it carries its own note and goes to the model as it is,
+   * never cut to an excerpt by `longText` (the host decides how much of a document goes).
+   */
+  converted?: boolean
 }
 
 /** The kind of an attachment from its media type and name. */
@@ -113,21 +118,98 @@ export const attachmentKindOf = (mediaType: string, name: string): ComposerAttac
   return 'file'
 }
 
+/** What `withAttachments` does with a long text attachment (`<AgentComposer longText>`). */
+export interface AttachmentTextOptions {
+  /**
+   * OFF unless given. A text attachment longer than this many characters that was saved in the
+   * workspace (`path`) goes as its BEGINNING with a note naming the file that holds it whole -
+   * never whole. Only for an agent that can read the file: the core's `createFileTools` over the
+   * same workspace (its `fs_read`, or the name `readTool` gives). One the host converted
+   * (`converted`), or one without a `path`, goes whole.
+   */
+  excerptChars?: number
+  /** The tool the note tells the model to read on with (default `fs_read`: `createFileTools`' prefix + `read`). */
+  readTool?: string
+}
+
+/** The beginning of a long text, cut at a line's end when one is in its second half. */
+export interface TextExcerpt {
+  text: string
+  /** The line the excerpt ends in (1-based). */
+  lastLine: number
+  /** Whether that line is whole in the excerpt (false: it is cut inside it). */
+  lineWhole: boolean
+  /** Lines of the whole text, counted as the core's `fs_read` counts them (a last line break
+   * starts no line). */
+  totalLines: number
+}
+
+/** A text's lines as the core's `fs_read` counts them: a text that ends with a line break has no
+ * empty last line. */
+export const lineCountOf = (text: string): number => {
+  const lines = text.split('\n')
+  return lines.length > 1 && lines[lines.length - 1] === '' ? lines.length - 1 : lines.length
+}
+
+/**
+ * At most `maxChars` characters from the start of `text`: at the last line break when it is in
+ * the second half of them (a model reads on by line), never in the middle of a surrogate pair.
+ */
+export const textExcerpt = (text: string, maxChars: number): TextExcerpt => {
+  const totalLines = lineCountOf(text)
+  if (text.length <= maxChars) return { text, lastLine: totalLines, lineWhole: true, totalLines }
+  let end = Math.max(0, Math.floor(maxChars))
+  const code = text.charCodeAt(end - 1)
+  if (code >= 0xd800 && code <= 0xdbff) end -= 1
+  const head = text.slice(0, end)
+  const lineEnd = head.lastIndexOf('\n')
+  const atLine = lineEnd >= end / 2
+  const cut = atLine ? head.slice(0, lineEnd) : head
+  const lastLine = cut.split('\n').length
+  return { text: cut, lastLine, lineWhole: atLine, totalLines }
+}
+
+/**
+ * The note in front of an excerpt (for the MODEL, in English like the rest of the goal): how much
+ * of the text this is, and how to read on. The file's path is NOT in it - the block's heading
+ * names it once (a host that renames a placed file rewrites each mention it counts).
+ */
+export const excerptNote = (
+  excerpt: TextExcerpt,
+  totalChars: number,
+  readTool = 'fs_read',
+): string => {
+  const from = excerpt.lineWhole ? excerpt.lastLine + 1 : excerpt.lastLine
+  return `[This is only the beginning of a long text: the first ${excerpt.text.length} of ${totalChars} characters (lines 1-${excerpt.lastLine} of ${excerpt.totalLines}${excerpt.lineWhole ? '' : `, line ${excerpt.lastLine} cut`}). The whole text is in the file named above - read on with ${readTool} from line ${from} (startLine / endLine), or search it, only when the answer needs it.]`
+}
+
 /**
  * The goal the agent receives: the typed text followed by each attached TEXT
  * file in a fenced block. Binary attachments travel as file parts instead; the
  * ones saved in the workspace (`path`) are named with it, so a tool can take
- * the file itself (`generate_image`'s reference pictures).
+ * the file itself (`generate_image`'s reference pictures). With `excerptChars`,
+ * a long text saved in the workspace goes as its beginning and the file's path
+ * (`AttachmentTextOptions`).
  */
-export const withAttachments = (text: string, files: ComposerAttachment[]): string => {
+export const withAttachments = (
+  text: string,
+  files: ComposerAttachment[],
+  options: AttachmentTextOptions = {},
+): string => {
   const texts = files.filter((f) => f.kind === 'text' && f.text !== undefined)
   // A picture or a file the model gets as itself: where it is in the workspace, so that a tool
   // can take it by its path (generate_image's reference pictures, a PDF to convert).
   const saved = files.filter((f) => f.kind !== 'text' && f.path)
   if (texts.length === 0 && saved.length === 0) return text
+  const limit = options.excerptChars
   const blocks = texts.map((f) => {
-    const body = f.text as string
+    const whole = f.text as string
+    const cuts = limit !== undefined && f.path !== undefined && !f.converted && whole.length > limit
+    const excerpt = cuts ? textExcerpt(whole, limit) : undefined
+    const body = excerpt ? excerpt.text : whole
     const fence = body.includes('```') ? '~~~' : '```'
+    if (excerpt)
+      return `### ${f.name} (its beginning; the whole text: ${f.path})\n${excerptNote(excerpt, whole.length, options.readTool)}\n${fence}\n${body}\n${fence}`
     const where = f.path ? ` (also saved as ${f.path})` : ''
     return `### ${f.name}${where}\n${fence}\n${body}\n${fence}`
   })
@@ -432,4 +514,240 @@ export const voiceMessageName = (at: Date, extension: string): string => {
   return `voice-${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}-${two(
     at.getHours(),
   )}${two(at.getMinutes())}${two(at.getSeconds())}.${extension}`
+}
+
+// ── the message box's limit (`<AgentComposer longText>`) ─────────────────────
+
+/** The counter shows from this share of the limit on ("3,650 / 4,000"). */
+export const INPUT_COUNTER_FROM = 0.9
+
+/** Whether the counter is shown for `count` characters of `max`. */
+export const inputCounterShown = (count: number, max: number): boolean =>
+  count >= Math.ceil(max * INPUT_COUNTER_FROM)
+
+/**
+ * A text's length as the box will hold it: a textarea keeps every line break as one `\n` (a
+ * pasted CRLF or CR becomes LF), and its value is counted in UTF-16 code units - what the
+ * counter shows and the limit is judged by (an emoji is 2, a letter 1, in every browser).
+ */
+export const boxLength = (text: string): number => text.replace(/\r\n?/g, '\n').length
+
+/**
+ * Whether inserting `inserted` into `current` over its selection `[start, end)` keeps the box
+ * within `max` characters (`boxLength`).
+ */
+export const insertionFits = (
+  current: string,
+  start: number,
+  end: number,
+  inserted: string,
+  max: number,
+): boolean => current.length - Math.max(0, end - start) + boxLength(inserted) <= max
+
+/**
+ * Whether `text` is ONE character as a person types it: one grapheme (a letter, an emoji with its
+ * modifiers, a line break) - what a key press inserts. At the limit that is typing, and it stops;
+ * anything longer is never cut.
+ */
+export const isOneCharacter = (text: string): boolean => {
+  if (text.length === 0) return false
+  if (text.length === 1) return true
+  const Segmenter = (Intl as { Segmenter?: typeof Intl.Segmenter }).Segmenter
+  if (Segmenter) {
+    const it = new Segmenter(undefined, { granularity: 'grapheme' })
+      .segment(text)
+      [Symbol.iterator]()
+    it.next()
+    return it.next().done === true
+  }
+  return [...text].length === 1
+}
+
+/**
+ * Where text goes in a box with a limit:
+ * - `'insert'` - into the box: it fits (or there is no limit);
+ * - `'stop'` - nowhere, silently: ONE character typed into a full box (`fromBox`: it came through
+ *   the box's own editing - a key, a paste of one letter) - typing stops at the limit;
+ * - `'attach'` - the WHOLE of it as a text attachment (never cut);
+ * - `'refuse'` - nowhere, said in words: attachments are off.
+ * Dictation and a draft are not `fromBox`: a single dictated word is attached, never dropped.
+ */
+export const longTextRoute = (input: {
+  current: string
+  start: number
+  end: number
+  inserted: string
+  max: number | undefined
+  attachments: boolean
+  fromBox?: boolean
+}): 'insert' | 'stop' | 'attach' | 'refuse' => {
+  if (input.max === undefined) return 'insert'
+  if (insertionFits(input.current, input.start, input.end, input.inserted, input.max))
+    return 'insert'
+  if (input.fromBox && isOneCharacter(input.inserted)) return 'stop'
+  return input.attachments ? 'attach' : 'refuse'
+}
+
+const isHigh = (code: number) => code >= 0xd800 && code <= 0xdbff
+const isLow = (code: number) => code >= 0xdc00 && code <= 0xdfff
+
+/**
+ * What an edit the composer could not stop beforehand inserted (an IME's commit, an insertion
+ * whose `beforeinput` cannot be cancelled): the part of `next` that is not in `prev`, found by
+ * their common start and end - around the caret, never splitting a surrogate pair. Undefined
+ * when the box is within `max`, or did not grow (a deletion is never taken back).
+ */
+export const overflowOf = (
+  prev: string,
+  next: string,
+  max: number,
+): { inserted: string } | undefined => {
+  if (next.length <= max || next.length <= prev.length) return undefined
+  let head = 0
+  const most = Math.min(prev.length, next.length)
+  while (head < most && prev.charCodeAt(head) === next.charCodeAt(head)) head += 1
+  if (head > 0 && isHigh(next.charCodeAt(head - 1)) && isLow(next.charCodeAt(head))) head -= 1
+  let tail = 0
+  while (
+    tail < most - head &&
+    prev.charCodeAt(prev.length - 1 - tail) === next.charCodeAt(next.length - 1 - tail)
+  )
+    tail += 1
+  const to = next.length - tail
+  if (tail > 0 && isLow(next.charCodeAt(to)) && isHigh(next.charCodeAt(to - 1))) tail -= 1
+  return { inserted: next.slice(head, next.length - tail) }
+}
+
+/**
+ * The name of a text attachment the composer made from a paste or a dictation, by when it was
+ * made in local time: `pasted-2026-11-30-140509.txt` (`-2`, `-3`… when the message already holds
+ * that name: two pastes in one second must not land in one file). `.txt`: it is plain text as it
+ * was given - not Markdown (a paste of code or a log is no document) - and every reader of the
+ * workspace (`fs_read`, a search index, a preview) takes it as text.
+ */
+export const longTextName = (
+  at: Date,
+  kind: 'pasted' | 'dictation' = 'pasted',
+  taken: readonly string[] = [],
+): string => {
+  const two = (n: number) => String(n).padStart(2, '0')
+  const stem = `${kind}-${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}-${two(
+    at.getHours(),
+  )}${two(at.getMinutes())}${two(at.getSeconds())}`
+  let name = `${stem}.txt`
+  for (let n = 2; taken.includes(name); n += 1) name = `${stem}-${n}.txt`
+  return name
+}
+
+// ── saving a message's attachments (`<AgentComposer files>`) ────────────────
+
+/** What `saveAttachments` needs of a workspace (the core's `VirtualFileSystem` has it). */
+export interface AttachmentFiles {
+  read(path: string): Promise<unknown>
+  write(path: string, content: string, opts?: { mimeType?: string }): Promise<unknown>
+  writeDataUrl(path: string, dataUrl: string): Promise<unknown>
+  delete(path: string): Promise<unknown>
+  /**
+   * A workspace that NAMES a message's attachments itself gives this, and then it decides where
+   * each one goes: it is asked for `/attachments/<name>` and answers where the file is - never
+   * over another file (beside it, `-2`…; or the very same file already there, `created: false`,
+   * which is then never deleted again). The composer names THAT path to the model. Without it the
+   * composer picks a name no file has (`freeAttachmentPath`) and writes there.
+   */
+  saveAttachment?(
+    path: string,
+    content: string,
+    opts: { mimeType: string; encoding: 'utf8' | 'base64' },
+  ): Promise<{ path: string; created: boolean }>
+}
+
+/** A data URL's parts as the core's `writeDataUrl` reads them (base64 or URL-encoded text). */
+export const dataUrlParts = (
+  dataUrl: string,
+): { content: string; encoding: 'utf8' | 'base64'; mimeType: string } => {
+  const m = /^data:([^;,]+)?(;base64)?,(.*)$/s.exec(dataUrl)
+  if (!m) throw new Error('not a data URL')
+  const mimeType = m[1] ?? 'application/octet-stream'
+  return m[2]
+    ? { content: m[3], encoding: 'base64', mimeType }
+    : { content: decodeURIComponent(m[3]), encoding: 'utf8', mimeType }
+}
+
+/** One path segment out of an attachment's name (`a b.txt` → `a_b.txt`). */
+export const attachmentFileName = (name: string): string =>
+  name.replace(/[^\w.-]+/g, '_').slice(0, 80) || 'file'
+
+/**
+ * Where an attachment goes in the workspace: `/attachments/<name>`, or - when a file is there
+ * already, or this message took the path - `<stem>-2<ext>`, `-3`…: never over another file.
+ */
+export const freeAttachmentPath = async (
+  name: string,
+  taken: (path: string) => Promise<boolean>,
+): Promise<string> => {
+  const file = attachmentFileName(name)
+  const dot = file.lastIndexOf('.')
+  const stem = dot > 0 ? file.slice(0, dot) : file
+  const ext = dot > 0 ? file.slice(dot) : ''
+  let path = `/attachments/${file}`
+  for (let n = 2; await taken(path); n += 1) path = `/attachments/${stem}-${n}${ext}`
+  return path
+}
+
+/** What `saveAttachments` did: every file written, or the ones it could not write (none kept). */
+export type SavedAttachments = { saved: true } | { saved: false; failed: string[] }
+
+/**
+ * Write a message's attachments into the workspace before it is sent, each as a NEW file, and set
+ * their `path`. Who names the file: the workspace, when it has `saveAttachment` (a host's policy -
+ * the app keeps one file of the same bytes once); else this, by `freeAttachmentPath`. Never both:
+ * a host that places a file the library already numbered writes it twice, under two names. All or
+ * nothing: when one write fails (no room, over the workspace's file size, any error) the files
+ * this message created are deleted again, no `path` is set, and the names of the ones that failed
+ * come back - the message must not go (its text would otherwise reach the model whole, or not at
+ * all).
+ */
+export const saveAttachments = async (
+  files: AttachmentFiles,
+  items: ComposerAttachment[],
+): Promise<SavedAttachments> => {
+  const created: string[] = []
+  const paths = new Map<ComposerAttachment, string>()
+  const mine = new Set<string>()
+  const taken = async (path: string) => mine.has(path) || (await files.read(path)) !== undefined
+  for (const a of items) {
+    if (!a.dataUrl && a.text === undefined) continue
+    try {
+      if (files.saveAttachment) {
+        const { content, encoding, mimeType } = a.dataUrl
+          ? dataUrlParts(a.dataUrl)
+          : { content: a.text as string, encoding: 'utf8' as const, mimeType: a.mediaType }
+        const placed = await files.saveAttachment(
+          `/attachments/${attachmentFileName(a.name)}`,
+          content,
+          { mimeType, encoding },
+        )
+        if (placed.created) created.push(placed.path)
+        paths.set(a, placed.path)
+        continue
+      }
+      const path = await freeAttachmentPath(a.name, taken)
+      mine.add(path)
+      if (a.dataUrl) await files.writeDataUrl(path, a.dataUrl)
+      else await files.write(path, a.text as string, { mimeType: a.mediaType })
+      created.push(path)
+      paths.set(a, path)
+    } catch {
+      for (const path of created) {
+        try {
+          await files.delete(path)
+        } catch {
+          /* best effort: the failure is what is said */
+        }
+      }
+      return { saved: false, failed: [a.name] }
+    }
+  }
+  for (const [a, path] of paths) a.path = path
+  return { saved: true }
 }

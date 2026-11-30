@@ -426,9 +426,13 @@ const qu: Catalog = {
     'Ima niyasqaykitapas tarin, qillqasqayki simikunallatachu: “gasfiterumanta factura” tarinman “tubo allichaymanta pago” nisqa willakuyta. Embeddings ruraq tinkisqa proveedor necesitakun, hinallataq wañusqa kachkan prendenaykikama.',
   'ks.semOn': 'Ima niyasqanman hina maskay',
   'ks.semNoProvider':
-    'Manam mayqin tinkisqa proveedorpas kaypi embeddingsta ruranchu (Google, OpenAI, Qwen ruranku). Hukninta tinkiy kayta prendenaykipaq; simikunawan maskayqa kasqanpi hina llamk’an.',
+    'Manam mayqin tinkisqa proveedorpas kaypi embeddingsta ruranchu (Google, OpenAI, OpenRouter, Qwen ruranku). Hukninta tinkiy kayta prendenaykipaq; simikunawan maskayqa kasqanpi hina llamk’an.',
   'ks.semModel': 'Embeddings modelo',
   'ks.semNoModel': '{provider} manam kay llaverpaq embeddings modelota rikuchinchu.',
+  'ks.semNoAuto':
+    'Kaypiqa manam ni mayqin {provider} modelopas kikinmanta akllakunchu (paganapaq, achka simikunapaq rurasqa, hatun partepaq kitiyuq modelollam akllakunman): hukta akllay kayta prendenaykipaq.',
+  'ks.semUnread':
+    '{provider}pa embeddings modelonkunataqa kunanqa manam ñawinchayta atikurqanchu: manam imapas kachakunchu ñawinchakunankama. Simikunawan maskayqa kasqanpi hina llamk’an.',
   'ks.semOffProvider':
     'Ima niyasqanman hina maskayqa kikillanmanta wañukurqan: {provider}, vectorkunata ruraq, manañam tinkisqachu utaq manañam rurayta atinchu. Manam imapas huk proveedorman kachakurqanchu, vectorkunataq chinkachisqa karqan. Wakmanta prendey, pichus ruranqa chayta akllanaykipaq.',
   'ks.semOffModel':
@@ -457,6 +461,8 @@ const qu: Catalog = {
   'ks.semFail.noBalance': 'cuentapi manaña saldo kanchu.',
   'ks.semFail.notOffered': 'kay modeloqa manam kay llaverpaq kanchu.',
   'ks.semFail.network': 'proveedorqa manam kutichirqanchu.',
+  'ks.semFail.unusable':
+    'modeloqa mana waqaychay atina vectorkunata kacharirqan (mañakusqamanta utaq waqaychasqakunamanta hukniray hatun kayniyuq): huk embeddings modelota akllay.',
   'ks.semFail.failed': 'proveedorpa kutichiyninta mana llamk’achiyta atikurqanchu.',
   'ks.semQueryFailed':
     'Qhepa maskayqa manam ima niyasqanta llamk’achiyta atirqanchu, simikunawanlla maskarqan.',
@@ -809,6 +815,43 @@ const qu: Catalog = {
   'awr.tooManyImages': '{names}: mana yapasqachu - huk willakuypiqa {max} siq’ikunallam kanman.',
   'awr.messageTooLarge':
     '{names}: mana yapasqachu - willakuyqa {mb} MB-manta aswan hatunmi kanman.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'K’askachisqa qillqa · {count} sananpa',
+    other: 'K’askachisqa qillqa · {count} sananpa',
+  },
+  'awr.dictatedText': {
+    one: 'Rimasqa qillqa · {count} sananpa',
+    other: 'Rimasqa qillqa · {count} sananpa',
+  },
+  'awr.inputLimit': {
+    one: 'Huk willakuypiqa {count} sananpallam kanman',
+    other: 'Huk willakuypiqa {count} sananpallam kanman',
+  },
+  'awr.inputLimitReached': {
+    one: 'Willakuyqa hunt’asqañam: {count} sananpa. Aswan suni k’askachisqa qillqaqa archivo hina tinkisqa.',
+    other:
+      'Willakuyqa hunt’asqañam: {count} sananpa. Aswan suni k’askachisqa qillqaqa archivo hina tinkisqa.',
+  },
+  'awr.longTextRefused': {
+    one: 'Qillqaqa huk willakuypa chaskisqanmanta aswan sunim ({count} sananpa) - mana churasqachu.',
+    other:
+      'Qillqaqa huk willakuypa chaskisqanmanta aswan sunim ({count} sananpa) - mana churasqachu.',
+  },
+  'awr.inputLimitFull': {
+    one: 'Willakuyqa hunt’asqañam: {count} sananpa.',
+    other: 'Willakuyqa hunt’asqañam: {count} sananpa.',
+  },
+  'awr.pastedAsFile': {
+    one: 'K’askachisqa qillqaqa archivo hina tinkisqa: {count} sananpa',
+    other: 'K’askachisqa qillqaqa archivo hina tinkisqa: {count} sananpa',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Rimasqa qillqaqa archivo hina tinkisqa: {count} sananpa',
+    other: 'Rimasqa qillqaqa archivo hina tinkisqa: {count} sananpa',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: mana kay dispositivopi waqaychakuyta atikurqanchu, chayrayku willakuyqa mana apachisqachu. Tiyayta kacharichiy utaq archivota hurquy, chaymanta yapamanta apachiy.',
   'awr.filesEmpty':
     'Manaraqmi archivokuna kanchu. Tinkisqayki, yanapaqpa qillqasqanpas kaypi rikhurinqa.',
   'awr.download': 'Uraykachiy',

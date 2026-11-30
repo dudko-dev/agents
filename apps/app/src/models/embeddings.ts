@@ -53,9 +53,9 @@ export const pickEmbeddingModel = (
   const candidates = embeddingModels(provider, models)
   const chosen = override ? candidates.find((m) => m.id === override) : undefined
   if (chosen) return { model: chosen, chosen: true }
-  const best = [...candidates].sort(
-    (a, b) => compare(def.rank(a), def.rank(b)) || a.id.localeCompare(b.id),
-  )[0]
+  const best = candidates
+    .filter((m) => def.defaultable?.(m) ?? true)
+    .sort((a, b) => compare(def.rank(a), def.rank(b)) || a.id.localeCompare(b.id))[0]
   return best ? { model: best, chosen: false } : undefined
 }
 
@@ -87,10 +87,30 @@ export const embeddingEstimate = (
   provider: ProviderId,
   modelId: string,
   tokens: number,
+  /** The model as listed (its price, where the listing has one). */
+  model?: ModelInfo,
 ): { tokens: number; usd: number | undefined } => {
   const n = Math.max(0, Math.ceil(tokens))
-  const price = PROVIDERS[provider].embeddings?.price(modelId)
+  const price = PROVIDERS[provider].embeddings?.price(modelId, model)
   return { tokens: n, usd: price === undefined ? undefined : (n / 1_000_000) * price }
+}
+
+/**
+ * A listing about to be stored, over the one stored (`modelsStore.putListing`): when its embedding
+ * models could not be read this time (`embeddingsUnread`: OpenRouter's request of their own
+ * failed, was slow or came back empty), the stored record's embedding models are kept - they were
+ * read, from the same provider, at the current schema - and the listing is then not "unread".
+ * With none to keep it stays unread: which ones there are is not known (`resolveSemantic`), never
+ * "the model is gone".
+ */
+export const keepEmbeddings = (listing: Listing, stored: Listing | undefined): Listing => {
+  if (!listing.embeddingsUnread) return listing
+  if (!stored || stored.provider !== listing.provider || isOutdated(stored)) return listing
+  const have = new Set(listing.models.map((m) => m.id))
+  const kept = stored.models.filter((m) => m.embedding === true && !have.has(m.id))
+  if (!kept.length) return listing
+  const { embeddingsUnread: _unread, ...rest } = listing
+  return { ...rest, models: [...listing.models, ...kept] }
 }
 
 /**
@@ -98,15 +118,24 @@ export const embeddingEstimate = (
  *
  * - `off` - turned off (Settings suggests `resolveEmbeddingProvider`'s candidate);
  * - `unknown` - on, but the vault or the saved provider's listing is not read yet (or a read
- *   failed): NOTHING is sent and nothing cleared until it is known;
+ *   failed, or its embedding models could not be read - `embeddingsUnread`), or the saved
+ *   provider is connected but cannot embed in THIS build of the app (a tab of another version):
+ *   NOTHING is sent and nothing cleared until it is known;
  * - `on` - the provider and the model SAVED when it was turned on (or the person changed to);
  * - `save` - on, the person just picked another provider: its model is to be saved (the one
  *   Settings showed - `pickEmbeddingModel`'s) before anything is sent;
- * - `gone` - on, but the saved provider is no longer connected or can no longer embed, the saved
- *   model is no longer in its listing, or no provider is saved at all (`unsaved`: a record from
- *   before it was saved): it is to be turned OFF, and Settings says why (`semanticOffOf`). Never
- *   a fallback to another provider or model - the chat's provider, a new connection or a better
- *   default never change who receives the person's text.
+ * - `gone` - on, but the saved provider is no longer connected, the saved model is no longer in
+ *   its listing, or no provider is saved at all (`unsaved`: a record from before it was saved): it
+ *   is to be turned OFF, and Settings says why (`semanticOffOf`). Never a fallback to another
+ *   provider or model - the chat's provider, a new connection or a better default never change
+ *   who receives the person's text.
+ *
+ * A provider that cannot embed in this build is `unknown`, not `gone`: it can only mean another
+ * build - a tab of an older app that does not know the provider embeds, open while this one turned
+ * it on. Gone, that tab would turn it off for every tab and delete the vectors. (The build before
+ * OpenRouter embedded still does: for one deploy, a tab of it left open turns an OpenRouter choice
+ * off - `ks.semOffProvider` - until the person turns it on again. Nothing here can change that
+ * build.)
  */
 export type SemanticResolution =
   | { kind: 'off' }
@@ -133,12 +162,20 @@ export const resolveSemantic = (input: {
   const { provider } = input
   const model = input.model && input.model.provider === provider ? input.model.id : undefined
   if (!provider) return { kind: 'gone', reason: 'unsaved' }
-  if (!input.connected.includes(provider) || !canEmbed(provider))
+  if (!input.connected.includes(provider))
     return { kind: 'gone', reason: 'provider', provider, ...(model ? { model } : {}) }
+  // Connected, but this build does not embed with it: another build's choice - not known here.
+  if (!canEmbed(provider)) return { kind: 'unknown' }
   const listing = input.listing
-  // A listing not read yet, a placeholder, one of an older schema (no embedding models kept), or
-  // one being read again: not known.
-  if (!listing || listing.fetchedAt <= 0 || isOutdated(listing) || input.refreshing)
+  // A listing not read yet, a placeholder, one of an older schema (no embedding models kept), one
+  // being read again, or one whose embedding models could not be read: not known.
+  if (
+    !listing ||
+    listing.fetchedAt <= 0 ||
+    isOutdated(listing) ||
+    input.refreshing ||
+    listing.embeddingsUnread
+  )
     return { kind: 'unknown' }
   if (!model) {
     const pick = pickEmbeddingModel(provider, listing.models)

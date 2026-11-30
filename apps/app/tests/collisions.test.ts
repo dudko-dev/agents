@@ -177,6 +177,40 @@ describe('uploads and attachments: nothing is replaced silently', () => {
     await composer.write('/attachments/notes.md', 'chat three')
     assert.deepEqual(heard, ['/attachments/notes-3.md'])
   })
+  test("the composer's view NAMES its attachments (saveAttachment): placed once, the very file reused, no move noted", async () => {
+    const files = make()
+    const composer = files.forComposer()
+    const heard: string[] = []
+    files.onWritten((path) => void heard.push(path))
+    const save = (path: string, content: string, encoding: 'utf8' | 'base64' = 'utf8') =>
+      composer.saveAttachment(path, content, { mimeType: 'text/markdown', encoding })
+    assert.deepEqual(await save('/attachments/plan.md', '# first'), {
+      path: '/attachments/plan.md',
+      created: true,
+    })
+    // Another message's file of that name: beside it. The same bytes again: that very file.
+    assert.deepEqual(await save('/attachments/plan.md', '# second'), {
+      path: '/attachments/plan-2.md',
+      created: true,
+    })
+    assert.deepEqual(await save('/attachments/plan.md', '# first'), {
+      path: '/attachments/plan.md',
+      created: false,
+    })
+    assert.equal(await textAt(files, '/attachments/plan.md'), '# first')
+    assert.equal(await textAt(files, '/attachments/plan-2.md'), '# second')
+    // Written once each (the listeners heard two writes, not three), and no move: the composer
+    // names the real path itself, so `applyMoves` must not rename it a second time.
+    assert.deepEqual(heard, ['/attachments/plan.md', '/attachments/plan-2.md'])
+    assert.deepEqual(files.takeMoves(), [])
+    assert.deepEqual((await files.list('/attachments')).map((f) => f.path).sort(), [
+      '/attachments/plan-2.md',
+      '/attachments/plan.md',
+    ])
+    // A picture as the composer hands it: base64.
+    assert.equal((await save('/attachments/p.png', 'AAAA', 'base64')).path, '/attachments/p.png')
+    assert.equal((await files.read('/attachments/p.png'))?.encoding, 'base64')
+  })
 })
 
 describe('the message that goes names its files where they are', () => {

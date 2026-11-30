@@ -406,9 +406,13 @@ const da: Catalog = {
     'Finder også det, du mener, ikke kun de ord, du skriver: “regningen fra VVS-manden” kan finde en note om “betaling for reparation af røret”. Det kræver en tilsluttet udbyder, der laver embeddings, og det er slået fra, til du slår det til.',
   'ks.semOn': 'Søgning efter betydning',
   'ks.semNoProvider':
-    'Ingen af dine tilsluttede udbydere laver embeddings her (Google, OpenAI og Qwen gør). Tilslut en af dem for at slå det til; søgning efter ord virker som før.',
+    'Ingen af dine tilsluttede udbydere laver embeddings her (Google, OpenAI, OpenRouter og Qwen gør). Tilslut en af dem for at slå det til; søgning efter ord virker som før.',
   'ks.semModel': 'Embedding-model',
   'ks.semNoModel': '{provider} viser ingen embedding-model for denne nøgle.',
+  'ks.semNoAuto':
+    'Ingen model fra {provider} vælges automatisk her (kun en betalt model lavet til mange sprog, med plads til en lang del, ville blive valgt): vælg en for at slå det til.',
+  'ks.semUnread':
+    'Embedding-modellerne fra {provider} kunne ikke læses lige nu: intet sendes, før de er læst. Søgning efter ord virker som før.',
   'ks.semOffProvider':
     'Søgning efter betydning slog sig selv fra: {provider}, som lavede vektorerne, er ikke længere tilsluttet eller kan ikke længere lave dem. Intet blev sendt til en anden udbyder, og vektorerne blev slettet. Slå den til igen for at vælge, hvem der laver dem.',
   'ks.semOffModel':
@@ -436,6 +440,8 @@ const da: Catalog = {
   'ks.semFail.noBalance': 'kontoen har ingen saldo tilbage.',
   'ks.semFail.notOffered': 'denne model er ikke tilgængelig for denne nøgle.',
   'ks.semFail.network': 'udbyderen svarede ikke.',
+  'ks.semFail.unusable':
+    'modellen sendte vektorer, der ikke kan gemmes (en anden størrelse end den bedte om eller end de gemte): vælg en anden embedding-model.',
   'ks.semFail.failed': 'udbyderens svar kunne ikke bruges.',
   'ks.semQueryFailed': 'Den seneste søgning kunne ikke bruge betydning og søgte kun efter ord.',
   'ks.semSent': 'Sendt fra denne side indtil nu: {tokens} tokens.',
@@ -780,6 +786,41 @@ const da: Catalog = {
   'awr.convertedFrom': 'konverteret fra {name}',
   'awr.tooManyImages': '{names}: ikke tilføjet - der kan højst være {max} billeder i én besked.',
   'awr.messageTooLarge': '{names}: ikke tilføjet - beskeden ville blive større end {mb} MB.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Indsat tekst · {count} tegn',
+    other: 'Indsat tekst · {count} tegn',
+  },
+  'awr.dictatedText': {
+    one: 'Dikteret tekst · {count} tegn',
+    other: 'Dikteret tekst · {count} tegn',
+  },
+  'awr.inputLimit': {
+    one: 'En besked kan rumme op til {count} tegn',
+    other: 'En besked kan rumme op til {count} tegn',
+  },
+  'awr.inputLimitReached': {
+    one: 'Beskeden er fuld: {count} tegn. En længere indsat tekst vedhæftes som en fil.',
+    other: 'Beskeden er fuld: {count} tegn. En længere indsat tekst vedhæftes som en fil.',
+  },
+  'awr.longTextRefused': {
+    one: 'Teksten er længere, end en besked kan rumme ({count} tegn) - den blev ikke indsat.',
+    other: 'Teksten er længere, end en besked kan rumme ({count} tegn) - den blev ikke indsat.',
+  },
+  'awr.inputLimitFull': {
+    one: 'Beskeden er fuld: {count} tegn.',
+    other: 'Beskeden er fuld: {count} tegn.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Indsat tekst vedhæftet som fil: {count} tegn',
+    other: 'Indsat tekst vedhæftet som fil: {count} tegn',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Dikteret tekst vedhæftet som fil: {count} tegn',
+    other: 'Dikteret tekst vedhæftet som fil: {count} tegn',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: kunne ikke gemmes på denne enhed, så beskeden blev ikke sendt. Frigør plads eller fjern filen, og send igen.',
   'awr.filesEmpty': 'Ingen filer endnu. Det, du vedhæfter, og det, assistenten skriver, vises her.',
   'awr.download': 'Download',
   'awr.delete': 'Slet',

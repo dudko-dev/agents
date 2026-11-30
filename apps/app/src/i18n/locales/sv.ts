@@ -413,9 +413,13 @@ const sv: Catalog = {
     'Hittar också det du menar, inte bara orden du skriver: ”fakturan från rörmokaren” kan hitta en anteckning om ”betalning för rörreparationen”. Det behöver en ansluten leverantör som gör embeddings, och det är av tills du slår på det.',
   'ks.semOn': 'Sökning efter betydelse',
   'ks.semNoProvider':
-    'Ingen av dina anslutna leverantörer gör embeddings här (Google, OpenAI och Qwen gör det). Anslut en av dem för att slå på detta; sökning efter ord fungerar som förut.',
+    'Ingen av dina anslutna leverantörer gör embeddings här (Google, OpenAI, OpenRouter och Qwen gör det). Anslut en av dem för att slå på detta; sökning efter ord fungerar som förut.',
   'ks.semModel': 'Embeddingmodell',
   'ks.semNoModel': '{provider} listar ingen embeddingmodell för den här nyckeln.',
+  'ks.semNoAuto':
+    'Ingen modell från {provider} väljs automatiskt här (bara en betald modell gjord för många språk, med plats för en lång del, skulle väljas): välj en för att slå på detta.',
+  'ks.semUnread':
+    'Embeddingmodellerna från {provider} kunde inte läsas just nu: inget skickas förrän de är lästa. Sökning efter ord fungerar som förut.',
   'ks.semOffProvider':
     'Sökning efter betydelse stängde av sig själv: {provider}, som gjorde vektorerna, är inte längre ansluten eller kan inte längre göra dem. Inget skickades till någon annan leverantör, och vektorerna raderades. Slå på den igen för att välja vem som gör dem.',
   'ks.semOffModel':
@@ -443,6 +447,8 @@ const sv: Catalog = {
   'ks.semFail.noBalance': 'kontot har inget saldo kvar.',
   'ks.semFail.notOffered': 'den här modellen är inte tillgänglig för den här nyckeln.',
   'ks.semFail.network': 'leverantören svarade inte.',
+  'ks.semFail.unusable':
+    'modellen skickade vektorer som inte kan sparas (en annan storlek än den begärda eller än de sparade): välj en annan embeddingmodell.',
   'ks.semFail.failed': 'leverantörens svar gick inte att använda.',
   'ks.semQueryFailed':
     'Den senaste sökningen kunde inte använda betydelse och sökte bara efter ord.',
@@ -788,6 +794,41 @@ const sv: Catalog = {
   'awr.convertedFrom': 'konverterad från {name}',
   'awr.tooManyImages': '{names}: inte tillagd - högst {max} bilder får plats i ett meddelande.',
   'awr.messageTooLarge': '{names}: inte tillagd - meddelandet skulle bli större än {mb} MB.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Inklistrad text · {count} tecken',
+    other: 'Inklistrad text · {count} tecken',
+  },
+  'awr.dictatedText': {
+    one: 'Dikterad text · {count} tecken',
+    other: 'Dikterad text · {count} tecken',
+  },
+  'awr.inputLimit': {
+    one: 'Ett meddelande rymmer högst {count} tecken',
+    other: 'Ett meddelande rymmer högst {count} tecken',
+  },
+  'awr.inputLimitReached': {
+    one: 'Meddelandet är fullt: {count} tecken. En längre inklistrad text bifogas som en fil.',
+    other: 'Meddelandet är fullt: {count} tecken. En längre inklistrad text bifogas som en fil.',
+  },
+  'awr.longTextRefused': {
+    one: 'Texten är längre än ett meddelande rymmer ({count} tecken) - den infogades inte.',
+    other: 'Texten är längre än ett meddelande rymmer ({count} tecken) - den infogades inte.',
+  },
+  'awr.inputLimitFull': {
+    one: 'Meddelandet är fullt: {count} tecken.',
+    other: 'Meddelandet är fullt: {count} tecken.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Inklistrad text bifogad som fil: {count} tecken',
+    other: 'Inklistrad text bifogad som fil: {count} tecken',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Dikterad text bifogad som fil: {count} tecken',
+    other: 'Dikterad text bifogad som fil: {count} tecken',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: kunde inte sparas på den här enheten, så meddelandet skickades inte. Frigör utrymme eller ta bort filen och skicka igen.',
   'awr.filesEmpty': 'Inga filer än. Det du bifogar och det assistenten skriver visas här.',
   'awr.download': 'Ladda ner',
   'awr.delete': 'Radera',

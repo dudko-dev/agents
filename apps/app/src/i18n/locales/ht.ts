@@ -399,9 +399,13 @@ const ht: Catalog = {
     'Li jwenn sa ou vle di tou, pa sèlman mo ou tape yo: “fakti plonbye a” ka jwenn yon nòt sou “peman pou reparasyon tiyo a”. Li bezwen yon founisè ki konekte ki fè embeddings, epi li fèmen jiskaske ou limen l.',
   'ks.semOn': 'Rechèch pa sans',
   'ks.semNoProvider':
-    'Okenn nan founisè ki konekte yo pa fè embeddings isit la (Google, OpenAI ak Qwen fè l). Konekte youn ladan yo pou limen sa; rechèch pa mo mache jan l ye a.',
+    'Okenn nan founisè ki konekte yo pa fè embeddings isit la (Google, OpenAI, OpenRouter ak Qwen fè l). Konekte youn ladan yo pou limen sa; rechèch pa mo mache jan l ye a.',
   'ks.semModel': 'Modèl embeddings',
   'ks.semNoModel': '{provider} pa bay okenn modèl embeddings pou kle sa a.',
+  'ks.semNoAuto':
+    'Isit la, okenn modèl {provider} pa chwazi otomatikman (se ta sèlman yon modèl ki peye, ki fèt pou anpil lang, ki gen plas pou yon pati ki long): chwazi youn pou limen sa.',
+  'ks.semUnread':
+    'Yo pa t ka li modèl embeddings {provider} yo kounye a: anyen pa voye jiskaske yo li yo. Rechèch pa mo mache jan l ye a.',
   'ks.semOffProvider':
     'Rechèch pa sans fèmen poukont li: {provider}, ki t ap fè vektè yo, pa konekte ankò oswa li pa ka fè yo ankò. Yo pa voye anyen bay yon lòt founisè, epi yo efase vektè yo. Limen l ankò pou w chwazi kiyès ki fè yo.',
   'ks.semOffModel':
@@ -429,6 +433,8 @@ const ht: Catalog = {
   'ks.semFail.noBalance': 'kont lan pa gen balans ankò.',
   'ks.semFail.notOffered': 'modèl sa a pa disponib pou kle sa a.',
   'ks.semFail.network': 'founisè a pa reponn.',
+  'ks.semFail.unusable':
+    'modèl la voye vektè ki pa ka kenbe (yon lòt gwosè pase sa yo te mande a, oswa pase sa ki deja kenbe yo): chwazi yon lòt modèl embeddings.',
   'ks.semFail.failed': 'yo pa t ka itilize repons founisè a.',
   'ks.semQueryFailed': 'Dènye rechèch la pa t ka itilize sans, kidonk li chèche pa mo sèlman.',
   'ks.semSent': 'Voye depi paj sa a jiska prezan: {tokens} token.',
@@ -766,6 +772,41 @@ const ht: Catalog = {
   'awr.convertedFrom': 'konvèti soti nan {name}',
   'awr.tooManyImages': '{names}: pa ajoute - yon mesaj ka gen {max} foto pou pi plis.',
   'awr.messageTooLarge': '{names}: pa ajoute - mesaj la ta pase {mb} MB.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Tèks ou kole · {count} karaktè',
+    other: 'Tèks ou kole · {count} karaktè',
+  },
+  'awr.dictatedText': {
+    one: 'Tèks ou dikte · {count} karaktè',
+    other: 'Tèks ou dikte · {count} karaktè',
+  },
+  'awr.inputLimit': {
+    one: 'Yon mesaj ka gen {count} karaktè pou pi plis',
+    other: 'Yon mesaj ka gen {count} karaktè pou pi plis',
+  },
+  'awr.inputLimitReached': {
+    one: 'Mesaj la plen: {count} karaktè. Yon tèks ou kole ki pi long ap atache kòm fichye.',
+    other: 'Mesaj la plen: {count} karaktè. Yon tèks ou kole ki pi long ap atache kòm fichye.',
+  },
+  'awr.longTextRefused': {
+    one: 'Tèks la pi long pase sa yon mesaj ka genyen ({count} karaktè) - li pa mete.',
+    other: 'Tèks la pi long pase sa yon mesaj ka genyen ({count} karaktè) - li pa mete.',
+  },
+  'awr.inputLimitFull': {
+    one: 'Mesaj la plen: {count} karaktè.',
+    other: 'Mesaj la plen: {count} karaktè.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Tèks ou kole a atache kòm fichye: {count} karaktè',
+    other: 'Tèks ou kole a atache kòm fichye: {count} karaktè',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Tèks ou dikte a atache kòm fichye: {count} karaktè',
+    other: 'Tèks ou dikte a atache kòm fichye: {count} karaktè',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: pa t kapab anrejistre sou aparèy sa a, kidonk mesaj la pa t voye. Libere espas oswa retire fichye a, epi voye ankò.',
   'awr.filesEmpty': 'Poko gen fichye. Sa ou atache ak sa asistan an ekri ap parèt isit la.',
   'awr.download': 'Telechaje',
   'awr.delete': 'Efase',

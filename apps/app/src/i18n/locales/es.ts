@@ -425,9 +425,13 @@ const es: Catalog = {
     'También encuentra lo que quieres decir, no solo las palabras que escribes: «la factura del fontanero» puede encontrar una nota sobre «el pago de la reparación de la tubería». Necesita un proveedor conectado que haga embeddings, y está desactivada hasta que la actives.',
   'ks.semOn': 'Búsqueda por significado',
   'ks.semNoProvider':
-    'Ninguno de tus proveedores conectados hace embeddings aquí (Google, OpenAI y Qwen sí). Conecta uno de ellos para activarla; la búsqueda por palabras funciona igual.',
+    'Ninguno de tus proveedores conectados hace embeddings aquí (Google, OpenAI, OpenRouter y Qwen sí). Conecta uno de ellos para activarla; la búsqueda por palabras funciona igual.',
   'ks.semModel': 'Modelo de embeddings',
   'ks.semNoModel': '{provider} no muestra ningún modelo de embeddings para esta clave.',
+  'ks.semNoAuto':
+    'Aquí no se elige automáticamente ningún modelo de {provider} (solo se elegiría uno de pago, hecho para muchos idiomas, con espacio para una parte larga): elige uno para activarla.',
+  'ks.semUnread':
+    'Ahora mismo no se pudieron leer los modelos de embeddings de {provider}: no se envía nada hasta que se lean. La búsqueda por palabras funciona igual.',
   'ks.semOffProvider':
     'La búsqueda por significado se desactivó sola: {provider}, que hacía los vectores, ya no está conectado o ya no puede hacerlos. No se envió nada a otro proveedor y los vectores se borraron. Vuelve a activarla para elegir quién los hace.',
   'ks.semOffModel':
@@ -457,6 +461,8 @@ const es: Catalog = {
   'ks.semFail.noBalance': 'la cuenta no tiene saldo.',
   'ks.semFail.notOffered': 'este modelo no está disponible para esta clave.',
   'ks.semFail.network': 'el proveedor no respondió.',
+  'ks.semFail.unusable':
+    'el modelo envió vectores que no se pueden guardar (de otro tamaño que el pedido o que el de los ya guardados): elige otro modelo de embeddings.',
   'ks.semFail.failed': 'no se pudo usar la respuesta del proveedor.',
   'ks.semQueryFailed': 'La última búsqueda no pudo usar el significado y buscó solo por palabras.',
   'ks.semSent': 'Enviado desde esta página hasta ahora: {tokens} tokens.',
@@ -819,6 +825,50 @@ const es: Catalog = {
   'awr.tooManyImages':
     '{names}: no se ha añadido - en un mensaje caben como máximo {max} imágenes.',
   'awr.messageTooLarge': '{names}: no se ha añadido - el mensaje superaría los {mb} MB.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Texto pegado · {count} carácter',
+    many: 'Texto pegado · {count} caracteres',
+    other: 'Texto pegado · {count} caracteres',
+  },
+  'awr.dictatedText': {
+    one: 'Texto dictado · {count} carácter',
+    many: 'Texto dictado · {count} caracteres',
+    other: 'Texto dictado · {count} caracteres',
+  },
+  'awr.inputLimit': {
+    one: 'Un mensaje admite hasta {count} carácter',
+    many: 'Un mensaje admite hasta {count} caracteres',
+    other: 'Un mensaje admite hasta {count} caracteres',
+  },
+  'awr.inputLimitReached': {
+    one: 'El mensaje está lleno: {count} carácter. Un texto pegado más largo se adjunta como archivo.',
+    many: 'El mensaje está lleno: {count} caracteres. Un texto pegado más largo se adjunta como archivo.',
+    other:
+      'El mensaje está lleno: {count} caracteres. Un texto pegado más largo se adjunta como archivo.',
+  },
+  'awr.longTextRefused': {
+    one: 'El texto es más largo de lo que admite un mensaje ({count} carácter): no se insertó.',
+    many: 'El texto es más largo de lo que admite un mensaje ({count} caracteres): no se insertó.',
+    other: 'El texto es más largo de lo que admite un mensaje ({count} caracteres): no se insertó.',
+  },
+  'awr.inputLimitFull': {
+    one: 'El mensaje está lleno: {count} carácter.',
+    many: 'El mensaje está lleno: {count} caracteres.',
+    other: 'El mensaje está lleno: {count} caracteres.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Texto pegado adjuntado como archivo: {count} carácter',
+    many: 'Texto pegado adjuntado como archivo: {count} caracteres',
+    other: 'Texto pegado adjuntado como archivo: {count} caracteres',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Texto dictado adjuntado como archivo: {count} carácter',
+    many: 'Texto dictado adjuntado como archivo: {count} caracteres',
+    other: 'Texto dictado adjuntado como archivo: {count} caracteres',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: no se pudo guardar en este dispositivo, así que el mensaje no se envió. Libere espacio o quite el archivo y vuelva a enviarlo.',
   'awr.filesEmpty':
     'Aún no hay archivos. Aquí aparece lo que adjuntas y lo que escribe el asistente.',
   'awr.download': 'Descargar',
