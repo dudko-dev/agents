@@ -143,6 +143,88 @@ Two differences of the platform:
   only the configuration the steps need: a wrong one answers `503` with `"backend": "misconfigured"`,
   one word (the detail - which can quote a value, a secret's included - is in the log).
 
+## Visitors: a chat widget on a public site
+
+`GATEWAY_AUTH=bearer` is one shared operator token: whoever holds it reaches every session, so it
+belongs on a server, never in a page. `GATEWAY_AUTH=visitor` lets the end users of **one website**
+talk to the gateway straight from their browsers, each reaching only the sessions they started
+(swarm-shared's `src/visitor.ts`; the same code would serve the other swarms, which keep bearer
+only for now).
+
+**Who a visitor is.** Either the website says so - its backend signs a short-lived token for the
+person - or, for a site with no backend, the gateway names anonymous visitors itself in a cookie
+(`VISITOR_ANONYMOUS=true`). Both can be on at once. Operator tokens (`GATEWAY_TOKENS`, optional
+here) still reach every session.
+
+**The token** (format `v1`), sent as `Authorization: Bearer <token>`:
+
+```
+v1.<userId>.<sessionId>.<expiresAt>.<mac>
+```
+
+| Field | |
+| --- | --- |
+| `userId` | the site's id of the person, `[A-Za-z0-9_-]{1,64}` - map an e-mail or a database id to that alphabet (an opaque id, a hash); a random one for an anonymous visitor |
+| `sessionId` | empty, or `[A-Za-z0-9_-]{1,64}`: the token then reaches **that session only**, and `POST /sessions` with it starts the session under that id (once: then `409 session_exists`) |
+| `expiresAt` | seconds since the epoch, decimal |
+| `mac` | base64url without padding (43 characters) of HMAC-SHA256(`VISITOR_SECRET`, `v1.<userId>.<sessionId>.<expiresAt>`) - the token up to its last dot, as ASCII |
+
+The gateway refuses it (`401`) when a field is malformed, the mac is not `VISITOR_SECRET`'s (or a
+`VISITOR_PREVIOUS_SECRETS` entry's, during a rotation; compared in constant time), it expired more
+than `VISITOR_CLOCK_SKEW_SECONDS` ago, or it expires further ahead than
+`VISITOR_TOKEN_MAX_LIFETIME_SECONDS` (plus the skew) - so a site cannot hand out a token that lives
+for ever by mistake. Hand out short tokens (minutes) and fetch a new one when it runs out. In
+Node (any language does the same):
+
+```ts
+import { createHmac } from 'node:crypto'
+const visitorToken = (secret: string, userId: string, sessionId = '', ttlSeconds = 600) => {
+  const body = `v1.${userId}.${sessionId}.${Math.floor(Date.now() / 1000) + ttlSeconds}`
+  return `${body}.${createHmac('sha256', secret).update(body).digest('base64url')}`
+}
+```
+
+(`signVisitorToken` in swarm-shared is the same, over WebCrypto.)
+
+**The anonymous cookie.** `POST /sessions` without a credential names a new visitor
+(`anon-<uuid>`) and sets `__Host-swarm-visitor` (`VISITOR_COOKIE_NAME`): `HttpOnly; Secure;
+Path=/; SameSite=Strict` (`VISITOR_COOKIE_SAMESITE`), valid `VISITOR_COOKIE_TTL_SECONDS` and
+renewed past half its life. Its value has the token's shape with the tag `v1a` and no session
+(`v1a.<userId>..<expiresAt>.<mac>`, signed with `VISITOR_SECRET`), so a cookie is never taken as a
+token or a token as a cookie. A cookie that fails any check - changed, expired, sent twice - counts
+as none: every route but `POST /sessions` answers `401`, and `POST /sessions` names a NEW visitor.
+A request that the cookie authenticates from an `Origin` that is neither in `CORS_ORIGINS` nor the
+gateway's own is refused (`403 origin_not_allowed`): the browser sends the cookie with any request
+to the gateway's host. Serve the gateway on a subdomain of the site (`chat.example.com` for
+`www.example.com`): the cookie is then first-party and `SameSite=Strict` works; a gateway on
+another site needs `SameSite=None`, which browsers that block third-party cookies refuse - use
+tokens there.
+
+**Ownership.** `POST /sessions` records the visitor as the session's owner, in the session's object
+in the same write. Every route that names a session - its state, messages, answers, stop, events,
+and the subagent and pipeline listings and streams - checks that the caller owns it **before
+anything else of the session is read**, and answers a session of someone else (or one an operator
+started) exactly as one that does not exist: the same `404` with the same body. A session-bound
+token naming another session gets that `404` too, from the Worker, before any object is woken. The
+session's object checks the owner again for a stream (the Worker forwards it there).
+
+**From the browser.** `CORS_ORIGINS` must name the site's origins exactly (`*` is refused in this
+mode); the answers allow credentials for those origins. A `fetch` sends the token in its
+`Authorization` header (or `credentials: 'include'` for the cookie). An `EventSource` sends no
+header: open the stream with `new EventSource(url, { withCredentials: true })` (the cookie), or put
+the token in the URL - `.../events?access_token=<token>` (taken on the event streams only; prefer a
+short, session-bound token there, since URLs can end up in logs) - or read the stream with `fetch`.
+
+**Abuse limits.** A visitor's message (`POST /sessions` with one, `/messages`) is at most
+`VISITOR_MESSAGE_MAX_CHARS` (`413 message_too_long`). The visitors' writes that can make the model
+work - `POST /sessions`, messages, answers - are rate limited per visitor
+(`VISITOR_USER_MESSAGES_PER_MINUTE`, burst `VISITOR_USER_MESSAGES_BURST`) and per client address
+(`VISITOR_IP_MESSAGES_*`: Cloudflare's `cf-connecting-ip`, an IPv6 address by its /64), in token
+buckets held by `LimiterDO` objects (one per bucket, shared by every isolate). Over a limit:
+`429 rate_limited` with `Retry-After`, and the request goes no further - it never reaches the
+session's object or the model. Operators are not limited; reading is not limited (streams have
+`SSE_MAX_CONNECTIONS`).
+
 ## Turns, parking, children, pipelines
 
 The semantics are [examples/swarm's](../swarm/README.md#parking-a-persons-answer-a-result-from-outside);
@@ -272,15 +354,33 @@ fails the request with the variable's name in the log (`/readyz` answers `miscon
 
 | Variable | Default | |
 | --- | --- | --- |
-| `GATEWAY_AUTH` | `bearer` | `none` turns auth off - for a local try only, and only with `GATEWAY_ALLOW_NO_AUTH=true` as well (a Worker cannot tell where it runs; never on a deployed one) |
-| `GATEWAY_TOKENS` | - (required with `bearer`; a **secret**) | Bearer tokens, comma separated, 16+ characters each; the placeholder of `.dev.vars.example` (and any `change-me...`) is refused |
-| `CORS_ORIGINS` | none | Allowed browser origins (exact), or `*` |
+| `GATEWAY_AUTH` | `bearer` | `visitor`: the end users of one website ([Visitors](#visitors-a-chat-widget-on-a-public-site)). `none` turns auth off - for a local try only, and only with `GATEWAY_ALLOW_NO_AUTH=true` as well (a Worker cannot tell where it runs; never on a deployed one) |
+| `GATEWAY_TOKENS` | - (required with `bearer`, optional operator tokens with `visitor`; a **secret**) | Bearer tokens, comma separated, 16+ characters each, never `v1.`-prefixed; the placeholder of `.dev.vars.example` (and any `change-me...`) is refused |
+| `CORS_ORIGINS` | none | Allowed browser origins (exact), or `*` (not with `visitor`) |
 | `GATEWAY_MAX_BODY_BYTES` | `65536` | |
 | `MESSAGE_MAX_CHARS` | `32000` | |
 | `SSE_MAX_CONNECTIONS` | `100` | Open event streams **per session** (more: `503`) |
 | `SSE_KEEPALIVE_MS` | `15000` | |
 | `SSE_BATCH` | `500` | Rows per replay read |
 | `LOG_LEVEL` | `info` | One JSON line per entry (Workers Logs) |
+
+**Visitors** (`GATEWAY_AUTH=visitor`)
+
+| Variable | Default | |
+| --- | --- | --- |
+| `VISITOR_SECRET` | - (required; a **secret**) | The HMAC key the website shares, 32+ characters (`openssl rand -hex 32`); signs the anonymous cookies; the placeholder of `.dev.vars.example` is refused |
+| `VISITOR_PREVIOUS_SECRETS` | none (a **secret**) | Still accepted, never used to sign - a rotation: move the old secret here, deploy, then let the site sign with the new one |
+| `VISITOR_TOKEN_MAX_LIFETIME_SECONDS` | `3600` | A token expiring further ahead is refused (60 to 604800) |
+| `VISITOR_CLOCK_SKEW_SECONDS` | `60` | How far the site's clock and the gateway's may differ (0 to 300) |
+| `VISITOR_ANONYMOUS` | `false` | The gateway names visitors in a cookie (a site with no backend) |
+| `VISITOR_COOKIE_NAME` | `__Host-swarm-visitor` | |
+| `VISITOR_COOKIE_TTL_SECONDS` | `2592000` (30 days) | Renewed past half of it |
+| `VISITOR_COOKIE_SAMESITE` | `Strict` | `Strict` \| `Lax` \| `None` (a gateway on another site than the page) |
+| `VISITOR_MESSAGE_MAX_CHARS` | `4000` | A visitor's message (and never more than `MESSAGE_MAX_CHARS`) |
+| `VISITOR_USER_MESSAGES_PER_MINUTE` | `10` | Per visitor: sessions started, messages, answers (`0`: no limit) |
+| `VISITOR_USER_MESSAGES_BURST` | `5` | |
+| `VISITOR_IP_MESSAGES_PER_MINUTE` | `30` | The same per client address (`0`: no limit) |
+| `VISITOR_IP_MESSAGES_BURST` | `10` | |
 
 **A session's options** - fixed when it starts (the object keeps them):
 
@@ -355,6 +455,7 @@ cd examples/swarm-cloudflare
 pnpm nx run-many -t build -p @dudko.dev/agent,swarm-shared   # the bundle imports their dist
 npx wrangler login                                           # once, the owner's account
 npx wrangler secret put GATEWAY_TOKENS                       # 16+ characters, comma separated
+npx wrangler secret put VISITOR_SECRET                       # GATEWAY_AUTH=visitor only: 32+ characters
 npx wrangler secret put AGENT_API_KEY
 npx wrangler secret put MCP_SERVERS                          # when its headers carry a token
 # Edit the non-secret vars in wrangler.jsonc (AGENT_PROVIDER_TYPE, AGENT_MODEL, ...), then:
@@ -372,7 +473,13 @@ npx wrangler deploy
 - **The bearer token** is checked in constant time (swarm-shared), on the Worker for every route and
   again in the session's object for a stream; an unauthenticated stream never reaches (or wakes) an
   object. It is one shared secret for the whole API - whoever holds it can start, steer and read any
-  session: put your own authentication in front before serving several users.
+  session: to serve many users, use `GATEWAY_AUTH=visitor`
+  ([Visitors](#visitors-a-chat-widget-on-a-public-site)) or put your own authentication in front.
+- **Visitors** reach only the sessions they started: the owner is checked first on every route
+  that names a session, and someone else's session answers exactly as a missing one. A visitor
+  token or cookie is checked (HMAC-SHA256, constant time, expiry with a bounded skew, a maximum
+  lifetime) on the Worker and again in the session's object for a stream. The visitors' writes are
+  rate limited per visitor and per address before they reach an object.
 - **Secrets are Worker secrets**, never in `wrangler.jsonc` and never committed (`.dev.vars` is
   gitignored). The key reaches the provider through the model object built in the step; it is in
   no snapshot, event or log.

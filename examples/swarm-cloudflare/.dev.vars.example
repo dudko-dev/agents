@@ -12,3 +12,10 @@ AGENT_API_KEY=sk-...
 # GATEWAY_AUTH=none
 # GATEWAY_ALLOW_NO_AUTH=true
 # MCP_SERVERS={"docs":{"url":"https://mcp.example.com/mcp","headers":{"authorization":"Bearer ..."}}}
+# Visitors of one website talking to the gateway directly (README, "Visitors: a chat widget on a
+# public site"): a secret the website shares, at least 32 characters (`openssl rand -hex 32`); this
+# placeholder is refused as it is. GATEWAY_TOKENS then are optional operator tokens.
+# GATEWAY_AUTH=visitor
+# VISITOR_SECRET=change-me-to-a-long-random-secret-of-64-hex-chars
+# VISITOR_ANONYMOUS=true
+# CORS_ORIGINS=http://localhost:5173

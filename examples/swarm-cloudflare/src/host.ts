@@ -103,6 +103,7 @@ const FINAL = new Set(['complete', 'errored', 'terminated'])
 export const RPC_METHODS = [
   // the gateway (backend.ts)
   'exists',
+  'owner',
   'create',
   'message',
   'answer',
@@ -222,8 +223,17 @@ export class SessionHost {
     return this.core.exists()
   }
 
-  create(sessionId: string, options: ISessionOptions, first?: IUserMessage): Result {
-    return this.settle(this.core.create(sessionId, options, first))
+  owner(): string | undefined {
+    return this.core.owner()
+  }
+
+  create(
+    sessionId: string,
+    options: ISessionOptions,
+    first?: IUserMessage,
+    owner?: string,
+  ): Result {
+    return this.settle(this.core.create(sessionId, options, first, owner))
   }
 
   message(message: IUserMessage): Result {
@@ -261,6 +271,8 @@ export class SessionHost {
       if (!this.o.api) throw new Error('no API configuration for the event streams')
       const local: ISessionBackend = {
         exists: async () => this.core.exists(),
+        // GATEWAY_AUTH=visitor: the stream's owner is checked here too, first.
+        ownerOf: async () => this.core.owner(),
         parkedItem: async (_sessionId, itemId) => this.core.parkedItem(itemId),
         create: unsupported,
         message: unsupported,

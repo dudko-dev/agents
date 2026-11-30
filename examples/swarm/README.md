@@ -696,7 +696,10 @@ under the same names - for anything else, build the `IAgentConfig` in code
   and must be 16+ characters; give several for rotation. It is one shared secret for the whole API:
   whoever holds it can start, steer and read **any** session (session ids are random UUIDs, not
   authorization). Put your own authentication and tenancy in front, or in the gateway, before
-  serving several users.
+  serving several users. (The shared gateway has a visitor mode - per-user tokens signed by your
+  website, ownership of sessions, rate limits - wired in the
+  [Cloudflare swarm](../swarm-cloudflare/README.md#visitors-a-chat-widget-on-a-public-site); this
+  swarm keeps bearer only.)
 - **TLS**: the gateway speaks plain HTTP. Terminate TLS in front of it (ingress, load balancer) and
   do not expose it otherwise; compose publishes it on `127.0.0.1` only.
 - **No secrets in the image.** The build context is an allowlist (`Dockerfile.dockerignore`: no

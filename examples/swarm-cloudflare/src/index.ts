@@ -2,7 +2,12 @@
 // limiter's Durable Objects, the turn's and the children's Workflows.
 import type { Env } from './env-types.ts'
 import { createDurableBackend, portsOf, readinessOf } from './backend.ts'
-import { createWorkerGateway, type IWorkerGateway } from './gateway.ts'
+import {
+  cloudflareClientIp,
+  createWorkerGateway,
+  durableRateLimiter,
+  type IWorkerGateway,
+} from './gateway.ts'
 import { apiOf, logOf, runtimeOf, sessionOf, setupOf } from './runtime.ts'
 import { errorMessage } from 'swarm-shared'
 
@@ -35,6 +40,11 @@ const gatewayOf = (env: Env): IWorkerGateway => {
       forward: (sessionId, request) =>
         env.SESSION.get(env.SESSION.idFromName(sessionId)).fetch(request),
       log: logOf(env),
+      // GATEWAY_AUTH=visitor: the per-user and per-address buckets, shared by every isolate.
+      rateLimiter: durableRateLimiter((bucket, cfg) =>
+        env.LIMITER.get(env.LIMITER.idFromName(bucket)).take(bucket, 1, cfg),
+      ),
+      clientIp: cloudflareClientIp,
     })
     gateways.set(env, g)
   }

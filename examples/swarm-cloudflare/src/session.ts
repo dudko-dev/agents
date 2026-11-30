@@ -142,6 +142,8 @@ interface ISessionMeta {
   idleSince: number
   // When it ended (its storage is deleted SESSION_RETENTION_DAYS later).
   endedAt?: number
+  // The visitor who started it (GATEWAY_AUTH=visitor); none for an operator's session.
+  owner?: string
 }
 
 // What a turn's step is given: its input, or why there is nothing to run.
@@ -165,7 +167,7 @@ export type ChildOutcome = SubagentOutcome | PipelineNodeOutcome | PipelineOutco
 
 // What the gateway-facing calls answer (an error class does not cross an RPC boundary, so the
 // backend maps these to swarm-shared's errors).
-export type Refusal = 'not_found' | 'ended' | 'child_ended'
+export type Refusal = 'not_found' | 'ended' | 'child_ended' | 'exists'
 export type Result<T = true> = { ok: true; value: T } | { ok: false; error: Refusal }
 
 const ok = <T>(value: T): Result<T> => ({ ok: true, value })
@@ -281,17 +283,36 @@ export class SessionCore {
     return Boolean(this.loaded())
   }
 
-  create(sessionId: string, options: ISessionOptions, first?: IUserMessage): Result {
+  // Who started the session (its visitor), read before anything else of it - and without making
+  // storage for an id nobody started.
+  owner(): string | undefined {
+    return this.loaded()?.meta.owner
+  }
+
+  create(
+    sessionId: string,
+    options: ISessionOptions,
+    first?: IUserMessage,
+    owner?: string,
+  ): Result {
     if (!this.tables()) {
       migrate(this.sql)
       this.hasTables = true
     }
     return this.tx(() => {
-      if (this.loaded()) {
-        return ok(true)
+      const there = this.loaded()
+      if (there) {
+        // A retried create is a no-op; a create for ANOTHER owner (two visitors' tokens bound to
+        // one id) is refused - the session is never handed over.
+        return there.meta.owner === owner ? ok(true) : { ok: false, error: 'exists' }
       }
       const state = initialState(sessionId, options)
-      const meta: ISessionMeta = { sessionId, ended: false, idleSince: this.now() }
+      const meta: ISessionMeta = {
+        sessionId,
+        ended: false,
+        idleSince: this.now(),
+        ...(owner !== undefined ? { owner } : {}),
+      }
       if (first) {
         acceptMessage(state, first)
       }

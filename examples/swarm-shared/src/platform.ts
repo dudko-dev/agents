@@ -53,7 +53,10 @@ export interface IParkedRow {
 // SessionNotFoundError, to one that has ended SessionEndedError, anything unreachable
 // BackendUnavailableError (a 503); anything else is a 500.
 export interface ISessionBackend {
-  create: (sessionId: string, first?: IUserMessage) => Promise<void>
+  // `owner`: the visitor who starts it (GatewayAuth `visitor`), recorded with the session in the
+  // same write - what `ownerOf` answers later. A session that exists already under another owner
+  // throws SessionExistsError.
+  create: (sessionId: string, first?: IUserMessage, owner?: string) => Promise<void>
   message: (sessionId: string, message: IUserMessage) => Promise<void>
   answer: (sessionId: string, answer: IAnswer) => Promise<void>
   // The answer to an item a child of the session's parked turn waits for: signalled to that child
@@ -69,6 +72,10 @@ export interface ISessionBackend {
   parkedItem: (sessionId: string, itemId: string) => Promise<IParkedRow | undefined>
   subagents: (sessionId: string) => Promise<IParkedRow[]>
   pipelines: (sessionId: string) => Promise<IParkedRow[]>
+  // Who started the session (the `owner` of create), undefined for a session with none or one
+  // that does not exist. Required by GatewayAuth `visitor` (the gateway refuses to start without
+  // it); a read of that one field, before anything else of the session is read.
+  ownerOf?: (sessionId: string) => Promise<string | undefined>
   // Throws when the platform's services cannot be reached (GET /readyz names the reason).
   ready: () => Promise<void>
 }
@@ -116,6 +123,14 @@ export class SessionEndedError extends Error {
   constructor(sessionId: string) {
     super(`session ${sessionId} has ended`)
     this.name = 'SessionEndedError'
+  }
+}
+
+// A session-bound visitor token named a session that is there already (POST /sessions).
+export class SessionExistsError extends Error {
+  constructor(sessionId: string) {
+    super(`session ${sessionId} exists already`)
+    this.name = 'SessionExistsError'
   }
 }
 

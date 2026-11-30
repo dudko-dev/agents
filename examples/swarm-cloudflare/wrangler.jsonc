@@ -35,7 +35,8 @@
   // long turn needs (check Cloudflare's current limits first; README, "Long turns"):
   // "limits": { "cpu_ms": 300000, "subrequests": 50000 },
   // The non-secret settings (README, "Configuration", has every one). Secrets - GATEWAY_TOKENS,
-  // AGENT_API_KEY, and MCP_SERVERS when its headers carry a token - are Worker secrets
+  // VISITOR_SECRET (GATEWAY_AUTH=visitor: README, "Visitors"), AGENT_API_KEY, and MCP_SERVERS when
+  // its headers carry a token - are Worker secrets
   // (`wrangler secret put`), `.dev.vars` locally; never here.
   "vars": {
     "LOG_LEVEL": "info",

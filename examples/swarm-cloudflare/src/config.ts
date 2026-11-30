@@ -3,14 +3,19 @@
 // (its src/config.ts). The README lists each variable, and which of the Temporal swarm's have no
 // meaning here.
 import {
+  DEFAULT_COOKIE_NAME,
   isLogLevel,
+  VISITOR_SECRET_MIN_CHARS,
+  VISITOR_TAG,
   type GatewayAuth,
+  type IRateRule,
+  type IVisitorAuth,
   type IApiConfig,
   type ISessionOptions,
   type LogLevel,
 } from 'swarm-shared'
 import { CHILD_ASKS, type ChildAsk } from './child-ask.ts'
-import { ConfigError, int, list, num, oneOf, str, type Env } from './env.ts'
+import { bool, ConfigError, int, list, num, oneOf, str, type Env } from './env.ts'
 import type { ILimiterConfig, LimiterScope } from './limiter.ts'
 
 // The shortest token the gateway accepts: a guessable one is no lock.
@@ -26,20 +31,10 @@ export const logLevelOf = (env: Env): LogLevel => {
   return v
 }
 
-export const gatewayAuth = (env: Env): GatewayAuth => {
-  const mode = oneOf(env, 'GATEWAY_AUTH', ['bearer', 'none'] as const, 'bearer')
-  if (mode === 'none') {
-    // No auth is for a local try (`wrangler dev`) only - a Worker on the internet without it is
-    // open to anyone. A Worker cannot tell where it runs, so it takes a second, explicit yes.
-    if (str(env, 'GATEWAY_ALLOW_NO_AUTH') !== 'true') {
-      throw new ConfigError(
-        'GATEWAY_AUTH=none turns auth off and is for a local try only: set GATEWAY_ALLOW_NO_AUTH=true as well (never on a deployed Worker)',
-      )
-    }
-    return { mode }
-  }
+// Operator tokens (GATEWAY_TOKENS): long enough, not a placeholder.
+const operatorTokens = (env: Env, required: boolean): string[] => {
   const tokens = list(env, 'GATEWAY_TOKENS')
-  if (tokens.length === 0) {
+  if (required && tokens.length === 0) {
     throw new ConfigError(
       'GATEWAY_TOKENS is required: one or more bearer tokens, comma separated, as a Worker secret (GATEWAY_AUTH=none turns auth off, for a local try only)',
     )
@@ -54,23 +49,126 @@ export const gatewayAuth = (env: Env): GatewayAuth => {
       'a GATEWAY_TOKENS entry is a placeholder (as in .dev.vars.example): use a long random token',
     )
   }
-  return { mode, tokens }
+  if (tokens.some((t) => t.startsWith(`${VISITOR_TAG}.`))) {
+    throw new ConfigError('a GATEWAY_TOKENS entry must not start with "v1." (a visitor token does)')
+  }
+  return tokens
+}
+
+// One visitor rate rule: <NAME>_PER_MINUTE (0: off) and <NAME>_BURST.
+const rateRule = (
+  env: Env,
+  name: string,
+  perMinute: number,
+  burst: number,
+): IRateRule | undefined => {
+  const n = int(env, `${name}_PER_MINUTE`, perMinute, { min: 0, max: 100_000 })
+  if (n === 0) return undefined
+  return {
+    refillPerSecond: n / 60,
+    capacity: int(env, `${name}_BURST`, burst, { min: 1, max: 100_000 }),
+  }
+}
+
+// GATEWAY_AUTH=visitor: the end users of one website (swarm-shared's visitor.ts has the token
+// format). The secret's value is never quoted in an error.
+export const visitorAuth = (env: Env): IVisitorAuth => {
+  const secret = str(env, 'VISITOR_SECRET')
+  const previous = list(env, 'VISITOR_PREVIOUS_SECRETS')
+  if (!secret) {
+    throw new ConfigError(
+      'VISITOR_SECRET is required with GATEWAY_AUTH=visitor: a long random secret the website shares, as a Worker secret',
+    )
+  }
+  for (const s of [secret, ...previous]) {
+    if (s.length < VISITOR_SECRET_MIN_CHARS) {
+      throw new ConfigError(
+        `VISITOR_SECRET (and each VISITOR_PREVIOUS_SECRETS entry) must be at least ${VISITOR_SECRET_MIN_CHARS} characters`,
+      )
+    }
+    if (PLACEHOLDER_TOKEN.test(s)) {
+      throw new ConfigError(
+        'VISITOR_SECRET is a placeholder (as in .dev.vars.example): use a long random secret',
+      )
+    }
+  }
+  const tokens = operatorTokens(env, false)
+  const anonymous = bool(env, 'VISITOR_ANONYMOUS', false)
+  const perUser = rateRule(env, 'VISITOR_USER_MESSAGES', 10, 5)
+  const perIp = rateRule(env, 'VISITOR_IP_MESSAGES', 30, 10)
+  return {
+    mode: 'visitor',
+    secret,
+    ...(previous.length ? { previousSecrets: previous } : {}),
+    ...(tokens.length ? { operatorTokens: tokens } : {}),
+    maxLifetimeSeconds: int(env, 'VISITOR_TOKEN_MAX_LIFETIME_SECONDS', 3600, {
+      min: 60,
+      max: 7 * 86_400,
+    }),
+    clockSkewSeconds: int(env, 'VISITOR_CLOCK_SKEW_SECONDS', 60, { min: 0, max: 300 }),
+    ...(anonymous
+      ? {
+          anonymous: {
+            cookieName: str(env, 'VISITOR_COOKIE_NAME') ?? DEFAULT_COOKIE_NAME,
+            ttlSeconds: int(env, 'VISITOR_COOKIE_TTL_SECONDS', 30 * 86_400, {
+              min: 3600,
+              max: 400 * 86_400,
+            }),
+            sameSite: oneOf(
+              env,
+              'VISITOR_COOKIE_SAMESITE',
+              ['Strict', 'Lax', 'None'] as const,
+              'Strict',
+            ),
+          },
+        }
+      : {}),
+    messageMaxChars: int(env, 'VISITOR_MESSAGE_MAX_CHARS', 4000, { min: 1 }),
+    rate: { ...(perUser ? { perUser } : {}), ...(perIp ? { perIp } : {}) },
+  }
+}
+
+export const gatewayAuth = (env: Env): GatewayAuth => {
+  const mode = oneOf(env, 'GATEWAY_AUTH', ['bearer', 'visitor', 'none'] as const, 'bearer')
+  if (mode === 'none') {
+    // No auth is for a local try (`wrangler dev`) only - a Worker on the internet without it is
+    // open to anyone. A Worker cannot tell where it runs, so it takes a second, explicit yes.
+    if (str(env, 'GATEWAY_ALLOW_NO_AUTH') !== 'true') {
+      throw new ConfigError(
+        'GATEWAY_AUTH=none turns auth off and is for a local try only: set GATEWAY_ALLOW_NO_AUTH=true as well (never on a deployed Worker)',
+      )
+    }
+    return { mode }
+  }
+  if (mode === 'visitor') {
+    return visitorAuth(env)
+  }
+  return { mode, tokens: operatorTokens(env, true) }
 }
 
 // swarm-shared's IApiConfig. SSE_MAX_CONNECTIONS counts the open streams of ONE session here (the
 // session's object serves them), not of a gateway instance: a Worker has no instance to protect -
 // the object is the one resource a crowd of readers could wear out.
-export const apiConfig = (env: Env): IApiConfig => ({
-  auth: gatewayAuth(env),
-  corsOrigins: list(env, 'CORS_ORIGINS'),
-  maxBodyBytes: int(env, 'GATEWAY_MAX_BODY_BYTES', 65_536, { min: 1024, max: 16_777_216 }),
-  messageMaxChars: int(env, 'MESSAGE_MAX_CHARS', 32_000, { min: 1 }),
-  sse: {
-    maxConnections: int(env, 'SSE_MAX_CONNECTIONS', 100, { min: 1 }),
-    keepAliveMs: int(env, 'SSE_KEEPALIVE_MS', 15_000, { min: 1000 }),
-    batch: int(env, 'SSE_BATCH', 500, { min: 1, max: 5000 }),
-  },
-})
+export const apiConfig = (env: Env): IApiConfig => {
+  const auth = gatewayAuth(env)
+  const corsOrigins = list(env, 'CORS_ORIGINS')
+  if (auth.mode === 'visitor' && corsOrigins.includes('*')) {
+    throw new ConfigError(
+      'CORS_ORIGINS must list the website\'s origins exactly with GATEWAY_AUTH=visitor (no "*")',
+    )
+  }
+  return {
+    auth,
+    corsOrigins,
+    maxBodyBytes: int(env, 'GATEWAY_MAX_BODY_BYTES', 65_536, { min: 1024, max: 16_777_216 }),
+    messageMaxChars: int(env, 'MESSAGE_MAX_CHARS', 32_000, { min: 1 }),
+    sse: {
+      maxConnections: int(env, 'SSE_MAX_CONNECTIONS', 100, { min: 1 }),
+      keepAliveMs: int(env, 'SSE_KEEPALIVE_MS', 15_000, { min: 1000 }),
+      batch: int(env, 'SSE_BATCH', 500, { min: 1, max: 5000 }),
+    },
+  }
+}
 
 // The lease TTL is what a Temporal activity's heartbeat timeout was: how long a step that stopped
 // answering keeps the run before a retry may take it.
