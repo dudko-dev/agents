@@ -71,6 +71,16 @@
         "default": "./dist/markdown.cjs"
       }
     },
+    "./controller": {
+      "import": {
+        "types": "./dist/controller.d.ts",
+        "default": "./dist/controller.js"
+      },
+      "require": {
+        "types": "./dist/controller.d.cts",
+        "default": "./dist/controller.cjs"
+      }
+    },
     "./locales": {
       "import": {
         "types": "./dist/locales/index.d.ts",

@@ -54,6 +54,7 @@ not install this package itself: `@dudko.dev/agent-web-react` depends on it.
 | `@dudko.dev/agent-web-ui/mcp-app-sandbox` | the MCP Apps sandbox page for a SERVER (a Worker, Node, Deno, Bun): the page, its headers, a `Request` → `Response` handler | nothing |
 | `@dudko.dev/agent-web-ui/pipeline` | the pipeline editor's logic: the reducer of a pipeline run, the editing helpers, the code generator, the editor's strings | the core |
 | `@dudko.dev/agent-web-ui/canvas` | the generic canvas's maths (viewport, curves, hit tests, layout order) and its strings | nothing |
+| `@dudko.dev/agent-web-ui/controller` | the agent as a store any front end wraps: `createAgentController` (see [Controller](#controller)) | the core (its `createAgent`) |
 | `@dudko.dev/agent-web-ui/markdown` | the answers' Markdown as a tree any front end draws: the parser, the parser of an answer still being written, `safeHref`, the renderer's helpers (see [Markdown](#markdown)) | nothing |
 | `@dudko.dev/agent-web-ui/locales` | the chat's labels in your language, loaded on demand: `loadAgentLabels(tag)`, the list of tags, `labelsFromCatalog` | nothing |
 | `@dudko.dev/agent-web-ui/locales/<tag>` | one language's labels (`labels`) and its catalog (`catalog`) | nothing |
@@ -61,7 +62,8 @@ not install this package itself: `@dudko.dev/agent-web-react` depends on it.
 | `@dudko.dev/agent-web-ui/pipeline.css` | the pipeline editor's stylesheet (stands on its own) | - |
 
 Every entry is ESM and CommonJS with types. The main entry never mentions the core's
-`./mcp` subpath, the MCP SDK, the pipeline code, the Markdown parser or the MCP Apps frame - not in itself and not in a
+`./mcp` subpath, the MCP SDK, the pipeline code, the Markdown parser, the controller (the core's
+`createAgent`) or the MCP Apps frame - not in itself and not in a
 chunk it loads - so a host that uses none of them carries none of them (`tests/entries.test.ts`
 reads the built files).
 
@@ -103,6 +105,62 @@ What the reducer guarantees, for a UI of your own too: a person's own words give
 `ask_user` never stay in the steps or a saved chat (`withoutOwnWords`), a server's form and an MCP
 skill's text are never mirrored onto a saved message, and a consent request of an MCP App outlives
 the run that showed it.
+
+## Controller
+
+`@dudko.dev/agent-web-ui/controller` is everything `useAgent` of the React package does that is not
+React, as a store: it builds the agent, folds its events into the state above, runs, stops and
+steers it, keeps the consent and question queues, follows a run of the conversation in another
+tab, and keeps the usage. React's `useAgent` is this controller and `useSyncExternalStore`; a web
+component, Vue, Angular or Svelte wraps the same controller and re-implements none of it.
+
+The contract:
+
+- `createAgentController(config, options?)` builds the agent at once (unless `autoStart: false`, or
+  the config has no `model` yet) and starts following other tabs. Make one when the view appears.
+- `getSnapshot()` is everything the view draws: the `AgentUiState`, `status`, `isReady`,
+  `isRunning`, `pendingApprovals`, `pendingQuestions`, `approvalMode`, `sessionId`. It is frozen,
+  the same object while nothing changes and a new one after every change.
+- `subscribe(listener)` calls `listener` after every change - never at once - and returns the
+  unsubscribe (React's `useSyncExternalStore` contract).
+- The methods: `run`, `stop`, `send`, `stopSubagent`, `sendRemote`, `stopRemote`,
+  `sendUndelivered`, `discardUndelivered`, `reset`, `reload`, `loadChat`, `approve`, `deny`,
+  `answerQuestion`, `setApprovalMode`, `approveAppToolCall`, `sampleForApp`, `compact`,
+  `forgetSkill`, and the `agent` getter (the built agent, once ready). They are what `useAgent`
+  returns, with the same meaning: see the React package's README.
+- `update(config, { options?, rebuild? })` takes a new config: by default it builds a new agent
+  (a `deps` change of `useAgent`), the transcript kept; `rebuild: false` only takes the latest
+  config and options and applies what is live (a new `toolApproval.mode`, another store to follow
+  other tabs through).
+- `dispose()` tears it all down: the run aborted, its consent requests denied and its questions
+  declined ("the view was closed"), an MCP App's waiting request denied, a build in progress
+  dropped, the other-tab channels closed, pending timers cleared, every listener let go. The
+  snapshot stays as it was and every method is then a no-op. Call it when the view goes away.
+
+Options (`AgentControllerOptions`): `onEvent`, `autoStart`, `maxEvents`, `appToolGrants`,
+`approvals`, `questions`, `followUp`, `watch` - the options of `useAgent` without `deps`.
+`createInitialAgentSnapshot(config)` is the snapshot before any controller exists (a first
+render that must not make one, a server render).
+
+A custom UI in plain JS:
+
+```js
+import { createAgentController } from '@dudko.dev/agent-web-ui/controller'
+
+const chat = createAgentController({ model, credentials, toolApproval: { mode: 'ask-writes' } })
+const render = () => {
+  const s = chat.getSnapshot()
+  status.textContent = s.status
+  log.textContent = s.messages.map((m) => `${m.role}: ${m.content}`).join('\n')
+  allow.hidden = s.pendingApprovals.length === 0
+}
+const off = chat.subscribe(render)
+render()
+send.onclick = () => (chat.getSnapshot().isRunning ? chat.send(input.value) : chat.run(input.value))
+stop.onclick = () => chat.stop()
+allow.onclick = () => chat.approve(chat.getSnapshot().pendingApprovals[0].id)
+// when the view goes away: off(); chat.dispose()
+```
 
 ## Labels
 
