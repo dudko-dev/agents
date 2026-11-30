@@ -68,7 +68,12 @@ const find = (
   return { listing, model }
 }
 
-/** Auto: the chat provider's own three, or each role across all the listings. */
+/**
+ * Auto: the chat provider's own three, or each role across all the listings. With "Auto across
+ * providers" off - which is the person's choice: it is on by default once two are connected - Auto
+ * is the chat provider's own three whatever it is, the local server's included (Smart too): the
+ * cloud-first rule for Smart (`RANK_DATA.own`) is a rule of Auto across providers only.
+ */
 export const autoPicks = (input: {
   operator: ProviderId | undefined
   listings: readonly ProviderListing[]
@@ -139,9 +144,14 @@ export const providersOf = (picks: RolePicks): ProviderId[] => [
  * smallest of the three) and whether an attached picture can be read (false when any of the
  * three is known not to, true when all are known to: the AND; undefined - the core decides).
  */
-export const runFacts = (picks: RolePicks): { window: number; images: boolean | undefined } => ({
+export const runFacts = (
+  picks: RolePicks,
+): { window: number; images: boolean | undefined; prompted: boolean } => ({
   window: runWindow(picks),
   images: readsImages(TIERS.map((t) => picks[t].model)),
+  // A model without native tool calls (the person's own server, unless they said it has them):
+  // the run calls tools through the core's prompted JSON - the core's tool mode is one per run.
+  prompted: TIERS.some((t) => !picks[t].model.tools),
 })
 
 /**

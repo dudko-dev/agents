@@ -1,0 +1,72 @@
+{
+  "_note": "GET /v1/models of four OpenAI-compatible local servers, in the shapes their docs and sources give (read 2026-11-30): fields only, made-up ids where a real one adds nothing.",
+  "ollama": {
+    "object": "list",
+    "data": [
+      { "id": "llama3.1:70b", "object": "model", "created": 1764000000, "owned_by": "library" },
+      { "id": "qwen2.5:7b", "object": "model", "created": 1763000000, "owned_by": "library" },
+      { "id": "llama3.2:3b", "object": "model", "created": 1762000000, "owned_by": "library" },
+      {
+        "id": "nomic-embed-text:latest",
+        "object": "model",
+        "created": 1761000000,
+        "owned_by": "library"
+      }
+    ]
+  },
+  "vllm": {
+    "object": "list",
+    "data": [
+      {
+        "id": "meta-llama/Llama-3.3-70B-Instruct",
+        "object": "model",
+        "created": 1764000000,
+        "owned_by": "vllm",
+        "root": "meta-llama/Llama-3.3-70B-Instruct",
+        "parent": null,
+        "max_model_len": 131072,
+        "permission": [{ "id": "modelperm-1", "object": "model_permission" }]
+      }
+    ]
+  },
+  "llamacpp": {
+    "models": [
+      {
+        "name": "gemma-3-12b-it-Q4_K_M.gguf",
+        "model": "gemma-3-12b-it-Q4_K_M.gguf",
+        "type": "model"
+      }
+    ],
+    "object": "list",
+    "data": [
+      {
+        "id": "gemma-3-12b-it-Q4_K_M.gguf",
+        "object": "model",
+        "created": 1764000000,
+        "owned_by": "llamacpp",
+        "meta": {
+          "vocab_type": 1,
+          "n_vocab": 262144,
+          "n_ctx_train": 131072,
+          "n_embd": 3840,
+          "n_params": 11765788416
+        }
+      }
+    ]
+  },
+  "llamacppLoading": {
+    "object": "list",
+    "data": [{ "id": "model.gguf", "object": "model", "owned_by": "llamacpp", "meta": null }]
+  },
+  "lmstudio": {
+    "object": "list",
+    "data": [
+      { "id": "qwen/qwen3-14b", "object": "model", "owned_by": "organization_owner" },
+      {
+        "id": "text-embedding-nomic-embed-text-v1.5",
+        "object": "model",
+        "owned_by": "organization_owner"
+      }
+    ]
+  }
+}

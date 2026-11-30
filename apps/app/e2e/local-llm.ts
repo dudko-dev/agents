@@ -1,0 +1,195 @@
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
+import type { AddressInfo } from 'node:net'
+
+/**
+ * A scripted OpenAI-compatible server on loopback - a REAL HTTP server, what Ollama, LM Studio,
+ * llama.cpp's `llama-server` or vLLM would be on the person's computer: `GET /v1/models` and
+ * `POST /v1/chat/completions` (streamed when asked), CORS only when told which origin to allow,
+ * every request recorded. The answers are the core's prompted JSON (no native tool calls), routed
+ * by the stage word of the system message, as `e2e/providers.ts` routes the cloud's.
+ */
+
+export interface LocalLlmRequest {
+  method: string
+  path: string
+  origin: string | undefined
+  authorization: string | undefined
+  /** `sec-fetch-mode` of the request: `cors`, or `no-cors` for the app's plain probe. */
+  mode: string | undefined
+  body: Record<string, unknown> | undefined
+  /** Everything of the request as text: headers and body (what a leak would be in). */
+  raw: string
+}
+
+export interface LocalLlmCall {
+  stage: 'planner' | 'replanner' | 'executor' | 'synthesizer' | 'other'
+  model: string
+  system: string
+  user: string
+  stream: boolean
+  /** The body's `tools` (native function calling): absent in the prompted mode. */
+  tools: unknown
+  /** How many assistant turns came before (the executor's loop). */
+  turns: number
+}
+
+export interface LocalLlmOptions {
+  /** Answer CORS for this origin. Left out: no CORS header at all (the browser refuses). */
+  cors?: string
+  /** The models listed (`GET /v1/models`, Ollama's shape). */
+  models?: string[]
+  /** The answer of one chat call: the assistant's whole text. */
+  script?: (call: LocalLlmCall) => string
+}
+
+export interface LocalLlm {
+  /** The base URL the app is given: `http://127.0.0.1:<port>/v1`. */
+  url: string
+  port: number
+  requests: LocalLlmRequest[]
+  calls: LocalLlmCall[]
+  close: () => Promise<void>
+}
+
+const stageOf = (system: string): LocalLlmCall['stage'] =>
+  system.includes('REPLANNER')
+    ? 'replanner'
+    : system.includes('PLANNER')
+      ? 'planner'
+      : system.includes('EXECUTOR')
+        ? 'executor'
+        : system.includes('SYNTHESIZER')
+          ? 'synthesizer'
+          : 'other'
+
+const textOf = (content: unknown): string =>
+  typeof content === 'string'
+    ? content
+    : Array.isArray(content)
+      ? content.map((p) => (p as { text?: string }).text ?? '').join('\n')
+      : ''
+
+const readBody = (req: IncomingMessage): Promise<string> =>
+  new Promise((ok, ko) => {
+    const parts: Buffer[] = []
+    req.on('data', (c: Buffer) => parts.push(c))
+    req.on('end', () => ok(Buffer.concat(parts).toString('utf8')))
+    req.on('error', ko)
+  })
+
+export const startLocalLlm = async (options: LocalLlmOptions = {}): Promise<LocalLlm> => {
+  const requests: LocalLlmRequest[] = []
+  const calls: LocalLlmCall[] = []
+  const models = options.models ?? ['llama3.1:70b', 'qwen2.5:7b', 'llama3.2:3b']
+  const script = options.script ?? (() => 'Hello from the local server.')
+  const cors = (res: ServerResponse) => {
+    if (!options.cors) return
+    res.setHeader('access-control-allow-origin', options.cors)
+    res.setHeader('vary', 'Origin')
+  }
+  const json = (res: ServerResponse, status: number, body: unknown) => {
+    cors(res)
+    res.writeHead(status, { 'content-type': 'application/json' })
+    res.end(JSON.stringify(body))
+  }
+  const server = createServer(async (req, res) => {
+    const text = await readBody(req)
+    const path = new URL(req.url ?? '/', 'http://x').pathname
+    let body: Record<string, unknown> | undefined
+    try {
+      body = text ? (JSON.parse(text) as Record<string, unknown>) : undefined
+    } catch {
+      body = undefined
+    }
+    requests.push({
+      method: req.method ?? '',
+      path,
+      origin: req.headers.origin,
+      authorization: req.headers.authorization,
+      mode: req.headers['sec-fetch-mode'] as string | undefined,
+      body,
+      raw: `${req.method} ${req.url}\n${JSON.stringify(req.headers)}\n${text}`,
+    })
+    if (req.method === 'OPTIONS') {
+      if (!options.cors) {
+        // As Ollama does for an origin it does not list.
+        res.writeHead(403)
+        return res.end()
+      }
+      cors(res)
+      res.setHeader('access-control-allow-methods', 'GET, POST, OPTIONS')
+      res.setHeader('access-control-allow-headers', 'authorization, content-type')
+      res.writeHead(204)
+      return res.end()
+    }
+    if (req.method === 'GET' && path === '/v1/models')
+      return json(res, 200, {
+        object: 'list',
+        data: models.map((id) => ({
+          id,
+          object: 'model',
+          created: 1764000000,
+          owned_by: 'library',
+        })),
+      })
+    if (req.method !== 'POST' || path !== '/v1/chat/completions')
+      return json(res, 404, { error: { message: '404 page not found' } })
+    const messages = (body?.messages ?? []) as { role: string; content?: unknown }[]
+    const system = messages
+      .filter((m) => m.role === 'system')
+      .map((m) => textOf(m.content))
+      .join('\n')
+    const call: LocalLlmCall = {
+      stage: stageOf(system),
+      model: String(body?.model ?? ''),
+      system,
+      user: messages
+        .filter((m) => m.role === 'user')
+        .map((m) => textOf(m.content))
+        .join('\n'),
+      stream: body?.stream === true,
+      tools: body?.tools,
+      turns: messages.filter((m) => m.role === 'assistant').length,
+    }
+    calls.push(call)
+    const content = script(call)
+    const usage = { prompt_tokens: 500, completion_tokens: 20, total_tokens: 520 }
+    const head = { id: 'chatcmpl-local', created: 1, model: call.model }
+    if (!call.stream)
+      return json(res, 200, {
+        ...head,
+        object: 'chat.completion',
+        choices: [{ index: 0, message: { role: 'assistant', content }, finish_reason: 'stop' }],
+        usage,
+      })
+    cors(res)
+    res.writeHead(200, { 'content-type': 'text/event-stream' })
+    const chunk = (choices: unknown[], more: object = {}) =>
+      `data: ${JSON.stringify({ ...head, object: 'chat.completion.chunk', choices, ...more })}\n\n`
+    res.write(chunk([{ index: 0, delta: { role: 'assistant', content }, finish_reason: null }]))
+    res.write(chunk([{ index: 0, delta: {}, finish_reason: 'stop' }], { usage }))
+    res.end('data: [DONE]\n\n')
+  })
+  await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok))
+  const { port } = server.address() as AddressInfo
+  return {
+    url: `http://127.0.0.1:${port}/v1`,
+    port,
+    requests,
+    calls,
+    close: () =>
+      new Promise<void>((ok) => {
+        server.closeAllConnections()
+        server.close(() => ok())
+      }),
+  }
+}
+
+/** A port on loopback where nothing listens (taken, then let go). */
+export const freePort = async (): Promise<number> => {
+  const server = createServer()
+  await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok))
+  const { port } = server.address() as AddressInfo
+  await new Promise<void>((ok) => server.close(() => ok()))
+  return port
+}
