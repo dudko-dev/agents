@@ -554,7 +554,7 @@ export const en = {
   'mcp.apps': 'Apps from this server',
   'mcp.appsFor': 'Apps of the server {name}',
   'mcp.appsNote':
-    'A tool’s own interface, shown in the chat in a sandboxed frame on another site (agent-demo-apps.dudko.workers.dev): it cannot read this chat, your keys or your files. Its tools follow the permission you chose for tools: under Auto they run without asking, otherwise a change is asked of you first. Off by default.',
+    'A tool’s own interface, shown in the chat in a sandboxed frame on another site (agent-demo-apps.dudko.workers.dev): it cannot read this chat, your keys or your files. Its tools follow the permission you chose for tools: under Auto they run without asking, under Ask a change waits for your answer, under Read only it is refused. Off by default.',
   'mcp.questionsNote':
     'During a tool call a server may ask you to fill in a form. Your answer goes to that server only: never to the assistant, and it is not kept.',
   'mcp.err.url':

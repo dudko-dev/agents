@@ -527,7 +527,7 @@ const da: Catalog = {
   'mcp.apps': 'Apps fra denne server',
   'mcp.appsFor': 'Apps fra serveren {name}',
   'mcp.appsNote':
-    'Et værktøjs egen brugerflade, vist i chatten i en afskærmet ramme på et andet websted (agent-demo-apps.dudko.workers.dev): den kan ikke læse denne chat, dine nøgler eller dine filer. Dens værktøjer følger den tilladelse, du har valgt for værktøjer: under Auto kører de uden at spørge, ellers bliver du spurgt først om en ændring. Slået fra som standard.',
+    'Et værktøjs egen brugerflade, vist i chatten i en afskærmet ramme på et andet websted (agent-demo-apps.dudko.workers.dev): den kan ikke læse denne chat, dine nøgler eller dine filer. Dens værktøjer følger den tilladelse, du har valgt for værktøjer: under Auto kører de uden at spørge, under Spørg venter en ændring på dit svar, og under Kun læsning bliver den afvist. Slået fra som standard.',
   'mcp.questionsNote':
     'Under et værktøjskald kan en server bede dig udfylde en formular. Dit svar går kun til den server: aldrig til assistenten, og det gemmes ikke.',
   'mcp.err.url':

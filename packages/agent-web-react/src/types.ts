@@ -299,9 +299,10 @@ export interface ApprovalView {
    * Set when an MCP App asks, not the model (`useAgent().approveAppToolCall`): its server, the
    * tool's own name there and the app's resource. `name` is then the key the consent rules
    * match. Such a request outlives a run (it is the user's, not the run's) and is never kept on
-   * a message.
+   * a message. `frame` is the host's id of the frame that asked (`AppView.id`, from
+   * `AppToolCall.frame`): two frames of one app each have their own requests.
    */
-  app?: { server: string; tool: string; resourceUri: string }
+  app?: { server: string; tool: string; resourceUri: string; frame?: string }
   /**
    * Asked in another tab, by a run of this conversation going on there (`AgentUiState.remote`):
    * shown, never answered here - consent stays with the tab that runs the tool. `useAgent`'s

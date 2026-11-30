@@ -6,6 +6,7 @@ import {
   createRunControl,
   type IUsage,
   type Agent,
+  type AgentEvent,
   type AgentEventHandler,
   type AppSamplingRequest,
   type AppSamplingResult,
@@ -58,11 +59,14 @@ export interface UseAgentOptions {
   /** Cap the retained raw event log length (default 200; 0 = unbounded). */
   maxEvents?: number
   /**
-   * Where "Always allow" given to an MCP App's tool is kept (the tools by the rules' name,
-   * `server__tool`): handed to the core's `approveAppToolCall`, so a new agent - a `deps` change,
-   * a remount of the chat - keeps the grant. Default: one set for the page's life (this module's,
-   * shared by every `useAgent` of the page); a reload forgets it, as sampling's "Always for this
-   * app" is forgotten. Pass your own set to scope it differently.
+   * Where "Always allow" given to an MCP App's tool is kept (the core's `appGrantKey`: the
+   * server's identity on its connection, the tool, the app's resource): handed to the core's
+   * `approveAppToolCall`, so a new agent - a `deps` change, a remount of the chat - keeps the
+   * grant. A new connection (the server removed and added again, reconnected, another server
+   * under the same name) starts with none, and a rule's 'deny' or 'read-only' still refuses.
+   * Default: one set for the page's life (this module's, shared by every `useAgent` of the page);
+   * a reload forgets it, as sampling's "Always for this app" is forgotten. Pass your own set to
+   * scope it differently.
    */
   appToolGrants?: Set<string>
   /**
@@ -202,9 +206,11 @@ export interface UseAgentReturn extends AgentUiState {
    * nothing -, "always allow" kept apart from the model's and for the page's life, not the
    * agent's: `appToolGrants`). The request joins `pendingApprovals` with `app` set,
    * and waits across runs - a run ending or `stop()` does not answer it; `signal` does (the
-   * app's frame going away). Resolves when the call may go; throws when it may not.
+   * app's frame going away). `call.frame` (the frame's `AppView.id`) is put on the request's
+   * `app`, so it is drawn with THAT frame; `call.serverId` (`McpAppTool.serverId`) scopes the
+   * grant to the server's connection. Resolves when the call may go; throws when it may not.
    */
-  approveAppToolCall: (call: AppToolCallRequest, signal?: AbortSignal) => Promise<void>
+  approveAppToolCall: (call: AppToolCall, signal?: AbortSignal) => Promise<void>
   /**
    * Answer a completion an MCP App asks for (its `sampling/createMessage`) with the agent's model:
    * the core's `Agent.sampleForApp` - checked, rate-limited per app, put to `approve` (shown
@@ -247,6 +253,12 @@ export interface UseAgentReturn extends AgentUiState {
  * // <button disabled={!agent.isReady} onClick={() => agent.run(text)}>Run</button>
  * ```
  */
+/**
+ * A tool call an MCP App asks for, as `approveAppToolCall` takes it: the core's request, plus
+ * `frame` - the host's id of the frame that asked (`AppView.id`), put on the request's `app`.
+ */
+export type AppToolCall = AppToolCallRequest & { frame?: string }
+
 /** "Always allow" given to MCP Apps' tools, for the page's life (`UseAgentOptions.appToolGrants`). */
 const pageAppToolGrants = new Set<string>()
 
@@ -655,7 +667,7 @@ export const useAgent = (
   )
 
   const approveAppToolCall = useCallback(
-    async (call: AppToolCallRequest, signal?: AbortSignal): Promise<void> => {
+    async ({ frame, ...call }: AppToolCall, signal?: AbortSignal): Promise<void> => {
       const agent = agentRef.current
       if (!agent) throw new Error('The agent is not ready')
       // An older core has no gate for apps: refuse rather than let the call through.
@@ -671,7 +683,11 @@ export const useAgent = (
             appApprovals.deny(event.id, 'no longer asked')
           dispatch({
             type: 'event',
-            event,
+            // The frame that asked rides on the request's `app`: drawn with that frame.
+            event:
+              frame !== undefined && event.type === 'tool.approval-requested' && event.app
+                ? ({ ...event, app: { ...event.app, frame } } as AgentEvent)
+                : event,
             maxEvents: optionsRef.current.maxEvents,
             at: Date.now(),
           })

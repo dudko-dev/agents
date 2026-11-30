@@ -540,7 +540,7 @@ const ro: Catalog = {
   'mcp.apps': 'Aplicațiile acestui server',
   'mcp.appsFor': 'Aplicațiile serverului {name}',
   'mcp.appsNote':
-    'Interfața proprie a unui instrument, afișată în chat într-un cadru izolat pe alt site (agent-demo-apps.dudko.workers.dev): nu poate citi acest chat, cheile sau fișierele dvs. Instrumentele sale urmează permisiunea aleasă de dvs. pentru instrumente: în Auto rulează fără să întrebe, altfel o schimbare vă este cerută întâi. Dezactivat implicit.',
+    'Interfața proprie a unui instrument, afișată în chat într-un cadru izolat pe alt site (agent-demo-apps.dudko.workers.dev): nu poate citi acest chat, cheile sau fișierele dvs. Instrumentele sale urmează permisiunea aleasă de dvs. pentru instrumente: în Auto rulează fără să întrebe, în Întreabă o schimbare așteaptă răspunsul dvs., iar în Doar citire este refuzată. Dezactivat implicit.',
   'mcp.questionsNote':
     'În timpul unui apel de instrument, un server vă poate cere să completați un formular. Răspunsul merge doar la acel server: niciodată la asistent, și nu este păstrat.',
   'mcp.err.url':

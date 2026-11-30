@@ -548,7 +548,7 @@ const qu: Catalog = {
   'mcp.apps': 'Kay servidorpa aplicacionninkuna',
   'mcp.appsFor': 'Servidor {name} aplicacionninkuna',
   'mcp.appsNote':
-    'Huk herramientapa kikin interfaznin, chatpi sapaqchasqa marcupi huk sitiopi rikuchisqa (agent-demo-apps.dudko.workers.dev): manam kay chatta, llaveykikunata nitaq willañiqiykikunata ñawinchayta atinchu. Herramientankunaqa herramientakunapaq akllasqayki permisota qatin: Auto nisqapi mana tapuspa purinku; mana chayqa, huk tikraymanta ñawpaqta qamta tapusunki. Mana hap’ichisqa kanmanta.',
+    'Huk herramientapa kikin interfaznin, chatpi sapaqchasqa marcupi huk sitiopi rikuchisqa (agent-demo-apps.dudko.workers.dev): manam kay chatta, llaveykikunata nitaq willañiqiykikunata ñawinchayta atinchu. Herramientankunaqa herramientakunapaq akllasqayki permisota qatin: Auto nisqapi mana tapuspa purinku; Tapuy nisqapi huk tikrayqa kutichiyniykita suyan; Ñawinchayllapaq nisqapi mana chaskisqachu. Mana hap’ichisqa kanmanta.',
   'mcp.questionsNote':
     'Herramienta waqyakuy chaykama huk servidor formulariota hunt’achinaykita mañasunkiman. Kutichiyniykiqa chay servidorllaman rin: manam hayk’aqpas yanapaqman, manataqmi waqaychakunchu.',
   'mcp.err.url':

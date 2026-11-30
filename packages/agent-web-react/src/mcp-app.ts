@@ -391,6 +391,11 @@ export class McpAppBridge {
     })
   }
 
+  /** The display modes the app declared at `ui/initialize` (undefined: none, or not yet). */
+  get appDisplayModes(): readonly McpAppDisplayMode[] | undefined {
+    return this.appModes ? [...this.appModes] : undefined
+  }
+
   /** How the app is shown now (`hostContext.displayMode`). */
   get displayMode(): McpAppDisplayMode {
     const mode = this.o.hostContext.displayMode

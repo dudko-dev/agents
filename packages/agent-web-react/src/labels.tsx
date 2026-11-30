@@ -529,6 +529,8 @@ export interface AgentLabels {
   /** The app shown full screen (`<McpAppFrame allowFullscreen>`): the badge, the way back. */
   appFullscreenBadge: string
   appFullscreenExit: string
+  /** The note under an inline app taller than the chat: show it full screen (when it may be). */
+  appFullscreenEnter: string
   /** The key that exits too, shown on the button. */
   appFullscreenKey: string
   /** A file the app asks to save (`<AppRequestPrompt>`). */
@@ -1024,6 +1026,7 @@ export const defaultLabels: AgentLabels = {
   appMessageDiscard: 'Discard',
   appFullscreenBadge: 'full screen',
   appFullscreenExit: 'Exit full screen',
+  appFullscreenEnter: 'Full screen',
   appFullscreenKey: 'Esc',
   appDownloadLead: (server) => `The app “${server}” wants to save a file to your device`,
   appDownloadType: (mimeType) => mimeType ?? 'type not given',

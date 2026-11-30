@@ -547,7 +547,7 @@ const ca: Catalog = {
   'mcp.apps': 'Apps d’aquest servidor',
   'mcp.appsFor': 'Apps del servidor {name}',
   'mcp.appsNote':
-    'La interfície pròpia d’una eina, mostrada al xat en un marc aïllat en un altre lloc (agent-demo-apps.dudko.workers.dev): no pot llegir aquest xat, les vostres claus ni els vostres fitxers. Les seves eines segueixen el permís que heu triat per a les eines: amb «Auto» s’executen sense preguntar; si no, un canvi se us pregunta primer. Desactivat per defecte.',
+    'La interfície pròpia d’una eina, mostrada al xat en un marc aïllat en un altre lloc (agent-demo-apps.dudko.workers.dev): no pot llegir aquest xat, les vostres claus ni els vostres fitxers. Les seves eines segueixen el permís que heu triat per a les eines: amb «Auto» s’executen sense preguntar, amb «Pregunta» un canvi espera la vostra resposta i amb «Només lectura» es rebutja. Desactivat per defecte.',
   'mcp.questionsNote':
     'Durant una crida a una eina, un servidor us pot demanar que ompliu un formulari. La vostra resposta va només a aquest servidor: mai a l’assistent, i no es desa.',
   'mcp.err.url':

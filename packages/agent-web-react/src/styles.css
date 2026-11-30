@@ -3742,3 +3742,21 @@ button.awr-frame__state:focus-visible {
 .awr-frame__tall .awr-frame__show {
   margin-left: auto;
 }
+/* A "yes" to an MCP App before it takes a press (`ArmedButton`): shown, not yet armed. */
+.awr-btn.is-arming {
+  opacity: 0.55;
+  cursor: default;
+}
+/* An inline app taller than the view keeps the host's label in sight while it scrolls by: the
+   head sticks to the top of the transcript (`overflow: clip` - not `hidden` - lets it), so a
+   tall app cannot pass for the chat over several screens. */
+.awr-frame--app:not(.awr-frame--panel):not(.awr-frame--fullscreen) {
+  overflow: clip;
+}
+.awr-frame--app:not(.awr-frame--panel):not(.awr-frame--fullscreen) > .awr-frame__head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--awr-bg);
+  border-radius: 10px 10px 0 0;
+}

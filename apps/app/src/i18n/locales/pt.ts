@@ -545,7 +545,7 @@ const pt: Catalog = {
   'mcp.apps': 'Apps deste servidor',
   'mcp.appsFor': 'Apps do servidor {name}',
   'mcp.appsNote':
-    'A interface própria de uma ferramenta, mostrada no chat numa moldura isolada noutro site (agent-demo-apps.dudko.workers.dev): não pode ler este chat, as suas chaves nem os seus ficheiros. As suas ferramentas seguem a permissão que escolheu para as ferramentas: em Auto são executadas sem perguntar; caso contrário, uma alteração é-lhe perguntada primeiro. Desativado por predefinição.',
+    'A interface própria de uma ferramenta, mostrada no chat numa moldura isolada noutro site (agent-demo-apps.dudko.workers.dev): não pode ler este chat, as suas chaves nem os seus ficheiros. As suas ferramentas seguem a permissão que escolheu para as ferramentas: em Auto são executadas sem perguntar, em Perguntar uma alteração espera pela sua resposta e em Só leitura é recusada. Desativado por predefinição.',
   'mcp.questionsNote':
     'Durante uma chamada a uma ferramenta, um servidor pode pedir-lhe que preencha um formulário. A sua resposta vai só para esse servidor: nunca para o assistente, e não é guardada.',
   'mcp.err.url':

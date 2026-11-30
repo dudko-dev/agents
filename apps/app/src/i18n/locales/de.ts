@@ -548,7 +548,7 @@ const de: Catalog = {
   'mcp.apps': 'Apps dieses Servers',
   'mcp.appsFor': 'Apps des Servers {name}',
   'mcp.appsNote':
-    'Die eigene Oberfläche eines Werkzeugs, im Chat in einem abgeschotteten Rahmen auf einer anderen Website angezeigt (agent-demo-apps.dudko.workers.dev): Sie kann diesen Chat, Ihre Schlüssel und Ihre Dateien nicht lesen. Seine Werkzeuge folgen der Berechtigung, die Sie für Werkzeuge gewählt haben: Unter „Auto“ laufen sie ohne Nachfrage, sonst wird Ihnen eine Änderung zuerst vorgelegt. Standardmäßig aus.',
+    'Die eigene Oberfläche eines Werkzeugs, im Chat in einem abgeschotteten Rahmen auf einer anderen Website angezeigt (agent-demo-apps.dudko.workers.dev): Sie kann diesen Chat, Ihre Schlüssel und Ihre Dateien nicht lesen. Seine Werkzeuge folgen der Berechtigung, die Sie für Werkzeuge gewählt haben: Unter „Auto“ laufen sie ohne Nachfrage, unter „Fragen“ wartet eine Änderung auf Ihre Antwort, unter „Nur lesen“ wird sie abgelehnt. Standardmäßig aus.',
   'mcp.questionsNote':
     'Während eines Werkzeugaufrufs kann ein Server Sie bitten, ein Formular auszufüllen. Ihre Antwort geht nur an diesen Server: nie an den Assistenten, und sie wird nicht gespeichert.',
   'mcp.err.url':

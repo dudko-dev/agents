@@ -654,7 +654,10 @@ its own.
   for an app either - the owner's decision, 2026-11-30 -, Ask asks before a write;
   `CONSENT_RULES` never match a server's tool; "Always allow" lives as long as the tab - the React
   package's `useAgent`, not the agent, which the app rebuilds on every change - and a reload
-  forgets it; `mcp.appsNote` and `awr.mode.autopilotHint` say it); a link or a message it offers waits
+  forgets it; it is that app's on that connection of its server, so a server removed and
+  another added under the same name - names come from the host's first label - inherits nothing,
+  and Read only still refuses a write it was given; `mcp.appsNote` and `awr.mode.autopilotHint`
+  say it); a link or a message it offers waits
   for the person; full screen, downloads and `appSampling` are NOT offered (`tests/mcp.test.ts`).
   If the sandbox page does not answer, the package falls back to its opaque frame, whose `srcdoc`
   inherits this app's `script-src 'self'`: the app does not run, and the frame says why - nothing

@@ -538,7 +538,7 @@ const hr: Catalog = {
   'mcp.apps': 'Aplikacije ovog poslužitelja',
   'mcp.appsFor': 'Aplikacije poslužitelja {name}',
   'mcp.appsNote':
-    'Vlastito sučelje alata, prikazano u razgovoru u izoliranom okviru na drugoj stranici (agent-demo-apps.dudko.workers.dev): ne može čitati ovaj razgovor, vaše ključeve ni datoteke. Njegovi alati slijede dopuštenje koje ste odabrali za alate: u načinu Auto pokreću se bez pitanja, inače se promjena najprije traži od vas. Zadano isključeno.',
+    'Vlastito sučelje alata, prikazano u razgovoru u izoliranom okviru na drugoj stranici (agent-demo-apps.dudko.workers.dev): ne može čitati ovaj razgovor, vaše ključeve ni datoteke. Njegovi alati slijede dopuštenje koje ste odabrali za alate: u načinu Auto pokreću se bez pitanja, u načinu Pitaj promjena čeka vaš odgovor, a u načinu Samo čitanje se odbija. Zadano isključeno.',
   'mcp.questionsNote':
     'Tijekom poziva alata poslužitelj vas može zamoliti da ispunite obrazac. Vaš odgovor ide samo tom poslužitelju: nikad asistentu, i ne čuva se.',
   'mcp.err.url':

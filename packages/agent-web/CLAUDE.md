@@ -397,7 +397,9 @@ behind every decision.
   `Agent.approveAppToolCall` (`agent/runner.ts`): `toolApproval` as it is - its mode too:
   `'autopilot'` asks nothing for an app (the owner's decision, 2026-11-30; a rule still wins) - and
   "always allow" kept in a set of its own (`options.remembered`, the host's, else the agent's;
-  `ToolApprovalRequest.app`); its wait
+  `ToolApprovalRequest.app`), under `appGrantKey` (`McpAppTool.serverId` - opaque, new per
+  connection, never the name - the tool and the app's resource), and decided AFTER a `'deny'` rule
+  and `'read-only'` (a grant never outranks a refusal); its wait
 (and a question during `callAppTool`) is on NO run's clock (`wait-clock.ts`): the run is not
 waiting for it. OFF
   without `apps`: no capability, no `_meta` read, every tool mounted - `tests/mcp-apps.test.ts`

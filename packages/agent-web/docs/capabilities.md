@@ -1172,7 +1172,7 @@ This package is the data side of a host; drawing the app is a UI's (the React pa
 | a tool whose `visibility` leaves out `'model'` is not mounted (it is for its app) | `tools`, `catalog` |
 | a tool with an app emits `mcp.app` in the run when a result arrives (also an `isError` one): `id, server, tool, toolName, resourceUri, input, result?, step?` | the tool's `execute` |
 | the app's document: `apps.readUiResource(server, uri)` → `{ server, uri, html, csp, refusedDomains, permissions, prefersBorder?, domain? }` | `ConnectedMcp.apps` |
-| the tools an app may call: `apps.appTool(server, name)` → `{ name, key, readOnly, visibility, … }` or `undefined` | `ConnectedMcp.apps` |
+| the tools an app may call: `apps.appTool(server, name)` → `{ name, key, readOnly, visibility, serverId, … }` or `undefined` (`serverId`: the server's identity on this connection - opaque, new per connection - what an app's "always allow" is kept under) | `ConnectedMcp.apps` |
 | a call for an app: `apps.callAppTool(server, name, args)` → the raw result for the app | `ConnectedMcp.apps` |
 | consent for that call: `agent.approveAppToolCall(call, onEvent?, signal?)` | the agent |
 | a file an app links to, for a download the UI asks about: `apps.readResource(server, uri, { maxBytes? })` → `{ uri, mimeType?, bytes }` | `ConnectedMcp.apps` |
@@ -1230,10 +1230,18 @@ included; on 2026-07-28 it does not). It does not ask the user: consent is the a
   over every mode - `'ask'` asks under autopilot too, `'deny'` refuses: the way to keep one tool
   gated;
 - "always allow" given to an app is remembered for apps only: the model's calls of the same tool
-  still ask, and the model's "always allow" does not let an app through. It is kept in
+  still ask, and the model's "always allow" does not let an app through. It is that APP's: kept
+  under `appGrantKey(call)` - the server's identity on its connection (`call.serverId`, which a
+  host takes from `McpAppTool.serverId`: opaque, never the address, new for every connection -
+  so a server removed and another added under its name, or the same one connected again,
+  inherits nothing; absent, the server's name), the tool and the app's resource. It is kept in
   `options.remembered` when the host passes a `Set` (the gate reads and adds to it, so a new
   agent given the same set keeps the grant - the React package's `useAgent` keeps one for the
-  page's life), else in a set of this agent's.
+  page's life), else in a set of this agent's;
+- a grant never outranks a refusal: a `'deny'` rule and `'read-only'` (for a write) are decided
+  BEFORE it, so a rule or a mode the host sets later - on a rebuilt agent given the same set, or
+  with `setToolApprovalMode` - still refuses. An `'ask'` rule is answered by it ("Always allow"
+  was the answer to that question).
 
 The request (`ToolApprovalRequest`, and the `tool.approval-requested` event) carries
 `app: { server, tool, resourceUri }`: a UI says the APP asks. `name` is the key the rules match

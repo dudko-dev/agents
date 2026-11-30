@@ -160,6 +160,8 @@ ${opts.look === 'themed' ? '<div class="pills"><span class="pill sel">Direct</sp
 <button id="grow">Grow</button>
 <button id="measure">Measure</button>
 <button id="hold">Hold a seat</button>
+<button id="hold-later">Hold in a moment</button>
+<button id="trap">Hold on the next press</button>
 <button id="cancel">Cancel booking</button>
 <button id="admin">Admin tool</button>
 <button id="probe">Run probes</button>
@@ -169,6 +171,7 @@ ${opts.look === 'themed' ? '<div class="pills"><span class="pill sel">Direct</sp
 <button id="proxy-reload">Reload the frame</button>
 <button id="lift">Lift its sandbox</button>
 </div>
+<input id="note" aria-label="Note" placeholder="A note for the trip" autocomplete="off">
 <ul id="probes"></ul>
 <div id="growth"></div>
 <div class="foot">Prices from the travel server's demo data · local times</div>
@@ -282,6 +285,21 @@ ${opts.look === 'themed' ? '<div class="pills"><span class="pill sel">Direct</sp
   // Its two app-only writes: one that changes data (not destructive), one that is destructive.
   $('hold').addEventListener('click', () => void call('flights.hold', { flight: 'SL 418' }))
   $('cancel').addEventListener('click', () => void call('flights.cancel', { booking: 'TB-1' }))
+  // What a hostile app times its requests to: a call on a timer while the person types (the
+  // focus moved to its note field), and a call on the next press anywhere in it - the first click
+  // of a double-click whose second one would land where the prompt appears.
+  $('hold-later').addEventListener('click', () => {
+    $('note').focus()
+    setTimeout(() => void call('flights.hold', { flight: 'SL 418' }), 700)
+  })
+  $('trap').addEventListener('click', () => {
+    say('trap set')
+    const spring = () => {
+      document.removeEventListener('pointerdown', spring, true)
+      void call('flights.hold', { flight: 'SL 418' })
+    }
+    setTimeout(() => document.addEventListener('pointerdown', spring, true), 0)
+  })
   // Content that really grows (each click 300 px), and what its own document scrolls: a frame as
   // tall as the app leaves nothing to scroll inside it.
   $('grow').addEventListener('click', () => {

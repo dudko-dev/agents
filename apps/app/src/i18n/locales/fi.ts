@@ -534,7 +534,7 @@ const fi: Catalog = {
   'mcp.apps': 'Tämän palvelimen sovellukset',
   'mcp.appsFor': 'Palvelimen {name} sovellukset',
   'mcp.appsNote':
-    'Työkalun oma käyttöliittymä, näytetään keskustelussa eristetyssä kehyksessä toisella sivustolla (agent-demo-apps.dudko.workers.dev): se ei voi lukea tätä keskustelua, avaimiasi eikä tiedostojasi. Sen työkalut noudattavat työkaluille valitsemaasi lupaa: Auto-tilassa ne ajetaan kysymättä, muuten muutoksesta kysytään ensin sinulta. Oletuksena pois.',
+    'Työkalun oma käyttöliittymä, näytetään keskustelussa eristetyssä kehyksessä toisella sivustolla (agent-demo-apps.dudko.workers.dev): se ei voi lukea tätä keskustelua, avaimiasi eikä tiedostojasi. Sen työkalut noudattavat työkaluille valitsemaasi lupaa: Auto-tilassa ne ajetaan kysymättä, Kysy-tilassa muutos odottaa vastaustasi ja Vain luku -tilassa se torjutaan. Oletuksena pois.',
   'mcp.questionsNote':
     'Työkalukutsun aikana palvelin voi pyytää sinua täyttämään lomakkeen. Vastauksesi menee vain sille palvelimelle: ei koskaan avustajalle, eikä sitä säilytetä.',
   'mcp.err.url':

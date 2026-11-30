@@ -1432,7 +1432,12 @@ model ask anyway, for the case a guess is wrong half the time - "generate an ima
   person chose); a rule is how a host keeps one tool gated under every mode. One difference: an
   app's "always allow" is kept apart (the user trusted the agent, or the app, not both), in a set
   the HOST may own (`options.remembered`) - an agent is rebuilt whenever a host changes its
-  config, and a grant that died with it was asked again and again. `callAppTool` does not ask by itself: it is the host's capability, like a
+  config, and a grant that died with it was asked again and again. Living longer than the agent,
+  a grant must not outlive what it was given for: it is keyed by the server's identity on its
+  CONNECTION (`McpAppTool.serverId`, opaque and new per connection - not the server's name, which
+  a host may derive from a host name and give again to another server), the tool and the app;
+  and a refusal (`'deny'`, `'read-only'`) is decided before it, so the rules and modes a host
+  sets later keep their meaning. `callAppTool` does not ask by itself: it is the host's capability, like a
   tool's `execute`.
 - **An app's call is not the step's.** Its consent and any question its server asks during it
   wait outside the run's clock (see [Time a person takes](#time-a-person-takes-is-not-a-steps-time)):

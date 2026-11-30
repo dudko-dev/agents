@@ -223,7 +223,10 @@ ignores the theme: a light document that declares no scheme, with a transparent 
 the option, `permissions: { camera: {} }` and `prefersBorder: true`. The app (`travelAppHtml`,
 `src/mcp-app.ts`) speaks the extension's JSON-RPC by hand: it renders the tool's input and
 result, calls `flights.book` / `flights.refresh` / `flights.admin` / `flights.hold` ("Hold a
-seat") / `flights.cancel` ("Cancel booking"), asks for a link (`TRAVEL_CHECKOUT_URL`), a message
+seat"; "Hold in a moment": 700 ms later, with the focus moved to its "Note" field, as an app
+timing its request to the person's typing; "Hold on the next press": on the next pointerdown
+anywhere in it, the first click of a double-click) / `flights.cancel` ("Cancel booking"), asks
+for a link (`TRAVEL_CHECKOUT_URL`), a message
 (`TRAVEL_MESSAGE`) and a height of 5000 px ("Taller"), really grows by 300 px a click ("Grow":
 the height it reports is its content's), writes what its own document scrolls into its status
 ("Measure": `scroll: <scrollHeight>/<innerHeight>`), and - its buttons

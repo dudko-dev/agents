@@ -591,11 +591,11 @@ const AgentChatInner = ({
       </>
     )
   }
-  // Inline, the badge takes the focus to the app's card in the transcript.
-  const focusTranscriptPrompt = () => {
-    const card = bodyRef.current?.querySelector<HTMLElement>(
-      '.awr-approval--app button, .awr-chat__appprompts button',
-    )
+  // Inline, the badge takes the focus to THIS app's card in the transcript (its frame's id is on
+  // the card, `data-app`) - the card itself, never one of its buttons.
+  const focusTranscriptPrompt = (app: AppView) => {
+    const cards = bodyRef.current?.querySelectorAll<HTMLElement>('.awr-approval--app[data-app]')
+    const card = [...(cards ?? [])].find((el) => el.dataset.app === app.id)
     card?.scrollIntoView?.({ block: 'nearest' })
     card?.focus()
   }
@@ -618,7 +618,7 @@ const AgentChatInner = ({
           allowFullscreen={appFullscreen}
           renderPrompts={appPrompts(app)}
           onDisplayChange={(mode) => onAppDisplay(app, mode)}
-          onFocusPrompt={focusTranscriptPrompt}
+          onFocusPrompt={() => focusTranscriptPrompt(app)}
         />
       )
     return renderApp ? renderApp(app, message, built) : built

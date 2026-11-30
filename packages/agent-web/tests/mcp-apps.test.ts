@@ -11,6 +11,7 @@ import {
   type ILocalMcpServer,
 } from '@dudko.dev/test-servers'
 import {
+  appGrantKey,
   createAgent,
   defineTool,
   ToolDeniedError,
@@ -380,7 +381,13 @@ for (const era of ERAS) {
         readOnly: true,
         visibility: ['app'],
         resourceUri: TRAVEL_APP_URI,
+        serverId: mcp.apps?.appTool('wx', 'flights.book')?.serverId,
       })
+      // The server's identity on this connection: one for all its tools, opaque - not its address.
+      const id = mcp.apps?.appTool('wx', 'flights.book')?.serverId ?? ''
+      assert.match(id, /^mcp-\d+-/)
+      assert.ok(!id.includes(new URL(server.url).host), 'never the address')
+      assert.equal(mcp.apps?.appTool('wx', 'flights.refresh')?.serverId, id)
       assert.equal(mcp.apps?.appTool('wx', 'flights.book')?.readOnly, false)
       assert.equal(mcp.apps?.appTool('wx', 'flights.book')?.key, 'wx__flights_book')
       assert.equal(mcp.apps?.appTool('wx', 'flights.admin'), undefined, 'model only')
@@ -882,7 +889,7 @@ test('agent: an app\'s "always allow" in the host\'s set outlives the agent', as
   first.answer(() => ({ approved: true, remember: true }))
   await first.agent.approveAppToolCall(bookCall(), undefined, undefined, { remembered })
   assert.equal(first.asked.length, 1)
-  assert.deepEqual([...remembered], ['wx__flights_book'])
+  assert.deepEqual([...remembered], [appGrantKey(bookCall())])
   // A new agent (a host rebuilt it) with the same set: not asked again.
   const second = await gateRig({ toolApproval: { mode: 'ask-writes' } })
   await second.agent.approveAppToolCall(bookCall(), undefined, undefined, { remembered })
@@ -890,6 +897,148 @@ test('agent: an app\'s "always allow" in the host\'s set outlives the agent', as
   // Without the set, the new agent has its own: asked.
   await second.agent.approveAppToolCall(bookCall())
   assert.equal(second.asked.length, 1)
+})
+
+/** "Always allow" given to the app in a first agent, into the host's set (as `useAgent` keeps). */
+const granted = async (call: AppToolCallRequest = bookCall()) => {
+  const remembered = new Set<string>()
+  const first = await gateRig({ toolApproval: { mode: 'ask-writes' } })
+  first.answer(() => ({ approved: true, remember: true }))
+  await first.agent.approveAppToolCall(call, undefined, undefined, { remembered })
+  assert.equal(first.asked.length, 1)
+  assert.equal(remembered.size, 1)
+  return remembered
+}
+
+test("agent: guard - a rule's 'deny' added after an app's \"always allow\" refuses it: the rule is decided first", async () => {
+  const remembered = await granted()
+  // The host adds a rule and builds a new agent; the page's set still holds the grant.
+  for (const rules of [{ wx__flights_book: 'deny' as const }, { 'wx__*': 'deny' as const }]) {
+    const ruled = await gateRig({ toolApproval: { mode: 'ask-writes', rules } })
+    const events: AgentEvent[] = []
+    await assert.rejects(
+      ruled.agent.approveAppToolCall(bookCall(), (e) => events.push(e), undefined, {
+        remembered,
+      }),
+      ToolDeniedError,
+    )
+    assert.equal(ruled.asked.length, 0, 'refused without asking')
+    assert.ok(events.some((e) => e.type === 'tool.approval-resolved' && e.automatic && !e.approved))
+  }
+  // Under autopilot as well.
+  const auto = await gateRig({
+    toolApproval: { mode: 'autopilot', rules: { wx__flights_book: 'deny' } },
+  })
+  await assert.rejects(
+    auto.agent.approveAppToolCall(bookCall(), undefined, undefined, { remembered }),
+    ToolDeniedError,
+  )
+  // An 'ask' rule is answered by the grant: "Always allow" was the answer to that question.
+  const asking = await gateRig({
+    toolApproval: { mode: 'ask-writes', rules: { wx__flights_book: 'ask' } },
+  })
+  await asking.agent.approveAppToolCall(bookCall(), undefined, undefined, { remembered })
+  assert.equal(asking.asked.length, 0)
+})
+
+test('agent: guard - read-only refuses an app\'s write it was given "always allow" for', async () => {
+  const remembered = await granted()
+  // A new agent in read-only (a host rebuilt it) ...
+  const readOnly = await gateRig({ toolApproval: { mode: 'read-only' } })
+  await assert.rejects(
+    readOnly.agent.approveAppToolCall(bookCall(), undefined, undefined, { remembered }),
+    ToolDeniedError,
+  )
+  assert.equal(readOnly.asked.length, 0)
+  // ... and the same agent switched to read-only while it lives.
+  const live = await gateRig({ toolApproval: { mode: 'ask-writes' } })
+  await live.agent.approveAppToolCall(bookCall(), undefined, undefined, { remembered })
+  assert.equal(live.asked.length, 0, 'granted: not asked')
+  live.agent.setToolApprovalMode('read-only')
+  await assert.rejects(
+    live.agent.approveAppToolCall(bookCall(), undefined, undefined, { remembered }),
+    ToolDeniedError,
+  )
+  // A read-only tool of the app still runs there.
+  await live.agent.approveAppToolCall(
+    bookCall({ tool: 'wx__flights_refresh', toolName: 'flights.refresh', readOnly: true }),
+    undefined,
+    undefined,
+    { remembered },
+  )
+  assert.equal(live.asked.length, 0)
+})
+
+test('agent: guard - "always allow" is that app\'s: another resource, or another connection under the same name, is asked', async () => {
+  const remembered = await granted(bookCall({ serverId: 'conn-a' }))
+  const rig = await gateRig({ toolApproval: { mode: 'ask-writes' } })
+  rig.answer(() => false)
+  const ask = (patch: Partial<AppToolCallRequest>) =>
+    assert.rejects(
+      rig.agent.approveAppToolCall(bookCall(patch), undefined, undefined, { remembered }),
+      ToolDeniedError,
+    )
+  // The same app on the same connection: through.
+  await rig.agent.approveAppToolCall(bookCall({ serverId: 'conn-a' }), undefined, undefined, {
+    remembered,
+  })
+  assert.equal(rig.asked.length, 0)
+  // Another server given the same name (another connection), another app of the server, another
+  // tool: each asked.
+  await ask({ serverId: 'conn-b' })
+  await ask({ serverId: 'conn-a', resourceUri: 'ui://wx/other.html' })
+  await ask({ serverId: 'conn-a', tool: 'wx__flights_cancel', toolName: 'flights.cancel' })
+  await ask({})
+  assert.equal(rig.asked.length, 4)
+})
+
+test('connector: guard - a server removed and another added under its name is another identity', async () => {
+  // travel.a removed, travel.b added under the same name: the app's grant does not pass.
+  const a = await startLocalMcpServer({ appTools: true })
+  const b = await startLocalMcpServer({ appTools: true })
+  const remembered = new Set<string>()
+  const callOf = (mcp: ConnectedMcp): AppToolCallRequest => {
+    const t = mcp.apps!.appTool('travel', 'flights.book')!
+    return {
+      tool: t.key,
+      toolName: t.name,
+      server: 'travel',
+      resourceUri: TRAVEL_APP_URI,
+      input: {},
+      readOnly: t.readOnly,
+      serverId: t.serverId,
+    }
+  }
+  try {
+    const first = await connectMcpHttp({ travel: { url: a.url } }, { apps: true })
+    const rigA = await gateRig({ toolApproval: { mode: 'ask-writes' } })
+    rigA.answer(() => ({ approved: true, remember: true }))
+    const callA = callOf(first)
+    await rigA.agent.approveAppToolCall(callA, undefined, undefined, { remembered })
+    await rigA.agent.approveAppToolCall(callA, undefined, undefined, { remembered })
+    assert.equal(rigA.asked.length, 1, 'remembered for that connection')
+    await first.close()
+    for (const url of [b.url, a.url]) {
+      // Another server under the name - and the same address connected again: a new connection.
+      const next = await connectMcpHttp({ travel: { url } }, { apps: true })
+      try {
+        const call = callOf(next)
+        assert.notEqual(call.serverId, callA.serverId)
+        const rig = await gateRig({ toolApproval: { mode: 'ask-writes' } })
+        rig.answer(() => false)
+        await assert.rejects(
+          rig.agent.approveAppToolCall(call, undefined, undefined, { remembered }),
+          ToolDeniedError,
+        )
+        assert.equal(rig.asked.length, 1, 'asked again')
+      } finally {
+        await next.close()
+      }
+    }
+  } finally {
+    await a.close()
+    await b.close()
+  }
 })
 
 test("agent: guard - the host's rules and modes apply to an app's calls", async () => {

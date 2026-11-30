@@ -534,7 +534,7 @@ const sq: Catalog = {
   'mcp.apps': 'Aplikacionet e këtij serveri',
   'mcp.appsFor': 'Aplikacionet e serverit {name}',
   'mcp.appsNote':
-    'Ndërfaqja e vetë një mjeti, e shfaqur në bisedë në një kornizë të izoluar në një sajt tjetër (agent-demo-apps.dudko.workers.dev): nuk mund ta lexojë këtë bisedë, çelësat apo skedarët tuaj. Mjetet e tij ndjekin lejen që keni zgjedhur për mjetet: nën Auto ekzekutohen pa pyetur, përndryshe një ndryshim ju kërkohet më parë juve. Joaktiv si parazgjedhje.',
+    'Ndërfaqja e vetë një mjeti, e shfaqur në bisedë në një kornizë të izoluar në një sajt tjetër (agent-demo-apps.dudko.workers.dev): nuk mund ta lexojë këtë bisedë, çelësat apo skedarët tuaj. Mjetet e tij ndjekin lejen që keni zgjedhur për mjetet: nën Auto ekzekutohen pa pyetur, nën Pyet një ndryshim pret përgjigjen tuaj, nën Vetëm lexim refuzohet. Joaktiv si parazgjedhje.',
   'mcp.questionsNote':
     'Gjatë thirrjes së një mjeti, një server mund t’ju kërkojë të plotësoni një formular. Përgjigjja juaj shkon vetëm te ai server: kurrë te asistenti, dhe nuk ruhet.',
   'mcp.err.url':

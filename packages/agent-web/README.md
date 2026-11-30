@@ -455,10 +455,14 @@ const result = await mcp.apps!.callAppTool('travel', 'flights.book', args)
   - is the agent's own gate (`toolApproval`: its mode, rules, handler and timeout), the same as
   for the model's calls: `'autopilot'` asks nothing - writes and destructive tools included -,
   an explicit rule still wins (`'ask'` asks, `'deny'` refuses), `'ask-writes'` asks before a write.
-  "Always allow" given to an app is remembered for apps only - in `options.remembered` when the
-  host passes a set (it then outlives the agent: the React package keeps one for the page's
-  life), else in the agent's own. The request carries `app: { server, tool, resourceUri }`.
-  `callAppTool` itself does not ask: call it after the consent.
+  "Always allow" given to an app is remembered for apps only and for THAT app: `appGrantKey` - the
+  server's identity on its connection (`call.serverId`, from `McpAppTool.serverId`: opaque, new
+  for every connection, so a server removed and another added under the same name inherits
+  nothing), the tool and the app's resource - in `options.remembered` when the host passes a set
+  (it then outlives the agent: the React package keeps one for the page's life), else in the
+  agent's own. It never outranks a refusal: a `'deny'` rule and `'read-only'` are decided before
+  it. The request carries `app: { server, tool, resourceUri }`. `callAppTool` itself does not
+  ask: call it after the consent.
 
 - **One server's apps off**: `McpHttpServerConfig.apps: false` (over the connection's `apps`) -
   that server is not told of apps, none of its apps is read, no `mcp.app` is told for it, and a

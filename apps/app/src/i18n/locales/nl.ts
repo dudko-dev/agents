@@ -541,7 +541,7 @@ const nl: Catalog = {
   'mcp.apps': 'Apps van deze server',
   'mcp.appsFor': 'Apps van de server {name}',
   'mcp.appsNote':
-    'De eigen interface van een tool, in de chat getoond in een afgeschermd frame op een andere site (agent-demo-apps.dudko.workers.dev): die kan deze chat, je sleutels en je bestanden niet lezen. De tools volgen de toestemming die je voor tools hebt gekozen: onder Auto draaien ze zonder te vragen, anders wordt een wijziging eerst aan jou gevraagd. Standaard uit.',
+    'De eigen interface van een tool, in de chat getoond in een afgeschermd frame op een andere site (agent-demo-apps.dudko.workers.dev): die kan deze chat, je sleutels en je bestanden niet lezen. De tools volgen de toestemming die je voor tools hebt gekozen: onder Auto draaien ze zonder te vragen, onder Vragen wacht een wijziging op je antwoord en onder Alleen lezen wordt die geweigerd. Standaard uit.',
   'mcp.questionsNote':
     'Tijdens een toolaanroep kan een server je vragen een formulier in te vullen. Je antwoord gaat alleen naar die server: nooit naar de assistent, en het wordt niet bewaard.',
   'mcp.err.url':

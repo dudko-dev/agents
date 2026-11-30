@@ -196,7 +196,13 @@ export const canvasOf = async (page: Page): Promise<{ edges: Rgb[]; surface: Rgb
   const body = page.locator('.awr-chat__body')
   const view = (await body.count()) > 0 ? await body.first().boundingBox() : null
   if (!box) throw new Error('the frame is not drawn')
-  const top = view ? Math.max(box.y, view.y) : box.y
+  // Below the host's head too: it sticks over the top of a tall frame as it scrolls by.
+  const head = await outer.evaluate(
+    (el) =>
+      el.closest('.awr-frame')?.querySelector('.awr-frame__head')?.getBoundingClientRect().bottom ??
+      0,
+  )
+  const top = Math.max(box.y, view ? view.y : box.y, head)
   const bottom = view ? Math.min(box.y + box.height, view.y + view.height) : box.y + box.height
   expect(bottom - top).toBeGreaterThan(40)
   const y = top - box.y + Math.min(40, (bottom - top) / 2)
@@ -256,4 +262,16 @@ export const expectOutsideFrame = async (page: Page, prompt: Locator, frame: Loc
     )
     expect(hit, `at ${x},${y}`).toEqual({ prompt: true, frame: false })
   }
+}
+
+/**
+ * Say yes to an app's request the way a person does: the button in view first, then a click once
+ * it takes one. Every "yes" to an app is armed (`ArmedButton`: 500 ms on screen and still before
+ * a press counts, `aria-disabled` until then) - Playwright's click waits for an enabled button,
+ * but checks that before it scrolls, so an armed button below the fold is brought into view here.
+ */
+export const yes = async (button: Locator) => {
+  await button.scrollIntoViewIfNeeded()
+  await expect(button).toBeEnabled()
+  await button.click()
 }

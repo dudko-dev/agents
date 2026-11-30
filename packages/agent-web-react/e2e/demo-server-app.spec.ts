@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type FrameLocator, type Locator, type Page } from '@playwright/test'
 import { isAppSampling, mockGemini, plan, type GeminiCall, type GeminiReply } from './gemini.ts'
-import { expectOutsideFrame, setConsent } from './apps-shared.ts'
+import { expectOutsideFrame, setConsent, yes } from './apps-shared.ts'
 
 /**
  * The demo server's MCP App, from the demo's "Try the demo server" button: the site's own server
@@ -232,7 +232,7 @@ test('Book: the host asks first; Deny books nothing, Allow once makes the one ca
   await book.click()
   await expect(card).toContainText('The app “demo” wants to run')
   expect(callsOf(sent, 'book_trip')).toHaveLength(0)
-  await card.getByRole('button', { name: 'Allow once' }).click()
+  await yes(card.getByRole('button', { name: 'Allow once' }))
   await expect(app.locator('#ticket')).toBeVisible()
   const code = (await app.locator('#code').textContent()) ?? ''
   expect(code).toMatch(/^DEMO-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/)
@@ -293,7 +293,7 @@ test('How MCP Apps work: the host’s link prompt names this origin; the docs op
   await page.waitForTimeout(300)
   expect(popups).toEqual([])
   const opened = context.waitForEvent('page')
-  await card.getByRole('button', { name: 'Open' }).click()
+  await yes(card.getByRole('button', { name: 'Open' }))
   const popup = await opened
   await popup.waitForLoadState()
   expect(popup.url()).toBe(`${origin}${DOCS_PATH}`)
@@ -313,7 +313,7 @@ test('Send to chat: the message becomes a draft in the message box once the user
     'My trip board for Lisbon: 3 nights from Tue 1 Dec, 2 travellers. ' +
     'Day 1 (Tue 1 Dec) arrive and settle in; '
   await expect(card.locator('.awr-approval__quote')).toContainText(text)
-  await card.getByRole('button', { name: 'Put in the message box' }).click()
+  await yes(card.getByRole('button', { name: 'Put in the message box' }))
   const box = page.getByRole('textbox', { name: 'Message' })
   await expect(box).toHaveValue(new RegExp(`^${text.replace(/[()]/g, '\\$&')}`))
   await expect(box).toHaveValue(/What would you change\?$/)
@@ -440,7 +440,7 @@ for (const size of [
       )
       .toBe(true)
     expect(callsOf(sent, 'book_trip')).toHaveLength(0)
-    await prompts.getByRole('button', { name: 'Allow once' }).click()
+    await yes(prompts.getByRole('button', { name: 'Allow once' }))
     await expect(app.locator('#ticket')).toBeVisible()
     expect(callsOf(sent, 'book_trip')).toHaveLength(1)
     await expect(prompts).toHaveCount(0)
@@ -455,6 +455,25 @@ for (const size of [
     expect(box.x + box.width).toBeLessThanOrEqual(size.width)
   })
 }
+
+test("taller than the chat: the note under the board offers full screen - the app declared it, the click is the person's", async ({
+  page,
+}) => {
+  const { frame, outer, app } = await openWithApp(page)
+  // A short window: the cap is its floor (800 px), and the board with every day open is taller.
+  await page.setViewportSize({ width: 1280, height: 400 })
+  await settled(outer)
+  await app.getByRole('button', { name: 'Open all days' }).click()
+  const note = frame.getByTestId('app-taller')
+  await expect(note).toBeVisible()
+  await expect(note.getByRole('button', { name: 'Open in panel' })).toBeVisible()
+  await settled(outer)
+  await note.getByRole('button', { name: 'Full screen' }).click()
+  await expect(frame).toHaveAttribute('data-display', 'fullscreen')
+  await expect(note).toHaveCount(0)
+  await frame.getByRole('button', { name: /Exit full screen/ }).click()
+  await expect(frame).toHaveAttribute('data-display', 'inline')
+})
 
 /** Post a request from inside the app's frame as the app would, and read the host's answer. */
 const fromApp = (app: FrameLocator, method: string, params: unknown) =>
@@ -508,7 +527,7 @@ test('Download itinerary: the host asks with the file’s name, type and size; S
   // Saved: one file, under the name shown, with the plan in it.
   await button.click()
   const saved = page.waitForEvent('download')
-  await card.getByRole('button', { name: 'Save file' }).click()
+  await yes(card.getByRole('button', { name: 'Save file' }))
   const download = await saved
   expect(download.suggestedFilename()).toBe('lisbon-itinerary.txt')
   const text = await readFile((await download.path())!, 'utf8')
@@ -582,7 +601,7 @@ test('Suggest a dinner place: the host shows what the model would get; Allow onc
   // Allowed once: one call - the app's text and instructions, no tools, its cap - and the
   // answer in the app, nowhere in the chat.
   await button.click()
-  await card.getByRole('button', { name: 'Allow once' }).click()
+  await yes(card.getByRole('button', { name: 'Allow once' }))
   await expect(app.locator('#idea-text')).toHaveText(DINNER)
   await expect(card).toHaveCount(0)
   const sampled = calls.slice(before)
@@ -598,7 +617,7 @@ test('Suggest a dinner place: the host shows what the model would get; Allow onc
   // Allow once is once: the next request is asked about again.
   await button.click()
   await expect(card).toBeVisible()
-  await card.getByRole('button', { name: 'Always for this app' }).click()
+  await yes(card.getByRole('button', { name: 'Always for this app' }))
   await expect(status(app)).toHaveText('An idea from the host’s model is below the board.')
   // Always: the next one is not put to the user.
   await button.click()

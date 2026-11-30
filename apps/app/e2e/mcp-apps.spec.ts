@@ -75,6 +75,17 @@ const appOf = (page: Page) =>
   page.frameLocator(`iframe[title="${APP_TITLE}"]`).frameLocator('#proxy').frameLocator('#app')
 const row = (page: Page, name: string) => page.locator(`[data-mcp="${name}"]`)
 
+/**
+ * Say yes to an app's request as a person does: in view, then a click once it takes one (an
+ * app's "yes" is armed - 500 ms shown and still, `aria-disabled` until then - and Playwright
+ * checks "enabled" before it scrolls).
+ */
+const yes = async (button: Locator) => {
+  await button.scrollIntoViewIfNeeded()
+  await expect(button).toBeEnabled()
+  await button.click()
+}
+
 /** The frame keeps still (it grows as the app draws): what a click needs. */
 const settled = async (page: Page) => {
   const outer = page.locator(`iframe[title="${APP_TITLE}"]`)
@@ -194,7 +205,7 @@ test("a tool's app: drawn in the chat on the sandbox page's origin, under the si
   // The refusal is drawn and the frame grows: click once it keeps still.
   await settled(page)
   await app.getByRole('button', { name: 'Book this flight' }).click()
-  await page.locator('.awr-approval--app').getByRole('button', { name: 'Allow once' }).click()
+  await yes(page.locator('.awr-approval--app').getByRole('button', { name: 'Allow once' }))
   await expect(app.locator('#status')).toHaveText('ok: booked:SL 418')
   expect(server.calls.filter((c) => c.name === 'flights.book')).toHaveLength(1)
 })
@@ -277,7 +288,7 @@ test('an app\'s writes under each mode: Ask asks for both (and "Always allow" ou
   // Ask (the app's default): the write that is not destructive and the destructive one both ask.
   await app.getByRole('button', { name: 'Hold a seat' }).click()
   await expect(card.locator('code')).toHaveText('flights.hold')
-  await card.getByRole('button', { name: 'Always allow' }).click()
+  await yes(card.getByRole('button', { name: 'Always allow' }))
   await expect(app.locator('#status')).toHaveText('ok: held:SL 418')
   await settled(page)
   await app.getByRole('button', { name: 'Cancel booking' }).click()

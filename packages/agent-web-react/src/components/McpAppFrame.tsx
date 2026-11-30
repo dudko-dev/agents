@@ -29,6 +29,7 @@ import {
   AlertIcon,
   AppIcon,
   EyeOffIcon,
+  ExpandIcon,
   LockIcon,
   MoreIcon,
   PanelIcon,
@@ -185,6 +186,7 @@ export const McpAppFrame = ({
   const leaveRef = useRef<(() => void) | undefined>(undefined)
   const rootRef = useRef<HTMLDivElement>(null)
   const exitRef = useRef<HTMLButtonElement>(null)
+  const enterRef = useRef<(() => void) | undefined>(undefined)
   const allowFullscreenRef = useRef(allowFullscreen)
   allowFullscreenRef.current = allowFullscreen
   // Prompts drawn in this frame's chrome (panel, sheet, full screen): where the focus goes.
@@ -311,6 +313,21 @@ export const McpAppFrame = ({
       )
     }
     leaveRef.current = () => show('inline')
+    // Full screen asked for by the host's own chrome (the "taller than the chat" note): the
+    // person's click there, for an app that declared full screen, never while it waits for them
+    // where the prompt is not drawn in this chrome.
+    enterRef.current = () => {
+      if (!fullscreenOffered || !bridge.appDisplayModes?.includes('fullscreen')) return
+      if (hostRef.current.isWaiting(app) && !promptsHereRef.current) return
+      show('fullscreen')
+    }
+    let resizeFrame = 0
+    const applyWish = () => {
+      const wish = wishRef.current
+      if (wish === undefined || variant !== 'inline' || modeRef.current !== 'inline') return
+      setHeight(clampAppHeight(wish, capRef.current))
+      setOverflow(wish > capRef.current)
+    }
     // A new bridge (a reload, another placement) is a new start: inline.
     setMode('inline')
     const host = hostRef.current
@@ -332,11 +349,17 @@ export const McpAppFrame = ({
         openLink: (link) => hostRef.current.openLink(app, link, abort.signal),
         message: (text) => hostRef.current.message(app, text, abort.signal),
         resize: (wish) => {
+          // One height per frame drawn, the last wish of it: an app that reports its size on every
+          // tick (or swings between two) reflows the transcript once a frame at most.
           wishRef.current = wish
-          if (variant === 'inline' && modeRef.current === 'inline') {
-            setHeight(clampAppHeight(wish, capRef.current))
-            setOverflow(wish > capRef.current)
+          if (resizeFrame || typeof requestAnimationFrame !== 'function') {
+            if (!resizeFrame) applyWish()
+            return
           }
+          resizeFrame = requestAnimationFrame(() => {
+            resizeFrame = 0
+            applyWish()
+          })
         },
         displayMode: (requested) => {
           if (requested === 'inline') {
@@ -456,6 +479,8 @@ export const McpAppFrame = ({
       abort.abort()
       bridgeRef.current = undefined
       leaveRef.current = undefined
+      enterRef.current = undefined
+      if (resizeFrame) cancelAnimationFrame(resizeFrame)
       if (modeRef.current !== 'inline') onDisplayChangeRef.current?.('inline')
       modeRef.current = 'inline'
     }
@@ -469,20 +494,25 @@ export const McpAppFrame = ({
   useEffect(() => {
     if (fullscreen && waitingNow && !promptsHere) leaveRef.current?.()
   }, [fullscreen, waitingNow, promptsHere])
-  // The prompts in this chrome: drawn while the app is away from the transcript; the focus moves
-  // to the first of them when they appear.
+  // The prompts in this chrome: drawn while the app is away from the transcript. When they
+  // appear the focus moves to their REGION - never to a button: the app chose the moment, and a
+  // key pressed for the app must not answer it (the "yes" buttons are armed, `ArmedButton`) -
+  // and only from the app itself (its frame, its chrome) or from nowhere: never taken from what
+  // the person types into elsewhere.
   const away = variant === 'panel' || fullscreen
   const prompts = away && renderPrompts && live ? renderPrompts() : null
   const hasPrompts = prompts !== null && prompts !== undefined && prompts !== false
   useEffect(() => {
-    if (!hasPrompts) return
-    const first = promptsRef.current?.querySelector<HTMLElement>('button, [href], input, textarea')
-    ;(first ?? promptsRef.current)?.focus()
+    if (!hasPrompts || typeof document === 'undefined') return
+    const active = document.activeElement
+    const root = rootRef.current
+    if (!active || active === document.body || (root && root.contains(active))) {
+      promptsRef.current?.focus()
+    }
   }, [hasPrompts])
   const focusPrompt = () => {
     if (hasPrompts) {
-      const first = promptsRef.current?.querySelector<HTMLElement>('button')
-      ;(first ?? promptsRef.current)?.focus()
+      promptsRef.current?.focus()
       promptsRef.current?.scrollIntoView?.({ block: 'nearest' })
     } else onFocusPrompt?.()
   }
@@ -552,7 +582,12 @@ export const McpAppFrame = ({
     if (!live || variant !== 'inline' || typeof window === 'undefined') return
     const body = rootRef.current?.closest('.awr-chat__body')
     const measure = () => {
-      const view = body instanceof HTMLElement ? body.clientHeight : window.innerHeight
+      // The smaller of the transcript's box and the window: a chat that is not given a height
+      // grows with its frames, and measured alone it would raise the cap with every one.
+      const view =
+        body instanceof HTMLElement
+          ? Math.min(body.clientHeight, window.innerHeight)
+          : window.innerHeight
       const next = appHeightCap(view)
       if (next === capRef.current) return
       capRef.current = next
@@ -634,6 +669,10 @@ export const McpAppFrame = ({
 
   const waiting = waitingNow
   const panel = variant === 'panel'
+  // The note under a tall app offers full screen too - where the host allows it and the app
+  // declared it (read when the note is drawn: after the app's handshake and its size).
+  const canFullscreen =
+    allowFullscreen && Boolean(bridgeRef.current?.appDisplayModes?.includes('fullscreen'))
   const sandboxed = placement?.mode === 'origin' && onOrigin
   const sandboxNote =
     placement?.mode === 'origin'
@@ -911,6 +950,15 @@ export const McpAppFrame = ({
           <div className="awr-frame__tall" data-testid="app-taller">
             <AlertIcon size={11} />
             <span className="awr-frame__footmeta">{L.appTaller}</span>
+            {canFullscreen && (
+              <button
+                type="button"
+                className="awr-btn awr-frame__show"
+                onClick={() => enterRef.current?.()}
+              >
+                <ExpandIcon size={13} /> {L.appFullscreenEnter}
+              </button>
+            )}
             {onOpenPanel && (
               <button type="button" className="awr-btn awr-frame__show" onClick={onOpenPanel}>
                 <PanelIcon size={13} /> {L.appOpenPanel}

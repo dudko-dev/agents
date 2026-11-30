@@ -528,7 +528,7 @@ const nb: Catalog = {
   'mcp.apps': 'Apper fra denne serveren',
   'mcp.appsFor': 'Apper fra serveren {name}',
   'mcp.appsNote':
-    'Et verktøys eget grensesnitt, vist i chatten i en avskjermet ramme på et annet nettsted (agent-demo-apps.dudko.workers.dev): det kan ikke lese denne chatten, nøklene eller filene dine. Verktøyene følger tillatelsen du har valgt for verktøy: under Auto kjører de uten å spørre, ellers blir du spurt om en endring først. Av som standard.',
+    'Et verktøys eget grensesnitt, vist i chatten i en avskjermet ramme på et annet nettsted (agent-demo-apps.dudko.workers.dev): det kan ikke lese denne chatten, nøklene eller filene dine. Verktøyene følger tillatelsen du har valgt for verktøy: under Auto kjører de uten å spørre, under Spør venter en endring på svaret ditt, og under Bare lesing blir den avvist. Av som standard.',
   'mcp.questionsNote':
     'Under et verktøykall kan en server be deg fylle ut et skjema. Svaret ditt går bare til den serveren: aldri til assistenten, og det lagres ikke.',
   'mcp.err.url':

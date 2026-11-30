@@ -79,3 +79,31 @@ test('app grants: "always allow" for an app survives a new agent of the hook, an
   assert.equal(await askOnce(c, always), true, "a host's own set starts empty")
   await c.unmount()
 })
+
+test('app grants: guard - another connection under the same name is asked again; the request names its frame', async () => {
+  const grants = new Set<string>()
+  const hook = await mount([1], grants)
+  const always = (h: Hook, id: string) => h.approve(id, { remember: true })
+  const askWith = async (patch: Record<string, unknown>) => {
+    let done = false
+    const pending = hook.result.current
+      .approveAppToolCall({ ...call, ...patch })
+      .then(() => (done = true))
+    await hook.settle(
+      () => done || hook.result.current.pendingApprovals.some((a) => a.app),
+      'the request or the answer',
+    )
+    const req = hook.result.current.pendingApprovals.find((a) => a.app)
+    if (req) always(hook.result.current, req.id)
+    await pending
+    await turn()
+    return req
+  }
+  // travel.a.com: asked, "Always allow"; the request is drawn with the frame that asked.
+  const first = await askWith({ serverId: 'conn-a', frame: 'frame-1' })
+  assert.equal(first?.app?.frame, 'frame-1')
+  assert.equal(await askWith({ serverId: 'conn-a', frame: 'frame-1' }), undefined, 'remembered')
+  // Removed, and travel.b.com added under the same name: another connection, asked again.
+  assert.ok(await askWith({ serverId: 'conn-b', frame: 'frame-2' }), 'asked for the new server')
+  await hook.unmount()
+})
