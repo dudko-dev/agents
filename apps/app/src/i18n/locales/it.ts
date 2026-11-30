@@ -883,6 +883,51 @@ const it: Catalog = {
   'awr.convertedFrom': 'convertito da {name}',
   'awr.tooManyImages': '{names}: non aggiunto - in un messaggio stanno al massimo {max} immagini.',
   'awr.messageTooLarge': '{names}: non aggiunto - il messaggio supererebbe {mb} MB.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Testo incollato · {count} carattere',
+    many: 'Testo incollato · {count} caratteri',
+    other: 'Testo incollato · {count} caratteri',
+  },
+  'awr.dictatedText': {
+    one: 'Testo dettato · {count} carattere',
+    many: 'Testo dettato · {count} caratteri',
+    other: 'Testo dettato · {count} caratteri',
+  },
+  'awr.inputLimit': {
+    one: 'Un messaggio contiene al massimo {count} carattere',
+    many: 'Un messaggio contiene al massimo {count} caratteri',
+    other: 'Un messaggio contiene al massimo {count} caratteri',
+  },
+  'awr.inputLimitReached': {
+    one: 'Il messaggio è pieno: {count} carattere. Un testo incollato più lungo viene allegato come file.',
+    many: 'Il messaggio è pieno: {count} caratteri. Un testo incollato più lungo viene allegato come file.',
+    other:
+      'Il messaggio è pieno: {count} caratteri. Un testo incollato più lungo viene allegato come file.',
+  },
+  'awr.longTextRefused': {
+    one: 'Il testo è più lungo di quanto contenga un messaggio ({count} carattere): non è stato inserito.',
+    many: 'Il testo è più lungo di quanto contenga un messaggio ({count} caratteri): non è stato inserito.',
+    other:
+      'Il testo è più lungo di quanto contenga un messaggio ({count} caratteri): non è stato inserito.',
+  },
+  'awr.inputLimitFull': {
+    one: 'Il messaggio è pieno: {count} carattere.',
+    many: 'Il messaggio è pieno: {count} caratteri.',
+    other: 'Il messaggio è pieno: {count} caratteri.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Testo incollato allegato come file: {count} carattere',
+    many: 'Testo incollato allegato come file: {count} caratteri',
+    other: 'Testo incollato allegato come file: {count} caratteri',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Testo dettato allegato come file: {count} carattere',
+    many: 'Testo dettato allegato come file: {count} caratteri',
+    other: 'Testo dettato allegato come file: {count} caratteri',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: impossibile salvarlo su questo dispositivo, quindi il messaggio non è stato inviato. Liberate spazio o rimuovete il file, poi inviate di nuovo.',
   'awr.filesEmpty':
     'Ancora nessun file. Qui compare ciò che alleghi e ciò che scrive l’assistente.',
   'awr.download': 'Scarica',

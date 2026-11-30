@@ -3,10 +3,12 @@ import type { Move } from './workspace.ts'
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /**
- * A message as it is sent, with its attachments named where they really are. The chat's composer
- * tells the model the path it ASKED the workspace for ("also saved as /attachments/report.pdf");
- * when that name was another file's, the attachment was placed beside it (`Workspace.place`:
- * `report-2.pdf`), and the message has to say so - or the model would open the other file.
+ * A message as it is sent, with its files named where they really are. A file placed through
+ * `placeAttachment` (the PDF and a long document's whole text that `keepSentAttachments` writes
+ * when the message is sent, which the converted text names by the path it ASKED for) lands
+ * beside a file of that name (`Workspace.place`: `report-2.pdf`) - and the message has to say so,
+ * or the model would open the other file. (The composer's own attachments need none of it: the
+ * view names them, `forComposer`'s `saveAttachment`, and the composer names that path.)
  *
  * Several files may have asked for one name. Of the mentions of that path in the message, the
  * LAST ones are the moved files', in the order they were written; a mention before them is the

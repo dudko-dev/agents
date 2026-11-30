@@ -879,6 +879,41 @@ export const en = {
   'awr.convertedFrom': 'converted from {name}',
   'awr.tooManyImages': '{names}: not added - at most {max} pictures go in one message.',
   'awr.messageTooLarge': '{names}: not added - this message would be over {mb} MB.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Pasted text · {count} character',
+    other: 'Pasted text · {count} characters',
+  },
+  'awr.dictatedText': {
+    one: 'Dictated text · {count} character',
+    other: 'Dictated text · {count} characters',
+  },
+  'awr.inputLimit': {
+    one: 'A message holds up to {count} character',
+    other: 'A message holds up to {count} characters',
+  },
+  'awr.inputLimitReached': {
+    one: 'The message is full: {count} character. A longer paste is attached as a file.',
+    other: 'The message is full: {count} characters. A longer paste is attached as a file.',
+  },
+  'awr.longTextRefused': {
+    one: 'The text is longer than a message holds ({count} character) - it was not inserted.',
+    other: 'The text is longer than a message holds ({count} characters) - it was not inserted.',
+  },
+  'awr.inputLimitFull': {
+    one: 'The message is full: {count} character.',
+    other: 'The message is full: {count} characters.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Pasted text attached as a file: {count} character',
+    other: 'Pasted text attached as a file: {count} characters',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Dictated text attached as a file: {count} character',
+    other: 'Dictated text attached as a file: {count} characters',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: could not be saved on this device, so the message was not sent. Free some space or remove it, then send again.',
   'awr.filesEmpty': 'No files yet. What you attach and what the assistant writes appears here.',
   'awr.download': 'Download',
   'awr.delete': 'Delete',

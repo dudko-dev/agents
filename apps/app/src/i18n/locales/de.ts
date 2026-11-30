@@ -882,6 +882,43 @@ const de: Catalog = {
   'awr.tooManyImages':
     '{names}: nicht hinzugefügt - in eine Nachricht passen höchstens {max} Bilder.',
   'awr.messageTooLarge': '{names}: nicht hinzugefügt - die Nachricht wäre größer als {mb} MB.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Eingefügter Text · {count} Zeichen',
+    other: 'Eingefügter Text · {count} Zeichen',
+  },
+  'awr.dictatedText': {
+    one: 'Diktierter Text · {count} Zeichen',
+    other: 'Diktierter Text · {count} Zeichen',
+  },
+  'awr.inputLimit': {
+    one: 'Eine Nachricht fasst bis zu {count} Zeichen',
+    other: 'Eine Nachricht fasst bis zu {count} Zeichen',
+  },
+  'awr.inputLimitReached': {
+    one: 'Die Nachricht ist voll: {count} Zeichen. Ein längerer eingefügter Text wird als Datei angehängt.',
+    other:
+      'Die Nachricht ist voll: {count} Zeichen. Ein längerer eingefügter Text wird als Datei angehängt.',
+  },
+  'awr.longTextRefused': {
+    one: 'Der Text ist länger, als eine Nachricht fasst ({count} Zeichen) - er wurde nicht eingefügt.',
+    other:
+      'Der Text ist länger, als eine Nachricht fasst ({count} Zeichen) - er wurde nicht eingefügt.',
+  },
+  'awr.inputLimitFull': {
+    one: 'Die Nachricht ist voll: {count} Zeichen.',
+    other: 'Die Nachricht ist voll: {count} Zeichen.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Eingefügter Text als Datei angehängt: {count} Zeichen',
+    other: 'Eingefügter Text als Datei angehängt: {count} Zeichen',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Diktierter Text als Datei angehängt: {count} Zeichen',
+    other: 'Diktierter Text als Datei angehängt: {count} Zeichen',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: konnte auf diesem Gerät nicht gespeichert werden, daher wurde die Nachricht nicht gesendet. Geben Sie Speicher frei oder entfernen Sie die Datei, und senden Sie erneut.',
   'awr.filesEmpty':
     'Noch keine Dateien. Hier erscheint, was Sie anhängen und was der Assistent schreibt.',
   'awr.download': 'Herunterladen',
