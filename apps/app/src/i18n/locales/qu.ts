@@ -415,6 +415,8 @@ const qu: Catalog = {
   'bk.res.skills':
     'Yachaykuna: yapasqa {added}, rantisqa {replaced}, qampaqkuna waqaychasqa {kept}.',
   'bk.res.mcp': 'MCP servidorkuna: yapasqa {added}, ña karqanña {kept}.',
+  'bk.res.mcpAllow':
+    'Kutichisqa MCP servidorkunaqa wakin llamk’anankunapaq “Sapa kuti saqillay”-ta kutichimun ({count}). Qhawariy Kamachinakuna, MCP servidorkuna nisqapi.',
   'bk.res.memory': 'Willakuykuna: {added} yapasqa, {kept} ñam kaypi karqan.',
   'bk.res.memoryFull': 'Willakuykunaqa hunt’asqam: {count} qhepakurqan.',
   'bk.res.lessons': 'Yachachikuykuna: {added} yapasqa, {kept} ñam kaypi karqan.',
@@ -655,13 +657,46 @@ const qu: Catalog = {
   'mcp.notConnected': 'Mana tinkisqachu',
   'mcp.use': '{name} servidorta llamk’achiy',
   'mcp.reconnect': 'Wakmanta tinkiy',
+  'mcp.refresh': 'Llamk’anakunata musuqchay',
+  'mcp.refreshHint':
+    'Servidorpa llamk’anankunata, yachayninkunata, appninkunatapas kikin tinkiyllawanmi wakmanta ñawirin: mana musuq yaykuywan, kutichichkaq chattaq tukunankama llamk’anankunata waqaychan. Servidor mana wakmanta sutinchayta atiptinqa, qallariymantam tinkichikun: llamk’anankunaqa huk ratulla chinkan, chay pacha waqyaytaq mana atikunmanchu.',
   'mcp.remove': 'Qichuy',
   'mcp.removeConfirm': '¿{name} nisqata kay aparatomanta qichunki, cabecerankunantin yaykuynintin?',
   'mcp.signIn': 'Yaykuy',
   'mcp.signOut': 'Lluqsiy',
   'mcp.tools': 'Herramientakuna: {count}',
   'mcp.readOnly': 'ñawinchanallapaq',
-  'mcp.toolsNote': 'Mana ñawinchanallapaq nisqa herramientaqa manaraq purichkaspa tapusunki.',
+  'mcp.toolsNote':
+    'Sapa llamk’anaqa chatpa saqillay kamachiynintam qatin (kunan: {mode}), mana kikin saqillayta qoptiykiqa. Appninpa waqyakuyninkunaqa kikin kamachiytam qatinku. “Sapa kuti tapuy”-qa sapa kutim tapun, Auto-pipas, appkunapaqpas. Hark’asqa: yanapaqman mana haywakunchu, aplicacionninpa waqyasqankunapas mana chaskisqachu. Huk t’ikrayqa qatiq willakuymanta llamk’an.',
+  'mcp.tool.appOnly': 'aplicacionpaqlla',
+  'mcp.tool.destructive': 'willakuykunata pichanman',
+  'mcp.tool.hasApp': 'rikuchikuyniyuq',
+  'mcp.tool.appOff':
+    'Rikuchikuynin mana rikuchisqachu: kay servidorpa aplicacionninkuna wañuchisqa.',
+  'mcp.perm.for': '{name}paq saqillay',
+  'mcp.perm.mode': 'Kamachiy hina',
+  'mcp.perm.allow': 'Sapa kuti saqillay',
+  'mcp.perm.ask': 'Sapa kuti tapuy',
+  'mcp.perm.deny': 'Hark’ay',
+  'mcp.perm.warn':
+    'Kay llamk’anaqa servidorpi willakuykunata pichanman utaq t’ikranmanmi. “Sapa kuti saqillay” nisqawanqa mana tapuspa llamk’an, tukuy kamachiypi.',
+  'mcp.perm.warnConfirm': 'Chaywanpas saqillay',
+  'mcp.perm.badName':
+    'Kay llamk’anap sutinpaqqa manam saqillay waqaychakuyta atinchu (nisyu suni, utaq mana waqaychana qillqakunayuq), chaymi kamachiyta qatin.',
+  'mcp.perm.full':
+    'Kay servidorqa {max} kikin saqillaykunayuqñam. Ñawpaqta hukta “Kamachiy hina”-man kutichiy.',
+  'mcp.perm.notListed':
+    'Kunanqa servidor manam kay llamk’anata sutinchanchu. Llamk’anankunata musuqchay, hinaspa wakmanta ruray.',
+  'mcp.perm.shared':
+    'Kay servidorpa huk llamk’ananmi yanapaqpaq kikin sutiyuq: iskayninpaqmi aswan sinchi saqillay llamk’an.',
+  'mcp.perm.kept':
+    'Servidorpa kunan mana sutinchasqan llamk’anakuna, saqillayninta waqaychaqkuna: {count}. “Sapa kuti tapuy” “Hark’ay” nisqankuna wakmanta llamk’an sutinchaptinqa; “Sapa kuti saqillay”-qa llamk’ananwan chinkan.',
+  'mcp.perm.forget': 'Qunqay',
+  'mcp.now.assistant': 'Kunan, yanapaqpaq: {what}',
+  'mcp.now.app': 'Kunan, aplicacionninpaq: {what}',
+  'mcp.effect.runs': 'mana tapuspa llamk’an',
+  'mcp.effect.asks': 'ñawpaqta tapusunki',
+  'mcp.effect.blocked': 'hark’asqa',
   'mcp.skills': 'Kay servidorpa yachayninkuna',
   'mcp.skillsFor': 'Servidor {name} yachayninkuna',
   'mcp.skillsNote':
@@ -669,7 +704,7 @@ const qu: Catalog = {
   'mcp.apps': 'Kay servidorpa aplicacionninkuna',
   'mcp.appsFor': 'Servidor {name} aplicacionninkuna',
   'mcp.appsNote':
-    'Huk herramientapa kikin interfaznin, chatpi sapaqchasqa marcupi huk sitiopi rikuchisqa (agent-demo-apps.dudko.workers.dev): manam kay chatta, llaveykikunata nitaq willañiqiykikunata ñawinchayta atinchu. Herramientankunaqa herramientakunapaq akllasqayki permisota qatin: Auto nisqapi mana tapuspa purinku; Tapuy nisqapi huk tikrayqa kutichiyniykita suyan; Ñawinchayllapaq nisqapi mana chaskisqachu. Mana hap’ichisqa kanmanta.',
+    'Huk herramientapa kikin interfaznin, chatpi sapaqchasqa marcupi huk sitiopi rikuchisqa (agent-demo-apps.dudko.workers.dev): manam kay chatta, llaveykikunata nitaq willañiqiykikunata ñawinchayta atinchu. Herramientankunaqa herramientakunapaq akllasqayki permisota qatin: Auto nisqapi mana tapuspa purinku; Tapuy nisqapi huk tikrayqa kutichiyniykita suyan; Ñawinchayllapaq nisqapi mana chaskisqachu. Uraypi listapi huk llamk’anaman saqillayta qoptiykiqa, kamachiymanta ñawpaqmi. Mana hap’ichisqa kanmanta.',
   'mcp.questionsNote':
     'Herramienta waqyakuy chaykama huk servidor formulariota hunt’achinaykita mañasunkiman. Kutichiyniykiqa chay servidorllaman rin: manam hayk’aqpas yanapaqman, manataqmi waqaychakunchu.',
   'mcp.err.url':

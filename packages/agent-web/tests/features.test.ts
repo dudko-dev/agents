@@ -20,6 +20,7 @@ import {
   serveSubagentWorker,
   thinkingFor,
   type AgentEvent,
+  type ToolApprovalRequest,
 } from '../dist/index.js'
 import { scriptedModel, stageOf, type CallInfo, type Reply } from './helpers/scripted-model.ts'
 
@@ -158,7 +159,7 @@ test('parseSkillMarkdown reads frontmatter (quoted and folded values) and the bo
   assert.throws(() => defineSkill({ name: 'ok', description: ' ', content: '' }), /description/)
 })
 
-test('tool permission: remembered > most specific rule > mode default', () => {
+test('tool permission: most specific rule > a refusal of the mode > remembered > mode default', () => {
   const rules = { 'github__*': 'ask', 'github__delete_*': 'deny', github__read: 'allow' } as const
   assert.equal(matchRule(rules, 'github__delete_repo'), 'deny')
   assert.equal(matchRule(rules, 'github__read'), 'allow')
@@ -172,19 +173,43 @@ test('tool permission: remembered > most specific rule > mode default', () => {
   assert.equal(decide('ask-all', true), 'ask')
   assert.equal(decide('read-only', false), 'deny')
   assert.equal(decide('read-only', true), 'allow')
-  // An explicit rule beats autopilot; a remembered approval beats the rule.
+  // An explicit rule beats autopilot.
   assert.equal(
     decideToolPermission({ toolName: 'github__x', readOnly: false, mode: 'autopilot', rules }),
     'ask',
   )
+  // Guard: no remembered "always allow" answers a rule - 'ask' asks every time, 'deny' refuses.
+  const remembered = new Set(['github__x', 'github__delete_repo', 'x'])
+  for (const mode of ['autopilot', 'ask-writes', 'ask-all', 'read-only'] as const) {
+    assert.equal(
+      decideToolPermission({ toolName: 'github__x', readOnly: true, mode, rules, remembered }),
+      'ask',
+      mode,
+    )
+    assert.equal(
+      decideToolPermission({
+        toolName: 'github__delete_repo',
+        readOnly: false,
+        mode,
+        rules,
+        remembered,
+      }),
+      'deny',
+      mode,
+    )
+  }
+  // Guard: nor does it outrank the mode's refusal of a write.
   assert.equal(
-    decideToolPermission({
-      toolName: 'github__x',
-      readOnly: false,
-      mode: 'ask-all',
-      rules,
-      remembered: new Set(['github__x']),
-    }),
+    decideToolPermission({ toolName: 'x', readOnly: false, mode: 'read-only', remembered }),
+    'deny',
+  )
+  // Without a rule or a refusal, it answers what the mode would ask.
+  assert.equal(
+    decideToolPermission({ toolName: 'x', readOnly: false, mode: 'ask-all', remembered }),
+    'allow',
+  )
+  assert.equal(
+    decideToolPermission({ toolName: 'x', readOnly: false, mode: 'ask-writes', remembered }),
     'allow',
   )
 })
@@ -382,10 +407,53 @@ test('approval: "always allow" is remembered and setToolApprovalMode switches po
 
   agent.setToolApprovalMode('read-only')
   assert.equal(agent.toolApprovalMode, 'read-only')
-  // Remembered approvals still win over the mode.
+  // A remembered approval never outranks the mode's refusal: the write is refused, unasked.
   await agent.run('add a note please')
-  assert.equal(log.length, 3)
+  assert.equal(log.length, 2)
+  assert.equal(asked, 1)
   assert.throws(() => agent.setToolApprovalMode('nope' as never), /unknown tool approval mode/)
+})
+
+test('approval: guard - an \'ask\' rule asks every time - no "always allow" answers it, under autopilot too', async () => {
+  const { model } = scriptedModel((info) => {
+    switch (stageOf(info)) {
+      case 'planner':
+        return { text: plan(['Add']) }
+      case 'executor':
+        return executorReply(info, [{ name: 'add_note', args: { text: 'a' } }])
+      default:
+        return { text: 'ok' }
+    }
+  })
+  const log: string[] = []
+  const requests: ToolApprovalRequest[] = []
+  const agent = await createAgent({
+    model,
+    tools: noteTools(log),
+    toolApproval: {
+      mode: 'autopilot',
+      rules: { add_note: 'ask' },
+      onRequest: (req) => {
+        requests.push(req)
+        // The person (or a host that overrides its card) says "always allow": it is kept, and
+        // the rule still asks the next time.
+        return { approved: true, remember: true }
+      },
+    },
+  })
+  const { events, onEvent } = collect()
+  await agent.run('add a note please', { onEvent })
+  await agent.run('add a note please', { onEvent })
+  assert.equal(log.length, 2)
+  assert.equal(requests.length, 2)
+  // The request and its event say a rule asked (its name), so a UI offers no grant.
+  assert.deepEqual(
+    requests.map((r) => r.rule),
+    ['add_note', 'add_note'],
+  )
+  const requested = events.filter((e) => e.type === 'tool.approval-requested')
+  assert.equal(requested.length, 2)
+  for (const e of requested) assert.equal((e as { rule?: string }).rule, 'add_note')
 })
 
 test('approval read-only: writes are refused without asking anyone', async () => {

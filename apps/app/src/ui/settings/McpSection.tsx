@@ -1,7 +1,22 @@
 import { useId, useState, type FormEvent } from 'react'
+import type { ToolApprovalMode } from '@dudko.dev/agent-web'
 import { useI18n } from '../../i18n/react.tsx'
-import type { McpManager, McpServerView } from '../../mcp/manager.ts'
-import { MCP_LIMITS, type McpAuth, type McpProblem } from '../../mcp/servers.ts'
+import type { MessageKey } from '../../i18n/en.ts'
+import type { McpManager, McpServerView, McpToolView } from '../../mcp/manager.ts'
+import {
+  allowNeedsWarning,
+  isDestructive,
+  toolEffects,
+  type ToolEffect,
+} from '../../mcp/permissions.ts'
+import {
+  MCP_LIMITS,
+  isStorableToolName,
+  type McpAuth,
+  type McpProblem,
+  type McpServerRecord,
+  type McpToolPermission,
+} from '../../mcp/servers.ts'
 import { useMcp } from '../../mcp/use-mcp.ts'
 import { RevealButton } from '../KeyForm.tsx'
 import { Switch } from './Switch.tsx'
@@ -196,8 +211,158 @@ const STATUS = {
   error: 'mcp.notConnected',
 } as const
 
+const MODE_LABEL: Record<ToolApprovalMode, MessageKey> = {
+  autopilot: 'awr.mode.autopilot',
+  'ask-writes': 'awr.mode.askWrites',
+  'ask-all': 'awr.mode.askAll',
+  'read-only': 'awr.mode.readOnly',
+}
+
+const EFFECT_LABEL: Record<ToolEffect, MessageKey> = {
+  runs: 'mcp.effect.runs',
+  asks: 'mcp.effect.asks',
+  blocked: 'mcp.effect.blocked',
+}
+
+type Choice = McpToolPermission | 'mode'
+const CHOICES: { value: Choice; label: MessageKey }[] = [
+  { value: 'mode', label: 'mcp.perm.mode' },
+  { value: 'allow', label: 'mcp.perm.allow' },
+  { value: 'ask', label: 'mcp.perm.ask' },
+  { value: 'deny', label: 'mcp.perm.deny' },
+]
+
+/**
+ * One tool of the server's listing: its name as the assistant sees it (or "for the app only"),
+ * what the server says of it (badges from its annotations, its title and description - text
+ * only), the person's permission for it and what happens now under the chat's mode - from what
+ * the tool GETS (the manager's rule for its key and whether its app is refused), never from the
+ * stored choice alone. "Always allow" on a tool that may destroy data is said first and saved
+ * only on the second click; a choice the list could not keep is refused and the row says why.
+ */
+const ToolRow = ({
+  tool,
+  record,
+  mode,
+  manager,
+}: {
+  tool: McpToolView
+  record: McpServerRecord
+  mode: ToolApprovalMode
+  manager: McpManager
+}) => {
+  const { t } = useI18n()
+  const id = useId()
+  const stored = Object.hasOwn(record.toolPermissions, tool.name)
+    ? record.toolPermissions[tool.name]
+    : undefined
+  const [confirming, setConfirming] = useState(false)
+  const [refused, setRefused] = useState<McpProblem | undefined>()
+  const effects = toolEffects(tool, tool, mode)
+  // A name the list cannot keep a choice for: it follows the mode, and the row says so.
+  const storable = isStorableToolName(tool.name)
+  const save = (choice: Choice) =>
+    setRefused(
+      manager.setToolPermission(record.id, tool.name, choice === 'mode' ? undefined : choice),
+    )
+  const choose = (choice: Choice) => {
+    if (choice === 'allow' && allowNeedsWarning(tool) && stored !== 'allow') {
+      setConfirming(true)
+      return
+    }
+    setConfirming(false)
+    save(choice)
+  }
+  return (
+    <li
+      className="mcp-tool"
+      data-tool={tool.key}
+      data-tool-name={tool.name}
+      data-permission={stored ?? 'mode'}
+      data-rule={tool.rule ?? 'mode'}
+      data-model={effects.model ?? 'none'}
+      data-app={effects.app ?? 'none'}
+    >
+      <div className="mcp-tool__head">
+        <span className="mono small wrap">{tool.mounted ? tool.key : tool.name}</span>
+        {!tool.mounted && <span className="badge">{t('mcp.tool.appOnly')}</span>}
+        {tool.readOnly && <span className="badge">{t('mcp.readOnly')}</span>}
+        {isDestructive(tool) && (
+          <span className="badge badge--warn" data-badge="destructive">
+            {t('mcp.tool.destructive')}
+          </span>
+        )}
+        {tool.app && (
+          <span className="badge" data-badge="app">
+            {t('mcp.tool.hasApp')}
+          </span>
+        )}
+      </div>
+      {tool.title && <span className="small wrap">{tool.title}</span>}
+      {tool.description && <span className="muted small wrap">{tool.description}</span>}
+      {tool.app && !record.apps && <span className="hint">{t('mcp.tool.appOff')}</span>}
+      <div className="mcp-tool__perm">
+        <select
+          id={`${id}-perm`}
+          aria-label={t('mcp.perm.for', { name: tool.name })}
+          className="select select--compact"
+          value={confirming ? 'allow' : (stored ?? 'mode')}
+          disabled={!storable}
+          onChange={(e) => choose(e.target.value as Choice)}
+        >
+          {CHOICES.map((c) => (
+            <option key={c.value} value={c.value}>
+              {t(c.label)}
+            </option>
+          ))}
+        </select>
+        <span className="hint" data-effects>
+          {effects.model && t('mcp.now.assistant', { what: t(EFFECT_LABEL[effects.model]) })}
+          {effects.model && effects.app && ' · '}
+          {effects.app && t('mcp.now.app', { what: t(EFFECT_LABEL[effects.app]) })}
+        </span>
+      </div>
+      {!storable && <span className="hint">{t('mcp.perm.badName')}</span>}
+      {tool.shared && (
+        <span className="hint" data-shared>
+          {t('mcp.perm.shared')}
+        </span>
+      )}
+      {refused && <Problem problem={refused} />}
+      {confirming && (
+        <div className="mcp-tool__warn" role="alert">
+          <p className="error">{t('mcp.perm.warn')}</p>
+          <div className="prow__actions">
+            <button
+              type="button"
+              className="btn btn--small btn--danger"
+              onClick={() => {
+                setConfirming(false)
+                save('allow')
+              }}
+            >
+              {t('mcp.perm.warnConfirm')}
+            </button>
+            <button type="button" className="btn btn--small" onClick={() => setConfirming(false)}>
+              {t('common.cancel')}
+            </button>
+          </div>
+        </div>
+      )}
+    </li>
+  )
+}
+
 /** One server: what it is, whether it is connected, its tools, and what can be done with it. */
-const ServerRow = ({ server, manager }: { server: McpServerView; manager: McpManager }) => {
+const ServerRow = ({
+  server,
+  manager,
+  mode,
+}: {
+  server: McpServerView
+  manager: McpManager
+  mode: ToolApprovalMode
+}) => {
   const { t } = useI18n()
   const { record, status } = server
   const [busy, setBusy] = useState(false)
@@ -254,17 +419,32 @@ const ServerRow = ({ server, manager }: { server: McpServerView; manager: McpMan
       {status === 'connected' && (
         <details className="tools">
           <summary>{t('mcp.tools', { count: server.tools.length })}</summary>
+          <p className="hint">{t('mcp.toolsNote', { mode: t(MODE_LABEL[mode]) })}</p>
           <ul role="list">
             {server.tools.map((tool) => (
-              <li key={tool.name} data-tool={tool.name}>
-                <span className="mono small wrap">{tool.name}</span>
-                {tool.readOnly && <span className="badge">{t('mcp.readOnly')}</span>}
-                {tool.description && <span className="muted small">{tool.description}</span>}
-              </li>
+              <ToolRow key={tool.name} tool={tool} record={record} mode={mode} manager={manager} />
             ))}
           </ul>
-          <p className="hint">{t('mcp.toolsNote')}</p>
+          {/* "Always ask" / "Block" kept for tools the server does not list now (fail-safe). */}
+          {server.unlisted.length > 0 && (
+            <div className="mcp-tool__kept" data-kept={server.unlisted.length}>
+              <p className="hint">{t('mcp.perm.kept', { count: server.unlisted.length })}</p>
+              <button
+                type="button"
+                className="btn btn--small"
+                onClick={() => manager.forgetUnlisted(record.id)}
+              >
+                {t('mcp.perm.forget')}
+              </button>
+            </div>
+          )}
         </details>
+      )}
+      {/* What Refresh does, on the screen (a tooltip is not seen on a phone). */}
+      {record.enabled && status === 'connected' && (
+        <p className="hint" data-refresh-hint>
+          {t('mcp.refreshHint')}
+        </p>
       )}
       <div className="prow__actions">
         {status === 'needs-authorization' && (
@@ -276,11 +456,25 @@ const ServerRow = ({ server, manager }: { server: McpServerView; manager: McpMan
             {t('mcp.signIn')}
           </button>
         )}
-        {record.enabled && status !== 'connecting' && (
+        {/* Connected: the tools, skills and apps read again over the same connection. Else: a
+            new connection (after an error, a lost sign-in, a server that did not answer). */}
+        {record.enabled && status === 'connected' && (
           <button
             type="button"
             className="btn btn--small"
             disabled={busy}
+            data-action="refresh"
+            onClick={() => act(() => manager.refresh(record.id))}
+          >
+            {t('mcp.refresh')}
+          </button>
+        )}
+        {record.enabled && status !== 'connecting' && status !== 'connected' && (
+          <button
+            type="button"
+            className="btn btn--small"
+            disabled={busy}
+            data-action="reconnect"
             onClick={() => act(() => manager.connect(record.id))}
           >
             {t('mcp.reconnect')}
@@ -316,7 +510,7 @@ const ServerRow = ({ server, manager }: { server: McpServerView; manager: McpMan
  * Settings → MCP servers: the person's own tool servers. Opening it loads the connector (the
  * core's `./mcp` and the MCP SDK, a chunk of their own).
  */
-export default function McpSection() {
+export default function McpSection({ approvalMode }: { approvalMode: ToolApprovalMode }) {
   const { t } = useI18n()
   const { manager, state, failed } = useMcp(true)
   const [adding, setAdding] = useState(false)
@@ -338,7 +532,12 @@ export default function McpSection() {
       <ul className="prows" role="list">
         {manager &&
           state.servers.map((server) => (
-            <ServerRow key={server.record.id} server={server} manager={manager} />
+            <ServerRow
+              key={server.record.id}
+              server={server}
+              manager={manager}
+              mode={approvalMode}
+            />
           ))}
       </ul>
       {manager && adding ? (

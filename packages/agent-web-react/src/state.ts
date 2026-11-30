@@ -666,6 +666,7 @@ const applySubagent = (
                   ...(node?.role ? { role: node.role } : {}),
                 },
                 ...(inner.skill ? { skill: inner.skill } : {}),
+                ...(inner.rule ? { rule: inner.rule } : {}),
                 ...(ctx.remote ? { remote: true as const } : {}),
                 status: 'pending',
               },
@@ -1335,6 +1336,7 @@ const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): 
             ...(event.subagent ? { subagent: event.subagent } : {}),
             ...(event.app ? { app: event.app } : {}),
             ...(event.skill ? { skill: event.skill } : {}),
+            ...(event.rule ? { rule: event.rule } : {}),
             // Asked in the tab that runs the tool: shown here, answered there.
             ...(ctx.remote ? { remote: true as const } : {}),
             status: 'pending',

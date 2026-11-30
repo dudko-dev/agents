@@ -412,6 +412,8 @@ const ro: Catalog = {
     'Fișiere: adăugate {added} (dintre ele {renamed} lângă un fișier cu același nume), existau deja {same}.',
   'bk.res.skills': 'Abilități: adăugate {added}, înlocuite {replaced}, ale dvs. păstrate {kept}.',
   'bk.res.mcp': 'Servere MCP: adăugate {added}, existau deja {kept}.',
+  'bk.res.mcpAllow':
+    'Serverele MCP restaurate aduc înapoi „Permite întotdeauna” pentru unele dintre instrumentele lor ({count}). Verificați-le în Setări, Servere MCP.',
   'bk.res.memory': 'Note: {added} adăugate, {kept} erau deja aici.',
   'bk.res.memoryFull': 'Notele sunt pline: {count} au rămas pe dinafară.',
   'bk.res.lessons': 'Lecții: {added} adăugate, {kept} erau deja aici.',
@@ -643,6 +645,9 @@ const ro: Catalog = {
   'mcp.notConnected': 'Neconectat',
   'mcp.use': 'Folosește serverul {name}',
   'mcp.reconnect': 'Conectează din nou',
+  'mcp.refresh': 'Reîmprospătează instrumentele',
+  'mcp.refreshHint':
+    'Citește din nou instrumentele, abilitățile și aplicațiile serverului pe aceeași conexiune: fără o nouă autentificare, iar un chat care răspunde își păstrează instrumentele până termină. Dacă serverul nu le poate lista din nou, este conectat de la zero: instrumentele lui dispar pentru o clipă, iar un apel făcut atunci poate eșua.',
   'mcp.remove': 'Elimină',
   'mcp.removeConfirm':
     'Eliminați {name} de pe acest dispozitiv, împreună cu antetele și autentificarea lui?',
@@ -651,7 +656,35 @@ const ro: Catalog = {
   'mcp.tools': 'Instrumente: {count}',
   'mcp.readOnly': 'doar citire',
   'mcp.toolsNote':
-    'Un instrument care nu este marcat ca fiind doar pentru citire vă întreabă înainte de a rula.',
+    'Fiecare instrument urmează modul de permisiuni al chatului (acum: {mode}), dacă nu îi dați o permisiune proprie. Apelurile aplicației sale urmează același mod. „Întreabă întotdeauna” întreabă de fiecare dată, chiar și în Auto, inclusiv pentru aplicații. Blocat: nu este oferit asistentului, iar apelurile aplicației sale sunt refuzate. O modificare se aplică de la următorul mesaj.',
+  'mcp.tool.appOnly': 'doar pentru aplicație',
+  'mcp.tool.destructive': 'poate șterge date',
+  'mcp.tool.hasApp': 'are o interfață',
+  'mcp.tool.appOff': 'Interfața sa nu este afișată: aplicațiile sunt oprite pentru acest server.',
+  'mcp.perm.for': 'Permisiune pentru {name}',
+  'mcp.perm.mode': 'După mod',
+  'mcp.perm.allow': 'Permite întotdeauna',
+  'mcp.perm.ask': 'Întreabă întotdeauna',
+  'mcp.perm.deny': 'Blochează',
+  'mcp.perm.warn':
+    'Acest instrument poate șterge sau modifica date pe server. Cu „Permite întotdeauna” rulează fără să întrebe, în orice mod.',
+  'mcp.perm.warnConfirm': 'Permite oricum',
+  'mcp.perm.badName':
+    'Pentru numele acestui instrument nu se poate păstra o permisiune (prea lung sau cu caractere care nu pot fi salvate), așa că urmează modul.',
+  'mcp.perm.full':
+    'Acest server are deja {max} permisiuni proprii. Readuceți întâi una la „După mod”.',
+  'mcp.perm.notListed':
+    'Serverul nu mai listează acum acest instrument. Reîmprospătați-i instrumentele și încercați din nou.',
+  'mcp.perm.shared':
+    'Un alt instrument al acestui server are același nume pentru asistent: pentru amândouă se aplică cea mai strictă dintre cele două permisiuni.',
+  'mcp.perm.kept':
+    'Instrumente pe care serverul nu le listează acum și care își păstrează o permisiune: {count}. „Întreabă întotdeauna” și „Blochează” ale lor se aplică iar dacă le listează; un „Permite întotdeauna” dispare odată cu instrumentul său.',
+  'mcp.perm.forget': 'Uită-le',
+  'mcp.now.assistant': 'Acum, pentru asistent: {what}',
+  'mcp.now.app': 'Acum, pentru aplicația sa: {what}',
+  'mcp.effect.runs': 'rulează fără să întrebe',
+  'mcp.effect.asks': 'vă întreabă întâi',
+  'mcp.effect.blocked': 'blocat',
   'mcp.skills': 'Abilitățile acestui server',
   'mcp.skillsFor': 'Abilitățile serverului {name}',
   'mcp.skillsNote':
@@ -659,7 +692,7 @@ const ro: Catalog = {
   'mcp.apps': 'Aplicațiile acestui server',
   'mcp.appsFor': 'Aplicațiile serverului {name}',
   'mcp.appsNote':
-    'Interfața proprie a unui instrument, afișată în chat într-un cadru izolat pe alt site (agent-demo-apps.dudko.workers.dev): nu poate citi acest chat, cheile sau fișierele dvs. Instrumentele sale urmează permisiunea aleasă de dvs. pentru instrumente: în Auto rulează fără să întrebe, în Întreabă o schimbare așteaptă răspunsul dvs., iar în Doar citire este refuzată. Dezactivat implicit.',
+    'Interfața proprie a unui instrument, afișată în chat într-un cadru izolat pe alt site (agent-demo-apps.dudko.workers.dev): nu poate citi acest chat, cheile sau fișierele dvs. Instrumentele sale urmează permisiunea aleasă de dvs. pentru instrumente: în Auto rulează fără să întrebe, în Întreabă o schimbare așteaptă răspunsul dvs., iar în Doar citire este refuzată. O permisiune pe care o dați unui instrument din lista de mai jos are prioritate față de mod. Dezactivat implicit.',
   'mcp.questionsNote':
     'În timpul unui apel de instrument, un server vă poate cere să completați un formular. Răspunsul merge doar la acel server: niciodată la asistent, și nu este păstrat.',
   'mcp.err.url':

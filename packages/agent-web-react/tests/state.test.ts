@@ -277,6 +277,17 @@ test('consent requests are tracked until resolved; policy denials are recorded t
   assert.equal(s.approvals.length, 1)
   assert.equal(s.approvals[0].status, 'pending')
   assert.equal(s.approvals[0].stepId, 's1')
+  assert.equal(s.approvals[0].rule, undefined)
+  // A request an 'ask' rule asked says so (no "Always allow" is offered on it).
+  const ruled = event(s, {
+    type: 'tool.approval-requested',
+    id: 'a2',
+    name: 'add_note',
+    input: {},
+    readOnly: false,
+    rule: 'add_*',
+  })
+  assert.equal(ruled.approvals[1].rule, 'add_*')
   s = event(s, {
     type: 'tool.approval-resolved',
     id: 'a1',

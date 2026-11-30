@@ -284,8 +284,13 @@ export interface ILocalMcpServer {
    * stream that asked for it (modern) and on each open GET stream (legacy).
    */
   notifyToolsChanged: () => void
-  /** Add a tool (it answers `<name>:ok`) to the list from now on, then `notifyToolsChanged()`. */
-  addTool: (name: string) => void
+  /**
+   * Add a tool (it answers `<name>:ok`) to the list from now on, then `notifyToolsChanged()`.
+   * `options` gives it `annotations` and a `_meta` (an MCP App's `ui`, say) as a server would.
+   */
+  addTool: (name: string, options?: IExtraToolOptions) => void
+  /** Take a tool `addTool` added out of the list from now on, then `notifyToolsChanged()`. */
+  removeTool: (name: string) => void
   /** How many streams `notifyToolsChanged()` would reach right now, both eras together. */
   changeListeners: () => number
   close: () => Promise<void>
@@ -302,18 +307,29 @@ type JsonObject = Record<string, unknown>
 const isObject = (value: unknown): value is JsonObject =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
+/** What a server says of a tool (MCP's `ToolAnnotations`, the hints this server sends). */
+export interface IToolAnnotations {
+  readOnlyHint?: boolean
+  destructiveHint?: boolean
+  idempotentHint?: boolean
+  openWorldHint?: boolean
+  title?: string
+}
+
+/** A tool `addTool` adds: what the server says of it besides its name. */
+export interface IExtraToolOptions {
+  annotations?: IToolAnnotations
+  /** Its `_meta`, as listed (MCP Apps: `{ ui: { resourceUri, visibility } }`). */
+  meta?: Record<string, unknown>
+}
+
 /** A tool that answers at once, registered the same way with both SDK generations. */
 interface IPlainTool {
   name: string
   description: string
   input: Record<string, z.ZodType>
   output?: Record<string, z.ZodType>
-  annotations?: {
-    readOnlyHint: boolean
-    destructiveHint?: boolean
-    idempotentHint?: boolean
-    openWorldHint?: boolean
-  }
+  annotations?: IToolAnnotations
   /** The tool's `_meta` (MCP Apps: `ui.resourceUri`, `ui.visibility`). */
   meta?: JsonObject
   run: (args: JsonObject) => IToolResult
@@ -360,7 +376,7 @@ export const startLocalMcpServer = async (
   const appFaults: IAppFaults = {}
   const appOptions: ITravelAppOptions | undefined =
     opts.appTools === true ? {} : opts.appTools || undefined
-  const extraTools: string[] = []
+  const extraTools: { name: string; options?: IExtraToolOptions }[] = []
   // Modern only: the SDK's skills extension over a source of ours (see `mcp-skills.ts`).
   const skillCatalog = opts.skills
     ? await createSkillCatalog({ directoryRead: opts.skillDirectoryRead })
@@ -573,11 +589,13 @@ export const startLocalMcpServer = async (
         },
       )
     }
-    for (const name of extraTools) {
+    for (const { name, options } of extraTools) {
       tools.push({
         name,
         description: 'A tool added while the server was running',
         input: {},
+        ...(options?.annotations ? { annotations: options.annotations } : {}),
+        ...(options?.meta ? { meta: options.meta } : {}),
         run: () => {
           calls.push({ name, args: {} })
           return { content: [{ type: 'text', text: `${name}:ok` }] }
@@ -1212,8 +1230,13 @@ export const startLocalMcpServer = async (
       instructions = next
     },
     notifyToolsChanged,
-    addTool: (name) => {
-      extraTools.push(name)
+    addTool: (name, options) => {
+      extraTools.push({ name, ...(options ? { options } : {}) })
+      notifyToolsChanged()
+    },
+    removeTool: (name) => {
+      const at = extraTools.findIndex((t) => t.name === name)
+      if (at >= 0) extraTools.splice(at, 1)
       notifyToolsChanged()
     },
     changeListeners: () => legacyStreams.size + bus.listenerCount,

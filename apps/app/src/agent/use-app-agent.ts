@@ -11,6 +11,7 @@ import {
   type MediaTranscriptionModel,
   type Skill,
   type ToolApprovalMode,
+  type ToolPermission,
 } from '@dudko.dev/agent-web'
 import { useAgent } from '@dudko.dev/agent-web-react'
 import { getWorkspace } from '../files/workspace.ts'
@@ -38,7 +39,7 @@ import {
 import type { ModelFailure } from './use-unavailable.ts'
 import { createDocTools } from '../tools/docs/tools.ts'
 import { createSqlTools } from '../tools/sql/tools.ts'
-import { CONSENT_RULES } from './consent.ts'
+import { agentRules } from './consent.ts'
 import type { PictureChoice } from '../state/settings.ts'
 import { describeContext, systemInstruction } from './instructions.ts'
 import { searchConfig, type SearchChoice, type SearchFailure } from './search.ts'
@@ -146,7 +147,7 @@ export const useAppAgent = (options: {
   /** The skills in use (built-in and the person's own, minus the ones off) and what changes with them. */
   skills: { list: Skill[]; key: string }
   /** The tools of the person's connected MCP servers, and what changes with them. */
-  mcp: { tools: AgentToolSet; version: number }
+  mcp: { tools: AgentToolSet; rules: Record<string, ToolPermission>; version: number }
   /**
    * Memory (Settings → Memory): the assistant's notes and what changes with them; undefined -
    * memory is off: no notes in the instruction, no `remember_fact` / `forget_fact`, and no
@@ -480,7 +481,17 @@ export const useAppAgent = (options: {
       // the core has no per-model switch from the host - so a mixed run is prompted throughout.
       ...(prompted ? { toolMode: 'prompted' as const } : {}),
       // The mode decides, but for the tools that only add a file to the workspace (consent.ts).
-      toolApproval: { mode: options.approvalMode, rules: { ...CONSENT_RULES } },
+      // And the person's choices per MCP tool (Settings → MCP servers): exact `server__tool`
+      // names only, never a built-in's (`agentRules`). A helper's calls pass this same gate.
+      toolApproval: {
+        mode: options.approvalMode,
+        rules: agentRules(extras.mcp.rules, [
+          ...Object.keys(tools),
+          HELPER_TOOL,
+          ...Object.keys(memoryTools),
+          ...Object.keys(knowledgeTools),
+        ]),
+      },
       // The model may ask the person ONE closed question with buttons (the core's ask_user; the
       // chat's card, `useAgent` answers it): what the instruction uses for "generate or draw?".
       // At most 3 a run, each waits five minutes (the core's defaults).

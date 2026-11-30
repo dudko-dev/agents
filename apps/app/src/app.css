@@ -1481,6 +1481,38 @@ h1 {
 .tools li .muted {
   flex-basis: 100%;
 }
+/* One tool of a server: name and badges, the server's text, its permission and what happens now. */
+.tools li.mcp-tool {
+  display: grid;
+  gap: 4px;
+  padding: 8px 0;
+  border-top: 1px solid var(--c-border);
+  min-width: 0;
+}
+.mcp-tool__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+}
+.mcp-tool__perm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 0;
+}
+.mcp-tool__perm .select {
+  max-width: 100%;
+}
+.mcp-tool__warn .error {
+  margin: 0 0 6px;
+}
+.badge--warn {
+  border-color: var(--c-danger);
+  color: var(--c-danger);
+}
 
 .skill-review {
   display: flex;

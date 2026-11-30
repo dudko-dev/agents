@@ -179,7 +179,7 @@ describe('the backup file', () => {
       files: { ok: true, counts: { added: 2, renamed: 0, same: 0 } },
       chats: { ok: true, counts: { added: 2, updated: 0, kept: 0 } },
       skills: { ok: true, counts: { added: 1, replaced: 0, kept: 0 } },
-      mcp: { ok: true, counts: { added: 2, kept: 0, signIn: 1, noHeaders: 0 } },
+      mcp: { ok: true, counts: { added: 2, kept: 0, signIn: 1, noHeaders: 0, allowed: 0 } },
       facts: { ok: true, counts: { added: 2, kept: 0, full: 0 } },
       lessons: { ok: true, counts: { added: 2, kept: 0, full: 0 } },
       models: { ok: true, counts: { restored: 1 } },
@@ -207,7 +207,7 @@ describe('the backup file', () => {
     assert.equal(result.keys, undefined)
     assert.deepEqual(result.mcp, {
       ok: true,
-      counts: { added: 2, kept: 0, signIn: 1, noHeaders: 1 },
+      counts: { added: 2, kept: 0, signIn: 1, noHeaders: 1, allowed: 0 },
     })
   })
 
@@ -563,6 +563,7 @@ describe('reading a backup: the file is untrusted', () => {
       enabled: true,
       skills: false,
       apps: false,
+      toolPermissions: {},
     }
     assert.equal(checkMcp([good]).ok, true)
     for (const url of [
@@ -592,6 +593,7 @@ describe('reading a backup: the file is untrusted', () => {
         enabled: true,
         skills: false,
         apps: false,
+        toolPermissions: {},
       },
     ]
     const ok = { providers: { google: { apiKey: FAKE_KEY } }, mcpHeaders: {} }
@@ -698,12 +700,13 @@ describe('restoring: nothing of the person is lost', () => {
         enabled: true,
         skills: false,
         apps: false,
+        toolPermissions: {},
       },
     ]
     const result = await restoreInto(to, opened, { keys })
     assert.deepEqual(result.mcp, {
       ok: true,
-      counts: { added: 1, kept: 1, signIn: 0, noHeaders: 0 },
+      counts: { added: 1, kept: 1, signIn: 0, noHeaders: 0, allowed: 0 },
     })
     const added = to.mcp[2]
     assert.equal(added.url, 'https://mcp.example.com/mcp')
@@ -711,6 +714,25 @@ describe('restoring: nothing of the person is lost', () => {
     assert.equal(added.name, 'docs_2')
     assert.deepEqual(to.headers.get(added.id), { Authorization: FAKE_HEADER })
     assert.equal(to.headers.has('srv-aaaa-0001'), false)
+  })
+
+  test("MCP: a restored server brings back its tools' permissions, counted; one already here keeps its own", async () => {
+    const from = fullWorld()
+    from.mcp = [
+      { ...from.mcp[0], toolPermissions: { write: 'allow', wipe: 'deny', post: 'allow' } },
+      { ...from.mcp[1], toolPermissions: { send: 'allow' } },
+    ]
+    const { archive } = await made(from)
+    const to = new World()
+    // The second server is here already, with a choice of its own: the backup's never replaces it.
+    to.mcp = [{ ...from.mcp[1], id: 'srv-cccc-0003', toolPermissions: { send: 'ask' } }]
+    const result = await restoreInto(to, await open(archive))
+    assert.deepEqual(result.mcp, {
+      ok: true,
+      counts: { added: 1, kept: 1, signIn: 0, noHeaders: 1, allowed: 2 },
+    })
+    assert.deepEqual(to.mcp[0].toolPermissions, { send: 'ask' })
+    assert.deepEqual(to.mcp[1].toolPermissions, { write: 'allow', wipe: 'deny', post: 'allow' })
   })
 
   test('keys: a provider connected here keeps its own key', async () => {

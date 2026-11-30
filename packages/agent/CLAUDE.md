@@ -252,6 +252,12 @@
     - `examples/scale-out-memory.ts`: in-memory reference implementations (lease map with TTL,
       token bucket + per-run budget), typechecked with the package and exercised by
       `tests/scale-out-example.test.ts`.
+  - No `listed` here (the browser sibling's `ConnectedMcp.listed`: every tool a server listed,
+    mounted or not, for a host's settings): this package's connector is internal (`connectMcpServers`
+    / `IConnectedMcp` are not exported - a host reaches MCP only through `config.mcpServers`), it has
+    no MCP Apps (so no tool is ever "for its app only") and no settings UI; a host that wants per-tool
+    choices writes `toolApproval.rules` by the exact `server__tool` names `catalog` holds. Add it -
+    same name and semantics as the sibling's - when the connector becomes public.
   - `provider.ts` (`resolveStage` / model factory per provider; `resolveStageModel` lets a stage run on
     a ready AI SDK model object, `AgentModel` - top level, `planner` / `synthesizer`, a tier - used as it
     is, no provider package imported: a model id still needs a `providerType`, and a model object is

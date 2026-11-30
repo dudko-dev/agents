@@ -1603,7 +1603,10 @@ commands switch the mode live, even mid-run.
 
 `<ToolApprovalPrompt>` (usable on its own) takes `approvals` (e.g. `useAgent().pendingApprovals`), `onApprove(id, { remember })` and
 `onDeny(id, reason)` (wire them to `useAgent().approve` / `.deny`), `allowRemember` (default
-true; false hides "Always allow" - and "Always for this server" on a skill's card), `showHelper` (default true: a request made by a helper the
+true; false hides "Always allow" - and "Always for this server" on a skill's card; by default
+a request an explicit `'ask'` rule asked - `approval.rule`, the rule's name or pattern - has no
+"Always allow": the core asks it every time, and no remembered grant answers a rule; a function
+`(approval) => boolean` decides per request, a rule's request included), `showHelper` (default true: a request made by a helper the
 model started says which helper asks - see [the tree](#subagents-and-helpers-the-tree)) and
 `showSkillPreview` (default true; also on `<AgentChat>`).
 

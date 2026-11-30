@@ -415,6 +415,8 @@ const es: Catalog = {
   'bk.res.skills':
     'Habilidades: añadidas {added}, reemplazadas {replaced}, tuyas conservadas {kept}.',
   'bk.res.mcp': 'Servidores MCP: añadidos {added}, ya estaban {kept}.',
+  'bk.res.mcpAllow':
+    'Los servidores MCP restaurados traen de vuelta «Permitir siempre» para algunas de sus herramientas ({count}). Revísalas en Ajustes, Servidores MCP.',
   'bk.res.memory': 'Notas: añadidas {added}, ya estaban {kept}.',
   'bk.res.memoryFull': 'Las notas están llenas: se dejaron fuera {count}.',
   'bk.res.lessons': 'Lecciones: añadidas {added}, ya estaban {kept}.',
@@ -654,6 +656,9 @@ const es: Catalog = {
   'mcp.notConnected': 'Sin conexión',
   'mcp.use': 'Usar el servidor {name}',
   'mcp.reconnect': 'Conectar de nuevo',
+  'mcp.refresh': 'Actualizar herramientas',
+  'mcp.refreshHint':
+    'Vuelve a leer las herramientas, habilidades y apps del servidor por la misma conexión: sin volver a iniciar sesión, y un chat que está respondiendo conserva sus herramientas hasta que termina. Si el servidor no puede volver a listarlas, se conecta de nuevo: sus herramientas desaparecen un momento y una llamada hecha entonces puede fallar.',
   'mcp.remove': 'Quitar',
   'mcp.removeConfirm': '¿Quitar {name} de este dispositivo, con sus cabeceras y su sesión?',
   'mcp.signIn': 'Iniciar sesión',
@@ -661,7 +666,35 @@ const es: Catalog = {
   'mcp.tools': 'Herramientas: {count}',
   'mcp.readOnly': 'solo lectura',
   'mcp.toolsNote':
-    'Una herramienta que no está marcada como de solo lectura te pregunta antes de ejecutarse.',
+    'Cada herramienta sigue el modo de permisos del chat (ahora: {mode}) salvo que le des un permiso propio. Las llamadas de su app siguen el mismo modo. «Preguntar siempre» pregunta cada vez, incluso en Auto, también para las apps. Bloqueada: no se le ofrece al asistente y se rechazan las llamadas de su app. Un cambio se aplica desde el siguiente mensaje.',
+  'mcp.tool.appOnly': 'solo para la app',
+  'mcp.tool.destructive': 'puede borrar datos',
+  'mcp.tool.hasApp': 'tiene una interfaz',
+  'mcp.tool.appOff': 'Su interfaz no se muestra: las apps están desactivadas para este servidor.',
+  'mcp.perm.for': 'Permiso para {name}',
+  'mcp.perm.mode': 'Según el modo',
+  'mcp.perm.allow': 'Permitir siempre',
+  'mcp.perm.ask': 'Preguntar siempre',
+  'mcp.perm.deny': 'Bloquear',
+  'mcp.perm.warn':
+    'Esta herramienta puede borrar o cambiar datos en el servidor. Con «Permitir siempre» se ejecuta sin preguntar, en cualquier modo.',
+  'mcp.perm.warnConfirm': 'Permitir de todos modos',
+  'mcp.perm.badName':
+    'No se puede guardar un permiso para el nombre de esta herramienta (es demasiado largo o tiene caracteres que no se pueden guardar), así que sigue el modo.',
+  'mcp.perm.full':
+    'Este servidor ya tiene {max} permisos propios. Primero vuelve uno a «Según el modo».',
+  'mcp.perm.notListed':
+    'El servidor no lista esta herramienta ahora. Actualiza sus herramientas y vuelve a intentarlo.',
+  'mcp.perm.shared':
+    'Otra herramienta de este servidor tiene el mismo nombre para el asistente: a las dos se aplica el más estricto de sus dos permisos.',
+  'mcp.perm.kept':
+    'Herramientas que el servidor no lista ahora y que conservan un permiso: {count}. Su «Preguntar siempre» y «Bloquear» vuelven a valer si las lista; un «Permitir siempre» se va con su herramienta.',
+  'mcp.perm.forget': 'Olvidarlos',
+  'mcp.now.assistant': 'Ahora, para el asistente: {what}',
+  'mcp.now.app': 'Ahora, para su app: {what}',
+  'mcp.effect.runs': 'se ejecuta sin preguntar',
+  'mcp.effect.asks': 'te pregunta antes',
+  'mcp.effect.blocked': 'bloqueada',
   'mcp.skills': 'Habilidades de este servidor',
   'mcp.skillsFor': 'Habilidades del servidor {name}',
   'mcp.skillsNote':
@@ -669,7 +702,7 @@ const es: Catalog = {
   'mcp.apps': 'Apps de este servidor',
   'mcp.appsFor': 'Apps del servidor {name}',
   'mcp.appsNote':
-    'La interfaz propia de una herramienta, mostrada en el chat en un marco aislado en otro sitio (agent-demo-apps.dudko.workers.dev): no puede leer este chat, tus claves ni tus archivos. Sus herramientas siguen el permiso que elegiste para las herramientas: en Auto se ejecutan sin preguntar, en Preguntar un cambio espera tu respuesta y en Solo lectura se rechaza. Desactivado por defecto.',
+    'La interfaz propia de una herramienta, mostrada en el chat en un marco aislado en otro sitio (agent-demo-apps.dudko.workers.dev): no puede leer este chat, tus claves ni tus archivos. Sus herramientas siguen el permiso que elegiste para las herramientas: en Auto se ejecutan sin preguntar, en Preguntar un cambio espera tu respuesta y en Solo lectura se rechaza. Un permiso que le des a una herramienta en la lista de abajo va antes que el modo. Desactivado por defecto.',
   'mcp.questionsNote':
     'Durante una llamada a una herramienta, un servidor puede pedirte que rellenes un formulario. Tu respuesta va solo a ese servidor: nunca al asistente, y no se guarda.',
   'mcp.err.url':

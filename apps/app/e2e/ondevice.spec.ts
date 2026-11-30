@@ -60,6 +60,23 @@ const tinySize = (id: DeviceModelId) =>
   [...tinyFiles(id).values()].reduce((n, b) => n + b.byteLength, 0)
 
 /**
+ * Whether a route's work failed only because what it served went away under it. "Delete
+ * everything" starts the app again and the new page asks for its scripts at once; a page asks for
+ * lazy chunks late too - and the test may end meanwhile. At its end Playwright closes the context
+ * WITH a reason ("Test ended.", or "Test timeout of …ms exceeded."): a `route.fetch` in flight then
+ * throws that reason, and an answer already fetched is cleared with the context's ("Response has
+ * been disposed"). A context or page closed without a reason says "Target page, context or browser
+ * has been closed", a request context "Request context disposed.". Playwright gives these errors no
+ * class or name of their own, so they are told by their words - that family alone is let go; any
+ * other error still fails the test.
+ */
+const DROPPED =
+  /Response has been disposed|Target page, context or browser has been closed|Request context disposed|Test ended\.|Test timeout of \d+ms exceeded/
+
+const droppedUnderRoute = (err: unknown): boolean =>
+  err instanceof Error && DROPPED.test(err.message)
+
+/**
  * The test's own seam: every `/app/assets/*.js` this browser loads, with each catalogue entry of
  * the two models used - `bytes:<n>,sha256:<hash>` as the build writes it - given the tiny file's
  * size and hash. `swapped()` says which scripts carried the catalogue and how many entries each.
@@ -79,16 +96,22 @@ const fixtureCatalogue = async (context: BrowserContext) => {
   }
   const swapped = new Map<string, number>()
   await context.route(/\/app\/assets\/[^/?#]+\.js$/, async (route) => {
-    const res = await route.fetch()
-    let text = await res.text()
-    let n = 0
-    for (const s of swaps)
-      text = text.replace(s.from, (_m, q: string) => {
-        n++
-        return `bytes:${s.bytes},sha256:${q}${s.hash}${q}`
-      })
-    if (n > 0) swapped.set(new URL(route.request().url()).pathname, n)
-    await route.fulfill({ response: res, body: text })
+    try {
+      const res = await route.fetch()
+      let text = await res.text()
+      let n = 0
+      for (const s of swaps)
+        text = text.replace(s.from, (_m, q: string) => {
+          n++
+          return `bytes:${s.bytes},sha256:${q}${s.hash}${q}`
+        })
+      await route.fulfill({ response: res, body: text })
+      // Counted once served: a script dropped on the way counts for nothing (`check`).
+      if (n > 0) swapped.set(new URL(route.request().url()).pathname, n)
+    } catch (err) {
+      if (droppedUnderRoute(err)) return
+      throw err
+    }
   })
   return {
     /** The page's script and the worker's both carried every entry. */
@@ -112,14 +135,14 @@ const hub = async (
   await context.route(/^https:\/\/([\w-]+\.)*(huggingface\.co|hf\.co)\//, async (route) => {
     const url = route.request().url()
     requests.push(url)
-    const real = files.get(url)
-    if (!real) return route.fulfill({ status: 404, body: 'not here' })
-    if (opts.hold?.(url)) await held
-    const body = new Uint8Array(real)
-    // Other bytes of the same size: what only the hash tells apart.
-    if (opts.tamper?.(url)) body[body.length - 2] ^= 1
-    await route
-      .fulfill({
+    try {
+      const real = files.get(url)
+      if (!real) return await route.fulfill({ status: 404, body: 'not here' })
+      if (opts.hold?.(url)) await held
+      const body = new Uint8Array(real)
+      // Other bytes of the same size: what only the hash tells apart.
+      if (opts.tamper?.(url)) body[body.length - 2] ^= 1
+      await route.fulfill({
         status: 200,
         body: Buffer.from(body),
         headers: {
@@ -127,7 +150,11 @@ const hub = async (
           'access-control-allow-origin': '*',
         },
       })
-      .catch(() => undefined)
+    } catch (err) {
+      // A held file whose download was stopped, or a test that ended meanwhile: nothing to serve.
+      if (droppedUnderRoute(err)) return
+      throw err
+    }
   })
   return { requests, release }
 }
@@ -150,9 +177,17 @@ const watchElsewhere = (context: BrowserContext, origin: string) => {
 
 const cacheKeys = (page: Page) =>
   page.evaluate(async (name) => {
-    if (!(await caches.has(name))) return null
+    if (!(await caches.keys()).includes(name)) return null
     return (await (await caches.open(name)).keys()).map((r) => r.url)
   }, CACHE)
+
+/**
+ * Whether the models' cache is there - read from the list of caches, never by opening it:
+ * `caches.open` MAKES the cache it is asked for, so a look taken while "Delete everything" runs
+ * (`has` true, then the deletion, then `open`) would leave an empty cache that never goes.
+ */
+const cacheThere = (page: Page) =>
+  page.evaluate(async (name) => (await caches.keys()).includes(name), CACHE)
 
 const box = (page: Page) => page.getByRole('textbox', { name: 'Message' })
 const answer = (page: Page) => page.locator('.awr-msg--assistant .awr-msg__bubble').last()
@@ -366,13 +401,20 @@ test('the download: other bytes refused and not kept; progress, Stop keeps only 
   // "Delete everything on this device" takes the downloaded models with it.
   await page.getByRole('tab', { name: 'App and data' }).click()
   await page.getByRole('button', { name: 'Delete everything on this device' }).click()
+  // It ends by loading the app again at the SAME address: wait for that page (the address alone
+  // matches at once, and a look at the cache would then race the deletion and the reload).
+  const restarted = page.waitForEvent('load')
   await page
     .getByRole('dialog')
     .getByRole('button', { name: /^Delete everything/ })
     .last()
     .click()
-  await page.waitForURL(/\/app\/$/)
-  await expect.poll(() => cacheKeys(page)).toBeNull()
+  await restarted
+  // Empty: the start screen again, whole - its "Restore from a backup" is a chunk of its own the
+  // new page loads after it starts (the scripts a closing context once caught mid-request).
+  await expect(page.getByRole('heading', { name: 'Your assistant, in this browser' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Restore from a backup' })).toBeVisible()
+  await expect.poll(() => cacheThere(page)).toBe(false)
 })
 
 test('speech to text on this device: Whisper downloaded, dictation lands in the box, nothing sent - the runtime asks the network for nothing', async ({

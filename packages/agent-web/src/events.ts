@@ -200,6 +200,11 @@ type AgentEventBody =
        * not a tool call (see `ToolApprovalRequest.skill`): the server's words, as plain text.
        */
       skill?: McpSkillConsentView
+      /**
+       * Set when an explicit `'ask'` rule asked: its name or pattern (see
+       * `ToolApprovalRequest.rule`). No remembered "always allow" answers it.
+       */
+      rule?: string
     }
   /** A consent decision: from the user, or `automatic` (policy denial). */
   | {
