@@ -410,6 +410,8 @@ const sk: Catalog = {
   'bk.res.skills':
     'Zručnosti: pridané – {added}, nahradené – {replaced}, vašich ponechaných – {kept}.',
   'bk.res.mcp': 'Servery MCP: pridané – {added}, už tu boli – {kept}.',
+  'bk.res.mcpAllow':
+    'Obnovené servery MCP vracajú „Vždy povoliť“ pri niektorých svojich nástrojoch ({count}). Skontrolujte ich v Nastaveniach, Servery MCP.',
   'bk.res.memory': 'Poznámky: pridané {added}, {kept} tu už bolo.',
   'bk.res.memoryFull': 'Poznámky sú plné: vynechané {count}.',
   'bk.res.lessons': 'Lekcie: pridané {added}, {kept} tu už bolo.',
@@ -695,6 +697,9 @@ const sk: Catalog = {
   'mcp.notConnected': 'Nepripojené',
   'mcp.use': 'Používať server {name}',
   'mcp.reconnect': 'Pripojiť znova',
+  'mcp.refresh': 'Obnoviť nástroje',
+  'mcp.refreshHint':
+    'Znova načíta nástroje, zručnosti a aplikácie servera cez to isté pripojenie: bez nového prihlásenia a chat, ktorý práve odpovedá, si svoje nástroje ponechá, kým neskončí. Ak ich server nemôže znova uviesť, pripojí sa od začiatku: jeho nástroje na chvíľu zmiznú a volanie v tej chvíli môže zlyhať.',
   'mcp.remove': 'Odstrániť',
   'mcp.removeConfirm': 'Odstrániť {name} z tohto zariadenia aj s jeho hlavičkami a prihlásením?',
   'mcp.signIn': 'Prihlásiť sa',
@@ -702,7 +707,35 @@ const sk: Catalog = {
   'mcp.tools': 'Nástroje: {count}',
   'mcp.readOnly': 'len na čítanie',
   'mcp.toolsNote':
-    'Nástroj, ktorý nie je označený ako len na čítanie, sa vás pred spustením opýta.',
+    'Každý nástroj sa riadi režimom povolení četu (teraz: {mode}), ak mu nedáte vlastné povolenie. Volania jeho aplikácie sa riadia rovnakým režimom. „Vždy sa pýtať“ sa pýta zakaždým, aj v režime Auto, aj pri aplikáciách. Zablokovaný: asistentovi sa neponúka a volania jeho aplikácie sa odmietajú. Zmena platí od ďalšej správy.',
+  'mcp.tool.appOnly': 'len pre aplikáciu',
+  'mcp.tool.destructive': 'môže mazať údaje',
+  'mcp.tool.hasApp': 'má rozhranie',
+  'mcp.tool.appOff': 'Jeho rozhranie sa nezobrazuje: aplikácie tohto servera sú vypnuté.',
+  'mcp.perm.for': 'Povolenie pre {name}',
+  'mcp.perm.mode': 'Podľa režimu',
+  'mcp.perm.allow': 'Vždy povoliť',
+  'mcp.perm.ask': 'Vždy sa pýtať',
+  'mcp.perm.deny': 'Zablokovať',
+  'mcp.perm.warn':
+    'Tento nástroj môže na serveri mazať alebo meniť údaje. S „Vždy povoliť“ sa spustí bez pýtania v každom režime.',
+  'mcp.perm.warnConfirm': 'Napriek tomu povoliť',
+  'mcp.perm.badName':
+    'Pre názov tohto nástroja sa povolenie nedá uložiť (je príliš dlhý alebo má znaky, ktoré sa nedajú uložiť), preto sa riadi režimom.',
+  'mcp.perm.full':
+    'Tento server už má {max} vlastných povolení. Najprv jedno vráťte na „Podľa režimu“.',
+  'mcp.perm.notListed':
+    'Server tento nástroj teraz neuvádza. Obnovte jeho nástroje a skúste to znova.',
+  'mcp.perm.shared':
+    'Iný nástroj tohto servera má pre asistenta rovnaký názov: pre oba platí prísnejšie z ich dvoch povolení.',
+  'mcp.perm.kept':
+    'Nástroje, ktoré server teraz neuvádza, ale majú uložené povolenie: {count}. Ich „Vždy sa pýtať“ a „Zablokovať“ znova platia, ak ich uvedie; „Vždy povoliť“ zmizne so svojím nástrojom.',
+  'mcp.perm.forget': 'Zabudnúť ich',
+  'mcp.now.assistant': 'Teraz pre asistenta: {what}',
+  'mcp.now.app': 'Teraz pre jeho aplikáciu: {what}',
+  'mcp.effect.runs': 'spustí sa bez pýtania',
+  'mcp.effect.asks': 'najprv sa vás opýta',
+  'mcp.effect.blocked': 'zablokovaný',
   'mcp.skills': 'Zručnosti z tohto servera',
   'mcp.skillsFor': 'Zručnosti servera {name}',
   'mcp.skillsNote':
@@ -710,7 +743,7 @@ const sk: Catalog = {
   'mcp.apps': 'Aplikácie z tohto servera',
   'mcp.appsFor': 'Aplikácie servera {name}',
   'mcp.appsNote':
-    'Vlastné rozhranie nástroja, zobrazené v chate v izolovanom rámci na inej stránke (agent-demo-apps.dudko.workers.dev): nemôže čítať tento chat, vaše kľúče ani súbory. Jeho nástroje sa riadia oprávnením, ktoré ste zvolili pre nástroje: v režime Auto sa spúšťajú bez pýtania, v režime Pýtať sa zmena čaká na vašu odpoveď a v režime Len čítanie sa odmietne. Predvolene vypnuté.',
+    'Vlastné rozhranie nástroja, zobrazené v chate v izolovanom rámci na inej stránke (agent-demo-apps.dudko.workers.dev): nemôže čítať tento chat, vaše kľúče ani súbory. Jeho nástroje sa riadia oprávnením, ktoré ste zvolili pre nástroje: v režime Auto sa spúšťajú bez pýtania, v režime Pýtať sa zmena čaká na vašu odpoveď a v režime Len čítanie sa odmietne. Povolenie, ktoré dáte jednotlivému nástroju v zozname nižšie, má prednosť pred režimom. Predvolene vypnuté.',
   'mcp.questionsNote':
     'Počas volania nástroja vás server môže požiadať o vyplnenie formulára. Odpoveď ide len tomu serveru: nikdy asistentovi a neuchováva sa.',
   'mcp.err.url':

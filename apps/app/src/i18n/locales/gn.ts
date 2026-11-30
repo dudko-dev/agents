@@ -402,6 +402,8 @@ const gn: Catalog = {
   'bk.res.skills':
     'Katupyrykuéra: oñembojoapy {added}, oñemyengovia {replaced}, nde mba’e opyta {kept}.',
   'bk.res.mcp': 'Servidor MCP-kuéra: oñembojoapy {added}, oĩma {kept}.',
+  'bk.res.mcpAllow':
+    'Umi servidor MCP oñemoĩ jeýva ogueru jey “Emoneĩ tapiaite” hembipuru ndahetáivape g̃uarã ({count}). Ehecha jey Ñemboheko, Servidor MCP-kuéra-pe.',
   'bk.res.memory': 'Jehaipyre: {added} oñembojoapy, {kept} oĩma ko’ápe.',
   'bk.res.memoryFull': 'Jehaipyre henyhẽma: {count} opyta okápe.',
   'bk.res.lessons': 'Mbo’epy: {added} oñembojoapy, {kept} oĩma ko’ápe.',
@@ -689,6 +691,9 @@ const gn: Catalog = {
   'mcp.notConnected': 'Ndojoajúi',
   'mcp.use': 'Eipuru servidor {name}',
   'mcp.reconnect': 'Embojoaju jey',
+  'mcp.refresh': 'Embopyahu tembipuru',
+  'mcp.refreshHint':
+    'Omoñe’ẽ jey servidor rembipuru, katupyry ha app upe ñembojoaju voi rupive: ndaikotevẽi eike jey, ha chat ombohováiva oñongatu hembipuru opa peve. Servidor ndaikatúiramo ohechauka jey chupekuéra, oñembojoaju ñepyrũ guive: hembipurukuéra okañy sapy’ami, ha upérõ oñembohenóiva ikatu ndoikói.',
   'mcp.remove': 'Enohẽ',
   'mcp.removeConfirm': '¿Renohẽtapa {name} ko aparato-gui, icabecera ha ijeike reheve?',
   'mcp.signIn': 'Eike',
@@ -696,7 +701,34 @@ const gn: Catalog = {
   'mcp.tools': 'Herramienta-kuéra: {count}',
   'mcp.readOnly': 'oñemoñe’ẽ añoite',
   'mcp.toolsNote':
-    'Peteĩ herramienta noñemarkáiva oñemoñe’ẽ añoite hag̃ua oporandu ndéve omba’apo mboyve.',
+    'Opa tembipuru omoirũ chat ñemoneĩ reko (ko’ágã: {mode}), ndereme’ẽiramo chupe iñemoneĩ tee. Iapp ñehenói osegi upe reko voi. “Eporandu tapiaite” oporandu opa jey, Auto-pe jepe, app-kuérape avei. Jejokopyre: ndojeikuave’ẽi pytyvõhárape, ha oñemboyke iaplicación ñehenói. Pe ñemoambue oiko ñe’ẽmondo upéi guive.',
+  'mcp.tool.appOnly': 'aplicación peguarã añoite',
+  'mcp.tool.destructive': 'ikatu omboguete marandu',
+  'mcp.tool.hasApp': 'oguereko ojehechakuaáva',
+  'mcp.tool.appOff': 'Ijehechakuaáva ndojehechaukái: ko servidor aplicación oñemboguepyre.',
+  'mcp.perm.for': 'Ñemoneĩ {name} peguarã',
+  'mcp.perm.mode': 'Reko rupi',
+  'mcp.perm.allow': 'Emoneĩ tapiaite',
+  'mcp.perm.ask': 'Eporandu tapiaite',
+  'mcp.perm.deny': 'Ejoko',
+  'mcp.perm.warn':
+    'Ko tembipuru ikatu omboguete térã omoambue marandu servidor-pe. “Emoneĩ tapiaite” ndive oiko oporandu’ỹre, opaite reko-pe.',
+  'mcp.perm.warnConfirm': 'Emoneĩ jepeve',
+  'mcp.perm.badName':
+    'Ndaikatúi oñeñongatu permiso ko tembipuru réra-pe (ipukueterei térã oguereko letra ndaikatúiva oñeñongatu), upévare osegi reko.',
+  'mcp.perm.full': 'Ko servidor oguereko {max} permiso ijeheguáva. Ejevy raẽ peteĩ “Reko rupi”-pe.',
+  'mcp.perm.notListed':
+    'Ko’ág̃a servidor nohechaukái ko tembipuru. Embopyahu hembipurukuéra ha eñeha’ã jey.',
+  'mcp.perm.shared':
+    'Ambue tembipuru ko servidor-pegua oguereko pytyvõhára-pe g̃uarã upe réra voi: mokõivépe oñemboguata pe permiso hekopytũvéva.',
+  'mcp.perm.kept':
+    'Tembipuru servidor nohechaukáiva ko’ág̃a ha oñongatúva permiso: {count}. Hese “Eporandu tapiaite” ha “Ejoko” oiko jey ohechaukáramo chupekuéra; “Emoneĩ tapiaite” oho hembipururendive.',
+  'mcp.perm.forget': 'Ehesarái chuguikuéra',
+  'mcp.now.assistant': 'Ko’ágã, pytyvõhára peguarã: {what}',
+  'mcp.now.app': 'Ko’ágã, iaplicación peguarã: {what}',
+  'mcp.effect.runs': 'oiko oporandu’ỹre',
+  'mcp.effect.asks': 'eporandu ndéve raẽ',
+  'mcp.effect.blocked': 'jejokopyre',
   'mcp.skills': 'Ko servidor katupyry',
   'mcp.skillsFor': 'Servidor {name} katupyry',
   'mcp.skillsNote':
@@ -704,7 +736,7 @@ const gn: Catalog = {
   'mcp.apps': 'Ko servidor aplicación',
   'mcp.appsFor': 'Servidor {name} aplicación',
   'mcp.appsNote':
-    'Peteĩ herramienta interfaz tee, ojehechaukáva chat-pe peteĩ jyvyra ñemi’ãme ambue tendápe (agent-demo-apps.dudko.workers.dev): ndaikatúi omoñe’ẽ ko chat, ne llave ni ne marandurenda. Iherramientakuna ohapykueho permiso eiporavova herramientakunarã: Auto-pe omba’apo ojeporandu’ỹre; Eporandu-pe peteĩ ñemoambue oha’arõ ne mbohovái; Moñe’ẽ añoite-pe ojemboyke. Ojedesactiva ijypýpe.',
+    'Peteĩ herramienta interfaz tee, ojehechaukáva chat-pe peteĩ jyvyra ñemi’ãme ambue tendápe (agent-demo-apps.dudko.workers.dev): ndaikatúi omoñe’ẽ ko chat, ne llave ni ne marandurenda. Iherramientakuna ohapykueho permiso eiporavova herramientakunarã: Auto-pe omba’apo ojeporandu’ỹre; Eporandu-pe peteĩ ñemoambue oha’arõ ne mbohovái; Moñe’ẽ añoite-pe ojemboyke. Ñemoneĩ reme’ẽva peteĩ tembipurúpe ko lista iguýpe oĩ reko renondépe. Ojedesactiva ijypýpe.',
   'mcp.questionsNote':
     'Peteĩ herramienta jeheñói aja servidor ikatu ojerure ndéve emyenyhẽ peteĩ formulario. Nembohovái oho upe servidor-pe añoite: ni araka’eve pytyvõhárape, ha noñeñongatúi.',
   'mcp.err.url':

@@ -63,6 +63,12 @@ export interface ToolApprovalRequest {
    * approval mode and the rules say.
    */
   skill?: McpSkillConsentView
+  /**
+   * Set when an explicit rule asked (`toolApproval.rules`, `'ask'`): its name or pattern. Such a
+   * request is asked EVERY time - no remembered "always allow" answers a rule - so a UI should
+   * not offer "Always allow" on it (the React package's card does not, by default).
+   */
+  rule?: string
 }
 
 /** Who asks when an MCP App asks (see `ToolApprovalRequest.app`). */
@@ -181,29 +187,45 @@ const globToRegExp = (glob: string): RegExp =>
       .join('.*')}$`,
   )
 
+/**
+ * The most specific matching rule - an exact name, else the longest glob - and the name or
+ * pattern it is under. Pure.
+ */
+export const matchRuleEntry = (
+  rules: Record<string, ToolPermission> | undefined,
+  toolName: string,
+): { pattern: string; permission: ToolPermission } | undefined => {
+  if (!rules) return undefined
+  if (Object.hasOwn(rules, toolName)) return { pattern: toolName, permission: rules[toolName] }
+  let best: { len: number; pattern: string; permission: ToolPermission } | undefined
+  for (const [pattern, permission] of Object.entries(rules)) {
+    if (!pattern.includes('*')) continue
+    if (!globToRegExp(pattern).test(toolName)) continue
+    const len = pattern.replace(/\*/g, '').length
+    if (!best || len > best.len) best = { len, pattern, permission }
+  }
+  return best ? { pattern: best.pattern, permission: best.permission } : undefined
+}
+
 /** The most specific matching rule: an exact name, else the longest glob. Pure. */
 export const matchRule = (
   rules: Record<string, ToolPermission> | undefined,
   toolName: string,
-): ToolPermission | undefined => {
-  if (!rules) return undefined
-  if (Object.hasOwn(rules, toolName)) return rules[toolName]
-  let best: { len: number; perm: ToolPermission } | undefined
-  for (const [pattern, perm] of Object.entries(rules)) {
-    if (!pattern.includes('*')) continue
-    if (!globToRegExp(pattern).test(toolName)) continue
-    const len = pattern.replace(/\*/g, '').length
-    if (!best || len > best.len) best = { len, perm }
-  }
-  return best?.perm
-}
+): ToolPermission | undefined => matchRuleEntry(rules, toolName)?.permission
 
 /**
- * What the gate does for one call, before any human is involved. Order:
- * remembered "always allow" → most specific rule → mode default. Pure.
+ * What the gate does for one call, before any human is involved. Pure. Order:
+ *
+ * 1. the most specific RULE: `'deny'` refuses, `'ask'` asks - EVERY time: no remembered "always
+ *    allow" answers it ("ask every time" means every time) -, `'allow'` runs;
+ * 2. the MODE refusing the call (`'read-only'`, a tool that may write) - no grant outranks it;
+ * 3. a remembered "always allow" (the model's for the agent's life, an app's by `appGrantKey`);
+ * 4. the mode's default.
+ *
  * Then one rule that only ever tightens: a call that runs code (`codeExecution`) while the run
  * acts on an MCP server's skill (`mcpSkills`) is asked when it would have been allowed - by the
- * mode, a rule or an "always allow" alike. A deny stays a deny.
+ * mode, a rule or an "always allow" alike. A deny stays a deny. The same order for the model's
+ * calls, a helper's and an app's (`Agent.approveAppToolCall`).
  */
 export const decideToolPermission = (opts: {
   toolName: string
@@ -225,16 +247,21 @@ const decideByPolicy = (opts: {
   rules?: Record<string, ToolPermission>
   remembered?: ReadonlySet<string>
 }): ToolPermission => {
-  if (opts.remembered?.has(opts.toolName)) return 'allow'
   const rule = matchRule(opts.rules, opts.toolName)
   if (rule) return rule
-  switch (opts.mode) {
+  const byMode = modeDecision(opts.mode, opts.readOnly)
+  if (byMode === 'deny') return 'deny'
+  return opts.remembered?.has(opts.toolName) ? 'allow' : byMode
+}
+
+const modeDecision = (mode: ToolApprovalMode, readOnly: boolean): ToolPermission => {
+  switch (mode) {
     case 'autopilot':
       return 'allow'
     case 'read-only':
-      return opts.readOnly ? 'allow' : 'deny'
+      return readOnly ? 'allow' : 'deny'
     case 'ask-writes':
-      return opts.readOnly ? 'allow' : 'ask'
+      return readOnly ? 'allow' : 'ask'
     case 'ask-all':
       return 'ask'
   }
@@ -352,7 +379,14 @@ export const gateToolCall = async (
     events.resolved({ id, name: call.toolName, approved: false, reason, automatic: true })
     throw new ToolDeniedError(reason)
   }
-  const req: ToolApprovalRequest = { id, ...shown, ...(bySkill ? { mcpSkills: acting } : {}) }
+  // Asked by an explicit rule: said, so a UI does not offer a grant that would never answer it.
+  const byRule = matchRuleEntry(state.config.rules, call.toolName)
+  const req: ToolApprovalRequest = {
+    id,
+    ...shown,
+    ...(bySkill ? { mcpSkills: acting } : {}),
+    ...(byRule?.permission === 'ask' ? { rule: byRule.pattern } : {}),
+  }
   events.requested(req)
   let decision: { approved: boolean; reason?: string; remember?: boolean }
   // The host's own signal: aborted when the question ends without its answer (the bound, a

@@ -44,7 +44,6 @@ import {
 import {
   askMcpSkillConsent,
   createApprovalState,
-  decideToolPermission,
   gateToolCall,
   type ToolApprovalMode,
   TOOL_APPROVAL_MODES,
@@ -1128,6 +1127,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
                 step: req.step,
                 ...(req.subagent ? { subagent: req.subagent } : {}),
                 ...(req.skill ? { skill: req.skill } : {}),
+                ...(req.rule ? { rule: req.rule } : {}),
               }),
             resolved: (r) => emit({ type: 'tool.approval-resolved', ...r }),
             wait: clock.pause,
@@ -2121,17 +2121,11 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
       const readOnly = call.readOnly === true
       const key = appGrantKey(call)
       // The agent's policy as it is ('autopilot' asks nothing, for an app too: the person's
-      // choice; the rules still win). A refusal - a rule's 'deny', 'read-only' for a write - is
-      // decided BEFORE an "always allow": a grant kept for the page never outranks a rule or a
-      // mode added since. The grant is the app's (`appGrantKey`), apart from the model's.
-      const refused =
-        decideToolPermission({
-          toolName: call.tool,
-          readOnly,
-          mode: approval.mode,
-          rules: approval.config.rules,
-        }) === 'deny'
-      const remembered = new Set<string>(!refused && grants.has(key) ? [call.tool] : [])
+      // choice), in the gate's one order (`decideToolPermission`): a rule - 'deny' refuses,
+      // 'ask' asks every time -, then a refusal of the mode ('read-only' for a write), and only
+      // then an "always allow" - so a grant kept for the page never answers a rule or outranks a
+      // refusal added since. The grant is the app's (`appGrantKey`), apart from the model's.
+      const remembered = new Set<string>(grants.has(key) ? [call.tool] : [])
       await gateToolCall(
         {
           mode: approval.mode,
@@ -2155,6 +2149,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
               input: req.input,
               readOnly: req.readOnly,
               ...(req.app ? { app: req.app } : {}),
+              ...(req.rule ? { rule: req.rule } : {}),
             }),
           resolved: (r) => onEvent?.({ type: 'tool.approval-resolved', ...r }),
         },

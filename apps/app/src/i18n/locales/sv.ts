@@ -409,6 +409,8 @@ const sv: Catalog = {
     'Filer: tillagda {added} (varav {renamed} bredvid en fil med samma namn), fanns redan {same}.',
   'bk.res.skills': 'Färdigheter: tillagda {added}, ersatta {replaced}, dina behållna {kept}.',
   'bk.res.mcp': 'MCP-servrar: tillagda {added}, fanns redan {kept}.',
+  'bk.res.mcpAllow':
+    'De återställda MCP-servrarna tar med sig ”Tillåt alltid” för några av sina verktyg ({count}). Kontrollera dem under Inställningar, MCP-servrar.',
   'bk.res.memory': 'Anteckningar: {added} tillagda, {kept} fanns redan här.',
   'bk.res.memoryFull': 'Anteckningarna är fulla: {count} utelämnade.',
   'bk.res.lessons': 'Lektioner: {added} tillagda, {kept} fanns redan här.',
@@ -696,13 +698,45 @@ const sv: Catalog = {
   'mcp.notConnected': 'Inte ansluten',
   'mcp.use': 'Använd servern {name}',
   'mcp.reconnect': 'Anslut igen',
+  'mcp.refresh': 'Uppdatera verktyg',
+  'mcp.refreshHint':
+    'Läser serverns verktyg, färdigheter och appar igen över samma anslutning: ingen ny inloggning, och en chatt som svarar behåller sina verktyg tills den är klar. Kan servern inte lista dem igen ansluts den från början: dess verktyg är borta en stund, och ett anrop under tiden kan misslyckas.',
   'mcp.remove': 'Ta bort',
   'mcp.removeConfirm': 'Ta bort {name} från den här enheten, med dess rubriker och inloggning?',
   'mcp.signIn': 'Logga in',
   'mcp.signOut': 'Logga ut',
   'mcp.tools': 'Verktyg: {count}',
   'mcp.readOnly': 'skrivskyddat',
-  'mcp.toolsNote': 'Ett verktyg som inte är märkt som skrivskyddat frågar dig innan det körs.',
+  'mcp.toolsNote':
+    'Varje verktyg följer chattens behörighetsläge (nu: {mode}) om du inte ger det en egen behörighet. Dess apps anrop följer samma läge. ”Fråga alltid” frågar varje gång, även i Auto, även för appar. Blockerat: assistenten erbjuds det inte, och anrop från dess app nekas. En ändring gäller från nästa meddelande.',
+  'mcp.tool.appOnly': 'bara för appen',
+  'mcp.tool.destructive': 'kan radera data',
+  'mcp.tool.hasApp': 'har ett gränssnitt',
+  'mcp.tool.appOff': 'Dess gränssnitt visas inte: appar är avstängda för den här servern.',
+  'mcp.perm.for': 'Behörighet för {name}',
+  'mcp.perm.mode': 'Enligt läge',
+  'mcp.perm.allow': 'Tillåt alltid',
+  'mcp.perm.ask': 'Fråga alltid',
+  'mcp.perm.deny': 'Blockera',
+  'mcp.perm.warn':
+    'Det här verktyget kan radera eller ändra data på servern. Med ”Tillåt alltid” körs det utan att fråga, i alla lägen.',
+  'mcp.perm.warnConfirm': 'Tillåt ändå',
+  'mcp.perm.badName':
+    'Ingen behörighet kan sparas för det här verktygets namn (för långt eller med tecken som inte kan sparas), så det följer läget.',
+  'mcp.perm.full':
+    'Den här servern har redan {max} egna behörigheter. Sätt först tillbaka en till ”Enligt läge”.',
+  'mcp.perm.notListed':
+    'Servern listar inte det här verktyget nu. Uppdatera dess verktyg och försök igen.',
+  'mcp.perm.shared':
+    'Ett annat verktyg på den här servern har samma namn för assistenten: den striktaste av deras två behörigheter gäller för båda.',
+  'mcp.perm.kept':
+    'Verktyg som servern inte listar nu men som har en behörighet kvar: {count}. Deras ”Fråga alltid” och ”Blockera” gäller igen om den listar dem; ett ”Tillåt alltid” försvinner med sitt verktyg.',
+  'mcp.perm.forget': 'Glöm dem',
+  'mcp.now.assistant': 'Nu, för assistenten: {what}',
+  'mcp.now.app': 'Nu, för dess app: {what}',
+  'mcp.effect.runs': 'körs utan att fråga',
+  'mcp.effect.asks': 'frågar dig först',
+  'mcp.effect.blocked': 'blockerat',
   'mcp.skills': 'Färdigheter från den här servern',
   'mcp.skillsFor': 'Färdigheter från servern {name}',
   'mcp.skillsNote':
@@ -710,7 +744,7 @@ const sv: Catalog = {
   'mcp.apps': 'Appar från den här servern',
   'mcp.appsFor': 'Appar från servern {name}',
   'mcp.appsNote':
-    'Ett verktygs eget gränssnitt, visat i chatten i en avskärmad ram på en annan webbplats (agent-demo-apps.dudko.workers.dev): det kan inte läsa den här chatten, dina nycklar eller dina filer. Dess verktyg följer den behörighet du valt för verktyg: under Auto körs de utan att fråga, under Fråga väntar en ändring på ditt svar, och under Endast läsning avvisas den. Av som standard.',
+    'Ett verktygs eget gränssnitt, visat i chatten i en avskärmad ram på en annan webbplats (agent-demo-apps.dudko.workers.dev): det kan inte läsa den här chatten, dina nycklar eller dina filer. Dess verktyg följer den behörighet du valt för verktyg: under Auto körs de utan att fråga, under Fråga väntar en ändring på ditt svar, och under Endast läsning avvisas den. En behörighet du ger ett enskilt verktyg i listan nedan går före läget. Av som standard.',
   'mcp.questionsNote':
     'Under ett verktygsanrop kan en server be dig fylla i ett formulär. Ditt svar går bara till den servern: aldrig till assistenten, och det sparas inte.',
   'mcp.err.url':

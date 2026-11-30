@@ -427,6 +427,8 @@ export const en = {
     'Files: {added} added ({renamed} of them beside a file of the same name), {same} were here already.',
   'bk.res.skills': 'Skills: {added} added, {replaced} replaced, {kept} of yours kept.',
   'bk.res.mcp': 'MCP servers: {added} added, {kept} were here already.',
+  'bk.res.mcpAllow':
+    'The restored MCP servers bring back “Always allow” for some of their tools ({count}). Check them in Settings, MCP servers.',
   'bk.res.memory': 'Notes: {added} added, {kept} were here already.',
   'bk.res.memoryFull': 'The notes are full: {count} left out.',
   'bk.res.lessons': 'Lessons: {added} added, {kept} were here already.',
@@ -715,13 +717,44 @@ export const en = {
   'mcp.notConnected': 'Not connected',
   'mcp.use': 'Use the server {name}',
   'mcp.reconnect': 'Connect again',
+  'mcp.refresh': 'Refresh tools',
+  'mcp.refreshHint':
+    'Reads the server’s tools, skills and apps again over the same connection: no new sign-in, and a chat that is answering keeps the tools it has until it finishes. If the server cannot list them again, it is connected from scratch: its tools are gone for a moment, and a call made then may fail.',
   'mcp.remove': 'Remove',
   'mcp.removeConfirm': 'Remove {name} from this device, with its headers and sign-in?',
   'mcp.signIn': 'Sign in',
   'mcp.signOut': 'Sign out',
   'mcp.tools': 'Tools: {count}',
   'mcp.readOnly': 'read-only',
-  'mcp.toolsNote': 'A tool that is not marked read-only asks you before it runs.',
+  'mcp.toolsNote':
+    'Each tool follows the chat’s permission mode (now: {mode}) unless you give it a permission of its own. Its app’s calls follow the same mode. “Always ask” asks every time, even under Auto, apps included. Blocked: the assistant is not offered it, and its app’s calls are refused. A change applies from the next message.',
+  'mcp.tool.appOnly': 'for the app only',
+  'mcp.tool.destructive': 'may delete data',
+  'mcp.tool.hasApp': 'has an interface',
+  'mcp.tool.appOff': 'Its interface is not shown: apps are off for this server.',
+  'mcp.perm.for': 'Permission for {name}',
+  'mcp.perm.mode': 'By mode',
+  'mcp.perm.allow': 'Always allow',
+  'mcp.perm.ask': 'Always ask',
+  'mcp.perm.deny': 'Block',
+  'mcp.perm.warn':
+    'This tool may delete or change data on the server. With “Always allow” it runs without asking, in every mode.',
+  'mcp.perm.warnConfirm': 'Allow anyway',
+  'mcp.perm.badName':
+    'A permission cannot be kept for this tool’s name (too long, or with characters that cannot be stored), so it follows the mode.',
+  'mcp.perm.full':
+    'This server already has {max} permissions of its own. Set one back to “By mode” first.',
+  'mcp.perm.notListed': 'The server does not list this tool now. Refresh its tools and try again.',
+  'mcp.perm.shared':
+    'Another tool of this server has the same name for the assistant: the stricter of their two permissions applies to both.',
+  'mcp.perm.kept':
+    'Tools the server does not list now that keep a permission: {count}. Their “Always ask” and “Block” apply again if it lists them; an “Always allow” goes with its tool.',
+  'mcp.perm.forget': 'Forget them',
+  'mcp.now.assistant': 'Now, for the assistant: {what}',
+  'mcp.now.app': 'Now, for its app: {what}',
+  'mcp.effect.runs': 'runs without asking',
+  'mcp.effect.asks': 'asks you first',
+  'mcp.effect.blocked': 'blocked',
   'mcp.skills': 'Skills from this server',
   'mcp.skillsFor': 'Skills of the server {name}',
   'mcp.skillsNote':
@@ -729,7 +762,7 @@ export const en = {
   'mcp.apps': 'Apps from this server',
   'mcp.appsFor': 'Apps of the server {name}',
   'mcp.appsNote':
-    'A tool’s own interface, shown in the chat in a sandboxed frame on another site (agent-demo-apps.dudko.workers.dev): it cannot read this chat, your keys or your files. Its tools follow the permission you chose for tools: under Auto they run without asking, under Ask a change waits for your answer, under Read only it is refused. Off by default.',
+    'A tool’s own interface, shown in the chat in a sandboxed frame on another site (agent-demo-apps.dudko.workers.dev): it cannot read this chat, your keys or your files. Its tools follow the permission you chose for tools: under Auto they run without asking, under Ask a change waits for your answer, under Read only it is refused. A permission you give one tool in the list below comes before the mode. Off by default.',
   'mcp.questionsNote':
     'During a tool call a server may ask you to fill in a form. Your answer goes to that server only: never to the assistant, and it is not kept.',
   'mcp.err.url':

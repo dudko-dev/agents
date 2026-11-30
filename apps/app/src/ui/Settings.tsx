@@ -1,3 +1,4 @@
+import type { ToolApprovalMode } from '@dudko.dev/agent-web'
 import { Suspense, lazy, useState } from 'react'
 import type { MessageKey } from '../i18n/en.ts'
 import { useI18n } from '../i18n/react.tsx'
@@ -531,6 +532,7 @@ export const SettingsScreen = ({
   voice,
   skillsOff,
   onSkillsOff,
+  approvalMode,
   memory,
   onMemory,
   localSearch,
@@ -571,6 +573,8 @@ export const SettingsScreen = ({
   voice: VoiceSettings
   skillsOff: string[]
   onSkillsOff: (names: string[]) => void
+  /** The chat's consent mode: what each MCP tool's row says happens now. */
+  approvalMode: ToolApprovalMode
   /** Memory: on or off (what is kept is the memory store's). */
   memory: boolean
   onMemory: (on: boolean) => void
@@ -717,7 +721,7 @@ export const SettingsScreen = ({
         )}
         {tab === 'mcp' && (
           <Suspense fallback={<p className="muted">…</p>}>
-            <McpSection />
+            <McpSection approvalMode={approvalMode} />
           </Suspense>
         )}
         {tab === 'app' && (

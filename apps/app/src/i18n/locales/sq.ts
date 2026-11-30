@@ -406,6 +406,8 @@ const sq: Catalog = {
   'bk.res.skills':
     'Aftësi: të shtuara {added}, të zëvendësuara {replaced}, tuajat të mbajtura {kept}.',
   'bk.res.mcp': 'Serverë MCP: të shtuar {added}, ishin tashmë {kept}.',
+  'bk.res.mcpAllow':
+    'Serverët MCP të rikthyer sjellin sërish «Lejo gjithmonë» për disa nga mjetet e tyre ({count}). Kontrollojini te Cilësimet, Serverët MCP.',
   'bk.res.memory': 'Shënime: {added} të shtuara, {kept} ishin tashmë këtu.',
   'bk.res.memoryFull': 'Shënimet janë plot: {count} u lanë jashtë.',
   'bk.res.lessons': 'Mësime: {added} të shtuara, {kept} ishin tashmë këtu.',
@@ -694,6 +696,9 @@ const sq: Catalog = {
   'mcp.notConnected': 'Jo i lidhur',
   'mcp.use': 'Përdor serverin {name}',
   'mcp.reconnect': 'Lidhu sërish',
+  'mcp.refresh': 'Rifresko mjetet',
+  'mcp.refreshHint':
+    'Lexon sërish mjetet, aftësitë dhe aplikacionet e serverit në të njëjtën lidhje: pa hyrje të re, dhe një bisedë që po përgjigjet i mban mjetet e saj derisa të mbarojë. Nëse serveri nuk mund t’i listojë sërish, lidhet nga e para: mjetet e tij zhduken për një çast dhe një thirrje e bërë atëherë mund të dështojë.',
   'mcp.remove': 'Hiq',
   'mcp.removeConfirm': 'Të hiqet {name} nga kjo pajisje, bashkë me kryet dhe hyrjen e tij?',
   'mcp.signIn': 'Hyni',
@@ -701,7 +706,35 @@ const sq: Catalog = {
   'mcp.tools': 'Mjete: {count}',
   'mcp.readOnly': 'vetëm lexim',
   'mcp.toolsNote':
-    'Një mjet që nuk është shënuar si vetëm për lexim ju pyet para se të ekzekutohet.',
+    'Çdo mjet ndjek mënyrën e lejeve të bisedës (tani: {mode}), përveç nëse i jepni një leje të vetën. Thirrjet e aplikacionit të tij ndjekin të njëjtën mënyrë. «Pyet gjithmonë» pyet çdo herë, edhe në Auto, edhe për aplikacionet. I bllokuar: nuk i ofrohet asistentit dhe thirrjet e aplikacionit të tij refuzohen. Një ndryshim vlen nga mesazhi i ardhshëm.',
+  'mcp.tool.appOnly': 'vetëm për aplikacionin',
+  'mcp.tool.destructive': 'mund të fshijë të dhëna',
+  'mcp.tool.hasApp': 'ka një ndërfaqe',
+  'mcp.tool.appOff': 'Ndërfaqja e tij nuk shfaqet: aplikacionet janë të fikura për këtë server.',
+  'mcp.perm.for': 'Leje për {name}',
+  'mcp.perm.mode': 'Sipas mënyrës',
+  'mcp.perm.allow': 'Lejo gjithmonë',
+  'mcp.perm.ask': 'Pyet gjithmonë',
+  'mcp.perm.deny': 'Blloko',
+  'mcp.perm.warn':
+    'Ky mjet mund të fshijë ose ndryshojë të dhëna në server. Me «Lejo gjithmonë» ekzekutohet pa pyetur, në çdo mënyrë.',
+  'mcp.perm.warnConfirm': 'Lejo gjithsesi',
+  'mcp.perm.badName':
+    'Për emrin e këtij mjeti nuk mund të ruhet leje (shumë i gjatë ose me shenja që nuk mund të ruhen), ndaj ndjek mënyrën.',
+  'mcp.perm.full':
+    'Ky server ka tashmë {max} leje të vetat. Kthejeni më parë një te «Sipas mënyrës».',
+  'mcp.perm.notListed':
+    'Serveri nuk e liston më këtë mjet. Rifreskoni mjetet e tij dhe provoni sërish.',
+  'mcp.perm.shared':
+    'Një mjet tjetër i këtij serveri ka të njëjtin emër për asistentin: për të dyja vlen leja më e rreptë nga dy lejet e tyre.',
+  'mcp.perm.kept':
+    'Mjete që serveri nuk i liston tani dhe që ruajnë një leje: {count}. «Pyet gjithmonë» dhe «Blloko» e tyre vlejnë sërish nëse i liston; një «Lejo gjithmonë» ikën bashkë me mjetin e vet.',
+  'mcp.perm.forget': 'Harroji',
+  'mcp.now.assistant': 'Tani, për asistentin: {what}',
+  'mcp.now.app': 'Tani, për aplikacionin e tij: {what}',
+  'mcp.effect.runs': 'ekzekutohet pa pyetur',
+  'mcp.effect.asks': 'ju pyet më parë',
+  'mcp.effect.blocked': 'i bllokuar',
   'mcp.skills': 'Aftësitë e këtij serveri',
   'mcp.skillsFor': 'Aftësitë e serverit {name}',
   'mcp.skillsNote':
@@ -709,7 +742,7 @@ const sq: Catalog = {
   'mcp.apps': 'Aplikacionet e këtij serveri',
   'mcp.appsFor': 'Aplikacionet e serverit {name}',
   'mcp.appsNote':
-    'Ndërfaqja e vetë një mjeti, e shfaqur në bisedë në një kornizë të izoluar në një sajt tjetër (agent-demo-apps.dudko.workers.dev): nuk mund ta lexojë këtë bisedë, çelësat apo skedarët tuaj. Mjetet e tij ndjekin lejen që keni zgjedhur për mjetet: nën Auto ekzekutohen pa pyetur, nën Pyet një ndryshim pret përgjigjen tuaj, nën Vetëm lexim refuzohet. Joaktiv si parazgjedhje.',
+    'Ndërfaqja e vetë një mjeti, e shfaqur në bisedë në një kornizë të izoluar në një sajt tjetër (agent-demo-apps.dudko.workers.dev): nuk mund ta lexojë këtë bisedë, çelësat apo skedarët tuaj. Mjetet e tij ndjekin lejen që keni zgjedhur për mjetet: nën Auto ekzekutohen pa pyetur, nën Pyet një ndryshim pret përgjigjen tuaj, nën Vetëm lexim refuzohet. Një leje që i jepni një mjeti në listën më poshtë ka përparësi ndaj mënyrës. Joaktiv si parazgjedhje.',
   'mcp.questionsNote':
     'Gjatë thirrjes së një mjeti, një server mund t’ju kërkojë të plotësoni një formular. Përgjigjja juaj shkon vetëm te ai server: kurrë te asistenti, dhe nuk ruhet.',
   'mcp.err.url':

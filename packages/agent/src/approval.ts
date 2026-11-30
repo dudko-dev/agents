@@ -139,9 +139,11 @@ export interface IToolDecision {
 }
 
 /**
- * Decide one call. Pure. Order: built-in -> remembered "always allow" ->
- * most specific rule -> mode default (autopilot: allow; read-only: allow if
- * readOnly else deny; ask-writes: allow if readOnly else ask; ask-all: ask).
+ * Decide one call. Pure. Order: built-in -> the most specific RULE ('deny' refuses, 'ask' asks
+ * EVERY time - no remembered "always allow" answers a rule -, 'allow' runs) -> the mode refusing
+ * the call (read-only, a tool that may write: no grant outranks it) -> a remembered "always
+ * allow" -> the mode's default (autopilot: allow; read-only: allow if readOnly else deny;
+ * ask-writes: allow if readOnly else ask; ask-all: ask). The browser sibling's order.
  * Then one rule that only ever tightens: a call that runs code while the run acts on an MCP
  * server's skill is asked when it would have been allowed - by the mode, a rule or an "always
  * allow" alike (the Skills extension: no code runs here on a server's skill without a person's
@@ -159,22 +161,27 @@ export const decideToolPermission = (input: IToolDecisionInput): IToolDecision =
 }
 
 const decideByPolicy = (input: IToolDecisionInput): IToolDecision => {
-  if (input.remembered?.has(input.name)) {
-    return { permission: 'allow', source: 'remembered' }
-  }
   const rule = matchToolRule(input.rules, input.name)
   if (rule) {
     return { permission: rule.permission, source: 'rule', rule: rule.pattern }
   }
-  switch (input.mode) {
+  const byMode = modeDecision(input.mode, input.readOnly)
+  if (byMode !== 'deny' && input.remembered?.has(input.name)) {
+    return { permission: 'allow', source: 'remembered' }
+  }
+  return { permission: byMode, source: 'mode' }
+}
+
+const modeDecision = (mode: ToolApprovalMode, readOnly: boolean): ToolPermission => {
+  switch (mode) {
     case 'autopilot':
-      return { permission: 'allow', source: 'mode' }
+      return 'allow'
     case 'read-only':
-      return { permission: input.readOnly ? 'allow' : 'deny', source: 'mode' }
+      return readOnly ? 'allow' : 'deny'
     case 'ask-writes':
-      return { permission: input.readOnly ? 'allow' : 'ask', source: 'mode' }
+      return readOnly ? 'allow' : 'ask'
     case 'ask-all':
-      return { permission: 'ask', source: 'mode' }
+      return 'ask'
   }
 }
 
@@ -402,6 +409,9 @@ export const createApprovalController = (
     // that it is the helper asking.
     const scope = store?.state?.spawn
     const subagent = scope?.id ? { id: scope.id, depth: scope.depth } : undefined
+    // Asked by an explicit rule: said (its name or pattern), so a UI offers no "always allow" -
+    // no grant answers a rule.
+    const askedByRule = decision.source === 'rule' ? decision.rule : undefined
     emit({
       type: 'tool.approval-requested',
       id,
@@ -411,6 +421,7 @@ export const createApprovalController = (
       ...(step ? { step } : {}),
       ...(subagent ? { subagent } : {}),
       ...(decision.source === 'mcp-skill' ? { mcpSkills } : {}),
+      ...(askedByRule ? { rule: askedByRule } : {}),
     })
     const request: IToolApprovalRequest = {
       id,
@@ -421,6 +432,7 @@ export const createApprovalController = (
       ...(store?.runId ? { runId: store.runId } : {}),
       ...(subagent ? { subagent } : {}),
       ...(decision.source === 'mcp-skill' ? { mcpSkills } : {}),
+      ...(askedByRule ? { rule: askedByRule } : {}),
     }
     // The run parks at the end of the tool round with this question (journal.ts).
     const park = async (question: IJournalQuestion): Promise<never> => {

@@ -397,6 +397,8 @@ const ht: Catalog = {
     'Fichye: ajoute {added} ({renamed} ladan yo bò kote yon fichye ki gen menm non), te la deja {same}.',
   'bk.res.skills': 'Konpetans: ajoute {added}, ranplase {replaced}, pa ou yo kenbe {kept}.',
   'bk.res.mcp': 'Sèvè MCP: ajoute {added}, te la deja {kept}.',
+  'bk.res.mcpAllow':
+    'Sèvè MCP ki retabli yo remete “Toujou pèmèt” pou kèk nan zouti yo ({count}). Tcheke yo nan Paramèt, Sèvè MCP.',
   'bk.res.memory': 'Nòt: {added} ajoute, {kept} te deja la.',
   'bk.res.memoryFull': 'Nòt yo plen: {count} rete deyò.',
   'bk.res.lessons': 'Leson: {added} ajoute, {kept} te deja la.',
@@ -676,13 +678,44 @@ const ht: Catalog = {
   'mcp.notConnected': 'Pa konekte',
   'mcp.use': 'Sèvi ak sèvè {name}',
   'mcp.reconnect': 'Konekte ankò',
+  'mcp.refresh': 'Rafrechi zouti yo',
+  'mcp.refreshHint':
+    'Li li zouti, konpetans ak aplikasyon sèvè a ankò sou menm koneksyon an: pa gen nouvo koneksyon kont, epi yon chat k ap reponn kenbe zouti li genyen jiskaske li fini. Si sèvè a pa ka mete yo nan lis ankò, li konekte depi nan kòmansman: zouti li yo disparèt pou yon ti moman, epi yon apèl yo fè lè sa a ka echwe.',
   'mcp.remove': 'Retire',
   'mcp.removeConfirm': 'Retire {name} sou aparèy sa a, ansanm ak antèt li yo ak koneksyon li?',
   'mcp.signIn': 'Konekte',
   'mcp.signOut': 'Dekonekte',
   'mcp.tools': 'Zouti: {count}',
   'mcp.readOnly': 'lekti sèlman',
-  'mcp.toolsNote': 'Yon zouti ki pa make kòm lekti sèlman mande w anvan li lanse.',
+  'mcp.toolsNote':
+    'Chak zouti swiv mòd pèmisyon chat la (kounye a: {mode}) sof si ou ba li pwòp pèmisyon pa li. Apèl aplikasyon li an swiv menm mòd la. “Toujou mande” mande chak fwa, menm nan Oto, aplikasyon yo tou. Bloke: yo pa ofri asistan an li, epi yo refize apèl aplikasyon li. Yon chanjman aplike apati pwochen mesaj la.',
+  'mcp.tool.appOnly': 'pou aplikasyon an sèlman',
+  'mcp.tool.destructive': 'ka efase done',
+  'mcp.tool.hasApp': 'gen yon entèfas',
+  'mcp.tool.appOff': 'Yo pa montre entèfas li: aplikasyon yo etenn pou sèvè sa a.',
+  'mcp.perm.for': 'Pèmisyon pou {name}',
+  'mcp.perm.mode': 'Selon mòd la',
+  'mcp.perm.allow': 'Toujou pèmèt',
+  'mcp.perm.ask': 'Toujou mande',
+  'mcp.perm.deny': 'Bloke',
+  'mcp.perm.warn':
+    'Zouti sa a ka efase oswa chanje done sou sèvè a. Avèk “Toujou pèmèt” li mache san mande, nan tout mòd.',
+  'mcp.perm.warnConfirm': 'Pèmèt kanmenm',
+  'mcp.perm.badName':
+    'Yo pa ka kenbe yon pèmisyon pou non zouti sa a (li twò long, oswa li gen karaktè ki pa ka anrejistre), kidonk li swiv mòd la.',
+  'mcp.perm.full': 'Sèvè sa a gen {max} pèmisyon pa li deja. Remete youn sou “Selon mòd la” anvan.',
+  'mcp.perm.notListed':
+    'Sèvè a pa mete zouti sa a nan lis li kounye a. Rafrechi zouti li yo epi eseye ankò.',
+  'mcp.perm.shared':
+    'Yon lòt zouti sèvè sa a gen menm non an pou asistan an: pèmisyon ki pi sevè nan de yo aplike pou toude.',
+  'mcp.perm.kept':
+    'Zouti sèvè a pa mete nan lis li kounye a ki kenbe yon pèmisyon: {count}. “Toujou mande” ak “Bloke” yo aplike ankò si li mete yo nan lis la; yon “Toujou pèmèt” ale ak zouti li.',
+  'mcp.perm.forget': 'Bliye yo',
+  'mcp.now.assistant': 'Kounye a, pou asistan an: {what}',
+  'mcp.now.app': 'Kounye a, pou aplikasyon li: {what}',
+  'mcp.effect.runs': 'mache san mande',
+  'mcp.effect.asks': 'mande ou anvan',
+  'mcp.effect.blocked': 'bloke',
   'mcp.skills': 'Konpetans sèvè sa a',
   'mcp.skillsFor': 'Konpetans sèvè {name}',
   'mcp.skillsNote':
@@ -690,7 +723,7 @@ const ht: Catalog = {
   'mcp.apps': 'Aplikasyon sèvè sa a',
   'mcp.appsFor': 'Aplikasyon sèvè {name}',
   'mcp.appsNote':
-    'Pwòp entèfas yon zouti, ki parèt nan chat la nan yon ankadreman izole sou yon lòt sit (agent-demo-apps.dudko.workers.dev): li pa ka li chat sa a, kle ou yo ni fichye ou yo. Zouti li yo swiv pèmisyon ou chwazi pou zouti yo: anba Oto yo lanse san mande, anba Mande yon chanjman ap tann repons ou, anba Lekti sèlman yo refize l. Fèmen pa defo.',
+    'Pwòp entèfas yon zouti, ki parèt nan chat la nan yon ankadreman izole sou yon lòt sit (agent-demo-apps.dudko.workers.dev): li pa ka li chat sa a, kle ou yo ni fichye ou yo. Zouti li yo swiv pèmisyon ou chwazi pou zouti yo: anba Oto yo lanse san mande, anba Mande yon chanjman ap tann repons ou, anba Lekti sèlman yo refize l. Yon pèmisyon ou bay yon zouti nan lis ki anba a pase anvan mòd la. Fèmen pa defo.',
   'mcp.questionsNote':
     'Pandan yon apèl zouti, yon sèvè ka mande w ranpli yon fòm. Repons ou ale sèlman bay sèvè sa a: janm bay asistan an, e yo pa kenbe l.',
   'mcp.err.url':

@@ -47,17 +47,31 @@ test('decideToolPermission: mode defaults', () => {
   assert.equal(d('ask-all', true), 'ask')
 })
 
-test('decideToolPermission order: built-in > remembered > rule > mode', () => {
+test('decideToolPermission order: built-in > rule > a refusal of the mode > remembered > mode', () => {
   const base = { name: 'fs__rm', readOnly: false, mode: 'ask-all' as const }
   assert.deepEqual(decideToolPermission({ ...base, builtIn: true, rules: { '*': 'deny' } }), {
     permission: 'allow',
     source: 'builtin',
   })
-  assert.equal(
-    decideToolPermission({ ...base, remembered: new Set(['fs__rm']), rules: { 'fs__*': 'deny' } })
-      .source,
-    'remembered',
-  )
+  // Guard: no remembered "always allow" answers a rule - 'deny' refuses, 'ask' asks every time.
+  const remembered = new Set(['fs__rm'])
+  for (const mode of ['autopilot', 'ask-writes', 'ask-all', 'read-only'] as const) {
+    assert.deepEqual(
+      decideToolPermission({ ...base, mode, remembered, rules: { 'fs__*': 'deny' } }),
+      { permission: 'deny', source: 'rule', rule: 'fs__*' },
+    )
+    assert.deepEqual(
+      decideToolPermission({ ...base, mode, remembered, rules: { fs__rm: 'ask' } }),
+      { permission: 'ask', source: 'rule', rule: 'fs__rm' },
+    )
+  }
+  // Guard: nor does it outrank the mode's refusal of a write.
+  assert.deepEqual(decideToolPermission({ ...base, mode: 'read-only', remembered }), {
+    permission: 'deny',
+    source: 'mode',
+  })
+  // Without a rule or a refusal it answers what the mode would ask.
+  assert.equal(decideToolPermission({ ...base, remembered }).source, 'remembered')
   assert.deepEqual(decideToolPermission({ ...base, rules: { 'fs__*': 'deny' } }), {
     permission: 'deny',
     source: 'rule',
@@ -131,6 +145,62 @@ test('approval gate: ask -> onRequest; remember skips later asks; events in orde
   )
   assert.equal((events[1] as { automatic: boolean }).automatic, false)
   assert.ok(gate.remembered.has('db__write'))
+})
+
+test('approval gate: guard - an \'ask\' rule asks every time, "always allow" or not, under autopilot too; the request says a rule asked', async () => {
+  const requests: IToolApprovalRequest[] = []
+  const events: AgentEvent[] = []
+  const gate = createApprovalController({
+    mode: 'autopilot',
+    rules: { 'db__*': 'ask' },
+    onRequest: (req) => {
+      requests.push(req)
+      return { approved: true, remember: true }
+    },
+  })
+  await inRun(events, async () => {
+    await gate.gate('db__write', {}, { readOnly: false })
+    await gate.gate('db__write', {}, { readOnly: false })
+  })
+  assert.equal(requests.length, 2, 'asked again: no grant answers the rule')
+  assert.deepEqual(
+    requests.map((r) => r.rule),
+    ['db__*', 'db__*'],
+  )
+  const requested = events.filter((e) => e.type === 'tool.approval-requested')
+  assert.deepEqual(
+    requested.map((e) => (e as { rule?: string }).rule),
+    ['db__*', 'db__*'],
+  )
+  // A request the mode asks carries none.
+  const plain: IToolApprovalRequest[] = []
+  const byMode = createApprovalController({
+    mode: 'ask-all',
+    onRequest: (req) => {
+      plain.push(req)
+      return true
+    },
+  })
+  await inRun([], () => byMode.gate('db__write', {}, { readOnly: false }))
+  assert.equal(plain[0].rule, undefined)
+})
+
+test('approval gate: guard - read-only refuses a write it was given "always allow" for', async () => {
+  let asked = 0
+  const gate = createApprovalController({
+    mode: 'ask-all',
+    onRequest: () => {
+      asked += 1
+      return { approved: true, remember: true }
+    },
+  })
+  await inRun([], () => gate.gate('db__write', {}, { readOnly: false }))
+  gate.setMode('read-only')
+  await assert.rejects(
+    inRun([], () => gate.gate('db__write', {}, { readOnly: false })),
+    ToolDeniedError,
+  )
+  assert.equal(asked, 1)
 })
 
 test('approval gate: denials throw ToolDeniedError; automatic ones say so', async () => {

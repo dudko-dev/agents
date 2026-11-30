@@ -61,6 +61,7 @@ const record = (over: Partial<McpServerRecord> = {}): McpServerRecord => ({
   enabled: true,
   skills: false,
   apps: false,
+  toolPermissions: {},
   ...over,
 })
 
@@ -336,12 +337,14 @@ describe("a server's apps (MCP Apps)", () => {
     // The router hands a frame the connection of a server whose apps are on, and nothing else.
     assert.match(
       manager,
-      /mcpAppsRouter\(\(server\) => \{\s*const record = this\.records\.find\(\(r\) => r\.name === server\)\s*return record\?\.apps \? this\.live\.get\(record\.id\)\?\.connection : undefined\s*\}\)/,
+      /mcpAppsRouter\(\(server\) => \{\s*const record = this\.records\.find\(\(r\) => r\.name === server\)\s*const connection = record\?\.apps \? this\.live\.get\(record\.id\)\?\.connection : undefined\s/,
     )
     assert.match(
       manager,
       /\.\.\.\(this\.records\.some\(\(r\) => r\.apps && r\.enabled\) \? \{ apps: this\.appsRouter \} : \{\}\),/,
     )
+    // …with the tools the person blocked taken out of the app's reach (`guardAppCalls`).
+    assert.match(manager, /apps: guardAppCalls\(connection\.apps, \(s, name\) =>/)
   })
   test('the sandbox page: one https origin on another site, and the only source frame-src allows', () => {
     assert.equal(APP_SANDBOX.url, `${APP_SANDBOX_ORIGIN}/sandbox/v1`)

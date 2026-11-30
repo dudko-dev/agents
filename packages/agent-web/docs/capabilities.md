@@ -663,16 +663,21 @@ agent.setToolApprovalMode('autopilot') // the "autopilot" switch, live — even 
 | `ask-all` | ask | ask |
 | `read-only` | run | refused (no prompt) |
 
-Decision order per call: a tool the user chose to **always allow**
-(`remember: true`) → the most specific `rules` entry (an exact name, else the
-longest glob — rules apply even under autopilot) → the mode. A tool is
+Decision order per call: the most specific `rules` entry (an exact name, else the
+longest glob — rules apply even under autopilot: `'deny'` refuses, `'ask'` asks
+EVERY time, `'allow'` runs) → the mode refusing it (`read-only`, a tool that may
+write) → a tool the user chose to **always allow** (`remember: true`) → the mode.
+No "always allow" answers a rule or outranks a refusal: "ask every time" means
+every time, and a host that sets a rule later still has it. A request a rule asked
+carries `rule` (its name or pattern), on `onRequest`'s request and on the event, so a
+UI need not offer "Always allow" there (the React package's card does not). A tool is
 read-only when its MCP server says so (`annotations.readOnlyHint`) or you marked
 it: `defineTool({ readOnly: true, … })` / `markReadOnly(tool)`. Unknown counts as
 "may write".
 
 A denied call fails with `ToolDeniedError` ("…do not retry it…"), so the model
 sees the refusal and the replanner can route around it. Events:
-`tool.approval-requested { id, name, input, readOnly }` (only when someone is
+`tool.approval-requested { id, name, input, readOnly, rule? }` (only when someone is
 asked) and `tool.approval-resolved { id, name, approved, reason, automatic }`.
 The gate runs inside each tool's `execute`, so it covers native and prompted
 tool-calling, MCP tools and host tools called by subagents alike.
@@ -1186,7 +1191,21 @@ This package is the data side of a host; drawing the app is a UI's (the React pa
 | - | `true` | `'on'` | as above |
 | `true` | any | `'on'` | as above, for this server alone |
 | `false` | any | `'declined'` | the extension is NOT declared to it; `_meta.ui` is read for `visibility` only: a tool for its app only is mounted for nobody (it is for an app that will never run here); every other tool is the model's as a plain tool - no `McpCatalogEntry.app`, no `mcp.app`; `readUiResource`, `appTool`, `readResource` and `callAppTool` refuse it before anything is sent |
-| - | - / `false` | `'off'` | MCP Apps unknown: nothing declared, `_meta` not read, every tool mounted - the wire and the tools of before |
+| - | - / `false` | `'off'` | MCP Apps unknown: nothing declared, `_meta` not used, every tool mounted - the wire and the tools of before |
+
+**Every tool, for a host's settings.** `ConnectedMcp.listed` is every tool each server listed,
+mounted or not - in every mode: a tool for its app only (`mounted: false`, `appCallable` when an
+app may call it), one skipped for its name -, with the key the consent rules match, `title`,
+`readOnly`, `destructive` (MCP's default: true for a tool that is not read-only unless
+`destructiveHint` is `false`; never for a read-only tool, where the hint means nothing) and
+`app`, the `ui://` URI it declares. **A key is one tool's**: a tool that is not mounted gets its
+key after the mounted ones, so one for its app only whose name sanitizes to a mounted tool's
+(`flights.refresh` beside `flights_refresh`) is `wx__flights_refresh_2` - the mounted names are
+what they were, and a rule (or an app's grant) for one never matches the other. It is the key
+`apps.appTool` gives too. `_meta.ui` is read for that
+description in every mode, `'off'` included; it changes nothing of what is declared, mounted,
+emitted or sent. A host shows it, and turns a person's choices into `toolApproval.rules` by
+`key` (the app at agent.dudko.dev does: Settings → MCP servers).
 
 **A file an app links to.** The draft revision's `ui/download-file` lets an app hand the host a
 `ResourceLink`; "the host can retrieve the content directly from the URI". This package never
@@ -1238,10 +1257,12 @@ included; on 2026-07-28 it does not). It does not ask the user: consent is the a
   `options.remembered` when the host passes a `Set` (the gate reads and adds to it, so a new
   agent given the same set keeps the grant - the React package's `useAgent` keeps one for the
   page's life), else in a set of this agent's;
-- a grant never outranks a refusal: a `'deny'` rule and `'read-only'` (for a write) are decided
-  BEFORE it, so a rule or a mode the host sets later - on a rebuilt agent given the same set, or
-  with `setToolApprovalMode` - still refuses. An `'ask'` rule is answered by it ("Always allow"
-  was the answer to that question).
+- a grant never answers a rule nor outranks a refusal: a `'deny'` rule, `'read-only'` (for a
+  write) and an `'ask'` rule are decided BEFORE it - the gate's one order, the same as for the
+  model's calls -, so a rule or a mode the host sets later - on a rebuilt agent given the same
+  set, or with `setToolApprovalMode` - still refuses, and an `'ask'` rule asks every time (its
+  request carries `rule`). A grant given before answered the mode's question, not "ask every
+  time".
 
 The request (`ToolApprovalRequest`, and the `tool.approval-requested` event) carries
 `app: { server, tool, resourceUri }`: a UI says the APP asks. `name` is the key the rules match

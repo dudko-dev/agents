@@ -401,6 +401,8 @@ const da: Catalog = {
     'Filer: tilføjet {added} (heraf {renamed} ved siden af en fil med samme navn), fandtes allerede {same}.',
   'bk.res.skills': 'Færdigheder: tilføjet {added}, erstattet {replaced}, dine beholdt {kept}.',
   'bk.res.mcp': 'MCP-servere: tilføjet {added}, fandtes allerede {kept}.',
+  'bk.res.mcpAllow':
+    'De gendannede MCP-servere bringer “Tillad altid” tilbage for nogle af deres værktøjer ({count}). Tjek dem under Indstillinger, MCP-servere.',
   'bk.res.memory': 'Noter: {added} tilføjet, {kept} var her allerede.',
   'bk.res.memoryFull': 'Noterne er fulde: {count} udeladt.',
   'bk.res.lessons': 'Lektioner: {added} tilføjet, {kept} var her allerede.',
@@ -685,6 +687,9 @@ const da: Catalog = {
   'mcp.notConnected': 'Ikke forbundet',
   'mcp.use': 'Brug serveren {name}',
   'mcp.reconnect': 'Forbind igen',
+  'mcp.refresh': 'Opdater værktøjer',
+  'mcp.refreshHint':
+    'Læser serverens værktøjer, færdigheder og apps igen over den samme forbindelse: intet nyt login, og en chat, der svarer, beholder sine værktøjer, til den er færdig. Kan serveren ikke vise dem igen, forbindes den forfra: dens værktøjer er væk et øjeblik, og et kald i mellemtiden kan mislykkes.',
   'mcp.remove': 'Fjern',
   'mcp.removeConfirm': 'Fjern {name} fra denne enhed sammen med dens headere og login?',
   'mcp.signIn': 'Log ind',
@@ -692,7 +697,35 @@ const da: Catalog = {
   'mcp.tools': 'Værktøjer: {count}',
   'mcp.readOnly': 'skrivebeskyttet',
   'mcp.toolsNote':
-    'Et værktøj, der ikke er markeret som skrivebeskyttet, spørger dig, før det kører.',
+    'Hvert værktøj følger chattens tilladelsestilstand (nu: {mode}), medmindre du giver det sin egen tilladelse. Dens apps kald følger samme tilstand. “Spørg altid” spørger hver gang, også i Auto, også for apps. Blokeret: assistenten får det ikke tilbudt, og dets apps kald afvises. En ændring gælder fra næste besked.',
+  'mcp.tool.appOnly': 'kun til appen',
+  'mcp.tool.destructive': 'kan slette data',
+  'mcp.tool.hasApp': 'har en brugerflade',
+  'mcp.tool.appOff': 'Dens brugerflade vises ikke: apps er slået fra for denne server.',
+  'mcp.perm.for': 'Tilladelse for {name}',
+  'mcp.perm.mode': 'Efter tilstand',
+  'mcp.perm.allow': 'Tillad altid',
+  'mcp.perm.ask': 'Spørg altid',
+  'mcp.perm.deny': 'Bloker',
+  'mcp.perm.warn':
+    'Dette værktøj kan slette eller ændre data på serveren. Med “Tillad altid” kører det uden at spørge, i alle tilstande.',
+  'mcp.perm.warnConfirm': 'Tillad alligevel',
+  'mcp.perm.badName':
+    'Der kan ikke gemmes en tilladelse for dette værktøjs navn (for langt eller med tegn, der ikke kan gemmes), så det følger tilstanden.',
+  'mcp.perm.full':
+    'Denne server har allerede {max} egne tilladelser. Sæt først én tilbage til “Efter tilstand”.',
+  'mcp.perm.notListed':
+    'Serveren viser ikke dette værktøj nu. Opdater dens værktøjer, og prøv igen.',
+  'mcp.perm.shared':
+    'Et andet værktøj på denne server har samme navn for assistenten: den strengeste af deres to tilladelser gælder for begge.',
+  'mcp.perm.kept':
+    'Værktøjer, som serveren ikke viser nu, men som har en tilladelse: {count}. Deres “Spørg altid” og “Bloker” gælder igen, hvis den viser dem; en “Tillad altid” forsvinder med sit værktøj.',
+  'mcp.perm.forget': 'Glem dem',
+  'mcp.now.assistant': 'Nu, for assistenten: {what}',
+  'mcp.now.app': 'Nu, for dens app: {what}',
+  'mcp.effect.runs': 'kører uden at spørge',
+  'mcp.effect.asks': 'spørger dig først',
+  'mcp.effect.blocked': 'blokeret',
   'mcp.skills': 'Færdigheder fra denne server',
   'mcp.skillsFor': 'Færdigheder fra serveren {name}',
   'mcp.skillsNote':
@@ -700,7 +733,7 @@ const da: Catalog = {
   'mcp.apps': 'Apps fra denne server',
   'mcp.appsFor': 'Apps fra serveren {name}',
   'mcp.appsNote':
-    'Et værktøjs egen brugerflade, vist i chatten i en afskærmet ramme på et andet websted (agent-demo-apps.dudko.workers.dev): den kan ikke læse denne chat, dine nøgler eller dine filer. Dens værktøjer følger den tilladelse, du har valgt for værktøjer: under Auto kører de uden at spørge, under Spørg venter en ændring på dit svar, og under Kun læsning bliver den afvist. Slået fra som standard.',
+    'Et værktøjs egen brugerflade, vist i chatten i en afskærmet ramme på et andet websted (agent-demo-apps.dudko.workers.dev): den kan ikke læse denne chat, dine nøgler eller dine filer. Dens værktøjer følger den tilladelse, du har valgt for værktøjer: under Auto kører de uden at spørge, under Spørg venter en ændring på dit svar, og under Kun læsning bliver den afvist. En tilladelse, du giver et enkelt værktøj på listen nedenfor, går forud for tilstanden. Slået fra som standard.',
   'mcp.questionsNote':
     'Under et værktøjskald kan en server bede dig udfylde en formular. Dit svar går kun til den server: aldrig til assistenten, og det gemmes ikke.',
   'mcp.err.url':

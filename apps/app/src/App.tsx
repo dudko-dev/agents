@@ -647,6 +647,7 @@ export const App = ({
           onTab={setSettingsTab}
           skillsOff={settings.skillsOff}
           onSkillsOff={setSkillsOff}
+          approvalMode={settings.approvalMode}
           memory={settings.memory}
           onMemory={setMemory}
           localSearch={settings.localSearch}

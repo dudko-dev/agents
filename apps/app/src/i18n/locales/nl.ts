@@ -410,6 +410,8 @@ const nl: Catalog = {
   'bk.res.skills':
     'Vaardigheden: toegevoegd {added}, vervangen {replaced}, die van jou behouden {kept}.',
   'bk.res.mcp': 'MCP-servers: toegevoegd {added}, al aanwezig {kept}.',
+  'bk.res.mcpAllow':
+    'De herstelde MCP-servers brengen ‘Altijd toestaan’ terug voor een deel van hun tools ({count}). Controleer ze in Instellingen, MCP-servers.',
   'bk.res.memory': 'Notities: {added} toegevoegd, {kept} waren er al.',
   'bk.res.memoryFull': 'De notities zijn vol: {count} weggelaten.',
   'bk.res.lessons': 'Lessen: {added} toegevoegd, {kept} waren er al.',
@@ -703,6 +705,9 @@ const nl: Catalog = {
   'mcp.notConnected': 'Niet verbonden',
   'mcp.use': 'De server {name} gebruiken',
   'mcp.reconnect': 'Opnieuw verbinden',
+  'mcp.refresh': 'Tools vernieuwen',
+  'mcp.refreshHint':
+    'Leest de tools, skills en apps van de server opnieuw via dezelfde verbinding: geen nieuwe aanmelding, en een chat die antwoordt houdt zijn tools tot hij klaar is. Kan de server ze niet opnieuw opgeven, dan wordt hij van voren af aan verbonden: zijn tools zijn even weg, en een aanroep op dat moment kan mislukken.',
   'mcp.remove': 'Verwijderen',
   'mcp.removeConfirm': '{name} van dit apparaat verwijderen, met zijn headers en aanmelding?',
   'mcp.signIn': 'Inloggen',
@@ -710,7 +715,35 @@ const nl: Catalog = {
   'mcp.tools': 'Tools: {count}',
   'mcp.readOnly': 'alleen-lezen',
   'mcp.toolsNote':
-    'Een tool die niet als alleen-lezen is gemarkeerd, vraagt het je voordat hij draait.',
+    'Elke tool volgt de toestemmingsmodus van de chat (nu: {mode}), tenzij je hem een eigen toestemming geeft. De aanroepen van zijn app volgen dezelfde modus. ‘Altijd vragen’ vraagt elke keer, ook bij Auto, ook voor apps. Geblokkeerd: de assistent krijgt hem niet aangeboden en aanroepen van zijn app worden geweigerd. Een wijziging geldt vanaf het volgende bericht.',
+  'mcp.tool.appOnly': 'alleen voor de app',
+  'mcp.tool.destructive': 'kan gegevens wissen',
+  'mcp.tool.hasApp': 'heeft een interface',
+  'mcp.tool.appOff': 'De interface wordt niet getoond: apps staan uit voor deze server.',
+  'mcp.perm.for': 'Toestemming voor {name}',
+  'mcp.perm.mode': 'Volgens modus',
+  'mcp.perm.allow': 'Altijd toestaan',
+  'mcp.perm.ask': 'Altijd vragen',
+  'mcp.perm.deny': 'Blokkeren',
+  'mcp.perm.warn':
+    'Deze tool kan gegevens op de server wissen of wijzigen. Met ‘Altijd toestaan’ draait hij zonder te vragen, in elke modus.',
+  'mcp.perm.warnConfirm': 'Toch toestaan',
+  'mcp.perm.badName':
+    'Voor de naam van deze tool kan geen toestemming worden bewaard (te lang, of met tekens die niet kunnen worden opgeslagen), dus hij volgt de modus.',
+  'mcp.perm.full':
+    'Deze server heeft al {max} eigen toestemmingen. Zet er eerst een terug op ‘Volgens modus’.',
+  'mcp.perm.notListed':
+    'De server geeft deze tool nu niet op. Vernieuw de tools en probeer het opnieuw.',
+  'mcp.perm.shared':
+    'Een andere tool van deze server heeft voor de assistent dezelfde naam: de strengste van hun twee toestemmingen geldt voor beide.',
+  'mcp.perm.kept':
+    'Tools die de server nu niet opgeeft en die een toestemming houden: {count}. Hun ‘Altijd vragen’ en ‘Blokkeren’ gelden weer als hij ze opgeeft; een ‘Altijd toestaan’ verdwijnt met zijn tool.',
+  'mcp.perm.forget': 'Vergeten',
+  'mcp.now.assistant': 'Nu, voor de assistent: {what}',
+  'mcp.now.app': 'Nu, voor zijn app: {what}',
+  'mcp.effect.runs': 'draait zonder te vragen',
+  'mcp.effect.asks': 'vraagt het je eerst',
+  'mcp.effect.blocked': 'geblokkeerd',
   'mcp.skills': 'Vaardigheden van deze server',
   'mcp.skillsFor': 'Vaardigheden van de server {name}',
   'mcp.skillsNote':
@@ -718,7 +751,7 @@ const nl: Catalog = {
   'mcp.apps': 'Apps van deze server',
   'mcp.appsFor': 'Apps van de server {name}',
   'mcp.appsNote':
-    'De eigen interface van een tool, in de chat getoond in een afgeschermd frame op een andere site (agent-demo-apps.dudko.workers.dev): die kan deze chat, je sleutels en je bestanden niet lezen. De tools volgen de toestemming die je voor tools hebt gekozen: onder Auto draaien ze zonder te vragen, onder Vragen wacht een wijziging op je antwoord en onder Alleen lezen wordt die geweigerd. Standaard uit.',
+    'De eigen interface van een tool, in de chat getoond in een afgeschermd frame op een andere site (agent-demo-apps.dudko.workers.dev): die kan deze chat, je sleutels en je bestanden niet lezen. De tools volgen de toestemming die je voor tools hebt gekozen: onder Auto draaien ze zonder te vragen, onder Vragen wacht een wijziging op je antwoord en onder Alleen lezen wordt die geweigerd. Een toestemming die je een tool in de lijst hieronder geeft, gaat voor de modus. Standaard uit.',
   'mcp.questionsNote':
     'Tijdens een toolaanroep kan een server je vragen een formulier in te vullen. Je antwoord gaat alleen naar die server: nooit naar de assistent, en het wordt niet bewaard.',
   'mcp.err.url':

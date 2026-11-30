@@ -40,3 +40,25 @@ export const CONSENT_RULES: Readonly<Record<string, ToolPermission>> = Object.fr
 
 /** The tool a replaced file is asked as: the consent card shows the path. */
 export const REPLACE_TOOL = 'fs_write'
+
+/**
+ * The agent's `toolApproval.rules`: the person's per-tool choices for their MCP servers
+ * (`McpSnapshot.rules`, built by `mcp/permissions.ts`) with `CONSENT_RULES` over them. The second
+ * guard of that boundary: a server's rule is ONE exact `server__tool` name (it has the `__` no
+ * tool of the app or the core has, and no `*`), never one of the run's own tools (`own`), never
+ * a name of `CONSENT_RULES` - so no choice in Settings touches a built-in. `tests/consent.test.ts`.
+ */
+export const agentRules = (
+  mcp: Readonly<Record<string, ToolPermission>>,
+  own: Iterable<string>,
+): Record<string, ToolPermission> => {
+  const mine = new Set(own)
+  const out: Record<string, ToolPermission> = {}
+  for (const [name, permission] of Object.entries(mcp)) {
+    if (!name.includes('__') || name.startsWith('__') || name.includes('*')) continue
+    if (mine.has(name) || Object.hasOwn(CONSENT_RULES, name)) continue
+    if (permission !== 'allow' && permission !== 'ask' && permission !== 'deny') continue
+    out[name] = permission
+  }
+  return { ...out, ...CONSENT_RULES }
+}
