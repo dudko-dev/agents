@@ -83,6 +83,15 @@ every name it exported before (its `tests/exports.test.ts` pins the list).
   built to make a regex crawl.
 - `src/follow-scroll.ts` — `followsAfterScroll` / `followsAfterResize`: when the transcript keeps
   following an answer (a move up by the person, however small, stops it).
+- `src/dom-root.ts` — where a component lives: its shadow root or its document (`rootOf`,
+  `activeElementOf`, `deepActiveElement`, `nothingFocused`, `composedContains`, `eventTargetOf`,
+  `isEventInside`, `deepElementFromPoint`, `shadowRootsAround`, `listenScrollAround`,
+  `portalHostOf`). Reads the DOM, makes nothing; structural (`nodeType`, `host`), tested on a fake
+  DOM (`tests/dom-root.test.ts`). Each answers in the light DOM EXACTLY what the `document` call
+  it replaces did (`isEventInside`: `node.contains(target)` unless the target was retargeted) - the
+  React package's full browser suite holds that. The cover check of `ArmedButton` and the
+  full-screen gesture read through them: a change here is a change to those guards - mutation
+  checks in both modes (the React package's `CLAUDE.md`, "Inside a shadow root").
 - `src/prompt-arming.ts` — `createPromptArming`: a "yes" to an MCP App counts only after 500 ms
   shown, uncovered and still, and from a press that began after that.
 - `src/approval-queue.ts`, `src/questions.ts`, `src/elicitation.ts` — the consent queue, the
