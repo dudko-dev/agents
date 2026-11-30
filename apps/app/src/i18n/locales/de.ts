@@ -14,6 +14,9 @@ const de: Catalog = {
   'prov.deepseek': 'DeepSeek-Modelle.',
   'prov.qwen': 'Qwen-Modelle von Alibaba Cloud.',
   'prov.kimi': 'Kimi-Modelle von Moonshot AI.',
+  'prov.local':
+    'Ihr eigener Server: Ollama, LM Studio, llama.cpp, vLLM. Meist ohne Schlüssel; läuft er auf diesem Computer, verlässt nichts den Computer.',
+  'prov.localName': 'Lokaler Server',
   'key.title': '{provider} verbinden',
   'key.apiKey': 'API-Schlüssel',
   'key.getKey': 'Woher bekomme ich einen Schlüssel?',
@@ -27,10 +30,52 @@ const de: Catalog = {
   'key.required': 'Bitte füllen Sie dieses Feld aus.',
   'key.region': 'Region',
   'key.regionHint': 'Ein Schlüssel funktioniert nur in der Region, in der er erstellt wurde.',
+  'key.baseUrl': 'Serveradresse',
+  'key.baseUrlHint':
+    'Seine OpenAI-kompatible Adresse. Einfaches http nur auf localhost oder 127.0.0.1.',
+  'key.apiKeyOptional': 'API-Schlüssel (optional)',
+  'key.apiKeyOptionalHint':
+    'Nur wenn der Server einen verlangt. Er wird nur an diese Adresse gesendet.',
+  'key.window': 'Kontextfenster (Token)',
+  'key.windowHint':
+    'Geben Sie das Fenster an, mit dem der Server gestartet wurde (wie, steht in der Hilfe unten). Leer: was der Server angibt, sonst 4.096.',
+  'key.tools': 'Werkzeugaufrufe',
+  'key.toolsHint': 'Im Zweifel die erste Option behalten: Sie funktioniert mit jedem Modell.',
+  'key.images': 'Bilder',
   'region.international': 'International',
   'region.singapore': 'International (Singapur)',
   'region.china': 'China',
   'region.beijing': 'China (Peking)',
+  'opt.toolsPrompted': 'Über Anweisungen (jedes Modell)',
+  'opt.toolsNative': 'Natives Function Calling',
+  'opt.imagesNo': 'Die Modelle lesen nur Text',
+  'opt.imagesYes': 'Die Modelle lesen auch Bilder',
+  'local.note':
+    'Zur Prüfung der Adresse fragt die App den Server nach seiner Modellliste. Danach werden Adresse und Schlüssel verschlüsselt in diesem Browser gespeichert.',
+  'local.test': 'Verbindung testen',
+  'local.testing': 'Wird getestet…',
+  'local.testOk': 'Der Server unter {url} antwortet. Modelle: {count} - {models}',
+  'local.help.title': 'So starten Sie Ihren Server für diese Seite',
+  'local.help.intro':
+    'Die App ruft den Server direkt von dieser Seite auf: Nichts läuft über Dritte. Starten Sie den Server, erlauben Sie ihm diese Seite ({origin}) und geben Sie oben seine Adresse ein.',
+  'local.help.address': 'Adresse:',
+  'local.help.allow': 'Diese Seite erlauben:',
+  'local.help.ollamaMac': 'macOS-App: Führen Sie dies aus und starten Sie Ollama dann neu:',
+  'local.help.ollamaLinux':
+    'Linux-Dienst: Führen Sie systemctl edit ollama.service aus, fügen Sie diese Zeile unter [Service] ein, dann systemctl daemon-reload, und starten Sie Ollama neu:',
+  'local.help.lmstudioApp':
+    'In der App: Developer → Server Settings → Enable CORS. Oder starten Sie den Server so:',
+  'local.help.llamaNote':
+    'Er erlaubt jede Seite, außer er läuft mit --tools, --agent oder MCP; neuere Builds lauschen auf Port 9931.',
+  'local.help.window':
+    'Tragen Sie das Kontextfenster ein, das der Server wirklich nutzt (Ollama: OLLAMA_CONTEXT_LENGTH, llama-server: -c, vLLM: --max-model-len).',
+  'local.help.permission':
+    'Chrome, Edge und Firefox fragen eventuell, ob diese Website Geräte in Ihrem Netzwerk erreichen darf: Erlauben Sie es.',
+  'local.help.safari':
+    'Safari (Mac, iPhone, iPad) lässt keine Website einen Server auf Ihrem Computer erreichen: Nutzen Sie Chrome, Edge oder Firefox.',
+  'local.help.lan':
+    'Einen Server auf einem anderen Computer Ihres Netzwerks (http://192.168…) lehnen Browser und die Sicherheitsrichtlinie der App ab: Geben Sie ihm eine https-Adresse.',
+  'local.help.more': 'Mehr in der Anleitung der App',
   'err.unauthorized':
     'Der Anbieter hat den Schlüssel nicht akzeptiert (401). Prüfen Sie, ob er vollständig kopiert wurde.',
   'err.forbidden': 'Der Schlüssel hat dafür keine Berechtigung (403). Prüfen Sie seine Rechte.',
@@ -51,6 +96,27 @@ const de: Catalog = {
   'err.badResponse': 'Der Anbieter hat anders geantwortet, als die App erwartet hat.',
   'err.invalidCredential':
     'Einige Angaben haben nicht die Form, die der Anbieter verwendet. Bitte prüfen Sie sie und versuchen Sie es erneut.',
+  'err.localUnreachable':
+    'Unter {url} hat nichts geantwortet. Prüfen Sie, ob der Server unter dieser Adresse und diesem Port läuft. In Safari kann eine Website Ihren Computer nicht erreichen: Nutzen Sie Chrome, Edge oder Firefox.',
+  'err.localCors':
+    'Der Server unter {url} hat geantwortet, diese Seite aber abgelehnt (CORS). Erlauben Sie ihm {origin} - {fix} - und starten Sie ihn neu.',
+  'err.localBlocked':
+    'Der Browser lässt diese Website {url} nicht erreichen. Erlauben Sie in den Website-Einstellungen (neben der Adressleiste) den Zugriff auf Ihr Netzwerk bzw. dieses Gerät und versuchen Sie es erneut.',
+  'err.localUrlInvalid':
+    'Das ist keine Serveradresse. Geben Sie z. B. http://localhost:11434/v1 ein.',
+  'err.localUrlScheme': 'Nur http://- und https://-Adressen sind möglich.',
+  'err.localUrlInsecure':
+    'Einfaches http geht nur mit localhost oder 127.0.0.1 (dieser Computer): Anderswo lehnen Browser es von einer https-Seite ab, ebenso die Sicherheitsrichtlinie der App. Für einen Server auf einem anderen Computer nutzen Sie https.',
+  'err.localUrlUserinfo':
+    'Kein Benutzername oder Passwort in die Adresse: Geben Sie den Schlüssel in sein eigenes Feld ein.',
+  'err.localUrlQuery': 'Geben Sie die Adresse ohne ? oder # ein.',
+  'err.localUrlOutside':
+    'Die App hat keine Anfrage außerhalb der Adresse des Servers ({base}) gesendet: Nur diese Adresse erhält den Schlüssel.',
+  'err.localWindow': 'Das Kontextfenster ist eine Anzahl Token, ab 2.048.',
+  'err.localNoModels':
+    'Der Server antwortet, nennt aber kein Chatmodell. Laden Sie zuerst eines (zum Beispiel ollama pull llama3.2).',
+  'err.localRun':
+    'Ihr lokaler Server hat nicht geantwortet. Prüfen Sie, ob er noch läuft und diese Seite erlaubt (Einstellungen → Anbieter → Lokaler Server).',
   'err.run':
     'Die Antwort konnte nicht fertiggestellt werden. Versuchen Sie es erneut; passiert es wieder, prüfen Sie den Anbieter und seine Modelle in den Einstellungen.',
   'tiers.title': 'Modelle',

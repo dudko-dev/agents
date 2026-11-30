@@ -26,6 +26,9 @@ export const en = {
   'prov.deepseek': 'DeepSeek models.',
   'prov.qwen': 'Qwen models from Alibaba Cloud.',
   'prov.kimi': 'Kimi models from Moonshot AI.',
+  'prov.local':
+    'Your own server: Ollama, LM Studio, llama.cpp, vLLM. Usually no key; on this computer, nothing leaves it.',
+  'prov.localName': 'Local server',
 
   // ── the key form ──
   'key.title': 'Connect {provider}',
@@ -41,10 +44,50 @@ export const en = {
   'key.required': 'Fill in this field.',
   'key.region': 'Region',
   'key.regionHint': 'A key works only in the region where it was made.',
+  'key.baseUrl': 'Server address',
+  'key.baseUrlHint': 'Its OpenAI-compatible address. Plain http only at localhost or 127.0.0.1.',
+  'key.apiKeyOptional': 'API key (optional)',
+  'key.apiKeyOptionalHint': 'Only if the server asks for one. It is sent to this address only.',
+  'key.window': 'Context window (tokens)',
+  'key.windowHint':
+    'Set it to the window the server was started with (the help below says how). Empty: what the server lists, else 4,096.',
+  'key.tools': 'Tool calls',
+  'key.toolsHint': 'If unsure, keep the first: it works with any model.',
+  'key.images': 'Pictures',
   'region.international': 'International',
   'region.singapore': 'International (Singapore)',
   'region.china': 'China',
   'region.beijing': 'China (Beijing)',
+  'opt.toolsPrompted': 'Through instructions (any model)',
+  'opt.toolsNative': 'Native function calling',
+  'opt.imagesNo': 'The models read text only',
+  'opt.imagesYes': 'The models also read pictures',
+  'local.note':
+    'To check the address, the app asks the server for its list of models. Then the address and the key are stored encrypted in this browser.',
+  'local.test': 'Test connection',
+  'local.testing': 'Testing…',
+  'local.testOk': 'The server at {url} answers. Models: {count} - {models}',
+  'local.help.title': 'How to start your server for this page',
+  'local.help.intro':
+    'The app calls the server straight from this page: nothing goes through anyone else. Start the server, let it accept this page ({origin}), then enter its address above.',
+  'local.help.address': 'Address:',
+  'local.help.allow': 'Let it accept this page:',
+  'local.help.ollamaMac': 'macOS app: run this, then restart Ollama:',
+  'local.help.ollamaLinux':
+    'Linux service: run systemctl edit ollama.service, add this line under [Service], then systemctl daemon-reload and restart Ollama:',
+  'local.help.lmstudioApp':
+    'In the app: Developer → Server Settings → Enable CORS. Or start the server with:',
+  'local.help.llamaNote':
+    'It accepts every page unless it runs with --tools, --agent or MCP; newer builds listen on port 9931.',
+  'local.help.window':
+    'Set the context window to the one the server really uses (Ollama: OLLAMA_CONTEXT_LENGTH, llama-server: -c, vLLM: --max-model-len).',
+  'local.help.permission':
+    'Chrome, Edge and Firefox may ask whether this site may reach devices on your network: allow it.',
+  'local.help.safari':
+    'Safari (Mac, iPhone, iPad) does not let a website reach a server on your computer: use Chrome, Edge or Firefox.',
+  'local.help.lan':
+    'A server on another computer of your network (http://192.168…) is refused by browsers and by the app’s security policy: give it an https address.',
+  'local.help.more': 'More in the app’s guide',
 
   // ── errors, in words ──
   'err.unauthorized': 'The provider did not accept the key (401). Check that it was copied whole.',
@@ -64,6 +107,26 @@ export const en = {
   'err.badResponse': 'The provider answered in a way the app did not expect.',
   'err.invalidCredential':
     'Some of the details are not in the form the provider uses. Check them and try again.',
+  'err.localUnreachable':
+    'Nothing answered at {url}. Check that the server is running on this address and port. In Safari a website cannot reach your computer: use Chrome, Edge or Firefox.',
+  'err.localCors':
+    'The server at {url} answered but refused this page (CORS). Let it accept {origin} - {fix} - and restart it.',
+  'err.localBlocked':
+    'The browser does not let this site reach {url}. Allow access to your network or this device in the site’s settings (next to the address bar), then try again.',
+  'err.localUrlInvalid': 'This is not a server address. Enter one like http://localhost:11434/v1.',
+  'err.localUrlScheme': 'Only http:// and https:// addresses can be used.',
+  'err.localUrlInsecure':
+    'Plain http works only at localhost or 127.0.0.1 (this computer): from an https page browsers refuse it elsewhere, and so does the app’s security policy. For a server on another computer use https.',
+  'err.localUrlUserinfo':
+    'Put no user name or password in the address: enter the key in its own field.',
+  'err.localUrlQuery': 'Enter the address without ? or #.',
+  'err.localUrlOutside':
+    'The app did not send a request outside the server’s address ({base}): only that address gets the key.',
+  'err.localWindow': 'The context window is a number of tokens, from 2,048 up.',
+  'err.localNoModels':
+    'The server answers, but lists no chat model. Pull or load one on it first (for example ollama pull llama3.2).',
+  'err.localRun':
+    'Your local server did not answer. Check that it is still running and accepts this page (Settings → Providers → Local server).',
   'err.run':
     'The answer could not be finished. Try again; if it keeps happening, check the provider and its models in Settings.',
 

@@ -14,6 +14,9 @@ const ptBR: Catalog = {
   'prov.deepseek': 'Modelos DeepSeek.',
   'prov.qwen': 'Modelos Qwen da Alibaba Cloud.',
   'prov.kimi': 'Modelos Kimi da Moonshot AI.',
+  'prov.local':
+    'Seu próprio servidor: Ollama, LM Studio, llama.cpp, vLLM. Em geral sem chave; se ele roda neste computador, nada sai do computador.',
+  'prov.localName': 'Servidor local',
   'key.title': 'Conectar {provider}',
   'key.apiKey': 'Chave de API',
   'key.getKey': 'Onde conseguir uma chave',
@@ -27,10 +30,50 @@ const ptBR: Catalog = {
   'key.required': 'Preencha este campo.',
   'key.region': 'Região',
   'key.regionHint': 'Uma chave só funciona na região em que foi criada.',
+  'key.baseUrl': 'Endereço do servidor',
+  'key.baseUrlHint': 'O endereço compatível com OpenAI. http simples só em localhost ou 127.0.0.1.',
+  'key.apiKeyOptional': 'Chave de API (opcional)',
+  'key.apiKeyOptionalHint': 'Só se o servidor pedir uma. Ela é enviada apenas para este endereço.',
+  'key.window': 'Janela de contexto (tokens)',
+  'key.windowHint':
+    'Informe a janela com que o servidor foi iniciado (a ajuda abaixo diz como). Vazio: o que o servidor informar; senão, 4.096.',
+  'key.tools': 'Chamadas de ferramentas',
+  'key.toolsHint': 'Na dúvida, mantenha a primeira: funciona com qualquer modelo.',
+  'key.images': 'Imagens',
   'region.international': 'Internacional',
   'region.singapore': 'Internacional (Singapura)',
   'region.china': 'China',
   'region.beijing': 'China (Pequim)',
+  'opt.toolsPrompted': 'Por instruções (qualquer modelo)',
+  'opt.toolsNative': 'Chamada de funções nativa',
+  'opt.imagesNo': 'Os modelos só leem texto',
+  'opt.imagesYes': 'Os modelos também leem imagens',
+  'local.note':
+    'Para verificar o endereço, o app pede ao servidor a lista de modelos. Depois, o endereço e a chave são guardados criptografados neste navegador.',
+  'local.test': 'Testar conexão',
+  'local.testing': 'Testando…',
+  'local.testOk': 'O servidor em {url} responde. Modelos: {count} - {models}',
+  'local.help.title': 'Como iniciar seu servidor para esta página',
+  'local.help.intro':
+    'O app chama o servidor direto desta página: nada passa por terceiros. Inicie o servidor, deixe-o aceitar esta página ({origin}) e digite o endereço acima.',
+  'local.help.address': 'Endereço:',
+  'local.help.allow': 'Deixe-o aceitar esta página:',
+  'local.help.ollamaMac': 'App do macOS: execute isto e depois reinicie o Ollama:',
+  'local.help.ollamaLinux':
+    'Serviço do Linux: execute systemctl edit ollama.service, adicione esta linha em [Service], depois systemctl daemon-reload e reinicie o Ollama:',
+  'local.help.lmstudioApp':
+    'No app: Developer → Server Settings → Enable CORS. Ou inicie o servidor com:',
+  'local.help.llamaNote':
+    'Aceita qualquer página, a menos que rode com --tools, --agent ou MCP; versões novas escutam na porta 9931.',
+  'local.help.window':
+    'Informe a janela de contexto que o servidor usa de fato (Ollama: OLLAMA_CONTEXT_LENGTH, llama-server: -c, vLLM: --max-model-len).',
+  'local.help.permission':
+    'Chrome, Edge e Firefox podem perguntar se este site pode acessar dispositivos da sua rede: permita.',
+  'local.help.safari':
+    'O Safari (Mac, iPhone, iPad) não deixa um site acessar um servidor do seu computador: use Chrome, Edge ou Firefox.',
+  'local.help.lan':
+    'Um servidor em outro computador da sua rede (http://192.168…) é recusado pelos navegadores e pela política de segurança do app: dê a ele um endereço https.',
+  'local.help.more': 'Mais no guia do app',
   'err.unauthorized': 'O provedor não aceitou a chave (401). Confira se ela foi copiada inteira.',
   'err.forbidden': 'A chave não tem acesso a isso (403). Confira as permissões dela.',
   'err.rateLimited':
@@ -49,6 +92,27 @@ const ptBR: Catalog = {
   'err.badResponse': 'O provedor respondeu de um jeito que o app não esperava.',
   'err.invalidCredential':
     'Alguns dados não estão no formato usado pelo provedor. Confira e tente de novo.',
+  'err.localUnreachable':
+    'Nada respondeu em {url}. Verifique se o servidor está rodando neste endereço e porta. No Safari um site não consegue acessar seu computador: use Chrome, Edge ou Firefox.',
+  'err.localCors':
+    'O servidor em {url} respondeu, mas recusou esta página (CORS). Deixe-o aceitar {origin} - {fix} - e reinicie-o.',
+  'err.localBlocked':
+    'O navegador não deixa este site acessar {url}. Permita o acesso à sua rede ou a este dispositivo nas configurações do site (ao lado da barra de endereço) e tente de novo.',
+  'err.localUrlInvalid':
+    'Isto não é um endereço de servidor. Digite algo como http://localhost:11434/v1.',
+  'err.localUrlScheme': 'Só é possível usar endereços http:// e https://.',
+  'err.localUrlInsecure':
+    'O http simples só funciona em localhost ou 127.0.0.1 (este computador): em outros lugares os navegadores o recusam a partir de uma página https, e a política de segurança do app também. Para um servidor em outro computador, use https.',
+  'err.localUrlUserinfo':
+    'Não coloque nome de usuário nem senha no endereço: digite a chave no campo dela.',
+  'err.localUrlQuery': 'Digite o endereço sem ? nem #.',
+  'err.localUrlOutside':
+    'O app não enviou nenhuma solicitação fora do endereço do servidor ({base}): só esse endereço recebe a chave.',
+  'err.localWindow': 'A janela de contexto é um número de tokens, a partir de 2.048.',
+  'err.localNoModels':
+    'O servidor responde, mas não tem nenhum modelo de chat. Baixe ou carregue um primeiro (por exemplo, ollama pull llama3.2).',
+  'err.localRun':
+    'Seu servidor local não respondeu. Verifique se ele ainda está rodando e aceita esta página (Configurações → Provedores → Servidor local).',
   'err.run':
     'Não foi possível concluir a resposta. Tente de novo; se continuar acontecendo, confira o provedor e os modelos dele nas configurações.',
   'tiers.title': 'Modelos',
