@@ -238,3 +238,182 @@ test("Listen reads an answer in ITS language (a Russian answer in an English int
   for (const s of said) expect(s.lang.toLowerCase().startsWith('ru'), s.lang).toBe(true)
   await answer.getByRole('button', { name: 'Stop reading' }).click()
 })
+
+/**
+ * A `SpeechRecognition` of the test's own (headless Chromium's would send the voice to
+ * Google): it starts at once, and after `stop()` it waits for `__endDictation(text)` - the words
+ * come and it ends - so the finishing state can be looked at.
+ */
+const fakeRecognition = (page: Page) =>
+  page.addInitScript(() => {
+    const w = window as unknown as Record<string, unknown>
+    // The page's running intervals by delay: the mic's clock must stop with the listening.
+    const running = new Map<number, number>()
+    const setI = window.setInterval.bind(window)
+    const clearI = window.clearInterval.bind(window)
+    window.setInterval = ((fn: TimerHandler, ms?: number, ...rest: unknown[]) => {
+      const id = setI(fn, ms, ...rest)
+      running.set(id, ms ?? 0)
+      return id
+    }) as typeof window.setInterval
+    window.clearInterval = (id?: number) => {
+      if (id !== undefined) running.delete(id)
+      clearI(id)
+    }
+    w.__intervals = (ms: number) => [...running.values()].filter((v) => v === ms).length
+    let current: Record<string, unknown> | undefined
+    class FakeRecognition {
+      lang = ''
+      continuous = false
+      interimResults = false
+      onresult: ((ev: unknown) => void) | null = null
+      onerror: ((ev: unknown) => void) | null = null
+      onend: (() => void) | null = null
+      start() {
+        current = this as unknown as Record<string, unknown>
+        w.__dictation = 'listening'
+      }
+      stop() {
+        w.__dictation = 'stopping'
+      }
+      abort() {
+        w.__dictation = 'aborted'
+        this.onend?.()
+      }
+    }
+    // Chromium has both names now; the hook takes the unprefixed one first.
+    w.SpeechRecognition = FakeRecognition
+    w.webkitSpeechRecognition = FakeRecognition
+    w.__endDictation = (text: string) => {
+      const rec = current as unknown as FakeRecognition | undefined
+      if (!rec) return
+      current = undefined
+      rec.onresult?.({ resultIndex: 0, results: [{ isFinal: true, 0: { transcript: text } }] })
+      rec.onend?.()
+      w.__dictation = 'ended'
+    }
+  })
+
+test('dictation: the mic is unmistakable while it listens - filled, a stop square, the time running - and a tap finishes it', async ({
+  page,
+}) => {
+  await fakeRecognition(page)
+  await mockGemini(page, () => ({ text: 'ok' }))
+  await openWithKey(page)
+  const mic = page.locator('.awr-mic')
+  // Not a toggle: its NAME says what it does (the APG: a name that changes means no aria-pressed).
+  await expect(mic).not.toHaveAttribute('aria-pressed')
+  await expect(mic).toHaveAccessibleName('Dictate (speech to text)')
+  const idle = await mic.evaluate((el) => getComputedStyle(el).backgroundColor)
+  // The 500 ms timers of the page before the mic listens (the clock adds one, only while on).
+  const timers = () =>
+    page.evaluate(() =>
+      (window as never as { __intervals: (ms: number) => number }).__intervals(500),
+    )
+  const baseline = await timers()
+
+  await mic.click()
+  await expect(mic).toHaveClass(/\bis-on\b/)
+  await expect(mic).not.toHaveAttribute('aria-pressed')
+  await expect(mic).toHaveAccessibleName('Listening — tap to finish')
+  await expect(mic).toHaveAttribute('title', 'Stop dictation')
+  // A solid fill, not the idle button's - and it stays so under the pointer (a phone's tap
+  // leaves the button hovered; the shared hover rule used to paint it back).
+  await mic.hover()
+  const on = await mic.evaluate((el) => {
+    const s = getComputedStyle(el)
+    return { bg: s.backgroundColor, ring: getComputedStyle(el, '::after').animationName }
+  })
+  expect(on.bg).not.toBe(idle)
+  // The danger colour itself (the time beside it is written in it), not a hover's grey.
+  const danger = await page.locator('.awr-mic__time').evaluate((el) => getComputedStyle(el).color)
+  expect(on.bg).toBe(danger)
+  expect(on.ring).toBe('awr-mic-ring')
+  await expect(mic.locator('rect')).toHaveCount(1) // the stop square
+  // The time beside it runs.
+  const time = page.locator('.awr-mic__time')
+  await expect(time).toHaveText('0:00')
+  await expect(time).toHaveText('0:01', { timeout: 3000 })
+  await expect(time).toHaveText('0:02', { timeout: 3000 })
+  expect(await timers()).toBe(baseline + 1)
+
+  // The tap: finishing - calm, a spinner, no ring, no time - then the words, and idle again.
+  await mic.click()
+  await expect
+    .poll(() => page.evaluate(() => (window as never as Record<string, string>).__dictation))
+    .toBe('stopping')
+  await expect(mic).toHaveClass(/\bis-busy\b/)
+  await expect(mic).not.toHaveClass(/\bis-on\b/)
+  await expect(mic).not.toHaveAttribute('aria-pressed')
+  await expect(mic).toHaveAttribute('aria-busy', 'true')
+  await expect(mic).toHaveAccessibleName('Transcribing…')
+  await expect(time).toHaveCount(0)
+  // The clock's timer is gone with it: nothing ticks while the words are on their way.
+  await expect.poll(timers).toBe(baseline)
+  expect(await mic.evaluate((el) => getComputedStyle(el, '::after').content)).toBe('none')
+  await page.evaluate(() =>
+    (window as never as { __endDictation: (t: string) => void }).__endDictation('Book a table'),
+  )
+  await expect(page.getByRole('textbox', { name: 'Message' })).toHaveValue('Book a table')
+  await expect(mic).not.toHaveClass(/\bis-(on|busy)\b/)
+  await expect(mic).toHaveAccessibleName('Dictate (speech to text)')
+})
+
+test.describe('dictation with reduced motion', () => {
+  test.use({ reducedMotion: 'reduce' })
+  test('the listening ring stands still', async ({ page }) => {
+    await fakeRecognition(page)
+    await mockGemini(page, () => ({ text: 'ok' }))
+    await openWithKey(page)
+    const mic = page.locator('.awr-mic')
+    await mic.click()
+    await expect(mic).toHaveClass(/\bis-on\b/)
+    const ring = await mic.evaluate((el) => {
+      const s = getComputedStyle(el, '::after')
+      return { name: s.animationName, opacity: s.opacity, content: s.content }
+    })
+    expect(ring).toEqual({ name: 'none', opacity: '1', content: '""' })
+  })
+})
+
+test('dictation on a 320 px phone: the clock beside the mic takes nothing from the message box', async ({
+  page,
+}) => {
+  await fakeRecognition(page)
+  await mockGemini(page, () => ({ text: 'ok' }))
+  await openWithKey(page)
+  await page.setViewportSize({ width: 320, height: 640 })
+  const input = page.getByRole('textbox', { name: 'Message' })
+  const composer = page.locator('.awr-composer2')
+  const mic = page.locator('.awr-mic')
+  // Words already in the box (dictation adds to them): one line nearly full at this width.
+  await input.fill('Book a table for two tonight')
+  const sizes = async () => ({
+    input: Math.round((await input.boundingBox())!.width),
+    composer: Math.round((await composer.boundingBox())!.height),
+    // The page's sideways overflow (the demo's own tabs already overflow at 320 px): the mic and
+    // its clock add none.
+    sideways: await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+  })
+  const before = await sizes()
+  await mic.click()
+  const time = page.locator('.awr-mic__time')
+  await expect(time).toHaveText('0:01', { timeout: 3000 })
+  expect(await sizes()).toEqual(before)
+  // It is seen: inside the composer, left of the button, not over it.
+  const [clock, button, box] = await Promise.all([
+    time.boundingBox(),
+    mic.boundingBox(),
+    composer.boundingBox(),
+  ])
+  expect(clock!.x + clock!.width).toBeLessThanOrEqual(button!.x)
+  expect(clock!.x).toBeGreaterThan(box!.x)
+  expect(clock!.width).toBeGreaterThan(20)
+  // And back: the same box once the words are in.
+  await mic.click()
+  await page.evaluate(() =>
+    (window as never as { __endDictation: (t: string) => void }).__endDictation('at seven'),
+  )
+  await expect(input).toHaveValue('Book a table for two tonight at seven')
+  expect((await sizes()).input).toBe(before.input)
+})

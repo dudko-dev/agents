@@ -256,10 +256,17 @@ export type {
 } from './components/SubagentTree.js'
 export { GeneratedMedia, TranscriptBlock, mediaFamilyOf } from './components/Media.js'
 export type { GeneratedMediaProps, TranscriptBlockProps } from './components/Media.js'
-export { FileChip, FileChips, SourceView, FILE_PREVIEW_CHARS } from './components/FileChips.js'
+export {
+  FileChip,
+  FileChips,
+  NamedFileChips,
+  SourceView,
+  FILE_PREVIEW_CHARS,
+} from './components/FileChips.js'
 export type {
   FileChipProps,
   FileChipsProps,
+  NamedFileChipsProps,
   HtmlPreviewOptions,
   SourceViewProps,
 } from './components/FileChips.js'
@@ -283,6 +290,15 @@ export {
 } from './html-preview.js'
 export type { SandboxedDocumentOptions, SourceToken } from './html-preview.js'
 export { fileKindOf, fileNameOf } from './file-kinds.js'
+export {
+  namedFilesOf,
+  pathsNamedIn,
+  workspacePathOf,
+  NAMED_FILES_MAX,
+  NAMED_FILES_SCAN_MAX,
+  NAMED_FILES_TEXT_MAX,
+} from './named-files.js'
+export type { NamedFilesOptions } from './named-files.js'
 export type { FileKind } from './file-kinds.js'
 export { webSearchOf } from './components/format.js'
 export type { WebSearchResultView, WebSearchView } from './components/format.js'

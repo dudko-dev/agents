@@ -827,6 +827,7 @@ const bg: Catalog = {
   'awr.imageZoom': 'Пълен размер',
   'awr.imageCount': '{index} от {total}',
   'awr.filesWritten': 'Файлове, записани в този отговор: {count}',
+  'awr.filesNamed': 'Файлове в този отговор: {count}',
   'awr.filesCount': 'Файлове: {count}',
   'awr.showInFiles': 'Покажи във файловете',
   'awr.kind.image': 'Картина',
@@ -856,6 +857,7 @@ const bg: Catalog = {
   'awr.dictate': 'Диктувай',
   'awr.dictateTitle': 'Диктовка: кажете, после редактирайте думите преди изпращане',
   'awr.stopDictation': 'Спри диктовката',
+  'awr.micListening': 'Слушам — докоснете, за да приключите',
   'awr.listening': 'Слушам… докоснете микрофона отново, за да приключите',
   'awr.transcribing': 'Преобразувам в текст…',
   'awr.micDenied':

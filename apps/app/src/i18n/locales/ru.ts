@@ -841,6 +841,7 @@ const ru: Catalog = {
   'awr.imageZoom': 'В полный размер',
   'awr.imageCount': '{index} из {total}',
   'awr.filesWritten': 'Файлов создано в этом ответе: {count}',
+  'awr.filesNamed': 'Файлы в этом ответе: {count}',
   'awr.filesCount': 'Файлов: {count}',
   'awr.showInFiles': 'Показать в файлах',
   'awr.kind.image': 'Картинка',
@@ -870,6 +871,7 @@ const ru: Catalog = {
   'awr.dictate': 'Диктовать',
   'awr.dictateTitle': 'Диктовка: скажите, затем поправьте слова перед отправкой',
   'awr.stopDictation': 'Остановить диктовку',
+  'awr.micListening': 'Слушаю — нажмите, чтобы закончить',
   'awr.listening': 'Слушаю… нажмите на микрофон ещё раз, чтобы закончить',
   'awr.transcribing': 'Расшифровываю…',
   'awr.micDenied':

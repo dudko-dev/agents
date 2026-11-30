@@ -805,6 +805,7 @@ const nb: Catalog = {
   'awr.imageZoom': 'Full størrelse',
   'awr.imageCount': '{index} av {total}',
   'awr.filesWritten': 'Filer skrevet i dette svaret: {count}',
+  'awr.filesNamed': 'Filer i dette svaret: {count}',
   'awr.filesCount': 'Filer: {count}',
   'awr.showInFiles': 'Vis i Filer',
   'awr.kind.image': 'Bilde',
@@ -834,6 +835,7 @@ const nb: Catalog = {
   'awr.dictate': 'Dikter',
   'awr.dictateTitle': 'Diktering: snakk, og rett ordene før du sender',
   'awr.stopDictation': 'Stopp diktering',
+  'awr.micListening': 'Lytter — trykk for å avslutte',
   'awr.listening': 'Lytter … trykk på mikrofonen igjen for å avslutte',
   'awr.transcribing': 'Transkriberer …',
   'awr.micDenied':

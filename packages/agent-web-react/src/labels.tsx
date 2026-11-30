@@ -88,6 +88,11 @@ export interface AgentLabels {
   dictate: string
   dictateTitle: string
   stopDictation: string
+  /**
+   * The mic button's name while it listens: that it listens, and that a tap finishes (the title
+   * stays `stopDictation`).
+   */
+  micListening: string
   microphone: string
   /** While a recording recognizer waits for its model (`useSpeechToText().finishing`). */
   transcribing: string
@@ -300,6 +305,11 @@ export interface AgentLabels {
   // ── files written in a turn ────────────────────────────────────────────────
   /** Above the chips: "3 files written in this turn". */
   filesWritten: (n: number) => string
+  /**
+   * Above the chips of the workspace files an answer NAMES (`showNamedFiles`) - it did not write
+   * them: "2 files in this answer".
+   */
+  filesNamed: (n: number) => string
   /** In the activity summary: "3 files". */
   filesCount: (n: number) => string
   /** The link that opens the Files panel. */
@@ -633,6 +643,7 @@ export const defaultLabels: AgentLabels = {
   dictate: 'Dictate (speech to text)',
   dictateTitle: 'Dictate — speech to text in the browser',
   stopDictation: 'Stop dictation',
+  micListening: 'Listening — tap to finish',
   microphone: 'Microphone',
   transcribing: 'Transcribing…',
   micDenied:
@@ -806,6 +817,7 @@ export const defaultLabels: AgentLabels = {
   readAloudFailed: 'It could not be read aloud.',
 
   filesWritten: (n) => `${plural(n, 'file', 'files')} written in this turn`,
+  filesNamed: (n) => `${plural(n, 'file', 'files')} in this answer`,
   filesCount: (n) => plural(n, 'file', 'files'),
   showInFiles: 'Show in Files',
   fileKinds: {

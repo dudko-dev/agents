@@ -1,8 +1,7 @@
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { VirtualFile, VirtualFileSystem } from '@dudko.dev/agent-web'
 import { fileKindOf, fileNameOf, type FileKind } from '../file-kinds.js'
-import { useVirtualFiles } from '../hooks/use-virtual-files.js'
 import {
   HTML_PREVIEW_MAX_CHARS,
   linkedFilesOf,
@@ -10,6 +9,7 @@ import {
   type SourceToken,
 } from '../html-preview.js'
 import { useLabels, type AgentLabels, type AgentLabelsOverride } from '../labels.js'
+import { namedFilesOf, pathsNamedIn, NAMED_FILES_MAX } from '../named-files.js'
 import type { WrittenFileView } from '../types.js'
 import {
   ChevronUpIcon,
@@ -25,8 +25,10 @@ import {
   TableIcon,
   XIcon,
 } from './icons.js'
+import { ImageThumb, useImageViewerOn } from './ImageViewer.js'
 import { bytesOf, useFileUrl } from './Media.js'
 import { SandboxedFrame } from './SandboxedFrame.js'
+import { useWorkspaceListing } from './WorkspaceListing.js'
 
 /** How an `.html` file is previewed. */
 export interface HtmlPreviewOptions {
@@ -380,6 +382,14 @@ export interface FileChipsProps {
   files?: VirtualFileSystem
   /** The line above the chips - "3 files written in this turn" (default true). */
   showHeader?: boolean
+  /** That line's words in place of `filesWritten` (the named files' `filesNamed`). */
+  heading?: ReactNode
+  /**
+   * A picture opens in the image viewer over the chat (`ImageViewer`, with the other pictures of
+   * its message) instead of inline under the chips (default false; inline all the same while the
+   * viewer is off - `imageViewer={false}`).
+   */
+  imagesInViewer?: boolean
   /** Shows a "Show in Files" link in that line. */
   onShowFiles?: () => void
   /**
@@ -413,6 +423,8 @@ export const FileChips = ({
   written,
   files: vfs,
   showHeader = true,
+  heading,
+  imagesInViewer = false,
   onShowFiles,
   htmlPreview = {},
   renderFile,
@@ -423,7 +435,8 @@ export const FileChips = ({
   className,
 }: FileChipsProps) => {
   const L = useLabels(labels)
-  const live = useVirtualFiles(vfs)
+  // The transcript's one listing (`<MessageList>`), or one of its own when used alone.
+  const live = useWorkspaceListing(vfs)
   const [openPath, setOpenPath] = useState<string | undefined>(defaultOpen)
   const [file, setFile] = useState<VirtualFile | undefined>()
 
@@ -473,7 +486,7 @@ export const FileChips = ({
       {showHeader && (
         <div className="awr-msg__fileshead">
           <FileIcon size={13} />
-          <span>{L.filesWritten(written.length)}</span>
+          <span>{heading ?? L.filesWritten(written.length)}</span>
           {onShowFiles && (
             <button type="button" className="awr-linkbtn" onClick={onShowFiles}>
               {L.showInFiles}
@@ -496,6 +509,7 @@ export const FileChips = ({
               gone={gone}
               open={isOpen}
               onToggle={() => setOpenPath(isOpen ? undefined : w.path)}
+              viewer={imagesInViewer}
               labels={labels}
             />
           )
@@ -522,6 +536,12 @@ export interface FileChipProps {
   gone?: boolean
   open?: boolean
   onToggle?: () => void
+  /**
+   * A picture's thumbnail is a button that opens the image viewer, and so is its open button (no
+   * inline preview: `onToggle` is not called for it) - while the viewer is on
+   * (`ImageViewerProvider`); with it off, the inline preview as without `viewer`.
+   */
+  viewer?: boolean
   labels?: AgentLabelsOverride
 }
 
@@ -534,9 +554,12 @@ export const FileChip = ({
   gone = false,
   open = false,
   onToggle,
+  viewer = false,
   labels,
 }: FileChipProps) => {
   const L = useLabels(labels)
+  const viewerOn = useImageViewerOn()
+  const thumbRef = useRef<HTMLSpanElement>(null)
   const kind = fileKindOf(written.path, mediaType)
   const name = fileNameOf(written.path)
   const Icon = KIND_ICON[kind]
@@ -550,13 +573,28 @@ export const FileChip = ({
     : [L.fileKinds[kind], L.bytes(bytes), written.by ? L.fileBy(written.by.name) : '']
         .filter(Boolean)
         .join(' · ')
+  // A picture in the viewer: its thumbnail opens it (and is one of the message's pictures there).
+  // With the viewer off (`imageViewer={false}`) it is previewed inline, as any other chip.
+  const inViewer = viewer && viewerOn && kind === 'image' && Boolean(thumb) && !gone
   return (
     <div
       className={`awr-filechip${open ? ' is-open' : ''}${gone ? ' is-gone' : ''}`}
       title={written.path}
     >
-      <span className="awr-filechip__thumb">
-        {thumb ? <img src={thumb} alt="" /> : <Icon size={16} />}
+      <span ref={thumbRef} className="awr-filechip__thumb">
+        {inViewer && thumb ? (
+          <ImageThumb
+            src={thumb}
+            name={written.path}
+            alt={name}
+            className="awr-filechip__imgbtn"
+            labels={labels}
+          />
+        ) : thumb ? (
+          <img src={thumb} alt="" />
+        ) : (
+          <Icon size={16} />
+        )}
       </span>
       <span className="awr-filechip__text">
         <span className="awr-filechip__name">{name}</span>
@@ -564,17 +602,32 @@ export const FileChip = ({
       </span>
       {vfs && (
         <span className="awr-filechip__actions">
-          {onToggle && (
+          {inViewer ? (
             <button
               type="button"
-              className={`awr-iconbtn${open ? ' is-on' : ''}`}
-              aria-label={open ? L.fileClose(name) : L.fileOpen(name)}
-              title={open ? L.closePreview : L.preview}
-              aria-expanded={open}
-              onClick={onToggle}
+              className="awr-iconbtn"
+              aria-label={L.imageOpen(name)}
+              aria-haspopup="dialog"
+              title={L.preview}
+              // The thumbnail's own button opens the viewer: one place that knows the message's
+              // pictures and where focus returns.
+              onClick={() => thumbRef.current?.querySelector<HTMLButtonElement>('button')?.click()}
             >
-              {open ? <ChevronUpIcon size={15} /> : <EyeIcon size={15} />}
+              <EyeIcon size={15} />
             </button>
+          ) : (
+            onToggle && (
+              <button
+                type="button"
+                className={`awr-iconbtn${open ? ' is-on' : ''}`}
+                aria-label={open ? L.fileClose(name) : L.fileOpen(name)}
+                title={open ? L.closePreview : L.preview}
+                aria-expanded={open}
+                onClick={onToggle}
+              >
+                {open ? <ChevronUpIcon size={15} /> : <EyeIcon size={15} />}
+              </button>
+            )
           )}
           <button
             type="button"
@@ -588,5 +641,91 @@ export const FileChip = ({
         </span>
       )}
     </div>
+  )
+}
+
+export interface NamedFileChipsProps {
+  /** The answer's text (`ChatMessage.content`), read by `pathsNamedIn`. */
+  text: string
+  /** The workspace: the only place a named path is looked up. Without it nothing is shown. */
+  files?: VirtualFileSystem
+  /** Paths left out: the files the answer wrote, the media it made (they have their chips). */
+  exclude?: Iterable<string>
+  /** At most this many chips (default `NAMED_FILES_MAX`, 12). */
+  max?: number
+  /** The header line (default true). */
+  showHeader?: boolean
+  htmlPreview?: HtmlPreviewOptions | false
+  renderFile?: FileChipsProps['renderFile']
+  renderFileContent?: FileChipsProps['renderFileContent']
+  labels?: AgentLabelsOverride
+  className?: string
+}
+
+/**
+ * The workspace files an answer names in its text - a path in an inline code span or as a
+ * Markdown link (`pathsNamedIn`) - as chips under it, like the files it wrote: only a path that
+ * is a file of the workspace's listing now (nothing is read to find out, nothing fetched), in
+ * the order named, at most `max`. One that was shown and is then deleted stays, as gone. A
+ * picture opens in the image viewer (inline, as the rest, with `imageViewer={false}`); the rest
+ * as `FileChips` previews them. Under `<MessageList>` it reads the transcript's one listing of
+ * the workspace, and draws nothing - no chip, no hook of a chip - unless a path it names is in it.
+ */
+export const NamedFileChips = (props: NamedFileChipsProps) => {
+  const named = useMemo(() => pathsNamedIn(props.text), [props.text])
+  if (!props.files || named.length === 0) return null
+  return <NamedFileChipsOf {...props} named={named} files={props.files} />
+}
+
+const NamedFileChipsOf = ({
+  named,
+  files: vfs,
+  exclude,
+  max = NAMED_FILES_MAX,
+  showHeader = true,
+  htmlPreview,
+  renderFile,
+  renderFileContent,
+  labels,
+  className,
+}: NamedFileChipsProps & { named: string[]; files: VirtualFileSystem }) => {
+  const L = useLabels(labels)
+  // The transcript's one listing (`<MessageList>`): no `list` of its own per answer.
+  const live = useWorkspaceListing(vfs)
+  // What was shown, as it was: a file deleted afterwards keeps its chip (gone), not its place.
+  const shown = useRef(new Map<string, WrittenFileView>())
+  // By value: a host's new array each render is the same list.
+  const excludedKey = [...(exclude ?? [])].join('\n')
+  const excluded = useMemo(() => (excludedKey ? excludedKey.split('\n') : []), [excludedKey])
+  const list = useMemo((): WrittenFileView[] => {
+    if (live.loading) return []
+    const byPath = new Map(live.files.map((f) => [f.path, f]))
+    const paths = namedFilesOf(named, (p) => byPath.has(p) || shown.current.has(p), {
+      exclude: excluded,
+      max,
+    })
+    return paths.map((path) => {
+      const info = byPath.get(path)
+      const view: WrittenFileView = info
+        ? { path, mediaType: info.mimeType, bytes: info.size, writes: 0 }
+        : shown.current.get(path)!
+      shown.current.set(path, view)
+      return view
+    })
+  }, [live.loading, live.files, named, excluded, max])
+  if (list.length === 0) return null
+  return (
+    <FileChips
+      className={['awr-msg__files--named', className].filter(Boolean).join(' ')}
+      written={list}
+      files={vfs}
+      showHeader={showHeader}
+      heading={L.filesNamed(list.length)}
+      imagesInViewer
+      htmlPreview={htmlPreview}
+      renderFile={renderFile}
+      renderFileContent={renderFileContent}
+      labels={labels}
+    />
   )
 }

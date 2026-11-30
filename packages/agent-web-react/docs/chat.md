@@ -123,6 +123,7 @@ page that can move is moved, header and composer with it. For a transcript of yo
 | `showSubagents` | `true` | the [subagent tree](#subagents-and-helpers-the-tree) under a step |
 | `showMedia` | `true` | generated images / audio and transcripts in an answer |
 | `showFileChips` | `true` | the [files an answer wrote](#files-written-in-a-turn-chips-previews-the-html-frame), as chips under it |
+| `showNamedFiles` | the value of `showFileChips` | the [workspace files an answer names](#files-an-answer-names) without having written them, as chips under it |
 | `htmlPreview` | `{}` | how a written `.html` file is previewed: `{ scripts?: boolean, height?: number }`, or `false` for source only |
 | `showDecisions` | `true` | the decision model's note under a step |
 | `showSearchResults` | `true` | a `web_search` call's results under its row |
@@ -224,6 +225,19 @@ and, when the person taps the mic again, hands the audio to `transcribe(audio, {
 - your call to a speech-to-text model with your user's key. The words land in the message box to
 edit before sending; meanwhile the mic shows a spinner and "Transcribing…"
 (`useSpeechToText().finishing`). Keep the factory stable (`useMemo`): a new one ends a dictation.
+
+**The mic while it listens** cannot be missed: a solid `--awr-danger` disc with a stop square (the
+action a tap does now) in `--awr-danger-fg` (white on light, near-black on dark - set it with
+`--awr-danger` when you theme), a ring that pulses out of it (transform / opacity only; with
+`prefers-reduced-motion: reduce` a still ring) and the time it has listened beside it
+(`.awr-mic__time`, `formatClock`; positioned over the input's end, out of the layout, so starting
+dictation does not narrow the input). Its accessible name is `micListening` ("Listening — tap to
+finish"), its title `stopDictation`. Finishing (`finishing`: the words on their way) is calm - a
+quiet disc with a spinner, `aria-busy`, named `transcribing`. The button is not a toggle: no
+`aria-pressed`, since its name changes with what it does (Dictate / Listening / Transcribing - the
+WAI-ARIA APG's button pattern: a toggle's name must not change, and a button whose name changes
+is not given `aria-pressed`). The rules carry `:hover`: a touch screen keeps a tapped button
+hovered, and a hover rule must not paint the listening state away.
 
 ```tsx
 const createRecognizer = useMemo(
@@ -738,7 +752,42 @@ What it does **not** do, in this version:
 untrusted you need to draw (the builders are too: `buildSandboxedDocument`, `sandboxedCsp`,
 `sandboxTokens`, `withCspFirst`). Do not weaken it by adding sandbox tokens around it.
 
-Labels: `filesWritten`, `filesCount`, `showInFiles`, `fileKinds`, `fileOpen`, `fileClose`,
+### Files an answer names
+
+An answer that only NAMES files - "your photo is `/attachments/IMG_1756.png`", a search over the
+workspace, a picture of an earlier turn - gets them as chips too, a group of its own under the
+written ones ("2 files in this answer", label `filesNamed`): `showNamedFiles` (default: the value
+of `showFileChips` - a host that hides file chips gets no new ones; needs `files`). What is read as
+a path, exactly (`pathsNamedIn(text)`, pure):
+
+- an inline code span whose whole content is an absolute path - `` `/attachments/a.png` `` (one
+  or more backticks; the space inside each end dropped);
+- a Markdown link or image destination - `[a](/media/a.jpg)`, `![a](/media/a.jpg "t")`,
+  `[a](</notes/my notes.md>)` - percent-decoded.
+
+Not read: a path in plain words, anything in a fenced code block (``` / ~~~: a command or an
+example, not a file handed over), a URL (`https://…`, `//host/…`), a relative path. A path is one
+line, at most 512 characters, no empty / `.` / `..` segment, no backslash or control character,
+not a folder - and never normalised into another one. Each path then has to be a file of the
+workspace's LISTING (`useVirtualFiles`: nothing is read or fetched to find out; `namedFilesOf`),
+not one the answer wrote or a media file it made while those have their chips (a written file
+whose chip is hidden - `showFileChips={false}` - is named like any other), in the order named,
+each once, at most `NAMED_FILES_MAX` (12: a picture's chip reads its bytes for the thumbnail, and
+an answer listing a folder of hundreds would read them all - the Files panel is the list; at most
+`NAMED_FILES_SCAN_MAX`, 200, distinct paths are kept from one text). The scan is linear whatever
+the text holds (one pass over the backticks; a link pattern that cannot backtrack across
+brackets) and reads the first `NAMED_FILES_TEXT_MAX` (100,000) characters of an answer - about
+25,000 tokens, more than an answer that hands files over is; past it the text is a dump, whose
+paths are a listing. `<MessageList>` lists the workspace ONCE for all its answers' chips (the
+written and the named), however many answers there are, and an answer's group is drawn only when
+a path it names is in that listing. Nothing for an answer still being written or for the person's
+message. A file shown and then deleted keeps its chip, as gone. A picture opens in the [image
+viewer](#pictures-open-in-the-page-the-image-viewer) (with the other pictures of the answer) - or,
+with `imageViewer={false}`, inline under the chips like any other preview; other kinds preview as
+the written files do (SVG as source, HTML in the sandboxed frame); Download as today. `<NamedFileChips text files exclude max>` is the part on its
+own; `<FileChips heading imagesInViewer>` what it draws with.
+
+Labels: `filesWritten`, `filesNamed`, `filesCount`, `showInFiles`, `fileKinds`, `fileOpen`, `fileClose`,
 `fileDownload`, `fileBy`, `fileGone`, `fileNoPreview`, `fileCut`, `fileShowRest`, `fileShowLess`,
 `fileRendered`, `fileSource`, `closePreview`, `fileLines`, `htmlFrameTitle`, `htmlSandboxed`,
 `htmlNoNetwork`, `htmlSourceNote`, `htmlScripts`, `htmlLinkedFiles`, `htmlTooLarge`, `htmlTaller`,
@@ -1643,7 +1692,7 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
 - **Memory cards:** `memorySaved`, `memoryUpdated`, `memoryForgotten`, `memoryUndo`, `memoryUndone`.
 - **Composer:** `placeholder`, `listening`, `message`, `dropHint`, `attach`, `attachTitle`, `commands`,
   `commandsTitle`, `send`, `stop`, `dismiss`, `remove` *(fn: name)*, `dictate`, `dictateTitle`,
-  `stopDictation`, `microphone`, `model`, `thinking`, `toolConsent`, `modes` *(map by approval mode:
+  `stopDictation`, `micListening`, `microphone`, `model`, `thinking`, `toolConsent`, `modes` *(map by approval mode:
   `{ label, hint }`)*, `timerRunning`, `timerLast`, `agents` *(fn: n)*, `agentsTitle`, `notices` *(map
   of notice texts)*, `attachmentsOnly` (no longer shown: a message of attachments only is its
   attachments), `seeAttachments`, `tooLarge` *(fn: name, mb)*, `tooManyPixels`
@@ -1678,7 +1727,7 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
   *(fn: reason, detail)*, `decisionReasons` *(map by `low-confidence` / `invalid-choice` /
   `invalid-confidence` / `error` / `timeout` / `needs-model`)*, `searchQuery`, `searchNoResults`,
   `searchFiltered` *(fn: n)*, `searchTruncated`.
-- **Files of a turn:** `filesWritten` *(fn: n)*, `filesCount` *(fn: n)*, `showInFiles`, `fileKinds`
+- **Files of a turn:** `filesWritten` *(fn: n)*, `filesNamed` *(fn: n)*, `filesCount` *(fn: n)*, `showInFiles`, `fileKinds`
   *(map by `html` / `markdown` / `csv` / `json` / `image` / `code` / `text` / `file`)*, `fileOpen`
   *(fn: name)*, `fileClose` *(fn: name)*, `fileDownload` *(fn: name)*, `fileBy` *(fn: name)*,
   `fileGone`, `fileNoPreview`, `fileCut` *(fn: chars)*, `fileShowRest`, `fileShowLess`,

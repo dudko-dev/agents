@@ -790,6 +790,7 @@ const ht: Catalog = {
   'awr.imageZoom': 'Gwosè konplè',
   'awr.imageCount': '{index} sou {total}',
   'awr.filesWritten': 'Fichye ki ekri nan repons sa a: {count}',
+  'awr.filesNamed': 'Fichye nan repons sa a: {count}',
   'awr.filesCount': 'Fichye: {count}',
   'awr.showInFiles': 'Montre nan Fichye',
   'awr.kind.image': 'Imaj',
@@ -819,6 +820,7 @@ const ht: Catalog = {
   'awr.dictate': 'Dikte',
   'awr.dictateTitle': 'Dikte: pale, apre korije mo yo anvan ou voye',
   'awr.stopDictation': 'Sispann dikte',
+  'awr.micListening': 'M ap koute — tape pou fini',
   'awr.listening': 'M ap koute… tape mikwofòn nan ankò pou fini',
   'awr.transcribing': 'Ap transkri…',
   'awr.micDenied':
