@@ -172,9 +172,12 @@ export const createAttachConverter =
           pages: plan.pages.filter((n) => !pages.some((p) => p.page === n && notScanned(p))),
         }
       : plan
+    const locked = (p: ScanPage) => !p.ok && p.reason === 'protected'
     const outcome = {
       sent: sent.map((p) => p.page),
-      unread: read.filter((p) => !p.ok).map((p) => p.page),
+      unread: read.filter((p) => !p.ok && !locked(p)).map((p) => p.page),
+      protected: read.filter(locked).map((p) => p.page),
+      partial: sent.filter((p) => p.ok && p.largestOnly).map((p) => p.page),
       notReached: plan.pages.filter((p) => !pages.some((r) => r.page === p)),
       stopped: end === 'stopped',
     }
@@ -184,9 +187,15 @@ export const createAttachConverter =
       hold(textPart.text, textPart.full)
       return { text: textPart.text, name: textPart.name }
     }
+    // An encrypted PDF: why nothing of it is seen, and what to do, in the person's words.
+    const protectedOnly = sent.length === 0 && outcome.protected.length > 0
     if (sent.length === 0 && !textPart)
       throw new AttachError(
-        outcome.stopped ? t('pdf.scanStopped', { name }) : t('pdf.scanUnreadable'),
+        outcome.stopped
+          ? t('pdf.scanStopped', { name })
+          : protectedOnly
+            ? t('pdf.scanProtected')
+            : t('pdf.scanUnreadable'),
       )
     const note = scanNote(name, planned, outcome, stem)
     const text = textPart ? `${note}\n\n${textPart.text}` : note
@@ -195,7 +204,9 @@ export const createAttachConverter =
       text,
       name: textName,
       note: textPart
-        ? t('pdf.mixedSeen', { shown: sent.length, pages: scannedSeen })
+        ? protectedOnly
+          ? t('pdf.scanProtected')
+          : t('pdf.mixedSeen', { shown: sent.length, pages: scannedSeen })
         : t('pdf.scanSeen', { shown: sent.length, total: plan.pageCount }),
       images: sent.map((p) => ({
         name: pageImageName(stem, p.page),

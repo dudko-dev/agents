@@ -199,6 +199,8 @@ const hr: Catalog = {
   'pdf.scanStop': 'Zaustavi',
   'pdf.scanUnreadable':
     'Ovaj PDF je sken i nijedna njegova stranica nije se mogla pročitati kao slika.',
+  'pdf.scanProtected':
+    'Ovaj je PDF zaštićen lozinkom ili ograničenjima, pa se njegove skenirane stranice ovdje ne mogu pročitati. Kopija spremljena bez zaštite (na primjer, ispisana u PDF) može se pročitati.',
   'pdf.scanStopped': 'Zaustavljeno: ništa iz {name} nije priloženo.',
   'pdf.failed':
     'Ovaj PDF nije bilo moguće pročitati. Možda je oštećen, zaštićen lozinkom ili prevelik.',

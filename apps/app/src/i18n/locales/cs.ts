@@ -200,6 +200,8 @@ const cs: Catalog = {
   'pdf.scanStop': 'Zastavit',
   'pdf.scanUnreadable':
     'Toto PDF je sken a žádnou jeho stránku se nepodařilo přečíst jako obrázek.',
+  'pdf.scanProtected':
+    'Toto PDF je chráněné heslem nebo omezeními, proto zde jeho naskenované stránky nelze přečíst. Kopii uloženou bez ochrany (například vytištěnou do PDF) přečíst lze.',
   'pdf.scanStopped': 'Zastaveno: z {name} nebylo nic přiloženo.',
   'pdf.failed':
     'Toto PDF se nepodařilo přečíst. Může být poškozené, chráněné heslem nebo příliš velké.',
