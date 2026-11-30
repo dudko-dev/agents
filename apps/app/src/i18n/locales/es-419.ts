@@ -16,8 +16,6 @@ const es419: Catalog = {
     'Servicio de Linux: ejecuta systemctl edit ollama.service, agrega esta línea bajo [Service], luego systemctl daemon-reload y reinicia Ollama:',
   'voice.notTranscript':
     'El modelo no respondió con una transcripción de lo que se dijo: elige otro modelo de voz a texto en Configuración → Voz.',
-  'awr.mediaReferencesUnused':
-    'No se usó: este modelo de imágenes no acepta imágenes de referencia: {names}',
   'onb.more': 'Podrás conectar más proveedores después, en la configuración.',
   'key.required': 'Completa este campo.',
   'err.unauthorized': 'El proveedor no aceptó la clave (401). Verifica que la copiaste completa.',
@@ -40,9 +38,6 @@ const es419: Catalog = {
     'Se borró todo lo de este dispositivo en otra pestaña de la aplicación, así que esta volvió a empezar.',
   'tabs.restored':
     'Se restauró una copia de seguridad en otra pestaña de la aplicación, así que esta volvió a empezar con ella.',
-  'awr.status.error': 'No se pudo iniciar',
-  'awr.compacted': 'La conversación se resumió para que quepa · {before} → {after} tokens',
-  'awr.declinedReason': 'el usuario lo rechazó',
   'mem.add': 'Agregar',
   'mem.addLabel': '¿Qué debe recordar?',
   'mem.byYou': 'Lo dijiste tú · {date}',

@@ -221,10 +221,10 @@ const STATUS = {
 } as const
 
 const MODE_LABEL: Record<ToolApprovalMode, MessageKey> = {
-  autopilot: 'awr.mode.autopilot',
-  'ask-writes': 'awr.mode.askWrites',
-  'ask-all': 'awr.mode.askAll',
-  'read-only': 'awr.mode.readOnly',
+  autopilot: 'mcp.mode.autopilot',
+  'ask-writes': 'mcp.mode.askWrites',
+  'ask-all': 'mcp.mode.askAll',
+  'read-only': 'mcp.mode.readOnly',
 }
 
 const EFFECT_LABEL: Record<ToolEffect, MessageKey> = {

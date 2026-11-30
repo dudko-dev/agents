@@ -127,10 +127,10 @@ const FactRow = ({ fact }: { fact: Fact }) => {
             <button
               type="button"
               className="btn btn--small btn--danger"
-              aria-label={`${t('awr.delete')}: ${fact.text}`}
+              aria-label={`${t('common.delete')}: ${fact.text}`}
               onClick={() => void store().remove(fact.id)}
             >
-              {t('awr.delete')}
+              {t('common.delete')}
             </button>
           </div>
         </>
@@ -179,7 +179,7 @@ const LessonRow = ({ lesson }: { lesson: Skill }) => {
         <button
           type="button"
           className="btn btn--small btn--danger"
-          aria-label={`${t('awr.delete')}: ${lesson.name}`}
+          aria-label={`${t('common.delete')}: ${lesson.name}`}
           onClick={() => {
             setProblem(undefined)
             void lessonStore()
@@ -187,7 +187,7 @@ const LessonRow = ({ lesson }: { lesson: Skill }) => {
               .catch(() => setProblem(t('mem.err.failed')))
           }}
         >
-          {t('awr.delete')}
+          {t('common.delete')}
         </button>
       </div>
       {problem && (

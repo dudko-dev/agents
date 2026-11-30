@@ -216,10 +216,10 @@ export const BackupDialog = ({
         )}
         <div className="prow__actions dialog__actions">
           <button type="submit" className="btn btn--primary" disabled={busy} aria-busy={busy}>
-            {busy ? t('awr.status.running') : t('bk.download')}
+            {busy ? t('common.working') : t('bk.download')}
           </button>
           <button type="button" className="btn" onClick={onClose} disabled={busy}>
-            {saved ? t('awr.close') : t('common.cancel')}
+            {saved ? t('common.close') : t('common.cancel')}
           </button>
         </div>
       </form>
@@ -467,7 +467,7 @@ export const RestoreDialog = ({ onClose }: { onClose: () => void }) => {
               aria-busy={view.reading}
               onClick={() => input.current?.click()}
             >
-              {view.reading ? t('awr.status.running') : t('bk.choose')}
+              {view.reading ? t('common.working') : t('bk.choose')}
             </button>
             <button type="button" className="btn" onClick={onClose} disabled={view.reading}>
               {t('common.cancel')}
@@ -550,7 +550,7 @@ export const RestoreDialog = ({ onClose }: { onClose: () => void }) => {
               disabled={view.busy}
               aria-busy={view.busy}
             >
-              {view.busy ? t('awr.status.running') : t('bk.restoreNow')}
+              {view.busy ? t('common.working') : t('bk.restoreNow')}
             </button>
             {backup.keys?.ok && (
               <button

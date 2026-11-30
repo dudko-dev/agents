@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from 'react'
 import type { AgentLabelsOverride } from '@dudko.dev/agent-web-react'
-import { agentLabelsOf } from './agent-labels.ts'
+import { agentLabelsOf, loadChatLabels } from './agent-labels.ts'
 import { loadCatalog } from './catalogs.ts'
 import { detectLocale, type Locale } from './detect.ts'
 import { en, type Catalog } from './en.ts'
@@ -52,7 +52,13 @@ export const I18nProvider = ({
   followLanguage,
   children,
 }: {
-  initial: { language: 'auto' | Locale; locale: Locale; catalog: Catalog }
+  initial: {
+    language: 'auto' | Locale
+    locale: Locale
+    catalog: Catalog
+    /** The chat's labels in `locale` (`loadChatLabels`). */
+    chat: AgentLabelsOverride
+  }
   /** The person chose a language here: kept. */
   onLanguage: (language: 'auto' | Locale) => void
   /** The language chosen in another tab, as it changes: shown here too (and not kept again). */
@@ -69,13 +75,16 @@ export const I18nProvider = ({
     setOnDeviceName(translate('prov.webllmName'))
     return translate
   }, [state])
-  const labels = useMemo(() => agentLabelsOf(t, state.locale), [t, state.locale])
+  const labels = useMemo(() => agentLabelsOf(t, state.chat), [t, state.chat])
   const show = useCallback(
     async (language: 'auto' | Locale) => {
       const locale = language === 'auto' ? detected : language
-      const catalog = await loadCatalog(locale).catch(() => en)
+      const [catalog, chat] = await Promise.all([
+        loadCatalog(locale).catch(() => en),
+        loadChatLabels(locale).catch(() => ({})),
+      ])
       applyDocumentLanguage(locale)
-      setState({ language, locale, catalog })
+      setState({ language, locale, catalog, chat })
     },
     [detected],
   )

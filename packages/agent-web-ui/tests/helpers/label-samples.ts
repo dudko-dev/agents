@@ -18,11 +18,7 @@ const made = (images: number) => ({
 const counts: Args[] = COUNTS.map((n) => [n])
 const text: Args[] = [[S]]
 const textAndCount: Args[] = COUNTS.map((n) => [S, n])
-const pairs: Args[] = [
-  ...COUNTS.map((n) => [n, 101]),
-  ...COUNTS.map((n) => [1, n]),
-  [3650, 4000],
-]
+const pairs: Args[] = [...COUNTS.map((n) => [n, 101]), ...COUNTS.map((n) => [1, n]), [3650, 4000]]
 const fieldLimit: Args[] = [[S], [S, undefined], ...COUNTS.map((n) => [S, n])]
 const BYTES = [...COUNTS, 512, 1023, 1024, 1536, 10240, 1048576, 1572864, 123456789]
 

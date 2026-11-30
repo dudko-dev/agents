@@ -81,6 +81,9 @@ importers:
       '@dudko.dev/agent-web-react':
         specifier: workspace:*
         version: link:../../packages/agent-web-react
+      '@dudko.dev/agent-web-ui':
+        specifier: workspace:*
+        version: link:../../packages/agent-web-ui
       '@dudko.dev/test-servers':
         specifier: workspace:*
         version: link:../../packages/test-servers

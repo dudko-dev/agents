@@ -531,7 +531,7 @@ export const App = ({
         <p className="offline update" role="status" data-testid="replaced-note">
           <span>{t(note === 'wiped' ? 'tabs.wiped' : 'tabs.restored')}</span>
           <button type="button" className="btn btn--small" onClick={() => setNote(undefined)}>
-            {t('awr.dismiss')}
+            {t('common.dismiss')}
           </button>
         </p>
       )}

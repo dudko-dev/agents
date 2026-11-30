@@ -46,8 +46,8 @@ export const Dialog = ({
         <button
           type="button"
           className="iconbtn dialog__close"
-          aria-label={t('awr.close')}
-          title={t('awr.close')}
+          aria-label={t('common.close')}
+          title={t('common.close')}
           disabled={busy}
           onClick={onClose}
         >
