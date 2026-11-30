@@ -14,6 +14,10 @@ package, five private apps and private examples (with their shared package):
   languages (`./locales`, `./locales/<tag>`: the app's translations, a chunk per language), and
   `styles.css` / `pipeline.css`. No React, no UI framework: the
   base for the React package and for other front ends (a web component, Vue / Angular / Svelte).
+- `packages/agent-web-angular` — `@dudko.dev/agent-web-angular`, Angular bindings: `injectAgent` -
+  the ui package's controller with its snapshot as signals, disposed with the injector; headless,
+  plain functions over `@angular/core` (no decorators, no ng-packagr), tested on Angular 17 and the
+  newest. `agent-web-ui` a dependency, the core and `@angular/core` peers.
 - `packages/agent-web-react` — `@dudko.dev/agent-web-react`, React bindings (on `agent-web-ui`); its
   `e2e/` drives the demo.
 - `packages/agent-web-element` — `@dudko.dev/agent-web-element`, `<dd-agent-chat>`: the React
@@ -180,15 +184,16 @@ pnpm affected                # the same for what changed against main
 pnpm test:e2e                # Playwright over the built demo
 pnpm nx test:e2e app         # Playwright over the built app
 pnpm nx test:e2e @dudko.dev/agent-web-element   # Playwright, the element on plain HTML pages
+pnpm nx test:e2e @dudko.dev/agent-web-angular   # Playwright, injectAgent in a JIT Angular page
 pnpm nx <target> <project>   # e.g. pnpm nx test @dudko.dev/agent-web
 ```
 
 Projects: `@dudko.dev/agent`, `@dudko.dev/agent-web`, `@dudko.dev/agent-web-ui`, `@dudko.dev/agent-web-react`,
-`@dudko.dev/agent-web-element`, `@dudko.dev/agent-web-vue`,
+`@dudko.dev/agent-web-element`, `@dudko.dev/agent-web-vue`, `@dudko.dev/agent-web-angular`,
 `@dudko.dev/test-servers`, `demo`, `app`, `site`, `worker`, `app-sandbox`, `swarm`, `swarm-shared`,
 `swarm-cloudflare`, `swarm-gcp`, `swarm-aws`.
 Targets come from each package's `scripts`: `typecheck`, `format:check`, `format`, `build`, `test`
-(and `test:e2e` in the React package, the element and `app`, `test:integration` in `swarm`, `test:e2e` in `swarm-cloudflare`, `swarm-gcp` and `swarm-aws` - not part of `pnpm check`;
+(and `test:e2e` in the React package, the element, the Angular package and `app`, `test:integration` in `swarm`, `test:e2e` in `swarm-cloudflare`, `swarm-gcp` and `swarm-aws` - not part of `pnpm check`;
 `@dudko.dev/test-servers` has no `build`).
 
 After **any** change to `.ts` / `.tsx`, run the four checks for the packages you touched **and
@@ -251,7 +256,7 @@ tool. Do not infer success from "the change looks right".
 - Do not push to `main` directly; work on a branch and open a pull request.
 - Versions are per package (`packages/*/package.json`). Do not bump them as part of a feature
   change — a release is its own pull request that bumps the version of the package(s) to publish.
-- Workflows: `ci.yml` (checks + browser tests: the demo, the element, the app, the app under the
+- Workflows: `ci.yml` (checks + browser tests: the demo, the element, the Angular binding, the app, the app under the
   site's headers); `release.yml` (after CI passes on `main`, publishes
   every package whose version is not on npm yet — `.github/scripts/release-plan.mjs` decides — via
   npm Trusted Publishing, tags `<dir>-v<version>` and creates a GitHub release; a package whose

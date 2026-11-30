@@ -76,6 +76,7 @@ export default defineConfig({
           items: [
             { label: '<dd-agent-chat> web component', slug: 'docs/element' },
             { label: '@dudko.dev/agent-web-vue', slug: 'docs/vue' },
+            { label: '@dudko.dev/agent-web-angular', slug: 'docs/angular' },
             { label: '@dudko.dev/agent-web-ui', slug: 'docs/ui' },
           ],
         },

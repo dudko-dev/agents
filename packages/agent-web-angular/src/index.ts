@@ -1,0 +1,10 @@
+export { injectAgent, type InjectAgentOptions, type InjectedAgent } from './inject-agent.js'
+export type {
+  AgentController,
+  AgentControllerActions,
+  AgentControllerOptions,
+  AgentControllerSnapshot,
+  AppToolCall,
+  ApproveOptions,
+  RunGoalOptions,
+} from '@dudko.dev/agent-web-ui/controller'

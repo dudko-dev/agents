@@ -74,6 +74,12 @@ export const PAGES = [
     'The part of the React bindings that needs no React: the headless reducer from agent events to UI state, every UI string, the pure helpers, voice, saved chats, the sandboxed frame and MCP Apps security cores, the sandbox page for a server and the stylesheets - for any front end.',
   ],
   [
+    'packages/agent-web-angular/README.md',
+    'angular/index',
+    'Angular bindings',
+    'injectAgent for Angular: the in-browser agent’s chat state as signals plus its methods - run, stop, steer, consent, questions - tied to the component’s life. Headless, zone-less friendly, safe for server rendering.',
+  ],
+  [
     'packages/agent-web-element/README.md',
     'element/index',
     'Web component',
