@@ -187,7 +187,10 @@ const visitorToken = (secret: string, userId: string, sessionId = '', ttlSeconds
 (`signVisitorToken` in swarm-shared is the same, over WebCrypto.)
 
 **The anonymous cookie.** `POST /sessions` without a credential names a new visitor
-(`anon-<uuid>`) and sets `__Host-swarm-visitor` (`VISITOR_COOKIE_NAME`): `HttpOnly; Secure;
+(`anon-<uuid>`) and sets `__Host-swarm-visitor` (`VISITOR_COOKIE_NAME`, which must keep the
+`__Host-` prefix - without it a sibling host such as `evil.example.com` could plant the cookie for
+`chat.example.com` and fix a visitor's identity; the Worker does not start with another name unless
+`VISITOR_COOKIE_ALLOW_NO_HOST_PREFIX=true`): `HttpOnly; Secure;
 Path=/; SameSite=Strict` (`VISITOR_COOKIE_SAMESITE`), valid `VISITOR_COOKIE_TTL_SECONDS` and
 renewed past half its life. Its value has the token's shape with the tag `v1a` and no session
 (`v1a.<userId>..<expiresAt>.<mac>`, signed with `VISITOR_SECRET`), so a cookie is never taken as a
@@ -212,18 +215,59 @@ session's object checks the owner again for a stream (the Worker forwards it the
 mode); the answers allow credentials for those origins. A `fetch` sends the token in its
 `Authorization` header (or `credentials: 'include'` for the cookie). An `EventSource` sends no
 header: open the stream with `new EventSource(url, { withCredentials: true })` (the cookie), or put
-the token in the URL - `.../events?access_token=<token>` (taken on the event streams only; prefer a
-short, session-bound token there, since URLs can end up in logs) - or read the stream with `fetch`.
+a token in the URL - `.../events?access_token=<token>` - or read the stream with `fetch`. A URL
+ends up in logs (Workers Logs record every request's URL when observability is on, and so do
+proxies), so a token in `?access_token=` is taken on the event streams only, and only when it is
+**bound to that session and expires within 300 seconds** - whatever
+`VISITOR_TOKEN_MAX_LIFETIME_SECONDS` allows in a header; anything else there (a token without a
+session, a longer one, an operator token) is `401` with a message saying so. A header, when sent,
+is the credential: `?access_token=` is not looked at, and a bad header is never rescued by the URL
+or the cookie. An `EventSource` reconnects with the same URL, so a site that streams by token
+hands the page a fresh short token for each (re)connection - or uses the cookie.
+
+**What a visitor sees.** The event stream is the session's raw event stream: everything the agent
+emits, including the tool calls it makes **with their inputs and their outputs**, the planner's
+steps and the subagents' and pipelines' own streams. Do not give a visitor's agent a tool whose
+input or output the visitor must not read (another customer's record, an internal note, a secret
+from a tool's result) - the visitor reads it in the stream even when the answer they are shown is
+polite about it.
+
+**Who answers what.** A parked item - an `approval` (a person's decision on a tool call) or a
+`tool` (the output of a tool whose result comes from outside, `deferResult`) - is answered by an
+**operator** (`GATEWAY_TOKENS`). A visitor answers no parked item by default
+(`403 answer_not_allowed`, before the item is read): an approval gates a tool call the visitor's
+own message asked for, so letting the visitor approve it is no gate, and a `tool` answer IS the
+tool's output, so letting the visitor give it lets them say what the tool returned (a refund
+granted, a check passed). `VISITOR_ANSWER_KINDS` lists the kinds visitors may answer - `approval`
+for a confirmation the visitor is meant to give themself ("send this e-mail to you?"), `tool` only
+when the tool's output is the visitor's own input by design. Operators answer every kind.
 
 **Abuse limits.** A visitor's message (`POST /sessions` with one, `/messages`) is at most
 `VISITOR_MESSAGE_MAX_CHARS` (`413 message_too_long`). The visitors' writes that can make the model
-work - `POST /sessions`, messages, answers - are rate limited per visitor
-(`VISITOR_USER_MESSAGES_PER_MINUTE`, burst `VISITOR_USER_MESSAGES_BURST`) and per client address
-(`VISITOR_IP_MESSAGES_*`: Cloudflare's `cf-connecting-ip`, an IPv6 address by its /64), in token
-buckets held by `LimiterDO` objects (one per bucket, shared by every isolate). Over a limit:
-`429 rate_limited` with `Retry-After`, and the request goes no further - it never reaches the
-session's object or the model. Operators are not limited; reading is not limited (streams have
-`SSE_MAX_CONNECTIONS`).
+work - `POST /sessions`, messages, answers - are rate limited in token buckets held by
+`LimiterDO` objects (one per bucket, shared by every isolate), all of them on by default:
+
+| Bucket | Variables | Default | Key |
+| --- | --- | --- | --- |
+| per visitor | `VISITOR_USER_MESSAGES_PER_MINUTE` / `_BURST` | 10 / min, burst 5 | the visitor's id |
+| per address | `VISITOR_IP_MESSAGES_PER_MINUTE` / `_BURST` | 30 / min, burst 10 | `cf-connecting-ip`: IPv4 as is, IPv6 by its /64 |
+| per network | `VISITOR_NET_MESSAGES_PER_MINUTE` / `_BURST` | 120 / min, burst 40 | IPv6 by its /48 (an IPv4 address is its own network: only its address bucket applies) |
+| every visitor | `VISITOR_ALL_MESSAGES_PER_MINUTE` / `_BURST` | 600 / min, burst 200 | one bucket for all visitors |
+| every visitor, per day | `VISITOR_ALL_MESSAGES_PER_DAY` | 20 000 | one bucket for all visitors that refills over a day |
+
+An anonymous visitor gets a new id with every new cookie, so the per-visitor bucket alone caps
+nothing for a script; the address, the network and the all-visitors buckets do - the last two are
+what bound the spend on the model whatever the attacker's addresses. Set them to what the model's
+budget allows (`0` turns one off). Over a limit: `429 rate_limited` with `Retry-After`, and the
+request goes no further - it never reaches the session's object or the model. A limiter object
+that cannot be reached refuses the request (`503`, never let through). A visitor's bucket object
+forgets its state once the bucket is full again (an alarm a minute after that, moved on by every
+take): visitors who come once leave nothing behind. Operators are not limited; reading is not
+limited (streams have `SSE_MAX_CONNECTIONS`).
+
+**Errors.** A `503` says only `the service is unavailable: try again shortly`, and `/readyz`
+(unauthenticated) one word per check (`ok` | `down`); what the store or an object said is in the
+log.
 
 ## Turns, parking, children, pipelines
 
@@ -348,7 +392,7 @@ Everything comes from the Worker's environment: `vars` in [`wrangler.jsonc`](wra
 Worker **secrets** (`wrangler secret put`; locally `.dev.vars`, from
 [`.dev.vars.example`](.dev.vars.example) - never committed). The names are
 [examples/swarm's](../swarm/README.md#configuration) wherever the meaning is the same; a bad value
-fails the request with the variable's name in the log (`/readyz` answers `misconfigured`).
+fails the request with the variable's name in the log (`/readyz` answers `down`).
 
 **The API** (the Worker)
 
@@ -373,7 +417,8 @@ fails the request with the variable's name in the log (`/readyz` answers `miscon
 | `VISITOR_TOKEN_MAX_LIFETIME_SECONDS` | `3600` | A token expiring further ahead is refused (60 to 604800) |
 | `VISITOR_CLOCK_SKEW_SECONDS` | `60` | How far the site's clock and the gateway's may differ (0 to 300) |
 | `VISITOR_ANONYMOUS` | `false` | The gateway names visitors in a cookie (a site with no backend) |
-| `VISITOR_COOKIE_NAME` | `__Host-swarm-visitor` | |
+| `VISITOR_COOKIE_NAME` | `__Host-swarm-visitor` | Must start with `__Host-` |
+| `VISITOR_COOKIE_ALLOW_NO_HOST_PREFIX` | `false` | Allows a `VISITOR_COOKIE_NAME` without `__Host-` - a cookie a sibling host can plant; only when no other host can set cookies for the domain |
 | `VISITOR_COOKIE_TTL_SECONDS` | `2592000` (30 days) | Renewed past half of it |
 | `VISITOR_COOKIE_SAMESITE` | `Strict` | `Strict` \| `Lax` \| `None` (a gateway on another site than the page) |
 | `VISITOR_MESSAGE_MAX_CHARS` | `4000` | A visitor's message (and never more than `MESSAGE_MAX_CHARS`) |
@@ -381,6 +426,12 @@ fails the request with the variable's name in the log (`/readyz` answers `miscon
 | `VISITOR_USER_MESSAGES_BURST` | `5` | |
 | `VISITOR_IP_MESSAGES_PER_MINUTE` | `30` | The same per client address (`0`: no limit) |
 | `VISITOR_IP_MESSAGES_BURST` | `10` | |
+| `VISITOR_NET_MESSAGES_PER_MINUTE` | `120` | The same per network: an IPv6 address by its /48 (`0`: no limit) |
+| `VISITOR_NET_MESSAGES_BURST` | `40` | |
+| `VISITOR_ALL_MESSAGES_PER_MINUTE` | `600` | Every visitor together (`0`: no limit) |
+| `VISITOR_ALL_MESSAGES_BURST` | `200` | |
+| `VISITOR_ALL_MESSAGES_PER_DAY` | `20000` | Every visitor together, a day's budget (`0`: no limit) |
+| `VISITOR_ANSWER_KINDS` | none | The parked items visitors may answer: `approval`, `tool`, comma separated; none by default (operators answer them) |
 
 **A session's options** - fixed when it starts (the object keeps them):
 
@@ -478,8 +529,13 @@ npx wrangler deploy
 - **Visitors** reach only the sessions they started: the owner is checked first on every route
   that names a session, and someone else's session answers exactly as a missing one. A visitor
   token or cookie is checked (HMAC-SHA256, constant time, expiry with a bounded skew, a maximum
-  lifetime) on the Worker and again in the session's object for a stream. The visitors' writes are
-  rate limited per visitor and per address before they reach an object.
+  lifetime) on the Worker and again in the session's object for a stream; one in a URL only when
+  bound to its session and expiring within 5 minutes. A visitor answers no parked item unless
+  `VISITOR_ANSWER_KINDS` says so, and sees the raw event stream (tool inputs and outputs included).
+  The visitors' writes are rate limited per visitor, address, network and across all visitors
+  (a day's budget too) before they reach an object.
+- **Errors** reach a client as one fixed sentence (`503`) or one word (`/readyz`); the detail is in
+  the log only.
 - **Secrets are Worker secrets**, never in `wrangler.jsonc` and never committed (`.dev.vars` is
   gitignored). The key reaches the provider through the model object built in the step; it is in
   no snapshot, event or log.

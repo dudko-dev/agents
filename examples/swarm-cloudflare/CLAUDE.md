@@ -89,8 +89,9 @@ keep it out). No version bumps, no CHANGELOG.
   another owner is refused (`exists`) - a session is never handed over; `owner` is an RPC method
   that makes no storage for a made-up id. The Worker checks the credential (and a session-bound
   token's session) before forwarding a stream; the object's own handler checks the credential and
-  the owner again. `tests/visitor.test.ts` drives them with real objects; a change needs a test
-  there and a mutation check.
+  the owner again. `LimiterDO` forgets a visitor bucket once it is full again (an alarm every
+  take moves on, limiter.ts `takeExpiring`). `tests/visitor.test.ts` drives them with real
+  objects; a change needs a test there and a mutation check.
 - **Answers are checked three times**: by the gateway (swarm-shared), by the reducer or the child's
   wait in the object, by the core. A child's answer is routed only to a child that exists and still
   waits; a parked item is looked up in its own session only.

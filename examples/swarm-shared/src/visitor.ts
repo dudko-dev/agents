@@ -19,19 +19,21 @@
 //              a decoder ignores them, so otherwise four strings would carry the same mac
 //
 // The gateway takes it as `Authorization: Bearer <token>` (or, on an event stream only, as
-// `?access_token=<token>`: a browser's EventSource sends no header). It is refused when any field
+// `?access_token=<token>`: a browser's EventSource sends no header - and then only a token bound
+// to a session that expires within QUERY_TOKEN_MAX_SECONDS: a URL ends up in logs). It is refused when any field
 // is malformed, the mac is not the secret's (compared in constant time, against every configured
 // secret: rotation), it expired more than the clock skew ago, or it expires further ahead than the
 // maximum lifetime (plus the skew): a site cannot hand out a token that lives for ever by mistake.
 //
 // THE ANONYMOUS COOKIE. A site with no backend lets the gateway name its visitors: POST /sessions
 // without a credential gets a fresh random userId in a cookie (HttpOnly, Secure, SameSite, Path=/,
-// `__Host-` by default) whose value has the same shape with its own tag -
+// `__Host-`, required unless explicitly waived) whose value has the same shape with its own tag -
 // `v1a.<userId>..<expiresAt>.<mac>`, signed with the same secret over "v1a.<userId>..<expiresAt>"
 // - so a token is never taken as a cookie or a cookie as a token. It binds no session. A cookie that
 // fails any check counts as no cookie. A request authenticated by the cookie from an Origin that is
 // not allowed (CORS_ORIGINS) nor the gateway's own is refused (403): the cookie goes with any
 // request to the gateway's host, a token only with the requests the site's code makes.
+import type { ParkedKind } from './answers.ts'
 import { constantTimeEqual, HttpError } from './http.ts'
 
 export const VISITOR_TAG = 'v1'
@@ -46,6 +48,13 @@ export const DEFAULT_CLOCK_SKEW_SECONDS = 60
 export const MAX_CLOCK_SKEW_SECONDS = 300
 export const DEFAULT_COOKIE_NAME = '__Host-swarm-visitor'
 export const DEFAULT_COOKIE_TTL_SECONDS = 30 * 86_400
+// The cookie's name prefix the browser binds to this exact host (Secure, Path=/, no Domain): a
+// sibling host cannot plant a cookie of that name (cookie tossing -> session fixation).
+export const HOST_COOKIE_PREFIX = '__Host-'
+// A token in a URL (?access_token=, an event stream): it lands in access logs and the platform's
+// request logs, so it must be bound to one session and expire this soon - whatever the maximum
+// lifetime of a token in a header is.
+export const QUERY_TOKEN_MAX_SECONDS = 300
 
 export interface IRateRule {
   // The bucket's size (a burst) and how many come back per second.
@@ -66,15 +75,33 @@ export interface IVisitorAuth {
   clockSkewSeconds?: number
   // The gateway names visitors itself (a site without a backend).
   anonymous?: {
+    // Must start with `__Host-` unless `allowNonHostCookieName` says otherwise.
     cookieName?: string
     ttlSeconds?: number
     sameSite?: 'Strict' | 'Lax' | 'None'
+    // A name without the `__Host-` prefix: a cookie a sibling host can plant. Only for a gateway
+    // that knows no sibling host can set cookies for its domain.
+    allowNonHostCookieName?: boolean
   }
   // A visitor's message (create, message) is at most this long - below the API's messageMaxChars.
   messageMaxChars?: number
-  // The visitors' writes that can make the model work (POST /sessions, messages, answers), per
-  // user and per client address. Over a rule: 429 with Retry-After, the request goes no further.
-  rate?: { perUser?: IRateRule; perIp?: IRateRule }
+  // Which parked items a visitor may answer, by kind (answers.ts). Default: none - an approval
+  // gates a tool call the visitor's own message asked for, and a `tool` answer IS a tool's output
+  // (deferResult): both are the operator's unless listed here. Operators answer every kind.
+  answerKinds?: ParkedKind[]
+  // The visitors' writes that can make the model work (POST /sessions, messages, answers): per
+  // user, per client address (an IPv6 address by its /64), per network (an IPv6 address by its
+  // /48; an IPv4 address is its own network, so that rule adds nothing for it), and across ALL
+  // visitors (`global`, and `globalPerDay`: a day's budget as a bucket that refills over a day) -
+  // the caps an anonymous visitor cannot reset with a new cookie. Over a rule: 429 with
+  // Retry-After, the request goes no further. A limiter that cannot be reached refuses (503).
+  rate?: {
+    perUser?: IRateRule
+    perIp?: IRateRule
+    perNetwork?: IRateRule
+    global?: IRateRule
+    globalPerDay?: number
+  }
 }
 
 // Who is calling.
@@ -231,7 +258,14 @@ export interface IVisitorSettings {
   clockSkewSeconds: number
   anonymous?: { cookieName: string; ttlSeconds: number; sameSite: 'Strict' | 'Lax' | 'None' }
   messageMaxChars?: number
-  rate: { perUser?: IRateRule; perIp?: IRateRule }
+  answerKinds: ParkedKind[]
+  rate: {
+    perUser?: IRateRule
+    perIp?: IRateRule
+    perNetwork?: IRateRule
+    global?: IRateRule
+    globalDay?: IRateRule
+  }
 }
 
 export const VISITOR_SECRET_MIN_CHARS = 32
@@ -260,6 +294,16 @@ export const visitorSettings = (a: IVisitorAuth): IVisitorSettings => {
   }
   checkRule('perUser', a.rate?.perUser)
   checkRule('perIp', a.rate?.perIp)
+  checkRule('perNetwork', a.rate?.perNetwork)
+  checkRule('global', a.rate?.global)
+  const perDay = a.rate?.globalPerDay
+  if (perDay !== undefined && !(Number.isSafeInteger(perDay) && perDay >= 1)) {
+    throw new Error('visitor rate globalPerDay: a whole number >= 1')
+  }
+  const answerKinds = [...new Set(a.answerKinds ?? [])]
+  if (answerKinds.some((k) => k !== 'approval' && k !== 'tool')) {
+    throw new Error('visitor answerKinds: approval | tool')
+  }
   const anonymous = a.anonymous
     ? {
         cookieName: a.anonymous.cookieName ?? DEFAULT_COOKIE_NAME,
@@ -269,6 +313,15 @@ export const visitorSettings = (a: IVisitorAuth): IVisitorSettings => {
     : undefined
   if (anonymous && !/^[A-Za-z0-9_-]{1,64}$/.test(anonymous.cookieName)) {
     throw new Error('the cookie name must match [A-Za-z0-9_-]{1,64}')
+  }
+  if (
+    anonymous &&
+    !anonymous.cookieName.startsWith(HOST_COOKIE_PREFIX) &&
+    a.anonymous?.allowNonHostCookieName !== true
+  ) {
+    throw new Error(
+      `the cookie name must start with "${HOST_COOKIE_PREFIX}" (a sibling host could plant one without it); allowNonHostCookieName waives this`,
+    )
   }
   if (anonymous && !(anonymous.ttlSeconds >= 60)) {
     throw new Error('the cookie lifetime must be at least 60 seconds')
@@ -281,9 +334,22 @@ export const visitorSettings = (a: IVisitorAuth): IVisitorSettings => {
     clockSkewSeconds,
     ...(anonymous ? { anonymous } : {}),
     ...(a.messageMaxChars !== undefined ? { messageMaxChars: a.messageMaxChars } : {}),
-    rate: { ...a.rate },
+    answerKinds,
+    rate: {
+      ...(a.rate?.perUser ? { perUser: a.rate.perUser } : {}),
+      ...(a.rate?.perIp ? { perIp: a.rate.perIp } : {}),
+      ...(a.rate?.perNetwork ? { perNetwork: a.rate.perNetwork } : {}),
+      ...(a.rate?.global ? { global: a.rate.global } : {}),
+      ...(perDay !== undefined ? { globalDay: dailyRule(perDay) } : {}),
+    },
   }
 }
+
+// A day's budget as a bucket: `perDay` at once, refilled at perDay per 86 400 seconds.
+export const dailyRule = (perDay: number): IRateRule => ({
+  capacity: perDay,
+  refillPerSecond: perDay / 86_400,
+})
 
 // --- the rate limits -----------------------------------------------------------------------------
 
@@ -297,16 +363,27 @@ export interface IRateLimiter {
 }
 
 // Token buckets in memory, for one instance (tests, a single replica). At most `maxKeys` buckets:
-// the least recently used one goes first.
+// the least recently used one goes first. A bucket that has refilled to its capacity is the same as
+// no bucket: such buckets are dropped (a sweep at most every `sweepMs`), so visitors who come once
+// - an anonymous one per cookie - leave nothing behind.
 export const createMemoryRateLimiter = (
   now: () => number = Date.now,
   maxKeys = 10_000,
-): IRateLimiter => {
-  const buckets = new Map<string, { tokens: number; at: number }>()
+  sweepMs = 60_000,
+): IRateLimiter & { size: () => number } => {
+  const buckets = new Map<string, { tokens: number; at: number; rule: IRateRule }>()
+  let swept = now()
+  const fullAt = (b: { tokens: number; at: number; rule: IRateRule }): number =>
+    b.at + ((b.rule.capacity - b.tokens) / b.rule.refillPerSecond) * 1000
   return {
+    size: () => buckets.size,
     take: async (key, rule) => {
       const t = now()
-      const b = buckets.get(key) ?? { tokens: rule.capacity, at: t }
+      if (t - swept >= sweepMs) {
+        swept = t
+        for (const [k, b] of buckets) if (fullAt(b) <= t) buckets.delete(k)
+      }
+      const b = buckets.get(key) ?? { tokens: rule.capacity, at: t, rule }
       buckets.delete(key)
       const tokens = Math.min(
         rule.capacity,
@@ -316,28 +393,86 @@ export const createMemoryRateLimiter = (
         tokens >= 1
           ? { ok: true }
           : { ok: false, retryAfterMs: Math.ceil(((1 - tokens) / rule.refillPerSecond) * 1000) }
-      buckets.set(key, { tokens: decision.ok ? tokens - 1 : tokens, at: Math.max(t, b.at) })
+      buckets.set(key, {
+        tokens: decision.ok ? tokens - 1 : tokens,
+        at: Math.max(t, b.at),
+        rule,
+      })
       if (buckets.size > maxKeys) buckets.delete(buckets.keys().next().value!)
       return decision
     },
   }
 }
 
-// The client's address as a bucket key: an IPv6 address by its /64 (one host has a whole /64).
-export const ipKeyOf = (ip: string): string => {
+const IPV4_PATTERN =
+  /^(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(\.(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3}$/
+const HEX_GROUP = /^[0-9a-f]{1,4}$/
+
+// An IPv6 address as its 8 groups (a zone and brackets dropped, a dotted IPv4 tail taken), or
+// undefined when it is not one.
+const ipv6Groups = (text: string): number[] | undefined => {
+  let s = text
+  if (s.startsWith('[') && s.endsWith(']')) s = s.slice(1, -1)
+  const zone = s.indexOf('%')
+  if (zone >= 0) s = s.slice(0, zone)
+  const lastColon = s.lastIndexOf(':')
+  const tail = s.slice(lastColon + 1)
+  if (tail.includes('.')) {
+    if (!IPV4_PATTERN.test(tail)) return undefined
+    const [a, b, c, d] = tail.split('.').map(Number) as [number, number, number, number]
+    s = `${s.slice(0, lastColon + 1)}${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`
+  }
+  const halves = s.split('::')
+  if (halves.length > 2) return undefined
+  const part = (x: string): string[] => (x === '' ? [] : x.split(':'))
+  const head = part(halves[0]!)
+  const rest = halves.length === 2 ? part(halves[1]!) : []
+  const all = [...head, ...rest]
+  if (!all.every((g) => HEX_GROUP.test(g))) return undefined
+  if (halves.length === 1 ? all.length !== 8 : all.length > 7) return undefined
+  const groups = [...head, ...Array<string>(8 - all.length).fill('0'), ...rest]
+  return groups.map((g) => parseInt(g, 16))
+}
+
+// What a client address is for the limits: an IPv4 address (an IPv4-mapped IPv6 one,
+// ::ffff:a.b.c.d - what a dual-stack socket reports for an IPv4 client - unwrapped to it), or an
+// IPv6 address' groups. Anything else is kept as text, bounded.
+const addressOf = (ip: string): { v4: string } | { v6: number[] } | { other: string } => {
   const v = ip.trim().toLowerCase()
-  if (!v.includes(':')) return v
-  const [head, tail] = v.split('::') as [string, string | undefined]
-  const h = head ? head.split(':') : []
-  const t = tail ? tail.split(':') : []
-  const groups =
-    tail === undefined
-      ? h
-      : [...h, ...Array<string>(Math.max(0, 8 - h.length - t.length)).fill('0'), ...t]
-  return `${groups
-    .slice(0, 4)
-    .map((g) => (g || '0').replace(/^0+(?=.)/, ''))
-    .join(':')}::/64`
+  if (IPV4_PATTERN.test(v)) return { v4: v }
+  const g = ipv6Groups(v)
+  if (!g) return { other: v.slice(0, 64) }
+  if (g.slice(0, 5).every((x) => x === 0) && g[5] === 0xffff) {
+    return { v4: [g[6]! >> 8, g[6]! & 255, g[7]! >> 8, g[7]! & 255].join('.') }
+  }
+  return { v6: g }
+}
+
+const prefixOf = (g: number[], groups: number, bits: number): string =>
+  `${g
+    .slice(0, groups)
+    .map((x) => x.toString(16))
+    .join(':')}::/${bits}`
+
+// The client's address as a bucket key: IPv4 as is (an IPv4-mapped IPv6 address unwrapped first),
+// an IPv6 address by its /64 (one host has a whole /64), the loopback ::1 as itself (one host: a
+// proxy on the same machine must hand the gateway the client's address, not its own).
+export const ipKeyOf = (ip: string): string => {
+  const a = addressOf(ip)
+  if ('v4' in a) return a.v4
+  if ('other' in a) return a.other
+  if (a.v6.slice(0, 7).every((x) => x === 0) && a.v6[7] === 1) return '::1'
+  return prefixOf(a.v6, 4, 64)
+}
+
+// The client's network as a bucket key: an IPv6 address by its /48 (what one customer of a
+// provider is commonly given: 65 536 /64s), an IPv4 address as itself (so the same as ipKeyOf).
+export const networkKeyOf = (ip: string): string => {
+  const a = addressOf(ip)
+  if ('v6' in a && !(a.v6.slice(0, 7).every((x) => x === 0) && a.v6[7] === 1)) {
+    return prefixOf(a.v6, 3, 48)
+  }
+  return ipKeyOf(ip)
 }
 
 export const tooManyRequests = (retryAfterMs: number): HttpError =>

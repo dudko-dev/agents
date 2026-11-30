@@ -4,6 +4,7 @@
 // meaning here.
 import {
   DEFAULT_COOKIE_NAME,
+  HOST_COOKIE_PREFIX,
   isLogLevel,
   VISITOR_SECRET_MIN_CHARS,
   VISITOR_TAG,
@@ -13,6 +14,7 @@ import {
   type IApiConfig,
   type ISessionOptions,
   type LogLevel,
+  type ParkedKind,
 } from 'swarm-shared'
 import { CHILD_ASKS, type ChildAsk } from './child-ask.ts'
 import { bool, ConfigError, int, list, num, oneOf, str, type Env } from './env.ts'
@@ -94,8 +96,24 @@ export const visitorAuth = (env: Env): IVisitorAuth => {
   }
   const tokens = operatorTokens(env, false)
   const anonymous = bool(env, 'VISITOR_ANONYMOUS', false)
+  const cookieName = str(env, 'VISITOR_COOKIE_NAME') ?? DEFAULT_COOKIE_NAME
+  const allowNonHostCookieName = bool(env, 'VISITOR_COOKIE_ALLOW_NO_HOST_PREFIX', false)
+  if (anonymous && !cookieName.startsWith(HOST_COOKIE_PREFIX) && !allowNonHostCookieName) {
+    throw new ConfigError(
+      `VISITOR_COOKIE_NAME must start with "${HOST_COOKIE_PREFIX}" (without it a sibling host can plant the cookie: session fixation); VISITOR_COOKIE_ALLOW_NO_HOST_PREFIX=true waives this`,
+    )
+  }
+  // Which parked items a visitor may answer: none by default - an approval gates a tool call the
+  // visitor's own message asked for, a `tool` answer IS a tool's output (deferResult).
+  const answerKinds = list(env, 'VISITOR_ANSWER_KINDS')
+  if (answerKinds.some((k) => k !== 'approval' && k !== 'tool')) {
+    throw new ConfigError('VISITOR_ANSWER_KINDS: a comma-separated list of approval | tool')
+  }
   const perUser = rateRule(env, 'VISITOR_USER_MESSAGES', 10, 5)
   const perIp = rateRule(env, 'VISITOR_IP_MESSAGES', 30, 10)
+  const perNetwork = rateRule(env, 'VISITOR_NET_MESSAGES', 120, 40)
+  const global = rateRule(env, 'VISITOR_ALL_MESSAGES', 600, 200)
+  const perDay = int(env, 'VISITOR_ALL_MESSAGES_PER_DAY', 20_000, { min: 0, max: 100_000_000 })
   return {
     mode: 'visitor',
     secret,
@@ -109,7 +127,8 @@ export const visitorAuth = (env: Env): IVisitorAuth => {
     ...(anonymous
       ? {
           anonymous: {
-            cookieName: str(env, 'VISITOR_COOKIE_NAME') ?? DEFAULT_COOKIE_NAME,
+            cookieName,
+            ...(allowNonHostCookieName ? { allowNonHostCookieName } : {}),
             ttlSeconds: int(env, 'VISITOR_COOKIE_TTL_SECONDS', 30 * 86_400, {
               min: 3600,
               max: 400 * 86_400,
@@ -124,7 +143,14 @@ export const visitorAuth = (env: Env): IVisitorAuth => {
         }
       : {}),
     messageMaxChars: int(env, 'VISITOR_MESSAGE_MAX_CHARS', 4000, { min: 1 }),
-    rate: { ...(perUser ? { perUser } : {}), ...(perIp ? { perIp } : {}) },
+    ...(answerKinds.length ? { answerKinds: [...new Set(answerKinds)] as ParkedKind[] } : {}),
+    rate: {
+      ...(perUser ? { perUser } : {}),
+      ...(perIp ? { perIp } : {}),
+      ...(perNetwork ? { perNetwork } : {}),
+      ...(global ? { global } : {}),
+      ...(perDay ? { globalPerDay: perDay } : {}),
+    },
   }
 }
 

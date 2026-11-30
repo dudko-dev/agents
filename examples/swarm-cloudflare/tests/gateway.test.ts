@@ -5,13 +5,8 @@
 // client going away.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { silentLogger, type IApiConfig } from 'swarm-shared'
-import {
-  createDurableBackend,
-  READY_MISCONFIGURED,
-  readinessOf,
-  type IBackendPorts,
-} from '../src/backend.ts'
+import { silentLogger, UNAVAILABLE_MESSAGE, type IApiConfig } from 'swarm-shared'
+import { createDurableBackend, readinessOf, type IBackendPorts } from '../src/backend.ts'
 import { createWorkerGateway } from '../src/gateway.ts'
 import { SessionHost } from '../src/host.ts'
 import { memoryStorage } from './helpers/sqlite.ts'
@@ -180,8 +175,12 @@ test("the object's answers become the API's errors: 404, 409, a child that is ov
   })
   const d = await post(down, `/sessions/${SID}/messages`, { text: 'x' })
   assert.equal(d.status, 503)
-  const body = (await d.json()) as { error: { message: string } }
-  assert.match(body.error.message, /^durable object: /)
+  // What the object's stub said stays in the log: the client learns only to try again.
+  const text = await d.text()
+  assert.doesNotMatch(text, /durable object|reset|code was updated/i)
+  assert.deepEqual(JSON.parse(text), {
+    error: { code: 'unavailable', message: UNAVAILABLE_MESSAGE },
+  })
   // A child's item whose child is over: 404 - once the gateway has shown the child is the
   // session's (childOwnerOf, swarm-shared), which the rows below make it.
   const runId = 'run-1'
@@ -251,7 +250,8 @@ test('readyz touches no object, and says nothing of the configuration but one wo
   assert.doesNotMatch(body, /s3cret|MCP_SERVERS|got:/)
   assert.deepEqual(JSON.parse(body), {
     status: 'not ready',
-    checks: { events: 'ok', backend: READY_MISCONFIGURED },
+    // One word for an unauthenticated client, whatever went wrong.
+    checks: { events: 'ok', backend: 'down' },
   })
   assert.match(logged.join('\n'), /MCP_SERVERS is not JSON/)
 })

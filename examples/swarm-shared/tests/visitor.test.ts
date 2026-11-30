@@ -5,19 +5,31 @@
 // a test here, and each was broken once to see its test fail (the pull request lists them).
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createAuthenticator, createGatewayHandler, type IApiConfig } from '../src/gateway.ts'
+import {
+  createAuthenticator,
+  createGatewayHandler,
+  UNAVAILABLE_MESSAGE,
+  type IApiConfig,
+} from '../src/gateway.ts'
 import { corsHeaders } from '../src/http.ts'
 import type { ILogger } from '../src/log.ts'
-import type { IEventFeed, IParkedRow, ISessionBackend } from '../src/platform.ts'
+import {
+  BackendUnavailableError,
+  type IEventFeed,
+  type IParkedRow,
+  type ISessionBackend,
+} from '../src/platform.ts'
 import {
   base64url,
   cookieValue,
   createMemoryRateLimiter,
   ipKeyOf,
+  networkKeyOf,
   signAnonymousCookie,
   signVisitorToken,
   verifyVisitorCredential,
   visitorSettings,
+  type IRateLimiter,
   type IVisitorAuth,
 } from '../src/visitor.ts'
 
@@ -180,12 +192,36 @@ test('cookieValue: one exact name, a repeated one counts as none', () => {
   assert.equal(cookieValue(null, 'b'), undefined)
 })
 
-test('ipKeyOf: IPv4 as is, IPv6 by its /64', () => {
+test('ipKeyOf: IPv4 as is, IPv6 by its /64; an IPv4-mapped address is its IPv4; loopback is itself', () => {
   assert.equal(ipKeyOf('203.0.113.7'), '203.0.113.7')
   assert.equal(ipKeyOf('2001:db8:1:2:3:4:5:6'), '2001:db8:1:2::/64')
   assert.equal(ipKeyOf('2001:db8:1:2::9'), '2001:db8:1:2::/64')
   assert.equal(ipKeyOf('2001:DB8::1'), '2001:db8:0:0::/64')
-  assert.equal(ipKeyOf('::1'), '0:0:0:0::/64')
+  assert.equal(ipKeyOf('[2001:db8:1:2::9%eth0]'), '2001:db8:1:2::/64')
+  // What a dual-stack socket reports for an IPv4 client: each its own address, never one bucket.
+  assert.equal(ipKeyOf('::ffff:203.0.113.7'), '203.0.113.7')
+  assert.equal(ipKeyOf('::FFFF:198.51.100.1'), '198.51.100.1')
+  assert.equal(ipKeyOf('::ffff:cb00:7107'), '203.0.113.7')
+  assert.equal(ipKeyOf('0:0:0:0:0:ffff:203.0.113.7'), '203.0.113.7')
+  assert.notEqual(ipKeyOf('::ffff:203.0.113.7'), ipKeyOf('::ffff:203.0.113.8'))
+  assert.equal(ipKeyOf('::1'), '::1')
+  assert.equal(ipKeyOf('0:0:0:0:0:0:0:1'), '::1')
+  assert.notEqual(ipKeyOf('::1'), ipKeyOf('::ffff:127.0.0.1'))
+  assert.notEqual(ipKeyOf('::1'), ipKeyOf('::2'))
+  // Not an address: kept as text, bounded - never merged with another.
+  assert.equal(ipKeyOf('nonsense'), 'nonsense')
+  assert.equal(ipKeyOf('x'.repeat(100)).length, 64)
+  assert.equal(ipKeyOf('1:2:3:4:5:6:7:8:9'), '1:2:3:4:5:6:7:8:9')
+  assert.equal(ipKeyOf('1::2::3'), '1::2::3')
+})
+
+test('networkKeyOf: IPv6 by its /48, IPv4 (mapped too) as itself', () => {
+  assert.equal(networkKeyOf('2001:db8:1:2:3:4:5:6'), '2001:db8:1::/48')
+  assert.equal(networkKeyOf('2001:db8:1:ffff::1'), '2001:db8:1::/48')
+  assert.notEqual(networkKeyOf('2001:db8:1::1'), networkKeyOf('2001:db8:2::1'))
+  assert.equal(networkKeyOf('203.0.113.7'), '203.0.113.7')
+  assert.equal(networkKeyOf('::ffff:203.0.113.7'), '203.0.113.7')
+  assert.equal(networkKeyOf('::1'), '::1')
 })
 
 // --- the gateway in visitor mode ---------------------------------------------------------------
@@ -379,7 +415,7 @@ test('visitor mode: no credential, a forged, expired or unknown token is a 401',
 })
 
 test('ownership: POST /sessions records the visitor; the owner reaches every route', async () => {
-  const g = setup()
+  const g = setup({ answerKinds: ['approval'] })
   const alice = bearer(await tokenFor('alice'))
   const res = await g.call('/sessions', {
     method: 'POST',
@@ -420,7 +456,7 @@ test("another visitor's session answers exactly as a missing one, on every route
 })
 
 test('a session-bound token: only its session, on every route; POST /sessions starts it once', async () => {
-  const g = setup()
+  const g = setup({ answerKinds: ['approval'] })
   g.owners.set('alice-s2', 'alice')
   const boundToA = bearer(await tokenFor('alice', 'alice-s'))
   for (const route of ROUTES('alice-s2')) {
@@ -448,6 +484,16 @@ test('a session-bound token: only its session, on every route; POST /sessions st
   })
   assert.equal(grab.status, 409)
   assert.equal(g.owners.get('bob-s'), 'bob')
+  // Nor one an operator started (it has no owner): it is there, so it is not started again.
+  g.calls.length = 0
+  const grabOp = await g.call('/sessions', {
+    method: 'POST',
+    headers: jsonOf(bearer(await tokenFor('mallory', 'op-s'))),
+    body: '{"message":"mine now"}',
+  })
+  assert.equal(grabOp.status, 409)
+  assert.equal(g.owners.get('op-s'), '')
+  assert.equal(g.calls.filter((c) => c.name === 'create').length, 0)
 })
 
 test('the owner lookup failing is an outage (503), never an open door', async () => {
@@ -455,6 +501,8 @@ test('the owner lookup failing is an outage (503), never an open door', async ()
   g.failOwner(true)
   const r = await g.call('/sessions/alice-s', { headers: bearer(await tokenFor('alice')) })
   assert.equal(r.status, 503)
+  // What the store said ('store down') is not in the answer.
+  assert.deepEqual(await r.json(), { error: { code: 'unavailable', message: UNAVAILABLE_MESSAGE } })
 })
 
 test('a backend with no owner lookup cannot serve visitors', () => {
@@ -626,7 +674,7 @@ test('event streams cross-origin: by the cookie (EventSource withCredentials) or
   assert.equal(viaCookie.headers.get('access-control-allow-origin'), SITE)
   assert.equal(viaCookie.headers.get('access-control-allow-credentials'), 'true')
   await viaCookie.body!.cancel()
-  const token = await tokenFor('alice', 'alice-s')
+  const token = await tokenFor('alice', 'alice-s', NOW + 300)
   const viaQuery = await g.call(`/sessions/alice-s/events?access_token=${token}`, {
     headers: { origin: SITE },
   })
@@ -677,6 +725,7 @@ test('rate limits: per user and per address, 429 with Retry-After, and the backe
   let now = NOW_MS
   const g = setup(
     {
+      answerKinds: ['approval'],
       rate: {
         perUser: { capacity: 2, refillPerSecond: 0.5 },
         perIp: { capacity: 3, refillPerSecond: 0.1 },
@@ -766,4 +815,437 @@ test('bearer mode is unchanged: one token, every session, no cookie, no credenti
     ).status,
     401,
   )
+})
+
+// --- review of 8bec3de: who answers what, the spend caps, the query token, the cookie's name ----
+
+// Items whose id starts with t are `tool` items (a deferResult's output), the others approvals.
+const kindOf = (itemId: string) => (itemId.startsWith('t') ? 'tool' : 'approval')
+const withKinds = (auth: Partial<IVisitorAuth>) => {
+  const g = setup(auth)
+  const parkedItem = g.backend.parkedItem
+  g.backend.parkedItem = async (sessionId, itemId) => {
+    const row = await parkedItem(sessionId, itemId)
+    return row && { ...row, kind: kindOf(itemId), item: { kind: kindOf(itemId) } }
+  }
+  return g
+}
+
+test('answers: by default a visitor answers no parked item - neither an approval nor a tool result; an operator answers both', async () => {
+  const g = withKinds({})
+  const alice = jsonOf(bearer(await tokenFor('alice')))
+  const op = jsonOf(bearer(OPERATOR))
+  const ans = (headers: Record<string, string>, item: string, body: string) =>
+    g.call(`/sessions/alice-s/answers/${item}`, { method: 'POST', headers, body })
+  const answered = (): string[] =>
+    g.calls
+      .filter((c) => c.name === 'answer')
+      .map((c) => (c.args[0] as { requestId: string }).requestId)
+  for (const [item, body] of [
+    ['q1', '{"approved":true}'],
+    ['t1', '{"output":{"refund":"approved"}}'],
+  ] as const) {
+    g.calls.length = 0
+    const r = await ans(alice, item, body)
+    assert.equal(r.status, 403, item)
+    assert.equal(((await r.json()) as { error: { code: string } }).error.code, 'answer_not_allowed')
+    // Refused before the item is read, and nothing reached the session.
+    assert.deepEqual(g.calls, [], item)
+    assert.equal((await ans(op, item, body)).status, 202, `operator ${item}`)
+    assert.deepEqual(answered(), [item])
+  }
+})
+
+test('answers: answerKinds lets visitors answer the listed kinds only, per kind', async () => {
+  const alice = jsonOf(bearer(await tokenFor('alice')))
+  const op = jsonOf(bearer(OPERATOR))
+  const bodyOf = (item: string) =>
+    kindOf(item) === 'tool' ? '{"output":"done"}' : '{"approved":true}'
+  const cases: [('approval' | 'tool')[], Record<string, number>][] = [
+    [['approval'], { q1: 202, t1: 403 }],
+    [['tool'], { q1: 403, t1: 202 }],
+    [['approval', 'tool'], { q1: 202, t1: 202 }],
+  ]
+  for (const [kinds, expected] of cases) {
+    const g = withKinds({ answerKinds: kinds })
+    for (const [item, status] of Object.entries(expected)) {
+      g.calls.length = 0
+      const r = await g.call(`/sessions/alice-s/answers/${item}`, {
+        method: 'POST',
+        headers: alice,
+        body: bodyOf(item),
+      })
+      assert.equal(r.status, status, `${kinds.join('+')} ${item}`)
+      assert.equal(
+        g.calls.filter((c) => c.name === 'answer').length,
+        status === 202 ? 1 : 0,
+        `${kinds.join('+')} ${item}: the session signalled only when allowed`,
+      )
+      // An operator answers every kind, whatever visitors may.
+      const o = await g.call(`/sessions/alice-s/answers/${item}`, {
+        method: 'POST',
+        headers: op,
+        body: bodyOf(item),
+      })
+      assert.equal(o.status, 202, `operator ${item}`)
+    }
+  }
+  assert.throws(() => visitorSettings({ ...AUTH, answerKinds: ['nope' as never] }), /answerKinds/)
+  assert.deepEqual(visitorSettings({ ...AUTH, answerKinds: undefined }).answerKinds, [])
+})
+
+test('rate: the network bucket (IPv6 /48) holds back a client hopping /64s; IPv4 takes only its address bucket', async () => {
+  const g = setup({
+    rate: {
+      perIp: { capacity: 2, refillPerSecond: 0.01 },
+      perNetwork: { capacity: 3, refillPerSecond: 0.01 },
+    },
+  })
+  const msg = async (ip: string, user: string) => {
+    g.owners.set(`${user}-s`, user)
+    return (
+      await g.call(`/sessions/${user}-s/messages`, {
+        method: 'POST',
+        headers: { ...jsonOf(bearer(await tokenFor(user))), 'x-test-ip': ip },
+        body: '{"text":"hi"}',
+      })
+    ).status
+  }
+  // Each request from another /64 of one /48 (and as another user): the /48 still counts them.
+  assert.equal(await msg('2001:db8:7:1::1', 'u1'), 202)
+  assert.equal(await msg('2001:db8:7:2::1', 'u2'), 202)
+  assert.equal(await msg('2001:db8:7:3::1', 'u3'), 202)
+  assert.equal(await msg('2001:db8:7:4::1', 'u4'), 429)
+  // Another /48 is not held back.
+  assert.equal(await msg('2001:db8:8:1::1', 'u5'), 202)
+  // IPv4: the address bucket (2), no second bucket of the same address.
+  assert.equal(await msg('203.0.113.50', 'v1'), 202)
+  assert.equal(await msg('::ffff:203.0.113.50', 'v2'), 202)
+  assert.equal(await msg('203.0.113.50', 'v3'), 429)
+  // A dual-stack socket's mapped addresses are separate clients, not one bucket.
+  assert.equal(await msg('::ffff:203.0.113.51', 'v4'), 202)
+  assert.equal(await msg('::ffff:203.0.113.52', 'v5'), 202)
+})
+
+test('rate: every visitor together - a burst cap and a daily budget no new cookie resets; 429 with Retry-After', async () => {
+  let now = NOW_MS
+  const g = setup(
+    { rate: { global: { capacity: 3, refillPerSecond: 1 }, globalPerDay: 5 } },
+    { now: () => now },
+  )
+  // Anonymous visitors, each with a fresh cookie (as a script would make them).
+  const fresh = () => g.call('/sessions', { method: 'POST', headers: { origin: SITE } })
+  for (let i = 0; i < 3; i++) assert.equal((await fresh()).status, 201)
+  const burst = await fresh()
+  assert.equal(burst.status, 429)
+  assert.equal(burst.headers.get('retry-after'), '1')
+  now += 2000
+  for (let i = 0; i < 2; i++) assert.equal((await fresh()).status, 201)
+  now += 10_000
+  // Five of the day's five are spent: the next one waits for the day's refill (86 400 / 5 s).
+  const day = await fresh()
+  assert.equal(day.status, 429)
+  assert.ok(Number(day.headers.get('retry-after')) > 17_000, day.headers.get('retry-after')!)
+  const created = g.calls.filter((c) => c.name === 'create').length
+  assert.equal(created, 5, 'a refused request never reached the backend')
+  // Operators are not counted.
+  assert.equal(
+    (await g.call('/sessions', { method: 'POST', headers: bearer(OPERATOR) })).status,
+    201,
+  )
+  assert.throws(() => visitorSettings({ ...AUTH, rate: { globalPerDay: 0 } }), /globalPerDay/)
+  assert.throws(() => visitorSettings({ ...AUTH, rate: { globalPerDay: 1.5 } }), /globalPerDay/)
+  assert.throws(
+    () => visitorSettings({ ...AUTH, rate: { global: { capacity: 0, refillPerSecond: 1 } } }),
+    /global/,
+  )
+  assert.throws(
+    () => visitorSettings({ ...AUTH, rate: { perNetwork: { capacity: 1, refillPerSecond: 0 } } }),
+    /perNetwork/,
+  )
+})
+
+test('rate: a limiter that cannot be reached refuses (503, nothing of its error) - never an open door', async () => {
+  const w = world()
+  const logged: string[] = []
+  const down: IRateLimiter = {
+    take: async () => {
+      throw new Error('limiter object at colo-xyz unreachable')
+    },
+  }
+  const handler = createGatewayHandler({
+    config: {
+      auth: { ...AUTH, rate: { global: { capacity: 10, refillPerSecond: 1 } } },
+      corsOrigins: [SITE],
+      maxBodyBytes: 4096,
+      messageMaxChars: 200,
+      sse: { maxConnections: 10, keepAliveMs: 60_000, batch: 10 },
+    },
+    backend: w.backend,
+    feed: w.feed,
+    log: { ...silent, error: (_m, f) => void logged.push(JSON.stringify(f)) },
+    now: () => NOW_MS,
+    rateLimiter: down,
+  })
+  const r = await handler.fetch(
+    new Request('https://gw.example/sessions/alice-s/messages', {
+      method: 'POST',
+      headers: jsonOf(bearer(await tokenFor('alice'))),
+      body: '{"text":"hi"}',
+    }),
+  )
+  assert.equal(r.status, 503)
+  assert.equal(r.headers.get('retry-after'), '2')
+  const text = await r.text()
+  assert.doesNotMatch(text, /colo-xyz|unreachable|limiter/)
+  assert.equal(w.calls.filter((c) => c.name === 'message').length, 0)
+  assert.match(logged.join('\n'), /colo-xyz/, 'the detail is in the log')
+})
+
+test('rate: the memory limiter forgets a bucket once it is full again (idle visitors leave nothing)', async () => {
+  let now = 0
+  const limiter = createMemoryRateLimiter(() => now, 10_000, 60_000)
+  const rule = { capacity: 2, refillPerSecond: 1 }
+  for (let i = 0; i < 100; i++) await limiter.take(`user:anon-${i}`, rule)
+  assert.equal(limiter.size(), 100)
+  // Two seconds refill them all, but nothing sweeps before a minute has passed.
+  now = 30_000
+  await limiter.take('user:late', rule)
+  assert.equal(limiter.size(), 101)
+  now = 60_000
+  await limiter.take('user:latest', rule)
+  assert.equal(limiter.size(), 1, 'only the bucket just taken is left')
+  // A bucket still refilling is kept, with its count.
+  const slow = { capacity: 1, refillPerSecond: 0.001 }
+  assert.deepEqual(await limiter.take('user:slow', slow), { ok: true })
+  now = 120_000
+  await limiter.take('user:other', rule)
+  assert.equal((await limiter.take('user:slow', slow)).ok, false, 'still empty: not forgotten')
+})
+
+test('?access_token=: only a session-bound token that expires within 300 s; never an operator token; the header wins', async () => {
+  const g = setup()
+  const path = '/sessions/alice-s/events'
+  const stream = async (q: string, headers: Record<string, string> = {}) => {
+    const r = await g.call(`${path}?access_token=${q}`, { headers })
+    const body = r.headers.get('content-type')?.startsWith('text/event-stream')
+      ? (await r.body!.cancel(), 'stream')
+      : await r.text()
+    return { status: r.status, body }
+  }
+  // Bound and short: taken (300 s left is the limit).
+  assert.equal((await stream(await tokenFor('alice', 'alice-s', NOW + 300))).status, 200)
+  // Bound but 301 s left - though the maximum lifetime of a header token is an hour.
+  const long = await stream(await tokenFor('alice', 'alice-s', NOW + 301))
+  assert.equal(long.status, 401)
+  assert.match(long.body, /bound to one session that expires within 300 seconds/)
+  // Short but reaching every session of the visitor.
+  const unbound = await stream(await tokenFor('alice', undefined, NOW + 60))
+  assert.equal(unbound.status, 401)
+  assert.match(unbound.body, /bound to one session/)
+  // An operator token in a URL: refused, never an operator.
+  const opq = await stream(OPERATOR)
+  assert.equal(opq.status, 401)
+  assert.match(opq.body, /Authorization header/)
+  assert.equal(
+    (await g.call(`/sessions/op-s/events?access_token=${OPERATOR}`)).status,
+    401,
+    "an operator's session by an operator token in the URL",
+  )
+  // The header wins: a good header with junk in the URL is the header's visitor...
+  assert.equal(
+    (await stream('junk', bearer(await tokenFor('alice')))).status,
+    200,
+    'the header is the credential',
+  )
+  // ...and a bad header is not rescued by a good URL token.
+  assert.equal(
+    (await stream(await tokenFor('alice', 'alice-s', NOW + 60), bearer('nope'))).status,
+    401,
+  )
+  // A header token of another visitor is that visitor, whatever the URL says.
+  assert.equal(
+    (await stream(await tokenFor('alice', 'alice-s', NOW + 60), bearer(await tokenFor('bob'))))
+      .status,
+    404,
+  )
+  assert.deepEqual(
+    g.calls.filter((c) => c.sessionId === 'op-s'),
+    [],
+    'nothing of the operator session was read',
+  )
+})
+
+test("the cookie's name: __Host- required unless explicitly waived (a startup error otherwise)", () => {
+  const anon = (anonymous: IVisitorAuth['anonymous']) =>
+    visitorSettings({ mode: 'visitor', secret: SECRET, anonymous })
+  assert.equal(anon({}).anonymous!.cookieName, '__Host-swarm-visitor')
+  assert.equal(anon({ cookieName: '__Host-chat' }).anonymous!.cookieName, '__Host-chat')
+  for (const cookieName of ['chat', '__Secure-chat', '__host-chat', 'x__Host-chat']) {
+    assert.throws(() => anon({ cookieName }), /must start with "__Host-"/, cookieName)
+  }
+  assert.equal(
+    anon({ cookieName: 'chat', allowNonHostCookieName: true }).anonymous!.cookieName,
+    'chat',
+  )
+  // The handler does not start with it either.
+  assert.throws(() => setup({ anonymous: { cookieName: 'chat' } }), /__Host-/)
+})
+
+test('the cookie from Origin "null" or a lookalike origin is refused (403), and nothing is read', async () => {
+  const g = setup()
+  const made = await g.call('/sessions', { method: 'POST', headers: { origin: SITE } })
+  const cookie = made.headers.get('set-cookie')!.split(';')[0]!
+  const { sessionId } = (await made.json()) as { sessionId: string }
+  g.calls.length = 0
+  for (const origin of [
+    'null',
+    'https://site.example.evil',
+    'https://site.example:444',
+    'http://site.example',
+    'https://evil.site.example',
+    'https://SITE.example',
+    'https://site.example/',
+    'https://gw.example.evil',
+    'https://gw.example:8443',
+    '',
+  ]) {
+    for (const [method, path] of [
+      ['GET', `/sessions/${sessionId}`],
+      ['GET', `/sessions/${sessionId}/events`],
+      ['POST', '/sessions'],
+    ] as const) {
+      const r = await g.call(path, { method, headers: { cookie, origin } })
+      assert.equal(r.status, 403, `${origin} ${method} ${path}`)
+      assert.equal(r.headers.get('access-control-allow-origin'), null)
+      assert.equal(r.headers.get('set-cookie'), null)
+    }
+  }
+  assert.deepEqual(g.calls, [])
+})
+
+test('a bad or unknown Authorization header next to a valid cookie is a 401 - the cookie is no fallback', async () => {
+  const g = setup()
+  const made = await g.call('/sessions', { method: 'POST', headers: { origin: SITE } })
+  const cookie = made.headers.get('set-cookie')!.split(';')[0]!
+  const { sessionId } = (await made.json()) as { sessionId: string }
+  assert.equal((await g.call(`/sessions/${sessionId}`, { headers: { cookie } })).status, 200)
+  g.calls.length = 0
+  for (const authorization of [
+    'Bearer nope',
+    'Bearer ',
+    'Basic dXNlcjpwYXNz',
+    'Token abc',
+    'Bearer a b',
+    `Bearer v1.alice..${NOW + 60}.${'A'.repeat(43)}`,
+    '',
+  ]) {
+    for (const path of [`/sessions/${sessionId}`, `/sessions/${sessionId}/events`]) {
+      const r = await g.call(path, { headers: { cookie, authorization, origin: SITE } })
+      assert.equal(r.status, 401, `${JSON.stringify(authorization)} ${path}`)
+    }
+    // Nor does POST /sessions name a new visitor for it.
+    const p = await g.call('/sessions', { method: 'POST', headers: { cookie, authorization } })
+    assert.equal(p.status, 401, JSON.stringify(authorization))
+    assert.equal(p.headers.get('set-cookie'), null)
+  }
+  assert.deepEqual(g.calls, [])
+})
+
+test('the cookie on a stream is never renewed (its headers are gone early); on other routes it is', async () => {
+  const g = setup()
+  const made = await g.call('/sessions', { method: 'POST', headers: { origin: SITE } })
+  const cookie = made.headers.get('set-cookie')!.split(';')[0]!
+  const { sessionId } = (await made.json()) as { sessionId: string }
+  const owner = g.owners.get(sessionId)!
+  const half = setup({}, { now: () => NOW_MS + 16 * 86_400 * 1000 })
+  half.owners.set(sessionId, owner)
+  for (const path of [
+    `/sessions/${sessionId}/events`,
+    `/sessions/${sessionId}/subagents/sub1/events`,
+    `/sessions/${sessionId}/pipelines/pipe1/events`,
+    `/sessions/${sessionId}/pipelines/pipe1/nodes/draft/1/events`,
+  ]) {
+    const r = await half.call(path, { headers: { cookie } })
+    assert.equal(r.status, 200, path)
+    assert.equal(r.headers.get('set-cookie'), null, path)
+    await r.body!.cancel()
+  }
+  const plain = await half.call(`/sessions/${sessionId}`, { headers: { cookie } })
+  assert.match(plain.headers.get('set-cookie') ?? '', /^__Host-swarm-visitor=v1a\./)
+})
+
+test('a correctly signed cookie that expires beyond its lifetime + the skew is refused', async () => {
+  const g = setup()
+  g.owners.set('anon-s', 'anon-x')
+  const ttl = 30 * 86_400
+  const at = async (expiresAt: number) => {
+    const value = await signAnonymousCookie(SECRET, 'anon-x', expiresAt)
+    return (
+      await g.call('/sessions/anon-s', { headers: { cookie: `__Host-swarm-visitor=${value}` } })
+    ).status
+  }
+  assert.equal(await at(NOW + ttl + 60), 200, 'at the edge: lifetime + skew')
+  assert.equal(await at(NOW + ttl + 61), 401)
+  assert.equal(await at(NOW + 10 * ttl), 401)
+  // On POST /sessions such a cookie is no cookie: a NEW visitor, never anon-x.
+  const value = await signAnonymousCookie(SECRET, 'anon-x', NOW + ttl + 61)
+  const made = await g.call('/sessions', {
+    method: 'POST',
+    headers: { cookie: `__Host-swarm-visitor=${value}` },
+  })
+  assert.equal(made.status, 201)
+  const { sessionId } = (await made.json()) as { sessionId: string }
+  assert.notEqual(g.owners.get(sessionId), 'anon-x')
+})
+
+test('internal error text never reaches a client: /readyz unauthenticated, a store outage', async () => {
+  const w = world()
+  const logged: string[] = []
+  const handler = createGatewayHandler({
+    config: {
+      auth: AUTH,
+      corsOrigins: [SITE],
+      maxBodyBytes: 4096,
+      messageMaxChars: 200,
+      sse: { maxConnections: 10, keepAliveMs: 60_000, batch: 10 },
+    },
+    backend: {
+      ...w.backend,
+      ready: async () => {
+        throw new Error('connect ECONNREFUSED 10.1.2.3:5432 (db-primary.internal)')
+      },
+      state: async () => {
+        throw new BackendUnavailableError('postgres: password authentication failed for "svc"')
+      },
+    },
+    feed: w.feed,
+    log: {
+      ...silent,
+      warn: (_m, f) => void logged.push(JSON.stringify(f)),
+      error: (_m, f) => void logged.push(JSON.stringify(f)),
+    },
+    now: () => NOW_MS,
+  })
+  const ready = await handler.fetch(new Request('https://gw.example/readyz'))
+  assert.equal(ready.status, 503)
+  const readyText = await ready.text()
+  assert.doesNotMatch(readyText, /ECONNREFUSED|10\.1\.2\.3|5432|internal/)
+  assert.deepEqual(JSON.parse(readyText), {
+    status: 'not ready',
+    checks: { events: 'ok', backend: 'down' },
+  })
+  const state = await handler.fetch(
+    new Request('https://gw.example/sessions/alice-s', {
+      headers: bearer(await tokenFor('alice')),
+    }),
+  )
+  assert.equal(state.status, 503)
+  const stateText = await state.text()
+  assert.doesNotMatch(stateText, /postgres|password|svc/)
+  assert.deepEqual(JSON.parse(stateText), {
+    error: { code: 'unavailable', message: UNAVAILABLE_MESSAGE },
+  })
+  assert.match(logged.join('\n'), /ECONNREFUSED/)
+  assert.match(logged.join('\n'), /password authentication failed/)
 })

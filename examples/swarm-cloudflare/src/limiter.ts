@@ -102,6 +102,46 @@ export const takeBucket = (
   return decision
 }
 
+// The visitors' buckets (gateway.ts `durableRateLimiter`, `visitor:`-prefixed): one object per
+// visitor, per address, per network - and an anonymous visitor is a new one per cookie. A bucket
+// that has refilled to its capacity is the same as no bucket, so its object forgets everything
+// once that time (plus a grace) has passed without another take: an alarm, moved on by every
+// take. Idle visitors leave no storage behind. sharedLimits' buckets are few and kept.
+export const VISITOR_BUCKET_PREFIX = 'visitor:'
+export const IDLE_GRACE_MS = 60_000
+
+// When a bucket is full again.
+export const fullAtMs = (s: IBucketState, cfg: IBucketConfig): number =>
+  s.updatedMs + Math.ceil((Math.max(0, cfg.capacity - s.tokens) / cfg.refillPerSecond) * 1000)
+
+// What of a Durable Object's storage the limiter object uses.
+export interface ILimiterStorage {
+  sql: ISql
+  setAlarm: (scheduledTimeMs: number) => Promise<void> | void
+  deleteAll: () => Promise<void> | void
+}
+
+// The object's `take`: one try at the bucket, and a visitor bucket's expiry moved on.
+export const takeExpiring = async (
+  storage: ILimiterStorage,
+  bucket: string,
+  cost: number,
+  cfg: IBucketConfig,
+  now: number,
+): Promise<BucketDecision> => {
+  const decision = takeBucket(storage.sql, bucket, cost, cfg, now)
+  if (bucket.startsWith(VISITOR_BUCKET_PREFIX)) {
+    await storage.setAlarm(fullAtMs(decision.state, cfg) + IDLE_GRACE_MS)
+  }
+  return decision
+}
+
+// The object's alarm: it fires only once its bucket is full and nobody took since (every take
+// moves it), so the bucket is forgotten - the next take starts from a full bucket, as it would.
+export const forgetIdleBucket = async (storage: ILimiterStorage): Promise<void> => {
+  await storage.deleteAll()
+}
+
 const abortableSleep = (ms: number, signal?: AbortSignal): Promise<void> =>
   new Promise((resolve, reject) => {
     if (signal?.aborted) {

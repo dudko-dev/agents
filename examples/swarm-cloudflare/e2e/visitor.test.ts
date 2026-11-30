@@ -71,11 +71,28 @@ test('a visitor starts a session, streams its turn by ?access_token=; nobody els
   assert.equal(made.headers.get('access-control-allow-credentials'), 'true')
   const { sessionId } = (await made.json()) as { sessionId: string }
   const streamed = await readStream(
-    `${stack.base}/sessions/${sessionId}/events?access_token=${visitorToken('alice', sessionId)}`,
+    // In a URL only a token bound to the session and short-lived (<= 300 s): URLs reach logs.
+    `${stack.base}/sessions/${sessionId}/events?access_token=${visitorToken('alice', sessionId, 240)}`,
     { origin: SITE },
     (seen) => seen.some((e) => e.data.event.type === 'turn.ended'),
   )
   assert.equal(streamed.status, 200)
+  for (const t of [visitorToken('alice', sessionId, 600), visitorToken('alice', '', 60), TOKEN]) {
+    const refused = await call(`/sessions/${sessionId}/events?access_token=${t}`)
+    assert.equal(refused.status, 401)
+    assert.match(await refused.text(), /expires within 300 seconds/)
+  }
+  // A visitor answers no parked item by default (VISITOR_ANSWER_KINDS unset): 403.
+  const answer = await call(`/sessions/${sessionId}/answers/q1`, {
+    method: 'POST',
+    headers: as(alice),
+    body: '{"approved":true}',
+  })
+  assert.equal(answer.status, 403)
+  assert.equal(
+    ((await answer.json()) as { error: { code: string } }).error.code,
+    'answer_not_allowed',
+  )
   const mallory = visitorToken('mallory')
   for (const path of [`/sessions/${sessionId}`, `/sessions/${sessionId}/events`]) {
     const theirs = await call(path, { headers: as(mallory) })

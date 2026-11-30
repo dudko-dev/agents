@@ -14,7 +14,13 @@ import { apiConfig } from '../src/config.ts'
 import { ConfigError } from '../src/env.ts'
 import { cloudflareClientIp, createWorkerGateway, durableRateLimiter } from '../src/gateway.ts'
 import { SessionHost } from '../src/host.ts'
-import { takeBucket } from '../src/limiter.ts'
+import {
+  forgetIdleBucket,
+  IDLE_GRACE_MS,
+  takeBucket,
+  takeExpiring,
+  type ILimiterStorage,
+} from '../src/limiter.ts'
 import { message, OPTIONS } from './helpers/host.ts'
 import { memoryStorage } from './helpers/sqlite.ts'
 
@@ -179,8 +185,9 @@ test("visitors through the Worker: the owner reaches every route; another visito
   // 404, a stream of a child that never ran the child's - never a 401 or the session's 404).
   for (const route of ROUTES(sessionId)) {
     const r = await send(p, route, alice)
-    assert.ok([200, 202, 404, 409].includes(r.status), `${route[1]}: ${r.status}`)
-    assert.notEqual(r.status, 401)
+    // An answer: 403 - visitors answer no parked item unless VISITOR_ANSWER_KINDS lists its kind.
+    const allowed = route[1].includes('/answers/') ? [403] : [200, 202, 404, 409]
+    assert.ok(allowed.includes(r.status), `${route[1]}: ${r.status}`)
   }
   assert.equal((await send(p, ROUTES(sessionId)[0]!, alice)).status, 200)
   const mallory = bearer(await token('mallory'))
@@ -366,8 +373,13 @@ test('GATEWAY_AUTH=visitor: the secret required, long and not a placeholder; def
     rate: {
       perUser: { refillPerSecond: 10 / 60, capacity: 5 },
       perIp: { refillPerSecond: 30 / 60, capacity: 10 },
+      perNetwork: { refillPerSecond: 120 / 60, capacity: 40 },
+      global: { refillPerSecond: 600 / 60, capacity: 200 },
+      globalPerDay: 20_000,
     },
   })
+  // No answerKinds: visitors answer nothing unless the operator lists kinds.
+  assert.equal((c.auth as IVisitorAuth).answerKinds, undefined)
 })
 
 test('GATEWAY_AUTH=visitor: anonymous cookies, operators, rotation, limits off, CORS exact', () => {
@@ -388,7 +400,12 @@ test('GATEWAY_AUTH=visitor: anonymous cookies, operators, rotation, limits off, 
   })
   assert.deepEqual(c.previousSecrets, ['p'.repeat(40)])
   assert.deepEqual(c.operatorTokens, [OPERATOR])
-  assert.deepEqual(c.rate, { perIp: { refillPerSecond: 1, capacity: 2 } })
+  assert.deepEqual(c.rate, {
+    perIp: { refillPerSecond: 1, capacity: 2 },
+    perNetwork: { refillPerSecond: 2, capacity: 40 },
+    global: { refillPerSecond: 10, capacity: 200 },
+    globalPerDay: 20_000,
+  })
   assert.throws(() => apiConfig({ ...VISITOR, CORS_ORIGINS: '*' }), /no "\*"/)
   assert.throws(
     () => apiConfig({ ...VISITOR, VISITOR_ANONYMOUS: 'true', VISITOR_COOKIE_SAMESITE: 'lax' }),
@@ -406,4 +423,136 @@ test('GATEWAY_AUTH=visitor: anonymous cookies, operators, rotation, limits off, 
     () => apiConfig({ ...VISITOR, VISITOR_CLOCK_SKEW_SECONDS: '301' }),
     /VISITOR_CLOCK_SKEW_SECONDS/,
   )
+})
+
+test('GATEWAY_AUTH=visitor: VISITOR_ANSWER_KINDS, the network and all-visitors limits, the cookie name', () => {
+  const auth = (env: Record<string, string>) =>
+    apiConfig({ ...VISITOR, ...env }).auth as IVisitorAuth
+  assert.deepEqual(auth({ VISITOR_ANSWER_KINDS: 'approval' }).answerKinds, ['approval'])
+  assert.deepEqual(auth({ VISITOR_ANSWER_KINDS: 'approval, tool,approval' }).answerKinds, [
+    'approval',
+    'tool',
+  ])
+  assert.throws(() => auth({ VISITOR_ANSWER_KINDS: 'approval,anything' }), /VISITOR_ANSWER_KINDS/)
+  assert.deepEqual(
+    auth({
+      VISITOR_NET_MESSAGES_PER_MINUTE: '0',
+      VISITOR_ALL_MESSAGES_PER_MINUTE: '60',
+      VISITOR_ALL_MESSAGES_BURST: '7',
+      VISITOR_ALL_MESSAGES_PER_DAY: '0',
+      VISITOR_USER_MESSAGES_PER_MINUTE: '0',
+      VISITOR_IP_MESSAGES_PER_MINUTE: '0',
+    }).rate,
+    { global: { refillPerSecond: 1, capacity: 7 } },
+  )
+  assert.equal(auth({ VISITOR_ALL_MESSAGES_PER_DAY: '500' }).rate!.globalPerDay, 500)
+  assert.throws(() => auth({ VISITOR_ALL_MESSAGES_PER_DAY: '-1' }), /VISITOR_ALL_MESSAGES_PER_DAY/)
+  // A cookie name without __Host-: a startup error, unless explicitly waived.
+  const anon = { VISITOR_ANONYMOUS: 'true' }
+  assert.throws(
+    () => auth({ ...anon, VISITOR_COOKIE_NAME: 'chat' }),
+    (err: unknown) => err instanceof ConfigError && /must start with "__Host-"/.test(err.message),
+  )
+  assert.equal(
+    auth({ ...anon, VISITOR_COOKIE_NAME: '__Host-chat' }).anonymous!.cookieName,
+    '__Host-chat',
+  )
+  assert.deepEqual(
+    auth({ ...anon, VISITOR_COOKIE_NAME: 'chat', VISITOR_COOKIE_ALLOW_NO_HOST_PREFIX: 'true' })
+      .anonymous,
+    {
+      cookieName: 'chat',
+      allowNonHostCookieName: true,
+      ttlSeconds: 30 * 86_400,
+      sameSite: 'Strict',
+    },
+  )
+  // Without anonymous visitors the name means nothing, and is not checked.
+  assert.equal(auth({ VISITOR_COOKIE_NAME: 'chat' }).anonymous, undefined)
+})
+
+test('through the Worker: a visitor answers nothing by default (403, before anything is read); an operator may', async () => {
+  const p = platform()
+  const alice = json(bearer(await token('alice')))
+  const { sessionId } = await start(p, alice)
+  const host = p.hosts.get(sessionId)!
+  let read = 0
+  const parkedItem = host.parkedItem.bind(host)
+  host.parkedItem = (itemId: string) => {
+    read += 1
+    return parkedItem(itemId)
+  }
+  for (const body of ['{"approved":true}', '{"output":{"refund":"yes"}}']) {
+    const r = await p.call(`/sessions/${sessionId}/answers/q1`, {
+      method: 'POST',
+      headers: alice,
+      body,
+    })
+    assert.equal(r.status, 403)
+    assert.equal(((await r.json()) as { error: { code: string } }).error.code, 'answer_not_allowed')
+  }
+  assert.equal(read, 0, 'no parked item was read for a visitor')
+  // An operator gets as far as the item (none is parked here: its 404).
+  const op = await p.call(`/sessions/${sessionId}/answers/q1`, {
+    method: 'POST',
+    headers: json(bearer(OPERATOR)),
+    body: '{"approved":true}',
+  })
+  assert.equal(op.status, 404)
+  assert.equal(read, 1)
+})
+
+test('through the Worker: ?access_token= only bound and short-lived - refused before the object is woken', async () => {
+  const p = platform()
+  const { sessionId } = await start(p, bearer(await token('alice')))
+  const path = `/sessions/${sessionId}/events`
+  p.forwarded.length = 0
+  for (const t of [
+    await token('alice', undefined, 60),
+    await token('alice', sessionId, 301 + 5),
+    OPERATOR,
+  ]) {
+    const r = await p.call(`${path}?access_token=${t}`)
+    assert.equal(r.status, 401)
+    assert.match(await r.text(), /bound to one session that expires within 300 seconds/)
+  }
+  assert.deepEqual(p.forwarded, [], 'nothing was forwarded')
+  const ok = await p.call(`${path}?access_token=${await token('alice', sessionId, 240)}`)
+  assert.equal(ok.status, 200)
+  await ok.body!.cancel()
+})
+
+test('LimiterDO: a visitor bucket is forgotten once it is full again (an alarm every take moves on)', async () => {
+  const st = memoryStorage()
+  const alarms: number[] = []
+  const storage: ILimiterStorage = {
+    sql: st.sql,
+    setAlarm: (ms) => void alarms.push(ms),
+    deleteAll: () => {
+      for (const { name } of st.db
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
+        .all() as { name: string }[]) {
+        st.db.exec(`DROP TABLE ${name}`)
+      }
+    },
+  }
+  const cfg = { capacity: 2, refillPerSecond: 1 }
+  // Two taken at t=0: full again at 2 s, forgotten a grace later.
+  await takeExpiring(storage, 'visitor:user:anon-1', 1, cfg, 0)
+  assert.deepEqual(alarms, [1000 + IDLE_GRACE_MS])
+  await takeExpiring(storage, 'visitor:user:anon-1', 1, cfg, 0)
+  assert.deepEqual(alarms.at(-1), 2000 + IDLE_GRACE_MS, 'moved on by the take')
+  const refused = await takeExpiring(storage, 'visitor:user:anon-1', 1, cfg, 0)
+  assert.equal(refused.take, false)
+  assert.equal(alarms.at(-1), 2000 + IDLE_GRACE_MS)
+  // sharedLimits' buckets (not a visitor's) never ask to be forgotten.
+  const before = alarms.length
+  await takeExpiring(storage, 'global', 1, cfg, 0)
+  await takeExpiring(storage, 'openai:gpt', 1, cfg, 0)
+  assert.equal(alarms.length, before)
+  // The alarm: nothing is left of the object's storage, and the next take starts full.
+  await forgetIdleBucket(storage)
+  assert.deepEqual(st.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all(), [])
+  const again = await takeExpiring(storage, 'visitor:user:anon-1', 1, cfg, 100_000)
+  assert.ok(again.take && again.state.tokens === 1)
 })

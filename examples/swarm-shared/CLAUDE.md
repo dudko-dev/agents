@@ -49,7 +49,12 @@ with the same session semantics. **Private, never published** (not in
   websites - never change them, add a version. A visitor reaches only sessions whose
   `ISessionBackend.ownerOf` is that visitor, checked first on every route that names a session; a
   refusal is the same 404 as a missing session (no oracle). CORS with credentials matches exact
-  origins only. Every guard has a test in `tests/visitor.test.ts` and a mutation check.
+  origins only. A visitor answers only the parked kinds `answerKinds` lists (none by default); a
+  token in `?access_token=` only when session-bound and expiring within `QUERY_TOKEN_MAX_SECONDS`;
+  the cookie's name keeps `__Host-` unless explicitly waived; the visitors' writes go through the
+  user, address (IPv4-mapped unwrapped), network (/48) and all-visitors buckets, and a limiter
+  error refuses. A 503 or `/readyz` never carries a backend's error text (the log does). Every
+  guard has a test in `tests/visitor.test.ts` and a mutation check.
 - The handler never rejects: every failure is an answer (a 500 says only `internal error`, the log
   has the rest). An event stream ends on the body's `cancel` (the client is gone), the request's
   `signal`, or `closeStreams()`; a frame waits until the reader took the one before it
