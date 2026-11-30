@@ -276,6 +276,21 @@ export interface IGatewayDeps {
   // from a header a client can set.
   rateLimiter?: IRateLimiter
   clientIp?: (request: Request) => string | undefined
+  // A platform's own admission of a write that can make the model work (create, message, answer):
+  // run AFTER the credential, the session's owner and the visitors' buckets - so a request that
+  // fails any of them spends nothing here (a captcha, a daily budget, a cap per session). It
+  // refuses by throwing an HttpError (its status, code and message reach the client); any other
+  // error refuses too, as a 503 that names nothing (the log has it): never an open door. The body
+  // is not read yet: it must not be read here.
+  admit?: (o: IAdmission) => Promise<void>
+}
+
+export interface IAdmission {
+  principal: Principal
+  request: Request
+  route: 'create' | 'message' | 'answer'
+  // The session the request names (message, answer): already shown to be the caller's.
+  sessionId?: string
 }
 
 // What authentication made of a request: who calls, and a cookie to set on the answer (an
@@ -668,6 +683,19 @@ export const createGatewayHandler = (deps: IGatewayDeps): IGatewayHandler => {
     }
     if (r.name === 'create' || r.name === 'message' || r.name === 'answer') {
       await rateLimited(p, request)
+      const admit = deps.admit
+      if (admit) {
+        const route = r.name
+        const sessionId = 'sessionId' in r ? r.sessionId : undefined
+        await unavailableOn(() =>
+          admit({
+            principal: p,
+            request,
+            route,
+            ...(sessionId !== undefined ? { sessionId } : {}),
+          }),
+        )
+      }
     }
     switch (r.name) {
       case 'create': {

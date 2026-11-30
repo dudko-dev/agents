@@ -742,7 +742,12 @@ export const runTurnPhase = async (
     sessionId,
     stream: sessionId,
     turn,
-    config: sessionAgentConfig(setup.config, setup.subagents, setup.pipelines, budget),
+    config: sessionAgentConfig(
+      setup.turnConfig ? setup.turnConfig(sessionId, setup.config) : setup.config,
+      setup.subagents,
+      setup.pipelines,
+      budget,
+    ),
     input: input.input,
     history: input.history,
     ...(input.answers ? { answers: input.answers } : {}),

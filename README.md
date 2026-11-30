@@ -37,6 +37,7 @@ Each package keeps its own README, docs, CHANGELOG and version, and is published
 | [`apps/worker`](apps/worker) | The Cloudflare Worker of agent.dudko.dev: the public demo MCP server at `/mcp/demo`; every other path is the static site. |
 | [`apps/app-sandbox`](apps/app-sandbox) | The Cloudflare Worker that serves the MCP Apps sandbox page on its own host. |
 | [`examples`](examples) | [Deploying the Node agent](https://agent.dudko.dev/docs/deploy/): one process, or a swarm of workers behind one HTTP API on [Temporal + Postgres](examples/swarm), [Cloudflare](examples/swarm-cloudflare), [Google Cloud](examples/swarm-gcp) or [AWS](examples/swarm-aws), sharing [`examples/swarm-shared`](examples/swarm-shared). |
+| [`examples/support-cloudflare`](examples/support-cloudflare) | The support chat of agent.dudko.dev, as a Cloudflare Worker (`agent-support`): the Cloudflare swarm's runtime behind the swarm gateway's visitor auth, an agent that answers only about these libraries, sponsoring the project and contacting its author, with Turnstile, a classifier, exact limits and text only. |
 | [`packages/test-servers`](packages/test-servers) | Test servers for the packages' own tests: an enterprise IdP, an MCP authorization server and an MCP server, on loopback. |
 
 ## Working in the repo

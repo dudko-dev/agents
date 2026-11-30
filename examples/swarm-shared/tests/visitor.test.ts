@@ -9,9 +9,11 @@ import {
   createAuthenticator,
   createGatewayHandler,
   UNAVAILABLE_MESSAGE,
+  type IAdmission,
   type IApiConfig,
+  type IGatewayDeps,
 } from '../src/gateway.ts'
-import { corsHeaders } from '../src/http.ts'
+import { corsHeaders, HttpError } from '../src/http.ts'
 import type { ILogger } from '../src/log.ts'
 import {
   BackendUnavailableError,
@@ -332,7 +334,12 @@ const AUTH: IVisitorAuth = {
 
 const setup = (
   auth: Partial<IVisitorAuth> = {},
-  o: { ip?: string; now?: () => number; config?: Partial<IApiConfig> } = {},
+  o: {
+    ip?: string
+    now?: () => number
+    config?: Partial<IApiConfig>
+    admit?: IGatewayDeps['admit']
+  } = {},
 ) => {
   const w = world()
   const now = o.now ?? (() => NOW_MS)
@@ -351,6 +358,7 @@ const setup = (
     now,
     rateLimiter: createMemoryRateLimiter(now),
     clientIp: (r) => r.headers.get('x-test-ip') ?? o.ip,
+    ...(o.admit ? { admit: o.admit } : {}),
   })
   const call = (path: string, init: RequestInit = {}) =>
     handler.fetch(new Request(`https://gw.example${path}`, init))
@@ -1248,4 +1256,62 @@ test('internal error text never reaches a client: /readyz unauthenticated, a sto
   })
   assert.match(logged.join('\n'), /ECONNREFUSED/)
   assert.match(logged.join('\n'), /password authentication failed/)
+})
+
+test('admit: a platform\'s own check runs after the credential, the owner and the buckets - for writes only', async () => {
+  const seen: IAdmission[] = []
+  const unread: boolean[] = []
+  let refuse: Error | undefined
+  const g = setup(
+    { rate: { perUser: { capacity: 3, refillPerSecond: 0.001 } } },
+    {
+      admit: async (a) => {
+        seen.push(a)
+        unread.push(!a.request.bodyUsed)
+        if (refuse) throw refuse
+      },
+    },
+  )
+  const alice = bearer(await tokenFor('alice'))
+  // No credential, someone else's session: refused before the hook - it never sees them.
+  assert.equal((await send(g, ROUTES('alice-s')[1]!, {})).status, 401)
+  assert.equal((await send(g, ROUTES('bob-s')[1]!, alice)).status, 404)
+  assert.deepEqual(seen, [])
+  // Reads and stop never go through it.
+  for (const r of [ROUTES('alice-s')[0]!, ROUTES('alice-s')[3]!]) {
+    assert.equal((await send(g, r, alice)).status < 300, true)
+  }
+  assert.deepEqual(seen, [])
+  // A message: the hook sees who, which session, which route - and the body is still unread.
+  assert.equal((await send(g, ROUTES('alice-s')[1]!, alice)).status, 202)
+  assert.equal(seen.length, 1)
+  assert.equal(seen[0]!.route, 'message')
+  assert.equal(seen[0]!.sessionId, 'alice-s')
+  assert.deepEqual(seen[0]!.principal, { kind: 'visitor', userId: 'alice', via: 'token' })
+  assert.deepEqual(unread, [true])
+  // Its refusal (an HttpError) reaches the client as it is, with CORS; the backend never sees it.
+  refuse = new HttpError(429, 'budget', 'the day is over', { 'retry-after': '60' })
+  const before = g.calls.filter((c) => c.name === 'create').length
+  const refused = await g.call('/sessions', {
+    method: 'POST',
+    headers: jsonOf({ ...alice, origin: SITE }),
+    body: '{"message":"hi"}',
+  })
+  assert.equal(refused.status, 429)
+  assert.equal(refused.headers.get('retry-after'), '60')
+  assert.equal(refused.headers.get('access-control-allow-origin'), SITE)
+  assert.match(await refused.text(), /the day is over/)
+  assert.equal(seen.at(-1)!.route, 'create')
+  assert.equal(seen.at(-1)!.sessionId, undefined)
+  assert.equal(g.calls.filter((c) => c.name === 'create').length, before)
+  // Any other error refuses too, as a 503 that names nothing.
+  refuse = new Error('limiter store at 10.0.0.7 is down')
+  const failed = await send(g, ROUTES('alice-s')[1]!, alice)
+  assert.equal(failed.status, 503)
+  assert.doesNotMatch(await failed.text(), /10\.0\.0\.7|limiter/)
+  // Over the visitor's own bucket: 429 from the gateway, the hook not even asked.
+  refuse = undefined
+  const n = seen.length
+  assert.equal((await send(g, ROUTES('alice-s')[1]!, alice)).status, 429)
+  assert.equal(seen.length, n)
 })

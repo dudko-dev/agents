@@ -578,3 +578,41 @@ test('an object that answers no renew does lose the run - within one TTL of the 
     open()
   }
 })
+
+test('a Worker built on this one: the turn config is its session own (turnConfig), and the agent its createAgent', async (tc) => {
+  const t = await session(tc, 'note: gamma')
+  const deps = depsOf(t)
+  const seen: string[] = []
+  let built = 0
+  const setup = {
+    ...deps.setup,
+    turnConfig: (sessionId: string, config: typeof deps.setup.config) => {
+      seen.push(sessionId)
+      return { ...config, systemPrompt: `marker-for-${sessionId}` }
+    },
+  }
+  const { createAgent } = await import('@dudko.dev/agent')
+  const before = llm.requests.length
+  assert.deepEqual(
+    await runTurnPhase(
+      {
+        ...deps,
+        setup,
+        createAgent: async (config) => {
+          built++
+          return createAgent(config)
+        },
+      },
+      's1',
+      1,
+      0,
+    ),
+    { status: 'completed' },
+  )
+  assert.deepEqual(seen, ['s1'])
+  assert.equal(built, 1)
+  // The session's config is the one the model was asked with.
+  const asked = llm.requests.slice(before)
+  assert.ok(asked.length > 0)
+  assert.ok(asked.every((r) => systemOf(r).includes('marker-for-s1')))
+})

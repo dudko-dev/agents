@@ -10,6 +10,7 @@ import { createAnthropic } from '@ai-sdk/anthropic'
 import { createGoogleGenerativeAI } from '@ai-sdk/google'
 import { createOpenAI } from '@ai-sdk/openai'
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
+import type { createAgent } from '@dudko.dev/agent'
 import type {
   IAgentConfig,
   IMcpServerConfig,
@@ -268,6 +269,14 @@ export interface IAgentSetup {
   modelOf: ModelOf
   subagents: Record<string, ISubagentProfile>
   pipelines: Record<string, IPipelineConfig>
+  // A Worker built on this one (examples/support-cloudflare) - its own agent beside the swarm's
+  // runtime: the config of one session's turn (tools that act for that session, e.g. one that
+  // knows whose session it is), from the turn's base config. Turns only: a child keeps its
+  // profile's config.
+  turnConfig?: (sessionId: string, config: IAgentConfig) => IAgentConfig
+  // The agent a step builds (default the core's `createAgent`): a wrap that decides before the
+  // agent runs (a gate in front of the model). Tests swap IStepDeps.createAgent, which wins.
+  createAgent?: typeof createAgent
 }
 
 export const agentSetupFromEnv = (env: Env, extra: Partial<IAgentConfig> = {}): IAgentSetup => {

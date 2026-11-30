@@ -1,0 +1,7 @@
+.dev.vars
+.wrangler/
+.wrangler.local.jsonc
+dist/
+public/vendor/
+test-results/
+playwright-report/

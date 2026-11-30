@@ -4,7 +4,13 @@ import { test } from 'node:test'
 import { createElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ChatMessage, WrittenFileView } from '../dist/index.js'
-import { Markdown, markdownContent, markdownFileContent } from '../dist/markdown.js'
+import {
+  Markdown,
+  linkPolicyOf,
+  markdownContent,
+  markdownContentWith,
+  markdownFileContent,
+} from '../dist/markdown.js'
 
 // `@dudko.dev/agent-web-react/markdown`: the answers' Markdown as React elements. The tree is the
 // ui package's (its tests/markdown*.test.ts: the parser, the streaming rules, the link checks,
@@ -192,4 +198,52 @@ test('markdownFileContent: a .md / .markdown file through Markdown, any other fi
   )
   assert.equal(markdownFileContent(file('/a.txt'), '# T'), undefined)
   assert.equal(markdownFileContent(file('/a.md.txt'), '# T'), undefined)
+})
+
+test('guard: linkAllowed - a link the policy refuses is its words and its address, as text; the rest stay links', () => {
+  const allow = linkPolicyOf(['dudko.dev', 'github.com/dudko-dev'])
+  const out = html(
+    createElement(Markdown, {
+      text: [
+        '[ok](https://dudko.dev/donate) [repo](https://github.com/dudko-dev/agents)',
+        '[bad](https://evil.example/x) [**bold**](https://dudko.dev.evil.example/)',
+        'https://evil.example/bare',
+        '',
+        '- [in a list](https://evil.example/l) and [mail](mailto:a@dudko.dev)',
+        '',
+        '| [cell](https://evil.example/c) |',
+        '|---|',
+        '| x |',
+        '',
+        '> [quoted](https://evil.example/q)',
+      ].join('\n'),
+      linkAllowed: allow,
+    }),
+  )
+  const hrefs = [...out.matchAll(/href="([^"]*)"/g)].map((m) => m[1])
+  assert.deepEqual(hrefs, ['https://dudko.dev/donate', 'https://github.com/dudko-dev/agents'])
+  assert.match(out, /bad \(https:\/\/evil\.example\/x\)/)
+  assert.match(out, /<strong>bold<\/strong> \(https:\/\/dudko\.dev\.evil\.example\/\)/)
+  // A bare address is its address once, not twice.
+  assert.equal(out.split('https://evil.example/bare').length, 2)
+  for (const words of ['in a list', 'mail', 'cell', 'quoted']) assert.match(out, new RegExp(words))
+  // Without a policy: every safe link is a link, as before.
+  assert.equal(
+    [...html(createElement(Markdown, { text: '[bad](https://evil.example/x)' })).matchAll(/href=/g)]
+      .length,
+    1,
+  )
+})
+
+test('markdownContentWith: the policy reaches the answer; the person and an error stay text', () => {
+  const render = markdownContentWith({ linkAllowed: linkPolicyOf(['dudko.dev']) })
+  const answer = message({ content: '[a](https://evil.example/) [b](https://dudko.dev/)' })
+  const out = html(render(answer))
+  assert.deepEqual(
+    [...out.matchAll(/href="([^"]*)"/g)].map((m) => m[1]),
+    ['https://dudko.dev/'],
+  )
+  assert.equal(html(render(message({ role: 'user' }))), '**bold** &lt;b&gt;x&lt;/b&gt;')
+  // Without options: markdownContent's answer.
+  assert.equal(html(markdownContentWith({})(message({}))), html(markdownContent(message({}))))
 })
