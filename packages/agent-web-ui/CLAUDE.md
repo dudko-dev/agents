@@ -78,7 +78,7 @@ every name it exported before (its `tests/exports.test.ts` pins the list).
   function per request) and / or `credentials`. Tests: `tests/remote-controller.test.ts` against
   `tests/helpers/scripted-gateway.ts` (the gateway's routes, frames and errors as a fetch handler;
   the element's `e2e/remote.spec.ts` serves the same file - keep its exports) - the parked skip,
-  the attempt replacement, Last-Event-ID and dispose (no stream, no timer) each with a mutation
+  the attempt replacement, Last-Event-ID and dispose (no stream, no timer; the body cancelled, not only the fetch aborted - a host fetch may not tie the two) each with a mutation
   check. A change to the gateway's API (swarm-shared) is a change here.
 - `src/state.ts` — `agentStateReducer`, `createInitialAgentState`, `AgentAction`, the small
   selectors (`agentStatusOf`, `pendingApprovalsOf`, `subagentTree`, `lessonsOf`, …).

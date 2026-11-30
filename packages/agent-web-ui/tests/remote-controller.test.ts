@@ -313,6 +313,26 @@ test('remote: guard - dispose aborts an open stream (a reader in flight lets go)
   await until(() => gw.openStreams() === 0, 'the stream closed')
 })
 
+test('remote: guard - dispose and reset close the stream when the host fetch ignores the signal (its body is cancelled)', async () => {
+  // A host's fetch whose body is not tied to the signal: the gateway never sees the abort (as with
+  // undici's Request once it is collected - Node follows an init signal only while it lives), so
+  // only cancelling the body closes the stream.
+  const gw = createScriptedGateway({ script: true })
+  const deaf: typeof fetch = (input, init) => {
+    const { signal: _ignored, ...rest } = init ?? {}
+    return gw.fetch(input, rest)
+  }
+  const sid = gw.createSession()
+  const { chat } = make(gw, { sessionId: sid, fetch: deaf })
+  await until(() => gw.openStreams() === 1, 'the stream')
+  chat.reset()
+  await until(() => gw.openStreams() === 0, 'the stream closed by reset')
+  await chat.run('again')
+  await until(() => gw.openStreams() === 1, "the new session's stream")
+  chat.dispose()
+  await until(() => gw.openStreams() === 0, 'the stream closed by dispose')
+})
+
 test('remote: reset forgets the session; loadChat opens another one and replays it', async () => {
   const gw = createScriptedGateway({ script: true })
   const { chat, sessions } = make(gw)

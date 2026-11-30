@@ -493,6 +493,10 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
     const ac = new AbortController()
     streamAbort = ac
     const decoder = new TextDecoder()
+    // Closing the stream cancels its BODY too, not only the fetch's signal: a host's `fetch` need
+    // not tie the body to the signal (a wrapper, a test's handler; undici's `Request` follows an
+    // init signal only while the Request lives), and a read in flight would hold the stream open.
+    let cancelBody: (() => void) | undefined
     try {
       const res = await request(
         `/sessions/${encodeURIComponent(sid)}/events`,
@@ -504,6 +508,9 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
       )
       const reader = res.body?.getReader()
       if (!reader) throw new Error('the event stream has no body')
+      cancelBody = () => void reader.cancel().catch(() => {})
+      if (ac.signal.aborted) cancelBody()
+      else ac.signal.addEventListener('abort', cancelBody, { once: true })
       const parser = createSseParser(
         (frame) => {
           if (generation !== streamGeneration) return
@@ -540,6 +547,7 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
         }
       }
     } finally {
+      if (cancelBody) ac.signal.removeEventListener('abort', cancelBody)
       if (streamAbort === ac) streamAbort = undefined
     }
     scheduleReconnect(generation)
