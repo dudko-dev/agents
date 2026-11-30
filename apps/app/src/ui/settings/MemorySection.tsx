@@ -311,6 +311,7 @@ const FAILURE_TEXT: Record<EmbedFailureKind, MessageKey> = {
   'no-balance': 'ks.semFail.noBalance',
   'not-offered': 'ks.semFail.notOffered',
   network: 'ks.semFail.network',
+  unusable: 'ks.semFail.unusable',
   failed: 'ks.semFail.failed',
 }
 
@@ -348,12 +349,20 @@ const SemanticSearch = ({
   const pick = provider
     ? pickEmbeddingModel(provider, listed, draft ? draft.model : semantic.model)
     : undefined
+  // The app's own pick - none when no listed model may be a default (`defaultable`): the person
+  // then chooses one, and the switch waits for that choice.
   const auto = provider ? pickEmbeddingModel(provider, listed) : undefined
   const candidates = provider ? embeddingModels(provider, listed) : []
+  // The provider's embedding models could not be read this time (its request failed): not "it
+  // lists none" - nothing is known yet, and they are read again with its models.
+  const unread =
+    models.record?.provider === provider && models.record?.listing.embeddingsUnread === true
+  const settled = models.loaded && !models.refreshing
   const name = provider ? PROVIDERS[provider].label : ''
   // On: what is left to send; a switch, or off: all of the index.
   const tokens = on && !draft && progress.state !== 'off' ? progress.pendingTokens : progress.tokens
-  const estimate = provider && pick ? embeddingEstimate(provider, pick.model.id, tokens) : undefined
+  const estimate =
+    provider && pick ? embeddingEstimate(provider, pick.model.id, tokens, pick.model) : undefined
   const usd = (n: number) =>
     new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD' }).format(n)
   // A few cents or less: "< $0.01", never "$0.00".
@@ -423,7 +432,7 @@ const SemanticSearch = ({
               else semantic.onProvider(id)
             }}
           >
-            {/* The saved provider, while on, even when it can no longer embed (it turns off). */}
+            {/* The saved provider, while on, even when this build cannot embed with it (not known: nothing is sent). */}
             {(provider && !able.includes(provider) ? [provider, ...able] : able).map((id) => (
               <option key={id} value={id}>
                 {PROVIDERS[id].label}
@@ -432,20 +441,24 @@ const SemanticSearch = ({
           </select>
         </label>
       )}
-      {!unable && provider && pick && auto && (
+      {!unable && provider && candidates.length > 0 && (
         <label className="field">
           <span className="field__label">{t('ks.semModel')}</span>
           <select
             className="select"
             data-testid="semantic-model"
-            value={on || pick.chosen ? pick.model.id : ''}
+            value={pick && (on || pick.chosen) ? pick.model.id : ''}
             onChange={(e) => {
               const id = e.target.value || undefined
-              if (on) choose({ provider, model: id ?? auto.model.id })
+              if (on) choose({ provider, model: id ?? auto?.model.id })
               else semantic.onModel(id)
             }}
           >
-            {!on && <option value="">{t('img.auto', { model: auto.model.label })}</option>}
+            {(!on || !pick) && (
+              <option value="">
+                {auto ? t('img.auto', { model: auto.model.label }) : t('tiers.chooseHere')}
+              </option>
+            )}
             {candidates.map((m) => (
               <option key={m.id} value={m.id}>
                 {m.label === m.id ? m.id : `${m.label} · ${m.id}`}
@@ -454,10 +467,25 @@ const SemanticSearch = ({
           </select>
         </label>
       )}
-      {!unable && provider && models.loaded && !models.refreshing && !pick && (
+      {!unable && provider && candidates.length > 0 && !auto && !pick && (
+        <p className="note" data-testid="semantic-no-auto">
+          {t('ks.semNoAuto', { provider: name })}
+        </p>
+      )}
+      {!unable && provider && settled && candidates.length === 0 && !unread && (
         <p className="note" data-testid="semantic-no-model">
           {t('ks.semNoModel', { provider: name })}
         </p>
+      )}
+      {!unable && provider && settled && unread && (
+        <div className="fields" data-testid="semantic-unread">
+          <p className="note">{t('ks.semUnread', { provider: name })}</p>
+          <div className="prow__actions">
+            <button type="button" className="btn" onClick={() => void models.refresh()}>
+              {t('tiers.refresh')}
+            </button>
+          </div>
+        </div>
       )}
       {!unable && provider && pick && !draft && (
         <p className="note" data-testid="semantic-sends">

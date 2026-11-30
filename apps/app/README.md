@@ -76,7 +76,7 @@ An everyday assistant that runs entirely in the browser, built on
   PDFs you attached and your past chats, with an index kept on this device only. Free, nothing
   sent to build it. **Search by meaning** (off until you turn it on) adds what you MEAN - "the
   invoice from the plumber" finds "payment for the pipe repair" - with embeddings from a provider
-  you connected (Google, OpenAI, Qwen). See "Search over your files and chats".
+  you connected (Google, OpenAI, OpenRouter, Qwen). See "Search over your files and chats".
 - **Your own skills**: Settings → Skills takes a Markdown file, a `.zip` or Anthropic's `.skill`
   archive (see "Skills"). The built-in ones can be switched off.
 - **Your own MCP servers**: Settings → MCP servers connects tool servers over Streamable HTTP -
@@ -300,9 +300,24 @@ Stop stays a Stop, a failure waits for Try again, and a batch already sent is ke
 | Google AI | `gemini-embedding-001` (768 numbers each), or `gemini-embedding-2` | $0.15 / $0.20 per million tokens |
 | OpenAI | `text-embedding-3-small` (768), `-3-large`, `ada-002` | $0.02 / $0.13 / $0.10 per million tokens |
 | Qwen | `text-embedding-v4` / `-v3` (768), at your key's region | about $0.07 per million tokens |
+| OpenRouter | a paid multilingual model from its listing (on 2026-11-30: `baai/bge-m3`, 1,024 numbers each), never an English-only or a free one; every model at its own size | the model's price in OpenRouter's listing (bge-m3: $0.01 per million tokens), shown in Settings |
 
-Not offered: Anthropic, DeepSeek and Kimi have no embedding API; OpenRouter's embeddings could
-not be checked from here (its listing keeps no embedding model) - a follow-up.
+OpenRouter's embedding models are read beside its chat models, from the same listing
+(`/api/v1/models?output_modalities=embeddings`: 42 models on 2026-11-30, two of them for its batch
+API only and left out - its own `/api/v1/embeddings/models` cannot be read from a browser: it
+sends no CORS headers). If they cannot be read, OpenRouter still connects and chats; Settings says
+so, sends nothing for search by meaning, and keeps the ones read before. The app picks only a
+model whose maker documents it as multilingual (bge-m3, multilingual-e5-large, Qwen3 Embedding,
+Voyage 4 / 4-large, Cohere Embed 5, Gemini Embedding 2), so text in Russian or any other language
+is understood - never a free variant (rate-limited, and served under the free providers' own data
+policies) and never one whose window is too small for the index's longest part
+(multilingual-e5-large's 512 tokens); a priced one before one of unknown price, then the cheapest.
+No model is asked for a size: OpenRouter's listing declares that for none, so each gives its own
+(bge-m3 1,024 numbers; the largest the app takes, 4,096, is about 130 MB for 8,000 vectors). When
+no listed model fits that rule, Settings lists them all and asks you to choose. You may pick any
+listed model, English-only ones included.
+
+Not offered: Anthropic, DeepSeek and Kimi have no embedding API.
 
 - **What is sent**: only the parts of files and chats the index already holds, each cut at 2,000
   characters; at most 32 a request (Qwen 10), 20 requests and 30,000 tokens a minute, the queries

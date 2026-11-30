@@ -418,9 +418,13 @@ const pl: Catalog = {
     'Znajduje też to, co masz na myśli, nie tylko wpisane słowa: „faktura od hydraulika” może znaleźć notatkę o „zapłacie za naprawę rury”. Potrzebny jest podłączony dostawca, który tworzy embeddingi; jest wyłączone, dopóki go nie włączysz.',
   'ks.semOn': 'Wyszukiwanie według znaczenia',
   'ks.semNoProvider':
-    'Żaden z podłączonych dostawców nie tworzy tu embeddingów (Google, OpenAI i Qwen tak). Podłącz jednego z nich, aby to włączyć; wyszukiwanie po słowach działa jak dotąd.',
+    'Żaden z podłączonych dostawców nie tworzy tu embeddingów (Google, OpenAI, OpenRouter i Qwen tak). Podłącz jednego z nich, aby to włączyć; wyszukiwanie po słowach działa jak dotąd.',
   'ks.semModel': 'Model embeddingów',
   'ks.semNoModel': '{provider} nie podaje dla tego klucza żadnego modelu embeddingów.',
+  'ks.semNoAuto':
+    'Żaden model od {provider} nie jest tu wybierany automatycznie (wybrany byłby tylko płatny model stworzony dla wielu języków, z miejscem na długą część): wybierz jeden, aby to włączyć.',
+  'ks.semUnread':
+    'Nie udało się teraz odczytać modeli embeddingów od {provider}: nic nie jest wysyłane, dopóki nie zostaną odczytane. Wyszukiwanie po słowach działa jak dotąd.',
   'ks.semOffProvider':
     'Wyszukiwanie według znaczenia wyłączyło się samo: {provider}, który tworzył wektory, nie jest już podłączony albo nie może już ich tworzyć. Nic nie zostało wysłane do innego dostawcy, a wektory zostały usunięte. Włącz je ponownie, aby wybrać, kto je tworzy.',
   'ks.semOffModel':
@@ -450,6 +454,8 @@ const pl: Catalog = {
   'ks.semFail.noBalance': 'na koncie nie ma już środków.',
   'ks.semFail.notOffered': 'ten model nie jest dostępny dla tego klucza.',
   'ks.semFail.network': 'dostawca nie odpowiedział.',
+  'ks.semFail.unusable':
+    'model przysłał wektory, których nie da się zachować (innego rozmiaru niż żądany lub niż zachowane): wybierz inny model embeddingów.',
   'ks.semFail.failed': 'nie dało się użyć odpowiedzi dostawcy.',
   'ks.semQueryFailed':
     'Ostatnie wyszukiwanie nie mogło użyć znaczenia, więc szukało tylko po słowach.',
