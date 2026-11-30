@@ -230,7 +230,10 @@ tool. Do not infer success from "the change looks right".
   change — a release is its own pull request that bumps the version of the package(s) to publish.
 - Workflows: `ci.yml` (checks + browser tests); `release.yml` (after CI passes on `main`, publishes
   every package whose version is not on npm yet — `.github/scripts/release-plan.mjs` decides — via
-  npm Trusted Publishing, tags `<dir>-v<version>` and creates a GitHub release); `live-model.yml`
+  npm Trusted Publishing, tags `<dir>-v<version>` and creates a GitHub release; a package whose
+  run-time `workspace:` dependency is not on npm at the version its tarball will pin is held back
+  with a warning until that dependency is - `release-deps.mjs`, tested in `ci.yml`: the React
+  package waits for `agent-web-ui`); `live-model.yml`
   (the Node agent against a real local model: gates its publish, and runs on PRs that touch its
   dependencies); `swarm.yml` (the swarm example's integration tests against a Postgres service
   and a Temporal dev server, its Docker image built without a push, and its Helm chart's lint /

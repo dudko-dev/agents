@@ -37,6 +37,8 @@ jobs:
       # Every package and the demo: typecheck, format, build, unit + integration tests. nx orders
       # them by the dependency graph (a package's dist is built before what consumes it).
       - run: pnpm nx run-many -t typecheck format:check build test
+      # The release scripts' own tests (what may be published, and when).
+      - run: node --test .github/scripts/*.test.mjs
 
   # The browser suites run as three jobs side by side: in one job they took ~20 minutes and the
   # job's limit cancelled a green run on main (the release after it was skipped). Each job builds
