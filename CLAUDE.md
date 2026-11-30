@@ -251,7 +251,11 @@ tool. Do not infer success from "the change looks right".
   npm Trusted Publishing, tags `<dir>-v<version>` and creates a GitHub release; a package whose
   run-time `workspace:` dependency is not on npm at the version its tarball will pin is held back
   with a warning until that dependency is - `release-deps.mjs`, tested in `ci.yml`: the React
-  package and the element wait for `agent-web-ui`); `live-model.yml`
+  package and the element wait for `agent-web-ui` -, and so is one whose dependency IS on npm at
+  that version but whose source (`src`, `tsup.config.ts`) changed since that version's release tag
+  (`release-source.mjs`: the dependant would pin a version without the code it was built against;
+  element 0.0.1 did). So a package that others depend on gets its version bumped whenever its
+  source changes, in the release that publishes its dependants); `live-model.yml`
   (the Node agent against a real local model: gates its publish, and runs on PRs that touch its
   dependencies); `swarm.yml` (the swarm example's integration tests against a Postgres service
   and a Temporal dev server, its Docker image built without a push, and its Helm chart's lint /
