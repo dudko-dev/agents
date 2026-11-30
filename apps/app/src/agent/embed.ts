@@ -73,6 +73,10 @@ export const embedderFor = (
           maxParallelCalls: 1,
           abortSignal: signal,
         })
+        // A size was asked for (`dimensions`, part of the vectors' key): a vector of another
+        // length is not of this key - the answer is unusable, never stored or sent for again.
+        if (dimensions && embeddings.some((v) => v.length !== dimensions))
+          throw new EmbedError('unusable')
         const tokens = usage?.tokens
         return {
           vectors: embeddings,
@@ -81,7 +85,7 @@ export const embedderFor = (
             : {}),
         }
       } catch (err) {
-        if (signal.aborted) throw err
+        if (signal.aborted || err instanceof EmbedError) throw err
         throw new EmbedError(embedFailureOf(provider, failedCallOf(err)))
       }
     },

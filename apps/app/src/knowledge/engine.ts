@@ -566,26 +566,49 @@ export class KnowledgeEngine {
     model: string,
     items: readonly { id: string; hash: string; vector: readonly number[] }[],
   ): Promise<number> {
+    return (await this.storeVectors(model, items)).kept
+  }
+
+  /**
+   * `putVectors`, saying what became of the rest: `stale` - the chunk is gone or its text changed
+   * (it was handed out before), nothing wrong with the vector; `unusable` - the vector itself
+   * cannot be kept: not numbers, zero, longer than `MAX_DIMENSIONS`, or of another length than the
+   * vectors kept (or the batch's first, with none kept yet; the length a key asks for - `|768` -
+   * is the embedder's check, `agent/embed.ts`). An unusable vector's chunk stays pending, so the
+   * page must not send it again (`embedLoop` stops).
+   */
+  async storeVectors(
+    model: string,
+    items: readonly { id: string; hash: string; vector: readonly number[] }[],
+  ): Promise<{ kept: number; stale: number; unusable: number }> {
     await this.open()
-    if (model !== this.vectors.model) return 0
+    if (model !== this.vectors.model) return { kept: 0, stale: 0, unusable: 0 }
     let size = this.vectors.dimensions
     const keep: StoredVector[] = []
+    let stale = 0
+    let unusable = 0
     for (const item of items) {
       if (this.vectors.size + keep.length >= EMBEDDING_LIMITS.maxVectors) break
       const info = this.chunkInfo.get(item.id)
-      if (!info || info.hash !== item.hash) continue
+      if (!info || info.hash !== item.hash) {
+        stale++
+        continue
+      }
       const v = Array.isArray(item.vector) ? unitVector(item.vector) : undefined
-      if (!v || (size !== undefined && v.length !== size)) continue
+      if (!v || (size !== undefined && v.length !== size)) {
+        unusable++
+        continue
+      }
       size = v.length
       keep.push({ id: item.id, doc: info.doc, model, hash: item.hash, v })
     }
-    if (!keep.length) return 0
+    if (!keep.length) return { kept: 0, stale, unusable }
     if (!(await this.store.putVectors(model, keep))) {
       await this.followStoredModel(model)
-      return 0
+      return { kept: 0, stale, unusable }
     }
     for (const v of keep) this.vectors.put(v)
-    return keep.length
+    return { kept: keep.length, stale, unusable }
   }
 
   /**
@@ -713,7 +736,15 @@ export type KnowledgeResponse =
   | { id: number; op: 'put'; chars: number; chunks: number }
   | { id: number; op: 'removed' }
   | { id: number; op: 'search'; hits: SearchHit[] }
-  | { id: number; op: 'vectors'; status: VectorStatus; kept?: number }
+  | {
+      id: number
+      op: 'vectors'
+      status: VectorStatus
+      /** After `putVectors`: how many were kept, how many were of a chunk gone or changed, how many could not be kept (`storeVectors`). */
+      kept?: number
+      stale?: number
+      unusable?: number
+    }
   | { id: number; op: 'pending'; items: PendingChunk[] }
   | { id: number; op: 'error'; error: string }
   | { id: 0; op: 'closed' }
@@ -744,8 +775,8 @@ export const answerKnowledge = async (
       case 'pending':
         return { id: req.id, op: 'pending', items: await engine.pending(req.model, req.max) }
       case 'putVectors': {
-        const kept = await engine.putVectors(req.model, req.items)
-        return { id: req.id, op: 'vectors', status: engine.vectorStatus(), kept }
+        const put = await engine.storeVectors(req.model, req.items)
+        return { id: req.id, op: 'vectors', status: engine.vectorStatus(), ...put }
       }
     }
   } catch (err) {

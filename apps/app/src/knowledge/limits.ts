@@ -78,6 +78,11 @@ export type TextFormat = (typeof TEXT_EXTENSIONS)[keyof typeof TEXT_EXTENSIONS]
  * - `maxChunkChars` 2,000: the index's own largest chunk (`chunkMaxChars`); ~500-1,000 tokens,
  *   inside gemini-embedding-001's 2,048-token input. A longer one is cut, never split into more
  *   requests.
+ * - `chunkTokensWorst` 2,420: the most tokens the estimate gives such a chunk - 2,000 characters
+ *   of the dearest kind (punctuation, 1.21 a character; CJK and digits 1.1) - pinned to the
+ *   estimate by `tests/semantic.test.ts`. A model whose window is smaller is never a DEFAULT
+ *   (OpenRouter's `defaultable`: its listing has 512-token models, multilingual-e5-large among
+ *   them, which would cut or refuse the text of a long part). The person may still pick one.
  * - `requestsPerMinute` 20 and `tokensPerMinute` 30,000: under the free tiers' per-minute limits
  *   (Gemini's embeddings: 100 requests and 30k tokens a minute), so a free key is not refused
  *   halfway; a large index takes longer, in the background, with its progress. The tokens are the
@@ -91,6 +96,9 @@ export type TextFormat = (typeof TEXT_EXTENSIONS)[keyof typeof TEXT_EXTENSIONS]
  *   hands. A search's query is not under the lock and counts only in its own tab's minute.
  * - `maxVectors` 8,000: more than the chunks the index's 8 million characters make (~4,000-6,500),
  *   and at 768 numbers each ~25 MB in the worker's memory and on disk - a phone's worker holds it.
+ *   A model kept at its own size makes more: OpenRouter's default bge-m3 1,024 numbers (~33 MB),
+ *   the largest the app takes 4,096 (`MAX_DIMENSIONS`, ~131 MB) - only when the person picks such
+ *   a model.
  * - `quotaWaitMs` 60 s and `maxQuotaWaits` 3: a 429 waits a minute and tries that batch again, at
  *   most three times in a row; then the work stops and Settings says the quota was reached.
  * - `queryTimeoutMs` 10 s: a search waits this long for its query's vector, then answers by words.
@@ -106,6 +114,7 @@ export type TextFormat = (typeof TEXT_EXTENSIONS)[keyof typeof TEXT_EXTENSIONS]
 export const EMBEDDING_LIMITS = {
   perRequest: 32,
   maxChunkChars: 2_000,
+  chunkTokensWorst: 2_420,
   requestsPerMinute: 20,
   tokensPerMinute: 30_000,
   maxVectors: 8_000,
@@ -134,6 +143,23 @@ export const EMBEDDING_LIMITS = {
  *   relevant passage 0.8 and above - so 0.8.
  * - Qwen `text-embedding-v3` / `-v4`: unrelated text around 0.2-0.4, a relevant passage from
  *   about 0.5 - so 0.5.
+ * - Through OpenRouter (`openrouter|<vendor>/<model>|native`), by the model, not the provider: the
+ *   same models give the same numbers wherever they are called.
+ *   - `openai/text-embedding-3-*` 0.35, `openai/text-embedding-ada-002` 0.8, `google/gemini-
+ *     embedding-*` 0.65: as above (OpenRouter passes no `dimensions`, so text-embedding-3 is at
+ *     its own 1,536 / 3,072 - the shortened vectors are its leading numbers, their spread alike).
+ *   - `baai/bge-m3` (the likely default): its model card's own example scores a question and its
+ *     answer 0.63 and 0.68, and the same question and the other answer 0.35 - so 0.55, over the
+ *     middle, erring on "nothing found".
+ *   - `intfloat/multilingual-e5-*` and `intfloat/e5-*`: compressed high - their model cards say
+ *     the scores "distribute around 0.7 to 1.0" (a low training temperature), so unrelated text
+ *     scores about 0.7 - so 0.8, as ada-002. (The app sends no "query: " / "passage: " prefix:
+ *     neither is ever the default.)
+ *   - `qwen/qwen3-embedding-*`: its model card's example scores answers 0.63-0.75 and unrelated
+ *     pairs under 0.1 (with an instruction on the query, which the app does not send - lower
+ *     without) - so 0.5, as Qwen's own API models.
+ *   - Any other model there (Voyage, Cohere, Mistral, Perplexity, NVIDIA, Amazon, the English
+ *     sentence-transformers / gte): the default below - no figure of theirs was read.
  * - A model not named here: 0.65, the highest of the modern ones.
  */
 export const SEMANTIC_FLOORS: readonly { match: RegExp; floor: number }[] = [
@@ -141,6 +167,12 @@ export const SEMANTIC_FLOORS: readonly { match: RegExp; floor: number }[] = [
   { match: /^openai\|text-embedding-ada-002\|/, floor: 0.8 },
   { match: /^openai\|text-embedding-3-/, floor: 0.35 },
   { match: /^qwen\|text-embedding-v/, floor: 0.5 },
+  { match: /^openrouter\|openai\/text-embedding-ada-002\|/, floor: 0.8 },
+  { match: /^openrouter\|openai\/text-embedding-3-/, floor: 0.35 },
+  { match: /^openrouter\|google\/gemini-embedding-/, floor: 0.65 },
+  { match: /^openrouter\|baai\/bge-m3\|/, floor: 0.55 },
+  { match: /^openrouter\|intfloat\/(?:multilingual-)?e5-/, floor: 0.8 },
+  { match: /^openrouter\|qwen\/qwen3-embedding-/, floor: 0.5 },
 ]
 export const DEFAULT_SEMANTIC_FLOOR = 0.65
 
