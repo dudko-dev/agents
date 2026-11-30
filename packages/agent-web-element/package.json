@@ -1,0 +1,137 @@
+{
+  "name": "@dudko.dev/agent-web-element",
+  "version": "0.0.1",
+  "private": false,
+  "description": "The chat of @dudko.dev/agent-web-react as a standard web component: <dd-agent-chat> brings the in-browser LLM agent's chat - streamed Markdown answers, tool calls, consent prompts, saved chats, files, MCP Apps, 33 languages - to a site on Vue, Angular, Svelte, Solid, Astro or plain HTML with one tag. React is inside; your page needs none.",
+  "type": "module",
+  "sideEffects": [
+    "./dist/index.js",
+    "./dist/browser/*.js"
+  ],
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "unpkg": "./dist/browser/agent-web-element.js",
+  "jsdelivr": "./dist/browser/agent-web-element.js",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./element": {
+      "types": "./dist/element.d.ts",
+      "default": "./dist/element.js"
+    },
+    "./browser": "./dist/browser/agent-web-element.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p e2e/tsconfig.json",
+    "format": "prettier --write \"src/**/*.{ts,tsx}\" \"tests/**/*.ts\" \"e2e/**/*.ts\"",
+    "format:check": "prettier --check \"src/**/*.{ts,tsx}\" \"tests/**/*.ts\" \"e2e/**/*.ts\"",
+    "test": "node --test --experimental-strip-types --disable-warning=ExperimentalWarning tests/*.test.ts",
+    "test:e2e": "playwright test"
+  },
+  "keywords": [
+    "agent",
+    "ai-agent",
+    "llm",
+    "llm-agent",
+    "chat",
+    "chatbot",
+    "chat-ui",
+    "chat-widget",
+    "web-component",
+    "web-components",
+    "custom-element",
+    "vue",
+    "angular",
+    "svelte",
+    "solid",
+    "astro",
+    "browser",
+    "in-browser",
+    "byok",
+    "mcp",
+    "mcp-apps",
+    "markdown",
+    "i18n",
+    "typescript"
+  ],
+  "author": {
+    "name": "Siarhei Dudko",
+    "email": "siarhei@dudko.dev",
+    "url": "https://dudko.dev"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dudko-dev/agents.git",
+    "directory": "packages/agent-web-element"
+  },
+  "homepage": "https://agent.dudko.dev",
+  "bugs": {
+    "url": "https://github.com/dudko-dev/agents/issues"
+  },
+  "funding": [
+    {
+      "type": "individual",
+      "url": "https://dudko.dev/donate"
+    },
+    {
+      "type": "buymeacoffee",
+      "url": "https://www.buymeacoffee.com/dudko.dev"
+    },
+    {
+      "type": "paypal",
+      "url": "https://paypal.me/dudkodev"
+    },
+    {
+      "type": "patreon",
+      "url": "https://patreon.com/dudko_dev"
+    }
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@dudko.dev/agent-web-ui": "workspace:*"
+  },
+  "peerDependencies": {
+    "@dudko.dev/agent-web": ">=0.0.46"
+  },
+  "devDependencies": {
+    "@ai-sdk/google": "^4.0.128",
+    "@dudko.dev/agent-web": "workspace:*",
+    "@dudko.dev/agent-web-react": "workspace:*",
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^22.9.0",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "esbuild": "^0.28.2",
+    "prettier": "^3.10.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tsup": "^9.0.0",
+    "typescript": "^6.0.3",
+    "zod": "^4.6.7"
+  },
+  "nx": {
+    "targets": {
+      "test:e2e": {
+        "dependsOn": [
+          "build",
+          "^build"
+        ]
+      }
+    }
+  }
+}

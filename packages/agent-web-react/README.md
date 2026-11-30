@@ -59,6 +59,9 @@ app with a single hook and (optionally) a set of pre-styled components:
   download progress, switching and unloading.
 - 🎛️ **Headless-first** — the event→UI logic is a pure, exported reducer
   (`agentStateReducer`); the components are optional sugar on top.
+- 🧱 **No React on your site?** — [`@dudko.dev/agent-web-element`](https://www.npmjs.com/package/@dudko.dev/agent-web-element)
+  is this chat as a web component, `<dd-agent-chat>`, for Vue, Angular, Svelte, Solid, Astro or
+  plain HTML (React inside it) - see [its docs](https://agent.dudko.dev/docs/element/).
 
 > **▶︎ [Live demo](https://agent.dudko.dev/demo/)** — three agents:
 > one edits a sticky-notes board, one drives any number of MCP servers (plus a
