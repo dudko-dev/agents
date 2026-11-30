@@ -854,6 +854,31 @@ Either way the app runs in the opaque frame - the stricter of the two - and its 
 "sandboxed" instead of "sandboxed on its own origin". The headers, the hosts setting and the
 trade-offs: [docs/chat.md](docs/chat.md#an-app-on-an-origin-of-its-own).
 
+## In your language
+
+The chat's labels come in 33 languages from `@dudko.dev/agent-web-ui/locales` (this package's
+dependency; with pnpm, add `@dudko.dev/agent-web-ui` to your own dependencies to import it). Each
+language is a chunk of its own, loaded on demand; give the labels to `<AgentLabelsProvider>` or
+to a component's `labels` prop:
+
+```tsx
+import { loadAgentLabels } from '@dudko.dev/agent-web-ui/locales'
+import { AgentChat, AgentLabelsProvider } from '@dudko.dev/agent-web-react'
+
+const labels = await loadAgentLabels(navigator.language) // 'ru', 'pt-BR', 'sr-Latn-RS' → sr-Latn, …
+
+createRoot(root).render(
+  <AgentLabelsProvider labels={{ ...labels, emptyState: 'Чем помочь?' }}>
+    <AgentChat />
+  </AgentLabelsProvider>,
+)
+```
+
+What a language does not cover stays English (`defaultLabels`); `emptyState` is yours to word.
+The tags, the fallback, the plurals and which translations are machine-made:
+[`@dudko.dev/agent-web-ui`'s README](https://github.com/dudko-dev/agents/blob/main/packages/agent-web-ui/README.md#in-your-language)
+and [docs/chat.md](docs/chat.md#in-your-language).
+
 ## Components
 
 All components are optional and styled by `styles.css` (class-prefixed `awr-`,
