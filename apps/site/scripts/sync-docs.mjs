@@ -80,6 +80,12 @@ export const PAGES = [
     'The chat as a standard web component: one <dd-agent-chat> tag for a page on Vue, Angular, Svelte, Solid, Astro or plain HTML - properties, attributes, slots, events, styles and what is inside.',
   ],
   [
+    'packages/agent-web-svelte/README.md',
+    'svelte/index',
+    'Svelte bindings',
+    'The browser agent as a Svelte store for Svelte 4 and 5: createAgent, $agent, the derived stores, the methods, the lifecycle and server rendering - headless, on the shared controller.',
+  ],
+  [
     'examples/README.md',
     'deploy/index',
     'Deploy the Node agent',

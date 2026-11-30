@@ -75,6 +75,7 @@ export default defineConfig({
           label: 'Any framework',
           items: [
             { label: '<dd-agent-chat> web component', slug: 'docs/element' },
+            { label: 'Svelte', slug: 'docs/svelte' },
             { label: '@dudko.dev/agent-web-ui', slug: 'docs/ui' },
           ],
         },

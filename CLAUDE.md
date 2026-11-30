@@ -22,6 +22,11 @@ package, five private apps and private examples (with their shared package):
   a peer, `agent-web-ui` a dependency; a browser build (`dist/browser/agent-web-element.js`) for a
   `<script type="module">` with an import map. Light DOM with scoped CSS (its `CLAUDE.md` says
   why); its `e2e/` serves test-only plain HTML pages of its own.
+- `packages/agent-web-svelte` — `@dudko.dev/agent-web-svelte`, Svelte bindings (4 and 5): `createAgent`,
+  the agent as a Svelte store (`$agent`) with the methods and derived stores - a thin, headless wrap
+  of `agent-web-ui`'s controller (no logic of its own, no `.svelte` file, plain ESM). `agent-web-ui`
+  a dependency, the core and `svelte` peers; its `e2e/` compiles a Svelte 5 and a Svelte 4
+  component at test time.
 - `packages/test-servers` — `@dudko.dev/test-servers` (private, never published): the test
   enterprise IdP, MCP authorization server and MCP server the packages' tests run against, as
   functions and as a CLI. TypeScript run directly by Node (type stripping), no build. Loopback
@@ -178,11 +183,11 @@ pnpm nx <target> <project>   # e.g. pnpm nx test @dudko.dev/agent-web
 ```
 
 Projects: `@dudko.dev/agent`, `@dudko.dev/agent-web`, `@dudko.dev/agent-web-ui`, `@dudko.dev/agent-web-react`,
-`@dudko.dev/agent-web-element`,
+`@dudko.dev/agent-web-element`, `@dudko.dev/agent-web-svelte`,
 `@dudko.dev/test-servers`, `demo`, `app`, `site`, `worker`, `app-sandbox`, `swarm`, `swarm-shared`,
 `swarm-cloudflare`, `swarm-gcp`, `swarm-aws`.
 Targets come from each package's `scripts`: `typecheck`, `format:check`, `format`, `build`, `test`
-(and `test:e2e` in the React package, the element and `app`, `test:integration` in `swarm`, `test:e2e` in `swarm-cloudflare`, `swarm-gcp` and `swarm-aws` - not part of `pnpm check`;
+(and `test:e2e` in the React package, the element, the Svelte package and `app`, `test:integration` in `swarm`, `test:e2e` in `swarm-cloudflare`, `swarm-gcp` and `swarm-aws` - not part of `pnpm check`;
 `@dudko.dev/test-servers` has no `build`).
 
 After **any** change to `.ts` / `.tsx`, run the four checks for the packages you touched **and
