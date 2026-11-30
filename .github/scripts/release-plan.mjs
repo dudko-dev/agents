@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
 import { withPublishedDeps } from './release-deps.mjs'
 
-const DIRS = ['agent', 'agent-web', 'agent-web-ui', 'agent-web-react', 'agent-web-element']
+const DIRS = ['agent', 'agent-web', 'agent-web-ui', 'agent-web-angular', 'agent-web-react', 'agent-web-element']
 
 const isPublished = (name, version) => {
   try {

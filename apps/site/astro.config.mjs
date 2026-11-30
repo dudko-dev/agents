@@ -76,6 +76,7 @@ export default defineConfig({
           items: [
             { label: '<dd-agent-chat> web component', slug: 'docs/element' },
             { label: '@dudko.dev/agent-web-ui', slug: 'docs/ui' },
+            { label: 'Angular', slug: 'docs/angular' },
           ],
         },
         { label: 'App', link: '/app/', attrs: { 'data-astro-reload': '' } },

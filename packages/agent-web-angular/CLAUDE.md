@@ -1,0 +1,86 @@
+# @dudko.dev/agent-web-angular — instructions for Claude
+
+> Lives in the `dudko-dev/agents` monorepo at `packages/agent-web-angular`. The root `CLAUDE.md` has
+> the workspace commands (pnpm + nx) and the rules shared by all packages; this file is about this
+> package only.
+
+Angular bindings for `@dudko.dev/agent-web`: `injectAgent(config, options?)` - the ui package's
+`createAgentController` (`@dudko.dev/agent-web-ui/controller`) with its snapshot as signals and
+its life tied to an Angular injector. The README is the user's manual; this file is the why.
+
+## Principles
+
+- **Wrap the controller, never re-implement it.** The binding creates the controller, subscribes,
+  sets ONE signal to `getSnapshot()`, derives `computed`s, hands out the controller's own methods
+  and disposes it with the injector. Anything a view needs that the controller does not offer is
+  added to the controller in `packages/agent-web-ui` (with its test in
+  `tests/controller.test.ts`) - never here, never in one binding only. React's `useAgent`
+  (`packages/agent-web-react/src/hooks/use-agent.ts`) is the reference for what a binding does.
+- **Headless.** No component, no template, no CSS. The full chat for Angular is `<dd-agent-chat>`
+  (`@dudko.dev/agent-web-element`, with `CUSTOM_ELEMENTS_SCHEMA`) - the README says so.
+- **Plain functions, no compiler.** Only `inject`, `signal`, `computed`, `effect`, `untracked`,
+  `isSignal`, `DestroyRef`, `PLATFORM_ID`, `Injector`, `runInInjectionContext`,
+  `assertInInjectionContext` of `@angular/core` - all public since 17. No decorator, no
+  `@Injectable`, no component, no `ɵ` API in `src/`: the package is built by tsup (ESM + CJS +
+  d.ts) and needs no ng-packagr or partial compilation. A decorator here would need the Angular
+  compiler - don't add one.
+- **What is inside.** Nothing a host has: `@angular/*` and `@dudko.dev/agent-web` are peers,
+  `@dudko.dev/agent-web-ui` a dependency, all `external` (`tsup.config.ts`; `tests/entries.test.ts`).
+- **The signal rules** (each a guard below): `state` holds the controller's snapshot object itself
+  (`set` skips an equal value, and the controller keeps one object until a change: the signal
+  changes exactly when the state does); the write is `untracked` (a method called in a user's
+  effect must not throw NG0600 on Angular 17); a config `Signal` is applied by an `effect` that
+  calls `update` only for a NEW object (the object the controller was made with included).
+- **SSR.** No controller off the browser (`PLATFORM_ID !== 'browser'`): the initial snapshot,
+  inert methods (the same answers as React's `useAgent` before it has a controller), no effect.
+
+## Layout
+
+- `src/inject-agent.ts` — `injectAgent`, `InjectAgentOptions`, `InjectedAgent`.
+- `src/index.ts` — the entry: those, and the controller's types re-exported.
+- `tests/inject-agent.test.ts` — `node --test` over `dist`, a REAL core and the ui package's
+  scripted model (`../../agent-web-ui/tests/helpers/scripted-model.ts`, imported, not copied), in
+  an Angular injector made in Node (`tests/helpers/angular.ts`: a root-scoped environment injector
+  with zoneless change detection - what effects need - and a `PLATFORM_ID`; a child injector per
+  "component", destroyed as the component's teardown). It uses `ɵINJECTOR_SCOPE` - tests only.
+- `tests/entries.test.ts` — the built files: nothing bundled, no decorator, no `ɵ` API.
+- `tests/types.ts` — a type-level test: a standalone `@Component` using `injectAgent` the way an
+  app does, typechecked against Angular's types (`tests/tsconfig.json`, part of `typecheck`).
+- `e2e/` — Playwright on a TEST-ONLY Angular app (`e2e/page/main.ts`: a standalone component
+  bootstrapped with JIT - `@angular/compiler` in the page -, zone-less, `injectAgent` from `dist`;
+  bundled by `e2e/page-server.ts` with esbuild, the core and `@ai-sdk/google` through an import
+  map), Gemini scripted by the React package's `e2e/gemini.ts` (imported from there). A run through
+  the template (status, consent, the answer) and the component destroyed mid-run. CI: the
+  "Browser (angular)" job of `ci.yml`. Run: `CI=1 E2E_PORT=4541 pnpm nx test:e2e
+  @dudko.dev/agent-web-angular -- --trace off`.
+- `tests/helpers/angular-17.ts` — `--import` it to run the suite on Angular 17: a resolve hook maps
+  `@angular/core` to the `angular-core-17` dev dependency (`npm:@angular/core@^17`). `test` runs
+  the suite twice, on the newest Angular and on 17. Keep both green: 17 is the peer range's floor.
+
+## Guards (each with a test and a mutation check - list them in the PR when you touch one)
+
+The state signal is the snapshot itself, set on change only; the write is `untracked`; a config
+Signal rebuilds on a new object only; destroying the injector disposes the controller (counted
+channels, the run aborted, its request denied, the signal frozen); no controller on the server;
+the injection context is required. In the browser (`e2e/`): the component destroyed mid-run
+disposes the agent (the request never allowed, no further model call).
+
+## Commands
+
+```bash
+pnpm nx typecheck @dudko.dev/agent-web-angular
+pnpm nx format:check @dudko.dev/agent-web-angular
+pnpm nx build @dudko.dev/agent-web-angular
+pnpm nx test @dudko.dev/agent-web-angular       # Angular latest, then Angular 17
+pnpm nx test:e2e @dudko.dev/agent-web-angular   # Playwright, the JIT page
+```
+
+## Conventions
+
+- Prettier: no semicolons, single quotes, trailing commas, width 100.
+- Docs: the README (the API, every option and signal). Published on the site as
+  `/docs/angular/` (`apps/site/scripts/sync-docs.mjs`). A new option or signal goes there in the
+  same pull request.
+- Published by `release.yml` (`.github/scripts/release-plan.mjs`, after the ui package, which it
+  depends on at run time - held back until that version is on npm). No version bump in a feature
+  change.
