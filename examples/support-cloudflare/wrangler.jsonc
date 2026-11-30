@@ -59,11 +59,12 @@
     "SUPPORT_AGENT_MODEL": "claude-haiku-5-5",
     "SUPPORT_AGENT_TURNSTILE_SITE_KEY": "0x4AAAAAAGaApN5OvxgjFhEi",
     "SUPPORT_AGENT_TURNSTILE_HOSTNAMES": "agent.dudko.dev",
-    // Placeholders: set the real addresses at deploy time (`--var`, or the dashboard). The Worker
-    // refuses to start with these.
-    "SUPPORT_AGENT_AUTHOR_EMAIL": "author@example.invalid",
-    "SUPPORT_AGENT_EMAIL_FROM": "support@example.invalid",
+    // Not here: SUPPORT_AGENT_AUTHOR_EMAIL, SUPPORT_AGENT_EMAIL_FROM and the gateway's
+    // SUPPORT_AGENT_AI_GATEWAY_URL / _KEY_ALIAS are set in the dashboard (or `--var`) and kept
+    // across deploys by "keep_vars". The Worker refuses to start without the two addresses.
   },
+  // A deploy leaves the variables set in the dashboard alone (those named above win over them).
+  "keep_vars": true,
   "observability": { "enabled": true },
   "workers_dev": false,
   "preview_urls": false,

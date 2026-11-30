@@ -100,8 +100,8 @@ Every variable of this Worker is `SUPPORT_AGENT_*`; the swarm runtime underneath
 | `SUPPORT_AGENT_TURNSTILE_SITE_KEY` | var | `0x4AAAAAAGaApN5OvxgjFhEi` | The widget's public site key (the page's) |
 | `SUPPORT_AGENT_TURNSTILE_HOSTNAMES` | var | `agent.dudko.dev,localhost` | Host names siteverify must name (`agent.dudko.dev` in `wrangler.jsonc`) |
 | `SUPPORT_AGENT_TURNSTILE_VERIFY_URL` | var | Cloudflare's siteverify | Only for tests |
-| `SUPPORT_AGENT_AUTHOR_EMAIL` | var | placeholder | Where contact_author mails - a verified Email Routing destination. Deploy-time only: never in the repo |
-| `SUPPORT_AGENT_EMAIL_FROM` | var | placeholder | The sender, an address on the zone with Email Routing (e.g. `support@dudko.dev`) |
+| `SUPPORT_AGENT_AUTHOR_EMAIL` | var | - | Where contact_author mails - a verified Email Routing destination (required). Set in the dashboard or with `--var`: never in the repo |
+| `SUPPORT_AGENT_EMAIL_FROM` | var | - | The sender, an address on the zone with Email Routing, e.g. `support@dudko.dev` (required) |
 | `SUPPORT_AGENT_EMAILS_PER_DAY` | var | `20` | E-mails a day, everyone together |
 | `SUPPORT_AGENT_EMAILS_PER_VISITOR_PER_DAY` | var | `1` | E-mails a day per visitor |
 | `SUPPORT_AGENT_EMAIL_QUOTE_MAX_CHARS` | var | `2000` | The visitor's quoted message, at most |
@@ -175,6 +175,9 @@ Nothing in this repository deploys or logs in. In order:
      --var SUPPORT_AGENT_AUTHOR_EMAIL:<the author's address> \
      --var SUPPORT_AGENT_EMAIL_FROM:support@dudko.dev
    ```
+
+   Variables set in the dashboard (Settings → Variables and Secrets) instead of `--var` survive
+   every deploy: `wrangler.jsonc` sets `keep_vars`, and it does not name these four.
 
 7. **A WAF rate-limiting rule** in front of it (Security → WAF → Rate limiting rules), so floods
    never reach the Worker:
