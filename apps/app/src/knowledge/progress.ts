@@ -29,7 +29,16 @@ export interface SemanticChoice {
  * stops instead (`embedLoop`).
  */
 export type EmbedFailureKind =
-  'refused' | 'quota' | 'no-balance' | 'not-offered' | 'network' | 'unusable' | 'failed'
+  | 'refused'
+  | 'quota'
+  | 'no-balance'
+  | 'not-offered'
+  | 'network'
+  | 'unusable'
+  | 'failed'
+  /** On this device (`ondevice/`): its model is not here any more / could not run. */
+  | 'device-missing'
+  | 'device-failed'
 
 export type SemanticState =
   /** Off: nothing is sent, no vector is kept. */

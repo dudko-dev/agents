@@ -441,37 +441,55 @@ const fr: Catalog = {
   'ks.semOffUnsaved':
     'La recherche par le sens s’est désactivée d’elle-même : aucun fournisseur n’était enregistré pour faire les vecteurs. Rien n’a été envoyé à un autre fournisseur, et les vecteurs ont été supprimés. Réactivez-la pour choisir qui les fait.',
   'ks.semOffDevice':
-    'La recherche par le sens s’est désactivée d’elle-même : le modèle de cet appareil a été supprimé.',
+    'La recherche par le sens s’est désactivée d’elle-même : son modèle n’est pas sur cet appareil - supprimé, effacé par le navigateur, ou c’est un autre appareil (une sauvegarde ne le contient pas). Rien n’a été envoyé à un fournisseur, et les vecteurs ont été supprimés. Téléchargez de nouveau le modèle pour la réactiver.',
   'od.title': 'Sur cet appareil',
   'od.unsupported': 'Ce navigateur ne peut pas exécuter de modèles sur l’appareil.',
   'od.tooBig':
     'Ce modèle est trop gros pour cet appareil : le navigateur fermerait l’onglet pendant qu’il tourne. Choisissez-en un plus petit, ou un fournisseur.',
   'od.downloading': 'Téléchargement : {loaded} sur {total}',
   'od.stop': 'Arrêter',
-  'od.ready': 'Téléchargé : {size} sur cet appareil. Il fonctionne hors ligne.',
+  'od.ready': 'Téléchargé : {size} sur cet appareil.',
   'od.delete': 'Supprimer le modèle téléchargé',
   'od.stopped':
     'Arrêté. Les fichiers arrivés entiers sont gardés : un nouveau téléchargement reprend à partir de là.',
   'od.failed': 'Le téléchargement n’a pas abouti. Rien d’abîmé n’est gardé - réessayez.',
   'od.consentAsk': 'Télécharger {model} sur cet appareil ?',
   'od.consentWhat':
-    '{size} depuis Hugging Face (huggingface.co), gardés dans ce navigateur sur cet appareil. Ensuite il fonctionne hors ligne : rien de ce que vous indexez ou dites ne quitte l’appareil. Son moteur d’exécution ({runtime}) vient de ce site.',
+    '{size} depuis Hugging Face (huggingface.co), gardés dans ce navigateur sur cet appareil. Il fonctionne ici : vos enregistrements et le texte de vos fichiers et conversations ne sont envoyés nulle part pour lui. Ce qu’il produit poursuit son chemin comme tout ce que vous écrivez : une transcription dans votre message, les passages qu’une recherche trouve au modèle de la conversation. Son moteur d’exécution ({runtime}) vient de ce site.',
   'od.license': 'Licence : {license}.',
   'od.heavy':
     'Un gros modèle pour cet appareil : sur un iPhone, ou un appareil avec peu de mémoire, le navigateur peut fermer l’onglet pendant qu’il tourne. Essayez-le d’abord sur quelque chose de court.',
   'od.download': 'Télécharger ({size})',
   'od.start': 'Télécharger le modèle ({size})…',
   'od.semNote':
-    'Le texte des fichiers et des discussions indexés est transformé en vecteurs par {model} sur cet appareil : rien n’est envoyé, c’est gratuit. La première fois, cela prend un moment.',
+    'Le texte des fichiers et conversations indexés est transformé en vecteurs par {model} sur cet appareil : rien n’est envoyé pour cela, et c’est gratuit. Ce qu’une recherche trouve va toujours au modèle de la conversation, comme avec tout fournisseur. La première fois, cela prend un moment.',
   'od.first': 'Téléchargez d’abord le modèle pour l’activer.',
   'od.sttModel': 'Modèle sur cet appareil',
   'od.sttNote':
-    'Votre voix est transformée en texte par Whisper sur cet appareil : rien n’est envoyé, c’est gratuit. Whisper base est plus rapide ; Whisper small fait moins d’erreurs (en russe, environ moitié moins) mais pèse et travaille trois fois plus.',
+    'Votre voix est transformée en texte par Whisper sur cet appareil : l’enregistrement n’est pas envoyé, et c’est gratuit ; le texte va ensuite au modèle de la conversation comme tout ce que vous tapez. Whisper reçoit la langue de l’application ({language}) et n’en détecte pas d’autre : pour dicter dans une autre langue, changez la langue de l’application ({where}) ou choisissez un fournisseur. Whisper base est plus rapide ; Whisper small fait moins d’erreurs (en russe, environ moitié moins), mais pèse trois fois plus au téléchargement comme au travail.',
   'od.messagesNote':
-    'Un message vocal est gardé comme fichier de votre espace de travail et transcrit sur cet appareil avant que l’assistant prépare sa réponse.',
+    'Un message vocal est gardé comme fichier de votre espace de travail et transcrit sur cet appareil avant que l’assistant ne planifie sa réponse : l’enregistrement reste ici, son texte va au modèle de la conversation.',
   'od.sttMissing': 'le modèle n’est pas sur cet appareil (téléchargez-le dans Réglages → Voix)',
   'od.sttFailed':
     'le modèle de cet appareil n’a pas pu tourner (le navigateur manque peut-être de mémoire)',
+  'od.sttTimeout': 'le modèle de cet appareil a pris trop de temps et a été arrêté',
+  'od.sttAbsent':
+    'La reconnaissance vocale est réglée sur cet appareil, mais {model} n’est pas là - supprimé, effacé par le navigateur, ou c’est un autre appareil. Téléchargez-le ci-dessous, ou choisissez un fournisseur : d’ici là, pas de reconnaissance vocale.',
+  'od.offline': 'Il fonctionne hors ligne : le modèle et son moteur d’exécution sont gardés ici.',
+  'od.mayEvict':
+    'Le navigateur peut le supprimer quand l’appareil manque de place - et Safari, pour un site non ajouté à l’écran d’accueil, après 7 jours sans visite. Il peut être téléchargé de nouveau.',
+  'od.noSpace':
+    'Pas assez de place : le navigateur laisse {free} à ce site, et le modèle demande {size}. Libérez de l’espace, ou choisissez un fournisseur.',
+  'od.deleteAskSearch':
+    'Supprimer {model} ({size}) de cet appareil ? La recherche par le sens se désactive et ses vecteurs sont supprimés. Vous pourrez le télécharger de nouveau et la réactiver.',
+  'od.deleteAskVoice':
+    'Supprimer {model} ({size}) de cet appareil ? La reconnaissance vocale sur cet appareil s’arrête jusqu’à ce que vous le téléchargiez de nouveau - aucun fournisseur ne prend le relais.',
+  'od.errMissing':
+    'Le message vocal n’a pas pu être transcrit : le modèle n’est pas sur cet appareil (téléchargez-le dans Réglages → Voix).',
+  'od.errTimeout':
+    'Le message vocal n’a pas pu être transcrit : le modèle de cet appareil a pris trop de temps et a été arrêté.',
+  'od.errFailed':
+    'Le message vocal n’a pas pu être transcrit : le modèle de cet appareil n’a pas pu tourner (le navigateur manque peut-être de mémoire).',
   'ks.semSends':
     'Activée, le texte de vos fichiers et discussions indexés est envoyé à {provider} ({model}) avec votre clé, quelques parties à la fois, et transformé en vecteurs - des listes de nombres qui représentent le sens. Chaque recherche envoie aussi sa requête. Les vecteurs restent sur cet appareil ; une sauvegarde ne les contient pas (ils sont refaits à partir du texte). La désactiver les supprime.',
   'ks.semSwitchAsk':
@@ -500,6 +518,9 @@ const fr: Catalog = {
   'ks.semFail.unusable':
     'le modèle a envoyé des vecteurs impossibles à garder (d’une autre taille que celle demandée ou que celle des vecteurs gardés) : choisissez un autre modèle d’embeddings.',
   'ks.semFail.failed': 'la réponse du fournisseur n’a pas pu être utilisée.',
+  'ks.semFail.deviceMissing': 'le modèle n’est plus sur cet appareil.',
+  'ks.semFail.deviceFailed':
+    'le modèle de cet appareil n’a pas pu tourner (le navigateur manque peut-être de mémoire).',
   'ks.semQueryFailed':
     'La dernière recherche n’a pas pu utiliser le sens et a cherché par mots seulement.',
   'ks.semSent': 'Envoyé depuis cette page jusqu’ici : {tokens} tokens.',

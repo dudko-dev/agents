@@ -431,14 +431,14 @@ const nl: Catalog = {
   'ks.semOffUnsaved':
     'Zoeken op betekenis is vanzelf uitgegaan: er was geen aanbieder opgeslagen om de vectoren te maken. Er is niets naar een andere aanbieder gestuurd en de vectoren zijn verwijderd. Zet het weer aan om te kiezen wie ze maakt.',
   'ks.semOffDevice':
-    'Zoeken op betekenis heeft zichzelf uitgezet: het model op dit apparaat is verwijderd.',
+    'Zoeken op betekenis is vanzelf uitgegaan: het model staat niet op dit apparaat - verwijderd, door de browser gewist, of dit is een ander apparaat (een back-up neemt het niet mee). Er is niets naar een aanbieder gestuurd en de vectoren zijn verwijderd. Download het model opnieuw om het weer aan te zetten.',
   'od.title': 'Op dit apparaat',
   'od.unsupported': 'Deze browser kan geen modellen op het apparaat draaien.',
   'od.tooBig':
     'Dit model is te groot voor dit apparaat: de browser zou het tabblad sluiten terwijl het draait. Kies een kleiner model of een provider.',
   'od.downloading': 'Downloaden: {loaded} van {total}',
   'od.stop': 'Stoppen',
-  'od.ready': 'Gedownload: {size} op dit apparaat. Het werkt offline.',
+  'od.ready': 'Gedownload: {size} op dit apparaat.',
   'od.delete': 'Gedownload model verwijderen',
   'od.stopped':
     'Gestopt. De bestanden die heel zijn aangekomen blijven bewaard: opnieuw downloaden gaat daar verder.',
@@ -446,23 +446,41 @@ const nl: Catalog = {
     'Het downloaden is niet afgerond. Er blijft niets beschadigds achter - probeer het opnieuw.',
   'od.consentAsk': '{model} naar dit apparaat downloaden?',
   'od.consentWhat':
-    '{size} van Hugging Face (huggingface.co), bewaard in deze browser op dit apparaat. Daarna werkt het offline: niets van wat u indexeert of zegt verlaat het apparaat. De runtime ({runtime}) komt van deze site.',
+    '{size} van Hugging Face (huggingface.co), bewaard in deze browser op dit apparaat. Het draait hier: je opnamen en de tekst van je bestanden en chats worden er nergens heen voor gestuurd. Wat het maakt, gaat verder zoals alles wat je schrijft: een transcriptie in je bericht, de passages die een zoekopdracht vindt naar het model van de chat. De runtime ({runtime}) komt van deze site.',
   'od.license': 'Licentie: {license}.',
   'od.heavy':
     'Een groot model voor dit apparaat: op een iPhone, of een apparaat met weinig geheugen, kan de browser het tabblad sluiten terwijl het draait. Probeer het eerst op iets korts.',
   'od.download': 'Downloaden ({size})',
   'od.start': 'Het model downloaden ({size})…',
   'od.semNote':
-    'De tekst van de geïndexeerde bestanden en chats wordt door {model} op dit apparaat omgezet in vectoren: er wordt niets verzonden, het is gratis. De eerste keer duurt het even.',
+    'De tekst van de geïndexeerde bestanden en chats wordt door {model} op dit apparaat omgezet in vectoren: daarvoor wordt niets verstuurd, en het is gratis. Wat een zoekopdracht vindt, gaat nog steeds naar het model van de chat, zoals bij elke aanbieder. De eerste keer duurt het even.',
   'od.first': 'Download eerst het model om dit aan te zetten.',
   'od.sttModel': 'Model op dit apparaat',
   'od.sttNote':
-    'Uw stem wordt door Whisper op dit apparaat omgezet in tekst: er wordt niets verzonden, het is gratis. Whisper base is sneller; Whisper small maakt minder fouten (in het Russisch ongeveer de helft), maar is drie keer zo groot om te downloaden en te draaien.',
+    'Je stem wordt door Whisper op dit apparaat omgezet in tekst: de opname wordt niet verstuurd en het is gratis; de tekst gaat daarna naar het model van de chat zoals alles wat je typt. Whisper krijgt de taal van de app ({language}) en herkent geen andere: wil je in een andere taal dicteren, wissel dan de taal van de app ({where}) of kies een aanbieder. Whisper base is sneller; Whisper small maakt minder fouten (in het Russisch ongeveer de helft), maar is drie keer zo groot om te downloaden en om te draaien.',
   'od.messagesNote':
-    'Een spraakbericht wordt bewaard als bestand in uw werkruimte en op dit apparaat uitgeschreven voordat de assistent zijn antwoord plant.',
+    'Een spraakbericht wordt bewaard als bestand van je werkruimte en op dit apparaat getranscribeerd voordat de assistent zijn antwoord plant: de opname blijft hier, de tekst gaat naar het model van de chat.',
   'od.sttMissing': 'het model staat niet op dit apparaat (download het in Instellingen → Spraak)',
   'od.sttFailed':
     'het model op dit apparaat kon niet draaien (de browser heeft misschien te weinig geheugen)',
+  'od.sttTimeout': 'het model op dit apparaat deed er te lang over en is gestopt',
+  'od.sttAbsent':
+    'Spraakherkenning staat op dit apparaat, maar {model} is hier niet - verwijderd, door de browser gewist, of dit is een ander apparaat. Download het hieronder, of kies een aanbieder: tot dan is er geen spraakherkenning.',
+  'od.offline': 'Het werkt offline: het model en de runtime worden hier bewaard.',
+  'od.mayEvict':
+    'De browser kan het verwijderen als het apparaat ruimte tekortkomt - en Safari, voor een site die niet op het beginscherm staat, na 7 dagen zonder bezoek. Het kan opnieuw worden gedownload.',
+  'od.noSpace':
+    'Niet genoeg ruimte: de browser laat deze site {free}, en het model heeft {size} nodig. Maak ruimte vrij, of kies een aanbieder.',
+  'od.deleteAskSearch':
+    '{model} ({size}) van dit apparaat verwijderen? Zoeken op betekenis gaat uit en de vectoren worden verwijderd. Je kunt het opnieuw downloaden en het weer aanzetten.',
+  'od.deleteAskVoice':
+    '{model} ({size}) van dit apparaat verwijderen? Spraakherkenning op dit apparaat stopt tot je het opnieuw downloadt - geen aanbieder neemt het over.',
+  'od.errMissing':
+    'Het spraakbericht kon niet worden getranscribeerd: het model staat niet op dit apparaat (download het in Instellingen → Spraak).',
+  'od.errTimeout':
+    'Het spraakbericht kon niet worden getranscribeerd: het model op dit apparaat deed er te lang over en is gestopt.',
+  'od.errFailed':
+    'Het spraakbericht kon niet worden getranscribeerd: het model op dit apparaat kon niet draaien (de browser heeft misschien te weinig geheugen).',
   'ks.semSends':
     'Aan wordt de tekst van uw geïndexeerde bestanden en chats met uw sleutel naar {provider} ({model}) gestuurd, een paar delen tegelijk, en omgezet in vectoren - reeksen getallen die voor de betekenis staan. Elke zoekopdracht stuurt ook haar vraag. De vectoren blijven op dit apparaat; een back-up bevat ze niet (ze worden opnieuw uit de tekst gemaakt). Uitzetten verwijdert ze.',
   'ks.semSwitchAsk':
@@ -488,6 +506,9 @@ const nl: Catalog = {
   'ks.semFail.unusable':
     'het model stuurde vectoren die niet bewaard kunnen worden (een andere grootte dan gevraagd of dan die van de bewaarde): kies een ander embeddingmodel.',
   'ks.semFail.failed': 'het antwoord van de aanbieder was niet bruikbaar.',
+  'ks.semFail.deviceMissing': 'het model staat niet meer op dit apparaat.',
+  'ks.semFail.deviceFailed':
+    'het model op dit apparaat kon niet draaien (de browser heeft misschien te weinig geheugen).',
   'ks.semQueryFailed':
     'De laatste zoekopdracht kon de betekenis niet gebruiken en zocht alleen op woorden.',
   'ks.semSent': 'Tot nu toe vanaf deze pagina verstuurd: {tokens} tokens.',

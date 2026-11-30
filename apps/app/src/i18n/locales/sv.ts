@@ -427,35 +427,53 @@ const sv: Catalog = {
   'ks.semOffUnsaved':
     'Sökning efter betydelse stängde av sig själv: ingen leverantör var sparad för att göra vektorerna. Inget skickades till någon annan leverantör, och vektorerna raderades. Slå på den igen för att välja vem som gör dem.',
   'ks.semOffDevice':
-    'Sökning efter betydelse stängde av sig själv: modellen på den här enheten raderades.',
+    'Sökning efter betydelse stängde av sig själv: dess modell finns inte på den här enheten - raderad, rensad av webbläsaren, eller så är det här en annan enhet (en säkerhetskopia tar inte med den). Inget skickades till en leverantör, och vektorerna raderades. Hämta modellen igen för att slå på den.',
   'od.title': 'På den här enheten',
   'od.unsupported': 'Den här webbläsaren kan inte köra modeller på enheten.',
   'od.tooBig':
     'Den här modellen är för stor för den här enheten: webbläsaren skulle stänga fliken medan den körs. Välj en mindre, eller en leverantör.',
   'od.downloading': 'Hämtar: {loaded} av {total}',
   'od.stop': 'Stoppa',
-  'od.ready': 'Hämtad: {size} på den här enheten. Den fungerar offline.',
+  'od.ready': 'Hämtad: {size} på den här enheten.',
   'od.delete': 'Radera den hämtade modellen',
   'od.stopped': 'Stoppad. Filerna som kom hela sparas: en ny hämtning fortsätter därifrån.',
   'od.failed': 'Hämtningen blev inte klar. Inget trasigt sparas - försök igen.',
   'od.consentAsk': 'Hämta {model} till den här enheten?',
   'od.consentWhat':
-    '{size} från Hugging Face (huggingface.co), sparas i den här webbläsaren på den här enheten. Sedan fungerar den offline: inget av det du indexerar eller säger lämnar enheten. Körmiljön ({runtime}) kommer från den här webbplatsen.',
+    '{size} från Hugging Face (huggingface.co), sparas i den här webbläsaren på den här enheten. Den körs här: dina inspelningar och texten i dina filer och chattar skickas ingenstans för den. Det den gör går vidare som allt du skriver: en transkription in i ditt meddelande, de avsnitt en sökning hittar till chattens modell. Dess körmiljö ({runtime}) kommer från den här webbplatsen.',
   'od.license': 'Licens: {license}.',
   'od.heavy':
     'En stor modell för den här enheten: på en iPhone, eller en enhet med lite minne, kan webbläsaren stänga fliken medan den körs. Prova den först på något kort.',
   'od.download': 'Hämta ({size})',
   'od.start': 'Hämta modellen ({size})…',
   'od.semNote':
-    'Texten i de indexerade filerna och chattarna görs om till vektorer av {model} på den här enheten: inget skickas, det är gratis. Första gången tar det en stund.',
+    'Texten i de indexerade filerna och chattarna görs om till vektorer av {model} på den här enheten: inget skickas för det, och det är gratis. Det en sökning hittar går fortfarande till chattens modell, som med vilken leverantör som helst. Första gången tar det en stund.',
   'od.first': 'Hämta modellen först för att slå på det här.',
   'od.sttModel': 'Modell på den här enheten',
   'od.sttNote':
-    'Din röst görs om till text av Whisper på den här enheten: inget skickas, det är gratis. Whisper base är snabbare; Whisper small gör färre fel (på ryska ungefär hälften), men är tre gånger så stor att hämta och köra.',
+    'Din röst blir text med Whisper på den här enheten: inspelningen skickas inte, och det är gratis; texten går sedan till chattens modell som allt du skriver. Whisper får appens språk ({language}) och känner inte igen något annat: vill du diktera på ett annat språk, byt appens språk ({where}) eller välj en leverantör. Whisper base är snabbare; Whisper small gör färre fel (på ryska ungefär hälften så många), men är tre gånger så stor att hämta och att köra.',
   'od.messagesNote':
-    'Ett röstmeddelande sparas som en fil i din arbetsyta och skrivs ut på den här enheten innan assistenten planerar sitt svar.',
+    'Ett röstmeddelande sparas som en fil i din arbetsyta och transkriberas på den här enheten innan assistenten planerar sitt svar: inspelningen stannar här, dess text går till chattens modell.',
   'od.sttMissing': 'modellen finns inte på den här enheten (hämta den under Inställningar → Röst)',
   'od.sttFailed': 'modellen på den här enheten kunde inte köras (webbläsaren saknar kanske minne)',
+  'od.sttTimeout': 'modellen på den här enheten tog för lång tid och stoppades',
+  'od.sttAbsent':
+    'Taligenkänning är inställd på den här enheten, men {model} finns inte här - raderad, rensad av webbläsaren, eller så är det här en annan enhet. Hämta den nedan, eller välj en leverantör: tills dess finns ingen taligenkänning.',
+  'od.offline': 'Den fungerar offline: modellen och dess körmiljö sparas här.',
+  'od.mayEvict':
+    'Webbläsaren kan ta bort den när enheten får ont om utrymme - och Safari, för en webbplats som inte lagts till på hemskärmen, efter 7 dagar utan besök. Den kan hämtas igen.',
+  'od.noSpace':
+    'Inte tillräckligt med utrymme: webbläsaren ger den här webbplatsen {free}, och modellen behöver {size}. Frigör utrymme, eller välj en leverantör.',
+  'od.deleteAskSearch':
+    'Radera {model} ({size}) från den här enheten? Sökning efter betydelse stängs av och dess vektorer raderas. Du kan hämta den igen och slå på den.',
+  'od.deleteAskVoice':
+    'Radera {model} ({size}) från den här enheten? Taligenkänning på den här enheten upphör tills du hämtar den igen - ingen leverantör tar över.',
+  'od.errMissing':
+    'Röstmeddelandet kunde inte transkriberas: modellen finns inte på den här enheten (hämta den under Inställningar → Röst).',
+  'od.errTimeout':
+    'Röstmeddelandet kunde inte transkriberas: modellen på den här enheten tog för lång tid och stoppades.',
+  'od.errFailed':
+    'Röstmeddelandet kunde inte transkriberas: modellen på den här enheten kunde inte köras (webbläsaren har kanske för lite minne).',
   'ks.semSends':
     'När det är på skickas texten från dina indexerade filer och chattar till {provider} ({model}) med din nyckel, några delar i taget, och görs om till vektorer - listor med tal som står för betydelsen. Varje sökning skickar också sin fråga. Vektorerna stannar på den här enheten; en säkerhetskopia innehåller dem inte (de görs om från texten). Av raderar dem.',
   'ks.semSwitchAsk':
@@ -480,6 +498,9 @@ const sv: Catalog = {
   'ks.semFail.unusable':
     'modellen skickade vektorer som inte kan sparas (en annan storlek än den begärda eller än de sparade): välj en annan embeddingmodell.',
   'ks.semFail.failed': 'leverantörens svar gick inte att använda.',
+  'ks.semFail.deviceMissing': 'modellen finns inte längre på den här enheten.',
+  'ks.semFail.deviceFailed':
+    'modellen på den här enheten kunde inte köras (webbläsaren har kanske för lite minne).',
   'ks.semQueryFailed':
     'Den senaste sökningen kunde inte använda betydelse och sökte bara efter ord.',
   'ks.semSent': 'Skickat från den här sidan hittills: {tokens} tokens.',

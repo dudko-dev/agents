@@ -24,8 +24,6 @@ export type DeviceRequest =
       samples: Float32Array
       language?: string
     }
-  /** Let go of a model (before its files are deleted). */
-  | { rid: number; op: 'unload'; model: DeviceModelId }
 
 /** Why a request failed, by kind only. */
 export type DeviceFailure =
@@ -37,6 +35,8 @@ export type DeviceFailure =
   | 'missing'
   /** The runtime could not load or run it (memory, an unsupported browser). */
   | 'failed'
+  /** It ran longer than its bound and its worker was stopped (`client.ts`; never the worker's). */
+  | 'timeout'
 
 export type DeviceResponse =
   | { rid: number; op: 'progress'; loaded: number; total: number }
@@ -77,7 +77,6 @@ export const readRequest = (data: unknown): DeviceRequest | undefined => {
     return typeof m.target === 'number' ? { rid: m.rid, op: 'abort', target: m.target } : undefined
   if (!isDeviceModelId(m.model)) return undefined
   const model = m.model
-  if (m.op === 'unload') return { rid: m.rid, op: 'unload', model }
   if (m.op === 'download') {
     const c = m.consent as Record<string, unknown> | undefined
     return c && isDeviceModelId(c.model) && typeof c.bytes === 'number'

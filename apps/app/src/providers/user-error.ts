@@ -35,6 +35,20 @@ const POLICY_REASON = /SAFETY|PROHIBITED|BLOCK|RECITATION|SPII|content.?filter|m
 const MARKER =
   /\[provider ([a-z]+) (?:(\d{3})(?: ([\w.-]+))?|no-answer|(no-image)(?: ([\w.-]+))?|voice (no-transcript|unreadable|too-long))\]/
 
+/**
+ * A transcription on THIS device that failed (`ondevice/adapters.ts`' `deviceMarker`): the
+ * recording refused, the model not here, too slow, or not able to run.
+ */
+const DEVICE_MARKER = /\[device (too-long|unreadable|missing|timeout|failed)\]/
+
+const DEVICE_KEYS = {
+  'too-long': 'voice.tooLong',
+  unreadable: 'voice.unreadable',
+  missing: 'od.errMissing',
+  timeout: 'od.errTimeout',
+  failed: 'od.errFailed',
+} as const satisfies Record<string, MessageKey>
+
 /** A recording refused by the app's own speech-to-text step, in words (`voice-error.ts`). */
 const VOICE_KEYS = {
   'no-transcript': 'voice.notTranscript',
@@ -90,6 +104,8 @@ export const toUserError = (err: unknown): UserError => {
   // First: such a run's error also quotes the marker of the call that was refused.
   const refused = CANNOT_TAKE.exec(text)
   if (refused) return { key: refused[1] === 'images' ? 'att.noImages' : 'att.noFiles' }
+  const device = DEVICE_MARKER.exec(text)
+  if (device) return { key: DEVICE_KEYS[device[1] as keyof typeof DEVICE_KEYS] }
   const m = MARKER.exec(text)
   if (m) {
     if (m[2]) {

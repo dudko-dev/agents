@@ -439,14 +439,14 @@ const de: Catalog = {
   'ks.semOffUnsaved':
     'Die Suche nach Bedeutung hat sich selbst ausgeschaltet: Es war kein Anbieter gespeichert, der die Vektoren erstellt. An keinen anderen Anbieter wurde etwas gesendet, und die Vektoren wurden gelöscht. Schalten Sie sie wieder ein, um zu wählen, wer sie erstellt.',
   'ks.semOffDevice':
-    'Die Suche nach Bedeutung hat sich selbst ausgeschaltet: Das Modell auf diesem Gerät wurde gelöscht.',
+    'Die Suche nach Bedeutung hat sich selbst ausgeschaltet: Ihr Modell ist nicht auf diesem Gerät - gelöscht, vom Browser entfernt, oder dies ist ein anderes Gerät (eine Sicherung trägt es nicht mit). An keinen Anbieter wurde etwas gesendet, und die Vektoren wurden gelöscht. Laden Sie das Modell erneut herunter, um sie wieder einzuschalten.',
   'od.title': 'Auf diesem Gerät',
   'od.unsupported': 'Dieser Browser kann keine Modelle auf dem Gerät ausführen.',
   'od.tooBig':
     'Dieses Modell ist für dieses Gerät zu groß: Der Browser würde den Tab schließen, während es läuft. Wählen Sie ein kleineres oder einen Anbieter.',
   'od.downloading': 'Wird geladen: {loaded} von {total}',
   'od.stop': 'Stoppen',
-  'od.ready': 'Geladen: {size} auf diesem Gerät. Es funktioniert offline.',
+  'od.ready': 'Heruntergeladen: {size} auf diesem Gerät.',
   'od.delete': 'Geladenes Modell löschen',
   'od.stopped':
     'Gestoppt. Die vollständig angekommenen Dateien bleiben: Erneutes Laden macht dort weiter.',
@@ -454,24 +454,42 @@ const de: Catalog = {
     'Der Download wurde nicht fertig. Nichts Beschädigtes wird behalten - versuchen Sie es erneut.',
   'od.consentAsk': '{model} auf dieses Gerät laden?',
   'od.consentWhat':
-    '{size} von Hugging Face (huggingface.co), gespeichert in diesem Browser auf diesem Gerät. Danach funktioniert es offline: Nichts von dem, was Sie indexieren oder sagen, verlässt das Gerät. Die Laufzeit ({runtime}) kommt von dieser Website.',
+    '{size} von Hugging Face (huggingface.co), gespeichert in diesem Browser auf diesem Gerät. Es läuft hier: Ihre Aufnahmen und der Text Ihrer Dateien und Chats werden dafür nirgendwohin gesendet. Was es erzeugt, geht weiter wie alles, was Sie schreiben: ein Transkript in Ihre Nachricht, die Stellen, die eine Suche findet, an das Modell des Chats. Die Laufzeit ({runtime}) kommt von dieser Website.',
   'od.license': 'Lizenz: {license}.',
   'od.heavy':
     'Ein großes Modell für dieses Gerät: Auf einem iPhone oder einem Gerät mit wenig Speicher kann der Browser den Tab schließen, während es läuft. Probieren Sie es zuerst mit etwas Kurzem.',
   'od.download': 'Laden ({size})',
   'od.start': 'Modell laden ({size})…',
   'od.semNote':
-    'Der Text der indexierten Dateien und Chats wird von {model} auf diesem Gerät in Vektoren umgewandelt: Nichts wird gesendet, es ist kostenlos. Beim ersten Mal dauert es eine Weile.',
+    'Der Text der indexierten Dateien und Chats wird von {model} auf diesem Gerät in Vektoren umgewandelt: Dafür wird nichts gesendet, und es ist kostenlos. Was eine Suche findet, geht weiterhin an das Modell des Chats, wie bei jedem Anbieter. Beim ersten Mal dauert es eine Weile.',
   'od.first': 'Laden Sie zuerst das Modell, um dies einzuschalten.',
   'od.sttModel': 'Modell auf diesem Gerät',
   'od.sttNote':
-    'Ihre Stimme wird von Whisper auf diesem Gerät in Text umgewandelt: Nichts wird gesendet, es ist kostenlos. Whisper base ist schneller; Whisper small macht weniger Fehler (auf Russisch etwa halb so viele), ist aber dreimal so groß beim Laden und bei der Arbeit.',
+    'Ihre Stimme wird von Whisper auf diesem Gerät in Text umgewandelt: Die Aufnahme wird nicht gesendet, und es ist kostenlos; der Text geht dann an das Modell des Chats wie alles, was Sie tippen. Whisper bekommt die Sprache der App ({language}) und erkennt keine andere: Um in einer anderen Sprache zu diktieren, wechseln Sie die Sprache der App ({where}) oder wählen Sie einen Anbieter. Whisper base ist schneller; Whisper small macht weniger Fehler (auf Russisch etwa halb so viele), ist aber dreimal so groß beim Laden und bei der Arbeit.',
   'od.messagesNote':
-    'Eine Sprachnachricht wird als Datei Ihres Arbeitsbereichs gespeichert und auf diesem Gerät transkribiert, bevor der Assistent seine Antwort plant.',
+    'Eine Sprachnachricht wird als Datei Ihres Arbeitsbereichs gespeichert und auf diesem Gerät transkribiert, bevor der Assistent seine Antwort plant: Die Aufnahme bleibt hier, ihr Text geht an das Modell des Chats.',
   'od.sttMissing':
     'das Modell ist nicht auf diesem Gerät (laden Sie es unter Einstellungen → Sprache)',
   'od.sttFailed':
     'das Modell auf diesem Gerät konnte nicht laufen (dem Browser fehlt vielleicht Speicher)',
+  'od.sttTimeout': 'das Modell auf diesem Gerät brauchte zu lange und wurde angehalten',
+  'od.sttAbsent':
+    'Die Spracherkennung ist auf dieses Gerät gestellt, aber {model} ist nicht hier - gelöscht, vom Browser entfernt, oder dies ist ein anderes Gerät. Laden Sie es unten herunter, oder wählen Sie einen Anbieter: Bis dahin gibt es keine Spracherkennung.',
+  'od.offline': 'Es funktioniert offline: Das Modell und seine Laufzeit sind hier gespeichert.',
+  'od.mayEvict':
+    'Der Browser kann es entfernen, wenn auf dem Gerät der Platz knapp wird - und Safari bei einer Website, die nicht zum Home-Bildschirm hinzugefügt ist, nach 7 Tagen ohne Besuch. Es lässt sich erneut herunterladen.',
+  'od.noSpace':
+    'Nicht genug Platz: Der Browser lässt dieser Website {free}, und das Modell braucht {size}. Schaffen Sie Platz, oder wählen Sie einen Anbieter.',
+  'od.deleteAskSearch':
+    '{model} ({size}) von diesem Gerät löschen? Die Suche nach Bedeutung wird ausgeschaltet und ihre Vektoren werden gelöscht. Sie können es erneut herunterladen und sie wieder einschalten.',
+  'od.deleteAskVoice':
+    '{model} ({size}) von diesem Gerät löschen? Die Spracherkennung auf diesem Gerät endet, bis Sie es erneut herunterladen - kein Anbieter springt ein.',
+  'od.errMissing':
+    'Die Sprachnachricht konnte nicht transkribiert werden: Das Modell ist nicht auf diesem Gerät (laden Sie es unter Einstellungen → Sprache).',
+  'od.errTimeout':
+    'Die Sprachnachricht konnte nicht transkribiert werden: Das Modell auf diesem Gerät brauchte zu lange und wurde angehalten.',
+  'od.errFailed':
+    'Die Sprachnachricht konnte nicht transkribiert werden: Das Modell auf diesem Gerät konnte nicht laufen (dem Browser fehlt vielleicht Speicher).',
   'ks.semSends':
     'Eingeschaltet wird der Text Ihrer indexierten Dateien und Chats mit Ihrem Schlüssel an {provider} ({model}) gesendet, einige Teile auf einmal, und in Vektoren verwandelt - Zahlenreihen, die für die Bedeutung stehen. Jede Suche sendet auch ihre Anfrage. Die Vektoren bleiben auf diesem Gerät; eine Sicherung enthält sie nicht (sie werden aus dem Text neu erstellt). Ausschalten löscht sie.',
   'ks.semSwitchAsk':
@@ -497,6 +515,9 @@ const de: Catalog = {
   'ks.semFail.unusable':
     'das Modell hat Vektoren geschickt, die sich nicht speichern lassen (eine andere Größe als angefragt oder als die gespeicherten): Wählen Sie ein anderes Embedding-Modell.',
   'ks.semFail.failed': 'die Antwort des Anbieters war nicht verwendbar.',
+  'ks.semFail.deviceMissing': 'das Modell ist nicht mehr auf diesem Gerät.',
+  'ks.semFail.deviceFailed':
+    'das Modell auf diesem Gerät konnte nicht laufen (dem Browser fehlt vielleicht Speicher).',
   'ks.semQueryFailed':
     'Die letzte Suche konnte die Bedeutung nicht nutzen und hat nur nach Wörtern gesucht.',
   'ks.semSent': 'Bisher von dieser Seite gesendet: {tokens} Tokens.',

@@ -319,6 +319,8 @@ const FAILURE_TEXT: Record<EmbedFailureKind, MessageKey> = {
   network: 'ks.semFail.network',
   unusable: 'ks.semFail.unusable',
   failed: 'ks.semFail.failed',
+  'device-missing': 'ks.semFail.deviceMissing',
+  'device-failed': 'ks.semFail.deviceFailed',
 }
 
 /**

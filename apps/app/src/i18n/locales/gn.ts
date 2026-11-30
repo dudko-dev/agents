@@ -422,36 +422,54 @@ const gn: Catalog = {
   'ks.semOffUnsaved':
     'Jeheka he’iséicha oñembogue ijeheguiete: ndaipóri proveedor oñeñongatúva ojapo hag̃ua umi vector. Mba’eve noñemondói ambue proveedor-pe, ha umi vector oñemboguepaite. Emyendy jey eiporavo hag̃ua máva ojapóta chupekuéra.',
   'ks.semOffDevice':
-    'Jeheka he’iséicha rupi oñemboguejy ijeheguiete: oñembogue pe modelo ko mba’e’okápe.',
+    'Jeheka he’iséicha rupi oñembogue ijeheguiete: imodelo ndaipóri ko mba’e’okápe - oñembogue, kundahára omopotĩ térã kóva ambue mba’e’oka (peteĩ ñongatu jey ndogueraháiva chupe). Mba’eve noñemondói me’ẽhárape, ha umi vector oñemboguepaite. Emboguejy jey pe modelo emyendy jey hag̃ua.',
   'od.title': 'Ko mba’e’okápe',
   'od.unsupported': 'Ko kundahára ndaikatúi omomba’apo modelokuéra mba’e’okápe.',
   'od.tooBig':
     'Ko modelo tuichaiterei ko mba’e’okápe guarã: kundahára omboty’ta pe tendayke omba’apo aja. Eiporavo peteĩ michĩvéva térã peteĩ me’ẽhára.',
   'od.downloading': 'Oñemboguejy: {loaded} {total} rehegua',
   'od.stop': 'Pyta',
-  'od.ready': 'Oñemboguejýma: {size} ko mba’e’okápe. Omba’apo ñanduti’ỹre.',
+  'od.ready': 'Oñemboguejýma: {size} ko mba’e’okápe.',
   'od.delete': 'Embogue pe modelo oñemboguejýva',
   'od.stopped': 'Ojepyta. Umi marandurenda og̃uahẽ porãva oñeñongatu: emboguejy jeývo oho upégui.',
   'od.failed': 'Pe mboguejy ndopái. Ndojeñongatúi mba’eve ivaíva - eha’ã jey.',
   'od.consentAsk': '¿Emboguejy {model} ko mba’e’okápe?',
   'od.consentWhat':
-    '{size} Hugging Face (huggingface.co) guive, oñeñongatu ko kundahárape ko mba’e’okápe. Upe rire omba’apo ñanduti’ỹre: mba’eve ere térã remohenda’ỹva nosẽi mba’e’okágui. Iñemomba’apoha ({runtime}) ou ko tendágui.',
+    '{size} Hugging Face (huggingface.co) guive, oñeñongatu ko kundahárape ko mba’e’okápe. Omba’apo ko’ápe: ne ñe’ẽ ñongatupy ha ne marandurenda ha ñomongeta moñe’ẽrã ndojeguerahaukái mamove hese g̃uarã. Umi ojapóva oho tenonde ojehaiháicha: pe moñe’ẽrã ne marandúpe, umi jeheka ojuhúva oho ñomongeta modelo-pe. Iñemomba’apoha ({runtime}) ou ko tendágui.',
   'od.license': 'Ñemoneĩ: {license}.',
   'od.heavy':
     'Peteĩ modelo tuicháva ko mba’e’okápe guarã: iPhone-pe, térã mba’e’oka imandu’a michĩvape, kundahára ikatu omboty tendayke omba’apo aja. Eha’ã raẽ peteĩ mba’e mbykývape.',
   'od.download': 'Emboguejy ({size})',
   'od.start': 'Emboguejy pe modelo ({size})…',
   'od.semNote':
-    'Umi marandurenda ha ñomongeta oñemohendáva moñe’ẽrã oiko vector-ramo {model} rupive ko mba’e’okápe: ndojeguerahaukái mba’eve, ndahepýi. Peteĩha jey ohasa sapy’ami.',
+    'Umi marandurenda ha ñomongeta oñemohendáva moñe’ẽrã oiko vector-ramo {model} rupive ko mba’e’okápe: ndojeguerahaukái mba’eve upévarã, ndahepýi. Jeheka ojuhúva oho gueteri ñomongeta modelo-pe, oimeraẽ me’ẽhára ndive ojehoháicha. Peteĩha jey ohasa sapy’ami.',
   'od.first': 'Emboguejy raẽ pe modelo emyandy hag̃ua.',
   'od.sttModel': 'Modelo ko mba’e’okápe',
   'od.sttNote':
-    'Ne ñe’ẽ oiko moñe’ẽrãramo Whisper rupive ko mba’e’okápe: ndojeguerahaukái mba’eve, ndahepýi. Whisper base pya’eve; Whisper small ojavy’ive (rusope mbytere rupi), ha katu tuichave mbohapy jey ñemboguejy ha tembiapópe.',
+    'Ne ñe’ẽ oiko moñe’ẽrãramo Whisper rupive ko mba’e’okápe: ñe’ẽ ñongatupy ndojeguerahaukái, ha ndahepýi; upéi moñe’ẽrã oho ñomongeta modelo-pe rehaiháicha. Whisper ohupyty aplicación ñe’ẽ ({language}) ha ndoikuaái ambue: remohenda hag̃ua ambue ñe’ẽme, emoambue aplicación ñe’ẽ ({where}) térã eiporavo peteĩ me’ẽhára. Whisper base pya’eve; Whisper small ojavy’ive (rusope mbytere rupi), ha katu tuichave mbohapy jey ñemboguejy ha tembiapópe.',
   'od.messagesNote':
-    'Peteĩ ñe’ẽ marandu oñeñongatu ne rembiapoha marandurendaramo ha ojehai ko mba’e’okápe pytyvõhára oplanea mboyve imbohovái.',
+    'Peteĩ ñe’ẽ marandu oñeñongatu ne rembiapoha marandurendaramo ha ojehai ko mba’e’okápe pytyvõhára oplanea mboyve imbohovái: ñe’ẽ ñongatupy opyta ko’ápe, imoñe’ẽrã oho ñomongeta modelo-pe.',
   'od.sttMissing': 'pe modelo ndaipóri ko mba’e’okápe (emboguejy Ñemboheko → Ñe’ẽ-pe)',
   'od.sttFailed':
     'pe modelo ko mba’e’okápe ndaikatúi omba’apo (ikatu kundahára oikotevẽ hetave mandu’a)',
+  'od.sttTimeout': 'pe modelo ko mba’e’okápe oipuru are eterei ha ojepyta',
+  'od.sttAbsent':
+    'Ñe’ẽ ñehendu oñemoĩ ko mba’e’okápe, ha katu {model} ndaipóri ko’ápe - oñembogue, kundahára omopotĩ térã kóva ambue mba’e’oka. Emboguejy iguýpe, térã eiporavo peteĩ me’ẽhára: upe peve ndaipóri ñe’ẽ ñehendu.',
+  'od.offline': 'Omba’apo ñanduti’ỹre: pe modelo ha iñemomba’apoha oñeñongatu ko’ápe.',
+  'od.mayEvict':
+    'Kundahára ikatu oipe’a mba’e’oka ndorekovéirõ tenda - ha Safari, peteĩ tenda ndojemoĩriva pantalla de inicio-pe, 7 ára rire ojeike’ỹre. Ikatu oñemboguejy jey.',
+  'od.noSpace':
+    'Ndaipóri tenda tekotevẽva: kundahára oheja ko tendápe {free}, ha pe modelo oikotevẽ {size}. Emosãso tenda, térã eiporavo peteĩ me’ẽhára.',
+  'od.deleteAskSearch':
+    'Embogue {model} ({size}) ko mba’e’okágui? Jeheka he’iséicha rupi oñembogue ha umi ivector oñemboguepa. Ikatu remboguejy jey ha emyendy jey.',
+  'od.deleteAskVoice':
+    'Embogue {model} ({size}) ko mba’e’okágui? Ñe’ẽ ñehendu ko mba’e’okápe opyta remboguejy jey peve - ndaipóri me’ẽhára oikéva hendaguépe.',
+  'od.errMissing':
+    'Ndaikatúi ojehai pe ñe’ẽ marandu: pe modelo ndaipóri ko mba’e’okápe (emboguejy Ñemboheko → Ñe’ẽ-pe).',
+  'od.errTimeout':
+    'Ndaikatúi ojehai pe ñe’ẽ marandu: pe modelo ko mba’e’okápe oipuru are eterei ha ojepyta.',
+  'od.errFailed':
+    'Ndaikatúi ojehai pe ñe’ẽ marandu: pe modelo ko mba’e’okápe ndaikatúi omba’apo (ikatu kundahára oikotevẽ hetave mandu’a).',
   'ks.semSends':
     'Oñemyendýramo, ne archivo ha chat oñeindexa-va’ekue moñe’ẽrã oñemondo {provider} ({model})-pe ne clave reheve, mbovy mbovy, ha oiko vector-ramo - papapy lista ohechaukáva he’iséva. Opa jeheka omondo avei iporandu. Umi vector opyta ko dispositivo-pe; peteĩ copia de seguridad ndogueraháiva (ojejapo jey moñe’ẽrãgui). Oñembogue ramo oñemboguepaite.',
   'ks.semSwitchAsk':
@@ -477,6 +495,9 @@ const gn: Catalog = {
   'ks.semFail.unusable':
     'modelo omondo vector ndaikatúiva oñeñongatu (tamaño ambue ojejeruréva térã oñeñongatúvagui): eiporavo ambue modelo embeddings.',
   'ks.semFail.failed': 'proveedor mbohovái ndaikatúi ojeporu.',
+  'ks.semFail.deviceMissing': 'pe modelo ndaipóri véima ko mba’e’okápe.',
+  'ks.semFail.deviceFailed':
+    'pe modelo ko mba’e’okápe ndaikatúi omba’apo (ikatu kundahára oikotevẽ hetave mandu’a).',
   'ks.semQueryFailed':
     'Jeheka ipahaguéva ndaikatúi oiporu he’iséva, upévare oheka ñe’ẽ rupive añónte.',
   'ks.semSent': 'Oñemondóma ko kuatiarogue guive: {tokens} token.',

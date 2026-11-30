@@ -2,23 +2,34 @@
 import wasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url'
 import { STORAGE } from '../storage.ts'
 import { DownloadRefused, downloadModel, modelKept, type ModelCache } from './download.ts'
-import { DEVICE_MODELS, e5Input, type DeviceModelId } from './models.ts'
+import { assetsOnlyFetch, runtimeFetch } from './gate.ts'
+import { DEVICE_MODELS, MODEL_HOST, e5Input, type DeviceModelId } from './models.ts'
 import { readRequest, type DeviceFailure, type DeviceResponse } from './protocol.ts'
 
 /**
  * The on-device models' worker (same-origin module worker, started lazily like the document
  * workers - `LAZY_WORKER_ENTRY`): downloads a model's files when the person said yes
  * (`download.ts`), and runs them - embeddings for Search by meaning, Whisper for speech to text -
- * with transformers.js on onnxruntime-web's WebAssembly, never on the page's thread.
+ * with transformers.js on onnxruntime-web's WebAssembly, never on the page's thread. The page
+ * starts one per job (download, embeddings, speech to text: `client.ts`) and stops it when it is
+ * idle, stopped or too slow - a stopped worker takes its model's memory with it.
  *
- * transformers.js makes NO request here: its `fetch` answers 404 to anything, local models are off;
- * it reads the files from the app's cache (`STORAGE.deviceModels`, where the download put them under
- * the same addresses). The runtime's WebAssembly is the app's own hashed file under `/app/assets/`
- * (`wasmPaths`), never a CDN; its JS factory is bundled (no `blob:` or remote import - the CSP's
+ * The network: the download alone has the worker's real `fetch` (`network`, taken here before
+ * anything else runs). The global `fetch` is replaced by `assetsOnlyFetch` before the runtime is
+ * imported - transformers.js binds it at import, onnxruntime-web calls it for its WebAssembly - so
+ * the runtime reaches the app's own `/assets/` and nothing else; `env.fetch` (every model file
+ * transformers.js asks for) is `runtimeFetch`, answered from the cache or not at all. The
+ * runtime's WebAssembly is the app's own hashed file under `/app/assets/` (`wasmPaths`), never a
+ * CDN - and if the runtime has no place for it, the worker fails rather than load the default
+ * (jsDelivr); its JS factory is bundled (no `blob:` or remote import - the CSP's
  * `script-src 'self'`); one thread (the site is not cross-origin isolated).
  */
 
 const scope = self as unknown as DedicatedWorkerGlobalScope
+const network = scope.fetch.bind(scope)
+const assets = new URL('./', scope.location.href).href
+scope.fetch = assetsOnlyFetch(network, assets)
+
 const post = (m: DeviceResponse) => scope.postMessage(m)
 
 const openCache = async (): Promise<ModelCache> => {
@@ -26,6 +37,8 @@ const openCache = async (): Promise<ModelCache> => {
   return {
     match: (url) => cache.match(url),
     put: (url, response) => cache.put(url, response),
+    keys: async () => (await cache.keys()).map((r) => r.url),
+    delete: (url) => cache.delete(url),
   }
 }
 
@@ -33,28 +46,36 @@ type Pipe = ((input: unknown, options?: Record<string, unknown>) => Promise<unkn
   dispose?: () => Promise<void>
 }
 
+/** The runtime refused to be set up as the app needs it: nothing is loaded. */
+class RuntimeRefused extends Error {}
+
 let runtime: Promise<typeof import('@huggingface/transformers')> | undefined
 const loadRuntime = () =>
-  (runtime ??= import('@huggingface/transformers').then((tf) => {
+  (runtime ??= import('@huggingface/transformers').then(async (tf) => {
     const env = tf.env
     // "Remote" on only because it refuses to load with both off: every file is read from the
-    // cache first (by its Hugging Face address), and its `fetch` below answers 404 to anything -
-    // so a file missing from the cache fails, and nothing goes out.
+    // cache first (by its Hugging Face address at the pinned commit), and `env.fetch` answers
+    // anything else 404 - so a file missing from the cache fails, and nothing goes out.
     env.allowRemoteModels = true
+    env.remoteHost = `${MODEL_HOST}/`
     env.allowLocalModels = false
     env.useBrowserCache = true
     env.useCustomCache = false
     env.useWasmCache = false
+    env.experimental_useCrossOriginStorage = false
     env.cacheKey = STORAGE.deviceModels
-    env.fetch = (async () => new Response(null, { status: 404 })) as unknown as typeof fetch
+    env.fetch = runtimeFetch(await openCache()) as unknown as typeof fetch
     const onnx = env.backends.onnx as {
       wasm?: { wasmPaths?: unknown; numThreads?: number; proxy?: boolean }
     }
-    if (onnx.wasm) {
-      onnx.wasm.wasmPaths = { wasm: new URL(wasmUrl, scope.location.href).href }
-      onnx.wasm.numThreads = 1
-      onnx.wasm.proxy = false
-    }
+    // Fail closed: without its WebAssembly settings the runtime would take its own default, a
+    // CDN (jsDelivr) - never.
+    if (!onnx?.wasm || typeof onnx.wasm !== 'object') throw new RuntimeRefused()
+    const own = new URL(wasmUrl, scope.location.href).href
+    onnx.wasm.wasmPaths = { wasm: own }
+    onnx.wasm.numThreads = 1
+    onnx.wasm.proxy = false
+    if ((onnx.wasm.wasmPaths as { wasm?: unknown }).wasm !== own) throw new RuntimeRefused()
     return tf
   }))
 
@@ -63,13 +84,13 @@ const pipeOf = (id: DeviceModelId): Promise<Pipe> => {
   const had = pipes.get(id)
   if (had) return had
   const made = (async () => {
-    if (!(await modelKept(id, await openCache()))) throw new Missing()
-    const tf = await loadRuntime()
     const m = DEVICE_MODELS[id]
-    // Built from its parts (its `pipeline()` looks files up on the network first). Read at
-    // `main`, the cache's key (`modelCacheKey`): the files there are the pinned commit's.
-    const options = {}
-    const model = { dtype: m.dtype, device: 'wasm' as const }
+    if (!(await modelKept(m, await openCache()))) throw new Missing()
+    const tf = await loadRuntime()
+    // Built from its parts (its `pipeline()` looks files up on the network first), at the pinned
+    // commit: the cache keeps each file under that address (`modelFileUrl`).
+    const options = { revision: m.revision }
+    const model = { revision: m.revision, dtype: m.dtype, device: 'wasm' as const }
     if (m.kind === 'embeddings') {
       const [tokenizer, net] = await Promise.all([
         tf.AutoTokenizer.from_pretrained(m.repo, options),
@@ -124,9 +145,9 @@ scope.onmessage = async (event: MessageEvent) => {
       const ctl = new AbortController()
       downloads.set(rid, ctl)
       try {
-        await downloadModel(req.model, {
+        await downloadModel(DEVICE_MODELS[req.model], {
           consent: req.consent,
-          fetch: (url, init) => fetch(url, init),
+          fetch: (url, init) => network(url, init),
           cache: await openCache(),
           signal: ctl.signal,
           onProgress: (loaded, total) => post({ rid, op: 'progress', loaded, total }),
@@ -134,12 +155,6 @@ scope.onmessage = async (event: MessageEvent) => {
       } finally {
         downloads.delete(rid)
       }
-      return post({ rid, op: 'ok' })
-    }
-    if (req.op === 'unload') {
-      const had = pipes.get(req.model)
-      pipes.delete(req.model)
-      await (await had?.catch(() => undefined))?.dispose?.()
       return post({ rid, op: 'ok' })
     }
     const pipe = await pipeOf(req.model)

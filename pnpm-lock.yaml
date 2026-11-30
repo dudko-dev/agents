@@ -42,7 +42,7 @@ importers:
         specifier: ^0.7.1
         version: 0.7.1
       '@huggingface/transformers':
-        specifier: ^4.3.2
+        specifier: 4.3.2
         version: 4.3.2(@types/node@22.20.7)
       '@modelcontextprotocol/client':
         specifier: ^2.4.0

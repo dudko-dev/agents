@@ -7,6 +7,9 @@ import es from './es.ts'
  */
 const es419: Catalog = {
   ...es,
+  'od.errMissing':
+    'No se pudo transcribir el mensaje de voz: el modelo no está en este dispositivo (descárgalo en Configuración → Voz).',
+  'od.sttMissing': es['od.sttMissing'].replace('Ajustes', 'Configuración'),
   'voice.notTranscript':
     'El modelo no respondió con una transcripción de lo que se dijo: elige otro modelo de voz a texto en Configuración → Voz.',
   'awr.mediaReferencesUnused':

@@ -420,35 +420,53 @@ const da: Catalog = {
   'ks.semOffUnsaved':
     'Søgning efter betydning slog sig selv fra: der var ikke gemt nogen udbyder til at lave vektorerne. Intet blev sendt til en anden udbyder, og vektorerne blev slettet. Slå den til igen for at vælge, hvem der laver dem.',
   'ks.semOffDevice':
-    'Søgning efter betydning slog sig selv fra: modellen på denne enhed blev slettet.',
+    'Søgning efter betydning slog sig selv fra: dens model er ikke på denne enhed - slettet, ryddet af browseren, eller det er en anden enhed (en sikkerhedskopi har den ikke med). Intet blev sendt til en udbyder, og vektorerne blev slettet. Hent modellen igen for at slå den til.',
   'od.title': 'På denne enhed',
   'od.unsupported': 'Denne browser kan ikke køre modeller på enheden.',
   'od.tooBig':
     'Denne model er for stor til denne enhed: browseren ville lukke fanen, mens den kører. Vælg en mindre eller en udbyder.',
   'od.downloading': 'Henter: {loaded} af {total}',
   'od.stop': 'Stop',
-  'od.ready': 'Hentet: {size} på denne enhed. Den virker offline.',
+  'od.ready': 'Hentet: {size} på denne enhed.',
   'od.delete': 'Slet den hentede model',
   'od.stopped': 'Stoppet. Filerne, der kom hele, er gemt: en ny hentning fortsætter derfra.',
   'od.failed': 'Hentningen blev ikke færdig. Intet ødelagt er gemt - prøv igen.',
   'od.consentAsk': 'Hent {model} til denne enhed?',
   'od.consentWhat':
-    '{size} fra Hugging Face (huggingface.co), gemt i denne browser på denne enhed. Derefter virker den offline: intet af det, du indekserer eller siger, forlader enheden. Afviklingsmiljøet ({runtime}) kommer fra dette websted.',
+    '{size} fra Hugging Face (huggingface.co), gemt i denne browser på denne enhed. Den kører her: dine optagelser og teksten i dine filer og chats sendes ingen steder hen for den. Det, den laver, går videre som alt, hvad du skriver: en transskription ind i din besked, de passager en søgning finder til chattens model. Dens afviklingsmiljø ({runtime}) kommer fra dette websted.',
   'od.license': 'Licens: {license}.',
   'od.heavy':
     'En stor model til denne enhed: på en iPhone eller en enhed med lidt hukommelse kan browseren lukke fanen, mens den kører. Prøv den først på noget kort.',
   'od.download': 'Hent ({size})',
   'od.start': 'Hent modellen ({size})…',
   'od.semNote':
-    'Teksten i de indekserede filer og chats bliver til vektorer med {model} på denne enhed: intet sendes, det er gratis. Første gang tager det et stykke tid.',
+    'Teksten i de indekserede filer og chats gøres til vektorer af {model} på denne enhed: intet sendes for det, og det er gratis. Det, en søgning finder, går stadig til chattens model, som med enhver udbyder. Første gang tager det et stykke tid.',
   'od.first': 'Hent først modellen for at slå det til.',
   'od.sttModel': 'Model på denne enhed',
   'od.sttNote':
-    'Din stemme bliver til tekst med Whisper på denne enhed: intet sendes, det er gratis. Whisper base er hurtigere; Whisper small laver færre fejl (på russisk cirka halvt så mange), men er tre gange så stor at hente og køre.',
+    'Din stemme gøres til tekst af Whisper på denne enhed: optagelsen sendes ikke, og det er gratis; teksten går derefter til chattens model som alt, hvad du skriver. Whisper får appens sprog ({language}) og genkender ikke andre: vil du diktere på et andet sprog, så skift appens sprog ({where}) eller vælg en udbyder. Whisper base er hurtigere; Whisper small laver færre fejl (på russisk omkring halvt så mange), men er tre gange så stor at hente og at køre.',
   'od.messagesNote':
-    'En talebesked gemmes som en fil i dit arbejdsområde og skrives ud på denne enhed, før assistenten planlægger sit svar.',
+    'En talebesked gemmes som en fil i dit arbejdsområde og transskriberes på denne enhed, før assistenten planlægger sit svar: optagelsen bliver her, dens tekst går til chattens model.',
   'od.sttMissing': 'modellen er ikke på denne enhed (hent den under Indstillinger → Stemme)',
   'od.sttFailed': 'modellen på denne enhed kunne ikke køre (browseren mangler måske hukommelse)',
+  'od.sttTimeout': 'modellen på denne enhed tog for lang tid og blev stoppet',
+  'od.sttAbsent':
+    'Talegenkendelse er sat til denne enhed, men {model} er her ikke - slettet, ryddet af browseren, eller det er en anden enhed. Hent den herunder, eller vælg en udbyder: indtil da er der ingen talegenkendelse.',
+  'od.offline': 'Den virker offline: modellen og dens afviklingsmiljø gemmes her.',
+  'od.mayEvict':
+    'Browseren kan fjerne den, når enheden mangler plads - og Safari, for et websted der ikke er føjet til hjemmeskærmen, efter 7 dage uden besøg. Den kan hentes igen.',
+  'od.noSpace':
+    'Ikke plads nok: browseren giver dette websted {free}, og modellen kræver {size}. Frigør plads, eller vælg en udbyder.',
+  'od.deleteAskSearch':
+    'Slet {model} ({size}) fra denne enhed? Søgning efter betydning slås fra, og dens vektorer slettes. Du kan hente den igen og slå den til.',
+  'od.deleteAskVoice':
+    'Slet {model} ({size}) fra denne enhed? Talegenkendelse på denne enhed stopper, til du henter den igen - ingen udbyder tager over.',
+  'od.errMissing':
+    'Talebeskeden kunne ikke transskriberes: modellen er ikke på denne enhed (hent den under Indstillinger → Stemme).',
+  'od.errTimeout':
+    'Talebeskeden kunne ikke transskriberes: modellen på denne enhed tog for lang tid og blev stoppet.',
+  'od.errFailed':
+    'Talebeskeden kunne ikke transskriberes: modellen på denne enhed kunne ikke køre (browseren mangler måske hukommelse).',
   'ks.semSends':
     'Når det er slået til, sendes teksten fra dine indekserede filer og chats til {provider} ({model}) med din nøgle, nogle dele ad gangen, og laves om til vektorer - lister af tal, der står for betydningen. Hver søgning sender også sin forespørgsel. Vektorerne bliver på denne enhed; en backup indeholder dem ikke (de laves igen ud fra teksten). Slår du det fra, slettes de.',
   'ks.semSwitchAsk':
@@ -473,6 +491,9 @@ const da: Catalog = {
   'ks.semFail.unusable':
     'modellen sendte vektorer, der ikke kan gemmes (en anden størrelse end den bedte om eller end de gemte): vælg en anden embedding-model.',
   'ks.semFail.failed': 'udbyderens svar kunne ikke bruges.',
+  'ks.semFail.deviceMissing': 'modellen er ikke længere på denne enhed.',
+  'ks.semFail.deviceFailed':
+    'modellen på denne enhed kunne ikke køre (browseren mangler måske hukommelse).',
   'ks.semQueryFailed': 'Den seneste søgning kunne ikke bruge betydning og søgte kun efter ord.',
   'ks.semSent': 'Sendt fra denne side indtil nu: {tokens} tokens.',
   'ks.semSentAbout': 'Sendt fra denne side indtil nu: omkring {tokens} tokens.',

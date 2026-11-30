@@ -16,10 +16,21 @@ import {
   browserAbility,
   deviceFit,
   modelBytes,
+  whisperLanguage,
   type DeviceModelId,
 } from '../../ondevice/models.ts'
+import { useDeviceModel } from '../../ondevice/client.ts'
 import { DeviceModel } from './DeviceModel.tsx'
 import { Switch } from './Switch.tsx'
+
+/** A language's name in the UI language (`ru` → "русский"), or its code where the browser has none. */
+const languageName = (locale: string, code: string): string => {
+  try {
+    return new Intl.DisplayNames([locale], { type: 'language' }).of(code) ?? code
+  } catch {
+    return code
+  }
+}
 
 /** Whether this browser has a speech recognizer of its own (the Web Speech API). */
 const browserRecognizes = (): boolean =>
@@ -126,7 +137,10 @@ export default function VoiceSection({
   // Speech to text on this device (the downloaded Whisper), where the browser can run it.
   const ability = browserAbility()
   const deviceOffered = DEVICE_STT_MODELS.some((id) => deviceFit(id, ability) !== 'unsupported')
-  const onDevice = deviceOffered && voice.sttEngine === 'device'
+  // Chosen (here, or in a backup restored here): shown as chosen even where it cannot run, so the
+  // person sees why there is no speech to text and can choose a provider.
+  const onDevice = voice.sttEngine === 'device'
+  const deviceState = useDeviceModel(voice.deviceSttModel).state
   const sttName = onDevice ? t('od.title') : providerName
   const hasStt = onDevice || Boolean(stt.provider)
   return (
@@ -138,7 +152,7 @@ export default function VoiceSection({
 
       <h3 className="subsection-title">{t('voice.stt')}</h3>
       <div className="fields">
-        {deviceOffered && (
+        {(deviceOffered || onDevice) && (
           <fieldset className="field choice" data-testid="stt-engine">
             <legend>{t('voice.engine')}</legend>
             <div className="choice__options">
@@ -185,8 +199,16 @@ export default function VoiceSection({
               </select>
             </label>
             <p className="note" data-testid="stt-sends" data-engine="device">
-              {t('od.sttNote')}
+              {t('od.sttNote', {
+                language: languageName(locale, whisperLanguage(locale) ?? 'en'),
+                where: `${t('set.title')} → ${t('set.tabApp')}`,
+              })}
             </p>
+            {deviceState === 'missing' && (
+              <p className="note" data-testid="stt-device-absent">
+                {t('od.sttAbsent', { model: DEVICE_MODELS[voice.deviceSttModel].label })}
+              </p>
+            )}
             <DeviceModel id={voice.deviceSttModel} />
           </>
         ) : sttAble.length === 0 ? (

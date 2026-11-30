@@ -421,35 +421,54 @@ const nb: Catalog = {
     'Søk etter betydning slo seg av selv: {model} er ikke lenger på listen over modeller hos {provider}. Ingenting ble sendt til en annen modell, og vektorene ble slettet. Slå det på igjen for å velge en modell.',
   'ks.semOffUnsaved':
     'Søk etter betydning slo seg av selv: ingen leverandør var lagret for å lage vektorene. Ingenting ble sendt til en annen leverandør, og vektorene ble slettet. Slå det på igjen for å velge hvem som lager dem.',
-  'ks.semOffDevice': 'Søk etter mening slo seg av selv: modellen på denne enheten ble slettet.',
+  'ks.semOffDevice':
+    'Søk etter betydning slo seg av selv: modellen er ikke på denne enheten - slettet, ryddet bort av nettleseren, eller dette er en annen enhet (en sikkerhetskopi tar den ikke med). Ingenting ble sendt til en leverandør, og vektorene ble slettet. Last ned modellen igjen for å slå det på.',
   'od.title': 'På denne enheten',
   'od.unsupported': 'Denne nettleseren kan ikke kjøre modeller på enheten.',
   'od.tooBig':
     'Denne modellen er for stor for denne enheten: nettleseren ville lukket fanen mens den kjører. Velg en mindre, eller en leverandør.',
   'od.downloading': 'Laster ned: {loaded} av {total}',
   'od.stop': 'Stopp',
-  'od.ready': 'Lastet ned: {size} på denne enheten. Den virker uten nett.',
+  'od.ready': 'Lastet ned: {size} på denne enheten.',
   'od.delete': 'Slett den nedlastede modellen',
   'od.stopped': 'Stoppet. Filene som kom hele, beholdes: en ny nedlasting fortsetter derfra.',
   'od.failed': 'Nedlastingen ble ikke ferdig. Ingenting ødelagt beholdes - prøv igjen.',
   'od.consentAsk': 'Laste ned {model} til denne enheten?',
   'od.consentWhat':
-    '{size} fra Hugging Face (huggingface.co), lagret i denne nettleseren på denne enheten. Etterpå virker den uten nett: ingenting av det du indekserer eller sier, forlater enheten. Kjøremiljøet ({runtime}) kommer fra dette nettstedet.',
+    '{size} fra Hugging Face (huggingface.co), lagret i denne nettleseren på denne enheten. Den kjører her: opptakene dine og teksten i filene og chattene dine sendes ingen steder for den. Det den lager, går videre som alt du skriver: en transkripsjon inn i meldingen din, avsnittene et søk finner til chattens modell. Kjøremiljøet ({runtime}) kommer fra dette nettstedet.',
   'od.license': 'Lisens: {license}.',
   'od.heavy':
     'En stor modell for denne enheten: på en iPhone, eller en enhet med lite minne, kan nettleseren lukke fanen mens den kjører. Prøv den først på noe kort.',
   'od.download': 'Last ned ({size})',
   'od.start': 'Last ned modellen ({size})…',
   'od.semNote':
-    'Teksten i de indekserte filene og samtalene gjøres om til vektorer av {model} på denne enheten: ingenting sendes, det er gratis. Første gang tar det litt tid.',
+    'Teksten i de indekserte filene og chattene gjøres om til vektorer av {model} på denne enheten: ingenting sendes for det, og det er gratis. Det et søk finner, går fortsatt til chattens modell, som med enhver leverandør. Første gang tar det litt tid.',
   'od.first': 'Last ned modellen først for å slå dette på.',
   'od.sttModel': 'Modell på denne enheten',
   'od.sttNote':
-    'Stemmen din gjøres om til tekst av Whisper på denne enheten: ingenting sendes, det er gratis. Whisper base er raskere; Whisper small gjør færre feil (på russisk omtrent halvparten), men er tre ganger så stor å laste ned og kjøre.',
+    'Stemmen din gjøres om til tekst av Whisper på denne enheten: opptaket sendes ikke, og det er gratis; teksten går så til chattens modell som alt du skriver. Whisper får appens språk ({language}) og gjenkjenner ikke andre: vil du diktere på et annet språk, bytt appens språk ({where}) eller velg en leverandør. Whisper base er raskere; Whisper small gjør færre feil (på russisk omtrent halvparten), men er tre ganger så stor å laste ned og å kjøre.',
   'od.messagesNote':
-    'En talemelding lagres som en fil i arbeidsområdet ditt og skrives ut på denne enheten før assistenten planlegger svaret.',
+    'En talemelding lagres som en fil i arbeidsområdet ditt og transkriberes på denne enheten før assistenten planlegger svaret: opptaket blir her, teksten går til chattens modell.',
   'od.sttMissing': 'modellen er ikke på denne enheten (last den ned i Innstillinger → Stemme)',
   'od.sttFailed': 'modellen på denne enheten kunne ikke kjøre (nettleseren mangler kanskje minne)',
+  'od.sttTimeout': 'modellen på denne enheten brukte for lang tid og ble stoppet',
+  'od.sttAbsent':
+    'Talegjenkjenning er satt til denne enheten, men {model} er ikke her - slettet, ryddet bort av nettleseren, eller dette er en annen enhet. Last den ned nedenfor, eller velg en leverandør: til da er det ingen talegjenkjenning.',
+  'od.offline': 'Den virker uten nett: modellen og kjøremiljøet lagres her.',
+  'od.mayEvict':
+    'Nettleseren kan fjerne den når enheten får lite plass - og Safari, for et nettsted som ikke er lagt til på Hjem-skjermen, etter 7 dager uten besøk. Den kan lastes ned igjen.',
+  'od.noSpace':
+    'Ikke nok plass: nettleseren gir dette nettstedet {free}, og modellen trenger {size}. Frigjør plass, eller velg en leverandør.',
+  'od.deleteAskSearch':
+    'Slette {model} ({size}) fra denne enheten? Søk etter betydning slås av, og vektorene slettes. Du kan laste den ned igjen og slå det på.',
+  'od.deleteAskVoice':
+    'Slette {model} ({size}) fra denne enheten? Talegjenkjenning på denne enheten stopper til du laster den ned igjen - ingen leverandør tar over.',
+  'od.errMissing':
+    'Talemeldingen kunne ikke transkriberes: modellen er ikke på denne enheten (last den ned i Innstillinger → Stemme).',
+  'od.errTimeout':
+    'Talemeldingen kunne ikke transkriberes: modellen på denne enheten brukte for lang tid og ble stoppet.',
+  'od.errFailed':
+    'Talemeldingen kunne ikke transkriberes: modellen på denne enheten kunne ikke kjøre (nettleseren mangler kanskje minne).',
   'ks.semSends':
     'Når det er på, sendes teksten fra de indekserte filene og chattene dine til {provider} ({model}) med nøkkelen din, noen deler om gangen, og gjøres om til vektorer - lister med tall som står for betydningen. Hvert søk sender også spørringen sin. Vektorene blir på denne enheten; en sikkerhetskopi har dem ikke med (de lages på nytt fra teksten). Av sletter dem.',
   'ks.semSwitchAsk':
@@ -474,6 +493,9 @@ const nb: Catalog = {
   'ks.semFail.unusable':
     'modellen sendte vektorer som ikke kan lagres (en annen størrelse enn den som ble bedt om, eller enn de lagrede): velg en annen embedding-modell.',
   'ks.semFail.failed': 'leverandørens svar kunne ikke brukes.',
+  'ks.semFail.deviceMissing': 'modellen er ikke lenger på denne enheten.',
+  'ks.semFail.deviceFailed':
+    'modellen på denne enheten kunne ikke kjøre (nettleseren mangler kanskje minne).',
   'ks.semQueryFailed': 'Det siste søket kunne ikke bruke betydning og søkte bare etter ord.',
   'ks.semSent': 'Sendt fra denne siden så langt: {tokens} tokens.',
   'ks.semSentAbout': 'Sendt fra denne siden så langt: omtrent {tokens} tokens.',
