@@ -25,6 +25,7 @@ import {
 } from '../mcp-app.js'
 import type { AppView } from '../types.js'
 import { errMessage } from '../util.js'
+import { useDialogLayer } from './dialog-layers.js'
 import {
   AlertIcon,
   AppIcon,
@@ -556,12 +557,15 @@ export const McpAppFrame = ({
     }
   }, [fullscreen])
 
+  // Full screen is one of the package's modal dialogs: it takes Esc only while it is the topmost
+  // (a picture or a file opened over it has the keys; one below it gets none).
+  const isTopLayer = useDialogLayer(fullscreen)
   useEffect(() => {
     if (!fullscreen) return
     const before = document.activeElement
     exitRef.current?.focus()
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && isTopLayer()) {
         e.preventDefault()
         leaveRef.current?.()
       }

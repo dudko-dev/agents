@@ -126,6 +126,21 @@ export {
   formatClock,
   micProblemText,
   voiceMessageName,
+  textExcerpt,
+  excerptNote,
+  lineCountOf,
+  INPUT_COUNTER_FROM,
+  inputCounterShown,
+  boxLength,
+  insertionFits,
+  isOneCharacter,
+  longTextRoute,
+  overflowOf,
+  longTextName,
+  attachmentFileName,
+  freeAttachmentPath,
+  saveAttachments,
+  dataUrlParts,
 } from './composer.js'
 export type {
   SlashCommand,
@@ -137,6 +152,10 @@ export type {
   AttachmentBounds,
   AttachmentOverLimit,
   AttachmentTransform,
+  AttachmentTextOptions,
+  TextExcerpt,
+  AttachmentFiles,
+  SavedAttachments,
 } from './composer.js'
 export { downscaleImage, imageSizeOf } from './image-resize.js'
 export type { DownscaleOptions, ImageSize } from './image-resize.js'
@@ -278,6 +297,8 @@ export {
   FRAME_MIN_HEIGHT,
 } from './components/SandboxedFrame.js'
 export type { SandboxedFrameProps } from './components/SandboxedFrame.js'
+export { WorkspaceFileLink } from './components/WorkspaceFileLink.js'
+export type { WorkspaceFileLinkProps } from './components/WorkspaceFileLink.js'
 export {
   buildSandboxedDocument,
   escapeAttribute,

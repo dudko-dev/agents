@@ -776,6 +776,41 @@ const ht: Catalog = {
   'awr.convertedFrom': 'konvèti soti nan {name}',
   'awr.tooManyImages': '{names}: pa ajoute - yon mesaj ka gen {max} foto pou pi plis.',
   'awr.messageTooLarge': '{names}: pa ajoute - mesaj la ta pase {mb} MB.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Tèks ou kole · {count} karaktè',
+    other: 'Tèks ou kole · {count} karaktè',
+  },
+  'awr.dictatedText': {
+    one: 'Tèks ou dikte · {count} karaktè',
+    other: 'Tèks ou dikte · {count} karaktè',
+  },
+  'awr.inputLimit': {
+    one: 'Yon mesaj ka gen {count} karaktè pou pi plis',
+    other: 'Yon mesaj ka gen {count} karaktè pou pi plis',
+  },
+  'awr.inputLimitReached': {
+    one: 'Mesaj la plen: {count} karaktè. Yon tèks ou kole ki pi long ap atache kòm fichye.',
+    other: 'Mesaj la plen: {count} karaktè. Yon tèks ou kole ki pi long ap atache kòm fichye.',
+  },
+  'awr.longTextRefused': {
+    one: 'Tèks la pi long pase sa yon mesaj ka genyen ({count} karaktè) - li pa mete.',
+    other: 'Tèks la pi long pase sa yon mesaj ka genyen ({count} karaktè) - li pa mete.',
+  },
+  'awr.inputLimitFull': {
+    one: 'Mesaj la plen: {count} karaktè.',
+    other: 'Mesaj la plen: {count} karaktè.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Tèks ou kole a atache kòm fichye: {count} karaktè',
+    other: 'Tèks ou kole a atache kòm fichye: {count} karaktè',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Tèks ou dikte a atache kòm fichye: {count} karaktè',
+    other: 'Tèks ou dikte a atache kòm fichye: {count} karaktè',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: pa t kapab anrejistre sou aparèy sa a, kidonk mesaj la pa t voye. Libere espas oswa retire fichye a, epi voye ankò.',
   'awr.filesEmpty': 'Poko gen fichye. Sa ou atache ak sa asistan an ekri ap parèt isit la.',
   'awr.download': 'Telechaje',
   'awr.delete': 'Efase',
@@ -807,6 +842,7 @@ const ht: Catalog = {
   'awr.kind.text': 'Tèks',
   'awr.kind.file': 'Fichye',
   'awr.fileOpen': 'Louvri {name}',
+  'awr.fileLinkOpen': '{text} - louvri fichye {name}',
   'awr.fileDownload': 'Telechaje {name}',
   'awr.fileGone': 'pa nan fichye yo ankò',
   'awr.fileNoPreview': 'Kalite fichye sa a pa gen apèsi. Telechaje li pou louvri li.',

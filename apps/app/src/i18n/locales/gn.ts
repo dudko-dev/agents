@@ -792,6 +792,42 @@ const gn: Catalog = {
   'awr.convertedFrom': 'oñembohasa {name}-gui',
   'awr.tooManyImages': '{names}: noñembojoapýi - peteĩ marandúpe ikatu oĩ {max} ta’ãnga añoite.',
   'awr.messageTooLarge': '{names}: noñembojoapýi - pe marandu ohasáta {mb} MB-gui.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Moñe’ẽrã oñembojáva · {count} tai',
+    other: 'Moñe’ẽrã oñembojáva · {count} tai',
+  },
+  'awr.dictatedText': {
+    one: 'Moñe’ẽrã oje’éva · {count} tai',
+    other: 'Moñe’ẽrã oje’éva · {count} tai',
+  },
+  'awr.inputLimit': {
+    one: 'Peteĩ marandúpe ikatu oĩ {count} tai añoite',
+    other: 'Peteĩ marandúpe ikatu oĩ {count} tai añoite',
+  },
+  'awr.inputLimitReached': {
+    one: 'Pe marandu henyhẽma: {count} tai. Moñe’ẽrã ipukuvéva oñembojáva oñembojoapy archivoramo.',
+    other:
+      'Pe marandu henyhẽma: {count} tai. Moñe’ẽrã ipukuvéva oñembojáva oñembojoapy archivoramo.',
+  },
+  'awr.longTextRefused': {
+    one: 'Pe moñe’ẽrã ipukuve peteĩ marandu oguerekokuaágui ({count} tai) - noñemoingéi.',
+    other: 'Pe moñe’ẽrã ipukuve peteĩ marandu oguerekokuaágui ({count} tai) - noñemoingéi.',
+  },
+  'awr.inputLimitFull': {
+    one: 'Pe marandu henyhẽma: {count} tai.',
+    other: 'Pe marandu henyhẽma: {count} tai.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Moñe’ẽrã oñembojáva oñembojoapy archivoramo: {count} tai',
+    other: 'Moñe’ẽrã oñembojáva oñembojoapy archivoramo: {count} tai',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Moñe’ẽrã oje’éva oñembojoapy archivoramo: {count} tai',
+    other: 'Moñe’ẽrã oje’éva oñembojoapy archivoramo: {count} tai',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: ndaikatúi oñeñongatu ko dispositivo-pe, upévare pe marandu nooñemondói. Emosãso tenda térã enohẽ pe archivo, upéi emondo jey.',
   'awr.filesEmpty':
     'Ndaipóri gueteri archivo. Ko’ápe ojehecháta rembojoapýva ha pytyvõhára ohaíva.',
   'awr.download': 'Emboguejy',
@@ -825,6 +861,7 @@ const gn: Catalog = {
   'awr.kind.text': 'Moñe’ẽrã',
   'awr.kind.file': 'Archivo',
   'awr.fileOpen': 'Eipe’a {name} ehecha hag̃ua',
+  'awr.fileLinkOpen': '{text} - eipe’a marandurenda {name}',
   'awr.fileDownload': 'Emboguejy {name}',
   'awr.fileGone': 'noĩvéima archivokuéra apytépe',
   'awr.fileNoPreview': 'Ko’ãichagua archivo ndoguerekói jehecha ñepyrũ. Emboguejy eipe’a hag̃ua.',

@@ -819,6 +819,43 @@ const qu: Catalog = {
   'awr.tooManyImages': '{names}: mana yapasqachu - huk willakuypiqa {max} siq’ikunallam kanman.',
   'awr.messageTooLarge':
     '{names}: mana yapasqachu - willakuyqa {mb} MB-manta aswan hatunmi kanman.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'K’askachisqa qillqa · {count} sananpa',
+    other: 'K’askachisqa qillqa · {count} sananpa',
+  },
+  'awr.dictatedText': {
+    one: 'Rimasqa qillqa · {count} sananpa',
+    other: 'Rimasqa qillqa · {count} sananpa',
+  },
+  'awr.inputLimit': {
+    one: 'Huk willakuypiqa {count} sananpallam kanman',
+    other: 'Huk willakuypiqa {count} sananpallam kanman',
+  },
+  'awr.inputLimitReached': {
+    one: 'Willakuyqa hunt’asqañam: {count} sananpa. Aswan suni k’askachisqa qillqaqa archivo hina tinkisqa.',
+    other:
+      'Willakuyqa hunt’asqañam: {count} sananpa. Aswan suni k’askachisqa qillqaqa archivo hina tinkisqa.',
+  },
+  'awr.longTextRefused': {
+    one: 'Qillqaqa huk willakuypa chaskisqanmanta aswan sunim ({count} sananpa) - mana churasqachu.',
+    other:
+      'Qillqaqa huk willakuypa chaskisqanmanta aswan sunim ({count} sananpa) - mana churasqachu.',
+  },
+  'awr.inputLimitFull': {
+    one: 'Willakuyqa hunt’asqañam: {count} sananpa.',
+    other: 'Willakuyqa hunt’asqañam: {count} sananpa.',
+  },
+  'awr.pastedAsFile': {
+    one: 'K’askachisqa qillqaqa archivo hina tinkisqa: {count} sananpa',
+    other: 'K’askachisqa qillqaqa archivo hina tinkisqa: {count} sananpa',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Rimasqa qillqaqa archivo hina tinkisqa: {count} sananpa',
+    other: 'Rimasqa qillqaqa archivo hina tinkisqa: {count} sananpa',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: mana kay dispositivopi waqaychakuyta atikurqanchu, chayrayku willakuyqa mana apachisqachu. Tiyayta kacharichiy utaq archivota hurquy, chaymanta yapamanta apachiy.',
   'awr.filesEmpty':
     'Manaraqmi archivokuna kanchu. Tinkisqayki, yanapaqpa qillqasqanpas kaypi rikhurinqa.',
   'awr.download': 'Uraykachiy',
@@ -852,6 +889,7 @@ const qu: Catalog = {
   'awr.kind.text': 'Qillqa',
   'awr.kind.file': 'Archivo',
   'awr.fileOpen': '{name} nisqata kichay',
+  'awr.fileLinkOpen': '{text} - {name} willañiqita kichay',
   'awr.fileDownload': '{name} nisqata uraykachiy',
   'awr.fileGone': 'manañam archivokunapichu',
   'awr.fileNoPreview': 'Kay laya archivoqa manam ñawpaq qhawayniyuqchu. Kichanaykipaq uraykachiy.',

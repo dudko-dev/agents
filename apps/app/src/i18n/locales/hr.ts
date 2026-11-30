@@ -808,6 +808,49 @@ const hr: Catalog = {
   'awr.convertedFrom': 'pretvoreno iz {name}',
   'awr.tooManyImages': '{names}: nije dodano - u jednu poruku stane najviše {max} slika.',
   'awr.messageTooLarge': '{names}: nije dodano - poruka bi bila veća od {mb} MB.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Zalijepljeni tekst · {count} znak',
+    few: 'Zalijepljeni tekst · {count} znaka',
+    other: 'Zalijepljeni tekst · {count} znakova',
+  },
+  'awr.dictatedText': {
+    one: 'Izdiktirani tekst · {count} znak',
+    few: 'Izdiktirani tekst · {count} znaka',
+    other: 'Izdiktirani tekst · {count} znakova',
+  },
+  'awr.inputLimit': {
+    one: 'Poruka prima do {count} znaka',
+    few: 'Poruka prima do {count} znaka',
+    other: 'Poruka prima do {count} znakova',
+  },
+  'awr.inputLimitReached': {
+    one: 'Poruka je puna: {count} znak. Duži zalijepljeni tekst prilaže se kao datoteka.',
+    few: 'Poruka je puna: {count} znaka. Duži zalijepljeni tekst prilaže se kao datoteka.',
+    other: 'Poruka je puna: {count} znakova. Duži zalijepljeni tekst prilaže se kao datoteka.',
+  },
+  'awr.longTextRefused': {
+    one: 'Tekst je duži nego što poruka prima ({count} znak) - nije umetnut.',
+    few: 'Tekst je duži nego što poruka prima ({count} znaka) - nije umetnut.',
+    other: 'Tekst je duži nego što poruka prima ({count} znakova) - nije umetnut.',
+  },
+  'awr.inputLimitFull': {
+    one: 'Poruka je puna: {count} znak.',
+    few: 'Poruka je puna: {count} znaka.',
+    other: 'Poruka je puna: {count} znakova.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Zalijepljeni tekst priložen je kao datoteka: {count} znak',
+    few: 'Zalijepljeni tekst priložen je kao datoteka: {count} znaka',
+    other: 'Zalijepljeni tekst priložen je kao datoteka: {count} znakova',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Izdiktirani tekst priložen je kao datoteka: {count} znak',
+    few: 'Izdiktirani tekst priložen je kao datoteka: {count} znaka',
+    other: 'Izdiktirani tekst priložen je kao datoteka: {count} znakova',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: nije se moglo spremiti na ovaj uređaj, pa poruka nije poslana. Oslobodite prostor ili uklonite datoteku pa pošaljite ponovno.',
   'awr.filesEmpty':
     'Još nema datoteka. Ovdje će se pojaviti ono što priložite i ono što zapiše asistent.',
   'awr.download': 'Preuzmi',
@@ -841,6 +884,7 @@ const hr: Catalog = {
   'awr.kind.text': 'Tekst',
   'awr.kind.file': 'Datoteka',
   'awr.fileOpen': 'Otvori {name}',
+  'awr.fileLinkOpen': '{text} - otvori datoteku {name}',
   'awr.fileDownload': 'Preuzmi {name}',
   'awr.fileGone': 'više nije među datotekama',
   'awr.fileNoPreview': 'Ova vrsta datoteke nema pregled. Preuzmite je da biste je otvorili.',

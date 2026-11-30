@@ -61,6 +61,7 @@ function Assistant() {
 - [The agent's notebook, and what it fetched](#the-agents-notebook-and-what-it-fetched)
 - [Tool cards: a call drawn in the answer](#tool-cards-a-call-drawn-in-the-answer)
 - [Attachments: images, PDFs, files, URLs](#attachments-images-pdfs-files-urls)
+  - [A limit on the message box: long pastes as files](#a-limit-on-the-message-box-long-pastes-as-files)
 - [Saved chats (IndexedDB)](#saved-chats-indexeddb)
 - [Workspace (virtual file system)](#workspace-virtual-file-system)
 - [Tool consent](#tool-consent)
@@ -162,10 +163,11 @@ page that can move is moved, header and composer with it. For a transcript of yo
 | `commands` / `builtinCommands` / `skillCommands` | slash commands |
 | `attachments` | `false`, or `{ accept, maxBytes, imageMaxDimension, imageMaxPixels, maxSourceBytes, imageMaxSourcePixels, maxImages, maxTotalBytes }`. `maxBytes` (default 20 MB) is the size of what is SENT: an image the composer downscales is judged after downscaling, a file `convertFile` turns into text by the text; the original of either by `maxSourceBytes` (default 50 MB, never below `maxBytes`), and an image's by `imageMaxSourcePixels` (default 200 000 000, read from the file's header before anything is decoded). ONE message holds at most `maxImages` pictures (default 20) and `maxTotalBytes` (default 20 MB) of attachments together, counted as they go - see [below](#attachments-images-pdfs-files-urls) |
 | `convertFile` / `convert` | file → text (e.g. PDF → Markdown), `'when-needed'` or `'always'`; the `ConvertedFile` may carry a `note` for the chip and `images` (`{ name, blob }[]`, e.g. a scan's pages) that go as pictures - [below](#attachments-images-pdfs-files-urls) |
-| `files` | save attachments into a `VirtualFileSystem` under `/attachments/` |
+| `files` | save attachments into a `VirtualFileSystem` under `/attachments/`, each as a NEW file (`report-2.pdf` when `report.pdf` is there) and BEFORE the message goes: when a write fails the message is not sent, said in words (`attachmentSaveFailed`), and the text and the chips stay - [workspace](#workspace-virtual-file-system) |
 | `dropZone` | `'self'` (default), `'window'`, or a ref (`<AgentChat>` passes its panel). Files dropped there are attached, and so are files pasted there with Ctrl+V - in the message field, on anything inside the zone, or with nothing focused when the zone is the window or the last click was inside it. A paste into another field, and pasted text, are left alone |
 | `speech` | `false`, or `{ lang, createRecognizer }` - the mic: the browser's Web Speech API, or your recognizer ([voice](#voice-dictation-voice-messages-read-aloud)) |
 | `voiceMessage` | `true` or `{ maxMs }`: a button beside "+" that records a voice message and attaches it (default `false`) |
+| `longText` / `showInputCounter` | the message box's limit, `{ maxInputChars, excerptChars?, readTool? }` (default `false`: no limit, as before): one character typed into a full box stops, a quiet counter from 90%; any longer text that would go over it - a paste, a drop, a keyboard's chip, an IME's commit, a dictation, a `draft` - becomes the WHOLE text as a `.txt` attachment. `excerptChars` (off unless given; needs `createFileTools` over `files`): a long text attachment reaches the model as its beginning and its path - [below](#a-limit-on-the-message-box-long-pastes-as-files) |
 | `steering` / `showQueued` | typing to the agent while it works; the queue strips ([below](#talking-to-the-agent-while-it-works)) |
 | `showTimer` / `showAgents` / `showApprovalMode` / `showNotices` | toolbar parts. On a compact bar (under `compactWidth`) the timer shows only while a run goes: the last run's time gives way to the model chip (each answer shows its own) |
 | `toolbarExtra` / `toolbarEnd` | your own toolbar content |
@@ -787,7 +789,31 @@ with `imageViewer={false}`, inline under the chips like any other preview; other
 the written files do (SVG as source, HTML in the sandboxed frame); Download as today. `<NamedFileChips text files exclude max>` is the part on its
 own; `<FileChips heading imagesInViewer>` what it draws with.
 
-Labels: `filesWritten`, `filesNamed`, `filesCount`, `showInFiles`, `fileKinds`, `fileOpen`, `fileClose`,
+**A link in the answer itself.** `<WorkspaceFileLink path text>{words}</WorkspaceFileLink>` is
+what a host's Markdown renderer (`renderContent`) draws for a link whose destination is a
+workspace path (`workspacePathOf` of the percent-decoded destination - the same rules): the
+link's words, link-styled (`.awr-filelink`), as a `<span role="button">` - focusable, opened with
+a click, Enter or Space, and words that break across lines like the text around them (a
+`<button>` is one box: a long link would move to the next line whole). Never an `<a href>`:
+nothing is navigated to, no window opened, nothing fetched; a renderer should draw the words as
+words - no link inside them (the app's Markdown makes none). Under `<MessageList files>` it reads
+the transcript's ONE listing (no listing of its own per message; looked up by path in one map) -
+which `<MessageList>` keeps only while `showFileChips` or `showNamedFiles` is on: with both off
+there is no listing, and every link is its words. Only a file the listing has is a link - a path
+it does not have, or no workspace, is the words as plain text. A click reads the file then: a
+picture opens in the image viewer (in the dialog below while `imageViewer={false}`), any other
+kind in the preview the chips use - HTML only in the sandboxed frame, text as text, SVG as its
+source (or as your `renderFileContent` draws it, as the chips do) - in a modal dialog over the
+chat (`.awr-filedialog`: Esc, the backdrop or Close; focus kept inside and returned to the link).
+The dialog keeps the file it opened: one deleted meanwhile is said there (`fileGone`), and it
+opens again only on a click; a picture that cannot be read opens the dialog saying so. A dialog
+opened from inside another (a Markdown file in the preview linking another file) takes the keys
+until it closes - Esc closes the top one only. Its accessible name is `fileLinkOpen(text, name)`
+- the words and the file's name. `files`, `htmlPreview`, `renderFileContent` override what it
+takes from the transcript; the transcript's preview settings are read by an open dialog only,
+so a host's new `renderFileContent` each render does not draw the links again.
+
+Labels: `filesWritten`, `filesNamed`, `filesCount`, `showInFiles`, `fileKinds`, `fileOpen`, `fileClose`, `fileLinkOpen`,
 `fileDownload`, `fileBy`, `fileGone`, `fileNoPreview`, `fileCut`, `fileShowRest`, `fileShowLess`,
 `fileRendered`, `fileSource`, `closePreview`, `fileLines`, `htmlFrameTitle`, `htmlSandboxed`,
 `htmlNoNetwork`, `htmlSourceNote`, `htmlScripts`, `htmlLinkedFiles`, `htmlTooLarge`, `htmlTaller`,
@@ -866,7 +892,8 @@ What the user sees:
   its region (`appPromptsLabel`) - never to a button - and only when the person was in the app
   (its frame, its chrome) or nowhere: a prompt never takes the focus from the message box. Full
   screen stays full screen (Esc, Exit and the focus guards as before - the prompt is part of the
-  dialog). The "waiting for you" badge is a button that takes the focus to the prompt, wherever
+  dialog; full screen is one of the package's dialog layers, so Esc is its only while it is the
+  topmost - a picture or a file opened over it takes the keys, one below it gets none). The "waiting for you" badge is a button that takes the focus to the prompt, wherever
   it is - the region, or this app's card in the transcript (`appWaitingFocus`).
 
   **An app's "yes" is armed.** The app chooses WHEN its request appears - while the person types,
@@ -1398,6 +1425,79 @@ URL('https://…/report.pdf') }] })` — providers that accept links fetch them
 themselves; for the rest the AI SDK downloads them (from a browser: subject to
 CORS).
 
+
+### A limit on the message box: long pastes as files
+
+`longText: { maxInputChars: 4000 }` (composer, or `<AgentChat composer={{ longText }}>`; off by
+default - a host that does not set it gets the box it had: no limit, no counter, nothing routed)
+gives the box ONE limit, counted in UTF-16 code units (what the counter shows: a letter is 1, an
+emoji 2, a line break 1 - a pasted CRLF becomes one LF, as a textarea holds it). The rule: **one
+character typed into a full box is not inserted (typing stops); any longer text that would take the
+box over the limit is never cut - the whole of it becomes a text attachment.** There is no
+`maxLength`: the browser's cuts silently (an Android keyboard's clipboard chip, the phone's own
+dictation, an IME's commit, a text expander), and Safari counts it in graphemes. What each way in
+does:
+
+- **Typing** (`beforeinput` `insertText` of one character, `insertLineBreak` / `insertParagraph`):
+  stopped at the limit - cancelled, nothing else happens. One character is one grapheme
+  (`isOneCharacter`: a letter, an emoji with its modifiers).
+- **A paste** (Ctrl+V / Cmd+V, a context menu, a phone's paste): the `paste` event, then
+  `beforeinput` `insertFromPaste`. One that fits - what is there, minus the selection it replaces,
+  plus the paste (`insertionFits`) - is inserted; one that would go over is NOT inserted and never
+  cut: the whole text becomes a text attachment `pasted-2026-11-30-140509.txt` (`longTextName`;
+  `-2`, `-3`… when the message already holds that name), shown as "Pasted text · 12,345
+  characters" (`pastedText`; its tooltip is the text's beginning) with the usual remove. The box
+  stays as it was. A paste with files keeps the file path. `.txt`, not `.md`: it is plain text as
+  it was given - a paste of code or a log is no document - and every reader of the workspace takes
+  it as text.
+- **Anything else the browser lets the composer cancel** - a drop (`insertFromDrop`), a keyboard's
+  clipboard chip or suggested word and the phone's own dictation (`insertText` of more than one
+  character), a yank (`insertFromYank`) - the same as a paste, decided in `beforeinput`: the box
+  never holds it, not even for one event.
+- **What cannot be cancelled** - an IME's composition (judged when it ends: while it composes the
+  box is the IME's), a spelling fix (`insertReplacementText`: what it replaces is not the
+  selection), a `beforeinput` that is not cancelable: judged after it, in `onChange` and at
+  `compositionend`. When the box went over the limit, the part that was inserted (`overflowOf`:
+  between the common start and end of the box before and after, never splitting an emoji) is
+  taken back out - the box goes back to what it was - and attached whole; one character is just
+  dropped. On a phone whose keyboard composes every word, a word typed into a full box therefore
+  becomes a small file rather than being cut.
+- **A dictation** (the composer's mic) whose words would take the box over the limit goes the same
+  way, whole - even one word: `dictation-….txt`, "Dictated text · N characters" (`dictatedText`).
+  So does a `draft` (an MCP app's message). Several final phrases in one recognizer event all land.
+- **The bounds**: the attachment is held to `maxBytes` and the message's `maxTotalBytes` like any
+  file; over them it is refused in words (`tooLarge`, `messageTooLarge`), never truncated. With
+  `attachments={false}` a long text is refused in words (`longTextRefused`).
+- **The counter**: from 90% of the limit (`INPUT_COUNTER_FROM`, `inputCounterShown`), "3,650 /
+  4,000" (`inputCount`, titled `inputLimit`) under the end of the box, in the warning colour when
+  full; the box is `aria-describedby` it only while it shows. `showInputCounter={false}` hides it.
+- **The polite live region** (always there with a limit): "Pasted text attached as a file: N
+  characters" (`pastedAsFile`, `dictatedAsFile`) when a text became a file - the box did not change,
+  so nothing else would say it -, else `inputLimitReached` at the limit ("… A longer paste is
+  attached as a file."), or `inputLimitFull` with attachments off (no file is promised). Never every
+  keystroke.
+- **What the model gets** - opt-in: `excerptChars` (the app and the demo set 4,000), and only for
+  an agent with the core's `createFileTools` over the same `files` (the note names `readTool`,
+  default `fs_read`; give `ws_read` for `createFileTools(vfs, { prefix: 'ws_' })`). Then
+  `withAttachments(text, files, { excerptChars, readTool })`: a text attachment longer than
+  `excerptChars` that was saved in `files` goes as its BEGINNING - cut at a line's end in the second
+  half of the bound (`textExcerpt`) - a note (`excerptNote`: how many characters and lines of how
+  many, counted as `fs_read` counts them - a last line break starts no line, `lineCountOf` - and
+  "read on with fs_read from line N") and the file's path, named once in the block's heading;
+  never the whole text. Without `excerptChars` every text attachment goes whole, as before. Also
+  with it, a "+" text or Markdown file is excerpted the same way; one the host converted
+  (`convertFile`, `ComposerAttachment.converted`) goes as the host made it - the host decides how
+  much of a document goes.
+- **The file** is the workspace's, written under `/attachments/` when the message is SENT (a
+  removed chip or an unsent draft writes nothing) - as a new file, and before the message goes: a
+  failed write sends nothing ([workspace](#workspace-virtual-file-system)), so an excerpt always has
+  its file and a long text never goes whole for want of one.
+
+Why the bound is the box's own limit: the goal goes to every stage of a run (planner, executor,
+answering) and is paid each time, and later turns see only a clip of it; a message carries at most
+what a person could type, plus a few thousand characters of each long text - enough to know what it
+is - and the agent reads on with its file tools when the answer needs it.
+
 ## Saved chats (IndexedDB)
 
 `history` on `<AgentChat>`: `true` (a default `ChatHistoryStore`), your own
@@ -1436,7 +1536,19 @@ to draw a row yourself and `formatTime(ms)` for the timestamps.
 
 `files` takes the core's `VirtualFileSystem` (IndexedDB, browser only — in Node
 use the real file system). The composer saves attachments into it under
-`/attachments/`, the Files panel shows it live (preview text and images,
+`/attachments/` - each as a NEW file, never over another (`/attachments/report-2.pdf` when
+`report.pdf` is there, or when the same message holds two of that name; `freeAttachmentPath`). A
+host that names attachments itself gives the workspace a `saveAttachment(path, content, { mimeType,
+encoding })` (`AttachmentFiles`): it is asked for `/attachments/<name>`, answers `{ path, created }`
+- where the file is, never over another; `created: false` for the very same file already there -
+and the composer names THAT path to the model and writes nothing itself (the app keeps a file of
+the same bytes once this way). Either way, and
+before the message goes, all or nothing (`saveAttachments`): when one write fails - no room, over
+the workspace's `maxFileBytes`, any error - the files already written for it are deleted again, the
+message is NOT sent, the composer says so (`attachmentSaveFailed`) and keeps the text and the chips
+to send again; nothing reaches the model. The goal names the path each one got. Keep
+`attachments.maxBytes` at or below the workspace's `maxFileBytes` (the core's default is 10 MB, the
+composer's 20 MB): a file between the two is accepted as a chip and refused at send. The Files panel shows it live (preview text and images,
 download, delete, upload), and `createFileTools(files)` gives the agent
 `fs_list`, `fs_read` (read-only), `fs_write` and `fs_delete` over the same
 files — so "summarise the PDF I attached and save the summary next to it"
@@ -1757,7 +1869,11 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
   attachments), `seeAttachments`, `tooLarge` *(fn: name, mb)*, `tooManyPixels`
   *(fn: name, megapixels)*, `binaryText` *(fn: name)*, `downscaledFrom` *(fn: size - the original's,
   as `bytes` writes it)*, `convertedFrom` *(fn: name)*, `tooManyImages` *(fn: names, max)*,
-  `messageTooLarge` *(fn: names, mb)*, `commandGroups` *(map)*, `commandDescriptions` *(map)*, `thinkingLevels` *(map)*.
+  `messageTooLarge` *(fn: names, mb)*, `pastedText` *(fn: chars)*, `dictatedText` *(fn: chars)*,
+  `inputCount` *(fn: count, max)*, `inputLimit` *(fn: max)*, `inputLimitReached` *(fn: max)*,
+  `inputLimitFull` *(fn: max)*, `pastedAsFile` *(fn: chars)*, `dictatedAsFile` *(fn: chars)*,
+  `longTextRefused` *(fn: max)* ([long pastes](#a-limit-on-the-message-box-long-pastes-as-files)),
+  `attachmentSaveFailed` *(fn: names)* ([workspace](#workspace-virtual-file-system)), `commandGroups` *(map)*, `commandDescriptions` *(map)*, `thinkingLevels` *(map)*.
 - **Voice** ([below](#voice-dictation-voice-messages-read-aloud)): `transcribing`, `micDenied`,
   `micMissing`, `micBusy`, `micUnsupported`, `dictationFailed`, `recordVoiceMessage` (the button),
   `voiceMessage` (a recording in words: the title of a chat it starts until its transcript is
@@ -1788,7 +1904,8 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
   `searchFiltered` *(fn: n)*, `searchTruncated`.
 - **Files of a turn:** `filesWritten` *(fn: n)*, `filesNamed` *(fn: n)*, `filesCount` *(fn: n)*, `showInFiles`, `fileKinds`
   *(map by `html` / `markdown` / `csv` / `json` / `image` / `code` / `text` / `file`)*, `fileOpen`
-  *(fn: name)*, `fileClose` *(fn: name)*, `fileDownload` *(fn: name)*, `fileBy` *(fn: name)*,
+  *(fn: name)*, `fileClose` *(fn: name)*, `fileLinkOpen` *(fn: text, name - a link to a
+  workspace file in an answer, `WorkspaceFileLink`)*, `fileDownload` *(fn: name)*, `fileBy` *(fn: name)*,
   `fileGone`, `fileNoPreview`, `fileCut` *(fn: chars)*, `fileShowRest`, `fileShowLess`,
   `fileRendered`, `fileSource`, `closePreview`, `fileLines` *(fn: n)*.
 - **HTML preview:** `htmlFrameTitle`, `htmlSandboxed`, `htmlNoNetwork`, `htmlSourceNote`,

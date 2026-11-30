@@ -827,6 +827,50 @@ const ca: Catalog = {
   'awr.tooManyImages':
     '{names}: no s’ha afegit - en un missatge hi caben com a màxim {max} imatges.',
   'awr.messageTooLarge': '{names}: no s’ha afegit - el missatge passaria de {mb} MB.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Text enganxat · {count} caràcter',
+    many: 'Text enganxat · {count} caràcters',
+    other: 'Text enganxat · {count} caràcters',
+  },
+  'awr.dictatedText': {
+    one: 'Text dictat · {count} caràcter',
+    many: 'Text dictat · {count} caràcters',
+    other: 'Text dictat · {count} caràcters',
+  },
+  'awr.inputLimit': {
+    one: 'Un missatge admet fins a {count} caràcter',
+    many: 'Un missatge admet fins a {count} caràcters',
+    other: 'Un missatge admet fins a {count} caràcters',
+  },
+  'awr.inputLimitReached': {
+    one: 'El missatge és ple: {count} caràcter. Un text enganxat més llarg s’adjunta com a fitxer.',
+    many: 'El missatge és ple: {count} caràcters. Un text enganxat més llarg s’adjunta com a fitxer.',
+    other:
+      'El missatge és ple: {count} caràcters. Un text enganxat més llarg s’adjunta com a fitxer.',
+  },
+  'awr.longTextRefused': {
+    one: 'El text és més llarg del que admet un missatge ({count} caràcter): no s’ha inserit.',
+    many: 'El text és més llarg del que admet un missatge ({count} caràcters): no s’ha inserit.',
+    other: 'El text és més llarg del que admet un missatge ({count} caràcters): no s’ha inserit.',
+  },
+  'awr.inputLimitFull': {
+    one: 'El missatge és ple: {count} caràcter.',
+    many: 'El missatge és ple: {count} caràcters.',
+    other: 'El missatge és ple: {count} caràcters.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Text enganxat adjuntat com a fitxer: {count} caràcter',
+    many: 'Text enganxat adjuntat com a fitxer: {count} caràcters',
+    other: 'Text enganxat adjuntat com a fitxer: {count} caràcters',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Text dictat adjuntat com a fitxer: {count} caràcter',
+    many: 'Text dictat adjuntat com a fitxer: {count} caràcters',
+    other: 'Text dictat adjuntat com a fitxer: {count} caràcters',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: no s’ha pogut desar en aquest dispositiu, així que el missatge no s’ha enviat. Allibereu espai o traieu el fitxer i torneu-lo a enviar.',
   'awr.filesEmpty':
     'Encara no hi ha fitxers. Aquí apareix el que adjuntes i el que escriu l’assistent.',
   'awr.download': 'Baixa',
@@ -860,6 +904,7 @@ const ca: Catalog = {
   'awr.kind.text': 'Text',
   'awr.kind.file': 'Fitxer',
   'awr.fileOpen': 'Obre {name}',
+  'awr.fileLinkOpen': '{text} - obre el fitxer {name}',
   'awr.fileDownload': 'Baixa {name}',
   'awr.fileGone': 'ja no és als fitxers',
   'awr.fileNoPreview': 'Aquest tipus de fitxer no té previsualització. Baixa’l per obrir-lo.',

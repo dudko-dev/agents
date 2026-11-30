@@ -799,6 +799,42 @@ const sq: Catalog = {
   'awr.convertedFrom': 'shndërruar nga {name}',
   'awr.tooManyImages': '{names}: nuk u shtua - në një mesazh hyjnë të shumtën {max} figura.',
   'awr.messageTooLarge': '{names}: nuk u shtua - mesazhi do të kalonte {mb} MB.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Tekst i ngjitur · {count} karakter',
+    other: 'Tekst i ngjitur · {count} karaktere',
+  },
+  'awr.dictatedText': {
+    one: 'Tekst i diktuar · {count} karakter',
+    other: 'Tekst i diktuar · {count} karaktere',
+  },
+  'awr.inputLimit': {
+    one: 'Një mesazh mban deri në {count} karakter',
+    other: 'Një mesazh mban deri në {count} karaktere',
+  },
+  'awr.inputLimitReached': {
+    one: 'Mesazhi është plot: {count} karakter. Një tekst i ngjitur më i gjatë bashkëngjitet si skedar.',
+    other:
+      'Mesazhi është plot: {count} karaktere. Një tekst i ngjitur më i gjatë bashkëngjitet si skedar.',
+  },
+  'awr.longTextRefused': {
+    one: 'Teksti është më i gjatë se sa mban një mesazh ({count} karakter) - nuk u fut.',
+    other: 'Teksti është më i gjatë se sa mban një mesazh ({count} karaktere) - nuk u fut.',
+  },
+  'awr.inputLimitFull': {
+    one: 'Mesazhi është plot: {count} karakter.',
+    other: 'Mesazhi është plot: {count} karaktere.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Teksti i ngjitur u bashkëngjit si skedar: {count} karakter',
+    other: 'Teksti i ngjitur u bashkëngjit si skedar: {count} karaktere',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Teksti i diktuar u bashkëngjit si skedar: {count} karakter',
+    other: 'Teksti i diktuar u bashkëngjit si skedar: {count} karaktere',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: nuk u ruajt dot në këtë pajisje, ndaj mesazhi nuk u dërgua. Lironi hapësirë ose hiqeni skedarin dhe dërgojeni përsëri.',
   'awr.filesEmpty':
     'Ende nuk ka skedarë. Këtu shfaqet ajo që bashkëngjitni dhe ajo që shkruan asistenti.',
   'awr.download': 'Shkarko',
@@ -832,6 +868,7 @@ const sq: Catalog = {
   'awr.kind.text': 'Tekst',
   'awr.kind.file': 'Skedar',
   'awr.fileOpen': 'Hap {name}',
+  'awr.fileLinkOpen': '{text} - hap skedarin {name}',
   'awr.fileDownload': 'Shkarko {name}',
   'awr.fileGone': 'nuk është më te skedarët',
   'awr.fileNoPreview': 'Ky lloj skedari nuk ka parapamje. Shkarkojeni për ta hapur.',

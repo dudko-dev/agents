@@ -790,6 +790,41 @@ const da: Catalog = {
   'awr.convertedFrom': 'konverteret fra {name}',
   'awr.tooManyImages': '{names}: ikke tilføjet - der kan højst være {max} billeder i én besked.',
   'awr.messageTooLarge': '{names}: ikke tilføjet - beskeden ville blive større end {mb} MB.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Indsat tekst · {count} tegn',
+    other: 'Indsat tekst · {count} tegn',
+  },
+  'awr.dictatedText': {
+    one: 'Dikteret tekst · {count} tegn',
+    other: 'Dikteret tekst · {count} tegn',
+  },
+  'awr.inputLimit': {
+    one: 'En besked kan rumme op til {count} tegn',
+    other: 'En besked kan rumme op til {count} tegn',
+  },
+  'awr.inputLimitReached': {
+    one: 'Beskeden er fuld: {count} tegn. En længere indsat tekst vedhæftes som en fil.',
+    other: 'Beskeden er fuld: {count} tegn. En længere indsat tekst vedhæftes som en fil.',
+  },
+  'awr.longTextRefused': {
+    one: 'Teksten er længere, end en besked kan rumme ({count} tegn) - den blev ikke indsat.',
+    other: 'Teksten er længere, end en besked kan rumme ({count} tegn) - den blev ikke indsat.',
+  },
+  'awr.inputLimitFull': {
+    one: 'Beskeden er fuld: {count} tegn.',
+    other: 'Beskeden er fuld: {count} tegn.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Indsat tekst vedhæftet som fil: {count} tegn',
+    other: 'Indsat tekst vedhæftet som fil: {count} tegn',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Dikteret tekst vedhæftet som fil: {count} tegn',
+    other: 'Dikteret tekst vedhæftet som fil: {count} tegn',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: kunne ikke gemmes på denne enhed, så beskeden blev ikke sendt. Frigør plads eller fjern filen, og send igen.',
   'awr.filesEmpty': 'Ingen filer endnu. Det, du vedhæfter, og det, assistenten skriver, vises her.',
   'awr.download': 'Download',
   'awr.delete': 'Slet',
@@ -822,6 +857,7 @@ const da: Catalog = {
   'awr.kind.text': 'Tekst',
   'awr.kind.file': 'Fil',
   'awr.fileOpen': 'Åbn {name}',
+  'awr.fileLinkOpen': '{text} - åbn filen {name}',
   'awr.fileDownload': 'Download {name}',
   'awr.fileGone': 'findes ikke længere blandt filerne',
   'awr.fileNoPreview': 'Denne slags fil har ingen forhåndsvisning. Download den for at åbne den.',

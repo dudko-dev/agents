@@ -28,7 +28,7 @@ import { attachmentsText } from '../chat-history.js'
 import { formatClock } from '../composer.js'
 import { FileChips, NamedFileChips, type FileChipsProps } from './FileChips.js'
 import { ImageThumb, ImageViewerProvider, type RenderImageViewer } from './ImageViewer.js'
-import { WorkspaceListingProvider } from './WorkspaceListing.js'
+import { WorkspaceListingProvider, type WorkspacePreviewSettings } from './WorkspaceListing.js'
 import { GeneratedMedia, TranscriptBlock, mediaFamilyOf, useFileUrl } from './Media.js'
 import { StepList, type RenderToolCall } from './StepList.js'
 import type { RenderSubagent } from './SubagentTree.js'
@@ -362,6 +362,9 @@ export const MessageList = ({
       renderImageViewer={renderImageViewer}
       // One listing of the workspace for every answer's chips, not one per answer.
       files={showFileChips || showNamedFiles ? files : undefined}
+      // A link to a workspace file in an answer (`WorkspaceFileLink`) previews as the chips do.
+      htmlPreview={htmlPreview}
+      renderFileContent={renderFileContent}
     >
       <div className={['awr-messages', className].filter(Boolean).join(' ')}>
         {messages.map((m) => {
@@ -587,15 +590,23 @@ const TranscriptContext = ({
   imageViewer,
   renderImageViewer,
   files,
+  htmlPreview,
+  renderFileContent,
   children,
 }: {
   imageViewer: boolean
   renderImageViewer?: RenderImageViewer
   files?: VirtualFileSystem
   children: ReactNode
-}) => (
+} & WorkspacePreviewSettings) => (
   <ImageViewerProvider enabled={imageViewer} render={renderImageViewer}>
-    <WorkspaceListingProvider files={files}>{children}</WorkspaceListingProvider>
+    <WorkspaceListingProvider
+      files={files}
+      htmlPreview={htmlPreview}
+      renderFileContent={renderFileContent}
+    >
+      {children}
+    </WorkspaceListingProvider>
   </ImageViewerProvider>
 )
 
