@@ -277,6 +277,12 @@ export const catalog: AgentLabelCatalog = {
   tooManyPixels: 'Kuvassa {name} on yli {mp} megapikseliä, joten sitä ei lisätty.',
   noAttachmentsWhileBusy:
     'Tiedostoja ei voi lisätä avustajan työskennellessä. Lähetä ne seuraavan viestisi mukana.',
+  sendWhenReady: 'Lähetetään, kun avustaja on valmis',
+  sendWhenReadyButton: 'Lähetä, kun avustaja on valmis',
+  cancelSendWhenReady: 'Älä lähetä',
+  notSentFailed: 'Ei lähetetty: avustaja ei käynnistynyt. Viestisi on yhä kentässä.',
+  notSentUnavailable: 'Ei lähetetty: avustaja ei ole valmis. Viestisi on yhä kentässä.',
+  notSentDisabled: 'Ei lähetetty: lähettäminen on pois päältä. Viestisi on yhä kentässä.',
   mediaImage: 'Avustajan luoma kuva: {path}',
   mediaReferences: 'Mallikuva: {names}',
   mediaReferencesUnused: 'Ei käytetty – tämä kuvamalli ei ota mallikuvia: {names}',

@@ -1,9 +1,7 @@
 # agents — instructions for Claude
 
-Monorepo (pnpm workspaces + Nx) of five published packages (`agent-web-ui` is new and not yet in
-`.github/scripts/release-plan.mjs`: the owner sets it up on npm first; `agent-web-element` is in it,
-held back until `agent-web-ui` is on npm), one private test package, five private apps and private
-examples (with their shared package):
+Monorepo (pnpm workspaces + Nx) of five published packages, one private test
+package, five private apps and private examples (with their shared package):
 
 - `packages/agent` — `@dudko.dev/agent`, the Node / server agent.
 - `packages/agent-web` — `@dudko.dev/agent-web`, the in-browser agent (the core of the next two).

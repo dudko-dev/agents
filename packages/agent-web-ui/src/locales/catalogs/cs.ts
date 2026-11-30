@@ -312,6 +312,12 @@ export const catalog: AgentLabelCatalog = {
   tooManyPixels: 'Obrázek {name} má více než {mp} megapixelů, proto nebyl přidán.',
   noAttachmentsWhileBusy:
     'Soubory nelze přidávat, dokud asistent pracuje. Pošlete je s další zprávou.',
+  sendWhenReady: 'Odešle se, až bude asistent připraven',
+  sendWhenReadyButton: 'Odeslat, až bude asistent připraven',
+  cancelSendWhenReady: 'Neodesílat',
+  notSentFailed: 'Neodesláno: asistenta se nepodařilo spustit. Zpráva zůstala v poli.',
+  notSentUnavailable: 'Neodesláno: asistent není připraven. Zpráva zůstala v poli.',
+  notSentDisabled: 'Neodesláno: odesílání je vypnuté. Zpráva zůstala v poli.',
   mediaImage: 'Obrázek vytvořený asistentem: {path}',
   mediaReferences: 'Předloha: {names}',
   mediaReferencesUnused: 'Nepoužito – tento obrázkový model nepřijímá předlohy: {names}',

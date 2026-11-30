@@ -147,6 +147,16 @@ against its production build.
   mutation check; `apps/app/e2e/long-text.spec.ts`. The demo's "Message limit" setting (on) is
   turned off in `e2e/tabs.spec.ts`'s second tab: the relay's 32,000-character cap is the guard
   there, and only a box without the limit can hold a text over it.
+- A send before the agent is ready (`AgentComposer`'s `submit`): while the agent starts
+  (`initializing`) Enter / Send is REMEMBERED (one at a time; an info notice whose dismiss cancels
+  it; the text and the chips stay, editable) and made by the same path once it is ready - with
+  what the box holds then; a failed start ends the wait in words (`notSentFailed`); any other
+  not-ready state refuses in words. Never a send that does nothing silently. The decision is the
+  ui package's `notReadyIntent` / `notReadyReason` / `waitingSendStep`. Guards:
+  `agent-web-ui/tests/chat.test.ts` (the tables), `e2e/composer-ready.spec.ts` on a test-only page
+  (`fixtures/ready-page.ts`: the real `useAgent`, its start held through `learning.store.list()`),
+  `apps/app/e2e/send-before-ready.spec.ts` (the app's build held on the core's `sandbox` chunk) -
+  each with a mutation check.
 - `agent-web-ui/src/composer.ts` — the composer's pure helpers (slash commands, attachment
   kinds/refusals, notices, the chip menus' `menuSections` / `menuKeyTarget`: options with a
   `section` under its heading, in the order given; arrows / Home / End in `AgentComposer`'s

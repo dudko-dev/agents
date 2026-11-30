@@ -168,8 +168,9 @@ const noSideways = async (page: Page, what: string) => {
 
 /**
  * Enter, as a person sends - once the chat's agent is built, which the header says ("Ready"). It
- * takes about 0.1 s after "Start chatting"; an Enter before that is ignored by the composer, as the
- * Send button is disabled until then (the text stays). The same on main with any provider.
+ * takes about 0.1 s after "Start chatting"; an Enter before that is remembered by the composer and
+ * sent once the agent is ready (`e2e/send-before-ready.spec.ts`) - waiting here keeps this test's
+ * steps in the order it reads them.
  */
 const sendWithEnter = async (page: Page, text: string) => {
   const composer = page.locator('.awr-composer2__input')

@@ -273,6 +273,12 @@ export const catalog: AgentLabelCatalog = {
   tooManyPixels: '{name} {mp} megapikselden büyük olduğu için eklenmedi.',
   noAttachmentsWhileBusy:
     'Asistan çalışırken dosya eklenemez. Dosyaları bir sonraki mesajınızla gönderin.',
+  sendWhenReady: 'Asistan hazır olduğunda gönderilecek',
+  sendWhenReadyButton: 'Asistan hazır olduğunda gönder',
+  cancelSendWhenReady: 'Gönderme',
+  notSentFailed: 'Gönderilmedi: asistan başlatılamadı. Mesajınız hâlâ kutuda.',
+  notSentUnavailable: 'Gönderilmedi: asistan hazır değil. Mesajınız hâlâ kutuda.',
+  notSentDisabled: 'Gönderilmedi: gönderme kapalı. Mesajınız hâlâ kutuda.',
   mediaImage: 'Asistanın oluşturduğu resim: {path}',
   mediaReferences: 'Referans: {names}',
   mediaReferencesUnused: 'Kullanılmadı: bu görsel modeli referans görsel kabul etmez: {names}',

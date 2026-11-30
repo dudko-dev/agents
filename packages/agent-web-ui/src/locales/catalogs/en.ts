@@ -273,6 +273,12 @@ export const catalog = {
   tooManyPixels: '{name} has more than {mp} megapixels, so it was not added.',
   noAttachmentsWhileBusy:
     'Files cannot be added while the assistant is working. Send them with your next message.',
+  sendWhenReady: 'Sends when the assistant is ready',
+  sendWhenReadyButton: 'Send when the assistant is ready',
+  cancelSendWhenReady: 'Do not send',
+  notSentFailed: 'Not sent: the assistant could not start. Your message is still in the box.',
+  notSentUnavailable: 'Not sent: the assistant is not ready. Your message is still in the box.',
+  notSentDisabled: 'Not sent: sending is turned off. Your message is still in the box.',
   mediaImage: 'Picture made by the assistant: {path}',
   mediaReferences: 'Reference: {names}',
   mediaReferencesUnused: 'Not used - this image model takes no reference pictures: {names}',
