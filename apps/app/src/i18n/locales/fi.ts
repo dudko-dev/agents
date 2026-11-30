@@ -731,6 +731,32 @@ const fi: Catalog = {
   'mcp.perm.kept':
     'Työkalut, joita palvelin ei nyt luettele mutta joilla on lupa tallessa: {count}. Niiden ”Kysy aina” ja ”Estä” pätevät taas, jos se luettelee ne; ”Salli aina” poistuu työkalunsa mukana.',
   'mcp.perm.forget': 'Unohda ne',
+  'mcp.perm.custom': 'Mukautettu',
+  'mcp.perm.forGroup': 'Lupa jokaiselle ryhmän ”{group}” työkalulle',
+  'mcp.perm.forAll': 'Lupa jokaiselle palvelimen {name} työkalulle',
+  'mcp.perm.warnMany':
+    'Täällä olevia työkaluja, jotka voivat poistaa tai muuttaa tietoja palvelimella: {count}. Asetuksella ”Salli aina” ne suoritetaan kysymättä kaikissa tiloissa.',
+  'mcp.perm.batchFull':
+    'Palvelin säilyttää enintään {max} omaa lupaa, ja tämä tekisi niitä {count}. Mitään ei muutettu: valitse pienemmälle ryhmälle tai palauta ensin osa työkaluista asetukseen ”Tilan mukaan”.',
+  'mcp.perm.batchNotListed':
+    'Palvelin ei nyt luettele joitakin näistä työkaluista. Mitään ei muutettu: päivitä sen työkalut ja yritä uudelleen.',
+  'mcp.perm.batchBadName':
+    'Joidenkin näiden työkalujen nimille ei voi tallentaa lupaa. Mitään ei muutettu.',
+  'mcp.groupsNote':
+    'Jokainen työkalu on vain yhdessä ryhmässä, ensimmäisessä sopivassa: ”Vain sovellukselle”, ”Muuttavat tai poistavat tietoja” (käyttöliittymällä tai ilman), ”Vuorovaikutteiset”, ”Vain luku”. Siksi ”Salli aina” ryhmälle ”Vuorovaikutteiset” tai ”Vain luku” ei koskaan kata työkalua, joka kirjoittaa. Ryhmän lupa asetetaan jokaiselle sen työkalulle; erikseen muutettu työkalu tekee ryhmästä ”Mukautettu”, ja palvelimen myöhemmin lisäämä työkalu alkaa asetuksella ”Tilan mukaan”.',
+  'mcp.group.all': 'Kaikki työkalut',
+  'mcp.group.app': 'Vain sovellukselle',
+  'mcp.group.write': 'Muuttavat tai poistavat tietoja',
+  'mcp.group.interactive': 'Vuorovaikutteiset',
+  'mcp.group.read': 'Vain luku',
+  'mcp.group.head': '{group} · {count}',
+  'mcp.group.list': 'Tämän ryhmän työkalut',
+  'mcp.group.shown': 'Osumat: {shown}/{count}',
+  'mcp.group.choiceCount': '{choice}: {count}',
+  'mcp.group.effectCount': '{what} ({count})',
+  'mcp.filter': 'Etsi työkalu nimellä',
+  'mcp.filterNote':
+    'Suodatin vain lyhentää luetteloa: ryhmän lupa ja ”Kaikki työkalut” asetetaan edelleen jokaiselle ryhmän tai palvelimen työkalulle, näkyi se tai ei.',
   'mcp.now.assistant': 'Nyt avustajalle: {what}',
   'mcp.now.app': 'Nyt sen sovellukselle: {what}',
   'mcp.effect.runs': 'suoritetaan kysymättä',

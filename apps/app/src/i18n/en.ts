@@ -750,6 +750,32 @@ export const en = {
   'mcp.perm.kept':
     'Tools the server does not list now that keep a permission: {count}. Their “Always ask” and “Block” apply again if it lists them; an “Always allow” goes with its tool.',
   'mcp.perm.forget': 'Forget them',
+  'mcp.perm.custom': 'Custom',
+  'mcp.perm.forGroup': 'Permission for every tool in “{group}”',
+  'mcp.perm.forAll': 'Permission for every tool of {name}',
+  'mcp.perm.warnMany':
+    'Tools here that may delete or change data on the server: {count}. With “Always allow” they run without asking, in every mode.',
+  'mcp.perm.batchFull':
+    'A server keeps at most {max} permissions of its own, and this would make {count}. Nothing was changed: choose for a smaller group, or set some tools back to “By mode” first.',
+  'mcp.perm.batchNotListed':
+    'The server does not list some of these tools now. Nothing was changed: refresh its tools and try again.',
+  'mcp.perm.batchBadName':
+    'A permission cannot be kept for some of these tools’ names. Nothing was changed.',
+  'mcp.groupsNote':
+    'Each tool is in one group only, the first that fits: “For the app only”, “Changes or deletes data” (with an interface or not), “Interactive”, “Read-only”. So “Always allow” on “Interactive” or “Read-only” never covers a tool that writes. A group’s permission is set on each of its tools; a tool changed on its own makes the group “Custom”, and one the server adds later starts “By mode”.',
+  'mcp.group.all': 'All tools',
+  'mcp.group.app': 'For the app only',
+  'mcp.group.write': 'Changes or deletes data',
+  'mcp.group.interactive': 'Interactive',
+  'mcp.group.read': 'Read-only',
+  'mcp.group.head': '{group} · {count}',
+  'mcp.group.list': 'Tools in this group',
+  'mcp.group.shown': 'Matching: {shown} of {count}',
+  'mcp.group.choiceCount': '{choice}: {count}',
+  'mcp.group.effectCount': '{what} ({count})',
+  'mcp.filter': 'Find a tool by name',
+  'mcp.filterNote':
+    'The filter only narrows the list: a group’s permission, and “All tools”, are still set on every tool of the group or of the server, shown or not.',
   'mcp.now.assistant': 'Now, for the assistant: {what}',
   'mcp.now.app': 'Now, for its app: {what}',
   'mcp.effect.runs': 'runs without asking',

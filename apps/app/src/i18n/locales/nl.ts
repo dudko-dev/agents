@@ -739,6 +739,32 @@ const nl: Catalog = {
   'mcp.perm.kept':
     'Tools die de server nu niet opgeeft en die een toestemming houden: {count}. Hun ‘Altijd vragen’ en ‘Blokkeren’ gelden weer als hij ze opgeeft; een ‘Altijd toestaan’ verdwijnt met zijn tool.',
   'mcp.perm.forget': 'Vergeten',
+  'mcp.perm.custom': 'Aangepast',
+  'mcp.perm.forGroup': 'Toestemming voor elke tool in ‘{group}’',
+  'mcp.perm.forAll': 'Toestemming voor elke tool van de server {name}',
+  'mcp.perm.warnMany':
+    'Tools hier die gegevens op de server kunnen wissen of wijzigen: {count}. Met ‘Altijd toestaan’ draaien ze zonder te vragen, in elke modus.',
+  'mcp.perm.batchFull':
+    'Een server bewaart hoogstens {max} eigen toestemmingen, en dit zou er {count} maken. Er is niets gewijzigd: kies voor een kleinere groep, of zet eerst enkele tools terug op ‘Volgens modus’.',
+  'mcp.perm.batchNotListed':
+    'De server toont sommige van deze tools nu niet. Er is niets gewijzigd: vernieuw zijn tools en probeer het opnieuw.',
+  'mcp.perm.batchBadName':
+    'Voor de namen van sommige van deze tools kan geen toestemming worden bewaard. Er is niets gewijzigd.',
+  'mcp.groupsNote':
+    'Elke tool zit in maar één groep, de eerste die past: ‘Alleen voor de app’, ‘Wijzigen of wissen gegevens’ (met interface of zonder), ‘Interactief’, ‘Alleen-lezen’. Zo dekt ‘Altijd toestaan’ op ‘Interactief’ of ‘Alleen-lezen’ nooit een tool die schrijft. De toestemming van een groep wordt op elk van zijn tools gezet; een tool die apart is gewijzigd maakt de groep ‘Aangepast’, en een tool die de server later toevoegt begint op ‘Volgens modus’.',
+  'mcp.group.all': 'Alle tools',
+  'mcp.group.app': 'Alleen voor de app',
+  'mcp.group.write': 'Wijzigen of wissen gegevens',
+  'mcp.group.interactive': 'Interactief',
+  'mcp.group.read': 'Alleen-lezen',
+  'mcp.group.head': '{group} · {count}',
+  'mcp.group.list': 'Tools in deze groep',
+  'mcp.group.shown': 'Komen overeen: {shown} van {count}',
+  'mcp.group.choiceCount': '{choice}: {count}',
+  'mcp.group.effectCount': '{what} ({count})',
+  'mcp.filter': 'Zoek een tool op naam',
+  'mcp.filterNote':
+    'Het filter maakt alleen de lijst korter: de toestemming van een groep, en ‘Alle tools’, gelden nog steeds voor elke tool van de groep of de server, getoond of niet.',
   'mcp.now.assistant': 'Nu, voor de assistent: {what}',
   'mcp.now.app': 'Nu, voor zijn app: {what}',
   'mcp.effect.runs': 'draait zonder te vragen',

@@ -751,6 +751,32 @@ const de: Catalog = {
   'mcp.perm.kept':
     'Tools, die der Server gerade nicht aufführt und die eine Berechtigung behalten: {count}. Ihr „Immer fragen“ und „Sperren“ gilt wieder, wenn er sie aufführt; ein „Immer erlauben“ geht mit seinem Tool.',
   'mcp.perm.forget': 'Vergessen',
+  'mcp.perm.custom': 'Individuell',
+  'mcp.perm.forGroup': 'Berechtigung für jedes Tool in „{group}“',
+  'mcp.perm.forAll': 'Berechtigung für jedes Tool des Servers {name}',
+  'mcp.perm.warnMany':
+    'Tools hier, die Daten auf dem Server löschen oder ändern können: {count}. Mit „Immer erlauben“ laufen sie ohne Nachfrage, in jedem Modus.',
+  'mcp.perm.batchFull':
+    'Ein Server behält höchstens {max} eigene Berechtigungen, und so wären es {count}. Nichts wurde geändert: Wählen Sie für eine kleinere Gruppe, oder setzen Sie zuerst einige Tools auf „Nach Modus“ zurück.',
+  'mcp.perm.batchNotListed':
+    'Der Server führt einige dieser Tools gerade nicht auf. Nichts wurde geändert: Aktualisieren Sie seine Tools und versuchen Sie es erneut.',
+  'mcp.perm.batchBadName':
+    'Für die Namen einiger dieser Tools lässt sich keine Berechtigung speichern. Nichts wurde geändert.',
+  'mcp.groupsNote':
+    'Jedes Tool ist in nur einer Gruppe, der ersten, die passt: „Nur für die App“, „Ändern oder löschen Daten“ (mit Oberfläche oder ohne), „Interaktiv“, „Nur lesend“. „Immer erlauben“ für „Interaktiv“ oder „Nur lesend“ erfasst darum nie ein Tool, das schreibt. Die Berechtigung einer Gruppe wird bei jedem ihrer Tools gesetzt; ein einzeln geändertes Tool macht die Gruppe „Individuell“, und eines, das der Server später hinzufügt, beginnt mit „Nach Modus“.',
+  'mcp.group.all': 'Alle Tools',
+  'mcp.group.app': 'Nur für die App',
+  'mcp.group.write': 'Ändern oder löschen Daten',
+  'mcp.group.interactive': 'Interaktiv',
+  'mcp.group.read': 'Nur lesend',
+  'mcp.group.head': '{group} · {count}',
+  'mcp.group.list': 'Tools dieser Gruppe',
+  'mcp.group.shown': 'Treffer: {shown} von {count}',
+  'mcp.group.choiceCount': '{choice}: {count}',
+  'mcp.group.effectCount': '{what} ({count})',
+  'mcp.filter': 'Tool nach Namen suchen',
+  'mcp.filterNote':
+    'Der Filter kürzt nur die Liste: Die Berechtigung einer Gruppe und „Alle Tools“ werden weiter bei jedem Tool der Gruppe oder des Servers gesetzt, ob angezeigt oder nicht.',
   'mcp.now.assistant': 'Jetzt, für den Assistenten: {what}',
   'mcp.now.app': 'Jetzt, für seine App: {what}',
   'mcp.effect.runs': 'läuft ohne Nachfrage',

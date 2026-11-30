@@ -740,6 +740,32 @@ const ptBR: Catalog = {
   'mcp.perm.kept':
     'Ferramentas que o servidor não lista agora e que mantêm uma permissão: {count}. O “Sempre perguntar” e o “Bloquear” delas voltam a valer se ele as listar; um “Sempre permitir” vai embora com a ferramenta.',
   'mcp.perm.forget': 'Esquecer',
+  'mcp.perm.custom': 'Personalizado',
+  'mcp.perm.forGroup': 'Permissão para cada ferramenta em “{group}”',
+  'mcp.perm.forAll': 'Permissão para cada ferramenta do servidor {name}',
+  'mcp.perm.warnMany':
+    'Ferramentas aqui que podem apagar ou alterar dados no servidor: {count}. Com “Sempre permitir” elas rodam sem perguntar, em qualquer modo.',
+  'mcp.perm.batchFull':
+    'Um servidor guarda no máximo {max} permissões próprias, e isto daria {count}. Nada foi alterado: escolha para um grupo menor ou volte primeiro algumas ferramentas para “Conforme o modo”.',
+  'mcp.perm.batchNotListed':
+    'O servidor não lista algumas dessas ferramentas agora. Nada foi alterado: atualize as ferramentas dele e tente de novo.',
+  'mcp.perm.batchBadName':
+    'Não é possível guardar uma permissão para os nomes de algumas dessas ferramentas. Nada foi alterado.',
+  'mcp.groupsNote':
+    'Cada ferramenta fica em um só grupo, o primeiro que serve: “Só para o app”, “Alteram ou apagam dados” (com interface ou sem), “Interativas”, “Somente leitura”. Assim, “Sempre permitir” em “Interativas” ou “Somente leitura” nunca cobre uma ferramenta que grava. A permissão de um grupo é posta em cada uma das suas ferramentas; uma ferramenta alterada sozinha deixa o grupo em “Personalizado”, e uma que o servidor adicionar depois começa em “Conforme o modo”.',
+  'mcp.group.all': 'Todas as ferramentas',
+  'mcp.group.app': 'Só para o app',
+  'mcp.group.write': 'Alteram ou apagam dados',
+  'mcp.group.interactive': 'Interativas',
+  'mcp.group.read': 'Somente leitura',
+  'mcp.group.head': '{group} · {count}',
+  'mcp.group.list': 'Ferramentas deste grupo',
+  'mcp.group.shown': 'Correspondem: {shown} de {count}',
+  'mcp.group.choiceCount': '{choice}: {count}',
+  'mcp.group.effectCount': '{what} ({count})',
+  'mcp.filter': 'Encontrar uma ferramenta pelo nome',
+  'mcp.filterNote':
+    'O filtro só encurta a lista: a permissão de um grupo, e “Todas as ferramentas”, continuam valendo para cada ferramenta do grupo ou do servidor, mostrada ou não.',
   'mcp.now.assistant': 'Agora, para o assistente: {what}',
   'mcp.now.app': 'Agora, para o app dela: {what}',
   'mcp.effect.runs': 'roda sem perguntar',

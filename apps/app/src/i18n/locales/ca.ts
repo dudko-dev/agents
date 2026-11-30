@@ -747,6 +747,32 @@ const ca: Catalog = {
   'mcp.perm.kept':
     'Eines que el servidor ara no llista i que conserven un permís: {count}. El seu «Pregunta sempre» i «Bloqueja» tornen a valer si les torna a llistar; un «Permet sempre» se’n va amb la seva eina.',
   'mcp.perm.forget': 'Oblida’ls',
+  'mcp.perm.custom': 'Personalitzat',
+  'mcp.perm.forGroup': 'Permís per a cada eina de «{group}»',
+  'mcp.perm.forAll': 'Permís per a cada eina del servidor {name}',
+  'mcp.perm.warnMany':
+    'Eines d’aquí que poden esborrar o canviar dades del servidor: {count}. Amb «Permet sempre» s’executen sense preguntar, en qualsevol mode.',
+  'mcp.perm.batchFull':
+    'Un servidor desa com a màxim {max} permisos propis, i això en faria {count}. No s’ha canviat res: tria per a un grup més petit, o primer torna algunes eines a «Segons el mode».',
+  'mcp.perm.batchNotListed':
+    'El servidor ara no llista algunes d’aquestes eines. No s’ha canviat res: actualitza’n les eines i torna-ho a provar.',
+  'mcp.perm.batchBadName':
+    'No es pot desar cap permís per als noms d’algunes d’aquestes eines. No s’ha canviat res.',
+  'mcp.groupsNote':
+    'Cada eina és només en un grup, el primer que li escau: «Només per a l’aplicació», «Canvien o esborren dades» (amb interfície o sense), «Interactives», «Només lectura». Per això «Permet sempre» a «Interactives» o «Només lectura» mai no cobreix una eina que escriu. El permís d’un grup es posa a cadascuna de les seves eines; una eina canviada per separat fa que el grup sigui «Personalitzat», i una que el servidor afegeixi després comença «Segons el mode».',
+  'mcp.group.all': 'Totes les eines',
+  'mcp.group.app': 'Només per a l’aplicació',
+  'mcp.group.write': 'Canvien o esborren dades',
+  'mcp.group.interactive': 'Interactives',
+  'mcp.group.read': 'Només lectura',
+  'mcp.group.head': '{group} · {count}',
+  'mcp.group.list': 'Les eines d’aquest grup',
+  'mcp.group.shown': 'Coincideixen: {shown} de {count}',
+  'mcp.group.choiceCount': '{choice}: {count}',
+  'mcp.group.effectCount': '{what} ({count})',
+  'mcp.filter': 'Cerca una eina pel nom',
+  'mcp.filterNote':
+    'El filtre només redueix la llista: el permís d’un grup, i «Totes les eines», es continuen posant a cada eina del grup o del servidor, es mostri o no.',
   'mcp.now.assistant': 'Ara, per a l’assistent: {what}',
   'mcp.now.app': 'Ara, per a la seva aplicació: {what}',
   'mcp.effect.runs': 's’executa sense preguntar',

@@ -721,6 +721,32 @@ const da: Catalog = {
   'mcp.perm.kept':
     'Værktøjer, som serveren ikke viser nu, men som har en tilladelse: {count}. Deres “Spørg altid” og “Bloker” gælder igen, hvis den viser dem; en “Tillad altid” forsvinder med sit værktøj.',
   'mcp.perm.forget': 'Glem dem',
+  'mcp.perm.custom': 'Tilpasset',
+  'mcp.perm.forGroup': 'Tilladelse for hvert værktøj i “{group}”',
+  'mcp.perm.forAll': 'Tilladelse for hvert værktøj på serveren {name}',
+  'mcp.perm.warnMany':
+    'Værktøjer her, der kan slette eller ændre data på serveren: {count}. Med “Tillad altid” kører de uden at spørge, i alle tilstande.',
+  'mcp.perm.batchFull':
+    'En server gemmer højst {max} egne tilladelser, og dette ville give {count}. Intet blev ændret: vælg for en mindre gruppe, eller sæt først nogle værktøjer tilbage til “Efter tilstand”.',
+  'mcp.perm.batchNotListed':
+    'Serveren viser ikke nogle af disse værktøjer nu. Intet blev ændret: opdater dens værktøjer, og prøv igen.',
+  'mcp.perm.batchBadName':
+    'Der kan ikke gemmes en tilladelse for nogle af disse værktøjers navne. Intet blev ændret.',
+  'mcp.groupsNote':
+    'Hvert værktøj er kun i én gruppe, den første der passer: “Kun til appen”, “Ændrer eller sletter data” (med brugerflade eller uden), “Interaktive”, “Skrivebeskyttede”. Så “Tillad altid” på “Interaktive” eller “Skrivebeskyttede” dækker aldrig et værktøj, der skriver. En gruppes tilladelse sættes på hvert af dens værktøjer; et værktøj ændret for sig selv gør gruppen “Tilpasset”, og et, serveren tilføjer senere, starter “Efter tilstand”.',
+  'mcp.group.all': 'Alle værktøjer',
+  'mcp.group.app': 'Kun til appen',
+  'mcp.group.write': 'Ændrer eller sletter data',
+  'mcp.group.interactive': 'Interaktive',
+  'mcp.group.read': 'Skrivebeskyttede',
+  'mcp.group.head': '{group} · {count}',
+  'mcp.group.list': 'Værktøjer i denne gruppe',
+  'mcp.group.shown': 'Matcher: {shown} af {count}',
+  'mcp.group.choiceCount': '{choice}: {count}',
+  'mcp.group.effectCount': '{what} ({count})',
+  'mcp.filter': 'Find et værktøj efter navn',
+  'mcp.filterNote':
+    'Filteret gør kun listen kortere: en gruppes tilladelse og “Alle værktøjer” sættes stadig på hvert værktøj i gruppen eller på serveren, vist eller ej.',
   'mcp.now.assistant': 'Nu, for assistenten: {what}',
   'mcp.now.app': 'Nu, for dens app: {what}',
   'mcp.effect.runs': 'kører uden at spørge',

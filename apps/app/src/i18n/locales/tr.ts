@@ -727,6 +727,32 @@ const tr: Catalog = {
   'mcp.perm.kept':
     'Sunucunun şu an listelemediği ama izni saklanan araçlar: {count}. “Her zaman sor” ve “Engelle” ayarları sunucu onları yeniden listelerse yine geçerli olur; “Her zaman izin ver” aracıyla birlikte gider.',
   'mcp.perm.forget': 'Unut',
+  'mcp.perm.custom': 'Özel',
+  'mcp.perm.forGroup': '“{group}” içindeki her araç için izin',
+  'mcp.perm.forAll': '{name} sunucusunun her aracı için izin',
+  'mcp.perm.warnMany':
+    'Burada sunucudaki verileri silebilecek veya değiştirebilecek araçlar: {count}. “Her zaman izin ver” ile her kipte sormadan çalışırlar.',
+  'mcp.perm.batchFull':
+    'Bir sunucu en fazla {max} kendi iznini tutar; bu, sayıyı {count} yapardı. Hiçbir şey değişmedi: daha küçük bir grup için seçin ya da önce bazı araçları “Kipe göre” ayarına geri alın.',
+  'mcp.perm.batchNotListed':
+    'Sunucu şu anda bu araçların bazılarını listelemiyor. Hiçbir şey değişmedi: araçlarını yenileyip yeniden deneyin.',
+  'mcp.perm.batchBadName':
+    'Bu araçların bazılarının adları için izin saklanamaz. Hiçbir şey değişmedi.',
+  'mcp.groupsNote':
+    'Her araç yalnızca tek bir grupta, uyduğu ilk grupta yer alır: “Yalnızca uygulama için”, “Veri değiştirir veya siler” (arayüzlü ya da arayüzsüz), “Etkileşimli”, “Salt okunur”. Bu yüzden “Etkileşimli” ya da “Salt okunur” için “Her zaman izin ver”, yazan bir aracı asla kapsamaz. Bir grubun izni her aracına ayrı ayrı verilir; tek başına değiştirilen bir araç grubu “Özel” yapar, sunucunun sonradan eklediği araç ise “Kipe göre” başlar.',
+  'mcp.group.all': 'Tüm araçlar',
+  'mcp.group.app': 'Yalnızca uygulama için',
+  'mcp.group.write': 'Veri değiştirir veya siler',
+  'mcp.group.interactive': 'Etkileşimli',
+  'mcp.group.read': 'Salt okunur',
+  'mcp.group.head': '{group} · {count}',
+  'mcp.group.list': 'Bu gruptaki araçlar',
+  'mcp.group.shown': 'Eşleşen: {shown} / {count}',
+  'mcp.group.choiceCount': '{choice}: {count}',
+  'mcp.group.effectCount': '{what} ({count})',
+  'mcp.filter': 'Adına göre araç bul',
+  'mcp.filterNote':
+    'Filtre yalnızca listeyi daraltır: bir grubun izni ve “Tüm araçlar”, gösterilsin ya da gösterilmesin, yine grubun ya da sunucunun her aracına verilir.',
   'mcp.now.assistant': 'Şu an, asistan için: {what}',
   'mcp.now.app': 'Şu an, uygulaması için: {what}',
   'mcp.effect.runs': 'sormadan çalışır',

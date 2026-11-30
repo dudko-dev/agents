@@ -724,6 +724,32 @@ const gn: Catalog = {
   'mcp.perm.kept':
     'Tembipuru servidor nohechaukáiva ko’ág̃a ha oñongatúva permiso: {count}. Hese “Eporandu tapiaite” ha “Ejoko” oiko jey ohechaukáramo chupekuéra; “Emoneĩ tapiaite” oho hembipururendive.',
   'mcp.perm.forget': 'Ehesarái chuguikuéra',
+  'mcp.perm.custom': 'Ijeheguáva',
+  'mcp.perm.forGroup': 'Ñemoneĩ opaite herramienta “{group}”-pe guarã',
+  'mcp.perm.forAll': 'Ñemoneĩ opaite herramienta servidor {name} peguarã',
+  'mcp.perm.warnMany':
+    'Herramienta ko’ápe ikatúva omboguete térã omoambue marandu servidor-pe: {count}. “Emoneĩ tapiaite” ndive oiko oporandu’ỹre, opaite reko-pe.',
+  'mcp.perm.batchFull':
+    'Peteĩ servidor oñongatu {max} permiso ijeheguáva peve, ha upéicha oĩta {count}. Mba’eve noñemoambuéi: eiporavo peteĩ aty michĩvévape, térã ejevy raẽ mbovymi herramienta “Reko rupi”-pe.',
+  'mcp.perm.batchNotListed':
+    'Servidor nohechaukái ko’ág̃a mbovymi ko’ã herramienta apytégui. Mba’eve noñemoambuéi: embopyahu umi herramienta ha eha’ã jey.',
+  'mcp.perm.batchBadName':
+    'Ndaikatúi oñeñongatu ñemoneĩ mbovymi ko’ã herramienta réra rehe. Mba’eve noñemoambuéi.',
+  'mcp.groupsNote':
+    'Peteĩteĩ herramienta oĩ peteĩ aty añóme, tenondegua ohupytýva: “Aplicación peguarã añoite”, “Omoambue térã omboguete marandu” (ojehechakuaáva ndive térã ỹre), “Oñomongetáva”, “Oñemoñe’ẽ añoite”. Upévare “Emoneĩ tapiaite” “Oñomongetáva” térã “Oñemoñe’ẽ añoite”-pe ndohupytymo’ãi herramienta ohaíva. Aty ñemoneĩ oñemoĩ peteĩteĩ herramienta-pe; peteĩ herramienta oñemoambuéva ijehegui ojapo aty “Ijeheguáva”, ha servidor omoĩva upe rire oñepyrũ “Reko rupi”.',
+  'mcp.group.all': 'Opaite herramienta',
+  'mcp.group.app': 'Aplicación peguarã añoite',
+  'mcp.group.write': 'Omoambue térã omboguete marandu',
+  'mcp.group.interactive': 'Oñomongetáva',
+  'mcp.group.read': 'Oñemoñe’ẽ añoite',
+  'mcp.group.head': '{group} · {count}',
+  'mcp.group.list': 'Ko aty herramienta-kuéra',
+  'mcp.group.shown': 'Ojojoguáva: {shown} {count}-gui',
+  'mcp.group.choiceCount': '{choice}: {count}',
+  'mcp.group.effectCount': '{what} ({count})',
+  'mcp.filter': 'Eheka herramienta héra rupi',
+  'mcp.filterNote':
+    'Filtro ombomichĩnte lista: aty ñemoneĩ ha “Opaite herramienta” oñemoĩ gueteri peteĩteĩ herramienta aty térã servidor-pe, ojehechaukáramo jepe térã nahániri.',
   'mcp.now.assistant': 'Ko’ágã, pytyvõhára peguarã: {what}',
   'mcp.now.app': 'Ko’ágã, iaplicación peguarã: {what}',
   'mcp.effect.runs': 'oiko oporandu’ỹre',

@@ -50,6 +50,13 @@ const es419: Catalog = {
   'mem.err.full': 'Las notas están llenas. Elimina una para hacer espacio.',
   'mem.err.lessonsFull': 'Las lecciones están llenas. Elimina una para hacer espacio.',
   'bk.res.lessons': 'Lecciones: {added} agregadas, {kept} ya estaban aquí.',
+  'mcp.perm.batchFull': es['mcp.perm.batchFull'].replace('No se ha cambiado', 'No se cambió'),
+  'mcp.perm.batchNotListed': es['mcp.perm.batchNotListed'].replace(
+    'No se ha cambiado',
+    'No se cambió',
+  ),
+  'mcp.perm.batchBadName': es['mcp.perm.batchBadName'].replace('No se ha cambiado', 'No se cambió'),
+  'mcp.groupsNote': es['mcp.groupsNote'].replace('añada', 'agregue'),
 }
 
 export default es419

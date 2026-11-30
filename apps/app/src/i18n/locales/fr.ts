@@ -753,6 +753,32 @@ const fr: Catalog = {
   'mcp.perm.kept':
     'Outils que le serveur ne liste plus et qui gardent une autorisation : {count}. Leurs « Toujours demander » et « Bloquer » s’appliquent de nouveau s’il les liste, alors qu’un « Toujours autoriser » part avec son outil.',
   'mcp.perm.forget': 'Les oublier',
+  'mcp.perm.custom': 'Personnalisé',
+  'mcp.perm.forGroup': 'Autorisation pour chaque outil de « {group} »',
+  'mcp.perm.forAll': 'Autorisation pour chaque outil du serveur {name}',
+  'mcp.perm.warnMany':
+    'Outils ici qui peuvent supprimer ou modifier des données sur le serveur : {count}. Avec « Toujours autoriser », ils s’exécutent sans demander, dans tous les modes.',
+  'mcp.perm.batchFull':
+    'Un serveur garde au plus {max} autorisations propres, et cela en ferait {count}. Rien n’a été modifié : choisissez pour un groupe plus petit, ou remettez d’abord certains outils sur « Selon le mode ».',
+  'mcp.perm.batchNotListed':
+    'Le serveur ne liste plus certains de ces outils. Rien n’a été modifié : actualisez ses outils et réessayez.',
+  'mcp.perm.batchBadName':
+    'Aucune autorisation ne peut être gardée pour les noms de certains de ces outils. Rien n’a été modifié.',
+  'mcp.groupsNote':
+    'Chaque outil est dans un seul groupe, le premier qui lui convient : « Pour l’app uniquement », « Modifient ou suppriment des données » (avec interface ou sans), « Interactifs », « Lecture seule ». Ainsi, « Toujours autoriser » sur « Interactifs » ou « Lecture seule » ne couvre jamais un outil qui écrit. L’autorisation d’un groupe est posée sur chacun de ses outils ; un outil changé à part rend le groupe « Personnalisé », et un outil que le serveur ajoute plus tard commence « Selon le mode ».',
+  'mcp.group.all': 'Tous les outils',
+  'mcp.group.app': 'Pour l’app uniquement',
+  'mcp.group.write': 'Modifient ou suppriment des données',
+  'mcp.group.interactive': 'Interactifs',
+  'mcp.group.read': 'Lecture seule',
+  'mcp.group.head': '{group} · {count}',
+  'mcp.group.list': 'Les outils de ce groupe',
+  'mcp.group.shown': 'Correspondent : {shown} sur {count}',
+  'mcp.group.choiceCount': '{choice} : {count}',
+  'mcp.group.effectCount': '{what} ({count})',
+  'mcp.filter': 'Trouver un outil par son nom',
+  'mcp.filterNote':
+    'Le filtre ne fait que raccourcir la liste : l’autorisation d’un groupe, et « Tous les outils », s’appliquent toujours à chaque outil du groupe ou du serveur, affiché ou non.',
   'mcp.now.assistant': 'Actuellement, pour l’assistant : {what}',
   'mcp.now.app': 'Actuellement, pour son app : {what}',
   'mcp.effect.runs': 's’exécute sans demander',

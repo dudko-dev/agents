@@ -1,13 +1,22 @@
-import { useId, useState, type FormEvent } from 'react'
+import { memo, useDeferredValue, useEffect, useId, useMemo, useState, type FormEvent } from 'react'
 import type { ToolApprovalMode } from '@dudko.dev/agent-web'
 import { useI18n } from '../../i18n/react.tsx'
 import type { MessageKey } from '../../i18n/en.ts'
+import type { Translate } from '../../i18n/format.ts'
 import type { McpManager, McpServerView, McpToolView } from '../../mcp/manager.ts'
 import {
+  TOOL_GROUPS,
   allowNeedsWarning,
+  allowWarningCount,
+  choiceCounts,
+  effectCounts,
   isDestructive,
+  pickerValue,
+  storedChoice,
   toolEffects,
+  toolGroup,
   type ToolEffect,
+  type ToolGroup,
 } from '../../mcp/permissions.ts'
 import {
   MCP_LIMITS,
@@ -231,6 +240,165 @@ const CHOICES: { value: Choice; label: MessageKey }[] = [
   { value: 'ask', label: 'mcp.perm.ask' },
   { value: 'deny', label: 'mcp.perm.deny' },
 ]
+const EFFECTS: ToolEffect[] = ['runs', 'asks', 'blocked']
+
+const GROUP_LABEL: Record<ToolGroup, MessageKey> = {
+  app: 'mcp.group.app',
+  write: 'mcp.group.write',
+  interactive: 'mcp.group.interactive',
+  read: 'mcp.group.read',
+}
+
+/** A group with more tools than this starts closed (its picker works while it is closed). */
+const OPEN_UP_TO = 15
+/** A server that lists more tools than this gets the name filter. */
+const FILTER_FROM = 20
+
+/**
+ * The tool a filter's text finds: by its name, the name the assistant sees (without the server's
+ * prefix, which every one of them has) or its title.
+ */
+const matches = (tool: McpToolView, needle: string, prefix: string): boolean =>
+  tool.name.toLowerCase().includes(needle) ||
+  (tool.key.startsWith(prefix) ? tool.key.slice(prefix.length) : tool.key)
+    .toLowerCase()
+    .includes(needle) ||
+  Boolean(tool.title?.toLowerCase().includes(needle))
+
+/**
+ * What happens now to a set of tools' calls, said as a row says it - with how many of each when
+ * they differ (under "By mode" an app-only group holds reads and writes).
+ */
+const effectsText = (tools: readonly McpToolView[], mode: ToolApprovalMode, t: Translate) => {
+  const { model, app } = effectCounts(tools, mode)
+  const what = (counts: Map<ToolEffect, number>) =>
+    counts.size === 1
+      ? t(EFFECT_LABEL[[...counts.keys()][0]])
+      : EFFECTS.filter((e) => counts.has(e))
+          .map((e) =>
+            t('mcp.group.effectCount', { what: t(EFFECT_LABEL[e]), count: counts.get(e)! }),
+          )
+          .join(', ')
+  return [
+    model.size > 0 ? t('mcp.now.assistant', { what: what(model) }) : '',
+    app.size > 0 ? t('mcp.now.app', { what: what(app) }) : '',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+/**
+ * The permission of several tools at once - a group's, or "All tools" -, in their header: the
+ * same choices as a tool's, and "Custom" - SHOWN (a disabled option) when the tools under it
+ * differ, never chosen. A choice is written on every tool under it that can keep one, as ONE
+ * batch (`setToolPermissions`): refused whole, and said, when it breaks a limit. "Always allow"
+ * over tools that may destroy data names how many first, and is saved only on the second click.
+ * The line says what happens now when the tools hold one choice, the counts of each when not.
+ */
+const PermissionPicker = ({
+  heading,
+  label,
+  kind,
+  tools,
+  record,
+  mode,
+  manager,
+}: {
+  heading: string
+  label: string
+  kind: ToolGroup | 'all'
+  tools: readonly McpToolView[]
+  record: McpServerRecord
+  mode: ToolApprovalMode
+  manager: McpManager
+}) => {
+  const { t } = useI18n()
+  const id = useId()
+  const [warning, setWarning] = useState(0)
+  const [refused, setRefused] = useState<McpProblem | undefined>()
+  const names = tools.map((tool) => tool.name)
+  const value = pickerValue(names, record.toolPermissions)
+  // A tool whose name cannot keep a choice follows the mode (its row says so): left out.
+  const settable = tools.filter((tool) => isStorableToolName(tool.name))
+  const save = (choice: Choice) =>
+    setRefused(
+      manager.setToolPermissions(
+        record.id,
+        new Map(settable.map((tool) => [tool.name, choice === 'mode' ? undefined : choice])),
+      ),
+    )
+  const choose = (choice: Choice) => {
+    const covered = choice === 'allow' ? allowWarningCount(settable, record.toolPermissions) : 0
+    setWarning(covered)
+    if (covered === 0) save(choice)
+  }
+  const line =
+    value === 'custom'
+      ? CHOICES.flatMap((c) => {
+          const count = choiceCounts(names, record.toolPermissions).get(c.value)
+          return count ? [t('mcp.group.choiceCount', { choice: t(c.label), count })] : []
+        }).join(' · ')
+      : effectsText(tools, mode, t)
+  return (
+    <div className="mcp-picker" data-picker={kind} data-permission={value}>
+      <div className="mcp-picker__head">
+        <h3 className="mcp-picker__name">{heading}</h3>
+        <select
+          aria-label={label}
+          aria-describedby={`${id}-line`}
+          className="select select--compact"
+          value={warning > 0 ? 'allow' : value}
+          onChange={(e) => choose(e.target.value as Choice)}
+        >
+          {value === 'custom' && (
+            <option value="custom" disabled>
+              {t('mcp.perm.custom')}
+            </option>
+          )}
+          {CHOICES.map((c) => (
+            <option key={c.value} value={c.value}>
+              {t(c.label)}
+            </option>
+          ))}
+        </select>
+      </div>
+      <p className="hint" id={`${id}-line`} data-effects>
+        {line}
+      </p>
+      {refused && <Problem problem={refused} />}
+      {warning > 0 && (
+        <div className="mcp-tool__warn" role="alert">
+          <p className="error">{t('mcp.perm.warnMany', { count: warning })}</p>
+          <div className="prow__actions">
+            <button
+              type="button"
+              className="btn btn--small btn--danger"
+              onClick={() => {
+                setWarning(0)
+                save('allow')
+              }}
+            >
+              {t('mcp.perm.warnConfirm')}
+            </button>
+            <button type="button" className="btn btn--small" onClick={() => setWarning(0)}>
+              {t('common.cancel')}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+interface ToolRowProps {
+  tool: McpToolView
+  /** The person's stored choice for it (absent: "By mode"). */
+  stored: McpToolPermission | undefined
+  serverId: string
+  appsOn: boolean
+  mode: ToolApprovalMode
+  manager: McpManager
+}
 
 /**
  * One tool of the server's listing: its name as the assistant sees it (or "for the app only"),
@@ -240,22 +408,9 @@ const CHOICES: { value: Choice; label: MessageKey }[] = [
  * stored choice alone. "Always allow" on a tool that may destroy data is said first and saved
  * only on the second click; a choice the list could not keep is refused and the row says why.
  */
-const ToolRow = ({
-  tool,
-  record,
-  mode,
-  manager,
-}: {
-  tool: McpToolView
-  record: McpServerRecord
-  mode: ToolApprovalMode
-  manager: McpManager
-}) => {
+const ToolRowView = ({ tool, stored, serverId, appsOn, mode, manager }: ToolRowProps) => {
   const { t } = useI18n()
   const id = useId()
-  const stored = Object.hasOwn(record.toolPermissions, tool.name)
-    ? record.toolPermissions[tool.name]
-    : undefined
   const [confirming, setConfirming] = useState(false)
   const [refused, setRefused] = useState<McpProblem | undefined>()
   const effects = toolEffects(tool, tool, mode)
@@ -263,7 +418,7 @@ const ToolRow = ({
   const storable = isStorableToolName(tool.name)
   const save = (choice: Choice) =>
     setRefused(
-      manager.setToolPermission(record.id, tool.name, choice === 'mode' ? undefined : choice),
+      manager.setToolPermission(serverId, tool.name, choice === 'mode' ? undefined : choice),
     )
   const choose = (choice: Choice) => {
     if (choice === 'allow' && allowNeedsWarning(tool) && stored !== 'allow') {
@@ -300,7 +455,7 @@ const ToolRow = ({
       </div>
       {tool.title && <span className="small wrap">{tool.title}</span>}
       {tool.description && <span className="muted small wrap">{tool.description}</span>}
-      {tool.app && !record.apps && <span className="hint">{t('mcp.tool.appOff')}</span>}
+      {tool.app && !appsOn && <span className="hint">{t('mcp.tool.appOff')}</span>}
       <div className="mcp-tool__perm">
         <select
           id={`${id}-perm`}
@@ -350,6 +505,237 @@ const ToolRow = ({
         </div>
       )}
     </li>
+  )
+}
+
+const TOOL_FIELDS = [
+  'name',
+  'key',
+  'mounted',
+  'readOnly',
+  'destructive',
+  'appCallable',
+  'app',
+  'title',
+  'description',
+  'rule',
+  'appBlocked',
+  'shared',
+] as const satisfies readonly (keyof McpToolView)[]
+
+/**
+ * A row is drawn again only when something it shows changed: every snapshot is a new object, and
+ * a server can list hundreds of tools - one choice must not redraw all of them.
+ */
+const ToolRow = memo(
+  ToolRowView,
+  (a, b) =>
+    a.stored === b.stored &&
+    a.mode === b.mode &&
+    a.appsOn === b.appsOn &&
+    a.serverId === b.serverId &&
+    a.manager === b.manager &&
+    TOOL_FIELDS.every((f) => a.tool[f] === b.tool[f]),
+)
+
+/** Rows drawn in one go: a group of hundreds comes in batches, one a frame. */
+const ROWS_AT_ONCE = 16
+
+/**
+ * A group's rows, in batches of `ROWS_AT_ONCE` a frame: the page keeps answering while a group of
+ * hundreds of tools opens (all 75 rows in one commit were a 400 ms task on a CPU slowed four
+ * times, as a phone's; in batches the longest was about 55 ms).
+ */
+const GroupRows = ({
+  tools,
+  record,
+  mode,
+  manager,
+}: {
+  tools: readonly McpToolView[]
+  record: McpServerRecord
+  mode: ToolApprovalMode
+  manager: McpManager
+}) => {
+  const [drawn, setDrawn] = useState(ROWS_AT_ONCE)
+  useEffect(() => {
+    if (drawn >= tools.length) return
+    const frame = requestAnimationFrame(() => setDrawn((n) => n + ROWS_AT_ONCE))
+    return () => cancelAnimationFrame(frame)
+  }, [drawn, tools.length])
+  return (
+    <ul role="list">
+      {tools.slice(0, drawn).map((tool) => (
+        <ToolRow
+          key={tool.name}
+          tool={tool}
+          stored={storedChoice(record.toolPermissions, tool.name)}
+          serverId={record.id}
+          appsOn={record.apps}
+          mode={mode}
+          manager={manager}
+        />
+      ))}
+    </ul>
+  )
+}
+
+/**
+ * One group of a server's tools: its header (name and count, its picker, what happens now) and
+ * its tools, collapsible - one with more than `OPEN_UP_TO` starts closed, and its rows are drawn
+ * only while it is open. With a filter, the rows that match (`shown`); the picker still sets the
+ * WHOLE group, and the summary says how many of how many are shown.
+ */
+const ToolGroupSection = ({
+  group,
+  tools,
+  shown,
+  open,
+  onOpen,
+  record,
+  mode,
+  manager,
+}: {
+  group: ToolGroup
+  tools: readonly McpToolView[]
+  shown?: readonly McpToolView[]
+  open: boolean
+  onOpen: (open: boolean) => void
+  record: McpServerRecord
+  mode: ToolApprovalMode
+  manager: McpManager
+}) => {
+  const { t } = useI18n()
+  const name = t(GROUP_LABEL[group])
+  return (
+    <section className="mcp-group" data-group={group} data-count={tools.length}>
+      <PermissionPicker
+        heading={t('mcp.group.head', { group: name, count: tools.length })}
+        label={t('mcp.perm.forGroup', { group: name })}
+        kind={group}
+        tools={tools}
+        record={record}
+        mode={mode}
+        manager={manager}
+      />
+      <details
+        className="mcp-group__list"
+        open={open}
+        onToggle={(e) => {
+          if (e.currentTarget.open !== open) onOpen(e.currentTarget.open)
+        }}
+      >
+        <summary>
+          {shown
+            ? t('mcp.group.shown', { shown: shown.length, count: tools.length })
+            : t('mcp.group.list')}
+        </summary>
+        {open && (
+          // Drawn anew for another filter: its rows come in batches again.
+          <GroupRows
+            key={shown ? `shown:${shown.length}` : 'all'}
+            tools={shown ?? tools}
+            record={record}
+            mode={mode}
+            manager={manager}
+          />
+        )}
+      </details>
+    </section>
+  )
+}
+
+/**
+ * A connected server's tools: "All tools" (one picker for every tool), then the tools in their
+ * groups (`toolGroup`: each tool in one, the risk first) - and, for a server that lists more than
+ * `FILTER_FROM`, a name filter that narrows the rows inside each group and nothing else: a
+ * group's picker and "All tools" still act on the whole group or the whole server, as the card
+ * says under the filter.
+ */
+const ToolsPanel = ({
+  server,
+  mode,
+  manager,
+}: {
+  server: McpServerView
+  mode: ToolApprovalMode
+  manager: McpManager
+}) => {
+  const { t } = useI18n()
+  const id = useId()
+  const { record, tools } = server
+  const [filter, setFilter] = useState('')
+  // Typing stays quick with hundreds of rows: they follow a moment later.
+  const needle = useDeferredValue(filter).trim().toLowerCase()
+  const [open, setOpen] = useState<Partial<Record<ToolGroup, boolean>>>({})
+  const groups = useMemo(
+    () =>
+      TOOL_GROUPS.map((group) => ({
+        group,
+        members: tools.filter((tool) => toolGroup(tool) === group),
+      })).filter((g) => g.members.length > 0),
+    [tools],
+  )
+  const filtering = tools.length > FILTER_FROM && needle !== ''
+  const prefix = `${record.name}__`
+  const onFilter = (text: string) => {
+    setFilter(text)
+    // A group the filter finds a tool in opens; none is closed by it.
+    const typed = text.trim().toLowerCase()
+    if (!typed) return
+    setOpen((was) => {
+      const next = { ...was }
+      for (const { group, members } of groups)
+        if (members.some((tool) => matches(tool, typed, prefix))) next[group] = true
+      return next
+    })
+  }
+  return (
+    <>
+      <p className="hint" data-groups-note>
+        {t('mcp.groupsNote')}
+      </p>
+      {tools.length > 0 && (
+        <PermissionPicker
+          heading={t('mcp.group.head', { group: t('mcp.group.all'), count: tools.length })}
+          label={t('mcp.perm.forAll', { name: record.name })}
+          kind="all"
+          tools={tools}
+          record={record}
+          mode={mode}
+          manager={manager}
+        />
+      )}
+      {tools.length > FILTER_FROM && (
+        <div className="field mcp-filter">
+          <label htmlFor={`${id}-filter`}>{t('mcp.filter')}</label>
+          <input
+            id={`${id}-filter`}
+            className="input"
+            type="search"
+            autoComplete="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            value={filter}
+            onChange={(e) => onFilter(e.target.value)}
+          />
+          <p className="hint">{t('mcp.filterNote')}</p>
+        </div>
+      )}
+      {groups.map(({ group, members }) => (
+        <ToolGroupSection
+          key={group}
+          group={group}
+          tools={members}
+          {...(filtering ? { shown: members.filter((tool) => matches(tool, needle, prefix)) } : {})}
+          open={open[group] ?? members.length <= OPEN_UP_TO}
+          onOpen={(now) => setOpen((was) => ({ ...was, [group]: now }))}
+          record={record}
+          mode={mode}
+          manager={manager}
+        />
+      ))}
+    </>
   )
 }
 
@@ -420,11 +806,7 @@ const ServerRow = ({
         <details className="tools">
           <summary>{t('mcp.tools', { count: server.tools.length })}</summary>
           <p className="hint">{t('mcp.toolsNote', { mode: t(MODE_LABEL[mode]) })}</p>
-          <ul role="list">
-            {server.tools.map((tool) => (
-              <ToolRow key={tool.name} tool={tool} record={record} mode={mode} manager={manager} />
-            ))}
-          </ul>
+          <ToolsPanel server={server} mode={mode} manager={manager} />
           {/* "Always ask" / "Block" kept for tools the server does not list now (fail-safe). */}
           {server.unlisted.length > 0 && (
             <div className="mcp-tool__kept" data-kept={server.unlisted.length}>

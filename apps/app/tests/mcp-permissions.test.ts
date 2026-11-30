@@ -11,14 +11,20 @@ import { MockLanguageModelV4 } from 'ai/test'
 import { CONSENT_RULES, agentRules } from '../src/agent/consent.ts'
 import { McpSchema } from '../src/backup/format.ts'
 import {
+  TOOL_GROUPS,
   allowNeedsWarning,
+  allowWarningCount,
+  choiceCounts,
+  effectCounts,
   guardAppCalls,
   isDestructive,
   mcpToolRules,
+  pickerValue,
   pruneToolPermissions,
   sameConnection,
   strictestOf,
   toolEffects,
+  toolGroup,
   unlistedChoices,
   withoutBlocked,
   type ListedTool,
@@ -28,7 +34,10 @@ import {
   parseRecords,
   parseToolPermissions,
   toolPermissionProblem,
+  toolPermissionsProblem,
+  withToolPermissions,
   type McpServerRecord,
+  type McpToolPermission,
 } from '../src/mcp/servers.ts'
 
 // The person's per-tool permissions for their MCP servers (Settings → MCP servers): a consent
@@ -503,6 +512,169 @@ describe('MCP tool permissions: stored, backed up, followed across tabs', () => 
     assert.equal(sameConnection(a, record({ toolPermissions: { t: 'deny' } })), true)
     assert.equal(sameConnection(a, record({ apps: true, toolPermissions: { t: 'allow' } })), false)
     assert.equal(sameConnection(a, record({ url: 'https://x.example.com/mcp' })), false)
+  })
+})
+
+describe('MCP tool groups (Settings → MCP servers): one group each, a picker over many', () => {
+  test('guard: each tool is in exactly ONE group, the first that fits - the risk first', () => {
+    const of = (over: Partial<ListedTool> & { app?: string }) =>
+      toolGroup({ ...tool('docs', 'x'), ...over })
+    // For the app only comes first, whatever the tool does: the assistant is never offered it.
+    assert.equal(of({ mounted: false, readOnly: false, destructive: true }), 'app')
+    assert.equal(of({ mounted: false, readOnly: true, app: 'ui://docs/app' }), 'app')
+    assert.equal(of({ mounted: false, readOnly: false, app: 'ui://docs/app' }), 'app')
+    // A tool that writes is in "Changes or deletes data" - with an interface too, never in
+    // "Interactive": a group's "Always allow" there must not cover it.
+    assert.equal(of({ readOnly: false, app: 'ui://docs/app' }), 'write')
+    assert.equal(of({ readOnly: false, destructive: false }), 'write')
+    assert.equal(of({ readOnly: false }), 'write')
+    // Read-only: with an interface "Interactive", without "Read-only".
+    assert.equal(of({ readOnly: true, app: 'ui://docs/app' }), 'interactive')
+    assert.equal(of({ readOnly: true }), 'read')
+    // The order the card shows them in is the precedence; every tool lands in one of them.
+    assert.deepEqual(TOOL_GROUPS, ['app', 'write', 'interactive', 'read'])
+    for (const mounted of [true, false])
+      for (const readOnly of [true, false])
+        for (const app of [undefined, 'ui://docs/app'])
+          assert.ok(TOOL_GROUPS.includes(of({ mounted, readOnly, ...(app ? { app } : {}) })))
+  })
+
+  test('guard: "Custom" when the tools under a picker differ - and only then', () => {
+    const choices: Record<string, McpToolPermission> = { a: 'allow', b: 'allow', c: 'ask' }
+    assert.equal(pickerValue(['a', 'b'], choices), 'allow')
+    assert.equal(pickerValue(['a', 'c'], choices), 'custom')
+    // "By mode" is a choice like the others: a tool without one beside an allowed one differs.
+    assert.equal(pickerValue(['a', 'z'], choices), 'custom')
+    assert.equal(pickerValue(['y', 'z'], choices), 'mode')
+    assert.equal(pickerValue([], choices), 'mode')
+    // A choice of a tool outside the set changes nothing of it.
+    assert.equal(pickerValue(['c'], choices), 'ask')
+    // Own keys only: a name of the prototype holds no choice.
+    assert.equal(pickerValue(['toString', 'z'], {}), 'mode')
+    // What a Custom picker says instead of what happens now.
+    assert.deepEqual([...choiceCounts(['a', 'b', 'c', 'y', 'z'], choices)].sort(), [
+      ['allow', 2],
+      ['ask', 1],
+      ['mode', 2],
+    ])
+  })
+
+  test('guard: "Always allow" over a set names how many tools that may delete data it covers', () => {
+    const set = [
+      tool('docs', 'wipe'),
+      tool('docs', 'drop'),
+      tool('docs', 'note', { destructive: false }),
+      // A read-only tool never counts, whatever its hint says.
+      tool('docs', 'peek', { readOnly: true, destructive: true }),
+    ]
+    assert.equal(allowWarningCount(set, {}), 2)
+    // One of them allowed already: the warning still names both it covers.
+    assert.equal(allowWarningCount(set, { wipe: 'allow' }), 2)
+    assert.equal(allowWarningCount(set, { wipe: 'allow', drop: 'deny' }), 2)
+    // Every one of them allowed already (each was warned of): no warning.
+    assert.equal(allowWarningCount(set, { wipe: 'allow', drop: 'allow' }), 0)
+    // None that may delete data: none.
+    assert.equal(allowWarningCount(set.slice(2), {}), 0)
+    assert.equal(allowWarningCount([], {}), 0)
+  })
+
+  test("what a group's line says happens now: how many run, ask or are refused", () => {
+    const mixed = [
+      { ...tool('docs', 'read', { readOnly: true, appCallable: true }), appBlocked: false },
+      { ...tool('docs', 'write', { appCallable: true }), appBlocked: false },
+      { ...tool('docs', 'gone', { mounted: false, appCallable: true }), appBlocked: true },
+    ]
+    const { model, app } = effectCounts(mixed, 'ask-writes')
+    assert.deepEqual([...model].sort(), [
+      ['asks', 1],
+      ['runs', 1],
+    ])
+    assert.deepEqual([...app].sort(), [
+      ['asks', 1],
+      ['blocked', 1],
+      ['runs', 1],
+    ])
+    const ruled = effectCounts(
+      mixed.map((t) => ({ ...t, rule: 'ask' as const })),
+      'autopilot',
+    )
+    assert.deepEqual([...ruled.model], [['asks', 2]])
+  })
+
+  test('guard: a batch is kept or refused WHOLE - the checks of one choice, for every one and for the total', () => {
+    const batch = (entries: [string, McpToolPermission | undefined][]) => new Map(entries)
+    assert.equal(
+      toolPermissionsProblem(
+        {},
+        batch([
+          ['a', 'allow'],
+          ['b', 'deny'],
+        ]),
+      ),
+      undefined,
+    )
+    // One name or value the list could not keep refuses all of it.
+    for (const name of ['x'.repeat(MCP_LIMITS.maxToolNameChars + 1), '', 'a\nb'])
+      assert.deepEqual(
+        toolPermissionsProblem(
+          {},
+          batch([
+            ['ok', 'allow'],
+            [name, 'deny'],
+          ]),
+        ),
+        { key: 'mcp.perm.batchBadName' },
+      )
+    assert.deepEqual(toolPermissionsProblem({}, batch([['ok', 'always' as never]])), {
+      key: 'mcp.perm.batchBadName',
+    })
+    // "By mode" is always possible, whatever the name.
+    assert.equal(toolPermissionsProblem({}, batch([['a\nb', undefined]])), undefined)
+    // The cap, on what the record would hold after ALL of it.
+    const max = MCP_LIMITS.maxToolPermissions
+    const some = Object.fromEntries(
+      Array.from({ length: max - 6 }, (_, i) => [`t${i}`, 'deny' as const]),
+    )
+    const adding = (n: number) =>
+      batch(Array.from({ length: n }, (_, i): [string, McpToolPermission] => [`new${i}`, 'ask']))
+    assert.equal(toolPermissionsProblem(some, adding(6)), undefined)
+    assert.deepEqual(toolPermissionsProblem(some, adding(7)), {
+      key: 'mcp.perm.batchFull',
+      params: { max, count: max + 1 },
+    })
+    // Changing the ones it has never counts twice; a tool set back to "By mode" makes room.
+    const changing = batch(Object.keys(some).map((n): [string, McpToolPermission] => [n, 'allow']))
+    assert.equal(toolPermissionsProblem(some, changing), undefined)
+    assert.equal(
+      toolPermissionsProblem(some, new Map([...adding(7), ['t0', undefined]])),
+      undefined,
+    )
+    // The single choice's check agrees with a batch of one at the cap.
+    const full = { ...some, ...Object.fromEntries([...adding(6)]) } as Record<
+      string,
+      McpToolPermission
+    >
+    assert.ok(toolPermissionProblem(full, 'one_more', 'allow'))
+    assert.ok(toolPermissionsProblem(full, batch([['one_more', 'allow']])))
+  })
+
+  test('a batch written: the others as they were, "By mode" gone, `__proto__` a key of its own', () => {
+    const before: Record<string, McpToolPermission> = { a: 'allow', b: 'ask', c: 'deny' }
+    const next = withToolPermissions(
+      before,
+      new Map<string, McpToolPermission | undefined>([
+        ['b', undefined],
+        ['c', 'allow'],
+        ['__proto__', 'deny'],
+        ['d', 'ask'],
+      ]),
+    )
+    assert.deepEqual(Object.keys(next), ['a', 'c', '__proto__', 'd'])
+    assert.equal(Object.getPrototypeOf(next), Object.prototype)
+    assert.equal(Object.hasOwn(next, '__proto__'), true)
+    assert.deepEqual(before, { a: 'allow', b: 'ask', c: 'deny' })
+    // What it writes, a read keeps whole.
+    assert.deepEqual(parseToolPermissions(JSON.parse(JSON.stringify(next))), next)
   })
 })
 

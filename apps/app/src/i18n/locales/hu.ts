@@ -742,6 +742,31 @@ const hu: Catalog = {
   'mcp.perm.kept':
     'Eszközök, amelyeket a kiszolgáló most nem sorol fel, de engedélyük megmaradt: {count}. A „Mindig kérdez” és a „Letiltás” újra érvényes, ha felsorolja őket; a „Mindig engedélyez” az eszközzel együtt megszűnik.',
   'mcp.perm.forget': 'Elfelejtés',
+  'mcp.perm.custom': 'Egyéni',
+  'mcp.perm.forGroup': 'Engedély a(z) „{group}” csoport minden eszközére',
+  'mcp.perm.forAll': 'Engedély a(z) {name} kiszolgáló minden eszközére',
+  'mcp.perm.warnMany':
+    'Itt lévő eszközök, amelyek adatokat törölhetnek vagy módosíthatnak a szerveren: {count}. A „Mindig engedélyez” beállítással kérdés nélkül futnak, minden módban.',
+  'mcp.perm.batchFull':
+    'Egy kiszolgáló legfeljebb {max} saját engedélyt tart meg, ez pedig {count} lenne. Semmi sem változott: válasszon kisebb csoportra, vagy előbb állítson vissza néhány eszközt „A mód szerint” értékre.',
+  'mcp.perm.batchNotListed':
+    'A kiszolgáló most nem listázza ezen eszközök némelyikét. Semmi sem változott: frissítse az eszközeit, és próbálja újra.',
+  'mcp.perm.batchBadName': 'Néhány eszköz nevéhez nem menthető engedély. Semmi sem változott.',
+  'mcp.groupsNote':
+    'Minden eszköz csak egy csoportban van, az elsőben, amely illik rá: „Csak az alkalmazásnak”, „Adatokat módosítanak vagy törölnek” (felülettel vagy anélkül), „Interaktív”, „Csak olvasás”. Így a „Mindig engedélyez” az „Interaktív” vagy a „Csak olvasás” csoporton soha nem vonatkozik író eszközre. Egy csoport engedélye minden eszközére beállítódik; egy külön módosított eszköz „Egyéni” csoportot eredményez, a kiszolgáló által később hozzáadott eszköz pedig „A mód szerint” indul.',
+  'mcp.group.all': 'Minden eszköz',
+  'mcp.group.app': 'Csak az alkalmazásnak',
+  'mcp.group.write': 'Adatokat módosítanak vagy törölnek',
+  'mcp.group.interactive': 'Interaktív',
+  'mcp.group.read': 'Csak olvasás',
+  'mcp.group.head': '{group} · {count}',
+  'mcp.group.list': 'A csoport eszközei',
+  'mcp.group.shown': 'Egyezik: {shown} / {count}',
+  'mcp.group.choiceCount': '{choice}: {count}',
+  'mcp.group.effectCount': '{what} ({count})',
+  'mcp.filter': 'Eszköz keresése név szerint',
+  'mcp.filterNote':
+    'A szűrő csak szűkíti a listát: a csoport engedélye és a „Minden eszköz” továbbra is a csoport vagy a kiszolgáló minden eszközére vonatkozik, akár látszik, akár nem.',
   'mcp.now.assistant': 'Most, az asszisztensnek: {what}',
   'mcp.now.app': 'Most, az alkalmazásának: {what}',
   'mcp.effect.runs': 'kérdés nélkül fut',

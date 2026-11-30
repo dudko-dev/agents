@@ -613,6 +613,33 @@ They become the core's rules as exact names - never a pattern, never one of the 
 and helpers (`ask_model`) pass the same gate. A choice made while the assistant is answering
 applies from the next message.
 
+**Groups, and one permission for a group or for all tools.** The tools are shown in four groups,
+each tool in exactly one - the first that fits, the risk first:
+
+1. **For the app only**: the assistant is never offered it (a tool whose `_meta.ui.visibility`
+   has no `model`, while the server's apps are on - with its apps off the model is offered such a
+   tool as before, and it is in the group of what it does);
+2. **Changes or deletes data**: any tool that is not read-only, with an interface or not;
+3. **Interactive**: read-only, with an interface (`_meta.ui.resourceUri`);
+4. **Read-only**: read-only, without one.
+
+So "Always allow" on "Interactive" or "Read-only" never covers a tool that writes; a tool's badges
+stay on its row, and an empty group is not shown. Each group's header has its name and count
+("Changes or deletes data · 12"), a picker with a tool's choices, and what happens now under the
+chat's mode (with how many of each when its tools differ); "All tools", above the groups, does the
+same for every tool of the server. A choice there is written on each tool under it, in ONE write
+that passes the checks of a single choice: a tool the server does not list now, a name the list
+could not keep or more than 256 choices on the server refuse the WHOLE batch, said in words, and
+nothing changes - so "Always allow" on all of a server with 300 tools is refused, while a group, or
+"By mode" on all of them, works. "Always allow" over tools that may delete data says first how many
+it covers, and is saved only on the second click. A picker shows **Custom** - shown, never a choice
+- when the tools under it differ: after one was changed on its own, or when the server lists a new
+tool, which starts "By mode". Nothing of a group is stored: only each tool's choice, kept, synced,
+pruned and backed up as above. A group of more than 15 tools starts closed (its picker works while
+it is closed) and its rows are drawn a few at a time; a server with more than 20 tools gets a name
+filter that narrows the rows inside each group - and only them: a group's picker and "All tools"
+still set every tool of the group or of the server, as the card says under the filter.
+
 **A server you add is your choice.** The assistant can call its tools, and what it passes to a
 tool goes to that server.
 

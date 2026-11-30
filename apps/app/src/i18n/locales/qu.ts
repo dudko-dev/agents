@@ -748,6 +748,32 @@ const qu: Catalog = {
   'mcp.perm.kept':
     'Servidorpa kunan mana sutinchasqan llamk’anakuna, saqillayninta waqaychaqkuna: {count}. “Sapa kuti tapuy” “Hark’ay” nisqankuna wakmanta llamk’an sutinchaptinqa; “Sapa kuti saqillay”-qa llamk’ananwan chinkan.',
   'mcp.perm.forget': 'Qunqay',
+  'mcp.perm.custom': 'Kikinchasqa',
+  'mcp.perm.forGroup': '“{group}”-pi sapa herramientapaq saqillay',
+  'mcp.perm.forAll': '{name} servidorpa sapa herramientanpaq saqillay',
+  'mcp.perm.warnMany':
+    'Kaypi herramientakuna servidorpi willakuykunata pichanman utaq t’ikranmanmi: {count}. “Sapa kuti saqillay” nisqawanqa mana tapuspa llamk’anku, tukuy kamachiypi.',
+  'mcp.perm.batchFull':
+    'Huk servidorqa {max} kikin saqillaykunallatam waqaychan, kayqa {count} kanman. Manam imapas t’ikrakurqanchu: aswan huch’uy huñupaq akllay, utaq ñawpaqta wakin herramientakunata “Kamachiy hina”-man kutichiy.',
+  'mcp.perm.batchNotListed':
+    'Servidorqa kunanqa manam wakin kay herramientakunata rikuchinchu. Manam imapas t’ikrakurqanchu: herramientankunata musuqchay, hinaspa wakmanta ruray.',
+  'mcp.perm.batchBadName':
+    'Wakin kay herramientakunap sutinpaqqa manam saqillayta waqaychayta atikunchu. Manam imapas t’ikrakurqanchu.',
+  'mcp.groupsNote':
+    'Sapa herramientaqa huk huñullapim, ñawpaq tupaqpi: “Aplicacionpaqlla”, “Willakuykunata t’ikran utaq pichan” (rikuchikuyniyuq utaq mana), “Rimanakuq”, “Ñawinchanallapaq”. Chaymi “Sapa kuti saqillay” “Rimanakuq” utaq “Ñawinchanallapaq” huñupi manam hayk’appas qillqaq herramientata hap’inchu. Huñup saqillayninqa sapa herramientanpi churakun; sapallan t’ikrasqa herramienta huñuta “Kikinchasqa” ruran, servidorpa qhipaman yapasqanmi “Kamachiy hina” qallarin.',
+  'mcp.group.all': 'Tukuy herramientakuna',
+  'mcp.group.app': 'Aplicacionpaqlla',
+  'mcp.group.write': 'Willakuykunata t’ikran utaq pichan',
+  'mcp.group.interactive': 'Rimanakuq',
+  'mcp.group.read': 'Ñawinchanallapaq',
+  'mcp.group.head': '{group} · {count}',
+  'mcp.group.list': 'Kay huñupi herramientakuna',
+  'mcp.group.shown': 'Tupaq: {shown} {count}manta',
+  'mcp.group.choiceCount': '{choice}: {count}',
+  'mcp.group.effectCount': '{what} ({count})',
+  'mcp.filter': 'Sutinwan herramientata maskay',
+  'mcp.filterNote':
+    'Filtroqa listallatam huch’uyachin: huñup saqillaynin, “Tukuy herramientakuna” nisqapas, huñup utaq servidorpa sapa herramientanpim churakullanku, rikukuptinpas mana rikukuptinpas.',
   'mcp.now.assistant': 'Kunan, yanapaqpaq: {what}',
   'mcp.now.app': 'Kunan, aplicacionninpaq: {what}',
   'mcp.effect.runs': 'mana tapuspa llamk’an',

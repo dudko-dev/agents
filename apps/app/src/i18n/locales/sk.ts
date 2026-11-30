@@ -731,6 +731,32 @@ const sk: Catalog = {
   'mcp.perm.kept':
     'Nástroje, ktoré server teraz neuvádza, ale majú uložené povolenie: {count}. Ich „Vždy sa pýtať“ a „Zablokovať“ znova platia, ak ich uvedie; „Vždy povoliť“ zmizne so svojím nástrojom.',
   'mcp.perm.forget': 'Zabudnúť ich',
+  'mcp.perm.custom': 'Vlastné',
+  'mcp.perm.forGroup': 'Povolenie pre každý nástroj v skupine „{group}“',
+  'mcp.perm.forAll': 'Povolenie pre každý nástroj servera {name}',
+  'mcp.perm.warnMany':
+    'Nástroje tu, ktoré môžu na serveri mazať alebo meniť údaje: {count}. S „Vždy povoliť“ sa spustia bez pýtania v každom režime.',
+  'mcp.perm.batchFull':
+    'Server si drží najviac {max} vlastných povolení a takto by ich bolo {count}. Nič sa nezmenilo: vyberte pre menšiu skupinu alebo najprv vráťte niektoré nástroje na „Podľa režimu“.',
+  'mcp.perm.batchNotListed':
+    'Server teraz niektoré z týchto nástrojov neuvádza. Nič sa nezmenilo: obnovte jeho nástroje a skúste to znova.',
+  'mcp.perm.batchBadName':
+    'Pre názvy niektorých z týchto nástrojov nemožno povolenie uložiť. Nič sa nezmenilo.',
+  'mcp.groupsNote':
+    'Každý nástroj je len v jednej skupine, v prvej, ktorá sedí: „Len pre aplikáciu“, „Menia alebo mažú údaje“ (s rozhraním aj bez), „Interaktívne“, „Len na čítanie“. „Vždy povoliť“ pri skupine „Interaktívne“ alebo „Len na čítanie“ preto nikdy nezahrnie nástroj, ktorý zapisuje. Povolenie skupiny sa nastaví každému jej nástroju; nástroj zmenený samostatne urobí zo skupiny „Vlastné“ a ten, ktorý server pridá neskôr, začína na „Podľa režimu“.',
+  'mcp.group.all': 'Všetky nástroje',
+  'mcp.group.app': 'Len pre aplikáciu',
+  'mcp.group.write': 'Menia alebo mažú údaje',
+  'mcp.group.interactive': 'Interaktívne',
+  'mcp.group.read': 'Len na čítanie',
+  'mcp.group.head': '{group} · {count}',
+  'mcp.group.list': 'Nástroje v tejto skupine',
+  'mcp.group.shown': 'Zodpovedá: {shown} z {count}',
+  'mcp.group.choiceCount': '{choice}: {count}',
+  'mcp.group.effectCount': '{what} ({count})',
+  'mcp.filter': 'Nájsť nástroj podľa názvu',
+  'mcp.filterNote':
+    'Filter len zužuje zoznam: povolenie skupiny aj „Všetky nástroje“ sa naďalej nastavia každému nástroju skupiny alebo servera, či je zobrazený, alebo nie.',
   'mcp.now.assistant': 'Teraz pre asistenta: {what}',
   'mcp.now.app': 'Teraz pre jeho aplikáciu: {what}',
   'mcp.effect.runs': 'spustí sa bez pýtania',

@@ -42,10 +42,13 @@ import {
   newServer,
   oauthRedirectUrl,
   toolPermissionProblem,
+  toolPermissionsProblem,
+  withToolPermissions,
   type McpProblem,
   type McpServerRecord,
   type McpToolPermission,
   type NewServerInput,
+  type ToolPermissionChanges,
 } from './servers.ts'
 
 export type McpStatus = 'off' | 'connecting' | 'connected' | 'needs-authorization' | 'error'
@@ -555,21 +558,52 @@ export class McpManager {
       return { key: 'mcp.perm.notListed' }
     const problem = toolPermissionProblem(record.toolPermissions, tool, permission)
     if (problem) return problem
-    const next: Record<string, McpToolPermission> = Object.fromEntries(
-      Object.entries(record.toolPermissions).filter(([name]) => name !== tool),
-    )
     // Defined as data: a tool named `__proto__` is a key of its own, never the prototype.
-    if (permission)
-      Object.defineProperty(next, tool, {
-        value: permission,
-        enumerable: true,
-        writable: true,
-        configurable: true,
-      })
+    this.writeChoices(
+      id,
+      withToolPermissions(record.toolPermissions, new Map([[tool, permission]])),
+    )
+    return undefined
+  }
+
+  /**
+   * Several tools' permissions at once - a group's picker, or "All tools" (Settings → MCP
+   * servers) - as ONE write, by each tool's own name in THIS record (`undefined` = "By mode").
+   * The checks of `setToolPermission`, for the whole batch: every tool one the server lists now,
+   * every choice one the list can keep, and what the record would hold after all of them within
+   * the cap (`toolPermissionsProblem`). A batch that fails any of them is refused WHOLE - nothing
+   * written, the problem returned for the card to say. The list is read again first (`sync`), so
+   * another tab's change is kept, and that tab follows this write as any other (a change of
+   * permissions only: the agent is built again, the connection stays). Nothing of a group is
+   * stored: a tool the server lists later starts "By mode".
+   */
+  setToolPermissions(id: string, changes: ToolPermissionChanges): McpProblem | undefined {
+    this.sync()
+    const record = this.records.find((r) => r.id === id)
+    const listed = this.live.get(id)?.listed
+    if (!record || !listed) return { key: 'mcp.perm.batchNotListed' }
+    const names = new Set(listed.map((t) => t.name))
+    for (const name of changes.keys())
+      if (!names.has(name)) return { key: 'mcp.perm.batchNotListed' }
+    const problem = toolPermissionsProblem(record.toolPermissions, changes)
+    if (problem) return problem
+    const next = withToolPermissions(record.toolPermissions, changes)
+    // Nothing changes (every tool holds that choice already): nothing to write.
+    const before = Object.entries(record.toolPermissions)
+    if (
+      before.length === Object.keys(next).length &&
+      before.every(([n, c]) => Object.hasOwn(next, n) && next[n] === c)
+    )
+      return undefined
+    this.writeChoices(id, next)
+    return undefined
+  }
+
+  /** The record's tool permissions replaced, written once, and the agent built again. */
+  private writeChoices(id: string, next: Record<string, McpToolPermission>): void {
     this.records = this.records.map((r) => (r.id === id ? { ...r, toolPermissions: next } : r))
     writeRecords(this.records)
     this.publish(true)
-    return undefined
   }
 
   /**

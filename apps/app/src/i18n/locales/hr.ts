@@ -737,6 +737,32 @@ const hr: Catalog = {
   'mcp.perm.kept':
     'Alati koje poslužitelj sada ne navodi, a koji čuvaju dopuštenje: {count}. Njihovi „Uvijek pitaj” i „Blokiraj” ponovno vrijede ako ih navede; „Uvijek dopusti” nestaje sa svojim alatom.',
   'mcp.perm.forget': 'Zaboravi ih',
+  'mcp.perm.custom': 'Prilagođeno',
+  'mcp.perm.forGroup': 'Dopuštenje za svaki alat u „{group}”',
+  'mcp.perm.forAll': 'Dopuštenje za svaki alat poslužitelja {name}',
+  'mcp.perm.warnMany':
+    'Alati ovdje koji mogu brisati ili mijenjati podatke na poslužitelju: {count}. Uz „Uvijek dopusti” rade bez pitanja, u svakom načinu.',
+  'mcp.perm.batchFull':
+    'Poslužitelj čuva najviše {max} vlastitih dopuštenja, a ovako bi ih bilo {count}. Ništa nije promijenjeno: odaberite za manju skupinu ili najprije vratite neke alate na „Prema načinu”.',
+  'mcp.perm.batchNotListed':
+    'Poslužitelj sada ne navodi neke od ovih alata. Ništa nije promijenjeno: osvježite njegove alate i pokušajte ponovno.',
+  'mcp.perm.batchBadName':
+    'Za nazive nekih od ovih alata ne može se spremiti dopuštenje. Ništa nije promijenjeno.',
+  'mcp.groupsNote':
+    'Svaki je alat u samo jednoj skupini, prvoj koja mu odgovara: „Samo za aplikaciju”, „Mijenjaju ili brišu podatke” (sa sučeljem ili bez), „Interaktivni”, „Samo čitanje”. Zato „Uvijek dopusti” za „Interaktivni” ili „Samo čitanje” nikad ne obuhvaća alat koji piše. Dopuštenje skupine postavlja se svakom njezinom alatu; alat promijenjen zasebno čini skupinu „Prilagođeno”, a onaj koji poslužitelj doda kasnije počinje s „Prema načinu”.',
+  'mcp.group.all': 'Svi alati',
+  'mcp.group.app': 'Samo za aplikaciju',
+  'mcp.group.write': 'Mijenjaju ili brišu podatke',
+  'mcp.group.interactive': 'Interaktivni',
+  'mcp.group.read': 'Samo čitanje',
+  'mcp.group.head': '{group} · {count}',
+  'mcp.group.list': 'Alati u ovoj skupini',
+  'mcp.group.shown': 'Odgovara: {shown} od {count}',
+  'mcp.group.choiceCount': '{choice}: {count}',
+  'mcp.group.effectCount': '{what} ({count})',
+  'mcp.filter': 'Pronađi alat po nazivu',
+  'mcp.filterNote':
+    'Filtar samo sužava popis: dopuštenje skupine i „Svi alati” i dalje se postavljaju svakom alatu skupine ili poslužitelja, prikazan ili ne.',
   'mcp.now.assistant': 'Sada, za asistenta: {what}',
   'mcp.now.app': 'Sada, za njegovu aplikaciju: {what}',
   'mcp.effect.runs': 'radi bez pitanja',

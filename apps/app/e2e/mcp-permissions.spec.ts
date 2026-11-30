@@ -22,11 +22,29 @@ test.afterEach(async () => {
 
 const row = (page: Page, name: string) => page.locator(`[data-mcp="${name}"]`)
 const toolOf = (page: Page, key: string) => row(page, 'docs').locator(`[data-tool="${key}"]`)
+/** The server card's list of tools opened (each group inside it has a summary of its own). */
+const openTools = (server: Locator) => server.locator('details.tools > summary').click()
 
 const render = async (page: Page, name: string, top: Locator) => {
   for (const width of [320, 390, 1280]) {
     await page.setViewportSize({ width, height: width === 1280 ? 900 : 844 })
-    await top.evaluate((el) => el.scrollIntoView({ block: 'start' }))
+    // At the top of the screen, below whatever stays on it (the header, and the tabs on a wide
+    // one): scrolled back until the element itself is what is drawn at its top edge.
+    await top.evaluate((el) => {
+      el.scrollIntoView({ block: 'start' })
+      let box: Element | null = el.parentElement
+      const scrolls = (e: Element) =>
+        e.scrollHeight > e.clientHeight && /auto|scroll/.test(getComputedStyle(e).overflowY)
+      while (box && !scrolls(box)) box = box.parentElement
+      const scroller = box ?? document.scrollingElement
+      for (let i = 0; i < 40; i++) {
+        const r = el.getBoundingClientRect()
+        const hit = document.elementFromPoint(r.left + 4, Math.max(r.top + 2, 0))
+        if (hit && el.contains(hit)) break
+        scroller?.scrollBy(0, -16)
+      }
+      scroller?.scrollBy(0, -8)
+    })
     expect(await sidewaysScroll(page), `${name} at ${width}`).toBe(0)
     if (!RENDERS) continue
     mkdirSync(RENDERS, { recursive: true })
@@ -78,7 +96,7 @@ test('every tool the server lists, with its badges - the app-only one too; Refre
   await expect(docs.getByRole('button', { name: 'Connect again' })).toHaveCount(0)
   // What Refresh does is on the screen (a tooltip is not seen on a phone).
   await expect(docs.locator('[data-refresh-hint]')).toContainText('over the same connection')
-  await docs.locator('summary').click()
+  await openTools(docs)
 
   // Apps off: every tool is the model's (as before), and the one with an interface says it is
   // not shown.
@@ -104,7 +122,7 @@ test('every tool the server lists, with its badges - the app-only one too; Refre
   await docs.getByRole('switch', { name: 'Apps of the server docs' }).check()
   await expect(docs.getByRole('status')).toHaveText('Connected')
   // Connected again: the list is drawn anew, closed.
-  await docs.locator('summary').click()
+  await openTools(docs)
   await expect(docs.locator('.mcp-tool')).toHaveCount(10)
   const refresh = toolOf(page, 'docs__flights_refresh')
   await expect(refresh).toContainText('for the app only')
@@ -178,7 +196,7 @@ test('per tool: "Always allow" on a write runs without a card in Ask; "Always as
   await start(page)
   await addDocs(page, server.url)
   const docs = row(page, 'docs')
-  await docs.locator('summary').click()
+  await openTools(docs)
 
   // "Always allow" on a destructive tool: said first, saved on the second click.
   await toolOf(page, 'docs__echo').getByLabel('Permission for echo').selectOption('allow')
@@ -212,7 +230,7 @@ test('per tool: "Always allow" on a write runs without a card in Ask; "Always as
 
   // The row follows the chat's mode.
   await openMcp(page)
-  await docs.locator('summary').click()
+  await openTools(docs)
   await expect(docs).toContainText('now: Auto')
   await expect(toolOf(page, 'docs__boom')).toHaveAttribute('data-model', 'runs')
   // Block: the model's next request carries no such tool.
@@ -235,7 +253,281 @@ test('per tool: "Always allow" on a write runs without a card in Ask; "Always as
   await page.reload()
   await openMcp(page)
   await expect(row(page, 'docs').getByRole('status')).toHaveText('Connected')
-  await row(page, 'docs').locator('summary').click()
+  await openTools(row(page, 'docs'))
   await expect(toolOf(page, 'docs__echo')).toHaveAttribute('data-permission', 'deny')
   await expect(toolOf(page, 'docs__secret')).toHaveAttribute('data-permission', 'ask')
+})
+
+// ── Groups: a picker per group and one for all tools (Settings → MCP servers) ──────────────
+
+const groupOf = (page: Page, group: string) => row(page, 'docs').locator(`[data-group="${group}"]`)
+const pickerOf = (page: Page, kind: string) => row(page, 'docs').locator(`[data-picker="${kind}"]`)
+/** Each row's stored choice, in order. */
+const permissions = (rows: Locator) =>
+  rows.locator('.mcp-tool').evaluateAll((els) => els.map((e) => e.getAttribute('data-permission')))
+const GROUP_LABELS: Record<string, string> = {
+  app: 'For the app only',
+  write: 'Changes or deletes data',
+  interactive: 'Interactive',
+  read: 'Read-only',
+}
+const groupPicker = (page: Page, group: string) =>
+  pickerOf(page, group).getByLabel(`Permission for every tool in “${GROUP_LABELS[group]}”`)
+
+test('groups: each tool in the first group that fits, the risk first; a group’s choice sets each of its tools, one changed on its own makes it “Custom”; “All tools” sets every tool', async ({
+  page,
+}) => {
+  server = await startLocalMcpServer({ cors: '*', appTools: true })
+  await mockGemini(page, () => ({ text: 'ok' }))
+  await start(page)
+  await addDocs(page, server.url)
+  const docs = row(page, 'docs')
+  // Apps on: the app-only tools are not offered to the assistant - "For the app only".
+  await docs.getByRole('switch', { name: 'Apps of the server docs' }).check()
+  await expect(docs.getByRole('status')).toHaveText('Connected')
+  await openTools(docs)
+  const groups = docs.locator('[data-group]')
+  await expect(groups).toHaveCount(4)
+  expect(
+    await groups.evaluateAll((els) =>
+      els.map((e) => [e.getAttribute('data-group'), e.querySelector('h3')?.textContent]),
+    ),
+  ).toEqual([
+    ['app', 'For the app only · 3'],
+    ['write', 'Changes or deletes data · 4'],
+    ['interactive', 'Interactive · 2'],
+    ['read', 'Read-only · 1'],
+  ])
+  await expect(pickerOf(page, 'all').locator('h3')).toHaveText('All tools · 10')
+  await expect(docs.locator('[data-groups-note]')).toContainText(
+    'So “Always allow” on “Interactive” or “Read-only” never covers a tool that writes.',
+  )
+  // The first group that fits: an app-only tool that deletes is the app's; a write with an
+  // interface is a write; badges stay on the rows.
+  const inGroup = (group: string, name: string) =>
+    groupOf(page, group).locator(`[data-tool-name="${name}"]`)
+  await expect(inGroup('app', 'flights.cancel')).toHaveCount(1)
+  await expect(inGroup('app', 'flights.cancel').locator('[data-badge="destructive"]')).toHaveCount(
+    1,
+  )
+  await expect(inGroup('write', 'flights.book')).toHaveCount(1)
+  await expect(inGroup('write', 'flights.book').locator('[data-badge="app"]')).toHaveCount(1)
+  await expect(inGroup('interactive', 'flights.search')).toHaveCount(1)
+  // A `ui://` page that is not an app is still an interface: read-only with one is interactive.
+  await expect(inGroup('interactive', 'flights.bad')).toHaveCount(1)
+  await expect(inGroup('read', 'secret')).toHaveCount(1)
+  // What happens now, per group, under Ask (the default) - with how many when they differ.
+  await expect(pickerOf(page, 'write').locator('[data-effects]')).toHaveText(
+    'Now, for the assistant: asks you first · Now, for its app: asks you first',
+  )
+  await expect(pickerOf(page, 'app').locator('[data-effects]')).toHaveText(
+    'Now, for its app: runs without asking (1), asks you first (2)',
+  )
+  await render(page, 'mcp-groups', docs.locator('details.tools > summary'))
+
+  // A group's choice: each of its tools, nothing else.
+  await groupPicker(page, 'interactive').selectOption('ask')
+  const interactive = pickerOf(page, 'interactive')
+  await expect(interactive).toHaveAttribute('data-permission', 'ask')
+  expect(await permissions(groupOf(page, 'interactive'))).toEqual(['ask', 'ask'])
+  expect(await permissions(groupOf(page, 'write'))).toEqual(['mode', 'mode', 'mode', 'mode'])
+  expect(await permissions(groupOf(page, 'read'))).toEqual(['mode'])
+  await expect(interactive.locator('[data-effects]')).toHaveText(
+    'Now, for the assistant: asks you first · Now, for its app: asks you first',
+  )
+  // One of them changed on its own: "Custom" - shown, not a choice; the line gives the counts.
+  await toolOf(page, 'docs__flights_search')
+    .getByLabel('Permission for flights.search')
+    .selectOption('deny')
+  await expect(interactive).toHaveAttribute('data-permission', 'custom')
+  await expect(groupPicker(page, 'interactive')).toHaveValue('custom')
+  await expect(interactive.locator('option[value="custom"]')).toHaveText('Custom')
+  await expect(interactive.locator('option[value="custom"]')).toBeDisabled()
+  await expect(interactive.locator('[data-effects]')).toHaveText('Always ask: 1 · Block: 1')
+  await expect(pickerOf(page, 'all')).toHaveAttribute('data-permission', 'custom')
+  await expect(pickerOf(page, 'write')).toHaveAttribute('data-permission', 'mode')
+  await render(page, 'mcp-group-custom', groupOf(page, 'interactive'))
+  // Back to one choice from Custom.
+  await groupPicker(page, 'interactive').selectOption('mode')
+  expect(await permissions(groupOf(page, 'interactive'))).toEqual(['mode', 'mode'])
+  await expect(interactive.locator('option[value="custom"]')).toHaveCount(0)
+
+  // "All tools": every tool of the server at once.
+  const all = pickerOf(page, 'all').getByLabel('Permission for every tool of docs')
+  await all.selectOption('deny')
+  expect(await permissions(docs)).toEqual(Array(10).fill('deny'))
+  for (const group of Object.keys(GROUP_LABELS))
+    await expect(pickerOf(page, group)).toHaveAttribute('data-permission', 'deny')
+  await expect(toolOf(page, 'docs__echo')).toHaveAttribute('data-model', 'blocked')
+  await expect(toolOf(page, 'docs__flights_refresh')).toHaveAttribute('data-app', 'blocked')
+  // Stored per tool: a reload shows them as they were.
+  await page.reload()
+  await openMcp(page)
+  await expect(row(page, 'docs').getByRole('status')).toHaveText('Connected')
+  await openTools(row(page, 'docs'))
+  expect(await permissions(row(page, 'docs'))).toEqual(Array(10).fill('deny'))
+  await expect(pickerOf(page, 'all')).toHaveAttribute('data-permission', 'deny')
+})
+
+test('a group’s “Always allow” names first how many of its tools may delete data; the agent then runs them without a card; “All tools” → “Block” takes all of them away; a tool added later starts “By mode”', async ({
+  page,
+}) => {
+  server = await startLocalMcpServer({ cors: '*' })
+  server.addTool('notes_add', { annotations: { readOnlyHint: false, destructiveHint: false } })
+  const { calls } = await mockGemini(page, (c: GeminiCall) => {
+    if (c.stage === 'planner') return plan('Use the server')
+    if (c.stage !== 'executor') return { text: 'Done.' }
+    if (/write it/.test(c.user) && !c.functionResponses.some((r) => r.name === 'docs__echo'))
+      return { call: { name: 'docs__echo', args: { text: 'hi' } } }
+    return { text: 'Called.' }
+  })
+  await start(page)
+  await addDocs(page, server.url)
+  const docs = row(page, 'docs')
+  await openTools(docs)
+  const write = pickerOf(page, 'write')
+  await expect(write.locator('h3')).toHaveText('Changes or deletes data · 3')
+
+  // Two of its three tools may delete data: said first, nothing saved yet.
+  await groupPicker(page, 'write').selectOption('allow')
+  const warning = write.getByRole('alert')
+  await expect(warning).toContainText(
+    'Tools here that may delete or change data on the server: 2. With “Always allow” they run without asking, in every mode.',
+  )
+  expect(await permissions(groupOf(page, 'write'))).toEqual(['mode', 'mode', 'mode'])
+  await render(page, 'mcp-group-warning', groupOf(page, 'write'))
+  await warning.getByRole('button', { name: 'Cancel' }).click()
+  await expect(write).toHaveAttribute('data-permission', 'mode')
+  await expect(groupPicker(page, 'write')).toHaveValue('mode')
+  await groupPicker(page, 'write').selectOption('allow')
+  await write.getByRole('button', { name: 'Allow anyway' }).click()
+  expect(await permissions(groupOf(page, 'write'))).toEqual(['allow', 'allow', 'allow'])
+  await expect(toolOf(page, 'docs__echo')).toHaveAttribute('data-model', 'runs')
+  // Nothing in "Read-only" may delete data: no warning.
+  await groupPicker(page, 'read').selectOption('allow')
+  await expect(pickerOf(page, 'read').getByRole('alert')).toHaveCount(0)
+  await expect(pickerOf(page, 'read')).toHaveAttribute('data-permission', 'allow')
+
+  // The agent's rules changed: under Ask, the write runs without a card.
+  await page.getByRole('button', { name: 'Back to the chat' }).click()
+  await send(page, 'write it')
+  await expect(answer(page)).toHaveText('Done.')
+  await expect(page.locator('.awr-approval')).toHaveCount(0)
+  expect(server.calls.map((c) => c.name)).toEqual(['echo'])
+
+  // "All tools" → "Block": the model's next request carries none of the server's tools.
+  await openMcp(page)
+  await openTools(docs)
+  await pickerOf(page, 'all').getByLabel('Permission for every tool of docs').selectOption('deny')
+  expect(await permissions(docs)).toEqual(['deny', 'deny', 'deny', 'deny'])
+  await page.getByRole('button', { name: 'Back to the chat' }).click()
+  const before = calls.length
+  await send(page, 'write it')
+  await expect(page.locator('.awr-msg--assistant .awr-msg__bubble')).toHaveCount(2)
+  await expect(answer(page)).toHaveText('Done.')
+  const later = calls.slice(before).filter((c) => c.stage === 'executor')
+  expect(later.length).toBeGreaterThan(0)
+  for (const c of later) expect(c.tools.filter((t) => t.startsWith('docs__'))).toEqual([])
+  expect(server.calls.map((c) => c.name)).toEqual(['echo'])
+
+  // A tool the server lists later starts "By mode" (no group rule is stored): its group, and
+  // "All tools", show "Custom".
+  server.addTool('notes_wipe')
+  await openMcp(page)
+  await openTools(docs)
+  await docs.getByRole('button', { name: 'Refresh tools' }).click()
+  await expect(toolOf(page, 'docs__notes_wipe')).toHaveAttribute('data-permission', 'mode')
+  await expect(write).toHaveAttribute('data-permission', 'custom')
+  await expect(write.locator('[data-effects]')).toHaveText('By mode: 1 · Block: 3')
+  await expect(pickerOf(page, 'all')).toHaveAttribute('data-permission', 'custom')
+  await expect(pickerOf(page, 'read')).toHaveAttribute('data-permission', 'deny')
+})
+
+test('300 tools: a group over 15 starts closed and its picker works closed; the filter narrows the rows, never what a picker sets; over the cap, “All tools” is refused whole', async ({
+  page,
+}) => {
+  server = await startLocalMcpServer({ cors: '*' })
+  const ui = (visibility?: string[]) => ({
+    ui: { resourceUri: 'ui://bulk/view.html', ...(visibility ? { visibility } : {}) },
+  })
+  // 297 of its own beside echo, secret and boom: reads, writes, interactive and app-only ones.
+  for (let i = 0; i < 297; i++) {
+    const name = `tool_${String(i).padStart(3, '0')}`
+    const kind = i % 4
+    if (kind === 0) server.addTool(name, { annotations: { readOnlyHint: true } })
+    else if (kind === 1) server.addTool(name)
+    else if (kind === 2) server.addTool(name, { annotations: { readOnlyHint: true }, meta: ui() })
+    else
+      server.addTool(name, {
+        annotations: { readOnlyHint: i % 8 === 3 },
+        meta: ui(['app']),
+      })
+  }
+  await mockGemini(page, () => ({ text: 'ok' }))
+  await start(page)
+  await addDocs(page, server.url)
+  const docs = row(page, 'docs')
+  await docs.getByRole('switch', { name: 'Apps of the server docs' }).check()
+  await expect(docs.getByRole('status')).toHaveText('Connected')
+  await openTools(docs)
+  await expect(pickerOf(page, 'all').locator('h3')).toHaveText('All tools · 300')
+  expect(
+    await docs.locator('[data-group] h3').evaluateAll((els) => els.map((e) => e.textContent)),
+  ).toEqual([
+    'For the app only · 74',
+    'Changes or deletes data · 76',
+    'Interactive · 74',
+    'Read-only · 76',
+  ])
+  // Every group is over 15: closed, and none of its rows drawn.
+  for (const group of Object.keys(GROUP_LABELS))
+    expect(
+      await groupOf(page, group)
+        .locator('details')
+        .evaluate((d) => (d as HTMLDetailsElement).open),
+    ).toBe(false)
+  await expect(docs.locator('.mcp-tool')).toHaveCount(0)
+  // A closed group's picker works.
+  await groupPicker(page, 'read').selectOption('ask')
+  await expect(pickerOf(page, 'read')).toHaveAttribute('data-permission', 'ask')
+  await groupOf(page, 'read').locator('summary').click()
+  await expect(groupOf(page, 'read').locator('.mcp-tool')).toHaveCount(76)
+  expect(new Set(await permissions(groupOf(page, 'read')))).toEqual(new Set(['ask']))
+
+  // The filter narrows the rows in each group (and opens the groups it finds one in); it says
+  // that a picker still sets the whole group.
+  await expect(docs).toContainText('The filter only narrows the list')
+  const filter = docs.getByLabel('Find a tool by name')
+  await filter.fill('tool_01')
+  await expect(docs.locator('.mcp-tool')).toHaveCount(10)
+  await expect(groupOf(page, 'write').locator('summary')).toHaveText('Matching: 2 of 76')
+  await expect(groupOf(page, 'app').locator('summary')).toHaveText('Matching: 3 of 74')
+  await expect(groupOf(page, 'write').locator('.mcp-tool')).toHaveCount(2)
+  await groupPicker(page, 'write').selectOption('deny')
+  await expect(pickerOf(page, 'write')).toHaveAttribute('data-permission', 'deny')
+  await render(page, 'mcp-300-filtered', docs.locator('.mcp-filter'))
+  await filter.fill('')
+  await expect(groupOf(page, 'write').locator('.mcp-tool')).toHaveCount(76)
+  expect(new Set(await permissions(groupOf(page, 'write')))).toEqual(new Set(['deny']))
+
+  // "Always allow" on all 300 would keep 300 choices (at most 256): warned of, then refused
+  // whole and said - nothing changed.
+  const all = pickerOf(page, 'all')
+  await all.getByLabel('Permission for every tool of docs').selectOption('allow')
+  await expect(all.getByRole('alert')).toContainText(
+    'Tools here that may delete or change data on the server: 113.',
+  )
+  await all.getByRole('button', { name: 'Allow anyway' }).click()
+  await expect(all.getByRole('alert')).toHaveText(
+    'A server keeps at most 256 permissions of its own, and this would make 300. Nothing was changed: choose for a smaller group, or set some tools back to “By mode” first.',
+  )
+  await expect(all).toHaveAttribute('data-permission', 'custom')
+  await expect(pickerOf(page, 'write')).toHaveAttribute('data-permission', 'deny')
+  await expect(pickerOf(page, 'read')).toHaveAttribute('data-permission', 'ask')
+  // "By mode" for all of them is always possible.
+  await all.getByLabel('Permission for every tool of docs').selectOption('mode')
+  await expect(all).toHaveAttribute('data-permission', 'mode')
+  await expect(all.getByRole('alert')).toHaveCount(0)
+  for (const group of Object.keys(GROUP_LABELS))
+    await expect(pickerOf(page, group)).toHaveAttribute('data-permission', 'mode')
 })

@@ -736,6 +736,32 @@ const ro: Catalog = {
   'mcp.perm.kept':
     'Instrumente pe care serverul nu le listează acum și care își păstrează o permisiune: {count}. „Întreabă întotdeauna” și „Blochează” ale lor se aplică iar dacă le listează; un „Permite întotdeauna” dispare odată cu instrumentul său.',
   'mcp.perm.forget': 'Uită-le',
+  'mcp.perm.custom': 'Personalizat',
+  'mcp.perm.forGroup': 'Permisiune pentru fiecare instrument din „{group}”',
+  'mcp.perm.forAll': 'Permisiune pentru fiecare instrument al serverului {name}',
+  'mcp.perm.warnMany':
+    'Instrumente de aici care pot șterge sau modifica date pe server: {count}. Cu „Permite întotdeauna” rulează fără să întrebe, în orice mod.',
+  'mcp.perm.batchFull':
+    'Un server păstrează cel mult {max} permisiuni proprii, iar așa ar fi {count}. Nu s-a schimbat nimic: alegeți pentru un grup mai mic sau readuceți întâi câteva instrumente la „După mod”.',
+  'mcp.perm.batchNotListed':
+    'Serverul nu mai listează acum unele dintre aceste instrumente. Nu s-a schimbat nimic: reîmprospătați-i instrumentele și încercați din nou.',
+  'mcp.perm.batchBadName':
+    'Pentru numele unora dintre aceste instrumente nu se poate păstra o permisiune. Nu s-a schimbat nimic.',
+  'mcp.groupsNote':
+    'Fiecare instrument este într-un singur grup, primul care i se potrivește: „Doar pentru aplicație”, „Modifică sau șterg date” (cu interfață sau fără), „Interactive”, „Doar citire”. Astfel, „Permite întotdeauna” pe „Interactive” sau „Doar citire” nu acoperă niciodată un instrument care scrie. Permisiunea unui grup se pune pe fiecare instrument al lui; un instrument schimbat separat face grupul „Personalizat”, iar unul adăugat mai târziu de server pornește cu „După mod”.',
+  'mcp.group.all': 'Toate instrumentele',
+  'mcp.group.app': 'Doar pentru aplicație',
+  'mcp.group.write': 'Modifică sau șterg date',
+  'mcp.group.interactive': 'Interactive',
+  'mcp.group.read': 'Doar citire',
+  'mcp.group.head': '{group} · {count}',
+  'mcp.group.list': 'Instrumentele din acest grup',
+  'mcp.group.shown': 'Se potrivesc: {shown} din {count}',
+  'mcp.group.choiceCount': '{choice}: {count}',
+  'mcp.group.effectCount': '{what} ({count})',
+  'mcp.filter': 'Găsiți un instrument după nume',
+  'mcp.filterNote':
+    'Filtrul doar scurtează lista: permisiunea unui grup, și „Toate instrumentele”, se pun în continuare pe fiecare instrument al grupului sau al serverului, afișat sau nu.',
   'mcp.now.assistant': 'Acum, pentru asistent: {what}',
   'mcp.now.app': 'Acum, pentru aplicația sa: {what}',
   'mcp.effect.runs': 'rulează fără să întrebe',

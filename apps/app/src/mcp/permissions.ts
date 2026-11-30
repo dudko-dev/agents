@@ -59,12 +59,19 @@ const isOwnKey = (key: string, server: string): boolean =>
 const isPermission = (v: unknown): v is McpToolPermission =>
   v === 'allow' || v === 'ask' || v === 'deny'
 
-/** The person's choice for a tool of this record: own keys only, one of the three. */
-const choiceOf = (record: McpServerRecord, name: string): McpToolPermission | undefined => {
-  if (!Object.hasOwn(record.toolPermissions, name)) return undefined
-  const choice = record.toolPermissions[name]
+/** The person's stored choice for a tool: own keys only, one of the three; absent = "By mode". */
+export const storedChoice = (
+  choices: Readonly<Record<string, McpToolPermission>>,
+  name: string,
+): McpToolPermission | undefined => {
+  if (!Object.hasOwn(choices, name)) return undefined
+  const choice = choices[name]
   return isPermission(choice) ? choice : undefined
 }
+
+/** The person's choice for a tool of this record. */
+const choiceOf = (record: McpServerRecord, name: string): McpToolPermission | undefined =>
+  storedChoice(record.toolPermissions, name)
 
 /**
  * The rule of a key several tools claim: the strictest of their choices - "Block" over "Always
@@ -231,6 +238,99 @@ export const isDestructive = (tool: Pick<ListedTool, 'destructive' | 'readOnly'>
 /** Whether "Always allow" needs the warning first: a tool that may destroy data. */
 export const allowNeedsWarning = (tool: Pick<ListedTool, 'destructive' | 'readOnly'>): boolean =>
   isDestructive(tool)
+
+/**
+ * The groups of a server's tools on the settings card. Each tool is in exactly ONE, by this
+ * precedence - the risk first, so that a group's "Always allow" never covers a tool that writes
+ * unless the person chose the group of the tools that write:
+ * 1. `app` - for the app only: the assistant is never offered it (`mounted` false - a tool whose
+ *    `_meta.ui.visibility` has no `model` while the server's apps are on; with its apps off the
+ *    core offers such a tool to the model as before, and it is in the group of what it does);
+ * 2. `write` - changes or deletes data: not read-only, with an interface or not;
+ * 3. `interactive` - read-only, with an interface (`_meta.ui.resourceUri`);
+ * 4. `read` - read-only, without one.
+ * Nothing of a group is stored: a group's choice is written on each of its tools (one write,
+ * `McpManager.setToolPermissions`), so a tool the server lists later starts "By mode".
+ */
+export type ToolGroup = 'app' | 'write' | 'interactive' | 'read'
+
+/** The groups in their precedence, which is also the order the card shows them in. */
+export const TOOL_GROUPS: readonly ToolGroup[] = ['app', 'write', 'interactive', 'read']
+
+/** The one group of a tool (see `ToolGroup`). */
+export const toolGroup = (
+  tool: Pick<ListedTool, 'mounted' | 'readOnly'> & { app?: string },
+): ToolGroup => {
+  if (!tool.mounted) return 'app'
+  if (!tool.readOnly) return 'write'
+  return tool.app ? 'interactive' : 'read'
+}
+
+/** A picker over several tools (a group, or all of a server's): one choice, or "Custom". */
+export type PickerValue = McpToolPermission | 'mode' | 'custom'
+
+/**
+ * What a picker over these tools shows: their common choice ("By mode" for none), or `'custom'`
+ * when they differ - shown, never chosen: it is no action, only what the tools under it hold.
+ */
+export const pickerValue = (
+  names: readonly string[],
+  choices: Readonly<Record<string, McpToolPermission>>,
+): PickerValue => {
+  let common: McpToolPermission | 'mode' | undefined
+  for (const name of names) {
+    const choice = storedChoice(choices, name) ?? 'mode'
+    if (common === undefined) common = choice
+    else if (choice !== common) return 'custom'
+  }
+  return common ?? 'mode'
+}
+
+/** How many of these tools hold each choice ("By mode" included): what a "Custom" picker says. */
+export const choiceCounts = (
+  names: readonly string[],
+  choices: Readonly<Record<string, McpToolPermission>>,
+): Map<McpToolPermission | 'mode', number> => {
+  const counts = new Map<McpToolPermission | 'mode', number>()
+  for (const name of names) {
+    const choice = storedChoice(choices, name) ?? 'mode'
+    counts.set(choice, (counts.get(choice) ?? 0) + 1)
+  }
+  return counts
+}
+
+/**
+ * "Always allow" on a set of tools at once: how many tools that may destroy data it covers - the
+ * number the warning names -, or 0 when it needs none: no such tool in the set, or every one of
+ * them "Always allow" already (each was warned of when it got it). The single tool's rule
+ * (`allowNeedsWarning`), for a set.
+ */
+export const allowWarningCount = (
+  tools: readonly Pick<ListedTool, 'name' | 'destructive' | 'readOnly'>[],
+  choices: Readonly<Record<string, McpToolPermission>>,
+): number => {
+  const destructive = tools.filter(isDestructive)
+  return destructive.some((t) => storedChoice(choices, t.name) !== 'allow') ? destructive.length : 0
+}
+
+/**
+ * What happens now to the calls of a set of tools (a group's line on the card): how many of them
+ * run, ask or are refused, for the assistant and for their app - each tool's `toolEffects`.
+ */
+export const effectCounts = (
+  tools: readonly (Pick<ListedTool, 'mounted' | 'readOnly' | 'appCallable'> &
+    Pick<ToolOutcome, 'rule' | 'appBlocked'>)[],
+  mode: ApprovalMode,
+): { model: Map<ToolEffect, number>; app: Map<ToolEffect, number> } => {
+  const model = new Map<ToolEffect, number>()
+  const app = new Map<ToolEffect, number>()
+  for (const tool of tools) {
+    const effects = toolEffects(tool, tool, mode)
+    if (effects.model) model.set(effects.model, (model.get(effects.model) ?? 0) + 1)
+    if (effects.app) app.set(effects.app, (app.get(effects.app) ?? 0) + 1)
+  }
+  return { model, app }
+}
 
 /** The parts of the core's `McpAppsConnection` an app's frame uses (structural). */
 export interface AppsConnectionLike {
