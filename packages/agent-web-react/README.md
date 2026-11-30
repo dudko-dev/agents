@@ -16,6 +16,9 @@ app with a single hook and (optionally) a set of pre-styled components:
   a ready-to-render state (plan, steps, tool calls, streamed answer, token
   usage, model-load progress, chat transcript), and get `run` / `stop` /
   `reset` / `reload`.
+- 🌐 **`useRemoteAgent`** — the same chat for an agent that runs on a SERVER (the swarm's
+  gateway): no model or key in the page, the turns streamed in, approvals answered through the
+  gateway - a support widget on a public site ([below](#an-agent-on-a-server--useremoteagent)).
 - 💬 **`<AgentChat>`** — a drop-in chat: every tool call with its cost, tokens by
   kind per answer and in total, thoughts, subagents, consent prompts; a
   composer with "+" / Ctrl+V / drag & drop attachments (images, PDFs, files),
@@ -276,6 +279,37 @@ conversation's run in another tab of the site - default true; needs a `memory` t
 > Keep `tools` and `describeState` referentially stable (`useMemo` /
 > `useCallback`); pass a changed `deps` array to rebuild the agent on a
 > model/provider switch.
+
+## An agent on a server — `useRemoteAgent`
+
+The chat can talk to an agent that runs on a SERVER - the swarm's gateway
+([`examples/swarm`](https://github.com/dudko-dev/agents/tree/main/examples/swarm): Temporal +
+Postgres, Cloudflare, Google Cloud or AWS, one HTTP API) - instead of building one in the page. No
+model, key or tool in the browser: a support widget on a public site.
+
+```tsx
+import { AgentChat, useRemoteAgent } from '@dudko.dev/agent-web-react'
+
+function SupportChat() {
+  const agent = useRemoteAgent({
+    baseUrl: 'https://support.example.com/agent',
+    headers: async () => ({ authorization: `Bearer ${await visitorToken()}` }), // or credentials: 'include'
+    sessionId: sessionStorage.getItem('support-chat') ?? undefined,
+    onSessionId: (id) =>
+      id ? sessionStorage.setItem('support-chat', id) : sessionStorage.removeItem('support-chat'),
+  })
+  return <AgentChat controller={agent} textOnly showApprovalMode={false} allowRemember={false} />
+}
+```
+
+It returns what `useAgent` returns - the same snapshot and methods, so `<AgentChat>` draws it
+unchanged - from `@dudko.dev/agent-web-ui/controller`'s `createRemoteAgentController`: messages go
+to `POST /sessions` / `/sessions/:id/messages`, the turn streams in from
+`GET /sessions/:id/events` (SSE, resumed with `Last-Event-ID` after a drop), a parked approval is
+answered through `POST /sessions/:id/answers/:requestId`, Stop is `POST /sessions/:id/stop`.
+`<RemoteAgentProvider>` shares it with a subtree. Options (`baseUrl`, `sessionId`, `headers`,
+`credentials`, `onSessionId`, `onEvent`, `maxEvents`, `reconnect`, `fetch`), what each method does
+there and what is not available: [docs/chat.md](docs/chat.md#an-agent-on-a-server-the-swarms-gateway).
 
 ## Local WebGPU model (no key, offline)
 
@@ -939,8 +973,8 @@ use them standalone. The full guide: [docs/chat.md](docs/chat.md).
 
 | Component | Purpose |
 | --- | --- |
-| `<AgentChat>` | Full panel: transcript with per-answer activity + composer + optional history and files panels. Reads a `controller` prop or the `<AgentProvider>` context. Says when the conversation runs in another tab of the site, waits for an answer there, or waits for it (`showOtherTabs`). |
-| `<AgentComposer>` | The input and its toolbar: attachments, commands, timer, agents, model/thinking, consent, mic, send/stop. The model menu takes `section` per option (a heading over each run of options, e.g. one per provider); both chip menus work from the keyboard (arrows, Home / End, Escape) - see [docs/chat.md](docs/chat.md#the-model-menu-sections-and-keys). `attachments` takes `{ accept, maxBytes, imageMaxDimension, imageMaxPixels, maxSourceBytes, imageMaxSourcePixels, maxImages, maxTotalBytes }`: `maxBytes` (20 MB) is checked on what is sent, so a photo over it is downscaled (1568 px / 1.15 MP) and sent with the note "downscaled from …", and a file `convertFile` turns into text is judged by its text - neither is refused for its original; that original may be up to `maxSourceBytes` (50 MB, never below `maxBytes`), and a picture's up to `imageMaxSourcePixels` (200 MP, read from the header before decoding); one message holds at most `maxImages` pictures (20) and `maxTotalBytes` (20 MB) of attachments as they go - a file past either is left out in words, the rest kept. `convertFile` may return a chip `note` and `images` (`ConvertedImage`: `{ name, blob }`, e.g. a scanned PDF's pages) that go as pictures under the same bounds - see [docs/chat.md](docs/chat.md#attachments-images-pdfs-files-urls). `longText: { maxInputChars, excerptChars?, readTool? }` (off by default) limits the box: one character typed into a full box stops, a counter from 90% (`showInputCounter`), any longer text over it (paste, drop, keyboard chip, IME commit, dictation, draft) becomes the whole text as a `pasted-<date-time>.txt` attachment; with `excerptChars` (off unless given; the agent needs `createFileTools` over `files`, `readTool` names its read tool, default `fs_read`) a text attachment longer than it saved in `files` reaches the model as its beginning, a note and its path - see [docs/chat.md](docs/chat.md#a-limit-on-the-message-box-long-pastes-as-files). `files`: each attachment is written as a NEW file (`-2`, `-3`…; or named by the workspace's own `saveAttachment`, when it has one) before the message goes; a failed write sends nothing and keeps the text and the chips (`attachmentSaveFailed`). |
+| `<AgentChat>` | Full panel: transcript with per-answer activity + composer + optional history and files panels. Reads a `controller` prop or the `<AgentProvider>` / `<RemoteAgentProvider>` context. Says when the conversation runs in another tab of the site, waits for an answer there, or waits for it (`showOtherTabs`). `textOnly`: a text-only chat (no attachments, paste or drop of files, dictation or voice message); `allowRemember={false}`: no "Always allow" on consent cards - both for [an agent on a server](#an-agent-on-a-server--useremoteagent). |
+| `<AgentComposer>` | The input and its toolbar: attachments, commands, timer, agents, model/thinking, consent, mic, send/stop. `textOnly` turns off every way in for a file or a voice (the "+", paste / drop of files and images, the mic, the voice message), whatever `attachments` / `speech` / `voiceMessage` say (placeholder `placeholderTextOnly`). The model menu takes `section` per option (a heading over each run of options, e.g. one per provider); both chip menus work from the keyboard (arrows, Home / End, Escape) - see [docs/chat.md](docs/chat.md#the-model-menu-sections-and-keys). `attachments` takes `{ accept, maxBytes, imageMaxDimension, imageMaxPixels, maxSourceBytes, imageMaxSourcePixels, maxImages, maxTotalBytes }`: `maxBytes` (20 MB) is checked on what is sent, so a photo over it is downscaled (1568 px / 1.15 MP) and sent with the note "downscaled from …", and a file `convertFile` turns into text is judged by its text - neither is refused for its original; that original may be up to `maxSourceBytes` (50 MB, never below `maxBytes`), and a picture's up to `imageMaxSourcePixels` (200 MP, read from the header before decoding); one message holds at most `maxImages` pictures (20) and `maxTotalBytes` (20 MB) of attachments as they go - a file past either is left out in words, the rest kept. `convertFile` may return a chip `note` and `images` (`ConvertedImage`: `{ name, blob }`, e.g. a scanned PDF's pages) that go as pictures under the same bounds - see [docs/chat.md](docs/chat.md#attachments-images-pdfs-files-urls). `longText: { maxInputChars, excerptChars?, readTool? }` (off by default) limits the box: one character typed into a full box stops, a counter from 90% (`showInputCounter`), any longer text over it (paste, drop, keyboard chip, IME commit, dictation, draft) becomes the whole text as a `pasted-<date-time>.txt` attachment; with `excerptChars` (off unless given; the agent needs `createFileTools` over `files`, `readTool` names its read tool, default `fs_read`) a text attachment longer than it saved in `files` reaches the model as its beginning, a note and its path - see [docs/chat.md](docs/chat.md#a-limit-on-the-message-box-long-pastes-as-files). `files`: each attachment is written as a NEW file (`-2`, `-3`…; or named by the workspace's own `saveAttachment`, when it has one) before the message goes; a failed write sends nothing and keeps the text and the chips (`attachmentSaveFailed`). |
 | `<MessageList>` | The transcript; each answer with its steps, tool calls, thoughts, usage. |
 | `<StepList>` / `<ToolCallRow>` | Execution steps / one tool call with its cost and images. With model tiers: the tier / model badge, the escalation line, the earlier attempt's calls (`showTiers`); a replanner failure as a warning (`showReplanFailed`); the decision model's note (`showDecisions`); the subagent tree under its step (`showSubagents`); a `web_search` call's results as plain text and safe links (`showSearchResults`). |
 | `<SubagentTree>` / `<SubagentRow>` | The run's subagents - static ones and the helpers the model started - as an indented tree: status, model, tokens, time and a Stop button per node (`onStop`, `showUsage`, `showTools`, `renderSubagent`). |

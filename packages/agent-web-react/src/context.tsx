@@ -2,6 +2,7 @@ import { createContext, useContext } from 'react'
 import type { ReactNode } from 'react'
 import type { BrowserAgentConfig } from '@dudko.dev/agent-web'
 import { useAgent, type UseAgentOptions, type UseAgentReturn } from './hooks/use-agent.js'
+import { useRemoteAgent, type UseRemoteAgentOptions } from './hooks/use-remote-agent.js'
 
 const AgentContext = createContext<UseAgentReturn | null>(null)
 
@@ -23,6 +24,23 @@ export interface AgentProviderProps extends UseAgentOptions {
  */
 export const AgentProvider = ({ config, children, ...options }: AgentProviderProps) => {
   const agent = useAgent(config, options)
+  return <AgentContext.Provider value={agent}>{children}</AgentContext.Provider>
+}
+
+export type RemoteAgentProviderProps = UseRemoteAgentOptions & { children: ReactNode }
+
+/**
+ * {@link AgentProvider} for an agent on a SERVER (the swarm's gateway): {@link useRemoteAgent}
+ * shared with the subtree, read by `useAgentContext` and `<AgentChat>` as any agent.
+ *
+ * ```tsx
+ * <RemoteAgentProvider baseUrl="https://support.example.com/agent" headers={visitorHeaders}>
+ *   <AgentChat textOnly showApprovalMode={false} allowRemember={false} />
+ * </RemoteAgentProvider>
+ * ```
+ */
+export const RemoteAgentProvider = ({ children, ...options }: RemoteAgentProviderProps) => {
+  const agent = useRemoteAgent(options)
   return <AgentContext.Provider value={agent}>{children}</AgentContext.Provider>
 }
 

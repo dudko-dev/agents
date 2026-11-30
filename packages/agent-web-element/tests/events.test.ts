@@ -20,6 +20,7 @@ test('names: dd-agent-*, as documented', () => {
     error: 'dd-agent-error',
     approvalRequested: 'dd-agent-approval-requested',
     event: 'dd-agent-event',
+    session: 'dd-agent-session',
   })
   assert.deepEqual(EVENT_INIT, { bubbles: true, composed: true, cancelable: false })
 })

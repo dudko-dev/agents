@@ -21,6 +21,11 @@ export const AGENT_EVENTS = {
   approvalRequested: 'dd-agent-approval-requested',
   /** Every event of the core, as it comes (`detail.event`): for a host that wants all of them. */
   event: 'dd-agent-event',
+  /**
+   * An agent on a server (`backend`): the gateway's session changed - started by the first
+   * message, forgotten (`sessionId` undefined: the gateway no longer knew it, or a new chat).
+   */
+  session: 'dd-agent-session',
 } as const
 
 export type AgentEventName = (typeof AGENT_EVENTS)[keyof typeof AGENT_EVENTS]
@@ -28,6 +33,11 @@ export type AgentEventName = (typeof AGENT_EVENTS)[keyof typeof AGENT_EVENTS]
 export interface ReadyDetail {
   /** The core's `Agent` that was built (`detail.agent.run(...)`, `agent.usage`, …). */
   agent: unknown
+}
+
+export interface SessionDetail {
+  /** The gateway's session id, or `undefined` when there is none any more. */
+  sessionId: string | undefined
 }
 
 export interface MessageDetail {

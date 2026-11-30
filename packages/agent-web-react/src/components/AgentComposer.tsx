@@ -211,6 +211,14 @@ export interface AgentComposerProps {
    * (`media.transcriptionModel`). Needs `attachments`. `maxMs`: the longest (default 5 min).
    */
   voiceMessage?: boolean | { maxMs?: number }
+  /**
+   * A text-only box (default false) - e.g. a public support widget, or an agent on a server
+   * (`useRemoteAgent`), which takes text only: no "+" button, no paste or drop of files and
+   * images, no mic (dictation), no voice message - whatever `attachments`, `speech` and
+   * `voiceMessage` say. Text pasted or typed is the box's as ever (`longText` over its limit is
+   * refused in words, as with `attachments` off).
+   */
+  textOnly?: boolean
   /** Run timer chip (default true). */
   showTimer?: boolean
   /** Running-subagents chip (default true). */
@@ -446,13 +454,14 @@ export const AgentComposer = ({
   commands = [],
   builtinCommands = true,
   skillCommands = true,
-  attachments = true,
+  attachments: attachmentsProp = true,
   convertFile,
   convert = 'when-needed',
   files: vfs,
   dropZone = 'self',
-  speech = true,
-  voiceMessage = false,
+  speech: speechProp = true,
+  voiceMessage: voiceMessageProp = false,
+  textOnly = false,
   showTimer = true,
   showAgents = true,
   showApprovalMode = true,
@@ -469,6 +478,10 @@ export const AgentComposer = ({
   disabled = false,
   className,
 }: AgentComposerProps) => {
+  // Text only: every way in for a file or a voice is off, whatever the props say.
+  const attachments = textOnly ? false : attachmentsProp
+  const speech = textOnly ? false : speechProp
+  const voiceMessage = textOnly ? false : voiceMessageProp
   const L = useLabels(labelsOverride)
   const MODE_CHIP = L.modes
   const DEFAULT_THINKING = thinkingDefaults(L)
@@ -1653,7 +1666,7 @@ export const AgentComposer = ({
                 ? L.listening
                 : busy && steering
                   ? L.placeholderBusy
-                  : (placeholder ?? L.placeholder)
+                  : (placeholder ?? (attachments === false ? L.placeholderTextOnly : L.placeholder))
           }
           disabled={disabled}
           // The attachments are being written: what is in the box is what goes.

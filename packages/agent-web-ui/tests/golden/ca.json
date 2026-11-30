@@ -37,6 +37,7 @@
  "planned": "Pla",
  "replanned([\"tool\",\"Ab «1» x\"])": "Pla modificat: Ab «1» x",
  "placeholder": "Escriu a l’assistent…  ( / per a ordres )",
+ "placeholderTextOnly": "Escriu a l’assistent…  ( / per a ordres )",
  "placeholderBusy": "Digues alguna cosa a l’assistent mentre treballa…",
  "message": "Missatge",
  "commands": "Ordres",

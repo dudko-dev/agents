@@ -67,6 +67,7 @@ export const ES_LABELS: AgentLabels = {
   memoryUndone: 'Deshecho',
 
   placeholder: 'Pida algo al agente…  ( / para comandos, Ctrl+V para pegar una imagen )',
+  placeholderTextOnly: 'Pida algo al agente…  ( / para comandos )',
   listening: 'Escuchando…',
   message: 'Mensaje',
   dropHint: 'Suelte archivos o imágenes para adjuntarlos',
@@ -603,6 +604,7 @@ export const DE_LABELS: AgentLabels = {
 
   placeholder:
     'Geben Sie dem Agenten eine Aufgabe…  ( / für Befehle, Strg+V zum Einfügen eines Bildes )',
+  placeholderTextOnly: 'Geben Sie dem Agenten eine Aufgabe…  ( / für Befehle )',
   listening: 'Aufnahme läuft…',
   message: 'Nachricht',
   dropHint: 'Dateien oder Bilder hier ablegen, um sie anzuhängen',

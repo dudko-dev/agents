@@ -24,6 +24,12 @@ export interface IPageServer {
   url: (name: string) => string
   /** Serve `html` at `/<name>`. */
   page: (name: string, html: string) => void
+  /**
+   * Answer every request under `prefix` (e.g. `/agent`) with a fetch-style handler - a scripted
+   * gateway for the element's `backend` (`e2e/remote.spec.ts`). The response body is streamed (an
+   * event stream stays open); the request's `signal` aborts when the client goes away.
+   */
+  api: (prefix: string, handler: (request: Request) => Promise<Response>) => void
   close: () => Promise<void>
 }
 
@@ -92,9 +98,57 @@ export const startPageServer = async (): Promise<IPageServer> => {
   const googleJs = google.outputFiles[0].text
   const core = readFileSync(CORE_BUNDLE, 'utf8')
   const pages = new Map<string, string>()
+  const apis = new Map<string, (request: Request) => Promise<Response>>()
+
+  const serveApi = async (
+    handler: (request: Request) => Promise<Response>,
+    req: import('node:http').IncomingMessage,
+    res: import('node:http').ServerResponse,
+    origin: string,
+  ): Promise<void> => {
+    const chunks: Buffer[] = []
+    for await (const chunk of req) chunks.push(chunk as Buffer)
+    const gone = new AbortController()
+    res.on('close', () => gone.abort())
+    const headers = new Headers()
+    for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers.set(k, v)
+    const method = req.method ?? 'GET'
+    const response = await handler(
+      new Request(new URL(req.url ?? '/', origin), {
+        method,
+        headers,
+        ...(chunks.length && method !== 'GET' ? { body: Buffer.concat(chunks) } : {}),
+        signal: gone.signal,
+      }),
+    )
+    const out: Record<string, string> = {}
+    response.headers.forEach((v, k) => (out[k] = v))
+    res.writeHead(response.status, out)
+    if (!response.body) return void res.end()
+    const reader = response.body.getReader()
+    gone.signal.addEventListener('abort', () => void reader.cancel().catch(() => {}))
+    try {
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) break
+        res.write(value)
+      }
+    } catch {
+      // The stream was cut (the test dropped it): the connection goes with it.
+      res.destroy()
+      return
+    }
+    res.end()
+  }
 
   const server: Server = createServer((req, res) => {
     const path = decodeURIComponent((req.url ?? '/').split(/[?#]/)[0])
+    for (const [prefix, handler] of apis) {
+      if (path === prefix || path.startsWith(`${prefix}/`)) {
+        void serveApi(handler, req, res, origin).catch(() => res.destroy())
+        return
+      }
+    }
     const send = (type: string, body: string | Buffer): void => {
       res.writeHead(200, { 'content-type': type, 'cache-control': 'no-store' })
       res.end(body)
@@ -120,6 +174,9 @@ export const startPageServer = async (): Promise<IPageServer> => {
     page: (name, html) => {
       pages.set(`/${name}`, html)
     },
+    api: (prefix, handler) => {
+      apis.set(prefix, handler)
+    },
     close: () =>
       new Promise<void>((resolve) => {
         server.closeAllConnections()
@@ -137,7 +194,7 @@ export const HOST_SCRIPT = `<script type="module">
   import { MemoryCredentialStore, VirtualFileSystem } from '@dudko.dev/agent-web'
   window.events = []
   const NAMES = ['dd-agent-ready', 'dd-agent-message', 'dd-agent-run-start', 'dd-agent-run-end',
-    'dd-agent-error', 'dd-agent-approval-requested']
+    'dd-agent-error', 'dd-agent-approval-requested', 'dd-agent-session']
   const safe = (detail) => {
     const out = {}
     for (const [k, v] of Object.entries(detail ?? {})) {

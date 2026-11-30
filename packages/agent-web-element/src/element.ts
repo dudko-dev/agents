@@ -20,10 +20,14 @@ import { createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import type { RunGoalOptions, UseAgentReturn } from '@dudko.dev/agent-web-react'
 import { markdownContent, markdownFileContent } from '@dudko.dev/agent-web-react/markdown'
+import type { RemoteAgentHeaders } from '@dudko.dev/agent-web-react'
 import { ElementChat, type ElementAgentOptions, type HostContent } from './chat.js'
-import { EVENT_INIT } from './events.js'
+import { AGENT_EVENTS, EVENT_INIT } from './events.js'
 import {
   chatPropsOf,
+  parseBackend,
+  parseCredentials,
+  parseSessionId,
   parseLang,
   parseSwitch,
   parseText,
@@ -40,6 +44,9 @@ export {
   CHAT_OPTION_KEYS,
   COMPOSER_OPTION_KEYS,
   chatPropsOf,
+  parseBackend,
+  parseCredentials,
+  parseSessionId,
   parseLang,
   parseSwitch,
   parseText,
@@ -58,7 +65,7 @@ export {
   splitSelectors,
   topLevelRules,
 } from './styles.js'
-export type { ElementAgentOptions, HostContent } from './chat.js'
+export type { ElementAgentOptions, ElementRemote, HostContent } from './chat.js'
 
 /** The tag `@dudko.dev/agent-web-element` defines. */
 export const AGENT_CHAT_TAG = 'dd-agent-chat'
@@ -92,6 +99,11 @@ export const OBSERVED_ATTRIBUTES = [
   'data-awr-theme',
   'placeholder',
   'markdown',
+  'backend',
+  'backend-credentials',
+  'session',
+  'session-storage',
+  'text-only',
 ] as const
 
 /** A tool call drawn by the page: a DOM node, a string (drawn as TEXT, never as HTML), or nothing. */
@@ -136,6 +148,13 @@ export class AgentChatElement extends Base {
   #composer: unknown
   #options: unknown
   #renderToolCard: RenderToolCard | undefined
+  #backend: string | undefined
+  #backendHeaders: RemoteAgentHeaders | undefined
+  #backendCredentials: RequestCredentials | undefined
+  // The gateway session: `undefined` - not set (the attribute, then `session-storage`, decide);
+  // `null` - none (forgotten, or a new chat).
+  #session: string | null | undefined
+  #textOnly: boolean | undefined
 
   // The labels of `lang`: loaded on demand; `undefined` while none is needed or loading.
   #langLabels: { lang: string; labels: AgentLabelsOverride } | undefined
@@ -157,8 +176,9 @@ export class AgentChatElement extends Base {
 
   /**
    * The agent's configuration: what `createAgent` of `@dudko.dev/agent-web` takes (`model`,
-   * `credentials`, `tools`, `memory`, `toolApproval`, …). Until it is set the element draws
-   * nothing. A NEW object builds a new agent; the same object set again changes nothing.
+   * `credentials`, `tools`, `memory`, `toolApproval`, …). Until it (or `backend`) is set the
+   * element draws nothing; with `backend` it is not used. A NEW object builds a new agent; the
+   * same object set again changes nothing.
    */
   get config(): BrowserAgentConfig | undefined {
     return this.#config
@@ -298,6 +318,73 @@ export class AgentChatElement extends Base {
     this.#update()
   }
 
+  /**
+   * An agent on a SERVER instead of one built here: the swarm gateway's base URL (`http(s)`,
+   * absolute or relative to the page). Wins over the `backend` attribute. With it the element
+   * needs no `config`: no model, no key in the page. See the README's "An agent on a server".
+   */
+  get backend(): string | undefined {
+    return this.#backend ?? parseBackend(this.getAttribute('backend'), this.#baseUri())
+  }
+  set backend(value: string | undefined) {
+    this.#backend = parseBackend(value, this.#baseUri())
+    this.#update()
+  }
+
+  /**
+   * Headers for every request to the gateway: an object, or a function called before each request
+   * (one that returns `{ authorization: 'Bearer <a signed visitor token>' }`). A property only - never
+   * an attribute (a token in the markup would be in the page's HTML).
+   */
+  get backendHeaders(): RemoteAgentHeaders | undefined {
+    return this.#backendHeaders
+  }
+  set backendHeaders(value: RemoteAgentHeaders | undefined) {
+    this.#backendHeaders =
+      typeof value === 'function' || (typeof value === 'object' && value !== null)
+        ? value
+        : undefined
+    this.#update()
+  }
+
+  /**
+   * `fetch`'s `credentials` for the gateway: `'include'` sends a cookie cross-site (an anonymous
+   * visitor cookie), `'same-origin'` (the default) or `'omit'`. Wins over `backend-credentials`.
+   */
+  get backendCredentials(): RequestCredentials | undefined {
+    return this.#backendCredentials ?? parseCredentials(this.getAttribute('backend-credentials'))
+  }
+  set backendCredentials(value: RequestCredentials | undefined) {
+    this.#backendCredentials = parseCredentials(value)
+    this.#update()
+  }
+
+  /**
+   * The gateway session the chat is on: set it to continue one (its transcript is replayed);
+   * reads the current one (the first message starts a session). Else the `session` attribute,
+   * else what `session-storage` kept.
+   */
+  get session(): string | undefined {
+    if (this.#session !== undefined) return this.#session ?? undefined
+    return parseSessionId(this.getAttribute('session')) ?? parseSessionId(this.#storedSession())
+  }
+  set session(value: string | undefined) {
+    this.#session = parseSessionId(value) ?? null
+    this.#update()
+  }
+
+  /**
+   * Text only (no "+", no paste or drop of files, no dictation, no voice message). Default: true
+   * with `backend`, else false. Wins over the `text-only` attribute.
+   */
+  get textOnly(): boolean {
+    return this.#textOnly ?? parseSwitch(this.getAttribute('text-only')) ?? Boolean(this.backend)
+  }
+  set textOnly(value: boolean | undefined) {
+    this.#textOnly = typeof value === 'boolean' ? value : undefined
+    this.#update()
+  }
+
   // ── What the page can read and call ─────────────────────────────────────────────────────────
 
   /** The core's `Agent`, once built (`undefined` before, and after the element is removed). */
@@ -422,6 +509,41 @@ export class AgentChatElement extends Base {
     }
   }
 
+  #baseUri(): string | undefined {
+    return typeof document === 'undefined' ? undefined : (this.ownerDocument?.baseURI ?? undefined)
+  }
+
+  /** The `session-storage` attribute: the key the session's id is kept under in sessionStorage. */
+  #storageKey(): string | undefined {
+    return parseText(this.getAttribute('session-storage'))
+  }
+  #storedSession(): string | undefined {
+    const key = this.#storageKey()
+    if (!key) return undefined
+    try {
+      return sessionStorage.getItem(key) ?? undefined
+    } catch {
+      return undefined
+    }
+  }
+
+  /** The gateway's session changed: kept, stored (`session-storage`) and told. */
+  #sessionChanged(id: string | undefined): void {
+    this.#session = id ?? null
+    const key = this.#storageKey()
+    if (key) {
+      try {
+        if (id) sessionStorage.setItem(key, id)
+        else sessionStorage.removeItem(key)
+      } catch {
+        // No storage here (a private window, a sandboxed frame): the page has the event.
+      }
+    }
+    this.dispatchEvent(
+      new CustomEvent(AGENT_EVENTS.session, { ...EVENT_INIT, detail: { sessionId: id } }),
+    )
+  }
+
   #themeAttribute(): ElementTheme | undefined {
     return parseTheme(this.getAttribute('theme')) ?? parseTheme(this.getAttribute('data-awr-theme'))
   }
@@ -496,9 +618,10 @@ export class AgentChatElement extends Base {
     const root = this.#root
     if (!root) return
     const config = this.#config
+    const backend = this.backend
     // A language still loading: nothing yet (no flash of English words).
     const waiting = this.#langWanted && this.#langLabels?.lang !== this.#langWanted
-    if (!config || (waiting && !this.#langLabels)) {
+    if ((!config && !backend) || (waiting && !this.#langLabels)) {
       root.render(null)
       return
     }
@@ -512,6 +635,8 @@ export class AgentChatElement extends Base {
         composer: this.#composer,
         history: this.#history,
         files: this.#files,
+        remote: Boolean(backend),
+        textOnly: this.#textOnly ?? parseSwitch(this.getAttribute('text-only')),
       },
       { renderContent: markdownContent, renderFileContent: markdownFileContent },
     )
@@ -525,7 +650,18 @@ export class AgentChatElement extends Base {
       createElement(ElementChat, {
         host: this,
         shadow: Boolean(this.#inShadow),
-        config,
+        ...(config && !backend ? { config } : {}),
+        ...(backend
+          ? {
+              remote: {
+                baseUrl: backend,
+                ...(this.session ? { sessionId: this.session } : {}),
+                ...(this.#backendHeaders !== undefined ? { headers: this.#backendHeaders } : {}),
+                ...(this.backendCredentials ? { credentials: this.backendCredentials } : {}),
+                onSessionId: (id: string | undefined) => this.#sessionChanged(id),
+              },
+            }
+          : {}),
         configVersion: this.#configVersion,
         agentOptions: this.#agentOptions,
         labels,

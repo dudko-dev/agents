@@ -79,6 +79,14 @@ this file is the why.
   is React's cleanup (`useAgent` aborts the run and settles consent) plus, in the light DOM, the
   slotted nodes put back (in a shadow root they never left; the root stays and is used again). Re-renders batch per microtask. A `lang` other than English: nothing is drawn until its
   labels loaded (no English flash); a later change keeps the old labels until the new arrive.
+- **An agent on a server** (`backend`): `chat.tsx` mounts the React package's
+  `<RemoteAgentProvider>` instead of `<AgentProvider>` - no `config`, nothing of the agent in the
+  page. `parseBackend` takes `http(s)` only, without credentials in the URL; `backendHeaders` is a
+  property only (a token never in the markup); `session` / `session-storage` / `dd-agent-session`
+  keep the gateway session; `chatPropsOf({ remote })` turns off what makes no sense there (text
+  only, no saved chats, no consent chip, no context meter, no "Always allow") unless the page turns
+  it on. `e2e/remote.spec.ts` drives it against the ui package's scripted gateway served under
+  `/agent` by `page-server.ts`' `api`.
 - **Never redefine a tag** (`defineAgentChat`): an existing definition is returned as it is; each
   name gets its own subclass (a constructor can be defined once). The main entry calls it for
   `dd-agent-chat`; `./element` has no side effect (`sideEffects` in `package.json` names the main
@@ -95,7 +103,7 @@ this file is the why.
   browser build, the core's `dist/agent-web.js`, `@ai-sdk/google` bundled for the page; never a
   route of the demo or the site), Gemini scripted by the React package's `e2e/gemini.ts`
   (imported from there). `element.spec.ts`, `lifecycle.spec.ts`, `host-css.spec.ts`,
-  `renders.spec.ts` (`ELEMENT_RENDERS=<dir>`). Two Playwright projects run every spec: `shadow`
+  `renders.spec.ts` (`ELEMENT_RENDERS=<dir>`), `remote.spec.ts` (`backend`). Two Playwright projects run every spec: `shadow`
   (the element as it ships) and `light` (`helpers.ts`' `forProject` puts `light-dom` on every chat
   element of a page; `lightDom()` for what differs - slots, tokens, the hostile CSS). The page side
   reads the chat through `window.chatRoot(el)` / `window.deepActive()` (`HOST_SCRIPT`), never
@@ -107,7 +115,8 @@ this file is the why.
 whitelists and `dropZone` (`tests/props.test.ts`); page strings as text (`e2e/element.spec.ts`,
 slots); the CSS scope (`tests/styles.test.ts`, `e2e/host-css.spec.ts` "changes nothing"); the
 reset, `[hidden]`, the icons' paint and geometry, the Markdown block (`e2e/host-css.spec.ts`
-"tag rules"); attribute parsing (`parseTheme`, `parseLang`, the tag name in `cssIdent`); the
+"tag rules"); attribute parsing (`parseTheme`, `parseLang`, `parseBackend`, `parseSessionId`, the tag name in
+`cssIdent`); the
 unmount, the move, a same `config` (`e2e/lifecycle.spec.ts`); the shadow root by default, the
 `light-dom` attribute and `{ shadow: false }` (`e2e/element.spec.ts` "where the chat is",
 `tests/define.test.ts`); the tokens on the host and `shadowChatCss`'s refusal

@@ -1,0 +1,142 @@
+import { expect, test, type Page } from '@playwright/test'
+import {
+  createScriptedGateway,
+  type ScriptedGateway,
+} from '../../agent-web-ui/tests/helpers/scripted-gateway.ts'
+import { eventNames, events, openPage, send } from './helpers.ts'
+import { startPageServer, type IPageServer } from './page-server.ts'
+
+/**
+ * `<dd-agent-chat backend>`: the chat with an agent on a SERVER - a scripted stand-in for the
+ * swarm's gateway (the ui package's `tests/helpers/scripted-gateway.ts`: its routes, frames and
+ * errors; no model, no network) served by the test's own page server under `/agent`. No `config`
+ * on the page, no model, no key: the visitor's token through `backendHeaders`, the session kept in
+ * sessionStorage (`session-storage`), a text-only chat, a parked approval answered through the
+ * gateway (no "Always allow"), the transcript replayed after a reload, a dropped stream resumed
+ * with Last-Event-ID, Stop.
+ */
+
+let site: IPageServer
+let gw: ScriptedGateway
+test.beforeAll(async () => {
+  site = await startPageServer()
+})
+test.beforeEach(() => {
+  gw = createScriptedGateway({ script: true, token: 'visitor-token' })
+  site.api('/agent', gw.handle)
+})
+test.afterAll(async () => {
+  await site.close()
+})
+
+/** A page whose chat talks to `/agent` with the visitor's token, set before `backend`. */
+const openRemote = (page: Page, name: string) =>
+  openPage(page, site, name, {
+    body: '<dd-agent-chat id="chat" session-storage="support-chat"></dd-agent-chat>',
+    configure: [],
+    setup: `const el = document.getElementById('chat')
+  el.backendHeaders = async () => ({ authorization: 'Bearer visitor-token' })
+  el.backend = '/agent'`,
+  })
+
+test('a message goes to the gateway and its answer streams in; text only; the session is kept and replayed after a reload', async ({
+  page,
+}) => {
+  await openRemote(page, 'remote.html')
+  const chat = page.locator('#chat')
+  await expect.poll(() => eventNames(page)).toEqual(['dd-agent-ready'])
+  // Text only by default: no "+", no voice, no consent-mode chip; the placeholder names no paste.
+  await expect(chat.getByRole('textbox')).toBeVisible()
+  await expect(chat.getByRole('button', { name: 'Attach files' })).toHaveCount(0)
+  await expect(chat.getByRole('button', { name: /voice message|Dictate|microphone/i })).toHaveCount(
+    0,
+  )
+  await expect(chat.getByRole('button', { name: /Tool consent/ })).toHaveCount(0)
+  expect(await chat.getByRole('textbox').getAttribute('placeholder')).not.toMatch(/paste/i)
+  expect(
+    await page.evaluate(
+      () =>
+        (window as unknown as { chatRoot: (el: Element) => ParentNode })
+          .chatRoot(document.getElementById('chat')!)
+          .querySelectorAll('input[type="file"]').length,
+    ),
+  ).toBe(0)
+
+  await send(chat, 'hello')
+  await expect(chat.getByText('You said: hello')).toBeVisible()
+  await expect
+    .poll(() => eventNames(page))
+    .toEqual(
+      expect.arrayContaining([
+        'dd-agent-message',
+        'dd-agent-session',
+        'dd-agent-run-start',
+        'dd-agent-run-end',
+      ]),
+    )
+  const session = (await events(page)).find((e) => e.name === 'dd-agent-session')!
+  expect(session.detail).toEqual({ sessionId: 'session-1' })
+  const end = (await events(page)).find((e) => e.name === 'dd-agent-run-end')!
+  expect(end.detail).toMatchObject({ stopped: false, result: { final: 'You said: hello' } })
+  expect(await page.evaluate(() => sessionStorage.getItem('support-chat'))).toBe('session-1')
+  expect(
+    await page.evaluate(
+      () => (document.getElementById('chat') as never as { session: string }).session,
+    ),
+  ).toBe('session-1')
+  // Every request carried the visitor's token; the message its id.
+  expect(gw.requests.every((r) => r.headers.authorization === 'Bearer visitor-token')).toBe(true)
+  const create = gw.requests.find((r) => r.method === 'POST' && r.path === '/sessions')!
+  expect(create.body).toMatchObject({ message: 'hello' })
+
+  // A reload: the session from sessionStorage, its transcript replayed - nothing posted again.
+  const posts = gw.requests.filter((r) => r.method === 'POST').length
+  await page.reload()
+  await page.waitForFunction(() => (window as unknown as { configured?: boolean }).configured)
+  await expect(chat.getByText('You said: hello')).toBeVisible()
+  await expect(chat.getByText('hello', { exact: true })).toBeVisible()
+  expect(gw.requests.filter((r) => r.method === 'POST').length).toBe(posts)
+  // The next message goes to the same session.
+  await send(chat, 'again')
+  await expect(chat.getByText('You said: again')).toBeVisible()
+  expect(gw.requests.some((r) => r.path === '/sessions/session-1/messages')).toBe(true)
+})
+
+test('a parked approval: the card without "Always allow"; Allow once is posted to the gateway and the turn goes on', async ({
+  page,
+}) => {
+  await openRemote(page, 'remote-approval.html')
+  const chat = page.locator('#chat')
+  await send(chat, 'please approve the deletion')
+  await expect(chat.getByText('delete_order').first()).toBeVisible()
+  await expect(chat.getByRole('button', { name: 'Always allow' })).toHaveCount(0)
+  await expect.poll(() => eventNames(page)).toContain('dd-agent-approval-requested')
+  await chat.getByRole('button', { name: 'Allow once' }).click()
+  await expect(chat.getByText('Order 42 is deleted.')).toBeVisible()
+  const answer = gw.requests.find((r) => r.path === '/sessions/session-1/answers/q-1')!
+  expect(answer.body).toEqual({ approved: true })
+  // Answered: the card is gone (the stream said how it was decided).
+  await expect(chat.getByRole('button', { name: 'Allow once' })).toHaveCount(0)
+})
+
+test('a dropped stream is opened again with Last-Event-ID; Stop ends the turn', async ({
+  page,
+}) => {
+  await openRemote(page, 'remote-stop.html')
+  const chat = page.locator('#chat')
+  await send(chat, 'a slow one')
+  await expect(chat.getByRole('button', { name: 'Stop', exact: true })).toBeVisible()
+  await expect.poll(() => gw.openStreams()).toBe(1)
+  gw.dropStreams()
+  await expect
+    .poll(() => gw.requests.filter((r) => r.path.endsWith('/events')).length, { timeout: 15_000 })
+    .toBe(2)
+  const reopened = gw.requests.filter((r) => r.path.endsWith('/events'))[1]!
+  expect(reopened.headers['last-event-id']).toMatch(/^1:1:\d+$/)
+  await expect.poll(() => gw.openStreams()).toBe(1)
+  await chat.getByRole('button', { name: 'Stop', exact: true }).click()
+  await expect.poll(() => gw.requests.some((r) => r.path === '/sessions/session-1/stop')).toBe(true)
+  await expect(chat.getByRole('button', { name: 'Send', exact: true })).toBeVisible()
+  const end = (await events(page)).filter((e) => e.name === 'dd-agent-run-end').at(-1)!
+  expect(end.detail).toMatchObject({ stopped: true })
+})

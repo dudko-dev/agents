@@ -105,6 +105,8 @@ export const CHAT_OPTION_KEYS = [
   'onAppPanel',
   'elicitations',
   'onElicitationAnswer',
+  'textOnly',
+  'allowRemember',
 ] as const
 
 /** The composer's options a host may set through the element's `composer` property (data only). */
@@ -132,6 +134,7 @@ export const COMPOSER_OPTION_KEYS = [
   'showInputCounter',
   'disabled',
   'draft',
+  'textOnly',
 ] as const
 
 /**
@@ -165,8 +168,50 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> => {
   return proto === Object.prototype || proto === null
 }
 
+/**
+ * `backend-credentials`: `fetch`'s `credentials` for the gateway - `'include'` (a cookie sent
+ * cross-site), `'same-origin'` or `'omit'`; anything else is `undefined` (the default,
+ * `'same-origin'`).
+ */
+export const parseCredentials = (value: unknown): RequestCredentials | undefined => {
+  if (typeof value !== 'string') return undefined
+  const v = value.trim().toLowerCase()
+  return v === 'include' || v === 'same-origin' || v === 'omit' ? v : undefined
+}
+
+/**
+ * `backend`: the gateway's base URL - `http(s)` (absolute, or relative to the page, resolved
+ * against `base`); anything else (`javascript:`, `data:`, a blank) is `undefined`, and the element
+ * stays as it is without one.
+ */
+export const parseBackend = (value: unknown, base?: string): string | undefined => {
+  if (typeof value !== 'string' || !value.trim()) return undefined
+  try {
+    const url = new URL(value.trim(), base)
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return undefined
+    if (url.username || url.password) return undefined
+    return url.href.replace(/\/+$/, '')
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * `session`: the id of a gateway session to continue - the gateway's id shape
+ * (`[A-Za-z0-9_-]{1,64}`), else `undefined`.
+ */
+export const parseSessionId = (value: unknown): string | undefined =>
+  typeof value === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(value.trim()) ? value.trim() : undefined
+
 /** What the element holds, read by {@link chatPropsOf}. */
 export interface ElementInputs {
+  /**
+   * The chat talks to an agent on a server (`backend`): then by default text only, no saved chats,
+   * no consent-mode chip, no context meter and no "Always allow" - each given explicitly wins.
+   */
+  remote?: boolean
+  /** `text-only` / `textOnly`: the chat's `textOnly` (default: true for `remote`, else false). */
+  textOnly?: boolean
   /** The chat's title: the `chatTitle` property, else the `title` attribute. */
   title?: string
   /** The placeholder of the message box: the `placeholder` attribute / property. */
@@ -200,7 +245,10 @@ export interface MarkdownRenderers<C, F> {
  * - Markdown is ON unless `markdown` is false: then answers are plain text, as `<AgentChat>`'s own
  *   default.
  * - `history` defaults to `true` (saved chats in IndexedDB), as a chat on a page is expected to
- *   keep its conversations; `false` turns it off.
+ *   keep its conversations; `false` turns it off. With `remote` it defaults to `false`: the
+ *   conversation is the server's session.
+ * - With `remote`: `textOnly`, no consent-mode chip, no context meter, no "Always allow" - unless
+ *   `options` (or `text-only`) say otherwise.
  * - The composer's `placeholder` attribute wins over `composer.placeholder`.
  */
 export const chatPropsOf = <C, F>(
@@ -208,7 +256,14 @@ export const chatPropsOf = <C, F>(
   markdown: MarkdownRenderers<C, F>,
 ): { props: Record<string, unknown>; dropped: string[] } => {
   const options = pickOptions(inputs.options, CHAT_OPTION_KEYS)
-  const props: Record<string, unknown> = { ...options.picked }
+  // An agent on a server: what makes no sense there is off unless the page turns it on.
+  const props: Record<string, unknown> = {
+    ...(inputs.remote
+      ? { showApprovalMode: false, showContext: false, allowRemember: false, textOnly: true }
+      : {}),
+    ...options.picked,
+  }
+  if (inputs.textOnly !== undefined) props.textOnly = inputs.textOnly
   const dropped = options.dropped.map((key) => `options.${key}`)
 
   if (inputs.title !== undefined) props.title = inputs.title
@@ -217,7 +272,7 @@ export const chatPropsOf = <C, F>(
     props.renderContent = markdown.renderContent
     props.renderFileContent = markdown.renderFileContent
   }
-  props.history = inputs.history === undefined ? true : inputs.history
+  props.history = inputs.history === undefined ? !inputs.remote : inputs.history
   if (inputs.files !== undefined) props.files = inputs.files
 
   if (inputs.composer === false) props.composer = false

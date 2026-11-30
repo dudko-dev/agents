@@ -37,6 +37,7 @@
  "planned": "Suunnitelma",
  "replanned([\"tool\",\"Ab «1» x\"])": "Suunnitelmaa muutettu: Ab «1» x",
  "placeholder": "Viesti avustajalle…  ( / komennoille )",
+ "placeholderTextOnly": "Viesti avustajalle…  ( / komennoille )",
  "placeholderBusy": "Sano avustajalle jotain sen työskennellessä…",
  "message": "Viesti",
  "commands": "Komennot",

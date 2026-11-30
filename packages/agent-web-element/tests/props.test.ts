@@ -4,6 +4,9 @@ import {
   CHAT_OPTION_KEYS,
   COMPOSER_OPTION_KEYS,
   chatPropsOf,
+  parseBackend,
+  parseCredentials,
+  parseSessionId,
   parseLang,
   parseSwitch,
   parseText,
@@ -139,4 +142,53 @@ test('chatPropsOf: an option cannot turn Markdown back off or replace the theme'
   )
   assert.equal(props.theme, 'light')
   assert.equal(props.renderContent, 'MD')
+})
+
+test('chatPropsOf remote: text only, no saved chats, no consent chip, no context meter, no "Always allow" - unless the page says so', () => {
+  const { props } = chatPropsOf({ remote: true }, md)
+  assert.equal(props.textOnly, true)
+  assert.equal(props.history, false)
+  assert.equal(props.showApprovalMode, false)
+  assert.equal(props.showContext, false)
+  assert.equal(props.allowRemember, false)
+  const given = chatPropsOf(
+    { remote: true, history: true, options: { showContext: true, textOnly: false } },
+    md,
+  ).props
+  assert.equal(given.history, true)
+  assert.equal(given.showContext, true)
+  assert.equal(given.textOnly, false)
+  // The `text-only` attribute / property wins over options.
+  assert.equal(chatPropsOf({ remote: true, textOnly: false }, md).props.textOnly, false)
+  // A local agent: as before, unless asked.
+  assert.equal(chatPropsOf({}, md).props.textOnly, undefined)
+  assert.equal(chatPropsOf({ textOnly: true }, md).props.textOnly, true)
+  assert.deepEqual(pickOptions({ textOnly: true }, COMPOSER_OPTION_KEYS).picked, { textOnly: true })
+  assert.ok(CHAT_OPTION_KEYS.includes('allowRemember'))
+})
+
+test('guard parseBackend: http(s) only, resolved against the page; no credentials in the URL', () => {
+  assert.equal(parseBackend('https://gw.example.com/agent/'), 'https://gw.example.com/agent')
+  assert.equal(
+    parseBackend('/agent', 'https://site.example.com/page'),
+    'https://site.example.com/agent',
+  )
+  assert.equal(parseBackend(' http://127.0.0.1:8080 '), 'http://127.0.0.1:8080')
+  assert.equal(parseBackend('javascript:alert(1)'), undefined)
+  assert.equal(parseBackend('data:text/plain,x'), undefined)
+  assert.equal(parseBackend('https://user:pass@gw.example.com'), undefined)
+  assert.equal(parseBackend(''), undefined)
+  assert.equal(parseBackend(42), undefined)
+  assert.equal(parseBackend('/agent'), undefined)
+})
+
+test('parseCredentials and parseSessionId: the known words / the gateway id shape only', () => {
+  assert.equal(parseCredentials('INCLUDE'), 'include')
+  assert.equal(parseCredentials('same-origin'), 'same-origin')
+  assert.equal(parseCredentials('omit'), 'omit')
+  assert.equal(parseCredentials('always'), undefined)
+  assert.equal(parseSessionId(' 3f2a-b_9 '), '3f2a-b_9')
+  assert.equal(parseSessionId('a/b'), undefined)
+  assert.equal(parseSessionId('x'.repeat(65)), undefined)
+  assert.equal(parseSessionId(''), undefined)
 })

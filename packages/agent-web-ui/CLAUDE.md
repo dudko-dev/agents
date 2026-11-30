@@ -62,6 +62,24 @@ every name it exported before (its `tests/exports.test.ts` pins the list).
   `BroadcastChannel`, wrapped timers, a `WeakRef` + `gc`), each with a mutation check. The page's
   "always allow" for MCP Apps' tools (`pageAppToolGrants`) is this module's: one set for every
   controller of the page.
+- `src/remote-controller.ts` — in the `./controller` entry: `createRemoteAgentController(options)`,
+  the SAME `AgentController` for an agent on a SERVER (the swarm's gateway, `examples/swarm-shared`'s
+  HTTP API): messages POSTed (`/sessions`, `/sessions/:id/messages`, each with an id), the turn
+  folded from `GET /sessions/:id/events` (SSE through `fetch`: `createSseParser`; reconnect with
+  `Last-Event-ID` and a backoff, frames at or before the last cursor skipped), approvals answered
+  through `POST /sessions/:id/answers/:requestId`, Stop, a session replayed / forgotten (404, 409
+  `session_ended`). The server's agent is the NODE core: its events go through the same reducer
+  (`remoteEventOf`: its `error` carries `{ name, message }`), the swarm's `turn.started` /
+  `turn.ended` become `run.start` and `final` / `stopped` / `error`, a `tool.approval-resolved`
+  with `parked: true` is NOT a refusal (dropped - the card stays), and a later attempt's copy of a
+  step / the answer / the plan REPLACES the earlier one (`remoteEventScope`; the turn's actions are
+  kept and folded again without it - at-least-once delivery and a resumed park reopen the step).
+  What a server agent lacks answers as before an agent exists. Auth is the host's: `headers` (a
+  function per request) and / or `credentials`. Tests: `tests/remote-controller.test.ts` against
+  `tests/helpers/scripted-gateway.ts` (the gateway's routes, frames and errors as a fetch handler;
+  the element's `e2e/remote.spec.ts` serves the same file - keep its exports) - the parked skip,
+  the attempt replacement, Last-Event-ID and dispose (no stream, no timer) each with a mutation
+  check. A change to the gateway's API (swarm-shared) is a change here.
 - `src/state.ts` — `agentStateReducer`, `createInitialAgentState`, `AgentAction`, the small
   selectors (`agentStatusOf`, `pendingApprovalsOf`, `subagentTree`, `lessonsOf`, …).
 - `src/types.ts` — `AgentUiState` and every view type (`StepView`, `ToolCallView`, `ChatMessage`,

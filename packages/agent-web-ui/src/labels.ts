@@ -72,6 +72,8 @@ export interface AgentLabels {
 
   // ── composer ───────────────────────────────────────────────────────────────
   placeholder: string
+  /** The message box's placeholder when it takes text only (no attachments: `textOnly`). */
+  placeholderTextOnly: string
   listening: string
   message: string
   dropHint: string
@@ -681,6 +683,7 @@ export const defaultLabels: AgentLabels = {
   memoryUndone: 'Undone',
 
   placeholder: 'Ask the agent to do something…  ( / for commands, Ctrl+V to paste an image )',
+  placeholderTextOnly: 'Ask the agent to do something…  ( / for commands )',
   listening: 'Listening…',
   message: 'Message',
   dropHint: 'Drop files or images to attach them',

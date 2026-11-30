@@ -37,6 +37,7 @@
  "planned": "Plan",
  "replanned([\"tool\",\"Ab «1» x\"])": "Planen ändrades: Ab «1» x",
  "placeholder": "Skriv till assistenten…  ( / för kommandon )",
+ "placeholderTextOnly": "Skriv till assistenten…  ( / för kommandon )",
  "placeholderBusy": "Säg något till assistenten medan den arbetar…",
  "message": "Meddelande",
  "commands": "Kommandon",
