@@ -1017,12 +1017,35 @@ pnpm nx typecheck app && pnpm nx format:check app
   which pages are which pictures, which did not go and why, and to tell the person),
   `readScanPages` (the worker job: page by page, `onPage`, a signal and a per-page timeout that
   keep the pages done, every answer checked against the pages asked, the worker terminated in
-  every case)), `scan.page.ts` (`scanPage`: `@dudko.dev/pdf-to-md-core/images`' `extractImages`
-  for ONE page - the converter already in the app, licensed and bundled as before; no new
-  dependency: pdf.js would be ~1 MB more for a renderer a scan does not need, since a scan's page
-  IS its picture - then an encoder), `scan.worker.ts` (same-origin module worker,
-  `createImageBitmap` + `OffscreenCanvas` → JPEG, one page's pixels at a time; it shares the PDF
-  worker's WebAssembly file; lazy like it, `LAZY_WORKER_ENTRY`). `files/attach.ts` decides: the
+  every case)), `scan.page.ts` (`scanPage`: one page - its pictures as stored, THE DECODERS'
+  BOUND, the layout, the pixels, then an encoder; the converter already in the app, licensed and
+  bundled as before; no new dependency: pdf.js would be ~1 MB more for a renderer a scan does not
+  need, since a scan's page IS its pictures), `scan.decode.ts` (the converter's raw
+  `extractImages` - its exported `./wasm/pdf_to_md.js`: lossless filters undone, CCITT / JBIG2 /
+  JPEG / JPEG 2000 still encoded -; `decodedPixels`: what each picture of the page would decode
+  to, masks included, from the PDF's numbers - CCITT's `/Columns` x `/Rows`, which its decoder
+  fills whatever `/Width` / `/Height` say -, a JPEG's SOF and a JPEG 2000's SIZ (the larger of
+  header and dictionary; an unreadable header is Infinity), summed over the page and refused past
+  `maxSourcePixels` BEFORE any decoder runs (the converter's `extractImages` decodes every picture
+  of the page: a 64 x 64 CCITT image asking for 60000 x 60000 took it 4 s and 450 MB);
+  `readsHere`: black and white or gray with no mask - CCITT, JBIG2 (the converter's codecs module,
+  `initCodecs`), raw 1/2/4/8/16-bit gray, a stencil mask (black where 0, or 1 with `/Decode
+  [1 0]`) - read here and scaled down by AREA AVERAGING straight from the packed samples
+  (`downscaleGray`: never the full page in RGBA; looks the same as the browser's high-quality
+  downscale, measured: ~65 KB a text page at 0.85); anything else (colour, masks, JPEG 2000, CMYK)
+  is the converter's PNG / JPEG, decoded by the browser), `scan.layout.ts` (`readPageLayout`: a
+  BOUNDED reader of the PDF for the page's `/Rotate`, crop box and each image's CTM at its `Do` -
+  objects found by scanning (no xref trusted), object streams inflated, the page tree walked,
+  `q` / `Q` / `cm` / `Do` played back, forms followed; `LAYOUT_LIMITS` on objects, inflated bytes,
+  operators, nesting, tree depth, a node seen twice, forms; Flate only, an encrypted file, an
+  inline image or an XObject it cannot read → undefined / `incomplete`), `scan.place.ts`
+  (`placePage`: the page as one picture, upright - each picture by its CTM and the page's
+  `/Rotate`, the union of what they cover, at the densest picture's resolution, then `fitSize`;
+  quarter turns and flips only; else the LARGEST picture filling the page, turned by `/Rotate`),
+  `scan.worker.ts` (same-origin module worker: a white `OffscreenCanvas`, each picture drawn by its
+  matrix - gray pixels as `ImageData`, a file by `createImageBitmap`, at the size the PDF gives it
+  - → JPEG; the parser's and the codecs' WebAssembly files are the PDF worker's; lazy like it,
+  `LAZY_WORKER_ENTRY`). `files/attach.ts` decides: the
   GATE `readsImages` (`ChatScreen`: `runFacts(picks).images !== false`, read at each file - unknown
   tries, as the composer does for a picture) - false: no worker, the note to the model
   (`name.scan.md`) and `pdf.scanNoImages` on the chip; true: the pages as `ConvertedFile.images`
@@ -1034,9 +1057,15 @@ pnpm nx typecheck app && pnpm nx format:check app
   counted - the parser lists thin text pages too). No page readable: `pdf.scanUnreadable`. The
   index leaves `name.scan.md` out beside `name.pdf` (`knowledge/sources.ts`); `ks.scans` and
   `search_files`' description say a scan is not searched. The chip's note wraps (`app.css`).
-  Guards: `tests/scan.test.ts` (each with a mutation check), `e2e/scan.spec.ts` (a page of text
-  drawn on a canvas made into a PDF; the request's pictures and their size, the 20-page cap, a
-  DeepSeek model that reads none - no scan worker, the note; `SCAN_RENDERS=<dir>` writes renders).
+  Guards: `tests/scan.test.ts`, `tests/scan-codecs.test.ts` (each with a mutation check: the
+  fixtures of `tests/fixtures/scans/` - CCITT G4, JBIG2, 1-bit Flate `/Decode [1 0]`, a stencil
+  mask, 8-bit gray, JPEG 2000, `/Rotate` inherited and own in object streams, a page in four
+  strips, and hostile ones; `make-scans.py` makes them, its README says how - each read upright
+  at its size by `renderEncoder`, which draws the worker's draw list on Node; the bound; the
+  layout reader's limits), `e2e/scan.spec.ts` (a page of text drawn on a canvas made into a PDF;
+  the fixtures attached - every page in the request upright, read in the browser; the request's
+  pictures and their size, the 20-page cap, a DeepSeek model that reads none - no scan worker,
+  the note; `SCAN_RENDERS=<dir>` writes renders).
 - A new tool that takes a path from the model: `workspacePath` (and `outputPath` for what it
   writes) from `src/files/names.ts`, never the string as given.
 - The site serves `/app/assets/*` immutable and `/app/sw.js` + the manifest `no-cache`

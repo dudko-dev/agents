@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
 import { makeScanPdf, type ScanPdfPage } from '../tests/helpers/files.ts'
 import { expect, test } from './test.ts'
 import {
@@ -188,6 +188,90 @@ test.describe('a scanned PDF', () => {
         await page.screenshot({ path: `${dir}/scan-sent-${width}.png` })
       }
     }
+  })
+
+  test('scans as scanners write them - CCITT G4, JBIG2, JPEG 2000, pages turned by /Rotate, a page in strips: every page goes upright, at its size', async ({
+    page,
+  }) => {
+    const { calls } = await mockGemini(
+      page,
+      script((c) =>
+        c.images.filter((t) => t === 'image/jpeg').length === 6 ? 'I read six pages.' : 'No.',
+      ),
+    )
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await page.goto('./')
+    await connectGoogle(page)
+    await page.getByRole('button', { name: 'Start chatting' }).click()
+    const scans: [string, number][] = [
+      ['ccitt-g4', 1],
+      ['jbig2-generic', 1],
+      ['jpx', 1],
+      ['rotate', 2],
+      ['multi-strip', 1],
+    ]
+    let expected = 0
+    for (const [name, pages] of scans) {
+      const pdf = readFileSync(new URL(`../tests/fixtures/scans/${name}.pdf`, import.meta.url))
+      await attach(page, `${name}.pdf`, pdf)
+      expected += 1 + pages
+      await expect(chips(page)).toHaveCount(expected)
+    }
+    for (const [name, pages] of scans)
+      await expect(chips(page).filter({ hasText: `${name}.scan.md` })).toContainText(
+        `Scan · pages the assistant sees: ${pages} of ${pages}`,
+      )
+    const dir = process.env.SCAN_RENDERS
+    if (dir) mkdirSync(dir, { recursive: true })
+    for (const width of [1280, 390, 320]) {
+      await page.setViewportSize({ width, height: width > 400 ? 800 : 700 })
+      expect(await sidewaysScroll(page), `${width}px`).toBe(0)
+      if (dir) await page.screenshot({ path: `${dir}/scan-codecs-${width}.png` })
+    }
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await send(page, 'Read them')
+    await expect(answer(page)).toHaveText('I read six pages.')
+    const c = calls.find((x) => x.inline.some((p) => p.mimeType === 'image/jpeg'))!
+    const pictures = c.inline.filter((p) => p.mimeType === 'image/jpeg')
+    expect(pictures).toHaveLength(6)
+    const sizes = pictures.map((p) => jpegSize(p.data))
+    // A4 at 200 dpi within 1.15 MP; the JPEG 2000 page is a 100 dpi one, sent as it is.
+    expect(sizes.map((s) => `${s.width}x${s.height}`).sort()).toEqual([
+      '827x1170',
+      '901x1275',
+      '901x1275',
+      '901x1275',
+      '901x1275',
+      '901x1275',
+    ])
+    for (const p of pictures) {
+      // Upright: the black square top left, the other corners white - read in the browser.
+      const corners = await page.evaluate(async (data) => {
+        const bytes = Uint8Array.from(atob(data), (ch) => ch.charCodeAt(0))
+        const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/jpeg' }))
+        const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
+        const ctx = canvas.getContext('2d')!
+        ctx.drawImage(bitmap, 0, 0)
+        const mean = (x0: number, y0: number, x1: number, y1: number) => {
+          const w = Math.round((x1 - x0) * bitmap.width)
+          const h = Math.round((y1 - y0) * bitmap.height)
+          const { data } = ctx.getImageData(x0 * bitmap.width, y0 * bitmap.height, w, h)
+          let sum = 0
+          for (let i = 0; i < data.length; i += 4) sum += data[i]
+          return sum / (w * h)
+        }
+        return [
+          mean(0.085, 0.06, 0.15, 0.1),
+          mean(0.9, 0.04, 0.97, 0.07),
+          mean(0.9, 0.95, 0.97, 0.98),
+          mean(0.01, 0.97, 0.08, 1),
+        ]
+      }, p.data)
+      expect(corners[0]).toBeLessThan(40)
+      for (const v of corners.slice(1)) expect(v).toBeGreaterThan(240)
+    }
+    // A text page of 1-bit made gray: well within the page budget.
+    for (const p of pictures) expect(Buffer.from(p.data, 'base64').length).toBeLessThan(800 * 1024)
   })
 
   test('a long scan: the first 20 pages go, and both the model and the person are told the rest did not', async ({

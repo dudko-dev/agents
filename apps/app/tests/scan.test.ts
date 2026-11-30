@@ -135,9 +135,10 @@ describe('a page as sent (the size per page)', () => {
     assert.equal(out.ok, true)
     assert.ok(out.ok)
     assert.equal(out.mediaType, 'image/jpeg')
-    assert.deepEqual([out.width, out.height], [901, 1275])
+    // The page as a viewer shows it: the picture is drawn over a Letter page (612 x 792 pt).
+    assert.deepEqual([out.width, out.height], [942, 1219])
     assert.deepEqual(calls, [
-      { mime: 'image/png', width: 901, height: 1275, quality: SCAN_LIMITS.quality },
+      { sources: ['gray'], width: 942, height: 1219, quality: SCAN_LIMITS.quality },
     ])
     // The same bytes serve every page (the converter does not take them).
     assert.ok((await scanPage(pdf, 2, fakeEncoder())).ok)
