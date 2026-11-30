@@ -1,3 +1,13 @@
+# 0.0.46 / 2026-11-30
+
+### :tada: Enhancements
+- `useAgent` is `@dudko.dev/agent-web-ui/controller`'s `createAgentController` plus React: the same options, fields and meanings (`UseAgentReturn` now extends the controller's snapshot and action types; `ApproveOptions`, `RunGoalOptions`, `AppToolCall` re-exported from there). The controller is made in a mount effect and disposed in its cleanup; calls that change the view or the next agent made before it exists are kept and replayed in order (#191)
+- A send before the agent is ready waits for it instead of doing nothing: while the agent starts, Enter / Send is remembered (one at a time; a notice whose close cancels it; the text and the attachments stay, editable) and made through the same path once it is ready, with what the box holds then; a failed start ends the wait in words; any other not-ready state refuses in words. Labels `sendWhenReady`, `sendWhenReadyButton`, `cancelSendWhenReady`, `notSentFailed`, `notSentUnavailable`, `notSentDisabled` (#189)
+- The chat works inside a shadow root (`@dudko.dev/agent-web-element`'s default): the composer's menus, their arrow keys, an MCP App's armed consent buttons and its full-screen gesture, the dialogs' focus traps, the transcript's scroll anchor and the menus' placement ask the root the chat lives in, not the document (which sees only the host there). In the light DOM each answers what it did before, with one deliberate difference: a file pasted into a field inside ANOTHER component's open shadow root on the page is that field's, not the chat's (#192)
+
+### :bug: Bug Fixes
+- `useAgent` under StrictMode (a host's dev build): every question the model asked was declined at once after the simulated remount (#191)
+
 # 0.0.45 / 2026-11-30
 
 ### :tada: Enhancements

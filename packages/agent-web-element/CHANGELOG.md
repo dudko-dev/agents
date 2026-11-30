@@ -1,3 +1,14 @@
+# 0.0.2 / 2026-11-30
+
+### :bug: Bug Fixes
+- The npm build of 0.0.1 could not be loaded by a bundler: the bundled chat imports `notReadyIntent`, `notReadyReason` and `waitingSendStep` from `@dudko.dev/agent-web-ui`, and 0.0.1 pinned `@dudko.dev/agent-web-ui@0.0.1`, which does not have them. 0.0.2 pins `@dudko.dev/agent-web-ui@0.0.2`. The browser build (`dist/browser/`) was not affected. The release plan now holds a package back when a dependency's source changed since the version it pins (#196)
+
+### :tada: Enhancements
+- The chat in an open shadow root by default: the chat's stylesheet and the element's rules adopted by the shadow root; nothing of the page's CSS reaches in - tag, class and id rules and `!important` alike - and nothing of the chat's reaches out. The theme tokens are the host's: `dd-agent-chat { --awr-accent: … }` reaches every part; the `theme` property, the `theme` / `data-awr-theme` attributes and the device's scheme set them (custom states `:state(light|dark)` where the browser has them). Slots are real `<slot>`s: the page's nodes stay the element's children. Give the element `display: block` on a page whose reset makes everything inline (#192)
+- The light DOM on request: `<dd-agent-chat light-dom>` for one element (read when it is first connected), `defineAgentChat(tag, { shadow: false })` for a tag - the scoped CSS of 0.0.1, for a page that styles the chat's parts with its own selectors (#192)
+- The bundled chat is `@dudko.dev/agent-web-react` 0.0.46's: `useAgent` on the ui package's controller, and the StrictMode fix for questions (#191)
+- `dist/browser/agent-web-element.js`: 592 KiB minified, 175 KiB gzip (#192)
+
 # 0.0.1 / 2026-11-30
 
 ### :tada: Enhancements

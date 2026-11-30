@@ -1,3 +1,10 @@
+# 0.0.2 / 2026-11-30
+
+### :tada: Enhancements
+- `./controller`: `createAgentController(config, options)` - the whole chat state of the in-browser agent, framework-free (what `@dudko.dev/agent-web-react`'s `useAgent` was, moved line for line): builds the agent, folds its events into a frozen snapshot (`getSnapshot()`: the `AgentUiState`, `status`, `isReady`, `isRunning`, `pendingApprovals`, `pendingQuestions`, `approvalMode`, `sessionId`; the same object until something changes), `subscribe(listener)` (after every change, never at once), the methods `run`, `stop`, `send`, `stopSubagent`, `sendRemote`, `stopRemote`, `sendUndelivered`, `discardUndelivered`, `reset`, `reload`, `loadChat`, `approve`, `deny`, `answerQuestion`, `setApprovalMode`, `approveAppToolCall`, `sampleForApp`, `compact`, `forgetSkill` and the `agent` getter, `update(config, { options, rebuild })` and `dispose()` (the run aborted, consent requests denied, questions declined, the other tabs' channels closed). `createInitialAgentSnapshot(config)` for a first or a server render; types `AgentControllerOptions`, `AgentControllerSnapshot`, `AgentControllerActions`. Its own entry because it imports the core's `createAgent` at run time; the main entry still does not (#191)
+- A send before the agent is ready, decided once for every front end: `notReadyIntent`, `notReadyReason`, `waitingSendStep`; six labels (`sendWhenReady`, `sendWhenReadyButton`, `cancelSendWhenReady`, `notSentFailed`, `notSentUnavailable`, `notSentDisabled`) in `defaultLabels` and in all 33 languages of `./locales` (machine-made) (#189)
+- Where a component lives, for a chat inside a shadow root (a web component's): `rootOf`, `activeElementOf`, `deepActiveElement`, `nothingFocused`, `composedContains`, `eventTargetOf`, `isEventInside`, `deepElementFromPoint`, `shadowRootsAround`, `listenScrollAround`, `portalHostOf`. In the light DOM each answers exactly what the `document` call it replaces did; in a shadow root they ask that root, where the document's own answer would be the host (#192)
+
 # 0.0.1 / 2026-11-30
 
 ### :tada: Enhancements
