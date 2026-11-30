@@ -459,13 +459,15 @@ export const useAgent = (
     )
   }, [skillsDb])
 
-  // Abort any in-flight run (and release waiting consent requests) on unmount.
+  // Abort any in-flight run (and release waiting consent requests and questions) on unmount.
+  // The queues outlive it: StrictMode (a host's development build) unmounts and mounts the same
+  // hook again, and a disposed question queue declined every later question at once.
   useEffect(
     () => () => {
       abortRef.current?.abort()
       settleAll({ approved: false, reason: 'the view was closed' })
       appApprovals.settleAll({ approved: false, reason: 'the view was closed' })
-      questionQueue.dispose()
+      questionQueue.cancel()
     },
     [settleAll, appApprovals, questionQueue],
   )
