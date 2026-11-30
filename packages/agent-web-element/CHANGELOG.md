@@ -1,3 +1,9 @@
+# 0.0.5 / 2026-11-30
+
+### :tada: Enhancements
+- `session-persist` / `sessionPersist`: where a remote chat keeps its session's id - `tab` (sessionStorage, the default, as before) or `browser` (localStorage): one conversation in every tab of the site, followed across open tabs without a reload (a new chat in one is seen in the others) (#211)
+- The bundled chat is `@dudko.dev/agent-web-react` 0.0.48's; depends on `@dudko.dev/agent-web-ui` 0.0.4
+
 # 0.0.4 / 2026-11-30
 
 ### :tada: Enhancements

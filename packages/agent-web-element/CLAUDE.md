@@ -87,7 +87,10 @@ this file is the why.
   `<RemoteAgentProvider>` instead of `<AgentProvider>` - no `config`, nothing of the agent in the
   page. `parseBackend` takes `http(s)` only, without credentials in the URL; `backendHeaders` is a
   property only (a token never in the markup); `session` / `session-storage` / `dd-agent-session`
-  keep the gateway session; `chatPropsOf({ remote })` turns off what makes no sense there (text
+  keep the gateway session - `session-persist` (`tab`: `sessionStorage`, the default; `browser`:
+  `localStorage`, and a `storage` listener while connected that switches the chat to another
+  tab's session or to none, compared with the session the chat was last DRAWN on - the getter
+  already reads the new value -, `sessionOfStorageChange` pure in `props.ts`); `chatPropsOf({ remote })` turns off what makes no sense there (text
   only, no saved chats, no consent chip, no context meter, no "Always allow") unless the page turns
   it on. Nothing of the core is loaded then: no file of the element imports the core
   STATICALLY (only the ui package's `loadAgentCore`, when an agent is built in the page), so a
@@ -112,7 +115,8 @@ this file is the why.
   browser build, the core's `dist/agent-web.js`, `@ai-sdk/google` bundled for the page; never a
   route of the demo or the site), Gemini scripted by the React package's `e2e/gemini.ts`
   (imported from there). `element.spec.ts`, `lifecycle.spec.ts`, `host-css.spec.ts`,
-  `renders.spec.ts` (`ELEMENT_RENDERS=<dir>`), `remote.spec.ts` (`backend`). Two Playwright projects run every spec: `shadow`
+  `renders.spec.ts` (`ELEMENT_RENDERS=<dir>`), `remote.spec.ts` (`backend`; two pages of one
+  context for `session-persist`: one conversation with `browser`, one each by default). Two Playwright projects run every spec: `shadow`
   (the element as it ships) and `light` (`helpers.ts`' `forProject` puts `light-dom` on every chat
   element of a page; `lightDom()` for what differs - slots, tokens, the hostile CSS). The page side
   reads the chat through `window.chatRoot(el)` / `window.deepActive()` (`HOST_SCRIPT`), never
@@ -127,7 +131,7 @@ reset, `[hidden]`, the icons' paint and geometry, the Markdown block (`e2e/host-
 "tag rules"); the link allowlist (`link-hosts` / `linkHosts`: the ui package's `parseLinkHosts` /
 `linkPolicyOf`, guarded in its `tests/markdown-links.test.ts`, the renderer's in the React
 package's `tests/markdown.test.ts`, in a browser in examples/support-cloudflare's e2e);
-attribute parsing (`parseTheme`, `parseLang`, `parseBackend`, `parseSessionId`, the tag name in
+attribute parsing (`parseTheme`, `parseLang`, `parseBackend`, `parseSessionId`, `parseSessionPersist`, `sessionOfStorageChange`, the tag name in
 `cssIdent`); the
 unmount, the move, a same `config` (`e2e/lifecycle.spec.ts`); the shadow root by default, the
 `light-dom` attribute and `{ shadow: false }` (`e2e/element.spec.ts` "where the chat is",

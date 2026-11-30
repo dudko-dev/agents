@@ -22,6 +22,7 @@ const setup = supportSetup(
     owner: async () => 'v',
     take: async () => ({ ok: true }),
     once: async () => true,
+    release: async () => {},
     send: async () => {},
   },
 )

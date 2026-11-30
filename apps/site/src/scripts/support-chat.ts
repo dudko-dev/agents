@@ -6,8 +6,11 @@
 // The page talks to the support Worker (examples/support-cloudflare) the way its own demo page
 // does (public/index.html there): `backend` + `backend-credentials="include"` (an anonymous
 // visitor cookie of the Worker's host, same site), `text-only`, and a Turnstile token sent with
-// the request that opens a session - before the first message. A session already open (kept in
-// this tab's sessionStorage) needs no check.
+// the request that opens a session - before the first message. A session already open needs no
+// check. The session's id is kept in localStorage (`session-persist="browser"`): the visitor is the
+// Worker's cookie, the same in every tab, so every tab of the site shows the one conversation, and
+// "New chat" in the panel's header (a new session with the next message - Turnstile again) is
+// followed by the other tabs too.
 import type { AgentChatElement } from '@dudko.dev/agent-web-element/element'
 import '@dudko.dev/agent-web-element'
 
@@ -66,11 +69,13 @@ export const mountSupportChat = (root: HTMLElement): void => {
   const check = root.querySelector<HTMLElement>('.support__check')!
   const note = root.querySelector<HTMLElement>('.support__check-note')!
   const siteKey = root.dataset.sitekey ?? ''
+  const newChat = root.querySelector<HTMLButtonElement>('.support__new')!
 
   const chat = document.createElement('dd-agent-chat') as AgentChatElement
   chat.setAttribute('backend', root.dataset.backend ?? '')
   chat.setAttribute('backend-credentials', 'include')
   chat.setAttribute('session-storage', 'agent-support')
+  chat.setAttribute('session-persist', 'browser')
   chat.setAttribute('text-only', '')
   chat.setAttribute('theme', 'dark')
   chat.setAttribute('placeholder', 'Ask about the libraries…')
@@ -123,42 +128,63 @@ export const mountSupportChat = (root: HTMLElement): void => {
     fresh()
     return { 'cf-turnstile-response': t }
   }
+
+  /** Turnstile's widget, rendered once; later checks reset it (a new token). */
+  let rendering: Promise<void> | undefined
+  const render = (): Promise<void> =>
+    (rendering ??= loadTurnstile()
+      .then((t) => {
+        turnstile = t
+        widget = t.render(check, {
+          sitekey: siteKey,
+          theme: 'dark',
+          // 300 px wide normally; the compact one (150 px) where that would not fit (a 320 px phone).
+          size: contentWidth(check) < 300 ? 'compact' : 'normal',
+          appearance: 'interaction-only',
+          callback: (value) => {
+            resolveToken(value)
+            gate(true)
+          },
+          // A token that expired before the first message: the check runs again, the chat waits.
+          'expired-callback': () => {
+            if (session) return
+            note.textContent = 'A quick check first…'
+            gate(false)
+            fresh()
+          },
+          'error-callback': () => {
+            note.textContent = 'The check failed - reload the page to try again.'
+            gate(false)
+          },
+        })
+      })
+      .catch(() => {
+        rendering = undefined
+        note.textContent = 'The check could not load - reload the page to try again.'
+        gate(false)
+      }))
+  /** No session: the check in the message box's place until it has passed (as on a first visit). */
+  const startCheck = () => {
+    note.textContent = 'A quick check first…'
+    gate(false)
+    if (widget !== undefined) fresh()
+    else void render()
+  }
+
   chat.addEventListener('dd-agent-session', (e) => {
     session = (e as CustomEvent<{ sessionId?: string }>).detail?.sessionId
+    // A session (this tab's first message, or one another tab started): the message box. None (a
+    // new chat - here or in another tab): the next message starts a session, after the check.
     if (session) gate(true)
+    else startCheck()
+  })
+  // A new chat: the session forgotten here and in every tab (the element removes the kept id);
+  // the conversation stays on the server. With no session there is nothing to forget.
+  newChat.addEventListener('click', () => {
+    if (session) chat.reset()
   })
 
   body.replaceChildren(chat)
-  gate(Boolean(session))
-  if (session) return
-  loadTurnstile()
-    .then((t) => {
-      turnstile = t
-      widget = t.render(check, {
-        sitekey: siteKey,
-        theme: 'dark',
-        // 300 px wide normally; the compact one (150 px) where that would not fit (a 320 px phone).
-        size: contentWidth(check) < 300 ? 'compact' : 'normal',
-        appearance: 'interaction-only',
-        callback: (value) => {
-          resolveToken(value)
-          gate(true)
-        },
-        // A token that expired before the first message: the check runs again, the chat waits.
-        'expired-callback': () => {
-          if (session) return
-          note.textContent = 'A quick check first…'
-          gate(false)
-          fresh()
-        },
-        'error-callback': () => {
-          note.textContent = 'The check failed - reload the page to try again.'
-          gate(false)
-        },
-      })
-    })
-    .catch(() => {
-      note.textContent = 'The check could not load - reload the page to try again.'
-      gate(false)
-    })
+  if (session) gate(true)
+  else startCheck()
 }

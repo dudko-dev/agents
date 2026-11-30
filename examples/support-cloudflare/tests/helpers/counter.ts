@@ -1,7 +1,7 @@
 // counter.ts' storage over node:sqlite (the alarms recorded), and the counters as the Worker
 // reaches them (`take` / `once`) on a clock the test moves.
 import { DatabaseSync } from 'node:sqlite'
-import { seeOnce, takeCount, type ICounterStorage } from '../../src/counter.ts'
+import { releaseCount, seeOnce, takeCount, type ICounterStorage } from '../../src/counter.ts'
 
 export const memoryCounter = (): ICounterStorage & { alarms: number[]; cleared: number } => {
   const db = new DatabaseSync(':memory:')
@@ -37,5 +37,6 @@ export const counterPorts = (start = Date.UTC(2026, 10, 30, 12)) => {
     },
     take: (key: string, cap: number, ends: number) => takeCount(st, key, cap, ends, now),
     once: (key: string, ends: number) => seeOnce(st, key, ends, now),
+    release: (key: string) => releaseCount(st, key, now),
   }
 }

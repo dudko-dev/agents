@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs'
-import { expect, test, type Page, type Request } from '@playwright/test'
+import { expect, test, type BrowserContext, type Page, type Request } from '@playwright/test'
 
 // The support chat (src/components/SupportChat.astro + src/scripts/support-chat.ts) on the BUILT
 // site under its own headers. The support Worker and Cloudflare Turnstile are routes here: nothing
@@ -10,37 +10,136 @@ const TURNSTILE = 'https://challenges.cloudflare.com'
 
 // Turnstile's API as the page uses it (appearance 'interaction-only'): render() passes invisibly
 // and calls back with a token; with window.__tsInteractive set, Cloudflare "asks the visitor" -
-// the widget shows (before-interactive) until the visitor answers (window.__tsAnswer()).
-const TURNSTILE_STUB = `window.turnstile = {
-  render(el, o) {
-    window.__turnstile = { sitekey: o.sitekey, size: o.size, theme: o.theme, appearance: o.appearance }
+// the widget shows (before-interactive) until the visitor answers (window.__tsAnswer()). reset()
+// runs the check again (a new token: test-token-2, -3, …), as the real widget does.
+const TURNSTILE_STUB = `(() => {
+  let opts, el, runs = 0
+  const run = () => {
+    runs += 1
+    window.__tsRuns = runs
+    const token = runs === 1 ? 'test-token' : 'test-token-' + runs
     if (!window.__tsInteractive) {
-      setTimeout(() => o.callback('test-token'), 30)
-      return 'w1'
+      setTimeout(() => opts.callback(token), 30)
+      return
     }
     const box = document.createElement('div')
     box.className = 'ts-stub'
-    box.style.cssText = 'height:65px;background:#222;width:' + (o.size === 'compact' ? 150 : 300) + 'px'
+    box.style.cssText = 'height:65px;background:#222;width:' + (opts.size === 'compact' ? 150 : 300) + 'px'
     el.append(box)
-    o['before-interactive-callback']?.()
+    opts['before-interactive-callback']?.()
     window.__tsAnswer = () => {
       box.remove()
-      o['after-interactive-callback']?.()
-      o.callback('test-token')
+      opts['after-interactive-callback']?.()
+      opts.callback(token)
     }
-    return 'w1'
-  },
-  reset() {},
-}`
+  }
+  window.turnstile = {
+    render(e, o) {
+      el = e
+      opts = o
+      window.__turnstile = { sitekey: o.sitekey, size: o.size, theme: o.theme, appearance: o.appearance }
+      run()
+      return 'w1'
+    },
+    reset() {
+      el.querySelector('.ts-stub')?.remove()
+      run()
+    },
+  }
+})()`
+
+// The support Worker's CORS, exactly (examples/swarm-shared's corsHeaders with the support
+// Worker's extra header): a request header the Worker does not allow fails here as it would there.
+// Playwright answers the preflight of a routed request itself (allowing every header), so the list
+// is enforced on the request: a header the page set that is neither CORS-safelisted nor in the list
+// gets a response without CORS headers - the browser refuses it, and `net.corsRefused` names it.
+const ALLOWED_HEADERS = 'authorization, content-type, last-event-id, cf-turnstile-response'
+const ALLOWED = new Set(ALLOWED_HEADERS.split(', '))
+// What the browser itself sends (not the page's), and the CORS-safelisted names.
+const BROWSER_OR_SAFELISTED =
+  /^(sec-.*|user-agent|referer|origin|host|connection|cookie|content-length|accept-encoding|accept|accept-language|content-language|cache-control|pragma|priority)$/
+const notAllowed = (headers: Record<string, string>): string[] =>
+  Object.keys(headers)
+    .map((h) => h.toLowerCase())
+    .filter((h) => !ALLOWED.has(h) && !BROWSER_OR_SAFELISTED.test(h))
+
+// A small stand-in for the support Worker (the swarm gateway's HTTP API): POST /sessions opens a
+// session with its first message, POST /sessions/:id/messages adds one, each message a turn that
+// answers "You said: <text>"; GET /sessions/:id/events sends the session's frames after
+// Last-Event-ID and ends (a route cannot hold a stream open: the chat opens it again).
+interface FakeSession {
+  frames: { cursor: string; turn: number; event: Record<string, unknown> }[]
+  turns: number
+}
+const gateway = () => {
+  const sessions = new Map<string, FakeSession>()
+  const turn = (s: FakeSession, text: string, id: unknown) => {
+    const t = ++s.turns
+    const answer = `You said: ${text}`
+    const push = (attempt: number, seq: number, event: Record<string, unknown>) =>
+      s.frames.push({ cursor: `${t}:${attempt}:${seq}`, turn: t, event })
+    push(0, 0, { type: 'turn.started', turn: t, input: text, messageIds: [id] })
+    push(1, 1, { type: 'final.text-delta', delta: answer, runId: `run-${t}`, attempt: 1, seq: 1 })
+    push(1, 2, { type: 'final', text: answer, runId: `run-${t}`, attempt: 1, seq: 2 })
+    push(2147483647, 0, {
+      type: 'turn.ended',
+      turn: t,
+      runId: `run-${t}`,
+      status: 'completed',
+      text: answer,
+    })
+  }
+  const after = (a: string, b: string) => {
+    const x = a.split(':').map(Number)
+    const y = b.split(':').map(Number)
+    return (x[0]! - y[0]! || x[1]! - y[1]! || x[2]! - y[2]!) > 0
+  }
+  return {
+    sessions,
+    answer(method: string, path: string, body: Record<string, unknown>, lastEventId?: string) {
+      if (method === 'POST' && path === '/sessions') {
+        const id = `session-${sessions.size + 1}`
+        const s: FakeSession = { frames: [], turns: 0 }
+        sessions.set(id, s)
+        turn(s, String(body.message), body.id)
+        return { status: 201, json: { sessionId: id } }
+      }
+      const m = /^\/sessions\/([^/]+)\/(messages|events)$/.exec(path)
+      const s = m ? sessions.get(m[1]!) : undefined
+      if (!m || !s) return { status: 404, json: { error: { code: 'not_found', message: 'no' } } }
+      if (method === 'POST' && m[2] === 'messages') {
+        turn(s, String(body.text), body.id)
+        return { status: 202, json: { accepted: true } }
+      }
+      const sse = s.frames
+        .filter((f) => !lastEventId || after(f.cursor, lastEventId))
+        .map(
+          (f) =>
+            `id: ${f.cursor}\ndata: ${JSON.stringify({ cursor: f.cursor, turn: f.turn, event: f.event })}\n\n`,
+        )
+        .join('')
+      return { status: 200, sse }
+    },
+  }
+}
 
 interface Net {
   turnstile: string[]
   backend: Request[]
   elsewhere: string[]
+  /** Requests to the Worker refused for a header its CORS does not allow: `<path> <header>`. */
+  corsRefused: string[]
 }
 
-const fake = async (page: Page): Promise<Net> => {
-  const net: Net = { turnstile: [], backend: [], elsewhere: [] }
+/**
+ * The page's outside hosts, for one page or for every page of a context (two tabs of one visitor:
+ * one Worker, one set of sessions).
+ */
+const fake = async (
+  page: Page | BrowserContext,
+  gw: ReturnType<typeof gateway> = gateway(),
+  net: Net = { turnstile: [], backend: [], elsewhere: [], corsRefused: [] },
+): Promise<Net> => {
   const origin = new URL(test.info().project.use.baseURL!).origin
   await page.addInitScript(() => {
     ;(window as unknown as { __csp: string[] }).__csp = []
@@ -62,16 +161,43 @@ const fake = async (page: Page): Promise<Net> => {
       const cors = {
         'access-control-allow-origin': origin,
         'access-control-allow-credentials': 'true',
-        'access-control-allow-headers': 'content-type, cf-turnstile-response, accept',
-        'access-control-allow-methods': 'GET, POST, OPTIONS',
+        vary: 'Origin',
       }
-      if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
+      if (req.method() === 'OPTIONS')
+        return route.fulfill({
+          status: 204,
+          headers: {
+            ...cors,
+            'access-control-allow-methods': 'GET, POST, OPTIONS',
+            'access-control-allow-headers': ALLOWED_HEADERS,
+            'access-control-max-age': '600',
+          },
+        })
+      const refused = notAllowed(await req.allHeaders())
+      if (refused.length > 0) {
+        for (const h of refused) net.corsRefused.push(`${new URL(req.url()).pathname} ${h}`)
+        return route.fulfill({ status: 204 })
+      }
       net.backend.push(req)
+      const body = (req.postDataJSON() ?? {}) as Record<string, unknown>
+      const out = gw.answer(
+        req.method(),
+        new URL(req.url()).pathname,
+        body,
+        (await req.headerValue('last-event-id')) ?? undefined,
+      )
+      if ('sse' in out)
+        return route.fulfill({
+          status: 200,
+          headers: cors,
+          contentType: 'text/event-stream',
+          body: out.sse,
+        })
       return route.fulfill({
-        status: 503,
+        status: out.status,
         headers: cors,
         contentType: 'application/json',
-        body: JSON.stringify({ error: 'unavailable' }),
+        body: JSON.stringify(out.json),
       })
     }
     net.elsewhere.push(url)
@@ -161,6 +287,7 @@ test('closed: only the button - no element, no Turnstile, no backend', async ({ 
   expect(net.turnstile).toEqual([])
   expect(net.backend).toEqual([])
   expect(net.elsewhere).toEqual([])
+  expect(net.corsRefused).toEqual([])
 })
 
 test('opens and closes: the button, the ×, Esc; the focus comes back; loaded once', async ({
@@ -211,6 +338,7 @@ test('opens and closes: the button, the ×, Esc; the focus comes back; loaded on
   await expect(page.locator('dd-agent-chat')).toHaveCount(1)
   expect(net.turnstile).toHaveLength(1)
   expect(net.elsewhere).toEqual([])
+  expect(net.corsRefused).toEqual([])
 })
 
 test('the first message goes to the support Worker with the Turnstile token; no CSP violation', async ({
@@ -246,6 +374,7 @@ test('the first message goes to the support Worker with the Turnstile token; no 
   const reports = await (await page.request.get('/__csp-reports')).json()
   expect(reports).toEqual([])
   expect(net.elsewhere).toEqual([])
+  expect(net.corsRefused).toEqual([])
 })
 
 test('a challenge Cloudflare asks: shown instead of the chat until the visitor answers', async ({
@@ -329,5 +458,98 @@ for (const width of [320, 390]) {
     s = await noSidewaysScroll(page)
     expect(s.scroll).toBeLessThanOrEqual(s.width)
     expect(net.elsewhere).toEqual([])
+    expect(net.corsRefused).toEqual([])
   })
 }
+
+const newChat = (page: Page) => page.locator('.support__new')
+const transcript = (page: Page) => page.locator('#support-panel dd-agent-chat')
+const ask = async (page: Page, text: string) => {
+  const box = page.locator('#support-panel dd-agent-chat textarea')
+  await box.fill(text)
+  await box.press('Enter')
+}
+const stored = (page: Page) =>
+  page.evaluate(() => ({
+    local: localStorage.getItem('agent-support'),
+    tab: sessionStorage.getItem('agent-support'),
+  }))
+
+test('two tabs share the conversation; New chat in one starts over in both, after the check again', async ({
+  context,
+}) => {
+  // One visitor (one Worker cookie in the real site), two tabs.
+  const net = await fake(context)
+  const a = await context.newPage()
+  const b = await context.newPage()
+  for (const p of [a, b]) {
+    await p.goto('/')
+    await fab(p).click()
+    await expect(p.locator('#support-panel dd-agent-chat textarea')).toBeVisible()
+  }
+
+  // A's first message opens the session (with the Turnstile token); B shows it too, no reload.
+  await ask(a, 'How do I install it?')
+  await expect(transcript(a).getByText('You said: How do I install it?')).toBeVisible()
+  expect(await stored(a)).toEqual({ local: 'session-1', tab: null })
+  await expect(transcript(b).getByText('You said: How do I install it?')).toBeVisible()
+  // B goes on in the same session: no second session, no token needed.
+  await ask(b, 'And the React package?')
+  await expect(transcript(b).getByText('You said: And the React package?')).toBeVisible()
+  const opened = net.backend.filter(
+    (r) => r.method() === 'POST' && new URL(r.url()).pathname === '/sessions',
+  )
+  expect(opened).toHaveLength(1)
+  expect(await opened[0]!.headerValue('cf-turnstile-response')).toBe('test-token')
+  const added = net.backend.find(
+    (r) => new URL(r.url()).pathname === '/sessions/session-1/messages',
+  )!
+  expect(await added.headerValue('cf-turnstile-response')).toBeNull()
+
+  // New chat in A: a 44 px target named "New chat" beside the ×.
+  await expect(newChat(a)).toHaveAccessibleName('New chat')
+  const n = (await newChat(a).boundingBox())!
+  const c = (await a.locator('.support__close').boundingBox())!
+  expect(n.width).toBeGreaterThanOrEqual(44)
+  expect(n.height).toBeGreaterThanOrEqual(44)
+  expect(Math.abs(n.y - c.y)).toBeLessThan(1)
+  expect(n.x + n.width).toBeLessThanOrEqual(c.x)
+  // Cloudflare asks this time: the check stands in the message box's place in both tabs.
+  for (const p of [a, b]) await p.evaluate(() => ((window as any).__tsInteractive = true))
+  await newChat(a).click()
+  await expect(newChat(a)).toBeFocused()
+  expect(await stored(a)).toEqual({ local: null, tab: null })
+  for (const p of [a, b]) {
+    await expect(transcript(p).getByText('You said: How do I install it?')).toHaveCount(0)
+    await expect(transcript(p).getByText('You said: And the React package?')).toHaveCount(0)
+    await expect(p.locator('.support__check')).toBeVisible()
+    await expect(p.locator('.ts-stub')).toBeVisible()
+    await expect(p.locator('#support-panel dd-agent-chat textarea')).toBeHidden()
+  }
+  // B answers the check; its next message opens a new session with a new token, and A follows it
+  // (the check A was shown gives way: a session is open).
+  await b.evaluate(() => (window as any).__tsAnswer())
+  await expect(b.locator('.support__check')).toBeHidden()
+  await ask(b, 'A new question')
+  await expect(transcript(b).getByText('You said: A new question')).toBeVisible()
+  const second = net.backend.filter(
+    (r) => r.method() === 'POST' && new URL(r.url()).pathname === '/sessions',
+  )
+  expect(second).toHaveLength(2)
+  expect(await second[1]!.headerValue('cf-turnstile-response')).toMatch(/^test-token-\d+$/)
+  expect(await stored(b)).toEqual({ local: 'session-2', tab: null })
+  await expect(transcript(a).getByText('You said: A new question')).toBeVisible()
+  await expect(a.locator('.support__check')).toBeHidden()
+  await expect(a.locator('#support-panel dd-agent-chat textarea')).toBeVisible()
+  await expect(transcript(a).getByText('You said: How do I install it?')).toHaveCount(0)
+
+  // A reload keeps it.
+  await a.reload()
+  await fab(a).click()
+  await expect(transcript(a).getByText('You said: A new question')).toBeVisible()
+  await expect(a.locator('.support__check')).toBeHidden()
+  await expect(transcript(a)).toHaveAttribute('session-persist', 'browser')
+  for (const p of [a, b]) expect(await cspViolations(p)).toEqual([])
+  expect(net.elsewhere).toEqual([])
+  expect(net.corsRefused).toEqual([])
+})

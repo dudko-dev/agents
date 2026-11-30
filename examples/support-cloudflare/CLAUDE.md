@@ -40,8 +40,9 @@ The runtime is `swarm-cloudflare`'s, re-exported as it is (`SessionDO`, `Limiter
   (run-stable) and the fixed refusals. `src/skills.ts` - the three skills.
   `src/knowledge.generated.json` - GENERATED (`scripts/knowledge.mjs`, `--check` in `build`).
 - `src/classifier.ts`, `src/gate.ts` - the classifier in front of the agent; `src/contact.ts` -
-  contact_author; `src/turnstile.ts`, `src/admission.ts`, `src/counter.ts` (+ `src/durable.ts`,
-  `CounterDO`) - the admission; `src/guards.ts` - text only; `src/egress.ts` - no internal error
+  contact_author; `src/reply-contact.ts` - its reply contact, parsed from the visitor's words;
+  `src/turnstile.ts`, `src/admission.ts`, `src/counter.ts` (+ `src/durable.ts`, `CounterDO`) -
+  the admission; `src/guards.ts` - text only; `src/egress.ts` - no internal error
   text out; `src/links.ts` - the link allowlist (the page carries the same list).
 - `public/index.html` - the LOCAL demo page (`wrangler dev --assets public`; `public/vendor/` is
   copied in by `scripts/vendor.mjs`, gitignored). Never deployed: the production Worker has no
@@ -57,8 +58,11 @@ The runtime is `swarm-cloudflare`'s, re-exported as it is (`SessionDO`, `Limiter
   failing classifier fails the turn - never lets it through.
 - **The agent's tools are exactly contact_author** (+ the core's skill readers):
   `tests/agent.test.ts`. Adding one is a product decision, not a refactor.
-- **contact_author quotes the visitor's own words** (the gate hands the turn's input to the tool),
-  never the model's copy; the recipient, sender, subject and format are fixed.
+- **contact_author quotes the visitor's own words** (the gate hands the turn's input and the
+  visitor's last messages to the tool), never the model's copy; the reply contact is parsed from
+  them in code and required; the screener's `SENDABLE_VERDICTS` decide (the model picks a
+  category); a refused attempt spends no count; the recipient, sender, subject and format are
+  fixed.
 - **Admission runs after the swarm's auth** (swarm-shared's `admit`): never move a stateful check
   in front of the credential (`worker.ts` only checks the body's shape before it).
 - **No message text in logs**, at any level.
