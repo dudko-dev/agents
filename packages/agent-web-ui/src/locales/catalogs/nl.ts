@@ -280,6 +280,14 @@ export const catalog: AgentLabelCatalog = {
   tooManyPixels: '{name} heeft meer dan {mp} megapixel en is daarom niet toegevoegd.',
   noAttachmentsWhileBusy:
     'Je kunt geen bestanden toevoegen terwijl de assistent werkt. Stuur ze mee met je volgende bericht.',
+  sendWhenReady: 'Wordt verstuurd zodra de assistent klaar is',
+  sendWhenReadyButton: 'Versturen zodra de assistent klaar is',
+  cancelSendWhenReady: 'Niet versturen',
+  notSentFailed:
+    'Niet verstuurd: de assistent kon niet starten. Je bericht staat nog in het invoerveld.',
+  notSentUnavailable:
+    'Niet verstuurd: de assistent is niet klaar. Je bericht staat nog in het invoerveld.',
+  notSentDisabled: 'Niet verstuurd: versturen staat uit. Je bericht staat nog in het invoerveld.',
   mediaImage: 'Afbeelding gemaakt door de assistent: {path}',
   mediaReferences: 'Referentie: {names}',
   mediaReferencesUnused:

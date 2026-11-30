@@ -69,7 +69,8 @@ every name it exported before (its `tests/exports.test.ts` pins the list).
 - `src/labels.ts` — `AgentLabels`, `defaultLabels`, `AgentLabelsOverride`, `mergeLabels` (nested
   groups merged key by key). The React provider / `useLabels` are the React package's.
 - `src/composer.ts` — the message box's pure helpers: slash commands, attachment kinds / refusals
-  / bounds, notices, the chip menus (`menuSections`, `menuKeyTarget`), the long-text rule
+  / bounds, notices, what a send does before the agent is ready (`notReadyIntent`,
+  `notReadyReason`, `waitingSendStep`), the chip menus (`menuSections`, `menuKeyTarget`), the long-text rule
   (`boxLength`, `longTextRoute`, `insertionFits`, `isOneCharacter`, `overflowOf`, `textExcerpt`,
   `excerptNote`, `lineCountOf`, `saveAttachments`, `freeAttachmentPath`, `withAttachments`).
   The rules behind them are in the React package's `CLAUDE.md` ("The message box's limit"): ONE

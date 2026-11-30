@@ -60,6 +60,76 @@ export const steerIntent = (input: {
   return input.hasAttachments ? 'attachments' : 'steer'
 }
 
+/** What a send (Enter or the Send button) does when the agent is not working (see {@link notReadyIntent}). */
+export type NotReadyIntent =
+  /** The agent is ready: send now. */
+  | 'send'
+  /** The agent is starting: remember the send and make it when the agent is ready. */
+  | 'wait'
+  /** The send cannot go and is not remembered: say why ({@link NotReadyReason}), keep the text. */
+  | 'refuse'
+  /** Nothing to send (an empty box): nothing happens, as before. */
+  | 'ignore'
+
+/** Why a send cannot go now. */
+export type NotReadyReason =
+  /** The host turned the composer off (`disabled`). */
+  | 'disabled'
+  /** The agent could not be built (`status === 'error'`). */
+  | 'failed'
+  /** There is no agent: nothing is being built (no model yet, say). */
+  | 'unavailable'
+
+/** What decides {@link notReadyIntent} and {@link waitingSendStep}. */
+export interface NotReadyInput {
+  /** The agent's status as the composer shows it (`useAgent().status`). */
+  status: AgentUiState['status']
+  /** The agent can take a run now (`useAgent().isReady`). */
+  ready: boolean
+  /** The host turned the composer off. */
+  disabled: boolean
+}
+
+/**
+ * Decide what a send means when the agent is not working: a ready agent takes it now; one that
+ * is starting takes it when it is ready (the composer remembers it, keeping the text in the box);
+ * every other state refuses it out loud - never a send that does nothing and says nothing.
+ * A run that goes on is {@link steerIntent}'s, decided before this.
+ */
+export const notReadyIntent = (input: NotReadyInput & { hasContent: boolean }): NotReadyIntent => {
+  if (!input.hasContent) return 'ignore'
+  if (input.disabled) return 'refuse'
+  if (input.ready) return 'send'
+  if (input.status === 'initializing') return 'wait'
+  return 'refuse'
+}
+
+/** Why a send is refused now (the words of the notice). */
+export const notReadyReason = (
+  input: Pick<NotReadyInput, 'status' | 'disabled'>,
+): NotReadyReason =>
+  input.disabled ? 'disabled' : input.status === 'error' ? 'failed' : 'unavailable'
+
+/** What becomes of a remembered send as the agent's state changes. */
+export type WaitingSendStep =
+  /** Still starting (or another tab's run holds the conversation): keep waiting. */
+  | 'wait'
+  /** Ready: send what is in the box now. */
+  | 'send'
+  /** The agent could not start: the wait ends, nothing is sent, the text stays. */
+  | 'failed'
+  /** Anything else (turned off, no agent any more): the wait ends, nothing is sent. */
+  | 'stop'
+
+/** Where a remembered send stands now (see {@link notReadyIntent}). */
+export const waitingSendStep = (input: NotReadyInput): WaitingSendStep => {
+  if (input.disabled) return 'stop'
+  if (input.ready) return 'send'
+  if (input.status === 'initializing' || input.status === 'running') return 'wait'
+  if (input.status === 'error') return 'failed'
+  return 'stop'
+}
+
 /** Commands matching what was typed after "/" — name prefix first, then substring. */
 export const filterCommands = (commands: SlashCommand[], query: string): SlashCommand[] => {
   const q = query.toLowerCase()

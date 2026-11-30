@@ -22,8 +22,11 @@ import {
   messageOverLimit,
   newChatId,
   noticesOf,
+  notReadyIntent,
+  notReadyReason,
   parseSlash,
   steerIntent,
+  waitingSendStep,
   withAttachments,
   type AgentAction,
   type AgentUiState,
@@ -737,6 +740,58 @@ test('steerIntent: while the agent works, text goes TO it; the rest waits', () =
   // A host that switched steering off gets the old behaviour.
   assert.equal(steerIntent({ ...base, steering: false, raw: 'hello' }), 'ignore')
   assert.equal(steerIntent({ ...base, steering: false, raw: '' }), 'ignore')
+})
+
+// ── a send before the agent is ready ─────────────────────────────────────────
+
+test('notReadyIntent: ready sends, starting waits, everything else refuses out loud', () => {
+  const statuses = ['idle', 'initializing', 'ready', 'error'] as const
+  // [status, ready, disabled, hasContent] → intent: every combination the composer can meet.
+  const table: [(typeof statuses)[number], boolean, boolean, boolean, string][] = [
+    ['ready', true, false, true, 'send'],
+    ['ready', true, false, false, 'ignore'],
+    ['ready', true, true, true, 'refuse'],
+    ['initializing', false, false, true, 'wait'],
+    ['initializing', false, false, false, 'ignore'],
+    ['initializing', false, true, true, 'refuse'],
+    ['idle', false, false, true, 'refuse'],
+    ['idle', false, false, false, 'ignore'],
+    ['idle', false, true, true, 'refuse'],
+    ['error', false, false, true, 'refuse'],
+    ['error', false, false, false, 'ignore'],
+    ['error', false, true, true, 'refuse'],
+    // Another tab's run holds the conversation: not ready, not starting (steering is before this).
+    ['ready', false, false, true, 'refuse'],
+  ]
+  for (const [status, ready, disabled, hasContent, want] of table)
+    assert.equal(
+      notReadyIntent({ status, ready, disabled, hasContent }),
+      want,
+      `${status} ready=${ready} disabled=${disabled} content=${hasContent}`,
+    )
+})
+
+test('notReadyReason: what the refusal says', () => {
+  assert.equal(notReadyReason({ status: 'error', disabled: false }), 'failed')
+  assert.equal(notReadyReason({ status: 'idle', disabled: false }), 'unavailable')
+  assert.equal(notReadyReason({ status: 'ready', disabled: false }), 'unavailable')
+  // Turned off wins over everything (even a failed start).
+  assert.equal(notReadyReason({ status: 'error', disabled: true }), 'disabled')
+  assert.equal(notReadyReason({ status: 'initializing', disabled: true }), 'disabled')
+})
+
+test('waitingSendStep: a remembered send goes when ready, ends when it never can', () => {
+  const table: [Parameters<typeof waitingSendStep>[0], string][] = [
+    [{ status: 'initializing', ready: false, disabled: false }, 'wait'],
+    [{ status: 'running', ready: false, disabled: false }, 'wait'],
+    [{ status: 'ready', ready: true, disabled: false }, 'send'],
+    [{ status: 'error', ready: false, disabled: false }, 'failed'],
+    [{ status: 'idle', ready: false, disabled: false }, 'stop'],
+    [{ status: 'ready', ready: true, disabled: true }, 'stop'],
+    [{ status: 'initializing', ready: false, disabled: true }, 'stop'],
+  ]
+  for (const [input, want] of table)
+    assert.equal(waitingSendStep(input), want, JSON.stringify(input))
 })
 
 test('labels: the steering texts have defaults, and where a note landed can be overridden one by one', () => {

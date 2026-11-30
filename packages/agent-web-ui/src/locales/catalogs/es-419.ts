@@ -11,4 +11,7 @@ export const catalog: AgentLabelCatalog = {
   declinedReason: 'el usuario lo rechazó',
   mediaReferencesUnused:
     'No se usó: este modelo de imágenes no acepta imágenes de referencia: {names}',
+  notSentFailed: 'No se envió: el asistente no pudo iniciarse. Tu mensaje sigue en el cuadro.',
+  notSentUnavailable: 'No se envió: el asistente no está listo. Tu mensaje sigue en el cuadro.',
+  notSentDisabled: 'No se envió: el envío está desactivado. Tu mensaje sigue en el cuadro.',
 }

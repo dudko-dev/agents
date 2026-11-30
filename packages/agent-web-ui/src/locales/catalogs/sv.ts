@@ -274,6 +274,12 @@ export const catalog: AgentLabelCatalog = {
   tooManyPixels: '{name} har mer än {mp} megapixel, så den lades inte till.',
   noAttachmentsWhileBusy:
     'Det går inte att lägga till filer medan assistenten arbetar. Skicka dem med ditt nästa meddelande.',
+  sendWhenReady: 'Skickas när assistenten är redo',
+  sendWhenReadyButton: 'Skicka när assistenten är redo',
+  cancelSendWhenReady: 'Skicka inte',
+  notSentFailed: 'Inte skickat: assistenten kunde inte starta. Ditt meddelande finns kvar i rutan.',
+  notSentUnavailable: 'Inte skickat: assistenten är inte redo. Ditt meddelande finns kvar i rutan.',
+  notSentDisabled: 'Inte skickat: att skicka är avstängt. Ditt meddelande finns kvar i rutan.',
   mediaImage: 'Bild skapad av assistenten: {path}',
   mediaReferences: 'Referens: {names}',
   mediaReferencesUnused: 'Inte använd – den här bildmodellen tar inte referensbilder: {names}',

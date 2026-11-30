@@ -1,0 +1,142 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {
+  CHAT_OPTION_KEYS,
+  COMPOSER_OPTION_KEYS,
+  chatPropsOf,
+  parseLang,
+  parseSwitch,
+  parseText,
+  parseTheme,
+  pickOptions,
+} from '../dist/element.js'
+
+// What the element's inputs become for <AgentChat>: the pure half of the element, no DOM.
+
+const md = { renderContent: 'MD', renderFileContent: 'MDFILE' }
+
+test('parseTheme: the three names only, any case, blanks ignored', () => {
+  assert.equal(parseTheme('dark'), 'dark')
+  assert.equal(parseTheme(' LIGHT '), 'light')
+  assert.equal(parseTheme('auto'), 'auto')
+  for (const bad of ['', 'neon', 'dark;color:red', null, undefined, 1, {}])
+    assert.equal(parseTheme(bad), undefined, String(bad))
+})
+
+test('parseSwitch: yes / no words, else undefined', () => {
+  for (const v of ['', 'true', 'on', 'YES', '1']) assert.equal(parseSwitch(v), true, v)
+  for (const v of ['false', 'off', 'No', '0']) assert.equal(parseSwitch(v), false, v)
+  assert.equal(parseSwitch(null), undefined)
+  assert.equal(parseSwitch('maybe'), undefined)
+})
+
+test('parseLang: a BCP-47 shape only', () => {
+  assert.equal(parseLang('ru'), 'ru')
+  assert.equal(parseLang(' pt-BR '), 'pt-BR')
+  assert.equal(parseLang('sr-Latn'), 'sr-Latn')
+  for (const bad of ['', 'r', 'ru_RU', '../x', 'ru"><img', 'a'.repeat(40), null, 3])
+    assert.equal(parseLang(bad), undefined, String(bad))
+})
+
+test('parseText: trimmed text, nothing when empty', () => {
+  assert.equal(parseText('  Help  '), 'Help')
+  assert.equal(parseText('   '), undefined)
+  assert.equal(parseText(null), undefined)
+})
+
+test('guard options: only data keys are taken; render props, components, controller are not', () => {
+  const render = () => null
+  const { picked, dropped } = pickOptions(
+    {
+      showUsage: false,
+      narrowWidth: 500,
+      renderContent: render,
+      renderMessage: render,
+      components: {},
+      controller: {},
+      slots: {},
+      style: { color: 'red' },
+    },
+    CHAT_OPTION_KEYS,
+  )
+  assert.deepEqual(picked, { showUsage: false, narrowWidth: 500 })
+  assert.deepEqual(dropped.sort(), [
+    'components',
+    'controller',
+    'renderContent',
+    'renderMessage',
+    'slots',
+    'style',
+  ])
+  for (const key of CHAT_OPTION_KEYS) assert.doesNotMatch(key, /^render|^components$|^controller$/)
+  for (const key of COMPOSER_OPTION_KEYS)
+    assert.doesNotMatch(key, /^render|^toolbar|^controller$|^labels$|^files$/)
+})
+
+test('guard options: not a plain object → nothing taken', () => {
+  class Opts {
+    showUsage = false
+  }
+  for (const v of [null, undefined, 'x', [{ showUsage: false }], new Opts()])
+    assert.deepEqual(pickOptions(v, CHAT_OPTION_KEYS), { picked: {}, dropped: [] })
+})
+
+test('guard dropZone: only the composer’s own words, never a ref', () => {
+  assert.deepEqual(pickOptions({ dropZone: 'window' }, COMPOSER_OPTION_KEYS).picked, {
+    dropZone: 'window',
+  })
+  const r = pickOptions({ dropZone: { current: null } }, COMPOSER_OPTION_KEYS)
+  assert.deepEqual(r.picked, {})
+  assert.deepEqual(r.dropped, ['dropZone'])
+})
+
+test('chatPropsOf: the defaults - Markdown on, saved chats on, theme auto, the composer', () => {
+  const { props, dropped } = chatPropsOf({}, md)
+  assert.deepEqual(props, {
+    theme: 'auto',
+    renderContent: 'MD',
+    renderFileContent: 'MDFILE',
+    history: true,
+    composer: {},
+  })
+  assert.deepEqual(dropped, [])
+})
+
+test('chatPropsOf: markdown false draws plain text; history false; composer false hides it', () => {
+  const { props } = chatPropsOf({ markdown: false, history: false, composer: false }, md)
+  assert.equal(props.renderContent, undefined)
+  assert.equal(props.renderFileContent, undefined)
+  assert.equal(props.history, false)
+  assert.equal(props.composer, false)
+})
+
+test('chatPropsOf: title, theme, files; the placeholder attribute wins over composer.placeholder', () => {
+  const files = { vfs: true }
+  const { props, dropped } = chatPropsOf(
+    {
+      title: 'Help',
+      theme: 'dark',
+      files,
+      placeholder: 'Ask',
+      composer: { placeholder: 'other', longText: { maxInputChars: 10 }, toolbarExtra: 'x' },
+      options: { showUsage: false, renderApp: () => null },
+    },
+    md,
+  )
+  assert.equal(props.title, 'Help')
+  assert.equal(props.theme, 'dark')
+  assert.equal(props.files, files)
+  assert.equal(props.showUsage, false)
+  assert.equal(props.renderApp, undefined)
+  assert.deepEqual(props.composer, { placeholder: 'Ask', longText: { maxInputChars: 10 } })
+  assert.deepEqual(dropped.sort(), ['composer.toolbarExtra', 'options.renderApp'])
+})
+
+test('chatPropsOf: an option cannot turn Markdown back off or replace the theme', () => {
+  const { props } = chatPropsOf(
+    { theme: 'light', options: { theme: 'dark', renderContent: 1 } },
+    md,
+  )
+  assert.equal(props.theme, 'light')
+  assert.equal(props.renderContent, 'MD')
+})

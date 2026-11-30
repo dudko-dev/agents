@@ -290,6 +290,14 @@ export const catalog: AgentLabelCatalog = {
   tooManyPixels: '{name} nisqaqa {mp} megapíxel-manta aswan achkam, chayrayku mana yapasqachu.',
   noAttachmentsWhileBusy:
     'Yanapaq llamk’achkaptinqa manam archivokunata yapayta atikunchu. Qatiq willakuynikiwan kachay.',
+  sendWhenReady: 'Yanapaq listo kaptin kachakunqa',
+  sendWhenReadyButton: 'Yanapaq listo kaptin kachay',
+  cancelSendWhenReady: 'Ama kachaychu',
+  notSentFailed:
+    'Manam kachakurqanchu: yanapaqqa manam qallariyta atirqanchu. Willakuyniyki kaqllam kachkan.',
+  notSentUnavailable:
+    'Manam kachakurqanchu: yanapaqqa manaraq listochu. Willakuyniyki kaqllam kachkan.',
+  notSentDisabled: 'Manam kachakurqanchu: kachayqa wañuchisqam. Willakuyniyki kaqllam kachkan.',
   mediaImage: 'Yanapaqpa ruwasqan rikch’ay: {path}',
   mediaReferences: 'Qhawarina: {names}',
   mediaReferencesUnused:

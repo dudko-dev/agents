@@ -1,0 +1,256 @@
+/**
+ * The React side of the element: `<AgentProvider>` + `<AgentChat>` of `@dudko.dev/agent-web-react`,
+ * exactly as its README shows, with the element's inputs. Nothing of the chat is re-implemented
+ * here: what this adds is the page's nodes in the chat (slots, a tool card), the element's events,
+ * and the controller handed back to the element (`el.run()`, `el.agent`).
+ */
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import type { ReactNode } from 'react'
+import type { AgentEvent, BrowserAgentConfig, RunResult } from '@dudko.dev/agent-web'
+import type { AgentLabelsOverride, ChatMessage, ToolCallView } from '@dudko.dev/agent-web-ui'
+import {
+  AgentChat,
+  AgentProvider,
+  useAgentContext,
+  type AgentChatProps,
+  type RunGoalOptions,
+  type UseAgentOptions,
+  type UseAgentReturn,
+} from '@dudko.dev/agent-web-react'
+import {
+  AGENT_EVENTS,
+  attachmentNames,
+  elementEventsOf,
+  runEndOf,
+  runFailedOf,
+  type AgentEventName,
+  type MessageDetail,
+  type RunEndDetail,
+} from './events.js'
+
+/** Content a page gives the chat: a DOM node of its own, or text. Never HTML. */
+export type HostContent = Node | string | null | undefined
+
+/** `useAgent`'s options the page may set (`deps`, `onEvent`, `autoStart` are the element's). */
+export type ElementAgentOptions = Omit<UseAgentOptions, 'deps' | 'onEvent' | 'autoStart'>
+
+type SlotName =
+  | 'empty'
+  | 'header'
+  | 'header-start'
+  | 'header-end'
+  | 'before-messages'
+  | 'after-messages'
+  | 'footer-start'
+  | 'sidebar'
+
+export interface ElementChatProps {
+  /** The element: where the slotted nodes go back to when the chat lets them go. */
+  host: HTMLElement
+  config: BrowserAgentConfig
+  /** Bumped by the element for a NEW `config` object: the agent is rebuilt then, and only then. */
+  configVersion: number
+  agentOptions?: ElementAgentOptions
+  labels?: AgentLabelsOverride
+  /** `<AgentChat>`'s data props (`props.ts`'s `chatPropsOf`). */
+  chatProps: Record<string, unknown>
+  emptyState: HostContent
+  slots: Map<SlotName, Node[]>
+  renderToolCard?: (call: ToolCallView, message: ChatMessage) => HostContent
+  emit: (name: AgentEventName, detail: unknown) => void
+  onController: (controller: UseAgentReturn | undefined) => void
+}
+
+/** The chat for the element. */
+export const ElementChat = (props: ElementChatProps) => {
+  const { emit } = props
+  const emitRef = useRef(emit)
+  emitRef.current = emit
+  // The core's events, as the element's (stable: a new function would not rebuild the agent,
+  // `useAgent` reads its options from a ref - but one callback is simpler to reason about).
+  const onEvent = useCallback((event: AgentEvent) => {
+    for (const out of elementEventsOf(event)) emitRef.current(out.name, out.detail)
+  }, [])
+  return (
+    <AgentProvider
+      {...props.agentOptions}
+      config={props.config}
+      deps={[props.configVersion]}
+      onEvent={onEvent}
+    >
+      <ElementChatInner {...props} />
+    </AgentProvider>
+  )
+}
+
+const ElementChatInner = ({
+  host,
+  labels,
+  chatProps,
+  emptyState,
+  slots,
+  renderToolCard,
+  emit,
+  onController,
+}: ElementChatProps) => {
+  const agent = useAgentContext()
+  const emitRef = useRef(emit)
+  emitRef.current = emit
+
+  // Runs this element started (the box, `el.run()`): their end is told with their result. The
+  // chat's own runs (its "send now" of what a stopped run never showed the agent) are told when
+  // they stop running (below); `skipEnds` keeps one run from being told twice.
+  const ownRuns = useRef(0)
+  const skipEnds = useRef(0)
+  const wasRunning = useRef(false)
+  const run = agent.run
+  const wrappedRun = useCallback(
+    async (goal: string, options?: RunGoalOptions): Promise<RunResult | undefined> => {
+      const detail: MessageDetail = {
+        text: options?.label ?? goal,
+        attachments: attachmentNames(options?.attachments),
+        steering: false,
+      }
+      emitRef.current(AGENT_EVENTS.message, detail)
+      ownRuns.current += 1
+      let end: RunEndDetail | undefined
+      try {
+        const result = await run(goal, options)
+        // `undefined`: not ready, or a run already going - no run of its own started.
+        if (result) end = runEndOf(result)
+        return result
+      } catch (err) {
+        end = runFailedOf(err)
+        throw err
+      } finally {
+        ownRuns.current -= 1
+        if (end) {
+          // Its end not seen below yet: skip it there.
+          if (wasRunning.current) skipEnds.current += 1
+          emitRef.current(AGENT_EVENTS.runEnd, end)
+        }
+      }
+    },
+    [run],
+  )
+  const send = agent.send
+  const wrappedSend = useCallback(
+    (text: string): boolean => {
+      const sent = send(text)
+      if (sent) emitRef.current(AGENT_EVENTS.message, { text, attachments: [], steering: true })
+      return sent
+    },
+    [send],
+  )
+  const controller = useMemo<UseAgentReturn>(
+    () => ({ ...agent, run: wrappedRun, send: wrappedSend }),
+    [agent, wrappedRun, wrappedSend],
+  )
+
+  // A run the element did not start: its end is told when it stops running, without a result.
+  const running = agent.isRunning && !agent.remote?.running
+  useEffect(() => {
+    if (wasRunning.current && !running) {
+      if (skipEnds.current > 0) skipEnds.current -= 1
+      else if (ownRuns.current === 0)
+        emitRef.current(AGENT_EVENTS.runEnd, {
+          stopped: Boolean(agent.stopped),
+          ...(agent.error ? { error: agent.error } : {}),
+        })
+    }
+    wasRunning.current = running
+  }, [running, agent.stopped, agent.error])
+
+  // Ready: once per agent built.
+  const readyFor = useRef<unknown>(undefined)
+  useEffect(() => {
+    if (agent.agent && agent.status !== 'initializing' && readyFor.current !== agent.agent) {
+      readyFor.current = agent.agent
+      emitRef.current(AGENT_EVENTS.ready, { agent: agent.agent })
+    }
+  }, [agent.agent, agent.status])
+
+  // The agent could not be built from `config`: an error of phase 'build', once per failure.
+  const buildError = !agent.agent && agent.status === 'error' ? (agent.error ?? 'error') : undefined
+  useEffect(() => {
+    if (buildError) emitRef.current(AGENT_EVENTS.error, { error: buildError, phase: 'build' })
+  }, [buildError])
+
+  // The element reads the controller for `el.run()`, `el.agent`, `el.status`.
+  useEffect(() => {
+    onController(controller)
+  }, [controller, onController])
+  useEffect(() => () => onController(undefined), [onController])
+
+  const slot = (name: SlotName): ReactNode =>
+    slots.get(name)?.length ? <SlotHost nodes={slots.get(name)!} home={host} /> : undefined
+  const chatSlots: NonNullable<AgentChatProps['slots']> = {}
+  if (slots.get('header')?.length) chatSlots.header = slot('header')
+  if (slots.get('header-start')?.length) chatSlots.headerStart = slot('header-start')
+  if (slots.get('header-end')?.length) chatSlots.headerEnd = slot('header-end')
+  if (slots.get('before-messages')?.length) chatSlots.beforeMessages = slot('before-messages')
+  if (slots.get('after-messages')?.length) chatSlots.afterMessages = slot('after-messages')
+  if (slots.get('footer-start')?.length) chatSlots.footerStart = slot('footer-start')
+  if (slots.get('sidebar')?.length) chatSlots.sidebar = slot('sidebar')
+
+  const empty = slots.get('empty')?.length ? slot('empty') : hostContent(emptyState)
+  const toolCard = useMemo<AgentChatProps['renderToolCard']>(
+    () =>
+      renderToolCard
+        ? (call, message) => {
+            const out = renderToolCard(call, message)
+            return out === null || out === undefined ? null : hostContent(out)
+          }
+        : undefined,
+    [renderToolCard],
+  )
+
+  return (
+    <AgentChat
+      {...(chatProps as Partial<AgentChatProps>)}
+      controller={controller}
+      {...(labels ? { labels } : {})}
+      {...(empty !== undefined ? { emptyState: empty } : {})}
+      {...(Object.keys(chatSlots).length ? { slots: chatSlots } : {})}
+      {...(toolCard ? { renderToolCard: toolCard } : {})}
+    />
+  )
+}
+
+/**
+ * The page's content in the chat: a string is a text node (React escapes it - never HTML), a DOM
+ * node is moved in as it is; anything else is nothing.
+ */
+export const hostContent = (content: HostContent): ReactNode => {
+  if (typeof content === 'string') return content
+  if (typeof Node !== 'undefined' && content instanceof Node) return <NodeHost node={content} />
+  return undefined
+}
+
+/** A DOM node of the page, in a `display: contents` box React draws and never fills itself. */
+const NodeHost = ({ node }: { node: Node }) => {
+  const ref = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    const box = ref.current
+    if (!box) return
+    box.appendChild(node)
+    return () => {
+      if (node.parentNode === box) box.removeChild(node)
+    }
+  }, [node])
+  return <span ref={ref} className="awr-element__node" />
+}
+
+/** A slot's nodes, moved into the chat; back into the element (`home`) when the slot goes. */
+const SlotHost = ({ nodes, home }: { nodes: Node[]; home: HTMLElement }) => {
+  const ref = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    const box = ref.current
+    if (!box) return
+    for (const node of nodes) box.appendChild(node)
+    return () => {
+      for (const node of nodes) if (node.parentNode === box) home.appendChild(node)
+    }
+  }, [nodes, home])
+  return <span ref={ref} className="awr-element__slot" />
+}
