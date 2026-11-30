@@ -45,6 +45,28 @@ export const SPONSORS = [
 ] as const
 
 /** When /terms/ last changed: shown at its top. */
+/**
+ * The support chat (src/components/SupportChat.astro): the support Worker it talks to
+ * (examples/support-cloudflare, on a Custom Domain of the same site - its visitor cookie is
+ * `SameSite=Strict`) and the public site key of its Cloudflare Turnstile widget.
+ */
+export const SUPPORT_BACKEND = 'https://support.agent.dudko.dev'
+export const TURNSTILE_SITE_KEY = '0x4AAAAAAGaApN5OvxgjFhEi'
+/** The hosts an answer may link to; any other link is drawn as text (the element's `link-hosts`). */
+export const SUPPORT_LINK_HOSTS = [
+  'dudko.dev',
+  'agent.dudko.dev',
+  'github.com/dudko-dev',
+  'npmjs.com/package/@dudko.dev',
+  'www.npmjs.com/package/@dudko.dev',
+  'patreon.com/dudko_dev',
+  'www.patreon.com/dudko_dev',
+  'paypal.me/dudkodev',
+  'www.paypal.me/dudkodev',
+  'buymeacoffee.com/dudko.dev',
+  'www.buymeacoffee.com/dudko.dev',
+] as const
+
 export const TERMS_UPDATED = '2026-11-30'
 export const TITLE = 'Planning AI agents for Node and the browser'
 export const DESCRIPTION =

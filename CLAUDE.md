@@ -105,6 +105,16 @@ package, five private apps and private examples (with their shared package):
   on `/support/` (`src/pages/support.astro`) and in the terms. `/support/` must never get lost: the
   landing page's band after the final call, the header (wide screens), every page's footer, the
   docs' sidebar (`astro.config.mjs`), the terms and the app (`LegalLinks`) link it - keep each of them.
+  The support chat (`src/components/SupportChat.astro`, on every page of `Base.astro` and every docs
+  page through `DocsFooter.astro` - not in the app, the demo or the editor): a round button that
+  opens `<dd-agent-chat>` against the support Worker (`SUPPORT_BACKEND` in `src/data/site.ts`;
+  `examples/support-cloudflare`), text only, Turnstile before a session's first message. The
+  element, the core and Turnstile's script load on the FIRST OPEN only (`src/scripts/support-chat.ts`,
+  a dynamic import) - never make that import static: every page would carry the chat. The site's
+  pages set no Content-Security-Policy (only `/app/*` has one); one added later must allow
+  `https://challenges.cloudflare.com` (script, frame) and `https://support.agent.dudko.dev`
+  (connect) - `e2e/support-chat.spec.ts` checks it. `pnpm nx test:e2e site` (the built site
+  under `public/_headers`, `e2e/serve.mjs`; the Worker and Turnstile are routes).
   Files for machines (`llms.txt`, `robots.txt`, the sitemap, the manifest) are never linked from the
   interface - no footer or menu entry: crawlers find them by their well-known paths. Check every
   page at phone width for sideways scroll before pushing.
@@ -193,6 +203,7 @@ pnpm test:e2e                # Playwright over the built demo
 pnpm nx test:e2e app         # Playwright over the built app
 pnpm nx test:e2e @dudko.dev/agent-web-element   # Playwright, the element on plain HTML pages
 pnpm nx test:e2e @dudko.dev/agent-web-angular   # Playwright, injectAgent in a JIT Angular page
+pnpm nx test:e2e site        # Playwright, the site's support chat over the built site
 pnpm nx <target> <project>   # e.g. pnpm nx test @dudko.dev/agent-web
 ```
 
@@ -201,7 +212,7 @@ Projects: `@dudko.dev/agent`, `@dudko.dev/agent-web`, `@dudko.dev/agent-web-ui`,
 `@dudko.dev/test-servers`, `demo`, `app`, `site`, `worker`, `app-sandbox`, `swarm`, `swarm-shared`,
 `swarm-cloudflare`, `swarm-gcp`, `swarm-aws`.
 Targets come from each package's `scripts`: `typecheck`, `format:check`, `format`, `build`, `test`
-(and `test:e2e` in the React package, the element, the Angular package, the Svelte package and `app`, `test:integration` in `swarm`, `test:e2e` in `swarm-cloudflare`, `swarm-gcp` and `swarm-aws` - not part of `pnpm check`;
+(and `test:e2e` in the React package, the element, the Angular package, the Svelte package, `app` and `site`, `test:integration` in `swarm`, `test:e2e` in `swarm-cloudflare`, `swarm-gcp` and `swarm-aws` - not part of `pnpm check`;
 `@dudko.dev/test-servers` has no `build`).
 
 After **any** change to `.ts` / `.tsx`, run the four checks for the packages you touched **and
@@ -265,7 +276,7 @@ tool. Do not infer success from "the change looks right".
 - Versions are per package (`packages/*/package.json`). Do not bump them as part of a feature
   change — a release is its own pull request that bumps the version of the package(s) to publish.
 - Workflows: `ci.yml` (checks + browser tests: the demo, the element, the Angular and Svelte bindings, the app, the app
-  under the site's headers; the demo and both app suites run in three Playwright shards each, and a pull request that
+  under the site's headers, the site's support chat; the demo and both app suites run in three Playwright shards each, and a pull request that
   changes only `.md` files skips the browser tests); `release.yml` (after CI passes on `main`, publishes
   every package whose version is not on npm yet — `.github/scripts/release-plan.mjs` decides — via
   npm Trusted Publishing, tags `<dir>-v<version>` and creates a GitHub release; a package whose

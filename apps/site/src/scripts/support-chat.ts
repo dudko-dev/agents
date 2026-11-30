@@ -1,0 +1,142 @@
+// The support chat itself, loaded by SupportChat.astro on the first open only (a chunk of its own:
+// the element, React inside it, the core). Cloudflare Turnstile's script is added here too, then.
+//
+// The page talks to the support Worker (examples/support-cloudflare) the way its own demo page
+// does (public/index.html there): `backend` + `backend-credentials="include"` (an anonymous
+// visitor cookie of the Worker's host, same site), `text-only`, and a Turnstile token sent with
+// the request that opens a session - before the first message. A session already open (kept in
+// this tab's sessionStorage) needs no check.
+import type { AgentChatElement } from '@dudko.dev/agent-web-element/element'
+import '@dudko.dev/agent-web-element'
+
+const TURNSTILE_SCRIPT = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
+
+interface Turnstile {
+  render: (
+    el: HTMLElement,
+    options: {
+      sitekey: string
+      theme?: 'dark' | 'light' | 'auto'
+      size?: 'normal' | 'compact' | 'flexible'
+      callback: (token: string) => void
+      'expired-callback': () => void
+      'error-callback': () => void
+    },
+  ) => string
+  reset: (widget: string) => void
+}
+declare global {
+  interface Window {
+    turnstile?: Turnstile
+  }
+}
+
+/** Turnstile's script, once; resolves with `window.turnstile`. */
+let turnstileScript: Promise<Turnstile> | undefined
+const loadTurnstile = (): Promise<Turnstile> =>
+  (turnstileScript ??= new Promise<Turnstile>((resolve, reject) => {
+    const script = document.createElement('script')
+    script.src = TURNSTILE_SCRIPT
+    script.async = true
+    script.addEventListener('load', () => {
+      // The API is set by the script itself; wait a tick if it is not there yet.
+      const ready = () => (window.turnstile ? resolve(window.turnstile) : setTimeout(ready, 50))
+      ready()
+    })
+    script.addEventListener('error', () => {
+      turnstileScript = undefined
+      reject(new Error('turnstile'))
+    })
+    document.head.append(script)
+  }))
+
+/** The width inside an element's padding. */
+const contentWidth = (el: HTMLElement): number => {
+  const style = getComputedStyle(el)
+  return el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+}
+
+export const mountSupportChat = (root: HTMLElement): void => {
+  const body = root.querySelector<HTMLElement>('.support__body')!
+  const check = root.querySelector<HTMLElement>('.support__check')!
+  const note = root.querySelector<HTMLElement>('.support__check-note')!
+  const siteKey = root.dataset.sitekey ?? ''
+
+  const chat = document.createElement('dd-agent-chat') as AgentChatElement
+  chat.setAttribute('backend', root.dataset.backend ?? '')
+  chat.setAttribute('backend-credentials', 'include')
+  chat.setAttribute('session-storage', 'agent-support')
+  chat.setAttribute('text-only', '')
+  chat.setAttribute('theme', 'dark')
+  chat.setAttribute('placeholder', 'Ask about the libraries…')
+  chat.setAttribute('link-hosts', root.dataset.linkHosts ?? '')
+  // The panel has its own header (title and ×): the chat's is replaced by nothing.
+  const noHeader = document.createElement('span')
+  noHeader.slot = 'header'
+  noHeader.hidden = true
+  chat.append(noHeader)
+  chat.emptyState =
+    'Ask how to use the libraries, how to support the project, or leave a message for its author.'
+  // A public support chat: no developer chrome (usage, timer, agents, activity, "/" commands).
+  chat.options = {
+    showUsage: false,
+    showTotalUsage: false,
+    showActivity: false,
+    showStatus: false,
+  }
+  chat.composer = {
+    showTimer: false,
+    showAgents: false,
+    showApprovalMode: false,
+    builtinCommands: false,
+    skillCommands: false,
+    showCommands: false,
+  }
+
+  // Turnstile before a session's first message: the token goes with POST /sessions only, once.
+  let session = chat.session
+  let resolveToken: (token: string) => void = () => {}
+  let token = new Promise<string>((r) => (resolveToken = r))
+  let widget: string | undefined
+  let turnstile: Turnstile | undefined
+  const fresh = () => {
+    token = new Promise<string>((r) => (resolveToken = r))
+    if (widget !== undefined) turnstile?.reset(widget)
+  }
+  chat.backendHeaders = async (): Promise<Record<string, string>> => {
+    if (session) return {}
+    check.hidden = false
+    const t = await token
+    fresh()
+    return { 'cf-turnstile-response': t }
+  }
+  chat.addEventListener('dd-agent-session', (e) => {
+    session = (e as CustomEvent<{ sessionId?: string }>).detail?.sessionId
+    check.hidden = Boolean(session)
+  })
+
+  check.hidden = Boolean(session)
+  body.replaceChildren(chat)
+  if (session) return
+  loadTurnstile()
+    .then((t) => {
+      turnstile = t
+      widget = t.render(check, {
+        sitekey: siteKey,
+        theme: 'dark',
+        // 300 px wide normally; the compact one (150 px) where that would not fit (a 320 px phone).
+        size: contentWidth(check) < 300 ? 'compact' : 'normal',
+        callback: (value) => {
+          note.textContent = 'Checked - ask away.'
+          resolveToken(value)
+        },
+        'expired-callback': fresh,
+        'error-callback': () => {
+          note.textContent = 'The check failed - reload the page to try again.'
+        },
+      })
+    })
+    .catch(() => {
+      note.textContent = 'The check could not load - reload the page to try again.'
+    })
+}

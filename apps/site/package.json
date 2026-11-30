@@ -11,8 +11,9 @@
     "preview": "astro preview",
     "og-cards": "node scripts/og-cards.mjs",
     "typecheck": "node scripts/sync-docs.mjs && astro check",
-    "format:check": "prettier --check \"src/**/*.{ts,css}\" \"scripts/*.mjs\" astro.config.mjs",
-    "format": "prettier --write \"src/**/*.{ts,css}\" \"scripts/*.mjs\" astro.config.mjs"
+    "format:check": "prettier --check \"src/**/*.{ts,css}\" \"scripts/*.mjs\" \"e2e/*.{ts,mjs}\" playwright.config.ts astro.config.mjs",
+    "format": "prettier --write \"src/**/*.{ts,css}\" \"scripts/*.mjs\" \"e2e/*.{ts,mjs}\" playwright.config.ts astro.config.mjs",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@astrojs/starlight": "^0.43.2",
@@ -23,6 +24,9 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
+    "@dudko.dev/agent-web": "workspace:*",
+    "@dudko.dev/agent-web-element": "workspace:*",
+    "@playwright/test": "^1.65.1",
     "app": "workspace:*",
     "demo": "workspace:*",
     "playwright": "^1.65.1",

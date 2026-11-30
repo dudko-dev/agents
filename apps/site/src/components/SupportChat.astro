@@ -1,0 +1,325 @@
+---
+/*
+ * The site's support chat: a round button in the bottom-right corner that opens a panel with
+ * <dd-agent-chat> talking to the support Worker (examples/support-cloudflare, served at
+ * SUPPORT_BACKEND). Nothing of the chat is in the page until the first open: the element, the core
+ * and Cloudflare Turnstile's script are loaded then (src/scripts/support-chat.ts, a chunk of its
+ * own), so a page that is only read pays for the button alone. Text only; Turnstile before the
+ * first message of a session (the Worker checks the token on POST /sessions).
+ *
+ * On the pages of Base.astro and on every docs page (DocsFooter.astro, Starlight's footer). Not in
+ * the app, the demo or the pipeline editor: those are other builds, and two of them are chats.
+ */
+import { SUPPORT_BACKEND, SUPPORT_LINK_HOSTS, TURNSTILE_SITE_KEY } from '../data/site'
+---
+
+<div class="support" data-support-chat data-backend={SUPPORT_BACKEND} data-sitekey={TURNSTILE_SITE_KEY}
+  data-link-hosts={SUPPORT_LINK_HOSTS.join(' ')}
+>
+  <section
+    id="support-panel"
+    class="support__panel"
+    role="dialog"
+    aria-labelledby="support-title"
+    tabindex="-1"
+    hidden
+  >
+    <header class="support__head">
+      <h2 id="support-title" class="support__title">Ask about the agents</h2>
+      <button type="button" class="support__close" aria-label="Close the support chat">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+          <path
+            d="M6 6l12 12M18 6L6 18"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"></path>
+        </svg>
+      </button>
+    </header>
+    <p class="support__note">
+      What you write goes to the project's server and an AI model. Answers can be wrong.
+    </p>
+    <div class="support__check" aria-live="polite" hidden>
+      <span class="support__check-note">A quick check first…</span>
+    </div>
+    <div class="support__body">
+      <p class="support__status" role="status">Loading the chat…</p>
+    </div>
+  </section>
+  <button
+    type="button"
+    class="support__fab"
+    aria-controls="support-panel"
+    aria-expanded="false"
+    aria-label="Ask a question: the support chat"
+  >
+    <svg class="support__icon-open" viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" focusable="false">
+      <path
+        fill="currentColor"
+        d="M12 3c5 0 9 3.4 9 7.7 0 4.2-4 7.6-9 7.6-.9 0-1.8-.1-2.6-.3L5 20.5l1.1-3.7C4.2 15.4 3 13.2 3 10.7 3 6.4 7 3 12 3zm-4 6.6a1.2 1.2 0 100 2.4 1.2 1.2 0 000-2.4zm4 0a1.2 1.2 0 100 2.4 1.2 1.2 0 000-2.4zm4 0a1.2 1.2 0 100 2.4 1.2 1.2 0 000-2.4z"
+      ></path>
+    </svg>
+    <svg class="support__icon-close" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">
+      <path
+        d="M6 6l12 12M18 6L6 18"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.2"
+        stroke-linecap="round"></path>
+    </svg>
+  </button>
+</div>
+
+<script>
+  // The button and the panel only. The chat itself is a dynamic import on the first open.
+  const root = document.querySelector<HTMLElement>('[data-support-chat]')
+  if (root) {
+    // Straight under <body>: a docs page draws it inside Starlight's footer, whose stacking
+    // context sits under the page's sidebars - a z-index cannot climb out of it.
+    if (root.parentElement !== document.body) document.body.append(root)
+    const fab = root.querySelector<HTMLButtonElement>('.support__fab')!
+    const panel = root.querySelector<HTMLElement>('.support__panel')!
+    const close = root.querySelector<HTMLButtonElement>('.support__close')!
+    let loading: Promise<unknown> | undefined
+    let opener: HTMLElement | null = null
+
+    const setOpen = (open: boolean) => {
+      panel.hidden = !open
+      fab.setAttribute('aria-expanded', String(open))
+      fab.setAttribute(
+        'aria-label',
+        open ? 'Close the support chat' : 'Ask a question: the support chat',
+      )
+      root.classList.toggle('is-open', open)
+      document.documentElement.classList.toggle('support-open', open)
+    }
+    const show = () => {
+      opener = document.activeElement instanceof HTMLElement ? document.activeElement : fab
+      setOpen(true)
+      panel.focus()
+      loading ??= import('../scripts/support-chat')
+        .then((m) => m.mountSupportChat(root))
+        .catch(() => {
+          loading = undefined
+          const status = root.querySelector('.support__status')
+          if (status) status.textContent = 'The chat could not load. Try again later.'
+        })
+    }
+    const hide = () => {
+      if (panel.hidden) return
+      setOpen(false)
+      // Back to what opened it (the round button - also when the panel's own × closed it).
+      ;(opener && opener.isConnected && opener !== document.body ? opener : fab).focus()
+    }
+    fab.addEventListener('click', () => (panel.hidden ? show() : hide()))
+    close.addEventListener('click', hide)
+    root.addEventListener('keydown', (e) => {
+      // Esc closes, unless something in the chat took it (a menu it closed).
+      if (e.key === 'Escape' && !e.defaultPrevented && !panel.hidden) {
+        e.preventDefault()
+        hide()
+      }
+    })
+  }
+</script>
+
+<style>
+  .support {
+    --support-gap: var(--space-4);
+    --support-fab: 3.5rem;
+    position: fixed;
+    right: max(var(--support-gap), env(safe-area-inset-right));
+    bottom: max(var(--support-gap), env(safe-area-inset-bottom));
+    z-index: 40;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: var(--space-3);
+    font-family: var(--font-sans);
+    line-height: var(--leading-normal);
+    pointer-events: none;
+  }
+  .support > * {
+    pointer-events: auto;
+  }
+  .support__fab {
+    display: inline-grid;
+    place-items: center;
+    width: var(--support-fab);
+    height: var(--support-fab);
+    padding: 0;
+    border: 1px solid var(--c-accent-strong);
+    border-radius: var(--radius-pill);
+    background: var(--c-accent);
+    color: var(--c-on-accent);
+    box-shadow: var(--shadow-lift);
+    cursor: pointer;
+    transition:
+      transform var(--dur-fast) var(--ease-settle),
+      background-color var(--dur-fast) var(--ease-settle);
+  }
+  .support__fab:hover {
+    background: var(--c-accent-strong);
+  }
+  .support__fab:active {
+    transform: translateY(1px);
+  }
+  .support__fab:focus-visible,
+  .support__close:focus-visible {
+    outline: 2px solid var(--c-focus);
+    outline-offset: 3px;
+  }
+  .support__icon-close,
+  .is-open .support__icon-open {
+    display: none;
+  }
+  .is-open .support__icon-close {
+    display: block;
+  }
+
+  .support__panel {
+    display: flex;
+    flex-direction: column;
+    width: min(25rem, 100vw - 2 * var(--support-gap));
+    height: min(37.5rem, 100dvh - var(--support-fab) - 3 * var(--support-gap));
+    overflow: hidden;
+    border: 1px solid var(--c-border-strong);
+    border-radius: var(--radius-lg);
+    background: var(--c-surface);
+    color: var(--c-text);
+    box-shadow: var(--shadow-lift);
+    animation: support-rise var(--dur-fast) var(--ease-settle);
+  }
+  .support__panel[hidden] {
+    display: none;
+  }
+  .support__panel:focus {
+    outline: none;
+  }
+  @keyframes support-rise {
+    from {
+      opacity: 0;
+      transform: translateY(var(--space-2));
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .support__panel {
+      animation: none;
+    }
+    .support__fab {
+      transition: none;
+    }
+  }
+  .support__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    flex: none;
+    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+    border-bottom: 1px solid var(--c-border);
+    background: var(--c-surface-2);
+  }
+  .support__title {
+    margin: 0;
+    font-size: var(--text-base);
+    font-weight: 700;
+    line-height: var(--leading-snug);
+  }
+  .support__close {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--c-text-muted);
+    cursor: pointer;
+  }
+  .support__close:hover {
+    background: var(--c-accent-soft);
+    color: var(--c-text);
+  }
+  .support__note {
+    flex: none;
+    margin: 0;
+    padding: var(--space-2) var(--space-4);
+    color: var(--c-text-muted);
+    font-size: var(--text-xs);
+    line-height: var(--leading-snug);
+  }
+  .support__check {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    flex: none;
+    max-width: 100%;
+    overflow: hidden;
+    padding: 0 var(--space-4) var(--space-2);
+    color: var(--c-text-muted);
+    font-size: var(--text-sm);
+  }
+  .support__check[hidden] {
+    display: none;
+  }
+  .support__body {
+    display: flex;
+    flex: 1 1 auto;
+    min-height: 0;
+    border-top: 1px solid var(--c-border);
+  }
+  .support__status {
+    margin: auto;
+    padding: var(--space-4);
+    color: var(--c-text-muted);
+    font-size: var(--text-sm);
+    text-align: center;
+  }
+  /* The chat, made by the script: the site's tokens as the chat's (one product, one look). */
+  .support__body :global(dd-agent-chat) {
+    display: block;
+    flex: 1 1 auto;
+    min-width: 0;
+    height: auto;
+    --awr-bg: var(--c-surface);
+    --awr-fg: var(--c-text);
+    --awr-muted: var(--c-text-muted);
+    --awr-border: var(--c-border);
+    --awr-subtle: var(--c-surface-2);
+    --awr-assistant-bg: var(--c-surface-2);
+    --awr-accent: var(--c-accent);
+    --awr-accent-fg: var(--c-on-accent);
+    --awr-ok: var(--c-ok);
+    --awr-warn: var(--c-warn);
+    --awr-danger: var(--c-danger);
+    --awr-radius: var(--radius-md);
+    --awr-font: var(--font-sans);
+    --awr-mono: var(--font-mono);
+  }
+
+  /* A phone: the panel is a full-screen sheet with its own ×; the round button waits under it. */
+  @media (max-width: 32rem) {
+    .support__panel {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100dvh;
+      border: 0;
+      border-radius: 0;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+        env(safe-area-inset-left);
+    }
+    .is-open .support__fab {
+      display: none;
+    }
+    :global(html.support-open),
+    :global(html.support-open body) {
+      overflow: hidden;
+    }
+  }
+</style>

@@ -242,6 +242,15 @@ importers:
       '@astrojs/check':
         specifier: ^0.9.12
         version: 0.9.12(prettier@3.10.1)(typescript@6.0.3)
+      '@dudko.dev/agent-web':
+        specifier: workspace:*
+        version: link:../../packages/agent-web
+      '@dudko.dev/agent-web-element':
+        specifier: workspace:*
+        version: link:../../packages/agent-web-element
+      '@playwright/test':
+        specifier: ^1.65.1
+        version: 1.65.1
       app:
         specifier: workspace:*
         version: link:../app

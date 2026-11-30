@@ -26,6 +26,8 @@ export default defineConfig({
         { icon: 'github', label: 'GitHub', href: 'https://github.com/dudko-dev/agents' },
         { icon: 'npm', label: 'npm', href: 'https://www.npmjs.com/org/dudko.dev' },
       ],
+      // Every docs page's footer brings the support chat (the round button; the chat loads on open).
+      components: { Footer: './src/components/DocsFooter.astro' },
       editLink: { baseUrl: 'https://github.com/dudko-dev/agents/edit/main/' },
       customCss: ['./src/styles/tokens.css', './src/styles/docs.css'],
       // Dark only: one code theme, so a visitor whose system is light never gets light-theme ink.
