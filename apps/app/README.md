@@ -223,7 +223,7 @@ removing the one never deletes the other's.
 - **Licences**: every row names its model's licence as the model's Hugging Face card says it -
   read for every model of the catalogue from Hugging Face's model API (`cardData.license`,
   `license_name`, `license_link`; the base model's card where the MLC build's names none), with
-  the date, in `tests/fixtures/on-device/licences.json` (`node scripts/webllm-licences.mjs`) -
+  the date, in `tests/fixtures/device-chat/licences.json` (`node scripts/webllm-licences.mjs`) -
   linked to the licence the card links, else to the card. A custom licence goes by its own name
   (Gemma Terms of Use, the Llama Community Licenses, Qwen Research License, LFM Open License
   v1.0), and a licence that forbids or limits commercial use says so in the row: Qwen2.5 3B and

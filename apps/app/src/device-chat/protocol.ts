@@ -1,5 +1,5 @@
 /**
- * What the page and the on-device model's worker (`on-device.worker.ts`) say to each other. The worker
+ * What the page and the on-device model's worker (`device-chat.worker.ts`) say to each other. The worker
  * holds WebLLM and the GPU; the page holds a thin AI SDK model (`model.ts`) that forwards each
  * call - so WebLLM's 6 MB load in the worker only, and only once a person uses an on-device model.
  */

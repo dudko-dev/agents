@@ -30,8 +30,8 @@ import { parseLocalModels } from '../src/providers/list/local.ts'
 import { parseOpenAIModels } from '../src/providers/list/openai.ts'
 import { parseOpenRouterModels } from '../src/providers/list/openrouter.ts'
 import { parseQwenModels } from '../src/providers/list/qwen.ts'
-import { deviceModels } from '../src/on-device/catalogue.ts'
-import { DEVICE_DOWNLOADED } from './helpers/on-device.ts'
+import { deviceModels } from '../src/device-chat/catalogue.ts'
+import { DEVICE_DOWNLOADED } from './helpers/device-chat.ts'
 import { PROVIDER_IDS, type ModelInfo, type ProviderId } from '../src/providers/types.ts'
 
 /**

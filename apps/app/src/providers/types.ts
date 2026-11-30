@@ -17,7 +17,7 @@ export const isProviderId = (value: unknown): value is ProviderId =>
 
 /**
  * Providers whose models run IN THIS BROWSER, on the device's GPU (no key; the model makes no
- * request): WebLLM on WebGPU (`providers/webllm.ts`, `on-device/`). Not the "Local server"
+ * request): WebLLM on WebGPU (`providers/webllm.ts`, `device-chat/`). Not the "Local server"
  * (`'local'`, the person's own server over HTTP). Ranked by `RANK_DATA.onDevice` (`models/rank.ts`:
  * free, not cloud, prompted-only - no Auto role while a cloud or native model is connected), one
  * model for every role (`pickTiers`), never a role's provider by being connected (`App.tsx`).

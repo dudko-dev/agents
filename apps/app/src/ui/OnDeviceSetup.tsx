@@ -8,7 +8,7 @@ import {
   pageCaches,
   type DeviceState,
   type Persistence,
-} from '../on-device/cache.ts'
+} from '../device-chat/cache.ts'
 import {
   DOWNLOAD_HOSTS,
   UNKNOWN_MEMORY_MB,
@@ -17,9 +17,9 @@ import {
   shortlistRows,
   sizeText,
   type CatalogueRow,
-} from '../on-device/catalogue.ts'
-import type { DeviceModelError } from '../on-device/client.ts'
-import { probeGpu, type GpuProbe } from '../on-device/gpu.ts'
+} from '../device-chat/catalogue.ts'
+import type { DeviceModelError } from '../device-chat/client.ts'
+import { probeGpu, type GpuProbe } from '../device-chat/gpu.ts'
 import { Dialog } from './Dialog.tsx'
 
 /**
@@ -28,7 +28,7 @@ import { Dialog } from './Dialog.tsx'
  * list (and "Show all"), a consent before a download (its size, where from, that it stays on the
  * device, the model's licence), the download's progress with Stop, whether the browser keeps it
  * (`storage.persist()`, asked after a download), a model's Delete. The engine's worker - and
- * WebLLM's 6 MB - is started only when the person says Download (`on-device/client.ts`).
+ * WebLLM's 6 MB - is started only when the person says Download (`device-chat/client.ts`).
  */
 
 const FIT_TEXT: Record<'f16' | 'memory' | 'unknown-memory', MessageKey> = {
@@ -108,7 +108,7 @@ const OnDeviceSetup = ({
     stopped.current = false
     setBusy({ kind: 'download', row, progress: 0 })
     try {
-      const { downloadModel } = await import('../on-device/client.ts')
+      const { downloadModel } = await import('../device-chat/client.ts')
       await downloadModel(row.record.id, (progress) =>
         setBusy((b) => (b?.kind === 'download' ? { ...b, progress } : b)),
       )
@@ -131,12 +131,12 @@ const OnDeviceSetup = ({
   }
   const stop = async () => {
     stopped.current = true
-    const { stopWorker } = await import('../on-device/client.ts')
+    const { stopWorker } = await import('../device-chat/client.ts')
     stopWorker()
   }
   const remove = async (row: CatalogueRow) => {
     if (!window.confirm(t('device.deleteConfirm', { model: row.label }))) return
-    const { stopWorker } = await import('../on-device/client.ts')
+    const { stopWorker } = await import('../device-chat/client.ts')
     stopWorker()
     await deleteDeviceModel(pageCaches(), row.record)
     const next = await reread()

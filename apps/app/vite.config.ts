@@ -5,7 +5,7 @@ import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin, type Rolldown } from 'vite'
 import { buildManifest } from './src/pwa/manifest.ts'
 import type { ShellPlan } from './src/pwa/sw-core.ts'
-import { RUNTIME_BYTES } from './src/ondevice/models.ts'
+import { RUNTIME_BYTES } from './src/device-models/models.ts'
 
 const at = (p: string) => fileURLToPath(new URL(p, import.meta.url))
 
@@ -44,18 +44,18 @@ const WORKER_FILES = new Set<string>()
  * of the app shell: installing the app must not download megabytes for a tool most visits never
  * use. Each is fetched with the first PDF or the first trace, and kept then by the service
  * worker's run-time cache of `/assets/` (cache-first: sw-core.ts), so it works offline afterwards.
- * The worker of "Chat on this device" (`on-device/`, WebLLM: 6 MB of JavaScript) likewise: fetched
+ * The worker of "Chat on this device" (`device-chat/`, WebLLM: 6 MB of JavaScript) likewise: fetched
  * at a person's first download there, never with the shell (and not in `ShellPlan.ondevice`).
  */
 const LAZY_WORKER_ENTRY =
-  /\/src\/((tools\/docs|ondevice)\/[\w-]+|on-device\/on-device)\.worker\.ts$/
+  /\/src\/((tools\/docs|device-models)\/[\w-]+|device-chat\/device-chat)\.worker\.ts$/
 /**
  * The on-device models' worker files (its entry, its chunks - transformers.js, onnxruntime-web -
  * and their WebAssembly): not in the shell either, but named in the plan (`ShellPlan.ondevice`),
  * so the service worker keeps them once a model is on the device - at the download, and on every
  * later install while one is kept - and the model works offline, after an update too.
  */
-const ONDEVICE_WORKER_ENTRY = /\/src\/ondevice\/ondevice\.worker\.ts$/
+const ONDEVICE_WORKER_ENTRY = /\/src\/device-models\/device-models\.worker\.ts$/
 const ONDEVICE_FILES = new Set<string>()
 /** Worker builds of their own that nothing starts (SQLite's Worker1): left out of the page's bundle. */
 const DEAD_WORKER_ENTRIES = new Set<string>()
@@ -224,7 +224,7 @@ const appShell = (): Plugin => ({
     }, 0)
     if (Math.abs(runtime - RUNTIME_BYTES) > RUNTIME_BYTES / 100)
       throw new Error(
-        `app-shell: the on-device runtime is ${runtime} bytes, RUNTIME_BYTES says ${RUNTIME_BYTES} (src/ondevice/models.ts)`,
+        `app-shell: the on-device runtime is ${runtime} bytes, RUNTIME_BYTES says ${RUNTIME_BYTES} (src/device-models/models.ts)`,
       )
     if (!sw.code.includes('__APP_SHELL__')) throw new Error('app-shell: no __APP_SHELL__ in sw.js')
     sw.code = sw.code.replaceAll('__APP_SHELL__', JSON.stringify(plan))
@@ -252,7 +252,7 @@ export default defineConfig({
     rollupOptions: {
       input: { main: at('index.html') },
       // The core imports WebLLM by name for its own local-model provider, which the app does not
-      // use: "On this device" runs WebLLM in its worker (`on-device/on-device.worker.ts`, a build
+      // use: "On this device" runs WebLLM in its worker (`device-chat/device-chat.worker.ts`, a build
       // of its own that bundles it, LAZY_WORKER_ENTRY). Left out of the PAGE's build, or the shell
       // would carry its 6 MB for nothing.
       external: ['@mlc-ai/web-llm', '@browser-ai/web-llm'],
@@ -267,7 +267,7 @@ export default defineConfig({
         find: '@dudko.dev/agent-web-react/styles.css',
         replacement: at('../../packages/agent-web-react/dist/styles.css'),
       },
-      // The on-device models (`src/ondevice/`): transformers.js imports onnxruntime-web's WebGPU
+      // The on-device models (`src/device-models/`): transformers.js imports onnxruntime-web's WebGPU
       // build, whose WebAssembly is 25.6 MiB - over the 25 MiB a static asset may be on
       // Cloudflare. Its WebAssembly-only build instead (CPU; 13.6 MB, its factory bundled): the
       // file is the app's own, hashed under `/app/assets/`, never a CDN.

@@ -17,7 +17,7 @@ import {
 import type { McpElicitationResult, PendingElicitation } from '@dudko.dev/agent-web-react/mcp'
 import { APP_SANDBOX } from '../mcp/app-sandbox.ts'
 import { synthesizeWith, transcribeWith } from '../agent/voice.ts'
-import { transcribeOnDeviceWith } from '../ondevice/adapters.ts'
+import { transcribeOnDeviceWith } from '../device-models/adapters.ts'
 import {
   lessonEventOf,
   lessonTextOf,

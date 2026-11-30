@@ -12,8 +12,8 @@ import {
   landedOnHub,
   modelKept,
   type ModelCache,
-} from '../src/ondevice/download.ts'
-import { assetsOnlyFetch, catalogueFileOf, runtimeFetch } from '../src/ondevice/gate.ts'
+} from '../src/device-models/download.ts'
+import { assetsOnlyFetch, catalogueFileOf, runtimeFetch } from '../src/device-models/gate.ts'
 import {
   DEFAULT_DEVICE_STT,
   DEVICE_EMBEDDING_KEY,
@@ -37,9 +37,9 @@ import {
   whisperLanguage,
   type DeviceAbility,
   type DeviceModel,
-} from '../src/ondevice/models.ts'
-import { Sha256, sha256Hex } from '../src/ondevice/sha256.ts'
-import { readRequest, readResponse } from '../src/ondevice/protocol.ts'
+} from '../src/device-models/models.ts'
+import { Sha256, sha256Hex } from '../src/device-models/sha256.ts'
+import { readRequest, readResponse } from '../src/device-models/protocol.ts'
 import {
   DeviceModelError,
   IDLE_MS,
@@ -50,14 +50,14 @@ import {
   resetDeviceModelsForTests,
   runningJobsForTests,
   transcribeOnDevice,
-} from '../src/ondevice/client.ts'
+} from '../src/device-models/client.ts'
 import {
   deviceEmbedder,
   deviceTranscriptionModel,
   meanVector,
   splitForWindow,
   transcribeOnDeviceWith,
-} from '../src/ondevice/adapters.ts'
+} from '../src/device-models/adapters.ts'
 import { resolveDeviceSemantic, semanticOffOf } from '../src/models/embeddings.ts'
 import { semanticFloor } from '../src/knowledge/limits.ts'
 import { EmbedError } from '../src/knowledge/progress.ts'
@@ -70,7 +70,7 @@ import { en } from '../src/i18n/en.ts'
 import { installList } from '../src/pwa/sw-core.ts'
 
 /**
- * The on-device models (`src/ondevice/`): the catalogue Settings shows before a download, the
+ * The on-device models (`src/device-models/`): the catalogue Settings shows before a download, the
  * download's guards (the person's yes, only the model's own Hugging Face files, where the answer
  * landed, exactly the listed bytes with the pinned hash, Stop), the runtime's fetch gates, the
  * page's workers (Stop, the bound, idle, one model at a time), the adapters, and the settings
@@ -240,7 +240,7 @@ describe('the catalogue', () => {
     assert.equal(e5Input('query', 'счёт за трубы'), 'query: счёт за трубы')
     assert.equal(e5Input('document', 'Оплата ремонта'), 'passage: Оплата ремонта')
     assert.match(
-      src('ondevice/ondevice.worker.ts'),
+      src('device-models/device-models.worker.ts'),
       /req\.texts\.map\(\(t\) => e5Input\(req\.purpose, t\)\)/,
     )
   })
@@ -324,7 +324,7 @@ describe('whether a model fits - said before the download', () => {
   })
   test('the ONE caller of the download in all of src/ is the consent’s confirm button, with the size it showed', () => {
     const callers = allSources()
-      .filter((s) => s.path !== 'ondevice/client.ts')
+      .filter((s) => s.path !== 'device-models/client.ts')
       .flatMap((s) => [...s.text.matchAll(/downloadDeviceModel\(/g)].map(() => s.path))
     assert.deepEqual(callers, ['ui/settings/DeviceModel.tsx'])
     assert.match(
@@ -335,7 +335,7 @@ describe('whether a model fits - said before the download', () => {
     const posts = allSources()
       .filter((s) => /\{ op: 'download'/.test(s.text))
       .map((s) => s.path)
-    assert.deepEqual(posts, ['ondevice/client.ts'])
+    assert.deepEqual(posts, ['device-models/client.ts'])
   })
 })
 
@@ -659,7 +659,7 @@ describe('the runtime’s fetch: nothing but the app’s own files', () => {
   })
 
   test('the worker: the gate in place before the runtime is imported, the runtime set up as the app needs or not at all', () => {
-    const worker = src('ondevice/ondevice.worker.ts')
+    const worker = src('device-models/device-models.worker.ts')
     // The real fetch is taken first, for the download alone; the global one is gated.
     const network = worker.indexOf('const network = scope.fetch.bind(scope)')
     const gate = worker.indexOf('scope.fetch = assetsOnlyFetch(network, assets)')
@@ -732,8 +732,8 @@ describe('the runtime’s fetch: nothing but the app’s own files', () => {
       vite,
       /find: \/\^onnxruntime-web\\\/webgpu\$\/,\s*replacement: fileURLToPath\(import\.meta\.resolve\('onnxruntime-web\/wasm'\)\)/,
     )
-    // (With "Chat on this device"'s worker beside them: tests/on-device.test.ts.)
-    assert.match(vite, /LAZY_WORKER_ENTRY =\s+\/\\\/src\\\/\(\(tools\\\/docs\|ondevice\)\\\//)
+    // (With "Chat on this device"'s worker beside them: tests/device-chat.test.ts.)
+    assert.match(vite, /LAZY_WORKER_ENTRY =\s+\/\\\/src\\\/\(\(tools\\\/docs\|device-models\)\\\//)
   })
 })
 
@@ -742,7 +742,10 @@ describe('offline: the runtime kept by the service worker while a model is on th
     version: 'v1',
     scope: '/app/',
     precache: ['/app/', '/app/assets/index-1.js'],
-    ondevice: ['/app/assets/ondevice.worker-1.js', '/app/assets/ort-wasm-simd-threaded-1.wasm'],
+    ondevice: [
+      '/app/assets/device-models.worker-1.js',
+      '/app/assets/ort-wasm-simd-threaded-1.wasm',
+    ],
   }
   test('a new version installs the runtime with the shell while a model is kept - and never for everyone', () => {
     assert.deepEqual(installList(plan, false), plan.precache)
@@ -758,7 +761,7 @@ describe('offline: the runtime kept by the service worker while a model is on th
     // After a download the page asks it to keep the runtime now - the plan's files only.
     assert.match(sw, /type !== 'keep-ondevice' && type !== 'ondevice-kept'/)
     assert.match(sw, /for \(const url of plan\.ondevice\)/)
-    assert.match(src('ondevice/client.ts'), /void keepRuntimeOffline\(\)/)
+    assert.match(src('device-models/client.ts'), /void keepRuntimeOffline\(\)/)
   })
 })
 

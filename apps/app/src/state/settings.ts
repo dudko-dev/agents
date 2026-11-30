@@ -3,7 +3,11 @@ import { isLocale, type Locale } from '../i18n/detect.ts'
 import { TIERS } from '../models/families.ts'
 import type { RoleModel, RoleModels } from '../models/roles.ts'
 import { REMOVED_PROVIDERS, isProviderId, type ProviderId } from '../providers/types.ts'
-import { DEFAULT_DEVICE_STT, DEVICE_STT_MODELS, type DeviceModelId } from '../ondevice/models.ts'
+import {
+  DEFAULT_DEVICE_STT,
+  DEVICE_STT_MODELS,
+  type DeviceModelId,
+} from '../device-models/models.ts'
 import { SHARED_KEYS, onOtherTabChange, storageKey } from '../storage.ts'
 import { isFrozen } from './other-tabs.ts'
 
@@ -48,7 +52,7 @@ export type ReadAloudEngine = (typeof READ_ALOUD_ENGINES)[number]
 /**
  * Who makes the vectors of Search by meaning, and who turns speech into text: `provider` - a
  * connected provider (its key, its cost; the default) - or `device` - a model downloaded to THIS
- * device (`ondevice/`): nothing is sent, nothing costs.
+ * device (`device-models/`): nothing is sent, nothing costs.
  */
 export const MODEL_ENGINES = ['provider', 'device'] as const
 export type ModelEngine = (typeof MODEL_ENGINES)[number]
@@ -161,7 +165,7 @@ export interface AppSettings {
   /**
    * Who makes its vectors - SAVED when it is turned on, like the provider: `provider` (the
    * default: `roles.embeddings` with `embeddingModel`) or `device` (the downloaded
-   * multilingual-e5-small, `ondevice/`). Its model deleted while on: it turns itself off
+   * multilingual-e5-small, `device-models/`). Its model deleted while on: it turns itself off
    * (`semanticOff` `device`).
    */
   semanticEngine: ModelEngine

@@ -11,7 +11,7 @@
  * keeps a file only when it is exactly that many bytes with exactly that hash (`download.ts`).
  *
  * They run with transformers.js on onnxruntime-web's WebAssembly build (CPU), in a worker of the
- * app's own (`ondevice.worker.ts`). Not WebGPU: the WebGPU build's WebAssembly is 25.6 MiB, over
+ * app's own (`device-models.worker.ts`). Not WebGPU: the WebGPU build's WebAssembly is 25.6 MiB, over
  * the 25 MiB a file Cloudflare serves as a static asset - and the app loads its runtime from its
  * own address only, never from a CDN.
  */

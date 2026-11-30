@@ -22,8 +22,8 @@ const clearPrefixed = (store: Storage) => {
 
 /**
  * The app's caches deleted, every one of them: its shell, the models downloaded "Chat on this
- * device" (`STORAGE.deviceChatModels`, `on-device/cache.ts`) and those of search by meaning and
- * speech to text on the device (`STORAGE.deviceModels`, `ondevice/`). The chat's worker is stopped
+ * device" (`STORAGE.deviceChatModels`, `device-chat/cache.ts`) and those of search by meaning and
+ * speech to text on the device (`STORAGE.deviceModels`, `device-models/`). The chat's worker is stopped
  * FIRST (a download in flight would write its files again), in a step of its own: its module is a
  * lazy chunk, and when it cannot be loaded (offline, or a build deployed since) no worker of it
  * runs in this page - the deletion goes on all the same.
@@ -74,7 +74,7 @@ export const deleteEverything = async (): Promise<void> => {
   }
   await Promise.all(DATABASES.map(deleteDatabase))
   await deleteAppCaches(typeof caches === 'undefined' ? undefined : caches, async () => {
-    ;(await import('../on-device/client.ts')).stopWorker()
+    ;(await import('../device-chat/client.ts')).stopWorker()
   })
   try {
     const reg = await navigator.serviceWorker?.getRegistration(import.meta.env.BASE_URL)

@@ -33,7 +33,7 @@ const failAll = (message: string, failure: LoadFailure) => {
 
 const start = (): Worker => {
   if (worker) return worker
-  const w = new Worker(new URL('./on-device.worker.ts', import.meta.url), {
+  const w = new Worker(new URL('./device-chat.worker.ts', import.meta.url), {
     type: 'module',
     name: 'on-device-model',
   })

@@ -1,8 +1,8 @@
 import type { Page, Route } from '@playwright/test'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { WEBLLM_MODELS } from '../src/on-device/catalogue-data.ts'
-import { WEBLLM_MIN_LIMITS } from '../src/on-device/gpu.ts'
+import { WEBLLM_MODELS } from '../src/device-chat/catalogue-data.ts'
+import { WEBLLM_MIN_LIMITS } from '../src/device-chat/gpu.ts'
 import { startLocalLlm, type LocalLlm } from './local-llm.ts'
 import { connectGoogle, mockGemini, plan, sidewaysScroll } from './providers.ts'
 import { expect, test } from './test.ts'
@@ -12,7 +12,7 @@ import { expect, test } from './test.ts'
  * - WebGPU absent (or no adapter): the note BEFORE anything is offered, nothing fetched, the
  *   worker never started;
  * - a fake adapter and a SCRIPTED worker - the test serves its own script in place of the built
- *   worker's file (`/app/assets/on-device.worker-*.js`), so the build carries no test seam: the
+ *   worker's file (`/app/assets/device-chat.worker-*.js`), so the build carries no test seam: the
  *   consent (nothing fetched before the yes), the progress, Stop, a model on the device, a chat turn
  *   whose step calls a tool through the PROMPTED protocol (no native tools reach the model), Delete;
  * - under the site's headers (`test:e2e:site`) the REAL worker chunk loads with no CSP violation;
@@ -42,7 +42,7 @@ const watchDownloads = async (page: Page) => {
 const watchWorker = (page: Page) => {
   const loaded: string[] = []
   page.on('request', (r) => {
-    if (/\/assets\/on-device\.worker-[\w-]+\.js$/.test(r.url())) loaded.push(r.url())
+    if (/\/assets\/device-chat\.worker-[\w-]+\.js$/.test(r.url())) loaded.push(r.url())
   })
   return loaded
 }
@@ -79,7 +79,7 @@ const fakeGpu = (page: Page, { f16 = true, memory = 8 as number | null } = {}) =
 const LIBS = JSON.stringify(Object.fromEntries(WEBLLM_MODELS.map((r) => [r.id, r.lib])))
 
 /**
- * The scripted worker: the protocol of `src/on-device/protocol.ts`. A download reports progress and
+ * The scripted worker: the protocol of `src/device-chat/protocol.ts`. A download reports progress and
  * stores a model's files under the prefix the page gave (so the page finds it downloaded); a call
  * answers as the core's prompted protocol expects - a plan, then a step that calls `run_sql`
  * through `{ reply, actions }`, then that step's end after the TOOL RESULTS, then the answer. A
@@ -145,7 +145,7 @@ self.onmessage = async (e) => {
 `
 
 const scriptedWorker = (page: Page) =>
-  page.route(/\/assets\/on-device\.worker-[\w-]+\.js$/, (route) =>
+  page.route(/\/assets\/device-chat\.worker-[\w-]+\.js$/, (route) =>
     route.fulfill({ status: 200, contentType: 'text/javascript', body: SCRIPTED_WORKER }),
   )
 
@@ -598,7 +598,7 @@ test('the real worker chunk starts with no CSP violation: WebLLM fetches through
   // WebAssembly module, which WebLLM compiles and instantiates (`'wasm-unsafe-eval'`) before it
   // finds nothing in it; every other file 404.
   const config = readFileSync(
-    new URL('../tests/fixtures/on-device/qwen2.5-1.5b-mlc-chat-config.json', import.meta.url),
+    new URL('../tests/fixtures/device-chat/qwen2.5-1.5b-mlc-chat-config.json', import.meta.url),
   )
   const record = 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC'
   const seen: string[] = []

@@ -3,7 +3,7 @@ import { Sha256 } from './sha256.ts'
 
 /**
  * The ONE place a model's files are downloaded (in the on-device worker), and its guards - each
- * with a test in `tests/ondevice.test.ts` and a mutation check:
+ * with a test in `tests/device-models.test.ts` and a mutation check:
  *
  * - **Nothing without the person's yes.** `downloadModel` needs a `DownloadConsent` naming the
  *   model AND the bytes Settings showed (`modelBytes`): without it - or for another size - it

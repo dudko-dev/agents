@@ -97,7 +97,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('message', (event) => {
   const type = (event.data as { type?: string } | null)?.type
   if (type === 'skip-waiting') void self.skipWaiting()
-  // A model was downloaded (`ondevice/client.ts`): keep its runtime now, so it works offline from
+  // A model was downloaded (`device-models/client.ts`): keep its runtime now, so it works offline from
   // this moment - and say whether it is kept. Only the plan's own files, never a URL of the page's.
   const port = event.ports?.[0]
   if (!port || (type !== 'keep-ondevice' && type !== 'ondevice-kept')) return

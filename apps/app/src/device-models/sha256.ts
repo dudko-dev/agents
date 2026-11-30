@@ -2,7 +2,7 @@
  * SHA-256, fed piece by piece as a download arrives (`download.ts`): WebCrypto's `digest` takes
  * the whole file at once, which for a 157 MB weights file is one more copy of it in the worker's
  * memory - on a phone, the copy that closes the tab. FIPS 180-4, checked against `node:crypto`
- * on every length around the block boundaries and on random data (`tests/ondevice.test.ts`).
+ * on every length around the block boundaries and on random data (`tests/device-models.test.ts`).
  */
 
 const K = new Uint32Array([
