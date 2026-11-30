@@ -578,8 +578,9 @@ export const ChatScreen = ({
   // message is sent: only then is it a file of the workspace.
   const [held] = useState(() => new HeldAttachments())
   useEffect(() => keepSentAttachments(files, held), [files, held])
-  // The composer writes a message's attachments through this view: placed beside a file of the
-  // same name, never over it (`Workspace.forComposer`).
+  // The composer writes a message's attachments through this view, which NAMES them: placed
+  // beside a file of the same name, never over it, or the very file when it is there already
+  // (`Workspace.forComposer`'s `saveAttachment`); the composer names that path to the model.
   const composerFiles = useMemo(() => files.forComposer(), [files])
   // A scan's pages go as pictures only to a chat model that reads them - asked at each file,
   // from the roles the agent runs on now (`runFacts`: the AND of the three; unknown = it tries,

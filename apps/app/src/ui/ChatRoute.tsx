@@ -182,8 +182,9 @@ export default function ChatRoute(props: {
     helpers,
   })
 
-  // Where an attachment landed under another name than the composer asked for (another
-  // message's file had it), the message that goes says so.
+  // Where a file the app wrote after the send (a PDF, a long document's whole text) landed under
+  // another name than was asked (another message's file had it), the message that goes says so.
+  // The composer's own attachments are named where they are already (`forComposer`).
   const watchedRun = unavailable.run
   const run = useMemo<typeof watchedRun>(
     () => (goal, options) => {

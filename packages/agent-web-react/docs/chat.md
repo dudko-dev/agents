@@ -1454,7 +1454,12 @@ to draw a row yourself and `formatTime(ms)` for the timestamps.
 `files` takes the core's `VirtualFileSystem` (IndexedDB, browser only — in Node
 use the real file system). The composer saves attachments into it under
 `/attachments/` - each as a NEW file, never over another (`/attachments/report-2.pdf` when
-`report.pdf` is there, or when the same message holds two of that name; `freeAttachmentPath`), and
+`report.pdf` is there, or when the same message holds two of that name; `freeAttachmentPath`). A
+host that names attachments itself gives the workspace a `saveAttachment(path, content, { mimeType,
+encoding })` (`AttachmentFiles`): it is asked for `/attachments/<name>`, answers `{ path, created }`
+- where the file is, never over another; `created: false` for the very same file already there -
+and the composer names THAT path to the model and writes nothing itself (the app keeps a file of
+the same bytes once this way). Either way, and
 before the message goes, all or nothing (`saveAttachments`): when one write fails - no room, over
 the workspace's `maxFileBytes`, any error - the files already written for it are deleted again, the
 message is NOT sent, the composer says so (`attachmentSaveFailed`) and keeps the text and the chips

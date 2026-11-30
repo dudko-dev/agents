@@ -112,9 +112,12 @@ against its production build.
   `path`, not `converted` (a host's `convertFile` text), longer than the bound goes as
   `textExcerpt` + `excerptNote` (lines counted as the core's `fs_read`: `lineCountOf`) with the
   path ONCE in the block's heading (the app's `applyMoves` rewrites each mention it counts).
-  Saving (`saveAttachments`, every host with `files`): each attachment a NEW file
-  (`freeAttachmentPath`: `-2`, `-3`… against the workspace and the message), written BEFORE the
-  message goes, all or nothing - a failed write deletes what this send wrote, sends NOTHING
+  Saving (`saveAttachments`, every host with `files`): each attachment a NEW file, named by the
+  workspace when it has `saveAttachment` (the host's policy: the app's `forComposer` places it and
+  keeps a file of the same bytes once - `created: false`, never deleted on a rollback), else here
+  (`freeAttachmentPath`: `-2`, `-3`… against the workspace and the message) - never both, or a file
+  is written twice under two names; written BEFORE the
+  message goes, all or nothing - a failed write deletes what this send created, sends NOTHING
   (`attachmentSaveFailed`) and keeps the text and the chips (the box is read-only while it writes).
   Labels `pastedText`, `dictatedText`, `inputCount`, `inputLimit`, `inputLimitReached`,
   `inputLimitFull`, `pastedAsFile`, `dictatedAsFile`, `longTextRefused`, `attachmentSaveFailed`.

@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { VirtualFileSystem, createFileTools } from '@dudko.dev/agent-web'
 import {
   boxLength,
+  dataUrlParts,
   defaultLabels,
   excerptNote,
   freeAttachmentPath,
@@ -342,4 +343,86 @@ test('a write that fails: nothing of the message is kept, no path is set, its na
   // So the goal could only ever be built from the excerpt rule with a path: without one the text
   // would go whole - which is why the composer does not send at all.
   assert.ok(withAttachments('x', [big], { excerptChars: 10 }).includes('x'.repeat(100)))
+})
+
+test('a workspace that names attachments itself (saveAttachment): asked once, its path named, nothing written twice', async () => {
+  const asked: string[] = []
+  const log: string[] = []
+  const held = new Map<string, string>([['/attachments/plan.md', '# the same plan']])
+  const vfs: AttachmentFiles = {
+    read: async (path) => held.get(path),
+    write: async (path) => void log.push(`write ${path}`),
+    writeDataUrl: async (path) => void log.push(`writeDataUrl ${path}`),
+    delete: async (path) => void log.push(`delete ${path}`),
+    // The host's policy: the very same bytes ARE the file; anything else goes beside it.
+    saveAttachment: async (path, content, opts) => {
+      asked.push(`${path} ${opts.encoding} ${opts.mimeType}`)
+      for (const [p, c] of held) if (c === content) return { path: p, created: false }
+      let free = path
+      for (let n = 2; held.has(free); n += 1) free = path.replace(/(\.\w+)?$/, `-${n}$1`)
+      held.set(free, content)
+      return { path: free, created: true }
+    },
+  }
+  const same = textFile('plan.md', '# the same plan')
+  const other = textFile('plan.md', '# another plan')
+  const picture: ComposerAttachment = {
+    id: 'p',
+    name: 'me.png',
+    kind: 'image',
+    mediaType: 'image/png',
+    dataUrl: 'data:image/png;base64,iVBORw0=',
+    bytes: 5,
+  }
+  assert.deepEqual(await saveAttachments(vfs, [same, other, picture]), { saved: true })
+  // Asked for the plain name every time: the host names it, the library does not number it.
+  assert.deepEqual(asked, [
+    '/attachments/plan.md utf8 text/plain',
+    '/attachments/plan.md utf8 text/plain',
+    '/attachments/me.png base64 image/png',
+  ])
+  assert.deepEqual(log, [], 'never written by the library as well')
+  assert.equal(same.path, '/attachments/plan.md')
+  assert.equal(other.path, '/attachments/plan-2.md')
+  assert.equal(picture.path, '/attachments/me.png')
+  assert.equal(held.get('/attachments/me.png'), 'iVBORw0=')
+  assert.ok(withAttachments('x', [other]).includes('(also saved as /attachments/plan-2.md)'))
+})
+
+test('a host-named save that fails: what it created is deleted, the very file it reused never', async () => {
+  const log: string[] = []
+  const vfs: AttachmentFiles = {
+    read: async () => undefined,
+    write: async () => undefined,
+    writeDataUrl: async () => undefined,
+    delete: async (path) => void log.push(`delete ${path}`),
+    saveAttachment: async (path, content) => {
+      if (content === 'boom') throw new Error('QuotaExceededError')
+      return content === 'old'
+        ? { path: '/attachments/old.txt', created: false }
+        : { path, created: true }
+    },
+  }
+  const items = [
+    textFile('old.txt', 'old'),
+    textFile('new.txt', 'new'),
+    textFile('big.txt', 'boom'),
+  ]
+  assert.deepEqual(await saveAttachments(vfs, items), { saved: false, failed: ['big.txt'] })
+  assert.deepEqual(log, ['delete /attachments/new.txt'])
+  for (const a of items) assert.equal(a.path, undefined, a.name)
+})
+
+test('a data URL in parts, as the core’s writeDataUrl reads it', () => {
+  assert.deepEqual(dataUrlParts('data:image/png;base64,AAAA'), {
+    content: 'AAAA',
+    encoding: 'base64',
+    mimeType: 'image/png',
+  })
+  assert.deepEqual(dataUrlParts('data:text/plain,a%20b'), {
+    content: 'a b',
+    encoding: 'utf8',
+    mimeType: 'text/plain',
+  })
+  assert.throws(() => dataUrlParts('nope'))
 })

@@ -139,6 +139,7 @@ export {
   attachmentFileName,
   freeAttachmentPath,
   saveAttachments,
+  dataUrlParts,
 } from './composer.js'
 export type {
   SlashCommand,

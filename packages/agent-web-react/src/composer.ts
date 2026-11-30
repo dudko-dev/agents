@@ -647,6 +647,30 @@ export interface AttachmentFiles {
   write(path: string, content: string, opts?: { mimeType?: string }): Promise<unknown>
   writeDataUrl(path: string, dataUrl: string): Promise<unknown>
   delete(path: string): Promise<unknown>
+  /**
+   * A workspace that NAMES a message's attachments itself gives this, and then it decides where
+   * each one goes: it is asked for `/attachments/<name>` and answers where the file is - never
+   * over another file (beside it, `-2`…; or the very same file already there, `created: false`,
+   * which is then never deleted again). The composer names THAT path to the model. Without it the
+   * composer picks a name no file has (`freeAttachmentPath`) and writes there.
+   */
+  saveAttachment?(
+    path: string,
+    content: string,
+    opts: { mimeType: string; encoding: 'utf8' | 'base64' },
+  ): Promise<{ path: string; created: boolean }>
+}
+
+/** A data URL's parts as the core's `writeDataUrl` reads them (base64 or URL-encoded text). */
+export const dataUrlParts = (
+  dataUrl: string,
+): { content: string; encoding: 'utf8' | 'base64'; mimeType: string } => {
+  const m = /^data:([^;,]+)?(;base64)?,(.*)$/s.exec(dataUrl)
+  if (!m) throw new Error('not a data URL')
+  const mimeType = m[1] ?? 'application/octet-stream'
+  return m[2]
+    ? { content: m[3], encoding: 'base64', mimeType }
+    : { content: decodeURIComponent(m[3]), encoding: 'utf8', mimeType }
 }
 
 /** One path segment out of an attachment's name (`a b.txt` → `a_b.txt`). */
@@ -674,31 +698,47 @@ export const freeAttachmentPath = async (
 export type SavedAttachments = { saved: true } | { saved: false; failed: string[] }
 
 /**
- * Write a message's attachments into the workspace before it is sent, each as a NEW file
- * (`freeAttachmentPath`), and set their `path`. All or nothing: when one write fails (no room,
- * over the workspace's file size, any error) the files already written for this message are
- * deleted again, no `path` is set, and the names of the ones that failed come back - the message
- * must not go (its text would otherwise reach the model whole, or not at all).
+ * Write a message's attachments into the workspace before it is sent, each as a NEW file, and set
+ * their `path`. Who names the file: the workspace, when it has `saveAttachment` (a host's policy -
+ * the app keeps one file of the same bytes once); else this, by `freeAttachmentPath`. Never both:
+ * a host that places a file the library already numbered writes it twice, under two names. All or
+ * nothing: when one write fails (no room, over the workspace's file size, any error) the files
+ * this message created are deleted again, no `path` is set, and the names of the ones that failed
+ * come back - the message must not go (its text would otherwise reach the model whole, or not at
+ * all).
  */
 export const saveAttachments = async (
   files: AttachmentFiles,
   items: ComposerAttachment[],
 ): Promise<SavedAttachments> => {
-  const written: string[] = []
+  const created: string[] = []
   const paths = new Map<ComposerAttachment, string>()
   const mine = new Set<string>()
   const taken = async (path: string) => mine.has(path) || (await files.read(path)) !== undefined
   for (const a of items) {
     if (!a.dataUrl && a.text === undefined) continue
     try {
+      if (files.saveAttachment) {
+        const { content, encoding, mimeType } = a.dataUrl
+          ? dataUrlParts(a.dataUrl)
+          : { content: a.text as string, encoding: 'utf8' as const, mimeType: a.mediaType }
+        const placed = await files.saveAttachment(
+          `/attachments/${attachmentFileName(a.name)}`,
+          content,
+          { mimeType, encoding },
+        )
+        if (placed.created) created.push(placed.path)
+        paths.set(a, placed.path)
+        continue
+      }
       const path = await freeAttachmentPath(a.name, taken)
       mine.add(path)
       if (a.dataUrl) await files.writeDataUrl(path, a.dataUrl)
       else await files.write(path, a.text as string, { mimeType: a.mediaType })
-      written.push(path)
+      created.push(path)
       paths.set(a, path)
     } catch {
-      for (const path of written) {
+      for (const path of created) {
         try {
           await files.delete(path)
         } catch {
