@@ -1,3 +1,10 @@
+# 0.0.45 / 2026-11-30
+
+### :tada: Enhancements
+- Built on `@dudko.dev/agent-web-ui`, a new run-time dependency: the package's framework-free half (the reducer, the view types, the labels, the pure helpers, voice, saved chats, the security cores of the sandboxed frame and of MCP Apps, the pipeline's logic, the stylesheets) now lives there, for front ends other than React. Nothing changes for a React host: every name exported before is exported from the same entry (`tests/exports.test.ts` holds each entry to the list taken from 0.0.44), `styles.css` and `pipeline.css` are at the same paths, and `./mcp-app-sandbox` re-exports the ui package's entry. The ui package is imported, never bundled: one copy at run time (#184)
+- `./markdown`: `<Markdown text streaming? className?>` - the answers' Markdown drawn as elements (the app's renderer, now shared), and two helpers for `<AgentChat>`: `markdownContent` for `renderContent` (the assistant's answers through Markdown, streamed while written; the person's own text and a run's error as typed) and `markdownFileContent` for `renderFileContent` (a `.md` / `.markdown` preview; `isMarkdownPath`). A link to a workspace file opens it in the page (`WorkspaceFileLink`); raw HTML is text; links only to `http(s)` / `mailto`, opened with `rel="noreferrer noopener"`. `<AgentChat>`'s default stays plain text, and the main entry carries no Markdown code (its size is unchanged). `styles.css` has an `awr-md` block, every rule under `:where()` so a host's own rules win (#186)
+- The chat in 33 languages: pass `await loadAgentLabels(tag)` from `@dudko.dev/agent-web-ui/locales` to `<AgentLabelsProvider labels>` or a component's `labels` - one chunk per language; what a language does not cover stays English (#187)
+
 # 0.0.44 / 2026-11-30
 
 ### :tada: Enhancements

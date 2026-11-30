@@ -261,5 +261,6 @@ A change here is a change to the React package too: run its checks and its brows
 - Docs: the README (entries, what each part is for). The fields of the state, the labels and the
   security boundaries are documented for hosts in the React package's `docs/chat.md` and
   `docs/pipeline.md` - a new state field, label or guard goes there too, in the same pull request.
-- Not in `.github/scripts/release-plan.mjs` yet: the owner sets the package up on npm first, and a
-  release pull request adds it. Do not bump its version in a feature change.
+- Published by `release.yml` like the others (`.github/scripts/release-plan.mjs`, before the React
+  package, which depends on it at run time and is held back until this version is on npm). Do not
+  bump its version in a feature change: a release is its own pull request.
