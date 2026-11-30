@@ -241,19 +241,22 @@ test('a theme token set by the page reaches the chat', async ({ page }) => {
 
 for (const width of [390, 320]) {
   test(`no sideways scroll at ${width} px, on a plain page and on the hostile one`, async ({
-    page,
+    browser,
   }) => {
-    await page.setViewportSize({ width, height: 800 })
-    await mockGemini(
-      page,
-      answers(
-        `${ANSWER}\n\n${'A long line without breaks: '.repeat(4)}https://example.com/${'x'.repeat(120)}`,
-      ),
-    )
     for (const [head, name] of [
       ['<style>body { margin: 0 }</style>', `narrow-${width}.html`],
       [hostileCss(), `narrow-hostile-${width}.html`],
     ] as const) {
+      // Each page in a context of its own: on one origin the second page would reopen the first
+      // page's saved chat (saved chats are on, the latest is resumed) - two answers, and whether
+      // the first was saved before the navigation is a race.
+      const page = await browser.newPage({ viewport: { width, height: 800 } })
+      await mockGemini(
+        page,
+        answers(
+          `${ANSWER}\n\n${'A long line without breaks: '.repeat(4)}https://example.com/${'x'.repeat(120)}`,
+        ),
+      )
       await openPage(page, site, name, {
         head,
         body: '<dd-agent-chat id="chat" style="height: 640px"></dd-agent-chat>',
@@ -269,6 +272,7 @@ for (const width of [390, 320]) {
       await page.locator('#chat').getByRole('button', { name: 'Show chats' }).click()
       await expect(page.locator('#chat .awr-chat__sidebar')).toBeVisible()
       await expectNoSidewaysScroll(page)
+      await page.close()
     }
   })
 }
