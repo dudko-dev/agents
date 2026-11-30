@@ -480,7 +480,7 @@ const pl: Catalog = {
     'Wyłączone: asystent nie może przeszukiwać twoich plików i czatów, a indeks jest usunięty z tego urządzenia. Włącz, aby zbudować go od nowa.',
   'ks.semTitle': 'Wyszukiwanie według znaczenia',
   'ks.semLead':
-    'Znajduje też to, co masz na myśli, nie tylko wpisane słowa: „faktura od hydraulika” może znaleźć notatkę o „zapłacie za naprawę rury”. Potrzebny jest podłączony dostawca, który tworzy embeddingi; jest wyłączone, dopóki go nie włączysz.',
+    'Znajduje też to, co masz na myśli, nie tylko wpisane słowa: „faktura od hydraulika” może znaleźć notatkę o „zapłacie za naprawę rury”. Potrzebny jest podłączony dostawca, który tworzy embeddingi, albo model pobrany na to urządzenie; jest wyłączone, dopóki go nie włączysz.',
   'ks.semOn': 'Wyszukiwanie według znaczenia',
   'ks.semNoProvider':
     'Żaden z podłączonych dostawców nie tworzy tu embeddingów (Google, OpenAI, OpenRouter i Qwen tak). Podłącz jednego z nich, aby to włączyć; wyszukiwanie po słowach działa jak dotąd.',

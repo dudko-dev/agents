@@ -480,7 +480,7 @@ const hr: Catalog = {
     'Isključeno: asistent ne može pretraživati vaše datoteke i razgovore, a indeks je izbrisan s ovog uređaja. Uključite da se ponovno izgradi.',
   'ks.semTitle': 'Pretraživanje po značenju',
   'ks.semLead':
-    'Pronalazi i ono što mislite, ne samo upisane riječi: „račun od vodoinstalatera“ može pronaći bilješku o „plaćanju popravka cijevi“. Treba povezani pružatelj koji izrađuje embeddinge, a isključeno je dok ga ne uključite.',
+    'Pronalazi i ono što mislite, ne samo upisane riječi: „račun od vodoinstalatera“ može pronaći bilješku o „plaćanju popravka cijevi“. Treba povezani pružatelj koji izrađuje embeddinge ili model preuzet na ovaj uređaj, a isključeno je dok ga ne uključite.',
   'ks.semOn': 'Pretraživanje po značenju',
   'ks.semNoProvider':
     'Nijedan od povezanih pružatelja ovdje ne izrađuje embeddinge (Google, OpenAI, OpenRouter i Qwen izrađuju). Povežite jednog od njih da biste ovo uključili; pretraživanje po riječima radi kao i dosad.',

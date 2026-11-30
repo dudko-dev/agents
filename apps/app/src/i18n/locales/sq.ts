@@ -473,7 +473,7 @@ const sq: Catalog = {
     'Joaktive: asistenti nuk mund të kërkojë në skedarët dhe bisedat tuaja, dhe indeksi fshihet nga kjo pajisje. Aktivizojeni që të ndërtohet përsëri.',
   'ks.semTitle': 'Kërkim sipas kuptimit',
   'ks.semLead':
-    'Gjen edhe atë që keni parasysh, jo vetëm fjalët që shkruani: “fatura nga hidrauliku” mund të gjejë një shënim për “pagesën për riparimin e tubit”. Duhet një ofrues i lidhur që bën embeddings, dhe është i fikur derisa ta ndizni.',
+    'Gjen edhe atë që keni parasysh, jo vetëm fjalët që shkruani: “fatura nga hidrauliku” mund të gjejë një shënim për “pagesën për riparimin e tubit”. Duhet një ofrues i lidhur që bën embeddings, ose një model i shkarkuar në këtë pajisje, dhe është i fikur derisa ta ndizni.',
   'ks.semOn': 'Kërkim sipas kuptimit',
   'ks.semNoProvider':
     'Asnjë nga ofruesit e lidhur nuk bën embeddings këtu (Google, OpenAI, OpenRouter dhe Qwen po). Lidhni njërin prej tyre për ta ndezur; kërkimi me fjalë punon si më parë.',

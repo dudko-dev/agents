@@ -5,6 +5,7 @@ import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin, type Rolldown } from 'vite'
 import { buildManifest } from './src/pwa/manifest.ts'
 import type { ShellPlan } from './src/pwa/sw-core.ts'
+import { RUNTIME_BYTES } from './src/ondevice/models.ts'
 
 const at = (p: string) => fileURLToPath(new URL(p, import.meta.url))
 
@@ -39,7 +40,7 @@ const base = (process.env.APP_BASE ?? '/app/').replace(/\/*$/, '/')
 const WORKER_FILES = new Set<string>()
 /**
  * The document workers (PDF → Markdown: 4.9 MB of WebAssembly; raster → SVG: 1.1 MB) and the
- * on-device models' worker (transformers.js + onnxruntime-web's 14.3 MB of WebAssembly) are NOT part
+ * on-device models' worker (transformers.js + onnxruntime-web's 13.6 MB of WebAssembly) are NOT part
  * of the app shell: installing the app must not download megabytes for a tool most visits never
  * use. Each is fetched with the first PDF or the first trace, and kept then by the service
  * worker's run-time cache of `/assets/` (cache-first: sw-core.ts), so it works offline afterwards.
@@ -208,6 +209,20 @@ const appShell = (): Plugin => ({
     }
     if (!plan.ondevice.some((u) => u.endsWith('.wasm')))
       throw new Error('app-shell: the on-device runtime has no WebAssembly in the plan')
+    // The size the consent says (`RUNTIME_BYTES`) is the size of these files, within 1 %.
+    const runtime = [...ONDEVICE_FILES].reduce((n, f) => {
+      const file = bundle[f]
+      if (!file) return n
+      if (file.type === 'chunk') return n + Buffer.byteLength(file.code)
+      return (
+        n +
+        (typeof file.source === 'string' ? Buffer.byteLength(file.source) : file.source.byteLength)
+      )
+    }, 0)
+    if (Math.abs(runtime - RUNTIME_BYTES) > RUNTIME_BYTES / 100)
+      throw new Error(
+        `app-shell: the on-device runtime is ${runtime} bytes, RUNTIME_BYTES says ${RUNTIME_BYTES} (src/ondevice/models.ts)`,
+      )
     if (!sw.code.includes('__APP_SHELL__')) throw new Error('app-shell: no __APP_SHELL__ in sw.js')
     sw.code = sw.code.replaceAll('__APP_SHELL__', JSON.stringify(plan))
   },
@@ -249,7 +264,7 @@ export default defineConfig({
       },
       // The on-device models (`src/ondevice/`): transformers.js imports onnxruntime-web's WebGPU
       // build, whose WebAssembly is 25.6 MiB - over the 25 MiB a static asset may be on
-      // Cloudflare. Its WebAssembly-only build instead (CPU; 14.3 MB, its factory bundled): the
+      // Cloudflare. Its WebAssembly-only build instead (CPU; 13.6 MB, its factory bundled): the
       // file is the app's own, hashed under `/app/assets/`, never a CDN.
       {
         find: /^onnxruntime-web\/webgpu$/,

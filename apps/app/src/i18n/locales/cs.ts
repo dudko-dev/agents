@@ -477,7 +477,7 @@ const cs: Catalog = {
     'Vypnuto: asistent nemůže hledat ve vašich souborech a chatech a index je z tohoto zařízení smazán. Zapněte, aby se znovu sestavil.',
   'ks.semTitle': 'Hledání podle významu',
   'ks.semLead':
-    'Najde i to, co myslíte, nejen napsaná slova: „faktura od instalatéra“ může najít poznámku o „platbě za opravu potrubí“. Potřebuje připojeného poskytovatele, který vytváří embeddingy, a je vypnuté, dokud ho nezapnete.',
+    'Najde i to, co myslíte, nejen napsaná slova: „faktura od instalatéra“ může najít poznámku o „platbě za opravu potrubí“. Potřebuje připojeného poskytovatele, který vytváří embeddingy, nebo model stažený do tohoto zařízení, a je vypnuté, dokud ho nezapnete.',
   'ks.semOn': 'Hledání podle významu',
   'ks.semNoProvider':
     'Žádný z připojených poskytovatelů zde embeddingy nevytváří (Google, OpenAI, OpenRouter a Qwen ano). Připojte jednoho z nich, abyste to mohli zapnout; hledání podle slov funguje dál.',

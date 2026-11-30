@@ -482,7 +482,7 @@ const it: Catalog = {
     'Disattivato: l’assistente non può cercare nei tuoi file e nelle tue chat, e l’indice è eliminato da questo dispositivo. Attivalo per ricostruirlo.',
   'ks.semTitle': 'Ricerca per significato',
   'ks.semLead':
-    'Trova anche ciò che intendi, non solo le parole che scrivi: «la fattura dell’idraulico» può trovare una nota sul «pagamento per la riparazione del tubo». Serve un fornitore collegato che crei embedding, ed è disattivata finché non la attivi.',
+    'Trova anche ciò che intendi, non solo le parole che scrivi: «la fattura dell’idraulico» può trovare una nota sul «pagamento per la riparazione del tubo». Serve un fornitore collegato che crei embedding, o un modello scaricato su questo dispositivo, ed è disattivata finché non la attivi.',
   'ks.semOn': 'Ricerca per significato',
   'ks.semNoProvider':
     'Nessuno dei fornitori collegati crea embedding qui (Google, OpenAI, OpenRouter e Qwen sì). Collegane uno per attivarla; la ricerca per parole funziona come prima.',

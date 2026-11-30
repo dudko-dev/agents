@@ -482,7 +482,7 @@ const hu: Catalog = {
     'Ki: az asszisztens nem kereshet a fájljaidban és a csevegéseidben, az index pedig törlődik erről az eszközről. Kapcsold be, és újra elkészül.',
   'ks.semTitle': 'Keresés jelentés szerint',
   'ks.semLead':
-    'Azt is megtalálja, amire gondol, nem csak a beírt szavakat: „a vízszerelő számlája” megtalálhat egy jegyzetet a „csőjavítás kifizetéséről”. Olyan csatlakoztatott szolgáltató kell hozzá, amely embeddingeket készít, és ki van kapcsolva, amíg be nem kapcsolja.',
+    'Azt is megtalálja, amire gondol, nem csak a beírt szavakat: „a vízszerelő számlája” megtalálhat egy jegyzetet a „csőjavítás kifizetéséről”. Olyan csatlakoztatott szolgáltató kell hozzá, amely embeddingeket készít, vagy egy erre az eszközre letöltött modell, és ki van kapcsolva, amíg be nem kapcsolja.',
   'ks.semOn': 'Keresés jelentés szerint',
   'ks.semNoProvider':
     'Egyik csatlakoztatott szolgáltató sem készít itt embeddingeket (a Google, az OpenAI, az OpenRouter és a Qwen igen). Csatlakoztasson egyet közülük a bekapcsoláshoz; a szavas keresés ugyanúgy működik.',

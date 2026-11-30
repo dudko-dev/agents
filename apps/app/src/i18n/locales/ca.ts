@@ -486,7 +486,7 @@ const ca: Catalog = {
     'Desactivat: l’assistent no pot cercar als teus fitxers i xats, i l’índex s’esborra d’aquest dispositiu. Activa-ho per tornar-lo a crear.',
   'ks.semTitle': 'Cerca per significat',
   'ks.semLead':
-    'També troba el que vols dir, no només les paraules que escrius: «la factura del lampista» pot trobar una nota sobre «el pagament de la reparació de la canonada». Cal un proveïdor connectat que faci embeddings, i està desactivada fins que l’activis.',
+    'També troba el que vols dir, no només les paraules que escrius: «la factura del lampista» pot trobar una nota sobre «el pagament de la reparació de la canonada». Cal un proveïdor connectat que faci embeddings, o un model baixat en aquest dispositiu, i està desactivada fins que l’activis.',
   'ks.semOn': 'Cerca per significat',
   'ks.semNoProvider':
     'Cap dels proveïdors connectats no fa embeddings aquí (Google, OpenAI, OpenRouter i Qwen sí). Connecta’n un per activar-ho; la cerca per paraules funciona igual.',

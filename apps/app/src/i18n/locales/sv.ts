@@ -477,7 +477,7 @@ const sv: Catalog = {
     'Av: assistenten kan inte söka i dina filer och chattar, och indexet är raderat från den här enheten. Slå på det för att bygga det igen.',
   'ks.semTitle': 'Sökning efter betydelse',
   'ks.semLead':
-    'Hittar också det du menar, inte bara orden du skriver: ”fakturan från rörmokaren” kan hitta en anteckning om ”betalning för rörreparationen”. Det behöver en ansluten leverantör som gör embeddings, och det är av tills du slår på det.',
+    'Hittar också det du menar, inte bara orden du skriver: ”fakturan från rörmokaren” kan hitta en anteckning om ”betalning för rörreparationen”. Det behöver en ansluten leverantör som gör embeddings, eller en modell som hämtats till den här enheten, och det är av tills du slår på det.',
   'ks.semOn': 'Sökning efter betydelse',
   'ks.semNoProvider':
     'Ingen av dina anslutna leverantörer gör embeddings här (Google, OpenAI, OpenRouter och Qwen gör det). Anslut en av dem för att slå på detta; sökning efter ord fungerar som förut.',

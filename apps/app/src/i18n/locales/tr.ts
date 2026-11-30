@@ -472,7 +472,7 @@ const tr: Catalog = {
     'Kapalı: asistan dosyalarında ve sohbetlerinde arama yapamaz ve dizin bu cihazdan silinir. Yeniden oluşturmak için aç.',
   'ks.semTitle': 'Anlama göre arama',
   'ks.semLead':
-    'Yalnızca yazdığınız kelimeleri değil, ne demek istediğinizi de bulur: “tesisatçının faturası”, “boru tamiri için ödeme” hakkındaki bir notu bulabilir. Embedding yapan bağlı bir sağlayıcı gerekir ve siz açana kadar kapalıdır.',
+    'Yalnızca yazdığınız kelimeleri değil, ne demek istediğinizi de bulur: “tesisatçının faturası”, “boru tamiri için ödeme” hakkındaki bir notu bulabilir. Embedding yapan bağlı bir sağlayıcı ya da bu cihaza indirilmiş bir model gerekir ve siz açana kadar kapalıdır.',
   'ks.semOn': 'Anlama göre arama',
   'ks.semNoProvider':
     'Bağlı sağlayıcılarınızın hiçbiri burada embedding yapmıyor (Google, OpenAI, OpenRouter ve Qwen yapıyor). Açmak için bunlardan birini bağlayın; kelimeyle arama olduğu gibi çalışır.',

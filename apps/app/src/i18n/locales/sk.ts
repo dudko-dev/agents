@@ -477,7 +477,7 @@ const sk: Catalog = {
     'Vypnuté: asistent nemôže hľadať vo vašich súboroch a chatoch a index je z tohto zariadenia vymazaný. Zapnite, aby sa znova zostavil.',
   'ks.semTitle': 'Vyhľadávanie podľa významu',
   'ks.semLead':
-    'Nájde aj to, čo myslíte, nielen napísané slová: „faktúra od inštalatéra“ môže nájsť poznámku o „platbe za opravu potrubia“. Potrebuje pripojeného poskytovateľa, ktorý vytvára embeddingy, a je vypnuté, kým ho nezapnete.',
+    'Nájde aj to, čo myslíte, nielen napísané slová: „faktúra od inštalatéra“ môže nájsť poznámku o „platbe za opravu potrubia“. Potrebuje pripojeného poskytovateľa, ktorý vytvára embeddingy, alebo model stiahnutý do tohto zariadenia, a je vypnuté, kým ho nezapnete.',
   'ks.semOn': 'Vyhľadávanie podľa významu',
   'ks.semNoProvider':
     'Žiadny z pripojených poskytovateľov tu embeddingy nevytvára (Google, OpenAI, OpenRouter a Qwen áno). Pripojte jedného z nich, aby ste to mohli zapnúť; vyhľadávanie podľa slov funguje ďalej.',

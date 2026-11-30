@@ -494,7 +494,7 @@ export const en = {
     'Off: the assistant cannot search your files and chats, and the index is deleted from this device. Turn it on to build it again.',
   'ks.semTitle': 'Search by meaning',
   'ks.semLead':
-    'Also finds what you mean, not only the words you type: “the invoice from the plumber” can find a note about “payment for the pipe repair”. It needs a connected provider that makes embeddings, and it is off until you turn it on.',
+    'Also finds what you mean, not only the words you type: “the invoice from the plumber” can find a note about “payment for the pipe repair”. It needs a connected provider that makes embeddings, or a model downloaded to this device, and it is off until you turn it on.',
   'ks.semOn': 'Search by meaning',
   'ks.semNoProvider':
     'None of your connected providers makes embeddings here (Google, OpenAI, OpenRouter and Qwen do). Connect one of them to turn this on; search by words works as it is.',

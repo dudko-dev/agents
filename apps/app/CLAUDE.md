@@ -329,9 +329,15 @@ its own.
   Apache-2.0; it carries `@huggingface/tokenizers`, Apache-2.0, and `@huggingface/jinja`, MIT) on
   onnxruntime-web (MIT; the app's own dependency, the same dev build transformers.js names) in a
   worker of the app's own (`ondevice.worker.ts`, lazy - `LAZY_WORKER_ENTRY`, not in the shell).
-  Sizes of the build (2026-11-30): the worker 13.6 KB (6.1 KB gzip), transformers.js with the
-  runtime's JS a chunk of 537.6 KB (149.6 KB gzip), the WebAssembly 14.3 MB (3.7 MB gzip) -
-  fetched at the first use only; nothing for a person who never chooses it.
+  Sizes - here, in the README and in Settings, as `formatBytes` says every size of the app: a kB
+  is 1,024 bytes and a MB 1,048,576, as Chrome's and Firefox's storage pages count (`MB` in
+  `models.ts`; Safari's settings count by thousands, about 5 % more) - of the build (2026-11-30):
+  the worker 13.3 kB (6 kB gzip), transformers.js with the runtime's JS a chunk of 525 kB (146 kB
+  gzip), the WebAssembly 13.6 MB (3.5 MB gzip): 14.1 MB in all (`RUNTIME_BYTES`, what the consent
+  says; the build fails when its files are more than 1 % away from it) - fetched at the first use
+  only; nothing for a person who never chooses it. The models: e5 129.1 MB, Whisper base 76 MB,
+  small 240.2 MB (`modelBytes`); the 200 MB / 100 MB bounds of `deviceFit` / `fitTogether` are in
+  the same MB.
   `models` (pure): the catalogue - multilingual-e5-small (Xenova's ONNX, 8-bit, 384 dimensions,
   `query: ` / `passage: ` - `e5Input`, applied by the worker), Whisper base (default) and small
   (onnx-community, 8-bit; never a `.en` model) - each with a PINNED commit and every file's size

@@ -486,7 +486,7 @@ const pt: Catalog = {
     'Desligado: o assistente não pode pesquisar nos seus ficheiros e conversas, e o índice é apagado deste dispositivo. Ligue-o para o criar de novo.',
   'ks.semTitle': 'Pesquisa por significado',
   'ks.semLead':
-    'Também encontra o que quer dizer, não só as palavras que escreve: «a fatura do canalizador» pode encontrar uma nota sobre «pagamento da reparação do cano». Precisa de um fornecedor ligado que faça embeddings, e está desligada até a ligar.',
+    'Também encontra o que quer dizer, não só as palavras que escreve: «a fatura do canalizador» pode encontrar uma nota sobre «pagamento da reparação do cano». Precisa de um fornecedor ligado que faça embeddings, ou de um modelo transferido para este dispositivo, e está desligada até a ligar.',
   'ks.semOn': 'Pesquisa por significado',
   'ks.semNoProvider':
     'Nenhum dos fornecedores ligados faz embeddings aqui (Google, OpenAI, OpenRouter e Qwen fazem). Ligue um deles para ativar; a pesquisa por palavras funciona como está.',

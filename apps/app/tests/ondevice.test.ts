@@ -22,6 +22,8 @@ import {
   DEVICE_MODEL_IDS,
   DEVICE_STT_MODELS,
   E5_WINDOW,
+  MB,
+  RUNTIME_BYTES,
   SIMD_PROBE,
   deviceEmbeddingKey,
   deviceFit,
@@ -63,7 +65,7 @@ import { embeddingTokens } from '../src/knowledge/tokens.ts'
 import { DEFAULT_SETTINGS, parseSettings } from '../src/state/settings.ts'
 import { toUserError } from '../src/providers/user-error.ts'
 import { VoiceInputError } from '../src/providers/voice-error.ts'
-import { createTranslator } from '../src/i18n/format.ts'
+import { createTranslator, formatBytes } from '../src/i18n/format.ts'
 import { en } from '../src/i18n/en.ts'
 import { installList } from '../src/pwa/sw-core.ts'
 
@@ -74,7 +76,7 @@ import { installList } from '../src/pwa/sw-core.ts'
  * page's workers (Stop, the bound, idle, one model at a time), the adapters, and the settings
  * that choose them. No model is downloaded here, ever: every request goes to a fake `fetch`, and
  * the download's guards run on a FIXTURE catalogue entry (`fixture()`) - the real one's hashes
- * belong to files of 80-250 MB.
+ * belong to files of 76-240 MB.
  */
 
 const SRC = new URL('../src/', import.meta.url).pathname
@@ -192,10 +194,15 @@ describe('the catalogue', () => {
       assert.match(m.licenseUrl, /^https:\/\/huggingface\.co\//)
       assert.equal(m.dtype, 'q8')
     }
-    // The sizes Settings shows: the files' sum (e5 about 135 MB, Whisper base about 80, small about 252).
+    // The sizes Settings shows: the files' sum, said as the app says every size (a MB of 1,048,576
+    // bytes, as Chrome's and Firefox's storage pages count).
     assert.equal(modelBytes('multilingual-e5-small'), 135_392_016)
     assert.equal(modelBytes('whisper-base'), 79_664_191)
     assert.equal(modelBytes('whisper-small'), 251_846_613)
+    assert.equal(formatBytes('en', modelBytes('multilingual-e5-small')), '129.1 MB')
+    assert.equal(formatBytes('en', modelBytes('whisper-base')), '76 MB')
+    assert.equal(formatBytes('en', modelBytes('whisper-small')), '240.2 MB')
+    assert.equal(MB, 1024 * 1024)
     // The weights' hashes are the listing's LFS ids (2026-11-30).
     const e5 = DEVICE_MODELS['multilingual-e5-small'].files.find((f) => f.path.endsWith('.onnx'))
     assert.equal(e5?.sha256, 'f80102d3f2a1229f387d3c81909990d8945513e347b0eab049f7de3c6f98c193')
@@ -295,7 +302,7 @@ describe('whether a model fits - said before the download', () => {
     assert.equal(deviceFit('multilingual-e5-small', ios), 'heavy')
     assert.equal(deviceFit('whisper-base', ios), 'heavy')
     assert.equal(deviceFit('whisper-small', ios), 'too-big')
-    // e5 (135 MB) beside Whisper base (80 MB) is over 200 MB: one at a time.
+    // e5 (129.1 MB) beside Whisper base (76 MB) is over 200 MB: one at a time.
     assert.equal(fitTogether(['multilingual-e5-small', 'whisper-base'], ios), false)
     assert.equal(fitTogether(['whisper-base'], ios), true)
   })
@@ -706,6 +713,17 @@ describe('the runtime’s fetch: nothing but the app’s own files', () => {
     )
     // The CDN default it sets when the app gives none: replaced by the worker before any session.
     assert.match(web, /cdn\.jsdelivr\.net\/npm\/onnxruntime-web@/)
+  })
+
+  test('the runtime’s size the consent says is its files’, and the build holds it so', () => {
+    // The WebAssembly alone is most of it - and only part of it.
+    const wasm = statSync(
+      new URL('../node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm', import.meta.url),
+    ).size
+    assert.ok(RUNTIME_BYTES > wasm && RUNTIME_BYTES < wasm * 1.1, `${RUNTIME_BYTES} vs ${wasm}`)
+    assert.equal(formatBytes('en', RUNTIME_BYTES), '14.1 MB')
+    const vite = readFileSync(new URL('../vite.config.ts', import.meta.url), 'utf8')
+    assert.match(vite, /if \(Math\.abs\(runtime - RUNTIME_BYTES\) > RUNTIME_BYTES \/ 100\)/)
   })
 
   test('the build swaps the WebGPU runtime for the WebAssembly one (the WebGPU file is over 25 MiB)', () => {
@@ -1145,5 +1163,13 @@ describe('the choice: saved at turn-on, never changed by itself', () => {
     assert.match(en['od.consentWhat'], /not sent anywhere/)
     assert.match(en['od.consentWhat'], /chat’s model/)
     assert.doesNotMatch(en['od.consentWhat'], /nothing you index or say leaves/)
+  })
+
+  test('Search by meaning’s lead says what it needs: a provider that makes embeddings OR a model on this device - and that it is off until turned on', () => {
+    assert.match(
+      en['ks.semLead'],
+      /a connected provider that makes embeddings, or a model downloaded to this device/,
+    )
+    assert.match(en['ks.semLead'], /off until you turn it on/)
   })
 })

@@ -489,7 +489,7 @@ const es: Catalog = {
     'Desactivado: el asistente no puede buscar en tus archivos y chats, y el índice se borra de este dispositivo. Actívalo para crearlo de nuevo.',
   'ks.semTitle': 'Búsqueda por significado',
   'ks.semLead':
-    'También encuentra lo que quieres decir, no solo las palabras que escribes: «la factura del fontanero» puede encontrar una nota sobre «el pago de la reparación de la tubería». Necesita un proveedor conectado que haga embeddings, y está desactivada hasta que la actives.',
+    'También encuentra lo que quieres decir, no solo las palabras que escribes: «la factura del fontanero» puede encontrar una nota sobre «el pago de la reparación de la tubería». Necesita un proveedor conectado que haga embeddings, o un modelo descargado en este dispositivo, y está desactivada hasta que la actives.',
   'ks.semOn': 'Búsqueda por significado',
   'ks.semNoProvider':
     'Ninguno de tus proveedores conectados hace embeddings aquí (Google, OpenAI, OpenRouter y Qwen sí). Conecta uno de ellos para activarla; la búsqueda por palabras funciona igual.',

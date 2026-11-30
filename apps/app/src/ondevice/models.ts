@@ -19,8 +19,20 @@
 /** Where the files are: the host every model file is requested from (redirects to its CDN). */
 export const MODEL_HOST = 'https://huggingface.co'
 
-/** The runtime's WebAssembly, served by this site (`/app/assets/`), fetched at the first use. */
-export const RUNTIME_BYTES = 14_264_838
+/**
+ * Sizes are said as the app says every size (`formatBytes`): a "MB" is 1,048,576 bytes - as Chrome's
+ * and Firefox's storage pages count them (Safari's settings count by thousands, so there the same
+ * files read about 5 % larger). 129.1 MB here is 135,392,016 bytes.
+ */
+export const MB = 1_048_576
+
+/**
+ * The runtime, served by this site (`/app/assets/`) and fetched at the first use: the worker
+ * (13,572 bytes), transformers.js with onnxruntime-web's JavaScript (537,610) and its WebAssembly
+ * (14,264,838) - 14.1 MB, what the consent says. The build fails when the files it makes are more
+ * than 1 % away from this (`vite.config.ts`), so the consent never says a stale size.
+ */
+export const RUNTIME_BYTES = 14_816_020
 
 export type DeviceModelKind = 'embeddings' | 'transcription'
 
@@ -73,9 +85,9 @@ export const DEVICE_MODELS: Record<DeviceModelId, DeviceModel> = {
   /**
    * Embeddings: multilingual (about 100 languages, Russian among them - never an English-only
    * model), 384 dimensions, 12 layers. intfloat's model (MIT), Xenova's ONNX export, the 8-bit
-   * weights (118 MB; fp16 is 235 MB, fp32 470 MB). Alternatives checked: Xenova's port of
+   * weights (112.8 MB; fp16 224.4 MB, fp32 448.5 MB - the repository's listing). Alternatives checked: Xenova's port of
    * paraphrase-multilingual-MiniLM-L12-v2 is the same size and is a paraphrase model, not one
-   * trained for retrieval; bge-m3 is 570 MB at 8 bits - too much for a phone.
+   * trained for retrieval; bge-m3 is about 540 MB at 8 bits - too much for a phone.
    */
   'multilingual-e5-small': {
     id: 'multilingual-e5-small',
@@ -111,7 +123,7 @@ export const DEVICE_MODELS: Record<DeviceModelId, DeviceModel> = {
   },
   /**
    * Speech to text, the default: Whisper base, multilingual (never a `.en` model), 8-bit weights
-   * (about 80 MB). OpenAI's paper gives it a word error rate of 20.5 % on Russian (FLEURS; 28.8 %
+   * (76 MB). OpenAI's paper gives it a word error rate of 20.5 % on Russian (FLEURS; 28.8 %
    * on Common Voice 9). Apache-2.0.
    */
   'whisper-base': {
@@ -153,7 +165,7 @@ export const DEVICE_MODELS: Record<DeviceModelId, DeviceModel> = {
     dtype: 'q8',
   },
   /**
-   * Speech to text, the better one: Whisper small, 8-bit (about 250 MB, three times base's
+   * Speech to text, the better one: Whisper small, 8-bit (240.2 MB, three times base's
    * download and its work). Russian: 11.4 % (FLEURS; 15.0 % on Common Voice 9). Apache-2.0.
    */
   'whisper-small': {
@@ -322,7 +334,7 @@ export type DeviceFit =
   /** Too big for this device: not offered (Settings says why, before any download). */
   | 'too-big'
 
-/** What may be in a tab's memory at once on a device Safari closes tabs on, or one of 2 GB. */
+/** What may be in a tab's memory at once on a device Safari closes tabs on, or one of 2 GB (in `MB`). */
 export const RESIDENT_LIMIT_MB = 200
 
 const tight = (ability: DeviceAbility) =>
@@ -340,7 +352,7 @@ const tight = (ability: DeviceAbility) =>
 export const deviceFit = (id: DeviceModelId, ability: DeviceAbility): DeviceFit => {
   if (!ability.webAssembly || !ability.simd || !ability.worker || !ability.caches)
     return 'unsupported'
-  const mb = modelBytes(id) / 1_000_000
+  const mb = modelBytes(id) / MB
   const small = ability.memoryGb !== undefined && ability.memoryGb <= 2
   if ((ability.ios || small) && mb > RESIDENT_LIMIT_MB) return 'too-big'
   if (ability.ios || (small && mb > 100)) return 'heavy'
@@ -350,11 +362,11 @@ export const deviceFit = (id: DeviceModelId, ability: DeviceAbility): DeviceFit 
 /**
  * Whether models may be in the tab's memory TOGETHER (Search by meaning's and speech to text's,
  * each in its worker): on an iPhone or a device of 2 GB or less only while their weights add up
- * to at most `RESIDENT_LIMIT_MB` - e5 (135 MB) and Whisper base (80 MB) do not, so there one
+ * to at most `RESIDENT_LIMIT_MB` - e5 (129.1 MB) and Whisper base (76 MB) do not, so there one
  * runs at a time and the other's worker is stopped first (`client.ts`). Elsewhere always.
  */
 export const fitTogether = (ids: readonly DeviceModelId[], ability: DeviceAbility): boolean =>
-  !tight(ability) || ids.reduce((n, id) => n + modelBytes(id), 0) / 1_000_000 <= RESIDENT_LIMIT_MB
+  !tight(ability) || ids.reduce((n, id) => n + modelBytes(id), 0) / MB <= RESIDENT_LIMIT_MB
 
 /**
  * A module that uses one SIMD instruction (`v128.const` + `i8x16.popcnt`: wasm-feature-detect's

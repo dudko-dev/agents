@@ -490,7 +490,7 @@ const de: Catalog = {
     'Aus: Der Assistent kann deine Dateien und Chats nicht durchsuchen, und der Index ist von diesem Gerät gelöscht. Schalte es ein, um ihn neu aufzubauen.',
   'ks.semTitle': 'Suche nach Bedeutung',
   'ks.semLead':
-    'Findet auch, was Sie meinen, nicht nur die getippten Wörter: „die Rechnung vom Klempner“ kann eine Notiz über „Zahlung für die Rohrreparatur“ finden. Es braucht einen verbundenen Anbieter, der Embeddings erstellt, und ist aus, bis Sie es einschalten.',
+    'Findet auch, was Sie meinen, nicht nur die getippten Wörter: „die Rechnung vom Klempner“ kann eine Notiz über „Zahlung für die Rohrreparatur“ finden. Es braucht einen verbundenen Anbieter, der Embeddings erstellt, oder ein auf dieses Gerät heruntergeladenes Modell, und ist aus, bis Sie es einschalten.',
   'ks.semOn': 'Suche nach Bedeutung',
   'ks.semNoProvider':
     'Keiner Ihrer verbundenen Anbieter erstellt hier Embeddings (Google, OpenAI, OpenRouter und Qwen tun es). Verbinden Sie einen davon, um es einzuschalten; die Suche nach Wörtern funktioniert wie bisher.',

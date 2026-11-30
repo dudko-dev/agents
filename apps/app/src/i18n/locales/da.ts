@@ -469,7 +469,7 @@ const da: Catalog = {
     'Fra: assistenten kan ikke søge i dine filer og chats, og indekset er slettet fra denne enhed. Slå det til for at bygge det igen.',
   'ks.semTitle': 'Søgning efter betydning',
   'ks.semLead':
-    'Finder også det, du mener, ikke kun de ord, du skriver: “regningen fra VVS-manden” kan finde en note om “betaling for reparation af røret”. Det kræver en tilsluttet udbyder, der laver embeddings, og det er slået fra, til du slår det til.',
+    'Finder også det, du mener, ikke kun de ord, du skriver: “regningen fra VVS-manden” kan finde en note om “betaling for reparation af røret”. Det kræver en tilsluttet udbyder, der laver embeddings, eller en model hentet til denne enhed, og det er slået fra, til du slår det til.',
   'ks.semOn': 'Søgning efter betydning',
   'ks.semNoProvider':
     'Ingen af dine tilsluttede udbydere laver embeddings her (Google, OpenAI, OpenRouter og Qwen gør). Tilslut en af dem for at slå det til; søgning efter ord virker som før.',

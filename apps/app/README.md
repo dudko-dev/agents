@@ -446,9 +446,11 @@ licence, whether the browser has room for it - only **Download** starts it. A pr
 
 Every file comes from a pinned commit of its repository and is kept only at exactly its listed
 size with its listed SHA-256 (both from the repository's own listing). Plus the runtime from this
-site, at the first use: onnxruntime-web's WebAssembly (13.6 MB, 3.7 MB compressed) and
-transformers.js with the runtime's JavaScript (525 KB, 146 KB compressed) - nothing of it for
-anyone who never chooses a model here. Both models are multilingual. Whisper small makes about
+site, at the first use: 14.1 MB - onnxruntime-web's WebAssembly (13.6 MB, 3.5 MB compressed) and
+transformers.js with the runtime's JavaScript (525 kB, 146 kB compressed) - nothing of it for
+anyone who never chooses a model here. Sizes here are as Settings says them, and as Chrome's and
+Firefox's storage pages count (a MB is 1,048,576 bytes); Safari's settings count by thousands, so
+there the same files read about 5 % larger. Both models are multilingual. Whisper small makes about
 half the mistakes of base in Russian (OpenAI's paper: 11.4 % against 20.5 % of words wrong on
 FLEURS) for three times the download and the work. The app tells Whisper the app's language and
 Whisper detects no other: to dictate in another language, switch the app's language (Settings →

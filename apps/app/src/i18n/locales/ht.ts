@@ -462,7 +462,7 @@ const ht: Catalog = {
     'Etenn: asistan an pa ka chèche nan fichye ak chat ou yo, e yo efase endèks la sou aparèy sa a. Limen l pou yo bati l ankò.',
   'ks.semTitle': 'Rechèch pa sans',
   'ks.semLead':
-    'Li jwenn sa ou vle di tou, pa sèlman mo ou tape yo: “fakti plonbye a” ka jwenn yon nòt sou “peman pou reparasyon tiyo a”. Li bezwen yon founisè ki konekte ki fè embeddings, epi li fèmen jiskaske ou limen l.',
+    'Li jwenn sa ou vle di tou, pa sèlman mo ou tape yo: “fakti plonbye a” ka jwenn yon nòt sou “peman pou reparasyon tiyo a”. Li bezwen yon founisè ki konekte ki fè embeddings, oswa yon modèl ki telechaje sou aparèy sa a, epi li fèmen jiskaske ou limen l.',
   'ks.semOn': 'Rechèch pa sans',
   'ks.semNoProvider':
     'Okenn nan founisè ki konekte yo pa fè embeddings isit la (Google, OpenAI, OpenRouter ak Qwen fè l). Konekte youn ladan yo pou limen sa; rechèch pa mo mache jan l ye a.',

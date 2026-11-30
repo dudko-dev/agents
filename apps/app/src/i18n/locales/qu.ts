@@ -490,7 +490,7 @@ const qu: Catalog = {
     'Wañusqa: yanapaqqa manam willañiykikunapi rimanakuyniykikunapipas maskayta atinchu, indicetaq kay aparatomanta pichasqa. Hap’ichiy watiqmanta ruwanapaq.',
   'ks.semTitle': 'Ima niyasqanman hina maskay',
   'ks.semLead':
-    'Ima niyasqaykitapas tarin, qillqasqayki simikunallatachu: “gasfiterumanta factura” tarinman “tubo allichaymanta pago” nisqa willakuyta. Embeddings ruraq tinkisqa proveedor necesitakun, hinallataq wañusqa kachkan prendenaykikama.',
+    'Ima niyasqaykitapas tarin, qillqasqayki simikunallatachu: “gasfiterumanta factura” tarinman “tubo allichaymanta pago” nisqa willakuyta. Embeddings ruraq tinkisqa proveedor necesitakun, utaq kay antawaman uraykachisqa modelo, hinallataq wañusqa kachkan prendenaykikama.',
   'ks.semOn': 'Ima niyasqanman hina maskay',
   'ks.semNoProvider':
     'Manam mayqin tinkisqa proveedorpas kaypi embeddingsta ruranchu (Google, OpenAI, OpenRouter, Qwen ruranku). Hukninta tinkiy kayta prendenaykipaq; simikunawan maskayqa kasqanpi hina llamk’an.',
