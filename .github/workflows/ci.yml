@@ -40,13 +40,49 @@ jobs:
       # The release scripts' own tests (what may be published, and when).
       - run: node --test .github/scripts/*.test.mjs
 
-  # The browser suites run as four jobs side by side: in one job they took ~20 minutes and the
-  # job's limit cancelled a green run on main (the release after it was skipped). Each job builds
-  # what its suite needs itself; the names below are the checks a PR shows.
-  e2e:
-    name: Browser (demo)
+  # On a pull request that changes Markdown only (READMEs, docs, changelogs), the browser suites
+  # have nothing to test: they are skipped (a skipped job does not fail the run). On main, and
+  # whenever anything else changed, they all run.
+  changes:
+    name: What changed
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" != pull_request ]; then echo code=true >> "$GITHUB_OUTPUT"; exit 0; fi
+          # Anything but a .md file (an empty list included) counts as code.
+          if git diff --name-only "$BASE"...HEAD | grep -qvE '\.md$'; then
+            echo code=true >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Markdown only: the browser suites are skipped."
+            echo code=false >> "$GITHUB_OUTPUT"
+          fi
+
+  # The browser suites run as jobs side by side: in one job they took ~20 minutes and the job's
+  # limit cancelled a green run on main (the release after it was skipped). The three long ones
+  # (demo, app, app under the site's headers: 10-14 minutes each) are split in three by
+  # Playwright's --shard, one job per third. Each job builds what its suite needs itself; the
+  # names below are the checks a PR shows.
+  e2e:
+    name: Browser (demo ${{ matrix.shard }}/3)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -58,17 +94,22 @@ jobs:
       - name: Install Chromium
         run: pnpm --filter @dudko.dev/agent-web-react exec playwright install --with-deps chromium
       # Builds the libraries and the demo first, then runs the flows only a real browser covers.
-      - run: pnpm nx run @dudko.dev/agent-web-react:test:e2e
+      # A third of the suite per job (Playwright's --shard): what test:e2e builds first, then the
+      # shard. The suite itself stays serial (workers: 1): its tests share a port and a browser profile.
+      - run: pnpm nx run-many -t build -p @dudko.dev/agent-web-react demo
+      - run: pnpm --filter @dudko.dev/agent-web-react exec playwright test --shard=${{ matrix.shard }}/3
       - name: Upload traces on failure
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-traces-demo
+          name: playwright-traces-demo-${{ matrix.shard }}
           path: packages/agent-web-react/test-results/
           retention-days: 7
 
   e2e-element:
     name: Browser (element)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -98,6 +139,8 @@ jobs:
 
   e2e-angular:
     name: Browser (angular)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -122,6 +165,8 @@ jobs:
 
   e2e-svelte:
     name: Browser (svelte)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -145,9 +190,15 @@ jobs:
           retention-days: 7
 
   e2e-app:
-    name: Browser (app)
+    name: Browser (app ${{ matrix.shard }}/3)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -160,19 +211,26 @@ jobs:
         run: pnpm --filter @dudko.dev/agent-web-react exec playwright install --with-deps chromium
       # The app (/app/) over its built dist: every provider answered by a scripted route, the
       # service worker, installability and the languages. Same Playwright, same Chromium.
-      - run: pnpm nx run app:test:e2e
+      - run: pnpm nx run app:build
+      - run: pnpm --filter app exec playwright test --shard=${{ matrix.shard }}/3
       - name: Upload traces on failure
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-traces-app
+          name: playwright-traces-app-${{ matrix.shard }}
           path: apps/app/test-results/
           retention-days: 7
 
   e2e-site:
-    name: Browser (app under the site's headers)
+    name: Browser (app under the site's headers ${{ matrix.shard }}/3)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -185,11 +243,12 @@ jobs:
         run: pnpm --filter @dudko.dev/agent-web-react exec playwright install --with-deps chromium
       # The same suite against the built site served with apps/site/public/_headers: the app as
       # deployed, under its Content-Security-Policy; any violation fails the test that caused it.
-      - run: pnpm nx build site && pnpm --filter app run test:e2e:site
+      - run: pnpm nx build site
+      - run: pnpm --filter app exec playwright test -c playwright.site.config.ts --shard=${{ matrix.shard }}/3
       - name: Upload traces on failure
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-traces-site
+          name: playwright-traces-site-${{ matrix.shard }}
           path: apps/app/test-results/
           retention-days: 7

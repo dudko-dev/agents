@@ -261,8 +261,9 @@ tool. Do not infer success from "the change looks right".
 - Do not push to `main` directly; work on a branch and open a pull request.
 - Versions are per package (`packages/*/package.json`). Do not bump them as part of a feature
   change — a release is its own pull request that bumps the version of the package(s) to publish.
-- Workflows: `ci.yml` (checks + browser tests: the demo, the element, the Angular binding, the app, the app under the
-  site's headers); `release.yml` (after CI passes on `main`, publishes
+- Workflows: `ci.yml` (checks + browser tests: the demo, the element, the Angular and Svelte bindings, the app, the app
+  under the site's headers; the demo and both app suites run in three Playwright shards each, and a pull request that
+  changes only `.md` files skips the browser tests); `release.yml` (after CI passes on `main`, publishes
   every package whose version is not on npm yet — `.github/scripts/release-plan.mjs` decides — via
   npm Trusted Publishing, tags `<dir>-v<version>` and creates a GitHub release; a package whose
   run-time `workspace:` dependency is not on npm at the version its tarball will pin is held back
